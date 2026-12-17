@@ -16,9 +16,12 @@ import {
   TENANT_RATE_LIMIT_SCALE,
 } from '#/api/tenant/tenant';
 import DictSelect from '#/components/dict-select.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow } from '#/utils/interface-time';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'TenantEdit' });
 
@@ -284,7 +287,7 @@ watch(open, async (val) => {
   }
 });
 
-/** Watch package changes while the modal is open. */
+/** 抽屉打开时跟随当前选择的套餐更新配额。 */
 watch(
   () => formState.value.packageId,
   (val) => {
@@ -295,12 +298,12 @@ watch(
 );
 
 async function handleOk() {
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
+  if (
+    !(await validateEditorForm(formRef.value, () => {
+      activeTab.value = 'basic';
+    }))
+  )
     return;
-  }
   try {
     confirmLoading.value = true;
     const result = await editTenantApi({
@@ -338,7 +341,7 @@ async function handleOk() {
 </script>
 
 <template>
-  <a-modal
+  <FormDrawer
     v-model:open="open"
     :confirm-loading="confirmLoading"
     :title="
@@ -348,8 +351,9 @@ async function handleOk() {
           ? $t('tenant.list.reprovisionTitle')
           : $t('tenant.list.new')
     "
-    :width="720"
     @ok="handleOk"
+    icon="lucide:building-2"
+    width="min(960px, 100vw)"
   >
     <a-tabs v-model:active-key="activeTab">
       <!-- Basic information tab -->
@@ -361,130 +365,131 @@ async function handleOk() {
           show-icon
           type="warning"
         />
-        <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState" :rules="rules">
-          <a-row :gutter="16">
-            <a-col :sm="12" :xs="24">
-              <a-form-item :label="$t('tenant.list.name')" name="name">
-                <a-input
-                  v-model:value="formState.name"
-                  :placeholder="$t('tenant.list.validateName')"
-                />
-              </a-form-item>
-            </a-col>
+        <a-form
+          layout="vertical"
+          ref="formRef"
+          scroll-to-first-error
+          :model="formState"
+          :rules="rules"
+        >
+          <FormSection>
+            <a-form-item :label="$t('tenant.list.name')" name="name">
+              <a-input
+                v-model:value="formState.name"
+                :placeholder="$t('tenant.list.validateName')"
+              />
+            </a-form-item>
+
             <!-- 租户ID由系统生成，新增时不显示；编辑、重新开通时只读显示，可以复制 -->
-            <a-col v-if="formState.id" :sm="12" :xs="24">
-              <a-form-item :label="$t('tenant.common.tenantId')">
-                <a-typography-text class="font-mono" copyable data-field="tenant-id">
-                  {{ formState.id }}
-                </a-typography-text>
-              </a-form-item>
-            </a-col>
-            <a-col v-if="!isPlatformTenant" :sm="12" :xs="24">
-              <a-form-item :label="$t('tenant.common.package')" name="packageId">
-                <a-select
-                  v-model:value="formState.packageId"
-                  :placeholder="$t('tenant.list.validatePackage')"
-                >
-                  <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
-                    {{ pkg.name }}
-                  </a-select-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-            <a-col :sm="12" :xs="24">
-              <a-form-item :label="$t('tenant.list.contactName')" name="contactName">
-                <a-input
-                  v-model:value="formState.contactName"
-                  :placeholder="$t('tenant.list.validateContact')"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :sm="12" :xs="24">
-              <a-form-item :label="$t('tenant.list.contactPhone')" name="contactPhone">
-                <a-input
-                  v-model:value="formState.contactPhone"
-                  :placeholder="$t('tenant.list.validateContactPhone')"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :sm="12" :xs="24">
-              <a-form-item :label="$t('tenant.list.contactEmail')" name="contactEmail">
-                <a-input
-                  v-model:value="formState.contactEmail"
-                  :placeholder="$t('tenant.list.validateContactEmail')"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col v-if="!isEditing" :sm="12" :xs="24">
-              <a-form-item :label="$t('tenant.list.expireAt')" name="expireAt">
-                <a-date-picker
-                  v-model:value="formState.expireAt"
-                  :presets="datePickerPresets"
-                  :placeholder="$t('tenant.list.validateExpireAt')"
-                  :show-time="expireTimeOptions"
-                  style="width: 100%"
-                  value-format="YYYY-MM-DDTHH:mm:ssZ"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :sm="12" :xs="24">
-              <a-form-item :label="$t('tenant.list.graceDays')" name="graceDays">
-                <a-input-number
-                  v-model:value="formState.graceDays"
-                  :max="365"
-                  :min="0"
-                  :placeholder="$t('tenant.list.validateGraceDays')"
-                  style="width: 100%"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col v-if="!isEditing" :sm="12" :xs="24">
-              <a-form-item :label="$t('tenant.common.status')" name="status">
-                <DictSelect
-                  v-model:value="formState.status"
-                  :placeholder="$t('tenant.list.validateStatus')"
-                  type="sys_common_status"
-                  value-type="number"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :sm="12" :xs="24">
-              <a-form-item :label="$t('tenant.common.sort')" name="sort">
-                <a-input-number
-                  v-model:value="formState.sort"
-                  :min="0"
-                  :placeholder="$t('tenant.list.sortPlaceholder')"
-                  style="width: 100%"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :span="24">
-              <a-form-item
-                :label-col="{ span: 3 }"
-                :label="$t('tenant.common.remark')"
-                name="remark"
+            <a-form-item v-if="formState.id" :label="$t('tenant.common.tenantId')">
+              <a-typography-text class="font-mono" copyable data-field="tenant-id">
+                {{ formState.id }}
+              </a-typography-text>
+            </a-form-item>
+
+            <a-form-item
+              v-if="!isPlatformTenant"
+              :label="$t('tenant.common.package')"
+              name="packageId"
+            >
+              <a-select
+                v-model:value="formState.packageId"
+                :placeholder="$t('tenant.list.validatePackage')"
               >
-                <a-textarea
-                  v-model:value="formState.remark"
-                  :rows="3"
-                  :placeholder="$t('tenant.list.remarkPlaceholder')"
-                />
-              </a-form-item>
-            </a-col>
-          </a-row>
+                <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
+                  {{ pkg.name }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+
+            <a-form-item :label="$t('tenant.list.contactName')" name="contactName">
+              <a-input
+                v-model:value="formState.contactName"
+                :placeholder="$t('tenant.list.validateContact')"
+              />
+            </a-form-item>
+
+            <a-form-item :label="$t('tenant.list.contactPhone')" name="contactPhone">
+              <a-input
+                v-model:value="formState.contactPhone"
+                :placeholder="$t('tenant.list.validateContactPhone')"
+              />
+            </a-form-item>
+
+            <a-form-item :label="$t('tenant.list.contactEmail')" name="contactEmail">
+              <a-input
+                v-model:value="formState.contactEmail"
+                :placeholder="$t('tenant.list.validateContactEmail')"
+              />
+            </a-form-item>
+
+            <a-form-item v-if="!isEditing" :label="$t('tenant.list.expireAt')" name="expireAt">
+              <a-date-picker
+                v-model:value="formState.expireAt"
+                :presets="datePickerPresets"
+                :placeholder="$t('tenant.list.validateExpireAt')"
+                :show-time="expireTimeOptions"
+                style="width: 100%"
+                value-format="YYYY-MM-DDTHH:mm:ssZ"
+              />
+            </a-form-item>
+
+            <a-form-item :label="$t('tenant.list.graceDays')" name="graceDays">
+              <a-input-number
+                v-model:value="formState.graceDays"
+                :max="365"
+                :min="0"
+                :placeholder="$t('tenant.list.validateGraceDays')"
+                style="width: 100%"
+              />
+            </a-form-item>
+
+            <a-form-item v-if="!isEditing" :label="$t('tenant.common.status')" name="status">
+              <DictSelect
+                v-model:value="formState.status"
+                :placeholder="$t('tenant.list.validateStatus')"
+                type="sys_common_status"
+                value-type="number"
+              />
+            </a-form-item>
+
+            <a-form-item :label="$t('tenant.common.sort')" name="sort">
+              <a-input-number
+                v-model:value="formState.sort"
+                :min="0"
+                :placeholder="$t('tenant.list.sortPlaceholder')"
+                style="width: 100%"
+              />
+            </a-form-item>
+
+            <a-form-item
+              class="field-wide"
+              :label-col="{ span: 3 }"
+              :label="$t('tenant.common.remark')"
+              name="remark"
+            >
+              <a-textarea
+                v-model:value="formState.remark"
+                :rows="3"
+                :placeholder="$t('tenant.list.remarkPlaceholder')"
+              />
+            </a-form-item>
+          </FormSection>
         </a-form>
       </a-tab-pane>
 
       <!-- Domain tab -->
       <a-tab-pane key="domain" :tab="$t('tenant.list.tabDomain')">
-        <a-form :label-col="{ span: 5 }" :model="formState">
-          <a-form-item :label="$t('tenant.list.domain')" name="domain">
-            <a-input
-              v-model:value="formState.domain"
-              :placeholder="$t('tenant.list.domainPlaceholder')"
-            />
-            <a-alert class="mt-2" :message="$t('tenant.list.domainHint')" show-icon type="info" />
-          </a-form-item>
+        <a-form layout="vertical" :model="formState">
+          <FormSection>
+            <a-form-item class="field-wide" :label="$t('tenant.list.domain')" name="domain">
+              <a-input
+                v-model:value="formState.domain"
+                :placeholder="$t('tenant.list.domainPlaceholder')"
+              />
+              <a-alert class="mt-2" :message="$t('tenant.list.domainHint')" show-icon type="info" />
+            </a-form-item>
+          </FormSection>
         </a-form>
       </a-tab-pane>
 
@@ -557,5 +562,5 @@ async function handleOk() {
         </div>
       </a-tab-pane>
     </a-tabs>
-  </a-modal>
+  </FormDrawer>
 </template>

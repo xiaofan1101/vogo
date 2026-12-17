@@ -1,0 +1,19 @@
+{
+  "account": "Informazioni account",
+  "profile": "Dati personali",
+  "organization": "Organizzazione e permessi",
+  "accountSettings": "Impostazioni account",
+  "initialPassword": "Password iniziale",
+  "more": "Altre impostazioni",
+  "reviewCreate": "Controlla prima di creare",
+  "reviewSave": "Controlla prima di salvare",
+  "createUser": "Crea utente",
+  "saveChanges": "Salva modifiche",
+  "extraScope": "Accesso aggiuntivo a {names} e ai relativi sottoreparti",
+  "departmentHelp": "Il reparto principale determina l’accesso ai dati. Si possono selezionare solo reparti locali attivi.",
+  "basic": "Informazioni di base",
+  "settings": "Impostazioni",
+  "connection": "Connessione",
+  "delivery": "Invio",
+  "permissions": "Permessi"
+}

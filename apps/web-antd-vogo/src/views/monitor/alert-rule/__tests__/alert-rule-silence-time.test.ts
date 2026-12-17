@@ -71,7 +71,7 @@ async function pickDayAndSave(date: string) {
   receivers.value = 'ops@example.com';
   receivers.dispatchEvent(new Event('input', { bubbles: true }));
   await flush();
-  document.querySelector<HTMLButtonElement>('.ant-modal .ant-btn-primary')!.click();
+  document.querySelector<HTMLButtonElement>('.ant-drawer .ant-btn-primary')!.click();
   await flush();
   return { sent: api.save.mock.calls[0]?.[0]?.silencedUntil as string, shown };
 }

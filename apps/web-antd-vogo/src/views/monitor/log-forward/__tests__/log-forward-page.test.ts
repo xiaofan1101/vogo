@@ -119,13 +119,17 @@ async function clickButton(text: string) {
 }
 
 function openModal() {
-  return [...document.querySelectorAll<HTMLElement>('.ant-modal-wrap')].find(
+  return [...document.querySelectorAll<HTMLElement>('.ant-drawer-open, .ant-modal-wrap')].find(
     (wrap) => wrap.style.display !== 'none',
   )!;
 }
 
 async function confirmModal() {
-  openModal().querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  openModal()
+    .querySelector<HTMLButtonElement>(
+      ':is(.ant-modal-footer, .ant-drawer-footer) .ant-btn-primary',
+    )!
+    .click();
   await flush();
 }
 

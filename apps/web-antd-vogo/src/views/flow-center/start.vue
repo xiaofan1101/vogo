@@ -7,6 +7,8 @@ import { message } from 'ant-design-vue';
 
 import { getFlowDefinitionApi, getFlowDefinitionsApi, startFlowApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListPagination from '#/components/list-pagination.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
@@ -135,20 +137,22 @@ onMounted(load);
       class="mt-5 text-end"
       @change="load"
     />
-    <a-modal
+    <FormDrawer
       v-model:open="open"
-      :title="selected?.name"
-      :width="800"
+      :title="selected?.name ?? ''"
       :confirm-loading="applying"
       :ok-text="t('submit')"
       :mask-closable="false"
       @ok="submit"
+      icon="lucide:workflow"
     >
-      <a-alert class="mb-5" type="info" :message="t('submitHint')" /><a-form layout="vertical">
-        <a-form-item :label="t('title')" required>
-          <a-input v-model:value="info.title" :maxlength="128" />
-        </a-form-item>
-        <div class="grid gap-x-4 sm:grid-cols-2">
+      <a-alert class="mb-5" type="info" :message="t('submitHint')" />
+      <a-form layout="vertical">
+        <FormSection>
+          <a-form-item class="field-wide" :label="t('title')" required>
+            <a-input v-model:value="info.title" :maxlength="128" />
+          </a-form-item>
+
           <a-form-item :label="t('businessKey')">
             <a-input v-model:value="info.businessKey" :maxlength="128" />
           </a-form-item>
@@ -160,10 +164,15 @@ onMounted(load);
               "
             />
           </a-form-item>
-        </div>
+        </FormSection>
       </a-form>
-      <FlowForm v-if="selected" v-model:value="form" :fields="selected.config.fields" />
-    </a-modal>
+      <FlowForm
+        v-if="selected"
+        class="mt-4"
+        v-model:value="form"
+        :fields="selected.config.fields"
+      />
+    </FormDrawer>
     <Detail v-model:open="detailOpen" :id="detailID" />
   </BusinessDataView>
 </template>

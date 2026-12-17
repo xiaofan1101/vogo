@@ -16,10 +16,13 @@ import {
 } from '#/api/system/storage-config';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictTag from '#/components/dict-tag.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { formatFileSize } from '#/utils/format-file-size';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 import StorageMigrations from './migrations.vue';
 import { STORAGE_DRIVERS, storageDriverGuide, storageDriverLabel } from './storage-drivers';
@@ -161,11 +164,7 @@ function openEdit(item?: StorageConfigApi.Item) {
 
 async function handleSave() {
   // 校验未通过时表单已在对应字段下显示原因，不再保存。
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   saving.value = true;
   try {
     await editStorageConfigApi(form.value);
@@ -331,6 +330,7 @@ onMounted(loadData);
     <StorageMigrations ref="migrationsRef" :configs="items" @finished="loadData" />
 
     <a-modal
+      centered
       v-model:open="migrateOpen"
       :confirm-loading="migrating"
       :title="$t('system.texts.migrateFilesOfArg0', { arg0: migrateSource?.name ?? '' })"
@@ -353,12 +353,12 @@ onMounted(loadData);
       </a-form>
     </a-modal>
 
-    <a-modal
+    <FormDrawer
       v-model:open="editOpen"
       :confirm-loading="saving"
       :title="editing ? $t('system.texts.editStorageConfig') : $t('system.texts.addStorageConfig')"
-      :width="600"
       @ok="handleSave"
+      icon="lucide:database"
     >
       <a-alert
         v-if="locationLocked"
@@ -367,72 +367,85 @@ onMounted(loadData);
         show-icon
         type="info"
       />
-      <a-form ref="formRef" :label-col="{ span: 6 }" :model="form" :rules="rules">
-        <a-form-item :label="$t('system.texts.storageConfigName')" name="name">
-          <a-input v-model:value="form.name" />
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.storageDriver')" name="driver">
-          <a-select
-            v-model:value="form.driver"
-            :disabled="locationLocked"
-            :options="STORAGE_DRIVERS.map((value) => ({ label: storageDriverLabel(value), value }))"
-          />
-        </a-form-item>
-        <a-form-item
-          v-if="isLocal"
-          :extra="$t('system.texts.localPathHint')"
-          :label="$t('system.texts.localPath')"
-          name="localPath"
-        >
-          <a-input
-            v-model:value="form.localPath"
-            :disabled="locationLocked"
-            placeholder="default"
-          />
-        </a-form-item>
-        <template v-else>
-          <a-form-item :extra="driverGuide.endpointHint" label="Endpoint" name="endpoint">
-            <a-input
-              v-model:value="form.endpoint"
+      <a-form layout="vertical" ref="formRef" scroll-to-first-error :model="form" :rules="rules">
+        <FormSection :title="$t('formLayout.basic')" icon="lucide:database">
+          <a-form-item :label="$t('system.texts.storageConfigName')" name="name">
+            <a-input v-model:value="form.name" />
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.storageDriver')" name="driver">
+            <a-select
+              v-model:value="form.driver"
               :disabled="locationLocked"
-              :placeholder="driverGuide.endpointPlaceholder"
+              :options="
+                STORAGE_DRIVERS.map((value) => ({ label: storageDriverLabel(value), value }))
+              "
             />
           </a-form-item>
-          <a-form-item :extra="driverGuide.bucketHint" label="Bucket" name="bucket">
-            <a-input v-model:value="form.bucket" :disabled="locationLocked" />
-          </a-form-item>
-          <a-form-item :extra="driverGuide.regionHint" label="Region" name="region">
+        </FormSection>
+        <FormSection :title="$t('formLayout.connection')" icon="lucide:cable">
+          <a-form-item
+            class="field-wide"
+            v-if="isLocal"
+            :extra="$t('system.texts.localPathHint')"
+            :label="$t('system.texts.localPath')"
+            name="localPath"
+          >
             <a-input
-              v-model:value="form.region"
+              v-model:value="form.localPath"
               :disabled="locationLocked"
-              :placeholder="driverGuide.regionPlaceholder"
+              placeholder="default"
             />
           </a-form-item>
-          <a-form-item :label="$t('system.texts.publicAccessDomain')" name="publicBaseUrl">
-            <a-input v-model:value="form.publicBaseUrl" placeholder="https://" />
+          <template v-else>
+            <a-form-item :extra="driverGuide.endpointHint" label="Endpoint" name="endpoint">
+              <a-input
+                v-model:value="form.endpoint"
+                :disabled="locationLocked"
+                :placeholder="driverGuide.endpointPlaceholder"
+              />
+            </a-form-item>
+            <a-form-item :extra="driverGuide.bucketHint" label="Bucket" name="bucket">
+              <a-input v-model:value="form.bucket" :disabled="locationLocked" />
+            </a-form-item>
+            <a-form-item :extra="driverGuide.regionHint" label="Region" name="region">
+              <a-input
+                v-model:value="form.region"
+                :disabled="locationLocked"
+                :placeholder="driverGuide.regionPlaceholder"
+              />
+            </a-form-item>
+            <a-form-item
+              class="field-wide"
+              :label="$t('system.texts.publicAccessDomain')"
+              name="publicBaseUrl"
+            >
+              <a-input v-model:value="form.publicBaseUrl" placeholder="https://" />
+            </a-form-item>
+            <a-form-item label="AccessKey" name="accessKey">
+              <a-input v-model:value="form.accessKey" autocomplete="off" />
+            </a-form-item>
+            <a-form-item class="field-wide" label="SecretKey" name="secretKey">
+              <a-input-password
+                v-model:value="form.secretKey"
+                autocomplete="new-password"
+                :placeholder="editing?.hasSecret ? $t('system.texts.secretKeptWhenEmpty') : ''"
+              />
+            </a-form-item>
+          </template>
+        </FormSection>
+        <FormSection :title="$t('formLayout.settings')" icon="lucide:settings">
+          <a-form-item :label="$t('system.texts.status')" name="status">
+            <a-radio-group v-model:value="form.status">
+              <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+                {{ item.label }}
+              </a-radio>
+            </a-radio-group>
           </a-form-item>
-          <a-form-item label="AccessKey" name="accessKey">
-            <a-input v-model:value="form.accessKey" autocomplete="off" />
+          <a-form-item class="field-wide" :label="$t('system.texts.remarks')" name="remark">
+            <a-textarea v-model:value="form.remark" :rows="2" />
           </a-form-item>
-          <a-form-item label="SecretKey" name="secretKey">
-            <a-input-password
-              v-model:value="form.secretKey"
-              autocomplete="new-password"
-              :placeholder="editing?.hasSecret ? $t('system.texts.secretKeptWhenEmpty') : ''"
-            />
-          </a-form-item>
-        </template>
-        <a-form-item :label="$t('system.texts.status')" name="status">
-          <a-radio-group v-model:value="form.status">
-            <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
-              {{ item.label }}
-            </a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.remarks')" name="remark">
-          <a-textarea v-model:value="form.remark" :rows="2" />
-        </a-form-item>
+        </FormSection>
       </a-form>
-    </a-modal>
+    </FormDrawer>
   </BusinessDataView>
 </template>

@@ -45,6 +45,7 @@ defineExpose({ open: openEnvironment });
 </script>
 <template>
   <a-modal
+    centered
     v-model:open="environmentOpen"
     :confirm-loading="saving"
     :title="

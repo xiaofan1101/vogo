@@ -7,6 +7,7 @@ import { message } from 'ant-design-vue';
 
 import { getCertificateAuthoritiesApi, saveAgentConfigurationApi } from '#/api/agent-manager';
 import { $t } from '#/locales';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'AgentConfigurationEditor' });
 const props = defineProps<{
@@ -65,12 +66,7 @@ async function editConfiguration(item: AgentManagerApi.AgentConfiguration) {
 }
 
 async function saveConfiguration() {
-  try {
-    await configurationFormRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(configurationFormRef.value))) return;
   saving.value = true;
   try {
     await saveAgentConfigurationApi({ ...configurationForm });
@@ -86,13 +82,14 @@ defineExpose({ open: editConfiguration });
 </script>
 <template>
   <a-modal
+    centered
     v-model:open="configurationEditorOpen"
     :confirm-loading="saving"
     :title="$t('agent-manager.configuration.edit')"
     width="720px"
     @ok="saveConfiguration"
   >
-    <a-form ref="configurationFormRef" :label-col="{ span: 7 }" :model="configurationForm">
+    <a-form ref="configurationFormRef" layout="vertical" :model="configurationForm">
       <a-form-item
         :label="$t('agent-manager.common.environment')"
         name="environmentId"

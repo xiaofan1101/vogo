@@ -49,7 +49,11 @@ async function mount(component: Component, props: Record<string, unknown>) {
   return vm;
 }
 async function confirm() {
-  document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  document
+    .querySelector<HTMLButtonElement>(
+      ':is(.ant-modal-footer, .ant-drawer-footer) .ant-btn-primary',
+    )!
+    .click();
   await flush();
 }
 let messageSuccess: MockInstance<typeof message.success>;
@@ -127,7 +131,7 @@ describe('configuration editor context boundaries', () => {
     });
     await vm.open();
     await flush();
-    const title = document.querySelector<HTMLInputElement>('.ant-modal-body input')!;
+    const title = document.querySelector<HTMLInputElement>('.ant-drawer-body input')!;
     title.value = 'Reviewed release';
     title.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();

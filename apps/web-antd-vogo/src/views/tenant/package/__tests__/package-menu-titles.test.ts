@@ -52,7 +52,7 @@ function menu(id: string, title: string, children?: MenuApi.Item[]) {
 }
 
 function treeTitles() {
-  return [...document.querySelectorAll('.ant-modal .ant-tree-title')].map((title) =>
+  return [...document.querySelectorAll('.ant-drawer .ant-tree-title')].map((title) =>
     title.textContent?.trim(),
   );
 }
@@ -69,7 +69,7 @@ describe('tenant package menu permissions', () => {
     await openEditor();
 
     for (const switcher of document.querySelectorAll<HTMLElement>(
-      '.ant-modal .ant-tree-switcher_close',
+      '.ant-drawer .ant-tree-switcher_close',
     )) {
       switcher.click();
     }

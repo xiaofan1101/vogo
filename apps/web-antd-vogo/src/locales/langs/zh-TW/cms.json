@@ -119,7 +119,6 @@
     "remove": "刪除",
     "moveUp": "上移",
     "moveDown": "下移",
-    "save": "儲存",
     "saved": "已儲存",
     "seoHint": "設定官網首頁在搜尋引擎和瀏覽器分頁中顯示的資訊。",
     "seoTitleHint": "建議 30 字以內，留空則使用網站名稱",
@@ -134,7 +133,6 @@
     "hide": "隱藏",
     "emptySummary": "尚未填寫",
     "untitled": "未命名",
-    "cancel": "取消",
     "sectionDescriptions": {
       "announcement": "頁面最上方的一行通知，適合放活動或版本公告",
       "hero": "訪客第一眼看到的標題、介紹和主要按鈕",

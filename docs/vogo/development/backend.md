@@ -84,7 +84,7 @@ apps/server/
 | 接口 | 方法 | 请求 | 权限码 |
 | --- | --- | --- | --- |
 | `/<资源>/list` | GET | `page`（`d:"1"`）、`pageSize`（`d:"10"`，最大 100）、搜索栏字段、`filters`、`createdFrom`/`createdTo` | `<领域>:<资源>:list` |
-| `/<资源>/detail` | GET | `id`；只在列表项不含全部可编辑字段时提供，给编辑弹窗作初值 | `<领域>:<资源>:edit` |
+| `/<资源>/detail` | GET | `id`；只在列表项不含全部可编辑字段时提供，给编辑表单作初值 | `<领域>:<资源>:edit` |
 | `/<资源>/edit` | POST | `id` 为 0 新增，大于 0 编辑 | 新增 `:add`，编辑 `:edit`（`createCode`/`updateCode`） |
 | `/<资源>/delete` | POST | `ids []int64`，`required | max-length:100` | `:delete` |
 | `/<资源>/status` | POST | `ids []int64` + `status`（`in:1,2`） | `:edit` |

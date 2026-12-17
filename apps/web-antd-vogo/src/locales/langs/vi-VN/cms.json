@@ -119,7 +119,6 @@
     "remove": "Xóa",
     "moveUp": "Lên trên",
     "moveDown": "Xuống dưới",
-    "save": "Lưu",
     "saved": "Đã lưu",
     "seoHint": "Thiết lập thông tin trang chủ hiển thị trên công cụ tìm kiếm và thẻ trình duyệt.",
     "seoTitleHint": "Nên dưới 60 ký tự; để trống sẽ dùng tên trang web",
@@ -134,7 +133,6 @@
     "hide": "Ẩn",
     "emptySummary": "Chưa điền",
     "untitled": "Chưa đặt tên",
-    "cancel": "Hủy",
     "sectionDescriptions": {
       "announcement": "Một dòng thông báo ở trên cùng của trang, phù hợp cho thông báo sự kiện hoặc phiên bản",
       "hero": "Tiêu đề, giới thiệu và nút chính mà khách truy cập nhìn thấy đầu tiên",

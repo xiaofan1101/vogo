@@ -282,12 +282,13 @@ defineExpose({ collect });
     <template v-if="selectedScript">
       <a-form-item
         v-for="param in selectedScript.params"
+        class="field-wide"
         :key="param.name"
         :extra="param.description"
         :label="param.name"
         :required="param.required"
       >
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <template v-if="param.type === 'string' && field(param.name).encrypted">
             <template v-if="keepsSaved(field(param.name))">
               <a-tag color="green">{{ $t('task-center.jobs.secretSaved') }}</a-tag>
@@ -333,11 +334,11 @@ defineExpose({ collect });
           </a-checkbox>
         </div>
       </a-form-item>
-      <a-form-item v-if="selectedScript.params.length === 0" :wrapper-col="{ offset: 6 }">
+      <a-form-item v-if="selectedScript.params.length === 0" class="field-wide">
         <span class="text-muted-foreground">{{ $t('task-center.jobs.noScriptParams') }}</span>
       </a-form-item>
     </template>
-    <a-form-item :wrapper-col="{ offset: 6 }">
+    <a-form-item class="field-wide">
       <span class="text-xs text-muted-foreground">{{ $t('task-center.jobs.encryptHint') }}</span>
       <div v-if="savedSecrets.length > 0 && destinationChanged" class="text-xs text-orange-500">
         {{ $t('task-center.jobs.secretReenter') }}
@@ -360,10 +361,11 @@ defineExpose({ collect });
     </a-form-item>
     <a-form-item
       :extra="$t('task-center.jobs.encryptHint')"
+      class="field-wide"
       :label="$t('task-center.jobs.httpHeaders')"
     >
       <div class="w-full space-y-2">
-        <div v-for="(row, index) in headers" :key="index" class="flex items-center gap-2">
+        <div v-for="(row, index) in headers" :key="index" class="flex flex-wrap items-center gap-2">
           <a-input
             v-model:value="row.name"
             :placeholder="$t('task-center.jobs.httpHeaderName')"
@@ -400,7 +402,7 @@ defineExpose({ collect });
         <a-button type="dashed" @click="addHeader">{{ $t('task-center.jobs.addHeader') }}</a-button>
       </div>
     </a-form-item>
-    <a-form-item :label="$t('task-center.jobs.httpBody')">
+    <a-form-item class="field-wide" :label="$t('task-center.jobs.httpBody')">
       <a-textarea v-model:value="body" :rows="4" />
     </a-form-item>
   </template>

@@ -214,6 +214,7 @@ defineExpose({ open: openPackageDialog });
 </script>
 <template>
   <a-modal
+    centered
     v-model:open="packageDialogOpen"
     :confirm-loading="packaging"
     :ok-button-props="{ disabled: !canDownloadPackage }"
@@ -258,7 +259,7 @@ defineExpose({ open: openPackageDialog });
           </ul>
         </template>
       </a-alert>
-      <a-form :label-col="{ span: 8 }" :model="packageForm">
+      <a-form layout="vertical" :model="packageForm">
         <a-form-item :label="$t('agent-manager.common.environment')">
           <a-input
             :value="`${packageConfiguration?.environmentName ?? ''} (${packageConfiguration?.environmentCode ?? ''})`"

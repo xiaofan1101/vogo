@@ -324,6 +324,7 @@ async function saveAssociation() {
       </template>
     </a-table>
     <a-modal
+      centered
       v-model:open="primaryOpen"
       :title="t(selected?.local ? 'setDepartment' : 'setPrimary')"
       :confirm-loading="saving"
@@ -344,6 +345,7 @@ async function saveAssociation() {
       />
     </a-modal>
     <a-modal
+      centered
       v-model:open="associateOpen"
       :title="t('associate')"
       :confirm-loading="saving"

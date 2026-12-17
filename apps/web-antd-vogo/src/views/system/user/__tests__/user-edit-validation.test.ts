@@ -64,15 +64,15 @@ describe('user edit validation', () => {
     const unhandled = collectUnhandledRejections();
     await mountNewUser();
 
-    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
 
-    const errors = [...document.querySelectorAll('.ant-modal .ant-form-item-explain-error')];
+    const errors = [...document.querySelectorAll('.ant-drawer .ant-form-item-explain-error')];
     expect(errors.map((error) => error.textContent?.trim())).toContain(
       'system.texts.enterAUsername',
     );
     expect(unhandled).toEqual([]);
     expect(api.edit).not.toHaveBeenCalled();
-    expect(document.querySelector('.ant-modal-footer .ant-btn-loading')).toBeNull();
+    expect(document.querySelector('.ant-drawer-footer .ant-btn-loading')).toBeNull();
   });
 });

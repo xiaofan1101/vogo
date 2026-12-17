@@ -968,7 +968,7 @@ onBeforeUnmount(() => {
       {{ t('apply') }}
     </a-button>
   </a-modal>
-  <a-modal v-model:open="bindOpen" :title="t('bind')" @ok="bind">
+  <a-modal centered v-model:open="bindOpen" :title="t('bind')" @ok="bind">
     <a-alert class="mb-4" type="warning" :message="t('bindHint')" />
     <p v-if="!isLoginOnly" class="mb-4 text-muted-foreground">
       {{ t('directoryBindPersonnelHint') }}
@@ -983,6 +983,7 @@ onBeforeUnmount(() => {
     />
   </a-modal>
   <a-modal
+    centered
     v-model:open="testOpen"
     :title="t(isLoginOnly ? 'protocolTest' : isDataOnly ? 'directoryTest' : 'test')"
     :confirm-loading="busy"

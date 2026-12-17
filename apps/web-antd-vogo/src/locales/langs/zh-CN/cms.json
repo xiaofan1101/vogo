@@ -119,7 +119,6 @@
     "remove": "删除",
     "moveUp": "上移",
     "moveDown": "下移",
-    "save": "保存",
     "saved": "已保存",
     "seoHint": "设置官网首页在搜索引擎和浏览器标签页中显示的信息。",
     "seoTitleHint": "建议 30 字以内，留空使用站点名称",
@@ -134,7 +133,6 @@
     "hide": "隐藏",
     "emptySummary": "尚未填写",
     "untitled": "未命名",
-    "cancel": "取消",
     "sectionDescriptions": {
       "announcement": "页面最顶部的一行通知，适合放活动或版本公告",
       "hero": "访客第一眼看到的标题、介绍和主按钮",

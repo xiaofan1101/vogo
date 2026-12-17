@@ -119,7 +119,6 @@
     "remove": "Quitar",
     "moveUp": "Subir",
     "moveDown": "Bajar",
-    "save": "Guardar",
     "saved": "Guardado",
     "seoHint": "Defina lo que muestra la página de inicio en los buscadores y en las pestañas del navegador.",
     "seoTitleHint": "Menos de 60 caracteres; si se deja vacío, se usa el nombre del sitio",
@@ -134,7 +133,6 @@
     "hide": "Ocultar",
     "emptySummary": "Sin rellenar",
     "untitled": "Sin título",
-    "cancel": "Cancelar",
     "sectionDescriptions": {
       "announcement": "Un aviso de una línea en la parte superior para novedades o lanzamientos",
       "hero": "El titular, la introducción y los botones principales que los visitantes ven primero",

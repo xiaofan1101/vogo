@@ -119,7 +119,6 @@
     "remove": "Sil",
     "moveUp": "Yukarı taşı",
     "moveDown": "Aşağı taşı",
-    "save": "Kaydet",
     "saved": "Kaydedildi",
     "seoHint": "Web sitesi ana sayfasının arama motorlarında ve tarayıcı sekmelerinde gösterilecek bilgilerini ayarlayın.",
     "seoTitleHint": "60 karakterin altında tutmanız önerilir; boş bırakılırsa site adı kullanılır",
@@ -134,7 +133,6 @@
     "hide": "Gizle",
     "emptySummary": "Henüz doldurulmadı",
     "untitled": "Adsız",
-    "cancel": "İptal",
     "sectionDescriptions": {
       "announcement": "Sayfanın en üstündeki tek satırlık bildirim; etkinlik veya sürüm duyuruları için uygundur",
       "hero": "Ziyaretçilerin ilk gördüğü başlık, tanıtım ve ana düğmeler",

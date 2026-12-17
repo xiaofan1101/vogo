@@ -118,7 +118,7 @@ async function rowControls(username: string) {
 
 function lockedFields() {
   const field = (label: string) =>
-    [...document.querySelectorAll<HTMLElement>('.ant-modal .ant-form-item')].find(
+    [...document.querySelectorAll<HTMLElement>('.ant-drawer .ant-form-item')].find(
       (item) => item.querySelector('.ant-form-item-label')?.textContent?.trim() === label,
     )!;
   return {

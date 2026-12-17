@@ -119,7 +119,6 @@
     "remove": "Hapus",
     "moveUp": "Pindah ke atas",
     "moveDown": "Pindah ke bawah",
-    "save": "Simpan",
     "saved": "Tersimpan",
     "seoHint": "Atur informasi beranda situs web yang ditampilkan di mesin pencari dan tab browser.",
     "seoTitleHint": "Disarankan maksimal 60 karakter; kosongkan untuk menggunakan nama situs",
@@ -134,7 +133,6 @@
     "hide": "Sembunyikan",
     "emptySummary": "Belum diisi",
     "untitled": "Tanpa nama",
-    "cancel": "Batal",
     "sectionDescriptions": {
       "announcement": "Notifikasi satu baris di bagian paling atas halaman, cocok untuk pengumuman acara atau rilis",
       "hero": "Judul, pengantar, dan tombol utama yang pertama kali dilihat pengunjung",

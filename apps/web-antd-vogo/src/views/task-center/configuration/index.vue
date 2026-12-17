@@ -13,6 +13,8 @@ import {
   setTaskAgentConfigurationStatusApi,
 } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -269,60 +271,66 @@ useFieldAccess('agent-manager:configuration');
       </template>
     </a-table>
 
-    <a-modal
+    <FormDrawer
+      icon="lucide:sliders-horizontal"
       v-model:open="editorOpen"
       :confirm-loading="saving"
       :title="$t('task-center.configuration.edit')"
-      width="760px"
       @ok="saveConfiguration"
     >
-      <a-form :label-col="{ span: 7 }" :model="form">
-        <a-form-item :label="$t('task-center.configuration.environment')">
-          <a-input :value="editing?.environmentName" disabled />
-        </a-form-item>
-        <a-form-item :label="$t('task-center.configuration.route')" data-field="routeStrategy">
-          <a-select
-            v-model:value="form.routeStrategy"
-            :options="
-              [
-                'first',
-                'last',
-                'round_robin',
-                'random',
-                'consistent_hash',
-                'lfu',
-                'lru',
-                'failover',
-                'busyover',
-                'sharding_broadcast',
-              ].map((value) => ({ label: $t(`task-center.options.route.${value}`), value }))
-            "
-          />
-        </a-form-item>
-        <a-form-item :label="$t('task-center.configuration.block')" data-field="blockStrategy">
-          <a-select
-            v-model:value="form.blockStrategy"
-            :options="
-              ['serial', 'discard_later', 'cover_early'].map((value) => ({
-                label: $t(`task-center.options.block.${value}`),
-                value,
-              }))
-            "
-          />
-        </a-form-item>
-        <a-form-item
-          :label="$t('task-center.configuration.concurrency')"
-          data-field="maxConcurrency"
-        >
-          <a-input-number v-model:value="form.maxConcurrency" :max="100000" :min="1" />
-        </a-form-item>
-        <a-form-item :label="$t('task-center.configuration.settings')" data-field="settings">
-          <a-textarea v-model:value="settingsText" :rows="10" class="font-mono" />
-          <div class="text-xs text-muted-foreground">
-            {{ $t('task-center.configuration.settingsHint') }}
-          </div>
-        </a-form-item>
+      <a-form layout="vertical" :model="form">
+        <FormSection>
+          <a-form-item :label="$t('task-center.configuration.environment')">
+            <a-input :value="editing?.environmentName" disabled />
+          </a-form-item>
+          <a-form-item :label="$t('task-center.configuration.route')" data-field="routeStrategy">
+            <a-select
+              v-model:value="form.routeStrategy"
+              :options="
+                [
+                  'first',
+                  'last',
+                  'round_robin',
+                  'random',
+                  'consistent_hash',
+                  'lfu',
+                  'lru',
+                  'failover',
+                  'busyover',
+                  'sharding_broadcast',
+                ].map((value) => ({ label: $t(`task-center.options.route.${value}`), value }))
+              "
+            />
+          </a-form-item>
+          <a-form-item :label="$t('task-center.configuration.block')" data-field="blockStrategy">
+            <a-select
+              v-model:value="form.blockStrategy"
+              :options="
+                ['serial', 'discard_later', 'cover_early'].map((value) => ({
+                  label: $t(`task-center.options.block.${value}`),
+                  value,
+                }))
+              "
+            />
+          </a-form-item>
+          <a-form-item
+            :label="$t('task-center.configuration.concurrency')"
+            data-field="maxConcurrency"
+          >
+            <a-input-number v-model:value="form.maxConcurrency" :max="100000" :min="1" />
+          </a-form-item>
+          <a-form-item
+            class="field-wide"
+            :label="$t('task-center.configuration.settings')"
+            data-field="settings"
+          >
+            <a-textarea v-model:value="settingsText" :rows="10" class="font-mono" />
+            <div class="text-xs text-muted-foreground">
+              {{ $t('task-center.configuration.settingsHint') }}
+            </div>
+          </a-form-item>
+        </FormSection>
       </a-form>
-    </a-modal>
+    </FormDrawer>
   </BusinessDataView>
 </template>

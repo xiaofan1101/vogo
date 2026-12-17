@@ -7,8 +7,11 @@ import { message } from 'ant-design-vue';
 
 import { editDictDataApi } from '#/api/system/dict-data';
 import DictSelect from '#/components/dict-select.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'DictDataEdit' });
 
@@ -75,12 +78,7 @@ watch(open, async (val) => {
 });
 
 async function handleOk() {
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
     await editDictDataApi(formState.value);
@@ -95,83 +93,81 @@ async function handleOk() {
 </script>
 
 <template>
-  <a-modal
+  <FormDrawer
     v-model:open="open"
     :confirm-loading="confirmLoading"
     :title="record ? $t('system.texts.editDictionaryEntry') : $t('system.texts.addDictionaryEntry')"
-    :width="600"
     @ok="handleOk"
+    icon="lucide:book-open"
   >
-    <a-form
-      ref="formRef"
-      :label-col="{ sm: { span: 5 }, xs: { span: 24 } }"
-      :model="formState"
-      :rules="rules"
-      :wrapper-col="{ sm: { span: 19 }, xs: { span: 24 } }"
-    >
-      <a-form-item :label="$t('system.texts.dictionaryLabel')" name="label">
-        <a-input
-          v-model:value="formState.label"
-          :placeholder="$t('system.texts.enterADictionaryLabel')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.dictionaryValue')" name="value">
-        <a-input
-          v-model:value="formState.value"
-          :disabled="valueLocked"
-          :placeholder="$t('system.texts.enterADictionaryValue')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.styleAttribute')" name="cssClass">
-        <a-input
-          v-model:value="formState.cssClass"
-          :placeholder="$t('system.texts.enterAStyleAttribute')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.displayStyle')" name="listClass">
-        <a-select
-          v-model:value="formState.listClass"
-          allow-clear
-          :placeholder="$t('system.texts.selectADisplayStyle')"
-        >
-          <a-select-option value="default">{{ $t('system.texts.default') }}</a-select-option>
-          <a-select-option value="success">{{ $t('system.texts.succeeded') }}</a-select-option>
-          <a-select-option value="warning">{{ $t('system.texts.warning') }}</a-select-option>
-          <a-select-option value="error">{{ $t('system.texts.error') }}</a-select-option>
-          <a-select-option value="processing">{{ $t('system.texts.processing') }}</a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.defaultStatus')" name="isDefault">
-        <a-select v-model:value="formState.isDefault" :placeholder="$t('system.texts.select')">
-          <a-select-option :value="true">{{ $t('system.texts.yes') }}</a-select-option>
-          <a-select-option :value="false">{{ $t('system.texts.no') }}</a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-        <a-input-number
-          v-model:value="formState.sort"
-          :min="0"
-          :placeholder="$t('system.texts.enterASortOrder')"
-          style="width: 100%"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.status')" name="status">
-        <DictSelect
-          v-model:value="formState.status"
-          :disabled="valueLocked"
-          :placeholder="$t('system.texts.selectAStatus')"
-          type="sys_common_status"
-          value-type="number"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.remarks')" name="remark">
-        <a-textarea
-          v-model:value="formState.remark"
-          :maxlength="500"
-          :rows="3"
-          :placeholder="$t('system.texts.enterRemarks')"
-        />
-      </a-form-item>
+    <a-form layout="vertical" ref="formRef" scroll-to-first-error :model="formState" :rules="rules">
+      <FormSection>
+        <a-form-item :label="$t('system.texts.dictionaryLabel')" name="label">
+          <a-input
+            v-model:value="formState.label"
+            :placeholder="$t('system.texts.enterADictionaryLabel')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.dictionaryValue')" name="value">
+          <a-input
+            v-model:value="formState.value"
+            :disabled="valueLocked"
+            :placeholder="$t('system.texts.enterADictionaryValue')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.styleAttribute')" name="cssClass">
+          <a-input
+            v-model:value="formState.cssClass"
+            :placeholder="$t('system.texts.enterAStyleAttribute')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.displayStyle')" name="listClass">
+          <a-select
+            v-model:value="formState.listClass"
+            allow-clear
+            :placeholder="$t('system.texts.selectADisplayStyle')"
+          >
+            <a-select-option value="default">{{ $t('system.texts.default') }}</a-select-option>
+            <a-select-option value="success">{{ $t('system.texts.succeeded') }}</a-select-option>
+            <a-select-option value="warning">{{ $t('system.texts.warning') }}</a-select-option>
+            <a-select-option value="error">{{ $t('system.texts.error') }}</a-select-option>
+            <a-select-option value="processing">{{
+              $t('system.texts.processing')
+            }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.defaultStatus')" name="isDefault">
+          <a-select v-model:value="formState.isDefault" :placeholder="$t('system.texts.select')">
+            <a-select-option :value="true">{{ $t('system.texts.yes') }}</a-select-option>
+            <a-select-option :value="false">{{ $t('system.texts.no') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
+          <a-input-number
+            v-model:value="formState.sort"
+            :min="0"
+            :placeholder="$t('system.texts.enterASortOrder')"
+            style="width: 100%"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.status')" name="status">
+          <DictSelect
+            v-model:value="formState.status"
+            :disabled="valueLocked"
+            :placeholder="$t('system.texts.selectAStatus')"
+            type="sys_common_status"
+            value-type="number"
+          />
+        </a-form-item>
+        <a-form-item class="field-wide" :label="$t('system.texts.remarks')" name="remark">
+          <a-textarea
+            v-model:value="formState.remark"
+            :maxlength="500"
+            :rows="3"
+            :placeholder="$t('system.texts.enterRemarks')"
+          />
+        </a-form-item>
+      </FormSection>
     </a-form>
-  </a-modal>
+  </FormDrawer>
 </template>

@@ -171,6 +171,7 @@ onBeforeUnmount(stopRefresh);
 
 <template>
   <a-modal
+    centered
     v-model:open="open"
     :confirm-loading="submitting"
     :ok-text="$t('tenant.backup.memberRestore.start')"
@@ -186,7 +187,7 @@ onBeforeUnmount(stopRefresh);
       show-icon
       type="warning"
     />
-    <a-form :label-col="{ span: 5 }">
+    <a-form layout="vertical">
       <a-form-item :label="$t('tenant.backup.sourceTenant')">
         <span class="font-mono">{{ record?.tenantId }}</span>
       </a-form-item>

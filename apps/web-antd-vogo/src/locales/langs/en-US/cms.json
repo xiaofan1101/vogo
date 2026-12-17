@@ -119,7 +119,6 @@
     "remove": "Remove",
     "moveUp": "Move Up",
     "moveDown": "Move Down",
-    "save": "Save",
     "saved": "Saved",
     "seoHint": "Set what the homepage shows in search engines and browser tabs.",
     "seoTitleHint": "Keep it under 60 characters; empty uses the site name",
@@ -134,7 +133,6 @@
     "hide": "Hide",
     "emptySummary": "Not filled in",
     "untitled": "Untitled",
-    "cancel": "Cancel",
     "sectionDescriptions": {
       "announcement": "A one-line notice at the very top for news or releases",
       "hero": "The headline, introduction and main buttons visitors see first",

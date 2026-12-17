@@ -362,7 +362,7 @@ function moreActions(record: TenantPackageApi.Item) {
     </a-table>
 
     <PackageEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
-    <a-modal v-model:open="syncPreviewOpen" :title="$t('tenant.package.syncTitle')">
+    <a-modal centered v-model:open="syncPreviewOpen" :title="$t('tenant.package.syncTitle')">
       <a-descriptions :column="1" bordered size="small">
         <a-descriptions-item :label="$t('tenant.common.package')">
           {{ syncRecord?.name }}

@@ -9,7 +9,9 @@ import type { UserApi } from '#/api/system/user';
 import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
+import { IconifyIcon } from '@vben/icons';
 import { useUserStore } from '@vben/stores';
+import { formatDateTime } from '@vben/utils';
 
 import { message, TreeSelect } from 'ant-design-vue';
 
@@ -18,8 +20,13 @@ import { getPostListApi } from '#/api/system/post';
 import { getRoleListApi } from '#/api/system/role';
 import { editUserApi } from '#/api/system/user';
 import DictSelect from '#/components/dict-select.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
+import { joinList, withNote } from '#/utils/list-text';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'UserEdit' });
 
@@ -35,6 +42,8 @@ type ValidityRange = [null | string, null | string];
 const open = defineModel<boolean>('open', { default: false });
 
 const futureDateRangePresets = computed(() => createFutureDateRangePresets());
+const { canView } = useFieldAccess();
+const moreOpen = ref(false);
 const userStore = useUserStore();
 const confirmLoading = ref(false);
 const deptList = ref<DeptApi.Item[]>([]);
@@ -83,6 +92,9 @@ const isPlatformSuperAdminLocked = computed(
 );
 
 const rules = computed(() => ({
+  password: [
+    { message: $t('system.texts.enterAPassword'), required: !props.record, trigger: 'blur' },
+  ],
   username: [{ message: $t('system.texts.enterAUsername'), required: true, trigger: 'blur' }],
 }));
 
@@ -104,6 +116,64 @@ function buildDeptTree(list: DeptApi.Item[], localOnly: boolean): TreeSelectProp
 const deptTree = computed(() => buildDeptTree(deptList.value, !directoryManaged.value));
 const deptScopeTree = computed(() => buildDeptTree(deptList.value, false));
 
+const moreFields = computed(() =>
+  joinList(
+    [
+      canView('sort') ? $t('system.texts.sortOrder') : '',
+      canView('remark') ? $t('system.texts.remarks') : '',
+    ].filter(Boolean),
+  ),
+);
+
+const departmentNames = computed(() => {
+  const names = new Map<string, string>();
+  function add(items: DeptApi.Item[]) {
+    for (const item of items) {
+      names.set(item.id, item.name);
+      if (item.children) add(item.children);
+    }
+  }
+  add(deptList.value);
+  return names;
+});
+
+const validityText = computed(() => {
+  if (!canView('validityRange')) return '';
+  if (validityMode.value === 'permanent') return $t('system.texts.permanent');
+  const [from, until] = validityRange.value;
+  if (!from && !until) return $t('system.texts.customValidityPeriod');
+  return $t('system.texts.arg0ToArg1', {
+    arg0: from ? formatDateTime(from) : $t('system.texts.unlimited'),
+    arg1: until ? formatDateTime(until) : $t('system.texts.unlimited'),
+  });
+});
+
+// 摘要不经过 AFormItem，需独立检查每个来源字段；只显示选项名称，不回显内部 ID。
+const review = computed(() => {
+  const form = formState.value;
+  const username = canView('username') ? form.username : '';
+  const name = canView('realName') ? form.realName : '';
+  const account = name && username ? withNote(name, username) : name || username;
+  const dept =
+    canView('deptId') && canView('deptName') && form.deptId
+      ? departmentNames.value.get(form.deptId)
+      : '';
+  const roles =
+    canView('roleIds') && canView('roleNames')
+      ? joinList(
+          roleList.value.filter((role) => form.roleIds?.includes(role.id)).map((role) => role.name),
+        )
+      : '';
+  return [account, dept, roles, validityText.value].filter(Boolean).join(' · ');
+});
+const extraScope = computed(() => {
+  if (!canView('deptScopeIds')) return '';
+  const names = (formState.value.deptScopeIds ?? []).flatMap(
+    (id) => departmentNames.value.get(id) || [],
+  );
+  return names.length > 0 ? $t('formLayout.extraScope', { names: joinList(names) }) : '';
+});
+
 // 岗位在服务端以逗号分隔保存，界面按多选编辑。
 const postIdList = computed<string[]>({
   get: () => (formState.value.postIds ? formState.value.postIds.split(',').filter(Boolean) : []),
@@ -115,7 +185,7 @@ const { hasAccessByCodes } = useAccess();
 const emptyPage = { items: [], total: 0 };
 
 /** 只加载有查看权限的选项，缺少权限时表单照常打开。 */
-async function loadOptions() {
+async function loadOptions(stale: () => boolean) {
   const [deptData, roleData, postData] = await Promise.all([
     hasAccessByCodes(['system:dept:list']) ? getDeptListApi() : Promise.resolve([]),
     hasAccessByCodes(['system:role:list'])
@@ -125,18 +195,31 @@ async function loadOptions() {
       ? getPostListApi({ page: 1, pageSize: 1000 })
       : Promise.resolve(emptyPage),
   ]);
+  if (stale()) return;
   deptList.value = deptData;
   roleList.value = roleData.items;
   postList.value = postData.items;
 }
 
-watch(open, (val) => {
-  if (val) {
-    resetForm();
-    // 选项加载失败时请求拦截器已提示；表单已按当前记录重置，不会留着上一条记录。
-    void loadOptions().catch(() => {});
-  }
-});
+watch(
+  open,
+  (val, _, onCleanup) => {
+    if (val) {
+      let stale = false;
+      onCleanup(() => {
+        stale = true;
+      });
+      moreOpen.value = false;
+      deptList.value = [];
+      postList.value = [];
+      roleList.value = [];
+      resetForm();
+      // 选项加载失败时请求拦截器已提示；表单已按当前记录重置，不会留着上一条记录。
+      void loadOptions(() => stale).catch(() => {});
+    }
+  },
+  { immediate: true },
+);
 
 function resetForm() {
   validityMode.value =
@@ -192,12 +275,7 @@ function handleValidityModeChange(mode: ValidityMode) {
 }
 
 async function handleOk() {
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   try {
     if (
       validityMode.value === 'limited' &&
@@ -219,11 +297,12 @@ async function handleOk() {
 </script>
 
 <template>
-  <a-modal
+  <FormDrawer
     v-model:open="open"
     :confirm-loading="confirmLoading"
     :title="record ? $t('system.texts.editUser') : $t('system.texts.addUser')"
-    :width="640"
+    :icon="record ? 'lucide:user-round-pen' : 'lucide:user-round-plus'"
+    :ok-text="record ? $t('formLayout.saveChanges') : $t('formLayout.createUser')"
     @ok="handleOk"
   >
     <a-alert
@@ -233,125 +312,134 @@ async function handleOk() {
       show-icon
       :message="$t('identity.managedProfile')"
     />
-    <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item :label="$t('system.texts.username')" name="username">
-        <a-input
-          v-model:value="formState.username"
-          :disabled="!!record"
-          :placeholder="$t('system.texts.enterAUsername')"
-        />
-      </a-form-item>
-      <a-form-item v-if="!record" :label="$t('system.texts.password')" name="password">
-        <a-input-password
-          v-model:value="formState.password"
-          :placeholder="$t('system.texts.enterAPassword')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.name')" name="realName">
-        <a-input
-          v-model:value="formState.realName"
-          :disabled="directoryManaged"
-          :placeholder="$t('system.texts.enterAName')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.gender')" name="gender">
-        <DictSelect v-model:value="formState.gender" type="sys_user_gender" value-type="number" />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.mobileNumber')" name="phone">
-        <a-input
-          v-model:value="formState.phone"
-          :disabled="directoryManaged"
-          :placeholder="$t('system.texts.enterAMobileNumber')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.email')" name="email">
-        <a-input
-          v-model:value="formState.email"
-          :disabled="directoryManaged"
-          :placeholder="$t('system.texts.enterAnEmailAddress')"
-        />
-      </a-form-item>
-      <a-form-item
-        :label="$t('identity.employees.accountDepartment')"
-        name="deptId"
-        :extra="$t('identity.employees.accountDepartmentHelp')"
-      >
-        <a-tree-select
-          v-model:value="formState.deptId"
-          :tree-data="deptTree"
-          allow-clear
-          data-test="user-dept"
-          :placeholder="$t('system.texts.selectADepartment')"
-          tree-default-expand-all
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.role')" name="roleIds">
-        <a-select
-          v-model:value="formState.roleIds"
-          :disabled="isPlatformSuperAdminLocked"
-          mode="multiple"
-          :placeholder="$t('system.texts.selectARole')"
+    <a-form ref="formRef" layout="vertical" scroll-to-first-error :model="formState" :rules="rules">
+      <FormSection :title="$t('formLayout.account')" icon="lucide:key-round">
+        <a-form-item :label="$t('system.texts.username')" name="username">
+          <a-input
+            v-model:value="formState.username"
+            autocomplete="off"
+            :disabled="!!record"
+            :placeholder="$t('system.texts.enterAUsername')"
+          />
+        </a-form-item>
+        <a-form-item v-if="!record" :label="$t('formLayout.initialPassword')" name="password">
+          <a-input-password
+            autocomplete="new-password"
+            v-model:value="formState.password"
+            :placeholder="$t('system.texts.enterAPassword')"
+          />
+        </a-form-item>
+      </FormSection>
+      <FormSection :title="$t('formLayout.profile')" icon="lucide:user-round">
+        <a-form-item :label="$t('system.texts.name')" name="realName">
+          <a-input
+            v-model:value="formState.realName"
+            :disabled="directoryManaged"
+            :placeholder="$t('system.texts.enterAName')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.gender')" name="gender">
+          <DictSelect v-model:value="formState.gender" type="sys_user_gender" value-type="number" />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.mobileNumber')" name="phone">
+          <a-input
+            v-model:value="formState.phone"
+            :disabled="directoryManaged"
+            :placeholder="$t('system.texts.enterAMobileNumber')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.email')" name="email">
+          <a-input
+            v-model:value="formState.email"
+            :disabled="directoryManaged"
+            :placeholder="$t('system.texts.enterAnEmailAddress')"
+          />
+        </a-form-item>
+      </FormSection>
+      <FormSection :title="$t('formLayout.organization')" icon="lucide:network">
+        <a-form-item
+          :label="$t('identity.employees.accountDepartment')"
+          name="deptId"
+          :tooltip="
+            record
+              ? $t('identity.employees.accountDepartmentHelp')
+              : $t('formLayout.departmentHelp')
+          "
         >
-          <a-select-option
-            v-for="role in roleList"
-            :key="role.id"
-            :disabled="
-              (directoryManaged && role.isBuiltin) ||
-              (role.code === 'superadmin' && !currentIsPlatformSuperAdmin)
-            "
-            :value="role.id"
+          <a-tree-select
+            v-model:value="formState.deptId"
+            :tree-data="deptTree"
+            allow-clear
+            data-test="user-dept"
+            :placeholder="$t('system.texts.selectADepartment')"
+            tree-default-expand-all
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.post')" name="postIds">
+          <a-select
+            v-model:value="postIdList"
+            mode="multiple"
+            :placeholder="$t('system.texts.selectAPost')"
           >
-            {{ role.name }}
-          </a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.visibleDepartments')" name="deptScopeIds">
-        <a-tree-select
-          v-model:value="formState.deptScopeIds"
-          :tree-data="deptScopeTree"
-          allow-clear
-          data-test="user-dept-scope"
-          multiple
-          :placeholder="
+            <a-select-option v-for="post in postList" :key="post.id" :value="String(post.id)">
+              {{ post.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.role')" name="roleIds">
+          <a-select
+            v-model:value="formState.roleIds"
+            :disabled="isPlatformSuperAdminLocked"
+            mode="multiple"
+            :placeholder="$t('system.texts.selectARole')"
+          >
+            <a-select-option
+              v-for="role in roleList"
+              :key="role.id"
+              :disabled="
+                (directoryManaged && role.isBuiltin) ||
+                (role.code === 'superadmin' && !currentIsPlatformSuperAdmin)
+              "
+              :value="role.id"
+            >
+              {{ role.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item
+          :tooltip="
             $t('system.texts.canAdditionallyViewDataFromSelectedDepartmentsAndTheirSubdepartments')
           "
-          :show-checked-strategy="TreeSelect.SHOW_PARENT"
-          tree-checkable
-          tree-default-expand-all
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.post')" name="postIds">
-        <a-select
-          v-model:value="postIdList"
-          mode="multiple"
-          :placeholder="$t('system.texts.selectAPost')"
+          :label="$t('system.texts.visibleDepartments')"
+          name="deptScopeIds"
         >
-          <a-select-option v-for="post in postList" :key="post.id" :value="String(post.id)">
-            {{ post.name }}
-          </a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-        <a-input-number
-          v-model:value="formState.sort"
-          :min="0"
-          :placeholder="$t('system.texts.enterASortOrder')"
-          style="width: 100%"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.status')" name="status">
-        <DictSelect
-          v-model:value="formState.status"
-          :disabled="isPlatformSuperAdminLocked"
-          :placeholder="$t('system.texts.selectAStatus')"
-          type="sys_common_status"
-          value-type="number"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.accountValidity')" data-field="validityRange">
-        <a-space direction="vertical" class="w-full">
+          <a-tree-select
+            v-model:value="formState.deptScopeIds"
+            :tree-data="deptScopeTree"
+            allow-clear
+            data-test="user-dept-scope"
+            multiple
+            :placeholder="$t('system.texts.selectADepartment')"
+            :show-checked-strategy="TreeSelect.SHOW_PARENT"
+            tree-checkable
+            tree-default-expand-all
+          />
+        </a-form-item>
+      </FormSection>
+      <FormSection :title="$t('formLayout.accountSettings')" icon="lucide:settings">
+        <a-form-item :label="$t('system.texts.status')" name="status">
+          <DictSelect
+            v-model:value="formState.status"
+            :disabled="isPlatformSuperAdminLocked"
+            :placeholder="$t('system.texts.selectAStatus')"
+            type="sys_common_status"
+            value-type="number"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.accountValidity')" data-field="validityRange">
           <a-segmented
             v-model:value="validityMode"
+            class="validity-mode"
             :disabled="isPlatformSuperAdminLocked"
             :options="[
               { label: $t('system.texts.permanent'), value: 'permanent' },
@@ -359,8 +447,14 @@ async function handleOk() {
             ]"
             @change="handleValidityModeChange"
           />
+        </a-form-item>
+        <a-form-item
+          v-if="validityMode === 'limited'"
+          class="field-wide"
+          data-field="validityRange"
+        >
           <a-range-picker
-            v-if="validityMode === 'limited'"
+            :aria-label="$t('system.texts.accountValidity')"
             v-model:value="validityRange"
             :allow-empty="[true, true]"
             :disabled="isPlatformSuperAdminLocked"
@@ -373,15 +467,125 @@ async function handleOk() {
             show-time
             value-format="YYYY-MM-DDTHH:mm:ssZ"
           />
-        </a-space>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.remarks')" name="remark">
-        <a-textarea
-          v-model:value="formState.remark"
-          :rows="3"
-          :placeholder="$t('system.texts.enterRemarks')"
-        />
-      </a-form-item>
+        </a-form-item>
+      </FormSection>
+      <template v-if="moreFields">
+        <button
+          class="more-toggle"
+          type="button"
+          :aria-expanded="moreOpen"
+          @click="moreOpen = !moreOpen"
+        >
+          <IconifyIcon
+            :icon="moreOpen ? 'lucide:chevron-down' : 'lucide:chevron-right'"
+            class="size-4"
+            aria-hidden="true"
+          />
+          {{ $t('formLayout.more') }}
+          <span class="text-muted-foreground font-normal">{{ moreFields }}</span>
+        </button>
+        <FormSection v-show="moreOpen">
+          <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
+            <a-input-number
+              v-model:value="formState.sort"
+              :min="0"
+              :placeholder="$t('system.texts.enterASortOrder')"
+              style="width: 100%"
+            />
+          </a-form-item>
+          <a-form-item class="field-wide" :label="$t('system.texts.remarks')" name="remark">
+            <a-textarea
+              v-model:value="formState.remark"
+              :rows="3"
+              :placeholder="$t('system.texts.enterRemarks')"
+            />
+          </a-form-item>
+        </FormSection>
+      </template>
     </a-form>
-  </a-modal>
+
+    <aside v-if="review || extraScope" class="user-review">
+      <div class="review-heading">
+        <IconifyIcon
+          icon="lucide:shield-check"
+          class="text-primary size-5 shrink-0"
+          aria-hidden="true"
+        />
+        {{ record ? $t('formLayout.reviewSave') : $t('formLayout.reviewCreate') }}
+      </div>
+      <div class="review-details">
+        <div>{{ review }}</div>
+        <div v-if="extraScope" class="text-primary">{{ extraScope }}</div>
+      </div>
+    </aside>
+  </FormDrawer>
 </template>
+
+<style scoped>
+.more-toggle,
+.review-heading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+}
+
+.validity-mode {
+  max-width: 100%;
+}
+
+.validity-mode :deep(.ant-segmented-item-label) {
+  padding-inline: 14px;
+  white-space: normal;
+}
+
+.validity-mode :deep(.ant-segmented-item-selected) {
+  color: hsl(var(--primary));
+  box-shadow: inset 0 0 0 1px hsl(var(--primary));
+}
+
+.more-toggle {
+  margin-block-start: 18px;
+}
+
+.user-review {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  padding: 14px 18px;
+  margin-block-start: 24px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  background: hsl(var(--primary) / 6%);
+  border: 1px solid hsl(var(--primary) / 28%);
+  border-radius: 8px;
+}
+
+.review-heading {
+  flex: none;
+  max-width: 36%;
+}
+
+.review-details {
+  padding-inline-start: 20px;
+  line-height: 1.7;
+  border-inline-start: 1px solid hsl(var(--primary) / 20%);
+}
+
+@media (width < 640px) {
+  .user-review {
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .review-heading {
+    max-width: none;
+  }
+
+  .review-details {
+    padding-inline-start: 0;
+    border: none;
+  }
+}
+</style>

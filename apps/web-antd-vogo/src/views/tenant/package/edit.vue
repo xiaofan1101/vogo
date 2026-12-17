@@ -9,7 +9,10 @@ import { message } from 'ant-design-vue';
 import { getMenuListApi } from '#/api/system/menu';
 import { editTenantPackageApi, getTenantPackageDetailApi } from '#/api/tenant/package';
 import DictSelect from '#/components/dict-select.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 import { buildPackageMenuTree, tenantBaselineMenuKeys } from './menu-tree';
 
@@ -131,12 +134,7 @@ function handleCheck(checked: number[] | { checked: number[]; halfChecked: numbe
 }
 
 async function handleOk() {
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
     await editTenantPackageApi({
@@ -153,86 +151,96 @@ async function handleOk() {
 </script>
 
 <template>
-  <a-modal
+  <FormDrawer
     v-model:open="open"
     :confirm-loading="confirmLoading"
     :title="record ? $t('tenant.package.edit') : $t('tenant.package.new')"
-    :width="640"
     @ok="handleOk"
+    icon="lucide:package"
   >
-    <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item :label="$t('tenant.package.name')" name="name">
-        <a-input v-model:value="formState.name" :placeholder="$t('tenant.package.validateName')" />
-      </a-form-item>
-      <a-form-item :label="$t('tenant.package.code')" name="code">
-        <a-input v-model:value="formState.code" :placeholder="$t('tenant.package.validateCode')" />
-      </a-form-item>
-      <a-form-item :label="$t('tenant.package.maxUsers')" name="maxUsers">
-        <a-input-number
-          v-model:value="formState.maxUsers"
-          :min="0"
-          :placeholder="$t('tenant.package.unlimitedPlaceholder')"
-          style="width: 100%"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('tenant.package.maxStorageMb')" name="maxStorage">
-        <a-input-number
-          v-model:value="formState.maxStorage"
-          :min="0"
-          :placeholder="$t('tenant.package.unlimitedPlaceholder')"
-          style="width: 100%"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('tenant.package.monthlyPriceCents')" name="monthlyPriceCents">
-        <a-input-number
-          v-model:value="formState.monthlyPriceCents"
-          :min="0"
-          :placeholder="$t('tenant.package.freePricing')"
-          style="width: 100%"
-        />
-      </a-form-item>
-      <a-form-item
-        :extra="$t('tenant.package.allowCustomBrandHint')"
-        :label="$t('tenant.package.allowCustomBrand')"
-        name="allowCustomBrand"
-      >
-        <a-switch v-model:checked="formState.allowCustomBrand" />
-      </a-form-item>
-      <a-form-item :label="$t('tenant.common.sort')" name="sort">
-        <a-input-number
-          v-model:value="formState.sort"
-          :min="0"
-          :placeholder="$t('tenant.list.sortPlaceholder')"
-          style="width: 100%"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('tenant.common.status')" name="status">
-        <DictSelect
-          v-model:value="formState.status"
-          :placeholder="$t('tenant.list.validateStatus')"
-          type="sys_common_status"
-          value-type="number"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('tenant.common.remark')" name="remark">
-        <a-textarea
-          v-model:value="formState.remark"
-          :rows="3"
-          :placeholder="$t('tenant.list.remarkPlaceholder')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('tenant.package.menuPermissions')">
-        <div class="max-h-[300px] w-full overflow-auto rounded border border-gray-200 p-2">
-          <a-tree
-            :checked-keys="checkedKeys"
-            :tree-data="menuTreeData"
-            checkable
-            check-strictly
-            default-expand-all
-            @check="handleCheck"
+    <a-form layout="vertical" ref="formRef" scroll-to-first-error :model="formState" :rules="rules">
+      <FormSection :title="$t('formLayout.basic')" icon="lucide:package">
+        <a-form-item :label="$t('tenant.package.name')" name="name">
+          <a-input
+            v-model:value="formState.name"
+            :placeholder="$t('tenant.package.validateName')"
           />
-        </div>
-      </a-form-item>
+        </a-form-item>
+        <a-form-item :label="$t('tenant.package.code')" name="code">
+          <a-input
+            v-model:value="formState.code"
+            :placeholder="$t('tenant.package.validateCode')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('tenant.package.maxUsers')" name="maxUsers">
+          <a-input-number
+            v-model:value="formState.maxUsers"
+            :min="0"
+            :placeholder="$t('tenant.package.unlimitedPlaceholder')"
+            style="width: 100%"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('tenant.package.maxStorageMb')" name="maxStorage">
+          <a-input-number
+            v-model:value="formState.maxStorage"
+            :min="0"
+            :placeholder="$t('tenant.package.unlimitedPlaceholder')"
+            style="width: 100%"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('tenant.package.monthlyPriceCents')" name="monthlyPriceCents">
+          <a-input-number
+            v-model:value="formState.monthlyPriceCents"
+            :min="0"
+            :placeholder="$t('tenant.package.freePricing')"
+            style="width: 100%"
+          />
+        </a-form-item>
+        <a-form-item
+          :extra="$t('tenant.package.allowCustomBrandHint')"
+          :label="$t('tenant.package.allowCustomBrand')"
+          name="allowCustomBrand"
+        >
+          <a-switch v-model:checked="formState.allowCustomBrand" />
+        </a-form-item>
+        <a-form-item :label="$t('tenant.common.sort')" name="sort">
+          <a-input-number
+            v-model:value="formState.sort"
+            :min="0"
+            :placeholder="$t('tenant.list.sortPlaceholder')"
+            style="width: 100%"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('tenant.common.status')" name="status">
+          <DictSelect
+            v-model:value="formState.status"
+            :placeholder="$t('tenant.list.validateStatus')"
+            type="sys_common_status"
+            value-type="number"
+          />
+        </a-form-item>
+        <a-form-item class="field-wide" :label="$t('tenant.common.remark')" name="remark">
+          <a-textarea
+            v-model:value="formState.remark"
+            :rows="3"
+            :placeholder="$t('tenant.list.remarkPlaceholder')"
+          />
+        </a-form-item>
+      </FormSection>
+      <FormSection :title="$t('formLayout.permissions')" icon="lucide:shield-check">
+        <a-form-item class="field-wide" :label="$t('tenant.package.menuPermissions')">
+          <div class="max-h-[300px] w-full overflow-auto rounded border border-gray-200 p-2">
+            <a-tree
+              :checked-keys="checkedKeys"
+              :tree-data="menuTreeData"
+              checkable
+              check-strictly
+              default-expand-all
+              @check="handleCheck"
+            />
+          </div>
+        </a-form-item>
+      </FormSection>
     </a-form>
-  </a-modal>
+  </FormDrawer>
 </template>

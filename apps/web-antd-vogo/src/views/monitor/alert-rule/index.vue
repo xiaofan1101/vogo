@@ -17,6 +17,8 @@ import {
 } from '#/api/monitor/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -424,12 +426,12 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
         </template>
       </a-table>
 
-      <a-modal
+      <FormDrawer
         v-model:open="editOpen"
         :confirm-loading="saving"
         :title="form.id ? $t('operations.alert.editRule') : $t('operations.alert.addRule')"
-        :width="720"
         @ok="saveRule"
+        icon="lucide:bell-ring"
       >
         <a-alert
           v-if="form.id"
@@ -438,88 +440,117 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
           show-icon
           type="info"
         />
-        <a-form :label-col="{ span: 7 }" :model="form">
-          <a-form-item :label="$t('operations.alert.name')" required data-field="name">
-            <a-input v-model:value="form.name" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.alert.metric')" required data-field="metric">
-            <a-select v-model:value="form.metric">
-              <a-select-option v-for="metric in ALERT_METRICS" :key="metric" :value="metric">
-                {{ alertMetricLabel(metric) }}
-              </a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('operations.alert.condition')" required>
-            <a-space>
-              <a-select
-                v-if="fieldAccess.canView('comparator')"
-                :disabled="!fieldAccess.canEdit('comparator')"
-                v-model:value="form.comparator"
-                style="width: 90px"
-              >
-                <a-select-option
-                  v-for="item in ['>', '>=', '<', '<=', '=', '!=']"
-                  :key="item"
-                  :value="item"
-                >
-                  {{ item }}
+        <a-form layout="vertical" :model="form">
+          <FormSection :title="$t('formLayout.basic')" icon="lucide:sliders-horizontal">
+            <a-form-item :label="$t('operations.alert.name')" required data-field="name">
+              <a-input v-model:value="form.name" />
+            </a-form-item>
+            <a-form-item :label="$t('operations.alert.metric')" required data-field="metric">
+              <a-select v-model:value="form.metric">
+                <a-select-option v-for="metric in ALERT_METRICS" :key="metric" :value="metric">
+                  {{ alertMetricLabel(metric) }}
                 </a-select-option>
               </a-select>
-              <a-input-number
-                v-if="fieldAccess.canView('threshold')"
-                :disabled="!fieldAccess.canEdit('threshold')"
-                v-model:value="form.threshold"
-                style="width: 180px"
+            </a-form-item>
+            <a-form-item :label="$t('operations.alert.condition')" required>
+              <a-space wrap>
+                <a-select
+                  v-if="fieldAccess.canView('comparator')"
+                  :disabled="!fieldAccess.canEdit('comparator')"
+                  v-model:value="form.comparator"
+                  style="width: 90px"
+                >
+                  <a-select-option
+                    v-for="item in ['>', '>=', '<', '<=', '=', '!=']"
+                    :key="item"
+                    :value="item"
+                  >
+                    {{ item }}
+                  </a-select-option>
+                </a-select>
+                <a-input-number
+                  v-if="fieldAccess.canView('threshold')"
+                  :disabled="!fieldAccess.canEdit('threshold')"
+                  v-model:value="form.threshold"
+                  style="width: 180px"
+                />
+              </a-space>
+            </a-form-item>
+            <a-form-item :label="$t('operations.alert.windowMinutes')" data-field="windowMinutes">
+              <a-input-number v-model:value="form.windowMinutes" :min="1" :max="1440" />
+            </a-form-item>
+            <a-form-item
+              :label="$t('operations.alert.consecutiveHits')"
+              data-field="consecutiveHits"
+            >
+              <a-input-number v-model:value="form.consecutiveHits" :min="1" :max="60" />
+            </a-form-item>
+            <a-form-item
+              :label="$t('operations.alert.cooldownSeconds')"
+              data-field="cooldownSeconds"
+            >
+              <a-input-number v-model:value="form.cooldownSeconds" :min="60" :max="604800" />
+            </a-form-item>
+          </FormSection>
+          <FormSection :title="$t('formLayout.delivery')" icon="lucide:bell">
+            <a-form-item
+              class="field-wide"
+              :label="$t('operations.alert.channels')"
+              required
+              data-field="channels"
+            >
+              <a-checkbox-group
+                v-model:value="form.channels"
+                :options="['inbox', 'email', 'webhook']"
               />
-            </a-space>
-          </a-form-item>
-          <a-form-item :label="$t('operations.alert.windowMinutes')" data-field="windowMinutes">
-            <a-input-number v-model:value="form.windowMinutes" :min="1" :max="1440" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.alert.consecutiveHits')" data-field="consecutiveHits">
-            <a-input-number v-model:value="form.consecutiveHits" :min="1" :max="60" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.alert.cooldownSeconds')" data-field="cooldownSeconds">
-            <a-input-number v-model:value="form.cooldownSeconds" :min="60" :max="604800" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.alert.channels')" required data-field="channels">
-            <a-checkbox-group
-              v-model:value="form.channels"
-              :options="['inbox', 'email', 'webhook']"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('operations.alert.receivers')" required data-field="receivers">
-            <a-textarea
-              v-model:value="form.receiverText"
-              :placeholder="$t('operations.alert.receiverHint')"
-              :rows="4"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('operations.alert.silencedUntil')" data-field="silencedUntil">
-            <!-- 带时区偏移收发：后端返回 UTC 的 RFC 3339，不带时区的时间会按服务器时区解释。 -->
-            <a-date-picker
-              v-model:value="form.silencedUntil"
-              :presets="datePickerPresets"
-              class="w-full"
-              show-time
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.status')" data-field="status">
-            <DictSelect v-model:value="form.status" type="sys_common_status" value-type="number" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.remark')" data-field="remark">
-            <a-textarea v-model:value="form.remark" :rows="2" />
-          </a-form-item>
+            </a-form-item>
+            <a-form-item
+              class="field-wide"
+              :label="$t('operations.alert.receivers')"
+              required
+              data-field="receivers"
+            >
+              <a-textarea
+                v-model:value="form.receiverText"
+                :placeholder="$t('operations.alert.receiverHint')"
+                :rows="4"
+              />
+            </a-form-item>
+            <a-form-item :label="$t('operations.alert.silencedUntil')" data-field="silencedUntil">
+              <!-- 带时区偏移收发：后端返回 UTC 的 RFC 3339，不带时区的时间会按服务器时区解释。 -->
+              <a-date-picker
+                v-model:value="form.silencedUntil"
+                :presets="datePickerPresets"
+                class="w-full"
+                show-time
+                value-format="YYYY-MM-DDTHH:mm:ssZ"
+              />
+            </a-form-item>
+            <a-form-item :label="$t('operations.common.status')" data-field="status">
+              <DictSelect
+                v-model:value="form.status"
+                type="sys_common_status"
+                value-type="number"
+              />
+            </a-form-item>
+            <a-form-item
+              class="field-wide"
+              :label="$t('operations.common.remark')"
+              data-field="remark"
+            >
+              <a-textarea v-model:value="form.remark" :rows="2" />
+            </a-form-item>
+          </FormSection>
         </a-form>
-      </a-modal>
+      </FormDrawer>
 
       <a-modal
+        centered
         v-model:open="testOpen"
         :title="$t('operations.alert.testChannel')"
         @ok="testChannel"
       >
-        <a-form :label-col="{ span: 6 }">
+        <a-form layout="vertical">
           <a-form-item :label="$t('operations.alert.channel')">
             <a-select v-model:value="testForm.channel">
               <a-select-option value="inbox">inbox</a-select-option>

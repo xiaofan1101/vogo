@@ -66,7 +66,7 @@ async function mountTenant(record?: Record<string, unknown>) {
 
 function input(placeholder: string) {
   return document.querySelector<HTMLInputElement>(
-    `.ant-modal input[placeholder="${placeholder}"]`,
+    `.ant-drawer input[placeholder="${placeholder}"]`,
   )!;
 }
 
@@ -94,7 +94,7 @@ describe('tenant expire time', () => {
     await type('tenant.list.validateName', 'Acme');
     await type('tenant.list.validateContact', 'Alice');
     document
-      .querySelector<HTMLElement>('.ant-modal .ant-select-selector')!
+      .querySelector<HTMLElement>('.ant-drawer .ant-select-selector')!
       .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     await flush();
     [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')]
@@ -113,7 +113,7 @@ describe('tenant expire time', () => {
     document.querySelector<HTMLButtonElement>('.ant-picker-ok button')?.click();
     await flush();
     const shown = input('tenant.list.validateExpireAt').value;
-    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
 
     // 到期时间是一个时刻：只发日期时后端按 UTC 零点保存，其他时区显示成前一天或当天上午。
@@ -135,7 +135,7 @@ describe('tenant expire time', () => {
     await type('tenant.list.validateName', 'Acme');
     await type('tenant.list.validateContact', 'Alice');
     document
-      .querySelector<HTMLElement>('.ant-modal .ant-select-selector')!
+      .querySelector<HTMLElement>('.ant-drawer .ant-select-selector')!
       .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     await flush();
     [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')]
@@ -154,7 +154,7 @@ describe('tenant expire time', () => {
     document.querySelector<HTMLButtonElement>('.ant-picker-ok button')?.click();
     await flush();
     const shown = input('tenant.list.validateExpireAt').value;
-    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
 
     expect(shown).toBe('2026-12-31 23:59:59');
@@ -175,7 +175,7 @@ describe('tenant expire time', () => {
       packageId: 'pkg_1',
       status: 1,
     });
-    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
 
     expect(api.edit).toHaveBeenCalledOnce();

@@ -119,7 +119,6 @@
     "remove": "Löschen",
     "moveUp": "Nach oben",
     "moveDown": "Nach unten",
-    "save": "Speichern",
     "saved": "Gespeichert",
     "seoHint": "Legen Sie fest, welche Informationen die Website-Startseite in Suchmaschinen und Browser-Tabs anzeigt.",
     "seoTitleHint": "Empfohlen: höchstens 60 Zeichen; leer lassen, um den Website-Namen zu verwenden",
@@ -134,7 +133,6 @@
     "hide": "Ausblenden",
     "emptySummary": "Noch nicht ausgefüllt",
     "untitled": "Unbenannt",
-    "cancel": "Abbrechen",
     "sectionDescriptions": {
       "announcement": "Eine Hinweiszeile ganz oben auf der Seite, geeignet für Aktionen oder Versionsankündigungen",
       "hero": "Titel, Einleitung und Hauptschaltflächen, die Besucher zuerst sehen",

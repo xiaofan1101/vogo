@@ -1,0 +1,19 @@
+{
+  "account": "账号信息",
+  "profile": "个人资料",
+  "organization": "组织与权限",
+  "accountSettings": "账号设置",
+  "initialPassword": "初始密码",
+  "more": "更多设置",
+  "reviewCreate": "创建前核对",
+  "reviewSave": "保存前核对",
+  "createUser": "创建用户",
+  "saveChanges": "保存修改",
+  "extraScope": "额外可见范围为{names}及其子部门",
+  "departmentHelp": "主部门决定账号的数据权限，只能选择已启用的本地部门。",
+  "basic": "基本信息",
+  "settings": "相关设置",
+  "connection": "连接配置",
+  "delivery": "发送设置",
+  "permissions": "权限设置"
+}

@@ -28,6 +28,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'AgentRuntimeEnvironments' });
 
@@ -179,12 +180,7 @@ function openEditor(item?: AgentManagerApi.RuntimeEnvironment) {
 }
 
 async function save() {
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   saving.value = true;
   try {
     const payload: AgentManagerApi.RuntimeEnvironmentSaveParams = {
@@ -412,6 +408,7 @@ useFieldAccess('agent-manager:environment');
       </a-table>
 
       <a-modal
+        centered
         v-model:open="editorOpen"
         :confirm-loading="saving"
         :title="
@@ -419,7 +416,7 @@ useFieldAccess('agent-manager:environment');
         "
         @ok="save"
       >
-        <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState">
+        <a-form ref="formRef" layout="vertical" :model="formState">
           <a-form-item
             v-if="isPlatformTenant"
             :label="$t('agent-manager.common.tenant')"

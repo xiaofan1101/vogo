@@ -78,6 +78,7 @@ defineExpose({ open: openSync });
 </script>
 <template>
   <a-modal
+    centered
     v-model:open="syncOpen"
     :body-style="{ maxHeight: 'calc(100vh - 240px)', overflowY: 'auto' }"
     :confirm-loading="saving"

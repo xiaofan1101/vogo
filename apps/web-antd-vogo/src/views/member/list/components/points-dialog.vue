@@ -71,6 +71,7 @@ defineExpose({ open: handleAdjustPoints });
 </script>
 <template>
   <a-modal
+    centered
     v-model:open="pointsOpen"
     :confirm-loading="pointsAdjusting"
     :closable="!pointsAdjusting"

@@ -450,6 +450,7 @@ function moreActions(record: JobCenterApi.Job) {
     <AlertRuleDrawer v-model:open="alertRuleOpen" :jobs="referenceJobs" />
 
     <a-modal
+      centered
       v-model:open="triggerOpen"
       :confirm-loading="triggering"
       :title="$t('task-center.jobs.trigger')"

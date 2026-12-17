@@ -16,6 +16,8 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -209,56 +211,59 @@ onMounted(load);
         </template>
       </template>
     </a-table>
-    <a-modal
+    <FormDrawer
       v-model:open="open"
       :title="form?.id ? t('editTemplate') : t('newTemplate')"
-      :width="720"
       :confirm-loading="saving"
       @ok="save"
       @after-close="form = undefined"
+      icon="lucide:file-pen-line"
     >
-      <a-form v-if="form" layout="vertical" class="mt-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <a-form v-if="form" layout="vertical">
+        <FormSection :title="$t('formLayout.basic')" icon="lucide:file-text">
           <a-form-item :label="t('templateName')" required>
             <a-input v-model:value="form.name" :maxlength="100" />
           </a-form-item>
           <a-form-item :label="t('templateCode')" required>
             <a-input v-model:value="form.code" :maxlength="80" placeholder="ops_notice" />
           </a-form-item>
-        </div>
-        <a-form-item :label="t('subject')" required>
-          <a-input v-model:value="form.title" :maxlength="128" />
-        </a-form-item>
-        <a-form-item :label="t('content')" required>
-          <a-textarea v-model:value="form.content" :rows="5" :maxlength="20000" />
-          <span class="text-xs text-muted-foreground">
-            {{ $t('notification-center.variableHint', { placeholder: '${name}' }) }}
-          </span>
-        </a-form-item>
-        <a-form-item :label="t('channel')">
-          <a-checkbox-group
-            v-model:value="form.channels"
-            :options="
-              notificationChannels.map((value) => ({
-                value,
-                label: t(value),
-                disabled: value === 'inbox',
-              }))
-            "
-          />
-        </a-form-item>
-        <a-form-item :label="t('status')">
-          <a-radio-group v-model:value="form.status">
-            <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
-              {{ item.label }}
-            </a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item :label="t('remark')">
-          <a-textarea v-model:value="form.remark" :maxlength="500" :rows="2" />
-        </a-form-item>
+
+          <a-form-item class="field-wide" :label="t('subject')" required>
+            <a-input v-model:value="form.title" :maxlength="128" />
+          </a-form-item>
+          <a-form-item class="field-wide" :label="t('content')" required>
+            <a-textarea v-model:value="form.content" :rows="5" :maxlength="20000" />
+            <span class="text-xs text-muted-foreground">
+              {{ $t('notification-center.variableHint', { placeholder: '${name}' }) }}
+            </span>
+          </a-form-item>
+        </FormSection>
+        <FormSection :title="$t('formLayout.delivery')" icon="lucide:send">
+          <a-form-item class="field-wide" :label="t('channel')">
+            <a-checkbox-group
+              v-model:value="form.channels"
+              :options="
+                notificationChannels.map((value) => ({
+                  value,
+                  label: t(value),
+                  disabled: value === 'inbox',
+                }))
+              "
+            />
+          </a-form-item>
+          <a-form-item :label="t('status')">
+            <a-radio-group v-model:value="form.status">
+              <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+                {{ item.label }}
+              </a-radio>
+            </a-radio-group>
+          </a-form-item>
+          <a-form-item class="field-wide" :label="t('remark')">
+            <a-textarea v-model:value="form.remark" :maxlength="500" :rows="2" />
+          </a-form-item>
+        </FormSection>
       </a-form>
-    </a-modal>
+    </FormDrawer>
     <TemplatePreview v-model:open="previewOpen" :template="previewTemplate" />
   </BusinessDataView>
 </template>

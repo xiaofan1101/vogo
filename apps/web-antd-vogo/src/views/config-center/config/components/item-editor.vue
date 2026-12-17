@@ -4,6 +4,8 @@ import type { ConfigCenterApi } from '#/api/config-center';
 import { reactive, ref } from 'vue';
 
 import { saveConfigItemApi } from '#/api/config-center';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
 
 import { useConfigSave } from '../use-config-save';
@@ -56,7 +58,8 @@ async function saveItem() {
 defineExpose({ open: openItem });
 </script>
 <template>
-  <a-modal
+  <FormDrawer
+    icon="lucide:sliders-horizontal"
     v-model:open="itemOpen"
     :confirm-loading="saving"
     :title="
@@ -64,22 +67,23 @@ defineExpose({ open: openItem });
         ? $t('config-center.config.editConfigItem')
         : $t('config-center.config.createConfigItem')
     "
-    width="720px"
     @ok="saveItem"
   >
     <a-form layout="vertical">
-      <a-form-item
-        :label="$t('config-center.config.configKey')"
-        required
-        data-field="key"
-        data-field-resource="config-center:item"
-      >
-        <a-input
-          v-model:value="itemForm.key"
-          :disabled="namespace?.format !== 'properties' || !!itemForm.id"
-        />
-      </a-form-item>
-      <div class="form-grid">
+      <FormSection>
+        <a-form-item
+          class="field-wide"
+          :label="$t('config-center.config.configKey')"
+          required
+          data-field="key"
+          data-field-resource="config-center:item"
+        >
+          <a-input
+            v-model:value="itemForm.key"
+            :disabled="namespace?.format !== 'properties' || !!itemForm.id"
+          />
+        </a-form-item>
+
         <a-form-item
           :label="$t('config-center.config.valueType')"
           data-field="valueType"
@@ -104,36 +108,38 @@ defineExpose({ open: openItem });
             $t('config-center.config.encryptedStorage')
           }}</span>
         </a-form-item>
-      </div>
-      <a-form-item
-        :label="$t('config-center.config.configValue')"
-        :extra="
-          itemForm.keepSecret && !itemForm.value
-            ? $t('config-center.config.keepSecretTip')
-            : undefined
-        "
-        data-field="value"
-        data-field-resource="config-center:item"
-      >
-        <a-textarea
-          v-model:value="itemForm.value"
-          class="font-mono"
-          :placeholder="
-            itemForm.isSecret
-              ? $t('config-center.config.secretValuePlaceholder')
-              : $t('config-center.config.valuePlaceholder')
+
+        <a-form-item
+          class="field-wide"
+          :label="$t('config-center.config.configValue')"
+          :extra="
+            itemForm.keepSecret && !itemForm.value
+              ? $t('config-center.config.keepSecretTip')
+              : undefined
           "
-          :rows="namespace?.format === 'properties' ? 6 : 14"
-        />
-      </a-form-item>
-      <a-form-item
-        :label="$t('config-center.common.remark')"
-        data-field="remark"
-        data-field-resource="config-center:item"
-      >
-        <a-input v-model:value="itemForm.remark" :maxlength="500" show-count />
-      </a-form-item>
+          data-field="value"
+          data-field-resource="config-center:item"
+        >
+          <a-textarea
+            v-model:value="itemForm.value"
+            class="font-mono"
+            :placeholder="
+              itemForm.isSecret
+                ? $t('config-center.config.secretValuePlaceholder')
+                : $t('config-center.config.valuePlaceholder')
+            "
+            :rows="namespace?.format === 'properties' ? 6 : 14"
+          />
+        </a-form-item>
+        <a-form-item
+          class="field-wide"
+          :label="$t('config-center.common.remark')"
+          data-field="remark"
+          data-field-resource="config-center:item"
+        >
+          <a-input v-model:value="itemForm.remark" :maxlength="500" show-count />
+        </a-form-item>
+      </FormSection>
     </a-form>
-  </a-modal>
+  </FormDrawer>
 </template>
-<style scoped src="./form-layout.css"></style>

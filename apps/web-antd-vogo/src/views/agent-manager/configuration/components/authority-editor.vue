@@ -6,7 +6,10 @@ import { computed, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { saveCertificateAuthorityApi } from '#/api/agent-manager';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'AgentAuthorityEditor' });
 const props = defineProps<{
@@ -46,12 +49,7 @@ function editAuthority(item?: AgentManagerApi.CertificateAuthority) {
 }
 
 async function saveAuthority() {
-  try {
-    await authorityFormRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(authorityFormRef.value))) return;
   saving.value = true;
   try {
     await saveCertificateAuthorityApi({ ...authorityForm });
@@ -67,66 +65,70 @@ async function saveAuthority() {
 defineExpose({ open: editAuthority });
 </script>
 <template>
-  <a-modal
+  <FormDrawer
+    icon="lucide:file-key-2"
     v-model:open="authorityEditorOpen"
     :confirm-loading="saving"
     :title="editingAuthority ? $t('agent-manager.ca.edit') : $t('agent-manager.ca.add')"
-    width="820px"
     @ok="saveAuthority"
   >
-    <a-form ref="authorityFormRef" :label-col="{ span: 6 }" :model="authorityForm">
-      <a-form-item
-        :label="$t('agent-manager.common.environment')"
-        name="environmentId"
-        :rules="[{ required: true }]"
-        data-field-resource="agent-manager:ca"
-      >
-        <a-select
-          v-model:value="authorityForm.environmentId"
-          :disabled="Boolean(editingAuthority)"
-          :options="environmentOptions"
-        />
-      </a-form-item>
-      <a-form-item
-        :label="$t('agent-manager.ca.name')"
-        name="name"
-        :rules="[{ required: true }]"
-        data-field-resource="agent-manager:ca"
-      >
-        <a-input v-model:value="authorityForm.name" :maxlength="128" />
-      </a-form-item>
-      <a-form-item
-        :label="$t('agent-manager.ca.certificatePem')"
-        name="certificatePem"
-        :rules="[{ required: true }]"
-        data-field-resource="agent-manager:ca"
-      >
-        <a-textarea v-model:value="authorityForm.certificatePem" :rows="8" class="font-mono" />
-      </a-form-item>
-      <a-form-item
-        :label="$t('agent-manager.ca.privateKeyPem')"
-        name="privateKeyPem"
-        :rules="editingAuthority ? [] : [{ required: true }]"
-        data-field-resource="agent-manager:ca"
-      >
-        <a-textarea
-          v-model:value="authorityForm.privateKeyPem"
-          :placeholder="
-            editingAuthority
-              ? $t('agent-manager.ca.privateKeyKeepPlaceholder')
-              : $t('agent-manager.ca.privateKeyPlaceholder')
-          "
-          :rows="8"
-          class="font-mono"
-        />
-      </a-form-item>
-      <a-form-item
-        :label="$t('agent-manager.common.status')"
-        data-field="enabled"
-        data-field-resource="agent-manager:ca"
-      >
-        <a-switch v-model:checked="authorityForm.enabled" />
-      </a-form-item>
+    <a-form ref="authorityFormRef" layout="vertical" :model="authorityForm">
+      <FormSection>
+        <a-form-item
+          :label="$t('agent-manager.common.environment')"
+          name="environmentId"
+          :rules="[{ required: true }]"
+          data-field-resource="agent-manager:ca"
+        >
+          <a-select
+            v-model:value="authorityForm.environmentId"
+            :disabled="Boolean(editingAuthority)"
+            :options="environmentOptions"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('agent-manager.ca.name')"
+          name="name"
+          :rules="[{ required: true }]"
+          data-field-resource="agent-manager:ca"
+        >
+          <a-input v-model:value="authorityForm.name" :maxlength="128" />
+        </a-form-item>
+        <a-form-item
+          class="field-wide"
+          :label="$t('agent-manager.ca.certificatePem')"
+          name="certificatePem"
+          :rules="[{ required: true }]"
+          data-field-resource="agent-manager:ca"
+        >
+          <a-textarea v-model:value="authorityForm.certificatePem" :rows="8" class="font-mono" />
+        </a-form-item>
+        <a-form-item
+          class="field-wide"
+          :label="$t('agent-manager.ca.privateKeyPem')"
+          name="privateKeyPem"
+          :rules="editingAuthority ? [] : [{ required: true }]"
+          data-field-resource="agent-manager:ca"
+        >
+          <a-textarea
+            v-model:value="authorityForm.privateKeyPem"
+            :placeholder="
+              editingAuthority
+                ? $t('agent-manager.ca.privateKeyKeepPlaceholder')
+                : $t('agent-manager.ca.privateKeyPlaceholder')
+            "
+            :rows="8"
+            class="font-mono"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('agent-manager.common.status')"
+          data-field="enabled"
+          data-field-resource="agent-manager:ca"
+        >
+          <a-switch v-model:checked="authorityForm.enabled" />
+        </a-form-item>
+      </FormSection>
     </a-form>
-  </a-modal>
+  </FormDrawer>
 </template>

@@ -10,6 +10,7 @@ import { IconifyIcon } from '@vben/icons';
 import { message } from 'ant-design-vue';
 
 import { saveCmsSiteSectionApi } from '#/api/cms/site';
+import FormDrawer from '#/components/form-drawer.vue';
 import { $t } from '#/locales';
 
 import ActionFields from './action-fields.vue';
@@ -111,10 +112,13 @@ async function save() {
 </script>
 
 <template>
-  <a-drawer
+  <FormDrawer
     v-model:open="open"
     :title="code ? $t(`cms.site.sectionNames.${code}`) : ''"
-    :width="720"
+    :confirm-loading="saving"
+    @ok="save"
+    icon="lucide:panels-top-left"
+    width="min(960px, 100vw)"
   >
     <p v-if="code" class="mb-4 text-sm text-muted-foreground">
       {{ $t(`cms.site.sectionDescriptions.${code}`) }}
@@ -432,15 +436,7 @@ async function save() {
         <p class="text-xs text-muted-foreground">{{ $t('cms.site.icpMoved') }}</p>
       </template>
     </a-form>
-    <template #footer>
-      <div class="flex justify-end gap-2">
-        <a-button @click="open = false">{{ $t('cms.site.cancel') }}</a-button>
-        <a-button :loading="saving" type="primary" @click="save">
-          {{ $t('cms.site.save') }}
-        </a-button>
-      </div>
-    </template>
-  </a-drawer>
+  </FormDrawer>
 </template>
 
 <style scoped>

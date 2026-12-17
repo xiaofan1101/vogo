@@ -65,7 +65,7 @@ async function openEditor(record?: Partial<MemberApi.MemberItem>) {
   await flush();
   editor.value!.open(record as MemberApi.MemberItem | undefined);
   await flush();
-  return document.querySelector<HTMLElement>('.ant-modal')!;
+  return document.querySelector<HTMLElement>('.ant-drawer')!;
 }
 
 function field(modal: HTMLElement, name: string) {
@@ -85,7 +85,7 @@ async function typeInto(input: HTMLInputElement | null, value: string) {
 }
 
 async function save(modal: HTMLElement) {
-  modal.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  modal.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
   await flush();
 }
 

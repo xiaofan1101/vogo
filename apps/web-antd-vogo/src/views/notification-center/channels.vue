@@ -21,6 +21,8 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useListQuery } from '#/composables/use-list-query';
@@ -266,180 +268,188 @@ onMounted(load);
       </div>
       <a-empty v-if="!loading && !visible.length" />
     </a-spin>
-    <a-modal
+    <FormDrawer
       v-model:open="open"
       :title="form ? t(form.channel) : t('configure')"
       :confirm-loading="saving"
-      :width="620"
       @ok="save"
       @after-close="
         form = undefined;
         saved = undefined;
       "
+      icon="lucide:radio-tower"
     >
-      <a-form v-if="form" layout="vertical" :model="form" class="mt-5">
-        <a-form-item :label="t('status')">
-          <a-radio-group v-model:value="form.status">
-            <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
-              {{ item.label }}
-            </a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <template v-if="form.channel === 'email'">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+      <a-form v-if="form" layout="vertical" :model="form">
+        <FormSection :title="$t('formLayout.basic')" icon="lucide:settings">
+          <a-form-item :label="t('status')">
+            <a-radio-group v-model:value="form.status">
+              <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+                {{ item.label }}
+              </a-radio>
+            </a-radio-group>
+          </a-form-item>
+        </FormSection>
+        <FormSection :title="$t('formLayout.connection')" icon="lucide:cable">
+          <template v-if="form.channel === 'email'">
             <a-form-item :label="t('smtpHost')" required>
               <a-input v-model:value="form.host" autocomplete="off" />
             </a-form-item>
             <a-form-item :label="t('smtpPort')" required>
               <a-input-number v-model:value="form.port" :min="1" :max="65535" class="w-full" />
             </a-form-item>
-          </div>
-          <a-form-item :label="t('transport')">
-            <a-select
-              v-model:value="form.tlsMode"
-              :options="[
-                { label: 'STARTTLS', value: 'starttls' },
-                { label: 'TLS', value: 'tls' },
-              ]"
-            />
-          </a-form-item>
-          <a-form-item :label="t('sender')" required>
-            <a-input v-model:value="form.from" autocomplete="off" />
-          </a-form-item>
-          <a-form-item :label="t('username')">
-            <a-input v-model:value="form.username" autocomplete="off" />
-          </a-form-item>
-          <a-form-item :label="t('password')">
-            <a-input-password
-              v-model:value="form.password"
-              autocomplete="new-password"
-              :placeholder="form.hasSecret ? t('keepSecret') : t('enterSecret')"
-            />
-          </a-form-item>
-        </template>
-        <template v-else-if="form.channel === 'sms'">
-          <a-form-item :label="t('smsProvider')" required>
-            <a-select
-              :value="form.provider || undefined"
-              :options="smsProviderOptions"
-              @change="(value: unknown) => changeSmsProvider(value as SmsProvider)"
-            />
-          </a-form-item>
-          <template v-if="form.provider === 'http'">
-            <a-form-item :label="t('smsEndpoint')" required>
-              <a-input-password
-                v-model:value="form.endpoint"
-                autocomplete="new-password"
-                :placeholder="sameSmsProvider && form.hasEndpoint ? t('keepEndpoint') : 'https://'"
+
+            <a-form-item :label="t('transport')">
+              <a-select
+                v-model:value="form.tlsMode"
+                :options="[
+                  { label: 'STARTTLS', value: 'starttls' },
+                  { label: 'TLS', value: 'tls' },
+                ]"
               />
             </a-form-item>
-            <a-form-item :label="t('gatewayToken')" required>
+            <a-form-item :label="t('sender')" required>
+              <a-input v-model:value="form.from" autocomplete="off" />
+            </a-form-item>
+            <a-form-item :label="t('username')">
+              <a-input v-model:value="form.username" autocomplete="off" />
+            </a-form-item>
+            <a-form-item :label="t('password')">
               <a-input-password
-                v-model:value="form.token"
+                v-model:value="form.password"
                 autocomplete="new-password"
-                :placeholder="
-                  sameSmsProvider && form.hasSecret ? t('keepSecret') : t('enterSecret')
-                "
+                :placeholder="form.hasSecret ? t('keepSecret') : t('enterSecret')"
               />
             </a-form-item>
           </template>
-          <template v-else>
-            <a-form-item
-              :label="t(form.provider === 'aliyun' ? 'aliyunAccessKeyId' : 'tencentSecretId')"
-              required
-            >
-              <a-input v-model:value="form.accessKeyId" autocomplete="off" :maxlength="128" />
-            </a-form-item>
-            <a-form-item
-              :label="t(form.provider === 'aliyun' ? 'aliyunAccessKeySecret' : 'tencentSecretKey')"
-              required
-            >
-              <a-input-password
-                v-model:value="form.accessKeySecret"
-                autocomplete="new-password"
-                :maxlength="256"
-                :placeholder="
-                  sameSmsProvider && form.hasSecret ? t('keepSecret') : t('enterSecret')
-                "
+          <template v-else-if="form.channel === 'sms'">
+            <a-form-item :label="t('smsProvider')" required>
+              <a-select
+                :value="form.provider || undefined"
+                :options="smsProviderOptions"
+                @change="(value: unknown) => changeSmsProvider(value as SmsProvider)"
               />
             </a-form-item>
-            <a-form-item v-if="form.provider === 'aliyun'" :label="t('aliyunApiHost')">
-              <a-input
-                v-model:value="form.apiHost"
-                autocomplete="off"
-                :maxlength="255"
-                placeholder="dysmsapi.aliyuncs.com"
-              />
-            </a-form-item>
-            <template v-else>
-              <a-form-item :label="t('tencentSdkAppId')" required>
-                <a-input v-model:value="form.sdkAppId" autocomplete="off" :maxlength="32" />
+            <template v-if="form.provider === 'http'">
+              <a-form-item :label="t('smsEndpoint')" required>
+                <a-input-password
+                  v-model:value="form.endpoint"
+                  autocomplete="new-password"
+                  :placeholder="
+                    sameSmsProvider && form.hasEndpoint ? t('keepEndpoint') : 'https://'
+                  "
+                />
               </a-form-item>
-              <a-form-item :label="t('tencentRegion')">
-                <a-input
-                  v-model:value="form.region"
-                  autocomplete="off"
-                  :maxlength="32"
-                  placeholder="ap-guangzhou"
+              <a-form-item :label="t('gatewayToken')" required>
+                <a-input-password
+                  v-model:value="form.token"
+                  autocomplete="new-password"
+                  :placeholder="
+                    sameSmsProvider && form.hasSecret ? t('keepSecret') : t('enterSecret')
+                  "
                 />
               </a-form-item>
             </template>
+            <template v-else>
+              <a-form-item
+                :label="t(form.provider === 'aliyun' ? 'aliyunAccessKeyId' : 'tencentSecretId')"
+                required
+              >
+                <a-input v-model:value="form.accessKeyId" autocomplete="off" :maxlength="128" />
+              </a-form-item>
+              <a-form-item
+                :label="
+                  t(form.provider === 'aliyun' ? 'aliyunAccessKeySecret' : 'tencentSecretKey')
+                "
+                required
+              >
+                <a-input-password
+                  v-model:value="form.accessKeySecret"
+                  autocomplete="new-password"
+                  :maxlength="256"
+                  :placeholder="
+                    sameSmsProvider && form.hasSecret ? t('keepSecret') : t('enterSecret')
+                  "
+                />
+              </a-form-item>
+              <a-form-item v-if="form.provider === 'aliyun'" :label="t('aliyunApiHost')">
+                <a-input
+                  v-model:value="form.apiHost"
+                  autocomplete="off"
+                  :maxlength="255"
+                  placeholder="dysmsapi.aliyuncs.com"
+                />
+              </a-form-item>
+              <template v-else>
+                <a-form-item :label="t('tencentSdkAppId')" required>
+                  <a-input v-model:value="form.sdkAppId" autocomplete="off" :maxlength="32" />
+                </a-form-item>
+                <a-form-item :label="t('tencentRegion')">
+                  <a-input
+                    v-model:value="form.region"
+                    autocomplete="off"
+                    :maxlength="32"
+                    placeholder="ap-guangzhou"
+                  />
+                </a-form-item>
+              </template>
+            </template>
+            <a-alert
+              v-if="form.provider"
+              type="info"
+              :message="t(smsHintKeys[form.provider])"
+              show-icon
+            />
           </template>
-          <a-alert
-            v-if="form.provider"
-            type="info"
-            :message="t(smsHintKeys[form.provider])"
-            show-icon
-          />
-        </template>
-        <template v-else>
-          <a-form-item v-if="shared(form.channel)" :label="t('targetName')" required>
-            <a-input
-              v-model:value="form.targetName"
-              :maxlength="100"
-              :placeholder="t('targetNamePlaceholder')"
-            />
-          </a-form-item>
-          <a-form-item v-if="form.channel === 'telegram'" label="Chat ID" required>
-            <a-input v-model:value="form.chatId" placeholder="-100… / @channel" />
-          </a-form-item>
-          <a-form-item v-else :label="t('webhookEndpoint')" required>
-            <a-input-password
-              v-model:value="form.endpoint"
-              autocomplete="new-password"
-              :placeholder="form.hasEndpoint ? t('keepEndpoint') : 'https://'"
-            />
-          </a-form-item>
-          <a-form-item
-            v-if="['telegram', 'webhook'].includes(form.channel)"
-            :label="form.channel === 'telegram' ? 'Bot Token' : t('gatewayToken')"
-            :required="form.channel !== 'webhook'"
-          >
-            <a-input-password
-              v-model:value="form.token"
-              autocomplete="new-password"
-              :placeholder="form.hasSecret ? t('keepSecret') : t('enterSecret')"
-            />
-          </a-form-item>
-          <a-form-item v-if="signed" :label="t('signingSecret')">
-            <a-input-password
-              v-model:value="form.secret"
-              :disabled="form.clearSecret"
-              autocomplete="new-password"
-              :placeholder="form.hasSigningSecret ? t('keepSecret') : t('optionalSecret')"
-            /><a-checkbox
-              v-if="form.hasSigningSecret"
-              v-model:checked="form.clearSecret"
-              class="mt-2"
+          <template v-else>
+            <a-form-item v-if="shared(form.channel)" :label="t('targetName')" required>
+              <a-input
+                v-model:value="form.targetName"
+                :maxlength="100"
+                :placeholder="t('targetNamePlaceholder')"
+              />
+            </a-form-item>
+            <a-form-item v-if="form.channel === 'telegram'" label="Chat ID" required>
+              <a-input v-model:value="form.chatId" placeholder="-100… / @channel" />
+            </a-form-item>
+            <a-form-item v-else :label="t('webhookEndpoint')" required>
+              <a-input-password
+                v-model:value="form.endpoint"
+                autocomplete="new-password"
+                :placeholder="form.hasEndpoint ? t('keepEndpoint') : 'https://'"
+              />
+            </a-form-item>
+            <a-form-item
+              v-if="['telegram', 'webhook'].includes(form.channel)"
+              :label="form.channel === 'telegram' ? 'Bot Token' : t('gatewayToken')"
+              :required="form.channel !== 'webhook'"
             >
-              {{ t('clearSigningSecret') }}
-            </a-checkbox>
-          </a-form-item>
-          <a-alert type="info" :message="t(`${form.channel}ConfigHint`)" show-icon />
-        </template>
+              <a-input-password
+                v-model:value="form.token"
+                autocomplete="new-password"
+                :placeholder="form.hasSecret ? t('keepSecret') : t('enterSecret')"
+              />
+            </a-form-item>
+            <a-form-item v-if="signed" :label="t('signingSecret')">
+              <a-input-password
+                v-model:value="form.secret"
+                :disabled="form.clearSecret"
+                autocomplete="new-password"
+                :placeholder="form.hasSigningSecret ? t('keepSecret') : t('optionalSecret')"
+              /><a-checkbox
+                v-if="form.hasSigningSecret"
+                v-model:checked="form.clearSecret"
+                class="mt-2"
+              >
+                {{ t('clearSigningSecret') }}
+              </a-checkbox>
+            </a-form-item>
+            <a-alert type="info" :message="t(`${form.channel}ConfigHint`)" show-icon />
+          </template>
+        </FormSection>
       </a-form>
-    </a-modal>
+    </FormDrawer>
     <a-modal
+      centered
       v-model:open="simOpen"
       :title="`${t('simulate')} · ${simulation ? t(simulation.channel) : ''}`"
       :width="720"

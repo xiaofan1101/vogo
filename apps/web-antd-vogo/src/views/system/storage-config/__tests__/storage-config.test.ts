@@ -157,11 +157,11 @@ describe('storage config', () => {
       .find((item) => item.text === 'system.texts.edit')!
       .button.click();
     await flush();
-    const modal = document.querySelector('.ant-modal-body')!;
+    const modal = document.querySelector('.ant-drawer-body')!;
     expect(modal.textContent).toContain('system.texts.cosEndpointHint');
     expect(modal.textContent).toContain('system.texts.cosBucketHint');
     expect(modal.querySelector('input[placeholder="ap-guangzhou"]')).not.toBeNull();
-    [...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')].at(-1)!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.ant-drawer-footer button')].at(-1)!.click();
     await flush();
     expect(api.edit).not.toHaveBeenCalled();
     expect(modal.textContent).toContain('system.texts.enterARegion');
@@ -175,7 +175,7 @@ describe('storage config', () => {
       .find((item) => item.text === 'system.texts.edit')!
       .button.click();
     await flush();
-    [...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')].at(-1)!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.ant-drawer-footer button')].at(-1)!.click();
     await flush();
     expect(api.edit).toHaveBeenCalledWith(
       expect.objectContaining({ bucket: 'files', driver: 's3', id: '2', secretKey: '' }),

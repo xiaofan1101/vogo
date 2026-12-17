@@ -155,6 +155,7 @@ onMounted(loadStatus);
     </section>
 
     <a-modal
+      centered
       v-model:open="disableOpen"
       :confirm-loading="submitting"
       :title="$t('core.mfa.disable')"
@@ -178,6 +179,7 @@ onMounted(loadStatus);
     </a-modal>
 
     <a-modal
+      centered
       v-model:open="regenerateOpen"
       :confirm-loading="submitting"
       :title="$t('core.mfa.regenerate')"

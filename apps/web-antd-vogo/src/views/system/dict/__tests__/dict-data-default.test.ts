@@ -91,7 +91,7 @@ describe('dict data default flag', () => {
     api.edit.mockResolvedValue({});
     await mountOpened(DictDataEdit, { dictType: 'sys_user_sex', record: item });
     expect(document.body.textContent).toContain('system.texts.yes');
-    [...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')].at(-1)!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.ant-drawer-footer button')].at(-1)!.click();
     await flush();
     expect(api.edit).toHaveBeenCalledWith(expect.objectContaining({ isDefault: true }));
   });

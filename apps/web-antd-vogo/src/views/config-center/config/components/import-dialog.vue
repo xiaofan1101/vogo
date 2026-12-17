@@ -54,6 +54,7 @@ defineExpose({
 </script>
 <template>
   <a-modal
+    centered
     v-model:open="importOpen"
     :title="$t('config-center.config.importConfiguration')"
     @ok="handleImport"

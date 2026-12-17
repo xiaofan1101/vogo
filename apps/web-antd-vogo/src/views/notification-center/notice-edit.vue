@@ -21,7 +21,10 @@ import {
 import { editNoticeApi } from '#/api/notification-center/notice';
 import { getUserListApi } from '#/api/system/user';
 import DictSelect from '#/components/dict-select.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 import TemplatePreview from '#/views/notification-center/template-preview.vue';
 
 defineOptions({ name: 'NoticeEdit' });
@@ -149,12 +152,7 @@ watch(open, async (val) => {
 });
 
 async function handleOk() {
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
     const payload = { ...formState.value };
@@ -170,148 +168,163 @@ async function handleOk() {
 </script>
 
 <template>
-  <a-modal
+  <FormDrawer
     v-model:open="open"
     :confirm-loading="confirmLoading"
     :title="record ? $t('system.texts.editAnnouncement') : $t('system.texts.addAnnouncement')"
-    width="600px"
     @ok="handleOk"
+    icon="lucide:megaphone"
   >
-    <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item v-if="canUseTemplates && !record" :label="$t('notification-center.useTemplate')">
-        <a-select
-          show-search
-          :filter-option="false"
-          :value="undefined"
-          :placeholder="$t('notification-center.selectMessageTemplate')"
-          :options="messageTemplates.map((item) => ({ value: item.id, label: item.name }))"
-          @search="loadMessageTemplates"
-          @change="
-            (id: string) => {
-              selectedTemplate = messageTemplates.find((item) => item.id === id);
-              templatePreviewOpen = true;
-            }
-          "
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.title')" name="title">
-        <a-input v-model:value="formState.title" :placeholder="$t('system.texts.enterATitle')" />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.type')" name="type">
-        <a-select v-model:value="formState.type" :placeholder="$t('system.texts.selectAType')">
-          <a-select-option :value="1">{{ $t('system.texts.notice') }}</a-select-option>
-          <a-select-option :value="2">{{ $t('system.texts.announcement') }}</a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.content')" name="content">
-        <a-textarea
-          v-model:value="formState.content"
-          :rows="6"
-          :placeholder="$t('system.texts.enterContent')"
-        />
-      </a-form-item>
-      <template v-if="canSendExternal && formState.deliverySettings">
-        <a-form-item :label="$t('notification-center.deliveryChannels')">
-          <a-checkbox-group
-            v-model:value="formState.deliverySettings.channels"
-            :options="
-              channelOptions.map((item) => ({
-                value: item.channel,
-                label: [
-                  $t(`notification-center.${item.channel}`),
-                  item.targetName,
-                  item.status === 1 ? '' : $t('notification-center.disabled'),
-                ]
-                  .filter(Boolean)
-                  .join(' · '),
-                disabled:
-                  item.channel === 'inbox' ||
-                  (item.status !== 1 &&
-                    !formState.deliverySettings?.channels.includes(item.channel)),
-              }))
+    <a-form layout="vertical" ref="formRef" scroll-to-first-error :model="formState" :rules="rules">
+      <FormSection :title="$t('formLayout.basic')" icon="lucide:file-text">
+        <a-form-item
+          class="field-wide"
+          v-if="canUseTemplates && !record"
+          :label="$t('notification-center.useTemplate')"
+        >
+          <a-select
+            show-search
+            :filter-option="false"
+            :value="undefined"
+            :placeholder="$t('notification-center.selectMessageTemplate')"
+            :options="messageTemplates.map((item) => ({ value: item.id, label: item.name }))"
+            @search="loadMessageTemplates"
+            @change="
+              (id: string) => {
+                selectedTemplate = messageTemplates.find((item) => item.id === id);
+                templatePreviewOpen = true;
+              }
             "
           />
-          <p class="mt-2 text-xs text-muted-foreground">
-            {{ $t('notification-center.deliverySettingsHint') }}
-          </p>
         </a-form-item>
-        <template v-if="formState.deliverySettings.channels.includes('sms')">
-          <a-form-item :label="$t('notification-center.smsTemplate')" required>
-            <a-select
-              v-model:value="formState.deliverySettings.smsTemplateId"
-              show-search
-              :filter-option="false"
-              :placeholder="$t('notification-center.selectTemplate')"
-              :options="templates.map((item) => ({ value: item.id, label: item.name }))"
-              @search="
-                async (value: string) =>
-                  (templates = (await getNotificationTemplatesApi(value)).items)
-              "
-              @change="
-                () => {
-                  if (formState.deliverySettings) formState.deliverySettings.smsVariables = {};
-                }
+        <a-form-item :label="$t('system.texts.title')" name="title">
+          <a-input v-model:value="formState.title" :placeholder="$t('system.texts.enterATitle')" />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.type')" name="type">
+          <a-select v-model:value="formState.type" :placeholder="$t('system.texts.selectAType')">
+            <a-select-option :value="1">{{ $t('system.texts.notice') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('system.texts.announcement') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item class="field-wide" :label="$t('system.texts.content')" name="content">
+          <a-textarea
+            v-model:value="formState.content"
+            :rows="6"
+            :placeholder="$t('system.texts.enterContent')"
+          />
+        </a-form-item>
+      </FormSection>
+      <FormSection :title="$t('formLayout.delivery')" icon="lucide:send">
+        <template v-if="canSendExternal && formState.deliverySettings">
+          <a-form-item class="field-wide" :label="$t('notification-center.deliveryChannels')">
+            <a-checkbox-group
+              v-model:value="formState.deliverySettings.channels"
+              :options="
+                channelOptions.map((item) => ({
+                  value: item.channel,
+                  label: [
+                    $t(`notification-center.${item.channel}`),
+                    item.targetName,
+                    item.status === 1 ? '' : $t('notification-center.disabled'),
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
+                  disabled:
+                    item.channel === 'inbox' ||
+                    (item.status !== 1 &&
+                      !formState.deliverySettings?.channels.includes(item.channel)),
+                }))
               "
             />
+            <p class="mt-2 text-xs text-muted-foreground">
+              {{ $t('notification-center.deliverySettingsHint') }}
+            </p>
           </a-form-item>
-          <a-form-item v-for="field in templateFields" :key="field" :label="field" required>
-            <a-input
-              v-model:value="formState.deliverySettings.smsVariables[field]"
-              :maxlength="512"
-            />
-          </a-form-item>
+          <template v-if="formState.deliverySettings.channels.includes('sms')">
+            <a-form-item class="field-wide" :label="$t('notification-center.smsTemplate')" required>
+              <a-select
+                v-model:value="formState.deliverySettings.smsTemplateId"
+                show-search
+                :filter-option="false"
+                :placeholder="$t('notification-center.selectTemplate')"
+                :options="templates.map((item) => ({ value: item.id, label: item.name }))"
+                @search="
+                  async (value: string) =>
+                    (templates = (await getNotificationTemplatesApi(value)).items)
+                "
+                @change="
+                  () => {
+                    if (formState.deliverySettings) formState.deliverySettings.smsVariables = {};
+                  }
+                "
+              />
+            </a-form-item>
+            <a-form-item v-for="field in templateFields" :key="field" :label="field" required>
+              <a-input
+                v-model:value="formState.deliverySettings.smsVariables[field]"
+                :maxlength="512"
+              />
+            </a-form-item>
+          </template>
         </template>
-      </template>
-      <a-form-item :label="$t('system.texts.recipientScope')" name="targetType">
-        <a-segmented
-          v-model:value="formState.targetType"
-          :options="[
-            { label: $t('system.texts.allUsers'), value: 'all' },
-            { label: $t('system.texts.selectedUsers'), value: 'users' },
-          ]"
-        />
-      </a-form-item>
-      <a-form-item
-        v-if="formState.targetType === 'users'"
-        :label="$t('system.texts.recipients')"
-        name="targetIds"
-      >
-        <a-select
-          v-model:value="formState.targetIds"
-          :options="userOptions"
-          mode="multiple"
-          option-filter-prop="label"
-          :placeholder="$t('system.texts.selectRecipients')"
-          show-search
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-        <a-input-number
-          v-model:value="formState.sort"
-          :min="0"
-          :placeholder="$t('system.texts.enterASortOrder')"
-          style="width: 100%"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.status')" name="status">
-        <DictSelect
-          v-model:value="formState.status"
-          :disabled="!canChangeStatus"
-          :placeholder="$t('system.texts.selectAStatus')"
-          type="sys_common_status"
-          value-type="number"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.remarks')" name="remark">
-        <a-textarea
-          v-model:value="formState.remark"
-          :maxlength="500"
-          :rows="3"
-          :placeholder="$t('system.texts.enterRemarks')"
-        />
-      </a-form-item>
+        <a-form-item
+          class="field-wide"
+          :label="$t('system.texts.recipientScope')"
+          name="targetType"
+        >
+          <a-segmented
+            v-model:value="formState.targetType"
+            :options="[
+              { label: $t('system.texts.allUsers'), value: 'all' },
+              { label: $t('system.texts.selectedUsers'), value: 'users' },
+            ]"
+          />
+        </a-form-item>
+        <a-form-item
+          class="field-wide"
+          v-if="formState.targetType === 'users'"
+          :label="$t('system.texts.recipients')"
+          name="targetIds"
+        >
+          <a-select
+            v-model:value="formState.targetIds"
+            :options="userOptions"
+            mode="multiple"
+            option-filter-prop="label"
+            :placeholder="$t('system.texts.selectRecipients')"
+            show-search
+          />
+        </a-form-item>
+      </FormSection>
+      <FormSection :title="$t('formLayout.settings')" icon="lucide:settings">
+        <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
+          <a-input-number
+            v-model:value="formState.sort"
+            :min="0"
+            :placeholder="$t('system.texts.enterASortOrder')"
+            style="width: 100%"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.status')" name="status">
+          <DictSelect
+            v-model:value="formState.status"
+            :disabled="!canChangeStatus"
+            :placeholder="$t('system.texts.selectAStatus')"
+            type="sys_common_status"
+            value-type="number"
+          />
+        </a-form-item>
+        <a-form-item class="field-wide" :label="$t('system.texts.remarks')" name="remark">
+          <a-textarea
+            v-model:value="formState.remark"
+            :maxlength="500"
+            :rows="3"
+            :placeholder="$t('system.texts.enterRemarks')"
+          />
+        </a-form-item>
+      </FormSection>
     </a-form>
-  </a-modal>
+  </FormDrawer>
   <TemplatePreview
     v-model:open="templatePreviewOpen"
     :template="selectedTemplate"

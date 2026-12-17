@@ -88,7 +88,7 @@ describe('department leader', () => {
       (item) => item.textContent,
     );
     expect(selections).toContain('张三');
-    [...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')].at(-1)!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.ant-drawer-footer button')].at(-1)!.click();
     await flush();
     expect(api.edit).toHaveBeenCalledWith(expect.objectContaining({ leaderUserId: '42' }));
     expect(api.edit.mock.calls[0]![0]).not.toHaveProperty('leader');

@@ -42,6 +42,7 @@ defineExpose({ open: handleResetPassword });
 </script>
 <template>
   <a-modal
+    centered
     v-model:open="resetOpen"
     :confirm-loading="resetting"
     :title="$t('member.list.resetPassword')"

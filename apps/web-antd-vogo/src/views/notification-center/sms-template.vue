@@ -16,6 +16,8 @@ import {
 } from '#/api/notification-center/sms';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
@@ -346,52 +348,68 @@ useFieldAccess('sms:template');
         </template>
       </a-table>
 
-      <a-modal
+      <FormDrawer
         v-model:open="open"
         :confirm-loading="saving"
         :title="form.id ? $t('operations.sms.editTemplate') : $t('operations.sms.addTemplate')"
-        :width="700"
         @ok="save"
+        icon="lucide:message-square-text"
       >
-        <a-form :label-col="{ span: 6 }">
-          <a-form-item :label="$t('operations.common.code')" required>
-            <a-input v-model:value="form.code" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.sms.templateName')" required>
-            <a-input v-model:value="form.name" />
-          </a-form-item>
-          <a-form-item
-            :extra="$t('operations.sms.contentProviderHint')"
-            :label="$t('operations.sms.content')"
-            required
-          >
-            <a-textarea
-              v-model:value="form.content"
-              :placeholder="$t('operations.sms.placeholderHint')"
-              :rows="6"
-            />
-          </a-form-item>
-          <a-form-item
-            :extra="$t('operations.sms.providerTemplateIdHint')"
-            :label="$t('operations.sms.providerTemplateId')"
-          >
-            <a-input v-model:value="form.providerTemplateId" />
-          </a-form-item>
-          <a-form-item
-            :extra="$t('operations.sms.signatureHint')"
-            :label="$t('operations.sms.signature')"
-          >
-            <a-input v-model:value="form.signature" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.status')">
-            <DictSelect v-model:value="form.status" type="sys_common_status" value-type="number" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.remark')" data-field="remark">
-            <a-textarea v-model:value="form.remark" />
-          </a-form-item>
+        <a-form layout="vertical">
+          <FormSection>
+            <a-form-item :label="$t('operations.common.code')" required>
+              <a-input v-model:value="form.code" />
+            </a-form-item>
+            <a-form-item :label="$t('operations.sms.templateName')" required>
+              <a-input v-model:value="form.name" />
+            </a-form-item>
+            <a-form-item
+              class="field-wide"
+              :extra="$t('operations.sms.contentProviderHint')"
+              :label="$t('operations.sms.content')"
+              required
+            >
+              <a-textarea
+                v-model:value="form.content"
+                :placeholder="$t('operations.sms.placeholderHint')"
+                :rows="6"
+              />
+            </a-form-item>
+            <a-form-item
+              :extra="$t('operations.sms.providerTemplateIdHint')"
+              :label="$t('operations.sms.providerTemplateId')"
+            >
+              <a-input v-model:value="form.providerTemplateId" />
+            </a-form-item>
+            <a-form-item
+              :extra="$t('operations.sms.signatureHint')"
+              :label="$t('operations.sms.signature')"
+            >
+              <a-input v-model:value="form.signature" />
+            </a-form-item>
+            <a-form-item :label="$t('operations.common.status')">
+              <DictSelect
+                v-model:value="form.status"
+                type="sys_common_status"
+                value-type="number"
+              />
+            </a-form-item>
+            <a-form-item
+              class="field-wide"
+              :label="$t('operations.common.remark')"
+              data-field="remark"
+            >
+              <a-textarea v-model:value="form.remark" />
+            </a-form-item>
+          </FormSection>
         </a-form>
-      </a-modal>
-      <a-modal v-model:open="sendOpen" :title="$t('operations.sms.previewSend')" @ok="sendMessage">
+      </FormDrawer>
+      <a-modal
+        centered
+        v-model:open="sendOpen"
+        :title="$t('operations.sms.previewSend')"
+        @ok="sendMessage"
+      >
         <a-form layout="vertical">
           <a-form-item :label="$t('operations.sms.phone')" required>
             <a-input v-model:value="sendForm.phone" />

@@ -11,6 +11,8 @@ import {
   saveAlertRuleApi,
   setAlertRuleStatusApi,
 } from '#/api/job-center';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
@@ -21,6 +23,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 import {
   alertChannelLabel,
@@ -182,12 +185,7 @@ async function submit() {
   formState.value.receivers = formState.value.receivers
     .map((receiver) => receiver.trim())
     .filter(Boolean);
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   saving.value = true;
   try {
     await saveAlertRuleApi(formState.value);
@@ -322,87 +320,91 @@ useFieldAccess('job-center:alert');
       </template>
     </a-table>
 
-    <a-modal
+    <FormDrawer
       v-model:open="editorOpen"
       :confirm-loading="saving"
       :title="current ? $t('task-center.alertRules.edit') : $t('task-center.alertRules.add')"
-      width="620px"
       @ok="submit"
+      icon="lucide:bell-ring"
     >
-      <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState">
-        <a-form-item
-          :label="$t('task-center.alertRules.name')"
-          name="name"
-          :rules="[{ required: true, message: $t('task-center.validation.alertRuleName') }]"
-        >
-          <a-input v-model:value="formState.name" />
-        </a-form-item>
-        <a-form-item :label="$t('task-center.executions.job')" data-field="jobId">
-          <a-select
-            v-model:value="formState.jobId"
-            :options="props.jobs.map((item) => ({ label: item.name, value: item.id }))"
-            allow-clear
-          />
-        </a-form-item>
-        <a-form-item
-          :label="$t('task-center.alertRules.events')"
-          name="eventTypes"
-          :rules="[{ required: true, message: $t('task-center.validation.alertEvents') }]"
-        >
-          <a-select
-            v-model:value="formState.eventTypes"
-            :options="[
-              { label: $t('task-center.status.failed'), value: 'failed' },
-              { label: $t('task-center.status.timed_out'), value: 'timed_out' },
-            ]"
-            mode="multiple"
-          />
-        </a-form-item>
-        <a-form-item
-          :label="$t('task-center.alertRules.channel')"
-          name="channel"
-          :rules="[{ required: true, message: $t('task-center.validation.alertChannel') }]"
-        >
-          <a-select v-model:value="selectedChannel" :options="alertChannelOptions()" />
-        </a-form-item>
-        <a-form-item
-          :extra="
-            selectedChannel === 'webhook'
-              ? $t('task-center.alertRules.webhookReceiversHelp')
-              : $t('task-center.alertRules.emailReceiversHelp')
-          "
-          :label="receiverLabel"
-          name="receivers"
-          :rules="receiverRules"
-        >
-          <a-select
-            v-if="selectedChannel === 'email'"
-            v-model:value="formState.receivers"
-            mode="tags"
-            :placeholder="receiverPlaceholder"
-          />
-          <a-select
-            v-else
-            v-model:value="formState.receivers"
-            mode="tags"
-            :placeholder="receiverPlaceholder"
-          />
-        </a-form-item>
-        <a-form-item
-          :extra="$t('task-center.alertRules.cooldownHelp')"
-          :label="$t('task-center.alertRules.cooldown')"
-          data-field="cooldownSeconds"
-        >
-          <a-input-number
-            v-model:value="formState.cooldownSeconds"
-            :min="MIN_ALERT_COOLDOWN_SECONDS"
-            class="w-full"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('task-center.common.status')" data-field="enabled">
-          <a-switch v-model:checked="formState.enabled" />
-        </a-form-item>
+      <a-form layout="vertical" ref="formRef" scroll-to-first-error :model="formState">
+        <FormSection>
+          <a-form-item
+            :label="$t('task-center.alertRules.name')"
+            name="name"
+            :rules="[{ required: true, message: $t('task-center.validation.alertRuleName') }]"
+          >
+            <a-input v-model:value="formState.name" />
+          </a-form-item>
+          <a-form-item :label="$t('task-center.executions.job')" data-field="jobId">
+            <a-select
+              v-model:value="formState.jobId"
+              :options="props.jobs.map((item) => ({ label: item.name, value: item.id }))"
+              allow-clear
+            />
+          </a-form-item>
+          <a-form-item
+            class="field-wide"
+            :label="$t('task-center.alertRules.events')"
+            name="eventTypes"
+            :rules="[{ required: true, message: $t('task-center.validation.alertEvents') }]"
+          >
+            <a-select
+              v-model:value="formState.eventTypes"
+              :options="[
+                { label: $t('task-center.status.failed'), value: 'failed' },
+                { label: $t('task-center.status.timed_out'), value: 'timed_out' },
+              ]"
+              mode="multiple"
+            />
+          </a-form-item>
+          <a-form-item
+            :label="$t('task-center.alertRules.channel')"
+            name="channel"
+            :rules="[{ required: true, message: $t('task-center.validation.alertChannel') }]"
+          >
+            <a-select v-model:value="selectedChannel" :options="alertChannelOptions()" />
+          </a-form-item>
+          <a-form-item
+            class="field-wide"
+            :extra="
+              selectedChannel === 'webhook'
+                ? $t('task-center.alertRules.webhookReceiversHelp')
+                : $t('task-center.alertRules.emailReceiversHelp')
+            "
+            :label="receiverLabel"
+            name="receivers"
+            :rules="receiverRules"
+          >
+            <a-select
+              v-if="selectedChannel === 'email'"
+              v-model:value="formState.receivers"
+              mode="tags"
+              :placeholder="receiverPlaceholder"
+            />
+            <a-select
+              v-else
+              v-model:value="formState.receivers"
+              mode="tags"
+              :placeholder="receiverPlaceholder"
+            />
+          </a-form-item>
+          <a-form-item
+            :extra="$t('task-center.alertRules.cooldownHelp')"
+            :label="$t('task-center.alertRules.cooldown')"
+            data-field="cooldownSeconds"
+          >
+            <a-input-number
+              v-model:value="formState.cooldownSeconds"
+              :min="MIN_ALERT_COOLDOWN_SECONDS"
+              class="w-full"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('task-center.common.status')" data-field="enabled">
+            <a-switch v-model:checked="formState.enabled" />
+          </a-form-item>
+        </FormSection>
       </a-form>
-    </a-modal>
+    </FormDrawer>
   </section>
 </template>

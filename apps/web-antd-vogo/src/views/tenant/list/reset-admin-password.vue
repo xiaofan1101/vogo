@@ -103,7 +103,14 @@ function candidateLabel(item: TenantApi.AdminCandidate) {
 </script>
 
 <template>
-  <a-modal :mask-closable="false" :open="open" :title="title" destroy-on-close @cancel="close">
+  <a-modal
+    centered
+    :mask-closable="false"
+    :open="open"
+    :title="title"
+    destroy-on-close
+    @cancel="close"
+  >
     <template v-if="result">
       <a-alert
         class="mb-4"

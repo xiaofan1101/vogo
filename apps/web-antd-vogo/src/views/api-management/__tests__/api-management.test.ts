@@ -197,7 +197,7 @@ describe('aPI registrations', () => {
       .click();
     await flush();
     expect(document.querySelector('.ant-drawer-body')?.textContent).not.toContain('分组');
-    document.querySelector<HTMLButtonElement>('.api-drawer-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
     expect(errors).toEqual([]);
     expect(mocks.post).toHaveBeenCalledTimes(1);
@@ -232,7 +232,7 @@ describe('token expiry', () => {
     await flush();
     expect(expiryField().querySelector('.ant-picker')).not.toBeNull();
 
-    document.querySelector<HTMLButtonElement>('.api-drawer-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
     expect(expiryField().textContent).toContain(labels.expiryRequired);
     expect(mocks.post).not.toHaveBeenCalled();

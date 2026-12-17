@@ -28,6 +28,8 @@ import { getTenantListApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -396,126 +398,133 @@ onMounted(() => {
         </div>
       </div>
     </section>
-    <a-drawer
+    <FormDrawer
       v-model:open="open"
       :title="t('edit')"
-      width="min(560px, 100vw)"
-      destroy-on-close
-      @after-open-change="
-        (shown: boolean) => {
-          if (!shown) form = {};
-        }
-      "
+      :confirm-loading="busy"
+      @ok="save"
+      icon="lucide:shield-check"
+      @after-close="form = {}"
     >
       <a-form layout="vertical" autocomplete="off">
-        <a-form-item
-          :label="t('provider')"
-          :extra="
-            form.provider === 'qq'
-              ? t('qqHint')
-              : form.provider === 'alipay'
-                ? t('alipayHint')
-                : undefined
-          "
-        >
-          <a-select
-            v-model:value="form.provider"
-            :disabled="!!form.id"
-            :options="providers.map((value) => ({ value, label: t(value) }))"
-          />
-        </a-form-item>
-        <a-form-item v-if="platform" :label="t('name')">
-          <a-input v-model:value="form.name" :maxlength="100" />
-        </a-form-item>
-        <a-form-item v-if="!platform" :label="t('mode')">
-          <a-select
-            v-model:value="form.mode"
-            :disabled="!!form.id"
-            :options="['custom', 'platform'].map((value) => ({ value, label: t(value) }))"
-          />
-        </a-form-item>
-        <a-form-item v-if="!platform && form.mode === 'platform'" :label="t('platformApp')">
-          <a-select
-            v-model:value="form.platformAppId"
-            :options="applicableApps"
-            :disabled="!!form.id"
-          />
-        </a-form-item>
-        <template v-else>
-          <a-form-item label="Client ID / App ID" :tooltip="t('identityHint')">
-            <a-input v-model:value="form.clientId" :disabled="!!form.id" autocomplete="off" />
-          </a-form-item>
+        <FormSection :title="$t('formLayout.basic')" icon="lucide:user-round">
           <a-form-item
-            v-if="form.provider !== 'alipay' && form.provider !== 'apple'"
-            label="Client Secret / App Secret"
-            :tooltip="t('secretHint')"
-            :extra="form.id ? t('keepSecretHint') : undefined"
+            :label="t('provider')"
+            :extra="
+              form.provider === 'qq'
+                ? t('qqHint')
+                : form.provider === 'alipay'
+                  ? t('alipayHint')
+                  : undefined
+            "
           >
-            <a-input-password v-model:value="form.clientSecret" autocomplete="new-password" />
+            <a-select
+              v-model:value="form.provider"
+              :disabled="!!form.id"
+              :options="providers.map((value) => ({ value, label: t(value) }))"
+            />
           </a-form-item>
-          <template v-if="form.provider === 'apple'">
-            <a-form-item :label="t('primaryAppId')">
-              <a-input v-model:value="form.primaryAppId" :disabled="!!form.id" />
+          <a-form-item v-if="platform" :label="t('name')">
+            <a-input v-model:value="form.name" :maxlength="100" />
+          </a-form-item>
+          <a-form-item v-if="!platform" :label="t('mode')">
+            <a-select
+              v-model:value="form.mode"
+              :disabled="!!form.id"
+              :options="['custom', 'platform'].map((value) => ({ value, label: t(value) }))"
+            />
+          </a-form-item>
+        </FormSection>
+        <FormSection :title="$t('formLayout.connection')" icon="lucide:key-round">
+          <a-form-item v-if="!platform && form.mode === 'platform'" :label="t('platformApp')">
+            <a-select
+              v-model:value="form.platformAppId"
+              :options="applicableApps"
+              :disabled="!!form.id"
+            />
+          </a-form-item>
+          <template v-else>
+            <a-form-item label="Client ID / App ID" :tooltip="t('identityHint')">
+              <a-input v-model:value="form.clientId" :disabled="!!form.id" autocomplete="off" />
             </a-form-item>
-            <a-form-item label="Team ID">
-              <a-input v-model:value="form.teamId" :disabled="!!form.id" />
+            <a-form-item
+              v-if="form.provider !== 'alipay' && form.provider !== 'apple'"
+              label="Client Secret / App Secret"
+              :tooltip="t('secretHint')"
+              :extra="form.id ? t('keepSecretHint') : undefined"
+            >
+              <a-input-password v-model:value="form.clientSecret" autocomplete="new-password" />
             </a-form-item>
-            <a-form-item label="Key ID">
-              <a-input v-model:value="form.keyId" />
+            <template v-if="form.provider === 'apple'">
+              <a-form-item :label="t('primaryAppId')">
+                <a-input v-model:value="form.primaryAppId" :disabled="!!form.id" />
+              </a-form-item>
+              <a-form-item label="Team ID">
+                <a-input v-model:value="form.teamId" :disabled="!!form.id" />
+              </a-form-item>
+              <a-form-item label="Key ID">
+                <a-input v-model:value="form.keyId" />
+              </a-form-item>
+            </template>
+            <a-form-item
+              class="field-wide"
+              v-if="form.provider === 'apple' || form.provider === 'alipay'"
+              :label="t('privateKey')"
+              :tooltip="t('secretHint')"
+              :extra="form.id ? t('keepSecretHint') : undefined"
+            >
+              <a-textarea v-model:value="form.privateKey" :rows="4" spellcheck="false" />
+            </a-form-item>
+            <template v-if="form.provider === 'alipay'">
+              <a-form-item class="field-wide" :label="t('publicKey')">
+                <a-textarea v-model:value="form.publicKey" :rows="4" spellcheck="false" />
+              </a-form-item>
+              <a-form-item :label="t('subjectType')">
+                <a-select
+                  v-model:value="form.subjectType"
+                  :disabled="!!form.id"
+                  :options="[
+                    { value: 'open_id', label: 'open_id' },
+                    { value: 'user_id', label: 'user_id' },
+                  ]"
+                />
+              </a-form-item>
+            </template>
+          </template>
+        </FormSection>
+        <FormSection :title="$t('formLayout.settings')" icon="lucide:settings">
+          <a-form-item :label="t('status')">
+            <DictSelect
+              v-model:value="form.status"
+              :disabled="!!form.id && !can(platform ? 'disable' : 'switch')"
+              type="sys_common_status"
+              value-type="number"
+            />
+          </a-form-item>
+          <template v-if="!platform">
+            <a-form-item :label="t('allowRegistration')">
+              <a-switch v-model:checked="form.allowRegistration" />
+            </a-form-item>
+            <a-form-item v-if="!form.primary" :label="t('migrationDays')">
+              <a-input-number v-model:value="form.migrationDays" :min="1" :max="30" />
             </a-form-item>
           </template>
-          <a-form-item
-            v-if="form.provider === 'apple' || form.provider === 'alipay'"
-            :label="t('privateKey')"
-            :tooltip="t('secretHint')"
-            :extra="form.id ? t('keepSecretHint') : undefined"
-          >
-            <a-textarea v-model:value="form.privateKey" :rows="4" spellcheck="false" />
+          <a-form-item class="field-wide" v-if="form.callbackUrl" :label="t('callbackUrl')">
+            <a-input :value="form.callbackUrl" readonly />
           </a-form-item>
-          <template v-if="form.provider === 'alipay'">
-            <a-form-item :label="t('publicKey')">
-              <a-textarea v-model:value="form.publicKey" :rows="4" spellcheck="false" />
-            </a-form-item>
-            <a-form-item :label="t('subjectType')">
-              <a-select
-                v-model:value="form.subjectType"
-                :disabled="!!form.id"
-                :options="[
-                  { value: 'open_id', label: 'open_id' },
-                  { value: 'user_id', label: 'user_id' },
-                ]"
-              />
-            </a-form-item>
-          </template>
-        </template>
-        <a-form-item :label="t('status')">
-          <DictSelect
-            v-model:value="form.status"
-            :disabled="!!form.id && !can(platform ? 'disable' : 'switch')"
-            type="sys_common_status"
-            value-type="number"
-          />
-        </a-form-item>
-        <template v-if="!platform">
-          <a-form-item :label="t('allowRegistration')">
-            <a-switch v-model:checked="form.allowRegistration" />
+          <a-form-item class="field-wide" v-if="form.eventUrl" :label="t('eventUrl')">
+            <a-input :value="form.eventUrl" readonly />
           </a-form-item>
-          <a-form-item v-if="!form.primary" :label="t('migrationDays')">
-            <a-input-number v-model:value="form.migrationDays" :min="1" :max="30" />
-          </a-form-item>
-        </template>
-        <a-form-item v-if="form.callbackUrl" :label="t('callbackUrl')">
-          <a-input :value="form.callbackUrl" readonly />
-        </a-form-item>
-        <a-form-item v-if="form.eventUrl" :label="t('eventUrl')">
-          <a-input :value="form.eventUrl" readonly />
-        </a-form-item>
-        <a-button type="primary" :loading="busy" @click="save">
-          {{ t('save') }}
-        </a-button>
+        </FormSection>
       </a-form>
-    </a-drawer>
-    <a-modal v-model:open="grantOpen" :title="t('grant')" :confirm-loading="busy" @ok="saveGrant">
+    </FormDrawer>
+    <a-modal
+      centered
+      v-model:open="grantOpen"
+      :title="t('grant')"
+      :confirm-loading="busy"
+      @ok="saveGrant"
+    >
       <a-alert :message="t('grantHint')" type="info" class="mb-4" />
       <a-form layout="vertical">
         <a-form-item :label="t('tenant')">

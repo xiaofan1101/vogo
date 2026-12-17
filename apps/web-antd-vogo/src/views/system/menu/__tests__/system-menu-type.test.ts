@@ -95,7 +95,7 @@ describe('system menu type', () => {
     api.list.mockResolvedValue([]);
     api.edit.mockResolvedValue({});
     await mountEdit(button);
-    [...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')].at(-1)!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.ant-drawer-footer button')].at(-1)!.click();
     await flush();
     expect(api.edit).toHaveBeenCalledWith(expect.objectContaining({ status: 2, type: 3 }));
   });

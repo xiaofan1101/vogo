@@ -372,12 +372,13 @@ useFieldAccess('dev:gen');
 
     <!-- Generate-now modal -->
     <a-modal
+      centered
       v-model:open="createOpen"
       :confirm-loading="createLoading"
       :title="$t('dev.texts.generateNow')"
       @ok="handleCreateSubmit"
     >
-      <a-form :label-col="{ span: 5 }">
+      <a-form layout="vertical">
         <a-form-item :label="$t('dev.texts.generationType')" required>
           <a-select
             v-model:value="createForm.genType"

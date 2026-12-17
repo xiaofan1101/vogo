@@ -78,6 +78,7 @@ defineExpose({ open: openDialog });
 
 <template>
   <a-modal
+    centered
     v-model:open="visible"
     :confirm-loading="submitting"
     :title="t('resendTitle')"
@@ -85,7 +86,7 @@ defineExpose({ open: openDialog });
     @ok="submit"
   >
     <a-alert class="mb-4" :message="t('resendHint')" show-icon type="warning" />
-    <a-form :label-col="{ span: 6 }" :wrapper-col="{ span: 17 }">
+    <a-form layout="vertical">
       <a-form-item :label="t('resendFrom')" required>
         <a-date-picker
           v-model:value="from"

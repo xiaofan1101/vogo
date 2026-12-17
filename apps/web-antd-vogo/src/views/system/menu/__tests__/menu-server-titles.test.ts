@@ -123,7 +123,7 @@ describe('menu titles from the server', () => {
       .find((button) => button.textContent?.trim() === 'translated:system.texts.edit')!
       .click();
     await flush();
-    const parent = document.querySelector('.ant-modal .ant-select-selection-item');
+    const parent = document.querySelector('.ant-drawer .ant-select-selection-item');
     expect(parent?.textContent).toBe('系统管理');
   });
 });

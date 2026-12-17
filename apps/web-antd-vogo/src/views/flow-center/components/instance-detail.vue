@@ -286,6 +286,7 @@ const columns = computed(() => [
       </div>
     </template>
     <a-modal
+      centered
       v-model:open="actionOpen"
       :title="action ? t(action) : t('actions')"
       :confirm-loading="saving"

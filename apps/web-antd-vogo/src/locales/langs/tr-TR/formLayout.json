@@ -1,0 +1,19 @@
+{
+  "account": "Hesap bilgileri",
+  "profile": "Kişisel bilgiler",
+  "organization": "Kuruluş ve izinler",
+  "accountSettings": "Hesap ayarları",
+  "initialPassword": "İlk parola",
+  "more": "Diğer ayarlar",
+  "reviewCreate": "Oluşturmadan önce inceleyin",
+  "reviewSave": "Kaydetmeden önce inceleyin",
+  "createUser": "Kullanıcı oluştur",
+  "saveChanges": "Değişiklikleri kaydet",
+  "extraScope": "Ek erişim kapsamı {names} ve alt birimleridir",
+  "departmentHelp": "Ana birim veri erişimini belirler. Yalnızca etkin yerel birimler seçilebilir.",
+  "basic": "Temel bilgiler",
+  "settings": "Ayarlar",
+  "connection": "Bağlantı",
+  "delivery": "Gönderim",
+  "permissions": "İzinler"
+}

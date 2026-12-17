@@ -10,6 +10,8 @@ import { formatDateTime } from '@vben/utils';
 import { message } from 'ant-design-vue';
 
 import { editMemberApi, uploadMemberAvatarApi } from '#/api/member/member';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
@@ -212,13 +214,13 @@ function open(record?: MemberApi.MemberItem) {
 defineExpose({ open });
 </script>
 <template>
-  <a-modal
+  <FormDrawer
     v-model:open="editOpen"
     :confirm-loading="saving"
-    :width="760"
     :title="$t('member.list.memberInfo')"
     @cancel="handleEditCancel"
     @ok="handleSave"
+    icon="lucide:contact"
   >
     <a-descriptions v-if="selectedMember" :column="3" class="mb-4" size="small" bordered>
       <a-descriptions-item :label="$t('member.list.registerAt')">
@@ -241,178 +243,158 @@ defineExpose({ open });
       </a-descriptions-item>
     </a-descriptions>
     <a-form :model="form" layout="vertical">
-      <a-divider orientation="left" plain>{{ $t('member.list.accountInfo') }}</a-divider>
-      <a-row :gutter="16">
-        <a-col :span="12" :xs="24" :sm="12">
-          <a-form-item
-            :label="$t('member.list.userId')"
-            :extra="$t('member.list.tenantGeneratedId')"
-          >
-            <a-input
-              :value="selectedMember?.userId"
-              disabled
-              :placeholder="$t('member.list.saveGenerated')"
-            />
-          </a-form-item>
-        </a-col>
-        <a-col :span="12" :xs="24" :sm="12">
-          <a-form-item :label="$t('member.list.username')" required data-field="username">
-            <a-input
-              v-model:value="form.username"
-              :placeholder="$t('member.list.validateAccount')"
-            />
-          </a-form-item>
-        </a-col>
-        <a-col v-if="!selectedMember" :span="12" :xs="24" :sm="12">
-          <a-form-item :label="$t('member.list.password')" required data-field="password">
-            <a-input-password
-              v-model:value="form.password"
-              :placeholder="$t('member.list.passwordCreatePlaceholder')"
-            />
-          </a-form-item>
-        </a-col>
-        <a-col :span="12" :xs="24" :sm="12">
-          <a-form-item :label="$t('member.common.status')" data-field="status">
-            <a-radio-group v-model:value="form.status">
-              <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
-                {{ item.label }}
-              </a-radio>
-            </a-radio-group>
-          </a-form-item>
-        </a-col>
-      </a-row>
+      <FormSection :title="$t('member.list.accountInfo')" icon="lucide:key-round">
+        <a-form-item :label="$t('member.list.userId')" :extra="$t('member.list.tenantGeneratedId')">
+          <a-input
+            :value="selectedMember?.userId"
+            disabled
+            :placeholder="$t('member.list.saveGenerated')"
+          />
+        </a-form-item>
 
-      <a-divider orientation="left" plain>{{ $t('member.list.basicProfile') }}</a-divider>
-      <a-row :gutter="16">
-        <a-col :span="12" :xs="24" :sm="12">
-          <a-form-item :label="$t('member.list.nickname')" data-field="nickname">
-            <a-input
-              v-model:value="form.nickname"
-              allow-clear
-              :placeholder="$t('member.list.validateNickname')"
-            />
-          </a-form-item>
-        </a-col>
-        <a-col :span="12" :xs="24" :sm="12">
-          <a-form-item :label="$t('member.list.realName')" data-field="realName">
-            <a-input
-              v-model:value="form.realName"
-              allow-clear
-              :placeholder="$t('member.list.validateRealName')"
-            />
-          </a-form-item>
-        </a-col>
-        <a-col :span="12" :xs="24" :sm="12">
-          <a-form-item :label="$t('member.list.gender')" data-field="gender">
-            <a-radio-group v-model:value="form.gender">
-              <a-radio v-for="item in genderOptions" :key="item.value" :value="Number(item.value)">
-                {{ item.label }}
-              </a-radio>
-            </a-radio-group>
-          </a-form-item>
-        </a-col>
-        <a-col :span="12" :xs="24" :sm="12">
-          <a-form-item :label="$t('member.list.birthday')" data-field="birthday">
-            <a-date-picker
-              v-model:value="form.birthday"
-              :presets="datePickerPresets"
-              class="w-full"
-              :placeholder="$t('member.list.selectBirthday')"
-              value-format="YYYY-MM-DD"
-            />
-          </a-form-item>
-        </a-col>
-        <a-col :span="12" :xs="24" :sm="12">
-          <a-form-item :label="$t('member.list.phone')" data-field="phone">
-            <a-input
-              v-model:value="form.phone"
-              allow-clear
-              :placeholder="$t('member.list.validatePhone')"
-            />
-          </a-form-item>
-        </a-col>
-        <a-col :span="12" :xs="24" :sm="12">
-          <a-form-item :label="$t('member.list.email')" data-field="email">
-            <a-input
-              v-model:value="form.email"
-              allow-clear
-              :placeholder="$t('member.list.validateEmail')"
-            />
-          </a-form-item>
-        </a-col>
-        <a-col :span="24">
-          <a-form-item :label="$t('member.list.avatar')">
-            <div class="flex w-full flex-wrap items-center gap-3">
-              <a-avatar :size="64" :src="avatarPreviewUrl">
-                {{ form.nickname?.slice(0, 1) || form.username.slice(0, 1) }}
-              </a-avatar>
-              <a-upload
-                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                :before-upload="handleAvatarSelect"
-                :disabled="saving"
-                :show-upload-list="false"
-              >
-                <a-button>
-                  <template #icon><IconifyIcon icon="lucide:image-up" /></template>
-                  {{
-                    avatarPreviewUrl
-                      ? $t('member.list.changeAvatar')
-                      : $t('member.list.selectAvatar')
-                  }}
-                </a-button>
-              </a-upload>
-              <a-tooltip v-if="avatarPreviewUrl" :title="$t('member.list.removeAvatar')">
-                <a-button danger type="text" @click="handleAvatarRemove">
-                  <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
-                </a-button>
-              </a-tooltip>
-              <span class="text-xs text-muted-foreground">{{
-                $t('member.list.avatarFormats')
-              }}</span>
-            </div>
-          </a-form-item>
-        </a-col>
-      </a-row>
+        <a-form-item :label="$t('member.list.username')" required data-field="username">
+          <a-input v-model:value="form.username" :placeholder="$t('member.list.validateAccount')" />
+        </a-form-item>
 
-      <a-divider orientation="left" plain>{{ $t('member.list.memberAttributes') }}</a-divider>
-      <a-form-item :label="$t('member.list.level')" data-field="levelId">
-        <a-select
-          v-model:value="form.levelId"
-          allow-clear
-          :placeholder="$t('member.list.selectLevel')"
+        <a-form-item
+          v-if="!selectedMember"
+          :label="$t('member.list.password')"
+          required
+          data-field="password"
         >
-          <a-select-option
-            v-for="level in levelList"
-            :key="level.id"
-            :disabled="level.status !== 1"
-            :value="level.id"
+          <a-input-password
+            autocomplete="new-password"
+            v-model:value="form.password"
+            :placeholder="$t('member.list.passwordCreatePlaceholder')"
+          />
+        </a-form-item>
+
+        <a-form-item :label="$t('member.common.status')" data-field="status">
+          <a-radio-group v-model:value="form.status">
+            <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+              {{ item.label }}
+            </a-radio>
+          </a-radio-group>
+        </a-form-item>
+      </FormSection>
+      <FormSection :title="$t('member.list.basicProfile')" icon="lucide:user-round">
+        <a-form-item :label="$t('member.list.nickname')" data-field="nickname">
+          <a-input
+            v-model:value="form.nickname"
+            allow-clear
+            :placeholder="$t('member.list.validateNickname')"
+          />
+        </a-form-item>
+
+        <a-form-item :label="$t('member.list.realName')" data-field="realName">
+          <a-input
+            v-model:value="form.realName"
+            allow-clear
+            :placeholder="$t('member.list.validateRealName')"
+          />
+        </a-form-item>
+
+        <a-form-item :label="$t('member.list.gender')" data-field="gender">
+          <a-radio-group v-model:value="form.gender">
+            <a-radio v-for="item in genderOptions" :key="item.value" :value="Number(item.value)">
+              {{ item.label }}
+            </a-radio>
+          </a-radio-group>
+        </a-form-item>
+
+        <a-form-item :label="$t('member.list.birthday')" data-field="birthday">
+          <a-date-picker
+            v-model:value="form.birthday"
+            :presets="datePickerPresets"
+            class="w-full"
+            :placeholder="$t('member.list.selectBirthday')"
+            value-format="YYYY-MM-DD"
+          />
+        </a-form-item>
+
+        <a-form-item :label="$t('member.list.phone')" data-field="phone">
+          <a-input
+            v-model:value="form.phone"
+            allow-clear
+            :placeholder="$t('member.list.validatePhone')"
+          />
+        </a-form-item>
+
+        <a-form-item :label="$t('member.list.email')" data-field="email">
+          <a-input
+            v-model:value="form.email"
+            allow-clear
+            :placeholder="$t('member.list.validateEmail')"
+          />
+        </a-form-item>
+
+        <a-form-item class="field-wide" :label="$t('member.list.avatar')">
+          <div class="flex w-full flex-wrap items-center gap-3">
+            <a-avatar :size="64" :src="avatarPreviewUrl">
+              {{ form.nickname?.slice(0, 1) || form.username.slice(0, 1) }}
+            </a-avatar>
+            <a-upload
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+              :before-upload="handleAvatarSelect"
+              :disabled="saving"
+              :show-upload-list="false"
+            >
+              <a-button>
+                <template #icon><IconifyIcon icon="lucide:image-up" /></template>
+                {{
+                  avatarPreviewUrl ? $t('member.list.changeAvatar') : $t('member.list.selectAvatar')
+                }}
+              </a-button>
+            </a-upload>
+            <a-tooltip v-if="avatarPreviewUrl" :title="$t('member.list.removeAvatar')">
+              <a-button danger type="text" @click="handleAvatarRemove">
+                <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
+              </a-button>
+            </a-tooltip>
+            <span class="text-xs text-muted-foreground">{{ $t('member.list.avatarFormats') }}</span>
+          </div>
+        </a-form-item>
+      </FormSection>
+      <FormSection :title="$t('member.list.memberAttributes')" icon="lucide:badge-check">
+        <a-form-item :label="$t('member.list.level')" data-field="levelId">
+          <a-select
+            v-model:value="form.levelId"
+            allow-clear
+            :placeholder="$t('member.list.selectLevel')"
           >
-            {{ level.name }}{{ level.status === 1 ? '' : $t('member.list.disabledSuffix') }}
-          </a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item :label="$t('operations.member.groupName')" data-field="groupId">
-        <a-select
-          v-model:value="form.groupId"
-          allow-clear
-          :placeholder="$t('operations.member.selectGroup')"
-        >
-          <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
-            {{ group.name }}
-          </a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item :label="$t('member.list.remark')" data-field="remark">
-        <a-textarea
-          v-model:value="form.remark"
-          :maxlength="500"
-          :rows="3"
-          :placeholder="$t('member.list.validateRemark')"
-          show-count
-        />
-      </a-form-item>
+            <a-select-option
+              v-for="level in levelList"
+              :key="level.id"
+              :disabled="level.status !== 1"
+              :value="level.id"
+            >
+              {{ level.name }}{{ level.status === 1 ? '' : $t('member.list.disabledSuffix') }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('operations.member.groupName')" data-field="groupId">
+          <a-select
+            v-model:value="form.groupId"
+            allow-clear
+            :placeholder="$t('operations.member.selectGroup')"
+          >
+            <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
+              {{ group.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item class="field-wide" :label="$t('member.list.remark')" data-field="remark">
+          <a-textarea
+            v-model:value="form.remark"
+            :maxlength="500"
+            :rows="3"
+            :placeholder="$t('member.list.validateRemark')"
+            show-count
+          />
+        </a-form-item>
+      </FormSection>
     </a-form>
-  </a-modal>
+  </FormDrawer>
   <a-modal
     v-model:open="avatarCropOpen"
     :confirm-loading="avatarCropping"

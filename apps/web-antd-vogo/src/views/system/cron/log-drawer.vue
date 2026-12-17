@@ -404,6 +404,7 @@ watch(
     </a-modal>
 
     <a-modal
+      centered
       v-model:open="confirmOpen"
       :confirm-loading="confirming"
       :title="$t('system.texts.confirmResult')"

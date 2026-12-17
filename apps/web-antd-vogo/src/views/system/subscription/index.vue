@@ -440,6 +440,7 @@ onMounted(reload);
     </a-table>
 
     <a-modal
+      centered
       v-model:open="renewOpen"
       :confirm-loading="renewing"
       :title="$t('system.subscription.renewTitle')"

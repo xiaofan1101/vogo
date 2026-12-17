@@ -211,7 +211,7 @@ describe('notification center interactions', () => {
     const secret = document.querySelector<HTMLInputElement>('input[type="password"]')!;
     expect(secret.value).toBe('');
     expect(secret.placeholder).toContain('留空保持');
-    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
     expect(api.save).toHaveBeenCalledWith(
       expect.objectContaining({ channel: 'email', password: '', token: '' }),
@@ -266,7 +266,7 @@ it('configures cloud SMS providers with write-only secrets and re-entry after sw
   expect(host.textContent).toContain('阿里云短信');
   button(host, '配置渠道').click();
   await flush();
-  const modal = () => document.querySelector<HTMLElement>('.ant-modal')!;
+  const modal = () => document.querySelector<HTMLElement>('.ant-drawer')!;
   expect(modal().textContent).toContain('AccessKey Secret');
   expect(modal().textContent).not.toContain('短信 HTTP 网关地址');
   const secret = modal().querySelector<HTMLInputElement>('input[type="password"]')!;
@@ -276,7 +276,7 @@ it('configures cloud SMS providers with write-only secrets and re-entry after sw
     'input.ant-input[autocomplete="off"]',
   )!;
   expect(accessKeyId.value).toBe('LTAIfixtureAccessKey');
-  document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
   await flush();
   expect(api.save).toHaveBeenLastCalledWith(
     expect.objectContaining({
@@ -304,7 +304,7 @@ it('configures cloud SMS providers with write-only secrets and re-entry after sw
   expect(tencentSecret.placeholder).not.toContain('留空保持');
   const secretId = modal().querySelector<HTMLInputElement>('input.ant-input[autocomplete="off"]')!;
   expect(secretId.value).toBe('');
-  document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
   await flush();
   expect(api.save).toHaveBeenLastCalledWith(
     expect.objectContaining({

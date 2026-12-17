@@ -11,7 +11,10 @@ import {
   getPlatformGatewayCertificateApi,
   savePlatformGatewayCertificateApi,
 } from '#/api/agent-manager';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'AgentGatewayCertificatePanel' });
 const gatewayCertificateReasonCodes = new Set([
@@ -93,12 +96,7 @@ function clearGatewayCertificateForm() {
 }
 
 async function saveGatewayCertificate() {
-  try {
-    await gatewayCertificateFormRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(gatewayCertificateFormRef.value))) return;
   gatewayCertificateSaving.value = true;
   try {
     const saved = await savePlatformGatewayCertificateApi({
@@ -254,16 +252,16 @@ onMounted(loadGatewayCertificate);
     />
   </a-spin>
 
-  <a-modal
+  <FormDrawer
+    icon="lucide:file-key-2"
     v-model:open="gatewayCertificateEditorOpen"
-    :after-close="clearGatewayCertificateForm"
+    @after-close="clearGatewayCertificateForm"
     :confirm-loading="gatewayCertificateSaving"
     :title="
       gatewayCertificate?.configured
         ? $t('agent-manager.gatewayCertificate.replace')
         : $t('agent-manager.gatewayCertificate.configure')
     "
-    width="860px"
     @ok="saveGatewayCertificate"
   >
     <a-alert
@@ -273,36 +271,36 @@ onMounted(loadGatewayCertificate);
       show-icon
       type="warning"
     />
-    <a-form
-      ref="gatewayCertificateFormRef"
-      :label-col="{ span: 6 }"
-      :model="gatewayCertificateForm"
-    >
-      <a-form-item
-        :label="$t('agent-manager.gatewayCertificate.certificatePem')"
-        name="certificatePem"
-        :rules="[{ required: true }]"
-      >
-        <a-textarea
-          v-model:value="gatewayCertificateForm.certificatePem"
-          class="font-mono"
-          :placeholder="$t('agent-manager.gatewayCertificate.certificatePemPlaceholder')"
-          :rows="10"
-        />
-      </a-form-item>
-      <a-form-item
-        :label="$t('agent-manager.gatewayCertificate.privateKeyPem')"
-        name="privateKeyPem"
-        :rules="[{ required: true }]"
-      >
-        <a-textarea
-          v-model:value="gatewayCertificateForm.privateKeyPem"
-          autocomplete="off"
-          class="font-mono"
-          :placeholder="$t('agent-manager.gatewayCertificate.privateKeyPemPlaceholder')"
-          :rows="8"
-        />
-      </a-form-item>
+    <a-form ref="gatewayCertificateFormRef" layout="vertical" :model="gatewayCertificateForm">
+      <FormSection>
+        <a-form-item
+          class="field-wide"
+          :label="$t('agent-manager.gatewayCertificate.certificatePem')"
+          name="certificatePem"
+          :rules="[{ required: true }]"
+        >
+          <a-textarea
+            v-model:value="gatewayCertificateForm.certificatePem"
+            class="font-mono"
+            :placeholder="$t('agent-manager.gatewayCertificate.certificatePemPlaceholder')"
+            :rows="10"
+          />
+        </a-form-item>
+        <a-form-item
+          class="field-wide"
+          :label="$t('agent-manager.gatewayCertificate.privateKeyPem')"
+          name="privateKeyPem"
+          :rules="[{ required: true }]"
+        >
+          <a-textarea
+            v-model:value="gatewayCertificateForm.privateKeyPem"
+            autocomplete="off"
+            class="font-mono"
+            :placeholder="$t('agent-manager.gatewayCertificate.privateKeyPemPlaceholder')"
+            :rows="8"
+          />
+        </a-form-item>
+      </FormSection>
     </a-form>
-  </a-modal>
+  </FormDrawer>
 </template>

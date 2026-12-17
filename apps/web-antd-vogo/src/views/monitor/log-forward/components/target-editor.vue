@@ -11,7 +11,10 @@ import { message } from 'ant-design-vue';
 
 import { saveLogForwardApi } from '#/api/monitor/log-forward';
 import { getTenantListApi } from '#/api/tenant/tenant';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 import {
   DEFAULT_ES_INDEX,
@@ -347,12 +350,7 @@ function buildSaveParams(): LogForwardApi.SaveParams {
 }
 
 async function save() {
-  try {
-    await formRef.value?.validate();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   saving.value = true;
   try {
     await saveLogForwardApi(buildSaveParams());
@@ -382,12 +380,12 @@ defineExpose({ open: openEditor });
 </script>
 
 <template>
-  <a-modal
+  <FormDrawer
     v-model:open="visible"
     :confirm-loading="saving"
     :title="editing ? t('edit') : t('add')"
-    :width="760"
     @ok="save"
+    icon="lucide:send"
   >
     <a-alert
       v-if="!isPlatform"
@@ -397,154 +395,175 @@ defineExpose({ open: openEditor });
       show-icon
       type="info"
     />
-    <a-form ref="formRef" :label-col="{ span: 6 }" :model="form" :wrapper-col="{ span: 17 }">
-      <a-form-item :label="t('name')" name="name" :rules="nameRules">
-        <a-input v-model:value="form.name" :maxlength="NAME_MAX_LENGTH" />
-      </a-form-item>
-      <a-form-item :label="t('kind')" name="kind" required>
-        <a-select v-model:value="form.kind" :options="kindOptions" @change="handleKindChange" />
-      </a-form-item>
-      <a-form-item :label="t('logTypesLabel')" name="logTypes" :rules="logTypeRules">
-        <a-checkbox-group
-          v-model:value="form.logTypes"
-          data-test="log-forward-log-types"
-          :options="logTypeOptions"
-        />
-      </a-form-item>
-      <template v-if="isPlatform">
-        <a-form-item
-          data-test="log-forward-scope"
-          :extra="t('scopeNoticeHint')"
-          :label="t('tenantScope')"
-          name="tenantScope"
-          required
-        >
-          <a-radio-group
-            v-model:value="form.tenantScope"
-            class="flex flex-col gap-2"
-            @change="ensureTenantOptions"
-          >
-            <a-radio v-for="scope in PLATFORM_TENANT_SCOPES" :key="scope" :value="scope">
-              {{ scopeLabel(scope) }}
-            </a-radio>
-          </a-radio-group>
+    <a-form layout="vertical" ref="formRef" scroll-to-first-error :model="form">
+      <FormSection :title="$t('formLayout.basic')" icon="lucide:sliders-horizontal">
+        <a-form-item :label="t('name')" name="name" :rules="nameRules">
+          <a-input v-model:value="form.name" :maxlength="NAME_MAX_LENGTH" />
+        </a-form-item>
+        <a-form-item :label="t('kind')" name="kind" required>
+          <a-select v-model:value="form.kind" :options="kindOptions" @change="handleKindChange" />
         </a-form-item>
         <a-form-item
-          v-if="needsScopeTenants"
-          :label="t('scopeTenants')"
-          name="scopeTenantIds"
-          :rules="scopeTenantRules"
+          class="field-wide"
+          :label="t('logTypesLabel')"
+          name="logTypes"
+          :rules="logTypeRules"
         >
-          <a-select
-            v-model:value="form.scopeTenantIds"
-            :filter-option="false"
-            :loading="tenantLoading"
-            :mode="canListTenants ? 'multiple' : 'tags'"
-            :options="tenantOptions"
-            :placeholder="
-              canListTenants ? t('scopeTenantsPlaceholder') : t('scopeTenantIdsPlaceholder')
-            "
-            show-search
-            @search="handleTenantSearch"
+          <a-checkbox-group
+            v-model:value="form.logTypes"
+            data-test="log-forward-log-types"
+            :options="logTypeOptions"
           />
         </a-form-item>
-      </template>
-
-      <template v-if="form.kind === 'kafka'">
-        <a-form-item :label="t('brokers')" name="brokersText" :rules="brokerRules">
-          <a-textarea
-            v-model:value="form.brokersText"
-            :auto-size="{ minRows: 2, maxRows: 6 }"
-            :placeholder="t('brokersPlaceholder')"
-          />
-        </a-form-item>
-        <a-form-item :label="t('topic')" name="topic" :rules="topicRules">
-          <a-input v-model:value="form.topic" :maxlength="249" />
-        </a-form-item>
-        <a-form-item :label="t('saslMechanism')" name="saslMechanism">
-          <a-select v-model:value="form.saslMechanism" :options="saslOptions" />
-        </a-form-item>
-        <a-form-item :extra="isPlatform ? '' : t('tlsRequired')" :label="t('tls')" name="tls">
-          <a-switch v-model:checked="form.tls" :disabled="!isPlatform" />
-        </a-form-item>
-      </template>
-      <template v-else>
-        <a-form-item :label="urlLabel" name="url" :rules="urlRules">
-          <a-input
-            v-model:value="form.url"
-            data-test="log-forward-url"
-            :maxlength="512"
-            :placeholder="URL_EXAMPLES[form.kind]"
-          />
-        </a-form-item>
-        <template v-if="form.kind === 'elasticsearch'">
+        <template v-if="isPlatform">
           <a-form-item
-            :extra="t('indexHint', { pattern: '{yyyy.MM.dd}' })"
-            :label="t('index')"
-            name="index"
-            :rules="indexRules"
+            data-test="log-forward-scope"
+            :extra="t('scopeNoticeHint')"
+            :label="t('tenantScope')"
+            name="tenantScope"
+            required
           >
-            <a-input v-model:value="form.index" :maxlength="128" />
+            <a-radio-group
+              v-model:value="form.tenantScope"
+              class="flex flex-col gap-2"
+              @change="ensureTenantOptions"
+            >
+              <a-radio v-for="scope in PLATFORM_TENANT_SCOPES" :key="scope" :value="scope">
+                {{ scopeLabel(scope) }}
+              </a-radio>
+            </a-radio-group>
           </a-form-item>
-          <a-form-item :label="t('authMode')" name="authMode">
-            <a-select v-model:value="form.authMode" :options="authModeOptions" />
-          </a-form-item>
-        </template>
-        <template v-else-if="form.kind === 'splunk'">
-          <a-form-item :label="t('splunkIndex')" name="index">
-            <a-input v-model:value="form.index" :maxlength="128" :placeholder="t('optional')" />
-          </a-form-item>
-          <a-form-item :label="t('sourceType')" name="sourceType">
-            <a-input
-              v-model:value="form.sourceType"
-              :maxlength="128"
-              :placeholder="t('optional')"
+          <a-form-item
+            class="field-wide"
+            v-if="needsScopeTenants"
+            :label="t('scopeTenants')"
+            name="scopeTenantIds"
+            :rules="scopeTenantRules"
+          >
+            <a-select
+              v-model:value="form.scopeTenantIds"
+              :filter-option="false"
+              :loading="tenantLoading"
+              :mode="canListTenants ? 'multiple' : 'tags'"
+              :options="tenantOptions"
+              :placeholder="
+                canListTenants ? t('scopeTenantsPlaceholder') : t('scopeTenantIdsPlaceholder')
+              "
+              show-search
+              @search="handleTenantSearch"
             />
           </a-form-item>
         </template>
-        <a-form-item
-          v-else
-          :extra="t('headerNameHint')"
-          :label="t('headerName')"
-          name="headerName"
-          :rules="headerNameRules"
-        >
-          <a-input v-model:value="form.headerName" :maxlength="64" placeholder="Authorization" />
-        </a-form-item>
-      </template>
+      </FormSection>
+      <FormSection :title="$t('formLayout.connection')" icon="lucide:cable">
+        <template v-if="form.kind === 'kafka'">
+          <a-form-item
+            class="field-wide"
+            :label="t('brokers')"
+            name="brokersText"
+            :rules="brokerRules"
+          >
+            <a-textarea
+              v-model:value="form.brokersText"
+              :auto-size="{ minRows: 2, maxRows: 6 }"
+              :placeholder="t('brokersPlaceholder')"
+            />
+          </a-form-item>
+          <a-form-item :label="t('topic')" name="topic" :rules="topicRules">
+            <a-input v-model:value="form.topic" :maxlength="249" />
+          </a-form-item>
+          <a-form-item :label="t('saslMechanism')" name="saslMechanism">
+            <a-select v-model:value="form.saslMechanism" :options="saslOptions" />
+          </a-form-item>
+          <a-form-item :extra="isPlatform ? '' : t('tlsRequired')" :label="t('tls')" name="tls">
+            <a-switch v-model:checked="form.tls" :disabled="!isPlatform" />
+          </a-form-item>
+        </template>
+        <template v-else>
+          <a-form-item class="field-wide" :label="urlLabel" name="url" :rules="urlRules">
+            <a-input
+              v-model:value="form.url"
+              data-test="log-forward-url"
+              :maxlength="512"
+              :placeholder="URL_EXAMPLES[form.kind]"
+            />
+          </a-form-item>
+          <template v-if="form.kind === 'elasticsearch'">
+            <a-form-item
+              :extra="t('indexHint', { pattern: '{yyyy.MM.dd}' })"
+              :label="t('index')"
+              name="index"
+              :rules="indexRules"
+            >
+              <a-input v-model:value="form.index" :maxlength="128" />
+            </a-form-item>
+            <a-form-item :label="t('authMode')" name="authMode">
+              <a-select v-model:value="form.authMode" :options="authModeOptions" />
+            </a-form-item>
+          </template>
+          <template v-else-if="form.kind === 'splunk'">
+            <a-form-item :label="t('splunkIndex')" name="index">
+              <a-input v-model:value="form.index" :maxlength="128" :placeholder="t('optional')" />
+            </a-form-item>
+            <a-form-item :label="t('sourceType')" name="sourceType">
+              <a-input
+                v-model:value="form.sourceType"
+                :maxlength="128"
+                :placeholder="t('optional')"
+              />
+            </a-form-item>
+          </template>
+          <a-form-item
+            v-else
+            :extra="t('headerNameHint')"
+            :label="t('headerName')"
+            name="headerName"
+            :rules="headerNameRules"
+          >
+            <a-input v-model:value="form.headerName" :maxlength="64" placeholder="Authorization" />
+          </a-form-item>
+        </template>
 
-      <a-form-item
-        v-if="needsUsername"
-        :label="t('username')"
-        name="username"
-        :rules="usernameRules"
-      >
-        <a-input v-model:value="form.username" autocomplete="off" :maxlength="128" />
-      </a-form-item>
-      <a-form-item
-        v-if="needsSecret"
-        :label="t(`secretLabels.${form.kind}`)"
-        name="secret"
-        :rules="secretRules"
-      >
-        <a-input-password
-          v-model:value="form.secret"
-          autocomplete="new-password"
-          data-test="log-forward-secret"
-          :maxlength="4096"
-          :placeholder="canKeepSecret ? t('secretKept') : ''"
-        />
-      </a-form-item>
-      <a-form-item :extra="t('includeBodiesHint')" :label="t('content')" name="includeBodies">
-        <a-checkbox v-model:checked="form.includeBodies">{{ t('includeBodies') }}</a-checkbox>
-      </a-form-item>
-      <a-form-item :label="$t('operations.common.status')" name="enabled">
-        <a-switch
-          v-model:checked="form.enabled"
-          :checked-children="$t('operations.common.enabled')"
-          :un-checked-children="$t('operations.common.disabled')"
-        />
-      </a-form-item>
+        <a-form-item
+          v-if="needsUsername"
+          :label="t('username')"
+          name="username"
+          :rules="usernameRules"
+        >
+          <a-input v-model:value="form.username" autocomplete="off" :maxlength="128" />
+        </a-form-item>
+        <a-form-item
+          v-if="needsSecret"
+          :label="t(`secretLabels.${form.kind}`)"
+          name="secret"
+          :rules="secretRules"
+        >
+          <a-input-password
+            v-model:value="form.secret"
+            autocomplete="new-password"
+            data-test="log-forward-secret"
+            :maxlength="4096"
+            :placeholder="canKeepSecret ? t('secretKept') : ''"
+          />
+        </a-form-item>
+      </FormSection>
+      <FormSection :title="$t('formLayout.settings')" icon="lucide:settings">
+        <a-form-item
+          class="field-wide"
+          :extra="t('includeBodiesHint')"
+          :label="t('content')"
+          name="includeBodies"
+        >
+          <a-checkbox v-model:checked="form.includeBodies">{{ t('includeBodies') }}</a-checkbox>
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.status')" name="enabled">
+          <a-switch
+            v-model:checked="form.enabled"
+            :checked-children="$t('operations.common.enabled')"
+            :un-checked-children="$t('operations.common.disabled')"
+          />
+        </a-form-item>
+      </FormSection>
     </a-form>
-  </a-modal>
+  </FormDrawer>
 </template>

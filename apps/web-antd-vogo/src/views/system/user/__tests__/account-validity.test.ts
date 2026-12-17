@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import UserEdit from '../edit.vue';
 import UserManagement from '../index.vue';
 
-const api = vi.hoisted(() => ({ edit: vi.fn(), list: vi.fn() }));
+const api = vi.hoisted(() => ({ edit: vi.fn(), list: vi.fn(), hidden: new Set<string>() }));
 // 带参数的文案把参数值附在键后面，便于断言有效期的起止时间。
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
@@ -46,7 +46,11 @@ vi.mock('#/api/system/dict-data', () => ({
   getDictOptionsApi: vi.fn().mockResolvedValue({ items: {} }),
 }));
 vi.mock('#/composables/use-field-access', () => ({
-  useFieldAccess: () => ({ canEdit: () => true, canView: () => true, ready: computed(() => true) }),
+  useFieldAccess: () => ({
+    canEdit: () => true,
+    canView: (key: string) => !api.hidden.has(key),
+    ready: computed(() => true),
+  }),
 }));
 // 页面监听 change 事件；不声明时会落到根元素上，被表格勾选框冒泡的原生 change 触发。
 vi.mock('#/components/business-data-view.vue', () => ({
@@ -81,7 +85,7 @@ function mount(render: () => ReturnType<typeof h>) {
   });
 }
 
-// 弹窗在 open 由关到开时才按记录重置表单，与页面里的用法一致。
+// 抽屉在 open 由关到开时才按记录重置表单，与页面里的用法一致。
 async function mountEdit(record?: Partial<UserApi.Item>) {
   const open = ref(false);
   mount(() =>
@@ -130,7 +134,7 @@ async function pickValidity(start: string, end: string) {
 }
 
 async function submitEdit() {
-  document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
   await flush();
 }
 
@@ -151,8 +155,75 @@ const account = {
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
+  api.hidden.clear();
   vi.restoreAllMocks();
   vi.clearAllMocks();
+});
+
+describe('user drawer', () => {
+  it('requires an initial password and updates the review without exposing it', async () => {
+    await mountEdit();
+    const fill = async (name: string, value: string) => {
+      const input = document.querySelector<HTMLInputElement>(
+        `.ant-drawer input[placeholder="system.texts.${name}"]`,
+      )!;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await flush();
+    };
+    await fill('enterAUsername', 'chen.yu');
+    await submitEdit();
+    expect(api.edit).not.toHaveBeenCalled();
+    expect(document.querySelector('.ant-form-item-explain-error')?.textContent).toContain(
+      'system.texts.enterAPassword',
+    );
+    await fill('enterAPassword', 'dummy-secret');
+    await fill('enterAName', 'Chen');
+    const review = document.querySelector('.user-review')!;
+    expect(review.textContent).toContain('chen.yu');
+    expect(review.textContent).toContain('Chen');
+    expect(review.textContent).not.toContain('dummy-secret');
+    expect(review.textContent).toContain('system.texts.permanent');
+    await chooseValidityMode('system.texts.customValidityPeriod');
+    expect(review.textContent).not.toContain('system.texts.permanent');
+    await chooseValidityMode('system.texts.permanent');
+    await submitEdit();
+    expect(api.edit).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the drawer open and prevents duplicate submissions while saving', async () => {
+    let finish!: () => void;
+    api.edit.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await mountEdit(account);
+    await submitEdit();
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('.ant-drawer-footer button')];
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(button.disabled).toBe(true);
+      button.click();
+    }
+    expect(api.edit).toHaveBeenCalledOnce();
+    expect(document.querySelector('.ant-drawer-open')).not.toBeNull();
+    finish();
+    await flush();
+    expect(document.querySelector('.ant-drawer-open')).toBeNull();
+  });
+
+  it('omits hidden fields and related headings from the review and more settings', async () => {
+    for (const key of ['realName', 'validityRange', 'sort', 'remark']) api.hidden.add(key);
+    await mountEdit({ ...account, realName: 'Private Name', validFrom: VALID_FROM });
+    const review = document.querySelector('.user-review')!;
+    expect(review.textContent).toContain(account.username);
+    expect(review.textContent).not.toContain('Private Name');
+    expect(review.textContent).not.toContain(local(VALID_FROM));
+    expect(document.querySelector('.ant-drawer-body')?.textContent).not.toContain(
+      'formLayout.more',
+    );
+  });
 });
 
 describe('account validity', () => {

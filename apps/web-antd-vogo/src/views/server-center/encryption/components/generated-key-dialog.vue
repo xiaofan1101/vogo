@@ -24,6 +24,7 @@ function openServerNodes() {
 
 <template>
   <a-modal
+    centered
     destroy-on-close
     :mask-closable="false"
     :open="Boolean(generated)"

@@ -110,7 +110,13 @@ async function handleSubmit() {
     <a-button v-if="canResetPassword" :disabled="disabled" @click="start('password')">
       {{ $t('system.texts.batchResetPassword') }}
     </a-button>
-    <a-modal v-model:open="open" :confirm-loading="saving" :title="title" @ok="handleSubmit">
+    <a-modal
+      centered
+      v-model:open="open"
+      :confirm-loading="saving"
+      :title="title"
+      @ok="handleSubmit"
+    >
       <p class="mb-3 text-sm text-muted-foreground">
         {{ $t('system.texts.batchSelectedUsersArg0', { arg0: selectedIds.length }) }}
       </p>

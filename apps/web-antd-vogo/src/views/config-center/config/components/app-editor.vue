@@ -43,6 +43,7 @@ defineExpose({ open: openApp });
 </script>
 <template>
   <a-modal
+    centered
     v-model:open="appOpen"
     :confirm-loading="saving"
     :title="

@@ -15,6 +15,8 @@ import {
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
@@ -306,42 +308,57 @@ useFieldAccess('member:group');
         </template>
       </a-table>
 
-      <a-modal
+      <FormDrawer
         v-model:open="open"
         :confirm-loading="saving"
         :title="form.id ? $t('operations.member.editGroup') : $t('operations.member.addGroup')"
         @ok="save"
+        icon="lucide:users"
       >
-        <a-form :label-col="{ span: 6 }" :model="form">
-          <a-form-item :label="$t('operations.member.groupName')" required data-field="name">
-            <a-input v-model:value="form.name" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.code')" required data-field="code">
-            <a-input v-model:value="form.code" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.member.menuPermissions')" data-field="menuIds">
-            <a-select v-model:value="form.menuIds" mode="multiple" option-filter-prop="label">
-              <a-select-option
-                v-for="menu in menus"
-                :key="menu.id"
-                :label="menu.name"
-                :value="menu.id"
-              >
-                {{ menu.name }}
-              </a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.sort')" data-field="sort">
-            <a-input-number v-model:value="form.sort" :min="0" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.status')" data-field="status">
-            <DictSelect v-model:value="form.status" type="sys_common_status" value-type="number" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.remark')" data-field="remark">
-            <a-textarea v-model:value="form.remark" :rows="3" />
-          </a-form-item>
+        <a-form layout="vertical" :model="form">
+          <FormSection>
+            <a-form-item :label="$t('operations.member.groupName')" required data-field="name">
+              <a-input v-model:value="form.name" />
+            </a-form-item>
+            <a-form-item :label="$t('operations.common.code')" required data-field="code">
+              <a-input v-model:value="form.code" />
+            </a-form-item>
+            <a-form-item
+              class="field-wide"
+              :label="$t('operations.member.menuPermissions')"
+              data-field="menuIds"
+            >
+              <a-select v-model:value="form.menuIds" mode="multiple" option-filter-prop="label">
+                <a-select-option
+                  v-for="menu in menus"
+                  :key="menu.id"
+                  :label="menu.name"
+                  :value="menu.id"
+                >
+                  {{ menu.name }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+            <a-form-item :label="$t('operations.common.sort')" data-field="sort">
+              <a-input-number v-model:value="form.sort" :min="0" />
+            </a-form-item>
+            <a-form-item :label="$t('operations.common.status')" data-field="status">
+              <DictSelect
+                v-model:value="form.status"
+                type="sys_common_status"
+                value-type="number"
+              />
+            </a-form-item>
+            <a-form-item
+              class="field-wide"
+              :label="$t('operations.common.remark')"
+              data-field="remark"
+            >
+              <a-textarea v-model:value="form.remark" :rows="3" />
+            </a-form-item>
+          </FormSection>
         </a-form>
-      </a-modal>
+      </FormDrawer>
     </div>
   </BusinessDataView>
 </template>

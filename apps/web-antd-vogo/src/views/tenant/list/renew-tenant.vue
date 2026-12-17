@@ -14,6 +14,7 @@ import { message } from 'ant-design-vue';
 import { getTenantRenewRecordsApi, renewTenantApi } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 import TenantRenewRecordsDrawer from './renew-records-drawer.vue';
 import TenantRenewTimeline from './renew-timeline.vue';
@@ -120,12 +121,7 @@ function close() {
 
 async function handleSubmit() {
   if (!props.tenant) return;
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续续费。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   if (!form.renewDay) return;
   submitting.value = true;
   try {
@@ -141,6 +137,7 @@ async function handleSubmit() {
 
 <template>
   <a-modal
+    centered
     :confirm-loading="submitting"
     :open="open"
     :title="$t('tenant.list.renewTitle')"
@@ -148,7 +145,7 @@ async function handleSubmit() {
     @cancel="close"
     @ok="handleSubmit"
   >
-    <a-form ref="formRef" :label-col="{ span: 5 }" :model="form" :rules="rules">
+    <a-form ref="formRef" layout="vertical" :model="form" :rules="rules">
       <!-- 只读的两行排得紧一点。 -->
       <a-form-item :label="$t('tenant.common.tenant')" class="!mb-2">
         <span class="font-medium">{{ tenant?.name }}</span>

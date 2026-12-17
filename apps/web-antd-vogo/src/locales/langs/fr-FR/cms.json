@@ -119,7 +119,6 @@
     "remove": "Supprimer",
     "moveUp": "Monter",
     "moveDown": "Descendre",
-    "save": "Enregistrer",
     "saved": "Enregistré",
     "seoHint": "Définissez les informations affichées pour la page d'accueil du site dans les moteurs de recherche et les onglets du navigateur.",
     "seoTitleHint": "60 caractères maximum recommandés ; laissez vide pour utiliser le nom du site",
@@ -134,7 +133,6 @@
     "hide": "Masquer",
     "emptySummary": "Pas encore rempli",
     "untitled": "Sans titre",
-    "cancel": "Annuler",
     "sectionDescriptions": {
       "announcement": "Une ligne d'annonce tout en haut de la page, idéale pour un événement ou une nouvelle version",
       "hero": "Le titre, la présentation et le bouton principal que les visiteurs voient en premier",

@@ -81,6 +81,7 @@ defineExpose({ open });
 
 <template>
   <a-modal
+    centered
     v-model:open="visible"
     :confirm-loading="submitting"
     :ok-button-props="{ disabled: !canSubmit }"

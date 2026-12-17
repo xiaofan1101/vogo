@@ -78,7 +78,7 @@ async function editFirstRule() {
 }
 
 function formItem(label: string) {
-  return [...document.querySelectorAll<HTMLElement>('.ant-modal .ant-form-item')].find(
+  return [...document.querySelectorAll<HTMLElement>('.ant-drawer .ant-form-item')].find(
     (item) => item.querySelector('.ant-form-item-label')?.textContent?.trim() === label,
   );
 }
@@ -114,7 +114,7 @@ async function chooseChannel(label: string) {
 }
 
 async function submit() {
-  document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
   await flush();
 }
 
@@ -128,7 +128,7 @@ function collectUnhandledRejections() {
 }
 
 function validationErrors() {
-  return [...document.querySelectorAll('.ant-modal .ant-form-item-explain-error')].map((error) =>
+  return [...document.querySelectorAll('.ant-drawer .ant-form-item-explain-error')].map((error) =>
     error.textContent?.trim(),
   );
 }

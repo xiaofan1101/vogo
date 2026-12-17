@@ -1,0 +1,19 @@
+{
+  "account": "Kontoinformationen",
+  "profile": "Persönliche Daten",
+  "organization": "Organisation und Berechtigungen",
+  "accountSettings": "Kontoeinstellungen",
+  "initialPassword": "Initialpasswort",
+  "more": "Weitere Einstellungen",
+  "reviewCreate": "Vor dem Erstellen prüfen",
+  "reviewSave": "Vor dem Speichern prüfen",
+  "createUser": "Benutzer erstellen",
+  "saveChanges": "Änderungen speichern",
+  "extraScope": "Zusätzlicher Zugriff auf {names} und deren Unterabteilungen",
+  "departmentHelp": "Die Hauptabteilung bestimmt den Datenzugriff. Nur aktive lokale Abteilungen sind auswählbar.",
+  "basic": "Grunddaten",
+  "settings": "Einstellungen",
+  "connection": "Verbindung",
+  "delivery": "Versand",
+  "permissions": "Berechtigungen"
+}

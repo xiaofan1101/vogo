@@ -1051,11 +1051,12 @@ useFieldAccess('tenant:order');
     </a-modal>
 
     <a-modal
+      centered
       v-model:open="orderOpen"
       :title="$t('tenant.commerce.createOrder')"
       @ok="handleCreateOrder"
     >
-      <a-form :label-col="{ span: 6 }">
+      <a-form layout="vertical">
         <a-form-item :label="$t('tenant.common.tenant')" required>
           <a-select
             v-model:value="orderForm.tenantId"
@@ -1089,6 +1090,7 @@ useFieldAccess('tenant:order');
     </a-modal>
 
     <a-modal
+      centered
       v-model:open="payOpen"
       :confirm-loading="paying"
       :title="$t('tenant.commerce.confirmPayment')"
@@ -1100,7 +1102,7 @@ useFieldAccess('tenant:order');
         show-icon
         type="info"
       />
-      <a-form :label-col="{ span: 6 }">
+      <a-form layout="vertical">
         <a-form-item :label="$t('tenant.commerce.orderNo')">
           <a-input v-model:value="payForm.orderNo" disabled />
         </a-form-item>
@@ -1133,11 +1135,12 @@ useFieldAccess('tenant:order');
     </a-modal>
 
     <a-modal
+      centered
       v-model:open="invoiceOpen"
       :title="$t('tenant.commerce.applyInvoice')"
       @ok="handleInvoiceApply"
     >
-      <a-form :label-col="{ span: 6 }">
+      <a-form layout="vertical">
         <a-form-item :label="$t('tenant.commerce.invoiceTitle')" required>
           <a-input v-model:value="invoiceForm.title" />
         </a-form-item>
@@ -1151,6 +1154,7 @@ useFieldAccess('tenant:order');
     </a-modal>
 
     <a-modal
+      centered
       v-model:open="refundOpen"
       :title="$t('tenant.commerce.createRefund')"
       @ok="handleRefund"
@@ -1162,7 +1166,7 @@ useFieldAccess('tenant:order');
         show-icon
         type="info"
       />
-      <a-form :label-col="{ span: 6 }">
+      <a-form layout="vertical">
         <a-form-item :label="$t('tenant.commerce.refundAmountCents')" required>
           <a-input-number v-model:value="refundForm.amountCents" :min="1" style="width: 100%" />
         </a-form-item>
@@ -1173,11 +1177,12 @@ useFieldAccess('tenant:order');
     </a-modal>
 
     <a-modal
+      centered
       v-model:open="invoiceStatusOpen"
       :title="$t('tenant.commerce.invoiceStatusTransition')"
       @ok="handleInvoiceStatus"
     >
-      <a-form :label-col="{ span: 6 }">
+      <a-form layout="vertical">
         <a-form-item :label="$t('tenant.commerce.targetStatus')">
           <a-tag :color="invoiceStatusMap[invoiceStatusForm.status]?.color">
             {{ invoiceStatusMap[invoiceStatusForm.status]?.text }}
@@ -1214,11 +1219,12 @@ useFieldAccess('tenant:order');
     </a-modal>
 
     <a-modal
+      centered
       v-model:open="contractOpen"
       :title="$t('tenant.commerce.contractSave')"
       @ok="handleContractSave"
     >
-      <a-form :label-col="{ span: 6 }">
+      <a-form layout="vertical">
         <a-form-item :label="$t('tenant.commerce.contractName')" required>
           <a-input v-model:value="contractForm.name" />
         </a-form-item>

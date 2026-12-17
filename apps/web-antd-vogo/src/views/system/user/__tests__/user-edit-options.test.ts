@@ -14,7 +14,9 @@ const api = vi.hoisted(() => ({
   post: vi.fn(),
   role: vi.fn(),
 }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/locales', () => ({
+  $t: (key: string, args?: Record<string, string>) => args?.names ?? key,
+}));
 vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { tenantId: 'tenant_a' } }) }));
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
@@ -58,6 +60,7 @@ async function mountEdit(record?: Partial<UserApi.Item>) {
   });
   open.value = true;
   await flush();
+  return open;
 }
 
 afterEach(() => {
@@ -73,7 +76,33 @@ describe('user edit options', () => {
     expect(api.dept).not.toHaveBeenCalled();
     expect(api.role).not.toHaveBeenCalled();
     expect(api.post).not.toHaveBeenCalled();
-    expect(document.querySelector('.ant-modal')).not.toBeNull();
+    expect(document.querySelector('.ant-drawer')).not.toBeNull();
+  });
+
+  it('ignores stale department names after closing and reopening the editor', async () => {
+    api.codes = ['system:dept:list'];
+    let finishFirst!: (items: { id: string; name: string }[]) => void;
+    api.dept
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishFirst = resolve;
+        }),
+      )
+      .mockResolvedValueOnce([{ id: '2', name: 'Current', status: 1 }]);
+    const open = await mountEdit({ id: '5', username: 'alice', deptId: '2', status: 1 });
+    document.querySelector<HTMLButtonElement>('.more-toggle')!.click();
+    await flush();
+    expect(document.querySelector('.more-toggle')!.getAttribute('aria-expanded')).toBe('true');
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-default')!.click();
+    await flush();
+    expect(open.value).toBe(false);
+    open.value = true;
+    await flush();
+    finishFirst([{ id: '2', name: 'Outdated' }]);
+    await flush();
+    expect(document.querySelector('.more-toggle')!.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('.user-review')?.textContent).toContain('Current');
+    expect(document.querySelector('.user-review')?.textContent).not.toContain('Outdated');
   });
 
   it('selects several posts and saves them as a list', async () => {
@@ -179,7 +208,17 @@ describe('user edit options', () => {
     expect(
       document.querySelector('[data-test="user-dept-scope"] .ant-select-selection-placeholder')
         ?.textContent,
-    ).toBe('system.texts.canAdditionallyViewDataFromSelectedDepartmentsAndTheirSubdepartments');
+    ).toBe('system.texts.selectADepartment');
+    const help = document
+      .querySelector('[data-test="user-dept-scope"]')!
+      .closest('.ant-form-item')!
+      .querySelector('.ant-form-item-tooltip .anticon')!;
+    help.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain(
+        'system.texts.canAdditionallyViewDataFromSelectedDepartmentsAndTheirSubdepartments',
+      ),
+    );
     cleanup.splice(0).forEach((dispose) => dispose());
 
     await mountEdit({
@@ -200,8 +239,12 @@ describe('user edit options', () => {
       item.textContent?.trim(),
     );
     expect(selected).toEqual(['研发', '市场']);
+    const scope = document.querySelector('.user-review')!.textContent;
+    expect(scope).toContain('研发');
+    expect(scope).toContain('市场');
+    expect(scope).not.toContain('财务');
 
-    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
     expect(api.edit).toHaveBeenCalledWith(
       expect.objectContaining({ deptScopeIds: ['2', '3'], id: '5' }),
@@ -212,7 +255,7 @@ describe('user edit options', () => {
     api.codes = ['system:dept:list'];
     api.dept.mockRejectedValue(new Error('offline'));
     await mountEdit({ deptId: '0', id: '7', roleIds: [], status: 1, username: 'bob' });
-    const username = document.querySelector<HTMLInputElement>('.ant-modal input');
+    const username = document.querySelector<HTMLInputElement>('.ant-drawer input');
     expect(username?.value).toBe('bob');
   });
 });

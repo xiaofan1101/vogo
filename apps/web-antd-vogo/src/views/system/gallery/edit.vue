@@ -12,6 +12,7 @@ import { message, Upload } from 'ant-design-vue';
 import { createGalleryImageApi, updateGalleryImageApi } from '#/api/system/gallery';
 import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 import {
   GALLERY_IMAGE_ACCEPT,
@@ -116,15 +117,6 @@ function handleRemove() {
   return true;
 }
 
-async function validate() {
-  try {
-    await formRef.value?.validateFields();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function save() {
   const { file, name, sort, status } = formState.value;
   const payload = { name: name.trim(), sort: sort ?? 0, status };
@@ -136,7 +128,7 @@ async function save() {
 }
 
 async function handleOk() {
-  if (!(await validate())) return;
+  if (!(await validateEditorForm(formRef.value))) return;
   confirmLoading.value = true;
   try {
     await save();
@@ -151,12 +143,13 @@ async function handleOk() {
 
 <template>
   <a-modal
+    centered
     v-model:open="open"
     :confirm-loading="confirmLoading"
     :title="record ? $t('gallery.editImage') : $t('gallery.upload')"
     @ok="handleOk"
   >
-    <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
+    <a-form ref="formRef" layout="vertical" :model="formState" :rules="rules">
       <a-form-item
         v-if="!record"
         :extra="$t('gallery.uploadHint', { size: GALLERY_IMAGE_MAX_MB })"

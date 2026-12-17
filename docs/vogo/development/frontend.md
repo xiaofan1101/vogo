@@ -13,7 +13,7 @@ Vue 3 + TypeScript + Vben Admin + Ant Design Vue。业务页面直接用全局�
 ```text
 src/
 ├── api/<领域>/<资源>.ts     接口函数和类型；request.ts 是请求客户端；core/ 放登录、菜单、审计、字段权限等通用接口
-├── views/<领域>/<页面>/     index.vue 列表页，edit.vue 等弹窗；页面大时拆 components/、use-xxx.ts
+├── views/<领域>/<页面>/     index.vue 列表页，edit.vue 等编辑表单；页面大时拆 components/、use-xxx.ts
 ├── views/_core/            登录、个人中心、收件箱、403
 ├── router/                 routes/modules/<领域>.ts 前端路由；access.ts 按后端菜单生成路由；guard.ts 守卫
 ├── store/                  只放全局状态（auth.ts）；其余用 @vben/stores
@@ -153,14 +153,32 @@ const {
 </template>
 ```
 
-## 5. 编辑弹窗：参考实现
+## 5. 新增和编辑表单
 
-照 `src/views/system/post/edit.vue` 写：
+### 选择容器
+
+| 场景 | 统一做法 | 参考 |
+| --- | --- | --- |
+| 1～5 个简单字段，单一操作 | 用 `<a-modal centered>`，标签在上，控件在下 | [岗位](../../../apps/web-antd-vogo/src/views/system/post/edit.vue) |
+| 6 个及以上可编辑字段，或带动态字段、分组、权限树、证书或长配置文本的复杂表单 | 引用 `FormDrawer`，右侧打开，固定标题和底部操作，只有内容区滚动 | [用户](../../../apps/web-antd-vogo/src/views/system/user/edit.vue)、[套餐](../../../apps/web-antd-vogo/src/views/tenant/package/edit.vue) |
+| 需要对照预览、多个配置页签或独立工作流 | 使用加宽抽屉或独立页。多步骤发布、权限工作区保留专用操作栏 | [任务](../../../apps/web-antd-vogo/src/views/task-center/jobs/editor-drawer.vue)、[角色](../../../apps/web-antd-vogo/src/views/system/role/edit.vue) |
+| 删除、停用及其他需确认的操作 | 用简短确认框，说明对象及后果，保留权限与已有二次验证 | `Modal.confirm` |
+
+按同一操作可能出现的可编辑字段判断，新增和编辑共用一种容器。详情、历史记录、裁剪和只读预览根据内容选择，列表筛选不计入表单字段。代码生成器的 [edit.vue.tpl](../../../apps/server/internal/service/devtool/tpl/frontend/edit.vue.tpl) 以 `EditColumns` 数量选择容器，新生成的业务页如有动态内容，再按用途分组。
+
+### 布局和交互
+
+- 直接引用 [FormDrawer](../../../apps/web-antd-vogo/src/components/form-drawer.vue) 和 [FormSection](../../../apps/web-antd-vogo/src/components/form-section.vue)。业务组件拥有表单数据、权限、校验和保存，公共组件负责标题、关闭、提交状态、间距及响应式布局。
+- `<a-form layout="vertical">` 内按业务含义分组。`FormSection` 可传 `title` 和 `icon`，单组可以省略标题。容器可用宽度达到 560px 时排两列，较窄时排一列。多行文本、起止时间、权限树等宽字段给 `a-form-item` 加 `class="field-wide"`。隐藏字段不留空位，整组隐藏时不显示标题。
+- 常用项优先，排序、备注等低频选项可放在「更多设置」中。影响账号或授权的摘要只展示有权查看的值，沿用表单字段权限和界面时区，使用业务名称，禁止展示密码、令牌或密钥。
+- 底部取消在前，主操作在后。用 `ok-text` 说明创建、保存或提交等动作。`confirm-loading` 期间防止重复提交和关闭。表单校验失败要让用户看见错误，分标签页的表单先切回对应页签。
+
+### 数据与提交
 
 - 打开状态用 `const open = defineModel<boolean>('open', { default: false })`，父页面写 `<PostEdit v-model:open="editOpen" :record="editRecord" @success="loadData" />`；不用 `defineExpose({ open })` 再由父页面调方法。
-- 初值：列表项包含全部可编辑字段时直接用列表行；不包含时按 id 调后端的 `detail` 接口，并丢弃弹窗已换成别的记录后才回来的结果（见代码生成器模板 `edit.vue.tpl` 的 `openCount`）。取不到数据就关闭弹窗，不能拿空表单提交。
+- 初值：列表项包含全部可编辑字段时直接用列表行；不包含时按 id 调后端的 `detail` 接口，并丢弃表单已换成别的记录后才回来的结果（见代码生成器模板 `edit.vue.tpl` 的 `openCount`）。取不到数据就关闭表单，不能拿空表单提交。
 - 校验规则写成 `computed`，提示文字来自本模块语言包。
-- 提交时 `validateFields()` 放进带 `catch` 的 `try`，校验失败直接返回（`views/__tests__/form-validation-failure.test.ts` 检查）。
+- 底栏提交用 `validateEditorForm(formRef.value)`，校验失败时定位首个错误并停止保存。分标签页时可传入显示错误字段所在页签的回调。单独校验某个字段时要捕获校验失败。
 
 ```ts
 const rules = computed(() => ({
@@ -169,12 +187,7 @@ const rules = computed(() => ({
 }));
 
 async function handleOk() {
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
     await editPostApi(formState.value);
@@ -274,6 +287,8 @@ async function handleOk() {
 
 | 组件或工具 | 用途 |
 | --- | --- |
+| `components/form-drawer.vue`、`form-section.vue` | 表单抽屉、分组和自适应网格 |
+| `utils/validate-editor-form.ts` | 底栏手动提交时校验并定位错误 |
 | `components/business-data-view.vue` | 列表页外框：标题、搜索、操作区、导出、回收站入口 |
 | `components/list-more-filters.vue` | 「更多筛选」面板 |
 | `components/list-page-toolbar.vue` | 上方筛选，下方左侧批量操作、右侧表格工具 |
@@ -331,7 +346,8 @@ async function handleOk() {
 5. 语言包：`navigation.json` 的页面标题和模块语言包，每种语言都写。
 6. 列表筛选：后端 `listfilter/catalog.json` 加了资源后，前端 `completeListFilterFields` 用同一个资源名（代码生成的模块由生成器追加）。
 7. 检查独立业务字段是否分列、列宽是否合适，验证隐藏字段、长文本和导出结果。
-8. 运行 `views/__tests__`、类型检查；浏览器验证页面。
+8. 核对新增和编辑的容器、字段权限、保存中状态、校验定位及窄屏滚动。
+9. 运行 `views/__tests__`、类型检查，浏览器验证页面。
 
 ## 20. 禁止清单
 

@@ -769,6 +769,7 @@ function moreActions(record: UserApi.Item) {
     <UserDetail v-model:open="detailOpen" :record="detailRecord" />
 
     <a-modal
+      centered
       v-model:open="lockOpen"
       :confirm-loading="locking"
       :title="$t('system.texts.lockAccountArg0', { arg0: lockTarget?.username || '' })"
@@ -788,6 +789,7 @@ function moreActions(record: UserApi.Item) {
     </a-modal>
 
     <a-modal
+      centered
       v-model:open="resetOpen"
       :confirm-loading="resetting"
       :title="$t('system.texts.resetPassword')"

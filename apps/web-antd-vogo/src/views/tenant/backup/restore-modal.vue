@@ -116,6 +116,7 @@ onBeforeUnmount(stopRefresh);
 
 <template>
   <a-modal
+    centered
     v-model:open="open"
     :confirm-loading="submitting"
     :ok-button-props="{ disabled: hasUnfinishedRestore(tasks) }"
@@ -124,7 +125,7 @@ onBeforeUnmount(stopRefresh);
     width="880px"
     @ok="submit"
   >
-    <a-form :label-col="{ span: 5 }">
+    <a-form layout="vertical">
       <a-form-item :label="$t('tenant.backup.sourceTenant')">
         <span class="font-mono" dir="ltr">{{ record?.tenantId }}</span>
       </a-form-item>

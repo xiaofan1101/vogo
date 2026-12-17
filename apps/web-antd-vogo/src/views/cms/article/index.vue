@@ -15,6 +15,8 @@ import {
   setCmsArticleStatusApi,
 } from '#/api/cms/cms';
 import BusinessDataView from '#/components/business-data-view.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
@@ -319,37 +321,39 @@ useFieldAccess('cms:article');
       </template>
     </a-table>
 
-    <a-modal
+    <FormDrawer
       v-model:open="editOpen"
       :confirm-loading="saving"
       :title="$t('cms.article.article')"
-      width="760px"
       @ok="handleSave"
+      icon="lucide:file-pen-line"
     >
       <a-form :model="form" layout="vertical">
-        <a-form-item :label="$t('cms.common.title')" required data-field="title">
-          <a-input v-model:value="form.title" />
-        </a-form-item>
-        <a-form-item label="Slug" data-field="slug">
-          <a-input v-model:value="form.slug" :placeholder="$t('cms.article.slugHint')" />
-        </a-form-item>
-        <a-form-item :label="$t('cms.article.summary')" data-field="summary">
-          <a-textarea v-model:value="form.summary" :rows="2" />
-        </a-form-item>
-        <a-form-item :label="$t('cms.article.body')" data-field="content">
-          <a-textarea v-model:value="form.content" :rows="8" />
-        </a-form-item>
-        <a-form-item :label="$t('cms.article.cover')" data-field="cover">
-          <a-input v-model:value="form.cover" />
-        </a-form-item>
-        <a-form-item :label="$t('cms.common.status')" data-field="status">
-          <a-radio-group v-model:value="form.status">
-            <a-radio :value="0">{{ $t('cms.status.draft') }}</a-radio>
-            <a-radio :value="1">{{ $t('cms.article.publish') }}</a-radio>
-            <a-radio :value="2">{{ $t('cms.article.offline') }}</a-radio>
-          </a-radio-group>
-        </a-form-item>
+        <FormSection>
+          <a-form-item :label="$t('cms.common.title')" required data-field="title">
+            <a-input v-model:value="form.title" />
+          </a-form-item>
+          <a-form-item label="Slug" data-field="slug">
+            <a-input v-model:value="form.slug" :placeholder="$t('cms.article.slugHint')" />
+          </a-form-item>
+          <a-form-item class="field-wide" :label="$t('cms.article.summary')" data-field="summary">
+            <a-textarea v-model:value="form.summary" :rows="2" />
+          </a-form-item>
+          <a-form-item class="field-wide" :label="$t('cms.article.body')" data-field="content">
+            <a-textarea v-model:value="form.content" :rows="8" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.article.cover')" data-field="cover">
+            <a-input v-model:value="form.cover" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.common.status')" data-field="status">
+            <a-radio-group v-model:value="form.status">
+              <a-radio :value="0">{{ $t('cms.status.draft') }}</a-radio>
+              <a-radio :value="1">{{ $t('cms.article.publish') }}</a-radio>
+              <a-radio :value="2">{{ $t('cms.article.offline') }}</a-radio>
+            </a-radio-group>
+          </a-form-item>
+        </FormSection>
       </a-form>
-    </a-modal>
+    </FormDrawer>
   </BusinessDataView>
 </template>

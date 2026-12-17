@@ -1,0 +1,19 @@
+{
+  "account": "Informações da conta",
+  "profile": "Dados pessoais",
+  "organization": "Organização e permissões",
+  "accountSettings": "Configurações da conta",
+  "initialPassword": "Senha inicial",
+  "more": "Mais configurações",
+  "reviewCreate": "Revisar antes de criar",
+  "reviewSave": "Revisar antes de salvar",
+  "createUser": "Criar usuário",
+  "saveChanges": "Salvar alterações",
+  "extraScope": "Acesso adicional a {names} e seus subdepartamentos",
+  "departmentHelp": "O departamento principal determina o acesso aos dados. Só é possível selecionar departamentos locais ativos.",
+  "basic": "Informações básicas",
+  "settings": "Configurações",
+  "connection": "Conexão",
+  "delivery": "Envio",
+  "permissions": "Permissões"
+}

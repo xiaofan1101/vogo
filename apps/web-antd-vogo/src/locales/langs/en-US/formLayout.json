@@ -1,0 +1,19 @@
+{
+  "account": "Account",
+  "profile": "Personal details",
+  "organization": "Organization and access",
+  "accountSettings": "Account settings",
+  "initialPassword": "Initial password",
+  "more": "More settings",
+  "reviewCreate": "Review before creating",
+  "reviewSave": "Review before saving",
+  "createUser": "Create user",
+  "saveChanges": "Save changes",
+  "extraScope": "Additional access to {names} and their subdepartments",
+  "departmentHelp": "The primary department determines data access. Only active local departments can be selected.",
+  "basic": "Basic information",
+  "settings": "Settings",
+  "connection": "Connection",
+  "delivery": "Delivery",
+  "permissions": "Permissions"
+}

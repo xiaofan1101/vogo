@@ -6,6 +6,8 @@ import { reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { publishConfigApi } from '#/api/config-center';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
 defineOptions({ name: 'ConfigPublishDialog' });
 const props = defineProps<{
@@ -68,38 +70,41 @@ defineExpose({
 });
 </script>
 <template>
-  <a-modal
+  <FormDrawer
     v-model:open="publishOpen"
     :confirm-loading="saving"
     :title="$t('config-center.config.publishConfiguration')"
     @ok="handlePublish"
+    icon="lucide:send"
+    :ok-text="$t('config-center.config.publishConfiguration')"
   >
     <a-form layout="vertical">
-      <a-form-item :label="$t('config-center.config.releaseTitle')" required>
-        <a-input v-model:value="publishForm.title" :maxlength="128" />
-      </a-form-item>
-      <a-form-item :label="$t('config-center.config.releaseMethod')">
-        <a-radio-group v-model:value="publishForm.releaseType" option-type="button">
-          <a-radio-button value="normal">
-            {{ $t('config-center.config.fullRelease') }}
-          </a-radio-button>
-          <a-radio-button
-            :disabled="!namespace?.currentReleaseId || namespace?.currentReleaseId === '0'"
-            value="gray"
-          >
-            {{ $t('config-center.config.grayRelease') }}
-          </a-radio-button>
-        </a-radio-group>
-      </a-form-item>
-      <template v-if="publishForm.releaseType === 'gray'">
-        <a-form-item :label="$t('config-center.common.clientIp')">
-          <a-textarea
-            v-model:value="publishForm.ips"
-            :rows="3"
-            :placeholder="$t('config-center.config.clientIpPlaceholder')"
-          />
+      <FormSection>
+        <a-form-item :label="$t('config-center.config.releaseTitle')" required>
+          <a-input v-model:value="publishForm.title" :maxlength="128" />
         </a-form-item>
-        <div class="form-grid">
+        <a-form-item class="field-wide" :label="$t('config-center.config.releaseMethod')">
+          <a-radio-group v-model:value="publishForm.releaseType" option-type="button">
+            <a-radio-button value="normal">
+              {{ $t('config-center.config.fullRelease') }}
+            </a-radio-button>
+            <a-radio-button
+              :disabled="!namespace?.currentReleaseId || namespace?.currentReleaseId === '0'"
+              value="gray"
+            >
+              {{ $t('config-center.config.grayRelease') }}
+            </a-radio-button>
+          </a-radio-group>
+        </a-form-item>
+        <template v-if="publishForm.releaseType === 'gray'">
+          <a-form-item class="field-wide" :label="$t('config-center.common.clientIp')">
+            <a-textarea
+              v-model:value="publishForm.ips"
+              :rows="3"
+              :placeholder="$t('config-center.config.clientIpPlaceholder')"
+            />
+          </a-form-item>
+
           <a-form-item :label="$t('config-center.config.labelName')">
             <a-input
               v-model:value="publishForm.labelKey"
@@ -112,18 +117,17 @@ defineExpose({
               :placeholder="$t('config-center.config.labelValuesPlaceholder')"
             />
           </a-form-item>
-        </div>
-      </template>
-      <a-form-item :label="$t('config-center.releases.releaseNotes')">
-        <a-textarea v-model:value="publishForm.comment" :maxlength="1000" :rows="3" show-count />
-      </a-form-item>
-      <a-alert
-        v-if="requireApproval"
-        show-icon
-        type="warning"
-        :message="$t('config-center.config.approvalRequiredTip')"
-      />
+        </template>
+        <a-form-item class="field-wide" :label="$t('config-center.releases.releaseNotes')">
+          <a-textarea v-model:value="publishForm.comment" :maxlength="1000" :rows="3" show-count />
+        </a-form-item>
+        <a-alert
+          v-if="requireApproval"
+          show-icon
+          type="warning"
+          :message="$t('config-center.config.approvalRequiredTip')"
+        />
+      </FormSection>
     </a-form>
-  </a-modal>
+  </FormDrawer>
 </template>
-<style scoped src="./form-layout.css"></style>

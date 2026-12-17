@@ -41,6 +41,7 @@ defineExpose({ open: handleBulkGroup });
 </script>
 <template>
   <a-modal
+    centered
     v-model:open="groupOpen"
     :confirm-loading="groupSaving"
     :title="$t('operations.member.bulkSetGroup')"

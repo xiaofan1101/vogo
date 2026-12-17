@@ -19,6 +19,8 @@ import {
   setMemberNoticeStatusApi,
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
@@ -471,63 +473,76 @@ function moreActions(record: MemberApi.NoticeItem) {
         </template>
       </a-table>
 
-      <a-modal
+      <FormDrawer
         v-model:open="open"
         :confirm-loading="saving"
         :title="form.id ? $t('operations.member.editNotice') : $t('operations.member.addNotice')"
-        :width="760"
         @ok="save"
+        icon="lucide:megaphone"
       >
-        <a-form :label-col="{ span: 5 }" :model="form">
-          <a-form-item
-            :label="$t('operations.member.noticeTitleField')"
-            required
-            data-field="title"
-          >
-            <a-input v-model:value="form.title" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.member.targetType')" required data-field="targetType">
-            <a-radio-group v-model:value="form.targetType" @change="form.targetIds = []">
-              <a-radio value="all">{{ $t('operations.member.targetAll') }}</a-radio>
-              <a-radio value="groups">{{ $t('operations.member.targetGroups') }}</a-radio>
-              <a-radio value="members">
-                {{ $t('operations.member.targetMembers') }}
-              </a-radio>
-            </a-radio-group>
-          </a-form-item>
-          <a-form-item
-            v-if="form.targetType !== 'all'"
-            :label="$t('operations.member.targets')"
-            required
-            data-field="targetIds"
-          >
-            <a-select
-              v-model:value="form.targetIds"
-              :options="targetOptions"
-              mode="multiple"
-              option-filter-prop="label"
-            />
-          </a-form-item>
-          <a-form-item
-            :label="$t('operations.member.markdownContent')"
-            required
-            data-field="content"
-          >
-            <a-textarea v-model:value="form.content" :rows="12" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.status')" data-field="status">
-            <a-select v-model:value="form.status" :disabled="!canPublish">
-              <a-select-option :value="2">{{ $t('operations.member.draft') }}</a-select-option>
-              <a-select-option :value="1">
-                {{ $t('operations.member.published') }}
-              </a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.remark')" data-field="remark">
-            <a-textarea v-model:value="form.remark" />
-          </a-form-item>
+        <a-form layout="vertical" :model="form">
+          <FormSection>
+            <a-form-item
+              :label="$t('operations.member.noticeTitleField')"
+              required
+              data-field="title"
+            >
+              <a-input v-model:value="form.title" />
+            </a-form-item>
+            <a-form-item
+              class="field-wide"
+              :label="$t('operations.member.targetType')"
+              required
+              data-field="targetType"
+            >
+              <a-radio-group v-model:value="form.targetType" @change="form.targetIds = []">
+                <a-radio value="all">{{ $t('operations.member.targetAll') }}</a-radio>
+                <a-radio value="groups">{{ $t('operations.member.targetGroups') }}</a-radio>
+                <a-radio value="members">
+                  {{ $t('operations.member.targetMembers') }}
+                </a-radio>
+              </a-radio-group>
+            </a-form-item>
+            <a-form-item
+              class="field-wide"
+              v-if="form.targetType !== 'all'"
+              :label="$t('operations.member.targets')"
+              required
+              data-field="targetIds"
+            >
+              <a-select
+                v-model:value="form.targetIds"
+                :options="targetOptions"
+                mode="multiple"
+                option-filter-prop="label"
+              />
+            </a-form-item>
+            <a-form-item
+              class="field-wide"
+              :label="$t('operations.member.markdownContent')"
+              required
+              data-field="content"
+            >
+              <a-textarea v-model:value="form.content" :rows="12" />
+            </a-form-item>
+            <a-form-item :label="$t('operations.common.status')" data-field="status">
+              <a-select v-model:value="form.status" :disabled="!canPublish">
+                <a-select-option :value="2">{{ $t('operations.member.draft') }}</a-select-option>
+                <a-select-option :value="1">
+                  {{ $t('operations.member.published') }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+            <a-form-item
+              class="field-wide"
+              :label="$t('operations.common.remark')"
+              data-field="remark"
+            >
+              <a-textarea v-model:value="form.remark" />
+            </a-form-item>
+          </FormSection>
         </a-form>
-      </a-modal>
+      </FormDrawer>
       <a-modal v-model:open="previewOpen" :footer="null" :title="form.title" :width="760">
         <article class="prose max-w-none" v-html="previewHtml"></article>
       </a-modal>

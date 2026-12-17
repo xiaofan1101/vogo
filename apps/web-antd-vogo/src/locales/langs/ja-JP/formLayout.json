@@ -1,0 +1,19 @@
+{
+  "account": "アカウント情報",
+  "profile": "個人情報",
+  "organization": "組織と権限",
+  "accountSettings": "アカウント設定",
+  "initialPassword": "初期パスワード",
+  "more": "その他の設定",
+  "reviewCreate": "作成前の確認",
+  "reviewSave": "保存前の確認",
+  "createUser": "ユーザーを作成",
+  "saveChanges": "変更を保存",
+  "extraScope": "追加の閲覧範囲は {names} とその下位部門です",
+  "departmentHelp": "主部門によってデータへのアクセス権が決まります。有効なローカル部門のみ選択できます。",
+  "basic": "基本情報",
+  "settings": "設定",
+  "connection": "接続設定",
+  "delivery": "送信設定",
+  "permissions": "権限設定"
+}

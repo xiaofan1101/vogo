@@ -1,0 +1,19 @@
+{
+  "account": "Informasi akun",
+  "profile": "Profil pribadi",
+  "organization": "Organisasi dan izin",
+  "accountSettings": "Pengaturan akun",
+  "initialPassword": "Kata sandi awal",
+  "more": "Pengaturan lainnya",
+  "reviewCreate": "Tinjau sebelum membuat",
+  "reviewSave": "Tinjau sebelum menyimpan",
+  "createUser": "Buat pengguna",
+  "saveChanges": "Simpan perubahan",
+  "extraScope": "Akses tambahan ke {names} dan subdepartemennya",
+  "departmentHelp": "Departemen utama menentukan akses data. Hanya departemen lokal yang aktif yang dapat dipilih.",
+  "basic": "Informasi dasar",
+  "settings": "Pengaturan",
+  "connection": "Koneksi",
+  "delivery": "Pengiriman",
+  "permissions": "Izin"
+}

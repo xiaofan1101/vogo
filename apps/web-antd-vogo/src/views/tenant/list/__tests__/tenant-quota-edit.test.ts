@@ -68,7 +68,7 @@ async function mountAndSave(editing?: typeof record) {
   });
   open.value = true;
   await flush();
-  document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
   await flush();
 }
 

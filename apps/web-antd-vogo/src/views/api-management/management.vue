@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { FormInstance } from 'ant-design-vue';
 import type { Dayjs } from 'dayjs';
 
 import type { APIOption, APIRegistration, APIScope, APIToken } from '#/api/open-api';
@@ -22,6 +23,8 @@ import {
 } from '#/api/open-api';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictTag from '#/components/dict-tag.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -32,6 +35,7 @@ import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 import ScopeFields from './scope-fields.vue';
 // 「接口」「令牌」两个菜单共用的页面内容；菜单各自的页面组件（apis/index.vue、tokens/index.vue）传入 mode，
@@ -67,7 +71,7 @@ const tokenForm = reactive<APIScope & Partial<APIToken>>({ ...scopeDefaults() })
 const expiry = ref<Dayjs>();
 // 过期时间要明确选择：永不过期，或用时间选择器指定一个晚于现在的时间。
 const expiryMode = ref<'at' | 'never'>('never');
-const formRef = ref<{ validate: () => Promise<unknown> }>();
+const formRef = ref<FormInstance>();
 let loadVersion = 0;
 async function load() {
   const version = ++loadVersion;
@@ -241,12 +245,7 @@ async function edit(record?: APIRegistration | APIToken) {
   open.value = true;
 }
 async function save() {
-  try {
-    await formRef.value?.validate();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   if (mode.value === 'apis' && apiForm.authMode === 'public' && apiForm.status === 1) {
     Modal.confirm({
       title: t('publicConfirmTitle'),
@@ -454,129 +453,134 @@ onMounted(load);
         </template>
       </template>
     </a-table>
-    <a-drawer
-      :open="open"
-      width="min(560px, 96vw)"
+    <FormDrawer
+      v-model:open="open"
       :title="t(mode === 'apis' ? 'registrationSettings' : 'tokenSettings')"
-      destroy-on-close
-      @close="open = false"
+      :confirm-loading="saving"
+      @ok="save"
+      icon="lucide:blocks"
     >
-      <a-form v-if="mode === 'apis'" ref="formRef" :model="apiForm" layout="vertical">
-        <a-form-item
-          :label="t('codeDirectory')"
-          name="code"
-          :rules="[rules]"
-          :extra="t('codeDirectoryHelp')"
-        >
-          <a-select
-            v-model:value="apiForm.code"
-            :disabled="apiForm.id !== '0'"
-            show-search
-            option-filter-prop="label"
-            :options="availableAPIs"
-            @change="codeName"
-          />
-        </a-form-item>
-        <a-form-item :label="t('name')" name="name" :rules="[rules]">
-          <a-input v-model:value="apiForm.name" :maxlength="100" />
-        </a-form-item>
-        <a-form-item :label="t('englishName')">
-          <a-input v-model:value="apiForm.nameEn" :maxlength="150" />
-        </a-form-item>
-        <a-form-item :label="t('accessMode')">
-          <a-radio-group v-model:value="apiForm.authMode">
-            <a-radio-button value="token">{{ t('tokenAuth') }}</a-radio-button
-            ><a-radio-button value="public" :disabled="!canPublish">
-              {{ t('public') }}
-            </a-radio-button>
-          </a-radio-group>
-        </a-form-item>
-        <a-alert
-          v-if="apiForm.authMode === 'public'"
-          class="api-form-alert"
-          type="warning"
-          show-icon
-          :message="t('publicScopeHelp')"
-        />
-        <ScopeFields
-          v-if="apiForm.authMode === 'public'"
-          :value="apiForm"
-          :kind="apiForm.code"
-          public-mode
-          @change="Object.assign(apiForm, $event)"
-        />
-        <a-form-item :label="t('status')">
-          <a-radio-group v-model:value="apiForm.status">
-            <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
-              {{ item.label }}
-            </a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item :label="t('remark')">
-          <a-textarea v-model:value="apiForm.remark" :maxlength="500" />
-        </a-form-item>
-      </a-form>
-      <a-form v-else ref="formRef" :model="tokenForm" layout="vertical">
-        <a-form-item :label="t('tokenName')" name="name" :rules="[rules]">
-          <a-input
-            v-model:value="tokenForm.name"
-            :maxlength="100"
-            :placeholder="t('tokenNameHint')"
-          />
-        </a-form-item>
-        <a-form-item :label="t('role')" name="roleId" :rules="[rules]" :extra="t('roleHelp')">
-          <a-select
-            v-model:value="tokenForm.roleId"
-            show-search
-            :filter-option="false"
-            :options="roles.map((role) => ({ label: role.name, value: role.id }))"
-            @search="
-              async (value: string) => {
-                roles = (await getAPIBindingOptionsApi('role', value)).items;
-              }
-            "
-          />
-        </a-form-item>
-        <a-divider orientation="left">{{ t('businessScope') }}</a-divider
-        ><ScopeFields :value="tokenForm" @change="Object.assign(tokenForm, $event)" />
-        <a-form-item :label="t('expiresAt')" name="expiresAt" :rules="expiryRules">
-          <a-space direction="vertical" class="w-full">
-            <a-segmented
-              v-model:value="expiryMode"
-              :options="[
-                { label: t('neverExpires'), value: 'never' },
-                { label: t('expiresAtTime'), value: 'at' },
-              ]"
+      <a-form
+        v-if="mode === 'apis'"
+        ref="formRef"
+        scroll-to-first-error
+        :model="apiForm"
+        layout="vertical"
+      >
+        <FormSection>
+          <a-form-item
+            :label="t('codeDirectory')"
+            name="code"
+            :rules="[rules]"
+            :extra="t('codeDirectoryHelp')"
+          >
+            <a-select
+              v-model:value="apiForm.code"
+              :disabled="apiForm.id !== '0'"
+              show-search
+              option-filter-prop="label"
+              :options="availableAPIs"
+              @change="codeName"
             />
-            <a-date-picker
-              v-if="expiryMode === 'at'"
-              v-model:value="expiry"
-              :disabled-date="isPastDay"
-              :presets="expiryPresets"
-              show-time
-              format="YYYY-MM-DD HH:mm:ss"
-              class="w-full"
-            />
-          </a-space>
-        </a-form-item>
-        <a-form-item :label="t('status')">
-          <a-radio-group v-model:value="tokenForm.status">
-            <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
-              {{ item.label }}
-            </a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item :label="t('remark')">
-          <a-textarea v-model:value="tokenForm.remark" :maxlength="500" />
-        </a-form-item>
+          </a-form-item>
+          <a-form-item :label="t('name')" name="name" :rules="[rules]">
+            <a-input v-model:value="apiForm.name" :maxlength="100" />
+          </a-form-item>
+          <a-form-item :label="t('englishName')">
+            <a-input v-model:value="apiForm.nameEn" :maxlength="150" />
+          </a-form-item>
+          <a-form-item class="field-wide" :label="t('accessMode')">
+            <a-radio-group v-model:value="apiForm.authMode">
+              <a-radio-button value="token">{{ t('tokenAuth') }}</a-radio-button
+              ><a-radio-button value="public" :disabled="!canPublish">
+                {{ t('public') }}
+              </a-radio-button>
+            </a-radio-group>
+          </a-form-item>
+          <a-alert
+            v-if="apiForm.authMode === 'public'"
+            class="api-form-alert"
+            type="warning"
+            show-icon
+            :message="t('publicScopeHelp')"
+          />
+          <ScopeFields
+            v-if="apiForm.authMode === 'public'"
+            :value="apiForm"
+            :kind="apiForm.code"
+            public-mode
+            @change="Object.assign(apiForm, $event)"
+          />
+          <a-form-item :label="t('status')">
+            <a-radio-group v-model:value="apiForm.status">
+              <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+                {{ item.label }}
+              </a-radio>
+            </a-radio-group>
+          </a-form-item>
+          <a-form-item class="field-wide" :label="t('remark')">
+            <a-textarea v-model:value="apiForm.remark" :maxlength="500" />
+          </a-form-item>
+        </FormSection>
       </a-form>
-      <template #footer>
-        <div class="api-drawer-footer">
-          <a-button @click="open = false">{{ t('cancel') }}</a-button
-          ><a-button type="primary" :loading="saving" @click="save">{{ t('save') }}</a-button>
-        </div>
-      </template>
-    </a-drawer>
+      <a-form v-else ref="formRef" scroll-to-first-error :model="tokenForm" layout="vertical">
+        <FormSection>
+          <a-form-item :label="t('tokenName')" name="name" :rules="[rules]">
+            <a-input
+              v-model:value="tokenForm.name"
+              :maxlength="100"
+              :placeholder="t('tokenNameHint')"
+            />
+          </a-form-item>
+          <a-form-item :label="t('role')" name="roleId" :rules="[rules]" :extra="t('roleHelp')">
+            <a-select
+              v-model:value="tokenForm.roleId"
+              show-search
+              :filter-option="false"
+              :options="roles.map((role) => ({ label: role.name, value: role.id }))"
+              @search="
+                async (value: string) => {
+                  roles = (await getAPIBindingOptionsApi('role', value)).items;
+                }
+              "
+            />
+          </a-form-item>
+        </FormSection>
+        <FormSection :title="t('businessScope')" icon="lucide:shield-check">
+          <ScopeFields :value="tokenForm" @change="Object.assign(tokenForm, $event)" />
+          <a-form-item :label="t('expiresAt')" name="expiresAt" :rules="expiryRules">
+            <a-space direction="vertical" class="w-full">
+              <a-segmented
+                v-model:value="expiryMode"
+                :options="[
+                  { label: t('neverExpires'), value: 'never' },
+                  { label: t('expiresAtTime'), value: 'at' },
+                ]"
+              />
+              <a-date-picker
+                v-if="expiryMode === 'at'"
+                v-model:value="expiry"
+                :disabled-date="isPastDay"
+                :presets="expiryPresets"
+                show-time
+                format="YYYY-MM-DD HH:mm:ss"
+                class="w-full"
+              />
+            </a-space>
+          </a-form-item>
+          <a-form-item :label="t('status')">
+            <a-radio-group v-model:value="tokenForm.status">
+              <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+                {{ item.label }}
+              </a-radio>
+            </a-radio-group>
+          </a-form-item>
+          <a-form-item class="field-wide" :label="t('remark')">
+            <a-textarea v-model:value="tokenForm.remark" :maxlength="500" />
+          </a-form-item>
+        </FormSection>
+      </a-form>
+    </FormDrawer>
     <a-modal
       :open="!!secret"
       :title="t('tokenCreated')"

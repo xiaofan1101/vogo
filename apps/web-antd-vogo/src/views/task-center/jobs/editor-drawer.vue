@@ -10,7 +10,10 @@ import { useAccess } from '@vben/access';
 import { message } from 'ant-design-vue';
 
 import { getJobDetailApi, saveJobApi } from '#/api/job-center';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 import {
   isScriptHandler,
@@ -215,12 +218,12 @@ watch(open, (value) => {
 });
 
 async function submit() {
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
+  if (
+    !(await validateEditorForm(formRef.value, () => {
+      activeTab.value = 'basic';
+    }))
+  )
     return;
-  }
   try {
     if (formState.value.triggerType === 'cron' && !formState.value.cronExpression?.trim()) {
       message.warning($t('task-center.validation.cron'));
@@ -311,287 +314,282 @@ async function submit() {
 </script>
 
 <template>
-  <a-drawer
+  <FormDrawer
     v-model:open="open"
-    :destroy-on-close="true"
     :title="job ? $t('task-center.jobs.edit') : $t('task-center.jobs.add')"
-    width="min(920px, 96vw)"
+    :confirm-loading="saving"
+    @ok="submit"
+    icon="lucide:list-checks"
+    :ok-disabled="loading || Boolean(errorMessage)"
+    :ok-text="$t('task-center.editor.save')"
+    width="min(920px, 100vw)"
   >
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
     <a-spin :spinning="loading">
-      <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState" :wrapper-col="{ span: 18 }">
+      <a-form layout="vertical" ref="formRef" scroll-to-first-error :model="formState">
         <a-tabs v-model:active-key="activeTab">
           <a-tab-pane key="basic" :tab="$t('task-center.editor.basic')">
-            <a-form-item
-              :label="$t('task-center.jobs.name')"
-              name="name"
-              :rules="[{ required: true, message: $t('task-center.validation.name') }]"
-            >
-              <a-input v-model:value="formState.name" :maxlength="MAX_JOB_NAME_LENGTH" />
-            </a-form-item>
-            <a-form-item
-              :label="$t('task-center.jobs.code')"
-              name="code"
-              :rules="[{ required: true, message: $t('task-center.validation.code') }]"
-            >
-              <a-input
-                v-model:value="formState.code"
-                :disabled="Boolean(job)"
-                :maxlength="MAX_JOB_CODE_LENGTH"
-              />
-            </a-form-item>
-            <a-form-item
-              :label="$t('task-center.jobs.environment')"
-              name="environmentId"
-              :rules="[{ required: true, message: $t('task-center.validation.environment') }]"
-            >
-              <a-select
-                v-model:value="formState.environmentId"
-                :disabled="scriptPermissionMissing"
-                :options="environmentOptions"
-              />
-            </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.description')" data-field="description">
-              <a-textarea
-                v-model:value="formState.description"
-                :maxlength="MAX_JOB_DESCRIPTION_LENGTH"
-                :rows="3"
-                show-count
-              />
-            </a-form-item>
-            <a-form-item :label="$t('task-center.common.status')" data-field="enabled">
-              <a-switch
-                v-model:checked="formState.enabled"
-                :checked-children="$t('task-center.jobs.enabled')"
-                :un-checked-children="$t('task-center.jobs.disabled')"
-              />
-            </a-form-item>
+            <FormSection>
+              <a-form-item
+                :label="$t('task-center.jobs.name')"
+                name="name"
+                :rules="[{ required: true, message: $t('task-center.validation.name') }]"
+              >
+                <a-input v-model:value="formState.name" :maxlength="MAX_JOB_NAME_LENGTH" />
+              </a-form-item>
+              <a-form-item
+                :label="$t('task-center.jobs.code')"
+                name="code"
+                :rules="[{ required: true, message: $t('task-center.validation.code') }]"
+              >
+                <a-input
+                  v-model:value="formState.code"
+                  :disabled="Boolean(job)"
+                  :maxlength="MAX_JOB_CODE_LENGTH"
+                />
+              </a-form-item>
+              <a-form-item
+                :label="$t('task-center.jobs.environment')"
+                name="environmentId"
+                :rules="[{ required: true, message: $t('task-center.validation.environment') }]"
+              >
+                <a-select
+                  v-model:value="formState.environmentId"
+                  :disabled="scriptPermissionMissing"
+                  :options="environmentOptions"
+                />
+              </a-form-item>
+              <a-form-item
+                class="field-wide"
+                :label="$t('task-center.jobs.description')"
+                data-field="description"
+              >
+                <a-textarea
+                  v-model:value="formState.description"
+                  :maxlength="MAX_JOB_DESCRIPTION_LENGTH"
+                  :rows="3"
+                  show-count
+                />
+              </a-form-item>
+              <a-form-item :label="$t('task-center.common.status')" data-field="enabled">
+                <a-switch
+                  v-model:checked="formState.enabled"
+                  :checked-children="$t('task-center.jobs.enabled')"
+                  :un-checked-children="$t('task-center.jobs.disabled')"
+                />
+              </a-form-item>
+            </FormSection>
           </a-tab-pane>
 
           <a-tab-pane key="schedule" :tab="$t('task-center.editor.schedule')">
-            <a-form-item :label="$t('task-center.jobs.scheduleType')" data-field="triggerType">
-              <a-select v-model:value="formState.triggerType" :options="scheduleOptions" />
-            </a-form-item>
-            <a-form-item
-              v-if="formState.triggerType === 'cron'"
-              :extra="$t('task-center.jobs.cronHelp')"
-              :label="$t('task-center.jobs.cronExpression')"
-              data-field="cronExpression"
-            >
-              <a-input
-                v-model:value="formState.cronExpression"
-                :maxlength="MAX_JOB_CRON_LENGTH"
-                placeholder="0 */5 * * * *"
-              />
-            </a-form-item>
-            <a-form-item
-              v-if="['fixed_delay', 'fixed_interval'].includes(formState.triggerType)"
-              :label="$t('task-center.jobs.intervalSeconds')"
-              data-field="intervalSeconds"
-            >
-              <a-input-number
-                v-model:value="formState.intervalSeconds"
-                :min="MIN_SCHEDULE_INTERVAL_SECONDS"
-                class="w-full"
-              />
-            </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.timezone')" data-field="timezone">
-              <a-input v-model:value="formState.timezone" :maxlength="MAX_JOB_TIMEZONE_LENGTH" />
-            </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.misfirePolicy')" data-field="misfirePolicy">
-              <a-select
-                v-model:value="formState.misfirePolicy"
-                :options="[
-                  { label: $t('task-center.options.misfire.ignore'), value: 'ignore' },
-                  { label: $t('task-center.options.misfire.fire_once'), value: 'fire_once' },
-                  { label: $t('task-center.options.misfire.catch_up'), value: 'catch_up' },
-                ]"
-              />
-            </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.apiTrigger')" data-field="apiTriggerEnabled">
-              <a-switch v-model:checked="formState.apiTriggerEnabled" />
-              <p class="mt-2 text-sm text-muted-foreground">
-                {{ $t('api-management.jobTriggerHint') }}
-              </p>
-            </a-form-item>
+            <FormSection>
+              <a-form-item :label="$t('task-center.jobs.scheduleType')" data-field="triggerType">
+                <a-select v-model:value="formState.triggerType" :options="scheduleOptions" />
+              </a-form-item>
+              <a-form-item
+                class="field-wide"
+                v-if="formState.triggerType === 'cron'"
+                :extra="$t('task-center.jobs.cronHelp')"
+                :label="$t('task-center.jobs.cronExpression')"
+                data-field="cronExpression"
+              >
+                <a-input
+                  v-model:value="formState.cronExpression"
+                  :maxlength="MAX_JOB_CRON_LENGTH"
+                  placeholder="0 */5 * * * *"
+                />
+              </a-form-item>
+              <a-form-item
+                v-if="['fixed_delay', 'fixed_interval'].includes(formState.triggerType)"
+                :label="$t('task-center.jobs.intervalSeconds')"
+                data-field="intervalSeconds"
+              >
+                <a-input-number
+                  v-model:value="formState.intervalSeconds"
+                  :min="MIN_SCHEDULE_INTERVAL_SECONDS"
+                  class="w-full"
+                />
+              </a-form-item>
+              <a-form-item :label="$t('task-center.jobs.timezone')" data-field="timezone">
+                <a-input v-model:value="formState.timezone" :maxlength="MAX_JOB_TIMEZONE_LENGTH" />
+              </a-form-item>
+              <a-form-item :label="$t('task-center.jobs.misfirePolicy')" data-field="misfirePolicy">
+                <a-select
+                  v-model:value="formState.misfirePolicy"
+                  :options="[
+                    { label: $t('task-center.options.misfire.ignore'), value: 'ignore' },
+                    { label: $t('task-center.options.misfire.fire_once'), value: 'fire_once' },
+                    { label: $t('task-center.options.misfire.catch_up'), value: 'catch_up' },
+                  ]"
+                />
+              </a-form-item>
+              <a-form-item
+                :label="$t('task-center.jobs.apiTrigger')"
+                data-field="apiTriggerEnabled"
+              >
+                <a-switch v-model:checked="formState.apiTriggerEnabled" />
+                <p class="mt-2 text-sm text-muted-foreground">
+                  {{ $t('api-management.jobTriggerHint') }}
+                </p>
+              </a-form-item>
+            </FormSection>
           </a-tab-pane>
 
           <!-- 执行配置表单在保存时取值，没打开过这一页也要渲染。 -->
           <a-tab-pane key="execution" force-render :tab="$t('task-center.editor.execution')">
-            <a-form-item :label="$t('task-center.jobs.handlerType')" data-field="handlerType">
-              <a-select v-model:value="formState.handlerType" :options="handlerOptions" />
-            </a-form-item>
-            <a-alert
-              v-if="scriptPermissionMissing"
-              class="mb-4"
-              :message="$t('task-center.jobs.scriptPermissionWarning')"
-              show-icon
-              type="error"
-            />
-            <a-alert
-              v-else-if="scriptHandlerSelected"
-              class="mb-4"
-              :message="$t('task-center.jobs.scriptExecutionWarning')"
-              show-icon
-              type="warning"
-            />
-            <HandlerConfig
-              v-if="open"
-              ref="handlerConfigRef"
-              :environment-id="formState.environmentId"
-              :handler-type="formState.handlerType"
-              :initial-params="handlerInitialParams"
-              :saved-secrets="handlerSavedSecrets"
-            />
-            <a-form-item :label="$t('task-center.jobs.agentSelector')" data-field="agentSelector">
-              <a-textarea v-model:value="agentSelectorText" :rows="3" placeholder="{}" />
-              <div class="text-xs text-muted-foreground">
-                {{ $t('task-center.jobs.agentSelectorHint') }}
-              </div>
-            </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.routeStrategy')" data-field="routeStrategy">
-              <a-select
-                v-model:value="formState.routeStrategy"
-                :options="
-                  [
-                    'inherit',
-                    'first',
-                    'last',
-                    'round_robin',
-                    'random',
-                    'consistent_hash',
-                    'lfu',
-                    'lru',
-                    'failover',
-                    'busyover',
-                    'sharding_broadcast',
-                  ].map((value) => ({ label: $t(`task-center.options.route.${value}`), value }))
-                "
+            <FormSection>
+              <a-form-item :label="$t('task-center.jobs.handlerType')" data-field="handlerType">
+                <a-select v-model:value="formState.handlerType" :options="handlerOptions" />
+              </a-form-item>
+              <a-alert
+                v-if="scriptPermissionMissing"
+                class="mb-4"
+                :message="$t('task-center.jobs.scriptPermissionWarning')"
+                show-icon
+                type="error"
               />
-            </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.blockStrategy')" data-field="blockStrategy">
-              <a-select
-                v-model:value="formState.blockStrategy"
-                :options="
-                  ['inherit', 'serial', 'discard_later', 'cover_early'].map((value) => ({
-                    label: $t(`task-center.options.block.${value}`),
-                    value,
-                  }))
-                "
+              <a-alert
+                v-else-if="scriptHandlerSelected"
+                class="mb-4"
+                :message="$t('task-center.jobs.scriptExecutionWarning')"
+                show-icon
+                type="warning"
               />
-            </a-form-item>
-            <a-row :gutter="16">
-              <a-col :sm="12" :xs="24">
-                <a-form-item
-                  :extra="$t('task-center.jobs.shardCountHelp')"
-                  :label="$t('task-center.jobs.shardCount')"
-                  :label-col="{ span: 12 }"
-                  data-field="shardCount"
-                >
-                  <a-input-number
-                    v-model:value="formState.shardCount"
-                    :max="MAX_JOB_SHARD_COUNT"
-                    :min="1"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :sm="12" :xs="24">
-                <a-form-item
-                  :label="$t('task-center.jobs.maxConcurrency')"
-                  :label-col="{ span: 12 }"
-                  data-field="maxConcurrency"
-                >
-                  <a-input-number v-model:value="formState.maxConcurrency" :min="1" />
-                </a-form-item>
-              </a-col>
-            </a-row>
+              <HandlerConfig
+                v-if="open"
+                ref="handlerConfigRef"
+                :environment-id="formState.environmentId"
+                :handler-type="formState.handlerType"
+                :initial-params="handlerInitialParams"
+                :saved-secrets="handlerSavedSecrets"
+              />
+              <a-form-item
+                class="field-wide"
+                :label="$t('task-center.jobs.agentSelector')"
+                data-field="agentSelector"
+              >
+                <a-textarea v-model:value="agentSelectorText" :rows="3" placeholder="{}" />
+                <div class="text-xs text-muted-foreground">
+                  {{ $t('task-center.jobs.agentSelectorHint') }}
+                </div>
+              </a-form-item>
+              <a-form-item :label="$t('task-center.jobs.routeStrategy')" data-field="routeStrategy">
+                <a-select
+                  v-model:value="formState.routeStrategy"
+                  :options="
+                    [
+                      'inherit',
+                      'first',
+                      'last',
+                      'round_robin',
+                      'random',
+                      'consistent_hash',
+                      'lfu',
+                      'lru',
+                      'failover',
+                      'busyover',
+                      'sharding_broadcast',
+                    ].map((value) => ({ label: $t(`task-center.options.route.${value}`), value }))
+                  "
+                />
+              </a-form-item>
+              <a-form-item :label="$t('task-center.jobs.blockStrategy')" data-field="blockStrategy">
+                <a-select
+                  v-model:value="formState.blockStrategy"
+                  :options="
+                    ['inherit', 'serial', 'discard_later', 'cover_early'].map((value) => ({
+                      label: $t(`task-center.options.block.${value}`),
+                      value,
+                    }))
+                  "
+                />
+              </a-form-item>
+
+              <a-form-item
+                :extra="$t('task-center.jobs.shardCountHelp')"
+                :label="$t('task-center.jobs.shardCount')"
+                data-field="shardCount"
+              >
+                <a-input-number
+                  v-model:value="formState.shardCount"
+                  :max="MAX_JOB_SHARD_COUNT"
+                  :min="1"
+                />
+              </a-form-item>
+
+              <a-form-item
+                :label="$t('task-center.jobs.maxConcurrency')"
+                data-field="maxConcurrency"
+              >
+                <a-input-number v-model:value="formState.maxConcurrency" :min="1" />
+              </a-form-item>
+            </FormSection>
           </a-tab-pane>
 
           <a-tab-pane key="alert" :tab="$t('task-center.editor.alert')">
-            <a-row :gutter="16">
-              <a-col :sm="12" :xs="24">
-                <a-form-item
-                  :label="$t('task-center.jobs.timeoutSeconds')"
-                  :label-col="{ span: 12 }"
-                  data-field="timeoutSeconds"
-                >
-                  <a-input-number v-model:value="formState.timeoutSeconds" :min="1" />
-                </a-form-item>
-              </a-col>
-              <a-col :sm="12" :xs="24">
-                <a-form-item
-                  :label="$t('task-center.jobs.retryCount')"
-                  :label-col="{ span: 12 }"
-                  data-field="retryCount"
-                >
-                  <a-input-number v-model:value="formState.retryCount" :min="0" />
-                </a-form-item>
-              </a-col>
-            </a-row>
-            <a-form-item
-              :label="$t('task-center.jobs.retryInterval')"
-              data-field="retryIntervalSeconds"
-            >
-              <a-input-number
-                v-model:value="formState.retryIntervalSeconds"
-                :min="1"
-                class="w-full"
-              />
-            </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.dependencies')">
-              <div class="w-full space-y-2">
-                <a-space
-                  v-for="(dependency, index) in dependencies"
-                  :key="`${index}-${dependency.jobId}`"
-                  class="flex"
-                >
-                  <a-select
-                    v-model:value="dependency.jobId"
-                    :options="dependencyJobOptions(index)"
-                    :placeholder="$t('task-center.jobs.dependencyJob')"
-                    allow-clear
-                    show-search
-                    style="width: 300px"
-                  />
-                  <a-select
-                    v-model:value="dependency.condition"
-                    :options="dependencyConditionOptions"
-                    :placeholder="$t('task-center.jobs.dependencyCondition')"
-                    style="width: 180px"
-                  />
-                  <a-button danger type="link" @click="removeDependency(index)">
-                    {{ $t('task-center.jobs.removeDependency') }}
+            <FormSection>
+              <a-form-item
+                :label="$t('task-center.jobs.timeoutSeconds')"
+                data-field="timeoutSeconds"
+              >
+                <a-input-number v-model:value="formState.timeoutSeconds" :min="1" />
+              </a-form-item>
+
+              <a-form-item :label="$t('task-center.jobs.retryCount')" data-field="retryCount">
+                <a-input-number v-model:value="formState.retryCount" :min="0" />
+              </a-form-item>
+
+              <a-form-item
+                :label="$t('task-center.jobs.retryInterval')"
+                data-field="retryIntervalSeconds"
+              >
+                <a-input-number
+                  v-model:value="formState.retryIntervalSeconds"
+                  :min="1"
+                  class="w-full"
+                />
+              </a-form-item>
+              <a-form-item class="field-wide" :label="$t('task-center.jobs.dependencies')">
+                <div class="w-full space-y-2">
+                  <a-space
+                    v-for="(dependency, index) in dependencies"
+                    :key="`${index}-${dependency.jobId}`"
+                    wrap
+                  >
+                    <a-select
+                      v-model:value="dependency.jobId"
+                      :options="dependencyJobOptions(index)"
+                      :placeholder="$t('task-center.jobs.dependencyJob')"
+                      allow-clear
+                      show-search
+                      style="width: min(300px, calc(100vw - 48px))"
+                    />
+                    <a-select
+                      v-model:value="dependency.condition"
+                      :options="dependencyConditionOptions"
+                      :placeholder="$t('task-center.jobs.dependencyCondition')"
+                      style="width: 180px"
+                    />
+                    <a-button danger type="link" @click="removeDependency(index)">
+                      {{ $t('task-center.jobs.removeDependency') }}
+                    </a-button>
+                  </a-space>
+                  <a-button
+                    :disabled="
+                      dependencies.length >= jobOptions.length ||
+                      dependencies.length >= MAX_JOB_DEPENDENCIES
+                    "
+                    type="dashed"
+                    @click="addDependency"
+                  >
+                    {{ $t('task-center.jobs.addDependency') }}
                   </a-button>
-                </a-space>
-                <a-button
-                  :disabled="
-                    dependencies.length >= jobOptions.length ||
-                    dependencies.length >= MAX_JOB_DEPENDENCIES
-                  "
-                  type="dashed"
-                  @click="addDependency"
-                >
-                  {{ $t('task-center.jobs.addDependency') }}
-                </a-button>
-              </div>
-            </a-form-item>
+                </div>
+              </a-form-item>
+            </FormSection>
           </a-tab-pane>
         </a-tabs>
       </a-form>
     </a-spin>
-
-    <template #extra>
-      <a-space>
-        <a-button @click="open = false">{{ $t('task-center.common.cancel') }}</a-button>
-        <a-button
-          :disabled="Boolean(errorMessage)"
-          :loading="saving"
-          type="primary"
-          @click="submit"
-        >
-          {{ $t('task-center.editor.save') }}
-        </a-button>
-      </a-space>
-    </template>
-  </a-drawer>
+  </FormDrawer>
 </template>

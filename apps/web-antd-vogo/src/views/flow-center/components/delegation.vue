@@ -56,8 +56,15 @@ async function save() {
 }
 </script>
 <template>
-  <a-modal v-model:open="open" :title="t('delegation')" :confirm-loading="saving" @ok="save">
-    <a-alert class="mb-5" show-icon :message="t('delegationHint')" /><a-form layout="vertical">
+  <a-modal
+    centered
+    v-model:open="open"
+    :title="t('delegation')"
+    :confirm-loading="saving"
+    @ok="save"
+  >
+    <a-alert class="mb-5" show-icon :message="t('delegationHint')" />
+    <a-form layout="vertical">
       <a-form-item :label="t('delegateTo')" required>
         <ActorSelect v-model:value="form.delegateId" /> </a-form-item
       ><a-form-item :label="t('effectiveTime')" required>

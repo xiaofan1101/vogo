@@ -8,6 +8,7 @@ import { message } from 'ant-design-vue';
 import { editPostApi } from '#/api/system/post';
 import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'PostEdit' });
 
@@ -59,12 +60,7 @@ watch(open, async (val) => {
 });
 
 async function handleOk() {
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
     await editPostApi(formState.value);
@@ -79,12 +75,13 @@ async function handleOk() {
 
 <template>
   <a-modal
+    centered
     v-model:open="open"
     :confirm-loading="confirmLoading"
     :title="record ? $t('system.texts.editPost') : $t('system.texts.addPost')"
     @ok="handleOk"
   >
-    <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
+    <a-form ref="formRef" layout="vertical" :model="formState" :rules="rules">
       <a-form-item :label="$t('system.texts.postName')" name="name">
         <a-input v-model:value="formState.name" :placeholder="$t('system.texts.enterAPostName')" />
       </a-form-item>

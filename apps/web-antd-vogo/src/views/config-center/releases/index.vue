@@ -505,6 +505,7 @@ onMounted(async () => {
     </a-drawer>
 
     <a-modal
+      centered
       v-model:open="reviewOpen"
       :confirm-loading="saving"
       :ok-button-props="{ danger: !reviewForm.approve }"

@@ -9,8 +9,11 @@ import { message } from 'ant-design-vue';
 
 import { editCronApi, getCronHandlersApi, previewCronApi } from '#/api/system/cron';
 import DictSelect from '#/components/dict-select.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
 import { labelText } from '#/utils/list-text';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 import { buildCronExpression, CRON_RULE_KINDS, DEFAULT_CRON_RULE } from './cron-builder';
 import { cronHandlerLabel } from './cron-status';
@@ -139,12 +142,7 @@ watch(open, async (val) => {
 });
 
 async function handleOk() {
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
     await editCronApi(formState.value);
@@ -158,137 +156,152 @@ async function handleOk() {
 </script>
 
 <template>
-  <a-modal
+  <FormDrawer
     v-model:open="open"
     :confirm-loading="confirmLoading"
     :title="record ? $t('system.texts.editScheduledTask') : $t('system.texts.addScheduledTask')"
-    width="600px"
     @ok="handleOk"
+    icon="lucide:clock"
   >
-    <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item :label="$t('system.texts.taskName')" name="name">
-        <a-input v-model:value="formState.name" :placeholder="$t('system.texts.enterATaskName')" />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.taskGroup')" name="groupName">
-        <a-input
-          v-model:value="formState.groupName"
-          :placeholder="$t('system.texts.enterATaskGroup')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.invocationTarget')" name="invokeTarget">
-        <a-select
-          v-model:value="formState.invokeTarget"
-          :not-found-content="$t('system.texts.noCronHandlers')"
-          :options="handlerOptions"
-          :placeholder="$t('system.texts.enterAnInvocationTarget')"
-          show-search
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.cronExpression')" name="cronExpression">
-        <a-input-group compact class="cron-expression-input">
+    <a-form layout="vertical" ref="formRef" scroll-to-first-error :model="formState" :rules="rules">
+      <FormSection :title="$t('formLayout.basic')" icon="lucide:file-text">
+        <a-form-item :label="$t('system.texts.taskName')" name="name">
           <a-input
-            v-model:value="formState.cronExpression"
-            :placeholder="$t('system.texts.enterACronExpression')"
+            v-model:value="formState.name"
+            :placeholder="$t('system.texts.enterATaskName')"
           />
-          <a-button data-test="cron-generator-toggle" @click="generatorOpen = !generatorOpen">
-            {{ $t('system.texts.cronGenerator') }}
-          </a-button>
-        </a-input-group>
-        <div v-if="generatorOpen" class="cron-generator">
-          <a-select
-            v-model:value="rule.kind"
-            :options="
-              CRON_RULE_KINDS.map((kind) => ({
-                label: $t(`system.texts.cronRule.${kind}`),
-                value: kind,
-              }))
-            "
-            class="cron-generator-kind"
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.taskGroup')" name="groupName">
+          <a-input
+            v-model:value="formState.groupName"
+            :placeholder="$t('system.texts.enterATaskGroup')"
           />
-          <template v-if="rule.kind === 'everyMinutes'">
-            <a-input-number v-model:value="rule.minutes" :max="59" :min="1" />
-            <span>{{ $t('system.texts.minutes') }}</span>
-          </template>
-          <a-select
-            v-if="rule.kind === 'weekly'"
-            v-model:value="rule.weekday"
-            :options="
-              WEEKDAYS.map((day) => ({ label: $t(`system.texts.weekdays.${day}`), value: day }))
-            "
-            class="cron-generator-day"
-          />
-          <template v-if="rule.kind === 'monthly'">
-            <a-input-number v-model:value="rule.day" :max="28" :min="1" />
-            <span>{{ $t('system.texts.dayOfMonth') }}</span>
-          </template>
-          <template
-            v-if="rule.kind === 'daily' || rule.kind === 'weekly' || rule.kind === 'monthly'"
-          >
-            <a-input-number v-model:value="rule.hour" :max="23" :min="0" />
-            <span>:</span>
-          </template>
-          <a-input-number
-            v-if="rule.kind !== 'everyMinutes'"
-            v-model:value="rule.minute"
-            :max="59"
-            :min="0"
-          />
-          <a-button data-test="cron-generator-apply" type="primary" @click="applyGenerator">
-            {{ $t('system.texts.apply') }}
-          </a-button>
-        </div>
-        <div class="cron-preview">
-          <span v-if="previewError" class="text-destructive">
-            {{ $t('system.texts.cronExpressionInvalid') }}
-          </span>
-          <template v-else-if="previewTimes.length > 0">
-            <span>{{ labelText($t('system.texts.nextRuns')) }}</span>
-            <span v-for="time in previewTimes" :key="time" class="cron-preview-time">{{
-              time
-            }}</span>
-          </template>
-        </div>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.cronMisfirePolicy')" name="misfirePolicy">
-        <a-select
-          v-model:value="formState.misfirePolicy"
-          :placeholder="$t('system.texts.selectAnExecutionPolicy')"
+        </a-form-item>
+        <a-form-item
+          class="field-wide"
+          :label="$t('system.texts.invocationTarget')"
+          name="invokeTarget"
         >
-          <a-select-option :value="0">{{ $t('system.texts.cronSkipMissed') }}</a-select-option>
-          <a-select-option :value="1">{{ $t('system.texts.cronRunMissedOnce') }}</a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.allowConcurrentExecution')" name="concurrent">
-        <a-select v-model:value="formState.concurrent" :placeholder="$t('system.texts.select')">
-          <a-select-option :value="false">{{ $t('system.texts.disallowed') }}</a-select-option>
-          <a-select-option :value="true">{{ $t('system.texts.allowed') }}</a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-        <a-input-number
-          v-model:value="formState.sort"
-          :min="0"
-          :placeholder="$t('system.texts.enterASortOrder')"
-          style="width: 100%"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.status')" name="status">
-        <DictSelect
-          v-model:value="formState.status"
-          :placeholder="$t('system.texts.selectAStatus')"
-          type="sys_common_status"
-          value-type="number"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.remarks')" name="remark">
-        <a-textarea
-          v-model:value="formState.remark"
-          :rows="3"
-          :placeholder="$t('system.texts.enterRemarks')"
-        />
-      </a-form-item>
+          <a-select
+            v-model:value="formState.invokeTarget"
+            :not-found-content="$t('system.texts.noCronHandlers')"
+            :options="handlerOptions"
+            :placeholder="$t('system.texts.enterAnInvocationTarget')"
+            show-search
+          />
+        </a-form-item>
+      </FormSection>
+      <FormSection :title="$t('formLayout.settings')" icon="lucide:clock">
+        <a-form-item
+          class="field-wide"
+          :label="$t('system.texts.cronExpression')"
+          name="cronExpression"
+        >
+          <a-input-group compact class="cron-expression-input">
+            <a-input
+              v-model:value="formState.cronExpression"
+              :placeholder="$t('system.texts.enterACronExpression')"
+            />
+            <a-button data-test="cron-generator-toggle" @click="generatorOpen = !generatorOpen">
+              {{ $t('system.texts.cronGenerator') }}
+            </a-button>
+          </a-input-group>
+          <div v-if="generatorOpen" class="cron-generator">
+            <a-select
+              v-model:value="rule.kind"
+              :options="
+                CRON_RULE_KINDS.map((kind) => ({
+                  label: $t(`system.texts.cronRule.${kind}`),
+                  value: kind,
+                }))
+              "
+              class="cron-generator-kind"
+            />
+            <template v-if="rule.kind === 'everyMinutes'">
+              <a-input-number v-model:value="rule.minutes" :max="59" :min="1" />
+              <span>{{ $t('system.texts.minutes') }}</span>
+            </template>
+            <a-select
+              v-if="rule.kind === 'weekly'"
+              v-model:value="rule.weekday"
+              :options="
+                WEEKDAYS.map((day) => ({ label: $t(`system.texts.weekdays.${day}`), value: day }))
+              "
+              class="cron-generator-day"
+            />
+            <template v-if="rule.kind === 'monthly'">
+              <a-input-number v-model:value="rule.day" :max="28" :min="1" />
+              <span>{{ $t('system.texts.dayOfMonth') }}</span>
+            </template>
+            <template
+              v-if="rule.kind === 'daily' || rule.kind === 'weekly' || rule.kind === 'monthly'"
+            >
+              <a-input-number v-model:value="rule.hour" :max="23" :min="0" />
+              <span>:</span>
+            </template>
+            <a-input-number
+              v-if="rule.kind !== 'everyMinutes'"
+              v-model:value="rule.minute"
+              :max="59"
+              :min="0"
+            />
+            <a-button data-test="cron-generator-apply" type="primary" @click="applyGenerator">
+              {{ $t('system.texts.apply') }}
+            </a-button>
+          </div>
+          <div class="cron-preview">
+            <span v-if="previewError" class="text-destructive">
+              {{ $t('system.texts.cronExpressionInvalid') }}
+            </span>
+            <template v-else-if="previewTimes.length > 0">
+              <span>{{ labelText($t('system.texts.nextRuns')) }}</span>
+              <span v-for="time in previewTimes" :key="time" class="cron-preview-time">{{
+                time
+              }}</span>
+            </template>
+          </div>
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.cronMisfirePolicy')" name="misfirePolicy">
+          <a-select
+            v-model:value="formState.misfirePolicy"
+            :placeholder="$t('system.texts.selectAnExecutionPolicy')"
+          >
+            <a-select-option :value="0">{{ $t('system.texts.cronSkipMissed') }}</a-select-option>
+            <a-select-option :value="1">{{ $t('system.texts.cronRunMissedOnce') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.allowConcurrentExecution')" name="concurrent">
+          <a-select v-model:value="formState.concurrent" :placeholder="$t('system.texts.select')">
+            <a-select-option :value="false">{{ $t('system.texts.disallowed') }}</a-select-option>
+            <a-select-option :value="true">{{ $t('system.texts.allowed') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
+          <a-input-number
+            v-model:value="formState.sort"
+            :min="0"
+            :placeholder="$t('system.texts.enterASortOrder')"
+            style="width: 100%"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.status')" name="status">
+          <DictSelect
+            v-model:value="formState.status"
+            :placeholder="$t('system.texts.selectAStatus')"
+            type="sys_common_status"
+            value-type="number"
+          />
+        </a-form-item>
+        <a-form-item class="field-wide" :label="$t('system.texts.remarks')" name="remark">
+          <a-textarea
+            v-model:value="formState.remark"
+            :rows="3"
+            :placeholder="$t('system.texts.enterRemarks')"
+          />
+        </a-form-item>
+      </FormSection>
     </a-form>
-  </a-modal>
+  </FormDrawer>
 </template>
 
 <style scoped>

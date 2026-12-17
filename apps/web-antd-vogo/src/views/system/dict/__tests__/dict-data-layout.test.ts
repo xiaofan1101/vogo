@@ -1,9 +1,5 @@
 import type { Component } from 'vue';
 
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { createApp, h, nextTick, ref } from 'vue';
 
 import Antd from 'ant-design-vue';
@@ -34,7 +30,7 @@ async function flush() {
   }
 }
 
-// 抽屉和弹窗在 open 由关到开时才加载数据，与页面里的用法一致。
+// 列表和编辑抽屉在 open 由关到开时才加载数据，与页面里的用法一致。
 async function mountOpened(component: Component, props: Record<string, unknown>) {
   const host = document.createElement('div');
   document.body.append(host);
@@ -90,26 +86,18 @@ describe('dictionary data layout', () => {
     expect(
       document.querySelector('.list-page-toolbar .dict-data-search.ant-form-inline'),
     ).not.toBeNull();
-
-    // happy-dom 不支持 CSS min()，渲染后会丢掉抽屉宽度，只能检查模板里的写法。
-    const source = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '../data.vue'),
-      'utf8',
-    );
-    expect(source).toContain('width="min(1100px, 96vw)"');
   });
 
-  it('uses a responsive edit form instead of fixed label columns', async () => {
+  it('opens a separate edit drawer with vertically labeled controls and a fixed submit action', async () => {
     await mountOpened(DictDataEdit, { dictType: 'sys_user_sex' });
 
-    expect(document.querySelector<HTMLElement>('.ant-modal')!.style.width).toBe('600px');
-    // 桌面上标签占 5 栏、输入占 19 栏；窄屏时标签和输入各占整行，上下排列。
-    const labels = [...document.querySelectorAll('.ant-modal .ant-form-item-label')];
-    const controls = [...document.querySelectorAll('.ant-modal .ant-form-item-control')];
-    expect(labels.length).toBeGreaterThan(0);
-    expect(controls).toHaveLength(labels.length);
-    for (const label of labels) expect(label.className).toMatch(/ant-col-xs-24 ant-col-sm-5\b/);
-    for (const control of controls)
-      expect(control.className).toMatch(/ant-col-xs-24 ant-col-sm-19\b/);
+    const drawer = document.querySelector('.ant-drawer-open')!;
+    const fields = drawer.querySelectorAll('.ant-form-vertical .ant-form-item');
+    expect(fields.length).toBeGreaterThan(0);
+    for (const field of fields) {
+      expect(field.querySelector('.ant-form-item-label')).not.toBeNull();
+      expect(field.querySelector('.ant-form-item-control')).not.toBeNull();
+    }
+    expect(drawer.querySelector('.ant-drawer-footer .ant-btn-primary')).not.toBeNull();
   });
 });

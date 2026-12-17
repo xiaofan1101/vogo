@@ -1,0 +1,19 @@
+{
+  "account": "Thông tin tài khoản",
+  "profile": "Hồ sơ cá nhân",
+  "organization": "Tổ chức và quyền",
+  "accountSettings": "Cài đặt tài khoản",
+  "initialPassword": "Mật khẩu ban đầu",
+  "more": "Cài đặt khác",
+  "reviewCreate": "Kiểm tra trước khi tạo",
+  "reviewSave": "Kiểm tra trước khi lưu",
+  "createUser": "Tạo người dùng",
+  "saveChanges": "Lưu thay đổi",
+  "extraScope": "Phạm vi xem bổ sung gồm {names} và các phòng ban cấp dưới",
+  "departmentHelp": "Phòng ban chính quyết định quyền truy cập dữ liệu. Chỉ có thể chọn phòng ban nội bộ đang hoạt động.",
+  "basic": "Thông tin cơ bản",
+  "settings": "Cài đặt",
+  "connection": "Kết nối",
+  "delivery": "Gửi",
+  "permissions": "Quyền"
+}

@@ -12,8 +12,11 @@ import { message } from 'ant-design-vue';
 
 import { editDeptApi, getDeptListApi } from '#/api/system/dept';
 import DictSelect from '#/components/dict-select.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import UserSelect from '#/components/user-select.vue';
 import { $t } from '#/locales';
+import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'DeptEdit' });
 
@@ -135,12 +138,7 @@ function resetForm() {
 }
 
 async function handleOk() {
-  try {
-    await formRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
     await editDeptApi(formState.value);
@@ -154,60 +152,63 @@ async function handleOk() {
 </script>
 
 <template>
-  <a-modal
+  <FormDrawer
     v-model:open="open"
     :confirm-loading="confirmLoading"
     :title="record ? $t('system.texts.editDepartment') : $t('system.texts.addDepartment')"
     @ok="handleOk"
+    icon="lucide:network"
   >
-    <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item :label="$t('system.texts.parentDepartment')" name="pid">
-        <a-tree-select
-          v-model:value="formState.pid"
-          :tree-data="deptTree"
-          allow-clear
-          :placeholder="$t('system.texts.selectAParentDepartment')"
-          tree-default-expand-all
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.departmentName')" name="name">
-        <a-input
-          v-model:value="formState.name"
-          :placeholder="$t('system.texts.enterADepartmentName')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.personInCharge')" name="leaderUserId">
-        <UserSelect
-          v-if="canSearchUsers"
-          v-model:value="leaderValue"
-          :initial-options="leaderOptions"
-          :placeholder="$t('system.texts.selectThePersonInCharge')"
-        />
-        <span v-else>{{ leaderName || '-' }}</span>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-        <a-input-number
-          v-model:value="formState.sort"
-          :min="0"
-          :placeholder="$t('system.texts.enterASortOrder')"
-          style="width: 100%"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.status')" name="status">
-        <DictSelect
-          v-model:value="formState.status"
-          :placeholder="$t('system.texts.selectAStatus')"
-          type="sys_common_status"
-          value-type="number"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.remarks')" name="remark">
-        <a-textarea
-          v-model:value="formState.remark"
-          :rows="3"
-          :placeholder="$t('system.texts.enterRemarks')"
-        />
-      </a-form-item>
+    <a-form layout="vertical" ref="formRef" scroll-to-first-error :model="formState" :rules="rules">
+      <FormSection>
+        <a-form-item :label="$t('system.texts.parentDepartment')" name="pid">
+          <a-tree-select
+            v-model:value="formState.pid"
+            :tree-data="deptTree"
+            allow-clear
+            :placeholder="$t('system.texts.selectAParentDepartment')"
+            tree-default-expand-all
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.departmentName')" name="name">
+          <a-input
+            v-model:value="formState.name"
+            :placeholder="$t('system.texts.enterADepartmentName')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.personInCharge')" name="leaderUserId">
+          <UserSelect
+            v-if="canSearchUsers"
+            v-model:value="leaderValue"
+            :initial-options="leaderOptions"
+            :placeholder="$t('system.texts.selectThePersonInCharge')"
+          />
+          <span v-else>{{ leaderName || '-' }}</span>
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
+          <a-input-number
+            v-model:value="formState.sort"
+            :min="0"
+            :placeholder="$t('system.texts.enterASortOrder')"
+            style="width: 100%"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.status')" name="status">
+          <DictSelect
+            v-model:value="formState.status"
+            :placeholder="$t('system.texts.selectAStatus')"
+            type="sys_common_status"
+            value-type="number"
+          />
+        </a-form-item>
+        <a-form-item class="field-wide" :label="$t('system.texts.remarks')" name="remark">
+          <a-textarea
+            v-model:value="formState.remark"
+            :rows="3"
+            :placeholder="$t('system.texts.enterRemarks')"
+          />
+        </a-form-item>
+      </FormSection>
     </a-form>
-  </a-modal>
+  </FormDrawer>
 </template>

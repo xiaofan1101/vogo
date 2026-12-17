@@ -326,8 +326,13 @@ onMounted(async () => {
       </template>
     </a-table>
 
-    <a-modal v-model:open="exportOpen" :title="$t('tenant.backup.exportTitle')" @ok="handleExport">
-      <a-form :label-col="{ span: 5 }">
+    <a-modal
+      centered
+      v-model:open="exportOpen"
+      :title="$t('tenant.backup.exportTitle')"
+      @ok="handleExport"
+    >
+      <a-form layout="vertical">
         <a-form-item :label="$t('tenant.common.tenant')" required>
           <a-select
             v-model:value="exportForm.tenantId"

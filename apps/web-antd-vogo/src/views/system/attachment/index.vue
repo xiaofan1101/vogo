@@ -567,6 +567,7 @@ const access = useFieldAccess('system:attachment');
       </template>
     </a-table>
     <a-modal
+      centered
       v-model:open="renameOpen"
       :confirm-loading="renaming"
       :title="$t('system.texts.rename')"

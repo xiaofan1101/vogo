@@ -1,0 +1,19 @@
+{
+  "account": "帳號資訊",
+  "profile": "個人資料",
+  "organization": "組織與權限",
+  "accountSettings": "帳號設定",
+  "initialPassword": "初始密碼",
+  "more": "更多設定",
+  "reviewCreate": "建立前核對",
+  "reviewSave": "儲存前核對",
+  "createUser": "建立使用者",
+  "saveChanges": "儲存變更",
+  "extraScope": "額外可見範圍為{names}及其子部門",
+  "departmentHelp": "主要部門決定帳號的資料權限，只能選擇已啟用的本機部門。",
+  "basic": "基本資訊",
+  "settings": "相關設定",
+  "connection": "連線設定",
+  "delivery": "傳送設定",
+  "permissions": "權限設定"
+}

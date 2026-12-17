@@ -20,6 +20,8 @@ import {
 } from '#/api/cms/document';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import FormDrawer from '#/components/form-drawer.vue';
+import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
@@ -528,56 +530,62 @@ useFieldAccess('cms:doc');
           </a-table>
         </section>
       </div>
-      <a-modal
+      <FormDrawer
         v-model:open="categoryOpen"
         :confirm-loading="saving"
         :title="
           categoryForm.id ? $t('operations.docs.editCategory') : $t('operations.docs.addCategory')
         "
         @ok="saveCategory"
+        icon="lucide:folder-tree"
       >
-        <a-form :label-col="{ span: 6 }">
-          <a-form-item :label="$t('operations.docs.parentCategory')">
-            <a-select v-model:value="categoryForm.pid">
-              <a-select-option value="0">{{ $t('operations.docs.rootCategory') }}</a-select-option>
-              <a-select-option
-                v-for="item in categories.filter((candidate) => candidate.id !== categoryForm.id)"
-                :key="item.id"
-                :value="item.id"
-              >
-                {{ item.name }}
-              </a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('operations.docs.categoryName')" required>
-            <a-input v-model:value="categoryForm.name" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.docs.slug')">
-            <a-input v-model:value="categoryForm.slug" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.sort')">
-            <a-input-number v-model:value="categoryForm.sort" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.status')">
-            <DictSelect
-              v-model:value="categoryForm.status"
-              type="sys_common_status"
-              value-type="number"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('operations.common.remark')">
-            <a-textarea v-model:value="categoryForm.remark" />
-          </a-form-item>
+        <a-form layout="vertical">
+          <FormSection>
+            <a-form-item :label="$t('operations.docs.parentCategory')">
+              <a-select v-model:value="categoryForm.pid">
+                <a-select-option value="0">{{
+                  $t('operations.docs.rootCategory')
+                }}</a-select-option>
+                <a-select-option
+                  v-for="item in categories.filter((candidate) => candidate.id !== categoryForm.id)"
+                  :key="item.id"
+                  :value="item.id"
+                >
+                  {{ item.name }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+            <a-form-item :label="$t('operations.docs.categoryName')" required>
+              <a-input v-model:value="categoryForm.name" />
+            </a-form-item>
+            <a-form-item :label="$t('operations.docs.slug')">
+              <a-input v-model:value="categoryForm.slug" />
+            </a-form-item>
+            <a-form-item :label="$t('operations.common.sort')">
+              <a-input-number v-model:value="categoryForm.sort" />
+            </a-form-item>
+            <a-form-item :label="$t('operations.common.status')">
+              <DictSelect
+                v-model:value="categoryForm.status"
+                type="sys_common_status"
+                value-type="number"
+              />
+            </a-form-item>
+            <a-form-item class="field-wide" :label="$t('operations.common.remark')">
+              <a-textarea v-model:value="categoryForm.remark" />
+            </a-form-item>
+          </FormSection>
         </a-form>
-      </a-modal>
-      <a-modal
+      </FormDrawer>
+      <FormDrawer
         v-model:open="documentOpen"
         :confirm-loading="saving"
         :title="
           documentForm.id ? $t('operations.docs.editDocument') : $t('operations.docs.addDocument')
         "
-        :width="1100"
         @ok="saveDocument"
+        icon="lucide:book-open"
+        width="min(1100px, 100vw)"
       >
         <a-form layout="vertical">
           <a-row :gutter="16">
@@ -648,7 +656,7 @@ useFieldAccess('cms:doc');
             </a-collapse-panel>
           </a-collapse>
         </a-form>
-      </a-modal>
+      </FormDrawer>
     </div>
   </BusinessDataView>
 </template>

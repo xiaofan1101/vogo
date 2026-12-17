@@ -64,6 +64,7 @@ defineExpose({ open: openNamespace });
 </script>
 <template>
   <a-modal
+    centered
     v-model:open="namespaceOpen"
     :confirm-loading="saving"
     :title="

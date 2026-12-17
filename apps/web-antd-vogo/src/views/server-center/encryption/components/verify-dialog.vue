@@ -7,6 +7,8 @@ import type { EncryptionApi } from '#/api/server-center/encryption';
 
 import { reactive, ref } from 'vue';
 
+import { validateEditorForm } from '#/utils/validate-editor-form';
+
 import { t } from '../options';
 
 defineOptions({ name: 'EncryptionVerifyDialog' });
@@ -39,11 +41,7 @@ function close() {
 
 async function handleOk() {
   if (!request.value || submitting.value) return;
-  try {
-    await formRef.value?.validate();
-  } catch {
-    return;
-  }
+  if (!(await validateEditorForm(formRef.value))) return;
   submitting.value = true;
   try {
     await request.value.submit({
@@ -64,6 +62,7 @@ defineExpose({ open });
 
 <template>
   <a-modal
+    centered
     :confirm-loading="submitting"
     destroy-on-close
     :mask-closable="false"

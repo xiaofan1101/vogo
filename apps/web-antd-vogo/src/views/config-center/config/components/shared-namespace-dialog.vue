@@ -44,6 +44,7 @@ defineExpose({ open: openShared });
 </script>
 <template>
   <a-modal
+    centered
     v-model:open="sharedOpen"
     :confirm-loading="saving"
     :title="$t('config-center.config.linkSharedNamespace')"

@@ -59,7 +59,7 @@ async function mountNewTenant(reprovision?: { archivedAt: string; id: string; na
 
 function input(placeholder: string) {
   return document.querySelector<HTMLInputElement>(
-    `.ant-modal input[placeholder="${placeholder}"]`,
+    `.ant-drawer input[placeholder="${placeholder}"]`,
   )!;
 }
 
@@ -74,7 +74,7 @@ async function fillNewTenant(name = 'Acme') {
   if (name) await type('tenant.list.validateName', name);
   await type('tenant.list.validateContact', 'Alice');
   document
-    .querySelector<HTMLElement>('.ant-modal .ant-select-selector')!
+    .querySelector<HTMLElement>('.ant-drawer .ant-select-selector')!
     .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   await flush();
   [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')]
@@ -94,7 +94,7 @@ async function fillNewTenant(name = 'Acme') {
 }
 
 function tabTitles() {
-  return [...document.querySelectorAll('.ant-modal .ant-tabs-tab')].map((tab) =>
+  return [...document.querySelectorAll('.ant-drawer .ant-tabs-tab')].map((tab) =>
     tab.textContent?.trim(),
   );
 }
@@ -108,12 +108,12 @@ afterEach(() => {
 
 // 打开配额页，给第一项（最大用户数）填自定义值。
 async function setFirstQuota(value: string) {
-  [...document.querySelectorAll<HTMLElement>('.ant-modal .ant-tabs-tab')]
+  [...document.querySelectorAll<HTMLElement>('.ant-drawer .ant-tabs-tab')]
     .find((tab) => tab.textContent?.trim() === 'tenant.list.quotaSettings')!
     .click();
   await flush();
   const row = document.querySelector(
-    '.ant-modal .ant-tabs-tabpane-active .ant-table-tbody tr.ant-table-row',
+    '.ant-drawer .ant-tabs-tabpane-active .ant-table-tbody tr.ant-table-row',
   )!;
   row.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
   await flush();
@@ -138,7 +138,7 @@ describe('creating a tenant', () => {
     expect(tabTitles()).toContain('tenant.list.quotaSettings');
     await fillNewTenant();
     await setFirstQuota('50');
-    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
 
     // 租户在后台建好前还不存在，配额随新增请求一起提交，不另调配额接口；没填的项不发。
@@ -161,7 +161,7 @@ describe('creating a tenant', () => {
     });
     await mountNewTenant();
     await fillNewTenant();
-    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
 
     expect(api.edit.mock.calls[0]![0]).toMatchObject({ quotas: [] });
@@ -174,10 +174,10 @@ describe('creating a tenant', () => {
     api.edit.mockResolvedValue({ adminPassword: 'Init-Pass-123', id: 't_old', provisioning: true });
     await mountNewTenant({ archivedAt: '2026-10-01T00:00:00Z', id: 't_old', name: 'Old tenant' });
 
-    expect(document.querySelector('.ant-modal-title')?.textContent).toContain(
+    expect(document.querySelector('.ant-drawer-title')?.textContent).toContain(
       'tenant.list.reprovisionTitle',
     );
-    expect(document.querySelector('.ant-modal')?.textContent).toContain(
+    expect(document.querySelector('.ant-drawer')?.textContent).toContain(
       'tenant.list.reprovisionHint',
     );
     // 原租户号只读显示、可以复制，不能改。
@@ -187,7 +187,7 @@ describe('creating a tenant', () => {
     expect(id?.querySelector('input')).toBeNull();
     expect(input('tenant.list.validateName').value).toBe('Old tenant');
     await fillNewTenant('');
-    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
 
     expect(api.edit).toHaveBeenCalledOnce();
@@ -210,7 +210,7 @@ describe('creating a tenant', () => {
     // 新增时租户号由系统生成：不显示租户号，也不提交。
     expect(document.querySelector('[data-field="tenant-id"]')).toBeNull();
     await fillNewTenant();
-    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
 
     expect(api.edit.mock.calls[0]![0]).not.toHaveProperty('reprovision', true);

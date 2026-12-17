@@ -1,0 +1,19 @@
+{
+  "account": "Informations du compte",
+  "profile": "Profil personnel",
+  "organization": "Organisation et droits",
+  "accountSettings": "Paramètres du compte",
+  "initialPassword": "Mot de passe initial",
+  "more": "Autres paramètres",
+  "reviewCreate": "Vérifier avant création",
+  "reviewSave": "Vérifier avant enregistrement",
+  "createUser": "Créer l’utilisateur",
+  "saveChanges": "Enregistrer les modifications",
+  "extraScope": "Accès supplémentaire à {names} et à leurs sous-services",
+  "departmentHelp": "Le service principal détermine les droits d’accès aux données. Seuls les services locaux actifs sont disponibles.",
+  "basic": "Informations de base",
+  "settings": "Paramètres",
+  "connection": "Connexion",
+  "delivery": "Envoi",
+  "permissions": "Autorisations"
+}

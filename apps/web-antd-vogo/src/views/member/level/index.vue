@@ -301,6 +301,7 @@ useFieldAccess('member:level');
     </a-table>
 
     <a-modal
+      centered
       v-model:open="editOpen"
       :confirm-loading="saving"
       :title="$t('member.level.title')"

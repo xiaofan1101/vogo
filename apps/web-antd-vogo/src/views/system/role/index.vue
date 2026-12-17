@@ -23,6 +23,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import RoleEdit from './edit.vue';
@@ -71,15 +72,20 @@ const columns = computed(() => [
     dataIndex: 'name',
     ellipsis: true,
     title: $t('system.texts.roleName'),
-    width: 200,
+    width: 240,
   },
   { dataIndex: 'code', ellipsis: true, title: $t('system.texts.roleCode'), width: 180 },
   { dataIndex: 'dataScope', title: $t('system.texts.dataScope'), width: 150 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.roleValidity'), width: 220 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('system.texts.sortOrder'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 250 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -325,7 +331,12 @@ useFieldAccess('system:role');
         <template v-if="column.dataIndex === 'name'">
           <div class="flex min-w-0 items-center gap-2">
             <span class="min-w-0 truncate" :title="record.name">{{ record.name }}</span>
-            <a-tag v-if="record.isBuiltin" class="shrink-0" color="blue">
+            <a-tag
+              v-if="record.isBuiltin"
+              class="!me-0 max-w-[50%] shrink-0 truncate"
+              :title="$t('system.texts.builtInRole')"
+              color="blue"
+            >
               {{ $t('system.texts.builtInRole') }}
             </a-tag>
           </div>

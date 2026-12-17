@@ -28,6 +28,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import AuthorityEditor from './components/authority-editor.vue';
 import ConfigurationEditor from './components/configuration-editor.vue';
@@ -88,19 +89,24 @@ const configurationColumns = computed(() => [
     align: 'right' as const,
     dataIndex: 'certificateValidityDays',
     title: $t('agent-manager.configuration.certificateValidity'),
-    width: 150,
+    width: 160,
   },
-  { dataIndex: 'revision', title: $t('agent-manager.configuration.revision'), width: 100 },
+  { dataIndex: 'revision', title: $t('agent-manager.configuration.revision'), width: 190 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 340 },
 ]);
 const authorityColumns = computed(() => [
-  { fixed: 'left' as const, dataIndex: 'name', title: $t('agent-manager.ca.name'), width: 220 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    title: $t('agent-manager.ca.name'),
+    width: LIST_WIDTH.name,
+  },
   { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 200 },
   { dataIndex: 'fingerprint', title: $t('agent-manager.ca.fingerprint'), width: 280 },
   { dataIndex: 'validity', title: $t('agent-manager.ca.validity'), width: 260 },
-  { dataIndex: 'privateKeyConfigured', title: $t('agent-manager.ca.privateKey'), width: 130 },
+  { dataIndex: 'privateKeyConfigured', title: $t('agent-manager.ca.privateKey'), width: 190 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 220 },

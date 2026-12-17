@@ -22,6 +22,7 @@ import TableCellTags from '#/components/table-cell-tags.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList } from '#/utils/list-text';
 
 import BacklogDialog from './components/backlog-dialog.vue';
@@ -57,15 +58,15 @@ const backlogDialog = ref<InstanceType<typeof BacklogDialog>>();
 const noticesDialog = ref<InstanceType<typeof NoticesDialog>>();
 
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: t('name'), width: 150 },
+  { dataIndex: 'name', ellipsis: true, title: t('name'), width: LIST_WIDTH.name },
   { dataIndex: 'kind', title: t('kind'), width: 130 },
   { dataIndex: 'logTypes', title: t('logTypesLabel'), width: 250 },
   ...(isPlatformTenant.value
     ? [{ dataIndex: 'tenantScope', title: t('tenantScope'), width: 170 }]
     : []),
   { key: 'delivery', title: t('delivery'), width: 280 },
-  { key: 'status', title: $t('operations.common.status'), width: 90 },
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 240 },
+  { key: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 340 },
 ]);
 
 const {

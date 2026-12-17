@@ -15,6 +15,7 @@ import { useTableExportSelection } from '#/composables/use-table-batch-selection
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberBalanceLog' });
@@ -64,7 +65,7 @@ const columns = computed(() => [
     align: 'right' as const,
     dataIndex: 'beforeBalance',
     title: $t('operations.member.beforeBalance'),
-    width: 130,
+    width: 140,
   },
   {
     align: 'right' as const,
@@ -72,13 +73,13 @@ const columns = computed(() => [
     title: $t('operations.member.afterBalance'),
     width: 130,
   },
-  { dataIndex: 'bizNo', title: $t('operations.member.bizNo'), width: 190 },
+  { dataIndex: 'bizNo', title: $t('operations.member.bizNo'), width: 260 },
   { dataIndex: 'reason', title: $t('operations.common.reason'), width: 240 },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('operations.member.changedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
 ]);
 

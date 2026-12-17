@@ -13,6 +13,7 @@ import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
 defineOptions({ name: 'LoginLogManagement' });
@@ -39,9 +40,9 @@ const columns = computed(() => [
     dataIndex: 'username',
     ellipsis: true,
     title: $t('system.texts.userName'),
-    width: 140,
+    width: LIST_WIDTH.username,
   },
-  { dataIndex: 'ip', title: $t('system.texts.loginIp'), width: 140 },
+  { dataIndex: 'ip', title: $t('system.texts.loginIp'), width: LIST_WIDTH.ip },
   { dataIndex: 'location', ellipsis: true, title: $t('system.texts.loginLocation'), width: 160 },
   { dataIndex: 'browser', ellipsis: true, title: $t('system.texts.browser'), width: 140 },
   { dataIndex: 'os', ellipsis: true, title: $t('system.texts.operatingSystem'), width: 140 },
@@ -50,9 +51,9 @@ const columns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'loginTime',
     title: $t('system.texts.loginTime'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
 ]);
 
 async function loadData() {

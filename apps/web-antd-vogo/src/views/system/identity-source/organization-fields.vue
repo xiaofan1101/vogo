@@ -9,6 +9,7 @@ import { message } from 'ant-design-vue';
 import { getDeptListApi } from '#/api/system/dept';
 import { getIdentityOrgUnitsApi } from '#/api/system/identity-source';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 defineOptions({ name: 'IdentityOrganizationFields' });
 const props = defineProps<{ disabled?: boolean; kind: string; sourceId: string }>();
 const config = defineModel<IdentityConfig>({ required: true });
@@ -214,8 +215,8 @@ onMounted(async () => {
           class="mt-4"
           :columns="[
             { title: t('externalId'), dataIndex: 'externalId', width: 240 },
-            { title: t('localDept'), dataIndex: 'deptId', width: 200 },
-            { title: $t('identity.status'), dataIndex: 'status', width: 100 },
+            { title: t('localDept'), dataIndex: 'deptId', width: LIST_WIDTH.id },
+            { title: $t('identity.status'), dataIndex: 'status', width: LIST_WIDTH.status },
           ]"
         >
           <template #bodyCell="{ column, record }">

@@ -26,6 +26,7 @@ import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { withNote } from '#/utils/list-text';
 
 import { CRON_EXECUTION_STATUS_VALUES, cronExecutionStatus, cronHandlerLabel } from './cron-status';
@@ -113,7 +114,7 @@ const columns = computed(() => [
           dataIndex: 'taskName',
           ellipsis: true,
           title: $t('system.texts.taskName'),
-          width: 180,
+          width: LIST_WIDTH.name,
         },
         {
           dataIndex: 'invokeTarget',
@@ -133,16 +134,16 @@ const columns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'startedAt',
     title: $t('system.texts.startTime'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 90 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('system.texts.cronQueuedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 140 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
 ]);
 
 // 快速切换任务时，较早的请求可能后返回；只采用最后一次请求的结果。

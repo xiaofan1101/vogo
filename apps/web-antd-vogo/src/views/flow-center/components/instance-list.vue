@@ -13,6 +13,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
 import { statusColor, t, timeText } from '../helpers';
@@ -111,13 +112,13 @@ const columns = computed(() => [
     title: t('initiator'),
     key: 'initiator',
     dataIndex: 'initiatorName',
-    width: 140,
+    width: LIST_WIDTH.personName,
     ellipsis: true,
   },
   { title: t('priority'), key: 'priority', width: 100, ellipsis: true },
-  { title: t('endedAt'), key: 'endedAt', width: 180, ellipsis: true },
+  { title: t('endedAt'), key: 'endedAt', width: LIST_WIDTH.dateTime, ellipsis: true },
   { title: t('status'), key: 'status', width: 150 },
-  { title: t('createdAt'), key: 'createdAt', width: 180, ellipsis: true },
+  { title: t('createdAt'), key: 'createdAt', width: LIST_WIDTH.dateTime, ellipsis: true },
   { title: t('actions'), key: 'action', fixed: 'right' as const, width: 90 },
 ]);
 </script>

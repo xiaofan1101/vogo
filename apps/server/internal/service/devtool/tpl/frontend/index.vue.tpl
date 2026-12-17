@@ -64,7 +64,7 @@ const editOpen = ref(false);
 const editRecordId = ref<null | string>(null);
 
 const columns = computed(() => [{{range $index, $column := .ListColumns}}
-  { {{if eq $index 0}}fixed: 'left' as const, {{end}}dataIndex: '{{.TsName}}', title: $t('{{webFieldKey $ .}}'), width: {{listColumnWidth .Width}}{{if or (eq .Align "center") (eq .Align "right")}}, align: '{{.Align}}' as const{{end}} },{{end}}
+  { {{if eq $index 0}}fixed: 'left' as const, {{end}}dataIndex: '{{.TsName}}', title: $t('{{webFieldKey $ .}}'), width: {{listColumnWidth .}}{{if or (eq .Align "center") (eq .Align "right")}}, align: '{{.Align}}' as const{{end}} },{{end}}
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('common.actions'), width: 150 },
 ]);

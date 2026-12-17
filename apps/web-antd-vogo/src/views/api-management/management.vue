@@ -31,6 +31,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import ScopeFields from './scope-fields.vue';
 // 「接口」「令牌」两个菜单共用的页面内容；菜单各自的页面组件（apis/index.vue、tokens/index.vue）传入 mode，
@@ -109,15 +110,21 @@ const apiColumns = computed(() => [
   { title: t('service'), key: 'service', width: 140 },
   { title: t('accessMode'), key: 'authMode', width: 130 },
   { title: t('status'), key: 'status', width: 120 },
-  { title: t('actions'), key: 'action', fixed: 'right' as const, width: 155 },
+  { title: t('actions'), key: 'action', fixed: 'right' as const, width: 200 },
 ]);
 const tokenColumns = computed(() => [
-  { fixed: 'left' as const, title: t('tokenName'), dataIndex: 'name', ellipsis: true, width: 220 },
+  {
+    fixed: 'left' as const,
+    title: t('tokenName'),
+    dataIndex: 'name',
+    ellipsis: true,
+    width: LIST_WIDTH.name,
+  },
   { title: t('tokenId'), dataIndex: 'tokenKey', width: 275 },
-  { title: t('role'), dataIndex: 'roleName', width: 155 },
-  { title: t('expiresAt'), key: 'expiresAt', width: 190 },
-  { title: t('lastUsedAt'), key: 'lastUsedAt', width: 190 },
-  { title: t('status'), key: 'status', width: 100 },
+  { title: t('role'), dataIndex: 'roleName', width: 180 },
+  { title: t('expiresAt'), key: 'expiresAt', width: LIST_WIDTH.dateTime },
+  { title: t('lastUsedAt'), key: 'lastUsedAt', width: LIST_WIDTH.dateTime },
+  { title: t('status'), key: 'status', width: LIST_WIDTH.status },
   { title: t('actions'), key: 'action', fixed: 'right' as const, width: 195 },
 ]);
 const columns = computed(() => (mode.value === 'apis' ? apiColumns.value : tokenColumns.value));

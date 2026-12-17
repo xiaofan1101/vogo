@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 
 import { getLogForwardNoticesApi } from '#/api/monitor/log-forward';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { formatForwardTime, noticeKindLabel } from '../options';
 
@@ -19,10 +20,10 @@ const items = ref<LogForwardApi.NoticeItem[]>([]);
 let requestVersion = 0;
 
 const noticeColumns = computed(() => [
-  { dataIndex: 'tenantId', title: t('tenant'), width: 160 },
-  { dataIndex: 'username', title: t('noticeUser'), width: 160 },
+  { dataIndex: 'tenantId', title: t('tenant'), width: LIST_WIDTH.id },
+  { dataIndex: 'username', title: t('noticeUser'), width: LIST_WIDTH.username },
   { dataIndex: 'kind', title: t('noticeKind'), width: 120 },
-  { dataIndex: 'sentAt', title: t('sentAt'), width: 180 },
+  { dataIndex: 'sentAt', title: t('sentAt'), width: LIST_WIDTH.dateTime },
 ]);
 
 async function load() {

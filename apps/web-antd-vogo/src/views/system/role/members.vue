@@ -16,6 +16,7 @@ import UserSelect from '#/components/user-select.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'RoleMembers' });
 
@@ -41,10 +42,10 @@ const selectedUserIds = computed(() => {
 });
 
 const columns = computed(() => [
-  { dataIndex: 'username', title: $t('system.texts.username'), width: 160 },
-  { dataIndex: 'realName', title: $t('system.texts.name'), width: 140 },
-  { dataIndex: 'deptName', title: $t('system.texts.department'), width: 160 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 90 },
+  { dataIndex: 'username', title: $t('system.texts.username'), width: LIST_WIDTH.username },
+  { dataIndex: 'realName', title: $t('system.texts.name'), width: LIST_WIDTH.personName },
+  { dataIndex: 'deptName', title: $t('system.texts.department'), width: LIST_WIDTH.deptName },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
   ...(canManage.value ? [{ key: 'action', title: $t('system.texts.actions'), width: 90 }] : []),
 ]);
 

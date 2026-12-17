@@ -1,4 +1,5 @@
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 const fields: Record<string, string[]> = {
   'system:dict-type': ['name', 'type'],
@@ -36,6 +37,29 @@ const fields: Record<string, string[]> = {
   'tenant:contract': ['name', 'tenant_id'],
   'tenant:invoice': ['title', 'invoice_no', 'tenant_id'],
 };
+
+// 回收站的列名来自资源配置，生成的资源也要有可拖动的初始列宽。
+const fieldWidths = new Map<string, number>([
+  ['driver', 130],
+  ['email', LIST_WIDTH.email],
+  ['ext', 100],
+  ['fingerprint', 280],
+  ['invoice_no', LIST_WIDTH.invoiceNo],
+  ['invoke_target', 320],
+  ['key', 250],
+  ['name', LIST_WIDTH.name],
+  ['order_no', LIST_WIDTH.orderNo],
+  ['real_name', LIST_WIDTH.personName],
+  ['status', LIST_WIDTH.status],
+  ['subject', 260],
+  ['title', 260],
+  ['username', LIST_WIDTH.username],
+]);
+
+export function deletedFieldWidth(key: string) {
+  if (key === 'id' || key.endsWith('_id')) return LIST_WIDTH.id;
+  return fieldWidths.get(key) ?? 180;
+}
 
 export function deletedResourceFields(resource: string) {
   return (fields[resource] ?? []).map((key) => ({ key, title: $t(`deleted-data.fields.${key}`) }));

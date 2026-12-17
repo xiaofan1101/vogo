@@ -27,6 +27,7 @@ import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { buildDiagnosticTrend, evaluateDiagnosticThresholds } from './diagnostic-analysis';
 
@@ -148,13 +149,13 @@ const columns = computed(() => [
     align: 'right' as const,
     dataIndex: 'cpuPercent',
     title: $t('agent-manager.diagnostics.cpu'),
-    width: 100,
+    width: 110,
   },
   {
     dataIndex: 'memoryBytes',
     align: 'right' as const,
     title: $t('agent-manager.diagnostics.memory'),
-    width: 120,
+    width: 150,
   },
   {
     dataIndex: 'heapBytes',
@@ -166,7 +167,7 @@ const columns = computed(() => [
     dataIndex: 'diskFreeBytes',
     align: 'right' as const,
     title: $t('agent-manager.diagnostics.diskFree'),
-    width: 120,
+    width: 150,
   },
   {
     align: 'right' as const,
@@ -190,13 +191,13 @@ const columns = computed(() => [
     align: 'right' as const,
     dataIndex: 'runningTasks',
     title: $t('agent-manager.diagnostics.running'),
-    width: 110,
+    width: 140,
   },
   {
     align: 'right' as const,
     dataIndex: 'queueDepth',
     title: $t('agent-manager.diagnostics.queue'),
-    width: 100,
+    width: 130,
   },
   {
     dataIndex: 'spoolBytes',
@@ -208,13 +209,13 @@ const columns = computed(() => [
     align: 'right' as const,
     dataIndex: 'outboxItems',
     title: $t('agent-manager.diagnostics.outbox'),
-    width: 100,
+    width: 130,
   },
   {
     align: 'right' as const,
     dataIndex: 'deadLetterItems',
     title: $t('agent-manager.diagnostics.deadLetters'),
-    width: 120,
+    width: 160,
   },
   {
     dataIndex: 'reconnectCount',
@@ -226,7 +227,7 @@ const columns = computed(() => [
     align: 'right' as const,
     dataIndex: 'websocketRttMs',
     title: $t('agent-manager.diagnostics.rtt'),
-    width: 110,
+    width: 150,
   },
   {
     dataIndex: 'unavailableMetrics',
@@ -236,13 +237,13 @@ const columns = computed(() => [
   {
     dataIndex: 'handlerMetrics',
     title: $t('agent-manager.diagnostics.handlerMetrics'),
-    width: 130,
+    width: 150,
   },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'collectedAt',
     title: $t('agent-manager.diagnostics.collectedAt'),
-    width: 190,
+    width: LIST_WIDTH.dateTime,
   },
 ]);
 const comparisonColumns = computed(() => [
@@ -263,25 +264,25 @@ const comparisonColumns = computed(() => [
     align: 'right' as const,
     dataIndex: 'cpuPercent',
     title: $t('agent-manager.diagnostics.cpu'),
-    width: 100,
+    width: 110,
   },
   {
     dataIndex: 'memoryBytes',
     align: 'right' as const,
     title: $t('agent-manager.diagnostics.memory'),
-    width: 120,
+    width: 140,
   },
   {
     align: 'right' as const,
     dataIndex: 'queueDepth',
     title: $t('agent-manager.diagnostics.queue'),
-    width: 100,
+    width: 110,
   },
   {
     align: 'right' as const,
     dataIndex: 'deadLetterItems',
     title: $t('agent-manager.diagnostics.deadLetters'),
-    width: 120,
+    width: 140,
   },
   {
     dataIndex: 'reconnectCount',
@@ -293,9 +294,13 @@ const comparisonColumns = computed(() => [
     align: 'right' as const,
     dataIndex: 'websocketRttMs',
     title: $t('agent-manager.diagnostics.rtt'),
-    width: 110,
+    width: 150,
   },
-  { dataIndex: 'collectedAt', title: $t('agent-manager.diagnostics.collectedAt'), width: 190 },
+  {
+    dataIndex: 'collectedAt',
+    title: $t('agent-manager.diagnostics.collectedAt'),
+    width: LIST_WIDTH.dateTime,
+  },
   { dataIndex: 'status', title: $t('agent-manager.diagnostics.thresholdStatus'), width: 130 },
 ]);
 

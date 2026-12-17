@@ -20,6 +20,7 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import {
   alertChannelLabel,
@@ -257,9 +258,9 @@ useFieldAccess('job-center:alert');
       :scroll="{ x: 'max-content' }"
       :columns="[
         { dataIndex: 'name', ellipsis: true, title: $t('task-center.alertRules.name'), width: 240 },
-        { dataIndex: 'jobId', title: $t('task-center.executions.job'), width: 180 },
+        { dataIndex: 'jobId', title: $t('task-center.executions.job'), width: LIST_WIDTH.id },
         { dataIndex: 'channel', title: $t('task-center.alertRules.channel'), width: 140 },
-        { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
+        { dataIndex: 'status', title: $t('task-center.common.status'), width: LIST_WIDTH.status },
         ...createAuditColumns(),
         { key: 'action', title: $t('task-center.common.actions'), width: 210 },
       ]"

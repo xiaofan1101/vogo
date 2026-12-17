@@ -10,6 +10,7 @@ import { message } from 'ant-design-vue';
 
 import { actFlowApi, getFlowDetailApi } from '#/api/flow-center';
 import ListPagination from '#/components/list-pagination.vue';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { requestKey, statusColor, t, timeText } from '../helpers';
 import ActorSelect from './actor-select.vue';
@@ -106,9 +107,9 @@ async function submit() {
 const columns = computed(() => [
   { title: t('nodeName'), key: 'nodeName', dataIndex: 'stepName', width: 200, ellipsis: true },
   { title: t('assignee'), key: 'assignee', dataIndex: 'assigneeName', width: 160, ellipsis: true },
-  { title: t('round'), key: 'round', dataIndex: 'round', width: 70, ellipsis: true },
-  { title: t('dueAt'), key: 'dueAt', width: 180, ellipsis: true },
-  { title: t('completedAt'), key: 'completedAt', width: 180, ellipsis: true },
+  { title: t('round'), key: 'round', dataIndex: 'round', width: 90, ellipsis: true },
+  { title: t('dueAt'), key: 'dueAt', width: LIST_WIDTH.dateTime, ellipsis: true },
+  { title: t('completedAt'), key: 'completedAt', width: LIST_WIDTH.dateTime, ellipsis: true },
   { title: t('status'), key: 'status', width: 120 },
 ]);
 </script>

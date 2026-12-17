@@ -19,6 +19,7 @@ import DictTag from '#/components/dict-tag.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { formatFileSize } from '#/utils/format-file-size';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import StorageMigrations from './migrations.vue';
 import { STORAGE_DRIVERS, storageDriverGuide, storageDriverLabel } from './storage-drivers';
@@ -37,11 +38,16 @@ const form = ref<StorageConfigApi.EditParams>(emptyForm());
 const formRef = ref();
 
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('system.texts.storageConfigName'), width: 200 },
+  {
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('system.texts.storageConfigName'),
+    width: LIST_WIDTH.nameWithBadges,
+  },
   { dataIndex: 'driver', title: $t('system.texts.storageDriver'), width: 100 },
   { ellipsis: true, key: 'location', title: $t('system.texts.storageLocation'), width: 320 },
   { key: 'usage', title: $t('system.texts.storedFiles'), width: 180 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 360 },
 ]);
 
@@ -235,12 +241,20 @@ onMounted(loadData);
         <template v-if="column.dataIndex === 'name'">
           <div class="flex min-w-0 items-center gap-2">
             <span class="min-w-0 truncate" :title="record.name">{{ record.name }}</span>
-            <a-tag v-if="record.isDefault" class="shrink-0" color="blue">
+            <a-tag
+              v-if="record.isDefault"
+              class="!me-0 max-w-[32%] shrink-0 truncate"
+              :title="$t('system.texts.defaultStorage')"
+              color="blue"
+            >
               {{ $t('system.texts.defaultStorage') }}
             </a-tag>
-            <a-tag v-if="record.inUse" class="shrink-0">{{
-              $t('system.texts.storageInUse')
-            }}</a-tag>
+            <a-tag
+              v-if="record.inUse"
+              class="!me-0 max-w-[32%] shrink-0 truncate"
+              :title="$t('system.texts.storageInUse')"
+              >{{ $t('system.texts.storageInUse') }}</a-tag
+            >
           </div>
         </template>
         <template v-if="column.dataIndex === 'driver'">

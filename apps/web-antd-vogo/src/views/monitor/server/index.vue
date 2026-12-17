@@ -11,6 +11,7 @@ import { getServerInfoApi } from '#/api/monitor/server';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'ServerMonitor' });
 
@@ -52,13 +53,13 @@ const slowRequestColumns = computed(() => [
   { title: $t('monitor.server.requestMethod'), dataIndex: 'method', width: 90 },
   { title: $t('monitor.server.requestUrl'), dataIndex: 'url', width: 320 },
   { title: $t('monitor.server.requestDuration'), dataIndex: 'duration', width: 110 },
-  { title: $t('monitor.server.requestUser'), dataIndex: 'username', width: 130 },
-  { title: $t('monitor.common.status'), dataIndex: 'status', width: 90 },
+  { title: $t('monitor.server.requestUser'), dataIndex: 'username', width: LIST_WIDTH.username },
+  { title: $t('monitor.common.status'), dataIndex: 'status', width: LIST_WIDTH.status },
   {
     customRender: renderDateTimeCell,
     title: $t('monitor.server.requestTime'),
     dataIndex: 'createdAt',
-    width: 190,
+    width: LIST_WIDTH.dateTime,
   },
 ]);
 
@@ -67,7 +68,7 @@ const hostTrendColumns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'at',
     title: $t('operations.common.time'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'instanceId', title: $t('operations.monitor.instance'), width: 220 },
   { dataIndex: 'available', title: $t('operations.common.status'), width: 100 },

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"text/template"
 	"unicode"
+
+	"vogo/internal/consts"
 )
 
 // GenColumn 模板中使用的列配置（从 masterColumns JSON 解析）
@@ -235,12 +237,52 @@ const (
 	defaultListColumnWidth = 150
 )
 
-// listColumnWidth 返回列表列的像素宽度：没有配置时用默认值，超出范围时取最近的边界。
-func listColumnWidth(width int64) int64 {
-	if width <= 0 {
-		return defaultListColumnWidth
+// ListColumnWidth 给导入、同步新增字段和未指定宽度的模板列使用同一套默认值。
+// 用户配置的像素宽度优先，保留生成器原有的上下限。
+func ListColumnWidth(col GenColumn) int {
+	if col.Width > 0 {
+		return int(min(max(col.Width, minListColumnWidth), maxListColumnWidth))
 	}
-	return min(max(width, minListColumnWidth), maxListColumnWidth)
+	if col.IsPrimary || col.Name == PrimaryKeyName || col.Name == "pid" || strings.HasSuffix(col.Name, "_id") {
+		return 200
+	}
+	switch col.Name {
+	case "username", "real_name", "display_name":
+		return 160
+	case "phone":
+		return 140
+	case "dept_name", "post_name", "post_names", "created_by", "updated_by", "deleted_by", "created_at", "updated_at", "deleted_at":
+		return 180
+	case "package_name":
+		return 200
+	case "name", "tenant_name", "invoice_no":
+		return 220
+	case "email", "role_names":
+		return 240
+	case "order_no":
+		return 320
+	case "remark":
+		return 300
+	case "sort":
+		return 90
+	case "status":
+		return 100
+	}
+	switch col.FormMode {
+	case consts.FormModeUploadImage, consts.FormModeUploadFile:
+		return 100
+	case consts.FormModeInputEditor, consts.FormModeInputTextarea:
+		return 300
+	}
+	switch col.GoType {
+	case "*gtime.Time":
+		return 180
+	case "bool":
+		return 80
+	case "int", "int64", "float64":
+		return 100
+	}
+	return defaultListColumnWidth
 }
 
 // auditColumns 是列表项审计信息（AuditInfo）里的列。
@@ -347,7 +389,7 @@ func newFuncMap() template.FuncMap {
 		"upper":           strings.ToUpper,
 		// vueText 写出 Vue 模板里显示一条文字的插值 {{ $t('编码') }}：Go 模板的分隔符也是 {{ }}，不能直接写在模板里。
 		"vueText":         func(key string) string { return "{{ $t('" + key + "') }}" },
-		"listColumnWidth": listColumnWidth,
+		"listColumnWidth": ListColumnWidth,
 		"hasDictType":     hasDictType,
 	}
 }

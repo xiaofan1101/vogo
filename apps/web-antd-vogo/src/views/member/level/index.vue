@@ -27,6 +27,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberLevel' });
@@ -73,7 +74,7 @@ const columns = computed(() => [
     align: 'right' as const,
     dataIndex: 'pointsMin',
     title: $t('member.level.minPoints'),
-    width: 120,
+    width: 130,
   },
   {
     align: 'right' as const,
@@ -81,8 +82,13 @@ const columns = computed(() => [
     title: $t('member.level.discount'),
     width: 100,
   },
-  { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('member.common.sort'), width: 80 },
+  { dataIndex: 'status', title: $t('member.common.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('member.common.sort'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 150 },
 ]);

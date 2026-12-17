@@ -18,6 +18,7 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { labelText, labelValue } from '#/utils/list-text';
 
 defineOptions({ name: 'MySubscription' });
@@ -69,7 +70,7 @@ const orderColumns = computed(() => [
     fixed: 'left' as const,
     dataIndex: 'orderNo',
     title: $t('system.subscription.orderNo'),
-    width: 200,
+    width: LIST_WIDTH.orderNo,
   },
   { dataIndex: 'orderType', title: $t('system.subscription.orderType'), width: 110 },
   {
@@ -84,9 +85,13 @@ const orderColumns = computed(() => [
     title: $t('system.subscription.duration'),
     width: 100,
   },
-  { dataIndex: 'paidAt', title: $t('system.subscription.paidAt'), width: 190 },
-  { dataIndex: 'status', title: $t('system.subscription.orderStatus'), width: 100 },
-  { dataIndex: 'createdAt', title: $t('system.subscription.createdAt'), width: 190 },
+  { dataIndex: 'paidAt', title: $t('system.subscription.paidAt'), width: LIST_WIDTH.dateTime },
+  { dataIndex: 'status', title: $t('system.subscription.orderStatus'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'createdAt',
+    title: $t('system.subscription.createdAt'),
+    width: LIST_WIDTH.dateTime,
+  },
   { fixed: 'right' as const, key: 'action', title: $t('system.subscription.actions'), width: 110 },
 ]);
 

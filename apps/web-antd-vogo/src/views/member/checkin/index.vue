@@ -16,6 +16,7 @@ import { useTableExportSelection } from '#/composables/use-table-batch-selection
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters, setFilterDateRange } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberCheckin' });
@@ -51,13 +52,13 @@ const columns = computed(() => [
     align: 'right' as const,
     dataIndex: 'rewardPoints',
     title: $t('operations.member.rewardPoints'),
-    width: 120,
+    width: 140,
   },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('operations.member.checkinAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
 ]);
 

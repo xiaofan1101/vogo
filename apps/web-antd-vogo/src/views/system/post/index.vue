@@ -21,6 +21,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import PostEdit from './edit.vue';
@@ -62,11 +63,16 @@ const columns = computed(() => [
     dataIndex: 'name',
     ellipsis: true,
     title: $t('system.texts.postName'),
-    width: 220,
+    width: LIST_WIDTH.name,
   },
   { dataIndex: 'code', ellipsis: true, title: $t('system.texts.postCode'), width: 180 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('system.texts.sortOrder'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 200 },
 ]);

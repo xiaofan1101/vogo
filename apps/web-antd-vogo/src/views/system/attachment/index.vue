@@ -36,6 +36,7 @@ import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { formatFileSize } from '#/utils/format-file-size';
 import { interfaceNow } from '#/utils/interface-time';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList, labelValue } from '#/utils/list-text';
 
 import { storageDriverLabel } from '../storage-config/storage-drivers';
@@ -89,25 +90,25 @@ const columns = computed(() => [
   { dataIndex: 'name', ellipsis: true, title: $t('system.texts.fileName'), width: 280 },
   { dataIndex: 'ext', title: $t('system.texts.fileType'), width: 100 },
   { dataIndex: 'size', align: 'right' as const, title: $t('system.texts.fileSize'), width: 120 },
-  { dataIndex: 'driver', title: $t('system.texts.storageMethod'), width: 100 },
+  { dataIndex: 'driver', title: $t('system.texts.storageMethod'), width: 130 },
   ...(showStorageConfig.value
     ? [
         {
           dataIndex: 'storageConfigName',
           title: $t('system.texts.storageConfiguration'),
-          width: 160,
+          width: LIST_WIDTH.name,
         },
       ]
     : []),
-  { dataIndex: 'mimeType', ellipsis: true, title: $t('system.texts.mimeType'), width: 180 },
-  { dataIndex: 'createdByName', title: $t('system.texts.uploadedBy'), width: 140 },
+  { dataIndex: 'mimeType', ellipsis: true, title: $t('system.texts.mimeType'), width: 240 },
+  { dataIndex: 'createdByName', title: $t('system.texts.uploadedBy'), width: LIST_WIDTH.actor },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('system.texts.uploadedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 260 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 270 },
 ]);
 
 function canPreview(record: AttachmentApi.Item) {

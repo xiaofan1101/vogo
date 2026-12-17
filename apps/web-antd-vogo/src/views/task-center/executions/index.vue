@@ -23,6 +23,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
 import { formatDuration, statusColor, statusText } from '../shared';
@@ -63,7 +64,11 @@ const columns = computed(() => [
     title: $t('task-center.executions.duration'),
     width: 110,
   },
-  { dataIndex: 'startedAt', title: $t('task-center.executions.startedAt'), width: 180 },
+  {
+    dataIndex: 'startedAt',
+    title: $t('task-center.executions.startedAt'),
+    width: LIST_WIDTH.dateTime,
+  },
   { dataIndex: 'error', title: $t('task-center.executions.error'), ellipsis: true, width: 300 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 115 },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 190 },

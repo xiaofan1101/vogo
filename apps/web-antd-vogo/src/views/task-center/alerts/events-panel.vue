@@ -24,6 +24,7 @@ import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { alertChannelLabel, alertChannelOptions, statusColor, statusText } from '../shared';
 
@@ -56,10 +57,14 @@ const columns = computed(() => [
     fixed: 'left' as const,
     dataIndex: 'ruleName',
     title: $t('task-center.alertEvents.rule'),
-    width: 180,
+    width: LIST_WIDTH.name,
   },
   { dataIndex: 'jobName', title: $t('task-center.alertEvents.job'), width: 220 },
-  { dataIndex: 'executionId', title: $t('task-center.alertEvents.execution'), width: 190 },
+  {
+    dataIndex: 'executionId',
+    title: $t('task-center.alertEvents.execution'),
+    width: LIST_WIDTH.id,
+  },
   { dataIndex: 'eventType', title: $t('task-center.alertEvents.eventType'), width: 110 },
   { dataIndex: 'channel', title: $t('task-center.alertEvents.channel'), width: 100 },
   { dataIndex: 'receiver', title: $t('task-center.alertEvents.receiver'), width: 220 },
@@ -73,16 +78,16 @@ const columns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'scheduledAt',
     title: $t('task-center.alertEvents.scheduledAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'sentAt',
     title: $t('task-center.alertEvents.sentAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'errorMessage', title: $t('task-center.alertEvents.error'), width: 220 },
-  { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
+  { dataIndex: 'status', title: $t('task-center.common.status'), width: LIST_WIDTH.status },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 90 },
 ]);
 

@@ -12,6 +12,7 @@ import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'HistoryList' });
 
@@ -38,7 +39,7 @@ const columns = computed(() => [
     dataIndex: 'createdAt',
     ellipsis: true,
     title: $t('dev.texts.createdAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { align: 'center' as const, key: 'action', title: $t('dev.texts.actions'), width: 140 },
 ]);

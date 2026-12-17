@@ -10,6 +10,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { configChangeValue } from './config-change-value';
 
@@ -33,12 +34,12 @@ const columns = computed(() => [
   { key: 'name', title: $t('system.texts.configItem'), width: 200 },
   { key: 'oldValue', title: $t('system.texts.oldValue'), width: 200 },
   { key: 'newValue', title: $t('system.texts.newValue'), width: 200 },
-  { dataIndex: 'createdByName', title: $t('system.texts.changedBy'), width: 140 },
+  { dataIndex: 'createdByName', title: $t('system.texts.changedBy'), width: LIST_WIDTH.actor },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('system.texts.changedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
 ]);
 

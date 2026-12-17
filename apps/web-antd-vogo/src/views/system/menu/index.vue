@@ -25,6 +25,7 @@ import {
   completeListFilterFields,
   matchesCompleteListFilters,
 } from '#/utils/complete-list-filter-fields';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { filterListTree, resetListFilters } from '#/utils/list-filters';
 
 import MenuEdit from './edit.vue';
@@ -58,16 +59,21 @@ const columns = computed(() => [
   { dataIndex: 'name', ellipsis: true, title: $t('system.texts.menuName'), width: 160 },
   { dataIndex: 'icon', ellipsis: true, title: $t('system.texts.icon'), width: 160 },
   { dataIndex: 'type', title: $t('system.texts.type'), width: 80 },
-  { dataIndex: 'path', ellipsis: true, title: $t('system.texts.routePath'), width: 180 },
-  { dataIndex: 'component', ellipsis: true, title: $t('system.texts.componentPath'), width: 200 },
+  { dataIndex: 'path', ellipsis: true, title: $t('system.texts.routePath'), width: 220 },
+  { dataIndex: 'component', ellipsis: true, title: $t('system.texts.componentPath'), width: 240 },
   {
     dataIndex: 'authCode',
     ellipsis: true,
     title: $t('system.texts.permissionIdentifier'),
-    width: 160,
+    width: 220,
   },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('system.texts.sortOrder'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
 ]);

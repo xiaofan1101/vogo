@@ -28,6 +28,7 @@ import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import { publicationActions } from '../publication-actions';
@@ -76,10 +77,15 @@ const columns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'publishedAt',
     title: $t('cms.article.publishedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('cms.common.sort'), width: 80 },
+  { dataIndex: 'status', title: $t('cms.common.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('cms.common.sort'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 190 },
 ]);

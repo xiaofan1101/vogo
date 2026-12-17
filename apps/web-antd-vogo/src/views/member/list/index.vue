@@ -34,6 +34,7 @@ import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import BalanceDialog from './components/balance-dialog.vue';
@@ -83,9 +84,14 @@ const columns = computed(() => [
     title: $t('member.list.memberInfo'),
     width: 250,
   },
-  { ellipsis: true, key: 'contactInfo', title: $t('member.list.contactInfo'), width: 220 },
-  { dataIndex: 'levelName', title: $t('member.list.level'), width: 120 },
-  { dataIndex: 'groupName', title: $t('operations.member.groupName'), width: 120 },
+  {
+    ellipsis: true,
+    key: 'contactInfo',
+    title: $t('member.list.contactInfo'),
+    width: LIST_WIDTH.emailWithBadge,
+  },
+  { dataIndex: 'levelName', title: $t('member.list.level'), width: 160 },
+  { dataIndex: 'groupName', title: $t('operations.member.groupName'), width: 160 },
   { dataIndex: 'points', align: 'right' as const, title: $t('member.list.points'), width: 100 },
   {
     dataIndex: 'balance',
@@ -97,9 +103,9 @@ const columns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'lastLoginAt',
     title: $t('member.list.lastLogin'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
+  { dataIndex: 'status', title: $t('member.common.status'), width: LIST_WIDTH.status },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 150 },
 ]);
@@ -416,7 +422,12 @@ function moreActions(record: MemberApi.MemberItem) {
             <a-tag
               v-if="record.email"
               :color="record.emailVerified ? 'green' : 'default'"
-              class="shrink-0"
+              class="!me-0 max-w-[40%] shrink-0 truncate"
+              :title="
+                record.emailVerified
+                  ? $t('member.list.emailVerified')
+                  : $t('member.list.emailUnverified')
+              "
             >
               {{
                 record.emailVerified

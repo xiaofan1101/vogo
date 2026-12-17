@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 
 import { getLogForwardBacklogApi } from '#/api/monitor/log-forward';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { logTypeLabel } from '../options';
 
@@ -21,7 +22,9 @@ const items = ref<LogForwardApi.BacklogItem[]>([]);
 let requestVersion = 0;
 
 const backlogColumns = computed(() => [
-  ...(props.isPlatform ? [{ dataIndex: 'tenantId', title: t('tenant'), width: 180 }] : []),
+  ...(props.isPlatform
+    ? [{ dataIndex: 'tenantId', title: t('tenant'), width: LIST_WIDTH.id }]
+    : []),
   { dataIndex: 'logType', title: t('logTypesLabel'), width: 180 },
   { dataIndex: 'count', title: t('backlogCount'), width: 140 },
 ]);

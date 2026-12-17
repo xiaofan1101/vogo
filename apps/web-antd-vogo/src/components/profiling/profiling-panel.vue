@@ -12,6 +12,7 @@ import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableCellTags from '#/components/table-cell-tags.vue';
 import { $t } from '#/locales';
 import { formatFileSize } from '#/utils/format-file-size';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { saveStoredFileDownload } from '#/utils/stored-file-download';
 
 import AnalysisDrawer from './analysis-drawer.vue';
@@ -59,10 +60,10 @@ const columns = computed(() => [
   { key: 'target', title: t(`target.${props.scope}`), width: 240 },
   { key: 'profile', title: t('profileTypes'), width: 300 },
   { key: 'size', title: t('size'), width: 110 },
-  { key: 'expiresAt', title: t('expiresAt'), width: 170 },
+  { key: 'expiresAt', title: t('expiresAt'), width: LIST_WIDTH.dateTime },
   { key: 'status', title: $t('operations.common.status'), width: 200 },
-  { dataIndex: 'createdByName', title: $t('operations.common.createdBy'), width: 120 },
-  { key: 'createdAt', title: $t('operations.common.createdAt'), width: 170 },
+  { dataIndex: 'createdByName', title: $t('operations.common.createdBy'), width: LIST_WIDTH.actor },
+  { key: 'createdAt', title: $t('operations.common.createdAt'), width: LIST_WIDTH.dateTime },
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 190 },
 ]);
 

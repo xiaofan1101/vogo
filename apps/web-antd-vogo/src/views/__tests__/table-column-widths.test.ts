@@ -4,6 +4,8 @@ import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { LIST_WIDTH } from '#/utils/list-column-width';
+
 const viewsRoot = join(process.cwd(), 'apps/web-antd-vogo/src/views');
 
 function listVueFiles(directory: string): string[] {
@@ -113,7 +115,11 @@ describe('table column widths', () => {
             } else if (ts.isPropertyAssignment(width)) {
               const value = width.initializer.getText(ast).replaceAll("'", '');
               // 列宽只能写像素：拖动列宽（components/resizable-table）要按像素计算，百分比宽度的列拖不动。
-              const pixelWidth = Number(value);
+              const pixelWidth =
+                ts.isPropertyAccessExpression(width.initializer) &&
+                width.initializer.expression.getText(ast) === 'LIST_WIDTH'
+                  ? LIST_WIDTH[width.initializer.name.text as keyof typeof LIST_WIDTH]
+                  : Number(value);
               const isReasonablePixelWidth =
                 Number.isFinite(pixelWidth) && pixelWidth >= 50 && pixelWidth <= 360;
               if (!isReasonablePixelWidth) {

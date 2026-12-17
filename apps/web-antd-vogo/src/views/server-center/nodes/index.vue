@@ -7,6 +7,7 @@ import { useAccess } from '@vben/access';
 
 import { getServerNodesApi, syncServerMasterKeysApi } from '#/api/server-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import VerifyDialog from '../encryption/components/verify-dialog.vue';
 import { masterKeyRoleText } from '../encryption/options';
@@ -39,13 +40,13 @@ const anyMissing = computed(() => nodes.value.some((node) => missingCount(node) 
 
 const columns = computed(() => [
   { dataIndex: 'nodeId', key: 'nodeId', title: t('nodeId'), width: 90 },
-  { key: 'name', title: t('name'), width: 220 },
-  { dataIndex: 'ip', key: 'ip', title: t('ip'), width: 140 },
+  { key: 'name', title: t('name'), width: LIST_WIDTH.name },
+  { dataIndex: 'ip', key: 'ip', title: t('ip'), width: LIST_WIDTH.ip },
   { key: 'version', title: t('version'), width: 200 },
-  { key: 'startedAt', title: t('startedAt'), width: 170 },
-  { key: 'lastRenewAt', title: t('lastRenewAt'), width: 170 },
+  { key: 'startedAt', title: t('startedAt'), width: LIST_WIDTH.dateTime },
+  { key: 'lastRenewAt', title: t('lastRenewAt'), width: LIST_WIDTH.dateTime },
   { key: 'masterKeys', title: t('masterKeys'), width: 200 },
-  { key: 'status', title: t('status'), width: 100 },
+  { key: 'status', title: t('status'), width: LIST_WIDTH.status },
   ...(canSync.value ? [{ key: 'action', title: t('action'), width: 100 }] : []),
 ]);
 

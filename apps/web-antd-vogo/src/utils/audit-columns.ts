@@ -3,6 +3,7 @@ import type { AuditInfo } from '#/api/core/audit';
 import { $t } from '#/locales';
 
 import { renderDateTimeCell } from './date-time-cell';
+import { LIST_WIDTH } from './list-column-width';
 
 export function formatAuditActor(id: string, name: string): string {
   if (name) return name;
@@ -17,26 +18,26 @@ export function createAuditColumns() {
         formatAuditActor(record.createdBy, record.createdByName),
       dataIndex: 'createdByName',
       title: $t('operations.common.createdBy'),
-      width: 170,
+      width: LIST_WIDTH.actor,
     },
     {
       customRender: renderDateTimeCell,
       dataIndex: 'createdAt',
       title: $t('operations.common.createdAt'),
-      width: 180,
+      width: LIST_WIDTH.dateTime,
     },
     {
       customRender: ({ record }: { record: AuditInfo }) =>
         formatAuditActor(record.updatedBy, record.updatedByName),
       dataIndex: 'updatedByName',
       title: $t('operations.common.updatedBy'),
-      width: 170,
+      width: LIST_WIDTH.actor,
     },
     {
       customRender: renderDateTimeCell,
       dataIndex: 'updatedAt',
       title: $t('operations.common.updatedAt'),
-      width: 180,
+      width: LIST_WIDTH.dateTime,
     },
   ];
 }

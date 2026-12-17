@@ -22,6 +22,7 @@ import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { ALERT_METRICS, alertMetricLabel } from '../alert-rule/metrics';
 import {
@@ -55,7 +56,7 @@ const columns = computed(() => [
     align: 'right' as const,
     dataIndex: 'currentValue',
     title: $t('operations.alert.currentValue'),
-    width: 120,
+    width: 130,
   },
   {
     align: 'right' as const,
@@ -67,15 +68,15 @@ const columns = computed(() => [
     dataIndex: 'occurrenceCount',
     align: 'right' as const,
     title: $t('operations.alert.occurrences'),
-    width: 110,
+    width: 130,
   },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'lastSeenAt',
     title: $t('operations.alert.lastSeenAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 240 },
 ]);
 const deliveryColumns = computed(() => [
@@ -91,10 +92,10 @@ const deliveryColumns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'sentAt',
     title: $t('operations.alert.sentAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'error', title: $t('operations.common.error'), width: 280 },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
 ]);
 
 const canBatch = computed(() => hasAccessByCodes(['monitor:alert:acknowledge']));

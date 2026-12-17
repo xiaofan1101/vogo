@@ -35,6 +35,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { setFilterDateRange } from '#/utils/list-filters';
 defineOptions({ name: 'Inbox' });
 const t = (key: string) => $t(`notification-center.${key}`);
@@ -73,7 +74,12 @@ const columns = computed(() => [
   { title: t('subject'), dataIndex: 'title', key: 'title', width: 300 },
   { title: t('category'), dataIndex: 'sourceKind', key: 'sourceKind', width: 160 },
   { title: t('status'), dataIndex: 'isRead', key: 'status', width: 120 },
-  { customRender: renderDateTimeCell, title: t('createdAt'), dataIndex: 'createdAt', width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    title: t('createdAt'),
+    dataIndex: 'createdAt',
+    width: LIST_WIDTH.dateTime,
+  },
   { title: t('actions'), key: 'action', width: 170, fixed: 'right' as const },
 ]);
 let requestSerial = 0;

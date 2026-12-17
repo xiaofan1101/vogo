@@ -19,6 +19,30 @@ import (
 	"vogo/internal/service/devtool/parser"
 )
 
+func TestListColumnWidthsOnImportAndSync(t *testing.T) {
+	columns := []parser.Column{
+		{Name: "id", GoType: "int64", IsPrimary: true},
+		{Name: "customer_id", GoType: "int64"},
+		{Name: "order_no", GoType: "string"},
+		{Name: "email", GoType: "string"},
+		{Name: "status", GoType: "int"},
+	}
+	imported := InferColumns("test_order", columns, consts.GenTypeCrud)
+	for i, want := range []int{200, 200, 320, 240, 100} {
+		if got := imported[i]["width"]; got != want {
+			t.Errorf("import %s width = %v, want %d", columns[i].Name, got, want)
+		}
+	}
+	if got := generator.ListColumnWidth(generator.GenColumn{Name: "id", Width: 125}); got != 125 {
+		t.Errorf("configured width was overridden during generation: %d", got)
+	}
+	imported[0]["width"] = 225
+	synced := SyncColumns("test_order", imported[:1], columns, consts.GenTypeCrud)
+	if synced[0]["width"] != 225 || synced[2]["width"] != 320 {
+		t.Errorf("sync: configured id width = %v, new order width = %v", synced[0]["width"], synced[2]["width"])
+	}
+}
+
 // 整数列从读表结构到生成代码都要保持数字：integer 的状态列生成 Go int、JSON 输出数字、TS 是 number，列表页的状态开关
 // 按数字比较才会显示「开」；bigint 的 ID 仍按字符串输出，避免前端丢精度。
 // 防的是 integer 被当成 bigint 输出成字符串 "1"，开关的 record.status === 1 永远不成立。

@@ -6,6 +6,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { getPurgedTenantListApi } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'TenantPurgedList' });
 
@@ -22,13 +23,18 @@ const keyword = ref('');
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 
 const columns = computed(() => [
-  { dataIndex: 'id', ellipsis: true, title: $t('tenant.common.tenantId'), width: 180 },
-  { dataIndex: 'name', ellipsis: true, title: $t('tenant.list.name'), width: 200 },
+  { dataIndex: 'id', ellipsis: true, title: $t('tenant.common.tenantId'), width: LIST_WIDTH.id },
+  {
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('tenant.list.name'),
+    width: LIST_WIDTH.tenantName,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'archivedAt',
     title: $t('tenant.list.archivedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { key: 'action', title: $t('tenant.common.actions'), width: 120 },
 ]);

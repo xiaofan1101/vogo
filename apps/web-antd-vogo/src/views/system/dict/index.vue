@@ -28,6 +28,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import DictData from './data.vue';
@@ -73,11 +74,16 @@ const columns = computed(() => [
     dataIndex: 'name',
     ellipsis: true,
     title: $t('system.texts.dictionaryName'),
-    width: 220,
+    width: LIST_WIDTH.name,
   },
   { dataIndex: 'type', ellipsis: true, title: $t('system.texts.dictionaryType'), width: 220 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('system.texts.sortOrder'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 280 },
 ]);
@@ -342,10 +348,19 @@ useFieldAccess('system:dict-type');
         <template v-if="column.dataIndex === 'name'">
           <div class="flex min-w-0 items-center gap-1">
             <span class="min-w-0 truncate" :title="record.name">{{ record.name }}</span>
-            <a-tag v-if="record.isBuiltin" class="shrink-0">
+            <a-tag
+              v-if="record.isBuiltin"
+              class="!me-0 max-w-[32%] shrink-0 truncate"
+              :title="$t('system.texts.builtinDictionary')"
+            >
               {{ $t('system.texts.builtinDictionary') }}
             </a-tag>
-            <a-tag v-if="record.inherited" class="shrink-0" color="blue">
+            <a-tag
+              v-if="record.inherited"
+              class="!me-0 max-w-[32%] shrink-0 truncate"
+              :title="$t('system.texts.platformDictionary')"
+              color="blue"
+            >
               {{ $t('system.texts.platformDictionary') }}
             </a-tag>
           </div>

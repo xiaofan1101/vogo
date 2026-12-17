@@ -33,6 +33,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { publicationActions } from '../publication-actions';
 
@@ -88,11 +89,16 @@ const categoryColumns = computed(() => [
     dataIndex: 'name',
     ellipsis: true,
     title: $t('operations.docs.categoryName'),
-    width: 220,
+    width: LIST_WIDTH.name,
   },
   { dataIndex: 'slug', ellipsis: true, title: $t('operations.docs.slug'), width: 180 },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('operations.common.sort'), width: 80 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('operations.common.sort'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
@@ -110,10 +116,15 @@ const documentColumns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'publishedAt',
     title: $t('operations.docs.publishedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('operations.common.sort'), width: 80 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('operations.common.sort'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);

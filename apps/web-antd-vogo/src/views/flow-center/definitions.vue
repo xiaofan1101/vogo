@@ -10,6 +10,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import Designer from './components/designer.vue';
 import { t, timeText } from './helpers';
@@ -68,9 +69,9 @@ const columns = computed(() => [
     width: 280,
     ellipsis: true,
   },
-  { title: t('revision'), key: 'revision', dataIndex: 'revision', width: 90, ellipsis: true },
+  { title: t('revision'), key: 'revision', dataIndex: 'revision', width: 110, ellipsis: true },
   { title: t('status'), key: 'status', width: 160 },
-  { title: t('updatedAt'), key: 'updatedAt', width: 180, ellipsis: true },
+  { title: t('updatedAt'), key: 'updatedAt', width: LIST_WIDTH.dateTime, ellipsis: true },
   { title: t('actions'), key: 'action', fixed: 'right' as const, width: 100 },
 ]);
 </script>

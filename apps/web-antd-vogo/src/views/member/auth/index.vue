@@ -31,6 +31,7 @@ import DictTag from '#/components/dict-tag.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'MemberLoginConfiguration' });
 const health = ref<MemberAuthHealth>();
@@ -72,7 +73,7 @@ const providers = [
 ];
 const columns = computed(() => [
   { key: 'provider', dataIndex: 'provider', title: t('provider'), width: 180 },
-  { key: 'mode', dataIndex: 'mode', title: t('mode'), width: 140 },
+  { key: 'mode', dataIndex: 'mode', title: t('mode'), width: 170 },
   {
     key: 'callbackUrl',
     dataIndex: 'callbackUrl',
@@ -86,9 +87,9 @@ const columns = computed(() => [
     key: 'migrationUntil',
     dataIndex: 'migrationUntil',
     title: t('migrationUntil'),
-    width: 180,
+    width: 240,
   },
-  { key: 'status', title: t('status'), width: 90 },
+  { key: 'status', title: t('status'), width: LIST_WIDTH.status },
   { key: 'action', title: t('action'), width: 180 },
 ]);
 const applicableApps = computed(() =>

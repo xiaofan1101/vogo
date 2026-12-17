@@ -5,14 +5,19 @@ import { computed, ref } from 'vue';
 
 import { searchConfigItemsApi } from '#/api/config-center';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 defineOptions({ name: 'ConfigSearchDialog' });
 const searchOpen = ref(false);
 
 const searchResults = ref<ConfigCenterApi.SearchItem[]>([]);
 
 const searchColumns = computed(() => [
-  { dataIndex: 'appName', title: $t('config-center.common.application'), width: 130 },
-  { dataIndex: 'environment', title: $t('config-center.common.environment'), width: 80 },
+  { dataIndex: 'appName', title: $t('config-center.common.application'), width: 180 },
+  {
+    dataIndex: 'environment',
+    title: $t('config-center.common.environment'),
+    width: LIST_WIDTH.environment,
+  },
   { dataIndex: 'namespace', title: $t('config-center.common.namespace'), width: 150 },
   { dataIndex: 'key', title: $t('config-center.config.configKey'), width: 210 },
   { dataIndex: 'value', title: $t('config-center.common.value'), ellipsis: true, width: 320 },

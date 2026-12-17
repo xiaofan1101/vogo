@@ -6,6 +6,8 @@ import { useRouter } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 
+import { LIST_WIDTH } from '#/utils/list-column-width';
+
 import {
   formatTime,
   MASTER_KEY_ROLE_COLORS,
@@ -29,7 +31,7 @@ const { hasAccessByCodes } = useAccess();
 const columns = computed(() => [
   { dataIndex: 'fingerprint', key: 'fingerprint', title: t('localKeys.fingerprint'), width: 180 },
   { key: 'role', title: t('localKeys.role'), width: 110 },
-  { key: 'generatedAt', title: t('localKeys.generatedAt'), width: 170 },
+  { key: 'generatedAt', title: t('localKeys.generatedAt'), width: LIST_WIDTH.dateTime },
   { key: 'holders', title: t('localKeys.holders'), width: 320 },
 ]);
 

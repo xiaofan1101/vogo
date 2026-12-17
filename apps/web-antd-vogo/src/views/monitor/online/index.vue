@@ -14,6 +14,7 @@ import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'OnlineUser' });
 
@@ -21,13 +22,13 @@ const loading = ref(false);
 const dataSource = ref<OnlineApi.Item[]>([]);
 
 const columns = computed(() => [
-  { dataIndex: 'username', title: $t('monitor.online.username'), width: 180 },
-  { dataIndex: 'ip', title: $t('monitor.online.ip'), width: 160 },
+  { dataIndex: 'username', title: $t('monitor.online.username'), width: LIST_WIDTH.username },
+  { dataIndex: 'ip', title: $t('monitor.online.ip'), width: LIST_WIDTH.ip },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'loginTime',
     title: $t('monitor.online.loginTime'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { fixed: 'right' as const, key: 'action', title: $t('monitor.common.actions'), width: 100 },
 ]);

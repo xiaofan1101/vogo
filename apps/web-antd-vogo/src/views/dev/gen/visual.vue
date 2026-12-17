@@ -366,7 +366,8 @@ function fieldToMasterColumn(field: VisualField, index: number): GenApi.MasterCo
     tsName: snakeToCamel(field.name),
     tsType: field.tsType,
     unique: false,
-    width: Number(tableProps.width || 150),
+    // 0 交给生成器按字段类型设置列宽，避免覆盖主键、订单号等字段的默认值。
+    width: Number(tableProps.width || 0),
   };
 }
 

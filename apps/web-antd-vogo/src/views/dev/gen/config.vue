@@ -111,23 +111,23 @@ const previewActiveKey = ref('');
 
 // Main-table column definitions
 const masterColumns = computed(() => [
-  { dataIndex: 'name', title: $t('dev.texts.fieldColumnName'), width: 120, fixed: 'left' as const },
-  { dataIndex: 'dc', title: $t('dev.texts.fieldDescription'), width: 100 },
+  { dataIndex: 'name', title: $t('dev.texts.fieldColumnName'), width: 180, fixed: 'left' as const },
+  { dataIndex: 'dc', title: $t('dev.texts.fieldDescription'), width: 160 },
   { dataIndex: 'isEdit', title: $t('dev.texts.edit2'), width: 50 },
-  { dataIndex: 'required', title: $t('dev.texts.required'), width: 50 },
-  { dataIndex: 'unique', title: $t('dev.texts.unique'), width: 50 },
+  { dataIndex: 'required', title: $t('dev.texts.required'), width: 80 },
+  { dataIndex: 'unique', title: $t('dev.texts.unique'), width: 70 },
   { dataIndex: 'formMode', title: $t('dev.texts.formComponent'), width: 140 },
-  { dataIndex: 'dictType', title: $t('dev.texts.bindDictionary'), width: 120 },
+  { dataIndex: 'dictType', title: $t('dev.texts.bindDictionary'), width: 160 },
   { dataIndex: 'refTable', title: $t('dev.texts.referenceTable'), width: 180 },
-  { dataIndex: 'formRole', title: $t('dev.texts.validationRule'), width: 100 },
+  { dataIndex: 'formRole', title: $t('dev.texts.validationRule'), width: 120 },
   { dataIndex: 'formGridSpan', key: 'formGridSpan', width: 100 },
   { dataIndex: 'isList', title: $t('dev.texts.list'), width: 50 },
-  { dataIndex: 'isExport', title: $t('dev.texts.export'), width: 50 },
-  { dataIndex: 'isSort', title: $t('dev.texts.sortOrder'), width: 50 },
-  { dataIndex: 'isQuery', title: $t('dev.texts.search'), width: 50 },
-  { dataIndex: 'queryWhere', title: $t('dev.texts.queryCondition'), width: 120 },
-  { dataIndex: 'align', title: $t('dev.texts.alignment'), width: 80 },
-  { dataIndex: 'width', title: $t('dev.texts.columnWidth'), width: 80 },
+  { dataIndex: 'isExport', title: $t('dev.texts.export'), width: 70 },
+  { dataIndex: 'isSort', title: $t('dev.texts.sortOrder'), width: 90 },
+  { dataIndex: 'isQuery', title: $t('dev.texts.search'), width: 70 },
+  { dataIndex: 'queryWhere', title: $t('dev.texts.queryCondition'), width: 130 },
+  { dataIndex: 'align', title: $t('dev.texts.alignment'), width: 90 },
+  { dataIndex: 'width', title: $t('dev.texts.columnWidth'), width: 120 },
 ]);
 
 // Advanced operation options

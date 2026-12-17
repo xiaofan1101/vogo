@@ -15,6 +15,7 @@ import { useTableExportSelection } from '#/composables/use-table-batch-selection
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberLoginLog' });
@@ -41,8 +42,13 @@ const listTotal = useListTotal();
 const searchForm = reactive({ keyword: '', success: undefined as string | undefined });
 
 const columns = computed(() => [
-  { fixed: 'left' as const, dataIndex: 'username', title: $t('member.common.account'), width: 160 },
-  { dataIndex: 'ip', title: 'IP', width: 140 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'username',
+    title: $t('member.common.account'),
+    width: LIST_WIDTH.username,
+  },
+  { dataIndex: 'ip', title: 'IP', width: LIST_WIDTH.ip },
   { dataIndex: 'userAgent', title: 'User Agent', ellipsis: true, width: 320 },
   { dataIndex: 'success', title: $t('member.loginLog.result'), width: 100 },
   { dataIndex: 'message', title: $t('member.loginLog.message'), width: 180 },
@@ -50,7 +56,7 @@ const columns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('member.loginLog.loginAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
 ]);
 

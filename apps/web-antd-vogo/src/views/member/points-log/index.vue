@@ -15,6 +15,7 @@ import { useTableExportSelection } from '#/composables/use-table-batch-selection
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberPointsLog' });
@@ -47,7 +48,7 @@ const columns = computed(() => [
     fixed: 'left' as const,
     dataIndex: 'username',
     title: $t('member.pointsLog.memberAccount'),
-    width: 160,
+    width: LIST_WIDTH.username,
   },
   { dataIndex: 'changeType', title: $t('member.pointsLog.type'), width: 120 },
   {
@@ -67,7 +68,7 @@ const columns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('operations.member.changedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
 ]);
 

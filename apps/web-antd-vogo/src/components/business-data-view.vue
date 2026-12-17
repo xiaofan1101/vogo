@@ -21,8 +21,9 @@ import {
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
-import { deletedResourceFields } from './deleted-data-resources';
+import { deletedFieldWidth, deletedResourceFields } from './deleted-data-resources';
 import ListPageToolbar from './list-page-toolbar.vue';
 import ListSearchActions from './list-search-actions.vue';
 import { provideTableExport } from './resizable-table/table-export';
@@ -126,10 +127,16 @@ const columns = computed(() => [
     dataIndex: ['values', field.key],
     key: field.key,
     title: field.title,
+    width: deletedFieldWidth(field.key),
     ellipsis: true,
   })),
-  { key: 'deletedBy', dataIndex: 'deletedBy', title: $t('deleted-data.deletedBy'), width: 160 },
-  { key: 'deletedAt', title: $t('deleted-data.deletedAt'), width: 190 },
+  {
+    key: 'deletedBy',
+    dataIndex: 'deletedBy',
+    title: $t('deleted-data.deletedBy'),
+    width: LIST_WIDTH.actor,
+  },
+  { key: 'deletedAt', title: $t('deleted-data.deletedAt'), width: LIST_WIDTH.dateTime },
   { key: 'action', title: $t('deleted-data.actions'), width: 280 },
 ]);
 

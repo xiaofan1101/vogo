@@ -319,6 +319,7 @@ return err
   - 保存配置和预览、执行生成时，没指定的候选列再推断一次并存进配置；推断不出的列一次全部报出（`devtool.reference_unresolved`，表里有、字段配置里没有的候选列也算，要先同步字段），父表不允许的（`devtool.reference_table_invalid`）和与已有登记不同的（`devtool.reference_conflict`）拒绝。
   - 生成的引用都是强关系（不进 `tenantHistoricalReferences`），父表支持软删除时要求父记录有效。生成的保存在写入前按 `FOR SHARE` 锁住编辑表单里引用列的父记录，父记录不存在、属于别的租户或已删除时报字段自己的提示（`<模块>.generated.<表>.<列>_reference_missing`），值为 0 表示没有引用。回收站登记的租户资源的删除都在软删除前调用 `relations.ValidateDeletedDataReferences` 或 `RestrictDeletedDataChildrenTx`（第 3.5 节，`repocheck` 检查），会被生成模块的引用拦下，提示里引用方的名称是生成配置里的表注释（生成的 service 用 `relations.RegisterGeneratedTableName` 登记 `<模块>.generated.<表>.table_name`，文案由生成器写进模块的翻译表）。
   - 引用别的生成模块的表时，那个模块要先生成并编进程序（它在 `init` 里登记回收站资源后才能选）；生成模块之间 `init` 的先后不定，所以登记时不检查父表，父表由生成器在生成前检查。
+- 导入表、同步新增字段和生成列表共用 [`generator.ListColumnWidth`](../../../apps/server/internal/service/devtool/generator/generator.go) 推断初始像素宽度。可视化配置未指定时传 `0`，主键和关联 ID 默认 200，订单号默认 320。已配置的正数优先，生成时限制在 50～360。修改通用字段的默认值时一并检查[前端列宽预设](../../../apps/web-antd-vogo/src/utils/list-column-width.ts)。
 - 生成的列表、编辑没有部门数据范围；回收站按创建人的数据范围列出，与岗位相同。
 
 搜索栏的查询方式按列的类型限定（对照表在 `internal/service/devtool/generator/query.go`）。保存生成配置和预览、执行生成时都检查，类型用不了的查询方式直接拒绝并列出这一列支持的方式；自动推断的字段配置已按类型选好默认方式：

@@ -22,6 +22,7 @@ import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 defineOptions({ name: 'DepartmentEmployees' });
 const props = defineProps<{ deptId?: string; sourceId?: string; unassigned?: boolean }>();
 
@@ -89,9 +90,9 @@ const columns = computed(() => [
     dataIndex: 'displayName',
     ellipsis: true,
     title: t('displayName'),
-    width: 150,
+    width: LIST_WIDTH.personName,
   },
-  { key: 'sourceName', dataIndex: 'sourceName', title: t('sourceName'), width: 150 },
+  { key: 'sourceName', dataIndex: 'sourceName', title: t('sourceName'), width: 200 },
   { key: 'primaryDept', dataIndex: 'primaryDept', title: t('primaryDept'), width: 200 },
   {
     key: 'employmentStatus',
@@ -99,8 +100,8 @@ const columns = computed(() => [
     title: t('employmentStatus'),
     width: 150,
   },
-  { key: 'account', dataIndex: 'account', title: t('account'), width: 200 },
-  { key: 'action', dataIndex: 'action', title: t('action'), width: 190, fixed: 'right' as const },
+  { key: 'account', dataIndex: 'account', title: t('account'), width: 240 },
+  { key: 'action', dataIndex: 'action', title: t('action'), width: 220, fixed: 'right' as const },
 ]);
 const primaryDept = ref('0');
 const primaryOpen = ref(false);
@@ -302,10 +303,10 @@ async function saveAssociation() {
           size="small"
           :pagination="false"
           :columns="[
-            { title: t('membershipSource'), dataIndex: 'sourceName', width: 180 },
+            { title: t('membershipSource'), dataIndex: 'sourceName', width: 200 },
             { title: t('department'), dataIndex: 'deptName', width: 200 },
             { title: t('externalId'), dataIndex: 'externalDeptId', width: 200 },
-            { title: t('membershipState'), dataIndex: 'status', width: 100 },
+            { title: t('membershipState'), dataIndex: 'status', width: 150 },
           ]"
         >
           <template #bodyCell="{ column, record: membership }">

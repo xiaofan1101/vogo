@@ -7,6 +7,7 @@ import { message } from 'ant-design-vue';
 
 import { removeEncryptionHistoryApi } from '#/api/server-center/encryption';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { formatTime, historyRemaining, masterKeySummary, t } from '../options';
 import VerifyDialog from './verify-dialog.vue';
@@ -21,8 +22,8 @@ const verifyDialog = ref<InstanceType<typeof VerifyDialog>>();
 // 列宽合计不超过系统配置页的表格区（约 960 像素），默认不横向滚动；拖动列宽由全局表格提供（components/resizable-table）。
 const columns = computed(() => [
   { dataIndex: 'ref', key: 'ref', title: t('masterKey'), width: 300 },
-  { dataIndex: 'addedAt', key: 'addedAt', title: t('addedAt'), width: 170 },
-  { dataIndex: 'retiredAt', key: 'retiredAt', title: t('retiredAt'), width: 170 },
+  { dataIndex: 'addedAt', key: 'addedAt', title: t('addedAt'), width: LIST_WIDTH.dateTime },
+  { dataIndex: 'retiredAt', key: 'retiredAt', title: t('retiredAt'), width: LIST_WIDTH.dateTime },
   { key: 'remaining', title: t('remaining'), width: 160 },
   ...(props.canManage
     ? [

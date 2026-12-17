@@ -90,8 +90,8 @@ export async function setPostStatusApi(ids: string[], status: number) {
 - 外框用 `BusinessDataView`。标题右侧按权限显示「已删除数据」，由 `resource` 指定资源。`#extra` 依次放导入、`ListCreateButton` 等页面操作，新增放在末尾。
 - 在 `#search` 中用 `<a-form layout="inline" @submit.prevent="handleSearch">` 包住筛选项和 `<ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />`。搜索按钮和回车共用表单提交。查询项带 `data-field="<字段>" data-field-query`，按字段权限隐藏。其余条件放进 `ListMoreFilters`，用 `completeListFilterFields` 和 `buildListFilterParams` 处理。
 - 搜索栏下方的 `#batch` 放勾选计数、取消选择和批量操作，`#actions` 放表格专用工具。外框自动在右侧提供导出入口。嵌入页签的列表用 `ListPageToolbar` 的同名插槽。直接引用公共组件，手写页面与生成页面共用一套实现。
-- 列定义写在 `index.vue` 的 `const columns = computed(() => [...])`，切换语言时标题会更新；每列写像素 `width`，末尾接 `...createAuditColumns()` 和操作列。
-- `ResizableTable` 默认按列宽固定布局，`max-content` 按各列像素宽度之和滚动。普通文字、`customRender` 及 `bodyCell` 返回的纯文字默认单行省略，悬停显示格式化或脱敏后的全文。已有 `ellipsis: true` 的文字列沿用 Ant Design 的提示。确实需要保留原始布局的列可指定 `ellipsis: false`。
+- 列定义写在 `index.vue` 的 `const columns = computed(() => [...])`，切换语言时标题会更新；每列写像素 `width`。通用列从 [`LIST_WIDTH`](../../../apps/web-antd-vogo/src/utils/list-column-width.ts) 选宽度，例如普通用户名用 `username`，带标签的用 `usernameWithBadge`。特殊列按实际内容、翻译后的表头和同一行可同时出现的按钮留空间，避免按当前页数据伸缩。末尾接 `...createAuditColumns()` 和操作列。
+- `ResizableTable` 默认按列宽固定布局，`max-content` 按各列像素宽度之和滚动。数字 `scroll.x` 是最小滚动宽度，列宽总和更大时按总和滚动。普通文字、`customRender` 及 `bodyCell` 返回的纯文字默认单行省略，悬停显示格式化或脱敏后的全文。已有 `ellipsis: true` 的文字列沿用 Ant Design 的提示。确实需要保留原始布局的列可指定 `ellipsis: false`。
 - 复合单元格里的纯文字 `div` 和独立的纯文字 `span` 也会单行省略，保留页面已有的 `title`。同一格中要并排放文本、图标或控件时，外层用 `flex min-w-0`，文字用 `min-w-0 truncate` 和 `:title`，控件用 `shrink-0`。操作列、开关和其他交互组件自行布局。
 - 同一字段的多个标签用 `TableCellTags`，传入已翻译的标签数组或键值对。用 `joinList` 连接纯文字列表。保留完整文字供悬浮提示和当前页导出，不在脚本里截短。缩略图用 `ListThumbnail`，在调用处指定尺寸，加载失败仍占同样的空间。`name` 只能传入有权限展示的名称，字段隐藏时使用通用预览文案。
 - 表格是 `<a-table :scroll="{ x: 'max-content' }" :row-selection row-key="id">`，分页用 `reactive({ current, pageSize, total })`。`ResizableTable` 默认在页码前显示当前筛选条件下的总数，普通页面无需配置 `showTotal`。独立分页器引用 `#/components/list-pagination.vue`，共用 `formatListTotal`。隐藏单页页码时仍显示总数，关闭分页的表格不显示总数。
@@ -105,17 +105,24 @@ export async function setPostStatusApi(ids: string[], status: number) {
 代码生成器生成的列表页（`tpl/frontend/index.vue.tpl`）同样按本节写：`BusinessDataView` 传 `resource="<资源码>"` 和回收站列表显示的列 `:fields`（与后端回收站资源的列一致），查询项带 `data-field`，「更多筛选」是 `completeListFilterFields('<资源码>', [创建时间区间])`，末尾调用 `useFieldAccess('<资源码>')`。搜索栏按查询方式生成控件：区间是 `HistoryRangePicker`（时间用 `setFilterDateRange`、日期用 `setFilterCalendarRange` 换算成起止参数）或最小值、最大值两个数字输入框，`IN`、`NOT IN` 是多选（绑定字典时是字典多选，否则可输入多个值），布尔是是、否下拉，绑定字典的单值是 `DictSelect`（各类型支持的查询方式见后端规范第 4 节）。资源码是 `<模块>:<表名>`，表名里的下划线换成连字符，后端的权限码、回收站资源、「更多筛选」目录和字段权限目录都用它（见[后端开发规范](backend.md)第 4 节「代码生成的模块」）。生成的列表页的行为测试是 `views/dev/gen/__tests__/generated-list-page.test.ts`，挂载由后端测试保持最新的 golden 页面（同目录的 `generated-list/`）。
 
 ```ts
+import { LIST_WIDTH } from '#/utils/list-column-width';
+
 const columns = computed(() => [
   {
     fixed: 'left' as const,
     dataIndex: 'name',
     ellipsis: true,
     title: $t('system.texts.postName'),
-    width: 220,
+    width: LIST_WIDTH.name,
   },
   { dataIndex: 'code', title: $t('system.texts.postCode'), width: 180 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('system.texts.sortOrder'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 200 },
 ]);
@@ -183,7 +190,7 @@ async function handleOk() {
 
 | 约定 | 测试 |
 | --- | --- |
-| 每个列定义写像素 `width`（50～360）；每个 `<a-table>` 有 `:scroll=` 或 `table-layout="fixed"` | `table-column-widths.test.ts` |
+| 每个列定义写像素 `width`（`LIST_WIDTH` 预设或 50～360 的数值）；每个 `<a-table>` 有 `:scroll=` 或 `table-layout="fixed"` | `table-column-widths.test.ts` |
 | 可修改的管理列表有审计四列（`...createAuditColumns()`）；末尾列顺序固定为 `status, sort, createdByName, createdAt, updatedByName, updatedAt`（操作列除外）；不显示 `createdBy`、`updatedBy`、`deletedAt`、`deletedBy`；有排序字段的表显示 sort 列 | `list-display-consistency.test.ts` |
 | 可编辑的二值状态列用 `<TableStatusSwitch>`；日志、只读、多状态列表不用 | `status-column-consistency.test.ts` |
 | 普通管理表同时有 `<TableBatchActions>` 和 `:row-selection`；只读表和需要逐条决策的页面不提供通用批量操作；单条删除后清空勾选 | `batch-operation-consistency.test.ts` |

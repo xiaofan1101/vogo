@@ -16,6 +16,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { saveStoredFileDownload } from '#/utils/stored-file-download';
 
 defineOptions({ name: 'TenantDataExport' });
@@ -49,10 +50,18 @@ let latestRequest = 0;
 
 const columns = computed(() => [
   { dataIndex: 'size', align: 'right' as const, title: $t('system.dataExport.size'), width: 120 },
-  { dataIndex: 'expiresAt', title: $t('system.dataExport.expiresAt'), width: 180 },
+  { dataIndex: 'expiresAt', title: $t('system.dataExport.expiresAt'), width: LIST_WIDTH.dateTime },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 110 },
-  { dataIndex: 'createdByName', title: $t('system.dataExport.submittedBy'), width: 140 },
-  { dataIndex: 'createdAt', title: $t('system.dataExport.submittedAt'), width: 180 },
+  {
+    dataIndex: 'createdByName',
+    title: $t('system.dataExport.submittedBy'),
+    width: LIST_WIDTH.actor,
+  },
+  {
+    dataIndex: 'createdAt',
+    title: $t('system.dataExport.submittedAt'),
+    width: LIST_WIDTH.dateTime,
+  },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 100 },
 ]);
 

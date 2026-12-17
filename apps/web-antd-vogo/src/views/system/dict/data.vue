@@ -30,6 +30,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import DictDataEdit from './data-edit.vue';
@@ -86,10 +87,15 @@ const columns = computed(() => [
     width: 160,
   },
   { dataIndex: 'value', ellipsis: true, title: $t('system.texts.dictionaryValue'), width: 160 },
-  { dataIndex: 'listClass', title: $t('system.texts.displayStyle'), width: 100 },
-  { dataIndex: 'isDefault', title: $t('system.texts.defaultStatus'), width: 100 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'listClass', title: $t('system.texts.displayStyle'), width: 110 },
+  { dataIndex: 'isDefault', title: $t('system.texts.defaultStatus'), width: 120 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('system.texts.sortOrder'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 140 },
 ]);

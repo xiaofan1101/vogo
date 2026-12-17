@@ -144,6 +144,8 @@ describe('table column resizing', () => {
       y: 300,
     });
     expect(scrollWithColumnWidths({ x: 1200 }, columns)).toEqual({ x: 1200 });
+    expect(scrollWithColumnWidths({ x: 480, y: 300 }, columns)).toEqual({ x: 570, y: 300 });
+    expect(scrollWithColumnWidths({ x: '100%' }, columns)).toEqual({ x: '100%' });
   });
 
   it('freezes every column at its displayed width on the first drag so the others do not jump', () => {

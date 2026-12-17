@@ -26,6 +26,7 @@ import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { setFilterDateRange } from '#/utils/list-filters';
 defineOptions({ name: 'NotificationDeliveries' });
 const { listExport, setListExport } = useListExport();
@@ -50,7 +51,7 @@ const pagination = reactive({
 const statuses: DeliveryStatus[] = ['queued', 'sending', 'sent', 'failed', 'unknown', 'cancelled'];
 const columns = computed(() => [
   { fixed: 'left' as const, title: t('subject'), dataIndex: 'title', key: 'title', width: 240 },
-  { title: t('recipient'), dataIndex: 'userName', key: 'userName', width: 140 },
+  { title: t('recipient'), dataIndex: 'userName', key: 'userName', width: 200 },
   { title: t('address'), dataIndex: 'receiverMasked', key: 'receiverMasked', width: 180 },
   { title: t('channel'), dataIndex: 'channel', key: 'channel', width: 110 },
   {
@@ -58,7 +59,7 @@ const columns = computed(() => [
     title: t('sentAt'),
     dataIndex: 'sentAt',
     key: 'sentAt',
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   {
     align: 'right' as const,
@@ -69,7 +70,12 @@ const columns = computed(() => [
   },
   { title: t('error'), dataIndex: 'error', key: 'error', width: 240 },
   { title: t('status'), key: 'status', width: 120 },
-  { customRender: renderDateTimeCell, title: t('createdAt'), dataIndex: 'createdAt', width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    title: t('createdAt'),
+    dataIndex: 'createdAt',
+    width: LIST_WIDTH.dateTime,
+  },
   { title: t('actions'), key: 'action', width: 100, fixed: 'right' as const },
 ]);
 const canBatch = computed(() => hasAccessByCodes(['notification:delivery:retry']));

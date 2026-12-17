@@ -133,7 +133,7 @@ const rules = computed(() => ({
 
 const quotaColumns = computed(() => [
   { dataIndex: 'labelKey', title: $t('tenant.list.quotaItem'), width: 140 },
-  { dataIndex: 'packageDefault', title: $t('tenant.list.packageDefault'), width: 120 },
+  { dataIndex: 'packageDefault', title: $t('tenant.list.packageDefault'), width: 130 },
   { key: 'custom', title: $t('tenant.list.useCustom'), width: 80 },
   { key: 'override', title: $t('tenant.list.override'), width: 140 },
   { key: 'effective', title: $t('tenant.list.effective'), width: 120 },

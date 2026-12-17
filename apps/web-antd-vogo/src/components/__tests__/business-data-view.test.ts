@@ -38,7 +38,10 @@ const Table = defineComponent({
     return () =>
       h(
         'div',
-        { class: 'records' },
+        {
+          class: 'records',
+          'data-widths': props.columns.map((c: { width: number }) => c.width).join(','),
+        },
         props.dataSource.map((record: { id: string }) =>
           h('div', [
             h('span', { class: 'record-id' }, record.id),
@@ -189,6 +192,23 @@ describe('business list layout', () => {
 });
 
 describe('business deleted-data view', () => {
+  it('reserves space for an order number and gives unknown recycle fields a draggable width', async () => {
+    granted.value = ['system:user:deleted:list'];
+    const wrapper = createView({
+      fields: [
+        { key: 'order_no', title: 'Order' },
+        { key: 'custom_label', title: 'Label' },
+      ],
+    });
+    await showDeleted(wrapper);
+    const widths = wrapper
+      .querySelector<HTMLElement>('.records')!
+      .dataset.widths!.split(',')
+      .map(Number);
+    expect(widths[0]).toBeGreaterThanOrEqual(320);
+    expect(widths[1]).toBeGreaterThan(0);
+  });
+
   it('places the title above search and opens a separate deleted view with a back button', async () => {
     granted.value = ['system:user:deleted:list'];
     const wrapper = createView();

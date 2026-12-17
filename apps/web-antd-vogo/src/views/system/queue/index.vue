@@ -20,6 +20,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { labelValue } from '#/utils/list-text';
 
 import { queueItemActions, queueStatusOptions } from '../operation-actions';
@@ -86,7 +87,7 @@ const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_DAY = 86_400;
 const columns = computed(() => [
-  { fixed: 'left' as const, dataIndex: 'id', title: 'ID', width: 170 },
+  { fixed: 'left' as const, dataIndex: 'id', title: 'ID', width: LIST_WIDTH.id },
   { dataIndex: 'subject', title: $t('operations.queue.subject'), width: 260 },
   {
     dataIndex: 'retryCount',
@@ -100,13 +101,13 @@ const columns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('operations.common.createdAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'updatedAt',
     title: $t('operations.common.updatedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);

@@ -36,6 +36,7 @@ import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberNotice' });
@@ -113,16 +114,21 @@ const columns = computed(() => [
     dataIndex: 'readCount',
     align: 'right' as const,
     title: $t('operations.member.readCount'),
-    width: 100,
+    width: 120,
   },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'publishedAt',
     title: $t('operations.member.publishedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('operations.common.sort'), width: 80 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('operations.common.sort'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 225 },
 ]);
@@ -160,18 +166,18 @@ const recipientColumns = computed(() => [
     title: $t('member.list.memberInfo'),
     width: 260,
   },
-  { dataIndex: 'isRead', title: $t('operations.member.readStatus'), width: 100 },
+  { dataIndex: 'isRead', title: $t('operations.member.readStatus'), width: 120 },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'readAt',
     title: $t('operations.member.readAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('operations.member.sentAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
 ]);
 

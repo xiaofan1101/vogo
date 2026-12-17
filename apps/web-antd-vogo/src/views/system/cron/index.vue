@@ -23,6 +23,7 @@ import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import { cronExecutionStatus } from './cron-status';
@@ -67,25 +68,30 @@ const columns = computed(() => [
     dataIndex: 'name',
     ellipsis: true,
     title: $t('system.texts.taskName'),
-    width: 220,
+    width: LIST_WIDTH.name,
   },
-  { dataIndex: 'groupName', ellipsis: true, title: $t('system.texts.taskGroup'), width: 120 },
+  { dataIndex: 'groupName', ellipsis: true, title: $t('system.texts.taskGroup'), width: 160 },
   {
     dataIndex: 'invokeTarget',
     title: $t('system.texts.invocationTarget'),
     ellipsis: true,
     width: 320,
   },
-  { dataIndex: 'cronExpression', title: $t('system.texts.cronExpression'), width: 140 },
+  { dataIndex: 'cronExpression', title: $t('system.texts.cronExpression'), width: 180 },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'nextTriggerAt',
     title: $t('system.texts.nextRunAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { key: 'lastRun', title: $t('system.texts.lastRun'), width: 220 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('system.texts.sortOrder'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 280 },
 ]);

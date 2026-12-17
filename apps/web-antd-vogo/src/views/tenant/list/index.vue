@@ -30,6 +30,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList } from '#/utils/list-text';
 
 import TenantDetail from '../detail/index.vue';
@@ -91,17 +92,22 @@ const columns = computed(() => [
     dataIndex: 'name',
     ellipsis: true,
     title: $t('tenant.list.name'),
-    width: 180,
+    width: LIST_WIDTH.tenantName,
   },
-  { dataIndex: 'id', ellipsis: true, title: $t('tenant.common.tenantId'), width: 160 },
-  { dataIndex: 'domain', ellipsis: true, title: $t('tenant.list.domain'), width: 200 },
-  { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 160 },
-  { dataIndex: 'contactName', title: $t('tenant.list.contactName'), width: 150 },
-  { dataIndex: 'expireAt', title: $t('tenant.list.expireAt'), width: 160 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('tenant.common.sort'), width: 80 },
+  { dataIndex: 'id', ellipsis: true, title: $t('tenant.common.tenantId'), width: LIST_WIDTH.id },
+  { dataIndex: 'domain', ellipsis: true, title: $t('tenant.list.domain'), width: 240 },
+  { dataIndex: 'packageName', title: $t('tenant.common.package'), width: LIST_WIDTH.packageName },
+  { dataIndex: 'contactName', title: $t('tenant.list.contactName'), width: LIST_WIDTH.personName },
+  { dataIndex: 'expireAt', title: $t('tenant.list.expireAt'), width: LIST_WIDTH.dateTime },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('tenant.common.sort'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 330 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 360 },
 ]);
 
 /**
@@ -561,7 +567,7 @@ useFieldAccess('tenant');
         </template>
 
         <!-- Actions -->
-        <template v-if="column.key === 'action'">
+        <div v-if="column.key === 'action'" class="tenant-row-actions">
           <a-button size="small" type="link" @click="handleDetail(record)">
             {{ $t('tenant.list.detail') }}
           </a-button>
@@ -645,7 +651,7 @@ useFieldAccess('tenant');
           >
             {{ $t('tenant.list.resetAdminPassword') }}
           </a-button>
-        </template>
+        </div>
       </template>
     </a-table>
 
@@ -666,3 +672,10 @@ useFieldAccess('tenant');
     <TenantRenew v-model:open="renewOpen" :tenant="renewTenant" @success="refresh" />
   </BusinessDataView>
 </template>
+
+<style scoped>
+/* 普通租户的六个常用操作排在一行，维护期间增加的操作按可用空间换行。 */
+.tenant-row-actions :deep(.ant-btn-link) {
+  padding-inline: 4px;
+}
+</style>

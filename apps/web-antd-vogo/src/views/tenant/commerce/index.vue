@@ -38,6 +38,7 @@ import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { isWebUrl } from '#/utils/web-url';
 
 import { hasContractAttachment, useCommerceBatch } from './use-commerce-batch';
@@ -180,26 +181,26 @@ const orderColumns = computed(() => [
     fixed: 'left' as const,
     dataIndex: 'orderNo',
     title: $t('tenant.commerce.orderNo'),
-    width: 190,
+    width: LIST_WIDTH.orderNo,
   },
   { dataIndex: 'orderType', title: $t('tenant.commerce.orderType'), width: 120 },
-  { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: 160 },
-  { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 120 },
+  { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: LIST_WIDTH.tenantName },
+  { dataIndex: 'packageName', title: $t('tenant.common.package'), width: LIST_WIDTH.packageName },
   {
     dataIndex: 'amountCents',
     align: 'right' as const,
     title: $t('tenant.commerce.amount'),
     width: 110,
   },
-  { align: 'right' as const, dataIndex: 'months', title: $t('tenant.common.month'), width: 80 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
+  { align: 'right' as const, dataIndex: 'months', title: $t('tenant.common.month'), width: 90 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('tenant.common.createdAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 220 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 240 },
 ]);
 
 const invoiceColumns = computed(() => [
@@ -208,26 +209,26 @@ const invoiceColumns = computed(() => [
     dataIndex: 'tenantName',
     ellipsis: true,
     title: $t('tenant.common.tenant'),
-    width: 150,
+    width: LIST_WIDTH.tenantName,
   },
-  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
-  { dataIndex: 'title', ellipsis: true, title: $t('tenant.commerce.invoiceTitle'), width: 180 },
-  { dataIndex: 'invoiceNo', title: $t('tenant.commerce.invoiceNo'), width: 150 },
+  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: LIST_WIDTH.orderNo },
+  { dataIndex: 'title', ellipsis: true, title: $t('tenant.commerce.invoiceTitle'), width: 240 },
+  { dataIndex: 'invoiceNo', title: $t('tenant.commerce.invoiceNo'), width: LIST_WIDTH.invoiceNo },
   {
     dataIndex: 'amountCents',
     align: 'right' as const,
     title: $t('tenant.commerce.amount'),
     width: 110,
   },
-  { dataIndex: 'fileUrl', title: $t('tenant.commerce.electronicFile'), width: 100 },
+  { dataIndex: 'fileUrl', title: $t('tenant.commerce.electronicFile'), width: 130 },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'issuedAt',
     title: $t('tenant.commerce.invoiceIssuedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 170 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 200 },
 ]);
 
 const contractColumns = computed(() => [
@@ -236,25 +237,30 @@ const contractColumns = computed(() => [
     dataIndex: 'tenantName',
     ellipsis: true,
     title: $t('tenant.common.tenant'),
-    width: 150,
+    width: LIST_WIDTH.tenantName,
   },
-  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
-  { dataIndex: 'name', ellipsis: true, title: $t('tenant.commerce.contractName'), width: 220 },
-  { dataIndex: 'attachmentUrl', title: $t('tenant.commerce.attachment'), width: 100 },
+  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: LIST_WIDTH.orderNo },
+  {
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('tenant.commerce.contractName'),
+    width: LIST_WIDTH.name,
+  },
+  { dataIndex: 'attachmentUrl', title: $t('tenant.commerce.attachment'), width: 120 },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'reviewedAt',
     title: $t('tenant.commerce.reviewedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'archivedAt',
     title: $t('tenant.commerce.archivedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 230 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 250 },
 ]);
 
 const paymentColumns = computed(() => [
@@ -262,13 +268,13 @@ const paymentColumns = computed(() => [
     fixed: 'left' as const,
     dataIndex: 'orderNo',
     title: $t('tenant.commerce.orderNo'),
-    width: 190,
+    width: LIST_WIDTH.orderNo,
   },
   { dataIndex: 'provider', title: $t('tenant.commerce.channel'), width: 120 },
   {
     dataIndex: 'providerTradeNo',
     title: $t('tenant.commerce.channelTransaction'),
-    width: 220,
+    width: 300,
   },
   {
     dataIndex: 'amountCents',
@@ -280,12 +286,20 @@ const paymentColumns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'paidAt',
     title: $t('tenant.commerce.paidAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'confirmedByName', title: $t('tenant.commerce.confirmedBy'), width: 120 },
-  { dataIndex: 'confirmedAt', title: $t('tenant.commerce.confirmedAt'), width: 180 },
+  {
+    dataIndex: 'confirmedByName',
+    title: $t('tenant.commerce.confirmedBy'),
+    width: LIST_WIDTH.actor,
+  },
+  {
+    dataIndex: 'confirmedAt',
+    title: $t('tenant.commerce.confirmedAt'),
+    width: LIST_WIDTH.dateTime,
+  },
   { dataIndex: 'remark', title: $t('tenant.common.remark'), width: 220 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
 ]);
 
 const refundColumns = computed(() => [
@@ -293,22 +307,22 @@ const refundColumns = computed(() => [
     fixed: 'left' as const,
     dataIndex: 'orderNo',
     title: $t('tenant.commerce.orderNo'),
-    width: 190,
+    width: LIST_WIDTH.orderNo,
   },
   {
     dataIndex: 'amountCents',
     align: 'right' as const,
     title: $t('tenant.commerce.refundAmount'),
-    width: 120,
+    width: 140,
   },
   { dataIndex: 'reason', title: $t('tenant.commerce.reason'), width: 260 },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'refundedAt',
     title: $t('tenant.commerce.refundedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 100 },
 ]);
 

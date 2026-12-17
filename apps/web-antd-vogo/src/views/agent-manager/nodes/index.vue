@@ -27,6 +27,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'AgentNodes' });
 
@@ -81,19 +82,31 @@ const columns = computed(() => [
   },
   { dataIndex: 'runtime', title: $t('agent-manager.nodes.runtime'), width: 210 },
   { dataIndex: 'labels', title: $t('agent-manager.nodes.labels'), width: 260 },
-  { dataIndex: 'slots', title: $t('agent-manager.nodes.slots'), width: 130 },
-  { dataIndex: 'configRevision', title: $t('agent-manager.configuration.revision'), width: 120 },
-  { dataIndex: 'connection', title: $t('agent-manager.nodes.connection'), width: 150 },
-  { dataIndex: 'lastSeenAt', title: $t('agent-manager.nodes.lastSeen'), width: 190 },
+  { dataIndex: 'slots', title: $t('agent-manager.nodes.slots'), width: 180 },
+  { dataIndex: 'configRevision', title: $t('agent-manager.configuration.revision'), width: 190 },
+  { dataIndex: 'connection', title: $t('agent-manager.nodes.connection'), width: 200 },
+  {
+    dataIndex: 'lastSeenAt',
+    title: $t('agent-manager.nodes.lastSeen'),
+    width: LIST_WIDTH.dateTime,
+  },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 210 },
 ]);
 const channelColumns = computed(() => [
   { dataIndex: 'channel', title: $t('agent-manager.nodes.channel'), width: 130 },
-  { dataIndex: 'connected', title: $t('agent-manager.nodes.channelStatus'), width: 120 },
-  { dataIndex: 'connectedAt', title: $t('agent-manager.nodes.connectedAt'), width: 190 },
-  { dataIndex: 'lastSeenAt', title: $t('agent-manager.nodes.channelLastSeen'), width: 190 },
+  { dataIndex: 'connected', title: $t('agent-manager.nodes.channelStatus'), width: 150 },
+  {
+    dataIndex: 'connectedAt',
+    title: $t('agent-manager.nodes.connectedAt'),
+    width: LIST_WIDTH.dateTime,
+  },
+  {
+    dataIndex: 'lastSeenAt',
+    title: $t('agent-manager.nodes.channelLastSeen'),
+    width: LIST_WIDTH.dateTime,
+  },
   { dataIndex: 'remoteAddress', title: $t('agent-manager.nodes.remoteAddress'), width: 220 },
 ]);
 const {

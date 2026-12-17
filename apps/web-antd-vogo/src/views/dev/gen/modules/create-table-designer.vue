@@ -135,7 +135,7 @@ const tableColumns = computed(() => [
     align: 'center' as const,
     dataIndex: 'isPrimary',
     title: $t('dev.texts.primaryKey'),
-    width: 70,
+    width: 100,
   },
   { align: 'center' as const, dataIndex: 'nullable', title: $t('dev.texts.nullable'), width: 70 },
   { dataIndex: 'defaultValue', title: $t('dev.texts.defaultValue'), width: 200 },

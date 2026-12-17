@@ -97,7 +97,7 @@ async function openShardResult(shardId: string) {
 
 const attemptColumns = computed(() => [
   { dataIndex: 'attemptNo', title: '#', width: 65 },
-  { dataIndex: 'agentId', title: 'Agent', width: 180 },
+  { dataIndex: 'agentId', title: 'Agent', width: 220 },
   { dataIndex: 'durationMs', title: $t('task-center.executions.duration'), width: 110 },
   { dataIndex: 'error', title: $t('task-center.executions.error'), width: 280 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
@@ -371,7 +371,7 @@ onUnmounted(() => {
               {
                 dataIndex: 'currentAttempt',
                 title: $t('task-center.executions.attempt'),
-                width: 100,
+                width: 130,
               },
               { key: 'attempts', title: $t('task-center.executions.attempts'), width: 130 },
               {
@@ -380,7 +380,7 @@ onUnmounted(() => {
                 title: $t('task-center.executions.error'),
                 width: 260,
               },
-              { key: 'shardResult', title: $t('task-center.executions.shardResult'), width: 110 },
+              { key: 'shardResult', title: $t('task-center.executions.shardResult'), width: 130 },
               { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
             ]"
             :data-source="detail.shards"

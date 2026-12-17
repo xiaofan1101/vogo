@@ -18,6 +18,7 @@ import { useTableExportSelection } from '#/composables/use-table-batch-selection
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'ConfigCenterInstances' });
 const loading = ref(false);
@@ -39,18 +40,22 @@ const instanceColumns = computed(() => [
     title: $t('config-center.common.application'),
     width: 150,
   },
-  { dataIndex: 'environmentCode', title: $t('config-center.common.environment'), width: 80 },
-  { dataIndex: 'clusterName', title: $t('config-center.common.cluster'), width: 110 },
+  {
+    dataIndex: 'environmentCode',
+    title: $t('config-center.common.environment'),
+    width: LIST_WIDTH.environment,
+  },
+  { dataIndex: 'clusterName', title: $t('config-center.common.cluster'), width: 140 },
   { dataIndex: 'dataCenter', title: $t('config-center.common.dataCenter'), width: 130 },
   { dataIndex: 'namespaceName', title: $t('config-center.common.namespace'), width: 150 },
-  { dataIndex: 'clientIp', title: $t('config-center.common.clientIp'), width: 140 },
+  { dataIndex: 'clientIp', title: $t('config-center.common.clientIp'), width: 180 },
   { dataIndex: 'labels', title: $t('config-center.common.labels'), width: 240 },
   { dataIndex: 'releaseKey', ellipsis: true, title: 'Release Key', width: 210 },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'lastSeenAt',
     title: $t('config-center.instances.lastHeartbeat'),
-    width: 175,
+    width: LIST_WIDTH.dateTime,
   },
 ]);
 async function loadInstances() {

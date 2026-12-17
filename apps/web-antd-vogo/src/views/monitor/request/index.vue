@@ -11,6 +11,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'MonitorRequest' });
 
@@ -25,12 +26,12 @@ const trendColumns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'at',
     title: $t('operations.common.time'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount'), width: 120 },
   { dataIndex: 'errorCount', title: $t('operations.monitor.errorCount'), width: 120 },
   { dataIndex: 'errorRate', title: $t('operations.monitor.errorRate'), width: 110 },
-  { dataIndex: 'averageMs', title: $t('operations.monitor.average'), width: 120 },
+  { dataIndex: 'averageMs', title: $t('operations.monitor.average'), width: 130 },
   { dataIndex: 'p95Ms', title: $t('operations.monitor.p95'), width: 120 },
 ]);
 const moduleColumns = computed(() => [
@@ -45,8 +46,8 @@ const slowColumns = computed(() => [
   { dataIndex: 'route', title: $t('operations.monitor.route'), width: 300 },
   { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount'), width: 120 },
   { dataIndex: 'slowCount', title: $t('operations.monitor.slowCount'), width: 110 },
-  { dataIndex: 'averageMs', title: $t('operations.monitor.average'), width: 120 },
-  { dataIndex: 'maximumMs', title: $t('operations.monitor.maximum'), width: 120 },
+  { dataIndex: 'averageMs', title: $t('operations.monitor.average'), width: 130 },
+  { dataIndex: 'maximumMs', title: $t('operations.monitor.maximum'), width: 140 },
   { dataIndex: 'p95Ms', title: $t('operations.monitor.p95'), width: 120 },
 ]);
 

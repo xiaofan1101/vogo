@@ -25,6 +25,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import PackageEdit from './edit.vue';
 
@@ -55,20 +56,20 @@ const columns = computed(() => [
     dataIndex: 'name',
     ellipsis: true,
     title: $t('tenant.package.name'),
-    width: 220,
+    width: LIST_WIDTH.name,
   },
   { dataIndex: 'code', ellipsis: true, title: $t('tenant.package.code'), width: 180 },
   {
     dataIndex: 'maxUsers',
     align: 'right' as const,
     title: $t('tenant.package.maxUsers'),
-    width: 110,
+    width: 130,
   },
   {
     dataIndex: 'maxStorage',
     align: 'right' as const,
     title: $t('tenant.package.maxStorage'),
-    width: 120,
+    width: 150,
   },
   {
     dataIndex: 'monthlyPriceCents',
@@ -76,15 +77,20 @@ const columns = computed(() => [
     title: $t('tenant.package.monthlyPrice'),
     width: 110,
   },
-  { dataIndex: 'allowCustomBrand', title: $t('tenant.package.customBrand'), width: 120 },
+  { dataIndex: 'allowCustomBrand', title: $t('tenant.package.customBrand'), width: 140 },
   {
     dataIndex: 'tenantCount',
     align: 'right' as const,
     title: $t('tenant.package.tenantCount'),
-    width: 110,
+    width: 120,
   },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('tenant.common.sort'), width: 80 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('tenant.common.sort'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 150 },
 ]);

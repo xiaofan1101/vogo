@@ -11,6 +11,7 @@ import {
   retryTenantProvisionApi,
 } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { finishedProvisions, isCreating, PROVISION_POLL_INTERVAL } from './provisioning';
 
@@ -31,11 +32,16 @@ let pollTimer: ReturnType<typeof setTimeout> | undefined;
 let unmounted = false;
 
 const columns = computed(() => [
-  { dataIndex: 'id', ellipsis: true, title: $t('tenant.common.tenantId'), width: 160 },
-  { dataIndex: 'name', ellipsis: true, title: $t('tenant.list.name'), width: 180 },
+  { dataIndex: 'id', ellipsis: true, title: $t('tenant.common.tenantId'), width: LIST_WIDTH.id },
+  {
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('tenant.list.name'),
+    width: LIST_WIDTH.tenantName,
+  },
   { dataIndex: 'state', title: $t('tenant.list.provisionState'), width: 120 },
   { dataIndex: 'error', ellipsis: true, title: $t('tenant.list.provisionError'), width: 320 },
-  { key: 'action', title: $t('tenant.common.actions'), width: 180 },
+  { key: 'action', title: $t('tenant.common.actions'), width: 200 },
 ]);
 
 function stopPolling() {

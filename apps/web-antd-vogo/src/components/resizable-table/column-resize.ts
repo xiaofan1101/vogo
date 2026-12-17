@@ -67,7 +67,7 @@ export function withResizableColumns<T extends ResizableTableColumn>(
 /**
  * 页面没设横向滚动宽度时，按各列宽之和滚动：表格至少占满容器，列拖宽到放不下时才出现横向滚动。
  * 默认文字单行省略，max-content 会按全文撑开列，所以同样使用各列宽之和。
- * 页面设了具体宽度的照用；有列不是像素宽度时算不出总宽，也不改。
+ * 数字滚动宽度是下限，不能挤压新加或拖宽的列。非像素的宽度沿用页面配置。
  */
 export function scrollWithColumnWidths<
   S extends undefined | { scrollToFirstRowOnChange?: boolean; x?: unknown; y?: unknown },
@@ -75,11 +75,16 @@ export function scrollWithColumnWidths<
   scroll: S,
   columns: readonly ResizableTableColumn[] | undefined,
 ): (NonNullable<S> & { x: number }) | S {
-  if (!columns?.length || (scroll?.x !== undefined && scroll.x !== 'max-content')) return scroll;
+  const requested = scroll?.x;
+  if (
+    !columns?.length ||
+    (requested !== undefined && requested !== 'max-content' && typeof requested !== 'number')
+  )
+    return scroll;
   const widths = leafColumns(columns).map((column) => column.width);
   if (!widths.every((width): width is number => typeof width === 'number')) return scroll;
-  const x = widths.reduce((sum, width) => sum + width, 0);
-  return { ...scroll, x };
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  return { ...scroll, x: typeof requested === 'number' ? Math.max(requested, total) : total };
 }
 
 /**

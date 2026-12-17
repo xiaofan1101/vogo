@@ -13,6 +13,7 @@ import {
   getMemberRestoreListApi,
 } from '#/api/platform/backup';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'TenantMemberRestoreModal' });
 
@@ -44,13 +45,21 @@ const taskColumns = computed(() => [
   { key: 'scope', title: $t('tenant.backup.memberRestore.scope'), width: 180 },
   { key: 'progress', title: $t('tenant.backup.memberRestore.progress'), width: 220 },
   { key: 'status', title: $t('tenant.common.status'), width: 160 },
-  { dataIndex: 'createdByName', title: $t('tenant.backup.memberRestore.createdBy'), width: 110 },
-  { key: 'createdAt', title: $t('tenant.backup.submittedAt'), width: 170 },
+  {
+    dataIndex: 'createdByName',
+    title: $t('tenant.backup.memberRestore.createdBy'),
+    width: LIST_WIDTH.actor,
+  },
+  { key: 'createdAt', title: $t('tenant.backup.submittedAt'), width: LIST_WIDTH.dateTime },
   { key: 'action', title: $t('tenant.common.actions'), width: 100 },
 ]);
 
 const skipColumns = computed(() => [
-  { dataIndex: 'memberId', title: $t('tenant.backup.memberRestore.memberId'), width: 190 },
+  {
+    dataIndex: 'memberId',
+    title: $t('tenant.backup.memberRestore.memberId'),
+    width: LIST_WIDTH.id,
+  },
   { key: 'column', title: $t('tenant.backup.memberRestore.column'), width: 110 },
   { dataIndex: 'reason', title: $t('tenant.backup.memberRestore.reason'), width: 360 },
 ]);

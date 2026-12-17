@@ -46,6 +46,7 @@ import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { downloadCsv } from '#/utils/csv';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 import { joinList } from '#/utils/list-text';
 
@@ -165,26 +166,36 @@ const columns = computed(() => [
     dataIndex: 'username',
     ellipsis: true,
     title: $t('system.texts.username'),
-    width: 120,
+    width: LIST_WIDTH.usernameWithBadge,
   },
-  { dataIndex: 'realName', ellipsis: true, title: $t('system.texts.name'), width: 120 },
+  {
+    dataIndex: 'realName',
+    ellipsis: true,
+    title: $t('system.texts.name'),
+    width: LIST_WIDTH.personName,
+  },
   {
     dataIndex: 'deptName',
     ellipsis: true,
     title: $t('identity.employees.accountDepartment'),
-    width: 120,
+    width: LIST_WIDTH.deptName,
   },
-  { key: 'roleNames', title: $t('system.texts.role'), width: 200 },
-  { key: 'postNames', title: $t('system.texts.post'), width: 140 },
-  { dataIndex: 'email', ellipsis: true, title: $t('system.texts.email'), width: 180 },
-  { key: 'lastLoginAt', title: $t('system.texts.lastLoginAt'), width: 170 },
-  { dataIndex: 'phone', title: $t('system.texts.mobileNumber'), width: 140 },
+  { key: 'roleNames', title: $t('system.texts.role'), width: LIST_WIDTH.roles },
+  { key: 'postNames', title: $t('system.texts.post'), width: LIST_WIDTH.postName },
+  { dataIndex: 'email', ellipsis: true, title: $t('system.texts.email'), width: LIST_WIDTH.email },
+  { key: 'lastLoginAt', title: $t('system.texts.lastLoginAt'), width: LIST_WIDTH.dateTime },
+  { dataIndex: 'phone', title: $t('system.texts.mobileNumber'), width: LIST_WIDTH.phone },
   { dataIndex: 'lockedUntil', title: $t('system.texts.accountLock'), width: 180 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.accountValidity'), width: 220 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('system.texts.sortOrder'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 190 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 200 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -690,22 +701,32 @@ function moreActions(record: UserApi.Item) {
         <template v-if="column.dataIndex === 'username'">
           <div class="flex min-w-0 items-center gap-2">
             <span class="min-w-0 truncate" :title="record.username">{{ record.username }}</span>
-            <a-tag v-if="record.isPlatformSuperAdmin" class="shrink-0" color="red">
-              {{ $t('system.texts.platformSuperAdministrator') }}
-            </a-tag>
-            <a-tooltip
-              v-if="record.restoreRenamedFrom"
-              :title="
-                $t('system.user.restoreRename.tooltip', {
-                  at: formatDateTime(record.restoreRenamedAt),
-                  from: record.restoreRenamedFrom,
-                })
-              "
+            <span
+              v-if="record.isPlatformSuperAdmin || record.restoreRenamedFrom"
+              class="flex max-w-[70%] shrink-0 gap-1"
             >
-              <a-tag class="shrink-0" color="orange" data-restore-renamed>
-                {{ $t('system.user.restoreRename.tag') }}
+              <a-tag
+                v-if="record.isPlatformSuperAdmin"
+                class="!me-0 min-w-0 truncate"
+                color="red"
+                :title="$t('system.texts.platformSuperAdministrator')"
+              >
+                {{ $t('system.texts.platformSuperAdministrator') }}
               </a-tag>
-            </a-tooltip>
+              <a-tooltip
+                v-if="record.restoreRenamedFrom"
+                :title="
+                  $t('system.user.restoreRename.tooltip', {
+                    at: formatDateTime(record.restoreRenamedAt),
+                    from: record.restoreRenamedFrom,
+                  })
+                "
+              >
+                <a-tag class="!me-0 min-w-0 truncate" color="orange" data-restore-renamed>
+                  {{ $t('system.user.restoreRename.tag') }}
+                </a-tag>
+              </a-tooltip>
+            </span>
           </div>
         </template>
         <template v-if="column.dataIndex === 'lockedUntil'">

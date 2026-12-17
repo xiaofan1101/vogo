@@ -41,6 +41,7 @@ import { useDictOptions } from '#/composables/use-dict-options';
 import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import DepartmentEmployees from '../dept/employees.vue';
 import FederationFields from './federation-fields.vue';
@@ -103,45 +104,59 @@ const testOpen = ref(false);
 const testUser = ref('');
 const testPassword = ref('');
 let timer: ReturnType<typeof setTimeout> | undefined;
-const columns = computed(() =>
-  ['name', 'kind', 'status', 'boundUsers', 'lastSyncAt', 'lastError', 'action'].map((key) => ({
-    key,
-    dataIndex: key,
-    title: t(key),
-    width: 180,
-    ...(key === 'action' ? { width: 180, fixed: 'right' as const } : {}),
-    ...(key === 'lastSyncAt' ? { customRender: renderDateTimeCell } : {}),
-  })),
-);
-const accountColumns = computed(() =>
-  (isDataOnly.value
-    ? ['username', 'displayName', 'email', 'phone', 'departmentIds', 'status', 'verifiedAt']
-    : ['username', 'displayName', 'externalId', 'userId', 'status', 'reason', 'action']
-  ).map((key) => ({
-    key,
-    dataIndex: key,
-    title: t(key),
-    width: 180,
-    ...(key === 'verifiedAt' ? { customRender: renderDateTimeCell } : {}),
-  })),
-);
-const runColumns = computed(() =>
-  ['mode', 'status', 'summary', 'errorMessage', 'createdAt', 'finishedAt', 'action'].map((key) => ({
-    key,
-    dataIndex: key,
-    title: t(key),
-    width: 180,
-    ...(['createdAt', 'finishedAt'].includes(key) ? { customRender: renderDateTimeCell } : {}),
-  })),
-);
-const itemColumns = computed(() =>
-  ['objectType', 'name', 'externalId', 'action', 'reason'].map((key) => ({
-    key,
-    dataIndex: key,
-    title: t(key),
-    width: 180,
-  })),
-);
+
+function identityField(key: string, width: number) {
+  return { key, dataIndex: key, title: t(key), width };
+}
+
+function identityTime(key: string) {
+  return { ...identityField(key, LIST_WIDTH.dateTime), customRender: renderDateTimeCell };
+}
+
+const columns = computed(() => [
+  identityField('name', LIST_WIDTH.name),
+  identityField('kind', 140),
+  identityField('status', LIST_WIDTH.status),
+  identityField('boundUsers', 130),
+  identityTime('lastSyncAt'),
+  identityField('lastError', 300),
+  { ...identityField('action', 180), fixed: 'right' as const },
+]);
+const accountColumns = computed(() => [
+  identityField('username', LIST_WIDTH.username),
+  identityField('displayName', LIST_WIDTH.personName),
+  ...(isDataOnly.value
+    ? [
+        identityField('email', LIST_WIDTH.email),
+        identityField('phone', LIST_WIDTH.phone),
+        identityField('departmentIds', 240),
+        identityField('status', 130),
+        identityTime('verifiedAt'),
+      ]
+    : [
+        identityField('externalId', 240),
+        identityField('userId', LIST_WIDTH.id),
+        identityField('status', 130),
+        identityField('reason', 260),
+        identityField('action', 180),
+      ]),
+]);
+const runColumns = computed(() => [
+  identityField('mode', 120),
+  identityField('status', 130),
+  identityField('summary', 260),
+  identityField('errorMessage', 300),
+  identityTime('createdAt'),
+  identityTime('finishedAt'),
+  identityField('action', 130),
+]);
+const itemColumns = computed(() => [
+  identityField('objectType', 130),
+  identityField('name', LIST_WIDTH.name),
+  identityField('externalId', 240),
+  identityField('action', 120),
+  identityField('reason', 260),
+]);
 const roleOptions = computed(() =>
   roles.value
     .filter((r) => !r.isBuiltin && r.status === 1)

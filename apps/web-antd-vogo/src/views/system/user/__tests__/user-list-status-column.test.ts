@@ -78,6 +78,28 @@ afterEach(() => {
 });
 
 describe('user list columns', () => {
+  it('reserves room for a login and the platform badge in the same fixed column', async () => {
+    mocks.get.mockImplementation(async (url: string) =>
+      url === '/admin/user/list'
+        ? {
+            items: [{ id: '1', isPlatformSuperAdmin: true, status: 1, username: 'admin' }],
+            total: 1,
+          }
+        : [],
+    );
+    await mountPage();
+
+    const cell = cellUnder('system.texts.username') as HTMLTableCellElement;
+    expect(cell.querySelector('[title="admin"]')?.textContent).toBe('admin');
+    expect(cell.querySelector('.ant-tag')?.textContent).toBe(
+      'system.texts.platformSuperAdministrator',
+    );
+    const column = cell.closest('table')!.querySelectorAll('colgroup col')[
+      cell.cellIndex
+    ] as HTMLElement;
+    expect(Number.parseFloat(column.style.width)).toBeGreaterThanOrEqual(220);
+  });
+
   it('shows every assigned post and role on hover without shortening the underlying text', async () => {
     const postNames = ['平台测试-运维工程师', '开发工程师'];
     const roleNames = ['平台测试-本部门及下级', '平台测试-运营负责人'];

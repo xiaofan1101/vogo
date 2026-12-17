@@ -107,7 +107,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		"isSort":       false,
 		"isExport":     true,
 		"queryWhere":   consts.WhereModeLikeAll,
-		"width":        150,
 		"formGridSpan": 1,
 	}
 
@@ -126,7 +125,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isSort"] = true
 		m["isQuery"] = false
 		m["isExport"] = true
-		m["width"] = 80
 		m["formGridSpan"] = 1
 
 	// 规则2: 租户ID
@@ -137,7 +135,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isQuery"] = false
 		m["isSort"] = false
 		m["isExport"] = false
-		m["width"] = 100
 
 	// 规则3: 创建时间。列表按创建时间区间查询一律走「更多筛选」的 createdFrom/createdTo（生成的接口总带这两个参数），
 	// 不进搜索栏。
@@ -148,7 +145,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isQuery"] = false
 		m["queryWhere"] = consts.WhereModeBetween
 		m["isExport"] = true
-		m["width"] = 180
 
 	// 规则4: 更新时间
 	case name == "updated_at":
@@ -157,7 +153,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isList"] = false
 		m["isQuery"] = false
 		m["isExport"] = false
-		m["width"] = 180
 
 	// 规则5: 删除时间
 	case name == "deleted_at":
@@ -166,7 +161,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isList"] = false
 		m["isQuery"] = false
 		m["isExport"] = false
-		m["width"] = 180
 
 	// 规则6: 操作人字段
 	case name == "created_by" || name == "updated_by" || name == "deleted_by":
@@ -175,7 +169,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isList"] = false
 		m["isQuery"] = false
 		m["isExport"] = false
-		m["width"] = 100
 
 	// 规则7: 排序字段
 	case name == "sort":
@@ -184,7 +177,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isList"] = true
 		m["isSort"] = true
 		m["isExport"] = true
-		m["width"] = 100
 
 	// 规则8: 备注字段
 	case name == "remark":
@@ -193,7 +185,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isList"] = false
 		m["isExport"] = false
 		m["formGridSpan"] = 2
-		m["width"] = 300
 
 	// 规则9: 状态字段（整数类型）
 	case strings.Contains(nameLower, "status") && isIntType(col.GoType):
@@ -204,7 +195,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isQuery"] = true
 		m["queryWhere"] = consts.WhereModeEq
 		m["isExport"] = true
-		m["width"] = 100
 
 	// 规则10: 图片字段
 	case containsAny(nameLower, "image", "avatar", "logo"):
@@ -212,7 +202,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isEdit"] = true
 		m["isList"] = true
 		m["isExport"] = true
-		m["width"] = 100
 
 	// 规则11: 文件字段
 	case containsAny(nameLower, "file", "attach"):
@@ -220,7 +209,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isEdit"] = true
 		m["isList"] = false
 		m["isExport"] = false
-		m["width"] = 100
 
 	// 规则12: 内容字段
 	case containsAny(nameLower, "content", "body"):
@@ -229,7 +217,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isList"] = false
 		m["isExport"] = false
 		m["formGridSpan"] = 2
-		m["width"] = 300
 
 	// 规则13: 父级ID字段
 	case containsAny(nameLower, "pid", "parent_id"):
@@ -249,7 +236,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isEdit"] = true
 		m["isList"] = true
 		m["isExport"] = true
-		m["width"] = 80
 
 	// 规则15: 时间类型
 	case col.GoType == "*gtime.Time":
@@ -259,7 +245,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isQuery"] = false
 		m["queryWhere"] = consts.WhereModeBetween
 		m["isExport"] = true
-		m["width"] = 180
 
 	// 规则16: 数字类型
 	case col.GoType == "int64" || col.GoType == "int" || col.GoType == "float64":
@@ -267,7 +252,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isEdit"] = true
 		m["isList"] = true
 		m["isExport"] = true
-		m["width"] = 100
 
 	// 规则17: 长文本字符串
 	case col.GoType == "string" && col.Length > 500:
@@ -276,7 +260,6 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isList"] = false
 		m["isExport"] = false
 		m["formGridSpan"] = 2
-		m["width"] = 300
 
 	// 规则18: 默认（短字符串）
 	default:
@@ -286,12 +269,15 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isQuery"] = true
 		m["queryWhere"] = consts.WhereModeLikeAll
 		m["isExport"] = true
-		m["width"] = 150
 	}
 
 	// 上面的规则按列名选查询方式，没有看类型（例如数字列也落到默认的「包含」）：查询方式不适用于这一列的类型时改用
 	// 这类列的默认方式，不能查询的列（JSON 等）不勾选查询；保存和生成时按同一张表校验（validateGenQueryModes）。
-	typed := generator.GenColumn{GoType: col.GoType, DataType: col.Type}
+	typed := generator.GenColumn{
+		Name: name, GoType: col.GoType, DataType: col.Type,
+		IsPrimary: col.IsPrimary, FormMode: m["formMode"].(string),
+	}
+	m["width"] = generator.ListColumnWidth(typed)
 	if !generator.QueryModeSupported(typed, m["queryWhere"].(string)) {
 		m["queryWhere"] = generator.DefaultQueryMode(typed)
 		if m["queryWhere"] == "" {

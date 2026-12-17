@@ -28,6 +28,7 @@ import {
   completeListFilterFields,
   matchesCompleteListFilters,
 } from '#/utils/complete-list-filter-fields';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberMenu' });
@@ -57,13 +58,18 @@ const columns = computed(() => [
     dataIndex: 'name',
     ellipsis: true,
     title: $t('operations.member.menuName'),
-    width: 220,
+    width: LIST_WIDTH.name,
   },
   { dataIndex: 'path', ellipsis: true, title: $t('operations.member.path'), width: 220 },
-  { dataIndex: 'menuType', title: $t('operations.member.menuType'), width: 100 },
-  { dataIndex: 'external', title: $t('operations.member.external'), width: 100 },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('operations.common.sort'), width: 80 },
+  { dataIndex: 'menuType', title: $t('operations.member.menuType'), width: 110 },
+  { dataIndex: 'external', title: $t('operations.member.external'), width: 120 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('operations.common.sort'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);

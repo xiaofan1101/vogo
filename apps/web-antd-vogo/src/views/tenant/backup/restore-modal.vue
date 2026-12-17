@@ -9,6 +9,7 @@ import { message } from 'ant-design-vue';
 
 import { getTenantRestoreListApi, restoreTenantBackupApi } from '#/api/platform/backup';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList } from '#/utils/list-text';
 
 import {
@@ -38,8 +39,12 @@ const taskColumns = computed(() => [
   { key: 'attempts', title: $t('tenant.backup.attempts'), width: 200 },
   { key: 'renamed', title: $t('tenant.backup.restoreRenamed'), width: 220 },
   { key: 'status', title: $t('tenant.common.status'), width: 200 },
-  { dataIndex: 'createdByName', title: $t('tenant.backup.memberRestore.createdBy'), width: 110 },
-  { key: 'createdAt', title: $t('tenant.backup.submittedAt'), width: 170 },
+  {
+    dataIndex: 'createdByName',
+    title: $t('tenant.backup.memberRestore.createdBy'),
+    width: LIST_WIDTH.actor,
+  },
+  { key: 'createdAt', title: $t('tenant.backup.submittedAt'), width: LIST_WIDTH.dateTime },
 ]);
 
 function renamedAdmins(task: TenantRestoreApi.Item) {

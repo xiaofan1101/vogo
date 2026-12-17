@@ -24,6 +24,7 @@ import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { exportTaskActions } from '../operation-actions';
 
@@ -75,8 +76,8 @@ const search = reactive({
 });
 const exportTypes = Object.keys(exportPermissions);
 const columns = computed(() => [
-  { fixed: 'left' as const, dataIndex: 'id', title: 'ID', width: 170 },
-  { dataIndex: 'exportType', title: $t('operations.export.type'), width: 140 },
+  { fixed: 'left' as const, dataIndex: 'id', title: 'ID', width: LIST_WIDTH.id },
+  { dataIndex: 'exportType', title: $t('operations.export.type'), width: 180 },
   { dataIndex: 'progress', title: $t('operations.export.progress'), width: 180 },
   {
     dataIndex: 'rowCount',
@@ -89,17 +90,23 @@ const columns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'expiresAt',
     title: $t('operations.export.expiresAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 110 },
   ...(scope.value === 'all'
-    ? [{ dataIndex: 'createdByName', title: $t('operations.export.submittedBy'), width: 140 }]
+    ? [
+        {
+          dataIndex: 'createdByName',
+          title: $t('operations.export.submittedBy'),
+          width: LIST_WIDTH.actor,
+        },
+      ]
     : []),
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('operations.export.submittedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);

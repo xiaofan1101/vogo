@@ -23,6 +23,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { labelValue } from '#/utils/list-text';
 
 defineOptions({ name: 'ConfigCenterRelease' });
@@ -54,10 +55,14 @@ const columns = computed(() => [
     fixed: 'left' as const,
     dataIndex: 'appName',
     title: $t('config-center.common.application'),
-    width: 150,
+    width: 180,
   },
-  { dataIndex: 'environment', title: $t('config-center.common.environment'), width: 85 },
-  { dataIndex: 'cluster', title: $t('config-center.common.cluster'), width: 110 },
+  {
+    dataIndex: 'environment',
+    title: $t('config-center.common.environment'),
+    width: LIST_WIDTH.environment,
+  },
+  { dataIndex: 'cluster', title: $t('config-center.common.cluster'), width: 140 },
   { dataIndex: 'namespace', title: $t('config-center.common.namespace'), width: 150 },
   { dataIndex: 'version', title: $t('config-center.releases.version'), width: 78 },
   {
@@ -67,14 +72,18 @@ const columns = computed(() => [
     width: 260,
   },
   { dataIndex: 'releaseType', title: $t('config-center.common.type'), width: 95 },
-  { dataIndex: 'requestedName', title: $t('config-center.releases.requester'), width: 105 },
+  {
+    dataIndex: 'requestedName',
+    title: $t('config-center.releases.requester'),
+    width: LIST_WIDTH.actor,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'requestedAt',
     title: $t('config-center.releases.requestedAt'),
-    width: 175,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('config-center.common.status'), width: 95 },
+  { dataIndex: 'status', title: $t('config-center.common.status'), width: LIST_WIDTH.status },
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
 ]);
 

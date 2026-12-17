@@ -22,6 +22,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 import { saveStoredFileDownload } from '#/utils/stored-file-download';
 
@@ -63,7 +64,7 @@ const memberRestoreOpen = ref(false);
 const memberRestoreRecord = ref<TenantBackupApi.Item>();
 
 const columns = computed(() => [
-  { fixed: 'left' as const, key: 'tenantInfo', title: $t('tenant.common.tenant'), width: 220 },
+  { fixed: 'left' as const, key: 'tenantInfo', title: $t('tenant.common.tenant'), width: 260 },
   { dataIndex: 'type', title: $t('tenant.backup.type'), width: 100 },
   { dataIndex: 'driver', title: $t('tenant.backup.driver'), width: 90 },
   { dataIndex: 'size', align: 'right' as const, title: $t('tenant.backup.size'), width: 110 },
@@ -74,7 +75,7 @@ const columns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('tenant.backup.submittedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 260 },
 ]);

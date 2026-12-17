@@ -10,6 +10,7 @@ import TableExportScope from '#/components/table-export-scope.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'PostMembers' });
 
@@ -27,10 +28,10 @@ const keyword = ref('');
 const pagination = reactive({ current: 1, pageSize: PAGE_SIZE, total: 0 });
 
 const columns = computed(() => [
-  { dataIndex: 'username', title: $t('system.texts.username'), width: 160 },
-  { dataIndex: 'realName', title: $t('system.texts.name'), width: 140 },
-  { dataIndex: 'deptName', title: $t('system.texts.department'), width: 160 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 90 },
+  { dataIndex: 'username', title: $t('system.texts.username'), width: LIST_WIDTH.username },
+  { dataIndex: 'realName', title: $t('system.texts.name'), width: LIST_WIDTH.personName },
+  { dataIndex: 'deptName', title: $t('system.texts.department'), width: LIST_WIDTH.deptName },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
 ]);
 
 // 岗位在账号上维护，这里只查看；调整岗位请到用户编辑。

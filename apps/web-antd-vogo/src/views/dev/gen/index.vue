@@ -22,6 +22,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'CodeGenerator' });
 
@@ -53,19 +54,19 @@ const searchForm = reactive<GenApi.ListParams>({
 });
 
 const columns = computed(() => [
-  { fixed: 'left' as const, dataIndex: 'id', title: 'ID', width: 170 },
-  { dataIndex: 'genType', title: $t('dev.texts.generationType'), width: 100 },
-  { dataIndex: 'tableName', ellipsis: true, title: $t('dev.texts.databaseTable2'), width: 160 },
-  { dataIndex: 'varName', ellipsis: true, title: $t('dev.texts.entityName'), width: 140 },
-  { dataIndex: 'businessName', ellipsis: true, title: $t('dev.texts.generationName'), width: 140 },
-  { dataIndex: 'genStatus', title: $t('dev.texts.generationStatus'), width: 100 },
+  { fixed: 'left' as const, dataIndex: 'id', title: 'ID', width: LIST_WIDTH.id },
+  { dataIndex: 'genType', title: $t('dev.texts.generationType'), width: 130 },
+  { dataIndex: 'tableName', ellipsis: true, title: $t('dev.texts.databaseTable2'), width: 220 },
+  { dataIndex: 'varName', ellipsis: true, title: $t('dev.texts.entityName'), width: 180 },
+  { dataIndex: 'businessName', ellipsis: true, title: $t('dev.texts.generationName'), width: 180 },
+  { dataIndex: 'genStatus', title: $t('dev.texts.generationStatus'), width: 140 },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('dev.texts.createdAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('dev.texts.actions'), width: 160 },
+  { fixed: 'right' as const, key: 'action', title: $t('dev.texts.actions'), width: 180 },
 ]);
 
 /** Load generator records. */

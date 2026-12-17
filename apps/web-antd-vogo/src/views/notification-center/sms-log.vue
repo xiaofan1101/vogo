@@ -15,6 +15,7 @@ import { useTableExportSelection } from '#/composables/use-table-batch-selection
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'SmsLog' });
@@ -60,14 +61,14 @@ const columns = computed(() => [
     customRender: renderDateTimeCell,
     dataIndex: 'sentAt',
     title: $t('operations.sms.sentAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('operations.sms.requestedAt'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
 ]);
 async function loadData() {

@@ -15,6 +15,7 @@ import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 import { labelValue } from '#/utils/list-text';
 
@@ -45,24 +46,24 @@ const columns = computed(() => [
     fixed: 'left' as const,
     dataIndex: 'title',
     title: $t('system.texts.operationModule'),
-    width: 140,
+    width: 180,
   },
-  { dataIndex: 'method', title: $t('system.texts.requestMethod'), width: 100 },
+  { dataIndex: 'method', title: $t('system.texts.requestMethod'), width: 130 },
   { dataIndex: 'url', title: $t('system.texts.requestUrl'), ellipsis: true, width: 320 },
-  { dataIndex: 'username', title: $t('system.texts.operator'), width: 120 },
-  { dataIndex: 'ip', title: $t('system.texts.operationIp'), width: 140 },
+  { dataIndex: 'username', title: $t('system.texts.operator'), width: LIST_WIDTH.username },
+  { dataIndex: 'ip', title: $t('system.texts.operationIp'), width: LIST_WIDTH.ip },
   {
     align: 'right' as const,
     dataIndex: 'duration',
     title: $t('system.texts.durationMs'),
-    width: 100,
+    width: 120,
   },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
     title: $t('system.texts.operationTime'),
-    width: 180,
+    width: LIST_WIDTH.dateTime,
   },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 80 },
 ]);

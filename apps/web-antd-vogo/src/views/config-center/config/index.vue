@@ -27,6 +27,7 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import AppEditor from './components/app-editor.vue';
 import ClusterEditor from './components/cluster-editor.vue';
@@ -83,7 +84,7 @@ const appColumns = computed(() => [
     dataIndex: 'name',
     ellipsis: true,
     title: $t('config-center.config.applicationName'),
-    width: 220,
+    width: LIST_WIDTH.name,
   },
   {
     dataIndex: 'appId',
@@ -91,14 +92,19 @@ const appColumns = computed(() => [
     title: $t('config-center.config.applicationCode'),
     width: 210,
   },
-  { dataIndex: 'owner', ellipsis: true, title: $t('config-center.config.owner'), width: 150 },
+  {
+    dataIndex: 'owner',
+    ellipsis: true,
+    title: $t('config-center.config.owner'),
+    width: LIST_WIDTH.actor,
+  },
   {
     dataIndex: 'description',
     ellipsis: true,
     title: $t('config-center.common.description'),
     width: 280,
   },
-  { dataIndex: 'status', title: $t('config-center.common.status'), width: 90 },
+  { dataIndex: 'status', title: $t('config-center.common.status'), width: LIST_WIDTH.status },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
 ]);
@@ -112,8 +118,8 @@ const itemColumns = computed(() => [
   },
   { dataIndex: 'valueType', title: $t('config-center.common.type'), width: 100 },
   { dataIndex: 'changeType', title: $t('config-center.common.change'), width: 90 },
-  { dataIndex: 'status', title: $t('config-center.common.status'), width: 90 },
-  { dataIndex: 'sort', title: $t('config-center.common.sort'), width: 80 },
+  { dataIndex: 'status', title: $t('config-center.common.status'), width: LIST_WIDTH.status },
+  { dataIndex: 'sort', title: $t('config-center.common.sort'), width: LIST_WIDTH.sort },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 110 },
 ]);

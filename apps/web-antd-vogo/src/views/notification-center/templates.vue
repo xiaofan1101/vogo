@@ -25,6 +25,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import TemplatePreview from './template-preview.vue';
 defineOptions({ name: 'NotificationTemplates' });
@@ -37,11 +38,22 @@ const loading = ref(false);
 const filters = reactive({ keyword: '', status: undefined as number | undefined });
 const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChanger: true });
 const columns = computed(() => [
-  { fixed: 'left' as const, title: t('templateName'), ellipsis: true, key: 'name', width: 220 },
+  {
+    fixed: 'left' as const,
+    title: t('templateName'),
+    ellipsis: true,
+    key: 'name',
+    width: LIST_WIDTH.name,
+  },
   { title: t('subject'), dataIndex: 'title', ellipsis: true, width: 300 },
   { title: t('channel'), key: 'channels', width: 240 },
-  { title: t('status'), key: 'status', width: 100 },
-  { customRender: renderDateTimeCell, title: t('updatedAt'), dataIndex: 'updatedAt', width: 180 },
+  { title: t('status'), key: 'status', width: LIST_WIDTH.status },
+  {
+    customRender: renderDateTimeCell,
+    title: t('updatedAt'),
+    dataIndex: 'updatedAt',
+    width: LIST_WIDTH.dateTime,
+  },
   { title: t('actions'), key: 'action', width: 190, fixed: 'right' as const },
 ]);
 const open = ref(false);

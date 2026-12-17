@@ -27,6 +27,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberGroup' });
@@ -70,8 +71,13 @@ const columns = computed(() => [
   },
   { dataIndex: 'code', ellipsis: true, title: $t('operations.common.code'), width: 160 },
   { dataIndex: 'menuIds', title: $t('operations.member.menuPermissions'), width: 260 },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
-  { dataIndex: 'sort', align: 'right' as const, title: $t('operations.common.sort'), width: 90 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
+  {
+    dataIndex: 'sort',
+    align: 'right' as const,
+    title: $t('operations.common.sort'),
+    width: LIST_WIDTH.sort,
+  },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);

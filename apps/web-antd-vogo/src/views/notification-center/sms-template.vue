@@ -27,6 +27,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'SmsTemplate' });
@@ -81,7 +82,7 @@ const columns = computed(() => [
     title: $t('operations.sms.providerTemplateId'),
     width: 200,
   },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);

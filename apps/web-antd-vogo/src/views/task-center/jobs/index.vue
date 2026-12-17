@@ -32,6 +32,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import { isScriptHandler, statusColor, statusText } from '../shared';
@@ -84,14 +85,18 @@ const columns = computed(() => [
     dataIndex: 'name',
     ellipsis: true,
     title: $t('task-center.jobs.name'),
-    width: 220,
+    width: LIST_WIDTH.name,
   },
-  { dataIndex: 'environmentName', title: $t('task-center.jobs.environment'), width: 170 },
+  { dataIndex: 'environmentName', title: $t('task-center.jobs.environment'), width: 190 },
   { dataIndex: 'triggerType', title: $t('task-center.jobs.scheduleType'), width: 130 },
   { dataIndex: 'schedule', title: $t('task-center.jobs.schedule'), width: 180 },
   { dataIndex: 'handlerType', title: $t('task-center.jobs.handler'), width: 180 },
-  { dataIndex: 'nextTriggerAt', title: $t('task-center.jobs.nextTriggerAt'), width: 180 },
-  { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
+  {
+    dataIndex: 'nextTriggerAt',
+    title: $t('task-center.jobs.nextTriggerAt'),
+    width: LIST_WIDTH.dateTime,
+  },
+  { dataIndex: 'status', title: $t('task-center.common.status'), width: LIST_WIDTH.status },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 220 },
 ]);

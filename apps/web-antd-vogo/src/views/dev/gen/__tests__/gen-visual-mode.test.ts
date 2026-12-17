@@ -171,7 +171,10 @@ function column(name: string, overrides: Record<string, unknown> = {}) {
 }
 
 function savedConfig() {
-  const params = api.edit.mock.lastCall![0] as Record<string, unknown> & { options: string };
+  const params = api.edit.mock.lastCall![0] as Record<string, unknown> & {
+    masterColumns: string;
+    options: string;
+  };
   return {
     ...params,
     options: JSON.parse(params.options) as { menu: { icon: string } },
@@ -277,6 +280,10 @@ describe('visual code generator mode', () => {
     const saved = savedConfig();
     expect(saved).toMatchObject({ tableName: 'shop_order', varName: 'ShopOrder' });
     expect(saved.options.menu.icon).toBe('lucide:users');
+    // 未设置宽度的主键应由服务端生成器按 ID 推断。
+    expect(JSON.parse(saved.masterColumns)).toContainEqual(
+      expect.objectContaining({ name: 'id', width: 0 }),
+    );
     expect(api.preview).toHaveBeenCalledWith('gen-9');
     const previewPanel = host.querySelector('.preview-panel')!;
     expect(previewPanel.querySelector('.preview-panel__path')?.textContent).toContain(
@@ -399,7 +406,9 @@ describe('visual code generator mode', () => {
     const columns = JSON.parse(params.masterColumns) as {
       name: string;
       refTable: string;
+      width: number;
     }[];
+    expect(columns.find((column) => column.name === 'id')?.width).toBe(100);
     expect(Object.fromEntries(columns.map((column) => [column.name, column.refTable]))).toEqual({
       dept_id: 'admin_dept',
       id: '',

@@ -118,7 +118,28 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('tenant list sort', () => {
+describe('tenant columns', () => {
+  it('separates the contact fields and the three independent tenant states', async () => {
+    api.list.mockResolvedValue({
+      items: [
+        {
+          ...tenant('t_alpha', '甲租户', 5),
+          contactName: '联系人甲',
+          contactPhone: '13800001234',
+          maintenance: true,
+          archiveState: 'ready',
+        },
+      ],
+      total: 1,
+    });
+    await mountPage();
+    expect(columnTexts('tenant.list.contactName')).toEqual(['联系人甲']);
+    expect(columnTexts('tenant.list.contactPhone')).toEqual(['13800001234']);
+    expect(columnTexts('tenant.common.status')).toEqual(['tenant.common.enabled']);
+    expect(columnTexts('listColumns.maintenance')).toEqual(['tenant.maintenance.tag']);
+    expect(columnTexts('listColumns.archiveState')).toEqual(['tenant.deletion.archived']);
+  });
+
   it('shows the sort returned for each tenant', async () => {
     api.list.mockResolvedValue({
       items: [tenant('t_alpha', '甲租户', 5), tenant('t_beta', '乙租户', 20)],

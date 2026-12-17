@@ -145,7 +145,6 @@
     "localKeySummary": "Kunci master lokal {fingerprint}",
     "historyTitle": "Kunci master sebelumnya",
     "historyDescription": "Kunci master yang telah diganti hanya digunakan untuk mendekripsi data terenkripsi lama. Kunci ini baru dapat dihapus setelah satu kali enkripsi ulang selesai sejak diganti dan statistik menunjukkan tidak ada lagi data terenkripsi dengannya.",
-    "masterKey": "Kunci master",
     "addedAt": "Waktu ditambahkan",
     "retiredAt": "Waktu diganti",
     "remaining": "Sisa data terenkripsi",
@@ -202,6 +201,7 @@
       "holders": "Dimiliki node online",
       "holderCount": "{held}/{online}",
       "missingOn": "Tidak ada di: {nodes}",
+      "missingNodes": "Node tanpa kunci",
       "unregisteredHint": "Kunci ini tidak dibuat di konsol admin sehingga tidak dapat disinkronkan",
       "empty": "Belum ada kunci master lokal"
     }

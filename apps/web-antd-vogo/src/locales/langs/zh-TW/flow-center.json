@@ -109,7 +109,6 @@
   "submitHint": "同一業務編號已有進行中的流程時，將阻止重複發起。",
   "started": "流程已發起",
   "detail": "詳情",
-  "flowVersion": "流程及版本",
   "createdAt": "發起時間",
   "endedAt": "結束時間",
   "round": "辦理輪次",

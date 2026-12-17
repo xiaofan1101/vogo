@@ -24,6 +24,7 @@ const contract: FieldAccess = {
       'contacts.phone': 'hidden',
     },
     'member:tenant-member': { phone: 'editable' },
+    'job-center:execution': { successShards: 'hidden' },
   },
   routes: {
     'POST /admin/user/edit': {
@@ -165,6 +166,25 @@ describe('effective field permissions', () => {
     expect(access!.canEdit('realName')).toBe(false);
     expect(access!.canView('phone', 'member:tenant-member')).toBe(true);
     expect(access!.canEdit(['profile', 'note'])).toBe(false);
+    app.unmount();
+  });
+
+  // 「已完成分片」由成功、失败分片数相加得到；任一来源字段隐藏时后端不返回它，这一列也要隐藏，不能显示 NaN。
+  it('hides a derived column when any of its source fields is hidden', async () => {
+    await refreshFieldAccess();
+    let access: ReturnType<typeof useFieldAccess>;
+    const app = createApp(
+      defineComponent({
+        setup() {
+          access = useFieldAccess('job-center:execution');
+          return () => h('div');
+        },
+      }),
+    );
+    app.mount(document.createElement('div'));
+    await nextTick();
+    expect(access!.canView('completedShards')).toBe(false);
+    expect(access!.canView('totalShards')).toBe(true);
     app.unmount();
   });
 

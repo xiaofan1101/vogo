@@ -293,9 +293,7 @@
   "deleteSourceConfirm": "ID ソースを削除: ",
   "deleteSourceHint": "削除できるのは、無効化済みで、一度も同期やアカウント・部署の紐付けを行っていない ID ソースのみです。ロールマッピングと同期プレビューの記録もあわせて削除されます。",
   "boundUsers": "紐付けアカウント数",
-  "summary": "同期結果",
   "finishedAt": "完了日時",
-  "runSummary": "メンバー {users}、部署 {departments}、取り消し {revoked}",
   "disableConfirm": "無効にすると、この ID ソースでログインしたセッションは無効になり、ディレクトリで付与されたロールは回収されます。無効にしてもよろしいですか?",
   "disable": "ID ソースを無効化"
 }

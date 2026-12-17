@@ -9,6 +9,7 @@ import { message } from 'ant-design-vue';
 
 import { getTenantRestoreListApi, restoreTenantBackupApi } from '#/api/platform/backup';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList } from '#/utils/list-text';
 
@@ -36,7 +37,26 @@ const statusMap = computed<Record<string, { color: string; text: string }>>(() =
 }));
 
 const taskColumns = computed(() => [
-  { key: 'attempts', title: $t('tenant.backup.attempts'), width: 200 },
+  {
+    align: 'right' as const,
+    dataIndex: 'attempts',
+    title: $t('tenant.backup.attempts'),
+    width: 120,
+  },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'startedAt',
+    title: $t('system.texts.startTime'),
+    width: LIST_WIDTH.dateTime,
+  },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'finishedAt',
+    title: $t('operations.export.fields.finishedAt'),
+    width: LIST_WIDTH.dateTime,
+  },
+  { dataIndex: 'nextAttemptAt', title: $t('listColumns.retryAt'), width: LIST_WIDTH.dateTime },
+  { dataIndex: 'error', title: $t('operations.common.error'), width: 280 },
   { key: 'renamed', title: $t('tenant.backup.restoreRenamed'), width: 220 },
   { key: 'status', title: $t('tenant.common.status'), width: 200 },
   {
@@ -133,25 +153,14 @@ onBeforeUnmount(stopRefresh);
           <a-tag :color="statusMap[task.status]?.color || 'default'">
             {{ statusMap[task.status]?.text || task.status }}
           </a-tag>
-          <div
-            v-if="task.error"
-            class="text-xs"
-            :class="task.status === 'failed' ? 'text-red-500' : 'text-amber-600'"
-          >
-            {{ task.error }}
-          </div>
         </template>
-        <template v-else-if="column.key === 'attempts'">
-          <div>{{ task.attempts }}</div>
-          <div v-if="task.finishedAt" class="text-xs text-muted-foreground">
-            {{ $t('tenant.backup.finishedAt') }} {{ formatDateTime(task.finishedAt) }}
-          </div>
-          <div v-else-if="isRetryingRestore(task)" class="text-xs text-muted-foreground">
-            {{ $t('tenant.backup.nextAttemptAt') }} {{ formatDateTime(task.nextAttemptAt) }}
-          </div>
-          <div v-else-if="task.startedAt" class="text-xs text-muted-foreground">
-            {{ $t('tenant.backup.startedAt') }} {{ formatDateTime(task.startedAt) }}
-          </div>
+        <template v-else-if="column.dataIndex === 'nextAttemptAt'">
+          {{ isRetryingRestore(task) ? formatDateTime(task.nextAttemptAt) : '—' }}
+        </template>
+        <template v-else-if="column.dataIndex === 'error'">
+          <span :class="task.status === 'failed' ? 'text-red-500' : 'text-amber-600'">{{
+            task.error || '—'
+          }}</span>
         </template>
         <template v-else-if="column.key === 'renamed'">
           <div v-if="task.renamedAdmins.length" class="font-mono text-xs" dir="ltr">

@@ -293,9 +293,7 @@
   "deleteSourceConfirm": "Supprimer la source d'identité : ",
   "deleteSourceHint": "Seules les sources d'identité désactivées n'ayant jamais synchronisé ni associé de comptes ou de départements peuvent être supprimées ; les mappages de rôles et les aperçus de synchronisation sont supprimés avec elles.",
   "boundUsers": "Comptes associés",
-  "summary": "Résultat de la synchronisation",
   "finishedAt": "Terminé le",
-  "runSummary": "Personnes {users}, départements {departments}, révocations {revoked}",
   "disableConfirm": "Après la désactivation, les sessions ouvertes via cette source d'identité deviendront invalides et les rôles accordés par l'annuaire seront retirés. Voulez-vous vraiment la désactiver ?",
   "disable": "Désactiver la source d'identité"
 }

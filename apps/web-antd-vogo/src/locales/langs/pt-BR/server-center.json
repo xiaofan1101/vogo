@@ -145,7 +145,6 @@
     "localKeySummary": "Chave mestra local {fingerprint}",
     "historyTitle": "Chaves mestras anteriores",
     "historyDescription": "As chaves mestras substituídas são usadas apenas para descriptografar dados antigos. Uma delas só pode ser excluída depois que uma recriptografia tiver sido concluída desde a substituição e a contagem não mostrar mais dados sob ela.",
-    "masterKey": "Chave mestra",
     "addedAt": "Adicionada em",
     "retiredAt": "Substituída em",
     "remaining": "Dados restantes",
@@ -202,6 +201,7 @@
       "holders": "Nos nós online",
       "holderCount": "{held}/{online}",
       "missingOn": "Falta em: {nodes}",
+      "missingNodes": "Nós sem a chave",
       "unregisteredHint": "Esta chave não foi gerada no console de administração e não pode ser sincronizada",
       "empty": "Ainda não há chaves mestras locais"
     }

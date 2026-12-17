@@ -9,7 +9,7 @@ import { removeEncryptionHistoryApi } from '#/api/server-center/encryption';
 import { $t } from '#/locales';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
-import { formatTime, historyRemaining, masterKeySummary, t } from '../options';
+import { formatTime, historyRemaining, masterKeySummary, providerLabel, t } from '../options';
 import VerifyDialog from './verify-dialog.vue';
 
 defineOptions({ name: 'EncryptionHistoryTable' });
@@ -19,9 +19,15 @@ const emit = defineEmits<{ removed: [] }>();
 
 const verifyDialog = ref<InstanceType<typeof VerifyDialog>>();
 
-// 列宽合计不超过系统配置页的表格区（约 960 像素），默认不横向滚动；拖动列宽由全局表格提供（components/resizable-table）。
+// 引用、模式、服务商、区域、密钥 ID 和指纹各占一列，合计宽于系统配置页的表格区（约 960 像素），在表格内横向滚动；
+// 拖动列宽由全局表格提供（components/resizable-table）。
 const columns = computed(() => [
-  { dataIndex: 'ref', key: 'ref', title: t('masterKey'), width: 300 },
+  { dataIndex: 'ref', title: $t('listColumns.keyReference'), width: 240 },
+  { dataIndex: 'mode', title: t('mode'), width: 150 },
+  { dataIndex: 'provider', title: t('provider'), width: 160 },
+  { dataIndex: 'region', title: t('region'), width: 200 },
+  { dataIndex: 'keyId', title: t('keyId'), width: 240 },
+  { dataIndex: 'fingerprint', title: t('fingerprint'), width: 190 },
   { dataIndex: 'addedAt', key: 'addedAt', title: t('addedAt'), width: LIST_WIDTH.dateTime },
   { dataIndex: 'retiredAt', key: 'retiredAt', title: t('retiredAt'), width: LIST_WIDTH.dateTime },
   { key: 'remaining', title: t('remaining'), width: 160 },
@@ -82,13 +88,22 @@ function remove(key: EncryptionApi.MasterKey) {
       :locale="{ emptyText: t('noHistory') }"
       :pagination="false"
       row-key="ref"
+      :scroll="{ x: 'max-content' }"
       size="small"
       table-layout="fixed"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'ref'">
-          <div>{{ masterKeySummary(record as EncryptionApi.MasterKey) }}</div>
-          <div class="break-all font-mono text-xs text-muted-foreground">{{ record.ref }}</div>
+        <template v-if="column.dataIndex === 'mode'">
+          {{ t(record.mode === 'local' ? 'modes.local' : 'modes.kms') }}
+        </template>
+        <template v-else-if="column.dataIndex === 'provider'">
+          {{ record.mode === 'local' ? '—' : providerLabel(record.provider) }}
+        </template>
+        <template v-else-if="column.dataIndex === 'region' || column.dataIndex === 'keyId'">
+          {{ record.mode === 'local' ? '—' : record[column.dataIndex] || '—' }}
+        </template>
+        <template v-else-if="column.dataIndex === 'fingerprint'">
+          {{ record.mode === 'local' ? record.fingerprint || '—' : '—' }}
         </template>
         <template v-else-if="column.dataIndex === 'addedAt'">
           {{ formatTime(record.addedAt) }}

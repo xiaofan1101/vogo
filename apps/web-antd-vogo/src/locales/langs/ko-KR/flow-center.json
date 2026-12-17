@@ -109,7 +109,6 @@
   "submitHint": "같은 업무 번호로 진행 중인 워크플로가 있으면 중복 시작이 차단됩니다.",
   "started": "워크플로를 시작했습니다",
   "detail": "상세",
-  "flowVersion": "워크플로 및 버전",
   "createdAt": "시작 시간",
   "endedAt": "종료 시간",
   "round": "처리 회차",

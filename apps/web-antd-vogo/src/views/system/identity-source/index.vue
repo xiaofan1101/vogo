@@ -45,7 +45,7 @@ import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import DepartmentEmployees from '../dept/employees.vue';
 import FederationFields from './federation-fields.vue';
-import { IDENTITY_ACCOUNT_STATUSES, runSummaryText } from './identity-display';
+import { IDENTITY_ACCOUNT_STATUSES, runCount } from './identity-display';
 import OrganizationFields from './organization-fields.vue';
 import {
   dataOnly,
@@ -144,7 +144,14 @@ const accountColumns = computed(() => [
 const runColumns = computed(() => [
   identityField('mode', 120),
   identityField('status', 130),
-  identityField('summary', 260),
+  { key: 'users', title: $t('listColumns.usersCount'), width: 135, align: 'right' as const },
+  {
+    key: 'departments',
+    title: $t('listColumns.departmentsCount'),
+    width: 135,
+    align: 'right' as const,
+  },
+  { key: 'revoked', title: $t('listColumns.revokedCount'), width: 135, align: 'right' as const },
   identityField('errorMessage', 300),
   identityTime('createdAt'),
   identityTime('finishedAt'),
@@ -891,8 +898,8 @@ onBeforeUnmount(() => {
               <template v-if="column.key === 'status' || column.key === 'mode'">
                 {{ t(record[column.key]) }}
               </template>
-              <template v-else-if="column.key === 'summary'">
-                {{ runSummaryText(record.summary) }}
+              <template v-else-if="['users', 'departments', 'revoked'].includes(column.key)">
+                {{ runCount(record.summary, column.key) }}
               </template>
               <a-button
                 v-else-if="column.key === 'action'"

@@ -60,6 +60,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.name,
   },
   { dataIndex: 'jobName', title: $t('task-center.alertEvents.job'), width: 220 },
+  { dataIndex: 'jobCode', title: $t('task-center.jobs.code'), width: 190 },
   {
     dataIndex: 'executionId',
     title: $t('task-center.alertEvents.execution'),
@@ -304,9 +305,6 @@ onMounted(async () => {
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'status'">
           <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
-        </template>
-        <template v-else-if="column.dataIndex === 'jobName'">
-          {{ record.jobName }} ({{ record.jobCode }})
         </template>
         <template v-else-if="column.dataIndex === 'channel'">
           {{ alertChannelLabel(record.channel) }}

@@ -79,17 +79,16 @@ const searchForm = reactive({
 const columns = computed(() => [
   {
     fixed: 'left' as const,
-    ellipsis: true,
-    key: 'memberInfo',
-    title: $t('member.list.memberInfo'),
-    width: 250,
+    dataIndex: 'username',
+    title: $t('member.list.username'),
+    width: LIST_WIDTH.account,
   },
-  {
-    ellipsis: true,
-    key: 'contactInfo',
-    title: $t('member.list.contactInfo'),
-    width: LIST_WIDTH.emailWithBadge,
-  },
+  { dataIndex: 'userId', title: $t('member.list.userId'), width: LIST_WIDTH.memberUserId },
+  { dataIndex: 'nickname', title: $t('member.list.nickname'), width: LIST_WIDTH.personName },
+  { dataIndex: 'realName', title: $t('member.list.realName'), width: LIST_WIDTH.personName },
+  { dataIndex: 'phone', title: $t('member.list.phone'), width: LIST_WIDTH.phone },
+  { dataIndex: 'email', title: $t('member.list.email'), width: LIST_WIDTH.email },
+  { dataIndex: 'emailVerified', title: $t('listColumns.emailVerification'), width: 120 },
   { dataIndex: 'levelName', title: $t('member.list.level'), width: 160 },
   { dataIndex: 'groupName', title: $t('operations.member.groupName'), width: 160 },
   { dataIndex: 'points', align: 'right' as const, title: $t('member.list.points'), width: 100 },
@@ -405,37 +404,20 @@ function moreActions(record: MemberApi.MemberItem) {
       @change="handleTableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'memberInfo'">
-          <div class="truncate font-medium" :title="record.username">{{ record.username }}</div>
-          <div
-            class="truncate text-xs text-gray-500"
-            :title="[record.nickname, record.realName].filter(Boolean).join(' · ')"
-          >
-            {{ [record.nickname, record.realName].filter(Boolean).join(' · ') || '—' }}
-          </div>
-          <div class="truncate font-mono text-xs text-gray-400">{{ record.userId }}</div>
+        <template
+          v-if="['userId', 'nickname', 'realName', 'phone', 'email'].includes(column.dataIndex)"
+        >
+          {{ record[column.dataIndex] || '—' }}
         </template>
-        <template v-else-if="column.key === 'contactInfo'">
-          <div class="truncate">{{ record.phone || '—' }}</div>
-          <div class="flex min-w-0 items-center gap-1 text-xs text-gray-500">
-            <span class="min-w-0 truncate" :title="record.email">{{ record.email || '—' }}</span>
-            <a-tag
-              v-if="record.email"
-              :color="record.emailVerified ? 'green' : 'default'"
-              class="!me-0 max-w-[40%] shrink-0 truncate"
-              :title="
-                record.emailVerified
-                  ? $t('member.list.emailVerified')
-                  : $t('member.list.emailUnverified')
-              "
-            >
-              {{
-                record.emailVerified
-                  ? $t('member.list.emailVerified')
-                  : $t('member.list.emailUnverified')
-              }}
-            </a-tag>
-          </div>
+        <template v-else-if="column.dataIndex === 'emailVerified'">
+          <a-tag v-if="record.email" :color="record.emailVerified ? 'green' : 'default'">
+            {{
+              record.emailVerified
+                ? $t('member.list.emailVerified')
+                : $t('member.list.emailUnverified')
+            }}
+          </a-tag>
+          <span v-else>—</span>
         </template>
         <template v-else-if="column.dataIndex === 'status'">
           <TableStatusSwitch

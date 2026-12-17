@@ -307,15 +307,16 @@ describe('agent diagnostics page', () => {
     const comparison = tableRows(
       document.querySelectorAll('.ant-tabs-tabpane-active .ant-table')[0]!,
     );
-    expect(comparison.map((row) => row.node)).toEqual([
-      'Agent 1node-1',
-      'Agent 2node-2',
-      'Agent 3node-3',
-      'Agent 4node-4',
-      'Agent 5node-5',
+    expect(comparison.map((row) => [row.node, row['listColumns.nodeId']])).toEqual([
+      ['Agent 1', 'node-1'],
+      ['Agent 2', 'node-2'],
+      ['Agent 3', 'node-3'],
+      ['Agent 4', 'node-4'],
+      ['Agent 5', 'node-5'],
     ]);
     expect(comparison[0]).toMatchObject({
-      analysisScope: `agent-manager.diagnostics.analysisSampleCount:${JSON.stringify({ count: 1, total: 1 })}`,
+      'listColumns.sampleCount': '1',
+      'listColumns.sampleTotal': '1',
       thresholdStatus: 'agent-manager.diagnostics.thresholdStatuses.healthy',
     });
   });

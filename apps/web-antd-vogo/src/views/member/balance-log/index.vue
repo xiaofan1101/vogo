@@ -8,6 +8,7 @@ import { getMemberBalanceLogApi } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
@@ -49,11 +50,11 @@ const search = reactive({ changeType: '', memberId: '' });
 const columns = computed(() => [
   {
     fixed: 'left' as const,
-    ellipsis: true,
-    key: 'memberInfo',
-    title: $t('member.list.memberInfo'),
-    width: 260,
+    dataIndex: 'username',
+    title: $t('operations.member.username'),
+    width: LIST_WIDTH.account,
   },
+  { dataIndex: 'memberId', title: $t('operations.member.memberId'), width: LIST_WIDTH.id },
   { dataIndex: 'changeType', title: $t('operations.member.changeType'), width: 120 },
   {
     dataIndex: 'amount',
@@ -126,6 +127,8 @@ function handleListReset() {
   Object.assign(search, initialListSearch);
   handleListSearch();
 }
+
+useFieldAccess('member:balance-log');
 </script>
 
 <template>
@@ -137,7 +140,11 @@ function handleListReset() {
     >
       <template #search>
         <a-form layout="inline" @submit.prevent="handleListSearch">
-          <a-form-item :label="$t('operations.member.memberId')">
+          <a-form-item
+            :label="$t('operations.member.memberId')"
+            data-field="memberId"
+            data-field-query
+          >
             <a-input
               v-model:value="search.memberId"
               :placeholder="$t('operations.member.memberId')"
@@ -180,10 +187,7 @@ function handleListReset() {
         "
       >
         <template #bodyCell="{ column, record, text }">
-          <template v-if="column.key === 'memberInfo'">
-            <div class="truncate" :title="record.username">{{ record.username || '—' }}</div>
-            <div class="truncate font-mono text-xs text-gray-500">{{ record.memberId }}</div>
-          </template>
+          <template v-if="column.dataIndex === 'username'">{{ record.username || '—' }}</template>
           <template
             v-else-if="
               ['amount', 'beforeBalance', 'afterBalance'].includes(String(column.dataIndex))

@@ -183,9 +183,6 @@
     "kind": "種別",
     "logTypesLabel": "ログの種類",
     "tenantScope": "テナント範囲",
-    "delivery": "送信状況",
-    "successLine": "最終成功: {time}",
-    "failureLine": "最終失敗: {time}",
     "recovered": "復旧済み",
     "test": "テスト",
     "testSuccess": "「{name}」にテストログを 1 件送信しました",
@@ -193,7 +190,6 @@
     "backlog": "滞留",
     "notices": "通知済みのテナント",
     "deleteConfirm": "転送先「{name}」を削除してもよろしいですか?削除後は転送されなくなりますが、送信済みのログには影響しません。",
-    "runtimeDropped": "ログファイルに書き込まれていないため、実行ログ {count} 行を破棄しました",
     "runtimeDroppedHint": "サービスが標準出力にのみログを出力し、ログファイルに書き込んでいない場合、送信先の障害中のサービス実行ログは再送信できません。確実に収集する必要がある場合は、ログファイルに書き込むか、デプロイ担当者がコンテナの標準出力を収集してください。",
     "kinds": {
       "kafka": "Kafka",

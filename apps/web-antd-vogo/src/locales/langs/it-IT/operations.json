@@ -183,9 +183,6 @@
     "kind": "Tipo",
     "logTypesLabel": "Tipi di log",
     "tenantScope": "Ambito dei tenant",
-    "delivery": "Stato di invio",
-    "successLine": "Ultimo invio riuscito: {time}",
-    "failureLine": "Ultimo errore: {time}",
     "recovered": "Ripristinato",
     "test": "Test",
     "testSuccess": "Inviato un log di test a \"{name}\"",
@@ -193,7 +190,6 @@
     "backlog": "Arretrato",
     "notices": "Tenant notificati",
     "deleteConfirm": "Eliminare la destinazione di inoltro \"{name}\"? Dopo l'eliminazione non verranno più inoltrati log; i log già inviati non sono interessati.",
-    "runtimeDropped": "Nessun file di log scritto: {count} righe di log di esecuzione scartate",
     "runtimeDroppedHint": "Se il servizio scrive i log solo sullo standard output senza file di log, i log di esecuzione prodotti durante il guasto della destinazione non possono essere inviati di nuovo. Per una raccolta affidabile, scrivere file di log o far raccogliere lo standard output del container a chi gestisce il deployment.",
     "kinds": {
       "kafka": "Kafka",

@@ -293,9 +293,7 @@
   "deleteSourceConfirm": "Eliminar la fuente de identidad: ",
   "deleteSourceHint": "Solo se pueden eliminar las fuentes desactivadas que nunca hayan sincronizado ni vinculado cuentas o departamentos. Las asignaciones de roles y las vistas previas de sincronización se eliminan con ella.",
   "boundUsers": "Cuentas vinculadas",
-  "summary": "Resultado",
   "finishedAt": "Finalizado el",
-  "runSummary": "{users} personas, {departments} departamentos, {revoked} revocados",
   "disableConfirm": "Al desactivarla, finalizan las sesiones iniciadas a través de esta fuente y se retiran los roles concedidos por el directorio. ¿Desactivarla?",
   "disable": "Desactivar fuente de identidad"
 }

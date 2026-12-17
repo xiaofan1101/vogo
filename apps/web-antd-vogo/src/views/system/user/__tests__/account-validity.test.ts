@@ -220,14 +220,16 @@ describe('account validity', () => {
     const header = [...document.querySelectorAll('.ant-table-thead th')].map((cell) =>
       cell.textContent?.trim(),
     );
-    const column = header.indexOf('system.texts.accountValidity');
-    expect(column).toBeGreaterThan(-1);
-    const validity = [...document.querySelectorAll('.ant-table-tbody tr.ant-table-row')].map(
-      (row) => row.children[column]?.textContent?.trim(),
-    );
-    expect(validity).toEqual([
+    const rows = [...document.querySelectorAll('.ant-table-tbody tr.ant-table-row')];
+    const values = (title: string) =>
+      rows.map((row) => row.children[header.indexOf(title)]?.textContent?.trim());
+    expect(values('listFilter.fields.validFrom')).toEqual([
+      'system.texts.unlimited',
+      'system.texts.unlimited',
+    ]);
+    expect(values('listFilter.fields.validUntil')).toEqual([
       'system.texts.permanent',
-      `system.texts.arg0ToArg1 system.texts.unlimited ${formatDateTime(VALID_UNTIL)}`,
+      formatDateTime(VALID_UNTIL),
     ]);
   });
 });

@@ -32,7 +32,6 @@
     "descriptionField": "描述",
     "edit": "编辑运行环境",
     "name": "环境名称",
-    "nodes": "在线 / 节点",
     "selectTenant": "请选择运行环境所属租户",
     "title": "运行环境"
   },
@@ -70,9 +69,7 @@
     "registeredAt": "注册时间",
     "remoteAddress": "远端地址",
     "resumed": "Agent 已恢复接单",
-    "runtime": "运行信息",
     "serverNode": "承载 Server 节点",
-    "slots": "可用 / 总槽位",
     "title": "节点管理"
   },
   "configuration": {
@@ -195,12 +192,9 @@
     "privateKeyPem": "CA 私钥 PEM",
     "privateKeyPlaceholder": "粘贴 PKCS#8、EC 或 RSA 私钥 PEM",
     "securityWarning": "CA 私钥属于高敏感凭据。保存后使用仅由 Server 启动配置提供的 Agent Manager 根密钥进行 AES-GCM 加密，接口不会再次返回明文。",
-    "tab": "mTLS CA",
-    "validity": "有效期"
+    "tab": "mTLS CA"
   },
   "diagnostics": {
-    "analysisSampleCount": "{count} / {total}",
-    "analysisScope": "分析样本",
     "analysisWindowHint": "趋势和产品默认阈值最多分析符合条件的最近 {count} 条样本；完整历史仍可通过下方分页样本表查看。",
     "analysisWindowTruncated": "当前筛选条件匹配更多样本；为保护浏览器和 Server 性能，本次只分析最近 {count} 条。",
     "collectedAt": "采集时间",

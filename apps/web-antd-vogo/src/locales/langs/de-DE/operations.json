@@ -183,9 +183,6 @@
     "kind": "Typ",
     "logTypesLabel": "Protokollarten",
     "tenantScope": "Mandantenbereich",
-    "delivery": "Versandstatus",
-    "successLine": "Letzter Erfolg: {time}",
-    "failureLine": "Letzter Fehler: {time}",
     "recovered": "Wiederhergestellt",
     "test": "Testen",
     "testSuccess": "Ein Testprotokoll wurde an „{name}“ gesendet",
@@ -193,7 +190,6 @@
     "backlog": "Rückstand",
     "notices": "Benachrichtigte Mandanten",
     "deleteConfirm": "Möchten Sie das Weiterleitungsziel „{name}“ wirklich löschen? Danach wird nicht mehr weitergeleitet; bereits gesendete Protokolle sind nicht betroffen.",
-    "runtimeDropped": "Keine Protokolldatei geschrieben, {count} Zeilen Laufzeitprotokoll verworfen",
     "runtimeDroppedHint": "Wenn der Dienst nur auf die Standardausgabe protokolliert und keine Protokolldatei schreibt, können die während einer Zielstörung erzeugten Laufzeitprotokolle nicht nachgeliefert werden. Für eine zuverlässige Erfassung schreiben Sie Protokolldateien oder lassen Sie die Standardausgabe des Containers vom Betreiber erfassen.",
     "kinds": {
       "kafka": "Kafka",

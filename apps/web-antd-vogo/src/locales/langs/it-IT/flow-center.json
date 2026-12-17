@@ -109,7 +109,6 @@
   "submitHint": "Se esiste già un flusso attivo con lo stesso codice di business, un nuovo avvio viene bloccato.",
   "started": "Flusso avviato",
   "detail": "Dettagli",
-  "flowVersion": "Flusso e versione",
   "createdAt": "Data di avvio",
   "endedAt": "Data di fine",
   "round": "Ciclo di lavorazione",

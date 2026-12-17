@@ -32,7 +32,8 @@ const columns = computed(() => [
   { dataIndex: 'fingerprint', key: 'fingerprint', title: t('localKeys.fingerprint'), width: 180 },
   { key: 'role', title: t('localKeys.role'), width: 110 },
   { key: 'generatedAt', title: t('localKeys.generatedAt'), width: LIST_WIDTH.dateTime },
-  { key: 'holders', title: t('localKeys.holders'), width: 320 },
+  { key: 'holders', title: t('localKeys.holders'), width: 160 },
+  { dataIndex: 'missingNodes', title: t('localKeys.missingNodes'), width: 320 },
 ]);
 
 const hasMissing = computed(() =>
@@ -67,12 +68,12 @@ function isRequired(role: EncryptionApi.LocalKeyHolding['role']): boolean {
           {{ formatTime(record.generatedAt) }}
         </template>
         <template v-else-if="column.key === 'holders'">
-          <span>
-            {{ t('localKeys.holderCount', { held: record.held, online: status.onlineNodes }) }}
-          </span>
+          {{ t('localKeys.holderCount', { held: record.held, online: status.onlineNodes }) }}
+        </template>
+        <template v-else-if="column.dataIndex === 'missingNodes'">
           <div
             v-if="record.role === 'unregistered'"
-            class="text-xs text-muted-foreground"
+            class="truncate text-muted-foreground"
             data-test="encryption-local-key-unregistered"
           >
             {{ t('localKeys.unregisteredHint') }}
@@ -80,11 +81,13 @@ function isRequired(role: EncryptionApi.LocalKeyHolding['role']): boolean {
           <div
             v-else-if="record.missingNodes.length > 0"
             :class="isRequired(record.role) ? 'text-red-500' : 'text-muted-foreground'"
-            class="text-xs"
+            class="truncate"
+            :title="record.missingNodes.join(', ')"
             data-test="encryption-local-key-missing"
           >
             {{ t('localKeys.missingOn', { nodes: record.missingNodes.join(', ') }) }}
           </div>
+          <template v-else>—</template>
         </template>
       </template>
     </a-table>

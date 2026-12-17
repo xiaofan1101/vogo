@@ -109,7 +109,6 @@
   "submitHint": "Jika sudah ada alur kerja aktif dengan nomor bisnis yang sama, pengajuan ganda akan dicegah.",
   "started": "Alur kerja telah dimulai",
   "detail": "Detail",
-  "flowVersion": "Alur kerja dan versi",
   "createdAt": "Waktu dimulai",
   "endedAt": "Waktu selesai",
   "round": "Putaran penanganan",

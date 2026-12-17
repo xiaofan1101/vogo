@@ -293,9 +293,7 @@
   "deleteSourceConfirm": "Xóa nguồn danh tính: ",
   "deleteSourceHint": "Chỉ có thể xóa nguồn danh tính đã tắt và chưa từng đồng bộ hay liên kết tài khoản, phòng ban; ánh xạ vai trò và bản ghi xem trước đồng bộ sẽ bị xóa cùng.",
   "boundUsers": "Số tài khoản đã liên kết",
-  "summary": "Kết quả đồng bộ",
   "finishedAt": "Thời gian hoàn tất",
-  "runSummary": "Nhân sự {users}, phòng ban {departments}, thu hồi {revoked}",
   "disableConfirm": "Sau khi tắt, các phiên đăng nhập qua nguồn danh tính này sẽ mất hiệu lực, các vai trò do thư mục cấp sẽ bị thu hồi. Tắt nguồn danh tính này?",
   "disable": "Tắt nguồn danh tính"
 }

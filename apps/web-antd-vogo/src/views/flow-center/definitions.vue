@@ -10,6 +10,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
+import { $t } from '#/locales';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import Designer from './components/designer.vue';
@@ -61,6 +62,7 @@ const columns = computed(() => [
     width: 240,
     ellipsis: true,
   },
+  { dataIndex: 'code', title: $t('flow-center.code'), width: 190 },
   { title: t('category'), key: 'category', dataIndex: 'category', width: 140, ellipsis: true },
   {
     title: t('description'),
@@ -70,7 +72,8 @@ const columns = computed(() => [
     ellipsis: true,
   },
   { title: t('revision'), key: 'revision', dataIndex: 'revision', width: 110, ellipsis: true },
-  { title: t('status'), key: 'status', width: 160 },
+  { title: $t('listColumns.publication'), dataIndex: 'publishedVersionId', width: 160 },
+  { title: t('status'), key: 'status', width: LIST_WIDTH.status },
   { title: t('updatedAt'), key: 'updatedAt', width: LIST_WIDTH.dateTime, ellipsis: true },
   { title: t('actions'), key: 'action', fixed: 'right' as const, width: 100 },
 ]);
@@ -125,19 +128,14 @@ const columns = computed(() => [
       "
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'name'">
-          <strong class="block truncate" :title="record.name">{{ record.name }}</strong>
-          <div class="truncate text-xs text-muted-foreground" :title="record.code">
-            {{ record.code }}
-          </div>
-        </template>
-        <template v-else-if="column.key === 'status'">
+        <template v-if="column.key === 'status'">
           <a-tag :color="record.enabled ? 'green' : 'default'">
             {{ t(record.enabled ? 'enabled' : 'disabled') }}
           </a-tag>
-          <a-tag v-if="record.publishedVersionId === '0'">
-            {{ t('unpublished') }}
-          </a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'publishedVersionId'">
+          <a-tag v-if="record.publishedVersionId === '0'">{{ t('unpublished') }}</a-tag>
+          <template v-else>{{ t('published') }}</template>
         </template>
         <template v-else-if="column.key === 'updatedAt'">
           {{ timeText(record.updatedAt) }}

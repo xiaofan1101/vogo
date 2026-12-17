@@ -7,7 +7,6 @@
   "defaultDeny": "Mọi API chưa đăng ký hoặc chưa bật đều bị từ chối gọi. Các API quản trị không nằm trong danh mục này.",
   "tokenRule": "Token chỉ có thể gọi các API đã mở của tenant này và đã được cấp quyền cho vai trò; token mất hiệu lực khi bị tắt, hết hạn hoặc vai trò bị thu hồi quyền.",
   "api": "API",
-  "route": "Phương thức và đường dẫn",
   "service": "Dịch vụ",
   "accessMode": "Phương thức cấp quyền",
   "status": "Trạng thái",

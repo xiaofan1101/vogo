@@ -183,9 +183,6 @@
     "kind": "Tipo",
     "logTypesLabel": "Tipos de log",
     "tenantScope": "Escopo de locatários",
-    "delivery": "Envio",
-    "successLine": "Último sucesso: {time}",
-    "failureLine": "Última falha: {time}",
     "recovered": "Recuperado",
     "test": "Testar",
     "testSuccess": "Um log de teste foi enviado para “{name}”",
@@ -193,7 +190,6 @@
     "backlog": "Acúmulo",
     "notices": "Locatários notificados",
     "deleteConfirm": "Excluir o destino de encaminhamento “{name}”? Os logs não serão mais encaminhados para ele. Os logs já enviados não são afetados.",
-    "runtimeDropped": "Nenhum arquivo de log gravado; {count} linhas de log de execução descartadas",
     "runtimeDroppedHint": "Quando o serviço registra logs apenas na saída padrão e não grava arquivo de log, os logs de execução gerados enquanto o destino está fora do ar não podem ser reenviados. Para uma coleta confiável, grave arquivos de log ou faça a implantação coletar a saída padrão do contêiner.",
     "kinds": {
       "kafka": "Kafka",

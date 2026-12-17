@@ -3,15 +3,16 @@
  * 标签、头像等与文字共用一列时，使用为组合内容预留空间的宽度。
  */
 export const LIST_WIDTH = {
+  account: 180,
   actor: 180,
   dateTime: 180,
   deptName: 180,
   email: 240,
-  emailWithBadge: 280,
   environment: 120,
   id: 200,
   invoiceNo: 220,
   ip: 160,
+  memberUserId: 160,
   name: 220,
   nameWithBadges: 260,
   orderNo: 320,

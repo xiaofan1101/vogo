@@ -56,8 +56,21 @@ const columns = computed(() => [
     title: $t('task-center.executions.job'),
     width: 230,
   },
+  { dataIndex: 'jobCode', title: $t('task-center.jobs.code'), width: 190 },
   { dataIndex: 'triggerType', title: $t('task-center.executions.triggerType'), width: 125 },
   { dataIndex: 'progress', title: $t('task-center.executions.progress'), width: 170 },
+  {
+    align: 'right' as const,
+    key: 'completedShards',
+    title: $t('listColumns.completedShards'),
+    width: 165,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'totalShards',
+    title: $t('task-center.jobs.shardCount'),
+    width: 120,
+  },
   {
     align: 'right' as const,
     dataIndex: 'durationMs',
@@ -273,11 +286,7 @@ useFieldAccess('job-center:execution');
       @change="tableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'jobName'">
-          <div class="font-medium">{{ record.jobName }}</div>
-          <div class="font-mono text-xs text-muted-foreground">{{ record.jobCode }}</div>
-        </template>
-        <template v-else-if="column.dataIndex === 'triggerType'">
+        <template v-if="column.dataIndex === 'triggerType'">
           {{ $t(`task-center.options.trigger.${record.triggerType}`) }}
         </template>
         <template v-else-if="column.dataIndex === 'status'">
@@ -285,9 +294,9 @@ useFieldAccess('job-center:execution');
         </template>
         <template v-else-if="column.dataIndex === 'progress'">
           <a-progress :percent="record.progress" size="small" />
-          <div class="text-xs text-muted-foreground">
-            {{ record.successShards + record.failedShards }} / {{ record.totalShards }}
-          </div>
+        </template>
+        <template v-else-if="column.key === 'completedShards'">
+          {{ record.successShards + record.failedShards }}
         </template>
         <template v-else-if="column.dataIndex === 'durationMs'">
           {{ formatDuration(record.durationMs) }}

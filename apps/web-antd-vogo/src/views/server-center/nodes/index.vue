@@ -7,6 +7,7 @@ import { useAccess } from '@vben/access';
 
 import { getServerNodesApi, syncServerMasterKeysApi } from '#/api/server-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import { $t } from '#/locales';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import VerifyDialog from '../encryption/components/verify-dialog.vue';
@@ -42,7 +43,9 @@ const columns = computed(() => [
   { dataIndex: 'nodeId', key: 'nodeId', title: t('nodeId'), width: 90 },
   { key: 'name', title: t('name'), width: LIST_WIDTH.name },
   { dataIndex: 'ip', key: 'ip', title: t('ip'), width: LIST_WIDTH.ip },
-  { key: 'version', title: t('version'), width: 200 },
+  { key: 'version', dataIndex: 'version', title: t('version'), width: 150 },
+  { dataIndex: 'commit', title: $t('listColumns.commit'), width: 165 },
+  { dataIndex: 'builtAt', title: $t('listColumns.builtAt'), width: LIST_WIDTH.dateTime },
   { key: 'startedAt', title: t('startedAt'), width: LIST_WIDTH.dateTime },
   { key: 'lastRenewAt', title: t('lastRenewAt'), width: LIST_WIDTH.dateTime },
   { key: 'masterKeys', title: t('masterKeys'), width: 200 },
@@ -134,13 +137,15 @@ onMounted(load);
               }}</a-tag>
             </div>
           </template>
-          <template v-else-if="column.key === 'version'">
-            <div>{{ record.version || '—' }}</div>
-            <div class="text-xs text-muted-foreground">
-              {{ record.commit && record.commit !== 'dev' ? record.commit.slice(0, 12) : '' }}
-              {{ record.builtAt ? formatTime(record.builtAt) : '' }}
-            </div>
+          <template v-else-if="column.key === 'version'">{{ record.version || '—' }}</template>
+          <template v-else-if="column.dataIndex === 'commit'">
+            <span dir="ltr">{{
+              record.commit && record.commit !== 'dev' ? record.commit : '—'
+            }}</span>
           </template>
+          <template v-else-if="column.dataIndex === 'builtAt'">{{
+            record.builtAt ? formatTime(record.builtAt) : '—'
+          }}</template>
           <template v-else-if="column.key === 'startedAt'">
             {{ formatTime(record.startedAt) }}
           </template>

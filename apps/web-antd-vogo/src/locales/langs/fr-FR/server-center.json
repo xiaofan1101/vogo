@@ -145,7 +145,6 @@
     "localKeySummary": "Clé principale locale {fingerprint}",
     "historyTitle": "Clés principales précédentes",
     "historyDescription": "Une clé principale remplacée ne sert plus qu'à déchiffrer les anciennes données. Elle ne peut être supprimée qu'après un rechiffrement complet effectué depuis son remplacement, et lorsque le décompte n'indique plus aucune donnée chiffrée avec elle.",
-    "masterKey": "Clé principale",
     "addedAt": "Ajoutée le",
     "retiredAt": "Remplacée le",
     "remaining": "Données chiffrées restantes",
@@ -202,6 +201,7 @@
       "holders": "Détenue par les nœuds en ligne",
       "holderCount": "{held}/{online}",
       "missingOn": "Manquante sur : {nodes}",
+      "missingNodes": "Nœuds manquants",
       "unregisteredHint": "Cette clé n'a pas été générée dans la console d'administration et ne peut pas être synchronisée",
       "empty": "Aucune clé maîtresse locale pour l'instant"
     }

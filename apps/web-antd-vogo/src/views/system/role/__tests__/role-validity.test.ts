@@ -218,10 +218,9 @@ describe('role validity', () => {
 
   it('lists each role as permanent or with its validity period', async () => {
     await mountRoles([operator, { ...operator, id: '4', name: '审计', validFrom: VALID_FROM }]);
-    expect(cellOf('运营', 'system.texts.roleValidity')).toBe('system.texts.permanent');
-    expect(cellOf('审计', 'system.texts.roleValidity')).toBe(
-      `system.texts.arg0ToArg1 ${formatDateTime(VALID_FROM)} system.texts.unlimited`,
-    );
+    expect(cellOf('运营', 'listFilter.fields.validUntil')).toBe('system.texts.permanent');
+    expect(cellOf('审计', 'listFilter.fields.validFrom')).toBe(formatDateTime(VALID_FROM));
+    expect(cellOf('审计', 'listFilter.fields.validUntil')).toBe('system.texts.permanent');
   });
 
   it('keeps built-in roles enabled, permanent and undeletable', async () => {

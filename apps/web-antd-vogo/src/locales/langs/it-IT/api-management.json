@@ -7,7 +7,6 @@
   "defaultDeny": "Le API non registrate o non abilitate rifiutano tutte le chiamate. Le API del pannello di amministrazione non fanno parte di questo elenco.",
   "tokenRule": "Un token può chiamare solo le API aperte del proprio tenant e autorizzate per il suo ruolo; smette di funzionare se disabilitato, scaduto o se il ruolo perde l'autorizzazione.",
   "api": "API",
-  "route": "Metodo e percorso",
   "service": "Servizio",
   "accessMode": "Modalità di autorizzazione",
   "status": "Stato",

@@ -7,7 +7,6 @@
   "defaultDeny": "Aufrufe nicht registrierter oder nicht aktivierter APIs werden abgelehnt. Schnittstellen der Verwaltungsoberfläche sind nicht in diesem Verzeichnis enthalten.",
   "tokenRule": "Ein Token kann nur APIs aufrufen, die für diesen Mandanten freigegeben und für die Rolle autorisiert sind. Nach Deaktivierung, Ablauf oder Entzug der Rollenberechtigung wird es ungültig.",
   "api": "API",
-  "route": "Methode und Pfad",
   "service": "Dienst",
   "accessMode": "Autorisierungsart",
   "status": "Status",

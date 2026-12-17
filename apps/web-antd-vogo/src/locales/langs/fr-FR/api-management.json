@@ -7,7 +7,6 @@
   "defaultDeny": "Les appels vers les API non enregistrées ou non activées sont refusés. Les API d'administration du back-office ne figurent pas dans ce répertoire.",
   "tokenRule": "Un jeton ne peut appeler que les API ouvertes par ce locataire et autorisées pour son rôle ; il devient invalide en cas de désactivation, d'expiration ou de retrait d'autorisation du rôle.",
   "api": "API",
-  "route": "Méthode et chemin",
   "service": "Service",
   "accessMode": "Mode d'autorisation",
   "status": "Statut",

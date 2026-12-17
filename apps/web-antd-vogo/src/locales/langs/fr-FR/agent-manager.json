@@ -32,7 +32,6 @@
     "descriptionField": "Description",
     "edit": "Modifier l'environnement d'exécution",
     "name": "Nom de l'environnement",
-    "nodes": "En ligne / Nœuds",
     "selectTenant": "Veuillez sélectionner le locataire propriétaire de l'environnement d'exécution",
     "title": "Environnements d'exécution"
   },
@@ -70,9 +69,7 @@
     "registeredAt": "Enregistré le",
     "remoteAddress": "Adresse distante",
     "resumed": "L'Agent a repris la prise de tâches",
-    "runtime": "Informations d'exécution",
     "serverNode": "Nœud Server hôte",
-    "slots": "Emplacements disponibles / total",
     "title": "Gestion des nœuds"
   },
   "configuration": {
@@ -195,12 +192,9 @@
     "privateKeyPem": "Clé privée CA PEM",
     "privateKeyPlaceholder": "Collez une clé privée PEM PKCS#8, EC ou RSA",
     "securityWarning": "La clé privée de la CA est un identifiant hautement sensible. Après l'enregistrement, elle est chiffrée en AES-GCM avec la clé racine de l'Agent Manager, fournie uniquement par la configuration de démarrage du Server ; l'API ne renvoie plus jamais le texte en clair.",
-    "tab": "CA mTLS",
-    "validity": "Validité"
+    "tab": "CA mTLS"
   },
   "diagnostics": {
-    "analysisSampleCount": "{count} / {total}",
-    "analysisScope": "Échantillons analysés",
     "analysisWindowHint": "Les tendances et les seuils par défaut du produit analysent au plus les {count} échantillons correspondants les plus récents ; l'historique complet reste consultable dans le tableau paginé des échantillons ci-dessous.",
     "analysisWindowTruncated": "Les filtres actuels correspondent à davantage d'échantillons ; pour préserver les performances du navigateur et du Server, seuls les {count} plus récents sont analysés.",
     "collectedAt": "Collecté le",

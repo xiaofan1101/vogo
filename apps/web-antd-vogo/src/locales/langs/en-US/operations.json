@@ -183,9 +183,6 @@
     "kind": "Type",
     "logTypesLabel": "Log Types",
     "tenantScope": "Tenant Scope",
-    "delivery": "Delivery",
-    "successLine": "Last success: {time}",
-    "failureLine": "Last failure: {time}",
     "recovered": "Recovered",
     "test": "Test",
     "testSuccess": "A test log was sent to \"{name}\"",
@@ -193,7 +190,6 @@
     "backlog": "Backlog",
     "notices": "Notified Tenants",
     "deleteConfirm": "Delete forwarding target \"{name}\"? Logs will no longer be forwarded to it. Logs already sent are not affected.",
-    "runtimeDropped": "No log file written; {count} runtime log lines dropped",
     "runtimeDroppedHint": "When the service logs only to standard output and writes no log file, runtime logs produced while the target is down cannot be resent. For reliable collection, write log files or have the deployment collect the container's standard output.",
     "kinds": {
       "kafka": "Kafka",

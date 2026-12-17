@@ -293,9 +293,7 @@
   "deleteSourceConfirm": "Kimlik kaynağını sil: ",
   "deleteSourceHint": "Yalnızca devre dışı bırakılmış ve hiç eşitleme yapmamış ya da hesap veya departman bağlamamış kimlik kaynakları silinebilir; rol eşlemeleri ve eşitleme önizleme kayıtları da birlikte silinir.",
   "boundUsers": "Bağlı hesap sayısı",
-  "summary": "Eşitleme sonucu",
   "finishedAt": "Tamamlanma zamanı",
-  "runSummary": "Personel {users}, departman {departments}, iptal {revoked}",
   "disableConfirm": "Devre dışı bırakıldığında bu kimlik kaynağıyla açılmış oturumlar geçersiz olur ve dizin tarafından verilen roller geri alınır. Devre dışı bırakılsın mı?",
   "disable": "Kimlik kaynağını devre dışı bırak"
 }

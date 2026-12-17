@@ -57,6 +57,7 @@ const columns = computed(() => [
     title: $t('config-center.common.application'),
     width: 180,
   },
+  { dataIndex: 'appId', title: $t('config-center.config.applicationCode'), width: 210 },
   {
     dataIndex: 'environment',
     title: $t('config-center.common.environment'),
@@ -359,11 +360,7 @@ onMounted(async () => {
       @change="tableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'appName'">
-          <div class="cell-main">{{ record.appName }}</div>
-          <div class="cell-sub">{{ record.appId }}</div>
-        </template>
-        <template v-else-if="column.dataIndex === 'version'">
+        <template v-if="column.dataIndex === 'version'">
           <span class="font-mono">v{{ record.version }}</span>
         </template>
         <template v-else-if="column.dataIndex === 'releaseType'">
@@ -543,18 +540,9 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.cell-sub {
-  font-size: 12px;
-  color: hsl(var(--muted-foreground));
-}
-
 .pending-label {
   display: inline-block;
   padding-inline-end: 8px;
-}
-
-.cell-main {
-  font-weight: 500;
 }
 
 .gray-rule {

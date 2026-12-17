@@ -183,9 +183,6 @@
     "kind": "Tipo",
     "logTypesLabel": "Tipos de registro",
     "tenantScope": "Ámbito de inquilinos",
-    "delivery": "Entrega",
-    "successLine": "Último éxito: {time}",
-    "failureLine": "Último fallo: {time}",
     "recovered": "Recuperado",
     "test": "Probar",
     "testSuccess": "Se ha enviado un registro de prueba a «{name}»",
@@ -193,7 +190,6 @@
     "backlog": "Pendientes",
     "notices": "Inquilinos notificados",
     "deleteConfirm": "¿Eliminar el destino de reenvío «{name}»? Ya no se le reenviarán registros. Los registros ya enviados no se ven afectados.",
-    "runtimeDropped": "No se escribe archivo de registro; {count} líneas de registro de ejecución descartadas",
     "runtimeDroppedHint": "Cuando el servicio solo registra en la salida estándar y no escribe ningún archivo de registro, los registros de ejecución generados mientras el destino está caído no se pueden reenviar. Para una recogida fiable, escriba archivos de registro o haga que el despliegue recoja la salida estándar del contenedor.",
     "kinds": {
       "kafka": "Kafka",

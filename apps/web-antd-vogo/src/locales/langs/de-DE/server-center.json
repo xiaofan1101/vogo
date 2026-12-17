@@ -145,7 +145,6 @@
     "localKeySummary": "Lokaler Hauptschlüssel {fingerprint}",
     "historyTitle": "Frühere Hauptschlüssel",
     "historyDescription": "Abgelöste Hauptschlüssel werden nur noch zum Entschlüsseln alter Daten verwendet. Ein Schlüssel kann erst gelöscht werden, wenn nach seiner Ablösung eine Neuverschlüsselung vollständig durchgelaufen ist und die Zählung keine damit verschlüsselten Daten mehr ausweist.",
-    "masterKey": "Hauptschlüssel",
     "addedAt": "Hinzugefügt am",
     "retiredAt": "Abgelöst am",
     "remaining": "Verbleibende verschlüsselte Daten",
@@ -202,6 +201,7 @@
       "holders": "Bei Online-Knoten",
       "holderCount": "{held}/{online}",
       "missingOn": "Fehlt auf: {nodes}",
+      "missingNodes": "Fehlende Knoten",
       "unregisteredHint": "Dieser Schlüssel wurde nicht in der Verwaltung erzeugt und kann nicht synchronisiert werden",
       "empty": "Noch keine lokalen Hauptschlüssel"
     }

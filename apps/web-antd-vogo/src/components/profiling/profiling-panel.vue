@@ -58,10 +58,12 @@ const { hasAccessByCodes } = useAccess();
 const canDelete = computed(() => hasAccessByCodes([codes.value.delete]));
 const columns = computed(() => [
   { key: 'target', title: t(`target.${props.scope}`), width: 240 },
-  { key: 'profile', title: t('profileTypes'), width: 300 },
+  { dataIndex: 'profileTypes', title: t('profileTypes'), width: 300 },
+  { dataIndex: 'seconds', title: t('seconds'), width: 165 },
   { key: 'size', title: t('size'), width: 110 },
   { key: 'expiresAt', title: t('expiresAt'), width: LIST_WIDTH.dateTime },
-  { key: 'status', title: $t('operations.common.status'), width: 200 },
+  { key: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
+  { dataIndex: 'error', title: $t('operations.common.error'), width: 260 },
   { dataIndex: 'createdByName', title: $t('operations.common.createdBy'), width: LIST_WIDTH.actor },
   { key: 'createdAt', title: $t('operations.common.createdAt'), width: LIST_WIDTH.dateTime },
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 190 },
@@ -176,14 +178,11 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
         <template v-if="column.key === 'target'">
           {{ record.targetName }}
         </template>
-        <template v-else-if="column.key === 'profile'">
+        <template v-else-if="column.dataIndex === 'profileTypes'">
           <TableCellTags :items="record.profileTypes?.map(profileTypeLabel)" />
-          <div
-            v-if="windowSummary(record as ProfilingApi.Item)"
-            class="text-xs text-muted-foreground"
-          >
-            {{ windowSummary(record as ProfilingApi.Item) }}
-          </div>
+        </template>
+        <template v-else-if="column.dataIndex === 'seconds'">
+          {{ windowSummary(record as ProfilingApi.Item) || '—' }}
         </template>
         <template v-else-if="column.key === 'status'">
           <a-tag
@@ -192,14 +191,14 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
           >
             {{ statusLabel(record.status) }}
           </a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'error'">
           <a-tooltip v-if="record.error" :title="record.error">
-            <div
-              class="max-w-[220px] truncate text-xs text-destructive"
-              data-test="profiling-error"
-            >
+            <div class="truncate text-destructive" data-test="profiling-error">
               {{ record.error }}
             </div>
           </a-tooltip>
+          <template v-else>—</template>
         </template>
         <template v-else-if="column.key === 'size'">
           {{ record.status === 'done' ? formatFileSize(record.size) : '—' }}

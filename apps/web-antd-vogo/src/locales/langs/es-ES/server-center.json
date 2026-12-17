@@ -145,7 +145,6 @@
     "localKeySummary": "Clave maestra local {fingerprint}",
     "historyTitle": "Claves maestras anteriores",
     "historyDescription": "Las claves maestras sustituidas solo se usan para descifrar datos antiguos. Solo se puede eliminar una cuando, después de sustituirla, se ha completado un nuevo cifrado y el recuento indica que no quedan datos cifrados con ella.",
-    "masterKey": "Clave maestra",
     "addedAt": "Añadida",
     "retiredAt": "Sustituida",
     "remaining": "Datos restantes",
@@ -202,6 +201,7 @@
       "holders": "En nodos en línea",
       "holderCount": "{held}/{online}",
       "missingOn": "Falta en: {nodes}",
+      "missingNodes": "Nodos sin la clave",
       "unregisteredHint": "Esta clave no se generó en la consola de administración y no se puede sincronizar",
       "empty": "Todavía no hay claves maestras locales"
     }

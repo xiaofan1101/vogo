@@ -45,8 +45,11 @@ const columns = computed(() => [
     width: LIST_WIDTH.nameWithBadges,
   },
   { dataIndex: 'driver', title: $t('system.texts.storageDriver'), width: 100 },
-  { ellipsis: true, key: 'location', title: $t('system.texts.storageLocation'), width: 320 },
-  { key: 'usage', title: $t('system.texts.storedFiles'), width: 180 },
+  { dataIndex: 'localPath', title: $t('system.texts.localPath'), width: 260 },
+  { dataIndex: 'endpoint', title: $t('listColumns.endpoint'), width: 260 },
+  { dataIndex: 'bucket', title: $t('listColumns.bucket'), width: 200 },
+  { align: 'right' as const, key: 'fileCount', title: $t('system.texts.fileCount'), width: 130 },
+  { align: 'right' as const, key: 'totalSize', title: $t('listColumns.totalSize'), width: 140 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 360 },
 ]);
@@ -80,10 +83,6 @@ function emptyForm(): StorageConfigApi.EditParams {
     secretKey: '',
     status: 1,
   };
-}
-
-function location(item: StorageConfigApi.Item) {
-  return item.driver === 'local' ? item.localPath : `${item.endpoint} / ${item.bucket}`;
 }
 
 const usage = ref<Record<string, StorageConfigApi.Usage>>({});
@@ -260,18 +259,17 @@ onMounted(loadData);
         <template v-if="column.dataIndex === 'driver'">
           {{ storageDriverLabel(record.driver) }}
         </template>
-        <template v-if="column.key === 'location'">
-          <span :title="location(record as StorageConfigApi.Item)">
-            {{ location(record as StorageConfigApi.Item) }}
-          </span>
+        <template v-if="column.dataIndex === 'localPath'">
+          {{ record.driver === 'local' ? record.localPath : '—' }}
         </template>
-        <template v-if="column.key === 'usage'">
-          {{
-            $t('system.texts.storedFilesArg0Arg1', {
-              arg0: fileCount(record as StorageConfigApi.Item),
-              arg1: formatFileSize(usage[record.id]?.totalSize ?? 0),
-            })
-          }}
+        <template v-if="column.dataIndex === 'endpoint' || column.dataIndex === 'bucket'">
+          {{ record.driver === 'local' ? '—' : record[column.dataIndex] || '—' }}
+        </template>
+        <template v-if="column.key === 'fileCount'">{{
+          fileCount(record as StorageConfigApi.Item)
+        }}</template>
+        <template v-if="column.key === 'totalSize'">
+          {{ formatFileSize(usage[record.id]?.totalSize ?? 0) }}
         </template>
         <template v-if="column.dataIndex === 'status'">
           <DictTag type="sys_common_status" :value="record.status" />

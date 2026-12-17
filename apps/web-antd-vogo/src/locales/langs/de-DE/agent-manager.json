@@ -32,7 +32,6 @@
     "descriptionField": "Beschreibung",
     "edit": "Laufzeitumgebung bearbeiten",
     "name": "Umgebungsname",
-    "nodes": "Online / Knoten",
     "selectTenant": "Bitte wählen Sie den Mandanten aus, zu dem die Laufzeitumgebung gehört",
     "title": "Laufzeitumgebungen"
   },
@@ -70,9 +69,7 @@
     "registeredAt": "Registriert am",
     "remoteAddress": "Remote-Adresse",
     "resumed": "Agent nimmt wieder Aufgaben an",
-    "runtime": "Laufzeitinformationen",
     "serverNode": "Zuständiger Server-Knoten",
-    "slots": "Verfügbare / gesamte Slots",
     "title": "Knotenverwaltung"
   },
   "configuration": {
@@ -195,12 +192,9 @@
     "privateKeyPem": "Privater CA-Schlüssel (PEM)",
     "privateKeyPlaceholder": "Privaten PKCS#8-, EC- oder RSA-Schlüssel als PEM einfügen",
     "securityWarning": "Der private CA-Schlüssel ist ein hochvertrauliches Anmeldedatum. Nach dem Speichern wird er per AES-GCM mit dem Agent-Manager-Root-Schlüssel verschlüsselt, der ausschließlich über die Startkonfiguration des Servers bereitgestellt wird; die Schnittstelle gibt den Klartext nie wieder zurück.",
-    "tab": "mTLS-CA",
-    "validity": "Gültigkeit"
+    "tab": "mTLS-CA"
   },
   "diagnostics": {
-    "analysisSampleCount": "{count} / {total}",
-    "analysisScope": "Analysestichproben",
     "analysisWindowHint": "Trends und Standardschwellen des Produkts werden anhand von höchstens {count} der neuesten passenden Stichproben ausgewertet; den vollständigen Verlauf sehen Sie in der paginierten Stichprobentabelle unten.",
     "analysisWindowTruncated": "Die aktuellen Filter treffen auf mehr Stichproben zu; zum Schutz der Leistung von Browser und Server werden diesmal nur die neuesten {count} analysiert.",
     "collectedAt": "Erfasst am",

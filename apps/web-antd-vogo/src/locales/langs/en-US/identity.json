@@ -293,9 +293,7 @@
   "deleteSourceConfirm": "Delete identity source: ",
   "deleteSourceHint": "Only disabled sources that never synced or bound accounts or departments can be deleted. Role mappings and sync previews are deleted with it.",
   "boundUsers": "Bound accounts",
-  "summary": "Result",
   "finishedAt": "Finished at",
-  "runSummary": "{users} people, {departments} departments, {revoked} revoked",
   "disableConfirm": "Disabling ends sessions signed in through this source and withdraws roles granted by the directory. Disable it?",
   "disable": "Disable identity source"
 }

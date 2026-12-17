@@ -145,7 +145,6 @@
     "localKeySummary": "本機主金鑰 {fingerprint}",
     "historyTitle": "歷史主金鑰",
     "historyDescription": "換下來的主金鑰只用於解密舊密文。必須在它被換下後執行完一次重新加密，且統計中已沒有它的密文時才能刪除。",
-    "masterKey": "主金鑰",
     "addedAt": "加入時間",
     "retiredAt": "換下時間",
     "remaining": "剩餘密文",
@@ -202,6 +201,7 @@
       "holders": "線上節點持有",
       "holderCount": "{held}/{online} 台",
       "missingOn": "缺：{nodes}",
+      "missingNodes": "缺少的節點",
       "unregisteredHint": "這把主金鑰不是在後台產生的，不能同步",
       "empty": "還沒有本機主金鑰"
     }

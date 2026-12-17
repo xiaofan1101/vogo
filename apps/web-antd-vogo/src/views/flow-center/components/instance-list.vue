@@ -107,7 +107,9 @@ const columns = computed(() => [
     width: 280,
     ellipsis: true,
   },
-  { title: t('flowVersion'), key: 'flowVersion', width: 200, ellipsis: true },
+  { dataIndex: 'number', title: $t('listColumns.instanceNumber'), width: 240 },
+  { dataIndex: 'flowName', title: $t('flow-center.name'), width: LIST_WIDTH.name },
+  { dataIndex: 'version', title: $t('listColumns.version'), width: 110 },
   {
     title: t('initiator'),
     key: 'initiator',
@@ -117,7 +119,8 @@ const columns = computed(() => [
   },
   { title: t('priority'), key: 'priority', width: 100, ellipsis: true },
   { title: t('endedAt'), key: 'endedAt', width: LIST_WIDTH.dateTime, ellipsis: true },
-  { title: t('status'), key: 'status', width: 150 },
+  { title: $t('listColumns.overdue'), dataIndex: 'overdue', width: 135 },
+  { title: t('status'), key: 'status', width: 130 },
   { title: t('createdAt'), key: 'createdAt', width: LIST_WIDTH.dateTime, ellipsis: true },
   { title: t('actions'), key: 'action', fixed: 'right' as const, width: 90 },
 ]);
@@ -214,14 +217,14 @@ const columns = computed(() => [
           <a-button type="link" class="max-w-full !p-0" @click="show(record)">
             <span class="block min-w-0 truncate" :title="record.title">{{ record.title }}</span>
           </a-button>
-          <div class="text-xs text-muted-foreground">{{ record.number }}</div>
         </template>
-        <template v-else-if="column.key === 'flowVersion'">
-          {{ record.flowName }} · v{{ record.version }}
-        </template>
+        <template v-else-if="column.dataIndex === 'version'">v{{ record.version }}</template>
         <template v-else-if="column.key === 'status'">
           <a-tag :color="statusColor(record.status)">{{ t(record.status) }}</a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'overdue'">
           <a-tag v-if="record.overdue" color="red">{{ t('overdue') }}</a-tag>
+          <template v-else>—</template>
         </template>
         <template v-else-if="column.key === 'priority'">{{ t(record.priority) }}</template>
         <template v-else-if="column.key === 'createdAt' || column.key === 'endedAt'">

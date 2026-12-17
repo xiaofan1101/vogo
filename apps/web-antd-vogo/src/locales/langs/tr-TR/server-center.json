@@ -145,7 +145,6 @@
     "localKeySummary": "Yerel ana anahtar {fingerprint}",
     "historyTitle": "Önceki ana anahtarlar",
     "historyDescription": "Değiştirilen ana anahtarlar yalnızca eski şifreli verileri çözmek için kullanılır. Bir ana anahtar ancak değiştirildikten sonra bir yeniden şifreleme tamamlandığında ve istatistiklerde onunla şifrelenmiş veri kalmadığında silinebilir.",
-    "masterKey": "Ana anahtar",
     "addedAt": "Eklenme zamanı",
     "retiredAt": "Değiştirilme zamanı",
     "remaining": "Kalan şifreli veri",
@@ -202,6 +201,7 @@
       "holders": "Çevrimiçi düğümlerde",
       "holderCount": "{held}/{online}",
       "missingOn": "Eksik olduğu düğümler: {nodes}",
+      "missingNodes": "Eksik düğümler",
       "unregisteredHint": "Bu anahtar yönetim panelinde oluşturulmadığı için eşitlenemez",
       "empty": "Henüz yerel ana anahtar yok"
     }

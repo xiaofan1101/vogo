@@ -32,7 +32,6 @@
     "descriptionField": "الوصف",
     "edit": "تعديل بيئة التشغيل",
     "name": "اسم البيئة",
-    "nodes": "المتصلة / العقد",
     "selectTenant": "اختر المستأجر الذي تتبع له بيئة التشغيل",
     "title": "بيئات التشغيل"
   },
@@ -70,9 +69,7 @@
     "registeredAt": "وقت التسجيل",
     "remoteAddress": "العنوان البعيد",
     "resumed": "استأنف Agent استلام المهام",
-    "runtime": "معلومات التشغيل",
     "serverNode": "عقدة Server المستضيفة",
-    "slots": "الفتحات المتاحة / الإجمالية",
     "title": "إدارة العقد"
   },
   "configuration": {
@@ -195,12 +192,9 @@
     "privateKeyPem": "المفتاح الخاص لـ CA PEM",
     "privateKeyPlaceholder": "الصق مفتاحاً خاصاً بصيغة PEM من نوع PKCS#8 أو EC أو RSA",
     "securityWarning": "المفتاح الخاص لـ CA من بيانات الاعتماد شديدة الحساسية. بعد الحفظ يُشفَّر بـ AES-GCM باستخدام مفتاح الجذر لـ Agent Manager الذي لا يوفره إلا إعداد بدء تشغيل Server، ولن تُعيد الواجهة النص الصريح مرة أخرى.",
-    "tab": "mTLS CA",
-    "validity": "مدة الصلاحية"
+    "tab": "mTLS CA"
   },
   "diagnostics": {
-    "analysisSampleCount": "{count} / {total}",
-    "analysisScope": "عينات التحليل",
     "analysisWindowHint": "تحلّل الاتجاهات والحدود الافتراضية للمنتج آخر {count} عينة مطابقة كحد أقصى؛ ويمكن الاطلاع على السجل الكامل عبر جدول العينات المقسّم إلى صفحات أدناه.",
     "analysisWindowTruncated": "تطابق شروط التصفية الحالية عينات أكثر؛ ولحماية أداء المتصفح وServer لا يُحلَّل هذه المرة إلا آخر {count} عينة.",
     "collectedAt": "وقت الجمع",

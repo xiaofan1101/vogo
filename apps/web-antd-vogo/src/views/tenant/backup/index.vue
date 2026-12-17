@@ -64,12 +64,37 @@ const memberRestoreOpen = ref(false);
 const memberRestoreRecord = ref<TenantBackupApi.Item>();
 
 const columns = computed(() => [
-  { fixed: 'left' as const, key: 'tenantInfo', title: $t('tenant.common.tenant'), width: 260 },
+  {
+    fixed: 'left' as const,
+    key: 'tenantName',
+    title: $t('tenant.list.name'),
+    width: LIST_WIDTH.tenantName,
+  },
+  { dataIndex: 'tenantId', title: $t('tenant.common.tenantId'), width: LIST_WIDTH.id },
   { dataIndex: 'type', title: $t('tenant.backup.type'), width: 100 },
   { dataIndex: 'driver', title: $t('tenant.backup.driver'), width: 90 },
   { dataIndex: 'size', align: 'right' as const, title: $t('tenant.backup.size'), width: 110 },
   { key: 'fileName', title: $t('tenant.backup.fileName'), width: 260 },
-  { key: 'attempt', title: $t('tenant.backup.attempts'), width: 190 },
+  {
+    align: 'right' as const,
+    dataIndex: 'attempts',
+    title: $t('tenant.backup.attempts'),
+    width: 120,
+  },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'startedAt',
+    title: $t('system.texts.startTime'),
+    width: LIST_WIDTH.dateTime,
+  },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'finishedAt',
+    title: $t('operations.export.fields.finishedAt'),
+    width: LIST_WIDTH.dateTime,
+  },
+  { dataIndex: 'nextAttemptAt', title: $t('listColumns.retryAt'), width: LIST_WIDTH.dateTime },
+  { dataIndex: 'error', title: $t('operations.common.error'), width: 280 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 110 },
   {
     customRender: renderDateTimeCell,
@@ -238,11 +263,8 @@ onMounted(async () => {
       "
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'tenantInfo'">
-          <div>{{ tenantNameMap.get(record.tenantId) || record.tenantId }}</div>
-          <div v-if="tenantNameMap.has(record.tenantId)" class="font-mono text-xs text-gray-500">
-            {{ record.tenantId }}
-          </div>
+        <template v-if="column.key === 'tenantName'">
+          {{ tenantNameMap.get(record.tenantId) || '—' }}
         </template>
         <template v-else-if="column.key === 'fileName'">
           <span class="font-mono text-xs">{{ record.fileName || '—' }}</span>
@@ -251,28 +273,18 @@ onMounted(async () => {
           <a-tag :color="statusMap[record.status as string]?.color || 'default'">
             {{ statusMap[record.status as string]?.text || record.status }}
           </a-tag>
-          <div
-            v-if="record.error"
-            class="text-xs"
-            :class="record.status === 'failed' ? 'text-red-500' : 'text-amber-600'"
-          >
-            {{ record.error }}
-          </div>
         </template>
-        <template v-else-if="column.key === 'attempt'">
-          <div>{{ record.attempts }}</div>
-          <div v-if="record.finishedAt" class="text-xs text-muted-foreground">
-            {{ $t('tenant.backup.finishedAt') }} {{ formatDateTime(record.finishedAt) }}
-          </div>
-          <div
-            v-else-if="record.status === 'queued' && record.attempts > 0"
-            class="text-xs text-muted-foreground"
-          >
-            {{ $t('tenant.backup.nextAttemptAt') }} {{ formatDateTime(record.nextAttemptAt) }}
-          </div>
-          <div v-else-if="record.startedAt" class="text-xs text-muted-foreground">
-            {{ $t('tenant.backup.startedAt') }} {{ formatDateTime(record.startedAt) }}
-          </div>
+        <template v-else-if="column.dataIndex === 'nextAttemptAt'">
+          {{
+            record.status === 'queued' && record.attempts > 0
+              ? formatDateTime(record.nextAttemptAt)
+              : '—'
+          }}
+        </template>
+        <template v-else-if="column.dataIndex === 'error'">
+          <span :class="record.status === 'failed' ? 'text-red-500' : 'text-amber-600'">{{
+            record.error || '—'
+          }}</span>
         </template>
         <template v-else-if="column.dataIndex === 'driver'">
           <a-tag>{{ record.driver || 'local' }}</a-tag>

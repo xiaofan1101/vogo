@@ -293,9 +293,7 @@
   "deleteSourceConfirm": "Eliminare l'origine di identità: ",
   "deleteSourceHint": "È possibile eliminare solo origini di identità disabilitate che non hanno mai sincronizzato o associato account o reparti; vengono eliminate anche le mappature dei ruoli e le anteprime di sincronizzazione.",
   "boundUsers": "Account associati",
-  "summary": "Esito della sincronizzazione",
   "finishedAt": "Data di completamento",
-  "runSummary": "Persone {users}, reparti {departments}, revoche {revoked}",
   "disableConfirm": "Dopo la disattivazione, le sessioni avviate tramite questa origine di identità non saranno più valide e i ruoli concessi dalla directory verranno revocati. Disabilitarla?",
   "disable": "Disabilita origine di identità"
 }

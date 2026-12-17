@@ -32,7 +32,6 @@
     "descriptionField": "Descripción",
     "edit": "Editar entorno de ejecución",
     "name": "Nombre del entorno",
-    "nodes": "En línea / Nodos",
     "selectTenant": "Seleccione el inquilino propietario de este entorno de ejecución",
     "title": "Entornos de ejecución"
   },
@@ -70,9 +69,7 @@
     "registeredAt": "Fecha de registro",
     "remoteAddress": "Dirección remota",
     "resumed": "Agent reanudado",
-    "runtime": "Entorno de ejecución",
     "serverNode": "Nodo de servidor asignado",
-    "slots": "Ranuras disponibles / totales",
     "title": "Gestión de nodos"
   },
   "configuration": {
@@ -195,12 +192,9 @@
     "privateKeyPem": "PEM de la clave privada de la CA",
     "privateKeyPlaceholder": "Pegue una clave privada PEM PKCS#8, EC o RSA",
     "securityWarning": "Las claves privadas de la CA son muy sensibles. Se cifran con AES-GCM mediante la clave de arranque de Agent Manager, que solo recibe el proceso del servidor, y la API nunca las devuelve.",
-    "tab": "CA mTLS",
-    "validity": "Validez"
+    "tab": "CA mTLS"
   },
   "diagnostics": {
-    "analysisSampleCount": "{count} / {total}",
-    "analysisScope": "Muestras analizadas",
     "analysisWindowHint": "Las tendencias y las evaluaciones con los umbrales predeterminados del producto usan como máximo las {count} muestras coincidentes más recientes. Use la tabla paginada de muestras de abajo para consultar el historial completo.",
     "analysisWindowTruncated": "Hay más muestras que coinciden con este filtro. El análisis se limita a las {count} más recientes para proteger el rendimiento del navegador y del servidor.",
     "collectedAt": "Fecha de recogida",

@@ -32,7 +32,6 @@
     "descriptionField": "Açıklama",
     "edit": "Çalışma ortamını düzenle",
     "name": "Ortam adı",
-    "nodes": "Çevrimiçi / Düğüm",
     "selectTenant": "Lütfen çalışma ortamının ait olduğu kiracıyı seçin",
     "title": "Çalışma ortamları"
   },
@@ -70,9 +69,7 @@
     "registeredAt": "Kayıt zamanı",
     "remoteAddress": "Uzak adres",
     "resumed": "Agent yeniden iş almaya başladı",
-    "runtime": "Çalışma bilgileri",
     "serverNode": "Barındıran Server düğümü",
-    "slots": "Kullanılabilir / toplam yuva",
     "title": "Düğüm yönetimi"
   },
   "configuration": {
@@ -195,12 +192,9 @@
     "privateKeyPem": "CA özel anahtarı PEM",
     "privateKeyPlaceholder": "PKCS#8, EC veya RSA özel anahtar PEM'ini yapıştırın",
     "securityWarning": "CA özel anahtarları son derece hassas kimlik bilgileridir. Kaydedildikten sonra yalnızca Server başlangıç yapılandırmasının sağladığı Agent Manager kök anahtarıyla AES-GCM ile şifrelenir; API düz metni bir daha döndürmez.",
-    "tab": "mTLS CA",
-    "validity": "Geçerlilik süresi"
+    "tab": "mTLS CA"
   },
   "diagnostics": {
-    "analysisSampleCount": "{count} / {total}",
-    "analysisScope": "Analiz örnekleri",
     "analysisWindowHint": "Eğilimler ve ürün varsayılan eşikleri, koşullara uyan en son {count} örneği analiz eder; tüm geçmiş aşağıdaki sayfalı örnek tablosunda görülebilir.",
     "analysisWindowTruncated": "Geçerli filtre daha fazla örnekle eşleşiyor; tarayıcı ve Server performansını korumak için bu kez yalnızca en son {count} örnek analiz edildi.",
     "collectedAt": "Toplanma zamanı",

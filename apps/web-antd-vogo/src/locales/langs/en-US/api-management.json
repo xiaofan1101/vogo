@@ -7,7 +7,6 @@
   "defaultDeny": "Unregistered or disabled APIs deny access. Admin UI endpoints are excluded.",
   "tokenRule": "Tokens can call only enabled tenant APIs granted to their role. Disabling, expiry or role revocation blocks access.",
   "api": "API",
-  "route": "Method and path",
   "service": "Service",
   "accessMode": "Access mode",
   "status": "Status",

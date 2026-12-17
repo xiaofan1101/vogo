@@ -161,11 +161,11 @@ const batchActions = computed(() =>
 const recipientColumns = computed(() => [
   {
     fixed: 'left' as const,
-    ellipsis: true,
-    key: 'memberInfo',
-    title: $t('member.list.memberInfo'),
-    width: 260,
+    dataIndex: 'username',
+    title: $t('operations.member.username'),
+    width: LIST_WIDTH.account,
   },
+  { dataIndex: 'memberId', title: $t('operations.member.memberId'), width: LIST_WIDTH.id },
   { dataIndex: 'isRead', title: $t('operations.member.readStatus'), width: 120 },
   {
     customRender: renderDateTimeCell,
@@ -552,10 +552,9 @@ function moreActions(record: MemberApi.NoticeItem) {
             @change="(page: any) => loadRecipients(page.current || 1)"
           >
             <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'memberInfo'">
-                <div class="truncate" :title="record.username">{{ record.username || '—' }}</div>
-                <div class="truncate font-mono text-xs text-gray-500">{{ record.memberId }}</div>
-              </template>
+              <template v-if="column.dataIndex === 'username'">{{
+                record.username || '—'
+              }}</template>
               <template v-else-if="column.dataIndex === 'isRead'">
                 <a-tag :color="record.isRead ? 'green' : 'default'">
                   {{

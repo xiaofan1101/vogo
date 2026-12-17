@@ -185,8 +185,14 @@ const columns = computed(() => [
   { dataIndex: 'email', ellipsis: true, title: $t('system.texts.email'), width: LIST_WIDTH.email },
   { key: 'lastLoginAt', title: $t('system.texts.lastLoginAt'), width: LIST_WIDTH.dateTime },
   { dataIndex: 'phone', title: $t('system.texts.mobileNumber'), width: LIST_WIDTH.phone },
-  { dataIndex: 'lockedUntil', title: $t('system.texts.accountLock'), width: 180 },
-  { ellipsis: true, key: 'validity', title: $t('system.texts.accountValidity'), width: 220 },
+  { dataIndex: 'isLocked', title: $t('system.texts.accountLock'), width: 120 },
+  { dataIndex: 'lockedUntil', title: $t('system.texts.lockUntil'), width: LIST_WIDTH.dateTime },
+  { dataIndex: 'validFrom', title: $t('listFilter.fields.validFrom'), width: LIST_WIDTH.dateTime },
+  {
+    dataIndex: 'validUntil',
+    title: $t('listFilter.fields.validUntil'),
+    width: LIST_WIDTH.dateTime,
+  },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
   {
     dataIndex: 'sort',
@@ -213,16 +219,6 @@ const {
   onSuccess: loadData,
   statusRequest: (ids, enabled) => setUserStatusApi(ids, enabled ? 1 : 2),
 });
-
-function formatValidity(record: UserApi.Item) {
-  if (!record.validFrom && !record.validUntil) {
-    return $t('system.texts.permanent');
-  }
-  return $t('system.texts.arg0ToArg1', {
-    arg0: formatDateTime(record.validFrom) || $t('system.texts.unlimited'),
-    arg1: formatDateTime(record.validUntil) || $t('system.texts.unlimited'),
-  });
-}
 
 function isManualLockDisabled(record: UserApi.Item) {
   return (
@@ -729,17 +725,18 @@ function moreActions(record: UserApi.Item) {
             </span>
           </div>
         </template>
-        <template v-if="column.dataIndex === 'lockedUntil'">
-          <a-space v-if="record.isLocked" direction="vertical" :size="0">
-            <a-tag color="error">{{ $t('system.texts.locked') }}</a-tag>
-            <span class="text-xs text-gray-500">
-              {{ formatDateTime(record.lockedUntil) }}
-            </span>
-          </a-space>
+        <template v-if="column.dataIndex === 'isLocked'">
+          <a-tag v-if="record.isLocked" color="error">{{ $t('system.texts.locked') }}</a-tag>
           <span v-else>—</span>
         </template>
-        <template v-if="column.key === 'validity'">
-          <span>{{ formatValidity(record) }}</span>
+        <template v-if="column.dataIndex === 'lockedUntil'">
+          {{ record.isLocked ? formatDateTime(record.lockedUntil) : '—' }}
+        </template>
+        <template v-if="column.dataIndex === 'validFrom'">
+          {{ formatDateTime(record.validFrom) || $t('system.texts.unlimited') }}
+        </template>
+        <template v-if="column.dataIndex === 'validUntil'">
+          {{ formatDateTime(record.validUntil) || $t('system.texts.permanent') }}
         </template>
         <template v-if="column.key === 'roleNames'">
           <TableCellTags :items="record.roleNames" empty-text="—" />

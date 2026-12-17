@@ -179,7 +179,7 @@ describe('log forwarding list', () => {
     );
     expect(
       document.querySelector('[data-test="log-forward-runtime-dropped"]')?.textContent?.trim(),
-    ).toBe('operations.logForward.runtimeDropped:{"count":12}');
+    ).toBe('12');
     expect(buttons('operations.logForward.notices')).toHaveLength(1);
     expect(document.querySelector('[data-test="log-forward-recovered"]')).toBeNull();
   });

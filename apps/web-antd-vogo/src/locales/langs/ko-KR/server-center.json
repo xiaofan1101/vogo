@@ -145,7 +145,6 @@
     "localKeySummary": "로컬 마스터 키 {fingerprint}",
     "historyTitle": "이전 마스터 키",
     "historyDescription": "교체된 마스터 키는 기존 암호문을 푸는 데만 사용됩니다. 교체된 이후 재암호화를 한 번 완료하고 통계에 해당 키의 암호문이 더 이상 없을 때만 삭제할 수 있습니다.",
-    "masterKey": "마스터 키",
     "addedAt": "추가 시간",
     "retiredAt": "교체 시간",
     "remaining": "남은 암호문",
@@ -202,6 +201,7 @@
       "holders": "온라인 노드 보유",
       "holderCount": "{held}/{online}대",
       "missingOn": "없음: {nodes}",
+      "missingNodes": "보유하지 않은 노드",
       "unregisteredHint": "관리 콘솔에서 생성한 키가 아니어서 동기화할 수 없습니다",
       "empty": "아직 로컬 마스터 키가 없습니다"
     }

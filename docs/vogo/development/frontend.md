@@ -91,8 +91,11 @@ export async function setPostStatusApi(ids: string[], status: number) {
 - 在 `#search` 中用 `<a-form layout="inline" @submit.prevent="handleSearch">` 包住筛选项和 `<ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />`。搜索按钮和回车共用表单提交。查询项带 `data-field="<字段>" data-field-query`，按字段权限隐藏。其余条件放进 `ListMoreFilters`，用 `completeListFilterFields` 和 `buildListFilterParams` 处理。
 - 搜索栏下方的 `#batch` 放勾选计数、取消选择和批量操作，`#actions` 放表格专用工具。外框自动在右侧提供导出入口。嵌入页签的列表用 `ListPageToolbar` 的同名插槽。直接引用公共组件，手写页面与生成页面共用一套实现。
 - 列定义写在 `index.vue` 的 `const columns = computed(() => [...])`，切换语言时标题会更新；每列写像素 `width`。通用列从 [`LIST_WIDTH`](../../../apps/web-antd-vogo/src/utils/list-column-width.ts) 选宽度，例如普通用户名用 `username`，带标签的用 `usernameWithBadge`。特殊列按实际内容、翻译后的表头和同一行可同时出现的按钮留空间，避免按当前页数据伸缩。末尾接 `...createAuditColumns()` 和操作列。
+- 主列表、弹窗、抽屉和嵌套表格都按**一个独立业务字段一列**展示。名称与编号、手机号与邮箱、邮箱与验证状态、起止时间、状态与错误信息分别设列，不在一个单元格内换行、拼接或堆放。参考[会员列表](../../../apps/web-antd-vogo/src/views/member/list/index.vue)，账号、用户 ID、昵称、真实姓名、手机号、邮箱、邮箱验证状态各有独立表头。
+- 同一字段的多个值（如角色、岗位、标签）、标识身份的辅助徽标、进度条和它的百分比、缩略图及其占位、行内操作可以留在同一格。接口只提供一个展示值（如审计人显示名）时按原值显示，不解析字符串拆列。
+- 使用对应字段的 `dataIndex` 或独立的 `key`，让公共表格能按字段控制可见性和列宽。派生列也要遵守来源字段权限，例如隐藏邮箱时一并隐藏邮箱验证状态。检查表格、悬浮提示和当前页导出，确保可见列一致且不泄露隐藏值。全部及筛选结果导出按服务端导出定义检查。
 - `ResizableTable` 默认按列宽固定布局，`max-content` 按各列像素宽度之和滚动。数字 `scroll.x` 是最小滚动宽度，列宽总和更大时按总和滚动。普通文字、`customRender` 及 `bodyCell` 返回的纯文字默认单行省略，悬停显示格式化或脱敏后的全文。已有 `ellipsis: true` 的文字列沿用 Ant Design 的提示。确实需要保留原始布局的列可指定 `ellipsis: false`。
-- 复合单元格里的纯文字 `div` 和独立的纯文字 `span` 也会单行省略，保留页面已有的 `title`。同一格中要并排放文本、图标或控件时，外层用 `flex min-w-0`，文字用 `min-w-0 truncate` 和 `:title`，控件用 `shrink-0`。操作列、开关和其他交互组件自行布局。
+- 单元格内有辅助徽标或控件时，纯文字 `div` 和独立的纯文字 `span` 也会单行省略，保留页面已有的 `title`。同一格中要并排放文本、图标或控件时，外层用 `flex min-w-0`，文字用 `min-w-0 truncate` 和 `:title`，控件用 `shrink-0`。操作列、开关和其他交互组件自行布局。
 - 同一字段的多个标签用 `TableCellTags`，传入已翻译的标签数组或键值对。用 `joinList` 连接纯文字列表。保留完整文字供悬浮提示和当前页导出，不在脚本里截短。缩略图用 `ListThumbnail`，在调用处指定尺寸，加载失败仍占同样的空间。`name` 只能传入有权限展示的名称，字段隐藏时使用通用预览文案。
 - 表格是 `<a-table :scroll="{ x: 'max-content' }" :row-selection row-key="id">`，分页用 `reactive({ current, pageSize, total })`。`ResizableTable` 默认在页码前显示当前筛选条件下的总数，普通页面无需配置 `showTotal`。独立分页器引用 `#/components/list-pagination.vue`，共用 `formatListTotal`。隐藏单页页码时仍显示总数，关闭分页的表格不显示总数。
 - `BusinessDataView` 内的分页主表自动撑满可用高度。主表可直接放在正文、单层权限容器或主列表页签中。页面最外层有权限容器时，给该容器加 `h-full`。独立分页列表将 `a-spin` 的 `wrapper-class-name` 设为 `list-page-items`，将 `ListPagination` 放在它后面。无分页的页面可用 `fill` 单独撑满卡片。
@@ -191,6 +194,7 @@ async function handleOk() {
 | 约定 | 测试 |
 | --- | --- |
 | 每个列定义写像素 `width`（`LIST_WIDTH` 预设或 50～360 的数值）；每个 `<a-table>` 有 `:scroll=` 或 `table-layout="fixed"` | `table-column-widths.test.ts` |
+| 会员、租户等列表的独立字段分列，会员列表、资金流水和签到记录的可见列及当前页导出遵守字段权限 | `list-display-consistency.test.ts`、`views/member/list/__tests__/member-import-export.test.ts`、`views/member/__tests__/member-activity-columns.test.ts` |
 | 可修改的管理列表有审计四列（`...createAuditColumns()`）；末尾列顺序固定为 `status, sort, createdByName, createdAt, updatedByName, updatedAt`（操作列除外）；不显示 `createdBy`、`updatedBy`、`deletedAt`、`deletedBy`；有排序字段的表显示 sort 列 | `list-display-consistency.test.ts` |
 | 可编辑的二值状态列用 `<TableStatusSwitch>`；日志、只读、多状态列表不用 | `status-column-consistency.test.ts` |
 | 普通管理表同时有 `<TableBatchActions>` 和 `:row-selection`；只读表和需要逐条决策的页面不提供通用批量操作；单条删除后清空勾选 | `batch-operation-consistency.test.ts` |
@@ -326,7 +330,8 @@ async function handleOk() {
 4. `src/router/routes/modules/<领域>.ts`：路由镜像，name 与后端菜单、`defineOptions` 一致。
 5. 语言包：`navigation.json` 的页面标题和模块语言包，每种语言都写。
 6. 列表筛选：后端 `listfilter/catalog.json` 加了资源后，前端 `completeListFilterFields` 用同一个资源名（代码生成的模块由生成器追加）。
-7. 运行 `views/__tests__`、类型检查；浏览器验证页面。
+7. 检查独立业务字段是否分列、列宽是否合适，验证隐藏字段、长文本和导出结果。
+8. 运行 `views/__tests__`、类型检查；浏览器验证页面。
 
 ## 20. 禁止清单
 

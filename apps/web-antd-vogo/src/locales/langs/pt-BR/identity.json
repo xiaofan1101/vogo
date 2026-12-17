@@ -293,9 +293,7 @@
   "deleteSourceConfirm": "Excluir fonte de identidade: ",
   "deleteSourceHint": "Somente fontes desativadas que nunca sincronizaram nem vincularam contas ou departamentos podem ser excluídas. Os mapeamentos de funções e as pré-visualizações de sincronização são excluídos junto.",
   "boundUsers": "Contas vinculadas",
-  "summary": "Resultado",
   "finishedAt": "Concluído em",
-  "runSummary": "{users} pessoas, {departments} departamentos, {revoked} revogados",
   "disableConfirm": "Desativar encerra as sessões iniciadas por esta fonte e retira as funções concedidas pelo diretório. Desativar?",
   "disable": "Desativar fonte de identidade"
 }

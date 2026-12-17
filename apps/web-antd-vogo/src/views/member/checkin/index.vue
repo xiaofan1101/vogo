@@ -9,6 +9,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
@@ -42,11 +43,11 @@ const dateRange = ref<[string, string]>();
 const columns = computed(() => [
   {
     fixed: 'left' as const,
-    ellipsis: true,
-    key: 'memberInfo',
-    title: $t('member.list.memberInfo'),
-    width: 260,
+    dataIndex: 'username',
+    title: $t('operations.member.username'),
+    width: LIST_WIDTH.account,
   },
+  { dataIndex: 'memberId', title: $t('operations.member.memberId'), width: LIST_WIDTH.id },
   { dataIndex: 'checkinDate', title: $t('operations.member.checkinDate'), width: 140 },
   {
     align: 'right' as const,
@@ -109,6 +110,8 @@ function handleReset() {
 }
 
 onMounted(loadData);
+
+useFieldAccess('member:checkin');
 </script>
 
 <template>
@@ -120,7 +123,11 @@ onMounted(loadData);
     >
       <template #search>
         <a-form layout="inline" @submit.prevent="handleSearch">
-          <a-form-item :label="$t('operations.member.memberId')">
+          <a-form-item
+            :label="$t('operations.member.memberId')"
+            data-field="memberId"
+            data-field-query
+          >
             <a-input
               v-model:value="search.memberId"
               :placeholder="$t('operations.member.memberId')"
@@ -161,10 +168,7 @@ onMounted(loadData);
         "
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'memberInfo'">
-            <div class="truncate" :title="record.username">{{ record.username || '—' }}</div>
-            <div class="truncate font-mono text-xs text-gray-500">{{ record.memberId }}</div>
-          </template>
+          <template v-if="column.dataIndex === 'username'">{{ record.username || '—' }}</template>
         </template>
       </a-table>
     </BusinessDataView>

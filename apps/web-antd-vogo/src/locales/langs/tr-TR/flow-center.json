@@ -109,7 +109,6 @@
   "submitHint": "Aynı iş numarası için etkin bir iş akışı varsa yinelenen başlatma engellenir.",
   "started": "İş akışı başlatıldı",
   "detail": "Ayrıntılar",
-  "flowVersion": "İş akışı ve sürüm",
   "createdAt": "Başlatılma zamanı",
   "endedAt": "Bitiş zamanı",
   "round": "İşlem turu",

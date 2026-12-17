@@ -103,11 +103,11 @@ function rowOf(name: string) {
   )!;
 }
 
-function lastRunOf(name: string) {
+function lastRunOf(name: string, title = 'listColumns.lastRunStatus') {
   const header = [...document.querySelectorAll('main .ant-table-thead th')].map((cell) =>
     cell.textContent?.trim(),
   );
-  return rowOf(name).children[header.indexOf('system.texts.lastRun')] as HTMLElement;
+  return rowOf(name).children[header.indexOf(title)] as HTMLElement;
 }
 
 function clickButton(root: ParentNode, label: string) {
@@ -138,7 +138,10 @@ describe('cron runs', () => {
     const failed = lastRunOf('清理日志');
     expect(failed.querySelector('.ant-tag')?.textContent?.trim()).toBe('system.texts.failed');
     expect(failed.querySelector('.ant-tag-red')).not.toBeNull();
-    expect(failed.textContent).toContain('2026-12-08 02:00:03');
+    expect(failed.textContent).not.toContain('2026-12-08 02:00:03');
+    expect(lastRunOf('清理日志', 'listColumns.lastRunAt').textContent).toContain(
+      '2026-12-08 02:00:03',
+    );
     expect(lastRunOf('新任务').textContent?.trim()).toBe('system.texts.neverRun');
   });
 

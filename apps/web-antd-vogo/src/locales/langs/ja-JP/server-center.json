@@ -145,7 +145,6 @@
     "localKeySummary": "ローカルマスターキー {fingerprint}",
     "historyTitle": "過去のマスターキー",
     "historyDescription": "切り替え前のマスターキーは古い暗号文の復号にのみ使用されます。切り替え後に再暗号化を一度完了し、集計でそのキーの暗号文がなくなった場合にのみ削除できます。",
-    "masterKey": "マスターキー",
     "addedAt": "追加日時",
     "retiredAt": "切り替え日時",
     "remaining": "残りの暗号文",
@@ -202,6 +201,7 @@
       "holders": "オンラインノードの保持",
       "holderCount": "{held}/{online} 台",
       "missingOn": "未保持：{nodes}",
+      "missingNodes": "未保持のノード",
       "unregisteredHint": "このキーは管理画面で生成されたものではないため同期できません",
       "empty": "ローカルマスターキーはまだありません"
     }

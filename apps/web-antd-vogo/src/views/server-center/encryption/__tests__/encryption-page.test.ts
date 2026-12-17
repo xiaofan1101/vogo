@@ -663,12 +663,14 @@ describe('local master keys held by the server nodes', () => {
     await mountPage();
 
     const [current, previous, unused] = rows();
-    expect(current).toContain(
-      'server-center.encryption.localKeys.holderCount:{"held":2,"online":3}server-center.encryption.localKeys.missingOn:{"nodes":"node-b #1"}',
-    );
-    expect(previous?.at(-1)).toBe(
+    expect(current?.slice(-2)).toEqual([
+      'server-center.encryption.localKeys.holderCount:{"held":2,"online":3}',
+      'server-center.encryption.localKeys.missingOn:{"nodes":"node-b #1"}',
+    ]);
+    expect(previous?.slice(-2)).toEqual([
       'server-center.encryption.localKeys.holderCount:{"held":3,"online":3}',
-    );
+      '—',
+    ]);
     expect(unused?.[1]).toBe('server-center.masterKeyRoles.unused');
     const missing = [
       ...document.querySelectorAll<HTMLElement>('[data-test="encryption-local-key-missing"]'),

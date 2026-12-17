@@ -1,19 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { IDENTITY_ACCOUNT_STATUSES, runSummaryText } from '../identity-display';
-
-vi.mock('#/locales', () => ({
-  $t: (key: string, params?: Record<string, unknown>) =>
-    params ? `${key}:${Object.values(params).join(',')}` : key,
-}));
+import { IDENTITY_ACCOUNT_STATUSES, runCount } from '../identity-display';
 
 describe('identity source display', () => {
-  it('summarizes what a sync run found', () => {
-    expect(runSummaryText({ departments: 3, revoked: 1, users: 12 })).toBe(
-      'identity.runSummary:12,3,1',
-    );
-    expect(runSummaryText(undefined)).toBe('—');
-    expect(runSummaryText({ queueDelayMs: 20 })).toBe('—');
+  it('distinguishes missing results from zero counts for each sync metric', () => {
+    const summary = { departments: 3, revoked: 1, users: 12 };
+    expect(runCount(summary, 'users')).toBe(12);
+    expect(runCount(summary, 'departments')).toBe(3);
+    expect(runCount(summary, 'revoked')).toBe(1);
+    expect(runCount({ users: 0 }, 'departments')).toBe(0);
+    expect(runCount(undefined, 'users')).toBe('—');
+    expect(runCount({ queueDelayMs: 20 }, 'revoked')).toBe('—');
   });
 
   it('filters accounts by every directory identity status', () => {

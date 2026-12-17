@@ -3,10 +3,14 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import Antd from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { registerResizableTable } from '#/components/resizable-table';
+import { currentPageRows } from '#/components/resizable-table/export-page';
+
 import MemberList from '../index.vue';
 
 const api = vi.hoisted(() => ({
   createExport: vi.fn(),
+  fields: vi.fn(),
   import: vi.fn(),
   list: vi.fn(),
   push: vi.fn(),
@@ -21,7 +25,9 @@ vi.mock('#/locales', () => ({
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: api.push }) }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: defineComponent({ render: () => h('i') }) }));
-vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: 'member-list' }) }));
+vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: api.fields }));
+vi.mock('#/api/request', () => ({ requestClient: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('#/api/member/member', () => ({
   deleteMemberApi: vi.fn(),
   getMemberGroupListApi: vi.fn(async () => ({ items: [], total: 0 })),
@@ -80,6 +86,7 @@ async function mountPage() {
   document.body.append(host);
   const app = createApp({ render: () => h(MemberList) });
   app.use(Antd);
+  registerResizableTable(app);
   app.directive('access', {});
   app.mount(host);
   cleanup.push(() => {
@@ -105,6 +112,7 @@ function buttonOf(host: HTMLElement, text: string) {
 }
 
 beforeEach(() => {
+  api.fields.mockResolvedValue({ modes: {}, routes: {} });
   api.list.mockResolvedValue({ items: [], searchableFields: [], total: 0 });
   api.createExport.mockResolvedValue({});
 });
@@ -113,6 +121,71 @@ afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
   vi.clearAllMocks();
+});
+
+describe('member list columns', () => {
+  const member = {
+    id: '910',
+    userId: 'vd050001',
+    username: 'vd_member_vip',
+    nickname: 'nickname',
+    realName: 'real name',
+    phone: '19900500001',
+    email: 'vd_member_vip@example.com',
+    emailVerified: false,
+    status: 1,
+  };
+
+  it('exports seven distinct identity and contact fields and distinguishes missing email', async () => {
+    api.list.mockResolvedValue({
+      items: [
+        member,
+        { ...member, id: '2', email: '' },
+        { ...member, id: '3', emailVerified: true },
+      ],
+      total: 3,
+    });
+    const host = await mountPage();
+    const [header, first, absent, verified] = currentPageRows(host, []);
+    expect(header?.slice(0, 7)).toEqual([
+      'member.list.username',
+      'member.list.userId',
+      'member.list.nickname',
+      'member.list.realName',
+      'member.list.phone',
+      'member.list.email',
+      'listColumns.emailVerification',
+    ]);
+    expect(first?.slice(0, 7)).toEqual([
+      member.username,
+      member.userId,
+      member.nickname,
+      member.realName,
+      member.phone,
+      member.email,
+      'member.list.emailUnverified',
+    ]);
+    expect(absent?.slice(5, 7)).toEqual(['—', '—']);
+    expect(verified?.[6]).toBe('member.list.emailVerified');
+  });
+
+  it('omits restricted fields and the email verification column from the page and its export', async () => {
+    api.fields.mockResolvedValue({
+      modes: { 'member:tenant-member': { email: 'hidden', realName: 'hidden' } },
+      routes: {},
+    });
+    api.list.mockResolvedValue({ items: [member], total: 1 });
+    const host = await mountPage();
+    const [header, first] = currentPageRows(host, []);
+    expect(first).toContain(member.phone);
+    expect(first).toContain(member.nickname);
+    expect(header).not.toContain('listColumns.emailVerification');
+    expect(header).not.toContain('member.list.email');
+    expect(header).not.toContain('member.list.realName');
+    expect(host.textContent).not.toContain(member.email);
+    expect(host.textContent).not.toContain(member.realName);
+    expect(host.textContent).not.toContain('member.list.emailUnverified');
+  });
 });
 
 describe('member CSV import and async export', () => {

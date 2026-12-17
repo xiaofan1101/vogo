@@ -105,8 +105,10 @@ const rows = computed(() => {
 // 接口分类和接口名称由服务端按界面语言翻译或选好；没有服务名时显示服务编码。
 const serviceName = (api: APIRegistration) => api.serviceName || api.service;
 const apiColumns = computed(() => [
-  { fixed: 'left' as const, title: t('api'), ellipsis: true, key: 'name', width: 240 },
-  { title: t('route'), key: 'route', width: 360 },
+  { fixed: 'left' as const, dataIndex: 'name', title: t('api'), width: 240 },
+  { dataIndex: 'code', title: $t('operations.common.code'), width: 220 },
+  { dataIndex: 'method', title: $t('operations.monitor.method'), width: 120 },
+  { dataIndex: 'path', title: $t('listFilter.fields.path'), width: 320 },
   { title: t('service'), key: 'service', width: 140 },
   { title: t('accessMode'), key: 'authMode', width: 130 },
   { title: t('status'), key: 'status', width: 120 },
@@ -402,18 +404,14 @@ onMounted(load);
       "
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'name'">
-          <strong class="block truncate" :title="record.name">{{ record.name }}</strong
-          ><small class="api-subtext truncate" :title="record.code">{{ record.code }}</small>
-        </template>
-        <template v-else-if="column.key === 'service'">
+        <template v-if="column.key === 'service'">
           {{ serviceName(record) }}
         </template>
-        <template v-else-if="column.key === 'route'">
-          <div class="flex min-w-0 items-center">
-            <a-tag class="shrink-0" color="blue">{{ record.method }}</a-tag>
-            <code class="min-w-0 truncate" :title="record.path">{{ record.path }}</code>
-          </div>
+        <template v-else-if="column.dataIndex === 'method'">
+          <a-tag color="blue">{{ record.method }}</a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'path'">
+          <code class="block truncate" dir="ltr" :title="record.path">{{ record.path }}</code>
         </template>
         <template v-else-if="column.key === 'authMode'">
           <a-tag v-if="record.registered" :color="record.authMode === 'public' ? 'orange' : 'blue'">

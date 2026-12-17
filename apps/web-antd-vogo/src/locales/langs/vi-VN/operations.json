@@ -183,9 +183,6 @@
     "kind": "Loại",
     "logTypesLabel": "Loại nhật ký",
     "tenantScope": "Phạm vi tenant",
-    "delivery": "Tình trạng gửi",
-    "successLine": "Thành công gần nhất: {time}",
-    "failureLine": "Thất bại gần nhất: {time}",
     "recovered": "Đã khôi phục",
     "test": "Kiểm tra",
     "testSuccess": "Đã gửi một nhật ký thử nghiệm đến “{name}”",
@@ -193,7 +190,6 @@
     "backlog": "Tồn đọng",
     "notices": "Tenant đã được thông báo",
     "deleteConfirm": "Xóa đích chuyển tiếp “{name}”? Sau khi xóa sẽ không chuyển tiếp nữa, nhật ký đã gửi không bị ảnh hưởng.",
-    "runtimeDropped": "Không ghi tệp nhật ký, đã loại bỏ {count} dòng nhật ký vận hành",
     "runtimeDroppedHint": "Khi dịch vụ chỉ ghi nhật ký ra đầu ra chuẩn mà không ghi tệp nhật ký, nhật ký vận hành của dịch vụ trong thời gian đích gặp sự cố sẽ không thể gửi bù. Nếu cần thu thập tin cậy, hãy ghi tệp nhật ký hoặc để bên triển khai thu thập đầu ra chuẩn của container.",
     "kinds": {
       "kafka": "Kafka",

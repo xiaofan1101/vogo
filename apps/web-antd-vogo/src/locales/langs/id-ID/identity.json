@@ -293,9 +293,7 @@
   "deleteSourceConfirm": "Hapus sumber identitas: ",
   "deleteSourceHint": "Hanya sumber identitas yang nonaktif dan belum pernah menyinkronkan atau mengikat akun maupun departemen yang dapat dihapus; pemetaan peran dan catatan pratinjau sinkronisasi ikut dihapus.",
   "boundUsers": "Jumlah akun terikat",
-  "summary": "Hasil sinkronisasi",
   "finishedAt": "Waktu selesai",
-  "runSummary": "Personel {users}, departemen {departments}, dicabut {revoked}",
   "disableConfirm": "Setelah dinonaktifkan, sesi yang masuk melalui sumber identitas ini menjadi tidak berlaku dan peran yang diberikan oleh direktori akan ditarik. Yakin ingin menonaktifkan?",
   "disable": "Nonaktifkan sumber identitas"
 }

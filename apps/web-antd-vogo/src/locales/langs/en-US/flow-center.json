@@ -109,7 +109,6 @@
   "submitHint": "An active flow for the same business key prevents duplicates.",
   "started": "Flow started",
   "detail": "Details",
-  "flowVersion": "Flow and version",
   "createdAt": "Started at",
   "endedAt": "Ended at",
   "round": "Round",

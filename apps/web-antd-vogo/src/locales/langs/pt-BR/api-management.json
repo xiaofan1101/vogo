@@ -7,7 +7,6 @@
   "defaultDeny": "APIs não registradas ou desativadas negam o acesso. Os endpoints da interface administrativa estão excluídos.",
   "tokenRule": "Tokens só podem chamar APIs do locatário ativadas e concedidas à sua função. Desativação, expiração ou revogação da função bloqueiam o acesso.",
   "api": "API",
-  "route": "Método e caminho",
   "service": "Serviço",
   "accessMode": "Modo de acesso",
   "status": "Status",

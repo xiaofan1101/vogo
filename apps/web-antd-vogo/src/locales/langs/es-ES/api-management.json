@@ -7,7 +7,6 @@
   "defaultDeny": "Las API no registradas o desactivadas deniegan el acceso. Los endpoints de la interfaz de administración quedan excluidos.",
   "tokenRule": "Los tokens solo pueden llamar a las API de inquilino activadas y concedidas a su rol. La desactivación, la caducidad o la revocación del rol bloquean el acceso.",
   "api": "API",
-  "route": "Método y ruta",
   "service": "Servicio",
   "accessMode": "Modo de acceso",
   "status": "Estado",

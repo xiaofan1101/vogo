@@ -109,7 +109,6 @@
   "submitHint": "同一业务编号已有活动流程时，将阻止重复发起。",
   "started": "流程已发起",
   "detail": "详情",
-  "flowVersion": "流程及版本",
   "createdAt": "发起时间",
   "endedAt": "结束时间",
   "round": "办理轮次",

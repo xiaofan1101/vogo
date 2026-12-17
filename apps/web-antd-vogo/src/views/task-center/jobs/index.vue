@@ -87,6 +87,7 @@ const columns = computed(() => [
     title: $t('task-center.jobs.name'),
     width: LIST_WIDTH.name,
   },
+  { dataIndex: 'code', title: $t('task-center.jobs.code'), width: 190 },
   { dataIndex: 'environmentName', title: $t('task-center.jobs.environment'), width: 190 },
   { dataIndex: 'triggerType', title: $t('task-center.jobs.scheduleType'), width: 130 },
   { dataIndex: 'schedule', title: $t('task-center.jobs.schedule'), width: 180 },
@@ -387,13 +388,7 @@ function moreActions(record: JobCenterApi.Job) {
       @change="tableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'name'">
-          <div class="truncate font-medium" :title="record.name">{{ record.name }}</div>
-          <div class="truncate font-mono text-xs text-muted-foreground" :title="record.code">
-            {{ record.code }}
-          </div>
-        </template>
-        <template v-else-if="column.dataIndex === 'triggerType'">
+        <template v-if="column.dataIndex === 'triggerType'">
           {{ $t(`task-center.options.schedule.${record.triggerType}`) }}
         </template>
         <template v-else-if="column.dataIndex === 'schedule'">

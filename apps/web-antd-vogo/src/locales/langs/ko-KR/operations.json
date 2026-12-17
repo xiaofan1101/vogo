@@ -183,9 +183,6 @@
     "kind": "유형",
     "logTypesLabel": "로그 종류",
     "tenantScope": "테넌트 범위",
-    "delivery": "발송 현황",
-    "successLine": "최근 성공: {time}",
-    "failureLine": "최근 실패: {time}",
     "recovered": "복구됨",
     "test": "테스트",
     "testSuccess": "'{name}'에 테스트 로그를 한 건 보냈습니다",
@@ -193,7 +190,6 @@
     "backlog": "적체",
     "notices": "알림을 보낸 테넌트",
     "deleteConfirm": "전달 대상 '{name}'을(를) 삭제하시겠습니까? 삭제하면 더 이상 전달하지 않으며, 이미 보낸 로그에는 영향이 없습니다.",
-    "runtimeDropped": "로그 파일을 쓰지 않아 실행 로그 {count}줄이 삭제되었습니다",
     "runtimeDroppedHint": "서비스가 표준 출력에만 로그를 남기고 로그 파일을 쓰지 않으면, 대상 장애 기간의 서비스 실행 로그는 다시 보낼 수 없습니다. 안정적으로 수집하려면 로그 파일을 쓰거나 배포 측에서 컨테이너의 표준 출력을 수집하세요.",
     "kinds": {
       "kafka": "Kafka",

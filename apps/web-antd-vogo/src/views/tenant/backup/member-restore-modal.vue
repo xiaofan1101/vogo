@@ -42,8 +42,38 @@ const statusMap = computed<Record<string, { color: string; text: string }>>(() =
 }));
 
 const taskColumns = computed(() => [
-  { key: 'scope', title: $t('tenant.backup.memberRestore.scope'), width: 180 },
-  { key: 'progress', title: $t('tenant.backup.memberRestore.progress'), width: 220 },
+  { key: 'scope', dataIndex: 'scope', title: $t('tenant.backup.memberRestore.scope'), width: 240 },
+  {
+    align: 'right' as const,
+    dataIndex: 'memberCount',
+    title: $t('listColumns.selectedMembers'),
+    width: 150,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'processedCount',
+    title: $t('listColumns.processed'),
+    width: 120,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'totalCount',
+    title: $t('operations.queue.total'),
+    width: 120,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'restoredCount',
+    title: $t('listColumns.restored'),
+    width: 120,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'skippedCount',
+    title: $t('listColumns.skipped'),
+    width: 120,
+  },
+  { dataIndex: 'error', title: $t('operations.common.error'), width: 260 },
   { key: 'status', title: $t('tenant.common.status'), width: 160 },
   {
     dataIndex: 'createdByName',
@@ -195,22 +225,20 @@ onBeforeUnmount(stopRefresh);
         <template v-else-if="column.key === 'scope'">
           {{
             task.scope === 'members'
-              ? `${$t('tenant.backup.memberRestore.scopeMembers')} (${task.memberCount})`
+              ? $t('tenant.backup.memberRestore.scopeMembers')
               : $t('tenant.backup.memberRestore.scopeChanged')
           }}
+        </template>
+        <template v-else-if="column.dataIndex === 'memberCount'">
+          {{ task.scope === 'members' ? task.memberCount : '—' }}
         </template>
         <template v-else-if="column.key === 'status'">
           <a-tag :color="statusMap[task.status]?.color || 'default'">
             {{ statusMap[task.status]?.text || task.status }}
           </a-tag>
-          <div v-if="task.error" class="text-xs text-red-500">{{ task.error }}</div>
         </template>
-        <template v-else-if="column.key === 'progress'">
-          <div>{{ task.processedCount }} / {{ task.totalCount }}</div>
-          <div class="text-xs text-muted-foreground">
-            {{ $t('tenant.backup.memberRestore.restored') }} {{ task.restoredCount }} ·
-            {{ $t('tenant.backup.memberRestore.skipped') }} {{ task.skippedCount }}
-          </div>
+        <template v-else-if="column.dataIndex === 'error'">
+          <span class="text-red-500">{{ task.error || '—' }}</span>
         </template>
         <template v-else-if="column.key === 'action'">
           <a-button size="small" type="link" @click="showDetail(task)">

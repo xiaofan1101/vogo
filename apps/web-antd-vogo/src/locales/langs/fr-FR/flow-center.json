@@ -109,7 +109,6 @@
   "submitHint": "Si un workflow actif existe déjà pour le même numéro métier, un nouveau lancement est bloqué.",
   "started": "Workflow lancé",
   "detail": "Détails",
-  "flowVersion": "Workflow et version",
   "createdAt": "Lancé le",
   "endedAt": "Terminé le",
   "round": "Tour de traitement",

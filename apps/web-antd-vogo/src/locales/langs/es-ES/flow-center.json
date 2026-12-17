@@ -109,7 +109,6 @@
   "submitHint": "Un flujo activo con la misma clave de negocio impide los duplicados.",
   "started": "Flujo iniciado",
   "detail": "Detalles",
-  "flowVersion": "Flujo y versión",
   "createdAt": "Iniciado el",
   "endedAt": "Finalizado el",
   "round": "Ronda",

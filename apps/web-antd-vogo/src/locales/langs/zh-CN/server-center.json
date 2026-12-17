@@ -145,7 +145,6 @@
     "localKeySummary": "本地主密钥 {fingerprint}",
     "historyTitle": "历史主密钥",
     "historyDescription": "换下来的主密钥只用于解开旧密文。在它被换下之后跑完一次重新加密、且统计里已经没有它的密文时才能删除。",
-    "masterKey": "主密钥",
     "addedAt": "加入时间",
     "retiredAt": "换下时间",
     "remaining": "剩余密文",
@@ -202,6 +201,7 @@
       "holders": "在线节点持有",
       "holderCount": "{held}/{online} 台",
       "missingOn": "缺：{nodes}",
+      "missingNodes": "缺少的节点",
       "unregisteredHint": "这把主密钥不是在后台生成的，不能同步",
       "empty": "还没有本地主密钥"
     }

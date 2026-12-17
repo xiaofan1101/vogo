@@ -183,9 +183,6 @@
     "kind": "Jenis",
     "logTypesLabel": "Jenis log",
     "tenantScope": "Cakupan tenant",
-    "delivery": "Status pengiriman",
-    "successLine": "Berhasil terakhir: {time}",
-    "failureLine": "Gagal terakhir: {time}",
     "recovered": "Pulih",
     "test": "Uji",
     "testSuccess": "Satu log uji telah dikirim ke “{name}”",
@@ -193,7 +190,6 @@
     "backlog": "Tumpukan",
     "notices": "Tenant yang telah diberi tahu",
     "deleteConfirm": "Yakin ingin menghapus target penerusan “{name}”? Setelah dihapus, log tidak lagi diteruskan; log yang sudah terkirim tidak terpengaruh.",
-    "runtimeDropped": "Tidak menulis file log, {count} baris log runtime telah dibuang",
     "runtimeDroppedHint": "Jika layanan hanya mencetak log ke output standar dan tidak menulis file log, log runtime layanan selama target mengalami gangguan tidak dapat dikirim ulang. Untuk pengumpulan yang andal, tulis file log, atau minta pihak penerapan mengumpulkan output standar kontainer.",
     "kinds": {
       "kafka": "Kafka",

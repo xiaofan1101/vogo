@@ -7,7 +7,6 @@
   "defaultDeny": "Semua API yang belum didaftarkan atau belum diaktifkan akan menolak pemanggilan. API manajemen admin tidak termasuk dalam direktori ini.",
   "tokenRule": "Token hanya dapat memanggil API tenant ini yang sudah dibuka dan diizinkan untuk perannya; token tidak berlaku lagi setelah dinonaktifkan, kedaluwarsa, atau izin perannya dicabut.",
   "api": "API",
-  "route": "Metode dan path",
   "service": "Layanan",
   "accessMode": "Metode otorisasi",
   "status": "Status",

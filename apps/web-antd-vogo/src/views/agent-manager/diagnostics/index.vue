@@ -140,10 +140,11 @@ const comparisonRows = computed<ComparisonRow[]>(() =>
 const columns = computed(() => [
   {
     fixed: 'left' as const,
-    dataIndex: 'node',
-    title: $t('agent-manager.diagnostics.node'),
-    width: 240,
+    dataIndex: 'agentName',
+    title: $t('agent-manager.nodes.name'),
+    width: LIST_WIDTH.name,
   },
+  { dataIndex: 'agentId', title: $t('agent-manager.nodes.agentId'), width: 220 },
   { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 190 },
   {
     align: 'right' as const,
@@ -253,13 +254,15 @@ const comparisonColumns = computed(() => [
     title: $t('agent-manager.diagnostics.node'),
     width: 220,
   },
+  { dataIndex: 'nodeId', title: $t('listColumns.nodeId'), width: LIST_WIDTH.id },
   { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 180 },
   {
-    dataIndex: 'sampleCount',
     align: 'right' as const,
-    title: $t('agent-manager.diagnostics.analysisScope'),
-    width: 150,
+    dataIndex: 'sampleCount',
+    title: $t('listColumns.sampleCount'),
+    width: 165,
   },
+  { align: 'right' as const, dataIndex: 'total', title: $t('listColumns.sampleTotal'), width: 150 },
   {
     align: 'right' as const,
     dataIndex: 'cpuPercent',
@@ -743,24 +746,13 @@ onMounted(async () => {
             size="small"
           >
             <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'nodeName'">
-                <div class="font-medium">{{ record.nodeName }}</div>
-                <div class="font-mono text-xs text-muted-foreground">{{ record.nodeId }}</div>
-              </template>
-              <template v-else-if="column.dataIndex === 'status'">
+              <template v-if="column.dataIndex === 'status'">
                 <a-tag :color="thresholdColor(record.status)">
                   {{ $t(`agent-manager.diagnostics.thresholdStatuses.${record.status}`) }}
                 </a-tag>
               </template>
               <template v-else-if="column.dataIndex === 'sampleCount'">
-                <span>
-                  {{
-                    $t('agent-manager.diagnostics.analysisSampleCount', {
-                      count: record.sampleCount,
-                      total: record.total,
-                    })
-                  }}
-                </span>
+                {{ record.sampleCount }}
                 <a-tag v-if="record.truncated" class="ms-1" color="blue">
                   {{ $t('agent-manager.diagnostics.recentWindow') }}
                 </a-tag>
@@ -778,7 +770,13 @@ onMounted(async () => {
               <template v-else-if="column.dataIndex === 'collectedAt'">
                 {{ formatDateTime(record.latest?.collectedAt) || '-' }}
               </template>
-              <template v-else>
+              <template
+                v-else-if="
+                  ['queueDepth', 'deadLetterItems', 'reconnectCount', 'websocketRttMs'].includes(
+                    column.dataIndex,
+                  )
+                "
+              >
                 {{ record.latest?.[column.dataIndex] ?? '-' }}
               </template>
             </template>
@@ -806,10 +804,9 @@ onMounted(async () => {
             @change="tableChange"
           >
             <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'node'">
-                <div class="font-medium">{{ record.agentName || record.agentId }}</div>
-                <div class="font-mono text-xs text-muted-foreground">{{ record.agentId }}</div>
-              </template>
+              <template v-if="column.dataIndex === 'agentName'">{{
+                record.agentName || '—'
+              }}</template>
               <template v-else-if="column.dataIndex === 'cpuPercent'">
                 {{ record.cpuPercent === null ? '-' : `${record.cpuPercent.toFixed(1)}%` }}
               </template>

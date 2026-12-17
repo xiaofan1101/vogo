@@ -183,9 +183,6 @@
     "kind": "類型",
     "logTypesLabel": "日誌種類",
     "tenantScope": "租戶範圍",
-    "delivery": "傳送狀況",
-    "successLine": "最近成功：{time}",
-    "failureLine": "最近失敗：{time}",
     "recovered": "已恢復",
     "test": "測試",
     "testSuccess": "已向「{name}」傳送一筆測試日誌",
@@ -193,7 +190,6 @@
     "backlog": "積壓",
     "notices": "已通知的租戶",
     "deleteConfirm": "確定要刪除轉送目標「{name}」嗎？刪除後將不再轉送，已送出的日誌不受影響。",
-    "runtimeDropped": "未寫入日誌檔案，已捨棄 {count} 行執行日誌",
     "runtimeDroppedHint": "服務只將日誌輸出到標準輸出、不寫入日誌檔案時，目標故障期間的服務執行日誌將無法補傳。需要可靠收集時，請寫入日誌檔案，或由部署方收集容器的標準輸出。",
     "kinds": {
       "kafka": "Kafka",

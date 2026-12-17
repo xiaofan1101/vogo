@@ -32,7 +32,6 @@
     "descriptionField": "Description",
     "edit": "Edit Runtime Environment",
     "name": "Environment Name",
-    "nodes": "Online / Nodes",
     "selectTenant": "Select the tenant that owns this runtime environment",
     "title": "Runtime Environments"
   },
@@ -70,9 +69,7 @@
     "registeredAt": "Registered At",
     "remoteAddress": "Remote Address",
     "resumed": "Agent resumed",
-    "runtime": "Runtime",
     "serverNode": "Serving Server Node",
-    "slots": "Available / Total Slots",
     "title": "Node Management"
   },
   "configuration": {
@@ -195,12 +192,9 @@
     "privateKeyPem": "CA Private Key PEM",
     "privateKeyPlaceholder": "Paste a PKCS#8, EC, or RSA private key PEM",
     "securityWarning": "CA private keys are highly sensitive. They are AES-GCM encrypted with the Agent Manager bootstrap key supplied only to the Server process and are never returned by the API.",
-    "tab": "mTLS CAs",
-    "validity": "Validity"
+    "tab": "mTLS CAs"
   },
   "diagnostics": {
-    "analysisSampleCount": "{count} / {total}",
-    "analysisScope": "Analysis Samples",
     "analysisWindowHint": "Trends and product-default threshold evaluations use at most the newest {count} matching samples. Use the paginated sample table below to inspect the full history.",
     "analysisWindowTruncated": "More samples match this filter. The analysis is limited to the newest {count} samples to protect browser and Server performance.",
     "collectedAt": "Collected At",

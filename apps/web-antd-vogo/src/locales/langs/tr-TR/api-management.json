@@ -7,7 +7,6 @@
   "defaultDeny": "Kaydedilmemiş veya etkinleştirilmemiş API'lere yapılan çağrıların tümü reddedilir. Yönetim paneli uç noktaları bu dizinde yer almaz.",
   "tokenRule": "Belirteç yalnızca bu kiracıda açılmış ve rolüne yetki verilmiş API'leri çağırabilir; devre dışı bırakıldığında, süresi dolduğunda veya rolün yetkisi geri alındığında geçersiz olur.",
   "api": "API",
-  "route": "Yöntem ve yol",
   "service": "Ait olduğu hizmet",
   "accessMode": "Yetkilendirme yöntemi",
   "status": "Durum",

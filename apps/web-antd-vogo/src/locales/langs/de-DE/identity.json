@@ -293,9 +293,7 @@
   "deleteSourceConfirm": "Identitätsquelle löschen: ",
   "deleteSourceHint": "Nur deaktivierte Identitätsquellen, die noch nie synchronisiert oder an Konten bzw. Abteilungen gebunden wurden, können gelöscht werden; Rollenzuordnungen und Synchronisierungsvorschauen werden mitgelöscht.",
   "boundUsers": "Gebundene Konten",
-  "summary": "Synchronisierungsergebnis",
   "finishedAt": "Abgeschlossen am",
-  "runSummary": "Personen {users}, Abteilungen {departments}, widerrufen {revoked}",
   "disableConfirm": "Nach der Deaktivierung werden Sitzungen, die über diese Identitätsquelle angemeldet sind, ungültig, und vom Verzeichnis erteilte Rollen werden entzogen. Möchten Sie wirklich deaktivieren?",
   "disable": "Identitätsquelle deaktivieren"
 }

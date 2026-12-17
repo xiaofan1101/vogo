@@ -293,9 +293,7 @@
   "deleteSourceConfirm": "刪除身分來源：",
   "deleteSourceHint": "只能刪除已停用且從未同步或綁定過帳號、部門的身分來源；角色對應和同步預覽紀錄會一併刪除。",
   "boundUsers": "綁定帳號數",
-  "summary": "同步結果",
   "finishedAt": "完成時間",
-  "runSummary": "人員 {users}，部門 {departments}，撤銷 {revoked}",
   "disableConfirm": "停用後，透過此身分來源登入的工作階段將失效，目錄授予的角色也會收回。確定要停用嗎？",
   "disable": "停用身分來源"
 }

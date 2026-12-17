@@ -145,7 +145,6 @@
     "localKeySummary": "Khóa chính cục bộ {fingerprint}",
     "historyTitle": "Khóa chính cũ",
     "historyDescription": "Khóa chính đã bị thay chỉ dùng để giải mã dữ liệu mã hóa cũ. Chỉ có thể xóa khi đã chạy xong một lần mã hóa lại sau khi nó bị thay và thống kê cho thấy không còn dữ liệu mã hóa bằng nó.",
-    "masterKey": "Khóa chính",
     "addedAt": "Thời gian thêm",
     "retiredAt": "Thời gian bị thay",
     "remaining": "Dữ liệu mã hóa còn lại",
@@ -202,6 +201,7 @@
       "holders": "Nút trực tuyến đang giữ",
       "holderCount": "{held}/{online}",
       "missingOn": "Thiếu trên: {nodes}",
+      "missingNodes": "Nút còn thiếu",
       "unregisteredHint": "Khóa này không được tạo trong trang quản trị nên không thể đồng bộ",
       "empty": "Chưa có khóa chính cục bộ"
     }

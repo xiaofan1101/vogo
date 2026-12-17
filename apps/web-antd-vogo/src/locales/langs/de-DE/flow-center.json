@@ -109,7 +109,6 @@
   "submitHint": "Gibt es für dieselbe Geschäftsnummer bereits einen aktiven Workflow, wird ein erneuter Start verhindert.",
   "started": "Workflow gestartet",
   "detail": "Details",
-  "flowVersion": "Workflow und Version",
   "createdAt": "Gestartet am",
   "endedAt": "Beendet am",
   "round": "Bearbeitungsrunde",

@@ -67,6 +67,7 @@ const columns = computed(() => [
     title: $t('agent-manager.nodes.name'),
     width: 230,
   },
+  { dataIndex: 'agentType', title: $t('agent-manager.common.agentType'), width: 140 },
   {
     dataIndex: 'machineId',
     ellipsis: true,
@@ -80,9 +81,25 @@ const columns = computed(() => [
     title: $t('agent-manager.common.environment'),
     width: 190,
   },
-  { dataIndex: 'runtime', title: $t('agent-manager.nodes.runtime'), width: 210 },
+  { dataIndex: 'environmentCode', title: $t('listFilter.fields.environmentCode'), width: 180 },
+  { dataIndex: 'hostname', title: $t('listColumns.hostname'), width: 200 },
+  { dataIndex: 'ip', title: $t('listFilter.ip'), width: LIST_WIDTH.ip },
+  { dataIndex: 'version', title: $t('listColumns.version'), width: 140 },
+  { dataIndex: 'os', title: $t('system.texts.operatingSystem'), width: 150 },
+  { dataIndex: 'arch', title: $t('listColumns.architecture'), width: 150 },
   { dataIndex: 'labels', title: $t('agent-manager.nodes.labels'), width: 260 },
-  { dataIndex: 'slots', title: $t('agent-manager.nodes.slots'), width: 180 },
+  {
+    align: 'right' as const,
+    dataIndex: 'availableSlots',
+    title: $t('listColumns.availableSlots'),
+    width: 150,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'totalSlots',
+    title: $t('listColumns.totalSlots'),
+    width: 120,
+  },
   { dataIndex: 'configRevision', title: $t('agent-manager.configuration.revision'), width: 190 },
   { dataIndex: 'connection', title: $t('agent-manager.nodes.connection'), width: 200 },
   {
@@ -351,39 +368,23 @@ useFieldAccess('agent-manager:node');
         @change="tableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'name'">
-            <div class="truncate font-medium" :title="record.name || record.agentId">
-              {{ record.name || record.agentId }}
-            </div>
-            <div class="text-xs text-muted-foreground">{{ record.agentType }}</div>
-          </template>
+          <template v-if="column.dataIndex === 'name'">{{ record.name || '—' }}</template>
           <template v-else-if="column.dataIndex === 'machineId'">
             <span class="font-mono text-xs" :title="record.machineId">{{ record.machineId }}</span>
           </template>
           <template v-else-if="column.dataIndex === 'agentId'">
             <span class="font-mono text-xs" :title="record.agentId">{{ record.agentId }}</span>
           </template>
-          <template v-else-if="column.dataIndex === 'environmentName'">
-            <div class="truncate" :title="record.environmentName">{{ record.environmentName }}</div>
-            <div
-              class="truncate font-mono text-xs text-muted-foreground"
-              :title="record.environmentCode"
-            >
-              {{ record.environmentCode }}
-            </div>
-          </template>
-          <template v-else-if="column.dataIndex === 'runtime'">
-            <div>{{ record.hostname || '-' }} · {{ record.ip || '-' }}</div>
-            <div class="text-xs text-muted-foreground">
-              {{ record.version || '-' }} · {{ record.os || '-' }}/{{ record.arch || '-' }}
-            </div>
+
+          <template
+            v-else-if="['hostname', 'ip', 'version', 'os', 'arch'].includes(column.dataIndex)"
+          >
+            <span dir="ltr">{{ record[column.dataIndex] || '—' }}</span>
           </template>
           <template v-else-if="column.dataIndex === 'labels'">
             <TableCellTags :items="record.labels" empty-text="-" />
           </template>
-          <template v-else-if="column.dataIndex === 'slots'">
-            {{ record.availableSlots }} / {{ record.totalSlots }}
-          </template>
+
           <template v-else-if="column.dataIndex === 'connection'">
             <template v-if="canViewConnections">
               <a-tag :color="connectionFor(record) ? 'green' : 'default'">

@@ -32,7 +32,6 @@
     "descriptionField": "Descrizione",
     "edit": "Modifica ambiente di runtime",
     "name": "Nome ambiente",
-    "nodes": "Online / nodi",
     "selectTenant": "Selezionare il tenant a cui appartiene l'ambiente di runtime",
     "title": "Ambienti di runtime"
   },
@@ -70,9 +69,7 @@
     "registeredAt": "Data di registrazione",
     "remoteAddress": "Indirizzo remoto",
     "resumed": "L'Agent ha ripreso ad accettare attività",
-    "runtime": "Informazioni di esecuzione",
     "serverNode": "Nodo Server di appoggio",
-    "slots": "Slot disponibili / totali",
     "title": "Gestione nodi"
   },
   "configuration": {
@@ -195,12 +192,9 @@
     "privateKeyPem": "Chiave privata CA PEM",
     "privateKeyPlaceholder": "Incollare una chiave privata PEM PKCS#8, EC o RSA",
     "securityWarning": "La chiave privata della CA è una credenziale altamente sensibile. Dopo il salvataggio viene cifrata AES-GCM con la chiave radice di Agent Manager fornita solo dalla configurazione di avvio del Server e l'API non la restituisce più in chiaro.",
-    "tab": "CA mTLS",
-    "validity": "Validità"
+    "tab": "CA mTLS"
   },
   "diagnostics": {
-    "analysisSampleCount": "{count} / {total}",
-    "analysisScope": "Campioni analizzati",
     "analysisWindowHint": "Andamenti e soglie predefinite del prodotto analizzano al massimo gli ultimi {count} campioni corrispondenti; la cronologia completa è consultabile nella tabella paginata dei campioni qui sotto.",
     "analysisWindowTruncated": "Il filtro corrente corrisponde a più campioni; per proteggere le prestazioni del browser e del Server vengono analizzati solo gli ultimi {count}.",
     "collectedAt": "Data di raccolta",

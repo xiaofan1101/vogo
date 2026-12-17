@@ -145,7 +145,6 @@
     "localKeySummary": "Chiave master locale {fingerprint}",
     "historyTitle": "Chiavi master precedenti",
     "historyDescription": "Le chiavi master sostituite servono solo a decifrare i vecchi dati cifrati. Possono essere eliminate solo dopo che, dalla loro sostituzione, è stata completata una ricifratura e il conteggio non mostra più dati cifrati con esse.",
-    "masterKey": "Chiave master",
     "addedAt": "Data di aggiunta",
     "retiredAt": "Data di sostituzione",
     "remaining": "Dati cifrati rimanenti",
@@ -202,6 +201,7 @@
       "holders": "Sui nodi online",
       "holderCount": "{held}/{online}",
       "missingOn": "Manca su: {nodes}",
+      "missingNodes": "Nodi mancanti",
       "unregisteredHint": "Questa chiave non è stata generata nella console di amministrazione e non può essere sincronizzata",
       "empty": "Nessuna chiave master locale"
     }

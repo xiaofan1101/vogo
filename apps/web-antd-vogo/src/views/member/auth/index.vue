@@ -73,6 +73,7 @@ const providers = [
 ];
 const columns = computed(() => [
   { key: 'provider', dataIndex: 'provider', title: t('provider'), width: 180 },
+  { dataIndex: 'name', title: t('name'), width: LIST_WIDTH.name },
   { key: 'mode', dataIndex: 'mode', title: t('mode'), width: 170 },
   {
     key: 'callbackUrl',
@@ -89,6 +90,7 @@ const columns = computed(() => [
     title: t('migrationUntil'),
     width: 240,
   },
+  { key: 'appStage', title: $t('listColumns.appStage'), width: 180 },
   { key: 'status', title: t('status'), width: LIST_WIDTH.status },
   { key: 'action', title: t('action'), width: 180 },
 ]);
@@ -244,12 +246,12 @@ onMounted(() => {
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'provider'">
           {{ t(record.provider) }}
-          <div>
-            {{ record.name }}
-          </div>
+        </template>
+        <template v-else-if="column.key === 'appStage'">
           <a-tag v-if="!record.primary">
             {{ t(record.migrationUntil ? 'migration' : 'draft') }}
           </a-tag>
+          <template v-else>—</template>
         </template>
         <template v-else-if="column.key === 'mode'">
           {{ t(record.mode) }}

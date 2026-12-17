@@ -5,7 +5,6 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { useUserStore } from '@vben/stores';
-import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -28,6 +27,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import AuthorityEditor from './components/authority-editor.vue';
@@ -84,6 +84,7 @@ const configurationColumns = computed(() => [
     title: $t('agent-manager.common.environment'),
     width: 220,
   },
+  { dataIndex: 'environmentCode', title: $t('listFilter.fields.environmentCode'), width: 180 },
   { dataIndex: 'agentType', title: $t('agent-manager.common.agentType'), width: 110 },
   {
     align: 'right' as const,
@@ -103,9 +104,21 @@ const authorityColumns = computed(() => [
     title: $t('agent-manager.ca.name'),
     width: LIST_WIDTH.name,
   },
+  { dataIndex: 'serialNumber', title: $t('listColumns.serialNumber'), width: 280 },
   { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 200 },
   { dataIndex: 'fingerprint', title: $t('agent-manager.ca.fingerprint'), width: 280 },
-  { dataIndex: 'validity', title: $t('agent-manager.ca.validity'), width: 260 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'notBefore',
+    title: $t('listFilter.fields.validFrom'),
+    width: LIST_WIDTH.dateTime,
+  },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'notAfter',
+    title: $t('listFilter.fields.validUntil'),
+    width: LIST_WIDTH.dateTime,
+  },
   { dataIndex: 'privateKeyConfigured', title: $t('agent-manager.ca.privateKey'), width: 190 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   ...createAuditColumns(),
@@ -349,13 +362,7 @@ async function reloadConfiguration() {
             @change="configurationTableChange"
           >
             <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'environmentName'">
-                <div class="font-medium">{{ record.environmentName }}</div>
-                <div class="font-mono text-xs text-muted-foreground">
-                  {{ record.environmentCode }}
-                </div>
-              </template>
-              <template v-else-if="column.dataIndex === 'agentType'">
+              <template v-if="column.dataIndex === 'agentType'">
                 <a-tag>{{ record.agentType }}</a-tag>
               </template>
               <template v-else-if="column.dataIndex === 'certificateValidityDays'">
@@ -482,19 +489,10 @@ async function reloadConfiguration() {
             @change="authorityTableChange"
           >
             <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'name'">
-                <div class="font-medium">{{ record.name }}</div>
-                <div class="font-mono text-xs text-muted-foreground">
-                  {{ record.serialNumber }}
-                </div>
-              </template>
-              <template v-else-if="column.dataIndex === 'fingerprint'">
+              <template v-if="column.dataIndex === 'fingerprint'">
                 <span class="font-mono text-xs">{{ record.fingerprint }}</span>
               </template>
-              <template v-else-if="column.dataIndex === 'validity'">
-                <div>{{ formatDateTime(record.notBefore) }}</div>
-                <div>{{ formatDateTime(record.notAfter) }}</div>
-              </template>
+
               <template v-else-if="column.dataIndex === 'privateKeyConfigured'">
                 <a-tag :color="record.privateKeyConfigured ? 'green' : 'red'">
                   {{

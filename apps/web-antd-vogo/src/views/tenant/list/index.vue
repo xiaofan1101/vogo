@@ -98,7 +98,10 @@ const columns = computed(() => [
   { dataIndex: 'domain', ellipsis: true, title: $t('tenant.list.domain'), width: 240 },
   { dataIndex: 'packageName', title: $t('tenant.common.package'), width: LIST_WIDTH.packageName },
   { dataIndex: 'contactName', title: $t('tenant.list.contactName'), width: LIST_WIDTH.personName },
+  { dataIndex: 'contactPhone', title: $t('tenant.list.contactPhone'), width: LIST_WIDTH.phone },
   { dataIndex: 'expireAt', title: $t('tenant.list.expireAt'), width: LIST_WIDTH.dateTime },
+  { dataIndex: 'maintenance', title: $t('listColumns.maintenance'), width: 140 },
+  { dataIndex: 'archiveState', title: $t('listColumns.archiveState'), width: 150 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
   {
     dataIndex: 'sort',
@@ -506,14 +509,6 @@ useFieldAccess('tenant');
           </a-tag>
         </template>
 
-        <!-- Contact -->
-        <template v-if="column.dataIndex === 'contactName'">
-          <div>{{ record.contactName }}</div>
-          <div v-if="record.contactPhone" class="text-xs text-gray-400">
-            {{ record.contactPhone }}
-          </div>
-        </template>
-
         <!-- Expiration -->
         <template v-if="column.dataIndex === 'expireAt'">
           <span :style="{ color: getExpireColor(record.expireAt) }">
@@ -538,14 +533,18 @@ useFieldAccess('tenant');
           <a-tag :color="statusMap[record.status as number]?.color">
             {{ statusMap[record.status as number]?.text }}
           </a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'maintenance'">
           <a-tooltip v-if="record.maintenance" :title="maintenanceDetail(record as TenantApi.Item)">
-            <a-tag class="mt-1" color="orange" data-test="tenant-maintenance">
+            <a-tag color="orange" data-test="tenant-maintenance">
               {{ $t('tenant.maintenance.tag') }}
             </a-tag>
           </a-tooltip>
+          <template v-else>—</template>
+        </template>
+        <template v-else-if="column.dataIndex === 'archiveState'">
           <a-tag
             v-if="record.archiveState === 'archiving'"
-            class="mt-1"
             color="processing"
             data-test="tenant-archiving"
           >
@@ -553,17 +552,17 @@ useFieldAccess('tenant');
           </a-tag>
           <a-tag
             v-else-if="record.archiveState === 'ready'"
-            class="mt-1"
             color="success"
             data-test="tenant-archived"
           >
             {{ $t('tenant.deletion.archived') }}
           </a-tag>
           <a-tooltip v-else-if="record.archiveState === 'failed'" :title="record.archiveError">
-            <a-tag class="mt-1" color="red" data-test="tenant-archive-failed">
+            <a-tag color="red" data-test="tenant-archive-failed">
               {{ $t('tenant.deletion.archiveFailed') }}
             </a-tag>
           </a-tooltip>
+          <template v-else>—</template>
         </template>
 
         <!-- Actions -->

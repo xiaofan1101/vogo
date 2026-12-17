@@ -7,7 +7,6 @@
   "defaultDeny": "未註冊或未啟用的 API 一律拒絕呼叫。後台管理 API 不在此目錄中。",
   "tokenRule": "Token 只能呼叫本租戶已開放且角色已授權的 API；停用、過期或角色撤銷權限後即失效。",
   "api": "API",
-  "route": "方法與路徑",
   "service": "所屬服務",
   "accessMode": "授權方式",
   "status": "狀態",

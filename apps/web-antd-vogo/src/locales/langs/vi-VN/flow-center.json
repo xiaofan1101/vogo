@@ -109,7 +109,6 @@
   "submitHint": "Khi cùng một mã nghiệp vụ đã có quy trình đang hoạt động, việc khởi tạo trùng lặp sẽ bị chặn.",
   "started": "Đã khởi tạo quy trình",
   "detail": "Chi tiết",
-  "flowVersion": "Quy trình và phiên bản",
   "createdAt": "Thời gian khởi tạo",
   "endedAt": "Thời gian kết thúc",
   "round": "Vòng xử lý",

@@ -25,9 +25,12 @@ function strictestMode(modes: ReadonlySet<FieldMode>): FieldMode {
   return modes.has('readonly') ? 'readonly' : 'editable';
 }
 const aliases: Record<string, string[]> = {
-  validity: ['validFrom', 'validUntil'],
+  // 邮箱验证状态随邮箱字段授权，账号锁定标记也受锁定时间的可见性约束。
+  emailVerified: ['email', 'emailVerified'],
+  isLocked: ['isLocked', 'lockedUntil'],
+  // 已完成分片 = 成功分片 + 失败分片，任一来源字段隐藏时后端不返回它，这一列一并隐藏。
+  completedShards: ['successShards', 'failedShards'],
   validityRange: ['validFrom', 'validUntil'],
-  accountValidity: ['validFrom', 'validUntil'],
   validityState: ['validFrom', 'validUntil'],
   createdFrom: ['createdAt'],
   createdTo: ['createdAt'],

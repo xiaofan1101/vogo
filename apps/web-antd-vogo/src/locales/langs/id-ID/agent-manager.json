@@ -32,7 +32,6 @@
     "descriptionField": "Deskripsi",
     "edit": "Edit lingkungan runtime",
     "name": "Nama lingkungan",
-    "nodes": "Online / node",
     "selectTenant": "Pilih tenant pemilik lingkungan runtime",
     "title": "Lingkungan runtime"
   },
@@ -70,9 +69,7 @@
     "registeredAt": "Waktu pendaftaran",
     "remoteAddress": "Alamat jarak jauh",
     "resumed": "Agent kembali menerima tugas",
-    "runtime": "Informasi runtime",
     "serverNode": "Node Server yang melayani",
-    "slots": "Slot tersedia / total",
     "title": "Manajemen node"
   },
   "configuration": {
@@ -195,12 +192,9 @@
     "privateKeyPem": "PEM kunci privat CA",
     "privateKeyPlaceholder": "Tempel PEM kunci privat PKCS#8, EC, atau RSA",
     "securityWarning": "Kunci privat CA adalah kredensial yang sangat sensitif. Setelah disimpan, kunci dienkripsi AES-GCM dengan kunci akar Agent Manager yang hanya disediakan oleh konfigurasi startup Server, dan API tidak akan mengembalikan teks aslinya lagi.",
-    "tab": "CA mTLS",
-    "validity": "Masa berlaku"
+    "tab": "CA mTLS"
   },
   "diagnostics": {
-    "analysisSampleCount": "{count} / {total}",
-    "analysisScope": "Sampel analisis",
     "analysisWindowHint": "Tren dan ambang default produk menganalisis maksimal {count} sampel terbaru yang memenuhi syarat; riwayat lengkap tetap dapat dilihat di tabel sampel berhalaman di bawah.",
     "analysisWindowTruncated": "Filter saat ini cocok dengan lebih banyak sampel; untuk melindungi performa browser dan Server, kali ini hanya {count} sampel terbaru yang dianalisis.",
     "collectedAt": "Waktu pengumpulan",

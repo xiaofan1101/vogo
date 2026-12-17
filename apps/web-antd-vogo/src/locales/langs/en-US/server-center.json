@@ -145,7 +145,6 @@
     "localKeySummary": "Local master key {fingerprint}",
     "historyTitle": "Previous master keys",
     "historyDescription": "Replaced master keys are only used to decrypt old data. One can be deleted only after a re-encryption has finished since it was replaced and the count shows no data left under it.",
-    "masterKey": "Master key",
     "addedAt": "Added",
     "retiredAt": "Replaced",
     "remaining": "Remaining data",
@@ -202,6 +201,7 @@
       "holders": "Held by online nodes",
       "holderCount": "{held}/{online}",
       "missingOn": "Missing on: {nodes}",
+      "missingNodes": "Missing nodes",
       "unregisteredHint": "This key was not generated in the admin console and cannot be synced",
       "empty": "No local master keys yet"
     }

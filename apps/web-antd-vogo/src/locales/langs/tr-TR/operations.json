@@ -183,9 +183,6 @@
     "kind": "Tür",
     "logTypesLabel": "Günlük türleri",
     "tenantScope": "Kiracı kapsamı",
-    "delivery": "Gönderim durumu",
-    "successLine": "Son başarılı: {time}",
-    "failureLine": "Son başarısız: {time}",
     "recovered": "Düzeldi",
     "test": "Test et",
     "testSuccess": "“{name}” hedefine bir test günlüğü gönderildi",
@@ -193,7 +190,6 @@
     "backlog": "Birikmiş",
     "notices": "Bildirim gönderilen kiracılar",
     "deleteConfirm": "“{name}” iletme hedefi silinsin mi? Silindikten sonra artık iletme yapılmaz; daha önce gönderilmiş günlükler etkilenmez.",
-    "runtimeDropped": "Günlük dosyası yazılmadı, {count} satır çalışma günlüğü atıldı",
     "runtimeDroppedHint": "Hizmet günlükleri yalnızca standart çıktıya yazıp günlük dosyası yazmıyorsa, hedef arızalıyken oluşan hizmet çalışma günlükleri yeniden gönderilemez. Güvenilir toplama gerekiyorsa günlük dosyası yazın veya dağıtım tarafının kapsayıcının standart çıktısını toplamasını sağlayın.",
     "kinds": {
       "kafka": "Kafka",

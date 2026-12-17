@@ -274,62 +274,34 @@ describe('list display consistency', () => {
     }
   });
 
-  it('groups member identity and contact fields in the member list', () => {
-    const source = readSource('views/member/list/index.vue');
-    const columns = extractColumnDefinitions(source).find(
-      (definition) => definition.name === 'columns',
-    );
-    const keys = extractColumnKeys(columns?.body ?? '');
-
-    expect(keys).toContain('memberInfo');
-    expect(keys).toContain('contactInfo');
-    for (const redundantColumn of [
-      'email',
-      'nickname',
-      'phone',
-      'realName',
-      'registerAt',
-      'registerIp',
-      'userId',
-      'username',
-    ]) {
-      expect(keys).not.toContain(redundantColumn);
-    }
-    const editor = readSource('views/member/list/components/member-editor.vue');
-    expect(editor).toContain('selectedMember.registerAt');
-    expect(editor).toContain('selectedMember.registerIp');
-  });
-
-  it('groups member IDs and accounts in member activity lists', () => {
-    const targets = [
-      ['views/member/balance-log/index.vue', 'columns'],
-      ['views/member/checkin/index.vue', 'columns'],
-      ['views/member/notice/index.vue', 'recipientColumns'],
-    ] as const;
-
-    for (const [path, columnName] of targets) {
-      const columns = extractColumnDefinitions(readSource(path)).find(
-        (definition) => definition.name === columnName,
-      );
+  it.each([
+    [
+      'views/member/list/index.vue',
+      'columns',
+      ['username', 'userId', 'nickname', 'realName', 'phone', 'email', 'emailVerified'],
+      ['registerAt', 'registerIp'],
+    ],
+    ['views/member/balance-log/index.vue', 'columns', ['username', 'memberId'], []],
+    ['views/member/checkin/index.vue', 'columns', ['username', 'memberId'], []],
+    ['views/member/notice/index.vue', 'recipientColumns', ['username', 'memberId'], []],
+    ['views/tenant/list/index.vue', 'columns', ['contactName', 'contactPhone'], []],
+    ['views/tenant/backup/index.vue', 'columns', ['tenantName', 'tenantId', 'fileName'], ['path']],
+  ] as const)(
+    'keeps identity and contact fields separate in %s',
+    (path, name, fields, excluded) => {
+      const columns = extractColumnDefinitions(readSource(path)).find((item) => item.name === name);
       const keys = extractColumnKeys(columns?.body ?? '');
-      expect(keys, `${path}:${columnName}`).toContain('memberInfo');
-      expect(keys, `${path}:${columnName}`).not.toContain('memberId');
-      expect(keys, `${path}:${columnName}`).not.toContain('username');
-    }
-  });
-
-  it('shows tenant and backup file identities instead of internal storage fields', () => {
-    const source = readSource('views/tenant/backup/index.vue');
-    const columns = extractColumnDefinitions(source).find(
-      (definition) => definition.name === 'columns',
-    );
-    const keys = extractColumnKeys(columns?.body ?? '');
-
-    expect(keys).toContain('tenantInfo');
-    expect(keys).toContain('fileName');
-    expect(keys).not.toContain('tenantId');
-    expect(keys).not.toContain('path');
-  });
+      for (const field of fields) {
+        expect(
+          keys.filter((key) => key === field),
+          field,
+        ).toHaveLength(1);
+      }
+      for (const field of excluded) {
+        expect(keys).not.toContain(field);
+      }
+    },
+  );
 
   it('shows creator and last modifier with both timestamps in mutable management lists', () => {
     const auditedColumns: Record<string, string[]> = {

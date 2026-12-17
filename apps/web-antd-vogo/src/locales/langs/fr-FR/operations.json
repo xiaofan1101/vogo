@@ -183,9 +183,6 @@
     "kind": "Type",
     "logTypesLabel": "Types de journaux",
     "tenantScope": "Périmètre des locataires",
-    "delivery": "État des envois",
-    "successLine": "Dernière réussite : {time}",
-    "failureLine": "Dernier échec : {time}",
     "recovered": "Rétabli",
     "test": "Tester",
     "testSuccess": "Un journal de test a été envoyé à « {name} »",
@@ -193,7 +190,6 @@
     "backlog": "En attente",
     "notices": "Locataires notifiés",
     "deleteConfirm": "Voulez-vous vraiment supprimer la cible de transfert « {name} » ? Après la suppression, plus aucun journal ne lui sera envoyé ; les journaux déjà envoyés ne sont pas affectés.",
-    "runtimeDropped": "Aucun fichier journal écrit, {count} lignes de journal d'exécution rejetées",
     "runtimeDroppedHint": "Lorsque le service écrit ses journaux uniquement sur la sortie standard, sans fichier journal, les journaux d'exécution produits pendant une panne de la cible ne peuvent pas être renvoyés. Pour une collecte fiable, écrivez dans un fichier journal ou faites collecter la sortie standard du conteneur par l'équipe de déploiement.",
     "kinds": {
       "kafka": "Kafka",

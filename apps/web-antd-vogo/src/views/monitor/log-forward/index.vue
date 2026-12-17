@@ -62,9 +62,24 @@ const columns = computed(() => [
   { dataIndex: 'kind', title: t('kind'), width: 130 },
   { dataIndex: 'logTypes', title: t('logTypesLabel'), width: 250 },
   ...(isPlatformTenant.value
-    ? [{ dataIndex: 'tenantScope', title: t('tenantScope'), width: 170 }]
+    ? [
+        { dataIndex: 'tenantScope', title: t('tenantScope'), width: 170 },
+        { dataIndex: 'scopeTenantIds', title: $t('tenant.common.tenantId'), width: 240 },
+      ]
     : []),
-  { key: 'delivery', title: t('delivery'), width: 280 },
+  {
+    dataIndex: 'lastSuccessAt',
+    title: $t('listColumns.lastSuccessAt'),
+    width: LIST_WIDTH.dateTime,
+  },
+  { dataIndex: 'lastErrorAt', title: $t('listColumns.lastErrorAt'), width: 270 },
+  { dataIndex: 'lastError', title: $t('operations.common.error'), width: 260 },
+  {
+    align: 'right' as const,
+    dataIndex: 'runtimeDropped',
+    title: $t('listColumns.dropped'),
+    width: 165,
+  },
   { key: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 340 },
 ]);
@@ -178,44 +193,44 @@ onMounted(loadData);
             <TableCellTags :items="record.logTypes?.map(logTypeLabel)" />
           </template>
           <template v-else-if="column.dataIndex === 'tenantScope'">
-            <div>{{ scopeLabel(record.tenantScope) }}</div>
-            <a-tooltip v-if="scopeTenantsText(record)" :title="scopeTenantsText(record)">
-              <div class="max-w-[220px] truncate text-xs text-muted-foreground">
-                {{ scopeTenantsText(record) }}
+            {{ scopeLabel(record.tenantScope) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'scopeTenantIds'">
+            {{ scopeTenantsText(record) || '—' }}
+          </template>
+          <template v-else-if="column.dataIndex === 'lastSuccessAt'">
+            {{ formatForwardTime(record.lastSuccessAt) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'lastErrorAt'">
+            {{ formatForwardTime(record.lastErrorAt) }}
+            <a-tag
+              v-if="record.lastErrorAt && isRecovered(record)"
+              class="ms-1"
+              color="success"
+              data-test="log-forward-recovered"
+            >
+              {{ t('recovered') }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'lastError'">
+            <a-tooltip v-if="record.lastErrorAt && record.lastError" :title="record.lastError">
+              <div
+                class="truncate"
+                :class="isRecovered(record) ? 'text-muted-foreground' : 'text-destructive'"
+                data-test="log-forward-error"
+              >
+                {{ record.lastError }}
               </div>
             </a-tooltip>
+            <template v-else>—</template>
           </template>
-          <template v-else-if="column.key === 'delivery'">
-            <div data-test="log-forward-success">
-              {{ t('successLine', { time: formatForwardTime(record.lastSuccessAt) }) }}
-            </div>
-            <template v-if="record.lastErrorAt">
-              <div>
-                {{ t('failureLine', { time: formatForwardTime(record.lastErrorAt) }) }}
-                <a-tag
-                  v-if="isRecovered(record)"
-                  class="ms-1"
-                  color="success"
-                  data-test="log-forward-recovered"
-                >
-                  {{ t('recovered') }}
-                </a-tag>
-              </div>
-              <a-tooltip :title="record.lastError">
-                <div
-                  class="max-w-[260px] truncate"
-                  :class="isRecovered(record) ? 'text-muted-foreground' : 'text-destructive'"
-                  data-test="log-forward-error"
-                >
-                  {{ record.lastError }}
-                </div>
-              </a-tooltip>
-            </template>
+          <template v-else-if="column.dataIndex === 'runtimeDropped'">
             <a-tooltip v-if="record.runtimeDropped > 0" :title="t('runtimeDroppedHint')">
-              <a-tag class="mt-1" color="warning" data-test="log-forward-runtime-dropped">
-                {{ t('runtimeDropped', { count: record.runtimeDropped }) }}
+              <a-tag color="warning" data-test="log-forward-runtime-dropped">
+                {{ record.runtimeDropped }}
               </a-tag>
             </a-tooltip>
+            <template v-else>0</template>
           </template>
           <template v-else-if="column.key === 'status'">
             <TableStatusSwitch

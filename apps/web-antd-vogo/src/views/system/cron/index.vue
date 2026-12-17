@@ -4,8 +4,6 @@ import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { formatDateTime } from '@vben/utils';
-
 import { message, Modal } from 'ant-design-vue';
 
 import { deleteCronApi, getCronListApi, runCronApi, setCronStatusApi } from '#/api/system/cron';
@@ -84,7 +82,13 @@ const columns = computed(() => [
     title: $t('system.texts.nextRunAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { key: 'lastRun', title: $t('system.texts.lastRun'), width: 220 },
+  { dataIndex: 'lastRunStatus', title: $t('listColumns.lastRunStatus'), width: 160 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'lastRunAt',
+    title: $t('listColumns.lastRunAt'),
+    width: LIST_WIDTH.dateTime,
+  },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
   {
     dataIndex: 'sort',
@@ -315,7 +319,7 @@ useFieldAccess('system:cron');
             :request="(checked: boolean) => handleStatusChange(record, checked)"
           />
         </template>
-        <template v-if="column.key === 'lastRun'">
+        <template v-if="column.dataIndex === 'lastRunStatus'">
           <span v-if="record.lastRunStatus === null || record.lastRunStatus === undefined">
             {{ $t('system.texts.neverRun') }}
           </span>
@@ -323,9 +327,6 @@ useFieldAccess('system:cron');
             <a-tag :color="cronExecutionStatus(record.lastRunStatus).color">
               {{ $t(cronExecutionStatus(record.lastRunStatus).labelKey) }}
             </a-tag>
-            <span class="text-muted-foreground text-xs">{{
-              formatDateTime(record.lastRunAt)
-            }}</span>
           </a-tooltip>
         </template>
         <template v-if="column.key === 'action'">

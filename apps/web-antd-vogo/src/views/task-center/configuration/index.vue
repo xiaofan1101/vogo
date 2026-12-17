@@ -73,6 +73,7 @@ const columns = computed(() => [
     title: $t('task-center.configuration.environment'),
     width: 220,
   },
+  { dataIndex: 'environmentCode', title: $t('listFilter.fields.environmentCode'), width: 180 },
   { dataIndex: 'routeStrategy', title: $t('task-center.configuration.route'), width: 190 },
   { dataIndex: 'blockStrategy', title: $t('task-center.configuration.block'), width: 190 },
   {
@@ -242,11 +243,7 @@ useFieldAccess('agent-manager:configuration');
       @change="tableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'environmentName'">
-          <div class="font-medium">{{ record.environmentName }}</div>
-          <div class="font-mono text-xs text-muted-foreground">{{ record.environmentCode }}</div>
-        </template>
-        <template v-else-if="column.dataIndex === 'routeStrategy'">
+        <template v-if="column.dataIndex === 'routeStrategy'">
           {{ $t(`task-center.options.route.${record.routeStrategy}`) }}
         </template>
         <template v-else-if="column.dataIndex === 'blockStrategy'">

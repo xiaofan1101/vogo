@@ -38,13 +38,8 @@ const loading = ref(false);
 const filters = reactive({ keyword: '', status: undefined as number | undefined });
 const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChanger: true });
 const columns = computed(() => [
-  {
-    fixed: 'left' as const,
-    title: t('templateName'),
-    ellipsis: true,
-    key: 'name',
-    width: LIST_WIDTH.name,
-  },
+  { fixed: 'left' as const, dataIndex: 'name', title: t('templateName'), width: LIST_WIDTH.name },
+  { dataIndex: 'code', title: $t('notification-center.templateCode'), width: 200 },
   { title: t('subject'), dataIndex: 'title', ellipsis: true, width: 300 },
   { title: t('channel'), key: 'channels', width: 240 },
   { title: t('status'), key: 'status', width: LIST_WIDTH.status },
@@ -193,13 +188,7 @@ onMounted(load);
       "
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'name'">
-          <div class="truncate font-medium" :title="record.name">{{ record.name }}</div>
-          <code class="block truncate text-xs text-muted-foreground" :title="record.code">
-            {{ record.code }}
-          </code>
-        </template>
-        <template v-else-if="column.key === 'channels'">
+        <template v-if="column.key === 'channels'">
           <TableCellTags :items="record.channels?.map(t)" />
         </template>
         <template v-else-if="column.key === 'status'">

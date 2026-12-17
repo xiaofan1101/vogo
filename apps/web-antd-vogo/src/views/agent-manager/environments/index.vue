@@ -62,8 +62,24 @@ const columns = computed(() => [
     title: $t('agent-manager.environments.name'),
     width: 240,
   },
+  {
+    dataIndex: 'description',
+    title: $t('agent-manager.environments.descriptionField'),
+    width: 280,
+  },
   { dataIndex: 'code', ellipsis: true, title: $t('agent-manager.environments.code'), width: 180 },
-  { dataIndex: 'nodes', title: $t('agent-manager.environments.nodes'), width: 150 },
+  {
+    align: 'right' as const,
+    dataIndex: 'onlineCount',
+    title: $t('listColumns.onlineNodes'),
+    width: 130,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'nodeCount',
+    title: $t('listColumns.nodeCount'),
+    width: 130,
+  },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 220 },
@@ -358,16 +374,11 @@ useFieldAccess('agent-manager:environment');
                 {{ $t('agent-manager.environments.default') }}
               </a-tag>
             </div>
-            <div class="truncate text-xs text-muted-foreground" :title="record.description">
-              {{ record.description || '-' }}
-            </div>
           </template>
           <template v-else-if="column.dataIndex === 'code'">
             <span class="font-mono text-xs" :title="record.code">{{ record.code }}</span>
           </template>
-          <template v-else-if="column.dataIndex === 'nodes'">
-            {{ record.onlineCount }} / {{ record.nodeCount }}
-          </template>
+
           <template v-else-if="column.dataIndex === 'status'">
             <TableStatusSwitch
               v-access:code="'agent-manager:environment:manage'"

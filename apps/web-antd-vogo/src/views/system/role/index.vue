@@ -76,7 +76,12 @@ const columns = computed(() => [
   },
   { dataIndex: 'code', ellipsis: true, title: $t('system.texts.roleCode'), width: 180 },
   { dataIndex: 'dataScope', title: $t('system.texts.dataScope'), width: 150 },
-  { ellipsis: true, key: 'validity', title: $t('system.texts.roleValidity'), width: 220 },
+  { dataIndex: 'validFrom', title: $t('listFilter.fields.validFrom'), width: LIST_WIDTH.dateTime },
+  {
+    dataIndex: 'validUntil',
+    title: $t('listFilter.fields.validUntil'),
+    width: LIST_WIDTH.dateTime,
+  },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
   {
     dataIndex: 'sort',
@@ -100,16 +105,6 @@ const {
   onSuccess: loadData,
   statusRequest: (ids, enabled) => setRoleStatusApi(ids, enabled ? 1 : 2),
 });
-
-function formatValidity(record: RoleApi.Item) {
-  if (!record.validFrom && !record.validUntil) {
-    return $t('system.texts.permanent');
-  }
-  return $t('system.texts.arg0ToArg1', {
-    arg0: formatDateTime(record.validFrom) || $t('system.texts.unlimited'),
-    arg1: formatDateTime(record.validUntil) || $t('system.texts.unlimited'),
-  });
-}
 
 function dataScopeLabel(scope: number) {
   const labels: Record<number, string> = {
@@ -344,8 +339,11 @@ useFieldAccess('system:role');
         <template v-if="column.dataIndex === 'dataScope'">
           <a-tag>{{ dataScopeLabel(record.dataScope) }}</a-tag>
         </template>
-        <template v-if="column.key === 'validity'">
-          <span>{{ formatValidity(record) }}</span>
+        <template v-if="column.dataIndex === 'validFrom'">
+          {{ formatDateTime(record.validFrom) || $t('system.texts.unlimited') }}
+        </template>
+        <template v-if="column.dataIndex === 'validUntil'">
+          {{ formatDateTime(record.validUntil) || $t('system.texts.permanent') }}
         </template>
         <template v-if="column.key === 'action'">
           <a-button

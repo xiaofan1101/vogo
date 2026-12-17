@@ -32,7 +32,6 @@
     "descriptionField": "説明",
     "edit": "実行環境を編集",
     "name": "環境名",
-    "nodes": "オンライン / ノード",
     "selectTenant": "実行環境が属するテナントを選択してください",
     "title": "実行環境"
   },
@@ -70,9 +69,7 @@
     "registeredAt": "登録日時",
     "remoteAddress": "リモートアドレス",
     "resumed": "Agent のタスク受付を再開しました",
-    "runtime": "実行情報",
     "serverNode": "接続先の Server ノード",
-    "slots": "利用可能 / 総スロット",
     "title": "ノード管理"
   },
   "configuration": {
@@ -195,12 +192,9 @@
     "privateKeyPem": "CA 秘密鍵 PEM",
     "privateKeyPlaceholder": "PKCS#8、EC、または RSA の秘密鍵 PEM を貼り付けてください",
     "securityWarning": "CA の秘密鍵は機密性の高い認証情報です。保存後は Server の起動設定でのみ提供される Agent Manager ルートキーで AES-GCM 暗号化され、API から平文が再び返されることはありません。",
-    "tab": "mTLS CA",
-    "validity": "有効期間"
+    "tab": "mTLS CA"
   },
   "diagnostics": {
-    "analysisSampleCount": "{count} / {total}",
-    "analysisScope": "分析サンプル",
     "analysisWindowHint": "推移と製品のデフォルトしきい値は、条件に一致する直近 {count} 件までのサンプルを分析します。完全な履歴は下のページ分割されたサンプル表で確認できます。",
     "analysisWindowTruncated": "現在のフィルター条件にはさらに多くのサンプルが一致します。ブラウザーと Server のパフォーマンスを保護するため、今回は直近 {count} 件のみを分析します。",
     "collectedAt": "収集日時",

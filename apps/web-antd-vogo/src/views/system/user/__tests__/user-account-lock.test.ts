@@ -148,7 +148,7 @@ describe('user account lock', () => {
     expect(cellOf('alice', 'system.texts.accountLock').textContent).toContain(
       'system.texts.locked',
     );
-    expect(cellOf('alice', 'system.texts.accountLock').textContent).toContain(
+    expect(cellOf('alice', 'system.texts.lockUntil').textContent).toContain(
       formatDateTime(LOCKED_UNTIL),
     );
     expect(cellOf('bob', 'system.texts.accountLock').textContent?.trim()).toBe('—');

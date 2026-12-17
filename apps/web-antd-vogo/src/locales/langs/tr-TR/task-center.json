@@ -12,8 +12,7 @@
     "empty": "Veri yok",
     "loadFailed": "Yüklenemedi, lütfen daha sonra yeniden deneyin",
     "refresh": "Yenile",
-    "status": "Durum",
-    "total": "Toplam {total} kayıt"
+    "status": "Durum"
   },
   "overview": {
     "enabledJobs": "Etkin görevler",

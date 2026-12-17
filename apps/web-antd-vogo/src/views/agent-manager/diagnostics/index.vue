@@ -450,7 +450,13 @@ function tableChange(page: { current: number; pageSize: number }) {
 
 onMounted(async () => {
   if (!canViewMetrics.value) return;
-  await loadOptions();
+  // 等选项时表格就显示加载中，免得先闪出空表和「共 0 条」。
+  loading.value = true;
+  try {
+    await loadOptions();
+  } finally {
+    loading.value = false;
+  }
   await loadData();
 });
 </script>
@@ -786,7 +792,7 @@ onMounted(async () => {
               current: pagination.current,
               pageSize: pagination.pageSize,
               showSizeChanger: true,
-              showTotal: (total: number) => listTotal.text(total),
+              showTotal: listTotal.text,
               total: pagination.total,
             }"
             :scroll="{ x: 2900 }"

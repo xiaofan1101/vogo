@@ -33,7 +33,6 @@
     "sharedName": "{name} (compartilhado)",
     "sort": "Ordem",
     "status": "Status",
-    "totalRecords": "{total} registros",
     "type": "Tipo",
     "updatedAt": "Atualizado em",
     "value": "Valor"
@@ -211,7 +210,6 @@
     "version": "Versão"
   },
   "instances": {
-    "instanceTotal": "{total} instâncias",
     "lastHeartbeat": "Último heartbeat",
     "searchPlaceholder": "IP, Key ID ou namespace"
   }

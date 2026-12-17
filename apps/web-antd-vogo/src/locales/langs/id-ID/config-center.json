@@ -33,7 +33,6 @@
     "sharedName": "{name} (bersama)",
     "sort": "Urutan",
     "status": "Status",
-    "totalRecords": "Total {total} catatan",
     "type": "Jenis",
     "updatedAt": "Waktu diperbarui",
     "value": "Nilai"
@@ -211,7 +210,6 @@
     "version": "Versi"
   },
   "instances": {
-    "instanceTotal": "Total {total} instans",
     "lastHeartbeat": "Heartbeat terakhir",
     "searchPlaceholder": "IP, Key ID, atau namespace"
   }

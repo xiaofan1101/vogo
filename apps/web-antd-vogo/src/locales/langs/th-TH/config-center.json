@@ -33,7 +33,6 @@
     "sharedName": "{name} (ใช้ร่วมกัน)",
     "sort": "ลำดับ",
     "status": "สถานะ",
-    "totalRecords": "ทั้งหมด {total} รายการ",
     "type": "ประเภท",
     "updatedAt": "เวลาที่อัปเดต",
     "value": "ค่า"
@@ -211,7 +210,6 @@
     "version": "เวอร์ชัน"
   },
   "instances": {
-    "instanceTotal": "ทั้งหมด {total} อินสแตนซ์",
     "lastHeartbeat": "Heartbeat ล่าสุด",
     "searchPlaceholder": "IP, Key ID หรือเนมสเปซ"
   }

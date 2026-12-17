@@ -23,6 +23,7 @@
     "activeTrend": "Tendencia de actividad"
   },
   "list": {
+    "total": "Total de registros: {total}",
     "totalCapped": "{total}+ registros; solo se pueden consultar los primeros {total}. Acote con filtros.",
     "totalCounting": "{total}+ registros; calculando el total…",
     "totalExact": "{total} registros en total; solo se pueden consultar los primeros {cap}. Acote con filtros."

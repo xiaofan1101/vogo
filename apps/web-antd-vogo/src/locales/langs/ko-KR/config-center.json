@@ -33,7 +33,6 @@
     "sharedName": "{name}(공유)",
     "sort": "정렬 순서",
     "status": "상태",
-    "totalRecords": "총 {total}건",
     "type": "유형",
     "updatedAt": "수정 시간",
     "value": "값"
@@ -211,7 +210,6 @@
     "version": "버전"
   },
   "instances": {
-    "instanceTotal": "총 {total}개 인스턴스",
     "lastHeartbeat": "마지막 하트비트",
     "searchPlaceholder": "IP, Key ID 또는 네임스페이스"
   }

@@ -287,7 +287,6 @@ useFieldAccess('system:notice');
         pageSize: pagination.pageSize,
         total: pagination.total,
         showSizeChanger: true,
-        showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
       }"
       :row-selection="batchRowSelection"
       row-key="id"

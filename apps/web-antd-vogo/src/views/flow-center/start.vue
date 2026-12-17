@@ -7,6 +7,7 @@ import { message } from 'ant-design-vue';
 
 import { getFlowDefinitionApi, getFlowDefinitionsApi, startFlowApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListPagination from '#/components/list-pagination.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
 
@@ -125,8 +126,9 @@ onMounted(load);
         </article>
       </div>
     </a-spin>
-    <a-pagination
-      v-if="pagination.total > pagination.pageSize"
+    <ListPagination
+      hide-on-single-page
+      :loading="loading"
       v-model:current="pagination.current"
       :page-size="pagination.pageSize"
       :total="pagination.total"

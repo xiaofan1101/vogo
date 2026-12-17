@@ -159,7 +159,13 @@ async function handleDownload(record: TenantBackupApi.Item) {
 }
 
 onMounted(async () => {
-  await loadTenants();
+  // 等选项时表格就显示加载中，免得先闪出空表和「共 0 条」。
+  loading.value = true;
+  try {
+    await loadTenants();
+  } finally {
+    loading.value = false;
+  }
   await loadData();
 });
 </script>

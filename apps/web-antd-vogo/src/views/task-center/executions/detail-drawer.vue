@@ -515,7 +515,6 @@ onUnmounted(() => {
         :pagination="{
           current: shardAttemptsPagination.current,
           pageSize: shardAttemptsPagination.pageSize,
-          showTotal: (total: number) => $t('task-center.common.total', { total }),
           total: shardAttemptsPagination.total,
         }"
         :scroll="{ x: 'max-content' }"

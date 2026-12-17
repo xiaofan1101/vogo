@@ -12,8 +12,7 @@
     "empty": "Aucune donnée",
     "loadFailed": "Échec du chargement, veuillez réessayer plus tard",
     "refresh": "Actualiser",
-    "status": "Statut",
-    "total": "{total} éléments au total"
+    "status": "Statut"
   },
   "overview": {
     "enabledJobs": "Tâches activées",

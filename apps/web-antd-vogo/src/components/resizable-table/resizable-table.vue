@@ -5,21 +5,13 @@ import type { StyleValue } from 'vue';
 
 import type { ResizableTableColumn } from './column-resize';
 
-import {
-  cloneVNode,
-  computed,
-  isVNode,
-  onBeforeUnmount,
-  onMounted,
-  onUpdated,
-  ref,
-  useAttrs,
-} from 'vue';
+import { cloneVNode, computed, isVNode, onBeforeUnmount, onMounted, ref, useAttrs } from 'vue';
 
 import { useElementSize } from '@vueuse/core';
 import { message, Table } from 'ant-design-vue';
 
 import { useFieldAccess } from '#/composables/use-field-access';
+import { formatListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { downloadTable } from '#/utils/table-file';
 
@@ -37,18 +29,33 @@ import TableExportButton from './table-export-button.vue';
 /**
  * 页面里的表格：注册成 a-table 和 ATable（见 index.ts），所有页面模板里的表格都用它。
  * 先按字段权限去掉当前账号看不到的列，再给剩下的列加上拖动列宽；横向滚动宽度按剩下的列计算。
+ * 分页默认显示当前条件下的总数。大表等需要自定义提示时沿用页面传入的 showTotal。
  * 分页的列表可以导出当前页或本页勾选行；文件由后端按系统配置生成 CSV 或 XLSX。
  * 在页面框架（BusinessDataView）里时登记给页面框架，由它在工具栏放「导出」按钮；不在时自己在分页条左边放按钮。
  * class、style 放在外层容器上，其余属性、事件和插槽原样交给 Ant Design 的 Table。
  */
 defineOptions({ name: 'ResizableTable', inheritAttrs: false });
 
-const props = defineProps<{
-  columns?: TableProps['columns'];
-  /** 列所属的字段权限资源；不写时沿用页面声明的资源 */
-  dataFieldResource?: string;
-  scroll?: TableProps['scroll'];
-}>();
+const props = withDefaults(
+  defineProps<{
+    columns?: TableProps['columns'];
+    /** 列所属的字段权限资源；不写时沿用页面声明的资源 */
+    dataFieldResource?: string;
+    dataSource?: TableProps['dataSource'];
+    loading?: TableProps['loading'];
+    pagination?: TableProps['pagination'];
+    scroll?: TableProps['scroll'];
+  }>(),
+  {
+    columns: undefined,
+    dataFieldResource: undefined,
+    dataSource: undefined,
+    loading: false,
+    scroll: undefined,
+    // pagination 包含布尔类型，未传时显式启用表格默认分页，只有 false 才关闭。
+    pagination: () => ({}),
+  },
+);
 const emit = defineEmits<{ resizeColumn: [width: number, column: ResizableTableColumn] }>();
 
 const attrs = useAttrs();
@@ -125,15 +132,31 @@ function tableAttrs() {
   return forwarded;
 }
 
-function rowCount(): number {
-  const rows = attrs.dataSource ?? attrs['data-source'];
-  return Array.isArray(rows) ? rows.length : 0;
-}
+const pagination = computed(() => {
+  const options = props.pagination;
+  if (options === false || options.showTotal) return options;
+  return { ...options, showTotal: formatListTotal };
+});
 
-// 只给分页的列表提供导出；弹窗、详情里不分页的小表格不提供，没有数据时也不提供。
-function canExport(): boolean {
-  return attrs.pagination !== false && rowCount() > 0;
-}
+// Ant Design 在总数为 0 或设置了 hideOnSinglePage 且只有一页时不渲染分页器。
+const standaloneTotal = computed(() => {
+  const options = pagination.value;
+  if (options === false) return undefined;
+  // 和表格内置分页保持一致，本地分页从数据源取总数。
+  const total = options.total || props.dataSource?.length || 0;
+  if (total === 0) {
+    const loading = props.loading;
+    if (loading === true || (loading && loading.spinning !== false)) return undefined;
+    return formatListTotal(0);
+  }
+  if (options.hideOnSinglePage && total <= (options.pageSize ?? options.defaultPageSize ?? 10)) {
+    return options.showTotal?.(total, [1, total]);
+  }
+  return undefined;
+});
+
+// 只给有数据的分页列表提供导出。
+const exportable = computed(() => props.pagination !== false && Boolean(props.dataSource?.length));
 
 // 勾选了的行键（可能包括其他页上勾选的）。
 function selectedKeyCount(): number {
@@ -144,15 +167,9 @@ function selectedKeyCount(): number {
 }
 
 const registry = injectTableExport();
-// attrs 不是响应式的：每次渲染后同步一次，页面框架的「导出」按钮据此显示或隐藏。
-const exportable = ref(false);
 const counts = () => pageCounts(tableRef.value?.$el);
-const syncExportable = () => {
-  exportable.value = canExport();
-};
 let unregister: (() => void) | undefined;
 onMounted(() => {
-  syncExportable();
   unregister = registry?.register({
     element: () => tableRef.value?.$el,
     counts,
@@ -160,7 +177,6 @@ onMounted(() => {
     run: exportPage,
   });
 });
-onUpdated(syncExportable);
 onBeforeUnmount(() => unregister?.());
 
 // 表格是 small、middle 尺寸时分页条是小号，按钮和它一样高。
@@ -192,13 +208,16 @@ async function exportPage(selectedOnly: boolean) {
   <div
     ref="container"
     class="app-table"
-    :class="[{ 'app-table--exportable': !registry && canExport() }, $attrs.class]"
+    :class="[{ 'app-table--exportable': !registry && exportable }, $attrs.class]"
     :style="$attrs.style as StyleValue"
   >
     <Table
       ref="tableRef"
       v-bind="tableAttrs()"
       :columns="resizableColumns"
+      :data-source="dataSource"
+      :loading="loading"
+      :pagination="pagination"
       :scroll="scroll"
       @resize-column="onResizeColumn"
     >
@@ -206,8 +225,9 @@ async function exportPage(selectedOnly: boolean) {
         <slot v-if="forwardsSlot(name, slotProps)" :name="name" v-bind="slotProps ?? {}"></slot>
       </template>
     </Table>
+    <div v-if="standaloneTotal" class="app-table__total">{{ standaloneTotal }}</div>
     <TableExportButton
-      v-if="!registry && canExport()"
+      v-if="!registry && exportable"
       class="app-table__export"
       :read-counts="counts"
       :run="exportPage"
@@ -221,6 +241,19 @@ async function exportPage(selectedOnly: boolean) {
   position: relative;
 }
 
+/* 总数提示可能比整行还长，允许它在分页栏内换行。 */
+.app-table :deep(.ant-pagination .ant-pagination-total-text) {
+  flex-shrink: 1;
+  min-inline-size: 0;
+  height: auto;
+  overflow-wrap: anywhere;
+}
+
+.app-table__total {
+  padding-block: 16px;
+  text-align: end;
+}
+
 /* 导出按钮在分页条那一行的左边；Ant Design 的分页条上下各留 16px。 */
 .app-table__export {
   position: absolute;
@@ -229,6 +262,7 @@ async function exportPage(selectedOnly: boolean) {
 }
 
 /* 给按钮留出位置，分页条变长或换行时不会压到按钮上。 */
+.app-table--exportable .app-table__total,
 .app-table--exportable :deep(.ant-table-pagination) {
   padding-inline-start: 10rem;
 }

@@ -259,8 +259,7 @@ useFieldAccess('job-center:execution');
         current: pagination.current,
         pageSize: pagination.pageSize,
         showSizeChanger: true,
-        showTotal: (total: number) =>
-          listTotal.text(total, (count) => $t('task-center.common.total', { total: count })),
+        showTotal: listTotal.text,
         total: pagination.total,
       }"
       :scroll="{ x: 1350 }"

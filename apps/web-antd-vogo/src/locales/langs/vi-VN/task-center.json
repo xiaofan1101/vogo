@@ -12,8 +12,7 @@
     "empty": "Chưa có dữ liệu",
     "loadFailed": "Tải thất bại, vui lòng thử lại sau",
     "refresh": "Làm mới",
-    "status": "Trạng thái",
-    "total": "Tổng {total} mục"
+    "status": "Trạng thái"
   },
   "overview": {
     "enabledJobs": "Tác vụ đã bật",

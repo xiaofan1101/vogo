@@ -23,6 +23,7 @@
     "activeTrend": "Aktivitätstrend"
   },
   "list": {
+    "total": "Einträge insgesamt: {total}",
     "totalCapped": "{total}+ Einträge; nur die ersten {total} können durchgeblättert werden. Grenzen Sie mit Filtern ein.",
     "totalCounting": "{total}+ Einträge; Gesamtzahl wird ermittelt …",
     "totalExact": "Insgesamt {total} Einträge; nur die ersten {cap} können durchgeblättert werden. Grenzen Sie mit Filtern ein."

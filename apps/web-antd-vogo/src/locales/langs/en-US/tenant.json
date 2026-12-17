@@ -328,7 +328,6 @@
     "tabBasic": "Basic Information",
     "tabDomain": "Domain",
     "title": "Tenant Management",
-    "total": "{total} items",
     "useCustom": "Custom",
     "validateContact": "Enter a contact",
     "validateContactEmail": "Enter a contact email",

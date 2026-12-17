@@ -33,7 +33,6 @@
     "sharedName": "{name} (общее)",
     "sort": "Порядок",
     "status": "Статус",
-    "totalRecords": "Всего записей: {total}",
     "type": "Тип",
     "updatedAt": "Время обновления",
     "value": "Значение"
@@ -211,7 +210,6 @@
     "version": "Версия"
   },
   "instances": {
-    "instanceTotal": "Всего экземпляров: {total}",
     "lastHeartbeat": "Последний heartbeat",
     "searchPlaceholder": "IP, Key ID или пространство имён"
   }

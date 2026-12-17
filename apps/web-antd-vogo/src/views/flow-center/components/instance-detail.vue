@@ -9,6 +9,7 @@ import { useUserStore } from '@vben/stores';
 import { message } from 'ant-design-vue';
 
 import { actFlowApi, getFlowDetailApi } from '#/api/flow-center';
+import ListPagination from '#/components/list-pagination.vue';
 
 import { requestKey, statusColor, t, timeText } from '../helpers';
 import ActorSelect from './actor-select.vue';
@@ -243,9 +244,11 @@ const columns = computed(() => [
                 <p class="mt-2 whitespace-pre-wrap text-muted-foreground">
                   {{ event.comment }}
                 </p>
-              </a-timeline-item> </a-timeline
-            ><a-pagination
-              v-if="detail.eventTotal > 50"
+              </a-timeline-item>
+            </a-timeline>
+            <ListPagination
+              hide-on-single-page
+              :loading="loading"
               :current="pages.eventPage"
               :page-size="50"
               :total="detail.eventTotal"

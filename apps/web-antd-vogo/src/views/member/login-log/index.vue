@@ -148,7 +148,7 @@ function handleListReset() {
         current: pagination.current,
         pageSize: pagination.pageSize,
         total: pagination.total,
-        showTotal: (total: number) => listTotal.text(total),
+        showTotal: listTotal.text,
       }"
       row-key="id"
       size="middle"

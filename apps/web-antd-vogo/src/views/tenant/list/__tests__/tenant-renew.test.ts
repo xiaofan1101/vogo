@@ -197,7 +197,12 @@ describe('tenant renewal dialog', () => {
 
     expect(api.records).toHaveBeenLastCalledWith('t_acme', 1, 10);
     expect(document.querySelectorAll('.ant-drawer .ant-timeline-item')).toHaveLength(2);
-    expect(document.querySelector('.ant-drawer .ant-pagination')).not.toBeNull();
+    expect(document.querySelector('.ant-drawer .ant-pagination-total-text')?.textContent).toBe(
+      'page.list.total(25)',
+    );
+    document.querySelector<HTMLElement>('.ant-drawer .ant-pagination-item-2')!.click();
+    await flush();
+    expect(api.records).toHaveBeenLastCalledWith('t_acme', 2, 10);
   });
 });
 

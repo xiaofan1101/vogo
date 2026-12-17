@@ -11,6 +11,7 @@ import { message, Modal } from 'ant-design-vue';
 import { deleteGalleryImagesApi, getGalleryListApi } from '#/api/system/gallery';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListPagination from '#/components/list-pagination.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
@@ -257,16 +258,14 @@ useFieldAccess('system:gallery');
       </a-checkbox-group>
       <a-empty v-else class="py-10" :description="$t('gallery.empty')" />
     </a-spin>
-    <div v-if="pagination.total > 0" class="mt-4 flex justify-end">
-      <a-pagination
+    <div class="mt-4 flex justify-end">
+      <ListPagination
         :current="pagination.current"
         :page-size="pagination.pageSize"
         :page-size-options="PAGE_SIZE_OPTIONS"
         show-size-changer
-        :show-total="
-          (total: number) =>
-            listTotal.text(total, (count) => $t('system.texts.arg0Items', { arg0: count }))
-        "
+        :show-total="listTotal.text"
+        :loading="loading"
         :total="pagination.total"
         @change="handlePageChange"
       />

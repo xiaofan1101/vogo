@@ -33,7 +33,6 @@
     "sharedName": "{name} (dùng chung)",
     "sort": "Thứ tự",
     "status": "Trạng thái",
-    "totalRecords": "Tổng {total} bản ghi",
     "type": "Loại",
     "updatedAt": "Thời gian cập nhật",
     "value": "Giá trị"
@@ -211,7 +210,6 @@
     "version": "Phiên bản"
   },
   "instances": {
-    "instanceTotal": "Tổng {total} thực thể",
     "lastHeartbeat": "Nhịp tim gần nhất",
     "searchPlaceholder": "IP, Key ID hoặc không gian tên"
   }

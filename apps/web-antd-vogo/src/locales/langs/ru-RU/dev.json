@@ -69,7 +69,6 @@
     "advancedFields": "Расширенные поля",
     "updatedBy": "Кем обновлено",
     "updatedAt": "Время обновления",
-    "arg0Items": "Всего: {arg0}",
     "fixedColumn": "Закреплённая колонка",
     "offValue": "Значение «выкл.»",
     "relatedTable": "Связанная таблица",

@@ -12,8 +12,7 @@
     "empty": "暂无数据",
     "loadFailed": "加载失败，请稍后重试",
     "refresh": "刷新",
-    "status": "状态",
-    "total": "共 {total} 条"
+    "status": "状态"
   },
   "overview": {
     "enabledJobs": "启用任务",

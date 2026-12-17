@@ -41,7 +41,7 @@ const listTotal = useListTotal();
 const pagination = reactive({
   current: 1,
   pageSize: 20,
-  showTotal: (total: number) => listTotal.text(total),
+  showTotal: listTotal.text,
   total: 0,
 });
 const search = reactive({

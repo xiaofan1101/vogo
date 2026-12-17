@@ -636,7 +636,13 @@ async function handlePay() {
 }
 
 onMounted(async () => {
-  await loadOptions();
+  // 等选项时表格就显示加载中，免得先闪出空表和「共 0 条」。
+  loading.value = true;
+  try {
+    await loadOptions();
+  } finally {
+    loading.value = false;
+  }
   await loadData();
 });
 

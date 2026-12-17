@@ -5,8 +5,10 @@ import { onMounted, reactive, ref } from 'vue';
 
 import { getFlowHealthApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListPagination from '#/components/list-pagination.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
+import { formatListCount } from '#/composables/use-list-total';
 
 import { t } from './helpers';
 defineOptions({ name: 'FlowHealth' });
@@ -15,6 +17,12 @@ const keyword = ref('');
 const loading = ref(false);
 const items = ref<FlowIssue[]>([]);
 const page = reactive({ current: 1, pageSize: 20, total: 0 });
+
+// 健康检查按受检对象分页，每个对象可能对应零个或多个问题。
+function checkedObjects(total: number) {
+  return `${t('checkedObjects')} ${formatListCount(total)}`;
+}
+
 async function load() {
   loading.value = true;
   try {
@@ -71,9 +79,10 @@ onMounted(load);
         </template>
       </a-list>
     </a-spin>
-    <div class="mt-5 flex items-center justify-between">
-      <span class="text-muted-foreground">{{ t('checkedObjects') }} {{ page.total }}</span>
-      <a-pagination
+    <div class="mt-5 flex justify-end">
+      <ListPagination
+        :loading="loading"
+        :show-total="checkedObjects"
         v-model:current="page.current"
         :page-size="page.pageSize"
         :total="page.total"

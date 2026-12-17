@@ -317,8 +317,7 @@ watch(
         pageSize: pagination.pageSize,
         total: pagination.total,
         showSizeChanger: true,
-        showTotal: (total: number) =>
-          listTotal.text(total, (count) => $t('system.texts.arg0Items', { arg0: count })),
+        showTotal: listTotal.text,
       }"
       row-key="id"
       size="middle"

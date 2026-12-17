@@ -12,8 +12,7 @@
     "empty": "Sem dados",
     "loadFailed": "Falha ao carregar. Tente novamente.",
     "refresh": "Atualizar",
-    "status": "Status",
-    "total": "{total} itens"
+    "status": "Status"
   },
   "overview": {
     "enabledJobs": "Tarefas ativadas",

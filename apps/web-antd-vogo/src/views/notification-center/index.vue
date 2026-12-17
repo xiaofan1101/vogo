@@ -39,14 +39,14 @@ const filters = reactive<{
   status?: DeliveryStatus;
 }>({ keyword: '' });
 const range = ref<[string, string]>();
+const listTotal = useListTotal();
 const pagination = reactive({
   current: 1,
   pageSize: 20,
   total: 0,
   showSizeChanger: true,
-  showTotal: (total: number) => listTotal.text(total),
+  showTotal: listTotal.text,
 });
-const listTotal = useListTotal();
 const statuses: DeliveryStatus[] = ['queued', 'sending', 'sent', 'failed', 'unknown', 'cancelled'];
 const columns = computed(() => [
   { fixed: 'left' as const, title: t('subject'), dataIndex: 'title', key: 'title', width: 240 },

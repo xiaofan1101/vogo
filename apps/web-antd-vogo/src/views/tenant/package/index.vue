@@ -307,7 +307,6 @@ function moreActions(record: TenantPackageApi.Item) {
         pageSize: pagination.pageSize,
         total: pagination.total,
         showSizeChanger: true,
-        showTotal: (total: number) => $t('tenant.list.total', { total }),
       }"
       :row-selection="batchRowSelection"
       row-key="id"

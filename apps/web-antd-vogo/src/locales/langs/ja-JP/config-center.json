@@ -33,7 +33,6 @@
     "sharedName": "{name}（共有）",
     "sort": "並び順",
     "status": "ステータス",
-    "totalRecords": "全 {total} 件",
     "type": "種別",
     "updatedAt": "更新日時",
     "value": "値"
@@ -211,7 +210,6 @@
     "version": "バージョン"
   },
   "instances": {
-    "instanceTotal": "全 {total} 個のインスタンス",
     "lastHeartbeat": "最終ハートビート",
     "searchPlaceholder": "IP、Key ID、名前空間"
   }

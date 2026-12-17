@@ -328,7 +328,6 @@
     "tabBasic": "기본 정보",
     "tabDomain": "도메인",
     "title": "테넌트 관리",
-    "total": "총 {total}건",
     "useCustom": "사용자 지정",
     "validateContact": "담당자를 입력하세요",
     "validateContactEmail": "연락처 이메일을 입력하세요",

@@ -88,6 +88,7 @@ const roles = ref<RoleApi.Item[]>([]);
 const accounts = ref<IdentityAccount[]>([]);
 const runs = ref<IdentityRun[]>([]);
 const items = ref<IdentityItem[]>([]);
+const itemsLoading = ref(false);
 const subPaging = reactive({ current: 1, pageSize: 20, total: 0 });
 const accountKeyword = ref('');
 const accountStatus = ref<string>();
@@ -364,13 +365,18 @@ async function openPreview(run: IdentityRun) {
 }
 async function readItems() {
   if (!selectedRun.value) return;
-  const data = await getIdentityItemsApi({
-    runId: selectedRun.value.id,
-    page: itemPaging.current,
-    pageSize: itemPaging.pageSize,
-  });
-  items.value = data.items;
-  itemPaging.total = data.total;
+  itemsLoading.value = true;
+  try {
+    const data = await getIdentityItemsApi({
+      runId: selectedRun.value.id,
+      page: itemPaging.current,
+      pageSize: itemPaging.pageSize,
+    });
+    items.value = data.items;
+    itemPaging.total = data.total;
+  } finally {
+    itemsLoading.value = false;
+  }
 }
 function apply(run: IdentityRun) {
   Modal.confirm({
@@ -822,6 +828,7 @@ onBeforeUnmount(() => {
             row-key="id"
             :columns="accountColumns"
             :data-source="accounts"
+            :loading="busy"
             :pagination="subPaging"
             :scroll="{ x: 1260 }"
             @change="
@@ -850,10 +857,12 @@ onBeforeUnmount(() => {
               {{ t('preview') }}
             </a-button>
           </div>
+          <!-- 有排队或运行中的记录时每 3 秒刷新一次，已有数据时不转圈，免得表格一直闪。 -->
           <a-table
             row-key="id"
             :columns="runColumns"
             :data-source="runs"
+            :loading="busy && runs.length === 0"
             :pagination="subPaging"
             :scroll="{ x: 900 }"
             @change="
@@ -912,6 +921,7 @@ onBeforeUnmount(() => {
     <a-table
       :columns="itemColumns"
       :data-source="items"
+      :loading="itemsLoading"
       :pagination="itemPaging"
       :scroll="{ x: 900 }"
       row-key="id"

@@ -12,8 +12,7 @@
     "empty": "Tidak ada data",
     "loadFailed": "Gagal memuat, coba lagi nanti",
     "refresh": "Muat ulang",
-    "status": "Status",
-    "total": "Total {total} item"
+    "status": "Status"
   },
   "overview": {
     "enabledJobs": "Tugas aktif",

@@ -234,7 +234,6 @@ useFieldAccess('agent-manager:configuration');
         current: pagination.current,
         pageSize: pagination.pageSize,
         showSizeChanger: true,
-        showTotal: (total: number) => $t('task-center.common.total', { total }),
         total: pagination.total,
       }"
       :scroll="{ x: 'max-content' }"

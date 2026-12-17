@@ -179,8 +179,7 @@ useFieldAccess('config-center:instance');
         current: instanceFilters.page,
         pageSize: instanceFilters.pageSize,
         showSizeChanger: true,
-        showTotal: (value: number) =>
-          listTotal.text(value, (total) => $t('config-center.instances.instanceTotal', { total })),
+        showTotal: listTotal.text,
         total: instanceTotal,
       }"
       row-key="id"

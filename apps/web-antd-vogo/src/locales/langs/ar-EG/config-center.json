@@ -33,7 +33,6 @@
     "sharedName": "{name} (مشتركة)",
     "sort": "الترتيب",
     "status": "الحالة",
-    "totalRecords": "الإجمالي {total} سجل",
     "type": "النوع",
     "updatedAt": "وقت التحديث",
     "value": "القيمة"
@@ -211,7 +210,6 @@
     "version": "الإصدار"
   },
   "instances": {
-    "instanceTotal": "الإجمالي {total} مثيل",
     "lastHeartbeat": "آخر نبضة",
     "searchPlaceholder": "IP أو Key ID أو مساحة الاسم"
   }

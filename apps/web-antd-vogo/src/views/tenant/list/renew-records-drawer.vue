@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import { Empty } from 'ant-design-vue';
 
 import { getTenantRenewRecordsApi } from '#/api/tenant/tenant';
+import ListPagination from '#/components/list-pagination.vue';
 import { $t } from '#/locales';
 
 import TenantRenewTimeline from './renew-timeline.vue';
@@ -72,9 +73,11 @@ watch(
         :image="Empty.PRESENTED_IMAGE_SIMPLE"
       />
     </a-spin>
-    <template v-if="total > PAGE_SIZE" #footer>
+    <template v-if="!loading || total > 0" #footer>
       <div class="flex justify-end">
-        <a-pagination
+        <ListPagination
+          hide-on-single-page
+          :loading="loading"
           v-model:current="page"
           :page-size="PAGE_SIZE"
           :total="total"

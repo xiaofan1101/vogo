@@ -12,8 +12,7 @@
     "empty": "Keine Daten",
     "loadFailed": "Laden fehlgeschlagen. Bitte versuchen Sie es später erneut",
     "refresh": "Aktualisieren",
-    "status": "Status",
-    "total": "{total} Einträge insgesamt"
+    "status": "Status"
   },
   "overview": {
     "enabledJobs": "Aktivierte Aufgaben",

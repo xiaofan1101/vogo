@@ -35,14 +35,14 @@ const filters = reactive({
   overdue: false,
 });
 const range = ref<[string, string]>();
+const listTotal = useListTotal();
 const pagination = reactive({
   current: 1,
   pageSize: 20,
   total: 0,
   showSizeChanger: true,
-  showTotal: (total: number) => listTotal.text(total),
+  showTotal: listTotal.text,
 });
-const listTotal = useListTotal();
 const detailOpen = ref(false);
 const selected = ref('');
 const delegationOpen = ref(false);

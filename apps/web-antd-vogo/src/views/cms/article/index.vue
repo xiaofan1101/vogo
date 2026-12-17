@@ -277,7 +277,7 @@ useFieldAccess('cms:article');
       :pagination="{
         current: pagination.current,
         pageSize: pagination.pageSize,
-        showTotal: (total: number) => listTotal.text(total),
+        showTotal: listTotal.text,
         total: pagination.total,
       }"
       :row-selection="batchRowSelection"

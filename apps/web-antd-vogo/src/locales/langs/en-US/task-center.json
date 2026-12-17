@@ -12,8 +12,7 @@
     "empty": "No data",
     "loadFailed": "Failed to load. Please try again.",
     "refresh": "Refresh",
-    "status": "Status",
-    "total": "{total} items"
+    "status": "Status"
   },
   "overview": {
     "enabledJobs": "Enabled jobs",

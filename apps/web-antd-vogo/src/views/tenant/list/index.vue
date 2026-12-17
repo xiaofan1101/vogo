@@ -474,7 +474,6 @@ useFieldAccess('tenant');
         pageSize: pagination.pageSize,
         total: pagination.total,
         showSizeChanger: true,
-        showTotal: (total: number) => $t('tenant.list.total', { total }),
       }"
       :scroll="{ x: 'max-content' }"
       row-key="id"

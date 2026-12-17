@@ -33,7 +33,6 @@
     "sharedName": "{name}（共用）",
     "sort": "排序",
     "status": "狀態",
-    "totalRecords": "共 {total} 筆",
     "type": "類型",
     "updatedAt": "更新時間",
     "value": "值"
@@ -211,7 +210,6 @@
     "version": "版本"
   },
   "instances": {
-    "instanceTotal": "共 {total} 個實例",
     "lastHeartbeat": "最後心跳",
     "searchPlaceholder": "IP、Key ID 或命名空間"
   }

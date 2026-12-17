@@ -328,7 +328,6 @@
     "tabBasic": "基本情報",
     "tabDomain": "ドメイン",
     "title": "テナント管理",
-    "total": "全 {total} 件",
     "useCustom": "カスタム",
     "validateContact": "担当者を入力してください",
     "validateContactEmail": "連絡先メールアドレスを入力してください",

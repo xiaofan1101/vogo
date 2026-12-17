@@ -650,8 +650,6 @@ async function appSaved(id: string, creating: boolean) {
                   current: itemPage,
                   pageSize: itemPageSize,
                   showSizeChanger: true,
-                  showTotal: (value: number) =>
-                    $t('config-center.common.totalRecords', { total: value }),
                   total: itemTotal,
                 }"
                 :row-selection="itemBatchRowSelection"

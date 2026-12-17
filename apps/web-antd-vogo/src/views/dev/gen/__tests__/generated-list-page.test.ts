@@ -5,6 +5,7 @@ import { createApp, h, nextTick } from 'vue';
 import Antd from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { registerResizableTable } from '#/components/resizable-table';
 import { parseInterfaceTime } from '#/utils/interface-time';
 
 import GeneratedListPage from './generated-list/index.vue';
@@ -20,10 +21,16 @@ const moreFilters = vi.hoisted(() => ({
 const batch = vi.hoisted(() => ({ emit: (_event: string) => {} }));
 
 vi.mock('#/api/request', () => ({ requestClient: request }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: { total: string }) =>
+    key === 'page.list.total' ? params?.total : key,
+}));
+vi.mock('#/components/resizable-table/table-export-button.vue', () => ({
+  default: { render: () => null },
+}));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/composables/use-field-access', () => ({
-  useFieldAccess: () => ({ canEdit: () => true, canView: () => true }),
+  useFieldAccess: () => ({ resource: { value: '' }, canEdit: () => true, canView: () => true }),
 }));
 vi.mock('#/composables/use-dict-options', async () => {
   const { ref } = await import('vue');
@@ -119,6 +126,7 @@ async function mountPage() {
   document.body.append(host);
   const app = createApp({ render: () => h(GeneratedListPage) });
   app.use(Antd);
+  registerResizableTable(app);
   for (const name of ['a-input', 'a-input-number', 'a-select'])
     app.component(name, modelStub(name));
   app.directive('access', {});
@@ -239,8 +247,9 @@ describe('generated list page', () => {
     expect(lastListParams()).toEqual({ page: 1, pageSize: 10 });
   });
 
-  it('keeps the conditions when paging', async () => {
+  it('shows the server total and keeps the conditions when paging', async () => {
     await mountPage();
+    expect(document.querySelector('.ant-pagination-total-text')?.textContent).toBe('25');
     control('code').setValue(['c1']);
     await flush();
     clickButton('common.search');

@@ -35,7 +35,7 @@ src/
 ## 3. API 文件
 
 - 一律用 `#/api/request` 的 `requestClient`。它已解开响应的 `code/data`，接口失败时统一弹出后端返回的 `message`，页面不用再 catch 后提示。
-- 函数写成 `export async function xxxApi(...)`，类型放同文件的 `export namespace XxxApi { Item; ListParams; EditParams }`，列表返回类型写 `{ items: XxxApi.Item[]; total: number }`；大表列表（总数会封顶的，见数据库规范「索引、约束与查询」）再加 `totalCapped?: boolean`，参数类型加 `exactTotal?: boolean`，接口函数加第二个参数 `options?: ListRequestOptions`（`#/api/request`）并展开进请求配置。页面用 `useListTotal()`（`#/composables/use-list-total`）：列表返回后调用 `listTotal.update(data, (options) => xxxApi({ ...listParams, exactTotal: true }, options))`，分页的 `showTotal` 用 `listTotal.text(total, …)`。封顶时先显示「统计中」，再换成真实总数；数不完、出错显示「10000+」；重新查询或离开页面时取消上一次没数完的请求。
+- 函数写成 `export async function xxxApi(...)`，类型放同文件的 `export namespace XxxApi { Item; ListParams; EditParams }`，列表返回类型写 `{ items: XxxApi.Item[]; total: number }`；大表列表（总数会封顶的，见数据库规范「索引、约束与查询」）再加 `totalCapped?: boolean`，参数类型加 `exactTotal?: boolean`，接口函数加第二个参数 `options?: ListRequestOptions`（`#/api/request`）并展开进请求配置。页面用 `useListTotal()`（`#/composables/use-list-total`）：列表返回后调用 `listTotal.update(data, (options) => xxxApi({ ...listParams, exactTotal: true }, options))`，分页设置 `showTotal: listTotal.text`。未封顶时使用普通分页总数。封顶时先显示「10,000+ 条，正在统计总数…」，统计成功后显示真实总数和翻页上限，数不完或出错时保留「10,000+」提示。重新查询或离开页面时取消上一次没数完的请求。
 - 分页参数 `page`、`pageSize`；ID 一律是 `string`（`api/__tests__/api-id-precision.test.ts` 禁止 `id: number`）；删除和改状态按 `ids: string[]` 批量传，改状态调专门的 `/status` 接口（`status-apis.test.ts`）。
 - 接口变化同步 API、类型和页面调用，不做后端未实现的假功能。
 
@@ -92,7 +92,7 @@ export async function setPostStatusApi(ids: string[], status: number) {
 - 搜索栏下方的 `#batch` 放勾选计数、取消选择和批量操作，`#actions` 放表格专用工具。外框自动在右侧提供导出入口。嵌入页签的列表用 `ListPageToolbar` 的同名插槽。直接引用公共组件，手写页面与生成页面共用一套实现。
 - 列定义写在 `index.vue` 的 `const columns = computed(() => [...])`，切换语言时标题会更新；每列写像素 `width`，末尾接 `...createAuditColumns()` 和操作列。
 - 名称、编码、标题、标识这类用户填写、可能很长的文字列加 `ellipsis: true`：单行显示，超出省略，悬停看全文。用 `bodyCell` 自定义的单元格里，文字元素加 `truncate` 和 `:title`；同一格里还有标签时，外层用 `flex min-w-0`，文字用 `min-w-0 truncate`，标签用 `shrink-0`。表格里有省略列时，表格封装会把 `max-content` 改成按各列宽之和滚动（固定布局），省略才生效；不写省略的列在固定布局下按列宽换行。
-- 表格是 `<a-table :scroll="{ x: 'max-content' }" :row-selection row-key="id">`，分页用 `reactive({ current, pageSize, total })`。
+- 表格是 `<a-table :scroll="{ x: 'max-content' }" :row-selection row-key="id">`，分页用 `reactive({ current, pageSize, total })`。`ResizableTable` 默认在页码前显示当前筛选条件下的总数，普通页面无需配置 `showTotal`。独立分页器引用 `#/components/list-pagination.vue`，共用 `formatListTotal`。隐藏单页页码时仍显示总数，关闭分页的表格不显示总数。
 - 宽表左侧固定主要识别列，右侧固定操作列，金额、数量和排序值右对齐。表格容器小于 720px 时由表格封装解除两侧固定，保持表格内横向滚动。
 - 批量操作用 `useTableBatchSelection` 和 `TableBatchActions`，有权限时常驻，无勾选时禁用。标准操作使用状态、删除参数，其他操作使用 `actions` 和 `handleBatchAction`，为每项提供稳定唯一的 `key`，由执行函数返回请求的 Promise。公共组件负责防重复点击、显示当前按钮的加载状态和失败恢复。有额外输入的操作使用默认插槽。通过 `getCheckboxProps` 禁选无效行，按所选行状态禁用不适用的动作，确认后用一次请求提交 ID 集合。状态列用 `TableStatusSwitch`。行内常用操作直接展示，次要操作交给 `TableRowMore` 按权限和可见条件筛选，只剩一项时直接展示。每项单独设置 `key`，不需要额外权限时可省略 `access`。
 - 单条删除用 `Modal.confirm`，`onOk` 里依次调接口、`clearBatchSelection()`、`message.success`、重新加载。

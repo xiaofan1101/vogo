@@ -389,7 +389,7 @@ function moreActions(record: MemberApi.MemberItem) {
         current: pagination.current,
         pageSize: pagination.pageSize,
         total: pagination.total,
-        showTotal: (total: number) => listTotal.text(total),
+        showTotal: listTotal.text,
         showSizeChanger: true,
       }"
       :row-selection="batchRowSelection"

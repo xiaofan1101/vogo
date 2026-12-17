@@ -328,7 +328,6 @@
     "tabBasic": "基本信息",
     "tabDomain": "域名",
     "title": "租户管理",
-    "total": "共 {total} 条",
     "useCustom": "自定义",
     "validateContact": "请输入联系人",
     "validateContactEmail": "请输入联系邮箱",

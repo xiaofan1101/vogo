@@ -36,13 +36,13 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
 const loading = ref(false);
 const rows = ref<SmsApi.LogItem[]>([]);
 const exportSelection = useTableExportSelection(() => rows.value.map((row) => row.id));
+const listTotal = useListTotal();
 const pagination = reactive({
   current: 1,
   pageSize: 20,
   total: 0,
-  showTotal: (total: number) => listTotal.text(total),
+  showTotal: listTotal.text,
 });
-const listTotal = useListTotal();
 const search = reactive({ phone: '', status: undefined as string | undefined, templateCode: '' });
 const columns = computed(() => [
   {

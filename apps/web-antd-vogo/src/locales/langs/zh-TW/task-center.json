@@ -12,8 +12,7 @@
     "empty": "尚無資料",
     "loadFailed": "載入失敗，請稍後重試",
     "refresh": "重新整理",
-    "status": "狀態",
-    "total": "共 {total} 筆"
+    "status": "狀態"
   },
   "overview": {
     "enabledJobs": "啟用任務",

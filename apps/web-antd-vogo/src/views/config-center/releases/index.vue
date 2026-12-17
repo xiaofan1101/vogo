@@ -251,7 +251,13 @@ function diffChangeLabel(change: ConfigCenterApi.ReleaseDiff['change']) {
 }
 
 onMounted(async () => {
-  await loadApps();
+  // 等选项时表格就显示加载中，免得先闪出空表和「共 0 条」。
+  loading.value = true;
+  try {
+    await loadApps();
+  } finally {
+    loading.value = false;
+  }
   await loadData();
 });
 </script>
@@ -336,7 +342,6 @@ onMounted(async () => {
         current: filters.page,
         pageSize: filters.pageSize,
         showSizeChanger: true,
-        showTotal: (value: number) => $t('config-center.common.totalRecords', { total: value }),
         total,
       }"
       row-key="id"

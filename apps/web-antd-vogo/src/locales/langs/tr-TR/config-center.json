@@ -33,7 +33,6 @@
     "sharedName": "{name} (paylaşılan)",
     "sort": "Sıralama",
     "status": "Durum",
-    "totalRecords": "Toplam {total} kayıt",
     "type": "Tür",
     "updatedAt": "Güncellenme zamanı",
     "value": "Değer"
@@ -211,7 +210,6 @@
     "version": "Sürüm"
   },
   "instances": {
-    "instanceTotal": "Toplam {total} örnek",
     "lastHeartbeat": "Son sinyal",
     "searchPlaceholder": "IP, Key ID veya ad alanı"
   }

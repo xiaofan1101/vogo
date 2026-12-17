@@ -269,7 +269,6 @@ useFieldAccess('job-center:alert');
         current: pagination.current,
         pageSize: pagination.pageSize,
         showSizeChanger: true,
-        showTotal: (total: number) => $t('task-center.common.total', { total }),
         total: pagination.total,
       }"
       :row-selection="batchRowSelection"

@@ -12,8 +12,7 @@
     "empty": "Nessun dato",
     "loadFailed": "Caricamento non riuscito. Riprovare più tardi",
     "refresh": "Aggiorna",
-    "status": "Stato",
-    "total": "{total} elementi in totale"
+    "status": "Stato"
   },
   "overview": {
     "enabledJobs": "Attività abilitate",

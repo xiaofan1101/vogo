@@ -12,8 +12,7 @@
     "empty": "데이터 없음",
     "loadFailed": "불러오지 못했습니다. 잠시 후 다시 시도하세요",
     "refresh": "새로 고침",
-    "status": "상태",
-    "total": "총 {total}건"
+    "status": "상태"
   },
   "overview": {
     "enabledJobs": "사용 중인 작업",

@@ -388,12 +388,7 @@ useFieldAccess('gencheck:admin-role');
       :columns="columns"
       :data-source="dataSource"
       :loading="loading"
-      :pagination="{
-        current: pagination.current,
-        pageSize: pagination.pageSize,
-        total: pagination.total,
-        showSizeChanger: true,
-      }"
+      :pagination="{ ...pagination, showSizeChanger: true }"
       :row-selection="batchRowSelection"
       row-key="id"
       size="middle"

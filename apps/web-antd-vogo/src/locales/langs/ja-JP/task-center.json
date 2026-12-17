@@ -12,8 +12,7 @@
     "empty": "データがありません",
     "loadFailed": "読み込みに失敗しました。しばらくしてから再度お試しください",
     "refresh": "更新",
-    "status": "ステータス",
-    "total": "全 {total} 件"
+    "status": "ステータス"
   },
   "overview": {
     "enabledJobs": "有効なタスク",

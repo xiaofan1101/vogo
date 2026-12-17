@@ -403,8 +403,10 @@ onMounted(load);
           {{ serviceName(record) }}
         </template>
         <template v-else-if="column.key === 'route'">
-          <a-tag color="blue">{{ record.method }}</a-tag
-          ><code>{{ record.path }}</code>
+          <div class="flex min-w-0 items-center">
+            <a-tag class="shrink-0" color="blue">{{ record.method }}</a-tag>
+            <code class="min-w-0 truncate" :title="record.path">{{ record.path }}</code>
+          </div>
         </template>
         <template v-else-if="column.key === 'authMode'">
           <a-tag v-if="record.registered" :color="record.authMode === 'public' ? 'orange' : 'blue'">

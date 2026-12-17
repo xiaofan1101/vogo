@@ -9,6 +9,7 @@ import { message } from 'ant-design-vue';
 
 import { getTenantRestoreListApi, restoreTenantBackupApi } from '#/api/platform/backup';
 import { $t } from '#/locales';
+import { joinList } from '#/utils/list-text';
 
 import {
   hasUnfinishedRestore,
@@ -40,6 +41,10 @@ const taskColumns = computed(() => [
   { dataIndex: 'createdByName', title: $t('tenant.backup.memberRestore.createdBy'), width: 110 },
   { key: 'createdAt', title: $t('tenant.backup.submittedAt'), width: 170 },
 ]);
+
+function renamedAdmins(task: TenantRestoreApi.Item) {
+  return joinList(task.renamedAdmins.map((admin) => `${admin.from} → ${admin.to}`));
+}
 
 function stopRefresh() {
   if (timer) clearTimeout(timer);
@@ -144,15 +149,10 @@ onBeforeUnmount(stopRefresh);
           </div>
         </template>
         <template v-else-if="column.key === 'renamed'">
-          <div
-            v-for="admin in task.renamedAdmins"
-            :key="admin.id"
-            class="font-mono text-xs"
-            dir="ltr"
-          >
-            {{ admin.from }} → {{ admin.to }}
+          <div v-if="task.renamedAdmins.length" class="font-mono text-xs" dir="ltr">
+            {{ renamedAdmins(task) }}
           </div>
-          <span v-if="task.renamedAdmins.length === 0" class="text-muted-foreground">—</span>
+          <span v-else class="text-muted-foreground">—</span>
         </template>
         <template v-else-if="column.key === 'createdAt'">
           {{ formatDateTime(task.createdAt) }}

@@ -144,6 +144,50 @@ afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
 });
 
+describe('business list layout', () => {
+  it('lets the page scroll when the space left after tools and pagination is too short', async () => {
+    let resize = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(notify: () => void) {
+          resize = notify;
+        }
+        disconnect() {}
+        observe() {}
+      },
+    );
+    try {
+      const host = createView({}, () => ({
+        default: () => h('div', { class: 'list-page-items' }),
+      }));
+      await flushPromises();
+      const card = host.firstElementChild!;
+      const items = host.querySelector('.list-page-items')!;
+      // 同一批数据。缩小窗口或展开统计区后，表体剩余空间太少时退回整页滚动。
+      let windowHeight = 820;
+      let pageHeight = 1280;
+      Object.defineProperty(host, 'clientHeight', { get: () => windowHeight });
+      Object.defineProperty(card, 'offsetHeight', { get: () => pageHeight });
+      Object.defineProperty(items, 'offsetHeight', { value: 900 });
+      const scrollsWithinList = async () => {
+        resize();
+        await nextTick();
+        return card.classList.contains('business-data-view--scroll');
+      };
+      expect(await scrollsWithinList()).toBe(true);
+      windowHeight = 560;
+      expect(await scrollsWithinList()).toBe(false);
+      windowHeight = 820;
+      expect(await scrollsWithinList()).toBe(true);
+      pageHeight = 1530;
+      expect(await scrollsWithinList()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('business deleted-data view', () => {
   it('places the title above search and opens a separate deleted view with a back button', async () => {
     granted.value = ['system:user:deleted:list'];

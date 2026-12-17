@@ -660,15 +660,23 @@ async function appSaved(id: string, creating: boolean) {
               >
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.dataIndex === 'key'">
-                    <span class="font-mono" :title="record.key">{{ record.key }}</span>
-                    <IconifyIcon
-                      v-if="record.isSecret"
-                      class="ms-2 text-orange-500"
-                      icon="lucide:lock-keyhole"
-                    />
+                    <div class="flex min-w-0 items-center gap-2">
+                      <span class="min-w-0 truncate font-mono" :title="record.key">{{
+                        record.key
+                      }}</span>
+                      <IconifyIcon
+                        v-if="record.isSecret"
+                        class="shrink-0 text-orange-500"
+                        icon="lucide:lock-keyhole"
+                      />
+                    </div>
                   </template>
                   <template v-else-if="column.dataIndex === 'value'">
-                    <span class="config-value" :class="{ secret: record.isSecret }">
+                    <span
+                      class="config-value"
+                      :class="{ secret: record.isSecret }"
+                      :title="record.isSecret ? '' : record.value"
+                    >
                       {{ record.value || '-' }}
                     </span>
                   </template>

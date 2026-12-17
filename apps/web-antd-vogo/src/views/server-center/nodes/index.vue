@@ -97,7 +97,7 @@ onMounted(load);
 </script>
 
 <template>
-  <BusinessDataView :description="t('description')" :title="t('title')">
+  <BusinessDataView fill :description="t('description')" :title="t('title')">
     <template #actions>
       <a-space>
         <a-button :loading="loading" data-test="server-nodes-refresh" @click="load">
@@ -126,8 +126,12 @@ onMounted(load);
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'name'">
-            <span>{{ record.name }}</span>
-            <a-tag v-if="record.current" class="ms-2" color="blue">{{ t('currentNode') }}</a-tag>
+            <div class="flex min-w-0 items-center gap-2">
+              <span class="min-w-0 truncate" :title="record.name">{{ record.name }}</span>
+              <a-tag v-if="record.current" class="shrink-0" color="blue">{{
+                t('currentNode')
+              }}</a-tag>
+            </div>
           </template>
           <template v-else-if="column.key === 'version'">
             <div>{{ record.version || '—' }}</div>

@@ -19,6 +19,7 @@ import DictTag from '#/components/dict-tag.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableCellTags from '#/components/table-cell-tags.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -187,9 +188,7 @@ onMounted(load);
           </code>
         </template>
         <template v-else-if="column.key === 'channels'">
-          <a-tag v-for="channel in record.channels" :key="channel" class="!my-1">
-            {{ t(channel) }}
-          </a-tag>
+          <TableCellTags :items="record.channels?.map(t)" />
         </template>
         <template v-else-if="column.key === 'status'">
           <DictTag type="sys_common_status" :value="record.status" />

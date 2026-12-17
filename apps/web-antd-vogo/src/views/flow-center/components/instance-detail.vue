@@ -109,7 +109,7 @@ const columns = computed(() => [
   { title: t('round'), key: 'round', dataIndex: 'round', width: 70, ellipsis: true },
   { title: t('dueAt'), key: 'dueAt', width: 180, ellipsis: true },
   { title: t('completedAt'), key: 'completedAt', width: 180, ellipsis: true },
-  { title: t('status'), key: 'status', width: 120, ellipsis: true },
+  { title: t('status'), key: 'status', width: 120 },
 ]);
 </script>
 <template>

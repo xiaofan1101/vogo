@@ -20,6 +20,7 @@ import DictSelect from '#/components/dict-select.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableCellTags from '#/components/table-cell-tags.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
@@ -28,6 +29,7 @@ import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { joinList } from '#/utils/list-text';
 
 import { ALERT_METRICS, alertMetricLabel } from './metrics';
 
@@ -359,10 +361,10 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
             {{ record.comparator }} {{ record.threshold }}
           </template>
           <template v-else-if="column.dataIndex === 'channels'">
-            <a-tag v-for="channel in record.channels" :key="channel">{{ channel }}</a-tag>
+            <TableCellTags :items="record.channels" />
           </template>
           <template v-else-if="column.dataIndex === 'receivers'">
-            <div v-for="receiver in record.receivers" :key="receiver">{{ receiver }}</div>
+            {{ joinList(record.receivers ?? []) }}
           </template>
           <template v-else-if="column.dataIndex === 'status'">
             <TableStatusSwitch

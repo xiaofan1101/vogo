@@ -87,7 +87,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <BusinessDataView :title="$t('monitor.online.title')">
+  <BusinessDataView fill :title="$t('monitor.online.title')">
     <template #extra>
       <ListRefreshButton :loading="loading" @click="refresh" />
     </template>

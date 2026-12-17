@@ -128,7 +128,7 @@ function handleListReset() {
 </script>
 
 <template>
-  <div v-access:code="'member:balance:list'">
+  <div class="h-full" v-access:code="'member:balance:list'">
     <BusinessDataView
       :export-selection="exportSelection"
       :list-export="listExport"

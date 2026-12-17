@@ -16,6 +16,7 @@ import { message } from 'ant-design-vue';
 import { acknowledgeAlertIncidentApi, getAlertIncidentDetailApi } from '#/api/monitor/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
+import { withNote } from '#/utils/list-text';
 
 import { canAcknowledgeAlertIncident } from '../alert-incident/status';
 import {
@@ -638,12 +639,17 @@ onMounted(refresh);
                         <button
                           type="button"
                           class="monitor-module-button"
+                          :title="
+                            moduleName(item.module) === item.module
+                              ? item.module
+                              : withNote(moduleName(item.module), item.module)
+                          "
                           @click="showModule(item)"
                         >
                           <span class="monitor-module-icon"
                             ><IconifyIcon
                               :icon="`lucide:${moduleIcons[item.module] ?? 'box'}`" /></span
-                          ><span
+                          ><span class="min-w-0 truncate"
                             >{{ moduleName(item.module)
                             }}<small v-if="moduleName(item.module) !== item.module">{{
                               item.module
@@ -719,7 +725,12 @@ onMounted(refresh);
                     :icon="item.status === 'resolved' ? 'lucide:check' : 'lucide:triangle-alert'"
                 /></span>
                 <div class="monitor-event-body">
-                  <button type="button" class="monitor-event-title" @click="showIncident(item.id)">
+                  <button
+                    type="button"
+                    class="monitor-event-title"
+                    :title="item.ruleName || t('eventFallback')"
+                    @click="showIncident(item.id)"
+                  >
                     {{ item.ruleName || t('eventFallback') }}
                   </button>
                   <p v-if="item.summary" class="monitor-event-note" :title="item.summary">

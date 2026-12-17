@@ -116,9 +116,9 @@ const columns = computed(() => [
   },
   { title: t('priority'), key: 'priority', width: 100, ellipsis: true },
   { title: t('endedAt'), key: 'endedAt', width: 180, ellipsis: true },
-  { title: t('status'), key: 'status', width: 150, ellipsis: true },
+  { title: t('status'), key: 'status', width: 150 },
   { title: t('createdAt'), key: 'createdAt', width: 180, ellipsis: true },
-  { title: t('actions'), key: 'action', fixed: 'right' as const, width: 90, ellipsis: true },
+  { title: t('actions'), key: 'action', fixed: 'right' as const, width: 90 },
 ]);
 </script>
 <template>
@@ -210,7 +210,9 @@ const columns = computed(() => [
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'title'">
-          <a-button type="link" class="!p-0" @click="show(record)">{{ record.title }}</a-button>
+          <a-button type="link" class="max-w-full !p-0" @click="show(record)">
+            <span class="block min-w-0 truncate" :title="record.title">{{ record.title }}</span>
+          </a-button>
           <div class="text-xs text-muted-foreground">{{ record.number }}</div>
         </template>
         <template v-else-if="column.key === 'flowVersion'">

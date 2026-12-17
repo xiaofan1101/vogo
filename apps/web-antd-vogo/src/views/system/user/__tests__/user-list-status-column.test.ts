@@ -5,11 +5,16 @@ import { computed, createApp, h, nextTick, reactive } from 'vue';
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { registerResizableTable } from '#/components/resizable-table';
+
 import UserManagement from '../index.vue';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get, post: mocks.post } }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/locales', () => ({ $t: (key: string) => (key === 'core.list.separator' ? '、' : key) }));
+vi.mock('#/components/resizable-table/table-export-button.vue', () => ({
+  default: { render: () => null },
+}));
 vi.mock('vue-router', () => ({
   useRoute: () => reactive({ name: 'UserManagement', query: {} }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -47,6 +52,7 @@ async function mountPage() {
   document.body.append(host);
   const app = createApp({ render: () => h(UserManagement) });
   app.use(Antd);
+  registerResizableTable(app);
   app.directive('access', {});
   app.mount(host);
   cleanup.push(() => {
@@ -71,7 +77,27 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('user list status column', () => {
+describe('user list columns', () => {
+  it('shows every assigned post and role on hover without shortening the underlying text', async () => {
+    const postNames = ['平台测试-运维工程师', '开发工程师'];
+    const roleNames = ['平台测试-本部门及下级', '平台测试-运营负责人'];
+    mocks.get.mockImplementation(async (url: string) =>
+      url === '/admin/user/list'
+        ? { items: [{ id: '5', postNames, roleNames, status: 1, username: 'alice' }], total: 1 }
+        : [],
+    );
+    await mountPage();
+
+    const posts = cellUnder('system.texts.post');
+    const roles = cellUnder('system.texts.role');
+    expect(posts?.querySelector('[title]')?.getAttribute('title')).toBe(postNames.join('、'));
+    expect(posts?.textContent).toContain(postNames.join('、'));
+    expect(roles?.querySelector('[title]')?.getAttribute('title')).toBe(roleNames.join('、'));
+    expect([...roles!.querySelectorAll('.ant-tag')].map((tag) => tag.textContent)).toEqual(
+      roleNames,
+    );
+  });
+
   it('labels the column holding the status switch as status', async () => {
     const responses: Record<string, unknown> = {
       '/admin/dept/list': [],

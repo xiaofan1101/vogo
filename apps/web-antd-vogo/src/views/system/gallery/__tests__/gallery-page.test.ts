@@ -180,6 +180,17 @@ describe('gallery page', () => {
     );
   });
 
+  it('replaces an unavailable cover with an accessible placeholder and keeps the file name', async () => {
+    state.list.mockResolvedValue({ items: [image()], total: 1 });
+    await mountPage();
+    const cover = cards()[0]!.querySelector('.gallery-card__cover')!;
+    cover.querySelector('img')!.dispatchEvent(new Event('error'));
+    await nextTick();
+    expect(cover.querySelector('img')).toBeNull();
+    expect(cover.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Sunrise');
+    expect(cover.querySelector('[title]')?.getAttribute('title')).toBe('Sunrise');
+  });
+
   it('previews without reloading while urls are still valid', async () => {
     state.list.mockResolvedValue({ items: [image()], total: 1 });
     await mountPage();

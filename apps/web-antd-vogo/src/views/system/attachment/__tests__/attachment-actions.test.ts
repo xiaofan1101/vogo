@@ -11,13 +11,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AttachmentPage from '../index.vue';
 
 const api = vi.hoisted(() => ({
+  canView: vi.fn(() => true),
   list: vi.fn(),
   references: vi.fn(),
   sign: vi.fn(),
   usage: vi.fn(),
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
-vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
+vi.mock('#/composables/use-field-access', () => ({
+  useFieldAccess: () => ({ canView: api.canView }),
+}));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     setup(_: unknown, { slots }: { slots: Slots }) {
@@ -85,9 +88,63 @@ afterEach(() => {
   document.body.innerHTML = '';
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  api.canView.mockReturnValue(true);
 });
 
 describe('attachment actions', () => {
+  it('keeps a broken thumbnail inside its preview and retries a new URL for the same file', async () => {
+    const jpg = {
+      ...pdf,
+      name: '平台测试-内置背景一.jpg',
+      ext: 'jpg',
+      mimeType: 'image/jpeg',
+      thumbnailUrl: '/expired.jpg',
+    };
+    api.usage.mockResolvedValue({ fileCount: 1, quotaMb: 0, totalSize: 1024 });
+    api.list
+      .mockResolvedValueOnce({ items: [jpg], total: 1 })
+      .mockResolvedValueOnce({ items: [{ ...jpg, thumbnailUrl: '/fresh.jpg' }], total: 1 });
+    await mountPage();
+    const preview = () =>
+      document.querySelector('tbody tr.ant-table-row td:not(.ant-table-selection-column)')!;
+    const img = preview().querySelector('img')!;
+    expect(img.alt).toBe(jpg.name);
+    img.dispatchEvent(new Event('error'));
+    await nextTick();
+    expect(preview().querySelector('img')).toBeNull();
+    expect(preview().querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(jpg.name);
+    expect(preview().querySelector('[title]')?.getAttribute('title')).toBe(jpg.name);
+    expect(preview().textContent?.trim()).toBe('');
+    expect(api.sign).not.toHaveBeenCalled();
+
+    const refresh = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'common.refresh',
+    );
+    refresh!.click();
+    await flush();
+    expect(preview().querySelector('img')?.getAttribute('src')).toBe('/fresh.jpg');
+  });
+
+  it('omits hidden file names from the preview and its fallback', async () => {
+    api.canView.mockReturnValue(false);
+    const jpg = {
+      ...pdf,
+      ext: 'jpg',
+      name: '内部资料.jpg',
+      thumbnailUrl: '/private.jpg',
+      mimeType: 'image/jpeg',
+    };
+    api.usage.mockResolvedValue({ fileCount: 1, quotaMb: 0, totalSize: 1024 });
+    api.list.mockResolvedValue({ items: [jpg], total: 1 });
+    await mountPage();
+    const img = document.querySelector('tbody img')!;
+    const cell = img.closest('td')!;
+    expect(cell.innerHTML).not.toContain(jpg.name);
+    img.dispatchEvent(new Event('error'));
+    await nextTick();
+    expect(cell.innerHTML).not.toContain(jpg.name);
+  });
+
   it('previews inline and downloads with the original name', async () => {
     api.list.mockResolvedValue({ items: [pdf], total: 1 });
     api.usage.mockResolvedValue({

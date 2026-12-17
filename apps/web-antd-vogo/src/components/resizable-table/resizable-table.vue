@@ -23,6 +23,7 @@ import {
   withResizableColumns,
 } from './column-resize';
 import { currentPageRows, exportFileName, pageCounts } from './export-page';
+import { renderCellText } from './render-cell-text';
 import { injectTableExport } from './table-export';
 import TableExportButton from './table-export-button.vue';
 
@@ -60,6 +61,16 @@ const emit = defineEmits<{ resizeColumn: [width: number, column: ResizableTableC
 
 const attrs = useAttrs();
 const container = ref<HTMLElement>();
+// 主表直接位于页面正文中，或在一层权限容器、主列表页签内。
+// 抽屉、展开行和独立设置了纵向滚动的表格继续使用自己的布局。
+const isMainTable = computed(
+  () =>
+    props.pagination !== false &&
+    props.scroll?.y === undefined &&
+    container.value?.parentElement?.matches(
+      '.business-data-view__body, .business-data-view__body > div, .business-data-view__body > .ant-tabs .ant-tabs-tabpane',
+    ),
+);
 const { width: availableWidth } = useElementSize(container);
 const NARROW_TABLE_WIDTH = 720;
 const narrow = computed(
@@ -146,7 +157,10 @@ const standaloneTotal = computed(() => {
   const total = options.total || props.dataSource?.length || 0;
   if (total === 0) {
     const loading = props.loading;
-    if (loading === true || (loading && loading.spinning !== false)) return undefined;
+    // 首次加载也为分页栏占位，避免从空状态切换为数据时滚动条上下跳动。
+    if (loading === true || (loading && loading.spinning !== false)) {
+      return isMainTable.value ? '' : undefined;
+    }
     return formatListTotal(0);
   }
   if (options.hideOnSinglePage && total <= (options.pageSize ?? options.defaultPageSize ?? 10)) {
@@ -180,7 +194,7 @@ onMounted(() => {
 onBeforeUnmount(() => unregister?.());
 
 // 表格是 small、middle 尺寸时分页条是小号，按钮和它一样高。
-function exportButtonSize(): 'middle' | 'small' {
+function paginationSize(): 'middle' | 'small' {
   return attrs.size === 'small' || attrs.size === 'middle' ? 'small' : 'middle';
 }
 
@@ -208,11 +222,19 @@ async function exportPage(selectedOnly: boolean) {
   <div
     ref="container"
     class="app-table"
-    :class="[{ 'app-table--exportable': !registry && exportable }, $attrs.class]"
+    :class="[
+      {
+        'app-table--exportable': !registry && exportable,
+        'app-table--main': isMainTable,
+      },
+      $attrs.class,
+    ]"
     :style="$attrs.style as StyleValue"
   >
     <Table
       ref="tableRef"
+      table-layout="fixed"
+      :transform-cell-text="renderCellText"
       v-bind="tableAttrs()"
       :columns="resizableColumns"
       :data-source="dataSource"
@@ -225,13 +247,19 @@ async function exportPage(selectedOnly: boolean) {
         <slot v-if="forwardsSlot(name, slotProps)" :name="name" v-bind="slotProps ?? {}"></slot>
       </template>
     </Table>
-    <div v-if="standaloneTotal" class="app-table__total">{{ standaloneTotal }}</div>
+    <div
+      v-if="standaloneTotal !== undefined"
+      class="app-table__total"
+      :class="{ 'app-table__total--small': paginationSize() === 'small' }"
+    >
+      {{ standaloneTotal }}
+    </div>
     <TableExportButton
       v-if="!registry && exportable"
       class="app-table__export"
       :read-counts="counts"
       :run="exportPage"
-      :size="exportButtonSize()"
+      :size="paginationSize()"
     />
   </div>
 </template>
@@ -239,6 +267,52 @@ async function exportPage(selectedOnly: boolean) {
 <style scoped>
 .app-table {
   position: relative;
+}
+
+/* 表头和表体共用一张表，横向滚动、列宽与固定列保持同步。排除单元格里的嵌套表格。 */
+.app-table--main,
+.app-table--main > :deep(.ant-table-wrapper),
+.app-table--main
+  :deep(
+    :is(.ant-spin-nested-loading, .ant-spin-container, .ant-table, .ant-table-container):not(
+      .ant-table-cell *
+    )
+  ) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.app-table--main :deep(.ant-table-content:not(.ant-table-cell *)) {
+  flex: 1 0 auto;
+}
+
+@media (width >= 768px) {
+  .business-data-view--scroll .app-table--main {
+    &:deep(.ant-table-content:not(.ant-table-cell *)) {
+      flex-basis: var(--list-min-height);
+      height: 0;
+
+      /* Ant Design 开启横向滚动时内联设置了 overflow-y: hidden。 */
+      overflow-y: auto !important;
+    }
+
+    &:deep(.ant-table-thead:not(.ant-table-cell *)) {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+    }
+
+    /* 只让空状态占满表头以下的区域，有数据时保持实际行高。 */
+    &:deep(.ant-table-empty .ant-table-content:not(.ant-table-cell *) > table) {
+      height: 100%;
+    }
+
+    &:deep(.ant-table-empty .ant-table-thead:not(.ant-table-cell *)) {
+      height: 1px;
+    }
+  }
 }
 
 /* 总数提示可能比整行还长，允许它在分页栏内换行。 */
@@ -252,6 +326,18 @@ async function exportPage(selectedOnly: boolean) {
 .app-table__total {
   padding-block: 16px;
   text-align: end;
+}
+
+.app-table--main > .app-table__total {
+  min-height: 32px;
+  padding-block: 0;
+  margin-block: 16px;
+  line-height: 32px;
+}
+
+.app-table--main > .app-table__total--small {
+  min-height: 24px;
+  line-height: 24px;
 }
 
 /* 导出按钮在分页条那一行的左边；Ant Design 的分页条上下各留 16px。 */

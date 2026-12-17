@@ -108,6 +108,13 @@ const saving = ref(false);
 const selected = ref<Employee>();
 const localDepartments = ref<DeptApi.Item[]>([]);
 const primaryLoading = ref(false);
+function primaryDeptName(record: Employee) {
+  return (
+    record.departments.find((d) => d.deptId === record.primaryDeptId)?.deptName ||
+    (record.local ? t('unassigned') : '—')
+  );
+}
+
 function flattenDepartments(items: DeptApi.Item[]): DeptApi.Item[] {
   return items.flatMap((item) => [item, ...flattenDepartments(item.children || [])]);
 }
@@ -244,17 +251,18 @@ async function saveAssociation() {
           </span>
         </template>
         <template v-else-if="column.key === 'primaryDept'">
-          <span>{{
-            record.departments.find((d: { deptId: string }) => d.deptId === record.primaryDeptId)
-              ?.deptName || (record.local ? t('unassigned') : '—')
-          }}</span>
-          <a-tag
-            v-if="!record.local"
-            class="ms-2"
-            :color="record.primaryMode === 'pending' ? 'orange' : 'default'"
-          >
-            {{ t(`modes.${record.primaryMode}`) }}
-          </a-tag>
+          <div class="flex min-w-0 items-center gap-2">
+            <span class="min-w-0 truncate" :title="primaryDeptName(record)">{{
+              primaryDeptName(record)
+            }}</span>
+            <a-tag
+              v-if="!record.local"
+              class="shrink-0"
+              :color="record.primaryMode === 'pending' ? 'orange' : 'default'"
+            >
+              {{ t(`modes.${record.primaryMode}`) }}
+            </a-tag>
+          </div>
         </template>
         <a-tag v-else-if="column.key === 'employmentStatus'">
           {{ t(`states.${record.employmentStatus}`) }}

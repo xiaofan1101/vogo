@@ -238,7 +238,7 @@ useFieldAccess('system:gallery');
       show-icon
       type="info"
     />
-    <a-spin :spinning="loading">
+    <a-spin wrapper-class-name="list-page-items" :spinning="loading">
       <a-checkbox-group
         v-if="items.length > 0"
         :value="selectedRowKeys"
@@ -258,18 +258,17 @@ useFieldAccess('system:gallery');
       </a-checkbox-group>
       <a-empty v-else class="py-10" :description="$t('gallery.empty')" />
     </a-spin>
-    <div class="mt-4 flex justify-end">
-      <ListPagination
-        :current="pagination.current"
-        :page-size="pagination.pageSize"
-        :page-size-options="PAGE_SIZE_OPTIONS"
-        show-size-changer
-        :show-total="listTotal.text"
-        :loading="loading"
-        :total="pagination.total"
-        @change="handlePageChange"
-      />
-    </div>
+    <ListPagination
+      class="mt-4"
+      :current="pagination.current"
+      :page-size="pagination.pageSize"
+      :page-size-options="PAGE_SIZE_OPTIONS"
+      show-size-changer
+      :show-total="listTotal.text"
+      :loading="loading"
+      :total="pagination.total"
+      @change="handlePageChange"
+    />
     <GalleryImageEdit v-model:open="editOpen" :record="editRecord" @success="loadData" />
     <a-image
       v-if="preview.src"

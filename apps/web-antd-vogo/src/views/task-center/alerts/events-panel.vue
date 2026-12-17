@@ -311,7 +311,7 @@ onMounted(async () => {
         </template>
         <template v-else-if="column.dataIndex === 'errorMessage'">
           <a-tooltip v-if="record.errorMessage" :title="record.errorMessage">
-            <span>{{ record.errorMessage }}</span>
+            <span class="block truncate">{{ record.errorMessage }}</span>
           </a-tooltip>
           <span v-else>-</span>
         </template>

@@ -66,7 +66,7 @@ onMounted(load);
       <a-tab-pane key="runtime" :tab="t('runtimeIssues')" />
     </a-tabs>
     <a-alert class="mb-4" type="info" show-icon :message="t('healthHint')" />
-    <a-spin :spinning="loading">
+    <a-spin wrapper-class-name="list-page-items" :spinning="loading">
       <a-empty v-if="!items.length" :description="t('noIssues')" />
       <a-list v-else :data-source="items">
         <template #renderItem="{ item }">
@@ -79,15 +79,14 @@ onMounted(load);
         </template>
       </a-list>
     </a-spin>
-    <div class="mt-5 flex justify-end">
-      <ListPagination
-        :loading="loading"
-        :show-total="checkedObjects"
-        v-model:current="page.current"
-        :page-size="page.pageSize"
-        :total="page.total"
-        @change="load"
-      />
-    </div>
+    <ListPagination
+      class="mt-5"
+      :loading="loading"
+      :show-total="checkedObjects"
+      v-model:current="page.current"
+      :page-size="page.pageSize"
+      :total="page.total"
+      @change="load"
+    />
   </BusinessDataView>
 </template>

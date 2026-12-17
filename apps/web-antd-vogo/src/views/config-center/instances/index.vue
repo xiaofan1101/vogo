@@ -10,6 +10,7 @@ import {
 } from '#/api/config-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import TableCellTags from '#/components/table-cell-tags.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
@@ -197,14 +198,18 @@ useFieldAccess('config-center:instance');
           {{ record.dataCenter || $t('config-center.common.default') }}
         </template>
         <template v-else-if="column.dataIndex === 'clientIp'">
-          <a-badge :status="isOnline(record.lastSeenAt) ? 'success' : 'default'" />
-          <span class="font-mono ms-2">
-            {{ record.clientIp || '-' }}
-          </span>
+          <div class="flex min-w-0 items-center gap-2">
+            <a-badge
+              class="shrink-0"
+              :status="isOnline(record.lastSeenAt) ? 'success' : 'default'"
+            />
+            <span class="min-w-0 truncate font-mono" :title="record.clientIp">{{
+              record.clientIp || '-'
+            }}</span>
+          </div>
         </template>
         <template v-else-if="column.dataIndex === 'labels'">
-          <a-tag v-for="(value, key) in record.labels" :key="key"> {{ key }}={{ value }} </a-tag>
-          <span v-if="Object.keys(record.labels).length === 0">-</span>
+          <TableCellTags :items="record.labels" empty-text="-" />
         </template>
         <template v-else-if="column.dataIndex === 'releaseKey'">
           <span class="font-mono">

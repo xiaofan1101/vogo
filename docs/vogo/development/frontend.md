@@ -91,8 +91,12 @@ export async function setPostStatusApi(ids: string[], status: number) {
 - 在 `#search` 中用 `<a-form layout="inline" @submit.prevent="handleSearch">` 包住筛选项和 `<ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />`。搜索按钮和回车共用表单提交。查询项带 `data-field="<字段>" data-field-query`，按字段权限隐藏。其余条件放进 `ListMoreFilters`，用 `completeListFilterFields` 和 `buildListFilterParams` 处理。
 - 搜索栏下方的 `#batch` 放勾选计数、取消选择和批量操作，`#actions` 放表格专用工具。外框自动在右侧提供导出入口。嵌入页签的列表用 `ListPageToolbar` 的同名插槽。直接引用公共组件，手写页面与生成页面共用一套实现。
 - 列定义写在 `index.vue` 的 `const columns = computed(() => [...])`，切换语言时标题会更新；每列写像素 `width`，末尾接 `...createAuditColumns()` 和操作列。
-- 名称、编码、标题、标识这类用户填写、可能很长的文字列加 `ellipsis: true`：单行显示，超出省略，悬停看全文。用 `bodyCell` 自定义的单元格里，文字元素加 `truncate` 和 `:title`；同一格里还有标签时，外层用 `flex min-w-0`，文字用 `min-w-0 truncate`，标签用 `shrink-0`。表格里有省略列时，表格封装会把 `max-content` 改成按各列宽之和滚动（固定布局），省略才生效；不写省略的列在固定布局下按列宽换行。
+- `ResizableTable` 默认按列宽固定布局，`max-content` 按各列像素宽度之和滚动。普通文字、`customRender` 及 `bodyCell` 返回的纯文字默认单行省略，悬停显示格式化或脱敏后的全文。已有 `ellipsis: true` 的文字列沿用 Ant Design 的提示。确实需要保留原始布局的列可指定 `ellipsis: false`。
+- 复合单元格里的纯文字 `div` 和独立的纯文字 `span` 也会单行省略，保留页面已有的 `title`。同一格中要并排放文本、图标或控件时，外层用 `flex min-w-0`，文字用 `min-w-0 truncate` 和 `:title`，控件用 `shrink-0`。操作列、开关和其他交互组件自行布局。
+- 同一字段的多个标签用 `TableCellTags`，传入已翻译的标签数组或键值对。用 `joinList` 连接纯文字列表。保留完整文字供悬浮提示和当前页导出，不在脚本里截短。缩略图用 `ListThumbnail`，在调用处指定尺寸，加载失败仍占同样的空间。`name` 只能传入有权限展示的名称，字段隐藏时使用通用预览文案。
 - 表格是 `<a-table :scroll="{ x: 'max-content' }" :row-selection row-key="id">`，分页用 `reactive({ current, pageSize, total })`。`ResizableTable` 默认在页码前显示当前筛选条件下的总数，普通页面无需配置 `showTotal`。独立分页器引用 `#/components/list-pagination.vue`，共用 `formatListTotal`。隐藏单页页码时仍显示总数，关闭分页的表格不显示总数。
+- `BusinessDataView` 内的分页主表自动撑满可用高度。主表可直接放在正文、单层权限容器或主列表页签中。页面最外层有权限容器时，给该容器加 `h-full`。独立分页列表将 `a-spin` 的 `wrapper-class-name` 设为 `list-page-items`，将 `ListPagination` 放在它后面。无分页的页面可用 `fill` 单独撑满卡片。
+- 窗口宽度至少 768px、扣掉标题、工具栏和分页等内容后至少剩余 240px 时，主列表内部滚动，表头和分页保持可见。空间不足时整页滚动。弹窗、抽屉、嵌套表格和自设 `scroll.y` 的表格沿用各自布局。不要添加占位数据行或按固定行高计算页面高度。
 - 宽表左侧固定主要识别列，右侧固定操作列，金额、数量和排序值右对齐。表格容器小于 720px 时由表格封装解除两侧固定，保持表格内横向滚动。
 - 批量操作用 `useTableBatchSelection` 和 `TableBatchActions`，有权限时常驻，无勾选时禁用。标准操作使用状态、删除参数，其他操作使用 `actions` 和 `handleBatchAction`，为每项提供稳定唯一的 `key`，由执行函数返回请求的 Promise。公共组件负责防重复点击、显示当前按钮的加载状态和失败恢复。有额外输入的操作使用默认插槽。通过 `getCheckboxProps` 禁选无效行，按所选行状态禁用不适用的动作，确认后用一次请求提交 ID 集合。状态列用 `TableStatusSwitch`。行内常用操作直接展示，次要操作交给 `TableRowMore` 按权限和可见条件筛选，只剩一项时直接展示。每项单独设置 `key`，不需要额外权限时可省略 `access`。
 - 单条删除用 `Modal.confirm`，`onOk` 里依次调接口、`clearBatchSelection()`、`message.success`、重新加载。
@@ -272,7 +276,9 @@ async function handleOk() {
 | `components/user-select.vue` | 远程搜索选择用户 |
 | `components/history-range-picker.vue` | 历史时间范围选择器，自带快捷项 |
 | `components/avatar-upload.vue` | 头像裁剪上传 |
-| `components/resizable-table/` | 全局替换 `ATable`：按字段权限隐藏列、拖动列宽、注册导出 |
+| `components/resizable-table/` | 全局替换 `ATable`：按字段权限隐藏列、文本省略与悬浮提示、拖动列宽、注册导出 |
+| `components/table-cell-tags.vue` | 一行展示多个标签，悬浮显示全部内容 |
+| `components/list-thumbnail.vue` | 文件列表和图库的缩略图及加载失败占位 |
 | `components/field-aware-controls.ts` | 全局替换 `AFormItem`：按字段权限隐藏或置为只读 |
 | `composables/use-table-batch-selection.ts` | 批量勾选与批量操作 |
 | `composables/use-field-access.ts` | 字段权限 |

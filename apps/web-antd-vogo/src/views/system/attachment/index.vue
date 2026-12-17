@@ -25,6 +25,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import ListThumbnail from '#/components/list-thumbnail.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
@@ -372,7 +373,7 @@ function handleDataViewChange() {
   void loadData();
 }
 
-useFieldAccess('system:attachment');
+const access = useFieldAccess('system:attachment');
 </script>
 
 <template>
@@ -502,15 +503,18 @@ useFieldAccess('system:attachment');
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'preview'">
-          <a-image
+          <ListThumbnail
             v-if="record.thumbnailUrl"
-            :alt="record.name"
+            preview
+            :name="access.canView('name') ? record.name : $t('system.texts.preview')"
             :src="record.thumbnailUrl"
-            :height="40"
-            :width="40"
             class="attachment-thumbnail"
           />
-          <span v-else class="attachment-ext">{{ (record.ext || '?').toUpperCase() }}</span>
+          <span v-else class="attachment-ext">
+            <span class="truncate" :title="(record.ext || '?').toUpperCase()">{{
+              (record.ext || '?').toUpperCase()
+            }}</span>
+          </span>
         </template>
         <template v-if="column.dataIndex === 'size'">
           {{ formatFileSize(record.size) }}
@@ -604,8 +608,11 @@ useFieldAccess('system:attachment');
 </template>
 
 <style scoped>
-.attachment-thumbnail {
-  object-fit: cover;
+.attachment-thumbnail,
+.attachment-ext {
+  width: 40px;
+  height: 40px;
+  vertical-align: middle;
   border-radius: 4px;
 }
 
@@ -613,12 +620,9 @@ useFieldAccess('system:attachment');
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
   font-size: 11px;
   color: var(--ant-color-text-secondary);
   background: var(--ant-color-fill-tertiary);
-  border-radius: 4px;
 }
 
 .attachment-references {

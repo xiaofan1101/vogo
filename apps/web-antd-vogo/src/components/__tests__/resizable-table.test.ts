@@ -24,8 +24,11 @@ const COLUMNS = [
 const cleanups: (() => void)[] = [];
 
 /** 像页面一样在模板里写 <a-table>：应用装了 Ant Design，再注册可拖动列宽的表格。 */
-async function renderPage(props: Record<string, unknown>, slots: Record<string, unknown> = {}) {
-  const host = document.createElement('div');
+async function renderPage(
+  props: Record<string, unknown>,
+  slots: Record<string, unknown> = {},
+  host = document.createElement('div'),
+) {
   document.body.append(host);
   const Page = defineComponent({
     setup: () => () => h(resolveComponent('a-table'), props, slots),
@@ -47,6 +50,64 @@ afterEach(() => {
 });
 
 describe('every <a-table> gets resizable columns', () => {
+  it('truncates the displayed text without exposing raw values or clipping controls', async () => {
+    const display = '平台测试-运营负责人（平台测试-客服）';
+    const edit = vi.fn();
+    const host = await renderPage(
+      {
+        columns: [
+          { dataIndex: 'name', title: '姓名', width: 100 },
+          { dataIndex: 'contact', title: '电话', width: 100, customRender: () => '123****4567' },
+          { dataIndex: 'note', title: '备注', width: 100, ellipsis: false },
+          { key: 'action', title: '操作', width: 100 },
+        ],
+        dataSource: [{ id: 1, contact: '12300004567', name: display, note: '保留原样' }],
+        pagination: false,
+        rowKey: 'id',
+        scroll: { x: 'max-content' },
+      },
+      {
+        bodyCell: ({ column }: { column: { key?: string } }) =>
+          column.key === 'action' ? h('button', { onClick: edit }, '编辑') : undefined,
+      },
+    );
+    const cells = host.querySelectorAll('tbody tr.ant-table-row td');
+    expect(host.querySelector('table')?.style.tableLayout).toBe('fixed');
+    expect(cells[0]?.querySelector('[title]')?.getAttribute('title')).toBe(display);
+    expect(cells[1]?.querySelector('[title]')?.getAttribute('title')).toBe('123****4567');
+    expect(host.innerHTML).not.toContain('12300004567');
+    expect(cells[2]?.textContent).toBe('保留原样');
+    expect(cells[2]?.querySelector('[title]')).toBeNull();
+    expect(cells[3]?.querySelector('[title]')).toBeNull();
+    cells[3]?.querySelector('button')?.click();
+    expect(edit).toHaveBeenCalledOnce();
+  });
+
+  it('gives separate lines of a compound cell their own tooltip and preserves custom hints', async () => {
+    const host = await renderPage(
+      {
+        columns: [
+          { key: 'environment', title: '环境', width: 140 },
+          { key: 'error', title: '错误', width: 100 },
+        ],
+        dataSource: [{ id: 1 }],
+        rowKey: 'id',
+        pagination: false,
+      },
+      {
+        bodyCell: ({ column }: { column: { key: string } }) =>
+          column.key === 'environment'
+            ? [h('div', '华南区生产环境'), h('div', { title: '自定义提示' }, 'SOUTH-PROD')]
+            : h('span', { class: 'error' }, '任务执行超时'),
+      },
+    );
+    const hints = [...host.querySelectorAll('tbody tr.ant-table-row td [title]')].map((element) =>
+      element.getAttribute('title'),
+    );
+    expect(hints).toEqual(['华南区生产环境', '自定义提示', '任务执行超时']);
+    expect(host.querySelector('span.error')?.textContent).toBe('任务执行超时');
+  });
+
   it('labels selectable rows without overriding disabled or custom checkbox properties', async () => {
     const host = await renderPage({
       columns: COLUMNS,
@@ -125,6 +186,39 @@ describe('every <a-table> gets resizable columns', () => {
 });
 
 describe('pagination totals', () => {
+  it('keeps space for the main pager through loading without creating selectable filler rows', async () => {
+    const host = document.createElement('div');
+    host.className = 'business-data-view__body';
+    const props = reactive({
+      columns: COLUMNS,
+      dataSource: [] as { id: number }[],
+      rowKey: 'id',
+      pagination: { total: 0, pageSize: 10 },
+      rowSelection: {},
+      loading: true,
+    });
+    await renderPage(props, {}, host);
+    const footer = host.querySelector('.app-table__total');
+    expect(footer?.textContent).toBe('');
+    props.loading = false;
+    await nextTick();
+    expect(footer?.textContent).toBe('共 0 条');
+    props.dataSource = [{ id: 1 }, { id: 2 }];
+    props.pagination.total = 2;
+    await nextTick();
+    expect(host.querySelectorAll('tbody .ant-table-row')).toHaveLength(2);
+    expect(host.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(2);
+    expect(host.querySelector('.ant-pagination-total-text')?.textContent).toBe('共 2 条');
+    expect(host.contains(footer)).toBe(false);
+    const embedded = await renderPage({
+      ...props,
+      loading: true,
+      dataSource: [],
+      pagination: { total: 0 },
+    });
+    expect(embedded.querySelector('.app-table__total')).toBeNull();
+  });
+
   it('shows the filtered total, follows changes and leaves paging under the control of the page', async () => {
     const pagination = reactive({ current: 1, pageSize: 10, total: 25, showSizeChanger: true });
     const onChange = vi.fn();

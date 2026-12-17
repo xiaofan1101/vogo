@@ -20,6 +20,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableCellTags from '#/components/table-cell-tags.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
@@ -365,12 +366,7 @@ useFieldAccess('agent-manager:node');
             </div>
           </template>
           <template v-else-if="column.dataIndex === 'labels'">
-            <a-space :size="[4, 4]" wrap>
-              <a-tag v-for="(value, key) in record.labels" :key="key">
-                {{ key }}={{ value }}
-              </a-tag>
-              <span v-if="!Object.keys(record.labels || {}).length">-</span>
-            </a-space>
+            <TableCellTags :items="record.labels" empty-text="-" />
           </template>
           <template v-else-if="column.dataIndex === 'slots'">
             {{ record.availableSlots }} / {{ record.totalSlots }}

@@ -270,13 +270,9 @@ onBeforeUnmount(() => {
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'title'">
-          <a-button
-            type="link"
-            class="!h-auto max-w-full !whitespace-normal !px-0 !text-start"
-            @click="openDetail(record.id)"
-          >
+          <a-button type="link" class="max-w-full !px-0 !text-start" @click="openDetail(record.id)">
             <span
-              class="line-clamp-2 break-words"
+              class="block min-w-0 truncate"
               :class="{ 'font-semibold': !record.isRead }"
               :title="record.title"
             >

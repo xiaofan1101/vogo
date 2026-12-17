@@ -222,6 +222,7 @@ function handleListReset() {
 
 <template>
   <BusinessDataView
+    fill
     :title="$t('system.texts.menuManagement')"
     resource="system:menu"
     :fields="[

@@ -24,12 +24,18 @@ withDefaults(
     :page-size="pageSize"
     :show-total="showTotal"
   />
-  <div v-else-if="!loading || total > 0" class="text-end" :class="$attrs.class">
-    {{ showTotal(total) }}
+  <div v-else class="list-pagination text-end" :class="$attrs.class">
+    <template v-if="!loading || total > 0">{{ showTotal(total) }}</template>
   </div>
 </template>
 
 <style scoped>
+/* 独立列表的总数、加载占位和页码保持同高。抽屉仍按自身尺寸显示。 */
+.business-data-view__body > .list-pagination:not(.ant-pagination) {
+  min-height: 32px;
+  line-height: 32px;
+}
+
 .list-pagination.ant-pagination {
   display: flex;
   flex-wrap: wrap;

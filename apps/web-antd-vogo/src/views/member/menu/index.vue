@@ -193,6 +193,7 @@ useFieldAccess('member:menu');
 
 <template>
   <BusinessDataView
+    fill
     :title="$t('operations.member.menuTitle')"
     resource="member:menu"
     :fields="[

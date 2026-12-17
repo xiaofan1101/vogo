@@ -111,7 +111,7 @@ onMounted(loadData);
 </script>
 
 <template>
-  <div v-access:code="'member:checkin:list'">
+  <div class="h-full" v-access:code="'member:checkin:list'">
     <BusinessDataView
       :export-selection="exportSelection"
       :list-export="listExport"

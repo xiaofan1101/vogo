@@ -125,13 +125,13 @@ describe('table column resizing', () => {
 
     expect(scrollWithColumnWidths(undefined, columns)).toEqual({ x: 770 });
     expect(scrollWithColumnWidths({ y: 300 }, columns)).toEqual({ x: 770, y: 300 });
-    expect(scrollWithColumnWidths({ x: 'max-content' }, columns)).toEqual({ x: 'max-content' });
+    expect(scrollWithColumnWidths({ x: 'max-content' }, columns)).toEqual({ x: 770 });
     expect(
       scrollWithColumnWidths(undefined, [{ dataIndex: 'note', width: '20%' }]),
     ).toBeUndefined();
   });
 
-  // max-content 时 Ant Design 按内容排版，单行省略的列会按全文撑开，省略不生效；有省略列时改按列宽之和滚动。
+  // 显式使用 Ant Design 省略时也遵循统一的列宽规则，保留页面指定的滚动高度。
   it('scrolls by the column widths instead of max-content when a column truncates its text', () => {
     const columns = withResizableColumns(
       [{ dataIndex: 'name', ellipsis: true, width: 200 }, ...COLUMNS.slice(1)],

@@ -114,7 +114,7 @@ function handleListReset() {
 </script>
 
 <template>
-  <div v-access:code="'sms:log:list'">
+  <div class="h-full" v-access:code="'sms:log:list'">
     <BusinessDataView
       :export-selection="exportSelection"
       :list-export="listExport"

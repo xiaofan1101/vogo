@@ -18,6 +18,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableCellTags from '#/components/table-cell-tags.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -138,7 +139,7 @@ onMounted(loadData);
 </script>
 
 <template>
-  <BusinessDataView :description="t('description')" :title="t('title')">
+  <BusinessDataView fill :description="t('description')" :title="t('title')">
     <template v-if="canManage" #batch
       ><TableBatchActions
         :busy="loading"
@@ -173,9 +174,7 @@ onMounted(loadData);
             {{ kindLabel(record.kind) }}
           </template>
           <template v-else-if="column.dataIndex === 'logTypes'">
-            <a-tag v-for="logType in record.logTypes" :key="logType" class="mb-1">
-              {{ logTypeLabel(logType) }}
-            </a-tag>
+            <TableCellTags :items="record.logTypes?.map(logTypeLabel)" />
           </template>
           <template v-else-if="column.dataIndex === 'tenantScope'">
             <div>{{ scopeLabel(record.tenantScope) }}</div>

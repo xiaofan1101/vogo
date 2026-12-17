@@ -21,6 +21,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import ProfilingPanel from '#/components/profiling/profiling-panel.vue';
+import TableCellTags from '#/components/table-cell-tags.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
@@ -826,16 +827,7 @@ onMounted(async () => {
                 {{ record.openFds ?? '-' }}
               </template>
               <template v-else-if="column.dataIndex === 'unavailableMetrics'">
-                <a-space :size="[4, 4]" wrap>
-                  <a-tag
-                    v-for="metric in record.unavailableMetrics || []"
-                    :key="metric"
-                    color="orange"
-                  >
-                    {{ metric }}
-                  </a-tag>
-                  <span v-if="!record.unavailableMetrics?.length">-</span>
-                </a-space>
+                <TableCellTags :items="record.unavailableMetrics" color="orange" empty-text="-" />
               </template>
               <template v-else-if="column.dataIndex === 'handlerMetrics'">
                 <a-popover placement="left" trigger="click">

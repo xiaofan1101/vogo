@@ -69,9 +69,9 @@ const columns = computed(() => [
     ellipsis: true,
   },
   { title: t('revision'), key: 'revision', dataIndex: 'revision', width: 90, ellipsis: true },
-  { title: t('status'), key: 'status', width: 160, ellipsis: true },
+  { title: t('status'), key: 'status', width: 160 },
   { title: t('updatedAt'), key: 'updatedAt', width: 180, ellipsis: true },
-  { title: t('actions'), key: 'action', fixed: 'right' as const, width: 100, ellipsis: true },
+  { title: t('actions'), key: 'action', fixed: 'right' as const, width: 100 },
 ]);
 </script>
 <template>

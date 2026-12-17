@@ -33,6 +33,7 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableCellTags from '#/components/table-cell-tags.vue';
 import TableRowMore from '#/components/table-row-more.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
@@ -720,8 +721,7 @@ function moreActions(record: UserApi.Item) {
           <span>{{ formatValidity(record) }}</span>
         </template>
         <template v-if="column.key === 'roleNames'">
-          <a-tag v-for="name in record.roleNames ?? []" :key="name">{{ name }}</a-tag>
-          <span v-if="!record.roleNames?.length">—</span>
+          <TableCellTags :items="record.roleNames" empty-text="—" />
         </template>
         <template v-if="column.key === 'lastLoginAt'">
           {{ formatDateTime(record.lastLoginAt) || $t('system.texts.neverSignedIn') }}

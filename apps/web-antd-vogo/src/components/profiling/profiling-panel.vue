@@ -9,6 +9,7 @@ import { message, Modal } from 'ant-design-vue';
 
 import { deleteProfilingApi, downloadProfilingApi, getProfilingListApi } from '#/api/profiling';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableCellTags from '#/components/table-cell-tags.vue';
 import { $t } from '#/locales';
 import { formatFileSize } from '#/utils/format-file-size';
 import { saveStoredFileDownload } from '#/utils/stored-file-download';
@@ -175,9 +176,7 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
           {{ record.targetName }}
         </template>
         <template v-else-if="column.key === 'profile'">
-          <a-tag v-for="type in record.profileTypes" :key="type" class="mb-1">
-            {{ profileTypeLabel(type) }}
-          </a-tag>
+          <TableCellTags :items="record.profileTypes?.map(profileTypeLabel)" />
           <div
             v-if="windowSummary(record as ProfilingApi.Item)"
             class="text-xs text-muted-foreground"

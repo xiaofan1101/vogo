@@ -446,6 +446,11 @@
   text-align: start;
 }
 
+/* 模块列占其余列分配后的空间，长名称不参与表格最小宽度计算。 */
+.monitor-table td:first-child {
+  max-width: 0;
+}
+
 .monitor-table th:nth-child(2) {
   width: 25%;
 }
@@ -470,6 +475,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
+  max-width: 100%;
   padding: 3px 0;
   font-size: 0.875rem;
   color: inherit;
@@ -490,6 +496,7 @@
 
 .monitor-module-icon {
   display: grid;
+  flex-shrink: 0;
   place-items: center;
   width: 30px;
   height: 30px;
@@ -557,6 +564,15 @@
   min-width: 0;
 }
 
+.monitor-event-title,
+.monitor-event-note {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .monitor-event-title {
   padding: 0;
   font-size: 0.875rem;
@@ -564,7 +580,6 @@
   line-height: 1.5;
   color: inherit;
   text-align: start;
-  overflow-wrap: anywhere;
   background: transparent;
   border: 0;
 }
@@ -574,14 +589,9 @@
 }
 
 .monitor-event-note {
-  display: -webkit-box;
   margin-top: 4px !important;
-  overflow: hidden;
-  -webkit-line-clamp: 2;
   font-size: 0.8125rem;
   color: var(--monitor-muted);
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
 }
 
 .monitor-event-bottom {

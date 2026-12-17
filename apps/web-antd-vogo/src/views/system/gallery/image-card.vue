@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { formatDateTime } from '@vben/utils';
 
 import DictTag from '#/components/dict-tag.vue';
+import ListThumbnail from '#/components/list-thumbnail.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { formatAuditActor } from '#/utils/audit-columns';
@@ -26,6 +27,9 @@ const emit = defineEmits<{
 }>();
 
 const { canView } = useFieldAccess();
+const previewName = computed(() =>
+  canView('name') ? props.item.name : $t('system.texts.preview'),
+);
 const isEnabled = computed(() => props.item.status === GALLERY_STATUS_ENABLED);
 const uploadedText = computed(() =>
   $t('gallery.uploadedBy', {
@@ -46,12 +50,12 @@ const uploadedText = computed(() =>
     <button
       class="gallery-card__cover bg-muted"
       :class="{ 'gallery-card__cover--disabled': canView('status') && !isEnabled }"
-      :aria-label="$t('gallery.previewImage', { name: item.name })"
+      :aria-label="$t('gallery.previewImage', { name: previewName })"
       :disabled="!item.url"
       type="button"
       @click="emit('preview', item)"
     >
-      <img v-if="item.url" :alt="item.name" loading="lazy" :src="item.url" />
+      <ListThumbnail v-if="item.url" class="size-full" :name="previewName" :src="item.url" />
       <span v-else class="text-xs text-muted-foreground">
         {{ $t('gallery.imageUnavailable') }}
       </span>
@@ -119,14 +123,7 @@ const uploadedText = computed(() =>
   cursor: default;
 }
 
-.gallery-card__cover img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.gallery-card__cover--disabled img {
+.gallery-card__cover--disabled .list-thumbnail {
   opacity: 0.5;
 }
 </style>

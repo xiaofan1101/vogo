@@ -744,14 +744,6 @@ useFieldAccess('tenant:order');
           @change="handlePageChange"
         >
           <template #bodyCell="{ column, record }">
-            <!-- 租户名、套餐名最长 100 字：最多显示两行，完整内容悬停查看。 -->
-            <template
-              v-if="column.dataIndex === 'tenantName' || column.dataIndex === 'packageName'"
-            >
-              <span class="line-clamp-2 break-words" :title="record[column.dataIndex]">
-                {{ record[column.dataIndex] }}
-              </span>
-            </template>
             <template v-if="column.dataIndex === 'amountCents'">
               {{ money(record.amountCents) }}
             </template>

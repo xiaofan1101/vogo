@@ -212,6 +212,7 @@ onMounted(loadData);
 
 <template>
   <BusinessDataView
+    fill
     v-access:code="'system:storage-config:list'"
     :description="$t('system.texts.storageConfigHint')"
     :title="$t('navigation.StorageConfigManagement')"

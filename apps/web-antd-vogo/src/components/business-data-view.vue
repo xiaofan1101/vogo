@@ -9,6 +9,7 @@ import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
 import { formatDateTime } from '@vben/utils';
 
+import { useResizeObserver } from '@vueuse/core';
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -47,6 +48,29 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ change: []; restored: [] }>();
 const slots = useSlots();
+
+const page = ref<HTMLElement>();
+const viewport = computed(() => page.value?.parentElement);
+const scrollList = ref(false);
+
+// 扣除标题、筛选、统计卡片和分页的实际高度。空间不够时只滚动整页，避免两条纵向滚动条。
+// 这里只按外框或可用区域的尺寸变化重新计算，行数不会参与高度分配。
+const MIN_LIST_HEIGHT = 240;
+useResizeObserver([page, viewport], () => {
+  const root = page.value;
+  const host = viewport.value;
+  if (!root || !host?.clientHeight) return;
+  const content = root.querySelector<HTMLElement>(
+    '.business-data-view__body > .list-page-items, .app-table--main .ant-table-content',
+  );
+  if (!content) {
+    scrollList.value = false;
+    return;
+  }
+  const remaining = host.clientHeight - (root.offsetHeight - content.offsetHeight);
+  scrollList.value = remaining >= MIN_LIST_HEIGHT;
+});
+
 // 插槽可能随页面状态出现或消失（如 <template v-if #search>），每次渲染时现查，不能缓存。
 function hasToolbar() {
   return Boolean(
@@ -274,8 +298,13 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
 </script>
 
 <template>
-  <div class="p-4" :class="{ 'business-data-view--fill flex min-h-full flex-col': props.fill }">
-    <section class="rounded-lg border bg-card" :class="{ 'flex flex-1 flex-col': props.fill }">
+  <div
+    ref="page"
+    class="business-data-view p-4"
+    :class="{ 'business-data-view--fill': props.fill, 'business-data-view--scroll': scrollList }"
+    :style="{ '--list-min-height': `${MIN_LIST_HEIGHT}px` }"
+  >
+    <section class="business-data-view__card rounded-lg border bg-card">
       <header class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
         <!-- 标题行最低按按钮高度（32px）：右侧有没有按钮，标题区都一样高，下面的筛选栏和表格位置不变。 -->
         <div class="flex min-h-8 min-w-0 items-center gap-3">
@@ -326,7 +355,7 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
           <slot name="extra"></slot>
         </div>
       </header>
-      <div v-if="deleted && canView" class="p-5">
+      <div v-if="deleted && canView" class="business-data-view__body p-5">
         <ListPageToolbar class="mb-4">
           <template #search>
             <a-form layout="inline" @submit.prevent="search">
@@ -478,7 +507,7 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
         <div
           v-if="slots.default"
           class="business-data-view__body px-5 pb-5"
-          :class="{ 'pt-4': !hasToolbar(), 'flex flex-1 flex-col': props.fill }"
+          :class="{ 'pt-4': !hasToolbar() }"
         >
           <slot></slot>
         </div>
@@ -488,6 +517,53 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
 </template>
 
 <style scoped>
+.business-data-view--fill,
+.business-data-view:has(.app-table--main, .list-page-items) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+
+  > .business-data-view__card,
+  > .business-data-view__card > .business-data-view__body {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+}
+
+.business-data-view__body {
+  /* 权限容器与页签把表格上方工具栏之外的空间传给主表。 */
+  &:deep(> .list-page-items),
+  &:deep(> div:has(> .app-table--main)),
+  &:deep(> .ant-tabs:has(.app-table--main)),
+  &:deep(
+    > .ant-tabs
+      :is(.ant-tabs-content-holder, .ant-tabs-content, .ant-tabs-tabpane-active):has(
+        .app-table--main
+      )
+  ) {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+}
+
+/* 图库和流程列表独立分页，可滚动区只包括卡片或条目。 */
+@media (width >= 768px) {
+  .business-data-view--scroll .business-data-view__body :deep(> .list-page-items) {
+    flex-basis: var(--list-min-height);
+    height: 0;
+    overflow-y: auto;
+  }
+}
+
+.business-data-view__body :deep(> .list-page-items > .ant-spin-container:has(> .ant-empty)) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .business-data-view__navigation {
   display: inline-flex;
   align-items: center;
@@ -500,7 +576,7 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
  * 撑满高度的页面切换内容时，会在「需要滚动」和「不需要滚动」之间来回变；滚动条一出一收，内容区就窄一截又宽回来，
  * 居中的内容跟着左右跳。这类页面打开时给布局的滚动容器固定留出滚动条的位置。
  */
-[data-layout-region='scroll']:has(.business-data-view--fill) {
+[data-layout-region='scroll']:has(.business-data-view--fill, .app-table--main, .list-page-items) {
   scrollbar-gutter: stable;
 }
 </style>

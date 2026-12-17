@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "İşlemler",
     "operationSucceeded": "İşlem başarılı",
     "status": "Durum",
     "unavailable": "Kullanılamıyor"

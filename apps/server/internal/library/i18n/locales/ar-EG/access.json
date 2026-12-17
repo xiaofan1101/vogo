@@ -3,6 +3,7 @@
   "access.audit_unavailable": "خدمة التدقيق غير متاحة مؤقتًا، يرجى إعادة المحاولة لاحقًا",
   "access.auth_origin_untrusted": "مصدر طلب المصادقة غير موثوق",
   "access.forbidden": "لا تملك صلاحية تنفيذ هذه العملية",
+  "access.password_change_requested": "يطلب المسؤول تغيير كلمة المرور قبل المتابعة.",
   "access.initial_password_change_required": "يرجى تغيير كلمة المرور الأولية أولًا",
   "access.ip_blocked": "عنوان IP الخاص بك محظور من الوصول",
   "access.mfa_setup_required": "يرجى تفعيل المصادقة الثنائية أولًا",

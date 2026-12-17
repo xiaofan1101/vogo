@@ -21,11 +21,13 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableCellTags from '#/components/table-cell-tags.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -109,7 +111,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 210 },
+  createActionColumn(3),
 ]);
 const channelColumns = computed(() => [
   { dataIndex: 'channel', title: $t('agent-manager.nodes.channel'), width: 130 },
@@ -415,41 +417,34 @@ useFieldAccess('agent-manager:node');
           <template v-else-if="column.dataIndex === 'lastSeenAt'">
             {{ formatDateTime(record.lastSeenAt) || '-' }}
           </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space :size="2">
-              <a-button
-                v-if="record.status === 'pending'"
-                v-access:code="'agent-manager:node:approve'"
-                size="small"
-                type="link"
-                @click="approve(record)"
-              >
-                {{ $t('agent-manager.nodes.approve') }}
-              </a-button>
-              <a-button
-                v-if="!['disabled', 'pending', 'revoked'].includes(record.status)"
-                v-access:code="'agent-manager:node:drain'"
-                size="small"
-                type="link"
-                @click="changeDrain(record, !record.drainRequested)"
-              >
-                {{
-                  record.drainRequested
-                    ? $t('agent-manager.nodes.resume')
-                    : $t('agent-manager.nodes.drain')
-                }}
-              </a-button>
-              <a-button
-                v-access:code="'agent-manager:node:delete'"
-                danger
-                size="small"
-                type="link"
-                @click="remove(record)"
-              >
-                {{ $t('agent-manager.common.delete') }}
-              </a-button>
-            </a-space>
-          </template>
+          <TableRowActions
+            v-else-if="column.key === 'action'"
+            :items="[
+              {
+                key: 'approve',
+                label: $t('agent-manager.nodes.approve'),
+                access: 'agent-manager:node:approve',
+                visible: Boolean(record.status === 'pending'),
+                run: () => approve(record),
+              },
+              {
+                key: 'changeDrain',
+                label: record.drainRequested
+                  ? $t('agent-manager.nodes.resume')
+                  : $t('agent-manager.nodes.drain'),
+                access: 'agent-manager:node:drain',
+                visible: Boolean(!['disabled', 'pending', 'revoked'].includes(record.status)),
+                run: () => changeDrain(record, !record.drainRequested),
+              },
+              {
+                key: 'remove',
+                label: $t('agent-manager.common.delete'),
+                access: 'agent-manager:node:delete',
+                danger: true,
+                run: () => remove(record),
+              },
+            ]"
+          />
         </template>
         <template #expandedRowRender="{ record }">
           <div class="space-y-4 py-2">

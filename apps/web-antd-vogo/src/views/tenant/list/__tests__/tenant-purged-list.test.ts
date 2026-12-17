@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import PurgedTenants from '../purged-tenants.vue';
 
 const api = vi.hoisted(() => ({ list: vi.fn() }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/tenant/tenant', () => ({ getPurgedTenantListApi: api.list }));
 

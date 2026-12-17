@@ -1,7 +1,6 @@
 {
   "common": {
     "account": "Akun",
-    "actions": "Aksi",
     "createdAt": "Waktu dibuat",
     "delete": "Hapus",
     "edit": "Edit",

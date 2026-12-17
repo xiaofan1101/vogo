@@ -20,11 +20,13 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import { provideTableExport } from '#/components/resizable-table/table-export';
 import TableExportButton from '#/components/resizable-table/table-export-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { withNote } from '#/utils/list-text';
@@ -143,7 +145,7 @@ const columns = computed(() => [
     title: $t('system.texts.cronQueuedAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
+  createActionColumn(2, 170),
 ]);
 
 // 快速切换任务时，较早的请求可能后返回；只采用最后一次请求的结果。
@@ -330,29 +332,26 @@ watch(
             {{ executionStatus(record.status).label }}
           </a-tag>
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button size="small" type="link" @click="showDetail(record)">
-            {{ $t('system.texts.details') }}
-          </a-button>
-          <a-button
-            v-if="record.status === 2"
-            v-access:code="'system:cron:log-retry'"
-            size="small"
-            type="link"
-            @click="retry(record)"
-          >
-            {{ $t('system.texts.retry') }}
-          </a-button>
-          <a-button
-            v-if="record.status === 5"
-            v-access:code="'system:cron:log-retry'"
-            size="small"
-            type="link"
-            @click="openConfirm([record.id])"
-          >
-            {{ $t('system.texts.confirmResult') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            { key: 'showDetail', label: $t('system.texts.details'), run: () => showDetail(record) },
+            {
+              key: 'retry',
+              label: $t('system.texts.retry'),
+              access: 'system:cron:log-retry',
+              visible: Boolean(record.status === 2),
+              run: () => retry(record),
+            },
+            {
+              key: 'openConfirm',
+              label: $t('system.texts.confirmResult'),
+              access: 'system:cron:log-retry',
+              visible: Boolean(record.status === 5),
+              run: () => openConfirm([record.id]),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

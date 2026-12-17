@@ -27,7 +27,6 @@
     "menuOrder": "Menüreihenfolge",
     "menuConfiguration": "Menükonfiguration",
     "menuIcon": "Menüsymbol",
-    "actions": "Aktionen",
     "viewAndContinueConfiguringPreviousGenerationRecords": "Frühere Generierungen anzeigen und weiter konfigurieren",
     "search": "Suchen",
     "queryOperator": "Abfrageoperator",

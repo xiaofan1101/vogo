@@ -18,8 +18,10 @@ import { getTenantListApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -102,7 +104,7 @@ const columns = computed(() => [
     title: $t('tenant.backup.submittedAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 260 },
+  createActionColumn(3, 230),
 ]);
 
 const statusMap = computed<Record<string, { color: string; text: string }>>(() => ({
@@ -292,37 +294,34 @@ onMounted(async () => {
         <template v-else-if="column.dataIndex === 'size'">
           {{ formatSize(record.size) }}
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button
-            v-access:code="'tenant:backup:download'"
-            :disabled="record.status !== 'success'"
-            size="small"
-            type="link"
-            @click="handleDownload(record)"
-          >
-            {{ $t('tenant.backup.download') }}
-          </a-button>
-          <a-button
-            v-if="record.restorable"
-            v-access:code="'tenant:backup:restore'"
-            :disabled="record.status !== 'success'"
-            size="small"
-            type="link"
-            @click="handleRestore(record)"
-          >
-            {{ $t('tenant.backup.restore') }}
-          </a-button>
-          <a-button
-            v-if="record.restorable"
-            v-access:code="'tenant:backup:restore'"
-            :disabled="record.status !== 'success'"
-            size="small"
-            type="link"
-            @click="handleMemberRestore(record)"
-          >
-            {{ $t('tenant.backup.memberRestore.action') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleDownload',
+              label: $t('tenant.backup.download'),
+              access: 'tenant:backup:download',
+              disabled: record.status !== 'success',
+              run: () => handleDownload(record),
+            },
+            {
+              key: 'handleRestore',
+              label: $t('tenant.backup.restore'),
+              access: 'tenant:backup:restore',
+              visible: Boolean(record.restorable),
+              disabled: record.status !== 'success',
+              run: () => handleRestore(record),
+            },
+            {
+              key: 'handleMemberRestore',
+              label: $t('tenant.backup.memberRestore.action'),
+              access: 'tenant:backup:restore',
+              visible: Boolean(record.restorable),
+              disabled: record.status !== 'success',
+              run: () => handleMemberRestore(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

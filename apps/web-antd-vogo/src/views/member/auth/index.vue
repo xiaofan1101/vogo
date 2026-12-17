@@ -31,7 +31,9 @@ import DictTag from '#/components/dict-tag.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -94,7 +96,7 @@ const columns = computed(() => [
   },
   { key: 'appStage', title: $t('listColumns.appStage'), width: 180 },
   { key: 'status', title: t('status'), width: LIST_WIDTH.status },
-  { key: 'action', title: t('action'), width: 180 },
+  createActionColumn(2),
 ]);
 const applicableApps = computed(() =>
   apps.value
@@ -264,16 +266,23 @@ onMounted(() => {
         <template v-else-if="column.key === 'scenes'">
           {{ record.scenes.map((s: string) => t(s)).join(' / ') }}
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a-button v-if="can('manage')" @click="edit(record)">
-              {{ t('edit') }}
-            </a-button>
-            <a-button v-if="platform && can('grant')" @click="grants(record)">
-              {{ t('grant') }}
-            </a-button>
-          </a-space>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'edit',
+              label: t('edit'),
+              visible: Boolean(can('manage')),
+              run: () => edit(record),
+            },
+            {
+              key: 'grants',
+              label: t('grant'),
+              visible: Boolean(platform && can('grant')),
+              run: () => grants(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
     <section v-if="!platform && sms && smsCan('view')" class="mt-6">

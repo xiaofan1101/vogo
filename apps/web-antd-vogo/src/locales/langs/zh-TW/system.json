@@ -38,7 +38,6 @@
     "menuType": "選單類型",
     "menuName": "選單名稱",
     "menuPermissions": "選單權限",
-    "actions": "操作",
     "operationSuccessful": "操作成功",
     "operationModule": "操作模組",
     "operationTarget": "操作對象",
@@ -642,7 +641,6 @@
     "orderStatusClosed": "已關閉",
     "createdAt": "建立時間",
     "paidAt": "付款時間",
-    "actions": "操作",
     "allStatus": "全部狀態"
   },
   "dataExport": {
@@ -673,6 +671,17 @@
     }
   },
   "user": {
+    "passwordChange": {
+      "require": "強制改密",
+      "cancel": "取消強制改密",
+      "batch": "批次強制改密",
+      "requireHint": "下次登入時，使用者必須自行變更密碼。目前的密碼與已登入的工作階段不受影響。",
+      "cancelHint": "僅取消管理員設定的變更密碼要求。初始密碼和密碼到期規則仍然有效。",
+      "self": "無法對自己的帳號設定或取消強制改密",
+      "selfReset": "不能重設自己的密碼，請使用修改密碼",
+      "protected": "只有平台超級管理員可以管理超級管理員帳號",
+      "limit": "單次批次操作最多支援 100 項"
+    },
     "restoreRename": {
       "tag": "還原改名",
       "tooltip": "原帳號名稱：{from}。{at} 還原備份時與其他管理員重名，自動改成了現在的帳號名稱",

@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "Azioni",
     "cancel": "Annulla",
     "confirm": "Conferma",
     "createdAt": "Data di creazione",
@@ -333,7 +332,6 @@
     "validateStatus": "Selezionare lo stato",
     "validateTenantId": "Inserire l'ID del tenant",
     "valueUnlimited": "0 = illimitato",
-    "resetAdminPassword": "Reimposta password amministratore",
     "resetAdminPasswordTitle": "Reimposta la password dell'amministratore del tenant",
     "resetAdminPasswordHint": "Verrà generata per l'utente selezionato una password temporanea di 16 caratteri, mostrata una sola volta. Dopo la reimpostazione tutte le sessioni dell'utente terminano immediatamente, il blocco di accesso viene rimosso, l'eventuale autenticazione a due fattori viene cancellata e al prossimo accesso la password dovrà essere cambiata.",
     "resetAdminPasswordFallback": "Questo tenant non ha un amministratore riconoscibile: di seguito sono elencati tutti gli account locali abilitati. Verificare e selezionarne uno.",

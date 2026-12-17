@@ -1,7 +1,6 @@
 {
   "title": "Agent merkezi",
   "common": {
-    "actions": "İşlemler",
     "agentType": "Agent türü",
     "allEnvironments": "Tüm çalışma ortamları",
     "copied": "Kopyalandı",

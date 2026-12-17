@@ -1,7 +1,6 @@
 {
   "common": {
     "account": "Compte",
-    "actions": "Actions",
     "createdAt": "Créé le",
     "delete": "Supprimer",
     "edit": "Modifier",

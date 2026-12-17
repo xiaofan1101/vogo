@@ -35,6 +35,7 @@ interface Props {
     label: string;
     danger?: boolean;
     disabled?: boolean;
+    title?: string;
     confirm?: string;
     run: () => unknown;
   }[];
@@ -167,6 +168,7 @@ function confirmAction(action: 'delete' | 'disable' | 'enable') {
         @confirm="runCustom(action)"
       >
         <a-button
+          :title="action.title"
           :loading="activeAction === action.key"
           :danger="action.danger"
           :disabled="selectionDisabled || action.disabled"

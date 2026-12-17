@@ -10,7 +10,6 @@
   "service": "บริการ",
   "accessMode": "วิธีการอนุญาต",
   "status": "สถานะ",
-  "actions": "การดำเนินการ",
   "remark": "หมายเหตุ",
   "tokenName": "ชื่อ Token",
   "tokenId": "ตัวระบุ Token",

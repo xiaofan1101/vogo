@@ -1,7 +1,6 @@
 {
   "common": {
     "account": "계정",
-    "actions": "작업",
     "createdAt": "생성 시간",
     "delete": "삭제",
     "edit": "편집",

@@ -541,12 +541,13 @@ type UserInfoOutput struct {
 	Username string
 	RealName string
 	// Avatar 是头像的签名访问地址，AvatarExpiresAt 是它的过期时间（Unix 秒）；没有头像时都为空。
-	Avatar             string
-	AvatarExpiresAt    int64
-	Roles              []string
-	HomePath           string
-	Desc               string
-	MustChangePassword bool
+	Avatar                         string
+	AvatarExpiresAt                int64
+	Roles                          []string
+	HomePath                       string
+	Desc                           string
+	SessionPasswordChangeRequested bool // 本次登录受管理员的改密要求限制（令牌里的要求编号与账号当前的一致）
+	MustChangePassword             bool
 	// PasswordExpired 表示本地密码超过了有效天数；此时 MustChangePassword 也为 true。
 	PasswordExpired bool
 	// MfaSetupRequired 表示租户要求开启二次验证而账号尚未绑定。
@@ -601,6 +602,7 @@ type UserItem struct {
 	ValidUntil               *gtime.Time
 	LockedUntil              *gtime.Time
 	IsLocked                 bool
+	PasswordChangeRequested  bool
 	MfaEnabled               bool
 	// RestoreRenamedFrom 是恢复备份时账号名撞上、被自动改名前的账号名，RestoreRenamedAt 是改名时间；没有待处理的自动改名时为空。
 	RestoreRenamedFrom string

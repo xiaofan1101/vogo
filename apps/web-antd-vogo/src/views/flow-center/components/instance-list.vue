@@ -9,10 +9,12 @@ import { getFlowInstancesApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
@@ -122,7 +124,7 @@ const columns = computed(() => [
   { title: $t('listColumns.overdue'), dataIndex: 'overdue', width: 135 },
   { title: t('status'), key: 'status', width: 130 },
   { title: t('createdAt'), key: 'createdAt', width: LIST_WIDTH.dateTime, ellipsis: true },
-  { title: t('actions'), key: 'action', fixed: 'right' as const, width: 90 },
+  createActionColumn(1),
 ]);
 </script>
 <template>
@@ -230,9 +232,10 @@ const columns = computed(() => [
         <template v-else-if="column.key === 'createdAt' || column.key === 'endedAt'">
           {{ timeText(record[column.key]) }}
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button type="link" @click="show(record)">{{ t('detail') }}</a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[{ key: 'show', label: t('detail'), run: () => show(record) }]"
+        />
       </template>
     </a-table>
     <Detail v-model:open="detailOpen" :id="selected" @changed="load" /><Delegation

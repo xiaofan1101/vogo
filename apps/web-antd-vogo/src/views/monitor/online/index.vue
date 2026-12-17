@@ -11,8 +11,10 @@ import { getOnlineListApi, kickOnlineUserApi } from '#/api/monitor/online';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -30,7 +32,7 @@ const columns = computed(() => [
     title: $t('monitor.online.loginTime'),
     width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('monitor.common.actions'), width: 100 },
+  createActionColumn(1),
 ]);
 
 const { hasAccessByCodes } = useAccess();
@@ -112,11 +114,17 @@ onMounted(() => {
       size="middle"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'action'">
-          <a-button danger size="small" type="link" @click="handleKick(record)">
-            {{ $t('monitor.online.kick') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleKick',
+              label: $t('monitor.online.kick'),
+              danger: true,
+              run: () => handleKick(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
   </BusinessDataView>

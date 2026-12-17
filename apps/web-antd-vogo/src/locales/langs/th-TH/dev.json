@@ -27,7 +27,6 @@
     "menuOrder": "ลำดับเมนู",
     "menuConfiguration": "การตั้งค่าเมนู",
     "menuIcon": "ไอคอนเมนู",
-    "actions": "การดำเนินการ",
     "viewAndContinueConfiguringPreviousGenerationRecords": "ดูและตั้งค่าประวัติการสร้างโค้ดเดิมต่อ",
     "search": "ค้นหา",
     "queryOperator": "วิธีค้นหา",

@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "작업",
     "all": "전체",
     "confirmDelete": "삭제 확인",
     "createdAt": "생성 시간",

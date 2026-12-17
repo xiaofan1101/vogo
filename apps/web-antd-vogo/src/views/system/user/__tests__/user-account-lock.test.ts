@@ -35,7 +35,8 @@ vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     emits: ['change', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
+      return () =>
+        h('main', [slots.search?.(), slots.batch?.(), slots.actions?.(), slots.default?.()]);
     },
   },
 }));
@@ -64,16 +65,32 @@ const RFC3339_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:
 const locked = {
   deptId: '0',
   id: '5',
+  passwordChangeRequested: true,
   isLocked: true,
   lockedUntil: LOCKED_UNTIL,
   roleIds: [],
   status: 1,
   username: 'alice',
 };
-const active = { ...locked, id: '6', isLocked: false, lockedUntil: undefined, username: 'bob' };
+const active = {
+  ...locked,
+  passwordChangeRequested: false,
+  id: '6',
+  isLocked: false,
+  lockedUntil: undefined,
+  username: 'bob',
+};
 
-async function mountUsers() {
-  mocks.get.mockResolvedValue({ items: [locked, active], searchableFields: [], total: 2 });
+async function mountUsers(
+  extra: {
+    id: string;
+    username: string;
+    identitySourceId?: string;
+    isPlatformSuperAdmin?: boolean;
+  }[] = [],
+) {
+  const items = [locked, active, ...extra.map((row) => ({ ...active, ...row }))];
+  mocks.get.mockResolvedValue({ items, searchableFields: [], total: items.length });
   mocks.post.mockResolvedValue({});
   const host = document.createElement('div');
   document.body.append(host);
@@ -134,6 +151,76 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
   mocks.codes = [];
+});
+
+describe('administrator password change requests', () => {
+  it('requires separate authorization from resetting a password', async () => {
+    mocks.codes = ['system:user:resetPwd'];
+    await mountUsers();
+    expect(buttonsOf('bob')).toContain('system.texts.resetPassword');
+    expect(document.body.textContent).not.toContain('system.user.passwordChange');
+  });
+
+  it.each([
+    ['bob', '6', 'require'],
+    ['alice', '5', 'cancel'],
+  ])('confirms the correct request for %s', async (username, id, action) => {
+    mocks.codes = ['system:user:forcePasswordChange'];
+    const modal = vi.spyOn(Modal, 'confirm').mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
+    await mountUsers();
+    clickRowButton(username, `system.user.passwordChange.${action}`);
+    expect(mocks.post).not.toHaveBeenCalled();
+    const config = modal.mock.calls[0]![0];
+    expect(config.title).toContain(username);
+    expect(config.content).toBe(`system.user.passwordChange.${action}Hint`);
+    await config.onOk?.();
+    expect(mocks.post).toHaveBeenCalledWith('/admin/user/password-change-request', {
+      action,
+      ids: [id],
+    });
+    expect(listRequests()).toBe(2);
+  });
+
+  it('blocks self, external accounts and protected administrators, including mixed selections', async () => {
+    mocks.codes = ['system:user:forcePasswordChange'];
+    await mountUsers([
+      { id: '1', username: 'self' },
+      { id: '7', username: 'external', identitySourceId: '2' },
+      { id: '8', username: 'admin-user', isPlatformSuperAdmin: true },
+    ]);
+    for (const name of ['self', 'external', 'admin-user']) {
+      const button = [...rowOf(name).querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'system.user.passwordChange.require',
+      );
+      expect(button?.disabled).toBe(true);
+    }
+    const batch = () =>
+      [...document.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'system.user.passwordChange.batch',
+      )!;
+    const toggle = async (name: string) => {
+      rowOf(name).querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+      await flush();
+    };
+    expect(batch().disabled).toBe(true);
+    await toggle('bob');
+    expect(document.body.textContent).toContain('operations.common.selectedCount 1');
+    expect(batch().disabled).toBe(false);
+    await toggle('external');
+    expect(batch().title).toBe('identity.managedPassword');
+    expect(batch().disabled).toBe(true);
+    await toggle('external');
+    await toggle('alice');
+    batch().click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('.ant-popover .ant-btn-primary')!.click();
+    await flush();
+    expect(mocks.post).toHaveBeenCalledWith('/admin/user/password-change-request', {
+      action: 'require',
+      ids: ['6', '5'],
+    });
+    expect(batch().disabled).toBe(true);
+  });
 });
 
 describe('user account lock', () => {

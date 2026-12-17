@@ -22,10 +22,12 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableCellTags from '#/components/table-cell-tags.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -51,7 +53,7 @@ const columns = computed(() => [
     dataIndex: 'updatedAt',
     width: LIST_WIDTH.dateTime,
   },
-  { title: t('actions'), key: 'action', width: 190, fixed: 'right' as const },
+  createActionColumn(3),
 ]);
 const open = ref(false);
 const saving = ref(false);
@@ -196,19 +198,19 @@ onMounted(load);
         <template v-else-if="column.key === 'status'">
           <DictTag type="sys_common_status" :value="record.status" />
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a-button type="link" size="small" @click="preview(record)">
-              {{ t('preview') }}
-            </a-button>
-            <a-button v-if="canManage" type="link" size="small" @click="edit(record)">
-              {{ t('edit') }}
-            </a-button>
-            <a-button v-if="canManage" type="link" size="small" @click="edit(record, true)">
-              {{ t('copy') }}
-            </a-button>
-          </a-space>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            { key: 'preview', label: t('preview'), run: () => preview(record) },
+            { key: 'edit', label: t('edit'), visible: Boolean(canManage), run: () => edit(record) },
+            {
+              key: 'copy',
+              label: t('copy'),
+              visible: Boolean(canManage),
+              run: () => edit(record, true),
+            },
+          ]"
+        />
       </template>
     </a-table>
     <FormDrawer

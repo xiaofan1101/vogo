@@ -27,7 +27,6 @@
     "menuOrder": "Orden del menú",
     "menuConfiguration": "Configuración del menú",
     "menuIcon": "Icono del menú",
-    "actions": "Acciones",
     "viewAndContinueConfiguringPreviousGenerationRecords": "Ver y seguir configurando registros de generación anteriores",
     "search": "Buscar",
     "queryOperator": "Operador de consulta",

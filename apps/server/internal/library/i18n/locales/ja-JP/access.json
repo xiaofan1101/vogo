@@ -3,6 +3,7 @@
   "access.audit_unavailable": "監査サービスは一時的に利用できません。しばらくしてからもう一度お試しください",
   "access.auth_origin_untrusted": "認証リクエストの送信元が信頼されていません",
   "access.forbidden": "操作権限がありません",
+  "access.password_change_requested": "管理者の要求により、続行するにはパスワードの変更が必要です。",
   "access.initial_password_change_required": "先に初期パスワードを変更してください",
   "access.ip_blocked": "あなたの IP からのアクセスは禁止されています",
   "access.mfa_setup_required": "先に 2 段階認証を有効にしてください",

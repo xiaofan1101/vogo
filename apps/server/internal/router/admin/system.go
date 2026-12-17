@@ -47,6 +47,7 @@ func systemRoutes(group *ghttp.RouterGroup) {
 		group.Bind(system.User.Edit)
 		group.Bind(system.User.Delete)
 		group.Bind(system.User.SetStatus)
+		group.Bind(system.User.PasswordChangeRequest)
 		group.Bind(system.User.ResetPassword)
 		group.Bind(system.User.SetDept)
 		group.Bind(system.User.Lock)

@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "Acciones",
     "cancel": "Cancelar",
     "confirm": "Confirmar",
     "createdAt": "Fecha de creación",
@@ -333,7 +332,6 @@
     "validateStatus": "Seleccione un estado",
     "validateTenantId": "Introduzca un ID de inquilino",
     "valueUnlimited": "0 = sin límite",
-    "resetAdminPassword": "Restablecer contraseña de administrador",
     "resetAdminPasswordTitle": "Restablecer la contraseña del administrador del inquilino",
     "resetAdminPasswordHint": "Se generará una contraseña temporal de 16 caracteres para el usuario seleccionado y se mostrará una sola vez. Todas las sesiones del usuario finalizan de inmediato, se eliminan el bloqueo de inicio de sesión y la autenticación de dos factores, y el usuario deberá cambiar la contraseña en el siguiente inicio de sesión.",
     "resetAdminPasswordFallback": "Este inquilino no tiene ningún administrador de inquilino reconocible. A continuación se muestran todas las cuentas locales activadas; elija una tras comprobarlo.",

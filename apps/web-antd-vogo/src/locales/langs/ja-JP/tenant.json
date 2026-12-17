@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "操作",
     "cancel": "キャンセル",
     "confirm": "OK",
     "createdAt": "作成日時",
@@ -333,7 +332,6 @@
     "validateStatus": "ステータスを選択してください",
     "validateTenantId": "テナント ID を入力してください",
     "valueUnlimited": "0=無制限",
-    "resetAdminPassword": "管理者パスワードをリセット",
     "resetAdminPasswordTitle": "テナント管理者のパスワードをリセット",
     "resetAdminPasswordHint": "選択したユーザーに 16 桁の一時パスワードを生成し、一度だけ表示します。リセット後、そのユーザーのログイン中のセッションはすべて直ちに無効になり、ログインロックも解除され、有効にしていた 2 段階認証もあわせて解除されます。次回ログイン時にパスワードの変更が必要です。",
     "resetAdminPasswordFallback": "このテナントには識別可能なテナント管理者がいません。有効なローカルアカウントをすべて以下に表示していますので、確認してから選択してください。",

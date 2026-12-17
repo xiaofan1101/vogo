@@ -10,7 +10,6 @@
   "service": "Dịch vụ",
   "accessMode": "Phương thức cấp quyền",
   "status": "Trạng thái",
-  "actions": "Thao tác",
   "remark": "Ghi chú",
   "tokenName": "Tên token",
   "tokenId": "Mã định danh token",

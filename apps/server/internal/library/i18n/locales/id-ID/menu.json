@@ -379,6 +379,7 @@
   "menu.seed.UserList": "Lihat Pengguna",
   "menu.seed.UserLock": "Kunci Akun",
   "menu.seed.UserManagement": "Manajemen pengguna",
+  "menu.seed.UserForcePasswordChange": "Wajibkan ganti kata sandi",
   "menu.seed.UserResetMfa": "Atur Ulang Autentikasi Dua Faktor",
   "menu.seed.UserResetPwd": "Atur Ulang Kata Sandi",
   "menu.seed.UserUnlock": "Buka Kunci Akun",

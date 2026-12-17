@@ -10,7 +10,6 @@
   "service": "소속 서비스",
   "accessMode": "인증 방식",
   "status": "상태",
-  "actions": "작업",
   "remark": "비고",
   "tokenName": "토큰 이름",
   "tokenId": "토큰 식별자",

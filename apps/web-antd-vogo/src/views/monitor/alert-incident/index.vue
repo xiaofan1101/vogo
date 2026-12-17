@@ -15,12 +15,14 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -77,7 +79,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 240 },
+  createActionColumn(3, 210),
 ]);
 const deliveryColumns = computed(() => [
   { dataIndex: 'channel', title: $t('operations.alert.channel'), width: 100 },
@@ -260,31 +262,30 @@ useFieldAccess('monitor:alert-incident');
               {{ record.status }}
             </a-tag>
           </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button size="small" type="link" @click="showDetail(record)">
-                {{ $t('operations.common.detail') }}
-              </a-button>
-              <a-button
-                v-if="canAcknowledgeAlertIncident(record.status)"
-                v-access:code="'monitor:alert:acknowledge'"
-                size="small"
-                type="link"
-                @click="acknowledge(record)"
-              >
-                {{ $t('operations.alert.acknowledge') }}
-              </a-button>
-              <a-button
-                v-if="canResolveAlertIncident(record.status)"
-                v-access:code="'monitor:alert:resolve'"
-                size="small"
-                type="link"
-                @click="resolve(record)"
-              >
-                {{ $t('operations.alert.resolve') }}
-              </a-button>
-            </a-space>
-          </template>
+          <TableRowActions
+            v-else-if="column.key === 'action'"
+            :items="[
+              {
+                key: 'showDetail',
+                label: $t('operations.common.detail'),
+                run: () => showDetail(record),
+              },
+              {
+                key: 'acknowledge',
+                label: $t('operations.alert.acknowledge'),
+                access: 'monitor:alert:acknowledge',
+                visible: Boolean(canAcknowledgeAlertIncident(record.status)),
+                run: () => acknowledge(record),
+              },
+              {
+                key: 'resolve',
+                label: $t('operations.alert.resolve'),
+                access: 'monitor:alert:resolve',
+                visible: Boolean(canResolveAlertIncident(record.status)),
+                run: () => resolve(record),
+              },
+            ]"
+          />
         </template>
       </a-table>
 

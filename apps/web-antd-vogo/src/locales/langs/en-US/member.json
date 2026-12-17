@@ -1,7 +1,6 @@
 {
   "common": {
     "account": "Account",
-    "actions": "Actions",
     "createdAt": "Created At",
     "delete": "Delete",
     "edit": "Edit",

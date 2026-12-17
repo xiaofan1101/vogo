@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "Aktionen",
     "cancel": "Abbrechen",
     "confirm": "OK",
     "createdAt": "Erstellt am",
@@ -333,7 +332,6 @@
     "validateStatus": "Bitte wählen Sie den Status aus",
     "validateTenantId": "Bitte geben Sie die Mandanten-ID ein",
     "valueUnlimited": "0 = unbegrenzt",
-    "resetAdminPassword": "Administratorpasswort zurücksetzen",
     "resetAdminPasswordTitle": "Passwort des Mandantenadministrators zurücksetzen",
     "resetAdminPasswordHint": "Für den ausgewählten Benutzer wird ein 16-stelliges temporäres Passwort erzeugt, das nur einmal angezeigt wird. Danach werden alle angemeldeten Sitzungen des Benutzers sofort ungültig, die Anmeldesperre wird aufgehoben, eine aktivierte Zwei-Faktor-Authentifizierung wird ebenfalls entfernt, und bei der nächsten Anmeldung muss das Passwort geändert werden.",
     "resetAdminPasswordFallback": "Für diesen Mandanten wurde kein Mandantenadministrator erkannt. Unten sind alle aktivierten lokalen Konten aufgeführt; bitte prüfen Sie und wählen Sie dann aus.",

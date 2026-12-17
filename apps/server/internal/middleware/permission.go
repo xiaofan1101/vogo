@@ -88,14 +88,15 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/platform/agent-manager/gateway-certificate":       {codes: []string{"agent-manager:configuration:manage"}},
 	"POST /admin/platform/agent-manager/gateway-certificate/save": {codes: []string{"agent-manager:configuration:manage"}},
 
-	"GET /admin/user/list":            {codes: []string{"system:user:list"}},
-	"POST /admin/user/edit":           {createCode: "system:user:add", updateCode: "system:user:edit"},
-	"POST /admin/user/delete":         {codes: []string{"system:user:delete"}},
-	"POST /admin/user/status":         {codes: []string{"system:user:edit"}},
-	"POST /admin/user/dept":           {codes: []string{"system:user:edit"}},
-	"POST /admin/user/reset-password": {codes: []string{"system:user:resetPwd"}},
-	"POST /admin/user/lock":           {codes: []string{"system:user:lock"}},
-	"POST /admin/user/unlock":         {codes: []string{"system:user:unlock"}},
+	"GET /admin/user/list":                     {codes: []string{"system:user:list"}},
+	"POST /admin/user/edit":                    {createCode: "system:user:add", updateCode: "system:user:edit"},
+	"POST /admin/user/delete":                  {codes: []string{"system:user:delete"}},
+	"POST /admin/user/status":                  {codes: []string{"system:user:edit"}},
+	"POST /admin/user/dept":                    {codes: []string{"system:user:edit"}},
+	"POST /admin/user/reset-password":          {codes: []string{"system:user:resetPwd"}},
+	"POST /admin/user/password-change-request": {codes: []string{"system:user:forcePasswordChange"}},
+	"POST /admin/user/lock":                    {codes: []string{"system:user:lock"}},
+	"POST /admin/user/unlock":                  {codes: []string{"system:user:unlock"}},
 	// 恢复时自动改名标记为已处理只清掉账号上的标记，沿用编辑用户的权限码。
 	"POST /admin/user/restore-rename-handled": {codes: []string{"system:user:edit"}},
 	"POST /admin/user/mfa/reset":              {codes: []string{"system:user:resetMfa"}},
@@ -610,7 +611,7 @@ func isPermissionExemptRoute(method, path string) bool {
 	}
 }
 
-// AccountGuard 校验账号当前可用状态，并在需要时限制初始密码账号的访问范围。
+// AccountGuard 校验账号当前可用状态，并在需要时限制需要修改密码或绑定二次验证的账号访问业务接口。
 func AccountGuard(r *ghttp.Request) {
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
@@ -620,23 +621,24 @@ func AccountGuard(r *ghttp.Request) {
 	}
 
 	var row struct {
-		Id                 int64       `json:"id"`
-		Status             int         `json:"status"`
-		ValidFrom          *gtime.Time `json:"valid_from"`
-		ValidUntil         *gtime.Time `json:"valid_until"`
-		MustChangePassword bool        `json:"must_change_password"`
-		IdentitySourceId   int64       `json:"identity_source_id"`
-		LocalLoginEnabled  bool        `json:"local_login_enabled"`
-		MfaEnabledAt       *gtime.Time `json:"mfa_enabled_at"`
-		PasswordChangedAt  *gtime.Time `json:"password_changed_at"`
-		SessionVersion     int64       `json:"session_version"`
+		Id                      int64       `json:"id"`
+		Status                  int         `json:"status"`
+		ValidFrom               *gtime.Time `json:"valid_from"`
+		ValidUntil              *gtime.Time `json:"valid_until"`
+		PasswordChangeRequestID int64       `json:"password_change_request_id"`
+		MustChangePassword      bool        `json:"must_change_password"`
+		IdentitySourceId        int64       `json:"identity_source_id"`
+		LocalLoginEnabled       bool        `json:"local_login_enabled"`
+		MfaEnabledAt            *gtime.Time `json:"mfa_enabled_at"`
+		PasswordChangedAt       *gtime.Time `json:"password_changed_at"`
+		SessionVersion          int64       `json:"session_version"`
 	}
 	mfaSetupRequired := false
 	passwordExpired := false
 	ipAllowed := true
 	if err := tenancy.Service().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, status, identity_source_id, local_login_enabled, valid_from, valid_until, must_change_password, mfa_enabled_at, password_changed_at, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
+			Fields("id, status, identity_source_id, local_login_enabled, valid_from, valid_until, must_change_password, password_change_request_id, mfa_enabled_at, password_changed_at, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&row); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -680,6 +682,10 @@ func AccountGuard(r *ghttp.Request) {
 	}
 	if isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {
 		r.Middleware.Next()
+		return
+	}
+	if bizctx.Current(r.GetCtx()).RequiresPasswordChange(row.PasswordChangeRequestID) {
+		r.SetError(inputerror.New(consts.CodeNoPermission, "access.password_change_requested"))
 		return
 	}
 	if row.MustChangePassword {

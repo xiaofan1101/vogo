@@ -7,7 +7,9 @@ import { useAccess } from '@vben/access';
 
 import { getServerNodesApi, syncServerMasterKeysApi } from '#/api/server-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import VerifyDialog from '../encryption/components/verify-dialog.vue';
@@ -50,7 +52,7 @@ const columns = computed(() => [
   { key: 'lastRenewAt', title: t('lastRenewAt'), width: LIST_WIDTH.dateTime },
   { key: 'masterKeys', title: t('masterKeys'), width: 200 },
   { key: 'status', title: t('status'), width: LIST_WIDTH.status },
-  ...(canSync.value ? [{ key: 'action', title: t('action'), width: 100 }] : []),
+  ...(canSync.value ? [createActionColumn(1)] : []),
 ]);
 
 async function load() {
@@ -182,17 +184,18 @@ onMounted(load);
               </span>
             </span>
           </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button
-              :data-test="`server-node-sync-${record.nodeId}`"
-              :disabled="missingCount(record as ServerCenterApi.ServerNode) === 0"
-              size="small"
-              type="link"
-              @click="openSync(record as ServerCenterApi.ServerNode)"
-            >
-              {{ t('sync') }}
-            </a-button>
-          </template>
+          <TableRowActions
+            v-else-if="column.key === 'action'"
+            :items="[
+              {
+                key: 'openSync',
+                label: t('sync'),
+                disabled: missingCount(record as ServerCenterApi.ServerNode) === 0,
+                testId: `server-node-sync-${record.nodeId}`,
+                run: () => openSync(record as ServerCenterApi.ServerNode),
+              },
+            ]"
+          />
         </template>
       </a-table>
     </a-spin>

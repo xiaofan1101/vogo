@@ -10,7 +10,6 @@
   "service": "Ait olduğu hizmet",
   "accessMode": "Yetkilendirme yöntemi",
   "status": "Durum",
-  "actions": "İşlemler",
   "remark": "Not",
   "tokenName": "Belirteç adı",
   "tokenId": "Belirteç kimliği",

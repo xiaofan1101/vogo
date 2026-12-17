@@ -11,7 +11,6 @@
   "attempts": "발송 횟수",
   "error": "결과 설명",
   "status": "상태",
-  "actions": "작업",
   "searchDeliveries": "제목 또는 수신 사용자 검색",
   "searchInbox": "알림 제목 또는 내용 검색",
   "keyword": "키워드",

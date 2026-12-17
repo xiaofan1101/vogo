@@ -22,11 +22,13 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -86,7 +88,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 260 },
+  createActionColumn(3, 210),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -316,35 +318,30 @@ useFieldAccess('sms:template');
               :request="(checked: boolean) => toggle(record, checked)"
             />
           </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button
-                v-access:code="'sms:send'"
-                size="small"
-                type="link"
-                @click="prepareSend(record)"
-              >
-                {{ $t('operations.sms.previewSend') }}
-              </a-button>
-              <a-button
-                v-access:code="'sms:template:manage'"
-                size="small"
-                type="link"
-                @click="edit(record)"
-              >
-                {{ $t('operations.common.edit') }}
-              </a-button>
-              <a-button
-                v-access:code="'sms:template:manage'"
-                danger
-                size="small"
-                type="link"
-                @click="remove(record)"
-              >
-                {{ $t('operations.common.delete') }}
-              </a-button>
-            </a-space>
-          </template>
+          <TableRowActions
+            v-else-if="column.key === 'action'"
+            :items="[
+              {
+                key: 'prepareSend',
+                label: $t('operations.sms.previewSend'),
+                access: 'sms:send',
+                run: () => prepareSend(record),
+              },
+              {
+                key: 'edit',
+                label: $t('operations.common.edit'),
+                access: 'sms:template:manage',
+                run: () => edit(record),
+              },
+              {
+                key: 'remove',
+                label: $t('operations.common.delete'),
+                access: 'sms:template:manage',
+                danger: true,
+                run: () => remove(record),
+              },
+            ]"
+          />
         </template>
       </a-table>
 

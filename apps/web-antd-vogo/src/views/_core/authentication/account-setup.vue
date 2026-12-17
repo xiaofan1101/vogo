@@ -29,18 +29,28 @@ const authStore = useAuthStore();
 
 const step = ref<Step>('loading');
 let finished = false;
-const passwordExpired = ref(false);
 const mfaBound = ref(false);
 const submitting = ref(false);
 // 刚在登录页输入的密码，用作「当前密码」；刷新页面后没有了，就请用户再输入一次。
 const knownPassword = ref('');
 const form = reactive({ confirmPassword: '', currentPassword: '', newPassword: '' });
 
-const passwordTitle = computed(() =>
-  passwordExpired.value
-    ? $t('core.accountSetup.passwordExpiredTitle')
-    : $t('core.accountSetup.passwordTitle'),
-);
+const passwordNotice = computed(() => {
+  if (userStore.userInfo?.passwordExpired)
+    return {
+      title: $t('core.accountSetup.passwordExpiredTitle'),
+      description: $t('core.accountSetup.passwordExpiredDesc'),
+    };
+  if (userStore.userInfo?.sessionPasswordChangeRequested)
+    return {
+      title: $t('core.accountSetup.passwordRequestedTitle'),
+      description: $t('core.accountSetup.passwordRequestedDesc'),
+    };
+  return {
+    title: $t('core.accountSetup.passwordTitle'),
+    description: $t('core.accountSetup.passwordDesc'),
+  };
+});
 
 function homePath(): string {
   return userStore.userInfo?.homePath || preferences.app.defaultHomePath;
@@ -50,7 +60,6 @@ function homePath(): string {
 async function continueSetup() {
   const info = userStore.userInfo;
   if (info?.mustChangePassword) {
-    passwordExpired.value = Boolean(info.passwordExpired);
     step.value = 'password';
     return;
   }
@@ -154,7 +163,7 @@ onMounted(async () => {
   <div>
     <div class="mb-7 sm:mx-auto sm:w-full sm:max-w-md">
       <h2 class="text-foreground mb-3 text-3xl font-bold leading-9 tracking-tight lg:text-4xl">
-        {{ step === 'mfa' ? $t('core.accountSetup.mfaTitle') : passwordTitle }}
+        {{ step === 'mfa' ? $t('core.accountSetup.mfaTitle') : passwordNotice.title }}
       </h2>
       <p class="text-muted-foreground lg:text-md text-sm">
         {{ $t('core.accountSetup.subtitle') }}
@@ -169,11 +178,7 @@ onMounted(async () => {
         data-test="setup-password-notice"
         show-icon
         type="warning"
-        :message="
-          passwordExpired
-            ? $t('core.accountSetup.passwordExpiredDesc')
-            : $t('core.accountSetup.passwordDesc')
-        "
+        :message="passwordNotice.description"
       />
       <a-form layout="vertical" @submit.prevent>
         <a-form-item

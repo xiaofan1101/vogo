@@ -1,7 +1,6 @@
 {
   "title": "Agent 센터",
   "common": {
-    "actions": "작업",
     "agentType": "Agent 유형",
     "allEnvironments": "전체 실행 환경",
     "copied": "복사됨",

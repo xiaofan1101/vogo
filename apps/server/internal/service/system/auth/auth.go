@@ -48,25 +48,26 @@ func accountLoginUnavailableError(status string) error {
 
 // adminLoginAccount 是登录时读取并加锁的后台账号；登录日志归属到查到的账号，用户名不存在时 Id 保持 0（UnresolvedLoginUserId）。
 type adminLoginAccount struct {
-	Id                 int64       `json:"id"`
-	Username           string      `json:"username"`
-	Password           string      `json:"password"`
-	RealName           string      `json:"real_name"`
-	Status             int         `json:"status"`
-	TenantId           string      `json:"tenant_id"`
-	MustChangePassword bool        `json:"must_change_password"`
-	LocalLoginEnabled  bool        `json:"local_login_enabled"`
-	IdentitySourceId   int64       `json:"identity_source_id"`
-	ValidFrom          *gtime.Time `json:"valid_from"`
-	ValidUntil         *gtime.Time `json:"valid_until"`
-	LockedUntil        *gtime.Time `json:"locked_until"`
-	FailureResetAt     *gtime.Time `json:"login_failure_reset_at"`
-	MfaEnabledAt       *gtime.Time `json:"mfa_enabled_at"`
-	PasswordChangedAt  *gtime.Time `json:"password_changed_at"`
+	Id                      int64       `json:"id"`
+	Username                string      `json:"username"`
+	Password                string      `json:"password"`
+	RealName                string      `json:"real_name"`
+	Status                  int         `json:"status"`
+	TenantId                string      `json:"tenant_id"`
+	PasswordChangeRequestID int64       `json:"password_change_request_id"`
+	MustChangePassword      bool        `json:"must_change_password"`
+	LocalLoginEnabled       bool        `json:"local_login_enabled"`
+	IdentitySourceId        int64       `json:"identity_source_id"`
+	ValidFrom               *gtime.Time `json:"valid_from"`
+	ValidUntil              *gtime.Time `json:"valid_until"`
+	LockedUntil             *gtime.Time `json:"locked_until"`
+	FailureResetAt          *gtime.Time `json:"login_failure_reset_at"`
+	MfaEnabledAt            *gtime.Time `json:"mfa_enabled_at"`
+	PasswordChangedAt       *gtime.Time `json:"password_changed_at"`
 }
 
 // adminLoginAccountFields 是 adminLoginAccount 对应的列。
-const adminLoginAccountFields = "id, username, password, real_name, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, valid_from, valid_until, locked_until, login_failure_reset_at, mfa_enabled_at, password_changed_at"
+const adminLoginAccountFields = "id, username, password, real_name, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, password_change_request_id, valid_from, valid_until, locked_until, login_failure_reset_at, mfa_enabled_at, password_changed_at"
 
 // Login 用户登录
 func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.LoginOutput, err error) {
@@ -220,7 +221,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 	}
 	sessionId := fmt.Sprintf("%d", snowflake.GenID())
 	// 服务端在线会话与访问令牌同时到期：没有刷新令牌，令牌过期后重新登录。
-	accessToken, sessionMaxAge, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, roleIds, sessionId, sessionVersion, user.ValidUntil)
+	accessToken, sessionMaxAge, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, roleIds, sessionId, sessionVersion, user.PasswordChangeRequestID, user.ValidUntil)
 	if err != nil {
 		return nil, gerror.Wrap(err, "生成 AccessToken 失败")
 	}
@@ -244,7 +245,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 		AccessToken:        accessToken,
 		SessionMaxAge:      sessionMaxAge,
 		SingleSessionOnly:  singleSessionOnly,
-		MustChangePassword: user.MustChangePassword || passwordExpired,
+		MustChangePassword: user.MustChangePassword || user.PasswordChangeRequestID != 0 || passwordExpired,
 		PasswordExpired:    passwordExpired,
 		MfaSetupRequired:   systemcredential.AccountMfaSetupRequiredTx(ctx, tx, user.TenantId, user.IdentitySourceId, user.MfaEnabledAt),
 		SessionID:          sessionId,
@@ -279,7 +280,7 @@ func adminLoginAuditKey(err error) string {
 }
 
 // generateAccessToken 生成访问令牌并返回它的有效秒数（不超过账号有效期），在线会话按同一时长保存。
-func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion int64, validUntil *gtime.Time) (string, int, error) {
+func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion, passwordChangeRequestID int64, validUntil *gtime.Time) (string, int, error) {
 	minutes := systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.accessTokenExpireMinutes", 120)
 	if minutes <= 0 {
 		minutes = 120
@@ -288,7 +289,7 @@ func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64
 	if expireSeconds <= 0 {
 		return "", 0, systemaccess.AccountSessionUnavailableError(systemaccess.AccountEffectiveStatusExpired)
 	}
-	accessToken, err := token.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, sessionVersion, expireSeconds)
+	accessToken, err := token.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, sessionVersion, passwordChangeRequestID, expireSeconds)
 	return accessToken, expireSeconds, err
 }
 

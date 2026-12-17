@@ -3,6 +3,7 @@
   "access.audit_unavailable": "Denetim hizmeti geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
   "access.auth_origin_untrusted": "Giriş isteğinin kaynağı güvenilir değil.",
   "access.forbidden": "Bu işlemi yapma yetkiniz yok.",
+  "access.password_change_requested": "Yöneticiniz devam etmeden önce parolanızı değiştirmenizi istiyor.",
   "access.initial_password_change_required": "Önce ilk parolanızı değiştirin.",
   "access.ip_blocked": "IP adresinizden erişim engellendi.",
   "access.mfa_setup_required": "Önce iki faktörlü kimlik doğrulamayı açın.",

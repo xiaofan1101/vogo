@@ -1,7 +1,6 @@
 {
   "title": "ศูนย์ Agent",
   "common": {
-    "actions": "การดำเนินการ",
     "agentType": "ประเภท Agent",
     "allEnvironments": "ทุกสภาพแวดล้อมรันไทม์",
     "copied": "คัดลอกแล้ว",

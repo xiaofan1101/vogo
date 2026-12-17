@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "Actions",
     "operationSucceeded": "Opération réussie",
     "status": "Statut",
     "unavailable": "Indisponible"

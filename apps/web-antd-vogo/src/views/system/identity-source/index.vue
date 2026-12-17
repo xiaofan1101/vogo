@@ -36,10 +36,12 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import DictTag from '#/components/dict-tag.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -120,7 +122,7 @@ const columns = computed(() => [
   identityField('boundUsers', 130),
   identityTime('lastSyncAt'),
   identityField('lastError', 300),
-  { ...identityField('action', 180), fixed: 'right' as const },
+  createActionColumn(2),
 ]);
 const accountColumns = computed(() => [
   identityField('username', LIST_WIDTH.username),
@@ -138,7 +140,7 @@ const accountColumns = computed(() => [
         identityField('userId', LIST_WIDTH.id),
         identityField('status', 130),
         identityField('reason', 260),
-        identityField('action', 180),
+        createActionColumn(2),
       ]),
 ]);
 const runColumns = computed(() => [
@@ -155,7 +157,7 @@ const runColumns = computed(() => [
   identityField('errorMessage', 300),
   identityTime('createdAt'),
   identityTime('finishedAt'),
-  identityField('action', 130),
+  createActionColumn(1, 120),
 ]);
 const itemColumns = computed(() => [
   identityField('objectType', 130),
@@ -522,17 +524,20 @@ onBeforeUnmount(() => {
         <template v-else-if="column.key === 'lastSyncAt' && loginOnly(record.kind)">
           {{ t('loginOnly') }}
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button type="link" @click="edit(record)">{{ t('configure') }}</a-button>
-          <a-button
-            v-if="can('manage') && record.status !== 1"
-            type="link"
-            danger
-            @click="removeSource(record as IdentitySource)"
-          >
-            {{ $t('system.texts.delete') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            { key: 'configure', label: t('configure'), run: () => edit(record) },
+            {
+              key: 'delete',
+              label: $t('system.texts.delete'),
+              access: 'system:identity-source:manage',
+              visible: record.status !== 1,
+              danger: true,
+              run: () => removeSource(record as IdentitySource),
+            },
+          ]"
+        />
       </template>
     </a-table>
   </BusinessDataView>
@@ -865,10 +870,13 @@ onBeforeUnmount(() => {
               <template v-else-if="column.key === 'departmentIds'">
                 {{ record.departmentIds?.join(', ') || '—' }}
               </template>
-              <a-space v-else-if="column.key === 'action' && !isDataOnly && can('bind')">
-                <a-button type="link" @click="openBind(record)">{{ t('bind') }}</a-button>
-                <a-button type="link" danger @click="revoke(record)">{{ t('revoke') }}</a-button>
-              </a-space>
+              <TableRowActions
+                v-else-if="column.key === 'action' && !isDataOnly && can('bind')"
+                :items="[
+                  { key: 'bind', label: t('bind'), run: () => openBind(record) },
+                  { key: 'revoke', label: t('revoke'), danger: true, run: () => revoke(record) },
+                ]"
+              />
             </template>
           </a-table>
         </a-tab-pane>
@@ -901,13 +909,10 @@ onBeforeUnmount(() => {
               <template v-else-if="['users', 'departments', 'revoked'].includes(column.key)">
                 {{ runCount(record.summary, column.key) }}
               </template>
-              <a-button
+              <TableRowActions
                 v-else-if="column.key === 'action'"
-                type="link"
-                @click="openPreview(record)"
-              >
-                {{ t('changes') }}
-              </a-button>
+                :items="[{ key: 'changes', label: t('changes'), run: () => openPreview(record) }]"
+              />
             </template>
           </a-table>
         </a-tab-pane>

@@ -9,11 +9,13 @@ import { getOperLogListApi, getOperLogModulesApi } from '#/api/system/oper-log';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
@@ -65,7 +67,7 @@ const columns = computed(() => [
     title: $t('system.texts.operationTime'),
     width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 80 },
+  createActionColumn(1),
 ]);
 
 async function loadData() {
@@ -239,11 +241,16 @@ onMounted(() => {
             }}
           </a-tag>
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button size="small" type="link" @click="handleDetail(record)">
-            {{ $t('system.texts.details') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleDetail',
+              label: $t('system.texts.details'),
+              run: () => handleDetail(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

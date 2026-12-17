@@ -130,6 +130,17 @@ function click(host: HTMLElement, name: string) {
 // 首次登录要修改初始密码时留在登录页的布局里改：刚输入的登录密码直接当作当前密码，改完用新密码自动重新登录，
 // 提示以后在哪里修改并进入首页。
 describe('account setup after the first sign-in', () => {
+  it('explains an administrator request independently of the initial password rule', async () => {
+    mocks.user.userInfo.sessionPasswordChangeRequested = true;
+    const host = await mountSetup();
+    expect(host.textContent).toContain('core.accountSetup.passwordRequestedTitle');
+    expect(host.querySelector('[data-test="setup-password-notice"]')?.textContent).toContain(
+      'core.accountSetup.passwordRequestedDesc',
+    );
+    expect(host.textContent).not.toContain('core.accountSetup.passwordDesc');
+    expect(field(host, 'setup-new-password')).not.toBeNull();
+  });
+
   it('changes the initial password, signs in again and goes home with a hint', async () => {
     mocks.auth.authLogin.mockImplementation(
       async (_params: unknown, onSuccess: () => Promise<void>) => {

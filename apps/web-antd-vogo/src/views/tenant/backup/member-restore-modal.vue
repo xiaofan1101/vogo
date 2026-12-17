@@ -12,7 +12,9 @@ import {
   getMemberRestoreDetailApi,
   getMemberRestoreListApi,
 } from '#/api/platform/backup';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'TenantMemberRestoreModal' });
@@ -81,7 +83,7 @@ const taskColumns = computed(() => [
     width: LIST_WIDTH.actor,
   },
   { key: 'createdAt', title: $t('tenant.backup.submittedAt'), width: LIST_WIDTH.dateTime },
-  { key: 'action', title: $t('tenant.common.actions'), width: 100 },
+  createActionColumn(1, 110),
 ]);
 
 const skipColumns = computed(() => [
@@ -241,11 +243,16 @@ onBeforeUnmount(stopRefresh);
         <template v-else-if="column.dataIndex === 'error'">
           <span class="text-red-500">{{ task.error || '—' }}</span>
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button size="small" type="link" @click="showDetail(task)">
-            {{ $t('tenant.backup.memberRestore.viewSkips') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'showDetail',
+              label: $t('tenant.backup.memberRestore.viewSkips'),
+              run: () => showDetail(task),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

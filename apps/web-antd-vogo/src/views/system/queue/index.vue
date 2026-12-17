@@ -16,9 +16,11 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { labelValue } from '#/utils/list-text';
@@ -109,7 +111,7 @@ const columns = computed(() => [
     title: $t('operations.common.updatedAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 160 },
+  createActionColumn(2),
 ]);
 
 function queueName(queue: string) {
@@ -331,27 +333,25 @@ onMounted(loadData);
           <template v-if="column.dataIndex === 'status'">
             {{ statusName(record.status) }}
           </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button
-                v-if="queueItemActions(record.queue, record.status, record).retry"
-                v-access:code="'system:queue:retry'"
-                size="small"
-                type="link"
-                @click="retry(record)"
-              >
-                {{ $t('operations.common.retry') }} </a-button
-              ><a-button
-                v-if="queueItemActions(record.queue, record.status, record).cancel"
-                v-access:code="'system:queue:cancel'"
-                size="small"
-                type="link"
-                @click="cancel(record)"
-              >
-                {{ $t('operations.common.cancel') }}
-              </a-button>
-            </a-space>
-          </template>
+          <TableRowActions
+            v-else-if="column.key === 'action'"
+            :items="[
+              {
+                key: 'retry',
+                label: $t('operations.common.retry'),
+                access: 'system:queue:retry',
+                visible: Boolean(queueItemActions(record.queue, record.status, record).retry),
+                run: () => retry(record),
+              },
+              {
+                key: 'cancel',
+                label: $t('operations.common.cancel'),
+                access: 'system:queue:cancel',
+                visible: Boolean(queueItemActions(record.queue, record.status, record).cancel),
+                run: () => cancel(record),
+              },
+            ]"
+          />
         </template>
       </a-table>
     </div>

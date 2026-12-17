@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import ProvisioningPanel from '../provisioning-panel.vue';
 
 const api = vi.hoisted(() => ({ cancel: vi.fn(), list: vi.fn(), retry: vi.fn() }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/tenant/tenant', () => ({
   cancelTenantProvisionApi: api.cancel,

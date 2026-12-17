@@ -38,7 +38,6 @@
     "menuType": "Tipo de menú",
     "menuName": "Nombre del menú",
     "menuPermissions": "Permisos de menú",
-    "actions": "Acciones",
     "operationSuccessful": "Operación realizada correctamente",
     "operationModule": "Módulo de la operación",
     "operationTarget": "Objetivo",
@@ -642,7 +641,6 @@
     "orderStatusClosed": "Cerrado",
     "createdAt": "Fecha de creación",
     "paidAt": "Pagado el",
-    "actions": "Acciones",
     "allStatus": "Todos los estados"
   },
   "dataExport": {
@@ -673,6 +671,17 @@
     }
   },
   "user": {
+    "passwordChange": {
+      "require": "Exigir cambio de contraseña",
+      "cancel": "Cancelar exigencia de cambio",
+      "batch": "Exigir cambio a la selección",
+      "requireHint": "Los usuarios deberán cambiar la contraseña al iniciar sesión de nuevo. Se conservan las contraseñas y las sesiones activas.",
+      "cancelHint": "Solo se cancela la solicitud del administrador. Las reglas de contraseñas iniciales y caducadas siguen vigentes.",
+      "self": "No puedes configurar ni cancelar este requisito para tu propia cuenta.",
+      "selfReset": "No puede restablecer su propia contraseña. Use «Cambiar contraseña».",
+      "protected": "Solo los superadministradores de la plataforma pueden gestionar las cuentas de superadministrador.",
+      "limit": "Una operación por lotes admite como máximo 100 elementos."
+    },
     "restoreRename": {
       "tag": "Renombrado al restaurar",
       "tooltip": "Nombre de usuario original: {from}. Coincidió con otro administrador al restaurar una copia de seguridad el {at} y se renombró automáticamente.",

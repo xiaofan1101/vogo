@@ -3,6 +3,7 @@
   "access.audit_unavailable": "Il servizio di audit non è temporaneamente disponibile. Riprovare più tardi.",
   "access.auth_origin_untrusted": "L'origine della richiesta di accesso non è attendibile.",
   "access.forbidden": "Non si dispone dell'autorizzazione per eseguire questa operazione.",
+  "access.password_change_requested": "L’amministratore richiede di cambiare la password prima di continuare.",
   "access.initial_password_change_required": "Cambiare prima la password iniziale.",
   "access.ip_blocked": "L'accesso da questo indirizzo IP è bloccato.",
   "access.mfa_setup_required": "Attivare prima l'autenticazione a due fattori.",

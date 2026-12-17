@@ -1,7 +1,6 @@
 {
   "title": "Centre Agent",
   "common": {
-    "actions": "Actions",
     "agentType": "Type d'Agent",
     "allEnvironments": "Tous les environnements d'exécution",
     "copied": "Copié",

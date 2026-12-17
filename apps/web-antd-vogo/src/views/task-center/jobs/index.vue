@@ -23,13 +23,14 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
-import TableRowMore from '#/components/table-row-more.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -99,7 +100,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: LIST_WIDTH.status },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 220 },
+  createActionColumn('more'),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -411,29 +412,26 @@ function moreActions(record: JobCenterApi.Job) {
         <template v-else-if="column.dataIndex === 'nextTriggerAt'">
           {{ formatDateTime(record.nextTriggerAt) || '-' }}
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-space :size="2">
-            <a-button
-              v-if="!isScriptJob(record) || canManageScripts"
-              v-access:code="'job-center:job:trigger'"
-              size="small"
-              type="link"
-              @click="trigger(record)"
-            >
-              {{ $t('task-center.jobs.trigger') }}
-            </a-button>
-            <a-button
-              v-if="!isScriptJob(record) || canManageScripts"
-              v-access:code="'job-center:job:edit'"
-              size="small"
-              type="link"
-              @click="edit(record)"
-            >
-              {{ $t('task-center.jobs.edit') }}
-            </a-button>
-            <TableRowMore :items="moreActions(record as JobCenterApi.Job)" />
-          </a-space>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'trigger',
+              label: $t('task-center.jobs.trigger'),
+              access: 'job-center:job:trigger',
+              visible: Boolean(!isScriptJob(record) || canManageScripts),
+              run: () => trigger(record),
+            },
+            {
+              key: 'edit',
+              label: $t('task-center.jobs.edit'),
+              access: 'job-center:job:edit',
+              visible: Boolean(!isScriptJob(record) || canManageScripts),
+              run: () => edit(record),
+            },
+            ...moreActions(record as JobCenterApi.Job),
+          ]"
+        />
       </template>
       <template #emptyText>
         <a-empty :description="$t('task-center.common.empty')" />

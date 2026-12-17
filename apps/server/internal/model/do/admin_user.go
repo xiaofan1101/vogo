@@ -54,4 +54,5 @@ type AdminUser struct {
 	InboxClearedAt          *gtime.Time // 最近一次清空收件箱的时间：收件箱只显示消息时间（COALESCE(published_at, created_at)）晚于它的消息，清空不逐条改收件记录；只往后挪，NULL 表示没清空过；清空不计为修改账号
 	RestoreRenamedFrom      any         // 恢复租户备份时账号名和别的管理员撞上、被自动改名前的账号名；NULL 表示没有待处理的自动改名。管理员改了这个账号的账号名或在用户列表点「已处理」时清空
 	RestoreRenamedAt        *gtime.Time // 恢复租户备份时自动改名的时间，和 restore_renamed_from 同时有值、同时清空
+	PasswordChangeRequestId any         // 管理员发起的下次登录改密要求编号，0 表示无要求
 }

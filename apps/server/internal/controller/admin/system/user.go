@@ -61,6 +61,12 @@ func (c *cUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq)
 	return &v1.UserResetPasswordRes{}, err
 }
 
+// PasswordChangeRequest 设置或取消管理员发起的下次登录改密要求；action 只能是 require 或 cancel，由请求结构的校验规则保证。
+func (c *cUser) PasswordChangeRequest(ctx context.Context, req *v1.UserPasswordChangeRequestReq) (*v1.UserPasswordChangeRequestRes, error) {
+	err := systemuser.User().RequirePasswordChange(ctx, req.Ids, req.Action == "require")
+	return &v1.UserPasswordChangeRequestRes{}, err
+}
+
 // SetDept 批量调整用户部门
 func (c *cUser) SetDept(ctx context.Context, req *v1.UserDeptReq) (res *v1.UserDeptRes, err error) {
 	err = systemuser.User().SetDept(ctx, req.Ids, req.DeptId)

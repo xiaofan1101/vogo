@@ -10,7 +10,9 @@ import { message, Modal } from 'ant-design-vue';
 import { deleteProfilingApi, downloadProfilingApi, getProfilingListApi } from '#/api/profiling';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableCellTags from '#/components/table-cell-tags.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { formatFileSize } from '#/utils/format-file-size';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { saveStoredFileDownload } from '#/utils/stored-file-download';
@@ -66,7 +68,7 @@ const columns = computed(() => [
   { dataIndex: 'error', title: $t('operations.common.error'), width: 260 },
   { dataIndex: 'createdByName', title: $t('operations.common.createdBy'), width: LIST_WIDTH.actor },
   { key: 'createdAt', title: $t('operations.common.createdAt'), width: LIST_WIDTH.dateTime },
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 190 },
+  createActionColumn(3),
 ]);
 
 const rowSelection = computed(() => ({
@@ -209,37 +211,32 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
         <template v-else-if="column.key === 'expiresAt'">
           {{ formatProfilingTime(record.expiresAt) }}
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-space :size="0" wrap>
-            <a-button
-              v-if="record.status === 'done'"
-              data-test="profiling-view"
-              size="small"
-              type="link"
-              @click="analysisDrawer?.open(record as ProfilingApi.Item)"
-            >
-              {{ t('view') }}
-            </a-button>
-            <a-button
-              v-if="record.status === 'done'"
-              :loading="downloadingId === record.id"
-              size="small"
-              type="link"
-              @click="download(record as ProfilingApi.Item)"
-            >
-              {{ $t('operations.common.download') }}
-            </a-button>
-            <a-button
-              v-access:code="codes.delete"
-              danger
-              size="small"
-              type="link"
-              @click="confirmDelete([record.id])"
-            >
-              {{ $t('operations.common.delete') }}
-            </a-button>
-          </a-space>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'analysisDrawer',
+              label: t('view'),
+              visible: Boolean(record.status === 'done'),
+              testId: 'profiling-view',
+              run: () => analysisDrawer?.open(record as ProfilingApi.Item),
+            },
+            {
+              key: 'download',
+              label: $t('operations.common.download'),
+              visible: Boolean(record.status === 'done'),
+              loading: downloadingId === record.id,
+              run: () => download(record as ProfilingApi.Item),
+            },
+            {
+              key: 'confirmDelete',
+              label: $t('operations.common.delete'),
+              access: codes.delete,
+              danger: true,
+              run: () => confirmDelete([record.id]),
+            },
+          ]"
+        />
       </template>
     </a-table>
     <CollectDialog ref="collectDialog" :scope="scope" @collected="loadData()" />

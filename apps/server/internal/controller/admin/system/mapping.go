@@ -133,7 +133,7 @@ func mapRoleEditInput(req *v1.RoleProfile) *model.RoleEditInput {
 }
 
 func mapUserInfoOutput(output *model.UserInfoOutput) *v1.GetUserInfoRes {
-	return &v1.GetUserInfoRes{UserId: output.UserId, TenantId: output.TenantId, Username: output.Username, RealName: output.RealName, Avatar: output.Avatar, AvatarExpiresAt: output.AvatarExpiresAt, Roles: output.Roles, HomePath: output.HomePath, Desc: output.Desc, MustChangePassword: output.MustChangePassword, PasswordExpired: output.PasswordExpired, MfaSetupRequired: output.MfaSetupRequired,
+	return &v1.GetUserInfoRes{UserId: output.UserId, TenantId: output.TenantId, Username: output.Username, RealName: output.RealName, Avatar: output.Avatar, AvatarExpiresAt: output.AvatarExpiresAt, Roles: output.Roles, HomePath: output.HomePath, Desc: output.Desc, SessionPasswordChangeRequested: output.SessionPasswordChangeRequested, MustChangePassword: output.MustChangePassword, PasswordExpired: output.PasswordExpired, MfaSetupRequired: output.MfaSetupRequired,
 		TenantMaintenance: output.TenantMaintenance, TenantMaintenanceStartedAt: viewtime.Format(output.TenantMaintenanceStartedAt)}
 }
 
@@ -144,7 +144,7 @@ func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
 func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
 	items := make([]v1.UserItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, AvatarAttachmentId: item.AvatarAttachmentId, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, LastLoginAt: viewtime.Format(item.LastLoginAt), IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: viewtime.Format(item.ValidFrom), ValidUntil: viewtime.Format(item.ValidUntil), LockedUntil: viewtime.Format(item.LockedUntil), IsLocked: item.IsLocked, MfaEnabled: item.MfaEnabled, RestoreRenamedFrom: item.RestoreRenamedFrom, RestoreRenamedAt: viewtime.Format(item.RestoreRenamedAt), Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, AvatarAttachmentId: item.AvatarAttachmentId, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, LastLoginAt: viewtime.Format(item.LastLoginAt), IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: viewtime.Format(item.ValidFrom), ValidUntil: viewtime.Format(item.ValidUntil), LockedUntil: viewtime.Format(item.LockedUntil), IsLocked: item.IsLocked, PasswordChangeRequested: item.PasswordChangeRequested, MfaEnabled: item.MfaEnabled, RestoreRenamedFrom: item.RestoreRenamedFrom, RestoreRenamedAt: viewtime.Format(item.RestoreRenamedAt), Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.UserListRes{SearchableFields: output.SearchableFields, Items: items, Total: output.Total}
 }

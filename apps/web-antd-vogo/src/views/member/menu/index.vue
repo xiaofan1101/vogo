@@ -20,11 +20,13 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import {
   completeListFilterFields,
@@ -73,7 +75,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 160 },
+  createActionColumn(2),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -296,26 +298,24 @@ useFieldAccess('member:menu');
               :request="(checked: boolean) => changeStatus(record, checked)"
             />
           </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button
-                v-access:code="'member:menu:manage'"
-                size="small"
-                type="link"
-                @click="edit(record)"
-              >
-                {{ $t('operations.common.edit') }} </a-button
-              ><a-button
-                v-access:code="'member:menu:manage'"
-                danger
-                size="small"
-                type="link"
-                @click="remove(record)"
-              >
-                {{ $t('operations.common.delete') }}
-              </a-button>
-            </a-space>
-          </template>
+          <TableRowActions
+            v-else-if="column.key === 'action'"
+            :items="[
+              {
+                key: 'edit',
+                label: $t('operations.common.edit'),
+                access: 'member:menu:manage',
+                run: () => edit(record),
+              },
+              {
+                key: 'remove',
+                label: $t('operations.common.delete'),
+                access: 'member:menu:manage',
+                danger: true,
+                run: () => remove(record),
+              },
+            ]"
+          />
         </template>
       </a-table>
 

@@ -27,7 +27,6 @@
     "menuOrder": "Порядок в меню",
     "menuConfiguration": "Настройка меню",
     "menuIcon": "Значок меню",
-    "actions": "Действия",
     "viewAndContinueConfiguringPreviousGenerationRecords": "Просмотреть и продолжить настройку прежних записей генерации",
     "search": "Найти",
     "queryOperator": "Способ запроса",

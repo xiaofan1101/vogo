@@ -23,7 +23,7 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
-import TableRowMore from '#/components/table-row-more.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
@@ -31,6 +31,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -106,7 +107,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'status', title: $t('member.common.status'), width: LIST_WIDTH.status },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 150 },
+  createActionColumn('more'),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -426,17 +427,18 @@ function moreActions(record: MemberApi.MemberItem) {
             :request="(checked: boolean) => handleStatus(record, checked)"
           />
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button
-            v-access:code="'member:tenant-member:edit'"
-            size="small"
-            type="link"
-            @click="editor?.open(record)"
-          >
-            {{ $t('member.common.edit') }}
-          </a-button>
-          <TableRowMore :items="moreActions(record as MemberApi.MemberItem)" />
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'editor',
+              label: $t('member.common.edit'),
+              access: 'member:tenant-member:edit',
+              run: () => editor?.open(record),
+            },
+            ...moreActions(record as MemberApi.MemberItem),
+          ]"
+        />
       </template>
     </a-table>
 

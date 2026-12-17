@@ -1,7 +1,6 @@
 {
   "title": "Centro Agent",
   "common": {
-    "actions": "Azioni",
     "agentType": "Tipo di Agent",
     "allEnvironments": "Tutti gli ambienti di runtime",
     "copied": "Copiato",

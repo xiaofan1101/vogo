@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "Actions",
     "cancel": "Annuler",
     "confirm": "OK",
     "createdAt": "Créé le",
@@ -333,7 +332,6 @@
     "validateStatus": "Veuillez sélectionner un statut",
     "validateTenantId": "Veuillez saisir l'ID du locataire",
     "valueUnlimited": "0 = illimité",
-    "resetAdminPassword": "Réinitialiser le mot de passe administrateur",
     "resetAdminPasswordTitle": "Réinitialiser le mot de passe de l'administrateur du locataire",
     "resetAdminPasswordHint": "Un mot de passe temporaire de 16 caractères sera généré pour l'utilisateur sélectionné et affiché une seule fois. Après la réinitialisation, toutes les sessions ouvertes de cet utilisateur deviennent immédiatement invalides, le verrouillage de connexion est levé, l'authentification à deux facteurs éventuellement activée est supprimée, et l'utilisateur devra changer de mot de passe à la prochaine connexion.",
     "resetAdminPasswordFallback": "Ce locataire n'a pas d'administrateur de locataire identifiable ; tous les comptes locaux activés sont listés ci-dessous, choisissez-en un après vérification.",

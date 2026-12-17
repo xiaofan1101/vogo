@@ -3,6 +3,7 @@
   "access.audit_unavailable": "Dịch vụ kiểm toán tạm thời không khả dụng. Vui lòng thử lại sau.",
   "access.auth_origin_untrusted": "Nguồn gốc yêu cầu xác thực không được tin cậy.",
   "access.forbidden": "Bạn không có quyền thực hiện thao tác này.",
+  "access.password_change_requested": "Quản trị viên yêu cầu bạn đổi mật khẩu trước khi tiếp tục.",
   "access.initial_password_change_required": "Vui lòng đổi mật khẩu ban đầu trước.",
   "access.ip_blocked": "IP của bạn đã bị chặn truy cập.",
   "access.mfa_setup_required": "Vui lòng bật xác thực hai yếu tố trước.",

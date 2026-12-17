@@ -531,7 +531,8 @@
         "password_history",
         "inbox_cleared_at",
         "restore_renamed_from",
-        "restore_renamed_at"
+        "restore_renamed_at",
+        "password_change_request_id"
       ],
       "owner": "system:user",
       "table": "admin_user"
@@ -2899,6 +2900,20 @@
           "writable": false
         },
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "passwordChangeRequested",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "强制改密",
+          "nameEn": "Password change requested",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "phone",
           "column": "phone",
@@ -3508,6 +3523,20 @@
         },
         {
           "allowedModes": [],
+          "code": "passwordChangeRequestId",
+          "column": "password_change_request_id",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "管理员发起的下次登录改密要求编号",
+          "nameEn": "Password change request id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
           "code": "passwordChangedAt",
           "column": "password_changed_at",
           "columnPath": [],
@@ -3600,6 +3629,7 @@
         "system:user:add",
         "system:user:delete",
         "system:user:edit",
+        "system:user:forcePasswordChange",
         "system:user:import",
         "system:user:list",
         "system:user:lock",
@@ -31773,6 +31803,7 @@
         "items[].lastLoginAt": "system:user.lastLoginAt",
         "items[].lockedUntil": "system:user.lockedUntil",
         "items[].mfaEnabled": "system:user.mfaEnabled",
+        "items[].passwordChangeRequested": "system:user.passwordChangeRequested",
         "items[].phone": "system:user.phone",
         "items[].postIds": "system:user.postIds",
         "items[].postNames": "system:user.postNames",
@@ -33748,6 +33779,14 @@
       "outputs": {},
       "queries": {},
       "recordKey": "id",
+      "resource": "system:user"
+    },
+    "POST /admin/user/password-change-request": {
+      "inputs": {},
+      "operation": "UserPasswordChangeRequest",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "system:user"
     },
     "POST /admin/user/reset-password": {

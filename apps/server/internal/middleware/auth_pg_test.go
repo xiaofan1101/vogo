@@ -88,6 +88,11 @@ type adminSession struct {
 // login 按给定的会话版本登录：写在线标记并签发访问令牌。
 func (a adminAccount) login(t *testing.T, version int64) adminSession {
 	t.Helper()
+	return a.loginWithRequest(t, version, 0)
+}
+
+func (a adminAccount) loginWithRequest(t *testing.T, version, requestID int64) adminSession {
+	t.Helper()
 	ctx := context.Background()
 	session := adminSession{id: guid.S()}
 	if err := systemsession.Online().SaveSession(ctx, a.tenant.ID, a.tenant.Actor, session.id, a.username, "租户管理员",
@@ -95,7 +100,7 @@ func (a adminAccount) login(t *testing.T, version int64) adminSession {
 		t.Fatal(err)
 	}
 	accessToken, err := token.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, a.tenant.Actor, a.tenant.ID, a.username,
-		[]int64{a.tenant.AdminRole}, session.id, version, adminSessionTTLSeconds)
+		[]int64{a.tenant.AdminRole}, session.id, version, requestID, adminSessionTTLSeconds)
 	if err != nil {
 		t.Fatal(err)
 	}

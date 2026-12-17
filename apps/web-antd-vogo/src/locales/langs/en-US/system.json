@@ -38,7 +38,6 @@
     "menuType": "Menu type",
     "menuName": "Menu name",
     "menuPermissions": "Menu permissions",
-    "actions": "Actions",
     "operationSuccessful": "Operation successful",
     "operationModule": "Operation module",
     "operationTarget": "Target",
@@ -642,7 +641,6 @@
     "orderStatusClosed": "Closed",
     "createdAt": "Created at",
     "paidAt": "Paid at",
-    "actions": "Actions",
     "allStatus": "All statuses"
   },
   "dataExport": {
@@ -673,6 +671,17 @@
     }
   },
   "user": {
+    "passwordChange": {
+      "require": "Require password change",
+      "cancel": "Cancel password change requirement",
+      "batch": "Require password change in bulk",
+      "requireHint": "Users must change their password at next sign-in. Current passwords and active sessions are unaffected.",
+      "cancelHint": "Only the administrator’s request will be removed. Initial and expired password rules still apply.",
+      "self": "You cannot set or cancel a password change requirement for yourself.",
+      "selfReset": "You cannot reset your own password. Use Change password instead.",
+      "protected": "Only platform super admins can manage super admin accounts.",
+      "limit": "A single batch operation supports at most 100 items."
+    },
     "restoreRename": {
       "tag": "Renamed on restore",
       "tooltip": "Original username: {from}. It clashed with another administrator when a backup was restored at {at} and was renamed automatically.",

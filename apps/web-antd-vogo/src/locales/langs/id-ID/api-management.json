@@ -10,7 +10,6 @@
   "service": "Layanan",
   "accessMode": "Metode otorisasi",
   "status": "Status",
-  "actions": "Aksi",
   "remark": "Catatan",
   "tokenName": "Nama token",
   "tokenId": "Pengenal token",

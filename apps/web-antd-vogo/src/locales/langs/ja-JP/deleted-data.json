@@ -3,7 +3,6 @@
   "deleted": "削除済み",
   "deletedBy": "削除者",
   "deletedAt": "削除日時",
-  "actions": "操作",
   "search": "業務名またはコードで検索",
   "restore": "復元",
   "purge": "完全に削除",

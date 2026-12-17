@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import SubscriptionPage from '../index.vue';
 
 const api = vi.hoisted(() => ({ orders: vi.fn(), overview: vi.fn() }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? [key, ...Object.values(params)].join(' ') : key,

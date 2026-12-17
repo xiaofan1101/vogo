@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "الإجراءات",
     "operationSucceeded": "تمت العملية بنجاح",
     "status": "الحالة",
     "unavailable": "غير متاح"

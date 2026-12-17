@@ -19,9 +19,11 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableCellTags from '#/components/table-cell-tags.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList } from '#/utils/list-text';
 
@@ -81,7 +83,7 @@ const columns = computed(() => [
     width: 165,
   },
   { key: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 340 },
+  createActionColumn('more'),
 ]);
 
 const {
@@ -244,59 +246,48 @@ onMounted(loadData);
               }}
             </a-tag>
           </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space :size="0" wrap>
-              <a-button
-                v-access:code="'monitor:log-forward:manage'"
-                size="small"
-                type="link"
-                @click="editor?.open(record as LogForwardApi.Target)"
-              >
-                {{ $t('operations.common.edit') }}
-              </a-button>
-              <a-button
-                v-access:code="'monitor:log-forward:manage'"
-                :loading="testingId === record.id"
-                size="small"
-                type="link"
-                @click="testTarget(record as LogForwardApi.Target)"
-              >
-                {{ t('test') }}
-              </a-button>
-              <a-button
-                v-access:code="'monitor:log-forward:manage'"
-                size="small"
-                type="link"
-                @click="resendDialog?.open(record as LogForwardApi.Target)"
-              >
-                {{ t('resend') }}
-              </a-button>
-              <a-button
-                size="small"
-                type="link"
-                @click="backlogDialog?.open(record as LogForwardApi.Target)"
-              >
-                {{ t('backlog') }}
-              </a-button>
-              <a-button
-                v-if="isPlatformTenant"
-                size="small"
-                type="link"
-                @click="noticesDialog?.open(record as LogForwardApi.Target)"
-              >
-                {{ t('notices') }}
-              </a-button>
-              <a-button
-                v-access:code="'monitor:log-forward:manage'"
-                danger
-                size="small"
-                type="link"
-                @click="removeTarget(record as LogForwardApi.Target)"
-              >
-                {{ $t('operations.common.delete') }}
-              </a-button>
-            </a-space>
-          </template>
+          <TableRowActions
+            v-else-if="column.key === 'action'"
+            :items="[
+              {
+                key: 'edit',
+                label: $t('operations.common.edit'),
+                access: 'monitor:log-forward:manage',
+                run: () => editor?.open(record as LogForwardApi.Target),
+              },
+              {
+                key: 'test',
+                label: t('test'),
+                access: 'monitor:log-forward:manage',
+                loading: testingId === record.id,
+                run: () => testTarget(record as LogForwardApi.Target),
+              },
+              {
+                key: 'resend',
+                label: t('resend'),
+                access: 'monitor:log-forward:manage',
+                run: () => resendDialog?.open(record as LogForwardApi.Target),
+              },
+              {
+                key: 'backlog',
+                label: t('backlog'),
+                run: () => backlogDialog?.open(record as LogForwardApi.Target),
+              },
+              {
+                key: 'notices',
+                label: t('notices'),
+                visible: Boolean(isPlatformTenant),
+                run: () => noticesDialog?.open(record as LogForwardApi.Target),
+              },
+              {
+                key: 'delete',
+                label: $t('operations.common.delete'),
+                access: 'monitor:log-forward:manage',
+                danger: true,
+                run: () => removeTarget(record as LogForwardApi.Target),
+              },
+            ]"
+          />
         </template>
       </a-table>
     </div>

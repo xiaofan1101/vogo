@@ -15,12 +15,14 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -90,7 +92,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 250 },
+  createActionColumn('more'),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -345,44 +347,38 @@ useFieldAccess('system:role');
         <template v-if="column.dataIndex === 'validUntil'">
           {{ formatDateTime(record.validUntil) || $t('system.texts.permanent') }}
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button
-            v-access:code="'system:user:list'"
-            size="small"
-            type="link"
-            @click="handleMembers(record)"
-          >
-            {{ $t('system.texts.members') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:role:edit'"
-            size="small"
-            type="link"
-            @click="handleEdit(record)"
-          >
-            {{ $t('system.texts.edit') }}
-          </a-button>
-          <!-- 超级管理员的权限来自全部菜单而非勾选，复制出来没有意义。 -->
-          <a-button
-            v-access:code="'system:role:add'"
-            v-if="record.code !== 'superadmin'"
-            size="small"
-            type="link"
-            @click="handleCopy(record)"
-          >
-            {{ $t('system.texts.copy') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:role:delete'"
-            v-if="!record.isBuiltin"
-            danger
-            size="small"
-            type="link"
-            @click="handleDelete(record)"
-          >
-            {{ $t('system.texts.delete') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleMembers',
+              label: $t('system.texts.members'),
+              access: 'system:user:list',
+              run: () => handleMembers(record),
+            },
+            {
+              key: 'handleEdit',
+              label: $t('system.texts.edit'),
+              access: 'system:role:edit',
+              run: () => handleEdit(record),
+            },
+            {
+              key: 'handleCopy',
+              label: $t('system.texts.copy'),
+              access: 'system:role:add',
+              visible: Boolean(record.code !== 'superadmin'),
+              run: () => handleCopy(record),
+            },
+            {
+              key: 'handleDelete',
+              label: $t('system.texts.delete'),
+              access: 'system:role:delete',
+              visible: Boolean(!record.isBuiltin),
+              danger: true,
+              run: () => handleDelete(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
     <RoleMembers v-model:open="membersOpen" :role="membersRole" />

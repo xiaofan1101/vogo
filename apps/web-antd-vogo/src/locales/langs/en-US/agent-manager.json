@@ -1,7 +1,6 @@
 {
   "title": "Agent Center",
   "common": {
-    "actions": "Actions",
     "agentType": "Agent Type",
     "allEnvironments": "All runtime environments",
     "copied": "Copied",

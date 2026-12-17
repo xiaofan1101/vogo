@@ -1,7 +1,6 @@
 {
   "title": "Pusat Agent",
   "common": {
-    "actions": "Aksi",
     "agentType": "Jenis Agent",
     "allEnvironments": "Semua lingkungan runtime",
     "copied": "Tersalin",

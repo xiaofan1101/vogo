@@ -27,12 +27,14 @@ import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import ListThumbnail from '#/components/list-thumbnail.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { formatFileSize } from '#/utils/format-file-size';
 import { interfaceNow } from '#/utils/interface-time';
@@ -108,7 +110,7 @@ const columns = computed(() => [
     title: $t('system.texts.uploadedAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 270 },
+  createActionColumn('more'),
 ]);
 
 function canPreview(record: AttachmentApi.Item) {
@@ -520,50 +522,43 @@ const access = useFieldAccess('system:attachment');
         <template v-if="column.dataIndex === 'size'">
           {{ formatFileSize(record.size) }}
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button
-            v-if="canPreview(record as AttachmentApi.Item)"
-            v-access:code="'system:attachment:list'"
-            size="small"
-            type="link"
-            @click="openFile(record as AttachmentApi.Item, 'inline')"
-          >
-            {{ $t('system.texts.preview') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:attachment:list'"
-            size="small"
-            type="link"
-            @click="openFile(record as AttachmentApi.Item, 'attachment')"
-          >
-            {{ $t('system.texts.download') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:attachment:list'"
-            size="small"
-            type="link"
-            @click="handleReferences(record as AttachmentApi.Item)"
-          >
-            {{ $t('system.texts.references') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:attachment:rename'"
-            size="small"
-            type="link"
-            @click="handleRename(record as AttachmentApi.Item)"
-          >
-            {{ $t('system.texts.rename') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:attachment:delete'"
-            danger
-            size="small"
-            type="link"
-            @click="handleDelete(record)"
-          >
-            {{ $t('system.texts.delete') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'preview',
+              label: $t('system.texts.preview'),
+              access: 'system:attachment:list',
+              visible: Boolean(canPreview(record as AttachmentApi.Item)),
+              run: () => openFile(record as AttachmentApi.Item, 'inline'),
+            },
+            {
+              key: 'download',
+              label: $t('system.texts.download'),
+              access: 'system:attachment:list',
+              run: () => openFile(record as AttachmentApi.Item, 'attachment'),
+            },
+            {
+              key: 'references',
+              label: $t('system.texts.references'),
+              access: 'system:attachment:list',
+              run: () => handleReferences(record as AttachmentApi.Item),
+            },
+            {
+              key: 'rename',
+              label: $t('system.texts.rename'),
+              access: 'system:attachment:rename',
+              run: () => handleRename(record as AttachmentApi.Item),
+            },
+            {
+              key: 'delete',
+              label: $t('system.texts.delete'),
+              access: 'system:attachment:delete',
+              danger: true,
+              run: () => handleDelete(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
     <a-modal

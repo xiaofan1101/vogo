@@ -17,6 +17,11 @@ const api = vi.hoisted(() => ({
   sign: vi.fn(),
   usage: vi.fn(),
 }));
+vi.mock('@vben/access', () => ({
+  useAccess: () => ({
+    hasAccessByCodes: (codes: string[]) => codes.includes('system:attachment:list'),
+  }),
+}));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/composables/use-field-access', () => ({
   useFieldAccess: () => ({ canView: api.canView }),

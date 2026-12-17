@@ -17,6 +17,13 @@ function buttonsFor(source: string, handler: string) {
   );
 }
 
+// 将权限与同一行操作的处理函数配对，避免由页面上无关的同名权限误通过。
+function rowActionsFor(source: string, handler: string) {
+  return [...source.matchAll(/\{[^{}]*\brun:\s*\(\)\s*=>\s*(\w+)\b[^{}]*\}/g)]
+    .filter((match) => match[1] === handler)
+    .map((match) => match[0]);
+}
+
 // 每个页面里会修改数据的按钮及其后端要求的权限码。
 const expectations: Record<string, Record<string, string>> = {
   'cron/index.vue': {
@@ -86,7 +93,9 @@ describe('system management button access', () => {
           action === 'TableStatusSwitch'
             ? openingTags(source, 'TableStatusSwitch')
             : buttonsFor(source, action);
-        expect(tags.length, `${file} ${action}`).toBeGreaterThan(0);
+        const rows = rowActionsFor(source, action);
+        for (const row of rows) expect(row, `${file} ${action}`).toContain(`access: '${code}'`);
+        expect(tags.length + rows.length, `${file} ${action}`).toBeGreaterThan(0);
         for (const tag of tags) {
           expect(tag, `${file} ${action}`).toContain(`v-access:code="'${code}'"`);
         }
@@ -96,7 +105,8 @@ describe('system management button access', () => {
 
   it('offers identity source deletion only to managers on disabled sources', () => {
     const source = readFileSync(join(systemViews, 'identity-source/index.vue'), 'utf8');
-    const [button] = buttonsFor(source, 'removeSource');
-    expect(button).toContain(`v-if="can('manage') && record.status !== 1"`);
+    const [button] = rowActionsFor(source, 'removeSource');
+    expect(button).toContain("access: 'system:identity-source:manage'");
+    expect(button).toContain('visible: record.status !== 1');
   });
 });

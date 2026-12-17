@@ -15,9 +15,11 @@ import {
 } from '#/api/system/subscription';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { labelText, labelValue } from '#/utils/list-text';
 
@@ -92,7 +94,7 @@ const orderColumns = computed(() => [
     title: $t('system.subscription.createdAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('system.subscription.actions'), width: 110 },
+  createActionColumn(1, 110),
 ]);
 
 const selectedOption = computed(() =>
@@ -424,18 +426,21 @@ onMounted(reload);
         <template v-else-if="column.dataIndex === 'createdAt' || column.dataIndex === 'paidAt'">
           {{ formatTime(record[column.dataIndex as string]) }}
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button
-            v-if="record.orderType === 'renewal' && record.status === ORDER_STATUS_PENDING"
-            v-access:code="'system:subscription:cancel'"
-            danger
-            size="small"
-            type="link"
-            @click="confirmCancel(record.id, record.orderNo)"
-          >
-            {{ $t('system.subscription.cancelRenewal') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'confirmCancel',
+              label: $t('system.subscription.cancelRenewal'),
+              access: 'system:subscription:cancel',
+              visible: Boolean(
+                record.orderType === 'renewal' && record.status === ORDER_STATUS_PENDING,
+              ),
+              danger: true,
+              run: () => confirmCancel(record.id, record.orderNo),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

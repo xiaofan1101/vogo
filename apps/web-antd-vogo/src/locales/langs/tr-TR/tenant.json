@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "İşlemler",
     "cancel": "İptal",
     "confirm": "Tamam",
     "createdAt": "Oluşturulma zamanı",
@@ -333,7 +332,6 @@
     "validateStatus": "Lütfen durum seçin",
     "validateTenantId": "Lütfen kiracı kimliğini girin",
     "valueUnlimited": "0 = sınırsız",
-    "resetAdminPassword": "Yönetici parolasını sıfırla",
     "resetAdminPasswordTitle": "Kiracı yöneticisi parolasını sıfırla",
     "resetAdminPasswordHint": "Seçilen kullanıcı için 16 karakterlik geçici bir parola oluşturulur ve yalnızca bir kez gösterilir. Sıfırlamadan sonra kullanıcının tüm açık oturumları hemen geçersiz olur, giriş kilidi kaldırılır, etkinleştirilmiş iki faktörlü kimlik doğrulama da temizlenir ve kullanıcı bir sonraki girişte parolasını değiştirmek zorundadır.",
     "resetAdminPasswordFallback": "Bu kiracıda tanınabilir bir kiracı yöneticisi yok. Aşağıda tüm etkin yerel hesaplar listelenmiştir; lütfen kontrol ettikten sonra birini seçin.",

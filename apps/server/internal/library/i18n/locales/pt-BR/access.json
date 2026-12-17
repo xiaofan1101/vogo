@@ -3,6 +3,7 @@
   "access.audit_unavailable": "O serviço de auditoria está temporariamente indisponível. Tente novamente mais tarde.",
   "access.auth_origin_untrusted": "A origem da solicitação de autenticação não é confiável.",
   "access.forbidden": "Você não tem permissão para realizar esta ação.",
+  "access.password_change_requested": "O administrador exige que você altere a senha antes de continuar.",
   "access.initial_password_change_required": "Altere sua senha inicial primeiro.",
   "access.ip_blocked": "O acesso a partir do seu IP está bloqueado.",
   "access.mfa_setup_required": "Ative a autenticação de dois fatores primeiro.",

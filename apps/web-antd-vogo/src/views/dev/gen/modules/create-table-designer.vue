@@ -6,8 +6,10 @@ import { computed, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { createGenTableApi } from '#/api/dev/gen';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 
 defineOptions({ name: 'CreateTableDesigner' });
 
@@ -139,7 +141,7 @@ const tableColumns = computed(() => [
   },
   { align: 'center' as const, dataIndex: 'nullable', title: $t('dev.texts.nullable'), width: 70 },
   { dataIndex: 'defaultValue', title: $t('dev.texts.defaultValue'), width: 200 },
-  { align: 'center' as const, key: 'action', title: $t('dev.texts.actions'), width: 110 },
+  createActionColumn(1),
 ]);
 
 const sqlTypeOptions = [
@@ -340,17 +342,18 @@ useFieldAccess('dev:gen');
             :placeholder="$t('dev.texts.defaultValue')"
           />
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button
-            danger
-            :disabled="isTenantIsolationColumn(record)"
-            size="small"
-            type="link"
-            @click="removeColumn(index)"
-          >
-            {{ $t('dev.texts.delete') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'removeColumn',
+              label: $t('dev.texts.delete'),
+              danger: true,
+              disabled: isTenantIsolationColumn(record),
+              run: () => removeColumn(index),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

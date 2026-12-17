@@ -23,22 +23,23 @@ import (
 
 // adminCredentialColumns 是恢复时保持恢复前的值、不写备份里的列和理由：账号名、密码、登录方式、两步验证、登录安全状态。
 var adminCredentialColumns = map[string]string{
-	"username":               "账号名，登录标识，和密码一起才能登录：回滚成备份里的名字，管理员拿现在的账号名和密码就登不上",
-	"password":               "密码哈希",
-	"password_history":       "历史密码哈希，防止改回用过的密码",
-	"password_changed_at":    "密码修改时间，密码有效期按它算",
-	"must_change_password":   "要求下次登录改密码",
-	"local_login_enabled":    "本地密码登录开关",
-	"identity_source_id":     "企业身份源登录方式",
-	"mfa_secret":             "两步验证密钥",
-	"mfa_enabled_at":         "两步验证开启时间",
-	"mfa_last_used_step":     "两步验证最近用过的时间步，防止重放",
-	"mfa_recovery_codes":     "两步验证恢复码",
-	"locked_until":           "登录失败锁定",
-	"login_failure_reset_at": "登录失败计数重置时间",
-	"last_login_at":          "最近登录，是登录记录不是业务数据",
-	"restore_renamed_from":   "恢复时自动改名的标记（改名前的账号名）：说的是账号名的来历，跟着账号名保持恢复前的值；这次恢复又改了名时重新写",
-	"restore_renamed_at":     "恢复时自动改名的时间，和 restore_renamed_from 一起",
+	"username":                   "账号名，登录标识，和密码一起才能登录：回滚成备份里的名字，管理员拿现在的账号名和密码就登不上",
+	"password":                   "密码哈希",
+	"password_history":           "历史密码哈希，防止改回用过的密码",
+	"password_changed_at":        "密码修改时间，密码有效期按它算",
+	"password_change_request_id": "管理员发起的下次登录改密要求编号",
+	"must_change_password":       "要求下次登录改密码",
+	"local_login_enabled":        "本地密码登录开关",
+	"identity_source_id":         "企业身份源登录方式",
+	"mfa_secret":                 "两步验证密钥",
+	"mfa_enabled_at":             "两步验证开启时间",
+	"mfa_last_used_step":         "两步验证最近用过的时间步，防止重放",
+	"mfa_recovery_codes":         "两步验证恢复码",
+	"locked_until":               "登录失败锁定",
+	"login_failure_reset_at":     "登录失败计数重置时间",
+	"last_login_at":              "最近登录，是登录记录不是业务数据",
+	"restore_renamed_from":       "恢复时自动改名的标记（改名前的账号名）：说的是账号名的来历，跟着账号名保持恢复前的值；这次恢复又改了名时重新写",
+	"restore_renamed_at":         "恢复时自动改名的时间，和 restore_renamed_from 一起",
 }
 
 // adminRestoredColumns 是照旧回滚到备份里的值的列和理由：账号资料、部门岗位、有效期和状态、个人设置、创建删除记录。
@@ -77,7 +78,7 @@ func prepareAdminRestoreTx(ctx context.Context, tx gdb.TX, tenantId string) (adm
 		fmt.Sprintf(`CREATE TEMP TABLE restore_admin_current ON COMMIT DROP AS SELECT id, deleted_at, %s FROM admin_user WHERE tenant_id = $1`,
 			strings.Join(columns, ", ")),
 		fmt.Sprintf(`UPDATE %s s SET %s FROM pg_temp.restore_admin_current c WHERE c.id = s.id`, stage, strings.Join(assignments, ", ")),
-		fmt.Sprintf(`UPDATE %s s SET must_change_password = true WHERE NOT EXISTS (SELECT 1 FROM pg_temp.restore_admin_current c WHERE c.id = s.id)`, stage),
+		fmt.Sprintf(`UPDATE %s s SET must_change_password = true, password_change_request_id = 0 WHERE NOT EXISTS (SELECT 1 FROM pg_temp.restore_admin_current c WHERE c.id = s.id)`, stage),
 		fmt.Sprintf(`CREATE TEMP TABLE restore_both_admin ON COMMIT DROP AS SELECT s.id FROM %s s JOIN pg_temp.restore_admin_current c ON c.id = s.id`, stage),
 	}
 	for i, statement := range statements {

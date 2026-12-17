@@ -152,8 +152,11 @@ func systemAccountCases() map[string]caseFunc {
 			code, _ := sysResetCodes.Load(strings.ToLower(a.username + "@example.com"))
 			req.body = map[string]any{"tenantId": testTenant, "username": a.username, "code": sysStr(code), "newPassword": sysNewPassword}
 		},
-		"POST /admin/user/edit":           sysEditUserCase,
-		"POST /admin/user/lock":           sysLockUserCase,
+		"POST /admin/user/edit": sysEditUserCase,
+		"POST /admin/user/lock": sysLockUserCase,
+		"POST /admin/user/password-change-request": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"ids": []any{sysTenantAccount(c, "lock").id}, "action": "require"}
+		},
 		"POST /admin/user/reset-password": sysResetPasswordCase,
 		// 修改当前用户密码会让这个账号的其他会话失效，用巡检自己的账号，不用巡检的登录账号。
 		"POST /admin/user/change-password": func(c *caseCtx, req *request) {

@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "Ações",
     "cancel": "Cancelar",
     "confirm": "Confirmar",
     "createdAt": "Criado em",
@@ -333,7 +332,6 @@
     "validateStatus": "Selecione um status",
     "validateTenantId": "Informe o ID do locatário",
     "valueUnlimited": "0 = ilimitado",
-    "resetAdminPassword": "Redefinir senha do administrador",
     "resetAdminPasswordTitle": "Redefinir senha do administrador do locatário",
     "resetAdminPasswordHint": "Uma senha temporária de 16 caracteres será gerada para o usuário selecionado e exibida uma única vez. Todas as sessões do usuário são encerradas imediatamente, o bloqueio de login e a autenticação de dois fatores são removidos, e o usuário precisará alterar a senha no próximo login.",
     "resetAdminPasswordFallback": "Este locatário não tem um administrador de locatário identificável. Todas as contas locais ativadas estão listadas abaixo; escolha uma após verificar.",

@@ -18,11 +18,13 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import { provideTableExport } from '#/components/resizable-table/table-export';
 import TableExportButton from '#/components/resizable-table/table-export-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -89,7 +91,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'errorMessage', title: $t('task-center.alertEvents.error'), width: 220 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: LIST_WIDTH.status },
-  { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 90 },
+  createActionColumn(1),
 ]);
 
 async function loadAllRules() {
@@ -318,27 +320,26 @@ onMounted(async () => {
           </a-tooltip>
           <span v-else>-</span>
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button
-            v-if="record.status === 'failed'"
-            v-access:code="'job-center:alert:manage'"
-            size="small"
-            type="link"
-            @click="retry(record)"
-          >
-            {{ $t('task-center.alertEvents.retry') }}
-          </a-button>
-          <a-button
-            v-if="record.status === 'queued' || record.status === 'sending'"
-            v-access:code="'job-center:alert:manage'"
-            danger
-            size="small"
-            type="link"
-            @click="cancel(record)"
-          >
-            {{ $t('task-center.alertEvents.cancel') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'retry',
+              label: $t('task-center.alertEvents.retry'),
+              access: 'job-center:alert:manage',
+              visible: Boolean(record.status === 'failed'),
+              run: () => retry(record),
+            },
+            {
+              key: 'cancel',
+              label: $t('task-center.alertEvents.cancel'),
+              access: 'job-center:alert:manage',
+              visible: Boolean(record.status === 'queued' || record.status === 'sending'),
+              danger: true,
+              run: () => cancel(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
   </section>

@@ -33,10 +33,12 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { isWebUrl } from '#/utils/web-url';
@@ -200,7 +202,7 @@ const orderColumns = computed(() => [
     title: $t('tenant.common.createdAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 240 },
+  createActionColumn(3, 220),
 ]);
 
 const invoiceColumns = computed(() => [
@@ -228,7 +230,7 @@ const invoiceColumns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 200 },
+  createActionColumn(3),
 ]);
 
 const contractColumns = computed(() => [
@@ -260,7 +262,7 @@ const contractColumns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 250 },
+  createActionColumn(3, 220),
 ]);
 
 const paymentColumns = computed(() => [
@@ -323,7 +325,7 @@ const refundColumns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 100 },
+  createActionColumn(1, 120),
 ]);
 
 function refundStatusHint(refund: CommerceApi.Refund): string {
@@ -782,53 +784,46 @@ useFieldAccess('tenant:order');
                 {{ orderStatusMap[record.status as number]?.text }}
               </a-tag>
             </template>
-            <template v-if="column.key === 'action'">
-              <a-button
-                v-access:code="'tenant:commerce:pay'"
-                v-if="record.status === 1"
-                size="small"
-                type="link"
-                @click="openPay(record)"
-              >
-                {{ $t('tenant.commerce.confirmPayment') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:commerce:order'"
-                v-if="record.status === 1"
-                danger
-                size="small"
-                type="link"
-                @click="handleCloseOrder(record)"
-              >
-                {{ $t('tenant.commerce.closeOrder') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:commerce:invoice'"
-                v-if="record.status === 2"
-                size="small"
-                type="link"
-                @click="openInvoice(record)"
-              >
-                {{ $t('tenant.commerce.applyInvoice') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:commerce:contract'"
-                size="small"
-                type="link"
-                @click="openContract(record)"
-              >
-                {{ $t('tenant.commerce.contract') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:commerce:pay'"
-                v-if="record.status === 2"
-                size="small"
-                type="link"
-                @click="openRefund(record)"
-              >
-                {{ $t('tenant.commerce.refunds') }}
-              </a-button>
-            </template>
+            <TableRowActions
+              v-if="column.key === 'action'"
+              :items="[
+                {
+                  key: 'openPay',
+                  label: $t('tenant.commerce.confirmPayment'),
+                  access: 'tenant:commerce:pay',
+                  visible: Boolean(record.status === 1),
+                  run: () => openPay(record),
+                },
+                {
+                  key: 'handleCloseOrder',
+                  label: $t('tenant.commerce.closeOrder'),
+                  access: 'tenant:commerce:order',
+                  visible: Boolean(record.status === 1),
+                  danger: true,
+                  run: () => handleCloseOrder(record),
+                },
+                {
+                  key: 'openInvoice',
+                  label: $t('tenant.commerce.applyInvoice'),
+                  access: 'tenant:commerce:invoice',
+                  visible: Boolean(record.status === 2),
+                  run: () => openInvoice(record),
+                },
+                {
+                  key: 'openContract',
+                  label: $t('tenant.commerce.contract'),
+                  access: 'tenant:commerce:contract',
+                  run: () => openContract(record),
+                },
+                {
+                  key: 'openRefund',
+                  label: $t('tenant.commerce.refunds'),
+                  access: 'tenant:commerce:pay',
+                  visible: Boolean(record.status === 2),
+                  run: () => openRefund(record),
+                },
+              ]"
+            />
           </template>
         </a-table>
       </a-tab-pane>
@@ -883,17 +878,18 @@ useFieldAccess('tenant:order');
                 </a-tag>
               </a-tooltip>
             </template>
-            <template v-if="column.key === 'action'">
-              <a-button
-                v-access:code="'tenant:commerce:pay'"
-                v-if="record.status === 'pending'"
-                size="small"
-                type="link"
-                @click="retryRefund(record)"
-              >
-                {{ $t('tenant.commerce.retryRefund') }}
-              </a-button>
-            </template>
+            <TableRowActions
+              v-if="column.key === 'action'"
+              :items="[
+                {
+                  key: 'retryRefund',
+                  label: $t('tenant.commerce.retryRefund'),
+                  access: 'tenant:commerce:pay',
+                  visible: Boolean(record.status === 'pending'),
+                  run: () => retryRefund(record),
+                },
+              ]"
+            />
           </template>
         </a-table>
       </a-tab-pane>
@@ -918,35 +914,32 @@ useFieldAccess('tenant:order');
                 {{ invoiceStatusMap[record.status as string]?.text || record.status }}
               </a-tag>
             </template>
-            <template v-if="column.key === 'action'">
-              <a-button
-                v-access:code="'tenant:commerce:invoice'"
-                v-if="record.status === 'applied'"
-                size="small"
-                type="link"
-                @click="openInvoiceStatus(record, 'issued')"
-              >
-                {{ $t('tenant.commerce.issue') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:commerce:invoice'"
-                v-if="record.status === 'applied'"
-                size="small"
-                type="link"
-                @click="openInvoiceStatus(record, 'rejected')"
-              >
-                {{ $t('tenant.commerce.reject') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:commerce:invoice'"
-                v-if="record.status === 'issued'"
-                size="small"
-                type="link"
-                @click="openInvoiceStatus(record, 'voided')"
-              >
-                {{ $t('tenant.commerce.void') }}
-              </a-button>
-            </template>
+            <TableRowActions
+              v-if="column.key === 'action'"
+              :items="[
+                {
+                  key: 'issue',
+                  label: $t('tenant.commerce.issue'),
+                  access: 'tenant:commerce:invoice',
+                  visible: Boolean(record.status === 'applied'),
+                  run: () => openInvoiceStatus(record, 'issued'),
+                },
+                {
+                  key: 'reject',
+                  label: $t('tenant.commerce.reject'),
+                  access: 'tenant:commerce:invoice',
+                  visible: Boolean(record.status === 'applied'),
+                  run: () => openInvoiceStatus(record, 'rejected'),
+                },
+                {
+                  key: 'void',
+                  label: $t('tenant.commerce.void'),
+                  access: 'tenant:commerce:invoice',
+                  visible: Boolean(record.status === 'issued'),
+                  run: () => openInvoiceStatus(record, 'voided'),
+                },
+              ]"
+            />
           </template>
         </a-table>
       </a-tab-pane>
@@ -979,53 +972,46 @@ useFieldAccess('tenant:order');
                 {{ contractStatusMap[record.status as string]?.text || record.status }}
               </a-tag>
             </template>
-            <template v-if="column.key === 'action'">
-              <a-button
-                v-access:code="'tenant:commerce:contract'"
-                v-if="record.status === 'draft' || record.status === 'rejected'"
-                size="small"
-                type="link"
-                @click="updateContractStatus(record, 'reviewing')"
-              >
-                {{ $t('tenant.commerce.review') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:commerce:contract'"
-                v-if="record.status === 'reviewing'"
-                size="small"
-                type="link"
-                @click="updateContractStatus(record, 'approved')"
-              >
-                {{ $t('tenant.commerce.approve') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:commerce:contract'"
-                v-if="record.status === 'reviewing'"
-                size="small"
-                type="link"
-                @click="updateContractStatus(record, 'rejected')"
-              >
-                {{ $t('tenant.commerce.reject') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:commerce:contract'"
-                v-if="record.status === 'approved'"
-                size="small"
-                type="link"
-                @click="updateContractStatus(record, 'signed')"
-              >
-                {{ $t('tenant.commerce.markSigned') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:commerce:contract'"
-                v-if="record.status === 'approved' || record.status === 'signed'"
-                size="small"
-                type="link"
-                @click="updateContractStatus(record, 'archived')"
-              >
-                {{ $t('tenant.commerce.archive') }}
-              </a-button>
-            </template>
+            <TableRowActions
+              v-if="column.key === 'action'"
+              :items="[
+                {
+                  key: 'review',
+                  label: $t('tenant.commerce.review'),
+                  access: 'tenant:commerce:contract',
+                  visible: Boolean(record.status === 'draft' || record.status === 'rejected'),
+                  run: () => updateContractStatus(record, 'reviewing'),
+                },
+                {
+                  key: 'approve',
+                  label: $t('tenant.commerce.approve'),
+                  access: 'tenant:commerce:contract',
+                  visible: Boolean(record.status === 'reviewing'),
+                  run: () => updateContractStatus(record, 'approved'),
+                },
+                {
+                  key: 'reject',
+                  label: $t('tenant.commerce.reject'),
+                  access: 'tenant:commerce:contract',
+                  visible: Boolean(record.status === 'reviewing'),
+                  run: () => updateContractStatus(record, 'rejected'),
+                },
+                {
+                  key: 'sign',
+                  label: $t('tenant.commerce.markSigned'),
+                  access: 'tenant:commerce:contract',
+                  visible: Boolean(record.status === 'approved'),
+                  run: () => updateContractStatus(record, 'signed'),
+                },
+                {
+                  key: 'archive',
+                  label: $t('tenant.commerce.archive'),
+                  access: 'tenant:commerce:contract',
+                  visible: Boolean(record.status === 'approved' || record.status === 'signed'),
+                  run: () => updateContractStatus(record, 'archived'),
+                },
+              ]"
+            />
           </template>
         </a-table>
       </a-tab-pane>

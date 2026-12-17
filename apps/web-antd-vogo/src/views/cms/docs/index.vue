@@ -26,6 +26,7 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
@@ -33,6 +34,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -102,7 +104,7 @@ const categoryColumns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 160 },
+  createActionColumn(2),
 ]);
 const documentColumns = computed(() => [
   {
@@ -128,7 +130,7 @@ const documentColumns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 260 },
+  createActionColumn(3),
 ]);
 const {
   clearSelection: clearCategoryBatchSelection,
@@ -369,27 +371,24 @@ useFieldAccess('cms:doc');
                   :request="(checked: boolean) => changeCategoryStatus(record, checked)"
                 />
               </template>
-              <template v-else-if="column.key === 'action'">
-                <a-space>
-                  <a-button
-                    v-access:code="'cms:doc:edit'"
-                    size="small"
-                    type="link"
-                    @click="editCategory(record)"
-                  >
-                    {{ $t('operations.common.edit') }}
-                  </a-button>
-                  <a-button
-                    v-access:code="'cms:doc:delete'"
-                    danger
-                    size="small"
-                    type="link"
-                    @click="removeCategory(record)"
-                  >
-                    {{ $t('operations.common.delete') }}
-                  </a-button>
-                </a-space>
-              </template>
+              <TableRowActions
+                v-else-if="column.key === 'action'"
+                :items="[
+                  {
+                    key: 'editCategory',
+                    label: $t('operations.common.edit'),
+                    access: 'cms:doc:edit',
+                    run: () => editCategory(record),
+                  },
+                  {
+                    key: 'removeCategory',
+                    label: $t('operations.common.delete'),
+                    access: 'cms:doc:delete',
+                    danger: true,
+                    run: () => removeCategory(record),
+                  },
+                ]"
+              />
             </template>
           </a-table>
         </aside>
@@ -478,7 +477,7 @@ useFieldAccess('cms:doc');
                 </a-tag>
               </template>
               <template v-else-if="column.key === 'action'">
-                <a-space wrap>
+                <TableRowActions>
                   <a-button
                     v-if="record.status !== 1 || canPublish"
                     v-access:code="'cms:doc:edit'"
@@ -524,7 +523,7 @@ useFieldAccess('cms:doc');
                   >
                     {{ $t('operations.common.delete') }}
                   </a-button>
-                </a-space>
+                </TableRowActions>
               </template>
             </template>
           </a-table>

@@ -41,7 +41,7 @@ describe('saas mutation button permissions', () => {
       const source = readView(item.view);
 
       for (const code of item.codes) {
-        expect(source).toContain(`v-access:code="'${code}'"`);
+        expect(source).toMatch(new RegExp(`(?:v-access:code="|\\baccess:\\s*)'${code}'`));
       }
     });
   }

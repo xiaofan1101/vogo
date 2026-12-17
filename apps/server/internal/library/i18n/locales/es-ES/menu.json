@@ -379,6 +379,7 @@
   "menu.seed.UserList": "Ver usuarios",
   "menu.seed.UserLock": "Bloquear cuenta",
   "menu.seed.UserManagement": "Usuarios",
+  "menu.seed.UserForcePasswordChange": "Exigir cambio de contraseña",
   "menu.seed.UserResetMfa": "Restablecer la autenticación de dos factores",
   "menu.seed.UserResetPwd": "Restablecer contraseña",
   "menu.seed.UserUnlock": "Desbloquear cuenta",

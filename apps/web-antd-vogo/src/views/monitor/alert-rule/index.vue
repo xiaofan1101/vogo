@@ -23,11 +23,13 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableCellTags from '#/components/table-cell-tags.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -95,7 +97,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 300 },
+  createActionColumn(3, 190),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -387,7 +389,7 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
             />
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-space wrap>
+            <TableRowActions>
               <a-button
                 v-access:code="'monitor:alert-rule:manage'"
                 size="small"
@@ -421,7 +423,7 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
               >
                 {{ $t('operations.common.delete') }}
               </a-button>
-            </a-space>
+            </TableRowActions>
           </template>
         </template>
       </a-table>

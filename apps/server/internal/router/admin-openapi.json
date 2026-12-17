@@ -17826,6 +17826,10 @@
             },
             "type": "array"
           },
+          "sessionPasswordChangeRequested": {
+            "description": "本次登录受管理员的改密要求限制，需先修改密码；要求是在本次登录之后才设的不算",
+            "type": "boolean"
+          },
           "tenantId": {
             "type": "string"
           },
@@ -22858,6 +22862,10 @@
             "description": "是否已开启二次验证",
             "type": "boolean"
           },
+          "passwordChangeRequested": {
+            "description": "是否已设置下次登录强制改密",
+            "type": "boolean"
+          },
           "phone": {
             "type": "string"
           },
@@ -23176,6 +23184,35 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "admin.system.UserPasswordChangeRequestReq": {
+        "properties": {
+          "action": {
+            "description": "require 要求下次登录修改密码，cancel 只取消手动要求",
+            "enum": [
+              "require",
+              "cancel"
+            ],
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "action",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.system.UserPasswordChangeRequestRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.system.UserPreferencesReq": {
@@ -73853,6 +73890,97 @@
         "x-permission": "exempt",
         "x-request-type": "NotificationPreferencesUpdateReq",
         "x-response-type": "NotificationPreferencesUpdateRes"
+      }
+    },
+    "/api/v1/admin/user/password-change-request": {
+      "post": {
+        "operationId": "UserPasswordChangeRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.UserPasswordChangeRequestReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserPasswordChangeRequestRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "设置或取消下次登录强制改密",
+        "tags": [
+          "用户管理"
+        ],
+        "x-permission": "system:user:forcePasswordChange",
+        "x-request-type": "UserPasswordChangeRequestReq",
+        "x-response-type": "UserPasswordChangeRequestRes"
       }
     },
     "/api/v1/admin/user/preferences": {

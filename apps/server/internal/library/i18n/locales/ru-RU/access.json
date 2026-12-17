@@ -3,6 +3,7 @@
   "access.audit_unavailable": "Служба аудита временно недоступна. Повторите попытку позже.",
   "access.auth_origin_untrusted": "Источник запроса на вход не является доверенным.",
   "access.forbidden": "У вас нет разрешения на это действие.",
+  "access.password_change_requested": "Администратор требует сменить пароль перед продолжением.",
   "access.initial_password_change_required": "Сначала смените начальный пароль.",
   "access.ip_blocked": "Доступ с вашего IP-адреса заблокирован.",
   "access.mfa_setup_required": "Сначала включите двухфакторную аутентификацию.",

@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "작업",
     "operationSucceeded": "작업이 완료되었습니다",
     "status": "상태",
     "unavailable": "사용할 수 없음"

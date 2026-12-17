@@ -128,6 +128,7 @@ let messageSuccess: MockInstance<typeof message.success>;
 let messageWarning: MockInstance<typeof message.warning>;
 beforeEach(() => {
   api.access.clear();
+  api.access.add('job-center:job:trigger');
   api.access.add('open-api:token:list');
   api.environments.mockResolvedValue({
     items: [

@@ -6,7 +6,9 @@ import { computed, ref } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { removeEncryptionHistoryApi } from '#/api/server-center/encryption';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { formatTime, historyRemaining, masterKeySummary, providerLabel, t } from '../options';
@@ -31,16 +33,7 @@ const columns = computed(() => [
   { dataIndex: 'addedAt', key: 'addedAt', title: t('addedAt'), width: LIST_WIDTH.dateTime },
   { dataIndex: 'retiredAt', key: 'retiredAt', title: t('retiredAt'), width: LIST_WIDTH.dateTime },
   { key: 'remaining', title: t('remaining'), width: 160 },
-  ...(props.canManage
-    ? [
-        {
-          fixed: 'right' as const,
-          key: 'action',
-          title: $t('operations.common.actions'),
-          width: 90,
-        },
-      ]
-    : []),
+  ...(props.canManage ? [createActionColumn(1)] : []),
 ]);
 
 /** 每把历史主密钥「还剩多少密文」一栏显示的文字：主文字和补充说明（统计不完整、统计早于换下时间）。 */
@@ -121,16 +114,17 @@ function remove(key: EncryptionApi.MasterKey) {
             </div>
           </div>
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button
-            danger
-            size="small"
-            type="link"
-            @click="remove(record as EncryptionApi.MasterKey)"
-          >
-            {{ $t('operations.common.delete') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'remove',
+              label: $t('operations.common.delete'),
+              danger: true,
+              run: () => remove(record as EncryptionApi.MasterKey),
+            },
+          ]"
+        />
       </template>
     </a-table>
     <VerifyDialog ref="verifyDialog" />

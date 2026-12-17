@@ -1,7 +1,6 @@
 {
   "title": "Agent センター",
   "common": {
-    "actions": "操作",
     "agentType": "Agent 種別",
     "allEnvironments": "すべての実行環境",
     "copied": "コピーしました",

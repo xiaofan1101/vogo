@@ -11,7 +11,6 @@
   "attempts": "Nombre d'envois",
   "error": "Détail du résultat",
   "status": "Statut",
-  "actions": "Actions",
   "searchDeliveries": "Rechercher par titre ou utilisateur destinataire",
   "searchInbox": "Rechercher par titre ou contenu de la notification",
   "keyword": "Mot-clé",

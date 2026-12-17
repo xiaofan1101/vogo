@@ -379,6 +379,7 @@
   "menu.seed.UserList": "檢視使用者",
   "menu.seed.UserLock": "鎖定帳號",
   "menu.seed.UserManagement": "使用者管理",
+  "menu.seed.UserForcePasswordChange": "強制改密",
   "menu.seed.UserResetMfa": "重設兩步驟驗證",
   "menu.seed.UserResetPwd": "重設密碼",
   "menu.seed.UserUnlock": "解除帳號鎖定",

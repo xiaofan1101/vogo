@@ -28,10 +28,12 @@ import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -116,7 +118,7 @@ const apiColumns = computed(() => [
   { title: t('service'), key: 'service', width: 140 },
   { title: t('accessMode'), key: 'authMode', width: 130 },
   { title: t('status'), key: 'status', width: 120 },
-  { title: t('actions'), key: 'action', fixed: 'right' as const, width: 200 },
+  createActionColumn(3),
 ]);
 const tokenColumns = computed(() => [
   {
@@ -131,7 +133,7 @@ const tokenColumns = computed(() => [
   { title: t('expiresAt'), key: 'expiresAt', width: LIST_WIDTH.dateTime },
   { title: t('lastUsedAt'), key: 'lastUsedAt', width: LIST_WIDTH.dateTime },
   { title: t('status'), key: 'status', width: LIST_WIDTH.status },
-  { title: t('actions'), key: 'action', fixed: 'right' as const, width: 195 },
+  createActionColumn(3),
 ]);
 const columns = computed(() => (mode.value === 'apis' ? apiColumns.value : tokenColumns.value));
 // 接口行的行键是接口编码，提交时取已注册记录的 ID；未注册的接口不能勾选。
@@ -427,30 +429,38 @@ onMounted(load);
         <template v-else-if="column.key === 'lastUsedAt'">
           {{ formatDateTime(record.lastUsedAt) || '—' }}
         </template>
-        <template v-else-if="column.key === 'action'">
-          <div class="api-row-actions">
-            <a-button v-if="mode === 'apis'" type="link" size="small" @click="detail = record">
-              {{ t('details') }} </a-button
-            ><a-button v-if="canManage" type="link" size="small" @click="edit(record)">
-              {{ t(mode === 'apis' && !record.registered ? 'register' : 'edit') }} </a-button
-            ><a-button
-              v-if="canManage && mode === 'tokens'"
-              type="link"
-              size="small"
-              @click="rotate(record)"
-            >
-              {{ t('rotate') }} </a-button
-            ><a-button
-              v-if="canManage && (mode !== 'apis' || record.registered)"
-              type="link"
-              danger
-              size="small"
-              @click="remove(record)"
-            >
-              {{ t(mode === 'apis' ? 'unregister' : 'delete') }}
-            </a-button>
-          </div>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'detail',
+              label: t('details'),
+              visible: Boolean(mode === 'apis'),
+              run: () => {
+                detail = record;
+              },
+            },
+            {
+              key: 'edit',
+              label: t(mode === 'apis' && !record.registered ? 'register' : 'edit'),
+              visible: Boolean(canManage),
+              run: () => edit(record),
+            },
+            {
+              key: 'rotate',
+              label: t('rotate'),
+              visible: Boolean(canManage && mode === 'tokens'),
+              run: () => rotate(record),
+            },
+            {
+              key: 'remove',
+              label: t(mode === 'apis' ? 'unregister' : 'delete'),
+              visible: Boolean(canManage && (mode !== 'apis' || record.registered)),
+              danger: true,
+              run: () => remove(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
     <FormDrawer
@@ -635,11 +645,11 @@ onMounted(load);
   </BusinessDataView>
 </template>
 <style scoped>
-.api-row-actions,
 .api-drawer-footer {
   display: flex;
   gap: 8px;
   align-items: center;
+  justify-content: flex-end;
 }
 
 .api-subtext {
@@ -647,14 +657,6 @@ onMounted(load);
   margin-top: 5px;
   font-size: 12px;
   color: hsl(var(--muted-foreground));
-}
-
-.api-row-actions {
-  gap: 0;
-}
-
-.api-drawer-footer {
-  justify-content: flex-end;
 }
 
 .api-form-alert {

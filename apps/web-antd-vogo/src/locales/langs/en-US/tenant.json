@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "Actions",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "createdAt": "Created At",
@@ -333,7 +332,6 @@
     "validateStatus": "Select a status",
     "validateTenantId": "Enter a tenant ID",
     "valueUnlimited": "0 = unlimited",
-    "resetAdminPassword": "Reset admin password",
     "resetAdminPasswordTitle": "Reset tenant admin password",
     "resetAdminPasswordHint": "A 16-character temporary password will be generated for the selected user and shown once. All of the user's sessions end immediately, the sign-in lock and any two-factor verification are cleared, and the user must change the password at the next sign-in.",
     "resetAdminPasswordFallback": "This tenant has no recognizable tenant administrator. All enabled local accounts are listed below; choose one after checking.",

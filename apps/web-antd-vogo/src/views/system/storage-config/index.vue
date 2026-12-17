@@ -18,8 +18,10 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import DictTag from '#/components/dict-tag.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { formatFileSize } from '#/utils/format-file-size';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { validateEditorForm } from '#/utils/validate-editor-form';
@@ -54,7 +56,7 @@ const columns = computed(() => [
   { align: 'right' as const, key: 'fileCount', title: $t('system.texts.fileCount'), width: 130 },
   { align: 'right' as const, key: 'totalSize', title: $t('listColumns.totalSize'), width: 140 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 360 },
+  createActionColumn('more', 220),
 ]);
 
 const isLocal = computed(() => form.value.driver === 'local');
@@ -273,58 +275,51 @@ onMounted(loadData);
         <template v-if="column.dataIndex === 'status'">
           <DictTag type="sys_common_status" :value="record.status" />
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button
-            v-access:code="'system:storage-config:test'"
-            :loading="testingId === record.id"
-            size="small"
-            type="link"
-            @click="handleTest(record as StorageConfigApi.Item)"
-          >
-            {{ $t('system.texts.testConnectivity') }}
-          </a-button>
-          <a-button
-            v-if="!record.isDefault && record.status === 1"
-            v-access:code="'system:storage-config:edit'"
-            size="small"
-            type="link"
-            @click="handleSetDefault(record as StorageConfigApi.Item)"
-          >
-            {{ $t('system.texts.setAsDefault') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:storage-config:edit'"
-            size="small"
-            type="link"
-            @click="openEdit(record as StorageConfigApi.Item)"
-          >
-            {{ $t('system.texts.edit') }}
-          </a-button>
-          <a-button
-            v-if="
-              canMigrateFrom(
-                record as StorageConfigApi.Item,
-                fileCount(record as StorageConfigApi.Item),
-              )
-            "
-            v-access:code="'system:storage-config:migrate'"
-            size="small"
-            type="link"
-            @click="openMigrate(record as StorageConfigApi.Item)"
-          >
-            {{ $t('system.texts.migrateFiles') }}
-          </a-button>
-          <a-button
-            v-if="!record.isDefault && !record.inUse"
-            v-access:code="'system:storage-config:delete'"
-            danger
-            size="small"
-            type="link"
-            @click="handleDelete(record as StorageConfigApi.Item)"
-          >
-            {{ $t('system.texts.delete') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'openEdit',
+              label: $t('system.texts.edit'),
+              access: 'system:storage-config:edit',
+              run: () => openEdit(record as StorageConfigApi.Item),
+            },
+            {
+              key: 'handleTest',
+              label: $t('system.texts.testConnectivity'),
+              access: 'system:storage-config:test',
+              loading: testingId === record.id,
+              run: () => handleTest(record as StorageConfigApi.Item),
+            },
+            {
+              key: 'handleSetDefault',
+              label: $t('system.texts.setAsDefault'),
+              access: 'system:storage-config:edit',
+              visible: Boolean(!record.isDefault && record.status === 1),
+              run: () => handleSetDefault(record as StorageConfigApi.Item),
+            },
+            {
+              key: 'openMigrate',
+              label: $t('system.texts.migrateFiles'),
+              access: 'system:storage-config:migrate',
+              visible: Boolean(
+                canMigrateFrom(
+                  record as StorageConfigApi.Item,
+                  fileCount(record as StorageConfigApi.Item),
+                ),
+              ),
+              run: () => openMigrate(record as StorageConfigApi.Item),
+            },
+            {
+              key: 'handleDelete',
+              label: $t('system.texts.delete'),
+              access: 'system:storage-config:delete',
+              visible: Boolean(!record.isDefault && !record.inUse),
+              danger: true,
+              run: () => handleDelete(record as StorageConfigApi.Item),
+            },
+          ]"
+        />
       </template>
     </a-table>
     <StorageMigrations ref="migrationsRef" :configs="items" @finished="loadData" />

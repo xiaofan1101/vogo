@@ -379,6 +379,7 @@
   "menu.seed.UserList": "عرض المستخدمين",
   "menu.seed.UserLock": "قفل الحساب",
   "menu.seed.UserManagement": "إدارة المستخدمين",
+  "menu.seed.UserForcePasswordChange": "فرض تغيير كلمة المرور",
   "menu.seed.UserResetMfa": "إعادة تعيين المصادقة الثنائية",
   "menu.seed.UserResetPwd": "إعادة تعيين كلمة المرور",
   "menu.seed.UserUnlock": "إلغاء قفل الحساب",

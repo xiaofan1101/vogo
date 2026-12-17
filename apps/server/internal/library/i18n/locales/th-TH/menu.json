@@ -379,6 +379,7 @@
   "menu.seed.UserList": "ดูผู้ใช้",
   "menu.seed.UserLock": "ล็อกบัญชี",
   "menu.seed.UserManagement": "การจัดการผู้ใช้",
+  "menu.seed.UserForcePasswordChange": "บังคับเปลี่ยนรหัสผ่าน",
   "menu.seed.UserResetMfa": "รีเซ็ตการยืนยันตัวตนสองขั้นตอน",
   "menu.seed.UserResetPwd": "รีเซ็ตรหัสผ่าน",
   "menu.seed.UserUnlock": "ปลดล็อกบัญชี",

@@ -10,7 +10,6 @@
   "service": "Service",
   "accessMode": "Mode d'autorisation",
   "status": "Statut",
-  "actions": "Actions",
   "remark": "Remarques",
   "tokenName": "Nom du jeton",
   "tokenId": "Identifiant du jeton",

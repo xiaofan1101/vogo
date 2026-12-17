@@ -26,7 +26,7 @@ import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableExportScope from '#/components/table-export-scope.vue';
-import TableRowMore from '#/components/table-row-more.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
@@ -35,6 +35,7 @@ import {
   useTableExportSelection,
 } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -132,7 +133,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 225 },
+  createActionColumn('more'),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -459,17 +460,22 @@ function moreActions(record: MemberApi.NoticeItem) {
               }}
             </a-tag>
           </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space wrap>
-              <a-button size="small" type="link" @click="showPreview(record)">
-                {{ $t('operations.common.preview') }}
-              </a-button>
-              <a-button size="small" type="link" @click="showRecipients(record)">
-                {{ $t('operations.member.recipients') }}
-              </a-button>
-              <TableRowMore :items="moreActions(record as MemberApi.NoticeItem)" />
-            </a-space>
-          </template>
+          <TableRowActions
+            v-else-if="column.key === 'action'"
+            :items="[
+              {
+                key: 'showPreview',
+                label: $t('operations.common.preview'),
+                run: () => showPreview(record),
+              },
+              {
+                key: 'showRecipients',
+                label: $t('operations.member.recipients'),
+                run: () => showRecipients(record),
+              },
+              ...moreActions(record as MemberApi.NoticeItem),
+            ]"
+          />
         </template>
       </a-table>
 

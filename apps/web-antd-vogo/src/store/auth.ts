@@ -30,7 +30,7 @@ export const useAuthStore = defineStore('auth', () => {
   const router = useRouter();
 
   const loginLoading = ref(false);
-  // 刚登录时输入的密码，只放在内存里：首次登录要修改初始密码时用作「当前密码」，不用再输一遍。
+  // 刚登录时输入的密码，只放在内存里：登录后必须先改密时用作「当前密码」，不用再输一遍。
   // 不需要做账号安全设置、设置完成或退出登录时清掉。
   let pendingPassword = '';
 
@@ -79,7 +79,7 @@ export const useAuthStore = defineStore('auth', () => {
         const mfaSetupRequired = loginResult.mfaSetupRequired || userInfo?.mfaSetupRequired;
 
         if (mustChangePassword || mfaSetupRequired) {
-          // 首次登录改密、密码过期、被要求绑定二次验证：留在登录页的布局里完成，再进入后台。
+          // 需要改密或绑定二次验证：留在登录页的布局里完成，再进入后台。
           accessStore.setLoginExpired(false);
           await router.push(ACCOUNT_SETUP_PATH);
         } else {
@@ -123,7 +123,7 @@ export const useAuthStore = defineStore('auth', () => {
     );
   }
 
-  /** 取出登录时输入的密码（只能取一次），首次登录修改初始密码时用作「当前密码」；没有时返回空串。 */
+  /** 取出登录时输入的密码（只能取一次），登录后必须先改密时用作「当前密码」；没有时返回空串。 */
   function takePendingPassword(): string {
     const password = pendingPassword;
     pendingPassword = '';

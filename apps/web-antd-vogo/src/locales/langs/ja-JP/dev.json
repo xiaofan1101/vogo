@@ -27,7 +27,6 @@
     "menuOrder": "メニューの並び順",
     "menuConfiguration": "メニュー設定",
     "menuIcon": "メニューアイコン",
-    "actions": "操作",
     "viewAndContinueConfiguringPreviousGenerationRecords": "過去の生成記録を表示して設定を続行",
     "search": "検索",
     "queryOperator": "検索方法",

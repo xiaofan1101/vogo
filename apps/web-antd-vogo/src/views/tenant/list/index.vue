@@ -23,11 +23,13 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -110,7 +112,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 360 },
+  createActionColumn('business'),
 ]);
 
 /**
@@ -357,6 +359,68 @@ function handleDataViewChange() {
 }
 
 useFieldAccess('tenant');
+
+function rowActions(record: TenantApi.Item) {
+  return [
+    { key: 'handleDetail', label: $t('tenant.list.detail'), run: () => handleDetail(record) },
+    {
+      key: 'handleEdit',
+      label: $t('tenant.common.edit'),
+      access: 'tenant:edit',
+      run: () => handleEdit(record),
+    },
+    {
+      key: 'handleRenew',
+      label: $t('tenant.list.renew'),
+      access: 'tenant:renew',
+      run: () => handleRenew(record),
+    },
+    {
+      key: 'handleToggleStatus',
+      label: record.status === 1 ? $t('tenant.common.disabled') : $t('tenant.common.enabled'),
+      access: 'tenant:status',
+      danger: record.status === 1,
+      run: () => handleToggleStatus(record),
+    },
+    {
+      key: 'handleToggleMaintenance',
+      label: record.maintenance ? $t('tenant.maintenance.leave') : $t('tenant.maintenance.enter'),
+      access: 'tenant:status',
+      visible: Boolean(record.id !== 'default'),
+      disabled: !canToggleMaintenance(record),
+      testId: 'tenant-maintenance-toggle',
+      title: canToggleMaintenance(record) ? '' : $t('tenant.deletion.taskRunningHint'),
+      run: () => handleToggleMaintenance(record),
+    },
+    {
+      key: 'handleResetAdminPassword',
+      label: $t('system.texts.resetPassword'),
+      access: 'tenant:admin-password:reset',
+      visible: Boolean(record.id !== 'default'),
+      title: $t('tenant.list.resetAdminPasswordTitle'),
+      run: () => handleResetAdminPassword(record),
+    },
+    {
+      key: 'handleArchive',
+      label: $t('tenant.deletion.archive'),
+      access: 'tenant:delete',
+      visible: Boolean(record.maintenance && canArchive(record)),
+      testId: 'tenant-archive',
+      run: () => handleArchive(record),
+    },
+    {
+      key: 'handleDelete',
+      label: $t('tenant.deletion.action'),
+      access: 'tenant:delete',
+      visible: Boolean(record.maintenance),
+      danger: true,
+      disabled: Boolean(deleteBlockedReason(record)),
+      testId: 'tenant-delete',
+      title: deleteBlockedReason(record),
+      run: () => handleDelete(record),
+    },
+  ];
+}
 </script>
 
 <template>
@@ -566,91 +630,11 @@ useFieldAccess('tenant');
         </template>
 
         <!-- Actions -->
-        <div v-if="column.key === 'action'" class="tenant-row-actions">
-          <a-button size="small" type="link" @click="handleDetail(record)">
-            {{ $t('tenant.list.detail') }}
-          </a-button>
-          <a-button
-            v-access:code="'tenant:edit'"
-            size="small"
-            type="link"
-            @click="handleEdit(record)"
-          >
-            {{ $t('tenant.common.edit') }}
-          </a-button>
-          <a-button
-            v-access:code="'tenant:renew'"
-            size="small"
-            type="link"
-            @click="handleRenew(record)"
-          >
-            {{ $t('tenant.list.renew') }}
-          </a-button>
-          <a-button
-            v-access:code="'tenant:status'"
-            :danger="record.status === 1"
-            size="small"
-            type="link"
-            @click="handleToggleStatus(record)"
-          >
-            {{ record.status === 1 ? $t('tenant.common.disabled') : $t('tenant.common.enabled') }}
-          </a-button>
-          <a-tooltip
-            v-if="record.id !== 'default'"
-            :title="
-              canToggleMaintenance(record as TenantApi.Item)
-                ? ''
-                : $t('tenant.deletion.taskRunningHint')
-            "
-          >
-            <a-button
-              v-access:code="'tenant:status'"
-              :disabled="!canToggleMaintenance(record as TenantApi.Item)"
-              data-test="tenant-maintenance-toggle"
-              size="small"
-              type="link"
-              @click="handleToggleMaintenance(record as TenantApi.Item)"
-            >
-              {{
-                record.maintenance ? $t('tenant.maintenance.leave') : $t('tenant.maintenance.enter')
-              }}
-            </a-button>
-          </a-tooltip>
-          <template v-if="record.maintenance">
-            <a-button
-              v-if="canArchive(record as TenantApi.Item)"
-              v-access:code="'tenant:delete'"
-              data-test="tenant-archive"
-              size="small"
-              type="link"
-              @click="handleArchive(record as TenantApi.Item)"
-            >
-              {{ $t('tenant.deletion.archive') }}
-            </a-button>
-            <a-tooltip :title="deleteBlockedReason(record as TenantApi.Item)">
-              <a-button
-                v-access:code="'tenant:delete'"
-                :disabled="Boolean(deleteBlockedReason(record as TenantApi.Item))"
-                danger
-                data-test="tenant-delete"
-                size="small"
-                type="link"
-                @click="handleDelete(record as TenantApi.Item)"
-              >
-                {{ $t('tenant.deletion.action') }}
-              </a-button>
-            </a-tooltip>
-          </template>
-          <a-button
-            v-if="record.id !== 'default'"
-            v-access:code="'tenant:admin-password:reset'"
-            size="small"
-            type="link"
-            @click="handleResetAdminPassword(record)"
-          >
-            {{ $t('tenant.list.resetAdminPassword') }}
-          </a-button>
-        </div>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :primary-count="3"
+          :items="rowActions(record as TenantApi.Item)"
+        />
       </template>
     </a-table>
 
@@ -671,10 +655,3 @@ useFieldAccess('tenant');
     <TenantRenew v-model:open="renewOpen" :tenant="renewTenant" @success="refresh" />
   </BusinessDataView>
 </template>
-
-<style scoped>
-/* 普通租户的六个常用操作排在一行，维护期间增加的操作按可用空间换行。 */
-.tenant-row-actions :deep(.ant-btn-link) {
-  padding-inline: 4px;
-}
-</style>

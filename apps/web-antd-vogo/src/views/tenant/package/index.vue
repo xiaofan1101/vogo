@@ -17,13 +17,14 @@ import DictSelect from '#/components/dict-select.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
-import TableRowMore from '#/components/table-row-more.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -92,7 +93,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 150 },
+  createActionColumn(3),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -347,17 +348,18 @@ function moreActions(record: TenantPackageApi.Item) {
             :request="(checked: boolean) => handleStatusChange(record, checked)"
           />
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button
-            v-access:code="'tenant:package:edit'"
-            size="small"
-            type="link"
-            @click="handleEdit(record)"
-          >
-            {{ $t('tenant.common.edit') }}
-          </a-button>
-          <TableRowMore :items="moreActions(record as TenantPackageApi.Item)" />
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleEdit',
+              label: $t('tenant.common.edit'),
+              access: 'tenant:package:edit',
+              run: () => handleEdit(record),
+            },
+            ...moreActions(record as TenantPackageApi.Item),
+          ]"
+        />
       </template>
     </a-table>
 

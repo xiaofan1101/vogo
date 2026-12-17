@@ -38,7 +38,6 @@
     "menuType": "Tipo di menu",
     "menuName": "Nome del menu",
     "menuPermissions": "Autorizzazioni sui menu",
-    "actions": "Azioni",
     "operationSuccessful": "Operazione riuscita",
     "operationModule": "Modulo dell'operazione",
     "operationTarget": "Oggetto dell'operazione",
@@ -642,7 +641,6 @@
     "orderStatusClosed": "Chiuso",
     "createdAt": "Data di creazione",
     "paidAt": "Data di pagamento",
-    "actions": "Azioni",
     "allStatus": "Tutti gli stati"
   },
   "dataExport": {
@@ -673,6 +671,17 @@
     }
   },
   "user": {
+    "passwordChange": {
+      "require": "Richiedi cambio password",
+      "cancel": "Revoca richiesta",
+      "batch": "Richiedi cambio per la selezione",
+      "requireHint": "Gli utenti dovranno cambiare la password al prossimo accesso. Password correnti e sessioni attive restano valide.",
+      "cancelHint": "Viene revocata solo la richiesta dell’amministratore. Restano le regole sulle password iniziali e scadute.",
+      "self": "Non puoi imporre o revocare questa richiesta per il tuo account.",
+      "selfReset": "Impossibile reimpostare la propria password. Usare invece «Cambia password».",
+      "protected": "Solo i super amministratori della piattaforma possono gestire gli account di super amministratore.",
+      "limit": "Una singola operazione in blocco supporta al massimo 100 elementi."
+    },
     "restoreRename": {
       "tag": "Rinominato al ripristino",
       "tooltip": "Nome utente originale: {from}. Era in conflitto con un altro amministratore durante il ripristino di un backup il {at} ed è stato rinominato automaticamente.",

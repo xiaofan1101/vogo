@@ -40,6 +40,7 @@
   "valid_until": "失效时间",
   "locked_until": "锁定截止时间",
   "must_change_password": "下次登录修改密码",
+  "password_change_requested": "强制改密",
   "mfa_enabled": "已开启二次验证",
   "restore_renamed": "恢复时自动改名",
   "restore_renamed_from": "恢复时自动改名前的账号名",

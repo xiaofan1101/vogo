@@ -1,7 +1,6 @@
 {
   "common": {
     "account": "บัญชี",
-    "actions": "การดำเนินการ",
     "createdAt": "เวลาที่สร้าง",
     "delete": "ลบ",
     "edit": "แก้ไข",

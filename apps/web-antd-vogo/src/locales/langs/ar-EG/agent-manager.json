@@ -1,7 +1,6 @@
 {
   "title": "مركز Agent",
   "common": {
-    "actions": "الإجراءات",
     "agentType": "نوع Agent",
     "allEnvironments": "جميع بيئات التشغيل",
     "copied": "تم النسخ",

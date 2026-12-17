@@ -3,7 +3,6 @@
   "deleted": "삭제됨",
   "deletedBy": "삭제자",
   "deletedAt": "삭제 시간",
-  "actions": "작업",
   "search": "업무 이름 또는 코드 검색",
   "restore": "복원",
   "purge": "영구 삭제",

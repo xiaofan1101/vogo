@@ -1,7 +1,6 @@
 {
   "common": {
     "account": "帳號",
-    "actions": "操作",
     "createdAt": "建立時間",
     "delete": "刪除",
     "edit": "編輯",

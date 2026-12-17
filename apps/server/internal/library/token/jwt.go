@@ -43,7 +43,9 @@ type JwtClaims struct {
 	RoleIds        []int64 `json:"roleIds"`
 	SessionId      string  `json:"sessionId"`
 	SessionVersion int64   `json:"sessionVersion"`
-	TokenType      string  `json:"tokenType"`
+	// 绑定登录时的手动改密要求，旧会话不受后续设置影响。
+	PasswordChangeRequestID int64  `json:"passwordChangeRequestId,omitempty"`
+	TokenType               string `json:"tokenType"`
 	jwt.RegisteredClaims
 }
 
@@ -176,7 +178,7 @@ func parseJWT(tokenString string, claims jwt.Claims, secret []byte) (*jwt.Token,
 }
 
 // GenerateAccessTokenWithSessionVersionAndExpireSeconds 生成绑定数据库会话版本的 AccessToken。
-func GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion int64, expireSeconds int) (string, error) {
+func GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion, passwordChangeRequestID int64, expireSeconds int) (string, error) {
 	secret, err := jwtSigningSecret(ctx, "jwt.accessSecret")
 	if err != nil {
 		return "", err
@@ -188,13 +190,14 @@ func GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx context.Context, 
 		expireSeconds = defaultAccessExpireSeconds
 	}
 	claims := JwtClaims{
-		UserId:         userId,
-		TenantId:       tenantId,
-		Username:       username,
-		RoleIds:        roleIds,
-		SessionId:      sessionId,
-		SessionVersion: sessionVersion,
-		TokenType:      jwtTokenTypeAccess,
+		UserId:                  userId,
+		TenantId:                tenantId,
+		Username:                username,
+		RoleIds:                 roleIds,
+		SessionId:               sessionId,
+		PasswordChangeRequestID: passwordChangeRequestID,
+		SessionVersion:          sessionVersion,
+		TokenType:               jwtTokenTypeAccess,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expireSeconds) * time.Second)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),

@@ -13,11 +13,13 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -97,7 +99,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 280 },
+  createActionColumn('more'),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -329,41 +331,36 @@ useFieldAccess('system:cron');
             </a-tag>
           </a-tooltip>
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button
-            v-access:code="'system:cron:log-list'"
-            size="small"
-            type="link"
-            @click="handleLogs(record)"
-          >
-            {{ $t('system.texts.logs') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:cron:run'"
-            size="small"
-            type="link"
-            @click="handleRun(record)"
-          >
-            {{ $t('system.texts.execute') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:cron:edit'"
-            size="small"
-            type="link"
-            @click="handleEdit(record)"
-          >
-            {{ $t('system.texts.edit') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:cron:delete'"
-            danger
-            size="small"
-            type="link"
-            @click="handleDelete(record)"
-          >
-            {{ $t('system.texts.delete') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleLogs',
+              label: $t('system.texts.logs'),
+              access: 'system:cron:log-list',
+              run: () => handleLogs(record),
+            },
+            {
+              key: 'handleRun',
+              label: $t('system.texts.execute'),
+              access: 'system:cron:run',
+              run: () => handleRun(record),
+            },
+            {
+              key: 'handleEdit',
+              label: $t('system.texts.edit'),
+              access: 'system:cron:edit',
+              run: () => handleEdit(record),
+            },
+            {
+              key: 'handleDelete',
+              label: $t('system.texts.delete'),
+              access: 'system:cron:delete',
+              danger: true,
+              run: () => handleDelete(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

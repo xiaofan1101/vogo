@@ -379,6 +379,7 @@
   "menu.seed.UserList": "Benutzer anzeigen",
   "menu.seed.UserLock": "Konto sperren",
   "menu.seed.UserManagement": "Benutzer",
+  "menu.seed.UserForcePasswordChange": "Passwortwechsel verlangen",
   "menu.seed.UserResetMfa": "Zwei-Faktor-Authentifizierung zurücksetzen",
   "menu.seed.UserResetPwd": "Passwort zurücksetzen",
   "menu.seed.UserUnlock": "Kontosperre aufheben",

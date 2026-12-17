@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "Thao tác",
     "operationSucceeded": "Thao tác thành công",
     "status": "Trạng thái",
     "unavailable": "Không khả dụng"

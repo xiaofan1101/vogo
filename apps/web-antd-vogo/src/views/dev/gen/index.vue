@@ -17,10 +17,12 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -66,7 +68,7 @@ const columns = computed(() => [
     title: $t('dev.texts.createdAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('dev.texts.actions'), width: 180 },
+  createActionColumn(2, 170),
 ]);
 
 /** Load generator records. */
@@ -359,14 +361,22 @@ useFieldAccess('dev:gen');
           </a-tag>
         </template>
         <!-- Row actions -->
-        <template v-else-if="column.key === 'action'">
-          <a-button size="small" type="link" @click="router.push(`/dev/gen/config/${record.id}`)">
-            {{ $t('dev.texts.generationConfiguration') }}
-          </a-button>
-          <a-button danger size="small" type="link" @click="handleDelete(record)">
-            {{ $t('dev.texts.delete') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'router.push',
+              label: $t('dev.texts.generationConfiguration'),
+              run: () => router.push(`/dev/gen/config/${record.id}`),
+            },
+            {
+              key: 'handleDelete',
+              label: $t('dev.texts.delete'),
+              danger: true,
+              run: () => handleDelete(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

@@ -164,7 +164,12 @@ describe('attachment rename and batch download', () => {
     cleanup.splice(0).forEach((dispose) => dispose());
     mocks.codes = ['system:attachment:list', 'system:attachment:rename'];
     await mountPage();
-    buttonIn(rowOf('合同.pdf'), 'system.texts.rename')!.click();
+    buttonIn(rowOf('合同.pdf'), 'common.more')!.click();
+    await flush();
+    const rename = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].find(
+      (item) => item.textContent?.trim() === 'system.texts.rename',
+    );
+    rename!.click();
     await flush();
     const dialog = [...document.querySelectorAll<HTMLElement>('.ant-modal')].find(
       (modal) =>

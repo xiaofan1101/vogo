@@ -17,12 +17,14 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { exportPermissions } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -108,7 +110,7 @@ const columns = computed(() => [
     title: $t('operations.export.submittedAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 260 },
+  createActionColumn('more'),
 ]);
 
 function typeLabel(type: string) {
@@ -361,40 +363,37 @@ useFieldAccess('system:export-task');
           <template v-else-if="column.dataIndex === 'progress'">
             <a-progress :percent="record.progress" size="small" />
           </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space wrap>
-              <a-button size="small" type="link" @click="showDetail(record)">
-                {{ $t('operations.common.detail') }}
-              </a-button>
-              <a-button
-                v-if="isOwn(record) && exportTaskActions(record.status).download"
-                v-access:code="'system:export:download'"
-                size="small"
-                type="link"
-                @click="download(record)"
-              >
-                {{ $t('operations.common.download') }}
-              </a-button>
-              <a-button
-                v-if="isOwn(record) && exportTaskActions(record.status).cancel"
-                v-access:code="'system:export:cancel'"
-                size="small"
-                type="link"
-                @click="cancel(record)"
-              >
-                {{ $t('operations.common.cancel') }}
-              </a-button>
-              <a-button
-                v-if="isOwn(record) && exportTaskActions(record.status).retry"
-                v-access:code="'system:export:retry'"
-                size="small"
-                type="link"
-                @click="retry(record)"
-              >
-                {{ $t('operations.common.retry') }}
-              </a-button>
-            </a-space>
-          </template>
+          <TableRowActions
+            v-else-if="column.key === 'action'"
+            :items="[
+              {
+                key: 'showDetail',
+                label: $t('operations.common.detail'),
+                run: () => showDetail(record),
+              },
+              {
+                key: 'download',
+                label: $t('operations.common.download'),
+                access: 'system:export:download',
+                visible: Boolean(isOwn(record) && exportTaskActions(record.status).download),
+                run: () => download(record),
+              },
+              {
+                key: 'cancel',
+                label: $t('operations.common.cancel'),
+                access: 'system:export:cancel',
+                visible: Boolean(isOwn(record) && exportTaskActions(record.status).cancel),
+                run: () => cancel(record),
+              },
+              {
+                key: 'retry',
+                label: $t('operations.common.retry'),
+                access: 'system:export:retry',
+                visible: Boolean(isOwn(record) && exportTaskActions(record.status).retry),
+                run: () => retry(record),
+              },
+            ]"
+          />
         </template>
       </a-table>
 

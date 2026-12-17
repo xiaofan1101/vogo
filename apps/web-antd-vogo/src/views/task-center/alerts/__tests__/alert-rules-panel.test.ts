@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AlertRulesPanel from '../rules-panel.vue';
 
 const api = vi.hoisted(() => ({ rules: vi.fn(), save: vi.fn() }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/job-center', () => ({
   deleteAlertRuleApi: vi.fn(),

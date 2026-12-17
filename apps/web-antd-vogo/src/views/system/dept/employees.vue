@@ -18,10 +18,12 @@ import {
 import { provideTableExport } from '#/components/resizable-table/table-export';
 import TableExportButton from '#/components/resizable-table/table-export-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 defineOptions({ name: 'DepartmentEmployees' });
 const props = defineProps<{ deptId?: string; sourceId?: string; unassigned?: boolean }>();
@@ -101,7 +103,7 @@ const columns = computed(() => [
     width: 150,
   },
   { key: 'account', dataIndex: 'account', title: t('account'), width: 240 },
-  { key: 'action', dataIndex: 'action', title: t('action'), width: 220, fixed: 'right' as const },
+  createActionColumn(2, 205),
 ]);
 const primaryDept = ref('0');
 const primaryOpen = ref(false);
@@ -283,14 +285,22 @@ async function saveAssociation() {
             </RouterLink>
           </a-space>
         </template>
-        <a-space v-else-if="column.key === 'action' && canManage">
-          <a-button type="link" size="small" @click="editPrimary(record)">
-            {{ t(record.local ? 'setDepartment' : 'setPrimary') }}
-          </a-button>
-          <a-button v-if="!record.local" type="link" size="small" @click="associate(record)">
-            {{ t('associate') }}
-          </a-button>
-        </a-space>
+        <TableRowActions
+          v-else-if="column.key === 'action' && canManage"
+          :items="[
+            {
+              key: 'editPrimary',
+              label: t(record.local ? 'setDepartment' : 'setPrimary'),
+              run: () => editPrimary(record),
+            },
+            {
+              key: 'associate',
+              label: t('associate'),
+              visible: Boolean(!record.local),
+              run: () => associate(record),
+            },
+          ]"
+        />
       </template>
       <template #expandedRowRender="{ record }">
         <a-table

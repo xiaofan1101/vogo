@@ -379,6 +379,7 @@
   "menu.seed.UserList": "사용자 조회",
   "menu.seed.UserLock": "계정 잠금",
   "menu.seed.UserManagement": "사용자 관리",
+  "menu.seed.UserForcePasswordChange": "비밀번호 변경 요구",
   "menu.seed.UserResetMfa": "2단계 인증 재설정",
   "menu.seed.UserResetPwd": "비밀번호 재설정",
   "menu.seed.UserUnlock": "계정 잠금 해제",

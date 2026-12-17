@@ -38,7 +38,6 @@
     "menuType": "メニュー種別",
     "menuName": "メニュー名",
     "menuPermissions": "メニュー権限",
-    "actions": "操作",
     "operationSuccessful": "操作が完了しました",
     "operationModule": "操作モジュール",
     "operationTarget": "操作対象",
@@ -642,7 +641,6 @@
     "orderStatusClosed": "クローズ済み",
     "createdAt": "作成日時",
     "paidAt": "支払い日時",
-    "actions": "操作",
     "allStatus": "すべてのステータス"
   },
   "dataExport": {
@@ -673,6 +671,17 @@
     }
   },
   "user": {
+    "passwordChange": {
+      "require": "パスワード変更を要求",
+      "cancel": "変更要求を取り消す",
+      "batch": "一括で変更を要求",
+      "requireHint": "次回ログイン時に本人によるパスワード変更が必要です。現在のパスワードとセッションは維持されます。",
+      "cancelHint": "管理者の要求のみを取り消します。初期パスワードと期限切れのルールは引き続き適用されます。",
+      "self": "自分のアカウントには変更要求の設定や取り消しはできません。",
+      "selfReset": "自分のパスワードはリセットできません。パスワード変更を使用してください",
+      "protected": "スーパー管理者アカウントを管理できるのはプラットフォームのスーパー管理者のみです",
+      "limit": "一度の一括操作は最大 100 件までです"
+    },
     "restoreRename": {
       "tag": "復元時に名前変更",
       "tooltip": "元のユーザー名：{from}。{at} のバックアップ復元時に別の管理者と重複したため、自動で現在のユーザー名に変更されました",

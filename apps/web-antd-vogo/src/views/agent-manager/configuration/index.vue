@@ -21,11 +21,13 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -95,7 +97,7 @@ const configurationColumns = computed(() => [
   { dataIndex: 'revision', title: $t('agent-manager.configuration.revision'), width: 190 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 340 },
+  createActionColumn(2, 180),
 ]);
 const authorityColumns = computed(() => [
   {
@@ -122,7 +124,7 @@ const authorityColumns = computed(() => [
   { dataIndex: 'privateKeyConfigured', title: $t('agent-manager.ca.privateKey'), width: 190 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 220 },
+  createActionColumn(2),
 ]);
 const {
   clearSelection: clearConfigurationBatchSelection,
@@ -379,41 +381,32 @@ async function reloadConfiguration() {
                   :request="(checked: boolean) => changeConfigurationStatus(record, checked)"
                 />
               </template>
-              <template v-else-if="column.key === 'action'">
-                <a-space :size="2">
-                  <a-button
-                    v-access:code="'agent-manager:configuration:manage'"
-                    size="small"
-                    type="link"
-                    @click="configurationEditor?.open(record)"
-                  >
-                    {{ $t('agent-manager.common.edit') }}
-                  </a-button>
-                  <a-tooltip
-                    :title="
+              <TableRowActions
+                v-else-if="column.key === 'action'"
+                :items="[
+                  {
+                    key: 'edit',
+                    label: $t('agent-manager.common.edit'),
+                    access: 'agent-manager:configuration:manage',
+                    run: () => configurationEditor?.open(record),
+                  },
+                  {
+                    key: 'package',
+                    label: $t('agent-manager.configuration.downloadPackage'),
+                    access: 'agent-manager:configuration:package',
+                    disabled: record.status !== 'enabled' || !record.certificateAuthorityId,
+                    title:
                       record.status !== 'enabled'
                         ? $t('agent-manager.configuration.readinessReasons.configuration_disabled')
                         : !record.certificateAuthorityId
                           ? $t(
                               'agent-manager.configuration.readinessReasons.certificate_authority_missing',
                             )
-                          : undefined
-                    "
-                  >
-                    <span>
-                      <a-button
-                        v-access:code="'agent-manager:configuration:package'"
-                        :disabled="record.status !== 'enabled' || !record.certificateAuthorityId"
-                        size="small"
-                        type="link"
-                        @click="packageDialog?.open(record)"
-                      >
-                        {{ $t('agent-manager.configuration.downloadPackage') }}
-                      </a-button>
-                    </span>
-                  </a-tooltip>
-                </a-space>
-              </template>
+                          : undefined,
+                    run: () => packageDialog?.open(record),
+                  },
+                ]"
+              />
             </template>
           </a-table>
         </a-tab-pane>
@@ -513,27 +506,24 @@ async function reloadConfiguration() {
                   {{ $t(`agent-manager.status.${record.status}`) }}
                 </a-tag>
               </template>
-              <template v-else-if="column.key === 'action'">
-                <a-space :size="2">
-                  <a-button
-                    v-access:code="'agent-manager:ca:manage'"
-                    size="small"
-                    type="link"
-                    @click="authorityEditor?.open(record)"
-                  >
-                    {{ $t('agent-manager.common.edit') }}
-                  </a-button>
-                  <a-button
-                    v-access:code="'agent-manager:ca:manage'"
-                    danger
-                    size="small"
-                    type="link"
-                    @click="removeAuthority(record)"
-                  >
-                    {{ $t('agent-manager.common.delete') }}
-                  </a-button>
-                </a-space>
-              </template>
+              <TableRowActions
+                v-else-if="column.key === 'action'"
+                :items="[
+                  {
+                    key: 'authorityEditor',
+                    label: $t('agent-manager.common.edit'),
+                    access: 'agent-manager:ca:manage',
+                    run: () => authorityEditor?.open(record),
+                  },
+                  {
+                    key: 'removeAuthority',
+                    label: $t('agent-manager.common.delete'),
+                    access: 'agent-manager:ca:manage',
+                    danger: true,
+                    run: () => removeAuthority(record),
+                  },
+                ]"
+              />
             </template>
           </a-table>
         </a-tab-pane>

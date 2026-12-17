@@ -31,6 +31,8 @@ export namespace UserApi {
     validFrom?: string;
     validUntil?: string;
     lockedUntil?: string;
+    /** 管理员要求该账号下次登录时改密，受字段权限控制 */
+    passwordChangeRequested?: boolean;
     isLocked: boolean;
     /** 是否已开启二次验证 */
     mfaEnabled: boolean;
@@ -139,6 +141,10 @@ export async function deleteUserApi(ids: string[]) {
 /** 设置用户状态 */
 export async function setUserStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/user/status', { ids, status });
+}
+
+export async function setUserPasswordChangeRequestApi(ids: string[], action: 'cancel' | 'require') {
+  return requestClient.post('/admin/user/password-change-request', { ids, action });
 }
 
 /** 为选中的用户设置同一个新密码 */

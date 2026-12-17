@@ -38,7 +38,6 @@
     "menuType": "Menü türü",
     "menuName": "Menü adı",
     "menuPermissions": "Menü yetkileri",
-    "actions": "İşlemler",
     "operationSuccessful": "İşlem başarılı",
     "operationModule": "İşlem modülü",
     "operationTarget": "İşlem nesnesi",
@@ -642,7 +641,6 @@
     "orderStatusClosed": "Kapatıldı",
     "createdAt": "Oluşturulma zamanı",
     "paidAt": "Ödeme zamanı",
-    "actions": "İşlemler",
     "allStatus": "Tüm durumlar"
   },
   "dataExport": {
@@ -673,6 +671,17 @@
     }
   },
   "user": {
+    "passwordChange": {
+      "require": "Parola değişikliği iste",
+      "cancel": "İsteği iptal et",
+      "batch": "Seçilenlerden parola değişikliği iste",
+      "requireHint": "Kullanıcılar bir sonraki girişte parolalarını değiştirmelidir. Mevcut parolalar ve oturumlar etkilenmez.",
+      "cancelHint": "Yalnızca yönetici isteği kaldırılır. İlk ve süresi dolmuş parola kuralları geçerliliğini korur.",
+      "self": "Kendi hesabınız için bu isteği oluşturamaz veya iptal edemezsiniz.",
+      "selfReset": "Kendi parolanızı sıfırlayamazsınız. Bunun yerine “Parolayı değiştir” seçeneğini kullanın.",
+      "protected": "Süper yönetici hesaplarını yalnızca platform süper yöneticileri yönetebilir.",
+      "limit": "Tek bir toplu işlem en fazla 100 öğeyi destekler."
+    },
     "restoreRename": {
       "tag": "Geri yüklemede yeniden adlandırıldı",
       "tooltip": "Özgün kullanıcı adı: {from}. {at} tarihinde yedek geri yüklenirken başka bir yöneticiyle çakıştı ve otomatik olarak yeniden adlandırıldı.",

@@ -228,7 +228,11 @@ describe('role validity', () => {
     await mountRoles([admin, operator]);
     expect(rowOf('管理员').textContent).toContain('system.texts.builtInRole');
     expect(rowButtons('管理员')).not.toContain('system.texts.delete');
-    expect(rowButtons('运营')).toContain('system.texts.delete');
+    rowOf('运营').querySelector<HTMLButtonElement>('[aria-haspopup=menu]')!.click();
+    await flush();
+    expect(document.querySelector('.ant-dropdown-menu')?.textContent).toContain(
+      'system.texts.delete',
+    );
     const locked = (name: string) => ({
       checkbox: rowOf(name).querySelector<HTMLInputElement>('.ant-checkbox-input')!.disabled,
       status: rowOf(name).querySelector('.ant-switch')!.classList.contains('ant-switch-disabled'),

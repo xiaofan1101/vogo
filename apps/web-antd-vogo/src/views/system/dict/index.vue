@@ -19,6 +19,7 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { useFieldAccess } from '#/composables/use-field-access';
@@ -26,6 +27,7 @@ import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -85,7 +87,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 280 },
+  createActionColumn('more'),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -373,39 +375,38 @@ useFieldAccess('system:dict-type');
             :request="(checked: boolean) => handleStatusChange(record, checked)"
           />
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button size="small" type="link" @click="handleDictData(record)">
-            {{ $t('system.texts.dictionaryEntries') }}
-          </a-button>
-          <a-button
-            v-if="dictTypeActions(record).edit"
-            v-access:code="'system:dict-type:edit'"
-            size="small"
-            type="link"
-            @click="handleEdit(record)"
-          >
-            {{ $t('system.texts.edit') }}
-          </a-button>
-          <a-button
-            v-if="dictTypeActions(record).export"
-            v-access:code="'system:dict-type:export'"
-            size="small"
-            type="link"
-            @click="handleExport([record.id])"
-          >
-            {{ $t('system.texts.export') }}
-          </a-button>
-          <a-button
-            v-if="dictTypeActions(record).delete"
-            v-access:code="'system:dict-type:delete'"
-            danger
-            size="small"
-            type="link"
-            @click="handleDelete(record)"
-          >
-            {{ $t('system.texts.delete') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleDictData',
+              label: $t('system.texts.dictionaryEntries'),
+              run: () => handleDictData(record),
+            },
+            {
+              key: 'handleEdit',
+              label: $t('system.texts.edit'),
+              access: 'system:dict-type:edit',
+              visible: Boolean(dictTypeActions(record).edit),
+              run: () => handleEdit(record),
+            },
+            {
+              key: 'handleExport',
+              label: $t('system.texts.export'),
+              access: 'system:dict-type:export',
+              visible: Boolean(dictTypeActions(record).export),
+              run: () => handleExport([record.id]),
+            },
+            {
+              key: 'handleDelete',
+              label: $t('system.texts.delete'),
+              access: 'system:dict-type:delete',
+              visible: Boolean(dictTypeActions(record).delete),
+              danger: true,
+              run: () => handleDelete(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

@@ -187,6 +187,22 @@ describe('租户批量状态', () => {
     );
   });
 
+  it('keeps detail, edit and renewal visible and places administrator reset inside More', async () => {
+    api.list.mockResolvedValue({ items: [tenant('t_a', '甲公司', 1)], total: 1 });
+    await mountPage();
+    const actions = document.querySelector('.ant-table-row .table-row-actions')!;
+    expect(
+      [...actions.querySelectorAll('button')].map((button) => button.textContent?.trim()),
+    ).toEqual(['tenant.list.detail', 'tenant.common.edit', 'tenant.list.renew', 'common.more']);
+    actions.querySelector<HTMLButtonElement>('[aria-haspopup=menu]')!.click();
+    await flush();
+    const entries = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')];
+    expect(entries.map((entry) => entry.textContent?.trim())).toContain(
+      'system.texts.resetPassword',
+    );
+    expect(entries.at(-1)?.textContent?.trim()).toBe('tenant.common.disabled');
+  });
+
   it('未授权时不显示勾选和操作', async () => {
     api.canBatch = false;
     api.list.mockResolvedValue({ items: [tenant('t_a', '甲租户', 1)], total: 1 });

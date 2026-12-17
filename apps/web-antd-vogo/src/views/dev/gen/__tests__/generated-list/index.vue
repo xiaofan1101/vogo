@@ -15,12 +15,14 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import {
   buildListFilterParams,
@@ -82,7 +84,7 @@ const columns = computed(() => [
   { dataIndex: 'status', title: $t('gencheck.generated.admin_role.fields.status'), width: 100 },
   { dataIndex: 'sort', title: $t('gencheck.generated.admin_role.fields.sort'), width: 90 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('common.actions'), width: 150 },
+  createActionColumn(2),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -402,23 +404,24 @@ useFieldAccess('gencheck:admin-role');
             :request="(checked: boolean) => handleStatusChange(record, checked)"
           />
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button
-            v-access:code="'gencheck:admin-role:edit'"
-            type="link"
-            size="small"
-            @click="handleEdit(record)"
-            >{{ $t('common.edit') }}</a-button
-          >
-          <a-button
-            v-access:code="'gencheck:admin-role:delete'"
-            type="link"
-            size="small"
-            danger
-            @click="handleDelete(record)"
-            >{{ $t('common.delete') }}</a-button
-          >
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'edit',
+              access: 'gencheck:admin-role:edit',
+              label: $t('common.edit'),
+              run: () => handleEdit(record),
+            },
+            {
+              key: 'delete',
+              access: 'gencheck:admin-role:delete',
+              label: $t('common.delete'),
+              danger: true,
+              run: () => handleDelete(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
     <EditModal v-model:open="editOpen" :record-id="editRecordId" @success="loadData" />

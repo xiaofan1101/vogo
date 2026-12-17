@@ -10,6 +10,7 @@ interface DesignerExpose {
 }
 
 const api = vi.hoisted(() => ({ createTable: vi.fn() }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/api/dev/gen', () => ({ createGenTableApi: api.createTable }));

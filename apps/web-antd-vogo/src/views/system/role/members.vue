@@ -12,10 +12,12 @@ import { addRoleMembersApi, removeRoleMembersApi } from '#/api/system/role';
 import { getUserListApi } from '#/api/system/user';
 import DictTag from '#/components/dict-tag.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import UserSelect from '#/components/user-select.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'RoleMembers' });
@@ -46,7 +48,7 @@ const columns = computed(() => [
   { dataIndex: 'realName', title: $t('system.texts.name'), width: LIST_WIDTH.personName },
   { dataIndex: 'deptName', title: $t('system.texts.department'), width: LIST_WIDTH.deptName },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
-  ...(canManage.value ? [{ key: 'action', title: $t('system.texts.actions'), width: 90 }] : []),
+  ...(canManage.value ? [createActionColumn(1, 110)] : []),
 ]);
 
 function removeSelected() {
@@ -198,17 +200,18 @@ watch([open, () => props.role?.id], ([isOpen]) => {
         <template v-if="column.dataIndex === 'status'">
           <DictTag type="sys_common_status" :value="record.status" />
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button
-            danger
-            data-test="remove-member"
-            size="small"
-            type="link"
-            @click="handleRemove(record as UserApi.Item)"
-          >
-            {{ $t('system.texts.removeFromRole') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleRemove',
+              label: $t('system.texts.removeFromRole'),
+              danger: true,
+              testId: 'remove-member',
+              run: () => handleRemove(record as UserApi.Item),
+            },
+          ]"
+        />
       </template>
     </a-table>
   </a-drawer>

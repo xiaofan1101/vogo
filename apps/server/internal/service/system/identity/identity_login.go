@@ -472,7 +472,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 		if err := systemorg.BindEmployeeAccountTx(ctx, tx, row.EmployeeId, userID, false); err != nil {
 			return err
 		}
-		if err = pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Data(do.AdminUser{IdentitySourceId: row.SourceId, LocalLoginEnabled: false, MustChangePassword: false}).Update()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Data(do.AdminUser{IdentitySourceId: row.SourceId, LocalLoginEnabled: false, PasswordChangeRequestId: 0, MustChangePassword: false}).Update()); err != nil {
 			return err
 		}
 		if err = pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Data(do.AdminExternalIdentity{UserId: userID, Status: "disabled", Reason: "identity.reason_pending_verification", SourceVersion: 0, ValidUntil: gtime.Now()}).Update()); err != nil {

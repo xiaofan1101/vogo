@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "Действия",
     "all": "Все",
     "confirmDelete": "Подтвердить удаление",
     "createdAt": "Время создания",

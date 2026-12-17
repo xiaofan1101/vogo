@@ -9,8 +9,10 @@ import { getFlowDefinitionsApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import Designer from './components/designer.vue';
@@ -75,7 +77,7 @@ const columns = computed(() => [
   { title: $t('listColumns.publication'), dataIndex: 'publishedVersionId', width: 160 },
   { title: t('status'), key: 'status', width: LIST_WIDTH.status },
   { title: t('updatedAt'), key: 'updatedAt', width: LIST_WIDTH.dateTime, ellipsis: true },
-  { title: t('actions'), key: 'action', fixed: 'right' as const, width: 100 },
+  createActionColumn(1),
 ]);
 </script>
 <template>
@@ -140,9 +142,10 @@ const columns = computed(() => [
         <template v-else-if="column.key === 'updatedAt'">
           {{ timeText(record.updatedAt) }}
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button type="link" @click="edit(record.id)">{{ t('design') }}</a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[{ key: 'edit', label: t('design'), run: () => edit(record.id) }]"
+        />
       </template>
     </a-table>
     <Designer v-model:open="open" :id="selected" @saved="load" />

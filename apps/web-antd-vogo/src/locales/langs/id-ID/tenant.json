@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "Aksi",
     "cancel": "Batal",
     "confirm": "OK",
     "createdAt": "Waktu dibuat",
@@ -333,7 +332,6 @@
     "validateStatus": "Pilih status",
     "validateTenantId": "Masukkan ID tenant",
     "valueUnlimited": "0 = tanpa batas",
-    "resetAdminPassword": "Atur ulang kata sandi administrator",
     "resetAdminPasswordTitle": "Atur ulang kata sandi administrator tenant",
     "resetAdminPasswordHint": "Kata sandi sementara 16 karakter akan dibuat untuk pengguna yang dipilih dan hanya ditampilkan sekali. Setelah diatur ulang, semua sesi masuk pengguna tersebut langsung tidak berlaku, penguncian masuk dibuka, verifikasi dua langkah yang pernah diaktifkan juga dihapus, dan kata sandi wajib diubah saat masuk berikutnya.",
     "resetAdminPasswordFallback": "Tenant ini tidak memiliki administrator tenant yang dapat dikenali. Semua akun lokal yang aktif dicantumkan di bawah, pilih setelah memeriksanya.",

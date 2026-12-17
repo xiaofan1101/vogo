@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "操作",
     "cancel": "取消",
     "confirm": "确定",
     "createdAt": "创建时间",
@@ -333,7 +332,6 @@
     "validateStatus": "请选择状态",
     "validateTenantId": "请输入租户ID",
     "valueUnlimited": "0=不限",
-    "resetAdminPassword": "重置管理员密码",
     "resetAdminPasswordTitle": "重置租户管理员密码",
     "resetAdminPasswordHint": "将为所选用户生成一个 16 位临时密码，只显示一次。重置后该用户所有已登录的会话立即失效，登录锁定同时解除，开启过的二次验证一并清除，下次登录必须修改密码。",
     "resetAdminPasswordFallback": "该租户没有可识别的租户管理员，下面列出全部启用的本地账号，请确认后选择。",

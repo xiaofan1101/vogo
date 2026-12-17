@@ -231,7 +231,7 @@ func applyAdminPasswordResetTx(ctx context.Context, tx gdb.TX, tenant, username 
 	}
 	now := gtime.Now()
 	if err := systemcredential.SetAdminPasswordTx(ctx, tx, tenant, account.Id, in.NewPassword, hash, true,
-		do.AdminUser{MustChangePassword: false, LockedUntil: now, LoginFailureResetAt: now, UpdatedBy: account.Id}); err != nil {
+		do.AdminUser{PasswordChangeRequestId: 0, MustChangePassword: false, LockedUntil: now, LoginFailureResetAt: now, UpdatedBy: account.Id}); err != nil {
 		return err
 	}
 	if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, account.Id); err != nil {

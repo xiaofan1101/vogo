@@ -15,11 +15,13 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import {
   completeListFilterFields,
@@ -75,7 +77,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
+  createActionColumn(2),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -341,25 +343,24 @@ function handleListReset() {
             :request="(checked: boolean) => handleStatusChange(record, checked)"
           />
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button
-            v-access:code="'system:menu:edit'"
-            size="small"
-            type="link"
-            @click="handleEdit(record)"
-          >
-            {{ $t('system.texts.edit') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:menu:delete'"
-            danger
-            size="small"
-            type="link"
-            @click="handleDelete(record)"
-          >
-            {{ $t('system.texts.delete') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleEdit',
+              label: $t('system.texts.edit'),
+              access: 'system:menu:edit',
+              run: () => handleEdit(record),
+            },
+            {
+              key: 'handleDelete',
+              label: $t('system.texts.delete'),
+              access: 'system:menu:delete',
+              danger: true,
+              run: () => handleDelete(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

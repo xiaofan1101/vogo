@@ -151,12 +151,10 @@ describe('package list', () => {
       ),
     );
     expect(name.value).toBe('');
-    button(host, 'common.more')!.click();
-    await vi.waitFor(() => {
-      const menu = document.querySelector('.ant-dropdown-menu')!;
-      expect(menu.textContent).toContain('tenant.package.sync');
-      expect(menu.textContent).toContain('tenant.common.delete');
-    });
+    const row = host.querySelector('tbody')!;
+    expect(button(row, 'common.more')).toBeUndefined();
+    expect(button(row, 'tenant.package.sync')).toBeDefined();
+    expect(button(row, 'tenant.common.delete')).toBeDefined();
   });
 
   it('keeps the deleted view query independent and resets it to the first page', async () => {

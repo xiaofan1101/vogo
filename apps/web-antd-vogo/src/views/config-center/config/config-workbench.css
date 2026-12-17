@@ -37,7 +37,6 @@
 .workspace-actions,
 .app-identity,
 .app-title,
-.app-row-actions,
 .environment-context,
 .cluster-context,
 .config-actions,
@@ -47,11 +46,6 @@
   display: flex;
   gap: 8px;
   align-items: center;
-}
-
-.app-row-actions {
-  gap: 0;
-  white-space: nowrap;
 }
 
 .app-identity {

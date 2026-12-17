@@ -16,6 +16,11 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   saveBlob: vi.fn(),
 }));
+vi.mock('@vben/access', () => ({
+  useAccess: () => ({
+    hasAccessByCodes: (codes: string[]) => codes.some((code) => api.codes.includes(code)),
+  }),
+}));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,

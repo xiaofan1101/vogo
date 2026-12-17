@@ -1,7 +1,6 @@
 {
   "title": "Trung tâm Agent",
   "common": {
-    "actions": "Thao tác",
     "agentType": "Loại Agent",
     "allEnvironments": "Tất cả môi trường chạy",
     "copied": "Đã sao chép",

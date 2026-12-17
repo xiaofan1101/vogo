@@ -9,13 +9,14 @@ type contextKey struct{}
 // Values contains request-scoped data that business services may consume
 // without depending on the HTTP transport implementation.
 type Values struct {
-	TenantID  string
-	UserID    int64
-	Username  string
-	TraceID   string
-	ClientIP  string
-	UserAgent string
-	Host      string
+	TenantID                string
+	PasswordChangeRequestID int64 // 后台会话签发时绑定的改密要求编号。
+	UserID                  int64
+	Username                string
+	TraceID                 string
+	ClientIP                string
+	UserAgent               string
+	Host                    string
 	// DeviceID 是浏览器首次登录时生成并保存在本地的随机设备标识（X-Device-Id），只用于识别新设备登录。
 	DeviceID string
 	// Language 是按 Accept-Language 判定的界面语言（zh-CN 或 en-US），后端产生的文字按它翻译；为空时用默认语言。
@@ -32,6 +33,9 @@ func WithValues(ctx context.Context, values Values) context.Context {
 	}
 	if values.UserID != 0 {
 		current.UserID = values.UserID
+	}
+	if values.PasswordChangeRequestID != 0 {
+		current.PasswordChangeRequestID = values.PasswordChangeRequestID
 	}
 	if values.Username != "" {
 		current.Username = values.Username
@@ -86,3 +90,8 @@ func DeviceID(ctx context.Context) string { return Current(ctx).DeviceID }
 func Language(ctx context.Context) string { return Current(ctx).Language }
 
 func WriteRequest(ctx context.Context) bool { return Current(ctx).WriteRequest }
+
+// RequiresPasswordChange 只匹配本次登录绑定的要求。撤销后重新要求时，旧会话的编号不会匹配。
+func (v Values) RequiresPasswordChange(requestID int64) bool {
+	return requestID != 0 && requestID == v.PasswordChangeRequestID
+}

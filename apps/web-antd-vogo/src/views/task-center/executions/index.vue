@@ -17,12 +17,14 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
@@ -84,7 +86,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'error', title: $t('task-center.executions.error'), ellipsis: true, width: 300 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 115 },
-  { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 190 },
+  createActionColumn(3),
 ]);
 
 async function loadData() {
@@ -307,30 +309,31 @@ useFieldAccess('job-center:execution');
         <template v-else-if="column.dataIndex === 'error'">
           <span class="text-red-500">{{ record.error || '-' }}</span>
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button size="small" type="link" @click="showDetail(record)">
-            {{ $t('task-center.common.detail') }}
-          </a-button>
-          <a-button
-            v-if="['dispatching', 'queued', 'running'].includes(record.status)"
-            v-access:code="'job-center:execution:cancel'"
-            danger
-            size="small"
-            type="link"
-            @click="cancel(record)"
-          >
-            {{ $t('task-center.executions.cancel') }}
-          </a-button>
-          <a-button
-            v-if="canRetry(record)"
-            v-access:code="'job-center:execution:retry'"
-            size="small"
-            type="link"
-            @click="retry(record)"
-          >
-            {{ $t('task-center.executions.retry') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'showDetail',
+              label: $t('task-center.common.detail'),
+              run: () => showDetail(record),
+            },
+            {
+              key: 'cancel',
+              label: $t('task-center.executions.cancel'),
+              access: 'job-center:execution:cancel',
+              visible: Boolean(['dispatching', 'queued', 'running'].includes(record.status)),
+              danger: true,
+              run: () => cancel(record),
+            },
+            {
+              key: 'retry',
+              label: $t('task-center.executions.retry'),
+              access: 'job-center:execution:retry',
+              visible: Boolean(canRetry(record)),
+              run: () => retry(record),
+            },
+          ]"
+        />
       </template>
       <template #emptyText>
         <a-empty :description="$t('task-center.common.empty')" />

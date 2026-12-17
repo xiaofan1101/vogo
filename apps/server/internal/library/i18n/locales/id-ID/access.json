@@ -3,6 +3,7 @@
   "access.audit_unavailable": "Layanan audit untuk sementara tidak tersedia. Coba lagi nanti.",
   "access.auth_origin_untrusted": "Asal permintaan masuk tidak tepercaya.",
   "access.forbidden": "Anda tidak memiliki izin untuk melakukan tindakan ini.",
+  "access.password_change_requested": "Administrator mewajibkan Anda mengganti kata sandi sebelum melanjutkan.",
   "access.initial_password_change_required": "Ubah kata sandi awal Anda terlebih dahulu.",
   "access.ip_blocked": "Akses dari alamat IP Anda diblokir.",
   "access.mfa_setup_required": "Aktifkan autentikasi dua faktor terlebih dahulu.",

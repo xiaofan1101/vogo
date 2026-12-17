@@ -101,13 +101,18 @@ export async function setPostStatusApi(ids: string[], status: number) {
 - `BusinessDataView` 内的分页主表自动撑满可用高度。主表可直接放在正文、单层权限容器或主列表页签中。页面最外层有权限容器时，给该容器加 `h-full`。独立分页列表将 `a-spin` 的 `wrapper-class-name` 设为 `list-page-items`，将 `ListPagination` 放在它后面。无分页的页面可用 `fill` 单独撑满卡片。
 - 窗口宽度至少 768px、扣掉标题、工具栏和分页等内容后至少剩余 240px 时，主列表内部滚动，表头和分页保持可见。空间不足时整页滚动。弹窗、抽屉、嵌套表格和自设 `scroll.y` 的表格沿用各自布局。不要添加占位数据行或按固定行高计算页面高度。
 - 宽表左侧固定主要识别列，右侧固定操作列，金额、数量和排序值右对齐。表格容器小于 720px 时由表格封装解除两侧固定，保持表格内横向滚动。
-- 批量操作用 `useTableBatchSelection` 和 `TableBatchActions`，有权限时常驻，无勾选时禁用。标准操作使用状态、删除参数，其他操作使用 `actions` 和 `handleBatchAction`，为每项提供稳定唯一的 `key`，由执行函数返回请求的 Promise。公共组件负责防重复点击、显示当前按钮的加载状态和失败恢复。有额外输入的操作使用默认插槽。通过 `getCheckboxProps` 禁选无效行，按所选行状态禁用不适用的动作，确认后用一次请求提交 ID 集合。状态列用 `TableStatusSwitch`。行内常用操作直接展示，次要操作交给 `TableRowMore` 按权限和可见条件筛选，只剩一项时直接展示。每项单独设置 `key`，不需要额外权限时可省略 `access`。
+- 批量操作用 `useTableBatchSelection` 和 `TableBatchActions`，有权限时常驻，无勾选时禁用。标准操作使用状态、删除参数，其他操作使用 `actions` 和 `handleBatchAction`，为每项提供稳定唯一的 `key`，由执行函数返回请求的 Promise。公共组件负责防重复点击、显示当前按钮的加载状态和失败恢复。有额外输入的操作使用默认插槽。通过 `getCheckboxProps` 禁选无效行，按所选行状态禁用不适用的动作，确认后用一次请求提交 ID 集合。状态列用 `TableStatusSwitch`。
+- 行操作用 [TableRowActions](../../../apps/web-antd-vogo/src/components/table-row-actions.vue)，列定义用 [createActionColumn](../../../apps/web-antd-vogo/src/utils/action-column.ts)。按使用频率排列，先按 `access` 和 `visible` 过滤，再把危险操作放在末尾。最多 3 项时直接显示，超过 3 项时显示前 2 项和「更多」。租户列表需要常驻「详情、编辑、续费」，用 `:primary-count="3"` 配合 `createActionColumn('business')`。
+- 列宽按该列同一行能同时展示的最大操作数设置。`1`、`2`、`3` 对应 90、140、180px，`'more'` 和 `'business'` 对应 200、240px。长文案可传第二个参数指定宽度。切换页码或权限时保持列宽，按钮不换行。
+- 每项提供稳定唯一的 `key`、本地化 `label` 和 `run`，需要授权时传 `access`。`disabled` 配合 `title` 说明禁用原因。异步操作返回 Promise，组件处理等待和重复点击。已有独立子菜单的特殊交互可用默认插槽，插槽内自行做权限判断。
 - 单条删除用 `Modal.confirm`，`onOk` 里依次调接口、`clearBatchSelection()`、`message.success`、重新加载。
 - 用 `useListQuery` 保存已提交的筛选条件。列表请求、翻页和全量导出读取 `applied.value`。搜索和重置调用 `search()` 回到第 1 页，重置前先恢复各项默认值。`refresh()` 保留当前页、每页条数和排序，输入中的草稿不提交。三种操作通过 `useListQuery({ clearSelection, ... })` 清空勾选。切换业务范围时同样清空。翻页保留跨页勾选的记录和 ID，批量操作提交全部勾选项。不要在加载一页数据的函数中清空勾选。页面末尾调用 `useFieldAccess('<资源码>')`。
 
 代码生成器生成的列表页（`tpl/frontend/index.vue.tpl`）同样按本节写：`BusinessDataView` 传 `resource="<资源码>"` 和回收站列表显示的列 `:fields`（与后端回收站资源的列一致），查询项带 `data-field`，「更多筛选」是 `completeListFilterFields('<资源码>', [创建时间区间])`，末尾调用 `useFieldAccess('<资源码>')`。搜索栏按查询方式生成控件：区间是 `HistoryRangePicker`（时间用 `setFilterDateRange`、日期用 `setFilterCalendarRange` 换算成起止参数）或最小值、最大值两个数字输入框，`IN`、`NOT IN` 是多选（绑定字典时是字典多选，否则可输入多个值），布尔是是、否下拉，绑定字典的单值是 `DictSelect`（各类型支持的查询方式见后端规范第 4 节）。资源码是 `<模块>:<表名>`，表名里的下划线换成连字符，后端的权限码、回收站资源、「更多筛选」目录和字段权限目录都用它（见[后端开发规范](backend.md)第 4 节「代码生成的模块」）。生成的列表页的行为测试是 `views/dev/gen/__tests__/generated-list-page.test.ts`，挂载由后端测试保持最新的 golden 页面（同目录的 `generated-list/`）。
 
 ```ts
+import TableRowActions from '#/components/table-row-actions.vue';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 const columns = computed(() => [
@@ -127,7 +132,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 200 },
+  createActionColumn(3),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -151,6 +156,14 @@ const {
     :request="(checked: boolean) => handleStatusChange(record, checked)"
   />
 </template>
+<TableRowActions
+  v-else-if="column.key === 'action'"
+  :items="[
+    { key: 'members', label: $t('system.texts.members'), access: 'system:user:list', run: () => handleMembers(record) },
+    { key: 'edit', label: $t('common.edit'), access: 'system:post:edit', run: () => handleEdit(record) },
+    { key: 'delete', label: $t('common.delete'), access: 'system:post:delete', danger: true, run: () => handleDelete(record) },
+  ]"
+/>
 ```
 
 ## 5. 新增和编辑表单
@@ -293,7 +306,8 @@ async function handleOk() {
 | `components/list-more-filters.vue` | 「更多筛选」面板 |
 | `components/list-page-toolbar.vue` | 上方筛选，下方左侧批量操作、右侧表格工具 |
 | `components/list-search-actions.vue`、`list-refresh-button.vue` | 搜索、重置、刷新按钮组和独立刷新按钮 |
-| `components/list-create-button.vue`、`table-row-more.vue` | 页面新增按钮和按权限显示的行内次要操作 |
+| `components/list-create-button.vue` | 页面新增按钮 |
+| `components/table-row-actions.vue`、`utils/action-column.ts` | 行内操作、权限过滤、更多菜单和操作列宽度 |
 | `composables/use-list-export.ts` | 导出权限、已生效的筛选条件和固定范围 |
 | `composables/use-list-query.ts` | 已提交筛选条件与输入草稿分离，管理查询、刷新和勾选清理 |
 | `components/table-status-switch.vue` | 列表状态开关，自带加载、字段权限和失败回滚 |

@@ -18,11 +18,13 @@ import FormSection from '#/components/form-section.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
@@ -87,7 +89,7 @@ const columns = computed(() => [
   { dataIndex: 'revision', title: $t('task-center.configuration.revision'), width: 190 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 100 },
+  createActionColumn(1),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -258,16 +260,17 @@ useFieldAccess('agent-manager:configuration');
             :request="(checked: boolean) => changeStatus(record, checked)"
           />
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button
-            v-access:code="'job-center:configuration:manage'"
-            size="small"
-            type="link"
-            @click="editConfiguration(record)"
-          >
-            {{ $t('task-center.configuration.edit') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'editConfiguration',
+              label: $t('task-center.configuration.edit'),
+              access: 'job-center:configuration:manage',
+              run: () => editConfiguration(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

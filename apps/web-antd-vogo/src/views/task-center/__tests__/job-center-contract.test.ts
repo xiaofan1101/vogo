@@ -12,12 +12,12 @@ describe('job center frontend contract', () => {
     const alerts = source('src/views/task-center/alerts/rules-panel.vue');
     const executions = source('src/views/task-center/executions/index.vue');
     for (const code of ['job-center:job:add', 'job-center:job:edit', 'job-center:job:trigger']) {
-      expect(jobs).toContain(`v-access:code="'${code}'"`);
+      expect(jobs).toMatch(new RegExp(`(?:v-access:code="|\\baccess:\\s*)'${code}'`));
     }
     expect(jobs).toContain(`v-access:code="'job-center:alert:manage'"`);
     expect(alerts).toContain(`v-access:code="'job-center:alert:manage'"`);
     for (const code of ['job-center:execution:cancel', 'job-center:execution:retry']) {
-      expect(executions).toContain(`v-access:code="'${code}'"`);
+      expect(executions).toMatch(new RegExp(`(?:v-access:code="|\\baccess:\\s*)'${code}'`));
     }
   });
 
@@ -27,7 +27,7 @@ describe('job center frontend contract', () => {
     expect(api).toContain("alertEvents: '/admin/job-center/alert-events'");
     expect(api).toContain('retryAlertEventApi');
     expect(events).toContain("record.status === 'failed'");
-    expect(events).toContain(`v-access:code="'job-center:alert:manage'"`);
+    expect(events).toContain("access: 'job-center:alert:manage'");
     expect(events).not.toContain('record.payload');
     expect(events).toContain('loadAllRules');
   });

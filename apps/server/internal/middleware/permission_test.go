@@ -48,6 +48,10 @@ func TestPermissionCodesForRoute(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:unlock"})
 
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/password-change-request", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:user:forcePasswordChange"})
+
 		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/lock", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:lock"})

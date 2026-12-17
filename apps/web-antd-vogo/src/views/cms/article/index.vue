@@ -21,12 +21,14 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -89,7 +91,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 190 },
+  createActionColumn(3),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -307,17 +309,24 @@ useFieldAccess('cms:article');
             }}
           </a-tag>
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button size="small" type="link" @click="handleEdit(record)">
-            {{ $t('common.edit') }}
-          </a-button>
-          <a-button v-if="canPublish" size="small" type="link" @click="handlePublish(record)">
-            {{ record.status === 1 ? $t('cms.article.offline') : $t('cms.article.publish') }}
-          </a-button>
-          <a-button danger size="small" type="link" @click="handleDelete(record)">
-            {{ $t('common.delete') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            { key: 'handleEdit', label: $t('common.edit'), run: () => handleEdit(record) },
+            {
+              key: 'handlePublish',
+              label: record.status === 1 ? $t('cms.article.offline') : $t('cms.article.publish'),
+              visible: Boolean(canPublish),
+              run: () => handlePublish(record),
+            },
+            {
+              key: 'handleDelete',
+              label: $t('common.delete'),
+              danger: true,
+              run: () => handleDelete(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

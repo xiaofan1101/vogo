@@ -14,9 +14,11 @@ interface BasicUserInfo {
    */
   avatar: string;
   /**
-   * 是否必须先修改初始密码
+   * 是否必须先修改密码
    */
   mustChangePassword?: boolean;
+  /** 本次登录受管理员的改密要求限制（要求在本次登录之后才设的不算） */
+  sessionPasswordChangeRequested?: boolean;
   /** 本地密码超过有效天数，需要先修改密码 */
   passwordExpired?: boolean;
   /**

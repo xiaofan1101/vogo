@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   test: vi.fn(),
   usage: vi.fn(),
 }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
@@ -100,6 +101,17 @@ function rowButtons(rowIndex: number) {
   }));
 }
 
+async function openMore(rowIndex: number) {
+  rowButtons(rowIndex)
+    .find((item) => item.text === 'common.more')!
+    .button.click();
+  await flush();
+  return [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].map((button) => ({
+    button,
+    text: button.textContent?.trim(),
+  }));
+}
+
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
@@ -113,7 +125,8 @@ describe('storage config', () => {
     await mountPage();
     expect(document.body.textContent).toContain('system.texts.defaultStorage');
     expect(rowButtons(0).map((item) => item.text)).not.toContain('system.texts.delete');
-    expect(rowButtons(1).map((item) => item.text)).toContain('system.texts.delete');
+    const more = await openMore(1);
+    expect(more.map((item) => item.text)).toContain('system.texts.delete');
   });
 
   it('tests connectivity and sets the default', async () => {
@@ -130,9 +143,8 @@ describe('storage config', () => {
       .button.click();
     await flush();
     expect(api.test).toHaveBeenCalledWith('2');
-    rowButtons(1)
-      .find((item) => item.text === 'system.texts.setAsDefault')!
-      .button.click();
+    const more = await openMore(1);
+    more.find((item) => item.text === 'system.texts.setAsDefault')!.button.click();
     await flush();
     expect(api.default).toHaveBeenCalledWith('2');
   });

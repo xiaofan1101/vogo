@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "Thao tác",
     "cancel": "Hủy",
     "confirm": "Xác nhận",
     "createdAt": "Thời gian tạo",
@@ -333,7 +332,6 @@
     "validateStatus": "Chọn trạng thái",
     "validateTenantId": "Nhập ID tenant",
     "valueUnlimited": "0 = không giới hạn",
-    "resetAdminPassword": "Đặt lại mật khẩu quản trị viên",
     "resetAdminPasswordTitle": "Đặt lại mật khẩu quản trị viên tenant",
     "resetAdminPasswordHint": "Hệ thống sẽ tạo một mật khẩu tạm thời 16 ký tự cho người dùng đã chọn và chỉ hiển thị một lần. Sau khi đặt lại, mọi phiên đăng nhập của người dùng này mất hiệu lực ngay, khóa đăng nhập đồng thời được gỡ, xác thực hai yếu tố đã bật cũng bị xóa, lần đăng nhập tiếp theo bắt buộc phải đổi mật khẩu.",
     "resetAdminPasswordFallback": "Tenant này không có quản trị viên tenant có thể nhận diện, bên dưới liệt kê tất cả tài khoản cục bộ đang bật, hãy kiểm tra rồi chọn.",

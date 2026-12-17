@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
   publicNamespaces: vi.fn(),
   saveApp: vi.fn(),
 }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));

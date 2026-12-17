@@ -9,8 +9,10 @@ import { deleteGenCodesApi, getGenCodesListApi, getGenDetailApi } from '#/api/de
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -41,7 +43,7 @@ const columns = computed(() => [
     title: $t('dev.texts.createdAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { align: 'center' as const, key: 'action', title: $t('dev.texts.actions'), width: 140 },
+  createActionColumn(2, 170),
 ]);
 
 async function loadData() {
@@ -135,16 +137,22 @@ onMounted(() => {
             {{ record.genStatus === 2 ? $t('dev.texts.generated') : $t('dev.texts.saved') }}
           </a-tag>
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a-button size="small" type="link" @click="handleContinue(record)">
-              {{ $t('dev.texts.continueConfiguration') }}
-            </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
-              {{ $t('dev.texts.delete') }}
-            </a-button>
-          </a-space>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleContinue',
+              label: $t('dev.texts.continueConfiguration'),
+              run: () => handleContinue(record),
+            },
+            {
+              key: 'handleDelete',
+              label: $t('dev.texts.delete'),
+              danger: true,
+              run: () => handleDelete(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
   </div>

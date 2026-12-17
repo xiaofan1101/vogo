@@ -27,7 +27,6 @@
     "menuOrder": "메뉴 정렬 순서",
     "menuConfiguration": "메뉴 설정",
     "menuIcon": "메뉴 아이콘",
-    "actions": "작업",
     "viewAndContinueConfiguringPreviousGenerationRecords": "이전 생성 기록을 보고 이어서 설정",
     "search": "조회",
     "queryOperator": "조회 방식",

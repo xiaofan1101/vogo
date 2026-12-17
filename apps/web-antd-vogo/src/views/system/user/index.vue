@@ -23,6 +23,7 @@ import {
   lockUserApi,
   markUserRestoreRenameHandledApi,
   resetUserPasswordApi,
+  setUserPasswordChangeRequestApi,
   setUserStatusApi,
   unlockUserApi,
 } from '#/api/system/user';
@@ -34,13 +35,14 @@ import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableCellTags from '#/components/table-cell-tags.vue';
-import TableRowMore from '#/components/table-row-more.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { downloadCsv } from '#/utils/csv';
@@ -48,7 +50,7 @@ import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
-import { joinList } from '#/utils/list-text';
+import { joinList, withNote } from '#/utils/list-text';
 
 import UserBatchActions from './batch-actions.vue';
 import UserDetail from './detail.vue';
@@ -60,7 +62,7 @@ defineOptions({ name: 'UserManagement' });
 const { listExport, setListExport } = useListExport();
 const { hasAccessByCodes } = useAccess();
 // 导出任务要求同时具备创建导出任务和导出用户两个权限，与服务端校验一致。
-const { ready: fieldsReady } = useFieldAccess('system:user');
+const { canView, ready: fieldsReady } = useFieldAccess('system:user');
 const deptOptions = ref<{ label: string; value: string }[]>([]);
 const postOptions = ref<{ label: string; value: string }[]>([]);
 const roleOptions = ref<{ label: string; value: string }[]>([]);
@@ -201,15 +203,18 @@ const columns = computed(() => [
     width: LIST_WIDTH.sort,
   },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 200 },
+  createActionColumn('more'),
 ]);
 const {
+  allSelected,
+  handleBatchAction,
   clearSelection: clearBatchSelection,
   handleBatchDelete,
   handleBatchStatus,
   loadingAction: batchLoadingAction,
   rowSelection: batchRowSelection,
   selectedIds: batchSelectedIds,
+  selectedRows: batchSelectedRows,
   selectedRowKeys: batchSelectedRowKeys,
 } = useTableBatchSelection<UserApi.Item>({
   deleteRequest: deleteUserApi,
@@ -225,6 +230,64 @@ function isManualLockDisabled(record: UserApi.Item) {
     record.id === userStore.userInfo?.userId ||
     (record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value)
   );
+}
+
+const passwordChangePermission = 'system:user:forcePasswordChange';
+// 一次强制改密最多选中的账号数，与后端 UserPasswordChangeRequestReq 的 ids 上限一致。
+const PASSWORD_CHANGE_BATCH_LIMIT = 100;
+
+function passwordBlockedReason(record: UserApi.Item, reset = false) {
+  if (record.id === userStore.userInfo?.userId) {
+    return reset
+      ? $t('system.user.passwordChange.selfReset')
+      : $t('system.user.passwordChange.self');
+  }
+  if (record.identitySourceId && record.identitySourceId !== '0')
+    return $t('identity.managedPassword');
+  if (record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value)
+    return $t('system.user.passwordChange.protected');
+  return '';
+}
+
+const passwordChangeActions = computed(() => {
+  if (!hasAccessByCodes([passwordChangePermission]) || !canView('passwordChangeRequested'))
+    return [];
+  const blocked =
+    batchSelectedIds.value.length > PASSWORD_CHANGE_BATCH_LIMIT
+      ? $t('system.user.passwordChange.limit')
+      : batchSelectedRows.value.map((row) => row && passwordBlockedReason(row)).find(Boolean);
+  return [
+    {
+      key: 'forcePasswordChange',
+      label: $t('system.user.passwordChange.batch'),
+      title: blocked,
+      disabled:
+        Boolean(blocked) || !allSelected((row) => row.passwordChangeRequested !== undefined),
+      confirm: [
+        $t('system.texts.batchSelectedUsersArg0', { arg0: batchSelectedIds.value.length }),
+        $t('system.user.passwordChange.requireHint'),
+      ].join(' '),
+      run: () => handleBatchAction((ids) => setUserPasswordChangeRequestApi(ids, 'require')),
+    },
+  ];
+});
+
+function handlePasswordChangeRequest(record: UserApi.Item) {
+  const cancel = record.passwordChangeRequested;
+  const label = cancel
+    ? $t('system.user.passwordChange.cancel')
+    : $t('system.user.passwordChange.require');
+  Modal.confirm({
+    title: withNote(label, record.username),
+    content: cancel
+      ? $t('system.user.passwordChange.cancelHint')
+      : $t('system.user.passwordChange.requireHint'),
+    async onOk() {
+      await setUserPasswordChangeRequestApi([record.id], cancel ? 'cancel' : 'require');
+      message.success($t('system.texts.operationSuccessful'));
+      await loadData();
+    },
+  });
 }
 
 function handleDataViewChange() {
@@ -513,17 +576,36 @@ async function loadSearchOptions() {
 }
 onMounted(loadSearchOptions);
 // 单行操作继续遵守当前账号和平台超管限制。
-function moreActions(record: UserApi.Item) {
+function rowActions(record: UserApi.Item) {
+  const resetReason = passwordBlockedReason(record, true);
+  const changeReason = passwordBlockedReason(record);
   return [
+    { key: 'detail', label: $t('system.texts.details'), run: () => showDetail(record) },
+    {
+      key: 'edit',
+      label: $t('system.texts.edit'),
+      access: 'system:user:edit',
+      disabled: record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value,
+      run: () => handleEdit(record),
+    },
     {
       key: 'resetPwd',
       access: 'system:user:resetPwd',
       label: $t('system.texts.resetPassword'),
       run: () => handleResetPassword(record),
-      disabled: Boolean(
-        (record.identitySourceId && record.identitySourceId !== '0') ||
-        (record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value),
-      ),
+      title: resetReason,
+      disabled: Boolean(resetReason),
+    },
+    {
+      key: 'forcePasswordChange',
+      access: passwordChangePermission,
+      label: record.passwordChangeRequested
+        ? $t('system.user.passwordChange.cancel')
+        : $t('system.user.passwordChange.require'),
+      visible: record.passwordChangeRequested !== undefined && canView('passwordChangeRequested'),
+      title: changeReason,
+      disabled: Boolean(changeReason),
+      run: () => handlePasswordChangeRequest(record),
     },
     {
       key: 'lock',
@@ -542,7 +624,7 @@ function moreActions(record: UserApi.Item) {
       disabled: Boolean(record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value),
     },
     {
-      key: 'edit',
+      key: 'restoreRename',
       access: 'system:user:edit',
       label: $t('system.user.restoreRename.handled'),
       run: () => handleRestoreRenameHandled(record),
@@ -648,6 +730,7 @@ function moreActions(record: UserApi.Item) {
     </template>
     <template #batch>
       <TableBatchActions
+        :actions="passwordChangeActions"
         allow-delete
         allow-status
         delete-access-code="system:user:delete"
@@ -747,21 +830,10 @@ function moreActions(record: UserApi.Item) {
         <template v-if="column.key === 'postNames'">
           {{ joinList(record.postNames ?? []) || '—' }}
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button size="small" type="link" @click="showDetail(record)">
-            {{ $t('system.texts.details') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:user:edit'"
-            :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
-            size="small"
-            type="link"
-            @click="handleEdit(record)"
-          >
-            {{ $t('system.texts.edit') }}
-          </a-button>
-          <TableRowMore :items="moreActions(record as UserApi.Item)" />
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="rowActions(record as UserApi.Item)"
+        />
       </template>
     </a-table>
 

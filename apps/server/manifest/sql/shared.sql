@@ -233,6 +233,7 @@ CREATE TABLE shared.admin_user (
     inbox_cleared_at timestamp with time zone,
     restore_renamed_from character varying(64),
     restore_renamed_at timestamp with time zone,
+    password_change_request_id bigint DEFAULT 0 NOT NULL,
     CONSTRAINT admin_user_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from),
@@ -2367,6 +2368,7 @@ COMMENT ON COLUMN shared.admin_user.valid_until IS '账号失效时间';
 COMMENT ON COLUMN shared.admin_user.locked_until IS '管理员手动锁定截止时间；为空或早于当前时间表示未锁定，不作为失败计数重置点';
 COMMENT ON COLUMN shared.admin_user.login_failure_reset_at IS '登录失败计数重置点，由解除锁定、找回密码和平台重置租户管理员密码写入；之前各 IP 的登录失败不再计入，为空表示从未解除';
 COMMENT ON COLUMN shared.admin_user.last_login_at IS '最近一次登录成功的时间；登录不计为修改账号';
+COMMENT ON COLUMN shared.admin_user.password_change_request_id IS '管理员发起的下次登录改密要求编号，0 表示无要求';
 COMMENT ON COLUMN shared.admin_user.must_change_password IS '是否要求用户下次登录后先修改密码';
 COMMENT ON COLUMN shared.admin_user.mfa_secret IS '二次验证（TOTP）密钥密文，用平台加密主密钥信封加密并绑定租户和账号；NULL 表示没有密钥';
 COMMENT ON COLUMN shared.admin_user.mfa_enabled_at IS '二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）';
@@ -2651,6 +2653,7 @@ VALUES
   (2017, 'default', 201, 3, '0/150/201/', 'UserUnlock', 'menu.seed.UserUnlock', '', '', '', 3, 'system:user:unlock', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2018, 'default', 201, 3, '0/150/201/', 'UserLock', 'menu.seed.UserLock', '', '', '', 3, 'system:user:lock', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2019, 'default', 201, 3, '0/150/201/', 'UserResetMfa', 'menu.seed.UserResetMfa', '', '', '', 3, 'system:user:resetMfa', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (20110, 'default', 201, 3, '0/150/201/', 'UserForcePasswordChange', 'menu.seed.UserForcePasswordChange', '', '', '', 3, 'system:user:forcePasswordChange', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2020, 'default', 202, 3, '0/200/202/', 'RoleList', 'menu.seed.RoleList', '', '', '', 3, 'system:role:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2021, 'default', 202, 3, '0/200/202/', 'RoleAdd', 'menu.seed.RoleAdd', '', '', '', 3, 'system:role:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2022, 'default', 202, 3, '0/200/202/', 'RoleEdit', 'menu.seed.RoleEdit', '', '', '', 3, 'system:role:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2985,6 +2988,7 @@ VALUES
   (11034, 'default', 1, 2104, NOW()),
   (11052, 'default', 1, 2017, NOW()),
   (11053, 'default', 1, 2018, NOW()),
+  (11059, 'default', 1, 20110, NOW()),
   (11058, 'default', 1, 2019, NOW()),
   (11035, 'default', 1, 3011, NOW()),
   (11040, 'default', 1, 5011, NOW()),

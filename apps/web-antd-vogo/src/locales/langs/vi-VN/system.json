@@ -38,7 +38,6 @@
     "menuType": "Loại menu",
     "menuName": "Tên menu",
     "menuPermissions": "Quyền menu",
-    "actions": "Thao tác",
     "operationSuccessful": "Thao tác thành công",
     "operationModule": "Mô-đun thao tác",
     "operationTarget": "Đối tượng thao tác",
@@ -642,7 +641,6 @@
     "orderStatusClosed": "Đã đóng",
     "createdAt": "Thời gian tạo",
     "paidAt": "Thời gian thanh toán",
-    "actions": "Thao tác",
     "allStatus": "Tất cả trạng thái"
   },
   "dataExport": {
@@ -673,6 +671,17 @@
     }
   },
   "user": {
+    "passwordChange": {
+      "require": "Buộc đổi mật khẩu",
+      "cancel": "Hủy yêu cầu đổi mật khẩu",
+      "batch": "Buộc đổi mật khẩu hàng loạt",
+      "requireHint": "Người dùng phải đổi mật khẩu ở lần đăng nhập tiếp theo. Mật khẩu và phiên hiện tại không bị ảnh hưởng.",
+      "cancelHint": "Chỉ hủy yêu cầu của quản trị viên. Quy tắc về mật khẩu ban đầu và hết hạn vẫn áp dụng.",
+      "self": "Bạn không thể đặt hoặc hủy yêu cầu này cho chính mình.",
+      "selfReset": "Không thể đặt lại mật khẩu của chính mình. Vui lòng dùng “Đổi mật khẩu”.",
+      "protected": "Chỉ siêu quản trị viên nền tảng mới có thể quản lý tài khoản siêu quản trị viên.",
+      "limit": "Mỗi lần thao tác hàng loạt chỉ hỗ trợ tối đa 100 mục."
+    },
     "restoreRename": {
       "tag": "Đổi tên khi khôi phục",
       "tooltip": "Tên đăng nhập gốc: {from}. Bị trùng với quản trị viên khác khi khôi phục bản sao lưu lúc {at} nên đã được tự động đổi tên.",

@@ -31,9 +31,11 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { setFilterDateRange } from '#/utils/list-filters';
@@ -80,7 +82,7 @@ const columns = computed(() => [
     dataIndex: 'createdAt',
     width: LIST_WIDTH.dateTime,
   },
-  { title: t('actions'), key: 'action', width: 170, fixed: 'right' as const },
+  createActionColumn(2),
 ]);
 let requestSerial = 0;
 async function loadData() {
@@ -294,16 +296,18 @@ onBeforeUnmount(() => {
             {{ t(record.isRead ? 'read' : 'unread') }}
           </a-tag>
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a-button type="link" size="small" @click="openDetail(record.id)">
-              {{ t('detail') }}
-            </a-button>
-            <a-button type="link" danger size="small" @click="remove(record)">
-              {{ $t('core.inbox.remove') }}
-            </a-button>
-          </a-space>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            { key: 'openDetail', label: t('detail'), run: () => openDetail(record.id) },
+            {
+              key: 'remove',
+              label: $t('core.inbox.remove'),
+              danger: true,
+              run: () => remove(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
     <a-drawer

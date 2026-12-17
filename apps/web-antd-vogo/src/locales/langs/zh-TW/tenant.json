@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "操作",
     "cancel": "取消",
     "confirm": "確定",
     "createdAt": "建立時間",
@@ -333,7 +332,6 @@
     "validateStatus": "請選擇狀態",
     "validateTenantId": "請輸入租戶 ID",
     "valueUnlimited": "0=不限",
-    "resetAdminPassword": "重設管理員密碼",
     "resetAdminPasswordTitle": "重設租戶管理員密碼",
     "resetAdminPasswordHint": "將為所選使用者產生一組 16 位數的臨時密碼，僅顯示一次。重設後該使用者所有已登入的工作階段將立即失效，同時解除登入鎖定，並清除已啟用的兩步驟驗證，下次登入時必須變更密碼。",
     "resetAdminPasswordFallback": "此租戶沒有可識別的租戶管理員，下方列出所有已啟用的本機帳號，請確認後選擇。",

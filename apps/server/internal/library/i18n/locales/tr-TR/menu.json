@@ -379,6 +379,7 @@
   "menu.seed.UserList": "Kullanıcıları görüntüle",
   "menu.seed.UserLock": "Hesabı kilitle",
   "menu.seed.UserManagement": "Kullanıcılar",
+  "menu.seed.UserForcePasswordChange": "Parola değişikliği iste",
   "menu.seed.UserResetMfa": "İki faktörlü kimlik doğrulamayı sıfırla",
   "menu.seed.UserResetPwd": "Parolayı sıfırla",
   "menu.seed.UserUnlock": "Hesap kilidini aç",

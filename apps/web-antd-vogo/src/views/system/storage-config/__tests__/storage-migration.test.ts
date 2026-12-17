@@ -43,7 +43,7 @@ describe('storage usage and migration', () => {
     const page = readSource('../index.vue');
     expect(api).toContain("'/admin/storage-config/migrate'");
     expect(api).toContain("'/admin/storage-config/usage'");
-    expect(page).toContain('v-access:code="\'system:storage-config:migrate\'"');
+    expect(page).toContain("access: 'system:storage-config:migrate'");
     expect(page).toContain('<StorageMigrations');
   });
 

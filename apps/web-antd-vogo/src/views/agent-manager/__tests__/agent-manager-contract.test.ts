@@ -78,7 +78,7 @@ describe('agent manager architecture contract', () => {
     expect(configuration).not.toContain('privateKeyCiphertext');
     expect(configuration).toContain("activation: 'pending'");
     expect(api).toContain("activation: 'pending' | 'ticket'");
-    expect(configuration).toContain('v-access:code="\'agent-manager:configuration:package\'"');
+    expect(configuration).toContain("access: 'agent-manager:configuration:package'");
     expect(configuration).toContain('downloadFileFromBlob');
     expect(configuration).toContain('agent-manager.configuration.packageHint');
     expect(nodes).not.toContain('privateKeyPem');

@@ -18,13 +18,15 @@ import HistoryRangePicker from '#/components/history-range-picker.vue';{{end}}
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
-import TableBatchActions from '#/components/table-batch-actions.vue';{{if .HasStatus}}
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';{{if .HasStatus}}
 import TableStatusSwitch from '#/components/table-status-switch.vue';{{end}}
 {{if .HasQuery "dictList"}}import { useDictOptions } from '#/composables/use-dict-options';
 {{end}}import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
@@ -66,7 +68,7 @@ const editRecordId = ref<null | string>(null);
 const columns = computed(() => [{{range $index, $column := .ListColumns}}
   { {{if eq $index 0}}fixed: 'left' as const, {{end}}dataIndex: '{{.TsName}}', title: $t('{{webFieldKey $ .}}'), width: {{listColumnWidth .}}{{if or (eq .Align "center") (eq .Align "right")}}, align: '{{.Align}}' as const{{end}} },{{end}}
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('common.actions'), width: 150 },
+  createActionColumn(2),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -251,10 +253,13 @@ useFieldAccess('{{.Resource}}');
             :request="(checked: boolean) => handleStatusChange(record, checked)"
           />
         </template>{{end}}
-        <template v-if="column.key === 'action'">
-          <a-button v-access:code="'{{.Resource}}:edit'" type="link" size="small" @click="handleEdit(record)">{{vueText "common.edit"}}</a-button>
-          <a-button v-access:code="'{{.Resource}}:delete'" type="link" size="small" danger @click="handleDelete(record)">{{vueText "common.delete"}}</a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            { key: 'edit', access: '{{.Resource}}:edit', label: $t('common.edit'), run: () => handleEdit(record) },
+            { key: 'delete', access: '{{.Resource}}:delete', label: $t('common.delete'), danger: true, run: () => handleDelete(record) },
+          ]"
+        />
       </template>
     </a-table>
     <EditModal v-model:open="editOpen" :record-id="editRecordId" @success="loadData" />

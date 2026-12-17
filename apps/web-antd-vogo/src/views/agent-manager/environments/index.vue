@@ -22,11 +22,13 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
@@ -83,7 +85,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 220 },
+  createActionColumn(2),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -382,28 +384,25 @@ useFieldAccess('agent-manager:environment');
               :request="(checked: boolean) => changeStatus(record, checked)"
             />
           </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space :size="2">
-              <a-button
-                v-access:code="'agent-manager:environment:manage'"
-                size="small"
-                type="link"
-                @click="openEditor(record)"
-              >
-                {{ $t('agent-manager.common.edit') }}
-              </a-button>
-              <a-button
-                v-if="!record.isDefault"
-                v-access:code="'agent-manager:environment:manage'"
-                danger
-                size="small"
-                type="link"
-                @click="remove(record)"
-              >
-                {{ $t('agent-manager.common.delete') }}
-              </a-button>
-            </a-space>
-          </template>
+          <TableRowActions
+            v-else-if="column.key === 'action'"
+            :items="[
+              {
+                key: 'openEditor',
+                label: $t('agent-manager.common.edit'),
+                access: 'agent-manager:environment:manage',
+                run: () => openEditor(record),
+              },
+              {
+                key: 'remove',
+                label: $t('agent-manager.common.delete'),
+                access: 'agent-manager:environment:manage',
+                visible: Boolean(!record.isDefault),
+                danger: true,
+                run: () => remove(record),
+              },
+            ]"
+          />
         </template>
       </a-table>
 

@@ -18,9 +18,11 @@ import {
   purgeDeletedDataApi,
   restoreDeletedDataApi,
 } from '#/api/system/deleted-data';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { deletedFieldWidth, deletedResourceFields } from './deleted-data-resources';
@@ -137,7 +139,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.actor,
   },
   { key: 'deletedAt', title: $t('deleted-data.deletedAt'), width: LIST_WIDTH.dateTime },
-  { key: 'action', title: $t('deleted-data.actions'), width: 280 },
+  createActionColumn(2, 220),
 ]);
 
 const rowSelection = computed(() =>
@@ -440,29 +442,27 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
               {{ formatDateTime(record.deletedAt) || '—' }}
             </template>
             <template v-else-if="column.key === 'action'">
-              <a-space>
-                <a-button
-                  v-if="canRestore"
-                  type="link"
-                  size="small"
-                  :disabled="busy || Boolean(record.restoreBlockedReason)"
-                  :title="reasonText(record.restoreBlockedReason)"
-                  @click="mutate('restore', [record.id])"
-                >
-                  {{ $t('deleted-data.restore') }}
-                </a-button>
-                <a-button
-                  v-if="canPurge"
-                  type="link"
-                  size="small"
-                  danger
-                  :disabled="busy || Boolean(record.purgeBlockedReason)"
-                  :title="reasonText(record.purgeBlockedReason)"
-                  @click="mutate('purge', [record.id])"
-                >
-                  {{ $t('deleted-data.purge') }}
-                </a-button>
-              </a-space>
+              <TableRowActions
+                :items="[
+                  {
+                    key: 'restore',
+                    label: $t('deleted-data.restore'),
+                    visible: Boolean(canRestore),
+                    disabled: busy || Boolean(record.restoreBlockedReason),
+                    title: reasonText(record.restoreBlockedReason),
+                    run: () => mutate('restore', [record.id]),
+                  },
+                  {
+                    key: 'purge',
+                    label: $t('deleted-data.purge'),
+                    visible: Boolean(canPurge),
+                    danger: true,
+                    disabled: busy || Boolean(record.purgeBlockedReason),
+                    title: reasonText(record.purgeBlockedReason),
+                    run: () => mutate('purge', [record.id]),
+                  },
+                ]"
+              />
               <div
                 v-if="record.restoreBlockedReason || record.purgeBlockedReason"
                 class="text-xs text-muted-foreground"

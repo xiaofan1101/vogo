@@ -38,7 +38,6 @@
     "menuType": "Menütyp",
     "menuName": "Menüname",
     "menuPermissions": "Menüberechtigungen",
-    "actions": "Aktionen",
     "operationSuccessful": "Vorgang erfolgreich",
     "operationModule": "Vorgangsmodul",
     "operationTarget": "Vorgangsobjekt",
@@ -642,7 +641,6 @@
     "orderStatusClosed": "Geschlossen",
     "createdAt": "Erstellt am",
     "paidAt": "Bezahlt am",
-    "actions": "Aktionen",
     "allStatus": "Alle Status"
   },
   "dataExport": {
@@ -673,6 +671,17 @@
     }
   },
   "user": {
+    "passwordChange": {
+      "require": "Passwortwechsel verlangen",
+      "cancel": "Anforderung aufheben",
+      "batch": "Passwortwechsel für Auswahl verlangen",
+      "requireHint": "Bei der nächsten Anmeldung muss das Passwort geändert werden. Aktuelle Passwörter und Sitzungen bleiben gültig.",
+      "cancelHint": "Nur die Anforderung des Administrators entfällt. Regeln für anfängliche und abgelaufene Passwörter gelten weiterhin.",
+      "self": "Sie können den Passwortwechsel für Ihr eigenes Konto weder anfordern noch aufheben.",
+      "selfReset": "Sie können Ihr eigenes Passwort nicht zurücksetzen. Verwenden Sie stattdessen „Passwort ändern“.",
+      "protected": "Nur Plattform-Superadministratoren können Superadministratorkonten verwalten.",
+      "limit": "Ein Stapelvorgang kann höchstens 100 Einträge umfassen."
+    },
     "restoreRename": {
       "tag": "Bei Wiederherstellung umbenannt",
       "tooltip": "Ursprünglicher Benutzername: {from}. Er kollidierte bei der Wiederherstellung einer Sicherung am {at} mit einem anderen Administrator und wurde automatisch umbenannt.",

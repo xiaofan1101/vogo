@@ -18,6 +18,7 @@ import (
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
+	"vogo/internal/library/operlog"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/relations"
 	"vogo/internal/library/safelog"
@@ -150,19 +151,20 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 	tenantId := bizctx.TenantID(ctx)
 
 	var user struct {
-		Id                 int64       `json:"id"`
-		Username           string      `json:"username"`
-		RealName           string      `json:"real_name"`
-		AvatarAttachmentId int64       `json:"avatar_attachment_id"`
-		MustChangePassword bool        `json:"must_change_password"`
-		IdentitySourceId   int64       `json:"identity_source_id"`
-		LocalLoginEnabled  bool        `json:"local_login_enabled"`
-		MfaEnabledAt       *gtime.Time `json:"mfa_enabled_at"`
-		PasswordChangedAt  *gtime.Time `json:"password_changed_at"`
+		Id                      int64       `json:"id"`
+		Username                string      `json:"username"`
+		RealName                string      `json:"real_name"`
+		AvatarAttachmentId      int64       `json:"avatar_attachment_id"`
+		PasswordChangeRequestID int64       `json:"password_change_request_id"`
+		MustChangePassword      bool        `json:"must_change_password"`
+		IdentitySourceId        int64       `json:"identity_source_id"`
+		LocalLoginEnabled       bool        `json:"local_login_enabled"`
+		MfaEnabledAt            *gtime.Time `json:"mfa_enabled_at"`
+		PasswordChangedAt       *gtime.Time `json:"password_changed_at"`
 	}
 
 	err = dao.AdminUser.Ctx(ctx).
-		Fields("id, username, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, must_change_password, identity_source_id, local_login_enabled, mfa_enabled_at, password_changed_at").
+		Fields("id, username, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, must_change_password, password_change_request_id, identity_source_id, local_login_enabled, mfa_enabled_at, password_changed_at").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user)
 	if err != nil && !pgmodel.IsNoRows(err) {
@@ -202,18 +204,20 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 	avatar, avatarExpiresAt := signUserAvatar(ctx, tenantId, user.AvatarAttachmentId)
 	passwordExpired := systemcredential.AdminPasswordExpired(user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId,
 		systemconfig.Config().RuntimeIntForTenant(ctx, tenantId, systemconfig.PasswordMaxAgeDaysKey, 0), time.Now())
+	requested := bizctx.Current(ctx).RequiresPasswordChange(user.PasswordChangeRequestID)
 	return &model.UserInfoOutput{
-		UserId:             user.Id,
-		TenantId:           tenantId,
-		Username:           user.Username,
-		RealName:           user.RealName,
-		Avatar:             avatar,
-		AvatarExpiresAt:    avatarExpiresAt,
-		Roles:              roleCodes,
-		HomePath:           systemconfig.Config().RuntimeString(ctx, "tenant.defaultHomePath", "/analytics"),
-		Desc:               "",
-		MustChangePassword: user.MustChangePassword || passwordExpired,
-		PasswordExpired:    passwordExpired,
+		UserId:                         user.Id,
+		TenantId:                       tenantId,
+		Username:                       user.Username,
+		RealName:                       user.RealName,
+		Avatar:                         avatar,
+		AvatarExpiresAt:                avatarExpiresAt,
+		Roles:                          roleCodes,
+		HomePath:                       systemconfig.Config().RuntimeString(ctx, "tenant.defaultHomePath", "/analytics"),
+		Desc:                           "",
+		MustChangePassword:             user.MustChangePassword || requested || passwordExpired,
+		SessionPasswordChangeRequested: requested,
+		PasswordExpired:                passwordExpired,
 		MfaSetupRequired: systemcredential.AccountMfaSetupRequired(user.IdentitySourceId, user.MfaEnabledAt, func() bool {
 			return systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
 		}),
@@ -323,31 +327,32 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 	offset := (req.Page - 1) * req.PageSize
 	type userRow struct {
 		model.AuditInfo
-		Id                 int64       `json:"id"`
-		Username           string      `json:"username"`
-		RealName           string      `json:"real_name"`
-		AvatarAttachmentId int64       `json:"avatar_attachment_id"`
-		Email              string      `json:"email"`
-		Phone              string      `json:"phone"`
-		Gender             int         `json:"gender"`
-		IdentitySourceId   int64       `json:"identity_source_id"`
-		DeptId             int64       `json:"dept_id"`
-		DeptName           string      `json:"dept_name"`
-		PostIds            string      `json:"post_ids"`
-		ValidFrom          *gtime.Time `json:"valid_from"`
-		ValidUntil         *gtime.Time `json:"valid_until"`
-		LockedUntil        *gtime.Time `json:"locked_until"`
-		MfaEnabled         bool        `json:"mfa_enabled"`
-		LastLoginAt        *gtime.Time `json:"last_login_at"`
-		RestoreRenamedFrom string      `json:"restore_renamed_from"`
-		RestoreRenamedAt   *gtime.Time `json:"restore_renamed_at"`
-		Status             int         `json:"status"`
-		Sort               int         `json:"sort"`
-		Remark             string      `json:"remark"`
+		Id                      int64       `json:"id"`
+		Username                string      `json:"username"`
+		RealName                string      `json:"real_name"`
+		AvatarAttachmentId      int64       `json:"avatar_attachment_id"`
+		Email                   string      `json:"email"`
+		Phone                   string      `json:"phone"`
+		Gender                  int         `json:"gender"`
+		IdentitySourceId        int64       `json:"identity_source_id"`
+		DeptId                  int64       `json:"dept_id"`
+		DeptName                string      `json:"dept_name"`
+		PostIds                 string      `json:"post_ids"`
+		ValidFrom               *gtime.Time `json:"valid_from"`
+		ValidUntil              *gtime.Time `json:"valid_until"`
+		LockedUntil             *gtime.Time `json:"locked_until"`
+		PasswordChangeRequested bool        `json:"password_change_requested"`
+		MfaEnabled              bool        `json:"mfa_enabled"`
+		LastLoginAt             *gtime.Time `json:"last_login_at"`
+		RestoreRenamedFrom      string      `json:"restore_renamed_from"`
+		RestoreRenamedAt        *gtime.Time `json:"restore_renamed_at"`
+		Status                  int         `json:"status"`
+		Sort                    int         `json:"sort"`
+		Remark                  string      `json:"remark"`
 	}
 	var items []userRow
 	if err := buildModel().
-		Fields("u.id, u.username, u.real_name, COALESCE(u.avatar_attachment_id, 0) AS avatar_attachment_id, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.last_login_at, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name, u.mfa_enabled_at IS NOT NULL AS mfa_enabled, COALESCE(u.restore_renamed_from, '') AS restore_renamed_from, u.restore_renamed_at").
+		Fields("u.id, u.username, u.real_name, COALESCE(u.avatar_attachment_id, 0) AS avatar_attachment_id, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.last_login_at, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name, u.mfa_enabled_at IS NOT NULL AS mfa_enabled, u.password_change_request_id <> 0 AS password_change_requested, COALESCE(u.restore_renamed_from, '') AS restore_renamed_from, u.restore_renamed_at").
 		Order("u.sort ASC, u.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -413,6 +418,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			ValidUntil:               item.ValidUntil,
 			LockedUntil:              item.LockedUntil,
 			IsLocked:                 systemauditlog.AdminUserLockedAt(now, item.LockedUntil),
+			PasswordChangeRequested:  item.PasswordChangeRequested,
 			MfaEnabled:               item.MfaEnabled,
 			LastLoginAt:              item.LastLoginAt,
 			RestoreRenamedFrom:       item.RestoreRenamedFrom,
@@ -1167,6 +1173,70 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 	return nil
 }
 
+// RequirePasswordChange 只改变手动要求。已登录的会话没有新编号，不需要下线或刷新会话版本。
+// 先按编号依次锁定和校验全部目标，再一次写入，重复设置不更新已有编号。
+func (s *sUser) RequirePasswordChange(ctx context.Context, ids []int64, required bool) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
+	action := "password-change-request"
+	if !required {
+		action = "cancel-password-change-request"
+		operlog.ReportAction(ctx, action)
+	}
+	tenantID, actorID := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
+	if slices.Contains(ids, actorID) {
+		return inputerror.Invalid("user.password_change_self")
+	}
+	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		superRoleID, err := systemguard.LockPlatformSuperAdminRole(ctx, tenantID)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := ensurePasswordResettableTx(ctx, tx, tenantID, actorID, superRoleID, id); err != nil {
+				return err
+			}
+		}
+		var rows []struct {
+			Id                      int64
+			PasswordChangeRequestId int64
+		}
+		if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id, password_change_request_id").Where(do.AdminUser{TenantId: tenantID}).WhereIn("id", ids).Scan(&rows); err != nil {
+			return err
+		}
+		if len(rows) != len(ids) {
+			return inputerror.Invalid("user.not_found")
+		}
+		targets := make([]int64, 0, len(rows))
+		for _, row := range rows {
+			if (row.PasswordChangeRequestId != 0) != required {
+				targets = append(targets, row.Id)
+			}
+		}
+		if len(targets) == 0 {
+			return nil
+		}
+		var requestID int64
+		if required {
+			requestID = snowflake.GenID()
+		}
+		result, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantID}).WhereIn("id", targets).
+			Data(do.AdminUser{PasswordChangeRequestId: requestID, UpdatedBy: actorID}).Update()
+		if err := pgmodel.RequireAffected(result, err, len(targets), "user.not_found"); err != nil {
+			return err
+		}
+		for _, id := range targets {
+			operlog.Record(ctx, "admin_user", action, strconv.FormatInt(id, 10), nil, nil)
+		}
+		return nil
+	})
+}
+
 // resetPasswordMaxTargets 一次重置密码最多选中的账号数。每个账号在哈希前后各检查一次（数据范围、本地密码、
 // 权限不超出操作人），批量上限 100 会让一个请求持锁做几百次检查；后台页面一次只重置一个账号，20 个足够批量脚本使用。
 const resetPasswordMaxTargets = 20
@@ -1240,7 +1310,7 @@ func ensurePasswordResettableTx(ctx context.Context, tx gdb.TX, tenantId string,
 	if err := systemguard.EnsureLocalCredentialTx(ctx, tx, tenantId, id); err != nil {
 		return err
 	}
-	if err := systemaccess.CheckUserDataScopeAccess(ctx, id); err != nil {
+	if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id); err != nil {
 		return err
 	}
 	_, err := systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, actorId, superRoleId, id)
@@ -1510,7 +1580,7 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 		if oldPassword == newPassword {
 			return inputerror.Invalid("auth.new_password_same")
 		}
-		if err := systemcredential.SetAdminPasswordTx(ctx, tx, tenantId, userId, newPassword, hash, true, do.AdminUser{MustChangePassword: false, UpdatedBy: userId}); err != nil {
+		if err := systemcredential.SetAdminPasswordTx(ctx, tx, tenantId, userId, newPassword, hash, true, do.AdminUser{PasswordChangeRequestId: 0, MustChangePassword: false, UpdatedBy: userId}); err != nil {
 			return err
 		}
 		return systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)

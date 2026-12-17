@@ -379,6 +379,7 @@
   "menu.seed.UserList": "ユーザーを表示",
   "menu.seed.UserLock": "アカウントをロック",
   "menu.seed.UserManagement": "ユーザー管理",
+  "menu.seed.UserForcePasswordChange": "パスワード変更を要求",
   "menu.seed.UserResetMfa": "2 段階認証をリセット",
   "menu.seed.UserResetPwd": "パスワードをリセット",
   "menu.seed.UserUnlock": "アカウントのロックを解除",

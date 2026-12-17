@@ -15,7 +15,9 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { saveStoredFileDownload } from '#/utils/stored-file-download';
 
@@ -62,7 +64,7 @@ const columns = computed(() => [
     title: $t('system.dataExport.submittedAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 100 },
+  createActionColumn(1),
 ]);
 
 const statusColors: Record<DataExportApi.Status, string> = {
@@ -231,18 +233,19 @@ onBeforeUnmount(() => {
         <template v-else-if="column.dataIndex === 'createdByName'">
           {{ record.createdByName || '-' }}
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button
-            v-if="record.downloadable"
-            v-access:code="'system:data-export:download'"
-            data-test="data-export-download"
-            size="small"
-            type="link"
-            @click="download(record)"
-          >
-            {{ $t('system.texts.download') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'download',
+              label: $t('system.texts.download'),
+              access: 'system:data-export:download',
+              visible: Boolean(record.downloadable),
+              testId: 'data-export-download',
+              run: () => download(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

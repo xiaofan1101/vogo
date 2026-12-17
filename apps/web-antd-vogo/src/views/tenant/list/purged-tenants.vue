@@ -4,7 +4,9 @@ import type { TenantApi } from '#/api/tenant/tenant';
 import { computed, reactive, ref, watch } from 'vue';
 
 import { getPurgedTenantListApi } from '#/api/tenant/tenant';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -36,7 +38,7 @@ const columns = computed(() => [
     title: $t('tenant.list.archivedAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { key: 'action', title: $t('tenant.common.actions'), width: 120 },
+  createActionColumn(1, 120),
 ]);
 
 async function load() {
@@ -107,16 +109,17 @@ watch(open, (value) => {
         <template v-if="column.dataIndex === 'id'">
           <span class="font-mono" :title="record.id">{{ record.id }}</span>
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button
-            v-access:code="'tenant:edit'"
-            size="small"
-            type="link"
-            @click="handleReprovision(record as TenantApi.PurgedItem)"
-          >
-            {{ $t('tenant.list.reprovision') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleReprovision',
+              label: $t('tenant.list.reprovision'),
+              access: 'tenant:edit',
+              run: () => handleReprovision(record as TenantApi.PurgedItem),
+            },
+          ]"
+        />
       </template>
     </a-table>
   </a-modal>

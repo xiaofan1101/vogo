@@ -27,7 +27,6 @@
     "menuOrder": "菜单排序",
     "menuConfiguration": "菜单配置",
     "menuIcon": "菜单图标",
-    "actions": "操作",
     "viewAndContinueConfiguringPreviousGenerationRecords": "查看并继续配置历史生成记录",
     "search": "查询",
     "queryOperator": "查询方式",

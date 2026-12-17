@@ -1,7 +1,6 @@
 {
   "title": "Центр Agent",
   "common": {
-    "actions": "Действия",
     "agentType": "Тип Agent",
     "allEnvironments": "Все среды выполнения",
     "copied": "Скопировано",

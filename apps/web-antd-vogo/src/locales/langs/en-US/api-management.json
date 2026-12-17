@@ -10,7 +10,6 @@
   "service": "Service",
   "accessMode": "Access mode",
   "status": "Status",
-  "actions": "Actions",
   "remark": "Notes",
   "tokenName": "Token name",
   "tokenId": "Token identifier",

@@ -5,10 +5,13 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/test/pgtest"
 )
@@ -40,6 +43,32 @@ func TestAccountGuardRejectsTokensFromAnOlderSessionVersionPostgres(t *testing.T
 	}
 	account.sessionVersion(t, true)
 	assertSessionExpired(t, requestWithIdentity(t, url, session.token, ""))
+}
+
+func TestAccountGuardAppliesManualChangeOnlyToMatchingSessionsPostgres(t *testing.T) {
+	configureAdminAuth(t)
+	account := newAdminAccount(t)
+	version := account.sessionVersion(t, false)
+	url := serveAccountGuard(t)
+	old := account.login(t, version)
+	set := func(requestID int64) {
+		account.tenant.Commit(t, func(ctx context.Context, tx gdb.TX) error {
+			_, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: account.tenant.ID, Id: account.tenant.Actor}).Data(do.AdminUser{PasswordChangeRequestId: requestID}).Update()
+			return err
+		})
+	}
+	set(12)
+	current := account.loginWithRequest(t, version, 12)
+	if got := requestWithIdentity(t, url, old.token, ""); got.body != "ok" {
+		t.Fatalf("earlier session was interrupted: %s", got.body)
+	}
+	if got := requestWithIdentity(t, url, current.token, ""); got.Code != consts.CodeNoPermission || got.Reason != "access.password_change_requested" {
+		t.Fatalf("expected password change gate: %s", got.body)
+	}
+	set(0)
+	if got := requestWithIdentity(t, url, current.token, ""); got.body != "ok" {
+		t.Fatalf("cancellation ignored: %s", got.body)
+	}
 }
 
 // 会话版本过期的旧请求只清理它自己的在线标记，不能把同账号在版本递增后重新登录的新会话一起踢掉。

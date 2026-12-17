@@ -113,6 +113,13 @@ function buttons(text: string) {
   );
 }
 
+async function moreEntry(text: string) {
+  await clickButton('common.more');
+  return [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].find(
+    (item) => item.textContent?.trim() === text,
+  );
+}
+
 async function clickButton(text: string) {
   buttons(text)[0]!.click();
   await flush();
@@ -184,7 +191,7 @@ describe('log forwarding list', () => {
     expect(
       document.querySelector('[data-test="log-forward-runtime-dropped"]')?.textContent?.trim(),
     ).toBe('12');
-    expect(buttons('operations.logForward.notices')).toHaveLength(1);
+    expect(await moreEntry('operations.logForward.notices')).toBeDefined();
     expect(document.querySelector('[data-test="log-forward-recovered"]')).toBeNull();
   });
 
@@ -228,7 +235,7 @@ describe('log forwarding editor', () => {
     expect(document.querySelector('.ant-table')!.textContent).not.toContain(
       'operations.logForward.tenantScope',
     );
-    expect(buttons('operations.logForward.notices')).toHaveLength(0);
+    expect(await moreEntry('operations.logForward.notices')).toBeUndefined();
 
     await clickButton('operations.logForward.add');
 
@@ -331,7 +338,8 @@ describe('log forwarding editor', () => {
 describe('log forwarding resend', () => {
   it('sends the start time as RFC3339 with the browser offset and not in the future', async () => {
     await mountPage();
-    await clickButton('operations.logForward.resend');
+    (await moreEntry('operations.logForward.resend'))!.click();
+    await flush();
 
     await confirmModal();
 
@@ -345,7 +353,8 @@ describe('log forwarding resend', () => {
 
   it('offers only the shared date shortcuts that are not in the future and sends the chosen one', async () => {
     await mountPage();
-    await clickButton('operations.logForward.resend');
+    (await moreEntry('operations.logForward.resend'))!.click();
+    await flush();
 
     openModal()
       .querySelector<HTMLInputElement>('.ant-picker input')!

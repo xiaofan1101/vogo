@@ -22,10 +22,12 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -106,7 +108,7 @@ const appColumns = computed(() => [
   },
   { dataIndex: 'status', title: $t('config-center.common.status'), width: LIST_WIDTH.status },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
+  createActionColumn(3, 200),
 ]);
 const itemColumns = computed(() => [
   { dataIndex: 'key', ellipsis: true, title: $t('config-center.config.configKey'), width: 250 },
@@ -121,7 +123,7 @@ const itemColumns = computed(() => [
   { dataIndex: 'status', title: $t('config-center.common.status'), width: LIST_WIDTH.status },
   { dataIndex: 'sort', title: $t('config-center.common.sort'), width: LIST_WIDTH.sort },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 110 },
+  createActionColumn(1),
 ]);
 
 const {
@@ -352,19 +354,28 @@ async function appSaved(id: string, creating: boolean) {
                 :request="(checked: boolean) => changeAppStatus(record, checked)"
               />
             </template>
-            <template v-else-if="column.key === 'action'">
-              <div class="app-row-actions">
-                <a-button size="small" type="link" @click.stop="enterApp(record)">
-                  {{ $t('config-center.config.enterConfiguration') }}
-                </a-button>
-                <a-button size="small" type="link" @click.stop="appEditor?.open(record)">
-                  {{ $t('config-center.common.edit') }}
-                </a-button>
-                <a-button danger size="small" type="link" @click.stop="removeApp(record)">
-                  {{ $t('config-center.common.delete') }}
-                </a-button>
-              </div>
-            </template>
+            <TableRowActions
+              @click.stop
+              v-else-if="column.key === 'action'"
+              :items="[
+                {
+                  key: 'enterApp',
+                  label: $t('config-center.config.enterConfiguration'),
+                  run: () => enterApp(record),
+                },
+                {
+                  key: 'appEditor',
+                  label: $t('config-center.common.edit'),
+                  run: () => appEditor?.open(record),
+                },
+                {
+                  key: 'removeApp',
+                  label: $t('config-center.common.delete'),
+                  danger: true,
+                  run: () => removeApp(record),
+                },
+              ]"
+            />
           </template>
         </a-table>
         <div v-else class="guided-empty app-empty">
@@ -706,11 +717,16 @@ async function appSaved(id: string, creating: boolean) {
                       :request="(checked: boolean) => changeItemStatus(record, checked)"
                     />
                   </template>
-                  <template v-else-if="column.key === 'action'">
-                    <a-button size="small" type="link" @click="itemEditor?.open(record)">
-                      {{ $t('config-center.common.edit') }}
-                    </a-button>
-                  </template>
+                  <TableRowActions
+                    v-else-if="column.key === 'action'"
+                    :items="[
+                      {
+                        key: 'itemEditor',
+                        label: $t('config-center.common.edit'),
+                        run: () => itemEditor?.open(record),
+                      },
+                    ]"
+                  />
                 </template>
               </a-table>
               <div v-else class="guided-empty config-empty">

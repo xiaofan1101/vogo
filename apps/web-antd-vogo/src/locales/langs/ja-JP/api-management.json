@@ -10,7 +10,6 @@
   "service": "所属サービス",
   "accessMode": "認可方式",
   "status": "ステータス",
-  "actions": "操作",
   "remark": "備考",
   "tokenName": "トークン名",
   "tokenId": "トークン識別子",

@@ -38,7 +38,6 @@
     "menuType": "Jenis menu",
     "menuName": "Nama menu",
     "menuPermissions": "Izin menu",
-    "actions": "Aksi",
     "operationSuccessful": "Operasi berhasil",
     "operationModule": "Modul operasi",
     "operationTarget": "Objek operasi",
@@ -642,7 +641,6 @@
     "orderStatusClosed": "Ditutup",
     "createdAt": "Waktu dibuat",
     "paidAt": "Waktu pembayaran",
-    "actions": "Aksi",
     "allStatus": "Semua status"
   },
   "dataExport": {
@@ -673,6 +671,17 @@
     }
   },
   "user": {
+    "passwordChange": {
+      "require": "Wajibkan ganti kata sandi",
+      "cancel": "Batalkan kewajiban",
+      "batch": "Wajibkan penggantian massal",
+      "requireHint": "Pengguna wajib mengganti kata sandi saat masuk berikutnya. Kata sandi dan sesi aktif saat ini tidak terpengaruh.",
+      "cancelHint": "Hanya permintaan administrator yang dibatalkan. Aturan kata sandi awal dan kedaluwarsa tetap berlaku.",
+      "self": "Anda tidak bisa menetapkan atau membatalkan kewajiban ini untuk akun sendiri.",
+      "selfReset": "Anda tidak dapat mengatur ulang kata sandi Anda sendiri. Gunakan “Ubah kata sandi” sebagai gantinya.",
+      "protected": "Hanya super administrator platform yang dapat mengelola akun super administrator.",
+      "limit": "Satu operasi batch mendukung paling banyak 100 item."
+    },
     "restoreRename": {
       "tag": "Diganti nama saat pemulihan",
       "tooltip": "Nama pengguna asli: {from}. Bentrok dengan administrator lain saat cadangan dipulihkan pada {at} sehingga diganti nama secara otomatis.",

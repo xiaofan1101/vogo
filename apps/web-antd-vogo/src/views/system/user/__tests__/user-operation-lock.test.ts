@@ -20,7 +20,9 @@ vi.mock('vue-router', () => ({
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
     hasAccessByCodes: (codes: string[]) =>
-      codes.every((code) => ['system:user:delete', 'system:user:resetPwd'].includes(code)),
+      codes.every((code) =>
+        ['system:user:delete', 'system:user:edit', 'system:user:resetPwd'].includes(code),
+      ),
   }),
 }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
@@ -183,7 +185,7 @@ describe('user operations that would lock administrators out', () => {
       checkbox: true,
       delete: true,
       edit: false,
-      resetPassword: false,
+      resetPassword: true,
       status: true,
     });
     expect(await rowControls('root')).toEqual({

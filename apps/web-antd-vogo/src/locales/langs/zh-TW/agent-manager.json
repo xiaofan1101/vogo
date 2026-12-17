@@ -1,7 +1,6 @@
 {
   "title": "Agent中心",
   "common": {
-    "actions": "操作",
     "agentType": "Agent 類型",
     "allEnvironments": "全部執行環境",
     "copied": "已複製",

@@ -17,10 +17,12 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { validateEditorForm } from '#/utils/validate-editor-form';
@@ -260,7 +262,7 @@ useFieldAccess('job-center:alert');
         { dataIndex: 'channel', title: $t('task-center.alertRules.channel'), width: 140 },
         { dataIndex: 'status', title: $t('task-center.common.status'), width: LIST_WIDTH.status },
         ...createAuditColumns(),
-        { key: 'action', title: $t('task-center.common.actions'), width: 210 },
+        createActionColumn(2),
       ]"
       :data-source="rules"
       :loading="loading"
@@ -293,27 +295,24 @@ useFieldAccess('job-center:alert');
             :request="(checked: boolean) => changeStatus(record, checked)"
           />
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a-button
-              v-access:code="'job-center:alert:manage'"
-              size="small"
-              type="link"
-              @click="edit(record)"
-            >
-              {{ $t('task-center.jobs.edit') }}
-            </a-button>
-            <a-button
-              v-access:code="'job-center:alert:manage'"
-              danger
-              size="small"
-              type="link"
-              @click="remove(record)"
-            >
-              {{ $t('task-center.jobs.delete') }}
-            </a-button>
-          </a-space>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'edit',
+              label: $t('task-center.jobs.edit'),
+              access: 'job-center:alert:manage',
+              run: () => edit(record),
+            },
+            {
+              key: 'remove',
+              label: $t('task-center.jobs.delete'),
+              access: 'job-center:alert:manage',
+              danger: true,
+              run: () => remove(record),
+            },
+          ]"
+        />
       </template>
       <template #emptyText>
         <a-empty :description="$t('task-center.common.empty')" />

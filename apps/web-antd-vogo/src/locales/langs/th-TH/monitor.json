@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "การดำเนินการ",
     "operationSucceeded": "ดำเนินการสำเร็จ",
     "status": "สถานะ",
     "unavailable": "ไม่พร้อมใช้งาน"

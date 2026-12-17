@@ -3,7 +3,6 @@
   "deleted": "已刪除",
   "deletedBy": "刪除者",
   "deletedAt": "刪除時間",
-  "actions": "操作",
   "search": "搜尋業務名稱或代碼",
   "restore": "還原",
   "purge": "永久刪除",

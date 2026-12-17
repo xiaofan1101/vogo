@@ -379,6 +379,7 @@
   "menu.seed.UserList": "Просмотр пользователей",
   "menu.seed.UserLock": "Блокировка учётной записи",
   "menu.seed.UserManagement": "Пользователи",
+  "menu.seed.UserForcePasswordChange": "Потребовать смену пароля",
   "menu.seed.UserResetMfa": "Сброс двухфакторной аутентификации",
   "menu.seed.UserResetPwd": "Сброс пароля",
   "menu.seed.UserUnlock": "Разблокировка учётной записи",

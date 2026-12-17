@@ -1,6 +1,5 @@
 {
   "common": {
-    "actions": "操作",
     "operationSucceeded": "操作成功",
     "status": "狀態",
     "unavailable": "無法使用"

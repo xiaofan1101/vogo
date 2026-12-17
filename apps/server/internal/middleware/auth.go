@@ -41,9 +41,10 @@ func AdminAuth(r *ghttp.Request) {
 	r.SetCtxVar(consts.CtxKeySessionVersion, claims.SessionVersion)
 	r.SetCtxVar(consts.CtxKeySessionId, claims.SessionId)
 	syncBusinessContext(r, bizctx.Values{
-		TenantID: claims.TenantId,
-		UserID:   claims.UserId,
-		Username: claims.Username,
+		PasswordChangeRequestID: claims.PasswordChangeRequestID,
+		TenantID:                claims.TenantId,
+		UserID:                  claims.UserId,
+		Username:                claims.Username,
 	})
 
 	// 检查 token 绑定的会话是否仍然有效。

@@ -3,6 +3,7 @@
   "access.audit_unavailable": "บริการตรวจสอบย้อนหลังไม่พร้อมใช้งานชั่วคราว กรุณาลองอีกครั้งในภายหลัง",
   "access.auth_origin_untrusted": "แหล่งที่มาของคำขอยืนยันตัวตนไม่น่าเชื่อถือ",
   "access.forbidden": "คุณไม่มีสิทธิ์ดำเนินการนี้",
+  "access.password_change_requested": "ผู้ดูแลระบบกำหนดให้คุณเปลี่ยนรหัสผ่านก่อนดำเนินการต่อ",
   "access.initial_password_change_required": "กรุณาเปลี่ยนรหัสผ่านเริ่มต้นก่อน",
   "access.ip_blocked": "IP ของคุณถูกห้ามไม่ให้เข้าถึง",
   "access.mfa_setup_required": "กรุณาเปิดการยืนยันตัวตนสองขั้นตอนก่อน",

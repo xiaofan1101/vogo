@@ -18,10 +18,12 @@ import {
 } from '#/api/config-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { labelValue } from '#/utils/list-text';
@@ -85,7 +87,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('config-center.common.status'), width: LIST_WIDTH.status },
-  { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
+  createActionColumn(3, 220),
 ]);
 
 const diffColumns = computed(() => [
@@ -373,38 +375,44 @@ onMounted(async () => {
             {{ statusMeta[record.status]?.label }}
           </a-tag>
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-button size="small" type="link" @click="showDetail(record)">
-            {{ $t('config-center.releases.diff') }}
-          </a-button>
-          <template v-if="record.status === 'pending'">
-            <a-button size="small" type="link" @click="openReview(record, true)">
-              {{ $t('config-center.releases.approve') }}
-            </a-button>
-            <a-button danger size="small" type="link" @click="openReview(record, false)">
-              {{ $t('config-center.releases.reject') }}
-            </a-button>
-          </template>
-          <a-button
-            v-else-if="record.releaseType === 'gray' && record.status === 'published'"
-            danger
-            size="small"
-            type="link"
-            @click="stopGray(record)"
-          >
-            {{ $t('config-center.releases.stopGray') }}
-          </a-button>
-          <a-button
-            v-else-if="
-              record.releaseType !== 'gray' && ['published', 'stopped'].includes(record.status)
-            "
-            size="small"
-            type="link"
-            @click="rollback(record)"
-          >
-            {{ $t('config-center.releases.rollbackHere') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'detail',
+              label: $t('config-center.releases.diff'),
+              run: () => showDetail(record),
+            },
+            {
+              key: 'approve',
+              label: $t('config-center.releases.approve'),
+              visible: Boolean(record.status === 'pending'),
+              run: () => openReview(record, true),
+            },
+            {
+              key: 'reject',
+              label: $t('config-center.releases.reject'),
+              visible: Boolean(record.status === 'pending'),
+              danger: true,
+              run: () => openReview(record, false),
+            },
+            {
+              key: 'stopGray',
+              label: $t('config-center.releases.stopGray'),
+              visible: Boolean(record.releaseType === 'gray' && record.status === 'published'),
+              danger: true,
+              run: () => stopGray(record),
+            },
+            {
+              key: 'rollback',
+              label: $t('config-center.releases.rollbackHere'),
+              visible: Boolean(
+                record.releaseType !== 'gray' && ['published', 'stopped'].includes(record.status),
+              ),
+              run: () => rollback(record),
+            },
+          ]"
+        />
       </template>
     </a-table>
 

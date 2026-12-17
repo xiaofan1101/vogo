@@ -10,7 +10,9 @@ import {
   getTenantProvisionListApi,
   retryTenantProvisionApi,
 } from '#/api/tenant/tenant';
+import TableRowActions from '#/components/table-row-actions.vue';
 import { $t } from '#/locales';
+import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { finishedProvisions, isCreating, PROVISION_POLL_INTERVAL } from './provisioning';
@@ -41,7 +43,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'state', title: $t('tenant.list.provisionState'), width: 120 },
   { dataIndex: 'error', ellipsis: true, title: $t('tenant.list.provisionError'), width: 320 },
-  { key: 'action', title: $t('tenant.common.actions'), width: 200 },
+  createActionColumn(2, 200),
 ]);
 
 function stopPolling() {
@@ -128,26 +130,25 @@ onBeforeUnmount(() => {
         <template v-if="column.dataIndex === 'error'">
           <span :title="record.error">{{ record.error || '—' }}</span>
         </template>
-        <template v-if="column.key === 'action'">
-          <a-button
-            v-if="record.state === 'failed'"
-            v-access:code="'tenant:edit'"
-            size="small"
-            type="link"
-            @click="handleRetry(record as TenantApi.ProvisionItem)"
-          >
-            {{ $t('tenant.list.provisionRetry') }}
-          </a-button>
-          <a-button
-            v-access:code="'tenant:edit'"
-            danger
-            size="small"
-            type="link"
-            @click="handleCancel(record as TenantApi.ProvisionItem)"
-          >
-            {{ $t('tenant.list.provisionCancel') }}
-          </a-button>
-        </template>
+        <TableRowActions
+          v-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'handleRetry',
+              label: $t('tenant.list.provisionRetry'),
+              access: 'tenant:edit',
+              visible: Boolean(record.state === 'failed'),
+              run: () => handleRetry(record as TenantApi.ProvisionItem),
+            },
+            {
+              key: 'handleCancel',
+              label: $t('tenant.list.provisionCancel'),
+              access: 'tenant:edit',
+              danger: true,
+              run: () => handleCancel(record as TenantApi.ProvisionItem),
+            },
+          ]"
+        />
       </template>
     </a-table>
   </section>

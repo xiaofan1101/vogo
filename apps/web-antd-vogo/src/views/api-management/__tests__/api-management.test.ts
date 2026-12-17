@@ -168,7 +168,7 @@ describe('aPI registrations', () => {
       const row = [...host.querySelectorAll('.ant-table-tbody .ant-table-row')].find((item) =>
         item.textContent?.includes(code),
       )!;
-      [...row.querySelectorAll<HTMLButtonElement>('.api-row-actions button')]
+      [...row.querySelectorAll<HTMLButtonElement>('.table-row-actions button')]
         .find((button) => button.textContent?.includes(labels.details))!
         .click();
       await flush();
@@ -192,7 +192,7 @@ describe('aPI registrations', () => {
   it('saves a registration without choosing a group', async () => {
     mocks.get.mockResolvedValue({ items: [registration] });
     const { errors, host } = await mountPage('/api-management/apis');
-    [...host.querySelectorAll<HTMLButtonElement>('.api-row-actions button')]
+    [...host.querySelectorAll<HTMLButtonElement>('.table-row-actions button')]
       .find((button) => button.textContent?.includes(labels.edit))!
       .click();
     await flush();

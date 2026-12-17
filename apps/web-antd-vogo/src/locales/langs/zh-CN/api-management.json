@@ -10,7 +10,6 @@
   "service": "所属服务",
   "accessMode": "授权方式",
   "status": "状态",
-  "actions": "操作",
   "remark": "备注",
   "tokenName": "Token 名称",
   "tokenId": "Token 标识",

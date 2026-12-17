@@ -38,7 +38,6 @@
     "menuType": "菜单类型",
     "menuName": "菜单名称",
     "menuPermissions": "菜单权限",
-    "actions": "操作",
     "operationSuccessful": "操作成功",
     "operationModule": "操作模块",
     "operationTarget": "操作对象",
@@ -642,7 +641,6 @@
     "orderStatusClosed": "已关闭",
     "createdAt": "创建时间",
     "paidAt": "支付时间",
-    "actions": "操作",
     "allStatus": "全部状态"
   },
   "dataExport": {
@@ -673,6 +671,17 @@
     }
   },
   "user": {
+    "passwordChange": {
+      "require": "强制改密",
+      "cancel": "取消强制改密",
+      "batch": "批量强制改密",
+      "requireHint": "下次登录时，用户必须自行修改密码。当前密码和已登录会话不受影响。",
+      "cancelHint": "仅取消管理员设置的改密要求。初始密码和密码过期规则仍然有效。",
+      "self": "不能对自己的账号设置或取消强制改密",
+      "selfReset": "不能重置自己的密码，请使用修改密码",
+      "protected": "只有平台超级管理员可以管理超级管理员账号",
+      "limit": "单次批量操作最多支持 100 项"
+    },
     "restoreRename": {
       "tag": "恢复改名",
       "tooltip": "原账号名：{from}。{at} 恢复备份时和别的管理员撞名，自动改成了现在的账号名",

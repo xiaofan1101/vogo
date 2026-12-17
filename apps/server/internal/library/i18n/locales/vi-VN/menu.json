@@ -379,6 +379,7 @@
   "menu.seed.UserList": "Xem người dùng",
   "menu.seed.UserLock": "Khóa tài khoản",
   "menu.seed.UserManagement": "Người dùng",
+  "menu.seed.UserForcePasswordChange": "Buộc đổi mật khẩu",
   "menu.seed.UserResetMfa": "Đặt lại xác thực hai yếu tố",
   "menu.seed.UserResetPwd": "Đặt lại mật khẩu",
   "menu.seed.UserUnlock": "Mở khóa tài khoản",

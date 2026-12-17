@@ -38,7 +38,6 @@
     "menuType": "메뉴 유형",
     "menuName": "메뉴 이름",
     "menuPermissions": "메뉴 권한",
-    "actions": "작업",
     "operationSuccessful": "작업이 완료되었습니다",
     "operationModule": "작업 모듈",
     "operationTarget": "작업 대상",
@@ -642,7 +641,6 @@
     "orderStatusClosed": "종료됨",
     "createdAt": "생성 시간",
     "paidAt": "결제 시간",
-    "actions": "작업",
     "allStatus": "전체 상태"
   },
   "dataExport": {
@@ -673,6 +671,17 @@
     }
   },
   "user": {
+    "passwordChange": {
+      "require": "비밀번호 변경 요구",
+      "cancel": "변경 요구 취소",
+      "batch": "일괄 변경 요구",
+      "requireHint": "다음 로그인 시 사용자가 비밀번호를 변경해야 합니다. 현재 비밀번호와 로그인 세션은 유지됩니다.",
+      "cancelHint": "관리자의 요구만 취소합니다. 초기 및 만료된 비밀번호 규칙은 계속 적용됩니다.",
+      "self": "자신의 계정에 변경 요구를 설정하거나 취소할 수 없습니다.",
+      "selfReset": "본인의 비밀번호는 재설정할 수 없습니다. 비밀번호 변경을 사용하세요.",
+      "protected": "플랫폼 최고 관리자만 최고 관리자 계정을 관리할 수 있습니다.",
+      "limit": "한 번의 일괄 작업은 최대 100개 항목까지 지원합니다."
+    },
     "restoreRename": {
       "tag": "복원 시 이름 변경",
       "tooltip": "원래 사용자 이름: {from}. {at}에 백업을 복원할 때 다른 관리자와 겹쳐 현재 사용자 이름으로 자동 변경되었습니다",

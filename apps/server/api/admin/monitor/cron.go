@@ -150,7 +150,9 @@ type CronLogItem struct {
 // CronLogConfirmReq 人工确认结果未知的执行
 type CronLogConfirmReq struct {
 	g.Meta `path:"/log/confirm" method:"post" tags:"定时任务管理" summary:"人工确认结果未知的执行"`
-	Id     int64  `json:"id" v:"required#cron.log_id_required"`
+
+	Ids []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
+
 	Result string `json:"result" v:"required|in:succeeded,failed#cron.confirm_result_required|cron.confirm_result_invalid"`
 	Remark string `json:"remark" v:"required|max-length:255#cron.confirm_remark_required|cron.confirm_remark_too_long"`
 }

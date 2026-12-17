@@ -56,6 +56,18 @@ func (c *cCommerce) OrderClose(ctx context.Context, req *v1.CommerceOrderCloseRe
 	return &v1.CommerceOrderCloseRes{OrderId: output.OrderId, Status: output.Status, ExpireAt: output.ExpireAt}, nil
 }
 
+func (c *cCommerce) OrderBatchClose(ctx context.Context, req *v1.CommerceOrderBatchCloseReq) (*v1.CommerceOrderBatchCloseRes, error) {
+	items, err := commerceservice.Commerce().OrderBatchClose(ctx, req.Ids)
+	if err != nil {
+		return nil, err
+	}
+	res := &v1.CommerceOrderBatchCloseRes{Items: make([]v1.CommerceOrderBatchCloseItem, len(items))}
+	for i, item := range items {
+		res.Items[i] = v1.CommerceOrderBatchCloseItem(item)
+	}
+	return res, nil
+}
+
 func (c *cCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentListReq) (res *v1.CommercePaymentListRes, err error) {
 	output, err := commerceservice.Commerce().PaymentList(ctx, &model.CommercePaymentListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, OrderId: req.OrderId, Provider: req.Provider,
@@ -207,6 +219,13 @@ func (c *cCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSa
 		return nil, err
 	}
 	return &v1.CommerceContractSaveRes{Id: output.Id}, nil
+}
+
+func (c *cCommerce) ContractBatchReview(ctx context.Context, req *v1.CommerceContractBatchReviewReq) (*v1.CommerceContractBatchReviewRes, error) {
+	if err := commerceservice.Commerce().ContractBatchReview(ctx, req.Ids); err != nil {
+		return nil, err
+	}
+	return &v1.CommerceContractBatchReviewRes{}, nil
 }
 
 func (c *cCommerce) ContractStatus(ctx context.Context, req *v1.CommerceContractStatusReq) (res *v1.CommerceContractStatusRes, err error) {

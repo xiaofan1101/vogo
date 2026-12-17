@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "A URL de notificação assíncrona não pode exceder 2048 caracteres.",
   "commerce.offline_payment_manual_only": "Pagamentos offline só podem ser confirmados registrando um comprovante de recebimento no painel administrativo.",
   "commerce.order_already_paid": "O pedido já foi pago. Não é possível confirmar o recebimento novamente.",
+  "commerce.batch_close_not_started": "Tempo esgotado ou solicitação interrompida. Pedido não processado. Atualize e tente de novo.",
   "commerce.order_close_amount_mismatch": "O canal de pagamento registra um pagamento cujo valor não corresponde ao do pedido. Verifique manualmente.",
   "commerce.order_close_remote_failed": "Falha ao fechar o pedido no canal de pagamento. Tente novamente mais tarde. Se a transação no canal já tiver sido reembolsada, verifique manualmente.",
   "commerce.order_close_remote_open": "O pedido ainda não foi fechado no canal de pagamento. Tente novamente mais tarde.",

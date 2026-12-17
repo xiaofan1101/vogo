@@ -7,6 +7,7 @@ import { message, Modal } from 'ant-design-vue';
 
 import { deleteGenCodesApi, getGenCodesListApi, getGenDetailApi } from '#/api/dev/gen';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -85,6 +86,11 @@ function handleDelete(row: GenApi.CodesItem) {
   });
 }
 
+function refresh() {
+  clearBatchSelection();
+  return loadData();
+}
+
 onMounted(() => {
   loadData();
 });
@@ -96,7 +102,7 @@ onMounted(() => {
       <div class="font-medium">{{ $t('dev.texts.history') }}</div>
     </div>
     <ListPageToolbar class="mb-4">
-      <template #actions>
+      <template #batch>
         <TableBatchActions
           allow-delete
           delete-access-code="dev:gen:delete"
@@ -105,9 +111,9 @@ onMounted(() => {
           @clear="clearBatchSelection"
           @delete="handleBatchDelete"
         />
-        <a-button size="small" @click="loadData">
-          {{ $t('dev.texts.refresh') }}
-        </a-button>
+      </template>
+      <template #actions>
+        <ListRefreshButton :loading="loading" @click="refresh" />
       </template>
     </ListPageToolbar>
 

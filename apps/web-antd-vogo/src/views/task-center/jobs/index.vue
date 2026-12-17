@@ -19,10 +19,15 @@ import {
   triggerJobApi,
 } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowMore from '#/components/table-row-more.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -34,6 +39,7 @@ import AlertRuleDrawer from './alert-rule-drawer.vue';
 import JobEditorDrawer from './editor-drawer.vue';
 
 defineOptions({ name: 'JobCenterJobs' });
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('job', extraFilterFields.value),
@@ -73,7 +79,13 @@ const filters = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('task-center.jobs.name'), width: 220 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('task-center.jobs.name'),
+    width: 220,
+  },
   { dataIndex: 'environmentName', title: $t('task-center.jobs.environment'), width: 170 },
   { dataIndex: 'triggerType', title: $t('task-center.jobs.scheduleType'), width: 130 },
   { dataIndex: 'schedule', title: $t('task-center.jobs.schedule'), width: 180 },
@@ -81,7 +93,7 @@ const columns = computed(() => [
   { dataIndex: 'nextTriggerAt', title: $t('task-center.jobs.nextTriggerAt'), width: 180 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 330 },
+  { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 220 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -107,31 +119,38 @@ async function loadReferenceJobs() {
 }
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   errorMessage.value = '';
   try {
-    const data = await getJobsApi({
-      ...buildListFilterParams(extraFilters),
-      environmentId: filters.environmentId,
-      keyword: filters.keyword || undefined,
+    const listParams = {
+      ...buildListFilterParams(applied.value.extraFilters),
+      environmentId: applied.value.filters.environmentId,
+      keyword: applied.value.filters.keyword || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: filters.status,
-    });
+      status: applied.value.filters.status,
+    };
+    const data = await getJobsApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('job', listParams, data);
+
     jobs.value = data.items;
     pagination.total = data.total;
   } catch {
+    if (!isCurrent()) return;
     errorMessage.value = $t('task-center.common.loadFailed');
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
-function search() {
-  clearBatchSelection();
-  pagination.current = 1;
-  loadData();
-}
+const { applied, beginRequest, refresh, search } = useListQuery({
+  filters: () => ({ filters, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function reset() {
   resetListFilters(extraFilters);
@@ -241,10 +260,31 @@ function handleDataViewChange() {
 }
 
 useFieldAccess('job-center:job');
+function moreActions(record: JobCenterApi.Job) {
+  return [
+    {
+      key: 'list',
+      access: 'open-api:token:list',
+      label: $t('api-management.openManagement'),
+      run: () => showApiCredential(),
+      visible: Boolean(
+        record.apiTriggerEnabled && (!isScriptJob(record) || canManageScripts.value),
+      ),
+    },
+    {
+      key: 'delete',
+      access: 'job-center:job:delete',
+      label: $t('task-center.jobs.delete'),
+      run: () => remove(record),
+      danger: true,
+    },
+  ];
+}
 </script>
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('task-center.jobs.title')"
     :description="$t('task-center.jobs.description')"
     resource="job-center:job"
@@ -255,7 +295,7 @@ useFieldAccess('job-center:job');
     <template #search>
       <a-form layout="inline" @submit.prevent="search">
         <a-form-item :label="$t('task-center.jobs.name')" data-field="keyword" data-field-query>
-          <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
+          <a-input v-model:value="filters.keyword" allow-clear />
         </a-form-item>
         <a-form-item
           :label="$t('task-center.jobs.environment')"
@@ -293,16 +333,19 @@ useFieldAccess('job-center:job');
           />
         </a-form-item>
         <a-form-item>
-          <a-space>
-            <a-button type="primary" @click="search">
-              {{ $t('task-center.common.search') }}
-            </a-button>
-            <a-button @click="reset">{{ $t('task-center.common.reset') }}</a-button>
-          </a-space>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <a-button v-access:code="'job-center:alert:manage'" @click="alertRuleOpen = true">
+        {{ $t('task-center.jobs.alertRule') }}
+      </a-button>
+      <ListCreateButton v-access:code="'job-center:job:add'" @click="edit()">
+        {{ $t('task-center.jobs.add') }}
+      </ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         allow-disable
@@ -319,14 +362,6 @@ useFieldAccess('job-center:job');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-space>
-        <a-button v-access:code="'job-center:alert:manage'" @click="alertRuleOpen = true">
-          {{ $t('task-center.jobs.alertRule') }}
-        </a-button>
-        <a-button v-access:code="'job-center:job:add'" type="primary" @click="edit()">
-          {{ $t('task-center.jobs.add') }}
-        </a-button>
-      </a-space>
     </template>
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 
@@ -397,24 +432,7 @@ useFieldAccess('job-center:job');
             >
               {{ $t('task-center.jobs.edit') }}
             </a-button>
-            <a-button
-              v-if="record.apiTriggerEnabled && (!isScriptJob(record) || canManageScripts)"
-              v-access:code="'open-api:token:list'"
-              size="small"
-              type="link"
-              @click="showApiCredential()"
-            >
-              {{ $t('api-management.openManagement') }}
-            </a-button>
-            <a-button
-              v-access:code="'job-center:job:delete'"
-              danger
-              size="small"
-              type="link"
-              @click="remove(record)"
-            >
-              {{ $t('task-center.jobs.delete') }}
-            </a-button>
+            <TableRowMore :items="moreActions(record as JobCenterApi.Job)" />
           </a-space>
         </template>
       </template>

@@ -22,6 +22,13 @@ export namespace CommerceApi {
     createdAt: string;
   }
 
+  export interface BatchCloseItem {
+    orderId: string;
+    /** 0 处理失败，2 已付款，3 已关闭。 */
+    status: 0 | 2 | 3;
+    reason: string;
+  }
+
   export interface Payment {
     id: string;
     tenantId: string;
@@ -183,6 +190,15 @@ export async function closeCommerceOrderApi(orderId: string) {
   );
 }
 
+export async function batchCloseCommerceOrdersApi(ids: string[]) {
+  // 后端在 90 秒后停止发起下一笔，预留最后一笔关单、查单和履约的时间。
+  return requestClient.post<{ items: CommerceApi.BatchCloseItem[] }>(
+    '/admin/platform/commerce/order/batch-close',
+    { ids },
+    { timeout: 180_000 },
+  );
+}
+
 /** 款项到账后登记收款凭证并确认订单收款，不向任何第三方发起请求 */
 export async function payCommerceOrderApi(data: CommerceApi.OrderPayParams) {
   return requestClient.post<{ expireAt: string; orderId: string; status: number }>(
@@ -256,4 +272,8 @@ export async function saveCommerceContractApi(data: Record<string, any>) {
 
 export async function updateCommerceContractStatusApi(data: Record<string, any>) {
   return requestClient.post('/admin/platform/commerce/contract/status', data);
+}
+
+export async function batchReviewCommerceContractsApi(ids: string[]) {
+  return requestClient.post('/admin/platform/commerce/contract/batch-review', { ids });
 }

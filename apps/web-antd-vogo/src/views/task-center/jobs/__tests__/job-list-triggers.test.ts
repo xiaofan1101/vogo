@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import JobsPage from '../index.vue';
 
 const api = vi.hoisted(() => ({
+  access: new Set<string>(),
   environments: vi.fn(),
   jobs: vi.fn(),
   options: vi.fn(),
@@ -20,7 +21,11 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: api.push }) }));
-vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
+vi.mock('@vben/access', () => ({
+  useAccess: () => ({
+    hasAccessByCodes: (codes: string[]) => codes.every((code) => api.access.has(code)),
+  }),
+}));
 vi.mock('#/api/job-center', () => ({
   deleteJobApi: vi.fn(),
   getJobOptionsApi: api.options,
@@ -122,6 +127,8 @@ async function openTriggerDialog(params: string) {
 let messageSuccess: MockInstance<typeof message.success>;
 let messageWarning: MockInstance<typeof message.warning>;
 beforeEach(() => {
+  api.access.clear();
+  api.access.add('open-api:token:list');
   api.environments.mockResolvedValue({
     items: [
       {
@@ -162,7 +169,7 @@ describe('task job list', () => {
       .click();
     await flush();
 
-    await click('task-center.common.search');
+    await click('common.search');
 
     expect(api.jobs).toHaveBeenLastCalledWith(
       expect.objectContaining({ environmentId: 'env-edge', page: 1 }),
@@ -190,6 +197,16 @@ describe('task job list', () => {
     expect(api.trigger).not.toHaveBeenCalled();
   });
 
+  it('shows delete alone when the account cannot manage API credentials', async () => {
+    api.access.clear();
+    api.access.add('job-center:job:delete');
+    await mountJobs([jobOf({ apiTriggerEnabled: true })]);
+    const row = document.querySelector('.ant-table-tbody .ant-table-row')!;
+    expect(button('api-management.openManagement', row)).toBeUndefined();
+    expect(button('task-center.jobs.delete', row)).toBeDefined();
+    expect(button('common.more', row)).toBeUndefined();
+  });
+
   it('links only API-triggered jobs to the API token management page', async () => {
     await mountJobs([
       jobOf({ apiTriggerEnabled: true, id: '7', name: 'Exposed' }),
@@ -197,6 +214,9 @@ describe('task job list', () => {
     ]);
     const rows = [...document.querySelectorAll<HTMLElement>('.ant-table-tbody .ant-table-row')];
     const [exposed, internal] = rows;
+    expect(button('task-center.jobs.delete', exposed)).toBeUndefined();
+    expect(button('task-center.jobs.delete', internal)).toBeUndefined();
+    expect(button('common.more', internal)).toBeUndefined();
     expect(button('api-management.openManagement', internal)).toBeUndefined();
 
     await click('api-management.openManagement', exposed);

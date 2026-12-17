@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "Integrierte Skripte",
   "operlog.actions.restore-profile": "Profil aus Sicherung wiederherstellen",
   "operlog.targets.tenant_member": "Mitglied",
-  "operlog.actions.restore-finished": "Wiederherstellung der Sicherung abgeschlossen"
+  "operlog.actions.restore-finished": "Wiederherstellung der Sicherung abgeschlossen",
+  "operlog.actions.batch-close": "Bestellungen gesammelt schließen",
+  "operlog.actions.batch-review": "Zur Prüfung einreichen",
+  "operlog.actions.batch-status": "Mehrere Mandanten aktivieren oder deaktivieren",
+  "operlog.actions.archive": "Archivieren",
+  "operlog.actions.maintenance": "In Wartung versetzen / Wartung beenden",
+  "operlog.actions.platform-maintenance": "Plattformwartung"
 }

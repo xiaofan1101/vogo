@@ -28,8 +28,6 @@
   "notification.delivery_changed": "สถานะการส่งมีการเปลี่ยนแปลง",
   "notification.delivery_channel_failed": "ช่องทางส่งข้อความไม่สำเร็จ กรุณาตรวจสอบการตั้งค่าช่องทางหรือที่อยู่ผู้รับ",
   "notification.delivery_email_invalid": "รูปแบบอีเมลของผู้รับไม่ถูกต้อง",
-  "notification.delivery_id_invalid": "ID ของรายการส่งไม่ถูกต้อง",
-  "notification.delivery_id_required": "กรุณาระบุ ID ของรายการส่ง",
   "notification.delivery_notice_withdrawn": "ข้อความถูกปิดใช้งานหรือถูกลบแล้ว",
   "notification.delivery_phone_invalid": "รูปแบบหมายเลขโทรศัพท์มือถือของผู้รับไม่ถูกต้อง",
   "notification.delivery_sending_interrupted": "กระบวนการส่งถูกขัดจังหวะหรือรอผลลัพธ์จนหมดเวลา กรุณาตรวจสอบกับช่องทางก่อนดำเนินการ",

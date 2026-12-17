@@ -30,6 +30,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 	"vogo/utility/viewtime"
 )
@@ -189,48 +190,62 @@ func (s *sLogForward) Save(ctx context.Context, in model.LogForwardTargetSaveInp
 	return saved.Id, nil
 }
 
-// SetEnabled 启用或停用外发目标。
-func (s *sLogForward) SetEnabled(ctx context.Context, id int64, enabled bool) error {
+// BatchSetEnabled 启用或停用外发目标。
+func (s *sLogForward) BatchSetEnabled(ctx context.Context, ids []int64, enabled bool) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantID := bizctx.TenantID(ctx)
-	var (
+	type change struct {
 		before, after entity.LogForwardTarget
 		stoppedAt     []string
-	)
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		var err error
-		if before, err = loadTargetTx(ctx, tx, tenantID, id); err != nil {
-			return err
-		}
-		if before.Enabled == enabled {
-			after = before
-			return nil
-		}
-		data := do.LogForwardTarget{Enabled: enabled, Revision: before.Revision + 1, UpdatedBy: bizctx.UserID(ctx)}
-		if enabled {
-			data.EffectiveFrom = gtime.Now()
-			if err := deleteCursorsTx(ctx, tx, before, nil); err != nil {
+	}
+	changes := make([]change, 0, len(ids))
+	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			var ch change
+			var err error
+			if ch.before, err = loadTargetTx(ctx, tx, tenantID, id); err != nil {
 				return err
 			}
-		} else {
-			stoppedAt = forwardedTenants(ctx, before)
+			if ch.before.Enabled == enabled {
+				continue
+			}
+			data := do.LogForwardTarget{Enabled: enabled, Revision: ch.before.Revision + 1, UpdatedBy: bizctx.UserID(ctx)}
+			if enabled {
+				data.EffectiveFrom = gtime.Now()
+				if err := deleteCursorsTx(ctx, tx, ch.before, nil); err != nil {
+					return err
+				}
+			} else {
+				ch.stoppedAt = forwardedTenants(ctx, ch.before)
+			}
+			if _, err := dao.LogForwardTarget.Ctx(ctx).TX(tx).Where(do.LogForwardTarget{Id: id, TenantId: tenantID}).Data(data).Update(); err != nil {
+				return err
+			}
+			if ch.after, err = loadTargetTx(ctx, tx, tenantID, id); err != nil {
+				return err
+			}
+			changes = append(changes, ch)
 		}
-		if _, err := dao.LogForwardTarget.Ctx(ctx).TX(tx).Where(do.LogForwardTarget{Id: id, TenantId: tenantID}).Data(data).Update(); err != nil {
-			return err
-		}
-		after, err = loadTargetTx(ctx, tx, tenantID, id)
-		return err
+		return nil
 	})
 	if err != nil {
 		return err
 	}
-	operlog.Record(ctx, "log_forward_target", "status", strconv.FormatInt(id, 10), map[string]any{"enabled": before.Enabled}, map[string]any{"enabled": after.Enabled})
-	if isPlatform(ctx) && len(stoppedAt) > 0 {
-		notifyStopped(ctx, after, stoppedAt, "disabled")
+	for _, ch := range changes {
+		operlog.Record(ctx, "log_forward_target", "status", strconv.FormatInt(ch.before.Id, 10), map[string]any{"enabled": ch.before.Enabled}, map[string]any{"enabled": ch.after.Enabled})
+		if isPlatform(ctx) && len(ch.stoppedAt) > 0 {
+			notifyStopped(ctx, ch.after, ch.stoppedAt, "disabled")
+		}
 	}
-	targetsChanged(ctx)
+	if len(changes) > 0 {
+		targetsChanged(ctx)
+	}
 	return nil
 }
 

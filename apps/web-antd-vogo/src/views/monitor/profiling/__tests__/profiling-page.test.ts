@@ -29,6 +29,11 @@ const mocks = vi.hoisted(() => ({
   saveDownload: vi.fn(),
   targets: vi.fn(),
 }));
+vi.mock('@vben/access', () => ({
+  useAccess: () => ({
+    hasAccessByCodes: (codes: string[]) => codes.includes('monitor:profiling:delete'),
+  }),
+}));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,
@@ -134,6 +139,17 @@ afterEach(() => {
 });
 
 describe('server performance diagnostics', () => {
+  it('keeps the batch delete control disabled until rows are selected', async () => {
+    await mountPage();
+    const batch = () => buttons('operations.common.batchDelete')[0];
+    expect(batch()?.disabled).toBe(true);
+    document.querySelector<HTMLInputElement>('tbody input[type=checkbox]')!.click();
+    await flush();
+    expect(batch()?.disabled).toBe(false);
+    buttons('operations.common.clearSelection')[0]!.click();
+    await flush();
+    expect(batch()?.disabled).toBe(true);
+  });
   it('lists each collection with its profile types, shared window, status and failure reason', async () => {
     mocks.list.mockResolvedValue({
       items: [

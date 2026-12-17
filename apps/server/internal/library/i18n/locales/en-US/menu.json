@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "View Backups",
   "menu.seed.TenantBackupRestore": "Restore Backup",
   "menu.seed.TenantCommerce": "Subscription Orders",
+  "menu.seed.TenantCommerceBatchClose": "Close orders in bulk",
   "menu.seed.TenantCommerceConfig": "Payment Settings",
   "menu.seed.TenantCommerceContract": "Manage Contracts",
   "menu.seed.TenantCommerceInvoice": "Manage Invoices",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "Node Management",
   "menu.seed.ServerNodeList": "View Server Nodes",
   "menu.seed.ServerNodeSyncMasterKey": "Sync Local Master Key",
-  "menu.seed.ServerEncryption": "Encryption Master Key"
+  "menu.seed.ServerEncryption": "Encryption Master Key",
+  "menu.seed.TenantExport": "Export tenants",
+  "menu.seed.TenantPackageExport": "Export plans",
+  "menu.seed.TenantBatchStatus": "Enable or disable tenants in bulk"
 }

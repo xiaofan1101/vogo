@@ -28,8 +28,6 @@
   "notification.delivery_changed": "投递状态已变化",
   "notification.delivery_channel_failed": "渠道发送失败，请检查渠道配置或接收地址",
   "notification.delivery_email_invalid": "接收邮箱格式无效",
-  "notification.delivery_id_invalid": "投递记录 ID 无效",
-  "notification.delivery_id_required": "投递记录 ID 不能为空",
   "notification.delivery_notice_withdrawn": "消息已停用或删除",
   "notification.delivery_phone_invalid": "接收手机号格式无效",
   "notification.delivery_sending_interrupted": "发送进程中断或结果超时，请与渠道核对后处理",

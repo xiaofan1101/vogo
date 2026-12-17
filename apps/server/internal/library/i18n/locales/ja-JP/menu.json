@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "バックアップを表示",
   "menu.seed.TenantBackupRestore": "バックアップを復元",
   "menu.seed.TenantCommerce": "サブスクリプション注文",
+  "menu.seed.TenantCommerceBatchClose": "注文の一括クローズ",
   "menu.seed.TenantCommerceConfig": "支払い設定",
   "menu.seed.TenantCommerceContract": "契約書管理",
   "menu.seed.TenantCommerceInvoice": "請求書管理",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "ノード管理",
   "menu.seed.ServerNodeList": "Server ノードを表示",
   "menu.seed.ServerNodeSyncMasterKey": "ローカルマスターキーを同期",
-  "menu.seed.ServerEncryption": "暗号化マスターキー"
+  "menu.seed.ServerEncryption": "暗号化マスターキー",
+  "menu.seed.TenantExport": "テナントの出力",
+  "menu.seed.TenantPackageExport": "プランの出力",
+  "menu.seed.TenantBatchStatus": "テナントの一括有効化・無効化"
 }

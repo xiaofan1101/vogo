@@ -4,6 +4,7 @@ import type { ListFilterValues } from '#/utils/list-filters';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
@@ -13,8 +14,12 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { formatAuditActor } from '#/utils/audit-columns';
 import {
@@ -28,9 +33,8 @@ import DeptEdit from './edit.vue';
 import DepartmentEmployees from './employees.vue';
 
 defineOptions({ name: 'DeptManagement' });
-
+const { hasAccessByCodes } = useAccess();
 const extraFilters = reactive<ListFilterValues>({});
-const appliedExtraFilters = ref<ListFilterValues>({});
 const completeFilterFields = computed(() => completeListFilterFields('dept'));
 const loading = ref(false);
 const dataSource = ref<DeptApi.Item[]>([]);
@@ -40,13 +44,34 @@ const editRecord = ref<DeptApi.Item | undefined>();
 const ALL_ORGANIZATIONS = 'all-organizations';
 const UNASSIGNED_DEPARTMENT = 'unassigned-department';
 const selectedKeys = ref<string[]>([ALL_ORGANIZATIONS]);
+const canBatch = computed(() => hasAccessByCodes(['system:dept:edit']));
+const { clearSelection, handleBatchStatus, selectedRowKeys, loadingAction } =
+  useTableBatchSelection<DeptApi.Item>({
+    statusRequest: (ids, enabled) => setDeptStatusApi(ids, enabled ? 1 : 2),
+    onSuccess: loadData,
+  });
+function checkableNodes(nodes: DeptApi.Item[]): DeptApi.Item[] {
+  return nodes.map((node) => ({
+    ...node,
+    disableCheckbox: !manual(node),
+    children: node.children ? checkableNodes(node.children) : undefined,
+  }));
+}
+function checkDepartments(value: string[] | { checked: string[] }) {
+  selectedRowKeys.value = Array.isArray(value) ? value : value.checked;
+}
 const treeData = computed(() => [
   {
     id: ALL_ORGANIZATIONS,
+    disableCheckbox: true,
     name: $t('identity.organization.all'),
     children: [
-      ...filteredList.value,
-      { id: UNASSIGNED_DEPARTMENT, name: $t('identity.employees.unassigned') },
+      ...checkableNodes(filteredList.value),
+      {
+        id: UNASSIGNED_DEPARTMENT,
+        disableCheckbox: true,
+        name: $t('identity.employees.unassigned'),
+      },
     ],
   },
 ]);
@@ -100,7 +125,7 @@ function handleDelete(record: DeptApi.Item) {
     async onOk() {
       await deleteDeptApi([record.id]);
       message.success($t('system.texts.operationSuccessful'));
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -108,7 +133,7 @@ function handleDelete(record: DeptApi.Item) {
 async function handleStatusChange(record: DeptApi.Item, checked: boolean) {
   await setDeptStatusApi([record.id], checked ? 1 : 2);
   message.success($t('system.texts.operationSuccessful'));
-  await loadData();
+  await refresh();
 }
 
 function handleSuccess() {
@@ -119,25 +144,30 @@ onMounted(() => {
   loadData();
 });
 const listSearch = reactive({ keyword: '', status: undefined as number | undefined });
-const appliedListSearch = ref({ ...listSearch });
+// 树和菜单对已加载的数据做本地筛选，只有刷新才重新请求列表。
+const {
+  applied,
+  apply: handleListSearch,
+  refresh,
+} = useListQuery({
+  filters: () => ({ listSearch, extraFilters }),
+  load: loadData,
+  clearSelection,
+});
 const filteredList = computed(() =>
   filterListTree(dataSource.value, (item) => {
-    const keyword = appliedListSearch.value.keyword.trim().toLocaleLowerCase();
+    const keyword = applied.value.listSearch.keyword.trim().toLocaleLowerCase();
     return (
-      matchesCompleteListFilters(item, appliedExtraFilters.value) &&
+      matchesCompleteListFilters(item, applied.value.extraFilters) &&
       (!keyword ||
         [item.name, item.leaderUserName].some((value) =>
           value?.toLocaleLowerCase().includes(keyword),
         )) &&
-      (appliedListSearch.value.status === undefined ||
-        item.status === appliedListSearch.value.status)
+      (applied.value.listSearch.status === undefined ||
+        item.status === applied.value.listSearch.status)
     );
   }),
 );
-function handleListSearch() {
-  appliedExtraFilters.value = { ...extraFilters };
-  appliedListSearch.value = { ...listSearch };
-}
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(listSearch, { keyword: '', status: undefined });
@@ -152,8 +182,20 @@ useFieldAccess('system:dept');
     :title="$t('system.texts.departmentManagement')"
     resource="system:dept"
     :fields="[{ key: 'name', title: $t('system.texts.departmentName') }]"
-    @restored="loadData"
+    @restored="refresh"
   >
+    <template v-if="canBatch" #batch>
+      <TableBatchActions
+        allow-status
+        status-access-code="system:dept:edit"
+        :selected-count="selectedRowKeys.length"
+        :loading-action="loadingAction"
+        :busy="loading"
+        @clear="clearSelection"
+        @enable="handleBatchStatus(true)"
+        @disable="handleBatchStatus(false)"
+      />
+    </template>
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">
         <a-form-item :label="$t('listFilter.keyword')">
@@ -162,7 +204,6 @@ useFieldAccess('system:dept');
             :placeholder="$t('listFilter.deptKeyword')"
             allow-clear
             style="width: 280px"
-            @press-enter="handleListSearch"
           />
         </a-form-item>
         <a-form-item :label="$t('listFilter.status')">
@@ -183,10 +224,7 @@ useFieldAccess('system:dept');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleListReset">
-            {{ $t('listFilter.reset') }}
-          </a-button>
+          <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
@@ -205,6 +243,10 @@ useFieldAccess('system:dept');
         </div>
         <a-spin :spinning="loading">
           <a-tree
+            :checkable="canBatch"
+            check-strictly
+            :checked-keys="selectedRowKeys"
+            @check="checkDepartments"
             v-model:selected-keys="selectedKeys"
             v-model:expanded-keys="expandedKeys"
             :tree-data="treeData"

@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "Yedekleri görüntüle",
   "menu.seed.TenantBackupRestore": "Yedeği geri yükle",
   "menu.seed.TenantCommerce": "Abonelik siparişleri",
+  "menu.seed.TenantCommerceBatchClose": "Siparişleri toplu kapat",
   "menu.seed.TenantCommerceConfig": "Ödeme ayarları",
   "menu.seed.TenantCommerceContract": "Sözleşmeleri yönet",
   "menu.seed.TenantCommerceInvoice": "Faturaları yönet",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "Düğüm yönetimi",
   "menu.seed.ServerNodeList": "Server düğümlerini görüntüle",
   "menu.seed.ServerNodeSyncMasterKey": "Yerel ana anahtarı eşitle",
-  "menu.seed.ServerEncryption": "Şifreleme ana anahtarı"
+  "menu.seed.ServerEncryption": "Şifreleme ana anahtarı",
+  "menu.seed.TenantExport": "Kiracıları dışa aktar",
+  "menu.seed.TenantPackageExport": "Planları dışa aktar",
+  "menu.seed.TenantBatchStatus": "Kiracıları topluca etkinleştir veya devre dışı bırak"
 }

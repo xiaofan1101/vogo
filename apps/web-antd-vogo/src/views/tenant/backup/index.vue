@@ -17,6 +17,8 @@ import {
 import { getTenantListApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -61,10 +63,10 @@ const memberRestoreOpen = ref(false);
 const memberRestoreRecord = ref<TenantBackupApi.Item>();
 
 const columns = computed(() => [
-  { key: 'tenantInfo', title: $t('tenant.common.tenant'), width: 220 },
+  { fixed: 'left' as const, key: 'tenantInfo', title: $t('tenant.common.tenant'), width: 220 },
   { dataIndex: 'type', title: $t('tenant.backup.type'), width: 100 },
   { dataIndex: 'driver', title: $t('tenant.backup.driver'), width: 90 },
-  { dataIndex: 'size', title: $t('tenant.backup.size'), width: 110 },
+  { dataIndex: 'size', align: 'right' as const, title: $t('tenant.backup.size'), width: 110 },
   { key: 'fileName', title: $t('tenant.backup.fileName'), width: 260 },
   { key: 'attempt', title: $t('tenant.backup.attempts'), width: 190 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 110 },
@@ -99,11 +101,11 @@ async function loadData() {
   loading.value = true;
   try {
     const res = await getTenantBackupListApi({
-      ...buildListFilterParams(extraFilters),
+      ...buildListFilterParams(applied.value.extraFilters),
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: filters.status,
-      tenantId: filters.tenantId,
+      status: applied.value.filters.status,
+      tenantId: applied.value.filters.tenantId,
     });
     items.value = res.items;
     pagination.total = res.total;
@@ -112,10 +114,15 @@ async function loadData() {
   }
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ filters, extraFilters }),
+  load: loadData,
+  pagination,
+});
 
 function handleReset() {
   resetListFilters(extraFilters);
@@ -194,12 +201,11 @@ onMounted(async () => {
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
       <a-button v-access:code="'tenant:backup:export'" type="primary" @click="exportOpen = true">
         {{ $t('tenant.backup.export') }}
       </a-button>

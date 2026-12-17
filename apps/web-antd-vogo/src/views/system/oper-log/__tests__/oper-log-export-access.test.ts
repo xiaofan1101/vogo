@@ -1,5 +1,3 @@
-import type { Slots } from 'vue';
-
 import { createApp, h, nextTick } from 'vue';
 
 import Antd from 'ant-design-vue';
@@ -19,14 +17,11 @@ vi.mock('#/api/system/oper-log', () => ({
   getOperLogListApi: api.list,
   getOperLogModulesApi: vi.fn(async () => ({ items: [] })),
 }));
-vi.mock('#/api/system/operations', () => ({ createExportTaskApi: vi.fn() }));
-vi.mock('#/components/business-data-view.vue', () => ({
-  default: {
-    setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
-    },
-  },
+vi.mock('#/api/system/operations', () => ({
+  previewExportTaskApi: vi.fn().mockResolvedValue({ total: 5, confirmRequired: false }),
+  createExportTaskApi: vi.fn(),
 }));
+vi.mock('#/api/system/deleted-data', () => ({}));
 
 const cleanup: (() => void)[] = [];
 
@@ -37,7 +32,7 @@ async function flush() {
   }
 }
 
-async function exportShownWith(codes: string[]) {
+async function exportAllowedWith(codes: string[]) {
   api.codes = codes;
   const host = document.createElement('div');
   document.body.append(host);
@@ -50,9 +45,12 @@ async function exportShownWith(codes: string[]) {
     host.remove();
   });
   await flush();
-  return [...host.querySelectorAll('button')].some(
-    (button) => button.textContent?.trim() === 'operations.common.exportAll',
-  );
+  host.querySelector<HTMLButtonElement>('[data-test=table-export]')!.click();
+  await flush();
+  const item = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].find((x) =>
+    x.textContent?.includes('operations.common.exportAll'),
+  )!;
+  return item.querySelector('[title]')?.getAttribute('title') !== 'operations.common.exportDenied';
 }
 
 beforeEach(() => {
@@ -71,7 +69,7 @@ describe('operation log export access', () => {
     [['system:export:create', 'monitor:oper-log:list'], true],
     [['system:export:create'], false],
     [['monitor:oper-log:list'], false],
-  ])('with %j shows the export: %s', async (codes, shown) => {
-    expect(await exportShownWith(codes)).toBe(shown);
+  ])('with %j allows full export: %s', async (codes, shown) => {
+    expect(await exportAllowedWith(codes)).toBe(shown);
   });
 });

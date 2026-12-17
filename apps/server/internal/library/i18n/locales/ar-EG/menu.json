@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "عرض النسخ الاحتياطية",
   "menu.seed.TenantBackupRestore": "استعادة النسخة الاحتياطية",
   "menu.seed.TenantCommerce": "طلبات الاشتراك",
+  "menu.seed.TenantCommerceBatchClose": "إغلاق الطلبات دفعة واحدة",
   "menu.seed.TenantCommerceConfig": "إعدادات الدفع",
   "menu.seed.TenantCommerceContract": "إدارة العقود",
   "menu.seed.TenantCommerceInvoice": "إدارة الفواتير",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "إدارة العقد",
   "menu.seed.ServerNodeList": "عرض عقد Server",
   "menu.seed.ServerNodeSyncMasterKey": "مزامنة المفتاح الرئيسي المحلي",
-  "menu.seed.ServerEncryption": "المفتاح الرئيسي للتشفير"
+  "menu.seed.ServerEncryption": "المفتاح الرئيسي للتشفير",
+  "menu.seed.TenantExport": "تصدير المستأجرين",
+  "menu.seed.TenantPackageExport": "تصدير الباقات",
+  "menu.seed.TenantBatchStatus": "تفعيل أو تعطيل عدة مستأجرين"
 }

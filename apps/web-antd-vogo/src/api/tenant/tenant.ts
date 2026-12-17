@@ -237,6 +237,10 @@ export async function setTenantMaintenanceApi(id: string, maintenance: boolean) 
 }
 
 /** 设置租户状态 */
+export function batchSetTenantStatusApi(ids: string[], status: 1 | 2) {
+  return requestClient.post('/admin/platform/tenant/batch-status', { ids, status });
+}
+
 export async function setTenantStatusApi(id: string, status: number) {
   return requestClient.post('/admin/platform/tenant/status', { id, status });
 }

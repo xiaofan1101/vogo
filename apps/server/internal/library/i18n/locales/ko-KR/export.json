@@ -52,5 +52,11 @@
   "export.type_required": "내보내기 유형을 선택하세요.",
   "export.type_too_long": "내보내기 유형은 64자를 초과할 수 없습니다.",
   "export.type_unsupported": "지원하지 않는 내보내기 유형입니다.",
-  "export.view_all_forbidden": "모든 내보내기 작업을 볼 권한이 없습니다."
+  "export.view_all_forbidden": "모든 내보내기 작업을 볼 권한이 없습니다.",
+  "export.confirm_required": "대량 내보내기를 먼저 확인하세요",
+  "export.empty": "현재 목록에 내보낼 데이터가 없습니다",
+  "export.type_name_payment": "결제 내역",
+  "export.type_name_refund": "환불",
+  "export.type_name_dict_type": "사전 유형",
+  "export.type_name_dict_data": "사전 관리"
 }

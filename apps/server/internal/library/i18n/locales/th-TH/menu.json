@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "ดูข้อมูลสำรอง",
   "menu.seed.TenantBackupRestore": "กู้คืนข้อมูลสำรอง",
   "menu.seed.TenantCommerce": "คำสั่งซื้อการสมัครใช้งาน",
+  "menu.seed.TenantCommerceBatchClose": "ปิดคำสั่งซื้อเป็นชุด",
   "menu.seed.TenantCommerceConfig": "การตั้งค่าการชำระเงิน",
   "menu.seed.TenantCommerceContract": "การจัดการสัญญา",
   "menu.seed.TenantCommerceInvoice": "การจัดการใบแจ้งหนี้",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "จัดการโหนด",
   "menu.seed.ServerNodeList": "ดูโหนด Server",
   "menu.seed.ServerNodeSyncMasterKey": "ซิงค์คีย์หลักภายในเครื่อง",
-  "menu.seed.ServerEncryption": "คีย์หลักสำหรับการเข้ารหัส"
+  "menu.seed.ServerEncryption": "คีย์หลักสำหรับการเข้ารหัส",
+  "menu.seed.TenantExport": "ส่งออกผู้เช่า",
+  "menu.seed.TenantPackageExport": "ส่งออกแพ็กเกจ",
+  "menu.seed.TenantBatchStatus": "เปิดหรือปิดผู้เช่าหลายราย"
 }

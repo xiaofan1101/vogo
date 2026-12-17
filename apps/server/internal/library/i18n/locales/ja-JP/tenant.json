@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "パスワードをリセットするユーザーを選択してください",
   "tenant.restore_package_missing": "テナントのプランが存在しないか、削除されています。先にプランを復元してからテナントを復元してください",
   "tenant.tenant_required": "テナントを選択してください",
-  "tenant.user_required": "ユーザーを選択してください"
+  "tenant.user_required": "ユーザーを選択してください",
+  "tenant.batch_status_changed": "テナントの状態または有効期限が変わりました。更新してください"
 }

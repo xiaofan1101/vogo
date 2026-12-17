@@ -89,8 +89,12 @@ func init() {
 		"POST /admin/notification-center/channels/save": func(_ *caseCtx, req *request) {
 			req.body = bizEmailChannelBody()
 		},
+		"POST /admin/notification-center/templates/status": func(c *caseCtx, req *request) {
+			res := c.call("GET /admin/notification-center/templates", c.env().tenant, request{query: bizPageQuery(map[string]any{})})
+			req.body = map[string]any{"ids": []any{bizFirstField(res, "id")}, "status": 1}
+		},
 		"POST /admin/notification-center/deliveries/retry": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": bizFailedEmailDelivery(c)}
+			req.body = map[string]any{"ids": []any{bizFailedEmailDelivery(c)}}
 		},
 		// 幂等键要 16～64 位，测试数据的验证码模板要变量 code、minutes；测试租户没有启用短信渠道，接口在调用服务商之前就会拒绝。
 		"POST /admin/sms/send": func(_ *caseCtx, req *request) {

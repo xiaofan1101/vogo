@@ -184,7 +184,7 @@ describe('attachment actions', () => {
     input.dispatchEvent(new Event('input'));
     await flush();
     [...document.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.trim() === 'system.texts.search2')!
+      .find((button) => button.textContent?.trim() === 'common.search')!
       .click();
     await flush();
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ uploader: '张三' }));

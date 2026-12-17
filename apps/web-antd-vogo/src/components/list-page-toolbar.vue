@@ -10,8 +10,13 @@ const slots = useSlots();
     <div v-if="slots.search" class="list-page-toolbar__search">
       <slot name="search"></slot>
     </div>
-    <div v-if="slots.actions" class="list-page-toolbar__actions">
-      <slot name="actions"></slot>
+    <div v-if="slots.batch || slots.actions" class="list-page-toolbar__table">
+      <div v-if="slots.batch" class="list-page-toolbar__batch">
+        <slot name="batch"></slot>
+      </div>
+      <div v-if="slots.actions" class="list-page-toolbar__actions">
+        <slot name="actions"></slot>
+      </div>
     </div>
   </div>
 </template>
@@ -19,22 +24,29 @@ const slots = useSlots();
 <style scoped>
 .list-page-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
 }
 
-.list-page-toolbar__search {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
+.list-page-toolbar__table,
+.list-page-toolbar__batch,
 .list-page-toolbar__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  min-width: 0;
+}
+
+.list-page-toolbar__table {
+  column-gap: 16px;
+}
+
+.list-page-toolbar__table:not(:has(> div > *)) {
+  display: none;
+}
+
+.list-page-toolbar__actions {
   justify-content: flex-end;
   margin-inline-start: auto;
 }

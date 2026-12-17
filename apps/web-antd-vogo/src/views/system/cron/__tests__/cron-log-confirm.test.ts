@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import CronLogDrawer from '../log-drawer.vue';
 
 const api = vi.hoisted(() => ({ confirm: vi.fn(), list: vi.fn() }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/components/list-page-toolbar.vue', () => ({
   default: {
@@ -101,7 +102,7 @@ describe('system task log confirmation', () => {
     [...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')].at(-1)!.click();
     await flush();
     expect(api.confirm).toHaveBeenCalledWith({
-      id: '9',
+      ids: ['9'],
       remark: '外部系统已核对',
       result: 'failed',
     });

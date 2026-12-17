@@ -23,7 +23,6 @@
   "keyword": "キーワード",
   "menuKeyword": "メニュー名、タイトル、パス、権限コード",
   "deptKeyword": "部署名、責任者、電話番号、メールアドレス",
-  "reset": "リセット",
   "allUsers": "すべてのユーザー",
   "selectedUsers": "指定ユーザー",
   "enabled": "有効",

@@ -139,6 +139,7 @@
     "POST /admin/notification-center/deliveries/retry": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/templates/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/templates/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/notification-center/templates/status": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/online/kick": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/apis/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/apis/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -26468,6 +26469,7 @@
       "permissions": [
         "agent-manager:environment:list",
         "agent-manager:environment:manage",
+        "tenant:batch-status",
         "tenant:delete",
         "tenant:detail",
         "tenant:edit",
@@ -27831,6 +27833,20 @@
           "writable": true
         },
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "reason",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "原因",
+          "nameEn": "Reason",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "remark",
           "column": "remark",
@@ -28037,7 +28053,12 @@
       "module": "tenant",
       "name": "订单",
       "nameEn": "Orders",
-      "permissions": ["tenant:commerce:list", "tenant:commerce:order", "tenant:commerce:pay"],
+      "permissions": [
+        "tenant:commerce:batch-close",
+        "tenant:commerce:list",
+        "tenant:commerce:order",
+        "tenant:commerce:pay"
+      ],
       "readOnly": false,
       "schema": "public",
       "table": "tenant_order"
@@ -32475,7 +32496,7 @@
       "operation": "ExportTaskCancel",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "system:export-task"
     },
     "POST /admin/export-task/create": {
@@ -32488,12 +32509,22 @@
       "recordKey": "",
       "resource": "system:export-task"
     },
+    "POST /admin/export-task/preview": {
+      "inputs": {
+        "exportType": "system:export-task.exportType"
+      },
+      "operation": "ExportTaskPreview",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "",
+      "resource": "system:export-task"
+    },
     "POST /admin/export-task/retry": {
       "inputs": {},
       "operation": "ExportTaskRetry",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "system:export-task"
     },
     "POST /admin/gallery/create": {
@@ -32560,7 +32591,7 @@
       "operation": "AlertEventRetry",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "job-center:alert-event"
     },
     "POST /admin/job-center/alert-rules/delete": {
@@ -32993,7 +33024,7 @@
       "operation": "AlertIncidentAcknowledge",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "monitor:alert-incident"
     },
     "POST /admin/monitor/alert-incidents/resolve": {
@@ -33175,6 +33206,14 @@
       "recordKey": "",
       "resource": "tenant:backup"
     },
+    "POST /admin/platform/commerce/contract/batch-review": {
+      "inputs": {},
+      "operation": "CommerceContractBatchReview",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
+      "resource": "tenant:contract"
+    },
     "POST /admin/platform/commerce/contract/save": {
       "inputs": {
         "attachmentId": "tenant:contract.attachmentId",
@@ -33231,6 +33270,18 @@
       "queries": {},
       "recordKey": "id",
       "resource": "tenant:invoice"
+    },
+    "POST /admin/platform/commerce/order/batch-close": {
+      "inputs": {},
+      "operation": "CommerceOrderBatchClose",
+      "outputs": {
+        "items[].orderId": "tenant:order.orderId",
+        "items[].reason": "tenant:order.reason",
+        "items[].status": "tenant:order.status"
+      },
+      "queries": {},
+      "recordKey": "ids",
+      "resource": "tenant:order"
     },
     "POST /admin/platform/commerce/order/close": {
       "inputs": {
@@ -33410,6 +33461,16 @@
       },
       "queries": {},
       "recordKey": "id",
+      "resource": "tenant"
+    },
+    "POST /admin/platform/tenant/batch-status": {
+      "inputs": {
+        "status": "tenant.status"
+      },
+      "operation": "TenantBatchStatus",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "tenant"
     },
     "POST /admin/platform/tenant/delete": {

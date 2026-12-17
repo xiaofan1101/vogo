@@ -15,10 +15,14 @@ import {
 } from '#/api/notification-center/notice';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -28,7 +32,7 @@ import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 import NoticeEdit from './notice-edit.vue';
 
 defineOptions({ name: 'NoticeManagement' });
-
+const { listExport, setListExport } = useListExport();
 const { hasAccessByCodes } = useAccess();
 // 启用、停用和修改已启用的公告都要求“启停通知公告”权限：没有权限时已启用的公告不能编辑。
 const canChangeStatus = computed(() => hasAccessByCodes(['system:notice:status']));
@@ -75,10 +79,16 @@ const typeMap = computed<Record<number, { color: string; label: string }>>(() =>
 }));
 
 const columns = computed(() => [
-  { dataIndex: 'title', ellipsis: true, title: $t('system.texts.title'), width: 280 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'title',
+    ellipsis: true,
+    title: $t('system.texts.title'),
+    width: 280,
+  },
   { dataIndex: 'type', title: $t('system.texts.type'), width: 100 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
 ]);
@@ -94,20 +104,25 @@ const {
 });
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const data = await getNoticeListApi({
-      ...buildListFilterParams(extraFilters),
+    const listParams = {
+      ...buildListFilterParams(applied.value.extraFilters),
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
-      title: searchForm.title || undefined,
-      type: searchForm.type,
-    });
+      status: applied.value.searchForm.status,
+      title: applied.value.searchForm.title || undefined,
+      type: applied.value.searchForm.type,
+    };
+    const data = await getNoticeListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('notice', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -117,19 +132,24 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ searchForm, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function handleReset() {
   resetListFilters(extraFilters);
   searchForm.title = '';
   searchForm.type = undefined;
   searchForm.status = undefined;
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
 function handleAdd() {
@@ -186,6 +206,7 @@ useFieldAccess('system:notice');
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('navigation.NoticeManagement')"
     resource="system:notice"
     @restored="loadData"
@@ -229,14 +250,16 @@ useFieldAccess('system:notice');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">
-            {{ $t('system.texts.search2') }}
-          </a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <ListCreateButton @click="handleAdd">
+        {{ $t('system.texts.addAnnouncement') }}
+      </ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         delete-access-code="system:notice:delete"
@@ -245,9 +268,6 @@ useFieldAccess('system:notice');
         @clear="clearBatchSelection"
         @delete="handleBatchDelete"
       />
-      <a-button type="primary" @click="handleAdd">
-        {{ $t('system.texts.addAnnouncement') }}
-      </a-button>
     </template>
     <a-table
       :scroll="{ x: 'max-content' }"

@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "Sicherungen anzeigen",
   "menu.seed.TenantBackupRestore": "Sicherung wiederherstellen",
   "menu.seed.TenantCommerce": "Abonnementbestellungen",
+  "menu.seed.TenantCommerceBatchClose": "Bestellungen gesammelt schließen",
   "menu.seed.TenantCommerceConfig": "Zahlungseinstellungen",
   "menu.seed.TenantCommerceContract": "Verträge verwalten",
   "menu.seed.TenantCommerceInvoice": "Rechnungen verwalten",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "Knotenverwaltung",
   "menu.seed.ServerNodeList": "Server-Knoten anzeigen",
   "menu.seed.ServerNodeSyncMasterKey": "Lokalen Hauptschlüssel synchronisieren",
-  "menu.seed.ServerEncryption": "Verschlüsselungs-Hauptschlüssel"
+  "menu.seed.ServerEncryption": "Verschlüsselungs-Hauptschlüssel",
+  "menu.seed.TenantExport": "Mandanten exportieren",
+  "menu.seed.TenantPackageExport": "Tarife exportieren",
+  "menu.seed.TenantBatchStatus": "Mehrere Mandanten aktivieren oder deaktivieren"
 }

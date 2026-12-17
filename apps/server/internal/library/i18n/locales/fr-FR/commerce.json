@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "L'URL de notification ne peut pas dépasser 2048 caractères.",
   "commerce.offline_payment_manual_only": "Les paiements hors ligne ne peuvent être confirmés qu'en enregistrant un justificatif d'encaissement dans la console d'administration.",
   "commerce.order_already_paid": "La commande a déjà été payée. Vous ne pouvez pas confirmer à nouveau l'encaissement.",
+  "commerce.batch_close_not_started": "Délai dépassé ou demande interrompue. Commande non traitée. Actualisez et réessayez.",
   "commerce.order_close_amount_mismatch": "Le canal de paiement indique un paiement dont le montant ne correspond pas à celui de la commande. Vérifiez-le manuellement.",
   "commerce.order_close_remote_failed": "La fermeture de la commande sur le canal de paiement a échoué. Réessayez plus tard. Si la transaction du canal a été remboursée, vérifiez-la manuellement.",
   "commerce.order_close_remote_open": "La commande n'est pas encore fermée sur le canal de paiement. Réessayez plus tard.",

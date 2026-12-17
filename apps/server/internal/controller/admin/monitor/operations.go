@@ -2,10 +2,10 @@ package monitor
 
 import (
 	"context"
-	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/monitor"
 	commonController "vogo/internal/controller/admin/common"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	monitorservice "vogo/internal/service/monitor"
 )
@@ -144,7 +144,7 @@ func (c *cMonitor) AlertIncidentDetail(ctx context.Context, req *v1.AlertInciden
 }
 
 func (c *cMonitor) AlertIncidentAcknowledge(ctx context.Context, req *v1.AlertIncidentAcknowledgeReq) (*v1.AlertIncidentAcknowledgeRes, error) {
-	return &v1.AlertIncidentAcknowledgeRes{}, monitorservice.Monitor().AlertIncidentAcknowledge(ctx, req.Id)
+	return &v1.AlertIncidentAcknowledgeRes{}, monitorservice.Monitor().BatchAlertIncidentAcknowledge(ctx, req.Ids)
 }
 
 func (c *cMonitor) AlertIncidentResolve(ctx context.Context, req *v1.AlertIncidentResolveReq) (*v1.AlertIncidentResolveRes, error) {

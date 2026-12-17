@@ -5,7 +5,8 @@ import { onMounted, reactive, ref } from 'vue';
 
 import { getFlowHealthApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
-import { $t } from '#/locales';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListQuery } from '#/composables/use-list-query';
 
 import { t } from './helpers';
 defineOptions({ name: 'FlowHealth' });
@@ -19,7 +20,7 @@ async function load() {
   try {
     const d = await getFlowHealthApi({
       view: view.value,
-      keyword: keyword.value,
+      keyword: applied.value.keyword,
       page: page.current,
       pageSize: page.pageSize,
     });
@@ -29,10 +30,11 @@ async function load() {
     loading.value = false;
   }
 }
-function search() {
-  page.current = 1;
-  void load();
-}
+const { applied, refresh, search } = useListQuery({
+  filters: () => ({ keyword: keyword.value }),
+  load,
+  pagination: page,
+});
 function reset() {
   keyword.value = '';
   search();
@@ -47,13 +49,9 @@ onMounted(load);
           <a-input v-model:value="keyword" :placeholder="t('searchName')" allow-clear />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
-    </template>
-    <template #actions>
-      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
     </template>
     <a-tabs v-model:active-key="view" @change="search">
       <a-tab-pane key="definitions" :tab="t('definitionIssues')" />

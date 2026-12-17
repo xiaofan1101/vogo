@@ -18,10 +18,13 @@ import {
   setCertificateAuthorityStatusApi,
 } from '#/api/agent-manager';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -74,9 +77,15 @@ const environmentOptions = computed(() =>
 );
 
 const configurationColumns = computed(() => [
-  { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 220 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'environmentName',
+    title: $t('agent-manager.common.environment'),
+    width: 220,
+  },
   { dataIndex: 'agentType', title: $t('agent-manager.common.agentType'), width: 110 },
   {
+    align: 'right' as const,
     dataIndex: 'certificateValidityDays',
     title: $t('agent-manager.configuration.certificateValidity'),
     width: 150,
@@ -87,7 +96,7 @@ const configurationColumns = computed(() => [
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 340 },
 ]);
 const authorityColumns = computed(() => [
-  { dataIndex: 'name', title: $t('agent-manager.ca.name'), width: 220 },
+  { fixed: 'left' as const, dataIndex: 'name', title: $t('agent-manager.ca.name'), width: 220 },
   { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 200 },
   { dataIndex: 'fingerprint', title: $t('agent-manager.ca.fingerprint'), width: 280 },
   { dataIndex: 'validity', title: $t('agent-manager.ca.validity'), width: 260 },
@@ -129,7 +138,7 @@ async function loadConfigurations() {
   loading.value = true;
   try {
     const data = await getAgentConfigurationsApi({
-      environmentId: configurationFilter.environmentId,
+      environmentId: configurationApplied.value.environmentId,
       page: configurationPagination.current,
       pageSize: configurationPagination.pageSize,
     });
@@ -150,7 +159,7 @@ async function loadAuthorities() {
   loading.value = true;
   try {
     const data = await getCertificateAuthoritiesApi({
-      environmentId: authorityFilter.environmentId,
+      environmentId: authorityApplied.value.environmentId,
       page: authorityPagination.current,
       pageSize: authorityPagination.pageSize,
     });
@@ -167,20 +176,32 @@ function authorityTableChange(page: { current: number; pageSize: number }) {
   loadAuthorities();
 }
 
-function searchConfigurations() {
-  configurationPagination.current = 1;
-  loadConfigurations();
-}
+const {
+  applied: configurationApplied,
+  refresh: refreshConfigurations,
+  search: searchConfigurations,
+} = useListQuery({
+  filters: () => configurationFilter,
+  load: loadConfigurations,
+  pagination: configurationPagination,
+  clearSelection: clearConfigurationBatchSelection,
+});
 
 function resetConfigurationFilter() {
   configurationFilter.environmentId = undefined;
   searchConfigurations();
 }
 
-function searchAuthorities() {
-  authorityPagination.current = 1;
-  loadAuthorities();
-}
+const {
+  applied: authorityApplied,
+  refresh: refreshAuthorities,
+  search: searchAuthorities,
+} = useListQuery({
+  filters: () => authorityFilter,
+  load: loadAuthorities,
+  pagination: authorityPagination,
+  clearSelection: clearAuthorityBatchSelection,
+});
 
 function resetAuthorityFilter() {
   authorityFilter.environmentId = undefined;
@@ -290,14 +311,15 @@ async function reloadConfiguration() {
                   />
                 </a-form-item>
                 <a-form-item>
-                  <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-                  <a-button class="ms-2" @click="resetConfigurationFilter">
-                    {{ $t('common.reset') }}
-                  </a-button>
+                  <ListSearchActions
+                    :loading="loading"
+                    @reset="resetConfigurationFilter"
+                    @refresh="refreshConfigurations"
+                  />
                 </a-form-item>
               </a-form>
             </template>
-            <template #actions>
+            <template #batch>
               <TableBatchActions
                 allow-status
                 :loading-action="configurationBatchLoadingAction"
@@ -403,14 +425,23 @@ async function reloadConfiguration() {
                   />
                 </a-form-item>
                 <a-form-item>
-                  <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-                  <a-button class="ms-2" @click="resetAuthorityFilter">
-                    {{ $t('common.reset') }}
-                  </a-button>
+                  <ListSearchActions
+                    :loading="loading"
+                    @reset="resetAuthorityFilter"
+                    @refresh="refreshAuthorities"
+                  />
                 </a-form-item>
               </a-form>
             </template>
             <template #actions>
+              <ListCreateButton
+                v-access:code="'agent-manager:ca:manage'"
+                @click="authorityEditor?.open()"
+              >
+                {{ $t('agent-manager.ca.add') }}
+              </ListCreateButton>
+            </template>
+            <template #batch>
               <TableBatchActions
                 allow-delete
                 allow-disable
@@ -430,13 +461,6 @@ async function reloadConfiguration() {
                 @disable="handleAuthorityBatchStatus(false)"
                 @enable="handleAuthorityBatchStatus(true)"
               />
-              <a-button
-                v-access:code="'agent-manager:ca:manage'"
-                type="primary"
-                @click="authorityEditor?.open()"
-              >
-                {{ $t('agent-manager.ca.add') }}
-              </a-button>
             </template>
           </ListPageToolbar>
 

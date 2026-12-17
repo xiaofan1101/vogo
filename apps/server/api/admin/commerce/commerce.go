@@ -81,6 +81,22 @@ type CommerceOrderCloseRes struct {
 	ExpireAt string `json:"expireAt"`
 }
 
+// CommerceOrderBatchCloseReq 每笔订单独立核实渠道结果，不在请求事务中访问外部渠道。
+type CommerceOrderBatchCloseReq struct {
+	g.Meta `path:"/order/batch-close" method:"post" tags:"商业化" summary:"批量关闭待支付订单" transaction:"service"`
+	Ids    []string `json:"ids" v:"required|max-length:100|foreach|length:1,32#common.batch_ids_required|common.batch_limit||common.batch_id_invalid"`
+}
+
+type CommerceOrderBatchCloseRes struct {
+	Items []CommerceOrderBatchCloseItem `json:"items"`
+}
+
+type CommerceOrderBatchCloseItem struct {
+	OrderId string `json:"orderId"`
+	Status  int    `json:"status" dc:"3 已关闭，2 已付款，0 处理失败"`
+	Reason  string `json:"reason" dc:"失败原因"`
+}
+
 // CommerceOrderPayRes 订单支付响应
 type CommerceOrderPayRes struct {
 	OrderId  string `json:"orderId"`
@@ -406,3 +422,10 @@ type CommerceContractStatusRes struct {
 	Id     string `json:"id"`
 	Status string `json:"status"`
 }
+
+// CommerceContractBatchReviewReq 只允许提交审核，不能指定审批结果。
+type CommerceContractBatchReviewReq struct {
+	g.Meta `path:"/contract/batch-review" method:"post" tags:"商业化" summary:"批量提交合同审核"`
+	Ids    []string `json:"ids" v:"required|max-length:100|foreach|length:1,32#common.batch_ids_required|common.batch_limit||common.batch_id_invalid"`
+}
+type CommerceContractBatchReviewRes struct{}

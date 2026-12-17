@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "Lihat Cadangan",
   "menu.seed.TenantBackupRestore": "Pulihkan Cadangan",
   "menu.seed.TenantCommerce": "Pesanan langganan",
+  "menu.seed.TenantCommerceBatchClose": "Tutup pesanan secara massal",
   "menu.seed.TenantCommerceConfig": "Konfigurasi pembayaran",
   "menu.seed.TenantCommerceContract": "Kelola Kontrak",
   "menu.seed.TenantCommerceInvoice": "Kelola Faktur",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "Manajemen node",
   "menu.seed.ServerNodeList": "Lihat node Server",
   "menu.seed.ServerNodeSyncMasterKey": "Sinkronkan kunci master lokal",
-  "menu.seed.ServerEncryption": "Kunci master enkripsi"
+  "menu.seed.ServerEncryption": "Kunci master enkripsi",
+  "menu.seed.TenantExport": "Ekspor penyewa",
+  "menu.seed.TenantPackageExport": "Ekspor paket",
+  "menu.seed.TenantBatchStatus": "Aktifkan atau nonaktifkan penyewa secara massal"
 }

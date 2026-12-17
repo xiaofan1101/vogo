@@ -12,8 +12,6 @@
     "empty": "Aucune donnée",
     "loadFailed": "Échec du chargement, veuillez réessayer plus tard",
     "refresh": "Actualiser",
-    "reset": "Réinitialiser",
-    "search": "Rechercher",
     "status": "Statut",
     "total": "{total} éléments au total"
   },

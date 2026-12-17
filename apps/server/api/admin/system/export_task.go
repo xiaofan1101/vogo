@@ -2,10 +2,22 @@ package system
 
 import "github.com/gogf/gf/v2/frame/g"
 
+type ExportTaskPreviewReq struct {
+	g.Meta     `path:"/preview" method:"post" tags:"导出任务" summary:"预检导出权限和数据量"`
+	ExportType string         `json:"exportType" v:"required|in:user,member,oper_log,login_log,tenant,tenant_package,order,payment,refund,invoice,contract,balance_log,points_log,checkin,member_login_log,member_group,member_level,member_notice,sms_log,cron_log,alert_incident,role,post,dict_type,dict_data,article,document,notice,attachment,release,job,execution,alert_event,delivery,employee#export.type_required|export.type_unsupported"`
+	Query      map[string]any `json:"query" v:"max-length:20#export.query_too_many"`
+}
+
+type ExportTaskPreviewRes struct {
+	Total           int  `json:"total"`
+	ConfirmRequired bool `json:"confirmRequired"`
+}
+
 type ExportTaskCreateReq struct {
 	g.Meta     `path:"/create" method:"post" tags:"导出任务" summary:"创建异步导出任务"`
-	ExportType string         `json:"exportType" v:"required|in:user,member,oper_log,login_log#export.type_required|export.type_unsupported"`
+	ExportType string         `json:"exportType" v:"required|in:user,member,oper_log,login_log,tenant,tenant_package,order,payment,refund,invoice,contract,balance_log,points_log,checkin,member_login_log,member_group,member_level,member_notice,sms_log,cron_log,alert_incident,role,post,dict_type,dict_data,article,document,notice,attachment,release,job,execution,alert_event,delivery,employee#export.type_required|export.type_unsupported"`
 	Query      map[string]any `json:"query" v:"max-length:20#export.query_too_many"`
+	Confirmed  bool           `json:"confirmed" dc:"超过一万条时已确认导出"`
 }
 
 type ExportTaskCreateRes struct {
@@ -60,14 +72,16 @@ type ExportTaskDetailRes struct {
 
 type ExportTaskCancelReq struct {
 	g.Meta `path:"/cancel" method:"post" tags:"导出任务" summary:"取消异步导出任务"`
-	Id     int64 `json:"id" v:"required#export.task_id_required"`
+
+	Ids []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
 }
 
 type ExportTaskCancelRes struct{}
 
 type ExportTaskRetryReq struct {
 	g.Meta `path:"/retry" method:"post" tags:"导出任务" summary:"重试异步导出任务"`
-	Id     int64 `json:"id" v:"required#export.task_id_required"`
+
+	Ids []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
 }
 
 type ExportTaskRetryRes struct{}

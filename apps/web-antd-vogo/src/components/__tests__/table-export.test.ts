@@ -88,8 +88,15 @@ const exportButtons = (host: HTMLElement) => [
   ...host.querySelectorAll<HTMLButtonElement>('[data-test="table-export"]'),
 ];
 
-async function clickExport(button: HTMLButtonElement) {
+async function clickExport(button: HTMLButtonElement, option: 'Page' | 'Selected' = 'Page') {
   button.click();
+  await vi.waitFor(() => {
+    const item = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].find(
+      (entry) => entry.textContent?.includes(`operations.common.export${option}`),
+    );
+    if (!item) throw new Error(`Missing export option ${option}`);
+    item.click();
+  });
   await vi.waitFor(() => expect(mocks.save).toHaveBeenCalled());
 }
 
@@ -170,9 +177,23 @@ describe('table export outside the page frame', () => {
       }),
     );
 
-    await clickExport(exportButtons(host)[0]!);
+    await clickExport(exportButtons(host)[0]!, 'Selected');
 
     expect(mocks.exportFile).toHaveBeenCalledWith([HEADER, LI]);
+  });
+
+  it('can export the entire current page even with a selection', async () => {
+    const host = await mount(() =>
+      table({
+        columns: COLUMNS,
+        dataSource: ROWS,
+        pagination: PAGED,
+        rowKey: 'id',
+        rowSelection: { selectedRowKeys: [2] },
+      }),
+    );
+    await clickExport(exportButtons(host)[0]!, 'Page');
+    expect(mocks.exportFile).toHaveBeenCalledWith([HEADER, ZHANG, LI]);
   });
 
   it('tells the user when some selected rows are on other pages', async () => {
@@ -187,7 +208,7 @@ describe('table export outside the page frame', () => {
       }),
     );
 
-    await clickExport(exportButtons(host)[0]!);
+    await clickExport(exportButtons(host)[0]!, 'Selected');
 
     expect(mocks.exportFile).toHaveBeenCalledWith([HEADER, LI]);
     expect(warning).toHaveBeenCalledWith(
@@ -197,6 +218,51 @@ describe('table export outside the page frame', () => {
 });
 
 describe('table export inside the page frame', () => {
+  it('offers only local scopes on lists without a background export', async () => {
+    const host = await mount(() =>
+      h(
+        BusinessDataView,
+        {},
+        {
+          default: () =>
+            table({ columns: COLUMNS, dataSource: ROWS, pagination: PAGED, rowKey: 'id' }),
+        },
+      ),
+    );
+    exportButtons(host)[0]!.click();
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('.ant-dropdown-menu-item')).toHaveLength(2),
+    );
+    const items = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')];
+    expect(items[0]!.textContent).toContain('2');
+    expect(items[1]!.className).toContain('disabled');
+    expect(document.querySelector('.ant-dropdown-menu-item-divider')).toBeNull();
+  });
+  it('counts and exports only rows and headers from the outer table', async () => {
+    const host = await mount(() =>
+      table({
+        columns: COLUMNS,
+        dataSource: ROWS,
+        pagination: PAGED,
+        rowKey: 'id',
+        rowSelection: { selectedRowKeys: [2] },
+      }),
+    );
+    const outer = host.querySelector('tbody')!;
+    const expanded = outer.insertRow(1);
+    expanded.className = 'ant-table-expanded-row';
+    expanded.insertCell().innerHTML =
+      '<table><thead><tr><th>明细</th></tr></thead><tbody><tr class="ant-table-row ant-table-row-selected"><td>明细内容</td></tr></tbody></table>';
+    exportButtons(host)[0]!.click();
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('.ant-dropdown-menu-item')).toHaveLength(2),
+    );
+    const entries = document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item');
+    expect(entries[0]?.textContent).toContain('2');
+    expect(entries[1]?.textContent).toContain('1');
+    entries[0]!.click();
+    await vi.waitFor(() => expect(mocks.exportFile).toHaveBeenCalledWith([HEADER, ZHANG, LI]));
+  });
   it('puts one export button in the toolbar and exports the table that is displayed', async () => {
     const host = await mount(() =>
       h(
@@ -216,12 +282,12 @@ describe('table export inside the page frame', () => {
 
     const buttons = exportButtons(host);
     expect(buttons).toHaveLength(1);
-    // 导出按钮在工具栏操作区，排在页面自己的按钮前面；表格下方不再有按钮。
+    // 表格工具在操作区最右侧，表格下方不再重复显示。
     const actions = host.querySelector('.list-page-toolbar__actions')!;
     expect(actions.contains(buttons[0]!)).toBe(true);
     expect(
       buttons[0]!.compareDocumentPosition(host.querySelector('[data-test="page-action"]')!),
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    ).toBe(Node.DOCUMENT_POSITION_PRECEDING);
 
     await clickExport(buttons[0]!);
 

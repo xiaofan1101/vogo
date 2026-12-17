@@ -41,6 +41,23 @@ afterEach(() => {
 });
 
 describe('every <a-table> gets resizable columns', () => {
+  it('labels selectable rows without overriding disabled or custom checkbox properties', async () => {
+    const host = await renderPage({
+      columns: COLUMNS,
+      dataSource: [{ id: 1 }, { id: 2 }],
+      pagination: false,
+      rowKey: 'id',
+      rowSelection: {
+        getCheckboxProps: (record: { id: number }) =>
+          record.id === 1 ? { disabled: true } : { 'aria-label': 'custom' },
+      },
+    });
+    const boxes = host.querySelectorAll<HTMLInputElement>('tbody .ant-checkbox-input');
+    expect(boxes[0]!.disabled).toBe(true);
+    expect(boxes[0]!.getAttribute('aria-label')).toBeTruthy();
+    expect(boxes[1]!.getAttribute('aria-label')).toBe('custom');
+  });
+
   it('adds drag handles to every column but the last and tags the header cells', async () => {
     const host = await renderPage({
       columns: COLUMNS,

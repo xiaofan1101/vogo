@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "非同步通知網址不能超過2048個字元",
   "commerce.offline_payment_manual_only": "線下收款只能在後台登記收款憑證確認",
   "commerce.order_already_paid": "訂單已付款，不能重複確認收款",
+  "commerce.batch_close_not_started": "批次逾時或請求中斷，此訂單未處理。請重新整理後重試。",
   "commerce.order_close_amount_mismatch": "管道已付款但金額與訂單不一致，請人工核對",
   "commerce.order_close_remote_failed": "關閉管道訂單失敗，請稍後重試；管道交易已退款等情況請人工核對",
   "commerce.order_close_remote_open": "管道訂單尚未關閉，請稍後重試",

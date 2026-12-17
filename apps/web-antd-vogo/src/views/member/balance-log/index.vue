@@ -7,6 +7,9 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { getMemberBalanceLogApi } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
@@ -14,6 +17,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberBalanceLog' });
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('memberBalanceLog', extraFilterFields.value),
@@ -40,11 +44,32 @@ const pagination = reactive({
 const listTotal = useListTotal();
 const search = reactive({ changeType: '', memberId: '' });
 const columns = computed(() => [
-  { ellipsis: true, key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
+  {
+    fixed: 'left' as const,
+    ellipsis: true,
+    key: 'memberInfo',
+    title: $t('member.list.memberInfo'),
+    width: 260,
+  },
   { dataIndex: 'changeType', title: $t('operations.member.changeType'), width: 120 },
-  { dataIndex: 'amount', title: $t('operations.member.amount'), width: 120 },
-  { dataIndex: 'beforeBalance', title: $t('operations.member.beforeBalance'), width: 130 },
-  { dataIndex: 'afterBalance', title: $t('operations.member.afterBalance'), width: 130 },
+  {
+    dataIndex: 'amount',
+    align: 'right' as const,
+    title: $t('operations.member.amount'),
+    width: 120,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'beforeBalance',
+    title: $t('operations.member.beforeBalance'),
+    width: 130,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'afterBalance',
+    title: $t('operations.member.afterBalance'),
+    width: 130,
+  },
   { dataIndex: 'bizNo', title: $t('operations.member.bizNo'), width: 190 },
   { dataIndex: 'reason', title: $t('operations.common.reason'), width: 240 },
   {
@@ -56,32 +81,42 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const listParams = {
-      ...buildListFilterParams(extraFilters),
-      changeType: search.changeType || undefined,
-      memberId: search.memberId || undefined,
+      ...buildListFilterParams(applied.value.extraFilters),
+      changeType: applied.value.search.changeType || undefined,
+      memberId: applied.value.search.memberId || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getMemberBalanceLogApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('balance_log', listParams, data);
+
     rows.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getMemberBalanceLogApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
 onMounted(loadData);
 const initialListSearch = { ...search };
-function handleListSearch() {
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleListSearch,
+} = useListQuery({
+  filters: () => ({ search, extraFilters }),
+  load: loadData,
+  pagination,
+});
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(search, initialListSearch);
@@ -91,7 +126,7 @@ function handleListReset() {
 
 <template>
   <div v-access:code="'member:balance:list'">
-    <BusinessDataView :title="$t('operations.member.balanceLogTitle')">
+    <BusinessDataView :list-export="listExport" :title="$t('operations.member.balanceLogTitle')">
       <template #search>
         <a-form layout="inline" @submit.prevent="handleListSearch">
           <a-form-item :label="$t('operations.member.memberId')">
@@ -116,13 +151,9 @@ function handleListReset() {
             />
           </a-form-item>
           <a-form-item>
-            <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-            <a-button class="ms-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
+            <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
           </a-form-item>
         </a-form>
-      </template>
-      <template #actions>
-        <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
       </template>
       <a-table
         :scroll="{ x: 'max-content' }"

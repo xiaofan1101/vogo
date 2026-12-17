@@ -52,5 +52,11 @@
   "export.type_required": "Selezionare un tipo di esportazione.",
   "export.type_too_long": "Il tipo di esportazione non può superare 64 caratteri.",
   "export.type_unsupported": "Questo tipo di esportazione non è supportato.",
-  "export.view_all_forbidden": "Non si dispone dell'autorizzazione per visualizzare tutte le attività di esportazione."
+  "export.view_all_forbidden": "Non si dispone dell'autorizzazione per visualizzare tutte le attività di esportazione.",
+  "export.confirm_required": "Conferma prima l’esportazione in blocco",
+  "export.empty": "L'elenco corrente non contiene dati da esportare",
+  "export.type_name_payment": "Movimenti di pagamento",
+  "export.type_name_refund": "Rimborsi",
+  "export.type_name_dict_type": "Tipo di dizionario",
+  "export.type_name_dict_data": "Dizionari"
 }

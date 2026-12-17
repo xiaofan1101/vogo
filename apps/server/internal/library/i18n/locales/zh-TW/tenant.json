@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "請選擇要重設密碼的使用者",
   "tenant.restore_package_missing": "租戶的方案不存在或已刪除，請先還原方案再還原租戶",
   "tenant.tenant_required": "請選擇租戶",
-  "tenant.user_required": "請選擇使用者"
+  "tenant.user_required": "請選擇使用者",
+  "tenant.batch_status_changed": "租戶狀態或有效期已變更，請重新整理後再試"
 }

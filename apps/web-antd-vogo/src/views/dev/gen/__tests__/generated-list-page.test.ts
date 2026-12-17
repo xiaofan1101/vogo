@@ -39,7 +39,8 @@ vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     emits: ['change', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
+      return () =>
+        h('main', [slots.extra?.(), slots.search?.(), slots.batch?.(), slots.default?.()]);
     },
   },
 }));
@@ -198,7 +199,7 @@ describe('generated list page', () => {
     moreFilters.values.createdFrom = '2026-11-01T00:00:00.000Z';
     moreFilters.values.createdTo = '2026-11-02T00:00:00.000Z';
     await flush();
-    clickButton('common.query');
+    clickButton('common.search');
     await flush();
 
     expect(lastListParams()).toEqual({
@@ -242,11 +243,21 @@ describe('generated list page', () => {
     await mountPage();
     control('code').setValue(['c1']);
     await flush();
-    clickButton('common.query');
+    clickButton('common.search');
     await flush();
     document.querySelector<HTMLElement>('.ant-pagination-item-2')?.click();
     await flush();
     expect(lastListParams()).toEqual({ page: 2, pageSize: 10, code: ['c1'] });
+
+    control('code').setValue(['not-submitted']);
+    document.querySelector<HTMLInputElement>('.ant-table-tbody .ant-checkbox-input')!.click();
+    await flush();
+    const requests = request.get.mock.calls.length;
+    clickButton('common.refresh');
+    await flush();
+    expect(request.get.mock.calls).toHaveLength(requests + 1);
+    expect(lastListParams()).toEqual({ page: 2, pageSize: 10, code: ['c1'] });
+    expect(document.querySelector('.ant-table-row-selected')).toBeNull();
   });
 
   it('sends the selected rows to the batch delete and status APIs', async () => {

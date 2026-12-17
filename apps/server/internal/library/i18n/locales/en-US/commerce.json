@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "The notification URL cannot exceed 2048 characters.",
   "commerce.offline_payment_manual_only": "Offline payments can only be confirmed by registering a receipt voucher in the admin console.",
   "commerce.order_already_paid": "The order has already been paid. You cannot confirm the payment again.",
+  "commerce.batch_close_not_started": "Batch timed out or interrupted. This order was not processed. Refresh and retry.",
   "commerce.order_close_amount_mismatch": "The payment channel shows a payment whose amount does not match the order. Check it manually.",
   "commerce.order_close_remote_failed": "Failed to close the order on the payment channel. Try again later. If the channel transaction has been refunded, check it manually.",
   "commerce.order_close_remote_open": "The order is not closed on the payment channel yet. Try again later.",

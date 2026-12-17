@@ -26,7 +26,7 @@ import (
 // 导出在后台逐个生成文件，不限制排队数量会让一个用户或租户挤占所有导出：每个用户最多 3 个、每个租户最多 10 个未完成任务。
 func TestExportTaskCreateLimitsUnfinishedTasksPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"system:user:export"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"system:user:export", "system:export:create"}); err != nil {
 			return err
 		}
 		// 测试库里其他用例留下的未完成任务不计入本次断言；夹具事务结束后回滚。

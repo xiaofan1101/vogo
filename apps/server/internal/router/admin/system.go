@@ -16,6 +16,7 @@ func systemRoutes(group *ghttp.RouterGroup) {
 		group.Bind(system.NotificationCenter.Retry)
 		group.Bind(system.NotificationCenter.Templates)
 		group.Bind(system.NotificationCenter.MessageTemplates)
+		group.Bind(system.NotificationCenter.TemplateStatus)
 		group.Bind(system.NotificationCenter.SaveMessageTemplate)
 		group.Bind(system.NotificationCenter.PreviewTemplate)
 		group.Bind(system.NotificationCenter.Simulate)
@@ -154,6 +155,7 @@ func systemRoutes(group *ghttp.RouterGroup) {
 
 	// 导出任务
 	group.Group("/export-task", func(group *ghttp.RouterGroup) {
+		group.Bind(system.ExportTask.Preview)
 		group.Bind(system.ExportTask.Create)
 		group.Bind(system.ExportTask.List)
 		group.Bind(system.ExportTask.Detail)

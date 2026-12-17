@@ -13,9 +13,13 @@ import {
   setCmsArticleStatusApi,
 } from '#/api/cms/cms';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -25,6 +29,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'CmsArticle' });
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('cmsArticle', extraFilterFields.value),
@@ -53,7 +58,13 @@ const form = reactive<CmsApi.ArticleEditParams>({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'title', ellipsis: true, title: $t('cms.common.title'), width: 260 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'title',
+    ellipsis: true,
+    title: $t('cms.common.title'),
+    width: 260,
+  },
   { dataIndex: 'type', title: $t('cms.common.type'), width: 120 },
   {
     customRender: renderDateTimeCell,
@@ -62,7 +73,7 @@ const columns = computed(() => [
     width: 180,
   },
   { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('cms.common.sort'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('cms.common.sort'), width: 80 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 190 },
 ]);
@@ -78,23 +89,27 @@ const {
 });
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const listParams = {
-      ...buildListFilterParams(extraFilters),
-      keyword: searchForm.keyword || undefined,
+      ...buildListFilterParams(applied.value.extraFilters),
+      keyword: applied.value.searchForm.keyword || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
+      status: applied.value.searchForm.status,
     };
     const data = await getCmsArticleListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('article', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getCmsArticleListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -170,11 +185,17 @@ function handleDataViewChange() {
   void loadData();
 }
 const initialListSearch = { ...searchForm };
-function handleListSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleListSearch,
+} = useListQuery({
+  filters: () => ({ searchForm, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(searchForm, initialListSearch);
@@ -185,6 +206,7 @@ useFieldAccess('cms:article');
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('cms.article.title')"
     resource="cms:article"
     @restored="loadData"
@@ -214,12 +236,14 @@ useFieldAccess('cms:article');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button
-          ><a-button class="ms-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <ListCreateButton @click="handleAdd">{{ $t('cms.article.add') }}</ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         delete-access-code="cms:article:delete"
@@ -228,7 +252,6 @@ useFieldAccess('cms:article');
         @clear="clearBatchSelection"
         @delete="handleBatchDelete"
       />
-      <a-button type="primary" @click="handleAdd">{{ $t('cms.article.add') }}</a-button>
     </template>
     <a-table
       :scroll="{ x: 'max-content' }"

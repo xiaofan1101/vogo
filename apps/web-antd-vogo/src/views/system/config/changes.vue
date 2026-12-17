@@ -4,6 +4,7 @@ import type { ConfigApi } from '#/api/system/config';
 import { computed, reactive, ref, watch } from 'vue';
 
 import { getConfigChangesApi } from '#/api/system/config';
+import ListRefreshButton from '#/components/list-refresh-button.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -83,7 +84,7 @@ watch(open, (value) => {
         style="width: 260px"
         @change="handleSearch"
       />
-      <a-button @click="loadData">{{ $t('system.texts.refresh') }}</a-button>
+      <ListRefreshButton :loading="loading" @click="loadData" />
     </a-space>
     <a-table
       :columns="columns"

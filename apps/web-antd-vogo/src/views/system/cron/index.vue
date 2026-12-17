@@ -11,10 +11,13 @@ import { message, Modal } from 'ant-design-vue';
 import { deleteCronApi, getCronListApi, runCronApi, setCronStatusApi } from '#/api/system/cron';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -59,7 +62,13 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('system.texts.taskName'), width: 220 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('system.texts.taskName'),
+    width: 220,
+  },
   { dataIndex: 'groupName', ellipsis: true, title: $t('system.texts.taskGroup'), width: 120 },
   {
     dataIndex: 'invokeTarget',
@@ -76,7 +85,7 @@ const columns = computed(() => [
   },
   { key: 'lastRun', title: $t('system.texts.lastRun'), width: 220 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 280 },
 ]);
@@ -97,12 +106,12 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getCronListApi({
-      ...buildListFilterParams(extraFilters),
-      groupName: searchForm.groupName || undefined,
-      name: searchForm.name || undefined,
+      ...buildListFilterParams(applied.value.extraFilters),
+      groupName: applied.value.searchForm.groupName || undefined,
+      name: applied.value.searchForm.name || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
+      status: applied.value.searchForm.status,
     });
     dataSource.value = data.items;
     pagination.total = data.total;
@@ -117,19 +126,23 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ searchForm, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function handleReset() {
   resetListFilters(extraFilters);
   searchForm.name = '';
   searchForm.groupName = '';
   searchForm.status = undefined;
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
 function handleAdd() {
@@ -246,14 +259,19 @@ useFieldAccess('system:cron');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">
-            {{ $t('system.texts.search2') }}
-          </a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <a-button v-access:code="'system:cron:log-list'" @click="handleAllLogs">
+        {{ $t('system.texts.allCronLogs') }}
+      </a-button>
+      <ListCreateButton v-access:code="'system:cron:add'" @click="handleAdd">
+        {{ $t('system.texts.addScheduledTask') }}
+      </ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         allow-status
@@ -266,12 +284,6 @@ useFieldAccess('system:cron');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-button v-access:code="'system:cron:log-list'" @click="handleAllLogs">
-        {{ $t('system.texts.allCronLogs') }}
-      </a-button>
-      <a-button v-access:code="'system:cron:add'" type="primary" @click="handleAdd">
-        {{ $t('system.texts.addScheduledTask') }}
-      </a-button>
     </template>
     <a-table
       :scroll="{ x: 'max-content' }"

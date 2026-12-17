@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "非同期通知アドレスは2048文字以内で入力してください",
   "commerce.offline_payment_manual_only": "オフライン入金は管理画面で入金証憑を登録して確認する必要があります",
   "commerce.order_already_paid": "注文は既に支払い済みのため、入金を重複して確認できません",
+  "commerce.batch_close_not_started": "時間切れまたはリクエストの中断により、この注文は未処理です。更新して再試行してください。",
   "commerce.order_close_amount_mismatch": "チャネルでは支払い済みですが、金額が注文と一致しません。手動で確認してください",
   "commerce.order_close_remote_failed": "チャネルの注文のクローズに失敗しました。しばらくしてからもう一度お試しください。チャネルの取引が既に返金済みの場合などは手動で確認してください",
   "commerce.order_close_remote_open": "チャネルの注文がまだクローズされていません。しばらくしてからもう一度お試しください",

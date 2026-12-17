@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "异步通知地址不能超过2048个字符",
   "commerce.offline_payment_manual_only": "线下收款只能在后台登记收款凭证确认",
   "commerce.order_already_paid": "订单已支付，不能重复确认收款",
+  "commerce.batch_close_not_started": "批次等待超时或请求中断，此订单未处理。请刷新后重试。",
   "commerce.order_close_amount_mismatch": "渠道已付款但金额与订单不一致，请人工核对",
   "commerce.order_close_remote_failed": "关闭渠道订单失败，请稍后重试；渠道交易已退款等情况请人工核对",
   "commerce.order_close_remote_open": "渠道订单尚未关闭，请稍后重试",

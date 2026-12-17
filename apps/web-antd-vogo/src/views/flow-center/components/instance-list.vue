@@ -8,6 +8,8 @@ import { useAccess } from '@vben/access';
 import { getFlowInstancesApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
@@ -50,10 +52,10 @@ async function load() {
   loading.value = true;
   try {
     // 服务端上限含（<=），按带时区的 UTC 时间发送，补到所选最后一秒的末尾。
-    const [createdFrom, createdTo] = getInclusiveFilterRange(range.value) || [];
+    const [createdFrom, createdTo] = getInclusiveFilterRange(applied.value.range) || [];
     const listParams = {
       view: view.value,
-      ...filters,
+      ...applied.value.filters,
       createdFrom,
       createdTo,
       page: pagination.current,
@@ -69,10 +71,11 @@ async function load() {
     loading.value = false;
   }
 }
-function search() {
-  pagination.current = 1;
-  void load();
-}
+const { applied, refresh, search } = useListQuery({
+  filters: () => ({ filters, range: range.value }),
+  load,
+  pagination,
+});
 function reset() {
   Object.assign(filters, {
     keyword: '',
@@ -92,7 +95,14 @@ function show(row: FlowInstance) {
 }
 onMounted(load);
 const columns = computed(() => [
-  { title: t('title'), key: 'title', dataIndex: 'title', width: 280, ellipsis: true },
+  {
+    fixed: 'left' as const,
+    title: t('title'),
+    key: 'title',
+    dataIndex: 'title',
+    width: 280,
+    ellipsis: true,
+  },
   { title: t('flowVersion'), key: 'flowVersion', width: 200, ellipsis: true },
   {
     title: t('initiator'),
@@ -160,19 +170,17 @@ const columns = computed(() => [
           </a-popover>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
       <a-button
         v-if="tasks && hasAccessByCodes(['flow:task:handle'])"
         @click="delegationOpen = true"
       >
         {{ t('delegation') }}
       </a-button>
-      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
     </template>
     <a-tabs v-model:active-key="view" @change="search">
       <a-tab-pane v-for="item in tabs" :key="item" :tab="t(item)" />

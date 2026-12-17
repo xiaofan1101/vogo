@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "L'URL di notifica non può superare 2048 caratteri.",
   "commerce.offline_payment_manual_only": "I pagamenti offline possono essere confermati solo registrando una ricevuta di incasso nella console di amministrazione.",
   "commerce.order_already_paid": "L'ordine è già stato pagato. Impossibile confermare di nuovo il pagamento.",
+  "commerce.batch_close_not_started": "Tempo scaduto o richiesta interrotta. Ordine non elaborato. Aggiorna e riprova.",
   "commerce.order_close_amount_mismatch": "Il canale di pagamento indica un pagamento il cui importo non corrisponde all'ordine. Verificarlo manualmente.",
   "commerce.order_close_remote_failed": "Impossibile chiudere l'ordine sul canale di pagamento. Riprovare più tardi. Se la transazione sul canale è stata rimborsata, verificarla manualmente.",
   "commerce.order_close_remote_open": "L'ordine non è ancora chiuso sul canale di pagamento. Riprovare più tardi.",

@@ -3,6 +3,7 @@ package model
 import "io"
 
 type ExportTaskCreateInput struct {
+	Confirmed           bool
 	ExportType          string
 	Query               map[string]any
 	ActorUserId         int64

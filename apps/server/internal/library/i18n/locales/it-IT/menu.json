@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "Visualizza backup",
   "menu.seed.TenantBackupRestore": "Ripristina backup",
   "menu.seed.TenantCommerce": "Ordini di abbonamento",
+  "menu.seed.TenantCommerceBatchClose": "Chiudi ordini in blocco",
   "menu.seed.TenantCommerceConfig": "Impostazioni di pagamento",
   "menu.seed.TenantCommerceContract": "Gestione contratti",
   "menu.seed.TenantCommerceInvoice": "Gestione fatture",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "Gestione nodi",
   "menu.seed.ServerNodeList": "Visualizza nodi Server",
   "menu.seed.ServerNodeSyncMasterKey": "Sincronizza chiave master locale",
-  "menu.seed.ServerEncryption": "Chiave master di cifratura"
+  "menu.seed.ServerEncryption": "Chiave master di cifratura",
+  "menu.seed.TenantExport": "Esporta tenant",
+  "menu.seed.TenantPackageExport": "Esporta piani",
+  "menu.seed.TenantBatchStatus": "Attiva o disattiva più tenant"
 }

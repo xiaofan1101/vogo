@@ -11,10 +11,13 @@ import { message, Modal } from 'ant-design-vue';
 import { deleteMenuApi, getMenuListApi, setMenuStatusApi, sortMenuApi } from '#/api/system/menu';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -31,7 +34,6 @@ import { MENU_TYPE, MENU_TYPES } from './menu-type';
 defineOptions({ name: 'MenuManagement' });
 
 const extraFilters = reactive<ListFilterValues>({});
-const appliedExtraFilters = ref<ListFilterValues>({});
 const completeFilterFields = computed(() => completeListFilterFields('menu'));
 const loading = ref(false);
 const dataSource = ref<MenuApi.Item[]>([]);
@@ -46,7 +48,13 @@ const menuTypeMap = computed<Record<number, string>>(() => ({
 }));
 
 const columns = computed(() => [
-  { dataIndex: 'title', ellipsis: true, title: $t('system.texts.menuTitle'), width: 200 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'title',
+    ellipsis: true,
+    title: $t('system.texts.menuTitle'),
+    width: 200,
+  },
   { dataIndex: 'name', ellipsis: true, title: $t('system.texts.menuName'), width: 160 },
   { dataIndex: 'icon', ellipsis: true, title: $t('system.texts.icon'), width: 160 },
   { dataIndex: 'type', title: $t('system.texts.type'), width: 80 },
@@ -59,7 +67,7 @@ const columns = computed(() => [
     width: 160,
   },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
-  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
 ]);
@@ -180,26 +188,29 @@ const listSearch = reactive({
   status: undefined as number | undefined,
   type: undefined as number | undefined,
 });
-const appliedListSearch = ref({ ...listSearch });
+// 树和菜单对已加载的数据做本地筛选，只有刷新才重新请求列表。
+const { applied, apply, refresh } = useListQuery({
+  clearSelection: clearBatchSelection,
+  filters: () => ({ listSearch, extraFilters }),
+  load: loadData,
+});
 const filteredList = computed(() =>
   filterListTree(dataSource.value, (item) => {
-    const keyword = appliedListSearch.value.keyword.trim().toLocaleLowerCase();
+    const keyword = applied.value.listSearch.keyword.trim().toLocaleLowerCase();
     return (
-      matchesCompleteListFilters(item, appliedExtraFilters.value) &&
+      matchesCompleteListFilters(item, applied.value.extraFilters) &&
       (!keyword ||
         [item.title, item.name, item.path, item.authCode, item.component].some((value) =>
           value?.toLocaleLowerCase().includes(keyword),
         )) &&
-      (appliedListSearch.value.status === undefined ||
-        item.status === appliedListSearch.value.status) &&
-      (appliedListSearch.value.type === undefined || item.type === appliedListSearch.value.type)
+      (applied.value.listSearch.status === undefined ||
+        item.status === applied.value.listSearch.status) &&
+      (applied.value.listSearch.type === undefined || item.type === applied.value.listSearch.type)
     );
   }),
 );
 function handleListSearch() {
-  appliedExtraFilters.value = { ...extraFilters };
-  clearBatchSelection();
-  appliedListSearch.value = { ...listSearch };
+  apply();
   expandedRowKeys.value = menuIds(dataSource.value);
 }
 function handleListReset() {
@@ -229,7 +240,6 @@ function handleListReset() {
             :placeholder="$t('listFilter.menuKeyword')"
             allow-clear
             style="width: 280px"
-            @press-enter="handleListSearch"
           />
         </a-form-item>
         <a-form-item :label="$t('listFilter.status')">
@@ -257,14 +267,16 @@ function handleListReset() {
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button
-          ><a-button class="ms-2" @click="handleListReset">
-            {{ $t('listFilter.reset') }}
-          </a-button>
+          <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <ListCreateButton v-access:code="'system:menu:add'" @click="handleAdd">
+        {{ $t('system.texts.addMenu') }}
+      </ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         allow-status
@@ -277,9 +289,6 @@ function handleListReset() {
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-button v-access:code="'system:menu:add'" type="primary" @click="handleAdd">
-        {{ $t('system.texts.addMenu') }}
-      </a-button>
     </template>
     <a-alert
       v-if="canSort"

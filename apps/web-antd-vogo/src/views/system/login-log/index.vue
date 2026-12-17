@@ -2,23 +2,20 @@
 import type { LoginLogApi } from '#/api/system/login-log';
 
 import { computed, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
-
-import { useAccess } from '@vben/access';
-
-import { message } from 'ant-design-vue';
 
 import { getLoginLogListApi } from '#/api/system/login-log';
-import { createExportTaskApi } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
 defineOptions({ name: 'LoginLogManagement' });
-
+const { listExport, setListExport } = useListExport();
 const loading = ref(false);
 const dataSource = ref<LoginLogApi.Item[]>([]);
 const pagination = reactive({
@@ -35,7 +32,13 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'username', ellipsis: true, title: $t('system.texts.userName'), width: 140 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'username',
+    ellipsis: true,
+    title: $t('system.texts.userName'),
+    width: 140,
+  },
   { dataIndex: 'ip', title: $t('system.texts.loginIp'), width: 140 },
   { dataIndex: 'location', ellipsis: true, title: $t('system.texts.loginLocation'), width: 160 },
   { dataIndex: 'browser', ellipsis: true, title: $t('system.texts.browser'), width: 140 },
@@ -49,53 +52,32 @@ const columns = computed(() => [
   },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
 ]);
-const router = useRouter();
-const { hasAccessByCodes } = useAccess();
-const canExport = computed(
-  () => hasAccessByCodes(['system:export:create']) && hasAccessByCodes(['monitor:login-log:list']),
-);
-const exporting = ref(false);
-
-// 按当前筛选条件创建异步导出，完成后会收到站内信。
-async function handleExport() {
-  exporting.value = true;
-  try {
-    const [beginTime, endTime] = getInclusiveFilterRange(searchForm.dateRange) || [];
-    await createExportTaskApi('login_log', {
-      beginTime,
-      endTime,
-      ip: searchForm.ip || undefined,
-      status: searchForm.status,
-      username: searchForm.username || undefined,
-    });
-    message.success($t('operations.export.createdHint'));
-    await router.push('/system/export-task');
-  } finally {
-    exporting.value = false;
-  }
-}
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const [beginTime, endTime] = getInclusiveFilterRange(searchForm.dateRange) || [];
+    const [beginTime, endTime] = getInclusiveFilterRange(applied.value.dateRange) || [];
     const listParams = {
       beginTime,
       endTime,
-      ip: searchForm.ip || undefined,
+      ip: applied.value.ip || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
-      username: searchForm.username || undefined,
+      status: applied.value.status,
+      username: applied.value.username || undefined,
     };
     const data = await getLoginLogListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('login_log', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getLoginLogListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -105,18 +87,23 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => searchForm,
+  load: loadData,
+  pagination,
+});
 
 function handleReset() {
   searchForm.username = '';
   searchForm.ip = '';
   searchForm.status = undefined;
   searchForm.dateRange = undefined;
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
 onMounted(() => {
@@ -125,7 +112,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <BusinessDataView :title="$t('system.texts.loginLogs')">
+  <BusinessDataView :list-export="listExport" :title="$t('system.texts.loginLogs')">
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('system.texts.userName')">
@@ -157,16 +144,11 @@ onMounted(() => {
           <HistoryRangePicker v-model:value="searchForm.dateRange" />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button v-if="canExport" :loading="exporting" @click="handleExport">
-        {{ $t('operations.common.exportAll') }}
-      </a-button>
-    </template>
+
     <a-table
       :scroll="{ x: 'max-content' }"
       :columns="columns"

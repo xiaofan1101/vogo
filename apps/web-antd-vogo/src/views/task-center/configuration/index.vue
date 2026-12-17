@@ -14,9 +14,11 @@ import {
 } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -65,10 +67,20 @@ const environmentOptions = computed(() =>
   environments.value.map((item) => ({ label: `${item.name} (${item.code})`, value: item.id })),
 );
 const columns = computed(() => [
-  { dataIndex: 'environmentName', title: $t('task-center.configuration.environment'), width: 220 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'environmentName',
+    title: $t('task-center.configuration.environment'),
+    width: 220,
+  },
   { dataIndex: 'routeStrategy', title: $t('task-center.configuration.route'), width: 160 },
   { dataIndex: 'blockStrategy', title: $t('task-center.configuration.block'), width: 160 },
-  { dataIndex: 'maxConcurrency', title: $t('task-center.configuration.concurrency'), width: 130 },
+  {
+    align: 'right' as const,
+    dataIndex: 'maxConcurrency',
+    title: $t('task-center.configuration.concurrency'),
+    width: 130,
+  },
   { dataIndex: 'revision', title: $t('task-center.configuration.revision'), width: 110 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
   ...createAuditColumns(),
@@ -94,8 +106,8 @@ async function loadConfigurations() {
   loading.value = true;
   try {
     const data = await getTaskAgentConfigurationsApi({
-      ...buildListFilterParams(extraFilters),
-      environmentId: filters.environmentId,
+      ...buildListFilterParams(applied.value.extraFilters),
+      environmentId: applied.value.filters.environmentId,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -112,11 +124,12 @@ async function changeStatus(record: JobCenterApi.TaskAgentConfiguration, checked
   message.success($t('operations.common.operationSuccess'));
 }
 
-function search() {
-  clearBatchSelection();
-  pagination.current = 1;
-  loadConfigurations();
-}
+const { applied, refresh, search } = useListQuery({
+  filters: () => ({ filters, extraFilters }),
+  load: loadConfigurations,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function tableChange(page: { current: number; pageSize: number }) {
   pagination.current = page.current;
@@ -198,12 +211,11 @@ useFieldAccess('agent-manager:configuration');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #batch>
       <TableBatchActions
         allow-status
         :loading-action="batchLoadingAction"

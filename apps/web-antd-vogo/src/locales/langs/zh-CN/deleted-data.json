@@ -5,7 +5,6 @@
   "deletedAt": "删除时间",
   "actions": "操作",
   "search": "搜索业务名称或编码",
-  "refresh": "刷新",
   "restore": "恢复",
   "purge": "永久删除",
   "restoreSelected": "恢复所选",

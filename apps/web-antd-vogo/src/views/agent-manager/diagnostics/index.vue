@@ -19,7 +19,9 @@ import {
   getRuntimeEnvironmentOptionsApi,
 } from '#/api/agent-manager';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import ProfilingPanel from '#/components/profiling/profiling-panel.vue';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -132,22 +134,97 @@ const comparisonRows = computed<ComparisonRow[]>(() =>
     }),
 );
 const columns = computed(() => [
-  { dataIndex: 'node', title: $t('agent-manager.diagnostics.node'), width: 240 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'node',
+    title: $t('agent-manager.diagnostics.node'),
+    width: 240,
+  },
   { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 190 },
-  { dataIndex: 'cpuPercent', title: $t('agent-manager.diagnostics.cpu'), width: 100 },
-  { dataIndex: 'memoryBytes', title: $t('agent-manager.diagnostics.memory'), width: 120 },
-  { dataIndex: 'heapBytes', title: $t('agent-manager.diagnostics.heap'), width: 120 },
-  { dataIndex: 'diskFreeBytes', title: $t('agent-manager.diagnostics.diskFree'), width: 120 },
-  { dataIndex: 'goroutines', title: $t('agent-manager.diagnostics.goroutines'), width: 110 },
-  { dataIndex: 'gcPauseNs', title: $t('agent-manager.diagnostics.gcPause'), width: 110 },
-  { dataIndex: 'openFds', title: $t('agent-manager.diagnostics.openFds'), width: 100 },
-  { dataIndex: 'runningTasks', title: $t('agent-manager.diagnostics.running'), width: 110 },
-  { dataIndex: 'queueDepth', title: $t('agent-manager.diagnostics.queue'), width: 100 },
-  { dataIndex: 'spoolBytes', title: $t('agent-manager.diagnostics.spool'), width: 120 },
-  { dataIndex: 'outboxItems', title: $t('agent-manager.diagnostics.outbox'), width: 100 },
-  { dataIndex: 'deadLetterItems', title: $t('agent-manager.diagnostics.deadLetters'), width: 120 },
-  { dataIndex: 'reconnectCount', title: $t('agent-manager.diagnostics.reconnects'), width: 110 },
-  { dataIndex: 'websocketRttMs', title: $t('agent-manager.diagnostics.rtt'), width: 110 },
+  {
+    align: 'right' as const,
+    dataIndex: 'cpuPercent',
+    title: $t('agent-manager.diagnostics.cpu'),
+    width: 100,
+  },
+  {
+    dataIndex: 'memoryBytes',
+    align: 'right' as const,
+    title: $t('agent-manager.diagnostics.memory'),
+    width: 120,
+  },
+  {
+    dataIndex: 'heapBytes',
+    align: 'right' as const,
+    title: $t('agent-manager.diagnostics.heap'),
+    width: 120,
+  },
+  {
+    dataIndex: 'diskFreeBytes',
+    align: 'right' as const,
+    title: $t('agent-manager.diagnostics.diskFree'),
+    width: 120,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'goroutines',
+    title: $t('agent-manager.diagnostics.goroutines'),
+    width: 110,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'gcPauseNs',
+    title: $t('agent-manager.diagnostics.gcPause'),
+    width: 110,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'openFds',
+    title: $t('agent-manager.diagnostics.openFds'),
+    width: 100,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'runningTasks',
+    title: $t('agent-manager.diagnostics.running'),
+    width: 110,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'queueDepth',
+    title: $t('agent-manager.diagnostics.queue'),
+    width: 100,
+  },
+  {
+    dataIndex: 'spoolBytes',
+    align: 'right' as const,
+    title: $t('agent-manager.diagnostics.spool'),
+    width: 120,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'outboxItems',
+    title: $t('agent-manager.diagnostics.outbox'),
+    width: 100,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'deadLetterItems',
+    title: $t('agent-manager.diagnostics.deadLetters'),
+    width: 120,
+  },
+  {
+    dataIndex: 'reconnectCount',
+    align: 'right' as const,
+    title: $t('agent-manager.diagnostics.reconnects'),
+    width: 110,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'websocketRttMs',
+    title: $t('agent-manager.diagnostics.rtt'),
+    width: 110,
+  },
   {
     dataIndex: 'unavailableMetrics',
     title: $t('agent-manager.diagnostics.unavailableMetrics'),
@@ -166,15 +243,55 @@ const columns = computed(() => [
   },
 ]);
 const comparisonColumns = computed(() => [
-  { dataIndex: 'nodeName', title: $t('agent-manager.diagnostics.node'), width: 220 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'nodeName',
+    title: $t('agent-manager.diagnostics.node'),
+    width: 220,
+  },
   { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 180 },
-  { dataIndex: 'sampleCount', title: $t('agent-manager.diagnostics.analysisScope'), width: 150 },
-  { dataIndex: 'cpuPercent', title: $t('agent-manager.diagnostics.cpu'), width: 100 },
-  { dataIndex: 'memoryBytes', title: $t('agent-manager.diagnostics.memory'), width: 120 },
-  { dataIndex: 'queueDepth', title: $t('agent-manager.diagnostics.queue'), width: 100 },
-  { dataIndex: 'deadLetterItems', title: $t('agent-manager.diagnostics.deadLetters'), width: 120 },
-  { dataIndex: 'reconnectCount', title: $t('agent-manager.diagnostics.reconnects'), width: 110 },
-  { dataIndex: 'websocketRttMs', title: $t('agent-manager.diagnostics.rtt'), width: 110 },
+  {
+    dataIndex: 'sampleCount',
+    align: 'right' as const,
+    title: $t('agent-manager.diagnostics.analysisScope'),
+    width: 150,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'cpuPercent',
+    title: $t('agent-manager.diagnostics.cpu'),
+    width: 100,
+  },
+  {
+    dataIndex: 'memoryBytes',
+    align: 'right' as const,
+    title: $t('agent-manager.diagnostics.memory'),
+    width: 120,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'queueDepth',
+    title: $t('agent-manager.diagnostics.queue'),
+    width: 100,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'deadLetterItems',
+    title: $t('agent-manager.diagnostics.deadLetters'),
+    width: 120,
+  },
+  {
+    dataIndex: 'reconnectCount',
+    align: 'right' as const,
+    title: $t('agent-manager.diagnostics.reconnects'),
+    width: 110,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'websocketRttMs',
+    title: $t('agent-manager.diagnostics.rtt'),
+    width: 110,
+  },
   { dataIndex: 'collectedAt', title: $t('agent-manager.diagnostics.collectedAt'), width: 190 },
   { dataIndex: 'status', title: $t('agent-manager.diagnostics.thresholdStatus'), width: 130 },
 ]);
@@ -221,9 +338,9 @@ function toRFC3339(value: string) {
 
 function diagnosticQuery(nodeId?: string) {
   return {
-    collectedFrom: toRFC3339(filters.collectedFrom),
-    collectedTo: toRFC3339(filters.collectedTo),
-    environmentId: filters.environmentId,
+    collectedFrom: toRFC3339(applied.value.collectedFrom),
+    collectedTo: toRFC3339(applied.value.collectedTo),
+    environmentId: applied.value.environmentId,
     nodeId,
   };
 }
@@ -246,13 +363,13 @@ async function loadData() {
   errorMessage.value = '';
   try {
     const listParams = {
-      ...diagnosticQuery(filters.nodeId),
+      ...diagnosticQuery(applied.value.nodeId),
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const tableRequest = getAgentDiagnosticsApi(listParams);
-    const analysisRequest = filters.nodeId
-      ? getAgentDiagnosticAnalysisApi(diagnosticQuery(filters.nodeId))
+    const analysisRequest = applied.value.nodeId
+      ? getAgentDiagnosticAnalysisApi(diagnosticQuery(applied.value.nodeId))
       : Promise.resolve({ items: [], total: 0, truncated: false });
     const [data, analysis] = await Promise.all([tableRequest, analysisRequest]);
     items.value = data.items;
@@ -289,8 +406,14 @@ async function loadComparison() {
   }
 }
 
+const { applied, refresh, apply } = useListQuery({
+  filters: () => filters,
+  load: loadData,
+  pagination,
+});
+
 function search() {
-  pagination.current = 1;
+  apply();
   comparisonSamples.value = {};
   analysisTruncated.value = false;
   loadData();
@@ -331,9 +454,6 @@ onMounted(async () => {
     :description="$t('agent-manager.diagnostics.description')"
     :title="$t('agent-manager.diagnostics.title')"
   >
-    <template v-if="activeTab === 'metrics'" #extra>
-      <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
-    </template>
     <template v-if="activeTab === 'metrics'" #search>
       <a-form layout="inline" @submit.prevent="search">
         <a-form-item :label="$t('agent-manager.common.environment')">
@@ -361,8 +481,7 @@ onMounted(async () => {
           <a-input v-model:value="filters.collectedTo" type="datetime-local" />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
@@ -375,7 +494,7 @@ onMounted(async () => {
       >
         <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
         <a-empty
-          v-if="!filters.nodeId"
+          v-if="!applied.nodeId"
           class="my-6"
           data-test="agent-diagnostics-select-node"
           :description="$t('agent-manager.diagnostics.selectNodeForAnalysis')"

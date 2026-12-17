@@ -434,7 +434,7 @@ func pruneExportQueries(value any, p Policy) {
 		}
 	case map[string]any:
 		if kind, ok := v["exportType"].(string); ok {
-			resource := map[string]string{"user": "system:user", "member": "member:tenant-member", "oper_log": "monitor:oper-log", "login_log": "monitor:login-log"}[kind]
+			resource := ExportResources[kind]
 			if resource != "" && p.AnyHidden(resource) {
 				delete(v, "query")
 			}

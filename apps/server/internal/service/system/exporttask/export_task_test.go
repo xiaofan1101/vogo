@@ -2,10 +2,12 @@ package exporttask
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/gogf/gf/v2/encoding/gjson"
 
+	"vogo/internal/library/fieldpolicy"
 	systemaccess "vogo/internal/service/system/access"
 )
 
@@ -62,7 +64,7 @@ func TestExportStatusFilterFollowsEachListPage(t *testing.T) {
 // 生成时记下的数据范围随任务保存成 JSON，按 ORM 读取 jsonb 的方式读回后部门 ID 不能丢精度；
 // 每种导出类型都要有对应的数据范围列。
 func TestExportTaskEnvelopeKeepsTheDataScopeSnapshot(t *testing.T) {
-	for exportType := range exportTypePermission {
+	for exportType := range exportTypePermissions {
 		if _, ok := exportDataScopeColumns[exportType]; !ok {
 			t.Fatalf("export type %q has no data scope columns", exportType)
 		}
@@ -79,5 +81,40 @@ func TestExportTaskEnvelopeKeepsTheDataScopeSnapshot(t *testing.T) {
 	}
 	if envelope.DataScope == nil || !reflect.DeepEqual(*envelope.DataScope, scope) {
 		t.Fatalf("the data scope snapshot must survive storage, got %+v from %s", envelope.DataScope, stored)
+	}
+}
+
+func TestExportPreflightBoundaries(t *testing.T) {
+	for _, c := range []struct {
+		n                  int
+		confirmed, allowed bool
+	}{
+		{0, false, false}, {1, false, true}, {10_000, false, true}, {10_001, false, false}, {10_001, true, true}, {50_000, true, true}, {50_001, true, false},
+	} {
+		if (validateExportCount(c.n, c.confirmed) == nil) != c.allowed {
+			t.Errorf("unexpected admission: %+v", c)
+		}
+	}
+	q, err := normalizeExportTaskQuery("oper_log", map[string]any{"target": " 42 "})
+	if err != nil || q["target"] != "42" {
+		t.Errorf("target filter lost: %v %v", q, err)
+	}
+}
+
+func TestExportPermissionCoverage(t *testing.T) {
+	if len(exportTypePermissions) != len(fieldpolicy.ExportResources) {
+		t.Fatal("导出业务权限清单和字段资源范围不一致")
+	}
+	for kind := range fieldpolicy.ExportResources {
+		codes := exportTypePermissions[kind]
+		if len(codes) == 0 || slices.Contains(codes, "") {
+			t.Errorf("%s 缺少业务权限", kind)
+		}
+	}
+	for kind, prefix := range map[string]string{"tenant": "tenant:", "tenant_package": "tenant:package:"} {
+		codes := exportTypePermissions[kind]
+		if !slices.Contains(codes, prefix+"list") || !slices.Contains(codes, prefix+"export") {
+			t.Errorf("%s 需要同时持有列表和导出权限", kind)
+		}
 	}
 }

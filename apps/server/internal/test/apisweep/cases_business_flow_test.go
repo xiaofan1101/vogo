@@ -233,7 +233,7 @@ func init() {
 			req.body = map[string]any{"channel": "inbox", "receiver": bizTenantAdminText}
 		},
 		"POST /admin/monitor/alert-incidents/acknowledge": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": bizAlertIncidentWith(c, "firing")}
+			req.body = map[string]any{"ids": []any{bizAlertIncidentWith(c, "firing")}}
 		},
 		"POST /admin/monitor/alert-incidents/resolve": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"id": bizAlertIncidentWith(c, "acknowledged")}

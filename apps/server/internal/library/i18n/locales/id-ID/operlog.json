@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "Skrip bawaan",
   "operlog.actions.restore-profile": "Pulihkan profil dari cadangan",
   "operlog.targets.tenant_member": "Anggota",
-  "operlog.actions.restore-finished": "Pemulihan cadangan selesai"
+  "operlog.actions.restore-finished": "Pemulihan cadangan selesai",
+  "operlog.actions.batch-close": "Tutup pesanan secara massal",
+  "operlog.actions.batch-review": "Ajukan peninjauan",
+  "operlog.actions.batch-status": "Aktifkan atau nonaktifkan penyewa secara massal",
+  "operlog.actions.archive": "Arsipkan",
+  "operlog.actions.maintenance": "Ubah ke pemeliharaan / Akhiri pemeliharaan",
+  "operlog.actions.platform-maintenance": "Pemeliharaan platform"
 }

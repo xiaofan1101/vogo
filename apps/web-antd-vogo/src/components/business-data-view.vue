@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DeletedDataApi } from '#/api/system/deleted-data';
+import type { ListExport } from '#/composables/use-list-export';
 
 import { computed, onBeforeUnmount, reactive, ref, useSlots, watch } from 'vue';
 
@@ -15,17 +16,23 @@ import {
   purgeDeletedDataApi,
   restoreDeletedDataApi,
 } from '#/api/system/deleted-data';
+import { useListQuery } from '#/composables/use-list-query';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 
 import { deletedResourceFields } from './deleted-data-resources';
 import ListPageToolbar from './list-page-toolbar.vue';
+import ListSearchActions from './list-search-actions.vue';
 import { provideTableExport } from './resizable-table/table-export';
 import TableExportButton from './resizable-table/table-export-button.vue';
+import TableBatchActions from './table-batch-actions.vue';
 
 defineOptions({ name: 'BusinessDataView' });
 
 const props = defineProps<{
   description?: string;
+  /** 当前表格最近一次成功加载的查询快照。 */
+  listExport?: ListExport;
   fields?: { key: string; title: string }[];
   /** 卡片撑满内容区高度：内容不够高时也延伸到底部，切换内容时底边不跟着上下跳。 */
   fill?: boolean;
@@ -39,14 +46,11 @@ const emit = defineEmits<{ change: []; restored: [] }>();
 const slots = useSlots();
 // 插槽可能随页面状态出现或消失（如 <template v-if #search>），每次渲染时现查，不能缓存。
 function hasToolbar() {
-  return Boolean(slots.search || slots.actions);
+  return Boolean(slots.search || slots.batch || slots.actions || props.listExport);
 }
 
-// 页面里的分页列表登记到这里，「导出」按钮放在工具栏操作区最前面；页面没有工具栏时放在标题行右侧。
+// 分页列表登记到这里，导出放在表格工具栏末尾；没有工具栏的页面放在标题行右侧。
 const tableExport = provideTableExport();
-async function exportTable() {
-  if (!(await tableExport.run())) message.info($t('operations.common.exportEmpty'));
-}
 const pageTitle = computed(
   () => props.title ?? (props.resource ? $t(`deleted-data.resources.${props.resource}`) : ''),
 );
@@ -79,7 +83,12 @@ const keyword = ref('');
 const loading = ref(false);
 const busy = ref(false);
 const rows = ref<DeletedDataApi.Item[]>([]);
-const selected = ref<string[]>([]);
+const {
+  clearSelection,
+  selectedIds: selected,
+  selectedRows,
+  rowSelection: batchSelection,
+} = useTableBatchSelection<DeletedDataApi.Item>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 let requestVersion = 0;
 
@@ -96,23 +105,16 @@ const columns = computed(() => [
 ]);
 
 const rowSelection = computed(() =>
-  canRestore.value || canPurge.value
-    ? {
-        selectedRowKeys: selected.value,
-        onChange: (keys: (number | string)[]) => {
-          selected.value = keys.map(String);
-        },
-      }
-    : undefined,
+  canRestore.value || canPurge.value ? batchSelection.value : undefined,
 );
 const selectedPurgeBlocked = computed(() =>
-  rows.value.some((row) => selected.value.includes(row.id) && row.purgeBlockedReason),
+  selectedRows.value.some((row) => row.purgeBlockedReason),
 );
 function reasonText(reason: string | undefined) {
   return reason ? $t(`deleted-data.${reason}`) : '';
 }
 const selectedRestoreBlocked = computed(() =>
-  rows.value.some((row) => selected.value.includes(row.id) && row.restoreBlockedReason),
+  selectedRows.value.some((row) => row.restoreBlockedReason),
 );
 onBeforeUnmount(() => {
   requestVersion++;
@@ -126,7 +128,7 @@ async function loadData() {
     const result = await getDeletedDataListApi({
       resource: resource.value,
       targetTenantId: props.targetTenantId,
-      keyword: keyword.value,
+      keyword: applied.value,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -139,16 +141,21 @@ async function loadData() {
   }
 }
 
-function search() {
-  pagination.current = 1;
-  selected.value = [];
-  void loadData();
+const { applied, search, refresh } = useListQuery({
+  clearSelection,
+  filters: () => keyword.value,
+  load: loadData,
+  pagination,
+});
+
+function reset() {
+  keyword.value = '';
+  return search();
 }
 
 function changePage(page: { current: number; pageSize: number }) {
   pagination.current = page.current;
   pagination.pageSize = Math.min(page.pageSize, 100);
-  selected.value = [];
   void loadData();
 }
 
@@ -184,7 +191,7 @@ async function mutate(action: DeletedDataApi.Action, ids: string[]) {
     busy.value ||
     ids.length === 0 ||
     (action === 'restore' ? !canRestore.value : !canPurge.value) ||
-    rows.value.some(
+    [...rows.value, ...selectedRows.value].some(
       (row) =>
         ids.includes(row.id) &&
         (action === 'restore' ? row.restoreBlockedReason : row.purgeBlockedReason),
@@ -229,7 +236,7 @@ async function mutate(action: DeletedDataApi.Action, ids: string[]) {
         busy.value = true;
         try {
           await (action === 'restore' ? restoreDeletedDataApi(data) : purgeDeletedDataApi(data));
-          selected.value = [];
+          clearSelection();
           message.success($t('deleted-data.success'));
           await loadData();
           if (rows.value.length === 0 && pagination.current > 1) {
@@ -251,7 +258,7 @@ async function mutate(action: DeletedDataApi.Action, ids: string[]) {
 watch([deleted, canView, resource, () => props.targetTenantId], () => {
   requestVersion++;
   rows.value = [];
-  selected.value = [];
+  clearSelection();
   pagination.current = 1;
   pagination.total = 0;
   loading.value = false;
@@ -299,10 +306,8 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
         >
           <TableExportButton
             v-if="tableExport.available.value && !hasToolbar()"
-            :run="exportTable"
+            :registry="tableExport"
           />
-          <!-- 页面级按钮（刷新、时间范围、预览、保存等），不属于筛选栏的操作放这里。 -->
-          <slot name="extra"></slot>
           <a-button
             v-if="canView"
             class="business-data-view__navigation"
@@ -313,12 +318,13 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
             <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
             {{ $t('deleted-data.open') }}
           </a-button>
+          <slot name="extra"></slot>
         </div>
       </header>
       <div v-if="deleted && canView" class="p-5">
         <ListPageToolbar class="mb-4">
           <template #search>
-            <a-space wrap>
+            <a-form layout="inline" @submit.prevent="search">
               <a-select
                 v-if="availableResources.length > 1"
                 v-model:value="selectedResource"
@@ -332,46 +338,46 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
                   }))
                 "
               />
-              <a-input-search
+              <a-input
                 v-model:value="keyword"
                 :aria-label="$t('deleted-data.search')"
                 :placeholder="$t('deleted-data.search')"
                 :maxlength="200"
                 style="width: 280px; max-width: 100%"
                 allow-clear
-                @search="search"
+                :disabled="busy"
               />
-            </a-space>
+              <ListSearchActions
+                :loading="loading"
+                :disabled="busy"
+                @reset="reset"
+                @refresh="refresh"
+              />
+            </a-form>
           </template>
-          <template #actions>
-            <span v-if="canRestore || canPurge" class="text-sm text-muted-foreground">
-              {{ $t('operations.common.selectedCount', { count: selected.length }) }}
-            </span>
-            <a-button
-              v-if="canRestore"
-              :disabled="busy || selected.length === 0 || selectedRestoreBlocked"
-              @click="mutate('restore', selected)"
-            >
-              {{ $t('deleted-data.restoreSelected') }}
-            </a-button>
-            <a-button
-              v-if="canPurge"
-              danger
-              :disabled="busy || selected.length === 0 || selectedPurgeBlocked"
-              @click="mutate('purge', selected)"
-            >
-              {{ $t('deleted-data.purgeSelected') }}
-            </a-button>
-            <a-button
+          <template #batch>
+            <TableBatchActions
               v-if="canRestore || canPurge"
-              :disabled="busy || selected.length === 0"
-              @click="selected = []"
+              :selected-count="selected.length"
+              :busy="busy"
+              @clear="clearSelection"
             >
-              {{ $t('deleted-data.clearSelection') }}
-            </a-button>
-            <a-button :loading="loading" :disabled="busy" @click="loadData">
-              {{ $t('deleted-data.refresh') }}
-            </a-button>
+              <a-button
+                v-if="canRestore"
+                :disabled="busy || selected.length === 0 || selectedRestoreBlocked"
+                @click="mutate('restore', selected)"
+              >
+                {{ $t('deleted-data.restoreSelected') }}
+              </a-button>
+              <a-button
+                v-if="canPurge"
+                danger
+                :disabled="busy || selected.length === 0 || selectedPurgeBlocked"
+                @click="mutate('purge', selected)"
+              >
+                {{ $t('deleted-data.purgeSelected') }}
+              </a-button>
+            </TableBatchActions>
           </template>
         </ListPageToolbar>
         <a-table
@@ -442,9 +448,14 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
         </div>
         <ListPageToolbar v-if="hasToolbar()" class="px-5 py-4">
           <template v-if="slots.search" #search><slot name="search"></slot></template>
-          <template v-if="slots.actions || tableExport.available.value" #actions>
-            <TableExportButton v-if="tableExport.available.value" :run="exportTable" />
+          <template v-if="slots.batch" #batch><slot name="batch"></slot></template>
+          <template v-if="slots.actions || tableExport.available.value || listExport" #actions>
             <slot name="actions"></slot>
+            <TableExportButton
+              v-if="tableExport.available.value || listExport"
+              :registry="tableExport"
+              :list-export="listExport"
+            />
           </template>
         </ListPageToolbar>
         <!--

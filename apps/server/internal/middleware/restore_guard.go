@@ -26,6 +26,7 @@ var restoreAllowedWrites = map[string]string{
 	"POST /api/v1/admin/auth/identity/password":                "企业身份源登录",
 	"POST /api/v1/admin/auth/logout":                           "后台退出",
 	"POST /api/v1/admin/auth/unlock":                           "锁屏后输入密码解锁，只核对密码",
+	"POST /api/v1/admin/export-task/preview":                   "校验导出权限并统计可导出条数，只读",
 	"POST /api/v1/admin/table-export/file":                     "按列表的筛选条件导出当前页面看到的数据，只读",
 	"POST /api/v1/admin/dict-type/export":                      "导出字典，只读",
 	"POST /api/v1/admin/notification-center/templates/preview": "预览通知模板，只读",

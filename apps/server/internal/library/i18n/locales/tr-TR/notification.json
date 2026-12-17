@@ -28,8 +28,6 @@
   "notification.delivery_changed": "Teslim durumu değişmiş.",
   "notification.delivery_channel_failed": "Kanal mesajı gönderemedi. Kanal ayarlarını veya alıcı adresini kontrol edin.",
   "notification.delivery_email_invalid": "Alıcının e-posta adresi geçersiz.",
-  "notification.delivery_id_invalid": "Teslim kaydı kimliği geçersiz.",
-  "notification.delivery_id_required": "Teslim kaydı kimliği gereklidir.",
   "notification.delivery_notice_withdrawn": "Mesaj devre dışı bırakılmış veya silinmiş.",
   "notification.delivery_phone_invalid": "Alıcının cep telefonu numarası geçersiz.",
   "notification.delivery_sending_interrupted": "Gönderim kesildi veya sonuç zaman aşımına uğradı. İşlem yapmadan önce kanal tarafında kontrol edin.",

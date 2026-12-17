@@ -12,8 +12,6 @@
     "empty": "No data",
     "loadFailed": "Failed to load. Please try again.",
     "refresh": "Refresh",
-    "reset": "Reset",
-    "search": "Search",
     "status": "Status",
     "total": "{total} items"
   },

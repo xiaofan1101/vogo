@@ -7,6 +7,9 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { getSmsLogListApi } from '#/api/notification-center/sms';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
@@ -14,6 +17,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'SmsLog' });
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('smsLog', extraFilterFields.value),
@@ -39,7 +43,12 @@ const pagination = reactive({
 const listTotal = useListTotal();
 const search = reactive({ phone: '', status: undefined as string | undefined, templateCode: '' });
 const columns = computed(() => [
-  { dataIndex: 'requestId', title: $t('operations.sms.requestId'), width: 200 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'requestId',
+    title: $t('operations.sms.requestId'),
+    width: 200,
+  },
   { dataIndex: 'templateCode', title: $t('operations.sms.templateCode'), width: 180 },
   { dataIndex: 'phoneMasked', title: $t('operations.sms.phone'), width: 150 },
   { dataIndex: 'templateSnapshot', title: $t('operations.sms.content'), width: 320 },
@@ -60,30 +69,40 @@ const columns = computed(() => [
   },
 ]);
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const listParams = {
-      ...buildListFilterParams(extraFilters),
-      ...search,
+      ...buildListFilterParams(applied.value.extraFilters),
+      ...applied.value.search,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getSmsLogListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('sms_log', listParams, data);
+
     rows.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getSmsLogListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 onMounted(loadData);
 const initialListSearch = { ...search };
-function handleListSearch() {
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleListSearch,
+} = useListQuery({
+  filters: () => ({ search, extraFilters }),
+  load: loadData,
+  pagination,
+});
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(search, initialListSearch);
@@ -93,7 +112,7 @@ function handleListReset() {
 
 <template>
   <div v-access:code="'sms:log:list'">
-    <BusinessDataView :title="$t('operations.sms.logTitle')">
+    <BusinessDataView :list-export="listExport" :title="$t('operations.sms.logTitle')">
       <template #search>
         <a-form layout="inline" @submit.prevent="handleListSearch">
           <a-form-item :label="$t('operations.sms.templateCode')">
@@ -134,13 +153,9 @@ function handleListReset() {
             />
           </a-form-item>
           <a-form-item>
-            <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-            <a-button class="ms-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
+            <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
           </a-form-item>
         </a-form>
-      </template>
-      <template #actions>
-        <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
       </template>
       <a-table
         size="middle"

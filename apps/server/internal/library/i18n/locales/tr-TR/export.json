@@ -52,5 +52,11 @@
   "export.type_required": "Bir dışa aktarma türü seçin.",
   "export.type_too_long": "Dışa aktarma türü en fazla 64 karakter olabilir.",
   "export.type_unsupported": "Bu dışa aktarma türü desteklenmiyor.",
-  "export.view_all_forbidden": "Tüm dışa aktarma görevlerini görüntüleme yetkiniz yok."
+  "export.view_all_forbidden": "Tüm dışa aktarma görevlerini görüntüleme yetkiniz yok.",
+  "export.confirm_required": "Önce toplu dışa aktarmayı onaylayın",
+  "export.empty": "Geçerli listede dışa aktarılacak veri yok",
+  "export.type_name_payment": "Ödeme hareketleri",
+  "export.type_name_refund": "İadeler",
+  "export.type_name_dict_type": "Sözlük türü",
+  "export.type_name_dict_data": "Sözlükler"
 }

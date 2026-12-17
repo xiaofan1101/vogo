@@ -14,12 +14,18 @@ import {
   setDictDataStatusApi,
 } from '#/api/system/dict-data';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { provideTableExport } from '#/components/resizable-table/table-export';
+import TableExportButton from '#/components/resizable-table/table-export-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -31,10 +37,11 @@ import { dictItemActions } from './dict-permissions';
 import { isPlatformDictType } from './dict-type-code';
 
 defineOptions({ name: 'DictData' });
-
 const props = defineProps<{
   dictType: string;
 }>();
+const { listExport, setListExport } = useListExport();
+const tableExport = provideTableExport();
 // 抽屉里的字典项按字典项资源判断字段权限，不能沿用外层字典页的资源。
 useFieldAccess('system:dict-data');
 const extraFilters = reactive<ListFilterValues>({});
@@ -71,12 +78,18 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'label', ellipsis: true, title: $t('system.texts.dictionaryLabel'), width: 160 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'label',
+    ellipsis: true,
+    title: $t('system.texts.dictionaryLabel'),
+    width: 160,
+  },
   { dataIndex: 'value', ellipsis: true, title: $t('system.texts.dictionaryValue'), width: 160 },
   { dataIndex: 'listClass', title: $t('system.texts.displayStyle'), width: 100 },
   { dataIndex: 'isDefault', title: $t('system.texts.defaultStatus'), width: 100 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 140 },
 ]);
@@ -98,22 +111,28 @@ const {
 });
 
 async function loadData() {
+  const isCurrent = beginRequest();
+  listExport.value = undefined;
   if (!props.dictType) return;
   loading.value = true;
   try {
-    const data = await getDictDataListApi({
-      ...buildListFilterParams(extraFilters),
+    const listParams = {
+      ...buildListFilterParams(applied.value.extraFilters),
       dictType: props.dictType,
-      label: searchForm.label || undefined,
+      label: applied.value.searchForm.label || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
-    });
+      status: applied.value.searchForm.status,
+    };
+    const data = await getDictDataListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('dict_data', listParams, data, ['dictType']);
+
     dataSource.value = data.items;
     pagination.total = data.total;
     listFlags.value = { builtin: data.builtin, inherited: data.inherited };
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -123,19 +142,23 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ searchForm, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function handleReset() {
-  clearBatchSelection();
   resetListFilters(extraFilters);
   searchForm.label = '';
   searchForm.status = undefined;
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
 function handleAdd() {
@@ -187,7 +210,7 @@ watch(open, (val) => {
     pagination.current = 1;
     searchForm.label = '';
     searchForm.status = undefined;
-    loadData();
+    handleSearch();
   }
 });
 
@@ -210,7 +233,7 @@ onMounted(() => {
     </div>
     <ListPageToolbar class="mb-4">
       <template #search>
-        <a-form class="dict-data-search" layout="inline">
+        <a-form class="dict-data-search" layout="inline" @submit.prevent="handleSearch">
           <a-form-item class="dict-data-search__label" :label="$t('system.texts.dictionaryLabel')">
             <a-input
               v-model:value="searchForm.label"
@@ -236,14 +259,21 @@ onMounted(() => {
             />
           </a-form-item>
           <a-form-item>
-            <a-button type="primary" @click="handleSearch">
-              {{ $t('system.texts.search2') }}
-            </a-button>
-            <a-button class="ms-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+            <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
           </a-form-item>
         </a-form>
       </template>
       <template #actions>
+        <TableExportButton v-if="listExport" :list-export="listExport" :registry="tableExport" />
+        <ListCreateButton
+          v-if="actions.add"
+          v-access:code="'system:dict-data:add'"
+          @click="handleAdd"
+        >
+          {{ $t('system.texts.addEntry') }}
+        </ListCreateButton>
+      </template>
+      <template #batch>
         <TableBatchActions
           allow-delete
           allow-status
@@ -256,14 +286,6 @@ onMounted(() => {
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
         />
-        <a-button
-          v-if="actions.add"
-          v-access:code="'system:dict-data:add'"
-          type="primary"
-          @click="handleAdd"
-        >
-          {{ $t('system.texts.addEntry') }}
-        </a-button>
       </template>
     </ListPageToolbar>
 

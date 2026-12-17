@@ -52,5 +52,11 @@
   "export.type_required": "Sélectionnez un type d'exportation.",
   "export.type_too_long": "Le type d'exportation ne peut pas dépasser 64 caractères.",
   "export.type_unsupported": "Ce type d'exportation n'est pas pris en charge.",
-  "export.view_all_forbidden": "Vous n'êtes pas autorisé à consulter toutes les tâches d'exportation."
+  "export.view_all_forbidden": "Vous n'êtes pas autorisé à consulter toutes les tâches d'exportation.",
+  "export.confirm_required": "Confirmez d’abord l’export volumineux",
+  "export.empty": "La liste actuelle ne contient aucune donnée à exporter",
+  "export.type_name_payment": "Flux de paiement",
+  "export.type_name_refund": "Remboursements",
+  "export.type_name_dict_type": "Type de dictionnaire",
+  "export.type_name_dict_data": "Dictionnaires"
 }

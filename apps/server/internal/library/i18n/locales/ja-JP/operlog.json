@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "組み込みスクリプト",
   "operlog.actions.restore-profile": "バックアップからプロフィールを復元",
   "operlog.targets.tenant_member": "会員",
-  "operlog.actions.restore-finished": "バックアップの復元完了"
+  "operlog.actions.restore-finished": "バックアップの復元完了",
+  "operlog.actions.batch-close": "注文の一括クローズ",
+  "operlog.actions.batch-review": "一括審査申請",
+  "operlog.actions.batch-status": "テナントの一括有効化・無効化",
+  "operlog.actions.archive": "アーカイブ",
+  "operlog.actions.maintenance": "メンテナンスにする / メンテナンスを解除",
+  "operlog.actions.platform-maintenance": "プラットフォーム全体メンテナンス"
 }

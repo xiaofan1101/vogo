@@ -11,11 +11,17 @@ import {
   getMessageTemplatesApi,
   notificationChannels,
   saveMessageTemplateApi,
+  setMessageTemplateStatusApi,
 } from '#/api/notification-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
+import { useListQuery } from '#/composables/use-list-query';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -30,7 +36,7 @@ const loading = ref(false);
 const filters = reactive({ keyword: '', status: undefined as number | undefined });
 const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChanger: true });
 const columns = computed(() => [
-  { title: t('templateName'), ellipsis: true, key: 'name', width: 220 },
+  { fixed: 'left' as const, title: t('templateName'), ellipsis: true, key: 'name', width: 220 },
   { title: t('subject'), dataIndex: 'title', ellipsis: true, width: 300 },
   { title: t('channel'), key: 'channels', width: 240 },
   { title: t('status'), key: 'status', width: 100 },
@@ -42,13 +48,23 @@ const saving = ref(false);
 const form = ref<MessageTemplate>();
 const previewOpen = ref(false);
 const previewTemplate = ref<MessageTemplate>();
+const {
+  clearSelection: clearBatchSelection,
+  loadingAction: batchLoading,
+  selectedIds: batchIds,
+  rowSelection: batchSelection,
+  handleBatchStatus,
+} = useTableBatchSelection<MessageTemplate>({
+  onSuccess: () => load(),
+  statusRequest: (ids, enabled) => setMessageTemplateStatusApi(ids, enabled ? 1 : 2),
+});
 async function load() {
   loading.value = true;
   try {
     const data = await getMessageTemplatesApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
-      ...filters,
+      ...applied.value,
     });
     items.value = data.items;
     pagination.total = data.total;
@@ -56,10 +72,12 @@ async function load() {
     loading.value = false;
   }
 }
-function search() {
-  pagination.current = 1;
-  void load();
-}
+const { applied, refresh, search } = useListQuery({
+  clearSelection: clearBatchSelection,
+  filters: () => filters,
+  load,
+  pagination,
+});
 function reset() {
   filters.keyword = '';
   filters.status = undefined;
@@ -91,7 +109,7 @@ async function save() {
     await saveMessageTemplateApi(form.value);
     message.success(t('saved'));
     open.value = false;
-    await load();
+    await refresh();
   } finally {
     saving.value = false;
   }
@@ -104,6 +122,17 @@ onMounted(load);
 </script>
 <template>
   <BusinessDataView :title="t('templatesTitle')" :description="t('templatesHint')">
+    <template v-if="canManage" #batch
+      ><TableBatchActions
+        :busy="loading"
+        :selected-count="batchIds.length"
+        :loading-action="batchLoading"
+        @clear="clearBatchSelection"
+        allow-status
+        status-access-code="notification:template:manage"
+        @enable="handleBatchStatus(true)"
+        @disable="handleBatchStatus(false)"
+    /></template>
     <template #search>
       <a-form layout="inline" @submit.prevent="search">
         <a-form-item :label="t('keyword')">
@@ -124,18 +153,17 @@ onMounted(load);
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
-      <a-button v-if="canManage" type="primary" @click="edit()">
+    <template #extra>
+      <ListCreateButton v-if="canManage" @click="edit()">
         {{ t('newTemplate') }}
-      </a-button>
+      </ListCreateButton>
     </template>
     <a-table
+      :row-selection="canManage ? batchSelection : undefined"
       size="middle"
       row-key="id"
       :loading="loading"

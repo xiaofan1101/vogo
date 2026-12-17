@@ -18,7 +18,9 @@ import {
   setConfigItemStatusApi,
 } from '#/api/config-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
@@ -148,6 +150,12 @@ const {
   statusRequest: (ids, enabled) => setConfigItemStatusApi(ids, enabled ? 1 : 2),
 });
 
+function refresh() {
+  clearAppBatchSelection();
+  clearItemBatchSelection();
+  return refreshAll();
+}
+
 async function changeAppStatus(record: ConfigCenterApi.App, checked: boolean) {
   await setConfigAppStatusApi([record.id], checked ? 1 : 2);
   record.status = checked ? 1 : 2;
@@ -256,6 +264,7 @@ const importDialog = ref<InstanceType<typeof ImportDialog>>();
 const sharedDialog = ref<InstanceType<typeof SharedNamespaceDialog>>();
 const searchDialog = ref<InstanceType<typeof SearchDialog>>();
 async function reloadNamespaceItems() {
+  clearItemBatchSelection();
   await loadNamespaces();
   await loadItems();
 }
@@ -282,15 +291,18 @@ async function appSaved(id: string, creating: boolean) {
       'config-center:link',
       'config-center:item',
     ]"
-    @restored="refreshAll"
+    @restored="refresh"
     @change="handleDataViewChange"
   >
-    <template v-if="!selectedApp" #search>
+    <template v-if="!selectedApp" #extra>
+      <ListCreateButton @click="appEditor?.open()">
+        {{ $t('config-center.config.createApplication') }}
+      </ListCreateButton>
+    </template>
+    <template v-if="!selectedApp" #batch>
       <span class="inline-flex h-8 items-center text-sm">
         {{ $t('config-center.config.applicationTotal', { total: apps.length }) }}
       </span>
-    </template>
-    <template v-if="!selectedApp" #actions>
       <TableBatchActions
         allow-delete
         allow-status
@@ -303,11 +315,9 @@ async function appSaved(id: string, creating: boolean) {
         @disable="handleAppBatchStatus(false)"
         @enable="handleAppBatchStatus(true)"
       />
-      <a-button :loading="loading" @click="refreshAll">{{ $t('common.refresh') }}</a-button>
-      <a-button type="primary" @click="appEditor?.open()">
-        <template #icon><IconifyIcon icon="lucide:plus" /></template>
-        {{ $t('config-center.config.createApplication') }}
-      </a-button>
+    </template>
+    <template v-if="!selectedApp" #actions>
+      <ListRefreshButton :loading="loading" @click="refresh" />
     </template>
     <div class="config-workbench">
       <section v-if="!selectedApp" class="app-catalog">
@@ -426,7 +436,7 @@ async function appSaved(id: string, creating: boolean) {
             <a-button
               :loading="loading"
               :title="$t('config-center.config.refreshCurrentApplication')"
-              @click="refreshAll"
+              @click="refresh"
             >
               <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
             </a-button>
@@ -586,7 +596,7 @@ async function appSaved(id: string, creating: boolean) {
                     </span>
                   </div>
                 </template>
-                <template #actions>
+                <template #batch>
                   <TableBatchActions
                     allow-delete
                     allow-status
@@ -599,6 +609,8 @@ async function appSaved(id: string, creating: boolean) {
                     @disable="handleItemBatchStatus(false)"
                     @enable="handleItemBatchStatus(true)"
                   />
+                </template>
+                <template #actions>
                   <div class="content-actions">
                     <a-button
                       size="small"

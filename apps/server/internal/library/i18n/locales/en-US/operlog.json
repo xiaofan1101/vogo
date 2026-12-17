@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "Built-in scripts",
   "operlog.actions.restore-profile": "Restore profile from backup",
   "operlog.targets.tenant_member": "Member",
-  "operlog.actions.restore-finished": "Backup restore finished"
+  "operlog.actions.restore-finished": "Backup restore finished",
+  "operlog.actions.batch-close": "Close orders in bulk",
+  "operlog.actions.batch-review": "Submit for review",
+  "operlog.actions.batch-status": "Enable or disable tenants in bulk",
+  "operlog.actions.archive": "Archive",
+  "operlog.actions.maintenance": "Start maintenance / End maintenance",
+  "operlog.actions.platform-maintenance": "Platform maintenance"
 }

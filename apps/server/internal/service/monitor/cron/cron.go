@@ -23,6 +23,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
+	"vogo/internal/service/monitor/cron/logquery"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -35,73 +36,10 @@ func Cron() *sCron {
 	return cronService
 }
 
-// cronLogItemFields 是任务日志列表和详情共用的字段。
-const cronLogItemFields = "id, tenant_id, task_id, task_name, invoke_target, trigger_kind, status, error, text_params, duration, created_at, started_at, finished_at, retry_of, confirmed_by, confirmed_at, confirm_remark"
-
-// cronLogRow 是读出的任务日志：error 存编码，TextParams 是它的参数，只用来渲染，不返回给接口。
-type cronLogRow struct {
-	model.CronLogItem
-	TextParams string
-}
-
-// item 按查看人的语言渲染失败原因。
-func (row cronLogRow) item(ctx context.Context) model.CronLogItem {
-	item := row.CronLogItem
-	item.Error = i18n.Stored(ctx, item.Error, row.TextParams)
-	return item
-}
-
-func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*model.CronLogListOutput, error) {
-	// 页面列表：总数只数到上限，只能翻看前面这些。
-	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
-		return nil, err
-	}
-	tenantId := bizctx.TenantIDOrDefault(ctx)
-
-	buildModel := func() *gdb.Model {
-		model := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantId})
-		if req.TaskId > 0 {
-			model = model.Where(do.SysCronLog{TaskId: req.TaskId})
-		}
-		if req.Status >= 0 {
-			model = model.Where("status", req.Status)
-		}
-		// 日志保存执行时的任务名称和调用目标，任务删除后仍可按这两项查到。
-		if invokeTarget := strings.TrimSpace(req.InvokeTarget); invokeTarget != "" {
-			model = model.Where(do.SysCronLog{InvokeTarget: invokeTarget})
-		}
-		if taskName := strings.TrimSpace(req.TaskName); taskName != "" {
-			condition, args := fieldpolicy.TranslatedKeywordSQL(ctx, "task_name", i18n.SeedKeys("cron"), taskName)
-			model = model.Where(condition, args...)
-		}
-		return model
-	}
-
-	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
-	if err != nil {
-		return nil, err
-	}
-	offset := (req.Page - 1) * req.PageSize
-	var rows []cronLogRow
-	if err := buildModel().
-		Fields(cronLogItemFields).
-		Order("created_at DESC, id DESC").
-		Limit(offset, req.PageSize).
-		Scan(&rows); err != nil {
-		return nil, err
-	}
-	items := make([]model.CronLogItem, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, row.item(ctx))
-	}
-	return &model.CronLogListOutput{Items: items, Total: total, TotalCapped: totalCapped}, nil
-}
-
 func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, error) {
-	var row cronLogRow
+	var row logquery.Row
 	if err := dao.SysCronLog.Ctx(ctx).
-		Fields(cronLogItemFields).
+		Fields(logquery.ItemFields).
 		Where(do.SysCronLog{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
 		Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
@@ -109,7 +47,7 @@ func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, er
 	if row.Id == 0 {
 		return nil, inputerror.New(consts.CodeParamInvalid, "cron.log_not_found")
 	}
-	item := row.item(ctx)
+	item := row.Item(ctx)
 	return &item, nil
 }
 

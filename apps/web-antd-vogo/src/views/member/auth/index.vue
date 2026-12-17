@@ -28,6 +28,7 @@ import { getTenantListApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -227,11 +228,9 @@ onMounted(() => {
           {{ t('setupHelp') }}
         </a-button>
       </a-popover>
-    </template>
-    <template v-if="can('manage')" #actions>
-      <a-button type="primary" @click="edit()">
+      <ListCreateButton v-if="can('manage')" @click="edit()">
         {{ t('add') }}
-      </a-button>
+      </ListCreateButton>
     </template>
     <a-table
       :data-source="rows"

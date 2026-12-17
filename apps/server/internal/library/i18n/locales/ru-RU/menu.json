@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "Просмотр резервных копий",
   "menu.seed.TenantBackupRestore": "Восстановление из резервной копии",
   "menu.seed.TenantCommerce": "Заказы подписок",
+  "menu.seed.TenantCommerceBatchClose": "Массовое закрытие заказов",
   "menu.seed.TenantCommerceConfig": "Настройки оплаты",
   "menu.seed.TenantCommerceContract": "Управление договорами",
   "menu.seed.TenantCommerceInvoice": "Управление счетами-фактурами",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "Управление узлами",
   "menu.seed.ServerNodeList": "Просмотр узлов Server",
   "menu.seed.ServerNodeSyncMasterKey": "Синхронизировать локальный мастер-ключ",
-  "menu.seed.ServerEncryption": "Мастер-ключ шифрования"
+  "menu.seed.ServerEncryption": "Мастер-ключ шифрования",
+  "menu.seed.TenantExport": "Экспорт арендаторов",
+  "menu.seed.TenantPackageExport": "Экспорт тарифов",
+  "menu.seed.TenantBatchStatus": "Массовое включение или отключение арендаторов"
 }

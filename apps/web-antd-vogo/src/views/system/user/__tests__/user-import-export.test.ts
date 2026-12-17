@@ -1,8 +1,6 @@
-import type { Slots } from 'vue';
-
 import { computed, createApp, h, nextTick, reactive } from 'vue';
 
-import Antd from 'ant-design-vue';
+import Antd, { message } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import UserManagement from '../index.vue';
@@ -47,18 +45,14 @@ vi.mock('#/api/system/dict-data', () => ({
 }));
 vi.mock('#/api/system/post', () => ({ getPostListApi: vi.fn() }));
 vi.mock('#/api/system/role', () => ({ getRoleListApi: vi.fn() }));
-vi.mock('#/api/system/operations', () => ({ createExportTaskApi: api.createExport }));
+vi.mock('#/api/system/operations', () => ({
+  previewExportTaskApi: vi.fn().mockResolvedValue({ total: 5, confirmRequired: false }),
+  createExportTaskApi: api.createExport,
+}));
 vi.mock('#/composables/use-field-access', () => ({
   useFieldAccess: () => ({ canEdit: () => true, canView: () => true, ready: computed(() => true) }),
 }));
-vi.mock('#/components/business-data-view.vue', () => ({
-  default: {
-    emits: ['change', 'restored'],
-    setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
-    },
-  },
-}));
+vi.mock('#/api/system/deleted-data', () => ({}));
 vi.mock('#/components/list-more-filters.vue', () => ({ default: { render: () => null } }));
 // 批量操作、详情、编辑弹窗另有测试，这里不渲染。
 vi.mock('../batch-actions.vue', () => ({ default: { render: () => null } }));
@@ -69,7 +63,7 @@ vi.mock('ant-design-vue', async (importOriginal) => {
   return { ...actual, message: { ...actual.message, success: api.success } };
 });
 
-const EXPORT_CODES = ['system:export:create', 'system:user:export'];
+const EXPORT_CODES = ['system:export:list', 'system:export:create', 'system:user:export'];
 const cleanup: (() => void)[] = [];
 
 async function flush() {
@@ -96,7 +90,7 @@ async function mountPage() {
 
 function exportButton(host: HTMLElement) {
   return [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-    (button) => button.textContent?.trim() === 'operations.common.exportAll',
+    (button) => button.textContent?.trim() === 'operations.common.export',
   );
 }
 
@@ -133,12 +127,23 @@ describe('user CSV import and async export', () => {
 
   // 导出任务要求同时具备创建导出任务和导出用户两个权限，与服务端校验一致。
   it.each([[['system:export:create']], [['system:user:export']]])(
-    'hides the export without both export permissions (%j)',
+    'explains missing access without both export permissions (%j)',
     async (codes) => {
       api.codes = codes;
       const host = await mountPage();
 
-      expect(exportButton(host)).toBeUndefined();
+      const info = vi.spyOn(message, 'info').mockImplementation(vi.fn());
+      expect(exportButton(host)).toBeDefined();
+      exportButton(host)!.click();
+      await flush();
+      const item = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].find(
+        (x) => x.textContent?.includes('operations.common.exportAll'),
+      )!;
+      item.click();
+      await flush();
+      expect(info).toHaveBeenCalledWith('operations.common.exportDenied');
+      info.mockRestore();
+      expect(api.createExport).not.toHaveBeenCalled();
     },
   );
 
@@ -150,12 +155,26 @@ describe('user CSV import and async export', () => {
     username.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
 
+    host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await flush();
+    username.value = 'unsubmitted';
+    username.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
     exportButton(host)!.click();
     await flush();
 
+    await vi.waitFor(() => {
+      const filtered = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].find(
+        (x) => x.textContent?.includes('operations.common.exportFiltered'),
+      );
+      expect(filtered).toBeDefined();
+      filtered!.click();
+    });
+    await vi.waitFor(() => expect(api.createExport).toHaveBeenCalled());
     expect(api.createExport).toHaveBeenCalledWith(
       'user',
       expect.objectContaining({ username: 'alice' }),
+      false,
     );
     expect(api.push).toHaveBeenCalledWith('/system/export-task');
   });

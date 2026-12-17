@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "Asenkron bildirim URL'si en fazla 2048 karakter olabilir.",
   "commerce.offline_payment_manual_only": "Çevrimdışı ödemeler yalnızca yönetim panelinde tahsilat belgesi kaydedilerek onaylanabilir.",
   "commerce.order_already_paid": "Sipariş zaten ödenmiş. Ödemeyi yeniden onaylayamazsınız.",
+  "commerce.batch_close_not_started": "Süre doldu veya istek kesildi. Sipariş işlenmedi. Yenileyip tekrar deneyin.",
   "commerce.order_close_amount_mismatch": "Ödeme kanalında ödeme yapılmış ancak tutar siparişle eşleşmiyor. Elle kontrol edin.",
   "commerce.order_close_remote_failed": "Ödeme kanalındaki sipariş kapatılamadı. Lütfen daha sonra tekrar deneyin. Kanal işlemi iade edilmişse veya benzer bir durum varsa elle kontrol edin.",
   "commerce.order_close_remote_open": "Ödeme kanalındaki sipariş henüz kapatılmadı. Lütfen daha sonra tekrar deneyin.",

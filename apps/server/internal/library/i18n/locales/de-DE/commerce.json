@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "Die URL für asynchrone Benachrichtigungen darf höchstens 2048 Zeichen lang sein.",
   "commerce.offline_payment_manual_only": "Offline-Zahlungen können nur durch Erfassen eines Zahlungsbelegs in der Admin-Konsole bestätigt werden.",
   "commerce.order_already_paid": "Die Bestellung wurde bereits bezahlt. Der Zahlungseingang kann nicht erneut bestätigt werden.",
+  "commerce.batch_close_not_started": "Zeitüberschreitung oder Abbruch. Bestellung nicht bearbeitet. Aktualisieren und erneut versuchen.",
   "commerce.order_close_amount_mismatch": "Der Zahlungskanal meldet eine Zahlung, deren Betrag nicht mit der Bestellung übereinstimmt. Bitte prüfen Sie dies manuell.",
   "commerce.order_close_remote_failed": "Die Bestellung konnte beim Zahlungskanal nicht geschlossen werden. Bitte versuchen Sie es später erneut. Wurde die Transaktion beim Zahlungskanal bereits erstattet o. Ä., prüfen Sie dies bitte manuell.",
   "commerce.order_close_remote_open": "Die Bestellung ist beim Zahlungskanal noch nicht geschlossen. Bitte versuchen Sie es später erneut.",

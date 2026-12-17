@@ -38,6 +38,15 @@ func TestListTotalCountsUpToTheCapPostgres(t *testing.T) {
 		if err != nil || total != 5 || capped {
 			t.Errorf("a limited read under the limit must be exact, got %d capped=%v err=%v", total, capped, err)
 		}
+		// 列表服务可能再次声明页面上限。导出应能读取一万条后的下一页，并按导出阈值计数。
+		exportCtx := WithCappedListTotal(WithListTotalLimit(ctx, 50_000))
+		total, capped, err = ListTotal(exportCtx, all())
+		if err != nil || total != rows || capped {
+			t.Errorf("an export must include rows past the page cap, got %d capped=%v err=%v", total, capped, err)
+		}
+		if err := CheckListPage(exportCtx, ListTotalCap/100+1, 100); err != nil {
+			t.Errorf("page past the UI cap should be available to exports: %v", err)
+		}
 		pageCtx := WithCappedListTotal(ctx)
 		total, capped, err = ListTotal(pageCtx, all())
 		if err != nil || total != ListTotalCap || !capped {

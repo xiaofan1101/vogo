@@ -96,8 +96,8 @@ export async function getNotificationDeliveriesApi(
     { params, ...options },
   );
 }
-export async function retryNotificationDeliveryApi(id: string) {
-  return requestClient.post('/admin/notification-center/deliveries/retry', { id });
+export async function retryNotificationDeliveryApi(ids: string[]) {
+  return requestClient.post('/admin/notification-center/deliveries/retry', { ids });
 }
 export async function getNotificationTemplatesApi(keyword = '') {
   return requestClient.get<{ items: NotificationTemplate[] }>(
@@ -130,6 +130,10 @@ export async function getMessageTemplatesApi(params: {
   );
   return { ...data, items: data.items ?? [] };
 }
+export function setMessageTemplateStatusApi(ids: string[], status: 1 | 2) {
+  return requestClient.post('/admin/notification-center/templates/status', { ids, status });
+}
+
 export async function saveMessageTemplateApi(data: MessageTemplate) {
   return requestClient.post('/admin/notification-center/templates/save', data);
 }

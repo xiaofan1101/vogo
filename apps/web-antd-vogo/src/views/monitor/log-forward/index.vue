@@ -15,7 +15,11 @@ import {
   testLogForwardApi,
 } from '#/api/monitor/log-forward';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListRefreshButton from '#/components/list-refresh-button.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { joinList } from '#/utils/list-text';
 
@@ -63,6 +67,16 @@ const columns = computed(() => [
   { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 240 },
 ]);
 
+const {
+  clearSelection: clearBatchSelection,
+  loadingAction: batchLoading,
+  selectedIds: batchIds,
+  rowSelection: batchSelection,
+  handleBatchStatus,
+} = useTableBatchSelection<LogForwardApi.Target>({
+  onSuccess: () => loadData(),
+  statusRequest: (ids, enabled) => setLogForwardStatusApi(ids, enabled),
+});
 async function loadData() {
   loading.value = true;
   try {
@@ -73,10 +87,15 @@ async function loadData() {
   }
 }
 
+function refresh() {
+  clearBatchSelection();
+  return loadData();
+}
+
 async function changeStatus(record: LogForwardApi.Target, enabled: boolean) {
-  await setLogForwardStatusApi(record.id, enabled);
+  await setLogForwardStatusApi([record.id], enabled);
   message.success($t('operations.common.operationSuccess'));
-  await loadData();
+  await refresh();
 }
 
 async function testTarget(record: LogForwardApi.Target) {
@@ -84,7 +103,7 @@ async function testTarget(record: LogForwardApi.Target) {
   try {
     await testLogForwardApi(record.id);
     message.success(t('testSuccess', { name: record.name }));
-    await loadData();
+    await refresh();
   } finally {
     testingId.value = '';
   }
@@ -98,7 +117,7 @@ function removeTarget(record: LogForwardApi.Target) {
     async onOk() {
       await deleteLogForwardApi(record.id);
       message.success($t('operations.common.operationSuccess'));
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -120,20 +139,28 @@ onMounted(loadData);
 
 <template>
   <BusinessDataView :description="t('description')" :title="t('title')">
-    <template #actions>
+    <template v-if="canManage" #batch
+      ><TableBatchActions
+        :busy="loading"
+        :selected-count="batchIds.length"
+        :loading-action="batchLoading"
+        @clear="clearBatchSelection"
+        allow-status
+        status-access-code="monitor:log-forward:manage"
+        @enable="handleBatchStatus(true)"
+        @disable="handleBatchStatus(false)"
+    /></template>
+    <template #extra>
       <div v-access:code="'monitor:log-forward:list'" class="flex flex-wrap items-center gap-2">
-        <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
-        <a-button
-          v-access:code="'monitor:log-forward:manage'"
-          type="primary"
-          @click="editor?.open()"
-        >
+        <ListRefreshButton :loading="loading" @click="refresh" />
+        <ListCreateButton v-access:code="'monitor:log-forward:manage'" @click="editor?.open()">
           {{ t('add') }}
-        </a-button>
+        </ListCreateButton>
       </div>
     </template>
     <div v-access:code="'monitor:log-forward:list'">
       <a-table
+        :row-selection="canManage ? batchSelection : undefined"
         :columns="columns"
         :data-source="rows"
         :loading="loading"
@@ -258,7 +285,7 @@ onMounted(loadData);
         </template>
       </a-table>
     </div>
-    <TargetEditor ref="editor" :is-platform="isPlatformTenant" @saved="loadData" />
+    <TargetEditor ref="editor" :is-platform="isPlatformTenant" @saved="refresh" />
     <ResendDialog ref="resendDialog" />
     <BacklogDialog ref="backlogDialog" :is-platform="isPlatformTenant" />
     <NoticesDialog v-if="isPlatformTenant" ref="noticesDialog" />

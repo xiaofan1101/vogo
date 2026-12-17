@@ -15,6 +15,7 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/utility/viewtime"
@@ -292,4 +293,8 @@ func safeRawAlertError(text string) bool {
 		}
 	}
 	return true
+}
+
+func (s *Service) BatchAlertEventRetry(ctx context.Context, ids []int64) error {
+	return tenancy.Service().Batch(ctx, ids, s.AlertEventRetry)
 }

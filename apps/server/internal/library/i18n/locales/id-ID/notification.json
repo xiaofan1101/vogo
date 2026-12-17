@@ -28,8 +28,6 @@
   "notification.delivery_changed": "Status pengiriman telah berubah.",
   "notification.delivery_channel_failed": "Saluran tidak dapat mengirim pesan. Periksa pengaturan saluran atau alamat penerima.",
   "notification.delivery_email_invalid": "Alamat email penerima tidak valid.",
-  "notification.delivery_id_invalid": "ID pengiriman tidak valid.",
-  "notification.delivery_id_required": "ID pengiriman wajib diisi.",
   "notification.delivery_notice_withdrawn": "Pesan telah dinonaktifkan atau dihapus.",
   "notification.delivery_phone_invalid": "Nomor ponsel penerima tidak valid.",
   "notification.delivery_sending_interrupted": "Pengiriman terputus atau kehabisan waktu. Periksa dengan saluran sebelum mengambil tindakan.",

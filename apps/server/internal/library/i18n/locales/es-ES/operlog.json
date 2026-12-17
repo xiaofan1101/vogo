@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "Scripts integrados",
   "operlog.actions.restore-profile": "Restaurar perfil desde copia de seguridad",
   "operlog.targets.tenant_member": "Miembro",
-  "operlog.actions.restore-finished": "Restauración de la copia de seguridad completada"
+  "operlog.actions.restore-finished": "Restauración de la copia de seguridad completada",
+  "operlog.actions.batch-close": "Cerrar pedidos en lote",
+  "operlog.actions.batch-review": "Enviar a revisión",
+  "operlog.actions.batch-status": "Activar o desactivar varios inquilinos",
+  "operlog.actions.archive": "Archivar",
+  "operlog.actions.maintenance": "Poner en mantenimiento / Terminar mantenimiento",
+  "operlog.actions.platform-maintenance": "Mantenimiento de la plataforma"
 }

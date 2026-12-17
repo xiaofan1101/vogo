@@ -19,9 +19,14 @@ import {
   setMemberNoticeStatusApi,
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowMore from '#/components/table-row-more.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -30,6 +35,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberNotice' });
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('memberNotice', extraFilterFields.value),
@@ -81,14 +87,25 @@ const targetOptions = computed(() =>
 );
 const columns = computed(() => [
   {
+    fixed: 'left' as const,
     dataIndex: 'title',
     ellipsis: true,
     title: $t('operations.member.noticeTitleField'),
     width: 260,
   },
   { dataIndex: 'targetType', title: $t('operations.member.targetType'), width: 120 },
-  { dataIndex: 'recipientCount', title: $t('operations.member.recipientCount'), width: 120 },
-  { dataIndex: 'readCount', title: $t('operations.member.readCount'), width: 100 },
+  {
+    dataIndex: 'recipientCount',
+    align: 'right' as const,
+    title: $t('operations.member.recipientCount'),
+    width: 120,
+  },
+  {
+    dataIndex: 'readCount',
+    align: 'right' as const,
+    title: $t('operations.member.readCount'),
+    width: 100,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'publishedAt',
@@ -96,9 +113,9 @@ const columns = computed(() => [
     width: 180,
   },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('operations.common.sort'), width: 80 },
   ...createAuditColumns(),
-  { key: 'action', title: $t('operations.common.actions'), width: 300 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 225 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -111,7 +128,13 @@ const {
   onSuccess: loadData,
 });
 const recipientColumns = computed(() => [
-  { ellipsis: true, key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
+  {
+    fixed: 'left' as const,
+    ellipsis: true,
+    key: 'memberInfo',
+    title: $t('member.list.memberInfo'),
+    width: 260,
+  },
   { dataIndex: 'isRead', title: $t('operations.member.readStatus'), width: 100 },
   {
     customRender: renderDateTimeCell,
@@ -137,18 +160,23 @@ async function loadOptions() {
 }
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const data = await getMemberNoticeListApi({
-      ...buildListFilterParams(extraFilters),
-      ...search,
+    const listParams = {
+      ...buildListFilterParams(applied.value.extraFilters),
+      ...applied.value.search,
       page: pagination.current,
       pageSize: pagination.pageSize,
-    });
+    };
+    const data = await getMemberNoticeListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('member_notice', listParams, data);
+
     rows.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -244,11 +272,17 @@ function handleDataViewChange() {
   void loadData();
 }
 const initialListSearch = { ...search };
-function handleListSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleListSearch,
+} = useListQuery({
+  filters: () => ({ search, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(search, initialListSearch);
@@ -256,10 +290,36 @@ function handleListReset() {
 }
 
 useFieldAccess('member:notice');
+function moreActions(record: MemberApi.NoticeItem) {
+  return [
+    {
+      key: 'edit',
+      access: 'member:notice:edit',
+      label: $t('operations.common.edit'),
+      run: () => edit(record),
+      visible: Boolean(record.status !== 1 || canPublish.value),
+    },
+    {
+      key: 'publish',
+      access: 'member:notice:publish',
+      label:
+        record.status === 1 ? $t('operations.member.unpublish') : $t('operations.member.publish'),
+      run: () => changeStatus(record, record.status === 1 ? 2 : 1),
+    },
+    {
+      key: 'delete',
+      access: 'member:notice:delete',
+      label: $t('operations.common.delete'),
+      run: () => remove(record),
+      danger: true,
+    },
+  ];
+}
 </script>
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('operations.member.noticeManagementTitle')"
     resource="member:notice"
     @restored="loadData"
@@ -309,12 +369,18 @@ useFieldAccess('member:notice');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <div v-access:code="'member:notice:list'" class="flex flex-wrap items-center gap-2">
+        <ListCreateButton v-access:code="'member:notice:add'" @click="edit()">
+          {{ $t('operations.common.add') }}
+        </ListCreateButton>
+      </div></template
+    >
+    <template #batch>
       <div v-access:code="'member:notice:list'" class="flex flex-wrap items-center gap-2">
         <TableBatchActions
           allow-delete
@@ -323,12 +389,8 @@ useFieldAccess('member:notice');
           :selected-count="batchSelectedRowKeys.length"
           @clear="clearBatchSelection"
           @delete="handleBatchDelete"
-        />
-        <a-button v-access:code="'member:notice:add'" type="primary" @click="edit()">
-          {{ $t('operations.common.add') }}
-        </a-button>
-      </div>
-    </template>
+        /></div
+    ></template>
     <div v-access:code="'member:notice:list'">
       <a-table
         :scroll="{ x: 'max-content' }"
@@ -366,36 +428,7 @@ useFieldAccess('member:notice');
               <a-button size="small" type="link" @click="showRecipients(record)">
                 {{ $t('operations.member.recipients') }}
               </a-button>
-              <a-button
-                v-if="record.status !== 1 || canPublish"
-                v-access:code="'member:notice:edit'"
-                size="small"
-                type="link"
-                @click="edit(record)"
-              >
-                {{ $t('operations.common.edit') }}
-              </a-button>
-              <a-button
-                v-access:code="'member:notice:publish'"
-                size="small"
-                type="link"
-                @click="changeStatus(record, record.status === 1 ? 2 : 1)"
-              >
-                {{
-                  record.status === 1
-                    ? $t('operations.member.unpublish')
-                    : $t('operations.member.publish')
-                }}
-              </a-button>
-              <a-button
-                v-access:code="'member:notice:delete'"
-                danger
-                size="small"
-                type="link"
-                @click="remove(record)"
-              >
-                {{ $t('operations.common.delete') }}
-              </a-button>
+              <TableRowMore :items="moreActions(record as MemberApi.NoticeItem)" />
             </a-space>
           </template>
         </template>

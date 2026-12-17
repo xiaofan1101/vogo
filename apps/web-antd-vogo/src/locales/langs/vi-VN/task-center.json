@@ -12,8 +12,6 @@
     "empty": "Chưa có dữ liệu",
     "loadFailed": "Tải thất bại, vui lòng thử lại sau",
     "refresh": "Làm mới",
-    "reset": "Đặt lại",
-    "search": "Tìm kiếm",
     "status": "Trạng thái",
     "total": "Tổng {total} mục"
   },

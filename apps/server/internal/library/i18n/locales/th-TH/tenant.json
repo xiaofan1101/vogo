@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "กรุณาเลือกผู้ใช้ที่จะรีเซ็ตรหัสผ่าน",
   "tenant.restore_package_missing": "ไม่พบแพ็กเกจของผู้เช่า หรือแพ็กเกจถูกลบไปแล้ว กรุณากู้คืนแพ็กเกจก่อนกู้คืนผู้เช่า",
   "tenant.tenant_required": "กรุณาเลือกผู้เช่า",
-  "tenant.user_required": "กรุณาเลือกผู้ใช้"
+  "tenant.user_required": "กรุณาเลือกผู้ใช้",
+  "tenant.batch_status_changed": "สถานะหรือวันหมดอายุผู้เช่าเปลี่ยนไป โปรดรีเฟรชแล้วลองใหม่"
 }

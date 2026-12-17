@@ -3,9 +3,12 @@ import type { ProfilingApi } from '#/api/profiling';
 
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { message, Modal } from 'ant-design-vue';
 
 import { deleteProfilingApi, downloadProfilingApi, getProfilingListApi } from '#/api/profiling';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import { $t } from '#/locales';
 import { formatFileSize } from '#/utils/format-file-size';
 import { saveStoredFileDownload } from '#/utils/stored-file-download';
@@ -49,6 +52,8 @@ const codes = computed(() => {
   return { collect: `${prefix}:collect`, delete: `${prefix}:delete`, list: `${prefix}:list` };
 });
 
+const { hasAccessByCodes } = useAccess();
+const canDelete = computed(() => hasAccessByCodes([codes.value.delete]));
 const columns = computed(() => [
   { key: 'target', title: t(`target.${props.scope}`), width: 240 },
   { key: 'profile', title: t('profileTypes'), width: 300 },
@@ -61,6 +66,7 @@ const columns = computed(() => [
 ]);
 
 const rowSelection = computed(() => ({
+  preserveSelectedRowKeys: true,
   onChange: (keys: (number | string)[]) => {
     selectedIds.value = keys.map(String);
   },
@@ -86,6 +92,11 @@ async function loadData(silent = false) {
     loading.value = false;
     schedulePoll();
   }
+}
+
+function refresh() {
+  selectedIds.value = [];
+  return loadData();
 }
 
 async function download(record: ProfilingApi.Item) {
@@ -122,16 +133,25 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
 <template>
   <div v-access:code="codes.list" data-test="profiling-panel">
     <div class="mb-3 flex flex-wrap items-center justify-end gap-2">
-      <a-button
-        v-if="selectedIds.length > 0"
-        v-access:code="codes.delete"
-        danger
-        data-test="profiling-batch-delete"
-        @click="confirmDelete(selectedIds)"
+      <TableBatchActions
+        v-if="canDelete"
+        class="me-auto"
+        :selected-count="selectedIds.length"
+        :busy="loading"
+        @clear="selectedIds = []"
       >
-        {{ $t('operations.common.batchDelete') }}
-      </a-button>
-      <a-button :loading="loading" @click="loadData()">{{ $t('common.refresh') }}</a-button>
+        <template #default="{ disabled }">
+          <a-button
+            danger
+            data-test="profiling-batch-delete"
+            :disabled="disabled"
+            @click="confirmDelete(selectedIds)"
+          >
+            {{ $t('operations.common.batchDelete') }}
+          </a-button>
+        </template>
+      </TableBatchActions>
+      <a-button :loading="loading" @click="refresh">{{ $t('common.refresh') }}</a-button>
       <a-button
         v-access:code="codes.collect"
         data-test="profiling-collect"
@@ -147,7 +167,7 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
       :loading="loading"
       :pagination="{ defaultPageSize: 20, showSizeChanger: true }"
       row-key="id"
-      :row-selection="rowSelection"
+      :row-selection="canDelete ? rowSelection : undefined"
       :scroll="{ x: 'max-content' }"
     >
       <template #bodyCell="{ column, record }">

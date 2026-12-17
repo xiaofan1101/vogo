@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "Địa chỉ nhận thông báo bất đồng bộ không được vượt quá 2048 ký tự.",
   "commerce.offline_payment_manual_only": "Khoản thu ngoại tuyến chỉ có thể được xác nhận bằng cách ghi nhận chứng từ thu tiền trong trang quản trị.",
   "commerce.order_already_paid": "Đơn hàng đã được thanh toán, không thể xác nhận thu tiền lần nữa.",
+  "commerce.batch_close_not_started": "Hết thời gian hoặc yêu cầu bị gián đoạn. Đơn hàng chưa được xử lý. Hãy làm mới rồi thử lại.",
   "commerce.order_close_amount_mismatch": "Kênh thanh toán cho thấy đã thanh toán nhưng số tiền không khớp với đơn hàng. Vui lòng đối soát thủ công.",
   "commerce.order_close_remote_failed": "Đóng đơn trên kênh thanh toán thất bại. Vui lòng thử lại sau; nếu giao dịch trên kênh đã được hoàn tiền, vui lòng đối soát thủ công.",
   "commerce.order_close_remote_open": "Đơn trên kênh thanh toán chưa được đóng. Vui lòng thử lại sau.",

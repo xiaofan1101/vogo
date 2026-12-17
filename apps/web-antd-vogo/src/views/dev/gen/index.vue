@@ -14,8 +14,11 @@ import {
   getGenTableListApi,
 } from '#/api/dev/gen';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -50,7 +53,7 @@ const searchForm = reactive<GenApi.ListParams>({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'id', title: 'ID', width: 170 },
+  { fixed: 'left' as const, dataIndex: 'id', title: 'ID', width: 170 },
   { dataIndex: 'genType', title: $t('dev.texts.generationType'), width: 100 },
   { dataIndex: 'tableName', ellipsis: true, title: $t('dev.texts.databaseTable2'), width: 160 },
   { dataIndex: 'varName', ellipsis: true, title: $t('dev.texts.entityName'), width: 140 },
@@ -72,9 +75,9 @@ async function loadData() {
     const data = await getGenCodesListApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
-      genType: searchForm.genType,
-      varName: searchForm.varName || undefined,
-      genStatus: searchForm.genStatus,
+      genType: applied.value.genType,
+      varName: applied.value.varName || undefined,
+      genStatus: applied.value.genStatus,
     });
     dataSource.value = data.items;
     pagination.total = data.total;
@@ -100,17 +103,22 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => searchForm,
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function handleReset() {
   searchForm.genType = undefined;
   searchForm.varName = undefined;
   searchForm.genStatus = undefined;
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
 /** Resolve a generation type label returned by the API. */
@@ -262,7 +270,7 @@ useFieldAccess('dev:gen');
     @change="handleDataViewChange"
   >
     <template #search>
-      <a-form layout="inline">
+      <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('dev.texts.generationType')" data-field="genType" data-field-query>
           <a-select
             v-model:value="searchForm.genType"
@@ -296,12 +304,19 @@ useFieldAccess('dev:gen');
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('dev.texts.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <a-button @click="router.push('/dev/gen/visual')">
+        {{ $t('dev.texts.visualGenerator') }}
+      </a-button>
+      <ListCreateButton @click="openCreateModal">
+        {{ $t('dev.texts.generateNow') }}
+      </ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         delete-access-code="dev:gen:delete"
@@ -310,14 +325,6 @@ useFieldAccess('dev:gen');
         @clear="clearBatchSelection"
         @delete="handleBatchDelete"
       />
-      <a-space>
-        <a-button @click="router.push('/dev/gen/visual')">
-          {{ $t('dev.texts.visualGenerator') }}
-        </a-button>
-        <a-button type="primary" @click="openCreateModal">
-          {{ $t('dev.texts.generateNow') }}
-        </a-button>
-      </a-space>
     </template>
     <!-- Search filters -->
 

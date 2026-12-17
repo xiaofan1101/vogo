@@ -5,8 +5,18 @@ import type { StyleValue } from 'vue';
 
 import type { ResizableTableColumn } from './column-resize';
 
-import { computed, onBeforeUnmount, onMounted, onUpdated, ref, useAttrs } from 'vue';
+import {
+  cloneVNode,
+  computed,
+  isVNode,
+  onBeforeUnmount,
+  onMounted,
+  onUpdated,
+  ref,
+  useAttrs,
+} from 'vue';
 
+import { useElementSize } from '@vueuse/core';
 import { message, Table } from 'ant-design-vue';
 
 import { useFieldAccess } from '#/composables/use-field-access';
@@ -20,14 +30,14 @@ import {
   scrollWithColumnWidths,
   withResizableColumns,
 } from './column-resize';
-import { currentPageRows, exportFileName, selectedRowCount } from './export-page';
+import { currentPageRows, exportFileName, pageCounts } from './export-page';
 import { injectTableExport } from './table-export';
 import TableExportButton from './table-export-button.vue';
 
 /**
  * 页面里的表格：注册成 a-table 和 ATable（见 index.ts），所有页面模板里的表格都用它。
  * 先按字段权限去掉当前账号看不到的列，再给剩下的列加上拖动列宽；横向滚动宽度按剩下的列计算。
- * 分页的列表可以导出：没有勾选时导出当前页，勾选了只导出勾选的行；文件由后端按系统配置生成 CSV 或 XLSX。
+ * 分页的列表可以导出当前页或本页勾选行；文件由后端按系统配置生成 CSV 或 XLSX。
  * 在页面框架（BusinessDataView）里时登记给页面框架，由它在工具栏放「导出」按钮；不在时自己在分页条左边放按钮。
  * class、style 放在外层容器上，其余属性、事件和插槽原样交给 Ant Design 的 Table。
  */
@@ -42,6 +52,12 @@ const props = defineProps<{
 const emit = defineEmits<{ resizeColumn: [width: number, column: ResizableTableColumn] }>();
 
 const attrs = useAttrs();
+const container = ref<HTMLElement>();
+const { width: availableWidth } = useElementSize(container);
+const NARROW_TABLE_WIDTH = 720;
+const narrow = computed(
+  () => availableWidth.value > 0 && availableWidth.value < NARROW_TABLE_WIDTH,
+);
 const tableRef = ref<{ $el?: HTMLElement }>();
 const widths = ref<Record<string, number>>({});
 
@@ -53,9 +69,12 @@ const visibleColumns = computed(() =>
     access.canView(column.dataIndex ?? column.key, props.dataFieldResource),
   ),
 );
-const resizableColumns = computed(
-  () => withResizableColumns(visibleColumns.value, widths.value) as TableProps['columns'],
-);
+const resizableColumns = computed(() => {
+  const columns = withResizableColumns(visibleColumns.value, widths.value) as TableProps['columns'];
+  if (!columns || !narrow.value) return columns;
+  // 窄容器中解除两侧固定，给中间内容留出可滚动的空间。
+  return columns.map((column) => ({ ...column, fixed: false as const }));
+});
 const scroll = computed(
   () =>
     scrollWithColumnWidths(
@@ -86,9 +105,24 @@ function forwardsSlot(name: number | string, slotProps: unknown): boolean {
 }
 
 function tableAttrs() {
-  return Object.fromEntries(
+  const forwarded = Object.fromEntries(
     Object.entries(attrs).filter(([key]) => key !== 'class' && key !== 'style'),
   );
+  const selectionKey = 'row-selection' in attrs ? 'row-selection' : 'rowSelection';
+  const selection = attrs[selectionKey] as TableProps['rowSelection'];
+  if (selection && !selection.renderCell) {
+    const renderCell: NonNullable<TableProps['rowSelection']>['renderCell'] = (
+      _checked,
+      _record,
+      index,
+      node,
+    ) =>
+      isVNode(node) && !node.props?.['aria-label'] && !node.props?.['aria-labelledby']
+        ? cloneVNode(node, { 'aria-label': $t('operations.common.selectRow', { row: index + 1 }) })
+        : node;
+    forwarded[selectionKey] = { ...selection, renderCell };
+  }
+  return forwarded;
 }
 
 function rowCount(): number {
@@ -112,6 +146,7 @@ function selectedKeyCount(): number {
 const registry = injectTableExport();
 // attrs 不是响应式的：每次渲染后同步一次，页面框架的「导出」按钮据此显示或隐藏。
 const exportable = ref(false);
+const counts = () => pageCounts(tableRef.value?.$el);
 const syncExportable = () => {
   exportable.value = canExport();
 };
@@ -120,6 +155,7 @@ onMounted(() => {
   syncExportable();
   unregister = registry?.register({
     element: () => tableRef.value?.$el,
+    counts,
     exportable,
     run: exportPage,
   });
@@ -132,15 +168,19 @@ function exportButtonSize(): 'middle' | 'small' {
   return attrs.size === 'small' || attrs.size === 'middle' ? 'small' : 'middle';
 }
 
-async function exportPage() {
+async function exportPage(selectedOnly: boolean) {
   const root = tableRef.value?.$el;
   if (!root) return;
-  const selectedOnPage = selectedRowCount(root);
-  const rows = currentPageRows(root, visibleColumns.value ?? [], selectedOnPage > 0);
+  const selectedOnPage = selectedOnly ? pageCounts(root).selected : 0;
+  if (selectedOnly && !selectedOnPage) {
+    message.info($t('operations.common.exportEmpty'));
+    return;
+  }
+  const rows = currentPageRows(root, visibleColumns.value ?? [], selectedOnly);
   await downloadTable(exportFileName(document.title, new Date()), rows);
   // 其他页上勾选的行不在当前页，取不到页面上显示的内容，提示用户翻到那一页再导出。
   const elsewhere = selectedKeyCount() - selectedOnPage;
-  if (selectedOnPage > 0 && elsewhere > 0) {
+  if (selectedOnly && elsewhere > 0) {
     message.warning(
       $t('operations.common.exportSelectedOnPage', { count: selectedOnPage, elsewhere }),
     );
@@ -150,6 +190,7 @@ async function exportPage() {
 
 <template>
   <div
+    ref="container"
     class="app-table"
     :class="[{ 'app-table--exportable': !registry && canExport() }, $attrs.class]"
     :style="$attrs.style as StyleValue"
@@ -168,6 +209,7 @@ async function exportPage() {
     <TableExportButton
       v-if="!registry && canExport()"
       class="app-table__export"
+      :read-counts="counts"
       :run="exportPage"
       :size="exportButtonSize()"
     />

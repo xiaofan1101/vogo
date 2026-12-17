@@ -17,12 +17,15 @@ import {
   stopGrayReleaseApi,
 } from '#/api/config-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { labelValue } from '#/utils/list-text';
 
 defineOptions({ name: 'ConfigCenterRelease' });
-
+const { listExport, setListExport } = useListExport();
 const loading = ref(false);
 const saving = ref(false);
 const apps = ref<ConfigCenterApi.App[]>([]);
@@ -45,7 +48,12 @@ const filters = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'appName', title: $t('config-center.common.application'), width: 150 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'appName',
+    title: $t('config-center.common.application'),
+    width: 150,
+  },
   { dataIndex: 'environment', title: $t('config-center.common.environment'), width: 85 },
   { dataIndex: 'cluster', title: $t('config-center.common.cluster'), width: 110 },
   { dataIndex: 'namespace', title: $t('config-center.common.namespace'), width: 150 },
@@ -105,14 +113,23 @@ async function loadEnvironments() {
 }
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const data = await getConfigReleasesApi(filters);
+    const listParams = {
+      ...applied.value,
+      page: filters.page,
+      pageSize: filters.pageSize,
+    };
+    const data = await getConfigReleasesApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('release', listParams, data);
+
     releases.value = data.items;
     total.value = data.total;
     retainedPerNamespace.value = data.retainedPerNamespace;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -120,8 +137,7 @@ watch(
   () => filters.appId,
   async () => {
     await loadEnvironments();
-    filters.page = 1;
-    await loadData();
+    await search();
   },
 );
 
@@ -188,12 +204,24 @@ function stopGray(record: ConfigCenterApi.Release) {
   });
 }
 
+const { applied, beginRequest, refresh, apply } = useListQuery({
+  filters: () => ({
+    appId: filters.appId,
+    environmentId: filters.environmentId,
+    releaseType: filters.releaseType,
+    status: filters.status,
+  }),
+  load: loadData,
+});
+
 function search() {
+  apply();
   filters.page = 1;
-  loadData();
+  return loadData();
 }
 
 function resetFilters() {
+  const hadApp = Boolean(filters.appId);
   Object.assign(filters, {
     appId: undefined,
     environmentId: undefined,
@@ -201,7 +229,7 @@ function resetFilters() {
     releaseType: undefined,
     status: undefined,
   });
-  loadData();
+  if (!hadApp) search();
 }
 
 function tableChange(pagination: { current: number; pageSize: number }) {
@@ -226,6 +254,7 @@ onMounted(async () => {
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :description="
       retainedPerNamespace
         ? $t('config-center.releases.recordsDescription', { count: retainedPerNamespace })
@@ -289,13 +318,9 @@ onMounted(async () => {
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="resetFilters">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="resetFilters" @refresh="refresh" />
         </a-form-item>
       </a-form>
-    </template>
-    <template #actions>
-      <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
     </template>
     <a-table
       :columns="columns"

@@ -19,9 +19,12 @@ import {
   setRuntimeEnvironmentStatusApi,
 } from '#/api/agent-manager';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -52,7 +55,13 @@ const formState = reactive<AgentManagerApi.RuntimeEnvironmentSaveParams & { tena
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('agent-manager.environments.name'), width: 240 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('agent-manager.environments.name'),
+    width: 240,
+  },
   { dataIndex: 'code', ellipsis: true, title: $t('agent-manager.environments.code'), width: 180 },
   { dataIndex: 'nodes', title: $t('agent-manager.environments.nodes'), width: 150 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
@@ -97,10 +106,10 @@ async function loadData() {
   errorMessage.value = '';
   try {
     const params = {
-      keyword: filters.keyword || undefined,
+      keyword: applied.value.keyword || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: filters.status,
+      status: applied.value.status,
     };
     const tenantId = selectedTenantId.value;
     if (isPlatformTenant.value && !tenantId) {
@@ -121,10 +130,12 @@ async function loadData() {
   }
 }
 
-function search() {
-  pagination.current = 1;
-  loadData();
-}
+const { applied, refresh, search } = useListQuery({
+  filters: () => filters,
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function reset() {
   filters.keyword = '';
@@ -133,6 +144,7 @@ function reset() {
 }
 
 function changeTenant() {
+  clearBatchSelection();
   pagination.current = 1;
   loadData();
 }
@@ -279,16 +291,26 @@ useFieldAccess('agent-manager:environment');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
       <div
         v-access:code="'agent-manager:environment:list'"
         class="flex flex-wrap items-center gap-2"
       >
+        <ListCreateButton
+          v-access:code="'agent-manager:environment:manage'"
+          :disabled="isPlatformTenant && !selectedTenantId"
+          @click="openEditor()"
+        >
+          {{ $t('agent-manager.environments.add') }}
+        </ListCreateButton>
+      </div>
+    </template>
+    <template #batch>
+      <div v-access:code="'agent-manager:environment:list'">
         <TableBatchActions
           allow-status
           allow-delete
@@ -302,14 +324,6 @@ useFieldAccess('agent-manager:environment');
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
         />
-        <a-button
-          v-access:code="'agent-manager:environment:manage'"
-          :disabled="isPlatformTenant && !selectedTenantId"
-          type="primary"
-          @click="openEditor()"
-        >
-          {{ $t('agent-manager.environments.add') }}
-        </a-button>
       </div>
     </template>
     <div v-access:code="'agent-manager:environment:list'">

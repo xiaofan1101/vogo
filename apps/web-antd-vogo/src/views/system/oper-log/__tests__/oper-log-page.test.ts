@@ -1,5 +1,3 @@
-import type { Slots } from 'vue';
-
 import { createApp, h, nextTick } from 'vue';
 
 import { setCurrentTimezone } from '@vben/utils';
@@ -29,18 +27,15 @@ vi.mock('#/locales', () => ({
 }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: api.push }) }));
-vi.mock('#/components/business-data-view.vue', () => ({
-  default: {
-    setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
-    },
-  },
-}));
+vi.mock('#/api/system/deleted-data', () => ({}));
 vi.mock('#/api/system/oper-log', () => ({
   getOperLogListApi: api.list,
   getOperLogModulesApi: api.modules,
 }));
-vi.mock('#/api/system/operations', () => ({ createExportTaskApi: api.createExport }));
+vi.mock('#/api/system/operations', () => ({
+  previewExportTaskApi: vi.fn().mockResolvedValue({ total: 5, confirmRequired: false }),
+  createExportTaskApi: api.createExport,
+}));
 
 const cleanup: (() => void)[] = [];
 
@@ -152,10 +147,19 @@ describe('operation log module filter', () => {
     await clickButton('common.search');
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ module: 'role', page: 1 }));
 
-    await clickButton('operations.common.exportAll');
+    await clickButton('operations.common.export');
+    await vi.waitFor(() => {
+      const filtered = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].find(
+        (x) => x.textContent?.includes('operations.common.exportFiltered'),
+      );
+      expect(filtered).toBeDefined();
+      filtered!.click();
+    });
+    await vi.waitFor(() => expect(api.createExport).toHaveBeenCalled());
     expect(api.createExport).toHaveBeenCalledWith(
       'oper_log',
       expect.objectContaining({ module: 'role' }),
+      false,
     );
 
     await clickButton('common.reset');

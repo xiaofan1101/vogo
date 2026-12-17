@@ -1,0 +1,141 @@
+package exporttask
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	systemsession "vogo/internal/service/system/session"
+	"vogo/internal/test/bizfixture"
+	"vogo/utility/snowflake"
+)
+
+func exportActor(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, permissions []string) (*model.ExportTaskCreateInput, error) {
+	if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, permissions); err != nil {
+		return nil, err
+	}
+	if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, consts.DefaultTenantId, f.Actor); err != nil {
+		return nil, err
+	}
+	version, err := systemsession.CurrentSessionVersionTx(ctx, tx, consts.DefaultTenantId, "admin", f.Actor)
+	return &model.ExportTaskCreateInput{ActorUserId: f.Actor, ActorSessionVersion: version}, err
+}
+
+func TestListExportPreviewUsesSourcePermissionsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		req, err := exportActor(ctx, tx, f, []string{"system:export:create", "tenant:package:list", "tenant:package:export", "tenant:list"})
+		if err != nil {
+			return err
+		}
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where("id IN (?)", dao.AdminUserRole.Ctx(ctx).TX(tx).Fields("role_id").Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.Actor})).Data(do.AdminRole{FieldPermissions: gjson.New([]string{"tenant:package.code:hidden"})}).Update(); err != nil {
+			return err
+		}
+		req.ExportType = "tenant"
+		if n, _, err := ExportTask().Preview(ctx, req); err == nil || n != 0 {
+			return fmt.Errorf("list permission alone exposed %d tenants", n)
+		}
+		name := fmt.Sprintf("plan_%d", snowflake.GenID())
+		for _, suffix := range []string{"a", "b"} {
+			id := name + suffix
+			if _, err := dao.TenantPackage.Ctx(ctx).TX(tx).Data(do.TenantPackage{Id: id, Name: id, Code: "secret_" + id, Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
+				return err
+			}
+		}
+		req.ExportType = "tenant_package"
+		req.Query = map[string]any{"name": name}
+		if n, confirm, err := ExportTask().Preview(ctx, req); err != nil || n != 2 || confirm {
+			return fmt.Errorf("filtered preview %d %v: %v", n, confirm, err)
+		}
+		req.Query = nil
+		if n, _, err := ExportTask().Preview(ctx, req); err != nil || n < 2 {
+			return fmt.Errorf("full preview %d: %v", n, err)
+		}
+		req.Query = map[string]any{"code": name}
+		if _, _, err := ExportTask().Preview(ctx, req); !isFieldDenied(err) {
+			return fmt.Errorf("hidden filter accepted: %v", err)
+		}
+		req.Query = map[string]any{"name": name + "a"}
+		envelope, err := ExportTask().prepare(ctx, req)
+		if err != nil {
+			return err
+		}
+		file, err := buildExportTaskFile(ctx, req.ExportType, envelope)
+		if err != nil {
+			return err
+		}
+		defer file.Download.Close()
+		raw, err := io.ReadAll(file.Download)
+		if err != nil || file.RowCount != 1 || !strings.Contains(string(raw), name+"a") || strings.Contains(string(raw), "secret_") {
+			return fmt.Errorf("wrong rows or hidden field exported: %v", err)
+		}
+		return nil
+	})
+}
+
+func TestListExportSourcesReadAuthorizedPagesPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		permissions := []string{"system:export:create"}
+		seen := map[string]bool{}
+		for _, codes := range exportTypePermissions {
+			for _, code := range codes {
+				if !seen[code] {
+					permissions = append(permissions, code)
+					seen[code] = true
+				}
+			}
+		}
+		req, err := exportActor(ctx, tx, f, permissions)
+		if err != nil {
+			return err
+		}
+		for kind := range listSources {
+			req.ExportType = kind
+			req.Query = nil
+			if kind == "dict_data" {
+				req.Query = map[string]any{"dictType": "sys_common_status"}
+			}
+			if _, _, err := ExportTask().Preview(ctx, req); err != nil {
+				return fmt.Errorf("preview %s: %w", kind, err)
+			}
+		}
+		return nil
+	})
+}
+
+func TestTenantExportsRequireEveryPermissionPostgres(t *testing.T) {
+	for _, kind := range []string{"tenant", "tenant_package"} {
+		for _, missing := range append([]string{"system:export:create"}, exportTypePermissions[kind]...) {
+			t.Run(kind+"/"+missing, func(t *testing.T) {
+				bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+					var granted []string
+					for _, code := range append([]string{"system:export:create"}, exportTypePermissions[kind]...) {
+						if code != missing {
+							granted = append(granted, code)
+						}
+					}
+					req, err := exportActor(ctx, tx, f, granted)
+					if err != nil {
+						return err
+					}
+					req.ExportType = kind
+					if n, _, err := ExportTask().Preview(ctx, req); err == nil || n != 0 {
+						return fmt.Errorf("preview exposed %d rows without %s", n, missing)
+					}
+					if id, err := ExportTask().Create(ctx, req); err == nil || id != 0 {
+						return fmt.Errorf("task accepted without %s", missing)
+					}
+					return nil
+				})
+			})
+		}
+	}
+}

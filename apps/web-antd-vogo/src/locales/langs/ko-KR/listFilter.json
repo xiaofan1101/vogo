@@ -23,7 +23,6 @@
   "keyword": "키워드",
   "menuKeyword": "메뉴 이름, 제목, 경로 또는 권한 식별자",
   "deptKeyword": "부서 이름, 책임자, 전화번호 또는 이메일",
-  "reset": "초기화",
   "allUsers": "전체 사용자",
   "selectedUsers": "지정 사용자",
   "enabled": "사용",

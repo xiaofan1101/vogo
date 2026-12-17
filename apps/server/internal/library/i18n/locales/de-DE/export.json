@@ -52,5 +52,11 @@
   "export.type_required": "Bitte wählen Sie einen Exporttyp aus.",
   "export.type_too_long": "Der Exporttyp darf höchstens 64 Zeichen lang sein.",
   "export.type_unsupported": "Dieser Exporttyp wird nicht unterstützt.",
-  "export.view_all_forbidden": "Sie haben keine Berechtigung, alle Exportaufgaben anzuzeigen."
+  "export.view_all_forbidden": "Sie haben keine Berechtigung, alle Exportaufgaben anzuzeigen.",
+  "export.confirm_required": "Großen Export zuerst bestätigen",
+  "export.empty": "Die aktuelle Liste enthält keine exportierbaren Daten",
+  "export.type_name_payment": "Zahlungsverlauf",
+  "export.type_name_refund": "Erstattungen",
+  "export.type_name_dict_type": "Wörterbuchtyp",
+  "export.type_name_dict_data": "Wörterbücher"
 }

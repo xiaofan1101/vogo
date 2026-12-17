@@ -3,6 +3,7 @@ import type { GalleryApi } from '#/api/system/gallery';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { useUserStore } from '@vben/stores';
 
 import { message, Modal } from 'ant-design-vue';
@@ -10,8 +11,12 @@ import { message, Modal } from 'ant-design-vue';
 import { deleteGalleryImagesApi, getGalleryListApi } from '#/api/system/gallery';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 
 import GalleryImageEdit from './edit.vue';
@@ -19,7 +24,7 @@ import { GALLERY_NAME_MAX_LENGTH, isGalleryListStale, PLATFORM_TENANT_ID } from 
 import GalleryImageCard from './image-card.vue';
 
 defineOptions({ name: 'GalleryManagement' });
-
+const { hasAccessByCodes } = useAccess();
 const DEFAULT_PAGE_SIZE = 24;
 const PAGE_SIZE_OPTIONS = ['12', '24', '48', '96'];
 
@@ -44,16 +49,39 @@ const editRecord = ref<GalleryApi.Item>();
 const preview = reactive({ open: false, src: '' });
 let requestVersion = 0;
 
+const canSelect = computed(
+  () => !isBuiltInView.value && hasAccessByCodes(['system:gallery:delete']),
+);
+const { clearSelection, selectedIds, selectedRowKeys, loadingAction, handleBatchAction } =
+  useTableBatchSelection<GalleryApi.Item>({
+    onSuccess: loadData,
+  });
+// CheckboxGroup 只返回当前页的值，保留其他页的选择。
+function selectImages(keys: (boolean | number | string)[]) {
+  const pageIds = new Set(items.value.map((item) => item.id));
+  selectedRowKeys.value = [
+    ...selectedRowKeys.value.filter((key) => !pageIds.has(String(key))),
+    ...keys.map(String),
+  ];
+}
+function removeSelected() {
+  if (!canSelect.value) return;
+  return handleBatchAction(async (ids) => {
+    await deleteGalleryImagesApi(ids);
+    if (items.value.every((item) => ids.includes(item.id)) && pagination.current > 1)
+      pagination.current--;
+  });
+}
 async function loadData() {
   const version = ++requestVersion;
   loading.value = true;
   try {
     const listParams = {
-      name: searchForm.name.trim() || undefined,
+      name: applied.value.name.trim() || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
       source: source.value,
-      status: isBuiltInView.value ? undefined : searchForm.status,
+      status: isBuiltInView.value ? undefined : applied.value.status,
     };
     const data = await getGalleryListApi(listParams);
     if (version !== requestVersion) return;
@@ -67,10 +95,16 @@ async function loadData() {
   }
 }
 
-function reloadFromFirstPage() {
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  refresh,
+  search: reloadFromFirstPage,
+} = useListQuery({
+  clearSelection,
+  filters: () => searchForm,
+  load: loadData,
+  pagination,
+});
 
 function handleReset() {
   searchForm.name = '';
@@ -103,7 +137,7 @@ function handleDelete(item: GalleryApi.Item) {
       await deleteGalleryImagesApi([item.id]);
       message.success($t('system.texts.operationSuccessful'));
       if (items.value.length === 1 && pagination.current > 1) pagination.current -= 1;
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -136,6 +170,24 @@ useFieldAccess('system:gallery');
     :description="$t('gallery.description')"
     :title="$t('navigation.GalleryManagement')"
   >
+    <template v-if="canSelect" #batch>
+      <TableBatchActions
+        :selected-count="selectedIds.length"
+        :busy="loading || !!loadingAction"
+        @clear="clearSelection"
+        :actions="[
+          {
+            key: 'delete',
+            label: $t('operations.common.batchDelete'),
+            danger: true,
+            confirm: $t('gallery.deleteConfirm', {
+              name: $t('operations.common.selectedCount', { count: selectedIds.length }),
+            }),
+            run: removeSelected,
+          },
+        ]"
+      />
+    </template>
     <template #search>
       <a-form layout="inline" @submit.prevent="reloadFromFirstPage">
         <a-form-item v-if="!isPlatformTenant" :label="$t('gallery.source')">
@@ -169,14 +221,11 @@ useFieldAccess('system:gallery');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="reloadFromFirstPage">
-            {{ $t('system.texts.search2') }}
-          </a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template v-if="!isBuiltInView" #actions>
+    <template v-if="!isBuiltInView" #extra>
       <a-button v-access:code="'system:gallery:add'" type="primary" @click="handleUpload">
         {{ $t('gallery.upload') }}
       </a-button>
@@ -189,16 +238,23 @@ useFieldAccess('system:gallery');
       type="info"
     />
     <a-spin :spinning="loading">
-      <div v-if="items.length > 0" class="gallery-grid">
+      <a-checkbox-group
+        v-if="items.length > 0"
+        :value="selectedRowKeys"
+        @change="selectImages"
+        :disabled="!!loadingAction || loading"
+        class="gallery-grid"
+      >
         <GalleryImageCard
           v-for="item in items"
           :key="item.id"
+          :selectable="canSelect && item.editable"
           :item="item"
           @delete="handleDelete"
           @edit="handleEdit"
           @preview="handlePreview"
         />
-      </div>
+      </a-checkbox-group>
       <a-empty v-else class="py-10" :description="$t('gallery.empty')" />
     </a-spin>
     <div v-if="pagination.total > 0" class="mt-4 flex justify-end">

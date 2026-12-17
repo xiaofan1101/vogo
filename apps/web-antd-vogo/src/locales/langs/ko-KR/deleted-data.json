@@ -5,7 +5,6 @@
   "deletedAt": "삭제 시간",
   "actions": "작업",
   "search": "업무 이름 또는 코드 검색",
-  "refresh": "새로 고침",
   "restore": "복원",
   "purge": "영구 삭제",
   "restoreSelected": "선택 항목 복원",

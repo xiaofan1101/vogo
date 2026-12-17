@@ -81,7 +81,7 @@ func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListI
 		return model
 	}
 
-	total, err := buildModel().Count()
+	total, _, err := pgmodel.ListTotal(ctx, buildModel())
 	if err != nil {
 		return nil, err
 	}

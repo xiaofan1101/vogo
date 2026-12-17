@@ -7,7 +7,8 @@ import { message } from 'ant-design-vue';
 
 import { getFlowDefinitionApi, getFlowDefinitionsApi, startFlowApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
-import { $t } from '#/locales';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListQuery } from '#/composables/use-list-query';
 
 import FlowForm from './components/flow-form.vue';
 import Detail from './components/instance-detail.vue';
@@ -30,7 +31,7 @@ async function load() {
   try {
     const d = await getFlowDefinitionsApi({
       view: 'start',
-      ...filters,
+      ...applied.value,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -40,10 +41,11 @@ async function load() {
     loading.value = false;
   }
 }
-function search() {
-  pagination.current = 1;
-  void load();
-}
+const { applied, refresh, search } = useListQuery({
+  filters: () => filters,
+  load,
+  pagination,
+});
 function reset() {
   filters.keyword = '';
   filters.category = '';
@@ -101,13 +103,9 @@ onMounted(load);
           <a-input v-model:value="filters.category" :placeholder="t('category')" allow-clear />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
-    </template>
-    <template #actions>
-      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
     </template>
     <a-spin :spinning="loading">
       <a-empty v-if="items.length === 0" :description="t('noLaunchable')" />

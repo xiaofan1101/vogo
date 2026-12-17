@@ -52,5 +52,11 @@
   "export.type_required": "يرجى اختيار نوع التصدير",
   "export.type_too_long": "لا يمكن أن يتجاوز نوع التصدير 64 حرفًا",
   "export.type_unsupported": "نوع التصدير غير مدعوم",
-  "export.view_all_forbidden": "لا تملك صلاحية عرض جميع مهام التصدير"
+  "export.view_all_forbidden": "لا تملك صلاحية عرض جميع مهام التصدير",
+  "export.confirm_required": "أكد التصدير الكبير أولًا",
+  "export.empty": "لا توجد بيانات قابلة للتصدير في القائمة الحالية",
+  "export.type_name_payment": "حركات الدفع",
+  "export.type_name_refund": "المبالغ المستردة",
+  "export.type_name_dict_type": "نوع القاموس",
+  "export.type_name_dict_data": "القواميس"
 }

@@ -52,5 +52,11 @@
   "export.type_required": "Vui lòng chọn loại xuất.",
   "export.type_too_long": "Loại xuất không được vượt quá 64 ký tự.",
   "export.type_unsupported": "Loại xuất không được hỗ trợ.",
-  "export.view_all_forbidden": "Bạn không có quyền xem tất cả tác vụ xuất."
+  "export.view_all_forbidden": "Bạn không có quyền xem tất cả tác vụ xuất.",
+  "export.confirm_required": "Xác nhận xuất số lượng lớn trước",
+  "export.empty": "Danh sách hiện tại không có dữ liệu để xuất",
+  "export.type_name_payment": "Giao dịch thanh toán",
+  "export.type_name_refund": "Hoàn tiền",
+  "export.type_name_dict_type": "Loại từ điển",
+  "export.type_name_dict_data": "Từ điển"
 }

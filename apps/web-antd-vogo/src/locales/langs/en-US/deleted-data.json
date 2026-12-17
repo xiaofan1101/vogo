@@ -5,7 +5,6 @@
   "deletedAt": "Deleted at",
   "actions": "Actions",
   "search": "Search by business name or code",
-  "refresh": "Refresh",
   "restore": "Restore",
   "purge": "Permanently delete",
   "restoreSelected": "Restore selected",

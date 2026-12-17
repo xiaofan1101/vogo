@@ -1,5 +1,3 @@
-import type { Slots } from 'vue';
-
 import { createApp, defineComponent, h, nextTick } from 'vue';
 
 import Antd from 'ant-design-vue';
@@ -36,15 +34,11 @@ vi.mock('#/api/member/member', () => ({
 vi.mock('#/api/system/dict-data', () => ({
   getDictOptionsApi: vi.fn(async () => ({ items: {} })),
 }));
-vi.mock('#/api/system/operations', () => ({ createExportTaskApi: api.createExport }));
-vi.mock('#/components/business-data-view.vue', () => ({
-  default: {
-    emits: ['change', 'restored'],
-    setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
-    },
-  },
+vi.mock('#/api/system/operations', () => ({
+  previewExportTaskApi: vi.fn().mockResolvedValue({ total: 5, confirmRequired: false }),
+  createExportTaskApi: api.createExport,
 }));
+vi.mock('#/api/system/deleted-data', () => ({}));
 vi.mock('#/components/list-more-filters.vue', () => ({ default: { render: () => null } }));
 // 会员编辑、积分、余额等弹窗另有测试，这里只需要页面能调用它们的 open。
 const dialog = vi.hoisted(() => async () => {
@@ -153,12 +147,23 @@ describe('member CSV import and async export', () => {
     keyword.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
 
-    buttonOf(host, 'operations.common.exportAll').click();
+    buttonOf(host, 'common.search').click();
+    await flush();
+    buttonOf(host, 'operations.common.export').click();
     await flush();
 
+    await vi.waitFor(() => {
+      const filtered = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].find(
+        (x) => x.textContent?.includes('operations.common.exportFiltered'),
+      );
+      expect(filtered).toBeDefined();
+      filtered!.click();
+    });
+    await vi.waitFor(() => expect(api.createExport).toHaveBeenCalled());
     expect(api.createExport).toHaveBeenCalledWith(
       'member',
       expect.objectContaining({ keyword: 'alice' }),
+      false,
     );
     expect(api.push).toHaveBeenCalledWith('/system/export-task');
   });

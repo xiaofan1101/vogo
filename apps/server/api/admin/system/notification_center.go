@@ -85,7 +85,8 @@ type NotificationDeliveriesRes struct {
 }
 type NotificationRetryReq struct {
 	g.Meta `path:"/deliveries/retry" method:"post" tags:"通知中心" summary:"重试明确失败的通知投递"`
-	Id     int64 `json:"id" v:"required|min:1#notification.delivery_id_required|notification.delivery_id_invalid"`
+
+	Ids []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
 }
 type NotificationRetryRes struct{}
 type NotificationTemplatesReq struct {
@@ -173,3 +174,10 @@ type NotificationChannelOption struct {
 type NotificationChannelOptionsRes struct {
 	Items []NotificationChannelOption `json:"items"`
 }
+
+type NotificationTemplateStatusReq struct {
+	g.Meta `path:"/templates/status" method:"post" tags:"通知中心" summary:"批量启停消息模板"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
+	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
+}
+type NotificationTemplateStatusRes struct{}

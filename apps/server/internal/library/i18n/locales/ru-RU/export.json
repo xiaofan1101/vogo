@@ -52,5 +52,11 @@
   "export.type_required": "Выберите тип экспорта.",
   "export.type_too_long": "Тип экспорта не может быть длиннее 64 символов.",
   "export.type_unsupported": "Этот тип экспорта не поддерживается.",
-  "export.view_all_forbidden": "У вас нет разрешения на просмотр всех задач экспорта."
+  "export.view_all_forbidden": "У вас нет разрешения на просмотр всех задач экспорта.",
+  "export.confirm_required": "Сначала подтвердите массовый экспорт",
+  "export.empty": "В текущем списке нет данных для экспорта",
+  "export.type_name_payment": "Платежи",
+  "export.type_name_refund": "Возвраты",
+  "export.type_name_dict_type": "Тип справочника",
+  "export.type_name_dict_data": "Справочники"
 }

@@ -108,8 +108,8 @@ export async function saveLogForwardApi(data: LogForwardApi.SaveParams) {
 }
 
 /** 启用或停用外发目标 */
-export async function setLogForwardStatusApi(id: string, enabled: boolean) {
-  return requestClient.post('/admin/log-forward/status', { enabled, id });
+export async function setLogForwardStatusApi(ids: string[], enabled: boolean) {
+  return requestClient.post('/admin/log-forward/status', { enabled, ids });
 }
 
 /** 删除外发目标 */

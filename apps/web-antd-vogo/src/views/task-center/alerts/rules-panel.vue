@@ -11,7 +11,9 @@ import {
   saveAlertRuleApi,
   setAlertRuleStatusApi,
 } from '#/api/job-center';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
@@ -150,6 +152,11 @@ function tableChange(page: { current: number; pageSize: number }) {
   loadData();
 }
 
+function refresh() {
+  clearBatchSelection();
+  return loadData();
+}
+
 onMounted(loadData);
 
 function edit(record?: JobCenterApi.AlertRule) {
@@ -223,7 +230,7 @@ useFieldAccess('job-center:alert');
       type="info"
     />
     <ListPageToolbar class="mb-4">
-      <template #actions>
+      <template #batch>
         <TableBatchActions
           allow-delete
           allow-status
@@ -236,12 +243,12 @@ useFieldAccess('job-center:alert');
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
         />
-        <a-button :loading="loading" @click="loadData">
-          {{ $t('common.refresh') }}
-        </a-button>
-        <a-button v-access:code="'job-center:alert:manage'" type="primary" @click="edit()">
+      </template>
+      <template #actions>
+        <ListRefreshButton :loading="loading" @click="refresh" />
+        <ListCreateButton v-access:code="'job-center:alert:manage'" @click="edit()">
           {{ $t('task-center.alertRules.add') }}
-        </a-button>
+        </ListCreateButton>
       </template>
     </ListPageToolbar>
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />

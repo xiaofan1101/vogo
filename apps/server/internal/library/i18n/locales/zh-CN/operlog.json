@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "内置脚本",
   "operlog.actions.restore-profile": "从备份恢复资料",
   "operlog.targets.tenant_member": "会员",
-  "operlog.actions.restore-finished": "恢复备份完成"
+  "operlog.actions.restore-finished": "恢复备份完成",
+  "operlog.actions.batch-close": "批量关闭订单",
+  "operlog.actions.batch-review": "批量提交审核",
+  "operlog.actions.batch-status": "批量启停租户",
+  "operlog.actions.archive": "归档",
+  "operlog.actions.maintenance": "设为维护 / 解除维护",
+  "operlog.actions.platform-maintenance": "平台整体维护"
 }

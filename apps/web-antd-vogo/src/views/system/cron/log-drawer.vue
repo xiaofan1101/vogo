@@ -3,6 +3,7 @@ import type { CronApi } from '#/api/system/cron';
 
 import { computed, reactive, ref, watch } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
@@ -15,7 +16,14 @@ import {
   retryCronLogApi,
 } from '#/api/system/cron';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { provideTableExport } from '#/components/resizable-table/table-export';
+import TableExportButton from '#/components/resizable-table/table-export-button.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { withNote } from '#/utils/list-text';
@@ -23,11 +31,12 @@ import { withNote } from '#/utils/list-text';
 import { CRON_EXECUTION_STATUS_VALUES, cronExecutionStatus, cronHandlerLabel } from './cron-status';
 
 defineOptions({ name: 'CronLogDrawer' });
-
 const props = defineProps<{
   task?: CronApi.Item;
 }>();
-
+const { listExport, setListExport } = useListExport();
+const tableExport = provideTableExport();
+const { hasAccessByCodes } = useAccess();
 const open = defineModel<boolean>('open', { default: false });
 const loading = ref(false);
 const dataSource = ref<CronApi.LogItem[]>([]);
@@ -42,11 +51,11 @@ const searchForm = reactive({
 });
 const confirmOpen = ref(false);
 const confirming = ref(false);
-const confirmTarget = ref<CronApi.LogItem>();
+const confirmIds = ref<string[]>([]);
 const confirmForm = reactive({ remark: '', result: 'failed' as CronApi.ConfirmParams['result'] });
 
-function openConfirm(record: CronApi.LogItem) {
-  confirmTarget.value = record;
+function openConfirm(ids: string[]) {
+  confirmIds.value = [...ids];
   confirmForm.result = 'failed';
   confirmForm.remark = '';
   confirmOpen.value = true;
@@ -54,7 +63,7 @@ function openConfirm(record: CronApi.LogItem) {
 
 // 结果未知的执行由人工核对后标记：确认失败的可以再重试，确认成功的不再重试。
 async function submitConfirm() {
-  if (!confirmTarget.value) return;
+  if (confirmIds.value.length === 0 || confirming.value) return;
   if (!confirmForm.remark.trim()) {
     message.warning($t('system.texts.enterConfirmRemark'));
     return;
@@ -62,13 +71,13 @@ async function submitConfirm() {
   confirming.value = true;
   try {
     await confirmCronLogApi({
-      id: confirmTarget.value.id,
+      ids: confirmIds.value,
       remark: confirmForm.remark.trim(),
       result: confirmForm.result,
     });
     message.success($t('system.texts.operationSuccessful'));
     confirmOpen.value = false;
-    await loadData();
+    await refresh();
   } finally {
     confirming.value = false;
   }
@@ -99,7 +108,13 @@ const columns = computed(() => [
   ...(props.task
     ? []
     : [
-        { dataIndex: 'taskName', ellipsis: true, title: $t('system.texts.taskName'), width: 180 },
+        {
+          fixed: 'left' as const,
+          dataIndex: 'taskName',
+          ellipsis: true,
+          title: $t('system.texts.taskName'),
+          width: 180,
+        },
         {
           dataIndex: 'invokeTarget',
           ellipsis: true,
@@ -108,7 +123,12 @@ const columns = computed(() => [
         },
       ]),
   { dataIndex: 'error', title: $t('system.texts.errorMessage'), ellipsis: true, width: 320 },
-  { dataIndex: 'duration', title: $t('system.texts.durationMs'), width: 110 },
+  {
+    align: 'right' as const,
+    dataIndex: 'duration',
+    title: $t('system.texts.durationMs'),
+    width: 110,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'startedAt',
@@ -126,28 +146,39 @@ const columns = computed(() => [
 ]);
 
 // 快速切换任务时，较早的请求可能后返回；只采用最后一次请求的结果。
-let loadSequence = 0;
+const canBatch = computed(() => hasAccessByCodes(['system:cron:log-retry']));
+const {
+  clearSelection: clearBatchSelection,
+  loadingAction: batchLoading,
+  selectedIds: batchIds,
+  rowSelection: batchSelection,
+} = useTableBatchSelection<CronApi.LogItem>({
+  onSuccess: () => loadData(),
+  getCheckboxProps: (row) => ({ disabled: row.status !== 5 }),
+});
 async function loadData() {
-  const current = ++loadSequence;
+  listExport.value = undefined;
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const listParams = {
-      invokeTarget: props.task ? undefined : searchForm.invokeTarget,
+      invokeTarget: props.task ? undefined : applied.value.invokeTarget,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
+      status: applied.value.status,
       taskId: props.task?.id,
-      taskName: props.task ? undefined : searchForm.taskName.trim() || undefined,
+      taskName: props.task ? undefined : applied.value.taskName.trim() || undefined,
     };
     const data = await getCronLogApi(listParams);
-    if (current !== loadSequence) return;
+    if (!isCurrent()) return;
+    setListExport('cron_log', listParams, data, ['taskId']);
     dataSource.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getCronLogApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (current === loadSequence) loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -157,10 +188,24 @@ function handleTableChange(page: any) {
   loadData();
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
+function handleReset() {
+  searchForm.status = undefined;
+  searchForm.taskName = '';
+  searchForm.invokeTarget = undefined;
+  handleSearch();
 }
+
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  clearSelection: clearBatchSelection,
+  filters: () => searchForm,
+  load: loadData,
+  pagination,
+});
 
 async function showDetail(record: CronApi.LogItem) {
   const result = await getCronLogDetailApi(record.id);
@@ -175,7 +220,7 @@ function retry(record: CronApi.LogItem) {
     async onOk() {
       await retryCronLogApi(record.id);
       message.success($t('system.texts.taskRetryCompleted'));
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -186,13 +231,10 @@ watch(
     if (!isOpen) {
       return;
     }
-    pagination.current = 1;
-    searchForm.status = undefined;
-    searchForm.taskName = '';
-    searchForm.invokeTarget = undefined;
+
     detailOpen.value = false;
     if (!props.task && handlerOptions.value.length === 0) void loadHandlers();
-    loadData();
+    handleReset();
   },
   { flush: 'post' },
 );
@@ -210,15 +252,27 @@ watch(
     width="min(1000px, 96vw)"
   >
     <ListPageToolbar class="mb-4">
+      <template v-if="canBatch" #batch
+        ><TableBatchActions
+          :busy="loading"
+          :selected-count="batchIds.length"
+          :loading-action="batchLoading"
+          @clear="clearBatchSelection"
+          ><a-button
+            :disabled="!batchIds.length || loading || confirming"
+            @click="openConfirm(batchIds)"
+            >{{ $t('system.texts.confirmResult') }}</a-button
+          ></TableBatchActions
+        ></template
+      >
       <template #search>
-        <a-space wrap>
+        <a-form layout="inline" @submit.prevent="handleSearch">
           <template v-if="!task">
             <a-input
               v-model:value="searchForm.taskName"
               allow-clear
               :placeholder="$t('system.texts.taskName')"
               style="width: 160px"
-              @press-enter="handleSearch"
             />
             <a-select
               v-model:value="searchForm.invokeTarget"
@@ -242,17 +296,18 @@ watch(
               {{ item.label }}
             </a-select-option>
           </a-select>
-          <a-button type="primary" @click="handleSearch">
-            {{ $t('system.texts.search2') }}
-          </a-button>
-        </a-space>
+          <a-form-item>
+            <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
+          </a-form-item>
+        </a-form>
       </template>
       <template #actions>
-        <a-button @click="loadData">{{ $t('system.texts.refresh') }}</a-button>
+        <TableExportButton v-if="listExport" :list-export="listExport" :registry="tableExport" />
       </template>
     </ListPageToolbar>
 
     <a-table
+      :row-selection="canBatch ? batchSelection : undefined"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"
@@ -293,7 +348,7 @@ watch(
             v-access:code="'system:cron:log-retry'"
             size="small"
             type="link"
-            @click="openConfirm(record as CronApi.LogItem)"
+            @click="openConfirm([record.id])"
           >
             {{ $t('system.texts.confirmResult') }}
           </a-button>
@@ -357,6 +412,9 @@ watch(
       <a-alert class="mb-4" :message="$t('system.texts.cronConfirmHint')" show-icon type="info" />
       <a-form layout="vertical">
         <a-form-item :label="$t('system.texts.checkedResult')">
+          <div v-if="confirmIds.length > 1">
+            {{ $t('operations.common.selectedCount', { count: confirmIds.length }) }}
+          </div>
           <a-radio-group v-model:value="confirmForm.result">
             <a-radio value="failed">{{ $t('system.texts.failed') }}</a-radio>
             <a-radio value="succeeded">{{ $t('system.texts.succeeded') }}</a-radio>

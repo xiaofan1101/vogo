@@ -417,3 +417,7 @@ func cleanupNotificationDeliveriesTx(ctx context.Context, tx gdb.TX, tenant stri
 	_, err = dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant}).WhereIn("id", ids).WhereIn("status", []string{"sent", "failed", "unknown", "cancelled"}).Delete()
 	return err
 }
+
+func (s *sNotificationCenter) BatchRetry(ctx context.Context, ids []int64) error {
+	return tenancy.Service().Batch(ctx, ids, s.Retry)
+}

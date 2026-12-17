@@ -14,11 +14,15 @@ import {
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -26,6 +30,7 @@ import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberLevel' });
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('memberLevel', extraFilterFields.value),
@@ -56,12 +61,28 @@ const form = reactive<MemberApi.LevelEditParams>({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('member.level.name'), width: 200 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('member.level.name'),
+    width: 200,
+  },
   { dataIndex: 'code', ellipsis: true, title: $t('member.level.code'), width: 140 },
-  { dataIndex: 'pointsMin', title: $t('member.level.minPoints'), width: 120 },
-  { dataIndex: 'discount', title: $t('member.level.discount'), width: 100 },
+  {
+    align: 'right' as const,
+    dataIndex: 'pointsMin',
+    title: $t('member.level.minPoints'),
+    width: 120,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'discount',
+    title: $t('member.level.discount'),
+    width: 100,
+  },
   { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('member.common.sort'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('member.common.sort'), width: 80 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 150 },
 ]);
@@ -79,18 +100,23 @@ const {
 });
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const data = await getMemberLevelListApi({
-      ...searchForm,
-      ...buildListFilterParams(extraFilters),
+    const listParams = {
+      ...applied.value.searchForm,
+      ...buildListFilterParams(applied.value.extraFilters),
       page: pagination.current,
       pageSize: pagination.pageSize,
-    });
+    };
+    const data = await getMemberLevelListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('member_level', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -163,11 +189,17 @@ function handleDataViewChange() {
   void loadData();
 }
 const initialListSearch = { ...searchForm };
-function handleListSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleListSearch,
+} = useListQuery({
+  filters: () => ({ searchForm, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(searchForm, initialListSearch);
@@ -179,6 +211,7 @@ useFieldAccess('member:level');
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('member.level.title')"
     resource="member:level"
     @restored="loadData"
@@ -206,14 +239,14 @@ useFieldAccess('member:level');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button
-          ><a-button class="ms-2" @click="handleListReset">
-            {{ $t('listFilter.reset') }}
-          </a-button>
+          <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <ListCreateButton @click="handleAdd">{{ $t('member.level.add') }}</ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         allow-status
@@ -226,7 +259,6 @@ useFieldAccess('member:level');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-button type="primary" @click="handleAdd">{{ $t('member.level.add') }}</a-button>
     </template>
     <a-table
       :scroll="{ x: 'max-content' }"

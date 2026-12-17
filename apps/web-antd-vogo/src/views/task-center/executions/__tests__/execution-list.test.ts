@@ -130,7 +130,7 @@ describe('task execution list', () => {
     await flush();
 
     [...document.querySelectorAll<HTMLButtonElement>('main button')]
-      .find((button) => button.textContent?.trim() === 'task-center.common.search')!
+      .find((button) => button.textContent?.trim() === 'common.search')!
       .click();
     await flush();
 

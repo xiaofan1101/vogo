@@ -5,7 +5,7 @@ import { message } from 'ant-design-vue';
 import { $t } from '#/locales';
 
 type TableRowKey = number | string;
-export type TableBatchAction = 'delete' | 'disable' | 'enable';
+export type TableBatchAction = 'custom' | 'delete' | 'disable' | 'enable';
 
 interface TableBatchSelectionOptions<RecordType> {
   deleteRequest?: (ids: string[]) => Promise<unknown>;
@@ -22,8 +22,11 @@ export function useTableBatchSelection<RecordType = Record<string, unknown>>(
   const loadingAction = ref<'' | TableBatchAction>('');
 
   const rowSelection = computed(() => ({
+    // 保留跨页记录和行键，供批量确认、状态校验使用。查询范围变更由 useListQuery 清空。
+    preserveSelectedRowKeys: true,
     getCheckboxProps: options.getCheckboxProps,
     onChange: (keys: TableRowKey[], rows: RecordType[]) => {
+      if (loadingAction.value) return;
       selectedRowKeys.value = [...keys];
       selectedRows.value = [...rows];
     },
@@ -57,6 +60,13 @@ export function useTableBatchSelection<RecordType = Record<string, unknown>>(
     message.success($t('operations.common.operationSuccess'));
   }
 
+  function handleBatchAction(request: (ids: string[]) => Promise<unknown>) {
+    return runBatchAction('custom', async (ids) => {
+      await request(ids);
+      await completeBatchAction();
+    });
+  }
+
   async function handleBatchDelete() {
     const request = options.deleteRequest;
     if (!request) return;
@@ -77,6 +87,7 @@ export function useTableBatchSelection<RecordType = Record<string, unknown>>(
 
   return {
     clearSelection,
+    handleBatchAction,
     handleBatchDelete,
     handleBatchStatus,
     loadingAction,

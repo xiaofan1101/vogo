@@ -14,9 +14,14 @@ import {
 } from '#/api/tenant/package';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowMore from '#/components/table-row-more.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -24,7 +29,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import PackageEdit from './edit.vue';
 
 defineOptions({ name: 'TenantPackage' });
-
+const { listExport, setListExport } = useListExport();
 const loading = ref(false);
 const dataSource = ref<TenantPackageApi.Item[]>([]);
 const editOpen = ref(false);
@@ -45,17 +50,43 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('tenant.package.name'), width: 220 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('tenant.package.name'),
+    width: 220,
+  },
   { dataIndex: 'code', ellipsis: true, title: $t('tenant.package.code'), width: 180 },
-  { dataIndex: 'maxUsers', title: $t('tenant.package.maxUsers'), width: 110 },
-  { dataIndex: 'maxStorage', title: $t('tenant.package.maxStorage'), width: 120 },
-  { dataIndex: 'monthlyPriceCents', title: $t('tenant.package.monthlyPrice'), width: 110 },
+  {
+    dataIndex: 'maxUsers',
+    align: 'right' as const,
+    title: $t('tenant.package.maxUsers'),
+    width: 110,
+  },
+  {
+    dataIndex: 'maxStorage',
+    align: 'right' as const,
+    title: $t('tenant.package.maxStorage'),
+    width: 120,
+  },
+  {
+    dataIndex: 'monthlyPriceCents',
+    align: 'right' as const,
+    title: $t('tenant.package.monthlyPrice'),
+    width: 110,
+  },
   { dataIndex: 'allowCustomBrand', title: $t('tenant.package.customBrand'), width: 120 },
-  { dataIndex: 'tenantCount', title: $t('tenant.package.tenantCount'), width: 110 },
+  {
+    dataIndex: 'tenantCount',
+    align: 'right' as const,
+    title: $t('tenant.package.tenantCount'),
+    width: 110,
+  },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('tenant.common.sort'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('tenant.common.sort'), width: 80 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 230 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 150 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -78,19 +109,24 @@ function formatStorage(mb: number): string {
 }
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const data = await getTenantPackageListApi({
-      name: searchForm.name || undefined,
-      code: searchForm.code || undefined,
+    const listParams = {
+      name: applied.value.name || undefined,
+      code: applied.value.code || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
-    });
+      status: applied.value.status,
+    };
+    const data = await getTenantPackageListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('tenant_package', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -100,17 +136,23 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => searchForm,
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function handleReset() {
   searchForm.name = '';
   searchForm.code = '';
   searchForm.status = undefined;
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
 function handleAdd() {
@@ -178,17 +220,35 @@ function handleDataViewChange() {
 }
 
 useFieldAccess('tenant:package');
+function moreActions(record: TenantPackageApi.Item) {
+  return [
+    {
+      key: 'sync-preview',
+      access: 'tenant:package:sync-preview',
+      label: $t('tenant.package.sync'),
+      run: () => handleSyncPreview(record),
+    },
+    {
+      key: 'delete',
+      access: 'tenant:package:delete',
+      label: $t('tenant.common.delete'),
+      run: () => handleDelete(record),
+      danger: true,
+    },
+  ];
+}
 </script>
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('tenant.package.title')"
     resource="tenant:package"
     @restored="loadData"
     @change="handleDataViewChange"
   >
     <template #search>
-      <a-form layout="inline">
+      <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('tenant.package.name')" data-field="name" data-field-query>
           <a-input
             v-model:value="searchForm.name"
@@ -214,14 +274,16 @@ useFieldAccess('tenant:package');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">
-            {{ $t('tenant.common.search') }}
-          </a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <ListCreateButton v-access:code="'tenant:package:edit'" @click="handleAdd">
+        {{ $t('tenant.package.new') }}
+      </ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         allow-status
@@ -234,9 +296,6 @@ useFieldAccess('tenant:package');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-button v-access:code="'tenant:package:edit'" type="primary" @click="handleAdd">
-        {{ $t('tenant.package.new') }}
-      </a-button>
     </template>
     <a-table
       :scroll="{ x: 'max-content' }"
@@ -292,23 +351,7 @@ useFieldAccess('tenant:package');
           >
             {{ $t('tenant.common.edit') }}
           </a-button>
-          <a-button
-            v-access:code="'tenant:package:sync-preview'"
-            size="small"
-            type="link"
-            @click="handleSyncPreview(record)"
-          >
-            {{ $t('tenant.package.sync') }}
-          </a-button>
-          <a-button
-            v-access:code="'tenant:package:delete'"
-            danger
-            size="small"
-            type="link"
-            @click="handleDelete(record)"
-          >
-            {{ $t('tenant.common.delete') }}
-          </a-button>
+          <TableRowMore :items="moreActions(record as TenantPackageApi.Item)" />
         </template>
       </template>
     </a-table>

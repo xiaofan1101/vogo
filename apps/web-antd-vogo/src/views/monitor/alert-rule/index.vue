@@ -15,9 +15,12 @@ import {
 } from '#/api/monitor/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -59,7 +62,7 @@ const form = reactive({
 const testForm = reactive({ channel: 'email', receiver: '' });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('operations.alert.name'), width: 220 },
+  { fixed: 'left' as const, dataIndex: 'name', title: $t('operations.alert.name'), width: 220 },
   { dataIndex: 'metric', title: $t('operations.alert.metric'), width: 200 },
   { key: 'condition', title: $t('operations.alert.condition'), width: 180 },
   { dataIndex: 'channels', title: $t('operations.alert.channels'), width: 160 },
@@ -71,9 +74,9 @@ const columns = computed(() => [
     width: 180,
   },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
-  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('operations.common.sort'), width: 80 },
   ...createAuditColumns(),
-  { key: 'action', title: $t('operations.common.actions'), width: 300 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 300 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -111,11 +114,11 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getAlertRuleListApi({
-      metric: search.metric,
-      name: search.name || undefined,
+      metric: applied.value.metric,
+      name: applied.value.name || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: search.status,
+      status: applied.value.status,
     });
     rows.value = data.items;
     pagination.total = data.total;
@@ -208,10 +211,16 @@ async function testChannel() {
   testOpen.value = false;
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => search,
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function handleReset() {
   search.metric = undefined;
@@ -270,12 +279,21 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <div v-access:code="'monitor:alert-rule:list'" class="flex flex-wrap items-center gap-2">
+        <a-button v-access:code="'monitor:alert-rule:manage'" @click="testOpen = true">
+          {{ $t('operations.alert.testChannel') }}
+        </a-button>
+        <ListCreateButton v-access:code="'monitor:alert-rule:manage'" @click="addRule">
+          {{ $t('operations.common.add') }}
+        </ListCreateButton>
+      </div></template
+    >
+    <template #batch>
       <div v-access:code="'monitor:alert-rule:list'" class="flex flex-wrap items-center gap-2">
         <TableBatchActions
           allow-delete
@@ -288,15 +306,8 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
           @delete="handleBatchDelete"
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
-        />
-        <a-button v-access:code="'monitor:alert-rule:manage'" @click="testOpen = true">
-          {{ $t('operations.alert.testChannel') }}
-        </a-button>
-        <a-button v-access:code="'monitor:alert-rule:manage'" type="primary" @click="addRule">
-          {{ $t('operations.common.add') }}
-        </a-button>
-      </div>
-    </template>
+        /></div
+    ></template>
     <div v-access:code="'monitor:alert-rule:list'">
       <a-table
         :scroll="{ x: 'max-content' }"

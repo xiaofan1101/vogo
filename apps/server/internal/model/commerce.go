@@ -50,6 +50,12 @@ type CommerceOrderCloseInput struct {
 	OrderId string
 }
 
+type CommerceOrderBatchCloseItem struct {
+	OrderId string
+	Status  int
+	Reason  string
+}
+
 // CommerceOrderPayInput 后台确认收款参数：VoucherNo 是收款凭证号，Remark 是可选备注。
 type CommerceOrderPayInput struct {
 	OrderId   string

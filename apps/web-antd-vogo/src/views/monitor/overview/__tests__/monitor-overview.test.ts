@@ -350,7 +350,7 @@ describe('dashboard interactions', () => {
     }));
     button(root, labels.acknowledge)?.click();
     await flush();
-    expect(api.ack).toHaveBeenCalledExactlyOnceWith('alert-1');
+    expect(api.ack).toHaveBeenCalledExactlyOnceWith(['alert-1']);
     expect(root.querySelector('.monitor-alert-badge')?.textContent).toContain('1 项告警待关注');
     expect(button(root, labels.acknowledge)).toBeUndefined();
     expect(root.querySelector('.monitor-detail')?.textContent).toContain(labels.acknowledged);

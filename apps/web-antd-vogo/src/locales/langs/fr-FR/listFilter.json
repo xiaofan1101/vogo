@@ -23,7 +23,6 @@
   "keyword": "Mot-clé",
   "menuKeyword": "Nom, titre, chemin ou code d'autorisation du menu",
   "deptKeyword": "Nom du département, responsable, téléphone ou e-mail",
-  "reset": "Réinitialiser",
   "allUsers": "Tous les utilisateurs",
   "selectedUsers": "Utilisateurs spécifiques",
   "enabled": "Activé",

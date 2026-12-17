@@ -46,7 +46,7 @@ const Table = defineComponent({
               h('input', {
                 type: 'checkbox',
                 'aria-label': `select-${record.id}`,
-                onChange: () => props.rowSelection.onChange([record.id]),
+                onChange: () => props.rowSelection.onChange([record.id], [record]),
               }),
             slots.bodyCell?.({ column: { key: 'action' }, record }),
           ]),
@@ -87,6 +87,7 @@ function createView(overrides: Record<string, unknown> = {}, slotOverrides?: () 
   for (const [name, tag] of [
     ['a-select', 'select'],
     ['a-card', 'div'],
+    ['a-form', 'form'],
     ['a-space', 'span'],
     ['a-button', 'button'],
   ] as const) {
@@ -99,7 +100,7 @@ function createView(overrides: Record<string, unknown> = {}, slotOverrides?: () 
       }),
     );
   }
-  app.component('AInputSearch', {
+  app.component('AInput', {
     render() {
       return h('input');
     },

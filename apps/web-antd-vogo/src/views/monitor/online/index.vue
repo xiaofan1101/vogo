@@ -7,6 +7,7 @@ import { message, Modal } from 'ant-design-vue';
 
 import { getOnlineListApi, kickOnlineUserApi } from '#/api/monitor/online';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListRefreshButton from '#/components/list-refresh-button.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -62,7 +63,7 @@ onMounted(() => {
 <template>
   <BusinessDataView :title="$t('monitor.online.title')">
     <template #extra>
-      <a-button @click="loadData">{{ $t('common.refresh') }}</a-button>
+      <ListRefreshButton :loading="loading" @click="loadData" />
     </template>
     <a-table
       :scroll="{ x: 'max-content' }"

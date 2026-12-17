@@ -12,8 +12,6 @@
     "empty": "Veri yok",
     "loadFailed": "Yüklenemedi, lütfen daha sonra yeniden deneyin",
     "refresh": "Yenile",
-    "reset": "Sıfırla",
-    "search": "Ara",
     "status": "Durum",
     "total": "Toplam {total} kayıt"
   },

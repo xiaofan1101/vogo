@@ -12,6 +12,9 @@ import {
   retryQueueItemsApi,
 } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { labelValue } from '#/utils/list-text';
@@ -32,6 +35,7 @@ const search = reactive({
 // 只有可以重试的失败项能勾选，批量重试整批生效或整批不动。
 const selectedIds = ref<string[]>([]);
 const rowSelection = computed(() => ({
+  preserveSelectedRowKeys: true,
   getCheckboxProps: (record: SystemOperationsApi.QueueItem) => ({
     disabled: !queueItemActions(record.queue, record.status, record).retry,
   }),
@@ -46,9 +50,14 @@ const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_DAY = 86_400;
 const columns = computed(() => [
-  { dataIndex: 'id', title: 'ID', width: 170 },
+  { fixed: 'left' as const, dataIndex: 'id', title: 'ID', width: 170 },
   { dataIndex: 'subject', title: $t('operations.queue.subject'), width: 260 },
-  { dataIndex: 'retryCount', title: $t('operations.common.retryCount'), width: 100 },
+  {
+    dataIndex: 'retryCount',
+    align: 'right' as const,
+    title: $t('operations.common.retryCount'),
+    width: 100,
+  },
   { dataIndex: 'error', title: $t('operations.common.error'), width: 300 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 110 },
   {
@@ -63,7 +72,7 @@ const columns = computed(() => [
     title: $t('operations.common.updatedAt'),
     width: 180,
   },
-  { key: 'action', title: $t('operations.common.actions'), width: 160 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 
 function queueName(queue: string) {
@@ -90,14 +99,22 @@ function selectQueue(queue: string) {
   search.queue = queue;
   search.status = undefined;
   search.keyword = '';
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ keyword: search.keyword, status: search.status }),
+  load: loadData,
+  pagination,
+  clearSelection: () => {
+    selectedIds.value = [];
+  },
+});
 
 // 重置只清状态和关键字，仍看当前队列。
 function handleReset() {
@@ -107,14 +124,18 @@ function handleReset() {
 }
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const result = await getQueueOverviewApi();
+    if (!isCurrent()) return;
     overview.value = result.items;
     // 首次打开或当前队列不在概览中时，选中第一个队列。
     if (!overview.value.some((item) => item.queue === search.queue)) {
+      selectedIds.value = [];
       search.queue = overview.value[0]?.queue ?? '';
       search.status = undefined;
+      applied.value = { ...applied.value, status: undefined };
     }
     if (!search.queue) {
       rows.value = [];
@@ -122,17 +143,17 @@ async function loadData() {
       return;
     }
     const listData = await getQueueListApi({
-      keyword: search.keyword.trim() || undefined,
+      keyword: applied.value.keyword.trim() || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
       queue: search.queue,
-      status: search.status,
+      status: applied.value.status,
     });
+    if (!isCurrent()) return;
     rows.value = listData.items;
     pagination.total = listData.total;
-    selectedIds.value = [];
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -142,20 +163,21 @@ function retry(record: SystemOperationsApi.QueueItem) {
     title: $t('operations.common.confirm'),
     onOk: async () => {
       await retryQueueItemsApi(record.queue, [record.id]);
-      await loadData();
+      await refresh();
     },
   });
 }
 
 function retrySelected() {
   const ids = [...selectedIds.value];
+  const queue = search.queue;
   if (ids.length === 0) return;
   Modal.confirm({
     content: $t('operations.queue.batchRetryConfirm', { count: ids.length }),
     title: $t('operations.common.confirm'),
     onOk: async () => {
-      await retryQueueItemsApi(search.queue, ids);
-      await loadData();
+      await retryQueueItemsApi(queue, ids);
+      await refresh();
     },
   });
 }
@@ -167,7 +189,7 @@ function cancel(record: SystemOperationsApi.QueueItem) {
     title: $t('operations.common.confirm'),
     onOk: async () => {
       await cancelQueueItemApi(record.queue, record.id);
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -254,23 +276,25 @@ onMounted(loadData);
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button v-access:code="'system:queue:list'" :loading="loading" @click="loadData">
-        {{ $t('common.refresh') }}
-      </a-button>
-      <a-button
+    <template #batch
+      ><TableBatchActions
         v-access:code="'system:queue:retry'"
-        :disabled="selectedIds.length === 0"
-        @click="retrySelected"
-      >
-        {{ $t('operations.queue.batchRetry') }}
-      </a-button>
-    </template>
+        :selected-count="selectedIds.length"
+        :busy="loading"
+        @clear="selectedIds = []"
+        ><a-button
+          v-access:code="'system:queue:retry'"
+          :disabled="selectedIds.length === 0"
+          @click="retrySelected"
+        >
+          {{ $t('operations.queue.batchRetry') }}
+        </a-button>
+      </TableBatchActions></template
+    >
     <div v-access:code="'system:queue:list'">
       <a-table
         :scroll="{ x: 'max-content' }"

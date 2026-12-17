@@ -3,6 +3,7 @@ import type { MonitorOperationsApi } from '#/api/monitor/operations';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { formatDateTime } from '@vben/utils';
 
 import {
@@ -12,8 +13,13 @@ import {
   resolveAlertIncidentApi,
 } from '#/api/monitor/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -25,7 +31,8 @@ import {
 } from './status';
 
 defineOptions({ name: 'MonitorAlertIncident' });
-
+const { listExport, setListExport } = useListExport();
+const { hasAccessByCodes } = useAccess();
 const loading = ref(false);
 const detailOpen = ref(false);
 const rows = ref<MonitorOperationsApi.AlertIncidentItem[]>([]);
@@ -42,11 +49,26 @@ const search = reactive({
   status: undefined as string | undefined,
 });
 const columns = computed(() => [
-  { dataIndex: 'ruleName', title: $t('operations.alert.rule'), width: 220 },
+  { fixed: 'left' as const, dataIndex: 'ruleName', title: $t('operations.alert.rule'), width: 220 },
   { dataIndex: 'metric', title: $t('operations.alert.metric'), width: 200 },
-  { dataIndex: 'currentValue', title: $t('operations.alert.currentValue'), width: 120 },
-  { dataIndex: 'thresholdValue', title: $t('operations.alert.threshold'), width: 120 },
-  { dataIndex: 'occurrenceCount', title: $t('operations.alert.occurrences'), width: 110 },
+  {
+    align: 'right' as const,
+    dataIndex: 'currentValue',
+    title: $t('operations.alert.currentValue'),
+    width: 120,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'thresholdValue',
+    title: $t('operations.alert.threshold'),
+    width: 120,
+  },
+  {
+    dataIndex: 'occurrenceCount',
+    align: 'right' as const,
+    title: $t('operations.alert.occurrences'),
+    width: 110,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'lastSeenAt',
@@ -54,12 +76,17 @@ const columns = computed(() => [
     width: 180,
   },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
-  { key: 'action', title: $t('operations.common.actions'), width: 240 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 240 },
 ]);
 const deliveryColumns = computed(() => [
   { dataIndex: 'channel', title: $t('operations.alert.channel'), width: 100 },
   { dataIndex: 'receiverMasked', title: $t('operations.alert.receiver'), width: 220 },
-  { dataIndex: 'retryCount', title: $t('operations.common.retryCount'), width: 100 },
+  {
+    dataIndex: 'retryCount',
+    align: 'right' as const,
+    title: $t('operations.common.retryCount'),
+    width: 100,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'sentAt',
@@ -70,22 +97,37 @@ const deliveryColumns = computed(() => [
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
 ]);
 
+const canBatch = computed(() => hasAccessByCodes(['monitor:alert:acknowledge']));
+const {
+  clearSelection: clearBatchSelection,
+  loadingAction: batchLoading,
+  selectedIds: batchIds,
+  rowSelection: batchSelection,
+  handleBatchAction,
+} = useTableBatchSelection<MonitorOperationsApi.AlertIncidentItem>({
+  onSuccess: () => loadData(),
+  getCheckboxProps: (row) => ({ disabled: row.status !== 'firing' }),
+});
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const listParams = {
-      ...search,
+      ...applied.value,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getAlertIncidentListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('alert_incident', listParams, data);
+
     rows.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getAlertIncidentListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -96,21 +138,28 @@ async function showDetail(record: MonitorOperationsApi.AlertIncidentItem) {
 }
 
 async function acknowledge(record: MonitorOperationsApi.AlertIncidentItem) {
-  await acknowledgeAlertIncidentApi(record.id);
-  await loadData();
+  await acknowledgeAlertIncidentApi([record.id]);
+  await refresh();
   if (detail.value?.id === record.id) await showDetail(record);
 }
 
 async function resolve(record: MonitorOperationsApi.AlertIncidentItem) {
   await resolveAlertIncidentApi(record.id);
-  await loadData();
+  await refresh();
   if (detail.value?.id === record.id) await showDetail(record);
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  clearSelection: clearBatchSelection,
+  filters: () => search,
+  load: loadData,
+  pagination,
+});
 
 function handleReset() {
   search.metric = undefined;
@@ -122,7 +171,7 @@ onMounted(loadData);
 
 function handleDataViewChange() {
   pagination.current = 1;
-  void loadData();
+  void refresh();
 }
 
 useFieldAccess('monitor:alert-incident');
@@ -130,11 +179,26 @@ useFieldAccess('monitor:alert-incident');
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('operations.alert.incidentTitle')"
     resource="monitor:alert-incident"
-    @restored="loadData"
+    @restored="refresh"
     @change="handleDataViewChange"
   >
+    <template v-if="canBatch" #batch
+      ><TableBatchActions
+        :busy="loading"
+        :selected-count="batchIds.length"
+        :loading-action="batchLoading"
+        @clear="clearBatchSelection"
+        :actions="[
+          {
+            key: 'acknowledge',
+            label: $t('operations.alert.acknowledge'),
+            run: () => handleBatchAction(acknowledgeAlertIncidentApi),
+          },
+        ]"
+    /></template>
     <template #search>
       <a-form v-access:code="'monitor:alert:list'" layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('operations.alert.metric')">
@@ -166,18 +230,13 @@ useFieldAccess('monitor:alert-incident');
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button v-access:code="'monitor:alert:list'" :loading="loading" @click="loadData">
-        {{ $t('common.refresh') }}
-      </a-button>
-    </template>
     <div v-access:code="'monitor:alert:list'">
       <a-table
+        :row-selection="canBatch ? batchSelection : undefined"
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"

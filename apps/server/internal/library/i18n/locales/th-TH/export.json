@@ -52,5 +52,11 @@
   "export.type_required": "กรุณาเลือกประเภทการส่งออก",
   "export.type_too_long": "ประเภทการส่งออกต้องไม่เกิน 64 อักขระ",
   "export.type_unsupported": "ไม่รองรับประเภทการส่งออกนี้",
-  "export.view_all_forbidden": "ไม่มีสิทธิ์ดูงานส่งออกทั้งหมด"
+  "export.view_all_forbidden": "ไม่มีสิทธิ์ดูงานส่งออกทั้งหมด",
+  "export.confirm_required": "โปรดยืนยันการส่งออกข้อมูลจำนวนมากก่อน",
+  "export.empty": "รายการปัจจุบันไม่มีข้อมูลที่ส่งออกได้",
+  "export.type_name_payment": "รายการชำระเงิน",
+  "export.type_name_refund": "การคืนเงิน",
+  "export.type_name_dict_type": "ประเภทพจนานุกรม",
+  "export.type_name_dict_data": "การจัดการพจนานุกรม"
 }

@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "Selezionare l'utente di cui reimpostare la password.",
   "tenant.restore_package_missing": "Il piano del tenant non esiste o è stato eliminato. Ripristinare prima il piano e poi il tenant.",
   "tenant.tenant_required": "Selezionare un tenant.",
-  "tenant.user_required": "Selezionare un utente."
+  "tenant.user_required": "Selezionare un utente.",
+  "tenant.batch_status_changed": "Stato o scadenza del tenant modificati. Aggiorna e riprova."
 }

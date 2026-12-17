@@ -12,8 +12,6 @@
     "empty": "Nessun dato",
     "loadFailed": "Caricamento non riuscito. Riprovare più tardi",
     "refresh": "Aggiorna",
-    "reset": "Reimposta",
-    "search": "Cerca",
     "status": "Stato",
     "total": "{total} elementi in totale"
   },

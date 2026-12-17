@@ -29,6 +29,9 @@ import {
 } from '#/api/notification-center/notice';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { setFilterDateRange } from '#/utils/list-filters';
@@ -62,26 +65,29 @@ async function loadData() {
   try {
     // 服务端按 RFC 3339 解析时间，上限不含。
     const times: { createdFrom?: string; createdTo?: string } = {};
-    setFilterDateRange(times, 'createdFrom', 'createdTo', range.value);
+    setFilterDateRange(times, 'createdFrom', 'createdTo', applied.value.range);
     const data = await getInboxApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
-      ...filter,
+      ...applied.value.filter,
       ...times,
     });
     if (serial !== requestSerial) return;
     items.value = data.items;
     pagination.total = data.total;
     unreadCount.value = data.unreadCount;
-    selected.value = [];
   } finally {
     if (serial === requestSerial) loading.value = false;
   }
 }
-function search() {
-  pagination.current = 1;
-  void loadData();
-}
+const { applied, refresh, search } = useListQuery({
+  filters: () => ({ filter, range: range.value }),
+  load: loadData,
+  pagination,
+  clearSelection: () => {
+    selected.value = [];
+  },
+});
 function reset() {
   filter.keyword = '';
   filter.sourceKind = undefined;
@@ -101,12 +107,19 @@ async function openDetail(id: string) {
 }
 async function refreshAfterChange() {
   notifyInboxChanged();
-  await loadData();
+  await refresh();
 }
+const marking = ref(false);
 async function markSelected() {
-  await markInboxReadBatchApi(selected.value);
-  message.success(t('markedRead'));
-  await refreshAfterChange();
+  if (marking.value || selected.value.length === 0) return;
+  marking.value = true;
+  try {
+    await markInboxReadBatchApi(selected.value);
+    message.success(t('markedRead'));
+    await refreshAfterChange();
+  } finally {
+    marking.value = false;
+  }
 }
 async function markAll() {
   await markAllInboxReadApi();
@@ -197,24 +210,30 @@ onBeforeUnmount(() => {
           </a-checkbox>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <span class="text-xs text-muted-foreground">
-        {{ $t('notification-center.selected', { count: selected.length }) }}
-      </span>
-      <a-button :disabled="selected.length === 0" @click="markSelected">
-        {{ t('markSelected') }}
-      </a-button>
+    <template #extra>
       <a-button :disabled="unreadCount === 0" @click="markAll">{{ t('markAll') }}</a-button>
       <a-button :disabled="pagination.total === 0" @click="clearAll">
         {{ $t('core.inbox.clear') }}
       </a-button>
-      <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
     </template>
+    <template #batch
+      ><TableBatchActions
+        :selected-count="selected.length"
+        :busy="loading || marking"
+        @clear="selected = []"
+        ><a-button
+          :loading="marking"
+          :disabled="loading || selected.length === 0"
+          @click="markSelected"
+        >
+          {{ t('markSelected') }}
+        </a-button></TableBatchActions
+      ></template
+    >
     <a-table
       size="middle"
       :columns="columns"
@@ -223,7 +242,11 @@ onBeforeUnmount(() => {
       :pagination="pagination"
       :scroll="{ x: 930 }"
       row-key="id"
-      :row-selection="{ selectedRowKeys: selected, onChange: (keys: any) => (selected = keys) }"
+      :row-selection="{
+        preserveSelectedRowKeys: true,
+        selectedRowKeys: selected,
+        onChange: (keys: any) => (selected = keys),
+      }"
       @change="
         (page: any) => {
           pagination.current = page.current;

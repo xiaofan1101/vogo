@@ -47,7 +47,7 @@ func (c *cLogForward) Save(ctx context.Context, req *v1.LogForwardSaveReq) (*v1.
 
 // Status 启用或停用日志外发目标
 func (c *cLogForward) Status(ctx context.Context, req *v1.LogForwardStatusReq) (*v1.LogForwardStatusRes, error) {
-	return &v1.LogForwardStatusRes{}, logforwardservice.Service().SetEnabled(ctx, req.Id, req.Enabled)
+	return &v1.LogForwardStatusRes{}, logforwardservice.Service().BatchSetEnabled(ctx, req.Ids, req.Enabled)
 }
 
 // Delete 删除日志外发目标

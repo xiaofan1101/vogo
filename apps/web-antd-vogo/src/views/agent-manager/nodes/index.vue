@@ -18,9 +18,11 @@ import {
   setAgentNodeStatusApi,
 } from '#/api/agent-manager';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -56,7 +58,13 @@ const connectionMap = computed(() => {
   return result;
 });
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('agent-manager.nodes.name'), width: 230 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('agent-manager.nodes.name'),
+    width: 230,
+  },
   {
     dataIndex: 'machineId',
     ellipsis: true,
@@ -132,11 +140,11 @@ async function loadData() {
       Promise<{ items: AgentManagerApi.AgentConnection[] }> | undefined,
     ] = [
       getAgentNodesApi({
-        environmentId: filters.environmentId,
-        keyword: filters.keyword || undefined,
+        environmentId: applied.value.environmentId,
+        keyword: applied.value.keyword || undefined,
         page: pagination.current,
         pageSize: pagination.pageSize,
-        status: filters.status,
+        status: applied.value.status,
       }),
       canViewConnections.value ? getAgentConnectionsApi() : undefined,
     ];
@@ -154,10 +162,12 @@ async function loadData() {
   }
 }
 
-function search() {
-  pagination.current = 1;
-  loadData();
-}
+const { applied, refresh, search } = useListQuery({
+  filters: () => filters,
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function reset() {
   filters.environmentId = undefined;
@@ -276,12 +286,11 @@ useFieldAccess('agent-manager:node');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #batch>
       <div v-access:code="'agent-manager:node:list'" class="flex flex-wrap items-center gap-2">
         <TableBatchActions
           allow-delete
@@ -301,12 +310,8 @@ useFieldAccess('agent-manager:node');
           @delete="handleBatchDelete"
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
-        />
-        <a-button :loading="loading" @click="loadData">
-          {{ $t('common.refresh') }}
-        </a-button>
-      </div>
-    </template>
+        /></div
+    ></template>
     <div v-access:code="'agent-manager:node:list'">
       <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 

@@ -11,11 +11,14 @@ import { message, Modal } from 'ant-design-vue';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -37,9 +40,9 @@ const loading = ref(false);
 const dataSource = ref<AdminRoleApi.Item[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = ref<AdminRoleApi.ListParams>({});
-// validFrom 的区间选择器的值是界面上看到的时间，查询时换算成接口的起止参数（见 loadData）。
+// validFrom 的区间选择器的值是界面上看到的时间，查询时换算成接口的起止参数（见 useListQuery）。
 const validFromRange = ref<[string, string]>();
-// birthday 的区间选择器的值是界面上看到的日期，查询时换算成接口的起止参数（见 loadData）。
+// birthday 的区间选择器的值是界面上看到的日期，查询时换算成接口的起止参数（见 useListQuery）。
 const birthdayRange = ref<[string, string]>();
 const levelDictOptions = useDictOptions(() => 'sys_common_status');
 const booleanOptions = computed(() => [
@@ -68,7 +71,12 @@ const editOpen = ref(false);
 const editRecordId = ref<null | string>(null);
 
 const columns = computed(() => [
-  { dataIndex: 'id', title: $t('gencheck.generated.admin_role.fields.id'), width: 150 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'id',
+    title: $t('gencheck.generated.admin_role.fields.id'),
+    width: 150,
+  },
   { dataIndex: 'name', title: $t('gencheck.generated.admin_role.fields.name'), width: 150 },
   { dataIndex: 'code', title: $t('gencheck.generated.admin_role.fields.code'), width: 150 },
   { dataIndex: 'status', title: $t('gencheck.generated.admin_role.fields.status'), width: 150 },
@@ -89,17 +97,32 @@ const {
   statusRequest: (ids, enabled) => setAdminRoleStatusApi(ids, enabled ? 1 : 2),
 });
 
-async function loadData() {
-  loading.value = true;
-  try {
+const {
+  applied,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  clearSelection: clearBatchSelection,
+  filters: () => {
     // 时间区间按界面时区转成 RFC 3339，日期区间是 YYYY-MM-DD；终点都不包含（时间加一秒、日期加一天）。
     const ranges: ListFilterValues = {};
     setFilterDateRange(ranges, 'validFromFrom', 'validFromTo', validFromRange.value);
     setFilterCalendarRange(ranges, 'birthdayFrom', 'birthdayTo', birthdayRange.value);
-    const res = await getAdminRoleListApi({
+    return {
       ...searchForm.value,
       ...ranges,
       ...buildListFilterParams(extraFilters),
+    };
+  },
+  load: loadData,
+  pagination,
+});
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const res = await getAdminRoleListApi({
+      ...applied.value,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -116,11 +139,9 @@ function handleTableChange(pag: { current?: number; pageSize?: number }) {
   loadData();
 }
 
-// 查询、重置和切换数据视图都回到第 1 页并清空勾选：勾选的行可能已不在新的结果里。
-function handleSearch() {
-  clearBatchSelection();
+function handleDataViewChange() {
   pagination.current = 1;
-  loadData();
+  void refresh();
 }
 
 function handleReset() {
@@ -175,7 +196,7 @@ useFieldAccess('gencheck:admin-role');
     :title="$t('gencheck.generated.admin_role.title')"
     resource="gencheck:admin-role"
     :fields="deletedFields"
-    @change="handleSearch"
+    @change="handleDataViewChange"
     @restored="loadData"
   >
     <template #search>
@@ -339,12 +360,16 @@ useFieldAccess('gencheck:admin-role');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('common.query') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <ListCreateButton v-access:code="'gencheck:admin-role:add'" @click="handleAdd">{{
+        $t('common.create')
+      }}</ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         allow-status
@@ -357,9 +382,6 @@ useFieldAccess('gencheck:admin-role');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-button v-access:code="'gencheck:admin-role:add'" type="primary" @click="handleAdd">
-        {{ $t('common.create') }}
-      </a-button>
     </template>
     <a-table
       :scroll="{ x: 'max-content' }"
@@ -391,18 +413,16 @@ useFieldAccess('gencheck:admin-role');
             type="link"
             size="small"
             @click="handleEdit(record)"
+            >{{ $t('common.edit') }}</a-button
           >
-            {{ $t('common.edit') }}
-          </a-button>
           <a-button
             v-access:code="'gencheck:admin-role:delete'"
             type="link"
             size="small"
             danger
             @click="handleDelete(record)"
+            >{{ $t('common.delete') }}</a-button
           >
-            {{ $t('common.delete') }}
-          </a-button>
         </template>
       </template>
     </a-table>

@@ -99,7 +99,7 @@ describe('attachment upload time filter', () => {
     dropdownButton('core.datePicker.today')!.click();
     await flush();
     [...host.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.trim() === 'system.texts.search2')!
+      .find((button) => button.textContent?.trim() === 'common.search')!
       .click();
     await flush();
 

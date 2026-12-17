@@ -198,6 +198,9 @@ func init() {
 		"POST /admin/platform/commerce/order/pay": func(c *caseCtx, req *request) {
 			req.body = bizPayBody(bizNewPlatformOrder(c))
 		},
+		"POST /admin/platform/commerce/order/batch-close": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"ids": []string{bizNewPlatformOrder(c), bizNewPlatformOrder(c)}}
+		},
 		"POST /admin/platform/commerce/order/close": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"orderId": bizNewPlatformOrder(c)}
 		},
@@ -215,11 +218,10 @@ func init() {
 		},
 		// 合同从草稿提交审核时要有附件或附件地址：先存一份带附件地址的草稿。
 		"POST /admin/platform/commerce/contract/status": func(c *caseCtx, req *request) {
-			res := c.call("POST /admin/platform/commerce/contract/save", c.env().platform, request{body: map[string]any{
-				"orderId": bizNewPlatformOrder(c), "name": fmt.Sprintf("接口巡检合同%d", bizSeq()),
-				"attachmentUrl": "https://example.com/apisweep-contract.pdf", "status": "draft",
-			}})
-			req.body = map[string]any{"id": bizText(bizDataOf(res)["id"]), "status": "reviewing", "remark": "接口巡检提交审核"}
+			req.body = map[string]any{"id": bizDraftContract(c), "status": "reviewing", "remark": "接口巡检提交审核"}
+		},
+		"POST /admin/platform/commerce/contract/batch-review": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"ids": []string{bizDraftContract(c), bizDraftContract(c)}}
 		},
 		// 自动填法会把读到的某个渠道原样存回去，可能把线下收款停掉；这里明确保存成启用、允许手工确认，
 		// 后面的收款、退款用例照常可用。
@@ -373,11 +375,8 @@ func bizRunBackupWorkers(c *caseCtx, ids ...string) {
 	})
 }
 
-// bizExportFailingFilters 是会员列表不认识的筛选字段：创建时只检查是不是 JSON，生成文件时才报错，任务因此失败。
-const bizExportFailingFilters = `{"apisweepUnknownField":"x"}`
-
 func bizCreateExportTask(c *caseCtx, query map[string]any) string {
-	res := c.call("POST /admin/export-task/create", c.env().tenant, request{body: map[string]any{"exportType": "member", "query": query}})
+	res := c.call("POST /admin/export-task/create", c.env().tenant, request{body: map[string]any{"exportType": "user", "query": query}})
 	return bizText(bizDataOf(res)["id"])
 }
 
@@ -396,21 +395,37 @@ func init() {
 			req.as = &c.env().tenant
 			req.query["id"] = bizPrepareBackupJobs(c).dataExportID
 		},
-		// 读阶段一次建好两个导出任务：正常的给下载，筛选条件写错的生成失败后给写阶段的「重试」。处理只在这里跑一次，
+		// 读阶段一次建好两个导出任务：正常的给下载，将另一条标为生成失败给写阶段的「重试」。处理只在这里跑一次，
 		// 写阶段「新建」接口建的任务保持排队，留给删阶段的「取消」。
 		"GET /admin/export-task/download": func(c *caseCtx, req *request) {
 			id := bizCreateExportTask(c, map[string]any{})
-			bizCreateExportTask(c, map[string]any{"filters": bizExportFailingFilters})
+			// 预检会在入队前拦截错误条件。用一次性库里的任务模拟工作进程失败。
+			failed := bizCreateExportTask(c, map[string]any{})
+			c.value("UPDATE shared.sys_export_task SET status='failed' WHERE id=$1 AND tenant_id=$2 RETURNING id", failed, testTenant)
 			bizRunExportTasks()
 			req.query["id"] = id
 		},
+		"POST /admin/platform/tenant/batch-status": func(c *caseCtx, req *request) {
+			req.as = &c.env().platform
+			req.body = map[string]any{"ids": []string{bizNewTempTenant(c)}, "status": 2}
+		},
+		"POST /admin/export-task/preview": func(c *caseCtx, req *request) { req.body = map[string]any{"exportType": "user"} },
+		"POST /admin/export-task/create":  func(c *caseCtx, req *request) { req.body = map[string]any{"exportType": "user"} },
 		"POST /admin/export-task/retry": func(c *caseCtx, req *request) {
 			res := c.call("GET /admin/export-task/list", c.env().tenant, request{query: bizPageQuery(map[string]any{"status": "failed"})})
-			req.body = map[string]any{"id": bizFirstField(res, "id")}
+			req.body = map[string]any{"ids": []any{bizFirstField(res, "id")}}
 		},
 		// 取消巡检刚建、还在排队的任务（只有排队或执行中的任务能取消）。
 		"POST /admin/export-task/cancel": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": bizCreateExportTask(c, map[string]any{})}
+			req.body = map[string]any{"ids": []any{bizCreateExportTask(c, map[string]any{})}}
 		},
 	})
+}
+
+func bizDraftContract(c *caseCtx) string {
+	res := c.call("POST /admin/platform/commerce/contract/save", c.env().platform, request{body: map[string]any{
+		"orderId": bizNewPlatformOrder(c), "name": fmt.Sprintf("接口巡检合同%d", bizSeq()),
+		"attachmentUrl": "https://example.com/apisweep-contract.pdf", "status": "draft",
+	}})
+	return bizText(bizDataOf(res)["id"])
 }

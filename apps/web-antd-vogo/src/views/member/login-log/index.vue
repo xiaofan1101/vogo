@@ -7,6 +7,9 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { getMemberLoginLogApi } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
@@ -14,6 +17,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberLoginLog' });
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('memberLoginLog', extraFilterFields.value),
@@ -35,7 +39,7 @@ const listTotal = useListTotal();
 const searchForm = reactive({ keyword: '', success: undefined as string | undefined });
 
 const columns = computed(() => [
-  { dataIndex: 'username', title: $t('member.common.account'), width: 160 },
+  { fixed: 'left' as const, dataIndex: 'username', title: $t('member.common.account'), width: 160 },
   { dataIndex: 'ip', title: 'IP', width: 140 },
   { dataIndex: 'userAgent', title: 'User Agent', ellipsis: true, width: 320 },
   { dataIndex: 'success', title: $t('member.loginLog.result'), width: 100 },
@@ -49,23 +53,27 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const listParams = {
-      ...buildListFilterParams(extraFilters),
-      keyword: searchForm.keyword || undefined,
+      ...buildListFilterParams(applied.value.extraFilters),
+      keyword: applied.value.searchForm.keyword || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      success: searchForm.success,
+      success: applied.value.searchForm.success,
     };
     const data = await getMemberLoginLogApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('member_login_log', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getMemberLoginLogApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -77,10 +85,16 @@ function handleTableChange(pag: any) {
 
 onMounted(loadData);
 const initialListSearch = { ...searchForm };
-function handleListSearch() {
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleListSearch,
+} = useListQuery({
+  filters: () => ({ searchForm, extraFilters }),
+  load: loadData,
+  pagination,
+});
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(searchForm, initialListSearch);
@@ -89,7 +103,7 @@ function handleListReset() {
 </script>
 
 <template>
-  <BusinessDataView :title="$t('member.loginLog.title')">
+  <BusinessDataView :list-export="listExport" :title="$t('member.loginLog.title')">
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">
         <a-form-item :label="$t('member.common.account')">
@@ -113,8 +127,7 @@ function handleListReset() {
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>

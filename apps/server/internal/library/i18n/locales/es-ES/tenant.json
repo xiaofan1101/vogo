@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "Seleccione el usuario cuya contraseña desea restablecer.",
   "tenant.restore_package_missing": "El plan del inquilino no existe o se ha eliminado. Restaure el plan antes de restaurar el inquilino.",
   "tenant.tenant_required": "Seleccione un inquilino.",
-  "tenant.user_required": "Seleccione un usuario."
+  "tenant.user_required": "Seleccione un usuario.",
+  "tenant.batch_status_changed": "Cambió el estado o la vigencia del inquilino. Actualice y reintente."
 }

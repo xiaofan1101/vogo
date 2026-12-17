@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, useSlots } from 'vue';
 
 import { useAccess } from '@vben/access';
 
@@ -8,6 +8,8 @@ import { $t } from '#/locales';
 defineOptions({ name: 'TableBatchActions' });
 
 const props = withDefaults(defineProps<Props>(), {
+  actions: () => [],
+  confirmDetail: '',
   allowDelete: false,
   allowDisable: false,
   allowEnable: false,
@@ -28,6 +30,16 @@ const emit = defineEmits<{
 }>();
 
 interface Props {
+  actions?: {
+    key: string;
+    label: string;
+    danger?: boolean;
+    disabled?: boolean;
+    confirm?: string;
+    run: () => unknown;
+  }[];
+  busy?: boolean;
+  confirmDetail?: string;
   allowDelete?: boolean;
   allowDisable?: boolean;
   allowEnable?: boolean;
@@ -36,7 +48,7 @@ interface Props {
   deleteDisabled?: boolean;
   disableDisabled?: boolean;
   enableDisabled?: boolean;
-  loadingAction?: '' | 'delete' | 'disable' | 'enable';
+  loadingAction?: '' | 'custom' | 'delete' | 'disable' | 'enable';
   selectedCount: number;
   statusAccessCode?: string;
 }
@@ -48,13 +60,32 @@ const canChangeStatus = computed(
 const canDelete = computed(
   () => !props.deleteAccessCode || hasAccessByCodes([props.deleteAccessCode]),
 );
-const busy = computed(() => Boolean(props.loadingAction));
+const slots = useSlots();
+const confirmStyle = { maxWidth: 'min(90vw, 420px)', overflowWrap: 'anywhere' } as const;
+const activeAction = ref<string>();
+const busy = computed(
+  () => props.busy || Boolean(props.loadingAction) || activeAction.value !== undefined,
+);
+
 const selectionDisabled = computed(() => busy.value || props.selectedCount === 0);
 const hasActions = computed(
   () =>
     ((props.allowStatus || props.allowEnable || props.allowDisable) && canChangeStatus.value) ||
     (props.allowDelete && canDelete.value),
 );
+
+async function runCustom(action: NonNullable<Props['actions']>[number]) {
+  if (selectionDisabled.value || action.disabled) return;
+  activeAction.value = action.key;
+  try {
+    await action.run();
+  } catch {
+    // 请求层统一提示接口错误。保留当前勾选，允许用户重试。
+  } finally {
+    activeAction.value = undefined;
+  }
+}
+
 function confirmAction(action: 'delete' | 'disable' | 'enable') {
   if (selectionDisabled.value) return;
   if (action === 'delete') {
@@ -73,31 +104,46 @@ function confirmAction(action: 'delete' | 'disable' | 'enable') {
 </script>
 
 <template>
-  <div v-if="hasActions || selectedCount > 0" class="flex flex-wrap items-center justify-end gap-2">
-    <span class="text-sm text-muted-foreground">
-      {{ $t('operations.common.selectedCount', { count: selectedCount }) }}
-    </span>
+  <div
+    v-if="hasActions || actions?.length || slots.default || selectedCount > 0"
+    class="flex flex-wrap items-center gap-2"
+  >
+    <div class="flex items-center gap-2 border-e pe-2">
+      <span class="text-sm text-muted-foreground" aria-live="polite">
+        {{ $t('operations.common.selectedCount', { count: selectedCount }) }}
+      </span>
+      <a-button type="link" :disabled="selectionDisabled" @click="emit('clear')">
+        {{ $t('operations.common.clearSelection') }}
+      </a-button>
+    </div>
     <div class="flex flex-wrap items-center gap-2">
       <a-popconfirm
         v-if="(allowStatus || allowEnable) && canChangeStatus"
-        :title="$t('operations.common.batchEnableConfirm', { count: selectedCount })"
+        :overlay-style="confirmStyle"
         :disabled="selectionDisabled || enableDisabled"
         @confirm="confirmAction('enable')"
       >
+        <template #title>
+          {{ $t('operations.common.batchEnableConfirm', { count: selectedCount }) }}
+          <div v-if="confirmDetail" class="mt-1 text-muted-foreground">{{ confirmDetail }}</div>
+        </template>
         <a-button
           :disabled="selectionDisabled || enableDisabled"
           :loading="loadingAction === 'enable'"
-          type="primary"
         >
           {{ $t('operations.common.batchEnable') }}
         </a-button>
       </a-popconfirm>
       <a-popconfirm
         v-if="(allowStatus || allowDisable) && canChangeStatus"
-        :title="$t('operations.common.batchDisableConfirm', { count: selectedCount })"
+        :overlay-style="confirmStyle"
         :disabled="selectionDisabled || disableDisabled"
         @confirm="confirmAction('disable')"
       >
+        <template #title>
+          {{ $t('operations.common.batchDisableConfirm', { count: selectedCount }) }}
+          <div v-if="confirmDetail" class="mt-1 text-muted-foreground">{{ confirmDetail }}</div>
+        </template>
         <a-button
           :disabled="selectionDisabled || disableDisabled"
           :loading="loadingAction === 'disable'"
@@ -105,6 +151,28 @@ function confirmAction(action: 'delete' | 'disable' | 'enable') {
           {{ $t('operations.common.batchDisable') }}
         </a-button>
       </a-popconfirm>
+      <a-popconfirm
+        v-for="action in actions"
+        :key="action.key"
+        :overlay-style="confirmStyle"
+        :ok-button-props="{ danger: action.danger }"
+        :title="
+          action.confirm ||
+          [action.label, $t('operations.common.selectedCount', { count: selectedCount })].join(
+            ' · ',
+          )
+        "
+        :disabled="selectionDisabled || action.disabled"
+        @confirm="runCustom(action)"
+      >
+        <a-button
+          :loading="activeAction === action.key"
+          :danger="action.danger"
+          :disabled="selectionDisabled || action.disabled"
+          >{{ action.label }}</a-button
+        >
+      </a-popconfirm>
+      <slot :disabled="selectionDisabled"></slot>
       <a-popconfirm
         v-if="allowDelete && canDelete"
         :title="$t('operations.common.batchDeleteConfirm', { count: selectedCount })"
@@ -119,9 +187,6 @@ function confirmAction(action: 'delete' | 'disable' | 'enable') {
           {{ $t('operations.common.batchDelete') }}
         </a-button>
       </a-popconfirm>
-      <a-button :disabled="selectionDisabled" @click="emit('clear')">
-        {{ $t('operations.common.clearSelection') }}
-      </a-button>
     </div>
   </div>
 </template>

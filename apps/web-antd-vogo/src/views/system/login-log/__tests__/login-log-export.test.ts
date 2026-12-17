@@ -1,8 +1,6 @@
-import type { Slots } from 'vue';
-
 import { createApp, h, nextTick } from 'vue';
 
-import Antd from 'ant-design-vue';
+import Antd, { message } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LoginLogPage from '../index.vue';
@@ -23,15 +21,12 @@ vi.mock('@vben/access', () => ({
 vi.mock('#/api/system/login-log', () => ({
   getLoginLogListApi: api.list,
 }));
-vi.mock('#/api/system/operations', () => ({ createExportTaskApi: api.createExport }));
-vi.mock('#/components/history-range-picker.vue', () => ({ default: { render: () => null } }));
-vi.mock('#/components/business-data-view.vue', () => ({
-  default: {
-    setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
-    },
-  },
+vi.mock('#/api/system/operations', () => ({
+  previewExportTaskApi: vi.fn().mockResolvedValue({ total: 5, confirmRequired: false }),
+  createExportTaskApi: api.createExport,
 }));
+vi.mock('#/components/history-range-picker.vue', () => ({ default: { render: () => null } }));
+vi.mock('#/api/system/deleted-data', () => ({}));
 
 const cleanup: (() => void)[] = [];
 
@@ -59,7 +54,7 @@ async function mountPage() {
 
 function exportButton(host: HTMLElement) {
   return [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-    (button) => button.textContent?.trim() === 'operations.common.exportAll',
+    (button) => button.textContent?.trim() === 'operations.common.export',
   );
 }
 
@@ -77,17 +72,28 @@ afterEach(() => {
 describe('login log export', () => {
   // 按当前筛选条件创建异步导出，需同时有导出与查看登录日志权限。
   it.each([[['system:export:create']], [['monitor:login-log:list']]])(
-    'hides the export without both export and view permissions (%j)',
+    'explains missing access without both export and view permissions (%j)',
     async (codes) => {
       api.codes = codes;
       const host = await mountPage();
 
-      expect(exportButton(host)).toBeUndefined();
+      const info = vi.spyOn(message, 'info').mockImplementation(vi.fn());
+      expect(exportButton(host)).toBeDefined();
+      exportButton(host)!.click();
+      await flush();
+      const item = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].find(
+        (x) => x.textContent?.includes('operations.common.exportAll'),
+      )!;
+      item.click();
+      await flush();
+      expect(info).toHaveBeenCalledWith('operations.common.exportDenied');
+      info.mockRestore();
+      expect(api.createExport).not.toHaveBeenCalled();
     },
   );
 
   it('exports the filtered login logs as a background task', async () => {
-    api.codes = ['system:export:create', 'monitor:login-log:list'];
+    api.codes = ['system:export:list', 'system:export:create', 'monitor:login-log:list'];
     const host = await mountPage();
     const username = host.querySelector<HTMLInputElement>(
       'input[placeholder="system.texts.enterAUserName"]',
@@ -96,12 +102,26 @@ describe('login log export', () => {
     username.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
 
+    host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await flush();
+    username.value = 'unsubmitted';
+    username.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
     exportButton(host)!.click();
     await flush();
 
+    await vi.waitFor(() => {
+      const filtered = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].find(
+        (x) => x.textContent?.includes('operations.common.exportFiltered'),
+      );
+      expect(filtered).toBeDefined();
+      filtered!.click();
+    });
+    await vi.waitFor(() => expect(api.createExport).toHaveBeenCalled());
     expect(api.createExport).toHaveBeenCalledWith(
       'login_log',
       expect.objectContaining({ username: 'eve' }),
+      false,
     );
     expect(api.push).toHaveBeenCalledWith('/system/export-task');
   });

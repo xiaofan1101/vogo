@@ -34,8 +34,11 @@ import { getRoleListApi } from '#/api/system/role';
 import { getUserListApi } from '#/api/system/user';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictTag from '#/components/dict-tag.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
+import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -143,11 +146,24 @@ const roleOptions = computed(() =>
     .filter((r) => !r.isBuiltin && r.status === 1)
     .map((r) => ({ value: r.id, label: r.name })),
 );
+const {
+  applied,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ keyword: keyword.value }),
+  load,
+  pagination: paging,
+});
+function handleReset() {
+  keyword.value = '';
+  handleSearch();
+}
 async function load() {
   busy.value = true;
   try {
     const data = await getIdentitySourcesApi({
-      keyword: keyword.value,
+      keyword: applied.value.keyword,
       page: paging.current,
       pageSize: paging.pageSize,
     });
@@ -435,36 +451,19 @@ onBeforeUnmount(() => {
 <template>
   <BusinessDataView :title="t('title')" resource="system:identity-source">
     <template #search>
-      <a-form
-        layout="inline"
-        @submit.prevent="
-          paging.current = 1;
-          load();
-        "
-      >
+      <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="t('name')">
           <a-input v-model:value="keyword" allow-clear style="width: 240px" />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ t('search') }}</a-button>
-          <a-button
-            class="ms-2"
-            @click="
-              keyword = '';
-              paging.current = 1;
-              load();
-            "
-          >
-            {{ t('reset') }}
-          </a-button>
+          <ListSearchActions :loading="busy" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button @click="load">{{ t('refresh') }}</a-button>
-      <a-button v-if="can('manage') && can('mapping')" type="primary" @click="edit()">
+    <template #extra>
+      <ListCreateButton v-if="can('manage') && can('mapping')" @click="edit()">
         {{ t('add') }}
-      </a-button>
+      </ListCreateButton>
     </template>
     <a-alert class="mb-4" :message="t('scopeHint')" type="info" show-icon />
     <a-table

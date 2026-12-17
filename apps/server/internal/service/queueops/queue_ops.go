@@ -316,7 +316,7 @@ func (s *Service) retryOne(ctx context.Context, queue string, id, sessionVersion
 func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
 	switch queue {
 	case QueueExport:
-		return exporttask.ExportTask().Cancel(ctx, id)
+		return exporttask.ExportTask().BatchCancel(ctx, []int64{id})
 	case QueueAttachment:
 		return s.cancelAttachmentQueueItem(ctx, id)
 	case QueueMonitorDelivery:

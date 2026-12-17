@@ -14,10 +14,13 @@ import {
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -30,7 +33,6 @@ import { resetListFilters } from '#/utils/list-filters';
 defineOptions({ name: 'TenantMemberMenu' });
 
 const extraFilters = reactive<ListFilterValues>({});
-const appliedExtraFilters = ref<ListFilterValues>({});
 const completeFilterFields = computed(() => completeListFilterFields('memberMenu'));
 const loading = ref(false);
 const saving = ref(false);
@@ -50,14 +52,20 @@ const form = reactive({
 });
 const parentOptions = computed(() => rows.value.filter((item) => item.id !== form.id));
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('operations.member.menuName'), width: 220 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('operations.member.menuName'),
+    width: 220,
+  },
   { dataIndex: 'path', ellipsis: true, title: $t('operations.member.path'), width: 220 },
   { dataIndex: 'menuType', title: $t('operations.member.menuType'), width: 100 },
   { dataIndex: 'external', title: $t('operations.member.external'), width: 100 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('operations.common.sort'), width: 80 },
   ...createAuditColumns(),
-  { key: 'action', title: $t('operations.common.actions'), width: 160 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -148,27 +156,32 @@ const listSearch = reactive({
   status: undefined as number | undefined,
   type: undefined as string | undefined,
 });
-const appliedListSearch = ref({ ...listSearch });
+// 树和菜单对已加载的数据做本地筛选，只有刷新才重新请求列表。
+const {
+  applied,
+  apply: handleListSearch,
+  refresh,
+} = useListQuery({
+  clearSelection: clearBatchSelection,
+  filters: () => ({ listSearch, extraFilters }),
+  load: loadData,
+});
 const filteredList = computed(() =>
   rows.value.filter((item) => {
-    const keyword = appliedListSearch.value.keyword.trim().toLocaleLowerCase();
+    const keyword = applied.value.listSearch.keyword.trim().toLocaleLowerCase();
     return (
-      matchesCompleteListFilters(item, appliedExtraFilters.value) &&
+      matchesCompleteListFilters(item, applied.value.extraFilters) &&
       (!keyword ||
         [item.name, item.path, item.remark].some((value) =>
           value?.toLocaleLowerCase().includes(keyword),
         )) &&
-      (appliedListSearch.value.status === undefined ||
-        item.status === appliedListSearch.value.status) &&
-      (appliedListSearch.value.type === undefined || item.menuType === appliedListSearch.value.type)
+      (applied.value.listSearch.status === undefined ||
+        item.status === applied.value.listSearch.status) &&
+      (applied.value.listSearch.type === undefined ||
+        item.menuType === applied.value.listSearch.type)
     );
   }),
 );
-function handleListSearch() {
-  appliedExtraFilters.value = { ...extraFilters };
-  clearBatchSelection();
-  appliedListSearch.value = { ...listSearch };
-}
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(listSearch, { keyword: '', status: undefined, type: undefined });
@@ -197,7 +210,6 @@ useFieldAccess('member:menu');
             :placeholder="$t('listFilter.keyword')"
             allow-clear
             style="width: 280px"
-            @press-enter="handleListSearch"
           />
         </a-form-item>
         <a-form-item :label="$t('listFilter.status')">
@@ -228,14 +240,18 @@ useFieldAccess('member:menu');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button
-          ><a-button class="ms-2" @click="handleListReset">
-            {{ $t('listFilter.reset') }}
-          </a-button>
+          <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <div v-access:code="'member:menu:list'" class="flex flex-wrap items-center gap-2">
+        <ListCreateButton v-access:code="'member:menu:manage'" @click="edit()">
+          {{ $t('operations.common.add') }}
+        </ListCreateButton>
+      </div></template
+    >
+    <template #batch>
       <div v-access:code="'member:menu:list'" class="flex flex-wrap items-center gap-2">
         <TableBatchActions
           allow-delete
@@ -248,14 +264,8 @@ useFieldAccess('member:menu');
           @delete="handleBatchDelete"
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
-        />
-        <div class="flex justify-end">
-          <a-button v-access:code="'member:menu:manage'" type="primary" @click="edit()">
-            {{ $t('operations.common.add') }}
-          </a-button>
-        </div>
-      </div>
-    </template>
+        /></div
+    ></template>
     <div v-access:code="'member:menu:list'">
       <a-table
         :scroll="{ x: 'max-content' }"

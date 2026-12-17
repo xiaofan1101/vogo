@@ -8,6 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CommercePage from '../index.vue';
 
 const api = vi.hoisted(() => ({
+  access: vi.fn(),
+  batchClose: vi.fn(),
+  batchReview: vi.fn(),
   contracts: vi.fn(),
   invoices: vi.fn(),
   orders: vi.fn(),
@@ -17,17 +20,25 @@ const api = vi.hoisted(() => ({
   refund: vi.fn(),
   refunds: vi.fn(),
 }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: api.access }) }));
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: object) =>
+    params && key.startsWith('tenant.commerce.batch') ? key + JSON.stringify(params) : key,
+}));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
+    emits: ['change', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
+      return () =>
+        h('main', [slots.search?.(), slots.batch?.(), slots.actions?.(), slots.default?.()]);
     },
   },
 }));
 vi.mock('#/api/platform/commerce', () => ({
   applyCommerceInvoiceApi: vi.fn(),
+  batchCloseCommerceOrdersApi: api.batchClose,
+  batchReviewCommerceContractsApi: api.batchReview,
   closeCommerceOrderApi: vi.fn(),
   createCommerceOrderApi: vi.fn(),
   createCommerceRefundApi: api.refund,
@@ -128,6 +139,8 @@ function order(overrides: Record<string, unknown> = {}) {
   return {
     amountCents: 9900,
     createdAt: '2026-12-01 10:00:00',
+    currency: 'CNY',
+    tenantId: 'acme',
     id: 'order-1',
     months: 12,
     orderNo: 'NO-1',
@@ -161,6 +174,9 @@ function refund(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   appErrors.length = 0;
+  api.access.mockReturnValue(true);
+  api.batchClose.mockResolvedValue({ items: [{ orderId: 'order-1', status: 3 }] });
+  api.batchReview.mockResolvedValue({});
   api.orders.mockResolvedValue({ items: [order()], total: 1 });
   api.paymentChannels.mockResolvedValue({
     items: [
@@ -311,5 +327,165 @@ describe('refund request ids', () => {
       '11111111222233334444555555555555',
     ]);
     expect(appErrors).toHaveLength(1);
+  });
+});
+
+async function toggleRow(index = 0) {
+  const box = tableRows()[index]?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  if (!box) throw new Error('missing row selection');
+  box.click();
+  await flush();
+}
+
+async function confirmBatch() {
+  const ok = document.querySelector<HTMLButtonElement>('.ant-popover .ant-btn-primary');
+  if (!ok) throw new Error('missing batch confirmation');
+  ok.click();
+  await flush();
+}
+
+describe('subscription batch actions', () => {
+  it('confirms the total and tenant count across pages, reports each outcome and clears selection', async () => {
+    const second = order({ id: 'order-2', orderNo: 'NO-2', amountCents: 120, tenantId: 'acme' });
+    const third = order({ id: 'order-3', orderNo: 'NO-3', amountCents: 500, tenantId: 'other' });
+    api.orders.mockImplementation(async ({ page }) => ({
+      items: page === 1 ? [order(), second] : [third],
+      total: 11,
+    }));
+    api.batchClose.mockResolvedValue({
+      items: [
+        { orderId: 'order-1', status: 3 },
+        { orderId: 'order-2', status: 2 },
+        { orderId: 'order-3', status: 0, reason: 'Channel unavailable' },
+      ],
+    });
+    const host = await mountPage();
+    expect(buttons('tenant.commerce.batchClose')[0]?.disabled).toBe(true);
+    await toggleRow();
+    await toggleRow(1);
+    host.querySelector<HTMLElement>('.ant-pagination-item-2')!.click();
+    await flush();
+    await toggleRow();
+    await clickButton('tenant.commerce.batchClose');
+    const confirmation = document.querySelector('.ant-popover')?.textContent;
+    expect(confirmation).toContain('"tenants":2');
+    expect(confirmation).toContain('"count":3');
+    expect(confirmation).toContain('CNY 105.20');
+    expect(confirmation).toContain('tenant.commerce.batchCloseRisk');
+    expect(api.batchClose).not.toHaveBeenCalled();
+    await confirmBatch();
+    expect(api.batchClose).toHaveBeenCalledExactlyOnceWith(['order-1', 'order-2', 'order-3']);
+    const detail = openModal().textContent;
+    for (const text of [
+      'NO-1',
+      'NO-2',
+      'NO-3',
+      'Channel unavailable',
+      '"closed":1',
+      '"paid":1',
+      '"failed":1',
+    ])
+      expect(detail).toContain(text);
+    expect(buttons('tenant.commerce.batchClose')[0]?.disabled).toBe(true);
+    expect(appErrors).toEqual([]);
+  });
+
+  it('separates currencies, blocks hidden amounts and clears selection on query changes', async () => {
+    api.orders.mockResolvedValue({
+      items: [
+        order(),
+        order({ id: 'usd', currency: 'USD', amountCents: 1234 }),
+        order({ id: 'redacted', amountCents: undefined }),
+      ],
+      total: 3,
+    });
+    const host = await mountPage();
+    await toggleRow();
+    await toggleRow(1);
+    await toggleRow(2);
+    expect(buttons('tenant.commerce.batchClose')[0]?.disabled).toBe(true);
+    await toggleRow(2);
+    await clickButton('tenant.commerce.batchClose');
+    const confirmation = document.querySelector('.ant-popover')?.textContent;
+    expect(confirmation).toContain('CNY 99.00 + USD 12.34');
+    document.querySelector<HTMLButtonElement>('.ant-popover .ant-btn-default')!.click();
+    await flush();
+    expect(api.batchClose).not.toHaveBeenCalled();
+    await clickButton('common.refresh');
+    expect(host.querySelectorAll('.ant-table-row-selected')).toHaveLength(0);
+    await toggleRow();
+    await clickButton('common.reset');
+    expect(host.querySelectorAll('.ant-table-row-selected')).toHaveLength(0);
+    await toggleRow();
+    await clickButton('common.search');
+    expect(host.querySelectorAll('.ant-table-row-selected')).toHaveLength(0);
+  });
+
+  it('keeps paid orders selectable for export but never closes a mixed selection', async () => {
+    api.orders.mockResolvedValue({ items: [order(), order({ id: 'paid', status: 2 })], total: 2 });
+    await mountPage();
+    await toggleRow();
+    await toggleRow(1);
+    expect(buttons('tenant.commerce.batchClose')[0]?.disabled).toBe(true);
+    await toggleRow(1);
+    expect(buttons('tenant.commerce.batchClose')[0]?.disabled).toBe(false);
+    await clickButton('operations.common.clearSelection');
+    expect(buttons('tenant.commerce.batchClose')[0]?.disabled).toBe(true);
+  });
+
+  it('keeps export selection on every tab without batch permissions and clears it on tab changes', async () => {
+    api.access.mockImplementation(
+      (codes: string[]) =>
+        !codes.some((code) =>
+          [
+            'tenant:commerce:batch-close',
+            'tenant:commerce:contract',
+            'tenant:commerce:pay',
+          ].includes(code),
+        ),
+    );
+    for (const request of [api.orders, api.payments, api.refunds, api.invoices, api.contracts]) {
+      request.mockResolvedValue({ items: [{ ...order(), status: 'draft' }], total: 11 });
+    }
+    const host = await mountPage();
+    expect(api.paymentChannels).not.toHaveBeenCalled();
+    for (const tab of ['orders', 'payments', 'refunds', 'fileInvoice', 'contracts']) {
+      if (tab !== 'orders') await openTab(`tenant.commerce.${tab}`);
+      expect(buttons('tenant.commerce.batchClose')).toHaveLength(0);
+      expect(buttons('tenant.commerce.batchReview')).toHaveLength(0);
+      expect(
+        host.querySelector<HTMLInputElement>('.ant-tabs-tabpane-active tbody input')?.checked,
+      ).toBe(false);
+      await toggleRow();
+      expect(buttons('operations.common.clearSelection')[0]?.disabled).toBe(false);
+      expect(host.querySelector('.ant-tabs-tabpane-active .ant-pagination-item-2')).not.toBeNull();
+    }
+  });
+
+  it('submits only drafts or rejected contracts with attachments and preserves failed selections', async () => {
+    api.contracts.mockResolvedValue({
+      items: [
+        { id: 'c1', status: 'draft', attachmentUrl: 'https://example.com/a.pdf' },
+        { id: 'c2', status: 'rejected', attachmentId: '10' },
+        { id: 'c3', status: 'draft', attachmentId: '0' },
+        { id: 'c4', status: 'approved', attachmentId: '12' },
+      ],
+      total: 4,
+    });
+    await mountPage();
+    await openTab('tenant.commerce.contracts');
+    await toggleRow();
+    await toggleRow(1);
+    for (const i of [2, 3]) {
+      await toggleRow(i);
+      expect(buttons('tenant.commerce.batchReview')[0]?.disabled).toBe(true);
+      await toggleRow(i);
+    }
+    api.batchReview.mockRejectedValueOnce(new Error('status changed'));
+    await clickButton('tenant.commerce.batchReview');
+    await confirmBatch();
+    expect(api.batchReview).toHaveBeenCalledExactlyOnceWith(['c1', 'c2']);
+    expect(buttons('tenant.commerce.batchReview')[0]?.disabled).toBe(false);
+    expect(appErrors).toEqual([]);
   });
 });

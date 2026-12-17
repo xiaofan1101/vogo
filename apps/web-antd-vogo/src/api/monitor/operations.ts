@@ -197,8 +197,8 @@ export function getAlertIncidentDetailApi(id: string) {
   );
 }
 
-export function acknowledgeAlertIncidentApi(id: string) {
-  return requestClient.post('/admin/monitor/alert-incidents/acknowledge', { id });
+export function acknowledgeAlertIncidentApi(ids: string[]) {
+  return requestClient.post('/admin/monitor/alert-incidents/acknowledge', { ids });
 }
 
 export function resolveAlertIncidentApi(id: string) {

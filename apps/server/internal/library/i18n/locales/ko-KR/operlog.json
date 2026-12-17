@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "내장 스크립트",
   "operlog.actions.restore-profile": "백업에서 프로필 복원",
   "operlog.targets.tenant_member": "회원",
-  "operlog.actions.restore-finished": "백업 복원 완료"
+  "operlog.actions.restore-finished": "백업 복원 완료",
+  "operlog.actions.batch-close": "주문 일괄 종료",
+  "operlog.actions.batch-review": "일괄 심사 요청",
+  "operlog.actions.batch-status": "테넌트 일괄 활성화 또는 비활성화",
+  "operlog.actions.archive": "보관",
+  "operlog.actions.maintenance": "유지 관리로 설정 / 유지 관리 해제",
+  "operlog.actions.platform-maintenance": "플랫폼 전체 유지 관리"
 }

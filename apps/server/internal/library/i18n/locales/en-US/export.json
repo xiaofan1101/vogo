@@ -52,5 +52,11 @@
   "export.type_required": "Choose an export type.",
   "export.type_too_long": "The export type cannot exceed 64 characters.",
   "export.type_unsupported": "This export type is not supported.",
-  "export.view_all_forbidden": "You do not have permission to view all export tasks."
+  "export.view_all_forbidden": "You do not have permission to view all export tasks.",
+  "export.confirm_required": "Confirm the large export first",
+  "export.empty": "This list has no rows to export",
+  "export.type_name_payment": "Payments",
+  "export.type_name_refund": "Refunds",
+  "export.type_name_dict_type": "Dictionary type",
+  "export.type_name_dict_data": "Dictionaries"
 }

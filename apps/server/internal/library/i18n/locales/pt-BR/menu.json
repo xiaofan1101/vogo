@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "Visualizar backups",
   "menu.seed.TenantBackupRestore": "Restaurar backup",
   "menu.seed.TenantCommerce": "Pedidos de assinatura",
+  "menu.seed.TenantCommerceBatchClose": "Fechar pedidos em lote",
   "menu.seed.TenantCommerceConfig": "Configurações de pagamento",
   "menu.seed.TenantCommerceContract": "Gerenciar contratos",
   "menu.seed.TenantCommerceInvoice": "Gerenciar faturas",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "Gestão de nós",
   "menu.seed.ServerNodeList": "Ver nós Server",
   "menu.seed.ServerNodeSyncMasterKey": "Sincronizar chave mestra local",
-  "menu.seed.ServerEncryption": "Chave mestra de criptografia"
+  "menu.seed.ServerEncryption": "Chave mestra de criptografia",
+  "menu.seed.TenantExport": "Exportar locatários",
+  "menu.seed.TenantPackageExport": "Exportar planos",
+  "menu.seed.TenantBatchStatus": "Ativar ou desativar locatários em lote"
 }

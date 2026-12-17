@@ -14,7 +14,6 @@ import { formatDateTime } from '@vben/utils';
 import { message, Modal } from 'ant-design-vue';
 
 import { getDeptListApi } from '#/api/system/dept';
-import { createExportTaskApi } from '#/api/system/operations';
 import { getPostListApi } from '#/api/system/post';
 import { getRoleListApi } from '#/api/system/role';
 import {
@@ -30,10 +29,15 @@ import {
 import { resetUserMfaApi } from '#/api/system/user-mfa';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowMore from '#/components/table-row-more.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -51,11 +55,9 @@ import { importErrorReport, userImportTemplate } from './import-template';
 import { isUserOperationLocked } from './user-operations';
 
 defineOptions({ name: 'UserManagement' });
+const { listExport, setListExport } = useListExport();
 const { hasAccessByCodes } = useAccess();
 // 导出任务要求同时具备创建导出任务和导出用户两个权限，与服务端校验一致。
-const canExportUsers = computed(
-  () => hasAccessByCodes(['system:export:create']) && hasAccessByCodes(['system:user:export']),
-);
 const { ready: fieldsReady } = useFieldAccess('system:user');
 const deptOptions = ref<{ label: string; value: string }[]>([]);
 const postOptions = ref<{ label: string; value: string }[]>([]);
@@ -129,7 +131,6 @@ function showDetail(record: UserApi.Item) {
   detailRecord.value = record;
   detailOpen.value = true;
 }
-const exporting = ref(false);
 const importing = ref(false);
 const resetOpen = ref(false);
 const resetting = ref(false);
@@ -158,7 +159,13 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'username', ellipsis: true, title: $t('system.texts.username'), width: 120 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'username',
+    ellipsis: true,
+    title: $t('system.texts.username'),
+    width: 120,
+  },
   { dataIndex: 'realName', ellipsis: true, title: $t('system.texts.name'), width: 120 },
   {
     dataIndex: 'deptName',
@@ -174,9 +181,9 @@ const columns = computed(() => [
   { dataIndex: 'lockedUntil', title: $t('system.texts.accountLock'), width: 180 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.accountValidity'), width: 220 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 260 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 190 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -218,26 +225,27 @@ function handleDataViewChange() {
   void loadData();
 }
 
-let listRequest = 0;
 async function loadData() {
   if (!fieldsReady.value) return;
-  const request = ++listRequest;
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const data = await getUserListApi({
-      ...buildListFilterParams(extraFilters),
+    const listParams = {
+      ...buildListFilterParams(applied.value.extraFilters),
       page: pagination.current,
       pageSize: pagination.pageSize,
-      realName: searchForm.realName || undefined,
-      status: searchForm.status,
-      username: searchForm.username || undefined,
-    });
-    if (request !== listRequest) return;
+      realName: applied.value.searchForm.realName || undefined,
+      status: applied.value.searchForm.status,
+      username: applied.value.searchForm.username || undefined,
+    };
+    const data = await getUserListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('user', listParams, data);
     searchableFields.value = data.searchableFields ?? [];
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    if (request === listRequest) loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -247,25 +255,30 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  apply,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ searchForm, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function resetSearchFilters() {
-  clearBatchSelection();
   resetListFilters(extraFilters);
   searchForm.username = '';
   searchForm.realName = '';
   searchForm.status = undefined;
-  pagination.current = 1;
 }
 
 async function handleReset() {
   resetSearchFilters();
   if (route.query.userId === undefined) {
-    await loadData();
+    await handleSearch();
   } else {
     const query = { ...route.query };
     delete query.userId;
@@ -396,22 +409,6 @@ function handleResetMfa(record: UserApi.Item) {
   });
 }
 
-async function handleExport() {
-  exporting.value = true;
-  try {
-    await createExportTaskApi('user', {
-      ...buildListFilterParams(extraFilters),
-      realName: searchForm.realName || undefined,
-      status: searchForm.status,
-      username: searchForm.username || undefined,
-    });
-    message.success($t('operations.export.created'));
-    await router.push('/system/export-task');
-  } finally {
-    exporting.value = false;
-  }
-}
-
 // 弹窗只预览前几条失败原因，完整清单可下载。
 const IMPORT_ERROR_PREVIEW = 10;
 
@@ -462,6 +459,7 @@ function loadRouteAccount() {
   loadedRouteAccount = userId;
   resetSearchFilters();
   if (userId) extraFilters['filter.id'] = userId;
+  apply();
   editOpen.value = false;
   void loadData();
 }
@@ -506,10 +504,67 @@ async function loadSearchOptions() {
   await Promise.allSettled(requests);
 }
 onMounted(loadSearchOptions);
+// 单行操作继续遵守当前账号和平台超管限制。
+function moreActions(record: UserApi.Item) {
+  return [
+    {
+      key: 'resetPwd',
+      access: 'system:user:resetPwd',
+      label: $t('system.texts.resetPassword'),
+      run: () => handleResetPassword(record),
+      disabled: Boolean(
+        (record.identitySourceId && record.identitySourceId !== '0') ||
+        (record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value),
+      ),
+    },
+    {
+      key: 'lock',
+      access: 'system:user:lock',
+      label: $t('system.texts.lock'),
+      run: () => handleLock(record),
+      visible: Boolean(!record.isLocked),
+      disabled: Boolean(isManualLockDisabled(record)),
+    },
+    {
+      key: 'unlock',
+      access: 'system:user:unlock',
+      label: $t('system.texts.unlock'),
+      run: () => handleUnlock(record),
+      visible: Boolean(record.isLocked),
+      disabled: Boolean(record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value),
+    },
+    {
+      key: 'edit',
+      access: 'system:user:edit',
+      label: $t('system.user.restoreRename.handled'),
+      run: () => handleRestoreRenameHandled(record),
+      visible: Boolean(record.restoreRenamedFrom),
+      disabled: Boolean(record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value),
+    },
+    {
+      // 沿用锁定规则，不能重置自己的二次验证，非平台超管不能重置平台超管的。本人可在个人中心关闭。
+      key: 'resetMfa',
+      access: 'system:user:resetMfa',
+      label: $t('system.texts.resetMfa'),
+      run: () => handleResetMfa(record),
+      visible: Boolean(record.mfaEnabled),
+      disabled: Boolean(isManualLockDisabled(record)),
+    },
+    {
+      key: 'delete',
+      access: 'system:user:delete',
+      label: $t('system.texts.delete'),
+      run: () => handleDelete(record),
+      disabled: Boolean(isUserOperationLocked(record, operationContext.value)),
+      danger: true,
+    },
+  ];
+}
 </script>
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('system.texts.userManagement')"
     resource="system:user"
     :fields="[
@@ -558,14 +613,32 @@ onMounted(loadSearchOptions);
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">
-            {{ $t('system.texts.search2') }}
-          </a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <a-button v-access:code="'system:user:import'" @click="handleDownloadTemplate">
+        <template #icon><IconifyIcon icon="lucide:file-down" /> </template>
+        {{ $t('system.texts.downloadImportTemplate') }}
+      </a-button>
+      <a-upload
+        accept=".csv,text/csv"
+        :before-upload="handleImport"
+        :disabled="importing"
+        :show-upload-list="false"
+      >
+        <a-button v-access:code="'system:user:import'" :loading="importing">
+          <template #icon><IconifyIcon icon="lucide:upload" /> </template>
+          {{ $t('system.texts.import') }}
+        </a-button>
+      </a-upload>
+
+      <ListCreateButton v-access:code="'system:user:add'" @click="handleAdd">
+        {{ $t('system.texts.addUser') }}
+      </ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         allow-status
@@ -584,31 +657,6 @@ onMounted(loadSearchOptions);
         :selected-ids="batchSelectedIds"
         @success="handleBatchSuccess"
       />
-      <div class="flex items-center gap-2">
-        <a-button v-access:code="'system:user:import'" @click="handleDownloadTemplate">
-          <template #icon><IconifyIcon icon="lucide:file-down" /></template>
-          {{ $t('system.texts.downloadImportTemplate') }}
-        </a-button>
-        <a-upload
-          accept=".csv,text/csv"
-          :before-upload="handleImport"
-          :disabled="importing"
-          :show-upload-list="false"
-        >
-          <a-button v-access:code="'system:user:import'" :loading="importing">
-            <template #icon><IconifyIcon icon="lucide:upload" /></template>
-            {{ $t('system.texts.import') }}
-          </a-button>
-        </a-upload>
-        <a-button v-if="canExportUsers" :loading="exporting" @click="handleExport">
-          <template #icon><IconifyIcon icon="lucide:download" /></template>
-          {{ $t('operations.common.exportAll') }}
-        </a-button>
-        <a-button v-access:code="'system:user:add'" type="primary" @click="handleAdd">
-          <template #icon><IconifyIcon icon="lucide:plus" /></template>
-          {{ $t('system.texts.addUser') }}
-        </a-button>
-      </div>
     </template>
     <a-tag v-if="extraFilters['filter.id']" class="mb-3" color="blue">
       {{ $t('listFilter.fields.id') }}: {{ extraFilters['filter.id'] }}
@@ -695,69 +743,7 @@ onMounted(loadSearchOptions);
           >
             {{ $t('system.texts.edit') }}
           </a-button>
-          <a-button
-            v-access:code="'system:user:resetPwd'"
-            :disabled="
-              (record.identitySourceId && record.identitySourceId !== '0') ||
-              (record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin)
-            "
-            size="small"
-            type="link"
-            @click="handleResetPassword(record)"
-          >
-            {{ $t('system.texts.resetPassword') }}
-          </a-button>
-          <a-button
-            v-if="!record.isLocked"
-            v-access:code="'system:user:lock'"
-            :disabled="isManualLockDisabled(record)"
-            size="small"
-            type="link"
-            @click="handleLock(record)"
-          >
-            {{ $t('system.texts.lock') }}
-          </a-button>
-          <a-button
-            v-if="record.isLocked"
-            v-access:code="'system:user:unlock'"
-            :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
-            size="small"
-            type="link"
-            @click="handleUnlock(record)"
-          >
-            {{ $t('system.texts.unlock') }}
-          </a-button>
-          <a-button
-            v-if="record.restoreRenamedFrom"
-            v-access:code="'system:user:edit'"
-            :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
-            size="small"
-            type="link"
-            @click="handleRestoreRenameHandled(record)"
-          >
-            {{ $t('system.user.restoreRename.handled') }}
-          </a-button>
-          <!-- 与锁定相同：不能重置自己的，非平台超管不能重置平台超管的；自己的二次验证在个人中心关闭。 -->
-          <a-button
-            v-if="record.mfaEnabled"
-            v-access:code="'system:user:resetMfa'"
-            :disabled="isManualLockDisabled(record)"
-            size="small"
-            type="link"
-            @click="handleResetMfa(record)"
-          >
-            {{ $t('system.texts.resetMfa') }}
-          </a-button>
-          <a-button
-            v-access:code="'system:user:delete'"
-            :disabled="isUserOperationLocked(record, operationContext)"
-            danger
-            size="small"
-            type="link"
-            @click="handleDelete(record)"
-          >
-            {{ $t('system.texts.delete') }}
-          </a-button>
+          <TableRowMore :items="moreActions(record as UserApi.Item)" />
         </template>
       </template>
     </a-table>

@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "Script tích hợp",
   "operlog.actions.restore-profile": "Khôi phục hồ sơ từ bản sao lưu",
   "operlog.targets.tenant_member": "Thành viên",
-  "operlog.actions.restore-finished": "Hoàn tất khôi phục bản sao lưu"
+  "operlog.actions.restore-finished": "Hoàn tất khôi phục bản sao lưu",
+  "operlog.actions.batch-close": "Đóng đơn hàng hàng loạt",
+  "operlog.actions.batch-review": "Gửi duyệt hàng loạt",
+  "operlog.actions.batch-status": "Bật hoặc tắt hàng loạt khách thuê",
+  "operlog.actions.archive": "Lưu trữ",
+  "operlog.actions.maintenance": "Chuyển sang bảo trì / Kết thúc bảo trì",
+  "operlog.actions.platform-maintenance": "Bảo trì toàn nền tảng"
 }

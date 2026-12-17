@@ -1665,6 +1665,27 @@
         "properties": {},
         "type": "object"
       },
+      "admin.commerce.CommerceContractBatchReviewReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.commerce.CommerceContractBatchReviewRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.commerce.CommerceContractItem": {
         "properties": {
           "archivedAt": {
@@ -1993,6 +2014,51 @@
           },
           "status": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.commerce.CommerceOrderBatchCloseItem": {
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "reason": {
+            "description": "失败原因",
+            "type": "string"
+          },
+          "status": {
+            "description": "3 已关闭，2 已付款，0 处理失败",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.commerce.CommerceOrderBatchCloseReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.commerce.CommerceOrderBatchCloseRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.commerce.CommerceOrderBatchCloseItem"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -8106,12 +8172,17 @@
       },
       "admin.jobcenter.AlertEventRetryReq": {
         "properties": {
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -12218,13 +12289,17 @@
       },
       "admin.monitor.AlertIncidentAcknowledgeReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -12799,9 +12874,13 @@
       },
       "admin.monitor.CronLogConfirmReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           },
           "remark": {
             "maxLength": 255,
@@ -12816,7 +12895,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "remark",
           "result"
         ],
@@ -13468,12 +13547,17 @@
           "enabled": {
             "type": "boolean"
           },
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -17029,13 +17113,17 @@
       },
       "admin.system.ExportTaskCancelReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -17045,12 +17133,47 @@
       },
       "admin.system.ExportTaskCreateReq": {
         "properties": {
+          "confirmed": {
+            "description": "超过一万条时已确认导出",
+            "type": "boolean"
+          },
           "exportType": {
             "enum": [
               "user",
               "member",
               "oper_log",
-              "login_log"
+              "login_log",
+              "tenant",
+              "tenant_package",
+              "order",
+              "payment",
+              "refund",
+              "invoice",
+              "contract",
+              "balance_log",
+              "points_log",
+              "checkin",
+              "member_login_log",
+              "member_group",
+              "member_level",
+              "member_notice",
+              "sms_log",
+              "cron_log",
+              "alert_incident",
+              "role",
+              "post",
+              "dict_type",
+              "dict_data",
+              "article",
+              "document",
+              "notice",
+              "attachment",
+              "release",
+              "job",
+              "execution",
+              "alert_event",
+              "delivery",
+              "employee"
             ],
             "type": "string"
           },
@@ -17218,15 +17341,84 @@
         },
         "type": "object"
       },
-      "admin.system.ExportTaskRetryReq": {
+      "admin.system.ExportTaskPreviewReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "exportType": {
+            "enum": [
+              "user",
+              "member",
+              "oper_log",
+              "login_log",
+              "tenant",
+              "tenant_package",
+              "order",
+              "payment",
+              "refund",
+              "invoice",
+              "contract",
+              "balance_log",
+              "points_log",
+              "checkin",
+              "member_login_log",
+              "member_group",
+              "member_level",
+              "member_notice",
+              "sms_log",
+              "cron_log",
+              "alert_incident",
+              "role",
+              "post",
+              "dict_type",
+              "dict_data",
+              "article",
+              "document",
+              "notice",
+              "attachment",
+              "release",
+              "job",
+              "execution",
+              "alert_event",
+              "delivery",
+              "employee"
+            ],
+            "type": "string"
+          },
+          "query": {
+            "additionalProperties": true,
+            "maxLength": 20,
+            "type": "object"
           }
         },
         "required": [
-          "id"
+          "exportType"
+        ],
+        "type": "object"
+      },
+      "admin.system.ExportTaskPreviewRes": {
+        "properties": {
+          "confirmRequired": {
+            "type": "boolean"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.ExportTaskRetryReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
         ],
         "type": "object"
       },
@@ -20257,14 +20449,17 @@
       },
       "admin.system.NotificationRetryReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -20379,6 +20574,35 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "admin.system.NotificationTemplateStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.system.NotificationTemplateStatusRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.system.NotificationTemplatesReq": {
@@ -23729,6 +23953,36 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "admin.tenant.TenantBatchStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.tenant.TenantBatchStatusRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.tenant.TenantDataExportCreateReq": {
@@ -42379,6 +42633,97 @@
         "x-response-type": "ExportTaskListRes"
       }
     },
+    "/api/v1/admin/export-task/preview": {
+      "post": {
+        "operationId": "ExportTaskPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.ExportTaskPreviewReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.ExportTaskPreviewRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "预检导出权限和数据量",
+        "tags": [
+          "导出任务"
+        ],
+        "x-permission": "system:export:create",
+        "x-request-type": "ExportTaskPreviewReq",
+        "x-response-type": "ExportTaskPreviewRes"
+      }
+    },
     "/api/v1/admin/export-task/retry": {
       "post": {
         "operationId": "ExportTaskRetry",
@@ -58723,6 +59068,97 @@
         "x-response-type": "NotificationMessageTemplateSaveRes"
       }
     },
+    "/api/v1/admin/notification-center/templates/status": {
+      "post": {
+        "operationId": "NotificationTemplateStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.NotificationTemplateStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.NotificationTemplateStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "批量启停消息模板",
+        "tags": [
+          "通知中心"
+        ],
+        "x-permission": "notification:template:manage",
+        "x-request-type": "NotificationTemplateStatusReq",
+        "x-response-type": "NotificationTemplateStatusRes"
+      }
+    },
     "/api/v1/admin/online/kick": {
       "post": {
         "operationId": "OnlineKick",
@@ -61496,6 +61932,97 @@
         "x-response-type": "TenantRestoreListRes"
       }
     },
+    "/api/v1/admin/platform/commerce/contract/batch-review": {
+      "post": {
+        "operationId": "CommerceContractBatchReview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.commerce.CommerceContractBatchReviewReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.commerce.CommerceContractBatchReviewRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "批量提交合同审核",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "tenant:commerce:contract",
+        "x-request-type": "CommerceContractBatchReviewReq",
+        "x-response-type": "CommerceContractBatchReviewRes"
+      }
+    },
     "/api/v1/admin/platform/commerce/contract/list": {
       "get": {
         "operationId": "CommerceContractList",
@@ -62106,6 +62633,97 @@
         "x-permission": "tenant:commerce:invoice",
         "x-request-type": "CommerceInvoiceStatusReq",
         "x-response-type": "CommerceInvoiceStatusRes"
+      }
+    },
+    "/api/v1/admin/platform/commerce/order/batch-close": {
+      "post": {
+        "operationId": "CommerceOrderBatchClose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.commerce.CommerceOrderBatchCloseReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.commerce.CommerceOrderBatchCloseRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "批量关闭待支付订单",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "tenant:commerce:batch-close",
+        "x-request-type": "CommerceOrderBatchCloseReq",
+        "x-response-type": "CommerceOrderBatchCloseRes"
       }
     },
     "/api/v1/admin/platform/commerce/order/close": {
@@ -65125,6 +65743,97 @@
         "x-permission": "tenant:delete",
         "x-request-type": "TenantArchiveReq",
         "x-response-type": "TenantArchiveRes"
+      }
+    },
+    "/api/v1/admin/platform/tenant/batch-status": {
+      "post": {
+        "operationId": "TenantBatchStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.tenant.TenantBatchStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.TenantBatchStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "批量启停未过期的普通租户",
+        "tags": [
+          "租户管理"
+        ],
+        "x-permission": "tenant:batch-status",
+        "x-request-type": "TenantBatchStatusReq",
+        "x-response-type": "TenantBatchStatusRes"
       }
     },
     "/api/v1/admin/platform/tenant/delete": {

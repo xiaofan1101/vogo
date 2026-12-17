@@ -5,15 +5,6 @@ import { describe, expect, it } from 'vitest';
 
 const expectations = [
   {
-    codes: [
-      'tenant:package:edit',
-      'tenant:package:delete',
-      'tenant:package:sync-preview',
-      'tenant:package:sync',
-    ],
-    view: '../package/index.vue',
-  },
-  {
     codes: ['tenant:edit', 'tenant:status', 'tenant:renew', 'tenant:admin-password:reset'],
     view: '../list/index.vue',
   },

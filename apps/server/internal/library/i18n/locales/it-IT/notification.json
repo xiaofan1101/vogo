@@ -28,8 +28,6 @@
   "notification.delivery_changed": "Lo stato della consegna è cambiato.",
   "notification.delivery_channel_failed": "Il canale non è riuscito a inviare il messaggio. Controllare le impostazioni del canale o l'indirizzo di ricezione.",
   "notification.delivery_email_invalid": "Il formato dell'indirizzo email del destinatario non è valido.",
-  "notification.delivery_id_invalid": "L'ID della consegna non è valido.",
-  "notification.delivery_id_required": "Inserire l'ID della consegna.",
   "notification.delivery_notice_withdrawn": "Il messaggio è stato disabilitato o eliminato.",
   "notification.delivery_phone_invalid": "Il formato del numero di cellulare del destinatario non è valido.",
   "notification.delivery_sending_interrupted": "L'invio è stato interrotto o il risultato è scaduto. Verificare con il canale prima di intervenire.",

@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "URL notifikasi tidak boleh lebih dari 2048 karakter.",
   "commerce.offline_payment_manual_only": "Pembayaran offline hanya dapat dikonfirmasi dengan mendaftarkan bukti penerimaan di konsol admin.",
   "commerce.order_already_paid": "Pesanan sudah dibayar. Anda tidak dapat mengonfirmasi pembayaran lagi.",
+  "commerce.batch_close_not_started": "Waktu habis atau permintaan terputus. Pesanan belum diproses. Segarkan dan coba lagi.",
   "commerce.order_close_amount_mismatch": "Saluran pembayaran menunjukkan pembayaran yang jumlahnya tidak cocok dengan pesanan. Periksa secara manual.",
   "commerce.order_close_remote_failed": "Gagal menutup pesanan di saluran pembayaran. Coba lagi nanti. Jika transaksi saluran telah dikembalikan dananya, periksa secara manual.",
   "commerce.order_close_remote_open": "Pesanan belum ditutup di saluran pembayaran. Coba lagi nanti.",

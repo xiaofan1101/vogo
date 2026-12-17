@@ -124,14 +124,25 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     itemPage.value = 1;
   }
 
+  let requestId = 0;
+  watch(
+    selectedNamespaceId,
+    () => {
+      requestId++;
+      clearItemSelection();
+    },
+    { flush: 'sync' },
+  );
+
   async function loadItems() {
-    clearItemSelection();
+    const request = ++requestId;
     if (!selectedNamespaceId.value) return resetItems();
     const namespaceId = selectedNamespaceId.value;
     let data = await getConfigItemsApi(namespaceId, {
       page: itemPage.value,
       pageSize: itemPageSize.value,
     });
+    if (request !== requestId) return;
     // 删除或停用后当前页可能已经越过最后一页，回到最后一页重新加载。
     const lastPage = Math.max(1, Math.ceil(data.total / itemPageSize.value));
     if (data.items.length === 0 && itemPage.value > lastPage) {
@@ -141,6 +152,7 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
         pageSize: itemPageSize.value,
       });
     }
+    if (request !== requestId) return;
     items.value = data.items;
     itemTotal.value = data.total;
   }
@@ -160,7 +172,6 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     selectedEnvironmentId.value = undefined;
     selectedClusterId.value = undefined;
     selectedNamespaceId.value = undefined;
-    clearItemSelection();
   }
 
   async function loadWorkspaceContext() {

@@ -7,6 +7,9 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { getMemberPointsLogApi } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
@@ -14,6 +17,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberPointsLog' });
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('memberPointsLog', extraFilterFields.value),
@@ -37,10 +41,25 @@ const listTotal = useListTotal();
 const searchForm = reactive({ memberId: undefined as string | undefined });
 
 const columns = computed(() => [
-  { dataIndex: 'username', title: $t('member.pointsLog.memberAccount'), width: 160 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'username',
+    title: $t('member.pointsLog.memberAccount'),
+    width: 160,
+  },
   { dataIndex: 'changeType', title: $t('member.pointsLog.type'), width: 120 },
-  { dataIndex: 'points', title: $t('member.pointsLog.changedPoints'), width: 120 },
-  { dataIndex: 'balance', title: $t('member.pointsLog.balance'), width: 120 },
+  {
+    dataIndex: 'points',
+    align: 'right' as const,
+    title: $t('member.pointsLog.changedPoints'),
+    width: 120,
+  },
+  {
+    dataIndex: 'balance',
+    align: 'right' as const,
+    title: $t('member.pointsLog.balance'),
+    width: 120,
+  },
   { dataIndex: 'reason', title: $t('member.pointsLog.reason'), width: 260 },
   {
     customRender: renderDateTimeCell,
@@ -51,22 +70,26 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const listParams = {
-      ...buildListFilterParams(extraFilters),
-      memberId: searchForm.memberId,
+      ...buildListFilterParams(applied.value.extraFilters),
+      memberId: applied.value.searchForm.memberId,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getMemberPointsLogApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('points_log', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getMemberPointsLogApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -78,10 +101,16 @@ function handleTableChange(pag: any) {
 
 onMounted(loadData);
 const initialListSearch = { ...searchForm };
-function handleListSearch() {
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleListSearch,
+} = useListQuery({
+  filters: () => ({ searchForm, extraFilters }),
+  load: loadData,
+  pagination,
+});
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(searchForm, initialListSearch);
@@ -90,7 +119,7 @@ function handleListReset() {
 </script>
 
 <template>
-  <BusinessDataView :title="$t('member.pointsLog.title')">
+  <BusinessDataView :list-export="listExport" :title="$t('member.pointsLog.title')">
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">
         <a-form-item :label="$t('member.pointsLog.memberId')">
@@ -107,8 +136,7 @@ function handleListReset() {
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>

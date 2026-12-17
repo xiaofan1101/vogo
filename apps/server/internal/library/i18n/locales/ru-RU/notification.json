@@ -28,8 +28,6 @@
   "notification.delivery_changed": "Статус доставки изменился.",
   "notification.delivery_channel_failed": "Канал не смог отправить сообщение. Проверьте настройки канала или адрес получателя.",
   "notification.delivery_email_invalid": "Недопустимый адрес эл. почты получателя.",
-  "notification.delivery_id_invalid": "Недопустимый ID доставки.",
-  "notification.delivery_id_required": "Укажите ID доставки.",
   "notification.delivery_notice_withdrawn": "Сообщение было отключено или удалено.",
   "notification.delivery_phone_invalid": "Недопустимый номер телефона получателя.",
   "notification.delivery_sending_interrupted": "Отправка была прервана или истекло время ожидания. Уточните результат в канале, прежде чем предпринимать действия.",

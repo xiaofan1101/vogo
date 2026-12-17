@@ -75,6 +75,7 @@
   "commerce.notify_url_too_long": "La URL de notificación asíncrona no puede superar los 2048 caracteres.",
   "commerce.offline_payment_manual_only": "Los cobros fuera de línea solo se pueden confirmar registrando un justificante de cobro en la consola de administración.",
   "commerce.order_already_paid": "El pedido ya se ha pagado. No puede volver a confirmar el cobro.",
+  "commerce.batch_close_not_started": "Tiempo agotado o solicitud interrumpida. Pedido sin procesar. Actualiza y vuelve a intentarlo.",
   "commerce.order_close_amount_mismatch": "El canal de pago muestra un pago cuyo importe no coincide con el del pedido. Revíselo manualmente.",
   "commerce.order_close_remote_failed": "No se pudo cerrar el pedido en el canal de pago. Inténtelo de nuevo más tarde. Si la transacción del canal ya se ha reembolsado o se da un caso similar, revísela manualmente.",
   "commerce.order_close_remote_open": "El pedido todavía no se ha cerrado en el canal de pago. Inténtelo de nuevo más tarde.",

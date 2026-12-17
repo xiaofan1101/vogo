@@ -2,11 +2,12 @@ package monitor
 
 import (
 	"context"
-	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/monitor"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/pgmodel"
 	cronservice "vogo/internal/service/monitor/cron"
+	"vogo/internal/service/monitor/cron/logquery"
 )
 
 var Cron = cCron{}
@@ -46,7 +47,7 @@ func (c *cCron) RunNow(ctx context.Context, req *v1.CronRunReq) (*v1.CronRunRes,
 
 func (c *cCron) LogList(ctx context.Context, req *v1.CronLogListReq) (*v1.CronLogListRes, error) {
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
-	output, err := cronservice.Cron().LogList(ctx, mapCronLogListInput(req))
+	output, err := logquery.List(ctx, mapCronLogListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -78,5 +79,5 @@ func (c *cCron) Preview(ctx context.Context, req *v1.CronPreviewReq) (*v1.CronPr
 
 // LogConfirm 人工确认结果未知的执行
 func (c *cCron) LogConfirm(ctx context.Context, req *v1.CronLogConfirmReq) (*v1.CronLogConfirmRes, error) {
-	return &v1.CronLogConfirmRes{}, cronservice.Cron().ConfirmLog(ctx, req.Id, req.Result == "succeeded", req.Remark)
+	return &v1.CronLogConfirmRes{}, cronservice.Cron().BatchConfirmLog(ctx, req.Ids, req.Result == "succeeded", req.Remark)
 }

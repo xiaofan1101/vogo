@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "백업 조회",
   "menu.seed.TenantBackupRestore": "백업 복원",
   "menu.seed.TenantCommerce": "구독 주문",
+  "menu.seed.TenantCommerceBatchClose": "주문 일괄 종료",
   "menu.seed.TenantCommerceConfig": "결제 설정",
   "menu.seed.TenantCommerceContract": "계약 관리",
   "menu.seed.TenantCommerceInvoice": "인보이스 관리",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "노드 관리",
   "menu.seed.ServerNodeList": "Server 노드 보기",
   "menu.seed.ServerNodeSyncMasterKey": "로컬 마스터 키 동기화",
-  "menu.seed.ServerEncryption": "암호화 마스터 키"
+  "menu.seed.ServerEncryption": "암호화 마스터 키",
+  "menu.seed.TenantExport": "테넌트 내보내기",
+  "menu.seed.TenantPackageExport": "요금제 내보내기",
+  "menu.seed.TenantBatchStatus": "테넌트 일괄 활성화 또는 비활성화"
 }

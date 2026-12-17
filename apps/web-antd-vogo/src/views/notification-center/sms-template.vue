@@ -16,10 +16,13 @@ import {
 } from '#/api/notification-center/sms';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -62,7 +65,13 @@ const form = reactive({
 const sendForm = reactive({ phone: '', requestId: '', templateId: '', variablesText: '{}' });
 const preview = ref('');
 const columns = computed(() => [
-  { dataIndex: 'code', ellipsis: true, title: $t('operations.common.code'), width: 180 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'code',
+    ellipsis: true,
+    title: $t('operations.common.code'),
+    width: 180,
+  },
   { dataIndex: 'name', ellipsis: true, title: $t('operations.sms.templateName'), width: 200 },
   { dataIndex: 'content', ellipsis: true, title: $t('operations.sms.content'), width: 320 },
   { dataIndex: 'signature', ellipsis: true, title: $t('operations.sms.signature'), width: 160 },
@@ -74,7 +83,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   ...createAuditColumns(),
-  { key: 'action', title: $t('operations.common.actions'), width: 260 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -93,8 +102,8 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getSmsTemplateListApi({
-      ...buildListFilterParams(extraFilters),
-      ...search,
+      ...buildListFilterParams(applied.value.extraFilters),
+      ...applied.value.search,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -201,11 +210,16 @@ function handleDataViewChange() {
   void loadData();
 }
 const initialListSearch = { ...search };
-function handleListSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  refresh,
+  search: handleListSearch,
+} = useListQuery({
+  filters: () => ({ search, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(search, initialListSearch);
@@ -249,12 +263,18 @@ useFieldAccess('sms:template');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <div v-access:code="'sms:template:list'" class="flex flex-wrap items-center gap-2">
+        <ListCreateButton v-access:code="'sms:template:manage'" @click="edit()">
+          {{ $t('operations.common.add') }}
+        </ListCreateButton>
+      </div></template
+    >
+    <template #batch>
       <div v-access:code="'sms:template:list'" class="flex flex-wrap items-center gap-2">
         <TableBatchActions
           allow-delete
@@ -267,12 +287,8 @@ useFieldAccess('sms:template');
           @delete="handleBatchDelete"
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
-        />
-        <a-button v-access:code="'sms:template:manage'" type="primary" @click="edit()">
-          {{ $t('operations.common.add') }}
-        </a-button>
-      </div>
-    </template>
+        /></div
+    ></template>
     <div v-access:code="'sms:template:list'">
       <a-table
         :scroll="{ x: 'max-content' }"

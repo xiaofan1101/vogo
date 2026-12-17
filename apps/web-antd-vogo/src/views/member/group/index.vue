@@ -15,10 +15,14 @@ import {
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -26,6 +30,7 @@ import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberGroup' });
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('memberGroup', extraFilterFields.value),
@@ -56,13 +61,19 @@ const form = reactive({
   status: 1,
 });
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('operations.member.groupName'), width: 200 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('operations.member.groupName'),
+    width: 200,
+  },
   { dataIndex: 'code', ellipsis: true, title: $t('operations.common.code'), width: 160 },
   { dataIndex: 'menuIds', title: $t('operations.member.menuPermissions'), width: 260 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
-  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 90 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('operations.common.sort'), width: 90 },
   ...createAuditColumns(),
-  { key: 'action', title: $t('operations.common.actions'), width: 160 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -84,22 +95,27 @@ function handleDataViewChange() {
 }
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
+    const listParams = {
+      ...buildListFilterParams(applied.value.extraFilters),
+      ...applied.value.search,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    };
     const [groupData, menuData] = await Promise.all([
-      getMemberGroupListApi({
-        ...buildListFilterParams(extraFilters),
-        ...search,
-        page: pagination.current,
-        pageSize: pagination.pageSize,
-      }),
+      getMemberGroupListApi(listParams),
       getMemberMenuListApi(),
     ]);
+
+    if (!isCurrent()) return;
+    setListExport('member_group', listParams, groupData);
     rows.value = groupData.items;
     pagination.total = groupData.total;
     menus.value = menuData.items;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -150,11 +166,17 @@ function remove(record: MemberApi.GroupItem) {
 
 onMounted(loadData);
 const initialListSearch = { ...search };
-function handleListSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleListSearch,
+} = useListQuery({
+  filters: () => ({ search, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(search, initialListSearch);
@@ -166,6 +188,7 @@ useFieldAccess('member:group');
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('operations.member.groupTitle')"
     resource="member:group"
     :fields="[
@@ -202,12 +225,18 @@ useFieldAccess('member:group');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <div v-access:code="'member:group:list'" class="flex flex-wrap items-center gap-2">
+        <ListCreateButton v-access:code="'member:group:add'" @click="edit()">
+          {{ $t('operations.common.add') }}
+        </ListCreateButton>
+      </div></template
+    >
+    <template #batch>
       <div v-access:code="'member:group:list'" class="flex flex-wrap items-center gap-2">
         <TableBatchActions
           allow-delete
@@ -220,12 +249,8 @@ useFieldAccess('member:group');
           @delete="handleBatchDelete"
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
-        />
-        <a-button v-access:code="'member:group:add'" type="primary" @click="edit()">
-          {{ $t('operations.common.add') }}
-        </a-button>
-      </div>
-    </template>
+        /></div
+    ></template>
     <div v-access:code="'member:group:list'">
       <a-table
         :scroll="{ x: 'max-content' }"

@@ -16,7 +16,10 @@ import {
 } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
@@ -25,7 +28,7 @@ import { formatDuration, statusColor, statusText } from '../shared';
 import ExecutionDetailDrawer from './detail-drawer.vue';
 
 defineOptions({ name: 'JobCenterExecutions' });
-
+const { listExport, setListExport } = useListExport();
 const { hasAccessByCodes } = useAccess();
 const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
 const loading = ref(false);
@@ -44,10 +47,20 @@ const filters = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'jobName', title: $t('task-center.executions.job'), width: 230 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'jobName',
+    title: $t('task-center.executions.job'),
+    width: 230,
+  },
   { dataIndex: 'triggerType', title: $t('task-center.executions.triggerType'), width: 125 },
   { dataIndex: 'progress', title: $t('task-center.executions.progress'), width: 170 },
-  { dataIndex: 'durationMs', title: $t('task-center.executions.duration'), width: 110 },
+  {
+    align: 'right' as const,
+    dataIndex: 'durationMs',
+    title: $t('task-center.executions.duration'),
+    width: 110,
+  },
   { dataIndex: 'startedAt', title: $t('task-center.executions.startedAt'), width: 180 },
   { dataIndex: 'error', title: $t('task-center.executions.error'), ellipsis: true, width: 300 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 115 },
@@ -55,36 +68,42 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   errorMessage.value = '';
   try {
-    const [startedFrom, startedTo] = getInclusiveFilterRange(startedRange.value) || [];
+    const [startedFrom, startedTo] = getInclusiveFilterRange(applied.value.startedRange) || [];
     const listParams = {
-      jobId: filters.jobId,
+      jobId: applied.value.filters.jobId,
       page: pagination.current,
       pageSize: pagination.pageSize,
       startedFrom,
       startedTo,
-      status: filters.status,
-      triggerType: filters.triggerType,
+      status: applied.value.filters.status,
+      triggerType: applied.value.filters.triggerType,
     };
     const data = await getExecutionsApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('execution', listParams, data);
+
     executions.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getExecutionsApi({ ...listParams, exactTotal: true }, options),
     );
   } catch {
+    if (!isCurrent()) return;
     errorMessage.value = $t('task-center.common.loadFailed');
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
-function search() {
-  pagination.current = 1;
-  loadData();
-}
+const { applied, beginRequest, refresh, search } = useListQuery({
+  filters: () => ({ filters, startedRange: startedRange.value }),
+  load: loadData,
+  pagination,
+});
 
 function reset() {
   filters.jobId = undefined;
@@ -155,6 +174,7 @@ useFieldAccess('job-center:execution');
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('task-center.executions.title')"
     :description="$t('task-center.executions.description')"
     resource="job-center:execution"
@@ -168,7 +188,7 @@ useFieldAccess('job-center:execution');
     @change="handleDataViewChange"
   >
     <template #search>
-      <a-form layout="inline">
+      <a-form layout="inline" @submit.prevent="search">
         <a-form-item :label="$t('task-center.executions.job')" data-field="jobId" data-field-query>
           <a-select
             v-model:value="filters.jobId"
@@ -220,19 +240,9 @@ useFieldAccess('job-center:execution');
           <HistoryRangePicker v-model:value="startedRange" />
         </a-form-item>
         <a-form-item>
-          <a-space>
-            <a-button type="primary" @click="search">
-              {{ $t('task-center.common.search') }}
-            </a-button>
-            <a-button @click="reset">{{ $t('task-center.common.reset') }}</a-button>
-          </a-space>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
-    </template>
-    <template #actions>
-      <a-button :loading="loading" @click="loadData">
-        {{ $t('task-center.common.refresh') }}
-      </a-button>
     </template>
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 

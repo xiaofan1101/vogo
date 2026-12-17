@@ -12,6 +12,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
+	"vogo/internal/service/monitor/cron/logquery"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -39,7 +40,7 @@ func TestCronLogListScopesToSelectedTaskPostgres(t *testing.T) {
 	var output *model.CronLogListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		output, err = Cron().LogList(ctx, &model.CronLogListInput{
+		output, err = logquery.List(ctx, &model.CronLogListInput{
 			Page: 1, PageSize: 10, Status: -1, TaskName: "数据清理", InvokeTarget: "cleanup_primary",
 		})
 		return err

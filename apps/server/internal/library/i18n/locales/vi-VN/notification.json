@@ -28,8 +28,6 @@
   "notification.delivery_changed": "Trạng thái gửi đã thay đổi.",
   "notification.delivery_channel_failed": "Kênh gửi thất bại. Vui lòng kiểm tra cấu hình kênh hoặc địa chỉ nhận.",
   "notification.delivery_email_invalid": "Định dạng email nhận không hợp lệ.",
-  "notification.delivery_id_invalid": "ID bản ghi gửi không hợp lệ.",
-  "notification.delivery_id_required": "ID bản ghi gửi không được để trống.",
   "notification.delivery_notice_withdrawn": "Tin nhắn đã bị tắt hoặc bị xóa.",
   "notification.delivery_phone_invalid": "Định dạng số điện thoại nhận không hợp lệ.",
   "notification.delivery_sending_interrupted": "Tiến trình gửi bị gián đoạn hoặc kết quả quá thời gian chờ. Vui lòng đối chiếu với kênh rồi xử lý.",

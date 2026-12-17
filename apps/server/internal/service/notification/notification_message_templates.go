@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
+	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 	"vogo/utility/viewtime"
 )
@@ -195,4 +196,25 @@ func (s *sNotificationCenter) PreviewTemplate(ctx context.Context, title, conten
 		return "", "", err
 	}
 	return renderNotificationTemplate(title, content, values)
+}
+
+func (s *sNotificationCenter) TemplateStatus(ctx context.Context, ids []int64, status int) error {
+	if err := requireNotificationPermission(ctx, "notification:template:manage"); err != nil {
+		return err
+	}
+	if status != 1 && status != 2 {
+		return inputerror.Invalid("common.status_invalid")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockNotificationTenantTx(ctx, tx, tenant); err != nil {
+			return err
+		}
+		result, err := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant}).WhereIn("id", ids).Data(do.NotificationMessageTemplate{Status: status, UpdatedBy: bizctx.UserID(ctx)}).Update()
+		return pgmodel.RequireAffected(result, err, len(ids), "notification.template_not_found")
+	})
 }

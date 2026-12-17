@@ -52,5 +52,11 @@
   "export.type_required": "请选择导出类型",
   "export.type_too_long": "导出类型不能超过64个字符",
   "export.type_unsupported": "不支持的导出类型",
-  "export.view_all_forbidden": "没有查看全部导出任务的权限"
+  "export.view_all_forbidden": "没有查看全部导出任务的权限",
+  "export.confirm_required": "请先确认大批量导出",
+  "export.empty": "当前列表没有可导出的数据",
+  "export.type_name_payment": "支付流水",
+  "export.type_name_refund": "退款",
+  "export.type_name_dict_type": "字典类型",
+  "export.type_name_dict_data": "字典管理"
 }

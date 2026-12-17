@@ -34,7 +34,13 @@ vi.mock('#/components/business-data-view.vue', () => ({
     props: { title: { default: '', type: String } },
     setup(props: { title: string }, { slots }: { slots: Slots }) {
       return () =>
-        h('main', [h('h1', props.title), slots.search?.(), slots.actions?.(), slots.default?.()]);
+        h('main', [
+          h('h1', props.title),
+          slots.extra?.(),
+          slots.batch?.(),
+          slots.actions?.(),
+          slots.default?.(),
+        ]);
     },
   },
 }));

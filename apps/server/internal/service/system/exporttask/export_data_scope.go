@@ -8,13 +8,43 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 )
 
-// exportDataScopeColumns 是各导出类型在列表查询里套用数据范围的列，与对应列表传给 ApplyDataScopeModelCondition 的一致：
-// 用户按账号本人和所属部门，会员按创建人和创建人部门，操作日志按操作人，登录日志按登录账号 ID。
+// exportDataScopeColumns 与各列表的本人、部门过滤列保持一致。没有按部门或个人筛选的资源仍需校验业务权限和租户范围。
 var exportDataScopeColumns = map[string]systemaccess.DataScopeColumns{
-	"user":      {Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"},
-	"member":    {Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"},
-	"oper_log":  {Alias: "l", UserIdColumn: "user_id"},
-	"login_log": {Alias: "l", UserIdColumn: "user_id"},
+	"tenant":           {},
+	"tenant_package":   {},
+	"order":            {},
+	"payment":          {},
+	"refund":           {},
+	"invoice":          {},
+	"contract":         {},
+	"balance_log":      {Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"},
+	"points_log":       {Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"},
+	"checkin":          {Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"},
+	"member_login_log": {Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"},
+	"member_group":     {},
+	"member_level":     {},
+	"member_notice":    {},
+	"sms_log":          {},
+	"cron_log":         {},
+	"alert_incident":   {},
+	"role":             {},
+	"post":             {},
+	"dict_type":        {},
+	"dict_data":        {},
+	"article":          {UserIdColumn: "id", DeptIdColumn: "dept_id"},
+	"document":         {UserIdColumn: "id", DeptIdColumn: "dept_id"},
+	"notice":           {},
+	"attachment":       {UserIdColumn: "id", DeptIdColumn: "dept_id"},
+	"release":          {},
+	"job":              {UserIdColumn: "created_by", DeptIdColumn: "dept_id"},
+	"execution":        {UserIdColumn: "created_by", DeptIdColumn: "dept_id"},
+	"alert_event":      {UserIdColumn: "created_by", DeptIdColumn: "dept_id"},
+	"delivery":         {},
+	"employee":         {UserIdColumn: "id", DeptIdColumn: "dept_id"},
+	"user":             {Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"},
+	"member":           {Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"},
+	"oper_log":         {Alias: "l", UserIdColumn: "user_id"},
+	"login_log":        {Alias: "l", UserIdColumn: "user_id"},
 }
 
 func exportDataScopeChangedError() error {

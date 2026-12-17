@@ -12,8 +12,6 @@
     "empty": "Tidak ada data",
     "loadFailed": "Gagal memuat, coba lagi nanti",
     "refresh": "Muat ulang",
-    "reset": "Atur ulang",
-    "search": "Cari",
     "status": "Status",
     "total": "Total {total} item"
   },

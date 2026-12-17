@@ -3,6 +3,8 @@ import type { AlertChannel, AlertDeliveryStatus, JobCenterApi } from '#/api/job-
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -12,16 +14,24 @@ import {
   retryAlertEventApi,
 } from '#/api/job-center';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { provideTableExport } from '#/components/resizable-table/table-export';
+import TableExportButton from '#/components/resizable-table/table-export-button.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import { alertChannelLabel, alertChannelOptions, statusColor, statusText } from '../shared';
 
 defineOptions({ name: 'TaskAlertEventsPanel' });
-
 const props = defineProps<{ jobs: JobCenterApi.JobOption[] }>();
-
+const { listExport, setListExport } = useListExport();
+const tableExport = provideTableExport();
+const { hasAccessByCodes } = useAccess();
 const loading = ref(false);
 const errorMessage = ref('');
 const events = ref<JobCenterApi.AlertEvent[]>([]);
@@ -42,13 +52,23 @@ const filters = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'ruleName', title: $t('task-center.alertEvents.rule'), width: 180 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'ruleName',
+    title: $t('task-center.alertEvents.rule'),
+    width: 180,
+  },
   { dataIndex: 'jobName', title: $t('task-center.alertEvents.job'), width: 220 },
   { dataIndex: 'executionId', title: $t('task-center.alertEvents.execution'), width: 190 },
   { dataIndex: 'eventType', title: $t('task-center.alertEvents.eventType'), width: 110 },
   { dataIndex: 'channel', title: $t('task-center.alertEvents.channel'), width: 100 },
   { dataIndex: 'receiver', title: $t('task-center.alertEvents.receiver'), width: 220 },
-  { dataIndex: 'retryCount', title: $t('task-center.alertEvents.retryCount'), width: 100 },
+  {
+    dataIndex: 'retryCount',
+    align: 'right' as const,
+    title: $t('task-center.alertEvents.retryCount'),
+    width: 100,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'scheduledAt',
@@ -80,36 +100,54 @@ async function loadAllRules() {
   rules.value = items;
 }
 
+const canBatch = computed(() => hasAccessByCodes(['job-center:alert:manage']));
+const {
+  clearSelection: clearBatchSelection,
+  loadingAction: batchLoading,
+  selectedIds: batchIds,
+  rowSelection: batchSelection,
+  handleBatchAction,
+} = useTableBatchSelection<JobCenterApi.AlertEvent>({
+  onSuccess: () => loadData(),
+  getCheckboxProps: (row) => ({ disabled: row.status !== 'failed' }),
+});
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   errorMessage.value = '';
   try {
     const listParams = {
-      channel: filters.channel,
-      executionId: filters.executionId.trim() || undefined,
-      jobId: filters.jobId,
+      channel: applied.value.channel,
+      executionId: applied.value.executionId.trim() || undefined,
+      jobId: applied.value.jobId,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      ruleId: filters.ruleId,
-      status: filters.status,
+      ruleId: applied.value.ruleId,
+      status: applied.value.status,
     };
     const result = await getAlertEventsApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('alert_event', listParams, result);
+
     events.value = result.items;
     pagination.total = result.total;
     listTotal.update(result, (options) =>
       getAlertEventsApi({ ...listParams, exactTotal: true }, options),
     );
   } catch {
+    if (!isCurrent()) return;
     errorMessage.value = $t('task-center.common.loadFailed');
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
-function search() {
-  pagination.current = 1;
-  loadData();
-}
+const { applied, beginRequest, refresh, search } = useListQuery({
+  clearSelection: clearBatchSelection,
+  filters: () => filters,
+  load: loadData,
+  pagination,
+});
 
 function reset() {
   filters.channel = undefined;
@@ -131,9 +169,9 @@ function retry(record: JobCenterApi.AlertEvent) {
     content: $t('task-center.alertEvents.retryConfirm'),
     title: $t('task-center.alertEvents.retry'),
     async onOk() {
-      await retryAlertEventApi(record.id);
+      await retryAlertEventApi([record.id]);
       message.success($t('task-center.alertEvents.retryQueued'));
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -145,7 +183,7 @@ function cancel(record: JobCenterApi.AlertEvent) {
     async onOk() {
       await cancelAlertEventApi(record.id);
       message.success($t('task-center.alertEvents.cancelled'));
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -170,6 +208,20 @@ onMounted(async () => {
     />
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
     <ListPageToolbar class="mb-4">
+      <template v-if="canBatch" #batch
+        ><TableBatchActions
+          :busy="loading"
+          :selected-count="batchIds.length"
+          :loading-action="batchLoading"
+          @clear="clearBatchSelection"
+          :actions="[
+            {
+              key: 'retry',
+              label: $t('task-center.alertEvents.retry'),
+              run: () => handleBatchAction(retryAlertEventApi),
+            },
+          ]"
+      /></template>
       <template #search>
         <a-form layout="inline" @submit.prevent="search">
           <a-form-item :label="$t('task-center.alertEvents.rule')">
@@ -215,19 +267,17 @@ onMounted(async () => {
             />
           </a-form-item>
           <a-form-item>
-            <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-            <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+            <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
           </a-form-item>
         </a-form>
       </template>
       <template #actions>
-        <a-button :loading="loading" @click="loadData">
-          {{ $t('common.refresh') }}
-        </a-button>
+        <TableExportButton v-if="listExport" :list-export="listExport" :registry="tableExport" />
       </template>
     </ListPageToolbar>
 
     <a-table
+      :row-selection="canBatch ? batchSelection : undefined"
       :columns="columns"
       :data-source="events"
       :loading="loading"

@@ -28,8 +28,6 @@
   "notification.delivery_changed": "The delivery status has changed.",
   "notification.delivery_channel_failed": "The channel could not send the message. Check the channel settings or the recipient address.",
   "notification.delivery_email_invalid": "The recipient's email address is invalid.",
-  "notification.delivery_id_invalid": "The delivery ID is invalid.",
-  "notification.delivery_id_required": "The delivery ID is required.",
   "notification.delivery_notice_withdrawn": "The message was disabled or deleted.",
   "notification.delivery_phone_invalid": "The recipient's phone number is invalid.",
   "notification.delivery_sending_interrupted": "Sending was interrupted or timed out. Check with the channel before taking action.",

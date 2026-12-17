@@ -106,3 +106,7 @@ func (s *sCron) ConfirmLog(ctx context.Context, id int64, succeeded bool, remark
 		return err
 	})
 }
+
+func (s *sCron) BatchConfirmLog(ctx context.Context, ids []int64, succeeded bool, remark string) error {
+	return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error { return s.ConfirmLog(ctx, id, succeeded, remark) })
+}

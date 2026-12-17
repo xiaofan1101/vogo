@@ -22,7 +22,10 @@ import {
 } from '#/api/open-api';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictTag from '#/components/dict-tag.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
+import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
@@ -74,7 +77,7 @@ async function load() {
       const result = await getAPITokensApi({
         page: pagination.current,
         pageSize: pagination.pageSize,
-        keyword: keyword.value,
+        keyword: applied.value.keyword,
       });
       if (version === loadVersion) {
         tokens.value = result.items;
@@ -92,14 +95,14 @@ const rows = computed(() => {
       [row.name, row.code, row.path]
         .join(' ')
         .toLowerCase()
-        .includes(keyword.value.trim().toLowerCase()) &&
-      (statusFilter.value === undefined || row.status === statusFilter.value),
+        .includes(applied.value.keyword.trim().toLowerCase()) &&
+      (applied.value.statusFilter === undefined || row.status === applied.value.statusFilter),
   );
 });
 // 接口分类和接口名称由服务端按界面语言翻译或选好；没有服务名时显示服务编码。
 const serviceName = (api: APIRegistration) => api.serviceName || api.service;
 const apiColumns = computed(() => [
-  { title: t('api'), ellipsis: true, key: 'name', width: 240 },
+  { fixed: 'left' as const, title: t('api'), ellipsis: true, key: 'name', width: 240 },
   { title: t('route'), key: 'route', width: 360 },
   { title: t('service'), key: 'service', width: 140 },
   { title: t('accessMode'), key: 'authMode', width: 130 },
@@ -107,7 +110,7 @@ const apiColumns = computed(() => [
   { title: t('actions'), key: 'action', fixed: 'right' as const, width: 155 },
 ]);
 const tokenColumns = computed(() => [
-  { title: t('tokenName'), dataIndex: 'name', ellipsis: true, width: 220 },
+  { fixed: 'left' as const, title: t('tokenName'), dataIndex: 'name', ellipsis: true, width: 220 },
   { title: t('tokenId'), dataIndex: 'tokenKey', width: 275 },
   { title: t('role'), dataIndex: 'roleName', width: 155 },
   { title: t('expiresAt'), key: 'expiresAt', width: 190 },
@@ -265,8 +268,14 @@ async function copy(value: string) {
     message.warning(t('copyManually'));
   }
 }
+const { applied, refresh, apply } = useListQuery({
+  filters: () => ({ keyword: keyword.value, statusFilter: statusFilter.value }),
+  load,
+  pagination,
+});
+
 function search() {
-  pagination.current = 1;
+  apply();
   if (mode.value === 'tokens') void load();
 }
 function reset() {
@@ -283,6 +292,10 @@ onMounted(load);
   <BusinessDataView :description="t(`${mode}Description`)" :title="t(mode)">
     <template #extra>
       <a-tag>{{ t('currentTenant') }}</a-tag>
+
+      <ListCreateButton v-if="canManage" @click="edit()">
+        {{ t(mode === 'apis' ? 'registerAPI' : 'newToken') }}
+      </ListCreateButton>
     </template>
     <template #search>
       <a-form layout="inline" @submit.prevent="search">
@@ -308,17 +321,11 @@ onMounted(load);
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
-      <a-button v-if="canManage" type="primary" @click="edit()">
-        {{ t(mode === 'apis' ? 'registerAPI' : 'newToken') }}
-      </a-button>
-    </template>
+
     <a-alert
       class="mb-4"
       type="info"

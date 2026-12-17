@@ -49,11 +49,7 @@ type remoteTrade struct {
 	ProviderTradeNo string
 }
 
-// OrderClose 关闭待支付订单；渠道已付款时按付款确认，返回已支付状态。
-func (s *sCommerce) OrderClose(ctx context.Context, req *model.CommerceOrderCloseInput) (*model.CommerceOrderPayOutput, error) {
-	if err := operlog.Require(ctx); err != nil {
-		return nil, err
-	}
+func orderCloseConfigs(ctx context.Context) ([]paymentProviderConfig, error) {
 	configs := make([]paymentProviderConfig, 0, len(officialPaymentProviderCodes))
 	for _, code := range officialPaymentProviderCodes {
 		cfg, err := paymentProviderConfigFromCtx(ctx, code)
@@ -61,6 +57,18 @@ func (s *sCommerce) OrderClose(ctx context.Context, req *model.CommerceOrderClos
 			return nil, err
 		}
 		configs = append(configs, cfg)
+	}
+	return configs, nil
+}
+
+// OrderClose 关闭待支付订单；渠道已付款时按付款确认，返回已支付状态。
+func (s *sCommerce) OrderClose(ctx context.Context, req *model.CommerceOrderCloseInput) (*model.CommerceOrderPayOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
+	configs, err := orderCloseConfigs(ctx)
+	if err != nil {
+		return nil, err
 	}
 	result, err := s.closeOrder(ctx, req.OrderId, configs)
 	if err != nil {

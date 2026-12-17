@@ -5,7 +5,6 @@
   "deletedAt": "Silinme zamanı",
   "actions": "İşlemler",
   "search": "İş adı veya kodla ara",
-  "refresh": "Yenile",
   "restore": "Geri yükle",
   "purge": "Kalıcı olarak sil",
   "restoreSelected": "Seçilenleri geri yükle",

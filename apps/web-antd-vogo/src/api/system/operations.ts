@@ -47,8 +47,23 @@ export namespace SystemOperationsApi {
   }
 }
 
-export function createExportTaskApi(exportType: string, query: Record<string, any> = {}) {
-  return requestClient.post<{ id: string }>('/admin/export-task/create', { exportType, query });
+export function previewExportTaskApi(exportType: string, query: Record<string, unknown>) {
+  return requestClient.post<{ total: number; confirmRequired: boolean }>(
+    '/admin/export-task/preview',
+    { exportType, query },
+  );
+}
+
+export function createExportTaskApi(
+  exportType: string,
+  query: Record<string, unknown>,
+  confirmed: boolean,
+) {
+  return requestClient.post<{ id: string }>('/admin/export-task/create', {
+    exportType,
+    query,
+    confirmed,
+  });
 }
 
 export function getExportTaskListApi(params: Record<string, any>, options?: ListRequestOptions) {
@@ -66,12 +81,12 @@ export function getExportTaskDetailApi(id: string) {
   );
 }
 
-export function cancelExportTaskApi(id: string) {
-  return requestClient.post('/admin/export-task/cancel', { id });
+export function cancelExportTaskApi(ids: string[]) {
+  return requestClient.post('/admin/export-task/cancel', { ids });
 }
 
-export function retryExportTaskApi(id: string) {
-  return requestClient.post('/admin/export-task/retry', { id });
+export function retryExportTaskApi(ids: string[]) {
+  return requestClient.post('/admin/export-task/retry', { ids });
 }
 
 export function downloadExportTaskApi(id: string) {

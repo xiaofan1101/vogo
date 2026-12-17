@@ -52,5 +52,11 @@
   "export.type_required": "エクスポートの種類を選択してください",
   "export.type_too_long": "エクスポートの種類は64文字以内で指定してください",
   "export.type_unsupported": "サポートされていないエクスポートの種類です",
-  "export.view_all_forbidden": "すべてのエクスポートタスクを閲覧する権限がありません"
+  "export.view_all_forbidden": "すべてのエクスポートタスクを閲覧する権限がありません",
+  "export.confirm_required": "大量出力を確認してください",
+  "export.empty": "現在の一覧にエクスポートできるデータはありません",
+  "export.type_name_payment": "支払い履歴",
+  "export.type_name_refund": "返金",
+  "export.type_name_dict_type": "辞書タイプ",
+  "export.type_name_dict_data": "辞書管理"
 }

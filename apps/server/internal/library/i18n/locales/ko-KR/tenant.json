@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "비밀번호를 재설정할 사용자를 선택하세요.",
   "tenant.restore_package_missing": "테넌트의 요금제가 존재하지 않거나 삭제되었습니다. 먼저 요금제를 복원한 후 테넌트를 복원하세요.",
   "tenant.tenant_required": "테넌트를 선택하세요.",
-  "tenant.user_required": "사용자를 선택하세요."
+  "tenant.user_required": "사용자를 선택하세요.",
+  "tenant.batch_status_changed": "테넌트 상태 또는 만료일이 변경되었습니다. 새로 고치세요."
 }

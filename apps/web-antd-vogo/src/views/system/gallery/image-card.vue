@@ -16,6 +16,7 @@ defineOptions({ name: 'GalleryImageCard' });
 
 const props = defineProps<{
   item: GalleryApi.Item;
+  selectable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -35,7 +36,13 @@ const uploadedText = computed(() =>
 </script>
 
 <template>
-  <article class="gallery-card flex flex-col overflow-hidden rounded-lg border bg-card">
+  <article class="gallery-card relative flex flex-col overflow-hidden rounded-lg border bg-card">
+    <a-checkbox
+      v-if="selectable"
+      class="absolute start-2 top-2 z-10 rounded bg-card px-1"
+      :value="item.id"
+      :aria-label="canView('name') ? item.name : item.id"
+    />
     <button
       class="gallery-card__cover bg-muted"
       :class="{ 'gallery-card__cover--disabled': canView('status') && !isEnabled }"

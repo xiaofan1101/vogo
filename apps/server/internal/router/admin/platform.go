@@ -52,6 +52,7 @@ func platformRoutes(group *ghttp.RouterGroup) {
 			group.Bind(tenant.Tenant.Detail)
 			group.Bind(tenant.Tenant.Edit)
 			group.Bind(tenant.Tenant.Delete)
+			group.Bind(tenant.Tenant.BatchStatus)
 			group.Bind(tenant.Tenant.SetStatus)
 			group.Bind(tenant.Tenant.SetMaintenance)
 			group.Bind(tenant.Tenant.SetPlatformMaintenance)
@@ -72,6 +73,7 @@ func platformRoutes(group *ghttp.RouterGroup) {
 			group.Bind(commerce.Commerce.OrderCreate)
 			group.Bind(commerce.Commerce.OrderPay)
 			group.Bind(commerce.Commerce.OrderClose)
+			group.Bind(commerce.Commerce.OrderBatchClose)
 			group.Bind(commerce.Commerce.PaymentList)
 			group.Bind(commerce.Commerce.PaymentChannelList)
 			group.Bind(commerce.Commerce.PaymentConfig)
@@ -84,6 +86,7 @@ func platformRoutes(group *ghttp.RouterGroup) {
 			group.Bind(commerce.Commerce.ContractList)
 			group.Bind(commerce.Commerce.ContractSave)
 			group.Bind(commerce.Commerce.ContractStatus)
+			group.Bind(commerce.Commerce.ContractBatchReview)
 		})
 		group.Group("/backup", func(group *ghttp.RouterGroup) {
 			group.Bind(tenant.TenantBackup.List)

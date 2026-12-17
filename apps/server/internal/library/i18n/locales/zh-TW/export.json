@@ -52,5 +52,11 @@
   "export.type_required": "請選擇匯出類型",
   "export.type_too_long": "匯出類型不能超過64個字元",
   "export.type_unsupported": "不支援的匯出類型",
-  "export.view_all_forbidden": "沒有檢視全部匯出任務的權限"
+  "export.view_all_forbidden": "沒有檢視全部匯出任務的權限",
+  "export.confirm_required": "請先確認大量匯出",
+  "export.empty": "目前列表沒有可匯出的資料",
+  "export.type_name_payment": "付款明細",
+  "export.type_name_refund": "退款",
+  "export.type_name_dict_type": "字典類型",
+  "export.type_name_dict_data": "字典管理"
 }

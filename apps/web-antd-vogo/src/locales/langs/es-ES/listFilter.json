@@ -23,7 +23,6 @@
   "keyword": "Palabra clave",
   "menuKeyword": "Nombre del menú, título, ruta o código de permiso",
   "deptKeyword": "Departamento, responsable, teléfono o correo electrónico",
-  "reset": "Restablecer",
   "allUsers": "Todos los usuarios",
   "selectedUsers": "Usuarios seleccionados",
   "enabled": "Activado",

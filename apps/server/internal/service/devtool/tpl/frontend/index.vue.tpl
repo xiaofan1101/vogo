@@ -15,11 +15,14 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';{{if .HasQuery "dict"}}
 import DictSelect from '#/components/dict-select.vue';{{end}}{{if or (.HasQuery "time") (.HasQuery "date")}}
 import HistoryRangePicker from '#/components/history-range-picker.vue';{{end}}
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';{{if .HasStatus}}
 import TableStatusSwitch from '#/components/table-status-switch.vue';{{end}}
 {{if .HasQuery "dictList"}}import { useDictOptions } from '#/composables/use-dict-options';
 {{end}}import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -40,7 +43,7 @@ const loading = ref(false);
 const dataSource = ref<{{.EntityName}}Api.Item[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = ref<{{.EntityName}}Api.ListParams>({});{{range .QueryFields}}{{if and .Range (or (eq .Kind "time") (eq .Kind "date"))}}
-// {{.Col.TsName}} 的区间选择器的值是界面上看到的{{if eq .Kind "date"}}日期{{else}}时间{{end}}，查询时换算成接口的起止参数（见 loadData）。
+// {{.Col.TsName}} 的区间选择器的值是界面上看到的{{if eq .Kind "date"}}日期{{else}}时间{{end}}，查询时换算成接口的起止参数（见 useListQuery）。
 const {{.Col.TsName}}Range = ref<[string, string]>();{{end}}{{if and .List (hasDictType .Col.DictType)}}
 const {{.Col.TsName}}DictOptions = useDictOptions(() => '{{dictTypeName .Col.DictType}}');{{end}}{{end}}{{if .HasQuery "bool"}}
 const booleanOptions = computed(() => [
@@ -60,8 +63,8 @@ const deletedFields = computed(() => [{{range .RecycleList}}
 const editOpen = ref(false);
 const editRecordId = ref<null | string>(null);
 
-const columns = computed(() => [{{range .ListColumns}}
-  { dataIndex: '{{.TsName}}', title: $t('{{webFieldKey $ .}}'), width: {{listColumnWidth .Width}}{{if or (eq .Align "center") (eq .Align "right")}}, align: '{{.Align}}' as const{{end}} },{{end}}
+const columns = computed(() => [{{range $index, $column := .ListColumns}}
+  { {{if eq $index 0}}fixed: 'left' as const, {{end}}dataIndex: '{{.TsName}}', title: $t('{{webFieldKey $ .}}'), width: {{listColumnWidth .Width}}{{if or (eq .Align "center") (eq .Align "right")}}, align: '{{.Align}}' as const{{end}} },{{end}}
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('common.actions'), width: 150 },
 ]);
@@ -78,17 +81,28 @@ const {
   statusRequest: (ids, enabled) => set{{.EntityName}}StatusApi(ids, enabled ? {{.Status.On}} : {{.Status.Off}}),{{end}}
 });
 
-async function loadData() {
-  loading.value = true;
-  try {
+const { applied, refresh, search: handleSearch } = useListQuery({
+  clearSelection: clearBatchSelection,
+  filters: () => {
 {{if or (.HasQuery "time") (.HasQuery "date")}}    // 时间区间按界面时区转成 RFC 3339，日期区间是 YYYY-MM-DD；终点都不包含（时间加一秒、日期加一天）。
     const ranges: ListFilterValues = {};{{range .QueryFields}}{{if and .Range (eq .Kind "time")}}
     setFilterDateRange(ranges, '{{.FromParam}}', '{{.ToParam}}', {{.Col.TsName}}Range.value);{{else if and .Range (eq .Kind "date")}}
     setFilterCalendarRange(ranges, '{{.FromParam}}', '{{.ToParam}}', {{.Col.TsName}}Range.value);{{end}}{{end}}
-{{end}}    const res = await get{{.EntityName}}ListApi({
+{{end}}    return {
       ...searchForm.value,{{if or (.HasQuery "time") (.HasQuery "date")}}
       ...ranges,{{end}}
       ...buildListFilterParams(extraFilters),
+    };
+  },
+  load: loadData,
+  pagination,
+});
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const res = await get{{.EntityName}}ListApi({
+      ...applied.value,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -105,11 +119,9 @@ function handleTableChange(pag: { current?: number; pageSize?: number }) {
   loadData();
 }
 
-// 查询、重置和切换数据视图都回到第 1 页并清空勾选：勾选的行可能已不在新的结果里。
-function handleSearch() {
-  clearBatchSelection();
+function handleDataViewChange() {
   pagination.current = 1;
-  loadData();
+  void refresh();
 }
 
 function handleReset() {
@@ -161,7 +173,7 @@ useFieldAccess('{{.Resource}}');
     :title="$t('{{webTitleKey .}}')"
     resource="{{.Resource}}"
     :fields="deletedFields"
-    @change="handleSearch"
+    @change="handleDataViewChange"
     @restored="loadData"
   >
     <template #search>
@@ -199,12 +211,14 @@ useFieldAccess('{{.Resource}}');
           <ListMoreFilters :model-value="extraFilters" :fields="completeFilterFields" @search="handleSearch" />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{vueText "common.query"}}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{vueText "common.reset"}}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <ListCreateButton v-access:code="'{{.Resource}}:add'" @click="handleAdd">{{vueText "common.create"}}</ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete{{if .HasStatus}}
         allow-status{{end}}
@@ -217,7 +231,6 @@ useFieldAccess('{{.Resource}}');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"{{end}}
       />
-      <a-button v-access:code="'{{.Resource}}:add'" type="primary" @click="handleAdd">{{vueText "common.create"}}</a-button>
     </template>
     <a-table
       :scroll="{ x: 'max-content' }"

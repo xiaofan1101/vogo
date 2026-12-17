@@ -52,5 +52,11 @@
   "export.type_required": "Pilih tipe ekspor.",
   "export.type_too_long": "Tipe ekspor tidak boleh lebih dari 64 karakter.",
   "export.type_unsupported": "Tipe ekspor ini tidak didukung.",
-  "export.view_all_forbidden": "Anda tidak memiliki izin untuk melihat semua tugas ekspor."
+  "export.view_all_forbidden": "Anda tidak memiliki izin untuk melihat semua tugas ekspor.",
+  "export.confirm_required": "Konfirmasi ekspor massal terlebih dahulu",
+  "export.empty": "Tidak ada data yang dapat diekspor di daftar ini",
+  "export.type_name_payment": "Riwayat pembayaran",
+  "export.type_name_refund": "Pengembalian dana",
+  "export.type_name_dict_type": "Jenis kamus",
+  "export.type_name_dict_data": "Manajemen kamus"
 }

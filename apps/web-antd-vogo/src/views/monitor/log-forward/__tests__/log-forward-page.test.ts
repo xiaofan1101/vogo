@@ -32,7 +32,7 @@ vi.mock('@vben/stores', () => ({
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
+      return () => h('main', [slots.extra?.(), slots.default?.()]);
     },
   },
 }));

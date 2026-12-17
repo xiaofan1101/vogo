@@ -2,11 +2,11 @@ package system
 
 import (
 	"context"
-	"vogo/internal/library/pgmodel"
 
 	"github.com/gogf/gf/v2/util/gconv"
 
 	api "vogo/api/admin/system"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	notificationservice "vogo/internal/service/notification"
 	"vogo/utility/viewtime"
@@ -58,7 +58,7 @@ func mapNotificationDeliveries(items []model.NotificationDeliveryItem) []api.Not
 	return result
 }
 func (c *cNotificationCenter) Retry(ctx context.Context, req *api.NotificationRetryReq) (*api.NotificationRetryRes, error) {
-	return &api.NotificationRetryRes{}, notificationservice.NotificationCenter().Retry(ctx, req.Id)
+	return &api.NotificationRetryRes{}, notificationservice.NotificationCenter().BatchRetry(ctx, req.Ids)
 }
 func (c *cNotificationCenter) Templates(ctx context.Context, req *api.NotificationTemplatesReq) (*api.NotificationTemplatesRes, error) {
 	items, err := notificationservice.NotificationCenter().Templates(ctx, req.Keyword)
@@ -106,4 +106,8 @@ func (c *cNotificationCenter) ChannelOptions(ctx context.Context, req *api.Notif
 	res := &api.NotificationChannelOptionsRes{Items: []api.NotificationChannelOption{}}
 	err = gconv.Scan(items, &res.Items)
 	return res, err
+}
+
+func (c *cNotificationCenter) TemplateStatus(ctx context.Context, req *api.NotificationTemplateStatusReq) (*api.NotificationTemplateStatusRes, error) {
+	return &api.NotificationTemplateStatusRes{}, notificationservice.NotificationCenter().TemplateStatus(ctx, req.Ids, req.Status)
 }

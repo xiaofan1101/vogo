@@ -15,9 +15,14 @@ import {
   getEmployeesApi,
   setEmployeePrimaryApi,
 } from '#/api/system/employee';
+import { provideTableExport } from '#/components/resizable-table/table-export';
+import TableExportButton from '#/components/resizable-table/table-export-button.vue';
+import { useListExport } from '#/composables/use-list-export';
 import { $t } from '#/locales';
 defineOptions({ name: 'DepartmentEmployees' });
 const props = defineProps<{ deptId?: string; sourceId?: string; unassigned?: boolean }>();
+const { listExport, setListExport } = useListExport();
+const tableExport = provideTableExport();
 const t = (key: string) => $t(`identity.employees.${key}`);
 const { hasAccessByCodes } = useAccess();
 const canView = computed(() => hasAccessByCodes(['system:dept:members']));
@@ -31,25 +36,29 @@ const page = ref(1);
 const total = ref(0);
 let request = 0;
 async function load() {
+  const seq = ++request;
+  listExport.value = undefined;
   if (!canView.value) {
+    busy.value = false;
     rows.value = [];
     total.value = 0;
     canManage.value = false;
     return;
   }
-  const seq = ++request;
   busy.value = true;
   try {
-    const data = await getEmployeesApi({
+    const listParams = {
       deptId: props.deptId,
-      unassigned: props.unassigned,
+      unassigned: props.unassigned || undefined,
       sourceId: props.sourceId,
       page: page.value,
       pageSize: 20,
       keyword: keyword.value,
-      pending: pending.value,
-    });
+      pending: pending.value || undefined,
+    };
+    const data = await getEmployeesApi(listParams);
     if (seq !== request) return;
+    setListExport('employee', listParams, data, ['deptId', 'unassigned', 'sourceId']);
     rows.value = data.items;
     total.value = data.total;
     canManage.value = data.canManage;
@@ -193,6 +202,7 @@ async function saveAssociation() {
       <a-button @click="load">
         {{ $t('identity.refresh') }}
       </a-button>
+      <TableExportButton v-if="listExport" :list-export="listExport" :registry="tableExport" />
     </div>
     <a-table
       :data-source="rows"

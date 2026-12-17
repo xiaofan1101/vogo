@@ -4,6 +4,7 @@ import type { TenantApi } from '#/api/tenant/tenant';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
@@ -11,6 +12,7 @@ import { message, Modal } from 'ant-design-vue';
 import { getTenantPackageListApi } from '#/api/tenant/package';
 import {
   archiveTenantApi,
+  batchSetTenantStatusApi,
   deleteTenantApi,
   getTenantListApi,
   setPlatformMaintenanceApi,
@@ -18,10 +20,17 @@ import {
   setTenantStatusApi,
 } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
+import { joinList } from '#/utils/list-text';
 
 import TenantDetail from '../detail/index.vue';
 import TenantEdit from './edit.vue';
@@ -37,7 +46,7 @@ import TenantRenew from './renew-tenant.vue';
 import TenantResetAdminPassword from './reset-admin-password.vue';
 
 defineOptions({ name: 'TenantList' });
-
+const { listExport, setListExport } = useListExport();
 const loading = ref(false);
 const dataSource = ref<TenantApi.Item[]>([]);
 /** 平台整体维护：平台租户以外的全部租户只能查看、不能修改；不在维护中时为空。 */
@@ -77,14 +86,20 @@ const statusMap = computed<Record<number, { color: string; text: string }>>(() =
 }));
 
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('tenant.list.name'), width: 180 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('tenant.list.name'),
+    width: 180,
+  },
   { dataIndex: 'id', ellipsis: true, title: $t('tenant.common.tenantId'), width: 160 },
   { dataIndex: 'domain', ellipsis: true, title: $t('tenant.list.domain'), width: 200 },
   { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 160 },
   { dataIndex: 'contactName', title: $t('tenant.list.contactName'), width: 150 },
   { dataIndex: 'expireAt', title: $t('tenant.list.expireAt'), width: 160 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('tenant.common.sort'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('tenant.common.sort'), width: 80 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 330 },
 ]);
@@ -115,18 +130,50 @@ async function loadPackageOptions() {
   }
 }
 
+const { hasAccessByCodes } = useAccess();
+const canBatchStatus = computed(() => hasAccessByCodes(['tenant:batch-status']));
+const {
+  clearSelection,
+  handleBatchStatus,
+  loadingAction,
+  rowSelection,
+  selectedRows,
+  selectedIds,
+} = useTableBatchSelection<TenantApi.Item>({
+  getCheckboxProps: (row) => ({
+    disabled:
+      row.id === 'default' || ![1, 2].includes(row.status) || getRemainingDays(row.expireAt) <= 0,
+  }),
+  statusRequest: (ids, enabled) => batchSetTenantStatusApi(ids, enabled ? 1 : 2),
+  onSuccess: loadData,
+});
+
+const TENANT_PREVIEW_LIMIT = 3;
+const tenantSummary = computed(() => {
+  const chosen = selectedRows.value;
+  const names = joinList(chosen.slice(0, TENANT_PREVIEW_LIMIT).map((row) => row.name || row.id));
+  return chosen.length > TENANT_PREVIEW_LIMIT
+    ? $t('operations.common.selectionSummary', { names, count: chosen.length })
+    : names;
+});
+
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const data = await getTenantListApi({
-      contactName: searchForm.contactName || undefined,
-      id: searchForm.id || undefined,
-      name: searchForm.name || undefined,
-      packageId: searchForm.packageId,
+    const listParams = {
+      contactName: applied.value.contactName || undefined,
+      id: applied.value.id || undefined,
+      name: applied.value.name || undefined,
+      packageId: applied.value.packageId,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
-    });
+      status: applied.value.status,
+    };
+    const data = await getTenantListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('tenant', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
     platformMaintenance.value = data.platformMaintenance
@@ -136,7 +183,7 @@ async function loadData() {
         }
       : undefined;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -146,10 +193,17 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => searchForm,
+  clearSelection,
+  load: loadData,
+  pagination,
+});
 
 function handleReset() {
   searchForm.name = '';
@@ -157,8 +211,7 @@ function handleReset() {
   searchForm.packageId = undefined;
   searchForm.status = undefined;
   searchForm.contactName = '';
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
 function handleAdd() {
@@ -206,6 +259,7 @@ async function handleToggleStatus(record: TenantApi.Item) {
   const label = newStatus === 1 ? $t('tenant.common.enabled') : $t('tenant.common.disabled');
   try {
     await setTenantStatusApi(record.id, newStatus);
+    clearSelection();
     record.status = newStatus;
     message.success($t('tenant.common.statusChangeSuccess', { status: label }));
   } catch {
@@ -226,7 +280,7 @@ function handleToggleMaintenance(record: TenantApi.Item) {
       message.success(
         $t(entering ? 'tenant.maintenance.enterSuccess' : 'tenant.maintenance.leaveSuccess'),
       );
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -246,7 +300,7 @@ function handleTogglePlatformMaintenance() {
       message.success(
         $t(entering ? 'tenant.maintenance.enterSuccess' : 'tenant.maintenance.leaveSuccess'),
       );
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -259,7 +313,7 @@ function handleArchive(record: TenantApi.Item) {
     async onOk() {
       await archiveTenantApi(record.id);
       message.success($t('tenant.deletion.archiveQueued'));
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -273,14 +327,14 @@ function handleDelete(record: TenantApi.Item) {
     async onOk() {
       await deleteTenantApi([record.id]);
       message.success($t('tenant.deletion.success'));
-      await loadData();
+      await refresh();
     },
   });
 }
 
 function handleSuccess() {
   provisionRefreshKey.value++;
-  loadData();
+  void refresh();
 }
 
 onMounted(() => {
@@ -290,7 +344,7 @@ onMounted(() => {
 
 function handleDataViewChange() {
   pagination.current = 1;
-  void loadData();
+  void refresh();
 }
 
 useFieldAccess('tenant');
@@ -298,14 +352,30 @@ useFieldAccess('tenant');
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('tenant.list.title')"
     resource="tenant"
     :resources="['tenant', 'tenant:quota']"
-    @restored="loadData"
+    @restored="refresh"
     @change="handleDataViewChange"
   >
+    <template v-if="canBatchStatus" #batch>
+      <TableBatchActions
+        allow-status
+        status-access-code="tenant:batch-status"
+        :loading-action="loadingAction"
+        :selected-count="selectedIds.length"
+        :confirm-detail="tenantSummary"
+        :enable-disabled="selectedRows.some((row) => row.status !== 2)"
+        :disable-disabled="selectedRows.some((row) => row.status !== 1)"
+        :busy="loading"
+        @clear="clearSelection"
+        @enable="handleBatchStatus(true)"
+        @disable="handleBatchStatus(false)"
+      />
+    </template>
     <template #search>
-      <a-form layout="inline">
+      <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('tenant.list.name')" data-field="name" data-field-query>
           <a-input
             v-model:value="searchForm.name"
@@ -357,17 +427,11 @@ useFieldAccess('tenant');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">
-            {{ $t('tenant.common.search') }}
-          </a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button v-access:code="'tenant:edit'" type="primary" @click="handleAdd">
-        {{ $t('tenant.list.create') }}
-      </a-button>
+    <template #extra>
       <a-tooltip
         :title="
           platformMaintenance
@@ -381,7 +445,6 @@ useFieldAccess('tenant');
         <a-button
           v-access:code="'tenant:status'"
           :danger="!platformMaintenance"
-          class="ms-2"
           data-test="platform-maintenance-toggle"
           @click="handleTogglePlatformMaintenance"
         >
@@ -392,13 +455,18 @@ useFieldAccess('tenant');
           }}
         </a-button>
       </a-tooltip>
-      <a-button v-access:code="'tenant:edit'" class="ms-2" @click="purgedOpen = true">
+      <a-button v-access:code="'tenant:edit'" @click="purgedOpen = true">
         {{ $t('tenant.list.purgedTenants') }}
       </a-button>
-    </template>
+
+      <ListCreateButton v-access:code="'tenant:edit'" @click="handleAdd">
+        {{ $t('tenant.list.create') }}
+      </ListCreateButton></template
+    >
     <TenantProvisioningPanel :refresh-key="provisionRefreshKey" @completed="loadData" />
     <a-table
       :columns="columns"
+      :row-selection="canBatchStatus ? rowSelection : undefined"
       :data-source="dataSource"
       :loading="loading"
       :pagination="{
@@ -594,8 +662,8 @@ useFieldAccess('tenant');
       v-model:open="detailOpen"
       :tenant-id="detailTenantId"
       @edit="handleDetailEdit"
-      @status-change="loadData"
+      @status-change="refresh"
     />
-    <TenantRenew v-model:open="renewOpen" :tenant="renewTenant" @success="loadData" />
+    <TenantRenew v-model:open="renewOpen" :tenant="renewTenant" @success="refresh" />
   </BusinessDataView>
 </template>

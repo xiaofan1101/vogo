@@ -10,15 +10,16 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/safelog"
 	"vogo/internal/model"
+	"vogo/internal/service/monitor/cron/logquery"
 )
 
 // 执行日志的失败原因存编码和参数：同一条记录按查看人的语言分别读出中文、英文。
 func renderedCronError(t *testing.T, err error) (zh, en string) {
 	t.Helper()
 	reason := safelog.PublicMessage(err, cronPublicErrorLimit)
-	row := cronLogRow{CronLogItem: model.CronLogItem{Error: reason.Key}, TextParams: i18n.ParamsJSON(reason.Params).MustToJsonString()}
-	zh = row.item(bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.ZhCN)})).Error
-	en = row.item(bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.EnUS)})).Error
+	row := logquery.Row{CronLogItem: model.CronLogItem{Error: reason.Key}, TextParams: i18n.ParamsJSON(reason.Params).MustToJsonString()}
+	zh = row.Item(bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.ZhCN)})).Error
+	en = row.Item(bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.EnUS)})).Error
 	return zh, en
 }
 

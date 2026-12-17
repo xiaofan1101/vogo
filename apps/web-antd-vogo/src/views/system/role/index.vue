@@ -11,10 +11,14 @@ import { message, Modal } from 'ant-design-vue';
 import { deleteRoleApi, getRoleListApi, setRoleStatusApi } from '#/api/system/role';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -25,6 +29,7 @@ import RoleEdit from './edit.vue';
 import RoleMembers from './members.vue';
 
 defineOptions({ name: 'RoleManagement' });
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('role', extraFilterFields.value),
@@ -61,12 +66,18 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('system.texts.roleName'), width: 200 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('system.texts.roleName'),
+    width: 200,
+  },
   { dataIndex: 'code', ellipsis: true, title: $t('system.texts.roleCode'), width: 180 },
   { dataIndex: 'dataScope', title: $t('system.texts.dataScope'), width: 150 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.roleValidity'), width: 220 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
 ]);
@@ -111,19 +122,24 @@ function handleDataViewChange() {
 }
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const data = await getRoleListApi({
-      ...buildListFilterParams(extraFilters),
-      name: searchForm.name || undefined,
+    const listParams = {
+      ...buildListFilterParams(applied.value.extraFilters),
+      name: applied.value.searchForm.name || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
-    });
+      status: applied.value.searchForm.status,
+    };
+    const data = await getRoleListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('role', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -133,18 +149,23 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ searchForm, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function handleReset() {
   resetListFilters(extraFilters);
   searchForm.name = '';
   searchForm.status = undefined;
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
 function handleAdd() {
@@ -216,6 +237,7 @@ useFieldAccess('system:role');
     @success="handleSuccess"
   />
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('system.texts.roleManagement')"
     resource="system:role"
     :fields="[
@@ -252,14 +274,16 @@ useFieldAccess('system:role');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">
-            {{ $t('system.texts.search2') }}
-          </a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <ListCreateButton v-access:code="'system:role:add'" @click="handleAdd">
+        {{ $t('system.texts.addRole') }}
+      </ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         allow-status
@@ -272,9 +296,6 @@ useFieldAccess('system:role');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-button v-access:code="'system:role:add'" type="primary" @click="handleAdd">
-        {{ $t('system.texts.addRole') }}
-      </a-button>
     </template>
     <a-table
       :scroll="{ x: 'max-content' }"

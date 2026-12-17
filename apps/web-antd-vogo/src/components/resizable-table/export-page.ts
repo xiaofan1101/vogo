@@ -36,12 +36,17 @@ function cellText(cell: Element): string {
   return parts.join(' ');
 }
 
-// Ant Design 给勾选了的行加的类名。
-const SELECTED_ROW = 'tbody > tr.ant-table-row.ant-table-row-selected';
-
-/** 当前页勾选了几行。 */
-export function selectedRowCount(root: HTMLElement): number {
-  return root.querySelectorAll(SELECTED_ROW).length;
+// 展开行中可能还有其他表格。计数和下载只取本表 tbody 的直接数据行。
+function pageRows(root: HTMLElement) {
+  const body = root.querySelector('tbody.ant-table-tbody');
+  return body ? [...body.children].filter((row) => row.matches('tr.ant-table-row')) : [];
+}
+function isSelected(row: Element) {
+  return row.classList.contains('ant-table-row-selected');
+}
+export function pageCounts(root?: HTMLElement) {
+  const rows = root ? pageRows(root) : [];
+  return { count: rows.length, selected: rows.filter((row) => isSelected(row)).length };
 }
 
 /**
@@ -59,12 +64,11 @@ export function currentPageRows(
       .filter((cell) => !cell.matches(EXTRA_CELLS))
       .filter((_, index) => !isActionColumn(leaves[index]))
       .map((cell) => cellText(cell));
-  const headerRows = root.querySelectorAll('thead > tr');
-  const lastHeaderRow = [...headerRows].at(-1);
+  const lastHeaderRow = root.querySelector('thead.ant-table-thead')?.lastElementChild;
   const header = lastHeaderRow ? visibleText(lastHeaderRow) : [];
-  const body = [
-    ...root.querySelectorAll(selectedOnly ? SELECTED_ROW : 'tbody > tr.ant-table-row'),
-  ].map((row) => visibleText(row));
+  const body = pageRows(root)
+    .filter((row) => !selectedOnly || isSelected(row))
+    .map((row) => visibleText(row));
   return [header, ...body];
 }
 

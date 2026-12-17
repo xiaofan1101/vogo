@@ -9,7 +9,9 @@ import {
   getConfigInstancesApi,
 } from '#/api/config-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -28,7 +30,12 @@ const filters = reactive({
 const instanceFilters = reactive({ keyword: '', page: 1, pageSize: 20 });
 const listTotal = useListTotal();
 const instanceColumns = computed(() => [
-  { dataIndex: 'appCode', title: $t('config-center.common.application'), width: 150 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'appCode',
+    title: $t('config-center.common.application'),
+    width: 150,
+  },
   { dataIndex: 'environmentCode', title: $t('config-center.common.environment'), width: 80 },
   { dataIndex: 'clusterName', title: $t('config-center.common.cluster'), width: 110 },
   { dataIndex: 'dataCenter', title: $t('config-center.common.dataCenter'), width: 130 },
@@ -46,7 +53,7 @@ const instanceColumns = computed(() => [
 async function loadInstances() {
   loading.value = true;
   try {
-    const params = { ...filters, ...instanceFilters };
+    const params = { ...filters, ...instanceFilters, ...applied.value };
     const data = await getConfigInstancesApi(params);
     instances.value = data.items;
     instanceTotal.value = data.total;
@@ -78,13 +85,20 @@ watch(
     loadInstances();
   },
 );
+const { applied, refresh, apply } = useListQuery({
+  filters: () => ({ keyword: instanceFilters.keyword }),
+  load: loadInstances,
+});
+
 function handleSearch() {
+  apply();
   instanceFilters.page = 1;
   loadInstances();
 }
 // 清空应用会连带清空环境并触发重新加载；应用本来就是空的，就在这里直接加载。
 function handleReset() {
   instanceFilters.keyword = '';
+  apply();
   if (filters.appId) {
     filters.appId = undefined;
     return;
@@ -144,13 +158,9 @@ useFieldAccess('config-center:instance');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
-    </template>
-    <template #actions>
-      <a-button @click="loadInstances">{{ $t('common.refresh') }}</a-button>
     </template>
     <a-table
       :columns="instanceColumns"

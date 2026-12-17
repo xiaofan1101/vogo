@@ -11,7 +11,10 @@ import { message, Modal } from 'ant-design-vue';
 import { addRoleMembersApi, removeRoleMembersApi } from '#/api/system/role';
 import { getUserListApi } from '#/api/system/user';
 import DictTag from '#/components/dict-tag.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import UserSelect from '#/components/user-select.vue';
+import { useListQuery } from '#/composables/use-list-query';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'RoleMembers' });
@@ -45,7 +48,34 @@ const columns = computed(() => [
   ...(canManage.value ? [{ key: 'action', title: $t('system.texts.actions'), width: 90 }] : []),
 ]);
 
+function removeSelected() {
+  if (!props.role || !canManage.value) return;
+  const id = props.role.id;
+  return handleBatchAction((ids) => removeRoleMembersApi(id, ids));
+}
+const {
+  clearSelection: clearBatchSelection,
+  loadingAction: batchLoading,
+  selectedIds: batchIds,
+  rowSelection: batchSelection,
+  handleBatchAction,
+  selectedRows: batchRows,
+} = useTableBatchSelection<UserApi.Item>({
+  onSuccess: () => loadMembers(),
+});
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => keyword.value.trim(),
+  load: loadMembers,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 async function loadMembers() {
+  const isCurrent = beginRequest();
   if (!props.role) return;
   loading.value = true;
   try {
@@ -53,18 +83,14 @@ async function loadMembers() {
       page: pagination.current,
       pageSize: pagination.pageSize,
       roleId: props.role.id,
-      username: keyword.value.trim() || undefined,
+      username: applied.value || undefined,
     });
+    if (!isCurrent()) return;
     members.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
-}
-
-function handleSearch() {
-  pagination.current = 1;
-  loadMembers();
 }
 
 function handleTableChange(page: { current?: number; pageSize?: number }) {
@@ -80,7 +106,7 @@ async function handleAdd() {
     await addRoleMembersApi(props.role.id, selectedUserIds.value);
     message.success($t('system.texts.operationSuccessful'));
     selected.value = undefined;
-    await loadMembers();
+    await refresh();
   } finally {
     adding.value = false;
   }
@@ -95,17 +121,16 @@ function handleRemove(member: UserApi.Item) {
     async onOk() {
       await removeRoleMembersApi(role.id, [member.id]);
       message.success($t('system.texts.operationSuccessful'));
-      await loadMembers();
+      await refresh();
     },
   });
 }
 
-watch(open, (value) => {
-  if (!value) return;
+watch([open, () => props.role?.id], ([isOpen]) => {
+  if (!isOpen) return;
   keyword.value = '';
   selected.value = undefined;
-  pagination.current = 1;
-  loadMembers();
+  void handleSearch();
 });
 </script>
 
@@ -138,7 +163,27 @@ watch(open, (value) => {
       :placeholder="$t('system.texts.enterAUsername')"
       @search="handleSearch"
     />
+    <TableBatchActions
+      v-if="canManage"
+      class="mb-3"
+      :busy="loading"
+      :selected-count="batchIds.length"
+      :loading-action="batchLoading"
+      @clear="clearBatchSelection"
+      :actions="[
+        {
+          key: 'remove',
+          label: $t('system.texts.removeRoleMember'),
+          danger: true,
+          confirm: $t('system.texts.removeRoleMemberArg0', {
+            arg0: batchRows.map((row) => row.realName || row.username).join(', '),
+          }),
+          run: removeSelected,
+        },
+      ]"
+    />
     <a-table
+      :row-selection="canManage ? batchSelection : undefined"
       :columns="columns"
       :data-source="members"
       :loading="loading"

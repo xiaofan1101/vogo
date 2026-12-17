@@ -5,7 +5,6 @@
   "deletedAt": "Fecha de eliminación",
   "actions": "Acciones",
   "search": "Buscar por nombre de negocio o código",
-  "refresh": "Actualizar",
   "restore": "Restaurar",
   "purge": "Eliminar permanentemente",
   "restoreSelected": "Restaurar selección",

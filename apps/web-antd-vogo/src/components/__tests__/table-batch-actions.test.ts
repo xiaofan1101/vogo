@@ -27,6 +27,7 @@ interface ActionState {
 }
 
 interface StaticProps {
+  actions?: { key: string; label: string; run: () => Promise<void> }[];
   allowDelete?: boolean;
   allowDisable?: boolean;
   allowEnable?: boolean;
@@ -124,6 +125,36 @@ afterEach(() => {
 });
 
 describe('persistent batch actions', () => {
+  it('仅运行中的自定义操作显示加载状态，失败后保留勾选并允许重试', async () => {
+    let reject!: (e: Error) => void;
+    const retry = vi.fn(
+      () =>
+        new Promise<void>((_, fail) => {
+          reject = fail;
+        }),
+    );
+    const cancel = vi.fn(async () => {});
+    const view = mountActions({
+      actions: [
+        { key: 'retry', label: '重试', run: retry },
+        { key: 'cancel', label: '取消', run: cancel },
+      ],
+    });
+    view.props.selectedCount = 2;
+    await nextTick();
+    view.confirm('重试');
+    await nextTick();
+    expect(view.buttonOf('重试')!.getAttribute('loading')).toBe('true');
+    expect(view.buttonOf('取消')!.disabled).toBe(true);
+    view.confirm('取消');
+    expect(cancel).not.toHaveBeenCalled();
+    reject(new Error('failed'));
+    await vi.waitFor(() => expect(view.buttonOf('重试')!.disabled).toBe(false));
+    expect(view.remove).not.toHaveBeenCalled();
+    view.confirm('取消');
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   it('keeps authorized actions visible but cannot confirm with an empty selection', async () => {
     granted.value = ['user:delete'];
     const view = mountActions();

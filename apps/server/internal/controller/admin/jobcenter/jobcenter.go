@@ -375,7 +375,7 @@ func (c *cJobCenter) AlertEventList(ctx context.Context, req *v1.AlertEventListR
 }
 
 func (c *cJobCenter) AlertEventRetry(ctx context.Context, req *v1.AlertEventRetryReq) (*v1.AlertEventRetryRes, error) {
-	err := jobcenterService.JobCenter().AlertEventRetry(ctx, req.Id)
+	err := jobcenterService.JobCenter().BatchAlertEventRetry(ctx, req.Ids)
 	return &v1.AlertEventRetryRes{}, err
 }
 

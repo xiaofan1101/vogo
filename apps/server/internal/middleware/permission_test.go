@@ -141,6 +141,14 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"monitor:online:kick"})
 
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/commerce/order/batch-close", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"tenant:commerce:batch-close"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/commerce/contract/batch-review", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"tenant:commerce:contract"})
+
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/platform/commerce/payment/channel-list", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"tenant:commerce:pay"})

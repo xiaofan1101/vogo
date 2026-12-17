@@ -7,7 +7,9 @@ import { useAccess } from '@vben/access';
 
 import { getFlowDefinitionsApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
-import { $t } from '#/locales';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListQuery } from '#/composables/use-list-query';
 
 import Designer from './components/designer.vue';
 import { t, timeText } from './helpers';
@@ -23,7 +25,7 @@ async function load() {
   loading.value = true;
   try {
     const d = await getFlowDefinitionsApi({
-      ...filters,
+      ...applied.value,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -33,10 +35,11 @@ async function load() {
     loading.value = false;
   }
 }
-function search() {
-  pagination.current = 1;
-  void load();
-}
+const { applied, refresh, search } = useListQuery({
+  filters: () => filters,
+  load,
+  pagination,
+});
 function reset() {
   filters.keyword = '';
   filters.category = '';
@@ -49,7 +52,14 @@ function edit(id = '0') {
 }
 onMounted(load);
 const columns = computed(() => [
-  { title: t('name'), key: 'name', dataIndex: 'name', width: 240, ellipsis: true },
+  {
+    fixed: 'left' as const,
+    title: t('name'),
+    key: 'name',
+    dataIndex: 'name',
+    width: 240,
+    ellipsis: true,
+  },
   { title: t('category'), key: 'category', dataIndex: 'category', width: 140, ellipsis: true },
   {
     title: t('description'),
@@ -88,16 +98,14 @@ const columns = computed(() => [
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button @click="load">{{ $t('common.refresh') }}</a-button>
-      <a-button v-if="hasAccessByCodes(['flow:definition:manage'])" type="primary" @click="edit()">
+    <template #extra>
+      <ListCreateButton v-if="hasAccessByCodes(['flow:definition:manage'])" @click="edit()">
         + {{ t('newDefinition') }}
-      </a-button>
+      </ListCreateButton>
     </template>
     <a-table
       size="middle"

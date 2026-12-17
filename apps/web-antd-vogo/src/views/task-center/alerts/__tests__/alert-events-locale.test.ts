@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import EventsPanel from '../events-panel.vue';
 
 const api = vi.hoisted(() => ({ events: vi.fn(), rules: vi.fn() }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', async () => {
   const locales = await import('@vben/locales');
   return { $t: locales.$t };

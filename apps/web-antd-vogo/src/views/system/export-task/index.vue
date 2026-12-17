@@ -15,8 +15,13 @@ import {
   retryExportTaskApi,
 } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { exportPermissions } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -68,12 +73,17 @@ const search = reactive({
   exportType: undefined as string | undefined,
   status: undefined as string | undefined,
 });
-const exportTypes = ['user', 'member', 'oper_log', 'login_log'];
+const exportTypes = Object.keys(exportPermissions);
 const columns = computed(() => [
-  { dataIndex: 'id', title: 'ID', width: 170 },
+  { fixed: 'left' as const, dataIndex: 'id', title: 'ID', width: 170 },
   { dataIndex: 'exportType', title: $t('operations.export.type'), width: 140 },
   { dataIndex: 'progress', title: $t('operations.export.progress'), width: 180 },
-  { dataIndex: 'rowCount', title: $t('operations.export.rowCount'), width: 110 },
+  {
+    dataIndex: 'rowCount',
+    align: 'right' as const,
+    title: $t('operations.export.rowCount'),
+    width: 110,
+  },
   { dataIndex: 'fileName', title: $t('operations.export.fileName'), width: 260 },
   {
     customRender: renderDateTimeCell,
@@ -91,7 +101,7 @@ const columns = computed(() => [
     title: $t('operations.export.submittedAt'),
     width: 180,
   },
-  { key: 'action', title: $t('operations.common.actions'), width: 260 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);
 
 function typeLabel(type: string) {
@@ -125,19 +135,63 @@ function updateRefresh() {
 // 轮询和切换视图、翻页的请求可能交错返回，只采用最后一次发出的请求结果。
 let latestRequest = 0;
 
+const canRetryBatch = computed(() => hasAccessByCodes(['system:export:retry']));
+const canCancelBatch = computed(() => hasAccessByCodes(['system:export:cancel']));
+const canBatch = computed(() => canRetryBatch.value || canCancelBatch.value);
+const taskActions = computed(() => [
+  ...(canCancelBatch.value
+    ? [
+        {
+          key: 'cancel',
+          label: $t('operations.common.cancel'),
+          disabled: batchRows.value.some((r) => r.status !== 'queued'),
+          run: () => handleBatchAction(cancelExportTaskApi),
+        },
+      ]
+    : []),
+  ...(canRetryBatch.value
+    ? [
+        {
+          key: 'retry',
+          label: $t('operations.common.retry'),
+          disabled: batchRows.value.some((r) => r.status !== 'failed'),
+          run: () => handleBatchAction(retryExportTaskApi),
+        },
+      ]
+    : []),
+]);
+const {
+  clearSelection: clearBatchSelection,
+  loadingAction: batchLoading,
+  selectedIds: batchIds,
+  rowSelection: batchSelection,
+  handleBatchAction,
+  selectedRows: batchRows,
+} = useTableBatchSelection<SystemOperationsApi.ExportTaskItem>({
+  onSuccess: () => loadData(),
+  getCheckboxProps: (row) => ({
+    disabled:
+      !isOwn(row) ||
+      !(
+        (row.status === 'failed' && canRetryBatch.value) ||
+        (row.status === 'queued' && canCancelBatch.value)
+      ),
+  }),
+});
 async function loadData(silent = false) {
+  if (silent && batchIds.value.length > 0) return;
   const request = ++latestRequest;
   if (!silent) loading.value = true;
   let isLoaded = false;
   try {
     const listParams = {
-      ...search,
+      ...applied.value,
       all: scope.value === 'all' || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getExportTaskListApi(listParams);
-    if (request !== latestRequest) return;
+    if (request !== latestRequest || (silent && batchIds.value.length > 0)) return;
     rows.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
@@ -159,13 +213,19 @@ async function loadData(silent = false) {
 
 function handleScopeChange() {
   pagination.current = 1;
-  void loadData();
+  void refresh();
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  clearSelection: clearBatchSelection,
+  filters: () => search,
+  load: loadData,
+  pagination,
+});
 
 function handleReset() {
   search.exportType = undefined;
@@ -180,12 +240,12 @@ async function showDetail(record: SystemOperationsApi.ExportTaskItem) {
 }
 
 async function cancel(record: SystemOperationsApi.ExportTaskItem) {
-  await cancelExportTaskApi(record.id);
-  await loadData();
+  await cancelExportTaskApi([record.id]);
+  await refresh();
 }
 async function retry(record: SystemOperationsApi.ExportTaskItem) {
-  await retryExportTaskApi(record.id);
-  await loadData();
+  await retryExportTaskApi([record.id]);
+  await refresh();
 }
 async function download(record: SystemOperationsApi.ExportTaskItem) {
   const blob = await downloadExportTaskApi(record.id);
@@ -207,7 +267,7 @@ onBeforeUnmount(() => {
 
 function handleDataViewChange() {
   pagination.current = 1;
-  void loadData();
+  void refresh();
 }
 
 useFieldAccess('system:export-task');
@@ -215,6 +275,14 @@ useFieldAccess('system:export-task');
 
 <template>
   <BusinessDataView :title="$t('operations.export.title')" @change="handleDataViewChange">
+    <template v-if="canBatch" #batch
+      ><TableBatchActions
+        :busy="loading"
+        :selected-count="batchIds.length"
+        :loading-action="batchLoading"
+        @clear="clearBatchSelection"
+        :actions="taskActions"
+    /></template>
     <template #search>
       <a-form v-access:code="'system:export:list'" layout="inline" @submit.prevent="handleSearch">
         <a-form-item v-if="canAudit" :label="$t('operations.export.scope')">
@@ -254,18 +322,13 @@ useFieldAccess('system:export-task');
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button v-access:code="'system:export:list'" :loading="loading" @click="loadData()">
-        {{ $t('common.refresh') }}
-      </a-button>
-    </template>
     <div v-access:code="'system:export:list'">
       <a-table
+        :row-selection="canBatch ? batchSelection : undefined"
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"

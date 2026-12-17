@@ -28,8 +28,6 @@
   "notification.delivery_changed": "Der Zustellstatus hat sich geändert.",
   "notification.delivery_channel_failed": "Der Kanal konnte die Nachricht nicht senden. Bitte prüfen Sie die Kanalkonfiguration oder die Empfangsadresse.",
   "notification.delivery_email_invalid": "Das Format der Empfänger-E-Mail-Adresse ist ungültig.",
-  "notification.delivery_id_invalid": "Die ID des Zustelldatensatzes ist ungültig.",
-  "notification.delivery_id_required": "Die ID des Zustelldatensatzes ist erforderlich.",
   "notification.delivery_notice_withdrawn": "Die Nachricht wurde deaktiviert oder gelöscht.",
   "notification.delivery_phone_invalid": "Das Format der Empfänger-Mobilnummer ist ungültig.",
   "notification.delivery_sending_interrupted": "Der Sendevorgang wurde unterbrochen oder das Ergebnis ist überfällig. Bitte gleichen Sie dies mit dem Kanal ab, bevor Sie weiter vorgehen.",

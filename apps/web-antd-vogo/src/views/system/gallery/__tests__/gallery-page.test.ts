@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   list: vi.fn(),
   tenantId: 'tenant_a',
 }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/stores', () => ({
   useUserStore: () => ({ userInfo: { tenantId: state.tenantId } }),
@@ -21,7 +22,14 @@ vi.mock('#/composables/use-field-access', () => ({
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
+      return () =>
+        h('main', [
+          slots.search?.(),
+          slots.batch?.(),
+          slots.extra?.(),
+          slots.actions?.(),
+          slots.default?.(),
+        ]);
     },
   },
 }));

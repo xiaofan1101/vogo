@@ -561,16 +561,18 @@ func (s *sMonitor) AlertIncidentResolve(ctx context.Context, id int64) error {
 func (s *sMonitor) updateAlertIncidentStatus(ctx context.Context, id int64, status string) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		states := []string{"firing"}
 		data := do.MonitorAlertIncident{Status: status}
 		if status == "acknowledged" {
 			data.AcknowledgedBy = bizctx.UserID(ctx)
 			data.AcknowledgedAt = gtime.Now()
 		} else {
+			states = append(states, "acknowledged")
 			data.ResolvedBy = bizctx.UserID(ctx)
 			data.ResolvedAt = gtime.Now()
 		}
 		result, err := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{Id: id, TenantId: tenantId}).
-			WhereIn("status", []string{"firing", "acknowledged"}).Data(data).Update()
+			WhereIn("status", states).Data(data).Update()
 		if err != nil {
 			return err
 		}
@@ -818,4 +820,8 @@ func histogramCount(values []int64) int64 {
 
 func EvaluateMonitorAlertsCron(ctx context.Context) error {
 	return Monitor().EvaluateAlerts(ctx)
+}
+
+func (s *sMonitor) BatchAlertIncidentAcknowledge(ctx context.Context, ids []int64) error {
+	return tenancy.Service().Batch(ctx, ids, s.AlertIncidentAcknowledge)
 }

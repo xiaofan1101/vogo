@@ -28,8 +28,6 @@
   "notification.delivery_changed": "傳遞狀態已變化",
   "notification.delivery_channel_failed": "管道發送失敗，請檢查管道設定或接收位址",
   "notification.delivery_email_invalid": "接收電子郵件格式無效",
-  "notification.delivery_id_invalid": "傳遞紀錄 ID 無效",
-  "notification.delivery_id_required": "傳遞紀錄 ID 不能為空",
   "notification.delivery_notice_withdrawn": "訊息已停用或刪除",
   "notification.delivery_phone_invalid": "接收手機號碼格式無效",
   "notification.delivery_sending_interrupted": "發送行程中斷或結果逾時，請與管道核對後處理",

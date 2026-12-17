@@ -15,11 +15,15 @@ import {
 } from '#/api/system/dict-type';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -32,6 +36,7 @@ import { dictTransferFileName, downloadJson, parseDictTransfer } from './dict-tr
 import DictTypeEdit from './edit.vue';
 
 defineOptions({ name: 'DictManagement' });
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('dictType', extraFilterFields.value),
@@ -63,10 +68,16 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('system.texts.dictionaryName'), width: 220 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('system.texts.dictionaryName'),
+    width: 220,
+  },
   { dataIndex: 'type', ellipsis: true, title: $t('system.texts.dictionaryType'), width: 220 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 280 },
 ]);
@@ -89,20 +100,25 @@ const {
 });
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const data = await getDictTypeListApi({
-      ...buildListFilterParams(extraFilters),
-      name: searchForm.name || undefined,
+    const listParams = {
+      ...buildListFilterParams(applied.value.extraFilters),
+      name: applied.value.searchForm.name || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
-      type: searchForm.type || undefined,
-    });
+      status: applied.value.searchForm.status,
+      type: applied.value.searchForm.type || undefined,
+    };
+    const data = await getDictTypeListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('dict_type', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -112,19 +128,24 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ searchForm, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function handleReset() {
   resetListFilters(extraFilters);
   searchForm.name = '';
   searchForm.type = '';
   searchForm.status = undefined;
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
 function handleAdd() {
@@ -218,6 +239,7 @@ useFieldAccess('system:dict-type');
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('system.texts.dictionaryManagement')"
     resource="system:dict-type"
     :resources="['system:dict-type', 'system:dict-data']"
@@ -258,14 +280,26 @@ useFieldAccess('system:dict-type');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">
-            {{ $t('system.texts.search2') }}
-          </a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <a-upload
+        accept=".json,application/json"
+        :before-upload="handleImport"
+        :disabled="importing"
+        :show-upload-list="false"
+      >
+        <a-button v-access:code="'system:dict-type:import'" :loading="importing">
+          {{ $t('system.texts.import') }}
+        </a-button>
+      </a-upload>
+      <ListCreateButton v-access:code="'system:dict-type:add'" @click="handleAdd">
+        {{ $t('system.texts.addDictionaryType') }}
+      </ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         allow-status
@@ -278,6 +312,7 @@ useFieldAccess('system:dict-type');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
+
       <a-button
         v-access:code="'system:dict-type:export'"
         :disabled="batchSelectedIds.length === 0"
@@ -285,19 +320,6 @@ useFieldAccess('system:dict-type');
         @click="handleExport(batchSelectedIds)"
       >
         {{ $t('system.texts.exportSelected') }}
-      </a-button>
-      <a-upload
-        accept=".json,application/json"
-        :before-upload="handleImport"
-        :disabled="importing"
-        :show-upload-list="false"
-      >
-        <a-button v-access:code="'system:dict-type:import'" :loading="importing">
-          {{ $t('system.texts.import') }}
-        </a-button>
-      </a-upload>
-      <a-button v-access:code="'system:dict-type:add'" type="primary" @click="handleAdd">
-        {{ $t('system.texts.addDictionaryType') }}
       </a-button>
     </template>
     <a-table

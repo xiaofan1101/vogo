@@ -21,7 +21,9 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
+import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 defineOptions({ name: 'NotificationChannels' });
 const t = (key: string) => $t(`notification-center.${key}`);
@@ -34,10 +36,10 @@ const status = ref<number>();
 const visible = computed(() =>
   items.value.filter(
     (item) =>
-      (!status.value || item.status === status.value) &&
+      (!applied.value.status || item.status === applied.value.status) &&
       `${t(item.channel)} ${item.targetName || ''} ${item.from || ''}`
         .toLowerCase()
-        .includes(keyword.value.toLowerCase()),
+        .includes(applied.value.keyword.toLowerCase()),
   ),
 );
 const loading = ref(false);
@@ -108,10 +110,14 @@ async function load() {
     loading.value = false;
   }
 }
+const { applied, refresh, search } = useListQuery({
+  filters: () => ({ keyword: keyword.value, status: status.value }),
+  load,
+});
 function reset() {
   keyword.value = '';
   status.value = undefined;
-  void load();
+  search();
 }
 function edit(item: ChannelConfiguration) {
   saved.value = item;
@@ -188,7 +194,7 @@ onMounted(load);
   <BusinessDataView :title="t('channelsTitle')" :description="t('channelsHint')">
     <!-- 渠道列表一次取全，筛选在前端随输入即时生效；「搜索」重新取一次渠道配置。 -->
     <template #search>
-      <a-form layout="inline" @submit.prevent="load">
+      <a-form layout="inline" @submit.prevent="search">
         <a-form-item :label="t('keyword')">
           <a-input v-model:value="keyword" allow-clear :placeholder="t('searchChannels')" />
         </a-form-item>
@@ -203,8 +209,7 @@ onMounted(load);
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
@@ -217,7 +222,6 @@ onMounted(load);
           })
         }}
       </span>
-      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
     </template>
     <a-spin :spinning="loading">
       <div class="grid gap-4 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">

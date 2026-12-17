@@ -5,6 +5,7 @@ import type { TenantApi } from '#/api/tenant/tenant';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
@@ -29,13 +30,22 @@ import { signAttachmentUrlApi } from '#/api/system/attachment';
 import { getTenantPackageListApi } from '#/api/tenant/package';
 import { getTenantListApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { isWebUrl } from '#/utils/web-url';
 
+import { hasContractAttachment, useCommerceBatch } from './use-commerce-batch';
+
 defineOptions({ name: 'TenantCommerce' });
 
+const { hasAccessByCodes } = useAccess();
+const { listExport, setListExport } = useListExport();
 const activeTab = ref('orders');
 const loading = ref(false);
 const tenantOptions = ref<TenantApi.Item[]>([]);
@@ -49,7 +59,25 @@ const pagination = reactive({
   current: 1,
   pageSize: 10,
   total: 0,
+  showSizeChanger: true,
 });
+
+const {
+  batch,
+  clearSelection,
+  closeResultOpen,
+  closeResults,
+  loadingAction,
+  resultTitle,
+  rowSelection,
+  selectedIds,
+} = useCommerceBatch(activeTab, loadData);
+
+function handlePageChange(page: { current?: number; pageSize?: number }) {
+  pagination.current = page.current ?? 1;
+  pagination.pageSize = page.pageSize ?? pagination.pageSize;
+  void loadData();
+}
 
 const orders = ref<CommerceApi.Order[]>([]);
 const payments = ref<CommerceApi.Payment[]>([]);
@@ -148,12 +176,22 @@ const manualPaymentChannels = computed(() =>
 );
 
 const orderColumns = computed(() => [
-  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'orderNo',
+    title: $t('tenant.commerce.orderNo'),
+    width: 190,
+  },
   { dataIndex: 'orderType', title: $t('tenant.commerce.orderType'), width: 120 },
   { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: 160 },
   { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 120 },
-  { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 110 },
-  { dataIndex: 'months', title: $t('tenant.common.month'), width: 80 },
+  {
+    dataIndex: 'amountCents',
+    align: 'right' as const,
+    title: $t('tenant.commerce.amount'),
+    width: 110,
+  },
+  { align: 'right' as const, dataIndex: 'months', title: $t('tenant.common.month'), width: 80 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   {
     customRender: renderDateTimeCell,
@@ -165,11 +203,22 @@ const orderColumns = computed(() => [
 ]);
 
 const invoiceColumns = computed(() => [
-  { dataIndex: 'tenantName', ellipsis: true, title: $t('tenant.common.tenant'), width: 150 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'tenantName',
+    ellipsis: true,
+    title: $t('tenant.common.tenant'),
+    width: 150,
+  },
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
   { dataIndex: 'title', ellipsis: true, title: $t('tenant.commerce.invoiceTitle'), width: 180 },
   { dataIndex: 'invoiceNo', title: $t('tenant.commerce.invoiceNo'), width: 150 },
-  { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 110 },
+  {
+    dataIndex: 'amountCents',
+    align: 'right' as const,
+    title: $t('tenant.commerce.amount'),
+    width: 110,
+  },
   { dataIndex: 'fileUrl', title: $t('tenant.commerce.electronicFile'), width: 100 },
   {
     customRender: renderDateTimeCell,
@@ -182,7 +231,13 @@ const invoiceColumns = computed(() => [
 ]);
 
 const contractColumns = computed(() => [
-  { dataIndex: 'tenantName', ellipsis: true, title: $t('tenant.common.tenant'), width: 150 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'tenantName',
+    ellipsis: true,
+    title: $t('tenant.common.tenant'),
+    width: 150,
+  },
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
   { dataIndex: 'name', ellipsis: true, title: $t('tenant.commerce.contractName'), width: 220 },
   { dataIndex: 'attachmentUrl', title: $t('tenant.commerce.attachment'), width: 100 },
@@ -203,14 +258,24 @@ const contractColumns = computed(() => [
 ]);
 
 const paymentColumns = computed(() => [
-  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'orderNo',
+    title: $t('tenant.commerce.orderNo'),
+    width: 190,
+  },
   { dataIndex: 'provider', title: $t('tenant.commerce.channel'), width: 120 },
   {
     dataIndex: 'providerTradeNo',
     title: $t('tenant.commerce.channelTransaction'),
     width: 220,
   },
-  { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 120 },
+  {
+    dataIndex: 'amountCents',
+    align: 'right' as const,
+    title: $t('tenant.commerce.amount'),
+    width: 120,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'paidAt',
@@ -224,8 +289,18 @@ const paymentColumns = computed(() => [
 ]);
 
 const refundColumns = computed(() => [
-  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
-  { dataIndex: 'amountCents', title: $t('tenant.commerce.refundAmount'), width: 120 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'orderNo',
+    title: $t('tenant.commerce.orderNo'),
+    width: 190,
+  },
+  {
+    dataIndex: 'amountCents',
+    align: 'right' as const,
+    title: $t('tenant.commerce.refundAmount'),
+    width: 120,
+  },
   { dataIndex: 'reason', title: $t('tenant.commerce.reason'), width: 260 },
   {
     customRender: renderDateTimeCell,
@@ -234,7 +309,7 @@ const refundColumns = computed(() => [
     width: 180,
   },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
-  { key: 'action', title: $t('tenant.common.actions'), width: 100 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 100 },
 ]);
 
 function refundStatusHint(refund: CommerceApi.Refund): string {
@@ -271,9 +346,13 @@ function resetPagination() {
 
 async function loadOptions() {
   const [tenantRes, packageRes, channelRes] = await Promise.all([
-    getTenantListApi({ page: 1, pageSize: 1000 }),
-    getTenantPackageListApi({ page: 1, pageSize: 1000 }),
-    getCommercePaymentChannelListApi(),
+    hasAccessByCodes(['tenant:list'])
+      ? getTenantListApi({ page: 1, pageSize: 1000 })
+      : { items: [] },
+    hasAccessByCodes(['tenant:package:list'])
+      ? getTenantPackageListApi({ page: 1, pageSize: 1000 })
+      : { items: [] },
+    hasAccessByCodes(['tenant:commerce:pay']) ? getCommercePaymentChannelListApi() : { items: [] },
   ]);
   tenantOptions.value = tenantRes.items;
   packageOptions.value = packageRes.items;
@@ -281,18 +360,21 @@ async function loadOptions() {
 }
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const params = {
-      orderNo: filters.orderNo || undefined,
+      orderNo: activeTab.value === 'orders' ? applied.value.orderNo || undefined : undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: filters.status,
-      tenantId: filters.tenantId,
+      status: activeTab.value === 'orders' ? applied.value.status : undefined,
+      tenantId: applied.value.tenantId,
     };
     switch (activeTab.value) {
       case 'invoices': {
         const res = await getCommerceInvoiceListApi(params);
+        if (!isCurrent()) return;
+        setListExport('invoice', params, res);
         invoices.value = res.items;
         pagination.total = res.total;
 
@@ -300,6 +382,8 @@ async function loadData() {
       }
       case 'orders': {
         const res = await getCommerceOrderListApi(params);
+        if (!isCurrent()) return;
+        setListExport('order', params, res);
         orders.value = res.items;
         pagination.total = res.total;
 
@@ -307,6 +391,8 @@ async function loadData() {
       }
       case 'payments': {
         const res = await getCommercePaymentListApi(params);
+        if (!isCurrent()) return;
+        setListExport('payment', params, res);
         payments.value = res.items;
         pagination.total = res.total;
 
@@ -314,6 +400,8 @@ async function loadData() {
       }
       case 'refunds': {
         const res = await getCommerceRefundListApi(params);
+        if (!isCurrent()) return;
+        setListExport('refund', params, res);
         refunds.value = res.items;
         pagination.total = res.total;
 
@@ -321,21 +409,33 @@ async function loadData() {
       }
       default: {
         const res = await getCommerceContractListApi(params);
+        if (!isCurrent()) return;
+        setListExport('contract', params, res);
         contracts.value = res.items;
         pagination.total = res.total;
       }
     }
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
 function handleTabChange() {
+  clearSelection();
+  listExport.value = undefined;
   resetPagination();
   loadData();
 }
 
+const { applied, beginRequest, refresh, apply } = useListQuery({
+  clearSelection,
+  filters: () => filters,
+  load: loadData,
+  pagination,
+});
+
 function handleSearch() {
+  apply();
   resetPagination();
   loadData();
 }
@@ -351,7 +451,7 @@ async function handleCreateOrder() {
   await createCommerceOrderApi(orderForm);
   message.success($t('tenant.commerce.orderCreated'));
   orderOpen.value = false;
-  await loadData();
+  await refresh();
 }
 
 function openInvoice(order: CommerceApi.Order) {
@@ -396,14 +496,14 @@ async function handleRefund() {
     message.info($t(`tenant.commerce.refundResult.${result.status}`));
   }
   refundOpen.value = false;
-  await loadData();
+  await refresh();
 }
 
 async function handleInvoiceApply() {
   await applyCommerceInvoiceApi(invoiceForm);
   message.success($t('tenant.commerce.invoiceApplySubmitted'));
   invoiceOpen.value = false;
-  await loadData();
+  await refresh();
 }
 
 function openInvoiceStatus(invoice: CommerceApi.Invoice, status: string) {
@@ -424,7 +524,7 @@ async function handleInvoiceStatus() {
   await updateCommerceInvoiceStatusApi(invoiceStatusForm);
   message.success($t('tenant.commerce.invoiceStatusUpdated'));
   invoiceStatusOpen.value = false;
-  await loadData();
+  await refresh();
 }
 
 async function handleInvoiceFile(invoice: CommerceApi.Invoice) {
@@ -454,15 +554,11 @@ async function handleContractSave() {
   await saveCommerceContractApi(contractForm);
   message.success($t('tenant.commerce.contractSaved'));
   contractOpen.value = false;
-  await loadData();
+  await refresh();
 }
 
 function updateContractStatus(contract: CommerceApi.Contract, status: string) {
-  if (
-    status === 'reviewing' &&
-    !hasAttachmentId(contract.attachmentId) &&
-    !contract.attachmentUrl
-  ) {
+  if (status === 'reviewing' && !hasContractAttachment(contract)) {
     message.warning($t('tenant.commerce.saveAttachmentFirst'));
     return;
   }
@@ -476,7 +572,7 @@ function updateContractStatus(contract: CommerceApi.Contract, status: string) {
     async onOk() {
       await updateCommerceContractStatusApi({ id: contract.id, status });
       message.success($t('tenant.commerce.contractStatusUpdated'));
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -508,7 +604,7 @@ function handleCloseOrder(order: CommerceApi.Order) {
           ? $t('tenant.commerce.closeOrderPaid')
           : $t('tenant.commerce.closeOrderSuccess'),
       );
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -533,7 +629,7 @@ async function handlePay() {
     });
     message.success($t('tenant.commerce.paymentConfirmSuccess'));
     payOpen.value = false;
-    await loadData();
+    await refresh();
   } finally {
     paying.value = false;
   }
@@ -546,7 +642,7 @@ onMounted(async () => {
 
 function handleDataViewChange() {
   pagination.current = 1;
-  void loadData();
+  void refresh();
 }
 
 useFieldAccess('tenant:order');
@@ -554,14 +650,15 @@ useFieldAccess('tenant:order');
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('tenant.commerce.title')"
     resource="tenant:order"
     :resources="['tenant:order', 'tenant:contract', 'tenant:invoice']"
-    @restored="loadData"
+    @restored="refresh"
     @change="handleDataViewChange"
   >
     <template #search>
-      <a-form layout="inline">
+      <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('tenant.common.tenant')" data-field="tenantId" data-field-query>
           <a-select
             v-model:value="filters.tenantId"
@@ -574,14 +671,24 @@ useFieldAccess('tenant:order');
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.orderNo')" data-field="orderNo" data-field-query>
+        <a-form-item
+          v-if="activeTab === 'orders'"
+          :label="$t('tenant.commerce.orderNo')"
+          data-field="orderNo"
+          data-field-query
+        >
           <a-input
             v-model:value="filters.orderNo"
             allow-clear
             :placeholder="$t('tenant.commerce.orderNoPlaceholder')"
           />
         </a-form-item>
-        <a-form-item :label="$t('tenant.common.status')" data-field="status" data-field-query>
+        <a-form-item
+          v-if="activeTab === 'orders'"
+          :label="$t('tenant.common.status')"
+          data-field="status"
+          data-field-query
+        >
           <a-select
             v-model:value="filters.status"
             :style="{ width: '120px' }"
@@ -596,38 +703,39 @@ useFieldAccess('tenant:order');
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button v-access:code="'tenant:commerce:order'" type="primary" @click="orderOpen = true">
-        {{ $t('tenant.commerce.createOrder') }}
-      </a-button>
+    <template #batch>
+      <TableBatchActions
+        :actions="batch.actions"
+        :busy="loading"
+        :loading-action="loadingAction"
+        :selected-count="selectedIds.length"
+        @clear="clearSelection"
+      />
+      <span v-if="batch.hint" class="text-sm text-muted-foreground" aria-live="polite">{{
+        batch.hint
+      }}</span>
     </template>
-    <a-tabs v-model:active-key="activeTab" @change="handleTabChange">
+    <template #extra>
+      <ListCreateButton v-access:code="'tenant:commerce:order'" @click="orderOpen = true">
+        {{ $t('tenant.commerce.createOrder') }}
+      </ListCreateButton>
+    </template>
+    <a-tabs v-model:active-key="activeTab" destroy-inactive-tab-pane @change="handleTabChange">
       <a-tab-pane key="orders" :tab="$t('tenant.commerce.orders')">
         <a-table
           :columns="orderColumns"
           data-field-resource="tenant:order"
           :data-source="orders"
           :loading="loading"
-          :pagination="{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            total: pagination.total,
-            showSizeChanger: true,
-          }"
+          :pagination="pagination"
           :scroll="{ x: 1200 }"
           row-key="id"
-          @change="
-            (p: any) => {
-              pagination.current = p.current || 1;
-              pagination.pageSize = p.pageSize || 10;
-              loadData();
-            }
-          "
+          :row-selection="rowSelection"
+          @change="handlePageChange"
         >
           <template #bodyCell="{ column, record }">
             <!-- 租户名、套餐名最长 100 字：最多显示两行，完整内容悬停查看。 -->
@@ -719,8 +827,10 @@ useFieldAccess('tenant:order');
           data-field-resource="tenant:payment"
           :data-source="payments"
           :loading="loading"
-          :pagination="false"
+          :pagination="pagination"
           row-key="id"
+          :row-selection="rowSelection"
+          @change="handlePageChange"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'amountCents'">
@@ -745,8 +855,10 @@ useFieldAccess('tenant:order');
           data-field-resource="tenant:refund"
           :data-source="refunds"
           :loading="loading"
-          :pagination="false"
+          :pagination="pagination"
           row-key="id"
+          :row-selection="rowSelection"
+          @change="handlePageChange"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'amountCents'">
@@ -779,9 +891,11 @@ useFieldAccess('tenant:order');
           data-field-resource="tenant:invoice"
           :data-source="invoices"
           :loading="loading"
-          :pagination="false"
+          :pagination="pagination"
           :scroll="{ x: 1200 }"
           row-key="id"
+          :row-selection="rowSelection"
+          @change="handlePageChange"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'amountCents'">
@@ -830,9 +944,11 @@ useFieldAccess('tenant:order');
           data-field-resource="tenant:contract"
           :data-source="contracts"
           :loading="loading"
-          :pagination="false"
+          :pagination="pagination"
           :scroll="{ x: 1200 }"
           row-key="id"
+          :row-selection="rowSelection"
+          @change="handlePageChange"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'attachmentUrl'">
@@ -902,6 +1018,25 @@ useFieldAccess('tenant:order');
         </a-table>
       </a-tab-pane>
     </a-tabs>
+
+    <a-modal v-model:open="closeResultOpen" :title="resultTitle" :footer="null">
+      <ul class="m-0 max-h-[50vh] list-none overflow-auto p-0">
+        <li
+          v-for="item in closeResults"
+          :key="item.orderId"
+          class="flex items-start justify-between gap-3 border-b py-2"
+        >
+          <span class="break-all">{{ item.orderNo }}</span>
+          <a-tag v-if="item.status === 3">{{ $t('tenant.commerce.close') }}</a-tag>
+          <a-tag v-else-if="item.status === 2" color="success">{{
+            $t('tenant.commerce.paid')
+          }}</a-tag>
+          <span v-else class="text-destructive">{{
+            item.reason || $t('tenant.common.failed')
+          }}</span>
+        </li>
+      </ul>
+    </a-modal>
 
     <a-modal
       v-model:open="orderOpen"

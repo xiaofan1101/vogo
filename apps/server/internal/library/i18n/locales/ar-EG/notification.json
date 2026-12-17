@@ -28,8 +28,6 @@
   "notification.delivery_changed": "تغيّرت حالة التسليم",
   "notification.delivery_channel_failed": "فشل الإرسال عبر القناة، يرجى التحقق من إعدادات القناة أو عنوان الاستقبال",
   "notification.delivery_email_invalid": "تنسيق البريد الإلكتروني للمستلم غير صالح",
-  "notification.delivery_id_invalid": "معرّف سجل التسليم غير صالح",
-  "notification.delivery_id_required": "معرّف سجل التسليم مطلوب",
   "notification.delivery_notice_withdrawn": "عُطّلت الرسالة أو حُذفت",
   "notification.delivery_phone_invalid": "تنسيق رقم هاتف المستلم غير صالح",
   "notification.delivery_sending_interrupted": "انقطعت عملية الإرسال أو انتهت مهلة النتيجة، يرجى التحقق مع القناة قبل المعالجة",

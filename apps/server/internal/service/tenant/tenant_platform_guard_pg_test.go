@@ -340,3 +340,45 @@ func TestPackageDeleteWaitsForAnInFlightOrderPostgres(t *testing.T) {
 		t.Fatal("a package with a pending order must not be deleted")
 	}
 }
+
+func TestTenantBatchStatusIsAtomicPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		pkg, err := insertGuardPackageTx(ctx, tx, 1)
+		if err != nil {
+			return err
+		}
+		a, err := insertGuardTenantTx(ctx, tx, pkg, 1)
+		if err != nil {
+			return err
+		}
+		b, err := insertGuardTenantTx(ctx, tx, pkg, 1)
+		if err != nil {
+			return err
+		}
+		for _, id := range []string{consts.DefaultTenantId, "missing_tenant"} {
+			if err := Tenant().BatchStatus(ctx, []string{a, id}, 2); err == nil {
+				return fmt.Errorf("invalid tenant %s was accepted", id)
+			}
+		}
+		if err := Tenant().BatchStatus(ctx, []string{b, a, a}, 2); err != nil {
+			return err
+		}
+		if err := Tenant().BatchStatus(ctx, []string{a}, 2); err == nil {
+			return fmt.Errorf("stale selection accepted")
+		}
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: b}).Data(do.Tenant{ExpireAt: gtime.New(time.Now().Add(-time.Hour))}).Update(); err != nil {
+			return err
+		}
+		if err := Tenant().BatchStatus(ctx, []string{a, b}, 1); err == nil {
+			return fmt.Errorf("expired tenant was accepted")
+		}
+		n, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).WhereIn("id", []string{a, b}).Where(do.Tenant{Status: 2}).Count()
+		if err != nil || n != 2 {
+			return fmt.Errorf("rollback left %d disabled tenants: %v", n, err)
+		}
+		if len(f.OperationLog.Changes()) != 2 {
+			return fmt.Errorf("expected two audited changes, got %v", f.OperationLog.Changes())
+		}
+		return nil
+	})
+}

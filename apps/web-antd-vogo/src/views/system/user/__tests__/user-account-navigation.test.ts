@@ -107,7 +107,7 @@ describe('user management account landing', () => {
   it('clears the landing parameter and exact filter when reset is clicked', async () => {
     const { root, router } = await mountUsers();
     const reset = [...root.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === 'system.texts.reset',
+      (button) => button.textContent?.trim() === 'common.reset',
     );
     expect(reset).toBeDefined();
     reset!.click();

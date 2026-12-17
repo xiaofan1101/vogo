@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "Выберите пользователя, пароль которого нужно сбросить.",
   "tenant.restore_package_missing": "Тариф арендатора не существует или был удалён. Восстановите тариф перед восстановлением арендатора.",
   "tenant.tenant_required": "Выберите арендатора.",
-  "tenant.user_required": "Выберите пользователя."
+  "tenant.user_required": "Выберите пользователя.",
+  "tenant.batch_status_changed": "Статус или срок арендатора изменился. Обновите список."
 }

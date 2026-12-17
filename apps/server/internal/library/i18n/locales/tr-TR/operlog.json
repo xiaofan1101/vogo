@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "Yerleşik betikler",
   "operlog.actions.restore-profile": "Yedekten profil geri yükleme",
   "operlog.targets.tenant_member": "Üye",
-  "operlog.actions.restore-finished": "Yedekten geri yükleme tamamlandı"
+  "operlog.actions.restore-finished": "Yedekten geri yükleme tamamlandı",
+  "operlog.actions.batch-close": "Siparişleri toplu kapat",
+  "operlog.actions.batch-review": "İncelemeye gönder",
+  "operlog.actions.batch-status": "Kiracıları topluca etkinleştir veya devre dışı bırak",
+  "operlog.actions.archive": "Arşivle",
+  "operlog.actions.maintenance": "Bakıma al / Bakımı bitir",
+  "operlog.actions.platform-maintenance": "Platform bakımı"
 }

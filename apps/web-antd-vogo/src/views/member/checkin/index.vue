@@ -8,6 +8,9 @@ import { getMemberCheckinListApi } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
@@ -15,7 +18,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters, setFilterDateRange } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberCheckin' });
-
+const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('memberCheckin').filter(
@@ -34,9 +37,20 @@ const listTotal = useListTotal();
 const search = reactive({ memberId: '' });
 const dateRange = ref<[string, string]>();
 const columns = computed(() => [
-  { ellipsis: true, key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
+  {
+    fixed: 'left' as const,
+    ellipsis: true,
+    key: 'memberInfo',
+    title: $t('member.list.memberInfo'),
+    width: 260,
+  },
   { dataIndex: 'checkinDate', title: $t('operations.member.checkinDate'), width: 140 },
-  { dataIndex: 'rewardPoints', title: $t('operations.member.rewardPoints'), width: 120 },
+  {
+    align: 'right' as const,
+    dataIndex: 'rewardPoints',
+    title: $t('operations.member.rewardPoints'),
+    width: 120,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
@@ -46,32 +60,42 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const times: { createdFrom?: string; createdTo?: string } = {};
-    setFilterDateRange(times, 'createdFrom', 'createdTo', dateRange.value);
+    setFilterDateRange(times, 'createdFrom', 'createdTo', applied.value.dateRange);
     const listParams = {
-      ...search,
-      ...buildListFilterParams(extraFilters),
+      ...applied.value.search,
+      ...buildListFilterParams(applied.value.extraFilters),
       ...times,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getMemberCheckinListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('checkin', listParams, data);
+
     rows.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getMemberCheckinListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ search, dateRange: dateRange.value, extraFilters }),
+  load: loadData,
+  pagination,
+});
 
 function handleReset() {
   search.memberId = '';
@@ -85,7 +109,7 @@ onMounted(loadData);
 
 <template>
   <div v-access:code="'member:checkin:list'">
-    <BusinessDataView :title="$t('operations.member.checkinTitle')">
+    <BusinessDataView :list-export="listExport" :title="$t('operations.member.checkinTitle')">
       <template #search>
         <a-form layout="inline" @submit.prevent="handleSearch">
           <a-form-item :label="$t('operations.member.memberId')">
@@ -109,13 +133,9 @@ onMounted(loadData);
             />
           </a-form-item>
           <a-form-item>
-            <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-            <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+            <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
           </a-form-item>
         </a-form>
-      </template>
-      <template #actions>
-        <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
       </template>
       <a-table
         :scroll="{ x: 'max-content' }"

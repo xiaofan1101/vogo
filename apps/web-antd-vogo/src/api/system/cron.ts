@@ -66,7 +66,7 @@ export namespace CronApi {
   }
   /** 人工确认结果未知的执行 */
   export interface ConfirmParams {
-    id: string;
+    ids: string[];
     result: 'failed' | 'succeeded';
     remark: string;
   }

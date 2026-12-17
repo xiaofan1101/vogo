@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "Script integrati",
   "operlog.actions.restore-profile": "Ripristino del profilo dal backup",
   "operlog.targets.tenant_member": "Membro",
-  "operlog.actions.restore-finished": "Ripristino del backup completato"
+  "operlog.actions.restore-finished": "Ripristino del backup completato",
+  "operlog.actions.batch-close": "Chiudi ordini in blocco",
+  "operlog.actions.batch-review": "Invia per revisione",
+  "operlog.actions.batch-status": "Attiva o disattiva più tenant",
+  "operlog.actions.archive": "Archivia",
+  "operlog.actions.maintenance": "Metti in manutenzione / Termina manutenzione",
+  "operlog.actions.platform-maintenance": "Manutenzione della piattaforma"
 }

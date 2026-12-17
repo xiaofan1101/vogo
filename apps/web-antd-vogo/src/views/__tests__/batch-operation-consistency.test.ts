@@ -20,7 +20,7 @@ function listVueFiles(dir: string): string[] {
 
 const BATCH_SELECTION_CALL = /useTableBatchSelection[<(]/;
 const BATCH_SELECTION_BLOCK =
-  /const \{([^}]*)\} = useTableBatchSelection(?:<[^>]*>)?\(\{([\s\S]*?)\n\}\);/g;
+  /const \{([^}]*)\}\s*=\s*useTableBatchSelection(?:<[^>]*>)?\(\{([\s\S]*?)\n\s*\}\);/g;
 
 function scriptOf(source: string) {
   return source.slice(0, source.indexOf('</script>'));
@@ -61,6 +61,18 @@ function singleDeletes(source: string) {
 describe('table batch operation consistency', () => {
   it('uses real row selection and shared actions on ordinary management tables', () => {
     const expectedViews = [
+      'views/_core/inbox/index.vue',
+      'views/system/queue/index.vue',
+      'views/tenant/commerce/index.vue',
+      'views/tenant/list/index.vue',
+      'views/system/role/members.vue',
+      'views/system/cron/log-drawer.vue',
+      'views/system/export-task/index.vue',
+      'views/notification-center/templates.vue',
+      'views/monitor/log-forward/index.vue',
+      'views/task-center/alerts/events-panel.vue',
+      'views/notification-center/index.vue',
+      'views/monitor/alert-incident/index.vue',
       'views/agent-manager/configuration/index.vue',
       'views/agent-manager/environments/index.vue',
       'views/agent-manager/nodes/index.vue',
@@ -106,25 +118,17 @@ describe('table batch operation consistency', () => {
       'views/member/checkin/index.vue',
       'views/member/login-log/index.vue',
       'views/member/points-log/index.vue',
-      'views/monitor/alert-incident/index.vue',
       'views/monitor/online/index.vue',
       'views/monitor/overview/index.vue',
       'views/monitor/request/index.vue',
       'views/monitor/server/index.vue',
       'views/notification-center/sms-log.vue',
-      'views/system/cron/log-drawer.vue',
       'views/system/data-export/index.vue',
-      'views/system/dept/index.vue',
       'views/system/dept/employees.vue',
-      'views/system/export-task/index.vue',
       'views/system/login-log/index.vue',
       'views/system/oper-log/index.vue',
-      'views/system/queue/index.vue',
-      'views/task-center/alerts/events-panel.vue',
       'views/task-center/executions/index.vue',
       'views/tenant/backup/index.vue',
-      'views/tenant/commerce/index.vue',
-      'views/tenant/list/index.vue',
     ]) {
       expect(readSource(path), path).not.toContain('<TableBatchActions');
     }

@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "يرجى اختيار المستخدم المراد إعادة تعيين كلمة مروره",
   "tenant.restore_package_missing": "باقة المستأجر غير موجودة أو تم حذفها، يرجى استعادة الباقة أولًا ثم استعادة المستأجر",
   "tenant.tenant_required": "يرجى اختيار المستأجر",
-  "tenant.user_required": "يرجى اختيار المستخدم"
+  "tenant.user_required": "يرجى اختيار المستخدم",
+  "tenant.batch_status_changed": "تغيرت حالة المستأجر أو صلاحيته. حدّث القائمة وحاول مجددًا."
 }

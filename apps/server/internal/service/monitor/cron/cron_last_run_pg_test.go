@@ -7,6 +7,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/model"
+	"vogo/internal/service/monitor/cron/logquery"
 )
 
 // 任务列表直接显示最近一次执行的结果，不用逐个打开日志。
@@ -49,7 +50,7 @@ func TestCronLogsFilterByTaskNameAndInvokeTargetPostgres(t *testing.T) {
 		var output *model.CronLogListOutput
 		cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			var err error
-			output, err = Cron().LogList(ctx, &input)
+			output, err = logquery.List(ctx, &input)
 			return err
 		})
 		if output.Total != 2 {

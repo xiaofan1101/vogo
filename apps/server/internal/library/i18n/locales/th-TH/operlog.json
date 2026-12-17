@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "สคริปต์ในตัว",
   "operlog.actions.restore-profile": "กู้คืนโปรไฟล์จากข้อมูลสำรอง",
   "operlog.targets.tenant_member": "สมาชิก",
-  "operlog.actions.restore-finished": "กู้คืนข้อมูลสำรองเสร็จแล้ว"
+  "operlog.actions.restore-finished": "กู้คืนข้อมูลสำรองเสร็จแล้ว",
+  "operlog.actions.batch-close": "ปิดคำสั่งซื้อเป็นชุด",
+  "operlog.actions.batch-review": "ส่งตรวจสอบหลายรายการ",
+  "operlog.actions.batch-status": "เปิดหรือปิดผู้เช่าหลายราย",
+  "operlog.actions.archive": "เก็บถาวร",
+  "operlog.actions.maintenance": "ตั้งเป็นบำรุงรักษา / เลิกบำรุงรักษา",
+  "operlog.actions.platform-maintenance": "บำรุงรักษาทั้งแพลตฟอร์ม"
 }

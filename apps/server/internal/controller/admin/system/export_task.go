@@ -5,12 +5,12 @@ import (
 	"io"
 	"mime"
 	"strconv"
-	"vogo/internal/library/pgmodel"
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	"vogo/internal/service/system/exporttask"
 )
@@ -19,9 +19,18 @@ var ExportTask = cExportTask{}
 
 type cExportTask struct{}
 
+func (c *cExportTask) Preview(ctx context.Context, req *v1.ExportTaskPreviewReq) (*v1.ExportTaskPreviewRes, error) {
+	r := ghttp.RequestFromCtx(ctx)
+	total, confirm, err := exporttask.ExportTask().Preview(ctx, &model.ExportTaskCreateInput{ExportType: req.ExportType, Query: req.Query, ActorUserId: r.GetCtxVar(consts.CtxKeyUserId).Int64(), ActorSessionVersion: r.GetCtxVar(consts.CtxKeySessionVersion).Int64()})
+	if err != nil {
+		return nil, err
+	}
+	return &v1.ExportTaskPreviewRes{Total: total, ConfirmRequired: confirm}, nil
+}
+
 func (c *cExportTask) Create(ctx context.Context, req *v1.ExportTaskCreateReq) (*v1.ExportTaskCreateRes, error) {
 	r := ghttp.RequestFromCtx(ctx)
-	id, err := exporttask.ExportTask().Create(ctx, &model.ExportTaskCreateInput{ExportType: req.ExportType, Query: req.Query,
+	id, err := exporttask.ExportTask().Create(ctx, &model.ExportTaskCreateInput{ExportType: req.ExportType, Query: req.Query, Confirmed: req.Confirmed,
 		ActorUserId: r.GetCtxVar(consts.CtxKeyUserId).Int64(), ActorSessionVersion: r.GetCtxVar(consts.CtxKeySessionVersion).Int64()})
 	return &v1.ExportTaskCreateRes{Id: id}, err
 }
@@ -49,12 +58,12 @@ func (c *cExportTask) Detail(ctx context.Context, req *v1.ExportTaskDetailReq) (
 }
 
 func (c *cExportTask) Cancel(ctx context.Context, req *v1.ExportTaskCancelReq) (*v1.ExportTaskCancelRes, error) {
-	return &v1.ExportTaskCancelRes{}, exporttask.ExportTask().Cancel(ctx, req.Id)
+	return &v1.ExportTaskCancelRes{}, exporttask.ExportTask().BatchCancel(ctx, req.Ids)
 }
 
 func (c *cExportTask) Retry(ctx context.Context, req *v1.ExportTaskRetryReq) (*v1.ExportTaskRetryRes, error) {
 	sessionVersion := ghttp.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeySessionVersion).Int64()
-	return &v1.ExportTaskRetryRes{}, exporttask.ExportTask().Retry(ctx, req.Id, sessionVersion)
+	return &v1.ExportTaskRetryRes{}, exporttask.ExportTask().BatchRetry(ctx, req.Ids, sessionVersion)
 }
 
 func (c *cExportTask) Download(ctx context.Context, req *v1.ExportTaskDownloadReq) (*v1.ExportTaskDownloadRes, error) {

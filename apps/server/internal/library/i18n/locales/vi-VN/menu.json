@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "Xem bản sao lưu",
   "menu.seed.TenantBackupRestore": "Khôi phục bản sao lưu",
   "menu.seed.TenantCommerce": "Đơn hàng đăng ký gói",
+  "menu.seed.TenantCommerceBatchClose": "Đóng đơn hàng hàng loạt",
   "menu.seed.TenantCommerceConfig": "Cài đặt thanh toán",
   "menu.seed.TenantCommerceContract": "Quản lý hợp đồng",
   "menu.seed.TenantCommerceInvoice": "Quản lý hóa đơn",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "Quản lý nút",
   "menu.seed.ServerNodeList": "Xem nút Server",
   "menu.seed.ServerNodeSyncMasterKey": "Đồng bộ khóa chính cục bộ",
-  "menu.seed.ServerEncryption": "Khóa chính mã hóa"
+  "menu.seed.ServerEncryption": "Khóa chính mã hóa",
+  "menu.seed.TenantExport": "Xuất khách thuê",
+  "menu.seed.TenantPackageExport": "Xuất gói",
+  "menu.seed.TenantBatchStatus": "Bật hoặc tắt hàng loạt khách thuê"
 }

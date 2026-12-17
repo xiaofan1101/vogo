@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/model"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
@@ -40,16 +41,28 @@ func TestExportTaskAcceptsTheRowLimitAndRejectsOneMorePostgres(t *testing.T) {
 			return err
 		}
 
+		input := &model.ExportTaskCreateInput{ExportType: "login_log", Query: envelope.Filters, ActorUserId: f.Actor, ActorSessionVersion: version}
+		n, confirm, err := ExportTask().Preview(ctx, input)
+		if err != nil || n != maxExportTaskRows || !confirm {
+			return fmt.Errorf("preview total=%d confirm=%v: %v", n, confirm, err)
+		}
+		if id, err := ExportTask().Create(ctx, input); err == nil || id != 0 {
+			return fmt.Errorf("missing large export confirmation accepted")
+		}
 		artifact, err := buildExportTaskFile(ctx, "login_log", envelope)
-
 		if err != nil {
 			return fmt.Errorf("正好 %d 行应该照常导出：%w", maxExportTaskRows, err)
 		}
+		defer artifact.Download.Close()
 		if artifact.RowCount != maxExportTaskRows {
 			return fmt.Errorf("导出 %d 行，想要 %d 行", artifact.RowCount, maxExportTaskRows)
 		}
 		if err = insertLogins(maxExportTaskRows+1, maxExportTaskRows+1); err != nil {
 			return err
+		}
+		input.Confirmed = true
+		if id, err := ExportTask().Create(ctx, input); err == nil || id != 0 {
+			return fmt.Errorf("an oversized task must never reach the queue")
 		}
 		_, err = buildExportTaskFile(ctx, "login_log", envelope)
 		if message, ok := inputerror.Message(err); !ok || message.Key != "export.too_many_rows" {

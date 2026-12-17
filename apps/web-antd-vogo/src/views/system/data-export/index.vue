@@ -13,6 +13,8 @@ import {
   getDataExportListApi,
 } from '#/api/system/data-export';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
+import ListRefreshButton from '#/components/list-refresh-button.vue';
 import { $t } from '#/locales';
 import { saveStoredFileDownload } from '#/utils/stored-file-download';
 
@@ -46,12 +48,12 @@ let isUnmounted = false;
 let latestRequest = 0;
 
 const columns = computed(() => [
-  { dataIndex: 'size', title: $t('system.dataExport.size'), width: 120 },
+  { dataIndex: 'size', align: 'right' as const, title: $t('system.dataExport.size'), width: 120 },
   { dataIndex: 'expiresAt', title: $t('system.dataExport.expiresAt'), width: 180 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 110 },
   { dataIndex: 'createdByName', title: $t('system.dataExport.submittedBy'), width: 140 },
   { dataIndex: 'createdAt', title: $t('system.dataExport.submittedAt'), width: 180 },
-  { key: 'action', title: $t('system.texts.actions'), width: 100 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 100 },
 ]);
 
 const statusColors: Record<DataExportApi.Status, string> = {
@@ -163,19 +165,16 @@ onBeforeUnmount(() => {
     :title="$t('system.dataExport.title')"
   >
     <template #extra>
-      <a-button :loading="loading" @click="loadData()">
-        {{ $t('common.refresh') }}
-      </a-button>
-      <a-button
+      <ListRefreshButton :loading="loading" @click="loadData()" />
+      <ListCreateButton
         v-access:code="'system:data-export:create'"
         data-test="data-export-create"
         :disabled="hasActiveExport"
         :title="hasActiveExport ? $t('system.dataExport.activeHint') : ''"
-        type="primary"
         @click="handleCreate"
       >
         {{ $t('system.dataExport.create') }}
-      </a-button>
+      </ListCreateButton>
     </template>
 
     <a-alert class="mb-4" show-icon type="info">

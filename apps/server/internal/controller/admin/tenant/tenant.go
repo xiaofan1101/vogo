@@ -101,3 +101,7 @@ func (c *cTenant) RenewRecords(ctx context.Context, req *v1.TenantRenewRecordLis
 	}
 	return tenantRenewRecordListResponse(output), nil
 }
+
+func (c *cTenant) BatchStatus(ctx context.Context, req *v1.TenantBatchStatusReq) (*v1.TenantBatchStatusRes, error) {
+	return &v1.TenantBatchStatusRes{}, tenantservice.Tenant().BatchStatus(ctx, req.Ids, req.Status)
+}

@@ -355,7 +355,7 @@ func TestDisablingAPlatformTargetNotifiesForwardingTenantsPostgres(t *testing.T)
 	insertCursor()
 	_, revision, _ := state()
 	for range 2 {
-		if err := Service().SetEnabled(ctx, id, false); err != nil {
+		if err := Service().BatchSetEnabled(ctx, []int64{id}, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -366,7 +366,7 @@ func TestDisablingAPlatformTargetNotifiesForwardingTenantsPostgres(t *testing.T)
 		t.Fatalf("disable notices = %v, want only the forwarding tenant %s", got, forwarding)
 	}
 
-	if err := Service().SetEnabled(ctx, id, true); err != nil {
+	if err := Service().BatchSetEnabled(ctx, []int64{id}, true); err != nil {
 		t.Fatal(err)
 	}
 	if enabled, got, cursors := state(); !enabled || got != revision+2 || cursors != 0 {

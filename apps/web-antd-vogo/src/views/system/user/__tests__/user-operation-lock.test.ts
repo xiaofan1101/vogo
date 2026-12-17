@@ -17,7 +17,12 @@ vi.mock('vue-router', () => ({
   useRoute: () => reactive({ name: 'UserManagement', query: {} }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
-vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
+vi.mock('@vben/access', () => ({
+  useAccess: () => ({
+    hasAccessByCodes: (codes: string[]) =>
+      codes.every((code) => ['system:user:delete', 'system:user:resetPwd'].includes(code)),
+  }),
+}));
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
 vi.mock('@vben/stores', () => ({
   useUserStore: () => ({ userInfo: { roles: mocks.roles, userId: '1' } }),
@@ -86,19 +91,29 @@ function rowOf(username: string) {
   )!;
 }
 
-function rowControls(username: string) {
+async function rowControls(username: string) {
   const row = rowOf(username);
   const button = (label: string) =>
     [...row.querySelectorAll<HTMLButtonElement>('button')].find(
       (item) => item.textContent?.trim() === label,
     )!;
-  return {
+  button('common.more').click();
+  await flush();
+  const menu = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu')].at(-1)!;
+  const disabled = (label: string) =>
+    [...menu.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')]
+      .find((item) => item.textContent?.trim() === label)!
+      .classList.contains('ant-dropdown-menu-item-disabled');
+  const result = {
     checkbox: row.querySelector<HTMLInputElement>('.ant-checkbox-input')!.disabled,
-    delete: button('system.texts.delete').disabled,
+    delete: disabled('system.texts.delete'),
     edit: button('system.texts.edit').disabled,
-    resetPassword: button('system.texts.resetPassword').disabled,
+    resetPassword: disabled('system.texts.resetPassword'),
     status: row.querySelector('.ant-switch')!.classList.contains('ant-switch-disabled'),
   };
+  button('common.more').click();
+  await flush();
+  return result;
 }
 
 function lockedFields() {
@@ -164,21 +179,21 @@ describe('user operations that would lock administrators out', () => {
     mount(() => h(UserManagement));
     await flush();
 
-    expect(rowControls('me')).toEqual({
+    expect(await rowControls('me')).toEqual({
       checkbox: true,
       delete: true,
       edit: false,
       resetPassword: false,
       status: true,
     });
-    expect(rowControls('root')).toEqual({
+    expect(await rowControls('root')).toEqual({
       checkbox: true,
       delete: true,
       edit: true,
       resetPassword: true,
       status: true,
     });
-    expect(rowControls('carol')).toEqual({
+    expect(await rowControls('carol')).toEqual({
       checkbox: false,
       delete: false,
       edit: false,

@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "內建腳本",
   "operlog.actions.restore-profile": "從備份還原資料",
   "operlog.targets.tenant_member": "會員",
-  "operlog.actions.restore-finished": "還原備份完成"
+  "operlog.actions.restore-finished": "還原備份完成",
+  "operlog.actions.batch-close": "批次關閉訂單",
+  "operlog.actions.batch-review": "批次送審",
+  "operlog.actions.batch-status": "批次啟停租戶",
+  "operlog.actions.archive": "封存",
+  "operlog.actions.maintenance": "設為維護 / 解除維護",
+  "operlog.actions.platform-maintenance": "平台整體維護"
 }

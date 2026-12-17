@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "Scripts intégrés",
   "operlog.actions.restore-profile": "Restauration du profil depuis une sauvegarde",
   "operlog.targets.tenant_member": "Membre",
-  "operlog.actions.restore-finished": "Restauration de la sauvegarde terminée"
+  "operlog.actions.restore-finished": "Restauration de la sauvegarde terminée",
+  "operlog.actions.batch-close": "Clôturer les commandes par lot",
+  "operlog.actions.batch-review": "Soumettre pour examen",
+  "operlog.actions.batch-status": "Activer ou désactiver plusieurs locataires",
+  "operlog.actions.archive": "Archiver",
+  "operlog.actions.maintenance": "Mettre en maintenance / Terminer la maintenance",
+  "operlog.actions.platform-maintenance": "Maintenance de la plateforme"
 }

@@ -38,7 +38,14 @@ vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     emits: ['change', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
+      return () =>
+        h('main', [
+          slots.search?.(),
+          slots.batch?.(),
+          slots.extra?.(),
+          slots.actions?.(),
+          slots.default?.(),
+        ]);
     },
   },
 }));
@@ -125,7 +132,11 @@ describe('member single delete', () => {
     const aliceRow = [...document.querySelectorAll('.ant-table-tbody tr.ant-table-row')].find(
       (row) => row.textContent?.includes('alice'),
     )!;
-    button(aliceRow, 'member.common.delete').click();
+    button(aliceRow, 'common.more').click();
+    await flush();
+    [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')]
+      .find((item) => item.textContent?.trim() === 'member.common.delete')!
+      .click();
     await flush();
 
     expect(api.remove).toHaveBeenCalledExactlyOnceWith(['1']);

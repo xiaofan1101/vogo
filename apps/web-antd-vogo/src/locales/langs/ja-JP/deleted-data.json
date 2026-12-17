@@ -5,7 +5,6 @@
   "deletedAt": "削除日時",
   "actions": "操作",
   "search": "業務名またはコードで検索",
-  "refresh": "更新",
   "restore": "復元",
   "purge": "完全に削除",
   "restoreSelected": "選択項目を復元",

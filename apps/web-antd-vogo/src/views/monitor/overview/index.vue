@@ -323,7 +323,7 @@ async function acknowledge() {
     return;
   acknowledging.value = true;
   try {
-    await acknowledgeAlertIncidentApi(item.id);
+    await acknowledgeAlertIncidentApi([item.id]);
     message.success(t('acknowledgedSuccess'));
     // Acknowledged incidents remain active until resolved. Refresh authoritative counts and status.
     await load(range.value);

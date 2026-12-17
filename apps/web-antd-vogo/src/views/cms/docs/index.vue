@@ -20,10 +20,14 @@ import {
 } from '#/api/cms/document';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -31,7 +35,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'CmsDocument' });
-
+const { listExport, setListExport } = useListExport();
 const loading = ref(false);
 const saving = ref(false);
 const categoryOpen = ref(false);
@@ -77,15 +81,27 @@ const { hasAccessByCodes } = useAccess();
 // 发布、下线和修改已发布的文档都要求“发布文档”权限：没有权限时状态不可改，已发布的文档不能编辑。
 const canPublish = computed(() => hasAccessByCodes(['cms:doc:publish']));
 const categoryColumns = computed(() => [
-  { dataIndex: 'name', ellipsis: true, title: $t('operations.docs.categoryName'), width: 220 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('operations.docs.categoryName'),
+    width: 220,
+  },
   { dataIndex: 'slug', ellipsis: true, title: $t('operations.docs.slug'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('operations.common.sort'), width: 80 },
   ...createAuditColumns(),
-  { key: 'action', title: $t('operations.common.actions'), width: 160 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 const documentColumns = computed(() => [
-  { dataIndex: 'title', ellipsis: true, title: $t('operations.docs.documentTitle'), width: 260 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'title',
+    ellipsis: true,
+    title: $t('operations.docs.documentTitle'),
+    width: 260,
+  },
   { dataIndex: 'categoryName', ellipsis: true, title: $t('operations.docs.category'), width: 180 },
   { dataIndex: 'slug', ellipsis: true, title: $t('operations.docs.slug'), width: 180 },
   {
@@ -95,9 +111,9 @@ const documentColumns = computed(() => [
     width: 180,
   },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
+  { dataIndex: 'sort', align: 'right' as const, title: $t('operations.common.sort'), width: 80 },
   ...createAuditColumns(),
-  { key: 'action', title: $t('operations.common.actions'), width: 260 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);
 const {
   clearSelection: clearCategoryBatchSelection,
@@ -123,13 +139,21 @@ const {
 });
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const listParams = { ...search, page: pagination.current, pageSize: pagination.pageSize };
+    const listParams = {
+      ...applied.value,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    };
     const [categoryData, documentData] = await Promise.all([
       getCmsDocumentCategoryListApi({ page: 1, pageSize: 100, status: -1 }),
       getCmsDocumentListApi(listParams),
     ]);
+    if (!isCurrent()) return;
+    setListExport('document', listParams, documentData);
+
     categories.value = categoryData.items;
     documents.value = documentData.items;
     pagination.total = documentData.total;
@@ -137,7 +161,7 @@ async function loadData() {
       getCmsDocumentListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -241,10 +265,17 @@ function statusLabel(status: number) {
   return $t('operations.docs.draft');
 }
 
-function handleDocumentSearch() {
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleDocumentSearch,
+} = useListQuery({
+  filters: () => search,
+  load: loadData,
+  pagination,
+  clearSelection: clearDocumentBatchSelection,
+});
 
 function handleDocumentReset() {
   search.categoryId = undefined;
@@ -267,6 +298,7 @@ useFieldAccess('cms:doc');
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('operations.docs.title')"
     resource="cms:doc"
     :resources="['cms:doc', 'cms:doc-category']"
@@ -374,14 +406,20 @@ useFieldAccess('cms:doc');
                   </a-select>
                 </a-form-item>
                 <a-form-item>
-                  <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-                  <a-button class="ms-2" @click="handleDocumentReset">
-                    {{ $t('common.reset') }}
-                  </a-button>
+                  <ListSearchActions
+                    :loading="loading"
+                    @reset="handleDocumentReset"
+                    @refresh="refresh"
+                  />
                 </a-form-item>
               </a-form>
             </template>
             <template #actions>
+              <ListCreateButton v-access:code="'cms:doc:add'" @click="editDocument()">
+                {{ $t('operations.docs.addDocument') }}
+              </ListCreateButton>
+            </template>
+            <template #batch>
               <TableBatchActions
                 allow-delete
                 delete-access-code="cms:doc:delete"
@@ -390,9 +428,6 @@ useFieldAccess('cms:doc');
                 @clear="clearDocumentBatchSelection"
                 @delete="handleDocumentBatchDelete"
               />
-              <a-button v-access:code="'cms:doc:add'" type="primary" @click="editDocument()">
-                {{ $t('operations.docs.addDocument') }}
-              </a-button>
             </template>
           </ListPageToolbar>
 

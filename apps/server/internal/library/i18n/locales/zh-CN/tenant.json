@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "请选择要重置密码的用户",
   "tenant.restore_package_missing": "租户的套餐不存在或已删除，请先恢复套餐再恢复租户",
   "tenant.tenant_required": "请选择租户",
-  "tenant.user_required": "请选择用户"
+  "tenant.user_required": "请选择用户",
+  "tenant.batch_status_changed": "租户状态或有效期已变化，请刷新后重试"
 }

@@ -33,7 +33,14 @@ vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     emits: ['change', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
+      return () =>
+        h('main', [
+          slots.search?.(),
+          slots.batch?.(),
+          slots.extra?.(),
+          slots.actions?.(),
+          slots.default?.(),
+        ]);
     },
   },
 }));
@@ -162,7 +169,7 @@ describe('cron runs', () => {
       .find((option) => option.textContent?.includes('cleanExpiredLogs'))!
       .click();
     await flush();
-    clickButton(logDrawer(), 'system.texts.search2');
+    clickButton(logDrawer(), 'common.search');
     await flush();
 
     expect(api.logs).toHaveBeenLastCalledWith(

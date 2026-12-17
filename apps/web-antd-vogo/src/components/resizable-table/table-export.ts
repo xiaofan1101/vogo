@@ -8,8 +8,8 @@ export interface ExportableTable {
   element: () => HTMLElement | undefined;
   /** 有分页且有数据时可以导出 */
   exportable: Ref<boolean>;
-  /** 导出：没有勾选时导出当前页，勾选了只导出勾选的行 */
-  run: () => Promise<void>;
+  run: (selectedOnly: boolean) => Promise<void>;
+  counts: () => { count: number; selected: number };
 }
 
 export interface TableExportRegistry {
@@ -17,13 +17,14 @@ export interface TableExportRegistry {
   available: Ref<boolean>;
   register: (table: ExportableTable) => () => void;
   /** 导出页面上正在显示的第一张可导出的表格；没有时返回 false */
-  run: () => Promise<boolean>;
+  run: (selectedOnly: boolean) => Promise<boolean>;
+  counts: ExportableTable['counts'];
 }
 
 const TABLE_EXPORT_KEY: InjectionKey<TableExportRegistry> = Symbol('table-export');
 
 function isDisplayed(element: HTMLElement | undefined): boolean {
-  if (!element?.isConnected) return false;
+  if (!element?.isConnected || element.closest('.ant-table-expanded-row')) return false;
   return element.checkVisibility?.() ?? true;
 }
 
@@ -33,6 +34,8 @@ function isDisplayed(element: HTMLElement | undefined): boolean {
  */
 export function provideTableExport(): TableExportRegistry {
   const tables = shallowRef<ExportableTable[]>([]);
+  const visibleTable = () =>
+    tables.value.find((table) => table.exportable.value && isDisplayed(table.element()));
   const registry: TableExportRegistry = {
     available: computed(() => tables.value.some((table) => table.exportable.value)),
     register(table) {
@@ -41,12 +44,11 @@ export function provideTableExport(): TableExportRegistry {
         tables.value = tables.value.filter((item) => item !== table);
       };
     },
-    async run() {
-      const target = tables.value.find(
-        (table) => table.exportable.value && isDisplayed(table.element()),
-      );
+    counts: () => visibleTable()?.counts() ?? { count: 0, selected: 0 },
+    async run(selectedOnly) {
+      const target = visibleTable();
       if (!target) return false;
-      await target.run();
+      await target.run(selectedOnly);
       return true;
     },
   };

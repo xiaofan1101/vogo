@@ -24,6 +24,10 @@ type cappedListTotalKey struct{}
 // WithCappedListTotal 标记这是给页面用的列表查询：总数只数到 ListTotalCap，翻页不超过 ListTotalCap 条。
 // 列表接口在进入查询前调用；导出、后台任务复用同一个列表查询时不带这个标记，总数照旧数全。
 func WithCappedListTotal(ctx context.Context) context.Context {
+	// 导出复用列表服务，调用方已经给出了独立的行数限制，不能再套页面的翻页上限。
+	if limit, ok := ctx.Value(listTotalLimitKey{}).(int); ok && limit >= 0 {
+		return ctx
+	}
 	return context.WithValue(ctx, cappedListTotalKey{}, true)
 }
 

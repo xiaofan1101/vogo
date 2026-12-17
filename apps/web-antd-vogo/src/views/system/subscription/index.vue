@@ -14,6 +14,8 @@ import {
   renewSubscriptionApi,
 } from '#/api/system/subscription';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { labelText, labelValue } from '#/utils/list-text';
 
@@ -61,10 +63,25 @@ const quotaLabels = computed<Record<string, string>>(() => ({
 }));
 
 const orderColumns = computed(() => [
-  { dataIndex: 'orderNo', title: $t('system.subscription.orderNo'), width: 200 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'orderNo',
+    title: $t('system.subscription.orderNo'),
+    width: 200,
+  },
   { dataIndex: 'orderType', title: $t('system.subscription.orderType'), width: 110 },
-  { dataIndex: 'amountCents', title: $t('system.subscription.orderAmount'), width: 120 },
-  { dataIndex: 'months', title: $t('system.subscription.duration'), width: 100 },
+  {
+    dataIndex: 'amountCents',
+    align: 'right' as const,
+    title: $t('system.subscription.orderAmount'),
+    width: 120,
+  },
+  {
+    align: 'right' as const,
+    dataIndex: 'months',
+    title: $t('system.subscription.duration'),
+    width: 100,
+  },
   { dataIndex: 'paidAt', title: $t('system.subscription.paidAt'), width: 190 },
   { dataIndex: 'status', title: $t('system.subscription.orderStatus'), width: 100 },
   { dataIndex: 'createdAt', title: $t('system.subscription.createdAt'), width: 190 },
@@ -116,7 +133,7 @@ async function loadOrders() {
     const result = await getSubscriptionOrderListApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: orderStatus.value,
+      status: applied.value.orderStatus,
     });
     orders.value = result.items;
     pagination.total = result.total;
@@ -129,15 +146,19 @@ async function reload() {
   await Promise.all([loadOverview(), loadOrders()]);
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadOrders();
-}
+const {
+  applied,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ orderStatus: orderStatus.value }),
+  load: loadOrders,
+  pagination,
+});
 
 function handleReset() {
   orderStatus.value = 0;
-  pagination.current = 1;
-  loadOrders();
+  handleSearch();
 }
 
 function handleTableChange(page: { current?: number; pageSize?: number }) {
@@ -350,8 +371,7 @@ onMounted(reload);
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="ordersLoading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>

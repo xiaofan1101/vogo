@@ -34,6 +34,7 @@ import (
 	"vogo/internal/service/system/menuseed"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
 	tenantruntime "vogo/internal/service/tenant/runtime"
+	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
 
@@ -90,7 +91,7 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 		return query
 	}
 
-	total, err := buildModel().Count()
+	total, _, err := pgmodel.ListTotal(ctx, buildModel())
 	if err != nil {
 		return nil, err
 	}
@@ -480,6 +481,49 @@ func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 		Update()
 	if err == nil {
 		operlog.Record(ctx, "tenant", "status", id, nil, map[string]interface{}{"status": status})
+	}
+	return err
+}
+
+func canBatchSetStatus(row entity.Tenant, status int, now time.Time) bool {
+	return ((row.Status == 1 && status == 2) || (row.Status == 2 && status == 1)) && (row.ExpireAt == nil || row.ExpireAt.Time.After(now))
+}
+
+// BatchStatus 同一事务按租户号顺序加锁，与续费、过期处理串行。确认后状态发生变化时整批取消。
+func (s *sTenant) BatchStatus(ctx context.Context, ids []string, status int) error {
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
+	ids, err := batchids.NormalizeStrings(ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := tenantvalidation.RejectPlatformTenant(id, "tenant.platform_tenant_cannot_change_status"); err != nil {
+			return err
+		}
+	}
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var rows []entity.Tenant
+		if err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id,status,expire_at").WhereIn("id", ids).OrderAsc("id").LockUpdate().Scan(&rows); err != nil {
+			return err
+		}
+		if len(rows) != len(ids) {
+			return inputerror.Invalid("tenant.not_found_or_deleted")
+		}
+		now := time.Now()
+		for _, row := range rows {
+			if !canBatchSetStatus(row, status, now) {
+				return inputerror.Invalid("tenant.batch_status_changed")
+			}
+		}
+		result, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).WhereIn("id", ids).Data(do.Tenant{Status: status, UpdatedBy: bizctx.UserID(ctx)}).Update()
+		return pgmodel.RequireAffected(result, err, len(ids), "tenant.batch_status_changed")
+	})
+	if err == nil {
+		for _, id := range ids {
+			operlog.Record(ctx, "tenant", "status", id, map[string]any{"status": 3 - status}, map[string]any{"status": status})
+		}
 	}
 	return err
 }

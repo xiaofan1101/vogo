@@ -575,8 +575,8 @@ export async function getAlertEventsApi(
   );
 }
 
-export async function retryAlertEventApi(id: string) {
-  return requestClient.post(endpoints.alertEventsRetry, { id });
+export async function retryAlertEventApi(ids: string[]) {
+  return requestClient.post(endpoints.alertEventsRetry, { ids });
 }
 
 export async function cancelAlertEventApi(id: string) {

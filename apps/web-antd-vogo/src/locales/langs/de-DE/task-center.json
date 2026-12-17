@@ -12,8 +12,6 @@
     "empty": "Keine Daten",
     "loadFailed": "Laden fehlgeschlagen. Bitte versuchen Sie es später erneut",
     "refresh": "Aktualisieren",
-    "reset": "Zurücksetzen",
-    "search": "Suchen",
     "status": "Status",
     "total": "{total} Einträge insgesamt"
   },

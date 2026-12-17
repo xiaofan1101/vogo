@@ -304,6 +304,7 @@
   "menu.seed.TenantBackupList": "查看备份",
   "menu.seed.TenantBackupRestore": "恢复备份",
   "menu.seed.TenantCommerce": "订阅订单",
+  "menu.seed.TenantCommerceBatchClose": "批量关闭订单",
   "menu.seed.TenantCommerceConfig": "支付配置",
   "menu.seed.TenantCommerceContract": "合同管理",
   "menu.seed.TenantCommerceInvoice": "发票管理",
@@ -517,5 +518,8 @@
   "menu.seed.ServerNodes": "节点管理",
   "menu.seed.ServerNodeList": "查看 Server 节点",
   "menu.seed.ServerNodeSyncMasterKey": "同步本地主密钥",
-  "menu.seed.ServerEncryption": "加密主密钥"
+  "menu.seed.ServerEncryption": "加密主密钥",
+  "menu.seed.TenantExport": "导出租户",
+  "menu.seed.TenantPackageExport": "导出套餐",
+  "menu.seed.TenantBatchStatus": "批量启停租户"
 }

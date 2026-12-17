@@ -3,7 +3,6 @@ import type { MemberApi } from '#/api/member/member';
 import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
 import { computed, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 
 import { IconifyIcon } from '@vben/icons';
 
@@ -18,13 +17,17 @@ import {
   resetMemberMfaApi,
   setMemberStatusApi,
 } from '#/api/member/member';
-import { createExportTaskApi } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableRowMore from '#/components/table-row-more.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -40,6 +43,7 @@ import PasswordDialog from './components/password-dialog.vue';
 import PointsDialog from './components/points-dialog.vue';
 
 defineOptions({ name: 'TenantMemberList' });
+const { listExport, setListExport } = useListExport();
 const searchableFields = ref<string[]>([]);
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
@@ -54,13 +58,10 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
   },
 ]);
 
-const router = useRouter();
-
 const loading = ref(false);
 
 const dataSource = ref<MemberApi.MemberItem[]>([]);
 
-const exporting = ref(false);
 const importing = ref(false);
 
 const levelList = ref<MemberApi.LevelItem[]>([]);
@@ -75,12 +76,23 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { ellipsis: true, key: 'memberInfo', title: $t('member.list.memberInfo'), width: 250 },
+  {
+    fixed: 'left' as const,
+    ellipsis: true,
+    key: 'memberInfo',
+    title: $t('member.list.memberInfo'),
+    width: 250,
+  },
   { ellipsis: true, key: 'contactInfo', title: $t('member.list.contactInfo'), width: 220 },
   { dataIndex: 'levelName', title: $t('member.list.level'), width: 120 },
   { dataIndex: 'groupName', title: $t('operations.member.groupName'), width: 120 },
-  { dataIndex: 'points', title: $t('member.list.points'), width: 100 },
-  { dataIndex: 'balance', title: $t('operations.member.balance'), width: 120 },
+  { dataIndex: 'points', align: 'right' as const, title: $t('member.list.points'), width: 100 },
+  {
+    dataIndex: 'balance',
+    align: 'right' as const,
+    title: $t('operations.member.balance'),
+    width: 120,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'lastLoginAt',
@@ -89,7 +101,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 340 },
+  { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 150 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -106,17 +118,21 @@ const {
 });
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const listParams = {
-      ...buildListFilterParams(extraFilters),
-      keyword: searchForm.keyword || undefined,
-      groupId: searchForm.groupId,
+      ...buildListFilterParams(applied.value.extraFilters),
+      keyword: applied.value.searchForm.keyword || undefined,
+      groupId: applied.value.searchForm.groupId,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
+      status: applied.value.searchForm.status,
     };
     const data = await getMemberListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('member', listParams, data);
+
     dataSource.value = data.items;
     searchableFields.value = data.searchableFields ?? [];
     pagination.total = data.total;
@@ -124,7 +140,7 @@ async function loadData() {
       getMemberListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -170,22 +186,6 @@ async function handleStatus(record: MemberApi.MemberItem, checked: boolean) {
   message.success($t('member.common.operationSuccess'));
 }
 
-async function handleExport() {
-  exporting.value = true;
-  try {
-    await createExportTaskApi('member', {
-      ...buildListFilterParams(extraFilters),
-      groupId: searchForm.groupId,
-      keyword: searchForm.keyword || undefined,
-      status: searchForm.status,
-    });
-    message.success($t('operations.export.created'));
-    await router.push('/system/export-task');
-  } finally {
-    exporting.value = false;
-  }
-}
-
 async function handleImport(file: File) {
   importing.value = true;
   try {
@@ -222,11 +222,17 @@ function handleDataViewChange() {
   void loadData();
 }
 const initialListSearch = { ...searchForm };
-function handleListSearch() {
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleListSearch,
+} = useListQuery({
+  filters: () => ({ searchForm, extraFilters }),
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(searchForm, initialListSearch);
@@ -244,10 +250,46 @@ async function reloadAfterGroup() {
   clearBatchSelection();
   await loadData();
 }
+function moreActions(record: MemberApi.MemberItem) {
+  return [
+    {
+      key: 'points',
+      access: 'member:tenant-member:points',
+      label: $t('member.list.addPoints'),
+      run: () => pointsDialog.value?.open(record),
+    },
+    {
+      key: 'adjust',
+      access: 'member:balance:adjust',
+      label: $t('operations.member.adjustBalance'),
+      run: () => balanceDialog.value?.open(record),
+    },
+    {
+      key: 'reset-password',
+      access: 'member:tenant-member:reset-password',
+      label: $t('member.list.resetPassword'),
+      run: () => passwordDialog.value?.open(record),
+    },
+    {
+      key: 'reset-mfa',
+      access: 'member:tenant-member:reset-mfa',
+      label: $t('member.list.resetMfa'),
+      run: () => handleResetMfa(record),
+    },
+    {
+      key: 'delete',
+      access: 'member:tenant-member:delete',
+      label: $t('member.common.delete'),
+      run: () => handleDelete(record),
+      danger: true,
+    },
+  ];
+}
 </script>
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('member.list.title')"
     resource="member:tenant-member"
     @restored="loadData"
@@ -296,14 +338,28 @@ async function reloadAfterGroup() {
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleListSearch">
-            {{ $t('member.common.search') }}
-          </a-button>
-          <a-button class="ms-2" @click="handleListReset">{{ $t('member.common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleListReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
+    <template #extra>
+      <a-upload
+        accept=".csv,text/csv"
+        :before-upload="handleImport"
+        :disabled="importing"
+        :show-upload-list="false"
+      >
+        <a-button v-access:code="'member:tenant-member:import'" :loading="importing">
+          <template #icon><IconifyIcon icon="lucide:upload" /> </template>
+          {{ $t('member.list.import') }}
+        </a-button>
+      </a-upload>
+
+      <ListCreateButton v-access:code="'member:tenant-member:add'" @click="editor?.open()">
+        {{ $t('member.list.add') }}
+      </ListCreateButton>
+    </template>
+    <template #batch>
       <TableBatchActions
         allow-delete
         allow-status
@@ -316,34 +372,14 @@ async function reloadAfterGroup() {
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <div class="flex items-center gap-2">
-        <a-button
-          v-access:code="'member:group:edit'"
-          :disabled="selectedRowKeys.length === 0"
-          @click="groupDialog?.open()"
-        >
-          {{ $t('operations.member.bulkSetGroup') }}
-        </a-button>
-        <a-upload
-          accept=".csv,text/csv"
-          :before-upload="handleImport"
-          :disabled="importing"
-          :show-upload-list="false"
-        >
-          <a-button v-access:code="'member:tenant-member:import'" :loading="importing">
-            <template #icon><IconifyIcon icon="lucide:upload" /></template>
-            {{ $t('member.list.import') }}
-          </a-button>
-        </a-upload>
-        <a-button v-access:code="'system:export:create'" :loading="exporting" @click="handleExport">
-          <template #icon><IconifyIcon icon="lucide:download" /></template>
-          {{ $t('operations.common.exportAll') }}
-        </a-button>
-        <a-button v-access:code="'member:tenant-member:add'" type="primary" @click="editor?.open()">
-          <template #icon><IconifyIcon icon="lucide:plus" /></template>
-          {{ $t('member.list.add') }}
-        </a-button>
-      </div>
+
+      <a-button
+        v-access:code="'member:group:edit'"
+        :disabled="selectedRowKeys.length === 0"
+        @click="groupDialog?.open()"
+      >
+        {{ $t('operations.member.bulkSetGroup') }}
+      </a-button>
     </template>
     <a-table
       :columns="columns"
@@ -406,47 +442,7 @@ async function reloadAfterGroup() {
           >
             {{ $t('member.common.edit') }}
           </a-button>
-          <a-button
-            v-access:code="'member:tenant-member:points'"
-            size="small"
-            type="link"
-            @click="pointsDialog?.open(record)"
-          >
-            {{ $t('member.list.addPoints') }}
-          </a-button>
-          <a-button
-            v-access:code="'member:balance:adjust'"
-            size="small"
-            type="link"
-            @click="balanceDialog?.open(record)"
-          >
-            {{ $t('operations.member.adjustBalance') }}
-          </a-button>
-          <a-button
-            v-access:code="'member:tenant-member:reset-password'"
-            size="small"
-            type="link"
-            @click="passwordDialog?.open(record)"
-          >
-            {{ $t('member.list.resetPassword') }}
-          </a-button>
-          <a-button
-            v-access:code="'member:tenant-member:reset-mfa'"
-            size="small"
-            type="link"
-            @click="handleResetMfa(record)"
-          >
-            {{ $t('member.list.resetMfa') }}
-          </a-button>
-          <a-button
-            v-access:code="'member:tenant-member:delete'"
-            danger
-            size="small"
-            type="link"
-            @click="handleDelete(record)"
-          >
-            {{ $t('member.common.delete') }}
-          </a-button>
+          <TableRowMore :items="moreActions(record as MemberApi.MemberItem)" />
         </template>
       </template>
     </a-table>

@@ -19,6 +19,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
@@ -54,13 +55,6 @@ var unfinishedExportTaskStatuses = []string{"queued", "running"}
 // exportAuditPermission 允许查看全部用户的导出任务。
 const exportAuditPermission = "system:export:audit"
 
-var exportTypePermission = map[string]string{
-	"user":      "system:user:export",
-	"member":    "member:tenant-member:export",
-	"oper_log":  "monitor:oper-log:list",
-	"login_log": "monitor:login-log:list",
-}
-
 // exportTaskEnvelope 保存在任务的 query 里。FieldRefs 与 DataScope 在文件生成后写入，
 // 分别记下文件包含的字段和生成时操作人的数据范围，下载时据此复核。
 type exportTaskEnvelope struct {
@@ -89,10 +83,13 @@ var exportStatusRanges = map[string][2]int{"user": {-1, 2}, "member": {-1, 2}, "
 
 func normalizeExportTaskQuery(exportType string, query map[string]any) (map[string]any, error) {
 	exportType = strings.ToLower(strings.TrimSpace(exportType))
+	if source, ok := listSources[exportType]; ok {
+		return source.normalize(query)
+	}
 	allowedByType := map[string]map[string]struct{}{
 		"user":      {"filters": {}, "phone": {}, "email": {}, "roleId": {}, "lockedState": {}, "createdFrom": {}, "createdTo": {}, "username": {}, "realName": {}, "deptId": {}, "status": {}},
 		"member":    {"filters": {}, "keyword": {}, "status": {}, "levelId": {}, "groupId": {}},
-		"oper_log":  {"module": {}, "username": {}, "status": {}, "beginTime": {}, "endTime": {}},
+		"oper_log":  {"target": {}, "module": {}, "username": {}, "status": {}, "beginTime": {}, "endTime": {}},
 		"login_log": {"username": {}, "ip": {}, "status": {}, "beginTime": {}, "endTime": {}},
 	}
 	allowed, ok := allowedByType[exportType]
@@ -141,29 +138,50 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 	return result, nil
 }
 
-func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateInput) (int64, error) {
+func (s *sExportTask) prepare(ctx context.Context, input *model.ExportTaskCreateInput) (exportTaskEnvelope, error) {
 	input.ExportType = strings.ToLower(strings.TrimSpace(input.ExportType))
-	permission, ok := exportTypePermission[input.ExportType]
+	permissions, ok := exportTypePermissions[input.ExportType]
 	if !ok {
-		return 0, exportTaskInputError("export.type_unsupported")
+		return exportTaskEnvelope{}, exportTaskInputError("export.type_unsupported")
 	}
 	if input.ActorUserId <= 0 || input.ActorUserId != bizctx.UserID(ctx) || input.ActorSessionVersion <= 0 {
-		return 0, inputerror.New(consts.CodeNotLoggedIn, "export.login_expired")
+		return exportTaskEnvelope{}, inputerror.New(consts.CodeNotLoggedIn, "export.login_expired")
 	}
-	allowed, err := systemaccess.HasAnyAccessCode(ctx, input.ActorUserId, []string{permission})
+	create, err := systemaccess.HasAnyAccessCode(ctx, input.ActorUserId, []string{"system:export:create"})
 	if err != nil {
-		return 0, err
+		return exportTaskEnvelope{}, err
+	}
+	if !create {
+		return exportTaskEnvelope{}, inputerror.New(consts.CodeNoPermission, "export.type_forbidden")
+	}
+	allowed, err := canExportResource(ctx, input.ActorUserId, permissions)
+	if err != nil {
+		return exportTaskEnvelope{}, err
 	}
 	if !allowed {
-		return 0, inputerror.New(consts.CodeNoPermission, "export.type_forbidden")
+		return exportTaskEnvelope{}, inputerror.New(consts.CodeNoPermission, "export.type_forbidden")
 	}
 	filters, err := normalizeExportTaskQuery(input.ExportType, input.Query)
 	if err != nil {
+		return exportTaskEnvelope{}, err
+	}
+	return exportTaskEnvelope{ActorUserId: input.ActorUserId, ActorSessionVersion: input.ActorSessionVersion, Filters: filters}, nil
+}
+
+func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateInput) (int64, error) {
+	envelope, err := s.prepare(ctx, input)
+	if err != nil {
+		return 0, err
+	}
+	total, err := countExportRows(ctx, input.ExportType, envelope)
+	if err != nil {
+		return 0, err
+	}
+	if err = validateExportCount(total, input.Confirmed); err != nil {
 		return 0, err
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	taskID := snowflake.GenID()
-	envelope := exportTaskEnvelope{ActorUserId: input.ActorUserId, ActorSessionVersion: input.ActorSessionVersion, Filters: filters}
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, input.ActorUserId, input.ActorSessionVersion); err != nil {
 			return err
@@ -321,11 +339,21 @@ func (s *sExportTask) Detail(ctx context.Context, id int64) (*model.ExportTaskIt
 	return &item, nil
 }
 
-func (s *sExportTask) Cancel(ctx context.Context, id int64) error {
+func (s *sExportTask) BatchCancel(ctx context.Context, ids []int64) error {
+	statuses := []string{"queued"}
+	if len(ids) == 1 {
+		statuses = append(statuses, "running")
+	}
+	return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error {
+		return s.cancel(ctx, id, statuses)
+	})
+}
+
+func (s *sExportTask) cancel(ctx context.Context, id int64, statuses []string) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: bizctx.UserID(ctx)}).
-			WhereIn("status", []string{"queued", "running"}).Data(do.SysExportTask{Status: "cancelled", Progress: 0,
+			WhereIn("status", statuses).Data(do.SysExportTask{Status: "cancelled", Progress: 0,
 			FinishedAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}).Update()
 		if err != nil {
 			return err
@@ -352,11 +380,11 @@ func (s *sExportTask) Retry(ctx context.Context, id, sessionVersion int64) error
 		if task.Id == 0 {
 			return exportTaskInputError("export.retry_not_allowed")
 		}
-		permission, ok := exportTypePermission[task.ExportType]
+		permissions, ok := exportTypePermissions[task.ExportType]
 		if !ok {
 			return exportTaskInputError("export.task_type_invalid")
 		}
-		allowed, err := systemaccess.HasAnyAccessCode(ctx, userID, []string{permission})
+		allowed, err := canExportResource(ctx, userID, permissions)
 		if err != nil {
 			return err
 		}
@@ -418,7 +446,7 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 		artifactFields = envelope.FieldRefs
 		if len(artifactFields) == 0 {
 			for _, column := range systemaccess.ExportFieldColumns[exportType] {
-				artifactFields = append(artifactFields, systemaccess.FieldColumnRef(systemaccess.ExportFieldResources[exportType], column))
+				artifactFields = append(artifactFields, systemaccess.FieldColumnRef(fieldpolicy.ExportResources[exportType], column))
 			}
 		}
 		// 操作人被降权后，保留期内的旧文件可能超出现在能看的数据。
@@ -427,11 +455,11 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 	if err != nil {
 		return nil, err
 	}
-	permission, ok := exportTypePermission[exportType]
+	permissions, ok := exportTypePermissions[exportType]
 	if !ok {
 		return nil, exportTaskInputError("export.task_type_invalid")
 	}
-	allowed, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{permission})
+	allowed, err := canExportResource(ctx, bizctx.UserID(ctx), permissions)
 	if err != nil {
 		return nil, err
 	}
@@ -517,7 +545,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 	if err != nil {
 		return err
 	}
-	permission, ok := exportTypePermission[task.ExportType]
+	permissions, ok := exportTypePermissions[task.ExportType]
 	if !ok {
 		return exportTaskInputError("export.type_unsupported")
 	}
@@ -525,7 +553,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 	if err = systemsession.ValidateAdminCSVExportActor(workerCtx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 		return err
 	}
-	allowed, err := systemaccess.HasAnyAccessCode(workerCtx, envelope.ActorUserId, []string{permission})
+	allowed, err := canExportResource(workerCtx, envelope.ActorUserId, permissions)
 	if err != nil {
 		return err
 	}
@@ -649,13 +677,12 @@ type exportTaskArtifact struct {
 func buildExportTaskFile(ctx context.Context, exportType string, envelope exportTaskEnvelope) (*exportTaskArtifact, error) {
 	// 导出只要知道有没有超过 maxExportTaskRows：列表的总数最多数到上限加一条就停，不把整个租户的行数一遍。
 	ctx = pgmodel.WithListTotalLimit(ctx, maxExportTaskRows)
-	filters := envelope.Filters
+	if source, ok := listSources[exportType]; ok {
+		return source.build(ctx, exportType, envelope)
+	}
 	switch exportType {
 	case "user":
-		input := model.UserCSVExportInput{Filters: gconv.String(filters["filters"]), ActorUserId: envelope.ActorUserId, ActorSessionVersion: envelope.ActorSessionVersion,
-			Phone: gconv.String(filters["phone"]), Email: gconv.String(filters["email"]), RoleId: gconv.Int64(filters["roleId"]), LockedState: gconv.String(filters["lockedState"]), CreatedFrom: gconv.String(filters["createdFrom"]), CreatedTo: gconv.String(filters["createdTo"]),
-			Username: gconv.String(filters["username"]), RealName: gconv.String(filters["realName"]),
-			DeptId: gconv.Int64(filters["deptId"]), Status: gconv.Int(filters["status"])}
+		input := userExportInput(envelope)
 		first, err := systemuser.User().ExportCSVPage(ctx, input, 1)
 		if err != nil {
 			return nil, err
@@ -719,7 +746,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 	filters := envelope.Filters
 	snapshotEnd := exportSnapshotEnd(time.Now())
 	var total, written int
-	download, size, err := systemaccess.PrepareFieldCSVDownload(ctx, systemaccess.ExportFieldResources[exportType], func(writer *systemcsvio.CsvDownloadWriter) error {
+	download, size, err := systemaccess.PrepareFieldCSVDownload(ctx, fieldpolicy.ExportResources[exportType], func(writer *systemcsvio.CsvDownloadWriter) error {
 		if exportType == "oper_log" {
 			if err := writer.Write([]string{"id", "title", "method", "url", "ip", "user_agent", "status", "duration_ms", "user_id", "username", "created_at"}); err != nil {
 				return err
@@ -728,9 +755,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 				if err := systemsession.ValidateAdminCSVExportActor(ctx, bizctx.TenantIDOrDefault(ctx), envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 					return err
 				}
-				result, err := exportOperLogPage(ctx, envelope, snapshotEnd, &model.OperLogListInput{Page: page, PageSize: exportTaskPageSize,
-					Module: gconv.String(filters["module"]), Username: gconv.String(filters["username"]), Status: gconv.Int(filters["status"]),
-					BeginTime: gconv.String(filters["beginTime"]), EndTime: gconv.String(filters["endTime"])})
+				result, err := exportOperLogPage(ctx, envelope, snapshotEnd, operLogInput(filters, page, exportTaskPageSize))
 				if err != nil {
 					return err
 				}
@@ -759,9 +784,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 			if err := systemsession.ValidateAdminCSVExportActor(ctx, bizctx.TenantIDOrDefault(ctx), envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 				return err
 			}
-			result, err := exportLoginLogPage(ctx, envelope, snapshotEnd, &model.LoginLogListInput{Page: page, PageSize: exportTaskPageSize,
-				Username: gconv.String(filters["username"]), Ip: gconv.String(filters["ip"]), Status: gconv.Int(filters["status"]),
-				BeginTime: gconv.String(filters["beginTime"]), EndTime: gconv.String(filters["endTime"])})
+			result, err := exportLoginLogPage(ctx, envelope, snapshotEnd, loginLogInput(filters, page, exportTaskPageSize))
 			if err != nil {
 				return err
 			}
@@ -980,4 +1003,8 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 		return systemmaintenance.DeleteGlobalRetentionBatchesTx(ctx, tx, "monitor_host_sample", "sampled_at", globalCutoff)
 	}))
 	return errors.Join(errs...)
+}
+
+func (s *sExportTask) BatchRetry(ctx context.Context, ids []int64, sessionVersion int64) error {
+	return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error { return s.Retry(ctx, id, sessionVersion) })
 }

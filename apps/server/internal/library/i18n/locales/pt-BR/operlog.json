@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "Scripts integrados",
   "operlog.actions.restore-profile": "Restaurar perfil do backup",
   "operlog.targets.tenant_member": "Membro",
-  "operlog.actions.restore-finished": "Restauração do backup concluída"
+  "operlog.actions.restore-finished": "Restauração do backup concluída",
+  "operlog.actions.batch-close": "Fechar pedidos em lote",
+  "operlog.actions.batch-review": "Enviar para análise",
+  "operlog.actions.batch-status": "Ativar ou desativar locatários em lote",
+  "operlog.actions.archive": "Arquivar",
+  "operlog.actions.maintenance": "Colocar em manutenção / Encerrar manutenção",
+  "operlog.actions.platform-maintenance": "Manutenção da plataforma"
 }

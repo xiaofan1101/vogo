@@ -13,7 +13,6 @@ import (
 	systemcsvio "vogo/internal/service/system/csvio"
 )
 
-var ExportFieldResources = map[string]string{"user": "system:user", "member": "member:tenant-member", "oper_log": "monitor:oper-log", "login_log": "monitor:login-log"}
 var ExportFieldColumns = map[string][]string{
 	"user":      {"username", "password", "real_name", "email", "phone", "gender", "dept", "post_codes", "role_codes", "valid_from", "valid_until", "status", "sort", "remark", "created_at"},
 	"member":    {"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id", "level_name", "points", "status", "register_at", "register_ip", "remark", "created_at"},
@@ -106,6 +105,17 @@ func PrepareExportReadContext(ctx context.Context, resource string, params any) 
 		return ctx, err
 	}
 	result := fieldpolicy.With(ctx, policy, resource)
+	// 部分列表路由以资源复数结尾。校验该资源所有 GET 查询映射，不能通过导出筛选隐藏字段。
+	if filters, ok := params.(map[string]any); ok {
+		for key, candidate := range fieldpolicy.Catalog.Routes {
+			if candidate.Resource == resource && strings.HasPrefix(key, "GET ") {
+				if err := fieldpolicy.ValidateQueries(policy, candidate, filters); err != nil {
+					return result, err
+				}
+			}
+		}
+		return result, nil
+	}
 	var route fieldpolicy.Route
 	for key, candidate := range fieldpolicy.Catalog.Routes {
 		if candidate.Resource == resource && strings.HasPrefix(key, "GET ") && strings.HasSuffix(key, "/list") {

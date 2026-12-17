@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   overview: vi.fn(),
   retry: vi.fn(),
 }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${Object.values(params).join(',')}` : key,
@@ -21,7 +22,14 @@ vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     setup(_: unknown, { slots }: { slots: Slots }) {
       return () =>
-        h('main', [slots.summary?.(), slots.search?.(), slots.actions?.(), slots.default?.()]);
+        h('main', [
+          slots.summary?.(),
+          slots.search?.(),
+          slots.batch?.(),
+          slots.extra?.(),
+          slots.actions?.(),
+          slots.default?.(),
+        ]);
     },
   },
 }));

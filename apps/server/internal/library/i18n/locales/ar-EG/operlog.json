@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "البرامج النصية المدمجة",
   "operlog.actions.restore-profile": "استعادة الملف من النسخة الاحتياطية",
   "operlog.targets.tenant_member": "العضو",
-  "operlog.actions.restore-finished": "اكتملت الاستعادة من النسخة الاحتياطية"
+  "operlog.actions.restore-finished": "اكتملت الاستعادة من النسخة الاحتياطية",
+  "operlog.actions.batch-close": "إغلاق الطلبات دفعة واحدة",
+  "operlog.actions.batch-review": "إرسال للمراجعة",
+  "operlog.actions.batch-status": "تفعيل أو تعطيل عدة مستأجرين",
+  "operlog.actions.archive": "أرشفة",
+  "operlog.actions.maintenance": "وضع قيد الصيانة / إنهاء الصيانة",
+  "operlog.actions.platform-maintenance": "صيانة المنصة"
 }

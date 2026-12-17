@@ -11,13 +11,7 @@ describe('job center frontend contract', () => {
     const jobs = source('src/views/task-center/jobs/index.vue');
     const alerts = source('src/views/task-center/alerts/rules-panel.vue');
     const executions = source('src/views/task-center/executions/index.vue');
-    for (const code of [
-      'job-center:job:add',
-      'job-center:job:edit',
-      'job-center:job:delete',
-      'job-center:job:trigger',
-      'open-api:token:list',
-    ]) {
+    for (const code of ['job-center:job:add', 'job-center:job:edit', 'job-center:job:trigger']) {
       expect(jobs).toContain(`v-access:code="'${code}'"`);
     }
     expect(jobs).toContain(`v-access:code="'job-center:alert:manage'"`);

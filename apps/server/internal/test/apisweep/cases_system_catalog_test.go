@@ -185,7 +185,7 @@ func sysCronConfirmCase(c *caseCtx, req *request) {
 	logs := c.call("GET /admin/cron/log/list", c.env().platform, request{query: sysPage(map[string]any{"status": sysCronUnknown})})
 	req.body = map[string]any{"result": "failed", "remark": "接口巡检人工确认"}
 	if items := sysItems(logs); len(items) > 0 {
-		req.body["id"] = items[0]["id"]
+		req.body["ids"] = []any{items[0]["id"]}
 	}
 }
 

@@ -28,8 +28,6 @@
   "notification.delivery_changed": "전송 상태가 변경되었습니다.",
   "notification.delivery_channel_failed": "채널 발송에 실패했습니다. 채널 설정 또는 수신 주소를 확인하세요.",
   "notification.delivery_email_invalid": "수신 이메일 형식이 유효하지 않습니다.",
-  "notification.delivery_id_invalid": "전송 기록 ID가 유효하지 않습니다.",
-  "notification.delivery_id_required": "전송 기록 ID는 필수입니다.",
   "notification.delivery_notice_withdrawn": "메시지가 사용 중지되었거나 삭제되었습니다.",
   "notification.delivery_phone_invalid": "수신 휴대폰 번호 형식이 유효하지 않습니다.",
   "notification.delivery_sending_interrupted": "발송 프로세스가 중단되었거나 결과 확인 시간이 초과되었습니다. 채널 측과 대조한 후 처리하세요.",

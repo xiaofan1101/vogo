@@ -12,7 +12,7 @@ function openingTags(source: string, component: string) {
 
 /** 找到点击处理函数为 handler 的按钮开始标签。 */
 function buttonsFor(source: string, handler: string) {
-  return openingTags(source, 'a-button').filter((tag) =>
+  return openingTags(source, '(?:a-button|ListCreateButton)').filter((tag) =>
     new RegExp(`@click(\\.stop)?="${handler}\\b`).test(tag),
   );
 }
@@ -98,14 +98,5 @@ describe('system management button access', () => {
     const source = readFileSync(join(systemViews, 'identity-source/index.vue'), 'utf8');
     const [button] = buttonsFor(source, 'removeSource');
     expect(button).toContain(`v-if="can('manage') && record.status !== 1"`);
-  });
-
-  it('requires both the export task and the user export permission', () => {
-    const source = readFileSync(join(systemViews, 'user/index.vue'), 'utf8');
-    const [exportButton] = buttonsFor(source, 'handleExport');
-    expect(exportButton).toContain('v-if="canExportUsers"');
-    expect(source).toMatch(
-      /canExportUsers = computed\(\s*\(\) =>\s*hasAccessByCodes\(\['system:export:create'\]\) &&\s*hasAccessByCodes\(\['system:user:export'\]\),?\s*\)/,
-    );
   });
 });

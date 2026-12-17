@@ -247,5 +247,11 @@
   "operlog.actions.scripts": "Встроенные скрипты",
   "operlog.actions.restore-profile": "Восстановление профиля из резервной копии",
   "operlog.targets.tenant_member": "Участник",
-  "operlog.actions.restore-finished": "Восстановление из резервной копии завершено"
+  "operlog.actions.restore-finished": "Восстановление из резервной копии завершено",
+  "operlog.actions.batch-close": "Массовое закрытие заказов",
+  "operlog.actions.batch-review": "Отправить на проверку",
+  "operlog.actions.batch-status": "Массовое включение или отключение арендаторов",
+  "operlog.actions.archive": "Архивировать",
+  "operlog.actions.maintenance": "Перевести на обслуживание / Завершить обслуживание",
+  "operlog.actions.platform-maintenance": "Обслуживание платформы"
 }

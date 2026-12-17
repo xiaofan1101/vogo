@@ -24,8 +24,11 @@ import {
 } from '#/api/system/attachment';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -44,7 +47,7 @@ import { uploadProblem } from './upload-check';
 import { createUploadQueue } from './upload-queue';
 
 defineOptions({ name: 'AttachmentManagement' });
-
+const { listExport, setListExport } = useListExport();
 const loading = ref(false);
 const uploading = ref(false);
 const dataSource = ref<AttachmentApi.Item[]>([]);
@@ -84,7 +87,7 @@ const columns = computed(() => [
   { key: 'preview', title: $t('system.texts.preview'), width: 80 },
   { dataIndex: 'name', ellipsis: true, title: $t('system.texts.fileName'), width: 280 },
   { dataIndex: 'ext', title: $t('system.texts.fileType'), width: 100 },
-  { dataIndex: 'size', title: $t('system.texts.fileSize'), width: 120 },
+  { dataIndex: 'size', align: 'right' as const, title: $t('system.texts.fileSize'), width: 120 },
   { dataIndex: 'driver', title: $t('system.texts.storageMethod'), width: 100 },
   ...(showStorageConfig.value
     ? [
@@ -202,26 +205,30 @@ async function loadUsage() {
 }
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     void loadUsage();
     const listParams = {
-      driver: searchForm.driver || undefined,
-      ext: searchForm.ext || undefined,
-      name: searchForm.name || undefined,
-      uploader: searchForm.uploader || undefined,
-      ...uploadedRangeParams(searchForm.uploadedRange),
+      driver: applied.value.driver || undefined,
+      ext: applied.value.ext || undefined,
+      name: applied.value.name || undefined,
+      uploader: applied.value.uploader || undefined,
+      ...uploadedRangeParams(applied.value.uploadedRange),
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getAttachmentListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('attachment', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getAttachmentListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -231,10 +238,17 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => searchForm,
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
+});
 
 function handleReset() {
   searchForm.name = '';
@@ -242,8 +256,7 @@ function handleReset() {
   searchForm.driver = '';
   searchForm.uploader = '';
   searchForm.uploadedRange = undefined;
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
 function handleDelete(record: AttachmentApi.Item) {
@@ -364,6 +377,7 @@ useFieldAccess('system:attachment');
 
 <template>
   <BusinessDataView
+    :list-export="listExport"
     :title="$t('system.texts.fileManagement')"
     resource="system:attachment"
     @restored="loadData"
@@ -393,7 +407,7 @@ useFieldAccess('system:attachment');
       />
     </template>
     <template #search>
-      <a-form layout="inline">
+      <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('system.texts.fileName')" data-field="name" data-field-query>
           <a-input
             v-model:value="searchForm.name"
@@ -434,30 +448,11 @@ useFieldAccess('system:attachment');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">
-            {{ $t('system.texts.search2') }}
-          </a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <TableBatchActions
-        allow-delete
-        delete-access-code="system:attachment:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-      />
-      <a-button
-        v-access:code="'system:attachment:list'"
-        :disabled="batchSelectedIds.length === 0"
-        :loading="archiving"
-        @click="handleBatchDownload"
-      >
-        {{ $t('system.texts.downloadSelected') }}
-      </a-button>
+    <template #extra>
       <a-upload
         :before-upload="beforeUpload"
         :custom-request="handleUpload"
@@ -468,6 +463,25 @@ useFieldAccess('system:attachment');
           {{ $t('system.texts.uploadFile') }}
         </a-button>
       </a-upload>
+    </template>
+    <template #batch>
+      <TableBatchActions
+        allow-delete
+        delete-access-code="system:attachment:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+      />
+
+      <a-button
+        v-access:code="'system:attachment:list'"
+        :disabled="batchSelectedIds.length === 0"
+        :loading="archiving"
+        @click="handleBatchDownload"
+      >
+        {{ $t('system.texts.downloadSelected') }}
+      </a-button>
     </template>
     <a-table
       :scroll="{ x: 'max-content' }"

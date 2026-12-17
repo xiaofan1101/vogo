@@ -7,7 +7,7 @@
 - [SaaS 架构](tenant/saas-architecture.md)：租户模型、平台和租户怎么共用系统管理、权限链、数据隔离
 - [租户备份任务](tenant/tenant-backup.md)：异步备份、删除租户和删除前归档、维护状态、恢复和租户数据导出
 - [租户到期提醒](tenant/tenant-expiry-reminders.md)：即将到期租户的站内、邮件和短信提醒
-- [微信支付退款状态与对账](tenant/commerce-refunds.md)：商业化订单的退款状态、补偿查询和线下收款订单
+- [微信支付退款状态与对账](tenant/commerce-refunds.md)：退款状态、补偿查询、线下收款和[订阅订单批量操作](tenant/commerce-refunds.md#订阅订单的勾选与批量操作)
 
 ## 登录与安全（security/）
 

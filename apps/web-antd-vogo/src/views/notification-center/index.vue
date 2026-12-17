@@ -18,11 +18,17 @@ import {
 } from '#/api/notification-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { setFilterDateRange } from '#/utils/list-filters';
 defineOptions({ name: 'NotificationDeliveries' });
+const { listExport, setListExport } = useListExport();
 const t = (key: string) => $t(`notification-center.${key}`);
 const { hasAccessByCodes } = useAccess();
 const items = ref<DeliveryRecord[]>([]);
@@ -43,7 +49,7 @@ const pagination = reactive({
 const listTotal = useListTotal();
 const statuses: DeliveryStatus[] = ['queued', 'sending', 'sent', 'failed', 'unknown', 'cancelled'];
 const columns = computed(() => [
-  { title: t('subject'), dataIndex: 'title', key: 'title', width: 240 },
+  { fixed: 'left' as const, title: t('subject'), dataIndex: 'title', key: 'title', width: 240 },
   { title: t('recipient'), dataIndex: 'userName', key: 'userName', width: 140 },
   { title: t('address'), dataIndex: 'receiverMasked', key: 'receiverMasked', width: 180 },
   { title: t('channel'), dataIndex: 'channel', key: 'channel', width: 110 },
@@ -54,38 +60,61 @@ const columns = computed(() => [
     key: 'sentAt',
     width: 180,
   },
-  { title: t('attempts'), dataIndex: 'attempts', key: 'attempts', width: 100 },
+  {
+    align: 'right' as const,
+    title: t('attempts'),
+    dataIndex: 'attempts',
+    key: 'attempts',
+    width: 100,
+  },
   { title: t('error'), dataIndex: 'error', key: 'error', width: 240 },
   { title: t('status'), key: 'status', width: 120 },
   { customRender: renderDateTimeCell, title: t('createdAt'), dataIndex: 'createdAt', width: 180 },
   { title: t('actions'), key: 'action', width: 100, fixed: 'right' as const },
 ]);
+const canBatch = computed(() => hasAccessByCodes(['notification:delivery:retry']));
+const {
+  clearSelection: clearBatchSelection,
+  loadingAction: batchLoading,
+  selectedIds: batchIds,
+  rowSelection: batchSelection,
+  handleBatchAction,
+} = useTableBatchSelection<DeliveryRecord>({
+  onSuccess: () => load(),
+  getCheckboxProps: (row) => ({ disabled: row.status !== 'failed' }),
+});
 async function load() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     // 服务端按 RFC 3339 解析时间，上限不含。
     const times: { createdFrom?: string; createdTo?: string } = {};
-    setFilterDateRange(times, 'createdFrom', 'createdTo', range.value);
+    setFilterDateRange(times, 'createdFrom', 'createdTo', applied.value.range);
     const listParams = {
       page: pagination.current,
       pageSize: pagination.pageSize,
-      ...filters,
+      ...applied.value.filters,
       ...times,
     };
     const data = await getNotificationDeliveriesApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('delivery', listParams, data);
+
     items.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getNotificationDeliveriesApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
-function search() {
-  pagination.current = 1;
-  void load();
-}
+const { applied, beginRequest, refresh, search } = useListQuery({
+  clearSelection: clearBatchSelection,
+  filters: () => ({ filters, range: range.value }),
+  load,
+  pagination,
+});
 function reset() {
   filters.keyword = '';
   filters.channel = undefined;
@@ -98,16 +127,30 @@ function retry(record: DeliveryRecord) {
     title: t('retryTitle'),
     content: t('retryHint'),
     async onOk() {
-      await retryNotificationDeliveryApi(record.id);
+      await retryNotificationDeliveryApi([record.id]);
       message.success(t('queuedAgain'));
-      await load();
+      await refresh();
     },
   });
 }
 onMounted(load);
 </script>
 <template>
-  <BusinessDataView :title="t('deliveryTitle')">
+  <BusinessDataView :list-export="listExport" :title="t('deliveryTitle')">
+    <template v-if="canBatch" #batch
+      ><TableBatchActions
+        :busy="loading"
+        :selected-count="batchIds.length"
+        :loading-action="batchLoading"
+        @clear="clearBatchSelection"
+        :actions="[
+          {
+            key: 'retry',
+            label: $t('operations.common.retry'),
+            run: () => handleBatchAction(retryNotificationDeliveryApi),
+          },
+        ]"
+    /></template>
     <template #search>
       <a-form layout="inline" @submit.prevent="search">
         <a-form-item :label="t('keyword')">
@@ -143,16 +186,13 @@ onMounted(load);
           <HistoryRangePicker v-model:value="range" />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="reset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
-    </template>
     <a-alert class="mb-4" type="info" show-icon :message="t('deliveryHint')" />
     <a-table
+      :row-selection="canBatch ? batchSelection : undefined"
       size="middle"
       :columns="columns"
       :data-source="items"

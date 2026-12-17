@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "Vui lòng chọn người dùng cần đặt lại mật khẩu.",
   "tenant.restore_package_missing": "Gói của tenant không tồn tại hoặc đã bị xóa. Vui lòng khôi phục gói trước rồi mới khôi phục tenant.",
   "tenant.tenant_required": "Vui lòng chọn tenant.",
-  "tenant.user_required": "Vui lòng chọn người dùng."
+  "tenant.user_required": "Vui lòng chọn người dùng.",
+  "tenant.batch_status_changed": "Trạng thái hoặc thời hạn của khách thuê đã thay đổi. Hãy tải lại."
 }

@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "Choose the user whose password you want to reset.",
   "tenant.restore_package_missing": "The tenant's plan does not exist or has been deleted. Restore the plan before restoring the tenant.",
   "tenant.tenant_required": "Choose a tenant.",
-  "tenant.user_required": "Choose a user."
+  "tenant.user_required": "Choose a user.",
+  "tenant.batch_status_changed": "Tenant status or expiry changed. Refresh and retry."
 }

@@ -98,5 +98,6 @@
   "tenant.reset_password_user_required": "Selecione o usuário cuja senha será redefinida.",
   "tenant.restore_package_missing": "O plano do locatário não existe ou foi excluído. Restaure o plano antes de restaurar o locatário.",
   "tenant.tenant_required": "Selecione um locatário.",
-  "tenant.user_required": "Selecione um usuário."
+  "tenant.user_required": "Selecione um usuário.",
+  "tenant.batch_status_changed": "O status ou a validade do locatário mudou. Atualize e tente novamente."
 }

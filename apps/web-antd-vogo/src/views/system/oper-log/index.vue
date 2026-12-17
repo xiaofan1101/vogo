@@ -2,17 +2,15 @@
 import type { OperLogApi } from '#/api/system/oper-log';
 
 import { computed, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 
-import { useAccess } from '@vben/access';
 import { formatDateTime } from '@vben/utils';
 
-import { message } from 'ant-design-vue';
-
 import { getOperLogListApi, getOperLogModulesApi } from '#/api/system/oper-log';
-import { createExportTaskApi } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';
+import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -20,7 +18,7 @@ import { getInclusiveFilterRange } from '#/utils/list-filters';
 import { labelValue } from '#/utils/list-text';
 
 defineOptions({ name: 'OperLogManagement' });
-
+const { listExport, setListExport } = useListExport();
 const loading = ref(false);
 const dataSource = ref<OperLogApi.Item[]>([]);
 const detailOpen = ref(false);
@@ -41,12 +39,22 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'title', title: $t('system.texts.operationModule'), width: 140 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'title',
+    title: $t('system.texts.operationModule'),
+    width: 140,
+  },
   { dataIndex: 'method', title: $t('system.texts.requestMethod'), width: 100 },
   { dataIndex: 'url', title: $t('system.texts.requestUrl'), ellipsis: true, width: 320 },
   { dataIndex: 'username', title: $t('system.texts.operator'), width: 120 },
   { dataIndex: 'ip', title: $t('system.texts.operationIp'), width: 140 },
-  { dataIndex: 'duration', title: $t('system.texts.durationMs'), width: 100 },
+  {
+    align: 'right' as const,
+    dataIndex: 'duration',
+    title: $t('system.texts.durationMs'),
+    width: 100,
+  },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
   {
     customRender: renderDateTimeCell,
@@ -56,55 +64,33 @@ const columns = computed(() => [
   },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 80 },
 ]);
-const router = useRouter();
-const { hasAccessByCodes } = useAccess();
-const canExport = computed(
-  () => hasAccessByCodes(['system:export:create']) && hasAccessByCodes(['monitor:oper-log:list']),
-);
-const exporting = ref(false);
-
-// 按当前筛选条件创建异步导出，完成后会收到站内信。
-async function handleExport() {
-  exporting.value = true;
-  try {
-    const [beginTime, endTime] = getInclusiveFilterRange(searchForm.dateRange) || [];
-    await createExportTaskApi('oper_log', {
-      beginTime,
-      endTime,
-      module: searchForm.module,
-      target: searchForm.target.trim() || undefined,
-      status: searchForm.status,
-      username: searchForm.username || undefined,
-    });
-    message.success($t('operations.export.createdHint'));
-    await router.push('/system/export-task');
-  } finally {
-    exporting.value = false;
-  }
-}
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
-    const [beginTime, endTime] = getInclusiveFilterRange(searchForm.dateRange) || [];
+    const [beginTime, endTime] = getInclusiveFilterRange(applied.value.dateRange) || [];
     const listParams = {
       beginTime,
       endTime,
       page: pagination.current,
-      module: searchForm.module,
-      target: searchForm.target.trim() || undefined,
+      module: applied.value.module,
+      target: applied.value.target.trim() || undefined,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
-      username: searchForm.username || undefined,
+      status: applied.value.status,
+      username: applied.value.username || undefined,
     };
     const data = await getOperLogListApi(listParams);
+    if (!isCurrent()) return;
+    setListExport('oper_log', listParams, data);
+
     dataSource.value = data.items;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getOperLogListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -114,10 +100,16 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  refresh,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => searchForm,
+  load: loadData,
+  pagination,
+});
 
 function handleReset() {
   searchForm.module = undefined;
@@ -125,8 +117,7 @@ function handleReset() {
   searchForm.username = '';
   searchForm.status = undefined;
   searchForm.dateRange = undefined;
-  pagination.current = 1;
-  loadData();
+  handleSearch();
 }
 
 // 变更前后是一段 JSON，缩进后便于对比；解析不了时原样显示。
@@ -160,7 +151,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <BusinessDataView :title="$t('system.texts.operationLogs')">
+  <BusinessDataView :list-export="listExport" :title="$t('system.texts.operationLogs')">
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('system.texts.operationModule')">
@@ -206,16 +197,11 @@ onMounted(() => {
           <HistoryRangePicker v-model:value="searchForm.dateRange" />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <a-button v-if="canExport" :loading="exporting" @click="handleExport">
-        {{ $t('operations.common.exportAll') }}
-      </a-button>
-    </template>
+
     <a-table
       :scroll="{ x: 'max-content' }"
       :columns="columns"

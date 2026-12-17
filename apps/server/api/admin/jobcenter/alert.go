@@ -95,7 +95,8 @@ type AlertEventListRes struct {
 
 type AlertEventRetryReq struct {
 	g.Meta `path:"/alert-events/retry" method:"post" tags:"任务中心" summary:"重试失败告警投递"`
-	Id     int64 `json:"id,string" v:"required#job.alert_event_id_required"`
+
+	Ids []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
 }
 
 type AlertEventRetryRes = EmptyRes

@@ -186,7 +186,7 @@ async function handleOk() {
 | `validate()`、`validateFields()` 放在带 `catch` 的 `try` 里，或链式接 `.catch` | `form-validation-failure.test.ts` |
 | 模板里的时间格式化后显示，不用 `toLocaleString`；流水、日志类列表的时间列标题按具体业务事件命名 | `template-time-display.test.ts`、`operational-timestamp-labels.test.ts` |
 
-查询用的时间范围选择器用 `HistoryRangePicker`，或绑定 `utils/date-picker-presets.ts` 里与类型匹配的快捷项（`utils/__tests__/date-picker-presets.test.ts`）。
+查询用的时间范围选择器用 `HistoryRangePicker`，或绑定 `utils/date-picker-presets.ts` 里与类型匹配的快捷项（`utils/__tests__/date-picker-presets.test.ts`）。业务规定了不同起点的专用快捷项时（如租户续费从当前到期时间起算），在该测试的 `PRESET_PROVIDERS` 里登记选择器和理由。
 
 ## 7. 权限
 

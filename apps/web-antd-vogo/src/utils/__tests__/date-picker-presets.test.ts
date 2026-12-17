@@ -38,10 +38,12 @@ const DATE_PICKER_TAGS = new Set([
 ]);
 // 共享的历史区间选择器，自带 createHistoryDateRangePresets 快捷项。
 const SHARED_HISTORY_PICKER = 'historyrangepicker';
-// 不绑定 :presets、但本身就提供共享快捷项的选择器，值是理由。
+// 不绑定 :presets 的选择器，值是理由：本身就提供共享快捷项，或业务规定了不同起点的专用快捷项。
 const PRESET_PROVIDERS: Record<string, string> = {
   'components/history-range-picker.vue <RangePicker>':
     '共享历史区间选择器本身：快捷项是页脚按钮，来自 createHistoryDateRangePresets，由 components/__tests__/history-range-picker.test.ts 挂载验证',
+  'views/tenant/list/renew-tenant.vue <a-date-picker>':
+    '续费到期日：快捷项是选择器下方的 1/3/6 个月、1/2/3 年按钮，从当前到期时间（已过期或长期有效的从现在）起算，早于起算日的日期不可选；共享快捷项从现在算还含昨天、今天，不适用。由 views/tenant/list/__tests__/tenant-renew.test.ts 验证',
 };
 
 type TemplateRoot = NonNullable<NonNullable<SFCDescriptor['template']>['ast']>;

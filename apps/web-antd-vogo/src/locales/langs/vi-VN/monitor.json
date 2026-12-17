@@ -12,7 +12,9 @@
     "kickConfirm": "Buộc người dùng “{username}” đăng xuất?",
     "loginTime": "Thời gian đăng nhập",
     "title": "Người dùng trực tuyến",
-    "username": "Tên người dùng"
+    "username": "Tên người dùng",
+    "batchKick": "Buộc đăng xuất mục đã chọn",
+    "batchKickConfirm": "Buộc {count} tài khoản của các phiên đã chọn đăng xuất? Các tài khoản sẽ bị đăng xuất trên mọi thiết bị."
   },
   "server": {
     "autoRefresh": "Tự động làm mới mỗi 5 giây",

@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "Der Artikeltext darf höchstens 200000 Zeichen lang sein.",
-  "content.article_id_required": "Die Artikel-ID ist erforderlich.",
   "content.article_identifier_too_long": "Die Artikelkennung darf höchstens 220 Zeichen lang sein.",
   "content.article_not_found": "Der Artikel existiert nicht.",
   "content.article_slug_taken": "Der Artikel-Slug ist bereits vergeben.",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "Bitte wählen Sie die zu löschenden Dokumentkategorien aus.",
   "content.delete_documents_required": "Bitte wählen Sie die zu löschenden Dokumente aus.",
   "content.document_content_too_long": "Der Dokumenttext darf höchstens 200000 Zeichen lang sein.",
-  "content.document_id_required": "Die Dokument-ID ist erforderlich.",
   "content.document_not_found": "Das Dokument existiert nicht.",
   "content.document_publish_forbidden": "Zum Veröffentlichen, Zurückziehen oder Bearbeiten eines veröffentlichten Dokuments ist die Berechtigung „Dokument veröffentlichen“ erforderlich.",
   "content.document_slug_required": "Die Dokumentkennung ist erforderlich.",

@@ -32,6 +32,7 @@ import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { setFilterDateRange } from '#/utils/list-filters';
@@ -42,7 +43,24 @@ const detail = ref<NoticeApi.InboxItem>();
 const detailOpen = ref(false);
 const items = ref<NoticeApi.InboxItem[]>([]);
 const loading = ref(false);
-const selected = ref<string[]>([]);
+const {
+  selectedIds: selected,
+  handleBatchAction,
+  runBatchAction,
+  rowSelection,
+  loadingAction,
+  clearSelection,
+} = useTableBatchSelection<NoticeApi.InboxItem>({
+  onSuccess: refreshAfterChange,
+});
+const batchActions = computed(() => [
+  {
+    key: 'dismiss',
+    label: $t('operations.common.batchDismiss'),
+    danger: true,
+    run: () => handleBatchAction(dismissInboxItemApi),
+  },
+]);
 const unreadCount = ref(0);
 const filter = reactive({
   keyword: '',
@@ -84,9 +102,7 @@ const { applied, refresh, search } = useListQuery({
   filters: () => ({ filter, range: range.value }),
   load: loadData,
   pagination,
-  clearSelection: () => {
-    selected.value = [];
-  },
+  clearSelection,
 });
 function reset() {
   filter.keyword = '';
@@ -111,22 +127,23 @@ async function refreshAfterChange() {
 }
 const marking = ref(false);
 async function markSelected() {
-  if (marking.value || selected.value.length === 0) return;
-  marking.value = true;
-  try {
-    await markInboxReadBatchApi(selected.value);
-    message.success(t('markedRead'));
-    await refreshAfterChange();
-  } finally {
-    marking.value = false;
-  }
+  await runBatchAction('custom', async (ids) => {
+    marking.value = true;
+    try {
+      await markInboxReadBatchApi(ids);
+      message.success(t('markedRead'));
+      await refreshAfterChange();
+    } finally {
+      marking.value = false;
+    }
+  });
 }
 async function markAll() {
   await markAllInboxReadApi();
   await refreshAfterChange();
 }
 async function remove(item: NoticeApi.InboxItem) {
-  await dismissInboxItemApi(item.id);
+  await dismissInboxItemApi([item.id]);
   await refreshAfterChange();
 }
 function clearAll() {
@@ -220,20 +237,20 @@ onBeforeUnmount(() => {
         {{ $t('core.inbox.clear') }}
       </a-button>
     </template>
-    <template #batch
-      ><TableBatchActions
+    <template #batch>
+      <TableBatchActions
         :selected-count="selected.length"
-        :busy="loading || marking"
-        @clear="selected = []"
-        ><a-button
-          :loading="marking"
-          :disabled="loading || selected.length === 0"
-          @click="markSelected"
-        >
-          {{ t('markSelected') }}
-        </a-button></TableBatchActions
-      ></template
-    >
+        :busy="loading"
+        :loading-action="loadingAction"
+        @clear="clearSelection"
+        :actions="batchActions"
+        v-slot="{ disabled }"
+      >
+        <a-button :loading="marking" :disabled="disabled" @click="markSelected">{{
+          t('markSelected')
+        }}</a-button>
+      </TableBatchActions>
+    </template>
     <a-table
       size="middle"
       :columns="columns"
@@ -242,11 +259,7 @@ onBeforeUnmount(() => {
       :pagination="pagination"
       :scroll="{ x: 930 }"
       row-key="id"
-      :row-selection="{
-        preserveSelectedRowKeys: true,
-        selectedRowKeys: selected,
-        onChange: (keys: any) => (selected = keys),
-      }"
+      :row-selection="rowSelection"
       @change="
         (page: any) => {
           pagination.current = page.current;

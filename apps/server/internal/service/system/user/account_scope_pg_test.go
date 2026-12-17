@@ -60,7 +60,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 		if err := expectScopeError(User().Delete(ctx, []int64{target}), "deleting"); err != nil {
 			return err
 		}
-		if err := expectScopeError(systemsession.Online().Kick(ctx, target), "kicking offline"); err != nil {
+		if err := expectScopeError(systemsession.Online().Kick(ctx, []int64{target}), "kicking offline"); err != nil {
 			return err
 		}
 		row, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: target}).Fields("username,real_name,status").One()

@@ -233,13 +233,13 @@ func TestAlertEventCancelRequiresDataScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = expectPermissionDenied(JobCenter().AlertEventCancel(ctx, fixture.queuedOutOfScope)); err != nil {
+		if err = expectPermissionDenied(JobCenter().AlertEventCancel(ctx, []int64{fixture.queuedOutOfScope}, false)); err != nil {
 			return fmt.Errorf("cancelling the event of another department's execution: %w", err)
 		}
 		if err = expectAlertEventStateTx(ctx, tx, fixture.queuedOutOfScope, alertStatusQueued, 0, ""); err != nil {
 			return fmt.Errorf("a refused cancel changed the event: %w", err)
 		}
-		if err = JobCenter().AlertEventCancel(ctx, fixture.queuedInScope); err != nil {
+		if err = JobCenter().AlertEventCancel(ctx, []int64{fixture.queuedInScope}, false); err != nil {
 			return fmt.Errorf("an in-scope queued event must be cancellable: %w", err)
 		}
 		return expectAlertEventStateTx(ctx, tx, fixture.queuedInScope, alertStatusCancelled, 0, alertReasonCancelledByAdmin)
@@ -334,5 +334,25 @@ func TestAlertEventListPagesNewestFirstWithJoinedNamesPostgres(t *testing.T) {
 		}
 		_, err = JobCenter().AlertEventList(ctx, jobmodel.AlertEventListInput{PageInput: jobmodel.PageInput{Page: 1001, PageSize: 10}})
 		return bizfixture.ExpectClientError(err, "common.list_page_beyond_cap")
+	})
+}
+
+func TestBatchAlertEventCancelRejectsSendingPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		fixture, err := prepareAlertEventScopeTx(ctx, tx, f)
+		if err != nil {
+			return err
+		}
+		id := fixture.failedInScope
+		if _, err = dao.JobAlertEvent.Ctx(ctx).TX(tx).Where(do.JobAlertEvent{Id: id, TenantId: consts.DefaultTenantId}).Data(do.JobAlertEvent{Status: alertStatusSending}).Update(); err != nil {
+			return err
+		}
+		if JobCenter().AlertEventCancel(ctx, []int64{id}, true) == nil || JobCenter().AlertEventCancel(ctx, []int64{fixture.queuedInScope, id}, false) == nil {
+			return fmt.Errorf("bulk cancellation touched a delivery already sending")
+		}
+		if err := expectAlertEventStateTx(ctx, tx, fixture.queuedInScope, alertStatusQueued, 0, ""); err != nil {
+			return err
+		}
+		return JobCenter().AlertEventCancel(ctx, []int64{id}, false)
 	})
 }

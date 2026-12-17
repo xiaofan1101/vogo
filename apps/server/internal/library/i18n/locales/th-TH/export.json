@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "ยกเลิกได้เฉพาะงานส่งออกที่คุณสร้างเองซึ่งรอดำเนินการหรือกำลังรันอยู่เท่านั้น",
+  "export.cancel_queued_only": "การยกเลิกแบบกลุ่มใช้ได้เฉพาะงานส่งออกของคุณเองที่อยู่ในคิว",
   "export.cleanup_expired_failed": "ล้างการส่งออกที่หมดอายุ {task} ของผู้เช่า {tenant} ไม่สำเร็จ: {error}",
   "export.cleanup_operations_failed": "ล้างข้อมูลการปฏิบัติการของผู้เช่า {tenant} ไม่สำเร็จ: {error}",
   "export.cleanup_orphan_failed": "ล้างไฟล์ส่งออกที่ไม่มีเจ้าของ {attachment} ของผู้เช่า {tenant} ไม่สำเร็จ: {error}",

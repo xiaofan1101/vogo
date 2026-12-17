@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DeletedDataApi } from '#/api/system/deleted-data';
 import type { ListExport } from '#/composables/use-list-export';
+import type { TableExportSelection } from '#/composables/use-table-batch-selection';
 
 import { computed, onBeforeUnmount, reactive, ref, useSlots, watch } from 'vue';
 
@@ -33,6 +34,8 @@ const props = defineProps<{
   description?: string;
   /** 当前表格最近一次成功加载的查询快照。 */
   listExport?: ListExport;
+  /** 仅供导出勾选，业务写操作使用 batch 插槽。 */
+  exportSelection?: TableExportSelection;
   fields?: { key: string; title: string }[];
   /** 卡片撑满内容区高度：内容不够高时也延伸到底部，切换内容时底边不跟着上下跳。 */
   fill?: boolean;
@@ -46,7 +49,9 @@ const emit = defineEmits<{ change: []; restored: [] }>();
 const slots = useSlots();
 // 插槽可能随页面状态出现或消失（如 <template v-if #search>），每次渲染时现查，不能缓存。
 function hasToolbar() {
-  return Boolean(slots.search || slots.batch || slots.actions || props.listExport);
+  return Boolean(
+    slots.search || slots.batch || slots.actions || props.listExport || props.exportSelection,
+  );
 }
 
 // 分页列表登记到这里，导出放在表格工具栏末尾；没有工具栏的页面放在标题行右侧。
@@ -448,7 +453,15 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
         </div>
         <ListPageToolbar v-if="hasToolbar()" class="px-5 py-4">
           <template v-if="slots.search" #search><slot name="search"></slot></template>
-          <template v-if="slots.batch" #batch><slot name="batch"></slot></template>
+          <template v-if="slots.batch || exportSelection?.selectedCount" #batch>
+            <slot name="batch">
+              <TableBatchActions
+                v-if="exportSelection"
+                :selected-count="exportSelection.selectedCount"
+                @clear="exportSelection.clearSelection"
+              />
+            </slot>
+          </template>
           <template v-if="slots.actions || tableExport.available.value || listExport" #actions>
             <slot name="actions"></slot>
             <TableExportButton

@@ -136,7 +136,7 @@ func init() {
 		},
 		"POST /admin/queue/cancel": func(c *caseCtx, req *request) {
 			id := opsQueueItem(c, "monitor_alert_delivery", "failed", "canCancel")
-			req.body = map[string]any{"queue": "monitor_alert_delivery", "id": id}
+			req.body = map[string]any{"queue": "monitor_alert_delivery", "ids": []any{id}}
 		},
 		// 巡检进程没有领 Server 节点租约，在线节点为空；all 为 true 时补齐全部在线节点，没有要补的就是成功，
 		// 仍会校验操作人密码、读加密配置和节点表。

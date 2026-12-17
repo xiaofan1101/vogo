@@ -121,6 +121,7 @@
   "member.notice_not_found": "La notification aux membres n'existe pas.",
   "member.notice_publish_forbidden": "Publier, retirer ou modifier une notification aux membres déjà publiée nécessite l'autorisation « Publier une notification aux membres ».",
   "member.notice_status_invalid": "Le statut de la notification est invalide.",
+  "member.notice_publish_single_only": "La publication notifie les destinataires : un seul avis peut être publié à la fois.",
   "member.notice_target_filter_invalid": "Le type de cible de la notification est invalide.",
   "member.notice_target_type_invalid": "Le type de cible de la notification aux membres est invalide.",
   "member.notice_target_type_required": "Sélectionnez un type de cible pour la notification.",

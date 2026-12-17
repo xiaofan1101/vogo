@@ -20,6 +20,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { labelValue } from '#/utils/list-text';
@@ -31,6 +32,7 @@ const saving = ref(false);
 const apps = ref<ConfigCenterApi.App[]>([]);
 const environments = ref<ConfigCenterApi.Environment[]>([]);
 const releases = ref<ConfigCenterApi.Release[]>([]);
+const exportSelection = useTableExportSelection(() => releases.value.map((row) => row.id));
 const total = ref(0);
 const retainedPerNamespace = ref<number>();
 const detailOpen = ref(false);
@@ -136,6 +138,7 @@ async function loadData() {
 watch(
   () => filters.appId,
   async () => {
+    exportSelection.clearSelection();
     await loadEnvironments();
     await search();
   },
@@ -168,7 +171,7 @@ async function submitReview() {
         : $t('config-center.releases.reviewRejected'),
     );
     reviewOpen.value = false;
-    await loadData();
+    await refresh();
   } finally {
     saving.value = false;
   }
@@ -186,7 +189,7 @@ function rollback(record: ConfigCenterApi.Release) {
           ? $t('config-center.releases.rollbackPending')
           : $t('config-center.releases.rollbackSuccess'),
       );
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -199,12 +202,13 @@ function stopGray(record: ConfigCenterApi.Release) {
     async onOk() {
       await stopGrayReleaseApi(record.id);
       message.success($t('config-center.releases.grayStopped'));
-      await loadData();
+      await refresh();
     },
   });
 }
 
 const { applied, beginRequest, refresh, apply } = useListQuery({
+  clearSelection: exportSelection.clearSelection,
   filters: () => ({
     appId: filters.appId,
     environmentId: filters.environmentId,
@@ -254,6 +258,7 @@ onMounted(async () => {
 
 <template>
   <BusinessDataView
+    :export-selection="exportSelection"
     :list-export="listExport"
     :description="
       retainedPerNamespace
@@ -323,6 +328,7 @@ onMounted(async () => {
       </a-form>
     </template>
     <a-table
+      :row-selection="exportSelection.rowSelection"
       :columns="columns"
       :data-source="releases"
       :loading="loading"

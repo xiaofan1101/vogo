@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "Die Nachrichten-ID ist ungültig.",
   "notification.notice_not_found": "Die Ankündigung existiert nicht.",
   "notification.notice_status_forbidden": "Zum Aktivieren, Deaktivieren oder Bearbeiten einer aktivierten Ankündigung ist die Berechtigung „Ankündigungen aktivieren oder deaktivieren“ erforderlich.",
+  "notification.notice_enable_single_only": "Beim Aktivieren wird die Ankündigung veröffentlicht, daher kann jeweils nur eine aktiviert werden.",
   "notification.outcome_invalid": "Das simulierte Ergebnis ist ungültig.",
   "notification.outcome_required": "Bitte wählen Sie ein simuliertes Ergebnis aus.",
   "notification.password_too_long": "Das Passwort darf höchstens 2000 Zeichen lang sein.",

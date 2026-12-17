@@ -12,6 +12,7 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -27,6 +28,7 @@ const completeFilterFields = computed(() =>
 );
 const loading = ref(false);
 const rows = ref<MemberApi.CheckinItem[]>([]);
+const exportSelection = useTableExportSelection(() => rows.value.map((row) => row.id));
 const pagination = reactive({
   current: 1,
   pageSize: 20,
@@ -92,6 +94,7 @@ const {
   refresh,
   search: handleSearch,
 } = useListQuery({
+  clearSelection: exportSelection.clearSelection,
   filters: () => ({ search, dateRange: dateRange.value, extraFilters }),
   load: loadData,
   pagination,
@@ -109,7 +112,11 @@ onMounted(loadData);
 
 <template>
   <div v-access:code="'member:checkin:list'">
-    <BusinessDataView :list-export="listExport" :title="$t('operations.member.checkinTitle')">
+    <BusinessDataView
+      :export-selection="exportSelection"
+      :list-export="listExport"
+      :title="$t('operations.member.checkinTitle')"
+    >
       <template #search>
         <a-form layout="inline" @submit.prevent="handleSearch">
           <a-form-item :label="$t('operations.member.memberId')">
@@ -138,6 +145,7 @@ onMounted(loadData);
         </a-form>
       </template>
       <a-table
+        :row-selection="exportSelection.rowSelection"
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"

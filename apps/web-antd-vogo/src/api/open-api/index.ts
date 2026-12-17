@@ -40,8 +40,8 @@ export function getManagedAPIsApi() {
 export function saveManagedAPIApi(data: Partial<APIRegistration>) {
   return requestClient.post<{ id: string }>(`${base}/apis/save`, data);
 }
-export function deleteManagedAPIApi(id: string) {
-  return requestClient.post(`${base}/apis/delete`, { id });
+export function deleteManagedAPIApi(ids: string[]) {
+  return requestClient.post(`${base}/apis/delete`, { ids });
 }
 export function getAPITokensApi(params: { keyword: string; page: number; pageSize: number }) {
   return requestClient.get<{ items: APIToken[]; total: number }>(`${base}/tokens`, { params });
@@ -52,8 +52,8 @@ export function saveAPITokenApi(data: Partial<APIToken>) {
 export function rotateAPITokenApi(id: string) {
   return requestClient.post<{ token: string }>(`${base}/tokens/rotate`, { id });
 }
-export function deleteAPITokenApi(id: string) {
-  return requestClient.post(`${base}/tokens/delete`, { id });
+export function deleteAPITokenApi(ids: string[]) {
+  return requestClient.post(`${base}/tokens/delete`, { ids });
 }
 export function getAPIBindingOptionsApi(kind: string, keyword = '', parentId = '0') {
   return requestClient.get<{ items: APIOption[] }>(`${base}/options`, {

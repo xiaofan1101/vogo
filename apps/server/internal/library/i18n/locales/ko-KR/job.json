@@ -56,7 +56,7 @@
   "job.alert_email_receiver_invalid": "이메일 경보 수신자가 유효하지 않습니다.",
   "job.alert_email_subject": "[Vogo] 작업 실행 경보: {status}",
   "job.alert_event_cancel_pending_only": "발송 대기 중이거나 발송 중인 경보 전송만 취소할 수 있습니다.",
-  "job.alert_event_id_required": "경보 전송 기록 ID는 필수입니다.",
+  "job.alert_event_cancel_queued_only": "일괄 취소는 발송 대기 중인 알림 전송에만 적용됩니다",
   "job.alert_event_not_found_or_forbidden": "경보 전송 기록이 존재하지 않거나 접근 권한이 없습니다.",
   "job.alert_event_retry_failed_only": "실패한 경보 전송만 다시 시도할 수 있습니다.",
   "job.alert_event_status_changed": "경보 전송 상태가 변경되었습니다. 새로 고친 후 다시 시도하세요.",

@@ -11,6 +11,7 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -34,6 +35,7 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
 
 const loading = ref(false);
 const dataSource = ref<MemberApi.LoginLogItem[]>([]);
+const exportSelection = useTableExportSelection(() => dataSource.value.map((row) => row.id));
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const listTotal = useListTotal();
 const searchForm = reactive({ keyword: '', success: undefined as string | undefined });
@@ -91,6 +93,7 @@ const {
   refresh,
   search: handleListSearch,
 } = useListQuery({
+  clearSelection: exportSelection.clearSelection,
   filters: () => ({ searchForm, extraFilters }),
   load: loadData,
   pagination,
@@ -103,7 +106,11 @@ function handleListReset() {
 </script>
 
 <template>
-  <BusinessDataView :list-export="listExport" :title="$t('member.loginLog.title')">
+  <BusinessDataView
+    :export-selection="exportSelection"
+    :list-export="listExport"
+    :title="$t('member.loginLog.title')"
+  >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">
         <a-form-item :label="$t('member.common.account')">
@@ -132,6 +139,7 @@ function handleListReset() {
       </a-form>
     </template>
     <a-table
+      :row-selection="exportSelection.rowSelection"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

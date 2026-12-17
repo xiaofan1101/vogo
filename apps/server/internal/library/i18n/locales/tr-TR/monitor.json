@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "Alarm alıcısı en fazla 2048 karakter olabilir.",
   "monitor.receivers_too_many": "Her alarm kuralında en fazla 20 alıcı olabilir.",
   "monitor.redis_unavailable": "Redis bağlantısı kurulamadı.",
-  "monitor.rule_id_required": "Kural kimliği gereklidir.",
   "monitor.rule_ids_required": "Alarm kuralı seçin.",
   "monitor.rule_limit_reached": "Kiracınız alarm kuralı üst sınırına ulaştı (en fazla {max}). Artık kullanmadığınız kuralları silip tekrar deneyin.",
   "monitor.rule_name_required": "Kural adını girin.",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "Yavaş istek istatistikleri kullanılamıyor.",
   "monitor.test_email_timeout": "Test e-postası zaman aşımına uğradı. Sonucu bilinmiyor.",
   "monitor.test_send_failed": "Test bildirimi gönderilemedi. Kanal yapılandırmasını kontrol edin.",
-  "monitor.user_id_required": "Kullanıcı kimliği gereklidir.",
   "monitor.window_minutes_invalid": "İstatistik penceresi 1 ile 1440 dakika arasında olmalıdır."
 }

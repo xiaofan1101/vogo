@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "ID ข้อความไม่ถูกต้อง",
   "notification.notice_not_found": "ไม่พบประกาศ",
   "notification.notice_status_forbidden": "การเปิดใช้งาน ปิดใช้งาน หรือแก้ไขประกาศที่เปิดใช้งานอยู่ต้องมีสิทธิ์ “เปิด/ปิดใช้งานประกาศ”",
+  "notification.notice_enable_single_only": "การเปิดใช้งานจะเผยแพร่ประกาศ จึงเปิดใช้งานได้ครั้งละหนึ่งรายการเท่านั้น",
   "notification.outcome_invalid": "ผลลัพธ์จำลองไม่ถูกต้อง",
   "notification.outcome_required": "กรุณาเลือกผลลัพธ์จำลอง",
   "notification.password_too_long": "รหัสผ่านต้องไม่เกิน 2000 อักขระ",

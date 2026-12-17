@@ -45,7 +45,7 @@ func TestArticleEndpointsCannotTouchDocumentsPostgres(t *testing.T) {
 		if len(list.Items) != 0 {
 			return fmt.Errorf("the article list returned %d documents", len(list.Items))
 		}
-		if err := Cms().ArticleStatus(ctx, documentID, consts.StatusEnabled); err == nil {
+		if err := Cms().ArticleStatus(ctx, []int64{documentID}, consts.StatusEnabled); err == nil {
 			return fmt.Errorf("publishing a document through the article status endpoint succeeded")
 		}
 		if err := Cms().ArticleEdit(ctx, &model.CmsArticleEditInput{Id: documentID, Title: "改写", Content: "改写", Status: consts.StatusEnabled}); err == nil {

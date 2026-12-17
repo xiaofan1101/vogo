@@ -164,8 +164,8 @@ type AlertRuleStatusRes struct{}
 
 type AlertRuleSilenceReq struct {
 	g.Meta `path:"/alert-rules/silence" method:"post" tags:"系统告警" summary:"静默告警规则"`
-	Id     int64  `json:"id" v:"required#monitor.rule_id_required"`
-	Until  string `json:"until" v:"max-length:40#monitor.silenced_until_invalid"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
+	Until  string  `json:"until" v:"max-length:40#monitor.silenced_until_invalid"`
 }
 
 type AlertRuleSilenceRes struct{}

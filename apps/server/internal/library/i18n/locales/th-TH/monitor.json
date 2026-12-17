@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "ผู้รับการแจ้งเตือนภัยต้องไม่เกิน 2048 อักขระ",
   "monitor.receivers_too_many": "กฎการแจ้งเตือนภัยแต่ละกฎมีผู้รับได้สูงสุด 20 ราย",
   "monitor.redis_unavailable": "เชื่อมต่อ Redis ไม่สำเร็จ",
-  "monitor.rule_id_required": "ต้องระบุ ID ของกฎ",
   "monitor.rule_ids_required": "กรุณาเลือกกฎการแจ้งเตือนภัย",
   "monitor.rule_limit_reached": "กฎการแจ้งเตือนภัยของผู้เช่าถึงขีดจำกัด {max} กฎแล้ว กรุณาลบกฎที่ไม่ใช้แล้วลองอีกครั้ง",
   "monitor.rule_name_required": "กรุณากรอกชื่อกฎ",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "ไม่มีสถิติคำขอที่ช้า",
   "monitor.test_email_timeout": "การส่งอีเมลทดสอบหมดเวลา ไม่ทราบผลลัพธ์",
   "monitor.test_send_failed": "ส่งการแจ้งเตือนทดสอบไม่สำเร็จ กรุณาตรวจสอบการตั้งค่าช่องทาง",
-  "monitor.user_id_required": "ต้องระบุ ID ผู้ใช้",
   "monitor.window_minutes_invalid": "หน้าต่างเวลาสถิติต้องอยู่ระหว่าง 1 ถึง 1440 นาที"
 }

@@ -56,7 +56,7 @@
   "job.alert_email_receiver_invalid": "ผู้รับการแจ้งเตือนภัยทางอีเมลไม่ถูกต้อง",
   "job.alert_email_subject": "[Vogo] การแจ้งเตือนภัยการรันงาน: {status}",
   "job.alert_event_cancel_pending_only": "ยกเลิกได้เฉพาะการส่งการแจ้งเตือนภัยที่รอส่งหรือกำลังส่งเท่านั้น",
-  "job.alert_event_id_required": "ต้องระบุ ID ของประวัติการส่งการแจ้งเตือนภัย",
+  "job.alert_event_cancel_queued_only": "การยกเลิกแบบกลุ่มใช้ได้เฉพาะการส่งการแจ้งเตือนที่รอส่ง",
   "job.alert_event_not_found_or_forbidden": "ไม่พบประวัติการส่งการแจ้งเตือนภัย หรือคุณไม่มีสิทธิ์เข้าถึง",
   "job.alert_event_retry_failed_only": "ลองอีกครั้งได้เฉพาะการส่งการแจ้งเตือนภัยที่ล้มเหลวเท่านั้น",
   "job.alert_event_status_changed": "สถานะการส่งการแจ้งเตือนภัยเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วลองอีกครั้ง",

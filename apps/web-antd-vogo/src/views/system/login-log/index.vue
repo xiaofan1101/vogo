@@ -10,6 +10,7 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
@@ -18,6 +19,7 @@ defineOptions({ name: 'LoginLogManagement' });
 const { listExport, setListExport } = useListExport();
 const loading = ref(false);
 const dataSource = ref<LoginLogApi.Item[]>([]);
+const exportSelection = useTableExportSelection(() => dataSource.value.map((row) => row.id));
 const pagination = reactive({
   current: 1,
   pageSize: 10,
@@ -93,6 +95,7 @@ const {
   refresh,
   search: handleSearch,
 } = useListQuery({
+  clearSelection: exportSelection.clearSelection,
   filters: () => searchForm,
   load: loadData,
   pagination,
@@ -112,7 +115,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <BusinessDataView :list-export="listExport" :title="$t('system.texts.loginLogs')">
+  <BusinessDataView
+    :export-selection="exportSelection"
+    :list-export="listExport"
+    :title="$t('system.texts.loginLogs')"
+  >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('system.texts.userName')">
@@ -150,6 +157,7 @@ onMounted(() => {
     </template>
 
     <a-table
+      :row-selection="exportSelection.rowSelection"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

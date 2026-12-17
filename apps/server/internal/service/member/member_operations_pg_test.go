@@ -321,3 +321,34 @@ func TestMemberNoticeDeleteRecordsTheActorPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+func TestBatchMemberNoticeWithdrawPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, noticeOperatorPermissions); err != nil {
+			return err
+		}
+		members, err := insertNoticeMembersTx(ctx, tx, f.Actor, 1)
+		if err != nil {
+			return err
+		}
+		var ids []int64
+		for i := 0; i < 2; i++ {
+			id, err := publishNoticeToTx(ctx, 0, fmt.Sprintf("撤回会员通知_%d_%d", f.User, i), members...)
+			if err != nil {
+				return err
+			}
+			ids = append(ids, id)
+		}
+		if err := Member().NoticeStatus(ctx, ids, 2); err != nil {
+			return err
+		}
+		if err := Member().NoticeStatus(ctx, ids, 1); err == nil {
+			return fmt.Errorf("cannot bulk publish member notices")
+		}
+		count, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).WhereIn("id", ids).Where("status", 2).Count()
+		if err != nil || count != 2 {
+			return fmt.Errorf("expected two withdrawn notices, got %d, %v", count, err)
+		}
+		return nil
+	})
+}

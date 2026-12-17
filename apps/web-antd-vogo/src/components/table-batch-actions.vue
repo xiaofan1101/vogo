@@ -68,11 +68,15 @@ const busy = computed(
 );
 
 const selectionDisabled = computed(() => busy.value || props.selectedCount === 0);
-const hasActions = computed(
+const hasStandardActions = computed(
   () =>
     ((props.allowStatus || props.allowEnable || props.allowDisable) && canChangeStatus.value) ||
     (props.allowDelete && canDelete.value),
 );
+
+function hasActions() {
+  return hasStandardActions.value || props.actions.length > 0 || Boolean(slots.default);
+}
 
 async function runCustom(action: NonNullable<Props['actions']>[number]) {
   if (selectionDisabled.value || action.disabled) return;
@@ -104,11 +108,8 @@ function confirmAction(action: 'delete' | 'disable' | 'enable') {
 </script>
 
 <template>
-  <div
-    v-if="hasActions || actions?.length || slots.default || selectedCount > 0"
-    class="flex flex-wrap items-center gap-2"
-  >
-    <div class="flex items-center gap-2 border-e pe-2">
+  <div v-if="hasActions() || selectedCount > 0" class="flex flex-wrap items-center gap-2">
+    <div class="flex items-center gap-2" :class="{ 'border-e pe-2': hasActions() }">
       <span class="text-sm text-muted-foreground" aria-live="polite">
         {{ $t('operations.common.selectedCount', { count: selectedCount }) }}
       </span>
@@ -116,7 +117,7 @@ function confirmAction(action: 'delete' | 'disable' | 'enable') {
         {{ $t('operations.common.clearSelection') }}
       </a-button>
     </div>
-    <div class="flex flex-wrap items-center gap-2">
+    <div v-if="hasActions()" class="flex flex-wrap items-center gap-2">
       <a-popconfirm
         v-if="(allowStatus || allowEnable) && canChangeStatus"
         :overlay-style="confirmStyle"

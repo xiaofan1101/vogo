@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "Отменять можно только созданные вами задачи экспорта, которые ожидают выполнения или выполняются.",
+  "export.cancel_queued_only": "Пакетная отмена применяется только к вашим собственным задачам экспорта в очереди.",
   "export.cleanup_expired_failed": "Не удалось очистить просроченный экспорт {task} арендатора {tenant}: {error}",
   "export.cleanup_operations_failed": "Не удалось очистить операционные данные арендатора {tenant}: {error}",
   "export.cleanup_orphan_failed": "Не удалось очистить потерянный файл экспорта {attachment} арендатора {tenant}: {error}",

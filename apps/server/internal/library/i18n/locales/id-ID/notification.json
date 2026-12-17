@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "ID pesan tidak valid.",
   "notification.notice_not_found": "Pengumuman tidak ada.",
   "notification.notice_status_forbidden": "Anda memerlukan izin “Aktifkan atau Nonaktifkan Pengumuman” untuk mengaktifkan, menonaktifkan, atau mengedit pengumuman yang aktif.",
+  "notification.notice_enable_single_only": "Mengaktifkan akan memublikasikan pengumuman, jadi hanya satu yang dapat diaktifkan setiap kali.",
   "notification.outcome_invalid": "Hasil simulasi tidak valid.",
   "notification.outcome_required": "Pilih hasil simulasi.",
   "notification.password_too_long": "Kata sandi tidak boleh lebih dari 2000 karakter.",

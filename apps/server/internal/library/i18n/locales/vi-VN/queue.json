@@ -1,5 +1,4 @@
 {
-  "queue.item_id_required": "ID mục hàng đợi không được để trống.",
   "queue.name_invalid": "Hàng đợi không hợp lệ.",
   "queue.name_required": "Vui lòng chọn hàng đợi.",
   "queue.retry_required": "Vui lòng chọn mục hàng đợi cần thử lại.",

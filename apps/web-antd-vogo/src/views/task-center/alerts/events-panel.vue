@@ -104,12 +104,13 @@ const canBatch = computed(() => hasAccessByCodes(['job-center:alert:manage']));
 const {
   clearSelection: clearBatchSelection,
   loadingAction: batchLoading,
+  allSelected,
   selectedIds: batchIds,
   rowSelection: batchSelection,
   handleBatchAction,
 } = useTableBatchSelection<JobCenterApi.AlertEvent>({
   onSuccess: () => loadData(),
-  getCheckboxProps: (row) => ({ disabled: row.status !== 'failed' }),
+  getCheckboxProps: (row) => ({ disabled: row.status !== 'failed' && row.status !== 'queued' }),
 });
 async function loadData() {
   const isCurrent = beginRequest();
@@ -181,7 +182,7 @@ function cancel(record: JobCenterApi.AlertEvent) {
     content: $t('task-center.alertEvents.cancelConfirm'),
     title: $t('task-center.alertEvents.cancel'),
     async onOk() {
-      await cancelAlertEventApi(record.id);
+      await cancelAlertEventApi([record.id]);
       message.success($t('task-center.alertEvents.cancelled'));
       await refresh();
     },
@@ -218,7 +219,15 @@ onMounted(async () => {
             {
               key: 'retry',
               label: $t('task-center.alertEvents.retry'),
+              disabled: !allSelected((row) => row.status === 'failed'),
               run: () => handleBatchAction(retryAlertEventApi),
+            },
+            {
+              key: 'cancel',
+              label: $t('operations.common.batchCancelPending'),
+              danger: true,
+              disabled: !allSelected((row) => row.status === 'queued'),
+              run: () => handleBatchAction((ids) => cancelAlertEventApi(ids, true)),
             },
           ]"
       /></template>

@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "Текст статьи не может быть длиннее 200000 символов.",
-  "content.article_id_required": "Укажите ID статьи.",
   "content.article_identifier_too_long": "Идентификатор статьи не может быть длиннее 220 символов.",
   "content.article_not_found": "Статья не существует.",
   "content.article_slug_taken": "Slug статьи уже используется.",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "Выберите категории документов для удаления.",
   "content.delete_documents_required": "Выберите документы для удаления.",
   "content.document_content_too_long": "Текст документа не может быть длиннее 200000 символов.",
-  "content.document_id_required": "Укажите ID документа.",
   "content.document_not_found": "Документ не существует.",
   "content.document_publish_forbidden": "Для публикации, снятия с публикации или изменения опубликованного документа требуется разрешение «Публикация документа».",
   "content.document_slug_required": "Укажите идентификатор документа.",

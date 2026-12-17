@@ -87,5 +87,8 @@
   "staleGrants": "Algunas concesiones existentes hacen referencia a API no registradas y no se pueden usar.",
   "jobTriggerHint": "Registre el endpoint en Gestión de API y configure su ámbito público o emita un token de API autorizado para que las llamadas externas puedan ejecutar esta tarea.",
   "requestBody": "Ejemplo de cuerpo de la solicitud",
-  "requestIdHelp": "requestId es una clave de idempotencia: el mismo ID de solicitud para una tarea crea una sola ejecución. params contiene los parámetros de la tarea."
+  "requestIdHelp": "requestId es una clave de idempotencia: el mismo ID de solicitud para una tarea crea una sola ejecución. params contiene los parámetros de la tarea.",
+  "batchUnregister": "Dar de baja la selección",
+  "batchUnregisterConfirm": "¿Dar de baja las {count} API seleccionadas? Las llamadas relacionadas se rechazarán de inmediato.",
+  "batchDeleteTokensConfirm": "¿Eliminar los {count} tokens seleccionados? Las llamadas relacionadas se rechazarán de inmediato."
 }

@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "لا يمكن أن يتجاوز نص المقالة 200000 حرف",
-  "content.article_id_required": "معرّف المقالة مطلوب",
   "content.article_identifier_too_long": "لا يمكن أن يتجاوز معرّف المقالة 220 حرفًا",
   "content.article_not_found": "المقالة غير موجودة",
   "content.article_slug_taken": "الاسم المختصر للمقالة مستخدم بالفعل",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "يرجى اختيار تصنيفات المستندات المراد حذفها",
   "content.delete_documents_required": "يرجى اختيار المستندات المراد حذفها",
   "content.document_content_too_long": "لا يمكن أن يتجاوز نص المستند 200000 حرف",
-  "content.document_id_required": "معرّف المستند مطلوب",
   "content.document_not_found": "المستند غير موجود",
   "content.document_publish_forbidden": "يتطلب نشر المستند أو إلغاء نشره أو تعديله بعد النشر صلاحية «نشر مستند»",
   "content.document_slug_required": "معرّف المستند مطلوب",

@@ -21,6 +21,7 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
@@ -34,6 +35,7 @@ const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script
 const loading = ref(false);
 const errorMessage = ref('');
 const executions = ref<JobCenterApi.Execution[]>([]);
+const exportSelection = useTableExportSelection(() => executions.value.map((row) => row.id));
 const jobs = ref<JobCenterApi.JobOption[]>([]);
 const currentExecution = ref<JobCenterApi.Execution>();
 const detailOpen = ref(false);
@@ -100,6 +102,7 @@ async function loadData() {
 }
 
 const { applied, beginRequest, refresh, search } = useListQuery({
+  clearSelection: exportSelection.clearSelection,
   filters: () => ({ filters, startedRange: startedRange.value }),
   load: loadData,
   pagination,
@@ -138,7 +141,7 @@ function cancel(record: JobCenterApi.Execution) {
     async onOk() {
       await cancelExecutionApi(record.id);
       message.success($t('task-center.executions.cancelRequested'));
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -150,7 +153,7 @@ function retry(record: JobCenterApi.Execution) {
     async onOk() {
       const result = await retryExecutionApi(record.id);
       message.success($t('task-center.executions.retryCreated', { id: result.executionId }));
-      await loadData();
+      await refresh();
     },
   });
 }
@@ -174,6 +177,7 @@ useFieldAccess('job-center:execution');
 
 <template>
   <BusinessDataView
+    :export-selection="exportSelection"
     :list-export="listExport"
     :title="$t('task-center.executions.title')"
     :description="$t('task-center.executions.description')"
@@ -247,6 +251,7 @@ useFieldAccess('job-center:execution');
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 
     <a-table
+      :row-selection="exportSelection.rowSelection"
       :columns="columns"
       :data-source="executions"
       :loading="loading"

@@ -94,12 +94,15 @@ const columns = computed(() => [
 ]);
 const {
   clearSelection: clearBatchSelection,
+  handleBatchStatus,
+  allSelected,
   handleBatchDelete,
   loadingAction: batchLoadingAction,
   rowSelection: batchRowSelection,
   selectedRowKeys: batchSelectedRowKeys,
 } = useTableBatchSelection<NoticeApi.Item>({
   deleteRequest: deleteNoticeApi,
+  statusRequest: (ids) => setNoticeStatusApi(ids, 2),
   onSuccess: loadData,
 });
 
@@ -179,7 +182,8 @@ function handleDelete(record: NoticeApi.Item) {
 async function handleStatusChange(record: NoticeApi.Item, checked: boolean) {
   const status = checked ? 1 : 2;
   try {
-    await setNoticeStatusApi(record.id, status);
+    await setNoticeStatusApi([record.id], status);
+    clearBatchSelection();
     record.status = status;
     message.success($t('system.texts.operationSuccessful'));
   } catch {
@@ -188,7 +192,7 @@ async function handleStatusChange(record: NoticeApi.Item, checked: boolean) {
 }
 
 function handleSuccess() {
-  loadData();
+  void refresh();
 }
 
 onMounted(() => {
@@ -263,6 +267,10 @@ useFieldAccess('system:notice');
       <TableBatchActions
         allow-delete
         delete-access-code="system:notice:delete"
+        :busy="loading"
+        :allow-disable="canChangeStatus"
+        :disable-disabled="!allSelected((row) => row.status === 1)"
+        @disable="handleBatchStatus(false)"
         :loading-action="batchLoadingAction"
         :selected-count="batchSelectedRowKeys.length"
         @clear="clearBatchSelection"

@@ -171,8 +171,8 @@ export function setAlertRuleStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/monitor/alert-rules/status', { ids, status });
 }
 
-export function silenceAlertRuleApi(id: string, until = '') {
-  return requestClient.post('/admin/monitor/alert-rules/silence', { id, until });
+export function silenceAlertRuleApi(ids: string[], until = '') {
+  return requestClient.post('/admin/monitor/alert-rules/silence', { ids, until });
 }
 
 export function testAlertChannelApi(channel: string, receiver: string) {

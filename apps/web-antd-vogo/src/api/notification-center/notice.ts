@@ -92,8 +92,8 @@ export async function deleteNoticeApi(ids: string[]) {
 }
 
 /** 设置通知公告状态 */
-export async function setNoticeStatusApi(id: string, status: number) {
-  return requestClient.post('/admin/notice/status', { id, status });
+export async function setNoticeStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/notice/status', { ids, status });
 }
 
 export async function getInboxApi(
@@ -122,8 +122,8 @@ export async function markAllInboxReadApi() {
   return requestClient.post('/admin/notice/inbox/read-all');
 }
 
-export async function dismissInboxItemApi(id: string) {
-  return requestClient.post('/admin/notice/inbox/dismiss', { id });
+export async function dismissInboxItemApi(ids: string[]) {
+  return requestClient.post('/admin/notice/inbox/dismiss', { ids });
 }
 
 export async function clearInboxApi() {

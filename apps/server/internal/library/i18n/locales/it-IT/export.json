@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "È possibile annullare solo le attività di esportazione in attesa o in esecuzione create da sé.",
+  "export.cancel_queued_only": "L'annullamento in blocco si applica solo alle proprie attività di esportazione in coda.",
   "export.cleanup_expired_failed": "Impossibile ripulire l'esportazione scaduta {task} del tenant {tenant}: {error}",
   "export.cleanup_operations_failed": "Impossibile ripulire i dati operativi del tenant {tenant}: {error}",
   "export.cleanup_orphan_failed": "Impossibile ripulire il file di esportazione orfano {attachment} del tenant {tenant}: {error}",

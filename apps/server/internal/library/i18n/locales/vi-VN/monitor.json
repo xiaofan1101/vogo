@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "Người nhận cảnh báo không được vượt quá 2048 ký tự.",
   "monitor.receivers_too_many": "Mỗi quy tắc cảnh báo có tối đa 20 người nhận.",
   "monitor.redis_unavailable": "Kết nối Redis thất bại.",
-  "monitor.rule_id_required": "ID quy tắc không được để trống.",
   "monitor.rule_ids_required": "Vui lòng chọn quy tắc cảnh báo.",
   "monitor.rule_limit_reached": "Số quy tắc cảnh báo của tenant đã đạt giới hạn {max}. Vui lòng xóa các quy tắc không còn dùng rồi thử lại.",
   "monitor.rule_name_required": "Vui lòng nhập tên quy tắc.",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "Thống kê yêu cầu chậm không khả dụng.",
   "monitor.test_email_timeout": "Gửi email thử nghiệm quá thời gian chờ, kết quả không xác định.",
   "monitor.test_send_failed": "Gửi thông báo thử nghiệm thất bại. Vui lòng kiểm tra cấu hình kênh.",
-  "monitor.user_id_required": "ID người dùng không được để trống.",
   "monitor.window_minutes_invalid": "Cửa sổ thống kê phải nằm trong khoảng 1 đến 1440 phút."
 }

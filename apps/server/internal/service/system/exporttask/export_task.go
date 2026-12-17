@@ -339,17 +339,18 @@ func (s *sExportTask) Detail(ctx context.Context, id int64) (*model.ExportTaskIt
 	return &item, nil
 }
 
-func (s *sExportTask) BatchCancel(ctx context.Context, ids []int64) error {
-	statuses := []string{"queued"}
-	if len(ids) == 1 {
-		statuses = append(statuses, "running")
+// BatchCancel 取消本人的导出任务。多条或 pendingOnly 时只取消排队中的任务，单条才可以取消执行中的任务。
+func (s *sExportTask) BatchCancel(ctx context.Context, ids []int64, pendingOnly bool) error {
+	statuses, rejectKey := []string{"queued"}, "export.cancel_queued_only"
+	if len(ids) == 1 && !pendingOnly {
+		statuses, rejectKey = append(statuses, "running"), "export.cancel_not_allowed"
 	}
 	return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error {
-		return s.cancel(ctx, id, statuses)
+		return s.cancel(ctx, id, statuses, rejectKey)
 	})
 }
 
-func (s *sExportTask) cancel(ctx context.Context, id int64, statuses []string) error {
+func (s *sExportTask) cancel(ctx context.Context, id int64, statuses []string, rejectKey string) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: bizctx.UserID(ctx)}).
@@ -360,7 +361,7 @@ func (s *sExportTask) cancel(ctx context.Context, id int64, statuses []string) e
 		}
 		affected, _ := result.RowsAffected()
 		if affected == 0 {
-			return exportTaskInputError("export.cancel_not_allowed")
+			return exportTaskInputError(rejectKey)
 		}
 		return nil
 	})

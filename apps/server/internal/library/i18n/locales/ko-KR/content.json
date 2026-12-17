@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "게시글 본문은 200000자를 초과할 수 없습니다.",
-  "content.article_id_required": "게시글 ID는 필수입니다.",
   "content.article_identifier_too_long": "게시글 식별자는 220자를 초과할 수 없습니다.",
   "content.article_not_found": "게시글이 존재하지 않습니다.",
   "content.article_slug_taken": "게시글 슬러그가 이미 사용 중입니다.",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "삭제할 문서 분류를 선택하세요.",
   "content.delete_documents_required": "삭제할 문서를 선택하세요.",
   "content.document_content_too_long": "문서 본문은 200000자를 초과할 수 없습니다.",
-  "content.document_id_required": "문서 ID는 필수입니다.",
   "content.document_not_found": "문서가 존재하지 않습니다.",
   "content.document_publish_forbidden": "문서를 게시하거나, 게시 중단하거나, 게시된 문서를 수정하려면 '문서 게시' 권한이 필요합니다.",
   "content.document_slug_required": "문서 식별자는 필수입니다.",

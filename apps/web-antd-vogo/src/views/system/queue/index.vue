@@ -3,6 +3,8 @@ import type { SystemOperationsApi } from '#/api/system/operations';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { Modal } from 'ant-design-vue';
 
 import {
@@ -15,6 +17,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { labelValue } from '#/utils/list-text';
@@ -22,6 +25,8 @@ import { labelValue } from '#/utils/list-text';
 import { queueItemActions, queueStatusOptions } from '../operation-actions';
 
 defineOptions({ name: 'QueueManagement' });
+
+const { hasAccessByCodes } = useAccess();
 
 const loading = ref(false);
 const overview = ref<SystemOperationsApi.QueueOverviewItem[]>([]);
@@ -32,18 +37,49 @@ const search = reactive({
   queue: '',
   status: undefined as string | undefined,
 });
-// 只有可以重试的失败项能勾选，批量重试整批生效或整批不动。
-const selectedIds = ref<string[]>([]);
-const rowSelection = computed(() => ({
-  preserveSelectedRowKeys: true,
-  getCheckboxProps: (record: SystemOperationsApi.QueueItem) => ({
-    disabled: !queueItemActions(record.queue, record.status, record).retry,
-  }),
-  onChange: (keys: (number | string)[]) => {
-    selectedIds.value = keys.map(String);
-  },
-  selectedRowKeys: selectedIds.value,
-}));
+const canRetry = computed(() => hasAccessByCodes(['system:queue:retry']));
+const canCancel = computed(() => hasAccessByCodes(['system:queue:cancel']));
+function retryable(row: SystemOperationsApi.QueueItem) {
+  return row.queue === search.queue && queueItemActions(row.queue, row.status, row).retry;
+}
+function pending(row: SystemOperationsApi.QueueItem) {
+  return (
+    row.queue === search.queue &&
+    row.status === (row.queue === 'attachment_delete' ? 'pending' : 'queued') &&
+    queueItemActions(row.queue, row.status, row).cancel
+  );
+}
+const { allSelected, clearSelection, selectedIds, rowSelection, loadingAction, handleBatchAction } =
+  useTableBatchSelection<SystemOperationsApi.QueueItem>({
+    onSuccess: loadData,
+    getCheckboxProps: (row) => ({
+      disabled: !(canRetry.value && retryable(row)) && !(canCancel.value && pending(row)),
+    }),
+  });
+const batchActions = computed(() => [
+  ...(canRetry.value
+    ? [
+        {
+          key: 'retry',
+          label: $t('operations.queue.batchRetry'),
+          disabled: !allSelected(retryable),
+          confirm: $t('operations.queue.batchRetryConfirm', { count: selectedIds.value.length }),
+          run: () => handleBatchAction((ids) => retryQueueItemsApi(search.queue, ids)),
+        },
+      ]
+    : []),
+  ...(canCancel.value
+    ? [
+        {
+          key: 'cancel',
+          label: $t('operations.common.batchCancelPending'),
+          danger: true,
+          disabled: !allSelected(pending),
+          run: () => handleBatchAction((ids) => cancelQueueItemApi(search.queue, ids, true)),
+        },
+      ]
+    : []),
+]);
 const statusOptions = computed(() => queueStatusOptions(search.queue));
 
 const SECONDS_PER_MINUTE = 60;
@@ -111,9 +147,7 @@ const {
   filters: () => ({ keyword: search.keyword, status: search.status }),
   load: loadData,
   pagination,
-  clearSelection: () => {
-    selectedIds.value = [];
-  },
+  clearSelection,
 });
 
 // 重置只清状态和关键字，仍看当前队列。
@@ -132,7 +166,7 @@ async function loadData() {
     overview.value = result.items;
     // 首次打开或当前队列不在概览中时，选中第一个队列。
     if (!overview.value.some((item) => item.queue === search.queue)) {
-      selectedIds.value = [];
+      clearSelection();
       search.queue = overview.value[0]?.queue ?? '';
       search.status = undefined;
       applied.value = { ...applied.value, status: undefined };
@@ -168,27 +202,13 @@ function retry(record: SystemOperationsApi.QueueItem) {
   });
 }
 
-function retrySelected() {
-  const ids = [...selectedIds.value];
-  const queue = search.queue;
-  if (ids.length === 0) return;
-  Modal.confirm({
-    content: $t('operations.queue.batchRetryConfirm', { count: ids.length }),
-    title: $t('operations.common.confirm'),
-    onOk: async () => {
-      await retryQueueItemsApi(queue, ids);
-      await refresh();
-    },
-  });
-}
-
 function cancel(record: SystemOperationsApi.QueueItem) {
   Modal.confirm({
     content: $t('operations.queue.cancelConfirm', { subject: record.subject }),
     okType: 'danger',
     title: $t('operations.common.confirm'),
     onOk: async () => {
-      await cancelQueueItemApi(record.queue, record.id);
+      await cancelQueueItemApi(record.queue, [record.id]);
       await refresh();
     },
   });
@@ -280,21 +300,15 @@ onMounted(loadData);
         </a-form-item>
       </a-form>
     </template>
-    <template #batch
-      ><TableBatchActions
-        v-access:code="'system:queue:retry'"
+    <template v-if="batchActions.length" #batch>
+      <TableBatchActions
         :selected-count="selectedIds.length"
+        :actions="batchActions"
         :busy="loading"
-        @clear="selectedIds = []"
-        ><a-button
-          v-access:code="'system:queue:retry'"
-          :disabled="selectedIds.length === 0"
-          @click="retrySelected"
-        >
-          {{ $t('operations.queue.batchRetry') }}
-        </a-button>
-      </TableBatchActions></template
-    >
+        :loading-action="loadingAction"
+        @clear="clearSelection"
+      />
+    </template>
     <div v-access:code="'system:queue:list'">
       <a-table
         :scroll="{ x: 'max-content' }"
@@ -302,7 +316,7 @@ onMounted(loadData);
         :data-source="rows"
         :loading="loading"
         :pagination="{ ...pagination, showSizeChanger: true }"
-        :row-selection="rowSelection"
+        :row-selection="batchActions.length ? rowSelection : undefined"
         row-key="id"
         @change="
           (page: any) => {

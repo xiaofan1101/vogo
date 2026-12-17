@@ -1,5 +1,4 @@
 {
-  "queue.item_id_required": "L'ID de l'élément de file d'attente est obligatoire.",
   "queue.name_invalid": "La file d'attente est invalide.",
   "queue.name_required": "Sélectionnez une file d'attente.",
   "queue.retry_required": "Sélectionnez les éléments de file d'attente à réessayer.",

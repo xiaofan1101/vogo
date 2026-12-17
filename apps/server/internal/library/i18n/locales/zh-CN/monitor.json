@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "告警接收人不能超过2048个字符",
   "monitor.receivers_too_many": "每条告警规则最多20个接收人",
   "monitor.redis_unavailable": "Redis 连接失败",
-  "monitor.rule_id_required": "规则 ID 不能为空",
   "monitor.rule_ids_required": "请选择告警规则",
   "monitor.rule_limit_reached": "租户告警规则已达上限 {max} 条，请删除不再使用的规则后再试",
   "monitor.rule_name_required": "规则名称不能为空",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "慢请求统计不可用",
   "monitor.test_email_timeout": "测试邮件发送超时，结果未知",
   "monitor.test_send_failed": "测试通知发送失败，请检查渠道配置",
-  "monitor.user_id_required": "用户ID不能为空",
   "monitor.window_minutes_invalid": "统计窗口必须在 1 到 1440 分钟之间"
 }

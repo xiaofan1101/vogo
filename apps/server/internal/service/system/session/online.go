@@ -493,29 +493,44 @@ func filterOnlineItems(items []model.OnlineItem, visibleUserIds []int64, showUse
 }
 
 // Kick 踢出在线用户；与锁定账号一样检查账号存在、数据范围和内置管理员保护。
-func (s *sOnline) Kick(ctx context.Context, userId int64) error {
+// Kick 让一批账号的所有会话下线。逐个复核账号存在、数据范围和可管理性，任一个不符合时整批不变。
+func (s *sOnline) Kick(ctx context.Context, userIds []int64) error {
+	userIds, err := batchids.NormalizeInt64(userIds)
+	if err != nil {
+		return err
+	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := systemguard.EnsureUserExistsTx(ctx, tx, tenantId, userId); err != nil {
-			return err
-		}
-		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, userId); err != nil {
-			return err
-		}
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		superRoleId, err := systemaccess.PlatformSuperAdminRoleIdTx(ctx, tx, tenantId, false)
 		if err != nil {
 			return err
 		}
-		if _, err = systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, requestContext.UserID, superRoleId, userId); err != nil {
-			return err
+		for _, userId := range userIds {
+			if err := systemguard.EnsureUserExistsTx(ctx, tx, tenantId, userId); err != nil {
+				return err
+			}
+			if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, userId); err != nil {
+				return err
+			}
+			if _, err = systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, requestContext.UserID, superRoleId, userId); err != nil {
+				return err
+			}
 		}
-		return BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)
+		// 整批核对通过后再递增会话版本，避免外层事务里留下踢了一半的结果。
+		for _, userId := range userIds {
+			if err := BumpAdminSessionVersionTx(ctx, tx, tenantId, userId); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return err
 	}
-	CleanupAdminSessionCache(ctx, tenantId, userId)
+	for _, userId := range userIds {
+		CleanupAdminSessionCache(ctx, tenantId, userId)
+	}
 	return nil
 }
 

@@ -254,38 +254,53 @@ func ensureNoticeStatusChangeAllowedTx(ctx context.Context, tx gdb.TX, tenantId 
 	return systemaccess.RequireAccessCode(ctx, "system:notice:status", "notification.notice_status_forbidden")
 }
 
-func (s *sNotice) SetStatus(ctx context.Context, id int64, status int) error {
+func (s *sNotice) SetStatus(ctx context.Context, ids []int64, status int) error {
+	if status != noticeActive && status != noticeDisabled {
+		return inputerror.Invalid("common.status_invalid")
+	}
+	// 启用会发布并投递公告，每次只接受一条。
+	if status == noticeActive && len(ids) != 1 {
+		return inputerror.Invalid("notification.notice_enable_single_only")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	var notifyUserIds []int64
-	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		var notice struct {
+	var notifyUserIDs []int64
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var notices []struct {
 			Id         int64       `json:"id"`
+			Status     int         `json:"status"`
 			TargetType string      `json:"target_type"`
 			TargetIds  *gjson.Json `json:"target_ids"`
 		}
-		if err := dao.AdminNotice.Ctx(ctx).TX(tx).
-			Fields("id, target_type, target_ids").
-			Where(do.AdminNotice{Id: id, TenantId: tenantId, SourceKind: noticeSourceAnnouncement}).
-			LockUpdate().Scan(&notice); err != nil && !pgmodel.IsNoRows(err) {
+		query := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenantId, SourceKind: noticeSourceAnnouncement}).WhereIn("id", ids)
+		if err := query.Clone().Fields("id,status,target_type,target_ids").OrderAsc("id").LockUpdate().Scan(&notices); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
-		if notice.Id == 0 {
+		if len(notices) != len(ids) {
 			return noticeNotFoundError()
 		}
-		if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).
-			Where(do.AdminNotice{Id: id, TenantId: tenantId}).
-			Data(do.AdminNotice{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
-			Update(); err != nil {
+		for _, notice := range notices {
+			if status == noticeDisabled && notice.Status != noticeActive {
+				return inputerror.Invalid("data.changed")
+			}
+		}
+		result, err := query.Data(do.AdminNotice{Status: status, UpdatedBy: bizctx.UserID(ctx)}).Update()
+		if err := pgmodel.RequireAffected(result, err, len(ids), "data.changed"); err != nil {
 			return err
 		}
-		if status != 1 {
-			return cancelNoticeDeliveriesTx(ctx, tx, tenantId, []int64{id})
+		if status == noticeDisabled {
+			return cancelNoticeDeliveriesTx(ctx, tx, tenantId, ids)
 		}
+		notice := notices[0]
+		id := notice.Id
 		resolved, err := notificationinbox.SyncNoticeRecipients(ctx, tx, tenantId, id, notice.TargetType, notificationinbox.Int64sFromJSON(notice.TargetIds))
 		if err != nil {
 			return err
 		}
-		notifyUserIds = resolved
+
 		if err := enqueueNoticeDeliveriesTx(ctx, tx, tenantId, id, resolved); err != nil {
 			return err
 		}
@@ -294,10 +309,11 @@ func (s *sNotice) SetStatus(ctx context.Context, id int64, status int) error {
 			WhereNull("published_at").
 			Data(do.AdminNotice{PublishedAt: gtime.Now()}).
 			Update()
+		notifyUserIDs = resolved
 		return err
 	})
-	if err == nil && len(notifyUserIds) > 0 {
-		inboxNoticeHub.publish(tenantId, notifyUserIds)
+	if err == nil && len(notifyUserIDs) > 0 {
+		tenancy.AfterCommit(ctx, func(context.Context) { inboxNoticeHub.publish(tenantId, notifyUserIDs) })
 	}
 	return err
 }
@@ -397,12 +413,8 @@ func (s *sNotice) MarkAllInboxRead(ctx context.Context) error {
 	return err
 }
 
-func (s *sNotice) DismissInboxItem(ctx context.Context, id int64) error {
-	_, err := dao.AdminNoticeRecipient.Ctx(ctx).
-		Where(do.AdminNoticeRecipient{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx), UserId: bizctx.UserID(ctx)}).
-		Data(do.AdminNoticeRecipient{DismissedAt: gtime.Now()}).
-		Update()
-	return err
+func (s *sNotice) DismissInboxItem(ctx context.Context, ids []int64) error {
+	return updateInboxItems(ctx, ids, do.AdminNoticeRecipient{DismissedAt: gtime.Now()})
 }
 
 // SubscribeInbox 登记当前账号的收件箱推送连接；账号、租户或本进程的连接数到上限时返回错误。
@@ -438,6 +450,10 @@ func (s *sNotice) InboxDetail(ctx context.Context, id int64) (*model.NoticeInbox
 	return &item, nil
 }
 func (s *sNotice) MarkInboxReadBatch(ctx context.Context, ids []int64) error {
+	return updateInboxItems(ctx, ids, do.AdminNoticeRecipient{IsRead: true, ReadAt: gtime.Now()})
+}
+
+func updateInboxItems(ctx context.Context, ids []int64, data do.AdminNoticeRecipient) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -449,6 +465,7 @@ func (s *sNotice) MarkInboxReadBatch(ctx context.Context, ids []int64) error {
 			return err
 		}
 		visible := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: user}).WhereIn("id", ids).WhereNull("dismissed_at")
+		visible = visible.Where("EXISTS (SELECT 1 FROM admin_notice n WHERE n.tenant_id=admin_notice_recipient.tenant_id AND n.id=admin_notice_recipient.notice_id AND n.status=1 AND n.deleted_at IS NULL)")
 		records, err := whereRecipientAfterInboxClear(visible, clearedAt).Fields("id").Order("id").LockUpdate().Array()
 		if err != nil {
 			return err
@@ -456,7 +473,7 @@ func (s *sNotice) MarkInboxReadBatch(ctx context.Context, ids []int64) error {
 		if len(records) != len(ids) {
 			return inputerror.Invalid("notification.inbox_items_invalid")
 		}
-		_, err = dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: user}).WhereIn("id", ids).Data(do.AdminNoticeRecipient{IsRead: true, ReadAt: gtime.Now()}).Update()
-		return err
+		result, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: user}).WhereIn("id", ids).Data(data).Update()
+		return pgmodel.RequireAffected(result, err, len(ids), "notification.inbox_items_invalid")
 	})
 }

@@ -4,6 +4,8 @@ import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -28,7 +30,11 @@ import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
+import { publicationActions } from '../publication-actions';
+
 defineOptions({ name: 'CmsArticle' });
+const { hasAccessByCodes } = useAccess();
+
 const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
@@ -79,6 +85,8 @@ const columns = computed(() => [
 ]);
 const {
   clearSelection: clearBatchSelection,
+  handleBatchAction,
+  allSelected,
   handleBatchDelete,
   loadingAction: batchLoadingAction,
   rowSelection: batchRowSelection,
@@ -87,6 +95,12 @@ const {
   deleteRequest: deleteCmsArticleApi,
   onSuccess: loadData,
 });
+const canPublish = computed(() => hasAccessByCodes(['cms:article:edit']));
+const batchActions = computed(() =>
+  publicationActions(canPublish.value, allSelected, (status) =>
+    handleBatchAction((ids) => setCmsArticleStatusApi(ids, status)),
+  ),
+);
 
 async function loadData() {
   const isCurrent = beginRequest();
@@ -145,7 +159,7 @@ async function handleSave() {
     await editCmsArticleApi(form);
     message.success($t('cms.common.operationSucceeded'));
     editOpen.value = false;
-    await loadData();
+    await refresh();
   } finally {
     saving.value = false;
   }
@@ -166,9 +180,9 @@ function handleDelete(record: CmsApi.ArticleItem) {
 }
 
 async function handlePublish(record: CmsApi.ArticleItem) {
-  await setCmsArticleStatusApi(record.id, record.status === 1 ? 2 : 1);
+  await setCmsArticleStatusApi([record.id], record.status === 1 ? 2 : 1);
   message.success($t('cms.common.operationSucceeded'));
-  await loadData();
+  await refresh();
 }
 
 function handleTableChange(pag: any) {
@@ -247,6 +261,8 @@ useFieldAccess('cms:article');
       <TableBatchActions
         allow-delete
         delete-access-code="cms:article:delete"
+        :busy="loading"
+        :actions="batchActions"
         :loading-action="batchLoadingAction"
         :selected-count="batchSelectedRowKeys.length"
         @clear="clearBatchSelection"
@@ -287,7 +303,7 @@ useFieldAccess('cms:article');
           <a-button size="small" type="link" @click="handleEdit(record)">
             {{ $t('common.edit') }}
           </a-button>
-          <a-button size="small" type="link" @click="handlePublish(record)">
+          <a-button v-if="canPublish" size="small" type="link" @click="handlePublish(record)">
             {{ record.status === 1 ? $t('cms.article.offline') : $t('cms.article.publish') }}
           </a-button>
           <a-button danger size="small" type="link" @click="handleDelete(record)">

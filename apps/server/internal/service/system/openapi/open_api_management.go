@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
+	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 	"vogo/utility/viewtime"
 )
@@ -193,16 +194,32 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 	})
 	return id, err
 }
-func (s *sOpenAPIManagement) DeleteAPI(ctx context.Context, id int64) error {
+
+// DeleteAPI 注销一批接口并撤销公开地址，任一条已不存在时整批不变。
+func (s *sOpenAPIManagement) DeleteAPI(ctx context.Context, ids []int64) error {
 	if err := requireManagedAPIPermission(ctx, "open-api:api:manage"); err != nil {
+		return err
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
 		return err
 	}
 	return ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
-		if err := apiAffected(dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: tenant, Id: id}).Delete()); err != nil {
+		records := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: tenant}).WhereIn("id", ids)
+		// 先锁定核对整批，全部存在才删除，避免外层事务里留下删了一半的结果。
+		found, err := records.Clone().Fields("id").LockUpdate().Array()
+		if err != nil {
 			return err
 		}
-		_, err := ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{TenantId: tenant, RecordId: id, Kind: "public"}).Delete()
+		if len(found) != len(ids) {
+			return managedAPIInvalid("openapi.record_changed")
+		}
+		result, err := records.Delete()
+		if err := pgmodel.RequireAffected(result, err, len(ids), "openapi.record_changed"); err != nil {
+			return err
+		}
+		_, err = ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{TenantId: tenant, Kind: "public"}).WhereIn("record_id", ids).Delete()
 		return err
 	})
 }
@@ -413,16 +430,32 @@ func (s *sOpenAPIManagement) RotateToken(ctx context.Context, id int64) (string,
 	}
 	return token, nil
 }
-func (s *sOpenAPIManagement) DeleteToken(ctx context.Context, id int64) error {
+
+// DeleteToken 撤销并删除一批 Token，任一条已不存在时整批不变。
+func (s *sOpenAPIManagement) DeleteToken(ctx context.Context, ids []int64) error {
 	if err := requireManagedAPIPermission(ctx, "open-api:token:manage"); err != nil {
+		return err
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
 		return err
 	}
 	return ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
-		if err := apiAffected(dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant, Id: id}).Delete()); err != nil {
+		records := dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant}).WhereIn("id", ids)
+		// 先锁定核对整批，全部存在才删除，避免外层事务里留下删了一半的结果。
+		found, err := records.Clone().Fields("id").LockUpdate().Array()
+		if err != nil {
 			return err
 		}
-		_, err := ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{TenantId: tenant, RecordId: id, Kind: "token"}).Delete()
+		if len(found) != len(ids) {
+			return managedAPIInvalid("openapi.record_changed")
+		}
+		result, err := records.Delete()
+		if err := pgmodel.RequireAffected(result, err, len(ids), "openapi.record_changed"); err != nil {
+			return err
+		}
+		_, err = ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{TenantId: tenant, Kind: "token"}).WhereIn("record_id", ids).Delete()
 		return err
 	})
 }

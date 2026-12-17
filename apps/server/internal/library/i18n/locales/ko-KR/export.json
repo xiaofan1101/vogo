@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "본인이 만든 대기 중 또는 실행 중인 내보내기 작업만 취소할 수 있습니다.",
+  "export.cancel_queued_only": "일괄 취소는 본인이 만든 대기 중인 내보내기 작업에만 적용됩니다",
   "export.cleanup_expired_failed": "테넌트 {tenant}의 만료된 내보내기 {task}을(를) 정리하지 못했습니다: {error}",
   "export.cleanup_operations_failed": "테넌트 {tenant}의 운영 데이터를 정리하지 못했습니다: {error}",
   "export.cleanup_orphan_failed": "테넌트 {tenant}의 고아 내보내기 파일 {attachment}을(를) 정리하지 못했습니다: {error}",

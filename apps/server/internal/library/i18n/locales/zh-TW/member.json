@@ -121,6 +121,7 @@
   "member.notice_not_found": "會員通知不存在",
   "member.notice_publish_forbidden": "發布、撤回或修改已發布的會員通知需要「發布會員通知」權限",
   "member.notice_status_invalid": "通知狀態無效",
+  "member.notice_publish_single_only": "發布後會通知收件人，每次只能發布一則",
   "member.notice_target_filter_invalid": "通知目標類型無效",
   "member.notice_target_type_invalid": "會員通知目標類型無效",
   "member.notice_target_type_required": "請選擇通知目標類型",

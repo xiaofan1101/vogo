@@ -56,7 +56,7 @@
   "job.alert_email_receiver_invalid": "Người nhận cảnh báo qua email không hợp lệ.",
   "job.alert_email_subject": "[Vogo] Cảnh báo thực thi tác vụ: {status}",
   "job.alert_event_cancel_pending_only": "Chỉ có thể hủy lượt gửi cảnh báo đang chờ gửi hoặc đang gửi.",
-  "job.alert_event_id_required": "ID bản ghi gửi cảnh báo không được để trống.",
+  "job.alert_event_cancel_queued_only": "Hủy hàng loạt chỉ áp dụng cho các lần gửi cảnh báo đang chờ gửi.",
   "job.alert_event_not_found_or_forbidden": "Bản ghi gửi cảnh báo không tồn tại hoặc bạn không có quyền truy cập.",
   "job.alert_event_retry_failed_only": "Chỉ có thể thử lại lượt gửi cảnh báo đã thất bại.",
   "job.alert_event_status_changed": "Trạng thái gửi cảnh báo đã thay đổi. Vui lòng làm mới rồi thử lại.",

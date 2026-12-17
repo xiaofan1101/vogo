@@ -349,3 +349,30 @@ func TestFailedMonitorTestEmailIsCancelledAndReleasesTheBudgetPostgres(t *testin
 		t.Fatal(err)
 	}
 }
+
+func TestBatchAlertRuleSilencePostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	var ids []int64
+	for _, name := range []string{"批量静默一", "批量静默二"} {
+		id, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput(name, "email", tenant.email))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	until := time.Now().Add(time.Hour).Format(time.RFC3339)
+	if err := Monitor().AlertRuleSilence(tenant.ctx, []int64{ids[0], snowflake.GenID()}, until); err == nil {
+		t.Fatal("accepted a missing rule")
+	}
+	for _, ts := range []string{until, ""} {
+		if err := Monitor().AlertRuleSilence(tenant.ctx, ids, ts); err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range ids {
+			value, err := g.DB().GetValue(tenant.ctx, "SELECT silenced_until IS NOT NULL FROM shared.monitor_alert_rule WHERE id=$1", id)
+			if err != nil || value.IsNil() || value.Bool() != (ts != "") {
+				t.Fatalf("unexpected silence for %d: %v %v", id, value, err)
+			}
+		}
+	}
+}

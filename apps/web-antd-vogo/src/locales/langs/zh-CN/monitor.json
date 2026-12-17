@@ -12,7 +12,9 @@
     "kickConfirm": "确定要强退用户“{username}”吗？",
     "loginTime": "登录时间",
     "title": "在线用户",
-    "username": "用户名"
+    "username": "用户名",
+    "batchKick": "批量强退",
+    "batchKickConfirm": "确定强退已选会话所属的 {count} 个账号吗？这些账号在所有设备上都会下线。"
   },
   "server": {
     "autoRefresh": "每 5 秒自动刷新",

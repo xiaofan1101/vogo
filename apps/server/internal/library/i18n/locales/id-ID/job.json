@@ -56,7 +56,7 @@
   "job.alert_email_receiver_invalid": "Penerima peringatan email tidak valid.",
   "job.alert_email_subject": "[Vogo] Peringatan eksekusi tugas: {status}",
   "job.alert_event_cancel_pending_only": "Hanya pengiriman peringatan yang mengantre atau sedang dikirim yang dapat dibatalkan.",
-  "job.alert_event_id_required": "ID riwayat pengiriman peringatan wajib diisi.",
+  "job.alert_event_cancel_queued_only": "Pembatalan massal hanya berlaku untuk pengiriman peringatan yang menunggu dikirim.",
   "job.alert_event_not_found_or_forbidden": "Riwayat pengiriman peringatan tidak ada atau Anda tidak memiliki akses ke riwayat tersebut.",
   "job.alert_event_retry_failed_only": "Hanya pengiriman peringatan yang gagal yang dapat dicoba ulang.",
   "job.alert_event_status_changed": "Status pengiriman telah berubah. Muat ulang lalu coba lagi.",

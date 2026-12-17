@@ -87,5 +87,8 @@
   "staleGrants": "部分歷史授權對應的 API 尚未註冊或已取消註冊，目前無法呼叫。",
   "jobTriggerHint": "啟用後仍需在 API 管理中註冊 API，並設定公開範圍或簽發已授權的 API Token。",
   "requestBody": "請求本文範例",
-  "requestIdHelp": "requestId 用於冪等控制，同一任務的同一請求識別碼只會建立一次執行；params 是任務參數。"
+  "requestIdHelp": "requestId 用於冪等控制，同一任務的同一請求識別碼只會建立一次執行；params 是任務參數。",
+  "batchUnregister": "批次註銷",
+  "batchUnregisterConfirm": "確定註銷已選擇的 {count} 個介面嗎？操作後相關呼叫立即被拒絕。",
+  "batchDeleteTokensConfirm": "確定刪除已選擇的 {count} 個 Token 嗎？操作後相關呼叫立即被拒絕。"
 }

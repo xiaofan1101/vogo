@@ -12,7 +12,9 @@
     "kickConfirm": "Möchten Sie den Benutzer „{username}“ wirklich zwangsweise abmelden?",
     "loginTime": "Anmeldezeit",
     "title": "Online-Benutzer",
-    "username": "Benutzername"
+    "username": "Benutzername",
+    "batchKick": "Auswahl abmelden erzwingen",
+    "batchKickConfirm": "Die {count} Konten der ausgewählten Sitzungen zwangsweise abmelden? Sie werden auf allen Geräten abgemeldet."
   },
   "server": {
     "autoRefresh": "Alle 5 Sekunden automatisch aktualisieren",

@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "메시지 ID가 유효하지 않습니다.",
   "notification.notice_not_found": "공지가 존재하지 않습니다.",
   "notification.notice_status_forbidden": "공지사항을 사용 설정 또는 사용 중지하거나 사용 중인 공지사항을 수정하려면 '공지사항 사용/사용 중지' 권한이 필요합니다.",
+  "notification.notice_enable_single_only": "활성화하면 공지가 게시되므로 한 번에 하나만 활성화할 수 있습니다",
   "notification.outcome_invalid": "시뮬레이션 결과가 유효하지 않습니다.",
   "notification.outcome_required": "시뮬레이션 결과를 선택하세요.",
   "notification.password_too_long": "비밀번호는 2000자를 초과할 수 없습니다.",

@@ -60,13 +60,13 @@ func (c *cOpenAPI) Save(ctx context.Context, req *api.OpenAPISaveReq) (*api.Open
 	return &api.OpenAPISaveRes{Id: id}, nil
 }
 func (c *cOpenAPI) Delete(ctx context.Context, req *api.OpenAPIDeleteReq) (*api.OpenAPIDeleteRes, error) {
-	if err := systemopenapi.OpenAPIManagement().DeleteAPI(ctx, req.Id); err != nil {
+	if err := systemopenapi.OpenAPIManagement().DeleteAPI(ctx, req.Ids); err != nil {
 		return nil, err
 	}
 	return &api.OpenAPIDeleteRes{}, nil
 }
 func (c *cOpenAPI) DeleteToken(ctx context.Context, req *api.OpenAPITokenDeleteReq) (*api.OpenAPITokenDeleteRes, error) {
-	if err := systemopenapi.OpenAPIManagement().DeleteToken(ctx, req.Id); err != nil {
+	if err := systemopenapi.OpenAPIManagement().DeleteToken(ctx, req.Ids); err != nil {
 		return nil, err
 	}
 	return &api.OpenAPITokenDeleteRes{}, nil

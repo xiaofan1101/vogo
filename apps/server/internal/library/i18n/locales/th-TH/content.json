@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "เนื้อหาบทความต้องไม่เกิน 200000 อักขระ",
-  "content.article_id_required": "กรุณาระบุ ID บทความ",
   "content.article_identifier_too_long": "ตัวระบุบทความต้องไม่เกิน 220 อักขระ",
   "content.article_not_found": "ไม่พบบทความ",
   "content.article_slug_taken": "Slug ของบทความถูกใช้งานแล้ว",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "กรุณาเลือกหมวดหมู่เอกสารที่จะลบ",
   "content.delete_documents_required": "กรุณาเลือกเอกสารที่จะลบ",
   "content.document_content_too_long": "เนื้อหาเอกสารต้องไม่เกิน 200000 อักขระ",
-  "content.document_id_required": "กรุณาระบุ ID เอกสาร",
   "content.document_not_found": "ไม่พบเอกสาร",
   "content.document_publish_forbidden": "การเผยแพร่ การยกเลิกการเผยแพร่ หรือการแก้ไขเอกสารที่เผยแพร่แล้วต้องมีสิทธิ์ “เผยแพร่เอกสาร”",
   "content.document_slug_required": "กรุณาระบุตัวระบุเอกสาร",

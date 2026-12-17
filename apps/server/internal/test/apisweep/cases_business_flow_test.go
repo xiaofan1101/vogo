@@ -142,7 +142,7 @@ func init() {
 				"title": fmt.Sprintf("接口巡检会员通知%d", bizSeq()), "content": "接口巡检发布的会员通知", "targetType": "all",
 				"status": bizStatusDisabled,
 			}})
-			req.body = map[string]any{"id": bizText(bizDataOf(res)["id"]), "status": bizStatusEnabled}
+			req.body = map[string]any{"ids": []any{bizText(bizDataOf(res)["id"])}, "status": bizStatusEnabled}
 		},
 		"POST /admin/member/points/adjust": func(_ *caseCtx, req *request) {
 			req.body["requestId"] = bizRequestKey()
@@ -223,7 +223,7 @@ func init() {
 			req.body = map[string]any{"ids": []any{bizNewAlertRule(c)}, "status": bizStatusDisabled}
 		},
 		"POST /admin/monitor/alert-rules/silence": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": bizNewAlertRule(c), "until": time.Now().Add(time.Hour).Format(time.RFC3339)}
+			req.body = map[string]any{"ids": []any{bizNewAlertRule(c)}, "until": time.Now().Add(time.Hour).Format(time.RFC3339)}
 		},
 		"POST /admin/monitor/alert-rules/delete": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"ids": []any{bizNewAlertRule(c)}}

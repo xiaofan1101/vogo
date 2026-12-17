@@ -3,7 +3,6 @@
   "notice.content_required": "Masukkan konten.",
   "notice.content_too_long": "Konten tidak boleh lebih dari 20000 karakter.",
   "notice.delete_required": "Pilih pengumuman yang akan dihapus.",
-  "notice.id_required": "ID pengumuman wajib diisi.",
   "notice.items_required": "Pilih notifikasi.",
   "notice.keyword_too_long": "Kata kunci pencarian tidak boleh lebih dari 128 karakter.",
   "notice.message_id_required": "ID pesan wajib diisi.",

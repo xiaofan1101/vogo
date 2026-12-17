@@ -12,7 +12,9 @@
     "kickConfirm": "ユーザー「{username}」を強制ログアウトしてもよろしいですか?",
     "loginTime": "ログイン日時",
     "title": "オンラインユーザー",
-    "username": "ユーザー名"
+    "username": "ユーザー名",
+    "batchKick": "一括強制ログアウト",
+    "batchKickConfirm": "選択したセッションの {count} 件のアカウントを強制ログアウトしますか？すべてのデバイスでログアウトされます。"
   },
   "server": {
     "autoRefresh": "5 秒ごとに自動更新",

@@ -5662,9 +5662,13 @@
       },
       "admin.content.CmsArticleStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -5677,7 +5681,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -6088,9 +6092,13 @@
       },
       "admin.content.CmsDocumentStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -6103,7 +6111,7 @@
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -8036,12 +8044,21 @@
       },
       "admin.jobcenter.AlertEventCancelReq": {
         "properties": {
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "pendingOnly": {
+            "description": "仅取消等待中的记录，多条时强制开启",
+            "type": "boolean"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -12004,9 +12021,14 @@
       },
       "admin.member.TenantMemberNoticeStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "description": "启用仅限单条，停用可批量操作",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -12018,7 +12040,7 @@
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -12571,9 +12593,13 @@
       },
       "admin.monitor.AlertRuleSilenceReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           },
           "until": {
             "maxLength": 40,
@@ -12581,7 +12607,7 @@
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -14169,13 +14195,18 @@
       },
       "admin.monitor.OnlineKickReq": {
         "properties": {
-          "userId": {
-            "format": "int64",
-            "type": "integer"
+          "userIds": {
+            "description": "按账号踢出，账号的所有会话一并下线",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
-          "userId"
+          "userIds"
         ],
         "type": "object"
       },
@@ -17120,6 +17151,10 @@
             },
             "maxItems": 100,
             "type": "array"
+          },
+          "pendingOnly": {
+            "description": "仅取消排队中的任务，多条时强制开启",
+            "type": "boolean"
           }
         },
         "required": [
@@ -19607,13 +19642,17 @@
       },
       "admin.system.NoticeInboxDismissReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -19893,9 +19932,14 @@
       },
       "admin.system.NoticeStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "description": "启用仅限单条，停用可批量操作",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -19907,7 +19951,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -20638,14 +20682,17 @@
       },
       "admin.system.OpenAPIDeleteReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -20954,14 +21001,17 @@
       },
       "admin.system.OpenAPITokenDeleteReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -21346,9 +21396,17 @@
       },
       "admin.system.QueueCancelReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "pendingOnly": {
+            "description": "仅取消等待中的记录，多条时强制开启",
+            "type": "boolean"
           },
           "queue": {
             "enum": [
@@ -21360,7 +21418,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "queue"
         ],
         "type": "object"

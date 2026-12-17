@@ -34,6 +34,8 @@ import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
+import { publicationActions } from '../publication-actions';
+
 defineOptions({ name: 'CmsDocument' });
 const { listExport, setListExport } = useListExport();
 const loading = ref(false);
@@ -129,6 +131,8 @@ const {
 });
 const {
   clearSelection: clearDocumentBatchSelection,
+  handleBatchAction,
+  allSelected,
   handleBatchDelete: handleDocumentBatchDelete,
   loadingAction: documentBatchLoadingAction,
   rowSelection: documentBatchRowSelection,
@@ -137,6 +141,11 @@ const {
   deleteRequest: deleteCmsDocumentApi,
   onSuccess: loadData,
 });
+const batchActions = computed(() =>
+  publicationActions(canPublish.value, allSelected, (status) =>
+    handleBatchAction((ids) => setCmsDocumentStatusApi(ids, status)),
+  ),
+);
 
 async function loadData() {
   const isCurrent = beginRequest();
@@ -183,6 +192,7 @@ async function saveCategory() {
   try {
     await saveCmsDocumentCategoryApi(categoryForm);
     categoryOpen.value = false;
+    clearCategoryBatchSelection();
     await loadData();
   } finally {
     saving.value = false;
@@ -238,7 +248,7 @@ async function saveDocument() {
     await saveCmsDocumentApi(documentForm);
     message.success($t('operations.common.operationSuccess'));
     documentOpen.value = false;
-    await loadData();
+    await refresh();
   } finally {
     saving.value = false;
   }
@@ -256,8 +266,8 @@ function removeDocument(record: CmsDocumentApi.DocumentItem) {
   });
 }
 async function changeStatus(record: CmsDocumentApi.DocumentItem, status: number) {
-  await setCmsDocumentStatusApi(record.id, status);
-  await loadData();
+  await setCmsDocumentStatusApi([record.id], status);
+  await refresh();
 }
 function statusLabel(status: number) {
   if (status === 1) return $t('operations.docs.published');
@@ -423,6 +433,8 @@ useFieldAccess('cms:doc');
               <TableBatchActions
                 allow-delete
                 delete-access-code="cms:doc:delete"
+                :busy="loading"
+                :actions="batchActions"
                 :loading-action="documentBatchLoadingAction"
                 :selected-count="documentBatchSelectedRowKeys.length"
                 @clear="clearDocumentBatchSelection"
@@ -469,13 +481,22 @@ useFieldAccess('cms:doc');
                     </a-button>
                     <template #overlay>
                       <a-menu>
-                        <a-menu-item @click="changeStatus(record, 0)">
+                        <a-menu-item
+                          :disabled="record.status === 0"
+                          @click="changeStatus(record, 0)"
+                        >
                           {{ $t('operations.docs.draft') }}
                         </a-menu-item>
-                        <a-menu-item @click="changeStatus(record, 1)">
+                        <a-menu-item
+                          :disabled="record.status === 1"
+                          @click="changeStatus(record, 1)"
+                        >
                           {{ $t('operations.docs.published') }}
                         </a-menu-item>
-                        <a-menu-item @click="changeStatus(record, 2)">
+                        <a-menu-item
+                          :disabled="record.status !== 1"
+                          @click="changeStatus(record, 2)"
+                        >
                           {{ $t('operations.common.disabled') }}
                         </a-menu-item>
                       </a-menu>

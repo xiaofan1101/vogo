@@ -41,7 +41,7 @@ func (c *cNotice) Delete(ctx context.Context, req *v1.NoticeDeleteReq) (res *v1.
 
 // SetStatus 修改通知公告状态
 func (c *cNotice) SetStatus(ctx context.Context, req *v1.NoticeStatusReq) (res *v1.NoticeStatusRes, err error) {
-	err = notificationservice.Notice().SetStatus(ctx, req.Id, req.Status)
+	err = notificationservice.Notice().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.NoticeStatusRes{}, err
 }
 
@@ -80,7 +80,7 @@ func (c *cNotice) MarkAllRead(ctx context.Context, req *v1.NoticeInboxReadAllReq
 }
 
 func (c *cNotice) Dismiss(ctx context.Context, req *v1.NoticeInboxDismissReq) (*v1.NoticeInboxDismissRes, error) {
-	return &v1.NoticeInboxDismissRes{}, notificationservice.Notice().DismissInboxItem(ctx, req.Id)
+	return &v1.NoticeInboxDismissRes{}, notificationservice.Notice().DismissInboxItem(ctx, req.Ids)
 }
 
 func (c *cNotice) Clear(ctx context.Context, req *v1.NoticeInboxClearReq) (*v1.NoticeInboxClearRes, error) {

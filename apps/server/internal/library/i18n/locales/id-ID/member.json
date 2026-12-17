@@ -121,6 +121,7 @@
   "member.notice_not_found": "Notifikasi anggota tidak ada.",
   "member.notice_publish_forbidden": "Memublikasikan, menarik kembali, atau mengedit notifikasi anggota yang telah dipublikasikan memerlukan izin “Publikasikan Notifikasi Anggota”.",
   "member.notice_status_invalid": "Status notifikasi tidak valid.",
+  "member.notice_publish_single_only": "Memublikasikan akan memberi tahu penerima, jadi hanya satu pemberitahuan yang dapat dipublikasikan setiap kali.",
   "member.notice_target_filter_invalid": "Tipe target notifikasi tidak valid.",
   "member.notice_target_type_invalid": "Tipe target notifikasi anggota tidak valid.",
   "member.notice_target_type_required": "Pilih tipe target notifikasi.",

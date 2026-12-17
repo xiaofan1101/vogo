@@ -102,7 +102,13 @@ export async function setPostStatusApi(ids: string[], status: number) {
 
 ```ts
 const columns = computed(() => [
-  { fixed: 'left' as const, dataIndex: 'name', ellipsis: true, title: $t('system.texts.postName'), width: 220 },
+  {
+    fixed: 'left' as const,
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('system.texts.postName'),
+    width: 220,
+  },
   { dataIndex: 'code', title: $t('system.texts.postCode'), width: 180 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', align: 'right' as const, title: $t('system.texts.sortOrder'), width: 80 },
@@ -227,6 +233,8 @@ async function handleOk() {
 ## 12. 导入、导出、上传与新窗口
 
 - `TableExportButton` 提供「导出当前页」「导出本页已选」「导出全部筛选结果」「导出全部」。前两项使用当前表格可见列和数据，计数为零时禁用。未接入后台导出时只显示前两项。已接入时，无权限用户点击后两项会收到权限提示。本页统计在菜单打开时读取，排除展开区域内嵌的子表。
+- 只需要勾选导出的列表在数据变量之后声明 `const exportSelection = useTableExportSelection(() => rows.value.map((row) => row.id))`，参数返回当前页各行的行键；翻页、刷新或切换范围后只保留仍在当前页的勾选，已选数与「导出本页已选」一致。将 `:export-selection="exportSelection"` 传给 `BusinessDataView`，将 `:row-selection="exportSelection.rowSelection"` 传给主表，`useListQuery` 指定 `clearSelection: exportSelection.clearSelection`。独立抽屉用 `TableExportScope` 包住表格，传入自己的 `selection`，通过默认插槽获取 `rowSelection`。该组件隔离导出登记，不与父列表共用勾选或后台导出范围。见 `views/system/post/members.vue` 和 `components/__tests__/table-export.test.ts`。
+- 依赖状态的批量动作通过 `useTableBatchSelection` 的 `allSelected` 检查所有已选行，缺少快照或状态不适用时禁用。业务队列、任务告警和导出任务的批量取消传 `pendingOnly: true`，即使只勾选一条也由服务端复核等待状态。
 - 支持后台导出的页面通过 `useListExport()` 保存最近一次成功的列表查询，将 `:list-export="listExport"` 传入 `BusinessDataView`。发起列表查询时调用 `useListQuery` 返回的 `beginRequest()`，用它返回的函数判断该请求是否仍为最新。过期响应不能覆盖行、分页、加载状态或导出条件。请求成功且未过期时调用 `setListExport(类型, 本次请求参数, 响应, 固定范围字段名数组)`，切换父级时清除旧范围。字典类型、所属任务等父级条件必须显式列为固定范围。页面用 `undefined` 表示「全部」或开关未生效，公共函数保留有含义的 `false`、`0` 和 `-1`。独立抽屉使用自己的 `provideTableExport()` 和 `TableExportButton`（见 `views/system/dict/data.vue`）。
 - 前后端共用[导出权限清单](../../../apps/server/internal/service/system/exporttask/permissions.json)，每种类型的权限码都必须满足。新增类型要同步登记任务页名称、后台类型和字段权限映射、查询条件与导出列白名单。公共按钮统一预检、确认、创建后台任务，有任务列表权限时跳转到 `/system/export-task`。行数阈值由服务端管理，前端遵循预检响应的 `confirmRequired` 和错误提示，忽略筛选时单独要求确认。权限和行数限制由服务端复核，见[业务列表筛选](../features/system/list-filters.md)。
 - 下载：`requestClient.download<Blob>`，再用 `@vben/utils` 的 `downloadFileFromBlob` 保存；对象存储返回签名地址时用 `utils/stored-file-download.ts`。

@@ -182,7 +182,17 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 	return nil
 }
 
-func (s *Service) AlertEventCancel(ctx context.Context, id int64) error {
+func (s *Service) AlertEventCancel(ctx context.Context, ids []int64, pendingOnly bool) error {
+	statuses, rejectKey := []string{alertStatusQueued}, "job.alert_event_cancel_queued_only"
+	if len(ids) == 1 && !pendingOnly {
+		statuses, rejectKey = append(statuses, alertStatusSending), "job.alert_event_cancel_pending_only"
+	}
+	return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error {
+		return cancelAlertEvent(ctx, id, statuses, rejectKey)
+	})
+}
+
+func cancelAlertEvent(ctx context.Context, id int64, statuses []string, rejectKey string) error {
 	tenantId := tenantIdFromContext(ctx)
 	model := dao.JobAlertEvent.Ctx(ctx).As("event").
 		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id").
@@ -202,11 +212,11 @@ func (s *Service) AlertEventCancel(ctx context.Context, id int64) error {
 	if event.Id == 0 {
 		return permissionError("job.alert_event_not_found_or_forbidden")
 	}
-	if event.Status != alertStatusQueued && event.Status != alertStatusSending {
-		return businessError("job.alert_event_cancel_pending_only")
+	if !slices.Contains(statuses, event.Status) {
+		return businessError(rejectKey)
 	}
 	result, err := dao.JobAlertEvent.Ctx(ctx).
-		Where(do.JobAlertEvent{Id: id, TenantId: tenantId}).WhereIn("status", []string{alertStatusQueued, alertStatusSending}).
+		Where(do.JobAlertEvent{Id: id, TenantId: tenantId}).WhereIn("status", statuses).
 		Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: alertReasonCancelledByAdmin, TextParams: i18n.ParamsJSON(nil)}).Update()
 	if err != nil {
 		return err

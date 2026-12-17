@@ -87,5 +87,8 @@
   "staleGrants": "過去の認可の一部は、対応する API が未登録または登録解除済みのため、現在は呼び出せません。",
   "jobTriggerHint": "有効にした後も、API 管理で API を登録し、公開範囲を設定するか、認可済みの API トークンを発行する必要があります。",
   "requestBody": "リクエストボディの例",
-  "requestIdHelp": "requestId は冪等性の制御に使用され、同じタスクで同じリクエスト識別子の場合、実行は 1 回だけ作成されます。params はタスクのパラメーターです。"
+  "requestIdHelp": "requestId は冪等性の制御に使用され、同じタスクで同じリクエスト識別子の場合、実行は 1 回だけ作成されます。params はタスクのパラメーターです。",
+  "batchUnregister": "一括登録解除",
+  "batchUnregisterConfirm": "選択した {count} 件の API の登録を解除しますか？関連する呼び出しは直ちに拒否されます。",
+  "batchDeleteTokensConfirm": "選択した {count} 件のトークンを削除しますか？関連する呼び出しは直ちに拒否されます。"
 }

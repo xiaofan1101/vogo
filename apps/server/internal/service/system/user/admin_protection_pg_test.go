@@ -61,7 +61,7 @@ func TestNonAdminOperatorCannotManageBuiltinAdminAccountsPostgres(t *testing.T) 
 		if err := expectNoPermission(User().Delete(ctx, []int64{target}), "deleting an admin"); err != nil {
 			return err
 		}
-		if err := expectNoPermission(systemsession.Online().Kick(ctx, target), "kicking an admin offline"); err != nil {
+		if err := expectNoPermission(systemsession.Online().Kick(ctx, []int64{target}), "kicking an admin offline"); err != nil {
 			return err
 		}
 		if err := expectNoPermission(systemrole.Role().AddMembers(ctx, adminRole, []int64{f.User}), "adding admin role members"); err != nil {
@@ -127,10 +127,10 @@ func TestOnlineKickFollowsDataScopeAndRequiresAnExistingUserPostgres(t *testing.
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"monitor:online:kick"}); err != nil {
 			return err
 		}
-		if err := systemsession.Online().Kick(ctx, f.User); err == nil || !strings.Contains(err.Error(), "无数据权限") {
+		if err := systemsession.Online().Kick(ctx, []int64{f.User}); err == nil || !strings.Contains(err.Error(), "无数据权限") {
 			return fmt.Errorf("kicking a user outside the data scope must be rejected, got %v", err)
 		}
-		if err := systemsession.Online().Kick(ctx, snowflake.GenID()); err == nil || !strings.Contains(err.Error(), "用户不存在") {
+		if err := systemsession.Online().Kick(ctx, []int64{snowflake.GenID()}); err == nil || !strings.Contains(err.Error(), "用户不存在") {
 			return fmt.Errorf("kicking a missing user must be rejected, got %v", err)
 		}
 		return nil

@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -34,6 +34,15 @@ export function useTableBatchSelection<RecordType = Record<string, unknown>>(
   }));
 
   const selectedIds = computed(() => selectedRowKeys.value.map(String));
+
+  // 跨页操作必须逐条核对选中行。缺少行快照时保持按钮禁用。
+  function allSelected(match: (row: RecordType) => boolean) {
+    return (
+      selectedIds.value.length > 0 &&
+      selectedRows.value.length === selectedIds.value.length &&
+      selectedRows.value.every((row) => row && match(row as RecordType))
+    );
+  }
 
   function clearSelection() {
     selectedRowKeys.value = [];
@@ -86,6 +95,7 @@ export function useTableBatchSelection<RecordType = Record<string, unknown>>(
   }
 
   return {
+    allSelected,
     clearSelection,
     handleBatchAction,
     handleBatchDelete,
@@ -98,3 +108,22 @@ export function useTableBatchSelection<RecordType = Record<string, unknown>>(
     selectedRows,
   };
 }
+
+/**
+ * 只读列表的勾选只用于「导出本页已选」。currentKeys 返回当前页各行的行键；翻页、刷新或切换范围后
+ * 只保留仍在当前页的勾选，左侧显示的已选数与导出条数一致。
+ */
+export function useTableExportSelection(currentKeys: () => readonly TableRowKey[]) {
+  const { clearSelection, rowSelection, selectedRowKeys } = useTableBatchSelection();
+  watch(currentKeys, (keys) => {
+    const visible = new Set(keys.map(String));
+    if (selectedRowKeys.value.every((key) => visible.has(String(key)))) return;
+    selectedRowKeys.value = selectedRowKeys.value.filter((key) => visible.has(String(key)));
+  });
+  return reactive({
+    clearSelection,
+    rowSelection,
+    selectedCount: computed(() => selectedRowKeys.value.length),
+  });
+}
+export type TableExportSelection = ReturnType<typeof useTableExportSelection>;

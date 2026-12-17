@@ -12,6 +12,7 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
@@ -21,6 +22,7 @@ defineOptions({ name: 'OperLogManagement' });
 const { listExport, setListExport } = useListExport();
 const loading = ref(false);
 const dataSource = ref<OperLogApi.Item[]>([]);
+const exportSelection = useTableExportSelection(() => dataSource.value.map((row) => row.id));
 const detailOpen = ref(false);
 const detailRecord = ref<OperLogApi.Item | undefined>();
 const pagination = reactive({
@@ -106,6 +108,7 @@ const {
   refresh,
   search: handleSearch,
 } = useListQuery({
+  clearSelection: exportSelection.clearSelection,
   filters: () => searchForm,
   load: loadData,
   pagination,
@@ -151,7 +154,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <BusinessDataView :list-export="listExport" :title="$t('system.texts.operationLogs')">
+  <BusinessDataView
+    :export-selection="exportSelection"
+    :list-export="listExport"
+    :title="$t('system.texts.operationLogs')"
+  >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('system.texts.operationModule')">
@@ -203,6 +210,7 @@ onMounted(() => {
     </template>
 
     <a-table
+      :row-selection="exportSelection.rowSelection"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

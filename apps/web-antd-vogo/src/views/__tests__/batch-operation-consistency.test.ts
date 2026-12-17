@@ -31,7 +31,7 @@ function deleteApisOf(options: string) {
   const start = options.indexOf('deleteRequest:');
   if (start === -1) return [];
   const value = options.slice(start + 'deleteRequest:'.length);
-  const next = value.search(/\n {2}\w+:/);
+  const next = value.search(/\n\s+\w+:/);
   return [...(next === -1 ? value : value.slice(0, next)).matchAll(/\b(\w+Api)\b/g)].map(
     (match) => match[1]!,
   );
@@ -101,6 +101,8 @@ describe('table batch operation consistency', () => {
       'views/task-center/configuration/index.vue',
       'views/task-center/jobs/index.vue',
       'views/tenant/package/index.vue',
+      'views/api-management/management.vue',
+      'views/monitor/online/index.vue',
     ];
 
     for (const path of expectedViews) {
@@ -113,12 +115,16 @@ describe('table batch operation consistency', () => {
   it('does not expose generic batch actions on trees, readonly, detail, or state-machine tables', () => {
     for (const path of [
       'views/agent-manager/diagnostics/index.vue',
+      'views/config-center/instances/index.vue',
+      'views/system/subscription/index.vue',
+      'views/system/post/members.vue',
+      'views/system/config/changes.vue',
       'views/config-center/releases/index.vue',
       'views/member/balance-log/index.vue',
       'views/member/checkin/index.vue',
       'views/member/login-log/index.vue',
       'views/member/points-log/index.vue',
-      'views/monitor/online/index.vue',
+      'views/flow-center/components/instance-list.vue',
       'views/monitor/overview/index.vue',
       'views/monitor/request/index.vue',
       'views/monitor/server/index.vue',
@@ -130,7 +136,8 @@ describe('table batch operation consistency', () => {
       'views/task-center/executions/index.vue',
       'views/tenant/backup/index.vue',
     ]) {
-      expect(readSource(path), path).not.toContain('<TableBatchActions');
+      // 导出专用的选择计数可以复用批量栏，不能提供修改状态或删除等写操作。
+      expect(scriptOf(readSource(path)), path).not.toMatch(BATCH_SELECTION_CALL);
     }
   });
   // 单条删除后，已经不存在的行不能留在勾选里，否则之后的批量操作会带上它们整批失败。

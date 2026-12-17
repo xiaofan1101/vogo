@@ -254,8 +254,8 @@ type TenantMemberNoticeDeleteRes struct{}
 
 type TenantMemberNoticeStatusReq struct {
 	g.Meta `path:"/notice/status" method:"post" tags:"会员通知" summary:"修改会员通知状态"`
-	Id     int64 `json:"id" v:"required#member.notice_id_required"`
-	Status int   `json:"status" v:"in:1,2#common.status_invalid"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit" dc:"启用仅限单条，停用可批量操作"`
+	Status int     `json:"status" v:"in:1,2#common.status_invalid"`
 }
 
 type TenantMemberNoticeStatusRes struct{}

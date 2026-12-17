@@ -109,7 +109,7 @@ func TestNotificationPublicationIsolationAndCancellationPostgres(t *testing.T) {
 		if len(list.Items) != 1 || len(list.Items[0].DeliverySettings.Channels) != 2 {
 			return errors.New("delivery settings did not round trip")
 		}
-		if err := Notice().SetStatus(ctx, input.Id, 2); err != nil {
+		if err := Notice().SetStatus(ctx, []int64{input.Id}, 2); err != nil {
 			return err
 		}
 		status, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, NoticeId: input.Id}).Fields("status").Value()

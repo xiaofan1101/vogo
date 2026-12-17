@@ -87,5 +87,8 @@
   "staleGrants": "部分历史授权对应的接口尚未注册或已注销，目前不能调用。",
   "jobTriggerHint": "启用后仍需在 API 管理中注册接口，并配置公开范围或签发已授权的 API Token。",
   "requestBody": "请求体示例",
-  "requestIdHelp": "requestId 用于幂等控制，同一任务的同一请求标识只创建一次执行；params 是任务参数。"
+  "requestIdHelp": "requestId 用于幂等控制，同一任务的同一请求标识只创建一次执行；params 是任务参数。",
+  "batchUnregister": "批量注销",
+  "batchUnregisterConfirm": "确定注销已选择的 {count} 个接口吗？操作后相关调用立即被拒绝。",
+  "batchDeleteTokensConfirm": "确定删除已选择的 {count} 个 Token 吗？操作后相关调用立即被拒绝。"
 }

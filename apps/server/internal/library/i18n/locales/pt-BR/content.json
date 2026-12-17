@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "O conteúdo do artigo não pode exceder 200000 caracteres.",
-  "content.article_id_required": "O ID do artigo é obrigatório.",
   "content.article_identifier_too_long": "O identificador do artigo não pode exceder 220 caracteres.",
   "content.article_not_found": "O artigo não existe.",
   "content.article_slug_taken": "O slug do artigo já está em uso.",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "Selecione as categorias de documento a excluir.",
   "content.delete_documents_required": "Selecione os documentos a excluir.",
   "content.document_content_too_long": "O conteúdo do documento não pode exceder 200000 caracteres.",
-  "content.document_id_required": "O ID do documento é obrigatório.",
   "content.document_not_found": "O documento não existe.",
   "content.document_publish_forbidden": "Publicar, despublicar ou editar um documento publicado exige a permissão “Publicar documento”.",
   "content.document_slug_required": "O identificador do documento é obrigatório.",

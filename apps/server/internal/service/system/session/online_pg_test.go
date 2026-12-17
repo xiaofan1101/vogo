@@ -105,7 +105,7 @@ func TestKickCleansRedisOnlyAfterCommittingTheRevocationPostgres(t *testing.T) {
 	outsider := bizfixture.InsertGalleryActor(t, ct.ID)
 	outsiderCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: ct.ID, UserID: outsider})
 
-	if message, _ := inputerror.Message(Online().Kick(outsiderCtx, target)); message.Key != "data_scope.denied" {
+	if message, _ := inputerror.Message(Online().Kick(outsiderCtx, []int64{target})); message.Key != "data_scope.denied" {
 		t.Fatalf("an operator outside the account's data scope must be refused with data_scope.denied, got %q", message.Key)
 	}
 	if version, err := committedAdminSessionVersion(ct.ID, target); err != nil || version != 1 {
@@ -115,7 +115,7 @@ func TestKickCleansRedisOnlyAfterCommittingTheRevocationPostgres(t *testing.T) {
 
 	probe := &versionProbeRedis{read: func() (int64, error) { return committedAdminSessionVersion(ct.ID, target) }}
 	useOnlineRedis(t, probe)
-	if err := Online().Kick(ct.ActorContext(), target); err != nil {
+	if err := Online().Kick(ct.ActorContext(), []int64{target}); err != nil {
 		t.Fatal(err)
 	}
 	if version, err := committedAdminSessionVersion(ct.ID, target); err != nil || version != 2 {
@@ -132,12 +132,24 @@ func TestKickCleansRedisOnlyAfterCommittingTheRevocationPostgres(t *testing.T) {
 	assertKickTargetSessions(t, ct.ID, target, false)
 }
 
+// 批量踢人逐个复核账号，混入不存在的账号时整批不变：已核对过的账号会话版本不递增，Redis 在线会话也保留。
+func TestBatchKickLeavesEveryAccountOnlineWhenOneIsRejectedPostgres(t *testing.T) {
+	ct, target := newKickTarget(t)
+	if err := Online().Kick(ct.ActorContext(), []int64{target, snowflake.GenID()}); err == nil {
+		t.Fatal("a batch kick containing a missing account must be rejected")
+	}
+	if version, err := committedAdminSessionVersion(ct.ID, target); err != nil || version != 1 {
+		t.Errorf("a rejected batch must leave the session version at 1, got %d (%v)", version, err)
+	}
+	assertKickTargetSessions(t, ct.ID, target, true)
+}
+
 // Redis 清理失败不影响踢人：会话版本已经提交递增，旧令牌即使还留着在线会话也通不过鉴权，踢人照常成功。
 func TestKickRevokesEvenWhenRedisCleanupFailsPostgres(t *testing.T) {
 	ct, target := newKickTarget(t)
 	useOnlineRedis(t, failingOnlineRedis{err: errors.New("redis unavailable")})
 
-	if err := Online().Kick(ct.ActorContext(), target); err != nil {
+	if err := Online().Kick(ct.ActorContext(), []int64{target}); err != nil {
 		t.Fatalf("a Redis outage after the revocation is committed must not fail the kick, got %v", err)
 	}
 	if version, err := committedAdminSessionVersion(ct.ID, target); err != nil || version != 2 {

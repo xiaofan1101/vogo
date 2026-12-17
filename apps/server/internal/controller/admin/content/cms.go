@@ -32,6 +32,6 @@ func (c *cCms) ArticleDelete(ctx context.Context, req *v1.CmsArticleDeleteReq) (
 }
 
 func (c *cCms) ArticleStatus(ctx context.Context, req *v1.CmsArticleStatusReq) (res *v1.CmsArticleStatusRes, err error) {
-	err = contentservice.Cms().ArticleStatus(ctx, req.Id, req.Status)
+	err = contentservice.Cms().ArticleStatus(ctx, req.Ids, req.Status)
 	return &v1.CmsArticleStatusRes{}, err
 }

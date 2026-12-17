@@ -87,5 +87,8 @@
   "staleGrants": "일부 이전 권한 부여에 해당하는 API가 아직 등록되지 않았거나 등록 해제되어 현재 호출할 수 없습니다.",
   "jobTriggerHint": "사용하도록 설정한 후에도 API 관리에서 API를 등록하고 공개 범위를 설정하거나 권한이 부여된 API 토큰을 발급해야 합니다.",
   "requestBody": "요청 본문 예시",
-  "requestIdHelp": "requestId는 멱등성 제어에 사용되며 같은 작업의 같은 요청 식별자는 실행을 한 번만 생성합니다. params는 작업 매개변수입니다."
+  "requestIdHelp": "requestId는 멱등성 제어에 사용되며 같은 작업의 같은 요청 식별자는 실행을 한 번만 생성합니다. params는 작업 매개변수입니다.",
+  "batchUnregister": "일괄 등록 해제",
+  "batchUnregisterConfirm": "선택한 API {count}개의 등록을 해제할까요? 관련 호출은 즉시 거부됩니다.",
+  "batchDeleteTokensConfirm": "선택한 토큰 {count}개를 삭제할까요? 관련 호출은 즉시 거부됩니다."
 }

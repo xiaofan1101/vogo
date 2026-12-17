@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "L'ID du message est invalide.",
   "notification.notice_not_found": "L'annonce n'existe pas.",
   "notification.notice_status_forbidden": "Pour activer, désactiver ou modifier une annonce active, vous devez disposer de l'autorisation « Activer ou désactiver des annonces ».",
+  "notification.notice_enable_single_only": "L'activation publie l'annonce : une seule peut être activée à la fois.",
   "notification.outcome_invalid": "Le résultat simulé est invalide.",
   "notification.outcome_required": "Sélectionnez un résultat simulé.",
   "notification.password_too_long": "Le mot de passe ne peut pas dépasser 2000 caractères.",

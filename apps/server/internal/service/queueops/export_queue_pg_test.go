@@ -67,3 +67,43 @@ func TestQueueBacklogCountsFromRetryPostgres(t *testing.T) {
 		t.Fatalf("a retried item must count as waiting since the retry, got %+v", stats)
 	}
 }
+
+// 批量入口即使只选了一条也不能取消已开始的导出，失败时前面的任务保留在队列中。
+func TestBatchCancelQueuedExportsPostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	owner := snowflake.GenID()
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: owner})
+	insert := func(status string, user int64) int64 {
+		id := snowflake.GenID()
+		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.sys_export_task (id,tenant_id,export_type,status,created_by) VALUES ($1,$2,'user',$3,$4)`, id, tenant, status, user); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _ = g.DB().Exec(ctx, "DELETE FROM shared.sys_export_task WHERE id=$1", id) })
+		return id
+	}
+	first, second, running, other := insert("queued", owner), insert("queued", owner), insert("running", owner), insert("queued", snowflake.GenID())
+	check := func(id int64, want string) {
+		t.Helper()
+		value, err := g.DB().GetValue(ctx, "SELECT status FROM shared.sys_export_task WHERE id=$1", id)
+		if err != nil || value.String() != want {
+			t.Fatalf("task %d should be %s, got %v, %v", id, want, value, err)
+		}
+	}
+	for _, ids := range [][]int64{{running}, {first, running}, {first, other}} {
+		if err := QueueOps().Cancel(ctx, QueueExport, ids, len(ids) == 1); err == nil {
+			t.Fatalf("unexpectedly cancelled %v", ids)
+		}
+		check(first, "queued")
+		check(running, "running")
+		check(other, "queued")
+	}
+	if err := QueueOps().Cancel(ctx, QueueExport, []int64{second, first, first}, true); err != nil {
+		t.Fatal(err)
+	}
+	check(first, "cancelled")
+	check(second, "cancelled")
+	if err := QueueOps().Cancel(ctx, QueueExport, []int64{running}, false); err != nil {
+		t.Fatal(err)
+	}
+	check(running, "cancelled")
+}

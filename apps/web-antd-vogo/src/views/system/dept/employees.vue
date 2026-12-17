@@ -17,10 +17,14 @@ import {
 } from '#/api/system/employee';
 import { provideTableExport } from '#/components/resizable-table/table-export';
 import TableExportButton from '#/components/resizable-table/table-export-button.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
+import { useListQuery } from '#/composables/use-list-query';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 defineOptions({ name: 'DepartmentEmployees' });
 const props = defineProps<{ deptId?: string; sourceId?: string; unassigned?: boolean }>();
+
 const { listExport, setListExport } = useListExport();
 const tableExport = provideTableExport();
 const t = (key: string) => $t(`identity.employees.${key}`);
@@ -32,11 +36,16 @@ const canManage = ref(false);
 const keyword = ref('');
 const pending = ref(false);
 const rows = ref<Employee[]>([]);
+const exportSelection = useTableExportSelection(() => rows.value.map((row) => row.id));
 const page = ref(1);
 const total = ref(0);
-let request = 0;
+const { applied, beginRequest, apply, refresh } = useListQuery({
+  filters: () => ({ keyword: keyword.value, pending: pending.value }),
+  load,
+  clearSelection: exportSelection.clearSelection,
+});
 async function load() {
-  const seq = ++request;
+  const isCurrent = beginRequest();
   listExport.value = undefined;
   if (!canView.value) {
     busy.value = false;
@@ -53,20 +62,21 @@ async function load() {
       sourceId: props.sourceId,
       page: page.value,
       pageSize: 20,
-      keyword: keyword.value,
-      pending: pending.value || undefined,
+      keyword: applied.value.keyword,
+      pending: applied.value.pending || undefined,
     };
     const data = await getEmployeesApi(listParams);
-    if (seq !== request) return;
+    if (!isCurrent()) return;
     setListExport('employee', listParams, data, ['deptId', 'unassigned', 'sourceId']);
     rows.value = data.items;
     total.value = data.total;
     canManage.value = data.canManage;
   } finally {
-    if (seq === request) busy.value = false;
+    if (isCurrent()) busy.value = false;
   }
 }
 function search() {
+  apply();
   page.value = 1;
   void load();
 }
@@ -140,7 +150,7 @@ async function savePrimary() {
     });
     primaryOpen.value = false;
     message.success(t('saved'));
-    await load();
+    await refresh();
   } finally {
     saving.value = false;
   }
@@ -180,7 +190,7 @@ async function saveAssociation() {
     });
     associateOpen.value = false;
     message.success(t('saved'));
-    await load();
+    await refresh();
   } finally {
     saving.value = false;
   }
@@ -199,12 +209,17 @@ async function saveAssociation() {
       <a-checkbox v-model:checked="pending" @change="search">
         {{ t('pendingOnly') }}
       </a-checkbox>
-      <a-button @click="load">
+      <a-button @click="refresh">
         {{ $t('identity.refresh') }}
       </a-button>
+      <TableBatchActions
+        :selected-count="exportSelection.selectedCount"
+        @clear="exportSelection.clearSelection"
+      />
       <TableExportButton v-if="listExport" :list-export="listExport" :registry="tableExport" />
     </div>
     <a-table
+      :row-selection="exportSelection.rowSelection"
       :data-source="rows"
       :columns="columns"
       row-key="id"

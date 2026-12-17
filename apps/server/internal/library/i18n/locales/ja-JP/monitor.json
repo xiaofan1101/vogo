@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "アラート受信者は2048文字以内で入力してください",
   "monitor.receivers_too_many": "アラートルールごとの受信者は最大20人です",
   "monitor.redis_unavailable": "Redis への接続に失敗しました",
-  "monitor.rule_id_required": "ルール ID は必須です",
   "monitor.rule_ids_required": "アラートルールを選択してください",
   "monitor.rule_limit_reached": "テナントのアラートルールが上限の {max} 件に達しました。使用しなくなったルールを削除してからもう一度お試しください",
   "monitor.rule_name_required": "ルール名は必須です",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "低速リクエストの統計を取得できません",
   "monitor.test_email_timeout": "テストメールの送信がタイムアウトしました。結果は不明です",
   "monitor.test_send_failed": "テスト通知の送信に失敗しました。チャネル設定を確認してください",
-  "monitor.user_id_required": "ユーザー ID は必須です",
   "monitor.window_minutes_invalid": "集計ウィンドウは 1～1440 分の範囲で指定してください"
 }

@@ -56,7 +56,7 @@
   "job.alert_email_receiver_invalid": "Le destinataire de l'alerte par e-mail est invalide.",
   "job.alert_email_subject": "[Vogo] Alerte d'exécution de tâche : {status}",
   "job.alert_event_cancel_pending_only": "Seuls les envois d'alerte en attente ou en cours d'envoi peuvent être annulés.",
-  "job.alert_event_id_required": "L'ID de l'enregistrement d'envoi d'alerte est obligatoire.",
+  "job.alert_event_cancel_queued_only": "L'annulation groupée ne concerne que les envois d'alertes en attente d'envoi.",
   "job.alert_event_not_found_or_forbidden": "L'enregistrement d'envoi d'alerte n'existe pas ou vous n'y avez pas accès.",
   "job.alert_event_retry_failed_only": "Seuls les envois d'alerte en échec peuvent être réessayés.",
   "job.alert_event_status_changed": "Le statut de l'envoi a changé. Actualisez la page et réessayez.",

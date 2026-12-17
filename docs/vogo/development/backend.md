@@ -205,7 +205,8 @@ return err
 - 新记录的 ID 用 `snowflake.GenID()`；写入用 `do` 对象，填 `CreatedBy`/`UpdatedBy`，不填 `CreatedAt`/`UpdatedAt`/`DeletedAt`。
 - 唯一冲突由数据库唯一索引兜底，按 PostgreSQL 错误码 `23505` 加约束名识别，再转成业务报错（`isPostCodeConflict`）。
 - 编辑和改状态检查影响行数：单条看 `RowsAffected`，批量用 `pgmodel.RequireAffected(result, err, len(ids), "<编码>")`。
-- 批量 ID 先 `batchids.NormalizeInt64`（去重，上限 100）。
+- 批量 ID 先 `batchids.NormalizeInt64`（去重，上限 100）。业务队列、任务告警和导出任务的取消接口收 `ids` 与 `pendingOnly`。多个 ID 强制只处理等待中的记录，单个 ID 的批量入口也传 `pendingOnly: true`。状态条件必须落实到行锁校验或更新条件中。
+- 部门删除仅允许空的手工部门，先按删除前的树检查整批引用，再执行删除，不采用菜单的子节点优先删除顺序。
 - 删除：`LockUpdate` 锁住记录，`relations.ValidateDeletedDataReferences(ctx, tx, "<表>", id, true)` 检查引用，先写 `DeletedBy` 再 `.Delete()`（软删除），见第 3.5 节。
 - 内置数据的名称存编码，编辑时用 `i18n.KeepSeedKey` 保留编码（第 6 节）。
 

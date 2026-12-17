@@ -1,9 +1,12 @@
 package admin_test
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/api/admin/agentmanager"
 	"vogo/api/admin/configcenter"
@@ -104,6 +107,8 @@ func TestTableDeleteRequestsAreBatchNative(t *testing.T) {
 		jobcenter.AlertRuleDeleteReq{},
 		jobcenter.JobDeleteReq{},
 		monitor.AlertRuleDeleteReq{},
+		system.OpenAPIDeleteReq{},
+		system.OpenAPITokenDeleteReq{},
 	}
 
 	for _, req := range tests {
@@ -120,5 +125,36 @@ func TestTableDeleteRequestsAreBatchNative(t *testing.T) {
 				t.Fatal("batch delete request must reject an empty selection")
 			}
 		})
+	}
+}
+
+func TestBatchActionSelectionLimits(t *testing.T) {
+	all := make([]int64, 101)
+	for i := range all {
+		all[i] = int64(i + 1)
+	}
+	ctx := context.Background()
+	for _, size := range []int{0, 1, 100, 101} {
+		ids := all[:size]
+		for _, req := range []any{
+			content.CmsArticleStatusReq{Ids: ids, Status: 1},
+			content.CmsDocumentStatusReq{Ids: ids, Status: 2},
+			system.NoticeInboxDismissReq{Ids: ids},
+			system.NoticeStatusReq{Ids: ids, Status: 2},
+			member.TenantMemberNoticeStatusReq{Ids: ids, Status: 2},
+			monitor.AlertRuleSilenceReq{Ids: ids},
+			jobcenter.AlertEventCancelReq{Ids: ids, PendingOnly: true},
+			system.QueueCancelReq{Queue: "export_task", Ids: ids, PendingOnly: true},
+			system.DeptDeleteReq{Ids: ids},
+			system.ExportTaskCancelReq{Ids: ids, PendingOnly: true},
+			system.OpenAPIDeleteReq{Ids: ids},
+			system.OpenAPITokenDeleteReq{Ids: ids},
+			monitor.OnlineKickReq{UserIds: ids},
+		} {
+			err := g.Validator().Data(req).Run(ctx)
+			if (err == nil) != (size >= 1 && size <= 100) {
+				t.Errorf("%T selection of %d: unexpected validation result %v", req, size, err)
+			}
+		}
 	}
 }

@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "メッセージ ID が無効です",
   "notification.notice_not_found": "お知らせが存在しません",
   "notification.notice_status_forbidden": "有効なお知らせを有効化、無効化、または変更するには「お知らせの有効化・無効化」権限が必要です",
+  "notification.notice_enable_single_only": "有効化するとお知らせが公開されるため、一度に有効化できるのは 1 件のみです",
   "notification.outcome_invalid": "シミュレーション結果が無効です",
   "notification.outcome_required": "シミュレーション結果を選択してください",
   "notification.password_too_long": "パスワードは2000文字以内で入力してください",

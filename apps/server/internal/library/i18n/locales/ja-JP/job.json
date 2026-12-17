@@ -56,7 +56,7 @@
   "job.alert_email_receiver_invalid": "メールアラートの受信者が無効です",
   "job.alert_email_subject": "[Vogo] タスク実行アラート: {status}",
   "job.alert_event_cancel_pending_only": "キャンセルできるのは送信待ちまたは送信中のアラート配信のみです",
-  "job.alert_event_id_required": "アラート配信記録 ID は必須です",
+  "job.alert_event_cancel_queued_only": "一括キャンセルできるのは送信待ちのアラート配信のみです",
   "job.alert_event_not_found_or_forbidden": "アラート配信記録が存在しないか、アクセス権限がありません",
   "job.alert_event_retry_failed_only": "再試行できるのは失敗したアラート配信のみです",
   "job.alert_event_status_changed": "アラート配信のステータスが変更されています。再読み込みしてからもう一度お試しください",

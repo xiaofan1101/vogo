@@ -44,20 +44,35 @@ const editRecord = ref<DeptApi.Item | undefined>();
 const ALL_ORGANIZATIONS = 'all-organizations';
 const UNASSIGNED_DEPARTMENT = 'unassigned-department';
 const selectedKeys = ref<string[]>([ALL_ORGANIZATIONS]);
-const canBatch = computed(() => hasAccessByCodes(['system:dept:edit']));
-const { clearSelection, handleBatchStatus, selectedRowKeys, loadingAction } =
+const canEdit = computed(() => hasAccessByCodes(['system:dept:edit']));
+const canBatch = computed(() => canEdit.value || hasAccessByCodes(['system:dept:delete']));
+// 按完整部门树判断，避免搜索隐藏子节点后把父部门误判为空部门。
+const manualLeaves = computed(
+  () =>
+    new Set(
+      flatten(dataSource.value)
+        .filter((node) => manual(node) && !node.children?.length)
+        .map((node) => node.id),
+    ),
+);
+const canDeleteSelection = computed(() =>
+  selectedRowKeys.value.every((id) => manualLeaves.value.has(String(id))),
+);
+const { clearSelection, handleBatchDelete, handleBatchStatus, selectedRowKeys, loadingAction } =
   useTableBatchSelection<DeptApi.Item>({
+    deleteRequest: deleteDeptApi,
     statusRequest: (ids, enabled) => setDeptStatusApi(ids, enabled ? 1 : 2),
     onSuccess: loadData,
   });
 function checkableNodes(nodes: DeptApi.Item[]): DeptApi.Item[] {
   return nodes.map((node) => ({
     ...node,
-    disableCheckbox: !manual(node),
+    disableCheckbox: !manual(node) || (!canEdit.value && !manualLeaves.value.has(node.id)),
     children: node.children ? checkableNodes(node.children) : undefined,
   }));
 }
 function checkDepartments(value: string[] | { checked: string[] }) {
+  if (loadingAction.value || loading.value) return;
   selectedRowKeys.value = Array.isArray(value) ? value : value.checked;
 }
 const treeData = computed(() => [
@@ -124,8 +139,9 @@ function handleDelete(record: DeptApi.Item) {
     title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteDeptApi([record.id]);
+      clearSelection();
       message.success($t('system.texts.operationSuccessful'));
-      await refresh();
+      await loadData();
     },
   });
 }
@@ -137,7 +153,7 @@ async function handleStatusChange(record: DeptApi.Item, checked: boolean) {
 }
 
 function handleSuccess() {
-  loadData();
+  void refresh();
 }
 
 onMounted(() => {
@@ -186,6 +202,10 @@ useFieldAccess('system:dept');
   >
     <template v-if="canBatch" #batch>
       <TableBatchActions
+        allow-delete
+        delete-access-code="system:dept:delete"
+        :delete-disabled="!canDeleteSelection"
+        @delete="handleBatchDelete"
         allow-status
         status-access-code="system:dept:edit"
         :selected-count="selectedRowKeys.length"

@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "Mesaj kimliği geçersiz.",
   "notification.notice_not_found": "Duyuru mevcut değil.",
   "notification.notice_status_forbidden": "Etkin bir duyuruyu etkinleştirmek, devre dışı bırakmak veya düzenlemek için “Duyuruları etkinleştir veya devre dışı bırak” yetkisi gerekir.",
+  "notification.notice_enable_single_only": "Etkinleştirme duyuruyu yayımlar; bu nedenle aynı anda yalnızca bir duyuru etkinleştirilebilir.",
   "notification.outcome_invalid": "Simülasyon sonucu geçersiz.",
   "notification.outcome_required": "Bir simülasyon sonucu seçin.",
   "notification.password_too_long": "Parola en fazla 2000 karakter olabilir.",

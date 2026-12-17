@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "Недопустимый ID сообщения.",
   "notification.notice_not_found": "Объявление не существует.",
   "notification.notice_status_forbidden": "Для включения, отключения или изменения активного объявления требуется разрешение «Включение и отключение объявлений».",
+  "notification.notice_enable_single_only": "Включение публикует объявление, поэтому за раз можно включить только одно.",
   "notification.outcome_invalid": "Недопустимый смоделированный результат.",
   "notification.outcome_required": "Выберите смоделированный результат.",
   "notification.password_too_long": "Пароль не может быть длиннее 2000 символов.",

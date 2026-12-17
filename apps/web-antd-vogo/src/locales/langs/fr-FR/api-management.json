@@ -87,5 +87,8 @@
   "staleGrants": "Certaines autorisations existantes portent sur des API non enregistrées ou désenregistrées et ne peuvent pas être appelées actuellement.",
   "jobTriggerHint": "Après activation, il faut encore enregistrer l'API dans la gestion des API, puis configurer son périmètre public ou émettre un jeton API autorisé.",
   "requestBody": "Exemple de corps de requête",
-  "requestIdHelp": "requestId sert au contrôle d'idempotence : un même identifiant de requête pour une même tâche ne crée qu'une seule exécution ; params contient les paramètres de la tâche."
+  "requestIdHelp": "requestId sert au contrôle d'idempotence : un même identifiant de requête pour une même tâche ne crée qu'une seule exécution ; params contient les paramètres de la tâche.",
+  "batchUnregister": "Désinscrire la sélection",
+  "batchUnregisterConfirm": "Désinscrire les {count} API sélectionnées ? Les appels associés seront immédiatement refusés.",
+  "batchDeleteTokensConfirm": "Supprimer les {count} jetons sélectionnés ? Les appels associés seront immédiatement refusés."
 }

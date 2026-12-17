@@ -88,7 +88,7 @@ func TestAttachmentPurgeActionsFollowAttachmentDataScopePostgres(t *testing.T) {
 			}
 		}
 
-		if err := QueueOps().Cancel(ctx, QueueAttachment, othersPending); err == nil {
+		if err := QueueOps().Cancel(ctx, QueueAttachment, []int64{othersPending}, false); err == nil {
 			return fmt.Errorf("a purge outside the operator's attachment data scope must not be withdrawn")
 		}
 		if status, purgeRequested, err := queueRow(othersPending); err != nil || status != "pending" || !purgeRequested {
@@ -100,10 +100,10 @@ func TestAttachmentPurgeActionsFollowAttachmentDataScopePostgres(t *testing.T) {
 		if status, _, err := queueRow(othersFailed); err != nil || status != "failed" {
 			return fmt.Errorf("a refused retry must keep the item failed, got %s %v", status, err)
 		}
-		if err := QueueOps().Cancel(ctx, QueueAttachment, generated); err == nil {
+		if err := QueueOps().Cancel(ctx, QueueAttachment, []int64{generated}, false); err == nil {
 			return fmt.Errorf("the purge of a system-generated file must not be withdrawn")
 		}
-		if err := QueueOps().Cancel(ctx, QueueAttachment, ownPending); err != nil {
+		if err := QueueOps().Cancel(ctx, QueueAttachment, []int64{ownPending}, false); err != nil {
 			return fmt.Errorf("the operator may withdraw a purge of a file in scope, got %v", err)
 		}
 		if err := QueueOps().Retry(ctx, QueueAttachment, []int64{ownFailed}, 1); err != nil {
@@ -116,7 +116,7 @@ func TestAttachmentPurgeActionsFollowAttachmentDataScopePostgres(t *testing.T) {
 		if item, err := listed(othersPending); err != nil || !item.CanCancel {
 			return fmt.Errorf("with all data the purge must be withdrawable, got %+v %v", item, err)
 		}
-		if err := QueueOps().Cancel(ctx, QueueAttachment, othersPending); err != nil {
+		if err := QueueOps().Cancel(ctx, QueueAttachment, []int64{othersPending}, false); err != nil {
 			return fmt.Errorf("with all data the purge may be withdrawn, got %v", err)
 		}
 		// 附件记录已不存在的失败项无法按上传人判断范围，全部数据范围仍然可以重试，不能永远卡在失败。

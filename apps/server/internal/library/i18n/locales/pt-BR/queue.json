@@ -1,5 +1,4 @@
 {
-  "queue.item_id_required": "O ID do item da fila é obrigatório.",
   "queue.name_invalid": "A fila é inválida.",
   "queue.name_required": "Selecione uma fila.",
   "queue.retry_required": "Selecione os itens da fila para tentar novamente.",

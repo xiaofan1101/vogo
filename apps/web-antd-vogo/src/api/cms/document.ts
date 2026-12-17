@@ -66,6 +66,6 @@ export function deleteCmsDocumentApi(ids: string[]) {
   return requestClient.post('/admin/cms/doc/delete', { ids });
 }
 
-export function setCmsDocumentStatusApi(id: string, status: number) {
-  return requestClient.post('/admin/cms/doc/status', { id, status });
+export function setCmsDocumentStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/cms/doc/status', { ids, status });
 }

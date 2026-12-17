@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "Yalnızca kendi oluşturduğunuz, bekleyen veya çalışan dışa aktarma görevlerini iptal edebilirsiniz.",
+  "export.cancel_queued_only": "Toplu iptal yalnızca kendi kuyruktaki dışa aktarma görevleriniz için geçerlidir.",
   "export.cleanup_expired_failed": "Kiracı {tenant} için süresi dolmuş dışa aktarma {task} temizlenemedi: {error}",
   "export.cleanup_operations_failed": "Kiracı {tenant} için işletim verileri temizlenemedi: {error}",
   "export.cleanup_orphan_failed": "Kiracı {tenant} için sahipsiz dışa aktarma dosyası {attachment} temizlenemedi: {error}",

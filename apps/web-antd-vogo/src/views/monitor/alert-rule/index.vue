@@ -3,6 +3,8 @@ import type { MonitorOperationsApi } from '#/api/monitor/operations';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -30,6 +32,8 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { ALERT_METRICS, alertMetricLabel } from './metrics';
 
 defineOptions({ name: 'MonitorAlertRule' });
+
+const { hasAccessByCodes } = useAccess();
 
 const datePickerPresets = computed(() => createDatePickerPresets());
 const loading = ref(false);
@@ -80,6 +84,8 @@ const columns = computed(() => [
 ]);
 const {
   clearSelection: clearBatchSelection,
+  handleBatchAction,
+  allSelected,
   handleBatchDelete,
   handleBatchStatus,
   loadingAction: batchLoadingAction,
@@ -90,6 +96,23 @@ const {
   onSuccess: loadData,
   statusRequest: (ids, enabled) => setAlertRuleStatusApi(ids, enabled ? 1 : 2),
 });
+function silenceUntil(hours: number) {
+  return hours > 0 ? new Date(Date.now() + hours * 3_600_000).toISOString() : '';
+}
+const batchActions = computed(() =>
+  hasAccessByCodes(['monitor:alert:silence'])
+    ? [
+        { key: 'oneHour', hours: 1, label: $t('operations.alert.oneHour') },
+        { key: 'oneDay', hours: 24, label: $t('operations.alert.oneDay') },
+        { key: 'clearSilence', hours: 0, label: $t('operations.alert.clearSilence') },
+      ].map(({ key, hours, label }) => ({
+        key,
+        label,
+        disabled: hours === 0 && !allSelected((row) => Boolean(row.silencedUntil)),
+        run: () => handleBatchAction((ids) => silenceAlertRuleApi(ids, silenceUntil(hours))),
+      }))
+    : [],
+);
 
 function resetForm() {
   Object.assign(form, {
@@ -111,6 +134,7 @@ function resetForm() {
 }
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const data = await getAlertRuleListApi({
@@ -120,10 +144,11 @@ async function loadData() {
       pageSize: pagination.pageSize,
       status: applied.value.status,
     });
+    if (!isCurrent()) return;
     rows.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -170,7 +195,7 @@ async function saveRule() {
     await saveAlertRuleApi({ ...form, receivers });
     message.success($t('operations.common.operationSuccess'));
     editOpen.value = false;
-    await loadData();
+    await refresh();
   } finally {
     saving.value = false;
   }
@@ -178,14 +203,13 @@ async function saveRule() {
 
 async function changeStatus(record: MonitorOperationsApi.AlertRuleItem, checked: boolean) {
   await setAlertRuleStatusApi([record.id], checked ? 1 : 2);
-  await loadData();
+  await refresh();
 }
 
 async function silence(record: MonitorOperationsApi.AlertRuleItem, hours: number) {
-  const until = hours > 0 ? new Date(Date.now() + hours * 3_600_000).toISOString() : '';
-  await silenceAlertRuleApi(record.id, until);
+  await silenceAlertRuleApi([record.id], silenceUntil(hours));
   message.success($t('operations.common.operationSuccess'));
-  await loadData();
+  await refresh();
 }
 
 function removeRule(record: MonitorOperationsApi.AlertRuleItem) {
@@ -213,6 +237,7 @@ async function testChannel() {
 
 const {
   applied,
+  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -299,6 +324,8 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
           allow-delete
           allow-status
           delete-access-code="monitor:alert-rule:manage"
+          :busy="loading"
+          :actions="batchActions"
           :loading-action="batchLoadingAction"
           :selected-count="batchSelectedRowKeys.length"
           status-access-code="monitor:alert-rule:manage"

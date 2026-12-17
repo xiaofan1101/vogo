@@ -56,7 +56,7 @@
   "job.alert_email_receiver_invalid": "Недопустимый получатель оповещения по эл. почте.",
   "job.alert_email_subject": "[Vogo] Оповещение о выполнении задачи: {status}",
   "job.alert_event_cancel_pending_only": "Отменять можно только доставки оповещений в очереди или в процессе отправки.",
-  "job.alert_event_id_required": "Укажите ID записи доставки оповещения.",
+  "job.alert_event_cancel_queued_only": "Пакетная отмена применяется только к доставкам оповещений, ожидающим отправки.",
   "job.alert_event_not_found_or_forbidden": "Запись доставки оповещения не существует или у вас нет к ней доступа.",
   "job.alert_event_retry_failed_only": "Повторять можно только неудавшиеся доставки оповещений.",
   "job.alert_event_status_changed": "Статус доставки изменился. Обновите страницу и повторите попытку.",

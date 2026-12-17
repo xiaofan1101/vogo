@@ -121,6 +121,7 @@
   "member.notice_not_found": "Die Mitgliederbenachrichtigung existiert nicht.",
   "member.notice_publish_forbidden": "Zum Veröffentlichen, Zurückziehen oder Bearbeiten einer veröffentlichten Mitgliederbenachrichtigung ist die Berechtigung „Mitgliederbenachrichtigungen veröffentlichen“ erforderlich.",
   "member.notice_status_invalid": "Der Status der Benachrichtigung ist ungültig.",
+  "member.notice_publish_single_only": "Beim Veröffentlichen werden die Empfänger benachrichtigt, daher kann jeweils nur eine Mitteilung veröffentlicht werden.",
   "member.notice_target_filter_invalid": "Der Zieltyp der Benachrichtigung ist ungültig.",
   "member.notice_target_type_invalid": "Der Zieltyp der Mitgliederbenachrichtigung ist ungültig.",
   "member.notice_target_type_required": "Bitte wählen Sie einen Zieltyp für die Benachrichtigung aus.",

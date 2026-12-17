@@ -80,6 +80,21 @@ describe('task alert event cancel', () => {
     expect(button).toBeDefined();
     button!.click();
     await flush();
-    expect(api.cancel).toHaveBeenCalledWith('42');
+    expect(api.cancel).toHaveBeenCalledWith(['42']);
+    api.cancel.mockClear();
+    host.querySelector<HTMLInputElement>('.ant-table-thead .ant-checkbox-input')!.click();
+    await flush();
+    const cancelSelected = [...host.querySelectorAll('button')].find(
+      (item) => item.textContent?.trim() === 'operations.common.batchCancelPending',
+    )!;
+    expect(cancelSelected.disabled).toBe(false);
+    cancelSelected.click();
+    await flush();
+    expect(api.cancel).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(document.querySelector('.ant-popover .ant-btn-primary')).toBeTruthy(),
+    );
+    document.querySelector<HTMLButtonElement>('.ant-popover .ant-btn-primary')!.click();
+    await vi.waitFor(() => expect(api.cancel).toHaveBeenCalledWith(['42'], true));
   });
 });

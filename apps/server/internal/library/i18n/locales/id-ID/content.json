@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "Isi artikel tidak boleh lebih dari 200000 karakter.",
-  "content.article_id_required": "ID artikel wajib diisi.",
   "content.article_identifier_too_long": "Pengenal artikel tidak boleh lebih dari 220 karakter.",
   "content.article_not_found": "Artikel tidak ada.",
   "content.article_slug_taken": "Slug artikel sudah digunakan.",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "Pilih kategori dokumen yang akan dihapus.",
   "content.delete_documents_required": "Pilih dokumen yang akan dihapus.",
   "content.document_content_too_long": "Isi dokumen tidak boleh lebih dari 200000 karakter.",
-  "content.document_id_required": "ID dokumen wajib diisi.",
   "content.document_not_found": "Dokumen tidak ada.",
   "content.document_publish_forbidden": "Memublikasikan, membatalkan publikasi, atau mengedit dokumen yang telah dipublikasikan memerlukan izin “Publikasikan Dokumen”.",
   "content.document_slug_required": "Pengenal dokumen wajib diisi.",

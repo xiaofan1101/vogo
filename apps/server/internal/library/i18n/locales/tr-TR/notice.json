@@ -3,7 +3,6 @@
   "notice.content_required": "İçeriği girin.",
   "notice.content_too_long": "İçerik en fazla 20000 karakter olabilir.",
   "notice.delete_required": "Silinecek duyuruları seçin.",
-  "notice.id_required": "Duyuru kimliği gereklidir.",
   "notice.items_required": "Bildirim seçin.",
   "notice.keyword_too_long": "Arama anahtar sözcüğü en fazla 128 karakter olabilir.",
   "notice.message_id_required": "Mesaj kimliği gereklidir.",

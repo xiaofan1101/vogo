@@ -110,7 +110,7 @@ func (c *cMonitor) AlertRuleStatus(ctx context.Context, req *v1.AlertRuleStatusR
 }
 
 func (c *cMonitor) AlertRuleSilence(ctx context.Context, req *v1.AlertRuleSilenceReq) (*v1.AlertRuleSilenceRes, error) {
-	return &v1.AlertRuleSilenceRes{}, monitorservice.Monitor().AlertRuleSilence(ctx, req.Id, req.Until)
+	return &v1.AlertRuleSilenceRes{}, monitorservice.Monitor().AlertRuleSilence(ctx, req.Ids, req.Until)
 }
 
 func (c *cMonitor) AlertChannelTest(ctx context.Context, req *v1.AlertChannelTestReq) (*v1.AlertChannelTestRes, error) {

@@ -3,7 +3,6 @@
   "notice.content_required": "Saisissez le contenu.",
   "notice.content_too_long": "Le contenu ne peut pas dépasser 20000 caractères.",
   "notice.delete_required": "Sélectionnez les annonces à supprimer.",
-  "notice.id_required": "L'ID de l'annonce est obligatoire.",
   "notice.items_required": "Sélectionnez des notifications.",
   "notice.keyword_too_long": "Le mot-clé de recherche ne peut pas dépasser 128 caractères.",
   "notice.message_id_required": "L'ID du message est obligatoire.",

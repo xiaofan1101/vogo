@@ -914,34 +914,47 @@ func (s *sMember) NoticeDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sMember) NoticeStatus(ctx context.Context, id int64, status int) error {
+func (s *sMember) NoticeStatus(ctx context.Context, ids []int64, status int) error {
 	if status != 1 && status != 2 {
 		return membermenu.MemberOperationInputError("member.notice_status_invalid")
 	}
+	// 发布会同步收件人，每次只接受一条；撤回已发布的通知可以批量提交。
+	if status == 1 && len(ids) != 1 {
+		return membermenu.MemberOperationInputError("member.notice_publish_single_only")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		var notice entity.TenantMemberNotice
-		if err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).LockUpdate().Scan(&notice); err != nil && !pgmodel.IsNoRows(err) {
+		var notices []entity.TenantMemberNotice
+		query := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{TenantId: tenantId}).WhereIn("id", ids)
+		if err := query.Clone().Fields("id,status,target_type,target_ids").OrderAsc("id").LockUpdate().Scan(&notices); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
-		if notice.Id == 0 {
+		if len(notices) != len(ids) {
 			return membermenu.MemberOperationInputError("member.notice_not_found")
 		}
-		if status == 1 {
-			targetIds := notificationinbox.Int64sFromJSON(notice.TargetIds)
-			if err := validateMemberNoticeTargetsTx(ctx, tx, tenantId, notice.TargetType, targetIds); err != nil {
-				return err
-			}
-			if err := syncMemberNoticeRecipientsTx(ctx, tx, tenantId, id, notice.TargetType, targetIds); err != nil {
-				return err
+		for _, notice := range notices {
+			if status == 2 && notice.Status != 1 {
+				return inputerror.Invalid("data.changed")
 			}
 		}
 		data := do.TenantMemberNotice{Status: status, UpdatedBy: bizctx.UserID(ctx)}
 		if status == 1 {
+			notice := notices[0]
+			targetIds := notificationinbox.Int64sFromJSON(notice.TargetIds)
+			if err := validateMemberNoticeTargetsTx(ctx, tx, tenantId, notice.TargetType, targetIds); err != nil {
+				return err
+			}
+			if err := syncMemberNoticeRecipientsTx(ctx, tx, tenantId, notice.Id, notice.TargetType, targetIds); err != nil {
+				return err
+			}
 			data.PublishedAt = gtime.Now()
 		}
-		_, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).Data(data).Update()
-		return err
+		result, err := query.Data(data).Update()
+		return pgmodel.RequireAffected(result, err, len(ids), "data.changed")
 	})
 }
 

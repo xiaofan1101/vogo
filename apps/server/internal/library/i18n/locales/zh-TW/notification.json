@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "訊息 ID 無效",
   "notification.notice_not_found": "公告不存在",
   "notification.notice_status_forbidden": "啟用、停用或修改已啟用的通知公告需要「啟停通知公告」權限",
+  "notification.notice_enable_single_only": "啟用會發布公告，每次只能啟用一則",
   "notification.outcome_invalid": "模擬結果無效",
   "notification.outcome_required": "請選擇模擬結果",
   "notification.password_too_long": "密碼不能超過2000個字元",

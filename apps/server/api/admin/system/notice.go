@@ -68,8 +68,8 @@ type NoticeDeleteRes struct{}
 // NoticeStatusReq 通知公告状态修改请求
 type NoticeStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"通知中心-发布通知" summary:"修改通知公告状态"`
-	Id     int64 `json:"id" v:"required#notice.id_required"`
-	Status int   `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit" dc:"启用仅限单条，停用可批量操作"`
+	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
 }
 
 // NoticeStatusRes 通知公告状态修改响应
@@ -118,7 +118,7 @@ type NoticeInboxReadAllRes struct{}
 
 type NoticeInboxDismissReq struct {
 	g.Meta `path:"/inbox/dismiss" method:"post" tags:"消息中心" summary:"移除收件箱消息"`
-	Id     int64 `json:"id" v:"required#notice.message_id_required"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
 }
 
 type NoticeInboxDismissRes struct{}

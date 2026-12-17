@@ -121,6 +121,7 @@
   "member.notice_not_found": "Thông báo thành viên không tồn tại.",
   "member.notice_publish_forbidden": "Đăng, rút lại hoặc sửa thông báo thành viên đã đăng cần có quyền “Đăng thông báo thành viên”.",
   "member.notice_status_invalid": "Trạng thái thông báo không hợp lệ.",
+  "member.notice_publish_single_only": "Đăng sẽ thông báo cho người nhận, vì vậy mỗi lần chỉ đăng được một thông báo.",
   "member.notice_target_filter_invalid": "Loại đối tượng nhận thông báo không hợp lệ.",
   "member.notice_target_type_invalid": "Loại đối tượng nhận thông báo thành viên không hợp lệ.",
   "member.notice_target_type_required": "Vui lòng chọn loại đối tượng nhận thông báo.",

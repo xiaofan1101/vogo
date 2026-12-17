@@ -6,6 +6,9 @@ import { computed, reactive, ref, watch } from 'vue';
 
 import { getUserListApi } from '#/api/system/user';
 import DictTag from '#/components/dict-tag.vue';
+import TableExportScope from '#/components/table-export-scope.vue';
+import { useListQuery } from '#/composables/use-list-query';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'PostMembers' });
@@ -19,6 +22,7 @@ const open = defineModel<boolean>('open', { default: false });
 const PAGE_SIZE = 10;
 const loading = ref(false);
 const members = ref<UserApi.Item[]>([]);
+const exportSelection = useTableExportSelection(() => members.value.map((row) => row.id));
 const keyword = ref('');
 const pagination = reactive({ current: 1, pageSize: PAGE_SIZE, total: 0 });
 
@@ -32,25 +36,33 @@ const columns = computed(() => [
 // 岗位在账号上维护，这里只查看；调整岗位请到用户编辑。
 async function loadMembers() {
   if (!props.post) return;
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const data = await getUserListApi({
       filters: JSON.stringify({ postId: props.post.id }),
       page: pagination.current,
       pageSize: pagination.pageSize,
-      username: keyword.value.trim() || undefined,
+      username: applied.value.keyword || undefined,
     });
+    if (!isCurrent()) return;
     members.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadMembers();
-}
+const {
+  applied,
+  beginRequest,
+  search: handleSearch,
+} = useListQuery({
+  filters: () => ({ keyword: keyword.value.trim() }),
+  pagination,
+  load: loadMembers,
+  clearSelection: exportSelection.clearSelection,
+});
 
 function handleTableChange(page: { current?: number; pageSize?: number }) {
   pagination.current = page.current ?? 1;
@@ -58,12 +70,22 @@ function handleTableChange(page: { current?: number; pageSize?: number }) {
   loadMembers();
 }
 
-watch(open, (value) => {
-  if (!value) return;
-  keyword.value = '';
-  pagination.current = 1;
-  loadMembers();
-});
+watch(
+  [open, () => props.post?.id],
+  ([value]) => {
+    members.value = [];
+    pagination.total = 0;
+    if (!value) {
+      beginRequest();
+      exportSelection.clearSelection();
+      loading.value = false;
+      return;
+    }
+    keyword.value = '';
+    handleSearch();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -79,21 +101,24 @@ watch(open, (value) => {
       :placeholder="$t('system.texts.enterAUsername')"
       @search="handleSearch"
     />
-    <a-table
-      :columns="columns"
-      :data-source="members"
-      :loading="loading"
-      :pagination="pagination"
-      :scroll="{ x: 560 }"
-      row-key="id"
-      size="small"
-      @change="handleTableChange"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'status'">
-          <DictTag type="sys_common_status" :value="record.status" />
+    <TableExportScope :selection="exportSelection" v-slot="{ rowSelection }">
+      <a-table
+        :row-selection="rowSelection"
+        :columns="columns"
+        :data-source="members"
+        :loading="loading"
+        :pagination="pagination"
+        :scroll="{ x: 560 }"
+        row-key="id"
+        size="small"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <DictTag type="sys_common_status" :value="record.status" />
+          </template>
         </template>
-      </template>
-    </a-table>
+      </a-table>
+    </TableExportScope>
   </a-drawer>
 </template>

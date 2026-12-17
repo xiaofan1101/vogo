@@ -152,33 +152,72 @@ func (s *sCms) ArticleDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
+func (s *sCms) ArticleStatus(ctx context.Context, ids []int64, status int) error {
+	return setPublicationStatus(ctx, ids, status, consts.CmsArticleType)
+}
+
+// 文章和文档共表。先锁定同类型内容并复核所有创建人范围，再写入，重新上线保留首次发布时间。
+func setPublicationStatus(ctx context.Context, ids []int64, status int, kind string) error {
 	if err := validateCmsStatus(status, 0, consts.StatusEnabled, consts.StatusDisabled); err != nil {
 		return err
 	}
-	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := validateArticleRecordTx(ctx, tx, tenantId, id); err != nil {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	if status == 0 && len(ids) > 1 {
+		return inputerror.Invalid("common.status_invalid")
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		var records []struct {
+			Id          int64       `json:"id"`
+			Status      int         `json:"status"`
+			PublishedAt *gtime.Time `json:"published_at"`
+		}
+		query := dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenant, Type: kind})
+		if err := query.Clone().WhereIn("id", ids).Fields("id,status,published_at").OrderAsc("id").LockUpdate().Scan(&records); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
-		data := do.CmsArticle{Status: status, UpdatedBy: bizctx.UserID(ctx)}
-		if status == consts.StatusEnabled {
-			var current struct {
-				PublishedAt *gtime.Time `json:"published_at"`
+		if len(records) != len(ids) {
+			if kind == consts.CmsDocumentType {
+				return cmsDocumentParamError("content.document_not_found")
 			}
-			if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("published_at").
-				Where(do.CmsArticle{Id: id, TenantId: tenantId, Type: consts.CmsArticleType}).LockUpdate().
-				Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
+			return inputerror.Invalid("content.article_not_found")
+		}
+		var firstPublish, other []int64
+		for _, record := range records {
+			if err := checkArticleDataScopeTx(ctx, tx, record.Id); err != nil {
 				return err
 			}
-			if current.PublishedAt == nil {
-				data.PublishedAt = gtime.Now()
+			switch status {
+			case consts.StatusEnabled:
+				if record.Status != 0 && record.Status != consts.StatusDisabled {
+					return inputerror.Invalid("data.changed")
+				}
+				if record.PublishedAt == nil {
+					firstPublish = append(firstPublish, record.Id)
+					continue
+				}
+			case consts.StatusDisabled:
+				if record.Status != consts.StatusEnabled {
+					return inputerror.Invalid("data.changed")
+				}
 			}
+			other = append(other, record.Id)
 		}
-		_, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-			Where(do.CmsArticle{Id: id, TenantId: tenantId, Type: consts.CmsArticleType}).
-			Data(data).Update()
-		return err
+		// 首次发布的记录写入同一时间，其他记录不更新 published_at。每批最多两次更新。
+		update := func(group []int64, publishedAt *gtime.Time) error {
+			if len(group) == 0 {
+				return nil
+			}
+			result, err := query.Clone().WhereIn("id", group).Data(do.CmsArticle{Status: status, PublishedAt: publishedAt, UpdatedBy: bizctx.UserID(ctx)}).Update()
+			return pgmodel.RequireAffected(result, err, len(group), "data.changed")
+		}
+		if err := update(firstPublish, gtime.Now()); err != nil {
+			return err
+		}
+		return update(other, nil)
 	})
 }
 

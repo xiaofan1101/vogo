@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "Un destinatario dell'avviso non può superare 2048 caratteri.",
   "monitor.receivers_too_many": "Ogni regola di avviso può avere al massimo 20 destinatari.",
   "monitor.redis_unavailable": "Impossibile connettersi a Redis.",
-  "monitor.rule_id_required": "L'ID della regola è obbligatorio.",
   "monitor.rule_ids_required": "Selezionare le regole di avviso.",
   "monitor.rule_limit_reached": "Il tenant ha raggiunto il limite di {max} regole di avviso. Eliminare le regole non più utilizzate e riprovare.",
   "monitor.rule_name_required": "Inserire il nome della regola.",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "Le statistiche delle richieste lente non sono disponibili.",
   "monitor.test_email_timeout": "Timeout dell'invio dell'email di prova. Il risultato è sconosciuto.",
   "monitor.test_send_failed": "Impossibile inviare la notifica di prova. Verificare la configurazione del canale.",
-  "monitor.user_id_required": "L'ID utente è obbligatorio.",
   "monitor.window_minutes_invalid": "La finestra di valutazione deve essere compresa tra 1 e 1440 minuti."
 }

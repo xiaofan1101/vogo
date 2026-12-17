@@ -12,7 +12,9 @@
     "kickConfirm": "確定要強制登出使用者「{username}」嗎？",
     "loginTime": "登入時間",
     "title": "線上使用者",
-    "username": "使用者名稱"
+    "username": "使用者名稱",
+    "batchKick": "批次強制登出",
+    "batchKickConfirm": "確定強制登出已選會話所屬的 {count} 個帳號嗎？這些帳號在所有裝置上都會登出。"
   },
   "server": {
     "autoRefresh": "每 5 秒自動重新整理",

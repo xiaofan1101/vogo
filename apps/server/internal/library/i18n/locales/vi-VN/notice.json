@@ -3,7 +3,6 @@
   "notice.content_required": "Vui lòng nhập nội dung.",
   "notice.content_too_long": "Nội dung không được vượt quá 20000 ký tự.",
   "notice.delete_required": "Vui lòng chọn thông cáo cần xóa.",
-  "notice.id_required": "ID thông cáo không được để trống.",
   "notice.items_required": "Vui lòng chọn thông báo.",
   "notice.keyword_too_long": "Từ khóa tìm kiếm không được vượt quá 128 ký tự.",
   "notice.message_id_required": "ID tin nhắn không được để trống.",

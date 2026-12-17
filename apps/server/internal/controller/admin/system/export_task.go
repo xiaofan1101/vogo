@@ -58,7 +58,7 @@ func (c *cExportTask) Detail(ctx context.Context, req *v1.ExportTaskDetailReq) (
 }
 
 func (c *cExportTask) Cancel(ctx context.Context, req *v1.ExportTaskCancelReq) (*v1.ExportTaskCancelRes, error) {
-	return &v1.ExportTaskCancelRes{}, exporttask.ExportTask().BatchCancel(ctx, req.Ids)
+	return &v1.ExportTaskCancelRes{}, exporttask.ExportTask().BatchCancel(ctx, req.Ids, req.PendingOnly)
 }
 
 func (c *cExportTask) Retry(ctx context.Context, req *v1.ExportTaskRetryReq) (*v1.ExportTaskRetryRes, error) {

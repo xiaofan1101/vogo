@@ -58,9 +58,10 @@ type QueueRetryReq struct {
 type QueueRetryRes struct{}
 
 type QueueCancelReq struct {
-	g.Meta `path:"/cancel" method:"post" tags:"业务队列" summary:"取消业务队列项"`
-	Queue  string `json:"queue" v:"required|in:attachment_delete,export_task,monitor_alert_delivery#queue.name_required|queue.name_invalid"`
-	Id     int64  `json:"id" v:"required#queue.item_id_required"`
+	g.Meta      `path:"/cancel" method:"post" tags:"业务队列" summary:"取消业务队列项"`
+	Queue       string  `json:"queue" v:"required|in:attachment_delete,export_task,monitor_alert_delivery#queue.name_required|queue.name_invalid"`
+	Ids         []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
+	PendingOnly bool    `json:"pendingOnly" dc:"仅取消等待中的记录，多条时强制开启"`
 }
 
 type QueueCancelRes struct{}

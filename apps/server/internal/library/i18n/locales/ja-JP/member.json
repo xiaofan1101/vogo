@@ -121,6 +121,7 @@
   "member.notice_not_found": "会員通知が存在しません",
   "member.notice_publish_forbidden": "会員通知の公開、取り消し、または公開済み会員通知の変更には「会員通知の公開」権限が必要です",
   "member.notice_status_invalid": "通知のステータスが無効です",
+  "member.notice_publish_single_only": "公開すると受信者に通知されるため、一度に公開できるのは 1 件のみです",
   "member.notice_target_filter_invalid": "通知の対象の種類が無効です",
   "member.notice_target_type_invalid": "会員通知の対象の種類が無効です",
   "member.notice_target_type_required": "通知の対象の種類を選択してください",

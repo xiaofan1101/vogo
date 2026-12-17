@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "消息 ID 无效",
   "notification.notice_not_found": "公告不存在",
   "notification.notice_status_forbidden": "启用、停用或修改已启用的通知公告需要“启停通知公告”权限",
+  "notification.notice_enable_single_only": "启用会发布公告，每次只能启用一条",
   "notification.outcome_invalid": "模拟结果无效",
   "notification.outcome_required": "请选择模拟结果",
   "notification.password_too_long": "密码不能超过2000个字符",

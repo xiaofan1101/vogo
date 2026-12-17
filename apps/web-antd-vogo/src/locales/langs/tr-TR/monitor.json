@@ -12,7 +12,9 @@
     "kickConfirm": "“{username}” kullanıcısının oturumu zorla kapatılsın mı?",
     "loginTime": "Giriş zamanı",
     "title": "Çevrimiçi kullanıcılar",
-    "username": "Kullanıcı adı"
+    "username": "Kullanıcı adı",
+    "batchKick": "Seçilenlerin oturumunu kapat",
+    "batchKickConfirm": "Seçili oturumlara ait {count} hesabın oturumu zorla kapatılsın mı? Tüm cihazlarda oturumları kapanacak."
   },
   "server": {
     "autoRefresh": "5 saniyede bir otomatik yenile",

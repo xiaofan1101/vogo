@@ -1,5 +1,4 @@
 {
-  "queue.item_id_required": "队列项 ID 不能为空",
   "queue.name_invalid": "队列无效",
   "queue.name_required": "请选择队列",
   "queue.retry_required": "请选择要重试的队列项",

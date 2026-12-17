@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "Makale metni en fazla 200000 karakter olabilir.",
-  "content.article_id_required": "Makale kimliği gereklidir.",
   "content.article_identifier_too_long": "Makale tanımlayıcısı en fazla 220 karakter olabilir.",
   "content.article_not_found": "Makale mevcut değil.",
   "content.article_slug_taken": "Bu makale kısa adı zaten kullanılıyor.",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "Silinecek belge kategorilerini seçin.",
   "content.delete_documents_required": "Silinecek belgeleri seçin.",
   "content.document_content_too_long": "Belge metni en fazla 200000 karakter olabilir.",
-  "content.document_id_required": "Belge kimliği gereklidir.",
   "content.document_not_found": "Belge mevcut değil.",
   "content.document_publish_forbidden": "Belgeyi yayınlamak, yayından kaldırmak veya yayınlanmış bir belgeyi düzenlemek için “Belge yayınla” yetkisi gerekir.",
   "content.document_slug_required": "Belge tanımlayıcısı gereklidir.",

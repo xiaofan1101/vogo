@@ -3,7 +3,6 @@
   "notice.content_required": "내용을 입력하세요.",
   "notice.content_too_long": "내용은 20000자를 초과할 수 없습니다.",
   "notice.delete_required": "삭제할 공지사항을 선택하세요.",
-  "notice.id_required": "공지사항 ID는 필수입니다.",
   "notice.items_required": "알림을 선택하세요.",
   "notice.keyword_too_long": "검색 키워드는 128자를 초과할 수 없습니다.",
   "notice.message_id_required": "메시지 ID는 필수입니다.",

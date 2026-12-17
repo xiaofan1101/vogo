@@ -235,7 +235,7 @@ func init() {
 		// 踢出巡检自己的一个账号：先登录让它有在线会话再踢，不碰巡检登录用的管理员。自动填参在全量测试里会取到别的测试包
 		// 留下、已经删掉的用户。
 		"POST /admin/online/kick": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"userId": sysLoggedIn(c, "kick").id}
+			req.body = map[string]any{"userIds": []any{sysLoggedIn(c, "kick").id}}
 		},
 	})
 }

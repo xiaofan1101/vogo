@@ -1,5 +1,4 @@
 {
-  "queue.item_id_required": "ID item antrean wajib diisi.",
   "queue.name_invalid": "Antrean tidak valid.",
   "queue.name_required": "Pilih antrean.",
   "queue.retry_required": "Pilih item antrean yang akan dicoba ulang.",

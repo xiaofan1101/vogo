@@ -23,11 +23,15 @@ import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableExportScope from '#/components/table-export-scope.vue';
 import TableRowMore from '#/components/table-row-more.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
-import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
+import {
+  useTableBatchSelection,
+  useTableExportSelection,
+} from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
@@ -53,11 +57,16 @@ const loading = ref(false);
 const saving = ref(false);
 const open = ref(false);
 const previewOpen = ref(false);
+const recipientPage = ref(1);
+let recipientRequest = 0;
 const recipientsOpen = ref(false);
 const rows = ref<MemberApi.NoticeItem[]>([]);
 const groups = ref<MemberApi.GroupItem[]>([]);
 const members = ref<MemberApi.MemberItem[]>([]);
 const recipients = ref<MemberApi.NoticeRecipientItem[]>([]);
+const recipientSelection = useTableExportSelection(() =>
+  recipients.value.map((row) => row.memberId),
+);
 const recipientTotal = ref(0);
 const recipientNoticeId = ref('');
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
@@ -119,6 +128,8 @@ const columns = computed(() => [
 ]);
 const {
   clearSelection: clearBatchSelection,
+  handleBatchAction,
+  allSelected,
   handleBatchDelete,
   loadingAction: batchLoadingAction,
   rowSelection: batchRowSelection,
@@ -127,6 +138,20 @@ const {
   deleteRequest: deleteMemberNoticeApi,
   onSuccess: loadData,
 });
+const batchActions = computed(() =>
+  canPublish.value
+    ? [
+        {
+          key: 'withdraw',
+          label: $t('operations.common.batchWithdraw'),
+          danger: true,
+          disabled: !allSelected((row) => row.status === 1),
+          run: () => handleBatchAction((ids) => setMemberNoticeStatusApi(ids, 2)),
+        },
+      ]
+    : [],
+);
+
 const recipientColumns = computed(() => [
   {
     fixed: 'left' as const,
@@ -216,16 +241,16 @@ async function save() {
     });
     message.success($t('operations.common.operationSuccess'));
     open.value = false;
-    await loadData();
+    await refresh();
   } finally {
     saving.value = false;
   }
 }
 
 async function changeStatus(record: MemberApi.NoticeItem, status: number) {
-  await setMemberNoticeStatusApi(record.id, status);
+  await setMemberNoticeStatusApi([record.id], status);
   message.success($t('operations.common.operationSuccess'));
-  await loadData();
+  await refresh();
 }
 
 function remove(record: MemberApi.NoticeItem) {
@@ -247,19 +272,23 @@ function showPreview(record: MemberApi.NoticeItem) {
 }
 
 async function loadRecipients(page = 1) {
+  const seq = ++recipientRequest;
   const data = await getMemberNoticeRecipientsApi({
     noticeId: recipientNoticeId.value,
     page,
     pageSize: 20,
   });
+  if (seq !== recipientRequest) return false;
+  recipientPage.value = page;
   recipients.value = data.items;
   recipientTotal.value = data.total;
+  return true;
 }
 
 async function showRecipients(record: MemberApi.NoticeItem) {
+  recipientSelection.clearSelection();
   recipientNoticeId.value = record.id;
-  await loadRecipients();
-  recipientsOpen.value = true;
+  if (await loadRecipients()) recipientsOpen.value = true;
 }
 
 onMounted(async () => {
@@ -385,6 +414,8 @@ function moreActions(record: MemberApi.NoticeItem) {
         <TableBatchActions
           allow-delete
           delete-access-code="member:notice:delete"
+          :busy="loading"
+          :actions="batchActions"
           :loading-action="batchLoadingAction"
           :selected-count="batchSelectedRowKeys.length"
           @clear="clearBatchSelection"
@@ -499,26 +530,36 @@ function moreActions(record: MemberApi.NoticeItem) {
         :title="$t('operations.member.recipients')"
         :width="720"
       >
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="recipientColumns"
-          :data-source="recipients"
-          :pagination="{ pageSize: 20, total: recipientTotal }"
-          row-key="memberId"
-          @change="(page: any) => loadRecipients(page.current || 1)"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'memberInfo'">
-              <div class="truncate" :title="record.username">{{ record.username || '—' }}</div>
-              <div class="truncate font-mono text-xs text-gray-500">{{ record.memberId }}</div>
+        <TableExportScope :selection="recipientSelection" v-slot="{ rowSelection }">
+          <a-table
+            :row-selection="rowSelection"
+            :scroll="{ x: 'max-content' }"
+            :columns="recipientColumns"
+            :data-source="recipients"
+            :pagination="{
+              current: recipientPage,
+              pageSize: 20,
+              showSizeChanger: false,
+              total: recipientTotal,
+            }"
+            row-key="memberId"
+            @change="(page: any) => loadRecipients(page.current || 1)"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'memberInfo'">
+                <div class="truncate" :title="record.username">{{ record.username || '—' }}</div>
+                <div class="truncate font-mono text-xs text-gray-500">{{ record.memberId }}</div>
+              </template>
+              <template v-else-if="column.dataIndex === 'isRead'">
+                <a-tag :color="record.isRead ? 'green' : 'default'">
+                  {{
+                    record.isRead ? $t('operations.member.read') : $t('operations.member.unread')
+                  }}
+                </a-tag>
+              </template>
             </template>
-            <template v-else-if="column.dataIndex === 'isRead'">
-              <a-tag :color="record.isRead ? 'green' : 'default'">
-                {{ record.isRead ? $t('operations.member.read') : $t('operations.member.unread') }}
-              </a-tag>
-            </template>
-          </template>
-        </a-table>
+          </a-table>
+        </TableExportScope>
       </a-drawer>
     </div>
   </BusinessDataView>

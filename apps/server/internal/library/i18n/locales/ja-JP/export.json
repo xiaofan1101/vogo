@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "キャンセルできるのは、自分が作成した処理待ちまたは実行中のエクスポートタスクのみです",
+  "export.cancel_queued_only": "一括キャンセルできるのは、自分が作成した待機中のエクスポートタスクのみです",
   "export.cleanup_expired_failed": "テナント {tenant} の期限切れエクスポート {task} のクリーンアップに失敗しました：{error}",
   "export.cleanup_operations_failed": "テナント {tenant} の運用データのクリーンアップに失敗しました：{error}",
   "export.cleanup_orphan_failed": "テナント {tenant} の孤立したエクスポートファイル {attachment} のクリーンアップに失敗しました：{error}",

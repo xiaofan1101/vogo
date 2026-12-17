@@ -16,6 +16,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { labelText, labelValue } from '#/utils/list-text';
 
@@ -29,6 +30,7 @@ const overviewLoading = ref(false);
 const overview = ref<SubscriptionApi.Overview>();
 const ordersLoading = ref(false);
 const orders = ref<SubscriptionApi.Order[]>([]);
+const exportSelection = useTableExportSelection(() => orders.value.map((row) => row.id));
 const orderStatus = ref(0);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 
@@ -128,6 +130,7 @@ async function loadOverview() {
 }
 
 async function loadOrders() {
+  const isCurrent = beginRequest();
   ordersLoading.value = true;
   try {
     const result = await getSubscriptionOrderListApi({
@@ -135,22 +138,26 @@ async function loadOrders() {
       pageSize: pagination.pageSize,
       status: applied.value.orderStatus,
     });
+    if (!isCurrent()) return;
     orders.value = result.items;
     pagination.total = result.total;
   } finally {
-    ordersLoading.value = false;
+    if (isCurrent()) ordersLoading.value = false;
   }
 }
 
 async function reload() {
+  exportSelection.clearSelection();
   await Promise.all([loadOverview(), loadOrders()]);
 }
 
 const {
   applied,
+  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
+  clearSelection: exportSelection.clearSelection,
   filters: () => ({ orderStatus: orderStatus.value }),
   load: loadOrders,
   pagination,
@@ -214,6 +221,7 @@ onMounted(reload);
 
 <template>
   <BusinessDataView
+    :export-selection="exportSelection"
     v-access:code="'system:subscription:view'"
     :description="$t('system.subscription.description')"
     :title="$t('system.subscription.title')"
@@ -376,6 +384,7 @@ onMounted(reload);
       </a-form>
     </template>
     <a-table
+      :row-selection="exportSelection.rowSelection"
       :columns="orderColumns"
       :data-source="orders"
       :loading="ordersLoading"

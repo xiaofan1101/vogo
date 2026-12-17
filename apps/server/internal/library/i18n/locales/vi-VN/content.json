@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "Nội dung bài viết không được vượt quá 200000 ký tự.",
-  "content.article_id_required": "ID bài viết không được để trống.",
   "content.article_identifier_too_long": "Mã định danh bài viết không được vượt quá 220 ký tự.",
   "content.article_not_found": "Bài viết không tồn tại.",
   "content.article_slug_taken": "Bí danh bài viết đã được sử dụng.",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "Vui lòng chọn danh mục tài liệu cần xóa.",
   "content.delete_documents_required": "Vui lòng chọn tài liệu cần xóa.",
   "content.document_content_too_long": "Nội dung tài liệu không được vượt quá 200000 ký tự.",
-  "content.document_id_required": "ID tài liệu không được để trống.",
   "content.document_not_found": "Tài liệu không tồn tại.",
   "content.document_publish_forbidden": "Xuất bản, gỡ xuống hoặc sửa tài liệu đã xuất bản cần có quyền “Xuất bản tài liệu”.",
   "content.document_slug_required": "Mã định danh tài liệu không được để trống.",

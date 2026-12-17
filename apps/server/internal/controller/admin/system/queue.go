@@ -48,5 +48,5 @@ func (c *cQueue) Retry(ctx context.Context, req *v1.QueueRetryReq) (*v1.QueueRet
 }
 
 func (c *cQueue) Cancel(ctx context.Context, req *v1.QueueCancelReq) (*v1.QueueCancelRes, error) {
-	return &v1.QueueCancelRes{}, queueops.QueueOps().Cancel(ctx, req.Queue, req.Id)
+	return &v1.QueueCancelRes{}, queueops.QueueOps().Cancel(ctx, req.Queue, req.Ids, req.PendingOnly)
 }

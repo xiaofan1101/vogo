@@ -12,7 +12,9 @@
     "kickConfirm": "Forçar a saída do usuário “{username}”?",
     "loginTime": "Horário de login",
     "title": "Usuários online",
-    "username": "Nome de usuário"
+    "username": "Nome de usuário",
+    "batchKick": "Forçar saída dos selecionados",
+    "batchKickConfirm": "Forçar a saída das {count} contas das sessões selecionadas? Elas serão desconectadas em todos os dispositivos."
   },
   "server": {
     "autoRefresh": "Atualizar a cada 5 segundos",

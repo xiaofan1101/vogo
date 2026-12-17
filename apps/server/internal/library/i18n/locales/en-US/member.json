@@ -121,6 +121,7 @@
   "member.notice_not_found": "The member notice does not exist.",
   "member.notice_publish_forbidden": "Publishing, withdrawing, or editing a published member notice requires the Publish member notices permission.",
   "member.notice_status_invalid": "The notice status is invalid.",
+  "member.notice_publish_single_only": "Publishing notifies recipients, so only one notice can be published at a time.",
   "member.notice_target_filter_invalid": "The notice target type is invalid.",
   "member.notice_target_type_invalid": "The member notice target type is invalid.",
   "member.notice_target_type_required": "Choose a notice target type.",

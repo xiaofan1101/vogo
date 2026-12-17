@@ -87,5 +87,8 @@
   "staleGrants": "Einige frühere Autorisierungen verweisen auf APIs, die noch nicht registriert oder deren Registrierung aufgehoben wurde, und können derzeit nicht aufgerufen werden.",
   "jobTriggerHint": "Nach der Aktivierung müssen Sie die API weiterhin in der API-Verwaltung registrieren und den öffentlichen Bereich konfigurieren oder ein autorisiertes API-Token ausstellen.",
   "requestBody": "Beispiel für den Request-Body",
-  "requestIdHelp": "requestId dient der Idempotenz: Für dieselbe Anfragekennung einer Aufgabe wird nur eine Ausführung erstellt. params enthält die Aufgabenparameter."
+  "requestIdHelp": "requestId dient der Idempotenz: Für dieselbe Anfragekennung einer Aufgabe wird nur eine Ausführung erstellt. params enthält die Aufgabenparameter.",
+  "batchUnregister": "Auswahl deregistrieren",
+  "batchUnregisterConfirm": "Die {count} ausgewählten APIs deregistrieren? Zugehörige Aufrufe werden sofort abgelehnt.",
+  "batchDeleteTokensConfirm": "Die {count} ausgewählten Tokens löschen? Zugehörige Aufrufe werden sofort abgelehnt."
 }

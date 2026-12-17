@@ -56,7 +56,7 @@
   "job.alert_email_receiver_invalid": "El destinatario de la alerta por correo electrónico no es válido.",
   "job.alert_email_subject": "[Vogo] Alerta de ejecución de tarea: {status}",
   "job.alert_event_cancel_pending_only": "Solo se pueden cancelar las entregas de alertas pendientes de envío o en envío.",
-  "job.alert_event_id_required": "El ID del registro de entrega de la alerta es obligatorio.",
+  "job.alert_event_cancel_queued_only": "La cancelación por lotes solo se aplica a los envíos de alertas pendientes de enviar.",
   "job.alert_event_not_found_or_forbidden": "El registro de entrega de la alerta no existe o no tiene acceso a él.",
   "job.alert_event_retry_failed_only": "Solo se pueden reintentar las entregas de alertas fallidas.",
   "job.alert_event_status_changed": "El estado de la entrega de la alerta ha cambiado. Actualice la página e inténtelo de nuevo.",

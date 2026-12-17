@@ -69,7 +69,7 @@ type OpenAPISaveRes struct {
 }
 type OpenAPIDeleteReq struct {
 	g.Meta `path:"/apis/delete" method:"post" tags:"API 管理" summary:"注销接口并撤销公开地址"`
-	Id     int64 `json:"id" v:"required|min:1#openapi.id_required|openapi.id_invalid"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
 }
 type OpenAPIDeleteRes struct{}
 type OpenAPITokenListReq struct {
@@ -105,7 +105,7 @@ type OpenAPITokenRotateRes struct {
 }
 type OpenAPITokenDeleteReq struct {
 	g.Meta `path:"/tokens/delete" method:"post" tags:"API 管理" summary:"撤销并删除 API Token"`
-	Id     int64 `json:"id" v:"required|min:1#openapi.id_required|openapi.id_invalid"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
 }
 type OpenAPITokenDeleteRes struct{}
 type OpenAPIOptionsReq struct {

@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "Chỉ có thể hủy tác vụ xuất đang chờ xử lý hoặc đang chạy do chính bạn tạo.",
+  "export.cancel_queued_only": "Hủy hàng loạt chỉ áp dụng cho các tác vụ xuất của chính bạn đang chờ trong hàng đợi.",
   "export.cleanup_expired_failed": "Dọn dẹp bản xuất đã hết hạn {task} của tenant {tenant} thất bại: {error}",
   "export.cleanup_operations_failed": "Dọn dẹp dữ liệu vận hành của tenant {tenant} thất bại: {error}",
   "export.cleanup_orphan_failed": "Dọn dẹp tệp xuất mồ côi {attachment} của tenant {tenant} thất bại: {error}",

@@ -20,6 +20,7 @@ export async function getOnlineListApi() {
 }
 
 /** 强退用户 */
-export async function kickOnlineUserApi(userId: string) {
-  return requestClient.post('/admin/online/kick', { userId });
+/** 按账号踢出，账号的所有会话一并下线。 */
+export async function kickOnlineUserApi(userIds: string[]) {
+  return requestClient.post('/admin/online/kick', { userIds });
 }

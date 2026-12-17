@@ -121,6 +121,7 @@
   "member.notice_not_found": "Üye duyurusu mevcut değil.",
   "member.notice_publish_forbidden": "Yayınlanmış bir üye duyurusunu yayınlamak, geri çekmek veya düzenlemek için “Üye duyurusu yayınla” yetkisi gerekir.",
   "member.notice_status_invalid": "Duyuru durumu geçersiz.",
+  "member.notice_publish_single_only": "Yayımlamak alıcıları bilgilendirir; bu nedenle aynı anda yalnızca bir bildirim yayımlanabilir.",
   "member.notice_target_filter_invalid": "Duyuru hedef türü geçersiz.",
   "member.notice_target_type_invalid": "Üye duyurusu hedef türü geçersiz.",
   "member.notice_target_type_required": "Bir duyuru hedef türü seçin.",

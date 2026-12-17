@@ -23,6 +23,7 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import ProfilingPanel from '#/components/profiling/profiling-panel.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -54,6 +55,7 @@ const comparisonLoading = ref(false);
 const errorMessage = ref('');
 const comparisonError = ref('');
 const items = ref<AgentManagerApi.DiagnosticSample[]>([]);
+const exportSelection = useTableExportSelection(() => items.value.map((row) => row.id));
 const analysisSamples = ref<AgentManagerApi.DiagnosticSample[]>([]);
 const analysisTruncated = ref(false);
 const comparisonSamples = ref<Record<string, AgentManagerApi.DiagnosticAnalysisResult>>({});
@@ -359,6 +361,7 @@ async function loadOptions() {
 }
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   errorMessage.value = '';
   try {
@@ -372,6 +375,7 @@ async function loadData() {
       ? getAgentDiagnosticAnalysisApi(diagnosticQuery(applied.value.nodeId))
       : Promise.resolve({ items: [], total: 0, truncated: false });
     const [data, analysis] = await Promise.all([tableRequest, analysisRequest]);
+    if (!isCurrent()) return;
     items.value = data.items;
     analysisSamples.value = analysis.items;
     analysisTruncated.value = analysis.truncated;
@@ -380,9 +384,10 @@ async function loadData() {
       getAgentDiagnosticsApi({ ...listParams, exactTotal: true }, options),
     );
   } catch {
+    if (!isCurrent()) return;
     errorMessage.value = $t('agent-manager.common.loadFailed');
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -406,7 +411,8 @@ async function loadComparison() {
   }
 }
 
-const { applied, refresh, apply } = useListQuery({
+const { applied, refresh, apply, beginRequest } = useListQuery({
+  clearSelection: exportSelection.clearSelection,
   filters: () => filters,
   load: loadData,
   pagination,
@@ -451,6 +457,7 @@ onMounted(async () => {
 
 <template>
   <BusinessDataView
+    :export-selection="exportSelection"
     :description="$t('agent-manager.diagnostics.description')"
     :title="$t('agent-manager.diagnostics.title')"
   >
@@ -771,6 +778,7 @@ onMounted(async () => {
             {{ $t('agent-manager.diagnostics.samplesTitle') }}
           </h2>
           <a-table
+            :row-selection="exportSelection.rowSelection"
             :columns="columns"
             :data-source="items"
             :loading="loading"

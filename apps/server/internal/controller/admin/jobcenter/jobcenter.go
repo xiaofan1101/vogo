@@ -380,7 +380,7 @@ func (c *cJobCenter) AlertEventRetry(ctx context.Context, req *v1.AlertEventRetr
 }
 
 func (c *cJobCenter) AlertEventCancel(ctx context.Context, req *v1.AlertEventCancelReq) (*v1.AlertEventCancelRes, error) {
-	err := jobcenterService.JobCenter().AlertEventCancel(ctx, req.Id)
+	err := jobcenterService.JobCenter().AlertEventCancel(ctx, req.Ids, req.PendingOnly)
 	return &v1.AlertEventCancelRes{}, err
 }
 

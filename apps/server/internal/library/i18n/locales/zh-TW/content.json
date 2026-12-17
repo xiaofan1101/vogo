@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "文章正文不能超過200000個字元",
-  "content.article_id_required": "文章ID不能為空",
   "content.article_identifier_too_long": "文章識別碼不能超過220個字元",
   "content.article_not_found": "文章不存在",
   "content.article_slug_taken": "文章別名已被佔用",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "請選擇要刪除的文件分類",
   "content.delete_documents_required": "請選擇要刪除的文件",
   "content.document_content_too_long": "文件正文不能超過200000個字元",
-  "content.document_id_required": "文件ID不能為空",
   "content.document_not_found": "文件不存在",
   "content.document_publish_forbidden": "發布、下線或修改已發布的文件需要「發布文件」權限",
   "content.document_slug_required": "文件識別碼不能為空",

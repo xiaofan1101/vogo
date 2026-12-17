@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "An alert receiver cannot exceed 2048 characters.",
   "monitor.receivers_too_many": "Each alert rule can have at most 20 receivers.",
   "monitor.redis_unavailable": "Could not connect to Redis.",
-  "monitor.rule_id_required": "The rule ID is required.",
   "monitor.rule_ids_required": "Choose alert rules.",
   "monitor.rule_limit_reached": "Your tenant has reached the limit of {max} alert rules. Delete rules you no longer use and try again.",
   "monitor.rule_name_required": "Enter a rule name.",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "Slow request statistics are unavailable.",
   "monitor.test_email_timeout": "The test email timed out. Its result is unknown.",
   "monitor.test_send_failed": "The test notification could not be sent. Check the channel configuration.",
-  "monitor.user_id_required": "The user ID is required.",
   "monitor.window_minutes_invalid": "The window must be between 1 and 1440 minutes."
 }

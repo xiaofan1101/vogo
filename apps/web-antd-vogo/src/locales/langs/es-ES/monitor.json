@@ -12,7 +12,9 @@
     "kickConfirm": "¿Forzar el cierre de sesión del usuario «{username}»?",
     "loginTime": "Hora de inicio de sesión",
     "title": "Usuarios en línea",
-    "username": "Nombre de usuario"
+    "username": "Nombre de usuario",
+    "batchKick": "Forzar cierre de sesión de la selección",
+    "batchKickConfirm": "¿Forzar el cierre de sesión de las {count} cuentas de las sesiones seleccionadas? Se cerrará su sesión en todos los dispositivos."
   },
   "server": {
     "autoRefresh": "Actualizar cada 5 segundos",

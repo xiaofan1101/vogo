@@ -121,6 +121,7 @@
   "member.notice_not_found": "A notificação para membros não existe.",
   "member.notice_publish_forbidden": "Publicar, retirar ou editar uma notificação para membros já publicada requer a permissão “Publicar notificação para membros”.",
   "member.notice_status_invalid": "O status da notificação é inválido.",
+  "member.notice_publish_single_only": "Publicar notifica os destinatários, por isso só é possível publicar um aviso de cada vez.",
   "member.notice_target_filter_invalid": "O tipo de destinatário da notificação é inválido.",
   "member.notice_target_type_invalid": "O tipo de destinatário da notificação para membros é inválido.",
   "member.notice_target_type_required": "Selecione o tipo de destinatário da notificação.",

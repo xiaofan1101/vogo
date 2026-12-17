@@ -107,6 +107,39 @@ describe('aPI registrations', () => {
     jobId: '0',
   };
 
+  // 接口行的行键是编码，批量注销提交已注册记录的 ID；未注册的接口不能勾选。
+  it('unregisters the selected registered APIs by record ID after confirmation', async () => {
+    mocks.get.mockResolvedValue({
+      items: [
+        registration,
+        { ...registration, id: '0', code: 'openapi:job:trigger', registered: false, status: 0 },
+      ],
+    });
+    const { errors, host } = await mountPage('/api-management/apis');
+    const boxes = host.querySelectorAll<HTMLInputElement>('.ant-table-tbody .ant-checkbox-input');
+    expect(boxes[1]!.disabled).toBe(true);
+    host.querySelector<HTMLInputElement>('.ant-table-thead .ant-checkbox-input')!.click();
+    await flush();
+    const unregister = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === labels.batchUnregister,
+    )!;
+    expect(unregister.disabled).toBe(false);
+    unregister.click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('.ant-popover .ant-btn-primary')).toBeTruthy(),
+    );
+    expect(mocks.post).not.toHaveBeenCalled();
+    document.querySelector<HTMLButtonElement>('.ant-popover .ant-btn-primary')!.click();
+    await vi.waitFor(() =>
+      expect(mocks.post).toHaveBeenCalledExactlyOnceWith('/admin/open-api/apis/delete', {
+        ids: [registration.id],
+      }),
+    );
+    await flush();
+    expect(mocks.get).toHaveBeenCalledTimes(2);
+    expect(errors).toEqual([]);
+  });
+
   // 接口分类和接口名称由服务端按界面语言翻译或选好，页面原样显示。
   it('shows the service and name the server chose and loads only the registry', async () => {
     mocks.get.mockResolvedValue({

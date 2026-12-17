@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "Un destinataire de l'alerte ne peut pas dépasser 2048 caractères.",
   "monitor.receivers_too_many": "Chaque règle d'alerte peut avoir au plus 20 destinataires.",
   "monitor.redis_unavailable": "Impossible de se connecter à Redis.",
-  "monitor.rule_id_required": "L'ID de la règle est obligatoire.",
   "monitor.rule_ids_required": "Choisissez des règles d'alerte.",
   "monitor.rule_limit_reached": "Votre locataire a atteint la limite de {max} règles d'alerte. Supprimez les règles que vous n'utilisez plus et réessayez.",
   "monitor.rule_name_required": "Saisissez un nom de règle.",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "Les statistiques des requêtes lentes ne sont pas disponibles.",
   "monitor.test_email_timeout": "Le délai d'envoi de l'e-mail de test a expiré. Son résultat est inconnu.",
   "monitor.test_send_failed": "La notification de test n'a pas pu être envoyée. Vérifiez la configuration du canal.",
-  "monitor.user_id_required": "L'ID de l'utilisateur est obligatoire.",
   "monitor.window_minutes_invalid": "La fenêtre doit être comprise entre 1 et 1440 minutes."
 }

@@ -87,5 +87,8 @@
   "staleGrants": "Sebagian otorisasi lama merujuk ke API yang belum didaftarkan atau sudah dibatalkan pendaftarannya, sehingga saat ini tidak dapat dipanggil.",
   "jobTriggerHint": "Setelah diaktifkan, Anda tetap perlu mendaftarkan API di Manajemen API dan mengonfigurasi cakupan publik atau menerbitkan token API yang diotorisasi.",
   "requestBody": "Contoh body permintaan",
-  "requestIdHelp": "requestId digunakan untuk kontrol idempotensi: pengenal permintaan yang sama untuk tugas yang sama hanya membuat satu eksekusi; params adalah parameter tugas."
+  "requestIdHelp": "requestId digunakan untuk kontrol idempotensi: pengenal permintaan yang sama untuk tugas yang sama hanya membuat satu eksekusi; params adalah parameter tugas.",
+  "batchUnregister": "Batalkan pendaftaran terpilih",
+  "batchUnregisterConfirm": "Batalkan pendaftaran {count} API terpilih? Panggilan terkait akan langsung ditolak.",
+  "batchDeleteTokensConfirm": "Hapus {count} token terpilih? Panggilan terkait akan langsung ditolak."
 }

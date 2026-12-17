@@ -397,6 +397,9 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 					return inputerror.Invalid("dept.has_source_links")
 				}
 			}
+		}
+		// 按删除前的树验证整批。子部门 ID 较小时，先删除子部门会让父部门错误地通过空部门检查。
+		for _, id := range ids {
 			batchID := snowflake.GenID()
 			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantID, "admin_dept", id, actor, batchID); err != nil {
 				return err

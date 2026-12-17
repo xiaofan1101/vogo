@@ -313,15 +313,20 @@ func (s *Service) retryOne(ctx context.Context, queue string, id, sessionVersion
 	}
 }
 
-func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
+func (s *Service) Cancel(ctx context.Context, queue string, ids []int64, pendingOnly bool) error {
 	switch queue {
 	case QueueExport:
-		return exporttask.ExportTask().BatchCancel(ctx, []int64{id})
+		return exporttask.ExportTask().BatchCancel(ctx, ids, pendingOnly)
 	case QueueAttachment:
-		return s.cancelAttachmentQueueItem(ctx, id)
+		return tenancy.Service().Batch(ctx, ids, s.cancelAttachmentQueueItem)
 	case QueueMonitorDelivery:
-		return s.updateCoreStatus(ctx, queue, id, cancellableQueueStatuses(queue), do.MonitorAlertDelivery{Status: "cancelled",
-			Error: queueDeliveryCancelledKey, TextParams: i18n.ParamsJSON(nil)})
+		statuses := []string{"queued"}
+		if len(ids) == 1 && !pendingOnly {
+			statuses = cancellableQueueStatuses(queue)
+		}
+		return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error {
+			return s.updateCoreStatus(ctx, queue, id, statuses, do.MonitorAlertDelivery{Status: "cancelled", Error: queueDeliveryCancelledKey, TextParams: i18n.ParamsJSON(nil)})
+		})
 	default:
 		return inputError("queue_ops.queue_unsupported")
 	}
@@ -352,10 +357,10 @@ func (s *Service) cancelAttachmentQueueItem(ctx context.Context, id int64) error
 		if cancelErr != nil {
 			return cancelErr
 		}
-		_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID}).
+		result, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID, Status: "pending"}).
 			Data(do.SysAttachmentDeleteQueue{Status: systemattachment.AttachmentQueueStatusDone, PurgeRequested: false,
 				Error: queueAttachmentWithdrawnKey, TextParams: i18n.ParamsJSON(nil), ProcessedAt: gtime.Now()}).Update()
-		return err
+		return pgmodel.RequireOne(result, err)
 	})
 }
 

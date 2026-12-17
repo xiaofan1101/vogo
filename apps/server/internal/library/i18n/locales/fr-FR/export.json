@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "Vous ne pouvez annuler que les tâches d'exportation en attente ou en cours que vous avez créées.",
+  "export.cancel_queued_only": "L'annulation groupée ne concerne que vos propres tâches d'exportation en file d'attente.",
   "export.cleanup_expired_failed": "Impossible de nettoyer l'exportation expirée {task} du locataire {tenant} : {error}",
   "export.cleanup_operations_failed": "Impossible de nettoyer les données d'exploitation du locataire {tenant} : {error}",
   "export.cleanup_orphan_failed": "Impossible de nettoyer le fichier d'exportation orphelin {attachment} du locataire {tenant} : {error}",

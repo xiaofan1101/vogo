@@ -3,7 +3,6 @@
   "notice.content_required": "内容は必須です",
   "notice.content_too_long": "内容は 20000 文字以内で入力してください",
   "notice.delete_required": "削除するお知らせを選択してください",
-  "notice.id_required": "お知らせ ID は必須です",
   "notice.items_required": "通知を選択してください",
   "notice.keyword_too_long": "検索キーワードは 128 文字以内で入力してください",
   "notice.message_id_required": "メッセージ ID は必須です",

@@ -121,6 +121,7 @@
   "member.notice_not_found": "会员通知不存在",
   "member.notice_publish_forbidden": "发布、撤回或修改已发布的会员通知需要“发布会员通知”权限",
   "member.notice_status_invalid": "通知状态无效",
+  "member.notice_publish_single_only": "发布后会通知收件人，每次只能发布一条",
   "member.notice_target_filter_invalid": "通知目标类型无效",
   "member.notice_target_type_invalid": "会员通知目标类型无效",
   "member.notice_target_type_required": "请选择通知目标类型",

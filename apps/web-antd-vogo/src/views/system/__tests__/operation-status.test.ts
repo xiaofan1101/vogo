@@ -35,6 +35,9 @@ describe('operation status actions', () => {
     expect(
       queueItemActions('export_task', 'succeeded', { canCancel: true, canRetry: true }),
     ).toEqual({ cancel: false, retry: false });
+    expect(
+      queueItemActions('attachment_delete', 'processing', { canCancel: true, canRetry: false }),
+    ).toEqual({ cancel: false, retry: false });
     expect(queueItemActions('unknown', 'failed', { canCancel: true, canRetry: true })).toEqual({
       cancel: false,
       retry: false,

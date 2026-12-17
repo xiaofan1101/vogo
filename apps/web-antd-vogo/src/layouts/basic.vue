@@ -98,7 +98,7 @@ async function markRead(id: number | string) {
 }
 
 async function remove(id: number | string) {
-  await dismissInboxItemApi(String(id));
+  await dismissInboxItemApi([String(id)]);
   await loadInbox();
 }
 

@@ -31997,7 +31997,7 @@
       "operation": "CmsArticleStatus",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "cms:article"
     },
     "POST /admin/cms/doc/category/delete": {
@@ -32066,7 +32066,7 @@
       "operation": "CmsDocumentStatus",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "cms:doc"
     },
     "POST /admin/config-center/apps/delete": {
@@ -32583,7 +32583,7 @@
       "operation": "AlertEventCancel",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "job-center:alert-event"
     },
     "POST /admin/job-center/alert-events/retry": {
@@ -32923,7 +32923,7 @@
       "operation": "TenantMemberNoticeStatus",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "member:notice"
     },
     "POST /admin/member/points/adjust": {
@@ -33072,7 +33072,7 @@
       "operation": "AlertRuleSilence",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "monitor:alert-rule"
     },
     "POST /admin/monitor/alert-rules/status": {
@@ -33126,7 +33126,7 @@
       "operation": "NoticeInboxDismiss",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "system:notice"
     },
     "POST /admin/notice/inbox/read": {
@@ -33160,7 +33160,7 @@
       "operation": "NoticeStatus",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "system:notice"
     },
     "POST /admin/platform/agent-manager/environments/delete": {

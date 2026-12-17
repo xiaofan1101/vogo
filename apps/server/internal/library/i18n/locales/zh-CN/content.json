@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "文章正文不能超过200000个字符",
-  "content.article_id_required": "文章ID不能为空",
   "content.article_identifier_too_long": "文章标识不能超过220个字符",
   "content.article_not_found": "文章不存在",
   "content.article_slug_taken": "文章别名已被占用",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "请选择要删除的文档分类",
   "content.delete_documents_required": "请选择要删除的文档",
   "content.document_content_too_long": "文档正文不能超过200000个字符",
-  "content.document_id_required": "文档ID不能为空",
   "content.document_not_found": "文档不存在",
   "content.document_publish_forbidden": "发布、下线或修改已发布的文档需要“发布文档”权限",
   "content.document_slug_required": "文档标识不能为空",

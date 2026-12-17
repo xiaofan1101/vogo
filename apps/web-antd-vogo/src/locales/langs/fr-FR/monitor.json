@@ -12,7 +12,9 @@
     "kickConfirm": "Voulez-vous vraiment forcer la déconnexion de l'utilisateur « {username} » ?",
     "loginTime": "Heure de connexion",
     "title": "Utilisateurs en ligne",
-    "username": "Nom d'utilisateur"
+    "username": "Nom d'utilisateur",
+    "batchKick": "Forcer la déconnexion de la sélection",
+    "batchKickConfirm": "Forcer la déconnexion des {count} comptes des sessions sélectionnées ? Ils seront déconnectés sur tous les appareils."
   },
   "server": {
     "autoRefresh": "Actualisation automatique toutes les 5 secondes",

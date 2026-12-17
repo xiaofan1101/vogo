@@ -12,7 +12,9 @@
     "kickConfirm": "Yakin ingin memaksa pengguna “{username}” keluar?",
     "loginTime": "Waktu masuk",
     "title": "Pengguna online",
-    "username": "Nama pengguna"
+    "username": "Nama pengguna",
+    "batchKick": "Paksa keluar yang dipilih",
+    "batchKickConfirm": "Paksa keluar {count} akun dari sesi yang dipilih? Akun akan keluar di semua perangkat."
   },
   "server": {
     "autoRefresh": "Muat ulang otomatis setiap 5 detik",

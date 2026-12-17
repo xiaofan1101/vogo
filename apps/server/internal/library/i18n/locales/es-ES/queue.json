@@ -1,5 +1,4 @@
 {
-  "queue.item_id_required": "El ID del elemento de la cola es obligatorio.",
   "queue.name_invalid": "La cola no es válida.",
   "queue.name_required": "Seleccione una cola.",
   "queue.retry_required": "Seleccione los elementos de la cola que desea reintentar.",

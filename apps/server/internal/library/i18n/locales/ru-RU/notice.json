@@ -3,7 +3,6 @@
   "notice.content_required": "Введите содержимое.",
   "notice.content_too_long": "Содержимое не может быть длиннее 20000 символов.",
   "notice.delete_required": "Выберите объявления для удаления.",
-  "notice.id_required": "Укажите ID объявления.",
   "notice.items_required": "Выберите уведомления.",
   "notice.keyword_too_long": "Ключевое слово поиска не может быть длиннее 128 символов.",
   "notice.message_id_required": "Укажите ID сообщения.",

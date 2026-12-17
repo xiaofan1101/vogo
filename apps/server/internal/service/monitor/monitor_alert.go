@@ -330,23 +330,34 @@ func (s *sMonitor) AlertRuleStatus(ctx context.Context, ids []int64, status int)
 	})
 }
 
-func (s *sMonitor) AlertRuleSilence(ctx context.Context, id int64, until string) error {
+func (s *sMonitor) AlertRuleSilence(ctx context.Context, ids []int64, until string) error {
 	silencedUntil, err := parseMonitorAlertTime(until)
 	if err != nil {
 		return err
 	}
-	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		result, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).
-			Data(do.MonitorAlertRule{SilencedUntil: silencedUntil, UpdatedBy: bizctx.UserID(ctx)}).Update()
+	ids, err = batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		rules := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: tenant}).WhereIn("id", ids)
+		found, err := rules.Clone().Fields("id").OrderAsc("id").LockUpdate().Array()
 		if err != nil {
 			return err
 		}
-		affected, _ := result.RowsAffected()
-		if affected == 0 {
+		if len(found) != len(ids) {
 			return monitorAlertInputError("monitor.rule_not_found")
 		}
-		return nil
+		// do 的时间指针为 nil 时 ORM 会忽略该列。取消静默必须显式清空已有截止时间。
+		if silencedUntil == nil {
+			columns := dao.MonitorAlertRule.Columns()
+			rules = rules.Data(columns.SilencedUntil, gdb.Raw("NULL"), columns.UpdatedBy, bizctx.UserID(ctx))
+		} else {
+			rules = rules.Data(do.MonitorAlertRule{SilencedUntil: silencedUntil, UpdatedBy: bizctx.UserID(ctx)})
+		}
+		result, err := rules.Update()
+		return pgmodel.RequireAffected(result, err, len(ids), "monitor.rule_not_found")
 	})
 }
 

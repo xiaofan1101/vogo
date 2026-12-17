@@ -12,7 +12,9 @@
     "kickConfirm": "Force user “{username}” to sign out?",
     "loginTime": "Login Time",
     "title": "Online Users",
-    "username": "Username"
+    "username": "Username",
+    "batchKick": "Force Sign-out Selected",
+    "batchKickConfirm": "Force the {count} accounts behind the selected sessions to sign out? They will be signed out on every device."
   },
   "server": {
     "autoRefresh": "Refresh every 5 seconds",

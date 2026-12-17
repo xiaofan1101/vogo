@@ -154,7 +154,14 @@ func TestManagedAPITokenRegistrationRevocationAndIsolationPostgres(t *testing.T)
 		if len(items) != 1 {
 			return errors.New("token listing crossed tenant boundary")
 		}
-		if err := OpenAPIManagement().DeleteToken(ctx, f.token); err != nil {
+		// 混入已不存在的 ID 时整批拒绝，Token 和它的定位记录都保留。
+		if err := OpenAPIManagement().DeleteToken(ctx, []int64{f.token, snowflake.GenID()}); err == nil {
+			return errors.New("batch token delete accepted a missing token")
+		}
+		if kept, err := ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{TenantId: f.tenant, RecordId: f.token, Kind: "token"}).Count(); err != nil || kept != 1 {
+			return fmt.Errorf("rejected batch removed the token locator: count=%d err=%v", kept, err)
+		}
+		if err := OpenAPIManagement().DeleteToken(ctx, []int64{f.token}); err != nil {
 			return err
 		}
 		count, err := ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{TenantId: f.tenant, RecordId: f.token, Kind: "token"}).Count()
@@ -211,7 +218,7 @@ func TestManagedAPIPublicScopeAndSuspensionPostgres(t *testing.T) {
 		if _, err := RefreshManagedOpenAPIAccessTx(ctx, tx, access, OpenAPIConfigRead); err == nil {
 			return errors.New("public call survived registration suspension")
 		}
-		if err := OpenAPIManagement().DeleteAPI(ctx, f.registration); err != nil {
+		if err := OpenAPIManagement().DeleteAPI(ctx, []int64{f.registration}); err != nil {
 			return err
 		}
 		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, "", key); err == nil {

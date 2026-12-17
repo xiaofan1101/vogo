@@ -87,5 +87,8 @@
   "staleGrants": "Một số quyền đã cấp trước đây trỏ tới API chưa đăng ký hoặc đã hủy đăng ký, hiện không thể gọi.",
   "jobTriggerHint": "Sau khi bật, vẫn cần đăng ký API trong Quản lý API, đồng thời cấu hình phạm vi công khai hoặc cấp token API đã được cấp quyền.",
   "requestBody": "Ví dụ nội dung yêu cầu",
-  "requestIdHelp": "requestId dùng để kiểm soát tính lũy đẳng: cùng một mã yêu cầu của cùng một tác vụ chỉ tạo một lần thực thi; params là tham số của tác vụ."
+  "requestIdHelp": "requestId dùng để kiểm soát tính lũy đẳng: cùng một mã yêu cầu của cùng một tác vụ chỉ tạo một lần thực thi; params là tham số của tác vụ.",
+  "batchUnregister": "Hủy đăng ký mục đã chọn",
+  "batchUnregisterConfirm": "Hủy đăng ký {count} API đã chọn? Các lệnh gọi liên quan sẽ bị từ chối ngay.",
+  "batchDeleteTokensConfirm": "Xóa {count} token đã chọn? Các lệnh gọi liên quan sẽ bị từ chối ngay."
 }

@@ -121,6 +121,7 @@
   "member.notice_not_found": "إشعار الأعضاء غير موجود",
   "member.notice_publish_forbidden": "يتطلب نشر إشعار الأعضاء أو سحبه أو تعديله بعد النشر صلاحية «نشر إشعار الأعضاء»",
   "member.notice_status_invalid": "حالة الإشعار غير صالحة",
+  "member.notice_publish_single_only": "يؤدي النشر إلى إشعار المستلمين، لذا يمكن نشر إشعار واحد فقط في كل مرة.",
   "member.notice_target_filter_invalid": "نوع هدف الإشعار غير صالح",
   "member.notice_target_type_invalid": "نوع هدف إشعار الأعضاء غير صالح",
   "member.notice_target_type_required": "يرجى اختيار نوع هدف الإشعار",

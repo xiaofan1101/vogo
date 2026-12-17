@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "The article body cannot exceed 200000 characters.",
-  "content.article_id_required": "The article ID is required.",
   "content.article_identifier_too_long": "The article identifier cannot exceed 220 characters.",
   "content.article_not_found": "The article does not exist.",
   "content.article_slug_taken": "The article slug is already in use.",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "Choose the document categories to delete.",
   "content.delete_documents_required": "Choose the documents to delete.",
   "content.document_content_too_long": "The document body cannot exceed 200000 characters.",
-  "content.document_id_required": "The document ID is required.",
   "content.document_not_found": "The document does not exist.",
   "content.document_publish_forbidden": "Publishing, unpublishing, or editing a published document requires the Publish documents permission.",
   "content.document_slug_required": "The document identifier is required.",

@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "The message ID is invalid.",
   "notification.notice_not_found": "The notice does not exist.",
   "notification.notice_status_forbidden": "You need the \"Enable or disable notices\" permission to enable, disable, or edit an active notice.",
+  "notification.notice_enable_single_only": "Enabling publishes the announcement, so only one can be enabled at a time.",
   "notification.outcome_invalid": "The simulated outcome is invalid.",
   "notification.outcome_required": "Choose a simulated outcome.",
   "notification.password_too_long": "The password cannot exceed 2000 characters.",

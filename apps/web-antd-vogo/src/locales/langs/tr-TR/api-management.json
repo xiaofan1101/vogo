@@ -87,5 +87,8 @@
   "staleGrants": "Bazı geçmiş yetkilendirmelerin karşılık geldiği API'ler henüz kaydedilmemiş veya kaydı silinmiş; şu anda çağrılamaz.",
   "jobTriggerHint": "Etkinleştirdikten sonra API yönetimi'nde uç noktayı kaydetmeniz ve herkese açık kapsamı yapılandırmanız ya da yetkili bir API belirteci vermeniz gerekir.",
   "requestBody": "İstek gövdesi örneği",
-  "requestIdHelp": "requestId eş güçlülük denetimi içindir; aynı görevin aynı istek kimliği yalnızca bir yürütme oluşturur. params görev parametreleridir."
+  "requestIdHelp": "requestId eş güçlülük denetimi içindir; aynı görevin aynı istek kimliği yalnızca bir yürütme oluşturur. params görev parametreleridir.",
+  "batchUnregister": "Seçilenlerin kaydını kaldır",
+  "batchUnregisterConfirm": "Seçilen {count} API'nin kaydı kaldırılsın mı? İlgili çağrılar hemen reddedilecek.",
+  "batchDeleteTokensConfirm": "Seçilen {count} token silinsin mi? İlgili çağrılar hemen reddedilecek."
 }

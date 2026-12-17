@@ -121,6 +121,7 @@
   "member.notice_not_found": "El aviso para miembros no existe.",
   "member.notice_publish_forbidden": "Para publicar, retirar o modificar un aviso para miembros ya publicado se necesita el permiso «Publicar aviso para miembros».",
   "member.notice_status_invalid": "El estado del aviso no es válido.",
+  "member.notice_publish_single_only": "Publicar notifica a los destinatarios, por lo que solo se puede publicar un aviso a la vez.",
   "member.notice_target_filter_invalid": "El tipo de destinatario del aviso no es válido.",
   "member.notice_target_type_invalid": "El tipo de destinatario del aviso para miembros no es válido.",
   "member.notice_target_type_required": "Seleccione un tipo de destinatario del aviso.",

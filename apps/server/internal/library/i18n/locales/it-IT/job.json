@@ -56,7 +56,7 @@
   "job.alert_email_receiver_invalid": "Il destinatario dell'avviso via email non è valido.",
   "job.alert_email_subject": "[Vogo] Avviso di esecuzione attività: {status}",
   "job.alert_event_cancel_pending_only": "È possibile annullare solo le consegne di avvisi in attesa di invio o in fase di invio.",
-  "job.alert_event_id_required": "L'ID del record di consegna dell'avviso è obbligatorio.",
+  "job.alert_event_cancel_queued_only": "L'annullamento in blocco si applica solo agli invii di avvisi in attesa di invio.",
   "job.alert_event_not_found_or_forbidden": "Il record di consegna dell'avviso non esiste o non si dispone dell'autorizzazione per accedervi.",
   "job.alert_event_retry_failed_only": "È possibile riprovare solo le consegne di avvisi non riuscite.",
   "job.alert_event_status_changed": "Lo stato della consegna dell'avviso è cambiato. Aggiornare la pagina e riprovare.",

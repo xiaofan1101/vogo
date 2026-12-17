@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "告警接收人不能超過2048個字元",
   "monitor.receivers_too_many": "每條告警規則最多20個接收人",
   "monitor.redis_unavailable": "Redis 連線失敗",
-  "monitor.rule_id_required": "規則 ID 不能為空",
   "monitor.rule_ids_required": "請選擇告警規則",
   "monitor.rule_limit_reached": "租戶告警規則已達上限 {max} 條，請刪除不再使用的規則後再試",
   "monitor.rule_name_required": "規則名稱不能為空",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "慢請求統計不可用",
   "monitor.test_email_timeout": "測試郵件發送逾時，結果未知",
   "monitor.test_send_failed": "測試通知發送失敗，請檢查管道設定",
-  "monitor.user_id_required": "使用者ID不能為空",
   "monitor.window_minutes_invalid": "統計視窗必須在 1 到 1440 分鐘之間"
 }

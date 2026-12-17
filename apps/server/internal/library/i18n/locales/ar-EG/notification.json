@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "معرّف الرسالة غير صالح",
   "notification.notice_not_found": "الإعلان غير موجود",
   "notification.notice_status_forbidden": "يتطلب تفعيل الإعلانات أو تعطيلها أو تعديل الإعلانات المفعّلة صلاحية «تفعيل الإعلانات أو تعطيلها»",
+  "notification.notice_enable_single_only": "يؤدي التفعيل إلى نشر الإعلان، لذا يمكن تفعيل إعلان واحد فقط في كل مرة.",
   "notification.outcome_invalid": "النتيجة المحاكاة غير صالحة",
   "notification.outcome_required": "يرجى اختيار النتيجة المحاكاة",
   "notification.password_too_long": "لا يمكن أن تتجاوز كلمة المرور 2000 حرف",

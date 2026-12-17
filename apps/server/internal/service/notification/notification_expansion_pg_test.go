@@ -116,7 +116,7 @@ func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
 				}
 			}
 		}
-		if err := Notice().SetStatus(ctx, in.Id, 2); err != nil {
+		if err := Notice().SetStatus(ctx, []int64{in.Id}, 2); err != nil {
 			return err
 		}
 		n, err = q.Clone().Where("status", "cancelled").Count()

@@ -417,8 +417,8 @@ export function deleteMemberNoticeApi(ids: string[]) {
   return requestClient.post('/admin/member/notice/delete', { ids });
 }
 
-export function setMemberNoticeStatusApi(id: string, status: number) {
-  return requestClient.post('/admin/member/notice/status', { id, status });
+export function setMemberNoticeStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/member/notice/status', { ids, status });
 }
 
 export function getMemberNoticeRecipientsApi(params: Record<string, any>) {

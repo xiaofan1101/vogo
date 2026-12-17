@@ -121,6 +121,7 @@
   "member.notice_not_found": "La comunicazione ai membri non esiste.",
   "member.notice_publish_forbidden": "Per pubblicare, ritirare o modificare una comunicazione ai membri già pubblicata è necessaria l'autorizzazione «Pubblica comunicazione ai membri».",
   "member.notice_status_invalid": "Lo stato della comunicazione non è valido.",
+  "member.notice_publish_single_only": "La pubblicazione avvisa i destinatari, quindi si può pubblicare un solo avviso alla volta.",
   "member.notice_target_filter_invalid": "Il tipo di destinatari della comunicazione non è valido.",
   "member.notice_target_type_invalid": "Il tipo di destinatari della comunicazione ai membri non è valido.",
   "member.notice_target_type_required": "Selezionare il tipo di destinatari della comunicazione.",

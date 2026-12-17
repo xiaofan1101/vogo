@@ -121,6 +121,7 @@
   "member.notice_not_found": "ไม่พบการแจ้งเตือนสมาชิก",
   "member.notice_publish_forbidden": "การเผยแพร่ ถอน หรือแก้ไขการแจ้งเตือนสมาชิกที่เผยแพร่แล้วต้องมีสิทธิ์ “เผยแพร่การแจ้งเตือนสมาชิก”",
   "member.notice_status_invalid": "สถานะการแจ้งเตือนไม่ถูกต้อง",
+  "member.notice_publish_single_only": "การเผยแพร่จะแจ้งผู้รับ จึงเผยแพร่ได้ครั้งละหนึ่งรายการเท่านั้น",
   "member.notice_target_filter_invalid": "ประเภทเป้าหมายการแจ้งเตือนไม่ถูกต้อง",
   "member.notice_target_type_invalid": "ประเภทเป้าหมายการแจ้งเตือนสมาชิกไม่ถูกต้อง",
   "member.notice_target_type_required": "กรุณาเลือกประเภทเป้าหมายการแจ้งเตือน",

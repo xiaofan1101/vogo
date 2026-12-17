@@ -62,6 +62,6 @@ func (c *cCms) DocumentDelete(ctx context.Context, req *v1.CmsDocumentDeleteReq)
 }
 
 func (c *cCms) DocumentStatus(ctx context.Context, req *v1.CmsDocumentStatusReq) (*v1.CmsDocumentStatusRes, error) {
-	err := contentservice.Cms().DocumentStatus(ctx, req.Id, req.Status)
+	err := contentservice.Cms().DocumentStatus(ctx, req.Ids, req.Status)
 	return &v1.CmsDocumentStatusRes{}, err
 }

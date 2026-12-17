@@ -5,6 +5,9 @@ import { computed, reactive, ref, watch } from 'vue';
 
 import { getConfigChangesApi } from '#/api/system/config';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
+import TableExportScope from '#/components/table-export-scope.vue';
+import { useListQuery } from '#/composables/use-list-query';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -13,11 +16,13 @@ import { configChangeValue } from './config-change-value';
 defineOptions({ name: 'ConfigChanges' });
 
 const props = defineProps<{ settings: ConfigApi.Setting[] }>();
+
 const open = defineModel<boolean>('open', { default: false });
 
 const PAGE_SIZE = 20;
 const loading = ref(false);
 const rows = ref<ConfigApi.Change[]>([]);
+const exportSelection = useTableExportSelection(() => rows.value.map((row) => row.id));
 const key = ref<string>();
 const pagination = reactive({ current: 1, pageSize: PAGE_SIZE, total: 0 });
 
@@ -38,24 +43,33 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const data = await getConfigChangesApi({
-      key: key.value,
+      key: applied.value.key,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
+    if (!isCurrent()) return;
     rows.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
+const {
+  applied,
+  beginRequest,
+  search: handleSearch,
+  refresh,
+} = useListQuery({
+  filters: () => ({ key: key.value }),
+  pagination,
+  load: loadData,
+  clearSelection: exportSelection.clearSelection,
+});
 
 function handleTableChange(page: { current?: number; pageSize?: number }) {
   pagination.current = page.current ?? 1;
@@ -63,12 +77,22 @@ function handleTableChange(page: { current?: number; pageSize?: number }) {
   loadData();
 }
 
-watch(open, (value) => {
-  if (!value) return;
-  key.value = undefined;
-  pagination.current = 1;
-  loadData();
-});
+watch(
+  open,
+  (value) => {
+    rows.value = [];
+    pagination.total = 0;
+    if (!value) {
+      beginRequest();
+      exportSelection.clearSelection();
+      loading.value = false;
+      return;
+    }
+    key.value = undefined;
+    handleSearch();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -84,33 +108,36 @@ watch(open, (value) => {
         style="width: 260px"
         @change="handleSearch"
       />
-      <ListRefreshButton :loading="loading" @click="loadData" />
+      <ListRefreshButton :loading="loading" @click="refresh" />
     </a-space>
-    <a-table
-      :columns="columns"
-      :data-source="rows"
-      :loading="loading"
-      :pagination="pagination"
-      :scroll="{ x: 'max-content' }"
-      row-key="id"
-      size="small"
-      @change="handleTableChange"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'name'">{{ record.name }}</template>
-        <template v-else-if="column.key === 'oldValue' || column.key === 'newValue'">
-          <!-- 协议正文可能有几万字，表格里只显示开头几行。 -->
-          <span class="config-change-value">
-            {{
-              configChangeValue(
-                column.key === 'oldValue' ? record.oldValue : record.newValue,
-                record.secret,
-              )
-            }}
-          </span>
+    <TableExportScope :selection="exportSelection" v-slot="{ rowSelection }">
+      <a-table
+        :row-selection="rowSelection"
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        :scroll="{ x: 'max-content' }"
+        row-key="id"
+        size="small"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'name'">{{ record.name }}</template>
+          <template v-else-if="column.key === 'oldValue' || column.key === 'newValue'">
+            <!-- 协议正文可能有几万字，表格里只显示开头几行。 -->
+            <span class="config-change-value">
+              {{
+                configChangeValue(
+                  column.key === 'oldValue' ? record.oldValue : record.newValue,
+                  record.secret,
+                )
+              }}
+            </span>
+          </template>
         </template>
-      </template>
-    </a-table>
+      </a-table>
+    </TableExportScope>
   </a-drawer>
 </template>
 

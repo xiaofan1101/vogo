@@ -24,8 +24,10 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import DictTag from '#/components/dict-tag.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useListQuery } from '#/composables/use-list-query';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
@@ -119,6 +121,38 @@ const tokenColumns = computed(() => [
   { title: t('actions'), key: 'action', fixed: 'right' as const, width: 195 },
 ]);
 const columns = computed(() => (mode.value === 'apis' ? apiColumns.value : tokenColumns.value));
+// 接口行的行键是接口编码，提交时取已注册记录的 ID；未注册的接口不能勾选。
+const { clearSelection, handleBatchAction, loadingAction, rowSelection, selectedRows } =
+  useTableBatchSelection<APIRegistration | APIToken>({
+    getCheckboxProps: (row) => ({
+      disabled: mode.value === 'apis' && !(row as APIRegistration).registered,
+    }),
+    onSuccess: load,
+  });
+function removeRecords(ids: string[]) {
+  return mode.value === 'apis' ? deleteManagedAPIApi(ids) : deleteAPITokenApi(ids);
+}
+const batchActions = computed(() =>
+  canManage.value
+    ? [
+        {
+          key: 'remove',
+          label: $t(
+            mode.value === 'apis'
+              ? 'api-management.batchUnregister'
+              : 'operations.common.batchDelete',
+          ),
+          danger: true,
+          confirm: $t(
+            `api-management.${mode.value === 'apis' ? 'batchUnregisterConfirm' : 'batchDeleteTokensConfirm'}`,
+            { count: selectedRows.value.length },
+          ),
+          run: () =>
+            handleBatchAction(() => removeRecords(selectedRows.value.map((row) => row.id))),
+        },
+      ]
+    : [],
+);
 // 过期时间只能选将来的时间，预设也只保留将来的选项。
 const expiryPresets = computed(() => {
   const now = interfaceNow();
@@ -237,9 +271,9 @@ function remove(record: APIRegistration | APIToken) {
     content: t('revokeHelp'),
     okButtonProps: { danger: true },
     onOk: async () => {
-      await (mode.value === 'apis' ? deleteManagedAPIApi(record.id) : deleteAPITokenApi(record.id));
+      await removeRecords([record.id]);
       message.success(t('saved'));
-      await load();
+      await refresh();
     },
   });
 }
@@ -269,6 +303,7 @@ async function copy(value: string) {
   }
 }
 const { applied, refresh, apply } = useListQuery({
+  clearSelection,
   filters: () => ({ keyword: keyword.value, statusFilter: statusFilter.value }),
   load,
   pagination,
@@ -296,6 +331,15 @@ onMounted(load);
       <ListCreateButton v-if="canManage" @click="edit()">
         {{ t(mode === 'apis' ? 'registerAPI' : 'newToken') }}
       </ListCreateButton>
+    </template>
+    <template v-if="canManage" #batch>
+      <TableBatchActions
+        :actions="batchActions"
+        :busy="loading"
+        :loading-action="loadingAction"
+        :selected-count="selectedRows.length"
+        @clear="clearSelection"
+      />
     </template>
     <template #search>
       <a-form layout="inline" @submit.prevent="search">
@@ -333,6 +377,7 @@ onMounted(load);
       :message="t(mode === 'apis' ? 'defaultDeny' : 'tokenRule')"
     />
     <a-table
+      :row-selection="canManage ? rowSelection : undefined"
       :loading="loading"
       :columns="columns"
       :data-source="rows"

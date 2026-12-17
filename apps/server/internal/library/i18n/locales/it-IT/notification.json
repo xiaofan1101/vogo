@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "L'ID del messaggio non è valido.",
   "notification.notice_not_found": "L'annuncio non esiste.",
   "notification.notice_status_forbidden": "Per abilitare, disabilitare o modificare un annuncio attivo è necessaria l'autorizzazione «Abilita o disabilita annunci».",
+  "notification.notice_enable_single_only": "L'attivazione pubblica l'annuncio, quindi se ne può attivare solo uno alla volta.",
   "notification.outcome_invalid": "Il risultato simulato non è valido.",
   "notification.outcome_required": "Selezionare un risultato simulato.",
   "notification.password_too_long": "La password non può superare 2000 caratteri.",

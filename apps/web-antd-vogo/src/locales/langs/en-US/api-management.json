@@ -87,5 +87,8 @@
   "staleGrants": "Some existing grants refer to unregistered APIs and cannot be used.",
   "jobTriggerHint": "Register the endpoint in API Management and configure its public scope or issue an authorized API Token before external calls can execute this job.",
   "requestBody": "Request body example",
-  "requestIdHelp": "requestId is an idempotency key: the same request ID for a job creates one execution. params contains the job parameters."
+  "requestIdHelp": "requestId is an idempotency key: the same request ID for a job creates one execution. params contains the job parameters.",
+  "batchUnregister": "Unregister Selected",
+  "batchUnregisterConfirm": "Unregister the {count} selected APIs? Related calls will be rejected immediately.",
+  "batchDeleteTokensConfirm": "Delete the {count} selected tokens? Related calls will be rejected immediately."
 }

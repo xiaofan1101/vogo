@@ -1,10 +1,13 @@
-import { createApp, defineComponent, h, nextTick, resolveComponent } from 'vue';
+import { createApp, defineComponent, h, nextTick, ref, resolveComponent } from 'vue';
 
 import Antd, { message, Switch, Tag } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
+
 import BusinessDataView from '../business-data-view.vue';
 import { registerResizableTable } from '../resizable-table';
+import TableExportScope from '../table-export-scope.vue';
 
 const mocks = vi.hoisted(() => ({
   contentType: 'text/csv; charset=utf-8',
@@ -325,4 +328,75 @@ describe('table export inside the page frame', () => {
 
     expect(exportButtons(host)).toHaveLength(0);
   });
+});
+
+it('keeps the drawer selection and file separate from the parent table', async () => {
+  const parent = useTableExportSelection(() => [ROWS[0]!.id]);
+  const child = useTableExportSelection(() => [ROWS[1]!.id]);
+  const host = await mount(() =>
+    h(
+      BusinessDataView,
+      { title: '岗位管理', exportSelection: parent },
+      {
+        default: () => [
+          table({
+            columns: COLUMNS,
+            dataSource: [ROWS[0]],
+            pagination: PAGED,
+            rowKey: 'id',
+            rowSelection: parent.rowSelection,
+          }),
+          h(
+            TableExportScope,
+            { selection: child },
+            {
+              default: ({ rowSelection }: { rowSelection: typeof child.rowSelection }) =>
+                table({
+                  columns: COLUMNS,
+                  dataSource: [ROWS[1]],
+                  pagination: PAGED,
+                  rowKey: 'id',
+                  rowSelection,
+                }),
+            },
+          ),
+        ],
+      },
+    ),
+  );
+  const boxes = host.querySelectorAll<HTMLInputElement>('.ant-table-tbody input[type=checkbox]');
+  boxes[0]!.click();
+  await nextTick();
+  boxes[1]!.click();
+  await nextTick();
+  expect(child.selectedCount).toBe(1);
+  expect(parent.selectedCount).toBe(1);
+  const buttons = exportButtons(host);
+  expect(buttons).toHaveLength(2);
+  await clickExport(buttons[1]!, 'Selected');
+  expect(mocks.exportFile).toHaveBeenCalledExactlyOnceWith([HEADER, LI]);
+  child.clearSelection();
+  await nextTick();
+  expect(parent.selectedCount).toBe(1);
+  expect(child.selectedCount).toBe(0);
+  const clear = host.querySelector<HTMLButtonElement>('.list-page-toolbar__batch button');
+  expect(clear).toBeTruthy();
+  clear!.click();
+  await nextTick();
+  expect(parent.selectedCount).toBe(0);
+});
+
+it('keeps only the selected rows that are still on the current page', async () => {
+  const page = ref([ROWS[0]!, ROWS[1]!]);
+  const selection = useTableExportSelection(() => page.value.map((row) => row.id));
+  selection.rowSelection.onChange([1, 2], [...page.value]);
+  expect(selection.selectedCount).toBe(2);
+
+  // 刷新后仍在本页的勾选保留，换页后不在本页的勾选去掉，已选数与「导出本页已选」一致。
+  page.value = [ROWS[1]!];
+  await nextTick();
+  expect(selection.selectedCount).toBe(1);
+  page.value = [];
+  await nextTick();
+  expect(selection.selectedCount).toBe(0);
 });

@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "لا يمكن أن يتجاوز مستلم التنبيه 2048 حرفًا",
   "monitor.receivers_too_many": "يمكن أن تضم كل قاعدة تنبيه 20 مستلمًا كحد أقصى",
   "monitor.redis_unavailable": "فشل الاتصال بـ Redis",
-  "monitor.rule_id_required": "معرّف القاعدة مطلوب",
   "monitor.rule_ids_required": "يرجى اختيار قواعد التنبيه",
   "monitor.rule_limit_reached": "بلغت قواعد التنبيه لدى المستأجر الحد الأقصى {max}، يرجى حذف القواعد غير المستخدمة ثم المحاولة مجددًا",
   "monitor.rule_name_required": "يرجى إدخال اسم القاعدة",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "إحصاءات الطلبات البطيئة غير متاحة",
   "monitor.test_email_timeout": "انتهت مهلة إرسال البريد التجريبي، والنتيجة غير معروفة",
   "monitor.test_send_failed": "فشل إرسال الإشعار التجريبي، يرجى التحقق من إعدادات القناة",
-  "monitor.user_id_required": "معرّف المستخدم مطلوب",
   "monitor.window_minutes_invalid": "يجب أن تكون نافذة الإحصاء بين 1 و1440 دقيقة"
 }

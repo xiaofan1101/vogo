@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "只能取消自己建立的待處理或執行中的匯出任務",
+  "export.cancel_queued_only": "批次取消只能處理自己建立的排隊中的匯出任務",
   "export.cleanup_expired_failed": "清理租戶 {tenant} 的過期匯出 {task} 失敗：{error}",
   "export.cleanup_operations_failed": "清理租戶 {tenant} 的維運資料失敗：{error}",
   "export.cleanup_orphan_failed": "清理租戶 {tenant} 的孤兒匯出檔案 {attachment} 失敗：{error}",

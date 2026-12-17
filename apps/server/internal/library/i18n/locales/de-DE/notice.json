@@ -3,7 +3,6 @@
   "notice.content_required": "Bitte geben Sie den Inhalt ein.",
   "notice.content_too_long": "Der Inhalt darf höchstens 20000 Zeichen lang sein.",
   "notice.delete_required": "Bitte wählen Sie die zu löschenden Ankündigungen aus.",
-  "notice.id_required": "Die Ankündigungs-ID ist erforderlich.",
   "notice.items_required": "Bitte wählen Sie Benachrichtigungen aus.",
   "notice.keyword_too_long": "Das Suchwort darf höchstens 128 Zeichen lang sein.",
   "notice.message_id_required": "Die Nachrichten-ID ist erforderlich.",

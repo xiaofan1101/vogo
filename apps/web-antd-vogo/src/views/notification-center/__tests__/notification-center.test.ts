@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   detail: vi.fn(),
   read: vi.fn(),
   batch: vi.fn(),
+  dismiss: vi.fn(),
   changed: vi.fn(),
   channels: vi.fn(),
   save: vi.fn(),
@@ -56,7 +57,7 @@ vi.mock('#/api/notification-center/notice', () => ({
   markInboxReadBatchApi: api.batch,
   notifyInboxChanged: api.changed,
   clearInboxApi: vi.fn(),
-  dismissInboxItemApi: vi.fn(),
+  dismissInboxItemApi: api.dismiss,
   markAllInboxReadApi: vi.fn(),
 }));
 vi.mock('#/api/notification-center', () => ({
@@ -170,6 +171,26 @@ describe('notification center interactions', () => {
     expect(api.inbox).toHaveBeenLastCalledWith(
       expect.objectContaining({ keyword: '需要检查', page: 1 }),
     );
+  });
+  it('dismisses the selected inbox rows only after confirmation', async () => {
+    const host = await mount(Inbox);
+    const dismiss = button(host, 'operations.common.batchDismiss');
+    expect(dismiss.disabled).toBe(true);
+    host.querySelector<HTMLInputElement>('.ant-table-thead .ant-checkbox-input')!.click();
+    await flush();
+    const current = button(host, 'operations.common.batchDismiss');
+    expect(current.disabled).toBe(false);
+    current.click();
+    await flush();
+    expect(api.dismiss).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(document.querySelector('.ant-popover .ant-btn-primary')).toBeTruthy(),
+    );
+    document.querySelector<HTMLButtonElement>('.ant-popover .ant-btn-primary')!.click();
+    await vi.waitFor(() => expect(api.dismiss).toHaveBeenCalledWith([item.id]));
+    await flush();
+    expect(api.changed).toHaveBeenCalledTimes(1);
+    expect(dismiss.disabled).toBe(true);
   });
   it('loads the selected private detail and marks it read', async () => {
     const host = await mount(Inbox);

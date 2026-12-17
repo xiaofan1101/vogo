@@ -8,18 +8,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import QueuePage from '../index.vue';
 
 const api = vi.hoisted(() => ({
+  access: vi.fn((_codes: string[]) => true),
   cancel: vi.fn(),
   list: vi.fn(),
   overview: vi.fn(),
   retry: vi.fn(),
 }));
-vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: api.access }) }));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${Object.values(params).join(',')}` : key,
 }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
+    emits: ['change', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
       return () =>
         h('main', [
@@ -88,6 +90,7 @@ afterEach(() => {
   document.body.innerHTML = '';
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  api.access.mockReturnValue(true);
 });
 
 describe('system queue page', () => {
@@ -193,10 +196,6 @@ describe('system queue page', () => {
     });
     api.list.mockResolvedValue({ items: [failed('9'), failed('10')], total: 2 });
     api.retry.mockResolvedValue({});
-    vi.spyOn(Modal, 'confirm').mockImplementation((config) => {
-      config.onOk?.();
-      return { destroy: vi.fn(), update: vi.fn() };
-    });
     await mountPage();
 
     const keyword = document.querySelector<HTMLInputElement>('[data-test="queue-keyword"]')!;
@@ -214,6 +213,93 @@ describe('system queue page', () => {
       .find((button) => button.textContent?.includes('operations.queue.batchRetry'))!
       .click();
     await flush();
-    expect(api.retry).toHaveBeenCalledWith('attachment_delete', ['9', '10']);
+    expect(api.retry).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(document.querySelector('.ant-popover .ant-btn-primary')).toBeTruthy(),
+    );
+    document.querySelector<HTMLButtonElement>('.ant-popover .ant-btn-primary')!.click();
+    await vi.waitFor(() =>
+      expect(api.retry).toHaveBeenCalledWith('attachment_delete', ['9', '10']),
+    );
   });
+});
+
+function batchButton(key: string) {
+  return [...document.querySelectorAll('button')].find((item) => item.textContent?.trim() === key);
+}
+function exportRow(id: string, status: string) {
+  return {
+    id,
+    status,
+    queue: 'export_task',
+    subject: `导出${id}`,
+    canRetry: status === 'failed',
+    canCancel: status !== 'failed',
+    retryCount: 0,
+    error: '',
+  };
+}
+function checkbox(index: number) {
+  return document.querySelectorAll<HTMLInputElement>('.ant-table-tbody .ant-checkbox-input')[
+    index
+  ]!;
+}
+it('only cancels pending rows across pages and clears selection after confirmation', async () => {
+  api.access.mockImplementation((codes) => !codes.includes('system:queue:retry'));
+  api.overview.mockResolvedValue({ items: [overviewItem('export_task')] });
+  api.list.mockImplementation(async ({ page }) => ({
+    items: [exportRow(String(page), 'queued'), exportRow('3', 'running'), exportRow('4', 'failed')],
+    total: 23,
+  }));
+  await mountPage();
+  const cancel = () => batchButton('operations.common.batchCancelPending')!;
+  expect(batchButton('operations.queue.batchRetry')).toBeUndefined();
+  expect(cancel().disabled).toBe(true);
+  expect(checkbox(1).disabled).toBe(true);
+  expect(checkbox(2).disabled).toBe(true);
+  checkbox(0).click();
+  await flush();
+  document.querySelector<HTMLElement>('.ant-pagination-item-2')!.click();
+  await flush();
+  checkbox(0).click();
+  await flush();
+  expect(cancel().disabled).toBe(false);
+  cancel().click();
+  await flush();
+  expect(api.cancel).not.toHaveBeenCalled();
+  await vi.waitFor(() =>
+    expect(document.querySelector('.ant-popover .ant-btn-primary')).toBeTruthy(),
+  );
+  document.querySelector<HTMLButtonElement>('.ant-popover .ant-btn-primary')!.click();
+  await vi.waitFor(() => expect(api.cancel).toHaveBeenCalledWith('export_task', ['1', '2'], true));
+  await flush();
+  expect(cancel().disabled).toBe(true);
+});
+it('blocks mixed selections and clears the selection on a queue switch', async () => {
+  api.overview.mockResolvedValue({
+    items: [overviewItem('export_task'), overviewItem('attachment_delete')],
+  });
+  api.list.mockResolvedValue({
+    items: [exportRow('1', 'queued'), exportRow('2', 'failed')],
+    total: 2,
+  });
+  await mountPage();
+  const retry = () => batchButton('operations.queue.batchRetry')!;
+  const cancel = () => batchButton('operations.common.batchCancelPending')!;
+  checkbox(0).click();
+  await flush();
+  expect(cancel().disabled).toBe(false);
+  checkbox(1).click();
+  await flush();
+  expect(cancel().disabled).toBe(true);
+  expect(retry().disabled).toBe(true);
+  checkbox(0).click();
+  await flush();
+  expect(retry().disabled).toBe(false);
+  document.querySelectorAll<HTMLElement>('.ant-card.cursor-pointer')[1]!.click();
+  await flush();
+  expect(checkbox(1).checked).toBe(false);
+  expect(retry().disabled).toBe(true);
+  expect(api.cancel).not.toHaveBeenCalled();
+  expect(api.retry).not.toHaveBeenCalled();
 });

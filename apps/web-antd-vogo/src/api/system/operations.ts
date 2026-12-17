@@ -81,8 +81,8 @@ export function getExportTaskDetailApi(id: string) {
   );
 }
 
-export function cancelExportTaskApi(ids: string[]) {
-  return requestClient.post('/admin/export-task/cancel', { ids });
+export function cancelExportTaskApi(ids: string[], pendingOnly = false) {
+  return requestClient.post('/admin/export-task/cancel', { ids, pendingOnly });
 }
 
 export function retryExportTaskApi(ids: string[]) {
@@ -111,6 +111,6 @@ export function retryQueueItemsApi(queue: string, ids: string[]) {
   return requestClient.post('/admin/queue/retry', { ids, queue });
 }
 
-export function cancelQueueItemApi(queue: string, id: string) {
-  return requestClient.post('/admin/queue/cancel', { id, queue });
+export function cancelQueueItemApi(queue: string, ids: string[], pendingOnly = false) {
+  return requestClient.post('/admin/queue/cancel', { ids, pendingOnly, queue });
 }

@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "Sie können nur ausstehende oder laufende Exportaufgaben abbrechen, die Sie selbst erstellt haben.",
+  "export.cancel_queued_only": "Die Sammelstornierung gilt nur für eigene Exportaufgaben in der Warteschlange.",
   "export.cleanup_expired_failed": "Bereinigung des abgelaufenen Exports {task} des Mandanten {tenant} fehlgeschlagen: {error}",
   "export.cleanup_operations_failed": "Bereinigung der Betriebsdaten des Mandanten {tenant} fehlgeschlagen: {error}",
   "export.cleanup_orphan_failed": "Bereinigung der verwaisten Exportdatei {attachment} des Mandanten {tenant} fehlgeschlagen: {error}",

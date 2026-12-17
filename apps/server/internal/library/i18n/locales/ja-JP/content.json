@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "記事の本文は200000文字以内で入力してください",
-  "content.article_id_required": "記事 ID は必須です",
   "content.article_identifier_too_long": "記事の識別子は220文字以内で入力してください",
   "content.article_not_found": "記事が存在しません",
   "content.article_slug_taken": "記事のスラッグは既に使用されています",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "削除するドキュメントカテゴリを選択してください",
   "content.delete_documents_required": "削除するドキュメントを選択してください",
   "content.document_content_too_long": "ドキュメントの本文は200000文字以内で入力してください",
-  "content.document_id_required": "ドキュメント ID は必須です",
   "content.document_not_found": "ドキュメントが存在しません",
   "content.document_publish_forbidden": "ドキュメントの公開、公開停止、または公開済みドキュメントの変更には「ドキュメントの公開」権限が必要です",
   "content.document_slug_required": "ドキュメント識別子は必須です",

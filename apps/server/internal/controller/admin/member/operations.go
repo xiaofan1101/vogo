@@ -148,7 +148,7 @@ func (c *cMember) NoticeDelete(ctx context.Context, req *v1.TenantMemberNoticeDe
 }
 
 func (c *cMember) NoticeStatus(ctx context.Context, req *v1.TenantMemberNoticeStatusReq) (*v1.TenantMemberNoticeStatusRes, error) {
-	return &v1.TenantMemberNoticeStatusRes{}, memberservice.Member().NoticeStatus(ctx, req.Id, req.Status)
+	return &v1.TenantMemberNoticeStatusRes{}, memberservice.Member().NoticeStatus(ctx, req.Ids, req.Status)
 }
 
 func (c *cMember) NoticeRecipientList(ctx context.Context, req *v1.TenantMemberNoticeRecipientListReq) (*v1.TenantMemberNoticeRecipientListRes, error) {

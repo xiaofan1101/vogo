@@ -11,6 +11,7 @@ import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
@@ -23,6 +24,7 @@ const { hasAccessByCodes } = useAccess();
 const view = ref(props.tasks ? 'todo' : 'related');
 const loading = ref(false);
 const items = ref<FlowInstance[]>([]);
+const exportSelection = useTableExportSelection(() => items.value.map((row) => row.id));
 const filters = reactive({
   keyword: '',
   status: undefined as string | undefined,
@@ -72,6 +74,7 @@ async function load() {
   }
 }
 const { applied, refresh, search } = useListQuery({
+  clearSelection: exportSelection.clearSelection,
   filters: () => ({ filters, range: range.value }),
   load,
   pagination,
@@ -119,7 +122,10 @@ const columns = computed(() => [
 ]);
 </script>
 <template>
-  <BusinessDataView :title="t(tasks ? 'todoTitle' : 'instances')">
+  <BusinessDataView
+    :export-selection="exportSelection"
+    :title="t(tasks ? 'todoTitle' : 'instances')"
+  >
     <template #search>
       <a-form layout="inline" @submit.prevent="search">
         <a-form-item :label="t('keyword')">
@@ -186,6 +192,7 @@ const columns = computed(() => [
       <a-tab-pane v-for="item in tabs" :key="item" :tab="t(item)" />
     </a-tabs>
     <a-table
+      :row-selection="exportSelection.rowSelection"
       size="middle"
       :columns="columns"
       :data-source="items"

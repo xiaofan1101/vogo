@@ -73,7 +73,7 @@ func init() {
 			req.body = body
 		},
 		"POST /admin/notice/status": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": bizNewNotice(c, bizStatusDisabled), "status": bizStatusEnabled}
+			req.body = map[string]any{"ids": []any{bizNewNotice(c, bizStatusDisabled)}, "status": bizStatusEnabled}
 		},
 		"POST /admin/notice/delete": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"ids": []any{bizNewNotice(c, bizStatusEnabled)}}

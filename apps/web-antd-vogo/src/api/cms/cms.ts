@@ -61,6 +61,6 @@ export async function deleteCmsArticleApi(ids: string[]) {
   return requestClient.post('/admin/cms/article/delete', { ids });
 }
 
-export async function setCmsArticleStatusApi(id: string, status: number) {
-  return requestClient.post('/admin/cms/article/status', { id, status });
+export async function setCmsArticleStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/cms/article/status', { ids, status });
 }

@@ -1,6 +1,5 @@
 {
   "content.article_content_too_long": "Il corpo dell'articolo non può superare 200000 caratteri.",
-  "content.article_id_required": "Inserire l'ID dell'articolo.",
   "content.article_identifier_too_long": "L'identificativo dell'articolo non può superare 220 caratteri.",
   "content.article_not_found": "L'articolo non esiste.",
   "content.article_slug_taken": "Lo slug dell'articolo è già in uso.",
@@ -22,7 +21,6 @@
   "content.delete_categories_required": "Selezionare le categorie di documenti da eliminare.",
   "content.delete_documents_required": "Selezionare i documenti da eliminare.",
   "content.document_content_too_long": "Il corpo del documento non può superare 200000 caratteri.",
-  "content.document_id_required": "Inserire l'ID del documento.",
   "content.document_not_found": "Il documento non esiste.",
   "content.document_publish_forbidden": "Per pubblicare, ritirare o modificare un documento pubblicato è necessaria l'autorizzazione «Pubblica documento».",
   "content.document_slug_required": "Inserire l'identificativo del documento.",

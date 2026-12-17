@@ -64,8 +64,8 @@ type CmsArticleDeleteRes struct{}
 
 type CmsArticleStatusReq struct {
 	g.Meta `path:"/article/status" method:"post" tags:"文章管理" summary:"修改文章状态"`
-	Id     int64 `json:"id" v:"required#content.article_id_required"`
-	Status int   `json:"status" v:"required|in:0,1,2#common.status_required|common.status_invalid"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#common.batch_ids_required|common.batch_limit"`
+	Status int     `json:"status" v:"required|in:0,1,2#common.status_required|common.status_invalid"`
 }
 
 type CmsArticleStatusRes struct{}

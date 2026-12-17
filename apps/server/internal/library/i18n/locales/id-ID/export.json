@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "Anda hanya dapat membatalkan tugas ekspor yang tertunda atau sedang berjalan yang Anda buat.",
+  "export.cancel_queued_only": "Pembatalan massal hanya berlaku untuk tugas ekspor Anda sendiri yang masih dalam antrean.",
   "export.cleanup_expired_failed": "Tidak dapat membersihkan ekspor kedaluwarsa {task} milik tenant {tenant}: {error}",
   "export.cleanup_operations_failed": "Tidak dapat membersihkan data operasional tenant {tenant}: {error}",
   "export.cleanup_orphan_failed": "Tidak dapat membersihkan file ekspor tanpa pemilik {attachment} milik tenant {tenant}: {error}",

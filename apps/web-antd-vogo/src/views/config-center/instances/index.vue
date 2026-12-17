@@ -13,6 +13,7 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
@@ -22,6 +23,7 @@ const loading = ref(false);
 const apps = ref<ConfigCenterApi.App[]>([]);
 const environments = ref<ConfigCenterApi.Environment[]>([]);
 const instances = ref<ConfigCenterApi.Instance[]>([]);
+const exportSelection = useTableExportSelection(() => instances.value.map((row) => row.id));
 const instanceTotal = ref(0);
 const filters = reactive({
   appId: undefined as string | undefined,
@@ -51,22 +53,25 @@ const instanceColumns = computed(() => [
   },
 ]);
 async function loadInstances() {
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const params = { ...filters, ...instanceFilters, ...applied.value };
     const data = await getConfigInstancesApi(params);
+    if (!isCurrent()) return;
     instances.value = data.items;
     instanceTotal.value = data.total;
     listTotal.update(data, (options) =>
       getConfigInstancesApi({ ...params, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 watch(
   () => filters.appId,
   async () => {
+    exportSelection.clearSelection();
     filters.environmentId = undefined;
     if (filters.appId) {
       const result = await getConfigEnvironmentsApi(filters.appId);
@@ -81,11 +86,13 @@ watch(
 watch(
   () => filters.environmentId,
   () => {
+    exportSelection.clearSelection();
     instanceFilters.page = 1;
     loadInstances();
   },
 );
-const { applied, refresh, apply } = useListQuery({
+const { applied, refresh, apply, beginRequest } = useListQuery({
+  clearSelection: exportSelection.clearSelection,
   filters: () => ({ keyword: instanceFilters.keyword }),
   load: loadInstances,
 });
@@ -124,6 +131,7 @@ useFieldAccess('config-center:instance');
 
 <template>
   <BusinessDataView
+    :export-selection="exportSelection"
     :title="$t('navigation.ConfigCenterInstances')"
     resource="config-center:instance"
   >
@@ -163,6 +171,7 @@ useFieldAccess('config-center:instance');
       </a-form>
     </template>
     <a-table
+      :row-selection="exportSelection.rowSelection"
       :columns="instanceColumns"
       :data-source="instances"
       :loading="loading"

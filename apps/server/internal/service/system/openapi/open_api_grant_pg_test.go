@@ -86,7 +86,7 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 		if _, err := OpenAPIManagement().SaveAPI(ctx, publish); !isGrantCeilingError(err) {
 			return fmt.Errorf("publishing an open API the operator cannot use must be rejected, got %v", err)
 		}
-		if err := OpenAPIManagement().DeleteToken(ctx, f.token); err != nil {
+		if err := OpenAPIManagement().DeleteToken(ctx, []int64{f.token}); err != nil {
 			return fmt.Errorf("deleting a token must always be allowed, got %v", err)
 		}
 		return nil

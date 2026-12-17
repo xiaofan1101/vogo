@@ -1,5 +1,4 @@
 {
-  "queue.item_id_required": "Die ID des Warteschlangeneintrags ist erforderlich.",
   "queue.name_invalid": "Die Warteschlange ist ungültig.",
   "queue.name_required": "Bitte wählen Sie eine Warteschlange aus.",
   "queue.retry_required": "Bitte wählen Sie die Warteschlangeneinträge aus, die wiederholt werden sollen.",

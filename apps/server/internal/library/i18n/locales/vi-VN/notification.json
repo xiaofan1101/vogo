@@ -51,6 +51,7 @@
   "notification.notice_id_invalid": "ID tin nhắn không hợp lệ.",
   "notification.notice_not_found": "Thông cáo không tồn tại.",
   "notification.notice_status_forbidden": "Bật, tắt hoặc sửa thông cáo đang bật cần có quyền “Bật/tắt thông cáo”.",
+  "notification.notice_enable_single_only": "Bật sẽ đăng thông báo, vì vậy mỗi lần chỉ bật được một thông báo.",
   "notification.outcome_invalid": "Kết quả mô phỏng không hợp lệ.",
   "notification.outcome_required": "Vui lòng chọn kết quả mô phỏng.",
   "notification.password_too_long": "Mật khẩu không được vượt quá 2000 ký tự.",

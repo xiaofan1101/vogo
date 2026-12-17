@@ -22,6 +22,6 @@ func (c *cOnline) List(ctx context.Context, req *v1.OnlineListReq) (res *v1.Onli
 
 // Kick 踢出在线用户
 func (c *cOnline) Kick(ctx context.Context, req *v1.OnlineKickReq) (res *v1.OnlineKickRes, err error) {
-	err = systemsession.Online().Kick(ctx, req.UserId)
+	err = systemsession.Online().Kick(ctx, req.UserIds)
 	return &v1.OnlineKickRes{}, err
 }

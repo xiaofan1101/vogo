@@ -3,7 +3,6 @@
   "notice.content_required": "Enter the content.",
   "notice.content_too_long": "The content cannot exceed 20000 characters.",
   "notice.delete_required": "Choose the notices to delete.",
-  "notice.id_required": "The notice ID is required.",
   "notice.items_required": "Choose notifications.",
   "notice.keyword_too_long": "The search keyword cannot exceed 128 characters.",
   "notice.message_id_required": "The message ID is required.",

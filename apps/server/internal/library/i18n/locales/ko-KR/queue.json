@@ -1,5 +1,4 @@
 {
-  "queue.item_id_required": "큐 항목 ID는 필수입니다.",
   "queue.name_invalid": "큐가 유효하지 않습니다.",
   "queue.name_required": "큐를 선택하세요.",
   "queue.retry_required": "다시 시도할 큐 항목을 선택하세요.",

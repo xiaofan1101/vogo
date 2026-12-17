@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "Получатель оповещения не может быть длиннее 2048 символов.",
   "monitor.receivers_too_many": "Каждое правило оповещения может иметь не более 20 получателей.",
   "monitor.redis_unavailable": "Не удалось подключиться к Redis.",
-  "monitor.rule_id_required": "Укажите ID правила.",
   "monitor.rule_ids_required": "Выберите правила оповещений.",
   "monitor.rule_limit_reached": "Ваш арендатор достиг лимита правил оповещений ({max}). Удалите неиспользуемые правила и повторите попытку.",
   "monitor.rule_name_required": "Введите название правила.",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "Статистика медленных запросов недоступна.",
   "monitor.test_email_timeout": "Время ожидания тестового письма истекло. Его результат неизвестен.",
   "monitor.test_send_failed": "Не удалось отправить тестовое уведомление. Проверьте конфигурацию канала.",
-  "monitor.user_id_required": "Укажите ID пользователя.",
   "monitor.window_minutes_invalid": "Окно должно быть от 1 до 1440 минут."
 }

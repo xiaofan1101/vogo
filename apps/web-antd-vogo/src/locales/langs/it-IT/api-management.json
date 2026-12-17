@@ -87,5 +87,8 @@
   "staleGrants": "Alcune autorizzazioni esistenti riguardano API non ancora registrate o la cui registrazione è stata annullata: al momento non possono essere chiamate.",
   "jobTriggerHint": "Dopo l'abilitazione occorre comunque registrare l'API in Gestione API e configurarne l'ambito pubblico oppure emettere un token API autorizzato.",
   "requestBody": "Esempio di corpo della richiesta",
-  "requestIdHelp": "requestId serve per l'idempotenza: lo stesso identificativo di richiesta per la stessa attività crea una sola esecuzione; params contiene i parametri dell'attività."
+  "requestIdHelp": "requestId serve per l'idempotenza: lo stesso identificativo di richiesta per la stessa attività crea una sola esecuzione; params contiene i parametri dell'attività.",
+  "batchUnregister": "Annulla registrazione selezionati",
+  "batchUnregisterConfirm": "Annullare la registrazione delle {count} API selezionate? Le chiamate correlate verranno rifiutate immediatamente.",
+  "batchDeleteTokensConfirm": "Eliminare i {count} token selezionati? Le chiamate correlate verranno rifiutate immediatamente."
 }

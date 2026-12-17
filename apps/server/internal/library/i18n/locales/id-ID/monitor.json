@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "Penerima peringatan tidak boleh lebih dari 2048 karakter.",
   "monitor.receivers_too_many": "Setiap aturan peringatan dapat memiliki paling banyak 20 penerima.",
   "monitor.redis_unavailable": "Tidak dapat terhubung ke Redis.",
-  "monitor.rule_id_required": "ID aturan wajib diisi.",
   "monitor.rule_ids_required": "Pilih aturan peringatan.",
   "monitor.rule_limit_reached": "Tenant Anda telah mencapai batas {max} aturan peringatan. Hapus aturan yang tidak lagi digunakan lalu coba lagi.",
   "monitor.rule_name_required": "Masukkan nama aturan.",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "Statistik permintaan lambat tidak tersedia.",
   "monitor.test_email_timeout": "Email uji kehabisan waktu. Hasilnya tidak diketahui.",
   "monitor.test_send_failed": "Notifikasi uji tidak dapat dikirim. Periksa konfigurasi saluran.",
-  "monitor.user_id_required": "ID pengguna wajib diisi.",
   "monitor.window_minutes_invalid": "Jendela waktu harus antara 1 dan 1440 menit."
 }

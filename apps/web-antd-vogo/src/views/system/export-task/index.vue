@@ -145,7 +145,7 @@ const taskActions = computed(() => [
           key: 'cancel',
           label: $t('operations.common.cancel'),
           disabled: batchRows.value.some((r) => r.status !== 'queued'),
-          run: () => handleBatchAction(cancelExportTaskApi),
+          run: () => handleBatchAction((ids) => cancelExportTaskApi(ids, true)),
         },
       ]
     : []),

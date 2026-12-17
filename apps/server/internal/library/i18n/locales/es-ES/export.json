@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "Solo puede cancelar las tareas de exportación pendientes o en ejecución que haya creado usted.",
+  "export.cancel_queued_only": "La cancelación por lotes solo se aplica a tus propias tareas de exportación en cola.",
   "export.cleanup_expired_failed": "No se pudo limpiar la exportación caducada {task} del inquilino {tenant}: {error}",
   "export.cleanup_operations_failed": "No se pudieron limpiar los datos operativos del inquilino {tenant}: {error}",
   "export.cleanup_orphan_failed": "No se pudo limpiar el archivo de exportación huérfano {attachment} del inquilino {tenant}: {error}",

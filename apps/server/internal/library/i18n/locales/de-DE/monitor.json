@@ -48,7 +48,6 @@
   "monitor.receiver_too_long": "Ein Alarmempfänger darf höchstens 2048 Zeichen lang sein.",
   "monitor.receivers_too_many": "Jede Alarmregel kann höchstens 20 Empfänger haben.",
   "monitor.redis_unavailable": "Verbindung zu Redis fehlgeschlagen.",
-  "monitor.rule_id_required": "Die Regel-ID ist erforderlich.",
   "monitor.rule_ids_required": "Bitte wählen Sie Alarmregeln aus.",
   "monitor.rule_limit_reached": "Ihr Mandant hat die Obergrenze von {max} Alarmregeln erreicht. Bitte löschen Sie nicht mehr benötigte Regeln und versuchen Sie es erneut.",
   "monitor.rule_name_required": "Bitte geben Sie einen Regelnamen ein.",
@@ -64,6 +63,5 @@
   "monitor.slow_request_stats_unavailable": "Statistiken zu langsamen Anfragen sind nicht verfügbar.",
   "monitor.test_email_timeout": "Zeitüberschreitung beim Senden der Test-E-Mail. Das Ergebnis ist unbekannt.",
   "monitor.test_send_failed": "Die Testbenachrichtigung konnte nicht gesendet werden. Bitte prüfen Sie die Kanalkonfiguration.",
-  "monitor.user_id_required": "Die Benutzer-ID ist erforderlich.",
   "monitor.window_minutes_invalid": "Das Statistikfenster muss zwischen 1 und 1440 Minuten liegen."
 }

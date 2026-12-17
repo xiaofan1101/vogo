@@ -1,5 +1,6 @@
 {
   "export.cancel_not_allowed": "You can only cancel pending or running export tasks that you created.",
+  "export.cancel_queued_only": "Batch cancellation only applies to your own queued export tasks.",
   "export.cleanup_expired_failed": "Could not clean up expired export {task} of tenant {tenant}: {error}",
   "export.cleanup_operations_failed": "Could not clean up operations data of tenant {tenant}: {error}",
   "export.cleanup_orphan_failed": "Could not clean up orphaned export file {attachment} of tenant {tenant}: {error}",

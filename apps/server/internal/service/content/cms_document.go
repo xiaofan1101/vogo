@@ -351,39 +351,8 @@ func (s *sCms) DocumentDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sCms) DocumentStatus(ctx context.Context, id int64, status int) error {
-	tenantID := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		if err := validateDocumentArticleTx(ctx, tx, tenantID, id); err != nil {
-			return err
-		}
-		data := do.CmsArticle{Status: status, UpdatedBy: bizctx.UserID(ctx)}
-		if status == consts.StatusEnabled {
-			var current struct {
-				PublishedAt *gtime.Time `json:"published_at"`
-			}
-			if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("published_at").
-				Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).Scan(&current); err != nil {
-				if pgmodel.IsNoRows(err) {
-					return cmsDocumentParamError("content.document_not_found")
-				}
-				return err
-			}
-			if current.PublishedAt == nil {
-				data.PublishedAt = gtime.Now()
-			}
-		}
-		result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-			Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).Data(data).Update()
-		if err != nil {
-			return err
-		}
-		affected, _ := result.RowsAffected()
-		if affected != 1 {
-			return cmsDocumentParamError("content.document_not_found")
-		}
-		return nil
-	})
+func (s *sCms) DocumentStatus(ctx context.Context, ids []int64, status int) error {
+	return setPublicationStatus(ctx, ids, status, consts.CmsDocumentType)
 }
 
 func (s *sCms) PublicDocumentSearch(ctx context.Context, input *model.CmsDocumentSearchInput) (*model.CmsArticleListOutput, error) {

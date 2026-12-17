@@ -25438,6 +25438,7 @@
         "properties": {
           "expireAt": {
             "description": "续费后的到期时间，带 Z 或时区偏移的 RFC 3339",
+            "maxLength": 40,
             "type": "string"
           },
           "id": {

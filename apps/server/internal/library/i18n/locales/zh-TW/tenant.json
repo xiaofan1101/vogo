@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "只有資料已清除的租戶可以重新開通",
   "tenant.inbox_expiry_reminder_content": "您的租戶「{tenant}」將於 {expireAt} 到期，請及時續費以免影響正常使用。",
   "tenant.inbox_expiry_reminder_title": "租戶即將到期提醒",
-  "tenant.inbox_platform_password_reset_content": "平台管理員已重設您的登入密碼，所有已登入的工作階段均已登出。請使用平台提供的臨時密碼登入，並依提示設定新密碼。{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "平台管理員已重設您的登入密碼，所有已登入的工作階段均已登出。請使用平台提供的臨時密碼登入，並依提示設定新密碼。{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": "本租戶的後台登入 IP 白名單也已清空，現在不限制登入的 IP 位址，請登入後視需要重新設定。",
   "tenant.inbox_platform_password_reset_mfa_cleared": "您帳號的兩步驟驗證也已一併清除，登入後請重新開啟。",
   "tenant.inbox_platform_password_reset_title": "登入密碼已被平台重設",

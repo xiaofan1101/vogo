@@ -207,6 +207,10 @@
     "errors": {
       "legal_consent_required": "Bitte lesen und akzeptieren Sie zuerst die Nutzungsvereinbarung und die Datenschutzerklärung.",
       "mfa_ticket_invalid": "Die Zwei-Faktor-Authentifizierung ist abgelaufen (mehr als 5 Minuten, zu viele Versuche oder geänderter Kontostatus). Bitte melden Sie sich erneut an."
-    }
+    },
+    "existing": "Code vorhanden",
+    "activation": "Einladung aktivieren",
+    "passwordGate": "Ihre Administration verlangt, dass Sie vor dem Fortfahren Ihr Passwort ändern.",
+    "mfaGate": "Bitte aktivieren Sie zuerst die Zwei-Faktor-Authentifizierung."
   }
 }

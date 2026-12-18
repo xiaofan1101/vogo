@@ -355,5 +355,7 @@
   "config.trusted_proxy_locks_out": "Dengan proxy tepercaya yang baru, IP Anda akan ditentukan sebagai {ip}, yang tidak ada dalam daftar izin IP masuk admin atau ada dalam daftar blokir IP global. Menyimpan akan mengunci Anda dari konsol admin.",
   "config.csp_invalid": "Tulis Content Security Policy dalam satu baris tanpa baris baru atau karakter kontrol lainnya.",
   "config.outbound_origins_invalid": "Masukkan satu alamat internal per baris yang diawali http:// atau https://, tanpa jalur.",
-  "config.outbound_cidrs_invalid": "Masukkan satu rentang internal per baris, misalnya 10.0.0.0/8."
+  "config.outbound_cidrs_invalid": "Masukkan satu rentang internal per baris, misalnya 10.0.0.0/8.",
+  "config.items.security.mfa.requireMember.name": "Daftar anggota · Wajibkan MFA",
+  "config.items.security.mfa.requireMember.remark": "Aktifkan autentikasi dua faktor terlebih dahulu. (TOTP)"
 }

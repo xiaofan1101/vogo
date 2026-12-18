@@ -355,5 +355,7 @@
   "config.trusted_proxy_locks_out": "新しい信頼できるプロキシの設定では、現在の IP は {ip} と判定されます。この IP は管理画面ログインの IP 許可リストに含まれていないか、グローバル IP ブロックリストに含まれているため、保存すると管理画面に入れなくなります",
   "config.csp_invalid": "コンテンツセキュリティポリシーは 1 行で記述し、改行やその他の制御文字を含めないでください",
   "config.outbound_origins_invalid": "内部ネットワークアドレスは 1 行に 1 つ、http:// または https:// で始まるアドレスを入力し、パスは含めないでください",
-  "config.outbound_cidrs_invalid": "内部ネットワークのサブネットは 1 行に 1 つ入力してください（例：10.0.0.0/8）"
+  "config.outbound_cidrs_invalid": "内部ネットワークのサブネットは 1 行に 1 つ入力してください（例：10.0.0.0/8）",
+  "config.items.security.mfa.requireMember.name": "会員一覧 · 二段階認証を必須にする",
+  "config.items.security.mfa.requireMember.remark": "先に 2 段階認証を有効にしてください (TOTP)"
 }

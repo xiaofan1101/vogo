@@ -27,7 +27,7 @@ import {
   setUserStatusApi,
   unlockUserApi,
 } from '#/api/system/user';
-import { resetUserMfaApi } from '#/api/system/user-mfa';
+import AccountSecurity from '#/components/account-security/index.vue';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
@@ -51,6 +51,7 @@ import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 import { joinList, withNote } from '#/utils/list-text';
+import { StepUpInterrupted } from '#/utils/response-error-code';
 
 import UserBatchActions from './batch-actions.vue';
 import UserDetail from './detail.vue';
@@ -123,6 +124,8 @@ const datePickerPresets = computed(() => createDatePickerPresets());
 const userStore = useUserStore();
 const router = useRouter();
 const route = useRoute();
+
+const security = ref<InstanceType<typeof AccountSecurity>>();
 const loading = ref(false);
 const dataSource = ref<UserApi.Item[]>([]);
 const editOpen = ref(false);
@@ -269,6 +272,18 @@ const passwordChangeActions = computed(() => {
       ].join(' '),
       run: () => handleBatchAction((ids) => setUserPasswordChangeRequestApi(ids, 'require')),
     },
+    {
+      key: 'cancelPasswordChange',
+      label: $t('system.user.passwordChange.cancel'),
+      title: blocked,
+      disabled:
+        Boolean(blocked) || !allSelected((row) => row.passwordChangeRequested !== undefined),
+      confirm: [
+        $t('system.texts.batchSelectedUsersArg0', { arg0: batchSelectedIds.value.length }),
+        $t('system.user.passwordChange.cancelHint'),
+      ].join(' '),
+      run: () => handleBatchAction((ids) => setUserPasswordChangeRequestApi(ids, 'cancel')),
+    },
   ];
 });
 
@@ -408,6 +423,8 @@ async function handleResetPasswordSubmit() {
     await resetUserPasswordApi([resetTarget.value.id], resetPassword.value);
     message.success($t('system.texts.passwordResetSuccessfully'));
     resetOpen.value = false;
+  } catch (error) {
+    if (!(error instanceof StepUpInterrupted)) throw error;
   } finally {
     resetting.value = false;
   }
@@ -463,18 +480,6 @@ function handleRestoreRenameHandled(record: UserApi.Item) {
     async onOk() {
       await markUserRestoreRenameHandledApi(record.id);
       message.success($t('system.texts.operationSuccessful'));
-      await loadData();
-    },
-  });
-}
-
-function handleResetMfa(record: UserApi.Item) {
-  Modal.confirm({
-    title: $t('system.texts.resetMfa'),
-    content: $t('system.texts.resetMfaConfirm', { arg0: record.username }),
-    async onOk() {
-      await resetUserMfaApi(record.id);
-      message.success($t('system.texts.mfaReset'));
       await loadData();
     },
   });
@@ -576,6 +581,12 @@ async function loadSearchOptions() {
 }
 onMounted(loadSearchOptions);
 // 单行操作继续遵守当前账号和平台超管限制。
+// 重置二次验证不可用时的提示：未开启，或按锁定规则不能操作这个账号。
+function resetMfaHint(record: UserApi.Item) {
+  if (!record.mfaEnabled) return $t('core.mfa.statusDisabled');
+  return isManualLockDisabled(record) ? $t('security.unavailable') : undefined;
+}
+
 function rowActions(record: UserApi.Item) {
   const resetReason = passwordBlockedReason(record, true);
   const changeReason = passwordBlockedReason(record);
@@ -587,6 +598,26 @@ function rowActions(record: UserApi.Item) {
       access: 'system:user:edit',
       disabled: record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value,
       run: () => handleEdit(record),
+    },
+
+    {
+      key: 'security',
+      access: 'system:user:security',
+      label: $t('security.title'),
+      run: () => security.value?.open(record),
+    },
+    {
+      key: 'kick',
+      access: 'monitor:online:kick',
+      label: $t('security.kick'),
+      disabled: Boolean(isManualLockDisabled(record)),
+      run: () => security.value?.confirm('kick', record),
+    },
+    {
+      key: 'log',
+      access: 'monitor:login-log:list',
+      label: $t('system.texts.loginLogs'),
+      run: () => router.push({ path: '/monitor/login-log', query: { account: record.username } }),
     },
     {
       key: 'resetPwd',
@@ -636,9 +667,9 @@ function rowActions(record: UserApi.Item) {
       key: 'resetMfa',
       access: 'system:user:resetMfa',
       label: $t('system.texts.resetMfa'),
-      run: () => handleResetMfa(record),
-      visible: Boolean(record.mfaEnabled),
-      disabled: Boolean(isManualLockDisabled(record)),
+      run: () => security.value?.confirm('reset-mfa', record),
+      title: resetMfaHint(record),
+      disabled: !record.mfaEnabled || Boolean(isManualLockDisabled(record)),
     },
     {
       key: 'delete',
@@ -741,6 +772,13 @@ function rowActions(record: UserApi.Item) {
         @delete="handleBatchDelete"
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
+      />
+      <AccountSecurity
+        ref="security"
+        :self-id="userStore.userInfo?.userId"
+        :ids="batchSelectedIds"
+        :busy="!!batchLoadingAction || loading"
+        @success="handleBatchSuccess"
       />
       <UserBatchActions
         :dept-options="deptOptions"

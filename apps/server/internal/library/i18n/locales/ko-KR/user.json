@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "현재 테넌트를 사용할 수 없습니다.",
   "user.username_exists": "사용자 이름이 이미 존재합니다.",
   "user.valid_until_before_from": "계정 만료 시간은 시작 시간보다 이를 수 없습니다.",
-  "user.validity_self": "본인 계정의 유효 기간은 변경할 수 없습니다."
+  "user.validity_self": "본인 계정의 유효 기간은 변경할 수 없습니다.",
+  "user.security_unavailable": "계정, 권한 또는 채널을 이용할 수 없습니다"
 }

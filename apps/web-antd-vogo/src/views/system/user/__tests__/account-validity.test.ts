@@ -15,6 +15,7 @@ import UserManagement from '../index.vue';
 
 const api = vi.hoisted(() => ({ edit: vi.fn(), list: vi.fn(), hidden: new Set<string>() }));
 // 带参数的文案把参数值附在键后面，便于断言有效期的起止时间。
+vi.mock('#/api/request', () => ({ requestClient: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? [key, ...Object.values(params)].join(' ') : key,

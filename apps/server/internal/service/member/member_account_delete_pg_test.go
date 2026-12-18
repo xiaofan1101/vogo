@@ -273,7 +273,7 @@ func TestMemberSelfDeleteOnlyMarksTheAccountPostgres(t *testing.T) {
 		if after, err := systemsession.CurrentSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalMember, member.Id); err != nil || after <= before {
 			return fmt.Errorf("deletion must revoke every session, version %d -> %d (%v)", before, after, err)
 		}
-		if Member().matchPortalMemberSession(ctx, tenant, member.Id, fx.auth.SessionId) {
+		if Member().matchPortalMemberSession(ctx, tenant, member.Id, fx.auth.SessionId, fx.auth.SessionVersion) {
 			return fmt.Errorf("the server-side session must be removed")
 		}
 		if err := MemberAuth().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: grant, Username: member.Username}); err == nil {

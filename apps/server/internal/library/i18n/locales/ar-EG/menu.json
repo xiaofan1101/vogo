@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "المفتاح الرئيسي للتشفير",
   "menu.seed.TenantExport": "تصدير المستأجرين",
   "menu.seed.TenantPackageExport": "تصدير الباقات",
-  "menu.seed.TenantBatchStatus": "تفعيل أو تعطيل عدة مستأجرين"
+  "menu.seed.TenantBatchStatus": "تفعيل أو تعطيل عدة مستأجرين",
+  "menu.seed.TenantMemberForcePasswordChange": "فرض تغيير كلمة المرور",
+  "menu.seed.TenantMemberLock": "قفل الحساب",
+  "menu.seed.TenantMemberUnlock": "إلغاء قفل الحساب",
+  "menu.seed.TenantMemberKick": "تسجيل الخروج من الكل",
+  "menu.seed.UserPolicy": "إدارة سياسة الحساب",
+  "menu.seed.UserDelivery": "التحقق والإشعارات",
+  "menu.seed.UserDevice": "تسجيل الخروج من الجهاز",
+  "menu.seed.UserSecurity": "أمان الحساب",
+  "menu.seed.TenantMemberPolicy": "إدارة سياسة الحساب",
+  "menu.seed.TenantMemberDelivery": "التحقق والإشعارات",
+  "menu.seed.TenantMemberDevice": "تسجيل الخروج من الجهاز",
+  "menu.seed.TenantMemberSecurity": "أمان الحساب"
 }

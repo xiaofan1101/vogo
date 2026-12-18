@@ -3,6 +3,7 @@ import type { MemberApi } from '#/api/member/member';
 import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { IconifyIcon } from '@vben/icons';
 
@@ -14,9 +15,9 @@ import {
   getMemberLevelListApi,
   getMemberListApi,
   importMembersApi,
-  resetMemberMfaApi,
   setMemberStatusApi,
 } from '#/api/member/member';
+import AccountSecurity from '#/components/account-security/index.vue';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
@@ -60,6 +61,8 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
   },
 ]);
 
+const router = useRouter();
+const security = ref<InstanceType<typeof AccountSecurity>>();
 const loading = ref(false);
 
 const dataSource = ref<MemberApi.MemberItem[]>([]);
@@ -174,18 +177,6 @@ function handleDelete(record: MemberApi.MemberItem) {
   });
 }
 
-// 会员丢了验证器又没有恢复码时，由商家重置二次验证；会员的全部会话随之失效。
-function handleResetMfa(record: MemberApi.MemberItem) {
-  Modal.confirm({
-    content: $t('member.list.resetMfaConfirm', { name: record.username }),
-    title: $t('member.list.resetMfa'),
-    async onOk() {
-      await resetMemberMfaApi(record.id);
-      message.success($t('member.list.resetMfaDone'));
-    },
-  });
-}
-
 async function handleStatus(record: MemberApi.MemberItem, checked: boolean) {
   await setMemberStatusApi([record.id], checked ? 1 : 2);
   record.status = checked ? 1 : 2;
@@ -256,8 +247,46 @@ async function reloadAfterGroup() {
   clearBatchSelection();
   await loadData();
 }
+const detail = ref<MemberApi.MemberItem>();
 function moreActions(record: MemberApi.MemberItem) {
   return [
+    {
+      key: 'security',
+      access: 'member:tenant-member:security',
+      label: $t('security.title'),
+      run: () => security.value?.open(record),
+    },
+    {
+      key: 'forcePasswordChange',
+      access: 'member:tenant-member:force-password-change',
+      label: $t(
+        record.passwordChangeRequested
+          ? 'system.user.passwordChange.cancel'
+          : 'system.user.passwordChange.require',
+      ),
+      disabled: !record.hasLocalPassword || record.passwordChangeRequested === undefined,
+      title: record.hasLocalPassword ? undefined : $t('security.noPassword'),
+      run: () =>
+        security.value?.confirm(record.passwordChangeRequested ? 'cancel' : 'require', record),
+    },
+    {
+      key: 'lock',
+      access: record.isLocked ? 'member:tenant-member:unlock' : 'member:tenant-member:lock',
+      label: $t(record.isLocked ? 'system.texts.unlock' : 'system.texts.lock'),
+      run: () => security.value?.confirm(record.isLocked ? 'unlock' : 'lock', record),
+    },
+    {
+      key: 'kick',
+      access: 'member:tenant-member:kick',
+      label: $t('security.kick'),
+      run: () => security.value?.confirm('kick', record),
+    },
+    {
+      key: 'log',
+      access: 'member:login-log:list',
+      label: $t('system.texts.loginLogs'),
+      run: () => router.push({ path: '/member/login-log', query: { account: record.username } }),
+    },
     {
       key: 'points',
       access: 'member:tenant-member:points',
@@ -274,13 +303,17 @@ function moreActions(record: MemberApi.MemberItem) {
       key: 'reset-password',
       access: 'member:tenant-member:reset-password',
       label: $t('member.list.resetPassword'),
+      disabled: !record.hasLocalPassword,
+      title: record.hasLocalPassword ? undefined : $t('security.noPassword'),
       run: () => passwordDialog.value?.open(record),
     },
     {
       key: 'reset-mfa',
       access: 'member:tenant-member:reset-mfa',
       label: $t('member.list.resetMfa'),
-      run: () => handleResetMfa(record),
+      disabled: !record.mfaEnabled,
+      title: record.mfaEnabled ? undefined : $t('core.mfa.statusDisabled'),
+      run: () => security.value?.confirm('reset-mfa', record),
     },
     {
       key: 'delete',
@@ -379,6 +412,13 @@ function moreActions(record: MemberApi.MemberItem) {
         @enable="handleBatchStatus(true)"
       />
 
+      <AccountSecurity
+        ref="security"
+        member
+        :ids="selectedIds"
+        :busy="!!batchLoadingAction || loading"
+        @success="reloadAfterGroup"
+      />
       <a-button
         v-access:code="'member:group:edit'"
         :disabled="selectedRowKeys.length === 0"
@@ -431,6 +471,13 @@ function moreActions(record: MemberApi.MemberItem) {
           v-else-if="column.key === 'action'"
           :items="[
             {
+              key: 'detail',
+              label: $t('system.texts.details'),
+              run: () => {
+                detail = record;
+              },
+            },
+            {
               key: 'editor',
               label: $t('member.common.edit'),
               access: 'member:tenant-member:edit',
@@ -442,6 +489,33 @@ function moreActions(record: MemberApi.MemberItem) {
       </template>
     </a-table>
 
+    <a-drawer
+      :open="!!detail"
+      :title="$t('system.texts.details')"
+      width="min(620px, 100vw)"
+      @close="detail = undefined"
+    >
+      <a-descriptions v-if="detail" bordered :column="1" size="small">
+        <a-descriptions-item
+          v-for="item in [
+            'username',
+            'userId',
+            'nickname',
+            'realName',
+            'phone',
+            'email',
+            'levelName',
+            'groupName',
+            'points',
+            'balance',
+          ] as const"
+          :key="item"
+          :label="columns.find((col) => 'dataIndex' in col && col.dataIndex === item)?.title"
+        >
+          {{ detail[item] === '' ? '—' : (detail[item] ?? '—') }}
+        </a-descriptions-item>
+      </a-descriptions>
+    </a-drawer>
     <MemberEditor ref="editor" :level-list="levelList" :group-list="groupList" :reload="loadData" />
     <PointsDialog ref="pointsDialog" :reload="loadData" />
     <PasswordDialog ref="passwordDialog" />

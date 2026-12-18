@@ -2,12 +2,14 @@ package member
 
 import (
 	"context"
-	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/member"
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/service/accountsecurity"
 	memberservice "vogo/internal/service/member"
+	systemauth "vogo/internal/service/system/auth"
 )
 
 var Member = cMember{}
@@ -48,11 +50,22 @@ func (c *cMember) SetStatus(ctx context.Context, req *v1.TenantMemberStatusReq) 
 
 func (c *cMember) ResetPassword(ctx context.Context, req *v1.TenantMemberResetPasswordReq) (res *v1.TenantMemberResetPasswordRes, err error) {
 	err = memberservice.Member().ResetPassword(ctx, req.Id, req.Password)
+	if err == nil {
+		accountsecurity.RecordCompleted(ctx, true, "reset-password", req.Id)
+	}
 	return &v1.TenantMemberResetPasswordRes{}, err
 }
 
 func (c *cMember) ResetMfa(ctx context.Context, req *v1.TenantMemberResetMfaReq) (res *v1.TenantMemberResetMfaRes, err error) {
-	return &v1.TenantMemberResetMfaRes{}, memberservice.Member().ResetMfa(ctx, req.Id)
+	if err := systemauth.Auth().VerifyOperator(ctx, req.Password); err != nil {
+		return nil, err
+	}
+
+	if err = memberservice.Member().ResetMfa(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	accountsecurity.RecordCompleted(ctx, true, "reset-mfa", req.Id)
+	return &v1.TenantMemberResetMfaRes{}, nil
 }
 
 func (c *cMember) ImportCSV(ctx context.Context, req *v1.TenantMemberCSVImportReq) (*v1.TenantMemberCSVImportRes, error) {

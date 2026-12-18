@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "Hanya tenant yang datanya sudah dihapus yang dapat dibuka kembali.",
   "tenant.inbox_expiry_reminder_content": "Tenant Anda “{tenant}” akan kedaluwarsa pada {expireAt}. Perpanjang tepat waktu agar layanan tidak terputus.",
   "tenant.inbox_expiry_reminder_title": "Tenant Anda akan segera kedaluwarsa",
-  "tenant.inbox_platform_password_reset_content": "Administrator platform mengatur ulang kata sandi masuk Anda, dan semua sesi yang masuk telah dikeluarkan. Masuk dengan kata sandi sementara yang diberikan platform dan tetapkan kata sandi baru saat diminta.{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "Administrator platform mengatur ulang kata sandi masuk Anda, dan semua sesi yang masuk telah dikeluarkan. Masuk dengan kata sandi sementara yang diberikan platform dan tetapkan kata sandi baru saat diminta.{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": " Daftar izin IP masuk konsol admin tenant ini juga telah dikosongkan, sehingga proses masuk tidak lagi dibatasi berdasarkan alamat. Atur lagi setelah Anda masuk jika diperlukan.",
   "tenant.inbox_platform_password_reset_mfa_cleared": " Autentikasi dua faktor pada akun Anda juga telah dihapus. Aktifkan lagi setelah Anda masuk.",
   "tenant.inbox_platform_password_reset_title": "Kata sandi masuk Anda diatur ulang oleh platform",

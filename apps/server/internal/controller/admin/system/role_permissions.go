@@ -9,6 +9,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/service/system/protection"
 	systemrole "vogo/internal/service/system/role"
 )
 
@@ -48,6 +49,10 @@ func roleWorkspaceResponse(output *model.RolePermissionWorkspace) (*v1.RoleWorks
 }
 
 func (c *cRole) SavePermissions(ctx context.Context, req *v1.RolePermissionSaveReq) (*v1.RolePermissionSaveRes, error) {
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	if verifyErr != nil {
+		return nil, verifyErr
+	}
 	if req.MenuIds == nil || req.DeptIds == nil || req.FieldPermissions == nil || req.APIPermissions == nil {
 		return nil, inputerror.New(consts.CodeParamMissing, "validation.role_permissions_incomplete")
 	}

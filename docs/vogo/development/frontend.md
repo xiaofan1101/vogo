@@ -105,6 +105,7 @@ export async function setPostStatusApi(ids: string[], status: number) {
 - 行操作用 [TableRowActions](../../../apps/web-antd-vogo/src/components/table-row-actions.vue)，列定义用 [createActionColumn](../../../apps/web-antd-vogo/src/utils/action-column.ts)。按使用频率排列，先按 `access` 和 `visible` 过滤，再把危险操作放在末尾。最多 3 项时直接显示，超过 3 项时显示前 2 项和「更多」。租户列表需要常驻「详情、编辑、续费」，用 `:primary-count="3"` 配合 `createActionColumn('business')`。
 - 列宽按该列同一行能同时展示的最大操作数设置。`1`、`2`、`3` 对应 90、140、180px，`'more'` 和 `'business'` 对应 200、240px。长文案可传第二个参数指定宽度。切换页码或权限时保持列宽，按钮不换行。
 - 每项提供稳定唯一的 `key`、本地化 `label` 和 `run`，需要授权时传 `access`。`disabled` 配合 `title` 说明禁用原因。异步操作返回 Promise，组件处理等待和重复点击。已有独立子菜单的特殊交互可用默认插槽，插槽内自行做权限判断。
+- 用户与会员列表引用 [AccountSecurity](../../../apps/web-antd-vogo/src/components/account-security/index.vue) 处理账号安全、操作人复核及批量操作。权限来自 [actions.ts](../../../apps/web-antd-vogo/src/components/account-security/actions.ts)。重置二次验证无权限时隐藏，未开启时禁用并说明原因。批量确认要冻结当时的跨页选择。前端只交目标 ID 和动作，收件地址由后端确定。
 - 单条删除用 `Modal.confirm`，`onOk` 里依次调接口、`clearBatchSelection()`、`message.success`、重新加载。
 - 用 `useListQuery` 保存已提交的筛选条件。列表请求、翻页和全量导出读取 `applied.value`。搜索和重置调用 `search()` 回到第 1 页，重置前先恢复各项默认值。`refresh()` 保留当前页、每页条数和排序，输入中的草稿不提交。三种操作通过 `useListQuery({ clearSelection, ... })` 清空勾选。切换业务范围时同样清空。翻页保留跨页勾选的记录和 ID，批量操作提交全部勾选项。不要在加载一页数据的函数中清空勾选。页面末尾调用 `useFieldAccess('<资源码>')`。
 

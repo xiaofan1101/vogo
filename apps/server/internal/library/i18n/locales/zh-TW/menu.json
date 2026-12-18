@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "加密主金鑰",
   "menu.seed.TenantExport": "匯出租戶",
   "menu.seed.TenantPackageExport": "匯出套餐",
-  "menu.seed.TenantBatchStatus": "批次啟停租戶"
+  "menu.seed.TenantBatchStatus": "批次啟停租戶",
+  "menu.seed.TenantMemberForcePasswordChange": "強制改密",
+  "menu.seed.TenantMemberLock": "鎖定帳號",
+  "menu.seed.TenantMemberUnlock": "解除帳號鎖定",
+  "menu.seed.TenantMemberKick": "全部登出",
+  "menu.seed.UserPolicy": "管理帳號原則",
+  "menu.seed.UserDelivery": "驗證與通知",
+  "menu.seed.UserDevice": "登出裝置",
+  "menu.seed.UserSecurity": "帳號安全",
+  "menu.seed.TenantMemberPolicy": "管理帳號原則",
+  "menu.seed.TenantMemberDelivery": "驗證與通知",
+  "menu.seed.TenantMemberDevice": "登出裝置",
+  "menu.seed.TenantMemberSecurity": "帳號安全"
 }

@@ -42,8 +42,9 @@ func TestPlatformPasswordResetNoticeRendersPerViewerLanguage(t *testing.T) {
 	}
 	for _, c := range cases {
 		text := platformPasswordResetNotice(c.mfa, c.ip)
+		text.Params["time"] = "2026-12-18 08:15"
 		zhTitle, zhContent := storedNotice(t, text, i18n.ZhCN)
-		if zhTitle != "登录密码已被平台重置" || zhContent != c.zhContent {
+		if zhTitle != "登录密码已被平台重置" || zhContent != c.zhContent+" (2026-12-18 08:15)" {
 			t.Fatalf("中文读出 = %q / %q", zhTitle, zhContent)
 		}
 		enTitle, enContent := storedNotice(t, text, i18n.EnUS)
@@ -51,9 +52,11 @@ func TestPlatformPasswordResetNoticeRendersPerViewerLanguage(t *testing.T) {
 			t.Fatalf("英文读出 = %q / %q", enTitle, enContent)
 		}
 	}
-	_, onlyMfa := storedNotice(t, platformPasswordResetNotice(true, false), i18n.EnUS)
+	text := platformPasswordResetNotice(true, false)
+	text.Params["time"] = "2026-12-18 08:15"
+	_, onlyMfa := storedNotice(t, text, i18n.EnUS)
 	want := "A platform administrator reset your sign-in password, and all signed-in sessions were signed out. Sign in with the temporary password provided by the platform and set a new password when prompted. Two-factor verification on your account was also cleared. Turn it on again after you sign in."
-	if onlyMfa != want {
+	if onlyMfa != want+" (2026-12-18 08:15)" {
 		t.Fatalf("只清除二次验证时的英文正文 = %q", onlyMfa)
 	}
 }

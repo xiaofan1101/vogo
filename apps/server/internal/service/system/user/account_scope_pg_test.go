@@ -51,7 +51,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 			}
 			return nil
 		}
-		if err := expectScopeError(User().ResetPassword(ctx, []int64{target}, "Takeover-9274!"), "resetting the password"); err != nil {
+		if err := expectScopeError(User().ResetPassword(ctx, []int64{target}, "Takeover-9274!", ""), "resetting the password"); err != nil {
 			return err
 		}
 		if err := expectScopeError(User().Lock(ctx, target, gtime.Now().Add(time.Hour)), "locking"); err != nil {
@@ -82,7 +82,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: target, RoleId: within}).Insert(); err != nil {
 			return err
 		}
-		return User().ResetPassword(ctx, []int64{target}, "Within-9274-Scope!")
+		return User().ResetPassword(ctx, []int64{target}, "Within-9274-Scope!", "")
 	})
 }
 

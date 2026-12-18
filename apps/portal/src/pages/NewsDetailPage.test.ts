@@ -72,6 +72,7 @@ describe('news detail page', () => {
     const host = await openArticle('release');
 
     await vi.waitFor(() => expect(host.querySelector('h1')?.textContent).toBe('版本发布'));
+    expect(host.querySelector('article h2')?.textContent).toBe('更新内容');
     expect(getArticleDetailApi).toHaveBeenCalledWith('release');
     expect(document.title).toBe('版本发布 - Nova 教育');
     expect(description()).toBe('本次版本的主要变化');

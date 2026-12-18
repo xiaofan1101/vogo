@@ -355,5 +355,7 @@
   "config.trusted_proxy_locks_out": "With the new trusted proxies your IP would resolve to {ip}, which is not in the admin sign-in IP allowlist or is in the global IP blocklist. Saving would lock you out of the admin console.",
   "config.csp_invalid": "Write the Content Security Policy on one line without line breaks or other control characters.",
   "config.outbound_origins_invalid": "Enter one internal address per line starting with http:// or https://, without a path.",
-  "config.outbound_cidrs_invalid": "Enter one internal range per line, for example 10.0.0.0/8."
+  "config.outbound_cidrs_invalid": "Enter one internal range per line, for example 10.0.0.0/8.",
+  "config.items.security.mfa.requireMember.name": "Require two-factor verification for members",
+  "config.items.security.mfa.requireMember.remark": "Applies to every sign-in method for this tenant. Individual requirements remain in effect when this switch is off."
 }

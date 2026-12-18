@@ -18,6 +18,7 @@ import (
 
 // AccountMfaState 是后台账号的二次验证列。MfaSecret 为空表示没有密钥；有密钥但 MfaEnabledAt 为空是尚未确认的绑定。
 type AccountMfaState struct {
+	MfaRequired       bool        `json:"mfa_required"`
 	Id                int64       `json:"id"`
 	TenantId          string      `json:"tenant_id"`
 	Username          string      `json:"username"`
@@ -30,7 +31,7 @@ type AccountMfaState struct {
 	MfaRecoveryCodes  *gjson.Json `json:"mfa_recovery_codes"`
 }
 
-const accountMfaStateFields = "id, tenant_id, username, password, local_login_enabled, identity_source_id, mfa_secret, mfa_enabled_at, mfa_last_used_step, mfa_recovery_codes"
+const accountMfaStateFields = "id, tenant_id, username, password, local_login_enabled, identity_source_id, mfa_secret, mfa_required, mfa_enabled_at, mfa_last_used_step, mfa_recovery_codes"
 
 // LocalAccount 表示账号使用本地密码登录；企业身份源账号的登录安全由身份源负责，不使用本系统的二次验证。
 func (s AccountMfaState) LocalAccount() bool {
@@ -122,10 +123,10 @@ func AdminMfaRequiredTx(ctx context.Context, tx gdb.TX, tenantId string) bool {
 	return systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, systemconfig.AdminMfaRequiredKey, false)
 }
 
-// AccountMfaSetupRequiredTx 判断账号是否必须先绑定二次验证：租户开启了要求、账号使用本地密码登录且尚未开启。
+// AccountMfaSetupRequiredTx 合并账号要求和租户策略，仅约束尚未绑定验证器的本地账号。
 // 登录签发令牌和 AccountGuard 都用它；只有没开启的本地账号才读配置，已开启或企业身份源账号不多查一次。
-func AccountMfaSetupRequiredTx(ctx context.Context, tx gdb.TX, tenantId string, identitySourceId int64, mfaEnabledAt *gtime.Time) bool {
-	return AccountMfaSetupRequired(identitySourceId, mfaEnabledAt, func() bool { return AdminMfaRequiredTx(ctx, tx, tenantId) })
+func AccountMfaSetupRequiredTx(ctx context.Context, tx gdb.TX, tenantId string, identitySourceId int64, mfaEnabledAt *gtime.Time, required bool) bool {
+	return AccountMfaSetupRequired(identitySourceId, mfaEnabledAt, func() bool { return required || AdminMfaRequiredTx(ctx, tx, tenantId) })
 }
 
 func AccountMfaSetupRequired(identitySourceId int64, mfaEnabledAt *gtime.Time, tenantRequires func() bool) bool {

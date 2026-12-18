@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "暗号化マスターキー",
   "menu.seed.TenantExport": "テナントの出力",
   "menu.seed.TenantPackageExport": "プランの出力",
-  "menu.seed.TenantBatchStatus": "テナントの一括有効化・無効化"
+  "menu.seed.TenantBatchStatus": "テナントの一括有効化・無効化",
+  "menu.seed.TenantMemberForcePasswordChange": "パスワード変更を要求",
+  "menu.seed.TenantMemberLock": "アカウントをロック",
+  "menu.seed.TenantMemberUnlock": "アカウントのロックを解除",
+  "menu.seed.TenantMemberKick": "全端末をログアウト",
+  "menu.seed.UserPolicy": "アカウントポリシー管理",
+  "menu.seed.UserDelivery": "確認と通知",
+  "menu.seed.UserDevice": "端末をログアウト",
+  "menu.seed.UserSecurity": "アカウントの安全性",
+  "menu.seed.TenantMemberPolicy": "アカウントポリシー管理",
+  "menu.seed.TenantMemberDelivery": "確認と通知",
+  "menu.seed.TenantMemberDevice": "端末をログアウト",
+  "menu.seed.TenantMemberSecurity": "アカウントの安全性"
 }

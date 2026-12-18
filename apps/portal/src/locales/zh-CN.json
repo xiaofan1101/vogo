@@ -207,6 +207,10 @@
     "errors": {
       "legal_consent_required": "请先阅读并同意《用户协议》《隐私政策》。",
       "mfa_ticket_invalid": "二次验证已失效（超过 5 分钟、尝试次数过多或账号状态有变），请重新登录。"
-    }
+    },
+    "existing": "已有验证码",
+    "activation": "激活邀请",
+    "passwordGate": "管理员要求你修改密码，完成后才能进入系统。",
+    "mfaGate": "请先开启二次验证"
   }
 }

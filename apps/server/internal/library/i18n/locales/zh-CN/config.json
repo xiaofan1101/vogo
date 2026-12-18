@@ -355,5 +355,7 @@
   "config.trusted_proxy_locks_out": "按新的可信代理，你当前的 IP 会识别成 {ip}，它不在后台登录 IP 白名单里或在全局 IP 黑名单里，保存后你会进不了后台",
   "config.csp_invalid": "内容安全策略要写在一行里，不能有换行或其他控制字符",
   "config.outbound_origins_invalid": "内网地址每行写一个 http:// 或 https:// 开头的地址，不能带路径",
-  "config.outbound_cidrs_invalid": "内网网段每行写一个，例如 10.0.0.0/8"
+  "config.outbound_cidrs_invalid": "内网网段每行写一个，例如 10.0.0.0/8",
+  "config.items.security.mfa.requireMember.name": "要求会员开启二次验证",
+  "config.items.security.mfa.requireMember.remark": "仅影响本租户。通过密码、短信、第三方账号或扫码登录的会员都需要先绑定验证器。关闭后，单独对会员设置的要求仍有效。"
 }

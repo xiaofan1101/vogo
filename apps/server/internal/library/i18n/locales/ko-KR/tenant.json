@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "데이터가 삭제된 테넌트만 다시 개설할 수 있습니다.",
   "tenant.inbox_expiry_reminder_content": "테넌트 '{tenant}'이(가) {expireAt}에 만료됩니다. 정상적인 사용에 지장이 없도록 제때 갱신하세요.",
   "tenant.inbox_expiry_reminder_title": "테넌트 만료 예정 알림",
-  "tenant.inbox_platform_password_reset_content": "플랫폼 관리자가 로그인 비밀번호를 재설정하여 로그인된 모든 세션이 로그아웃되었습니다. 플랫폼에서 제공한 임시 비밀번호로 로그인한 후 안내에 따라 새 비밀번호를 설정하세요.{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "플랫폼 관리자가 로그인 비밀번호를 재설정하여 로그인된 모든 세션이 로그아웃되었습니다. 플랫폼에서 제공한 임시 비밀번호로 로그인한 후 안내에 따라 새 비밀번호를 설정하세요.{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": " 이 테넌트의 관리 콘솔 로그인 IP 허용 목록도 비워져 현재 로그인 주소에 제한이 없습니다. 로그인한 후 필요에 따라 다시 설정하세요.",
   "tenant.inbox_platform_password_reset_mfa_cleared": " 계정의 2단계 인증도 함께 해제되었습니다. 로그인한 후 다시 사용 설정하세요.",
   "tenant.inbox_platform_password_reset_title": "플랫폼에서 로그인 비밀번호를 재설정했습니다",

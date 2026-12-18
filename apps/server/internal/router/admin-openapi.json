@@ -3557,6 +3557,10 @@
             "minLength": 6,
             "type": "string"
           },
+          "invitation": {
+            "description": "使用邮件邀请激活未登录过的本地账号",
+            "type": "boolean"
+          },
           "newPassword": {
             "maxLength": 128,
             "type": "string"
@@ -11125,8 +11129,14 @@
           "groupName": {
             "type": "string"
           },
+          "hasLocalPassword": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
+          },
+          "isLocked": {
+            "type": "boolean"
           },
           "lastLoginAt": {
             "type": "string"
@@ -11141,8 +11151,17 @@
           "levelName": {
             "type": "string"
           },
+          "lockedUntil": {
+            "type": "string"
+          },
+          "mfaEnabled": {
+            "type": "boolean"
+          },
           "nickname": {
             "type": "string"
+          },
+          "passwordChangeRequested": {
+            "type": "boolean"
           },
           "phone": {
             "type": "string"
@@ -11188,6 +11207,12 @@
             "type": "string"
           },
           "username": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string"
+          },
+          "validUntil": {
             "type": "string"
           }
         },
@@ -11562,6 +11587,50 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "admin.member.TenantMemberManageSecurityReq": {
+        "properties": {
+          "action": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "device": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "from": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "password": {
+            "description": "操作人当前登录密码，只有要求重新绑定、作废恢复码、取消个人二次验证要求时需要；企业身份源账号没有本地密码，留空",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.member.TenantMemberManageSecurityRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.member.TenantMemberMenuDeleteReq": {
@@ -12195,6 +12264,11 @@
           "id": {
             "format": "int64",
             "type": "integer"
+          },
+          "password": {
+            "description": "操作人当前登录密码；企业身份源账号没有本地密码，留空",
+            "maxLength": 128,
+            "type": "string"
           }
         },
         "required": [
@@ -12225,6 +12299,161 @@
       },
       "admin.member.TenantMemberResetPasswordRes": {
         "properties": {},
+        "type": "object"
+      },
+      "admin.member.TenantMemberSecurityBinding": {
+        "properties": {
+          "boundAt": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.member.TenantMemberSecurityDevice": {
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "loginTime": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.member.TenantMemberSecurityEvent": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.member.TenantMemberSecurityReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.member.TenantMemberSecurityRes": {
+        "properties": {
+          "active": {
+            "description": "账号当前能否登录：启用、在有效期内且未锁定",
+            "type": "boolean"
+          },
+          "bindings": {
+            "items": {
+              "$ref": "#/components/schemas/admin.member.TenantMemberSecurityBinding"
+            },
+            "type": "array"
+          },
+          "canInvite": {
+            "type": "boolean"
+          },
+          "canMail": {
+            "type": "boolean"
+          },
+          "canSms": {
+            "type": "boolean"
+          },
+          "changeRequested": {
+            "type": "boolean"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/admin.member.TenantMemberSecurityDevice"
+            },
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/admin.member.TenantMemberSecurityEvent"
+            },
+            "type": "array"
+          },
+          "local": {
+            "type": "boolean"
+          },
+          "lockedUntil": {
+            "type": "string"
+          },
+          "loginPhone": {
+            "type": "string"
+          },
+          "mail": {
+            "type": "string"
+          },
+          "mailVerified": {
+            "type": "boolean"
+          },
+          "mfaEnabled": {
+            "type": "boolean"
+          },
+          "mfaRequired": {
+            "type": "boolean"
+          },
+          "mfaSince": {
+            "type": "string"
+          },
+          "mustChange": {
+            "type": "boolean"
+          },
+          "passwordChangedAt": {
+            "type": "string"
+          },
+          "passwordExpired": {
+            "type": "boolean"
+          },
+          "phoneVerified": {
+            "type": "boolean"
+          },
+          "recoveryCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tenantMfaRequired": {
+            "type": "boolean"
+          },
+          "validFrom": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "admin.member.TenantMemberSetGroupReq": {
@@ -17806,6 +18035,10 @@
           "homePath": {
             "type": "string"
           },
+          "localPassword": {
+            "description": "账号有本地登录密码；账号安全操作据此决定是否要求输入密码复核",
+            "type": "boolean"
+          },
           "mfaSetupRequired": {
             "description": "租户要求开启二次验证而账号尚未绑定，需先到个人中心绑定",
             "type": "boolean"
@@ -18565,6 +18798,10 @@
             "format": "int64",
             "minimum": 1,
             "type": "integer"
+          },
+          "operatorPassword": {
+            "maxLength": 128,
+            "type": "string"
           }
         },
         "required": [
@@ -18671,6 +18908,10 @@
           },
           "name": {
             "maxLength": 64,
+            "type": "string"
+          },
+          "operatorPassword": {
+            "maxLength": 128,
             "type": "string"
           },
           "staleSeconds": {
@@ -18824,6 +19065,10 @@
             "format": "int64",
             "minimum": 1,
             "type": "integer"
+          },
+          "operatorPassword": {
+            "maxLength": 128,
+            "type": "string"
           },
           "status": {
             "enum": [
@@ -19126,6 +19371,10 @@
             },
             "maxItems": 100,
             "type": "array"
+          },
+          "operatorPassword": {
+            "maxLength": 128,
+            "type": "string"
           }
         },
         "required": [
@@ -19174,6 +19423,10 @@
           },
           "name": {
             "maxLength": 64,
+            "type": "string"
+          },
+          "operatorPassword": {
+            "maxLength": 128,
             "type": "string"
           },
           "path": {
@@ -19433,6 +19686,10 @@
             },
             "maxItems": 100,
             "type": "array"
+          },
+          "operatorPassword": {
+            "maxLength": 128,
+            "type": "string"
           },
           "status": {
             "enum": [
@@ -21603,6 +21860,10 @@
             },
             "maxItems": 100,
             "type": "array"
+          },
+          "operatorPassword": {
+            "maxLength": 128,
+            "type": "string"
           }
         },
         "required": [
@@ -21786,6 +22047,10 @@
       },
       "admin.system.RoleMembersRemoveReq": {
         "properties": {
+          "operatorPassword": {
+            "maxLength": 128,
+            "type": "string"
+          },
           "roleId": {
             "format": "int64",
             "type": "integer"
@@ -21925,6 +22190,10 @@
           },
           "name": {
             "maxLength": 64,
+            "type": "string"
+          },
+          "operatorPassword": {
+            "maxLength": 128,
             "type": "string"
           },
           "remark": {
@@ -22147,6 +22416,10 @@
             },
             "maxItems": 100,
             "type": "array"
+          },
+          "operatorPassword": {
+            "maxLength": 128,
+            "type": "string"
           },
           "status": {
             "enum": [
@@ -22730,6 +23003,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "operatorPassword": {
+            "maxLength": 128,
+            "type": "string"
+          },
           "password": {
             "maxLength": 128,
             "type": "string"
@@ -23045,6 +23322,50 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.UserManageSecurityReq": {
+        "properties": {
+          "action": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "device": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "from": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "password": {
+            "description": "操作人当前登录密码，只有要求重新绑定、作废恢复码、取消个人二次验证要求时需要；企业身份源账号没有本地密码，留空",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.system.UserManageSecurityRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.system.UserMfaDisableReq": {
         "properties": {
           "code": {
@@ -23120,6 +23441,11 @@
             "format": "int64",
             "minimum": 1,
             "type": "integer"
+          },
+          "password": {
+            "description": "操作人当前登录密码；企业身份源账号没有本地密码，留空",
+            "maxLength": 128,
+            "type": "string"
           }
         },
         "required": [
@@ -23329,6 +23655,10 @@
             "format": "int32",
             "type": "integer"
           },
+          "operatorPassword": {
+            "maxLength": 128,
+            "type": "string"
+          },
           "phone": {
             "maxLength": 20,
             "pattern": "^[0-9+() -]*$",
@@ -23354,6 +23684,10 @@
             },
             "maxItems": 20,
             "type": "array"
+          },
+          "operatorPassword": {
+            "maxLength": 128,
+            "type": "string"
           },
           "password": {
             "maxLength": 128,
@@ -23384,6 +23718,161 @@
       },
       "admin.system.UserRestoreRenameHandledRes": {
         "properties": {},
+        "type": "object"
+      },
+      "admin.system.UserSecurityBinding": {
+        "properties": {
+          "boundAt": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.UserSecurityDevice": {
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "loginTime": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.UserSecurityEvent": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.UserSecurityReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.system.UserSecurityRes": {
+        "properties": {
+          "active": {
+            "description": "账号当前能否登录：启用、在有效期内且未锁定",
+            "type": "boolean"
+          },
+          "bindings": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.UserSecurityBinding"
+            },
+            "type": "array"
+          },
+          "canInvite": {
+            "type": "boolean"
+          },
+          "canMail": {
+            "type": "boolean"
+          },
+          "canSms": {
+            "type": "boolean"
+          },
+          "changeRequested": {
+            "type": "boolean"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.UserSecurityDevice"
+            },
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.UserSecurityEvent"
+            },
+            "type": "array"
+          },
+          "local": {
+            "type": "boolean"
+          },
+          "lockedUntil": {
+            "type": "string"
+          },
+          "loginPhone": {
+            "type": "string"
+          },
+          "mail": {
+            "type": "string"
+          },
+          "mailVerified": {
+            "type": "boolean"
+          },
+          "mfaEnabled": {
+            "type": "boolean"
+          },
+          "mfaRequired": {
+            "type": "boolean"
+          },
+          "mfaSince": {
+            "type": "string"
+          },
+          "mustChange": {
+            "type": "boolean"
+          },
+          "passwordChangedAt": {
+            "type": "string"
+          },
+          "passwordExpired": {
+            "type": "boolean"
+          },
+          "phoneVerified": {
+            "type": "boolean"
+          },
+          "recoveryCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tenantMfaRequired": {
+            "type": "boolean"
+          },
+          "validFrom": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "admin.system.UserStatusReq": {
@@ -23428,6 +23917,37 @@
         "type": "object"
       },
       "admin.system.UserUnlockRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.UserVerifyContactReq": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "sms"
+            ],
+            "maxLength": 5,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 6,
+            "minLength": 6,
+            "type": "string"
+          },
+          "password": {
+            "description": "本人当前登录密码；企业身份源账号没有本地密码，留空",
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "code"
+        ],
+        "type": "object"
+      },
+      "admin.system.UserVerifyContactRes": {
         "properties": {},
         "type": "object"
       },
@@ -23807,6 +24327,10 @@
           "clearIpAllowlist": {
             "description": "同时清空租户的后台登录 IP 白名单",
             "type": "boolean"
+          },
+          "operatorPassword": {
+            "maxLength": 128,
+            "type": "string"
           },
           "tenantId": {
             "maxLength": 32,
@@ -27440,6 +27964,10 @@
             "description": "剩余可用的恢复码个数",
             "format": "int32",
             "type": "integer"
+          },
+          "required": {
+            "description": "账号或租户要求保留二次验证",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -27586,6 +28114,10 @@
             "maxLength": 6,
             "minLength": 6,
             "type": "string"
+          },
+          "invitation": {
+            "description": "使用邮件邀请激活未登录过的本地账号",
+            "type": "boolean"
           },
           "newPassword": {
             "maxLength": 128,
@@ -27911,6 +28443,12 @@
           },
           "levelId": {
             "type": "string"
+          },
+          "mfaSetupRequired": {
+            "type": "boolean"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
           },
           "nickname": {
             "type": "string"
@@ -54580,6 +55118,188 @@
         "x-response-type": "TenantMemberResetPasswordRes"
       }
     },
+    "/api/v1/admin/member/security": {
+      "get": {
+        "operationId": "TenantMemberSecurity",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.TenantMemberSecurityRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查看会员账号安全",
+        "tags": [
+          "会员管理"
+        ],
+        "x-permission": "member:tenant-member:security",
+        "x-request-type": "TenantMemberSecurityReq",
+        "x-response-type": "TenantMemberSecurityRes"
+      },
+      "post": {
+        "operationId": "TenantMemberManageSecurity",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.member.TenantMemberManageSecurityReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.TenantMemberManageSecurityRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "管理会员账号安全",
+        "tags": [
+          "会员管理"
+        ],
+        "x-permission": "member:tenant-member:policy,member:tenant-member:device,member:tenant-member:delivery,member:tenant-member:lock,member:tenant-member:unlock,member:tenant-member:reset-mfa,member:tenant-member:force-password-change,member:tenant-member:kick",
+        "x-request-type": "TenantMemberManageSecurityReq",
+        "x-response-type": "TenantMemberManageSecurityRes"
+      }
+    },
     "/api/v1/admin/member/sms-login/config": {
       "get": {
         "operationId": "OAuthSMSConfig",
@@ -74593,6 +75313,188 @@
         "x-response-type": "UserRestoreRenameHandledRes"
       }
     },
+    "/api/v1/admin/user/security": {
+      "get": {
+        "operationId": "UserSecurity",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserSecurityRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查看用户账号安全",
+        "tags": [
+          "用户管理"
+        ],
+        "x-permission": "system:user:security",
+        "x-request-type": "UserSecurityReq",
+        "x-response-type": "UserSecurityRes"
+      },
+      "post": {
+        "operationId": "UserManageSecurity",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.UserManageSecurityReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserManageSecurityRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "管理用户账号安全",
+        "tags": [
+          "用户管理"
+        ],
+        "x-permission": "system:user:policy,system:user:device,system:user:delivery,system:user:lock,system:user:unlock,system:user:resetMfa,monitor:online:kick",
+        "x-request-type": "UserManageSecurityReq",
+        "x-response-type": "UserManageSecurityRes"
+      }
+    },
     "/api/v1/admin/user/status": {
       "post": {
         "operationId": "UserStatus",
@@ -74773,6 +75675,97 @@
         "x-permission": "system:user:unlock",
         "x-request-type": "UserUnlockReq",
         "x-response-type": "UserUnlockRes"
+      }
+    },
+    "/api/v1/admin/user/verify-contact": {
+      "post": {
+        "operationId": "UserVerifyContact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.UserVerifyContactReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserVerifyContactRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "确认本人联系方式",
+        "tags": [
+          "个人中心"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "UserVerifyContactReq",
+        "x-response-type": "UserVerifyContactRes"
       }
     },
     "/api/v1/attachment/download": {

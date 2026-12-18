@@ -40,7 +40,7 @@ func TestSecurityMutationsAdvanceAuthoritativeSessionVersionInsideTenantTransact
 			function := findSecurityMutationMethod(t, parsed, target.receiver, method)
 			callback := findTenantTransactionCallback(function.Body)
 			if callback == nil {
-				t.Errorf("%s.%s must commit database changes with tenancy.Service().WithTenantContext", target.receiver, method)
+				t.Errorf("%s.%s must commit database changes in the tenant transaction", target.receiver, method)
 				continue
 			}
 			if !callbackUsesExplicitTX(callback) {
@@ -118,10 +118,15 @@ func findTenantTransactionCallback(body *ast.BlockStmt) *ast.FuncLit {
 			return true
 		}
 		selector, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || selector.Sel.Name != "WithTenantContext" || len(call.Args) < 3 {
+		if !ok || len(call.Args) < 3 {
 			return true
 		}
-		callback, _ = call.Args[2].(*ast.FuncLit)
+		pkg, _ := selector.X.(*ast.Ident)
+		protected := pkg != nil && pkg.Name == "protection" && (selector.Sel.Name == "Write" || selector.Sel.Name == "GrantChange")
+		if !protected && selector.Sel.Name != "WithTenantContext" {
+			return true
+		}
+		callback, _ = call.Args[len(call.Args)-1].(*ast.FuncLit)
 		return callback == nil
 	})
 	return callback

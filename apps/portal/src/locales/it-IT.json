@@ -207,6 +207,10 @@
     "errors": {
       "legal_consent_required": "Leggere e accettare prima i Termini di utilizzo e l'Informativa sulla privacy.",
       "mfa_ticket_invalid": "La verifica a due fattori non è più valida (oltre 5 minuti, troppi tentativi o modifica dello stato dell'account). Accedere di nuovo."
-    }
+    },
+    "existing": "Ho un codice",
+    "activation": "Attiva invito",
+    "passwordGate": "L’amministratore richiede di cambiare la password prima di continuare.",
+    "mfaGate": "Attivare prima l'autenticazione a due fattori."
   }
 }

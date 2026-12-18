@@ -207,6 +207,10 @@
     "errors": {
       "legal_consent_required": "Lea y acepte primero el Acuerdo de usuario y la Política de privacidad.",
       "mfa_ticket_invalid": "La autenticación de dos factores ha caducado (han pasado más de 5 minutos, ha habido demasiados intentos o la cuenta ha cambiado). Vuelva a iniciar sesión."
-    }
+    },
+    "existing": "Ya tengo código",
+    "activation": "Activar invitación",
+    "passwordGate": "El administrador exige que cambies la contraseña antes de continuar.",
+    "mfaGate": "Active primero la autenticación de dos factores."
   }
 }

@@ -170,14 +170,14 @@ func TestManagingAnAccountHeldBackOnlyByAnExpiringRestrictionIsRejectedPostgres(
 		if err != nil {
 			return err
 		}
-		if err := systemuser.User().ResetPassword(ctx, []int64{heldBack}, "Reset-Pass-8462!"); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
+		if err := systemuser.User().ResetPassword(ctx, []int64{heldBack}, "Reset-Pass-8462!", ""); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
 			return fmt.Errorf("an account whose only lasting role is wider than the operator must not be manageable, got %v", err)
 		}
 		lasting, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.wide, ef.lasting)
 		if err != nil {
 			return err
 		}
-		if err := systemuser.User().ResetPassword(ctx, []int64{lasting}, "Reset-Pass-8462!"); err != nil {
+		if err := systemuser.User().ResetPassword(ctx, []int64{lasting}, "Reset-Pass-8462!", ""); err != nil {
 			return fmt.Errorf("an account restricted by a lasting role stays manageable, got %v", err)
 		}
 		return nil
@@ -241,7 +241,7 @@ func TestGrantingRolesThatOutliveTheirRestrictionIsRejectedPostgres(t *testing.T
 			if err != nil {
 				return err
 			}
-			return systemuser.User().ResetPassword(ctx, []int64{target}, "Staggered-Grant-8462!")
+			return systemuser.User().ResetPassword(ctx, []int64{target}, "Staggered-Grant-8462!", "")
 		}},
 	}
 	for _, tc := range cases {
@@ -323,7 +323,7 @@ func TestGrantingAPendingRoleIsCheckedFromItsStartPostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return systemuser.User().ResetPassword(ctx, []int64{target}, "Pending-Grant-8462!")
+			return systemuser.User().ResetPassword(ctx, []int64{target}, "Pending-Grant-8462!", "")
 		}},
 	}
 	for _, tc := range cases {

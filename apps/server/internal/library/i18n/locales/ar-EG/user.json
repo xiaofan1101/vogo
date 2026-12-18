@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "المستأجر الحالي غير متاح",
   "user.username_exists": "اسم المستخدم موجود بالفعل",
   "user.valid_until_before_from": "لا يمكن أن يكون وقت انتهاء صلاحية الحساب أسبق من وقت سريانه",
-  "user.validity_self": "لا يمكنك تعديل مدة صلاحية حسابك"
+  "user.validity_self": "لا يمكنك تعديل مدة صلاحية حسابك",
+  "user.security_unavailable": "الحساب أو الصلاحية أو القناة غير متاحة"
 }

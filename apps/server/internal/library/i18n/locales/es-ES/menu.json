@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "Clave maestra de cifrado",
   "menu.seed.TenantExport": "Exportar inquilinos",
   "menu.seed.TenantPackageExport": "Exportar planes",
-  "menu.seed.TenantBatchStatus": "Activar o desactivar varios inquilinos"
+  "menu.seed.TenantBatchStatus": "Activar o desactivar varios inquilinos",
+  "menu.seed.TenantMemberForcePasswordChange": "Exigir cambio de contraseña",
+  "menu.seed.TenantMemberLock": "Bloquear cuenta",
+  "menu.seed.TenantMemberUnlock": "Desbloquear cuenta",
+  "menu.seed.TenantMemberKick": "Cerrar todas las sesiones",
+  "menu.seed.UserPolicy": "Gestionar política de cuenta",
+  "menu.seed.UserDelivery": "Verificación y avisos",
+  "menu.seed.UserDevice": "Cerrar sesión del dispositivo",
+  "menu.seed.UserSecurity": "Seguridad de la cuenta",
+  "menu.seed.TenantMemberPolicy": "Gestionar política de cuenta",
+  "menu.seed.TenantMemberDelivery": "Verificación y avisos",
+  "menu.seed.TenantMemberDevice": "Cerrar sesión del dispositivo",
+  "menu.seed.TenantMemberSecurity": "Seguridad de la cuenta"
 }

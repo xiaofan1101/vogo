@@ -10,6 +10,8 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/service/accountsecurity"
+	"vogo/internal/service/system/protection"
 	systemuser "vogo/internal/service/system/user"
 )
 
@@ -39,6 +41,10 @@ func (c *cUser) List(ctx context.Context, req *v1.UserListReq) (res *v1.UserList
 
 // Edit 创建或更新用户
 func (c *cUser) Edit(ctx context.Context, req *v1.UserEditReq) (res *v1.UserEditRes, err error) {
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	if verifyErr != nil {
+		return nil, verifyErr
+	}
 	err = systemuser.User().Edit(ctx, mapUserEditInput(req))
 	return &v1.UserEditRes{}, err
 }
@@ -57,13 +63,19 @@ func (c *cUser) SetStatus(ctx context.Context, req *v1.UserStatusReq) (res *v1.U
 
 // ResetPassword 重置密码
 func (c *cUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq) (res *v1.UserResetPasswordRes, err error) {
-	err = systemuser.User().ResetPassword(ctx, req.Ids, req.Password)
+	err = systemuser.User().ResetPassword(ctx, req.Ids, req.Password, req.OperatorPassword)
+	if err == nil {
+		accountsecurity.RecordCompleted(ctx, false, "reset-password", req.Ids...)
+	}
 	return &v1.UserResetPasswordRes{}, err
 }
 
 // PasswordChangeRequest 设置或取消管理员发起的下次登录改密要求；action 只能是 require 或 cancel，由请求结构的校验规则保证。
 func (c *cUser) PasswordChangeRequest(ctx context.Context, req *v1.UserPasswordChangeRequestReq) (*v1.UserPasswordChangeRequestRes, error) {
 	err := systemuser.User().RequirePasswordChange(ctx, req.Ids, req.Action == "require")
+	if err == nil {
+		accountsecurity.RecordCompleted(ctx, false, req.Action, req.Ids...)
+	}
 	return &v1.UserPasswordChangeRequestRes{}, err
 }
 
@@ -76,12 +88,18 @@ func (c *cUser) SetDept(ctx context.Context, req *v1.UserDeptReq) (res *v1.UserD
 // Lock 手动锁定用户
 func (c *cUser) Lock(ctx context.Context, req *v1.UserLockReq) (res *v1.UserLockRes, err error) {
 	err = systemuser.User().Lock(ctx, req.Id, req.LockedUntil)
+	if err == nil {
+		accountsecurity.RecordCompleted(ctx, false, "lock", req.Id)
+	}
 	return &v1.UserLockRes{}, err
 }
 
 // Unlock 解除用户登录锁定
 func (c *cUser) Unlock(ctx context.Context, req *v1.UserUnlockReq) (res *v1.UserUnlockRes, err error) {
 	err = systemuser.User().Unlock(ctx, req.Id)
+	if err == nil {
+		accountsecurity.RecordCompleted(ctx, false, "unlock", req.Id)
+	}
 	return &v1.UserUnlockRes{}, err
 }
 
@@ -140,6 +158,10 @@ func (c *cUser) SetProfileAvatar(ctx context.Context, req *v1.UserProfileAvatarR
 }
 
 func (c *cUser) UpdateProfile(ctx context.Context, req *v1.UserProfileUpdateReq) (*v1.UserProfileUpdateRes, error) {
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	if verifyErr != nil {
+		return nil, verifyErr
+	}
 	err := systemuser.User().UpdateCurrentProfile(ctx, model.UpdateCurrentUserProfileInput{
 		RealName: req.RealName,
 		Email:    req.Email,

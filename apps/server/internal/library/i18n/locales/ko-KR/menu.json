@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "암호화 마스터 키",
   "menu.seed.TenantExport": "테넌트 내보내기",
   "menu.seed.TenantPackageExport": "요금제 내보내기",
-  "menu.seed.TenantBatchStatus": "테넌트 일괄 활성화 또는 비활성화"
+  "menu.seed.TenantBatchStatus": "테넌트 일괄 활성화 또는 비활성화",
+  "menu.seed.TenantMemberForcePasswordChange": "비밀번호 변경 요구",
+  "menu.seed.TenantMemberLock": "계정 잠금",
+  "menu.seed.TenantMemberUnlock": "계정 잠금 해제",
+  "menu.seed.TenantMemberKick": "전체 로그아웃",
+  "menu.seed.UserPolicy": "계정 정책 관리",
+  "menu.seed.UserDelivery": "인증 및 알림",
+  "menu.seed.UserDevice": "기기 로그아웃",
+  "menu.seed.UserSecurity": "계정 보안",
+  "menu.seed.TenantMemberPolicy": "계정 정책 관리",
+  "menu.seed.TenantMemberDelivery": "인증 및 알림",
+  "menu.seed.TenantMemberDevice": "기기 로그아웃",
+  "menu.seed.TenantMemberSecurity": "계정 보안"
 }

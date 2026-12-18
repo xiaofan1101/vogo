@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "加密主密钥",
   "menu.seed.TenantExport": "导出租户",
   "menu.seed.TenantPackageExport": "导出套餐",
-  "menu.seed.TenantBatchStatus": "批量启停租户"
+  "menu.seed.TenantBatchStatus": "批量启停租户",
+  "menu.seed.TenantMemberForcePasswordChange": "强制改密",
+  "menu.seed.TenantMemberLock": "锁定账号",
+  "menu.seed.TenantMemberUnlock": "解除账号锁定",
+  "menu.seed.TenantMemberKick": "全部下线",
+  "menu.seed.UserPolicy": "管理账号策略",
+  "menu.seed.UserDelivery": "验证与通知",
+  "menu.seed.UserDevice": "该设备下线",
+  "menu.seed.UserSecurity": "账号安全",
+  "menu.seed.TenantMemberPolicy": "管理账号策略",
+  "menu.seed.TenantMemberDelivery": "验证与通知",
+  "menu.seed.TenantMemberDevice": "该设备下线",
+  "menu.seed.TenantMemberSecurity": "账号安全"
 }

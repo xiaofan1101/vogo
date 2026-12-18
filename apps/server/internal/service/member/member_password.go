@@ -5,6 +5,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/library/pgmodel"
@@ -32,6 +33,11 @@ func setMemberPasswordTx(ctx context.Context, tx gdb.TX, tenantId string, where 
 	}
 	data := extra
 	data.Password = hash
+	data.PasswordChangedAt = gtime.Now()
+	if checkReuse {
+		data.MustChangePassword = false
+		data.PasswordChangeRequestId = 0
+	}
 	data.PasswordHistory = gjson.New(systemcredential.NextPasswordHistory(current.Password, history, count))
 	return pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(where).Data(data).Update())
 }

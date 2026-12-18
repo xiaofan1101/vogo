@@ -73,19 +73,20 @@ type MenuListItem struct {
 
 // MenuEditReq 菜单编辑请求（创建/更新）
 type MenuEditReq struct {
-	g.Meta     `path:"/edit" method:"post" tags:"菜单管理" summary:"创建或更新菜单"`
-	Id         int64  `json:"id"`
-	Pid        int64  `json:"pid" d:"0"`
-	Name       string `json:"name" v:"required|max-length:64#menu.name_required|menu.name_too_long"`
-	Title      string `json:"title" v:"required|max-length:64#menu.title_required|menu.title_too_long"`
-	Path       string `json:"path" v:"max-length:255#menu.path_too_long"`
-	Component  string `json:"component" v:"max-length:255#menu.component_too_long"`
-	Icon       string `json:"icon" v:"max-length:128#menu.icon_too_long"`
-	Type       int    `json:"type" d:"1" v:"in:1,2,3#menu.type_invalid"` // 1=目录 2=菜单 3=按钮
-	AuthCode   string `json:"authCode" v:"max-length:128#menu.auth_code_too_long"`
-	Redirect   string `json:"redirect" v:"max-length:255#menu.redirect_too_long"`
-	HideInMenu bool   `json:"hideInMenu"`
-	AffixTab   bool   `json:"affixTab"`
+	g.Meta           `path:"/edit" method:"post" tags:"菜单管理" summary:"创建或更新菜单"`
+	OperatorPassword string `json:"operatorPassword" v:"max-length:128#auth.password_input_too_long"`
+	Id               int64  `json:"id"`
+	Pid              int64  `json:"pid" d:"0"`
+	Name             string `json:"name" v:"required|max-length:64#menu.name_required|menu.name_too_long"`
+	Title            string `json:"title" v:"required|max-length:64#menu.title_required|menu.title_too_long"`
+	Path             string `json:"path" v:"max-length:255#menu.path_too_long"`
+	Component        string `json:"component" v:"max-length:255#menu.component_too_long"`
+	Icon             string `json:"icon" v:"max-length:128#menu.icon_too_long"`
+	Type             int    `json:"type" d:"1" v:"in:1,2,3#menu.type_invalid"` // 1=目录 2=菜单 3=按钮
+	AuthCode         string `json:"authCode" v:"max-length:128#menu.auth_code_too_long"`
+	Redirect         string `json:"redirect" v:"max-length:255#menu.redirect_too_long"`
+	HideInMenu       bool   `json:"hideInMenu"`
+	AffixTab         bool   `json:"affixTab"`
 	// KeepAlive 缓存页面状态；Link 在新窗口打开外部地址；IframeSrc 在系统内嵌入外部页面，两者只能选一个。
 	KeepAlive bool   `json:"keepAlive"`
 	Link      string `json:"link" v:"max-length:512#menu.link_too_long"`
@@ -100,8 +101,9 @@ type MenuEditRes struct{}
 
 // MenuDeleteReq 菜单删除请求
 type MenuDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"菜单管理" summary:"删除菜单"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#menu.delete_ids_required|common.batch_limit"`
+	g.Meta           `path:"/delete" method:"post" tags:"菜单管理" summary:"删除菜单"`
+	OperatorPassword string  `json:"operatorPassword" v:"max-length:128#auth.password_input_too_long"`
+	Ids              []int64 `json:"ids" v:"required|max-length:100#menu.delete_ids_required|common.batch_limit"`
 }
 
 // MenuDeleteRes 菜单删除响应
@@ -109,9 +111,10 @@ type MenuDeleteRes struct{}
 
 // MenuStatusReq 菜单状态修改请求
 type MenuStatusReq struct {
-	g.Meta `path:"/status" method:"post" tags:"菜单管理" summary:"修改菜单状态"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#menu.ids_required|common.batch_limit"`
-	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
+	g.Meta           `path:"/status" method:"post" tags:"菜单管理" summary:"修改菜单状态"`
+	OperatorPassword string  `json:"operatorPassword" v:"max-length:128#auth.password_input_too_long"`
+	Ids              []int64 `json:"ids" v:"required|max-length:100#menu.ids_required|common.batch_limit"`
+	Status           int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
 }
 
 // MenuStatusRes 菜单状态修改响应

@@ -77,13 +77,14 @@ var tenantDataExportStrippedColumns = map[string]map[string]string{
 var tenantDataExportAllowedColumns = map[string]map[string]string{
 	"shared.admin_notice": {"source_key": "公告来源编码", "delivery_settings": "公告投递渠道和短信模板变量"},
 	"shared.admin_user": {
-		"mfa_enabled_at":             "启用两步验证的时间",
-		"mfa_last_used_step":         "两步验证防重放计数",
+		"mfa_enabled_at":     "启用两步验证的时间",
+		"mfa_last_used_step": "两步验证防重放计数",
+		"mfa_required":       "账号验证要求", "phone_verified_at": "手机验证时间", "email_verified_at": "邮箱验证时间",
 		"password_change_request_id": "管理员发起的下次登录改密要求编号",
 		"must_change_password":       "是否须修改密码的标志",
 		"password_changed_at":        "最近设置密码的时间",
 	},
-	"shared.tenant_member":                   {"mfa_enabled_at": "启用两步验证的时间", "mfa_last_used_step": "两步验证防重放计数"},
+	"shared.tenant_member":                   {"mfa_required": "账号验证要求", "password_change_request_id": "下次登录改密要求编号", "must_change_password": "初始密码限制", "password_changed_at": "上次设置密码时间", "locked_until": "锁定截止时间", "mfa_enabled_at": "启用两步验证的时间", "mfa_last_used_step": "两步验证防重放计数"},
 	"shared.agent_node":                      {"token_id": "节点凭据的公开编号", "credential_expires_at": "节点凭据到期时间"},
 	"shared.cms_article":                     {"seo_keywords": "页面关键词"},
 	"shared.config_instance":                 {"key_id": "客户端访问凭据的公开编号", "release_key": "配置发布编号"},

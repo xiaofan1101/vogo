@@ -1,6 +1,7 @@
 import type { AuditInfo } from '#/api/core/audit';
 
 import { requestClient } from '#/api/request';
+import { stepUpPost } from '#/api/step-up';
 
 export namespace MenuApi {
   export interface Item extends AuditInfo {
@@ -60,17 +61,17 @@ export async function getMenuListApi() {
 
 /** 编辑菜单 */
 export async function editMenuApi(data: MenuApi.EditParams) {
-  return requestClient.post('/admin/menu/edit', data);
+  return stepUpPost('/admin/menu/edit', data);
 }
 
 /** 删除菜单 */
 export async function deleteMenuApi(ids: string[]) {
-  return requestClient.post('/admin/menu/delete', { ids });
+  return stepUpPost('/admin/menu/delete', { ids });
 }
 
 /** 设置菜单状态 */
 export async function setMenuStatusApi(ids: string[], status: number) {
-  return requestClient.post('/admin/menu/status', { ids, status });
+  return stepUpPost('/admin/menu/status', { ids, status });
 }
 
 /** 按拖拽结果保存同一父级下全部菜单的顺序 */

@@ -28,3 +28,8 @@ func AdminPasswordExpired(changedAt *gtime.Time, localLoginEnabled bool, identit
 func AdminPasswordExpiredTx(ctx context.Context, tx gdb.TX, tenantId string, changedAt *gtime.Time, localLoginEnabled bool, identitySourceId int64) bool {
 	return AdminPasswordExpired(changedAt, localLoginEnabled, identitySourceId, PasswordMaxAgeDaysTx(ctx, tx, tenantId), time.Now())
 }
+
+// HasLocalPassword 判断后台账号是否用本地密码登录：企业身份源账号和关闭本地登录的账号没有可复核的本地密码。
+func HasLocalPassword(identitySourceId int64, localLoginEnabled bool) bool {
+	return identitySourceId == 0 && localLoginEnabled
+}

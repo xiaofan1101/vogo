@@ -8,6 +8,7 @@ import (
 	api "vogo/api/admin/system"
 	"vogo/internal/model"
 	systemidentity "vogo/internal/service/system/identity"
+	"vogo/internal/service/system/protection"
 	"vogo/utility/viewtime"
 )
 
@@ -30,6 +31,10 @@ func (c *cIdentitySource) Detail(ctx context.Context, in *api.IdentityDetailReq)
 	return identityDetailResponse(item)
 }
 func (c *cIdentitySource) Save(ctx context.Context, in *api.IdentitySaveReq) (*api.IdentitySaveRes, error) {
+	ctx, verifyErr := protection.Confirm(ctx, in.OperatorPassword)
+	if verifyErr != nil {
+		return nil, verifyErr
+	}
 	var input model.IdentitySourceInput
 	if err := gconv.Struct(in.IdentitySourceInput, &input); err != nil {
 		return nil, err
@@ -41,6 +46,10 @@ func (c *cIdentitySource) Delete(ctx context.Context, in *api.IdentityDeleteReq)
 	return &api.IdentityDeleteRes{}, systemidentity.IdentitySource().Delete(ctx, in.Id)
 }
 func (c *cIdentitySource) Status(ctx context.Context, in *api.IdentityStatusReq) (*api.IdentityStatusRes, error) {
+	ctx, verifyErr := protection.Confirm(ctx, in.OperatorPassword)
+	if verifyErr != nil {
+		return nil, verifyErr
+	}
 	return &api.IdentityStatusRes{}, systemidentity.IdentitySource().SetStatus(ctx, in.Id, in.Version, in.Status)
 }
 func (c *cIdentitySource) Test(ctx context.Context, in *api.IdentityTestReq) (*api.IdentityTestRes, error) {
@@ -65,6 +74,10 @@ func (c *cIdentitySource) Bind(ctx context.Context, in *api.IdentityBindReq) (*a
 	return &api.IdentityBindRes{}, systemidentity.IdentitySource().Bind(ctx, in.Id, in.UserId)
 }
 func (c *cIdentitySource) Revoke(ctx context.Context, in *api.IdentityRevokeReq) (*api.IdentityRevokeRes, error) {
+	ctx, verifyErr := protection.Confirm(ctx, in.OperatorPassword)
+	if verifyErr != nil {
+		return nil, verifyErr
+	}
 	return &api.IdentityRevokeRes{}, systemidentity.IdentitySource().Revoke(ctx, in.Id)
 }
 func (c *cIdentitySource) Runs(ctx context.Context, in *api.IdentityRunsReq) (*api.IdentityRunsRes, error) {

@@ -207,6 +207,10 @@
     "errors": {
       "legal_consent_required": "Baca dan setujui Perjanjian Pengguna dan Kebijakan Privasi terlebih dahulu.",
       "mfa_ticket_invalid": "Verifikasi dua langkah sudah tidak berlaku (lebih dari 5 menit, terlalu banyak percobaan, atau status akun berubah), silakan masuk kembali."
-    }
+    },
+    "existing": "Punya kode",
+    "activation": "Aktifkan undangan",
+    "passwordGate": "Administrator mewajibkan Anda mengganti kata sandi sebelum melanjutkan.",
+    "mfaGate": "Aktifkan autentikasi dua faktor terlebih dahulu."
   }
 }

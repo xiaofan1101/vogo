@@ -31,6 +31,7 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
 	systemorg "vogo/internal/service/system/org"
+	"vogo/internal/service/system/protection"
 	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/snowflake"
@@ -486,7 +487,7 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 		return err
 	}
 	tenant := bizctx.TenantID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return protection.GrantChange(ctx, tenant, true, func(ctx context.Context, tx gdb.TX) error {
 		var row entity.AdminExternalIdentity
 		if err := identityOptional(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: id}).Fields("id,source_id,user_id").LockUpdate().Scan(&row)); err != nil {
 			return err
@@ -502,7 +503,7 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 			return inputerror.Invalid("identity.hr_source_no_login")
 		}
 		// 和绑定一样，只能撤销自己可以管理的账号的绑定：账号在数据范围内，且权限不超出操作人。
-		// 加锁顺序与绑定一致：身份记录、身份源、平台超级管理员角色。
+		// 取得租户授权锁后，依次锁定身份记录、身份源和平台超级管理员角色。
 		if row.UserId > 0 {
 			if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, row.UserId); err != nil {
 				return err

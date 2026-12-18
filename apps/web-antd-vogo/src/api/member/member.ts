@@ -57,6 +57,13 @@ export namespace MemberApi {
   }
 
   export interface MemberItem extends AuditInfo {
+    hasLocalPassword: boolean;
+    mfaEnabled: boolean;
+    passwordChangeRequested: boolean;
+    isLocked: boolean;
+    lockedUntil: string;
+    validFrom: string;
+    validUntil: string;
     id: string;
     userId: string;
     username: string;
@@ -262,8 +269,8 @@ export async function resetMemberPasswordApi(id: string, password: string) {
 }
 
 /** 重置会员二次验证：会员丢了验证器又没有恢复码时使用，会员的全部会话随之失效。 */
-export async function resetMemberMfaApi(id: string) {
-  return requestClient.post('/admin/member/reset-mfa', { id });
+export async function resetMemberMfaApi(id: string, password: string) {
+  return requestClient.post('/admin/member/reset-mfa', { id, password });
 }
 
 export async function importMembersApi(file: File) {

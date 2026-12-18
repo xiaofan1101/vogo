@@ -25,7 +25,10 @@ vi.mock('#/locales', () => ({
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: api.push }) }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: defineComponent({ render: () => h('i') }) }));
-vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: 'member-list' }) }));
+vi.mock('@vben/stores', () => ({
+  useAccessStore: () => ({ accessToken: 'member-list' }),
+  useUserStore: () => ({ userInfo: { localPassword: true } }),
+}));
 vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: api.fields }));
 vi.mock('#/api/request', () => ({ requestClient: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('#/api/member/member', () => ({

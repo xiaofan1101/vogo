@@ -26,6 +26,7 @@ const user = vi.hoisted(() => ({
 
 const routing = vi.hoisted(() => ({ query: {} as Record<string, string>, replace: vi.fn() }));
 
+vi.mock('#/api/request', () => ({ requestClient: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}${JSON.stringify(params)}` : key,

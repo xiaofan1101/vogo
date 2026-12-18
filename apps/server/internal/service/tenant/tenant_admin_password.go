@@ -19,13 +19,12 @@ import (
 	tenantvalidation "vogo/internal/library/tenancy/validation"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/service/notification/inbox"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	"vogo/internal/service/system/protection"
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/utility/snowflake"
 )
 
 // TenantAdminPasswordResetCode 是平台重置租户管理员密码的按钮权限码，只授予平台角色，不进入租户套餐。
@@ -133,6 +132,9 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 	if userID <= 0 {
 		return nil, inputerror.Invalid("tenant.reset_password_user_required")
 	}
+	if err := protection.Require(ctx); err != nil {
+		return nil, err
+	}
 	// 临时密码按目标租户的密码规则生成，bcrypt 在租户的管理名额内、事务之外执行。
 	targetCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID})
 	password, err := systemcredential.GenerateTemporaryPassword(targetCtx)
@@ -151,7 +153,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 	var target tenantAdminCandidateRow
 	mfaCleared := false
 	ipAllowlistCleared := false
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = protection.Write(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		target, err = lockResetTargetTx(ctx, tx, tenantID, userID)
 		if err != nil {
 			return err
@@ -172,11 +174,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 				return err
 			}
 		}
-		if target.Status != consts.StatusEnabled {
-			return nil
-		}
-		return inbox.RecordSystemTx(ctx, tx, tenantID, "system", "platform-password-reset:"+strconv.FormatInt(snowflake.GenID(), 10), target.Id,
-			platformPasswordResetNotice(mfaCleared, ipAllowlistCleared))
+		return protection.NotifyPlatformResetTx(ctx, tx, tenantID, target.Id, platformPasswordResetNotice(mfaCleared, ipAllowlistCleared))
 	})
 	if err != nil {
 		return nil, err

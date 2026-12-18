@@ -8,6 +8,21 @@ export function responseErrorCode(error: unknown): number | undefined {
 /** 租户要求开启二次验证而当前账号还没绑定（后端 consts.CodeMfaSetupRequired）：只放行绑定需要的接口。 */
 export const MFA_SETUP_REQUIRED_CODE = 30_009;
 
+/** 受保护的管理员账号操作需要操作人输入自己的登录密码。 */
+export const STEP_UP_REQUIRED_CODE = 30_010;
+
+/** 用户取消或复核提交失败。只保留冲突判断用的错误码，避免表单接触带密码的请求配置。 */
+export class StepUpInterrupted extends Error {
+  readonly code: number | undefined;
+  readonly status: number | undefined;
+
+  constructor(error: unknown) {
+    super('StepUpInterrupted');
+    this.code = responseErrorCode(error);
+    this.status = (error as { response?: { status?: number } })?.response?.status;
+  }
+}
+
 /** 后端统一响应里的报错编码（`reason` 字段）；取不到时返回 undefined。 */
 export function responseErrorReason(error: unknown): string | undefined {
   const reason = (error as undefined | { response?: { data?: { reason?: unknown } } })?.response

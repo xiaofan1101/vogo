@@ -1,12 +1,12 @@
 <script lang="ts" setup>
 import type { DocumentCategoryItem, DocumentItem, DocumentSummaryItem } from '../api';
 
-import { computed, onMounted, ref, watch } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import { renderSafeMarkdown } from '../../../../packages/utils/src/safe-markdown';
 import { getDocumentDetailApi, isNotFoundError } from '../api';
 import NotFoundView from '../components/NotFoundView.vue';
+import SafeMarkdown from '../components/SafeMarkdown.vue';
 import { copy } from '../copy';
 import { useCategoryTree } from '../docs/use-category-tree';
 import { useDocumentCatalog } from '../docs/use-document-catalog';
@@ -24,7 +24,6 @@ const selected = ref<DocumentItem>();
 /** 地址里的文档不存在（未发布、所在分类自己或上级停用、别名错误）：显示 404 视图。 */
 const missing = ref(false);
 const keyword = ref('');
-const html = computed(() => renderSafeMarkdown(selected.value?.content || ''));
 
 usePageMeta(() => {
   if (missing.value) return notFoundPage();
@@ -173,12 +172,11 @@ onMounted(async () => {
           {{ loading ? copy.process : copy.loadMore }}
         </button>
       </div>
-      <article v-if="selected" class="markdown-body">
+      <SafeMarkdown v-if="selected" :content="selected.content">
         <p class="eyebrow">{{ selected.categoryName }}</p>
         <h2>{{ selected.title }}</h2>
         <p class="document-summary">{{ selected.summary }}</p>
-        <div v-html="html"></div>
-      </article>
+      </SafeMarkdown>
     </div>
   </section>
 </template>

@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "Seuls les locataires dont les données ont été purgées peuvent être rouverts.",
   "tenant.inbox_expiry_reminder_content": "Votre locataire « {tenant} » expire le {expireAt}. Renouvelez-le à temps pour éviter toute interruption.",
   "tenant.inbox_expiry_reminder_title": "Votre locataire est sur le point d'expirer",
-  "tenant.inbox_platform_password_reset_content": "Un administrateur de la plateforme a réinitialisé votre mot de passe de connexion et toutes les sessions ouvertes ont été déconnectées. Connectez-vous avec le mot de passe temporaire fourni par la plateforme et définissez un nouveau mot de passe lorsque vous y êtes invité.{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "Un administrateur de la plateforme a réinitialisé votre mot de passe de connexion et toutes les sessions ouvertes ont été déconnectées. Connectez-vous avec le mot de passe temporaire fourni par la plateforme et définissez un nouveau mot de passe lorsque vous y êtes invité.{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": " La liste d'autorisation IP de connexion à la console d'administration de ce locataire a également été vidée : les connexions ne sont plus limitées par adresse. Redéfinissez-la après votre connexion si nécessaire.",
   "tenant.inbox_platform_password_reset_mfa_cleared": " L'authentification à deux facteurs de votre compte a également été supprimée. Réactivez-la après votre connexion.",
   "tenant.inbox_platform_password_reset_title": "Votre mot de passe de connexion a été réinitialisé par la plateforme",

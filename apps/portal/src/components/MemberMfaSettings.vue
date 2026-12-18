@@ -21,6 +21,7 @@ defineOptions({ name: 'MemberMfaSettings' });
 const emit = defineEmits<{
   /** 已关闭二次验证：服务端让本人所有会话失效，要按会话失效处理。 */
   mfaDisabled: [];
+  saved: [];
 }>();
 
 /** 动态码是 6 位数字；恢复码 8 个字符加连字符，输入上限与服务端一致。 */
@@ -135,6 +136,7 @@ function cancelSetup() {
 }
 
 function finishRecoveryCodes() {
+  emit('saved');
   recoveryCodes.value = [];
   message.value = '';
 }
@@ -179,7 +181,13 @@ onMounted(() => run(loadStatus));
         <button :disabled="busy" type="button" @click="chooseAction('regenerate')">
           {{ t.mfaRegenerate }}
         </button>
-        <button class="danger" :disabled="busy" type="button" @click="chooseAction('disable')">
+        <button
+          v-if="!status.required"
+          class="danger"
+          :disabled="busy"
+          type="button"
+          @click="chooseAction('disable')"
+        >
           {{ t.mfaDisable }}
         </button>
       </div>

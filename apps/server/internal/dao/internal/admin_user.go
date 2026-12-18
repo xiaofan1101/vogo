@@ -63,6 +63,9 @@ type AdminUserColumns struct {
 	RestoreRenamedFrom      string // 恢复租户备份时账号名和别的管理员撞上、被自动改名前的账号名；NULL 表示没有待处理的自动改名。管理员改了这个账号的账号名或在用户列表点「已处理」时清空
 	RestoreRenamedAt        string // 恢复租户备份时自动改名的时间，和 restore_renamed_from 同时有值、同时清空
 	PasswordChangeRequestId string // 管理员发起的下次登录改密要求编号，0 表示无要求
+	MfaRequired             string // 此账号需要绑定二次验证，独立于租户策略
+	EmailVerifiedAt         string // 本人验证当前邮箱的时间
+	PhoneVerifiedAt         string // 本人验证当前手机的时间
 }
 
 // adminUserColumns holds the columns for the table admin_user.
@@ -109,6 +112,9 @@ var adminUserColumns = AdminUserColumns{
 	RestoreRenamedFrom:      "restore_renamed_from",
 	RestoreRenamedAt:        "restore_renamed_at",
 	PasswordChangeRequestId: "password_change_request_id",
+	MfaRequired:             "mfa_required",
+	EmailVerifiedAt:         "email_verified_at",
+	PhoneVerifiedAt:         "phone_verified_at",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

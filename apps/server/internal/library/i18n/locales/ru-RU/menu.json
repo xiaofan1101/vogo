@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "Мастер-ключ шифрования",
   "menu.seed.TenantExport": "Экспорт арендаторов",
   "menu.seed.TenantPackageExport": "Экспорт тарифов",
-  "menu.seed.TenantBatchStatus": "Массовое включение или отключение арендаторов"
+  "menu.seed.TenantBatchStatus": "Массовое включение или отключение арендаторов",
+  "menu.seed.TenantMemberForcePasswordChange": "Потребовать смену пароля",
+  "menu.seed.TenantMemberLock": "Блокировка учётной записи",
+  "menu.seed.TenantMemberUnlock": "Разблокировка учётной записи",
+  "menu.seed.TenantMemberKick": "Выйти на всех устройствах",
+  "menu.seed.UserPolicy": "Политика аккаунта",
+  "menu.seed.UserDelivery": "Проверка и уведомления",
+  "menu.seed.UserDevice": "Завершить сеанс",
+  "menu.seed.UserSecurity": "Безопасность учётной записи",
+  "menu.seed.TenantMemberPolicy": "Политика аккаунта",
+  "menu.seed.TenantMemberDelivery": "Проверка и уведомления",
+  "menu.seed.TenantMemberDevice": "Завершить сеанс",
+  "menu.seed.TenantMemberSecurity": "Безопасность учётной записи"
 }

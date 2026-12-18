@@ -134,7 +134,7 @@ func mapRoleEditInput(req *v1.RoleProfile) *model.RoleEditInput {
 
 func mapUserInfoOutput(output *model.UserInfoOutput) *v1.GetUserInfoRes {
 	return &v1.GetUserInfoRes{UserId: output.UserId, TenantId: output.TenantId, Username: output.Username, RealName: output.RealName, Avatar: output.Avatar, AvatarExpiresAt: output.AvatarExpiresAt, Roles: output.Roles, HomePath: output.HomePath, Desc: output.Desc, SessionPasswordChangeRequested: output.SessionPasswordChangeRequested, MustChangePassword: output.MustChangePassword, PasswordExpired: output.PasswordExpired, MfaSetupRequired: output.MfaSetupRequired,
-		TenantMaintenance: output.TenantMaintenance, TenantMaintenanceStartedAt: viewtime.Format(output.TenantMaintenanceStartedAt)}
+		LocalPassword: output.LocalPassword, TenantMaintenance: output.TenantMaintenance, TenantMaintenanceStartedAt: viewtime.Format(output.TenantMaintenanceStartedAt)}
 }
 
 func mapUserListInput(req *v1.UserListReq) *model.UserListInput {

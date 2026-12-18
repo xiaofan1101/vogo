@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "当前租户不可用",
   "user.username_exists": "用户名已存在",
   "user.valid_until_before_from": "账号失效时间不能早于生效时间",
-  "user.validity_self": "不能修改自己账号的有效期"
+  "user.validity_self": "不能修改自己账号的有效期",
+  "user.security_unavailable": "当前账号状态、权限或发送渠道不支持此操作"
 }

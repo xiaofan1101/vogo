@@ -387,7 +387,7 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 			return err
 		}
 		auth := model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username, SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
-		if !Member().matchPortalMemberSession(ctx, "default", auth.MemberId, auth.SessionId) {
+		if !Member().matchPortalMemberSession(ctx, "default", auth.MemberId, auth.SessionId, auth.SessionVersion) {
 			t.Fatal("new SMS session was rejected")
 		}
 		return MemberAuth().Logout(ctx, auth)

@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "El inquilino actual no está disponible.",
   "user.username_exists": "El nombre de usuario ya existe.",
   "user.valid_until_before_from": "La fecha de fin de validez de la cuenta no puede ser anterior a la de inicio.",
-  "user.validity_self": "No puede cambiar el periodo de validez de su propia cuenta."
+  "user.validity_self": "No puede cambiar el periodo de validez de su propia cuenta.",
+  "user.security_unavailable": "Cuenta, permiso o canal no disponible"
 }

@@ -44,6 +44,7 @@ import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+import { StepUpInterrupted } from '#/utils/response-error-code';
 
 import DepartmentEmployees from '../dept/employees.vue';
 import FederationFields from './federation-fields.vue';
@@ -303,6 +304,8 @@ async function save() {
     form.value = await getIdentitySourceApi(data.id);
     message.success(t('saved'));
     await load();
+  } catch (error) {
+    if (!(error instanceof StepUpInterrupted)) throw error;
   } finally {
     busy.value = false;
   }
@@ -465,8 +468,12 @@ function revoke(row: IdentityAccount) {
     title: t('revokeConfirm'),
     content: row.username,
     async onOk() {
-      await revokeIdentityAccountApi(row.id);
-      await readSub();
+      try {
+        await revokeIdentityAccountApi(row.id);
+        await readSub();
+      } catch (error) {
+        if (!(error instanceof StepUpInterrupted)) throw error;
+      }
     },
   });
 }

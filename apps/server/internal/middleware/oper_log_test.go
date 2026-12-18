@@ -340,3 +340,19 @@ func TestReportedActionOnlyRenamesTheTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestSecurityContactAuditNeverStoresCodeOrPassword(t *testing.T) {
+	got := sanitizeOperationBody("/api/v1/admin/user/verify-contact", `{"channel":"sms","code":"121728","password":"private-password"}`)
+	if strings.Contains(got, "121728") || strings.Contains(got, "private-password") || !strings.Contains(got, "sms") {
+		t.Fatal("verification audit must keep only non-secret fields")
+	}
+}
+
+func TestOperatorPasswordNeverAppearsInOperationBody(t *testing.T) {
+	for _, path := range []string{"/admin/user/edit", "/admin/role/permissions", "/admin/menu/status", "/admin/identity-source/status", "/admin/identity-source/revoke", "/admin/platform/tenant/admin-password/reset"} {
+		got := sanitizeOperationBody(path, `{"operatorPassword":"private-confirmation","id":"42","nested":{"operator_password":"nested-confirmation"}}`)
+		if strings.Contains(got, "confirmation") || !strings.Contains(got, "42") {
+			t.Fatalf("password not redacted on %s", path)
+		}
+	}
+}

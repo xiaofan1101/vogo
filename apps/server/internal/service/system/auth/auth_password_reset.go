@@ -48,6 +48,8 @@ var AdminPasswordResetDeliver = passwordreset.Deliver
 type adminPasswordResetAccount struct {
 	Id                int64       `json:"id"`
 	Username          string      `json:"username"`
+	LastLoginAt       *gtime.Time `json:"last_login_at"`
+	LockedUntil       *gtime.Time `json:"locked_until"`
 	Password          string      `json:"password"`
 	Email             string      `json:"email"`
 	Phone             string      `json:"phone"`
@@ -72,6 +74,11 @@ func (a adminPasswordResetAccount) receiver(channel string) string {
 	return strings.TrimSpace(a.Phone)
 }
 
+// AdminPasswordResetSubject 返回后台账号找回验证码的凭证，后台代发和撤销都用它，与本人申请的落在同一个凭证上。
+func AdminPasswordResetSubject(tenant, username string) passwordreset.Subject {
+	return adminPasswordResetSubject(tenant, username)
+}
+
 func adminPasswordResetSubject(tenant, username string) passwordreset.Subject {
 	return passwordreset.Subject{Realm: passwordreset.RealmAdmin, TenantID: tenant, Account: strings.ToLower(username)}
 }
@@ -93,7 +100,7 @@ func adminPasswordResetError(err error) error {
 func findAdminPasswordResetAccountTx(ctx context.Context, tx gdb.TX, tenant, username string, lock bool) (adminPasswordResetAccount, error) {
 	var account adminPasswordResetAccount
 	query := dao.AdminUser.Ctx(ctx).TX(tx).
-		Fields("id, username, password, email, phone, status, local_login_enabled, identity_source_id, valid_from, valid_until").
+		Fields("id, username, password,last_login_at,locked_until,email, phone, status, local_login_enabled, identity_source_id, valid_from, valid_until").
 		Where(do.AdminUser{TenantId: tenant, Username: username})
 	if lock {
 		query = query.LockUpdate()
@@ -191,6 +198,9 @@ func (s *sAuth) ResetPasswordByCode(ctx context.Context, in model.AdminPasswordR
 		return err
 	}
 	// 账号不存在时没有签发过验证码，Verify 一定失败，返回与验证码错误相同的提示。
+	if in.Invitation {
+		subject = passwordreset.Invitation(tenant, account.Id, account.Email, false)
+	}
 	if err := passwordreset.Verify(ctx, subject, account.Id, in.Code); err != nil {
 		return adminPasswordResetError(err)
 	}
@@ -223,15 +233,22 @@ func applyAdminPasswordResetTx(ctx context.Context, tx gdb.TX, tenant, username 
 	if !account.eligible(time.Now()) {
 		return passwordreset.ErrInvalidCode
 	}
+	var verified *gtime.Time
+	if in.Invitation {
+		if account.LastLoginAt != nil || account.Password == "" || account.Email == "" || subject.Target != account.Email || account.LockedUntil != nil && account.LockedUntil.After(gtime.Now()) {
+			return passwordreset.ErrInvalidCode
+		}
+		verified = gtime.Now()
+	}
 	if passwordcheck.Matches(account.Password, in.NewPassword) {
 		return inputerror.Invalid("auth.new_password_same")
 	}
 	if err := passwordreset.Consume(ctx, subject, account.Id, in.Code); err != nil {
 		return err
 	}
-	now := gtime.Now()
+	// 不清除手动锁定：锁定由管理员解除，与会员找回密码一致。
 	if err := systemcredential.SetAdminPasswordTx(ctx, tx, tenant, account.Id, in.NewPassword, hash, true,
-		do.AdminUser{PasswordChangeRequestId: 0, MustChangePassword: false, LockedUntil: now, LoginFailureResetAt: now, UpdatedBy: account.Id}); err != nil {
+		do.AdminUser{EmailVerifiedAt: verified, PasswordChangeRequestId: 0, MustChangePassword: false, LoginFailureResetAt: gtime.Now(), UpdatedBy: account.Id}); err != nil {
 		return err
 	}
 	if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, account.Id); err != nil {

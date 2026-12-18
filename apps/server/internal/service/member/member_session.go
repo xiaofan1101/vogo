@@ -3,11 +3,15 @@ package member
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/library/memberoauth"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
@@ -18,9 +22,14 @@ import (
 	"vogo/internal/model/entity"
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemconfig "vogo/internal/service/system/config"
+	"vogo/utility/viewtime"
 )
 
 type memberSessionSource struct {
+	PasswordRequest int64  `json:"request,omitempty"`
+	LoginTime       string `json:"loginTime,omitempty"`
+	IP              string `json:"ip,omitempty"`
+	UserAgent       string `json:"userAgent,omitempty"`
 	Version         int    `json:"v"`
 	SessionID       string `json:"sid"`
 	Method          string `json:"method"`
@@ -50,6 +59,9 @@ func saveMemberSourceSession(ctx context.Context, tenant string, member int64, s
 	if tenant == "" || member <= 0 || sid == "" || ttl <= 0 {
 		return memberSessionExpiredError()
 	}
+	source.LoginTime = viewtime.Format(gtime.Now())
+	source.IP = bizctx.ClientIP(ctx)
+	source.UserAgent = bizctx.UserAgent(ctx)
 	source.Version = 1
 	source.SessionID = sid
 	raw, err := json.Marshal(source)
@@ -59,19 +71,34 @@ func saveMemberSourceSession(ctx context.Context, tenant string, member int64, s
 	if _, ok := decodeMemberSession(string(raw), sid); !ok {
 		return memberSessionExpiredError()
 	}
-	return g.Redis().SetEX(ctx, membersessions.Key(tenant, member, sid), string(raw), int64(ttl))
+	_, err = g.Redis().Do(ctx, "EVAL", `
+ redis.call('SETEX',KEYS[1],ARGV[1],ARGV[2])
+ redis.call('ZREMRANGEBYSCORE',KEYS[2],'-inf',ARGV[3])
+ redis.call('ZADD',KEYS[2],ARGV[3]+ARGV[1],ARGV[4])
+ local last=redis.call('ZRANGE',KEYS[2],-1,-1,'WITHSCORES')
+ redis.call('EXPIREAT',KEYS[2],last[2])
+ return 1`, 2, membersessions.Key(tenant, member, sid), membersessions.DeviceIndex(tenant, member), ttl, string(raw), time.Now().Unix(), sid)
+	return err
 }
 
-func (s *sMember) matchPortalMemberSession(ctx context.Context, tenantId string, memberId int64, sessionId string) bool {
+func readPortalMemberSession(ctx context.Context, tenantId string, memberId int64, sessionId string) (memberSessionSource, bool) {
+	value, err := g.Redis().Get(ctx, membersessions.Key(tenantId, memberId, sessionId))
+	if err != nil {
+		// GoFrame 的外层错误包含完整 Redis 命令和会话 ID，只记录底层原因。
+		g.Log().Warningf(ctx, "读取会员会话失败 error=%s", safelog.DiagnosticError(gerror.Cause(err)))
+		return memberSessionSource{}, false
+	}
+	return decodeMemberSession(value.String(), sessionId)
+}
+
+func (s *sMember) matchPortalMemberSession(ctx context.Context, tenantId string, memberId int64, sessionId string, version int64) bool {
 	if tenantId == "" || memberId <= 0 || sessionId == "" {
 		return false
 	}
-	value, err := g.Redis().Get(ctx, membersessions.Key(tenantId, memberId, sessionId))
-	if err != nil {
-		g.Log().Warningf(ctx, "读取会员会话失败 error=%s", safelog.DiagnosticError(err))
-		return false
+	if checked, ok := ctx.Value(portalSessionKey{}).(checkedPortalSession); ok && checked.tenant == tenantId && checked.member == memberId && checked.sid == sessionId && checked.version == version {
+		return true
 	}
-	source, ok := decodeMemberSession(value.String(), sessionId)
+	source, ok := readPortalMemberSession(ctx, tenantId, memberId, sessionId)
 	if !ok {
 		return false
 	}
@@ -137,6 +164,11 @@ func validateMemberSourceTx(ctx context.Context, tx gdb.TX, tenant string, membe
 // issueMemberSession 发放会员会话；restored 表示这次登录恢复了本人注销的账号，会员端据此提示。
 // 登录流程不直接调用它，而是经 beginMemberLogin（先判断二次验证）和 finishMemberLogin（记录登录）。
 func issueMemberSession(ctx context.Context, tenant string, member entity.TenantMember, version int64, source memberSessionSource, restored bool) (*model.MemberAuthResult, error) {
+	snapshot, err := memberSessionPolicy(ctx, tenant, member.Id)
+	if err != nil {
+		return nil, err
+	}
+	source.PasswordRequest = snapshot
 	sid, err := memberoauth.Random()
 	if err != nil {
 		return nil, memberAuthError("member_auth.member_auth_unavailable")
@@ -153,7 +185,7 @@ func issueMemberSession(ctx context.Context, tenant string, member entity.Tenant
 }
 
 func (s *sMemberAuth) Logout(ctx context.Context, auth model.MemberPortalAuthenticatedInput) error {
-	if !Member().matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+	if !Member().matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	if err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -162,8 +194,7 @@ func (s *sMemberAuth) Logout(ctx context.Context, auth model.MemberPortalAuthent
 	}); err != nil {
 		return err
 	}
-	_, err := g.Redis().Del(ctx, membersessions.Key(auth.TenantId, auth.MemberId, auth.SessionId))
-	return err
+	return membersessions.Remove(ctx, auth.TenantId, auth.MemberId, auth.SessionId)
 }
 
 // memberAccessTokenMaxAgeSeconds 返回会员登录令牌和服务端会话共用的有效期，来自租户的系统参数。

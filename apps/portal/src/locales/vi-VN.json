@@ -207,6 +207,10 @@
     "errors": {
       "legal_consent_required": "Hãy đọc và đồng ý với Thỏa thuận người dùng và Chính sách quyền riêng tư trước.",
       "mfa_ticket_invalid": "Phiên xác thực hai yếu tố đã mất hiệu lực (quá 5 phút, thử quá nhiều lần hoặc trạng thái tài khoản đã thay đổi), hãy đăng nhập lại."
-    }
+    },
+    "existing": "Đã có mã",
+    "activation": "Kích hoạt lời mời",
+    "passwordGate": "Quản trị viên yêu cầu bạn đổi mật khẩu trước khi tiếp tục.",
+    "mfaGate": "Vui lòng bật xác thực hai yếu tố trước."
   }
 }

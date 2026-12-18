@@ -1002,7 +1002,7 @@ func validatePortalMemberTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 	if err := query.Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
 		return member, err
 	}
-	if member.Id == 0 || member.Status != consts.StatusEnabled || member.Username != auth.Username {
+	if !memberAvailable(member, time.Now()) || member.Username != auth.Username {
 		return entity.TenantMember{}, memberSessionExpiredError()
 	}
 	version, err := systemsession.CurrentSessionVersionTx(ctx, tx, auth.TenantId, systemsession.SessionPrincipalMember, auth.MemberId)
@@ -1020,7 +1020,7 @@ func memberSessionExpiredError() error {
 }
 
 func (s *sMember) PortalUpdateProfile(ctx context.Context, input *model.MemberPortalUpdateProfileInput) error {
-	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId) {
+	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId, input.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	birthday, err := parseMemberBirthday(input.Birthday)
@@ -1057,7 +1057,7 @@ const (
 )
 
 func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberPortalChangePasswordInput) error {
-	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId) {
+	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId, input.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	if err := systemcredential.ValidatePassword(ctx, input.NewPassword); err != nil {
@@ -1080,6 +1080,9 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 		}
 		if bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(input.OldPassword)) != nil {
 			return inputerror.New(consts.CodePasswordWrong, "member.old_password_incorrect")
+		}
+		if input.NewPassword == input.OldPassword {
+			return inputerror.Invalid("auth.new_password_same")
 		}
 		hash, err := systemcredential.HashPassword(input.NewPassword)
 		if err != nil {
@@ -1107,7 +1110,7 @@ func memberTenantLocation(ctx context.Context, tenantId string) *time.Location {
 }
 
 func (s *sMember) PortalCheckin(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberPortalCheckinOutput, error) {
-	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
 	location := memberTenantLocation(ctx, auth.TenantId)
@@ -1151,7 +1154,7 @@ func (s *sMember) PortalCheckin(ctx context.Context, auth model.MemberPortalAuth
 }
 
 func (s *sMember) PortalCheckinStatus(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberPortalCheckinStatusOutput, error) {
-	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
 	location := memberTenantLocation(ctx, auth.TenantId)
@@ -1177,7 +1180,7 @@ func (s *sMember) PortalCheckinStatus(ctx context.Context, auth model.MemberPort
 }
 
 func (s *sMember) PortalPointsLogs(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalPointsLogOutput, error) {
-	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
 	output := &model.MemberPortalPointsLogOutput{Items: []model.MemberPointsLogItem{}}
@@ -1203,7 +1206,7 @@ func (s *sMember) PortalPointsLogs(ctx context.Context, auth model.MemberPortalA
 }
 
 func (s *sMember) PortalBalanceLogs(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalBalanceLogOutput, error) {
-	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
 	output := &model.MemberPortalBalanceLogOutput{Items: []model.MemberBalanceLogItem{}}
@@ -1226,7 +1229,7 @@ func (s *sMember) PortalBalanceLogs(ctx context.Context, auth model.MemberPortal
 }
 
 func (s *sMember) PortalNotices(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalNoticeOutput, error) {
-	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
 	output := &model.MemberPortalNoticeOutput{Items: []model.MemberPortalNoticeItem{}}
@@ -1262,7 +1265,7 @@ func (s *sMember) PortalNotices(ctx context.Context, auth model.MemberPortalAuth
 }
 
 func (s *sMember) PortalNoticeRead(ctx context.Context, auth model.MemberPortalAuthenticatedInput, ids []int64) error {
-	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	return tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -1280,7 +1283,7 @@ func (s *sMember) PortalNoticeRead(ctx context.Context, auth model.MemberPortalA
 }
 
 func (s *sMember) PortalMenus(ctx context.Context, auth model.MemberPortalAuthenticatedInput) ([]model.MemberMenuItem, error) {
-	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
 	items := []model.MemberMenuItem{}

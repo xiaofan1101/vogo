@@ -64,8 +64,9 @@ type RoleProfile struct {
 
 // RoleDeleteReq 角色删除请求
 type RoleDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"角色管理" summary:"删除角色"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#role.delete_ids_required|common.batch_limit"`
+	g.Meta           `path:"/delete" method:"post" tags:"角色管理" summary:"删除角色"`
+	OperatorPassword string  `json:"operatorPassword" v:"max-length:128#auth.password_input_too_long"`
+	Ids              []int64 `json:"ids" v:"required|max-length:100#role.delete_ids_required|common.batch_limit"`
 }
 
 // RoleDeleteRes 角色删除响应
@@ -73,9 +74,10 @@ type RoleDeleteRes struct{}
 
 // RoleStatusReq 角色状态修改请求
 type RoleStatusReq struct {
-	g.Meta `path:"/status" method:"post" tags:"角色管理" summary:"修改角色状态"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#role.role_required|common.batch_limit"`
-	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
+	g.Meta           `path:"/status" method:"post" tags:"角色管理" summary:"修改角色状态"`
+	OperatorPassword string  `json:"operatorPassword" v:"max-length:128#auth.password_input_too_long"`
+	Ids              []int64 `json:"ids" v:"required|max-length:100#role.role_required|common.batch_limit"`
+	Status           int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
 }
 
 // RoleStatusRes 角色状态修改响应
@@ -93,9 +95,10 @@ type RoleMembersAddRes struct{}
 
 // RoleMembersRemoveReq 把用户移出角色
 type RoleMembersRemoveReq struct {
-	g.Meta  `path:"/members/remove" method:"post" tags:"角色管理" summary:"把用户移出角色"`
-	RoleId  int64   `json:"roleId" v:"required#role.role_required"`
-	UserIds []int64 `json:"userIds" v:"required|max-length:100#role.users_required|common.batch_limit"`
+	g.Meta           `path:"/members/remove" method:"post" tags:"角色管理" summary:"把用户移出角色"`
+	OperatorPassword string  `json:"operatorPassword" v:"max-length:128#auth.password_input_too_long"`
+	RoleId           int64   `json:"roleId" v:"required#role.role_required"`
+	UserIds          []int64 `json:"userIds" v:"required|max-length:100#role.users_required|common.batch_limit"`
 }
 
 // RoleMembersRemoveRes 把用户移出角色响应

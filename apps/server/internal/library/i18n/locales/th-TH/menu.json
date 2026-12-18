@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "คีย์หลักสำหรับการเข้ารหัส",
   "menu.seed.TenantExport": "ส่งออกผู้เช่า",
   "menu.seed.TenantPackageExport": "ส่งออกแพ็กเกจ",
-  "menu.seed.TenantBatchStatus": "เปิดหรือปิดผู้เช่าหลายราย"
+  "menu.seed.TenantBatchStatus": "เปิดหรือปิดผู้เช่าหลายราย",
+  "menu.seed.TenantMemberForcePasswordChange": "บังคับเปลี่ยนรหัสผ่าน",
+  "menu.seed.TenantMemberLock": "ล็อกบัญชี",
+  "menu.seed.TenantMemberUnlock": "ปลดล็อกบัญชี",
+  "menu.seed.TenantMemberKick": "ออกจากระบบทั้งหมด",
+  "menu.seed.UserPolicy": "จัดการนโยบายบัญชี",
+  "menu.seed.UserDelivery": "การยืนยันและแจ้งเตือน",
+  "menu.seed.UserDevice": "ออกจากอุปกรณ์",
+  "menu.seed.UserSecurity": "ความปลอดภัยบัญชี",
+  "menu.seed.TenantMemberPolicy": "จัดการนโยบายบัญชี",
+  "menu.seed.TenantMemberDelivery": "การยืนยันและแจ้งเตือน",
+  "menu.seed.TenantMemberDevice": "ออกจากอุปกรณ์",
+  "menu.seed.TenantMemberSecurity": "ความปลอดภัยบัญชี"
 }

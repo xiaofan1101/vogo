@@ -4,7 +4,6 @@ import type { LegalVersions, MemberNoticeItem } from '../api';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
-import { renderSafeMarkdown } from '../../../../packages/utils/src/safe-markdown';
 import {
   changePasswordApi,
   checkinApi,
@@ -16,7 +15,9 @@ import {
 import { authCopy, authError } from '../auth-copy';
 import ImageCaptchaField from '../components/ImageCaptchaField.vue';
 import LegalConsent from '../components/LegalConsent.vue';
+import MemberMfaSettings from '../components/MemberMfaSettings.vue';
 import MemberMfaVerify from '../components/MemberMfaVerify.vue';
+import SafeMarkdown from '../components/SafeMarkdown.vue';
 import { copy, interpolate } from '../copy';
 import { useLoginCaptcha } from '../member/use-login-captcha';
 import { MEMBER_TOKEN_KEY, useMember } from '../member/use-member';
@@ -83,7 +84,6 @@ const passwordForm = reactive(emptyPasswordForm());
 const activeNotice = computed(() =>
   member.state.notices.find((item) => item.id === activeNoticeId.value),
 );
-const noticeHtml = computed(() => renderSafeMarkdown(activeNotice.value?.content || ''));
 
 // 未登录时这一页是登录或注册，登录后是会员中心。
 function pageName() {
@@ -261,7 +261,38 @@ onMounted(member.load);
       <h1>{{ copy.member }}</h1>
       <p>{{ copy.authHint }}</p>
     </div>
-    <div v-if="profile" class="member-center">
+    <section v-if="profile?.mustChangePassword || profile?.mfaSetupRequired" class="auth-box">
+      <form v-if="profile.mustChangePassword" class="form-grid" @submit.prevent="changePassword">
+        <p>{{ authCopy.passwordGate }}</p>
+        <label
+          >{{ copy.oldPassword
+          }}<input
+            v-model="passwordForm.oldPassword"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+        /></label>
+        <label
+          >{{ copy.newPassword
+          }}<input
+            v-model="passwordForm.newPassword"
+            type="password"
+            autocomplete="new-password"
+            required
+            maxlength="128"
+        /></label>
+        <button type="submit" class="primary-btn" :disabled="member.state.loading">
+          {{ copy.changePassword }}
+        </button>
+      </form>
+      <template v-else>
+        <p>{{ authCopy.mfaGate }}</p>
+        <MemberMfaSettings @saved="member.load" @mfa-disabled="member.clear" />
+      </template>
+      <button type="button" class="logout-button" @click="member.logout">{{ copy.logout }}</button>
+    </section>
+    <div v-else-if="profile" class="member-center">
       <aside class="member-sidebar">
         <div class="member-identity">
           <img v-if="profile.avatarUrl" :alt="copy.member" :src="profile.avatarUrl" />
@@ -377,10 +408,9 @@ onMounted(member.load);
             </button>
             <p v-if="member.state.notices.length === 0">{{ copy.noData }}</p>
           </div>
-          <article v-if="activeNotice" class="markdown-body">
+          <SafeMarkdown v-if="activeNotice" :content="activeNotice.content">
             <h3>{{ activeNotice.title }}</h3>
-            <div v-html="noticeHtml"></div>
-          </article>
+          </SafeMarkdown>
         </div>
         <form
           v-else-if="member.state.hasLocalPassword"
@@ -437,7 +467,12 @@ onMounted(member.load);
       </button>
     </div>
     <MemberAuthPanel
-      v-if="!mfaTicket && (!profile || memberTab === 'security')"
+      v-if="
+        !mfaTicket &&
+        !profile?.mustChangePassword &&
+        !profile?.mfaSetupRequired &&
+        (!profile || memberTab === 'security')
+      "
       :authenticated="!!profile"
       :profile="profile"
       @account-deleted="accountDeleted"

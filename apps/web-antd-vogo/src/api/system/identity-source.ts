@@ -1,4 +1,5 @@
 import { requestClient } from '#/api/request';
+import { stepUpPost } from '#/api/step-up';
 export type IdentityKind =
   | 'authing'
   | 'beisen'
@@ -147,11 +148,11 @@ export const getIdentitySourcesApi = (params: Record<string, unknown>) =>
 export const getIdentitySourceApi = (id: string) =>
   requestClient.get<IdentitySource>(`${base}/detail`, { params: { id } });
 export const saveIdentitySourceApi = (data: IdentitySource) =>
-  requestClient.post<{ id: string }>(`${base}/save`, data);
+  stepUpPost<{ id: string }>(`${base}/save`, data);
 /** 删除停用且从未同步或绑定过数据的身份源。 */
 export const deleteIdentitySourceApi = (id: string) => requestClient.post(`${base}/delete`, { id });
 export const setIdentitySourceStatusApi = (id: string, version: number, status: number) =>
-  requestClient.post(`${base}/status`, { id, status, version });
+  stepUpPost(`${base}/status`, { id, status, version });
 export const testIdentitySourceApi = (data: { id: string; password?: string; username?: string }) =>
   requestClient.post<{ message: string }>(`${base}/test`, data);
 export const previewIdentitySourceApi = (id: string) =>
@@ -161,8 +162,7 @@ export const getIdentityAccountsApi = (params: Record<string, unknown>) =>
   requestClient.get<Page<IdentityAccount>>(`${base}/accounts`, { params });
 export const bindIdentityAccountApi = (id: string, userId: string) =>
   requestClient.post(`${base}/bind`, { id, userId });
-export const revokeIdentityAccountApi = (id: string) =>
-  requestClient.post(`${base}/revoke`, { id });
+export const revokeIdentityAccountApi = (id: string) => stepUpPost(`${base}/revoke`, { id });
 export const getIdentityRunsApi = (params: Record<string, unknown>) =>
   requestClient.get<Page<IdentityRun>>(`${base}/runs`, { params });
 export const getIdentityItemsApi = (params: Record<string, unknown>) =>

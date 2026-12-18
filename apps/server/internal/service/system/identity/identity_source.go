@@ -29,6 +29,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemguard "vogo/internal/service/system/guard"
 	systemorg "vogo/internal/service/system/org"
+	"vogo/internal/service/system/protection"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
@@ -349,10 +350,12 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 	}
 	tenant := bizctx.TenantID(ctx)
 	id := in.Id
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := protection.GrantChange(ctx, tenant, id > 0, func(ctx context.Context, tx gdb.TX) error {
 		// 增删映射会改变成员经映射得到的角色，与移出成员、停用角色一样先取租户级授权锁，再读成员字段做放宽检查。
-		if err := systemguard.LockTenantGrantTx(ctx, tx, tenant); err != nil {
-			return err
+		if id == 0 {
+			if err := systemguard.LockTenantGrantTx(ctx, tx, tenant); err != nil {
+				return err
+			}
 		}
 		var previous entity.AdminIdentitySource
 		var previousOrganization *directory.OrganizationConfig
@@ -538,7 +541,7 @@ func (s *sIdentitySource) SetStatus(ctx context.Context, id, version int64, stat
 		return inputerror.Invalid("identity.source_status_invalid")
 	}
 	tenant := bizctx.TenantID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return protection.GrantChange(ctx, tenant, status == consts.StatusDisabled, func(ctx context.Context, tx gdb.TX) error {
 		source, err := sourceTx(ctx, tx, id, true)
 		if err != nil {
 			return err

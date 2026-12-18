@@ -39,6 +39,7 @@ type PasswordForgotResetReq struct {
 	Phone       string `json:"phone" v:"required-if:channel,sms|max-length:32#member.phone_required|member.phone_too_long"`
 	Username    string `json:"username" v:"required-if:channel,email|max-length:100#member.reset_account_required|member.account_too_long"`
 	Code        string `json:"code" v:"required|length:6,6#auth.reset_code_required|auth.reset_code_format"`
+	Invitation  bool   `json:"invitation" dc:"使用邮件邀请激活未登录过的本地账号"`
 	NewPassword string `json:"newPassword" v:"required|max-length:128#auth.new_password_required|member.new_password_too_long"`
 }
 

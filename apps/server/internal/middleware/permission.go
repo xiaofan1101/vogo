@@ -99,6 +99,8 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/user/unlock":                  {codes: []string{"system:user:unlock"}},
 	// 恢复时自动改名标记为已处理只清掉账号上的标记，沿用编辑用户的权限码。
 	"POST /admin/user/restore-rename-handled": {codes: []string{"system:user:edit"}},
+	"GET /admin/user/security":                {codes: []string{"system:user:security"}},
+	"POST /admin/user/security":               {codes: []string{"system:user:policy", "system:user:device", "system:user:delivery", "system:user:lock", "system:user:unlock", "system:user:resetMfa", "monitor:online:kick"}},
 	"POST /admin/user/mfa/reset":              {codes: []string{"system:user:resetMfa"}},
 	"POST /admin/user/import":                 {codes: []string{"system:user:import"}},
 
@@ -313,6 +315,8 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/member/delete":            {codes: []string{"member:tenant-member:delete"}},
 	"POST /admin/member/status":            {codes: []string{"member:tenant-member:edit"}},
 	"POST /admin/member/reset-password":    {codes: []string{"member:tenant-member:reset-password"}},
+	"GET /admin/member/security":           {codes: []string{"member:tenant-member:security"}},
+	"POST /admin/member/security":          {codes: []string{"member:tenant-member:policy", "member:tenant-member:device", "member:tenant-member:delivery", "member:tenant-member:lock", "member:tenant-member:unlock", "member:tenant-member:reset-mfa", "member:tenant-member:force-password-change", "member:tenant-member:kick"}},
 	"POST /admin/member/reset-mfa":         {codes: []string{"member:tenant-member:reset-mfa"}},
 	"POST /admin/member/import":            {codes: []string{"member:tenant-member:import"}},
 	"POST /admin/member/points/adjust":     {codes: []string{"member:tenant-member:points"}},
@@ -577,6 +581,7 @@ func isPermissionExemptRoute(method, path string) bool {
 		"GET /admin/user/info",
 		"GET /admin/user/profile",
 		"POST /admin/user/profile",
+		"POST /admin/user/verify-contact",
 		"POST /admin/user/profile/avatar",
 		"POST /admin/user/avatar/upload",
 		"GET /admin/user/notification-preferences",
@@ -629,6 +634,7 @@ func AccountGuard(r *ghttp.Request) {
 		MustChangePassword      bool        `json:"must_change_password"`
 		IdentitySourceId        int64       `json:"identity_source_id"`
 		LocalLoginEnabled       bool        `json:"local_login_enabled"`
+		MfaRequired             bool        `json:"mfa_required"`
 		MfaEnabledAt            *gtime.Time `json:"mfa_enabled_at"`
 		PasswordChangedAt       *gtime.Time `json:"password_changed_at"`
 		SessionVersion          int64       `json:"session_version"`
@@ -638,14 +644,14 @@ func AccountGuard(r *ghttp.Request) {
 	ipAllowed := true
 	if err := tenancy.Service().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, status, identity_source_id, local_login_enabled, valid_from, valid_until, must_change_password, password_change_request_id, mfa_enabled_at, password_changed_at, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
+			Fields("id, status, identity_source_id, local_login_enabled, valid_from, valid_until, must_change_password, password_change_request_id, mfa_required, mfa_enabled_at, password_changed_at, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&row); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		ipAllowed = systemauth.AdminIPAllowedTx(ctx, tx, tenantId, bizctx.ClientIP(ctx))
 		if row.Id != 0 && !isMfaSetupExemptRoute(r.Method, r.URL.Path) {
-			mfaSetupRequired = systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenantId, row.IdentitySourceId, row.MfaEnabledAt)
+			mfaSetupRequired = systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenantId, row.IdentitySourceId, row.MfaEnabledAt, row.MfaRequired)
 		}
 		if row.Id != 0 && !row.MustChangePassword && !isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {
 			passwordExpired = systemcredential.AdminPasswordExpiredTx(ctx, tx, tenantId, row.PasswordChangedAt, row.LocalLoginEnabled, row.IdentitySourceId)

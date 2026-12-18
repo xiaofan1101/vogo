@@ -30,6 +30,7 @@ export interface AuthResult {
 }
 /** 本人的二次验证状态。 */
 export interface MfaStatus {
+  required: boolean;
   enabled: boolean;
   recoveryCodesLeft: number;
 }

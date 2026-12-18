@@ -41,18 +41,23 @@ var memberPasswordResetDeliver = passwordreset.Deliver
 
 // memberPasswordResetAccount 是找回密码需要的会员字段；IdentityId 是短信找回时命中的手机号身份。
 type memberPasswordResetAccount struct {
-	Id                int64  `json:"id"`
-	Password          string `json:"password"`
-	Email             string `json:"email"`
-	EmailVerified     bool   `json:"email_verified"`
-	Status            int    `json:"status"`
-	LocalLoginEnabled bool   `json:"local_login_enabled"`
-	IdentityId        int64  `json:"-"`
+	Id                int64       `json:"id"`
+	ValidFrom         *gtime.Time `json:"valid_from"`
+	ValidUntil        *gtime.Time `json:"valid_until"`
+	LastLoginAt       *gtime.Time `json:"last_login_at"`
+	LockedUntil       *gtime.Time `json:"locked_until"`
+	Password          string      `json:"password"`
+	Email             string      `json:"email"`
+	EmailVerified     bool        `json:"email_verified"`
+	Status            int         `json:"status"`
+	LocalLoginEnabled bool        `json:"local_login_enabled"`
+	IdentityId        int64       `json:"-"`
 }
 
 // eligible 判断会员能否找回密码：启用且允许账号密码登录。
 func (a memberPasswordResetAccount) eligible() bool {
-	return a.Id > 0 && a.Status == consts.StatusEnabled && a.LocalLoginEnabled
+	now := gtime.Now()
+	return a.Id > 0 && a.Status == consts.StatusEnabled && a.LocalLoginEnabled && (a.ValidFrom == nil || !a.ValidFrom.After(now)) && (a.ValidUntil == nil || a.ValidUntil.After(now))
 }
 
 // memberPasswordResetTarget 是一次找回密码针对的账号标识：短信是 E.164 手机号，邮件是会员账号。
@@ -132,7 +137,7 @@ func newMemberPasswordResetTarget(tenant, channel, phone, username string) (memb
 // findMemberPasswordResetAccountTx 按找回方式查找会员：短信经手机号身份（仅 active）找到会员，邮件按会员账号查找。
 func findMemberPasswordResetAccountTx(ctx context.Context, tx gdb.TX, target memberPasswordResetTarget, lock bool) (memberPasswordResetAccount, error) {
 	var account memberPasswordResetAccount
-	memberQuery := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id, password, email, email_verified_at IS NOT NULL AS email_verified, status, local_login_enabled")
+	memberQuery := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id, password,last_login_at,locked_until,valid_from,valid_until,email, email_verified_at IS NOT NULL AS email_verified, status, local_login_enabled")
 	if target.channel == passwordreset.ChannelSMS {
 		phoneHash, err := memberPhoneHash(ctx, target.tenant, target.phone)
 		if err != nil {
@@ -255,6 +260,9 @@ func (s *sMember) ResetPasswordByCode(ctx context.Context, in model.MemberPasswo
 		return err
 	}
 	// 会员不存在时没有签发过验证码，Verify 一定失败，返回与验证码错误相同的提示。
+	if in.Invitation {
+		subject = passwordreset.Invitation(tenant, account.Id, account.Email, true)
+	}
 	if err := passwordreset.Verify(ctx, subject, account.Id, in.Code); err != nil {
 		return memberPasswordResetError(err)
 	}
@@ -284,8 +292,15 @@ func applyMemberPasswordResetTx(ctx context.Context, tx gdb.TX, target memberPas
 		return err
 	}
 	// 签发后邮箱被后台改掉（验证状态清除）时，这次找回不再有效。
-	if !account.eligible() || target.receiver(account) == "" {
+	if !account.eligible() || (!in.Invitation && target.receiver(account) == "") || (in.Invitation && target.channel != passwordreset.ChannelEmail) {
 		return passwordreset.ErrInvalidCode
+	}
+	var verified *gtime.Time
+	if in.Invitation {
+		if account.LastLoginAt != nil || account.Password == "" || account.Email == "" || subject.Target != account.Email || account.LockedUntil != nil && account.LockedUntil.After(gtime.Now()) {
+			return passwordreset.ErrInvalidCode
+		}
+		verified = gtime.Now()
 	}
 	if passwordcheck.Matches(account.Password, in.NewPassword) {
 		return inputerror.Invalid("auth.new_password_same")
@@ -294,7 +309,7 @@ func applyMemberPasswordResetTx(ctx context.Context, tx gdb.TX, target memberPas
 		return err
 	}
 	if err := setMemberPasswordTx(ctx, tx, target.tenant, do.TenantMember{TenantId: target.tenant, Id: account.Id}, in.NewPassword, hash, true,
-		do.TenantMember{LoginFailureResetAt: gtime.Now()}); err != nil {
+		do.TenantMember{EmailVerifiedAt: verified, LoginFailureResetAt: gtime.Now()}); err != nil {
 		return err
 	}
 	if err := systemsession.BumpMemberSessionVersionTx(ctx, tx, target.tenant, account.Id); err != nil {

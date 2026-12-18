@@ -355,5 +355,7 @@
   "config.trusted_proxy_locks_out": "依新的可信代理設定，你目前的 IP 會識別成 {ip}，它不在後台登入 IP 白名單裡或在全域 IP 黑名單裡，儲存後你會進不了後台",
   "config.csp_invalid": "內容安全性原則要寫在一行裡，不能有換行或其他控制字元",
   "config.outbound_origins_invalid": "內網位址每行寫一個 http:// 或 https:// 開頭的位址，不能帶路徑",
-  "config.outbound_cidrs_invalid": "內網網段每行寫一個，例如 10.0.0.0/8"
+  "config.outbound_cidrs_invalid": "內網網段每行寫一個，例如 10.0.0.0/8",
+  "config.items.security.mfa.requireMember.name": "會員列表 · 強制二次驗證",
+  "config.items.security.mfa.requireMember.remark": "請先開啟兩步驟驗證 (TOTP)"
 }

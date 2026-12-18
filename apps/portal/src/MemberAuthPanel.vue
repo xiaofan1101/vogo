@@ -640,6 +640,17 @@ onUnmounted(() => {
         <button :disabled="busy || email.remaining > 0 || !email.address" @click="sendEmailCode">
           {{ email.remaining > 0 ? `${email.remaining} ${t.cooldown}` : t.send }}
         </button>
+        <button
+          v-if="!email.sent && profile?.email && !profile.emailVerified"
+          type="button"
+          :disabled="busy"
+          @click="
+            email.address = profile.email;
+            email.sent = true;
+          "
+        >
+          {{ t.existing }}
+        </button>
         <form v-if="email.sent" @submit.prevent="changeEmail">
           <label
             >{{ t.code

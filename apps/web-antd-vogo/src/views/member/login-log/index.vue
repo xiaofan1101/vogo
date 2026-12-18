@@ -2,7 +2,8 @@
 import type { MemberApi } from '#/api/member/member';
 import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import { getMemberLoginLogApi } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -91,7 +92,6 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-onMounted(loadData);
 const initialListSearch = { ...searchForm };
 const {
   applied,
@@ -109,6 +109,25 @@ function handleListReset() {
   Object.assign(searchForm, initialListSearch);
   handleListSearch();
 }
+const route = useRoute();
+function applyAccount() {
+  const value = route.query.account;
+  if (typeof value === 'string' && value) {
+    searchForm.keyword = value;
+    handleListSearch();
+    return true;
+  }
+  return false;
+}
+onMounted(() => {
+  if (!applyAccount()) void loadData();
+});
+watch(
+  () => route.query.account,
+  () => {
+    if (route.path === '/member/login-log') applyAccount();
+  },
+);
 </script>
 
 <template>

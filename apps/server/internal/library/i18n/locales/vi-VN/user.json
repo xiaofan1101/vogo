@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "Tenant hiện tại không khả dụng.",
   "user.username_exists": "Tên người dùng đã tồn tại.",
   "user.valid_until_before_from": "Thời điểm hết hiệu lực của tài khoản không được sớm hơn thời điểm bắt đầu hiệu lực.",
-  "user.validity_self": "Không thể sửa thời hạn hiệu lực của tài khoản của chính mình."
+  "user.validity_self": "Không thể sửa thời hạn hiệu lực của tài khoản của chính mình.",
+  "user.security_unavailable": "Tài khoản, quyền hoặc kênh không khả dụng"
 }

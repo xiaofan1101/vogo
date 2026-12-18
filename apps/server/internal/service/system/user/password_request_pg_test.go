@@ -23,7 +23,7 @@ func TestPasswordChangeRequestAffectsNewLoginsOnlyPostgres(t *testing.T) {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
 		const current = "NextLogin-5012!"
 		ids := []int64{f.User}
-		if err := User().ResetPassword(ctx, ids, current); err != nil {
+		if err := User().ResetPassword(ctx, ids, current, ""); err != nil {
 			return err
 		}
 		login := func(required bool) (context.Context, error) {

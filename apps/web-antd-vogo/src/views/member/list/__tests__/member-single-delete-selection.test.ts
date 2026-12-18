@@ -10,12 +10,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import MemberList from '../index.vue';
 
 const api = vi.hoisted(() => ({ list: vi.fn(), remove: vi.fn() }));
+vi.mock('#/api/request', () => ({ requestClient: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,
 }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
+vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { localPassword: true } }) }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => h('i') } }));
 vi.mock('#/composables/use-field-access', () => ({
   useFieldAccess: () => ({ canEdit: () => true, canView: () => true }),

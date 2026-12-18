@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "只有数据已清除的租户可以重新开通",
   "tenant.inbox_expiry_reminder_content": "您的租户「{tenant}」将于 {expireAt} 到期，请及时续费以免影响正常使用。",
   "tenant.inbox_expiry_reminder_title": "租户即将到期提醒",
-  "tenant.inbox_platform_password_reset_content": "平台管理员已重置您的登录密码，所有已登录的会话均已退出。请使用平台提供的临时密码登录，并按提示设置新密码。{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "平台管理员已重置您的登录密码，所有已登录的会话均已退出。请使用平台提供的临时密码登录，并按提示设置新密码。{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": "本租户的后台登录 IP 白名单也已清空，现在不限制登录地址，请登录后按需重新设置。",
   "tenant.inbox_platform_password_reset_mfa_cleared": "您账号的二次验证也已一并清除，登录后请重新开启。",
   "tenant.inbox_platform_password_reset_title": "登录密码已被平台重置",

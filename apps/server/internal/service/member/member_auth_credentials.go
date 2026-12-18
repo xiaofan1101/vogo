@@ -105,7 +105,7 @@ func memberCheckOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 }
 func (s *sMemberAuth) ReauthenticatePassword(ctx context.Context, in model.MemberCredentialInput) (string, error) {
 	a := in.Auth
-	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId) {
+	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 		return "", memberSessionExpiredError()
 	}
 	if err := memberAuthRate(ctx, a.TenantId, "reauth-password", a.SessionId, 5, 300); err != nil {
@@ -126,7 +126,7 @@ func (s *sMemberAuth) ReauthenticatePassword(ctx context.Context, in model.Membe
 	return grant, err
 }
 func (s *sMemberAuth) Security(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberSecurityInfo, error) {
-	if !Member().matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+	if !Member().matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
 	out := &model.MemberSecurityInfo{Identities: []model.MemberIdentityItem{}}
@@ -157,7 +157,7 @@ func (s *sMemberAuth) Security(ctx context.Context, auth model.MemberPortalAuthe
 
 func (s *sMemberAuth) Bind(ctx context.Context, in model.MemberCredentialInput) error {
 	a := in.Auth
-	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId) {
+	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	loc, err := memberGetRoute(ctx, "result", in.NewGrant)
@@ -216,7 +216,7 @@ func (s *sMemberAuth) Bind(ctx context.Context, in model.MemberCredentialInput) 
 
 func (s *sMemberAuth) SetPassword(ctx context.Context, in model.MemberCredentialInput) error {
 	a := in.Auth
-	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId) {
+	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	if err := systemcredential.ValidatePassword(ctx, in.NewPassword); err != nil {
@@ -314,7 +314,7 @@ func memberRevokeIdentityTx(ctx context.Context, tx gdb.TX, tenant string, ident
 
 func (s *sMemberAuth) Unbind(ctx context.Context, in model.MemberCredentialInput) error {
 	a := in.Auth
-	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId) {
+	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	err := withMemberAuthTenant(ctx, a.TenantId, func(ctx context.Context, tx gdb.TX) error {

@@ -207,6 +207,10 @@
     "errors": {
       "legal_consent_required": "Veuillez d'abord lire et accepter les Conditions d'utilisation et la Politique de confidentialité.",
       "mfa_ticket_invalid": "La vérification à deux facteurs a expiré (plus de 5 minutes, trop de tentatives ou changement d'état du compte) ; veuillez vous reconnecter."
-    }
+    },
+    "existing": "J’ai un code",
+    "activation": "Activer l’invitation",
+    "passwordGate": "Votre administrateur exige que vous changiez votre mot de passe avant de continuer.",
+    "mfaGate": "Activez d'abord l'authentification à deux facteurs."
   }
 }

@@ -80,6 +80,29 @@ afterEach(() => {
 });
 
 describe('admin forget password page', () => {
+  it('uses an invitation without issuing a new recovery code', async () => {
+    api.tenant.mockResolvedValue({ tenantId: 't_site' });
+    api.options.mockResolvedValue({ email: true, sms: true });
+    api.reset.mockResolvedValue(undefined);
+    await mountPage();
+    await type('reset-username', 'alice');
+    document.querySelector<HTMLInputElement>('input[value="invitation"]')!.click();
+    await flush();
+    expect(button('reset-send')).toBeNull();
+    await type('reset-code', '351604');
+    await type('reset-password', 'New-Pass-7395!');
+    await type('reset-confirm', 'New-Pass-7395!');
+    button('reset-submit').click();
+    await flush();
+    expect(api.send).not.toHaveBeenCalled();
+    expect(api.reset).toHaveBeenCalledWith({
+      invitation: true,
+      tenantId: 't_site',
+      code: '351604',
+      username: 'alice',
+      newPassword: 'New-Pass-7395!',
+    });
+  });
   it('tells the user when the site has no reset channel and cannot send codes', async () => {
     api.tenant.mockResolvedValue({ tenantId: 't_site' });
     api.options.mockResolvedValue({ email: false, sms: false });

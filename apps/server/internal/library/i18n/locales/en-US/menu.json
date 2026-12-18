@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "Encryption Master Key",
   "menu.seed.TenantExport": "Export tenants",
   "menu.seed.TenantPackageExport": "Export plans",
-  "menu.seed.TenantBatchStatus": "Enable or disable tenants in bulk"
+  "menu.seed.TenantBatchStatus": "Enable or disable tenants in bulk",
+  "menu.seed.TenantMemberForcePasswordChange": "Require password change",
+  "menu.seed.TenantMemberLock": "Lock Account",
+  "menu.seed.TenantMemberUnlock": "Unlock Account",
+  "menu.seed.TenantMemberKick": "Sign out all devices",
+  "menu.seed.UserPolicy": "Manage account policy",
+  "menu.seed.UserDelivery": "Verification and notices",
+  "menu.seed.UserDevice": "Sign out device",
+  "menu.seed.UserSecurity": "Account security",
+  "menu.seed.TenantMemberPolicy": "Manage account policy",
+  "menu.seed.TenantMemberDelivery": "Verification and notices",
+  "menu.seed.TenantMemberDevice": "Sign out device",
+  "menu.seed.TenantMemberSecurity": "Account security"
 }

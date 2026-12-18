@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "Tenant saat ini tidak tersedia.",
   "user.username_exists": "Nama pengguna sudah ada.",
   "user.valid_until_before_from": "Waktu berakhir akun tidak boleh lebih awal daripada waktu mulainya.",
-  "user.validity_self": "Anda tidak dapat mengubah masa berlaku akun Anda sendiri."
+  "user.validity_self": "Anda tidak dapat mengubah masa berlaku akun Anda sendiri.",
+  "user.security_unavailable": "Akun, izin, atau saluran tidak tersedia"
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base32"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -141,7 +142,17 @@ func systemAccountCases() map[string]caseFunc {
 		},
 		// 管理员重置别人的二次验证：对开着二次验证的巡检账号做（重置后它的会话失效，之后不再用它）。
 		"POST /admin/user/mfa/reset": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": sysMfaAccount(c, "mfa_login").id}
+			req.body = map[string]any{"id": sysMfaAccount(c, "mfa_login").id, "password": sweepPassword}
+		},
+		"GET /admin/user/security": func(c *caseCtx, req *request) { req.query = map[string]any{"id": sysTenantAccount(c, "security").id} },
+		"POST /admin/user/security": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"ids": []any{sysTenantAccount(c, "security").id}, "password": sweepPassword, "action": "require-mfa"}
+		},
+		"POST /admin/user/verify-contact": func(c *caseCtx, req *request) {
+			a := sysLoggedIn(c, "verify")
+			id, _ := strconv.ParseInt(a.id, 10, 64)
+			code, _ := passwordreset.Issue(context.Background(), passwordreset.Subject{Realm: "admin_verify_email", TenantID: testTenant, Account: a.id, Target: a.username + "@example.com"}, id)
+			req.as, req.body = &a.who, map[string]any{"password": sweepPassword, "code": code, "channel": "email"}
 		},
 		"POST /admin/auth/forgot-password/send-code": func(c *caseCtx, req *request) {
 			a := sysTenantAccount(c, "forgot")

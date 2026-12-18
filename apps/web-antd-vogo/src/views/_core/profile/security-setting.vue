@@ -8,6 +8,7 @@ import { formatDateTime } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
+import { verifyContactApi } from '#/api/account-security';
 import { disableMfaApi, getMfaStatusApi, regenerateRecoveryCodesApi } from '#/api/system/user-mfa';
 import { $t } from '#/locales';
 
@@ -15,6 +16,20 @@ import { MFA_CODE_PATTERN } from './mfa-recovery';
 import MfaRecoveryCodes from './mfa-recovery-codes.vue';
 import MfaSetupFlow from './mfa-setup-flow.vue';
 
+const contact = ref<{ channel: 'email' | 'sms'; code: string; password: string }>();
+async function confirmContact() {
+  const input = contact.value;
+  if (!input || !input.password || !/^\d{6}$/.test(input.code) || submitting.value) return;
+  submitting.value = true;
+  try {
+    await verifyContactApi({ ...input });
+    contact.value = undefined;
+    message.success($t('system.texts.operationSuccessful'));
+  } finally {
+    input.password = '';
+    submitting.value = false;
+  }
+}
 const userStore = useUserStore();
 
 const loading = ref(true);
@@ -114,6 +129,44 @@ onMounted(loadStatus);
       data-testid="mfa-required-notice"
       :message="$t('core.mfa.requiredNotice')"
     />
+    <section v-if="!showRequiredNotice && userStore.userInfo?.localPassword" class="mb-6">
+      <h2 class="mb-2 text-base font-semibold">{{ $t('security.verify') }}</h2>
+      <a-space wrap>
+        <a-button
+          v-for="kind in ['email', 'sms'] as const"
+          :key="kind"
+          @click="contact = { channel: kind, code: '', password: '' }"
+          >{{ $t(kind === 'email' ? 'security.verify-email' : 'security.verify-phone') }}</a-button
+        >
+      </a-space>
+      <a-modal
+        v-if="contact"
+        centered
+        open
+        :title="$t('security.verify')"
+        :confirm-loading="submitting"
+        :ok-button-props="{ disabled: !contact.password || contact.code.length !== 6 }"
+        @cancel="contact = undefined"
+        @ok="confirmContact"
+      >
+        <a-form layout="vertical">
+          <a-form-item :label="$t('core.forgetPassword.code')" required>
+            <a-input
+              v-model:value="contact.code"
+              autocomplete="one-time-code"
+              :maxlength="6"
+              inputmode="numeric"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('core.mfa.passwordPlaceholder')" required
+            ><a-input-password
+              v-model:value="contact.password"
+              autocomplete="current-password"
+              :maxlength="128"
+          /></a-form-item>
+        </a-form>
+      </a-modal>
+    </section>
     <section>
       <h2 class="mb-1 text-base font-semibold">{{ $t('core.mfa.title') }}</h2>
       <p class="text-muted-foreground mb-4">{{ $t('core.mfa.description') }}</p>
@@ -145,7 +198,12 @@ onMounted(loadStatus);
             <a-button data-testid="mfa-regenerate" @click="regenerateOpen = true">
               {{ $t('core.mfa.regenerate') }}
             </a-button>
-            <a-button danger data-testid="mfa-disable" @click="disableOpen = true">
+            <a-button
+              v-if="!status.required"
+              danger
+              data-testid="mfa-disable"
+              @click="disableOpen = true"
+            >
               {{ $t('core.mfa.disable') }}
             </a-button>
           </a-space>

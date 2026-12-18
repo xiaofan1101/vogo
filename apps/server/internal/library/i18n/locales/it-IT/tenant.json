@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "Si possono riaprire solo i tenant i cui dati sono stati eliminati.",
   "tenant.inbox_expiry_reminder_content": "Il tenant «{tenant}» scadrà il {expireAt}. Rinnovarlo per tempo per evitare interruzioni del servizio.",
   "tenant.inbox_expiry_reminder_title": "Il tenant sta per scadere",
-  "tenant.inbox_platform_password_reset_content": "Un amministratore della piattaforma ha reimpostato la password di accesso e tutte le sessioni attive sono state disconnesse. Accedere con la password temporanea fornita dalla piattaforma e impostare una nuova password quando richiesto.{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "Un amministratore della piattaforma ha reimpostato la password di accesso e tutte le sessioni attive sono state disconnesse. Accedere con la password temporanea fornita dalla piattaforma e impostare una nuova password quando richiesto.{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": " È stato svuotato anche l'elenco di IP consentiti per l'accesso alla console di amministrazione di questo tenant, quindi gli accessi non sono più limitati per indirizzo. Se necessario, impostarlo di nuovo dopo l'accesso.",
   "tenant.inbox_platform_password_reset_mfa_cleared": " È stata rimossa anche l'autenticazione a due fattori dell'account. Riattivarla dopo l'accesso.",
   "tenant.inbox_platform_password_reset_title": "La password di accesso è stata reimpostata dalla piattaforma",

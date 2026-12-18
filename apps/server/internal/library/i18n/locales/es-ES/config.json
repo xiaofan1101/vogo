@@ -355,5 +355,7 @@
   "config.trusted_proxy_locks_out": "Con los nuevos proxies de confianza, su IP actual se identificaría como {ip}, que no está en la lista de IP permitidas para iniciar sesión en la consola de administración o está en la lista global de IP bloqueadas. Si guarda, no podrá acceder a la consola de administración.",
   "config.csp_invalid": "Escriba la política de seguridad de contenido en una sola línea, sin saltos de línea ni otros caracteres de control.",
   "config.outbound_origins_invalid": "Introduzca una dirección de red interna por línea que empiece por http:// o https://, sin ruta.",
-  "config.outbound_cidrs_invalid": "Introduzca un rango de red interna por línea, por ejemplo 10.0.0.0/8."
+  "config.outbound_cidrs_invalid": "Introduzca un rango de red interna por línea, por ejemplo 10.0.0.0/8.",
+  "config.items.security.mfa.requireMember.name": "Miembros · Exigir MFA",
+  "config.items.security.mfa.requireMember.remark": "Active primero la autenticación de dos factores. (TOTP)"
 }

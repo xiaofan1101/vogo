@@ -179,7 +179,7 @@ func assertMemberSessionsEnded(t *testing.T, ctx context.Context, tx gdb.TX, aut
 	if version != auth.SessionVersion+1 {
 		t.Fatalf("member session version after a credential change: got %d want %d", version, auth.SessionVersion+1)
 	}
-	if Member().matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+	if Member().matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		t.Fatal("the session from before the credential change still works")
 	}
 	return nil

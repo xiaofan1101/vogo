@@ -55,4 +55,7 @@ type AdminUser struct {
 	RestoreRenamedFrom      any         // 恢复租户备份时账号名和别的管理员撞上、被自动改名前的账号名；NULL 表示没有待处理的自动改名。管理员改了这个账号的账号名或在用户列表点「已处理」时清空
 	RestoreRenamedAt        *gtime.Time // 恢复租户备份时自动改名的时间，和 restore_renamed_from 同时有值、同时清空
 	PasswordChangeRequestId any         // 管理员发起的下次登录改密要求编号，0 表示无要求
+	MfaRequired             any         // 此账号需要绑定二次验证，独立于租户策略
+	EmailVerifiedAt         *gtime.Time // 本人验证当前邮箱的时间
+	PhoneVerifiedAt         *gtime.Time // 本人验证当前手机的时间
 }

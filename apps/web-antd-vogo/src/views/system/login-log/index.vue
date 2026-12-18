@@ -1,7 +1,8 @@
 <script lang="ts" setup>
 import type { LoginLogApi } from '#/api/system/login-log';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import { getLoginLogListApi } from '#/api/system/login-log';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -110,9 +111,25 @@ function handleReset() {
   handleSearch();
 }
 
+const route = useRoute();
+function applyAccount() {
+  const value = route.query.account;
+  if (typeof value === 'string' && value) {
+    searchForm.username = value;
+    handleSearch();
+    return true;
+  }
+  return false;
+}
 onMounted(() => {
-  loadData();
+  if (!applyAccount()) void loadData();
 });
+watch(
+  () => route.query.account,
+  () => {
+    if (route.path === '/monitor/login-log') applyAccount();
+  },
+);
 </script>
 
 <template>

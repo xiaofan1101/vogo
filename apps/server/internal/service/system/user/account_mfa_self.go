@@ -43,7 +43,7 @@ func (s *sAccountMfa) Status(ctx context.Context) (*model.AccountMfaStatus, erro
 		}
 		out.Available = state.LocalAccount()
 		out.Enabled = state.Enabled()
-		out.Required = out.Available && systemcredential.AdminMfaRequiredTx(ctx, tx, tenantId)
+		out.Required = out.Available && (state.MfaRequired || systemcredential.AdminMfaRequiredTx(ctx, tx, tenantId))
 		if out.Enabled {
 			out.EnabledAt = state.MfaEnabledAt
 			out.RecoveryCodesRemaining = len(state.RecoveryHashes())
@@ -169,6 +169,9 @@ func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInp
 		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
+		}
+		if state.MfaRequired {
+			return inputerror.Invalid("access.mfa_setup_required")
 		}
 		if !state.Enabled() {
 			return inputerror.Invalid("auth.mfa_not_enabled")

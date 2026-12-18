@@ -143,3 +143,39 @@ func TestVerificationCodeSMSRejectedByTheProviderIsLoggedAsFailedPostgres(t *tes
 		t.Fatalf("the send log is %s %q, want failed with the provider's reason", record["status"], record["error"])
 	}
 }
+
+func TestNoticeUsesFixedTenantTemplateAndRecipientLocalePostgres(t *testing.T) {
+	ctx, tenant := newPasswordResetSmsTenant(t)
+	provider := installFakeSmsProvider(t)
+	const code = "admin_password_reset_notice"
+	save := func(key, content string) {
+		t.Helper()
+		if _, err := SMS().TemplateSave(ctx, &model.SmsTemplateSaveInput{Code: key, Name: key, Content: content, Signature: "测试", Status: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(code+".en-us", "Password reset.")
+	if err := SendNotice(ctx, tenant, code, smsTestPhone, i18n.EnUS); err == nil || provider.calls != 0 {
+		t.Fatal("missing base template must prevent sending")
+	}
+	save(code, "登录密码已重置。")
+	if err := SendNotice(ctx, tenant, code, smsTestPhone, i18n.EnUS); err != nil {
+		t.Fatal(err)
+	}
+	if provider.calls != 1 || !strings.Contains(provider.lastContent, "Password reset.") {
+		t.Fatal("missing translated notice")
+	}
+	row := passwordResetSendLog(t, tenant)
+	if row["status"].String() != "sent" || row["variables"].String() != "{}" {
+		t.Fatalf("notice log with variables or invalid state: %v", row)
+	}
+	if err := SendNotice(ctx, tenant, code, smsTestPhone, i18n.Lang("ja-JP")); err != nil {
+		t.Fatal(err)
+	}
+	if provider.calls != 2 || !strings.Contains(provider.lastContent, "登录密码已重置") {
+		t.Fatal("missing base notice")
+	}
+	if err := SendNotice(ctx, tenant, PasswordResetTemplateCode, smsTestPhone, i18n.ZhCN); err == nil || provider.calls != 2 {
+		t.Fatal("variable template must be rejected")
+	}
+}

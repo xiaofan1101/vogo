@@ -355,5 +355,7 @@
   "config.trusted_proxy_locks_out": "Com os novos proxies confiáveis, o seu IP atual seria identificado como {ip}, que não está na lista de IPs permitidos para login no painel administrativo ou está na lista global de IPs bloqueados. Depois de salvar, você não conseguiria acessar o painel administrativo.",
   "config.csp_invalid": "Escreva a política de segurança de conteúdo em uma única linha, sem quebras de linha ou outros caracteres de controle.",
   "config.outbound_origins_invalid": "Informe um endereço interno por linha, iniciado por http:// ou https://, sem caminho.",
-  "config.outbound_cidrs_invalid": "Informe uma rede interna por linha, por exemplo 10.0.0.0/8."
+  "config.outbound_cidrs_invalid": "Informe uma rede interna por linha, por exemplo 10.0.0.0/8.",
+  "config.items.security.mfa.requireMember.name": "Membros · Exigir MFA",
+  "config.items.security.mfa.requireMember.remark": "Ative a autenticação de dois fatores primeiro. (TOTP)"
 }

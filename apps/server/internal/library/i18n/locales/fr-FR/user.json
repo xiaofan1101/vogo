@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "Le locataire actuel est indisponible.",
   "user.username_exists": "Le nom d'utilisateur existe déjà.",
   "user.valid_until_before_from": "La date de fin de validité du compte ne peut pas être antérieure à sa date de début.",
-  "user.validity_self": "Vous ne pouvez pas modifier la période de validité de votre propre compte."
+  "user.validity_self": "Vous ne pouvez pas modifier la période de validité de votre propre compte.",
+  "user.security_unavailable": "Compte, autorisation ou canal indisponible"
 }

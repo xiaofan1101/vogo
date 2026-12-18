@@ -75,7 +75,7 @@ func TestResetPasswordRejectsTooManyTargets(t *testing.T) {
 		ids[i] = int64(i + 1)
 	}
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 999999})
-	if err := User().ResetPassword(ctx, ids, "Too-Many-9274!"); err == nil || !strings.Contains(err.Error(), "一次最多重置") {
+	if err := User().ResetPassword(ctx, ids, "Too-Many-9274!", ""); err == nil || !strings.Contains(err.Error(), "一次最多重置") {
 		t.Fatalf("resetting more than %d accounts at once must be rejected, got %v", resetPasswordMaxTargets, err)
 	}
 }

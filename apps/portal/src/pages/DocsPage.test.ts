@@ -167,7 +167,12 @@ describe('docs page', () => {
     serveCatalog();
     const { host } = await openDocs('/docs/guide');
 
-    await vi.waitFor(() => expect(host.querySelector('article h2')?.textContent).toBe('快速开始'));
+    await vi.waitFor(() => {
+      const headings = [...host.querySelectorAll('article h2')].map(
+        (heading) => heading.textContent,
+      );
+      expect(headings).toEqual(['快速开始', '安装']);
+    });
     expect(document.title).toBe('快速开始 - Nova 教育');
     expect(robots()).toBeUndefined();
   });

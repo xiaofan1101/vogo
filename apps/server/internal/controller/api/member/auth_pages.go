@@ -49,7 +49,7 @@ func memberPageError(ctx context.Context, err error) bool {
 }
 
 func (c *cMember) AuthEntry(ctx context.Context, req *v1.AuthEntryReq) (*v1.AuthEntryRes, error) {
-	if _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
+	if _, _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
 		return nil, nil
 	}
 	location, browser, err := memberservice.MemberAuth().Entry(ctx, req.Ticket, memberBrowser(ctx))
@@ -60,7 +60,7 @@ func (c *cMember) AuthEntry(ctx context.Context, req *v1.AuthEntryReq) (*v1.Auth
 	return nil, nil
 }
 func (c *cMember) AuthCallback(ctx context.Context, req *v1.AuthCallbackReq) (*v1.AuthCallbackRes, error) {
-	if _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
+	if _, _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
 		return nil, nil
 	}
 	if req.Provider == "alipay" && req.Entry != "" {
@@ -91,7 +91,7 @@ func (c *cMember) AuthCallback(ctx context.Context, req *v1.AuthCallbackReq) (*v
 }
 func (c *cMember) AuthAppleCallback(ctx context.Context, req *v1.AuthAppleCallbackReq) (*v1.AuthAppleCallbackRes, error) {
 	// Apple is cross-origin form_post; signature/code and state bind the receipt. A following GET verifies the Lax cookie.
-	if _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
+	if _, _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
 		return nil, nil
 	}
 	r := ghttp.RequestFromCtx(ctx)
@@ -106,7 +106,7 @@ func (c *cMember) AuthAppleCallback(ctx context.Context, req *v1.AuthAppleCallba
 	return nil, nil
 }
 func (c *cMember) AuthResume(ctx context.Context, req *v1.AuthResumeReq) (*v1.AuthResumeRes, error) {
-	if _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
+	if _, _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
 		return nil, nil
 	}
 	location, err := memberservice.MemberAuth().Resume(ctx, req.Ticket, memberBrowser(ctx))
@@ -116,7 +116,7 @@ func (c *cMember) AuthResume(ctx context.Context, req *v1.AuthResumeReq) (*v1.Au
 	return nil, nil
 }
 func (c *cMember) QRScan(ctx context.Context, req *v1.QRScanReq) (*v1.AuthEntryRes, error) {
-	if _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
+	if _, _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
 		return nil, nil
 	}
 	qr, err := memberservice.MemberAuth().QRScan(ctx, req.Ticket)
@@ -126,7 +126,7 @@ func (c *cMember) QRScan(ctx context.Context, req *v1.QRScanReq) (*v1.AuthEntryR
 	return nil, nil
 }
 func (c *cMember) QRConfirm(ctx context.Context, req *v1.QRConfirmReq) (*v1.AuthEntryRes, error) {
-	if _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
+	if _, _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
 		return nil, nil
 	}
 	qr, err := memberservice.MemberAuth().QRConfirmation(ctx, req.Ticket, memberBrowser(ctx), "", false)
@@ -136,7 +136,7 @@ func (c *cMember) QRConfirm(ctx context.Context, req *v1.QRConfirmReq) (*v1.Auth
 	return nil, nil
 }
 func (c *cMember) QRApprove(ctx context.Context, req *v1.QRApproveReq) (*v1.QRRes, error) {
-	if _, err := memberBoundary(ctx, true, true, false); err != nil {
+	if _, _, err := memberBoundary(ctx, true, true, false); err != nil {
 		return nil, err
 	}
 	if !req.Confirm {

@@ -20,14 +20,14 @@ import (
 )
 
 const memberIdentityFields = "id,tenant_id,member_id,provider,identity_namespace,subject,status,last_provider_id,upstream_grant_id,security_version,display_name,credential_cipher,last_authenticated_at"
-const memberCredentialFields = "id,tenant_id,user_id,username,nickname,password,local_login_enabled,status,phone"
+const memberCredentialFields = "id,tenant_id,user_id,username,nickname,password,local_login_enabled,status,phone,valid_from,valid_until,locked_until"
 
 func memberActiveTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (entity.TenantMember, error) {
 	var m entity.TenantMember
 	if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant, Id: id}).Fields(memberCredentialFields).LockUpdate().Scan(&m); err != nil && !pgmodel.IsNoRows(err) {
 		return m, err
 	}
-	if m.Id == 0 || m.Status != 1 {
+	if !memberAvailable(m, time.Now()) {
 		return m, memberAuthError("member_auth.member_unavailable")
 	}
 	return m, nil
@@ -41,7 +41,7 @@ func memberLoginMemberTx(ctx context.Context, tx gdb.TX, tenant string, id int64
 		Fields(memberCredentialFields + ",deleted_at,deleted_by,anonymized_at").LockUpdate().Scan(&m); err != nil && !pgmodel.IsNoRows(err) {
 		return m, false, err
 	}
-	if m.Id == 0 || m.Status != 1 || (m.DeletedAt != nil && !memberSelfDeletedRestorable(m)) {
+	if !memberAvailable(m, time.Now()) || (m.DeletedAt != nil && !memberSelfDeletedRestorable(m)) {
 		return m, false, memberAuthError("member_auth.member_unavailable")
 	}
 	if m.DeletedAt == nil {

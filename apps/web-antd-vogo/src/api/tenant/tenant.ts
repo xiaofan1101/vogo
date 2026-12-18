@@ -1,6 +1,7 @@
 import type { AuditInfo } from '#/api/core/audit';
 
 import { requestClient } from '#/api/request';
+import { stepUpPost } from '#/api/step-up';
 
 export namespace TenantApi {
   export interface Item extends AuditInfo {
@@ -301,7 +302,7 @@ export async function resetTenantAdminPasswordApi(
   userId: string,
   clearIpAllowlist = false,
 ): Promise<TenantApi.AdminPasswordResetResult> {
-  return requestClient.post<TenantApi.AdminPasswordResetResult>(
+  return stepUpPost<TenantApi.AdminPasswordResetResult>(
     '/admin/platform/tenant/admin-password/reset',
     { clearIpAllowlist, tenantId, userId },
   );

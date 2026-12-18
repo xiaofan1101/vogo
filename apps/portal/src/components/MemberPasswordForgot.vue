@@ -21,6 +21,7 @@ const TICK_MS = 1000;
 const open = ref(false);
 const busy = ref(false);
 const sent = ref(false);
+const entry = ref<'existing' | 'invitation' | 'send'>('send');
 const note = ref('');
 const remaining = ref(0);
 const emptyForm = () => ({
@@ -39,7 +40,7 @@ const { captcha, params: captchaParams, refresh: refreshCaptcha } = useImageCapt
 const channels = computed(() => (['sms', 'email'] as const).filter((item) => props.options[item]));
 const identifier = computed(() => (channel.value === 'sms' ? form.phone : form.username).trim());
 /** 倒计时结束才能再发，图形验证码也只在能发送时显示，显示时取一张新的。 */
-const showCaptcha = computed(() => open.value && remaining.value === 0);
+const showCaptcha = computed(() => open.value && entry.value === 'send' && remaining.value === 0);
 const canSend = computed(
   () =>
     !busy.value &&
@@ -54,6 +55,7 @@ const mismatch = computed(
 const canSubmit = computed(
   () =>
     !busy.value &&
+    identifier.value !== '' &&
     CODE_PATTERN.test(form.code) &&
     form.newPassword !== '' &&
     form.confirmPassword === form.newPassword,
@@ -82,6 +84,7 @@ function startCountdown(seconds: number) {
 }
 
 function start() {
+  entry.value = 'send';
   channel.value = channels.value[0] || 'sms';
   open.value = true;
 }
@@ -133,6 +136,7 @@ function submit() {
     try {
       await resetForgottenPasswordApi({
         ...target(),
+        ...(entry.value === 'invitation' ? { invitation: true } : {}),
         code: form.code,
         newPassword: form.newPassword,
       });
@@ -162,7 +166,29 @@ onUnmounted(stopTicker);
       <h4>{{ t.forgot }}</h4>
       <p class="forgot-muted">{{ t.forgotHint }}</p>
       <p v-if="note" role="alert">{{ note }}</p>
-      <fieldset v-if="channels.length > 1" :disabled="sent || busy">
+      <fieldset v-if="!sent" :disabled="busy">
+        <label
+          v-for="kind in ['send', 'existing', 'invitation'] as const"
+          v-show="kind !== 'invitation' || options.email"
+          :key="kind"
+          class="forgot-choice"
+        >
+          <input
+            v-model="entry"
+            name="forgot-entry"
+            type="radio"
+            :value="kind"
+            @change="
+              form.code = '';
+              if (kind === 'invitation') channel = 'email';
+            "
+          />
+          <span>{{
+            kind === 'send' ? t.send : kind === 'existing' ? t.existing : t.activation
+          }}</span>
+        </label>
+      </fieldset>
+      <fieldset v-if="channels.length > 1 && entry !== 'invitation'" :disabled="sent || busy">
         <legend>{{ t.forgotChannel }}</legend>
         <label v-for="item in channels" :key="item" class="forgot-choice">
           <input v-model="channel" name="forgot-channel" type="radio" :value="item" />
@@ -195,11 +221,17 @@ onUnmounted(stopTicker);
         :loading="captcha.loading"
         @refresh="refreshCaptcha"
       />
-      <button class="forgot-send" :disabled="!canSend" type="button" @click="send">
+      <button
+        v-if="entry === 'send'"
+        class="forgot-send"
+        :disabled="!canSend"
+        type="button"
+        @click="send"
+      >
         {{ remaining > 0 ? `${remaining} ${t.cooldown}` : t.send }}
       </button>
-      <form v-if="sent" @submit.prevent="submit">
-        <p role="status">{{ t.forgotSent }}</p>
+      <form v-if="sent || entry !== 'send'" @submit.prevent="submit">
+        <p v-if="sent" role="status">{{ t.forgotSent }}</p>
         <p class="forgot-muted">{{ t.forgotCodeTip }}</p>
         <label
           >{{ t.code

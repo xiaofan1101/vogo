@@ -12,7 +12,10 @@ const api = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: api.push }) }));
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: {} }),
+  useRouter: () => ({ push: api.push }),
+}));
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
     hasAccessByCodes: (codes: string[]) => codes.every((code) => api.codes.includes(code)),

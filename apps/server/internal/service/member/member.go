@@ -441,7 +441,10 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 			        COALESCE(TO_CHAR(m.birthday, 'YYYY-MM-DD'), '') AS birthday,
 			        COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
 		        COALESCE(m.group_id, 0) AS group_id, COALESCE(member_group.name, '') AS group_name,
-		        m.points, m.balance, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark,
+		        m.mfa_enabled_at IS NOT NULL AS mfa_enabled, (m.local_login_enabled AND m.password <> '') AS has_local_password,
+                 m.password_change_request_id <> 0 AS password_change_requested,
+                 m.locked_until > now() AS is_locked, m.locked_until, m.valid_from, m.valid_until,
+                 m.points, m.balance, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark,
 		        m.terms_version, m.privacy_version, m.legal_accepted_at,
 		        m.created_by, m.updated_by, m.created_at, m.updated_at`).
 		Order("m.created_at DESC, m.id DESC").
@@ -804,6 +807,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 				Phone:              phone,
 				Email:              email,
 				Password:           passwordHash,
+				MustChangePassword: systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false),
 				Nickname:           req.Nickname,
 				RealName:           strings.TrimSpace(req.RealName),
 				AvatarAttachmentId: nilMemberAvatarAttachmentId(req.AvatarAttachmentId),
@@ -983,7 +987,7 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 		if err := checkMemberDataScopeTx(ctx, tx, id); err != nil {
 			return err
 		}
-		target, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: id, TenantId: tenantId}).Fields("id").LockUpdate().Value()
+		target, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: id, TenantId: tenantId, LocalLoginEnabled: true}).Fields("id").LockUpdate().Value()
 		if err != nil {
 			return err
 		}
@@ -1004,7 +1008,7 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 			return err
 		}
 		if err := setMemberPasswordTx(ctx, tx, tenantId, do.TenantMember{Id: id, TenantId: tenantId}, "", hash, false,
-			do.TenantMember{LocalLoginEnabled: true, LoginFailureResetAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}); err != nil {
+			do.TenantMember{MustChangePassword: systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false), LoginFailureResetAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}); err != nil {
 			return err
 		}
 		return systemsession.BumpMemberSessionVersionTx(ctx, tx, tenantId, id)
@@ -1399,7 +1403,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 账号名唯一索引包含已删除的会员，按账号名最多查到一个；已删除的也要查到，本人注销的会员登录即恢复。
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().
-			Fields("id, user_id, username, password, nickname, status, local_login_enabled, deleted_at, deleted_by, anonymized_at, login_failure_reset_at").
+			Fields("id, user_id, username, password, nickname, status, local_login_enabled, deleted_at, deleted_by, anonymized_at, login_failure_reset_at, valid_from, valid_until, locked_until").
 			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).
 			LockUpdate().
 			Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
@@ -1428,6 +1432,9 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 		}
 		if member.Status != consts.StatusEnabled {
 			return inputerror.New(consts.CodeUserNotFound, "member.disabled")
+		}
+		if !memberAvailable(member, time.Now()) {
+			return inputerror.Invalid("member.account_unavailable")
 		}
 		if member.DeletedAt != nil {
 			if err := restoreSelfDeletedMemberTx(ctx, tx, site.TenantId, member.Id); err != nil {
@@ -1468,7 +1475,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 }
 
 func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalProfileInput) (*model.MemberPortalProfileOutput, error) {
-	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId) {
+	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId, input.SessionVersion) {
 		return nil, inputerror.New(consts.CodeNotLoggedIn, "member.session_expired")
 	}
 	var profile model.MemberPortalProfileOutput

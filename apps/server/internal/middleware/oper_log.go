@@ -484,7 +484,7 @@ func sanitizeOperationBody(path, body string) string {
 // operationModuleSensitiveKey 返回按接口所属模块额外脱敏的键：配置中心的配置值、任务中心的参数与输出、Agent 管理的私钥与设置，
 // 登录和二次验证接口的动态码、恢复码、绑定链接、票据和图形验证码答案。
 func operationModuleSensitiveKey(normalizedPath string) func(normalizedKey string) bool {
-	accountSecurity := strings.HasPrefix(normalizedPath, "/admin/auth/") || strings.HasPrefix(normalizedPath, "/admin/user/mfa")
+	accountSecurity := strings.HasPrefix(normalizedPath, "/admin/auth/") || strings.HasPrefix(normalizedPath, "/admin/user/mfa") || normalizedPath == "/admin/user/verify-contact"
 	configCenter := strings.HasPrefix(normalizedPath, "/admin/config-center")
 	jobCenter := strings.HasPrefix(normalizedPath, "/admin/job-center")
 	agentManager := strings.HasPrefix(normalizedPath, "/admin/agent-manager") ||
@@ -493,7 +493,7 @@ func operationModuleSensitiveKey(normalizedPath string) func(normalizedKey strin
 		configSensitive := configCenter && (lower == "value" || lower == "oldvalue" || lower == "newvalue" || lower == "configurations" || lower == "snapshot")
 		jobCenterSensitive := jobCenter && isJobCenterOperationSensitiveKey(lower)
 		agentManagerSensitive := agentManager && (lower == "privatekeypem" || lower == "settings")
-		return configSensitive || jobCenterSensitive || agentManagerSensitive || accountSecurity && isAccountSecurityOperationSensitiveKey(lower)
+		return lower == "operatorpassword" || configSensitive || jobCenterSensitive || agentManagerSensitive || accountSecurity && isAccountSecurityOperationSensitiveKey(lower)
 	}
 }
 

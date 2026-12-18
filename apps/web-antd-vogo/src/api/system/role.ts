@@ -1,6 +1,7 @@
 import type { AuditInfo } from '#/api/core/audit';
 
 import { requestClient } from '#/api/request';
+import { stepUpPost } from '#/api/step-up';
 
 export namespace RoleApi {
   export interface Item extends AuditInfo {
@@ -118,12 +119,12 @@ export async function getRoleListApi(params: RoleApi.ListParams) {
 
 /** 删除角色 */
 export async function deleteRoleApi(ids: string[]) {
-  return requestClient.post('/admin/role/delete', { ids });
+  return stepUpPost('/admin/role/delete', { ids });
 }
 
 /** 设置角色状态 */
 export async function setRoleStatusApi(ids: string[], status: number) {
-  return requestClient.post('/admin/role/status', { ids, status });
+  return stepUpPost('/admin/role/status', { ids, status });
 }
 
 /** 把用户加入角色 */
@@ -133,7 +134,7 @@ export async function addRoleMembersApi(roleId: string, userIds: string[]) {
 
 /** 把用户移出角色 */
 export async function removeRoleMembersApi(roleId: string, userIds: string[]) {
-  return requestClient.post('/admin/role/members/remove', { roleId, userIds });
+  return stepUpPost('/admin/role/members/remove', { roleId, userIds });
 }
 
 export async function getRoleWorkspaceApi(id?: string): Promise<RoleApi.Workspace> {
@@ -143,7 +144,7 @@ export async function getRoleWorkspaceApi(id?: string): Promise<RoleApi.Workspac
 }
 
 export async function saveRolePermissionsApi(data: RoleApi.EditParams) {
-  return requestClient.post('/admin/role/permissions', data);
+  return stepUpPost('/admin/role/permissions', data);
 }
 
 export interface RoleScopePreview {

@@ -27,6 +27,7 @@ type AdminPasswordResetInput struct {
 	TenantID    string
 	Username    string
 	Code        string
+	Invitation  bool
 	NewPassword string
 }
 
@@ -49,6 +50,7 @@ type MemberPasswordResetInput struct {
 	Phone       string
 	Username    string
 	Code        string
+	Invitation  bool
 	NewPassword string
 }
 

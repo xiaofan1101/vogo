@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { $t } from '#/locales';
+import { StepUpInterrupted } from '#/utils/response-error-code';
 
 type TableRowKey = number | string;
 export type TableBatchAction = 'custom' | 'delete' | 'disable' | 'enable';
@@ -59,6 +60,8 @@ export function useTableBatchSelection<RecordType = Record<string, unknown>>(
     try {
       await request(ids);
       clearSelection();
+    } catch (error) {
+      if (!(error instanceof StepUpInterrupted)) throw error;
     } finally {
       loadingAction.value = '';
     }

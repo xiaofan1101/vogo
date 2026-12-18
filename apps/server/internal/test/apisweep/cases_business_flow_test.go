@@ -147,6 +147,13 @@ func init() {
 		"POST /admin/member/points/adjust": func(_ *caseCtx, req *request) {
 			req.body["requestId"] = bizRequestKey()
 		},
+		"GET /admin/member/security": func(c *caseCtx, req *request) { req.query = map[string]any{"id": bizNewMember(c)} },
+		"POST /admin/member/security": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"ids": []any{bizNewMember(c)}, "password": sweepPassword, "action": "require"}
+		},
+		"POST /admin/member/reset-mfa": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"id": bizNewMember(c), "password": sweepPassword}
+		},
 		"POST /admin/member/reset-password": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"id": bizNewMember(c), "password": sweepPassword}
 		},

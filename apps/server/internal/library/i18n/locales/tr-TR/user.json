@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "Geçerli kiracı kullanılamıyor.",
   "user.username_exists": "Kullanıcı adı zaten mevcut.",
   "user.valid_until_before_from": "Hesabın geçerlilik bitiş zamanı başlangıç zamanından önce olamaz.",
-  "user.validity_self": "Kendi hesabınızın geçerlilik süresini değiştiremezsiniz."
+  "user.validity_self": "Kendi hesabınızın geçerlilik süresini değiştiremezsiniz.",
+  "user.security_unavailable": "Hesap, izin veya kanal kullanılamıyor"
 }

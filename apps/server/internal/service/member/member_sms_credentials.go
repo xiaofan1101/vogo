@@ -160,7 +160,7 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 
 func (s *sMemberAuth) PhoneChange(ctx context.Context, in model.MemberCredentialInput) error {
 	a := in.Auth
-	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId) {
+	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	if in.Action != "bind_phone" && in.Action != "change_phone" && in.Action != "unbind_phone" {

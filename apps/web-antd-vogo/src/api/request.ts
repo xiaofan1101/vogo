@@ -23,6 +23,7 @@ import {
   MFA_SETUP_REQUIRED_CODE,
   responseErrorCode,
   responseErrorReason,
+  STEP_UP_REQUIRED_CODE,
   TENANT_MAINTENANCE_REASON,
 } from '#/utils/response-error-code';
 import { rateLimitRetryAfterMs } from '#/utils/retry-after';
@@ -154,6 +155,8 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
   const shouldNotify = createRateLimitNoticeFilter();
   client.addResponseInterceptor(
     errorMessageResponseInterceptor((msg: string, error) => {
+      // 密码复核框负责提示，避免同时弹出报错。
+      if (responseErrorCode(error) === STEP_UP_REQUIRED_CODE) return;
       // 会话中途被要求绑定二次验证：不在当前页面逐个报错，直接转到绑定页。
       if (responseErrorCode(error) === MFA_SETUP_REQUIRED_CODE) {
         void useAuthStore().requireMfaSetup();

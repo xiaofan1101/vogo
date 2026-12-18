@@ -13,30 +13,30 @@ import (
 
 const memberBrowserCookie = "__Host-vogo-member-browser"
 
-func memberBoundary(ctx context.Context, central, write, authenticated bool) (model.MemberPortalAuthenticatedInput, error) {
+func memberBoundary(ctx context.Context, central, write, authenticated bool) (context.Context, model.MemberPortalAuthenticatedInput, error) {
 	var auth model.MemberPortalAuthenticatedInput
 	r := ghttp.RequestFromCtx(ctx)
 	r.Response.Header().Set("Cache-Control", "no-store")
 	r.Response.Header().Set("Referrer-Policy", "no-referrer")
 	r.Response.Header().Set("X-Content-Type-Options", "nosniff")
 	if err := memberservice.MemberAuth().ValidateHTTPBoundary(ctx, memberOrigin(ctx), central, write); err != nil {
-		return auth, err
+		return ctx, auth, err
 	}
 	if authenticated || r.GetHeader("Authorization") != "" {
 		var err error
-		auth, err = memberAuthInput(ctx)
+		ctx, auth, err = memberAuthInput(ctx)
 		if err != nil {
 			if !authenticated {
-				return model.MemberPortalAuthenticatedInput{}, nil
+				return ctx, model.MemberPortalAuthenticatedInput{}, nil
 			}
-			return auth, err
+			return ctx, auth, err
 		}
 		if !central {
 			err = memberservice.MemberAuth().ValidateMemberSite(ctx, auth.TenantId)
 		}
-		return auth, err
+		return ctx, auth, err
 	}
-	return auth, nil
+	return ctx, auth, nil
 }
 func memberOrigin(ctx context.Context) string { return ghttp.RequestFromCtx(ctx).GetHeader("Origin") }
 func memberBrowser(ctx context.Context) string {
@@ -51,7 +51,7 @@ func memberRedirect(ctx context.Context, location string) {
 	r.Response.WriteStatus(http.StatusSeeOther)
 }
 func (c *cMember) AuthOptions(ctx context.Context, req *v1.AuthOptionsReq) (*v1.AuthOptionsRes, error) {
-	a, err := memberBoundary(ctx, false, false, false)
+	ctx, a, err := memberBoundary(ctx, false, false, false)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func (c *cMember) AuthOptions(ctx context.Context, req *v1.AuthOptionsReq) (*v1.
 }
 
 func (c *cMember) AuthStart(ctx context.Context, req *v1.AuthStartReq) (*v1.AuthStartRes, error) {
-	a, err := memberBoundary(ctx, false, true, false)
+	ctx, a, err := memberBoundary(ctx, false, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +71,7 @@ func (c *cMember) AuthStart(ctx context.Context, req *v1.AuthStartReq) (*v1.Auth
 }
 
 func (c *cMember) AuthComplete(ctx context.Context, req *v1.AuthCompleteReq) (*v1.AuthCompleteRes, error) {
-	a, err := memberBoundary(ctx, false, true, false)
+	ctx, a, err := memberBoundary(ctx, false, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (c *cMember) AuthComplete(ctx context.Context, req *v1.AuthCompleteReq) (*v
 }
 
 func (c *cMember) AuthRegister(ctx context.Context, req *v1.AuthRegisterReq) (*v1.AuthCompleteRes, error) {
-	a, err := memberBoundary(ctx, false, true, false)
+	ctx, a, err := memberBoundary(ctx, false, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func (c *cMember) AuthRegister(ctx context.Context, req *v1.AuthRegisterReq) (*v
 }
 
 func (c *cMember) AuthSecurity(ctx context.Context, req *v1.AuthSecurityReq) (*v1.AuthSecurityRes, error) {
-	a, err := memberBoundary(ctx, false, false, true)
+	ctx, a, err := memberBoundary(ctx, false, false, true)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func (c *cMember) AuthSecurity(ctx context.Context, req *v1.AuthSecurityReq) (*v
 }
 
 func (c *cMember) AuthLogout(ctx context.Context, req *v1.AuthLogoutReq) (*v1.AuthEmptyRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +112,7 @@ func (c *cMember) AuthLogout(ctx context.Context, req *v1.AuthLogoutReq) (*v1.Au
 }
 
 func (c *cMember) AuthBind(ctx context.Context, req *v1.AuthBindReq) (*v1.AuthEmptyRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (c *cMember) AuthBind(ctx context.Context, req *v1.AuthBindReq) (*v1.AuthEm
 }
 
 func (c *cMember) AuthUnbind(ctx context.Context, req *v1.AuthUnbindReq) (*v1.AuthEmptyRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +134,7 @@ func (c *cMember) AuthUnbind(ctx context.Context, req *v1.AuthUnbindReq) (*v1.Au
 }
 
 func (c *cMember) AuthSetPassword(ctx context.Context, req *v1.AuthSetPasswordReq) (*v1.AuthEmptyRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +145,7 @@ func (c *cMember) AuthSetPassword(ctx context.Context, req *v1.AuthSetPasswordRe
 }
 
 func (c *cMember) SMSSend(ctx context.Context, req *v1.SMSSendReq) (*v1.SMSSendRes, error) {
-	a, err := memberBoundary(ctx, false, true, false)
+	ctx, a, err := memberBoundary(ctx, false, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +155,7 @@ func (c *cMember) SMSSend(ctx context.Context, req *v1.SMSSendReq) (*v1.SMSSendR
 }
 
 func (c *cMember) SMSVerify(ctx context.Context, req *v1.SMSVerifyReq) (*v1.SMSVerifyRes, error) {
-	a, err := memberBoundary(ctx, false, true, false)
+	ctx, a, err := memberBoundary(ctx, false, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +165,7 @@ func (c *cMember) SMSVerify(ctx context.Context, req *v1.SMSVerifyReq) (*v1.SMSV
 }
 
 func (c *cMember) SMSRegister(ctx context.Context, req *v1.SMSRegisterReq) (*v1.SMSRegisterRes, error) {
-	a, err := memberBoundary(ctx, false, true, false)
+	ctx, a, err := memberBoundary(ctx, false, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +175,7 @@ func (c *cMember) SMSRegister(ctx context.Context, req *v1.SMSRegisterReq) (*v1.
 }
 
 func (c *cMember) PhoneBind(ctx context.Context, req *v1.PhoneBindReq) (*v1.AuthEmptyRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +186,7 @@ func (c *cMember) PhoneBind(ctx context.Context, req *v1.PhoneBindReq) (*v1.Auth
 }
 
 func (c *cMember) PhoneChange(ctx context.Context, req *v1.PhoneChangeReq) (*v1.AuthEmptyRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +197,7 @@ func (c *cMember) PhoneChange(ctx context.Context, req *v1.PhoneChangeReq) (*v1.
 }
 
 func (c *cMember) PhoneUnbind(ctx context.Context, req *v1.PhoneUnbindReq) (*v1.AuthEmptyRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +208,7 @@ func (c *cMember) PhoneUnbind(ctx context.Context, req *v1.PhoneUnbindReq) (*v1.
 }
 
 func (c *cMember) EmailCode(ctx context.Context, req *v1.EmailCodeReq) (*v1.EmailCodeRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -220,7 +220,7 @@ func (c *cMember) EmailCode(ctx context.Context, req *v1.EmailCodeReq) (*v1.Emai
 }
 
 func (c *cMember) EmailChange(ctx context.Context, req *v1.EmailChangeReq) (*v1.AuthEmptyRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,7 @@ func (c *cMember) EmailChange(ctx context.Context, req *v1.EmailChangeReq) (*v1.
 }
 
 func (c *cMember) EmailUnbind(ctx context.Context, req *v1.EmailUnbindReq) (*v1.AuthEmptyRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +238,7 @@ func (c *cMember) EmailUnbind(ctx context.Context, req *v1.EmailUnbindReq) (*v1.
 }
 
 func (c *cMember) AccountDelete(ctx context.Context, req *v1.AccountDeleteReq) (*v1.AuthEmptyRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +247,7 @@ func (c *cMember) AccountDelete(ctx context.Context, req *v1.AccountDeleteReq) (
 }
 
 func (c *cMember) QRStart(ctx context.Context, req *v1.QRStartReq) (*v1.QRRes, error) {
-	a, err := memberBoundary(ctx, false, true, false)
+	ctx, a, err := memberBoundary(ctx, false, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +257,7 @@ func (c *cMember) QRStart(ctx context.Context, req *v1.QRStartReq) (*v1.QRRes, e
 }
 
 func (c *cMember) QRMobileStart(ctx context.Context, req *v1.QRMobileStartReq) (*v1.AuthStartRes, error) {
-	a, err := memberBoundary(ctx, true, true, false)
+	ctx, a, err := memberBoundary(ctx, true, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +267,7 @@ func (c *cMember) QRMobileStart(ctx context.Context, req *v1.QRMobileStartReq) (
 }
 
 func (c *cMember) QRStatus(ctx context.Context, req *v1.QRStatusReq) (*v1.QRRes, error) {
-	a, err := memberBoundary(ctx, false, false, false)
+	ctx, a, err := memberBoundary(ctx, false, false, false)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +277,7 @@ func (c *cMember) QRStatus(ctx context.Context, req *v1.QRStatusReq) (*v1.QRRes,
 }
 
 func (c *cMember) QRCancel(ctx context.Context, req *v1.QRCancelReq) (*v1.QRRes, error) {
-	a, err := memberBoundary(ctx, false, true, false)
+	ctx, a, err := memberBoundary(ctx, false, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +287,7 @@ func (c *cMember) QRCancel(ctx context.Context, req *v1.QRCancelReq) (*v1.QRRes,
 }
 
 func (c *cMember) QRComplete(ctx context.Context, req *v1.QRCompleteReq) (*v1.AuthCompleteRes, error) {
-	a, err := memberBoundary(ctx, false, true, false)
+	ctx, a, err := memberBoundary(ctx, false, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -297,7 +297,7 @@ func (c *cMember) QRComplete(ctx context.Context, req *v1.QRCompleteReq) (*v1.Au
 }
 
 func (c *cMember) QRRegister(ctx context.Context, req *v1.QRRegisterReq) (*v1.AuthCompleteRes, error) {
-	a, err := memberBoundary(ctx, false, true, false)
+	ctx, a, err := memberBoundary(ctx, false, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +307,7 @@ func (c *cMember) QRRegister(ctx context.Context, req *v1.QRRegisterReq) (*v1.Au
 }
 
 func (c *cMember) AuthReauth(ctx context.Context, req *v1.AuthReauthReq) (*v1.AuthGrantRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -315,7 +315,7 @@ func (c *cMember) AuthReauth(ctx context.Context, req *v1.AuthReauthReq) (*v1.Au
 	return &v1.AuthGrantRes{Grant: grant}, err
 }
 func (c *cMember) AuthJSAPI(ctx context.Context, req *v1.AuthJSAPIReq) (*v1.AuthJSAPIRes, error) {
-	if _, err := memberBoundary(ctx, true, true, false); err != nil {
+	if _, _, err := memberBoundary(ctx, true, true, false); err != nil {
 		return nil, err
 	}
 	location, err := memberservice.MemberAuth().JSAPICode(ctx, req.Entry, req.Code, memberBrowser(ctx))

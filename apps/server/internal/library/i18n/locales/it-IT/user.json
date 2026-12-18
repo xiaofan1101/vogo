@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "Il tenant corrente non è disponibile.",
   "user.username_exists": "Il nome utente esiste già.",
   "user.valid_until_before_from": "La data di fine validità dell'account non può essere precedente alla data di inizio validità.",
-  "user.validity_self": "Impossibile modificare il periodo di validità del proprio account."
+  "user.validity_self": "Impossibile modificare il periodo di validità del proprio account.",
+  "user.security_unavailable": "Account, permesso o canale non disponibile"
 }

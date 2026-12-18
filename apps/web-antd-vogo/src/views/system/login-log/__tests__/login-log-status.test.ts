@@ -9,7 +9,10 @@ import LoginLogPage from '../index.vue';
 
 const api = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: {} }),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
 vi.mock('#/api/system/login-log', () => ({
   getLoginLogListApi: api.list,

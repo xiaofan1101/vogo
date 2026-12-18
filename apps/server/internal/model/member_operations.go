@@ -196,11 +196,12 @@ type MemberNoticeRecipientOutput struct {
 }
 
 type MemberPortalAuthenticatedInput struct {
-	TenantId       string
-	MemberId       int64
-	Username       string
-	SessionId      string
-	SessionVersion int64
+	MustChangePassword, MfaSetupRequired bool
+	TenantId                             string
+	MemberId                             int64
+	Username                             string
+	SessionId                            string
+	SessionVersion                       int64
 }
 
 // MemberPortalUpdateProfileInput 是会员在门户可改的资料。联系手机号不在其中：它由后台录入，

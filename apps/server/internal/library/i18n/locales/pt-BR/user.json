@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "O locatário atual está indisponível.",
   "user.username_exists": "O nome de usuário já existe.",
   "user.valid_until_before_from": "O fim da validade da conta não pode ser anterior ao início da validade.",
-  "user.validity_self": "Você não pode alterar o período de validade da sua própria conta."
+  "user.validity_self": "Você não pode alterar o período de validade da sua própria conta.",
+  "user.security_unavailable": "Conta, permissão ou canal indisponível"
 }

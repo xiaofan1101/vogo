@@ -63,8 +63,9 @@ type UserMfaRecoveryCodesRes struct {
 
 // UserMfaResetReq 管理员重置其他账号的二次验证。
 type UserMfaResetReq struct {
-	g.Meta `path:"/mfa/reset" method:"post" tags:"用户管理" summary:"重置用户的二次验证" transaction:"service"`
-	Id     int64 `json:"id" v:"required|min:1#user.id_required|user.id_required"`
+	Password string `json:"password" v:"max-length:128#auth.password_input_too_long" dc:"操作人当前登录密码；企业身份源账号没有本地密码，留空"`
+	g.Meta   `path:"/mfa/reset" method:"post" tags:"用户管理" summary:"重置用户的二次验证" transaction:"service"`
+	Id       int64 `json:"id" v:"required|min:1#user.id_required|user.id_required"`
 }
 
 // UserMfaResetRes 重置二次验证响应。

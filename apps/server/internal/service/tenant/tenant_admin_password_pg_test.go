@@ -13,6 +13,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
@@ -22,6 +23,7 @@ import (
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	"vogo/internal/service/system/protection"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
@@ -55,11 +57,34 @@ func resetTargetTenant(ctx context.Context, tx gdb.TX, withAdmin bool) (string, 
 	return tenantID, users, err
 }
 
+func confirmedPlatformActor(ctx context.Context, tx gdb.TX, id int64) (context.Context, error) {
+	const password = "Confirm-Test-623!"
+	if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
+		return nil, err
+	}
+	hash, err := systemcredential.HashPassword(password)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: id}).Data(do.AdminUser{Password: hash}).Update(); err != nil {
+		return nil, err
+	}
+	ctx, _ = tenancy.WithAfterCommitHooks(ctx)
+	return protection.Confirm(ctx, password)
+}
+
 // 平台管理员为租户管理员生成临时密码：只显示一次、满足密码规则；账号要求下次改密、解除锁定、旧会话失效，
 // 把重置交给操作日志（不含密码）并给该用户发站内信。普通用户不在候选范围内，不能被重置。
 func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenantID, users, err := resetTargetTenant(ctx, tx, true)
+		if err != nil {
+			return err
+		}
+		if _, e := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false); gerror.Code(e).Code() != consts.CodeStepUpRequired {
+			return fmt.Errorf("expected step-up, got %v", e)
+		}
+		ctx, err = confirmedPlatformActor(ctx, tx, f.Actor)
 		if err != nil {
 			return err
 		}
@@ -101,6 +126,10 @@ func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 func TestPlatformResetTenantAdminPasswordClearsMfaPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenantID, users, err := resetTargetTenant(ctx, tx, true)
+		if err != nil {
+			return err
+		}
+		ctx, err = confirmedPlatformActor(ctx, tx, f.Actor)
 		if err != nil {
 			return err
 		}
@@ -202,6 +231,13 @@ func TestPlatformResetFallsBackToEnabledUsersPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		if _, e := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false); gerror.Code(e).Code() != consts.CodeStepUpRequired {
+			return fmt.Errorf("expected step-up, got %v", e)
+		}
+		ctx, err = confirmedPlatformActor(ctx, tx, f.Actor)
+		if err != nil {
+			return err
+		}
 		candidates, err := Tenant().AdminCandidates(ctx, tenantID)
 		if err != nil {
 			return err
@@ -238,6 +274,10 @@ func TestPlatformResetTenantAdminPasswordRequiresPlatformPermissionPostgres(t *t
 			return fmt.Errorf("a platform user without the permission code must be rejected, got %v", err)
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{TenantAdminPasswordResetCode}); err != nil {
+			return err
+		}
+		ctx, err = confirmedPlatformActor(ctx, tx, f.Actor)
+		if err != nil {
 			return err
 		}
 		_, err = Tenant().ResetAdminPassword(ctx, tenantID, users[0], false)

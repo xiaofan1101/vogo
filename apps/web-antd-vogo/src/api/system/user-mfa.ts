@@ -55,6 +55,6 @@ export async function regenerateRecoveryCodesApi(code: string) {
 }
 
 /** 管理员重置其他账号的二次验证 */
-export async function resetUserMfaApi(id: string) {
-  return requestClient.post('/admin/user/mfa/reset', { id });
+export async function resetUserMfaApi(id: string, password: string) {
+  return requestClient.post('/admin/user/mfa/reset', { id, password });
 }

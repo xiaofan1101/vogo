@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "Yalnızca verileri temizlenmiş kiracılar yeniden açılabilir.",
   "tenant.inbox_expiry_reminder_content": "“{tenant}” adlı kiracınızın süresi {expireAt} tarihinde doluyor. Kesinti yaşamamak için zamanında yenileyin.",
   "tenant.inbox_expiry_reminder_title": "Kiracınızın süresi dolmak üzere",
-  "tenant.inbox_platform_password_reset_content": "Bir platform yöneticisi giriş parolanızı sıfırladı ve açık olan tüm oturumlar kapatıldı. Platformun verdiği geçici parolayla giriş yapın ve istendiğinde yeni bir parola belirleyin.{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "Bir platform yöneticisi giriş parolanızı sıfırladı ve açık olan tüm oturumlar kapatıldı. Platformun verdiği geçici parolayla giriş yapın ve istendiğinde yeni bir parola belirleyin.{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": " Bu kiracının yönetim paneli giriş IP izin listesi de temizlendi; girişler artık adrese göre kısıtlanmıyor. Gerekirse giriş yaptıktan sonra listeyi yeniden ayarlayın.",
   "tenant.inbox_platform_password_reset_mfa_cleared": " Hesabınızdaki iki faktörlü kimlik doğrulama da temizlendi. Giriş yaptıktan sonra yeniden etkinleştirin.",
   "tenant.inbox_platform_password_reset_title": "Giriş parolanız platform tarafından sıfırlandı",

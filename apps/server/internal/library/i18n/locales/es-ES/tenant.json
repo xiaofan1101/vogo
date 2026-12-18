@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "Solo se pueden reabrir los inquilinos cuyos datos se han purgado.",
   "tenant.inbox_expiry_reminder_content": "Su inquilino «{tenant}» vencerá el {expireAt}. Renuévelo a tiempo para no interrumpir su uso normal.",
   "tenant.inbox_expiry_reminder_title": "Su inquilino está a punto de vencer",
-  "tenant.inbox_platform_password_reset_content": "Un administrador de la plataforma ha restablecido su contraseña de inicio de sesión y se han cerrado todas las sesiones iniciadas. Inicie sesión con la contraseña temporal proporcionada por la plataforma y establezca una contraseña nueva cuando se le indique.{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "Un administrador de la plataforma ha restablecido su contraseña de inicio de sesión y se han cerrado todas las sesiones iniciadas. Inicie sesión con la contraseña temporal proporcionada por la plataforma y establezca una contraseña nueva cuando se le indique.{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": " También se ha vaciado la lista de IP permitidas para iniciar sesión en la consola de administración de este inquilino, por lo que el inicio de sesión ya no está restringido por dirección. Si es necesario, vuelva a configurarla después de iniciar sesión.",
   "tenant.inbox_platform_password_reset_mfa_cleared": " También se ha eliminado la autenticación de dos factores de su cuenta. Vuelva a activarla después de iniciar sesión.",
   "tenant.inbox_platform_password_reset_title": "La plataforma ha restablecido su contraseña de inicio de sesión",

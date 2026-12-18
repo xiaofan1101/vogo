@@ -108,7 +108,7 @@ func busyPasswordSlots(t *testing.T, pool **systemcredential.PasswordVerifySlots
 func TestManagedPasswordHashingUsesItsOwnSlotsPostgres(t *testing.T) {
 	busyPasswordSlots(t, &systemcredential.LoginPasswordSlots)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err != nil {
+		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!", ""); err != nil {
 			return fmt.Errorf("busy login slots must not block an administrator's password reset, got %v", err)
 		}
 		return nil
@@ -116,7 +116,7 @@ func TestManagedPasswordHashingUsesItsOwnSlotsPostgres(t *testing.T) {
 	useManagedPasswordSlots(t, 1, 1)
 	occupyManagedPasswordSlots(t, consts.DefaultTenantId)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "请求较多") {
+		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!", ""); err == nil || !strings.Contains(err.Error(), "请求较多") {
 			return fmt.Errorf("a password reset must wait for a managed password slot, got %v", err)
 		}
 		create := &model.UserEditInput{Username: fmt.Sprintf("managed_slot_%d", snowflake.GenID()), Password: "Managed-Slot-9274!", Status: consts.StatusEnabled}
@@ -158,7 +158,7 @@ func TestManagedPasswordSlotsAreLimitedPerTenantPostgres(t *testing.T) {
 	useManagedPasswordSlots(t, 2, 1)
 	occupyManagedPasswordSlots(t, fmt.Sprintf("slot_hog_%d", snowflake.GenID()))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err != nil {
+		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!", ""); err != nil {
 			return fmt.Errorf("another tenant filling its password slots must not block this tenant's reset, got %v", err)
 		}
 		create := &model.UserEditInput{Username: fmt.Sprintf("managed_slot_%d", snowflake.GenID()), Password: "Managed-Slot-9274!", Status: consts.StatusEnabled}
@@ -177,7 +177,7 @@ func TestResetPasswordChecksTargetsBeforeTakingASlotPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: f.User}).Data(do.AdminUser{LocalLoginEnabled: false}).Update(); err != nil {
 			return err
 		}
-		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "身份源") {
+		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!", ""); err == nil || !strings.Contains(err.Error(), "身份源") {
 			return fmt.Errorf("a target that cannot be reset must fail its check without waiting for a slot, got %v", err)
 		}
 		return nil
@@ -187,7 +187,7 @@ func TestResetPasswordChecksTargetsBeforeTakingASlotPostgres(t *testing.T) {
 // 重置密码不能用在自己身上：不核对原密码就换掉自己的密码，持有会话的人就能接管账号。
 func TestResetPasswordRejectsTheOperatorsOwnAccountPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := systemuser.User().ResetPassword(ctx, []int64{f.User, f.Actor}, "Self-Reset-9274!"); err == nil || !strings.Contains(err.Error(), "修改密码") {
+		if err := systemuser.User().ResetPassword(ctx, []int64{f.User, f.Actor}, "Self-Reset-9274!", ""); err == nil || !strings.Contains(err.Error(), "修改密码") {
 			return fmt.Errorf("resetting the operator's own password must be rejected, got %v", err)
 		}
 		return nil

@@ -14,6 +14,7 @@ import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
+import { StepUpInterrupted } from '#/utils/response-error-code';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
 import { isWebAddress, menuEditPayload, menuPageMode } from './menu-page-mode';
@@ -173,6 +174,8 @@ async function handleOk() {
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');
+  } catch (error) {
+    if (!(error instanceof StepUpInterrupted)) throw error;
   } finally {
     confirmLoading.value = false;
   }

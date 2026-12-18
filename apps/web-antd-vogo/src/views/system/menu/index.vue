@@ -29,6 +29,7 @@ import {
 } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { filterListTree, resetListFilters } from '#/utils/list-filters';
+import { StepUpInterrupted } from '#/utils/response-error-code';
 
 import MenuEdit from './edit.vue';
 import { moveMenu } from './menu-sort';
@@ -110,10 +111,14 @@ async function loadData() {
 }
 
 async function handleStatusChange(record: MenuApi.Item, checked: boolean) {
-  await setMenuStatusApi([record.id], checked ? 1 : 2);
-  record.status = checked ? 1 : 2;
-  message.success($t('system.texts.operationSuccessful'));
-  await loadData();
+  try {
+    await setMenuStatusApi([record.id], checked ? 1 : 2);
+    record.status = checked ? 1 : 2;
+    message.success($t('system.texts.operationSuccessful'));
+    await loadData();
+  } catch (error) {
+    if (!(error instanceof StepUpInterrupted)) throw error;
+  }
 }
 
 function handleAdd() {
@@ -133,11 +138,15 @@ function handleDelete(record: MenuApi.Item) {
     }),
     title: $t('system.texts.confirmDeletion'),
     async onOk() {
-      await deleteMenuApi([record.id]);
-      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
-      clearBatchSelection();
-      message.success($t('system.texts.operationSuccessful'));
-      await loadData();
+      try {
+        await deleteMenuApi([record.id]);
+        // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+        clearBatchSelection();
+        message.success($t('system.texts.operationSuccessful'));
+        await loadData();
+      } catch (error) {
+        if (!(error instanceof StepUpInterrupted)) throw error;
+      }
     },
   });
 }

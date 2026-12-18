@@ -19,6 +19,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+import { StepUpInterrupted } from '#/utils/response-error-code';
 
 defineOptions({ name: 'RoleMembers' });
 
@@ -122,9 +123,13 @@ function handleRemove(member: UserApi.Item) {
     content: $t('system.texts.removeRoleMemberArg0', { arg0: member.realName || member.username }),
     title: $t('system.texts.removeRoleMember'),
     async onOk() {
-      await removeRoleMembersApi(role.id, [member.id]);
-      message.success($t('system.texts.operationSuccessful'));
-      await refresh();
+      try {
+        await removeRoleMembersApi(role.id, [member.id]);
+        message.success($t('system.texts.operationSuccessful'));
+        await refresh();
+      } catch (error) {
+        if (!(error instanceof StepUpInterrupted)) throw error;
+      }
     },
   });
 }

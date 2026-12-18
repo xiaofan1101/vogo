@@ -212,7 +212,7 @@ func TestAdminPasswordResetSendRequiresCaptchaPostgres(t *testing.T) {
 	}
 }
 
-// 第二步：错误验证码、与旧密码相同都不能重置；成功后密码更新、清除锁定和改密要求、旧会话失效、
+// 第二步：错误验证码、与旧密码相同都不能重置；成功后密码更新、清除改密要求和失败计数、旧会话失效、
 // 写操作日志和站内信，同一验证码不能再用。
 func TestAdminPasswordResetByCodePostgres(t *testing.T) {
 	ctx := passwordResetTestContext(t)
@@ -269,8 +269,12 @@ func TestAdminPasswordResetByCodePostgres(t *testing.T) {
 	if bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(newPassword)) != nil {
 		t.Fatal("the new password must be stored")
 	}
-	if user.MustChangePassword || user.LoginFailureResetAt == nil || user.LockedUntil == nil || user.LockedUntil.After(gtime.Now()) {
-		t.Fatalf("reset must clear must-change, the lock and the failure count: %+v", user)
+	if user.MustChangePassword || user.LoginFailureResetAt == nil {
+		t.Fatalf("reset must clear must-change and the failure count: %+v", user)
+	}
+	// 手动锁定由管理员解除：能收邮件的人自己找回密码不能顺带解锁。
+	if user.LockedUntil == nil || !user.LockedUntil.After(gtime.Now()) {
+		t.Fatalf("reset must keep the manual lock: %+v", user)
 	}
 	if after := adminSessionVersionForTest(t, tenant, userID); after <= versionBefore {
 		t.Fatalf("reset must revoke existing sessions: version %d -> %d", versionBefore, after)
@@ -337,5 +341,37 @@ func TestAdminPasswordResetCodeIsTenantScopedPostgres(t *testing.T) {
 	stored, err := g.DB().GetValue(context.Background(), "SELECT password FROM shared.admin_user WHERE tenant_id=$1 AND id=$2", other, otherID)
 	if err != nil || bcrypt.CompareHashAndPassword([]byte(stored.String()), []byte(resetTestOldPassword)) != nil {
 		t.Fatalf("the other tenant's password must not change: %v", err)
+	}
+}
+
+func TestAdminInvitationRequiresSameContactAndFirstLoginPostgres(t *testing.T) {
+	ctx := passwordResetTestContext(t)
+	tenant := consts.DefaultTenantId
+	const email = "invite-user@example.com"
+	for _, signedIn := range []bool{false, true} {
+		username := uniqueResetUsername("invite")
+		row := do.AdminUser{Status: 1, LocalLoginEnabled: true, Email: email}
+		if signedIn {
+			row.LastLoginAt = gtime.Now()
+		}
+		id := createPasswordResetTestUser(t, tenant, username, row)
+		issue := func(address string) string {
+			code, err := passwordreset.Issue(ctx, passwordreset.Invitation(tenant, id, address, false), id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return code
+		}
+		in := model.AdminPasswordResetInput{TenantID: tenant, Username: username, Invitation: true, NewPassword: "Initial-Update-743!", Code: issue("different@example.com")}
+		if systemauth.Auth().ResetPasswordByCode(ctx, in) == nil {
+			t.Fatal("accepted an invitation to a different address")
+		}
+		in.Code = issue(email)
+		if err := systemauth.Auth().ResetPasswordByCode(ctx, in); (err == nil) == signedIn {
+			t.Fatalf("activation after previous login=%v, error=%v", signedIn, err)
+		}
+		if systemauth.Auth().ResetPasswordByCode(ctx, in) == nil {
+			t.Fatal("invitation reused")
+		}
 	}
 }

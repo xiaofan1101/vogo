@@ -12,6 +12,7 @@ import UserManagement from '../index.vue';
 import { isUserOperationLocked } from '../user-operations';
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), roles: [] as string[] }));
+vi.mock('#/api/request', () => ({ requestClient: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('vue-router', () => ({
   useRoute: () => reactive({ name: 'UserManagement', query: {} }),

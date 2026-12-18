@@ -355,5 +355,7 @@
   "config.trusted_proxy_locks_out": "Con i nuovi proxy attendibili, l'IP corrente verrebbe determinato come {ip}, che non è nell'elenco di IP consentiti per l'accesso alla console di amministrazione oppure è nell'elenco globale di IP bloccati. Dopo il salvataggio non sarebbe più possibile accedere alla console di amministrazione.",
   "config.csp_invalid": "Scrivere la Content Security Policy su una sola riga, senza interruzioni di riga o altri caratteri di controllo.",
   "config.outbound_origins_invalid": "Inserire un indirizzo interno per riga che inizi con http:// o https://, senza percorso.",
-  "config.outbound_cidrs_invalid": "Inserire un intervallo interno per riga, ad esempio 10.0.0.0/8."
+  "config.outbound_cidrs_invalid": "Inserire un intervallo interno per riga, ad esempio 10.0.0.0/8.",
+  "config.items.security.mfa.requireMember.name": "Membri · Richiedi MFA",
+  "config.items.security.mfa.requireMember.remark": "Attivare prima l'autenticazione a due fattori. (TOTP)"
 }

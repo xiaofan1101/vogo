@@ -26,7 +26,7 @@ func (c *cAuth) PasswordResetSendCode(ctx context.Context, req *v1.PasswordReset
 
 // PasswordReset 用验证码重置密码。
 func (c *cAuth) PasswordReset(ctx context.Context, req *v1.PasswordResetReq) (res *v1.PasswordResetRes, err error) {
-	if err = systemauth.Auth().ResetPasswordByCode(ctx, model.AdminPasswordResetInput{TenantID: req.TenantId, Username: req.Username, Code: req.Code, NewPassword: req.NewPassword}); err != nil {
+	if err = systemauth.Auth().ResetPasswordByCode(ctx, model.AdminPasswordResetInput{TenantID: req.TenantId, Username: req.Username, Code: req.Code, Invitation: req.Invitation, NewPassword: req.NewPassword}); err != nil {
 		return nil, err
 	}
 	return &v1.PasswordResetRes{}, nil

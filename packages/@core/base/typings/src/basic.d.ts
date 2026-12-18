@@ -25,6 +25,8 @@ interface BasicUserInfo {
    * 租户要求开启二次验证而账号尚未绑定：只能先去个人中心绑定
    */
   mfaSetupRequired?: boolean;
+  /** 账号有本地登录密码：账号安全操作据此决定是否要求输入密码复核 */
+  localPassword?: boolean;
   /**
    * 用户昵称
    */

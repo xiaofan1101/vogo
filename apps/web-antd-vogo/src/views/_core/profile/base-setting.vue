@@ -11,6 +11,7 @@ import { getUserInfoApi } from '#/api';
 import { updateCurrentUserProfileApi } from '#/api/system/user';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
+import { StepUpInterrupted } from '#/utils/response-error-code';
 
 defineOptions({ name: 'ProfileBase' });
 
@@ -70,6 +71,8 @@ async function handleSubmit() {
     userStore.setUserInfo(await getUserInfoApi());
     message.success($t('core.profile.profileUpdated'));
     emit('saved');
+  } catch (error) {
+    if (!(error instanceof StepUpInterrupted)) throw error;
   } finally {
     saving.value = false;
   }

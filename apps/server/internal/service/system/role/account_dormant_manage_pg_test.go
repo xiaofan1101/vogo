@@ -78,7 +78,7 @@ func runManageActions(t *testing.T, actions []manageAction, check func(manageAct
 }
 
 func resetDormantAccountPassword(ctx context.Context, _ gdb.TX, _ dormantManageFixture, target int64) error {
-	return systemuser.User().ResetPassword(ctx, []int64{target}, "Dormant-Manage-8462!")
+	return systemuser.User().ResetPassword(ctx, []int64{target}, "Dormant-Manage-8462!", "")
 }
 
 // 账号持有上级授予的、已停用或已过期的宽角色时，别人以后重新启用或延长它，账号就拿到它的全部字段。受限操作人管理这个账号

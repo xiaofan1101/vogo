@@ -8,6 +8,7 @@ import { message } from 'ant-design-vue';
 import { addRoleMembersApi } from '#/api/system/role';
 import { resetUserPasswordApi, setUserDeptApi } from '#/api/system/user';
 import { $t } from '#/locales';
+import { StepUpInterrupted } from '#/utils/response-error-code';
 
 defineOptions({ name: 'UserBatchActions' });
 
@@ -93,6 +94,8 @@ async function handleSubmit() {
     message.success($t('system.texts.batchUpdatedArg0', { arg0: props.selectedIds.length }));
     action.value = '';
     emit('success');
+  } catch (error) {
+    if (!(error instanceof StepUpInterrupted)) throw error;
   } finally {
     saving.value = false;
   }

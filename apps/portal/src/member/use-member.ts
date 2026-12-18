@@ -64,8 +64,21 @@ async function load(): Promise<void> {
   if (!localStorage.getItem(MEMBER_TOKEN_KEY)) return;
   state.loading = true;
   try {
-    const [profile, checkin, points, balance, notices, menus] = await Promise.all([
-      getProfileApi(),
+    // 受限会话只能先读取安全要求，避免触发其他业务请求导致登录状态被清空。
+    const profile = await getProfileApi();
+    if (profile.mustChangePassword || profile.mfaSetupRequired) {
+      Object.assign(state, {
+        balanceLogs: [],
+        checkin: undefined,
+        hasLocalPassword: false,
+        menus: [],
+        notices: [],
+        pointsLogs: [],
+        profile,
+      });
+      return;
+    }
+    const [checkin, points, balance, notices, menus] = await Promise.all([
       getCheckinStatusApi(),
       getPointsLogsApi(),
       getBalanceLogsApi(),

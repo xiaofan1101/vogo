@@ -52,7 +52,7 @@ func TestNonAdminOperatorCannotManageBuiltinAdminAccountsPostgres(t *testing.T) 
 			return err
 		}
 
-		if err := expectNoPermission(User().ResetPassword(ctx, []int64{target}, "Takeover-9274!"), "resetting an admin's password"); err != nil {
+		if err := expectNoPermission(User().ResetPassword(ctx, []int64{target}, "Takeover-9274!", ""), "resetting an admin's password"); err != nil {
 			return err
 		}
 		if err := expectNoPermission(User().Lock(ctx, target, gtime.Now().Add(time.Hour)), "locking an admin"); err != nil {
@@ -189,13 +189,13 @@ func TestAccountExtraDepartmentsMustStayWithinTheOperatorsScopePostgres(t *testi
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:user:resetPwd", "system:user:lock"}); err != nil {
 			return err
 		}
-		if err := User().ResetPassword(ctx, []int64{f.User}, "Within-Scope-8261!"); err != nil {
+		if err := User().ResetPassword(ctx, []int64{f.User}, "Within-Scope-8261!", ""); err != nil {
 			return fmt.Errorf("resetting an account inside the operator's scope must be allowed, got %v", err)
 		}
 		if err := ReplaceUserDeptScopeIdsTx(ctx, tx, consts.DefaultTenantId, f.User, []int64{outside}, f.Actor); err != nil {
 			return err
 		}
-		if err := User().ResetPassword(ctx, []int64{f.User}, "Takeover-Scope-8261!"); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
+		if err := User().ResetPassword(ctx, []int64{f.User}, "Takeover-Scope-8261!", ""); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
 			return fmt.Errorf("resetting an account whose extra departments exceed the operator's scope must be rejected, got %v", err)
 		}
 		if err := User().Lock(ctx, f.User, gtime.Now().Add(time.Hour)); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {

@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "Chave mestra de criptografia",
   "menu.seed.TenantExport": "Exportar locatários",
   "menu.seed.TenantPackageExport": "Exportar planos",
-  "menu.seed.TenantBatchStatus": "Ativar ou desativar locatários em lote"
+  "menu.seed.TenantBatchStatus": "Ativar ou desativar locatários em lote",
+  "menu.seed.TenantMemberForcePasswordChange": "Exigir troca de senha",
+  "menu.seed.TenantMemberLock": "Bloquear conta",
+  "menu.seed.TenantMemberUnlock": "Desbloquear conta",
+  "menu.seed.TenantMemberKick": "Sair de todos",
+  "menu.seed.UserPolicy": "Gerenciar política da conta",
+  "menu.seed.UserDelivery": "Verificação e avisos",
+  "menu.seed.UserDevice": "Desconectar dispositivo",
+  "menu.seed.UserSecurity": "Segurança da conta",
+  "menu.seed.TenantMemberPolicy": "Gerenciar política da conta",
+  "menu.seed.TenantMemberDelivery": "Verificação e avisos",
+  "menu.seed.TenantMemberDevice": "Desconectar dispositivo",
+  "menu.seed.TenantMemberSecurity": "Segurança da conta"
 }

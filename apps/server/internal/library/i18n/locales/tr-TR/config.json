@@ -355,5 +355,7 @@
   "config.trusted_proxy_locks_out": "Yeni güvenilir vekil sunucu ayarıyla mevcut IP adresiniz {ip} olarak belirlenecek; bu adres yönetim paneli giriş IP izin listesinde değil veya genel IP engelleme listesinde. Kaydederseniz yönetim paneline giremezsiniz.",
   "config.csp_invalid": "İçerik Güvenliği İlkesi tek satırda yazılmalıdır; satır sonu veya başka denetim karakteri içeremez.",
   "config.outbound_origins_invalid": "Her satıra http:// veya https:// ile başlayan bir iç ağ adresi yazın; yol içeremez.",
-  "config.outbound_cidrs_invalid": "Her satıra bir iç ağ aralığı yazın, örneğin 10.0.0.0/8."
+  "config.outbound_cidrs_invalid": "Her satıra bir iç ağ aralığı yazın, örneğin 10.0.0.0/8.",
+  "config.items.security.mfa.requireMember.name": "Üyeler · MFA zorunlu",
+  "config.items.security.mfa.requireMember.remark": "Önce iki faktörlü kimlik doğrulamayı açın. (TOTP)"
 }

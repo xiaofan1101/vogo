@@ -130,7 +130,7 @@ func TestDefaultFieldModesCannotExceedTheOperatorPostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return User().ResetPassword(ctx, []int64{colleague}, "Field-Ceiling-8261!")
+			return User().ResetPassword(ctx, []int64{colleague}, "Field-Ceiling-8261!", "")
 		}, "超出你的权限范围"},
 	}
 	for _, tc := range cases {
@@ -171,7 +171,7 @@ func TestAccountFieldCeilingComparesTheMergedModesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := User().ResetPassword(ctx, []int64{target}, "Field-Ceiling-8261!"); err != nil {
+		if err := User().ResetPassword(ctx, []int64{target}, "Field-Ceiling-8261!", ""); err != nil {
 			return fmt.Errorf("an account whose merged fields stay within the operator must be manageable, got %v", err)
 		}
 		return nil

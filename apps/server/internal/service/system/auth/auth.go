@@ -62,12 +62,13 @@ type adminLoginAccount struct {
 	ValidUntil              *gtime.Time `json:"valid_until"`
 	LockedUntil             *gtime.Time `json:"locked_until"`
 	FailureResetAt          *gtime.Time `json:"login_failure_reset_at"`
+	MfaRequired             bool        `json:"mfa_required"`
 	MfaEnabledAt            *gtime.Time `json:"mfa_enabled_at"`
 	PasswordChangedAt       *gtime.Time `json:"password_changed_at"`
 }
 
 // adminLoginAccountFields 是 adminLoginAccount 对应的列。
-const adminLoginAccountFields = "id, username, password, real_name, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, password_change_request_id, valid_from, valid_until, locked_until, login_failure_reset_at, mfa_enabled_at, password_changed_at"
+const adminLoginAccountFields = "id, username, password, real_name, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, password_change_request_id, valid_from, valid_until, locked_until, login_failure_reset_at, mfa_required, mfa_enabled_at, password_changed_at"
 
 // Login 用户登录
 func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.LoginOutput, err error) {
@@ -247,7 +248,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 		SingleSessionOnly:  singleSessionOnly,
 		MustChangePassword: user.MustChangePassword || user.PasswordChangeRequestID != 0 || passwordExpired,
 		PasswordExpired:    passwordExpired,
-		MfaSetupRequired:   systemcredential.AccountMfaSetupRequiredTx(ctx, tx, user.TenantId, user.IdentitySourceId, user.MfaEnabledAt),
+		MfaSetupRequired:   systemcredential.AccountMfaSetupRequiredTx(ctx, tx, user.TenantId, user.IdentitySourceId, user.MfaEnabledAt, user.MfaRequired),
 		SessionID:          sessionId,
 		SessionVersion:     sessionVersion,
 	}, nil

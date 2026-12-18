@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "現在のテナントは利用できません",
   "user.username_exists": "ユーザー名は既に存在します",
   "user.valid_until_before_from": "アカウントの失効日時は有効開始日時より前にできません",
-  "user.validity_self": "自分のアカウントの有効期間は変更できません"
+  "user.validity_self": "自分のアカウントの有効期間は変更できません",
+  "user.security_unavailable": "アカウント、権限または送信方法が利用できません"
 }

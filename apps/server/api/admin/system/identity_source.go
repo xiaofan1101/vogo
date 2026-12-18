@@ -24,7 +24,8 @@ type IdentityMetadataRes struct {
 }
 
 type IdentitySaveReq struct {
-	g.Meta `path:"/identity-source/save" method:"post" tags:"身份源" summary:"保存身份源与角色映射"`
+	g.Meta           `path:"/identity-source/save" method:"post" tags:"身份源" summary:"保存身份源与角色映射"`
+	OperatorPassword string `json:"operatorPassword" v:"max-length:128#auth.password_input_too_long"`
 	IdentitySourceInput
 }
 type IdentitySaveRes struct {
@@ -40,10 +41,11 @@ type IdentityDeleteRes struct{}
 
 // IdentityStatusReq 在列表上启用或停用身份源；停用会使已签发的会话失效并收回目录授予的角色。
 type IdentityStatusReq struct {
-	g.Meta  `path:"/identity-source/status" method:"post" tags:"身份源" summary:"启用或停用身份源"`
-	Id      int64 `json:"id" v:"required|min:1#identity.source_required|identity.source_required"`
-	Version int64 `json:"version" v:"required|min:1#identity.version_required|identity.version_invalid"`
-	Status  int   `json:"status" v:"required|in:1,2#identity.source_status_invalid|identity.source_status_invalid"`
+	g.Meta           `path:"/identity-source/status" method:"post" tags:"身份源" summary:"启用或停用身份源"`
+	OperatorPassword string `json:"operatorPassword" v:"max-length:128#auth.password_input_too_long"`
+	Id               int64  `json:"id" v:"required|min:1#identity.source_required|identity.source_required"`
+	Version          int64  `json:"version" v:"required|min:1#identity.version_required|identity.version_invalid"`
+	Status           int    `json:"status" v:"required|in:1,2#identity.source_status_invalid|identity.source_status_invalid"`
 }
 type IdentityStatusRes struct{}
 type IdentityTestReq struct {
@@ -82,8 +84,9 @@ type IdentityBindReq struct {
 }
 type IdentityBindRes struct{}
 type IdentityRevokeReq struct {
-	g.Meta `path:"/identity-source/revoke" method:"post" tags:"身份源" summary:"撤销身份绑定"`
-	Id     int64 `json:"id" v:"required|min:1#identity.source_required|identity.source_required"`
+	g.Meta           `path:"/identity-source/revoke" method:"post" tags:"身份源" summary:"撤销身份绑定"`
+	OperatorPassword string `json:"operatorPassword" v:"max-length:128#auth.password_input_too_long"`
+	Id               int64  `json:"id" v:"required|min:1#identity.source_required|identity.source_required"`
 }
 type IdentityRevokeRes struct{}
 type IdentityRunsReq struct {

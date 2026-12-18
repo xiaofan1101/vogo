@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "Kunci master enkripsi",
   "menu.seed.TenantExport": "Ekspor penyewa",
   "menu.seed.TenantPackageExport": "Ekspor paket",
-  "menu.seed.TenantBatchStatus": "Aktifkan atau nonaktifkan penyewa secara massal"
+  "menu.seed.TenantBatchStatus": "Aktifkan atau nonaktifkan penyewa secara massal",
+  "menu.seed.TenantMemberForcePasswordChange": "Wajibkan ganti kata sandi",
+  "menu.seed.TenantMemberLock": "Kunci Akun",
+  "menu.seed.TenantMemberUnlock": "Buka Kunci Akun",
+  "menu.seed.TenantMemberKick": "Keluar dari semua perangkat",
+  "menu.seed.UserPolicy": "Kelola kebijakan akun",
+  "menu.seed.UserDelivery": "Verifikasi dan pemberitahuan",
+  "menu.seed.UserDevice": "Keluar dari perangkat",
+  "menu.seed.UserSecurity": "Keamanan akun",
+  "menu.seed.TenantMemberPolicy": "Kelola kebijakan akun",
+  "menu.seed.TenantMemberDelivery": "Verifikasi dan pemberitahuan",
+  "menu.seed.TenantMemberDevice": "Keluar dari perangkat",
+  "menu.seed.TenantMemberSecurity": "Keamanan akun"
 }

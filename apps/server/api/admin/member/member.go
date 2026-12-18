@@ -28,6 +28,14 @@ type TenantMemberListRes struct {
 
 // TenantMemberItem 会员列表项。
 type TenantMemberItem struct {
+	MfaEnabled              bool   `json:"mfaEnabled"`
+	HasLocalPassword        bool   `json:"hasLocalPassword"`
+	PasswordChangeRequested bool   `json:"passwordChangeRequested"`
+	IsLocked                bool   `json:"isLocked"`
+	LockedUntil             string `json:"lockedUntil"`
+	ValidFrom               string `json:"validFrom"`
+	ValidUntil              string `json:"validUntil"`
+
 	AuditInfo
 	Id                 int64  `json:"id,string"`
 	UserId             string `json:"userId"`
@@ -117,8 +125,9 @@ type TenantMemberResetPasswordRes struct{}
 
 // TenantMemberResetMfaReq 重置会员二次验证：会员丢了验证器又没有恢复码时使用，清空后会员的全部会话失效。
 type TenantMemberResetMfaReq struct {
-	g.Meta `path:"/reset-mfa" method:"post" tags:"会员管理" summary:"重置会员二次验证" transaction:"service"`
-	Id     int64 `json:"id" v:"required#member.id_required"`
+	Password string `json:"password" v:"max-length:128#auth.password_input_too_long" dc:"操作人当前登录密码；企业身份源账号没有本地密码，留空"`
+	g.Meta   `path:"/reset-mfa" method:"post" tags:"会员管理" summary:"重置会员二次验证" transaction:"service"`
+	Id       int64 `json:"id" v:"required#member.id_required"`
 }
 
 type TenantMemberResetMfaRes struct{}

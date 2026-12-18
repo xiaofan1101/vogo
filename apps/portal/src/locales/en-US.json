@@ -207,6 +207,10 @@
     "errors": {
       "legal_consent_required": "Read and agree to the User Agreement and Privacy Policy first.",
       "mfa_ticket_invalid": "Two-step verification expired (over 5 minutes, too many attempts, or the account changed). Please sign in again."
-    }
+    },
+    "existing": "I have a code",
+    "activation": "Activate invitation",
+    "passwordGate": "Your administrator requires you to change your password before continuing.",
+    "mfaGate": "Turn on two-factor verification first."
   }
 }

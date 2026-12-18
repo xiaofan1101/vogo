@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "Chỉ có thể mở lại tenant đã bị xóa sạch dữ liệu.",
   "tenant.inbox_expiry_reminder_content": "Tenant “{tenant}” của bạn sẽ hết hạn vào {expireAt}. Vui lòng gia hạn kịp thời để tránh ảnh hưởng đến việc sử dụng.",
   "tenant.inbox_expiry_reminder_title": "Nhắc nhở tenant sắp hết hạn",
-  "tenant.inbox_platform_password_reset_content": "Quản trị viên nền tảng đã đặt lại mật khẩu đăng nhập của bạn và mọi phiên đăng nhập đã bị đăng xuất. Vui lòng đăng nhập bằng mật khẩu tạm thời do nền tảng cung cấp và đặt mật khẩu mới theo hướng dẫn.{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "Quản trị viên nền tảng đã đặt lại mật khẩu đăng nhập của bạn và mọi phiên đăng nhập đã bị đăng xuất. Vui lòng đăng nhập bằng mật khẩu tạm thời do nền tảng cung cấp và đặt mật khẩu mới theo hướng dẫn.{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": " Danh sách IP được phép đăng nhập trang quản trị của tenant này cũng đã được xóa sạch, hiện không giới hạn địa chỉ đăng nhập. Vui lòng thiết lập lại sau khi đăng nhập nếu cần.",
   "tenant.inbox_platform_password_reset_mfa_cleared": " Xác thực hai yếu tố của tài khoản bạn cũng đã được xóa. Vui lòng bật lại sau khi đăng nhập.",
   "tenant.inbox_platform_password_reset_title": "Mật khẩu đăng nhập đã được nền tảng đặt lại",

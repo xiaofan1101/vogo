@@ -207,6 +207,10 @@
     "errors": {
       "legal_consent_required": "Lütfen önce Kullanıcı Sözleşmesi'ni ve Gizlilik Politikası'nı okuyup kabul edin.",
       "mfa_ticket_invalid": "İki faktörlü kimlik doğrulamanın süresi doldu (5 dakika aşıldı, çok fazla deneme yapıldı veya hesap durumu değişti), lütfen yeniden giriş yapın."
-    }
+    },
+    "existing": "Kodum var",
+    "activation": "Daveti etkinleştir",
+    "passwordGate": "Yöneticiniz devam etmeden önce parolanızı değiştirmenizi istiyor.",
+    "mfaGate": "Önce iki faktörlü kimlik doğrulamayı açın."
   }
 }

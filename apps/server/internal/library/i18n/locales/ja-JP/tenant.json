@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "データ消去済みのテナントのみ再開設できます",
   "tenant.inbox_expiry_reminder_content": "お使いのテナント「{tenant}」は {expireAt} に有効期限を迎えます。ご利用に支障が出ないよう、早めに更新してください。",
   "tenant.inbox_expiry_reminder_title": "テナントの有効期限が近づいています",
-  "tenant.inbox_platform_password_reset_content": "プラットフォーム管理者があなたのログインパスワードをリセットし、ログイン中のすべてのセッションからログアウトされました。プラットフォームから提供された一時パスワードでログインし、案内に従って新しいパスワードを設定してください。{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "プラットフォーム管理者があなたのログインパスワードをリセットし、ログイン中のすべてのセッションからログアウトされました。プラットフォームから提供された一時パスワードでログインし、案内に従って新しいパスワードを設定してください。{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": "このテナントの管理画面ログイン IP 許可リストもクリアされ、現在はログイン元のアドレスが制限されていません。ログイン後、必要に応じて再設定してください。",
   "tenant.inbox_platform_password_reset_mfa_cleared": "あなたのアカウントの 2 段階認証もあわせて解除されました。ログイン後に再度有効にしてください。",
   "tenant.inbox_platform_password_reset_title": "ログインパスワードがプラットフォームによってリセットされました",

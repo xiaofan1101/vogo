@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "The current tenant is unavailable.",
   "user.username_exists": "The username already exists.",
   "user.valid_until_before_from": "The account's end time cannot be earlier than its start time.",
-  "user.validity_self": "You cannot change the validity period of your own account."
+  "user.validity_self": "You cannot change the validity period of your own account.",
+  "user.security_unavailable": "Account, permission or channel unavailable"
 }

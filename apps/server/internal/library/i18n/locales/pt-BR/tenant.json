@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "Somente locatários cujos dados foram apagados podem ser reabertos.",
   "tenant.inbox_expiry_reminder_content": "Seu locatário “{tenant}” expira em {expireAt}. Renove a tempo para evitar interrupções.",
   "tenant.inbox_expiry_reminder_title": "Lembrete: o locatário está prestes a expirar",
-  "tenant.inbox_platform_password_reset_content": "Um administrador da plataforma redefiniu sua senha de login, e todas as sessões conectadas foram encerradas. Faça login com a senha temporária fornecida pela plataforma e defina uma nova senha quando solicitado.{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "Um administrador da plataforma redefiniu sua senha de login, e todas as sessões conectadas foram encerradas. Faça login com a senha temporária fornecida pela plataforma e defina uma nova senha quando solicitado.{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": " A lista de IPs permitidos para login no painel administrativo deste locatário também foi limpa, portanto o login não está mais restrito por endereço. Configure-a novamente após fazer login, se necessário.",
   "tenant.inbox_platform_password_reset_mfa_cleared": " A autenticação de dois fatores da sua conta também foi removida. Ative-a novamente após fazer login.",
   "tenant.inbox_platform_password_reset_title": "Sua senha de login foi redefinida pela plataforma",

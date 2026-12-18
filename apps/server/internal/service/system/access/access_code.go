@@ -127,17 +127,7 @@ func RoleIdsForUser(ctx context.Context, tenantId string, userId int64) ([]int64
 }
 
 func roleIdsForUserModel(roleModel *gdb.Model, tenantId string, userId int64) ([]int64, error) {
-	roleVals, err := roleModel.
-		As("r").
-		Unscoped().InnerJoin(consts.EffectiveUserRolesSQL+" ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").Where("r.deleted_at IS NULL").
-		Fields("r.id").
-		Where("ur.user_id", userId).
-		Where("ur.tenant_id", tenantId).
-		Where("r.tenant_id", tenantId).
-		Where("r.status", 1).
-		Where("(r.valid_from IS NULL OR r.valid_from <= NOW())").
-		Where("(r.valid_until IS NULL OR r.valid_until >= NOW())").
-		Array()
+	roleVals, err := effectiveUserRoleModel(roleModel, tenantId).Where("ur.user_id", userId).Fields("r.id").Array()
 	if err != nil {
 		return nil, err
 	}
@@ -183,4 +173,15 @@ func UserHasPlatformSuperAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId st
 		Where(do.AdminUserRole{TenantId: tenantId, UserId: userId, RoleId: superRoleId}).
 		Count()
 	return count > 0, err
+}
+
+func effectiveUserRoleModel(roleModel *gdb.Model, tenantId string) *gdb.Model {
+	return roleModel.
+		As("r").
+		Unscoped().InnerJoin(consts.EffectiveUserRolesSQL+" ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").Where("r.deleted_at IS NULL").
+		Where("ur.tenant_id", tenantId).
+		Where("r.tenant_id", tenantId).
+		Where("r.status", 1).
+		Where("(r.valid_from IS NULL OR r.valid_from <= NOW())").
+		Where("(r.valid_until IS NULL OR r.valid_until >= NOW())")
 }

@@ -355,5 +355,7 @@
   "config.trusted_proxy_locks_out": "Theo proxy tin cậy mới, IP hiện tại của bạn sẽ được nhận diện là {ip}; IP này không có trong danh sách IP được phép đăng nhập trang quản trị hoặc nằm trong danh sách chặn IP toàn cục. Sau khi lưu, bạn sẽ không vào được trang quản trị.",
   "config.csp_invalid": "Chính sách bảo mật nội dung phải viết trên một dòng, không được có ký tự xuống dòng hay ký tự điều khiển khác.",
   "config.outbound_origins_invalid": "Mỗi dòng ghi một địa chỉ nội bộ bắt đầu bằng http:// hoặc https://, không được kèm đường dẫn.",
-  "config.outbound_cidrs_invalid": "Mỗi dòng ghi một dải IP nội bộ, ví dụ 10.0.0.0/8."
+  "config.outbound_cidrs_invalid": "Mỗi dòng ghi một dải IP nội bộ, ví dụ 10.0.0.0/8.",
+  "config.items.security.mfa.requireMember.name": "Thành viên · Bắt buộc MFA",
+  "config.items.security.mfa.requireMember.remark": "Vui lòng bật xác thực hai yếu tố trước. (TOTP)"
 }

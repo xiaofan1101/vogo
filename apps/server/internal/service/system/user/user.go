@@ -33,6 +33,7 @@ import (
 	systemcsvio "vogo/internal/service/system/csvio"
 	systemguard "vogo/internal/service/system/guard"
 	systemorg "vogo/internal/service/system/org"
+	"vogo/internal/service/system/protection"
 	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/batchids"
@@ -40,9 +41,11 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sUser struct{}
+type sUser struct {
+	hashManagedPassword func(context.Context, string, string) (string, error)
+}
 
-var userService = &sUser{}
+var userService = &sUser{hashManagedPassword: systemcredential.HashManagedPassword}
 
 func User() *sUser {
 	return userService
@@ -87,12 +90,43 @@ func (s *sUser) GetCurrentProfile(ctx context.Context) (*model.CurrentUserProfil
 	return &profile, nil
 }
 
+// 验证状态属于具体地址，修改地址时和个人资料一起提交。
+func invalidateContactsTx(ctx context.Context, tx gdb.TX, tenant string, id int64, email, phone string) error {
+	where := do.AdminUser{Id: id, TenantId: tenant}
+	var current struct{ Email, Phone string }
+	if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(where).Fields("email,phone").LockUpdate().Scan(&current); err != nil {
+		return err
+	}
+	update := g.Map{}
+	email, phone = strings.TrimSpace(email), strings.TrimSpace(phone)
+	current.Email, current.Phone = strings.TrimSpace(current.Email), strings.TrimSpace(current.Phone)
+	if current.Email != email {
+		update[dao.AdminUser.Columns().EmailVerifiedAt] = nil
+	}
+	if current.Phone != phone {
+		update[dao.AdminUser.Columns().PhoneVerifiedAt] = nil
+	}
+	if len(update) == 0 {
+		return nil
+	}
+	if err := protection.ProtectContactsTx(ctx, tx, tenant, id, current.Email, current.Phone, email, phone); err != nil {
+		return err
+	}
+	return pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(where).Data(update).Update())
+}
+
 func (s *sUser) UpdateCurrentProfile(ctx context.Context, input model.UpdateCurrentUserProfileInput) error {
 	if err := phonevalidation.ValidateOptionalPhone(input.Phone); err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return protection.Write(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+		if err := systemguard.LockTenantGrantTx(ctx, tx, bizctx.TenantIDOrDefault(ctx)); err != nil {
+			return err
+		}
 		if err := systemguard.EnsureDirectoryProfileTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx), strings.TrimSpace(input.RealName), strings.TrimSpace(input.Email), strings.TrimSpace(input.Phone), nil); err != nil {
+			return err
+		}
+		if err := invalidateContactsTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx), input.Email, input.Phone); err != nil {
 			return err
 		}
 		_, err := dao.AdminUser.Ctx(ctx).TX(tx).
@@ -159,12 +193,13 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		MustChangePassword      bool        `json:"must_change_password"`
 		IdentitySourceId        int64       `json:"identity_source_id"`
 		LocalLoginEnabled       bool        `json:"local_login_enabled"`
+		MfaRequired             bool        `json:"mfa_required"`
 		MfaEnabledAt            *gtime.Time `json:"mfa_enabled_at"`
 		PasswordChangedAt       *gtime.Time `json:"password_changed_at"`
 	}
 
 	err = dao.AdminUser.Ctx(ctx).
-		Fields("id, username, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, must_change_password, password_change_request_id, identity_source_id, local_login_enabled, mfa_enabled_at, password_changed_at").
+		Fields("id, username, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, must_change_password, password_change_request_id, identity_source_id, local_login_enabled, mfa_required, mfa_enabled_at, password_changed_at").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user)
 	if err != nil && !pgmodel.IsNoRows(err) {
@@ -219,8 +254,9 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		SessionPasswordChangeRequested: requested,
 		PasswordExpired:                passwordExpired,
 		MfaSetupRequired: systemcredential.AccountMfaSetupRequired(user.IdentitySourceId, user.MfaEnabledAt, func() bool {
-			return systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
+			return user.MfaRequired || systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
 		}),
+		LocalPassword:              systemcredential.HasLocalPassword(user.IdentitySourceId, user.LocalLoginEnabled),
 		TenantMaintenance:          maintenanceScope(maintenance),
 		TenantMaintenanceStartedAt: maintenance.StartedAt,
 	}, nil
@@ -628,7 +664,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		if err := systemcredential.ValidatePassword(ctx, req.Password); err != nil {
 			return err
 		}
-		if passwordHash, err = systemcredential.HashManagedPassword(ctx, tenantId, req.Password); err != nil {
+		if passwordHash, err = s.hashManagedPassword(ctx, tenantId, req.Password); err != nil {
 			return err
 		}
 	}
@@ -639,7 +675,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		accountAccessChanged bool
 		invalidateSessions   bool
 	)
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = protection.GrantChange(ctx, tenantId, req.Id > 0, func(ctx context.Context, tx gdb.TX) error {
 		// 编辑已有账号可能移除管理员角色、停用或改有效期，先取租户级授权锁，写入后确认还有管理员。
 		// 新建账号带角色时也取同一把锁，与停用、删除其中某个角色互斥，避免各自看不到对方而放宽字段。
 		var admins systemguard.TenantAdminGuard
@@ -834,6 +870,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				!sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil) ||
 				accountAccessChanged
 			targetUserId = req.Id
+			if err = invalidateContactsTx(ctx, tx, tenantId, req.Id, req.Email, req.Phone); err != nil {
+				return err
+			}
 			if _, err = dao.AdminUser.Ctx(ctx).TX(tx).
 				Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
 				Data(do.AdminUser{
@@ -1238,13 +1277,13 @@ func (s *sUser) RequirePasswordChange(ctx context.Context, ids []int64, required
 }
 
 // resetPasswordMaxTargets 一次重置密码最多选中的账号数。每个账号在哈希前后各检查一次（数据范围、本地密码、
-// 权限不超出操作人），批量上限 100 会让一个请求持锁做几百次检查；后台页面一次只重置一个账号，20 个足够批量脚本使用。
+// 权限不超出操作人），批量上限 100 会让一个请求持锁做几百次检查；后台页面和接口都限制为 20 个。
 const resetPasswordMaxTargets = 20
 
 // ResetPassword 为选中的账号设置同一个新密码；每个账号都按单个重置的规则校验，全部成功才生效。
 // 不能重置自己的密码：自己的密码要核对原密码，走修改密码。先在短事务里检查全部目标，通过后才在本租户的管理名额内
 // 做 bcrypt（名额只包住哈希，不在事务里）；哈希期间目标可能被修改，写入事务里重新检查后再写。
-func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string) error {
+func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password, operatorPassword string) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -1261,7 +1300,12 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 	if err := systemcredential.ValidatePassword(ctx, password); err != nil {
 		return err
 	}
+	var protected []int64
 	checkTargets := func(ctx context.Context, tx gdb.TX) error {
+		protected = protected[:0]
+		if err := systemguard.LockTenantGrantTx(ctx, tx, tenantId); err != nil {
+			return err
+		}
 		superRoleId, err := systemguard.LockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
@@ -1270,20 +1314,42 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 			if err := ensurePasswordResettableTx(ctx, tx, tenantId, userId, superRoleId, id); err != nil {
 				return err
 			}
+			privileged, err := systemguard.IsPrivilegedAccountTx(ctx, tx, tenantId, id)
+			if err != nil {
+				return err
+			}
+			if privileged {
+				protected = append(protected, id)
+			}
 		}
 		return nil
 	}
 	if err := tenancy.Service().WithTenantContext(ctx, tenantId, checkTargets); err != nil {
 		return err
 	}
-	hash, err := systemcredential.HashManagedPassword(ctx, tenantId, password)
+	ctx, err = protection.Confirm(ctx, operatorPassword)
+	if err != nil {
+		return err
+	}
+	if len(protected) > 0 {
+		if err = protection.Require(ctx); err != nil {
+			return err
+		}
+	}
+	hash, err := s.hashManagedPassword(ctx, tenantId, password)
 	if err != nil {
 		return err
 	}
 
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = protection.Write(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := checkTargets(ctx, tx); err != nil {
 			return err
+		}
+		// 密码哈希计算期间授权可能变化。以写事务内的最新集合为准。
+		if len(protected) > 0 {
+			if err := protection.Require(ctx); err != nil {
+				return err
+			}
 		}
 		mustChange := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false)
 		for _, id := range ids {
@@ -1294,7 +1360,7 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 				return err
 			}
 		}
-		return nil
+		return protection.NotifyResetTx(ctx, tx, tenantId, protected)
 	})
 	if err != nil {
 		return err
@@ -1490,11 +1556,13 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 	if err != nil {
 		return err
 	}
-	systemsession.CleanupAdminSessionCache(ctx, tenantId, id)
+	// 在账号安全的批量操作里随外层事务提交后再清缓存，单独调用时立即清理。
+	tenancy.AfterCommit(ctx, func(ctx context.Context) { systemsession.CleanupAdminSessionCache(ctx, tenantId, id) })
 	return nil
 }
 
-// Unlock 解除管理员手动锁定，并写入失败计数重置点：解锁前各 IP 的登录失败不再计入。重置点只在这里写入。
+// Unlock 解除管理员手动锁定，并写入失败计数重置点：解锁前各 IP 的登录失败不再计入。
+// 重置点只由这里和账号安全的「清除失败次数」写入，后者保留手动锁定。
 func (s *sUser) Unlock(ctx context.Context, id int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID

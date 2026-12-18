@@ -99,6 +99,7 @@ type MemberAuthResult struct {
 
 // MemberMfaStatus 是会员自己的二次验证状态。
 type MemberMfaStatus struct {
+	Required          bool
 	Enabled           bool
 	RecoveryCodesLeft int
 }

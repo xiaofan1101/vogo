@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "Der aktuelle Mandant ist nicht verfügbar.",
   "user.username_exists": "Der Benutzername existiert bereits.",
   "user.valid_until_before_from": "Das Ende der Gültigkeit des Kontos darf nicht vor ihrem Beginn liegen.",
-  "user.validity_self": "Sie können den Gültigkeitszeitraum Ihres eigenen Kontos nicht ändern."
+  "user.validity_self": "Sie können den Gültigkeitszeitraum Ihres eigenen Kontos nicht ändern.",
+  "user.security_unavailable": "Konto, Berechtigung oder Kanal nicht verfügbar"
 }

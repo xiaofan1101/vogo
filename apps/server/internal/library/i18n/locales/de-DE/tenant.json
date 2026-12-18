@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "Nur Mandanten, deren Daten gelöscht wurden, können neu eröffnet werden.",
   "tenant.inbox_expiry_reminder_content": "Ihr Mandant „{tenant}“ läuft am {expireAt} ab. Bitte verlängern Sie ihn rechtzeitig, um Unterbrechungen zu vermeiden.",
   "tenant.inbox_expiry_reminder_title": "Ihr Mandant läuft bald ab",
-  "tenant.inbox_platform_password_reset_content": "Ein Plattformadministrator hat Ihr Anmeldepasswort zurückgesetzt, und alle angemeldeten Sitzungen wurden abgemeldet. Bitte melden Sie sich mit dem von der Plattform bereitgestellten temporären Passwort an und legen Sie nach Aufforderung ein neues Passwort fest.{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "Ein Plattformadministrator hat Ihr Anmeldepasswort zurückgesetzt, und alle angemeldeten Sitzungen wurden abgemeldet. Bitte melden Sie sich mit dem von der Plattform bereitgestellten temporären Passwort an und legen Sie nach Aufforderung ein neues Passwort fest.{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": " Die IP-Zulassungsliste für die Admin-Anmeldung dieses Mandanten wurde ebenfalls geleert, sodass Anmeldungen derzeit nicht nach Adresse eingeschränkt sind. Legen Sie sie nach der Anmeldung bei Bedarf erneut fest.",
   "tenant.inbox_platform_password_reset_mfa_cleared": " Die Zwei-Faktor-Authentifizierung Ihres Kontos wurde ebenfalls entfernt. Bitte aktivieren Sie sie nach der Anmeldung erneut.",
   "tenant.inbox_platform_password_reset_title": "Ihr Anmeldepasswort wurde von der Plattform zurückgesetzt",

@@ -58,12 +58,17 @@ func withPortalMemberMfa(ctx context.Context, auth model.MemberPortalAuthenticat
 	})
 }
 
+// TenantMfaRequiredTx 即使已有单账号要求，也要单独返回租户策略，避免把租户策略误显示成个人开关。
+func TenantMfaRequiredTx(ctx context.Context, tx gdb.TX, tenant string) bool {
+	return systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenant, systemconfig.MemberMfaRequiredKey, false)
+}
+
 // MfaStatus 返回当前会员的二次验证状态和剩余恢复码个数。
 func (s *sMemberAuth) MfaStatus(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberMfaStatus, error) {
 	var out model.MemberMfaStatus
-	err := withPortalMemberMfa(ctx, auth, func(_ context.Context, _ gdb.TX, member entity.TenantMember) error {
+	err := withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 		subject := memberMfaSubject(member)
-		out = model.MemberMfaStatus{Enabled: subject.Enabled(), RecoveryCodesLeft: len(subject.RecoveryHashes())}
+		out = model.MemberMfaStatus{Required: member.MfaRequired || TenantMfaRequiredTx(ctx, tx, member.TenantId), Enabled: subject.Enabled(), RecoveryCodesLeft: len(subject.RecoveryHashes())}
 		return nil
 	})
 	return &out, err
@@ -143,6 +148,9 @@ func (s *sMemberAuth) MfaDisable(ctx context.Context, auth model.MemberPortalAut
 		return err
 	}
 	err := withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
+		if member.MfaRequired || TenantMfaRequiredTx(ctx, tx, member.TenantId) {
+			return memberAuthError("access.mfa_setup_required")
+		}
 		subject := memberMfaSubject(member)
 		if !subject.Enabled() {
 			return memberAuthError("member_auth.mfa_not_enabled")

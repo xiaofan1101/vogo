@@ -110,7 +110,7 @@ async function mountAt(path: string) {
   await router.push(path);
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp(defineComponent({ setup: () => () => h(MemberPage) }));
+  const app = createApp(MemberPage);
   app.use(router);
   app.mount(host);
   await nextTick();
@@ -382,6 +382,34 @@ describe('portal member page session state', () => {
 
     expect(mocked.state.profile).toBeUndefined();
     expect(host.querySelector('.feedback')!.textContent?.trim()).toBe(copy.accountDeleted);
+  });
+
+  it('replaces the formatted notice body when the member opens another notice', async () => {
+    mocked.state.profile = { ...PROFILE };
+    mocked.state.notices = [
+      { id: '1', title: '维护通知', content: '预计 **30 分钟**', isRead: true },
+      { id: '2', title: '使用说明', content: '[查看文档](/docs) <em>示例</em>', isRead: true },
+    ];
+    const { host } = await mountAt('/member');
+    const tab = [...host.querySelectorAll<HTMLButtonElement>('.member-sidebar button')].find(
+      (button) => button.textContent?.trim() === copy.notices,
+    );
+    tab!.click();
+    await nextTick();
+
+    const notices = host.querySelectorAll<HTMLButtonElement>('.notice-list button');
+    notices.item(0).click();
+    await nextTick();
+    expect(host.querySelector('article strong')?.textContent).toBe('30 分钟');
+
+    notices.item(1).click();
+    await nextTick();
+    const article = host.querySelector('article')!;
+    expect(article.querySelector('h3')?.textContent).toBe('使用说明');
+    expect(article.querySelector('strong')).toBeNull();
+    expect(article.querySelector('a')?.getAttribute('href')).toBe('/docs');
+    expect(article.querySelector('em')).toBeNull();
+    expect(article.textContent).toContain('<em>示例</em>');
   });
 
   it('labels each history column with what it shows', async () => {

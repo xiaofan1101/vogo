@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "Clé principale de chiffrement",
   "menu.seed.TenantExport": "Exporter les locataires",
   "menu.seed.TenantPackageExport": "Exporter les offres",
-  "menu.seed.TenantBatchStatus": "Activer ou désactiver plusieurs locataires"
+  "menu.seed.TenantBatchStatus": "Activer ou désactiver plusieurs locataires",
+  "menu.seed.TenantMemberForcePasswordChange": "Exiger un changement de mot de passe",
+  "menu.seed.TenantMemberLock": "Verrouiller un compte",
+  "menu.seed.TenantMemberUnlock": "Déverrouiller un compte",
+  "menu.seed.TenantMemberKick": "Tout déconnecter",
+  "menu.seed.UserPolicy": "Gérer la politique du compte",
+  "menu.seed.UserDelivery": "Vérification et avis",
+  "menu.seed.UserDevice": "Déconnecter cet appareil",
+  "menu.seed.UserSecurity": "Sécurité du compte",
+  "menu.seed.TenantMemberPolicy": "Gérer la politique du compte",
+  "menu.seed.TenantMemberDelivery": "Vérification et avis",
+  "menu.seed.TenantMemberDevice": "Déconnecter cet appareil",
+  "menu.seed.TenantMemberSecurity": "Sécurité du compte"
 }

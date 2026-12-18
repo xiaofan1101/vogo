@@ -528,9 +528,12 @@ func (s *sOnline) Kick(ctx context.Context, userIds []int64) error {
 	if err != nil {
 		return err
 	}
-	for _, userId := range userIds {
-		CleanupAdminSessionCache(ctx, tenantId, userId)
-	}
+	// 在外层事务里调用时（账号安全的批量下线）提交后再清缓存。
+	tenancy.AfterCommit(ctx, func(ctx context.Context) {
+		for _, userId := range userIds {
+			CleanupAdminSessionCache(ctx, tenantId, userId)
+		}
+	})
 	return nil
 }
 

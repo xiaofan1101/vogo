@@ -82,7 +82,7 @@ func rejectCurrentVerifiedEmail(ctx context.Context, tx gdb.TX, auth model.Membe
 // SendEmailCode 更换邮箱第一步：核对更换邮箱的再验证许可（不消费），向新邮箱发送验证码。
 func (s *sMemberAuth) SendEmailCode(ctx context.Context, in model.MemberEmailCodeInput) (*model.MemberEmailCodeOutput, error) {
 	a := in.Auth
-	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId) {
+	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
 	if !memberEmailReady(ctx) {
@@ -122,7 +122,7 @@ func (s *sMemberAuth) SendEmailCode(ctx context.Context, in model.MemberEmailCod
 // ChangeEmail 更换邮箱第二步：验证码正确时保存新邮箱、记为已验证并消费许可。
 func (s *sMemberAuth) ChangeEmail(ctx context.Context, in model.MemberEmailChangeInput) error {
 	a := in.Auth
-	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId) {
+	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	email, err := normalizeMemberEmail(ctx, in.Email)
@@ -164,7 +164,7 @@ func (s *sMemberAuth) ChangeEmail(ctx context.Context, in model.MemberEmailChang
 // UnbindEmail 解除邮箱：消费解除邮箱的再验证许可，清空邮箱和验证时间。
 func (s *sMemberAuth) UnbindEmail(ctx context.Context, in model.MemberCredentialInput) error {
 	a := in.Auth
-	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId) {
+	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	return withMemberAuthTenant(ctx, a.TenantId, func(ctx context.Context, tx gdb.TX) error {

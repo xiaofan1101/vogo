@@ -20,13 +20,13 @@ import (
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/relations"
-	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
 	systemopenapi "vogo/internal/service/system/openapi"
+	"vogo/internal/service/system/protection"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -225,13 +225,9 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		}
 	}
 
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return protection.GrantChange(ctx, tenantId, req.Id > 0, func(ctx context.Context, tx gdb.TX) error {
 		var before *model.RolePermissionSnapshot
 		if req.Id > 0 {
-			// 编辑角色会改变全部成员的有效权限，先取租户级授权锁，再读角色和成员。
-			if err := systemguard.LockTenantGrantTx(ctx, tx, tenantId); err != nil {
-				return err
-			}
 			var err error
 			before, err = LoadRolePermissionSnapshotTx(ctx, tx, tenantId, req.Id, true)
 			if err != nil {
@@ -475,11 +471,7 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		// 删除角色会改变成员的有效角色集合，先取租户级授权锁，再读角色和成员字段。
-		if err := systemguard.LockTenantGrantTx(ctx, tx, tenantId); err != nil {
-			return err
-		}
+	return protection.GrantChange(ctx, tenantId, true, func(ctx context.Context, tx gdb.TX) error {
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这些角色的成员。
 		// 先检查全部角色再删除：删掉前一个角色可能改变操作人自己的权限。
 		actorScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
@@ -547,11 +539,7 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		// 启用、停用角色会改变成员的有效角色集合，先取租户级授权锁，再读角色和成员字段。
-		if err := systemguard.LockTenantGrantTx(ctx, tx, tenantId); err != nil {
-			return err
-		}
+	return protection.GrantChange(ctx, tenantId, true, func(ctx context.Context, tx gdb.TX) error {
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这些角色的成员。
 		// 先检查全部角色再修改：改掉前一个角色可能改变操作人自己的权限。
 		actorScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)

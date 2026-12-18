@@ -24,6 +24,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/service/system/platformmenu"
+	"vogo/internal/service/system/protection"
 	"vogo/utility/batchids"
 	"vogo/utility/runmode"
 	"vogo/utility/snowflake"
@@ -396,7 +397,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 		return inputerror.New(consts.CodeParamInvalid, "menu.parent_self")
 	}
 
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return protection.GrantChange(ctx, tenantId, req.Id > 0, func(ctx context.Context, tx gdb.TX) error {
 		if err := ensureMenuIdentityUniqueTx(ctx, tx, tenantId, req); err != nil {
 			return err
 		}
@@ -540,7 +541,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 		return err
 	}
 
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return protection.GrantChange(ctx, tenantId, true, func(ctx context.Context, tx gdb.TX) error {
 		var menus []menuMutationState
 		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
 			Fields("id, pid, auth_code, path").
@@ -654,7 +655,7 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return protection.GrantChange(ctx, tenantId, true, func(ctx context.Context, tx gdb.TX) error {
 		// 先检查全部菜单、记下生效状态再修改：停用前一个菜单可能改变操作人自己拥有的菜单。写完全部菜单后再比较生效状态，
 		// 同时启用上级和下级时，下级按两者都启用后的结果判断。
 		effects := make([]*menuEffectSnapshot, 0, len(ids))

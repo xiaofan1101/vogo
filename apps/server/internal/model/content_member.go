@@ -159,6 +159,14 @@ type MemberListOutput struct {
 }
 
 type MemberItem struct {
+	MfaEnabled              bool        `json:"mfa_enabled"`
+	HasLocalPassword        bool        `json:"has_local_password"`
+	PasswordChangeRequested bool        `json:"password_change_requested"`
+	IsLocked                bool        `json:"is_locked"`
+	LockedUntil             *gtime.Time `json:"locked_until"`
+	ValidFrom               *gtime.Time `json:"valid_from"`
+	ValidUntil              *gtime.Time `json:"valid_until"`
+
 	AuditInfo
 	Id                 int64       `json:"id"`
 	UserId             string      `json:"user_id"`

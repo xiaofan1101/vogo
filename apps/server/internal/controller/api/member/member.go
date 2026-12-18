@@ -19,21 +19,23 @@ var Member = cMember{}
 
 type cMember struct{}
 
-func memberAuthInput(ctx context.Context) (model.MemberPortalAuthenticatedInput, error) {
+func memberAuthInput(ctx context.Context) (context.Context, model.MemberPortalAuthenticatedInput, error) {
 	r := ghttp.RequestFromCtx(ctx)
 	if r == nil {
-		return model.MemberPortalAuthenticatedInput{}, memberAuthError()
+		return ctx, model.MemberPortalAuthenticatedInput{}, memberAuthError()
 	}
 	parts := strings.Fields(r.GetHeader("Authorization"))
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-		return model.MemberPortalAuthenticatedInput{}, memberAuthError()
+		return ctx, model.MemberPortalAuthenticatedInput{}, memberAuthError()
 	}
 	claims, err := token.ParseMemberAccessToken(ctx, parts[1])
 	if err != nil {
-		return model.MemberPortalAuthenticatedInput{}, memberAuthError()
+		return ctx, model.MemberPortalAuthenticatedInput{}, memberAuthError()
 	}
-	return model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username,
-		SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}, nil
+	auth := model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username,
+		SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
+	ctx, auth.MustChangePassword, auth.MfaSetupRequired, err = memberservice.Member().AccessRequirements(ctx, auth, r.URL.Path)
+	return ctx, auth, err
 }
 
 func memberAuthError() error {
@@ -41,7 +43,7 @@ func memberAuthError() error {
 }
 
 func (c *cMember) UpdateProfile(ctx context.Context, req *v1.UpdateProfileReq) (*v1.UpdateProfileRes, error) {
-	auth, err := memberAuthInput(ctx)
+	ctx, auth, err := memberAuthInput(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +54,7 @@ func (c *cMember) UpdateProfile(ctx context.Context, req *v1.UpdateProfileReq) (
 }
 
 func (c *cMember) ChangePassword(ctx context.Context, req *v1.ChangePasswordReq) (*v1.ChangePasswordRes, error) {
-	auth, err := memberAuthInput(ctx)
+	ctx, auth, err := memberAuthInput(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +64,7 @@ func (c *cMember) ChangePassword(ctx context.Context, req *v1.ChangePasswordReq)
 }
 
 func (c *cMember) Checkin(ctx context.Context, req *v1.CheckinReq) (*v1.CheckinRes, error) {
-	auth, err := memberAuthInput(ctx)
+	ctx, auth, err := memberAuthInput(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +76,7 @@ func (c *cMember) Checkin(ctx context.Context, req *v1.CheckinReq) (*v1.CheckinR
 }
 
 func (c *cMember) CheckinStatus(ctx context.Context, req *v1.CheckinStatusReq) (*v1.CheckinStatusRes, error) {
-	auth, err := memberAuthInput(ctx)
+	ctx, auth, err := memberAuthInput(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +88,7 @@ func (c *cMember) CheckinStatus(ctx context.Context, req *v1.CheckinStatusReq) (
 }
 
 func (c *cMember) PointsLogs(ctx context.Context, req *v1.PointsLogsReq) (*v1.PointsLogsRes, error) {
-	auth, err := memberAuthInput(ctx)
+	ctx, auth, err := memberAuthInput(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +105,7 @@ func (c *cMember) PointsLogs(ctx context.Context, req *v1.PointsLogsReq) (*v1.Po
 }
 
 func (c *cMember) BalanceLogs(ctx context.Context, req *v1.BalanceLogsReq) (*v1.BalanceLogsRes, error) {
-	auth, err := memberAuthInput(ctx)
+	ctx, auth, err := memberAuthInput(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +122,7 @@ func (c *cMember) BalanceLogs(ctx context.Context, req *v1.BalanceLogsReq) (*v1.
 }
 
 func (c *cMember) Notices(ctx context.Context, req *v1.NoticesReq) (*v1.NoticesRes, error) {
-	auth, err := memberAuthInput(ctx)
+	ctx, auth, err := memberAuthInput(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +139,7 @@ func (c *cMember) Notices(ctx context.Context, req *v1.NoticesReq) (*v1.NoticesR
 }
 
 func (c *cMember) NoticeRead(ctx context.Context, req *v1.NoticeReadReq) (*v1.NoticeReadRes, error) {
-	auth, err := memberAuthInput(ctx)
+	ctx, auth, err := memberAuthInput(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +147,7 @@ func (c *cMember) NoticeRead(ctx context.Context, req *v1.NoticeReadReq) (*v1.No
 }
 
 func (c *cMember) Menus(ctx context.Context, req *v1.MenusReq) (*v1.MenusRes, error) {
-	auth, err := memberAuthInput(ctx)
+	ctx, auth, err := memberAuthInput(ctx)
 	if err != nil {
 		return nil, err
 	}

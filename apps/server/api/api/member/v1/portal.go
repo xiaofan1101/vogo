@@ -45,13 +45,15 @@ type PortalMemberProfileReq struct {
 }
 
 type PortalMemberProfileRes struct {
-	Id            int64  `json:"id,string"`
-	TenantId      string `json:"tenantId"`
-	UserId        string `json:"userId"`
-	Username      string `json:"username"`
-	Phone         string `json:"phone"`
-	Email         string `json:"email"`
-	EmailVerified bool   `json:"emailVerified" dc:"邮箱是否已在会员中心用验证码验证；找回密码只发到已验证的邮箱"`
+	MustChangePassword bool   `json:"mustChangePassword"`
+	MfaSetupRequired   bool   `json:"mfaSetupRequired"`
+	Id                 int64  `json:"id,string"`
+	TenantId           string `json:"tenantId"`
+	UserId             string `json:"userId"`
+	Username           string `json:"username"`
+	Phone              string `json:"phone"`
+	Email              string `json:"email"`
+	EmailVerified      bool   `json:"emailVerified" dc:"邮箱是否已在会员中心用验证码验证；找回密码只发到已验证的邮箱"`
 	// EmailChangeAvailable 为 false 时平台邮件服务未配置，会员中心的更换邮箱入口置灰并说明原因。
 	EmailChangeAvailable bool   `json:"emailChangeAvailable" dc:"平台邮件服务可用，可以在会员中心更换邮箱"`
 	Nickname             string `json:"nickname"`

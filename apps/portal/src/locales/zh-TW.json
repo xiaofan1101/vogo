@@ -207,6 +207,10 @@
     "errors": {
       "legal_consent_required": "請先閱讀並同意《使用者條款》《隱私權政策》。",
       "mfa_ticket_invalid": "兩步驟驗證已失效（超過 5 分鐘、嘗試次數過多或帳號狀態已變更），請重新登入。"
-    }
+    },
+    "existing": "已有驗證碼",
+    "activation": "啟用邀請",
+    "passwordGate": "管理員要求你變更密碼，完成後才能進入系統。",
+    "mfaGate": "請先開啟兩步驟驗證"
   }
 }

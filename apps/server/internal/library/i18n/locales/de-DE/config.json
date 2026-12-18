@@ -355,5 +355,7 @@
   "config.trusted_proxy_locks_out": "Mit den neuen vertrauenswürdigen Proxys würde Ihre IP-Adresse als {ip} erkannt. Diese ist nicht in der IP-Zulassungsliste für die Admin-Anmeldung enthalten oder steht in der globalen IP-Sperrliste. Nach dem Speichern hätten Sie keinen Zugriff mehr auf die Admin-Konsole.",
   "config.csp_invalid": "Die Content Security Policy muss in einer Zeile stehen und darf keine Zeilenumbrüche oder anderen Steuerzeichen enthalten.",
   "config.outbound_origins_invalid": "Geben Sie eine interne Adresse pro Zeile ein, die mit http:// oder https:// beginnt, ohne Pfad.",
-  "config.outbound_cidrs_invalid": "Geben Sie einen internen IP-Bereich pro Zeile ein, z. B. 10.0.0.0/8."
+  "config.outbound_cidrs_invalid": "Geben Sie einen internen IP-Bereich pro Zeile ein, z. B. 10.0.0.0/8.",
+  "config.items.security.mfa.requireMember.name": "Mitglieder · MFA verlangen",
+  "config.items.security.mfa.requireMember.remark": "Bitte aktivieren Sie zuerst die Zwei-Faktor-Authentifizierung. (TOTP)"
 }

@@ -234,6 +234,9 @@ CREATE TABLE shared.admin_user (
     restore_renamed_from character varying(64),
     restore_renamed_at timestamp with time zone,
     password_change_request_id bigint DEFAULT 0 NOT NULL,
+    mfa_required boolean NOT NULL DEFAULT false,
+    email_verified_at timestamp with time zone,
+    phone_verified_at timestamp with time zone,
     CONSTRAINT admin_user_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from),
@@ -1002,6 +1005,13 @@ CREATE TABLE shared.tenant_member (
     mfa_enabled_at timestamp with time zone,
     mfa_last_used_step bigint DEFAULT 0 NOT NULL,
     mfa_recovery_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    mfa_required boolean NOT NULL DEFAULT false,
+    locked_until timestamp with time zone,
+    valid_from timestamp with time zone,
+    valid_until timestamp with time zone,
+    must_change_password boolean NOT NULL DEFAULT false,
+    password_change_request_id bigint DEFAULT 0 NOT NULL,
+    password_changed_at timestamp with time zone NOT NULL DEFAULT now(),
     CONSTRAINT tenant_member_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_tenant_member_user_id_format CHECK (user_id ~ '^[a-z0-9]{10}$' AND user_id ~ '[a-z]' AND user_id ~ '[0-9]'),
     CONSTRAINT chk_tenant_member_balance_nonnegative CHECK (balance >= 0),
@@ -2371,6 +2381,9 @@ COMMENT ON COLUMN shared.admin_user.last_login_at IS '最近一次登录成功�
 COMMENT ON COLUMN shared.admin_user.password_change_request_id IS '管理员发起的下次登录改密要求编号，0 表示无要求';
 COMMENT ON COLUMN shared.admin_user.must_change_password IS '是否要求用户下次登录后先修改密码';
 COMMENT ON COLUMN shared.admin_user.mfa_secret IS '二次验证（TOTP）密钥密文，用平台加密主密钥信封加密并绑定租户和账号；NULL 表示没有密钥';
+COMMENT ON COLUMN shared.admin_user.mfa_required IS '此账号需要绑定二次验证，独立于租户策略';
+COMMENT ON COLUMN shared.admin_user.email_verified_at IS '本人验证当前邮箱的时间';
+COMMENT ON COLUMN shared.admin_user.phone_verified_at IS '本人验证当前手机的时间';
 COMMENT ON COLUMN shared.admin_user.mfa_enabled_at IS '二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）';
 COMMENT ON COLUMN shared.admin_user.mfa_last_used_step IS '最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）';
 COMMENT ON COLUMN shared.admin_user.mfa_recovery_codes IS '尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文';
@@ -2505,6 +2518,13 @@ COMMENT ON COLUMN shared.tenant_member.anonymized_at IS '删除满保留年数�
 COMMENT ON COLUMN shared.tenant_member.login_failure_reset_at IS '登录失败计数重置点，由找回密码和管理员重置密码写入；之前各 IP 的密码登录失败不再计入，为空表示从未重置';
 COMMENT ON COLUMN shared.tenant_member.password_history IS '之前用过的密码的 bcrypt 哈希（JSON 数组，新的在前），只保留历史密码检查需要的个数';
 COMMENT ON COLUMN shared.tenant_member.mfa_secret IS '二次验证（TOTP）密钥密文，用平台加密主密钥信封加密并绑定租户和会员；NULL 表示没有密钥';
+COMMENT ON COLUMN shared.tenant_member.mfa_required IS '此账号需要绑定二次验证，独立于租户策略';
+COMMENT ON COLUMN shared.tenant_member.locked_until IS '手动锁定截止时间';
+COMMENT ON COLUMN shared.tenant_member.valid_from IS '账号生效时间';
+COMMENT ON COLUMN shared.tenant_member.valid_until IS '账号失效时间';
+COMMENT ON COLUMN shared.tenant_member.must_change_password IS '管理员设置的密码需要本人修改';
+COMMENT ON COLUMN shared.tenant_member.password_change_request_id IS '下次登录改密要求编号，0 表示无要求';
+COMMENT ON COLUMN shared.tenant_member.password_changed_at IS '本地密码最后设置时间';
 COMMENT ON COLUMN shared.tenant_member.mfa_enabled_at IS '二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）';
 COMMENT ON COLUMN shared.tenant_member.mfa_last_used_step IS '最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）';
 COMMENT ON COLUMN shared.tenant_member.mfa_recovery_codes IS '尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文';
@@ -2654,6 +2674,10 @@ VALUES
   (2018, 'default', 201, 3, '0/150/201/', 'UserLock', 'menu.seed.UserLock', '', '', '', 3, 'system:user:lock', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2019, 'default', 201, 3, '0/150/201/', 'UserResetMfa', 'menu.seed.UserResetMfa', '', '', '', 3, 'system:user:resetMfa', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (20110, 'default', 201, 3, '0/150/201/', 'UserForcePasswordChange', 'menu.seed.UserForcePasswordChange', '', '', '', 3, 'system:user:forcePasswordChange', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (20111, 'default', 201, 3, '0/150/201/', 'UserSecurity', 'menu.seed.UserSecurity', '', '', '', 3, 'system:user:security', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (20112, 'default', 201, 3, '0/150/201/', 'UserPolicy', 'menu.seed.UserPolicy', '', '', '', 3, 'system:user:policy', '', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (20113, 'default', 201, 3, '0/150/201/', 'UserDelivery', 'menu.seed.UserDelivery', '', '', '', 3, 'system:user:delivery', '', FALSE, FALSE, 1, 13, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (20114, 'default', 201, 3, '0/150/201/', 'UserDevice', 'menu.seed.UserDevice', '', '', '', 3, 'system:user:device', '', FALSE, FALSE, 1, 14, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2020, 'default', 202, 3, '0/200/202/', 'RoleList', 'menu.seed.RoleList', '', '', '', 3, 'system:role:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2021, 'default', 202, 3, '0/200/202/', 'RoleAdd', 'menu.seed.RoleAdd', '', '', '', 3, 'system:role:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2022, 'default', 202, 3, '0/200/202/', 'RoleEdit', 'menu.seed.RoleEdit', '', '', '', 3, 'system:role:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2765,6 +2789,14 @@ VALUES
   (6017, 'default', 601, 3, '0/600/601/', 'TenantMemberImport', 'menu.seed.TenantMemberImport', '', '', '', 3, 'member:tenant-member:import', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6018, 'default', 601, 3, '0/600/601/', 'TenantMemberExport', 'menu.seed.TenantMemberExport', '', '', '', 3, 'member:tenant-member:export', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6019, 'default', 601, 3, '0/600/601/', 'TenantMemberResetMfa', 'menu.seed.TenantMemberResetMfa', '', '', '', 3, 'member:tenant-member:reset-mfa', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (60111, 'default', 601, 3, '0/600/601/', 'TenantMemberSecurity', 'menu.seed.TenantMemberSecurity', '', '', '', 3, 'member:tenant-member:security', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (60112, 'default', 601, 3, '0/600/601/', 'TenantMemberPolicy', 'menu.seed.TenantMemberPolicy', '', '', '', 3, 'member:tenant-member:policy', '', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (60113, 'default', 601, 3, '0/600/601/', 'TenantMemberDelivery', 'menu.seed.TenantMemberDelivery', '', '', '', 3, 'member:tenant-member:delivery', '', FALSE, FALSE, 1, 13, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (60114, 'default', 601, 3, '0/600/601/', 'TenantMemberDevice', 'menu.seed.TenantMemberDevice', '', '', '', 3, 'member:tenant-member:device', '', FALSE, FALSE, 1, 14, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (60115, 'default', 601, 3, '0/600/601/', 'TenantMemberForcePasswordChange', 'menu.seed.TenantMemberForcePasswordChange', '', '', '', 3, 'member:tenant-member:force-password-change', '', FALSE, FALSE, 1, 15, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (60116, 'default', 601, 3, '0/600/601/', 'TenantMemberLock', 'menu.seed.TenantMemberLock', '', '', '', 3, 'member:tenant-member:lock', '', FALSE, FALSE, 1, 16, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (60117, 'default', 601, 3, '0/600/601/', 'TenantMemberUnlock', 'menu.seed.TenantMemberUnlock', '', '', '', 3, 'member:tenant-member:unlock', '', FALSE, FALSE, 1, 17, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (60118, 'default', 601, 3, '0/600/601/', 'TenantMemberKick', 'menu.seed.TenantMemberKick', '', '', '', 3, 'member:tenant-member:kick', '', FALSE, FALSE, 1, 18, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6020, 'default', 602, 3, '0/600/602/', 'TenantMemberLevelList', 'menu.seed.TenantMemberLevelList', '', '', '', 3, 'member:level:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6021, 'default', 602, 3, '0/600/602/', 'TenantMemberLevelAdd', 'menu.seed.TenantMemberLevelAdd', '', '', '', 3, 'member:level:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6022, 'default', 602, 3, '0/600/602/', 'TenantMemberLevelEdit', 'menu.seed.TenantMemberLevelEdit', '', '', '', 3, 'member:level:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2989,6 +3021,10 @@ VALUES
   (11052, 'default', 1, 2017, NOW()),
   (11053, 'default', 1, 2018, NOW()),
   (11059, 'default', 1, 20110, NOW()),
+  (11060, 'default', 1, 20111, NOW()),
+  (11061, 'default', 1, 20112, NOW()),
+  (11062, 'default', 1, 20113, NOW()),
+  (11063, 'default', 1, 20114, NOW()),
   (11058, 'default', 1, 2019, NOW()),
   (11035, 'default', 1, 3011, NOW()),
   (11040, 'default', 1, 5011, NOW()),
@@ -3038,6 +3074,14 @@ VALUES
   (13045, 'default', 1, 6017, NOW()),
   (13046, 'default', 1, 6018, NOW()),
   (13047, 'default', 1, 6019, NOW()),
+  (13048, 'default', 1, 60111, NOW()),
+  (13049, 'default', 1, 60112, NOW()),
+  (13050, 'default', 1, 60113, NOW()),
+  (13051, 'default', 1, 60114, NOW()),
+  (13052, 'default', 1, 60115, NOW()),
+  (13053, 'default', 1, 60116, NOW()),
+  (13054, 'default', 1, 60117, NOW()),
+  (13055, 'default', 1, 60118, NOW()),
   (13021, 'default', 1, 6020, NOW()),
   (13022, 'default', 1, 6021, NOW()),
   (13023, 'default', 1, 6022, NOW()),

@@ -10,10 +10,10 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
-	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
+	"vogo/internal/service/system/protection"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
@@ -39,7 +39,7 @@ func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	changed := make([]int64, 0, len(userIds))
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = protection.GrantChange(ctx, tenantId, !add, func(ctx context.Context, tx gdb.TX) error {
 		// 加入、移出成员都会改变成员的有效角色集合，先取租户级授权锁，再读成员字段；
 		// 移出还可能移除管理员角色，写入后确认还有管理员。
 		var admins systemguard.TenantAdminGuard

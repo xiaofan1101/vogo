@@ -28,7 +28,7 @@
   "tenant.reprovision_not_purged": "لا يمكن إعادة فتح إلا المستأجرين الذين تم مسح بياناتهم",
   "tenant.inbox_expiry_reminder_content": "ستنتهي صلاحية المستأجر الخاص بك «{tenant}» في {expireAt}، يرجى التجديد في الوقت المناسب لتجنّب انقطاع الاستخدام.",
   "tenant.inbox_expiry_reminder_title": "تذكير بقرب انتهاء صلاحية المستأجر",
-  "tenant.inbox_platform_password_reset_content": "أعاد مسؤول المنصة تعيين كلمة مرور تسجيل الدخول الخاصة بك، وتم تسجيل الخروج من جميع الجلسات. يرجى تسجيل الدخول بكلمة المرور المؤقتة التي قدّمتها المنصة، ثم تعيين كلمة مرور جديدة حسب التعليمات.{mfaCleared}{ipAllowlistCleared}",
+  "tenant.inbox_platform_password_reset_content": "أعاد مسؤول المنصة تعيين كلمة مرور تسجيل الدخول الخاصة بك، وتم تسجيل الخروج من جميع الجلسات. يرجى تسجيل الدخول بكلمة المرور المؤقتة التي قدّمتها المنصة، ثم تعيين كلمة مرور جديدة حسب التعليمات.{mfaCleared}{ipAllowlistCleared} ({time})",
   "tenant.inbox_platform_password_reset_ip_allowlist_cleared": " كما أُفرغت قائمة IP المسموح بها لتسجيل الدخول إلى لوحة الإدارة لهذا المستأجر، فلم يعد عنوان تسجيل الدخول مقيّدًا؛ يرجى إعادة تعيينها بعد تسجيل الدخول عند الحاجة.",
   "tenant.inbox_platform_password_reset_mfa_cleared": " كما أُزيلت المصادقة الثنائية من حسابك، يرجى تفعيلها مجددًا بعد تسجيل الدخول.",
   "tenant.inbox_platform_password_reset_title": "أعادت المنصة تعيين كلمة مرور تسجيل الدخول",

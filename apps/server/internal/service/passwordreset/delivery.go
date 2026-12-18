@@ -89,6 +89,12 @@ func EmailReady(ctx context.Context) bool {
 // （Deliver 在后台投递时保留了请求上下文里的语言）。
 func emailMessage(ctx context.Context, realm, code string) (string, string) {
 	params := i18n.Params{"code": code, "minutes": int(CodeTTL / time.Minute)}
+	if realm == "admin_invite" || realm == "member_invite" {
+		return i18n.T(ctx, "password_reset.invite_subject", nil), i18n.T(ctx, "password_reset.invite_content", params)
+	}
+	if realm == "admin_verify_email" {
+		return i18n.T(ctx, "password_reset.email_verify_subject", nil), i18n.T(ctx, "password_reset.admin_verify_content", params)
+	}
 	if realm == RealmMemberEmail {
 		return i18n.T(ctx, "password_reset.email_verify_subject", nil), i18n.T(ctx, "password_reset.email_verify_content", params)
 	}

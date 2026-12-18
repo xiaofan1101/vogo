@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "Chiave master di cifratura",
   "menu.seed.TenantExport": "Esporta tenant",
   "menu.seed.TenantPackageExport": "Esporta piani",
-  "menu.seed.TenantBatchStatus": "Attiva o disattiva più tenant"
+  "menu.seed.TenantBatchStatus": "Attiva o disattiva più tenant",
+  "menu.seed.TenantMemberForcePasswordChange": "Richiedi cambio password",
+  "menu.seed.TenantMemberLock": "Blocca account",
+  "menu.seed.TenantMemberUnlock": "Sblocca account",
+  "menu.seed.TenantMemberKick": "Disconnetti tutti",
+  "menu.seed.UserPolicy": "Gestisci criteri account",
+  "menu.seed.UserDelivery": "Verifica e avvisi",
+  "menu.seed.UserDevice": "Disconnetti dispositivo",
+  "menu.seed.UserSecurity": "Sicurezza account",
+  "menu.seed.TenantMemberPolicy": "Gestisci criteri account",
+  "menu.seed.TenantMemberDelivery": "Verifica e avvisi",
+  "menu.seed.TenantMemberDevice": "Disconnetti dispositivo",
+  "menu.seed.TenantMemberSecurity": "Sicurezza account"
 }

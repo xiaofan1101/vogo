@@ -23,9 +23,12 @@ func (c *cMember) MemberLogin(ctx context.Context, req *v1.PortalMemberLoginReq)
 }
 
 func (c *cMember) MemberProfile(ctx context.Context, req *v1.PortalMemberProfileReq) (*v1.PortalMemberProfileRes, error) {
-	auth, err := memberAuthInput(ctx)
+	ctx, auth, err := memberAuthInput(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if auth.MustChangePassword || auth.MfaSetupRequired {
+		return &v1.PortalMemberProfileRes{TenantId: auth.TenantId, Id: auth.MemberId, Username: auth.Username, MustChangePassword: auth.MustChangePassword, MfaSetupRequired: auth.MfaSetupRequired}, nil
 	}
 	output, err := memberservice.Member().PortalProfile(ctx, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId, Username: auth.Username, SessionId: auth.SessionId, SessionVersion: auth.SessionVersion})
 	if err != nil {

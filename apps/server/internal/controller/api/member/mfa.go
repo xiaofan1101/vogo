@@ -9,7 +9,7 @@ import (
 )
 
 func (c *cMember) MfaStatus(ctx context.Context, req *v1.MfaStatusReq) (*v1.MfaStatusRes, error) {
-	a, err := memberBoundary(ctx, false, false, true)
+	ctx, a, err := memberBoundary(ctx, false, false, true)
 	if err != nil {
 		return nil, err
 	}
@@ -17,11 +17,11 @@ func (c *cMember) MfaStatus(ctx context.Context, req *v1.MfaStatusReq) (*v1.MfaS
 	if err != nil {
 		return nil, err
 	}
-	return &v1.MfaStatusRes{Enabled: out.Enabled, RecoveryCodesLeft: out.RecoveryCodesLeft}, nil
+	return &v1.MfaStatusRes{Required: out.Required, Enabled: out.Enabled, RecoveryCodesLeft: out.RecoveryCodesLeft}, nil
 }
 
 func (c *cMember) MfaSetup(ctx context.Context, req *v1.MfaSetupReq) (*v1.MfaSetupRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +33,7 @@ func (c *cMember) MfaSetup(ctx context.Context, req *v1.MfaSetupReq) (*v1.MfaSet
 }
 
 func (c *cMember) MfaEnable(ctx context.Context, req *v1.MfaEnableReq) (*v1.MfaRecoveryCodesRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +45,7 @@ func (c *cMember) MfaEnable(ctx context.Context, req *v1.MfaEnableReq) (*v1.MfaR
 }
 
 func (c *cMember) MfaDisable(ctx context.Context, req *v1.MfaDisableReq) (*v1.AuthEmptyRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func (c *cMember) MfaDisable(ctx context.Context, req *v1.MfaDisableReq) (*v1.Au
 }
 
 func (c *cMember) MfaRecoveryCodes(ctx context.Context, req *v1.MfaRecoveryCodesReq) (*v1.MfaRecoveryCodesRes, error) {
-	a, err := memberBoundary(ctx, false, true, true)
+	ctx, a, err := memberBoundary(ctx, false, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func (c *cMember) MfaRecoveryCodes(ctx context.Context, req *v1.MfaRecoveryCodes
 }
 
 func (c *cMember) MfaVerify(ctx context.Context, req *v1.MfaVerifyReq) (*v1.AuthCompleteRes, error) {
-	if _, err := memberBoundary(ctx, false, true, false); err != nil {
+	if _, _, err := memberBoundary(ctx, false, true, false); err != nil {
 		return nil, err
 	}
 	return mapAuthResult(memberservice.MemberAuth().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: req.Ticket, Code: req.Code}))

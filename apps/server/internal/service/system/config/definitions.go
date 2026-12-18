@@ -124,6 +124,8 @@ const (
 const (
 	// AdminMfaRequiredKey 表示本租户的本地后台账号必须开启二次验证；每个租户（含平台）各自设置，不继承平台的值。
 	AdminMfaRequiredKey = "security.mfa.requireAdmin"
+	// MemberMfaRequiredKey 只约束本租户会员，覆盖本地密码、手机号、扫码和第三方登录。
+	MemberMfaRequiredKey = "security.mfa.requireMember"
 	// AdminLoginCaptchaKey 是后台账号密码登录的图形验证码：关闭、失败多次后要求（默认）、每次都要求；与二次验证互不影响。
 	// 每个租户（含平台）各自设置，不继承平台的值。
 	AdminLoginCaptchaKey = "security.login.captchaMode"
@@ -199,6 +201,7 @@ var definitions = slices.Concat([]Definition{
 	{Key: "security.login.lockMinutes", Group: "security", Kind: KindNumber, Default: "30", Min: 1, Max: 1440, Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: AdminLoginCaptchaKey, Group: "security", Kind: KindSelect, Default: LoginCaptchaAfterFailures, Options: []string{LoginCaptchaOff, LoginCaptchaAfterFailures, LoginCaptchaAlways}},
 	{Key: AdminMfaRequiredKey, Group: "security", Kind: KindBool, Default: "false"},
+	{Key: MemberMfaRequiredKey, Group: "security", Kind: KindBool, Default: "false"},
 	{Key: "security.password.forceChangeOnReset", Group: "security", Kind: KindBool, Default: "false", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "security.password.minLength", Group: "security", Kind: KindNumber, Default: "8", Min: 8, Max: 64, Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "security.password.requireUppercase", Group: "security", Kind: KindBool, Default: "false", Inherit: true, TenantLimit: LimitAtLeastPlatform},

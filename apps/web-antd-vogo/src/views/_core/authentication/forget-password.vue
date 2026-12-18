@@ -32,6 +32,7 @@ const optionsLoaded = ref(false);
 const sending = ref(false);
 const submitting = ref(false);
 const codeSent = ref(false);
+const entry = ref<'existing' | 'invitation' | 'send'>('send');
 const countdown = ref(0);
 let timer: ReturnType<typeof setInterval> | undefined;
 /** 每次发送验证码都要先填图形验证码：每次发送都可能产生一封邮件或一条付费短信。 */
@@ -67,7 +68,8 @@ const passwordMismatch = computed(
 );
 const canSubmit = computed(
   () =>
-    codeSent.value &&
+    (codeSent.value || entry.value !== 'send') &&
+    form.username.trim() !== '' &&
     CODE_PATTERN.test(form.code) &&
     form.newPassword !== '' &&
     form.confirmPassword === form.newPassword,
@@ -110,6 +112,7 @@ async function handleSubmit() {
   submitting.value = true;
   try {
     await resetPasswordByCodeApi({
+      ...(entry.value === 'invitation' ? { invitation: true } : {}),
       code: form.code,
       newPassword: form.newPassword,
       tenantId: tenantId.value,
@@ -182,7 +185,20 @@ onBeforeUnmount(() => clearInterval(timer));
           :placeholder="$t('core.forgetPassword.accountPlaceholder')"
         />
       </a-form-item>
-      <a-form-item v-if="available" :label="$t('core.forgetPassword.channel')" required>
+      <a-form-item v-if="available && !codeSent">
+        <a-radio-group v-model:value="entry" @change="form.code = ''">
+          <a-radio-button value="send">{{ $t('core.forgetPassword.sendCode') }}</a-radio-button>
+          <a-radio-button value="existing">{{ $t('security.existing') }}</a-radio-button>
+          <a-radio-button v-if="options.email" value="invitation">{{
+            $t('security.activation')
+          }}</a-radio-button>
+        </a-radio-group></a-form-item
+      >
+      <a-form-item
+        v-if="available && entry === 'send'"
+        :label="$t('core.forgetPassword.channel')"
+        required
+      >
         <a-radio-group
           v-model:value="form.channel"
           data-test="reset-channel"
@@ -190,7 +206,11 @@ onBeforeUnmount(() => clearInterval(timer));
           :options="channelOptions"
         />
       </a-form-item>
-      <a-form-item v-if="showCaptcha" :label="$t('core.login.captcha')" required>
+      <a-form-item
+        v-if="showCaptcha && entry === 'send'"
+        :label="$t('core.login.captcha')"
+        required
+      >
         <ImageCaptchaInput
           v-model="form.captchaAnswer"
           data-test="reset-captcha"
@@ -203,6 +223,7 @@ onBeforeUnmount(() => clearInterval(timer));
       </a-form-item>
       <a-button
         block
+        v-if="entry === 'send'"
         data-test="reset-send"
         size="large"
         :disabled="!canSend"
@@ -218,12 +239,13 @@ onBeforeUnmount(() => clearInterval(timer));
               : $t('core.forgetPassword.sendCode')
         }}
       </a-button>
-      <template v-if="codeSent">
+      <template v-if="codeSent || entry !== 'send'">
         <a-alert
           class="my-4"
           data-test="reset-sent"
           show-icon
           type="info"
+          v-if="codeSent"
           :description="$t('core.forgetPassword.codeTip')"
           :message="$t('core.forgetPassword.sent')"
         />

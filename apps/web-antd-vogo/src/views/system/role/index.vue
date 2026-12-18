@@ -27,6 +27,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
+import { StepUpInterrupted } from '#/utils/response-error-code';
 
 import RoleEdit from './edit.vue';
 import RoleMembers from './members.vue';
@@ -201,11 +202,15 @@ function handleDelete(record: RoleApi.Item) {
     content: $t('system.texts.deleteRoleArg0', { arg0: record.name }),
     title: $t('system.texts.confirmDeletion'),
     async onOk() {
-      await deleteRoleApi([record.id]);
-      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
-      clearBatchSelection();
-      message.success($t('system.texts.operationSuccessful'));
-      await loadData();
+      try {
+        await deleteRoleApi([record.id]);
+        // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+        clearBatchSelection();
+        message.success($t('system.texts.operationSuccessful'));
+        await loadData();
+      } catch (error) {
+        if (!(error instanceof StepUpInterrupted)) throw error;
+      }
     },
   });
 }

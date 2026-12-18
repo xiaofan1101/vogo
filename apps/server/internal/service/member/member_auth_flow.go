@@ -137,7 +137,7 @@ func (s *sMemberAuth) Start(ctx context.Context, in model.MemberAuthStartInput) 
 		return nil, err
 	}
 	if in.Purpose == "bind" || in.Purpose == "reauth" {
-		if in.Auth.TenantId != tenant || !Member().matchPortalMemberSession(ctx, tenant, in.Auth.MemberId, in.Auth.SessionId) {
+		if in.Auth.TenantId != tenant || !Member().matchPortalMemberSession(ctx, tenant, in.Auth.MemberId, in.Auth.SessionId, in.Auth.SessionVersion) {
 			return nil, memberSessionExpiredError()
 		}
 	}

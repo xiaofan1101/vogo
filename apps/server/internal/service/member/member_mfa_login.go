@@ -13,7 +13,6 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
@@ -59,13 +58,16 @@ func memberMfaTicketKey(ticket string) string {
 func memberMfaEnabled(ctx context.Context, tenant string, memberID int64) (bool, error) {
 	var member entity.TenantMember
 	err := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Fields("id, tenant_id, mfa_secret, mfa_enabled_at").
+		err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Fields("id, tenant_id, mfa_secret, mfa_enabled_at,status,valid_from,valid_until,locked_until").
 			Where(do.TenantMember{TenantId: tenant, Id: memberID}).Scan(&member)
 		if pgmodel.IsNoRows(err) {
 			return nil
 		}
 		return err
 	})
+	if err == nil && !memberAvailable(member, time.Now()) {
+		return false, memberAuthError("member.account_unavailable")
+	}
 	return member.Id > 0 && memberMfaSubject(member).Enabled(), err
 }
 
@@ -154,7 +156,7 @@ func (s *sMemberAuth) VerifyMfaLogin(ctx context.Context, in model.MemberMfaVeri
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: pending.Tenant, Id: pending.MemberID}).LockUpdate().Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
-		if member.Id == 0 || member.Status != consts.StatusEnabled {
+		if !memberAvailable(member, time.Now()) {
 			return memberAuthError("member_auth.mfa_ticket_invalid")
 		}
 		version, err := systemsession.CurrentSessionVersionTx(ctx, tx, pending.Tenant, systemsession.SessionPrincipalMember, member.Id)

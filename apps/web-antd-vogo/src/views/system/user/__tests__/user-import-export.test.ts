@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   success: vi.fn(),
 }));
 
+vi.mock('#/api/request', () => ({ requestClient: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,

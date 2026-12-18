@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "Şifreleme ana anahtarı",
   "menu.seed.TenantExport": "Kiracıları dışa aktar",
   "menu.seed.TenantPackageExport": "Planları dışa aktar",
-  "menu.seed.TenantBatchStatus": "Kiracıları topluca etkinleştir veya devre dışı bırak"
+  "menu.seed.TenantBatchStatus": "Kiracıları topluca etkinleştir veya devre dışı bırak",
+  "menu.seed.TenantMemberForcePasswordChange": "Parola değişikliği iste",
+  "menu.seed.TenantMemberLock": "Hesabı kilitle",
+  "menu.seed.TenantMemberUnlock": "Hesap kilidini aç",
+  "menu.seed.TenantMemberKick": "Tüm oturumları kapat",
+  "menu.seed.UserPolicy": "Hesap ilkesini yönet",
+  "menu.seed.UserDelivery": "Doğrulama ve bildirim",
+  "menu.seed.UserDevice": "Cihaz oturumunu kapat",
+  "menu.seed.UserSecurity": "Hesap güvenliği",
+  "menu.seed.TenantMemberPolicy": "Hesap ilkesini yönet",
+  "menu.seed.TenantMemberDelivery": "Doğrulama ve bildirim",
+  "menu.seed.TenantMemberDevice": "Cihaz oturumunu kapat",
+  "menu.seed.TenantMemberSecurity": "Hesap güvenliği"
 }

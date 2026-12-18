@@ -72,5 +72,6 @@
   "user.tenant_unavailable": "目前租戶不可用",
   "user.username_exists": "使用者名稱已存在",
   "user.valid_until_before_from": "帳號失效時間不能早於生效時間",
-  "user.validity_self": "不能修改自己帳號的有效期"
+  "user.validity_self": "不能修改自己帳號的有效期",
+  "user.security_unavailable": "目前帳號狀態、權限或傳送管道不支援此操作"
 }

@@ -158,7 +158,7 @@ func (s *sConfig) RuntimeBool(ctx context.Context, key string, fallback bool) bo
 }
 
 func (s *sConfig) RuntimeBoolForTenant(ctx context.Context, tenantId, key string, fallback bool) bool {
-	return parseRuntimeBool(s.RuntimeStringForTenant(ctx, tenantId, key, strconv.FormatBool(fallback)), fallback)
+	return ParseRuntimeBool(s.RuntimeStringForTenant(ctx, tenantId, key, strconv.FormatBool(fallback)), fallback)
 }
 
 func (s *sConfig) RuntimeBoolStrict(ctx context.Context, key string, fallback bool) (bool, error) {
@@ -166,10 +166,11 @@ func (s *sConfig) RuntimeBoolStrict(ctx context.Context, key string, fallback bo
 	if err != nil {
 		return false, err
 	}
-	return parseRuntimeBool(value, fallback), nil
+	return ParseRuntimeBool(value, fallback), nil
 }
 
-func parseRuntimeBool(value string, fallback bool) bool {
+// ParseRuntimeBool 供配置读取和同一事务内合并读取配置的查询共用。
+func ParseRuntimeBool(value string, fallback bool) bool {
 	value = strings.TrimSpace(strings.ToLower(value))
 	switch value {
 	case "1", "true", "yes", "y", "on", "启用":
@@ -182,7 +183,7 @@ func parseRuntimeBool(value string, fallback bool) bool {
 }
 
 func (s *sConfig) RuntimeBoolForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallback bool) bool {
-	return parseRuntimeBool(s.RuntimeStringForTenantTx(ctx, tx, tenantId, key, strconv.FormatBool(fallback)), fallback)
+	return ParseRuntimeBool(s.RuntimeStringForTenantTx(ctx, tx, tenantId, key, strconv.FormatBool(fallback)), fallback)
 }
 
 func (s *sConfig) RuntimeInt(ctx context.Context, key string, fallback int) int {

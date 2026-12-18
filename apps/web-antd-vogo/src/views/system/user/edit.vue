@@ -26,6 +26,7 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
 import { joinList, withNote } from '#/utils/list-text';
+import { StepUpInterrupted } from '#/utils/response-error-code';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'UserEdit' });
@@ -290,6 +291,8 @@ async function handleOk() {
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');
+  } catch (error) {
+    if (!(error instanceof StepUpInterrupted)) throw error;
   } finally {
     confirmLoading.value = false;
   }

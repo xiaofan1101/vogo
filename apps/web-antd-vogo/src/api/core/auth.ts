@@ -53,6 +53,7 @@ export namespace AuthApi {
   }
 
   export interface PasswordResetParams {
+    invitation?: boolean;
     code: string;
     newPassword: string;
     tenantId: string;

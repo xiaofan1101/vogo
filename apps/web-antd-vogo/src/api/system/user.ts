@@ -1,6 +1,7 @@
 import type { AuditInfo } from '#/api/core/audit';
 
 import { requestClient } from '#/api/request';
+import { stepUpPost } from '#/api/step-up';
 
 export namespace UserApi {
   export interface Item extends AuditInfo {
@@ -130,7 +131,7 @@ export async function getUserListApi(params: UserApi.ListParams) {
 
 /** 编辑用户 */
 export async function editUserApi(data: UserApi.EditParams) {
-  return requestClient.post('/admin/user/edit', data);
+  return stepUpPost('/admin/user/edit', data);
 }
 
 /** 删除用户 */
@@ -149,7 +150,7 @@ export async function setUserPasswordChangeRequestApi(ids: string[], action: 'ca
 
 /** 为选中的用户设置同一个新密码 */
 export async function resetUserPasswordApi(ids: string[], password: string) {
-  return requestClient.post('/admin/user/reset-password', { ids, password });
+  return stepUpPost('/admin/user/reset-password', { ids, password });
 }
 
 /** 批量调整用户部门；0 表示未分配 */
@@ -193,7 +194,7 @@ export async function getCurrentUserProfileApi() {
 }
 
 export async function updateCurrentUserProfileApi(data: UserApi.ProfileUpdateParams) {
-  return requestClient.post('/admin/user/profile', data);
+  return stepUpPost('/admin/user/profile', data);
 }
 
 /** 上传头像图片：只保存图片，个人中心再用 setCurrentUserAvatarApi 设置，用户管理在保存账号时引用 */

@@ -100,6 +100,8 @@ export interface LoginResult {
 }
 
 export interface MemberProfile {
+  mustChangePassword?: boolean;
+  mfaSetupRequired?: boolean;
   id: string;
   tenantId: string;
   userId: string;
@@ -428,7 +430,7 @@ export function sendPasswordForgotCodeApi(
 }
 
 export function resetForgottenPasswordApi(
-  data: PasswordForgotTarget & { code: string; newPassword: string },
+  data: PasswordForgotTarget & { code: string; invitation?: boolean; newPassword: string },
 ) {
   return request<unknown>('/member/password/forgot/reset', {
     body: JSON.stringify(withTenantBody(data)),

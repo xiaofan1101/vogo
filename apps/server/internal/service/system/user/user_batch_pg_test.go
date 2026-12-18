@@ -106,7 +106,7 @@ func TestBatchPasswordResetPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := User().ResetPassword(ctx, ids, "BatchReset-8642!"); err != nil {
+		if err := User().ResetPassword(ctx, ids, "BatchReset-8642!", ""); err != nil {
 			return err
 		}
 		rows, err := dao.AdminUser.Ctx(ctx).TX(tx).WhereIn("id", ids).Fields("password,must_change_password").All()
@@ -118,7 +118,7 @@ func TestBatchPasswordResetPostgres(t *testing.T) {
 				return fmt.Errorf("every selected account must get the new password and change it at next sign-in, got %v", row)
 			}
 		}
-		if err := User().ResetPassword(ctx, ids, "short"); err == nil {
+		if err := User().ResetPassword(ctx, ids, "short", ""); err == nil {
 			return fmt.Errorf("the password policy must still apply")
 		}
 		return nil

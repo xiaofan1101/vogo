@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "Verschlüsselungs-Hauptschlüssel",
   "menu.seed.TenantExport": "Mandanten exportieren",
   "menu.seed.TenantPackageExport": "Tarife exportieren",
-  "menu.seed.TenantBatchStatus": "Mehrere Mandanten aktivieren oder deaktivieren"
+  "menu.seed.TenantBatchStatus": "Mehrere Mandanten aktivieren oder deaktivieren",
+  "menu.seed.TenantMemberForcePasswordChange": "Passwortwechsel verlangen",
+  "menu.seed.TenantMemberLock": "Konto sperren",
+  "menu.seed.TenantMemberUnlock": "Kontosperre aufheben",
+  "menu.seed.TenantMemberKick": "Alle abmelden",
+  "menu.seed.UserPolicy": "Kontorichtlinie verwalten",
+  "menu.seed.UserDelivery": "Verifizierung und Hinweise",
+  "menu.seed.UserDevice": "Gerät abmelden",
+  "menu.seed.UserSecurity": "Kontosicherheit",
+  "menu.seed.TenantMemberPolicy": "Kontorichtlinie verwalten",
+  "menu.seed.TenantMemberDelivery": "Verifizierung und Hinweise",
+  "menu.seed.TenantMemberDevice": "Gerät abmelden",
+  "menu.seed.TenantMemberSecurity": "Kontosicherheit"
 }

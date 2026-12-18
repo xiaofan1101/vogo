@@ -1,12 +1,12 @@
 <script lang="ts" setup>
 import type { ArticleDetail } from '../api';
 
-import { computed, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
-import { renderSafeMarkdown } from '../../../../packages/utils/src/safe-markdown';
 import { getArticleDetailApi, isNotFoundError } from '../api';
 import NotFoundView from '../components/NotFoundView.vue';
+import SafeMarkdown from '../components/SafeMarkdown.vue';
 import { copy } from '../copy';
 import { notFoundPage, usePageMeta } from '../site/page-meta';
 import { formatLocalDate } from '../time-text';
@@ -19,7 +19,6 @@ const article = ref<ArticleDetail>();
 const missing = ref(false);
 /** 网络或服务故障：提示请求失败，不当作文章不存在。 */
 const failed = ref(false);
-const html = computed(() => renderSafeMarkdown(article.value?.content || ''));
 
 usePageMeta(() => {
   if (missing.value) return notFoundPage();
@@ -54,12 +53,11 @@ watch(
   <NotFoundView v-if="missing" />
   <section v-else class="page">
     <RouterLink class="secondary-btn" to="/news">← {{ copy.backToList }}</RouterLink>
-    <article v-if="article" class="news-detail markdown-body">
+    <SafeMarkdown v-if="article" class="news-detail" :content="article.content">
       <small>{{ formatLocalDate(article.publishedAt) }}</small>
       <h1>{{ article.title }}</h1>
       <p v-if="article.summary" class="document-summary">{{ article.summary }}</p>
-      <div v-html="html"></div>
-    </article>
+    </SafeMarkdown>
     <p v-else-if="failed" class="empty-state" role="alert">{{ copy.requestFailed }}</p>
   </section>
 </template>

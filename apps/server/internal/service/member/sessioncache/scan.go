@@ -2,23 +2,20 @@ package sessioncache
 
 import (
 	"context"
+	"strings"
 
 	"github.com/gogf/gf/v2/container/gvar"
 	"github.com/gogf/gf/v2/errors/gerror"
-	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gconv"
 )
 
 type redisScanDeleteStore interface {
 	Do(ctx context.Context, command string, args ...any) (*gvar.Var, error)
-	Del(ctx context.Context, keys ...string) (int64, error)
 }
 
-func deleteByPattern(ctx context.Context, pattern string) error {
-	return deleteRedisKeysByPatternWithStore(ctx, g.Redis(), pattern)
-}
-
-func deleteRedisKeysByPatternWithStore(ctx context.Context, store redisScanDeleteStore, pattern string) error {
+func deleteSessionsWithStore(ctx context.Context, store redisScanDeleteStore, tenant string, id int64) error {
+	prefix := Key(tenant, id, "")
+	pattern := prefix + "*"
 	var cursor uint64
 	for {
 		result, err := store.Do(ctx, "SCAN", cursor, "MATCH", pattern, "COUNT", 100)
@@ -31,7 +28,11 @@ func deleteRedisKeysByPatternWithStore(ctx context.Context, store redisScanDelet
 		}
 		cursor = nextCursor
 		for _, key := range keys {
-			if _, err := store.Del(ctx, key); err != nil {
+			sid, found := strings.CutPrefix(key, prefix)
+			if !found || sid == "" {
+				continue
+			}
+			if err := removeWithStore(ctx, store, tenant, id, sid); err != nil {
 				return err
 			}
 		}

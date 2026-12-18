@@ -522,5 +522,17 @@
   "menu.seed.ServerEncryption": "Khóa chính mã hóa",
   "menu.seed.TenantExport": "Xuất khách thuê",
   "menu.seed.TenantPackageExport": "Xuất gói",
-  "menu.seed.TenantBatchStatus": "Bật hoặc tắt hàng loạt khách thuê"
+  "menu.seed.TenantBatchStatus": "Bật hoặc tắt hàng loạt khách thuê",
+  "menu.seed.TenantMemberForcePasswordChange": "Buộc đổi mật khẩu",
+  "menu.seed.TenantMemberLock": "Khóa tài khoản",
+  "menu.seed.TenantMemberUnlock": "Mở khóa tài khoản",
+  "menu.seed.TenantMemberKick": "Đăng xuất tất cả",
+  "menu.seed.UserPolicy": "Quản lý chính sách tài khoản",
+  "menu.seed.UserDelivery": "Xác minh và thông báo",
+  "menu.seed.UserDevice": "Đăng xuất thiết bị",
+  "menu.seed.UserSecurity": "Bảo mật tài khoản",
+  "menu.seed.TenantMemberPolicy": "Quản lý chính sách tài khoản",
+  "menu.seed.TenantMemberDelivery": "Xác minh và thông báo",
+  "menu.seed.TenantMemberDevice": "Đăng xuất thiết bị",
+  "menu.seed.TenantMemberSecurity": "Bảo mật tài khoản"
 }

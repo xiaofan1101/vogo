@@ -207,6 +207,10 @@
     "errors": {
       "legal_consent_required": "Leia e aceite os Termos de Uso e a Política de Privacidade primeiro.",
       "mfa_ticket_invalid": "A autenticação de dois fatores expirou (mais de 5 minutos, tentativas demais ou a conta foi alterada). Entre novamente."
-    }
+    },
+    "existing": "Já tenho código",
+    "activation": "Ativar convite",
+    "passwordGate": "O administrador exige que você altere a senha antes de continuar.",
+    "mfaGate": "Ative a autenticação de dois fatores primeiro."
   }
 }

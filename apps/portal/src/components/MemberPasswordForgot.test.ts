@@ -72,12 +72,34 @@ function captchaInput(host: HTMLElement) {
 }
 
 describe('member forgot password', () => {
+  it('activates with the received invitation without replacing it with a reset code', async () => {
+    api.reset.mockResolvedValue({});
+    const { host, onReset } = await mountForgot({ email: true, sms: true });
+    host.querySelector<HTMLInputElement>('input[value="invitation"]')!.click();
+    await flush();
+    await type(host.querySelector<HTMLInputElement>('input[autocomplete="username"]')!, 'alice');
+    const [code, password, confirm] = host.querySelectorAll<HTMLInputElement>('form input');
+    await type(code, '120800');
+    await type(password, 'New-Sample-2026');
+    await type(confirm, 'New-Sample-2026');
+    host.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await flush();
+    expect(api.send).not.toHaveBeenCalled();
+    expect(api.reset).toHaveBeenCalledWith({
+      channel: 'email',
+      username: 'alice',
+      invitation: true,
+      code: '120800',
+      newPassword: 'New-Sample-2026',
+    });
+    expect(onReset).toHaveBeenCalledOnce();
+  });
   it('sends a code to the phone, then resets with the same phone, code and new password', async () => {
     api.send.mockResolvedValue({ message: 'sent', retryAfterSeconds: 60 });
     api.reset.mockResolvedValue({});
     const { host, onReset } = await mountForgot({ email: true, sms: true });
 
-    expect(host.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+    expect(host.querySelectorAll('input[name="forgot-channel"]')).toHaveLength(2);
     await type(host.querySelector<HTMLInputElement>('input[type="tel"]')!, ' +86 13800000000 ');
     // 没填图形验证码不能发送。
     expect(host.querySelector<HTMLButtonElement>('.forgot-send')!.disabled).toBe(true);
@@ -125,7 +147,7 @@ describe('member forgot password', () => {
     api.reset.mockRejectedValue(serverError('password_reset_code_invalid'));
     const { host, onReset } = await mountForgot({ email: true, sms: false });
 
-    expect(host.querySelector('input[type="radio"]')).toBeNull();
+    expect(host.querySelector('input[name="forgot-channel"]')).toBeNull();
     expect(host.querySelector('input[type="tel"]')).toBeNull();
     await type(host.querySelector<HTMLInputElement>('input[autocomplete="username"]')!, 'alice');
     await type(captchaInput(host), 'abcde');

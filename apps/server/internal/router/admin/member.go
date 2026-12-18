@@ -26,6 +26,8 @@ func memberRoutes(group *ghttp.RouterGroup) {
 		group.Bind(member.Member.UploadAvatar)
 		group.Bind(member.Member.Delete)
 		group.Bind(member.Member.SetStatus)
+		group.Bind(member.Member.Security)
+		group.Bind(member.Member.ManageSecurity)
 		group.Bind(member.Member.ResetPassword)
 		group.Bind(member.Member.ResetMfa)
 		group.Bind(member.Member.ImportCSV)

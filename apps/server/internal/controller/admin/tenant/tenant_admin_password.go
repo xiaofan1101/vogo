@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/tenant"
+	"vogo/internal/service/system/protection"
 	tenantservice "vogo/internal/service/tenant"
 )
 
@@ -23,6 +24,10 @@ func (c *cTenant) Admins(ctx context.Context, req *v1.TenantAdminListReq) (res *
 
 // ResetAdminPassword 为租户管理员生成只显示一次的临时密码。
 func (c *cTenant) ResetAdminPassword(ctx context.Context, req *v1.TenantAdminPasswordResetReq) (res *v1.TenantAdminPasswordResetRes, err error) {
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	if verifyErr != nil {
+		return nil, verifyErr
+	}
 	output, err := tenantservice.Tenant().ResetAdminPassword(ctx, req.TenantId, req.UserId, req.ClearIpAllowlist)
 	if err != nil {
 		return nil, err

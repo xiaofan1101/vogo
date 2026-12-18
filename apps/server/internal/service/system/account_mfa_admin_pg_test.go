@@ -59,19 +59,19 @@ func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
 		if err := setFixtureUserPassword(ctx, tx, f.User, password); err != nil {
 			return err
 		}
-		if systemcredential.AdminMfaRequiredTx(ctx, tx, tenant) || systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, nil) {
+		if systemcredential.AdminMfaRequiredTx(ctx, tx, tenant) || systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, nil, false) {
 			return errors.New("MFA must not be required by default")
 		}
 		if err := requireAdminMfaTx(ctx, tx, tenant); err != nil {
 			return err
 		}
-		if !systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, nil) {
+		if !systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, nil, false) {
 			return errors.New("an unbound local account must be asked to bind MFA")
 		}
-		if systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 42, nil) {
+		if systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 42, nil, false) {
 			return errors.New("enterprise identity accounts must not be asked to bind MFA")
 		}
-		if systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, gtime.Now()) {
+		if systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, gtime.Now(), false) {
 			return errors.New("an account with MFA enabled must not be asked again")
 		}
 		out, err := systemauth.Auth().Login(fixtureClientIP(ctx), model.LoginInput{TenantID: tenant, Username: f.Username, Password: password})

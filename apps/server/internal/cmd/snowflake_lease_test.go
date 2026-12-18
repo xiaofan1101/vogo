@@ -40,21 +40,21 @@ func TestAcquiringANodeNumberClearsThePreviousProcessReportPostgres(t *testing.T
 		t.Fatal("a node number still renewed by another process must not be taken")
 	}
 
-	if _, err := g.DB().Exec(ctx, "UPDATE public.server_node SET lease_until = NOW() - interval '1 second' WHERE node_id=$1", nodeID); err != nil {
+	if _, err := g.DB().Exec(ctx, "UPDATE public.server_node SET master_key_probe='{}',master_key_probed_at=NOW(), lease_until = NOW() - interval '1 second' WHERE node_id=$1", nodeID); err != nil {
 		t.Fatal(err)
 	}
 	if acquire("new-process") != 1 {
 		t.Fatal("an expired node number must be taken over")
 	}
 
-	row, err := g.DB().GetOne(ctx, "SELECT instance_id, master_keys::text AS master_keys, master_key_sync_public_key, version FROM public.server_node WHERE node_id=$1", nodeID)
+	row, err := g.DB().GetOne(ctx, "SELECT instance_id, master_keys::text AS master_keys, master_key_sync_public_key, master_key_probe, master_key_probed_at, version FROM public.server_node WHERE node_id=$1", nodeID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if row["instance_id"].String() != "new-process" || row["version"].String() != "v1" {
 		t.Fatalf("the new process must own the row with its own version, got %v", row.Map())
 	}
-	if row["master_keys"].String() != "[]" || row["master_key_sync_public_key"].String() != "" {
+	if row["master_keys"].String() != "[]" || row["master_key_sync_public_key"].String() != "" || !row["master_key_probe"].IsNil() || !row["master_key_probed_at"].IsNil() {
 		t.Fatalf("the previous process report must be cleared, got %v", row.Map())
 	}
 }

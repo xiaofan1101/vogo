@@ -48,6 +48,33 @@
     "unregistered": "未登記"
   },
   "encryption": {
+    "probe": {
+      "title": "主金鑰探測",
+      "node": "線上節點",
+      "time": "最近探測時間",
+      "result": "探測結果",
+      "ok": "正常",
+      "expired": "結果已過期",
+      "pending": "尚未回報",
+      "unconfigured": "未設定",
+      "failed": "{check}失敗（{reason}）",
+      "checks": {
+        "config": "讀取設定",
+        "wrap": "封裝",
+        "unwrap": "解封",
+        "signing": "驗證簽章金鑰"
+      },
+      "reasons": {
+        "config_unreadable": "無法讀取設定",
+        "key_file_missing": "找不到可讀的金鑰檔案",
+        "fingerprint_mismatch": "金鑰指紋不符",
+        "kms_denied": "雲端金鑰服務拒絕存取",
+        "kms_timeout": "探測逾時",
+        "kms_error": "雲端金鑰服務異常",
+        "signing_unreadable": "無法解開簽章金鑰",
+        "signing_mismatch": "簽章金鑰與記憶體中的不一致"
+      }
+    },
     "title": "加密主金鑰",
     "description": "平台用來加密資料庫中各種金鑰和敏感資訊的主金鑰。主金鑰只用來加密資料金鑰，業務資料則由定期更換的資料金鑰加密。",
     "save": "儲存設定",

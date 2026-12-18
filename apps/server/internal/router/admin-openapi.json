@@ -15185,6 +15185,30 @@
         },
         "type": "object"
       },
+      "admin.servercenter.EncryptionNodeProbe": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "nodeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "probeCheck": {
+            "type": "string"
+          },
+          "probeReason": {
+            "type": "string"
+          },
+          "probeStatus": {
+            "type": "string"
+          },
+          "probedAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.servercenter.EncryptionRewrapItem": {
         "properties": {
           "done": {
@@ -15376,6 +15400,12 @@
           "maxUses": {
             "format": "int64",
             "type": "integer"
+          },
+          "nodeProbes": {
+            "items": {
+              "$ref": "#/components/schemas/admin.servercenter.EncryptionNodeProbe"
+            },
+            "type": "array"
           },
           "onlineNodes": {
             "format": "int32",

@@ -39,6 +39,8 @@ type ServerNodeColumns struct {
 	LastRenewAt            string //
 	CreatedAt              string //
 	UpdatedAt              string //
+	MasterKeyProbe         string // 本节点最近一次主密钥探测的状态、失败项、原因编码和主密钥标识，不含密钥内容
+	MasterKeyProbedAt      string // 本节点最近一次主密钥探测完成时间，未上报时为空
 }
 
 // serverNodeColumns holds the columns for the table server_node.
@@ -61,6 +63,8 @@ var serverNodeColumns = ServerNodeColumns{
 	LastRenewAt:            "last_renew_at",
 	CreatedAt:              "created_at",
 	UpdatedAt:              "updated_at",
+	MasterKeyProbe:         "master_key_probe",
+	MasterKeyProbedAt:      "master_key_probed_at",
 }
 
 // NewServerNodeDao creates and returns a new DAO object for table data access.

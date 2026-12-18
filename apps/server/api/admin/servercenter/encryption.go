@@ -54,6 +54,16 @@ type EncryptionStatusReq struct {
 	g.Meta `path:"/encryption/status" method:"get" tags:"Server中心" summary:"获取加密主密钥状态"`
 }
 
+// EncryptionNodeProbe 是在线节点最近一次主密钥探测。缺少报告时 probedAt 为空。
+type EncryptionNodeProbe struct {
+	NodeId      int64  `json:"nodeId"`
+	Name        string `json:"name"`
+	ProbedAt    string `json:"probedAt"`
+	ProbeStatus string `json:"probeStatus"`
+	ProbeCheck  string `json:"probeCheck"`
+	ProbeReason string `json:"probeReason"`
+}
+
 // EncryptionStatusRes 加密主密钥状态响应
 type EncryptionStatusRes struct {
 	Configured bool `json:"configured"`
@@ -68,6 +78,7 @@ type EncryptionStatusRes struct {
 	CacheMaxAgeSeconds  int64                     `json:"cacheMaxAgeSeconds"`
 	CacheMaxEntries     int                       `json:"cacheMaxEntries"`
 	// OnlineNodes 是在线 Server 节点数；MasterKeys 是当前、历史、后台生成过的和节点上有但没登记的本地主密钥的持有情况。
+	NodeProbes  []EncryptionNodeProbe           `json:"nodeProbes"`
 	OnlineNodes int                             `json:"onlineNodes"`
 	MasterKeys  []EncryptionLocalKeyHoldingItem `json:"masterKeys"`
 	// LocalKeys 是处理本次请求的节点持有的本地主密钥。

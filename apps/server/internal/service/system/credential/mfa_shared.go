@@ -38,6 +38,11 @@ func MemberMfaTenant(tenantId string) string {
 	return "member:" + tenantId
 }
 
+// HasMfaData 在绑定待确认或只剩恢复码时也为真。
+func (s MfaSubject) HasMfaData() bool {
+	return s.MfaSecret != "" || s.MfaEnabledAt != nil || len(s.RecoveryHashes()) != 0
+}
+
 // Enabled 表示已开启二次验证：有密钥且确认过。
 func (s MfaSubject) Enabled() bool {
 	return s.MfaEnabledAt != nil && s.MfaSecret != ""

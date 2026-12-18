@@ -41,6 +41,18 @@ func decryptKMSKey(ctx context.Context, config Config, ciphertext []byte) ([]byt
 	return plaintext, nil
 }
 
+// DecryptPlatform 只接受平台受信配置，使用运行身份，租户提交的密文仍走 Decrypt 的显式凭据校验。
+func DecryptPlatform(ctx context.Context, config Config, ciphertext []byte) ([]byte, error) {
+	if err := ValidatePlatformConfig(config); err != nil {
+		return nil, err
+	}
+	if len(ciphertext) == 0 {
+		return nil, fmt.Errorf("KMS ciphertext is required")
+	}
+	return decryptKMSKey(ctx, config, ciphertext)
+}
+
+// Decrypt 只接受租户自行提供的凭据，禁止使用平台运行身份。
 func Decrypt(ctx context.Context, config Config, ciphertext []byte) ([]byte, error) {
 	if err := ValidateTenantConfig(config); err != nil {
 		return nil, err
@@ -102,7 +114,7 @@ var kmsEncryptors = map[string]kmsEncryptor{
 	"huawei":  encryptHuawei,
 }
 
-// Encrypt 用 KMS 密钥加密一小段数据（如数据密钥），返回的密文交给 Decrypt 能原样解出。
+// Encrypt 用 KMS 密钥加密一小段数据（如数据密钥），平台和租户分别用 DecryptPlatform 和 Decrypt 解封。
 // 阿里云、腾讯云、华为云的接口收发文本：密文按 base64 解码后返回，Decrypt 时再编码回去；
 // 华为云要求明文本身是文本，调用方应传 base64 等文本。
 func Encrypt(ctx context.Context, config Config, plaintext []byte) ([]byte, error) {

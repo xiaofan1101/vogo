@@ -25,8 +25,12 @@ func (c *cEncryption) Status(ctx context.Context, _ *v1.EncryptionStatusReq) (*v
 		CacheInitialSeconds: settings.CacheInitialSeconds, CacheExtendSeconds: settings.CacheExtendSeconds,
 		CacheMaxAgeSeconds: settings.CacheMaxAgeSeconds, CacheMaxEntries: settings.CacheMaxEntries,
 		History:     make([]v1.EncryptionMasterKeyItem, 0, len(settings.History)),
+		NodeProbes:  make([]v1.EncryptionNodeProbe, 0, len(status.NodeProbes)),
 		OnlineNodes: status.OnlineNodes, MasterKeys: make([]v1.EncryptionLocalKeyHoldingItem, 0, len(status.MasterKeys)),
 		LocalKeys: make([]v1.EncryptionLocalKeyItem, 0, len(status.LocalKeys)), LocalKeyDir: status.LocalKeyDir,
+	}
+	for _, p := range status.NodeProbes {
+		res.NodeProbes = append(res.NodeProbes, v1.EncryptionNodeProbe{NodeId: p.NodeID, Name: p.Name, ProbedAt: formatTime(p.At), ProbeStatus: p.Status, ProbeCheck: p.Check, ProbeReason: p.Reason})
 	}
 	for _, key := range status.MasterKeys {
 		res.MasterKeys = append(res.MasterKeys, v1.EncryptionLocalKeyHoldingItem{Fingerprint: key.Fingerprint, GeneratedAt: key.GeneratedAt,

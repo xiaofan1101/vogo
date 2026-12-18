@@ -31,6 +31,7 @@
 
 ## 系统功能（system/）
 
+- [加密主密钥探测与故障恢复](system/encryption-master-key.md) 介绍备份、告警、只读诊断、故障处置和恢复验收。
 - [业务列表筛选](system/list-filters.md)：各列表「更多筛选」的条件、查询语义和时间范围快捷项
 - [开放 API 管理](system/api-management.md)：对外接口的注册、分组和调用 Token
 - [配置中心](system/config-center.md)：应用、环境、发布和客户端读取配置

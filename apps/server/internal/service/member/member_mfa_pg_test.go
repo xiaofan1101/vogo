@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/accountmfa"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/envelope"
 	"vogo/internal/library/token"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -116,7 +117,8 @@ func portalSessionFromToken(t *testing.T, ctx context.Context, accessToken strin
 
 // 短信、第三方、扫码登录确认身份后同样经过二次验证；商家重置会员二次验证后不再要求。
 func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+	available := envelope.UseProbeKeyForTest(t)
+	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
 		username := fmt.Sprintf("mfa_sms_%d", snowflake.GenID())
 		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Mfa-Sms-2!", Status: consts.StatusEnabled}); err != nil {
@@ -143,7 +145,15 @@ func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
 		if pending.Status != "mfa_required" || pending.MfaTicket == "" || pending.AccessToken != "" {
 			return fmt.Errorf("an SMS login must stop at the second factor, got %+v", pending)
 		}
-		if err := Member().ResetMfa(ctx, member.Id); err != nil {
+		available(false)
+		if err := Member().ResetMfa(ctx, member.Id, f.OperatorCode); err == nil {
+			return fmt.Errorf("unavailable master key allowed member MFA reset")
+		}
+		if pending, err := begin(); err != nil || pending.Status != "mfa_required" {
+			return fmt.Errorf("failed reset lost factor: %v", err)
+		}
+		available(true)
+		if err := Member().ResetMfa(ctx, member.Id, f.OperatorCode); err != nil {
 			return err
 		}
 		direct, err := begin()

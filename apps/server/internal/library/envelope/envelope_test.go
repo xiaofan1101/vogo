@@ -320,7 +320,7 @@ func TestKMSMasterKeyWrapsTheDataKeyAsText(t *testing.T) {
 	kmsDecrypt = func(_ context.Context, config kms.Config, ciphertext []byte) ([]byte, error) {
 		return bytes.TrimPrefix(ciphertext, []byte("kms:")), nil
 	}
-	t.Cleanup(func() { kmsEncrypt, kmsDecrypt = kms.Encrypt, kms.Decrypt })
+	t.Cleanup(func() { kmsEncrypt, kmsDecrypt = kms.Encrypt, kms.DecryptPlatform })
 	settings := DefaultSettings()
 	arn := "arn:aws:kms:us-east-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
 	settings.Current = &MasterKeyConfig{Mode: ModeKMS, Provider: "aws", KeyID: arn}
@@ -339,6 +339,12 @@ func TestKMSMasterKeyWrapsTheDataKeyAsText(t *testing.T) {
 		t.Fatalf("envelope key = %+v", key)
 	}
 	store.reset()
+	if _, err := unwrapDataKey(ctx, DefaultSettings(), envelope); !errors.Is(err, ErrDataKeyUnavailable) {
+		t.Fatal("unregistered key used the platform role")
+	}
+	if _, err := unwrapDataKey(ctx, Settings{History: []MasterKeyConfig{*settings.Current}}, envelope); err != nil {
+		t.Fatalf("registered history key rejected: %v", err)
+	}
 	if plain, err := Decrypt(ctx, value, binding); err != nil || string(plain) != "secret" {
 		t.Fatalf("decrypt through KMS = %q, %v", plain, err)
 	}

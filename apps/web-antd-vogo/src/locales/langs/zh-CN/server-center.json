@@ -48,6 +48,33 @@
     "unregistered": "未登记"
   },
   "encryption": {
+    "probe": {
+      "title": "主密钥探测",
+      "node": "在线节点",
+      "time": "最近探测时间",
+      "result": "探测结果",
+      "ok": "正常",
+      "expired": "结果过期",
+      "pending": "还没上报",
+      "unconfigured": "未配置",
+      "failed": "{check}失败（{reason}）",
+      "checks": {
+        "config": "读取配置",
+        "wrap": "封装",
+        "unwrap": "解封",
+        "signing": "验证签名密钥"
+      },
+      "reasons": {
+        "config_unreadable": "无法读取配置",
+        "key_file_missing": "未找到可读的密钥文件",
+        "fingerprint_mismatch": "密钥指纹不匹配",
+        "kms_denied": "云密钥服务拒绝访问",
+        "kms_timeout": "探测超时",
+        "kms_error": "云密钥服务异常",
+        "signing_unreadable": "无法解开签名密钥",
+        "signing_mismatch": "签名密钥与内存中的不一致"
+      }
+    },
     "title": "加密主密钥",
     "description": "平台用来加密数据库里各种密钥和敏感信息的主密钥。主密钥只用来加密数据密钥，业务数据由定期更换的数据密钥加密。",
     "save": "保存配置",

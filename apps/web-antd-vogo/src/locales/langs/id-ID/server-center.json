@@ -48,6 +48,33 @@
     "unregistered": "Belum terdaftar"
   },
   "encryption": {
+    "probe": {
+      "title": "Pemeriksaan kunci utama",
+      "node": "Node online",
+      "time": "Terakhir diperiksa",
+      "result": "Hasil",
+      "ok": "Normal",
+      "expired": "Hasil kedaluwarsa",
+      "pending": "Belum ada laporan",
+      "unconfigured": "Belum dikonfigurasi",
+      "failed": "{check} gagal ({reason})",
+      "checks": {
+        "config": "Pembacaan konfigurasi",
+        "wrap": "Pembungkusan kunci",
+        "unwrap": "Pembukaan kunci",
+        "signing": "Verifikasi kunci tanda tangan"
+      },
+      "reasons": {
+        "config_unreadable": "Konfigurasi tidak dapat dibaca",
+        "key_file_missing": "Tidak ada berkas kunci yang dapat dibaca",
+        "fingerprint_mismatch": "Sidik jari kunci tidak cocok",
+        "kms_denied": "Akses KMS ditolak",
+        "kms_timeout": "Waktu pemeriksaan habis",
+        "kms_error": "Kesalahan KMS",
+        "signing_unreadable": "Kunci tanda tangan tidak dapat didekripsi",
+        "signing_mismatch": "Kunci tanda tangan berbeda dari yang tersimpan di memori"
+      }
+    },
     "title": "Kunci master enkripsi",
     "description": "Kunci master yang digunakan platform untuk mengenkripsi berbagai kunci dan informasi sensitif di basis data. Kunci master hanya digunakan untuk mengenkripsi kunci data, sedangkan data bisnis dienkripsi oleh kunci data yang diganti secara berkala.",
     "save": "Simpan konfigurasi",

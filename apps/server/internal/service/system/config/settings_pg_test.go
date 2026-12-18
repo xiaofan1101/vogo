@@ -48,7 +48,12 @@ func TestMfaRequirementSettingsPostgres(t *testing.T) {
 		t.Fatal("rejected settings left a partial write or a change record")
 	}
 
-	envelope.SetLoader(nil)
+	available := envelope.UseProbeKeyForTest(t)
+	available(false)
+	if err := cfg.SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{AdminMfaRequiredKey: "true"}}); err == nil || cfg.RuntimeBoolForTenant(ctx, tenant, AdminMfaRequiredKey, false) {
+		t.Fatal("a warm cache hid a missing master key")
+	}
+	available(true)
 	if err := cfg.SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{AdminMfaRequiredKey: "true", MemberMfaRequiredKey: "true"}}); err != nil {
 		t.Fatal(err)
 	}

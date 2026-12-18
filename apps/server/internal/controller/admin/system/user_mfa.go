@@ -6,7 +6,6 @@ import (
 	v1 "vogo/api/admin/system"
 	"vogo/internal/model"
 	"vogo/internal/service/accountsecurity"
-	"vogo/internal/service/system/protection"
 	systemuser "vogo/internal/service/system/user"
 )
 
@@ -56,11 +55,7 @@ func (c *cUser) MfaRecoveryCodes(ctx context.Context, req *v1.UserMfaRecoveryCod
 
 // MfaReset 管理员重置其他账号的二次验证。
 func (c *cUser) MfaReset(ctx context.Context, req *v1.UserMfaResetReq) (*v1.UserMfaResetRes, error) {
-	if err := protection.VerifyOperatorCode(ctx, req.OperatorCode); err != nil {
-		return nil, err
-	}
-
-	if err := systemuser.User().ResetMfa(ctx, req.Id); err != nil {
+	if err := systemuser.User().ResetMfa(ctx, req.Id, req.OperatorCode); err != nil {
 		return nil, err
 	}
 	accountsecurity.RecordCompleted(ctx, false, "reset-mfa", req.Id)

@@ -48,6 +48,33 @@
     "unregistered": "未登録"
   },
   "encryption": {
+    "probe": {
+      "title": "マスターキーの確認",
+      "node": "オンラインノード",
+      "time": "最終確認日時",
+      "result": "確認結果",
+      "ok": "正常",
+      "expired": "結果の期限切れ",
+      "pending": "未報告",
+      "unconfigured": "未設定",
+      "failed": "{check}に失敗（{reason}）",
+      "checks": {
+        "config": "設定の読み込み",
+        "wrap": "キーのラップ",
+        "unwrap": "キーのアンラップ",
+        "signing": "署名キーの検証"
+      },
+      "reasons": {
+        "config_unreadable": "設定を読み込めません",
+        "key_file_missing": "読み取り可能なキーファイルがありません",
+        "fingerprint_mismatch": "キーの指紋が一致しません",
+        "kms_denied": "KMS へのアクセスが拒否されました",
+        "kms_timeout": "タイムアウト",
+        "kms_error": "KMS エラー",
+        "signing_unreadable": "署名キーを復号できません",
+        "signing_mismatch": "署名キーがキャッシュと一致しません"
+      }
+    },
     "title": "暗号化マスターキー",
     "description": "プラットフォームがデータベース内の各種キーや機密情報を暗号化するためのマスターキーです。マスターキーはデータキーの暗号化にのみ使用され、業務データは定期的に更新されるデータキーで暗号化されます。",
     "save": "設定を保存",

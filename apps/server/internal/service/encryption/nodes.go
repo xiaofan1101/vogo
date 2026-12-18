@@ -52,6 +52,7 @@ func nodeName() string {
 
 func startHeartbeat(ctx context.Context) {
 	heartbeatOnce.Do(func() {
+		go runProbes(ctx)
 		go func() {
 			ticker := time.NewTicker(reportInterval)
 			defer ticker.Stop()
@@ -61,6 +62,7 @@ func startHeartbeat(ctx context.Context) {
 				case <-ctx.Done():
 					return
 				case <-ticker.C:
+					refreshReadinessPeers(ctx)
 				}
 			}
 		}()

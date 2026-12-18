@@ -17,6 +17,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/tenancy"
@@ -73,7 +74,7 @@ func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, e := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false); gerror.Code(e).Code() != consts.CodeStepUpRequired {
+		if _, e := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false, ""); gerror.Code(e).Code() != consts.CodeStepUpRequired {
 			return fmt.Errorf("expected step-up, got %v", e)
 		}
 		ctx, err = confirmedPlatformActor(ctx, tx, f.OperatorCode)
@@ -87,7 +88,7 @@ func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 		if candidates.FallbackAll || len(candidates.Items) != 1 || candidates.Items[0].UserID != users[0] || !candidates.Items[0].IsTenantAdmin {
 			return fmt.Errorf("candidates must be exactly the tenant admin: %+v", candidates)
 		}
-		if _, err := Tenant().ResetAdminPassword(ctx, tenantID, users[1], false); err == nil || !strings.Contains(err.Error(), "只能重置该租户管理员的密码") {
+		if _, err := Tenant().ResetAdminPassword(ctx, tenantID, users[1], false, ""); err == nil || !strings.Contains(err.Error(), "只能重置该租户管理员的密码") {
 			return fmt.Errorf("an ordinary user must not be reset while the tenant has an admin, got %v", err)
 		}
 		const versionBefore = 1
@@ -97,7 +98,7 @@ func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 		}); err != nil {
 			return err
 		}
-		out, err := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false)
+		out, err := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false, "")
 		if err != nil {
 			return err
 		}
@@ -116,12 +117,13 @@ func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 // 账号开启了二次验证时，平台重置密码一并清除密钥、恢复码和防重放记录，返回值说明已清除，站内信只发一条并提到二次验证。
 // 没有二次验证的账号返回 MfaCleared=false。
 func TestPlatformResetTenantAdminPasswordClearsMfaPostgres(t *testing.T) {
+	available := envelope.UseProbeKeyForTest(t)
 	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenantID, users, err := resetTargetTenant(ctx, tx, true)
 		if err != nil {
 			return err
 		}
-		ctx, err = confirmedPlatformActor(ctx, tx, f.OperatorCode)
+		ctx, err = confirmedPlatformActor(ctx, tx, "")
 		if err != nil {
 			return err
 		}
@@ -137,7 +139,28 @@ func TestPlatformResetTenantAdminPasswordClearsMfaPostgres(t *testing.T) {
 		}); err != nil {
 			return err
 		}
-		out, err := Tenant().ResetAdminPassword(ctx, tenantID, admin, true)
+		available(false)
+		if _, err := Tenant().ResetAdminPassword(ctx, tenantID, admin, true, f.OperatorCode); err == nil {
+			return errors.New("master key failure must block password reset")
+		}
+		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+			row, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantID, Id: admin}).Fields("password,mfa_secret").One()
+			if err != nil {
+				return err
+			}
+			if row["password"].String() != "unusable-test-hash" || row["mfa_secret"].String() != "sealed-test-secret" {
+				return errors.New("failed reset changed tenant credentials")
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		available(true)
+		ctx, err = confirmedPlatformActor(ctx, tx, f.OperatorCode)
+		if err != nil {
+			return err
+		}
+		out, err := Tenant().ResetAdminPassword(ctx, tenantID, admin, true, "")
 		if err != nil {
 			return err
 		}
@@ -177,7 +200,8 @@ func TestPlatformResetTenantAdminPasswordClearsMfaPostgres(t *testing.T) {
 		}); err != nil {
 			return err
 		}
-		again, err := Tenant().ResetAdminPassword(ctx, tenantID, admin, true)
+		available(false)
+		again, err := Tenant().ResetAdminPassword(ctx, tenantID, admin, true, "")
 		if err != nil {
 			return err
 		}
@@ -223,7 +247,7 @@ func TestPlatformResetFallsBackToEnabledUsersPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, e := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false); gerror.Code(e).Code() != consts.CodeStepUpRequired {
+		if _, e := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false, ""); gerror.Code(e).Code() != consts.CodeStepUpRequired {
 			return fmt.Errorf("expected step-up, got %v", e)
 		}
 		ctx, err = confirmedPlatformActor(ctx, tx, f.OperatorCode)
@@ -237,7 +261,7 @@ func TestPlatformResetFallsBackToEnabledUsersPostgres(t *testing.T) {
 		if !candidates.FallbackAll || len(candidates.Items) != 2 || candidates.Items[0].IsTenantAdmin {
 			return fmt.Errorf("candidates must fall back to every enabled user: %+v", candidates)
 		}
-		_, err = Tenant().ResetAdminPassword(ctx, tenantID, users[1], false)
+		_, err = Tenant().ResetAdminPassword(ctx, tenantID, users[1], false, "")
 		return err
 	})
 }
@@ -250,19 +274,19 @@ func TestPlatformResetTenantAdminPasswordRequiresPlatformPermissionPostgres(t *t
 			return err
 		}
 		tenantActor := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID, UserID: users[0]})
-		if _, err := Tenant().ResetAdminPassword(tenantActor, tenantID, users[0], false); err == nil || !strings.Contains(err.Error(), "只有平台管理员") {
+		if _, err := Tenant().ResetAdminPassword(tenantActor, tenantID, users[0], false, ""); err == nil || !strings.Contains(err.Error(), "只有平台管理员") {
 			return fmt.Errorf("a tenant user must be rejected, got %v", err)
 		}
 		if _, err := Tenant().AdminCandidates(tenantActor, tenantID); err == nil || !strings.Contains(err.Error(), "只有平台管理员") {
 			return fmt.Errorf("a tenant user must not list admins, got %v", err)
 		}
-		if _, err := Tenant().ResetAdminPassword(ctx, consts.DefaultTenantId, 1, false); err == nil || !strings.Contains(err.Error(), "平台租户不能") {
+		if _, err := Tenant().ResetAdminPassword(ctx, consts.DefaultTenantId, 1, false, ""); err == nil || !strings.Contains(err.Error(), "平台租户不能") {
 			return fmt.Errorf("the platform tenant itself must be rejected, got %v", err)
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"tenant:list"}); err != nil {
 			return err
 		}
-		if _, err := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false); err == nil || !strings.Contains(err.Error(), "没有重置租户管理员密码的权限") {
+		if _, err := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false, ""); err == nil || !strings.Contains(err.Error(), "没有重置租户管理员密码的权限") {
 			return fmt.Errorf("a platform user without the permission code must be rejected, got %v", err)
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{TenantAdminPasswordResetCode}); err != nil {
@@ -272,7 +296,7 @@ func TestPlatformResetTenantAdminPasswordRequiresPlatformPermissionPostgres(t *t
 		if err != nil {
 			return err
 		}
-		_, err = Tenant().ResetAdminPassword(ctx, tenantID, users[0], false)
+		_, err = Tenant().ResetAdminPassword(ctx, tenantID, users[0], false, "")
 		return err
 	})
 }

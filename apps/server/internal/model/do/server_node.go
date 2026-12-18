@@ -31,4 +31,6 @@ type ServerNode struct {
 	LastRenewAt            *gtime.Time //
 	CreatedAt              *gtime.Time //
 	UpdatedAt              *gtime.Time //
+	MasterKeyProbe         *gjson.Json // 本节点最近一次主密钥探测的状态、失败项、原因编码和主密钥标识，不含密钥内容
+	MasterKeyProbedAt      *gtime.Time // 本节点最近一次主密钥探测完成时间，未上报时为空
 }

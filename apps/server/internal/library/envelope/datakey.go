@@ -45,7 +45,7 @@ var store = newKeyStore()
 // kmsEncrypt、kmsDecrypt 调用云 KMS；测试里替换成本地实现。
 var (
 	kmsEncrypt = kms.Encrypt
-	kmsDecrypt = kms.Decrypt
+	kmsDecrypt = kms.DecryptPlatform
 )
 
 func newKeyStore() *keyStore {
@@ -231,7 +231,11 @@ func unwrapOne(ctx context.Context, entry wrappedKey, id []byte, known []MasterK
 	if _, ok := providerNames[entry.Provider]; !ok {
 		return nil, fmt.Errorf("unsupported master key provider %d", uint64(entry.Provider))
 	}
-	text, err := kmsDecrypt(ctx, kmsConfigFromEnvelope(entry, known), entry.Wrapped)
+	config, ok := kmsConfigFromEnvelope(entry, known)
+	if !ok {
+		return nil, ErrDataKeyUnavailable
+	}
+	text, err := kmsDecrypt(ctx, config, entry.Wrapped)
 	if err != nil {
 		return nil, err
 	}

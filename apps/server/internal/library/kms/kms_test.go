@@ -269,3 +269,25 @@ func TestHuaweiUnknownRegionIsAnErrorNotAPanic(t *testing.T) {
 		t.Fatal("an unknown Huawei region must be reported as an error")
 	}
 }
+
+func TestPlatformDecryptUsesRoleWithoutOpeningTenantAccess(t *testing.T) {
+	original := kmsDecryptors["aws"]
+	t.Cleanup(func() { kmsDecryptors["aws"] = original })
+	count := 0
+	kmsDecryptors["aws"] = func(context.Context, Config, []byte) ([]byte, error) { count++; return []byte("plain"), nil }
+	config := Config{Provider: "aws", Region: "us-east-1", KeyID: "test", Endpoint: "https://kms.example.org"}
+	if _, err := DecryptPlatform(t.Context(), config, []byte("wrapped")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Decrypt(t.Context(), config, []byte("wrapped")); err == nil {
+		t.Fatal("tenant must not use platform identity")
+	}
+	config.Endpoint = ""
+	if _, err := Decrypt(t.Context(), config, []byte("wrapped")); err == nil {
+		t.Fatal("tenant must not use role with default endpoint")
+	}
+	config.AuthMethod = "static"
+	if _, err := DecryptPlatform(t.Context(), config, []byte("wrapped")); err == nil || count != 1 {
+		t.Fatal("explicit credentials must not reach platform client")
+	}
+}

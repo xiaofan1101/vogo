@@ -11,6 +11,7 @@ import { setEncryptionConfigured } from '#/layouts/encryption-notice';
 import CurrentKey from './components/current-key.vue';
 import HistoryTable from './components/history-table.vue';
 import LocalKeysTable from './components/local-keys-table.vue';
+import ProbeTable from './components/probe-table.vue';
 import RewrapPanel from './components/rewrap-panel.vue';
 import SettingsForm from './components/settings-form.vue';
 import { ENCRYPTION_MANAGE_CODE, REWRAP_POLL_MS, t } from './options';
@@ -132,6 +133,11 @@ onBeforeUnmount(() => {
         <section>
           <h3 class="mb-3 mt-0 text-base font-semibold">{{ t('currentTitle') }}</h3>
           <CurrentKey :status="status" />
+        </section>
+
+        <section class="mt-6">
+          <h3 class="mb-3 mt-0 text-base font-semibold">{{ t('probe.title') }}</h3>
+          <ProbeTable :rows="status.nodeProbes" />
         </section>
 
         <section class="mt-6">

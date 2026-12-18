@@ -48,6 +48,33 @@
     "unregistered": "Nicht registriert"
   },
   "encryption": {
+    "probe": {
+      "title": "Prüfung des Hauptschlüssels",
+      "node": "Aktiver Knoten",
+      "time": "Letzte Prüfung",
+      "result": "Ergebnis",
+      "ok": "In Ordnung",
+      "expired": "Ergebnis abgelaufen",
+      "pending": "Noch keine Meldung",
+      "unconfigured": "Nicht konfiguriert",
+      "failed": "{check} fehlgeschlagen ({reason})",
+      "checks": {
+        "config": "Konfiguration lesen",
+        "wrap": "Schlüssel verpacken",
+        "unwrap": "Schlüssel entpacken",
+        "signing": "Signaturschlüssel prüfen"
+      },
+      "reasons": {
+        "config_unreadable": "Konfiguration nicht lesbar",
+        "key_file_missing": "Keine lesbare Schlüsseldatei",
+        "fingerprint_mismatch": "Fingerabdruck stimmt nicht überein",
+        "kms_denied": "KMS-Zugriff verweigert",
+        "kms_timeout": "Zeitüberschreitung",
+        "kms_error": "KMS-Fehler",
+        "signing_unreadable": "Signaturschlüssel nicht entschlüsselbar",
+        "signing_mismatch": "Signaturschlüssel weicht vom Cache ab"
+      }
+    },
     "title": "Verschlüsselungs-Hauptschlüssel",
     "description": "Der Hauptschlüssel, mit dem die Plattform Schlüssel und vertrauliche Informationen in der Datenbank verschlüsselt. Der Hauptschlüssel verschlüsselt nur Datenschlüssel; Geschäftsdaten werden mit regelmäßig gewechselten Datenschlüsseln verschlüsselt.",
     "save": "Konfiguration speichern",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
@@ -31,27 +32,17 @@ func requireAllNodesHold(ctx context.Context, fingerprint string) error {
 	return nil
 }
 
-// errMasterKeyMissingHere 表示本节点缺当前主密钥，而别的在线节点持有它。
-var errMasterKeyMissingHere = errors.New("this Server node does not hold the current local master key that other online nodes hold")
+var errMasterKeyMissingHere = errors.New("master key probe failed here but another online node is healthy")
 
-// MasterKeyReadiness 是就绪检查的一项：本地主密钥模式下，本节点缺当前主密钥、而至少一个别的在线节点持有它时返回错误，
-// 负载均衡不再把请求发给本节点。全部在线节点都缺时不拦：拦了后台也进不去，没法恢复。读不到配置或节点表时也不拦，
-// 由数据库检查报告。
-func MasterKeyReadiness(ctx context.Context) error {
-	settings, err := loadSettings(ctx)
-	if err != nil || settings.Current == nil || settings.Current.Mode != envelope.ModeLocal {
+// MasterKeyReadiness 不访问数据库、磁盘或 KMS。本机待探测、失败或结果过期时，只有能使用同一主密钥的健康实例可接管才摘流。
+func MasterKeyReadiness(_ context.Context) error {
+	p, peers := lastProbe.Load(), readinessPeers.Load()
+	now := time.Now()
+	if p == nil || peers == nil || p.Status == envelope.ProbeUnconfigured || p.State(p.Ref, now) == envelope.ProbeOK {
 		return nil
 	}
-	fingerprint := settings.Current.Fingerprint
-	if envelope.HasLocalKey(ctx, fingerprint) {
-		return nil
-	}
-	nodes, err := servernode.OnlineNodes(ctx)
-	if err != nil {
-		return nil
-	}
-	for _, node := range nodes {
-		if !node.IsCurrent() && node.HoldsMasterKey(fingerprint) {
+	for _, n := range *peers {
+		if !n.IsCurrent() && n.ProbeState(p.Ref) == envelope.ProbeOK {
 			return errMasterKeyMissingHere
 		}
 	}

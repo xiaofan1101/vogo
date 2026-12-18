@@ -118,7 +118,7 @@ func (s *sTenant) AdminCandidates(ctx context.Context, tenantID string) (*model.
 // 并给该用户发站内信。临时密码只在返回值里出现一次，不写日志和审计。
 // 一并清除二次验证：来找平台重置密码的管理员常常连验证器也丢了，只换密码仍然登录不了；平台本来就能接管租户，
 // 清除不扩大平台的权限。账号原来开启了二次验证时，返回值和站内信都会说明，提醒本人登录后重新开启。
-func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userID int64, clearIPAllowlist bool) (*model.TenantAdminPasswordResetOutput, error) {
+func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userID int64, clearIPAllowlist bool, operatorCode string) (*model.TenantAdminPasswordResetOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -132,7 +132,14 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 	if userID <= 0 {
 		return nil, inputerror.Invalid("tenant.reset_password_user_required")
 	}
-	if err := protection.Require(ctx); err != nil {
+	checked, err := systemuser.CheckUserMfaReset(ctx, tenantID, userID, func(ctx context.Context, tx gdb.TX) error {
+		_, err := resetTargetTx(ctx, tx, tenantID, userID, false)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := protection.VerifyOperatorCode(ctx, operatorCode); err != nil {
 		return nil, err
 	}
 	// 临时密码按目标租户的密码规则生成，bcrypt 在租户的管理名额内、事务之外执行。
@@ -154,7 +161,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 	mfaCleared := false
 	ipAllowlistCleared := false
 	err = protection.Write(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		target, err = lockResetTargetTx(ctx, tx, tenantID, userID)
+		target, err = resetTargetTx(ctx, tx, tenantID, userID, true)
 		if err != nil {
 			return err
 		}
@@ -163,7 +170,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 			do.AdminUser{MustChangePassword: true, LockedUntil: now, LoginFailureResetAt: now}); err != nil {
 			return err
 		}
-		if mfaCleared, err = systemuser.ResetUserMfaTx(ctx, tx, tenantID, target.Id); err != nil {
+		if mfaCleared, err = systemuser.ResetUserMfaTx(ctx, tx, tenantID, target.Id, checked); err != nil {
 			return err
 		}
 		if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantID, target.Id); err != nil {
@@ -188,12 +195,16 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 	return &model.TenantAdminPasswordResetOutput{UserID: target.Id, Username: target.Username, TemporaryPassword: password, MfaCleared: mfaCleared, IPAllowlistCleared: ipAllowlistCleared}, nil
 }
 
-// lockResetTargetTx 锁定目标用户并确认其仍在候选范围内：租户管理员，或租户没有管理员时的启用本地用户。
+// resetTargetTx 预读前检查候选资格，写入时加锁复核：租户管理员，或租户没有管理员时的启用本地用户。
 // 企业身份源账号的密码由身份源管理，不能在这里重置。
-func lockResetTargetTx(ctx context.Context, tx gdb.TX, tenantID string, userID int64) (tenantAdminCandidateRow, error) {
+func resetTargetTx(ctx context.Context, tx gdb.TX, tenantID string, userID int64, lock bool) (tenantAdminCandidateRow, error) {
 	var target tenantAdminCandidateRow
-	if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id, username, real_name, status, local_login_enabled, identity_source_id").
-		Where(do.AdminUser{TenantId: tenantID, Id: userID}).LockUpdate().Scan(&target); err != nil && !pgmodel.IsNoRows(err) {
+	query := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id, username, real_name, status, local_login_enabled, identity_source_id").
+		Where(do.AdminUser{TenantId: tenantID, Id: userID})
+	if lock {
+		query = query.LockUpdate()
+	}
+	if err := query.Scan(&target); err != nil && !pgmodel.IsNoRows(err) {
 		return target, err
 	}
 	if target.Id == 0 {

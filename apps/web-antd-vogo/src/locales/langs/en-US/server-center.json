@@ -48,6 +48,33 @@
     "unregistered": "Unregistered"
   },
   "encryption": {
+    "probe": {
+      "title": "Master key checks",
+      "node": "Online node",
+      "time": "Last checked",
+      "result": "Result",
+      "ok": "Healthy",
+      "expired": "Result expired",
+      "pending": "No report yet",
+      "unconfigured": "Not configured",
+      "failed": "{check} failed ({reason})",
+      "checks": {
+        "config": "Configuration read",
+        "wrap": "Key wrapping",
+        "unwrap": "Key unwrapping",
+        "signing": "Signing key verification"
+      },
+      "reasons": {
+        "config_unreadable": "Cannot read configuration",
+        "key_file_missing": "No readable key file",
+        "fingerprint_mismatch": "Key fingerprint mismatch",
+        "kms_denied": "KMS access denied",
+        "kms_timeout": "Check timed out",
+        "kms_error": "KMS error",
+        "signing_unreadable": "Cannot decrypt signing key",
+        "signing_mismatch": "Signing key differs from the cached key"
+      }
+    },
     "title": "Encryption Master Key",
     "description": "The master key the platform uses to encrypt secrets and sensitive data stored in the database. It only encrypts data keys; business data is encrypted with data keys that rotate regularly.",
     "save": "Save",

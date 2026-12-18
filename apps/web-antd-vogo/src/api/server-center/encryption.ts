@@ -78,11 +78,31 @@ export namespace EncryptionApi {
   /** 签名密钥状态：未配置主密钥、可用、解不开（原主密钥丢失或本节点缺少主密钥文件） */
   export type SigningKeyState = 'missing' | 'ok' | 'unreadable';
 
+  export interface NodeProbe {
+    name: string;
+    nodeId: number;
+    probedAt: string;
+    probeCheck: '' | 'config' | 'signing' | 'unwrap' | 'wrap';
+    probeReason:
+      | ''
+      | 'config_unreadable'
+      | 'fingerprint_mismatch'
+      | 'key_file_missing'
+      | 'kms_denied'
+      | 'kms_error'
+      | 'kms_timeout'
+      | 'signing_mismatch'
+      | 'signing_unreadable';
+    probeStatus: 'expired' | 'fail' | 'ok' | 'pending' | 'unconfigured';
+  }
+
   export interface Status extends Settings {
     configured: boolean;
     signingKeyState: SigningKeyState;
     current: MasterKey | null;
     history: MasterKey[];
+    /** 各在线节点最近一次上报的探测结果 */
+    nodeProbes: NodeProbe[];
     /** 在线 Server 节点数 */
     onlineNodes: number;
     /** 当前、历史、后台生成过的和节点上有但没登记的本地主密钥的持有情况 */

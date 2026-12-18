@@ -22,6 +22,7 @@ import (
 	"vogo/internal/service/notification/inbox"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	"vogo/internal/service/system/protection"
 	systemsession "vogo/internal/service/system/session"
 )
 
@@ -210,26 +211,54 @@ func (s *sMemberAuth) MfaRegenerateRecoveryCodes(ctx context.Context, auth model
 
 // ResetMfa 是商家后台「会员管理」的「重置二次验证」：会员丢了验证器又没有恢复码时使用。与重置会员密码相同的数据范围检查；
 // 清空后让该会员的全部会话失效，并给会员发一条站内消息。会员没有二次验证时什么也不做。
-func (s *sMember) ResetMfa(ctx context.Context, id int64) error {
+func (s *sMember) ResetMfa(ctx context.Context, id int64, operatorCode string) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	if id <= 0 {
 		return inputerror.Invalid("member.member_required")
 	}
-	cleared := false
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	// 在读事务外探测。管理员复核成功后重新加锁和检查范围，不能误删并发创建的绑定。
+	read := func(ctx context.Context, tx gdb.TX, lock bool) (bool, error) {
 		if err := checkMemberDataScopeTx(ctx, tx, id); err != nil {
-			return err
+			return false, err
 		}
 		var member entity.TenantMember
-		if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenantId, Id: id}).LockUpdate().Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
-			return err
+		m := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id,mfa_secret,mfa_enabled_at,mfa_recovery_codes").Where(do.TenantMember{TenantId: tenantId, Id: id})
+		if lock {
+			m = m.LockUpdate()
+		}
+		if err := m.Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
+			return false, err
 		}
 		if member.Id == 0 {
-			return inputerror.Invalid("member.not_found")
+			return false, inputerror.Invalid("member.not_found")
 		}
-		subject := memberMfaSubject(member)
-		if subject.MfaSecret == "" && subject.MfaEnabledAt == nil && len(subject.RecoveryHashes()) == 0 {
-			return nil
+		return memberMfaSubject(member).HasMfaData(), nil
+	}
+	var checked bool
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		checked, err = read(ctx, tx, false)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if checked {
+		if err = systemconfig.CheckMfaRequirement(ctx); err != nil {
+			return err
+		}
+	}
+	if err = protection.VerifyOperatorCode(ctx, operatorCode); err != nil {
+		return err
+	}
+	cleared := false
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		hasData, err := read(ctx, tx, true)
+		if err != nil || !hasData {
+			return err
+		}
+		if !checked {
+			return inputerror.Invalid("auth.mfa_not_supported")
 		}
 		if err := updateMemberMfaTx(ctx, tx, tenantId, id, systemcredential.ClearedMfaColumns()); err != nil {
 			return err

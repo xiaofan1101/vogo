@@ -117,6 +117,7 @@ function status(overrides: Record<string, unknown> = {}) {
     localKeyDir: '/srv/vogo/master-keys',
     maxUses: 100_000_000,
     masterKeys: [],
+    nodeProbes: [],
     onlineNodes: 1,
     reuseSeconds: 86_400,
     rewrap: null,
@@ -338,6 +339,36 @@ describe('encryption master key page in Server Center', () => {
 });
 
 describe('encryption master key status', () => {
+  it('shows per-node results even with cloud keys and read-only access', async () => {
+    mocks.codes = ['server-center:encryption:list'];
+    const states = ['ok', 'fail', 'expired', 'pending', 'unconfigured'];
+    mocks.status.mockResolvedValue(
+      status({
+        current: masterKey(),
+        onlineNodes: states.length,
+        nodeProbes: states.map((probeStatus, nodeId) => ({
+          name: `worker-${nodeId}`,
+          nodeId,
+          probedAt: probeStatus === 'pending' ? '' : '2026-12-18T03:00:01Z',
+          probeCheck: 'unwrap',
+          probeReason: 'kms_denied',
+          probeStatus,
+        })),
+      }),
+    );
+    await mountPage();
+    const rows = document.querySelectorAll('[data-test="encryption-probes"] tr.ant-table-row');
+    expect(rows).toHaveLength(states.length);
+    expect(rows[0]?.textContent).toContain('worker-0');
+    expect(rows[0]?.textContent).toContain('probe.ok');
+    expect(rows[1]?.textContent).toContain('probe.checks.unwrap');
+    expect(rows[1]?.textContent).toContain('probe.reasons.kms_denied');
+    expect(rows[2]?.textContent).toContain('probe.expired');
+    expect(rows[2]?.textContent).not.toContain('kms_denied');
+    expect(rows[3]?.textContent).toContain('probe.pending');
+    expect(rows[4]?.textContent).toContain('probe.unconfigured');
+  });
+
   it('warns that encrypted features are unavailable until a master key is configured', async () => {
     mocks.status.mockResolvedValue(status({ configured: false, current: null }));
 

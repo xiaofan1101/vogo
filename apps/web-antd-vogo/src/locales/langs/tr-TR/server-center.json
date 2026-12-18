@@ -48,6 +48,33 @@
     "unregistered": "Kayıtsız"
   },
   "encryption": {
+    "probe": {
+      "title": "Ana anahtar denetimi",
+      "node": "Çevrimiçi düğüm",
+      "time": "Son denetim",
+      "result": "Sonuç",
+      "ok": "Sağlıklı",
+      "expired": "Sonuç süresi doldu",
+      "pending": "Henüz rapor yok",
+      "unconfigured": "Yapılandırılmadı",
+      "failed": "{check} başarısız ({reason})",
+      "checks": {
+        "config": "Yapılandırmayı okuma",
+        "wrap": "Anahtar sarma",
+        "unwrap": "Anahtar açma",
+        "signing": "İmza anahtarını doğrulama"
+      },
+      "reasons": {
+        "config_unreadable": "Yapılandırma okunamıyor",
+        "key_file_missing": "Okunabilir anahtar dosyası yok",
+        "fingerprint_mismatch": "Anahtar parmak izi eşleşmiyor",
+        "kms_denied": "KMS erişimi reddedildi",
+        "kms_timeout": "Denetim zaman aşımına uğradı",
+        "kms_error": "KMS hatası",
+        "signing_unreadable": "İmza anahtarı çözülemiyor",
+        "signing_mismatch": "İmza anahtarı bellekteki anahtarla eşleşmiyor"
+      }
+    },
     "title": "Şifreleme ana anahtarı",
     "description": "Platformun veritabanındaki çeşitli anahtarları ve hassas bilgileri şifrelemek için kullandığı ana anahtar. Ana anahtar yalnızca veri anahtarlarını şifreler; iş verileri düzenli olarak değiştirilen veri anahtarlarıyla şifrelenir.",
     "save": "Yapılandırmayı kaydet",

@@ -3,7 +3,10 @@ package envelope
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
+	"os"
 	"sync"
+	"testing"
 	"time"
 )
 
@@ -44,4 +47,46 @@ func addTestLocalKey(key []byte) string {
 	localKeys[fingerprint] = LocalKey{Fingerprint: fingerprint, Source: "test", key: key}
 	localLoaded = time.Now().Add(100 * 365 * 24 * time.Hour)
 	return fingerprint
+}
+
+// UseProbeKeyForTest 把当前测试进程的临时密钥也放到隔离目录。返回的函数可以模拟文件丢失和恢复，不刷新热缓存。
+func UseProbeKeyForTest(t testing.TB) func(bool) {
+	t.Helper()
+	if !testing.Testing() {
+		panic("test binaries only")
+	}
+	s := testFallbackSettings()
+	local, ok := localKeyByFingerprint(t.Context(), s.Current.Fingerprint)
+	if !ok {
+		t.Fatal("missing test key")
+	}
+	name := LocalKeyFileName(local.Fingerprint, time.Now())
+	path, err := writeLocalKeyFile(base64.StdEncoding.EncodeToString(local.key), name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	load := func(context.Context) (Settings, error) { return s, nil }
+	SetLoader(load)
+	if _, err = SigningKey(t.Context(), "probe-test"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		SetLoader(nil)
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			t.Error(err)
+		}
+	})
+	return func(available bool) {
+		t.Helper()
+		SetLoader(load)
+		var err error
+		if available {
+			_, err = writeLocalKeyFile(base64.StdEncoding.EncodeToString(local.key), name)
+		} else {
+			err = os.Remove(path)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 }

@@ -48,6 +48,9 @@ func AccountMfaAvailable(ctx context.Context, state AccountMfaState) bool {
 	return err == nil
 }
 
+// HasMfaData 也包括尚未确认的绑定和残存的恢复码。
+func (s AccountMfaState) HasMfaData() bool { return s.subject().HasMfaData() }
+
 func (s AccountMfaState) Enabled() bool {
 	return s.MfaEnabledAt != nil && s.MfaSecret != ""
 }

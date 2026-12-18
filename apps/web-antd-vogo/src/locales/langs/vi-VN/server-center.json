@@ -48,6 +48,33 @@
     "unregistered": "Chưa đăng ký"
   },
   "encryption": {
+    "probe": {
+      "title": "Kiểm tra khóa chính",
+      "node": "Nút trực tuyến",
+      "time": "Lần kiểm tra gần nhất",
+      "result": "Kết quả",
+      "ok": "Bình thường",
+      "expired": "Kết quả hết hạn",
+      "pending": "Chưa có báo cáo",
+      "unconfigured": "Chưa cấu hình",
+      "failed": "{check} thất bại ({reason})",
+      "checks": {
+        "config": "Đọc cấu hình",
+        "wrap": "Bọc khóa",
+        "unwrap": "Mở bọc khóa",
+        "signing": "Xác minh khóa ký"
+      },
+      "reasons": {
+        "config_unreadable": "Không đọc được cấu hình",
+        "key_file_missing": "Không có tệp khóa đọc được",
+        "fingerprint_mismatch": "Dấu vân tay khóa không khớp",
+        "kms_denied": "KMS từ chối truy cập",
+        "kms_timeout": "Hết thời gian kiểm tra",
+        "kms_error": "Lỗi KMS",
+        "signing_unreadable": "Không thể giải mã khóa ký",
+        "signing_mismatch": "Khóa ký khác với khóa trong bộ nhớ"
+      }
+    },
     "title": "Khóa chính mã hóa",
     "description": "Khóa chính mà nền tảng dùng để mã hóa các loại khóa và thông tin nhạy cảm lưu trong cơ sở dữ liệu. Khóa chính chỉ dùng để mã hóa khóa dữ liệu, dữ liệu nghiệp vụ được mã hóa bằng khóa dữ liệu thay đổi định kỳ.",
     "save": "Lưu cấu hình",

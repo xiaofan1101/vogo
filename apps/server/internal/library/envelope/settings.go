@@ -140,24 +140,14 @@ func (c MasterKeyConfig) kmsConfig() kms.Config {
 	return config
 }
 
-// kmsConfigFromEnvelope 按信封里的说明组出 KMS 调用参数（用默认凭据链）；配置里登记过同一把密钥时带上它的专属地址。
-func kmsConfigFromEnvelope(key wrappedKey, known []MasterKeyConfig) kms.Config {
+// 仅允许已登记的当前和历史主密钥使用平台云身份。信封不能自行指定访问地址或密钥。
+func kmsConfigFromEnvelope(key wrappedKey, known []MasterKeyConfig) (kms.Config, bool) {
 	for _, config := range known {
 		if config.Mode == ModeKMS && sameKey(config.envelopeKey(), key) {
-			return config.kmsConfig()
+			return config.kmsConfig(), true
 		}
 	}
-	config := kms.Config{Provider: key.Provider.Name(), KeyID: key.KeyID, Region: key.Region}
-	switch key.Provider {
-	case ProviderAWS:
-		if config.Region == "" {
-			config.Region = kms.AWSRegionFromARN(key.KeyID)
-		}
-	case ProviderAzure:
-		name, version, _ := strings.Cut(key.KeyID, "/")
-		config.VaultURL, config.Region, config.KeyID, config.KeyVersion = key.Region, "", name, version
-	}
-	return config
+	return kms.Config{}, false
 }
 
 func sameKey(a, b wrappedKey) bool {
@@ -186,6 +176,15 @@ func Invalidate() {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()
 	settingsCached = nil
+}
+
+// CurrentMasterKeyRef 只读取配置中的主密钥标识，供实例启动时匹配其他节点，不访问密钥文件或 KMS。
+func CurrentMasterKeyRef(ctx context.Context) (string, error) {
+	settings, err := currentSettings(ctx)
+	if err != nil || settings.Current == nil {
+		return "", err
+	}
+	return settings.Current.Ref().String(), nil
 }
 
 // currentSettings 读取配置并缓存几秒。测试里没有注册读取函数时，用一把临时的本地主密钥。

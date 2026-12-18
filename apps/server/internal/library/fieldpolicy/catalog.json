@@ -1741,7 +1741,9 @@
         "lease_until",
         "last_renew_at",
         "created_at",
-        "updated_at"
+        "updated_at",
+        "master_key_probe",
+        "master_key_probed_at"
       ],
       "owner": "",
       "table": "server_node"

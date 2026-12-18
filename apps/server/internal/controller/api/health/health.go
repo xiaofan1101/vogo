@@ -55,7 +55,7 @@ var Health = cHealth{readiness: &readiness{database: pingDatabase, redis: pingRe
 
 type cHealth struct{ readiness *readiness }
 
-// Check 是就绪检查：数据库与 Redis 都可用、本节点不缺别的在线节点都有的当前本地主密钥时返回 200，否则返回 503。
+// Check 检查数据库、Redis 和主密钥就绪状态。本机主密钥尚未确认可用且有健康节点可接管时，返回 503。
 func (c *cHealth) Check(ctx context.Context, _ *v1.HealthReq) (*v1.HealthRes, error) {
 	result := c.readiness.check(ctx)
 	status := http.StatusOK

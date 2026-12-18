@@ -18,6 +18,7 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 
+	"vogo/internal/library/envelope"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/safelog"
 )
@@ -35,6 +36,7 @@ const (
 func newMetricsRegistry(res *resource.Resource) (*prometheus.Registry, *gmetricProvider, error) {
 	registry := prometheus.NewRegistry()
 	for _, collector := range []prometheus.Collector{
+		probeOK, probeLastSuccess,
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 	} {
@@ -97,4 +99,30 @@ func tokenDigest(token string) *[sha256.Size]byte {
 	}
 	digest := sha256.Sum256([]byte(token))
 	return &digest
+}
+
+var (
+	probeOK          = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "vogo_encryption_probe_ok", Help: "Whether this step of the latest master key probe passed."}, []string{"check"})
+	probeLastSuccess = prometheus.NewGauge(prometheus.GaugeOpts{Name: "vogo_encryption_probe_last_success_timestamp_seconds", Help: "Unix timestamp of the most recent successful master key probe."})
+)
+
+// RecordEncryptionProbe 只使用固定检查项作标签。未配置时不产生失败序列。
+func RecordEncryptionProbe(p envelope.ProbeResult) {
+	if p.Status == envelope.ProbeUnconfigured {
+		probeOK.Reset()
+		return
+	}
+	for _, step := range envelope.ProbeChecks() {
+		switch p.CheckStatus(step) {
+		case envelope.ProbeOK:
+			probeOK.WithLabelValues(step).Set(1)
+		case envelope.ProbeFail:
+			probeOK.WithLabelValues(step).Set(0)
+		default:
+			probeOK.DeleteLabelValues(step)
+		}
+	}
+	if p.Status == envelope.ProbeOK {
+		probeLastSuccess.Set(float64(p.At.Unix()))
+	}
 }

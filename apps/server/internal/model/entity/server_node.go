@@ -29,4 +29,6 @@ type ServerNode struct {
 	LastRenewAt            *gtime.Time `json:"last_renew_at"              orm:"last_renew_at"              description:""`
 	CreatedAt              *gtime.Time `json:"created_at"                 orm:"created_at"                 description:""`
 	UpdatedAt              *gtime.Time `json:"updated_at"                 orm:"updated_at"                 description:""`
+	MasterKeyProbe         *gjson.Json `json:"master_key_probe"           orm:"master_key_probe"           description:"本节点最近一次主密钥探测的状态、失败项、原因编码和主密钥标识，不含密钥内容"`
+	MasterKeyProbedAt      *gtime.Time `json:"master_key_probed_at"       orm:"master_key_probed_at"       description:"本节点最近一次主密钥探测完成时间，未上报时为空"`
 }

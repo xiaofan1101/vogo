@@ -253,6 +253,8 @@ func buildAcquireSnowflakeNodeLeaseSQL() string {
 		              master_key_sync_public_key = '',
 		              master_key_sync_signature = '',
 		              master_keys_reported_at = NULL,
+		              master_key_probe = NULL,
+		              master_key_probed_at = NULL,
 		              lease_until = EXCLUDED.lease_until,
 		              last_renew_at = NOW(),
 		              updated_at = NOW()

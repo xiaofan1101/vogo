@@ -48,6 +48,33 @@
     "unregistered": "Non registrata"
   },
   "encryption": {
+    "probe": {
+      "title": "Verifica della chiave principale",
+      "node": "Nodo online",
+      "time": "Ultima verifica",
+      "result": "Esito",
+      "ok": "Regolare",
+      "expired": "Risultato scaduto",
+      "pending": "Nessun rapporto",
+      "unconfigured": "Non configurata",
+      "failed": "Errore in {check} ({reason})",
+      "checks": {
+        "config": "Lettura della configurazione",
+        "wrap": "Cifratura della chiave",
+        "unwrap": "Decifratura della chiave",
+        "signing": "Verifica della chiave di firma"
+      },
+      "reasons": {
+        "config_unreadable": "Configurazione non leggibile",
+        "key_file_missing": "Nessun file di chiave leggibile",
+        "fingerprint_mismatch": "Impronta della chiave non corrispondente",
+        "kms_denied": "Accesso al KMS negato",
+        "kms_timeout": "Tempo di verifica scaduto",
+        "kms_error": "Errore KMS",
+        "signing_unreadable": "Impossibile decifrare la chiave di firma",
+        "signing_mismatch": "La chiave di firma è diversa da quella in memoria"
+      }
+    },
     "title": "Chiave master di cifratura",
     "description": "La chiave master con cui la piattaforma cifra le varie chiavi e le informazioni sensibili salvate nel database. La chiave master cifra solo le chiavi dati; i dati di business sono cifrati con chiavi dati sostituite periodicamente.",
     "save": "Salva configurazione",

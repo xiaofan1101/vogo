@@ -13,6 +13,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	"vogo/internal/library/envelope"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
@@ -238,4 +241,38 @@ func serveTestMetrics(t *testing.T, token string) string {
 	server := serveMetrics(context.Background(), listener, func() *[sha256.Size]byte { return digest }, registry)
 	t.Cleanup(func() { _ = server.Close() })
 	return "http://" + listener.Addr().String() + metricsPath
+}
+
+// 失败轮只保留实际检查过的步骤，最后成功时间不随失败推进。
+func TestEncryptionProbeMetrics(t *testing.T) {
+	registry := installTestMetrics(t)
+	t.Cleanup(func() { probeOK.Reset(); probeLastSuccess.Set(0) })
+	at := time.Unix(1797580800, 0)
+	RecordEncryptionProbe(envelope.ProbeResult{Status: envelope.ProbeOK, At: at})
+	RecordEncryptionProbe(envelope.ProbeResult{Status: envelope.ProbeFail, At: at.Add(time.Minute), Check: "wrap", Reason: "key_file_missing", Ref: "sensitive"})
+	families, err := registry.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := map[string]float64{}
+	var last float64
+	for _, family := range families {
+		for _, metric := range family.Metric {
+			switch family.GetName() {
+			case "vogo_encryption_probe_ok":
+				if len(metric.Label) != 1 || metric.Label[0].GetName() != "check" {
+					t.Fatal("unexpected probe labels")
+				}
+				steps[metric.Label[0].GetValue()] = metric.GetGauge().GetValue()
+			case "vogo_encryption_probe_last_success_timestamp_seconds":
+				if len(metric.Label) != 0 {
+					t.Fatal("unexpected success labels")
+				}
+				last = metric.GetGauge().GetValue()
+			}
+		}
+	}
+	if value, ok := steps["wrap"]; !ok || value != 0 || steps["config"] != 1 || len(steps) != 2 || last != float64(at.Unix()) {
+		t.Fatalf("probe steps %v, last successful time %v", steps, last)
+	}
 }

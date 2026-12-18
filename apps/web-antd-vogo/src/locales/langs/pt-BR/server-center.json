@@ -48,6 +48,33 @@
     "unregistered": "Não registrada"
   },
   "encryption": {
+    "probe": {
+      "title": "Verificação da chave mestra",
+      "node": "Nó online",
+      "time": "Última verificação",
+      "result": "Resultado",
+      "ok": "Normal",
+      "expired": "Resultado expirado",
+      "pending": "Sem relatório",
+      "unconfigured": "Não configurado",
+      "failed": "Falha em {check} ({reason})",
+      "checks": {
+        "config": "Leitura da configuração",
+        "wrap": "Encapsulamento da chave",
+        "unwrap": "Desencapsulamento da chave",
+        "signing": "Validação da chave de assinatura"
+      },
+      "reasons": {
+        "config_unreadable": "Não foi possível ler a configuração",
+        "key_file_missing": "Nenhum arquivo de chave legível",
+        "fingerprint_mismatch": "Impressão digital da chave incorreta",
+        "kms_denied": "Acesso ao KMS negado",
+        "kms_timeout": "Tempo limite excedido",
+        "kms_error": "Erro do KMS",
+        "signing_unreadable": "Não foi possível descriptografar a chave de assinatura",
+        "signing_mismatch": "Chave de assinatura diferente da armazenada em cache"
+      }
+    },
     "title": "Chave mestra de criptografia",
     "description": "A chave mestra que a plataforma usa para criptografar segredos e dados sensíveis armazenados no banco de dados. Ela só criptografa chaves de dados; os dados de negócio são criptografados com chaves de dados que são rotacionadas regularmente.",
     "save": "Salvar",

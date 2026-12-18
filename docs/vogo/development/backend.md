@@ -372,7 +372,7 @@ return err
 
 ### 账号安全操作
 
-后台 `/admin/user/security` 与 `/admin/member/security` 由各自控制器指定账号类型，在 [accountsecurity](../../../apps/server/internal/service/accountsecurity/manage.go) 统一检查实际动作的权限、租户和数据范围，按动作核验操作人动态码。开启租户或个人强制二次验证、要求重新绑定前，统一调用 `systemconfig.CheckMfaRequirement` 确认系统支持绑定。修改动作时同步更新路由权限并集、服务层逐操作授权、按钮权限与初始化菜单。新增验证码入口要核对操作日志脱敏，新增凭据状态要核对备份恢复与导出规则。投递和缓存清理在事务成功后处理，验证码用途不能互换。行为约定见[账号安全抽屉](../features/security/login-security.md#账号安全抽屉)。
+后台 `/admin/user/security` 与 `/admin/member/security` 由各自控制器指定账号类型，在 [accountsecurity](../../../apps/server/internal/service/accountsecurity/manage.go) 统一检查实际动作的权限、租户和数据范围，按动作核验操作人动态码。开启租户或个人强制二次验证、要求重新绑定，以及后台重置会清除已有二次验证数据时，在业务写事务、行锁和操作人动态码复核之前调用 `systemconfig.CheckMfaRequirement`，实测本机并核对其他在线节点的报告。仅预读时无二次验证数据的重置可跳过探测，写入时加锁复查，出现新绑定则整笔拒绝。见[主密钥探测与故障恢复](../features/system/encryption-master-key.md)。修改动作时同步更新路由权限并集、服务层逐操作授权、按钮权限与初始化菜单。新增验证码入口要核对操作日志脱敏，新增凭据状态要核对备份恢复与导出规则。投递和缓存清理在事务成功后处理，验证码用途不能互换。行为约定见[账号安全抽屉](../features/security/login-security.md#账号安全抽屉)。
 
 ## 6. 报错与给人看的文字
 

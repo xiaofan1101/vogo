@@ -48,6 +48,33 @@
     "unregistered": "Non enregistrée"
   },
   "encryption": {
+    "probe": {
+      "title": "Vérification de la clé principale",
+      "node": "Nœud en ligne",
+      "time": "Dernière vérification",
+      "result": "Résultat",
+      "ok": "Opérationnel",
+      "expired": "Résultat expiré",
+      "pending": "Aucun rapport",
+      "unconfigured": "Non configuré",
+      "failed": "Échec de {check} ({reason})",
+      "checks": {
+        "config": "Lecture de la configuration",
+        "wrap": "Encapsulation de la clé",
+        "unwrap": "Désencapsulation de la clé",
+        "signing": "Vérification de la clé de signature"
+      },
+      "reasons": {
+        "config_unreadable": "Configuration illisible",
+        "key_file_missing": "Aucun fichier de clé lisible",
+        "fingerprint_mismatch": "Empreinte de clé incorrecte",
+        "kms_denied": "Accès au KMS refusé",
+        "kms_timeout": "Délai dépassé",
+        "kms_error": "Erreur du KMS",
+        "signing_unreadable": "Déchiffrement de la clé de signature impossible",
+        "signing_mismatch": "Clé de signature différente du cache"
+      }
+    },
     "title": "Clé principale de chiffrement",
     "description": "La clé principale utilisée par la plateforme pour chiffrer les clés et informations sensibles stockées en base de données. Elle ne chiffre que les clés de données ; les données métier sont chiffrées par des clés de données renouvelées régulièrement.",
     "save": "Enregistrer la configuration",

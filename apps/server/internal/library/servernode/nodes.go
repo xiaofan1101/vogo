@@ -6,10 +6,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -35,6 +37,11 @@ type Node struct {
 	StartedAt   time.Time
 	LastRenewAt time.Time
 	Online      bool
+	LeaseUntil  time.Time
+	Probe       envelope.ProbeResult
+	// 数据库时钟是租约和探测上报的共同基准。缓存快照只用本机单调时钟计算经过时间。
+	databaseNow time.Time
+	sampledAt   time.Time
 	// MasterKeys 是这个进程最近一次上报时持有的本地主密钥；MasterKeysReportedAt 为空表示还没上报过。
 	MasterKeys           []MasterKey
 	MasterKeysReportedAt *time.Time
@@ -75,49 +82,66 @@ func (n Node) IsCurrent() bool {
 	return ok && identity.NodeID == n.NodeID && identity.InstanceID == n.InstanceID
 }
 
-// List 返回 Server 节点表里的全部节点，按节点号排序；租约没过期的是在线节点（按数据库时间判断）。
+// ProbeState 按数据库时间判断报告有效性。心跳间隔内，租约或报告也可能过期。
+func (n Node) ProbeState(ref string) string {
+	now := n.databaseNow.Add(time.Since(n.sampledAt))
+	if !n.Online || !n.LeaseUntil.After(now) {
+		return "expired"
+	}
+	return n.Probe.State(ref, now)
+}
+
+// List 返回全部节点，按节点号排序。
 func List(ctx context.Context) ([]Node, error) {
-	columns := dao.ServerNode.Columns()
-	var rows []entity.ServerNode
-	if err := pgmodel.Public(ctx, dao.ServerNode).OrderAsc(columns.NodeId).Scan(&rows); err != nil {
-		return nil, err
+	return listNodes(ctx, false)
+}
+
+// OnlineNodes 返回租约尚未过期的节点。
+func OnlineNodes(ctx context.Context) ([]Node, error) {
+	return listNodes(ctx, true)
+}
+
+func listNodes(ctx context.Context, onlineOnly bool) ([]Node, error) {
+	// 在同一次查询中取得节点与数据库时间，避免两个查询之间发生租约交接。
+	model := pgmodel.Public(ctx, dao.ServerNode).As("n").Fields("n.*, NOW() AS database_now")
+	if onlineOnly {
+		model = model.Where("n.lease_until > NOW()")
 	}
-	var online []entity.ServerNode
-	if err := pgmodel.Public(ctx, dao.ServerNode).Fields(columns.NodeId).
-		Where(columns.LeaseUntil + " > NOW()").Scan(&online); err != nil {
-		return nil, err
+	var rows []struct {
+		entity.ServerNode
+		DatabaseNow *gtime.Time `json:"database_now"`
 	}
-	live := make(map[int]bool, len(online))
-	for _, row := range online {
-		live[row.NodeId] = true
+	sampledAt := time.Now()
+	if err := model.OrderAsc("n.node_id").Scan(&rows); err != nil {
+		return nil, err
 	}
 	nodes := make([]Node, 0, len(rows))
 	for _, row := range rows {
-		nodes = append(nodes, fromEntity(row, live[row.NodeId]))
+		if row.DatabaseNow == nil {
+			return nil, fmt.Errorf("server node query returned no database time")
+		}
+		nodes = append(nodes, fromEntity(row.ServerNode, row.DatabaseNow.Time, sampledAt))
 	}
 	return nodes, nil
 }
 
-// OnlineNodes 返回在线节点。
-func OnlineNodes(ctx context.Context) ([]Node, error) {
-	nodes, err := List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]Node, 0, len(nodes))
-	for _, node := range nodes {
-		if node.Online {
-			result = append(result, node)
-		}
-	}
-	return result, nil
-}
-
-func fromEntity(row entity.ServerNode, online bool) Node {
+func fromEntity(row entity.ServerNode, databaseNow, sampledAt time.Time) Node {
 	node := Node{
 		NodeID: int64(row.NodeId), InstanceID: row.InstanceId, Hostname: row.Hostname, PodName: row.PodName, IP: row.Ip,
-		Version: row.Version, Commit: row.BuildCommit, Online: online,
+		Version: row.Version, Commit: row.BuildCommit,
+		databaseNow: databaseNow, sampledAt: sampledAt,
 		SyncPublicKey: row.MasterKeySyncPublicKey, SyncSignature: row.MasterKeySyncSignature,
+	}
+	if row.LeaseUntil != nil {
+		node.LeaseUntil = row.LeaseUntil.Time
+		node.Online = node.LeaseUntil.After(databaseNow)
+	}
+	if row.MasterKeyProbe != nil && row.MasterKeyProbedAt != nil {
+		if err := row.MasterKeyProbe.Scan(&node.Probe); err == nil {
+			node.Probe.At = row.MasterKeyProbedAt.Time
+		} else {
+			node.Probe = envelope.ProbeResult{}
+		}
 	}
 	if row.BuiltAt != nil {
 		builtAt := row.BuiltAt.Time
@@ -155,4 +179,17 @@ func ReportMasterKeys(ctx context.Context, keys []MasterKey, syncPublicKey, sync
 			MasterKeysReportedAt: gtime.Now()}).
 		Update()
 	return err
+}
+
+// ReportMasterKeyProbe 只更新当前租约所属的进程，不能替接手同一节点号的新实例上报。
+func ReportMasterKeyProbe(ctx context.Context, p envelope.ProbeResult) error {
+	id, ok := Current()
+	if !ok {
+		return nil
+	}
+	// 与租约使用相同的数据库时钟，不能用探测进程的本机时间。
+	columns := dao.ServerNode.Columns()
+	return pgmodel.RequireOne(pgmodel.Public(ctx, dao.ServerNode).
+		Where(do.ServerNode{NodeId: id.NodeID, InstanceId: id.InstanceID}).
+		Data(columns.MasterKeyProbe, gjson.New(p), columns.MasterKeyProbedAt, gdb.Raw("NOW()")).Update())
 }

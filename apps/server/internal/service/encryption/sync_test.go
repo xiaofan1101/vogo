@@ -10,13 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/consts"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/servernode"
-	"vogo/internal/library/tenancy"
 )
 
 func newSyncKey(t *testing.T) (*mlkem.DecapsulationKey1024, string) {
@@ -176,34 +173,6 @@ func TestSwitchingLocalKeyRequiresEveryOnlineNodePostgres(t *testing.T) {
 	onlineServerNode(t, 1020, "node-lacking-the-key", fingerprint)
 	if err := save(); err != nil {
 		t.Fatalf("switching must pass once every online node holds the key: %v", err)
-	}
-}
-
-// 本节点缺当前主密钥、别的在线节点有时，就绪检查不通过，负载均衡不再把请求发过来；全部节点都缺时不拦，否则后台也进不去。
-func TestReadinessFailsOnlyWhenOtherNodesHoldTheMissingKeyPostgres(t *testing.T) {
-	configureDB(t)
-	ctx := platformRequest()
-	_, fingerprint, _ := envelope.GenerateLocalKey()
-	current := envelope.MasterKeyConfig{Mode: envelope.ModeLocal, Fingerprint: fingerprint}
-	settings := envelope.DefaultSettings()
-	settings.Current = &current
-	if err := tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-		return saveSettingsTx(ctx, tx, settings, 1)
-	}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_config WHERE tenant_id='default' AND key=$1", settingsKey)
-	})
-
-	onlineServerNode(t, 1021, "node-also-lacking-the-key")
-	if err := MasterKeyReadiness(ctx); err != nil {
-		t.Fatalf("when no node holds the current key, readiness must not block every node: %v", err)
-	}
-
-	onlineServerNode(t, 1022, "node-holding-the-key", fingerprint)
-	if err := MasterKeyReadiness(ctx); err == nil {
-		t.Fatal("a node lacking the current key that another online node holds must not be ready")
 	}
 }
 

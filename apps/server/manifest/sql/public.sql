@@ -40,6 +40,9 @@ CREATE TABLE public.server_node (
     last_renew_at timestamp with time zone DEFAULT now() NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    master_key_probe jsonb,
+    master_key_probed_at timestamp with time zone,
+    CONSTRAINT server_node_master_key_probe_check CHECK (jsonb_typeof(master_key_probe) = 'object'),
     CONSTRAINT server_node_pkey PRIMARY KEY (node_id),
     CONSTRAINT server_node_node_id_check CHECK (node_id >= 0 AND node_id <= 1023),
     CONSTRAINT server_node_master_keys_check CHECK (jsonb_typeof(master_keys) = 'array')
@@ -511,6 +514,8 @@ CREATE UNIQUE INDEX uk_tenant_provision_domain ON public.tenant_provision USING 
 -- 后台建租户领取排队的行（pending 且到了下次尝试时间，或 running 但租约已过期）。
 CREATE INDEX idx_tenant_provision_claim ON public.tenant_provision USING btree (state, next_attempt_at);
 COMMENT ON TABLE public.server_node IS 'Server 节点：每个运行中的 Server 进程按 Snowflake 节点号租约占一行，后台「Server中心 → 节点管理」读取';
+COMMENT ON COLUMN public.server_node.master_key_probe IS '本节点最近一次主密钥探测的状态、失败项、原因编码和主密钥标识，不含密钥内容';
+COMMENT ON COLUMN public.server_node.master_key_probed_at IS '本节点最近一次主密钥探测完成时间，未上报时为空';
 COMMENT ON COLUMN public.server_node.master_keys IS '本节点主密钥目录里的本地主密钥：[{fingerprint, generatedAt}]，不含密钥内容';
 COMMENT ON COLUMN public.server_node.master_key_sync_public_key IS '本进程同步主密钥用的临时 ML-KEM-1024 封装公钥（base64），解封私钥只在进程内存里';
 COMMENT ON COLUMN public.server_node.master_key_sync_signature IS '节点号、实例标识和封装公钥的 HMAC（由配置文件里的 jwt.accessSecret 派生的密钥），发送方核对后才发主密钥';

@@ -48,6 +48,33 @@
     "unregistered": "Sin registrar"
   },
   "encryption": {
+    "probe": {
+      "title": "Comprobación de la clave maestra",
+      "node": "Nodo en línea",
+      "time": "Última comprobación",
+      "result": "Resultado",
+      "ok": "Correcto",
+      "expired": "Resultado caducado",
+      "pending": "Sin informe",
+      "unconfigured": "Sin configurar",
+      "failed": "Error en {check} ({reason})",
+      "checks": {
+        "config": "Lectura de la configuración",
+        "wrap": "Encapsulado de la clave",
+        "unwrap": "Desencapsulado de la clave",
+        "signing": "Verificación de la clave de firma"
+      },
+      "reasons": {
+        "config_unreadable": "No se puede leer la configuración",
+        "key_file_missing": "No hay un archivo de clave legible",
+        "fingerprint_mismatch": "La huella de la clave no coincide",
+        "kms_denied": "Acceso al KMS denegado",
+        "kms_timeout": "Tiempo de espera agotado",
+        "kms_error": "Error del KMS",
+        "signing_unreadable": "No se puede descifrar la clave de firma",
+        "signing_mismatch": "La clave de firma no coincide con la de la caché"
+      }
+    },
     "title": "Clave maestra de cifrado",
     "description": "La clave maestra que usa la plataforma para cifrar los secretos y los datos sensibles almacenados en la base de datos. Solo cifra las claves de datos; los datos de negocio se cifran con claves de datos que rotan periódicamente.",
     "save": "Guardar",

@@ -16,8 +16,10 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/notification/inbox"
 	systemaccess "vogo/internal/service/system/access"
+	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
+	"vogo/internal/service/system/protection"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/utility/snowflake"
 )
@@ -40,14 +42,23 @@ func RegisterAccountSecurityNotifier(notifier AccountSecurityNotifier) {
 var AccountMfaResetNotice = inbox.SystemText{TitleKey: "inbox.account_mfa_reset_title", ContentKey: "inbox.account_mfa_reset_content"}
 
 // ResetMfa 是用户管理里的「重置二次验证」：与重置密码相同的租户、数据范围和可管理检查，不能重置自己的。
-func (s *sUser) ResetMfa(ctx context.Context, id int64) error {
+func (s *sUser) ResetMfa(ctx context.Context, id int64, operatorCode string) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId, actorId := requestContext.TenantID, requestContext.UserID
 	if id == actorId {
 		return inputerror.Invalid("auth.mfa_reset_self")
 	}
+	checked, err := CheckUserMfaReset(ctx, tenantId, id, func(ctx context.Context, tx gdb.TX) error {
+		return systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id)
+	})
+	if err != nil {
+		return err
+	}
+	if err = protection.VerifyOperatorCode(ctx, operatorCode); err != nil {
+		return err
+	}
 	reset := false
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id); err != nil {
 			return err
 		}
@@ -58,7 +69,7 @@ func (s *sUser) ResetMfa(ctx context.Context, id int64) error {
 		if _, err = systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, actorId, superRoleId, id); err != nil {
 			return err
 		}
-		reset, err = ResetUserMfaTx(ctx, tx, tenantId, id)
+		reset, err = ResetUserMfaTx(ctx, tx, tenantId, id, checked)
 		if err != nil {
 			return err
 		}
@@ -74,31 +85,42 @@ func (s *sUser) ResetMfa(ctx context.Context, id int64) error {
 	return nil
 }
 
-// ResetUserMfa 清空账号的二次验证（密钥、恢复码、防重放记录），撤销账号的全部会话并发送站内消息。
-// 不检查操作人权限，调用方（如平台重置租户管理员）负责授权；账号没有二次验证时什么也不做并返回 nil。
-func ResetUserMfa(ctx context.Context, tenantId string, userId int64) error {
-	reset := false
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		var err error
-		reset, err = ResetUserMfaTx(ctx, tx, tenantId, userId)
-		return err
+// CheckUserMfaReset 只读目标账号。跨租户重置由平台入口授权，同租户还要检查操作人的数据范围。
+// 读事务结束后才访问 KMS，没数据时跳过探测，写事务仍需复查。
+func CheckUserMfaReset(ctx context.Context, tenantID string, id int64, authorize func(context.Context, gdb.TX) error) (bool, error) {
+	var hasData bool
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := authorize(ctx, tx); err != nil {
+			return err
+		}
+		state, err := systemcredential.ReadAccountMfaStateTx(ctx, tx, tenantID, id)
+		if err != nil {
+			return err
+		}
+		hasData = state.HasMfaData()
+		return nil
 	})
-	if err != nil || !reset {
-		return err
+	if err != nil || !hasData {
+		return false, err
 	}
-	afterUserMfaReset(ctx, tenantId, userId)
-	return nil
+	if err = systemconfig.CheckMfaRequirement(ctx); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // ResetUserMfaTx 在调用方的租户事务里清空二次验证并提升会话版本（令牌随之失效）；返回账号原来是否有二次验证数据。
-// 提交后调用方还要清理会话缓存并通知本人，ResetUserMfa 已包含这两步。
-func ResetUserMfaTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (bool, error) {
+// 提交后调用方还要清理会话缓存并通知本人。若预读时为空、加锁后出现新绑定，则整笔拒绝。
+func ResetUserMfaTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, checked bool) (bool, error) {
 	state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 	if err != nil {
 		return false, err
 	}
-	if state.MfaSecret == "" && state.MfaEnabledAt == nil && len(state.RecoveryHashes()) == 0 {
+	if !state.HasMfaData() {
 		return false, nil
+	}
+	if !checked {
+		return false, inputerror.Invalid("auth.mfa_not_supported")
 	}
 	result, err := dao.AdminUser.Ctx(ctx).TX(tx).
 		Where(do.AdminUser{TenantId: tenantId, Id: userId}).

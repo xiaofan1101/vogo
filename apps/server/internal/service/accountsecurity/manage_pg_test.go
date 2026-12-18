@@ -24,10 +24,10 @@ import (
 	"vogo/utility/snowflake"
 )
 
-func assertMfaPolicyBlocked(t *testing.T, ctx context.Context, c model.SecurityCommand, bound bool) {
+func assertMfaPolicyBlocked(t *testing.T, ctx context.Context, c model.SecurityCommand, bound bool, available func(bool)) {
 	t.Helper()
-	envelope.SetLoader(func(context.Context) (envelope.Settings, error) { return envelope.DefaultSettings(), nil })
-	defer envelope.SetLoader(nil)
+	available(false)
+	defer available(true)
 	err := Apply(ctx, c)
 	if msg, ok := inputerror.Message(err); !ok || msg.Key != "auth.mfa_not_supported" {
 		t.Fatalf("%s without MFA support: %v", c.Action, err)
@@ -44,6 +44,7 @@ func assertMfaPolicyBlocked(t *testing.T, ctx context.Context, c model.SecurityC
 }
 
 func TestMfaRequirementActionsPostgres(t *testing.T) {
+	available := envelope.UseProbeKeyForTest(t)
 	for _, member := range []bool{false, true} {
 		t.Run(realm(member), func(t *testing.T) {
 			bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
@@ -61,7 +62,7 @@ func TestMfaRequirementActionsPostgres(t *testing.T) {
 					}
 				}
 				c := model.SecurityCommand{Action: "require-mfa", Member: member, IDs: []int64{id}}
-				assertMfaPolicyBlocked(t, ctx, c, false)
+				assertMfaPolicyBlocked(t, ctx, c, false, available)
 				if member {
 					_, sealed, err := systemcredential.NewMfaSecret(ctx, systemcredential.MemberMfaTenant(tenant), id)
 					if err != nil {
@@ -75,7 +76,7 @@ func TestMfaRequirementActionsPostgres(t *testing.T) {
 					return err
 				}
 				c.Action, c.OperatorCode = "rebind", f.OperatorCode
-				assertMfaPolicyBlocked(t, ctx, c, true)
+				assertMfaPolicyBlocked(t, ctx, c, true, available)
 				if len(f.OperationLog.Changes()) != 0 {
 					t.Fatal("a rejected action recorded a successful change")
 				}
@@ -97,6 +98,7 @@ func TestMfaRequirementActionsPostgres(t *testing.T) {
 }
 
 func TestSecurityScopeAndStepUpPostgres(t *testing.T) {
+	envelope.UseProbeKeyForTest(t)
 	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		// 开启要求只会加强保护，不复核；取消个人要求会削弱保护，必须复核。
 		c := model.SecurityCommand{Action: "require-mfa", IDs: []int64{f.Actor}}
@@ -164,6 +166,7 @@ func TestSecurityPermissionIsActionSpecificPostgres(t *testing.T) {
 }
 
 func TestMemberPolicyAndVerifiedDeliveryPostgres(t *testing.T) {
+	envelope.UseProbeKeyForTest(t)
 	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		id := snowflake.GenID()
 		username := fmt.Sprintf("account_%d", id)

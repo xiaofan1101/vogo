@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"os"
 	"strings"
 
 	_ "github.com/gogf/gf/contrib/drivers/pgsql/v2"
@@ -20,10 +22,31 @@ import (
 )
 
 func main() {
+	ctx := gctx.GetInitCtx()
+	diagnostic, err := cmd.NewEncryptionCommand()
+	if err == nil {
+		err = cmd.Main.AddCommand(diagnostic, cmd.NewVersionCommand())
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, safelog.DiagnosticError(err))
+		os.Exit(3)
+	}
+	// 只读诊断不建立日志目录，不启动日志外发。单独返回诊断退出码。
+	if len(os.Args) > 1 && os.Args[1] == "encryption" {
+		value, err := cmd.Main.RunWithValueError(ctx)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "usage: vogo-server encryption check")
+			os.Exit(3)
+		}
+		if code, ok := value.(int); ok {
+			os.Exit(code)
+		}
+		return
+	}
+
 	// 运行日志按 JSON 写文件和标准输出，同时交给日志外发（启用了运行日志外发目标时才放进外发队列）。
 	glog.SetDefaultHandler(logforwardservice.LogHandler)
 
-	ctx := gctx.GetInitCtx()
 	// 运行模式由配置文件的 system.mode 决定，要在任何地方读取运行模式（数据目录、日志、生产检查）之前设好。
 	if _, err := runmode.Apply(ctx, g.Cfg()); err != nil {
 		g.Log().Fatalf(ctx, "运行模式配置无效 error=%s", safelog.DiagnosticError(err))
@@ -38,9 +61,6 @@ func main() {
 		if err != nil {
 			g.Log().Fatalf(ctx, "设置日志目录失败 error=%s", safelog.DiagnosticError(err))
 		}
-	}
-	if err := cmd.Main.AddCommand(cmd.NewVersionCommand()); err != nil {
-		g.Log().Fatalf(ctx, "注册 version 命令失败 error=%s", safelog.DiagnosticError(err))
 	}
 	cmd.Main.Run(ctx)
 }

@@ -14,6 +14,7 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/safelog"
+	"vogo/internal/library/servernode"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -82,10 +83,34 @@ func (s *sConfig) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
 	return settings, nil
 }
 
-// CheckMfaRequirement 在租户或个人强制绑定前核对系统配置，避免账号被限制在无法完成的绑定步骤。
+// CheckMfaRequirement 在业务事务和操作人复核前实测本机，并确认其他在线节点的报告仍然有效。
 func CheckMfaRequirement(ctx context.Context) error {
-	if !envelope.Configured(ctx) {
+	p := envelope.Probe(ctx)
+	if p.Status != envelope.ProbeOK {
+		// 探测失败已由 Probe 记录脱敏诊断。未配置不属于故障，只在拦截操作时记一条。
+		if p.Status == envelope.ProbeUnconfigured {
+			g.Log().Warningf(ctx, "二次验证操作已拦截 node=local status=%s", p.Status)
+		}
 		return inputerror.Invalid("auth.mfa_not_supported")
+	}
+	nodes, err := servernode.OnlineNodes(ctx)
+	if err != nil {
+		g.Log().Warningf(ctx, "读取主密钥探测结果失败 error=%s", safelog.DiagnosticError(err))
+		return inputerror.Invalid("auth.mfa_not_supported")
+	}
+	for _, n := range nodes {
+		if n.IsCurrent() {
+			continue
+		}
+		status := n.ProbeState(p.Ref)
+		if status != envelope.ProbeOK {
+			check, reason := "", ""
+			if status == envelope.ProbeFail {
+				check, reason = n.Probe.Check, n.Probe.Reason
+			}
+			g.Log().Warningf(ctx, "其他在线节点无法确认二次验证可用 node=%d status=%s check=%s reason=%s", n.NodeID, status, check, reason)
+			return inputerror.Invalid("auth.mfa_not_supported")
+		}
 	}
 	return nil
 }

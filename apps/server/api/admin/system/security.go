@@ -57,13 +57,13 @@ type UserSecurityRes struct {
 }
 
 type UserManageSecurityReq struct {
-	g.Meta   `path:"/security" method:"post" tags:"用户管理" summary:"管理用户账号安全" transaction:"service"`
-	Ids      []int64     `json:"ids" v:"required|max-length:100#user.ids_required|common.batch_limit"`
-	Action   string      `json:"action" v:"required|max-length:32#user.security_unavailable|user.security_unavailable"`
-	Device   string      `json:"device" v:"max-length:64#user.security_unavailable"`
-	From     *gtime.Time `json:"from"`
-	Until    *gtime.Time `json:"until"`
-	Password string      `json:"password" v:"max-length:128#auth.password_input_too_long" dc:"操作人当前登录密码，只有要求重新绑定、作废恢复码、取消个人二次验证要求时需要；企业身份源账号没有本地密码，留空"`
+	g.Meta       `path:"/security" method:"post" tags:"用户管理" summary:"管理用户账号安全" transaction:"service"`
+	Ids          []int64     `json:"ids" v:"required|max-length:100#user.ids_required|common.batch_limit"`
+	Action       string      `json:"action" v:"required|max-length:32#user.security_unavailable|user.security_unavailable"`
+	Device       string      `json:"device" v:"max-length:64#user.security_unavailable"`
+	From         *gtime.Time `json:"from"`
+	Until        *gtime.Time `json:"until"`
+	OperatorCode string      `json:"operatorCode" v:"max-length:6#auth.mfa_code_incorrect" dc:"操作人验证器的 6 位动态码"`
 }
 type UserManageSecurityRes struct{}
 
@@ -71,6 +71,6 @@ type UserVerifyContactReq struct {
 	g.Meta   `path:"/verify-contact" method:"post" tags:"个人中心" summary:"确认本人联系方式" transaction:"service"`
 	Channel  string `json:"channel" v:"required|in:email,sms|max-length:5#user.security_unavailable|user.security_unavailable|user.security_unavailable"`
 	Code     string `json:"code" v:"required|length:6,6#auth.reset_code_invalid|auth.reset_code_invalid"`
-	Password string `json:"password" v:"max-length:128#auth.password_input_too_long" dc:"本人当前登录密码；企业身份源账号没有本地密码，留空"`
+	Password string `json:"password" v:"required|max-length:128#auth.login_password_required|auth.password_input_too_long" dc:"本人当前登录密码，仅支持本地账号"`
 }
 type UserVerifyContactRes struct{}

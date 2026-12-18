@@ -25,7 +25,7 @@ type LoginOutput struct {
 	MustChangePassword bool
 	// PasswordExpired 表示本地密码超过了有效天数；此时 MustChangePassword 也为 true，登录后只能先修改密码。
 	PasswordExpired bool
-	// MfaRequired 表示密码正确但账号开启了二次验证：此时不签发令牌，只返回 MfaTicket，凭它和验证码完成第二步。
+	// MfaRequired 表示第一步认证通过但账号开启了二次验证：此时不签发令牌，只返回 MfaTicket，凭它和验证码完成第二步。
 	MfaRequired bool
 	MfaTicket   string
 	// MfaSetupRequired 表示租户要求后台账号开启二次验证而该账号还没有绑定，登录后只能先去绑定。
@@ -43,7 +43,7 @@ type LoginMfaInput struct {
 // AccountMfaStatus 是当前账号的二次验证状态。
 type AccountMfaStatus struct {
 	Enabled bool
-	// Available 为 false 表示账号由企业身份源登录，不使用本系统的二次验证。
+	// Available 表示当前能否绑定或使用验证器，与登录方式无关。
 	Available              bool
 	Required               bool
 	EnabledAt              *gtime.Time
@@ -58,7 +58,7 @@ type AccountMfaSetup struct {
 	Account    string
 }
 
-// AccountMfaDisableInput 关闭二次验证需要当前密码，加上动态码或恢复码。
+// AccountMfaDisableInput 关闭二次验证需要动态码或恢复码，本地账号还需当前密码。
 type AccountMfaDisableInput struct {
 	Password string
 	Code     string

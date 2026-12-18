@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "Ambang penguncian gagal masuk",
   "config.items.security.login.maxFailedAttempts.remark": "Berlaku bersama untuk masuk dengan kata sandi admin dan anggota: jika satu IP gagal sebanyak ini untuk satu akun dalam durasi penguncian, IP tersebut diblokir untuk masuk ke akun itu; 0 berarti tanpa penguncian",
   "config.items.security.mfa.requireAdmin.name": "Wajibkan autentikasi dua faktor untuk akun admin",
-  "config.items.security.mfa.requireAdmin.remark": "Jika aktif, akun admin di tenant ini yang masuk dengan kata sandi lokal harus menautkan autentikasi dua faktor (TOTP) sebelum menggunakan fitur lain; akun sumber identitas perusahaan tidak terpengaruh. Diatur terpisah untuk platform dan setiap tenant",
+  "config.items.security.mfa.requireAdmin.remark": "Semua akun admin, termasuk akun penyedia identitas perusahaan, harus menyiapkan autentikator sebelum menggunakan fitur lain. Atur secara terpisah untuk platform dan setiap penyewa.",
   "config.items.security.password.forceChangeOnReset.name": "Wajibkan ganti kata sandi setelah diatur ulang",
   "config.items.security.password.forceChangeOnReset.remark": "Setelah administrator mengatur ulang kata sandi, pengguna harus mengubahnya saat masuk pertama kali",
   "config.items.security.password.historyCount.name": "Pemeriksaan riwayat kata sandi",

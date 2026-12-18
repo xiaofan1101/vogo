@@ -20,8 +20,8 @@ type RoleWorkspaceRes struct {
 }
 
 type RolePermissionSaveReq struct {
-	g.Meta           `path:"/permissions" method:"post" tags:"角色管理" summary:"原子保存角色资料及四类权限，版本冲突返回 409"`
-	OperatorPassword string `json:"operatorPassword" v:"max-length:128#auth.password_input_too_long"`
+	g.Meta       `path:"/permissions" method:"post" tags:"角色管理" summary:"原子保存角色资料及四类权限，版本冲突返回 409"`
+	OperatorCode string `json:"operatorCode" v:"max-length:6#auth.mfa_code_incorrect" dc:"操作人验证器的 6 位动态码"`
 	RoleProfile
 }
 

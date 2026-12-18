@@ -5,7 +5,7 @@ export interface SecurityTarget {
   username: string;
 }
 /**
- * 会削弱账号保护的操作，提交前要输入操作人的登录密码复核，与后端 stepUpActions 和两端的重置二次验证接口一致。
+ * 会削弱账号保护的操作，提交前要输入操作人自己的验证器动态码复核，与后端 stepUpActions 和两端的重置二次验证接口一致。
  * 锁定、解锁、下线、有效期、改密要求、开启二次验证要求和各类发送不复核，与用户管理、在线用户等原有入口一致。
  */
 export const stepUpActions = ['reset-mfa', 'rebind', 'renew-codes', 'cancel-mfa'];

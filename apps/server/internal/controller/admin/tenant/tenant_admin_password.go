@@ -24,7 +24,7 @@ func (c *cTenant) Admins(ctx context.Context, req *v1.TenantAdminListReq) (res *
 
 // ResetAdminPassword 为租户管理员生成只显示一次的临时密码。
 func (c *cTenant) ResetAdminPassword(ctx context.Context, req *v1.TenantAdminPasswordResetReq) (res *v1.TenantAdminPasswordResetRes, err error) {
-	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}

@@ -4,11 +4,15 @@ import { useRoute, useRouter } from 'vue-router';
 
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
+
+import LoginMfaStep from './login-mfa-step.vue';
+
 defineOptions({ name: 'IdentityCallback' });
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const failed = ref(false);
+const mfaTicket = ref('');
 onMounted(async () => {
   const code = String(route.query.code || route.query.authCode || '');
   const state = String(route.query.state || '');
@@ -20,15 +24,22 @@ onMounted(async () => {
   );
   try {
     if (!code || !state) throw new Error('invalid callback');
-    await auth.authIdentityLogin({ code, state });
+    const result = await auth.authIdentityLogin({ code, state });
+    mfaTicket.value = result.mfaTicket ?? '';
   } catch {
     failed.value = true;
   }
 });
 </script>
 <template>
+  <LoginMfaStep
+    v-if="mfaTicket"
+    :ticket="mfaTicket"
+    @back="router.replace('/auth/login')"
+    @success="mfaTicket = ''"
+  />
   <a-result
-    v-if="failed"
+    v-else-if="failed"
     status="error"
     :title="$t('identity.loginFailed')"
     :sub-title="$t('identity.loginFailedHint')"

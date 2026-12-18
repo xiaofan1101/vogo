@@ -55,6 +55,7 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.clearAllMocks();
   routing.query = {};
+  delete user.userInfo.localPassword;
 });
 
 async function settle() {
@@ -156,7 +157,30 @@ describe('profile two-factor verification', () => {
     expect(byTestId('mfa-recovery-remaining')!.textContent).toContain('"count":10');
   });
 
-  it('explains that enterprise identity accounts cannot enable MFA here', async () => {
+  it('allows external accounts to disable MFA without a local password', async () => {
+    user.userInfo.localPassword = false;
+    api.getMfaStatusApi.mockResolvedValue({
+      available: true,
+      enabled: true,
+      required: false,
+      recoveryCodesRemaining: 10,
+    });
+    await mountSetting();
+    byTestId('mfa-disable')!.click();
+    await settle();
+    expect(document.querySelector('.ant-modal input[type="password"]')).toBeNull();
+    const code = document.querySelector<HTMLInputElement>(
+      '.ant-modal input[autocomplete="one-time-code"]',
+    )!;
+    code.value = '123456';
+    code.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    await settle();
+    expect(api.disableMfaApi).toHaveBeenCalledWith({ code: '123456' });
+  });
+
+  it('explains that MFA is temporarily unavailable', async () => {
     api.getMfaStatusApi.mockResolvedValue({
       available: false,
       enabled: false,

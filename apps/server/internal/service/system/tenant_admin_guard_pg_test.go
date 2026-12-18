@@ -19,17 +19,16 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/service/system/protection"
 	systemrole "vogo/internal/service/system/role"
 	systemuser "vogo/internal/service/system/user"
+	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
 const (
-	adminGuardPassword   = "Admin-Guard-918!"
 	adminLockWaitTimeout = 5 * time.Second
 	adminLockPollEvery   = 20 * time.Millisecond
 	tenantAdminRealName  = "租户管理员回归"
@@ -73,12 +72,8 @@ func seedTwoTenantAdmins(t *testing.T) adminTenantSeed {
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: seed.role, TenantId: seed.tenant, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, IsBuiltin: true, DataScope: systemaccess.DataScopeAll, Status: 1}).Insert(); err != nil {
 			return err
 		}
-		hash, err := systemcredential.HashPassword(adminGuardPassword)
-		if err != nil {
-			return err
-		}
 		for _, userId := range []int64{seed.first, seed.second} {
-			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: userId, TenantId: seed.tenant, Username: seed.username(userId), Password: hash, RealName: tenantAdminRealName, Status: consts.StatusEnabled}).Insert(); err != nil {
+			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: userId, TenantId: seed.tenant, Username: seed.username(userId), Password: "unusable-test-hash", RealName: tenantAdminRealName, Status: consts.StatusEnabled}).Insert(); err != nil {
 				return err
 			}
 			if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: seed.tenant, UserId: userId, RoleId: seed.role}).Insert(); err != nil {
@@ -158,7 +153,15 @@ func TestConcurrentAdminRemovalsQueueOnTheTenantAdminLockPostgres(t *testing.T) 
 		t.Fatal(err)
 	}
 	verified := func(id int64) context.Context {
-		ctx, err := protection.Confirm(seed.as(id), adminGuardPassword)
+		var code string
+		if err := tenancy.Service().WithTenantContext(seed.as(id), seed.tenant, func(ctx context.Context, tx gdb.TX) error {
+			var err error
+			code, err = bizfixture.EnableOperatorMfa(ctx, tx, seed.tenant, id)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		ctx, err := protection.Confirm(seed.as(id), code)
 		if err != nil {
 			t.Fatal(err)
 		}

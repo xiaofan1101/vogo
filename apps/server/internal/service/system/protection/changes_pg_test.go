@@ -17,7 +17,6 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/service/system/credential"
 	"vogo/internal/service/system/guard"
 	"vogo/internal/service/system/identity"
 	"vogo/internal/service/system/menu"
@@ -29,25 +28,17 @@ import (
 )
 
 const (
-	tenant           = consts.DefaultTenantId
-	operatorPassword = "Own-Login-3859!"
-	newPassword      = "Change-This-673!"
-	resetCode        = "system:user:resetPwd"
+	tenant      = consts.DefaultTenantId
+	newPassword = "Change-This-673!"
+	resetCode   = "system:user:resetPwd"
 )
 
 // 外层夹具总是回滚，不释放它的投递钩子。每次业务调用用单独的保存点模拟请求事务。
 func withOperator(t *testing.T, run func(context.Context, gdb.TX, bizfixture.Fixture) error) {
 	t.Helper()
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx, _ = tenancy.WithAfterCommitHooks(ctx)
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Username: "operator", ClientIP: fmt.Sprintf("192.0.2.%d", snowflake.GenID()%250)})
-		hash, err := credential.HashPassword(operatorPassword)
-		if err != nil {
-			return err
-		}
-		if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.Actor}).Data(do.AdminUser{Password: hash}).Update(); err != nil {
-			return err
-		}
 		return run(ctx, tx, f)
 	})
 }
@@ -73,7 +64,7 @@ func TestResetPasswordProtectionPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		reset := func(pass string, ids ...int64) error { return user.User().ResetPassword(ctx, ids, newPassword, pass) }
+		reset := func(code string, ids ...int64) error { return user.User().ResetPassword(ctx, ids, newPassword, code) }
 		if err = reset("", f.User); err != nil {
 			return err
 		}
@@ -83,13 +74,13 @@ func TestResetPasswordProtectionPostgres(t *testing.T) {
 		if err = reset("", f.User, admin); gerror.Code(err).Code() != consts.CodeStepUpRequired {
 			return fmt.Errorf("mixed batch must require confirmation: %v", err)
 		}
-		if err = reset("incorrect", admin); gerror.Code(err).Code() != consts.CodePasswordWrong {
-			return fmt.Errorf("expected wrong password: %v", err)
+		if err = reset("incorrect", admin); gerror.Code(err).Code() != consts.CodeParamInvalid {
+			return fmt.Errorf("expected incorrect code: %v", err)
 		}
 		if err = checkInbox(ctx, tx, admin, 0); err != nil {
 			return err
 		}
-		if err = reset(operatorPassword, f.User, admin); err != nil {
+		if err = reset(f.OperatorCode, f.User, admin); err != nil {
 			return err
 		}
 		if err = checkInbox(ctx, tx, f.User, 0); err != nil {
@@ -101,10 +92,10 @@ func TestResetPasswordProtectionPostgres(t *testing.T) {
 		if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.Actor}).Data(do.AdminUser{IdentitySourceId: 7, LocalLoginEnabled: false}).Update(); err != nil {
 			return err
 		}
-		if err = reset("", admin); err != nil {
-			return err
+		if err = reset("", admin); gerror.Code(err).Code() != consts.CodeStepUpRequired {
+			return fmt.Errorf("external account bypassed verification: %v", err)
 		}
-		return checkInbox(ctx, tx, admin, 2)
+		return checkInbox(ctx, tx, admin, 1)
 	})
 }
 
@@ -182,7 +173,7 @@ func TestLossOfLastPrivilegeRequiresConfirmationPostgres(t *testing.T) {
 				if err = checkInbox(ctx, tx, id, 0); err != nil {
 					return err
 				}
-				verified, err := protection.Confirm(ctx, operatorPassword)
+				verified, err := protection.Confirm(ctx, f.OperatorCode)
 				if err != nil {
 					return err
 				}
@@ -208,6 +199,10 @@ func TestLossOfLastPrivilegeRequiresConfirmationPostgres(t *testing.T) {
 
 func TestProfileContactsRequireConfirmationPostgres(t *testing.T) {
 	withOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		verified, err := protection.Confirm(ctx, f.OperatorCode)
+		if err != nil {
+			return err
+		}
 		target := do.AdminUser{TenantId: tenant, Id: f.Actor}
 		profile := model.UpdateCurrentUserProfileInput{RealName: "新姓名", Email: "old@example.org", Phone: "13900000001"}
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(target).Data(g.Map{"email": profile.Email, "phone": profile.Phone, "email_verified_at": gtime.Now(), "phone_verified_at": gtime.Now()}).Update(); err != nil {
@@ -222,10 +217,6 @@ func TestProfileContactsRequireConfirmationPostgres(t *testing.T) {
 		profile.Email = "New@example.org"
 		if err := user.User().UpdateCurrentProfile(ctx, profile); gerror.Code(err).Code() != consts.CodeStepUpRequired {
 			return fmt.Errorf("profile must challenge: %v", err)
-		}
-		verified, err := protection.Confirm(ctx, operatorPassword)
-		if err != nil {
-			return err
 		}
 		if err = user.User().UpdateCurrentProfile(verified, profile); err != nil {
 			return err
@@ -291,7 +282,7 @@ func TestRemovingIdentityMappingRequiresConfirmationPostgres(t *testing.T) {
 		if ok, e := guard.IsPrivilegedAccountTx(ctx, tx, tenant, f.User); e != nil || !ok {
 			return fmt.Errorf("mapping did not roll back: %v", e)
 		}
-		verified, err := protection.Confirm(ctx, operatorPassword)
+		verified, err := protection.Confirm(ctx, f.OperatorCode)
 		if err != nil {
 			return err
 		}
@@ -324,7 +315,7 @@ func TestLargeRoleLossNotifiesEveryMemberPostgres(t *testing.T) {
 		if _, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(grants).Insert(); err != nil {
 			return err
 		}
-		verified, err := protection.Confirm(ctx, operatorPassword)
+		verified, err := protection.Confirm(ctx, f.OperatorCode)
 		if err != nil {
 			return err
 		}
@@ -363,7 +354,7 @@ func TestEditingAdministratorContactsPostgres(t *testing.T) {
 		if err = checkInbox(ctx, tx, id, 0); err != nil {
 			return err
 		}
-		verified, err := protection.Confirm(ctx, operatorPassword)
+		verified, err := protection.Confirm(ctx, f.OperatorCode)
 		if err != nil {
 			return err
 		}

@@ -552,7 +552,7 @@ type UserInfoOutput struct {
 	PasswordExpired bool
 	// MfaSetupRequired 表示租户要求开启二次验证而账号尚未绑定。
 	MfaSetupRequired bool
-	// LocalPassword 表示账号有本地登录密码，账号安全操作要求它复核。
+	// LocalPassword 表示账号有本地登录密码，用于本人确认联系方式或关闭验证器。
 	LocalPassword bool
 	// TenantMaintenance 是维护范围（维护中只能看、不能改）：tenant 平台给这个租户设的维护，platform 平台整体维护，不在维护中时为空；
 	// TenantMaintenanceStartedAt 是进入维护的时间。

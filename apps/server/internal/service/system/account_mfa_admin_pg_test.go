@@ -15,6 +15,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/accountmfa"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
@@ -47,8 +48,8 @@ func setFixtureUserPassword(ctx context.Context, tx gdb.TX, userID int64, passwo
 	return err
 }
 
-// 「要求后台账号开启二次验证」默认关闭（新装系统偏宽松），开启后未绑定的本地账号仍拿到令牌，但带着必须先绑定的标记；
-// 已开启的账号和企业身份源账号不受影响。配置按平台和每个租户分别设置，不继承。
+// 「要求后台账号开启二次验证」默认关闭（新装系统偏宽松），开启后未绑定的账号仍拿到令牌，但带着必须先绑定的标记；
+// 本地和企业身份源账号均适用，已开启的账号不受影响。配置按平台和每个租户分别设置，不继承。
 func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
 	if def, ok := systemconfig.DefinitionFor(systemconfig.AdminMfaRequiredKey); !ok || def.Inherit || def.Default != "false" {
 		t.Fatalf("security.mfa.requireAdmin must default to off and be set per tenant, got %+v", def)
@@ -59,19 +60,16 @@ func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
 		if err := setFixtureUserPassword(ctx, tx, f.User, password); err != nil {
 			return err
 		}
-		if systemcredential.AdminMfaRequiredTx(ctx, tx, tenant) || systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, nil, false) {
+		if systemcredential.AdminMfaRequiredTx(ctx, tx, tenant) || systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, nil, false) {
 			return errors.New("MFA must not be required by default")
 		}
 		if err := requireAdminMfaTx(ctx, tx, tenant); err != nil {
 			return err
 		}
-		if !systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, nil, false) {
+		if !systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, nil, false) {
 			return errors.New("an unbound local account must be asked to bind MFA")
 		}
-		if systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 42, nil, false) {
-			return errors.New("enterprise identity accounts must not be asked to bind MFA")
-		}
-		if systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, gtime.Now(), false) {
+		if systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, gtime.Now(), false) {
 			return errors.New("an account with MFA enabled must not be asked again")
 		}
 		out, err := systemauth.Auth().Login(fixtureClientIP(ctx), model.LoginInput{TenantID: tenant, Username: f.Username, Password: password})
@@ -205,8 +203,8 @@ func TestResetUserMfaCannotCrossTenantsPostgres(t *testing.T) {
 	})
 }
 
-// 企业身份源（SSO/LDAP）登录由身份源负责认证强度：即使账号留有二次验证数据、租户要求二次验证，也直接签发令牌。
-func TestExternalIdentityLoginSkipsMfaPostgres(t *testing.T) {
+// 企业登录先完成外部身份认证，再按租户要求绑定、核验本系统的二次验证。
+func TestExternalIdentityLoginMfaPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
 		sourceID, identityID := snowflake.GenID(), snowflake.GenID()
@@ -222,18 +220,120 @@ func TestExternalIdentityLoginSkipsMfaPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.User}).Data(do.AdminUser{IdentitySourceId: sourceID, LocalLoginEnabled: false}).Update(); err != nil {
 			return err
 		}
-		if err := seedAccountMfaTx(ctx, tx, tenant, f.User); err != nil {
-			return err
-		}
 		if err := requireAdminMfaTx(ctx, tx, tenant); err != nil {
 			return err
 		}
-		out, err := systemauth.Auth().Login(fixtureClientIP(ctx), model.LoginInput{TenantID: tenant, Username: f.Username, ExternalIdentityID: identityID})
-		if err != nil {
-			return fmt.Errorf("external identity login: %w", err)
+		client := fixtureClientIP(ctx)
+		login := func() (*model.LoginOutput, error) {
+			return systemauth.Auth().Login(client, model.LoginInput{TenantID: tenant, Username: f.Username, ExternalIdentityID: identityID})
 		}
-		if out.MfaRequired || out.MfaSetupRequired || out.AccessToken == "" {
-			return fmt.Errorf("an external identity login must not ask for MFA, got %+v", out)
+		out, err := login()
+		if err != nil {
+			return err
+		}
+		if out.AccessToken == "" || !out.MfaSetupRequired || out.MfaRequired {
+			return errors.New("external login did not require MFA setup")
+		}
+		self := bizctx.WithValues(client, bizctx.Values{UserID: f.User, Username: f.Username})
+		info, err := systemuser.User().GetUserInfo(self, f.User)
+		if err != nil {
+			return err
+		}
+		if !info.MfaSetupRequired || info.LocalPassword {
+			return errors.New("external account profile skipped MFA setup or exposed a local password")
+		}
+		status, err := systemuser.AccountMfa().Status(self)
+		if err != nil {
+			return err
+		}
+		if !status.Available || !status.Required || status.Enabled {
+			return errors.New("external account cannot enroll")
+		}
+		setup, err := systemuser.AccountMfa().Setup(self)
+		if err != nil {
+			return err
+		}
+		secret := decodeMfaSecret(t, setup.Secret)
+		step := accountmfa.StepAt(time.Now())
+		recovery, err := systemuser.AccountMfa().Enable(self, accountmfa.CodeAt(secret, step))
+		if err != nil {
+			return err
+		}
+		for i, code := range []string{accountmfa.CodeAt(secret, step+1), recovery[0], recovery[1]} {
+			first, err := login()
+			if err != nil {
+				return err
+			}
+			if !first.MfaRequired || first.MfaTicket == "" || first.AccessToken != "" {
+				return errors.New("external login skipped the second step")
+			}
+			if i == 2 {
+				if _, err = dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{Id: sourceID, TenantId: tenant}).Data(do.AdminIdentitySource{Status: consts.StatusDisabled}).Update(); err != nil {
+					return err
+				}
+			}
+			result, err := systemauth.Auth().VerifyLoginMfa(client, model.LoginMfaInput{Ticket: first.MfaTicket, Code: code})
+			if i == 2 {
+				if err == nil || result != nil {
+					return errors.New("disabled source accepted in second step")
+				}
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if result.AccessToken == "" || result.MfaRequired || result.MfaSetupRequired {
+				return errors.New("second step failed to issue token")
+			}
+		}
+		if err = systemuser.User().ResetMfa(ctx, f.User); err != nil {
+			return err
+		}
+		status, err = systemuser.AccountMfa().Status(self)
+		if err != nil {
+			return err
+		}
+		if status.Enabled || !status.Required {
+			return errors.New("reset did not require enrollment again")
+		}
+		return nil
+	})
+}
+
+func TestExternalAccountMfaSelfServicePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).
+			Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: f.User}).
+			Data(do.AdminUser{IdentitySourceId: snowflake.GenID(), LocalLoginEnabled: false}).Update()); err != nil {
+			return err
+		}
+		self := bizctx.WithValues(fixtureClientIP(ctx), bizctx.Values{UserID: f.User, Username: f.Username})
+		mfa := systemuser.AccountMfa()
+		setup, err := mfa.Setup(self)
+		if err != nil {
+			return err
+		}
+		secret, step := decodeMfaSecret(t, setup.Secret), accountmfa.StepAt(time.Now())
+		old, err := mfa.Enable(self, accountmfa.CodeAt(secret, step))
+		if err != nil {
+			return err
+		}
+		fresh, err := mfa.RegenerateRecoveryCodes(self, accountmfa.CodeAt(secret, step+1))
+		if err != nil {
+			return err
+		}
+		if err := mfa.Disable(self, model.AccountMfaDisableInput{Code: old[0]}); err == nil {
+			return errors.New("revoked recovery code disabled MFA")
+		}
+		if err := mfa.Disable(self, model.AccountMfaDisableInput{Code: fresh[0]}); err != nil {
+			return err
+		}
+		status, err := mfa.Status(self)
+		if err != nil {
+			return err
+		}
+		if status.Enabled || !status.Available {
+			return errors.New("external account could not disable and enroll again")
 		}
 		return nil
 	})

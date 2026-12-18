@@ -1,6 +1,6 @@
 import { createApp, h, nextTick, ref } from 'vue';
 
-import Antd from 'ant-design-vue';
+import Antd, { message, Modal } from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import AccountSecurity from '../index.vue';
@@ -8,21 +8,25 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   manage: vi.fn(),
   access: new Set<string>(),
-  userInfo: { localPassword: true } as { localPassword?: boolean },
+  status: vi.fn(async () => ({ available: true, enabled: true })),
+  userReset: vi.fn(),
+  memberReset: vi.fn(),
   translated: new Set<string>(),
 }));
 vi.mock('#/api/account-security', () => ({
   getSecurityApi: mocks.get,
   manageSecurityApi: mocks.manage,
 }));
-vi.mock('#/api/member/member', () => ({ resetMemberMfaApi: vi.fn() }));
-vi.mock('#/api/system/user-mfa', () => ({ resetUserMfaApi: vi.fn() }));
+vi.mock('#/api/member/member', () => ({ resetMemberMfaApi: mocks.memberReset }));
+vi.mock('#/api/system/user-mfa', () => ({
+  getMfaStatusApi: mocks.status,
+  resetUserMfaApi: mocks.userReset,
+}));
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
     hasAccessByCodes: (codes: string[]) => codes.every((code) => mocks.access.has(code)),
   }),
 }));
-vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: mocks.userInfo }) }));
 vi.mock('#/locales', () => ({
   $t: (key: string) => (mocks.translated.has(key) ? `t:${key}` : key),
   $te: (key: string) => mocks.translated.has(key),
@@ -35,10 +39,11 @@ async function flush() {
   await nextTick();
 }
 afterEach(() => {
+  Modal.destroyAll();
+  message.destroy();
   cleanups.splice(0).forEach((f) => f());
   mocks.access.clear();
   mocks.translated.clear();
-  mocks.userInfo = { localPassword: true };
   vi.clearAllMocks();
   document.body.innerHTML = '';
 });
@@ -92,8 +97,10 @@ describe('account security drawer', () => {
     await flush();
     const ok = document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!;
     expect(ok.disabled).toBe(true);
-    const pwd = document.querySelector<HTMLInputElement>('.ant-modal input[type="password"]')!;
-    pwd.value = 'operator-test';
+    const pwd = document.querySelector<HTMLInputElement>(
+      '.ant-modal input[autocomplete="one-time-code"]',
+    )!;
+    pwd.value = '012345';
     pwd.dispatchEvent(new Event('input'));
     await flush();
     ok.click();
@@ -103,28 +110,28 @@ describe('account security drawer', () => {
       expect.objectContaining({
         ids: ['12', '24'],
         action: 'cancel-mfa',
-        password: 'operator-test',
+        operatorCode: '012345',
       }),
     );
   });
-  it('does not ask for a password on actions that do not weaken protection', async () => {
+  it('does not ask for a code on actions that do not weaken protection', async () => {
     mocks.access.add('member:tenant-member:force-password-change');
     mocks.access.add('member:tenant-member:lock');
     const view = await mount(true, ['12']);
     for (const action of ['require', 'lock']) {
       view.confirm(action, { id: '12', username: 'member' });
       await flush();
-      expect(document.querySelector('.ant-modal input[type="password"]')).toBeNull();
+      expect(document.querySelector('.ant-modal input[autocomplete="one-time-code"]')).toBeNull();
       document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
       await flush();
     }
     expect(mocks.manage).toHaveBeenCalledWith(
       true,
-      expect.objectContaining({ action: 'require', password: '' }),
+      expect.objectContaining({ action: 'require', operatorCode: '' }),
     );
     expect(mocks.manage).toHaveBeenCalledWith(
       true,
-      expect.objectContaining({ action: 'lock', password: '' }),
+      expect.objectContaining({ action: 'lock', operatorCode: '' }),
     );
   });
   it('disables destructive actions on the current account even when it has permission', async () => {
@@ -138,21 +145,47 @@ describe('account security drawer', () => {
     expect(button('system.texts.resetMfa')?.disabled).toBe(true);
     expect(mocks.manage).not.toHaveBeenCalled();
   });
-  it('lets an operator without a local password confirm without typing one', async () => {
-    mocks.userInfo = { localPassword: false };
-    mocks.access.add('member:tenant-member:policy');
-    const view = await mount(true, []);
-    view.confirm('cancel-mfa', { id: '13', username: 'member' });
+  it.each([true, false])('requires a dynamic code to reset MFA (member %s)', async (member) => {
+    const view = await mount(member, []);
+    view.confirm('reset-mfa', { id: '13', username: 'target' });
     await flush();
-    expect(document.querySelector('.ant-modal input[type="password"]')).toBeNull();
+    const field = document.querySelector<HTMLInputElement>(
+      '.ant-modal input[autocomplete="one-time-code"]',
+    )!;
     const ok = document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!;
-    expect(ok.disabled).toBe(false);
+    expect(ok.disabled).toBe(true);
+    field.value = '012345';
+    field.dispatchEvent(new Event('input'));
+    await flush();
     ok.click();
     await flush();
-    expect(mocks.manage).toHaveBeenCalledWith(
-      true,
-      expect.objectContaining({ ids: ['13'], action: 'cancel-mfa', password: '' }),
-    );
+    expect(member ? mocks.memberReset : mocks.userReset).toHaveBeenCalledWith('13', '012345');
+    expect(mocks.manage).not.toHaveBeenCalled();
+  });
+  it('allows an external account to be required to enroll', async () => {
+    mocks.access.add('system:user:policy');
+    mocks.get.mockResolvedValue({ local: false, mfaEnabled: false, mfaRequired: false });
+    const view = await mount(false, []);
+    await view.open({ id: '13', username: 'external' });
+    await flush();
+    expect(button('security.require-mfa')?.disabled).toBe(false);
+  });
+  it.each([true, false])('blocks rebind when MFA is unavailable (member %s)', async (member) => {
+    mocks.status.mockResolvedValueOnce({ available: false, enabled: false });
+    const view = await mount(member, []);
+    await view.confirm('rebind', { id: '13', username: 'target' });
+    await vi.waitFor(() => expect(document.body.textContent).toContain('security.mfaNotSupported'));
+    expect(document.querySelector('input[autocomplete="one-time-code"]')).toBeNull();
+    expect(document.body.textContent).not.toContain('security.enableMfa');
+    expect(mocks.manage).not.toHaveBeenCalled();
+  });
+  it('guides an unbound operator to setup before asking for a code', async () => {
+    mocks.status.mockResolvedValueOnce({ available: true, enabled: false });
+    const view = await mount(false, []);
+    await view.confirm('reset-mfa', { id: '13', username: 'external' });
+    await vi.waitFor(() => expect(document.body.textContent).toContain('security.enableMfaFirst'));
+    expect(document.querySelector('input[autocomplete="one-time-code"]')).toBeNull();
+    expect(mocks.userReset).not.toHaveBeenCalled();
   });
   it('does not offer in-app reminders to an account that cannot sign in', async () => {
     mocks.access.add('member:tenant-member:delivery');

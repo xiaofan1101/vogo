@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "ログイン失敗でロックする回数",
   "config.items.security.login.maxFailedAttempts.remark": "管理画面アカウントと会員のパスワードログインで共通です。同じ IP から同じアカウントへのログインがロック時間内にこの回数失敗すると、その IP からそのアカウントへのログインを停止します。0 はロックしません",
   "config.items.security.mfa.requireAdmin.name": "管理画面アカウントに 2 段階認証を必須にする",
-  "config.items.security.mfa.requireAdmin.remark": "有効にすると、このテナントでローカルパスワードでログインする管理画面アカウントは、先に 2 段階認証（TOTP）を設定しないと他の機能を使用できません。企業の ID ソースのアカウントには影響しません。プラットフォームと各テナントで個別に設定します",
+  "config.items.security.mfa.requireAdmin.remark": "企業の ID プロバイダーを利用するアカウントを含む全管理アカウントは、他の機能を使う前に認証アプリの登録が必要です。プラットフォームと各テナントで個別に設定します。",
   "config.items.security.password.forceChangeOnReset.name": "リセット後にパスワード変更を強制",
   "config.items.security.password.forceChangeOnReset.remark": "管理者がパスワードをリセットした後、ユーザーに初回ログイン時のパスワード変更を求めます",
   "config.items.security.password.historyCount.name": "パスワード履歴のチェック数",

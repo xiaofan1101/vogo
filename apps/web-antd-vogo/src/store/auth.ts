@@ -118,6 +118,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function authIdentityLogin(
     data: { code: string; state: string } | { id: string; password: string; username: string },
   ) {
+    pendingPassword = '';
     return authLogin({}, undefined, () =>
       'code' in data ? identityCallbackLoginApi(data) : identityPasswordLoginApi(data),
     );

@@ -49,7 +49,7 @@ func (c *cUser) Security(ctx context.Context, req *v1.UserSecurityReq) (*v1.User
 }
 
 func (c *cUser) ManageSecurity(ctx context.Context, req *v1.UserManageSecurityReq) (*v1.UserManageSecurityRes, error) {
-	err := accountsecurity.Apply(ctx, model.SecurityCommand{Member: false, IDs: req.Ids, Action: req.Action, Password: req.Password, Device: req.Device, From: req.From, Until: req.Until})
+	err := accountsecurity.Apply(ctx, model.SecurityCommand{Member: false, IDs: req.Ids, Action: req.Action, OperatorCode: req.OperatorCode, Device: req.Device, From: req.From, Until: req.Until})
 	return &v1.UserManageSecurityRes{}, err
 }
 

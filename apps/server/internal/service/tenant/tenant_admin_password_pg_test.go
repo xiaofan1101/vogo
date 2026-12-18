@@ -57,26 +57,18 @@ func resetTargetTenant(ctx context.Context, tx gdb.TX, withAdmin bool) (string, 
 	return tenantID, users, err
 }
 
-func confirmedPlatformActor(ctx context.Context, tx gdb.TX, id int64) (context.Context, error) {
-	const password = "Confirm-Test-623!"
+func confirmedPlatformActor(ctx context.Context, tx gdb.TX, code string) (context.Context, error) {
 	if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 		return nil, err
 	}
-	hash, err := systemcredential.HashPassword(password)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: id}).Data(do.AdminUser{Password: hash}).Update(); err != nil {
-		return nil, err
-	}
 	ctx, _ = tenancy.WithAfterCommitHooks(ctx)
-	return protection.Confirm(ctx, password)
+	return protection.Confirm(ctx, code)
 }
 
 // 平台管理员为租户管理员生成临时密码：只显示一次、满足密码规则；账号要求下次改密、解除锁定、旧会话失效，
 // 把重置交给操作日志（不含密码）并给该用户发站内信。普通用户不在候选范围内，不能被重置。
 func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenantID, users, err := resetTargetTenant(ctx, tx, true)
 		if err != nil {
 			return err
@@ -84,7 +76,7 @@ func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 		if _, e := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false); gerror.Code(e).Code() != consts.CodeStepUpRequired {
 			return fmt.Errorf("expected step-up, got %v", e)
 		}
-		ctx, err = confirmedPlatformActor(ctx, tx, f.Actor)
+		ctx, err = confirmedPlatformActor(ctx, tx, f.OperatorCode)
 		if err != nil {
 			return err
 		}
@@ -124,12 +116,12 @@ func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 // 账号开启了二次验证时，平台重置密码一并清除密钥、恢复码和防重放记录，返回值说明已清除，站内信只发一条并提到二次验证。
 // 没有二次验证的账号返回 MfaCleared=false。
 func TestPlatformResetTenantAdminPasswordClearsMfaPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenantID, users, err := resetTargetTenant(ctx, tx, true)
 		if err != nil {
 			return err
 		}
-		ctx, err = confirmedPlatformActor(ctx, tx, f.Actor)
+		ctx, err = confirmedPlatformActor(ctx, tx, f.OperatorCode)
 		if err != nil {
 			return err
 		}
@@ -226,7 +218,7 @@ func assertTenantAdminReset(ctx context.Context, tx gdb.TX, tenantID string, use
 
 // 租户里没有可识别的租户管理员时，列出全部启用的本地用户，可以从中选择重置。
 func TestPlatformResetFallsBackToEnabledUsersPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenantID, users, err := resetTargetTenant(ctx, tx, false)
 		if err != nil {
 			return err
@@ -234,7 +226,7 @@ func TestPlatformResetFallsBackToEnabledUsersPostgres(t *testing.T) {
 		if _, e := Tenant().ResetAdminPassword(ctx, tenantID, users[0], false); gerror.Code(e).Code() != consts.CodeStepUpRequired {
 			return fmt.Errorf("expected step-up, got %v", e)
 		}
-		ctx, err = confirmedPlatformActor(ctx, tx, f.Actor)
+		ctx, err = confirmedPlatformActor(ctx, tx, f.OperatorCode)
 		if err != nil {
 			return err
 		}
@@ -252,7 +244,7 @@ func TestPlatformResetFallsBackToEnabledUsersPostgres(t *testing.T) {
 
 // 只有平台（默认租户）用户、且持有 tenant:admin-password:reset 才能重置；平台租户自己的用户不能在这里重置。
 func TestPlatformResetTenantAdminPasswordRequiresPlatformPermissionPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenantID, users, err := resetTargetTenant(ctx, tx, true)
 		if err != nil {
 			return err
@@ -276,7 +268,7 @@ func TestPlatformResetTenantAdminPasswordRequiresPlatformPermissionPostgres(t *t
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{TenantAdminPasswordResetCode}); err != nil {
 			return err
 		}
-		ctx, err = confirmedPlatformActor(ctx, tx, f.Actor)
+		ctx, err = confirmedPlatformActor(ctx, tx, f.OperatorCode)
 		if err != nil {
 			return err
 		}

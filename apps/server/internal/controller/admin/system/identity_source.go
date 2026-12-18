@@ -31,7 +31,7 @@ func (c *cIdentitySource) Detail(ctx context.Context, in *api.IdentityDetailReq)
 	return identityDetailResponse(item)
 }
 func (c *cIdentitySource) Save(ctx context.Context, in *api.IdentitySaveReq) (*api.IdentitySaveRes, error) {
-	ctx, verifyErr := protection.Confirm(ctx, in.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, in.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}
@@ -46,7 +46,7 @@ func (c *cIdentitySource) Delete(ctx context.Context, in *api.IdentityDeleteReq)
 	return &api.IdentityDeleteRes{}, systemidentity.IdentitySource().Delete(ctx, in.Id)
 }
 func (c *cIdentitySource) Status(ctx context.Context, in *api.IdentityStatusReq) (*api.IdentityStatusRes, error) {
-	ctx, verifyErr := protection.Confirm(ctx, in.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, in.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}
@@ -74,7 +74,7 @@ func (c *cIdentitySource) Bind(ctx context.Context, in *api.IdentityBindReq) (*a
 	return &api.IdentityBindRes{}, systemidentity.IdentitySource().Bind(ctx, in.Id, in.UserId)
 }
 func (c *cIdentitySource) Revoke(ctx context.Context, in *api.IdentityRevokeReq) (*api.IdentityRevokeRes, error) {
-	ctx, verifyErr := protection.Confirm(ctx, in.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, in.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}

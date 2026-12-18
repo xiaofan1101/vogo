@@ -36,7 +36,7 @@ export interface SecuritySummary {
 export interface SecurityCommand {
   ids: string[];
   action: string;
-  password: string;
+  operatorCode: string;
   device?: string;
   from?: null | string;
   until?: null | string;

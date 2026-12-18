@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "Tentativi non riusciti prima del blocco",
   "config.items.security.login.maxFailedAttempts.remark": "Comune all'accesso con password degli account della console di amministrazione e dei membri: quando lo stesso IP fallisce questo numero di volte per lo stesso account entro la durata del blocco, a quell'IP viene impedito l'accesso a quell'account; 0 significa nessun blocco",
   "config.items.security.mfa.requireAdmin.name": "Richiedi l'autenticazione a due fattori per gli account della console di amministrazione",
-  "config.items.security.mfa.requireAdmin.remark": "Se l'opzione è attiva, gli account della console di amministrazione di questo tenant che accedono con una password locale devono collegare l'autenticazione a due fattori (TOTP) prima di usare le altre funzioni; gli account delle fonti di identità aziendali non sono interessati. Si imposta separatamente per la piattaforma e per ciascun tenant",
+  "config.items.security.mfa.requireAdmin.remark": "Tutti gli account amministrativi, compresi quelli dei provider di identità aziendali, devono configurare l’autenticatore prima di usare altre funzioni. La piattaforma e ogni tenant hanno impostazioni separate.",
   "config.items.security.password.forceChangeOnReset.name": "Cambio password obbligatorio dopo la reimpostazione",
   "config.items.security.password.forceChangeOnReset.remark": "Dopo che un amministratore ha reimpostato una password, l'utente deve cambiarla al primo accesso",
   "config.items.security.password.historyCount.name": "Numero di password precedenti da controllare",

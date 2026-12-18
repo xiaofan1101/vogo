@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -143,6 +144,9 @@ func (s *sweep) run(op *operation) {
 				break
 			}
 		}
+		if req.after != nil {
+			req.after()
+		}
 	}
 }
 
@@ -167,7 +171,9 @@ func (s *sweep) do(op *operation, who identity, variant string, req request) res
 		}
 	}
 	if !result.OK {
-		raw, _ := json.Marshal(map[string]any{"query": req.query, "body": req.body})
+		body := maps.Clone(req.body)
+		delete(body, "operatorCode")
+		raw, _ := json.Marshal(map[string]any{"query": req.query, "body": body})
 		result.Request = string(raw)
 	}
 	s.results = append(s.results, result)

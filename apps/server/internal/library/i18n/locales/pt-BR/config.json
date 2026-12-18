@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "Falhas de login até o bloqueio",
   "config.items.security.login.maxFailedAttempts.remark": "Compartilhado pelo login com senha do painel administrativo e dos membros: quando o mesmo IP falha esse número de vezes na mesma conta dentro da duração do bloqueio, esse IP fica impedido de entrar nessa conta; 0 significa sem bloqueio",
   "config.items.security.mfa.requireAdmin.name": "Exigir autenticação de dois fatores nas contas administrativas",
-  "config.items.security.mfa.requireAdmin.remark": "Quando ativado, as contas administrativas deste locatário que entram com senha local precisam vincular a autenticação de dois fatores (TOTP) antes de usar outras funções; as contas de fontes de identidade corporativas não são afetadas. Definido separadamente para a plataforma e para cada locatário",
+  "config.items.security.mfa.requireAdmin.remark": "Todas as contas administrativas, inclusive as de provedores de identidade corporativos, devem configurar um autenticador antes de usar outros recursos. Configure separadamente para a plataforma e cada locatário.",
   "config.items.security.password.forceChangeOnReset.name": "Exigir troca de senha após redefinição",
   "config.items.security.password.forceChangeOnReset.remark": "Depois que um administrador redefine a senha, o usuário precisa alterá-la no primeiro login",
   "config.items.security.password.historyCount.name": "Senhas anteriores verificadas",

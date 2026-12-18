@@ -18,25 +18,19 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/service/securityevent"
-	"vogo/internal/service/system/credential"
 	"vogo/internal/test/bizfixture"
 )
 
 func TestNotificationsUseOldContactsOnlyAfterCommitPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		const tenant = consts.DefaultTenantId
 		const oldMail, oldPhone, newMail = "old@example.org", "13900000001", "new-mail@example.org"
-		const password = "Confirm-Contact-752!"
-		hash, err := credential.HashPassword(password)
+		ctx, err := Confirm(ctx, f.OperatorCode)
 		if err != nil {
 			return err
 		}
 		target := do.AdminUser{TenantId: tenant, Id: f.Actor}
-		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(target).Data(do.AdminUser{Password: hash, Email: oldMail, Phone: oldPhone, Preferences: gjson.New(g.Map{"app": g.Map{"locale": "en-US"}})}).Update(); err != nil {
-			return err
-		}
-		ctx, err = Confirm(ctx, password)
-		if err != nil {
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(target).Data(do.AdminUser{Email: oldMail, Phone: oldPhone, Preferences: gjson.New(g.Map{"app": g.Map{"locale": "en-US"}})}).Update(); err != nil {
 			return err
 		}
 		sent := make(chan delivery, 2)

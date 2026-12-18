@@ -57,12 +57,12 @@ type TenantMemberSecurityRes struct {
 }
 
 type TenantMemberManageSecurityReq struct {
-	g.Meta   `path:"/security" method:"post" tags:"会员管理" summary:"管理会员账号安全" transaction:"service"`
-	Ids      []int64     `json:"ids" v:"required|max-length:100#user.ids_required|common.batch_limit"`
-	Action   string      `json:"action" v:"required|max-length:32#user.security_unavailable|user.security_unavailable"`
-	Device   string      `json:"device" v:"max-length:64#user.security_unavailable"`
-	From     *gtime.Time `json:"from"`
-	Until    *gtime.Time `json:"until"`
-	Password string      `json:"password" v:"max-length:128#auth.password_input_too_long" dc:"操作人当前登录密码，只有要求重新绑定、作废恢复码、取消个人二次验证要求时需要；企业身份源账号没有本地密码，留空"`
+	g.Meta       `path:"/security" method:"post" tags:"会员管理" summary:"管理会员账号安全" transaction:"service"`
+	Ids          []int64     `json:"ids" v:"required|max-length:100#user.ids_required|common.batch_limit"`
+	Action       string      `json:"action" v:"required|max-length:32#user.security_unavailable|user.security_unavailable"`
+	Device       string      `json:"device" v:"max-length:64#user.security_unavailable"`
+	From         *gtime.Time `json:"from"`
+	Until        *gtime.Time `json:"until"`
+	OperatorCode string      `json:"operatorCode" v:"max-length:6#auth.mfa_code_incorrect" dc:"操作人验证器的 6 位动态码"`
 }
 type TenantMemberManageSecurityRes struct{}

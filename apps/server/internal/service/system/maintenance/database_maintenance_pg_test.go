@@ -167,7 +167,7 @@ func TestTenantPurgeClearsThePublicTablesOfAPurgingTenantPostgres(t *testing.T) 
 	}{
 		{`UPDATE public.tenant SET deleted_at=NOW(),archive_status='purging',archived_at=NOW(),purge_after=NOW()-INTERVAL '1 minute' WHERE id=$1`, []any{tenantID}},
 		{`INSERT INTO public.tenant_backup_record (id,tenant_id,type,status) VALUES($1,$2,'archive','success')`, []any{fmt.Sprint(snowflake.GenID()), tenantID}},
-		{`INSERT INTO public.tenant_renewal_record (id,tenant_id,months,new_expire_at) VALUES($1,$2,1,NOW())`, []any{fmt.Sprint(snowflake.GenID()), tenantID}},
+		{`INSERT INTO public.tenant_renewal_record (id,tenant_id,source,new_expire_at) VALUES($1,$2,'platform',NOW())`, []any{fmt.Sprint(snowflake.GenID()), tenantID}},
 		{`INSERT INTO public.open_api_access_locator (key_id,kind,tenant_id,record_id) VALUES($1,'token',$2,$3)`, []any{fmt.Sprint(snowflake.GenID()), tenantID, snowflake.GenID()}},
 	} {
 		if _, err := g.DB().Exec(ctx, statement.sql, statement.args...); err != nil {

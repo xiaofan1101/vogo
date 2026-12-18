@@ -1,4 +1,4 @@
-import { createApp, defineComponent, h, nextTick } from 'vue';
+import { createApp, h, nextTick } from 'vue';
 
 import Antd from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ vi.mock('#/locales', () => ({
 }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: api.push }) }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
-vi.mock('@vben/icons', () => ({ IconifyIcon: defineComponent({ render: () => h('i') }) }));
+vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => h('i') } }));
 vi.mock('@vben/stores', () => ({
   useAccessStore: () => ({ accessToken: 'member-list' }),
   useUserStore: () => ({ userInfo: { localPassword: true } }),

@@ -1,10 +1,11 @@
-import type { PropType } from 'vue';
+import type { Component, PropType } from 'vue';
 
 import { createApp, defineComponent, h, nextTick } from 'vue';
 
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import IdentityCallback from '../identity-callback.vue';
 import Login from '../login.vue';
 
 interface SchemaField {
@@ -13,6 +14,8 @@ interface SchemaField {
 }
 
 const state = vi.hoisted(() => ({
+  replace: vi.fn(),
+  providers: vi.fn(async (): Promise<{ id: string; kind: string; name: string }[]> => []),
   formValues: {} as Record<string, unknown>,
   setFieldValue: vi.fn(),
 }));
@@ -36,6 +39,12 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock('@vben/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('vue-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-router')>()),
+  useRoute: () => ({ query: { code: 'external-code', state: 'state' } }),
+  useRouter: () => ({ replace: state.replace }),
+}));
 vi.mock('#/store', () => ({ useAuthStore: () => auth }));
 vi.mock('#/api/core/auth', () => api);
 vi.mock('#/api/core/tenant', () => ({
@@ -43,7 +52,7 @@ vi.mock('#/api/core/tenant', () => ({
 }));
 vi.mock('#/api/system/identity-source', () => ({
   authorizeIdentityApi: vi.fn(),
-  getIdentityProvidersApi: vi.fn(async () => []),
+  getIdentityProvidersApi: state.providers,
 }));
 vi.mock('#/composables/use-tenant-brand', () => ({
   applyTenantBrand: vi.fn(),
@@ -92,10 +101,10 @@ async function settle() {
   }
 }
 
-async function mountLogin() {
+async function mountLogin(component: Component = Login) {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp(Login);
+  const app = createApp(component);
   app.use(Antd);
   app.mount(host);
   unmount = () => app.unmount();
@@ -218,4 +227,43 @@ describe('login captcha and two-factor step', () => {
     await settle();
     expect(auth.authVerifyMfa).not.toHaveBeenCalled();
   });
+});
+
+it('continues an enterprise callback with MFA without putting the ticket in the URL', async () => {
+  auth.authIdentityLogin.mockResolvedValueOnce({ mfaTicket: 'external-ticket', userInfo: null });
+  auth.authVerifyMfa.mockRejectedValueOnce(apiError(30_008));
+  const host = await mountLogin(IdentityCallback);
+  expect(auth.authIdentityLogin).toHaveBeenCalledWith({ code: 'external-code', state: 'state' });
+  expect(location.href).not.toContain('external-ticket');
+  typeInto(host, 'mfa-code', '012345');
+  await settle();
+  click(host, 'mfa-submit');
+  await settle();
+  expect(auth.authVerifyMfa).toHaveBeenCalledWith({ code: '012345', ticket: 'external-ticket' });
+  expect(state.replace).toHaveBeenCalledWith('/auth/login');
+});
+
+it('continues LDAP sign-in with the same verification step', async () => {
+  state.providers.mockResolvedValueOnce([{ id: 'directory', name: 'Test LDAP', kind: 'ldap' }]);
+  state.formValues = { username: 'directory-user', password: 'test-only' };
+  auth.authIdentityLogin.mockResolvedValueOnce({ mfaTicket: 'directory-ticket', userInfo: null });
+  auth.authVerifyMfa.mockResolvedValueOnce({ userInfo: {} });
+  const host = await mountLogin();
+  host
+    .querySelector('.ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await settle();
+  const option = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')].find((o) =>
+    o.textContent?.includes('Test LDAP'),
+  );
+  option!.click();
+  await settle();
+  click(host, 'login-submit');
+  await settle();
+  expect(auth.authIdentityLogin).toHaveBeenCalledWith({ ...state.formValues, id: 'directory' });
+  typeInto(host, 'mfa-code', '123456');
+  await settle();
+  click(host, 'mfa-submit');
+  await settle();
+  expect(auth.authVerifyMfa).toHaveBeenCalledWith({ code: '123456', ticket: 'directory-ticket' });
 });

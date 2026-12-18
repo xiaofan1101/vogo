@@ -11,15 +11,15 @@ import { message } from 'ant-design-vue';
 import { verifyContactApi } from '#/api/account-security';
 import { disableMfaApi, getMfaStatusApi, regenerateRecoveryCodesApi } from '#/api/system/user-mfa';
 import { $t } from '#/locales';
+import { MFA_CODE_PATTERN } from '#/utils/mfa';
 
-import { MFA_CODE_PATTERN } from './mfa-recovery';
 import MfaRecoveryCodes from './mfa-recovery-codes.vue';
 import MfaSetupFlow from './mfa-setup-flow.vue';
 
 const contact = ref<{ channel: 'email' | 'sms'; code: string; password: string }>();
 async function confirmContact() {
   const input = contact.value;
-  if (!input || !input.password || !/^\d{6}$/.test(input.code) || submitting.value) return;
+  if (!input || !input.password || !MFA_CODE_PATTERN.test(input.code) || submitting.value) return;
   submitting.value = true;
   try {
     await verifyContactApi({ ...input });
@@ -31,6 +31,7 @@ async function confirmContact() {
   }
 }
 const userStore = useUserStore();
+const needsLocalPassword = computed(() => userStore.userInfo?.localPassword !== false);
 
 const loading = ref(true);
 const status = ref<UserMfaApi.Status>();
@@ -74,7 +75,7 @@ async function finishRecoveryCodes() {
 
 async function submitDisable() {
   const { code, password } = disableForm.value;
-  if (!password) {
+  if (needsLocalPassword.value && !password) {
     message.warning($t('core.mfa.passwordRequired'));
     return;
   }
@@ -84,7 +85,7 @@ async function submitDisable() {
   }
   submitting.value = true;
   try {
-    await disableMfaApi({ code: code.trim(), password });
+    await disableMfaApi({ code: code.trim(), ...(needsLocalPassword.value ? { password } : {}) });
     disableOpen.value = false;
     setMfaSetupRequired(Boolean(status.value?.required));
     message.success($t('core.mfa.disabledSuccess'));
@@ -227,7 +228,7 @@ onMounted(loadStatus);
         :message="$t('core.mfa.disableRequiredWarning')"
       />
       <a-form layout="vertical">
-        <a-form-item :label="$t('core.mfa.passwordPlaceholder')" required>
+        <a-form-item v-if="needsLocalPassword" :label="$t('core.mfa.passwordPlaceholder')" required>
           <a-input-password v-model:value="disableForm.password" autocomplete="current-password" />
         </a-form-item>
         <a-form-item :label="$t('core.mfa.codeOrRecoveryPlaceholder')" required>

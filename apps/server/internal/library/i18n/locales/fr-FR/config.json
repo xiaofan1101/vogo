@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "Seuil de verrouillage après échecs de connexion",
   "config.items.security.login.maxFailedAttempts.remark": "Commun à la connexion par mot de passe des comptes de la console d'administration et des membres : lorsqu'une IP échoue ce nombre de fois pour un même compte pendant la durée de verrouillage, cette IP ne peut plus se connecter à ce compte ; 0 signifie aucun verrouillage",
   "config.items.security.mfa.requireAdmin.name": "Exiger l'authentification à deux facteurs pour les comptes de la console d'administration",
-  "config.items.security.mfa.requireAdmin.remark": "Si activé, les comptes de la console d'administration de ce locataire qui se connectent avec un mot de passe local doivent configurer l'authentification à deux facteurs (TOTP) avant d'utiliser d'autres fonctionnalités ; les comptes issus d'une source d'identité d'entreprise ne sont pas concernés. À définir séparément pour la plateforme et pour chaque locataire",
+  "config.items.security.mfa.requireAdmin.remark": "Tous les comptes d’administration, y compris ceux des fournisseurs d’identité d’entreprise, doivent configurer leur application d’authentification avant d’utiliser les autres fonctions. Ce réglage est indépendant pour la plateforme et chaque locataire.",
   "config.items.security.password.forceChangeOnReset.name": "Exiger le changement du mot de passe après réinitialisation",
   "config.items.security.password.forceChangeOnReset.remark": "Après qu'un administrateur a réinitialisé un mot de passe, l'utilisateur doit le changer à la première connexion",
   "config.items.security.password.historyCount.name": "Nombre de mots de passe historiques vérifiés",

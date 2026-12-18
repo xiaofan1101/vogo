@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "Intentos fallidos antes del bloqueo",
   "config.items.security.login.maxFailedAttempts.remark": "Compartido por el inicio de sesión con contraseña de las cuentas de la consola de administración y de los miembros: cuando una misma IP falla este número de veces con una misma cuenta dentro de la duración del bloqueo, se suspende el inicio de sesión de esa IP en esa cuenta; 0 significa sin bloqueo",
   "config.items.security.mfa.requireAdmin.name": "Exigir autenticación de dos factores en las cuentas de la consola de administración",
-  "config.items.security.mfa.requireAdmin.remark": "Si se activa, las cuentas de la consola de administración de este inquilino que inician sesión con contraseña local deben vincular primero la autenticación de dos factores (TOTP) para poder usar otras funciones; las cuentas de fuentes de identidad empresariales no se ven afectadas. La plataforma y cada inquilino lo configuran por separado",
+  "config.items.security.mfa.requireAdmin.remark": "Todas las cuentas administrativas, incluidas las de proveedores de identidad empresariales, deben configurar la autenticación antes de usar otras funciones. La plataforma y cada inquilino se configuran por separado.",
   "config.items.security.password.forceChangeOnReset.name": "Exigir cambio de contraseña tras el restablecimiento",
   "config.items.security.password.forceChangeOnReset.remark": "Después de que un administrador restablezca la contraseña, el usuario debe cambiarla en su primer inicio de sesión",
   "config.items.security.password.historyCount.name": "Número de contraseñas anteriores comprobadas",

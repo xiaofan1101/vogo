@@ -4,10 +4,10 @@ import "github.com/gogf/gf/v2/os/gtime"
 
 // SecurityCommand 服务端从路由确定账号类型，不接受客户端指定租户。
 type SecurityCommand struct {
-	Member                   bool
-	IDs                      []int64
-	Action, Device, Password string
-	From, Until              *gtime.Time
+	Member                       bool
+	IDs                          []int64
+	Action, Device, OperatorCode string
+	From, Until                  *gtime.Time
 }
 
 type SecurityDevice struct {

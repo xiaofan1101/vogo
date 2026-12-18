@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "عدد محاولات تسجيل الدخول الفاشلة قبل القفل",
   "config.items.security.login.maxFailedAttempts.remark": "مشترك بين تسجيل الدخول بكلمة المرور لحسابات لوحة الإدارة والأعضاء: عندما يبلغ عدد المحاولات الفاشلة من IP واحد للحساب نفسه خلال مدة القفل هذا العدد، يُمنع هذا الـ IP من تسجيل الدخول إلى هذا الحساب، و0 تعني عدم القفل",
   "config.items.security.mfa.requireAdmin.name": "إلزام حسابات لوحة الإدارة بتفعيل المصادقة الثنائية",
-  "config.items.security.mfa.requireAdmin.remark": "عند التفعيل يجب على حسابات لوحة الإدارة في هذا المستأجر التي تسجّل الدخول بكلمة مرور محلية ربط المصادقة الثنائية (TOTP) قبل استخدام الوظائف الأخرى؛ ولا تتأثر حسابات مصادر الهوية المؤسسية. يُعيَّن بشكل منفصل للمنصة ولكل مستأجر",
+  "config.items.security.mfa.requireAdmin.remark": "يجب على جميع حسابات الإدارة، بما فيها حسابات موفري الهوية المؤسسية، ربط تطبيق مصادقة قبل استخدام الميزات الأخرى. تُضبط السياسة للمنصة ولكل مستأجر على حدة.",
   "config.items.security.password.forceChangeOnReset.name": "فرض تغيير كلمة المرور بعد إعادة تعيينها",
   "config.items.security.password.forceChangeOnReset.remark": "بعد أن يعيد المسؤول تعيين كلمة المرور، يجب على المستخدم تغييرها عند أول تسجيل دخول",
   "config.items.security.password.historyCount.name": "عدد كلمات المرور السابقة المفحوصة",

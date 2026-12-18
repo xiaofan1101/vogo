@@ -49,6 +49,6 @@ func (c *cMember) Security(ctx context.Context, req *v1.TenantMemberSecurityReq)
 }
 
 func (c *cMember) ManageSecurity(ctx context.Context, req *v1.TenantMemberManageSecurityReq) (*v1.TenantMemberManageSecurityRes, error) {
-	err := accountsecurity.Apply(ctx, model.SecurityCommand{Member: true, IDs: req.Ids, Action: req.Action, Password: req.Password, Device: req.Device, From: req.From, Until: req.Until})
+	err := accountsecurity.Apply(ctx, model.SecurityCommand{Member: true, IDs: req.Ids, Action: req.Action, OperatorCode: req.OperatorCode, Device: req.Device, From: req.From, Until: req.Until})
 	return &v1.TenantMemberManageSecurityRes{}, err
 }

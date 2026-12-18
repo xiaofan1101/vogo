@@ -96,6 +96,19 @@ func sysMfaAccount(c *caseCtx, purpose string) *sysAccount {
 	return a
 }
 
+// sysStepUp 用巡检操作人本人依次绑定、复核、关闭，三个动作各用一个不同时间步。
+// 避免改变其他巡检（例如加密管理）的登录要求。
+func sysStepUp(c *caseCtx, req *request, who identity) {
+	a := &sysAccount{who: who}
+	sysSetupMfa(c, a)
+	c.call("POST /admin/user/mfa/enable", who, request{body: map[string]any{"code": a.nextCode()}})
+	req.as = &who
+	req.body["operatorCode"] = a.nextCode()
+	req.after = func() {
+		c.call("POST /admin/user/mfa/disable", who, request{body: map[string]any{"password": sweepPassword, "code": a.nextCode()}})
+	}
+}
+
 // sysResetCodes 记下找回密码发出的验证码（收件邮箱 → 验证码），重置密码的用例用它。
 var sysResetCodes sync.Map
 
@@ -142,11 +155,12 @@ func systemAccountCases() map[string]caseFunc {
 		},
 		// 管理员重置别人的二次验证：对开着二次验证的巡检账号做（重置后它的会话失效，之后不再用它）。
 		"POST /admin/user/mfa/reset": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": sysMfaAccount(c, "mfa_login").id, "password": sweepPassword}
+			req.body = map[string]any{"id": sysMfaAccount(c, "mfa_login").id}
+			sysStepUp(c, req, c.env().tenant)
 		},
 		"GET /admin/user/security": func(c *caseCtx, req *request) { req.query = map[string]any{"id": sysTenantAccount(c, "security").id} },
 		"POST /admin/user/security": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"ids": []any{sysTenantAccount(c, "security").id}, "password": sweepPassword, "action": "require-mfa"}
+			req.body = map[string]any{"ids": []any{sysTenantAccount(c, "security").id}, "action": "require-mfa"}
 		},
 		"POST /admin/user/verify-contact": func(c *caseCtx, req *request) {
 			a := sysLoggedIn(c, "verify")

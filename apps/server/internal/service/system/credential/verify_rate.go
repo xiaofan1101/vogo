@@ -28,7 +28,7 @@ func startVerifyAttempt(ctx context.Context, tenant, kind string, userId int64) 
 	return &verifyAttempt{ctx: context.WithoutCancel(ctx), entries: entries}, nil
 }
 
-// CurrentPasswordRate 核对当前登录密码的各处（修改密码、锁屏解锁、关闭两步验证、敏感操作前的再次核验）共用一份计数，
+// CurrentPasswordRate 核对当前登录密码的各处（修改密码、锁屏解锁、关闭两步验证、加密管理的再次核验）共用一份计数，
 // 持有会话的人不能借此爆破原密码。只有登录后才能触发，按账号计数不会被匿名请求利用，换 IP 也绕不过去。
 func CurrentPasswordRate(ctx context.Context, tenant string, userId int64) (*verifyAttempt, error) {
 	return startVerifyAttempt(ctx, tenant, "current-password", userId)

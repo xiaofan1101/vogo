@@ -149,10 +149,11 @@ func init() {
 		},
 		"GET /admin/member/security": func(c *caseCtx, req *request) { req.query = map[string]any{"id": bizNewMember(c)} },
 		"POST /admin/member/security": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"ids": []any{bizNewMember(c)}, "password": sweepPassword, "action": "require"}
+			req.body = map[string]any{"ids": []any{bizNewMember(c)}, "action": "require"}
 		},
 		"POST /admin/member/reset-mfa": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": bizNewMember(c), "password": sweepPassword}
+			req.body = map[string]any{"id": bizNewMember(c)}
+			sysStepUp(c, req, c.env().tenant)
 		},
 		"POST /admin/member/reset-password": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"id": bizNewMember(c), "password": sweepPassword}

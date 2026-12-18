@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "Failed login lock threshold",
   "config.items.security.login.maxFailedAttempts.remark": "Shared by admin and member password sign-in: when one IP fails this many times for one account within the lock duration, that IP is blocked from signing in to that account; 0 means no lock",
   "config.items.security.mfa.requireAdmin.name": "Require two-factor verification for admin accounts",
-  "config.items.security.mfa.requireAdmin.remark": "When on, admin accounts in this tenant that sign in with a local password must bind two-factor verification (TOTP) before using other features; enterprise identity source accounts are not affected. Set separately for the platform and each tenant",
+  "config.items.security.mfa.requireAdmin.remark": "All admin accounts, including those using an enterprise identity provider, must set up an authenticator before using other features. Configure this separately for the platform and each tenant.",
   "config.items.security.password.forceChangeOnReset.name": "Require password change after reset",
   "config.items.security.password.forceChangeOnReset.remark": "After an administrator resets a password, the user must change it at the first sign-in",
   "config.items.security.password.historyCount.name": "Password history checks",

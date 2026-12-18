@@ -38,7 +38,7 @@ func TestResetRechecksPrivilegesAfterHashPostgres(t *testing.T) {
 			return "unused", e
 		}}
 		err = svc.ResetPassword(ctx, []int64{f.User, id}, "Change-This-673!", "")
-		if !granted || gerror.Code(err).Code() != consts.CodeStepUpRequired {
+		if !granted || gerror.Code(err).Code() != consts.CodeStepUpMfaRequired {
 			return fmt.Errorf("expected confirmation after promotion: %v", err)
 		}
 		after, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(target).Fields("password").Value()

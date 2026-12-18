@@ -348,9 +348,9 @@ func TestSecurityContactAuditNeverStoresCodeOrPassword(t *testing.T) {
 	}
 }
 
-func TestOperatorPasswordNeverAppearsInOperationBody(t *testing.T) {
+func TestOperatorCodeNeverAppearsInOperationBody(t *testing.T) {
 	for _, path := range []string{"/admin/user/edit", "/admin/role/permissions", "/admin/menu/status", "/admin/identity-source/status", "/admin/identity-source/revoke", "/admin/platform/tenant/admin-password/reset"} {
-		got := sanitizeOperationBody(path, `{"operatorPassword":"private-confirmation","id":"42","nested":{"operator_password":"nested-confirmation"}}`)
+		got := sanitizeOperationBody(path, `{"operatorCode":"private-confirmation","id":"42","nested":{"operator_code":"nested-confirmation"}}`)
 		if strings.Contains(got, "confirmation") || !strings.Contains(got, "42") {
 			t.Fatalf("password not redacted on %s", path)
 		}

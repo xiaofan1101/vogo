@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "Số lần đăng nhập thất bại trước khi khóa",
   "config.items.security.login.maxFailedAttempts.remark": "Dùng chung cho đăng nhập bằng mật khẩu của tài khoản quản trị và thành viên: khi cùng một IP thất bại với cùng một tài khoản đủ số lần này trong thời gian khóa, IP đó tạm thời không được đăng nhập vào tài khoản đó; 0 nghĩa là không khóa",
   "config.items.security.mfa.requireAdmin.name": "Bắt buộc tài khoản quản trị bật xác thực hai yếu tố",
-  "config.items.security.mfa.requireAdmin.remark": "Khi bật, tài khoản quản trị của tenant này đăng nhập bằng mật khẩu cục bộ phải liên kết xác thực hai yếu tố (TOTP) trước khi dùng các chức năng khác; tài khoản nguồn danh tính doanh nghiệp không bị ảnh hưởng. Nền tảng và từng tenant thiết lập riêng",
+  "config.items.security.mfa.requireAdmin.remark": "Tất cả tài khoản quản trị, kể cả tài khoản từ nhà cung cấp danh tính doanh nghiệp, phải liên kết ứng dụng xác thực trước khi dùng các tính năng khác. Cấu hình riêng cho nền tảng và từng bên thuê.",
   "config.items.security.password.forceChangeOnReset.name": "Bắt buộc đổi mật khẩu sau khi đặt lại",
   "config.items.security.password.forceChangeOnReset.remark": "Sau khi quản trị viên đặt lại mật khẩu, người dùng phải đổi mật khẩu ở lần đăng nhập đầu tiên",
   "config.items.security.password.historyCount.name": "Số mật khẩu cũ cần kiểm tra",

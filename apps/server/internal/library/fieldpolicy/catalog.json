@@ -34163,9 +34163,7 @@
       "resource": "member:tenant-member"
     },
     "POST /admin/member/reset-mfa": {
-      "inputs": {
-        "password": "member:tenant-member.password"
-      },
+      "inputs": {},
       "operation": "TenantMemberResetMfa",
       "outputs": {},
       "queries": {},
@@ -34186,7 +34184,6 @@
       "inputs": {
         "device": "member:tenant-member.device",
         "from": "member:tenant-member.from",
-        "password": "member:tenant-member.password",
         "until": "member:tenant-member.until"
       },
       "operation": "TenantMemberManageSecurity",
@@ -34980,9 +34977,7 @@
       "resource": "system:user"
     },
     "POST /admin/user/mfa/reset": {
-      "inputs": {
-        "password": "system:user.password"
-      },
+      "inputs": {},
       "operation": "UserMfaReset",
       "outputs": {},
       "queries": {},
@@ -35019,7 +35014,6 @@
       "inputs": {
         "device": "system:user.device",
         "from": "system:user.from",
-        "password": "system:user.password",
         "until": "system:user.until"
       },
       "operation": "UserManageSecurity",

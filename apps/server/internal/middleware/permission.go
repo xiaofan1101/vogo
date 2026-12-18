@@ -651,7 +651,7 @@ func AccountGuard(r *ghttp.Request) {
 		}
 		ipAllowed = systemauth.AdminIPAllowedTx(ctx, tx, tenantId, bizctx.ClientIP(ctx))
 		if row.Id != 0 && !isMfaSetupExemptRoute(r.Method, r.URL.Path) {
-			mfaSetupRequired = systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenantId, row.IdentitySourceId, row.MfaEnabledAt, row.MfaRequired)
+			mfaSetupRequired = systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenantId, row.MfaEnabledAt, row.MfaRequired)
 		}
 		if row.Id != 0 && !row.MustChangePassword && !isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {
 			passwordExpired = systemcredential.AdminPasswordExpiredTx(ctx, tx, tenantId, row.PasswordChangedAt, row.LocalLoginEnabled, row.IdentitySourceId)
@@ -703,7 +703,7 @@ func AccountGuard(r *ghttp.Request) {
 		r.SetError(inputerror.New(consts.CodeNoPermission, "access.password_expired"))
 		return
 	}
-	// 租户要求后台账号开启二次验证而本地账号尚未绑定：令牌照常签发，但只能使用绑定二次验证需要的接口。
+	// 租户要求后台账号开启二次验证而账号尚未绑定：令牌照常签发，但只能使用绑定二次验证需要的接口。
 	if mfaSetupRequired {
 		r.SetError(mfaSetupRequiredError())
 		return

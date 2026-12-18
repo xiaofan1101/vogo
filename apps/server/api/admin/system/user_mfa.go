@@ -10,8 +10,8 @@ type UserMfaStatusReq struct {
 // UserMfaStatusRes 二次验证状态。
 type UserMfaStatusRes struct {
 	Enabled                bool   `json:"enabled" dc:"是否已开启"`
-	Available              bool   `json:"available" dc:"账号能否使用二次验证；企业身份源账号为 false"`
-	Required               bool   `json:"required" dc:"租户是否要求开启"`
+	Available              bool   `json:"available" dc:"二次验证服务是否可用"`
+	Required               bool   `json:"required" dc:"租户或个人策略是否要求开启"`
 	EnabledAt              string `json:"enabledAt" dc:"开启时间（UTC，RFC3339），未开启为空"`
 	RecoveryCodesRemaining int    `json:"recoveryCodesRemaining" dc:"剩余可用的恢复码个数"`
 }
@@ -40,10 +40,10 @@ type UserMfaEnableRes struct {
 	RecoveryCodes []string `json:"recoveryCodes" dc:"10 个恢复码，每个只能用一次，服务端只保存哈希"`
 }
 
-// UserMfaDisableReq 关闭二次验证：当前密码加上动态码或恢复码。
+// UserMfaDisableReq 关闭二次验证：动态码或恢复码，本地账号还需当前密码。
 type UserMfaDisableReq struct {
 	g.Meta   `path:"/mfa/disable" method:"post" tags:"用户" summary:"关闭二次验证" transaction:"service"`
-	Password string `json:"password" v:"required|max-length:128#user.current_password_required|auth.password_input_too_long"`
+	Password string `json:"password" v:"max-length:128#auth.password_input_too_long" dc:"本地账号的当前密码"`
 	Code     string `json:"code" v:"required|max-length:16#auth.mfa_code_required|auth.mfa_code_format_invalid"`
 }
 
@@ -63,9 +63,9 @@ type UserMfaRecoveryCodesRes struct {
 
 // UserMfaResetReq 管理员重置其他账号的二次验证。
 type UserMfaResetReq struct {
-	Password string `json:"password" v:"max-length:128#auth.password_input_too_long" dc:"操作人当前登录密码；企业身份源账号没有本地密码，留空"`
-	g.Meta   `path:"/mfa/reset" method:"post" tags:"用户管理" summary:"重置用户的二次验证" transaction:"service"`
-	Id       int64 `json:"id" v:"required|min:1#user.id_required|user.id_required"`
+	OperatorCode string `json:"operatorCode" v:"max-length:6#auth.mfa_code_incorrect" dc:"操作人验证器的 6 位动态码"`
+	g.Meta       `path:"/mfa/reset" method:"post" tags:"用户管理" summary:"重置用户的二次验证" transaction:"service"`
+	Id           int64 `json:"id" v:"required|min:1#user.id_required|user.id_required"`
 }
 
 // UserMfaResetRes 重置二次验证响应。

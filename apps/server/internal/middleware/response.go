@@ -187,7 +187,7 @@ func clientErrorHTTPStatus(code int) int {
 	if code == consts.CodeNotLoggedIn || code == consts.CodeTokenExpired || code == consts.CodeInvalidToken || code == gcode.CodeNotAuthorized.Code() {
 		return http.StatusUnauthorized
 	}
-	if code == gcode.CodeSecurityReason.Code() || code == consts.CodeNoPermission || code == consts.CodeMfaSetupRequired || code == consts.CodeStepUpRequired {
+	if code == gcode.CodeSecurityReason.Code() || code == consts.CodeNoPermission || code == consts.CodeMfaSetupRequired || code == consts.CodeStepUpRequired || code == consts.CodeStepUpMfaRequired {
 		return http.StatusForbidden
 	}
 	if code == gcode.CodeNotFound.Code() {

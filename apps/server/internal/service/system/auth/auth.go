@@ -152,9 +152,8 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		if err := checkAdminLoginAccountTx(ctx, tx, tenantId, user, in.ExternalIdentityID); err != nil {
 			return err
 		}
-		// 本地密码登录且已开启二次验证：密码和账号状态都已通过，但先不签发令牌，改为返回二次验证票据。
-		// 企业身份源（SSO/LDAP）登录由身份源负责认证强度，不要求本系统的二次验证。
-		if in.ExternalIdentityID == 0 && user.MfaEnabledAt != nil {
+		// 本地密码和企业身份源都须完成账号的二次验证，第一步只发票据。
+		if user.MfaEnabledAt != nil {
 			mfaPending = true
 			return nil
 		}
@@ -172,7 +171,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		return nil, err
 	}
 	if mfaPending {
-		return startLoginMfa(ctx, user)
+		return startLoginMfa(ctx, user, in.ExternalIdentityID)
 	}
 	if res == nil {
 		return nil, inputerror.New(consts.CodePasswordWrong, "auth.credentials_invalid")
@@ -248,7 +247,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 		SingleSessionOnly:  singleSessionOnly,
 		MustChangePassword: user.MustChangePassword || user.PasswordChangeRequestID != 0 || passwordExpired,
 		PasswordExpired:    passwordExpired,
-		MfaSetupRequired:   systemcredential.AccountMfaSetupRequiredTx(ctx, tx, user.TenantId, user.IdentitySourceId, user.MfaEnabledAt, user.MfaRequired),
+		MfaSetupRequired:   systemcredential.AccountMfaSetupRequiredTx(ctx, tx, user.TenantId, user.MfaEnabledAt, user.MfaRequired),
 		SessionID:          sessionId,
 		SessionVersion:     sessionVersion,
 	}, nil

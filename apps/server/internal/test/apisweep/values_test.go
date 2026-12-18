@@ -35,6 +35,7 @@ type request struct {
 	files  map[string]string // 字段名 → 文件种类（见 fileContent）
 	header map[string]string // 额外的请求头，例如企业登录回调要带上发起登录时下发的 Cookie
 	as     *identity
+	after  func() // 本次请求完成后清理用例临时状态
 }
 
 type builder struct {

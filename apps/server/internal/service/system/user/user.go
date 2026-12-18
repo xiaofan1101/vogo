@@ -253,7 +253,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		MustChangePassword:             user.MustChangePassword || requested || passwordExpired,
 		SessionPasswordChangeRequested: requested,
 		PasswordExpired:                passwordExpired,
-		MfaSetupRequired: systemcredential.AccountMfaSetupRequired(user.IdentitySourceId, user.MfaEnabledAt, func() bool {
+		MfaSetupRequired: systemcredential.AccountMfaSetupRequired(user.MfaEnabledAt, func() bool {
 			return user.MfaRequired || systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
 		}),
 		LocalPassword:              systemcredential.HasLocalPassword(user.IdentitySourceId, user.LocalLoginEnabled),
@@ -1283,7 +1283,7 @@ const resetPasswordMaxTargets = 20
 // ResetPassword 为选中的账号设置同一个新密码；每个账号都按单个重置的规则校验，全部成功才生效。
 // 不能重置自己的密码：自己的密码要核对原密码，走修改密码。先在短事务里检查全部目标，通过后才在本租户的管理名额内
 // 做 bcrypt（名额只包住哈希，不在事务里）；哈希期间目标可能被修改，写入事务里重新检查后再写。
-func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password, operatorPassword string) error {
+func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password, operatorCode string) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -1327,7 +1327,7 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password, operat
 	if err := tenancy.Service().WithTenantContext(ctx, tenantId, checkTargets); err != nil {
 		return err
 	}
-	ctx, err = protection.Confirm(ctx, operatorPassword)
+	ctx, err = protection.Confirm(ctx, operatorCode)
 	if err != nil {
 		return err
 	}

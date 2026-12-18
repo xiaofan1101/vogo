@@ -14,7 +14,6 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
-	"vogo/internal/service/system/credential"
 	"vogo/internal/service/system/guard"
 	"vogo/internal/service/system/session"
 	"vogo/internal/test/bizfixture"
@@ -23,7 +22,6 @@ import (
 
 func TestManualIdentityChangeProtectionPostgres(t *testing.T) {
 	const tenant = consts.DefaultTenantId
-	const password = "Own-Login-3859!"
 	for _, tc := range []struct {
 		name              string
 		disable, retained bool
@@ -32,29 +30,23 @@ func TestManualIdentityChangeProtectionPostgres(t *testing.T) {
 		{"revoke-last", false, false}, {"revoke-retained", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+			bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 				// 外层夹具回滚，不释放实际投递钩子。每次调用用保存点模拟独立请求。
 				ctx, _ = tenancy.WithAfterCommitHooks(ctx)
 				ctx = bizctx.WithValues(ctx, bizctx.Values{Username: "operator", ClientIP: fmt.Sprintf("192.0.2.%d", snowflake.GenID()%250)})
-				hash, err := credential.HashPassword(password)
-				if err != nil {
-					return err
-				}
-				if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.Actor}).Data(do.AdminUser{Password: hash}).Update(); err != nil {
-					return err
-				}
+				var err error
 				fixture := manualIdentityFixture{source: snowflake.GenID()}
 				if err = fixture.seed(ctx, tx, tc.retained); err != nil {
 					return err
 				}
 
-				apply := func(pass string) error {
+				apply := func(code string) error {
 					return tx.Transaction(ctx, func(ctx context.Context, _ gdb.TX) error {
 						if tc.disable {
-							_, err := IdentitySource.Status(ctx, &api.IdentityStatusReq{Id: fixture.source, Version: 1, Status: consts.StatusDisabled, OperatorPassword: pass})
+							_, err := IdentitySource.Status(ctx, &api.IdentityStatusReq{Id: fixture.source, Version: 1, Status: consts.StatusDisabled, OperatorCode: code})
 							return err
 						}
-						_, err := IdentitySource.Revoke(ctx, &api.IdentityRevokeReq{Id: fixture.accounts[0].identity, OperatorPassword: pass})
+						_, err := IdentitySource.Revoke(ctx, &api.IdentityRevokeReq{Id: fixture.accounts[0].identity, OperatorCode: code})
 						return err
 					})
 				}
@@ -66,23 +58,23 @@ func TestManualIdentityChangeProtectionPostgres(t *testing.T) {
 					}
 					return nil
 				}
-				pass := ""
+				code := ""
 				if !tc.retained {
 					if err = apply(""); gerror.Code(err).Code() != consts.CodeStepUpRequired {
-						return fmt.Errorf("expected password challenge, got %v", err)
+						return fmt.Errorf("expected code challenge, got %v", err)
 					}
 					if err = check(false); err != nil {
 						return err
 					}
-					if err = apply("incorrect"); gerror.Code(err).Code() != consts.CodePasswordWrong {
-						return fmt.Errorf("expected password rejection, got %v", err)
+					if err = apply("incorrect"); gerror.Code(err).Code() != consts.CodeParamInvalid {
+						return fmt.Errorf("expected code rejection, got %v", err)
 					}
 					if err = check(false); err != nil {
 						return err
 					}
-					pass = password
+					code = f.OperatorCode
 				}
-				if err = apply(pass); err != nil {
+				if err = apply(code); err != nil {
 					return err
 				}
 				return check(true)

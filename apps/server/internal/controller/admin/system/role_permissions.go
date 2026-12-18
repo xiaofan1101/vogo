@@ -49,7 +49,7 @@ func roleWorkspaceResponse(output *model.RolePermissionWorkspace) (*v1.RoleWorks
 }
 
 func (c *cRole) SavePermissions(ctx context.Context, req *v1.RolePermissionSaveReq) (*v1.RolePermissionSaveRes, error) {
-	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}

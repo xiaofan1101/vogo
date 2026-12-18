@@ -9,6 +9,8 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/utility/snowflake"
 )
@@ -21,6 +23,50 @@ func settingByKey(t *testing.T, settings []model.ConfigSetting, key string) (mod
 		}
 	}
 	return model.ConfigSetting{}, false
+}
+
+func TestMfaRequirementSettingsPostgres(t *testing.T) {
+	ctx, tenant := tenantConfigContext(t)
+	cfg := Config()
+	withoutKey := func(context.Context) (envelope.Settings, error) { return envelope.DefaultSettings(), nil }
+	envelope.SetLoader(withoutKey)
+	t.Cleanup(func() { envelope.SetLoader(nil) })
+	for _, key := range []string{AdminMfaRequiredKey, MemberMfaRequiredKey} {
+		err := cfg.SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{key: "true", "security.login.lockMinutes": "45"}})
+		if msg, ok := inputerror.Message(err); !ok || msg.Key != "auth.mfa_not_supported" {
+			t.Errorf("enabling %s without MFA support: %v", key, err)
+		}
+		if cfg.RuntimeBoolForTenant(ctx, tenant, key, false) {
+			t.Errorf("%s unexpectedly enabled", key)
+		}
+	}
+	changes, err := cfg.Changes(ctx, model.ConfigChangeListInput{Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changes.Total != 0 || cfg.RuntimeIntForTenant(ctx, tenant, "security.login.lockMinutes", 30) != 30 {
+		t.Fatal("rejected settings left a partial write or a change record")
+	}
+
+	envelope.SetLoader(nil)
+	if err := cfg.SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{AdminMfaRequiredKey: "true", MemberMfaRequiredKey: "true"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.RuntimeBoolForTenant(ctx, tenant, AdminMfaRequiredKey, false) || !cfg.RuntimeBoolForTenant(ctx, tenant, MemberMfaRequiredKey, false) {
+		t.Fatal("configured MFA should allow both policies")
+	}
+	// 缺少主密钥不能妨碍关闭要求、恢复默认或保存无关配置。
+	envelope.SetLoader(withoutKey)
+	if err := cfg.SaveSettings(ctx, model.ConfigSaveInput{
+		Values: map[string]string{AdminMfaRequiredKey: "false", "security.login.lockMinutes": "45"},
+		Reset:  []string{MemberMfaRequiredKey},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.RuntimeBoolForTenant(ctx, tenant, AdminMfaRequiredKey, true) || cfg.RuntimeBoolForTenant(ctx, tenant, MemberMfaRequiredKey, false) ||
+		cfg.RuntimeIntForTenant(ctx, tenant, "security.login.lockMinutes", 30) != 45 {
+		t.Fatal("turning MFA off or saving unrelated settings was blocked")
+	}
 }
 
 func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {

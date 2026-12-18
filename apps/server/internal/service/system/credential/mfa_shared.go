@@ -56,16 +56,24 @@ func mfaSecretBinding(aadTenant string, id int64) envelope.Binding {
 	return envelope.Binding{TenantID: aadTenant, EntityID: id, Purpose: accountmfa.SecretPurpose}
 }
 
+func decryptMfaSecret(ctx context.Context, subject MfaSubject) ([]byte, error) {
+	secret, err := envelope.Decrypt(ctx, subject.MfaSecret, mfaSecretBinding(subject.AADTenant, subject.Id))
+	if err != nil {
+		g.Log().Errorf(ctx, "二次验证密钥无法解密 subject=%s id=%d error=%s", subject.AADTenant, subject.Id, safelog.DiagnosticError(err))
+		return nil, accountMfaUnavailableError()
+	}
+	return secret, nil
+}
+
 // MatchMfaTotp 核对动态码：只接受上次用过的时间步之后的码（防重放）。
 // 返回需要写回的列；不匹配时 ok 为 false。密钥无法解密时只写诊断日志，接口返回通用错误。
 func MatchMfaTotp(ctx context.Context, subject MfaSubject, code string) (data g.Map, ok bool, err error) {
 	if subject.MfaSecret == "" || !accountmfa.LooksLikeCode(code) {
 		return nil, false, nil
 	}
-	secret, err := envelope.Decrypt(ctx, subject.MfaSecret, mfaSecretBinding(subject.AADTenant, subject.Id))
+	secret, err := decryptMfaSecret(ctx, subject)
 	if err != nil {
-		g.Log().Errorf(ctx, "二次验证密钥无法解密 subject=%s id=%d error=%s", subject.AADTenant, subject.Id, safelog.DiagnosticError(err))
-		return nil, false, accountMfaUnavailableError()
+		return nil, false, err
 	}
 	step, ok := accountmfa.Verify(secret, code, time.Now(), subject.MfaLastUsedStep)
 	if !ok {

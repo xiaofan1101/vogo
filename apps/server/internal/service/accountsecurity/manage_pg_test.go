@@ -13,6 +13,8 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/passwordreset"
@@ -22,22 +24,80 @@ import (
 	"vogo/utility/snowflake"
 )
 
-const operatorPassword = "Account-Operator-36!"
-
-func setupOperator(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-	hash, err := systemcredential.HashPassword(operatorPassword)
-	if err != nil {
-		return err
+func assertMfaPolicyBlocked(t *testing.T, ctx context.Context, c model.SecurityCommand, bound bool) {
+	t.Helper()
+	envelope.SetLoader(func(context.Context) (envelope.Settings, error) { return envelope.DefaultSettings(), nil })
+	defer envelope.SetLoader(nil)
+	err := Apply(ctx, c)
+	if msg, ok := inputerror.Message(err); !ok || msg.Key != "auth.mfa_not_supported" {
+		t.Fatalf("%s without MFA support: %v", c.Action, err)
 	}
-	_, err = dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: f.Actor}).Data(do.AdminUser{Password: hash}).Update()
-	return err
+	for _, id := range c.IDs {
+		state, err := Overview(ctx, c.Member, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state.MfaRequired || state.MfaEnabled != bound {
+			t.Fatalf("rejected %s changed MFA policy or binding", c.Action)
+		}
+	}
+}
+
+func TestMfaRequirementActionsPostgres(t *testing.T) {
+	for _, member := range []bool{false, true} {
+		t.Run(realm(member), func(t *testing.T) {
+			bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+				const tenant = consts.DefaultTenantId
+				id := f.User
+				if member {
+					id = snowflake.GenID()
+					_, err := dao.TenantMember.Ctx(ctx).TX(tx).Data(do.TenantMember{
+						Id: id, TenantId: tenant, UserId: fmt.Sprintf("id%08d", id%100000000),
+						Username: fmt.Sprintf("account_%d", id), Password: "unusable-test-hash", LocalLoginEnabled: true,
+						Status: 1, CreatedBy: f.Actor,
+					}).Insert()
+					if err != nil {
+						return err
+					}
+				}
+				c := model.SecurityCommand{Action: "require-mfa", Member: member, IDs: []int64{id}}
+				assertMfaPolicyBlocked(t, ctx, c, false)
+				if member {
+					_, sealed, err := systemcredential.NewMfaSecret(ctx, systemcredential.MemberMfaTenant(tenant), id)
+					if err != nil {
+						return err
+					}
+					if _, err = dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant, Id: id}).
+						Data(do.TenantMember{MfaEnabledAt: gtime.Now(), MfaSecret: sealed}).Update(); err != nil {
+						return err
+					}
+				} else if _, err := bizfixture.EnableOperatorMfa(ctx, tx, tenant, id); err != nil {
+					return err
+				}
+				c.Action, c.OperatorCode = "rebind", f.OperatorCode
+				assertMfaPolicyBlocked(t, ctx, c, true)
+				if len(f.OperationLog.Changes()) != 0 {
+					t.Fatal("a rejected action recorded a successful change")
+				}
+				// 恢复服务后，同一个尚未被消费的操作人动态码可以正常提交。
+				if err := Apply(ctx, c); err != nil {
+					return err
+				}
+				state, err := Overview(ctx, member, id)
+				if err != nil {
+					return err
+				}
+				if !state.MfaRequired || state.MfaEnabled {
+					t.Fatal("rebind did not clear the original factor and require enrollment")
+				}
+				return nil
+			})
+		})
+	}
 }
 
 func TestSecurityScopeAndStepUpPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := setupOperator(ctx, tx, f); err != nil {
-			return err
-		}
+	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		// 开启要求只会加强保护，不复核；取消个人要求会削弱保护，必须复核。
 		c := model.SecurityCommand{Action: "require-mfa", IDs: []int64{f.Actor}}
 		if err := Apply(ctx, c); err == nil {
@@ -47,7 +107,7 @@ func TestSecurityScopeAndStepUpPostgres(t *testing.T) {
 		if err := Apply(ctx, c); err != nil {
 			return err
 		}
-		weaken := model.SecurityCommand{Action: "cancel-mfa", IDs: []int64{f.User}, Password: "incorrect"}
+		weaken := model.SecurityCommand{Action: "cancel-mfa", IDs: []int64{f.User}, OperatorCode: "incorrect"}
 		if err := Apply(ctx, weaken); err == nil {
 			t.Fatal("must verify the operator before weakening protection")
 		}
@@ -77,7 +137,7 @@ func TestSecurityScopeAndStepUpPostgres(t *testing.T) {
 		if len(f.OperationLog.Changes()) != 3 {
 			t.Fatal("only successful actions should be audited")
 		}
-		weaken.Password = operatorPassword
+		weaken.OperatorCode = f.OperatorCode
 		if err := Apply(ctx, weaken); err != nil {
 			return err
 		}
@@ -93,13 +153,10 @@ func TestSecurityScopeAndStepUpPostgres(t *testing.T) {
 
 func TestSecurityPermissionIsActionSpecificPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := setupOperator(ctx, tx, f); err != nil {
-			return err
-		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"system:user:delivery"}); err != nil {
 			return err
 		}
-		if err := Apply(ctx, model.SecurityCommand{Action: "require-mfa", IDs: []int64{f.User}, Password: operatorPassword}); err == nil {
+		if err := Apply(ctx, model.SecurityCommand{Action: "require-mfa", IDs: []int64{f.User}}); err == nil {
 			t.Fatal("delivery granted write access to policy")
 		}
 		return nil
@@ -107,10 +164,7 @@ func TestSecurityPermissionIsActionSpecificPostgres(t *testing.T) {
 }
 
 func TestMemberPolicyAndVerifiedDeliveryPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := setupOperator(ctx, tx, f); err != nil {
-			return err
-		}
+	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		id := snowflake.GenID()
 		username := fmt.Sprintf("account_%d", id)
 		tenant := consts.DefaultTenantId
@@ -119,9 +173,12 @@ func TestMemberPolicyAndVerifiedDeliveryPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		c := model.SecurityCommand{Action: "require", Member: true, IDs: []int64{id}, Password: operatorPassword}
+		c := model.SecurityCommand{Action: "require", Member: true, IDs: []int64{id}}
 		for _, action := range []string{"require", "cancel", "lock", "clear-failures", "unlock", "require-mfa", "cancel-mfa"} {
 			c.Action = action
+			if action == "cancel-mfa" {
+				c.OperatorCode = f.OperatorCode
+			}
 			if action == "lock" {
 				c.Until = gtime.New(time.Now().Add(time.Hour))
 			}
@@ -173,6 +230,7 @@ func TestMemberPolicyAndVerifiedDeliveryPostgres(t *testing.T) {
 			return err
 		}
 		c.Action = "require"
+		c.OperatorCode = ""
 		if Apply(ctx, c) == nil {
 			t.Fatal("forced password on a passwordless account")
 		}
@@ -182,9 +240,6 @@ func TestMemberPolicyAndVerifiedDeliveryPostgres(t *testing.T) {
 
 func TestIndividualDeviceDoesNotExposeSessionOrSignOutOtherDevicesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := setupOperator(ctx, tx, f); err != nil {
-			return err
-		}
 		tenant := consts.DefaultTenantId
 		online := systemsession.Online()
 		defer online.CleanupSession(ctx, tenant, f.User)
@@ -201,7 +256,7 @@ func TestIndividualDeviceDoesNotExposeSessionOrSignOutOtherDevicesPostgres(t *te
 		if len(o.Devices) != 2 || strings.Contains(string(raw), "-session") {
 			t.Fatal("device overview omitted a device or disclosed a session")
 		}
-		cmd := model.SecurityCommand{Action: "device", IDs: []int64{f.User}, Device: systemsession.DeviceKey(tenant, f.Actor, "alpha-session"), Password: operatorPassword}
+		cmd := model.SecurityCommand{Action: "device", IDs: []int64{f.User}, Device: systemsession.DeviceKey(tenant, f.Actor, "alpha-session")}
 		if err = Apply(ctx, cmd); err == nil {
 			t.Fatal("wrong account device was accepted")
 		}
@@ -222,11 +277,8 @@ func TestIndividualDeviceDoesNotExposeSessionOrSignOutOtherDevicesPostgres(t *te
 // 后台账号的锁定、解锁、全部下线走用户管理和在线用户的同一份实现；账号登录不了时不能发站内提醒。
 func TestAdminLockSharesUserManagementAndRemindersNeedSignInPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := setupOperator(ctx, tx, f); err != nil {
-			return err
-		}
 		apply := func(action string, until *gtime.Time) error {
-			return Apply(ctx, model.SecurityCommand{Action: action, IDs: []int64{f.User}, Until: until, Password: operatorPassword})
+			return Apply(ctx, model.SecurityCommand{Action: action, IDs: []int64{f.User}, Until: until})
 		}
 		state := func() (*model.AccountSecurity, error) { return Overview(ctx, false, f.User) }
 		if err := apply("lock", gtime.New(time.Now().Add(time.Hour))); err != nil {

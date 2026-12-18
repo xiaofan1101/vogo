@@ -3482,11 +3482,11 @@
             "type": "string"
           },
           "mfaRequired": {
-            "description": "密码正确但账号开启了二次验证，需要再提交动态码或恢复码",
+            "description": "第一步认证通过且账号开启了二次验证，需要再提交动态码或恢复码",
             "type": "boolean"
           },
           "mfaSetupRequired": {
-            "description": "租户要求开启二次验证而账号尚未绑定，登录后只能先去绑定",
+            "description": "租户或个人策略要求开启二次验证而账号尚未绑定，登录后只能先去绑定",
             "type": "boolean"
           },
           "mfaTicket": {
@@ -11612,9 +11612,9 @@
             "maxItems": 100,
             "type": "array"
           },
-          "password": {
-            "description": "操作人当前登录密码，只有要求重新绑定、作废恢复码、取消个人二次验证要求时需要；企业身份源账号没有本地密码，留空",
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "until": {
@@ -12265,9 +12265,9 @@
             "format": "int64",
             "type": "integer"
           },
-          "password": {
-            "description": "操作人当前登录密码；企业身份源账号没有本地密码，留空",
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           }
         },
@@ -18036,11 +18036,11 @@
             "type": "string"
           },
           "localPassword": {
-            "description": "账号有本地登录密码；账号安全操作据此决定是否要求输入密码复核",
+            "description": "是否有本地登录密码，用于本人确认联系方式和关闭验证器",
             "type": "boolean"
           },
           "mfaSetupRequired": {
-            "description": "租户要求开启二次验证而账号尚未绑定，需先到个人中心绑定",
+            "description": "租户或个人策略要求开启二次验证而账号尚未绑定，需先完成绑定",
             "type": "boolean"
           },
           "mustChangePassword": {
@@ -18799,8 +18799,9 @@
             "minimum": 1,
             "type": "integer"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           }
         },
@@ -18910,8 +18911,9 @@
             "maxLength": 64,
             "type": "string"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "staleSeconds": {
@@ -19066,8 +19068,9 @@
             "minimum": 1,
             "type": "integer"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "status": {
@@ -19372,8 +19375,9 @@
             "maxItems": 100,
             "type": "array"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           }
         },
@@ -19425,8 +19429,9 @@
             "maxLength": 64,
             "type": "string"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "path": {
@@ -19687,8 +19692,9 @@
             "maxItems": 100,
             "type": "array"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "status": {
@@ -21861,8 +21867,9 @@
             "maxItems": 100,
             "type": "array"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           }
         },
@@ -22047,8 +22054,9 @@
       },
       "admin.system.RoleMembersRemoveReq": {
         "properties": {
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "roleId": {
@@ -22192,8 +22200,9 @@
             "maxLength": 64,
             "type": "string"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "remark": {
@@ -22417,8 +22426,9 @@
             "maxItems": 100,
             "type": "array"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "status": {
@@ -23003,8 +23013,9 @@
             "format": "int64",
             "type": "integer"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "password": {
@@ -23345,9 +23356,9 @@
             "maxItems": 100,
             "type": "array"
           },
-          "password": {
-            "description": "操作人当前登录密码，只有要求重新绑定、作废恢复码、取消个人二次验证要求时需要；企业身份源账号没有本地密码，留空",
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "until": {
@@ -23373,13 +23384,13 @@
             "type": "string"
           },
           "password": {
+            "description": "本地账号的当前密码",
             "maxLength": 128,
             "type": "string"
           }
         },
         "required": [
-          "code",
-          "password"
+          "code"
         ],
         "type": "object"
       },
@@ -23442,9 +23453,9 @@
             "minimum": 1,
             "type": "integer"
           },
-          "password": {
-            "description": "操作人当前登录密码；企业身份源账号没有本地密码，留空",
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           }
         },
@@ -23489,7 +23500,7 @@
       "admin.system.UserMfaStatusRes": {
         "properties": {
           "available": {
-            "description": "账号能否使用二次验证；企业身份源账号为 false",
+            "description": "二次验证服务是否可用",
             "type": "boolean"
           },
           "enabled": {
@@ -23506,7 +23517,7 @@
             "type": "integer"
           },
           "required": {
-            "description": "租户是否要求开启",
+            "description": "租户或个人策略是否要求开启",
             "type": "boolean"
           }
         },
@@ -23655,8 +23666,9 @@
             "format": "int32",
             "type": "integer"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "phone": {
@@ -23685,8 +23697,9 @@
             "maxItems": 20,
             "type": "array"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "password": {
@@ -23936,14 +23949,15 @@
             "type": "string"
           },
           "password": {
-            "description": "本人当前登录密码；企业身份源账号没有本地密码，留空",
+            "description": "本人当前登录密码，仅支持本地账号",
             "maxLength": 128,
             "type": "string"
           }
         },
         "required": [
           "channel",
-          "code"
+          "code",
+          "password"
         ],
         "type": "object"
       },
@@ -24328,8 +24342,9 @@
             "description": "同时清空租户的后台登录 IP 白名单",
             "type": "boolean"
           },
-          "operatorPassword": {
-            "maxLength": 128,
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码",
+            "maxLength": 6,
             "type": "string"
           },
           "tenantId": {

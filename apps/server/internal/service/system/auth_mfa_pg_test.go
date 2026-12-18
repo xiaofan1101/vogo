@@ -28,6 +28,7 @@ import (
 	systemauth "vogo/internal/service/system/auth"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	"vogo/internal/service/system/protection"
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/test/bizfixture"
@@ -261,6 +262,8 @@ func TestAdminLoginWithMfaTwoStepsPostgres(t *testing.T) {
 	if err != nil || out.AccessToken == "" || out.MfaRequired {
 		t.Fatalf("a fresh code must issue the token, out=%+v err=%v", out, err)
 	}
+	err = protection.VerifyOperatorCode(account.session, accountmfa.CodeAt(secret, step+1))
+	requireErrorCode(t, err, consts.CodeParamInvalid, "operator cannot reuse login code")
 	_, err = verify(client, first.MfaTicket, accountmfa.CodeAt(secret, step+1))
 	requireErrorCode(t, err, consts.CodeMfaTicketInvalid, "reused ticket")
 

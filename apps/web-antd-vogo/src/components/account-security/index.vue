@@ -7,17 +7,19 @@ import { computed, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
-import { useUserStore } from '@vben/stores';
 import { formatDateTime } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
 import { getSecurityApi, manageSecurityApi } from '#/api/account-security';
 import { resetMemberMfaApi } from '#/api/member/member';
-import { resetUserMfaApi } from '#/api/system/user-mfa';
+import { getMfaStatusApi, resetUserMfaApi } from '#/api/system/user-mfa';
 import { $t, $te } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
+import { MFA_CODE_PATTERN } from '#/utils/mfa';
+import { STEP_UP_NOT_ENABLED_REASON } from '#/utils/response-error-code';
+import { showStepUpNotice } from '#/utils/step-up-notice';
 
 import { batchActions, securityLabel, securityPermissions, stepUpActions } from './actions';
 
@@ -28,15 +30,7 @@ const emit = defineEmits<{ success: [] }>();
 const DEFAULT_LOCK_MINUTES = 30;
 
 const { hasAccessByCodes } = useAccess();
-const userStore = useUserStore();
 const datePickerPresets = computed(() => createDatePickerPresets());
-// 只有削弱账号保护的操作要复核；企业身份源账号没有本地密码，复核交给身份源登录，后端不要求输入。
-const needsPassword = computed(
-  () =>
-    userStore.userInfo?.localPassword !== false &&
-    stepUpActions.includes(command.value?.action ?? ''),
-);
-
 const target = ref<SecurityTarget>();
 const data = ref<SecuritySummary>();
 const active = ref('overview');
@@ -44,6 +38,10 @@ const loading = ref(false);
 const visible = ref(false);
 const working = ref(false);
 const command = ref<SecurityCommand>();
+const needsCode = computed(() => stepUpActions.includes(command.value?.action ?? ''));
+const invalidCode = computed(
+  () => needsCode.value && !MFA_CODE_PATTERN.test(command.value?.operatorCode ?? ''),
+);
 const subject = ref('');
 const blocked = computed(() => !props.member && target.value?.id === props.selfId);
 const allowed = (action: string) =>
@@ -70,7 +68,7 @@ const options = computed(() => {
     {
       title: $t('core.mfa.title'),
       items: [
-        [s.mfaRequired ? 'cancel-mfa' : 'require-mfa', props.member || s.local],
+        [s.mfaRequired ? 'cancel-mfa' : 'require-mfa', true],
         ['reset-mfa', s.mfaEnabled],
         ['rebind', s.mfaEnabled],
         ['renew-codes', s.mfaEnabled],
@@ -128,14 +126,36 @@ function open(row: SecurityTarget) {
   active.value = 'overview';
   return load(row);
 }
-function confirm(action: string, row?: SecurityTarget, device?: string) {
+async function confirm(action: string, row?: SecurityTarget, device?: string) {
   const ids = row ? [row.id] : [...props.ids];
   const s = row && visible.value && target.value?.id === row.id ? data.value : undefined;
-  subject.value = row?.username || $t('security.targets', { count: ids.length });
+  const label = row?.username || $t('security.targets', { count: ids.length });
+  if (working.value) return;
+  // 这里直接展示输入框。先查本人状态，避免未绑定时必须先编一个码才能看到开启入口。
+  if (stepUpActions.includes(action)) {
+    working.value = true;
+    try {
+      const status = await getMfaStatusApi();
+      if (!status.available) {
+        message.error(
+          action === 'rebind' ? $t('security.mfaNotSupported') : $t('core.mfa.unavailable'),
+        );
+        return;
+      }
+      if (!status.enabled)
+        return showStepUpNotice(STEP_UP_NOT_ENABLED_REASON, $t('security.enableMfaFirst'));
+    } catch {
+      // 请求层已经提示，不能在状态未知时打开确认框。
+      return;
+    } finally {
+      working.value = false;
+    }
+  }
+  subject.value = label;
   command.value = {
     action,
     ids,
-    password: '',
+    operatorCode: '',
     device,
     from: action === 'validity' ? s?.validFrom || null : undefined,
     until: initialUntil(action, s),
@@ -152,7 +172,7 @@ function close() {
 }
 async function submit() {
   const cmd = command.value;
-  if (!cmd || working.value || (needsPassword.value && !cmd.password)) return;
+  if (!cmd || working.value || invalidCode.value) return;
   if (
     cmd.action === 'lock' &&
     (!cmd.until || !parseInterfaceTime(cmd.until).isAfter(interfaceNow()))
@@ -164,17 +184,17 @@ async function submit() {
     const [id] = cmd.ids;
     const resetMfa = props.member ? resetMemberMfaApi : resetUserMfaApi;
     await (cmd.action === 'reset-mfa' && id
-      ? resetMfa(id, cmd.password)
+      ? resetMfa(id, cmd.operatorCode)
       : manageSecurityApi(!!props.member, { ...cmd }));
     command.value = undefined;
     message.success($t('system.texts.operationSuccessful'));
     emit('success');
     if (visible.value && target.value) await load(target.value);
   } catch {
-    // 请求层已显示服务端提示。保留目标和操作供重试，不能保留操作人密码。
+    // 请求层已显示服务端提示。保留目标和操作供重试，不能保留操作人动态码。
     if (visible.value && target.value && cmd.action === 'invite') await load(target.value);
   } finally {
-    cmd.password = '';
+    cmd.operatorCode = '';
     working.value = false;
   }
 }
@@ -333,7 +353,7 @@ defineExpose({ open, confirm });
     centered
     :title="securityLabel(command.action)"
     :confirm-loading="working"
-    :ok-button-props="{ disabled: needsPassword && !command.password }"
+    :ok-button-props="{ disabled: invalidCode }"
     :mask-closable="false"
     @cancel="close"
     @ok="submit"
@@ -359,11 +379,13 @@ defineExpose({ open, confirm });
           show-time
           value-format="YYYY-MM-DDTHH:mm:ssZ"
       /></a-form-item>
-      <a-form-item v-if="needsPassword" required :label="$t('security.operator')"
-        ><a-input-password
-          v-model:value="command.password"
-          autocomplete="current-password"
-          :maxlength="128"
+      <a-form-item v-if="needsCode" required :label="$t('security.operator')"
+        ><a-input
+          v-model:value="command.operatorCode"
+          autocomplete="one-time-code"
+          inputmode="numeric"
+          :placeholder="$t('core.mfa.codePlaceholder')"
+          :maxlength="6"
           @press-enter="submit"
       /></a-form-item>
     </a-form>

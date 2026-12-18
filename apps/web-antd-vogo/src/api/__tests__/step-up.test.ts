@@ -15,21 +15,26 @@ const challenge = { response: { data: { code: 30_010 } } };
 
 async function dialog() {
   const input = await vi.waitFor(() => {
-    const field = document.querySelector<HTMLInputElement>(
-      'input[autocomplete="current-password"]',
-    );
-    if (!field) throw new Error('waiting for password input');
+    const field = document.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]');
+    if (!field) throw new Error('waiting for operator code');
     return field;
   });
   const buttons = input
     .closest('[role="dialog"]')!
     .querySelectorAll<HTMLButtonElement>('.ant-modal-confirm-btns button');
   const ok = buttons[1]!;
-  expect(input.type).toBe('password');
+  expect(input.inputMode).toBe('numeric');
+  expect(input.maxLength).toBe(6);
   expect(ok.disabled).toBe(true);
   return {
     cancel: () => buttons[0]!.click(),
     async enter(value: string) {
+      for (const invalid of ['12345', '12xx56']) {
+        input.value = invalid;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        expect(ok.disabled).toBe(true);
+      }
       input.value = value;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       await vi.waitFor(() => expect(ok.disabled).toBe(false));
@@ -43,23 +48,23 @@ beforeEach(() => {
 });
 afterEach(async () => {
   Modal.destroyAll();
-  await vi.waitUntil(() => !document.querySelector('input[autocomplete="current-password"]'));
+  await vi.waitUntil(() => !document.querySelector('input[autocomplete="one-time-code"]'));
 });
 
 describe('operator verification', () => {
-  it('retries a protected batch with the original targets and distinct passwords', async () => {
+  it('retries a protected batch with the original targets and the operator code separate from the new password', async () => {
     post.mockRejectedValueOnce(challenge).mockResolvedValueOnce('done');
     const ids = ['1', '2'];
     const result = resetUserPasswordApi(ids, 'new pwd');
     const prompt = await dialog();
     expect(post).toHaveBeenCalledWith('/admin/user/reset-password', { ids, password: 'new pwd' });
     ids.push('3');
-    await prompt.enter('my pwd');
+    await prompt.enter('012345');
     await expect(result).resolves.toBe('done');
     expect(post).toHaveBeenLastCalledWith('/admin/user/reset-password', {
       ids: ['1', '2'],
       password: 'new pwd',
-      operatorPassword: 'my pwd',
+      operatorCode: '012345',
     });
   });
   it.each([
@@ -81,10 +86,10 @@ describe('operator verification', () => {
       const prompt = await dialog();
       const url = `/admin/identity-source/${action}`;
       expect(post).toHaveBeenNthCalledWith(1, url, body);
-      await prompt.enter('my pwd');
+      await prompt.enter('012345');
       await expect(result).resolves.toBe('done');
       expect(post).toHaveBeenCalledTimes(2);
-      expect(post).toHaveBeenLastCalledWith(url, { ...body, operatorPassword: 'my pwd' });
+      expect(post).toHaveBeenLastCalledWith(url, { ...body, operatorCode: '012345' });
     },
   );
   it('rejects a cancelled disable without resubmitting and enables without prompting', async () => {
@@ -101,7 +106,7 @@ describe('operator verification', () => {
       version: 5,
     });
   });
-  it('cancelling makes no write attempt with a password', async () => {
+  it('cancelling makes no write attempt with a code', async () => {
     post.mockRejectedValueOnce(challenge);
     const result = removeRoleMembersApi('7', ['9']);
     const prompt = await dialog();
@@ -135,7 +140,7 @@ describe('operator verification', () => {
     });
     const result = removeRoleMembersApi('7', ['9']);
     const prompt = await dialog();
-    await prompt.enter('bad');
+    await prompt.enter('999999');
     await expect(result).rejects.toMatchObject({ code: 30_003, status: 403 });
     await expect(result).rejects.not.toHaveProperty('config');
     expect(post).toHaveBeenCalledTimes(2);

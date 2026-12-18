@@ -8,10 +8,13 @@ export function responseErrorCode(error: unknown): number | undefined {
 /** 租户要求开启二次验证而当前账号还没绑定（后端 consts.CodeMfaSetupRequired）：只放行绑定需要的接口。 */
 export const MFA_SETUP_REQUIRED_CODE = 30_009;
 
-/** 受保护的管理员账号操作需要操作人输入自己的登录密码。 */
+/** 受保护的管理员账号操作需要操作人输入自己的验证器动态码。 */
 export const STEP_UP_REQUIRED_CODE = 30_010;
+/** 操作人未绑定验证器或二次验证服务不可用。 */
+export const STEP_UP_MFA_REQUIRED_CODE = 30_011;
+export const STEP_UP_NOT_ENABLED_REASON = 'auth.step_up_mfa_not_enabled';
 
-/** 用户取消或复核提交失败。只保留冲突判断用的错误码，避免表单接触带密码的请求配置。 */
+/** 用户取消或复核提交失败。只保留冲突判断用的错误码，避免表单接触带凭据的请求配置。 */
 export class StepUpInterrupted extends Error {
   readonly code: number | undefined;
   readonly status: number | undefined;

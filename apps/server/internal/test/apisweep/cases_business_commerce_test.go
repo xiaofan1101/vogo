@@ -246,7 +246,8 @@ func init() {
 		// 重置测试租户里巡检新建的另一个管理员（不碰巡检自己登录的管理员）。不用临时租户：接口返回的 userId 会被收集进
 		// 编号池，删阶段排在后面的角色成员接口会取到它，别的租户的员工在测试租户里查不到。
 		"POST /admin/platform/tenant/admin-password/reset": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"tenantId": testTenant, "userId": bizNewTenantAdmin(c), "clearIpAllowlist": false, "operatorPassword": sweepPassword}
+			req.body = map[string]any{"tenantId": testTenant, "userId": bizNewTenantAdmin(c), "clearIpAllowlist": false}
+			sysStepUp(c, req, c.env().platform)
 		},
 		// 每种填法都删一个刚建、设为维护、归档做完的临时租户（删除要先归档，删除立即执行）：「原样存回」填法也会调它，
 		// 不能落到已删除的租户上。

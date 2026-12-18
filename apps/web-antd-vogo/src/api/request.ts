@@ -23,10 +23,12 @@ import {
   MFA_SETUP_REQUIRED_CODE,
   responseErrorCode,
   responseErrorReason,
+  STEP_UP_MFA_REQUIRED_CODE,
   STEP_UP_REQUIRED_CODE,
   TENANT_MAINTENANCE_REASON,
 } from '#/utils/response-error-code';
 import { rateLimitRetryAfterMs } from '#/utils/retry-after';
+import { showStepUpNotice } from '#/utils/step-up-notice';
 import { setTenantMaintenance, tenantMaintenance } from '#/utils/tenant-maintenance';
 
 // 只传用到的变量：把整个 import.meta.env 传进去会让构建把全部 VITE_ 变量内联进产物。
@@ -155,8 +157,12 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
   const shouldNotify = createRateLimitNoticeFilter();
   client.addResponseInterceptor(
     errorMessageResponseInterceptor((msg: string, error) => {
-      // 密码复核框负责提示，避免同时弹出报错。
+      // 动态码复核框负责提示，避免同时弹出报错。
       if (responseErrorCode(error) === STEP_UP_REQUIRED_CODE) return;
+      if (responseErrorCode(error) === STEP_UP_MFA_REQUIRED_CODE) {
+        showStepUpNotice(responseErrorReason(error), resolveResponseErrorMessage(msg, error));
+        return;
+      }
       // 会话中途被要求绑定二次验证：不在当前页面逐个报错，直接转到绑定页。
       if (responseErrorCode(error) === MFA_SETUP_REQUIRED_CODE) {
         void useAuthStore().requireMfaSetup();

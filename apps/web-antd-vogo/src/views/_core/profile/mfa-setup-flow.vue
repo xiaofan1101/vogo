@@ -9,8 +9,9 @@ import { message } from 'ant-design-vue';
 
 import { enableMfaApi, setupMfaApi } from '#/api/system/user-mfa';
 import { $t } from '#/locales';
+import { MFA_CODE_PATTERN } from '#/utils/mfa';
 
-import { groupSecret, MFA_CODE_PATTERN } from './mfa-recovery';
+import { groupSecret } from './mfa-recovery';
 import MfaRecoveryCodes from './mfa-recovery-codes.vue';
 
 interface Props {

@@ -30,9 +30,10 @@ import (
 	"vogo/internal/service/securityevent"
 	smsservice "vogo/internal/service/sms"
 	systemaccess "vogo/internal/service/system/access"
-	systemauth "vogo/internal/service/system/auth"
+	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
+	"vogo/internal/service/system/protection"
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/utility/batchids"
@@ -51,7 +52,7 @@ type target struct {
 	remaining                                                                    int
 }
 
-// stepUpActions 是会削弱账号保护的操作，执行前复核操作人的登录密码；重置二次验证在两端原有接口里复核。
+// stepUpActions 是会削弱账号保护的操作，执行前复核操作人的动态码；重置二次验证在两端原有接口里复核。
 // 锁定、解锁、下线、有效期、改密要求、开启二次验证要求和各类发送不复核，与用户管理、在线用户等原有入口一致。
 var stepUpActions = []string{"rebind", "renew-codes", "cancel-mfa"}
 
@@ -187,7 +188,7 @@ func Overview(ctx context.Context, member bool, id int64) (*model.AccountSecurit
 		out.Active = a.signInAllowed()
 		out.ChangeRequested, out.MustChange = a.request != 0, a.initial
 		out.MfaEnabled, out.MfaRequired, out.MfaSince, out.RecoveryCount = a.enabled != nil, a.required, viewtime.Format(a.enabled), a.remaining
-		out.TenantMfaRequired = !member && a.local && systemcredential.AdminMfaRequiredTx(ctx, tx, tenant)
+		out.TenantMfaRequired = !member && systemcredential.AdminMfaRequiredTx(ctx, tx, tenant)
 		if !member {
 			out.PasswordExpired = systemcredential.AdminPasswordExpiredTx(ctx, tx, tenant, a.changed, a.local, 0)
 		}
@@ -266,8 +267,14 @@ func Apply(ctx context.Context, c model.SecurityCommand) error {
 	default:
 		operlog.ReportAction(ctx, "security-"+c.Action)
 	}
+	// 重新绑定会清除原验证器并强制再次绑定，先检查能否绑定，再复核操作人。
+	if c.Action == "require-mfa" || c.Action == "rebind" {
+		if err := systemconfig.CheckMfaRequirement(ctx); err != nil {
+			return err
+		}
+	}
 	if slices.Contains(stepUpActions, c.Action) {
-		if err = systemauth.Auth().VerifyOperator(ctx, c.Password); err != nil {
+		if err = protection.VerifyOperatorCode(ctx, c.OperatorCode); err != nil {
 			return err
 		}
 	}
@@ -458,9 +465,6 @@ func (a target) changeTx(ctx context.Context, tx gdb.TX, c model.SecurityCommand
 		nullable = g.Map{"valid_from": c.From, "valid_until": c.Until, "updated_by": actor}
 		revoke = true
 	case "require-mfa", "cancel-mfa", "rebind":
-		if !a.member && !a.local {
-			return invalid()
-		}
 		require := c.Action != "cancel-mfa"
 		u.MfaRequired, m.MfaRequired = require, require
 		if c.Action == "rebind" {

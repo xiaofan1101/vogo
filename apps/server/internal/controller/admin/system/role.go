@@ -23,7 +23,7 @@ func (c *cRole) List(ctx context.Context, req *v1.RoleListReq) (res *v1.RoleList
 
 // Delete 删除角色
 func (c *cRole) Delete(ctx context.Context, req *v1.RoleDeleteReq) (res *v1.RoleDeleteRes, err error) {
-	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}
@@ -33,7 +33,7 @@ func (c *cRole) Delete(ctx context.Context, req *v1.RoleDeleteReq) (res *v1.Role
 
 // SetStatus 修改角色状态
 func (c *cRole) SetStatus(ctx context.Context, req *v1.RoleStatusReq) (res *v1.RoleStatusRes, err error) {
-	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}
@@ -49,7 +49,7 @@ func (c *cRole) AddMembers(ctx context.Context, req *v1.RoleMembersAddReq) (res 
 
 // RemoveMembers 把用户移出角色
 func (c *cRole) RemoveMembers(ctx context.Context, req *v1.RoleMembersRemoveReq) (res *v1.RoleMembersRemoveRes, err error) {
-	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}

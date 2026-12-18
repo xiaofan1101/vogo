@@ -67,38 +67,3 @@ func TestUnlockScreenVerifiesCurrentLoginPasswordPostgres(t *testing.T) {
 		return nil
 	})
 }
-
-// 账号安全操作的复核：本地密码账号必须输入当前登录密码；企业身份源账号没有本地密码，复核交给身份源登录。
-func TestVerifyOperatorSkipsAccountsWithoutLocalPasswordPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", snowflake.GenID()%250)})
-		const password = "Operator-Pass-5127!"
-		hash, err := systemcredential.HashPassword(password)
-		if err != nil {
-			return err
-		}
-		setActor := func(data do.AdminUser) error {
-			_, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: f.Actor}).Data(data).Update()
-			return err
-		}
-		if err := setActor(do.AdminUser{Password: hash}); err != nil {
-			return err
-		}
-		if err := systemauth.Auth().VerifyOperator(ctx, ""); err == nil || !strings.Contains(err.Error(), "请输入登录密码") {
-			return fmt.Errorf("a local account must enter its password, got %v", err)
-		}
-		if err := systemauth.Auth().VerifyOperator(ctx, "Wrong-Guess-1!"); err == nil || !strings.Contains(err.Error(), "登录密码不正确") {
-			return fmt.Errorf("a wrong password must be rejected, got %v", err)
-		}
-		if err := systemauth.Auth().VerifyOperator(ctx, password); err != nil {
-			return fmt.Errorf("the current password must pass, got %v", err)
-		}
-		if err := setActor(do.AdminUser{IdentitySourceId: 7, LocalLoginEnabled: false}); err != nil {
-			return err
-		}
-		if err := systemauth.Auth().VerifyOperator(ctx, ""); err != nil {
-			return fmt.Errorf("an enterprise account without a local password must not be asked for one, got %v", err)
-		}
-		return nil
-	})
-}

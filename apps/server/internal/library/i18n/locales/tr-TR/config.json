@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "Başarısız giriş kilit eşiği",
   "config.items.security.login.maxFailedAttempts.remark": "Yönetim paneli hesapları ve üyelerin parolayla girişi için ortaktır: aynı IP adresi kilit süresi içinde aynı hesap için bu sayıda başarısız deneme yaptığında bu IP adresinin o hesaba girişi engellenir; 0 kilitleme olmadığı anlamına gelir",
   "config.items.security.mfa.requireAdmin.name": "Yönetim paneli hesapları için iki faktörlü kimlik doğrulamayı zorunlu kıl",
-  "config.items.security.mfa.requireAdmin.remark": "Açıkken bu kiracıda yerel parolayla giriş yapan yönetim paneli hesapları, diğer özellikleri kullanmadan önce iki faktörlü kimlik doğrulamayı (TOTP) bağlamalıdır; kurumsal kimlik kaynağı hesapları etkilenmez. Platform ve her kiracı için ayrı ayarlanır",
+  "config.items.security.mfa.requireAdmin.remark": "Kurumsal kimlik sağlayıcısı kullananlar dahil tüm yönetici hesapları, diğer özellikleri kullanmadan önce doğrulama uygulamasını kurmalıdır. Platform ve her kiracı için ayrı yapılandırılır.",
   "config.items.security.password.forceChangeOnReset.name": "Sıfırlamadan sonra parola değişikliğini zorunlu kıl",
   "config.items.security.password.forceChangeOnReset.remark": "Bir yönetici parolayı sıfırladıktan sonra kullanıcı ilk girişte parolasını değiştirmelidir",
   "config.items.security.password.historyCount.name": "Parola geçmişi denetim sayısı",

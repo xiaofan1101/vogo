@@ -191,6 +191,24 @@ func TestGlobalErrorPolicyKeepsCodedClientErrorsVisible(t *testing.T) {
 	}
 }
 
+func TestStepUpResponseKeepsReasonAndHidesConfiguration(t *testing.T) {
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.ZhCN)})
+	for _, tc := range []struct {
+		code   int
+		reason string
+	}{
+		{consts.CodeStepUpRequired, "auth.step_up_required"},
+		{consts.CodeStepUpMfaRequired, "auth.step_up_mfa_not_enabled"},
+		{consts.CodeStepUpMfaRequired, "auth.mfa_unavailable"},
+	} {
+		code, reason, message, status := secureErrorResponse(ctx, inputerror.New(tc.code, tc.reason))
+		if status != http.StatusForbidden || code != tc.code || reason != tc.reason ||
+			message == "" || message == reason || strings.Contains(message, "主密钥") {
+			t.Fatalf("step-up response: HTTP %d, code=%d, reason=%q, message=%q", status, code, reason, message)
+		}
+	}
+}
+
 func TestHttpStatusForBusinessErrorCode(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(httpStatusForErrorCode(consts.CodePasswordWrong), http.StatusBadRequest)

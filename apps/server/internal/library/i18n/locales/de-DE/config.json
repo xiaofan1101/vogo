@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "Fehlversuche bis zur Anmeldesperre",
   "config.items.security.login.maxFailedAttempts.remark": "Gilt gemeinsam für die Passwortanmeldung von Admin-Konten und Mitgliedern: Scheitert eine IP-Adresse innerhalb der Sperrdauer so oft bei einem Konto, wird diese IP-Adresse für die Anmeldung bei diesem Konto gesperrt; 0 bedeutet keine Sperre",
   "config.items.security.mfa.requireAdmin.name": "Zwei-Faktor-Authentifizierung für Admin-Konten vorschreiben",
-  "config.items.security.mfa.requireAdmin.remark": "Wenn aktiviert, müssen Admin-Konten dieses Mandanten, die sich mit einem lokalen Passwort anmelden, zuerst die Zwei-Faktor-Authentifizierung (TOTP) einrichten, bevor sie andere Funktionen nutzen können; Konten aus Unternehmens-Identitätsquellen sind nicht betroffen. Wird für die Plattform und jeden Mandanten separat festgelegt",
+  "config.items.security.mfa.requireAdmin.remark": "Alle Administrationskonten einschließlich Unternehmenskonten müssen zuerst eine Authenticator-App verknüpfen. Für die Plattform und jeden Mandanten separat konfigurierbar.",
   "config.items.security.password.forceChangeOnReset.name": "Passwortänderung nach Zurücksetzen erzwingen",
   "config.items.security.password.forceChangeOnReset.remark": "Nachdem ein Administrator ein Passwort zurückgesetzt hat, muss der Benutzer es bei der ersten Anmeldung ändern",
   "config.items.security.password.historyCount.name": "Anzahl geprüfter früherer Passwörter",

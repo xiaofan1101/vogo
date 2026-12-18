@@ -24,6 +24,7 @@ import (
 type Fixture struct {
 	Actor, User, Role, OldRole int64
 	Username                   string
+	OperatorCode               string // 仅 WithMfaOperator 设置，可用一次。
 	// OperationLog 收集业务交给操作日志的变更：夹具模拟经过操作日志中间件的请求。
 	OperationLog *operlog.Recorder
 }
@@ -33,6 +34,11 @@ type Fixture struct {
 // 回滚放在 defer 里，不交给 g.DB().Transaction：test 里调用 t.Fatal 时协程直接退出（runtime.Goexit），回调不会返回，
 // Transaction 看到「没有错误」就会提交，失败用例的半截数据会留在库里，让之后的测试领到别人的记录。
 func With(t testing.TB, test func(context.Context, gdb.TX, Fixture) error) {
+	t.Helper()
+	withActor(t, 0, test)
+}
+
+func withActor(t testing.TB, actor int64, test func(context.Context, gdb.TX, Fixture) error) {
 	t.Helper()
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL integration database")
@@ -48,7 +54,7 @@ func With(t testing.TB, test func(context.Context, gdb.TX, Fixture) error) {
 	}()
 	// 与 g.DB().Transaction 一样把事务放进上下文：服务方法的 WithTenantContext 沿用这个事务。
 	tx = tx.Ctx(gdb.WithTX(tx.GetCtx(), tx))
-	ctx, f, err := seedFixtureTx(tx.GetCtx(), tx)
+	ctx, f, err := seedFixtureTx(tx.GetCtx(), tx, actor)
 	if err == nil {
 		err = test(ctx, tx, f)
 	}
@@ -62,11 +68,14 @@ func With(t testing.TB, test func(context.Context, gdb.TX, Fixture) error) {
 }
 
 // seedFixtureTx 在默认租户建夹具的操作人（超级管理员）、普通用户和两个角色，返回带操作人身份和操作日志收集器的上下文。
-func seedFixtureTx(ctx context.Context, tx gdb.TX) (context.Context, Fixture, error) {
+func seedFixtureTx(ctx context.Context, tx gdb.TX, actor int64) (context.Context, Fixture, error) {
 	if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 		return ctx, Fixture{}, err
 	}
 	f := Fixture{Actor: snowflake.GenID(), User: snowflake.GenID(), Role: snowflake.GenID(), OldRole: snowflake.GenID()}
+	if actor != 0 {
+		f.Actor = actor
+	}
 	f.Username = fmt.Sprintf("deleted_fixture_%d", f.User)
 	for _, id := range []int64{f.Role, f.OldRole} {
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: id, TenantId: consts.DefaultTenantId, Name: "删除回归角色", Code: fmt.Sprintf("deleted_fixture_%d", id), DataScope: 4, Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
@@ -74,12 +83,14 @@ func seedFixtureTx(ctx context.Context, tx gdb.TX) (context.Context, Fixture, er
 		}
 	}
 	for _, id := range []int64{f.Actor, f.User} {
-		name := f.Username
-		if id == f.Actor {
-			name += "_actor"
-		}
-		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId, Username: name, Password: "unusable-test-hash", RealName: "删除回归用户", Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
-			return ctx, f, err
+		if id != actor {
+			name := f.Username
+			if id == f.Actor {
+				name += "_actor"
+			}
+			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId, Username: name, Password: "unusable-test-hash", RealName: "删除回归用户", Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
+				return ctx, f, err
+			}
 		}
 		// Seed a pending local employee without depending on a service under test.
 		if _, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: id, PrimaryDeptId: 0, PrimaryMode: "pending", CreatedBy: bizctx.UserID(ctx)}).Insert(); err != nil {

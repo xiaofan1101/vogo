@@ -493,7 +493,7 @@ func operationModuleSensitiveKey(normalizedPath string) func(normalizedKey strin
 		configSensitive := configCenter && (lower == "value" || lower == "oldvalue" || lower == "newvalue" || lower == "configurations" || lower == "snapshot")
 		jobCenterSensitive := jobCenter && isJobCenterOperationSensitiveKey(lower)
 		agentManagerSensitive := agentManager && (lower == "privatekeypem" || lower == "settings")
-		return lower == "operatorpassword" || configSensitive || jobCenterSensitive || agentManagerSensitive || accountSecurity && isAccountSecurityOperationSensitiveKey(lower)
+		return lower == "operatorcode" || configSensitive || jobCenterSensitive || agentManagerSensitive || accountSecurity && isAccountSecurityOperationSensitiveKey(lower)
 	}
 }
 

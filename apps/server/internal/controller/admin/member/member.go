@@ -9,7 +9,7 @@ import (
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/service/accountsecurity"
 	memberservice "vogo/internal/service/member"
-	systemauth "vogo/internal/service/system/auth"
+	"vogo/internal/service/system/protection"
 )
 
 var Member = cMember{}
@@ -57,7 +57,7 @@ func (c *cMember) ResetPassword(ctx context.Context, req *v1.TenantMemberResetPa
 }
 
 func (c *cMember) ResetMfa(ctx context.Context, req *v1.TenantMemberResetMfaReq) (res *v1.TenantMemberResetMfaRes, err error) {
-	if err := systemauth.Auth().VerifyOperator(ctx, req.Password); err != nil {
+	if err := protection.VerifyOperatorCode(ctx, req.OperatorCode); err != nil {
 		return nil, err
 	}
 

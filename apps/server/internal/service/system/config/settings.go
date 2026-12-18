@@ -10,6 +10,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/safelog"
@@ -81,6 +82,14 @@ func (s *sConfig) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
 	return settings, nil
 }
 
+// CheckMfaRequirement 在租户或个人强制绑定前核对系统配置，避免账号被限制在无法完成的绑定步骤。
+func CheckMfaRequirement(ctx context.Context) error {
+	if !envelope.Configured(ctx) {
+		return inputerror.Invalid("auth.mfa_not_supported")
+	}
+	return nil
+}
+
 // SaveSettings 在一个事务里保存整页配置，任一项无效时全部不写入；保存后应用进程级配置。
 func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
@@ -106,6 +115,11 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 	}
 	if len(changed) == 0 {
 		return nil
+	}
+	if in.Values[AdminMfaRequiredKey] == "true" || in.Values[MemberMfaRequiredKey] == "true" {
+		if err := CheckMfaRequirement(ctx); err != nil {
+			return err
+		}
 	}
 	if err := s.checkTenantLimits(ctx, tenant, in.Values); err != nil {
 		return err

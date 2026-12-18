@@ -17,7 +17,7 @@ export namespace AuthApi {
     accessToken: string;
     /** 租户要求开启二次验证而账号尚未绑定，登录后先去绑定 */
     mfaSetupRequired?: boolean;
-    /** 密码正确但账号开启了二次验证，要再提交动态码或恢复码 */
+    /** 第一步认证通过且账号开启了二次验证，要再提交动态码或恢复码 */
     mfaRequired?: boolean;
     /** 二次验证票据，5 分钟内有效 */
     mfaTicket?: string;

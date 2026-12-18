@@ -8,10 +8,12 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/consts"
+	"vogo/internal/library/accountmfa"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/envelope"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
-	systemauth "vogo/internal/service/system/auth"
+	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
 )
 
@@ -21,27 +23,81 @@ type confirmation struct {
 	actor  int64
 }
 
-// Confirm 只把本次请求的复核结果传给服务，密码不写入上下文或审计对象。
-func Confirm(ctx context.Context, password string) (context.Context, error) {
-	if password == "" {
+// Confirm 在独立事务消费动态码，业务回滚不会恢复已使用的时间步。
+// 只在当前请求传递操作人和租户，不保存验证码或跨请求的复核凭证。
+func Confirm(ctx context.Context, code string) (context.Context, error) {
+	if code == "" {
 		return ctx, nil
 	}
-	if err := systemauth.Auth().VerifyOperator(ctx, password); err != nil {
+	tenant, actor := bizctx.TenantID(ctx), bizctx.UserID(ctx)
+	attempt, err := systemcredential.AccountMfaRate(ctx, tenant, actor)
+	if err != nil {
 		return ctx, err
 	}
-	return context.WithValue(ctx, confirmationKey{}, confirmation{bizctx.TenantID(ctx), bizctx.UserID(ctx)}), nil
+	defer attempt.Settle()
+	err = tenancy.Service().WithNewTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenant, actor)
+		if err != nil {
+			return err
+		}
+		if !state.Enabled() || !envelope.Configured(ctx) {
+			return challenge(ctx, state)
+		}
+		if len(code) != accountmfa.CodeDigits || !accountmfa.LooksLikeCode(code) {
+			attempt.Fail()
+			return systemcredential.AccountMfaCodeError()
+		}
+		_, ok, err := systemcredential.VerifyAccountMfaCodeTx(ctx, tx, state, code, false)
+		if err != nil {
+			if msg, ok := inputerror.Message(err); ok && msg.Key == "auth.mfa_unavailable" {
+				return inputerror.New(consts.CodeStepUpMfaRequired, msg.Key)
+			}
+			return err
+		}
+		if !ok {
+			attempt.Fail()
+			return systemcredential.AccountMfaCodeError()
+		}
+		return nil
+	})
+	if err != nil {
+		return ctx, err
+	}
+	return context.WithValue(ctx, confirmationKey{}, confirmation{tenant, actor}), nil
 }
 
-// Require 在事务内判定确实需要复核时调用。身份源账号由 VerifyOperator 按原规则处理。
+func challenge(ctx context.Context, state systemcredential.AccountMfaState) error {
+	if !systemcredential.AccountMfaAvailable(ctx, state) {
+		return inputerror.New(consts.CodeStepUpMfaRequired, "auth.mfa_unavailable")
+	}
+	if !state.Enabled() {
+		return inputerror.New(consts.CodeStepUpMfaRequired, "auth.step_up_mfa_not_enabled")
+	}
+	return inputerror.New(consts.CodeStepUpRequired, "auth.step_up_required")
+}
+
+// Require 仅在业务判定确实需要复核时调用，未复核时区分待输入、待绑定和服务不可用。
 func Require(ctx context.Context) error {
-	if proof, ok := ctx.Value(confirmationKey{}).(confirmation); ok && proof.actor == bizctx.UserID(ctx) && proof.tenant == bizctx.TenantID(ctx) {
+	tenant, actor := bizctx.TenantID(ctx), bizctx.UserID(ctx)
+	if proof, ok := ctx.Value(confirmationKey{}).(confirmation); ok && proof.actor == actor && proof.tenant == tenant {
 		return nil
 	}
-	err := systemauth.Auth().VerifyOperator(ctx, "")
-	if msg, ok := inputerror.Message(err); ok && msg.Key == "auth.login_password_required" {
-		return inputerror.New(consts.CodeStepUpRequired, "auth.step_up_required")
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		state, err := systemcredential.ReadAccountMfaStateTx(ctx, tx, tenant, actor)
+		if err != nil {
+			return err
+		}
+		return challenge(ctx, state)
+	})
+}
+
+// VerifyOperatorCode 用于始终需要复核的操作。
+func VerifyOperatorCode(ctx context.Context, code string) error {
+	verified, err := Confirm(ctx, code)
+	if err != nil {
+		return err
 	}
-	return err
+	return Require(verified)
 }
 
 // Write 在服务自己提交或并入请求事务两种情况下，均只在最外层提交后运行通知。

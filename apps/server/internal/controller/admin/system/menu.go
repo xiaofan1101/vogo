@@ -37,7 +37,7 @@ func (c *cMenu) List(ctx context.Context, req *v1.MenuListReq) (res v1.MenuListR
 
 // Edit 创建或更新菜单
 func (c *cMenu) Edit(ctx context.Context, req *v1.MenuEditReq) (res *v1.MenuEditRes, err error) {
-	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}
@@ -47,7 +47,7 @@ func (c *cMenu) Edit(ctx context.Context, req *v1.MenuEditReq) (res *v1.MenuEdit
 
 // Delete 删除菜单
 func (c *cMenu) Delete(ctx context.Context, req *v1.MenuDeleteReq) (res *v1.MenuDeleteRes, err error) {
-	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}
@@ -57,7 +57,7 @@ func (c *cMenu) Delete(ctx context.Context, req *v1.MenuDeleteReq) (res *v1.Menu
 
 // SetStatus 修改菜单状态
 func (c *cMenu) SetStatus(ctx context.Context, req *v1.MenuStatusReq) (res *v1.MenuStatusRes, err error) {
-	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}

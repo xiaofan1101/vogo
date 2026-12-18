@@ -41,9 +41,9 @@ func (s *sAccountMfa) Status(ctx context.Context) (*model.AccountMfaStatus, erro
 		if err != nil {
 			return err
 		}
-		out.Available = state.LocalAccount()
+		out.Available = systemcredential.AccountMfaAvailable(ctx, state)
 		out.Enabled = state.Enabled()
-		out.Required = out.Available && (state.MfaRequired || systemcredential.AdminMfaRequiredTx(ctx, tx, tenantId))
+		out.Required = state.MfaRequired || systemcredential.AdminMfaRequiredTx(ctx, tx, tenantId)
 		if out.Enabled {
 			out.EnabledAt = state.MfaEnabledAt
 			out.RecoveryCodesRemaining = len(state.RecoveryHashes())
@@ -66,8 +66,8 @@ func (s *sAccountMfa) Setup(ctx context.Context) (*model.AccountMfaSetup, error)
 		if err != nil {
 			return err
 		}
-		if err := ensureAccountMfaManageable(state); err != nil {
-			return err
+		if !systemcredential.AccountMfaAvailable(ctx, state) {
+			return inputerror.Invalid("auth.mfa_unavailable")
 		}
 		if state.Enabled() {
 			return inputerror.Invalid("auth.mfa_already_enabled_rebind")
@@ -114,8 +114,8 @@ func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error)
 		if err != nil {
 			return err
 		}
-		if err := ensureAccountMfaManageable(state); err != nil {
-			return err
+		if !systemcredential.AccountMfaAvailable(ctx, state) {
+			return inputerror.Invalid("auth.mfa_unavailable")
 		}
 		if state.Enabled() {
 			return inputerror.Invalid("auth.mfa_already_enabled")
@@ -151,7 +151,7 @@ func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error)
 	return codes, nil
 }
 
-// Disable 关闭二次验证：需要当前密码，加上动态码或一个恢复码。租户要求开启时，关闭后下次操作会要求重新绑定。
+// Disable 关闭二次验证：需要动态码或一个恢复码，本地账号还需核对当前密码。租户要求开启时，关闭后下次操作会要求重新绑定。
 func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInput) error {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
 	// 与修改密码共用核对当前密码的限流和校验名额；只有密码、动态码或恢复码输错才占次数。
@@ -176,7 +176,10 @@ func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInp
 		if !state.Enabled() {
 			return inputerror.Invalid("auth.mfa_not_enabled")
 		}
-		if !passwordcheck.Matches(state.Password, in.Password) {
+		if state.IdentitySourceId == 0 && in.Password == "" {
+			return inputerror.Invalid("user.current_password_required")
+		}
+		if state.IdentitySourceId == 0 && !passwordcheck.Matches(state.Password, in.Password) {
 			attempt.Fail()
 			return inputerror.New(consts.CodePasswordWrong, "auth.current_password_incorrect")
 		}
@@ -238,12 +241,4 @@ func (s *sAccountMfa) RegenerateRecoveryCodes(ctx context.Context, code string) 
 	}
 	g.Log().Infof(ctx, "后台账号重新生成二次验证恢复码 tenant=%s user=%d", tenantId, userId)
 	return codes, nil
-}
-
-// ensureAccountMfaManageable 企业身份源账号的登录安全由身份源负责，不能在本系统绑定二次验证。
-func ensureAccountMfaManageable(state systemcredential.AccountMfaState) error {
-	if !state.LocalAccount() {
-		return inputerror.Invalid("auth.mfa_managed_by_identity_source")
-	}
-	return nil
 }

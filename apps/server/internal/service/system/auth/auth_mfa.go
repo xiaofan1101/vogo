@@ -29,9 +29,9 @@ import (
 )
 
 const (
-	// LoginMfaTicketTTL 是登录第二步票据的有效期：密码通过后 5 分钟内要完成二次验证。
+	// LoginMfaTicketTTL 是登录第二步票据的有效期：第一步认证通过后 5 分钟内要完成二次验证。
 	LoginMfaTicketTTL = 5 * time.Minute
-	// LoginMfaMaxAttempts 是一张票据最多可以尝试的次数，用完即作废，需要重新输入密码。
+	// LoginMfaMaxAttempts 是一张票据最多可以尝试的次数，用完即作废，需要重新登录。
 	LoginMfaMaxAttempts = 5
 
 	LoginMfaTicketBytes     = 32
@@ -40,19 +40,20 @@ const (
 	LoginMfaRecoveryKey = "auth.login_succeeded_recovery_code"
 )
 
-// loginMfaIssueScript 保存票据：只存票据的哈希作为键，值是票据绑定的租户、账号和已尝试次数。
-const loginMfaIssueScript = `redis.call('HSET',KEYS[1],'t',ARGV[1],'u',ARGV[2],'n',ARGV[3],'a',0);redis.call('EXPIRE',KEYS[1],ARGV[4]);return 1`
+// loginMfaIssueScript 保存票据：只存票据的哈希作为键，值是票据绑定的租户、账号、外部身份 ID（本地为 0）和已尝试次数。
+const loginMfaIssueScript = `redis.call('HSET',KEYS[1],'t',ARGV[1],'u',ARGV[2],'n',ARGV[3],'e',ARGV[5],'a',0);redis.call('EXPIRE',KEYS[1],ARGV[4]);return 1`
 
 // loginMfaClaimScript 领取一次尝试：票据不存在返回空；尝试次数超过上限时删除票据并返回空。
-const loginMfaClaimScript = `local v=redis.call('HMGET',KEYS[1],'t','u','n');if not v[1] then return false end;local a=redis.call('HINCRBY',KEYS[1],'a',1);if a>tonumber(ARGV[1]) then redis.call('DEL',KEYS[1]);return false end;return {v[1],v[2],v[3],tostring(a)}`
+const loginMfaClaimScript = `local v=redis.call('HMGET',KEYS[1],'t','u','n','e');if not v[1] then return false end;local a=redis.call('HINCRBY',KEYS[1],'a',1);if a>tonumber(ARGV[1]) then redis.call('DEL',KEYS[1]);return false end;return {v[1],v[2],v[3],tostring(a),v[4]}`
 
 // loginMfaClaim 是票据绑定的账号和本次是第几次尝试。
 type loginMfaClaim struct {
-	key      string
-	tenantId string
-	userId   int64
-	username string
-	attempts int
+	key                string
+	tenantId           string
+	userId             int64
+	username           string
+	attempts           int
+	externalIdentityID int64
 }
 
 func loginMfaTicketInvalidError() error {
@@ -68,15 +69,15 @@ func LoginMfaTicketKey(ticket string) string {
 	return loginMfaTicketKeyPrefix + hex.EncodeToString(sum[:])
 }
 
-// startLoginMfa 密码和账号状态通过、账号开启了二次验证时签发第二步票据：32 字节随机数，Redis 只存哈希，5 分钟有效。
-func startLoginMfa(ctx context.Context, user adminLoginAccount) (*model.LoginOutput, error) {
+// startLoginMfa 第一步认证和账号状态检查通过、账号开启了二次验证时签发第二步票据：32 字节随机数，Redis 只存哈希，5 分钟有效。
+func startLoginMfa(ctx context.Context, user adminLoginAccount, externalIdentityID int64) (*model.LoginOutput, error) {
 	raw := make([]byte, LoginMfaTicketBytes)
 	if _, err := rand.Read(raw); err != nil {
 		return nil, fmt.Errorf("generate login MFA ticket: %w", err)
 	}
 	ticket := base64.RawURLEncoding.EncodeToString(raw)
 	if _, err := g.Redis().Do(ctx, "EVAL", loginMfaIssueScript, 1, LoginMfaTicketKey(ticket),
-		user.TenantId, strconv.FormatInt(user.Id, 10), user.Username, int(LoginMfaTicketTTL/time.Second)); err != nil {
+		user.TenantId, strconv.FormatInt(user.Id, 10), user.Username, int(LoginMfaTicketTTL/time.Second), strconv.FormatInt(externalIdentityID, 10)); err != nil {
 		g.Log().Warningf(ctx, "保存二次验证票据失败 error=%s", safelog.DiagnosticError(err))
 		return nil, inputerror.Invalid("auth.login_unavailable")
 	}
@@ -96,15 +97,16 @@ func claimLoginMfaTicket(ctx context.Context, ticket string) (loginMfaClaim, err
 		return loginMfaClaim{}, inputerror.Invalid("auth.login_unavailable")
 	}
 	fields := value.Strings()
-	if value.IsNil() || len(fields) != 4 {
+	if value.IsNil() || len(fields) != 5 {
 		return loginMfaClaim{}, loginMfaTicketInvalidError()
 	}
 	userId, idErr := strconv.ParseInt(fields[1], 10, 64)
 	attempts, attemptErr := strconv.Atoi(fields[3])
-	if idErr != nil || attemptErr != nil || fields[0] == "" || userId <= 0 {
+	externalID, extErr := strconv.ParseInt(fields[4], 10, 64)
+	if extErr != nil || externalID < 0 || idErr != nil || attemptErr != nil || fields[0] == "" || userId <= 0 {
 		return loginMfaClaim{}, loginMfaTicketInvalidError()
 	}
-	return loginMfaClaim{key: key, tenantId: fields[0], userId: userId, username: fields[2], attempts: attempts}, nil
+	return loginMfaClaim{key: key, tenantId: fields[0], userId: userId, username: fields[2], attempts: attempts, externalIdentityID: externalID}, nil
 }
 
 // VerifyLoginMfa 是登录第二步：凭第一步的票据和 6 位动态码或一个恢复码签发令牌。
@@ -145,8 +147,8 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 		if failureLocked {
 			return inputerror.New(consts.CodeNoPermission, "auth.too_many_failures")
 		}
-		// 第一步之后账号可能被停用、锁定或改为企业登录，签发令牌前重新检查。
-		if err := checkAdminLoginAccountTx(ctx, tx, claim.tenantId, user, 0); err != nil {
+		// 签发令牌前重查账号、票据对应的外部身份绑定和身份源状态。
+		if err := checkAdminLoginAccountTx(ctx, tx, claim.tenantId, user, claim.externalIdentityID); err != nil {
 			return err
 		}
 		recovery, ok, err := systemcredential.VerifyAccountMfaCodeTx(ctx, tx, state, in.Code, true)
@@ -187,7 +189,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 }
 
 // recordLoginMfaFailure 记录一次动态码错误并返回给前端的错误。失败记录是登录失败锁定的计数依据，写入失败时不能当作普通的验证码错误返回。
-// 这张票据的次数用完时立即作废，前端回到输入密码。
+// 这张票据的次数用完时立即作废，前端回到登录入口。
 func recordLoginMfaFailure(ctx context.Context, claim loginMfaClaim) error {
 	g.Log().Warningf(ctx, "后台登录二次验证失败 tenant=%s user=%d ip=%s attempt=%d", claim.tenantId, claim.userId, bizctx.ClientIP(ctx), claim.attempts)
 	if err := systemauditlog.LoginLog().Record(ctx, claim.tenantId, claim.userId, claim.username, false, systemauditlog.LoginMfaFailureKey); err != nil {

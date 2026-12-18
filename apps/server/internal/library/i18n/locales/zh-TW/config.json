@@ -151,7 +151,7 @@
   "config.items.security.login.maxFailedAttempts.name": "登入失敗鎖定次數",
   "config.items.security.login.maxFailedAttempts.remark": "後台帳號和會員的密碼登入共用：同一 IP 對同一帳號在鎖定時長內失敗達到該次數後，暫停該 IP 登入該帳號，0 表示不鎖定",
   "config.items.security.mfa.requireAdmin.name": "要求後台帳號開啟兩步驟驗證",
-  "config.items.security.mfa.requireAdmin.remark": "開啟後本租戶使用本地密碼登入的後台帳號必須先綁定兩步驟驗證（TOTP）才能使用其他功能；企業身分來源帳號不受影響。平台和每個租戶分別設定",
+  "config.items.security.mfa.requireAdmin.remark": "開啟後，所有後台帳號（包括企業身分來源帳號）都必須先綁定驗證器才能使用其他功能。平台和每個租戶分別設定。",
   "config.items.security.password.forceChangeOnReset.name": "重設後強制變更密碼",
   "config.items.security.password.forceChangeOnReset.remark": "管理員重設密碼後要求使用者首次登入修改密碼",
   "config.items.security.password.historyCount.name": "歷史密碼檢查個數",

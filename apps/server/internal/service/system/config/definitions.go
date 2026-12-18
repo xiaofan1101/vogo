@@ -122,7 +122,7 @@ const (
 )
 
 const (
-	// AdminMfaRequiredKey 表示本租户的本地后台账号必须开启二次验证；每个租户（含平台）各自设置，不继承平台的值。
+	// AdminMfaRequiredKey 表示本租户的所有后台账号必须开启二次验证；每个租户（含平台）各自设置，不继承平台的值。
 	AdminMfaRequiredKey = "security.mfa.requireAdmin"
 	// MemberMfaRequiredKey 只约束本租户会员，覆盖本地密码、手机号、扫码和第三方登录。
 	MemberMfaRequiredKey = "security.mfa.requireMember"

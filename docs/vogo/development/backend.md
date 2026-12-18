@@ -372,7 +372,7 @@ return err
 
 ### 账号安全操作
 
-后台 `/admin/user/security` 与 `/admin/member/security` 由各自控制器指定账号类型，在 [accountsecurity](../../../apps/server/internal/service/accountsecurity/manage.go) 统一检查实际动作的权限、租户、数据范围和操作人密码。修改动作时同步更新路由权限并集、服务层逐操作授权、按钮权限与初始化菜单。新增验证码入口要核对操作日志脱敏，新增凭据状态要核对备份恢复与导出规则。投递和缓存清理在事务成功后处理，验证码用途不能互换。行为约定见[账号安全抽屉](../features/security/login-security.md#账号安全抽屉)。
+后台 `/admin/user/security` 与 `/admin/member/security` 由各自控制器指定账号类型，在 [accountsecurity](../../../apps/server/internal/service/accountsecurity/manage.go) 统一检查实际动作的权限、租户和数据范围，按动作核验操作人动态码。开启租户或个人强制二次验证、要求重新绑定前，统一调用 `systemconfig.CheckMfaRequirement` 确认系统支持绑定。修改动作时同步更新路由权限并集、服务层逐操作授权、按钮权限与初始化菜单。新增验证码入口要核对操作日志脱敏，新增凭据状态要核对备份恢复与导出规则。投递和缓存清理在事务成功后处理，验证码用途不能互换。行为约定见[账号安全抽屉](../features/security/login-security.md#账号安全抽屉)。
 
 ## 6. 报错与给人看的文字
 

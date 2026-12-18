@@ -5,7 +5,7 @@ export namespace UserMfaApi {
   export interface Status {
     /** 是否已开启 */
     enabled: boolean;
-    /** 账号能否使用二次验证；企业身份源账号为 false */
+    /** 二次验证服务是否可用 */
     available: boolean;
     /** 租户是否要求开启 */
     required: boolean;
@@ -44,8 +44,8 @@ export async function enableMfaApi(code: string) {
   return requestClient.post<UserMfaApi.RecoveryCodes>('/admin/user/mfa/enable', { code });
 }
 
-/** 关闭二次验证：当前密码加上动态码或恢复码 */
-export async function disableMfaApi(data: { code: string; password: string }) {
+/** 关闭二次验证：动态码或恢复码，本地账号还需当前密码 */
+export async function disableMfaApi(data: { code: string; password?: string }) {
   return requestClient.post('/admin/user/mfa/disable', data);
 }
 
@@ -55,6 +55,6 @@ export async function regenerateRecoveryCodesApi(code: string) {
 }
 
 /** 管理员重置其他账号的二次验证 */
-export async function resetUserMfaApi(id: string, password: string) {
-  return requestClient.post('/admin/user/mfa/reset', { id, password });
+export async function resetUserMfaApi(id: string, operatorCode: string) {
+  return requestClient.post('/admin/user/mfa/reset', { id, operatorCode });
 }

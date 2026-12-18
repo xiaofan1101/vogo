@@ -41,7 +41,7 @@ func (c *cUser) List(ctx context.Context, req *v1.UserListReq) (res *v1.UserList
 
 // Edit 创建或更新用户
 func (c *cUser) Edit(ctx context.Context, req *v1.UserEditReq) (res *v1.UserEditRes, err error) {
-	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}
@@ -63,7 +63,7 @@ func (c *cUser) SetStatus(ctx context.Context, req *v1.UserStatusReq) (res *v1.U
 
 // ResetPassword 重置密码
 func (c *cUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq) (res *v1.UserResetPasswordRes, err error) {
-	err = systemuser.User().ResetPassword(ctx, req.Ids, req.Password, req.OperatorPassword)
+	err = systemuser.User().ResetPassword(ctx, req.Ids, req.Password, req.OperatorCode)
 	if err == nil {
 		accountsecurity.RecordCompleted(ctx, false, "reset-password", req.Ids...)
 	}
@@ -158,7 +158,7 @@ func (c *cUser) SetProfileAvatar(ctx context.Context, req *v1.UserProfileAvatarR
 }
 
 func (c *cUser) UpdateProfile(ctx context.Context, req *v1.UserProfileUpdateReq) (*v1.UserProfileUpdateRes, error) {
-	ctx, verifyErr := protection.Confirm(ctx, req.OperatorPassword)
+	ctx, verifyErr := protection.Confirm(ctx, req.OperatorCode)
 	if verifyErr != nil {
 		return nil, verifyErr
 	}

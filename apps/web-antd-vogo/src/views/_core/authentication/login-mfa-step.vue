@@ -5,15 +5,16 @@ import { $t } from '@vben/locales';
 
 import { message } from 'ant-design-vue';
 
-interface Props {
-  loading?: boolean;
-}
+import { useAuthStore } from '#/store';
+import { responseErrorCode } from '#/utils/response-error-code';
+
+import { MFA_TICKET_INVALID_CODE } from './login-captcha';
 
 defineOptions({ name: 'LoginMfaStep' });
 
-withDefaults(defineProps<Props>(), { loading: false });
-
-const emit = defineEmits<{ back: []; submit: [code: string] }>();
+const props = defineProps<{ ticket: string }>();
+const emit = defineEmits<{ back: []; success: [] }>();
+const auth = useAuthStore();
 
 const code = ref('');
 const useRecovery = ref(false);
@@ -22,26 +23,28 @@ const placeholder = computed(() =>
   useRecovery.value ? $t('core.login.mfaRecoveryPlaceholder') : $t('core.login.mfaCodePlaceholder'),
 );
 
-function submit() {
+async function submit() {
+  if (auth.loginLoading) return;
   const value = code.value.trim();
   if (!value) {
     message.warning($t('core.login.mfaCodeRequired'));
     return;
   }
-  emit('submit', value);
+  try {
+    await auth.authVerifyMfa({ code: value, ticket: props.ticket });
+    emit('success');
+  } catch (error) {
+    // 票据过期或次数用完时回到第一步，其他错误允许继续输入。
+    if (responseErrorCode(error) === MFA_TICKET_INVALID_CODE) emit('back');
+  } finally {
+    code.value = '';
+  }
 }
 
 function toggleRecovery() {
   useRecovery.value = !useRecovery.value;
   code.value = '';
 }
-
-/** 提交失败后清空输入，动态码或恢复码不留在页面上。 */
-function clear() {
-  code.value = '';
-}
-
-defineExpose({ clear });
 </script>
 
 <template>
@@ -65,7 +68,7 @@ defineExpose({ clear });
       class="mt-4"
       size="large"
       type="primary"
-      :loading="loading"
+      :loading="auth.loginLoading"
       data-testid="mfa-submit"
       @click="submit"
     >

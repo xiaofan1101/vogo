@@ -28,6 +28,7 @@ const (
 	CodeMfaTicketInvalid   = 30008 // 二次验证票据不存在、已过期或已用完，需要重新输入密码登录
 	CodeMfaSetupRequired   = 30009 // 租户要求开启二次验证而本地账号还没绑定：只能使用绑定需要的接口，前端转到绑定页
 	CodeStepUpRequired     = 30010 // 受保护的账号操作需要操作人复核后重新提交
+	CodeStepUpMfaRequired  = 30011 // 操作人未开启二次验证或验证服务不可用
 )
 
 // 系统错误 50xxx

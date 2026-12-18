@@ -13,10 +13,9 @@ import { getTenantPublicConfigApi } from '#/api/core/tenant';
 import { authorizeIdentityApi, getIdentityProvidersApi } from '#/api/system/identity-source';
 import { applyTenantBrand } from '#/composables/use-tenant-brand';
 import { useAuthStore } from '#/store';
-import { responseErrorCode } from '#/utils/response-error-code';
 
 import ImageCaptchaInput from './image-captcha-input.vue';
-import { MFA_TICKET_INVALID_CODE, useLoginCaptcha } from './login-captcha';
+import { useLoginCaptcha } from './login-captcha';
 import LoginMfaStep from './login-mfa-step.vue';
 
 defineOptions({ name: 'Login' });
@@ -28,8 +27,7 @@ interface LoginFormExpose {
 const authStore = useAuthStore();
 const captcha = useLoginCaptcha();
 const loginForm = ref<LoginFormExpose>();
-const mfaStep = ref<InstanceType<typeof LoginMfaStep>>();
-/** 密码正确但账号开启了二次验证时的票据；有票据时显示第二步。 */
+/** 本地或企业认证通过且账号开启了二次验证时的票据；有票据时显示第二步。 */
 const mfaTicket = ref('');
 const providers = ref<IdentityProvider[]>([]);
 const providerId = ref('local');
@@ -103,38 +101,25 @@ const formSchema = computed<VbenFormSchema[]>(() => {
 });
 
 async function handleLogin(values: Recordable<any>) {
-  if (providerId.value !== 'local')
-    return authStore.authIdentityLogin({
-      id: providerId.value,
-      username: values.username,
-      password: values.password,
-    });
+  const local = providerId.value === 'local';
   try {
-    const result = await authStore.authLogin({
-      ...values,
-      ...captcha.captchaParams(values.captchaAnswer),
-      tenantId: detectedTenantId.value,
-    });
-    if (result.mfaTicket) {
-      mfaTicket.value = result.mfaTicket;
-    }
+    const result = local
+      ? await authStore.authLogin({
+          ...values,
+          ...captcha.captchaParams(values.captchaAnswer),
+          tenantId: detectedTenantId.value,
+        })
+      : await authStore.authIdentityLogin({
+          id: providerId.value,
+          username: values.username,
+          password: values.password,
+        });
+    mfaTicket.value = result.mfaTicket ?? '';
   } catch (error) {
+    if (!local) return;
     // 错误提示由请求层显示；验证码用过即作废，失败后换一张并清空输入。
     await captcha.handleLoginFailure(error);
     loginForm.value?.getFormApi().setFieldValue('captchaAnswer', '');
-  }
-}
-
-async function handleVerifyMfa(code: string) {
-  try {
-    await authStore.authVerifyMfa({ code, ticket: mfaTicket.value });
-    mfaTicket.value = '';
-  } catch (error) {
-    mfaStep.value?.clear();
-    // 票据过期或次数用完时回到输入密码。
-    if (responseErrorCode(error) === MFA_TICKET_INVALID_CODE) {
-      backToPassword();
-    }
   }
 }
 
@@ -181,10 +166,9 @@ onMounted(async () => {
     </div>
     <LoginMfaStep
       v-if="mfaTicket"
-      ref="mfaStep"
-      :loading="authStore.loginLoading"
+      :ticket="mfaTicket"
       @back="backToPassword"
-      @submit="handleVerifyMfa"
+      @success="mfaTicket = ''"
     />
     <template
       v-else-if="

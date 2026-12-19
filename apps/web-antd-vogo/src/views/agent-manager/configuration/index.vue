@@ -295,9 +295,25 @@ function handleDataViewChange() {
 
 useFieldAccess('agent-manager:configuration');
 
-const configurationEditor = ref<InstanceType<typeof ConfigurationEditor>>();
-const authorityEditor = ref<InstanceType<typeof AuthorityEditor>>();
-const packageDialog = ref<InstanceType<typeof PackageDialog>>();
+const activeConfiguration = ref<AgentManagerApi.AgentConfiguration>();
+const configurationEditorOpen = ref(false);
+const packageDialogOpen = ref(false);
+const authorityEditorOpen = ref(false);
+const authorityEditorRecord = ref<AgentManagerApi.CertificateAuthority>();
+
+function openConfigurationDialog(
+  open: 'editor' | 'package',
+  record: AgentManagerApi.AgentConfiguration,
+) {
+  activeConfiguration.value = record;
+  if (open === 'editor') configurationEditorOpen.value = true;
+  else packageDialogOpen.value = true;
+}
+
+function openAuthorityEditor(record?: AgentManagerApi.CertificateAuthority) {
+  authorityEditorRecord.value = record;
+  authorityEditorOpen.value = true;
+}
 async function reloadConfiguration() {
   await Promise.all([loadConfigurations(), loadEnvironments()]);
 }
@@ -394,7 +410,7 @@ async function reloadConfiguration() {
                     key: 'edit',
                     label: $t('agent-manager.common.edit'),
                     access: 'agent-manager:configuration:manage',
-                    run: () => configurationEditor?.open(record),
+                    run: () => openConfigurationDialog('editor', record),
                   },
                   {
                     key: 'package',
@@ -409,7 +425,7 @@ async function reloadConfiguration() {
                               'agent-manager.configuration.readinessReasons.certificate_authority_missing',
                             )
                           : undefined,
-                    run: () => packageDialog?.open(record),
+                    run: () => openConfigurationDialog('package', record),
                   },
                 ]"
               />
@@ -448,7 +464,7 @@ async function reloadConfiguration() {
             <template #actions>
               <ListCreateButton
                 v-access:code="'agent-manager:ca:manage'"
-                @click="authorityEditor?.open()"
+                @click="openAuthorityEditor()"
               >
                 {{ $t('agent-manager.ca.add') }}
               </ListCreateButton>
@@ -521,7 +537,7 @@ async function reloadConfiguration() {
                     key: 'authorityEditor',
                     label: $t('agent-manager.common.edit'),
                     access: 'agent-manager:ca:manage',
-                    run: () => authorityEditor?.open(record),
+                    run: () => openAuthorityEditor(record),
                   },
                   {
                     key: 'removeAuthority',
@@ -546,16 +562,18 @@ async function reloadConfiguration() {
       </a-tabs>
 
       <ConfigurationEditor
-        ref="configurationEditor"
+        v-model:open="configurationEditorOpen"
         :environments="environments"
+        :record="activeConfiguration"
         :reload="reloadConfiguration"
       />
       <AuthorityEditor
-        ref="authorityEditor"
+        v-model:open="authorityEditorOpen"
         :environments="environments"
+        :record="authorityEditorRecord"
         :reload="loadAuthorities"
       />
-      <PackageDialog ref="packageDialog" />
+      <PackageDialog v-model:open="packageDialogOpen" :record="activeConfiguration" />
     </div>
   </BusinessDataView>
 </template>

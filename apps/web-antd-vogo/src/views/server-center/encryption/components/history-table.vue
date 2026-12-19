@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { VerifyRequest } from '../options';
+
 import type { EncryptionApi } from '#/api/server-center/encryption';
 
 import { computed, ref } from 'vue';
@@ -19,7 +21,13 @@ defineOptions({ name: 'EncryptionHistoryTable' });
 const props = defineProps<{ canManage: boolean; status: EncryptionApi.Status }>();
 const emit = defineEmits<{ removed: [] }>();
 
-const verifyDialog = ref<InstanceType<typeof VerifyDialog>>();
+const verifyOpen = ref(false);
+const verifyRequest = ref<VerifyRequest>();
+
+function openVerify(next: VerifyRequest) {
+  verifyRequest.value = next;
+  verifyOpen.value = true;
+}
 
 // 引用、模式、服务商、区域、密钥 ID 和指纹各占一列，合计宽于系统配置页的表格区（约 960 像素），在表格内横向滚动；
 // 拖动列宽由全局表格提供（components/resizable-table）。
@@ -56,7 +64,7 @@ const remainingByRef = computed(
 );
 
 function remove(key: EncryptionApi.MasterKey) {
-  verifyDialog.value?.open({
+  openVerify({
     danger: true,
     notice: t('removeHistoryNotice', { key: masterKeySummary(key) }),
     submit: async (verification) => {
@@ -127,6 +135,6 @@ function remove(key: EncryptionApi.MasterKey) {
         />
       </template>
     </a-table>
-    <VerifyDialog ref="verifyDialog" />
+    <VerifyDialog v-model:open="verifyOpen" :request="verifyRequest" />
   </div>
 </template>

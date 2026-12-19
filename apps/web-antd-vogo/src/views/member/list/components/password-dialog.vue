@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MemberApi } from '#/api/member/member';
 
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -9,7 +9,8 @@ import { resetMemberPasswordApi } from '#/api/member/member';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'MemberPasswordDialog' });
-const resetOpen = ref(false);
+const props = defineProps<{ record?: MemberApi.MemberItem }>();
+const resetOpen = defineModel<boolean>('open', { default: false });
 
 const resetting = ref(false);
 
@@ -17,11 +18,11 @@ const resetPassword = ref('');
 
 const resetTarget = ref<MemberApi.MemberItem>();
 
-function handleResetPassword(record: MemberApi.MemberItem) {
-  resetTarget.value = record;
+watch(resetOpen, (value) => {
+  if (!value) return;
+  resetTarget.value = props.record;
   resetPassword.value = '';
-  resetOpen.value = true;
-}
+});
 
 async function handleResetPasswordSubmit() {
   if (!resetTarget.value || !resetPassword.value) {
@@ -37,8 +38,6 @@ async function handleResetPasswordSubmit() {
     resetting.value = false;
   }
 }
-
-defineExpose({ open: handleResetPassword });
 </script>
 <template>
   <a-modal

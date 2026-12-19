@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ConfigCenterApi } from '#/api/config-center';
 
-import { reactive, ref } from 'vue';
+import { reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -14,8 +14,8 @@ const props = defineProps<{
   itemCount: number;
   selectedIds: string[];
 }>();
+const syncOpen = defineModel<boolean>('open', { default: false });
 const saving = ref(false);
-const syncOpen = ref(false);
 
 const syncTargetsLoading = ref(false);
 
@@ -27,14 +27,14 @@ const syncForm = reactive({
   targetClusterIds: [] as string[],
 });
 
-async function openSync() {
-  if (!props.namespace || props.itemCount === 0) return;
+watch(syncOpen, async (value) => {
+  if (!value || !props.namespace) return;
   Object.assign(syncForm, {
     itemRange: props.selectedIds.length > 0 ? 'selected' : 'all',
     strategy: 'cover',
     targetClusterIds: [],
   });
-  syncOpen.value = true;
+  syncTargets.value = [];
   syncTargetsLoading.value = true;
   try {
     const result = await getConfigItemSyncTargetsApi(props.namespace.id);
@@ -42,7 +42,7 @@ async function openSync() {
   } finally {
     syncTargetsLoading.value = false;
   }
-}
+});
 
 async function handleSync() {
   if (!props.namespace) return;
@@ -73,8 +73,6 @@ async function handleSync() {
     saving.value = false;
   }
 }
-
-defineExpose({ open: openSync });
 </script>
 <template>
   <a-modal

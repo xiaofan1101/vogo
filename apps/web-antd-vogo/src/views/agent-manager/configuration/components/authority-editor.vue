@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AgentManagerApi } from '#/api/agent-manager';
 
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -14,14 +14,15 @@ import { validateEditorForm } from '#/utils/validate-editor-form';
 defineOptions({ name: 'AgentAuthorityEditor' });
 const props = defineProps<{
   environments: AgentManagerApi.RuntimeEnvironmentOption[];
+  record?: AgentManagerApi.CertificateAuthority;
   reload: () => Promise<void>;
 }>();
+const authorityEditorOpen = defineModel<boolean>('open', { default: false });
 const environmentOptions = computed(() =>
   props.environments.map((item) => ({ label: `${item.name} (${item.code})`, value: item.id })),
 );
 
 const saving = ref(false);
-const authorityEditorOpen = ref(false);
 
 const editingAuthority = ref<AgentManagerApi.CertificateAuthority>();
 
@@ -35,7 +36,9 @@ const authorityForm = reactive<AgentManagerApi.CertificateAuthoritySaveParams>({
   privateKeyPem: '',
 });
 
-function editAuthority(item?: AgentManagerApi.CertificateAuthority) {
+watch(authorityEditorOpen, (value) => {
+  if (!value) return;
+  const item = props.record;
   editingAuthority.value = item;
   Object.assign(authorityForm, {
     certificatePem: item?.certificatePem ?? '',
@@ -45,8 +48,7 @@ function editAuthority(item?: AgentManagerApi.CertificateAuthority) {
     name: item?.name ?? '',
     privateKeyPem: '',
   });
-  authorityEditorOpen.value = true;
-}
+});
 
 async function saveAuthority() {
   if (!(await validateEditorForm(authorityFormRef.value))) return;
@@ -61,8 +63,6 @@ async function saveAuthority() {
     saving.value = false;
   }
 }
-
-defineExpose({ open: editAuthority });
 </script>
 <template>
   <FormDrawer

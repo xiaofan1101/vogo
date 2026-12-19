@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MemberApi } from '#/api/member/member';
 
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -14,16 +14,15 @@ const props = defineProps<{
   selectedIds: string[];
   reload: () => Promise<void>;
 }>();
-const groupOpen = ref(false);
+const groupOpen = defineModel<boolean>('open', { default: false });
 
 const groupSaving = ref(false);
 
 const selectedGroupId = ref<string>();
 
-function handleBulkGroup() {
-  selectedGroupId.value = undefined;
-  groupOpen.value = true;
-}
+watch(groupOpen, (value) => {
+  if (value) selectedGroupId.value = undefined;
+});
 
 async function handleBulkGroupSubmit() {
   groupSaving.value = true;
@@ -36,8 +35,6 @@ async function handleBulkGroupSubmit() {
     groupSaving.value = false;
   }
 }
-
-defineExpose({ open: handleBulkGroup });
 </script>
 <template>
   <a-modal

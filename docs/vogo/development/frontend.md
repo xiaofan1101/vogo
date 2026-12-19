@@ -35,6 +35,7 @@ src/
 ## 3. API 文件
 
 - 一律用 `#/api/request` 的 `requestClient`。它已解开响应的 `code/data`，接口失败时统一弹出后端返回的 `message`，页面不用再 catch 后提示。
+- 例外：服务器推送的流式接口要逐段读响应体，`requestClient` 做不到，用 `fetch` 加 `AbortSignal`，地址前缀和认证头照 `requestClient` 的取法。现有的是 `api/job-center/index.ts` 的 `subscribeExecutionLogsApi` 和 `api/notification-center/notice.ts` 的 `subscribeInboxApi`，新的流式接口照这两个写。
 - 函数写成 `export async function xxxApi(...)`，类型放同文件的 `export namespace XxxApi { Item; ListParams; EditParams }`，列表返回类型写 `{ items: XxxApi.Item[]; total: number }`；大表列表（总数会封顶的，见数据库规范「索引、约束与查询」）再加 `totalCapped?: boolean`，参数类型加 `exactTotal?: boolean`，接口函数加第二个参数 `options?: ListRequestOptions`（`#/api/request`）并展开进请求配置。页面用 `useListTotal()`（`#/composables/use-list-total`）：列表返回后调用 `listTotal.update(data, (options) => xxxApi({ ...listParams, exactTotal: true }, options))`，分页设置 `showTotal: listTotal.text`。未封顶时使用普通分页总数。封顶时先显示「10,000+ 条，正在统计总数…」，统计成功后显示真实总数和翻页上限，数不完或出错时保留「10,000+」提示。重新查询或离开页面时取消上一次没数完的请求。
 - 分页参数 `page`、`pageSize`；ID 一律是 `string`（`api/__tests__/api-id-precision.test.ts` 禁止 `id: number`）；删除和改状态按 `ids: string[]` 批量传，改状态调专门的 `/status` 接口（`status-apis.test.ts`）。
 - 接口变化同步 API、类型和页面调用，不做后端未实现的假功能。
@@ -194,7 +195,8 @@ const {
 
 ### 数据与提交
 
-- 打开状态用 `const open = defineModel<boolean>('open', { default: false })`，父页面写 `<PostEdit v-model:open="editOpen" :record="editRecord" @success="loadData" />`；不用 `defineExpose({ open })` 再由父页面调方法。
+- 打开状态用 `const open = defineModel<boolean>('open', { default: false })`，父页面写 `<PostEdit v-model:open="editOpen" :record="editRecord" @success="loadData" />`；不用 `defineExpose({ open })` 再由父页面调方法。组件在 `watch(open)` 里按 `props.record` 填表单、取数据。
+- 打开前要检查的条件（如没选集群不能新建命名空间）放在父页面的打开函数里，不满足就不把 `open` 设成 `true`；不在组件里打开后再关掉，否则弹窗会闪一下。
 - 初值：列表项包含全部可编辑字段时直接用列表行；不包含时按 id 调后端的 `detail` 接口，并丢弃表单已换成别的记录后才回来的结果（见代码生成器模板 `edit.vue.tpl` 的 `openCount`）。取不到数据就关闭表单，不能拿空表单提交。
 - 校验规则写成 `computed`，提示文字来自本模块语言包。
 - 底栏提交用 `validateEditorForm(formRef.value)`，校验失败时定位首个错误并停止保存。分标签页时可传入显示错误字段所在页签的回调。单独校验某个字段时要捕获校验失败。
@@ -300,6 +302,7 @@ async function handleOk() {
 
 - 以 Tailwind 原子类为主；组件样式写 `<style scoped>`，长样式外置为 `<style scoped src="./xxx.css">`，类名用 BEM（参考 `components/list-page-toolbar.vue`）。
 - 不写非 scoped 的样式；颜色优先用 Ant Design 的 token 或 Tailwind 类；控件定宽这类一次性尺寸可以用 `style`。
+- 例外：样式要作用到挂在 `body` 上的弹层，或布局的滚动容器时，scoped 管不到，可以另写一个不带 scoped 的 `<style>` 块。选择器必须用组件自己的类名限定（弹层的 `popup-class-name`、`:has(.组件类名)`），不改全局元素，并写注释说明原因。现有：`components/history-range-picker.vue`、`components/business-data-view.vue`、`views/_core/profile/index.vue`。
 - stylelint 检查属性顺序；oxlint 检查 Tailwind 类名顺序。
 
 ## 15. 通用组件与工具
@@ -372,7 +375,7 @@ async function handleOk() {
 
 ## 20. 禁止清单
 
-- 禁止直接用 axios 或 `fetch`，统一用 `requestClient`。
+- 禁止直接用 axios 或 `fetch`，统一用 `requestClient`（流式接口除外，见第 3 节）。
 - 禁止引入 Ant Design Vue 以外的 UI 库；禁止业务页用 Vben 的 vxe 表格、表单、弹窗 hooks。
 - 禁止在模板和脚本里写死中文、中文标点；禁止前端再翻译后端返回的文字或编码；禁止按提示文字判断错误分支。
 - 禁止 `dayjs()` 取当前时间、`toLocaleString` 显示时间；禁止原样显示后端时间字符串。

@@ -15,7 +15,6 @@ import {
   createUiLocale,
   defineLocaleConfig,
 } from '@vben/locales';
-import { vxeLocaleAdapter, vxeLocales } from '@vben/plugins/vxe-table/locales';
 import { preferences, preferencesManager, updatePreferences } from '@vben/preferences';
 
 import dayjs from 'dayjs';
@@ -45,7 +44,7 @@ const menuTitleAdapter = createMenuTitleAdapter(() => menuTitleSource);
 const noMenuTitleResource = async () => null;
 
 /**
- * 应用语言包、第三方组件库（antd、dayjs、vxe-table）的语言资源和后端返回的内置菜单标题。
+ * 应用语言包、第三方组件库（antd、dayjs）的语言资源和后端返回的内置菜单标题。
  * 切换语言时由 @vben/locales 统一加载、整体生效，失败时整体回滚。
  */
 const localeConfig = defineLocaleConfig({
@@ -53,7 +52,6 @@ const localeConfig = defineLocaleConfig({
     dayjs: createDayjsLocale(dayjs.locale),
     menuTitles: menuTitleAdapter,
     ui,
-    vxe: vxeLocaleAdapter,
   },
   languages: {
     'zh-CN': {
@@ -62,7 +60,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/zh-cn'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/zh_CN'),
-        vxe: vxeLocales['zh-CN'],
       },
     },
     'en-US': {
@@ -71,7 +68,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/en'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/en_US'),
-        vxe: vxeLocales['en-US'],
       },
     },
     'zh-TW': {
@@ -80,7 +76,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/zh-tw'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/zh_TW'),
-        vxe: vxeLocales['zh-TW'],
       },
     },
     'ja-JP': {
@@ -89,7 +84,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/ja'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/ja_JP'),
-        vxe: vxeLocales['ja-JP'],
       },
     },
     'ko-KR': {
@@ -103,7 +97,6 @@ const localeConfig = defineLocaleConfig({
             triggerDesc: '내림차순으로 정렬',
             cancelSort: '정렬 취소',
           }),
-        vxe: vxeLocales['ko-KR'],
       },
     },
     'fr-FR': {
@@ -112,7 +105,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/fr'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/fr_FR'),
-        vxe: vxeLocales['fr-FR'],
       },
     },
     'de-DE': {
@@ -121,7 +113,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/de'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/de_DE'),
-        vxe: vxeLocales['de-DE'],
       },
     },
     'es-ES': {
@@ -130,7 +121,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/es'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/es_ES'),
-        vxe: vxeLocales['es-ES'],
       },
     },
     'pt-BR': {
@@ -139,7 +129,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/pt-br'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/pt_BR'),
-        vxe: vxeLocales['pt-BR'],
       },
     },
     'ru-RU': {
@@ -148,7 +137,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/ru'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/ru_RU'),
-        vxe: vxeLocales['ru-RU'],
       },
     },
     'it-IT': {
@@ -157,7 +145,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/it'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/it_IT'),
-        vxe: vxeLocales['it-IT'],
       },
     },
     'vi-VN': {
@@ -171,7 +158,6 @@ const localeConfig = defineLocaleConfig({
             triggerDesc: 'Sắp xếp giảm dần',
             cancelSort: 'Hủy sắp xếp',
           }),
-        vxe: vxeLocales['vi-VN'],
       },
     },
     'th-TH': {
@@ -180,7 +166,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/th'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/th_TH'),
-        vxe: vxeLocales['th-TH'],
       },
     },
     'id-ID': {
@@ -194,7 +179,6 @@ const localeConfig = defineLocaleConfig({
             triggerDesc: 'Urutkan turun',
             cancelSort: 'Batalkan pengurutan',
           }),
-        vxe: vxeLocales['id-ID'],
       },
     },
     'tr-TR': {
@@ -203,7 +187,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/tr'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/tr_TR'),
-        vxe: vxeLocales['tr-TR'],
       },
     },
     'ar-EG': {
@@ -212,7 +195,6 @@ const localeConfig = defineLocaleConfig({
         dayjs: () => import('dayjs/locale/ar-sa'),
         menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/ar_EG'),
-        vxe: vxeLocales['ar-EG'],
       },
     },
   },

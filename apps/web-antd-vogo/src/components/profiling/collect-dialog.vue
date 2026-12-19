@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { ProfilingApi } from '#/api/profiling';
 
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -15,7 +15,7 @@ defineOptions({ name: 'ProfilingCollectDialog' });
 const props = defineProps<{ scope: ProfilingApi.Scope }>();
 const emit = defineEmits<{ collected: [] }>();
 
-const visible = ref(false);
+const visible = defineModel<boolean>('open', { default: false });
 const loading = ref(false);
 const submitting = ref(false);
 const targets = ref<ProfilingApi.Target[]>([]);
@@ -42,8 +42,8 @@ function targetLabel(target: ProfilingApi.Target) {
   return joinList(parts);
 }
 
-async function open() {
-  visible.value = true;
+watch(visible, async (value) => {
+  if (!value) return;
   loading.value = true;
   try {
     const data = await getProfilingTargetsApi(props.scope);
@@ -57,7 +57,7 @@ async function open() {
   } finally {
     loading.value = false;
   }
-}
+});
 
 async function submit() {
   if (!canSubmit.value || !targetId.value) return;
@@ -75,8 +75,6 @@ async function submit() {
     submitting.value = false;
   }
 }
-
-defineExpose({ open });
 </script>
 
 <template>

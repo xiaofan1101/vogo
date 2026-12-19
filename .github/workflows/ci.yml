@@ -31,6 +31,14 @@ jobs:
       - name: Typecheck admin and portal
         run: pnpm --filter @vben/web-antd-vogo --filter @vben/portal run typecheck
 
+      # 提交钩子只查暂存文件，可以被 --no-verify 跳过；这里对两个前端全量再查一遍。
+      - name: Lint admin and portal
+        run: |
+          pnpm exec oxlint --threads=4 apps/web-antd-vogo/src apps/portal/src
+          pnpm exec oxfmt --check apps/web-antd-vogo/src apps/portal/src
+          pnpm exec eslint apps/web-antd-vogo/src apps/portal/src
+          pnpm exec stylelint --allow-empty-input "apps/web-antd-vogo/src/**/*.{vue,css}" "apps/portal/src/**/*.{vue,css}"
+
       - name: Test frontend and shared packages
         run: pnpm test:unit
 

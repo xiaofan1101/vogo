@@ -262,16 +262,56 @@ function handleDataViewChange() {
 
 useFieldAccess('config-center:app');
 
-const appEditor = ref<InstanceType<typeof AppEditor>>();
-const environmentEditor = ref<InstanceType<typeof EnvironmentEditor>>();
-const clusterEditor = ref<InstanceType<typeof ClusterEditor>>();
-const namespaceEditor = ref<InstanceType<typeof NamespaceEditor>>();
-const itemEditor = ref<InstanceType<typeof ItemEditor>>();
-const publishDialog = ref<InstanceType<typeof PublishDialog>>();
-const syncDialog = ref<InstanceType<typeof SyncDialog>>();
-const importDialog = ref<InstanceType<typeof ImportDialog>>();
-const sharedDialog = ref<InstanceType<typeof SharedNamespaceDialog>>();
-const searchDialog = ref<InstanceType<typeof SearchDialog>>();
+const appEditorOpen = ref(false);
+const appEditorRecord = ref<ConfigCenterApi.App>();
+const environmentEditorOpen = ref(false);
+const environmentEditorRecord = ref<ConfigCenterApi.Environment>();
+const clusterEditorOpen = ref(false);
+const clusterEditorRecord = ref<ConfigCenterApi.Cluster>();
+const namespaceEditorOpen = ref(false);
+const namespaceEditorRecord = ref<ConfigCenterApi.Namespace>();
+const itemEditorOpen = ref(false);
+const itemEditorRecord = ref<ConfigCenterApi.Item>();
+const publishOpen = ref(false);
+const syncOpen = ref(false);
+const importOpen = ref(false);
+const sharedOpen = ref(false);
+const searchOpen = ref(false);
+
+function openAppEditor(record?: ConfigCenterApi.App) {
+  appEditorRecord.value = record;
+  appEditorOpen.value = true;
+}
+function openEnvironmentEditor(record?: ConfigCenterApi.Environment) {
+  environmentEditorRecord.value = record;
+  environmentEditorOpen.value = true;
+}
+function openClusterEditor(record?: ConfigCenterApi.Cluster) {
+  clusterEditorRecord.value = record;
+  clusterEditorOpen.value = true;
+}
+function openNamespaceEditor(record?: ConfigCenterApi.Namespace) {
+  if (!selectedCluster.value) {
+    message.warning($t('config-center.config.selectContext'));
+    return;
+  }
+  namespaceEditorRecord.value = record;
+  namespaceEditorOpen.value = true;
+}
+function openItemEditor(record?: ConfigCenterApi.Item) {
+  itemEditorRecord.value = record;
+  itemEditorOpen.value = true;
+}
+function openSyncDialog() {
+  if (!selectedNamespace.value || itemTotal.value === 0) return;
+  syncOpen.value = true;
+}
+function openSharedDialog() {
+  if (selectedClusterId.value) sharedOpen.value = true;
+}
+function openSearchDialog() {
+  if (keyword.value.trim()) searchOpen.value = true;
+}
 async function reloadNamespaceItems() {
   clearItemBatchSelection();
   await loadNamespaces();
@@ -304,7 +344,7 @@ async function appSaved(id: string, creating: boolean) {
     @change="handleDataViewChange"
   >
     <template v-if="!selectedApp" #extra>
-      <ListCreateButton @click="appEditor?.open()">
+      <ListCreateButton @click="openAppEditor()">
         {{ $t('config-center.config.createApplication') }}
       </ListCreateButton>
     </template>
@@ -369,7 +409,7 @@ async function appSaved(id: string, creating: boolean) {
                 {
                   key: 'appEditor',
                   label: $t('config-center.common.edit'),
-                  run: () => appEditor?.open(record),
+                  run: () => openAppEditor(record),
                 },
                 {
                   key: 'removeApp',
@@ -383,7 +423,7 @@ async function appSaved(id: string, creating: boolean) {
         </a-table>
         <div v-else class="guided-empty app-empty">
           <a-empty :description="$t('config-center.config.noApplications')">
-            <a-button type="primary" @click="appEditor?.open()">
+            <a-button type="primary" @click="openAppEditor()">
               <template #icon><IconifyIcon icon="lucide:plus" /></template
               >{{ $t('config-center.config.createFirstApplication') }}
             </a-button>
@@ -414,7 +454,7 @@ async function appSaved(id: string, creating: boolean) {
           <div class="workspace-actions">
             <a-button
               :title="$t('config-center.config.editApplication')"
-              @click="appEditor?.open(selectedApp)"
+              @click="openAppEditor(selectedApp)"
             >
               <template #icon><IconifyIcon icon="lucide:pencil" /></template>
             </a-button>
@@ -425,12 +465,12 @@ async function appSaved(id: string, creating: boolean) {
               </a-button>
               <template #overlay>
                 <a-menu>
-                  <a-menu-item @click="environmentEditor?.open()">
+                  <a-menu-item @click="openEnvironmentEditor()">
                     {{ $t('config-center.config.createEnvironment') }}
                   </a-menu-item>
                   <a-menu-item
                     :disabled="!selectedEnvironment"
-                    @click="environmentEditor?.open(selectedEnvironment)"
+                    @click="openEnvironmentEditor(selectedEnvironment)"
                   >
                     {{ $t('config-center.config.editCurrentEnvironment') }}
                   </a-menu-item>
@@ -438,12 +478,12 @@ async function appSaved(id: string, creating: boolean) {
                     {{ $t('config-center.config.deleteCurrentEnvironment') }}
                   </a-menu-item>
                   <a-menu-divider />
-                  <a-menu-item :disabled="!selectedEnvironment" @click="clusterEditor?.open()">
+                  <a-menu-item :disabled="!selectedEnvironment" @click="openClusterEditor()">
                     {{ $t('config-center.config.createCluster') }}
                   </a-menu-item>
                   <a-menu-item
                     :disabled="!selectedCluster"
-                    @click="clusterEditor?.open(selectedCluster)"
+                    @click="openClusterEditor(selectedCluster)"
                   >
                     {{ $t('config-center.config.editCurrentCluster') }}
                   </a-menu-item>
@@ -489,7 +529,7 @@ async function appSaved(id: string, creating: boolean) {
             class="search"
             :disabled="!selectedCluster"
             :placeholder="$t('config-center.config.searchPlaceholder')"
-            @search="searchDialog?.open(keyword, selectedAppId)"
+            @search="openSearchDialog"
           />
           <div class="config-actions">
             <a-button
@@ -502,11 +542,11 @@ async function appSaved(id: string, creating: boolean) {
             <a-button
               :disabled="!selectedNamespace"
               :title="$t('config-center.config.importConfiguration')"
-              @click="importDialog?.open()"
+              @click="importOpen = true"
             >
               <template #icon><IconifyIcon icon="lucide:upload" /></template>
             </a-button>
-            <a-button :disabled="!selectedNamespace" type="primary" @click="publishDialog?.open()">
+            <a-button :disabled="!selectedNamespace" type="primary" @click="publishOpen = true">
               <template #icon><IconifyIcon icon="lucide:rocket" /></template
               >{{ $t('config-center.config.publish') }}
             </a-button>
@@ -515,14 +555,14 @@ async function appSaved(id: string, creating: boolean) {
 
         <div v-if="!selectedEnvironment" class="guided-empty hierarchy-empty">
           <a-empty :description="$t('config-center.config.noEnvironments')">
-            <a-button type="primary" @click="environmentEditor?.open()">
+            <a-button type="primary" @click="openEnvironmentEditor()">
               {{ $t('config-center.config.createEnvironment') }}
             </a-button>
           </a-empty>
         </div>
         <div v-else-if="!selectedCluster" class="guided-empty hierarchy-empty">
           <a-empty :description="$t('config-center.config.noClusters')">
-            <a-button type="primary" @click="clusterEditor?.open()">
+            <a-button type="primary" @click="openClusterEditor()">
               {{ $t('config-center.config.createCluster') }}
             </a-button>
           </a-empty>
@@ -537,7 +577,7 @@ async function appSaved(id: string, creating: boolean) {
                   size="small"
                   :title="$t('config-center.config.linkSharedNamespaceTip')"
                   type="text"
-                  @click="sharedDialog?.open()"
+                  @click="openSharedDialog"
                 >
                   <template #icon><IconifyIcon icon="lucide:link" /></template>
                 </a-button>
@@ -545,7 +585,7 @@ async function appSaved(id: string, creating: boolean) {
                   :disabled="!selectedCluster"
                   size="small"
                   type="link"
-                  @click="namespaceEditor?.open()"
+                  @click="openNamespaceEditor()"
                 >
                   <template #icon><IconifyIcon icon="lucide:plus" /></template
                   >{{ $t('config-center.config.createNamespace') }}
@@ -584,7 +624,7 @@ async function appSaved(id: string, creating: boolean) {
                     :disabled="!selectedCluster"
                     size="small"
                     type="primary"
-                    @click="namespaceEditor?.open()"
+                    @click="openNamespaceEditor()"
                   >
                     {{ $t('config-center.config.createFirstNamespace') }}
                   </a-button>
@@ -635,7 +675,7 @@ async function appSaved(id: string, creating: boolean) {
                     <a-button
                       size="small"
                       :title="$t('config-center.config.editNamespace')"
-                      @click="namespaceEditor?.open(selectedNamespace)"
+                      @click="openNamespaceEditor(selectedNamespace)"
                     >
                       <template #icon><IconifyIcon icon="lucide:pencil" /></template>
                     </a-button>
@@ -648,11 +688,11 @@ async function appSaved(id: string, creating: boolean) {
                       <template #icon><IconifyIcon icon="lucide:file-x-2" /></template
                       >{{ $t('config-center.config.deleteNamespace') }}
                     </a-button>
-                    <a-button :disabled="itemTotal === 0" size="small" @click="syncDialog?.open()">
+                    <a-button :disabled="itemTotal === 0" size="small" @click="openSyncDialog">
                       <template #icon><IconifyIcon icon="lucide:copy-check" /></template
                       >{{ $t('config-center.config.syncToEnvironment') }}
                     </a-button>
-                    <a-button size="small" type="primary" @click="itemEditor?.open()">
+                    <a-button size="small" type="primary" @click="openItemEditor()">
                       <template #icon><IconifyIcon icon="lucide:plus" /></template
                       >{{ $t('config-center.config.createConfig') }}
                     </a-button>
@@ -728,7 +768,7 @@ async function appSaved(id: string, creating: boolean) {
                       {
                         key: 'itemEditor',
                         label: $t('config-center.common.edit'),
-                        run: () => itemEditor?.open(record),
+                        run: () => openItemEditor(record),
                       },
                     ]"
                   />
@@ -736,7 +776,7 @@ async function appSaved(id: string, creating: boolean) {
               </a-table>
               <div v-else class="guided-empty config-empty">
                 <a-empty :description="$t('config-center.config.noConfigItems')">
-                  <a-button type="primary" @click="itemEditor?.open()">
+                  <a-button type="primary" @click="openItemEditor()">
                     <template #icon><IconifyIcon icon="lucide:plus" /></template
                     >{{ $t('config-center.config.addFirstConfig') }}
                   </a-button>
@@ -745,7 +785,7 @@ async function appSaved(id: string, creating: boolean) {
             </template>
             <div v-else class="guided-empty config-empty">
               <a-empty :description="$t('config-center.config.createNamespaceFirst')">
-                <a-button type="primary" @click="namespaceEditor?.open()">
+                <a-button type="primary" @click="openNamespaceEditor()">
                   {{ $t('config-center.config.createNamespace') }}
                 </a-button>
               </a-empty>
@@ -754,49 +794,57 @@ async function appSaved(id: string, creating: boolean) {
         </main>
       </section>
 
-      <AppEditor ref="appEditor" :on-saved="appSaved" />
+      <AppEditor v-model:open="appEditorOpen" :on-saved="appSaved" :record="appEditorRecord" />
       <EnvironmentEditor
-        ref="environmentEditor"
+        v-model:open="environmentEditorOpen"
         :app-id="selectedAppId"
+        :record="environmentEditorRecord"
         :reload="loadWorkspaceContext"
       />
       <ClusterEditor
-        ref="clusterEditor"
+        v-model:open="clusterEditorOpen"
         :environment-id="selectedEnvironmentId"
+        :record="clusterEditorRecord"
         :reload="loadWorkspaceContext"
       />
       <NamespaceEditor
-        ref="namespaceEditor"
+        v-model:open="namespaceEditorOpen"
         :cluster="selectedCluster"
         :parent-label="namespaceParentLabel"
+        :record="namespaceEditorRecord"
         :reload="reloadNamespaceItems"
       />
-      <ItemEditor ref="itemEditor" :namespace="selectedNamespace" :reload="reloadNamespaceItems" />
+      <ItemEditor
+        v-model:open="itemEditorOpen"
+        :namespace="selectedNamespace"
+        :record="itemEditorRecord"
+        :reload="reloadNamespaceItems"
+      />
       <PublishDialog
-        ref="publishDialog"
+        v-model:open="publishOpen"
         :namespace="selectedNamespace"
         :require-approval="selectedEnvironment?.requireApproval"
         :reload="reloadNamespaceItems"
       />
       <SyncDialog
-        ref="syncDialog"
+        v-model:open="syncOpen"
         :namespace="selectedNamespace"
         :parent-label="namespaceParentLabel"
         :item-count="itemTotal"
         :selected-ids="selectedItemIds"
       />
       <ImportDialog
-        ref="importDialog"
+        v-model:open="importOpen"
         :namespace-id="selectedNamespaceId"
         :reload="reloadNamespaceItems"
       />
       <SharedNamespaceDialog
-        ref="sharedDialog"
+        v-model:open="sharedOpen"
         :cluster-id="selectedClusterId"
         :links="links"
         :reload="loadNamespaces"
       />
-      <SearchDialog ref="searchDialog" />
+      <SearchDialog v-model:open="searchOpen" :app-id="selectedAppId" :keyword="keyword" />
     </div>
   </BusinessDataView>
 </template>

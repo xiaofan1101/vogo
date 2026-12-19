@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ConfigCenterApi } from '#/api/config-center';
 
-import { reactive, ref } from 'vue';
+import { reactive, watch } from 'vue';
 
 import { saveConfigItemApi } from '#/api/config-center';
 import FormDrawer from '#/components/form-drawer.vue';
@@ -10,9 +10,13 @@ import { $t } from '#/locales';
 
 import { useConfigSave } from '../use-config-save';
 defineOptions({ name: 'ConfigItemEditor' });
-const props = defineProps<{ namespace?: ConfigCenterApi.Namespace; reload: () => Promise<void> }>();
+const props = defineProps<{
+  namespace?: ConfigCenterApi.Namespace;
+  record?: ConfigCenterApi.Item;
+  reload: () => Promise<void>;
+}>();
+const itemOpen = defineModel<boolean>('open', { default: false });
 const { saving, withSave } = useConfigSave();
-const itemOpen = ref(false);
 
 const itemForm = reactive({
   id: '',
@@ -25,7 +29,9 @@ const itemForm = reactive({
   valueType: 'string',
 });
 
-function openItem(record?: ConfigCenterApi.Item) {
+watch(itemOpen, (value) => {
+  if (!value) return;
+  const record = props.record;
   Object.assign(itemForm, {
     id: record?.id ?? '',
     isSecret: record?.isSecret ?? false,
@@ -37,8 +43,7 @@ function openItem(record?: ConfigCenterApi.Item) {
     valueType: record?.valueType ?? 'string',
   });
   if (record && !record.isSecret) itemForm.value = record.value;
-  itemOpen.value = true;
-}
+});
 
 async function saveItem() {
   await withSave(
@@ -52,8 +57,6 @@ async function saveItem() {
     props.reload,
   );
 }
-
-defineExpose({ open: openItem });
 </script>
 <template>
   <FormDrawer

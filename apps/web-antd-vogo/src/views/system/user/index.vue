@@ -126,6 +126,13 @@ const router = useRouter();
 const route = useRoute();
 
 const security = ref<InstanceType<typeof AccountSecurity>>();
+const securityOpen = ref(false);
+const securityRecord = ref<UserApi.Item>();
+
+function openSecurity(record: UserApi.Item) {
+  securityRecord.value = record;
+  securityOpen.value = true;
+}
 const loading = ref(false);
 const dataSource = ref<UserApi.Item[]>([]);
 const editOpen = ref(false);
@@ -602,7 +609,7 @@ function rowActions(record: UserApi.Item) {
       key: 'security',
       access: 'system:user:security',
       label: $t('security.title'),
-      run: () => security.value?.open(record),
+      run: () => openSecurity(record),
     },
     {
       key: 'kick',
@@ -773,6 +780,8 @@ function rowActions(record: UserApi.Item) {
       />
       <AccountSecurity
         ref="security"
+        v-model:open="securityOpen"
+        :record="securityRecord"
         :self-id="userStore.userInfo?.userId"
         :ids="batchSelectedIds"
         :busy="!!batchLoadingAction || loading"

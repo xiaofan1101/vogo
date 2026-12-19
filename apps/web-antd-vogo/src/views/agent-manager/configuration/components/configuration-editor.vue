@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AgentManagerApi } from '#/api/agent-manager';
 
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -12,8 +12,10 @@ import { validateEditorForm } from '#/utils/validate-editor-form';
 defineOptions({ name: 'AgentConfigurationEditor' });
 const props = defineProps<{
   environments: AgentManagerApi.RuntimeEnvironmentOption[];
+  record?: AgentManagerApi.AgentConfiguration;
   reload: () => Promise<void>;
 }>();
+const configurationEditorOpen = defineModel<boolean>('open', { default: false });
 const environmentOptions = computed(() =>
   props.environments.map((item) => ({ label: `${item.name} (${item.code})`, value: item.id })),
 );
@@ -21,8 +23,6 @@ const environmentOptions = computed(() =>
 const saving = ref(false);
 
 const configurationAuthorities = ref<AgentManagerApi.CertificateAuthority[]>([]);
-
-const configurationEditorOpen = ref(false);
 
 const configurationFormRef = ref();
 
@@ -38,21 +38,31 @@ const configurationAuthorityOptions = computed(() =>
   configurationAuthorities.value.map((item) => ({ label: item.name, value: item.id })),
 );
 
+const authoritiesLoading = ref(false);
+let authoritiesRequest = 0;
+
 async function loadConfigurationAuthorities(environmentId: string) {
-  if (!environmentId) {
-    configurationAuthorities.value = [];
-    return;
+  const request = ++authoritiesRequest;
+  configurationAuthorities.value = [];
+  if (!environmentId) return;
+  authoritiesLoading.value = true;
+  try {
+    const data = await getCertificateAuthoritiesApi({
+      environmentId,
+      page: 1,
+      pageSize: 200,
+      status: 'enabled',
+    });
+    // 关掉后很快又打开别的配置时，丢弃上一次晚到的结果。
+    if (request === authoritiesRequest) configurationAuthorities.value = data.items;
+  } finally {
+    if (request === authoritiesRequest) authoritiesLoading.value = false;
   }
-  const data = await getCertificateAuthoritiesApi({
-    environmentId,
-    page: 1,
-    pageSize: 200,
-    status: 'enabled',
-  });
-  configurationAuthorities.value = data.items;
 }
 
-async function editConfiguration(item: AgentManagerApi.AgentConfiguration) {
+watch(configurationEditorOpen, async (value) => {
+  const item = props.record;
+  if (!value || !item) return;
   Object.assign(configurationForm, {
     agentType: 'task',
     certificateAuthorityId: item.certificateAuthorityId,
@@ -62,8 +72,7 @@ async function editConfiguration(item: AgentManagerApi.AgentConfiguration) {
     id: item.id,
   });
   await loadConfigurationAuthorities(configurationForm.environmentId);
-  configurationEditorOpen.value = true;
-}
+});
 
 async function saveConfiguration() {
   if (!(await validateEditorForm(configurationFormRef.value))) return;
@@ -77,8 +86,6 @@ async function saveConfiguration() {
     saving.value = false;
   }
 }
-
-defineExpose({ open: editConfiguration });
 </script>
 <template>
   <a-modal
@@ -113,6 +120,7 @@ defineExpose({ open: editConfiguration });
       >
         <a-select
           v-model:value="configurationForm.certificateAuthorityId"
+          :loading="authoritiesLoading"
           :not-found-content="$t('agent-manager.configuration.noAvailableAuthority')"
           :options="configurationAuthorityOptions"
         />

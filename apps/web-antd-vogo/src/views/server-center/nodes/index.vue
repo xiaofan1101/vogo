@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { VerifyRequest } from '../encryption/options';
+
 import type { ServerCenterApi } from '#/api/server-center';
 
 import { computed, onMounted, ref } from 'vue';
@@ -35,7 +37,13 @@ const canSync = computed(() => hasAccessByCodes([SERVER_NODE_SYNC_CODE]));
 
 const loading = ref(false);
 const data = ref<ServerCenterApi.NodeList>();
-const verifyDialog = ref<InstanceType<typeof VerifyDialog>>();
+const verifyOpen = ref(false);
+const verifyRequest = ref<VerifyRequest>();
+
+function openVerify(next: VerifyRequest) {
+  verifyRequest.value = next;
+  verifyOpen.value = true;
+}
 const syncResults = ref<ServerCenterApi.SyncResult[]>();
 
 const nodes = computed(() => data.value?.items ?? []);
@@ -81,7 +89,7 @@ function missingText(node: ServerCenterApi.ServerNode): string {
 }
 
 function openSync(target?: ServerCenterApi.ServerNode) {
-  verifyDialog.value?.open({
+  openVerify({
     notice: t('syncNotice'),
     submit: async (verification) => {
       const result = await syncServerMasterKeysApi({
@@ -200,7 +208,7 @@ onMounted(load);
       </a-table>
     </a-spin>
 
-    <VerifyDialog ref="verifyDialog" />
+    <VerifyDialog v-model:open="verifyOpen" :request="verifyRequest" />
     <a-modal
       :footer="null"
       :open="Boolean(syncResults)"

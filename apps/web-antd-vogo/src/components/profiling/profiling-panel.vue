@@ -47,8 +47,14 @@ const loading = ref(false);
 const rows = ref<ProfilingApi.Item[]>([]);
 const selectedIds = ref<string[]>([]);
 const downloadingId = ref('');
-const collectDialog = ref<InstanceType<typeof CollectDialog>>();
-const analysisDrawer = ref<InstanceType<typeof AnalysisDrawer>>();
+const collectOpen = ref(false);
+const analysisOpen = ref(false);
+const analysisRecord = ref<ProfilingApi.Item>();
+
+function openAnalysis(record: ProfilingApi.Item) {
+  analysisRecord.value = record;
+  analysisOpen.value = true;
+}
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
 
 const codes = computed(() => {
@@ -162,7 +168,7 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
         v-access:code="codes.collect"
         data-test="profiling-collect"
         type="primary"
-        @click="collectDialog?.open()"
+        @click="collectOpen = true"
       >
         {{ t('collect') }}
       </a-button>
@@ -219,7 +225,7 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
               label: t('view'),
               visible: Boolean(record.status === 'done'),
               testId: 'profiling-view',
-              run: () => analysisDrawer?.open(record as ProfilingApi.Item),
+              run: () => openAnalysis(record as ProfilingApi.Item),
             },
             {
               key: 'download',
@@ -239,7 +245,12 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
         />
       </template>
     </a-table>
-    <CollectDialog ref="collectDialog" :scope="scope" @collected="loadData()" />
-    <AnalysisDrawer ref="analysisDrawer" :scope="scope" @download="download" />
+    <CollectDialog v-model:open="collectOpen" :scope="scope" @collected="loadData()" />
+    <AnalysisDrawer
+      v-model:open="analysisOpen"
+      :profile="analysisRecord"
+      :scope="scope"
+      @download="download"
+    />
   </div>
 </template>

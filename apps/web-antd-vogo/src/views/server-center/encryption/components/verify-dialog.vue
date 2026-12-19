@@ -5,7 +5,7 @@ import type { VerifyRequest } from '../options';
 
 import type { EncryptionApi } from '#/api/server-center/encryption';
 
-import { reactive, ref } from 'vue';
+import { reactive, ref, watch } from 'vue';
 
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
@@ -13,25 +13,25 @@ import { t } from '../options';
 
 defineOptions({ name: 'EncryptionVerifyDialog' });
 
+const props = defineProps<{ request?: VerifyRequest }>();
+const visible = defineModel<boolean>('open', { default: false });
+
 const PASSWORD_MAX_LENGTH = 128;
 const CODE_MAX_LENGTH = 16;
 
-const visible = ref(false);
 const submitting = ref(false);
 const formRef = ref<FormInstance>();
-const request = ref<VerifyRequest>();
 const form = reactive<EncryptionApi.Verification>({ code: '', password: '' });
 const resetSigningKey = ref(false);
 
 const passwordRules = [{ message: t('passwordRequired'), required: true }];
 
-function open(next: VerifyRequest) {
-  request.value = next;
+watch(visible, (value) => {
+  if (!value) return;
   form.password = '';
   form.code = '';
   resetSigningKey.value = false;
-  visible.value = true;
-}
+});
 
 function close() {
   visible.value = false;
@@ -40,14 +40,15 @@ function close() {
 }
 
 async function handleOk() {
-  if (!request.value || submitting.value) return;
+  const request = props.request;
+  if (!request || submitting.value) return;
   if (!(await validateEditorForm(formRef.value))) return;
   submitting.value = true;
   try {
-    await request.value.submit({
+    await request.submit({
       code: form.code.trim(),
       password: form.password,
-      resetSigningKey: Boolean(request.value.allowSigningKeyReset && resetSigningKey.value),
+      resetSigningKey: Boolean(request.allowSigningKeyReset && resetSigningKey.value),
     });
     close();
   } catch {
@@ -56,8 +57,6 @@ async function handleOk() {
     submitting.value = false;
   }
 }
-
-defineExpose({ open });
 </script>
 
 <template>

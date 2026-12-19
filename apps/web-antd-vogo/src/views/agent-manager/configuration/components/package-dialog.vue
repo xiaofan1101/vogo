@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AgentManagerApi } from '#/api/agent-manager';
 
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import { downloadFileFromBlob } from '@vben/utils';
 
@@ -11,6 +11,9 @@ import { downloadAgentPackageApi, getAgentPackageReadinessApi } from '#/api/agen
 import { $t } from '#/locales';
 
 defineOptions({ name: 'AgentPackageDialog' });
+const props = defineProps<{ record?: AgentManagerApi.AgentConfiguration }>();
+const packageDialogOpen = defineModel<boolean>('open', { default: false });
+
 interface DownloadedPackageMetadata {
   fileName: string;
   sha256?: string;
@@ -28,8 +31,6 @@ const readinessReasonCodes = new Set([
   'template_invalid',
   'template_missing',
 ]);
-
-const packageDialogOpen = ref(false);
 
 const packaging = ref(false);
 
@@ -165,7 +166,9 @@ async function loadPackageReadiness(configurationId: string) {
   }
 }
 
-async function openPackageDialog(item: AgentManagerApi.AgentConfiguration) {
+watch(packageDialogOpen, async (value) => {
+  const item = props.record;
+  if (!value || !item) return;
   packageConfiguration.value = item;
   packageReadiness.value = undefined;
   packageReadinessError.value = '';
@@ -177,9 +180,8 @@ async function openPackageDialog(item: AgentManagerApi.AgentConfiguration) {
     os: 'linux',
     validityMinutes: 30,
   });
-  packageDialogOpen.value = true;
   await loadPackageReadiness(item.id);
-}
+});
 
 async function downloadPackage() {
   const configuration = packageConfiguration.value;
@@ -209,8 +211,6 @@ async function downloadPackage() {
     packaging.value = false;
   }
 }
-
-defineExpose({ open: openPackageDialog });
 </script>
 <template>
   <a-modal

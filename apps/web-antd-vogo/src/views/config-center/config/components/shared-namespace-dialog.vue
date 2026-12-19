@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ConfigCenterApi } from '#/api/config-center';
 
-import { reactive, ref } from 'vue';
+import { reactive, ref, watch } from 'vue';
 
 import {
   deleteNamespaceLinkApi,
@@ -17,20 +17,20 @@ const props = defineProps<{
   links: ConfigCenterApi.NamespaceLink[];
   reload: () => Promise<void>;
 }>();
+const sharedOpen = defineModel<boolean>('open', { default: false });
 const { saving, withSave } = useConfigSave();
-const sharedOpen = ref(false);
 
 const sharedForm = reactive({ namespaceName: '', sourceNamespaceId: '' });
 
 const publicNamespaces = ref<ConfigCenterApi.NamespaceLink[]>([]);
 
-async function openShared() {
-  if (!props.clusterId) return;
+watch(sharedOpen, async (value) => {
+  if (!value || !props.clusterId) return;
+  Object.assign(sharedForm, { namespaceName: '', sourceNamespaceId: '' });
+  publicNamespaces.value = [];
   const result = await getPublicNamespacesApi(props.clusterId);
   publicNamespaces.value = result.items;
-  Object.assign(sharedForm, { namespaceName: '', sourceNamespaceId: '' });
-  sharedOpen.value = true;
-}
+});
 
 async function saveShared() {
   await withSave(
@@ -39,8 +39,6 @@ async function saveShared() {
     props.reload,
   );
 }
-
-defineExpose({ open: openShared });
 </script>
 <template>
   <a-modal

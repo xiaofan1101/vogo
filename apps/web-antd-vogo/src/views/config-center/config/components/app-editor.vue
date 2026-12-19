@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import type { ConfigCenterApi } from '#/api/config-center';
 
-import { reactive, ref } from 'vue';
+import { reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
 import { saveConfigAppApi } from '#/api/config-center';
 import { $t } from '#/locales';
 defineOptions({ name: 'ConfigAppEditor' });
-const props = defineProps<{ onSaved: (id: string, creating: boolean) => Promise<void> }>();
+const props = defineProps<{
+  onSaved: (id: string, creating: boolean) => Promise<void>;
+  record?: ConfigCenterApi.App;
+}>();
+const appOpen = defineModel<boolean>('open', { default: false });
 const saving = ref(false);
-const appOpen = ref(false);
 
 const appForm = reactive({ appId: '', description: '', id: '', name: '', owner: '', status: 1 });
 
-function openApp(record?: ConfigCenterApi.App) {
+watch(appOpen, (value) => {
+  if (!value) return;
+  const record = props.record;
   Object.assign(appForm, {
     appId: record?.appId ?? '',
     description: record?.description ?? '',
@@ -23,8 +28,7 @@ function openApp(record?: ConfigCenterApi.App) {
     owner: record?.owner ?? '',
     status: record?.status ?? 1,
   });
-  appOpen.value = true;
-}
+});
 
 async function saveApp() {
   const creating = !appForm.id;
@@ -38,8 +42,6 @@ async function saveApp() {
     saving.value = false;
   }
 }
-
-defineExpose({ open: openApp });
 </script>
 <template>
   <a-modal

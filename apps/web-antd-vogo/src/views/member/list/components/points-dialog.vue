@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MemberApi } from '#/api/member/member';
 
-import { reactive, ref } from 'vue';
+import { reactive, ref, watch } from 'vue';
 
 import { useUserStore } from '@vben/stores';
 
@@ -13,14 +13,13 @@ import { $t } from '#/locales';
 import { createPointsRequests } from '../points-request';
 
 defineOptions({ name: 'MemberPointsDialog' });
-const props = defineProps<{ reload: () => Promise<void> }>();
+const props = defineProps<{ record?: MemberApi.MemberItem; reload: () => Promise<void> }>();
+const pointsOpen = defineModel<boolean>('open', { default: false });
 const pointsRequests = createPointsRequests(sessionStorage);
 
 const pointsUser = useUserStore();
 
 const pointsAdjusting = ref(false);
-
-const pointsOpen = ref(false);
 
 const pointsTarget = ref<MemberApi.MemberItem>();
 
@@ -29,12 +28,12 @@ const pointsForm = reactive({
   reason: '',
 });
 
-function handleAdjustPoints(record: MemberApi.MemberItem) {
-  pointsTarget.value = record;
+watch(pointsOpen, (value) => {
+  if (!value) return;
+  pointsTarget.value = props.record;
   pointsForm.points = undefined;
   pointsForm.reason = '';
-  pointsOpen.value = true;
-}
+});
 
 async function handleAdjustPointsSubmit() {
   if (pointsAdjusting.value) return;
@@ -66,8 +65,6 @@ async function handleAdjustPointsSubmit() {
     pointsAdjusting.value = false;
   }
 }
-
-defineExpose({ open: handleAdjustPoints });
 </script>
 <template>
   <a-modal

@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import type { ConfigCenterApi } from '#/api/config-center';
 
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { searchConfigItemsApi } from '#/api/config-center';
 import { $t } from '#/locales';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 defineOptions({ name: 'ConfigSearchDialog' });
-const searchOpen = ref(false);
+const props = defineProps<{ appId?: string; keyword: string }>();
+const searchOpen = defineModel<boolean>('open', { default: false });
+const searchLoading = ref(false);
+let searchSeq = 0;
 
 const searchResults = ref<ConfigCenterApi.SearchItem[]>([]);
 
@@ -23,19 +26,24 @@ const searchColumns = computed(() => [
   { dataIndex: 'value', title: $t('config-center.common.value'), ellipsis: true, width: 320 },
 ]);
 
-async function handleSearch(keyword: string, appId?: string) {
-  if (!keyword.trim()) return;
-  const data = await searchConfigItemsApi({
-    appId,
-    keyword,
-    page: 1,
-    pageSize: 100,
-  });
-  searchResults.value = data.items;
-  searchOpen.value = true;
-}
-
-defineExpose({ open: handleSearch });
+watch(searchOpen, async (value) => {
+  if (!value) return;
+  const seq = ++searchSeq;
+  searchResults.value = [];
+  searchLoading.value = true;
+  try {
+    const data = await searchConfigItemsApi({
+      appId: props.appId,
+      keyword: props.keyword,
+      page: 1,
+      pageSize: 100,
+    });
+    // 关掉后又换了关键字再搜时，丢弃上一次晚到的结果。
+    if (seq === searchSeq) searchResults.value = data.items;
+  } finally {
+    if (seq === searchSeq) searchLoading.value = false;
+  }
+});
 </script>
 <template>
   <a-modal
@@ -49,6 +57,7 @@ defineExpose({ open: handleSearch });
       :columns="searchColumns"
       data-field-resource="config-center:item"
       :data-source="searchResults"
+      :loading="searchLoading"
       :pagination="false"
       row-key="namespaceId"
       size="small"

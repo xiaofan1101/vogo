@@ -2,7 +2,7 @@ import type { MockInstance } from 'vitest';
 
 import type { Component } from 'vue';
 
-import { createApp, nextTick } from 'vue';
+import { createApp, h, nextTick, reactive } from 'vue';
 
 import Antd, { message } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,18 +35,34 @@ async function flush() {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 }
+// 像父页面一样通过 v-model:open 和 record 打开组件。
 async function mount(component: Component, props: Record<string, unknown>) {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp(component, props);
+  const state = reactive<{ open: boolean; record?: unknown }>({ open: false });
+  const app = createApp({
+    render: () =>
+      h(component, {
+        ...props,
+        open: state.open,
+        record: state.record,
+        'onUpdate:open': (value: boolean) => (state.open = value),
+      }),
+  });
   app.use(Antd);
-  const vm = app.mount(host) as unknown as { open: (item?: unknown) => Promise<void> | void };
+  app.mount(host);
   cleanup.push(() => {
     app.unmount();
     host.remove();
   });
   await flush();
-  return vm;
+  return {
+    async open(record?: unknown) {
+      state.record = record;
+      state.open = true;
+      await flush();
+    },
+  };
 }
 async function confirm() {
   document
@@ -100,12 +116,13 @@ describe('configuration editor context boundaries', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it('does not open a namespace editor without a cluster', async () => {
+  it('does not save a namespace without a cluster', async () => {
+    const warning = vi.spyOn(message, 'warning');
     const vm = await mount(NamespaceEditor, { parentLabel: '', reload: vi.fn() });
     await vm.open();
-    await flush();
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await confirm();
     expect(api.namespace).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenCalledWith('config-center.config.selectContext');
   });
 
   it('preserves a secret without sending the masked display value back as a replacement', async () => {

@@ -1,6 +1,6 @@
 import type { AgentManagerApi } from '#/api/agent-manager';
 
-import { createApp, nextTick } from 'vue';
+import { createApp, h, nextTick, reactive } from 'vue';
 
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -73,18 +73,25 @@ async function flush() {
 async function openDialog() {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp(PackageDialog);
+  const state = reactive({ open: false });
+  const app = createApp({
+    render: () =>
+      h(PackageDialog, {
+        open: state.open,
+        record: configuration,
+        'onUpdate:open': (value: boolean) => (state.open = value),
+      }),
+  });
   const errors: unknown[] = [];
   app.config.errorHandler = (error) => errors.push(error);
   app.use(Antd);
-  const dialog = app.mount(host) as unknown as {
-    open: (configuration: AgentManagerApi.AgentConfiguration) => Promise<void>;
-  };
+  app.mount(host);
   cleanup.push(() => {
     app.unmount();
     host.remove();
   });
-  await dialog.open(configuration);
+  await flush();
+  state.open = true;
   await flush();
   return errors;
 }

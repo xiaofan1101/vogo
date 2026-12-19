@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { ProfilingApi } from '#/api/profiling';
 
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { getProfilingAnalysisApi } from '#/api/profiling';
 
@@ -19,10 +19,10 @@ import {
 
 defineOptions({ name: 'ProfilingAnalysisDrawer' });
 
-const props = defineProps<{ scope: ProfilingApi.Scope }>();
+const props = defineProps<{ profile?: ProfilingApi.Item; scope: ProfilingApi.Scope }>();
 const emit = defineEmits<{ download: [item: ProfilingApi.Item] }>();
 
-const visible = ref(false);
+const visible = defineModel<boolean>('open', { default: false });
 const loading = ref(false);
 const item = ref<ProfilingApi.Item>();
 const profileType = ref<ProfilingApi.ProfileType>('cpu');
@@ -85,13 +85,12 @@ function selectType(type: ProfilingApi.ProfileType) {
   void load(-1);
 }
 
-function open(record: ProfilingApi.Item) {
-  item.value = record;
-  visible.value = true;
-  selectType(record.profileTypes[0] ?? 'cpu');
-}
-
-defineExpose({ open });
+watch(visible, (value) => {
+  const profile = props.profile;
+  if (!value || !profile) return;
+  item.value = profile;
+  selectType(profile.profileTypes[0] ?? 'cpu');
+});
 </script>
 
 <template>

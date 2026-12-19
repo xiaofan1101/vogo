@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ConfigCenterApi } from '#/api/config-center';
 
-import { reactive, ref } from 'vue';
+import { reactive, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -13,10 +13,11 @@ defineOptions({ name: 'ConfigNamespaceEditor' });
 const props = defineProps<{
   cluster?: ConfigCenterApi.Cluster;
   parentLabel: string;
+  record?: ConfigCenterApi.Namespace;
   reload: () => Promise<void>;
 }>();
+const namespaceOpen = defineModel<boolean>('open', { default: false });
 const { saving, withSave } = useConfigSave();
-const namespaceOpen = ref(false);
 
 const namespaceForm = reactive({
   format: 'properties',
@@ -27,11 +28,9 @@ const namespaceForm = reactive({
   status: 1,
 });
 
-function openNamespace(record?: ConfigCenterApi.Namespace) {
-  if (!props.cluster) {
-    message.warning($t('config-center.config.selectContext'));
-    return;
-  }
+watch(namespaceOpen, (value) => {
+  if (!value) return;
+  const record = props.record;
   Object.assign(namespaceForm, {
     format: record?.format ?? 'properties',
     id: record?.id ?? '',
@@ -40,8 +39,7 @@ function openNamespace(record?: ConfigCenterApi.Namespace) {
     remark: record?.remark ?? '',
     status: record?.status ?? 1,
   });
-  namespaceOpen.value = true;
-}
+});
 
 async function saveNamespace() {
   const clusterId = props.cluster?.id;
@@ -59,8 +57,6 @@ async function saveNamespace() {
     props.reload,
   );
 }
-
-defineExpose({ open: openNamespace });
 </script>
 <template>
   <a-modal

@@ -1,4 +1,6 @@
-import { createApp, h, nextTick, ref } from 'vue';
+import type { SecurityTarget } from '../actions';
+
+import { createApp, h, nextTick, reactive, ref } from 'vue';
 
 import Antd, { message, Modal } from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -47,10 +49,21 @@ afterEach(() => {
   vi.clearAllMocks();
   document.body.innerHTML = '';
 });
+// 像列表页一样：打开抽屉走 v-model:open 和 record，批量和单行确认调用组件暴露的 confirm。
 async function mount(member: boolean, ids: string[]) {
   const refView = ref<InstanceType<typeof AccountSecurity>>();
+  const state = reactive<{ open: boolean; record?: SecurityTarget }>({ open: false });
   const app = createApp({
-    render: () => h(AccountSecurity, { ref: refView, member, ids, selfId: '10' }),
+    render: () =>
+      h(AccountSecurity, {
+        ref: refView,
+        member,
+        ids,
+        selfId: '10',
+        open: state.open,
+        record: state.record,
+        'onUpdate:open': (value: boolean) => (state.open = value),
+      }),
   });
   app.use(Antd);
   const host = document.createElement('div');
@@ -58,7 +71,15 @@ async function mount(member: boolean, ids: string[]) {
   app.mount(host);
   cleanups.push(() => app.unmount());
   await flush();
-  return refView.value!;
+  return {
+    confirm: (...args: Parameters<InstanceType<typeof AccountSecurity>['confirm']>) =>
+      refView.value!.confirm(...args),
+    async open(record: SecurityTarget) {
+      state.record = record;
+      state.open = true;
+      await flush();
+    },
+  };
 }
 function button(name: string) {
   return [...document.querySelectorAll<HTMLButtonElement>('button')].find(

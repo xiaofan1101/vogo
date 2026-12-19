@@ -1,15 +1,11 @@
 import type { MemberApi } from '#/api/member/member';
 
-import { createApp, defineComponent, h, nextTick, ref } from 'vue';
+import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
 
 import Antd from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import MemberEditor from '../components/member-editor.vue';
-
-interface EditorExpose {
-  open: (record?: MemberApi.MemberItem) => void;
-}
 
 const state = vi.hoisted(() => ({
   crop: vi.fn(),
@@ -51,9 +47,16 @@ async function flush() {
 async function openEditor(record?: Partial<MemberApi.MemberItem>) {
   const host = document.createElement('div');
   document.body.append(host);
-  const editor = ref<EditorExpose>();
+  const dialog = reactive<{ open: boolean; record?: MemberApi.MemberItem }>({ open: false });
   const app = createApp(() =>
-    h(MemberEditor, { groupList: [], levelList: [], reload: state.reload, ref: editor }),
+    h(MemberEditor, {
+      groupList: [],
+      levelList: [],
+      open: dialog.open,
+      record: dialog.record,
+      reload: state.reload,
+      'onUpdate:open': (value: boolean) => (dialog.open = value),
+    }),
   );
   app.use(Antd);
   app.mount(host);
@@ -62,7 +65,8 @@ async function openEditor(record?: Partial<MemberApi.MemberItem>) {
     host.remove();
   });
   await flush();
-  editor.value!.open(record as MemberApi.MemberItem | undefined);
+  dialog.record = record as MemberApi.MemberItem | undefined;
+  dialog.open = true;
   await flush();
   return document.querySelector<HTMLElement>('.ant-drawer')!;
 }

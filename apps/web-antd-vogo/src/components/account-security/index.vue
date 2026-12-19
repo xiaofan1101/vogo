@@ -3,7 +3,7 @@ import type { SecurityTarget } from './actions';
 
 import type { SecurityCommand, SecuritySummary } from '#/api/account-security';
 
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
@@ -23,8 +23,15 @@ import { showStepUpNotice } from '#/utils/step-up-notice';
 
 import { batchActions, securityLabel, securityPermissions, stepUpActions } from './actions';
 
-const props = defineProps<{ member?: boolean; selfId?: string; ids: string[]; busy?: boolean }>();
+const props = defineProps<{
+  busy?: boolean;
+  ids: string[];
+  member?: boolean;
+  record?: SecurityTarget;
+  selfId?: string;
+}>();
 const emit = defineEmits<{ success: [] }>();
+const visible = defineModel<boolean>('open', { default: false });
 
 // 锁定弹窗默认的截止时间：从现在起 30 分钟，与登录失败锁定的默认时长一致。
 const DEFAULT_LOCK_MINUTES = 30;
@@ -35,7 +42,6 @@ const target = ref<SecurityTarget>();
 const data = ref<SecuritySummary>();
 const active = ref('overview');
 const loading = ref(false);
-const visible = ref(false);
 const working = ref(false);
 const command = ref<SecurityCommand>();
 const needsCode = computed(() => stepUpActions.includes(command.value?.action ?? ''));
@@ -120,12 +126,12 @@ async function load(row: SecurityTarget) {
     if (request === generation) loading.value = false;
   }
 }
-function open(row: SecurityTarget) {
-  target.value = row;
-  visible.value = true;
+watch(visible, async (value) => {
+  if (!value || !props.record) return;
+  target.value = props.record;
   active.value = 'overview';
-  return load(row);
-}
+  await load(props.record);
+});
 async function confirm(action: string, row?: SecurityTarget, device?: string) {
   const ids = row ? [row.id] : [...props.ids];
   const s = row && visible.value && target.value?.id === row.id ? data.value : undefined;
@@ -214,7 +220,7 @@ const warning = computed(() => {
 const date = (s?: string) => (s ? formatDateTime(s) : '—');
 // 接口返回编码，按语言显示；没有对应文案的新编码原样显示。
 const codeText = (key: string, raw: string) => (raw && $te(key) ? $t(key) : raw);
-defineExpose({ open, confirm });
+defineExpose({ confirm });
 </script>
 <template>
   <a-dropdown

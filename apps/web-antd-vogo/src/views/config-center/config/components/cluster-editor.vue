@@ -1,20 +1,26 @@
 <script setup lang="ts">
 import type { ConfigCenterApi } from '#/api/config-center';
 
-import { reactive, ref } from 'vue';
+import { reactive, watch } from 'vue';
 
 import { saveConfigClusterApi } from '#/api/config-center';
 import { $t } from '#/locales';
 
 import { useConfigSave } from '../use-config-save';
 defineOptions({ name: 'ConfigClusterEditor' });
-const props = defineProps<{ environmentId?: string; reload: () => Promise<void> }>();
+const props = defineProps<{
+  environmentId?: string;
+  record?: ConfigCenterApi.Cluster;
+  reload: () => Promise<void>;
+}>();
+const clusterOpen = defineModel<boolean>('open', { default: false });
 const { saving, withSave } = useConfigSave();
-const clusterOpen = ref(false);
 
 const clusterForm = reactive({ code: '', dataCenter: '', id: '', name: '', sort: 0, status: 1 });
 
-function openCluster(record?: ConfigCenterApi.Cluster) {
+watch(clusterOpen, (value) => {
+  if (!value) return;
+  const record = props.record;
   Object.assign(clusterForm, {
     code: record?.code ?? '',
     dataCenter: record?.dataCenter ?? '',
@@ -23,8 +29,7 @@ function openCluster(record?: ConfigCenterApi.Cluster) {
     sort: record?.sort ?? 0,
     status: record?.status ?? 1,
   });
-  clusterOpen.value = true;
-}
+});
 
 async function saveCluster() {
   await withSave(
@@ -33,8 +38,6 @@ async function saveCluster() {
     props.reload,
   );
 }
-
-defineExpose({ open: openCluster });
 </script>
 <template>
   <a-modal

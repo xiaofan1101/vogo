@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MemberApi } from '#/api/member/member';
 
-import { reactive, ref } from 'vue';
+import { reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -9,8 +9,8 @@ import { adjustMemberBalanceApi } from '#/api/member/member';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'MemberBalanceDialog' });
-const props = defineProps<{ reload: () => Promise<void> }>();
-const balanceOpen = ref(false);
+const props = defineProps<{ record?: MemberApi.MemberItem; reload: () => Promise<void> }>();
+const balanceOpen = defineModel<boolean>('open', { default: false });
 
 const balanceSaving = ref(false);
 
@@ -18,11 +18,11 @@ const balanceTarget = ref<MemberApi.MemberItem>();
 
 const balanceForm = reactive({ amount: undefined as number | undefined, bizNo: '', reason: '' });
 
-function handleAdjustBalance(record: MemberApi.MemberItem) {
-  balanceTarget.value = record;
+watch(balanceOpen, (value) => {
+  if (!value) return;
+  balanceTarget.value = props.record;
   Object.assign(balanceForm, { amount: undefined, bizNo: '', reason: '' });
-  balanceOpen.value = true;
-}
+});
 
 async function handleAdjustBalanceSubmit() {
   if (
@@ -49,8 +49,6 @@ async function handleAdjustBalanceSubmit() {
     balanceSaving.value = false;
   }
 }
-
-defineExpose({ open: handleAdjustBalance });
 </script>
 <template>
   <a-modal

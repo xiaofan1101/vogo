@@ -18,7 +18,7 @@ const NAMESPACE_SIZE_LIMIT = '8 MiB';
 // 导入格式示例；放在脚本里，模板属性里的 JSON 双引号会让 oxfmt 与 eslint 的 vue/html-quotes 互相改写。
 const IMPORT_PLACEHOLDER =
   '[{"key":"timeout","value":"3000","valueType":"number","isSecret":false}]';
-const importOpen = ref(false);
+const importOpen = defineModel<boolean>('open', { default: false });
 
 const importText = ref('');
 
@@ -45,12 +45,6 @@ async function handleImport() {
   importOpen.value = false;
   await props.reload();
 }
-
-defineExpose({
-  open: () => {
-    importOpen.value = true;
-  },
-});
 </script>
 <template>
   <a-modal

@@ -63,6 +63,7 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
 
 const router = useRouter();
 const security = ref<InstanceType<typeof AccountSecurity>>();
+const securityOpen = ref(false);
 const loading = ref(false);
 
 const dataSource = ref<MemberApi.MemberItem[]>([]);
@@ -242,11 +243,24 @@ function handleListReset() {
 
 useFieldAccess('member:tenant-member');
 
-const editor = ref<InstanceType<typeof MemberEditor>>();
-const pointsDialog = ref<InstanceType<typeof PointsDialog>>();
-const passwordDialog = ref<InstanceType<typeof PasswordDialog>>();
-const groupDialog = ref<InstanceType<typeof GroupDialog>>();
-const balanceDialog = ref<InstanceType<typeof BalanceDialog>>();
+const activeMember = ref<MemberApi.MemberItem>();
+const editorOpen = ref(false);
+const pointsOpen = ref(false);
+const passwordOpen = ref(false);
+const groupOpen = ref(false);
+const balanceOpen = ref(false);
+const memberDialogs = {
+  balance: balanceOpen,
+  editor: editorOpen,
+  password: passwordOpen,
+  points: pointsOpen,
+  security: securityOpen,
+};
+
+function openMemberDialog(dialog: keyof typeof memberDialogs, record?: MemberApi.MemberItem) {
+  activeMember.value = record;
+  memberDialogs[dialog].value = true;
+}
 async function reloadAfterGroup() {
   clearBatchSelection();
   await loadData();
@@ -258,7 +272,7 @@ function moreActions(record: MemberApi.MemberItem) {
       key: 'security',
       access: 'member:tenant-member:security',
       label: $t('security.title'),
-      run: () => security.value?.open(record),
+      run: () => openMemberDialog('security', record),
     },
     {
       key: 'forcePasswordChange',
@@ -295,13 +309,13 @@ function moreActions(record: MemberApi.MemberItem) {
       key: 'points',
       access: 'member:tenant-member:points',
       label: $t('member.list.addPoints'),
-      run: () => pointsDialog.value?.open(record),
+      run: () => openMemberDialog('points', record),
     },
     {
       key: 'adjust',
       access: 'member:balance:adjust',
       label: $t('operations.member.adjustBalance'),
-      run: () => balanceDialog.value?.open(record),
+      run: () => openMemberDialog('balance', record),
     },
     {
       key: 'reset-password',
@@ -309,7 +323,7 @@ function moreActions(record: MemberApi.MemberItem) {
       label: $t('member.list.resetPassword'),
       disabled: !record.hasLocalPassword,
       title: record.hasLocalPassword ? undefined : $t('security.noPassword'),
-      run: () => passwordDialog.value?.open(record),
+      run: () => openMemberDialog('password', record),
     },
     {
       key: 'reset-mfa',
@@ -398,7 +412,10 @@ function moreActions(record: MemberApi.MemberItem) {
         </a-button>
       </a-upload>
 
-      <ListCreateButton v-access:code="'member:tenant-member:add'" @click="editor?.open()">
+      <ListCreateButton
+        v-access:code="'member:tenant-member:add'"
+        @click="openMemberDialog('editor')"
+      >
         {{ $t('member.list.add') }}
       </ListCreateButton>
     </template>
@@ -418,7 +435,9 @@ function moreActions(record: MemberApi.MemberItem) {
 
       <AccountSecurity
         ref="security"
+        v-model:open="securityOpen"
         member
+        :record="activeMember"
         :ids="selectedIds"
         :busy="!!batchLoadingAction || loading"
         @success="reloadAfterGroup"
@@ -426,7 +445,7 @@ function moreActions(record: MemberApi.MemberItem) {
       <a-button
         v-access:code="'member:group:edit'"
         :disabled="selectedRowKeys.length === 0"
-        @click="groupDialog?.open()"
+        @click="groupOpen = true"
       >
         {{ $t('operations.member.bulkSetGroup') }}
       </a-button>
@@ -487,7 +506,7 @@ function moreActions(record: MemberApi.MemberItem) {
               key: 'editor',
               label: $t('member.common.edit'),
               access: 'member:tenant-member:edit',
-              run: () => editor?.open(record),
+              run: () => openMemberDialog('editor', record),
             },
             ...moreActions(record as MemberApi.MemberItem),
           ]"
@@ -522,15 +541,21 @@ function moreActions(record: MemberApi.MemberItem) {
         </a-descriptions-item>
       </a-descriptions>
     </a-drawer>
-    <MemberEditor ref="editor" :level-list="levelList" :group-list="groupList" :reload="loadData" />
-    <PointsDialog ref="pointsDialog" :reload="loadData" />
-    <PasswordDialog ref="passwordDialog" />
+    <MemberEditor
+      v-model:open="editorOpen"
+      :level-list="levelList"
+      :group-list="groupList"
+      :record="activeMember"
+      :reload="loadData"
+    />
+    <PointsDialog v-model:open="pointsOpen" :record="activeMember" :reload="loadData" />
+    <PasswordDialog v-model:open="passwordOpen" :record="activeMember" />
     <GroupDialog
-      ref="groupDialog"
+      v-model:open="groupOpen"
       :group-list="groupList"
       :selected-ids="selectedIds"
       :reload="reloadAfterGroup"
     />
-    <BalanceDialog ref="balanceDialog" :reload="loadData" />
+    <BalanceDialog v-model:open="balanceOpen" :record="activeMember" :reload="loadData" />
   </BusinessDataView>
 </template>

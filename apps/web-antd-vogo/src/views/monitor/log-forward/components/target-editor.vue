@@ -3,7 +3,7 @@ import type { FormInstance } from 'ant-design-vue';
 
 import type { LogForwardApi } from '#/api/monitor/log-forward';
 
-import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 
@@ -30,8 +30,9 @@ import {
 
 defineOptions({ name: 'LogForwardTargetEditor' });
 
-const props = defineProps<{ isPlatform: boolean }>();
+const props = defineProps<{ isPlatform: boolean; target?: LogForwardApi.Target }>();
 const emit = defineEmits<{ saved: [] }>();
+const visible = defineModel<boolean>('open', { default: false });
 
 interface EditorForm {
   authMode: LogForwardApi.AuthMode;
@@ -69,7 +70,6 @@ const URL_EXAMPLES: Record<LogForwardApi.Kind, string> = {
 const t = (key: string, params?: Record<string, unknown>) =>
   params ? $t(`operations.logForward.${key}`, params) : $t(`operations.logForward.${key}`);
 
-const visible = ref(false);
 const saving = ref(false);
 const formRef = ref<FormInstance>();
 const editing = ref<LogForwardApi.Target>();
@@ -362,21 +362,20 @@ async function save() {
   }
 }
 
-async function openEditor(target?: LogForwardApi.Target) {
+watch(visible, async (value) => {
+  if (!value) return;
+  const target = props.target;
   editing.value = target;
   Object.assign(form, target ? formFromTarget(target) : emptyForm());
-  visible.value = true;
   ensureTenantOptions();
   await nextTick();
   formRef.value?.clearValidate();
-}
+});
 
 onBeforeUnmount(() => {
   clearTimeout(tenantSearchTimer);
   tenantSearchVersion++;
 });
-
-defineExpose({ open: openEditor });
 </script>
 
 <template>

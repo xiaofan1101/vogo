@@ -120,6 +120,7 @@ function confirm() {
 </template>
 
 <style>
+/* 日期弹层挂在 body 上，scoped 样式管不到；选择器只用本组件给弹层加的类名限定。 */
 .history-range-picker-popup .ant-picker-footer-extra {
   padding: 8px 12px;
   line-height: normal;

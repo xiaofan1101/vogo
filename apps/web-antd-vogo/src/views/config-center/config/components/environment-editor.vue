@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import type { ConfigCenterApi } from '#/api/config-center';
 
-import { reactive, ref } from 'vue';
+import { reactive, watch } from 'vue';
 
 import { saveConfigEnvironmentApi } from '#/api/config-center';
 import { $t } from '#/locales';
 
 import { useConfigSave } from '../use-config-save';
 defineOptions({ name: 'ConfigEnvironmentEditor' });
-const props = defineProps<{ appId?: string; reload: () => Promise<void> }>();
+const props = defineProps<{
+  appId?: string;
+  record?: ConfigCenterApi.Environment;
+  reload: () => Promise<void>;
+}>();
+const environmentOpen = defineModel<boolean>('open', { default: false });
 const { saving, withSave } = useConfigSave();
-const environmentOpen = ref(false);
 
 const environmentForm = reactive({
   code: '',
@@ -21,7 +25,9 @@ const environmentForm = reactive({
   status: 1,
 });
 
-function openEnvironment(record?: ConfigCenterApi.Environment) {
+watch(environmentOpen, (value) => {
+  if (!value) return;
+  const record = props.record;
   Object.assign(environmentForm, {
     code: record?.code ?? '',
     id: record?.id ?? '',
@@ -30,8 +36,7 @@ function openEnvironment(record?: ConfigCenterApi.Environment) {
     sort: record?.sort ?? 0,
     status: record?.status ?? 1,
   });
-  environmentOpen.value = true;
-}
+});
 
 async function saveEnvironment() {
   await withSave(
@@ -40,8 +45,6 @@ async function saveEnvironment() {
     props.reload,
   );
 }
-
-defineExpose({ open: openEnvironment });
 </script>
 <template>
   <a-modal

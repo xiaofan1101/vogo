@@ -1,6 +1,6 @@
 import type { AgentManagerApi } from '#/api/agent-manager';
 
-import { createApp, nextTick } from 'vue';
+import { createApp, h, nextTick, reactive } from 'vue';
 
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -40,19 +40,8 @@ function authority(id: string, name: string) {
 async function openEditor(reload: () => Promise<void>) {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp(ConfigurationEditor, {
-    environments: [{ code: 'production', id: 'env-1', isDefault: true, name: 'Production' }],
-    reload,
-  });
-  app.use(Antd);
-  const editor = app.mount(host) as unknown as {
-    open: (configuration: AgentManagerApi.AgentConfiguration) => Promise<void>;
-  };
-  cleanup.push(() => {
-    app.unmount();
-    host.remove();
-  });
-  await editor.open({
+  const state = reactive({ open: false });
+  const record: AgentManagerApi.AgentConfiguration = {
     agentType: 'task',
     certificateAuthorityId: 'ca-1',
     certificateValidityDays: 90,
@@ -68,7 +57,25 @@ async function openEditor(reload: () => Promise<void>) {
     updatedAt: '',
     updatedBy: '',
     updatedByName: '',
+  };
+  const app = createApp({
+    render: () =>
+      h(ConfigurationEditor, {
+        environments: [{ code: 'production', id: 'env-1', isDefault: true, name: 'Production' }],
+        open: state.open,
+        record,
+        reload,
+        'onUpdate:open': (value: boolean) => (state.open = value),
+      }),
   });
+  app.use(Antd);
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await flush();
+  state.open = true;
   await flush();
 }
 

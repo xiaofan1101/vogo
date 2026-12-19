@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { LogForwardApi } from '#/api/monitor/log-forward';
 
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { getLogForwardNoticesApi } from '#/api/monitor/log-forward';
 import { $t } from '#/locales';
@@ -11,11 +11,12 @@ import { formatForwardTime, noticeKindLabel } from '../options';
 
 defineOptions({ name: 'LogForwardNoticesDialog' });
 
+const props = defineProps<{ target?: LogForwardApi.Target }>();
+
 const t = (key: string) => $t(`operations.logForward.${key}`);
 
-const visible = ref(false);
+const visible = defineModel<boolean>('open', { default: false });
 const loading = ref(false);
-const target = ref<LogForwardApi.Target>();
 const items = ref<LogForwardApi.NoticeItem[]>([]);
 let requestVersion = 0;
 
@@ -27,25 +28,22 @@ const noticeColumns = computed(() => [
 ]);
 
 async function load() {
-  if (!target.value) return;
+  if (!props.target) return;
   const version = ++requestVersion;
   loading.value = true;
   try {
-    const data = await getLogForwardNoticesApi(target.value.id);
+    const data = await getLogForwardNoticesApi(props.target.id);
     if (version === requestVersion) items.value = data.items;
   } finally {
     if (version === requestVersion) loading.value = false;
   }
 }
 
-function openDialog(record: LogForwardApi.Target) {
-  target.value = record;
+watch(visible, (value) => {
+  if (!value) return;
   items.value = [];
-  visible.value = true;
   void load();
-}
-
-defineExpose({ open: openDialog });
+});
 </script>
 
 <template>

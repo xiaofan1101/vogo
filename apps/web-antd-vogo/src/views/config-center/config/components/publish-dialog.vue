@@ -15,8 +15,8 @@ const props = defineProps<{
   requireApproval?: boolean;
   reload: () => Promise<void>;
 }>();
+const publishOpen = defineModel<boolean>('open', { default: false });
 const saving = ref(false);
-const publishOpen = ref(false);
 
 const publishForm = reactive({
   comment: '',
@@ -62,12 +62,6 @@ async function handlePublish() {
     saving.value = false;
   }
 }
-
-defineExpose({
-  open: () => {
-    publishOpen.value = true;
-  },
-});
 </script>
 <template>
   <FormDrawer

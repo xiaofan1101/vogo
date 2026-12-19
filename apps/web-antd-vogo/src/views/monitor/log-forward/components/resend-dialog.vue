@@ -3,7 +3,7 @@ import type { Dayjs } from 'dayjs';
 
 import type { LogForwardApi } from '#/api/monitor/log-forward';
 
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -16,19 +16,20 @@ import { logTypeLabel } from '../options';
 
 defineOptions({ name: 'LogForwardResendDialog' });
 
+const props = defineProps<{ target?: LogForwardApi.Target }>();
+
 /** 默认从一小时前开始重新发送。 */
 const DEFAULT_LOOKBACK_HOURS = 1;
 
 const t = (key: string) => $t(`operations.logForward.${key}`);
 
-const visible = ref(false);
+const visible = defineModel<boolean>('open', { default: false });
 const submitting = ref(false);
-const target = ref<LogForwardApi.Target>();
 const from = ref<Dayjs>();
 const logTypes = ref<LogForwardApi.LogType[]>([]);
 
 const logTypeOptions = computed(() =>
-  (target.value?.logTypes ?? []).map((type) => ({ label: logTypeLabel(type), value: type })),
+  (props.target?.logTypes ?? []).map((type) => ({ label: logTypeLabel(type), value: type })),
 );
 
 // 开始时间不能晚于现在，预设也只保留不晚于现在的选项。
@@ -41,15 +42,14 @@ function isFutureDay(current: Dayjs) {
   return current.isAfter(interfaceNow(), 'day');
 }
 
-function openDialog(record: LogForwardApi.Target) {
-  target.value = record;
+watch(visible, (value) => {
+  if (!value) return;
   from.value = interfaceNow().subtract(DEFAULT_LOOKBACK_HOURS, 'hour').startOf('minute');
   logTypes.value = [];
-  visible.value = true;
-}
+});
 
 async function submit() {
-  if (!target.value) return;
+  if (!props.target) return;
   if (!from.value) {
     message.warning(t('resendFromRequired'));
     return;
@@ -63,7 +63,7 @@ async function submit() {
     // 按浏览器时区换算成带时区偏移的 RFC3339 时间。
     await resendLogForwardApi({
       from: from.value.format(),
-      id: target.value.id,
+      id: props.target.id,
       logTypes: [...logTypes.value],
     });
     message.success(t('resendSuccess'));
@@ -72,8 +72,6 @@ async function submit() {
     submitting.value = false;
   }
 }
-
-defineExpose({ open: openDialog });
 </script>
 
 <template>

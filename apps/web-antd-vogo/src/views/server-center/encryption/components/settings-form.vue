@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { FormInstance } from 'ant-design-vue';
 
-import type { LocalKeyRole, VerifyResult } from '../options';
+import type { LocalKeyRole, VerifyRequest, VerifyResult } from '../options';
 
 import type { EncryptionApi } from '#/api/server-center/encryption';
 
@@ -49,7 +49,13 @@ interface SettingsForm extends EncryptionApi.Settings {
 type NumberField = keyof EncryptionApi.Settings;
 
 const formRef = ref<FormInstance>();
-const verifyDialog = ref<InstanceType<typeof VerifyDialog>>();
+const verifyOpen = ref(false);
+const verifyRequest = ref<VerifyRequest>();
+
+function openVerify(next: VerifyRequest) {
+  verifyRequest.value = next;
+  verifyOpen.value = true;
+}
 // 表单按打开时的配置建立；和它不一样就是有没保存的改动，系统配置页离开或刷新前据此确认。
 const initial = initialForm(props.status);
 const form = reactive<SettingsForm>({ ...initial });
@@ -193,7 +199,7 @@ async function save() {
   } catch {
     return;
   }
-  verifyDialog.value?.open({
+  openVerify({
     allowSigningKeyReset: props.status.signingKeyState === 'unreadable',
     notice: t('saveNotice'),
     submit: async (verification) => {
@@ -375,7 +381,7 @@ defineExpose({ save });
         </a-form-item>
       </div>
     </a-form>
-    <VerifyDialog ref="verifyDialog" />
+    <VerifyDialog v-model:open="verifyOpen" :request="verifyRequest" />
     <GeneratedKeyDialog
       :generated="generated"
       @adopt="adoptGenerated"

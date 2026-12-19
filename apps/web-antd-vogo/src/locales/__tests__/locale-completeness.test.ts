@@ -147,7 +147,7 @@ function withoutCommentsAndStyles(source: string) {
 
 let appLocalesReady: Promise<void> | undefined;
 
-/** 按应用实际配置初始化一次语言模块（含 antd、dayjs、vxe 语言资源）。 */
+/** 按应用实际配置初始化一次语言模块（含 antd、dayjs 语言资源）。 */
 function setupAppLocales(): Promise<void> {
   appLocalesReady ??= import('..').then(({ setupI18n }) => setupI18n(createApp({})));
   return appLocalesReady;

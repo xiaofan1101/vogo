@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MemberApi } from '#/api/member/member';
 
-import { computed, onBeforeUnmount, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 
 import { VCropper } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
@@ -20,15 +20,15 @@ defineOptions({ name: 'MemberEditor' });
 const props = defineProps<{
   levelList: MemberApi.LevelItem[];
   groupList: MemberApi.GroupItem[];
+  record?: MemberApi.MemberItem;
   reload: () => Promise<void>;
 }>();
+const editOpen = defineModel<boolean>('open', { default: false });
 const datePickerPresets = computed(() => createDatePickerPresets());
 const statusOptions = useDictOptions(() => 'sys_common_status');
 const genderOptions = useDictOptions(() => 'sys_user_gender');
 
 const saving = ref(false);
-
-const editOpen = ref(false);
 
 const avatarCropOpen = ref(false);
 
@@ -88,15 +88,10 @@ function resetForm() {
   });
 }
 
-function handleAdd() {
-  resetForm();
-  selectedMember.value = undefined;
-  editOpen.value = true;
-}
-
-function handleEdit(record: MemberApi.MemberItem) {
+function fillForm(record?: MemberApi.MemberItem) {
   resetForm();
   selectedMember.value = record;
+  if (!record) return;
   Object.assign(form, {
     avatarAttachmentId: record.avatarAttachmentId === '0' ? undefined : record.avatarAttachmentId,
     birthday: record.birthday || undefined,
@@ -114,8 +109,11 @@ function handleEdit(record: MemberApi.MemberItem) {
     username: record.username,
   });
   avatarPreviewUrl.value = record.avatarUrl;
-  editOpen.value = true;
 }
+
+watch(editOpen, (value) => {
+  if (value) fillForm(props.record);
+});
 
 function handleEditCancel() {
   editOpen.value = false;
@@ -207,11 +205,6 @@ onBeforeUnmount(() => {
   clearPendingAvatarFile();
   clearAvatarCropSource();
 });
-function open(record?: MemberApi.MemberItem) {
-  if (record) handleEdit(record);
-  else handleAdd();
-}
-defineExpose({ open });
 </script>
 <template>
   <FormDrawer

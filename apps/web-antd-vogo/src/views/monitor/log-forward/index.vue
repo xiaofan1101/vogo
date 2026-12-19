@@ -54,10 +54,23 @@ const canManage = computed(() => hasAccessByCodes([MANAGE_CODE]));
 const loading = ref(false);
 const testingId = ref('');
 const rows = ref<LogForwardApi.Target[]>([]);
-const editor = ref<InstanceType<typeof TargetEditor>>();
-const resendDialog = ref<InstanceType<typeof ResendDialog>>();
-const backlogDialog = ref<InstanceType<typeof BacklogDialog>>();
-const noticesDialog = ref<InstanceType<typeof NoticesDialog>>();
+const activeTarget = ref<LogForwardApi.Target>();
+const editorOpen = ref(false);
+const resendOpen = ref(false);
+const backlogOpen = ref(false);
+const noticesOpen = ref(false);
+
+function openEditor(target?: LogForwardApi.Target) {
+  activeTarget.value = target;
+  editorOpen.value = true;
+}
+
+const targetDialogs = { backlog: backlogOpen, notices: noticesOpen, resend: resendOpen };
+
+function openTargetDialog(dialog: keyof typeof targetDialogs, target: LogForwardApi.Target) {
+  activeTarget.value = target;
+  targetDialogs[dialog].value = true;
+}
 
 const columns = computed(() => [
   { dataIndex: 'name', ellipsis: true, title: t('name'), width: LIST_WIDTH.name },
@@ -172,7 +185,7 @@ onMounted(loadData);
     <template #extra>
       <div v-access:code="'monitor:log-forward:list'" class="flex flex-wrap items-center gap-2">
         <ListRefreshButton :loading="loading" @click="refresh" />
-        <ListCreateButton v-access:code="'monitor:log-forward:manage'" @click="editor?.open()">
+        <ListCreateButton v-access:code="'monitor:log-forward:manage'" @click="openEditor()">
           {{ t('add') }}
         </ListCreateButton>
       </div>
@@ -253,7 +266,7 @@ onMounted(loadData);
                 key: 'edit',
                 label: $t('operations.common.edit'),
                 access: 'monitor:log-forward:manage',
-                run: () => editor?.open(record as LogForwardApi.Target),
+                run: () => openEditor(record as LogForwardApi.Target),
               },
               {
                 key: 'test',
@@ -266,18 +279,18 @@ onMounted(loadData);
                 key: 'resend',
                 label: t('resend'),
                 access: 'monitor:log-forward:manage',
-                run: () => resendDialog?.open(record as LogForwardApi.Target),
+                run: () => openTargetDialog('resend', record as LogForwardApi.Target),
               },
               {
                 key: 'backlog',
                 label: t('backlog'),
-                run: () => backlogDialog?.open(record as LogForwardApi.Target),
+                run: () => openTargetDialog('backlog', record as LogForwardApi.Target),
               },
               {
                 key: 'notices',
                 label: t('notices'),
                 visible: Boolean(isPlatformTenant),
-                run: () => noticesDialog?.open(record as LogForwardApi.Target),
+                run: () => openTargetDialog('notices', record as LogForwardApi.Target),
               },
               {
                 key: 'delete',
@@ -291,9 +304,18 @@ onMounted(loadData);
         </template>
       </a-table>
     </div>
-    <TargetEditor ref="editor" :is-platform="isPlatformTenant" @saved="refresh" />
-    <ResendDialog ref="resendDialog" />
-    <BacklogDialog ref="backlogDialog" :is-platform="isPlatformTenant" />
-    <NoticesDialog v-if="isPlatformTenant" ref="noticesDialog" />
+    <TargetEditor
+      v-model:open="editorOpen"
+      :is-platform="isPlatformTenant"
+      :target="activeTarget"
+      @saved="refresh"
+    />
+    <ResendDialog v-model:open="resendOpen" :target="activeTarget" />
+    <BacklogDialog
+      v-model:open="backlogOpen"
+      :is-platform="isPlatformTenant"
+      :target="activeTarget"
+    />
+    <NoticesDialog v-if="isPlatformTenant" v-model:open="noticesOpen" :target="activeTarget" />
   </BusinessDataView>
 </template>

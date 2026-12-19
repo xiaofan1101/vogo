@@ -5,8 +5,10 @@ import (
 	"fmt"
 
 	"github.com/gogf/gf/v2/net/ghttp"
+
 	adminapi "vogo/api/admin/agentmanager"
 	commonController "vogo/internal/controller/admin/common"
+	"vogo/internal/library/listfilter"
 	agentmodel "vogo/internal/model/agentmanager"
 	agentmanagerService "vogo/internal/service/agentmanager"
 )
@@ -86,6 +88,10 @@ func (c *cAgentManager) ConfigurationPackageReadiness(ctx context.Context, req *
 }
 
 func (c *cAgentManager) CertificateAuthorityList(ctx context.Context, req *adminapi.CertificateAuthorityListReq) (*adminapi.CertificateAuthorityListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "taskCA", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	data, err := agentmanagerService.AgentManager().CertificateAuthorityList(ctx, agentmodel.CertificateAuthorityListInput{
 		PageInput:     agentmodel.PageInput{Page: req.Page, PageSize: req.PageSize},
 		EnvironmentId: req.EnvironmentId, Status: req.Status,

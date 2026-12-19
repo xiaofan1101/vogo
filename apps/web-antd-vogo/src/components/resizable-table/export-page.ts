@@ -3,8 +3,6 @@ import type { ResizableTableColumn } from './column-resize';
 // Ant Design 在列定义之外加的单元格：勾选列、展开列、表头的滚动条占位。
 const EXTRA_CELLS =
   '.ant-table-selection-column, .ant-table-row-expand-icon-cell, .ant-table-cell-scrollbar';
-// 操作列（编辑、删除等按钮）不导出，项目里操作列的 key 都是 action。
-const ACTION_COLUMN = 'action';
 const UNSAFE_FILE_NAME = /[\\/:*?"<>|]/g;
 
 function leafColumns(columns: readonly ResizableTableColumn[]): ResizableTableColumn[] {
@@ -12,7 +10,10 @@ function leafColumns(columns: readonly ResizableTableColumn[]): ResizableTableCo
 }
 
 function isActionColumn(column: ResizableTableColumn | undefined): boolean {
-  return column?.key === ACTION_COLUMN || column?.dataIndex === ACTION_COLUMN;
+  // 操作按钮和同级移动控件没有业务数据，数字排序列仍然按可见值导出。
+  return (
+    column?.key === 'siblingOrder' || column?.key === 'action' || column?.dataIndex === 'action'
+  );
 }
 
 // 页面上看不到的文字：开关里同时放着开、关两段文字，只显示当前状态那段；读屏专用的隐藏内容。

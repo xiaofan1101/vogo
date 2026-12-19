@@ -68,7 +68,7 @@ func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.Post
 	var result []model.PostItem
 	if err := buildModel().
 		Fields("id,name,code,status,sort,remark,created_by,updated_by,created_at,updated_at").
-		Order("sort ASC, id ASC").
+		Order(listfilter.Order(ctx, "post", "", "sort ASC, id ASC")).
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
 		return nil, err
@@ -96,6 +96,10 @@ func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		position, orderErr := pgmodel.ManualOrder(dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{TenantId: tenantID}), req.Sort, req.Id == 0, 0)
+		if orderErr != nil {
+			return orderErr
+		}
 		if req.Id > 0 {
 			current, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: req.Id, TenantId: tenantID}).Fields("name").One()
 			if err != nil {
@@ -103,7 +107,7 @@ func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
 			}
 			result, err := dao.AdminPost.Ctx(ctx).TX(tx).
 				Where(do.AdminPost{Id: req.Id, TenantId: tenantID}).
-				Data(do.AdminPost{Name: i18n.KeepSeedKey(current["name"].String(), req.Name), Code: req.Code, Status: req.Status, Sort: req.Sort, Remark: req.Remark, UpdatedBy: userID}).
+				Data(do.AdminPost{Name: i18n.KeepSeedKey(current["name"].String(), req.Name), Code: req.Code, Status: req.Status, Sort: position, Remark: req.Remark, UpdatedBy: userID}).
 				Update()
 			if err != nil {
 				return err
@@ -115,7 +119,7 @@ func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
 		}
 		_, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{
 			Id: snowflake.GenID(), TenantId: tenantID, Name: req.Name, Code: req.Code,
-			Status: req.Status, Sort: req.Sort, Remark: req.Remark, CreatedBy: userID,
+			Status: req.Status, Sort: position, Remark: req.Remark, CreatedBy: userID,
 		}).Insert()
 		return err
 	})

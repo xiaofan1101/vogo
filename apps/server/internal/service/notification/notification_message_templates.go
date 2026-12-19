@@ -15,6 +15,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -129,7 +130,7 @@ func (s *sNotificationCenter) MessageTemplates(ctx context.Context, keyword stri
 			return err
 		}
 		var rows []entity.NotificationMessageTemplate
-		if err = q.Fields("id,code,name,title,content,channels,status,remark,updated_at").Order("updated_at DESC,id DESC").Page(page, pageSize).Scan(&rows); err != nil {
+		if err = q.Fields("id,code,name,title,content,channels,status,remark,updated_at").Order(listfilter.Order(ctx, "templates", "", "updated_at DESC, id DESC")).Page(page, pageSize).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {

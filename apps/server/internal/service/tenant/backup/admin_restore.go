@@ -49,7 +49,7 @@ var adminCredentialColumns = map[string]string{
 var adminRestoredColumns = map[string]string{
 	"id": "编号", "tenant_id": "租户号",
 	"real_name": "账号资料", "avatar_attachment_id": "账号资料（头像随附件表回滚）", "email": "账号资料", "phone": "账号资料",
-	"gender": "账号资料", "remark": "账号资料", "sort": "排序",
+	"gender": "账号资料", "remark": "账号资料",
 	"dept_id": "部门", "post_ids": "岗位", "valid_from": "账号有效期", "valid_until": "账号有效期", "status": "账号状态",
 	"notification_preferences": "个人设置", "lock_screen_preferences": "个人设置", "preferences": "个人设置",
 	"inbox_cleared_at": "收件箱清空时间，和随备份回滚的站内信对应",

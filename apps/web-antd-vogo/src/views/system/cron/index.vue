@@ -92,12 +92,6 @@ const columns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('system.texts.sortOrder'),
-    width: LIST_WIDTH.sort,
-  },
   ...createAuditColumns(),
   createActionColumn('more'),
 ]);

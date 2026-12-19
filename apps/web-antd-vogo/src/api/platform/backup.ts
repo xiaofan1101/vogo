@@ -1,3 +1,5 @@
+import type { ListOrder } from '#/api/core/list';
+
 import { requestClient } from '#/api/request';
 
 export namespace TenantBackupApi {
@@ -22,7 +24,7 @@ export namespace TenantBackupApi {
   }
 }
 
-export async function getTenantBackupListApi(params: Record<string, any>) {
+export async function getTenantBackupListApi(params: ListOrder & Record<string, any>) {
   return requestClient.get<{ items: TenantBackupApi.Item[]; total: number }>(
     '/admin/platform/backup/list',
     { params },

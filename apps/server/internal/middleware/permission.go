@@ -169,6 +169,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/menu/sort":   {codes: []string{"system:menu:edit"}},
 
 	"GET /admin/dept/list":    {codes: []string{"system:dept:list"}},
+	"POST /admin/dept/sort":   {codes: []string{"system:dept:edit"}},
 	"POST /admin/dept/edit":   {createCode: "system:dept:add", updateCode: "system:dept:edit"},
 	"POST /admin/dept/delete": {codes: []string{"system:dept:delete"}},
 	"POST /admin/dept/status": {codes: []string{"system:dept:edit"}},
@@ -332,6 +333,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/member/group/delete":      {codes: []string{"member:group:delete"}},
 	"POST /admin/member/group/status":      {codes: []string{"member:group:edit"}},
 	"GET /admin/member/menu/list":          {codes: []string{"member:menu:list"}},
+	"POST /admin/member/menu/sort":         {codes: []string{"member:menu:manage"}},
 	"POST /admin/member/menu/save":         {codes: []string{"member:menu:manage"}},
 	"POST /admin/member/menu/delete":       {codes: []string{"member:menu:manage"}},
 	"POST /admin/member/menu/status":       {codes: []string{"member:menu:manage"}},

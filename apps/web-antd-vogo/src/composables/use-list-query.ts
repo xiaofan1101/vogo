@@ -2,6 +2,8 @@ import { shallowRef, toRaw } from 'vue';
 
 import { cloneDeep } from '@vben/utils';
 
+import { useListSorting } from './use-list-sorting';
+
 interface ListQueryOptions<T> {
   clearSelection?: () => void;
   filters: () => T;
@@ -11,14 +13,13 @@ interface ListQueryOptions<T> {
 
 /** 输入框保留草稿。请求、翻页和导出只读已提交的条件，分页和当前业务上下文单独传给接口。 */
 export function useListQuery<T>(options: ListQueryOptions<T>) {
+  const sorting = useListSorting(options.load, options.pagination);
   const snapshot = () => cloneDeep(toRaw(options.filters()));
   const applied = shallowRef<T>(snapshot());
 
   // 快速翻页时响应可能乱序。只有最后发出的请求可以更新行、总数、导出范围和加载状态。
-  let sequence = 0;
   function beginRequest() {
-    const current = ++sequence;
-    return () => current === sequence;
+    return sorting.start().current;
   }
 
   function apply() {
@@ -37,5 +38,5 @@ export function useListQuery<T>(options: ListQueryOptions<T>) {
     return options.load();
   }
 
-  return { applied, apply, beginRequest, refresh, search };
+  return { applied, apply, beginRequest, refresh, search, sorting };
 }

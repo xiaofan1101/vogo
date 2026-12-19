@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/system/user', () => ({ uploadUserAvatarApi: state.upload }));
-vi.mock('@vben/icons', () => ({ IconifyIcon: defineComponent({ render: () => h('i') }) }));
+vi.mock('@vben/icons', () => ({ IconifyIcon: () => h('i') }));
 vi.mock('@vben/common-ui', () => ({
   VCropper: defineComponent({
     name: 'VCropper',
@@ -40,7 +40,7 @@ async function flush() {
 function mount(onUploaded: (result: unknown) => void) {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp({ render: () => h(AvatarUpload, { fallback: 'A', onUploaded }) });
+  const app = createApp(() => h(AvatarUpload, { fallback: 'A', onUploaded }));
   app.use(Antd);
   app.mount(host);
   cleanup.push(() => {

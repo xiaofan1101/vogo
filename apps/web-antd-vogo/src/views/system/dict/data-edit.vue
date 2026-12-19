@@ -9,6 +9,7 @@ import { editDictDataApi } from '#/api/system/dict-data';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
+import ManualOrderInput from '#/components/manual-order-input.vue';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { validateEditorForm } from '#/utils/validate-editor-form';
@@ -37,7 +38,7 @@ const formState = ref<DictDataApi.EditParams>({
   cssClass: '',
   listClass: '',
   isDefault: false,
-  sort: 0,
+  sort: undefined,
   status: 1,
   remark: '',
 });
@@ -70,7 +71,7 @@ watch(open, async (val) => {
           cssClass: '',
           listClass: '',
           isDefault: false,
-          sort: 0,
+          sort: undefined,
           status: 1,
           remark: '',
         };
@@ -142,14 +143,7 @@ async function handleOk() {
             <a-select-option :value="false">{{ $t('system.texts.no') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-          <a-input-number
-            v-model:value="formState.sort"
-            :min="0"
-            :placeholder="$t('system.texts.enterASortOrder')"
-            style="width: 100%"
-          />
-        </a-form-item>
+
         <a-form-item :label="$t('system.texts.status')" name="status">
           <DictSelect
             v-model:value="formState.status"
@@ -167,6 +161,7 @@ async function handleOk() {
             :placeholder="$t('system.texts.enterRemarks')"
           />
         </a-form-item>
+        <ManualOrderInput v-model:value="formState.sort" />
       </FormSection>
     </a-form>
   </FormDrawer>

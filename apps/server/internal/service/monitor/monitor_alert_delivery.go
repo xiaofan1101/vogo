@@ -108,7 +108,7 @@ func (s *sMonitor) ProcessAlertDeliveries(ctx context.Context) error {
 	monitorAlertDispatcher.Start(context.WithoutCancel(ctx), tenantIds, func(ctx context.Context, tenantId string) {
 		runCtx, cancel := context.WithTimeout(ctx, monitorAlertSendingTimeout)
 		defer cancel()
-		if err := processTenantAlertDeliveries(runCtx, tenantId, time.Now().Add(monitorAlertTenantDispatchBudget), deliverMonitorAlert); err != nil {
+		if err := processTenantAlertDeliveries(runCtx, tenantId, time.Now, deliverMonitorAlert); err != nil {
 			g.Log().Errorf(ctx, "投递监控告警失败 tenant=%s error=%s", tenantId, safelog.DiagnosticError(err))
 		}
 	})
@@ -120,15 +120,16 @@ var monitorAlertDispatcher = tenantdispatch.New("monitor alert", monitorAlertDis
 
 type monitorAlertDeliverer func(context.Context, entity.MonitorAlertDelivery) error
 
-// processTenantAlertDeliveries 串行投递一个租户已领取的投递；到达 deadline 后不再开始新的投递，剩余的放回队列由下一轮继续。
-func processTenantAlertDeliveries(ctx context.Context, tenantId string, deadline time.Time, deliver monitorAlertDeliverer) error {
+// processTenantAlertDeliveries 从领取前开始计时，预算耗尽后把尚未投递的记录放回队列。
+func processTenantAlertDeliveries(ctx context.Context, tenantId string, now func() time.Time, deliver monitorAlertDeliverer) error {
+	deadline := now().Add(monitorAlertTenantDispatchBudget)
 	deliveries, err := claimMonitorAlertDeliveries(ctx, tenantId)
 	if err != nil {
 		return err
 	}
 	var errs []error
 	for index, delivery := range deliveries {
-		if !time.Now().Before(deadline) {
+		if !now().Before(deadline) {
 			errs = append(errs, releaseMonitorAlertDeliveries(ctx, tenantId, deliveries[index:]))
 			break
 		}

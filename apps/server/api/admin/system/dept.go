@@ -12,6 +12,7 @@ type DeptListRes []DeptItem
 
 // DeptItem 部门项
 type DeptItem struct {
+	CanReorder       bool  `json:"canReorder"`
 	IdentitySourceId int64 `json:"identitySourceId,string"`
 	AuditInfo
 	Id   int64  `json:"id,string"`
@@ -35,7 +36,6 @@ type DeptEditReq struct {
 	// LeaderUserId 为 0 表示不指定负责人，否则必须是本租户的用户。
 	LeaderUserId int64  `json:"leaderUserId" d:"0"`
 	Status       int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
-	Sort         int    `json:"sort" d:"0"`
 	Remark       string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
@@ -60,3 +60,11 @@ type DeptStatusReq struct {
 
 // DeptStatusRes 部门状态修改响应
 type DeptStatusRes struct{}
+
+type DeptSortReq struct {
+	g.Meta      `path:"/sort" method:"post" tags:"部门" summary:"调整同级部门顺序"`
+	Pid         int64   `json:"pid" v:"min:0#menu.parent_invalid"`
+	Ids         []int64 `json:"ids" v:"required|max-length:1000#menu.sort_ids_required|menu.sort_too_many"`
+	OriginalIds []int64 `json:"originalIds" v:"required|max-length:1000#menu.sort_ids_required|menu.sort_too_many"`
+}
+type DeptSortRes struct{}

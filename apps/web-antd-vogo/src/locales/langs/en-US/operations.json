@@ -1,5 +1,9 @@
 {
   "common": {
+    "orderHint": "Lower values first. Leave blank to append.",
+    "dragOrder": "Drag to reorder",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
     "add": "Add",
     "available": "Available",
     "batchPublish": "Publish selected",

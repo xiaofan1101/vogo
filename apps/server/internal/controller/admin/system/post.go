@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/system"
+	"vogo/internal/library/listfilter"
 	systemorg "vogo/internal/service/system/org"
 )
 
@@ -13,6 +14,10 @@ type cPost struct{}
 
 // List 获取岗位列表
 func (c *cPost) List(ctx context.Context, req *v1.PostListReq) (res *v1.PostListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "post", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := systemorg.Post().List(ctx, mapPostListInput(req))
 	if err != nil {
 		return nil, err

@@ -284,10 +284,12 @@ func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jo
 		return nil, err
 	}
 	items := make([]jobmodel.JobItem, 0)
-	err = model.Fields(`j.id,j.runtime_environment_id AS environment_id,COALESCE(r.name,'') AS environment_name,j.code,j.name,j.schedule_type,j.cron_expression,j.timezone,j.interval_seconds,
+	order := listfilter.Order(ctx, "job", "j.", "j.created_at DESC, j.id DESC")
+	err = pgmodel.OrderedPage(model, "j.id", order, input.Page, input.PageSize).
+		Fields(`j.id,j.runtime_environment_id AS environment_id,COALESCE(r.name,'') AS environment_name,j.code,j.name,j.schedule_type,j.cron_expression,j.timezone,j.interval_seconds,
 		j.handler_type,j.route_strategy,j.block_strategy,j.api_trigger_enabled,j.status,j.next_trigger_at,j.last_triggered_at,
 		j.created_by,j.updated_by,j.created_at,j.updated_at`).
-		Order("j.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
+		Scan(&items)
 	if err == nil {
 		err = audituser.Fill(ctx, tenantId, items, func(item *jobmodel.JobItem) *coreModel.AuditInfo {
 			return &item.AuditInfo

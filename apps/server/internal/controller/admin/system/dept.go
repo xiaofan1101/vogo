@@ -57,3 +57,8 @@ func (c *cDept) MemberPrimary(ctx context.Context, in *v1.DeptMemberPrimaryReq) 
 func (c *cDept) MemberAssociate(ctx context.Context, in *v1.DeptMemberAssociateReq) (*v1.DeptMemberAssociateRes, error) {
 	return &v1.DeptMemberAssociateRes{}, systemorg.Employee().Associate(ctx, in.FromId, in.ToId, in.FromVersion, in.ToVersion)
 }
+
+func (c *cDept) Sort(ctx context.Context, req *v1.DeptSortReq) (*v1.DeptSortRes, error) {
+	err := systemorg.Dept().Sort(ctx, req.Pid, req.OriginalIds, req.Ids)
+	return &v1.DeptSortRes{}, err
+}

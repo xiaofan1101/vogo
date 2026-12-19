@@ -24,7 +24,7 @@
     "tableDescription": "Keterangan tabel",
     "addCommonFields": "Lengkapi kolom umum",
     "menuName": "Nama menu",
-    "menuOrder": "Urutan menu",
+    "defaultOrder": "Urutan default",
     "menuConfiguration": "Konfigurasi menu",
     "menuIcon": "Ikon menu",
     "viewAndContinueConfiguringPreviousGenerationRecords": "Lihat dan lanjutkan konfigurasi riwayat pembuatan",

@@ -161,11 +161,12 @@ const {
 });
 async function loadData() {
   listExport.value = undefined;
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       invokeTarget: props.task ? undefined : applied.value.invokeTarget,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.status,
@@ -173,7 +174,7 @@ async function loadData() {
       taskName: props.task ? undefined : applied.value.taskName.trim() || undefined,
     };
     const data = await getCronLogApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('cron_log', listParams, data, ['taskId']);
     dataSource.value = data.items;
     pagination.total = data.total;
@@ -181,7 +182,7 @@ async function loadData() {
       getCronLogApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -192,6 +193,7 @@ function handleTableChange(page: any) {
 }
 
 function handleReset() {
+  sorting.reset();
   searchForm.status = undefined;
   searchForm.taskName = '';
   searchForm.invokeTarget = undefined;
@@ -199,8 +201,8 @@ function handleReset() {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -231,6 +233,8 @@ function retry(record: CronApi.LogItem) {
 watch(
   [open, () => props.task?.id],
   ([isOpen]) => {
+    sorting.reset(true);
+    listExport.value = undefined;
     if (!isOpen) {
       return;
     }
@@ -310,6 +314,8 @@ watch(
     </ListPageToolbar>
 
     <a-table
+      :sorting="sorting"
+      sort-resource="cronLog"
       :row-selection="canBatch ? batchSelection : undefined"
       :scroll="{ x: 'max-content' }"
       :columns="columns"

@@ -33,7 +33,7 @@ func (s *Service) TaskEnvironmentOptions(ctx context.Context) ([]jobmodel.TaskEn
 		Fields("e.id,e.code,e.name,e.is_default").
 		InnerJoin(dao.AgentConfiguration.Table()+" c", "c.tenant_id=e.tenant_id AND c.runtime_environment_id=e.id AND c.agent_type='task' AND c.status='enabled' AND c.deleted_at IS NULL").
 		Where("e.tenant_id", tenantID).Where("e.status", "enabled").Where("e.deleted_at IS NULL").
-		Order("e.is_default DESC,e.created_at ASC").Scan(&rows)
+		Order("e.is_default DESC,e.created_at ASC,e.id ASC").Scan(&rows)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func (s *Service) TaskAgentConfigurationList(ctx context.Context, input jobmodel
 		EnvironmentName string `json:"environment_name"`
 	}
 	if err = model.Fields("c.*,e.code AS environment_code,e.name AS environment_name").
-		Order("e.is_default DESC,e.created_at ASC").
+		Order("e.is_default DESC,e.created_at ASC,c.id ASC").
 		Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 		return nil, err
 	}

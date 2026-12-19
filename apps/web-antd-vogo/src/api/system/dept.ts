@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { SiblingOrder } from '#/api/core/sibling-order';
 
 import { requestClient } from '#/api/request';
 
@@ -12,6 +13,7 @@ export namespace DeptApi {
     leaderUserId: string;
     leaderUserName: string;
     status: number;
+    canReorder?: boolean;
     sort: number;
     remark: string;
     children?: Item[];
@@ -22,7 +24,6 @@ export namespace DeptApi {
     name: string;
     leaderUserId?: string;
     status?: number;
-    sort?: number;
     remark?: string;
   }
 }
@@ -45,4 +46,8 @@ export async function deleteDeptApi(ids: string[]) {
 /** 设置部门状态 */
 export async function setDeptStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/dept/status', { ids, status });
+}
+
+export function sortDeptApi(order: SiblingOrder) {
+  return requestClient.post('/admin/dept/sort', order);
 }

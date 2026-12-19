@@ -25,6 +25,7 @@ import dayjs from 'dayjs';
 import { getRoleWorkspaceApi, saveRolePermissionsApi } from '#/api/system/role';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
+import ManualOrderInput from '#/components/manual-order-input.vue';
 import { refreshFieldAccess, useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
@@ -402,13 +403,10 @@ function changeValue(change: PermissionChange, value: string) {
                     value-type="number"
                     @update:value="(status) => update({ status: Number(status) })"
                   /> </a-form-item
-                ><a-form-item :label="text('basicFields.sort')" data-field="sort">
-                  <a-input-number
-                    :value="draft.sort"
-                    :precision="0"
-                    @change="(sort: number) => update({ sort: sort || 0 })"
-                  /> </a-form-item
-                ><a-form-item
+                ><ManualOrderInput
+                  :value="draft.sort"
+                  @update:value="(sort) => update({ sort })"
+                /><a-form-item
                   :label="$t('system.texts.roleValidity')"
                   data-field="validityRange"
                   class="col-span-full"

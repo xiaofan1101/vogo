@@ -23,7 +23,7 @@ export function completeListFilterFields(
   const fields: FieldDefinition[] = [{ key: 'id', kind: 'id' }, ...definition.fields];
   if (!existing.some((field) => field.key === 'createdFrom'))
     fields.push({ key: 'createdAt', kind: 'timestamp' });
-  if (definition.audit) {
+  if ('audit' in definition && definition.audit) {
     fields.push(...['createdBy', 'updatedBy'].map((key) => ({ key, kind: 'id' })), {
       key: 'updatedAt',
       kind: 'timestamp',

@@ -1,6 +1,8 @@
 {
   "list_filter.field_forbidden": "현재 역할로는 이 필드로 필터링할 수 없습니다.",
   "list_filter.invalid": "필터 필드 또는 조건 형식이 유효하지 않습니다.",
+  "list_filter.order_full": "정렬 한도에 도달했습니다. 기존 값을 줄여 주세요.",
+  "list_filter.order_invalid": "정렬 필드, 방향 또는 값이 잘못되었습니다.",
   "list_filter.time_invalid": "필터 시간 형식이 유효하지 않습니다.",
   "list_filter.time_range_invalid": "필터 종료 시간은 시작 시간보다 늦어야 합니다."
 }

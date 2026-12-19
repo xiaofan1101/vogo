@@ -2,12 +2,15 @@ package pgtest
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/lib/pq"
 
 	"vogo/utility/snowflake"
 )
@@ -45,26 +48,55 @@ func CreateTenantPartitions(ctx context.Context, tenantID string) error {
 	return err
 }
 
-// DropTenantPartitions 删掉测试租户的分区和它的 schema（测试库连接账号是超级用户，直接删；Server 清除租户时
-// 只能经 vogo_drop_tenant_partition 逐张表删）。分区的数据跟着删掉。每张分区一条语句、一个事务：一次删光要同时锁住
+// DropTenantPartitions 删掉测试租户的分区和它的 schema。分区的数据跟着删掉。每张分区一条语句、一个事务：一次删光要同时锁住
 // 这个租户的全部分区、索引和父表，锁表是整个实例共用的，和别的连接叠加时会报 out of shared memory。
 func DropTenantPartitions(ctx context.Context, tenantID string) error {
 	// 与 tenancy.TenantSchema 相同；pgtest 不引用 tenancy（tenancy 的测试引用 pgtest）。
 	return dropTenantSchema(ctx, "tenant_"+tenantID)
 }
 
-func dropTenantSchema(ctx context.Context, schema string) error {
-	tables, err := g.DB().GetArray(ctx, `SELECT relname FROM pg_class
+func dropTenantSchema(ctx context.Context, schema string) (err error) {
+	db := g.DB()
+	if ownerDSN := os.Getenv(PartitionCleanupDSNEnv); ownerDSN != "" {
+		if os.Getenv(RunDBTestsEnv) != "1" {
+			return errors.New("partition cleanup requires PostgreSQL integration tests")
+		}
+		node, configErr := partitionCleanupNode(os.Getenv(PostgresDSNEnv), ownerDSN)
+		if configErr != nil {
+			return configErr
+		}
+		db, err = gdb.New(node)
+		if err != nil {
+			return err
+		}
+		defer func() { err = errors.Join(err, db.Close(ctx)) }()
+		database, err := db.GetValue(ctx, "SELECT current_database()")
+		if err != nil {
+			return err
+		}
+		if database.String() != node.Name {
+			return errInvalidPostgresDSN
+		}
+	}
+	marker, err := db.GetValue(ctx, `SELECT COALESCE(obj_description(oid, 'pg_namespace'), '') FROM pg_namespace WHERE nspname=$1`, schema)
+	if err != nil || marker.IsNil() {
+		return err
+	}
+	id, ok := strings.CutPrefix(schema, "tenant_")
+	if !ok || id == "default" || marker.String() != "vogo tenant "+id {
+		return errors.New("refusing to drop an unrelated schema")
+	}
+	tables, err := db.GetArray(ctx, `SELECT relname FROM pg_class
 		WHERE relnamespace = to_regnamespace($1) AND relkind = 'r' ORDER BY relname`, schema)
 	if err != nil {
 		return err
 	}
 	for _, table := range tables {
-		if _, err = g.DB().Exec(ctx, `DROP TABLE IF EXISTS "`+schema+`"."`+table.String()+`"`); err != nil {
+		if _, err = db.Exec(ctx, "DROP TABLE IF EXISTS "+pq.QuoteIdentifier(schema)+"."+pq.QuoteIdentifier(table.String())); err != nil {
 			return err
 		}
 	}
-	_, err = g.DB().Exec(ctx, `DROP SCHEMA IF EXISTS "`+schema+`" CASCADE`)
+	_, err = db.Exec(ctx, "DROP SCHEMA IF EXISTS "+pq.QuoteIdentifier(schema))
 	return err
 }
 

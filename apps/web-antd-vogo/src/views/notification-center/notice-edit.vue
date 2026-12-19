@@ -80,7 +80,6 @@ const formState = ref<NoticeApi.EditParams>({
   targetType: 'all',
   targetIds: [],
   status: canChangeStatus.value ? 1 : 2,
-  sort: 0,
   remark: '',
   deliverySettings: { channels: ['inbox'], smsVariables: {} },
 });
@@ -99,7 +98,6 @@ function noticeFormState(record?: NoticeApi.Item): NoticeApi.EditParams {
       targetType: 'all',
       targetIds: [],
       status: canChangeStatus.value ? 1 : 2,
-      sort: 0,
       remark: '',
       deliverySettings: { channels: ['inbox'], smsVariables: {} },
     };
@@ -112,7 +110,6 @@ function noticeFormState(record?: NoticeApi.Item): NoticeApi.EditParams {
     targetType: record.targetType,
     targetIds: record.targetIds || [],
     status: record.status,
-    sort: record.sort,
     remark: record.remark,
     deliverySettings: record.deliverySettings
       ? {
@@ -297,14 +294,6 @@ async function handleOk() {
         </a-form-item>
       </FormSection>
       <FormSection :title="$t('formLayout.settings')" icon="lucide:settings">
-        <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-          <a-input-number
-            v-model:value="formState.sort"
-            :min="0"
-            :placeholder="$t('system.texts.enterASortOrder')"
-            style="width: 100%"
-          />
-        </a-form-item>
         <a-form-item :label="$t('system.texts.status')" name="status">
           <DictSelect
             v-model:value="formState.status"

@@ -54,13 +54,13 @@ func mapMemberLevelListInput(req *v1.TenantMemberLevelListReq) *model.MemberLeve
 func mapMemberLevelListOutput(output *model.MemberLevelListOutput) *v1.TenantMemberLevelListRes {
 	items := make([]v1.TenantMemberLevelItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.TenantMemberLevelItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, PointsMin: item.PointsMin, Discount: item.Discount, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.TenantMemberLevelItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, PointsMin: item.PointsMin, Discount: item.Discount, Status: item.Status, Remark: item.Remark})
 	}
 	return &v1.TenantMemberLevelListRes{Items: items, Total: output.Total}
 }
 
 func mapMemberLevelEditInput(req *v1.TenantMemberLevelEditReq) *model.MemberLevelEditInput {
-	return &model.MemberLevelEditInput{Id: req.Id, Name: req.Name, Code: req.Code, PointsMin: req.PointsMin, Discount: req.Discount, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+	return &model.MemberLevelEditInput{Id: req.Id, Name: req.Name, Code: req.Code, PointsMin: req.PointsMin, Discount: req.Discount, Status: req.Status, Remark: req.Remark}
 }
 
 func mapMemberPointsAdjustInput(req *v1.TenantMemberPointsAdjustReq) *model.MemberPointsAdjustInput {

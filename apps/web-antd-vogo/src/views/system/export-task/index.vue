@@ -192,10 +192,12 @@ async function loadData(silent = false) {
   const request = ++latestRequest;
   if (!silent) loading.value = true;
   let isLoaded = false;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...applied.value,
       all: scope.value === 'all' || undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
@@ -206,9 +208,10 @@ async function loadData(silent = false) {
     listTotal.update(data, (options) =>
       getExportTaskListApi({ ...listParams, exactTotal: true }, options),
     );
+    sortRequest.accept();
     isLoaded = true;
   } finally {
-    if (request === latestRequest) {
+    if (sortRequest.finish() && request === latestRequest) {
       loading.value = false;
       // 离开页面或加载失败后停止轮询，避免后台持续请求或每隔几秒重复报错；手动刷新可恢复。
       if (isLoaded && !isUnmounted) {
@@ -226,6 +229,7 @@ function handleScopeChange() {
 }
 
 const {
+  sorting,
   applied,
   refresh,
   search: handleSearch,
@@ -237,6 +241,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   search.exportType = undefined;
   search.status = undefined;
   handleSearch();
@@ -275,6 +280,7 @@ onBeforeUnmount(() => {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
   pagination.current = 1;
   void refresh();
 }
@@ -337,6 +343,8 @@ useFieldAccess('system:export-task');
     </template>
     <div v-access:code="'system:export:list'">
       <a-table
+        :sorting="sorting"
+        sort-resource="exportTask"
         :row-selection="canBatch ? batchSelection : undefined"
         :scroll="{ x: 'max-content' }"
         :columns="columns"

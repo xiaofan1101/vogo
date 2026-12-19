@@ -1,3 +1,5 @@
+import type { ListOrder } from '#/api/core/list';
+
 import { requestClient } from '#/api/request';
 
 export namespace CommerceApi {
@@ -168,7 +170,7 @@ export namespace CommerceApi {
   }
 }
 
-export async function getCommerceOrderListApi(params: Record<string, any>) {
+export async function getCommerceOrderListApi(params: ListOrder & Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Order[]; total: number }>(
     '/admin/platform/commerce/order/list',
     { params },
@@ -223,14 +225,14 @@ export async function saveCommercePaymentConfigApi(data: CommerceApi.PaymentConf
   return requestClient.post('/admin/platform/commerce/payment/config/save', data);
 }
 
-export async function getCommercePaymentListApi(params: Record<string, any>) {
+export async function getCommercePaymentListApi(params: ListOrder & Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Payment[]; total: number }>(
     '/admin/platform/commerce/payment/list',
     { params },
   );
 }
 
-export async function getCommerceRefundListApi(params: Record<string, any>) {
+export async function getCommerceRefundListApi(params: ListOrder & Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Refund[]; total: number }>(
     '/admin/platform/commerce/refund/list',
     { params },
@@ -244,7 +246,7 @@ export async function createCommerceRefundApi(data: CommerceApi.RefundCreatePara
   );
 }
 
-export async function getCommerceInvoiceListApi(params: Record<string, any>) {
+export async function getCommerceInvoiceListApi(params: ListOrder & Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Invoice[]; total: number }>(
     '/admin/platform/commerce/invoice/list',
     { params },
@@ -259,7 +261,7 @@ export async function updateCommerceInvoiceStatusApi(data: Record<string, any>) 
   return requestClient.post('/admin/platform/commerce/invoice/status', data);
 }
 
-export async function getCommerceContractListApi(params: Record<string, any>) {
+export async function getCommerceContractListApi(params: ListOrder & Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Contract[]; total: number }>(
     '/admin/platform/commerce/contract/list',
     { params },

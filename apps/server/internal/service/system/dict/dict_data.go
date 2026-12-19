@@ -65,7 +65,7 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 		output.Total = total
 		return query(ctx, tx, scope).
 			Fields("id,dict_type,label,value,css_class,list_class,is_default,status,sort,remark,created_by,updated_by,created_at,updated_at").
-			Order("sort ASC, id ASC").Limit((req.Page-1)*req.PageSize, req.PageSize).Scan(&output.Items)
+			Order(listfilter.Order(ctx, "dictData", "", "sort ASC, id ASC")).Limit((req.Page-1)*req.PageSize, req.PageSize).Scan(&output.Items)
 	}
 	output := &model.DictDataListOutput{Items: []model.DictDataItem{}}
 	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -132,6 +132,10 @@ func editDictDataTx(ctx context.Context, tx gdb.TX, req *model.DictDataEditInput
 	if err := ensureDictValueUniqueTx(ctx, tx, req); err != nil {
 		return err
 	}
+	position, orderErr := pgmodel.ManualOrder(dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx), DictType: req.DictType}), req.Sort, req.Id == 0, 0)
+	if orderErr != nil {
+		return orderErr
+	}
 	if err := ensureBuiltinDictItemEditTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), req.Id, req.DictType, req.Value, req.Status); err != nil {
 		return err
 	}
@@ -152,7 +156,7 @@ func editDictDataTx(ctx context.Context, tx gdb.TX, req *model.DictDataEditInput
 				ListClass: req.ListClass,
 				IsDefault: req.IsDefault,
 				Status:    req.Status,
-				Sort:      req.Sort,
+				Sort:      position,
 				Remark:    req.Remark,
 				UpdatedBy: bizctx.UserID(ctx),
 			}).
@@ -170,7 +174,7 @@ func editDictDataTx(ctx context.Context, tx gdb.TX, req *model.DictDataEditInput
 		ListClass: req.ListClass,
 		IsDefault: req.IsDefault,
 		Status:    req.Status,
-		Sort:      req.Sort,
+		Sort:      position,
 		Remark:    req.Remark,
 		CreatedBy: bizctx.UserID(ctx),
 	}).Insert()

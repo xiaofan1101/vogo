@@ -96,6 +96,6 @@
 
 ## Markdown 渲染
 
-门户的新闻详情、文档中心、用户协议和隐私政策、会员通知统一使用 [SafeMarkdown](../../../../apps/portal/src/components/SafeMarkdown.vue)。页面通过 `content` 传入 Markdown 原文，通过默认插槽提供标题、日期或摘要。组件统一提供正文容器和 `markdown-body` 样式。门户页面不得直接使用 `v-html`，仅允许在组件内部渲染转换后的正文。
+门户的新闻详情、文档中心、用户协议和隐私政策、会员通知统一使用 [SafeMarkdown](../../../../apps/portal/src/components/SafeMarkdown.vue)。页面通过 `content` 传入 Markdown 原文，通过默认插槽提供标题、日期或摘要。组件提供正文容器和 `markdown-body` 样式，正文由门户与后台共用的 [SafeMarkdownBody](../../../../packages/effects/common-ui/src/components/safe-markdown-body/safe-markdown-body.vue) 转换并渲染。只有这个正文组件使用 `v-html` 输出转换器的结果，页面不接受外部 HTML。
 
 门户组件和后台文档预览共用 [Markdown 转换器](../../../../packages/utils/src/safe-markdown.ts)。原始 HTML 全部转义。链接只允许 `http(s):`、`mailto:`、`#` 和以单个 `/` 开头的站内路径（`//host`、`/\host` 会被浏览器当成外站，按纯文本输出）。链接地址只允许一层成对括号。渲染在浏览器主线程同步执行，正文上限 20 万字符的任意输入都必须线性时间完成：拆行时 Unicode 行分隔符 U+2028 / U+2029 与换行同样处理。行内链接的标签不含 `[`、地址的两种分支首字符互斥。代码块对去掉行尾空白的行匹配。标题和列表用 `[\s\S]+$` 匹配到行尾，空白与正文两段重叠也不会因行尾失败而回溯。测试对每类块级前缀和行内语法都用 20 万字符的病态输入校验耗时。

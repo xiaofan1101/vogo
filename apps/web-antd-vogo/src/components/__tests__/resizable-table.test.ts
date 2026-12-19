@@ -3,8 +3,11 @@ import { createApp, defineComponent, h, nextTick, reactive, resolveComponent } f
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useListSorting } from '#/composables/use-list-sorting';
+
 import { registerResizableTable } from '../resizable-table';
 import { RESIZE_KEY_ATTRIBUTE } from '../resizable-table/column-resize';
+import { currentPageRows } from '../resizable-table/export-page';
 
 // 表格先按字段权限过滤列；这里的页面没有声明字段权限资源，列全部可见，只需让读取权限的依赖可用。
 vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: '' }) }));
@@ -50,6 +53,25 @@ afterEach(() => {
 });
 
 describe('every <a-table> gets resizable columns', () => {
+  it('exports numeric order values but not the sibling move controls', async () => {
+    const columns = [
+      { dataIndex: 'name', title: '名称', width: 180 },
+      { key: 'siblingOrder', title: '移动', width: 116 },
+      { dataIndex: 'sort', title: '排序', width: 90 },
+      { key: 'action', title: '操作', width: 100 },
+    ];
+    const host = await renderPage({
+      columns,
+      dataSource: [{ id: '1', name: '菜单', sort: 0 }],
+      rowKey: 'id',
+      pagination: false,
+    });
+    expect(currentPageRows(host, columns)).toEqual([
+      ['名称', '排序'],
+      ['菜单', '0'],
+    ]);
+  });
+
   it('truncates the displayed text without exposing raw values or clipping controls', async () => {
     const display = '平台测试-运营负责人（平台测试-客服）';
     const edit = vi.fn();
@@ -286,4 +308,71 @@ describe('pagination totals', () => {
     expect(compact.textContent).toContain('共 1 条');
     expect(compact.querySelector('.ant-pagination')).toBeNull();
   });
+});
+
+it('can reset a sorted full dataset without another request or a page change callback', async () => {
+  const load = vi.fn(async () => {});
+  const onChange = vi.fn();
+  const page = { current: 3 };
+  const sorting = useListSorting(load, page);
+  const host = await renderPage({
+    columns: COLUMNS,
+    dataSource: [
+      { id: '1', name: 'api20' },
+      { id: '2', name: 'api3' },
+    ],
+    localSort: ['name'],
+    rowKey: 'id',
+    pagination: false,
+    sorting,
+    onChange,
+  });
+  const first = () => host.querySelector<HTMLElement>('tbody tr[data-row-key]')?.dataset.rowKey;
+  host.querySelector<HTMLElement>('th.ant-table-column-has-sorters')!.click();
+  await nextTick();
+  expect(first()).toBe('2');
+  expect(page.current).toBe(1);
+  sorting.reset();
+  await nextTick();
+  expect(first()).toBe('1');
+  expect(load).not.toHaveBeenCalled();
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it('requests a server sort once per click and never sorts the loaded page locally', async () => {
+  const load = vi.fn(async () => {});
+  const pageChange = vi.fn();
+  const sorting = useListSorting(load, { current: 4, pageSize: 10 });
+  const host = await renderPage({
+    columns: [{ dataIndex: 'username', title: 'Account', width: 160 }, ...COLUMNS],
+    dataSource: [
+      { id: '1', username: 'z' },
+      { id: '2', username: 'a' },
+    ],
+    rowKey: 'id',
+    pagination: false,
+    sortResource: 'user',
+    sorting,
+    onChange: pageChange,
+  });
+  const header = () => host.querySelector<HTMLElement>('th.ant-table-column-has-sorters')!;
+  expect(host.querySelectorAll('th.ant-table-column-has-sorters')).toHaveLength(1);
+  header().querySelector<HTMLElement>('.ant-table-resize-handle')!.click();
+  expect(load).not.toHaveBeenCalled();
+  for (const direction of ['asc', 'desc', undefined]) {
+    if (direction === 'asc') {
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true });
+      Object.defineProperty(enter, 'keyCode', { value: 13 });
+      header().dispatchEvent(enter);
+    } else {
+      header().click();
+    }
+    await nextTick();
+    expect(sorting.params.sortDirection).toBe(direction);
+    const ariaSort: Record<string, string> = { asc: 'ascending', desc: 'descending' };
+    expect(header().getAttribute('aria-sort')).toBe(direction ? ariaSort[direction] : null);
+    expect(host.querySelector<HTMLElement>('tbody tr[data-row-key]')?.dataset.rowKey).toBe('1');
+  }
+  expect(load).toHaveBeenCalledTimes(3);
+  expect(pageChange).not.toHaveBeenCalled();
 });

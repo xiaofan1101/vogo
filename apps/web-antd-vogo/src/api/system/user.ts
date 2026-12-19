@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 
 import { requestClient } from '#/api/request';
 import { stepUpPost } from '#/api/step-up';
@@ -42,10 +43,9 @@ export namespace UserApi {
     /** 恢复租户备份时自动改名的时间（UTC，RFC 3339） */
     restoreRenamedAt?: string;
     status: number;
-    sort: number;
     remark: string;
   }
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     filters?: string;
     phone?: string;
     email?: string;
@@ -77,7 +77,6 @@ export namespace UserApi {
     validFrom?: string;
     validUntil?: string;
     status?: number;
-    sort?: number;
     remark?: string;
   }
   export interface Profile {

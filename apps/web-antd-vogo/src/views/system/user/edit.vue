@@ -67,7 +67,6 @@ const formState = ref<UserApi.EditParams>({
   realName: '',
   remark: '',
   roleIds: [],
-  sort: 0,
   status: 1,
   username: '',
   validFrom: undefined,
@@ -118,12 +117,7 @@ const deptTree = computed(() => buildDeptTree(deptList.value, !directoryManaged.
 const deptScopeTree = computed(() => buildDeptTree(deptList.value, false));
 
 const moreFields = computed(() =>
-  joinList(
-    [
-      canView('sort') ? $t('system.texts.sortOrder') : '',
-      canView('remark') ? $t('system.texts.remarks') : '',
-    ].filter(Boolean),
-  ),
+  joinList([canView('remark') ? $t('system.texts.remarks') : ''].filter(Boolean)),
 );
 
 const departmentNames = computed(() => {
@@ -241,7 +235,6 @@ function resetForm() {
         realName: props.record.realName,
         remark: props.record.remark,
         roleIds: props.record.roleIds || [],
-        sort: props.record.sort,
         status: props.record.status,
         username: props.record.username,
         // 接口用空字符串表示不限，提交时不带这两项。
@@ -260,7 +253,6 @@ function resetForm() {
         realName: '',
         remark: '',
         roleIds: [],
-        sort: 0,
         status: 1,
         username: '',
         validFrom: undefined,
@@ -488,14 +480,6 @@ async function handleOk() {
           <span class="text-muted-foreground font-normal">{{ moreFields }}</span>
         </button>
         <FormSection v-show="moreOpen">
-          <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-            <a-input-number
-              v-model:value="formState.sort"
-              :min="0"
-              :placeholder="$t('system.texts.enterASortOrder')"
-              style="width: 100%"
-            />
-          </a-form-item>
           <a-form-item class="field-wide" :label="$t('system.texts.remarks')" name="remark">
             <a-textarea
               v-model:value="formState.remark"

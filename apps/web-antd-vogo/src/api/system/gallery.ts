@@ -36,14 +36,14 @@ export namespace GalleryApi {
   export interface CreateParams {
     file: File;
     name: string;
-    sort: number;
+    sort?: number;
     status: number;
   }
 
   export interface UpdateParams {
     id: string;
     name: string;
-    sort: number;
+    sort?: number;
     status: number;
   }
 }
@@ -64,7 +64,7 @@ export async function createGalleryImageApi(data: GalleryApi.CreateParams) {
   const formData = new FormData();
   formData.append('file', data.file);
   formData.append('name', data.name);
-  formData.append('sort', String(data.sort));
+  if (data.sort !== undefined) formData.append('sort', String(data.sort));
   formData.append('status', String(data.status));
   return requestClient.post<{ id: string }>('/admin/gallery/create', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

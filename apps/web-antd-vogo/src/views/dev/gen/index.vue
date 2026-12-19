@@ -74,18 +74,21 @@ const columns = computed(() => [
 /** Load generator records. */
 async function loadData() {
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const data = await getGenCodesListApi({
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       genType: applied.value.genType,
       varName: applied.value.varName || undefined,
       genStatus: applied.value.genStatus,
     });
+    if (!sortRequest.accept()) return;
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -107,6 +110,7 @@ function handleTableChange(pag: any) {
 }
 
 const {
+  sorting,
   applied,
   refresh,
   search: handleSearch,
@@ -118,6 +122,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   searchForm.genType = undefined;
   searchForm.varName = undefined;
   searchForm.genStatus = undefined;
@@ -234,7 +239,7 @@ async function handleCreateSubmit() {
         autoOps: [],
         columnOps: [],
         headOps: [],
-        menu: { icon: '', name: createForm.businessName, pid: '0', sort: 0 },
+        menu: { icon: '', name: createForm.businessName, pid: '0' },
         presetStep: { formGridCols: 2 },
         tree: { styleType: 1, titleColumn: '' },
       }),
@@ -257,6 +262,7 @@ onMounted(async () => {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
@@ -334,6 +340,8 @@ useFieldAccess('dev:gen');
     <!-- Actions and generator records -->
 
     <a-table
+      :sorting="sorting"
+      sort-resource="gen"
       :columns="columns"
       :data-source="dataSource"
       :loading="loading"

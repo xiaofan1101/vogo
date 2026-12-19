@@ -110,6 +110,7 @@ func systemRoutes(group *ghttp.RouterGroup) {
 		group.Bind(system.Dept.List)
 
 		group.Bind(system.Dept.Edit)
+		group.Bind(system.Dept.Sort)
 		group.Bind(system.Dept.Delete)
 		group.Bind(system.Dept.SetStatus)
 	})

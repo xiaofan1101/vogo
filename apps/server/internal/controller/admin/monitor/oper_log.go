@@ -2,9 +2,10 @@ package monitor
 
 import (
 	"context"
-	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/monitor"
+	"vogo/internal/library/listfilter"
+	"vogo/internal/library/pgmodel"
 	systemauditlog "vogo/internal/service/system/auditlog"
 )
 
@@ -14,6 +15,10 @@ type cOperLog struct{}
 
 // List 获取操作日志列表
 func (c *cOperLog) List(ctx context.Context, req *v1.OperLogListReq) (res *v1.OperLogListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "operLog", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := systemauditlog.OperLog().List(ctx, mapOperLogListInput(req))
 	if err != nil {

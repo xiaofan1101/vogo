@@ -24,7 +24,7 @@
     "tableDescription": "Описание таблицы",
     "addCommonFields": "Добавить общие поля",
     "menuName": "Название меню",
-    "menuOrder": "Порядок в меню",
+    "defaultOrder": "Сортировка по умолчанию",
     "menuConfiguration": "Настройка меню",
     "menuIcon": "Значок меню",
     "viewAndContinueConfiguringPreviousGenerationRecords": "Просмотреть и продолжить настройку прежних записей генерации",

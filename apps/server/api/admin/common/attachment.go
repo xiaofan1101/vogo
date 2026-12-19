@@ -7,12 +7,14 @@ import (
 
 // AttachmentListReq 附件列表请求
 type AttachmentListReq struct {
-	g.Meta   `path:"/list" method:"get" tags:"文件管理" summary:"获取附件列表" transaction:"service"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	Name     string `json:"name" v:"max-length:255#attachment.name_too_long"`
-	Ext      string `json:"ext" v:"max-length:32#attachment.ext_too_long"`
-	Driver   string `json:"driver" v:"max-length:32#attachment.driver_too_long"`
+	g.Meta        `path:"/list" method:"get" tags:"文件管理" summary:"获取附件列表" transaction:"service"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Name          string `json:"name" v:"max-length:255#attachment.name_too_long"`
+	Ext           string `json:"ext" v:"max-length:32#attachment.ext_too_long"`
+	Driver        string `json:"driver" v:"max-length:32#attachment.driver_too_long"`
 	// Uploader 按上传人用户名或姓名筛选；CreatedFrom、CreatedTo 按上传时间筛选。
 	Uploader    string `json:"uploader" v:"max-length:64#attachment.uploader_too_long"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`

@@ -82,7 +82,14 @@ tool() {
 case "${1:-}" in
   start) start_postgres ;;
   record) record ;;
-  tool) shift; start_postgres; tool "$@" ;;
+  tool)
+    shift
+    case "${1:-}" in
+      callsites|report) ;; # 只读源码和已有结果，不启动数据库
+      *) start_postgres ;;
+    esac
+    tool "$@"
+    ;;
   all)
     scale="${2:-10000000}"
     start_postgres

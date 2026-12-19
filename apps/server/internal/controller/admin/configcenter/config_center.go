@@ -5,6 +5,7 @@ import (
 
 	v1 "vogo/api/admin/configcenter"
 	commonController "vogo/internal/controller/admin/common"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	configService "vogo/internal/service/configcenter"
@@ -16,6 +17,10 @@ var ConfigCenter = cConfigCenter{}
 type cConfigCenter struct{}
 
 func (c *cConfigCenter) AppList(ctx context.Context, req *v1.AppListReq) (*v1.AppListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "configApp", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	data, err := configService.ConfigCenter().AppList(ctx, model.ConfigCenterAppListInput{
 		ConfigCenterPageInput: model.ConfigCenterPageInput{Page: req.Page, PageSize: req.PageSize},
 		Keyword:               req.Keyword, Status: req.Status,
@@ -159,6 +164,10 @@ func (c *cConfigCenter) NamespaceLinkDelete(ctx context.Context, req *v1.Namespa
 }
 
 func (c *cConfigCenter) ItemList(ctx context.Context, req *v1.ItemListReq) (*v1.ItemListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "configItem", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	data, total, err := configService.ConfigCenter().ItemList(ctx, req.NamespaceId, model.ConfigCenterPageInput{Page: req.Page, PageSize: req.PageSize})
 	if err != nil {
 		return nil, err
@@ -168,7 +177,7 @@ func (c *cConfigCenter) ItemList(ctx context.Context, req *v1.ItemListReq) (*v1.
 		items = append(items, v1.ConfigItem{
 			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
 			Id:        item.Id, Key: item.Key, Value: item.Value, ValueType: item.ValueType,
-			IsSecret: item.IsSecret, HasValue: item.HasValue, Status: item.Status, Sort: item.Sort,
+			IsSecret: item.IsSecret, HasValue: item.HasValue, Status: item.Status,
 			Remark: item.Remark, ChangeType: item.ChangeType,
 		})
 	}
@@ -179,7 +188,7 @@ func (c *cConfigCenter) ItemSave(ctx context.Context, req *v1.ItemSaveReq) (*v1.
 	id, err := configService.ConfigCenter().ItemSave(ctx, model.ConfigCenterItemSaveInput{
 		Id: req.Id, NamespaceId: req.NamespaceId, Key: req.Key, Value: req.Value,
 		ValueType: req.ValueType, IsSecret: req.IsSecret, KeepSecret: req.KeepSecret,
-		Status: req.Status, Sort: req.Sort, Remark: req.Remark,
+		Status: req.Status, Remark: req.Remark,
 	})
 	return &v1.ItemSaveRes{Id: id}, err
 }

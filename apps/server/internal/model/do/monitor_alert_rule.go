@@ -29,7 +29,6 @@ type MonitorAlertRule struct {
 	LastEvaluatedAt *gtime.Time //
 	LastNotifiedAt  *gtime.Time //
 	Status          any         //
-	Sort            any         //
 	Remark          any         //
 	CreatedBy       any         //
 	UpdatedBy       any         //

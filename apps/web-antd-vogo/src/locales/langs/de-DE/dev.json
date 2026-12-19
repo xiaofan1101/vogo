@@ -24,7 +24,7 @@
     "tableDescription": "Tabellenbeschreibung",
     "addCommonFields": "Allgemeine Felder ergänzen",
     "menuName": "Menüname",
-    "menuOrder": "Menüreihenfolge",
+    "defaultOrder": "Standardsortierung",
     "menuConfiguration": "Menükonfiguration",
     "menuIcon": "Menüsymbol",
     "viewAndContinueConfiguringPreviousGenerationRecords": "Frühere Generierungen anzeigen und weiter konfigurieren",

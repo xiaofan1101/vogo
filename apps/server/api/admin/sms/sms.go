@@ -4,6 +4,8 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type TemplateListReq struct {
 	Filters            string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy             string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection      string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
 	Signature          string `json:"signature" v:"max-length:200#sms.signature_filter_too_long"`
 	ProviderTemplateId string `json:"providerTemplateId" v:"max-length:200#sms.provider_template_id_filter_too_long"`
 	CreatedFrom        string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
@@ -89,10 +91,12 @@ type SendRes struct {
 }
 
 type LogListReq struct {
-	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	RequestId   string `json:"requestId" v:"max-length:200#sms.request_id_filter_too_long"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
+	Filters       string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	RequestId     string `json:"requestId" v:"max-length:200#sms.request_id_filter_too_long"`
+	CreatedFrom   string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo     string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 
 	g.Meta       `path:"/log/list" method:"get" tags:"通知中心-短信" summary:"获取短信发送日志"`
 	Page         int    `json:"page" d:"1" v:"min:1#common.page_invalid"`

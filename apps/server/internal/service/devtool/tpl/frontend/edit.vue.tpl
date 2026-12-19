@@ -3,6 +3,7 @@
 <script lang="ts" setup>
 import type { {{.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
 
+{{if .EditManualOrder}}import ManualOrderInput from '#/components/manual-order-input.vue';{{end}}
 import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
@@ -84,7 +85,8 @@ async function handleSubmit() {
 <template>
   {{if $drawer}}<FormDrawer{{else}}<a-modal centered{{end}} v-model:open="open" :title="recordId ? $t('ui.actionTitle.edit', [$t('{{webTitleKey .}}')]) : $t('ui.actionTitle.create', [$t('{{webTitleKey .}}')])" :confirm-loading="loading" @ok="handleSubmit">
     <a-form ref="formRef" :model="formData" :rules="rules" layout="vertical" scroll-to-first-error>
-      <FormSection>{{range .EditColumns}}
+      <FormSection>{{range .EditColumns}}{{if eq .Name "sort"}}
+        <ManualOrderInput v-model:value="formData.sort" />{{else}}
         <a-form-item{{if or (eq .FormGridSpan 2) (eq .FormMode "InputTextarea") (eq .FormMode "InputEditor") (eq .FormMode "TimeRange") (eq .FormMode "DateRange")}} class="field-wide"{{end}} :label="$t('{{webFieldKey $ .}}')" name="{{.TsName}}">{{if eq .FormMode "Input"}}
           <a-input v-model:value="formData.{{.TsName}}" :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />{{else if eq .FormMode "InputNumber"}}
           <a-input-number v-model:value="formData.{{.TsName}}" style="width: 100%" :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />{{else if eq .FormMode "InputTextarea"}}
@@ -121,7 +123,7 @@ async function handleSubmit() {
           <a-rate v-model:value="formData.{{.TsName}}" />{{else}}
           <a-input v-model:value="formData.{{.TsName}}" :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />{{end}}
         </a-form-item>
-        {{end}}
+        {{end}}{{end}}
       </FormSection>
     </a-form>
   {{if $drawer}}</FormDrawer>{{else}}</a-modal>{{end}}

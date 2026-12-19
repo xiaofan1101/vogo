@@ -74,6 +74,10 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 	userId := bizctx.UserID(ctx)
 	slug := cmsSlugOrTitle(req.Slug, req.Title)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantId, Type: consts.CmsArticleType}), req.Sort, req.Id == 0, 0)
+		if orderErr != nil {
+			return orderErr
+		}
 		data := do.CmsArticle{
 			Title:          req.Title,
 			Slug:           slug,
@@ -82,7 +86,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			Cover:          req.Cover,
 			Type:           consts.CmsArticleType,
 			Status:         req.Status,
-			Sort:           req.Sort,
+			Sort:           position,
 			SeoTitle:       req.SeoTitle,
 			SeoKeywords:    req.SeoKeywords,
 			SeoDescription: req.SeoDescription,

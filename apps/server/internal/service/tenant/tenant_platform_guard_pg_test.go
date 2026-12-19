@@ -48,6 +48,59 @@ func platformTenantRow(ctx context.Context, tx gdb.TX) (gdb.Record, error) {
 	return pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("package_id,expire_at,status,grace_days").Where(do.Tenant{Id: consts.DefaultTenantId}).One()
 }
 
+func TestTenantExpiryRespectsGraceAndPlatformPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
+		pkg, err := insertGuardPackageTx(ctx, tx, 1)
+		if err != nil {
+			return err
+		}
+		const (
+			enabled  = consts.TenantStatusEnabled
+			expired  = consts.TenantStatusExpired
+			disabled = consts.TenantStatusDisabled
+		)
+		want := map[string]int{consts.DefaultTenantId: enabled}
+		now := time.Now()
+		for _, tc := range []struct {
+			status, daysUntilExpiry, graceDays, expected int
+		}{
+			{enabled, 1, 7, enabled},
+			{enabled, -1, 7, expired},
+			{enabled, -1, 0, disabled},
+			{expired, -8, 7, disabled},
+			{disabled, -1, 7, disabled},
+		} {
+			id, err := insertGuardTenantTx(ctx, tx, pkg, tc.status)
+			if err != nil {
+				return err
+			}
+			_, err = pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: id}).Data(do.Tenant{
+				ExpireAt: gtime.New(now.AddDate(0, 0, tc.daysUntilExpiry)), GraceDays: tc.graceDays,
+			}).Update()
+			if err != nil {
+				return err
+			}
+			want[id] = tc.expected
+		}
+		// 同一轮应处理零宽限期，下一轮不应提前停用仍在宽限期内的租户。
+		for round := 1; round <= 2; round++ {
+			if err := TenantCron().CheckExpire(ctx); err != nil {
+				return err
+			}
+			for id, status := range want {
+				got, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("status").Where(do.Tenant{Id: id}).Value()
+				if err != nil {
+					return err
+				}
+				if got.Int() != status {
+					return fmt.Errorf("round %d, tenant %s status = %d, want %d", round, id, got.Int(), status)
+				}
+			}
+		}
+		return nil
+	})
+}
+
 // 修复前编辑平台租户 default 不受保护：在列表里正常编辑一次就会给它绑上套餐和到期时间，
 // 到期后定时任务把平台租户标为过期再停用，套餐同步还会删掉平台菜单。
 func TestPlatformTenantCannotBeBoundToAPackagePostgres(t *testing.T) {

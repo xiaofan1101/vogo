@@ -119,7 +119,7 @@ func TestSharedInitSQLContainsP0P2GapCompletionSchema(t *testing.T) {
 			},
 			"shared.tenant_member_notice": {
 				"tenant_id", "title", "content", "target_type", "target_ids", "status",
-				"published_at", "sort", "remark",
+				"published_at", "remark",
 			},
 			"shared.tenant_member_notice_recipient": {
 				"tenant_id", "notice_id", "member_id", "is_read", "read_at",

@@ -64,8 +64,8 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const times: { createdFrom?: string; createdTo?: string } = {};
     setFilterDateRange(times, 'createdFrom', 'createdTo', applied.value.dateRange);
@@ -73,11 +73,12 @@ async function loadData() {
       ...applied.value.search,
       ...buildListFilterParams(applied.value.extraFilters),
       ...times,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getMemberCheckinListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('checkin', listParams, data);
 
     rows.value = data.items;
@@ -86,13 +87,13 @@ async function loadData() {
       getMemberCheckinListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -103,6 +104,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   search.memberId = '';
   dateRange.value = undefined;
   resetListFilters(extraFilters);
@@ -153,6 +155,8 @@ useFieldAccess('member:checkin');
         </a-form>
       </template>
       <a-table
+        :sorting="sorting"
+        sort-resource="memberCheckin"
         :row-selection="exportSelection.rowSelection"
         :scroll="{ x: 'max-content' }"
         :columns="columns"

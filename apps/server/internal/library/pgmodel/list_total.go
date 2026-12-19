@@ -161,3 +161,10 @@ func CheckListPage(ctx context.Context, page, pageSize int) error {
 	}
 	return nil
 }
+
+// OrderedPage 在一条 SQL 内先对主键和排序键分页，只取本页的详情列，避免把大段文本、JSON 等一起排序写入临时文件。
+// 传入已限定租户和数据范围、每个主键只有一行的查询。字段投影放在返回值上，内外层按相同的唯一顺序取数。
+func OrderedPage(query *gdb.Model, key, order string, page, size int) *gdb.Model {
+	ids := query.Clone().Fields(key).Order(order).Page(page, size)
+	return query.WhereIn(key, ids).Order(order)
+}

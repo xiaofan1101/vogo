@@ -5,7 +5,9 @@ import (
 )
 
 type FlowDefinitionsReq struct {
-	g.Meta `path:"/definitions" method:"get" tags:"流程中心" summary:"查询流程定义或获授权的发起目录"`
+	g.Meta        `path:"/definitions" method:"get" tags:"流程中心" summary:"查询流程定义或获授权的发起目录"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
 	Query
 }
 type FlowDefinitionsRes struct {

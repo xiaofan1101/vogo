@@ -37,7 +37,6 @@ type TenantItem struct {
 	Domain       string      `json:"domain"`
 	ExpireAt     *gtime.Time `json:"expire_at"`
 	Status       int         `json:"status"`
-	Sort         int         `json:"sort"`
 	// 维护状态（维护期间只能看、不能改）：Maintenance 是平台给这个租户单独设了维护，后两项是进入维护的时间和设维护的人。
 	Maintenance              bool        `json:"maintenance"`
 	MaintenanceStartedAt     *gtime.Time `json:"maintenance_started_at"`
@@ -61,7 +60,6 @@ type TenantDetailOutput struct {
 	ExpireAt     *gtime.Time `json:"expire_at"`
 	GraceDays    int         `json:"grace_days"`
 	Status       int         `json:"status"`
-	Sort         int         `json:"sort"`
 	Remark       string      `json:"remark"`
 	CreatedAt    *gtime.Time `json:"created_at"`
 	Quotas       []TenantQuotaInfo
@@ -118,7 +116,6 @@ type TenantEditInput struct {
 	ExpireAt     string `json:"expireAt"`
 	GraceDays    int    `json:"graceDays"`
 	Status       int    `json:"status"`
-	Sort         int    `json:"sort"`
 	Remark       string `json:"remark"`
 	// Quotas 是新增时一起设置的配额覆盖值（只在新增时使用，编辑时配额走 QuotaEdit）；Value 为空表示用默认值。
 	Quotas []TenantQuotaParam `json:"quotas"`
@@ -270,7 +267,7 @@ type TenantPackageEditInput struct {
 	AllowCustomBrand  bool    `json:"allowCustomBrand"`
 	MenuIds           []int64 `json:"menuIds"`
 	Status            int     `json:"status"`
-	Sort              int     `json:"sort"`
+	Sort              *int    `json:"sort"`
 	Remark            string  `json:"remark"`
 }
 

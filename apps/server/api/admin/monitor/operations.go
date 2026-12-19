@@ -139,7 +139,6 @@ type AlertRuleSaveReq struct {
 	Receivers       []string `json:"receivers" v:"required|max-length:20|foreach|length:0,2048#monitor.receiver_required|monitor.receivers_too_many||monitor.receiver_too_long"`
 	SilencedUntil   string   `json:"silencedUntil" v:"max-length:40#monitor.silenced_until_invalid"`
 	Status          int      `json:"status" v:"in:1,2#common.status_invalid"`
-	Sort            int      `json:"sort"`
 	Remark          string   `json:"remark" v:"max-length:1000#monitor.rule_remark_too_long"`
 }
 
@@ -194,7 +193,6 @@ type MonitorAlertRuleItem struct {
 	Receivers       []string `json:"receivers"`
 	SilencedUntil   string   `json:"silencedUntil"`
 	Status          int      `json:"status"`
-	Sort            int      `json:"sort"`
 	Remark          string   `json:"remark"`
 }
 

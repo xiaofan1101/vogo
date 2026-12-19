@@ -34,7 +34,6 @@ type TenantColumns struct {
 	Domain              string // 独立域名
 	ExpireAt            string // 到期时间
 	GraceDays           string // 宽限天数
-	Sort                string // 排序
 	CreatedBy           string //
 	UpdatedBy           string //
 	DeletedBy           string //
@@ -62,7 +61,6 @@ var tenantColumns = TenantColumns{
 	Domain:              "domain",
 	ExpireAt:            "expire_at",
 	GraceDays:           "grace_days",
-	Sort:                "sort",
 	CreatedBy:           "created_by",
 	UpdatedBy:           "updated_by",
 	DeletedBy:           "deleted_by",

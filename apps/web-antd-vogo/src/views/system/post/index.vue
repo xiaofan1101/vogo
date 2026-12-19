@@ -25,6 +25,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
+import { createManualOrderColumn } from '#/utils/manual-order-column';
 
 import PostEdit from './edit.vue';
 import PostMembers from './members.vue';
@@ -69,12 +70,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'code', ellipsis: true, title: $t('system.texts.postCode'), width: 180 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('system.texts.sortOrder'),
-    width: LIST_WIDTH.sort,
-  },
+  createManualOrderColumn(),
   ...createAuditColumns(),
   createActionColumn(3),
 ]);
@@ -92,30 +88,33 @@ const {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
 }
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       name: applied.value.searchForm.name || undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.searchForm.status,
     };
     const data = await getPostListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('post', listParams, data);
 
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -126,8 +125,8 @@ function handleTableChange(pag: any) {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -138,6 +137,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   searchForm.name = '';
   searchForm.status = undefined;
@@ -260,6 +260,8 @@ useFieldAccess('system:post');
       />
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="post"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

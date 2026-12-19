@@ -11,6 +11,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -67,7 +68,7 @@ func List(ctx context.Context, req *model.CronLogListInput) (*model.CronLogListO
 	var rows []Row
 	if err := buildModel().
 		Fields(ItemFields).
-		Order("created_at DESC, id DESC").
+		Order(listfilter.Order(ctx, "cronLog", "", "created_at DESC, id DESC")).
 		Limit(offset, req.PageSize).
 		Scan(&rows); err != nil {
 		return nil, err

@@ -158,6 +158,13 @@ func satisfyUnique(p *tablePlan, u uniqueIndex) {
 			return
 		}
 	}
+	// 只有租户号等固定键时，profile 仍可通过过滤条件控制入选行数，
+	// 例如每个租户只有第一行是默认环境。交给试装验证，不把条件列当唯一键。
+	for _, name := range u.PredicateColumns {
+		if p.overrides[name] != "" {
+			return
+		}
+	}
 	// 找不到：这几列照抄样本（样本本来就不重复），只装样本那么多行。
 	for _, name := range u.Columns {
 		if cp := p.Columns[name]; cp.Mode == modeRef || cp.Mode == modeShift || cp.Mode == modeInsertTime {

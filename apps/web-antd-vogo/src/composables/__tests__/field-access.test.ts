@@ -1,6 +1,8 @@
+import type { RenderFunction } from 'vue';
+
 import type { FieldAccess } from '#/api/core/field-access';
 
-import { createApp, defineComponent, h, nextTick, resolveComponent } from 'vue';
+import { createApp, h, nextTick, resolveComponent } from 'vue';
 
 import { Form, Input } from 'ant-design-vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,30 +46,42 @@ beforeEach(() => {
   mocks.load.mockReset().mockResolvedValue(contract);
 });
 
+function createAccessApp(
+  resource: string,
+  setup: (access: ReturnType<typeof useFieldAccess>) => RenderFunction,
+) {
+  return createApp({ setup: () => setup(useFieldAccess(resource)) });
+}
+
+function mountAccess(resource: string) {
+  let access: ReturnType<typeof useFieldAccess>;
+  const app = createAccessApp(resource, (current) => {
+    access = current;
+    return () => h('div');
+  });
+  app.mount(document.createElement('div'));
+  return { access: access!, app };
+}
+
 describe('effective field permissions', () => {
   it('renders hidden, readonly, and editable form controls with the actual Ant Design components', async () => {
     await refreshFieldAccess();
     const element = document.createElement('div');
     document.body.append(element);
-    const app = createApp(
-      defineComponent({
-        setup() {
-          useFieldAccess('system:user');
-          const Item = resolveComponent('AFormItem');
-          return () =>
-            h(
-              Form,
-              { model: { phone: 'private', realName: 'shown', gender: 0 } },
-              {
-                default: () =>
-                  ['phone', 'realName', 'gender'].map((name) =>
-                    h(Item, { name }, { default: () => h(Input, { 'data-testid': name }) }),
-                  ),
-              },
-            );
-        },
-      }),
-    );
+    const app = createAccessApp('system:user', () => {
+      const Item = resolveComponent('AFormItem');
+      return () =>
+        h(
+          Form,
+          { model: { phone: 'private', realName: 'shown', gender: 0 } },
+          {
+            default: () =>
+              ['phone', 'realName', 'gender'].map((name) =>
+                h(Item, { name }, { default: () => h(Input, { 'data-testid': name }) }),
+              ),
+          },
+        );
+    });
     registerFieldAwareControls(app);
     try {
       app.mount(element);
@@ -90,24 +104,19 @@ describe('effective field permissions', () => {
     for (const name of ['a-table', 'ATable']) {
       const element = document.createElement('div');
       document.body.append(element);
-      const app = createApp(
-        defineComponent({
-          setup() {
-            useFieldAccess('system:user');
-            const Table = resolveComponent(name);
-            return () =>
-              h(Table, {
-                columns: [
-                  { dataIndex: 'username', title: 'username', width: 120 },
-                  { dataIndex: 'phone', title: 'phone', width: 140 },
-                  { key: 'action', title: 'action', width: 90 },
-                ],
-                dataSource: [],
-                pagination: false,
-              });
-          },
-        }),
-      );
+      const app = createAccessApp('system:user', () => {
+        const Table = resolveComponent(name);
+        return () =>
+          h(Table, {
+            columns: [
+              { dataIndex: 'username', title: 'username', width: 120 },
+              { dataIndex: 'phone', title: 'phone', width: 140 },
+              { key: 'action', title: 'action', width: 90 },
+            ],
+            dataSource: [],
+            pagination: false,
+          });
+      });
       registerFieldAwareControls(app);
       registerResizableTable(app);
       try {
@@ -149,42 +158,23 @@ describe('effective field permissions', () => {
 
   it('uses resource-specific visibility and distinguishes readonly from hidden controls', async () => {
     await refreshFieldAccess();
-    let access: ReturnType<typeof useFieldAccess>;
-    const element = document.createElement('div');
-    const app = createApp(
-      defineComponent({
-        setup() {
-          access = useFieldAccess('system:user');
-          return () => h('div');
-        },
-      }),
-    );
-    app.mount(element);
+    const { access, app } = mountAccess('system:user');
     await nextTick();
-    expect(access!.canView('phone')).toBe(false);
-    expect(access!.canView('realName')).toBe(true);
-    expect(access!.canEdit('realName')).toBe(false);
-    expect(access!.canView('phone', 'member:tenant-member')).toBe(true);
-    expect(access!.canEdit(['profile', 'note'])).toBe(false);
+    expect(access.canView('phone')).toBe(false);
+    expect(access.canView('realName')).toBe(true);
+    expect(access.canEdit('realName')).toBe(false);
+    expect(access.canView('phone', 'member:tenant-member')).toBe(true);
+    expect(access.canEdit(['profile', 'note'])).toBe(false);
     app.unmount();
   });
 
   // 「已完成分片」由成功、失败分片数相加得到；任一来源字段隐藏时后端不返回它，这一列也要隐藏，不能显示 NaN。
   it('hides a derived column when any of its source fields is hidden', async () => {
     await refreshFieldAccess();
-    let access: ReturnType<typeof useFieldAccess>;
-    const app = createApp(
-      defineComponent({
-        setup() {
-          access = useFieldAccess('job-center:execution');
-          return () => h('div');
-        },
-      }),
-    );
-    app.mount(document.createElement('div'));
+    const { access, app } = mountAccess('job-center:execution');
     await nextTick();
-    expect(access!.canView('completedShards')).toBe(false);
-    expect(access!.canView('totalShards')).toBe(true);
+    expect(access.canView('completedShards')).toBe(false);
+    expect(access.canView('totalShards')).toBe(true);
     app.unmount();
   });
 

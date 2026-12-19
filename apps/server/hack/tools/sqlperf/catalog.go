@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/lib/pq"
@@ -21,8 +22,9 @@ type column struct {
 }
 
 type uniqueIndex struct {
-	Name    string
-	Columns []string // 表达式索引是定义里出现的列
+	Name             string
+	Columns          []string // 键列及键表达式引用的列
+	PredicateColumns []string // 部分唯一索引的 WHERE 条件引用的列
 }
 
 type table struct {
@@ -33,7 +35,7 @@ type table struct {
 	Columns     []column
 	Uniques     []uniqueIndex
 	Trigram     map[string]bool
-	Indexed     map[string]bool     // 出现在任一索引里的列
+	Indexed     map[string]bool     // 出现在索引键里的列，不含 INCLUDE 附带的列
 	Enums       map[string][]string // 单列 CHECK 约束允许的取值（status IN ('a','b') 这类）
 }
 
@@ -106,9 +108,17 @@ func loadColumns(ctx context.Context, db *sql.DB, t *table) error {
 }
 
 func loadIndexes(ctx context.Context, db *sql.DB, t *table) error {
+	// indkey 末尾还有 INCLUDE 列，只有前 indnkeyatts 项参与唯一性判断。
+	// 表达式单独从 indexprs 取，避免把附带列或部分索引的过滤条件当成键。
 	rows, err := db.QueryContext(ctx, `
 		SELECT ic.relname, ix.indisunique, pg_get_indexdef(ix.indexrelid),
-		       ARRAY(SELECT a.attname FROM unnest(ix.indkey) k JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k WHERE k > 0)
+		       ARRAY(SELECT a.attname
+		               FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, pos)
+		               JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum
+		              WHERE k.pos <= ix.indnkeyatts AND k.attnum > 0
+		              ORDER BY k.pos),
+		       COALESCE(pg_get_expr(ix.indexprs, ix.indrelid), ''),
+		       COALESCE(pg_get_expr(ix.indpred, ix.indrelid), '')
 		  FROM pg_index ix JOIN pg_class ic ON ic.oid = ix.indexrelid
 		 WHERE ix.indrelid = ($1 || '.' || $2)::regclass`, t.Schema, t.Name)
 	if err != nil {
@@ -116,14 +126,18 @@ func loadIndexes(ctx context.Context, db *sql.DB, t *table) error {
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var name, def string
+		var name, def, expressions, predicate string
 		var unique bool
 		var cols pq.StringArray
-		if err = rows.Scan(&name, &unique, &def, &cols); err != nil {
+		if err = rows.Scan(&name, &unique, &def, &cols, &expressions, &predicate); err != nil {
 			return err
 		}
-		if len(cols) == 0 {
-			cols = expressionColumns(t, def)
+		if expressions != "" {
+			for _, col := range expressionColumns(t, expressions) {
+				if !slices.Contains(cols, col) {
+					cols = append(cols, col)
+				}
+			}
 		}
 		for _, c := range cols {
 			t.Indexed[c] = true
@@ -138,10 +152,9 @@ func loadIndexes(ctx context.Context, db *sql.DB, t *table) error {
 		if !unique {
 			continue
 		}
-		if len(cols) == 0 || strings.Contains(def, "(lower(") || strings.Contains(def, "((") {
-			cols = expressionColumns(t, def)
-		}
-		t.Uniques = append(t.Uniques, uniqueIndex{Name: name, Columns: cols})
+		t.Uniques = append(t.Uniques, uniqueIndex{
+			Name: name, Columns: cols, PredicateColumns: expressionColumns(t, predicate),
+		})
 	}
 	return rows.Err()
 }
@@ -173,16 +186,16 @@ func loadEnums(ctx context.Context, db *sql.DB, t *table) error {
 	return rows.Err()
 }
 
-// expressionColumns 找表达式索引定义里出现的列。
-func expressionColumns(t *table, def string) []string {
-	using := def
-	if i := strings.Index(def, " USING "); i >= 0 {
-		using = def[i:]
+// expressionColumns 找索引键表达式或过滤条件引用的列。
+func expressionColumns(t *table, expressions string) []string {
+	if expressions == "" {
+		return nil
 	}
+	expressions = "(" + expressions + ")"
 	var cols []string
 	for _, c := range t.Columns {
 		for _, quote := range []string{"(" + c.Name + ")", "(" + c.Name + ",", " " + c.Name + ")", " " + c.Name + ",", "(" + c.Name + " ", " " + c.Name + " "} {
-			if strings.Contains(using, quote) {
+			if strings.Contains(expressions, quote) {
 				cols = append(cols, c.Name)
 				break
 			}

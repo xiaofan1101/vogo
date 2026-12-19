@@ -34,6 +34,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
+import { createManualOrderColumn } from '#/utils/manual-order-column';
 
 import DictDataEdit from './data-edit.vue';
 import { dictItemActions } from './dict-permissions';
@@ -92,12 +93,7 @@ const columns = computed(() => [
   { dataIndex: 'listClass', title: $t('system.texts.displayStyle'), width: 110 },
   { dataIndex: 'isDefault', title: $t('system.texts.defaultStatus'), width: 120 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('system.texts.sortOrder'),
-    width: LIST_WIDTH.sort,
-  },
+  createManualOrderColumn(),
   ...createAuditColumns(),
   createActionColumn(2),
 ]);
@@ -119,28 +115,28 @@ const {
 });
 
 async function loadData() {
-  const isCurrent = beginRequest();
-  listExport.value = undefined;
   if (!props.dictType) return;
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       dictType: props.dictType,
       label: applied.value.searchForm.label || undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.searchForm.status,
     };
     const data = await getDictDataListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('dict_data', listParams, data, ['dictType']);
 
     dataSource.value = data.items;
     pagination.total = data.total;
     listFlags.value = { builtin: data.builtin, inherited: data.inherited };
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -151,8 +147,8 @@ function handleTableChange(pag: any) {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -163,6 +159,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   searchForm.label = '';
   searchForm.status = undefined;
@@ -211,7 +208,10 @@ function handleSuccess() {
 }
 
 // 抽屉在字典之间复用，打开时清掉上一个字典的勾选和筛选。
-watch(open, (val) => {
+watch([open, () => props.dictType], ([val]) => {
+  sorting.reset(true);
+  listExport.value = undefined;
+  loading.value = false;
   if (val) {
     clearBatchSelection();
     resetListFilters(extraFilters);
@@ -298,6 +298,8 @@ onMounted(() => {
     </ListPageToolbar>
 
     <a-table
+      :sorting="sorting"
+      sort-resource="dictData"
       class="dict-data-table"
       :columns="columns"
       :data-source="dataSource"

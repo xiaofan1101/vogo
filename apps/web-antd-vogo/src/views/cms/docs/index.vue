@@ -4,7 +4,7 @@ import type { CmsDocumentApi } from '#/api/cms/document';
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
-import { renderSafeMarkdown } from '@vben/utils';
+import { SafeMarkdownBody } from '@vben/common-ui';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -25,12 +25,14 @@ import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import ManualOrderInput from '#/components/manual-order-input.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
+import { useListSorting } from '#/composables/use-list-sorting';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -38,6 +40,7 @@ import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+import { createManualOrderColumn } from '#/utils/manual-order-column';
 
 import { publicationActions } from '../publication-actions';
 
@@ -67,7 +70,7 @@ const categoryForm = reactive({
   pid: '0',
   remark: '',
   slug: '',
-  sort: 0,
+  sort: undefined as number | undefined,
   status: 1,
 });
 const documentForm = reactive({
@@ -78,12 +81,11 @@ const documentForm = reactive({
   seoKeywords: '',
   seoTitle: '',
   slug: '',
-  sort: 0,
+  sort: undefined as number | undefined,
   status: 0,
   summary: '',
   title: '',
 });
-const previewHtml = computed(() => renderSafeMarkdown(documentForm.content));
 const { hasAccessByCodes } = useAccess();
 // 发布、下线和修改已发布的文档都要求“发布文档”权限：没有权限时状态不可改，已发布的文档不能编辑。
 const canPublish = computed(() => hasAccessByCodes(['cms:doc:publish']));
@@ -97,12 +99,7 @@ const categoryColumns = computed(() => [
   },
   { dataIndex: 'slug', ellipsis: true, title: $t('operations.docs.slug'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('operations.common.sort'),
-    width: LIST_WIDTH.sort,
-  },
+  createManualOrderColumn(),
   ...createAuditColumns(),
   createActionColumn(2),
 ]);
@@ -123,12 +120,7 @@ const documentColumns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('operations.common.sort'),
-    width: LIST_WIDTH.sort,
-  },
+  createManualOrderColumn(),
   ...createAuditColumns(),
   createActionColumn(3),
 ]);
@@ -162,9 +154,10 @@ const batchActions = computed(() =>
   ),
 );
 
+const sorting = useListSorting(loadData);
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...applied.value,
@@ -172,10 +165,10 @@ async function loadData() {
       pageSize: pagination.pageSize,
     };
     const [categoryData, documentData] = await Promise.all([
-      getCmsDocumentCategoryListApi({ page: 1, pageSize: 100, status: -1 }),
+      getCmsDocumentCategoryListApi({ ...sorting.params, page: 1, pageSize: 100, status: -1 }),
       getCmsDocumentListApi(listParams),
     ]);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('document', listParams, documentData);
 
     categories.value = categoryData.items;
@@ -185,7 +178,7 @@ async function loadData() {
       getCmsDocumentListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -194,7 +187,15 @@ function editCategory(record?: CmsDocumentApi.CategoryItem) {
     categoryForm,
     record
       ? { ...record }
-      : { id: undefined, name: '', pid: '0', remark: '', slug: '', sort: 0, status: 1 },
+      : {
+          id: undefined,
+          name: '',
+          pid: '0',
+          remark: '',
+          slug: '',
+          sort: undefined as number | undefined,
+          status: 1,
+        },
   );
   categoryOpen.value = true;
 }
@@ -245,7 +246,7 @@ function editDocument(record?: CmsDocumentApi.DocumentItem) {
           seoKeywords: '',
           seoTitle: '',
           slug: '',
-          sort: 0,
+          sort: undefined as number | undefined,
           status: 0,
           summary: '',
           title: '',
@@ -292,7 +293,6 @@ function statusLabel(status: number) {
 
 const {
   applied,
-  beginRequest,
   refresh,
   search: handleDocumentSearch,
 } = useListQuery({
@@ -312,6 +312,8 @@ function handleDocumentReset() {
 onMounted(loadData);
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearCategoryBatchSelection();
   clearDocumentBatchSelection();
   pagination.current = 1;
@@ -355,6 +357,8 @@ useFieldAccess('cms:doc');
             />
           </div>
           <a-table
+            :sorting="sorting"
+            sort-resource="docCategory"
             :scroll="{ x: 'max-content' }"
             :columns="categoryColumns"
             :data-source="categories"
@@ -560,9 +564,7 @@ useFieldAccess('cms:doc');
             <a-form-item :label="$t('operations.docs.slug')">
               <a-input v-model:value="categoryForm.slug" />
             </a-form-item>
-            <a-form-item :label="$t('operations.common.sort')">
-              <a-input-number v-model:value="categoryForm.sort" />
-            </a-form-item>
+            <ManualOrderInput v-model:value="categoryForm.sort" />
             <a-form-item :label="$t('operations.common.status')">
               <DictSelect
                 v-model:value="categoryForm.status"
@@ -620,6 +622,7 @@ useFieldAccess('cms:doc');
               </a-form-item>
             </a-col>
           </a-row>
+          <ManualOrderInput v-model:value="documentForm.sort" />
           <a-form-item :label="$t('operations.docs.slug')">
             <a-input v-model:value="documentForm.slug" />
           </a-form-item>
@@ -634,10 +637,9 @@ useFieldAccess('cms:doc');
             </a-col>
             <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('operations.common.preview')">
-                <article
-                  class="prose h-[480px] max-w-none overflow-auto rounded border p-4"
-                  v-html="previewHtml"
-                ></article>
+                <article class="prose h-[480px] max-w-none overflow-auto rounded border p-4">
+                  <SafeMarkdownBody :content="documentForm.content" />
+                </article>
               </a-form-item>
             </a-col>
           </a-row>

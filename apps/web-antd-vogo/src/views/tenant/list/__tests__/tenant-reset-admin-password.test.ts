@@ -23,7 +23,6 @@ const tenant = {
   name: 'Acme',
   packageId: 'pkg_1',
   packageName: 'Basic',
-  sort: 0,
   status: 1,
 } as TenantApi.Item;
 

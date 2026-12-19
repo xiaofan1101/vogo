@@ -30,7 +30,9 @@ type DiagnosticItem struct {
 }
 
 type DiagnosticListReq struct {
-	g.Meta `path:"/diagnostics" method:"get" tags:"Agent 管理" summary:"Agent 性能诊断数据"`
+	g.Meta        `path:"/diagnostics" method:"get" tags:"Agent 管理" summary:"Agent 性能诊断数据"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
 	PageReq
 	EnvironmentId int64  `json:"environmentId,string"`
 	NodeId        int64  `json:"nodeId,string"`

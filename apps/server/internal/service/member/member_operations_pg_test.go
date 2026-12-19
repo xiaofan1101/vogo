@@ -6,10 +6,13 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -221,6 +224,54 @@ func noticeRecipientsTx(ctx context.Context, tx gdb.TX, noticeID int64) (map[int
 func publishNoticeToTx(ctx context.Context, id int64, title string, members ...int64) (int64, error) {
 	return Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: id, Title: title, Content: "通知正文", TargetType: "members",
 		TargetIds: members, Status: memberNoticePublished})
+}
+
+func TestMemberNoticeKeywordPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		plain, system := snowflake.GenID(), snowflake.GenID()
+		for _, notice := range []do.TenantMemberNotice{
+			{Id: plain, TenantId: consts.DefaultTenantId, Title: "普通通知", CreatedBy: f.Actor},
+			{Id: system, TenantId: consts.DefaultTenantId, Title: "inbox.login_alert_title", SourceKind: memberNoticeSourceSystem,
+				TextParams: gjson.New(map[string]any{
+					"reason":        map[string]string{"key": "inbox.login_alert_new_device"},
+					"onlyParamName": []any{13579, `路径%_\文件"名`},
+				}), CreatedBy: f.Actor},
+		} {
+			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Data(notice).Insert(); err != nil {
+				return err
+			}
+		}
+		english := bizctx.WithValues(ctx, bizctx.Values{Language: "en-US"})
+		hidden := fieldpolicy.With(ctx, fieldpolicy.Policy{"member:notice.title": "hidden"}, "member:notice")
+		for _, tc := range []struct {
+			ctx     context.Context
+			id      int64
+			keyword string
+			want    int
+		}{
+			{ctx, plain, "普通通知", 1},
+			{ctx, system, "账号在", 1},
+			{ctx, system, "新设备", 1},
+			{english, system, "new device", 1},
+			{english, system, "新设备", 0},
+			{ctx, system, "13579", 1},
+			{ctx, system, `%_\文件"名`, 1},
+			{ctx, system, "onlyParamName", 0},
+			{hidden, plain, "普通通知", 0},
+			{hidden, system, "13579", 0},
+		} {
+			query := dao.TenantMemberNotice.Ctx(tc.ctx).TX(tx).As("n").
+				Where("n.tenant_id", consts.DefaultTenantId).Where("n.id", tc.id)
+			got, err := applyMemberNoticeKeyword(tc.ctx, query, tc.keyword).Count()
+			if err != nil {
+				return err
+			}
+			if got != tc.want {
+				t.Errorf("keyword %q matched %d notices, want %d", tc.keyword, got, tc.want)
+			}
+		}
+		return nil
+	})
 }
 
 // 已发布的会员通知改接收人再发布时，收件记录按差异同步：留下的会员保留原来那条记录和已读状态、已读时间；

@@ -53,7 +53,7 @@ func TestBuiltinDictionariesKeepTheirValuesPostgres(t *testing.T) {
 				return fmt.Errorf("%s on a built-in dictionary must be rejected, got %v", name, err)
 			}
 		}
-		if err := DictData().Edit(ctx, &model.DictDataEditInput{Id: item.Id, DictType: "sys_user_gender", Label: "男士", Value: item.Value, Status: 1, Sort: 5}); err != nil {
+		if err := DictData().Edit(ctx, &model.DictDataEditInput{Id: item.Id, DictType: "sys_user_gender", Label: "男士", Value: item.Value, Status: 1, Sort: new(5)}); err != nil {
 			return fmt.Errorf("labels of built-in items stay editable: %v", err)
 		}
 		list, err := DictType().List(ctx, &model.DictTypeListInput{Page: 1, PageSize: 50, Type: "sys_user_gender"})

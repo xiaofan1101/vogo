@@ -2,14 +2,19 @@ package agentmanager
 
 import (
 	"context"
-	"vogo/internal/library/pgmodel"
 
 	adminapi "vogo/api/admin/agentmanager"
+	"vogo/internal/library/listfilter"
+	"vogo/internal/library/pgmodel"
 	agentmodel "vogo/internal/model/agentmanager"
 	agentmanagerService "vogo/internal/service/agentmanager"
 )
 
 func (c *cAgentManager) DiagnosticList(ctx context.Context, req *adminapi.DiagnosticListReq) (*adminapi.DiagnosticListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "taskDiagnostic", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	data, err := agentmanagerService.AgentManager().DiagnosticList(ctx, agentmodel.DiagnosticListInput{
 		PageInput:            agentmodel.PageInput{Page: req.Page, PageSize: req.PageSize},

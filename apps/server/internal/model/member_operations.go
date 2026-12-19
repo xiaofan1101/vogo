@@ -34,7 +34,7 @@ type MemberGroupSaveInput struct {
 	Name    string
 	Code    string
 	Status  int
-	Sort    int
+	Sort    *int
 	Remark  string
 	MenuIds []int64
 }
@@ -62,7 +62,6 @@ type MemberMenuSaveInput struct {
 	MenuType string
 	External bool
 	Status   int
-	Sort     int
 	Remark   string
 }
 
@@ -151,7 +150,6 @@ type MemberNoticeSaveInput struct {
 	TargetType string
 	TargetIds  []int64
 	Status     int
-	Sort       int
 	Remark     string
 }
 
@@ -164,7 +162,6 @@ type MemberNoticeItem struct {
 	TargetIds      []int64
 	Status         int
 	PublishedAt    string
-	Sort           int
 	Remark         string
 	RecipientCount int
 	ReadCount      int
@@ -191,8 +188,9 @@ type MemberNoticeRecipientItem struct {
 }
 
 type MemberNoticeRecipientOutput struct {
-	Items []MemberNoticeRecipientItem
-	Total int
+	TotalCapped bool
+	Items       []MemberNoticeRecipientItem
+	Total       int
 }
 
 type MemberPortalAuthenticatedInput struct {

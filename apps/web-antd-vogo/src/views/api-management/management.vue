@@ -312,7 +312,7 @@ async function copy(value: string) {
     message.warning(t('copyManually'));
   }
 }
-const { applied, refresh, apply } = useListQuery({
+const { applied, refresh, apply, sorting } = useListQuery({
   clearSelection,
   filters: () => ({ keyword: keyword.value, statusFilter: statusFilter.value }),
   load,
@@ -326,6 +326,7 @@ function search() {
 function reset() {
   keyword.value = '';
   statusFilter.value = undefined;
+  sorting.reset();
   search();
 }
 onDeactivated(() => {
@@ -387,20 +388,24 @@ onMounted(load);
       :message="t(mode === 'apis' ? 'defaultDeny' : 'tokenRule')"
     />
     <a-table
+      :sorting="mode === 'apis' ? sorting : undefined"
+      :local-sort="mode === 'apis' ? ['code', 'path'] : []"
       :row-selection="canManage ? rowSelection : undefined"
       :loading="loading"
       :columns="columns"
       :data-source="rows"
       :row-key="(row: any) => row.code ?? row.id"
       :scroll="{ x: 1000 }"
-      :pagination="mode === 'tokens' ? pagination : { pageSize: 20, hideOnSinglePage: true }"
+      :pagination="
+        mode === 'tokens'
+          ? pagination
+          : { current: pagination.current, pageSize: pagination.pageSize, hideOnSinglePage: true }
+      "
       @change="
         (page: any) => {
-          if (mode === 'tokens') {
-            pagination.current = page.current;
-            pagination.pageSize = page.pageSize;
-            load();
-          }
+          pagination.current = page.current;
+          pagination.pageSize = page.pageSize;
+          if (mode === 'tokens') load();
         }
       "
     >

@@ -11,9 +11,11 @@ type TenantMemberSetGroupReq struct {
 type TenantMemberSetGroupRes struct{}
 
 type TenantMemberGroupListReq struct {
-	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
+	Filters       string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	CreatedFrom   string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo     string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 
 	g.Meta   `path:"/group/list" method:"get" tags:"会员分组" summary:"获取会员分组"`
 	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
@@ -44,7 +46,7 @@ type TenantMemberGroupSaveReq struct {
 	Name    string  `json:"name" v:"required|max-length:100#member.group_name_required|member.group_name_too_long"`
 	Code    string  `json:"code" v:"required|max-length:64#member.group_code_required|member.group_code_too_long"`
 	Status  int     `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
-	Sort    int     `json:"sort"`
+	Sort    *int    `json:"sort"`
 	Remark  string  `json:"remark" v:"max-length:500#common.remark_too_long"`
 	MenuIds []int64 `json:"menuIds" v:"max-length:1000#member.menus_too_many"`
 }
@@ -100,7 +102,6 @@ type TenantMemberMenuSaveReq struct {
 	MenuType string `json:"menuType" d:"menu" v:"in:menu,link#member.menu_type_invalid"`
 	External bool   `json:"external"`
 	Status   int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
-	Sort     int    `json:"sort"`
 	Remark   string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
@@ -134,11 +135,13 @@ type TenantMemberBalanceAdjustReq struct {
 type TenantMemberBalanceAdjustRes struct{}
 
 type TenantMemberBalanceLogListReq struct {
-	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	Username    string `json:"username" v:"max-length:200#member.filter_too_long"`
-	BizNo       string `json:"bizNo" v:"max-length:200#member.filter_too_long"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
+	Filters       string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Username      string `json:"username" v:"max-length:200#member.filter_too_long"`
+	BizNo         string `json:"bizNo" v:"max-length:200#member.filter_too_long"`
+	CreatedFrom   string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo     string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 
 	g.Meta     `path:"/balance-log/list" method:"get" tags:"会员资金" summary:"获取会员资金流水"`
 	Page       int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
@@ -169,16 +172,18 @@ type TenantMemberBalanceLogItem struct {
 }
 
 type TenantMemberCheckinListReq struct {
-	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40#member.checkin_from_invalid" dc:"签到时间下界（含），带时区的 RFC3339 时间戳"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40#member.checkin_to_invalid" dc:"签到时间上界（不含），带时区的 RFC3339 时间戳"`
-	g.Meta      `path:"/checkin/list" method:"get" tags:"会员签到" summary:"获取会员签到记录"`
-	Page        int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize    int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	MemberId    int64  `json:"memberId"`
-	BeginDate   string `json:"beginDate" v:"max-length:40#member.checkin_begin_date_invalid"`
-	EndDate     string `json:"endDate" v:"max-length:40#member.checkin_end_date_invalid"`
-	ExactTotal  bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
+	Filters       string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	CreatedFrom   string `json:"createdFrom" v:"max-length:40#member.checkin_from_invalid" dc:"签到时间下界（含），带时区的 RFC3339 时间戳"`
+	CreatedTo     string `json:"createdTo" v:"max-length:40#member.checkin_to_invalid" dc:"签到时间上界（不含），带时区的 RFC3339 时间戳"`
+	g.Meta        `path:"/checkin/list" method:"get" tags:"会员签到" summary:"获取会员签到记录"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	MemberId      int64  `json:"memberId"`
+	BeginDate     string `json:"beginDate" v:"max-length:40#member.checkin_begin_date_invalid"`
+	EndDate       string `json:"endDate" v:"max-length:40#member.checkin_end_date_invalid"`
+	ExactTotal    bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 type TenantMemberCheckinListRes struct {
@@ -197,9 +202,11 @@ type TenantMemberCheckinItem struct {
 }
 
 type TenantMemberNoticeListReq struct {
-	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
+	Filters       string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	CreatedFrom   string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo     string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 
 	g.Meta     `path:"/notice/list" method:"get" tags:"会员通知" summary:"获取会员通知"`
 	Page       int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
@@ -223,7 +230,6 @@ type TenantMemberNoticeItem struct {
 	TargetIds      []string `json:"targetIds"`
 	Status         int      `json:"status"`
 	PublishedAt    string   `json:"publishedAt"`
-	Sort           int      `json:"sort"`
 	Remark         string   `json:"remark"`
 	RecipientCount int      `json:"recipientCount"`
 	ReadCount      int      `json:"readCount"`
@@ -237,7 +243,6 @@ type TenantMemberNoticeSaveReq struct {
 	TargetType string  `json:"targetType" v:"required|in:all,groups,members#member.notice_target_type_required|member.notice_target_type_invalid"`
 	TargetIds  []int64 `json:"targetIds" v:"max-length:1000#member.notice_targets_too_many"`
 	Status     int     `json:"status" d:"2" v:"in:1,2#common.status_invalid"`
-	Sort       int     `json:"sort"`
 	Remark     string  `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
@@ -261,16 +266,18 @@ type TenantMemberNoticeStatusReq struct {
 type TenantMemberNoticeStatusRes struct{}
 
 type TenantMemberNoticeRecipientListReq struct {
-	g.Meta   `path:"/notice/recipients" method:"get" tags:"会员通知" summary:"获取会员通知收件记录"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	NoticeId int64  `json:"noticeId" v:"required#member.notice_id_required"`
-	IsRead   string `json:"isRead" v:"max-length:8#member.read_filter_invalid"`
+	g.Meta     `path:"/notice/recipients" method:"get" tags:"会员通知" summary:"获取会员通知收件记录"`
+	ExactTotal bool   `json:"exactTotal"`
+	Page       int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize   int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	NoticeId   int64  `json:"noticeId" v:"required#member.notice_id_required"`
+	IsRead     string `json:"isRead" v:"max-length:8#member.read_filter_invalid"`
 }
 
 type TenantMemberNoticeRecipientListRes struct {
-	Items []TenantMemberNoticeRecipientItem `json:"items"`
-	Total int                               `json:"total"`
+	TotalCapped bool                              `json:"totalCapped"`
+	Items       []TenantMemberNoticeRecipientItem `json:"items"`
+	Total       int                               `json:"total"`
 }
 
 type TenantMemberNoticeRecipientItem struct {
@@ -280,3 +287,11 @@ type TenantMemberNoticeRecipientItem struct {
 	ReadAt    string `json:"readAt"`
 	CreatedAt string `json:"createdAt"`
 }
+
+type TenantMemberMenuSortReq struct {
+	g.Meta      `path:"/menu/sort" method:"post" tags:"会员菜单" summary:"调整同级会员菜单顺序"`
+	Pid         int64   `json:"pid" v:"min:0#menu.parent_invalid"`
+	Ids         []int64 `json:"ids" v:"required|max-length:1000#menu.sort_ids_required|menu.sort_too_many"`
+	OriginalIds []int64 `json:"originalIds" v:"required|max-length:1000#menu.sort_ids_required|menu.sort_too_many"`
+}
+type TenantMemberMenuSortRes struct{}

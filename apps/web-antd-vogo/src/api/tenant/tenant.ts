@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 
 import { requestClient } from '#/api/request';
 import { stepUpPost } from '#/api/step-up';
@@ -14,7 +15,6 @@ export namespace TenantApi {
     domain: string;
     expireAt: string;
     status: number;
-    sort: number;
     /** 平台给这个租户单独设了维护（只能查看、不能修改；归档、删除只认这种维护） */
     maintenance: boolean;
     /** 进入维护的时间 */
@@ -50,7 +50,6 @@ export namespace TenantApi {
     expireAt: string;
     graceDays: number;
     status: number;
-    sort: number;
     remark: string;
     createdAt: string;
     quotas: QuotaInfo[];
@@ -64,7 +63,7 @@ export namespace TenantApi {
     percent: number;
     warnLevel: string;
   }
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     page?: number;
     pageSize?: number;
     name?: string;
@@ -85,7 +84,6 @@ export namespace TenantApi {
     expireAt: string;
     graceDays?: number;
     status?: number;
-    sort?: number;
     remark?: string;
     /** 新增时一起设置的配额覆盖值（只在新增时使用，编辑时走配额接口） */
     quotas?: QuotaParam[];

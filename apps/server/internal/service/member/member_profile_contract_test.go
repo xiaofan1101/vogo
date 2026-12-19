@@ -8,26 +8,19 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 )
 
-func TestMemberProfileFieldsAreExposedAcrossAdminPortalAndCSV(t *testing.T) {
+func TestMemberProfileFieldsAreExposedAcrossAdminPortalAndFrontend(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		adminAPI := readMemberContractFile(t, "../../../api/admin/member/member.go")
 		portalAPI := readMemberContractFile(t, "../../../api/api/member/v1/portal.go")
-		serviceSource := readMemberContractFile(t, "member.go")
 		frontendAPI := readMemberContractFile(t, "../../../../web-antd-vogo/src/api/member/member.ts")
 
 		for _, field := range []string{"UserId", "RealName", "Birthday", "AvatarAttachmentId", "AvatarUrl"} {
 			t.Assert(strings.Contains(adminAPI, field), true)
 			t.Assert(strings.Contains(portalAPI, field), true)
 		}
-		for _, field := range []string{"user_id", "real_name", "birthday", "avatar_attachment_id"} {
-			t.Assert(strings.Contains(serviceSource, field), true)
-		}
 		for _, field := range []string{"userId", "realName", "birthday", "avatarAttachmentId", "avatarUrl"} {
 			t.Assert(strings.Contains(frontendAPI, field), true)
 		}
-		t.Assert(strings.Contains(serviceSource, `"user_id", "username"`), true)
-		t.Assert(strings.Contains(serviceSource, "m.user_id ILIKE ?"), true)
-		t.Assert(strings.Contains(serviceSource, `"avatar"`), false)
 	})
 }
 

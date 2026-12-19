@@ -20,6 +20,7 @@ import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import ManualOrderInput from '#/components/manual-order-input.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
@@ -33,6 +34,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
+import { createManualOrderColumn } from '#/utils/manual-order-column';
 
 defineOptions({ name: 'TenantMemberGroup' });
 const { listExport, setListExport } = useListExport();
@@ -62,7 +64,7 @@ const form = reactive({
   menuIds: [] as string[],
   name: '',
   remark: '',
-  sort: 0,
+  sort: undefined as number | undefined,
   status: 1,
 });
 const columns = computed(() => [
@@ -76,12 +78,7 @@ const columns = computed(() => [
   { dataIndex: 'code', ellipsis: true, title: $t('operations.common.code'), width: 160 },
   { dataIndex: 'menuIds', title: $t('operations.member.menuPermissions'), width: 260 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('operations.common.sort'),
-    width: LIST_WIDTH.sort,
-  },
+  createManualOrderColumn(),
   ...createAuditColumns(),
   createActionColumn(2),
 ]);
@@ -99,18 +96,21 @@ const {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
 }
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       ...applied.value.search,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
@@ -119,13 +119,13 @@ async function loadData() {
       getMemberMenuListApi(),
     ]);
 
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('member_group', listParams, groupData);
     rows.value = groupData.items;
     pagination.total = groupData.total;
     menus.value = menuData.items;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -140,7 +140,15 @@ function edit(record?: MemberApi.GroupItem) {
     form,
     record
       ? { ...record, menuIds: [...record.menuIds] }
-      : { code: '', id: undefined, menuIds: [], name: '', remark: '', sort: 0, status: 1 },
+      : {
+          code: '',
+          id: undefined,
+          menuIds: [],
+          name: '',
+          remark: '',
+          sort: undefined as number | undefined,
+          status: 1,
+        },
   );
   open.value = true;
 }
@@ -177,8 +185,8 @@ function remove(record: MemberApi.GroupItem) {
 onMounted(loadData);
 const initialListSearch = { ...search };
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleListSearch,
 } = useListQuery({
@@ -188,6 +196,7 @@ const {
   clearSelection: clearBatchSelection,
 });
 function handleListReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   Object.assign(search, initialListSearch);
   handleListSearch();
@@ -263,6 +272,8 @@ useFieldAccess('member:group');
     ></template>
     <div v-access:code="'member:group:list'">
       <a-table
+        :sorting="sorting"
+        sort-resource="memberGroup"
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
@@ -338,9 +349,7 @@ useFieldAccess('member:group');
                 </a-select-option>
               </a-select>
             </a-form-item>
-            <a-form-item :label="$t('operations.common.sort')" data-field="sort">
-              <a-input-number v-model:value="form.sort" :min="0" />
-            </a-form-item>
+
             <a-form-item :label="$t('operations.common.status')" data-field="status">
               <DictSelect
                 v-model:value="form.status"
@@ -355,6 +364,7 @@ useFieldAccess('member:group');
             >
               <a-textarea v-model:value="form.remark" :rows="3" />
             </a-form-item>
+            <ManualOrderInput v-model:value="form.sort" />
           </FormSection>
         </a-form>
       </FormDrawer>

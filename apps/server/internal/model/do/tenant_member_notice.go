@@ -23,7 +23,6 @@ type TenantMemberNotice struct {
 	TargetIds     *gjson.Json //
 	Status        any         //
 	PublishedAt   *gtime.Time //
-	Sort          any         //
 	Remark        any         //
 	CreatedBy     any         //
 	UpdatedBy     any         //

@@ -7,11 +7,12 @@ import (
 	"net/http"
 	"strconv"
 	"time"
-	"vogo/internal/library/pgmodel"
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/common"
+	"vogo/internal/library/listfilter"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/utility/viewtime"
@@ -39,6 +40,10 @@ func (c *cAttachment) Usage(ctx context.Context, req *v1.AttachmentUsageReq) (re
 
 // List 获取附件列表
 func (c *cAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (res *v1.AttachmentListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "attachment", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := systemattachment.Attachment().List(ctx, &model.AttachmentListInput{
 		Page:     req.Page,

@@ -72,25 +72,29 @@ const {
 });
 async function load() {
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const data = await getMessageTemplatesApi({
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       ...applied.value,
     });
+    if (!sortRequest.accept()) return;
     items.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
-const { applied, refresh, search } = useListQuery({
+const { sorting, applied, refresh, search } = useListQuery({
   clearSelection: clearBatchSelection,
   filters: () => filters,
   load,
   pagination,
 });
 function reset() {
+  sorting.reset();
   filters.keyword = '';
   filters.status = undefined;
   search();
@@ -175,6 +179,8 @@ onMounted(load);
       </ListCreateButton>
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="templates"
       :row-selection="canManage ? batchSelection : undefined"
       size="middle"
       row-key="id"

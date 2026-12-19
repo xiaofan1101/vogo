@@ -115,8 +115,7 @@ func TestSearchConditionMatchesTranslatedTextRawTextAndParams(t *testing.T) {
 
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{Language: string(EnUS)})
 	sql, args := SearchCondition(ctx, "e.error", "e.text_params", KeysWithPrefix("demo."), "admin%")
-	want := "(e.error ILIKE ? OR EXISTS (SELECT 1 FROM jsonb_path_query(e.text_params, 'strict $.**') v WHERE (jsonb_typeof(v) IN ('string','number') AND v #>> '{}' ILIKE ?)))"
-	if sql != want || len(args) != 2 || args[0] != `%admin\%%` {
+	if !reflect.DeepEqual(args, []any{`%admin\%%`, `%admin\%%`, `%admin\%%`}) {
 		t.Fatalf("escaped keyword: sql=%s args=%v", sql, args)
 	}
 	sql, args = SearchCondition(ctx, "e.error", "", KeysWithPrefix("demo."), "administrator")

@@ -441,7 +441,7 @@ func workspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string, namesp
 		Remark    string `json:"remark"`
 	}
 	if err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Status: 1}).
-		Fields("key,value,value_type,is_secret,remark").Order("sort ASC,key ASC").Scan(&rows); err != nil {
+		Fields("key,value,value_type,is_secret,remark").Order("key ASC,id ASC").Scan(&rows); err != nil {
 		return nil, err
 	}
 	snapshot := make(configCenterSnapshot, len(rows))
@@ -517,7 +517,7 @@ func activateReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, release 
 func replaceWorkspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID, userID int64, snapshot configCenterSnapshot) error {
 	var existing []entity.ConfigItem
 	if err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).
-		Fields("id,key,value,value_type,is_secret,status,sort,remark").Scan(&existing); err != nil && !isConfigCenterNoRows(err) {
+		Fields("id,key,value,value_type,is_secret,status,remark").Scan(&existing); err != nil && !isConfigCenterNoRows(err) {
 		return err
 	}
 	byKey := make(map[string]entity.ConfigItem, len(existing))
@@ -537,25 +537,25 @@ func replaceWorkspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string,
 		}
 		byKey[item.Key] = item
 	}
-	for index, key := range sortedSnapshotKeys(snapshot) {
-		want, sort := snapshot[key], index+1
+	for _, key := range sortedSnapshotKeys(snapshot) {
+		want := snapshot[key]
 		current, exists := byKey[key]
 		if !exists {
 			if _, err := tx.Model(dao.ConfigItem.Table()).Data(do.ConfigItem{
 				Id: snowflake.GenID(), TenantId: tenantID, NamespaceId: namespaceID,
 				Key: key, Value: want.Value, ValueType: want.ValueType, IsSecret: want.Secret,
-				Status: 1, Sort: sort, Remark: want.Remark, CreatedBy: userID, UpdatedBy: userID,
+				Status: 1, Remark: want.Remark, CreatedBy: userID, UpdatedBy: userID,
 			}).Insert(); err != nil {
 				return err
 			}
 			continue
 		}
 		if current.Value == want.Value && current.ValueType == want.ValueType && current.IsSecret == want.Secret &&
-			current.Status == 1 && current.Sort == sort && current.Remark == want.Remark {
+			current.Status == 1 && current.Remark == want.Remark {
 			continue
 		}
 		if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, Id: current.Id}).Data(do.ConfigItem{
-			Value: want.Value, ValueType: want.ValueType, IsSecret: want.Secret, Status: 1, Sort: sort, Remark: want.Remark, UpdatedBy: userID,
+			Value: want.Value, ValueType: want.ValueType, IsSecret: want.Secret, Status: 1, Remark: want.Remark, UpdatedBy: userID,
 		}).Update(); err != nil {
 			return err
 		}

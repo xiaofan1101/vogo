@@ -1,6 +1,6 @@
 import type { VisualField } from '../modules/field-library';
 
-import { createApp, defineComponent, h, nextTick, ref } from 'vue';
+import { createApp, h, nextTick, ref } from 'vue';
 
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,10 +10,7 @@ import FieldConfigTable from '../modules/field-config-table.vue';
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/dev/gen', () => ({ getGenColumnListApi: vi.fn() }));
 vi.mock('@vben/icons', () => ({
-  IconifyIcon: defineComponent({
-    props: { icon: { default: '', type: String } },
-    setup: (props) => () => h('i', { 'data-icon': props.icon }),
-  }),
+  IconifyIcon: ({ icon }: { icon?: string }) => h('i', { 'data-icon': icon }),
 }));
 
 const selects = {

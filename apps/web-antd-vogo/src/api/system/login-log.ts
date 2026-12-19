@@ -1,3 +1,4 @@
+import type { ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -14,7 +15,7 @@ export namespace LoginLogApi {
     msg: string;
     loginTime: string;
   }
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     page?: number;
     pageSize?: number;
     username?: string;

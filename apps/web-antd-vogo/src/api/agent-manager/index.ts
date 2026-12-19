@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -48,7 +49,7 @@ export namespace AgentManagerApi {
     name: string;
   }
 
-  export interface RuntimeEnvironmentListParams extends PageParams {
+  export interface RuntimeEnvironmentListParams extends ListOrder, PageParams {
     keyword?: string;
     status?: EnabledStatus;
   }
@@ -167,7 +168,7 @@ export namespace AgentManagerApi {
     status: 'disabled' | 'enabled' | 'revoked';
   }
 
-  export interface CertificateAuthorityListParams extends PageParams {
+  export interface CertificateAuthorityListParams extends ListOrder, PageParams {
     environmentId?: string;
     status?: CertificateAuthority['status'];
   }
@@ -209,7 +210,7 @@ export namespace AgentManagerApi {
     version: string;
   }
 
-  export interface NodeListParams extends PageParams {
+  export interface NodeListParams extends ListOrder, PageParams {
     agentType?: AgentType;
     environmentId?: string;
     keyword?: string;
@@ -263,7 +264,7 @@ export namespace AgentManagerApi {
     websocketRttMs: null | string;
   }
 
-  export interface DiagnosticListParams extends PageParams {
+  export interface DiagnosticListParams extends ListOrder, PageParams {
     agentType?: AgentType;
     collectedFrom?: string;
     collectedTo?: string;

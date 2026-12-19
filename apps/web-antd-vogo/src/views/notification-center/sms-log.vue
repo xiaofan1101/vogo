@@ -72,17 +72,18 @@ const columns = computed(() => [
   },
 ]);
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       ...applied.value.search,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getSmsLogListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('sms_log', listParams, data);
 
     rows.value = data.items;
@@ -91,14 +92,14 @@ async function loadData() {
       getSmsLogListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 onMounted(loadData);
 const initialListSearch = { ...search };
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleListSearch,
 } = useListQuery({
@@ -108,6 +109,7 @@ const {
   pagination,
 });
 function handleListReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   Object.assign(search, initialListSearch);
   handleListSearch();
@@ -166,6 +168,8 @@ function handleListReset() {
         </a-form>
       </template>
       <a-table
+        :sorting="sorting"
+        sort-resource="smsLog"
         :row-selection="exportSelection.rowSelection"
         size="middle"
         :scroll="{ x: 'max-content' }"

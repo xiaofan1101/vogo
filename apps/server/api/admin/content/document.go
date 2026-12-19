@@ -21,11 +21,13 @@ type CmsDocumentItem struct {
 }
 
 type CmsDocumentCategoryListReq struct {
-	g.Meta   `path:"/doc/category/list" method:"get" tags:"文档中心" summary:"获取文档分类列表"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"100" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	Keyword  string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
-	Status   int    `json:"status" d:"-1" v:"in:-1,1,2#common.status_invalid"`
+	g.Meta        `path:"/doc/category/list" method:"get" tags:"文档中心" summary:"获取文档分类列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"100" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Keyword       string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
+	Status        int    `json:"status" d:"-1" v:"in:-1,1,2#common.status_invalid"`
 }
 
 type CmsDocumentCategoryListRes struct {
@@ -40,7 +42,7 @@ type CmsDocumentCategorySaveReq struct {
 	Name   string `json:"name" v:"required|max-length:100#content.category_name_required|content.category_name_too_long"`
 	Slug   string `json:"slug" v:"max-length:120#content.category_slug_too_long"`
 	Status int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
-	Sort   int    `json:"sort"`
+	Sort   *int   `json:"sort"`
 	Remark string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
@@ -86,7 +88,7 @@ type CmsDocumentSaveReq struct {
 	Summary        string `json:"summary" v:"max-length:500#content.document_summary_too_long"`
 	Content        string `json:"content" v:"max-length:200000#content.document_content_too_long"`
 	Status         int    `json:"status" d:"0" v:"in:0,1,2#common.status_invalid"`
-	Sort           int    `json:"sort"`
+	Sort           *int   `json:"sort"`
 	SeoTitle       string `json:"seoTitle" v:"max-length:200#content.seo_title_too_long"`
 	SeoKeywords    string `json:"seoKeywords" v:"max-length:255#content.seo_keywords_too_long"`
 	SeoDescription string `json:"seoDescription" v:"max-length:500#content.seo_description_too_long"`

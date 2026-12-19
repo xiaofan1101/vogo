@@ -45,6 +45,7 @@ type MenuListRes []MenuListItem
 
 // MenuListItem 菜单管理项
 type MenuListItem struct {
+	CanReorder bool `json:"canReorder"`
 	AuditInfo
 	Id         int64  `json:"id,string"`
 	Pid        int64  `json:"pid,string"`
@@ -92,7 +93,6 @@ type MenuEditReq struct {
 	Link      string `json:"link" v:"max-length:512#menu.link_too_long"`
 	IframeSrc string `json:"iframeSrc" v:"max-length:512#menu.iframe_src_too_long"`
 	Status    int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
-	Sort      int    `json:"sort" d:"0"`
 	Remark    string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
@@ -122,9 +122,10 @@ type MenuStatusRes struct{}
 
 // MenuSortReq 同级菜单排序请求
 type MenuSortReq struct {
-	g.Meta `path:"/sort" method:"post" tags:"菜单管理" summary:"调整同级菜单顺序"`
-	Pid    int64   `json:"pid" v:"min:0#menu.parent_invalid"`
-	Ids    []int64 `json:"ids" v:"required|max-length:1000#menu.sort_ids_required|menu.sort_too_many"`
+	OriginalIds []int64 `json:"originalIds" v:"required|max-length:1000#menu.sort_ids_required|menu.sort_too_many"`
+	g.Meta      `path:"/sort" method:"post" tags:"菜单管理" summary:"调整同级菜单顺序"`
+	Pid         int64   `json:"pid" v:"min:0#menu.parent_invalid"`
+	Ids         []int64 `json:"ids" v:"required|max-length:1000#menu.sort_ids_required|menu.sort_too_many"`
 }
 
 // MenuSortRes 同级菜单排序响应

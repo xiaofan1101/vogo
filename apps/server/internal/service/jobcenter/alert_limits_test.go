@@ -211,13 +211,16 @@ func TestAlertDispatchReleasesClaimedEventsAfterTenantBudgetPostgres(t *testing.
 			}
 		}
 		config := currentAlertRuntimeConfig()
+		// 模拟第一条投递恰好用完全部预算，避免领取 SQL 的实际耗时改变测试结果。
+		current := time.Now()
+		now := func() time.Time { return current }
 		delivered := 0
 		slowDeliverer := func(context.Context, entity.JobAlertEvent, alertRuntimeConfig) error {
 			delivered++
-			time.Sleep(100 * time.Millisecond)
+			current = current.Add(alertTenantDispatchBudget)
 			return nil
 		}
-		if err := JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, config, time.Now().Add(20*time.Millisecond), slowDeliverer); err != nil {
+		if err := JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, config, now, slowDeliverer); err != nil {
 			return err
 		}
 		if delivered != 1 {

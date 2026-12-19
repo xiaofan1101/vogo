@@ -1,6 +1,8 @@
 {
   "list_filter.field_forbidden": "Peran Anda tidak dapat memfilter berdasarkan bidang ini.",
   "list_filter.invalid": "Format bidang atau kondisi filter tidak valid.",
+  "list_filter.order_full": "Batas urutan tercapai. Kurangi nilai yang ada terlebih dahulu.",
+  "list_filter.order_invalid": "Kolom, arah, atau nilai pengurutan tidak valid.",
   "list_filter.time_invalid": "Format waktu filter tidak valid.",
   "list_filter.time_range_invalid": "Waktu akhir filter harus lebih lambat daripada waktu mulai."
 }

@@ -11,13 +11,13 @@ import (
 func mapDeptItems(items []model.DeptItem) []v1.DeptItem {
 	result := make([]v1.DeptItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.DeptItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, LeaderUserId: item.LeaderUserId, LeaderUserName: item.LeaderUserName, Status: item.Status, Sort: item.Sort, Remark: item.Remark, Children: mapDeptItems(item.Children)})
+		result = append(result, v1.DeptItem{CanReorder: item.CanReorder, IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, LeaderUserId: item.LeaderUserId, LeaderUserName: item.LeaderUserName, Status: item.Status, Sort: item.Sort, Remark: item.Remark, Children: mapDeptItems(item.Children)})
 	}
 	return result
 }
 
 func mapDeptEditInput(req *v1.DeptEditReq) *model.DeptEditInput {
-	return &model.DeptEditInput{Id: req.Id, Pid: req.Pid, Name: req.Name, LeaderUserId: req.LeaderUserId, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+	return &model.DeptEditInput{Id: req.Id, Pid: req.Pid, Name: req.Name, LeaderUserId: req.LeaderUserId, Status: req.Status, Remark: req.Remark}
 }
 
 func mapPostListInput(req *v1.PostListReq) *model.PostListInput {
@@ -63,7 +63,7 @@ func mapNoticeListInput(req *v1.NoticeListReq) *model.NoticeListInput {
 func mapNoticeListOutput(output *model.NoticeListOutput) *v1.NoticeListRes {
 	items := make([]v1.NoticeItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.NoticeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Title: item.Title, Content: item.Content, Type: item.Type, TargetType: item.TargetType, TargetIds: item.TargetIds, Status: item.Status, Sort: item.Sort, Remark: item.Remark, SourceKind: item.SourceKind, DeliverySettings: v1.NoticeDeliverySettings{Channels: item.DeliverySettings.Channels, SMSTemplateId: item.DeliverySettings.SMSTemplateId, SMSVariables: item.DeliverySettings.SMSVariables}})
+		items = append(items, v1.NoticeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Title: item.Title, Content: item.Content, Type: item.Type, TargetType: item.TargetType, TargetIds: item.TargetIds, Status: item.Status, Remark: item.Remark, SourceKind: item.SourceKind, DeliverySettings: v1.NoticeDeliverySettings{Channels: item.DeliverySettings.Channels, SMSTemplateId: item.DeliverySettings.SMSTemplateId, SMSVariables: item.DeliverySettings.SMSVariables}})
 	}
 	return &v1.NoticeListRes{Items: items, Total: output.Total}
 }
@@ -73,7 +73,7 @@ func mapNoticeEditInput(req *v1.NoticeEditReq) *model.NoticeEditInput {
 	if req.DeliverySettings != nil {
 		delivery = &model.NoticeDeliverySettings{Channels: req.DeliverySettings.Channels, SMSTemplateId: req.DeliverySettings.SMSTemplateId, SMSVariables: req.DeliverySettings.SMSVariables}
 	}
-	return &model.NoticeEditInput{DeliverySettings: delivery, Id: req.Id, Title: req.Title, Content: req.Content, Type: req.Type, TargetType: req.TargetType, TargetIds: req.TargetIds, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+	return &model.NoticeEditInput{DeliverySettings: delivery, Id: req.Id, Title: req.Title, Content: req.Content, Type: req.Type, TargetType: req.TargetType, TargetIds: req.TargetIds, Status: req.Status, Remark: req.Remark}
 }
 
 func mapDictTypeListInput(req *v1.DictTypeListReq) *model.DictTypeListInput {
@@ -83,13 +83,13 @@ func mapDictTypeListInput(req *v1.DictTypeListReq) *model.DictTypeListInput {
 func mapDictTypeListOutput(output *model.DictTypeListOutput) *v1.DictTypeListRes {
 	items := make([]v1.DictTypeItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.DictTypeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark, IsBuiltin: item.IsBuiltin, Inherited: item.Inherited})
+		items = append(items, v1.DictTypeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Type: item.Type, Status: item.Status, Remark: item.Remark, IsBuiltin: item.IsBuiltin, Inherited: item.Inherited})
 	}
 	return &v1.DictTypeListRes{Items: items, Total: output.Total}
 }
 
 func mapDictTypeEditInput(req *v1.DictTypeEditReq) *model.DictTypeEditInput {
-	return &model.DictTypeEditInput{Id: req.Id, Name: req.Name, Type: req.Type, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+	return &model.DictTypeEditInput{Id: req.Id, Name: req.Name, Type: req.Type, Status: req.Status, Remark: req.Remark}
 }
 
 func mapMenuItems(items []model.MenuItem) []v1.MenuItem {
@@ -103,13 +103,13 @@ func mapMenuItems(items []model.MenuItem) []v1.MenuItem {
 func mapMenuListItems(items []model.MenuListItem) []v1.MenuListItem {
 	result := make([]v1.MenuListItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.MenuListItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Title: item.Title, Path: item.Path, Component: item.Component, Icon: item.Icon, Type: item.Type, AuthCode: item.AuthCode, Redirect: item.Redirect, HideInMenu: item.HideInMenu, AffixTab: item.AffixTab, KeepAlive: item.KeepAlive, Link: item.Link, IframeSrc: item.IframeSrc, Status: item.Status, Sort: item.Sort, Remark: item.Remark, PlatformOnly: item.PlatformOnly, TenantBaseline: item.TenantBaseline, Children: mapMenuListItems(item.Children)})
+		result = append(result, v1.MenuListItem{CanReorder: item.CanReorder, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Title: item.Title, Path: item.Path, Component: item.Component, Icon: item.Icon, Type: item.Type, AuthCode: item.AuthCode, Redirect: item.Redirect, HideInMenu: item.HideInMenu, AffixTab: item.AffixTab, KeepAlive: item.KeepAlive, Link: item.Link, IframeSrc: item.IframeSrc, Status: item.Status, Sort: item.Sort, Remark: item.Remark, PlatformOnly: item.PlatformOnly, TenantBaseline: item.TenantBaseline, Children: mapMenuListItems(item.Children)})
 	}
 	return result
 }
 
 func mapMenuEditInput(req *v1.MenuEditReq) *model.MenuEditInput {
-	return &model.MenuEditInput{Id: req.Id, Pid: req.Pid, Name: req.Name, Title: req.Title, Path: req.Path, Component: req.Component, Icon: req.Icon, Type: req.Type, AuthCode: req.AuthCode, Redirect: req.Redirect, HideInMenu: req.HideInMenu, AffixTab: req.AffixTab, KeepAlive: req.KeepAlive, Link: req.Link, IframeSrc: req.IframeSrc, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+	return &model.MenuEditInput{Id: req.Id, Pid: req.Pid, Name: req.Name, Title: req.Title, Path: req.Path, Component: req.Component, Icon: req.Icon, Type: req.Type, AuthCode: req.AuthCode, Redirect: req.Redirect, HideInMenu: req.HideInMenu, AffixTab: req.AffixTab, KeepAlive: req.KeepAlive, Link: req.Link, IframeSrc: req.IframeSrc, Status: req.Status, Remark: req.Remark}
 }
 
 func mapRoleListInput(req *v1.RoleListReq) *model.RoleListInput {
@@ -144,7 +144,7 @@ func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
 func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
 	items := make([]v1.UserItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, AvatarAttachmentId: item.AvatarAttachmentId, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, LastLoginAt: viewtime.Format(item.LastLoginAt), IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: viewtime.Format(item.ValidFrom), ValidUntil: viewtime.Format(item.ValidUntil), LockedUntil: viewtime.Format(item.LockedUntil), IsLocked: item.IsLocked, PasswordChangeRequested: item.PasswordChangeRequested, MfaEnabled: item.MfaEnabled, RestoreRenamedFrom: item.RestoreRenamedFrom, RestoreRenamedAt: viewtime.Format(item.RestoreRenamedAt), Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, AvatarAttachmentId: item.AvatarAttachmentId, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, LastLoginAt: viewtime.Format(item.LastLoginAt), IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: viewtime.Format(item.ValidFrom), ValidUntil: viewtime.Format(item.ValidUntil), LockedUntil: viewtime.Format(item.LockedUntil), IsLocked: item.IsLocked, PasswordChangeRequested: item.PasswordChangeRequested, MfaEnabled: item.MfaEnabled, RestoreRenamedFrom: item.RestoreRenamedFrom, RestoreRenamedAt: viewtime.Format(item.RestoreRenamedAt), Status: item.Status, Remark: item.Remark})
 	}
 	return &v1.UserListRes{SearchableFields: output.SearchableFields, Items: items, Total: output.Total}
 }
@@ -174,7 +174,7 @@ func mapMfaStatus(status *model.AccountMfaStatus) *v1.UserMfaStatusRes {
 }
 
 func mapUserEditInput(req *v1.UserEditReq) *model.UserEditInput {
-	return &model.UserEditInput{Id: req.Id, Username: req.Username, Password: req.Password, RealName: req.RealName, AvatarAttachmentId: req.AvatarAttachmentId, Email: req.Email, Phone: req.Phone, Gender: req.Gender, DeptId: req.DeptId, PostIds: req.PostIds, RoleIds: req.RoleIds, DeptScopeIds: req.DeptScopeIds, ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+	return &model.UserEditInput{Id: req.Id, Username: req.Username, Password: req.Password, RealName: req.RealName, AvatarAttachmentId: req.AvatarAttachmentId, Email: req.Email, Phone: req.Phone, Gender: req.Gender, DeptId: req.DeptId, PostIds: req.PostIds, RoleIds: req.RoleIds, DeptScopeIds: req.DeptScopeIds, ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil, Status: req.Status, Remark: req.Remark}
 }
 
 func mapDictTransferTypes(items []model.DictTransferType) []v1.DictTransferType {
@@ -186,7 +186,7 @@ func mapDictTransferTypes(items []model.DictTransferType) []v1.DictTransferType 
 		}
 		result = append(result, v1.DictTransferType{
 			Type: dictionary.Type, Name: dictionary.Name, Status: dictionary.Status,
-			Sort: dictionary.Sort, Remark: dictionary.Remark, Items: entries,
+			Remark: dictionary.Remark, Items: entries,
 		})
 	}
 	return result
@@ -201,7 +201,7 @@ func mapDictTransferInput(items []v1.DictTransferType) *model.DictTransfer {
 		}
 		result.Dictionaries = append(result.Dictionaries, model.DictTransferType{
 			Type: dictionary.Type, Name: dictionary.Name, Status: dictionary.Status,
-			Sort: dictionary.Sort, Remark: dictionary.Remark, Items: entries,
+			Remark: dictionary.Remark, Items: entries,
 		})
 	}
 	return result

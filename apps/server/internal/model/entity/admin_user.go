@@ -28,7 +28,6 @@ type AdminUser struct {
 	ValidFrom               *gtime.Time `json:"valid_from"                 orm:"valid_from"                 description:"账号生效时间"`
 	ValidUntil              *gtime.Time `json:"valid_until"                orm:"valid_until"                description:"账号失效时间"`
 	Status                  int         `json:"status"                     orm:"status"                     description:""`
-	Sort                    int         `json:"sort"                       orm:"sort"                       description:""`
 	Remark                  string      `json:"remark"                     orm:"remark"                     description:""`
 	CreatedBy               int64       `json:"created_by"                 orm:"created_by"                 description:""`
 	UpdatedBy               int64       `json:"updated_by"                 orm:"updated_by"                 description:""`

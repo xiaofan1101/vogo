@@ -80,7 +80,7 @@ CREATE TABLE public.tenant (
     name character varying(100) NOT NULL,
     status smallint DEFAULT 1,
     remark text,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     package_id character varying(32),
     contact_name character varying(50),
@@ -89,7 +89,6 @@ CREATE TABLE public.tenant (
     domain character varying(200),
     expire_at timestamp with time zone,
     grace_days integer DEFAULT 7,
-    sort integer DEFAULT 0,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
@@ -125,7 +124,7 @@ CREATE TABLE public.tenant_backup_record (
     language character varying(16) DEFAULT 'zh-CN'::character varying NOT NULL,
     created_by bigint,
     updated_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     driver character varying(16) DEFAULT 'local'::character varying NOT NULL,
     object_key character varying(1024) DEFAULT ''::character varying NOT NULL,
@@ -164,7 +163,7 @@ CREATE TABLE public.tenant_contract (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     reviewed_by bigint,
@@ -187,7 +186,7 @@ CREATE TABLE public.tenant_invoice (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     invoice_no character varying(64) DEFAULT ''::character varying NOT NULL,
@@ -299,7 +298,7 @@ CREATE TABLE public.tenant_order (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     order_type character varying(16) DEFAULT 'platform'::character varying NOT NULL,
@@ -321,12 +320,12 @@ CREATE TABLE public.tenant_package (
     max_storage bigint DEFAULT 0,
     menu_ids jsonb DEFAULT '[]'::jsonb,
     status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
+    sort integer DEFAULT 0 NOT NULL,
     remark text,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     version integer DEFAULT 1 NOT NULL,
@@ -360,7 +359,7 @@ CREATE TABLE public.tenant_payment (
     status character varying(16) DEFAULT 'success'::character varying NOT NULL,
     raw_payload jsonb DEFAULT '{}'::jsonb NOT NULL,
     paid_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT tenant_payment_pkey PRIMARY KEY (id),
     CONSTRAINT tenant_payment_callback_id_key UNIQUE (callback_id),
     CONSTRAINT chk_tenant_payment_amount CHECK (amount_cents >= 0),
@@ -377,7 +376,7 @@ CREATE TABLE public.tenant_refund (
     reason text DEFAULT ''::text NOT NULL,
     refunded_at timestamp with time zone,
     created_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     provider character varying(32) DEFAULT '' NOT NULL,
     provider_trade_no character varying(128) DEFAULT '' NOT NULL,
     provider_refund_no character varying(128) DEFAULT '' NOT NULL,
@@ -399,7 +398,7 @@ CREATE TABLE public.tenant_renewal_record (
     new_expire_at timestamp with time zone NOT NULL,
     operator_id bigint,
     remark text,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT chk_tenant_renewal_source CHECK (source IN ('platform', 'order')),
     CONSTRAINT tenant_renewal_record_pkey PRIMARY KEY (id)
 );
@@ -415,7 +414,6 @@ CREATE TABLE public.tenant_provision (
     expire_at timestamp with time zone NOT NULL,
     grace_days integer DEFAULT 7 NOT NULL,
     status smallint DEFAULT 1 NOT NULL,
-    sort integer DEFAULT 0 NOT NULL,
     remark text DEFAULT ''::text NOT NULL,
     quota_overrides jsonb DEFAULT '{}'::jsonb NOT NULL,
     reprovision boolean DEFAULT false NOT NULL,
@@ -464,10 +462,14 @@ CREATE INDEX idx_tenant_data_export_expiry ON public.tenant_backup_record (expir
 CREATE INDEX idx_tenant_contract_order ON public.tenant_contract USING btree (order_id);
 CREATE INDEX idx_tenant_contract_tenant ON public.tenant_contract USING btree (tenant_id);
 CREATE INDEX idx_tenant_contract_created ON public.tenant_contract USING btree (created_at DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_tenant_contract_reviewed ON public.tenant_contract USING btree (reviewed_at, id) WHERE (deleted_at IS NULL);
 -- public.tenant_invoice indexes
 CREATE INDEX idx_tenant_invoice_order ON public.tenant_invoice USING btree (order_id);
 CREATE INDEX idx_tenant_invoice_tenant ON public.tenant_invoice USING btree (tenant_id);
 CREATE INDEX idx_tenant_invoice_created ON public.tenant_invoice USING btree (created_at DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_tenant_invoice_amount ON public.tenant_invoice USING btree (amount_cents, id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_tenant_invoice_number ON public.tenant_invoice USING btree (invoice_no, id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_tenant_invoice_issued ON public.tenant_invoice USING btree (issued_at, id) WHERE (deleted_at IS NULL);
 -- public.tenant_member_restore indexes
 -- 同一租户同时只能有一个排队或进行中的会员资料恢复：两个任务同时改同一批会员会互相覆盖。
 CREATE UNIQUE INDEX uk_tenant_member_restore_unfinished ON public.tenant_member_restore (tenant_id) WHERE status IN ('queued', 'running');
@@ -487,7 +489,10 @@ CREATE INDEX idx_tenant_restore_backup ON public.tenant_restore (backup_id, crea
 -- public.tenant_order indexes
 CREATE INDEX idx_tenant_order_package ON public.tenant_order USING btree (package_id);
 CREATE INDEX idx_tenant_order_status ON public.tenant_order USING btree (status);
-CREATE INDEX idx_tenant_order_tenant ON public.tenant_order USING btree (tenant_id);
+-- 单租户和平台订单分别按金额翻页。保留完整租户前缀供备份等包含已删除订单的查询使用。
+CREATE INDEX idx_tenant_order_tenant ON public.tenant_order USING btree (tenant_id, amount_cents, id) INCLUDE (deleted_at);
+CREATE INDEX idx_tenant_order_amount ON public.tenant_order USING btree (amount_cents, id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_tenant_order_paid ON public.tenant_order USING btree (paid_at, id) WHERE (deleted_at IS NULL);
 -- 同一租户同时只能有一笔待支付的续费申请：并发提交时由这个唯一索引兜底。
 CREATE UNIQUE INDEX uk_tenant_order_pending_renewal ON public.tenant_order USING btree (tenant_id) WHERE (order_type = 'renewal' AND status = 1 AND deleted_at IS NULL);
 -- 平台订单列表按创建时间倒序翻页（sCommerce.OrderList）。
@@ -500,11 +505,14 @@ CREATE INDEX idx_agent_identity_locator_tenant ON public.agent_identity_locator 
 CREATE INDEX idx_tenant_payment_order ON public.tenant_payment USING btree (order_id);
 CREATE INDEX idx_tenant_payment_tenant ON public.tenant_payment USING btree (tenant_id);
 CREATE INDEX idx_tenant_payment_created ON public.tenant_payment USING btree (created_at DESC);
+CREATE INDEX idx_tenant_payment_amount ON public.tenant_payment USING btree (amount_cents, id);
 -- public.tenant_refund indexes
 CREATE INDEX idx_tenant_refund_query ON public.tenant_refund (provider, next_query_at, id) WHERE status IN ('pending', 'processing', 'abnormal');
 CREATE INDEX idx_tenant_refund_order ON public.tenant_refund USING btree (order_id);
 CREATE INDEX idx_tenant_refund_tenant ON public.tenant_refund USING btree (tenant_id);
 CREATE INDEX idx_tenant_refund_created ON public.tenant_refund USING btree (created_at DESC);
+CREATE INDEX idx_tenant_refund_amount ON public.tenant_refund USING btree (amount_cents, id);
+CREATE INDEX idx_tenant_refund_refunded ON public.tenant_refund USING btree (refunded_at, id);
 -- public.tenant_renewal_record indexes
 CREATE INDEX idx_tenant_renewal_created_at ON public.tenant_renewal_record USING btree (created_at);
 CREATE INDEX idx_tenant_renewal_tenant ON public.tenant_renewal_record USING btree (tenant_id);
@@ -532,7 +540,6 @@ COMMENT ON COLUMN public.tenant.grace_days IS '宽限天数';
 COMMENT ON COLUMN public.tenant.quota_max_users IS '用户数配额覆盖值；为空时用套餐的值，0 表示不限';
 COMMENT ON COLUMN public.tenant.quota_max_storage IS '存储配额覆盖值；为空时用套餐的值，0 表示不限';
 COMMENT ON COLUMN public.tenant.quota_rate_limit_scale IS '后台限流倍率（1-1000，租户额度=每账号额度×倍率）；为空时用默认倍率 10';
-COMMENT ON COLUMN public.tenant.sort IS '排序';
 COMMENT ON COLUMN public.tenant.archive_status IS '归档状态: active/archived/purging/purged';
 COMMENT ON COLUMN public.tenant.archived_at IS '归档完成时间';
 COMMENT ON COLUMN public.tenant.purge_after IS '允许清理租户数据的最早时间';
@@ -640,9 +647,9 @@ COMMENT ON COLUMN public.tenant_provision.text_params IS 'error 的参数';
 COMMENT ON COLUMN public.tenant_provision.lease_until IS '创建中的租约到期时间；处理的 Server 退出后，过期的行由别的 Server 重新领取';
 COMMENT ON COLUMN public.tenant_provision.next_attempt_at IS '最早可以领取的时间；临时失败后按退避推后';
 -- seed: public.tenant
-INSERT INTO public.tenant (id, name, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after)
+INSERT INTO public.tenant (id, name, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, expire_at, grace_days, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after)
 VALUES
-  ('default', '默认租户', 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL);
+  ('default', '默认租户', 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, 7, NULL, NULL, NULL, NULL, 'active', NULL, NULL);
 
 COMMIT;
 

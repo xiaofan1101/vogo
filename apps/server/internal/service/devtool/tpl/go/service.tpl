@@ -53,7 +53,9 @@ func init() {
 // （createdFrom 包含、createdTo 不包含）。数字和布尔条件没传时不加；数字区间两端都包含，时间、日期区间终点不包含。
 func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}ListInput) (*model.{{.EntityName}}ListOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
-	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	ctx,err:=listfilter.WithSort(ctx,"{{.Resource}}",input.SortBy,input.SortDirection)
+ if err!=nil{return nil,err}
+ createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +91,7 @@ func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}
 		return nil, err
 	}
 	items := make([]model.{{.EntityName}}Item, 0)
-	query := buildQuery(){{range .SortColumns}}.OrderAsc("{{.Name}}"){{end}}{{if not .SortColumns}}.OrderDesc("id"){{end}}
+	query := buildQuery().Order(listfilter.Order(ctx,"{{.Resource}}","","{{.DefaultOrder}}"))
 	if err := query.Page(input.Page, input.PageSize).Scan(&items); err != nil {
 		return nil, err
 	}
@@ -129,11 +131,15 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
 			return err
 		}
 		{{- end}}
-		if input.Id > 0 {
+{{if .EditManualOrder}}
+ position,orderErr:=pgmodel.ManualOrder(dao.{{.EntityName}}.Ctx(ctx).TX(tx).Where(do.{{.EntityName}}{TenantId:tenantID}),input.Sort,input.Id==0,0)
+ if orderErr!=nil{return orderErr}
+ {{end}}
+ if input.Id > 0 {
 			result, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).
 				Where(do.{{.EntityName}}{Id: input.Id, TenantId: tenantID}).
 				Data(do.{{.EntityName}}{ {{range .EditColumns}}
-					{{.GoName}}: input.{{.GoName}},{{end}}
+					{{.GoName}}: {{if eq .Name "sort"}}position{{else}}input.{{.GoName}}{{end}},{{end}}
 					UpdatedBy: userID,
 				}).Update()
 			return pgmodel.RequireAffected(result, err, 1, "relations.record_missing")
@@ -141,7 +147,7 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
 		_, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).Data(do.{{.EntityName}}{
 			Id: snowflake.GenID(),
 			TenantId: tenantID,{{range .EditColumns}}
-			{{.GoName}}: input.{{.GoName}},{{end}}
+			{{.GoName}}: {{if eq .Name "sort"}}position{{else}}input.{{.GoName}}{{end}},{{end}}
 			CreatedBy: userID,
 		}).Insert()
 		return err

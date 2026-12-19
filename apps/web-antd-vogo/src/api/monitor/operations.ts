@@ -81,7 +81,6 @@ export namespace MonitorOperationsApi {
     receivers: string[];
     silencedUntil: string;
     status: number;
-    sort: number;
     remark: string;
   }
 

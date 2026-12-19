@@ -123,9 +123,11 @@ async function loadPlatformTenants() {
 async function loadData() {
   loading.value = true;
   errorMessage.value = '';
+  const sortRequest = sorting.start();
   try {
     const params = {
       keyword: applied.value.keyword || undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.status,
@@ -140,16 +142,18 @@ async function loadData() {
       isPlatformTenant.value && tenantId
         ? await getPlatformRuntimeEnvironmentsApi({ ...params, tenantId })
         : await getRuntimeEnvironmentsApi(params);
+    if (!sortRequest.accept()) return;
     items.value = data.items;
     pagination.total = data.total;
   } catch {
+    if (!sortRequest.current()) return;
     errorMessage.value = $t('agent-manager.common.loadFailed');
   } finally {
-    loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
-const { applied, refresh, search } = useListQuery({
+const { sorting, applied, refresh, search } = useListQuery({
   filters: () => filters,
   load: loadData,
   pagination,
@@ -157,12 +161,14 @@ const { applied, refresh, search } = useListQuery({
 });
 
 function reset() {
+  sorting.reset();
   filters.keyword = '';
   filters.status = undefined;
   search();
 }
 
 function changeTenant() {
+  sorting.reset(true);
   clearBatchSelection();
   pagination.current = 1;
   loadData();
@@ -250,6 +256,7 @@ onMounted(async () => {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
@@ -350,6 +357,8 @@ useFieldAccess('agent-manager:environment');
       <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 
       <a-table
+        :sorting="sorting"
+        sort-resource="taskEnvironment"
         :columns="columns"
         :data-source="items"
         :loading="loading"

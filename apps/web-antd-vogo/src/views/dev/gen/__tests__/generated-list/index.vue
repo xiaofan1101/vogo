@@ -30,6 +30,7 @@ import {
   setFilterCalendarRange,
   setFilterDateRange,
 } from '#/utils/list-filters';
+import { createManualOrderColumn } from '#/utils/manual-order-column';
 
 import { deleteAdminRoleApi, getAdminRoleListApi, setAdminRoleStatusApi } from './api';
 import { completeListFilterFields } from './complete-list-filter-fields';
@@ -82,7 +83,7 @@ const columns = computed(() => [
   { dataIndex: 'name', title: $t('gencheck.generated.admin_role.fields.name'), width: 220 },
   { dataIndex: 'code', title: $t('gencheck.generated.admin_role.fields.code'), width: 150 },
   { dataIndex: 'status', title: $t('gencheck.generated.admin_role.fields.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('gencheck.generated.admin_role.fields.sort'), width: 90 },
+  createManualOrderColumn(),
   ...createAuditColumns(),
   createActionColumn(2),
 ]);
@@ -101,6 +102,7 @@ const {
 
 const {
   applied,
+  sorting,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -121,17 +123,20 @@ const {
 });
 
 async function loadData() {
+  const request = sorting.start();
   loading.value = true;
   try {
     const res = await getAdminRoleListApi({
       ...applied.value,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
+    if (!request.accept()) return;
     dataSource.value = res.items;
     pagination.total = res.total;
   } finally {
-    loading.value = false;
+    if (request.finish()) loading.value = false;
   }
 }
 
@@ -142,11 +147,13 @@ function handleTableChange(pag: { current?: number; pageSize?: number }) {
 }
 
 function handleDataViewChange() {
+  sorting.reset(true);
   pagination.current = 1;
   void refresh();
 }
 
 function handleReset() {
+  sorting.reset();
   searchForm.value = {};
   validFromRange.value = undefined;
   birthdayRange.value = undefined;
@@ -386,6 +393,8 @@ useFieldAccess('gencheck:admin-role');
       />
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="gencheck:admin-role"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

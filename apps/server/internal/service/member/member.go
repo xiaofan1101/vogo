@@ -354,13 +354,16 @@ func (s *sMember) listSnapshot(ctx context.Context, req *model.MemberListInput) 
 type memberListOptions struct {
 	// withTotal 为 false 时不数总数（Total 为 0）：导出逐页读到不满一页为止，用不着每页都把符合条件的会员重新数一遍。
 	withTotal bool
-	// after 非空时取排在这个会员后面的一页（按列表的排序：创建时间倒序、编号倒序），忽略 req.Page：
+	// after 非空时取排在这个会员后面的一页（游标的列和方向须与列表完全一致），忽略 req.Page：
 	// 按页码跳过前面的行时，越往后的页要跳过的行越多，带筛选条件时翻到第几百页要几秒。
 	after *memberListCursor
+	// 已预检的导出总数只用于选择查询方式，查询本身仍按当前权限与筛选条件取数。
+	expectedTotal *int
 }
 
 // memberListCursor 是导出读到的上一页最后一个会员的排序键。
 type memberListCursor struct {
+	username  string
 	createdAt *gtime.Time
 	id        int64
 }
@@ -394,18 +397,6 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 			LeftJoin("admin_user creator", "creator.id = m.created_by AND creator.tenant_id = m.tenant_id AND creator.deleted_at IS NULL").
 			Where("m.tenant_id", tenantId).
 			WhereNull("m.deleted_at")
-		if req.Keyword != "" {
-			keyword := pgmodel.LikeContains(strings.TrimSpace(req.Keyword))
-			clauses := []string{"m.user_id ILIKE ?", "m.username ILIKE ?", "m.nickname ILIKE ?"}
-			args := []any{keyword, keyword, keyword}
-			for _, field := range []struct{ key, column string }{{"realName", "m.real_name"}, {"phone", "m.phone"}, {"email", "m.email"}} {
-				if fieldPermissions.CanView("member:tenant-member", field.key) {
-					clauses = append(clauses, field.column+" ILIKE ?")
-					args = append(args, keyword)
-				}
-			}
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "("+strings.Join(clauses, " OR ")+")"), args...)
-		}
 		if req.Status >= 0 {
 			model = model.Where("m.status", req.Status)
 		}
@@ -422,7 +413,12 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 		}, dataScope)
 	}
 
-	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
+	scoped := filters.Apply(baseModel())
+	search, err := prepareMemberKeyword(ctx, tx, scoped, fieldPermissions, req.Keyword, opts.withTotal)
+	if err != nil {
+		return nil, err
+	}
+	buildModel := func() *gdb.Model { return search.apply(scoped.Clone()) }
 	total, totalCapped := 0, false
 	if opts.withTotal {
 		if total, totalCapped, err = pgmodel.ListTotal(ctx, buildModel()); err != nil {
@@ -430,9 +426,44 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 		}
 	}
 
-	pageQuery, offset := buildModel(), (req.Page-1)*req.PageSize
+	pageQuery := buildModel()
 	if opts.after != nil {
-		pageQuery, offset = pageQuery.Where("(m.created_at, m.id) < (?, ?)", opts.after.createdAt, opts.after.id), 0
+		switch {
+		case !listfilter.Active(ctx, "member"):
+			pageQuery = pageQuery.Where("(m.created_at, m.id) < (?, ?)", opts.after.createdAt, opts.after.id)
+		case listfilter.Descending(ctx, "member"):
+			pageQuery = pageQuery.Where("(LOWER(m.username), m.id) < (LOWER(?), ?)", opts.after.username, opts.after.id)
+		default:
+			pageQuery = pageQuery.Where("(LOWER(m.username), m.id) > (LOWER(?), ?)", opts.after.username, opts.after.id)
+		}
+	}
+	// 关键词命中稀疏时，沿用户名索引逐行检查可能要扫过百万条才能凑够一页。
+	// 先用关键词索引找少量候选。探测多取一条，超出时完全不限制 ID，不能截掉排序范围。
+	const candidateLimit = 1000
+	small := opts.withTotal && !totalCapped && total <= candidateLimit ||
+		!opts.withTotal && (opts.expectedTotal == nil || *opts.expectedTotal <= candidateLimit)
+	usernameOrder := listfilter.Active(ctx, "member")
+	if small && req.Keyword != "" && usernameOrder {
+		ids, err := pageQuery.Clone().Fields("m.id").Limit(candidateLimit + 1).Array()
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) == 0 {
+			pageQuery = pageQuery.Where("1 = 0")
+		} else if len(ids) <= candidateLimit {
+			pageQuery = pageQuery.WhereIn("m.id", ids)
+		}
+	}
+	order := listfilter.Order(ctx, "member", "m.", "m.created_at DESC, m.id DESC")
+	switch {
+	case opts.withTotal && search.combined && !usernameOrder:
+		ids := memberKeywordPageIDs(ctx, tx, scoped, pageQuery, order, req.Page, req.PageSize)
+		pageQuery = pageQuery.WhereIn("m.id", ids)
+	case opts.withTotal:
+		pageQuery = pageQuery.Page(req.Page, req.PageSize)
+	default:
+		// 导出直接从上批游标向后取，不使用页码或偏移量。
+		pageQuery = pageQuery.Limit(req.PageSize)
 	}
 	var items []model.MemberItem
 	if err := pageQuery.
@@ -447,8 +478,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
                  m.points, m.balance, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark,
 		        m.terms_version, m.privacy_version, m.legal_accepted_at,
 		        m.created_by, m.updated_by, m.created_at, m.updated_at`).
-		Order("m.created_at DESC, m.id DESC").
-		Limit(offset, req.PageSize).
+		Order(order).
 		Scan(&items); err != nil {
 		return nil, err
 	}
@@ -503,11 +533,16 @@ func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInpu
 		}
 		// 逐页读到不满一页为止，下一页从上一页最后一个会员之后接着读（不按页码跳过前面的行），也不再每页都数一遍总数：
 		// 最多 5 万行的导出要读 500 页，按页码跳行时越往后越慢，每页数总数要把符合条件的会员全数一遍。
+		written := 0
 		var after *memberListCursor
 		for {
 			result, err := s.exportCSVPage(ctx, input, 1, memberListOptions{after: after})
 			if err != nil {
 				return err
+			}
+			written += len(result.Items)
+			if input.ExpectedTotal != nil && (written > *input.ExpectedTotal || len(result.Items) < memberCSVExportPageSize && written != *input.ExpectedTotal) {
+				return inputerror.Invalid("export.data_scope_changed")
 			}
 			for _, item := range result.Items {
 				if err := writer.Write([]string{
@@ -531,7 +566,7 @@ func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInpu
 				)
 			}
 			last := result.Items[len(result.Items)-1]
-			after = &memberListCursor{createdAt: last.CreatedAt, id: last.Id}
+			after = &memberListCursor{createdAt: last.CreatedAt, id: last.Id, username: last.Username}
 		}
 	})
 }
@@ -545,6 +580,7 @@ func (s *sMember) ExportCSVPage(ctx context.Context, input model.MemberCSVExport
 }
 
 func (s *sMember) exportCSVPage(ctx context.Context, input model.MemberCSVExportInput, page int, opts memberListOptions) (*model.MemberListOutput, error) {
+	opts.expectedTotal = input.ExpectedTotal
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result *model.MemberListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -1050,8 +1086,8 @@ func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput
 	offset := (req.Page - 1) * req.PageSize
 	var items []model.MemberLevelItem
 	if err := buildModel().
-		Fields("id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, created_at, updated_at").
-		Order("sort ASC, id ASC").
+		Fields("id, name, code, points_min, discount, status, remark, created_by, updated_by, created_at, updated_at").
+		Order(listfilter.Order(ctx, "memberLevel", "", "points_min ASC, id ASC")).
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
 		return nil, err
@@ -1083,7 +1119,6 @@ func (s *sMember) LevelEdit(ctx context.Context, req *model.MemberLevelEditInput
 				PointsMin: req.PointsMin,
 				Discount:  req.Discount,
 				Status:    req.Status,
-				Sort:      req.Sort,
 				Remark:    req.Remark,
 				UpdatedBy: userId,
 			}).
@@ -1098,7 +1133,6 @@ func (s *sMember) LevelEdit(ctx context.Context, req *model.MemberLevelEditInput
 		PointsMin: req.PointsMin,
 		Discount:  req.Discount,
 		Status:    req.Status,
-		Sort:      req.Sort,
 		Remark:    req.Remark,
 		CreatedBy: userId,
 	}).Insert()
@@ -1226,7 +1260,7 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 	if err != nil {
 		return nil, err
 	}
-	const order = "l.created_at DESC, l.id DESC"
+	order := listfilter.Order(ctx, "memberPointsLog", "l.", "l.created_at DESC, l.id DESC")
 	ids, err := memberChildPageIDs(buildModel(), "l", order, req.Page, req.PageSize)
 	if err != nil {
 		return nil, err
@@ -1286,7 +1320,7 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 	var items []model.MemberLoginLogItem
 	if err := buildModel().
 		Fields("id, COALESCE(member_id, 0) AS member_id, username, ip, user_agent, success, message, created_at").
-		Order("created_at DESC, id DESC").
+		Order(listfilter.Order(ctx, "memberLoginLog", "", "created_at DESC, id DESC")).
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
 		return nil, err

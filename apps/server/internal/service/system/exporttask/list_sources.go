@@ -27,7 +27,7 @@ import (
 var listSources = map[string]listSource{
 	"tenant": {
 		filters: "name id packageId status:int contactName",
-		columns: "id name packageId packageName contactName domain expireAt status sort",
+		columns: "id name packageId packageName contactName domain expireAt status",
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.TenantListInput{
 				Page: page, PageSize: size,
@@ -42,7 +42,7 @@ var listSources = map[string]listSource{
 				return listPage{}, err
 			}
 			return exportRows(result.Items, result.Total, func(r model.TenantItem) []any {
-				return []any{r.Id, r.Name, r.PackageId, r.PackageName, r.ContactName, r.Domain, r.ExpireAt, r.Status, r.Sort}
+				return []any{r.Id, r.Name, r.PackageId, r.PackageName, r.ContactName, r.Domain, r.ExpireAt, r.Status}
 			}), nil
 		},
 	},
@@ -269,7 +269,7 @@ var listSources = map[string]listSource{
 	},
 	"member_level": {
 		filters: "filters createdFrom createdTo keyword status:int",
-		columns: "id name code pointsMin discount status sort",
+		columns: "id name code pointsMin discount status",
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.MemberLevelListInput{
 				Page: page, PageSize: size,
@@ -284,7 +284,7 @@ var listSources = map[string]listSource{
 				return listPage{}, err
 			}
 			return exportRows(result.Items, result.Total, func(r model.MemberLevelItem) []any {
-				return []any{r.Id, r.Name, r.Code, r.PointsMin, r.Discount, r.Status, r.Sort}
+				return []any{r.Id, r.Name, r.Code, r.PointsMin, r.Discount, r.Status}
 			}), nil
 		},
 	},
@@ -417,7 +417,7 @@ var listSources = map[string]listSource{
 	},
 	"dict_type": {
 		filters: "filters createdFrom createdTo name type status:int",
-		columns: "id name type status sort isBuiltin inherited",
+		columns: "id name type status isBuiltin inherited",
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.DictTypeListInput{
 				Page: page, PageSize: size,
@@ -433,7 +433,7 @@ var listSources = map[string]listSource{
 				return listPage{}, err
 			}
 			return exportRows(result.Items, result.Total, func(r model.DictTypeItem) []any {
-				return []any{r.Id, r.Name, r.Type, r.Status, r.Sort, r.IsBuiltin, r.Inherited}
+				return []any{r.Id, r.Name, r.Type, r.Status, r.IsBuiltin, r.Inherited}
 			}), nil
 		},
 	},
@@ -506,7 +506,7 @@ var listSources = map[string]listSource{
 	},
 	"notice": {
 		filters: "filters targetType createdFrom createdTo title type:int status:int",
-		columns: "id title type targetType status sort",
+		columns: "id title type targetType status",
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.NoticeListInput{
 				Page: page, PageSize: size,
@@ -522,7 +522,7 @@ var listSources = map[string]listSource{
 			if err != nil {
 				return listPage{}, err
 			}
-			return exportRows(result.Items, result.Total, func(r model.NoticeItem) []any { return []any{r.Id, r.Title, r.Type, r.TargetType, r.Status, r.Sort} }), nil
+			return exportRows(result.Items, result.Total, func(r model.NoticeItem) []any { return []any{r.Id, r.Title, r.Type, r.TargetType, r.Status} }), nil
 		},
 	},
 	"attachment": {

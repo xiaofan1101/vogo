@@ -1,11 +1,11 @@
 import type { AuditInfo } from '#/api/core/audit';
-import type { ListDateParams } from '#/api/core/list';
+import type { ListDateParams, ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
 export namespace SmsApi {
-  export interface LogListParams extends ListDateParams {
+  export interface LogListParams extends ListDateParams, ListOrder {
     phone?: string;
     status?: string;
     templateCode?: string;
@@ -14,7 +14,7 @@ export namespace SmsApi {
     exactTotal?: boolean;
   }
 
-  export interface TemplateListParams extends ListDateParams {
+  export interface TemplateListParams extends ListDateParams, ListOrder {
     keyword?: string;
     status?: number;
     signature?: string;

@@ -106,7 +106,7 @@ func (s *sTenant) enqueueTenantProvision(ctx context.Context, req *model.TenantE
 	_, err = pgmodel.Public(ctx, dao.TenantProvision).Data(do.TenantProvision{
 		TenantId: tenantId, Name: req.Name, PackageId: req.PackageId, ContactName: req.ContactName,
 		ContactPhone: req.ContactPhone, ContactEmail: req.ContactEmail, Domain: req.Domain, ExpireAt: expireAt,
-		GraceDays: req.GraceDays, Status: req.Status, Sort: req.Sort, Remark: req.Remark, QuotaOverrides: gjson.New(quotaOverrides),
+		GraceDays: req.GraceDays, Status: req.Status, Remark: req.Remark, QuotaOverrides: gjson.New(quotaOverrides),
 		Reprovision: reprovision,
 		AdminUserId: snowflake.GenID(), AdminPasswordHash: string(hash),
 		AdminMustChangePassword: systemconfig.Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", false),

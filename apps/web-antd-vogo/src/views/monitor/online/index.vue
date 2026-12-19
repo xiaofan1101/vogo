@@ -104,6 +104,7 @@ onMounted(() => {
       />
     </template>
     <a-table
+      :local-sort="['username', 'loginTime']"
       :row-selection="canKick ? rowSelection : undefined"
       :scroll="{ x: 'max-content' }"
       :columns="columns"

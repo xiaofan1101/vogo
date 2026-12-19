@@ -48,7 +48,7 @@ func (s *sDictType) Export(ctx context.Context, ids []int64) (*model.DictTransfe
 	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var types []entity.SysDictType
 		if err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: tenant}).WhereIn("id", ids).
-			OrderAsc("sort").OrderAsc("id").Scan(&types); err != nil {
+			OrderAsc("type").OrderAsc("id").Scan(&types); err != nil {
 			return err
 		}
 		if len(types) == 0 {
@@ -72,7 +72,7 @@ func (s *sDictType) Export(ctx context.Context, ids []int64) (*model.DictTransfe
 		}
 		for _, item := range types {
 			result.Dictionaries = append(result.Dictionaries, model.DictTransferType{
-				Type: item.Type, Name: item.Name, Status: item.Status, Sort: item.Sort, Remark: item.Remark,
+				Type: item.Type, Name: item.Name, Status: item.Status, Remark: item.Remark,
 				Items: append([]model.DictTransferItem{}, byType[item.Type]...),
 			})
 		}
@@ -187,7 +187,7 @@ func importDictTypeTx(ctx context.Context, tx gdb.TX, dictionary model.DictTrans
 	}
 	if err := editDictTypeTx(ctx, tx, &model.DictTypeEditInput{
 		Id: typeID.Int64(), Name: dictionary.Name, Type: dictionary.Type,
-		Status: dictionary.Status, Sort: dictionary.Sort, Remark: dictionary.Remark,
+		Status: dictionary.Status, Remark: dictionary.Remark,
 	}); err != nil {
 		return err
 	}
@@ -202,7 +202,7 @@ func importDictTypeTx(ctx context.Context, tx gdb.TX, dictionary model.DictTrans
 		if err := editDictDataTx(ctx, tx, &model.DictDataEditInput{
 			Id: itemID.Int64(), DictType: dictionary.Type, Label: item.Label, Value: item.Value,
 			CssClass: item.CssClass, ListClass: item.ListClass, IsDefault: item.IsDefault,
-			Status: item.Status, Sort: item.Sort, Remark: item.Remark,
+			Status: item.Status, Sort: &item.Sort, Remark: item.Remark,
 		}); err != nil {
 			return err
 		}

@@ -11,6 +11,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/clientip"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/observability"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
@@ -88,6 +89,10 @@ func (c *cConfig) Save(ctx context.Context, req *v1.ConfigSaveReq) (res *v1.Conf
 
 // Changes 获取系统配置变更记录
 func (c *cConfig) Changes(ctx context.Context, req *v1.ConfigChangeListReq) (res *v1.ConfigChangeListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "configChange", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := systemconfig.Config().Changes(ctx, model.ConfigChangeListInput{Key: req.Key, Page: req.Page, PageSize: req.PageSize})
 	if err != nil {
 		return nil, err

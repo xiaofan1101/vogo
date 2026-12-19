@@ -50,6 +50,7 @@ async function mountOpened(component: any, props: Record<string, unknown>) {
   });
   open.value = true;
   await flush();
+  return open;
 }
 
 const item = {
@@ -101,34 +102,16 @@ describe('dict data drawer reuse', () => {
   // 抽屉在字典之间复用，上一个字典里勾选的字典项不能带到下一个字典的批量操作里。
   it('clears the batch selection when opened for another dictionary', async () => {
     api.list.mockResolvedValue({ items: [item], total: 1 });
-    const state = reactive({ dictType: 'sys_user_sex', open: false });
-    const host = document.createElement('div');
-    document.body.append(host);
-    const app = createApp({
-      render: () =>
-        h(DictData, {
-          dictType: state.dictType,
-          'onUpdate:open': (value: boolean) => (state.open = value),
-          open: state.open,
-        }),
-    });
-    app.use(Antd);
-    app.directive('access', {});
-    app.mount(host);
-    cleanup.push(() => {
-      app.unmount();
-      host.remove();
-    });
-    state.open = true;
-    await flush();
+    const state = reactive({ dictType: 'sys_user_sex' });
+    const open = await mountOpened(DictData, state);
     document.querySelector<HTMLInputElement>('.ant-table-tbody .ant-checkbox-input')!.click();
     await flush();
     expect(document.querySelectorAll('.ant-table-tbody .ant-checkbox-checked')).toHaveLength(1);
 
-    state.open = false;
+    open.value = false;
     await flush();
     state.dictType = 'sys_other';
-    state.open = true;
+    open.value = true;
     await flush();
     expect(document.querySelectorAll('.ant-table-tbody .ant-checkbox-checked')).toHaveLength(0);
   });

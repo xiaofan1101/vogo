@@ -76,8 +76,8 @@ func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.
 	}
 	result := make([]model.NoticeItem, 0)
 	if err := buildModel().
-		Fields("id,title,content,type,target_type,target_ids,status,sort,remark,created_by,updated_by,created_at,updated_at,source_kind,delivery_settings").
-		Order("sort ASC, id DESC").
+		Fields("id,title,content,type,target_type,target_ids,status,remark,created_by,updated_by,created_at,updated_at,source_kind,delivery_settings").
+		Order("id DESC").
 		Limit((req.Page-1)*req.PageSize, req.PageSize).
 		Scan(&result); err != nil {
 		return nil, err
@@ -123,7 +123,6 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 					TargetType:       targetType,
 					TargetIds:        gjson.New(targetIds),
 					Status:           req.Status,
-					Sort:             req.Sort,
 					Remark:           req.Remark,
 					UpdatedBy:        userId,
 				}).
@@ -151,7 +150,6 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 				TargetType:       targetType,
 				TargetIds:        gjson.New(targetIds),
 				Status:           req.Status,
-				Sort:             req.Sort,
 				Remark:           req.Remark,
 				CreatedBy:        userId,
 			}).Insert(); err != nil {

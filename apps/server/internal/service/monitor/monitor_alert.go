@@ -173,7 +173,7 @@ func (s *sMonitor) AlertRuleList(ctx context.Context, input *model.MonitorAlertR
 		}
 		output.Total = total
 		var rows []entity.MonitorAlertRule
-		if err = query.Order("sort ASC,id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+		if err = query.Order("id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -237,7 +237,7 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 		data := do.MonitorAlertRule{Name: input.Name, Metric: input.Metric, Comparator: input.Comparator,
 			Threshold: input.Threshold, WindowMinutes: input.WindowMinutes, ConsecutiveHits: input.ConsecutiveHits,
 			CooldownSeconds: input.CooldownSeconds, Channels: gjson.New(channels), Receivers: gjson.New(encrypted),
-			SilencedUntil: silencedUntil, Status: input.Status, Sort: input.Sort, Remark: input.Remark, UpdatedBy: userId}
+			SilencedUntil: silencedUntil, Status: input.Status, Remark: input.Remark, UpdatedBy: userId}
 		if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, monitorEmailReceivers(receivers)); err != nil {
 			return err
 		}
@@ -457,7 +457,7 @@ func monitorAlertRuleItem(ctx context.Context, row entity.MonitorAlertRule) (mod
 	}, Id: row.Id, Name: row.Name, Metric: row.Metric, Comparator: row.Comparator,
 		Threshold: row.Threshold, WindowMinutes: row.WindowMinutes, ConsecutiveHits: row.ConsecutiveHits,
 		CooldownSeconds: row.CooldownSeconds, Channels: jsonStrings(row.Channels), Receivers: masked,
-		SilencedUntil: viewtime.Format(row.SilencedUntil), Status: row.Status, Sort: row.Sort, Remark: row.Remark}, nil
+		SilencedUntil: viewtime.Format(row.SilencedUntil), Status: row.Status, Remark: row.Remark}, nil
 }
 
 func decryptMonitorRuleReceivers(ctx context.Context, row entity.MonitorAlertRule) ([]string, error) {
@@ -608,7 +608,7 @@ func (s *sMonitor) EvaluateAlerts(ctx context.Context) error {
 		var rules []entity.MonitorAlertRule
 		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			return dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: scope.Id, Status: 1}).
-				Order("sort ASC,id ASC").Scan(&rules)
+				Order("id ASC").Scan(&rules)
 		}); err != nil {
 			errs = append(errs, inputerror.Wrap(err, "monitor.alert_rules_load_failed", i18n.Params{"tenant": scope.Id}))
 			continue

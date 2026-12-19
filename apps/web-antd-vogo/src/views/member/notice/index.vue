@@ -5,7 +5,7 @@ import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
-import { renderSafeMarkdown } from '@vben/utils';
+import { SafeMarkdownBody } from '@vben/common-ui';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -30,6 +30,7 @@ import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
+import { useListTotal } from '#/composables/use-list-total';
 import {
   useTableBatchSelection,
   useTableExportSelection,
@@ -61,6 +62,7 @@ const loading = ref(false);
 const saving = ref(false);
 const open = ref(false);
 const previewOpen = ref(false);
+const recipientCount = useListTotal();
 const recipientPage = ref(1);
 let recipientRequest = 0;
 const recipientsOpen = ref(false);
@@ -83,13 +85,11 @@ const form = reactive({
   content: '',
   id: undefined as string | undefined,
   remark: '',
-  sort: 0,
   status: 2,
   targetIds: [] as string[],
   targetType: 'all' as 'all' | 'groups' | 'members',
   title: '',
 });
-const previewHtml = computed(() => renderSafeMarkdown(form.content));
 const { hasAccessByCodes } = useAccess();
 // 发布、撤回和修改已发布的通知都要求“发布会员通知”权限：没有权限时状态不可改，已发布的通知不能编辑。
 const canPublish = computed(() => hasAccessByCodes(['member:notice:publish']));
@@ -126,12 +126,6 @@ const columns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('operations.common.sort'),
-    width: LIST_WIDTH.sort,
-  },
   ...createAuditColumns(),
   createActionColumn('more'),
 ]);
@@ -194,23 +188,24 @@ async function loadOptions() {
 }
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       ...applied.value.search,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getMemberNoticeListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('member_notice', listParams, data);
 
     rows.value = data.items;
     pagination.total = data.total;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -223,7 +218,6 @@ function edit(record?: MemberApi.NoticeItem) {
           content: '',
           id: undefined,
           remark: '',
-          sort: 0,
           status: 2,
           targetIds: [],
           targetType: 'all',
@@ -282,15 +276,19 @@ function showPreview(record: MemberApi.NoticeItem) {
 
 async function loadRecipients(page = 1) {
   const seq = ++recipientRequest;
-  const data = await getMemberNoticeRecipientsApi({
+  const params = {
     noticeId: recipientNoticeId.value,
     page,
     pageSize: 20,
-  });
+  };
+  const data = await getMemberNoticeRecipientsApi(params);
   if (seq !== recipientRequest) return false;
   recipientPage.value = page;
   recipients.value = data.items;
   recipientTotal.value = data.total;
+  recipientCount.update(data, (options) =>
+    getMemberNoticeRecipientsApi({ ...params, exactTotal: true }, options),
+  );
   return true;
 }
 
@@ -305,14 +303,16 @@ onMounted(async () => {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
 }
 const initialListSearch = { ...search };
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleListSearch,
 } = useListQuery({
@@ -322,6 +322,7 @@ const {
   clearSelection: clearBatchSelection,
 });
 function handleListReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   Object.assign(search, initialListSearch);
   handleListSearch();
@@ -433,6 +434,8 @@ function moreActions(record: MemberApi.NoticeItem) {
     ></template>
     <div v-access:code="'member:notice:list'">
       <a-table
+        :sorting="sorting"
+        sort-resource="memberNotice"
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
@@ -550,7 +553,9 @@ function moreActions(record: MemberApi.NoticeItem) {
         </a-form>
       </FormDrawer>
       <a-modal v-model:open="previewOpen" :footer="null" :title="form.title" :width="760">
-        <article class="prose max-w-none" v-html="previewHtml"></article>
+        <article class="prose max-w-none">
+          <SafeMarkdownBody :content="form.content" />
+        </article>
       </a-modal>
       <a-drawer
         v-model:open="recipientsOpen"
@@ -568,6 +573,7 @@ function moreActions(record: MemberApi.NoticeItem) {
               pageSize: 20,
               showSizeChanger: false,
               total: recipientTotal,
+              showTotal: recipientCount.text,
             }"
             row-key="memberId"
             @change="(page: any) => loadRecipients(page.current || 1)"

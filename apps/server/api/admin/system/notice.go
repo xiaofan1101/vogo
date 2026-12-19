@@ -34,7 +34,6 @@ type NoticeItem struct {
 	TargetType string   `json:"targetType"`
 	TargetIds  []string `json:"targetIds"`
 	Status     int      `json:"status"`
-	Sort       int      `json:"sort"`
 	Remark     string   `json:"remark"`
 }
 
@@ -49,7 +48,6 @@ type NoticeEditReq struct {
 	TargetType       string  `json:"targetType" d:"all" v:"in:all,users#notice.target_type_invalid"`
 	TargetIds        []int64 `json:"targetIds" v:"max-length:500#notice.target_users_too_many" dc:"接收范围为 users 时的接收用户ID，服务层限制最多500项；接收范围为 all 时忽略"`
 	Status           int     `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
-	Sort             int     `json:"sort" d:"0"`
 	Remark           string  `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 

@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/relations"
 	"vogo/internal/model"
@@ -98,7 +99,7 @@ func (s *Service) AppList(ctx context.Context, in model.ConfigCenterAppListInput
 	items := make([]model.ConfigCenterAppItem, 0)
 	if err = buildModel().
 		Fields("id, app_id, name, owner, description, status, created_by, updated_by, created_at, updated_at").
-		Order("created_at DESC, id DESC").
+		Order(listfilter.Order(ctx, "configApp", "", "created_at DESC, id DESC")).
 		Limit((page-1)*pageSize, pageSize).
 		Scan(&items); err != nil {
 		return nil, err

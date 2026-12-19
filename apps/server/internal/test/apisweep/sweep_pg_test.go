@@ -39,7 +39,7 @@ func TestEveryAPIRouteRunsPostgres(t *testing.T) {
 	s.login(t)
 	s.setup(t)
 	for _, op := range ordered(ops) {
-		s.run(op)
+		s.run(t, op)
 	}
 	s.background(t)
 	rep := s.report(ops)
@@ -124,7 +124,8 @@ func (s *sweep) setup(t *testing.T) {
 }
 
 // run 按接口的每种填法各调一次；一种身份没有权限时换下一种。
-func (s *sweep) run(op *operation) {
+func (s *sweep) run(t *testing.T, op *operation) {
+	sorted := false
 	if _, skip := notCalled[op.key()]; skip {
 		return
 	}
@@ -140,6 +141,10 @@ func (s *sweep) run(op *operation) {
 		}
 		for _, who := range identities {
 			res := s.do(op, who, variant, req)
+			if !sorted && op.Method == "GET" && op.queryParams["sortBy"] != nil && res.Status == 200 && res.Code == consts.CodeSuccess {
+				sorted = true
+				s.checkListOrder(t, op, who, req)
+			}
 			if res.Code != consts.CodeNoPermission && res.Code != consts.CodeNotLoggedIn {
 				break
 			}

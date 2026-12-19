@@ -24,6 +24,7 @@ import (
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
@@ -303,9 +304,9 @@ func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListI
 	if err != nil {
 		return nil, err
 	}
-	offset := (req.Page - 1) * req.PageSize
+	order := listfilter.Order(ctx, "tenantOrder", "o.", "o.created_at DESC, o.id DESC")
 	var items []model.CommerceOrderItem
-	if err = query.
+	if err = pgmodel.OrderedPage(query, "o.id", order, req.Page, req.PageSize).
 		LeftJoin("public.tenant", "t", "t.id = o.tenant_id").
 		LeftJoin("public.tenant_package", "tp", "tp.id = o.package_id").
 		Fields(`o.id, o.order_no, o.tenant_id, COALESCE(t.name, '') AS tenant_name,
@@ -313,8 +314,6 @@ func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListI
 			o.amount_cents, o.currency, o.months, o.status, o.pay_method, o.order_type,
 			COALESCE(to_char(o.paid_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS paid_at,
 			COALESCE(to_char(o.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
-		OrderDesc("o.created_at").
-		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
 		return nil, err
 	}
@@ -620,9 +619,9 @@ func (s *sCommerce) PaymentList(ctx context.Context, req *model.CommercePaymentL
 	if err != nil {
 		return nil, err
 	}
-	offset := (req.Page - 1) * req.PageSize
+	order := listfilter.Order(ctx, "tenantPayment", "p.", "p.created_at DESC, p.id DESC")
 	var items []model.CommercePaymentItem
-	if err = query.
+	if err = pgmodel.OrderedPage(query, "p.id", order, req.Page, req.PageSize).
 		LeftJoin("public.tenant_order", "o", "o.id = p.order_id").
 		Fields(`p.id, p.tenant_id, p.order_id, COALESCE(o.order_no, '') AS order_no,
 			p.provider, p.provider_trade_no, p.amount_cents, p.status,
@@ -631,8 +630,6 @@ func (s *sCommerce) PaymentList(ctx context.Context, req *model.CommercePaymentL
 			COALESCE(p.raw_payload->>'remark', '') AS remark,
 			COALESCE(p.raw_payload->>'confirmedByName', '') AS confirmed_by_name,
 			COALESCE(p.raw_payload->>'confirmedAt', '') AS confirmed_at`).
-		OrderDesc("p.created_at").
-		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
 		return nil, err
 	}
@@ -657,16 +654,14 @@ func (s *sCommerce) RefundList(ctx context.Context, req *model.CommerceRefundLis
 	if err != nil {
 		return nil, err
 	}
-	offset := (req.Page - 1) * req.PageSize
+	order := listfilter.Order(ctx, "tenantRefund", "r.", "r.created_at DESC, r.id DESC")
 	var items []model.CommerceRefundItem
-	if err = query.
+	if err = pgmodel.OrderedPage(query, "r.id", order, req.Page, req.PageSize).
 		LeftJoin("public.tenant_order", "o", "o.id = r.order_id").
 		Fields(`r.id, r.tenant_id, r.order_id, COALESCE(o.order_no, '') AS order_no,
 			r.amount_cents, r.status, r.reason, r.provider, r.provider_refund_no, r.last_error_code,
 			COALESCE(to_char(r.refunded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS refunded_at,
 			COALESCE(to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
-		OrderDesc("r.created_at").
-		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
 		return nil, err
 	}
@@ -853,9 +848,9 @@ func (s *sCommerce) InvoiceList(ctx context.Context, req *model.CommerceInvoiceL
 	if err != nil {
 		return nil, err
 	}
-	offset := (req.Page - 1) * req.PageSize
+	order := listfilter.Order(ctx, "tenantInvoice", "i.", "i.created_at DESC, i.id DESC")
 	var items []model.CommerceInvoiceItem
-	if err = query.
+	if err = pgmodel.OrderedPage(query, "i.id", order, req.Page, req.PageSize).
 		LeftJoin("public.tenant", "t", "t.id = i.tenant_id").
 		LeftJoin("public.tenant_order", "o", "o.id = i.order_id").
 		Fields(`i.id, i.tenant_id, COALESCE(t.name, '') AS tenant_name, i.order_id,
@@ -864,8 +859,6 @@ func (s *sCommerce) InvoiceList(ctx context.Context, req *model.CommerceInvoiceL
 			COALESCE(i.attachment_id, 0) AS attachment_id, COALESCE(i.file_url, '') AS file_url,
 			COALESCE(to_char(i.issued_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS issued_at,
 			COALESCE(to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
-		OrderDesc("i.created_at").
-		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
 		return nil, err
 	}
@@ -1005,9 +998,9 @@ func (s *sCommerce) ContractList(ctx context.Context, req *model.CommerceContrac
 	if err != nil {
 		return nil, err
 	}
-	offset := (req.Page - 1) * req.PageSize
+	order := listfilter.Order(ctx, "tenantContract", "c.", "c.created_at DESC, c.id DESC")
 	var items []model.CommerceContractItem
-	if err = query.
+	if err = pgmodel.OrderedPage(query, "c.id", order, req.Page, req.PageSize).
 		LeftJoin("public.tenant", "t", "t.id = c.tenant_id").
 		LeftJoin("public.tenant_order", "o", "o.id = c.order_id").
 		Fields(`c.id, c.tenant_id, COALESCE(t.name, '') AS tenant_name, c.order_id,
@@ -1016,8 +1009,6 @@ func (s *sCommerce) ContractList(ctx context.Context, req *model.CommerceContrac
 			COALESCE(to_char(c.reviewed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS reviewed_at,
 			COALESCE(to_char(c.archived_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS archived_at,
 			COALESCE(to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
-		OrderDesc("c.created_at").
-		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
 		return nil, err
 	}

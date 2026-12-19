@@ -1,20 +1,14 @@
 <script lang="ts" setup>
-import { computed } from 'vue';
-
-import { renderSafeMarkdown } from '../../../../packages/utils/src/safe-markdown';
+import SafeMarkdownBody from '../../../../packages/effects/common-ui/src/components/safe-markdown-body/safe-markdown-body.vue';
 
 defineOptions({ name: 'SafeMarkdown' });
 
-const props = defineProps<{ content: string }>();
-
-// 只渲染 Markdown 转换器的输出。转换器会转义原始 HTML，并限制链接地址。
-const html = computed(() => renderSafeMarkdown(props.content || ''));
+defineProps<{ content: string }>();
 </script>
 
 <template>
   <article class="markdown-body">
     <slot></slot>
-    <!-- eslint-disable-next-line vue/no-v-html -->
-    <div v-html="html"></div>
+    <SafeMarkdownBody :content="content" />
   </article>
 </template>

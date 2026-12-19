@@ -51,7 +51,8 @@ func Start(t *testing.T, helper, application string, env map[string]string) *Wor
 	query.Set("application_name", application)
 	u.RawQuery = query.Encode()
 	cmd := exec.Command(executable, "-test.run=^"+regexp.QuoteMeta(helper)+"$", "-test.v", "-test.timeout=2m")
-	cmd.Env = append(os.Environ(), pgtest.PostgresDSNEnv+"="+u.String())
+	// 子进程始终只持有受限账号。测试分区的清理由父进程负责。
+	cmd.Env = append(os.Environ(), pgtest.PostgresDSNEnv+"="+u.String(), pgtest.PartitionCleanupDSNEnv+"=")
 	for key, value := range env {
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}

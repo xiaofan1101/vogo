@@ -71,7 +71,7 @@ func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionLis
 	}
 	items := make([]jobmodel.ExecutionItem, 0)
 	err = model.Fields(executionItemFields).
-		Order("e.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
+		Order("e.created_at DESC,e.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
 	for index := range items {
 		items[index].Error = executionErrorText(ctx, items[index].Error)
 	}

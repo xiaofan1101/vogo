@@ -4,7 +4,7 @@ export interface PermissionDraft {
   name: string;
   code: string;
   status: number;
-  sort: number;
+  sort?: number;
   remark: string;
   validFrom?: string;
   validUntil?: string;
@@ -29,7 +29,7 @@ export function draftFromWorkspace(workspace: RoleApi.Workspace): PermissionDraf
     name: role.name || '',
     code: role.code || '',
     status: role.status ?? 1,
-    sort: role.sort ?? 0,
+    sort: role.id && role.id !== '0' ? role.sort : undefined,
     remark: role.remark || '',
     validFrom: role.validFrom || undefined,
     validUntil: role.validUntil || undefined,
@@ -52,6 +52,7 @@ export function copyDraftFromWorkspace(
     code: `${draft.code}_copy`,
     name: `${draft.name}${nameSuffix}`,
     status: 1,
+    sort: undefined,
     validFrom: undefined,
     validUntil: undefined,
   };

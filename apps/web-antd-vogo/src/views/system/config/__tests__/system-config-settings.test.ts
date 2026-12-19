@@ -111,7 +111,7 @@ async function flush() {
 async function mountPage() {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp({ render: () => h(ConfigPage) });
+  const app = createApp(ConfigPage);
   app.use(Antd);
   app.directive('access', {});
   app.mount(host);
@@ -209,8 +209,15 @@ describe('system config settings', () => {
     expect(textarea.value).toBe(agreement.value);
     const preview = document.querySelector('[data-test="markdown-preview"]')!;
     expect(preview.querySelector('h2')?.textContent).toBe('一、适用范围');
+    expect(preview.querySelector('h2')?.dataset.sourceLine).toBe('0');
     expect(preview.querySelector('img')).toBeNull();
     expect(preview.textContent).toContain('<img src=x onerror=alert(1)>');
+    textarea.value = '更新\n\n## 新标题\n[无效链接](javascript:alert(1))';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    await nextTick();
+    expect(preview.querySelector('h2')?.textContent).toBe('新标题');
+    expect(preview.querySelector('h2')?.dataset.sourceLine).toBe('2');
+    expect(preview.querySelector('a')).toBeNull();
   });
 
   it('saves only the changed values in one request', async () => {

@@ -37,26 +37,27 @@ const columns = computed(() => [
 // 岗位在账号上维护，这里只查看；调整岗位请到用户编辑。
 async function loadMembers() {
   if (!props.post) return;
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const data = await getUserListApi({
       filters: JSON.stringify({ postId: props.post.id }),
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       username: applied.value.keyword || undefined,
     });
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     members.value = data.items;
     pagination.total = data.total;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   search: handleSearch,
 } = useListQuery({
   filters: () => ({ keyword: keyword.value.trim() }),
@@ -76,8 +77,8 @@ watch(
   ([value]) => {
     members.value = [];
     pagination.total = 0;
+    sorting.reset(true);
     if (!value) {
-      beginRequest();
       exportSelection.clearSelection();
       loading.value = false;
       return;
@@ -104,6 +105,9 @@ watch(
     />
     <TableExportScope :selection="exportSelection" v-slot="{ rowSelection }">
       <a-table
+        :sorting="sorting"
+        sort-resource="user"
+        :sort-fields="['username']"
         :row-selection="rowSelection"
         :columns="columns"
         :data-source="members"

@@ -93,7 +93,7 @@ func TestEditingBuiltInDataKeepsTheSeedKeyUnlessTheTextChangedPostgres(t *testin
 			input := &model.MenuEditInput{Id: menu.Id, Pid: menu.Pid, Name: menu.Name, Title: title, Path: menu.Path, Component: menu.Component,
 				Icon: menu.Icon, Type: menu.Type, AuthCode: menu.AuthCode, Redirect: menu.Redirect, HideInMenu: menu.HideInMenu,
 				AffixTab: menu.AffixTab, KeepAlive: menu.KeepAlive, Link: menu.Link, IframeSrc: menu.IframeSrc, Status: menu.Status,
-				Sort: menu.Sort + 1, Remark: menu.Remark}
+				Remark: menu.Remark}
 			if err := Menu().Edit(ctx, input); err != nil {
 				t.Fatalf("edit built-in menu: %v", err)
 			}
@@ -122,7 +122,7 @@ func TestEditingBuiltInDataKeepsTheSeedKeyUnlessTheTextChangedPostgres(t *testin
 		}
 		editPost := func(name string) string {
 			t.Helper()
-			input := &model.PostEditInput{Id: post["id"].Int64(), Name: name, Code: post["code"].String(), Status: post["status"].Int(), Sort: post["sort"].Int(), Remark: post["remark"].String()}
+			input := &model.PostEditInput{Id: post["id"].Int64(), Name: name, Code: post["code"].String(), Status: post["status"].Int(), Sort: new(post["sort"].Int()), Remark: post["remark"].String()}
 			if err := systemorg.Post().Edit(ctx, input); err != nil {
 				t.Fatalf("edit built-in post: %v", err)
 			}

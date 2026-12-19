@@ -66,6 +66,8 @@ const {
   selectedNamespace,
   namespaceParentLabel,
   hasDraftChanges,
+  appSorting,
+  itemSorting,
   loadApps,
   loadNamespaces,
   loadItems,
@@ -121,7 +123,6 @@ const itemColumns = computed(() => [
   { dataIndex: 'valueType', title: $t('config-center.common.type'), width: 100 },
   { dataIndex: 'changeType', title: $t('config-center.common.change'), width: 90 },
   { dataIndex: 'status', title: $t('config-center.common.status'), width: LIST_WIDTH.status },
-  { dataIndex: 'sort', title: $t('config-center.common.sort'), width: LIST_WIDTH.sort },
   ...createAuditColumns(),
   createActionColumn(1),
 ]);
@@ -331,6 +332,8 @@ async function appSaved(id: string, creating: boolean) {
       <section v-if="!selectedApp" class="app-catalog">
         <a-table
           v-if="apps.length > 0 || loading"
+          :sorting="appSorting"
+          sort-resource="configApp"
           :columns="appColumns"
           :custom-row="appRowProps"
           :data-source="apps"
@@ -659,6 +662,8 @@ async function appSaved(id: string, creating: boolean) {
 
               <a-table
                 v-if="itemTotal > 0 || loading"
+                :sorting="itemSorting"
+                sort-resource="configItem"
                 :columns="itemColumns"
                 data-field-resource="config-center:item"
                 :data-source="items"

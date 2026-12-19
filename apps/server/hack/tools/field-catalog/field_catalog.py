@@ -49,13 +49,13 @@ OVERRIDES = {
 # These are dedicated authority/protocol tools, not ordinary data fields.
 EXCLUDED_PREFIXES = ['/admin/oper-log/modules','/admin/dept/members','/admin/dept/member-primary','/admin/dept/member-associate','/admin/role/members/','/admin/dict-data/options','/admin/config/settings','/admin/attachment/usage','/admin/attachment/references','/admin/attachment/chunk/','/admin/storage-config/','/admin/cron/handlers','/admin/cron/preview','/admin/cron/log/confirm','/admin/member/oauth/','/admin/member/sms-login/','/admin/identity-source/','/admin/flow-center/','/admin/notification-center/','/admin/open-api/','/admin/role/workspace','/admin/role/scope-preview','/admin/platform/backup/download','/admin/platform/backup/export','/admin/platform/backup/restore','/admin/auth/','/admin/user/info','/admin/user/change-password','/admin/user/preferences','/admin/menu/all','/admin/deleted-data/','/admin/system/migration','/admin/migration/','/admin/queue/','/admin/storage/','/admin/monitor/overview','/admin/monitor/server','/admin/online/','/admin/dashboard/']
 EXCLUDED_PREFIXES += ['/admin/platform/tenant/admins','/admin/platform/tenant/admin-password/','/admin/platform/tenant/provision/','/admin/platform/tenant/purged/','/admin/lock-screen/','/admin/platform/agent-manager/gateway-certificate','/admin/platform/commerce/payment/config','/admin/platform/commerce/payment/channel-list','/admin/monitor/alert-rules/test-channel']
-STRUCTURAL = {'id','ids','tenantId','page','pageSize','total','totalCapped','confirmRequired','confirmed','items','item','children','records','record','detail','data','success','message','resource','resources','targetTenantId','revision','version','catalogVersion','expectedVersion','expectedDraftVersion','draftVersion','keepSecret','secretSettingsMode','secretSettings','activation','arch','os','validityMinutes','replace','reset','removeMissing','deleteBatchId','deleteParentId','isBuiltin','isPlatformSuperAdmin','hasChildren','parentId','pid','treePath','level','enabledActions','searchableFields','effectiveStatus','validityState','retainedPerNamespace','editable','tenantBaseline'}
+STRUCTURAL = {'canReorder','id','ids','tenantId','page','pageSize','total','totalCapped','confirmRequired','confirmed','items','item','children','records','record','detail','data','success','message','resource','resources','targetTenantId','revision','version','catalogVersion','expectedVersion','expectedDraftVersion','draftVersion','keepSecret','secretSettingsMode','secretSettings','activation','arch','os','validityMinutes','replace','reset','removeMissing','deleteBatchId','deleteParentId','isBuiltin','isPlatformSuperAdmin','hasChildren','parentId','pid','treePath','level','enabledActions','searchableFields','effectiveStatus','validityState','retainedPerNamespace','editable','tenantBaseline'}
 AUTHORITY = {'identitySourceId','localLoginEnabled','fieldPermissions','apiPermissions','menuIds','roleIds','deptScopeIds','deptIds','dataScope','apiRoleId','apiRoleName','mustChangePassword','lockedUntil','isLocked','mfaEnabled'}
 SECRET = {'password','passwordHash','secretHash','token','accessToken','refreshToken','privateKey','privateKeyCiphertext','apiTokenHash','sessionVersion','clientSecret','secretKey','apiKey','secret','accessKeySecret','sealedPrivateKey','privateKeyPem','apiV3Key','appAuthToken','callbackSecret','alipayPublicKey','platformPublicKey','clientKey','clientCert'}
 AUDIT = {'createdAt','updatedAt','deletedAt','createdBy','updatedBy','deletedBy','createdByName','updatedByName','deletedByName'}
 # Transport parameters are not business field writes/queries.
 # Operator confirmation belongs to the request, never to an editable resource.
-CONTROL = {'operatorCode','filters','keyword','query','search','sortBy','sortOrder','orderBy','order','limit','offset','cursor','format','strategy','force','action','mode','nameLike','targetEnvironmentId','sourceNamespaceId','file','confirm','requestId','operation','pendingOnly','waitSeconds','reprovision'}
+CONTROL = {'originalIds','operatorCode','filters','keyword','query','search','sortBy','sortDirection','sortOrder','orderBy','order','limit','offset','cursor','format','strategy','force','action','mode','nameLike','targetEnvironmentId','sourceNamespaceId','file','confirm','requestId','operation','pendingOnly','waitSeconds','reprovision'}
 COLUMN_ALIAS = {'emailVerified':'email_verified_at','enabled':'status','environmentId':'runtime_environment_id','avatarAttachmentId':'avatar_attachment_id','triggerType':'schedule_type','until':'silenced_until','draining':'drain_requested'}
 FIELD_DEFAULTS = {('system:user','email'):'hidden',('system:user','phone'):'hidden'}
 SENSITIVE = {'email','phone','realName','birthday','balance','points','address','registerIp','ip','clientIp','userAgent','requestBody','responseBody','content','payload','handlerParams','configurations','snapshot','diff','beforeData','afterData'}
@@ -244,6 +244,7 @@ for path, methods in SPEC['paths'].items():
   ROUTES[key]={'resource':owner,'inputs':inputs,'queries':queries,'outputs':outputs,'recordKey':'id' if 'id' in request else 'ids' if 'ids' in request else '', 'operation':op.get('operationId','')}
 # Search aliases and resource ownership are reviewed against SchemaFor and service calls.
 FILTER_OWNERS = {
+ 'exportTask':'system:export-task','operLog':'monitor:oper-log','loginLog':'monitor:login-log','docCategory':'cms:doc-category',
  'user':'system:user','role':'system:role','menu':'system:menu','dept':'system:dept','post':'system:post','notice':'system:notice','dictType':'system:dict-type','dictData':'system:dict-data','attachment':'system:attachment','cron':'system:cron','cronLog':'system:cron-log',
  'member':'member:tenant-member','memberGroup':'member:group','memberMenu':'member:menu','memberLevel':'member:level','memberNotice':'member:notice','memberCheckin':'member:checkin','memberPointsLog':'member:points-log','memberBalanceLog':'member:balance-log','memberLoginLog':'member:login-log',
  'cmsArticle':'cms:article','configApp':'config-center:app','configEnvironment':'config-center:environment','configCluster':'config-center:cluster','configNamespace':'config-center:namespace','configLink':'config-center:link','configItem':'config-center:item','configRelease':'config-center:release','configInstance':'config-center:instance',
@@ -253,7 +254,10 @@ FILTER_OWNERS = {
 filter_catalog=json.loads((SERVER/'internal/library/listfilter/catalog.json').read_text())
 for code in GENERATED:
  if code in filter_catalog:FILTER_OWNERS[code]=code
+# Dedicated endpoints have no field policy or advanced filters. Their sort allowlist still applies.
+SORT_ONLY = {'configChange','subscription','dataExport','templates','delivery','flowDefinition'}
 for alias,config in filter_catalog.items():
+ if alias in SORT_ONLY and config.get('sortable') and not config['fields']:continue
  if alias not in FILTER_OWNERS: raise ValueError('unclassified list filter '+alias)
  owner=FILTER_OWNERS[alias]
  for field in config['fields']:
@@ -261,6 +265,9 @@ for alias,config in filter_catalog.items():
   add_field(owner,key)
   deps=field.get('permissions',[])
   if deps:RESOURCES[owner]['fields'][key]['sources']=[owner+'.'+dep for dep in deps if dep!=key]
+# Dragging writes a whole sibling group rather than a numeric field on an edit form.
+for resource in ('system:dept','system:menu','member:menu'):
+ add_field(resource,'sort',writable=True)
 # Relations / aliases inherit every source restriction as well as their own mode.
 SOURCES={
  'deptName':['system:dept.name'], 'categoryName':['cms:doc-category.name'],

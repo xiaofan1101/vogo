@@ -67,7 +67,7 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 		UpdatedAt       *gtime.Time `json:"updated_at"`
 	}
 	err = model.Fields("r.id,r.name,r.job_id,COALESCE(j.name,'') AS job_name,r.event_types,r.channel,r.receivers,r.cooldown_seconds,r.status,r.created_by,r.updated_by,r.created_at,r.updated_at").
-		Order("r.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows)
+		Order("r.created_at DESC,r.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows)
 	if err != nil {
 		return nil, err
 	}

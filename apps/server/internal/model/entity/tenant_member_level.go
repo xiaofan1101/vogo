@@ -17,7 +17,6 @@ type TenantMemberLevel struct {
 	PointsMin int64       `json:"points_min" orm:"points_min" description:""`
 	Discount  float64     `json:"discount"   orm:"discount"   description:""`
 	Status    int         `json:"status"     orm:"status"     description:""`
-	Sort      int         `json:"sort"       orm:"sort"       description:""`
 	Remark    string      `json:"remark"     orm:"remark"     description:""`
 	CreatedBy int64       `json:"created_by" orm:"created_by" description:""`
 	UpdatedBy int64       `json:"updated_by" orm:"updated_by" description:""`

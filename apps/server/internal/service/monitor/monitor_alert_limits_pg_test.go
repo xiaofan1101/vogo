@@ -154,8 +154,8 @@ func TestMonitorAlertRulesAreCappedPostgres(t *testing.T) {
 	if _, err := Monitor().AlertRuleSave(tenant.ctx, fast); err == nil {
 		t.Fatal("a rule without a cooldown must be rejected")
 	}
-	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status,sort)
-		SELECT $1::bigint+g,$2,'既有规则'||g,'cron.failed_count','>',1000,60,1,300,'[]'::jsonb,2,0 FROM generate_series(1,100) g`, snowflake.GenID()+1<<40, tenant.id); err != nil {
+	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status)
+		SELECT $1::bigint+g,$2,'既有规则'||g,'cron.failed_count','>',1000,60,1,300,'[]'::jsonb,2 FROM generate_series(1,100) g`, snowflake.GenID()+1<<40, tenant.id); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput("第 101 条", "inbox", fmt.Sprint(tenant.user))); err == nil || !strings.Contains(err.Error(), "上限") {
@@ -186,8 +186,8 @@ func TestDisabledTenantsAreNotEvaluatedOrDeliveredPostgres(t *testing.T) {
 	reachEveryTenantInOneRound(t)
 	ctx := context.Background()
 	rule := snowflake.GenID()
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status,sort)
-		VALUES($1,$2,'停用租户规则','cron.failed_count','>=',0,60,1,300,'[]'::jsonb,1,0)`, rule, tenant.id); err != nil {
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status)
+		VALUES($1,$2,'停用租户规则','cron.failed_count','>=',0,60,1,300,'[]'::jsonb,1)`, rule, tenant.id); err != nil {
 		t.Fatal(err)
 	}
 	delivery := insertQueuedMonitorEmail(t, tenant.id, tenant.email)
@@ -279,13 +279,16 @@ func TestMonitorAlertDispatchReleasesDeliveriesAfterTheTenantBudgetPostgres(t *t
 			t.Fatal(err)
 		}
 	}
+	// 第一条投递恰好用完本轮预算，领取和写回的数据库耗时不影响断言。
+	current := time.Now()
+	now := func() time.Time { return current }
 	delivered := 0
 	slow := func(context.Context, entity.MonitorAlertDelivery) error {
 		delivered++
-		time.Sleep(100 * time.Millisecond)
+		current = current.Add(monitorAlertTenantDispatchBudget)
 		return nil
 	}
-	if err := processTenantAlertDeliveries(ctx, tenant.id, time.Now().Add(50*time.Millisecond), slow); err != nil {
+	if err := processTenantAlertDeliveries(ctx, tenant.id, now, slow); err != nil {
 		t.Fatal(err)
 	}
 	if delivered != 1 {
@@ -310,7 +313,7 @@ func TestStaleTestEmailIsCancelledNotRequeuedPostgres(t *testing.T) {
 		VALUES($1,$2,0,'email','sending',NOW()-INTERVAL '1 hour',NOW()-INTERVAL '1 hour')`, id, tenant.id); err != nil {
 		t.Fatal(err)
 	}
-	if err := processTenantAlertDeliveries(ctx, tenant.id, time.Now().Add(time.Minute), func(context.Context, entity.MonitorAlertDelivery) error {
+	if err := processTenantAlertDeliveries(ctx, tenant.id, time.Now, func(context.Context, entity.MonitorAlertDelivery) error {
 		t.Error("a test email must never be delivered as an alert")
 		return nil
 	}); err != nil {

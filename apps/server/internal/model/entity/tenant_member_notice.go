@@ -21,7 +21,6 @@ type TenantMemberNotice struct {
 	TargetIds     *gjson.Json `json:"target_ids"      orm:"target_ids"      description:""`
 	Status        int         `json:"status"          orm:"status"          description:""`
 	PublishedAt   *gtime.Time `json:"published_at"    orm:"published_at"    description:""`
-	Sort          int         `json:"sort"            orm:"sort"            description:""`
 	Remark        string      `json:"remark"          orm:"remark"          description:""`
 	CreatedBy     int64       `json:"created_by"      orm:"created_by"      description:""`
 	UpdatedBy     int64       `json:"updated_by"      orm:"updated_by"      description:""`

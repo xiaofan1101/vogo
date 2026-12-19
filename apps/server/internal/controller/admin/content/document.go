@@ -2,14 +2,19 @@ package content
 
 import (
 	"context"
-	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/content"
+	"vogo/internal/library/listfilter"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	contentservice "vogo/internal/service/content"
 )
 
 func (c *cCms) DocumentCategoryList(ctx context.Context, req *v1.CmsDocumentCategoryListReq) (*v1.CmsDocumentCategoryListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "docCategory", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := contentservice.Cms().DocumentCategoryList(ctx, &model.CmsCategoryListInput{
 		Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status,
 	})

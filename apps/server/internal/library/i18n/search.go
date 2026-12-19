@@ -45,11 +45,21 @@ func ParamsSearchCondition(ctx context.Context, paramsColumn, keyword string) (s
 	if keyword == "" {
 		return "", nil
 	}
+	pattern := LikePattern(keyword)
 	conditions := []string{"(jsonb_typeof(v) IN ('string','number') AND v #>> '{}' ILIKE ?)"}
-	args := []any{LikePattern(keyword)}
+	args := []any{pattern}
+	// 空对象没有可搜索的值。普通关键字还可先用 jsonb 文本的 trigram 索引缩小范围，
+	// 再逐值复核，避免把参数名当成命中。翻译文案和 JSON 会转义的字符不一定原样存储。
+	prefilter := paramsColumn + " <> '{}'::jsonb"
 	if keys := MatchingKeys(FromContext(ctx), Keys(nil), keyword); len(keys) > 0 {
 		conditions = append(conditions, "(jsonb_typeof(v) = 'object' AND v->>'key' IN (?))")
 		args = append(args, keys)
+	} else if !strings.ContainsFunc(keyword, func(r rune) bool { return r < ' ' || r == '"' || r == '\\' }) {
+		prefilter = paramsColumn + "::text ILIKE ?"
+		args = append(args, pattern)
 	}
-	return "EXISTS (SELECT 1 FROM jsonb_path_query(" + paramsColumn + ", 'strict $.**') v WHERE " + strings.Join(conditions, " OR ") + ")", args
+	// 保留相同的递归取值范围。参数树通常很小，直接用 jsonb_path_query 时 PostgreSQL
+	// 每行按 1000 个节点估算，常见词的分页会为这段过滤耗费大量时间做 JIT 编译。
+	values := "jsonb_array_elements(jsonb_path_query_array(" + paramsColumn + ", 'strict $.**'))"
+	return "(" + prefilter + " AND EXISTS (SELECT 1 FROM " + values + " v WHERE " + strings.Join(conditions, " OR ") + "))", args
 }

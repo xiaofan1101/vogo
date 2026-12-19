@@ -15,6 +15,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
@@ -157,7 +158,7 @@ func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Defin
 		}
 		p, n := bounds(q)
 		var rows []entity.FlowDefinition
-		if e = m.Fields("d."+strings.ReplaceAll(definitionFields, ",", ",d.")).OrderDesc("d.updated_at").OrderDesc("d.id").Page(p, n).Scan(&rows); e != nil {
+		if e = m.Fields("d."+strings.ReplaceAll(definitionFields, ",", ",d.")).Order(listfilter.Order(ctx, "flowDefinition", "d.", "d.updated_at DESC, d.id DESC")).Page(p, n).Scan(&rows); e != nil {
 			return e
 		}
 		for _, r := range rows {

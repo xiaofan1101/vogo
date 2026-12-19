@@ -24,7 +24,7 @@
     "tableDescription": "Description de la table",
     "addCommonFields": "Compléter les champs communs",
     "menuName": "Nom du menu",
-    "menuOrder": "Ordre du menu",
+    "defaultOrder": "Tri par défaut",
     "menuConfiguration": "Configuration du menu",
     "menuIcon": "Icône du menu",
     "viewAndContinueConfiguringPreviousGenerationRecords": "Consulter et poursuivre la configuration des générations précédentes",

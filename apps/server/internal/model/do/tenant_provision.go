@@ -23,7 +23,6 @@ type TenantProvision struct {
 	ExpireAt                *gtime.Time //
 	GraceDays               any         //
 	Status                  any         // 建好后的租户状态: 1启用 2停用 3已过期 4宽限期
-	Sort                    any         //
 	Remark                  any         //
 	QuotaOverrides          *gjson.Json // 新增时填的配额覆盖值：{"max_users": 50, "max_storage": 1024, "rate_limit_scale": 20}，只有填了的项；建好后写进 tenant 的 quota_* 列
 	Reprovision             any         // 用数据已清除的租户的原租户号重新开通：建之前核对旧租户行是已清除的并删掉它，其余和新增一样从零建，不带旧数据

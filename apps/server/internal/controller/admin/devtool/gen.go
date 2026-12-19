@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/devtool"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/model"
 	devtoolservice "vogo/internal/service/devtool"
 	"vogo/utility/viewtime"
@@ -63,6 +64,10 @@ func (c *cGen) CreateTable(ctx context.Context, req *v1.GenCreateTableReq) (res 
 
 // List 获取生成配置列表
 func (c *cGen) List(ctx context.Context, req *v1.GenCodesListReq) (res *v1.GenCodesListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "gen", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := devtoolservice.Gen().List(ctx, model.GenCodesListInput{
 		Page: req.Page, PageSize: req.PageSize, GenType: req.GenType, VarName: req.VarName, GenStatus: req.GenStatus,
 	})

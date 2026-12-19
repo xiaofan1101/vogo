@@ -181,3 +181,15 @@ describe('全量导出范围', () => {
     expect(listExport.value?.filters).toEqual({ pending: false, priority: -1, status: 0 });
   });
 });
+
+it('separates sorting from fixed context and active filters', () => {
+  const { setListExport, listExport } = useListExport();
+  const order = { sortBy: 'value', sortDirection: 'desc' };
+  setListExport('dict_data', { dictType: 'status', page: 2, ...order }, { total: 3 }, ['dictType']);
+  expect(listExport.value).toMatchObject({ order, context: { dictType: 'status' }, filters: {} });
+  expect(Object.keys(listExport.value!.filters)).toHaveLength(0);
+  setListExport('dict_data', { dictType: 'status', status: 0, ...order }, { total: 2 }, [
+    'dictType',
+  ]);
+  expect(listExport.value?.filters).toEqual({ status: 0 });
+});

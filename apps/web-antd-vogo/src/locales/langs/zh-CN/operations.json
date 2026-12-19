@@ -1,5 +1,9 @@
 {
   "common": {
+    "orderHint": "数值越小越靠前，新增时留空排在末尾",
+    "dragOrder": "拖动调整同级顺序",
+    "moveUp": "上移",
+    "moveDown": "下移",
     "add": "新增",
     "available": "可用",
     "batchPublish": "批量发布",

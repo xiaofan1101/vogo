@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -31,7 +32,7 @@ export namespace CmsDocumentApi {
   }
 }
 
-export function getCmsDocumentCategoryListApi(params: Record<string, any>) {
+export function getCmsDocumentCategoryListApi(params: ListOrder & Record<string, any>) {
   return requestClient.get<{ items: CmsDocumentApi.CategoryItem[]; total: number }>(
     '/admin/cms/doc/category/list',
     { params },

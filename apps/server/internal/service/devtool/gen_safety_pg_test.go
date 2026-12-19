@@ -58,8 +58,17 @@ func TestGeneratedMenuNeverRewritesOtherMenusPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		// 菜单管理已调整过页面和按钮的位置，再次生成只能更新定义。
+		group := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantID}).
+			Where("id = ? OR pid = ?", menuID, menuID)
+		if _, err := group.Data(do.AdminMenu{Sort: 42}).Update(); err != nil {
+			return err
+		}
 		if again, err := ensureGeneratedMenuTx(ctx, tx, tenantID, 0, data, menuID); err != nil || again != menuID {
 			return fmt.Errorf("regenerating with the recorded menu returned %d, %v; want %d", again, err, menuID)
+		}
+		if changed, err := group.WhereNot("sort", 42).Count(); err != nil || changed != 0 {
+			return fmt.Errorf("regeneration overwrote %d manually ordered entries: %v", changed, err)
 		}
 		return rollback
 	})

@@ -92,10 +92,12 @@ type ConfigSaveRes struct{}
 
 // ConfigChangeListReq 系统配置变更记录；key 为空时查看全部配置
 type ConfigChangeListReq struct {
-	g.Meta   `path:"/changes" method:"get" tags:"系统配置管理" summary:"获取系统配置变更记录"`
-	Key      string `json:"key" v:"max-length:128#config.change_key_too_long"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	g.Meta        `path:"/changes" method:"get" tags:"系统配置管理" summary:"获取系统配置变更记录"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Key           string `json:"key" v:"max-length:128#config.change_key_too_long"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
 }
 
 // ConfigChangeItem 一次配置变更；oldValue 为 null 表示修改前使用默认值或平台值，newValue 为 null 表示恢复默认

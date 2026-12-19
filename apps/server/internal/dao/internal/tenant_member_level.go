@@ -28,7 +28,6 @@ type TenantMemberLevelColumns struct {
 	PointsMin string //
 	Discount  string //
 	Status    string //
-	Sort      string //
 	Remark    string //
 	CreatedBy string //
 	UpdatedBy string //
@@ -47,7 +46,6 @@ var tenantMemberLevelColumns = TenantMemberLevelColumns{
 	PointsMin: "points_min",
 	Discount:  "discount",
 	Status:    "status",
-	Sort:      "sort",
 	Remark:    "remark",
 	CreatedBy: "created_by",
 	UpdatedBy: "updated_by",

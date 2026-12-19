@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
+	"vogo/internal/library/bizctx"
 	"vogo/internal/library/datadir"
 	"vogo/internal/test/processcheck"
 )
@@ -22,13 +23,12 @@ func TestTenantBackupProcessKillAfterFileBeforeCommitPostgres(t *testing.T) {
 	dir := t.TempDir()
 	env := map[string]string{"VOGO_BACKUP_PROCESS_DIR": dir, "VOGO_BACKUP_PROCESS_ROOT": datadir.Root(), "VOGO_BACKUP_PROCESS_MODE": "controlled"}
 	crashed := processcheck.Start(t, "TestTenantBackupProcessWorker", "backup-crash", env)
-	processcheck.WaitFile(t, filepath.Join(dir, "claimed"))
+	processcheck.WaitFile(t, filepath.Join(dir, "exported"))
 	first := backupTestRecord(t, ctx, queued)
 	if first.Status != "running" || first.Attempts != 1 {
 		t.Fatal("first process did not persist its claim")
 	}
-	// Stall only the final acknowledgement, after the worker has committed its
-	// claim. The real snapshot/file path runs unchanged; no production hook.
+	// 分表备份每写一个断点都会更新同一行。等真实文件写完再锁，只阻塞最终确认。
 	lock, err := g.DB().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -113,11 +113,20 @@ func TestTenantBackupProcessWorker(t *testing.T) {
 		if err != nil || job.id == "" {
 			t.Fatalf("claim backup: %v", err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "claimed"), []byte("ready"), 0o600); err != nil {
+		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: job.tenantId})
+		size, err := worker.writeExportArtifact(ctx, job, time.Now().UTC())
+		if err != nil {
+			t.Fatal(err)
+		}
+		storage, err := syncTenantBackupObject(ctx, job.tenantId, job.path, job.storageConfigId)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "exported"), []byte("ready"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		processcheck.WaitFile(t, filepath.Join(dir, "continue"))
-		if _, err := worker.executeExportJob(ctx, job); err != nil {
+		if err := worker.finishExportJob(ctx, job, tenantBackupAttemptResult{size: size, storage: storage}, nil); err != nil {
 			t.Fatal(err)
 		}
 		return

@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue';
 import { message } from 'ant-design-vue';
 
 import FormSection from '#/components/form-section.vue';
+import ManualOrderInput from '#/components/manual-order-input.vue';
 import { $t } from '#/locales';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
@@ -120,16 +121,7 @@ async function handleSubmit() {
           />
         </a-form-item>
 
-        <a-form-item :label="$t('gencheck.generated.admin_role.fields.sort')" name="sort">
-          <a-input-number
-            v-model:value="formData.sort"
-            style="width: 100%"
-            :placeholder="
-              $t('ui.formRules.required', [$t('gencheck.generated.admin_role.fields.sort')])
-            "
-          />
-        </a-form-item>
-
+        <ManualOrderInput v-model:value="formData.sort" />
         <a-form-item
           class="field-wide"
           :label="$t('gencheck.generated.admin_role.fields.remark')"

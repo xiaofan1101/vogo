@@ -8,6 +8,7 @@ import (
 
 	v1 "vogo/api/admin/commerce"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/safelog"
 	"vogo/internal/model"
 	commerceservice "vogo/internal/service/commerce"
@@ -18,6 +19,10 @@ var Commerce = cCommerce{}
 type cCommerce struct{}
 
 func (c *cCommerce) OrderList(ctx context.Context, req *v1.CommerceOrderListReq) (res *v1.CommerceOrderListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "tenantOrder", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := commerceservice.Commerce().OrderList(ctx, &model.CommerceOrderListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, Status: req.Status, OrderNo: req.OrderNo,
 	})
@@ -69,6 +74,10 @@ func (c *cCommerce) OrderBatchClose(ctx context.Context, req *v1.CommerceOrderBa
 }
 
 func (c *cCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentListReq) (res *v1.CommercePaymentListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "tenantPayment", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := commerceservice.Commerce().PaymentList(ctx, &model.CommercePaymentListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, OrderId: req.OrderId, Provider: req.Provider,
 	})
@@ -150,6 +159,10 @@ func logOfficialPaymentCallbackError(ctx context.Context, provider string, err e
 }
 
 func (c *cCommerce) RefundList(ctx context.Context, req *v1.CommerceRefundListReq) (res *v1.CommerceRefundListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "tenantRefund", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := commerceservice.Commerce().RefundList(ctx, &model.CommerceRefundListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, OrderId: req.OrderId, Status: req.Status,
 	})
@@ -170,6 +183,10 @@ func (c *cCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCrea
 }
 
 func (c *cCommerce) InvoiceList(ctx context.Context, req *v1.CommerceInvoiceListReq) (res *v1.CommerceInvoiceListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "tenantInvoice", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := commerceservice.Commerce().InvoiceList(ctx, &model.CommerceInvoiceListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, Status: req.Status,
 	})
@@ -201,6 +218,10 @@ func (c *cCommerce) InvoiceStatus(ctx context.Context, req *v1.CommerceInvoiceSt
 }
 
 func (c *cCommerce) ContractList(ctx context.Context, req *v1.CommerceContractListReq) (res *v1.CommerceContractListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "tenantContract", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := commerceservice.Commerce().ContractList(ctx, &model.CommerceContractListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, Status: req.Status,
 	})

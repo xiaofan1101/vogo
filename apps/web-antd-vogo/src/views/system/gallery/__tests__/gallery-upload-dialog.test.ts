@@ -103,7 +103,12 @@ describe('gallery upload dialog', () => {
 
     await confirm();
 
-    expect(api.create).toHaveBeenCalledWith({ file, name: 'Sunset beach', sort: 0, status: 1 });
+    expect(api.create).toHaveBeenCalledWith({
+      file,
+      name: 'Sunset beach',
+      sort: undefined,
+      status: 1,
+    });
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(open.value).toBe(false);
   });

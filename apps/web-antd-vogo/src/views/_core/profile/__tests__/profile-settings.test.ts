@@ -71,7 +71,7 @@ async function flush() {
 async function mount(component: Component, props: Record<string, unknown> = {}) {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp({ render: () => h(component, props) });
+  const app = createApp(component, props);
   app.use(Antd);
   // 通知开关保存失败时把错误交给请求层提示，这里收下，避免成为未处理的拒绝。
   app.config.errorHandler = () => {};

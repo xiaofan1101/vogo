@@ -13,7 +13,9 @@ type {{.EntityName}}ListInput struct {
 	{{.FromGoName}} {{.BoundGoType}}
 	{{.ToGoName}} {{.BoundGoType}}{{else}}
 	{{.GoName}} {{.GoType}}{{end}}{{end}}
-	Filters     string
+	SortBy string
+ SortDirection string
+ Filters     string
 	CreatedFrom string
 	CreatedTo   string
 }
@@ -32,7 +34,7 @@ type {{.EntityName}}Item struct {
 
 type {{.EntityName}}EditInput struct {
 	Id int64{{range .EditColumns}}
-	{{.GoName}} {{.GoType}}{{end}}
+	{{.GoName}} {{if eq .Name "sort"}}*int{{else}}{{.GoType}}{{end}}{{end}}
 }
 
 // {{.EntityName}}DetailOutput 是编辑表单的完整数据：主键和全部可编辑字段。

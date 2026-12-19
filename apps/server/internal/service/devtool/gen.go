@@ -21,6 +21,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -42,7 +43,6 @@ type genMenuOptions struct {
 	Pid  *string `json:"pid"`
 	Icon *string `json:"icon"`
 	Name *string `json:"name"`
-	Sort *int    `json:"sort"`
 }
 
 type genPresetStepOptions struct {
@@ -168,7 +168,7 @@ func (s *sGen) List(ctx context.Context, in model.GenCodesListInput) (*model.Gen
 	var result []model.GenCodesItem
 	if err = buildModel().
 		Fields("id, gen_type, gen_template, var_name, db_name, table_name, table_comment, module_name, business_name, gen_status, created_at").
-		Order("id DESC").
+		Order(listfilter.Order(ctx, "gen", "", "id DESC")).
 		Limit(offset, in.PageSize).
 		Scan(&result); err != nil {
 		return nil, err
@@ -549,7 +549,7 @@ func parseGenOptions(raw string) (*gjson.Json, error) {
 		}
 	}
 	var menu genMenuOptions
-	if value, ok := fields["menu"]; !ok || json.Unmarshal(value, &menu) != nil || menu.Pid == nil || menu.Icon == nil || menu.Name == nil || menu.Sort == nil {
+	if value, ok := fields["menu"]; !ok || json.Unmarshal(value, &menu) != nil || menu.Pid == nil || menu.Icon == nil || menu.Name == nil {
 		return nil, newGenParamError("devtool.options_menu_incomplete")
 	}
 	var preset genPresetStepOptions
@@ -787,19 +787,24 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 	pid := gconv.Int64(menuOptions["pid"])
 	title := generatedMenuTitle(data)
 	icon := strings.TrimSpace(gconv.String(menuOptions["icon"]))
-	sort := gconv.Int(menuOptions["sort"])
+	if err := pgmodel.LockTreeChange(ctx, tx, tenantId, "admin_menu"); err != nil {
+		return 0, err
+	}
 	name := generatedMenuName(data)
 	path := "/" + data.ModulePath + "/" + data.ShortTable
 	component := "#/views/" + data.ModulePath + "/" + data.ShortTable + "/index.vue"
 
+	// 新菜单或调整上级时追加到目标组末尾。重新生成不能覆盖在菜单管理里调整过的顺序。
+	appendMenu := menuId == 0
 	if menuId > 0 {
-		count, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{Id: menuId, TenantId: tenantId}).Count()
-		if err != nil {
+		row, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{Id: menuId, TenantId: tenantId}).Fields("pid").One()
+		if err != nil && !pgmodel.IsNoRows(err) {
 			return 0, err
 		}
-		if count == 0 {
+		if len(row) == 0 {
 			menuId = 0
 		}
+		appendMenu = menuId == 0 || row["pid"].Int64() != pid
 	}
 
 	level := 1
@@ -862,9 +867,13 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 		}
 		existingButtons[permission.Code] = existing.Id
 	}
+	position, err := pgmodel.ManualOrder(dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: pid}), nil, appendMenu, 0)
+	if err != nil {
+		return 0, err
+	}
 	menuData := do.AdminMenu{
 		Pid: pid, Level: level, TreePath: treePath, Name: name, Title: title,
-		Path: path, Component: component, Icon: icon, Type: 2, Status: 1, Sort: sort,
+		Path: path, Component: component, Icon: icon, Type: 2, Status: 1, Sort: position,
 	}
 	if menuId == 0 {
 		menuId = snowflake.GenID()
@@ -890,11 +899,12 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 		buttonId := existingButtons[permission.Code]
 		buttonData := do.AdminMenu{
 			Pid: menuId, Level: level + 1, TreePath: buttonTreePath, Name: permission.Name,
-			Title: permission.Title, Type: generatedMenuTypeButton, AuthCode: permission.Code, Status: 1, Sort: permission.Sort,
+			Title: permission.Title, Type: generatedMenuTypeButton, AuthCode: permission.Code, Status: 1,
 		}
 		if buttonId == 0 {
 			buttonId = snowflake.GenID()
 			buttonData.Id = buttonId
+			buttonData.Sort = permission.Sort
 			buttonData.TenantId = tenantId
 			buttonData.CreatedBy = userId
 			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(buttonData).Insert(); err != nil {

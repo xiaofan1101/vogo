@@ -11,6 +11,7 @@ import { editTenantPackageApi, getTenantPackageDetailApi } from '#/api/tenant/pa
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
+import ManualOrderInput from '#/components/manual-order-input.vue';
 import { $t } from '#/locales';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
@@ -39,7 +40,7 @@ const formState = ref<TenantPackageApi.EditParams>({
   maxStorage: 0,
   monthlyPriceCents: 0,
   allowCustomBrand: false,
-  sort: 0,
+  sort: undefined,
   status: 1,
   remark: '',
 });
@@ -103,7 +104,7 @@ watch(open, async (val) => {
         maxStorage: 0,
         monthlyPriceCents: 0,
         allowCustomBrand: false,
-        sort: 0,
+        sort: undefined,
         status: 1,
         remark: '',
       };
@@ -203,14 +204,7 @@ async function handleOk() {
         >
           <a-switch v-model:checked="formState.allowCustomBrand" />
         </a-form-item>
-        <a-form-item :label="$t('tenant.common.sort')" name="sort">
-          <a-input-number
-            v-model:value="formState.sort"
-            :min="0"
-            :placeholder="$t('tenant.list.sortPlaceholder')"
-            style="width: 100%"
-          />
-        </a-form-item>
+
         <a-form-item :label="$t('tenant.common.status')" name="status">
           <DictSelect
             v-model:value="formState.status"
@@ -226,6 +220,7 @@ async function handleOk() {
             :placeholder="$t('tenant.list.remarkPlaceholder')"
           />
         </a-form-item>
+        <ManualOrderInput v-model:value="formState.sort" />
       </FormSection>
       <FormSection :title="$t('formLayout.permissions')" icon="lucide:shield-check">
         <a-form-item class="field-wide" :label="$t('tenant.package.menuPermissions')">

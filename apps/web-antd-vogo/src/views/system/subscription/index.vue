@@ -137,19 +137,20 @@ async function loadOverview() {
 }
 
 async function loadOrders() {
-  const isCurrent = beginRequest();
   ordersLoading.value = true;
+  const sortRequest = sorting.start();
   try {
     const result = await getSubscriptionOrderListApi({
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.orderStatus,
     });
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     orders.value = result.items;
     pagination.total = result.total;
   } finally {
-    if (isCurrent()) ordersLoading.value = false;
+    if (sortRequest.finish()) ordersLoading.value = false;
   }
 }
 
@@ -159,8 +160,8 @@ async function reload() {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -171,6 +172,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   orderStatus.value = 0;
   handleSearch();
 }
@@ -391,6 +393,8 @@ onMounted(reload);
       </a-form>
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="subscription"
       :row-selection="exportSelection.rowSelection"
       :columns="orderColumns"
       :data-source="orders"

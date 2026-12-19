@@ -68,8 +68,8 @@ const {
   onSuccess: () => loadMembers(),
 });
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -79,21 +79,22 @@ const {
   clearSelection: clearBatchSelection,
 });
 async function loadMembers() {
-  const isCurrent = beginRequest();
   if (!props.role) return;
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const data = await getUserListApi({
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       roleId: props.role.id,
       username: applied.value || undefined,
     });
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     members.value = data.items;
     pagination.total = data.total;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -135,6 +136,7 @@ function handleRemove(member: UserApi.Item) {
 }
 
 watch([open, () => props.role?.id], ([isOpen]) => {
+  sorting.reset(true);
   if (!isOpen) return;
   keyword.value = '';
   selected.value = undefined;
@@ -191,6 +193,9 @@ watch([open, () => props.role?.id], ([isOpen]) => {
       ]"
     />
     <a-table
+      :sorting="sorting"
+      sort-resource="user"
+      :sort-fields="['username']"
       :row-selection="canManage ? batchSelection : undefined"
       :columns="columns"
       :data-source="members"

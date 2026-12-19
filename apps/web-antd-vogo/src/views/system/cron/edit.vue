@@ -40,7 +40,6 @@ const formState = ref<CronApi.EditParams>({
   misfirePolicy: 1,
   concurrent: false,
   status: 1,
-  sort: 0,
   remark: '',
 });
 
@@ -121,7 +120,6 @@ watch(open, async (val) => {
           misfirePolicy: props.record.misfirePolicy,
           concurrent: props.record.concurrent,
           status: props.record.status,
-          sort: props.record.sort,
           remark: props.record.remark,
         }
       : {
@@ -132,7 +130,6 @@ watch(open, async (val) => {
           misfirePolicy: 1,
           concurrent: false,
           status: 1,
-          sort: 0,
           remark: '',
         };
     generatorOpen.value = false;
@@ -275,14 +272,6 @@ async function handleOk() {
             <a-select-option :value="false">{{ $t('system.texts.disallowed') }}</a-select-option>
             <a-select-option :value="true">{{ $t('system.texts.allowed') }}</a-select-option>
           </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-          <a-input-number
-            v-model:value="formState.sort"
-            :min="0"
-            :placeholder="$t('system.texts.enterASortOrder')"
-            style="width: 100%"
-          />
         </a-form-item>
         <a-form-item :label="$t('system.texts.status')" name="status">
           <DictSelect

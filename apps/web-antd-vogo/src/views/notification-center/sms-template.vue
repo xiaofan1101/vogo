@@ -105,17 +105,20 @@ const {
 
 async function loadData() {
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const data = await getSmsTemplateListApi({
       ...buildListFilterParams(applied.value.extraFilters),
       ...applied.value.search,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
+    if (!sortRequest.accept()) return;
     rows.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -210,12 +213,14 @@ async function sendMessage() {
 onMounted(loadData);
 
 function handleDataViewChange() {
+  sorting.reset(true);
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
 }
 const initialListSearch = { ...search };
 const {
+  sorting,
   applied,
   refresh,
   search: handleListSearch,
@@ -226,6 +231,7 @@ const {
   clearSelection: clearBatchSelection,
 });
 function handleListReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   Object.assign(search, initialListSearch);
   handleListSearch();
@@ -296,6 +302,8 @@ useFieldAccess('sms:template');
     ></template>
     <div v-access:code="'sms:template:list'">
       <a-table
+        :sorting="sorting"
+        sort-resource="smsTemplate"
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"

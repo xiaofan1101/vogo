@@ -18,6 +18,7 @@
   "include": [
     "src/**/*.ts",
     "src/**/*.vue",
+    "../../packages/effects/common-ui/src/components/safe-markdown-body/safe-markdown-body.vue",
     "../../packages/utils/src/safe-markdown.ts",
     "../../packages/utils/src/selectable-labels.ts"
   ]

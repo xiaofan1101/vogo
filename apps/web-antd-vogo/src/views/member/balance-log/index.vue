@@ -85,18 +85,19 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       changeType: applied.value.search.changeType || undefined,
       memberId: applied.value.search.memberId || undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getMemberBalanceLogApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('balance_log', listParams, data);
 
     rows.value = data.items;
@@ -105,15 +106,15 @@ async function loadData() {
       getMemberBalanceLogApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
 onMounted(loadData);
 const initialListSearch = { ...search };
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleListSearch,
 } = useListQuery({
@@ -123,6 +124,7 @@ const {
   pagination,
 });
 function handleListReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   Object.assign(search, initialListSearch);
   handleListSearch();
@@ -171,6 +173,8 @@ useFieldAccess('member:balance-log');
         </a-form>
       </template>
       <a-table
+        :sorting="sorting"
+        sort-resource="memberBalanceLog"
         :row-selection="exportSelection.rowSelection"
         :scroll="{ x: 'max-content' }"
         :columns="columns"

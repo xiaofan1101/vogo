@@ -31,10 +31,11 @@ type Field struct {
 	Permissions []string `json:"permissions,omitempty"`
 }
 type Resource struct {
-	IDKind Kind    `json:"idKind,omitempty"`
-	Alias  string  `json:"alias"`
-	Audit  bool    `json:"audit"`
-	Fields []Field `json:"fields"`
+	Sortable []string `json:"sortable,omitempty"`
+	IDKind   Kind     `json:"idKind,omitempty"`
+	Alias    string   `json:"alias"`
+	Audit    bool     `json:"audit"`
+	Fields   []Field  `json:"fields"`
 }
 
 var Catalog = func() map[string]Resource {

@@ -19,7 +19,6 @@ type TenantMemberLevel struct {
 	PointsMin any         //
 	Discount  any         //
 	Status    any         //
-	Sort      any         //
 	Remark    any         //
 	CreatedBy any         //
 	UpdatedBy any         //

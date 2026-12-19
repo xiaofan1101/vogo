@@ -42,7 +42,7 @@ type GalleryListOutput struct {
 type GalleryCreateInput struct {
 	File   *multipart.FileHeader
 	Name   string
-	Sort   int
+	Sort   *int
 	Status int
 }
 
@@ -50,7 +50,7 @@ type GalleryCreateInput struct {
 type GalleryUpdateInput struct {
 	Id     int64
 	Name   string
-	Sort   int
+	Sort   *int
 	Status int
 }
 

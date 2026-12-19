@@ -167,6 +167,7 @@ async function loadOptions() {
 async function loadData() {
   loading.value = true;
   errorMessage.value = '';
+  const sortRequest = sorting.start();
   try {
     const requests: [
       Promise<AgentManagerApi.PageResult<AgentManagerApi.AgentNode>>,
@@ -175,6 +176,7 @@ async function loadData() {
       getAgentNodesApi({
         environmentId: applied.value.environmentId,
         keyword: applied.value.keyword || undefined,
+        ...sorting.params,
         page: pagination.current,
         pageSize: pagination.pageSize,
         status: applied.value.status,
@@ -185,17 +187,19 @@ async function loadData() {
       requests[0],
       requests[1] ?? Promise.resolve({ items: [] }),
     ]);
+    if (!sortRequest.accept()) return;
     items.value = nodes.items;
     pagination.total = nodes.total;
     connections.value = live.items;
   } catch {
+    if (!sortRequest.current()) return;
     errorMessage.value = $t('agent-manager.common.loadFailed');
   } finally {
-    loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
-const { applied, refresh, search } = useListQuery({
+const { sorting, applied, refresh, search } = useListQuery({
   filters: () => filters,
   load: loadData,
   pagination,
@@ -203,6 +207,7 @@ const { applied, refresh, search } = useListQuery({
 });
 
 function reset() {
+  sorting.reset();
   filters.environmentId = undefined;
   filters.keyword = '';
   filters.status = undefined;
@@ -270,6 +275,7 @@ onMounted(async () => {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
@@ -355,6 +361,8 @@ useFieldAccess('agent-manager:node');
       <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 
       <a-table
+        :sorting="sorting"
+        sort-resource="taskNode"
         :columns="columns"
         :data-source="items"
         :loading="loading"

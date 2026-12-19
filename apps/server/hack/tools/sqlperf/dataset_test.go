@@ -7,6 +7,21 @@ import (
 	"testing"
 )
 
+func TestSQLPerfTargetCheckWithoutDocker(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	opt := options{dsnBase: "postgres://postgres@127.0.0.1:15433", container: "no-such-container"}
+	for _, command := range []string{"callsites", "report"} {
+		if err := checkTarget(t.Context(), opt, command); err != nil {
+			t.Errorf("offline %s should work without Docker: %v", command, err)
+		}
+	}
+	for _, command := range []string{"prepare", "check", "bench", "scenario", "tenants"} {
+		if err := checkTarget(t.Context(), opt, command); err == nil {
+			t.Errorf("%s must refuse to access an unverified database", command)
+		}
+	}
+}
+
 // 没有装数记录或版本对不上的大库不能拿来测现在的代码；版本对上了才放行。
 func TestCheckDatasetMarkOnlyAcceptsTheCurrentVersion(t *testing.T) {
 	if err := checkDatasetMark(nil, "v2"); err == nil || !strings.Contains(err.Error(), "prepare") {

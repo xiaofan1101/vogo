@@ -57,7 +57,7 @@ func sysTenantAccount(c *caseCtx, purpose string) *sysAccount {
 // sysUserBody 是新建后台账号的请求体：邮箱、手机号带序号保证唯一，找回密码要用到邮箱。
 func sysUserBody(username string) map[string]any {
 	return map[string]any{"username": username, "password": sweepPassword, "realName": "接口巡检账号",
-		"email": username + "@example.com", "phone": fmt.Sprintf("139%08d", uniqueSeq.Add(1)), "gender": 0, "status": sysStatusEnabled, "sort": 0}
+		"email": username + "@example.com", "phone": fmt.Sprintf("139%08d", uniqueSeq.Add(1)), "gender": 0, "status": sysStatusEnabled}
 }
 
 // sysLoggedIn 取巡检账号并用它登录（只登录一次），返回的身份用来调「当前用户」类接口。
@@ -217,7 +217,7 @@ func sysEditUserCase(c *caseCtx, req *request) {
 	}
 	a := sysTenantAccount(c, "edit")
 	req.body = map[string]any{"id": a.id, "username": a.username, "realName": "接口巡检改名", "email": a.username + "@example.com",
-		"phone": fmt.Sprintf("139%08d", uniqueSeq.Add(1)), "gender": 0, "status": sysStatusEnabled, "sort": 0}
+		"phone": fmt.Sprintf("139%08d", uniqueSeq.Add(1)), "gender": 0, "status": sysStatusEnabled}
 }
 
 func sysLockUserCase(c *caseCtx, req *request) {
@@ -232,7 +232,7 @@ func sysResetPasswordCase(c *caseCtx, req *request) {
 // catalogVersion 取自角色工作区，防止按过期的授权目录保存。
 func sysRoleBody(c *caseCtx, code string) map[string]any {
 	workspace := c.call("GET /admin/role/workspace", c.env().tenant, request{query: map[string]any{"id": 0}})
-	return map[string]any{"name": "接口巡检角色", "code": code, "dataScope": sysRoleDataScope, "status": sysStatusEnabled, "sort": 0,
+	return map[string]any{"name": "接口巡检角色", "code": code, "dataScope": sysRoleDataScope, "status": sysStatusEnabled,
 		"menuIds": []any{}, "deptIds": []any{}, "fieldPermissions": []any{}, "apiPermissions": []any{},
 		"catalogVersion": sysData(workspace)["catalogVersion"]}
 }
@@ -253,7 +253,7 @@ func sysCreateDept(c *caseCtx) string {
 		parent = sysStr(items[0]["id"])
 	}
 	name := sysUnique("接口巡检部门")
-	c.call("POST /admin/dept/edit", c.env().tenant, request{body: map[string]any{"pid": parent, "name": name, "status": sysStatusEnabled, "sort": 0}})
+	c.call("POST /admin/dept/edit", c.env().tenant, request{body: map[string]any{"pid": parent, "name": name, "status": sysStatusEnabled}})
 	tree = c.call("GET /admin/dept/list", c.env().tenant, request{})
 	return sysStr(sysFindRow(tree.Data, "name", name)["id"])
 }

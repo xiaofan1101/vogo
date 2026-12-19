@@ -48,6 +48,10 @@ func WebTexts(data TplData) map[i18n.Lang]map[string]string {
 	}
 	for _, columns := range [][]GenColumn{data.QueryColumns, data.ListColumns, data.EditColumns} {
 		for _, col := range columns {
+			// 人工顺序列和输入框使用公共组件的标题，只有单独配置的筛选项需要生成字段名。
+			if col.Name == "sort" && !col.IsQuery {
+				continue
+			}
 			path := webFieldPath(data, col)
 			texts[i18n.ZhCN][path] = webMessage(chineseLabel(col))
 			texts[i18n.EnUS][path] = webMessage(englishLabel(col))

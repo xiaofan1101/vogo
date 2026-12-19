@@ -1,5 +1,9 @@
 {
   "common": {
+    "orderHint": "Valori minori prima. Vuoto in fondo.",
+    "dragOrder": "Trascina per riordinare",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
     "add": "Aggiungi",
     "available": "Disponibile",
     "batchPublish": "Pubblica selezione",

@@ -217,7 +217,7 @@ func TestDictOptionsPlatformChangeReachesInheritingTenantsPostgres(t *testing.T)
 		t.Fatalf("the tenant must have cached the inherited dictionary, exists=%d err=%v", exists, err)
 	}
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
-	if err := DictData().Edit(platformCtx, &model.DictDataEditInput{DictType: platformType, Label: "二级", Value: "2", Sort: 1, Status: 1}); err != nil {
+	if err := DictData().Edit(platformCtx, &model.DictDataEditInput{DictType: platformType, Label: "二级", Value: "2", Sort: new(1), Status: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if options, err = DictData().Options(ctx, []string{platformType}); err != nil {

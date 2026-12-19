@@ -154,6 +154,8 @@ function setupAppLocales(): Promise<void> {
 }
 
 describe('locale completeness', () => {
+  const knownKeys = catalogKeys();
+
   it('keeps every language catalog structurally identical to Chinese', () => {
     const chineseInOtherScripts: string[] = [];
     for (const root of localeRoots) {
@@ -208,7 +210,6 @@ describe('locale completeness', () => {
   });
 
   it('resolves every static application translation key', () => {
-    const knownKeys = catalogKeys();
     const missing: string[] = [];
     const staticKeyPattern = /\$t\(\s*(['"])([^'"]+)\1/g;
 
@@ -267,39 +268,56 @@ describe('locale completeness', () => {
 
   // 构建时 unplugin-vue-i18n 会预编译全部词条，语法错误会让构建失败；
   // 字面量花括号必须写成 {'{'} 这类字面插值。
-  it('compiles every catalog message with the vue-i18n message syntax', async () => {
-    await setupAppLocales();
-    const keys = [...catalogKeys()];
-    const invalid: string[] = [];
-    try {
-      for (const lang of languageIds) {
+  it.each(languageIds)(
+    'compiles every %s catalog message with the vue-i18n message syntax',
+    async (lang) => {
+      await setupAppLocales();
+      const previousLocale = i18n.global.locale.value;
+      const invalid: string[] = [];
+      try {
         expect(await changeLocale(lang)).toBe(true);
-        for (const key of keys) {
+        for (const key of knownKeys) {
           try {
             i18n.global.t(key);
           } catch (error) {
             invalid.push(`${lang} ${key}: ${String(error).split('\n')[0]}`);
           }
         }
+      } finally {
+        await changeLocale(previousLocale);
       }
-    } finally {
-      await changeLocale('zh-CN');
-    }
+      expect(invalid).toEqual([]);
+    },
+  );
 
-    expect(invalid).toEqual([]);
-    expect(i18n.global.t('operations.sms.placeholderHint')).toBe('使用 {{variable}} 引用短信变量');
-    // 字面的 | 要写成 {'|'}，否则被当成复数分隔，只显示前半句。
-    expect(i18n.global.t('cms.site.fields.links')).toBe('链接（每行一条：文字|地址）');
+  it('preserves literal braces and pipes in Chinese messages', async () => {
+    await setupAppLocales();
+    const previousLocale = i18n.global.locale.value;
+    try {
+      expect(await changeLocale('zh-CN')).toBe(true);
+      expect(i18n.global.t('operations.sms.placeholderHint')).toBe(
+        '使用 {{variable}} 引用短信变量',
+      );
+      // 字面的 | 要写成 {'|'}，否则被当成复数分隔，只显示前半句。
+      expect(i18n.global.t('cms.site.fields.links')).toBe('链接（每行一条：文字|地址）');
+    } finally {
+      await changeLocale(previousLocale);
+    }
   });
 
-  it('switches Day.js to every supported language', async () => {
+  it('switches date formatting and all three table sort hints to every supported language', async () => {
     const previousLocale = dayjs.locale();
     try {
       await setupAppLocales();
+      const { antdLocale } = await import('..');
 
       for (const lang of languageIds) {
         expect(await changeLocale(lang)).toBe(true);
         expect(dayjs.locale(), lang).toBe(languages[lang]);
+        const table = antdLocale.value?.Table;
+        for (const hint of ['triggerAsc', 'triggerDesc', 'cancelSort'] as const) {
+          expect(table?.[hint], `${lang}.${hint}`).toBeTruthy();
+        }
       }
     } finally {
       await changeLocale('zh-CN');

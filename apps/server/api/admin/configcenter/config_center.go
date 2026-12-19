@@ -19,11 +19,13 @@ type AppItem struct {
 }
 
 type AppListReq struct {
-	g.Meta   `path:"/apps" method:"get" tags:"配置中心" summary:"配置应用列表"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:200#common.page_size_too_small|common.page_size_max_200"`
-	Keyword  string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
-	Status   *int   `json:"status"`
+	g.Meta        `path:"/apps" method:"get" tags:"配置中心" summary:"配置应用列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"20" v:"min:1|max:200#common.page_size_too_small|common.page_size_max_200"`
+	Keyword       string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
+	Status        *int   `json:"status"`
 }
 
 type AppListRes struct {
@@ -238,16 +240,17 @@ type ConfigItem struct {
 	IsSecret   bool   `json:"isSecret"`
 	HasValue   bool   `json:"hasValue"`
 	Status     int    `json:"status"`
-	Sort       int    `json:"sort"`
 	Remark     string `json:"remark"`
 	ChangeType string `json:"changeType"`
 }
 
 type ItemListReq struct {
-	g.Meta      `path:"/items" method:"get" tags:"配置中心" summary:"命名空间配置项列表"`
-	NamespaceId int64 `json:"namespaceId" v:"required#config_center.namespace_id_required"`
-	Page        int   `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize    int   `json:"pageSize" d:"20" v:"min:1|max:200#common.page_size_too_small|common.page_size_max_200"`
+	g.Meta        `path:"/items" method:"get" tags:"配置中心" summary:"命名空间配置项列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	NamespaceId   int64  `json:"namespaceId" v:"required#config_center.namespace_id_required"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"20" v:"min:1|max:200#common.page_size_too_small|common.page_size_max_200"`
 }
 
 type ItemListRes struct {
@@ -265,7 +268,6 @@ type ItemSaveReq struct {
 	IsSecret    bool   `json:"isSecret"`
 	KeepSecret  bool   `json:"keepSecret"`
 	Status      int    `json:"status" d:"1"`
-	Sort        int    `json:"sort"`
 	Remark      string `json:"remark" v:"max-length:500#config_center.item_remark_too_long"`
 }
 

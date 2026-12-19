@@ -178,16 +178,19 @@ function configurationTableChange(page: { current: number; pageSize: number }) {
 
 async function loadAuthorities() {
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const data = await getCertificateAuthoritiesApi({
       environmentId: authorityApplied.value.environmentId,
+      ...sorting.params,
       page: authorityPagination.current,
       pageSize: authorityPagination.pageSize,
     });
+    if (!sortRequest.accept()) return;
     authorities.value = data.items;
     authorityPagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -214,6 +217,7 @@ function resetConfigurationFilter() {
 }
 
 const {
+  sorting,
   applied: authorityApplied,
   refresh: refreshAuthorities,
   search: searchAuthorities,
@@ -225,6 +229,7 @@ const {
 });
 
 function resetAuthorityFilter() {
+  sorting.reset();
   authorityFilter.environmentId = undefined;
   searchAuthorities();
 }
@@ -280,6 +285,7 @@ function loadPermittedLists() {
 }
 
 function handleDataViewChange() {
+  sorting.reset(true);
   clearConfigurationBatchSelection();
   clearAuthorityBatchSelection();
   configurationPagination.current = 1;
@@ -471,6 +477,8 @@ async function reloadConfiguration() {
           </ListPageToolbar>
 
           <a-table
+            :sorting="sorting"
+            sort-resource="taskCA"
             :columns="authorityColumns"
             data-field-resource="agent-manager:ca"
             :data-source="authorities"

@@ -20,7 +20,6 @@ type ConfigItem struct {
 	ValueType   any         //
 	IsSecret    any         // 配置值是否加密存储并在管理端遮蔽
 	Status      any         //
-	Sort        any         //
 	Remark      any         //
 	CreatedBy   any         //
 	UpdatedBy   any         //

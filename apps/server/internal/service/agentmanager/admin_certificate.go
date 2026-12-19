@@ -21,6 +21,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/relations"
 	coreModel "vogo/internal/model"
 	agentmodel "vogo/internal/model/agentmanager"
@@ -56,7 +57,7 @@ func (s *Service) CertificateAuthorityList(ctx context.Context, input agentmodel
 		EnvironmentName string `json:"environment_name"`
 	}
 	model = model.Fields("a.*,e.code AS environment_code,e.name AS environment_name")
-	if err = model.Order("a.created_at DESC").Page(page, pageSize).Scan(&rows); err != nil {
+	if err = model.Order(listfilter.Order(ctx, "taskCA", "a.", "a.created_at DESC, a.id DESC")).Page(page, pageSize).Scan(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]agentmodel.CertificateAuthorityItem, 0, len(rows))

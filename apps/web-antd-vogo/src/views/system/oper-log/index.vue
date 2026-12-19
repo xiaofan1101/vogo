@@ -71,13 +71,14 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const [beginTime, endTime] = getInclusiveFilterRange(applied.value.dateRange) || [];
     const listParams = {
       beginTime,
       endTime,
+      ...sorting.params,
       page: pagination.current,
       module: applied.value.module,
       target: applied.value.target.trim() || undefined,
@@ -86,7 +87,7 @@ async function loadData() {
       username: applied.value.username || undefined,
     };
     const data = await getOperLogListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('oper_log', listParams, data);
 
     dataSource.value = data.items;
@@ -95,7 +96,7 @@ async function loadData() {
       getOperLogListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -106,8 +107,8 @@ function handleTableChange(pag: any) {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -118,6 +119,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   searchForm.module = undefined;
   searchForm.target = '';
   searchForm.username = '';
@@ -213,6 +215,8 @@ onMounted(() => {
     </template>
 
     <a-table
+      :sorting="sorting"
+      sort-resource="operLog"
       :row-selection="exportSelection.rowSelection"
       :scroll="{ x: 'max-content' }"
       :columns="columns"

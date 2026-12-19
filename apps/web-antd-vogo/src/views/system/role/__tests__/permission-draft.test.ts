@@ -67,7 +67,7 @@ describe('role permission drafts', () => {
       menuIds: ['1', '2'],
       name: '审计员 副本',
       remark: 'note',
-      sort: 3,
+      sort: undefined,
       status: 1,
       validFrom: undefined,
       validUntil: undefined,

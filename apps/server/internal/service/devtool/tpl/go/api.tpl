@@ -17,7 +17,9 @@ type {{.EntityName}}ListReq struct {
 	{{.FromGoName}} {{.BoundGoType}} `json:"{{.FromParam}}"{{.BoundTag}}`
 	{{.ToGoName}} {{.BoundGoType}} `json:"{{.ToParam}}"{{.BoundTag}}`{{else}}
 	{{.GoName}} {{.GoType}} `json:"{{.Param}}"{{.Tag}}`{{end}}{{end}}
-	Filters     string `json:"filters" v:"max-length:8192#{{.Keys.FiltersTooLong}}" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+ SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+ Filters     string `json:"filters" v:"max-length:8192#{{.Keys.FiltersTooLong}}" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40#{{.Keys.CreatedFromInvalid}}"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40#{{.Keys.CreatedToInvalid}}"`
 }
@@ -38,7 +40,7 @@ type {{.EntityName}}Item struct {
 type {{.EntityName}}EditReq struct {
 	g.Meta `path:"/edit" method:"post" tags:"{{.Comment}}" summary:"创建或更新{{.Comment}}"`
 	Id int64 `json:"id"`{{range .EditColumns}}
-	{{.GoName}} {{.GoType}} `json:"{{.TsName}}"{{editBoundTag $ .}}`{{end}}
+	{{.GoName}} {{if eq .Name "sort"}}*int{{else}}{{.GoType}}{{end}} `json:"{{.TsName}}"{{editBoundTag $ .}}`{{end}}
 }
 
 type {{.EntityName}}EditRes struct{}

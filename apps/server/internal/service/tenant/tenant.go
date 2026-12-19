@@ -20,6 +20,7 @@ import (
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/pgmodel"
 	recyclecatalog "vogo/internal/library/recyclecatalog"
@@ -100,14 +101,14 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 	if err = buildModel().
 		Fields(`t.id,t.name,t.package_id,
 			COALESCE(tp.name,'') AS package_name,t.contact_name,t.contact_phone,
-			t.domain,t.expire_at,t.status,t.sort,t.created_by,t.updated_by,t.created_at,t.updated_at,
+			t.domain,t.expire_at,t.status,t.created_by,t.updated_by,t.created_at,t.updated_at,
 			tm.tenant_id IS NOT NULL AS maintenance,
 			tm.started_at AS maintenance_started_at,COALESCE(tm.started_by_name,'') AS maintenance_started_by_name,
 			COALESCE((SELECT CASE WHEN r.status IN ('queued','running') THEN 'archiving' WHEN r.status = 'success' THEN 'ready'
 				WHEN r.status = 'failed' THEN 'failed' ELSE '' END `+tenantArchiveSQL+`),'') AS archive_state,
 			COALESCE((SELECT CASE WHEN r.status = 'failed' THEN r.error ELSE '' END `+tenantArchiveSQL+`),'') AS archive_error,
 			`+tenantTaskRunningSQL+` AS task_running`).
-		Order("t.sort ASC,t.created_at DESC").
+		Order(listfilter.Order(ctx, "tenant", "t.", "t.created_at DESC, t.id DESC")).
 		Page(req.Page, req.PageSize).
 		Scan(&result); err != nil {
 		return nil, err
@@ -143,7 +144,7 @@ func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOut
 	err := tenantWithPackageModel(ctx).
 		Fields(`t.id,t.name,t.package_id,COALESCE(tp.name,'') AS package_name,
 			t.contact_name,t.contact_phone,t.contact_email,t.domain,t.expire_at,
-			t.grace_days,t.status,t.sort,t.remark,t.created_at`).
+			t.grace_days,t.status,t.remark,t.created_at`).
 		Where("t.id", id).
 		Scan(&result)
 	if err != nil && !pgmodel.IsNoRows(err) {
@@ -283,7 +284,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		data := do.Tenant{
 			Name: req.Name, ContactName: req.ContactName,
 			ContactPhone: req.ContactPhone, ContactEmail: req.ContactEmail, Domain: req.Domain,
-			GraceDays: req.GraceDays, Sort: req.Sort, Remark: req.Remark,
+			GraceDays: req.GraceDays, Remark: req.Remark,
 			UpdatedBy: userId,
 		}
 		if tenantvalidation.IsPlatformTenant(req.Id) && strings.TrimSpace(req.PackageId) != "" {
@@ -607,7 +608,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 func (s *sTenant) RenewRecords(ctx context.Context, req *model.TenantRenewRecordListInput) (*model.TenantRenewRecordListOutput, error) {
 	query := pgmodel.Public(ctx, dao.TenantRenewalRecord).
 		Where(do.TenantRenewalRecord{TenantId: req.TenantId}).
-		Order(dao.TenantRenewalRecord.Columns().CreatedAt + " DESC")
+		Order("created_at DESC, id DESC")
 	total, err := query.Clone().Count()
 	if err != nil {
 		return nil, err

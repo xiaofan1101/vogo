@@ -72,6 +72,47 @@ func TestListTotalCountsUpToTheCapPostgres(t *testing.T) {
 
 var errRollbackListTotal = inputerror.Internal("rollback")
 
+func TestOrderedPageKeepsScopeAndBreaksTiesPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := context.Background()
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := enterTenantWithLogsTx(tx, tenantID, 37); err != nil {
+			return err
+		}
+		// 同一事务写入的 37 行时间相同。按用户过滤掉前五行，反复跨页取宽列。
+		for _, direction := range []string{"ASC", "DESC"} {
+			for _, page := range []int{4, 1, 2, 3, 4} {
+				query := tx.Model("sys_log").Ctx(ctx).As("l").Where("l.tenant_id", tenantID).Where("l.username", "other")
+				var rows []struct {
+					Id    int
+					Title string
+				}
+				if err := OrderedPage(query, "l.id", "l.created_at "+direction+", l.id "+direction, page, 10).
+					Fields("l.id, l.title").Scan(&rows); err != nil {
+					return err
+				}
+				offset := (page - 1) * 10
+				if len(rows) != min(10, 32-offset) {
+					t.Fatalf("page %d returned %d rows", page, len(rows))
+				}
+				for i, row := range rows {
+					want := 6 + offset + i
+					if direction == "DESC" {
+						want = 37 - offset - i
+					}
+					if row.Id != want || row.Title != "cap" {
+						t.Fatalf("%s page %d row %d = %+v, want id %d", direction, page, i, row, want)
+					}
+				}
+			}
+		}
+		return errRollbackListTotal
+	})
+	if err != errRollbackListTotal {
+		t.Fatal(err)
+	}
+}
+
 // enterTenantWithLogsTx 和业务代码一样先进入租户的数据范围（app.tenant_id 和指向本租户分区的 search_path），
 // 再写 rows 条操作日志，前 5 条的账号是 needle。
 func enterTenantWithLogsTx(tx gdb.TX, tenantID string, rows int) error {

@@ -37,7 +37,6 @@ type MonitorAlertRuleColumns struct {
 	LastEvaluatedAt string //
 	LastNotifiedAt  string //
 	Status          string //
-	Sort            string //
 	Remark          string //
 	CreatedBy       string //
 	UpdatedBy       string //
@@ -65,7 +64,6 @@ var monitorAlertRuleColumns = MonitorAlertRuleColumns{
 	LastEvaluatedAt: "last_evaluated_at",
 	LastNotifiedAt:  "last_notified_at",
 	Status:          "status",
-	Sort:            "sort",
 	Remark:          "remark",
 	CreatedBy:       "created_by",
 	UpdatedBy:       "updated_by",

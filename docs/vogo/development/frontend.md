@@ -57,6 +57,8 @@ export namespace PostApi {
     createdTo?: string;
     page?: number;
     pageSize?: number;
+    sortBy?: string;
+    sortDirection?: 'asc' | 'desc';
     name?: string;
     status?: number;
   }
@@ -107,7 +109,14 @@ export async function setPostStatusApi(ids: string[], status: number) {
 - 每项提供稳定唯一的 `key`、本地化 `label` 和 `run`，需要授权时传 `access`。`disabled` 配合 `title` 说明禁用原因。异步操作返回 Promise，组件处理等待和重复点击。已有独立子菜单的特殊交互可用默认插槽，插槽内自行做权限判断。
 - 用户与会员列表引用 [AccountSecurity](../../../apps/web-antd-vogo/src/components/account-security/index.vue) 处理账号安全、操作人复核及批量操作。权限来自 [actions.ts](../../../apps/web-antd-vogo/src/components/account-security/actions.ts)。重置二次验证无权限时隐藏，未开启时禁用并说明原因。批量确认要冻结当时的跨页选择。前端只交目标 ID 和动作，收件地址由后端确定。
 - 单条删除用 `Modal.confirm`，`onOk` 里依次调接口、`clearBatchSelection()`、`message.success`、重新加载。
-- 用 `useListQuery` 保存已提交的筛选条件。列表请求、翻页和全量导出读取 `applied.value`。搜索和重置调用 `search()` 回到第 1 页，重置前先恢复各项默认值。`refresh()` 保留当前页、每页条数和排序，输入中的草稿不提交。三种操作通过 `useListQuery({ clearSelection, ... })` 清空勾选。切换业务范围时同样清空。翻页保留跨页勾选的记录和 ID，批量操作提交全部勾选项。不要在加载一页数据的函数中清空勾选。页面末尾调用 `useFieldAccess('<资源码>')`。
+- 用 `useListQuery` 保存已提交的筛选条件。列表请求、翻页和全量导出读取 `applied.value`。搜索和重置调用 `search()` 回到第 1 页，重置前先恢复各项默认值和默认排序。`refresh()` 保留当前页、每页条数和排序，输入中的草稿不提交。三种操作通过 `useListQuery({ clearSelection, ... })` 清空勾选。切换业务范围时同样清空。翻页保留跨页勾选的记录和 ID，批量操作提交全部勾选项。不要在加载一页数据的函数中清空勾选。页面末尾调用 `useFieldAccess('<资源码>')`。
+
+### 表头排序与人工顺序
+
+- 服务端分页列表从 `useListQuery` 取 `sorting`，表格传 `:sorting="sorting" sort-resource="post"`（按资源替换 `post`）。从[清单](../../../apps/server/internal/library/listfilter/catalog.json)读取 `sortable`，只显示有查看权限的可排序列。按升序、降序、默认顺序循环，禁止对一页数据独立排序。完整加载的小表才可用本地比较器。
+- 每次加载调用一次 `const request = sorting.start()`，传入 `...applied.value` 和 `...sorting.params`。成功后通过 `if (!request.accept()) return` 再更新数据、分页和导出条件。`finally` 中仅当 `request.finish()` 返回真时结束加载。失败恢复上次成功的排序和页码，过期响应不改变界面。
+- 点表头回第 1 页，保留每页条数、草稿和跨页勾选。搜索保留排序，重置先调用 `sorting.reset()`。切换业务范围调用 `sorting.reset(true)` 并清空勾选和导出信息。加载期间禁用导出。`useListExport` 将排序单独存入 `order`，全量导出保留顺序，不能把排序当作筛选。
+- 数字人工顺序用 `createManualOrderColumn()` 和 `ManualOrderInput`，新增不预填 0。菜单、部门和会员菜单使用 `useSiblingOrder` 和 `SiblingOrder`，仅在完整、未筛选且可编辑的同级组中提供拖动、上移和下移。其他普通列表不加 `sort` 列、筛选和表单。参见[逐页规则](../design/2026-12-18-list-sorting.md)。
 
 代码生成器生成的列表页（`tpl/frontend/index.vue.tpl`）同样按本节写：`BusinessDataView` 传 `resource="<资源码>"` 和回收站列表显示的列 `:fields`（与后端回收站资源的列一致），查询项带 `data-field`，「更多筛选」是 `completeListFilterFields('<资源码>', [创建时间区间])`，末尾调用 `useFieldAccess('<资源码>')`。搜索栏按查询方式生成控件：区间是 `HistoryRangePicker`（时间用 `setFilterDateRange`、日期用 `setFilterCalendarRange` 换算成起止参数）或最小值、最大值两个数字输入框，`IN`、`NOT IN` 是多选（绑定字典时是字典多选，否则可输入多个值），布尔是是、否下拉，绑定字典的单值是 `DictSelect`（各类型支持的查询方式见后端规范第 4 节）。资源码是 `<模块>:<表名>`，表名里的下划线换成连字符，后端的权限码、回收站资源、「更多筛选」目录和字段权限目录都用它（见[后端开发规范](backend.md)第 4 节「代码生成的模块」）。生成的列表页的行为测试是 `views/dev/gen/__tests__/generated-list-page.test.ts`，挂载由后端测试保持最新的 golden 页面（同目录的 `generated-list/`）。
 
@@ -115,6 +124,7 @@ export async function setPostStatusApi(ids: string[], status: number) {
 import TableRowActions from '#/components/table-row-actions.vue';
 import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+import { createManualOrderColumn } from '#/utils/manual-order-column';
 
 const columns = computed(() => [
   {
@@ -126,12 +136,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'code', title: $t('system.texts.postCode'), width: 180 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('system.texts.sortOrder'),
-    width: LIST_WIDTH.sort,
-  },
+  createManualOrderColumn(),
   ...createAuditColumns(),
   createActionColumn(3),
 ]);
@@ -222,7 +227,7 @@ async function handleOk() {
 | --- | --- |
 | 每个列定义写像素 `width`（`LIST_WIDTH` 预设或 50～360 的数值）；每个 `<a-table>` 有 `:scroll=` 或 `table-layout="fixed"` | `table-column-widths.test.ts` |
 | 会员、租户等列表的独立字段分列，会员列表、资金流水和签到记录的可见列及当前页导出遵守字段权限 | `list-display-consistency.test.ts`、`views/member/list/__tests__/member-import-export.test.ts`、`views/member/__tests__/member-activity-columns.test.ts` |
-| 可修改的管理列表有审计四列（`...createAuditColumns()`）；末尾列顺序固定为 `status, sort, createdByName, createdAt, updatedByName, updatedAt`（操作列除外）；不显示 `createdBy`、`updatedBy`、`deletedAt`、`deletedBy`；有排序字段的表显示 sort 列 | `list-display-consistency.test.ts` |
+| 可修改的管理列表有审计四列（`...createAuditColumns()`）；末尾列顺序固定为 `status, sort, createdByName, createdAt, updatedByName, updatedAt`（操作列除外）；不显示 `createdBy`、`updatedBy`、`deletedAt`、`deletedBy`；只有数字输入的列表显示 `sort` 列，树形拖动用同级移动控件 | `list-display-consistency.test.ts` |
 | 可编辑的二值状态列用 `<TableStatusSwitch>`；日志、只读、多状态列表不用 | `status-column-consistency.test.ts` |
 | 普通管理表同时有 `<TableBatchActions>` 和 `:row-selection`；只读表和需要逐条决策的页面不提供通用批量操作；单条删除后清空勾选 | `batch-operation-consistency.test.ts` |
 | `validate()`、`validateFields()` 放在带 `catch` 的 `try` 里，或链式接 `.catch` | `form-validation-failure.test.ts` |
@@ -277,7 +282,7 @@ async function handleOk() {
 - `TableExportButton` 提供「导出当前页」「导出本页已选」「导出全部筛选结果」「导出全部」。前两项使用当前表格可见列和数据，计数为零时禁用。未接入后台导出时只显示前两项。已接入时，无权限用户点击后两项会收到权限提示。本页统计在菜单打开时读取，排除展开区域内嵌的子表。
 - 只需要勾选导出的列表在数据变量之后声明 `const exportSelection = useTableExportSelection(() => rows.value.map((row) => row.id))`，参数返回当前页各行的行键；翻页、刷新或切换范围后只保留仍在当前页的勾选，已选数与「导出本页已选」一致。将 `:export-selection="exportSelection"` 传给 `BusinessDataView`，将 `:row-selection="exportSelection.rowSelection"` 传给主表，`useListQuery` 指定 `clearSelection: exportSelection.clearSelection`。独立抽屉用 `TableExportScope` 包住表格，传入自己的 `selection`，通过默认插槽获取 `rowSelection`。该组件隔离导出登记，不与父列表共用勾选或后台导出范围。见 `views/system/post/members.vue` 和 `components/__tests__/table-export.test.ts`。
 - 依赖状态的批量动作通过 `useTableBatchSelection` 的 `allSelected` 检查所有已选行，缺少快照或状态不适用时禁用。业务队列、任务告警和导出任务的批量取消传 `pendingOnly: true`，即使只勾选一条也由服务端复核等待状态。
-- 支持后台导出的页面通过 `useListExport()` 保存最近一次成功的列表查询，将 `:list-export="listExport"` 传入 `BusinessDataView`。发起列表查询时调用 `useListQuery` 返回的 `beginRequest()`，用它返回的函数判断该请求是否仍为最新。过期响应不能覆盖行、分页、加载状态或导出条件。请求成功且未过期时调用 `setListExport(类型, 本次请求参数, 响应, 固定范围字段名数组)`，切换父级时清除旧范围。字典类型、所属任务等父级条件必须显式列为固定范围。页面用 `undefined` 表示「全部」或开关未生效，公共函数保留有含义的 `false`、`0` 和 `-1`。独立抽屉使用自己的 `provideTableExport()` 和 `TableExportButton`（见 `views/system/dict/data.vue`）。
+- 支持后台导出的页面通过 `useListExport()` 保存最近一次成功的列表查询，将 `:list-export="listExport"` 传入 `BusinessDataView`。支持排序时按第 4 节处理请求，其他列表用 `beginRequest()` 返回的函数判断请求是否仍为最新。过期响应不能覆盖行、分页、加载状态或导出条件。请求成功且未过期时调用 `setListExport(类型, 本次请求参数, 响应, 固定范围字段名数组)`，切换父级时清除旧范围。字典类型、所属任务等父级条件必须显式列为固定范围。页面用 `undefined` 表示「全部」或开关未生效，公共函数保留有含义的 `false`、`0` 和 `-1`。独立抽屉使用自己的 `provideTableExport()` 和 `TableExportButton`（见 `views/system/dict/data.vue`）。
 - 前后端共用[导出权限清单](../../../apps/server/internal/service/system/exporttask/permissions.json)，每种类型的权限码都必须满足。新增类型要同步登记任务页名称、后台类型和字段权限映射、查询条件与导出列白名单。公共按钮统一预检、确认、创建后台任务，有任务列表权限时跳转到 `/system/export-task`。行数阈值由服务端管理，前端遵循预检响应的 `confirmRequired` 和错误提示，忽略筛选时单独要求确认。权限和行数限制由服务端复核，见[业务列表筛选](../features/system/list-filters.md)。
 - 下载：`requestClient.download<Blob>`，再用 `@vben/utils` 的 `downloadFileFromBlob` 保存；对象存储返回签名地址时用 `utils/stored-file-download.ts`。
 - 导入：`<a-upload :before-upload="handleImport" :show-upload-list="false" accept=".csv,text/csv">`，`handleImport` 返回 `false` 并自己调 FormData 接口；失败明细可用 `downloadCsv` 下载报告。
@@ -317,6 +322,7 @@ async function handleOk() {
 | `components/user-select.vue` | 远程搜索选择用户 |
 | `components/history-range-picker.vue` | 历史时间范围选择器，自带快捷项 |
 | `components/avatar-upload.vue` | 头像裁剪上传 |
+| [SafeMarkdownBody](../../../packages/effects/common-ui/src/components/safe-markdown-body/safe-markdown-body.vue) | 后台文档、会员通知、系统配置和门户正文共用。只传 Markdown 原文，编辑器联动滚动时加 `source-lines`。页面不直接渲染 HTML |
 | `components/resizable-table/` | 全局替换 `ATable`：按字段权限隐藏列、文本省略与悬浮提示、拖动列宽、注册导出 |
 | `components/table-cell-tags.vue` | 一行展示多个标签，悬浮显示全部内容 |
 | `components/list-thumbnail.vue` | 文件列表和图库的缩略图及加载失败占位 |

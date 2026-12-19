@@ -86,7 +86,6 @@ function tenant(id: string, expireAt: string): TenantApi.Item {
     name: id,
     packageId: '',
     packageName: '',
-    sort: 0,
     status: 1,
     updatedAt: '',
     updatedBy: '',

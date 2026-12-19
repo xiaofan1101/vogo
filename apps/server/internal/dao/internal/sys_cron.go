@@ -30,7 +30,6 @@ type SysCronColumns struct {
 	MisfirePolicy     string // 错过触发策略: 0忽略，1合并补执行一次
 	Concurrent        string //
 	Status            string //
-	Sort              string //
 	Remark            string //
 	CreatedBy         string //
 	UpdatedBy         string //
@@ -53,7 +52,6 @@ var sysCronColumns = SysCronColumns{
 	MisfirePolicy:     "misfire_policy",
 	Concurrent:        "concurrent",
 	Status:            "status",
-	Sort:              "sort",
 	Remark:            "remark",
 	CreatedBy:         "created_by",
 	UpdatedBy:         "updated_by",

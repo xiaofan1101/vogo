@@ -60,7 +60,6 @@ const formState = ref<TenantApi.EditParams>({
   name: '',
   packageId: '',
   remark: '',
-  sort: 0,
   status: 1,
 });
 
@@ -256,7 +255,6 @@ watch(open, async (val) => {
         name: props.record.name,
         packageId: props.record.packageId,
         remark: '',
-        sort: 0,
         status: props.record.status,
       };
       // Load package defaults, then the tenant's current overrides.
@@ -277,7 +275,6 @@ watch(open, async (val) => {
         name: props.reprovision?.name ?? '',
         packageId: '',
         remark: '',
-        sort: 0,
         status: 1,
       };
       // Reset quota overrides.
@@ -450,15 +447,6 @@ async function handleOk() {
                 :placeholder="$t('tenant.list.validateStatus')"
                 type="sys_common_status"
                 value-type="number"
-              />
-            </a-form-item>
-
-            <a-form-item :label="$t('tenant.common.sort')" name="sort">
-              <a-input-number
-                v-model:value="formState.sort"
-                :min="0"
-                :placeholder="$t('tenant.list.sortPlaceholder')"
-                style="width: 100%"
               />
             </a-form-item>
 

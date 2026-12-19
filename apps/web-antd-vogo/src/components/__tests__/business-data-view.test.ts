@@ -1,3 +1,5 @@
+import type { PropType } from 'vue';
+
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,26 +32,37 @@ vi.mock('ant-design-vue', () => ({
   Modal: { confirm: api.confirm },
 }));
 
+interface RecordRow {
+  id: string;
+}
+interface RowSelection {
+  onChange: (keys: string[], rows: RecordRow[]) => void;
+}
+
 const Table = defineComponent({
   name: 'ATable',
   inheritAttrs: false,
-  props: ['dataSource', 'rowSelection', 'columns', 'pagination'],
+  props: {
+    columns: { required: true, type: Array as PropType<{ width: number }[]> },
+    dataSource: { required: true, type: Array as PropType<RecordRow[]> },
+    rowSelection: { default: undefined, type: Object as PropType<RowSelection> },
+  },
   setup(props, { slots }) {
     return () =>
       h(
         'div',
         {
           class: 'records',
-          'data-widths': props.columns.map((c: { width: number }) => c.width).join(','),
+          'data-widths': props.columns.map((c) => c.width).join(','),
         },
-        props.dataSource.map((record: { id: string }) =>
+        props.dataSource.map((record) =>
           h('div', [
             h('span', { class: 'record-id' }, record.id),
             props.rowSelection &&
               h('input', {
                 type: 'checkbox',
                 'aria-label': `select-${record.id}`,
-                onChange: () => props.rowSelection.onChange([record.id], [record]),
+                onChange: () => props.rowSelection?.onChange([record.id], [record]),
               }),
             slots.bodyCell?.({ column: { key: 'action' }, record }),
           ]),
@@ -65,28 +78,27 @@ type SlotOverrides = Record<string, (() => ReturnType<typeof h>) | undefined>;
 function createView(overrides: Record<string, unknown> = {}, slotOverrides?: () => SlotOverrides) {
   const element = document.createElement('div');
   document.body.append(element);
-  const app = createApp({
-    render: () =>
-      h(
-        BusinessDataView,
-        {
-          resource: 'system:user',
-          title: 'Users',
-          fields: [{ key: 'username', title: 'Username' }],
-          onRestored: restored,
-          ...overrides,
-        },
-        Object.fromEntries(
-          Object.entries({
-            default: () => h('div', { class: 'normal-records' }, 'normal'),
-            search: () => h('input', { 'aria-label': 'normal-search' }),
-            summary: () => h('div', { class: 'normal-summary' }, 'summary'),
-            actions: () => h('button', { class: 'create-record' }, 'Create'),
-            ...slotOverrides?.(),
-          }).filter(([, slot]) => slot),
-        ),
+  const app = createApp(() =>
+    h(
+      BusinessDataView,
+      {
+        resource: 'system:user',
+        title: 'Users',
+        fields: [{ key: 'username', title: 'Username' }],
+        onRestored: restored,
+        ...overrides,
+      },
+      Object.fromEntries(
+        Object.entries({
+          default: () => h('div', { class: 'normal-records' }, 'normal'),
+          search: () => h('input', { 'aria-label': 'normal-search' }),
+          summary: () => h('div', { class: 'normal-summary' }, 'summary'),
+          actions: () => h('button', { class: 'create-record' }, 'Create'),
+          ...slotOverrides?.(),
+        }).filter(([, slot]) => slot),
       ),
-  });
+    ),
+  );
   for (const [name, tag] of [
     ['a-select', 'select'],
     ['a-card', 'div'],
@@ -94,20 +106,9 @@ function createView(overrides: Record<string, unknown> = {}, slotOverrides?: () 
     ['a-space', 'span'],
     ['a-button', 'button'],
   ] as const) {
-    app.component(
-      name,
-      defineComponent({
-        setup(_, { slots }) {
-          return () => h(tag, slots.default?.());
-        },
-      }),
-    );
+    app.component(name, (_, { attrs, slots }) => h(tag, attrs, slots.default?.()));
   }
-  app.component('AInput', {
-    render() {
-      return h('input');
-    },
-  });
+  app.component('AInput', (_, { attrs }) => h('input', attrs));
   app.component('ATable', Table);
   app.mount(element);
   cleanups.push(() => {

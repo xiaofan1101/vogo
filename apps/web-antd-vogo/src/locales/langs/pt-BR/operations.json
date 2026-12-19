@@ -1,5 +1,9 @@
 {
   "common": {
+    "orderHint": "Menores primeiro. Em branco no final.",
+    "dragOrder": "Arraste para reordenar",
+    "moveUp": "Mover para cima",
+    "moveDown": "Mover para baixo",
     "add": "Adicionar",
     "available": "Disponível",
     "batchPublish": "Publicar selecionados",

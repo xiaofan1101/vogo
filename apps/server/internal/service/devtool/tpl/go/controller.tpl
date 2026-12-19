@@ -53,7 +53,8 @@ func (c *cGenerated{{.EntityName}}) List(ctx context.Context, req *v1.{{.EntityN
 		{{.FromGoName}}: req.{{.FromGoName}},
 		{{.ToGoName}}: req.{{.ToGoName}},{{else}}
 		{{.GoName}}: req.{{.GoName}},{{end}}{{end}}
-		Filters: req.Filters,
+		SortBy:req.SortBy,SortDirection:req.SortDirection,
+ Filters: req.Filters,
 		CreatedFrom: req.CreatedFrom,
 		CreatedTo: req.CreatedTo,
 	})

@@ -2,7 +2,7 @@ import type { PropType } from 'vue';
 
 import type { NotificationItem } from '@vben/layouts';
 
-import { createApp, defineComponent, nextTick } from 'vue';
+import { createApp, nextTick } from 'vue';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -101,10 +101,10 @@ vi.mock('@vben/layouts', async () => {
   };
 });
 vi.mock('@vben/common-ui', () => ({
-  AuthenticationLoginExpiredModal: defineComponent({ render: () => null }),
+  AuthenticationLoginExpiredModal: () => null,
 }));
 vi.mock('#/views/_core/authentication/login.vue', () => ({
-  default: defineComponent({ render: () => null }),
+  default: () => null,
 }));
 vi.mock('#/api/core/auth', () => ({ unlockScreenApi: vi.fn() }));
 vi.mock('#/api/core/lock-screen', () => ({
@@ -121,10 +121,10 @@ vi.mock('#/api/notification-center/notice', () => ({
 vi.mock('#/store', () => ({ useAuthStore: () => ({ logout: state.logout }) }));
 vi.mock('../avatar-refresh', () => ({ useAvatarRefresh: vi.fn() }));
 vi.mock('../encryption-notice.vue', () => ({
-  default: defineComponent({ render: () => null }),
+  default: () => null,
 }));
 vi.mock('../maintenance-notice.vue', () => ({
-  default: defineComponent({ render: () => null }),
+  default: () => null,
 }));
 vi.mock('../lock-screen-background', () => ({ useLockScreenBackground: () => undefined }));
 vi.mock('../auto-lock', async () => {

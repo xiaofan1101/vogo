@@ -3,10 +3,11 @@ package member
 import (
 	"context"
 	"strconv"
-	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/member"
 	commonController "vogo/internal/controller/admin/common"
+	"vogo/internal/library/listfilter"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	memberservice "vogo/internal/service/member"
 	"vogo/utility/viewtime"
@@ -17,6 +18,10 @@ func (c *cMember) SetGroup(ctx context.Context, req *v1.TenantMemberSetGroupReq)
 }
 
 func (c *cMember) GroupList(ctx context.Context, req *v1.TenantMemberGroupListReq) (*v1.TenantMemberGroupListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "memberGroup", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := memberservice.Member().GroupList(ctx, &model.MemberGroupListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
 	if err != nil {
 		return nil, err
@@ -64,7 +69,7 @@ func (c *cMember) MenuList(ctx context.Context, req *v1.TenantMemberMenuListReq)
 
 func (c *cMember) MenuSave(ctx context.Context, req *v1.TenantMemberMenuSaveReq) (*v1.TenantMemberMenuSaveRes, error) {
 	id, err := memberservice.Member().MenuSave(ctx, &model.MemberMenuSaveInput{Id: req.Id, Pid: req.Pid, Name: req.Name, Path: req.Path,
-		Icon: req.Icon, MenuType: req.MenuType, External: req.External, Status: req.Status, Sort: req.Sort, Remark: req.Remark})
+		Icon: req.Icon, MenuType: req.MenuType, External: req.External, Status: req.Status, Remark: req.Remark})
 	if err != nil {
 		return nil, err
 	}
@@ -85,6 +90,10 @@ func (c *cMember) BalanceAdjust(ctx context.Context, req *v1.TenantMemberBalance
 }
 
 func (c *cMember) BalanceLogList(ctx context.Context, req *v1.TenantMemberBalanceLogListReq) (*v1.TenantMemberBalanceLogListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "memberBalanceLog", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := memberservice.Member().BalanceLogList(ctx, &model.MemberBalanceLogListInput{Filters: req.Filters, Username: req.Username, BizNo: req.BizNo, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		MemberId: req.MemberId, ChangeType: req.ChangeType})
@@ -101,6 +110,10 @@ func (c *cMember) BalanceLogList(ctx context.Context, req *v1.TenantMemberBalanc
 }
 
 func (c *cMember) CheckinList(ctx context.Context, req *v1.TenantMemberCheckinListReq) (*v1.TenantMemberCheckinListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "memberCheckin", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := memberservice.Member().CheckinList(ctx, &model.MemberCheckinListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		MemberId: req.MemberId, BeginDate: req.BeginDate, EndDate: req.EndDate})
@@ -116,6 +129,10 @@ func (c *cMember) CheckinList(ctx context.Context, req *v1.TenantMemberCheckinLi
 }
 
 func (c *cMember) NoticeList(ctx context.Context, req *v1.TenantMemberNoticeListReq) (*v1.TenantMemberNoticeListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "memberNotice", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := memberservice.Member().NoticeList(ctx, &model.MemberNoticeListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		Keyword: req.Keyword, Status: req.Status, TargetType: req.TargetType})
 	if err != nil {
@@ -128,7 +145,7 @@ func (c *cMember) NoticeList(ctx context.Context, req *v1.TenantMemberNoticeList
 			targetIds = append(targetIds, strconv.FormatInt(id, 10))
 		}
 		items = append(items, v1.TenantMemberNoticeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Title: item.Title, Content: item.Content, TargetType: item.TargetType,
-			TargetIds: targetIds, Status: item.Status, PublishedAt: item.PublishedAt, Sort: item.Sort, Remark: item.Remark,
+			TargetIds: targetIds, Status: item.Status, PublishedAt: item.PublishedAt, Remark: item.Remark,
 			RecipientCount: item.RecipientCount, ReadCount: item.ReadCount})
 	}
 	return &v1.TenantMemberNoticeListRes{Items: items, Total: output.Total}, nil
@@ -136,7 +153,7 @@ func (c *cMember) NoticeList(ctx context.Context, req *v1.TenantMemberNoticeList
 
 func (c *cMember) NoticeSave(ctx context.Context, req *v1.TenantMemberNoticeSaveReq) (*v1.TenantMemberNoticeSaveRes, error) {
 	id, err := memberservice.Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: req.Id, Title: req.Title, Content: req.Content,
-		TargetType: req.TargetType, TargetIds: req.TargetIds, Status: req.Status, Sort: req.Sort, Remark: req.Remark})
+		TargetType: req.TargetType, TargetIds: req.TargetIds, Status: req.Status, Remark: req.Remark})
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +169,7 @@ func (c *cMember) NoticeStatus(ctx context.Context, req *v1.TenantMemberNoticeSt
 }
 
 func (c *cMember) NoticeRecipientList(ctx context.Context, req *v1.TenantMemberNoticeRecipientListReq) (*v1.TenantMemberNoticeRecipientListRes, error) {
-	output, err := memberservice.Member().NoticeRecipientList(ctx, &model.MemberNoticeRecipientInput{Page: req.Page, PageSize: req.PageSize,
+	output, err := memberservice.Member().NoticeRecipientList(pgmodel.WithExactListTotal(ctx, req.ExactTotal), &model.MemberNoticeRecipientInput{Page: req.Page, PageSize: req.PageSize,
 		NoticeId: req.NoticeId, IsRead: req.IsRead})
 	if err != nil {
 		return nil, err
@@ -162,10 +179,15 @@ func (c *cMember) NoticeRecipientList(ctx context.Context, req *v1.TenantMemberN
 		items = append(items, v1.TenantMemberNoticeRecipientItem{MemberId: item.MemberId, Username: item.Username,
 			IsRead: item.IsRead, ReadAt: viewtime.Format(item.ReadAt), CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
-	return &v1.TenantMemberNoticeRecipientListRes{Items: items, Total: output.Total}, nil
+	return &v1.TenantMemberNoticeRecipientListRes{Items: items, TotalCapped: output.TotalCapped, Total: output.Total}, nil
 }
 
 func mapMemberMenu(item model.MemberMenuItem) v1.TenantMemberMenuItem {
 	return v1.TenantMemberMenuItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Path: item.Path, Icon: item.Icon,
 		MenuType: item.MenuType, External: item.External, Status: item.Status, Sort: item.Sort, Remark: item.Remark}
+}
+
+func (c *cMember) MenuSort(ctx context.Context, req *v1.TenantMemberMenuSortReq) (*v1.TenantMemberMenuSortRes, error) {
+	err := memberservice.Member().MenuSort(ctx, req.Pid, req.OriginalIds, req.Ids)
+	return &v1.TenantMemberMenuSortRes{}, err
 }

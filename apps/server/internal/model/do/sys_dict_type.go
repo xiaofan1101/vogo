@@ -17,7 +17,6 @@ type SysDictType struct {
 	Name      any         // 字典名称
 	Type      any         // 字典类型编码
 	Status    any         //
-	Sort      any         //
 	Remark    any         //
 	IsBuiltin any         // 系统内置字典：页面按固定值使用，不能删除、改编码或停用，字典项只能改显示
 	CreatedBy any         //

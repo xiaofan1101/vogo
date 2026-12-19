@@ -24,7 +24,7 @@
     "tableDescription": "คำอธิบายตาราง",
     "addCommonFields": "เติมฟิลด์ทั่วไป",
     "menuName": "ชื่อเมนู",
-    "menuOrder": "ลำดับเมนู",
+    "defaultOrder": "ลำดับเริ่มต้น",
     "menuConfiguration": "การตั้งค่าเมนู",
     "menuIcon": "ไอคอนเมนู",
     "viewAndContinueConfiguringPreviousGenerationRecords": "ดูและตั้งค่าประวัติการสร้างโค้ดเดิมต่อ",

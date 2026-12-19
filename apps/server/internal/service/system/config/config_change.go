@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -94,7 +95,7 @@ func (s *sConfig) Changes(ctx context.Context, in model.ConfigChangeListInput) (
 			CreatedAt *gtime.Time `json:"created_at"`
 		}
 		if err := query.Fields("id, config_key, old_value, new_value, created_by, created_at").
-			OrderDesc("created_at").OrderDesc("id").Limit((in.Page-1)*in.PageSize, in.PageSize).Scan(&rows); err != nil {
+			Order(listfilter.Order(ctx, "configChange", "", "created_at DESC, id DESC")).Limit((in.Page-1)*in.PageSize, in.PageSize).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {

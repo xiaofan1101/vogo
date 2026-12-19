@@ -92,20 +92,21 @@ const {
   getCheckboxProps: (row) => ({ disabled: row.status !== 'failed' }),
 });
 async function load() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     // 服务端按 RFC 3339 解析时间，上限不含。
     const times: { createdFrom?: string; createdTo?: string } = {};
     setFilterDateRange(times, 'createdFrom', 'createdTo', applied.value.range);
     const listParams = {
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       ...applied.value.filters,
       ...times,
     };
     const data = await getNotificationDeliveriesApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('delivery', listParams, data);
 
     items.value = data.items;
@@ -114,16 +115,17 @@ async function load() {
       getNotificationDeliveriesApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
-const { applied, beginRequest, refresh, search } = useListQuery({
+const { sorting, applied, refresh, search } = useListQuery({
   clearSelection: clearBatchSelection,
   filters: () => ({ filters, range: range.value }),
   load,
   pagination,
 });
 function reset() {
+  sorting.reset();
   filters.keyword = '';
   filters.channel = undefined;
   filters.status = undefined;
@@ -200,6 +202,8 @@ onMounted(load);
     </template>
     <a-alert class="mb-4" type="info" show-icon :message="t('deliveryHint')" />
     <a-table
+      :sorting="sorting"
+      sort-resource="delivery"
       :row-selection="canBatch ? batchSelection : undefined"
       size="middle"
       :columns="columns"

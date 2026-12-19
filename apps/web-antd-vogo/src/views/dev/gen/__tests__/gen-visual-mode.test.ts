@@ -70,10 +70,7 @@ vi.mock('#/api/dev/gen', () => ({
 }));
 vi.mock('#/api/system/menu', () => ({ getMenuListApi: api.menus }));
 vi.mock('@vben/icons', () => ({
-  IconifyIcon: defineComponent({
-    props: { icon: { default: '', type: String } },
-    setup: (props) => () => h('i', { 'data-icon': props.icon }),
-  }),
+  IconifyIcon: ({ icon }: { icon?: string }) => h('i', { 'data-icon': icon }),
 }));
 vi.mock('@vben/common-ui', () => ({
   // 图标选择器按 v-model（modelValue）收发图标名；按钮模拟用户选中一个图标。
@@ -115,7 +112,7 @@ async function flush() {
 async function mount(component: Component, props: Record<string, unknown> = {}) {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp({ render: () => h(component, props) });
+  const app = createApp(component, props);
   app.use(Antd);
   app.directive('access', {});
   app.mount(host);
@@ -313,7 +310,7 @@ describe('visual code generator mode', () => {
       moduleName: 'shop',
       options: {
         autoOps: [],
-        menu: { icon: 'lucide:box', name: 'Orders', pid: 'menu-shop', sort: 1 },
+        menu: { icon: 'lucide:box', name: 'Orders', pid: 'menu-shop' },
         presetStep: { formGridCols: 2 },
         tree: { styleType: 1, titleColumn: '' },
       },
@@ -384,7 +381,7 @@ describe('visual code generator mode', () => {
       moduleName: 'shop',
       options: {
         autoOps: [],
-        menu: { icon: 'lucide:box', name: 'Orders', pid: 'menu-shop', sort: 1 },
+        menu: { icon: 'lucide:box', name: 'Orders', pid: 'menu-shop' },
         presetStep: { formGridCols: 2 },
         tree: { styleType: 1, titleColumn: '' },
       },
@@ -570,7 +567,7 @@ describe('developer tool texts follow the interface language', () => {
         autoOps: [],
         columnOps: [],
         headOps: [],
-        menu: { icon: '', name: '', pid: 'menu-shop', sort: 0 },
+        menu: { icon: '', name: '', pid: 'menu-shop' },
         presetStep: { formGridCols: 2 },
         tree: { styleType: 1, titleColumn: '' },
       },

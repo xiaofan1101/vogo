@@ -19,7 +19,6 @@ const SHARED_COLUMNS = [
   'id',
   'tenant_id',
   'status',
-  'sort',
   'remark',
   'created_by',
   'updated_by',

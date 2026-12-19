@@ -31,7 +31,9 @@ type NodeItem struct {
 }
 
 type NodeListReq struct {
-	g.Meta `path:"/nodes" method:"get" tags:"Agent 管理" summary:"Agent 节点列表"`
+	g.Meta        `path:"/nodes" method:"get" tags:"Agent 管理" summary:"Agent 节点列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
 	PageReq
 	Keyword       string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
 	EnvironmentId int64  `json:"environmentId,string"`

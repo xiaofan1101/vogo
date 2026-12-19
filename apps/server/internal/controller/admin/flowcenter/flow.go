@@ -6,6 +6,7 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 
 	api "vogo/api/admin/flowcenter"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	fm "vogo/internal/model/flowcenter"
 	service "vogo/internal/service/flowcenter"
@@ -24,6 +25,10 @@ func reply[T any](v any, err error) (*T, error) {
 	return &out, e
 }
 func (c *Controller) Definitions(ctx context.Context, r *api.FlowDefinitionsReq) (*api.FlowDefinitionsRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "flowDefinition", r.SortBy, r.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	items, total, e := service.FlowCenter().Definitions(ctx, fm.Query(r.Query))
 	return reply[api.FlowDefinitionsRes](struct {
 		Items []fm.Definition

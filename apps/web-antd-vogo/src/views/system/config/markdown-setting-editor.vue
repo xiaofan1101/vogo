@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import type { ScrollAnchor } from './markdown-scroll-sync';
 
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-import { renderSafeMarkdown } from '@vben/utils';
+import { SafeMarkdownBody } from '@vben/common-ui';
 
 import { $t } from '#/locales';
 
@@ -45,7 +45,6 @@ const MIRRORED_STYLES = [
 
 const editorPane = ref<HTMLElement>();
 const preview = ref<HTMLElement>();
-const html = computed(() => renderSafeMarkdown(props.value ?? '', { sourceLines: true }));
 let anchors: ScrollAnchor[] | undefined;
 let textarea: HTMLTextAreaElement | undefined;
 let resizeObserver: ResizeObserver | undefined;
@@ -115,10 +114,13 @@ function remeasure() {
   syncPreview();
 }
 
-watch(html, () => {
-  anchors = undefined;
-  void nextTick(syncPreview);
-});
+watch(
+  () => props.value,
+  () => {
+    anchors = undefined;
+    void nextTick(syncPreview);
+  },
+);
 
 onMounted(() => {
   textarea = editorPane.value?.querySelector('textarea') ?? undefined;
@@ -153,8 +155,9 @@ onBeforeUnmount(() => {
         ref="preview"
         class="prose system-config-markdown-preview max-w-none"
         data-test="markdown-preview"
-        v-html="html"
-      ></article>
+      >
+        <SafeMarkdownBody :content="props.value ?? ''" source-lines />
+      </article>
     </div>
   </div>
 </template>

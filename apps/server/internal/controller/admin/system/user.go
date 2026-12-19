@@ -9,6 +9,7 @@ import (
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/service/accountsecurity"
 	"vogo/internal/service/system/protection"
@@ -32,6 +33,10 @@ func (c *cUser) GetUserInfo(ctx context.Context, req *v1.GetUserInfoReq) (res *v
 
 // List 获取用户列表
 func (c *cUser) List(ctx context.Context, req *v1.UserListReq) (res *v1.UserListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "user", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := systemuser.User().List(ctx, mapUserListInput(req))
 	if err != nil {
 		return nil, err

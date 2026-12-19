@@ -37,6 +37,28 @@ func TestParsePostgresURLDefaultsPort(t *testing.T) {
 	}
 }
 
+func TestPartitionCleanupConfinedToDisposableDatabase(t *testing.T) {
+	const app = "postgres://vogo_app@localhost/vogo_deleted_test_ci?sslmode=disable"
+	const owner = "postgres://owner@localhost:5432/vogo_deleted_test_ci?sslmode=disable"
+	node, err := partitionCleanupNode(app, owner)
+	if err != nil || node.User != "owner" || node.Name != "vogo_deleted_test_ci" {
+		t.Fatalf("same test database refused: %v", err)
+	}
+	for _, pair := range [][2]string{
+		{app, strings.Replace(owner, "localhost", "remote", 1)},
+		{app, strings.Replace(owner, "5432", "5440", 1)},
+		{app, strings.Replace(owner, "_ci", "_other", 1)},
+		{app, owner + "&dbname=other"},
+		{app + "&dbname=other", owner},
+		{app, owner + "%20dbname%3Dother"},
+		{strings.Replace(app, "vogo_deleted_test_ci", "vogo", 1), strings.Replace(owner, "vogo_deleted_test_ci", "vogo", 1)},
+	} {
+		if _, err := partitionCleanupNode(pair[0], pair[1]); err == nil {
+			t.Fatal("accepted unsafe partition cleanup connection")
+		}
+	}
+}
+
 func TestParsePostgresURLRejectsInvalidInputWithoutLeakingSecret(t *testing.T) {
 	const secret = "do-not-leak"
 	tests := []string{

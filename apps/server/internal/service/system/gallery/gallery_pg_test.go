@@ -108,7 +108,7 @@ func TestGalleryTenantManagesOwnImagesAndOnlyViewsPlatformImagesPostgres(t *test
 	if err := Gallery().Delete(ctx, []int64{platformEnabled}); err == nil {
 		t.Fatal("a tenant must not delete a built-in image")
 	}
-	if err := Gallery().Update(ctx, &model.GalleryUpdateInput{Id: own, Name: "新名字", Sort: 3, Status: 2}); err != nil {
+	if err := Gallery().Update(ctx, &model.GalleryUpdateInput{Id: own, Name: "新名字", Sort: new(3), Status: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if err := Gallery().Delete(ctx, []int64{own}); err != nil {

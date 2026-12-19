@@ -45,6 +45,7 @@ func memberRoutes(group *ghttp.RouterGroup) {
 		group.Bind(member.Member.GroupStatus)
 		group.Bind(member.Member.MenuList)
 		group.Bind(member.Member.MenuSave)
+		group.Bind(member.Member.MenuSort)
 		group.Bind(member.Member.MenuDelete)
 		group.Bind(member.Member.MenuStatus)
 		group.Bind(member.Member.BalanceAdjust)

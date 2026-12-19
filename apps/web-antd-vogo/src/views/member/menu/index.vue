@@ -4,6 +4,8 @@ import type { ListFilterValues } from '#/utils/list-filters';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -11,6 +13,7 @@ import {
   getMemberMenuListApi,
   saveMemberMenuApi,
   setMemberMenuStatusApi,
+  sortMemberMenuApi,
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
@@ -19,11 +22,13 @@ import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import SiblingOrder from '#/components/sibling-order.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
+import { hasOrderFilters, useSiblingOrder } from '#/composables/use-sibling-order';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
@@ -34,6 +39,7 @@ import {
 } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { resetListFilters } from '#/utils/list-filters';
+import { createSiblingOrderColumn } from '#/utils/manual-order-column';
 
 defineOptions({ name: 'TenantMemberMenu' });
 
@@ -52,7 +58,6 @@ const form = reactive({
   path: '',
   pid: '0',
   remark: '',
-  sort: 0,
   status: 1,
 });
 const parentOptions = computed(() => rows.value.filter((item) => item.id !== form.id));
@@ -64,16 +69,11 @@ const columns = computed(() => [
     title: $t('operations.member.menuName'),
     width: LIST_WIDTH.name,
   },
+  ...(canSort.value && !hasOrderFilters(applied.value) ? [createSiblingOrderColumn()] : []),
   { dataIndex: 'path', ellipsis: true, title: $t('operations.member.path'), width: 220 },
   { dataIndex: 'menuType', title: $t('operations.member.menuType'), width: 110 },
   { dataIndex: 'external', title: $t('operations.member.external'), width: 120 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('operations.common.sort'),
-    width: LIST_WIDTH.sort,
-  },
   ...createAuditColumns(),
   createActionColumn(2),
 ]);
@@ -114,7 +114,17 @@ function edit(record?: MemberApi.MenuItem) {
   Object.assign(
     form,
     record
-      ? { ...record }
+      ? {
+          external: record.external,
+          icon: record.icon,
+          id: record.id,
+          menuType: record.menuType,
+          name: record.name,
+          path: record.path,
+          pid: record.pid,
+          remark: record.remark,
+          status: record.status,
+        }
       : {
           external: false,
           icon: '',
@@ -124,7 +134,6 @@ function edit(record?: MemberApi.MenuItem) {
           path: '',
           pid: '0',
           remark: '',
-          sort: 0,
           status: 1,
         },
   );
@@ -198,7 +207,17 @@ function handleListReset() {
   handleListSearch();
 }
 
-useFieldAccess('member:menu');
+const { hasAccessByCodes } = useAccess();
+const orderFields = useFieldAccess('member:menu');
+const canSort = computed(
+  () => hasAccessByCodes(['member:menu:manage']) && orderFields.canEdit('sort'),
+);
+const siblingOrder = useSiblingOrder(
+  () => rows.value,
+  () => !loading.value && canSort.value && !hasOrderFilters(applied.value),
+  sortMemberMenuApi,
+  loadData,
+);
 </script>
 
 <template>
@@ -288,7 +307,12 @@ useFieldAccess('member:menu');
         row-key="id"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'external'">
+          <SiblingOrder
+            v-if="column.key === 'siblingOrder'"
+            :id="record.id"
+            :order="siblingOrder"
+          />
+          <template v-else-if="column.dataIndex === 'external'">
             {{ record.external ? $t('operations.common.yes') : $t('operations.common.no') }}
           </template>
           <template v-else-if="column.dataIndex === 'status'">
@@ -355,9 +379,6 @@ useFieldAccess('member:menu');
             </a-form-item>
             <a-form-item :label="$t('operations.member.external')" data-field="external">
               <a-switch v-model:checked="form.external" />
-            </a-form-item>
-            <a-form-item :label="$t('operations.common.sort')" data-field="sort">
-              <a-input-number v-model:value="form.sort" :min="0" />
             </a-form-item>
             <a-form-item :label="$t('operations.common.status')" data-field="status">
               <DictSelect

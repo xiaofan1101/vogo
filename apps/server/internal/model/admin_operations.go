@@ -80,6 +80,7 @@ type OperLogListOutput struct {
 }
 
 type DeptItem struct {
+	CanReorder       bool
 	IdentitySourceId int64
 	AuditInfo
 	Id   int64
@@ -103,7 +104,6 @@ type DeptEditInput struct {
 	// LeaderUserId 为 0 表示不指定负责人。
 	LeaderUserId int64
 	Status       int
-	Sort         int
 	Remark       string
 }
 
@@ -138,7 +138,7 @@ type PostEditInput struct {
 	Name   string
 	Code   string
 	Status int
-	Sort   int
+	Sort   *int
 	Remark string
 }
 
@@ -194,7 +194,7 @@ type DictDataEditInput struct {
 	ListClass string
 	IsDefault bool
 	Status    int
-	Sort      int
+	Sort      *int
 	Remark    string
 }
 
@@ -215,7 +215,6 @@ type DictTypeItem struct {
 	Name      string
 	Type      string
 	Status    int
-	Sort      int
 	Remark    string
 	IsBuiltin bool
 	// Inherited 表示租户未建立同编码字典、继承的平台字典，只读。
@@ -232,7 +231,6 @@ type DictTypeEditInput struct {
 	Name   string
 	Type   string
 	Status int
-	Sort   int
 	Remark string
 }
 
@@ -333,7 +331,6 @@ type CronItem struct {
 	MisfirePolicy  int
 	Concurrent     bool
 	Status         int
-	Sort           int
 	Remark         string
 	// NextTriggerAt 是下一次计划执行时间，停用或没有计划时为空。
 	NextTriggerAt *gtime.Time
@@ -358,7 +355,6 @@ type CronEditInput struct {
 	MisfirePolicy  int
 	Concurrent     bool
 	Status         int
-	Sort           int
 	Remark         string
 }
 
@@ -385,7 +381,6 @@ type NoticeItem struct {
 	TargetType string
 	TargetIds  []string
 	Status     int
-	Sort       int
 	Remark     string
 }
 
@@ -403,7 +398,6 @@ type NoticeEditInput struct {
 	TargetType       string
 	TargetIds        []int64
 	Status           int
-	Sort             int
 	Remark           string
 }
 
@@ -454,7 +448,7 @@ type RoleEditInput struct {
 	ValidFrom        *gtime.Time
 	ValidUntil       *gtime.Time
 	Status           int
-	Sort             int
+	Sort             *int
 	Remark           string
 	MenuIds          []int64
 }
@@ -485,6 +479,7 @@ type MenuMeta struct {
 }
 
 type MenuListItem struct {
+	CanReorder bool
 	AuditInfo
 	Id         int64
 	Pid        int64
@@ -531,7 +526,6 @@ type MenuEditInput struct {
 	Link      string
 	IframeSrc string
 	Status    int
-	Sort      int
 	Remark    string
 }
 
@@ -610,7 +604,6 @@ type UserItem struct {
 	RestoreRenamedFrom string
 	RestoreRenamedAt   *gtime.Time
 	Status             int
-	Sort               int
 	Remark             string
 }
 
@@ -637,7 +630,6 @@ type UserEditInput struct {
 	ValidFrom          *gtime.Time
 	ValidUntil         *gtime.Time
 	Status             int
-	Sort               int
 	Remark             string
 }
 

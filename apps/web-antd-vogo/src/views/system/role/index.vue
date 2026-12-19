@@ -27,6 +27,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
+import { createManualOrderColumn } from '#/utils/manual-order-column';
 import { StepUpInterrupted } from '#/utils/response-error-code';
 
 import RoleEdit from './edit.vue';
@@ -86,12 +87,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('system.texts.sortOrder'),
-    width: LIST_WIDTH.sort,
-  },
+  createManualOrderColumn(),
   ...createAuditColumns(),
   createActionColumn('more'),
 ]);
@@ -120,30 +116,33 @@ function dataScopeLabel(scope: number) {
 }
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
 }
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       name: applied.value.searchForm.name || undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.searchForm.status,
     };
     const data = await getRoleListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('role', listParams, data);
 
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -154,8 +153,8 @@ function handleTableChange(pag: any) {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -166,6 +165,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   searchForm.name = '';
   searchForm.status = undefined;
@@ -306,6 +306,8 @@ useFieldAccess('system:role');
       />
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="role"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

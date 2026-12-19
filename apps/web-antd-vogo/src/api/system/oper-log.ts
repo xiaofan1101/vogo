@@ -1,3 +1,4 @@
+import type { ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -38,7 +39,7 @@ export namespace OperLogApi {
     label: string;
     value: string;
   }
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     page?: number;
     pageSize?: number;
     /** 模块编码，取值见 getOperLogModulesApi */

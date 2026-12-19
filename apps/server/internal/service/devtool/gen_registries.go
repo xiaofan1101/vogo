@@ -68,8 +68,8 @@ func mergeGeneratedRegistry(spec generationArtifact, data generator.TplData) ([]
 		if findJSONMember(members, data.Resource) >= 0 {
 			return raw, nil
 		}
-		entry, err := jsonObjectMember(data.Resource, []string{"alias", "audit", "fields"}, map[string]any{
-			"alias": "", "audit": true, "fields": []any{},
+		entry, err := jsonObjectMember(data.Resource, []string{"alias", "audit", "sortable", "fields"}, map[string]any{
+			"alias": "", "audit": true, "sortable": data.Sortable, "fields": []any{},
 		})
 		if err != nil {
 			return nil, err

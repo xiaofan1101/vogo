@@ -1,5 +1,9 @@
 {
   "common": {
+    "orderHint": "Nilai kecil di awal, kosong di akhir",
+    "dragOrder": "Seret untuk mengurutkan",
+    "moveUp": "Naik",
+    "moveDown": "Turun",
     "add": "Tambah",
     "available": "Tersedia",
     "batchPublish": "Terbitkan pilihan",

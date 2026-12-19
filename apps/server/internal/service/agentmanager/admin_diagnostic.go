@@ -13,6 +13,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
@@ -66,7 +67,7 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 	if err != nil {
 		return nil, err
 	}
-	pageIDs, err := model.Fields("d.id").Order(diagnosticListOrder).Page(page, pageSize).Array()
+	pageIDs, err := model.Fields("d.id").Order(listfilter.Order(ctx, "taskDiagnostic", "d.", diagnosticListOrder)).Page(page, pageSize).Array()
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +89,7 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 		LeftJoin(dao.AgentNode.Table()+" n", "n.tenant_id=d.tenant_id AND n.id=d.node_id").
 		Where("d.tenant_id", tenantID).WhereIn("d.id", ids).
 		Fields("d.*,e.name AS environment_name,n.agent_id,n.name AS agent_name").
-		Order(diagnosticListOrder).Scan(&rows); err != nil {
+		Order(listfilter.Order(ctx, "taskDiagnostic", "d.", diagnosticListOrder)).Scan(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]agentmodel.DiagnosticItem, 0, len(rows))

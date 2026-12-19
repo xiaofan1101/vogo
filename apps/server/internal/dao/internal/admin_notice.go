@@ -34,7 +34,6 @@ type AdminNoticeColumns struct {
 	TargetType       string // 接收范围(all全部 users指定用户)
 	TargetIds        string // 指定接收用户ID数组
 	PublishedAt      string //
-	Sort             string //
 	Remark           string //
 	CreatedBy        string //
 	UpdatedBy        string //
@@ -60,7 +59,6 @@ var adminNoticeColumns = AdminNoticeColumns{
 	TargetType:       "target_type",
 	TargetIds:        "target_ids",
 	PublishedAt:      "published_at",
-	Sort:             "sort",
 	Remark:           "remark",
 	CreatedBy:        "created_by",
 	UpdatedBy:        "updated_by",

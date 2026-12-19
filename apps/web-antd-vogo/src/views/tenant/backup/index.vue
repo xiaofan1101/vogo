@@ -127,22 +127,26 @@ async function loadTenants() {
 
 async function loadData() {
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const res = await getTenantBackupListApi({
       ...buildListFilterParams(applied.value.extraFilters),
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.filters.status,
       tenantId: applied.value.filters.tenantId,
     });
+    if (!sortRequest.accept()) return;
     items.value = res.items;
     pagination.total = res.total;
   } finally {
-    loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
 const {
+  sorting,
   applied,
   refresh,
   search: handleSearch,
@@ -153,6 +157,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   filters.status = undefined;
   filters.tenantId = undefined;
@@ -245,6 +250,8 @@ onMounted(async () => {
       </a-button>
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="tenantBackup"
       :columns="columns"
       :data-source="items"
       :loading="loading"

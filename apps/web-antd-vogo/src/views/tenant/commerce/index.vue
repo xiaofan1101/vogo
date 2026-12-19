@@ -376,11 +376,12 @@ async function loadOptions() {
 }
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const params = {
       orderNo: activeTab.value === 'orders' ? applied.value.orderNo || undefined : undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: activeTab.value === 'orders' ? applied.value.status : undefined,
@@ -389,7 +390,7 @@ async function loadData() {
     switch (activeTab.value) {
       case 'invoices': {
         const res = await getCommerceInvoiceListApi(params);
-        if (!isCurrent()) return;
+        if (!sortRequest.accept()) return;
         setListExport('invoice', params, res);
         invoices.value = res.items;
         pagination.total = res.total;
@@ -398,7 +399,7 @@ async function loadData() {
       }
       case 'orders': {
         const res = await getCommerceOrderListApi(params);
-        if (!isCurrent()) return;
+        if (!sortRequest.accept()) return;
         setListExport('order', params, res);
         orders.value = res.items;
         pagination.total = res.total;
@@ -407,7 +408,7 @@ async function loadData() {
       }
       case 'payments': {
         const res = await getCommercePaymentListApi(params);
-        if (!isCurrent()) return;
+        if (!sortRequest.accept()) return;
         setListExport('payment', params, res);
         payments.value = res.items;
         pagination.total = res.total;
@@ -416,7 +417,7 @@ async function loadData() {
       }
       case 'refunds': {
         const res = await getCommerceRefundListApi(params);
-        if (!isCurrent()) return;
+        if (!sortRequest.accept()) return;
         setListExport('refund', params, res);
         refunds.value = res.items;
         pagination.total = res.total;
@@ -425,25 +426,26 @@ async function loadData() {
       }
       default: {
         const res = await getCommerceContractListApi(params);
-        if (!isCurrent()) return;
+        if (!sortRequest.accept()) return;
         setListExport('contract', params, res);
         contracts.value = res.items;
         pagination.total = res.total;
       }
     }
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
 function handleTabChange() {
+  sorting.reset(true);
   clearSelection();
   listExport.value = undefined;
   resetPagination();
   loadData();
 }
 
-const { applied, beginRequest, refresh, apply } = useListQuery({
+const { sorting, applied, refresh, apply } = useListQuery({
   clearSelection,
   filters: () => filters,
   load: loadData,
@@ -457,6 +459,7 @@ function handleSearch() {
 }
 
 function handleReset() {
+  sorting.reset();
   filters.orderNo = '';
   filters.status = undefined;
   filters.tenantId = undefined;
@@ -663,6 +666,8 @@ onMounted(async () => {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   pagination.current = 1;
   void refresh();
 }
@@ -749,6 +754,8 @@ useFieldAccess('tenant:order');
     <a-tabs v-model:active-key="activeTab" destroy-inactive-tab-pane @change="handleTabChange">
       <a-tab-pane key="orders" :tab="$t('tenant.commerce.orders')">
         <a-table
+          :sorting="sorting"
+          sort-resource="tenantOrder"
           :columns="orderColumns"
           data-field-resource="tenant:order"
           :data-source="orders"
@@ -829,6 +836,8 @@ useFieldAccess('tenant:order');
       </a-tab-pane>
       <a-tab-pane key="payments" :tab="$t('tenant.commerce.payments')">
         <a-table
+          :sorting="sorting"
+          sort-resource="tenantPayment"
           :scroll="{ x: 'max-content' }"
           :columns="paymentColumns"
           data-field-resource="tenant:payment"
@@ -857,6 +866,8 @@ useFieldAccess('tenant:order');
       </a-tab-pane>
       <a-tab-pane key="refunds" :tab="$t('tenant.commerce.refunds')">
         <a-table
+          :sorting="sorting"
+          sort-resource="tenantRefund"
           :scroll="{ x: 'max-content' }"
           :columns="refundColumns"
           data-field-resource="tenant:refund"
@@ -895,6 +906,8 @@ useFieldAccess('tenant:order');
       </a-tab-pane>
       <a-tab-pane key="invoices" :tab="$t('tenant.commerce.fileInvoice')">
         <a-table
+          :sorting="sorting"
+          sort-resource="tenantInvoice"
           :columns="invoiceColumns"
           data-field-resource="tenant:invoice"
           :data-source="invoices"
@@ -945,6 +958,8 @@ useFieldAccess('tenant:order');
       </a-tab-pane>
       <a-tab-pane key="contracts" :tab="$t('tenant.commerce.contracts')">
         <a-table
+          :sorting="sorting"
+          sort-resource="tenantContract"
           :columns="contractColumns"
           data-field-resource="tenant:contract"
           :data-source="contracts"

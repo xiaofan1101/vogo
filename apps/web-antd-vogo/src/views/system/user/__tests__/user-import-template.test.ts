@@ -19,7 +19,6 @@ describe('user import template', () => {
       'valid_from',
       'valid_until',
       'status',
-      'sort',
       'remark',
     ]);
     const lines = userImportTemplate().replace(/^﻿/, '').trim().split('\r\n');

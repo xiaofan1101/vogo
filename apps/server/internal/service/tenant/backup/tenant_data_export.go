@@ -20,6 +20,7 @@ import (
 	"vogo/internal/library/datadir"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	tenantvalidation "vogo/internal/library/tenancy/validation"
@@ -141,7 +142,7 @@ func (s *sTenantDataExport) List(ctx context.Context, in *model.TenantDataExport
 			COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at,
 			COALESCE(to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS finished_at,
 			COALESCE(to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS expires_at`).
-			Order("created_at DESC, id DESC").Page(in.Page, in.PageSize).Scan(&output.Items); err != nil && !pgmodel.IsNoRows(err) {
+			Order(listfilter.Order(ctx, "dataExport", "tenant_backup_record.", "tenant_backup_record.created_at DESC, tenant_backup_record.id DESC")).Page(in.Page, in.PageSize).Scan(&output.Items); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		return fillDataExportCreatorNames(ctx, tx, tenantId, output.Items)

@@ -14,11 +14,13 @@ import DictSelect from '#/components/dict-select.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import SiblingOrder from '#/components/sibling-order.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
+import { hasOrderFilters, useSiblingOrder } from '#/composables/use-sibling-order';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
@@ -29,10 +31,10 @@ import {
 } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { filterListTree, resetListFilters } from '#/utils/list-filters';
+import { createSiblingOrderColumn } from '#/utils/manual-order-column';
 import { StepUpInterrupted } from '#/utils/response-error-code';
 
 import MenuEdit from './edit.vue';
-import { moveMenu } from './menu-sort';
 import { MENU_TYPE, MENU_TYPES } from './menu-type';
 
 defineOptions({ name: 'MenuManagement' });
@@ -59,6 +61,7 @@ const columns = computed(() => [
     title: $t('system.texts.menuTitle'),
     width: 200,
   },
+  ...(canSort.value && !hasOrderFilters(applied.value) ? [createSiblingOrderColumn()] : []),
   { dataIndex: 'name', ellipsis: true, title: $t('system.texts.menuName'), width: 160 },
   { dataIndex: 'icon', ellipsis: true, title: $t('system.texts.icon'), width: 160 },
   { dataIndex: 'type', title: $t('system.texts.type'), width: 80 },
@@ -71,12 +74,6 @@ const columns = computed(() => [
     width: 220,
   },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('system.texts.sortOrder'),
-    width: LIST_WIDTH.sort,
-  },
   ...createAuditColumns(),
   createActionColumn(2),
 ]);
@@ -161,42 +158,6 @@ const menuFields = useFieldAccess('system:menu');
 const canSort = computed(
   () => hasAccessByCodes(['system:menu:edit']) && menuFields.canEdit('sort'),
 );
-const draggingId = ref<string>();
-
-async function handleDrop(target: MenuApi.Item) {
-  const draggedId = draggingId.value;
-  draggingId.value = undefined;
-  const order = draggedId ? moveMenu(dataSource.value, draggedId, target.id) : undefined;
-  if (!order) return;
-  await sortMenuApi(order.pid, order.ids);
-  message.success($t('system.texts.operationSuccessful'));
-  await loadData();
-}
-
-// 拖动整行调整同级顺序；跨父级移动请在编辑里修改上级菜单。
-function menuRowProps(record: MenuApi.Item) {
-  if (!canSort.value) return {};
-  return {
-    draggable: true,
-    onDragend: () => {
-      draggingId.value = undefined;
-    },
-    onDragover: (event: DragEvent) => {
-      if (draggingId.value && moveMenu(dataSource.value, draggingId.value, record.id))
-        event.preventDefault();
-    },
-    onDragstart: (event: DragEvent) => {
-      event.stopPropagation();
-      draggingId.value = record.id;
-      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-    },
-    onDrop: (event: DragEvent) => {
-      event.preventDefault();
-      void handleDrop(record);
-    },
-  };
-}
-
 onMounted(() => {
   loadData();
 });
@@ -235,6 +196,12 @@ function handleListReset() {
   Object.assign(listSearch, { keyword: '', status: undefined, type: undefined });
   handleListSearch();
 }
+const siblingOrder = useSiblingOrder(
+  () => dataSource.value,
+  () => !loading.value && canSort.value && !hasOrderFilters(applied.value),
+  sortMenuApi,
+  loadData,
+);
 </script>
 
 <template>
@@ -309,7 +276,7 @@ function handleListReset() {
       />
     </template>
     <a-alert
-      v-if="canSort"
+      v-if="canSort && !hasOrderFilters(applied)"
       class="mb-4"
       :message="$t('system.texts.dragMenuToSort')"
       show-icon
@@ -318,7 +285,6 @@ function handleListReset() {
     <a-table
       v-model:expanded-row-keys="expandedRowKeys"
       :columns="columns"
-      :custom-row="menuRowProps"
       :data-source="filteredList"
       :loading="loading"
       :pagination="false"
@@ -329,7 +295,8 @@ function handleListReset() {
       size="middle"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'title'">
+        <SiblingOrder v-if="column.key === 'siblingOrder'" :id="record.id" :order="siblingOrder" />
+        <template v-else-if="column.dataIndex === 'title'">
           <span :title="record.title">{{ record.title }}</span>
         </template>
         <template v-else-if="column.dataIndex === 'type'">

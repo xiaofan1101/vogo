@@ -31,7 +31,6 @@ type TenantMemberNoticeColumns struct {
 	TargetIds     string //
 	Status        string //
 	PublishedAt   string //
-	Sort          string //
 	Remark        string //
 	CreatedBy     string //
 	UpdatedBy     string //
@@ -54,7 +53,6 @@ var tenantMemberNoticeColumns = TenantMemberNoticeColumns{
 	TargetIds:     "target_ids",
 	Status:        "status",
 	PublishedAt:   "published_at",
-	Sort:          "sort",
 	Remark:        "remark",
 	CreatedBy:     "created_by",
 	UpdatedBy:     "updated_by",

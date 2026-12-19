@@ -73,17 +73,18 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       memberId: applied.value.searchForm.memberId,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getMemberPointsLogApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('points_log', listParams, data);
 
     dataSource.value = data.items;
@@ -92,7 +93,7 @@ async function loadData() {
       getMemberPointsLogApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -105,8 +106,8 @@ function handleTableChange(pag: any) {
 onMounted(loadData);
 const initialListSearch = { ...searchForm };
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleListSearch,
 } = useListQuery({
@@ -116,6 +117,7 @@ const {
   pagination,
 });
 function handleListReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   Object.assign(searchForm, initialListSearch);
   handleListSearch();
@@ -149,6 +151,8 @@ function handleListReset() {
       </a-form>
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="memberPointsLog"
       :row-selection="exportSelection.rowSelection"
       :scroll="{ x: 'max-content' }"
       :columns="columns"

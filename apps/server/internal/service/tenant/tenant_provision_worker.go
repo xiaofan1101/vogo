@@ -41,7 +41,7 @@ const (
 	tenantProvisionErrorLimit = 500
 	// tenantProvisionClaimFields 是领取时读出的列：建租户要用的全部输入和这次的尝试次数。
 	tenantProvisionClaimFields = "tenant_id,name,package_id,contact_name,contact_phone,contact_email,domain,expire_at," +
-		"grace_days,status,sort,remark,quota_overrides,reprovision,admin_user_id,admin_password_hash,admin_must_change_password,created_by,state,attempts"
+		"grace_days,status,remark,quota_overrides,reprovision,admin_user_id,admin_password_hash,admin_must_change_password,created_by,state,attempts"
 )
 
 // tenantProvisionBackoff 是第 1、2 次临时失败后等多久再试。
@@ -257,7 +257,7 @@ func insertProvisionedTenantTx(ctx context.Context, tx gdb.TX, job entity.Tenant
 	_, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
 		Id: job.TenantId, Name: job.Name, PackageId: job.PackageId, ContactName: job.ContactName,
 		ContactPhone: job.ContactPhone, ContactEmail: job.ContactEmail, Domain: job.Domain,
-		ExpireAt: job.ExpireAt, GraceDays: job.GraceDays, Status: job.Status, Sort: job.Sort,
+		ExpireAt: job.ExpireAt, GraceDays: job.GraceDays, Status: job.Status,
 		Remark: job.Remark, CreatedBy: job.CreatedBy,
 	}).Insert()
 	if isTenantIdConflict(err) && job.Reprovision {

@@ -78,7 +78,7 @@ func TestFiringAlertRuleCreatesDeliversAndRepeatsPostgres(t *testing.T) {
 	}
 	delivery := deliveries[0]["id"].Int64()
 
-	if err = processTenantAlertDeliveries(context.Background(), tenant.id, time.Now().Add(time.Minute), deliverMonitorAlert); err != nil {
+	if err = processTenantAlertDeliveries(context.Background(), tenant.id, time.Now, deliverMonitorAlert); err != nil {
 		t.Fatal(err)
 	}
 	if status, reason := deliveryState(t, delivery); status != "sent" {
@@ -117,8 +117,8 @@ func TestAlertRuleWithoutMetricDataOnlyMarksEvaluatedPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	ctx := context.Background()
 	rule, incident := snowflake.GenID(), snowflake.GenID()
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,current_hits,cooldown_seconds,receivers,status,sort)
-		VALUES($1,$2,'空闲租户','request.error_rate','>=',0,5,3,2,300,'[]'::jsonb,1,0)`, rule, tenant.id); err != nil {
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,current_hits,cooldown_seconds,receivers,status)
+		VALUES($1,$2,'空闲租户','request.error_rate','>=',0,5,3,2,300,'[]'::jsonb,1)`, rule, tenant.id); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_incident (id,tenant_id,rule_id,metric,status,current_value,threshold_value,dedupe_key,summary,started_at,last_seen_at)

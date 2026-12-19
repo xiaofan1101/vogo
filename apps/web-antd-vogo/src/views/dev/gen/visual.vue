@@ -140,7 +140,6 @@ const options = reactive({
     icon: 'lucide:file-list',
     name: '',
     pid: undefined as string | undefined,
-    sort: 100,
   },
   presetStep: {
     formGridCols: 2,
@@ -253,7 +252,6 @@ function handleHistorySelect(detail: GenApi.CodesDetail) {
   options.menu.icon = detail.options.menu.icon;
   options.menu.name = detail.options.menu.name;
   options.menu.pid = detail.options.menu.pid;
-  options.menu.sort = detail.options.menu.sort;
   options.presetStep.formGridCols = detail.options.presetStep.formGridCols;
   options.tree.styleType = detail.options.tree.styleType;
   options.tree.titleColumn = detail.options.tree.titleColumn;
@@ -506,7 +504,6 @@ function buildOptions(): GenApi.GenOptions {
       icon: options.menu.icon,
       name: options.menu.name || formData.businessName,
       pid: options.menu.pid ?? '0',
-      sort: options.menu.sort,
     },
     presetStep: {
       formGridCols: options.presetStep.formGridCols,
@@ -703,7 +700,7 @@ useFieldAccess('dev:gen');
               <h2 class="mb-3 text-base font-semibold">
                 {{ $t('dev.texts.menuConfiguration') }}
               </h2>
-              <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
+              <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-3">
                 <a-form-item :label="$t('dev.texts.parentMenu')">
                   <a-tree-select
                     v-model:value="options.menu.pid"
@@ -722,9 +719,6 @@ useFieldAccess('dev:gen');
                 </a-form-item>
                 <a-form-item :label="$t('dev.texts.menuIcon')">
                   <IconPicker v-model="options.menu.icon" :page-size="48" prefix="lucide" />
-                </a-form-item>
-                <a-form-item :label="$t('dev.texts.menuOrder')">
-                  <a-input-number v-model:value="options.menu.sort" class="w-full" :min="0" />
                 </a-form-item>
               </div>
             </section>

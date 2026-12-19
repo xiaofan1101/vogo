@@ -10,7 +10,7 @@ import (
 // bizNoticeBody 是发给全部员工、只走站内信的通知。
 func bizNoticeBody() map[string]any {
 	return map[string]any{"title": fmt.Sprintf("接口巡检通知%d", bizSeq()), "content": "接口巡检发布的通知", "type": 1,
-		"targetType": "all", "status": bizStatusEnabled, "sort": 0, "remark": "接口巡检",
+		"targetType": "all", "status": bizStatusEnabled, "remark": "接口巡检",
 		"deliverySettings": map[string]any{"channels": []any{"inbox"}, "smsVariables": map[string]any{}}}
 }
 

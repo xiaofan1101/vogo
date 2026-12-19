@@ -1,3 +1,4 @@
+import type { ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -113,7 +114,7 @@ export interface FlowIssue {
 }
 export type FlowQuery = Record<string, boolean | number | string | undefined>;
 const base = '/admin/flow-center';
-export const getFlowDefinitionsApi = (params: FlowQuery) =>
+export const getFlowDefinitionsApi = (params: FlowQuery & ListOrder) =>
   requestClient.get<{ items: FlowDefinition[]; total: number }>(`${base}/definitions`, { params });
 export const getFlowDefinitionApi = (id: string, launch = false) =>
   requestClient.get<{ definition: FlowDefinition; versions: FlowVersion[] }>(

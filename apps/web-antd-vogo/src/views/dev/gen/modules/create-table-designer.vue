@@ -59,14 +59,6 @@ const publicColumnPresets: DesignerColumn[] = [
     sqlType: 'smallint',
   },
   {
-    comment: $t('dev.texts.sortOrder'),
-    defaultValue: '0',
-    isPrimary: false,
-    name: 'sort',
-    nullable: true,
-    sqlType: 'integer',
-  },
-  {
     comment: $t('dev.texts.remarks'),
     isPrimary: false,
     name: 'remark',
@@ -99,7 +91,7 @@ const publicColumnPresets: DesignerColumn[] = [
     defaultValue: 'NOW()',
     isPrimary: false,
     name: 'created_at',
-    nullable: true,
+    nullable: false,
     sqlType: 'timestamptz',
   },
   {

@@ -105,12 +105,6 @@ const columns = computed(() => [
   { dataIndex: 'maintenance', title: $t('listColumns.maintenance'), width: 140 },
   { dataIndex: 'archiveState', title: $t('listColumns.archiveState'), width: 150 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('tenant.common.sort'),
-    width: LIST_WIDTH.sort,
-  },
   ...createAuditColumns(),
   createActionColumn('business'),
 ]);
@@ -169,20 +163,21 @@ const tenantSummary = computed(() => {
 });
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       contactName: applied.value.contactName || undefined,
       id: applied.value.id || undefined,
       name: applied.value.name || undefined,
       packageId: applied.value.packageId,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.status,
     };
     const data = await getTenantListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('tenant', listParams, data);
 
     dataSource.value = data.items;
@@ -194,7 +189,7 @@ async function loadData() {
         }
       : undefined;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -205,8 +200,8 @@ function handleTableChange(pag: any) {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -217,6 +212,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   searchForm.name = '';
   searchForm.id = '';
   searchForm.packageId = undefined;
@@ -354,6 +350,8 @@ onMounted(() => {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   pagination.current = 1;
   void refresh();
 }
@@ -538,6 +536,8 @@ function rowActions(record: TenantApi.Item) {
     >
     <TenantProvisioningPanel :refresh-key="provisionRefreshKey" @completed="loadData" />
     <a-table
+      :sorting="sorting"
+      sort-resource="tenant"
       :columns="columns"
       :row-selection="canBatchStatus ? rowSelection : undefined"
       :data-source="dataSource"

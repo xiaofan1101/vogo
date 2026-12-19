@@ -1,5 +1,9 @@
 {
   "common": {
+    "orderHint": "小さい順。空欄で末尾に追加",
+    "dragOrder": "ドラッグして並べ替え",
+    "moveUp": "上へ移動",
+    "moveDown": "下へ移動",
     "add": "追加",
     "available": "利用可能",
     "batchPublish": "一括公開",

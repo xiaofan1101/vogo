@@ -5,11 +5,16 @@ import (
 
 	adminapi "vogo/api/admin/agentmanager"
 	commonController "vogo/internal/controller/admin/common"
+	"vogo/internal/library/listfilter"
 	agentmodel "vogo/internal/model/agentmanager"
 	agentmanagerService "vogo/internal/service/agentmanager"
 )
 
 func (c *cAgentManager) RuntimeEnvironmentList(ctx context.Context, req *adminapi.RuntimeEnvironmentListReq) (*adminapi.RuntimeEnvironmentListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "taskEnvironment", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	data, err := agentmanagerService.AgentManager().RuntimeEnvironmentList(ctx, agentmodel.RuntimeEnvironmentListInput{
 		PageInput: agentmodel.PageInput{Page: req.Page, PageSize: req.PageSize}, Keyword: req.Keyword, Status: req.Status,
 	})
@@ -73,6 +78,10 @@ func (c *cAgentManager) PlatformTenantOptions(ctx context.Context, req *adminapi
 }
 
 func (c *cAgentManager) PlatformRuntimeEnvironmentList(ctx context.Context, req *adminapi.PlatformRuntimeEnvironmentListReq) (*adminapi.PlatformRuntimeEnvironmentListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "taskEnvironment", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	data, err := agentmanagerService.AgentManager().PlatformRuntimeEnvironmentList(ctx, agentmodel.PlatformRuntimeEnvironmentListInput{
 		TenantId: req.TenantId,
 		RuntimeEnvironmentListInput: agentmodel.RuntimeEnvironmentListInput{

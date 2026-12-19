@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/tenant"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/model"
 	commerceservice "vogo/internal/service/commerce"
 	tenantservice "vogo/internal/service/tenant"
@@ -25,6 +26,10 @@ func (c *cTenantSubscription) Overview(ctx context.Context, req *v1.Subscription
 
 // OrderList 查看本租户的订单
 func (c *cTenantSubscription) OrderList(ctx context.Context, req *v1.SubscriptionOrderListReq) (res *v1.SubscriptionOrderListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "subscription", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := commerceservice.Commerce().TenantOrderList(ctx, &model.TenantOwnOrderListInput{Page: req.Page, PageSize: req.PageSize, Status: req.Status})
 	if err != nil {
 		return nil, err

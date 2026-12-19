@@ -1,6 +1,8 @@
 {
   "list_filter.field_forbidden": "Ihre Rolle darf nicht nach diesem Feld filtern.",
   "list_filter.invalid": "Das Format des Filterfelds oder der Filterbedingung ist ungültig.",
+  "list_filter.order_full": "Sortiergrenze erreicht. Verringern Sie die vorhandenen Werte.",
+  "list_filter.order_invalid": "Ungültiges Sortierfeld, ungültige Richtung oder ungültiger Wert.",
   "list_filter.time_invalid": "Das Format der Filterzeit ist ungültig.",
   "list_filter.time_range_invalid": "Die Endzeit des Filters muss nach der Startzeit liegen."
 }

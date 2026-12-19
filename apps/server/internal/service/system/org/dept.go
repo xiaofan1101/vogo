@@ -97,6 +97,7 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 			item.LeaderUserName = ""
 		}
 		flat = append(flat, model.DeptItem{
+			CanReorder:       dataScope.Scope == systemaccess.DataScopeAll && item.IdentitySourceId == 0,
 			AuditInfo:        item.AuditInfo,
 			IdentitySourceId: item.IdentitySourceId,
 			Id:               item.Id,
@@ -191,6 +192,10 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		return inputerror.Invalid("dept.parent_invalid")
 	}
 	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "admin_dept"); lockErr != nil {
+			return lockErr
+		}
+
 		requestContext := bizctx.Current(ctx)
 		tenantId := requestContext.TenantID
 		userId := requestContext.UserID
@@ -216,6 +221,10 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 				return err
 			}
 			moved = currentPid.Int64() != req.Pid
+		}
+		position, positionErr := pgmodel.ManualOrder(dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantId, Pid: req.Pid}), nil, moved, 0)
+		if positionErr != nil {
+			return positionErr
 		}
 		if req.Pid == 0 {
 			if err := ensureTopLevelDeptManageableTx(ctx, tx, tenantId, req.Id); err != nil {
@@ -287,7 +296,7 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 					Name:         i18n.KeepSeedKey(before.Name, req.Name),
 					LeaderUserId: req.LeaderUserId,
 					Status:       req.Status,
-					Sort:         req.Sort,
+					Sort:         position,
 					Remark:       req.Remark,
 					UpdatedBy:    userId,
 				}).
@@ -306,7 +315,7 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 			Name:         req.Name,
 			LeaderUserId: req.LeaderUserId,
 			Status:       req.Status,
-			Sort:         req.Sort,
+			Sort:         position,
 			Remark:       req.Remark,
 			CreatedBy:    userId,
 		}).Insert()
@@ -364,6 +373,10 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantID, actor := requestContext.TenantID, requestContext.UserID
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "admin_dept"); lockErr != nil {
+			return lockErr
+		}
+
 		for _, id := range ids {
 			if err := EnsureManualDeptTx(ctx, tx, tenantID, id); err != nil {
 				return err
@@ -485,4 +498,33 @@ func EnsureManualDeptTx(ctx context.Context, tx gdb.TX, tenant string, id int64)
 		return inputerror.Invalid("dept.synced_from_identity_source")
 	}
 	return nil
+}
+
+// Sort 只允许完整、可编辑的同级记录重排。
+func (s *sDept) Sort(ctx context.Context, pid int64, original, ids []int64) error {
+	if !fieldpolicy.CanEdit(ctx, "system:dept", "sort") {
+		return fieldpolicy.Denied()
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+
+		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if scope.Scope != systemaccess.DataScopeAll {
+			return fieldpolicy.Denied()
+		}
+		check := func(row gdb.Record) error {
+			if row["identity_source_id"].Int64() != 0 {
+				return fieldpolicy.Denied()
+			}
+			return nil
+		}
+		siblings := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Pid: pid}).Fields("id,sort,identity_source_id")
+		return pgmodel.Reorder(ctx, tx, tenant, "admin_dept", pid, original, ids, siblings, check, func(id int64, position int) error {
+			result, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: id, TenantId: tenant, Pid: pid}).Data(do.AdminDept{Sort: position, UpdatedBy: bizctx.UserID(ctx)}).Update()
+			return pgmodel.RequireAffected(result, err, 1, "data.changed")
+		})
+	})
 }

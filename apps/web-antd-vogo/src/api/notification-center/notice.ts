@@ -36,7 +36,6 @@ export namespace NoticeApi {
     targetType: 'all' | 'users';
     targetIds: string[];
     status: number;
-    sort: number;
     remark: string;
   }
   export interface ListParams {
@@ -69,7 +68,6 @@ export namespace NoticeApi {
     targetType: 'all' | 'users';
     targetIds: string[];
     status?: number;
-    sort?: number;
     remark?: string;
   }
 }

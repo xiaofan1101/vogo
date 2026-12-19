@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { SiblingOrder } from '#/api/core/sibling-order';
 
 import { requestClient } from '#/api/request';
 import { stepUpPost } from '#/api/step-up';
@@ -24,6 +25,7 @@ export namespace MenuApi {
     /** 在系统内嵌入的外部页面地址。 */
     iframeSrc: string;
     status: number;
+    canReorder?: boolean;
     sort: number;
     remark: string;
     /** 只属于平台租户的菜单，不能放进租户套餐。 */
@@ -49,7 +51,6 @@ export namespace MenuApi {
     link?: string;
     iframeSrc?: string;
     status?: number;
-    sort?: number;
     remark?: string;
   }
 }
@@ -75,6 +76,7 @@ export async function setMenuStatusApi(ids: string[], status: number) {
 }
 
 /** 按拖拽结果保存同一父级下全部菜单的顺序 */
-export async function sortMenuApi(pid: string, ids: string[]) {
-  return requestClient.post('/admin/menu/sort', { ids, pid });
+
+export function sortMenuApi(order: SiblingOrder) {
+  return requestClient.post('/admin/menu/sort', order);
 }

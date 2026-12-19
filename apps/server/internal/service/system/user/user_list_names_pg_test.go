@@ -43,3 +43,50 @@ func TestUserListShowsRoleAndPostNamesPostgres(t *testing.T) {
 		return fmt.Errorf("fixture user missing from the list: %+v", out.Items)
 	})
 }
+
+// 部门只影响名称展示和部门筛选。部门被删除后，仍要列出所属用户，但不能按已删除的名称搜到他。
+func TestUserListDepartmentVisibilityPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		deptID := snowflake.GenID()
+		dept := do.AdminDept{Id: deptID, TenantId: consts.DefaultTenantId}
+		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{
+			Id: deptID, TenantId: consts.DefaultTenantId, Name: "列表部门", CreatedBy: f.Actor,
+		}).Insert(); err != nil {
+			return err
+		}
+		user := do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(user).Data(do.AdminUser{DeptId: deptID}).Update(); err != nil {
+			return err
+		}
+		const byName = `{"deptName":"列表部门"}`
+		check := func(filters string, want int, name string) error {
+			list, err := User().List(ctx, &model.UserListInput{Page: 1, PageSize: 1, DeptId: deptID, Filters: filters})
+			if err != nil {
+				return err
+			}
+			if list.Total != want || len(list.Items) != want {
+				return fmt.Errorf("department filter %q: total %d, items %d, want %d", filters, list.Total, len(list.Items), want)
+			}
+			if want == 1 && (list.Items[0].Id != f.User || list.Items[0].DeptName != name) {
+				return fmt.Errorf("department filter %q: expected the fixture user with department %q", filters, name)
+			}
+			return nil
+		}
+		if err := check(byName, 1, "列表部门"); err != nil {
+			return err
+		}
+		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(dept).Delete(); err != nil {
+			return err
+		}
+		if err := check(byName, 0, ""); err != nil {
+			return err
+		}
+		if err := check("", 1, ""); err != nil {
+			return err
+		}
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(user).Delete(); err != nil {
+			return err
+		}
+		return check("", 0, "")
+	})
+}

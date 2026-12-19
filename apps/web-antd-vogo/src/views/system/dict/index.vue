@@ -80,12 +80,6 @@ const columns = computed(() => [
   },
   { dataIndex: 'type', ellipsis: true, title: $t('system.texts.dictionaryType'), width: 220 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('system.texts.sortOrder'),
-    width: LIST_WIDTH.sort,
-  },
   ...createAuditColumns(),
   createActionColumn('more'),
 ]);
@@ -108,25 +102,26 @@ const {
 });
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       name: applied.value.searchForm.name || undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.searchForm.status,
       type: applied.value.searchForm.type || undefined,
     };
     const data = await getDictTypeListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('dict_type', listParams, data);
 
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -137,8 +132,8 @@ function handleTableChange(pag: any) {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -149,6 +144,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   searchForm.name = '';
   searchForm.type = '';
@@ -237,6 +233,8 @@ onMounted(() => {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
@@ -331,6 +329,8 @@ useFieldAccess('system:dict-type');
       </a-button>
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="dictType"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

@@ -1,3 +1,5 @@
+import type { ListOrder } from '#/api/core/list';
+
 import { requestClient } from '#/api/request';
 
 export namespace GenApi {
@@ -60,7 +62,7 @@ export namespace GenApi {
     headOps: string[];
     columnOps: string[];
     autoOps: string[];
-    menu: { icon: string; name: string; pid: string; sort: number };
+    menu: { icon: string; name: string; pid: string };
     presetStep: { formGridCols: number };
   }
 
@@ -140,7 +142,7 @@ export namespace GenApi {
   }
 
   // 列表查询参数
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     page?: number;
     pageSize?: number;
     genType?: number;

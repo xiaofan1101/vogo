@@ -94,7 +94,7 @@ func (c *cMonitor) AlertRuleSave(ctx context.Context, req *v1.AlertRuleSaveReq) 
 	id, err := monitorservice.Monitor().AlertRuleSave(ctx, &model.MonitorAlertRuleSaveInput{Id: req.Id, Name: req.Name, Metric: req.Metric,
 		Comparator: req.Comparator, Threshold: req.Threshold, WindowMinutes: req.WindowMinutes, ConsecutiveHits: req.ConsecutiveHits,
 		CooldownSeconds: req.CooldownSeconds, Channels: req.Channels, Receivers: req.Receivers, SilencedUntil: req.SilencedUntil,
-		Status: req.Status, Sort: req.Sort, Remark: req.Remark})
+		Status: req.Status, Remark: req.Remark})
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +155,7 @@ func mapMonitorAlertRule(item model.MonitorAlertRuleItem) v1.MonitorAlertRuleIte
 	return v1.MonitorAlertRuleItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Metric: item.Metric, Comparator: item.Comparator,
 		Threshold: item.Threshold, WindowMinutes: item.WindowMinutes, ConsecutiveHits: item.ConsecutiveHits,
 		CooldownSeconds: item.CooldownSeconds, Channels: item.Channels, Receivers: item.Receivers,
-		SilencedUntil: item.SilencedUntil, Status: item.Status, Sort: item.Sort, Remark: item.Remark}
+		SilencedUntil: item.SilencedUntil, Status: item.Status, Remark: item.Remark}
 }
 
 func mapMonitorAlertIncident(item model.MonitorAlertIncidentItem) v1.MonitorAlertIncidentItem {

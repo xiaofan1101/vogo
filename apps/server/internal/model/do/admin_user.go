@@ -30,7 +30,6 @@ type AdminUser struct {
 	ValidFrom               *gtime.Time // 账号生效时间
 	ValidUntil              *gtime.Time // 账号失效时间
 	Status                  any         //
-	Sort                    any         //
 	Remark                  any         //
 	CreatedBy               any         //
 	UpdatedBy               any         //

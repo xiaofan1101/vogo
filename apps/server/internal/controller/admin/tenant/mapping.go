@@ -23,7 +23,7 @@ func tenantListResponse(output *model.TenantListOutput) *v1.TenantListRes {
 			PackageId: item.PackageId, PackageName: item.PackageName,
 			ContactName: item.ContactName, ContactPhone: item.ContactPhone,
 			Domain: item.Domain, ExpireAt: viewtime.Format(item.ExpireAt),
-			Status: item.Status, Sort: item.Sort,
+			Status:      item.Status,
 			Maintenance: item.Maintenance, MaintenanceStartedAt: viewtime.Format(item.MaintenanceStartedAt),
 			MaintenanceStartedByName: item.MaintenanceStartedByName,
 			ArchiveState:             item.ArchiveState, ArchiveError: item.ArchiveError, TaskRunning: item.TaskRunning,
@@ -52,7 +52,7 @@ func tenantDetailResponse(output *model.TenantDetailOutput) *v1.TenantDetailRes 
 		ContactName: output.ContactName, ContactPhone: output.ContactPhone,
 		ContactEmail: output.ContactEmail, Domain: output.Domain,
 		ExpireAt: viewtime.Format(output.ExpireAt), GraceDays: output.GraceDays,
-		Status: output.Status, Sort: output.Sort, Remark: output.Remark,
+		Status: output.Status, Remark: output.Remark,
 		CreatedAt: viewtime.Format(output.CreatedAt), Quotas: quotas,
 	}
 }
@@ -63,7 +63,7 @@ func tenantEditInput(req *v1.TenantEditReq) *model.TenantEditInput {
 		ContactName: req.ContactName, ContactPhone: req.ContactPhone,
 		ContactEmail: req.ContactEmail, Domain: req.Domain,
 		ExpireAt: req.ExpireAt, GraceDays: req.GraceDays, Status: req.Status,
-		Sort: req.Sort, Remark: req.Remark, Quotas: tenantQuotaParams(req.Quotas), Reprovision: req.Reprovision,
+		Remark: req.Remark, Quotas: tenantQuotaParams(req.Quotas), Reprovision: req.Reprovision,
 	}
 }
 

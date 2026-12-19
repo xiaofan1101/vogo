@@ -126,33 +126,34 @@ async function loadReferenceJobs() {
 }
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
   errorMessage.value = '';
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       environmentId: applied.value.filters.environmentId,
       keyword: applied.value.filters.keyword || undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.filters.status,
     };
     const data = await getJobsApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('job', listParams, data);
 
     jobs.value = data.items;
     pagination.total = data.total;
   } catch {
-    if (!isCurrent()) return;
+    if (!sortRequest.current()) return;
     errorMessage.value = $t('task-center.common.loadFailed');
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
-const { applied, beginRequest, refresh, search } = useListQuery({
+const { sorting, applied, refresh, search } = useListQuery({
   filters: () => ({ filters, extraFilters }),
   load: loadData,
   pagination,
@@ -160,6 +161,7 @@ const { applied, beginRequest, refresh, search } = useListQuery({
 });
 
 function reset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   filters.environmentId = undefined;
   filters.keyword = '';
@@ -261,6 +263,8 @@ onMounted(async () => {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
@@ -373,6 +377,8 @@ function moreActions(record: JobCenterApi.Job) {
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 
     <a-table
+      :sorting="sorting"
+      sort-resource="job"
       :columns="columns"
       :data-source="jobs"
       :loading="loading"

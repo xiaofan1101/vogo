@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 
 import { requestClient } from '#/api/request';
 import { stepUpPost } from '#/api/step-up';
@@ -19,7 +20,7 @@ export namespace RoleApi {
     sort: number;
     remark: string;
   }
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     code?: string;
     dataScope?: number;
     createdFrom?: string;

@@ -55,8 +55,8 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 		return filters.Apply(createdRange.Apply(model, "created_at"))
 	}
 	scan := func(model *gdb.Model, items *[]model.DictTypeItem) error {
-		return model.Fields("id,name,type,status,sort,remark,is_builtin,created_by,updated_by,created_at,updated_at").
-			Order("sort ASC, id ASC").Scan(items)
+		return model.Fields("id,name,type,status,remark,is_builtin,created_by,updated_by,created_at,updated_at").
+			Order(listfilter.Order(ctx, "dictType", "", "type ASC, id ASC")).Scan(items)
 	}
 	output := &model.DictTypeListOutput{Items: []model.DictTypeItem{}}
 	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -123,11 +123,14 @@ func tenantDictTypesWithPlatformTx(
 		merged = append(merged, item)
 	}
 	slices.SortStableFunc(merged, func(a, b model.DictTypeItem) int {
-		if a.Sort != b.Sort {
-			return a.Sort - b.Sort
+		if a.Type != b.Type {
+			return cmp.Compare(a.Type, b.Type)
 		}
 		return cmp.Compare(a.Id, b.Id)
 	})
+	if listfilter.Descending(ctx, "dictType") {
+		slices.Reverse(merged)
+	}
 	return merged, nil
 }
 
@@ -175,7 +178,6 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 				Name:      i18n.KeepSeedKey(row["name"].String(), req.Name),
 				Type:      req.Type,
 				Status:    req.Status,
-				Sort:      req.Sort,
 				Remark:    i18n.KeepSeedKey(row["remark"].String(), req.Remark),
 				UpdatedBy: bizctx.UserID(ctx),
 			}).
@@ -189,7 +191,6 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 		Name:      req.Name,
 		Type:      req.Type,
 		Status:    req.Status,
-		Sort:      req.Sort,
 		Remark:    req.Remark,
 		CreatedBy: bizctx.UserID(ctx),
 	}).Insert()

@@ -27,6 +27,7 @@ import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+import { createManualOrderColumn } from '#/utils/manual-order-column';
 
 import PackageEdit from './edit.vue';
 
@@ -86,12 +87,7 @@ const columns = computed(() => [
     width: 120,
   },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('tenant.common.sort'),
-    width: LIST_WIDTH.sort,
-  },
+  createManualOrderColumn(),
   ...createAuditColumns(),
   createActionColumn(3),
 ]);
@@ -116,24 +112,25 @@ function formatStorage(mb: number): string {
 }
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       name: applied.value.name || undefined,
       code: applied.value.code || undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.status,
     };
     const data = await getTenantPackageListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('tenant_package', listParams, data);
 
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -144,8 +141,8 @@ function handleTableChange(pag: any) {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -156,6 +153,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   searchForm.name = '';
   searchForm.code = '';
   searchForm.status = undefined;
@@ -221,6 +219,8 @@ onMounted(() => {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
@@ -305,6 +305,8 @@ function moreActions(record: TenantPackageApi.Item) {
       />
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="tenantPackage"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

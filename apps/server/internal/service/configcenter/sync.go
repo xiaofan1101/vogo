@@ -40,7 +40,6 @@ type configCenterSyncItem struct {
 	ValueType string `json:"value_type"`
 	IsSecret  bool   `json:"is_secret"`
 	Status    int    `json:"status"`
-	Sort      int    `json:"sort"`
 	Remark    string `json:"remark"`
 }
 
@@ -136,7 +135,7 @@ func (s *Service) ItemSync(ctx context.Context, in model.ConfigCenterItemSyncInp
 		if err != nil {
 			return err
 		}
-		if err := ensureConfigItemFieldsVisible(ctx, configItemSyncFields); err != nil {
+		if err := ensureConfigItemFieldsVisible(ctx, configItemImportFields); err != nil {
 			return err
 		}
 		source, loadErr := loadConfigCenterNamespaceSyncScope(tx.Model(dao.ConfigNamespace.Table()), tenantID, in.SourceNamespaceId)
@@ -229,7 +228,7 @@ func loadConfigCenterSyncItems(tx gdb.TX, tenantID string, namespaceID int64, it
 	if len(itemIDs) > 0 {
 		query = query.WhereIn("id", itemIDs)
 	}
-	err := query.Fields("id,key,value,value_type,is_secret,status,sort,remark").Order("sort ASC,key ASC,id ASC").Scan(&items)
+	err := query.Fields("id,key,value,value_type,is_secret,status,remark").Order("key ASC,id ASC").Scan(&items)
 	return items, err
 }
 
@@ -294,12 +293,12 @@ func syncConfigCenterItemsToNamespace(ctx context.Context, tx gdb.TX, tenantID s
 		if exists && strategy == "ignore" {
 			continue
 		}
-		if err := validateConfigItemFieldChange(ctx, configItemSyncFields, source, target); err != nil {
+		if err := validateConfigItemFieldChange(ctx, configItemImportFields, source, target); err != nil {
 			return 0, err
 		}
 		data := do.ConfigItem{
 			Key: source.Key, Value: source.Value, ValueType: source.ValueType, IsSecret: source.IsSecret,
-			Status: source.Status, Sort: source.Sort, Remark: source.Remark, UpdatedBy: userID,
+			Status: source.Status, Remark: source.Remark, UpdatedBy: userID,
 		}
 		if exists {
 			if !configCenterSyncItemNeedsUpdate(source, target) {
@@ -363,7 +362,7 @@ func validateConfigCenterSyncTarget(source, target configCenterNamespaceSyncScop
 
 func configCenterSyncItemNeedsUpdate(source, target configCenterSyncItem) bool {
 	return source.Key != target.Key || source.Value != target.Value || source.ValueType != target.ValueType ||
-		source.IsSecret != target.IsSecret || source.Status != target.Status || source.Sort != target.Sort ||
+		source.IsSecret != target.IsSecret || source.Status != target.Status ||
 		source.Remark != target.Remark
 }
 

@@ -7,6 +7,7 @@ import { message } from 'ant-design-vue';
 
 import { editPostApi } from '#/api/system/post';
 import DictSelect from '#/components/dict-select.vue';
+import ManualOrderInput from '#/components/manual-order-input.vue';
 import { $t } from '#/locales';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
@@ -27,7 +28,7 @@ const formRef = ref();
 const formState = ref<PostApi.EditParams>({
   code: '',
   name: '',
-  sort: 0,
+  sort: undefined,
   status: 1,
   remark: '',
 });
@@ -53,7 +54,7 @@ watch(open, async (val) => {
           code: '',
           name: '',
           remark: '',
-          sort: 0,
+          sort: undefined,
           status: 1,
         };
   }
@@ -88,14 +89,7 @@ async function handleOk() {
       <a-form-item :label="$t('system.texts.postCode')" name="code">
         <a-input v-model:value="formState.code" :placeholder="$t('system.texts.enterAPostCode')" />
       </a-form-item>
-      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-        <a-input-number
-          v-model:value="formState.sort"
-          :min="0"
-          :placeholder="$t('system.texts.enterASortOrder')"
-          style="width: 100%"
-        />
-      </a-form-item>
+
       <a-form-item :label="$t('system.texts.status')" name="status">
         <DictSelect
           v-model:value="formState.status"
@@ -111,6 +105,7 @@ async function handleOk() {
           :placeholder="$t('system.texts.enterRemarks')"
         />
       </a-form-item>
+      <ManualOrderInput v-model:value="formState.sort" />
     </a-form>
   </a-modal>
 </template>

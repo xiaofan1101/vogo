@@ -386,7 +386,7 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 	if err := buildModel().
 		Fields("a.id, a.name, a.size, a.ext, a.mime_type, a.driver, a.status, a.created_by, a.created_at, COALESCE(NULLIF(creator.real_name, ''), creator.username, '') AS created_by_name, "+
 			map[bool]string{true: "COALESCE(storage.name, '')", false: "''"}[platform]+" AS storage_config_name").
-		Order("a.created_at DESC, a.id DESC").
+		Order(listfilter.Order(ctx, "attachment", "a.", "a.created_at DESC, a.id DESC")).
 		Limit(offset, input.PageSize).
 		Scan(&result); err != nil {
 		return nil, 0, false, err

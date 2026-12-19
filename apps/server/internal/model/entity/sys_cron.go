@@ -19,7 +19,6 @@ type SysCron struct {
 	MisfirePolicy     int         `json:"misfire_policy"     orm:"misfire_policy"     description:"错过触发策略: 0忽略，1合并补执行一次"`
 	Concurrent        bool        `json:"concurrent"         orm:"concurrent"         description:""`
 	Status            int         `json:"status"             orm:"status"             description:""`
-	Sort              int         `json:"sort"               orm:"sort"               description:""`
 	Remark            string      `json:"remark"             orm:"remark"             description:""`
 	CreatedBy         int64       `json:"created_by"         orm:"created_by"         description:""`
 	UpdatedBy         int64       `json:"updated_by"         orm:"updated_by"         description:""`

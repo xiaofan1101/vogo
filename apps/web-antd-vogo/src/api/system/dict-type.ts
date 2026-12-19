@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 
 import { requestClient } from '#/api/request';
 
@@ -8,14 +9,13 @@ export namespace DictTypeApi {
     name: string;
     type: string;
     status: number;
-    sort: number;
     remark: string;
     /** 内置字典不能删除、改编码或停用 */
     isBuiltin?: boolean;
     /** 继承的平台字典，只读 */
     inherited?: boolean;
   }
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     createdFrom?: string;
     createdTo?: string;
 
@@ -30,7 +30,6 @@ export namespace DictTypeApi {
     name: string;
     type: string;
     status?: number;
-    sort?: number;
     remark?: string;
   }
   /** 导出文件的内容，导入时原样提交 */
@@ -41,7 +40,6 @@ export namespace DictTypeApi {
     type: string;
     name: string;
     status?: number;
-    sort?: number;
     remark?: string;
     items: TransferItem[];
   }

@@ -6,6 +6,7 @@ import (
 	v1 "vogo/api/admin/member"
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/service/accountsecurity"
 	memberservice "vogo/internal/service/member"
@@ -16,6 +17,10 @@ var Member = cMember{}
 type cMember struct{}
 
 func (c *cMember) List(ctx context.Context, req *v1.TenantMemberListReq) (res *v1.TenantMemberListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "member", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := memberservice.Member().List(ctx, mapMemberListInput(req))
 	if err != nil {
@@ -80,6 +85,10 @@ func (c *cMember) ImportCSV(ctx context.Context, req *v1.TenantMemberCSVImportRe
 }
 
 func (c *cMember) LevelList(ctx context.Context, req *v1.TenantMemberLevelListReq) (res *v1.TenantMemberLevelListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "memberLevel", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := memberservice.Member().LevelList(ctx, mapMemberLevelListInput(req))
 	if err != nil {
 		return nil, err
@@ -111,6 +120,10 @@ func (c *cMember) AdjustPoints(ctx context.Context, req *v1.TenantMemberPointsAd
 }
 
 func (c *cMember) PointsLogList(ctx context.Context, req *v1.TenantMemberPointsLogListReq) (res *v1.TenantMemberPointsLogListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "memberPointsLog", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := memberservice.Member().PointsLogList(ctx, mapMemberPointsLogListInput(req))
 	if err != nil {
@@ -120,6 +133,10 @@ func (c *cMember) PointsLogList(ctx context.Context, req *v1.TenantMemberPointsL
 }
 
 func (c *cMember) LoginLogList(ctx context.Context, req *v1.TenantMemberLoginLogListReq) (res *v1.TenantMemberLoginLogListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "memberLoginLog", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := memberservice.Member().LoginLogList(ctx, mapMemberLoginLogListInput(req))
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/tenant"
+	"vogo/internal/library/listfilter"
 	tenantbackup "vogo/internal/service/tenant/backup"
 )
 
@@ -14,6 +15,10 @@ var TenantBackup = cTenantBackup{}
 type cTenantBackup struct{}
 
 func (c *cTenantBackup) List(ctx context.Context, req *v1.TenantBackupListReq) (res *v1.TenantBackupListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "tenantBackup", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := tenantbackup.TenantBackup().List(ctx, tenantBackupListInput(req))
 	if err != nil {
 		return nil, err

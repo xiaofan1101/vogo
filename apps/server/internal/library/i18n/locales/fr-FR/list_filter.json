@@ -1,6 +1,8 @@
 {
   "list_filter.field_forbidden": "Votre rôle n'est pas autorisé à filtrer sur ce champ.",
   "list_filter.invalid": "Le format du champ ou de la condition de filtre est invalide.",
+  "list_filter.order_full": "Limite de tri atteinte. Réduisez les valeurs existantes.",
+  "list_filter.order_invalid": "Champ, sens ou valeur de tri non valide.",
   "list_filter.time_invalid": "Le format de l'heure du filtre est invalide.",
   "list_filter.time_range_invalid": "L'heure de fin du filtre doit être postérieure à l'heure de début."
 }

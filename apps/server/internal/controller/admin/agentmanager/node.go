@@ -5,11 +5,16 @@ import (
 
 	adminapi "vogo/api/admin/agentmanager"
 	commonController "vogo/internal/controller/admin/common"
+	"vogo/internal/library/listfilter"
 	agentmodel "vogo/internal/model/agentmanager"
 	agentmanagerService "vogo/internal/service/agentmanager"
 )
 
 func (c *cAgentManager) NodeList(ctx context.Context, req *adminapi.NodeListReq) (*adminapi.NodeListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "taskNode", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	data, err := agentmanagerService.AgentManager().NodeList(ctx, agentmodel.NodeListInput{
 		PageInput: agentmodel.PageInput{Page: req.Page, PageSize: req.PageSize}, Keyword: req.Keyword,
 		RuntimeEnvironmentId: req.EnvironmentId, AgentType: req.AgentType, Status: req.Status,

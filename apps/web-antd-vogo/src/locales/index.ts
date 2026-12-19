@@ -24,6 +24,15 @@ import { createMenuTitleAdapter } from './menu-title-adapter';
 
 const { adapter: ui, locale: antdLocale } = createUiLocale<Locale>();
 
+// Ant Design Vue 的这三个语言包缺少表头排序提示，只补齐表格文案，不改动第三方模块。
+function withSortHints(
+  resource: { default: Locale },
+  hints: Required<Pick<NonNullable<Locale['Table']>, 'cancelSort' | 'triggerAsc' | 'triggerDesc'>>,
+) {
+  const locale = resource.default;
+  return { default: { ...locale, Table: { ...hints, ...locale.Table } } };
+}
+
 let menuTitleSource: MenuTitleSource | undefined;
 
 /** 登录后才有菜单；路由建好后由 bootstrap 登记，切换语言时用它按新语言取内置菜单标题。 */
@@ -88,7 +97,12 @@ const localeConfig = defineLocaleConfig({
       resources: {
         dayjs: () => import('dayjs/locale/ko'),
         menuTitles: noMenuTitleResource,
-        ui: () => import('ant-design-vue/es/locale/ko_KR'),
+        ui: async () =>
+          withSortHints(await import('ant-design-vue/es/locale/ko_KR'), {
+            triggerAsc: '오름차순으로 정렬',
+            triggerDesc: '내림차순으로 정렬',
+            cancelSort: '정렬 취소',
+          }),
         vxe: vxeLocales['ko-KR'],
       },
     },
@@ -151,7 +165,12 @@ const localeConfig = defineLocaleConfig({
       resources: {
         dayjs: () => import('dayjs/locale/vi'),
         menuTitles: noMenuTitleResource,
-        ui: () => import('ant-design-vue/es/locale/vi_VN'),
+        ui: async () =>
+          withSortHints(await import('ant-design-vue/es/locale/vi_VN'), {
+            triggerAsc: 'Sắp xếp tăng dần',
+            triggerDesc: 'Sắp xếp giảm dần',
+            cancelSort: 'Hủy sắp xếp',
+          }),
         vxe: vxeLocales['vi-VN'],
       },
     },
@@ -169,7 +188,12 @@ const localeConfig = defineLocaleConfig({
       resources: {
         dayjs: () => import('dayjs/locale/id'),
         menuTitles: noMenuTitleResource,
-        ui: () => import('ant-design-vue/es/locale/id_ID'),
+        ui: async () =>
+          withSortHints(await import('ant-design-vue/es/locale/id_ID'), {
+            triggerAsc: 'Urutkan naik',
+            triggerDesc: 'Urutkan turun',
+            cancelSort: 'Batalkan pengurutan',
+          }),
         vxe: vxeLocales['id-ID'],
       },
     },

@@ -13,6 +13,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/relations"
@@ -58,19 +59,6 @@ type runtimeEnvironmentModelSource interface {
 
 func runtimeEnvironmentList(ctx context.Context, source runtimeEnvironmentModelSource, tenantID string, input agentmodel.RuntimeEnvironmentListInput) (*agentmodel.RuntimeEnvironmentListOutput, error) {
 	page, pageSize := normalizePage(input.Page, input.PageSize)
-	model := source.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(ctx).As("e").
-		Fields(`e.id,e.code,e.name,e.description,e.is_default,e.status,e.created_by,e.updated_by,e.created_at,e.updated_at,
-			COUNT(n.id) AS node_count,
-			COUNT(n.id) FILTER (WHERE n.status='online') AS online_count`).
-		LeftJoin(dao.AgentNode.Table()+" n", "n.tenant_id=e.tenant_id AND n.runtime_environment_id=e.id AND n.deleted_at IS NULL").
-		Where("e.tenant_id", tenantID).Where("e.deleted_at IS NULL").
-		Group("e.id,e.code,e.name,e.description,e.is_default,e.status,e.created_by,e.updated_by,e.created_at,e.updated_at")
-	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-		model = model.Where(fieldpolicy.KeywordSQL(ctx, "e.code ILIKE ? OR e.name ILIKE ?"), pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword))
-	}
-	if status := strings.TrimSpace(input.Status); status != "" {
-		model = model.Where("e.status", status)
-	}
 	totalModel := source.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(ctx).As("e").Where("e.tenant_id", tenantID).Where("e.deleted_at IS NULL")
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
 		totalModel = totalModel.Where(fieldpolicy.KeywordSQL(ctx, "e.code ILIKE ? OR e.name ILIKE ?"), pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword))
@@ -78,7 +66,7 @@ func runtimeEnvironmentList(ctx context.Context, source runtimeEnvironmentModelS
 	if status := strings.TrimSpace(input.Status); status != "" {
 		totalModel = totalModel.Where("e.status", status)
 	}
-	total, err := totalModel.Count()
+	total, err := totalModel.Clone().Count()
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +84,17 @@ func runtimeEnvironmentList(ctx context.Context, source runtimeEnvironmentModelS
 		CreatedAt   *gtime.Time `json:"created_at"`
 		UpdatedAt   *gtime.Time `json:"updated_at"`
 	}
-	if err = model.Order("e.is_default DESC,e.created_at ASC").Page(page, pageSize).Scan(&rows); err != nil {
+	order := listfilter.Order(ctx, "taskEnvironment", "e.", "e.is_default DESC, e.created_at ASC, e.id ASC")
+	// 分页后逐个环境沿已有索引统计，一行环境只关联一行计数，避免把全部节点带入排序。
+	const fields = "e.id,e.code,e.name,e.description,e.is_default,e.status,e.created_by,e.updated_by,e.created_at,e.updated_at"
+	environments := pgmodel.OrderedPage(totalModel, "e.id", order, page, pageSize).
+		Fields("e.tenant_id," + fields)
+	model := source.Model(`(?) AS e CROSS JOIN LATERAL (
+		SELECT COUNT(*) AS node_count, COUNT(*) FILTER (WHERE n.status='online') AS online_count
+		FROM agent_node n
+		WHERE n.tenant_id=e.tenant_id AND n.runtime_environment_id=e.id AND n.deleted_at IS NULL
+	) stats`, environments).Ctx(ctx).Unscoped().Fields(fields + ",stats.node_count,stats.online_count").Order(order)
+	if err = model.Scan(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]agentmodel.RuntimeEnvironmentItem, 0, len(rows))
@@ -137,7 +135,7 @@ func (s *Service) PlatformTenantOptions(ctx context.Context) ([]agentmodel.Platf
 	}
 	if err := g.DB().Model("public.tenant").Ctx(ctx).
 		Fields("id,name,status").
-		Order("sort ASC,created_at ASC").Scan(&rows); err != nil {
+		Order("created_at DESC,id DESC").Scan(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]agentmodel.PlatformTenantOption, 0, len(rows))
@@ -174,7 +172,7 @@ func (s *Service) RuntimeEnvironmentOptions(ctx context.Context) ([]agentmodel.R
 	}
 	if err := dao.AgentRuntimeEnvironment.Ctx(ctx).As("e").Fields("e.id,e.code,e.name,e.is_default").
 		Where("e.tenant_id", tenantID).Where("e.status", "enabled").Where("e.deleted_at IS NULL").
-		Order("e.is_default DESC,e.created_at ASC").Scan(&rows); err != nil {
+		Order("e.is_default DESC,e.created_at ASC,e.id ASC").Scan(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]agentmodel.RuntimeEnvironmentOption, 0, len(rows))
@@ -474,8 +472,9 @@ func (s *Service) ConfigurationList(ctx context.Context, input agentmodel.Config
 		EnvironmentCode string `json:"environment_code"`
 		EnvironmentName string `json:"environment_name"`
 	}
-	model = model.Fields("c.*,e.code AS environment_code,e.name AS environment_name")
-	if err = model.Order("e.is_default DESC,e.created_at ASC,c.agent_type ASC").Page(page, pageSize).Scan(&rows); err != nil {
+	order := "e.is_default DESC,e.created_at ASC,c.agent_type ASC,c.id ASC"
+	if err = pgmodel.OrderedPage(model, "c.id", order, page, pageSize).
+		Fields("c.*,e.code AS environment_code,e.name AS environment_name").Scan(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]agentmodel.ConfigurationItem, 0, len(rows))

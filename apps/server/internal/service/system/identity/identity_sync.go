@@ -314,6 +314,9 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 }
 func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.AdminIdentitySource, snap directory.Snapshot, existing []entity.AdminIdentityOrgUnit) (map[string]int64, error) {
 	tenant := source.TenantId
+	if err := pgmodel.LockTreeChange(ctx, tx, tenant, "admin_dept"); err != nil {
+		return nil, err
+	}
 	actor := bizctx.UserID(ctx)
 	if source.RootDeptId > 0 {
 		owner, e := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: source.RootDeptId}).Fields("identity_source_id").Value()

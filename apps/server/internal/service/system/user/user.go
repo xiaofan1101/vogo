@@ -312,10 +312,12 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		return nil, err
 	}
 	baseModel := func() *gdb.Model {
+		// 部门名筛选需要这次关联。显式限定两边的有效行，避免 ORM 再把 d.deleted_at
+		// 写进 WHERE，使 PostgreSQL 在未按部门名筛选时能从计数和 ID 分页中消去左连接。
 		model := dao.AdminUser.Ctx(ctx).TX(tx).
-			As("u").
+			As("u").Unscoped().
 			LeftJoin("admin_dept d", "d.id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted_at IS NULL").
-			Where("u.tenant_id", tenantId)
+			Where("u.tenant_id", tenantId).WhereNull("u.deleted_at")
 		if req.Username != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.username ILIKE ?"), pgmodel.LikeContains(req.Username))
 		}
@@ -360,7 +362,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		return nil, err
 	}
 
-	offset := (req.Page - 1) * req.PageSize
+	order := listfilter.Order(ctx, "user", "u.", "u.id DESC")
 	type userRow struct {
 		model.AuditInfo
 		Id                      int64       `json:"id"`
@@ -383,14 +385,11 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		RestoreRenamedFrom      string      `json:"restore_renamed_from"`
 		RestoreRenamedAt        *gtime.Time `json:"restore_renamed_at"`
 		Status                  int         `json:"status"`
-		Sort                    int         `json:"sort"`
 		Remark                  string      `json:"remark"`
 	}
 	var items []userRow
-	if err := buildModel().
-		Fields("u.id, u.username, u.real_name, COALESCE(u.avatar_attachment_id, 0) AS avatar_attachment_id, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.last_login_at, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name, u.mfa_enabled_at IS NOT NULL AS mfa_enabled, u.password_change_request_id <> 0 AS password_change_requested, COALESCE(u.restore_renamed_from, '') AS restore_renamed_from, u.restore_renamed_at").
-		Order("u.sort ASC, u.id ASC").
-		Limit(offset, req.PageSize).
+	if err := pgmodel.OrderedPage(buildModel(), "u.id", order, req.Page, req.PageSize).
+		Fields("u.id, u.username, u.real_name, COALESCE(u.avatar_attachment_id, 0) AS avatar_attachment_id, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.last_login_at, u.status, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name, u.mfa_enabled_at IS NOT NULL AS mfa_enabled, u.password_change_request_id <> 0 AS password_change_requested, COALESCE(u.restore_renamed_from, '') AS restore_renamed_from, u.restore_renamed_at").
 		Scan(&items); err != nil {
 		return nil, err
 	}
@@ -460,7 +459,6 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			RestoreRenamedFrom:       item.RestoreRenamedFrom,
 			RestoreRenamedAt:         item.RestoreRenamedAt,
 			Status:                   item.Status,
-			Sort:                     item.Sort,
 			Remark:                   item.Remark,
 		})
 	}
@@ -564,12 +562,15 @@ func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (
 			if err != nil {
 				return err
 			}
+			if input.ExpectedTotal != nil && (result.Total != *input.ExpectedTotal || len(result.Items) != min(100, result.Total-(page-1)*100)) {
+				return inputerror.Invalid("export.data_scope_changed")
+			}
 			for _, item := range result.Items {
 				if err := writer.Write([]string{
 					item.Username, "", item.RealName, item.Email, item.Phone,
 					strconv.Itoa(item.Gender), names.deptPath[item.DeptId], names.codes(names.postCode, parseInt64CSV(item.PostIds)),
 					names.codes(names.roleCode, parseInt64CSV(strings.Join(item.RoleIds, ","))), formatOptionalGTime(item.ValidFrom), formatOptionalGTime(item.ValidUntil),
-					strconv.Itoa(item.Status), strconv.Itoa(item.Sort),
+					strconv.Itoa(item.Status),
 					item.Remark, formatOptionalGTime(item.CreatedAt),
 				}); err != nil {
 					return err
@@ -885,7 +886,6 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 					DeptId:             req.DeptId,
 					PostIds:            req.PostIds,
 					Status:             req.Status,
-					Sort:               req.Sort,
 					Remark:             req.Remark,
 					UpdatedBy:          userId,
 				}).
@@ -947,7 +947,6 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				ValidFrom:          req.ValidFrom,
 				ValidUntil:         req.ValidUntil,
 				Status:             req.Status,
-				Sort:               req.Sort,
 				Remark:             req.Remark,
 				MustChangePassword: mustChangePassword,
 				CreatedBy:          userId,

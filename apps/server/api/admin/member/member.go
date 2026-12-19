@@ -7,15 +7,17 @@ import (
 
 // TenantMemberListReq 会员列表请求。
 type TenantMemberListReq struct {
-	Filters    string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	g.Meta     `path:"/list" method:"get" tags:"会员管理" summary:"获取会员列表" transaction:"service"`
-	Page       int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	Keyword    string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
-	Status     int    `json:"status" d:"-1"`
-	LevelId    int64  `json:"levelId"`
-	GroupId    int64  `json:"groupId"`
-	ExactTotal bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
+	Filters       string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	g.Meta        `path:"/list" method:"get" tags:"会员管理" summary:"获取会员列表" transaction:"service"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Keyword       string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
+	Status        int    `json:"status" d:"-1"`
+	LevelId       int64  `json:"levelId"`
+	GroupId       int64  `json:"groupId"`
+	ExactTotal    bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 // TenantMemberListRes 会员列表响应。
@@ -145,9 +147,11 @@ type TenantMemberCSVImportRes struct {
 
 // TenantMemberLevelListReq 会员等级列表请求。
 type TenantMemberLevelListReq struct {
-	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
+	Filters       string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	CreatedFrom   string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo     string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 
 	g.Meta   `path:"/level/list" method:"get" tags:"会员等级" summary:"获取会员等级列表"`
 	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
@@ -169,7 +173,6 @@ type TenantMemberLevelItem struct {
 	PointsMin int64   `json:"pointsMin"`
 	Discount  float64 `json:"discount"`
 	Status    int     `json:"status"`
-	Sort      int     `json:"sort"`
 	Remark    string  `json:"remark"`
 }
 
@@ -181,7 +184,6 @@ type TenantMemberLevelEditReq struct {
 	PointsMin int64   `json:"pointsMin" v:"min:0#member.points_min_negative"`
 	Discount  float64 `json:"discount" d:"1"`
 	Status    int     `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
-	Sort      int     `json:"sort"`
 	Remark    string  `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
@@ -216,12 +218,14 @@ type TenantMemberPointsAdjustRes struct {
 }
 
 type TenantMemberPointsLogListReq struct {
-	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	Username    string `json:"username" v:"max-length:200#member.filter_too_long"`
-	ChangeType  string `json:"changeType" v:"max-length:200#member.filter_too_long"`
-	Reason      string `json:"reason" v:"max-length:200#member.filter_too_long"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
+	Filters       string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Username      string `json:"username" v:"max-length:200#member.filter_too_long"`
+	ChangeType    string `json:"changeType" v:"max-length:200#member.filter_too_long"`
+	Reason        string `json:"reason" v:"max-length:200#member.filter_too_long"`
+	CreatedFrom   string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo     string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 
 	g.Meta     `path:"/points-log/list" method:"get" tags:"会员积分" summary:"获取会员积分流水"`
 	Page       int   `json:"page" d:"1" v:"min:1#common.page_invalid"`
@@ -248,10 +252,12 @@ type TenantMemberPointsLogItem struct {
 }
 
 type TenantMemberLoginLogListReq struct {
-	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	Ip          string `json:"ip" v:"max-length:200#member.filter_too_long"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
+	Filters       string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Ip            string `json:"ip" v:"max-length:200#member.filter_too_long"`
+	CreatedFrom   string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo     string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 
 	g.Meta     `path:"/login-log/list" method:"get" tags:"会员登录日志" summary:"获取会员登录日志"`
 	Page       int    `json:"page" d:"1" v:"min:1#common.page_invalid"`

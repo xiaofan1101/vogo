@@ -1,3 +1,4 @@
+import type { ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -55,7 +56,7 @@ export namespace AttachmentApi {
   }
   /** inline 预览图片和 PDF；attachment 下载并保留原文件名。 */
   export type Disposition = 'attachment' | 'inline';
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     page?: number;
     pageSize?: number;
     name?: string;

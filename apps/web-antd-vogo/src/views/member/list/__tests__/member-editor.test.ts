@@ -24,7 +24,7 @@ vi.mock('#/api/member/member', () => ({
   editMemberApi: state.edit,
   uploadMemberAvatarApi: state.upload,
 }));
-vi.mock('@vben/icons', () => ({ IconifyIcon: defineComponent({ render: () => h('i') }) }));
+vi.mock('@vben/icons', () => ({ IconifyIcon: () => h('i') }));
 vi.mock('@vben/common-ui', () => ({
   VCropper: defineComponent({
     name: 'VCropper',
@@ -52,10 +52,9 @@ async function openEditor(record?: Partial<MemberApi.MemberItem>) {
   const host = document.createElement('div');
   document.body.append(host);
   const editor = ref<EditorExpose>();
-  const app = createApp({
-    render: () =>
-      h(MemberEditor, { groupList: [], levelList: [], reload: state.reload, ref: editor }),
-  });
+  const app = createApp(() =>
+    h(MemberEditor, { groupList: [], levelList: [], reload: state.reload, ref: editor }),
+  );
   app.use(Antd);
   app.mount(host);
   cleanup.push(() => {

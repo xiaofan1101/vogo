@@ -1,5 +1,9 @@
 {
   "common": {
+    "orderHint": "Kleine Werte zuerst, leer ans Ende",
+    "dragOrder": "Zum Sortieren ziehen",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
     "add": "Hinzufügen",
     "available": "Verfügbar",
     "batchPublish": "Auswahl veröffentlichen",

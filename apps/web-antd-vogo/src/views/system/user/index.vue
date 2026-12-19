@@ -199,12 +199,6 @@ const columns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('system.texts.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('system.texts.sortOrder'),
-    width: LIST_WIDTH.sort,
-  },
   ...createAuditColumns(),
   createActionColumn('more'),
 ]);
@@ -306,6 +300,8 @@ function handlePasswordChangeRequest(record: UserApi.Item) {
 }
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
@@ -313,11 +309,12 @@ function handleDataViewChange() {
 
 async function loadData() {
   if (!fieldsReady.value) return;
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       realName: applied.value.searchForm.realName || undefined,
@@ -325,13 +322,13 @@ async function loadData() {
       username: applied.value.searchForm.username || undefined,
     };
     const data = await getUserListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('user', listParams, data);
     searchableFields.value = data.searchableFields ?? [];
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -342,8 +339,8 @@ function handleTableChange(pag: any) {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   apply,
   search: handleSearch,
@@ -362,6 +359,7 @@ function resetSearchFilters() {
 }
 
 async function handleReset() {
+  sorting.reset();
   resetSearchFilters();
   if (route.query.userId === undefined) {
     await handleSearch();
@@ -791,6 +789,8 @@ function rowActions(record: UserApi.Item) {
       {{ $t('listFilter.fields.id') }}: {{ extraFilters['filter.id'] }}
     </a-tag>
     <a-table
+      :sorting="sorting"
+      sort-resource="user"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

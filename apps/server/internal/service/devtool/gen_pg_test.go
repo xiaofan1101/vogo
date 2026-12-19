@@ -28,7 +28,7 @@ const (
 	fakeGfWaitTimeout = 10 * time.Second
 	// probeGenOptions 是能通过校验的生成选项，autoOps 里开着 runDao，生成前要执行 gf gen dao。
 	probeGenOptions = `{"tree":{"titleColumn":"","styleType":1},"headOps":[],"columnOps":[],"autoOps":["runDao"],` +
-		`"menu":{"pid":"0","icon":"","name":"","sort":0},"presetStep":{"formGridCols":2}}`
+		`"menu":{"pid":"0","icon":"","name":""},"presetStep":{"formGridCols":2}}`
 )
 
 // fakeGfScript 是代替 gf 命令的脚本：启动后创建 $VOGO_FAKE_GF_STARTED，等 $VOGO_FAKE_GF_RELEASE 出现（最多约 20 秒）再退出。
@@ -85,7 +85,7 @@ func standardTenantTableSQL(table string) []string {
 	return []string{
 		"CREATE TABLE shared." + table + " (\n    id bigint NOT NULL,\n    tenant_id character varying(32) DEFAULT 'default' NOT NULL,\n" +
 			"    name character varying(64) DEFAULT '' NOT NULL,\n    created_by bigint,\n    updated_by bigint,\n    deleted_by bigint,\n" +
-			"    created_at timestamp with time zone DEFAULT now(),\n    updated_at timestamp with time zone DEFAULT now(),\n" +
+			"    created_at timestamp with time zone DEFAULT now() NOT NULL,\n    updated_at timestamp with time zone DEFAULT now(),\n" +
 			"    deleted_at timestamp with time zone,\n    CONSTRAINT " + table + "_pkey PRIMARY KEY (tenant_id, id)\n);",
 		"ALTER TABLE shared." + table + " ENABLE ROW LEVEL SECURITY;",
 		"CREATE POLICY tenant_isolation_" + table + " ON shared." + table +

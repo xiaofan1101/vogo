@@ -24,7 +24,7 @@
     "tableDescription": "テーブルの説明",
     "addCommonFields": "共通フィールドを補完",
     "menuName": "メニュー名",
-    "menuOrder": "メニューの並び順",
+    "defaultOrder": "既定の並び順",
     "menuConfiguration": "メニュー設定",
     "menuIcon": "メニューアイコン",
     "viewAndContinueConfiguringPreviousGenerationRecords": "過去の生成記録を表示して設定を続行",

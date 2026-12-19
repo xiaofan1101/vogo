@@ -1,3 +1,5 @@
+import type { ListOrder } from '#/api/core/list';
+
 import { requestClient } from '#/api/request';
 
 /** 数据导出：租户把本租户的全部数据和附件打成一个 zip 下载。租户由登录凭证决定。 */
@@ -22,7 +24,7 @@ export namespace DataExportApi {
     status: Status;
   }
 
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     page: number;
     pageSize: number;
   }

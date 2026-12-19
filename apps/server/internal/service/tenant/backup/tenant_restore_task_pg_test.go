@@ -2,16 +2,56 @@ package backup
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
+	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
+	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
+
+// 旧执行者不能延长新执行者的租约。当前执行者即使错过心跳，在任务未被接手前仍能续约。
+func TestTenantRestoreLeaseRenewalRequiresCurrentOwnerPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
+		run := tenantRestoreRun{id: fmt.Sprint(snowflake.GenID()), lease: "current"}
+		_, err := pgmodel.PublicTX(ctx, tx, dao.TenantRestore).Data(do.TenantRestore{
+			Id: run.id, TenantId: consts.DefaultTenantId, BackupId: fmt.Sprint(snowflake.GenID()),
+			Status: tenantRestoreRunning, LeaseToken: run.lease, LeaseUntil: gtime.New(time.Now().Add(-time.Hour)),
+		}).Insert()
+		if err != nil {
+			return err
+		}
+		stale := run
+		stale.lease = "previous"
+		for _, owner := range []tenantRestoreRun{stale, run} {
+			renewed, err := renewTenantRestoreLease(ctx, owner)
+			if err != nil {
+				return err
+			}
+			active, err := tx.GetValue(`SELECT lease_until > clock_timestamp() FROM public.tenant_restore
+				WHERE id=$1 AND status='running' AND lease_token=$2`, run.id, run.lease)
+			if err != nil {
+				return err
+			}
+			want := owner.lease == run.lease
+			if active == nil || active.IsNil() || renewed != want || active.Bool() != want {
+				return fmt.Errorf("restore lease renewed=%v active=%v, want both %v", renewed, active, want)
+			}
+		}
+		return nil
+	})
+}
 
 // restoreTaskState 读出恢复任务的状态、次数和原因，以及租户现在是否单独设了维护（是时为 manual，否则为空）。
 func restoreTaskState(t *testing.T, restoreID, tenantID string) (status string, attempts int, reason, maintenance string) {

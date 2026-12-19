@@ -1,5 +1,9 @@
 {
   "common": {
+    "orderHint": "Số nhỏ xếp trước, để trống để thêm vào cuối",
+    "dragOrder": "Kéo để sắp xếp",
+    "moveUp": "Di chuyển lên",
+    "moveDown": "Di chuyển xuống",
     "add": "Thêm",
     "available": "Khả dụng",
     "batchPublish": "Đăng mục đã chọn",

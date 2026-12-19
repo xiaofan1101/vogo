@@ -1,5 +1,9 @@
 {
   "common": {
+    "orderHint": "Küçük değerler önce, boşsa sona eklenir",
+    "dragOrder": "Sıralamak için sürükle",
+    "moveUp": "Yukarı taşı",
+    "moveDown": "Aşağı taşı",
     "add": "Ekle",
     "available": "Kullanılabilir",
     "batchPublish": "Seçilenleri yayımla",

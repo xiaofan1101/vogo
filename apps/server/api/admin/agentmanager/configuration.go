@@ -98,7 +98,9 @@ type CertificateAuthorityItem struct {
 }
 
 type CertificateAuthorityListReq struct {
-	g.Meta `path:"/certificate-authorities" method:"get" tags:"Agent 管理" summary:"mTLS CA 列表"`
+	g.Meta        `path:"/certificate-authorities" method:"get" tags:"Agent 管理" summary:"mTLS CA 列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
 	PageReq
 	EnvironmentId int64  `json:"environmentId,string"`
 	Status        string `json:"status" v:"in:disabled,enabled,revoked#common.status_invalid"`

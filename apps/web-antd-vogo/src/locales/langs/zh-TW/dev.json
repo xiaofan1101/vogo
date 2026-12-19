@@ -24,7 +24,7 @@
     "tableDescription": "資料表說明",
     "addCommonFields": "補齊公用欄位",
     "menuName": "選單名稱",
-    "menuOrder": "選單排序",
+    "defaultOrder": "預設排序",
     "menuConfiguration": "選單設定",
     "menuIcon": "選單圖示",
     "viewAndContinueConfiguringPreviousGenerationRecords": "檢視並繼續設定歷史產生紀錄",

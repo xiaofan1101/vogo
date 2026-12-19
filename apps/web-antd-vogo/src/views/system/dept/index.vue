@@ -9,16 +9,18 @@ import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteDeptApi, getDeptListApi, setDeptStatusApi } from '#/api/system/dept';
+import { deleteDeptApi, getDeptListApi, setDeptStatusApi, sortDeptApi } from '#/api/system/dept';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import SiblingOrder from '#/components/sibling-order.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
+import { hasOrderFilters, useSiblingOrder } from '#/composables/use-sibling-order';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { formatAuditActor } from '#/utils/audit-columns';
@@ -190,7 +192,17 @@ function handleListReset() {
   handleListSearch();
 }
 
-useFieldAccess('system:dept');
+const orderFields = useFieldAccess('system:dept');
+const siblingOrder = useSiblingOrder(
+  () => dataSource.value,
+  () =>
+    !loading.value &&
+    canEdit.value &&
+    orderFields.canEdit('sort') &&
+    !hasOrderFilters(applied.value),
+  sortDeptApi,
+  loadData,
+);
 </script>
 
 <template>
@@ -275,6 +287,7 @@ useFieldAccess('system:dept');
           >
             <template #title="node">
               <div class="organization-node">
+                <SiblingOrder :order="siblingOrder" :id="node.id" />
                 <span class="truncate" :title="node.name">{{ node.name }}</span>
                 <a-tag v-if="!manual(node)" class="ms-2" color="blue">
                   {{ $t('identity.synced') }}
@@ -328,9 +341,6 @@ useFieldAccess('system:dept');
           </a-space>
         </div>
         <a-descriptions v-if="selected" class="mb-4" size="small" :column="2">
-          <a-descriptions-item :label="$t('system.texts.sortOrder')">
-            {{ selected.sort }}
-          </a-descriptions-item>
           <a-descriptions-item :label="$t('system.texts.status')">
             <TableStatusSwitch
               v-if="manual(selected)"

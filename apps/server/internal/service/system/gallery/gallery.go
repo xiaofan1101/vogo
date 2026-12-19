@@ -189,16 +189,25 @@ func (s *sGallery) Create(ctx context.Context, in *model.GalleryCreateInput) (in
 	if err := validateGalleryImageFile(in.File); err != nil {
 		return 0, err
 	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	// 上传前校验上限，避免排序值无效时已占用存储配额。
+	var position any
+	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		position, err = pgmodel.ManualOrder(dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: tenant}), in.Sort, true, 9999)
+		return err
+	}); err != nil {
+		return 0, err
+	}
 	attachmentID, err := systemattachment.Attachment().Upload(ctx, &model.AttachmentUploadInput{File: in.File})
 	if err != nil {
 		return 0, err
 	}
-	tenant := bizctx.TenantIDOrDefault(ctx)
 	id := snowflake.GenID()
 	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.SysGalleryImage.Ctx(ctx).TX(tx).Data(do.SysGalleryImage{
 			Id: id, TenantId: tenant, Name: strings.TrimSpace(in.Name), AttachmentId: attachmentID,
-			Status: in.Status, Sort: in.Sort, CreatedBy: bizctx.UserID(ctx), UpdatedBy: bizctx.UserID(ctx),
+			Status: in.Status, Sort: position, CreatedBy: bizctx.UserID(ctx), UpdatedBy: bizctx.UserID(ctx),
 		}).Insert()
 		return err
 	})
@@ -209,9 +218,13 @@ func (s *sGallery) Create(ctx context.Context, in *model.GalleryCreateInput) (in
 func (s *sGallery) Update(ctx context.Context, in *model.GalleryUpdateInput) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		position, orderErr := pgmodel.ManualOrder(dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: tenant}), in.Sort, false, 9999)
+		if orderErr != nil {
+			return orderErr
+		}
 		result, err := dao.SysGalleryImage.Ctx(ctx).TX(tx).
 			Where(do.SysGalleryImage{Id: in.Id, TenantId: tenant}).
-			Data(do.SysGalleryImage{Name: strings.TrimSpace(in.Name), Sort: in.Sort, Status: in.Status, UpdatedBy: bizctx.UserID(ctx)}).
+			Data(do.SysGalleryImage{Name: strings.TrimSpace(in.Name), Sort: position, Status: in.Status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
 		return pgmodel.RequireAffected(result, err, 1, "gallery.not_editable")
 	})

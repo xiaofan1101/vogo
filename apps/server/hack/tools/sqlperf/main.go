@@ -1,7 +1,8 @@
 // Command sqlperf 是 SQL 大数据量性能测试（设计见 docs/vogo/design/2026-12-14-sql-performance-test.md）。
 // 一般通过 scripts/vogo/perf/sqlperf.sh 调用。子命令：
 //
-//	prepare   建大租户库并按档位装数
+//	prepare   按档位和版本复用常驻大库，缺库时建库装数
+//	callsites 对照源码和覆盖率文件检查数据库调用点，无需数据库
 //	check     第一层：把采集到的每种 SQL 在大库上执行一遍，判红黄绿
 //	bench     第二层：前台热点语句的耗时分布（冷缓存、热缓存，并发 1、16、64）
 //	scenario  第三层：并发、大租户压小租户、保留期清理、导出、维护、清除大租户（最后一步会删掉大租户的分区）
@@ -30,7 +31,7 @@ type options struct {
 
 func main() {
 	var opt options
-	flag.StringVar(&opt.dsnBase, "dsn-base", "postgres://postgres@127.0.0.1:15433", "性能测试库的地址（不含库名，只能是本机的一次性容器）")
+	flag.StringVar(&opt.dsnBase, "dsn-base", "postgres://postgres@127.0.0.1:15433", "性能测试库的地址（不含库名，只能是本机的性能测试专用容器）")
 	flag.StringVar(&opt.container, "container", "vogo-postgres-perf", "性能测试库所在的容器，冷缓存测试要重启它")
 	flag.StringVar(&opt.image, "image", "postgres:18.7", "清操作系统页缓存时借用的镜像（已在本机）")
 	flag.StringVar(&opt.out, "out", "temp/sqlperf", "输出目录")
@@ -43,7 +44,7 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if err := checkTarget(ctx, opt); err != nil {
+	if err := checkTarget(ctx, opt, flag.Arg(0)); err != nil {
 		fail(err)
 	}
 	started := time.Now()

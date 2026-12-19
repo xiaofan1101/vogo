@@ -44,25 +44,26 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const data = await getConfigChangesApi({
       key: applied.value.key,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     rows.value = data.items;
     pagination.total = data.total;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   search: handleSearch,
   refresh,
 } = useListQuery({
@@ -84,7 +85,7 @@ watch(
     rows.value = [];
     pagination.total = 0;
     if (!value) {
-      beginRequest();
+      sorting.reset(true);
       exportSelection.clearSelection();
       loading.value = false;
       return;
@@ -113,6 +114,8 @@ watch(
     </a-space>
     <TableExportScope :selection="exportSelection" v-slot="{ rowSelection }">
       <a-table
+        :sorting="sorting"
+        sort-resource="configChange"
         :row-selection="rowSelection"
         :columns="columns"
         :data-source="rows"

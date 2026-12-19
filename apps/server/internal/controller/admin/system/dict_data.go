@@ -6,6 +6,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/system"
+	"vogo/internal/library/listfilter"
 	systemdict "vogo/internal/service/system/dict"
 )
 
@@ -15,6 +16,10 @@ type cDictData struct{}
 
 // List 获取字典数据列表
 func (c *cDictData) List(ctx context.Context, req *v1.DictDataListReq) (res *v1.DictDataListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "dictData", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := systemdict.DictData().List(ctx, mapDictDataListInput(req))
 	if err != nil {
 		return nil, err

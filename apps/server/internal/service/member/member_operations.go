@@ -97,7 +97,7 @@ func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInp
 		}
 		output.Total = total
 		var rows []entity.TenantMemberGroup
-		if err = query.Order("sort ASC,id ASC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+		if err = query.Order(listfilter.Order(ctx, "memberGroup", "", "sort ASC, id ASC")).Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -159,7 +159,11 @@ func (s *sMember) GroupSave(ctx context.Context, input *model.MemberGroupSaveInp
 				return membermenu.MemberOperationInputError("member.menu_not_found")
 			}
 		}
-		data := do.TenantMemberGroup{Name: input.Name, Code: input.Code, Status: input.Status, Sort: input.Sort,
+		position, orderErr := pgmodel.ManualOrder(dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{TenantId: tenantId}), input.Sort, input.Id == 0, 0)
+		if orderErr != nil {
+			return orderErr
+		}
+		data := do.TenantMemberGroup{Name: input.Name, Code: input.Code, Status: input.Status, Sort: position,
 			Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
 		if input.Id > 0 {
 			result, err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{Id: input.Id, TenantId: tenantId}).Data(data).Update()
@@ -314,7 +318,7 @@ func (s *sMember) MenuList(ctx context.Context) ([]model.MemberMenuItem, error) 
 
 func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput) (int64, error) {
 	// 新建只认 id=0：负数会走到新建分支直接插入，之后删除和启停都因 ID 无效被拒绝，记录无法清理。
-	if input.Id < 0 {
+	if input.Id < 0 || input.Pid < 0 {
 		return 0, membermenu.MemberOperationInputError("member.menu_id_invalid")
 	}
 	if strings.TrimSpace(input.Name) == "" || (input.MenuType != "menu" && input.MenuType != "link") {
@@ -332,17 +336,23 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 		menuId = snowflake.GenID()
 	}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "tenant_member_menu"); lockErr != nil {
+			return lockErr
+		}
+
 		if input.Pid == input.Id && input.Id > 0 {
 			return membermenu.MemberOperationInputError("member.menu_self_parent")
 		}
+		moved := input.Id == 0
 		if input.Id > 0 {
 			var current struct {
-				Id int64 `json:"id"`
+				Id, Pid int64
 			}
-			if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id").
+			if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id,pid").
 				Where(do.TenantMemberMenu{Id: input.Id, TenantId: tenantId}).LockUpdate().Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
+			moved = current.Pid != input.Pid
 			if current.Id == 0 {
 				return membermenu.MemberOperationInputError("member.menu_not_found")
 			}
@@ -370,9 +380,13 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 				parentId = parent.Pid
 			}
 		}
+		position, positionErr := pgmodel.ManualOrder(dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{TenantId: tenantId, Pid: input.Pid}), nil, moved, 0)
+		if positionErr != nil {
+			return positionErr
+		}
 		data := do.TenantMemberMenu{Pid: input.Pid, Name: strings.TrimSpace(input.Name), Path: strings.TrimSpace(input.Path),
 			Icon: strings.TrimSpace(input.Icon), MenuType: input.MenuType, External: input.External, Status: input.Status,
-			Sort: input.Sort, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
+			Sort: position, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
 		if input.Id > 0 {
 			result, err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{Id: input.Id, TenantId: tenantId}).Data(data).Update()
 			if err != nil {
@@ -398,6 +412,10 @@ func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "tenant_member_menu"); lockErr != nil {
+			return lockErr
+		}
+
 		for _, id := range batchids.UniqueInt64s(ids) {
 			var menu struct {
 				Id int64 `json:"id"`
@@ -547,7 +565,7 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 			return err
 		}
 		output.Total, output.TotalCapped = total, totalCapped
-		const order = "b.created_at DESC,b.id DESC"
+		order := listfilter.Order(ctx, "memberBalanceLog", "b.", "b.created_at DESC, b.id DESC")
 		ids, err := memberChildPageIDs(query, "b", order, input.Page, input.PageSize)
 		if err != nil || len(ids) == 0 {
 			return err
@@ -598,7 +616,7 @@ func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinLis
 			return err
 		}
 		output.Total, output.TotalCapped = total, totalCapped
-		const order = "c.checkin_date DESC,c.id DESC"
+		order := listfilter.Order(ctx, "memberCheckin", "c.", "c.checkin_date DESC, c.id DESC")
 		ids, err := memberChildPageIDs(query, "c", order, input.Page, input.PageSize)
 		if err != nil || len(ids) == 0 {
 			return err
@@ -638,7 +656,8 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 		}
 		output.Total = total
 		var rows []entity.TenantMemberNotice
-		if err = query.Fields("n.*").Order("n.sort ASC,n.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+		order := listfilter.Order(ctx, "memberNotice", "n.", "n.id DESC")
+		if err = pgmodel.OrderedPage(query, "n.id", order, input.Page, input.PageSize).Fields("n.*").Scan(&rows); err != nil {
 			return err
 		}
 		noticeIDs := make([]int64, 0, len(rows))
@@ -656,7 +675,7 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 					CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
 				Id: row.Id, Title: memberNoticeText(ctx, row.SourceKind, row.Title, row.TextParams), Content: memberNoticeText(ctx, row.SourceKind, row.Content, row.TextParams), TargetType: row.TargetType,
 				TargetIds: notificationinbox.Int64sFromJSON(row.TargetIds), Status: row.Status,
-				PublishedAt: viewtime.Format(row.PublishedAt), Sort: row.Sort, Remark: row.Remark,
+				PublishedAt: viewtime.Format(row.PublishedAt), Remark: row.Remark,
 				RecipientCount: count.RecipientCount, ReadCount: count.ReadCount,
 			})
 		}
@@ -769,7 +788,7 @@ func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveI
 			return err
 		}
 		data := do.TenantMemberNotice{Title: input.Title, Content: input.Content, TargetType: targetType, TargetIds: gjson.New(targetIds),
-			Status: input.Status, Sort: input.Sort, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
+			Status: input.Status, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
 		if input.Id > 0 {
 			result, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: input.Id, TenantId: tenantId}).Data(data).Update()
 			if err != nil {
@@ -959,6 +978,10 @@ func (s *sMember) NoticeStatus(ctx context.Context, ids []int64, status int) err
 }
 
 func (s *sMember) NoticeRecipientList(ctx context.Context, input *model.MemberNoticeRecipientInput) (*model.MemberNoticeRecipientOutput, error) {
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
+		return nil, err
+	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberNoticeRecipientOutput{Items: []model.MemberNoticeRecipientItem{}}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -972,13 +995,13 @@ func (s *sMember) NoticeRecipientList(ctx context.Context, input *model.MemberNo
 		if input.IsRead != "" {
 			query = query.Where("r.is_read", input.IsRead == "true" || input.IsRead == "1")
 		}
-		total, err := query.Count()
+		total, capped, err := pgmodel.ListTotal(ctx, query.Clone())
 		if err != nil {
 			return err
 		}
-		output.Total = total
+		output.Total, output.TotalCapped = total, capped
 		return query.Fields("r.member_id,COALESCE(m.username,'') AS username,r.is_read,r.read_at,r.created_at").
-			Order("r.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items)
+			Order("r.created_at DESC, r.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items)
 	})
 	return output, err
 }
@@ -1333,4 +1356,20 @@ func memberUniqueConflictError(err error, admin bool) error {
 func isUniqueConstraint(err error, constraint string) bool {
 	var pqErr *pq.Error
 	return errors.As(err, &pqErr) && string(pqErr.Code) == "23505" && (constraint == "" || pqErr.Constraint == constraint)
+}
+
+// MenuSort 只允许完整、可编辑的同级记录重排。
+func (s *sMember) MenuSort(ctx context.Context, pid int64, original, ids []int64) error {
+	if !fieldpolicy.CanEdit(ctx, "member:menu", "sort") {
+		return fieldpolicy.Denied()
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		var check func(gdb.Record) error
+		siblings := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{TenantId: tenant, Pid: pid}).Fields("id,sort")
+		return pgmodel.Reorder(ctx, tx, tenant, "tenant_member_menu", pid, original, ids, siblings, check, func(id int64, position int) error {
+			result, err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{Id: id, TenantId: tenant, Pid: pid}).Data(do.TenantMemberMenu{Sort: position, UpdatedBy: bizctx.UserID(ctx)}).Update()
+			return pgmodel.RequireAffected(result, err, 1, "data.changed")
+		})
+	})
 }

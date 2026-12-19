@@ -246,30 +246,30 @@ function showsRawValue(branch: string, field: string) {
 // 用户、角色列表的状态列标题，租户列表的排序列，以及流水、日志和任务列表的记录时间标题，
 // 挂载页面验证：见各页面旁的 __tests__ 和 views/__tests__/operational-timestamp-labels.test.ts。
 describe('list display consistency', () => {
-  it('shows sort for every sortable business table', () => {
+  it('shows manual order only on tables with numeric entry', () => {
     const expectedSortColumnCount: Record<string, number> = {
       'views/cms/article/index.vue': 1,
       'views/cms/docs/index.vue': 2,
-      'views/config-center/config/index.vue': 1,
+      'views/config-center/config/index.vue': 0,
       'views/member/group/index.vue': 1,
-      'views/member/level/index.vue': 1,
-      'views/member/menu/index.vue': 1,
-      'views/member/notice/index.vue': 1,
-      'views/monitor/alert-rule/index.vue': 1,
-      'views/system/cron/index.vue': 1,
+      'views/member/level/index.vue': 0,
+      'views/member/menu/index.vue': 0,
+      'views/member/notice/index.vue': 0,
+      'views/monitor/alert-rule/index.vue': 0,
+      'views/system/cron/index.vue': 0,
       'views/system/dict/data.vue': 1,
-      'views/system/dict/index.vue': 1,
-      'views/system/menu/index.vue': 1,
-      'views/notification-center/publish.vue': 1,
+      'views/system/dict/index.vue': 0,
+      'views/system/menu/index.vue': 0,
+      'views/notification-center/publish.vue': 0,
       'views/system/post/index.vue': 1,
       'views/system/role/index.vue': 1,
-      'views/system/user/index.vue': 1,
-      'views/tenant/list/index.vue': 1,
+      'views/system/user/index.vue': 0,
+      'views/tenant/list/index.vue': 0,
       'views/tenant/package/index.vue': 1,
     };
 
     for (const [path, expectedCount] of Object.entries(expectedSortColumnCount)) {
-      const matches = readSource(path).match(/dataIndex:\s*['"]sort['"]/g) ?? [];
+      const matches = readSource(path).match(/createManualOrderColumn\(\)/g) ?? [];
       expect(matches.length, path).toBe(expectedCount);
     }
   });
@@ -376,7 +376,10 @@ describe('list display consistency', () => {
 
     for (const absolutePath of listVueFiles(viewsRoot)) {
       const relativePath = absolutePath.slice(appRoot.length + 1);
-      const source = readFileSync(absolutePath, 'utf8');
+      const source = readFileSync(absolutePath, 'utf8').replaceAll(
+        'createManualOrderColumn()',
+        "{dataIndex:'sort'}",
+      );
       const definitions = extractColumnDefinitions(source);
       const parsedTargetCount = definitions
         .flatMap((definition) => extractColumnKeys(definition.body))

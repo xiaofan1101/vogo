@@ -273,7 +273,7 @@ func (s *sNotificationCenter) Deliveries(ctx context.Context, input model.Notifi
 		if err != nil {
 			return err
 		}
-		return deliveryPageModel(ctx, tx, q, total, totalCapped).Order("created_at DESC,id DESC").Page(input.Page, input.PageSize).Scan(&result)
+		return deliveryPageModel(ctx, tx, q, total, totalCapped).Order(listfilter.Order(ctx, "delivery", "", "created_at DESC, id DESC")).Page(input.Page, input.PageSize).Scan(&result)
 	})
 	for index := range result {
 		result[index].Error = deliveryErrorText(ctx, result[index].Error)

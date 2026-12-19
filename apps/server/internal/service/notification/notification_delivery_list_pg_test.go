@@ -10,10 +10,57 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/consts"
+	"vogo/internal/library/listfilter"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
+
+// 超过总数上限时必须对完整结果集排序，不能先取任意一万行再调整方向。
+func TestDeliveryOrderingAcrossCappedMatchesPostgres(t *testing.T) {
+	// 大批数据使用独立分区，不改变默认租户的索引统计。
+	ct := bizfixture.NewCommittedTenant(t)
+	cleanupNotificationRows(t, ct.ID)
+	base := snowflake.GenID()
+	keyword := fmt.Sprintf("deliver%d", base)
+	ct.Commit(t, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO admin_menu (id,tenant_id,name,title,type,auth_code)
+			VALUES ($1,$2,'DeliveryList','Delivery',3,'notification:delivery:list')`, base, ct.ID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO admin_role_menu (id,tenant_id,role_id,menu_id)
+			VALUES ($1,$2,$3,$4)`, snowflake.GenID(), ct.ID, ct.AdminRole, base); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO notification_delivery
+			(id,tenant_id,notice_id,user_id,title,channel,payload,status,created_at)
+			SELECT $1::bigint+n,$2,$1::bigint+n,$3,$4,'email','{}'::jsonb,'failed',NOW()
+			FROM generate_series(1,$5::int) n`, base, ct.ID, ct.Actor, keyword, pgmodel.ListTotalCap+1); err != nil {
+			return err
+		}
+		return nil
+	})
+	for _, direction := range []string{"asc", "desc"} {
+		ordered, err := listfilter.WithSort(ct.ActorContext(), "delivery", "createdAt", direction)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, total, capped, err := NotificationCenter().Deliveries(ordered, model.NotificationDeliveryInput{
+			Page: 1, PageSize: 10, Keyword: keyword, Channel: "email", Status: "failed",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := base + 1
+		if direction == "desc" {
+			want += pgmodel.ListTotalCap
+		}
+		if !capped || total != pgmodel.ListTotalCap || len(rows) != 10 || rows[0].Id != want {
+			t.Fatalf("delivery order %s: expected first id %d and capped total, got %d rows, total %d capped %v", direction, want, len(rows), total, capped)
+		}
+	}
+}
 
 // 投递记录列表按关键字、渠道、状态筛选，按创建时间从新到旧分页；一条都不命中时返回空列表。
 // 命中不到总数上限时列表先取出命中的行再排序（deliveryPageModel），防的是这样取数后漏掉筛选条件、排错顺序或翻页错位。

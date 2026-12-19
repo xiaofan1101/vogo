@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"time"
-	"vogo/internal/library/pgmodel"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
@@ -12,6 +11,8 @@ import (
 	v1 "vogo/api/admin/jobcenter"
 	"vogo/internal/consts"
 	commonController "vogo/internal/controller/admin/common"
+	"vogo/internal/library/listfilter"
+	"vogo/internal/library/pgmodel"
 	jobmodel "vogo/internal/model/jobcenter"
 	jobcenterService "vogo/internal/service/jobcenter"
 	systemsession "vogo/internal/service/system/session"
@@ -86,6 +87,10 @@ func (c *cJobCenter) Overview(ctx context.Context, _ *v1.OverviewReq) (*v1.Overv
 }
 
 func (c *cJobCenter) JobList(ctx context.Context, req *v1.JobListReq) (*v1.JobListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "job", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	data, err := jobcenterService.JobCenter().JobList(ctx, jobmodel.JobListInput{Filters: req.Filters,
 		PageInput: jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize}, Keyword: req.Keyword, EnvironmentId: req.EnvironmentId,
 		Status: req.Status, ScheduleType: req.TriggerType,

@@ -132,7 +132,6 @@ type ConfigCenterItem struct {
 	IsSecret   bool
 	HasValue   bool
 	Status     int
-	Sort       int
 	Remark     string
 	ChangeType string
 }
@@ -146,7 +145,6 @@ type ConfigCenterItemSaveInput struct {
 	IsSecret    bool
 	KeepSecret  bool
 	Status      int
-	Sort        int
 	Remark      string
 }
 

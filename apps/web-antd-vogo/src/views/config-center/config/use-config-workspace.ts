@@ -11,6 +11,7 @@ import {
   getConfigNamespacesApi,
   getNamespaceLinksApi,
 } from '#/api/config-center';
+import { useListSorting } from '#/composables/use-list-sorting';
 export function useConfigWorkspace(clearItemSelection: () => void) {
   const route = useRoute();
 
@@ -76,9 +77,29 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
       items.value.some((item) => item.changeType !== 'none'),
   );
 
+  const appSorting = useListSorting(loadApps);
+  const itemSorting = useListSorting(loadItems, {
+    get current() {
+      return itemPage.value;
+    },
+    set current(value) {
+      itemPage.value = value;
+    },
+    get pageSize() {
+      return itemPageSize.value;
+    },
+    set pageSize(value: number) {
+      itemPageSize.value = value;
+    },
+  });
   async function loadApps() {
-    const data = await getConfigAppsApi({ page: 1, pageSize: 200 });
-    apps.value = data.items;
+    const current = appSorting.start();
+    try {
+      const data = await getConfigAppsApi({ ...appSorting.params, page: 1, pageSize: 200 });
+      if (current.accept()) apps.value = data.items;
+    } finally {
+      current.finish();
+    }
   }
 
   async function loadEnvironments() {
@@ -129,6 +150,7 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     selectedNamespaceId,
     () => {
       requestId++;
+      itemSorting.reset(true);
       clearItemSelection();
     },
     { flush: 'sync' },
@@ -138,23 +160,31 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     const request = ++requestId;
     if (!selectedNamespaceId.value) return resetItems();
     const namespaceId = selectedNamespaceId.value;
-    let data = await getConfigItemsApi(namespaceId, {
-      page: itemPage.value,
-      pageSize: itemPageSize.value,
-    });
-    if (request !== requestId) return;
-    // 删除或停用后当前页可能已经越过最后一页，回到最后一页重新加载。
-    const lastPage = Math.max(1, Math.ceil(data.total / itemPageSize.value));
-    if (data.items.length === 0 && itemPage.value > lastPage) {
-      itemPage.value = lastPage;
-      data = await getConfigItemsApi(namespaceId, {
+    const current = itemSorting.start();
+    try {
+      let data = await getConfigItemsApi(namespaceId, {
+        ...itemSorting.params,
         page: itemPage.value,
         pageSize: itemPageSize.value,
       });
+      if (request !== requestId) return;
+      // 删除或停用后当前页可能已经越过最后一页，回到最后一页重新加载。
+      const lastPage = Math.max(1, Math.ceil(data.total / itemPageSize.value));
+      if (data.items.length === 0 && itemPage.value > lastPage) {
+        itemPage.value = lastPage;
+        data = await getConfigItemsApi(namespaceId, {
+          ...itemSorting.params,
+          page: itemPage.value,
+          pageSize: itemPageSize.value,
+        });
+      }
+      if (request !== requestId) return;
+      if (!current.accept()) return;
+      items.value = data.items;
+      itemTotal.value = data.total;
+    } finally {
+      current.finish();
     }
-    if (request !== requestId) return;
-    items.value = data.items;
-    itemTotal.value = data.total;
   }
 
   async function changeItemPage(page: number, pageSize: number) {
@@ -293,6 +323,8 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     selectedNamespace,
     namespaceParentLabel,
     hasDraftChanges,
+    appSorting,
+    itemSorting,
     loadApps,
     loadNamespaces,
     loadItems,

@@ -4,15 +4,17 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // DictTypeListReq 字典类型列表请求
 type DictTypeListReq struct {
-	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
-	g.Meta      `path:"/list" method:"get" tags:"字典类型管理" summary:"获取字典类型列表"`
-	Page        int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	Name        string `json:"name" v:"max-length:64#dict.name_too_long"`
-	Type        string `json:"type" v:"max-length:64#dict.type_code_too_long"`
-	Status      int    `json:"status"`
+	Filters       string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	CreatedFrom   string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo     string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
+	g.Meta        `path:"/list" method:"get" tags:"字典类型管理" summary:"获取字典类型列表"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Name          string `json:"name" v:"max-length:64#dict.name_too_long"`
+	Type          string `json:"type" v:"max-length:64#dict.type_code_too_long"`
+	Status        int    `json:"status"`
 }
 
 // DictTypeListRes 字典类型列表响应
@@ -28,7 +30,6 @@ type DictTypeItem struct {
 	Name   string `json:"name"`
 	Type   string `json:"type"`
 	Status int    `json:"status"`
-	Sort   int    `json:"sort"`
 	Remark string `json:"remark"`
 	// IsBuiltin 内置字典不能删除、改编码或停用；Inherited 是继承的平台字典，只读。
 	IsBuiltin bool `json:"isBuiltin"`
@@ -42,7 +43,6 @@ type DictTypeEditReq struct {
 	Name   string `json:"name" v:"required|max-length:64#dict.name_required|dict.name_too_long"`
 	Type   string `json:"type" v:"required|max-length:64|regex:^[a-z][a-z0-9_]{0,63}$#dict.type_code_required|dict.type_code_too_long|dict.type_code_format"`
 	Status int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
-	Sort   int    `json:"sort" d:"0"`
 	Remark string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
@@ -84,7 +84,6 @@ type DictTransferType struct {
 	Type   string             `json:"type" v:"max-length:64#dict.type_code_too_long"`
 	Name   string             `json:"name" v:"max-length:64#dict.name_too_long"`
 	Status int                `json:"status"`
-	Sort   int                `json:"sort"`
 	Remark string             `json:"remark" v:"max-length:500#common.remark_too_long"`
 	Items  []DictTransferItem `json:"items" v:"max-length:1000#dict.import_items_too_many"`
 }

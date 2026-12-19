@@ -2,17 +2,13 @@ package configcenter
 
 import (
 	"context"
-	"slices"
 
 	"vogo/internal/library/fieldpolicy"
 	systemaccess "vogo/internal/service/system/access"
 )
 
-// configItemImportFields 是导入写入的配置项字段：导入把状态设为启用，不改排序。
+// configItemImportFields 是导入写入的配置项字段：导入把状态设为启用。
 var configItemImportFields = []string{"key", "value", "valueType", "isSecret", "status", "remark"}
-
-// configItemSyncFields 是跨环境同步写入的配置项字段：同步复制源配置项的全部业务字段。
-var configItemSyncFields = append(slices.Clone(configItemImportFields), "sort")
 
 func configFieldContext(ctx context.Context) (context.Context, error) {
 	policy, err := systemaccess.CurrentFieldPolicy(ctx)
@@ -45,7 +41,7 @@ func validateConfigItemFieldChange(ctx context.Context, fields []string, next, p
 	values := map[string][2]any{
 		"key": {next.Key, previous.Key}, "value": {next.Value, previous.Value},
 		"valueType": {next.ValueType, previous.ValueType}, "isSecret": {next.IsSecret, previous.IsSecret},
-		"status": {next.Status, previous.Status}, "sort": {next.Sort, previous.Sort}, "remark": {next.Remark, previous.Remark},
+		"status": {next.Status, previous.Status}, "remark": {next.Remark, previous.Remark},
 	}
 	for _, field := range fields {
 		pair, known := values[field]

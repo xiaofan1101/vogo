@@ -10,7 +10,6 @@ type DictTransferType struct {
 	Type   string             `json:"type" v:"required|regex:^[a-z][a-z0-9_]{0,63}$#dict.type_code_required|dict.type_code_format"`
 	Name   string             `json:"name" v:"required|max-length:64#dict.name_required|dict.name_too_long"`
 	Status int                `json:"status" v:"in:1,2#common.status_invalid"`
-	Sort   int                `json:"sort"`
 	Remark string             `json:"remark" v:"max-length:500#common.remark_too_long"`
 	Items  []DictTransferItem `json:"items"`
 }

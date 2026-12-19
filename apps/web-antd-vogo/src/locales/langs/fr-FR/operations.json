@@ -1,5 +1,9 @@
 {
   "common": {
+    "orderHint": "Valeurs faibles en premier. Vide en dernier.",
+    "dragOrder": "Faire glisser pour trier",
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
     "add": "Ajouter",
     "available": "Disponible",
     "batchPublish": "Publier la sélection",

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -13,11 +14,34 @@ import (
 )
 
 const (
-	RunDBTestsEnv  = "VOGO_RUN_DB_TESTS"
-	PostgresDSNEnv = "VOGO_PG_INTEGRATION_DSN"
+	RunDBTestsEnv          = "VOGO_RUN_DB_TESTS"
+	PostgresDSNEnv         = "VOGO_PG_INTEGRATION_DSN"
+	PartitionCleanupDSNEnv = "VOGO_PG_PARTITION_CLEANUP_DSN"
 )
 
 var errInvalidPostgresDSN = errors.New("invalid PostgreSQL integration DSN")
+var disposableDatabase = regexp.MustCompile(`^vogo_deleted_test_[a-zA-Z0-9_]+$`)
+var cleanupOptions = regexp.MustCompile(`^sslmode=(disable|require|verify-ca|verify-full)$`)
+
+// 仅测试父进程清理自己建的分区时使用。限制到同一个一次性库，不允许通过连接选项覆盖目标。
+func partitionCleanupNode(appDSN, ownerDSN string) (gdb.ConfigNode, error) {
+	app, err := parsePostgresURL(appDSN)
+	if err != nil {
+		return gdb.ConfigNode{}, err
+	}
+	owner, err := parsePostgresURL(ownerDSN)
+	if err != nil || app.Host != owner.Host || app.Port != owner.Port || app.Name != owner.Name ||
+		!disposableDatabase.MatchString(owner.Name) {
+		return gdb.ConfigNode{}, errInvalidPostgresDSN
+	}
+	// GoFrame 驱动会把解码后的选项拼进连接串，两个连接都只接受单个明确的 SSL 模式。
+	for _, node := range []gdb.ConfigNode{app, owner} {
+		if node.Extra != "" && !cleanupOptions.MatchString(node.Extra) {
+			return gdb.ConfigNode{}, errInvalidPostgresDSN
+		}
+	}
+	return owner, nil
+}
 
 // ConfigureGoFrameDefaultFromEnv installs the integration DSN as GoFrame's
 // default database for the current test process. It is a no-op unless the

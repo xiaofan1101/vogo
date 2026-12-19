@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/system"
+	"vogo/internal/library/listfilter"
 	systemdict "vogo/internal/service/system/dict"
 )
 
@@ -13,6 +14,10 @@ type cDictType struct{}
 
 // List 获取字典类型列表
 func (c *cDictType) List(ctx context.Context, req *v1.DictTypeListReq) (res *v1.DictTypeListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "dictType", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := systemdict.DictType().List(ctx, mapDictTypeListInput(req))
 	if err != nil {
 		return nil, err

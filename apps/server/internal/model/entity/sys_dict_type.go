@@ -15,7 +15,6 @@ type SysDictType struct {
 	Name      string      `json:"name"       orm:"name"       description:"字典名称"`
 	Type      string      `json:"type"       orm:"type"       description:"字典类型编码"`
 	Status    int         `json:"status"     orm:"status"     description:""`
-	Sort      int         `json:"sort"       orm:"sort"       description:""`
 	Remark    string      `json:"remark"     orm:"remark"     description:""`
 	IsBuiltin bool        `json:"is_builtin" orm:"is_builtin" description:"系统内置字典：页面按固定值使用，不能删除、改编码或停用，字典项只能改显示"`
 	CreatedBy int64       `json:"created_by" orm:"created_by" description:""`

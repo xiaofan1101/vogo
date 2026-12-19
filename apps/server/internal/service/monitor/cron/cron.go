@@ -89,8 +89,8 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 
 	var result []model.CronItem
 	if err := buildModel().
-		Fields("id,name,group_name,invoke_target,cron_expression,misfire_policy,concurrent,status,sort,remark,created_by,updated_by,created_at,updated_at,next_trigger_at").
-		Order("sort ASC, id ASC").
+		Fields("id,name,group_name,invoke_target,cron_expression,misfire_policy,concurrent,status,remark,created_by,updated_by,created_at,updated_at,next_trigger_at").
+		Order("id DESC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
 		return nil, err
@@ -170,7 +170,7 @@ func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		data := do.SysCron{Name: req.Name, GroupName: req.GroupName, InvokeTarget: strings.TrimSpace(req.InvokeTarget),
 			CronExpression: strings.TrimSpace(req.CronExpression), MisfirePolicy: req.MisfirePolicy, Concurrent: req.Concurrent,
-			Status: req.Status, Sort: req.Sort, Remark: req.Remark, UpdatedBy: bizctx.UserID(ctx)}
+			Status: req.Status, Remark: req.Remark, UpdatedBy: bizctx.UserID(ctx)}
 		if req.Id > 0 {
 			task, err := cronDefinitionTx(ctx, tx, tenant, req.Id)
 			if err != nil {

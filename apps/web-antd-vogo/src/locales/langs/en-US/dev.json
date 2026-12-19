@@ -24,7 +24,7 @@
     "tableDescription": "Table description",
     "addCommonFields": "Add common fields",
     "menuName": "Menu name",
-    "menuOrder": "Menu order",
+    "defaultOrder": "Default sort",
     "menuConfiguration": "Menu configuration",
     "menuIcon": "Menu icon",
     "viewAndContinueConfiguringPreviousGenerationRecords": "View and continue configuring previous generation records",

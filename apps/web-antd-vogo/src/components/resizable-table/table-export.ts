@@ -8,6 +8,7 @@ export interface ExportableTable {
   element: () => HTMLElement | undefined;
   /** 有分页且有数据时可以导出 */
   exportable: Ref<boolean>;
+  busy?: Ref<boolean>;
   run: (selectedOnly: boolean) => Promise<void>;
   counts: () => { count: number; selected: number };
 }
@@ -15,6 +16,7 @@ export interface ExportableTable {
 export interface TableExportRegistry {
   /** 有表格可以导出时为 true，页面框架据此显示「导出」按钮 */
   available: Ref<boolean>;
+  busy?: Ref<boolean>;
   register: (table: ExportableTable) => () => void;
   /** 导出页面上正在显示的第一张可导出的表格；没有时返回 false */
   run: (selectedOnly: boolean) => Promise<boolean>;
@@ -37,6 +39,9 @@ export function provideTableExport(): TableExportRegistry {
   const visibleTable = () =>
     tables.value.find((table) => table.exportable.value && isDisplayed(table.element()));
   const registry: TableExportRegistry = {
+    busy: computed(() =>
+      tables.value.some((table) => table.busy?.value && isDisplayed(table.element())),
+    ),
     available: computed(() => tables.value.some((table) => table.exportable.value)),
     register(table) {
       tables.value = [...tables.value, table];

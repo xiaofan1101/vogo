@@ -24,7 +24,6 @@ type AdminNotice struct {
 	TargetType       string      `json:"target_type"       orm:"target_type"       description:"接收范围(all全部 users指定用户)"`
 	TargetIds        *gjson.Json `json:"target_ids"        orm:"target_ids"        description:"指定接收用户ID数组"`
 	PublishedAt      *gtime.Time `json:"published_at"      orm:"published_at"      description:""`
-	Sort             int         `json:"sort"              orm:"sort"              description:""`
 	Remark           string      `json:"remark"            orm:"remark"            description:""`
 	CreatedBy        int64       `json:"created_by"        orm:"created_by"        description:""`
 	UpdatedBy        int64       `json:"updated_by"        orm:"updated_by"        description:""`

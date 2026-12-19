@@ -203,7 +203,7 @@ func bizAlertRuleBody() map[string]any {
 	)
 	return map[string]any{"name": fmt.Sprintf("接口巡检告警规则%d", bizSeq()), "metric": "request.error_rate", "comparator": ">=",
 		"threshold": threshold, "windowMinutes": windowMinutes, "consecutiveHits": 1, "cooldownSeconds": cooldownSeconds,
-		"channels": []any{"inbox"}, "receivers": []any{bizTenantAdminText}, "status": bizStatusEnabled, "sort": 0,
+		"channels": []any{"inbox"}, "receivers": []any{bizTenantAdminText}, "status": bizStatusEnabled,
 		"remark": "接口巡检新建"}
 }
 

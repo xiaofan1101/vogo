@@ -59,7 +59,6 @@ const form = reactive<MemberApi.LevelEditParams>({
   discount: 1,
   name: '',
   pointsMin: 0,
-  sort: 0,
   status: 1,
 });
 
@@ -85,12 +84,6 @@ const columns = computed(() => [
     width: 100,
   },
   { dataIndex: 'status', title: $t('member.common.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('member.common.sort'),
-    width: LIST_WIDTH.sort,
-  },
   ...createAuditColumns(),
   createActionColumn(2),
 ]);
@@ -108,23 +101,24 @@ const {
 });
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...applied.value.searchForm,
       ...buildListFilterParams(applied.value.extraFilters),
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getMemberLevelListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('member_level', listParams, data);
 
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -142,7 +136,6 @@ function resetForm() {
     name: '',
     pointsMin: 0,
     remark: '',
-    sort: 0,
     status: 1,
   });
 }
@@ -192,14 +185,16 @@ function handleTableChange(pag: any) {
 onMounted(loadData);
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
 }
 const initialListSearch = { ...searchForm };
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleListSearch,
 } = useListQuery({
@@ -209,6 +204,7 @@ const {
   clearSelection: clearBatchSelection,
 });
 function handleListReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   Object.assign(searchForm, initialListSearch);
   handleListSearch();
@@ -269,6 +265,8 @@ useFieldAccess('member:level');
       />
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="memberLevel"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

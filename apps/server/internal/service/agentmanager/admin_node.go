@@ -11,6 +11,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/relations"
 	coreModel "vogo/internal/model"
@@ -56,8 +57,9 @@ func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) 
 		EnvironmentCode string `json:"environment_code"`
 		EnvironmentName string `json:"environment_name"`
 	}
-	model = model.Fields("n.*,e.code AS environment_code,e.name AS environment_name")
-	if err = model.Order("n.created_at DESC").Page(page, pageSize).Scan(&rows); err != nil {
+	order := listfilter.Order(ctx, "taskNode", "n.", "n.created_at DESC, n.id DESC")
+	if err = pgmodel.OrderedPage(model, "n.id", order, page, pageSize).
+		Fields("n.*,e.code AS environment_code,e.name AS environment_name").Scan(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]agentmodel.NodeItem, 0, len(rows))

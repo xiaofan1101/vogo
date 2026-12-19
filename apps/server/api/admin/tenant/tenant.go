@@ -4,14 +4,16 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // TenantListReq 租户列表请求
 type TenantListReq struct {
-	g.Meta      `path:"/list" method:"get" tags:"租户管理" summary:"获取租户列表"`
-	Page        int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:1000#common.page_size_too_small|common.page_size_max_1000"`
-	Name        string `json:"name" v:"max-length:100#tenant.name_too_long"`
-	Id          string `json:"id" v:"max-length:32#common.tenant_id_too_long"`
-	PackageId   string `json:"packageId" v:"max-length:32#tenant.package_id_too_long"`
-	Status      int    `json:"status"`
-	ContactName string `json:"contactName" v:"max-length:50#tenant.contact_name_too_long"`
+	g.Meta        `path:"/list" method:"get" tags:"租户管理" summary:"获取租户列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"10" v:"min:1|max:1000#common.page_size_too_small|common.page_size_max_1000"`
+	Name          string `json:"name" v:"max-length:100#tenant.name_too_long"`
+	Id            string `json:"id" v:"max-length:32#common.tenant_id_too_long"`
+	PackageId     string `json:"packageId" v:"max-length:32#tenant.package_id_too_long"`
+	Status        int    `json:"status"`
+	ContactName   string `json:"contactName" v:"max-length:50#tenant.contact_name_too_long"`
 }
 
 // TenantListRes 租户列表响应
@@ -36,7 +38,6 @@ type TenantItem struct {
 	Domain       string `json:"domain"`
 	ExpireAt     string `json:"expireAt"`
 	Status       int    `json:"status"`
-	Sort         int    `json:"sort"`
 	// Maintenance 为 true 时平台给这个租户单独设了维护（只能看、不能改；归档、删除只认这种维护）；后两项是进入维护的时间和设维护的人。
 	Maintenance              bool   `json:"maintenance"`
 	MaintenanceStartedAt     string `json:"maintenanceStartedAt"`
@@ -68,7 +69,6 @@ type TenantDetailRes struct {
 	ExpireAt     string `json:"expireAt"`
 	GraceDays    int    `json:"graceDays"`
 	Status       int    `json:"status"`
-	Sort         int    `json:"sort"`
 	Remark       string `json:"remark"`
 	CreatedAt    string `json:"createdAt"`
 	// 配额信息
@@ -102,7 +102,6 @@ type TenantEditReq struct {
 	ExpireAt     string `json:"expireAt" v:"max-length:40#tenant.expire_at_invalid"`
 	GraceDays    int    `json:"graceDays" d:"7" v:"between:0,365#tenant.grace_days_out_of_range"`
 	Status       int    `json:"status" d:"1"`
-	Sort         int    `json:"sort" d:"0"`
 	Remark       string `json:"remark" v:"max-length:500#common.remark_too_long"`
 	// Quotas 是新增时一起设置的配额覆盖值，字段和校验同配额接口；带了值时要有调整配额的权限（tenant:quota）。
 	Quotas []TenantQuotaParam `json:"quotas" v:"max-length:20#tenant.quota_items_too_many"`

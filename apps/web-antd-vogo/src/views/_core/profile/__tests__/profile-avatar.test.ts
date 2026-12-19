@@ -16,10 +16,10 @@ const state = vi.hoisted(() => ({
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api', () => ({ getUserInfoApi: state.info }));
 vi.mock('#/api/system/user', () => ({ setCurrentUserAvatarApi: state.setAvatar }));
-vi.mock('@vben/icons', () => ({ IconifyIcon: defineComponent({ render: () => h('i') }) }));
+vi.mock('@vben/icons', () => ({ IconifyIcon: () => h('i') }));
 vi.mock('#/components/avatar-upload.vue', () => ({
   default: defineComponent({
-    props: ['src'],
+    props: { src: { default: '', type: String } },
     emits: ['uploaded'],
     setup(props, { emit }) {
       return () =>
@@ -64,7 +64,7 @@ function mount(avatar: string) {
   });
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp({ render: () => h(ProfileSummary, { profile }) });
+  const app = createApp(() => h(ProfileSummary, { profile }));
   app.use(pinia);
   app.use(Antd);
   app.mount(host);

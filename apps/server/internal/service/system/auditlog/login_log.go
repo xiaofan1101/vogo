@@ -206,7 +206,7 @@ func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req 
 	var result []model.LoginLogItem
 	if err := buildModel().
 		Fields("l.id, l.username, l.ip, l.location, l.browser, l.os, l.status, l.msg, l.login_time").
-		Order("l.login_time DESC, l.id DESC").
+		Order(listfilter.Order(ctx, "loginLog", "l.", "l.login_time DESC, l.id DESC")).
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
 		return nil, err

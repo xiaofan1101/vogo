@@ -370,12 +370,13 @@ async function loadOptions() {
 }
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
   errorMessage.value = '';
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...diagnosticQuery(applied.value.nodeId),
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
@@ -384,7 +385,7 @@ async function loadData() {
       ? getAgentDiagnosticAnalysisApi(diagnosticQuery(applied.value.nodeId))
       : Promise.resolve({ items: [], total: 0, truncated: false });
     const [data, analysis] = await Promise.all([tableRequest, analysisRequest]);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     items.value = data.items;
     analysisSamples.value = analysis.items;
     analysisTruncated.value = analysis.truncated;
@@ -393,10 +394,10 @@ async function loadData() {
       getAgentDiagnosticsApi({ ...listParams, exactTotal: true }, options),
     );
   } catch {
-    if (!isCurrent()) return;
+    if (!sortRequest.current()) return;
     errorMessage.value = $t('agent-manager.common.loadFailed');
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -420,7 +421,7 @@ async function loadComparison() {
   }
 }
 
-const { applied, refresh, apply, beginRequest } = useListQuery({
+const { sorting, applied, refresh, apply } = useListQuery({
   clearSelection: exportSelection.clearSelection,
   filters: () => filters,
   load: loadData,
@@ -435,6 +436,7 @@ function search() {
 }
 
 function reset() {
+  sorting.reset();
   filters.collectedFrom = '';
   filters.collectedTo = '';
   filters.environmentId = undefined;
@@ -737,6 +739,8 @@ onMounted(async () => {
             type="error"
           />
           <a-table
+            :sorting="sorting"
+            sort-resource="taskDiagnostic"
             :columns="comparisonColumns"
             :data-source="comparisonRows"
             :loading="comparisonLoading"

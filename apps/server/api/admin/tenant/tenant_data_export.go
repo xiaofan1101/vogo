@@ -4,9 +4,11 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // TenantDataExportListReq 本租户数据导出记录列表请求
 type TenantDataExportListReq struct {
-	g.Meta   `path:"/list" method:"get" tags:"数据导出" summary:"获取本租户的数据导出记录"`
-	Page     int `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int `json:"pageSize" d:"10" v:"min:1|max:50#common.page_size_too_small|common.page_size_max_50"`
+	g.Meta        `path:"/list" method:"get" tags:"数据导出" summary:"获取本租户的数据导出记录"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"10" v:"min:1|max:50#common.page_size_too_small|common.page_size_max_50"`
 }
 
 // TenantDataExportListRes 本租户数据导出记录列表响应

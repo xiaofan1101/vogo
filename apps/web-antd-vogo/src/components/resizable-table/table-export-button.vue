@@ -17,6 +17,7 @@ import { $t } from '#/locales';
 defineOptions({ name: 'TableExportButton' });
 
 const props = defineProps<{
+  disabled?: boolean;
   readCounts?: TableExportRegistry['counts'];
   registry?: TableExportRegistry;
   listExport?: ListExport;
@@ -25,6 +26,7 @@ const props = defineProps<{
 }>();
 
 const exporting = ref(false);
+const blocked = computed(() => exporting.value || props.disabled || props.registry?.busy?.value);
 // 仅在打开菜单时计算可见表格的当前页统计，避免每次组件更新都扫描 DOM。
 const counts = ref({ count: 0, selected: 0 });
 function onOpenChange(open: boolean) {
@@ -57,7 +59,7 @@ function confirmExport(total: number, ignoreFilters: boolean) {
 }
 
 async function runExport(scope: 'all' | 'filtered' | 'page' | 'selected') {
-  if (exporting.value) return;
+  if (blocked.value) return;
   exporting.value = true;
   try {
     if (scope === 'selected' || scope === 'page') {
@@ -77,7 +79,11 @@ async function runExport(scope: 'all' | 'filtered' | 'page' | 'selected') {
     }
     const ignore = scope === 'all' && filtered.value;
     if (scope === 'filtered' && !filtered.value) return;
-    const query = scope === 'all' ? snapshot.context : { ...snapshot.context, ...snapshot.filters };
+    const query = {
+      ...snapshot.context,
+      ...(scope === 'filtered' ? snapshot.filters : {}),
+      ...snapshot.order,
+    };
     const { previewExportTaskApi, createExportTaskApi } = await import('#/api/system/operations');
     const { total, confirmRequired } = await previewExportTaskApi(snapshot.type, query);
     if (!total) {
@@ -86,7 +92,12 @@ async function runExport(scope: 'all' | 'filtered' | 'page' | 'selected') {
     }
     const confirm = confirmRequired || ignore;
     if (confirm && !(await confirmExport(total, ignore))) return;
-    if (snapshot !== props.listExport || !allowed.value) {
+    if (
+      props.disabled ||
+      props.registry?.busy?.value ||
+      snapshot !== props.listExport ||
+      !allowed.value
+    ) {
       message.info(reason.value || $t('operations.common.exportChanged'));
       return;
     }
@@ -102,8 +113,8 @@ async function runExport(scope: 'all' | 'filtered' | 'page' | 'selected') {
 </script>
 
 <template>
-  <Dropdown @open-change="onOpenChange" :trigger="['click']" :disabled="exporting">
-    <Button data-test="table-export" :loading="exporting" :size="size">
+  <Dropdown @open-change="onOpenChange" :trigger="['click']" :disabled="blocked">
+    <Button data-test="table-export" :disabled="blocked" :loading="exporting" :size="size">
       <template #icon><IconifyIcon icon="lucide:download" /></template>
       {{ $t('operations.common.export') }}
       <IconifyIcon icon="lucide:chevron-down" />

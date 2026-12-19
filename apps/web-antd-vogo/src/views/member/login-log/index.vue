@@ -62,18 +62,19 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       keyword: applied.value.searchForm.keyword || undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       success: applied.value.searchForm.success,
     };
     const data = await getMemberLoginLogApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('member_login_log', listParams, data);
 
     dataSource.value = data.items;
@@ -82,7 +83,7 @@ async function loadData() {
       getMemberLoginLogApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -94,8 +95,8 @@ function handleTableChange(pag: any) {
 
 const initialListSearch = { ...searchForm };
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleListSearch,
 } = useListQuery({
@@ -105,6 +106,7 @@ const {
   pagination,
 });
 function handleListReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   Object.assign(searchForm, initialListSearch);
   handleListSearch();
@@ -164,6 +166,8 @@ watch(
       </a-form>
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="memberLoginLog"
       :row-selection="exportSelection.rowSelection"
       :scroll="{ x: 'max-content' }"
       :columns="columns"

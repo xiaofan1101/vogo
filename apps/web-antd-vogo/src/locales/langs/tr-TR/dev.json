@@ -24,7 +24,7 @@
     "tableDescription": "Tablo açıklaması",
     "addCommonFields": "Ortak alanları tamamla",
     "menuName": "Menü adı",
-    "menuOrder": "Menü sırası",
+    "defaultOrder": "Varsayılan sıralama",
     "menuConfiguration": "Menü yapılandırması",
     "menuIcon": "Menü simgesi",
     "viewAndContinueConfiguringPreviousGenerationRecords": "Geçmiş üretim kayıtlarını görüntüleyin ve yapılandırmaya devam edin",

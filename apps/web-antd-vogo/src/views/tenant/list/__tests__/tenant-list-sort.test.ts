@@ -74,7 +74,7 @@ async function mountPage() {
   await flush();
 }
 
-function tenant(id: string, name: string, sort: number): TenantApi.Item {
+function tenant(id: string, name: string): TenantApi.Item {
   return {
     contactName: '',
     contactPhone: '',
@@ -93,7 +93,6 @@ function tenant(id: string, name: string, sort: number): TenantApi.Item {
     name,
     packageId: '',
     packageName: '',
-    sort,
     status: 1,
     updatedAt: '',
     updatedBy: '',
@@ -123,7 +122,7 @@ describe('tenant columns', () => {
     api.list.mockResolvedValue({
       items: [
         {
-          ...tenant('t_alpha', '甲租户', 5),
+          ...tenant('t_alpha', '甲租户'),
           contactName: '联系人甲',
           contactPhone: '13800001234',
           maintenance: true,
@@ -140,21 +139,9 @@ describe('tenant columns', () => {
     expect(columnTexts('listColumns.archiveState')).toEqual(['tenant.deletion.archived']);
   });
 
-  it('shows the sort returned for each tenant', async () => {
-    api.list.mockResolvedValue({
-      items: [tenant('t_alpha', '甲租户', 5), tenant('t_beta', '乙租户', 20)],
-      total: 2,
-    });
-    await mountPage();
-
-    expect(columnTexts('tenant.common.sort')).toEqual(['5', '20']);
-  });
-});
-
-describe('租户批量状态', () => {
   it('跨页勾选保留记录，确认只展示前三个名称和总数，提交完整 ID', async () => {
     const names = ['甲', '乙', '丙', '丁', '戊'];
-    const items = names.map((name, index) => tenant(`t_${index}`, `${name}公司`, index));
+    const items = names.map((name, index) => tenant(`t_${index}`, `${name}公司`));
     api.list.mockImplementation(async ({ page }: { page: number }) => ({
       items: page === 1 ? items.slice(0, 3) : items.slice(3),
       total: 12,
@@ -188,7 +175,7 @@ describe('租户批量状态', () => {
   });
 
   it('keeps detail, edit and renewal visible and places administrator reset inside More', async () => {
-    api.list.mockResolvedValue({ items: [tenant('t_a', '甲公司', 1)], total: 1 });
+    api.list.mockResolvedValue({ items: [tenant('t_a', '甲公司')], total: 1 });
     await mountPage();
     const actions = document.querySelector('.ant-table-row .table-row-actions')!;
     expect(
@@ -205,19 +192,19 @@ describe('租户批量状态', () => {
 
   it('未授权时不显示勾选和操作', async () => {
     api.canBatch = false;
-    api.list.mockResolvedValue({ items: [tenant('t_a', '甲租户', 1)], total: 1 });
+    api.list.mockResolvedValue({ items: [tenant('t_a', '甲租户')], total: 1 });
     await mountPage();
     expect(document.querySelector('.ant-table-selection-column')).toBeNull();
     expect(document.body.textContent).not.toContain('operations.common.batchDisable');
   });
   it('跳过平台、到期及宽限期租户，只在确认后一次提交所选租户并清空勾选', async () => {
     const items = [
-      tenant('default', '平台', 1),
-      { ...tenant('past', '已过期', 2), expireAt: '2000-01-01T00:00:00Z' },
-      { ...tenant('expired', '过期状态', 3), status: 3 },
-      { ...tenant('grace', '宽限中', 4), status: 4 },
-      tenant('t_a', '甲租户', 5),
-      tenant('t_b', '乙租户', 6),
+      tenant('default', '平台'),
+      { ...tenant('past', '已过期'), expireAt: '2000-01-01T00:00:00Z' },
+      { ...tenant('expired', '过期状态'), status: 3 },
+      { ...tenant('grace', '宽限中'), status: 4 },
+      tenant('t_a', '甲租户'),
+      tenant('t_b', '乙租户'),
     ];
     api.list.mockResolvedValue({ items, total: items.length });
     api.batchStatus.mockResolvedValue(undefined);

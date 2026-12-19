@@ -225,7 +225,7 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 		        CASE WHEN status='queued' THEN COALESCE(to_char(next_attempt_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') ELSE '' END AS next_attempt_at,
 		        COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at,
 		        `+tenantBackupRestorableSQL+` AS restorable`).
-		Order("created_at DESC").
+		Order(listfilter.Order(ctx, "tenantBackup", "tenant_backup_record.", "tenant_backup_record.created_at DESC, tenant_backup_record.id DESC")).
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
 		return nil, err

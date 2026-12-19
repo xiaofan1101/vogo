@@ -5,6 +5,7 @@ import (
 
 	v1 "vogo/api/admin/monitor"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	cronservice "vogo/internal/service/monitor/cron"
 	"vogo/internal/service/monitor/cron/logquery"
@@ -46,6 +47,10 @@ func (c *cCron) RunNow(ctx context.Context, req *v1.CronRunReq) (*v1.CronRunRes,
 }
 
 func (c *cCron) LogList(ctx context.Context, req *v1.CronLogListReq) (*v1.CronLogListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "cronLog", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := logquery.List(ctx, mapCronLogListInput(req))
 	if err != nil {

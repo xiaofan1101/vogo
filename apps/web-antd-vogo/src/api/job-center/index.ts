@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { preferences } from '@vben/preferences';
@@ -162,7 +163,7 @@ export namespace JobCenterApi {
     timezone: string;
   }
 
-  export interface JobListParams extends PageParams {
+  export interface JobListParams extends ListOrder, PageParams {
     filters?: string;
     environmentId?: string;
     keyword?: string;

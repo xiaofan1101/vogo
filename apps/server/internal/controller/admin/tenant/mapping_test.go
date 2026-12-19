@@ -20,7 +20,7 @@ func TestTenantDetailResponsePreservesAPIContract(t *testing.T) {
 		PackageName: "Package A",
 		ContactName: "Alice", ContactPhone: "10086", ContactEmail: "a@example.com",
 		Domain:   "a.example.com",
-		ExpireAt: at, GraceDays: 7, Status: 1, Sort: 2, Remark: "remark", CreatedAt: at,
+		ExpireAt: at, GraceDays: 7, Status: 1, Remark: "remark", CreatedAt: at,
 		Quotas: []model.TenantQuotaInfo{{
 			Key: "max_users", PackageValue: 100, OverrideVal: &override,
 			CurrentUsage: 50, Limit: 80, Percent: 62, WarnLevel: "",
@@ -31,7 +31,7 @@ func TestTenantDetailResponsePreservesAPIContract(t *testing.T) {
 		PackageName: "Package A",
 		ContactName: "Alice", ContactPhone: "10086", ContactEmail: "a@example.com",
 		Domain:   "a.example.com",
-		ExpireAt: "2026-12-09T03:30:47Z", GraceDays: 7, Status: 1, Sort: 2, Remark: "remark", CreatedAt: "2026-12-09T03:30:47Z",
+		ExpireAt: "2026-12-09T03:30:47Z", GraceDays: 7, Status: 1, Remark: "remark", CreatedAt: "2026-12-09T03:30:47Z",
 		Quotas: []v1.TenantQuotaInfo{{
 			Key: "max_users", PackageValue: 100, OverrideVal: &override,
 			CurrentUsage: 50, Limit: 80, Percent: 62, WarnLevel: "",
@@ -87,12 +87,5 @@ func TestTenantListResponsesKeepEmptyItemsNonNil(t *testing.T) {
 	}
 	if got := tenantBackupListResponse(&model.TenantBackupListOutput{}); got.Items == nil {
 		t.Fatal("tenant backup items must be an empty array, not null")
-	}
-}
-
-func TestTenantListResponsePreservesSort(t *testing.T) {
-	got := tenantListResponse(&model.TenantListOutput{Items: []model.TenantItem{{Id: "tenant-a", Sort: 17}}})
-	if len(got.Items) != 1 || got.Items[0].Sort != 17 {
-		t.Fatalf("tenant list sort was not preserved: %#v", got)
 	}
 }

@@ -19,10 +19,10 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/directory"
-	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/test/pgtest"
 	"vogo/internal/test/processcheck"
 	"vogo/utility/snowflake"
 )
@@ -69,7 +69,10 @@ func runIdentityCapacity(t *testing.T, scenario identityCapacityScenario) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	tenantIDs, delays, runIDs := seedIdentityCapacity(t, ctx, scenario)
+	// 从本轮连续的租户号开始首批扫描。巡检留下的其他租户会占掉首批名额，
+	// 把 24 个测试租户拆成两小批，导致每批候选都达不到溢出条件。
+	prefix := fmt.Sprintf("cap_%d_", snowflake.GenID())
+	tenantIDs, delays, runIDs := seedIdentityCapacity(t, ctx, scenario, prefix)
 	report := identityCapacityReport{Scenario: scenario.name, Tenants: len(tenantIDs), Sources: len(delays), UsersPerSource: scenario.users, FastReadMS: scenario.fastDelay.Milliseconds(), SlowReadMS: scenario.slowDelay.Milliseconds(), FreshnessBudgetMS: 30_000}
 	for _, delay := range delays {
 		if delay > scenario.fastDelay {
@@ -101,13 +104,19 @@ func runIdentityCapacity(t *testing.T, scenario identityCapacityScenario) {
 	for i := 0; i < scenario.users; i++ {
 		snapshot.Users = append(snapshot.Users, directory.User{ID: fmt.Sprintf("user-%d", i), Username: fmt.Sprintf("load-user-%d", i), Name: "测试员工", Active: true, DepartmentIDs: []string{"team"}, PrimaryDepartmentID: "team"})
 	}
-	cursor := ""
+	cursor := prefix
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		runIdentityDispatcher(ctx, time.Second, func(ctx context.Context) ([]identityCandidate, error) {
 			candidates, err := scanIdentityCandidates(ctx, &cursor)
-			maxCandidates = max(maxCandidates, len(candidates))
+			ours := 0
+			for _, candidate := range candidates {
+				if _, ok := delays[candidate.SourceID]; ok {
+					ours++
+				}
+			}
+			maxCandidates = max(maxCandidates, ours)
 			return candidates, err
 		}, func(ctx context.Context, candidate identityCandidate) error {
 			if _, ours := delays[candidate.SourceID]; !ours {
@@ -261,35 +270,14 @@ func runIdentityCapacity(t *testing.T, scenario identityCapacityScenario) {
 	}
 }
 
-func seedIdentityCapacity(t *testing.T, ctx context.Context, scenario identityCapacityScenario) ([]string, map[int64]time.Duration, map[string][]int64) {
+func seedIdentityCapacity(t *testing.T, ctx context.Context, scenario identityCapacityScenario, prefix string) ([]string, map[int64]time.Duration, map[string][]int64) {
 	t.Helper()
 	var tenants []string
 	delays, runs := map[int64]time.Duration{}, map[string][]int64{}
 	for i := 0; i < scenario.tenants; i++ {
-		tenant := fmt.Sprintf("cap_%d", snowflake.GenID())
+		tenant := fmt.Sprintf("%s%02d", prefix, i)
+		pgtest.UseTenant(t, tenant)
 		tenants = append(tenants, tenant)
-		if _, err := pgmodel.Public(ctx, dao.Tenant).Data(do.Tenant{Id: tenant, Name: "同步容量测试", Status: 1}).Insert(); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			cleanup := context.Background()
-			err := tenancy.Service().WithTenantContext(cleanup, tenant, func(ctx context.Context, tx gdb.TX) error {
-				// All tables are fixed fixture-owned relationships, in child-first order.
-				for _, table := range []string{"admin_employee_department", "admin_external_identity", "admin_employee", "admin_identity_org_unit", "admin_identity_sync_item", "admin_identity_sync_run", "admin_identity_source", "admin_dept"} {
-					if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE tenant_id=$1", tenant); err != nil {
-						return err
-					}
-				}
-				return nil
-			})
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			if _, err := pgmodel.Public(cleanup, dao.Tenant).Where(do.Tenant{Id: tenant}).Delete(); err != nil {
-				t.Error(err)
-			}
-		})
 		for j := 0; j < scenario.sources; j++ {
 			id := snowflake.GenID()
 			delays[id] = scenario.fastDelay

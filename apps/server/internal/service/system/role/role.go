@@ -160,7 +160,7 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 	var result []model.RoleItem
 	if err := buildModel().
 		Fields("r.id, r.name, r.code, r.is_builtin, r.data_scope, r.field_permissions, r.api_permissions, r.valid_from, r.valid_until, r.status, r.sort, r.remark, r.created_by, r.updated_by, r.created_at, r.updated_at").
-		Order("r.sort ASC, r.id ASC").
+		Order(listfilter.Order(ctx, "role", "r.", "r.sort ASC, r.id ASC")).
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
 		return nil, err
@@ -339,6 +339,10 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			}
 		}
 
+		position, orderErr := pgmodel.ManualOrder(dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId}), req.Sort, req.Id == 0, 0)
+		if orderErr != nil {
+			return orderErr
+		}
 		roleId := req.Id
 		if req.Id > 0 {
 			current, err := LoadRoleProtectionStateTx(ctx, tx, tenantId, req.Id)
@@ -378,7 +382,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 					FieldPermissions: optionalPermissionJSON(req.FieldPermissions),
 					ApiPermissions:   optionalPermissionJSON(req.APIPermissions),
 					Status:           req.Status,
-					Sort:             req.Sort,
+					Sort:             position,
 					Remark:           i18n.KeepSeedKey(current.Remark, req.Remark),
 					UpdatedBy:        userId,
 				}).
@@ -411,7 +415,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				ValidFrom:        req.ValidFrom,
 				ValidUntil:       req.ValidUntil,
 				Status:           req.Status,
-				Sort:             req.Sort,
+				Sort:             position,
 				Remark:           req.Remark,
 				CreatedBy:        userId,
 			}).Insert(); err != nil {

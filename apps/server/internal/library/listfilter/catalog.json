@@ -1,5 +1,6 @@
 {
   "user": {
+    "sortable": ["username", "validFrom", "validUntil"],
     "alias": "u",
     "audit": true,
     "fields": [
@@ -10,10 +11,6 @@
       {
         "key": "deptName",
         "kind": "text"
-      },
-      {
-        "key": "sort",
-        "kind": "integer"
       },
       {
         "key": "validFrom",
@@ -60,6 +57,7 @@
     ]
   },
   "role": {
+    "sortable": ["code", "validFrom", "validUntil"],
     "alias": "r",
     "audit": true,
     "fields": [
@@ -103,6 +101,7 @@
     ]
   },
   "post": {
+    "sortable": ["code"],
     "alias": "",
     "audit": true,
     "fields": [
@@ -117,20 +116,18 @@
     ]
   },
   "dictType": {
+    "sortable": ["type"],
     "alias": "",
     "audit": true,
     "fields": [
       {
         "key": "remark",
         "kind": "text"
-      },
-      {
-        "key": "sort",
-        "kind": "integer"
       }
     ]
   },
   "dictData": {
+    "sortable": ["value"],
     "alias": "",
     "audit": true,
     "fields": [
@@ -169,10 +166,6 @@
         "kind": "text"
       },
       {
-        "key": "sort",
-        "kind": "integer"
-      },
-      {
         "key": "misfirePolicy",
         "kind": "enum",
         "choices": ["1", "2", "3"]
@@ -194,10 +187,6 @@
       {
         "key": "remark",
         "kind": "text"
-      },
-      {
-        "key": "sort",
-        "kind": "integer"
       },
       {
         "key": "publishedAt",
@@ -256,6 +245,7 @@
     ]
   },
   "member": {
+    "sortable": ["username"],
     "alias": "m",
     "audit": true,
     "fields": [
@@ -330,6 +320,7 @@
     ]
   },
   "memberLevel": {
+    "sortable": ["code", "pointsMin", "discount"],
     "alias": "",
     "audit": true,
     "fields": [
@@ -350,16 +341,13 @@
         "kind": "integer"
       },
       {
-        "key": "sort",
-        "kind": "integer"
-      },
-      {
         "key": "discount",
         "kind": "decimal"
       }
     ]
   },
   "memberGroup": {
+    "sortable": ["code"],
     "alias": "",
     "audit": true,
     "fields": [
@@ -386,6 +374,7 @@
     ]
   },
   "memberNotice": {
+    "sortable": ["publishedAt"],
     "alias": "n",
     "audit": true,
     "fields": [
@@ -400,10 +389,6 @@
       {
         "key": "remark",
         "kind": "text"
-      },
-      {
-        "key": "sort",
-        "kind": "integer"
       },
       {
         "key": "recipientCount",
@@ -424,6 +409,7 @@
     ]
   },
   "memberPointsLog": {
+    "sortable": ["createdAt"],
     "alias": "l",
     "audit": false,
     "fields": [
@@ -442,6 +428,7 @@
     ]
   },
   "memberBalanceLog": {
+    "sortable": ["createdAt"],
     "alias": "b",
     "audit": false,
     "fields": [
@@ -468,6 +455,7 @@
     ]
   },
   "memberLoginLog": {
+    "sortable": ["createdAt"],
     "alias": "",
     "audit": false,
     "fields": [
@@ -486,6 +474,7 @@
     ]
   },
   "memberCheckin": {
+    "sortable": ["checkinDate"],
     "alias": "c",
     "audit": false,
     "fields": [
@@ -504,6 +493,7 @@
     ]
   },
   "smsTemplate": {
+    "sortable": ["code"],
     "alias": "",
     "audit": true,
     "fields": [
@@ -527,6 +517,7 @@
   },
 
   "smsLog": {
+    "sortable": ["createdAt"],
     "alias": "",
     "audit": false,
     "fields": [
@@ -569,6 +560,7 @@
     ]
   },
   "tenantBackup": {
+    "sortable": ["createdAt"],
     "alias": "",
     "audit": true,
     "fields": [
@@ -592,6 +584,7 @@
     "idKind": "exact"
   },
   "job": {
+    "sortable": ["code"],
     "alias": "j",
     "audit": true,
     "fields": [
@@ -758,10 +751,6 @@
       {
         "key": "pid",
         "kind": "id"
-      },
-      {
-        "key": "sort",
-        "kind": "integer"
       }
     ]
   },
@@ -806,10 +795,6 @@
         "kind": "id"
       },
       {
-        "key": "sort",
-        "kind": "integer"
-      },
-      {
         "key": "hideInMenu",
         "kind": "boolean"
       },
@@ -844,13 +829,113 @@
         "kind": "id"
       },
       {
-        "key": "sort",
-        "kind": "integer"
-      },
-      {
         "key": "external",
         "kind": "boolean"
       }
     ]
+  },
+  "cronLog": {
+    "sortable": ["createdAt"],
+    "fields": []
+  },
+  "configChange": {
+    "sortable": ["createdAt"],
+    "fields": []
+  },
+  "attachment": {
+    "sortable": ["createdAt"],
+    "fields": []
+  },
+  "exportTask": {
+    "sortable": ["createdAt"],
+    "fields": []
+  },
+  "subscription": {
+    "sortable": ["orderNo", "amountCents", "paidAt", "createdAt"],
+    "fields": []
+  },
+  "dataExport": {
+    "sortable": ["createdAt", "expiresAt"],
+    "fields": []
+  },
+  "operLog": {
+    "sortable": ["createdAt"],
+    "fields": []
+  },
+  "loginLog": {
+    "sortable": ["loginTime"],
+    "fields": []
+  },
+  "docCategory": {
+    "sortable": ["slug"],
+    "fields": []
+  },
+  "templates": {
+    "sortable": ["code"],
+    "fields": []
+  },
+  "delivery": {
+    "sortable": ["createdAt"],
+    "fields": []
+  },
+  "tenant": {
+    "sortable": ["id", "expireAt"],
+    "fields": []
+  },
+  "tenantPackage": {
+    "sortable": ["code", "maxUsers", "maxStorage", "monthlyPriceCents"],
+    "fields": []
+  },
+  "tenantOrder": {
+    "sortable": ["orderNo", "amountCents", "createdAt"],
+    "fields": []
+  },
+  "tenantPayment": {
+    "sortable": ["amountCents", "paidAt"],
+    "fields": []
+  },
+  "tenantRefund": {
+    "sortable": ["amountCents", "refundedAt"],
+    "fields": []
+  },
+  "tenantInvoice": {
+    "sortable": ["invoiceNo", "amountCents", "issuedAt"],
+    "fields": []
+  },
+  "tenantContract": {
+    "sortable": ["reviewedAt"],
+    "fields": []
+  },
+  "configApp": {
+    "sortable": ["appId"],
+    "fields": []
+  },
+  "configItem": {
+    "sortable": ["key"],
+    "fields": []
+  },
+  "taskNode": {
+    "sortable": ["agentId", "hostname"],
+    "fields": []
+  },
+  "taskEnvironment": {
+    "sortable": ["code"],
+    "fields": []
+  },
+  "taskCA": {
+    "sortable": ["notAfter"],
+    "fields": []
+  },
+  "taskDiagnostic": {
+    "sortable": ["collectedAt"],
+    "fields": []
+  },
+  "flowDefinition": {
+    "sortable": ["code"],
+    "fields": []
+  },
+  "gen": {
+    "sortable": ["tableName", "createdAt"],
+    "fields": []
   }
 }

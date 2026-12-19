@@ -11,6 +11,7 @@ import { message, Upload } from 'ant-design-vue';
 
 import { createGalleryImageApi, updateGalleryImageApi } from '#/api/system/gallery';
 import DictSelect from '#/components/dict-select.vue';
+import ManualOrderInput from '#/components/manual-order-input.vue';
 import { $t } from '#/locales';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
@@ -41,12 +42,12 @@ interface FormState {
   file?: File;
   name: string;
   /** 清空排序输入框时为 null，提交时按 0 处理。 */
-  sort: null | number;
+  sort?: number;
   status: number;
 }
 
 function emptyForm(): FormState {
-  return { name: '', sort: 0, status: GALLERY_STATUS_ENABLED };
+  return { name: '', sort: undefined, status: GALLERY_STATUS_ENABLED };
 }
 
 const confirmLoading = ref(false);
@@ -119,7 +120,7 @@ function handleRemove() {
 
 async function save() {
   const { file, name, sort, status } = formState.value;
-  const payload = { name: name.trim(), sort: sort ?? 0, status };
+  const payload = { name: name.trim(), sort, status };
   if (props.record) {
     await updateGalleryImageApi({ ...payload, id: props.record.id });
   } else if (file) {
@@ -173,16 +174,7 @@ async function handleOk() {
           :placeholder="$t('gallery.enterImageName')"
         />
       </a-form-item>
-      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-        <a-input-number
-          v-model:value="formState.sort"
-          :max="GALLERY_SORT_MAX"
-          :min="0"
-          :placeholder="$t('system.texts.enterASortOrder')"
-          :precision="0"
-          style="width: 100%"
-        />
-      </a-form-item>
+
       <a-form-item :label="$t('system.texts.status')" name="status">
         <DictSelect
           v-model:value="formState.status"
@@ -191,6 +183,7 @@ async function handleOk() {
           value-type="number"
         />
       </a-form-item>
+      <ManualOrderInput v-model:value="formState.sort" :max="GALLERY_SORT_MAX" />
     </a-form>
   </a-modal>
 </template>

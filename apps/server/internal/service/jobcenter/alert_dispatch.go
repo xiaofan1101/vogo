@@ -128,7 +128,7 @@ func (s *Service) dispatchAlertEvents(ctx context.Context) error {
 		return err
 	}
 	alertDispatcher.Start(ctx, tenantIDs, func(ctx context.Context, tenantID string) {
-		err := s.dispatchTenantAlertEvents(ctx, tenantID, config, time.Now().Add(alertTenantDispatchBudget), deliverAlertEvent)
+		err := s.dispatchTenantAlertEvents(ctx, tenantID, config, time.Now, deliverAlertEvent)
 		if err != nil && ctx.Err() == nil {
 			g.Log().Errorf(ctx, "投递任务中心告警失败 tenant=%s error=%s", tenantID, safelog.DiagnosticError(err))
 		}
@@ -141,25 +141,26 @@ var alertDispatcher = tenantdispatch.New("job-center alert", alertDispatchConcur
 
 type alertDeliverer func(context.Context, entity.JobAlertEvent, alertRuntimeConfig) error
 
-// dispatchTenantAlertEvents 串行投递一个租户已领取的事件；到达 deadline 后不再开始新的投递，
+// dispatchTenantAlertEvents 从领取前开始计时，预算耗尽后不再开始新的投递，
 // 剩余事件放回队列，由下一轮继续，避免一个租户的慢接收方占满整轮。
 func (s *Service) dispatchTenantAlertEvents(
 	ctx context.Context,
 	tenantID string,
 	config alertRuntimeConfig,
-	deadline time.Time,
+	now func() time.Time,
 	deliver alertDeliverer,
 ) error {
+	deadline := now().Add(alertTenantDispatchBudget)
 	events, err := s.claimAlertEvents(ctx, tenantID, config)
 	if err != nil {
 		return err
 	}
 	for index, event := range events {
-		if !time.Now().Before(deadline) {
+		if !now().Before(deadline) {
 			return s.releaseClaimedAlertEvents(ctx, tenantID, events[index:])
 		}
 		deliveryErr := deliver(ctx, event, config)
-		state := nextAlertDeliveryState(event.RetryCount, deliveryErr, time.Now(), config)
+		state := nextAlertDeliveryState(event.RetryCount, deliveryErr, now(), config)
 		if updateErr := s.updateAlertDeliveryState(ctx, tenantID, event, state); updateErr != nil {
 			return updateErr
 		}

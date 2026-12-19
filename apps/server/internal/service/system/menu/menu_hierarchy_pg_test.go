@@ -84,10 +84,10 @@ func TestMenuSortRespectsTheSortFieldPermissionPostgres(t *testing.T) {
 		}
 		ids := []int64{children[0].Int64(), children[1].Int64()}
 		readonly := fieldpolicy.With(ctx, fieldpolicy.New([]string{"system:menu.sort:readonly"}), "system:menu")
-		if err := Menu().Sort(readonly, dir.Int64(), ids); err == nil {
+		if err := Menu().Sort(readonly, dir.Int64(), []int64{ids[1], ids[0]}, ids); err == nil {
 			return fmt.Errorf("sorting must be rejected when the sort field is read-only")
 		}
-		if err := Menu().Sort(ctx, dir.Int64(), ids); err != nil {
+		if err := Menu().Sort(ctx, dir.Int64(), []int64{ids[1], ids[0]}, ids); err != nil {
 			return fmt.Errorf("sorting with an editable sort field must work, got %v", err)
 		}
 		return nil

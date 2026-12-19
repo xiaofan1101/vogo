@@ -77,7 +77,7 @@ async function flush() {
 async function mountPage() {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp({ render: () => h(GenConfig) });
+  const app = createApp(GenConfig);
   app.use(Antd);
   app.mount(host);
   cleanup.push(() => {
@@ -136,7 +136,7 @@ beforeEach(() => {
       autoOps: [],
       columnOps: [],
       headOps: [],
-      menu: { icon: '', name: 'Orders', pid: '', sort: 0 },
+      menu: { icon: '', name: 'Orders', pid: '' },
       presetStep: { formGridCols: 2 },
       tree: { styleType: 1, titleColumn: '' },
     },

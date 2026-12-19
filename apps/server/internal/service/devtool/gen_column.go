@@ -175,7 +175,7 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["formMode"] = consts.FormModeInputNumber
 		m["isEdit"] = true
 		m["isList"] = true
-		m["isSort"] = true
+		m["isSort"] = false
 		m["isExport"] = true
 
 	// 规则8: 备注字段

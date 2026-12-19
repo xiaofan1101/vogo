@@ -24,19 +24,21 @@ const sysDictResource = "system:dict-type"
 
 // sysMenuFields 是菜单编辑接口接受的字段：编辑时从菜单管理树里原样取回再提交（不改数据）。
 var sysMenuFields = []string{"id", "pid", "name", "title", "path", "component", "icon", "type", "authCode", "redirect",
-	"hideInMenu", "affixTab", "keepAlive", "link", "iframeSrc", "status", "sort", "remark"}
+	"hideInMenu", "affixTab", "keepAlive", "link", "iframeSrc", "status", "remark"}
 
 func systemCatalogCases() map[string]caseFunc {
 	return map[string]caseFunc{
-		"POST /admin/menu/edit": sysEditMenuCase,
-		"POST /admin/menu/sort": sysSortMenuCase,
+		"POST /admin/menu/edit":        sysEditMenuCase,
+		"POST /admin/menu/sort":        sysSortMenuCase,
+		"POST /admin/dept/sort":        sysSortDeptCase,
+		"POST /admin/member/menu/sort": sysSortMemberMenuCase,
 		"POST /admin/dict-type/edit": func(c *caseCtx, req *request) {
 			if c.variant == variantCreate {
-				req.body = map[string]any{"name": "接口巡检字典", "type": sysUnique("apisweep_dict"), "status": sysStatusEnabled, "sort": 0}
+				req.body = map[string]any{"name": "接口巡检字典", "type": sysUnique("apisweep_dict"), "status": sysStatusEnabled}
 				return
 			}
 			id, code := sysCreateDict(c, c.env().tenant)
-			req.body = map[string]any{"id": id, "name": "接口巡检字典改名", "type": code, "status": sysStatusEnabled, "sort": 0}
+			req.body = map[string]any{"id": id, "name": "接口巡检字典改名", "type": code, "status": sysStatusEnabled}
 		},
 		"POST /admin/dict-type/status": func(c *caseCtx, req *request) {
 			id, _ := sysCreateDict(c, c.env().tenant)
@@ -53,7 +55,7 @@ func systemCatalogCases() map[string]caseFunc {
 		// 导入文件的格式就是导出的格式：按编码识别字典，带一个字典项。
 		"POST /admin/dict-type/import": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"dictionaries": []any{map[string]any{"type": sysUnique("apisweep_import"), "name": "接口巡检导入",
-				"status": sysStatusEnabled, "sort": 0, "items": []any{map[string]any{"label": "是", "value": "1", "status": sysStatusEnabled, "sort": 0}}}}}
+				"status": sysStatusEnabled, "items": []any{map[string]any{"label": "是", "value": "1", "status": sysStatusEnabled}}}}}
 		},
 		"GET /admin/deleted-data/list": sysDeletedListCase,
 		"POST /admin/deleted-data/preview": func(c *caseCtx, req *request) {
@@ -80,7 +82,7 @@ func sysEditMenuCase(c *caseCtx, req *request) {
 	if c.variant == variantCreate {
 		name := sysUnique("ApisweepMenu")
 		req.body = map[string]any{"pid": 0, "name": name, "title": "接口巡检菜单", "path": "/" + name, "type": sysMenuDirectory,
-			"status": sysStatusEnabled, "sort": 0}
+			"status": sysStatusEnabled}
 		return
 	}
 	items := sysItems(c.call("GET /admin/menu/list", c.env().platform, request{}))
@@ -109,7 +111,7 @@ func sysSortMenuCase(c *caseCtx, req *request) {
 				ids = append(ids, m["id"])
 			}
 		}
-		req.body = map[string]any{"pid": row["id"], "ids": ids}
+		req.body = map[string]any{"pid": row["id"], "ids": ids, "originalIds": ids}
 		return true
 	})
 }
@@ -118,7 +120,7 @@ func sysSortMenuCase(c *caseCtx, req *request) {
 func sysCreateDict(c *caseCtx, who identity) (string, string) {
 	code := sysUnique("apisweep_dict")
 	c.call("POST /admin/dict-type/edit", who, request{body: map[string]any{"name": "接口巡检字典", "type": code,
-		"status": sysStatusEnabled, "sort": 0}})
+		"status": sysStatusEnabled}})
 	list := c.call("GET /admin/dict-type/list", who, request{query: sysPage(map[string]any{"type": code})})
 	return sysStr(sysFindRow(list.Data, "type", code)["id"]), code
 }
@@ -208,4 +210,31 @@ func sysCronRetryCase(c *caseCtx, req *request) {
 			return
 		}
 	}
+}
+
+// 新增独立父项，只调整本用例创建的同级项，不依赖其他巡检先后顺序。
+func sysSortDeptCase(c *caseCtx, req *request) {
+	sysAsPlatform(c, req)
+	create := func(pid string) string {
+		name := sysUnique("排序巡检")
+		c.call("POST /admin/dept/edit", c.env().platform, request{body: map[string]any{"name": name, "pid": pid, "status": sysStatusEnabled}})
+		tree := c.call("GET /admin/dept/list", c.env().platform, request{})
+		return sysStr(sysFindRow(tree.Data, "name", name)["id"])
+	}
+	pid := create("0")
+	a, b := create(pid), create(pid)
+	req.body = map[string]any{"pid": pid, "originalIds": []string{a, b}, "ids": []string{b, a}}
+}
+
+func sysSortMemberMenuCase(c *caseCtx, req *request) {
+	create := func(pid string) string {
+		name := sysUnique("order")
+		result := c.call("POST /admin/member/menu/save", c.env().tenant, request{body: map[string]any{"name": name, "path": "/" + name, "menuType": "menu", "pid": pid, "status": sysStatusEnabled}})
+		return bizText(bizDataOf(result)["id"])
+	}
+	who := c.env().tenant
+	req.as = &who
+	pid := create("0")
+	a, b := create(pid), create(pid)
+	req.body = map[string]any{"pid": pid, "originalIds": []string{a, b}, "ids": []string{b, a}}
 }

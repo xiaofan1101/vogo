@@ -1,6 +1,8 @@
 {
   "list_filter.field_forbidden": "Rolünüz bu alana göre filtreleme yapamaz.",
   "list_filter.invalid": "Filtre alanı veya koşul biçimi geçersiz.",
+  "list_filter.order_full": "Sıralama sınırına ulaşıldı. Mevcut değerleri azaltın.",
+  "list_filter.order_invalid": "Sıralama alanı, yönü veya değeri geçersiz.",
   "list_filter.time_invalid": "Filtre zamanının biçimi geçersiz.",
   "list_filter.time_range_invalid": "Filtrenin bitiş zamanı başlangıç zamanından sonra olmalıdır."
 }

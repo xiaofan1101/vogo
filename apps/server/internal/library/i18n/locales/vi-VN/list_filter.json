@@ -1,6 +1,8 @@
 {
   "list_filter.field_forbidden": "Vai trò hiện tại không có quyền lọc theo trường này.",
   "list_filter.invalid": "Định dạng trường lọc hoặc điều kiện lọc không hợp lệ.",
+  "list_filter.order_full": "Đã đạt giới hạn sắp xếp. Hãy giảm các giá trị hiện có.",
+  "list_filter.order_invalid": "Trường, hướng hoặc giá trị sắp xếp không hợp lệ.",
   "list_filter.time_invalid": "Định dạng thời gian lọc không hợp lệ.",
   "list_filter.time_range_invalid": "Thời gian kết thúc lọc phải muộn hơn thời gian bắt đầu."
 }

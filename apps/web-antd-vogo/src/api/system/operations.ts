@@ -1,3 +1,4 @@
+import type { ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -66,7 +67,10 @@ export function createExportTaskApi(
   });
 }
 
-export function getExportTaskListApi(params: Record<string, any>, options?: ListRequestOptions) {
+export function getExportTaskListApi(
+  params: ListOrder & Record<string, any>,
+  options?: ListRequestOptions,
+) {
   return requestClient.get<{
     items: SystemOperationsApi.ExportTaskItem[];
     total: number;

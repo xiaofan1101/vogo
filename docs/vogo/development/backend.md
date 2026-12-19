@@ -104,7 +104,7 @@ type PostEditReq struct {
 	Name   string `json:"name" v:"required|max-length:64#post.name_required|post.name_too_long"`
 	Code   string `json:"code" v:"required|max-length:64#post.code_required|post.code_too_long"`
 	Status int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
-	Sort   int    `json:"sort" d:"0"`
+	Sort   *int   `json:"sort"`
 	Remark string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
@@ -167,7 +167,10 @@ Input、Output 放 `internal/model`，按指针传入。
 
 - 用 `listfilter.ParseListCreatedRange` 解析创建时间范围，`listfilter.Prepare` 解析「更多筛选」。
 - 先 `Count()` 再 `Limit((Page-1)*PageSize, PageSize)` 取数。
-- 显式写 `Fields(...)`，排序稳定（如 `Order("sort ASC, id ASC")`）。
+- 显式写 `Fields(...)`。普通租户列表默认 `id DESC`，字符串主键的平台列表默认 `created_at DESC, id DESC`。已有发布、业务及索引顺序保留并补唯一键。人工顺序用 `sort ASC, id ASC`。不同租户的记录混排时补足租户键。
+- 可排序的接口成对接收 `sortBy`、`sortDirection`。在入口调用 `listfilter.WithSort` 校验当前资源的 `sortable`、方向和查看权限，服务层用 `listfilter.Order` 传入固定别名和默认顺序，选择列与唯一键同向。筛选字段和排序字段分别登记，不从请求拼 SQL。后台导出预检、创建、执行沿用原业务范围与独立的排序参数，执行时刷新权限并用 `listfilter.RecheckSort` 复核。
+- 仅人工顺序字段用 `*int` 接收，`pgmodel.ManualOrder` 的查询必须限定租户和分组。未传时新增取组内最大值加一，编辑保留原值，显式 0 有效。上限为 PostgreSQL integer 正数上限或更小的业务限制。不可再追加时返回可翻译的错误。
+- 树结构变更事务先取 `pgmodel.LockTreeChange`。同级调序用 `pgmodel.Reorder`，校验操作和字段权限，核对整组及原顺序，限制每组最多 1,000 项。禁止局部数据范围、保护项和身份源托管项绕过校验。参见[列表排序设计](../design/2026-12-18-list-sorting.md)。
 - 空结果返回 `[]T{}` 而不是 `nil`。
 - 用 `audituser.Fill` 补创建人、修改人姓名；在租户事务里用 `audituser.FillTx`。
 - 关键字搜索写 `fieldpolicy.KeywordSQL`，存编码的列用 `fieldpolicy.TranslatedKeywordSQL`（第 5 节）。
@@ -310,6 +313,8 @@ return err
 
 - 主键是 `(tenant_id, id)`，`id` 是 `bigint`；有标准列 `tenant_id`、`created_by`、`updated_by`、`deleted_by`、`created_at`、`updated_at`、`deleted_at`。缺任何一列，预览和执行生成都拒绝并列出缺的列：生成的代码按租户查询、写创建人修改人删除人，删除是软删除，回收站按删除人、删除时间列出和恢复。不需要 `delete_batch_id`，生成的删除不级联别的表。
 - 表按[数据库开发规范](database.md)的标准建表模板建在 shared schema，并写进 `manifest/sql/shared.sql`。生成器写不了建表语句、RLS 和索引，预览和执行生成前按初始化 SQL 和数据库目录核对，缺的项一次列出并拒绝（`devtool.table_setup_incomplete`）：初始化 SQL 里有建表语句、`ENABLE`/`FORCE ROW LEVEL SECURITY` 和租户隔离策略；数据库里启用并强制了行级安全，有 `FOR ALL`、按 `current_setting('app.tenant_id', true)` 比较 `tenant_id` 的策略（`WITH CHECK` 不写时 PostgreSQL 用 `USING` 检查写入）；`tenant_id` 不能为空，有以 `tenant_id` 开头的索引；没有数据库外键。这些条件也是生成的模块把表登记进租户表白名单的前提：白名单要与初始化 SQL 里启用 RLS 的表一致（`repocheck/tenant_table_contract_test.go`）。
+- 可视化建表默认不带 `sort`。显式选择人工顺序时生成顺序列和公共数字输入组件。生成器 `isSort` 只参与默认顺序，普通表无指定业务列时按 `id DESC`，指定业务列时以 `id ASC` 收尾。表头排序单独登记列表中展示的 `id`、`code` 并受字段权限约束。
+- 生成器登记菜单要取得菜单树变更锁。新页面或变更上级时追加到同级末尾，保留已有页面和按钮的同级顺序，不在生成选项里设置菜单序号。
 - 后台「可视化建表」建出的表直接满足上面的条件：受控建表函数 `public.vogo_create_visual_table` 按模板建表（`tenant_id` 默认 `'default'`；勾选的主键列和 `tenant_id` 组成主键 `(tenant_id, 主键列)`，生成的列表没有排序列时按 `id` 倒序分页，走主键只读本租户的行；没有主键列时另建 `idx_<表>_tenant` 索引；启用并强制 RLS、租户隔离策略），建好后从数据库目录读出建表语句（列、约束、注释、索引、RLS 和策略，写法同 shared.sql 现有的表），追加到 `shared.sql` 最后的 `COMMIT;` 之前。建表和写文件在同一个 DDL 事务里：写不进文件（`devtool.init_sql_write_failed`）就不建表，文件先写临时文件再改名替换，不留半截内容；`shared.sql` 里已有的同名表拒绝重复建（`devtool.table_in_init_sql`）。和代码生成一样只在开发环境可用。
 - 全新表的端到端（生成模块用一张新表，`repocheck` 的白名单与 RLS 一致检查随之通过）没有自动测试：需要 `gf gen dao` 生成的 dao 才能编译生成的代码。现有覆盖是三部分：白名单登记入口的单元测试（`tenancy`、`relations`）、生成代码的编译测试（`TestGeneratedGoCodeCompiles`，含登记调用）、生成前的表检查和可视化建表的连库测试（保证初始化 SQL 里有这张表的 `ENABLE ROW LEVEL SECURITY`）。
 - 表里引用别的表 ID 的列由生成器登记，不手写：删除前的引用检查、回收站恢复前的父记录检查和孤儿数据巡检都按登记做。规则在 `internal/service/devtool/gen_references.go`：
@@ -551,7 +556,8 @@ return err
 - 业务测试用 `bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {...})`：在默认租户建好操作人、用户、角色，结束后一定回滚，service 的 `WithTenantContext` 会并入它的事务。
 - 需要已提交数据时用 `bizfixture.NewCommittedTenant` 或 `pgtest.NewTenant`；这类测试失败时可能留下数据，遇到「领到别人的记录」这类怪失败先重建测试库。不经这两者、直接连库的测试开头先调用 `pgtest.RequireDB(t)`。并发场景用 `pgtest.ContendWithHeldLocks` 复现。
 - 连库测试只连 `VOGO_PG_INTEGRATION_DSN` 指定的测试库：没开 `VOGO_RUN_DB_TESTS` 时 `pgtest.Main` 把配置里的数据库换成连不上的地址。需要 Redis 的设置 `VOGO_REDIS_INTEGRATION_ADDR`。
-- 测试库按顺序用 `manifest/sql/public.sql`、`tenant_partitions.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建一次性库，不连开发库。没有租户行和分区的租户号写不进任何租户业务表：`pgtest.NewTenant` 已经建好分区；测试里直接插入 `public.tenant` 的租户插入后调 `pgtest.UseTenantPartitions`，临时起名的租户号用 `pgtest.UseTenant`（已提交）或 `pgtest.CreateTenantTx`（在测试事务里，跟着回滚）。`pgtest.Main` 在每个测试包跑完后删掉租户行已被删掉的分区。测试库的连接账号是超级用户，不受行级安全限制，但不写 schema 的表名仍按 `search_path` 落到当前租户的分区：一个事务里先后进入几个租户的数据范围时，之后的查询落在最后进入的那个租户上。CI 的重置测试库配置只用于专用测试库，不能套用到开发或生产数据。
+- 测试库按顺序用 `manifest/sql/public.sql`、`tenant_partitions.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建一次性库，不连开发库。没有租户行和分区的租户号写不进任何租户业务表：`pgtest.NewTenant` 已经建好分区；测试里直接插入 `public.tenant` 的租户插入后调 `pgtest.UseTenantPartitions`，临时起名的租户号用 `pgtest.UseTenant`（已提交）或 `pgtest.CreateTenantTx`（在测试事务里，跟着回滚）。`pgtest.Main` 在每个测试包跑完后删掉租户行已被删掉的分区。常规连库测试使用超级用户，不受行级安全限制，但不写 schema 的表名仍按 `search_path` 落到当前租户的分区：一个事务里先后进入几个租户的数据范围时，之后的查询落在最后进入的那个租户上。CI 的重置测试库配置只用于专用测试库，不能套用到开发或生产数据。
+- 进程恢复和身份同步容量测试用受行级安全限制的 `vogo_app` 连接。父进程通过 `VOGO_PG_PARTITION_CLEANUP_DSN` 单独连接同一个一次性库，使用分区所有者账号清理带租户标记的测试分区。两条连接的主机、端口和库名必须相同，连接选项都只允许单个 `sslmode`。业务操作和子进程仍用受限连接。容量测试从本轮租户号的公共前缀开始首批扫描，候选峰值只统计本轮身份源，避免已有租户影响溢出演练。
 - 每个数据库调用点（真正把 SQL 发给数据库的那次调用）都要被连库测试执行过：没执行过的 SQL 没有测试保护，也进不了 SQL 性能测试。CI 的连库测试收集覆盖率，随后由「数据库调用点检查」（`hack/tools/sqlperf` 的 `callsites -strict`）列出没执行过的调用点并失败。只有确实测不了的写进 `hack/tools/sqlperf/callsites-allow.yaml`（「路径 函数 方法」加理由）；补上测试或删掉代码后，名单里对应的条目也要删。要外部服务的路径用测试里的假服务或注入点测，不算测不了。本地查：`scripts/vogo/perf/sqlperf.sh record` 生成 `callsites.json`。
 
 ### 15.3 仓库规则检查

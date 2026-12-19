@@ -35,7 +35,7 @@ type CmsCategoryEditInput struct {
 	Name   string
 	Slug   string
 	Status int
-	Sort   int
+	Sort   *int
 	Remark string
 }
 
@@ -85,7 +85,7 @@ type CmsArticleEditInput struct {
 	Content        string
 	Cover          string
 	Status         int
-	Sort           int
+	Sort           *int
 	SeoTitle       string
 	SeoKeywords    string
 	SeoDescription string
@@ -237,7 +237,6 @@ type MemberLevelItem struct {
 	PointsMin int64   `json:"points_min"`
 	Discount  float64 `json:"discount"`
 	Status    int     `json:"status"`
-	Sort      int     `json:"sort"`
 	Remark    string  `json:"remark"`
 }
 
@@ -248,7 +247,6 @@ type MemberLevelEditInput struct {
 	PointsMin int64
 	Discount  float64
 	Status    int
-	Sort      int
 	Remark    string
 }
 

@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -88,7 +89,6 @@ export namespace ConfigCenterApi {
     isSecret: boolean;
     key: string;
     remark: string;
-    sort: number;
     status: number;
     value: string;
     valueType: string;
@@ -199,7 +199,7 @@ export namespace ConfigCenterApi {
 
 const base = '/admin/config-center';
 
-export function getConfigAppsApi(params: Record<string, any> = {}) {
+export function getConfigAppsApi(params: ListOrder & Record<string, any> = {}) {
   return requestClient.get<ConfigCenterApi.PageResult<ConfigCenterApi.App>>(`${base}/apps`, {
     params,
   });
@@ -280,7 +280,10 @@ export function deleteNamespaceLinkApi(id: string) {
   return requestClient.post(`${base}/namespace-links/delete`, { id });
 }
 
-export function getConfigItemsApi(namespaceId: string, params: { page: number; pageSize: number }) {
+export function getConfigItemsApi(
+  namespaceId: string,
+  params: ListOrder & { page: number; pageSize: number },
+) {
   return requestClient.get<ConfigCenterApi.PageResult<ConfigCenterApi.Item>>(`${base}/items`, {
     params: { ...params, namespaceId },
   });

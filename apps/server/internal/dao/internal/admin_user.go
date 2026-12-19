@@ -38,7 +38,6 @@ type AdminUserColumns struct {
 	ValidFrom               string // 账号生效时间
 	ValidUntil              string // 账号失效时间
 	Status                  string //
-	Sort                    string //
 	Remark                  string //
 	CreatedBy               string //
 	UpdatedBy               string //
@@ -87,7 +86,6 @@ var adminUserColumns = AdminUserColumns{
 	ValidFrom:               "valid_from",
 	ValidUntil:              "valid_until",
 	Status:                  "status",
-	Sort:                    "sort",
 	Remark:                  "remark",
 	CreatedBy:               "created_by",
 	UpdatedBy:               "updated_by",

@@ -24,7 +24,7 @@
     "tableDescription": "Mô tả bảng",
     "addCommonFields": "Bổ sung trường chung",
     "menuName": "Tên menu",
-    "menuOrder": "Thứ tự menu",
+    "defaultOrder": "Thứ tự mặc định",
     "menuConfiguration": "Cấu hình menu",
     "menuIcon": "Biểu tượng menu",
     "viewAndContinueConfiguringPreviousGenerationRecords": "Xem và tiếp tục cấu hình các bản ghi tạo mã trước đây",

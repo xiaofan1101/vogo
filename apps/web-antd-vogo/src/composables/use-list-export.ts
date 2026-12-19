@@ -20,6 +20,7 @@ export function canCreateListExport(
 }
 
 export interface ListExport {
+  order?: Record<string, string>;
   type: ExportType;
   total?: number;
   filters: Record<string, unknown>;
@@ -35,6 +36,7 @@ export function useListExport() {
     result: { total: number; totalCapped?: boolean },
     fixed: string[] = [],
   ) {
+    const order: Record<string, string> = {};
     const filters: Record<string, unknown> = {};
     const context: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(params)) {
@@ -45,6 +47,10 @@ export function useListExport() {
         value === ''
       )
         continue;
+      if (key === 'sortBy' || key === 'sortDirection') {
+        order[key] = String(value);
+        continue;
+      }
       if (key === 'filters' && value === '{}') continue;
       (fixed.includes(key) ? context : filters)[key] = value;
     }
@@ -52,6 +58,7 @@ export function useListExport() {
       type,
       context,
       filters,
+      ...(Object.keys(order).length > 0 ? { order } : {}),
       total: result.totalCapped ? undefined : result.total,
     };
   }

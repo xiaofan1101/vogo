@@ -2,10 +2,11 @@ package sms
 
 import (
 	"context"
-	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/sms"
 	commonController "vogo/internal/controller/admin/common"
+	"vogo/internal/library/listfilter"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	smsservice "vogo/internal/service/sms"
 )
@@ -15,6 +16,10 @@ var SMS = cSMS{}
 type cSMS struct{}
 
 func (c *cSMS) TemplateList(ctx context.Context, req *v1.TemplateListReq) (*v1.TemplateListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "smsTemplate", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := smsservice.SMS().TemplateList(ctx, &model.SmsTemplateListInput{Filters: req.Filters, Signature: req.Signature, ProviderTemplateId: req.ProviderTemplateId, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
 	if err != nil {
 		return nil, err
@@ -61,6 +66,10 @@ func (c *cSMS) Send(ctx context.Context, req *v1.SendReq) (*v1.SendRes, error) {
 }
 
 func (c *cSMS) LogList(ctx context.Context, req *v1.LogListReq) (*v1.LogListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "smsLog", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := smsservice.SMS().LogList(ctx, &model.SmsLogListInput{Filters: req.Filters, RequestId: req.RequestId, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		TemplateCode: req.TemplateCode, Status: req.Status, Phone: req.Phone})

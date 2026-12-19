@@ -323,6 +323,11 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 					return err
 				}
 			}
+			if action == "restore" && !preview && (resource.Table == "admin_menu" || resource.Table == "admin_dept" || resource.Table == "tenant_member_menu") {
+				if err := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), resource.Table); err != nil {
+					return err
+				}
+			}
 			fields := deletedDataMutationFields(resource)
 			rows, err := deletedDataQuery(ctx, tx, resource, scope).WhereIn("d.id", ids).
 				Fields(strings.Join(fields, ",")).Order("d.id ASC").LockUpdate().All()

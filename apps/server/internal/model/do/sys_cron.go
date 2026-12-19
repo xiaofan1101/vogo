@@ -21,7 +21,6 @@ type SysCron struct {
 	MisfirePolicy     any         // 错过触发策略: 0忽略，1合并补执行一次
 	Concurrent        any         //
 	Status            any         //
-	Sort              any         //
 	Remark            any         //
 	CreatedBy         any         //
 	UpdatedBy         any         //

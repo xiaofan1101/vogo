@@ -24,12 +24,12 @@ CREATE TABLE shared.admin_dept (
     name character varying(64) NOT NULL,
     leader_user_id bigint DEFAULT 0 NOT NULL,
     status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
+    sort integer DEFAULT 0 NOT NULL,
     remark text,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
@@ -56,12 +56,12 @@ CREATE TABLE shared.admin_menu (
     link character varying(512) DEFAULT ''::character varying NOT NULL,
     iframe_src character varying(512) DEFAULT ''::character varying NOT NULL,
     status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
+    sort integer DEFAULT 0 NOT NULL,
     remark text,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
@@ -82,12 +82,11 @@ CREATE TABLE shared.admin_notice (
     target_type character varying(16) DEFAULT 'all'::character varying NOT NULL,
     target_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
     published_at timestamp with time zone,
-    sort integer DEFAULT 0,
     remark text,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT admin_notice_pkey PRIMARY KEY (tenant_id, id),
@@ -104,7 +103,7 @@ CREATE TABLE shared.admin_notice_recipient (
     is_read boolean DEFAULT false NOT NULL,
     read_at timestamp with time zone,
     dismissed_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT admin_notice_recipient_pkey PRIMARY KEY (tenant_id, id),
@@ -120,12 +119,12 @@ CREATE TABLE shared.admin_post (
     name character varying(64) NOT NULL,
     code character varying(64) NOT NULL,
     status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
+    sort integer DEFAULT 0 NOT NULL,
     remark text,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT admin_post_pkey PRIMARY KEY (tenant_id, id)
@@ -143,12 +142,12 @@ CREATE TABLE shared.admin_role (
     valid_from timestamp with time zone,
     valid_until timestamp with time zone,
     status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
+    sort integer DEFAULT 0 NOT NULL,
     remark text,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     is_builtin boolean DEFAULT false NOT NULL,
@@ -171,7 +170,7 @@ CREATE TABLE shared.admin_role_menu (
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
     role_id bigint NOT NULL,
     menu_id bigint NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_by bigint,
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
@@ -184,7 +183,7 @@ CREATE TABLE shared.admin_role_dept (
     role_id bigint NOT NULL,
     dept_id bigint NOT NULL,
     created_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_by bigint,
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
@@ -209,12 +208,11 @@ CREATE TABLE shared.admin_user (
     valid_from timestamp with time zone,
     valid_until timestamp with time zone,
     status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
     remark text,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     must_change_password boolean DEFAULT false NOT NULL,
@@ -264,7 +262,7 @@ CREATE TABLE shared.admin_user_role (
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
     user_id bigint NOT NULL,
     role_id bigint NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_by bigint,
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
@@ -277,7 +275,7 @@ CREATE TABLE shared.admin_user_data_scope (
     user_id bigint NOT NULL,
     dept_id bigint NOT NULL,
     created_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_by bigint,
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
@@ -304,7 +302,7 @@ CREATE TABLE shared.cms_article (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT cms_article_pkey PRIMARY KEY (tenant_id, id),
@@ -325,7 +323,7 @@ CREATE TABLE shared.cms_category (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     path_status smallint DEFAULT 1 NOT NULL,
@@ -342,7 +340,7 @@ CREATE TABLE shared.gen_codes (
     gen_type integer DEFAULT 10 NOT NULL,
     gen_template integer DEFAULT 0,
     var_name character varying(255) NOT NULL,
-    options jsonb DEFAULT '{"tree":{"titleColumn":"","styleType":1},"headOps":[],"columnOps":[],"autoOps":[],"menu":{"pid":"0","icon":"","name":"","sort":0},"presetStep":{"formGridCols":2}}'::jsonb NOT NULL,
+    options jsonb DEFAULT '{"tree":{"titleColumn":"","styleType":1},"headOps":[],"columnOps":[],"autoOps":[],"menu":{"pid":"0","icon":"","name":""},"presetStep":{"formGridCols":2}}'::jsonb NOT NULL,
     db_name character varying(128) DEFAULT 'default'::character varying,
     table_name character varying(255) NOT NULL,
     table_comment character varying(255) DEFAULT ''::character varying,
@@ -356,7 +354,7 @@ CREATE TABLE shared.gen_codes (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT gen_codes_pkey PRIMARY KEY (tenant_id, id),
@@ -369,7 +367,7 @@ CREATE TABLE shared.gen_codes (
         AND jsonb_typeof(options->'columnOps') = 'array'
         AND jsonb_typeof(options->'autoOps') = 'array'
         AND jsonb_typeof(options->'menu') = 'object'
-        AND (options->'menu') ?& ARRAY['pid', 'icon', 'name', 'sort']
+        AND (options->'menu') ?& ARRAY['pid', 'icon', 'name']
         AND jsonb_typeof(options->'presetStep') = 'object'
         AND (options->'presetStep') ? 'formGridCols'
     ),
@@ -389,7 +387,7 @@ CREATE TABLE shared.sys_attachment (
     path character varying(512) DEFAULT ''::character varying,
     status smallint DEFAULT 1,
     created_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by bigint,
     deleted_by bigint,
     updated_at timestamp with time zone,
@@ -408,7 +406,7 @@ CREATE TABLE shared.sys_attachment_delete_queue (
     error text DEFAULT ''::text NOT NULL,
     text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     retry_count integer DEFAULT 0 NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     queued_at timestamp with time zone DEFAULT now() NOT NULL,
     processed_at timestamp with time zone,
     purge_requested boolean DEFAULT false NOT NULL,
@@ -441,7 +439,7 @@ CREATE TABLE shared.sys_attachment_chunk_upload (
     heartbeat_at timestamp with time zone,
     merge_token bigint DEFAULT 0 NOT NULL,
     oper_log_id bigint NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone,
     CONSTRAINT sys_attachment_chunk_upload_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_sys_attachment_chunk_upload_status CHECK (status IN ('uploading', 'merging', 'done', 'failed')),
@@ -458,7 +456,7 @@ CREATE TABLE shared.sys_attachment_chunk_part (
     chunk_index integer NOT NULL,
     size bigint NOT NULL,
     etag character varying(256) DEFAULT ''::character varying NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone,
     CONSTRAINT sys_attachment_chunk_part_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_sys_attachment_chunk_part_chunk CHECK (chunk_index >= 0 AND size > 0)
@@ -508,7 +506,7 @@ CREATE TABLE shared.sys_config (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT sys_config_pkey PRIMARY KEY (tenant_id, id)
@@ -536,7 +534,7 @@ CREATE TABLE shared.config_app (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT config_app_pkey PRIMARY KEY (tenant_id, id)
@@ -554,7 +552,7 @@ CREATE TABLE shared.config_environment (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT config_environment_pkey PRIMARY KEY (tenant_id, id)
@@ -572,7 +570,7 @@ CREATE TABLE shared.config_cluster (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT config_cluster_pkey PRIMARY KEY (tenant_id, id)
@@ -595,7 +593,7 @@ CREATE TABLE shared.config_namespace (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT config_namespace_pkey PRIMARY KEY (tenant_id, id)
@@ -611,7 +609,7 @@ CREATE TABLE shared.config_namespace_link (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT config_namespace_link_pkey PRIMARY KEY (tenant_id, id)
@@ -626,12 +624,11 @@ CREATE TABLE shared.config_item (
     value_type character varying(16) DEFAULT 'string'::character varying NOT NULL,
     is_secret boolean DEFAULT false NOT NULL,
     status smallint DEFAULT 1 NOT NULL,
-    sort integer DEFAULT 0 NOT NULL,
     remark text DEFAULT ''::text NOT NULL,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT config_item_pkey PRIMARY KEY (tenant_id, id)
@@ -658,7 +655,7 @@ CREATE TABLE shared.config_release (
     requested_at timestamp with time zone DEFAULT now(),
     reviewed_at timestamp with time zone,
     published_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     CONSTRAINT config_release_pkey PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
@@ -676,7 +673,7 @@ CREATE TABLE shared.config_instance (
     labels jsonb DEFAULT '{}'::jsonb NOT NULL,
     release_key character varying(64) DEFAULT ''::character varying NOT NULL,
     last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     CONSTRAINT config_instance_pkey PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
@@ -691,12 +688,11 @@ CREATE TABLE shared.sys_cron (
     misfire_policy smallint DEFAULT 1 NOT NULL,
     concurrent boolean DEFAULT false,
     status smallint DEFAULT 1 NOT NULL,
-    sort integer DEFAULT 0,
     remark text,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     definition_version bigint DEFAULT 1 NOT NULL,
@@ -751,12 +747,12 @@ CREATE TABLE shared.sys_dict_data (
     list_class character varying(128) DEFAULT ''::character varying,
     is_default boolean DEFAULT false,
     status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
+    sort integer DEFAULT 0 NOT NULL,
     remark text,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     delete_parent_id bigint,
@@ -771,13 +767,12 @@ CREATE TABLE shared.sys_dict_type (
     name character varying(64) NOT NULL,
     type character varying(64) NOT NULL,
     status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
     remark text,
     is_builtin boolean DEFAULT false NOT NULL,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT sys_dict_type_pkey PRIMARY KEY (tenant_id, id)
@@ -842,7 +837,7 @@ CREATE TABLE shared.sys_log (
     duration integer DEFAULT 0,
     user_id bigint DEFAULT 0,
     username character varying(64) DEFAULT ''::character varying,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT sys_log_pkey PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
 -- shared.sys_login_log
@@ -857,7 +852,7 @@ CREATE TABLE shared.sys_login_log (
     os character varying(128) DEFAULT ''::character varying,
     status smallint DEFAULT 1,
     msg character varying(255) DEFAULT ''::character varying,
-    login_time timestamp with time zone DEFAULT now(),
+    login_time timestamp with time zone DEFAULT now() NOT NULL,
     device_hash character varying(64) DEFAULT ''::character varying NOT NULL,
     CONSTRAINT sys_login_log_pkey PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
@@ -901,7 +896,6 @@ CREATE TABLE shared.monitor_alert_rule (
 	last_evaluated_at timestamp with time zone,
 	last_notified_at timestamp with time zone,
     status smallint DEFAULT 1 NOT NULL,
-    sort integer DEFAULT 0 NOT NULL,
     remark text DEFAULT ''::text NOT NULL,
     created_by bigint,
     updated_by bigint,
@@ -989,7 +983,7 @@ CREATE TABLE shared.tenant_member (
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     avatar_attachment_id bigint,
@@ -1036,12 +1030,11 @@ CREATE TABLE shared.tenant_member_level (
     points_min bigint DEFAULT 0 NOT NULL,
     discount numeric(5,2) DEFAULT 1.00 NOT NULL,
     status smallint DEFAULT 1 NOT NULL,
-    sort integer DEFAULT 0 NOT NULL,
     remark text DEFAULT ''::text NOT NULL,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT tenant_member_level_pkey PRIMARY KEY (tenant_id, id),
@@ -1058,7 +1051,7 @@ CREATE TABLE shared.tenant_member_login_log (
     user_agent text DEFAULT ''::text NOT NULL,
     success boolean DEFAULT false NOT NULL,
     message character varying(255) DEFAULT ''::character varying NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     location character varying(128) DEFAULT ''::character varying NOT NULL,
     device_hash character varying(64) DEFAULT ''::character varying NOT NULL,
     CONSTRAINT tenant_member_login_log_pkey PRIMARY KEY (tenant_id, id)
@@ -1074,7 +1067,7 @@ CREATE TABLE shared.tenant_member_points_log (
     reason character varying(255) DEFAULT ''::character varying NOT NULL,
     created_by bigint,
     request_id character varying(64),
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT tenant_member_points_log_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_tenant_member_points_log_balance CHECK (balance >= 0),
     CONSTRAINT chk_member_points_request CHECK ((change_type <> 'adjust' OR request_id IS NOT NULL) AND (request_id IS NULL OR request_id ~ '^[A-Za-z0-9_-]{16,64}$'))
@@ -1172,7 +1165,6 @@ CREATE TABLE shared.tenant_member_notice (
     target_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
     status smallint DEFAULT 0 NOT NULL,
     published_at timestamp with time zone,
-    sort integer DEFAULT 0 NOT NULL,
     remark text DEFAULT ''::text NOT NULL,
     created_by bigint,
     updated_by bigint,
@@ -1718,7 +1710,7 @@ CREATE TABLE shared.job_alert_event (
     CONSTRAINT chk_job_alert_event_json CHECK (jsonb_typeof(payload) = 'object')
 ) PARTITION BY LIST (tenant_id);
 -- shared.agent_runtime_environment indexes
-CREATE UNIQUE INDEX uk_agent_runtime_environment_code ON shared.agent_runtime_environment USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_agent_runtime_environment_code ON shared.agent_runtime_environment USING btree (tenant_id, code) INCLUDE (id) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_agent_runtime_environment_default ON shared.agent_runtime_environment USING btree (tenant_id) WHERE (is_default = true AND deleted_at IS NULL);
 CREATE INDEX idx_agent_runtime_environment_status ON shared.agent_runtime_environment USING btree (tenant_id, status) WHERE (deleted_at IS NULL);
 -- shared.agent_configuration indexes
@@ -1734,7 +1726,9 @@ CREATE UNIQUE INDEX uk_agent_node_token_id ON shared.agent_node USING btree (ten
 CREATE INDEX idx_agent_node_environment_status ON shared.agent_node USING btree (tenant_id, runtime_environment_id, agent_type, status) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_agent_node_machine ON shared.agent_node USING btree (tenant_id, runtime_environment_id, machine_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_agent_node_last_seen ON shared.agent_node USING btree (tenant_id, last_seen_at) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_agent_node_created ON shared.agent_node USING btree (tenant_id, created_at DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_agent_node_created ON shared.agent_node USING btree (tenant_id, created_at DESC, id DESC) INCLUDE (status) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_agent_node_agent_id ON shared.agent_node USING btree (tenant_id, agent_id, id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_agent_node_hostname ON shared.agent_node USING btree (tenant_id, hostname, id) WHERE (deleted_at IS NULL);
 -- 诊断采样列表排除已删除节点（Service.DiagnosticList 的反连接），只收已删除的节点，很小。
 CREATE INDEX idx_agent_node_deleted ON shared.agent_node USING btree (tenant_id, id) WHERE (deleted_at IS NOT NULL);
 -- shared.agent_certificate_authority indexes
@@ -1800,7 +1794,7 @@ CREATE UNIQUE INDEX uk_monitor_request_bucket ON shared.monitor_request_bucket U
 CREATE INDEX idx_monitor_request_bucket_range ON shared.monitor_request_bucket USING btree (tenant_id, bucket_at DESC);
 CREATE INDEX idx_monitor_request_bucket_route ON shared.monitor_request_bucket USING btree (tenant_id, route, bucket_at DESC);
 -- shared.monitor_alert_rule indexes
-CREATE INDEX idx_monitor_alert_rule_status ON shared.monitor_alert_rule USING btree (tenant_id, status, sort) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_monitor_alert_rule_status ON shared.monitor_alert_rule USING btree (tenant_id, status, id) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_monitor_alert_rule_name ON shared.monitor_alert_rule USING btree (tenant_id, name) WHERE (deleted_at IS NULL);
 -- shared.monitor_alert_incident indexes
 CREATE UNIQUE INDEX uk_monitor_alert_incident_open ON shared.monitor_alert_incident USING btree (tenant_id, rule_id, dedupe_key) WHERE (status <> 'resolved');
@@ -1840,12 +1834,12 @@ CREATE INDEX idx_admin_role_dept_role_id ON shared.admin_role_dept USING btree (
 CREATE UNIQUE INDEX uk_admin_role_dept ON shared.admin_role_dept USING btree (tenant_id, role_id, dept_id) WHERE (deleted_at IS NULL);
 -- shared.admin_user indexes
 CREATE INDEX idx_admin_user_dept_id ON shared.admin_user USING btree (tenant_id, dept_id);
-CREATE INDEX idx_admin_user_valid_from ON shared.admin_user USING btree (tenant_id, valid_from);
-CREATE INDEX idx_admin_user_valid_until ON shared.admin_user USING btree (tenant_id, valid_until);
-CREATE UNIQUE INDEX uk_admin_user_username ON shared.admin_user USING btree (tenant_id, username) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_admin_user_sort ON shared.admin_user USING btree (tenant_id, sort, id) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_admin_user_restore_renamed ON shared.admin_user USING btree (tenant_id, sort, id) WHERE (restore_renamed_from IS NOT NULL AND deleted_at IS NULL);
-CREATE INDEX idx_admin_user_username_trgm ON shared.admin_user USING gin (username gin_trgm_ops);
+CREATE INDEX idx_admin_user_created ON shared.admin_user USING btree (tenant_id, created_at) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_admin_user_valid_from ON shared.admin_user USING btree (tenant_id, valid_from, id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_admin_user_valid_until ON shared.admin_user USING btree (tenant_id, valid_until, id) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_admin_user_username ON shared.admin_user USING btree (tenant_id, username) INCLUDE (id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_admin_user_restore_renamed ON shared.admin_user USING btree (tenant_id, id) WHERE (restore_renamed_from IS NOT NULL AND deleted_at IS NULL);
+CREATE INDEX idx_admin_user_username_trgm ON shared.admin_user USING gin (username gin_trgm_ops, phone gin_trgm_ops);
 CREATE INDEX idx_admin_user_real_name_trgm ON shared.admin_user USING gin (real_name gin_trgm_ops);
 -- shared.admin_user_role indexes
 CREATE INDEX idx_admin_user_role_role_id ON shared.admin_user_role USING btree (tenant_id, role_id);
@@ -1975,6 +1969,8 @@ CREATE INDEX idx_tenant_member_level ON shared.tenant_member USING btree (tenant
 CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE ((phone)::text <> ''::text);
 CREATE UNIQUE INDEX uk_tenant_member_user_id ON shared.tenant_member USING btree (tenant_id, user_id);
 CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btree (tenant_id, lower((username)::text));
+-- 会员列表和 CSV 按用户名、ID 翻页时跳过已删除账号。全表唯一索引仍负责阻止重名。
+CREATE INDEX idx_tenant_member_username_active ON shared.tenant_member USING btree (tenant_id, lower(username), id) WHERE deleted_at IS NULL;
 -- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：会员关键字搜索按编号、账号、昵称、姓名、手机号、邮箱一起查（OR），每一列都要有，否则只能全扫；普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
 CREATE INDEX idx_tenant_member_user_id_trgm ON shared.tenant_member USING gin (user_id gin_trgm_ops);
 CREATE INDEX idx_tenant_member_username_trgm ON shared.tenant_member USING gin (username gin_trgm_ops);
@@ -1982,6 +1978,8 @@ CREATE INDEX idx_tenant_member_nickname_trgm ON shared.tenant_member USING gin (
 CREATE INDEX idx_tenant_member_real_name_trgm ON shared.tenant_member USING gin (real_name gin_trgm_ops);
 CREATE INDEX idx_tenant_member_phone_trgm ON shared.tenant_member USING gin (phone gin_trgm_ops);
 CREATE INDEX idx_tenant_member_email_trgm ON shared.tenant_member USING gin (email gin_trgm_ops);
+-- 六个字段都可见时用同一个倒排索引。字段之间以 chr(31) 分隔。按创建时间倒序的深页可以同时按 UTC 周缩小候选范围。
+CREATE INDEX idx_tenant_member_keyword_week ON shared.tenant_member USING gin ((user_id || chr(31) || username || chr(31) || nickname || chr(31) || real_name || chr(31) || phone || chr(31) || email) gin_trgm_ops, (date_trunc('week', created_at AT TIME ZONE 'UTC'))) WHERE deleted_at IS NULL;
 -- 数据范围按会员创建人过滤（会员列表和积分、资金、签到、登录日志的范围子查询），后两列让「仅本人」直接按时间倒序取页。
 CREATE INDEX idx_tenant_member_created_by ON shared.tenant_member USING btree (tenant_id, created_by, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_tenant_member_created_at ON shared.tenant_member USING btree (tenant_id, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
@@ -2017,7 +2015,7 @@ CREATE UNIQUE INDEX uk_member_points_request ON shared.tenant_member_points_log 
 CREATE INDEX idx_tenant_member_points_log_created ON shared.tenant_member_points_log USING btree (tenant_id, created_at, id);
 -- shared.tenant_member_group indexes
 CREATE UNIQUE INDEX uk_tenant_member_group_code ON shared.tenant_member_group USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_tenant_member_group_status ON shared.tenant_member_group USING btree (tenant_id, status, sort) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_tenant_member_group_status ON shared.tenant_member_group USING btree (tenant_id, status, id) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_menu indexes
 CREATE INDEX idx_tenant_member_menu_tree ON shared.tenant_member_menu USING btree (tenant_id, pid, sort) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_group_menu indexes
@@ -2033,8 +2031,10 @@ CREATE UNIQUE INDEX uk_tenant_member_checkin_day ON shared.tenant_member_checkin
 CREATE INDEX idx_tenant_member_checkin_date ON shared.tenant_member_checkin USING btree (tenant_id, checkin_date DESC, id DESC) INCLUDE (member_id);
 -- shared.tenant_member_notice indexes
 CREATE INDEX idx_tenant_member_notice_status ON shared.tenant_member_notice USING btree (tenant_id, status, published_at DESC) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_tenant_member_notice_sort ON shared.tenant_member_notice USING btree (tenant_id, sort, created_at DESC) WHERE (deleted_at IS NULL);
+-- 标题或参数命中均可先从同一索引取候选，再对参数值逐项复核。
+CREATE INDEX idx_tenant_member_notice_search_trgm ON shared.tenant_member_notice USING gin (title gin_trgm_ops, (text_params::text) gin_trgm_ops) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_notice_recipient indexes
+CREATE INDEX idx_member_notice_recipient_page ON shared.tenant_member_notice_recipient (tenant_id, notice_id, created_at DESC, id DESC) WHERE deleted_at IS NULL;
 CREATE UNIQUE INDEX uk_tenant_member_notice_recipient ON shared.tenant_member_notice_recipient USING btree (tenant_id, notice_id, member_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_tenant_member_notice_recipient_inbox ON shared.tenant_member_notice_recipient USING btree (tenant_id, member_id, is_read, created_at DESC) WHERE (deleted_at IS NULL);
 -- shared.sms_template indexes
@@ -2558,10 +2558,10 @@ VALUES
   (3, 'default', 1, 2, '0/1/', 'dept.seed.marketing', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.sys_dict_type
 -- 平台内置字典对所有租户可见，租户建立同编码字典即可覆盖；内置字典的名称、备注和标签存翻译编码（dict.seed.*），接口按请求语言返回。
-INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, sort, remark, is_builtin, created_at, updated_at)
+INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, remark, is_builtin, created_at, updated_at)
 VALUES
-  (1, 'default', 'dict.seed.types.sys_user_gender', 'sys_user_gender', 1, 1, 'dict.seed.builtin_remark', TRUE, NOW(), NOW()),
-  (2, 'default', 'dict.seed.types.sys_common_status', 'sys_common_status', 1, 2, 'dict.seed.builtin_remark', TRUE, NOW(), NOW());
+  (1, 'default', 'dict.seed.types.sys_user_gender', 'sys_user_gender', 1, 'dict.seed.builtin_remark', TRUE, NOW(), NOW()),
+  (2, 'default', 'dict.seed.types.sys_common_status', 'sys_common_status', 1, 'dict.seed.builtin_remark', TRUE, NOW(), NOW());
 -- seed: shared.sys_dict_data
 INSERT INTO shared.sys_dict_data (id, tenant_id, dict_type, label, value, list_class, is_default, status, sort, created_at, updated_at)
 VALUES
@@ -3173,33 +3173,33 @@ SELECT id + 1000000, tenant_id, 2, menu_id, created_at
 FROM shared.admin_role_menu
 WHERE tenant_id = 'default' AND role_id = 1;
 -- seed: shared.admin_user
-INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, notification_preferences, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
+INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, notification_preferences, gender, dept_id, post_ids, status, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
 VALUES
-  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '{"systemMessage": true, "announcement": true}', 0, 1, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, TRUE);
+  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '{"systemMessage": true, "announcement": true}', 0, 1, '', 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, TRUE);
 -- seed: shared.admin_user_role
 INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES
   (1, 'default', 1, 1, NOW());
 
 -- seed: shared.sys_cron
-INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
+INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (801, 'default', 'cron.seed.tenant_expire_check', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (802, 'default', 'cron.seed.tenant_expire_notify', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (803, 'default', 'cron.seed.attachment_delete_queue', 'system', 'attachment_delete_queue', '0 */10 * * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (804, 'default', 'cron.seed.monitor_collect', 'monitor', 'monitor_collect', '0 * * * * *', 1, FALSE, 1, 1, 'cron.seed.monitor_collect_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (805, 'default', 'cron.seed.monitor_alert_evaluate', 'monitor', 'monitor_alert_evaluate', '5 * * * * *', 1, FALSE, 1, 2, 'cron.seed.monitor_alert_evaluate_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (806, 'default', 'cron.seed.export_task_process', 'system', 'export_task_process', '*/5 * * * * *', 1, FALSE, 1, 3, 'cron.seed.export_task_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (807, 'default', 'cron.seed.ops_retention_cleanup', 'system', 'ops_retention_cleanup', '0 15 * * * *', 1, FALSE, 1, 4, 'cron.seed.ops_retention_cleanup_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (808, 'default', 'cron.seed.cleanExpiredLogs', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 1, FALSE, 1, 5, 'cron.seed.cleanExpiredLogs_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (809, 'default', 'cron.seed.sms_send_recovery', 'system', 'sms_send_recovery', '0 */5 * * * *', 1, FALSE, 1, 6, 'cron.seed.sms_send_recovery_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (810, 'default', 'cron.seed.tenant_archive_purge', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 1, FALSE, 1, 7, 'cron.seed.tenant_archive_purge_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (811, 'default', 'cron.seed.orphan_integrity_scan', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 1, FALSE, 1, 8, 'cron.seed.orphan_integrity_scan_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (812, 'default', 'cron.seed.storage_migration_process', 'system', 'storage_migration_process', '*/10 * * * * *', 1, FALSE, 1, 9, 'cron.seed.storage_migration_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (801, 'default', 'cron.seed.tenant_expire_check', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 1, FALSE, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (802, 'default', 'cron.seed.tenant_expire_notify', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 1, FALSE, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (803, 'default', 'cron.seed.attachment_delete_queue', 'system', 'attachment_delete_queue', '0 */10 * * * *', 1, FALSE, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (804, 'default', 'cron.seed.monitor_collect', 'monitor', 'monitor_collect', '0 * * * * *', 1, FALSE, 1, 'cron.seed.monitor_collect_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (805, 'default', 'cron.seed.monitor_alert_evaluate', 'monitor', 'monitor_alert_evaluate', '5 * * * * *', 1, FALSE, 1, 'cron.seed.monitor_alert_evaluate_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (806, 'default', 'cron.seed.export_task_process', 'system', 'export_task_process', '*/5 * * * * *', 1, FALSE, 1, 'cron.seed.export_task_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (807, 'default', 'cron.seed.ops_retention_cleanup', 'system', 'ops_retention_cleanup', '0 15 * * * *', 1, FALSE, 1, 'cron.seed.ops_retention_cleanup_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (808, 'default', 'cron.seed.cleanExpiredLogs', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 1, FALSE, 1, 'cron.seed.cleanExpiredLogs_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (809, 'default', 'cron.seed.sms_send_recovery', 'system', 'sms_send_recovery', '0 */5 * * * *', 1, FALSE, 1, 'cron.seed.sms_send_recovery_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (810, 'default', 'cron.seed.tenant_archive_purge', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 1, FALSE, 1, 'cron.seed.tenant_archive_purge_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (811, 'default', 'cron.seed.orphan_integrity_scan', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 1, FALSE, 1, 'cron.seed.orphan_integrity_scan_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (812, 'default', 'cron.seed.storage_migration_process', 'system', 'storage_migration_process', '*/10 * * * * *', 1, FALSE, 1, 'cron.seed.storage_migration_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.tenant_member_level
-INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
+INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (610001, 'default', '普通会员', 'normal', 0, '1.00', 1, 1, '', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (610001, 'default', '普通会员', 'normal', 0, '1.00', 1, '', NULL, NULL, NULL, NOW(), NOW(), NULL);
 
 -- 新增按钮权限，不自动给普通角色/租户管理员赋权。
 WITH resources(prefix, seed_code, base_id) AS (

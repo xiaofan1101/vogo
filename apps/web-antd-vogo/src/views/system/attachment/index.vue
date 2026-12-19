@@ -209,8 +209,8 @@ async function loadUsage() {
 }
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     void loadUsage();
     const listParams = {
@@ -219,11 +219,12 @@ async function loadData() {
       name: applied.value.name || undefined,
       uploader: applied.value.uploader || undefined,
       ...uploadedRangeParams(applied.value.uploadedRange),
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const data = await getAttachmentListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('attachment', listParams, data);
 
     dataSource.value = data.items;
@@ -232,7 +233,7 @@ async function loadData() {
       getAttachmentListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -243,8 +244,8 @@ function handleTableChange(pag: any) {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -255,6 +256,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   searchForm.name = '';
   searchForm.ext = '';
   searchForm.driver = '';
@@ -371,6 +373,8 @@ onBeforeUnmount(() => {
 });
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
@@ -488,6 +492,8 @@ const access = useFieldAccess('system:attachment');
       </a-button>
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="attachment"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

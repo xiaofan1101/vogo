@@ -134,7 +134,6 @@ type MonitorAlertRuleSaveInput struct {
 	Receivers       []string
 	SilencedUntil   string
 	Status          int
-	Sort            int
 	Remark          string
 }
 
@@ -152,7 +151,6 @@ type MonitorAlertRuleItem struct {
 	Receivers       []string
 	SilencedUntil   string
 	Status          int
-	Sort            int
 	Remark          string
 }
 

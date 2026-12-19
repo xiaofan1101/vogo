@@ -15,7 +15,6 @@ export const USER_IMPORT_HEADERS = [
   'valid_from',
   'valid_until',
   'status',
-  'sort',
   'remark',
 ];
 
@@ -37,7 +36,6 @@ function exampleRow() {
     '',
     '',
     '1',
-    '0',
     $t('system.texts.importExampleRemark'),
   ];
 }

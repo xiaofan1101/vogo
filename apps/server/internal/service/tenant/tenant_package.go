@@ -14,6 +14,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/pgmodel"
 	recyclecatalog "vogo/internal/library/recyclecatalog"
@@ -93,7 +94,7 @@ func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListI
 			        COALESCE(tp.monthly_price_cents, 0) AS monthly_price_cents, tp.allow_custom_brand,
 		        tp.status, tp.sort, tp.remark, tp.created_by, tp.updated_by, tp.created_at, tp.updated_at,
 		        COALESCE(tc.cnt, 0) AS tenant_count`).
-		Order("tp.sort ASC, tp.created_at DESC").
+		Order(listfilter.Order(ctx, "tenantPackage", "tp.", "tp.sort ASC, tp.id ASC")).
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
 		return nil, err
@@ -143,6 +144,10 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 		return err
 	}
 
+	position, orderErr := pgmodel.ManualOrder(pgmodel.Public(ctx, dao.TenantPackage), req.Sort, req.Id == "", 0)
+	if orderErr != nil {
+		return orderErr
+	}
 	if req.Id != "" {
 		_, err := pgmodel.Public(ctx, dao.TenantPackage).
 			Where(do.TenantPackage{Id: req.Id}).
@@ -155,7 +160,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 				AllowCustomBrand:  req.AllowCustomBrand,
 				MenuIds:           gjson.New(req.MenuIds),
 				Status:            req.Status,
-				Sort:              req.Sort,
+				Sort:              position,
 				Remark:            req.Remark,
 				UpdatedBy:         userId,
 				Version:           gdb.Raw("COALESCE(version, 1) + 1"),
@@ -183,7 +188,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 		AllowCustomBrand:  req.AllowCustomBrand,
 		MenuIds:           gjson.New(req.MenuIds),
 		Status:            req.Status,
-		Sort:              req.Sort,
+		Sort:              position,
 		Remark:            req.Remark,
 		CreatedBy:         userId,
 	}).Insert()

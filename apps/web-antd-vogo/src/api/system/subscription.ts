@@ -1,3 +1,5 @@
+import type { ListOrder } from '#/api/core/list';
+
 import { requestClient } from '#/api/request';
 
 /** 我的套餐：普通租户查看本租户的套餐、到期、配额和订单，申请续费。租户由登录凭证决定。 */
@@ -76,7 +78,7 @@ export namespace SubscriptionApi {
     subject: string;
   }
 
-  export interface OrderListParams {
+  export interface OrderListParams extends ListOrder {
     page: number;
     pageSize: number;
     /** 0 全部 */

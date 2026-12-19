@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +23,7 @@ import (
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
@@ -58,6 +60,8 @@ const exportAuditPermission = "system:export:audit"
 // exportTaskEnvelope 保存在任务的 query 里。FieldRefs 与 DataScope 在文件生成后写入，
 // 分别记下文件包含的字段和生成时操作人的数据范围，下载时据此复核。
 type exportTaskEnvelope struct {
+	SortBy              string                          `json:"sortBy,omitempty"`
+	SortDirection       string                          `json:"sortDirection,omitempty"`
 	FieldRefs           []string                        `json:"fieldRefs,omitempty"`
 	DataScope           *systemaccess.DataScopeCoverage `json:"dataScope,omitempty"`
 	ActorUserId         int64                           `json:"actorUserId"`
@@ -161,11 +165,15 @@ func (s *sExportTask) prepare(ctx context.Context, input *model.ExportTaskCreate
 	if !allowed {
 		return exportTaskEnvelope{}, inputerror.New(consts.CodeNoPermission, "export.type_forbidden")
 	}
-	filters, err := normalizeExportTaskQuery(input.ExportType, input.Query)
+	query := maps.Clone(input.Query)
+	by, direction := gconv.String(query["sortBy"]), gconv.String(query["sortDirection"])
+	delete(query, "sortBy")
+	delete(query, "sortDirection")
+	filters, err := normalizeExportTaskQuery(input.ExportType, query)
 	if err != nil {
 		return exportTaskEnvelope{}, err
 	}
-	return exportTaskEnvelope{ActorUserId: input.ActorUserId, ActorSessionVersion: input.ActorSessionVersion, Filters: filters}, nil
+	return exportTaskEnvelope{ActorUserId: input.ActorUserId, ActorSessionVersion: input.ActorSessionVersion, Filters: filters, SortBy: by, SortDirection: direction}, nil
 }
 
 func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateInput) (int64, error) {
@@ -292,7 +300,7 @@ func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput
 		}
 		output.Total, output.TotalCapped = total, totalCapped
 		var rows []exportTaskRow
-		if err = query.Fields(exportTaskFields).Order("t.created_at DESC,t.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+		if err = query.Fields(exportTaskFields).Order(listfilter.Order(ctx, "exportTask", "t.", "t.created_at DESC, t.id DESC")).Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -579,6 +587,9 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		return err
 	}
 	envelope.FieldRefs = artifact.Download.FieldRefs
+	if envelope.SortBy != "" {
+		envelope.FieldRefs = append(envelope.FieldRefs, fieldpolicy.ExportResources[task.ExportType]+"."+envelope.SortBy)
+	}
 	envelope.DataScope = &dataScope
 	retentionDays := systemconfig.Config().RuntimeIntForTenant(workerCtx, task.TenantId, "export.retentionDays", 7)
 	if retentionDays < 1 {
@@ -675,9 +686,53 @@ type exportTaskArtifact struct {
 	FileName string
 }
 
+// 预检、创建、重试和任务执行均按当前操作者的字段权限重新解析排序。
+func (e exportTaskEnvelope) sortedContext(ctx context.Context, kind string) (context.Context, error) {
+	if e.SortBy == "" && e.SortDirection == "" {
+		return ctx, nil
+	}
+	resource := map[string]string{
+		"balance_log":      "memberBalanceLog",
+		"checkin":          "memberCheckin",
+		"contract":         "tenantContract",
+		"cron_log":         "cronLog",
+		"dict_data":        "dictData",
+		"dict_type":        "dictType",
+		"invoice":          "tenantInvoice",
+		"login_log":        "loginLog",
+		"member_group":     "memberGroup",
+		"member_level":     "memberLevel",
+		"member_login_log": "memberLoginLog",
+		"member_notice":    "memberNotice",
+		"oper_log":         "operLog",
+		"order":            "tenantOrder",
+		"payment":          "tenantPayment",
+		"points_log":       "memberPointsLog",
+		"refund":           "tenantRefund",
+		"sms_log":          "smsLog",
+		"tenant_package":   "tenantPackage",
+	}[kind]
+	if resource == "" {
+		resource = kind
+	}
+	owner := fieldpolicy.ExportResources[kind]
+	if owner == "" {
+		return ctx, fieldpolicy.Denied()
+	}
+	ctx, err := systemaccess.PrepareExportReadContext(ctx, owner, e.Filters)
+	if err != nil {
+		return ctx, err
+	}
+	return listfilter.WithSort(ctx, resource, e.SortBy, e.SortDirection)
+}
+
 func buildExportTaskFile(ctx context.Context, exportType string, envelope exportTaskEnvelope) (*exportTaskArtifact, error) {
 	// 导出只要知道有没有超过 maxExportTaskRows：列表的总数最多数到上限加一条就停，不把整个租户的行数一遍。
 	ctx = pgmodel.WithListTotalLimit(ctx, maxExportTaskRows)
+	ctx, err := envelope.sortedContext(ctx, exportType)
+	if err != nil {
+		return nil, err
+	}
 	if source, ok := listSources[exportType]; ok {
 		return source.build(ctx, exportType, envelope)
 	}
@@ -691,6 +746,7 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 		if first.Total > maxExportTaskRows {
 			return nil, exportTaskInputError("export.too_many_rows")
 		}
+		input.ExpectedTotal = &first.Total
 		download, size, err := systemuser.User().ExportCSV(ctx, input)
 		return preparedExportTaskArtifact(download, size, err, first.Total, "users.csv")
 	case "member":
@@ -702,6 +758,7 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 		if first.Total > maxExportTaskRows {
 			return nil, exportTaskInputError("export.too_many_rows")
 		}
+		input.ExpectedTotal = &first.Total
 		download, size, err := memberservice.Member().ExportCSV(ctx, input)
 		return preparedExportTaskArtifact(download, size, err, first.Total, "members.csv")
 	case "oper_log", "login_log":
@@ -760,6 +817,9 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 				if err != nil {
 					return err
 				}
+				if page > 1 && total != result.Total || len(result.Items) != min(exportTaskPageSize, result.Total-written) {
+					return exportTaskInputError("export.data_scope_changed")
+				}
 				total = result.Total
 				if total > maxExportTaskRows {
 					return exportTaskInputError("export.too_many_rows")
@@ -788,6 +848,9 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 			result, err := exportLoginLogPage(ctx, envelope, snapshotEnd, loginLogInput(filters, page, exportTaskPageSize))
 			if err != nil {
 				return err
+			}
+			if page > 1 && total != result.Total || len(result.Items) != min(exportTaskPageSize, result.Total-written) {
+				return exportTaskInputError("export.data_scope_changed")
 			}
 			total = result.Total
 			if total > maxExportTaskRows {

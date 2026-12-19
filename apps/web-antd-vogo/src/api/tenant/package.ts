@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 
 import { requestClient } from '#/api/request';
 
@@ -33,7 +34,7 @@ export namespace TenantPackageApi {
     remark: string;
     createdAt: string;
   }
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     page?: number;
     pageSize?: number;
     name?: string;

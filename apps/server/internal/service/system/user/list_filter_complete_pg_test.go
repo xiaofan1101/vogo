@@ -21,10 +21,10 @@ import (
 func TestUserListCompleteFiltersPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).
-			Data(do.AdminUser{Gender: 0, PostIds: "12,112", Sort: 0, Remark: "review 100%_done", UpdatedBy: f.Actor, UpdatedAt: gtime.New("2026-09-07T02:15:32.999999Z"), ValidFrom: gtime.New("2020-01-01T00:00:00Z"), ValidUntil: gtime.New("2021-01-01T00:00:00Z")}).Update(); err != nil {
+			Data(do.AdminUser{Gender: 0, PostIds: "12,112", Remark: "review 100%_done", UpdatedBy: f.Actor, UpdatedAt: gtime.New("2026-09-07T02:15:32.999999Z"), ValidFrom: gtime.New("2020-01-01T00:00:00Z"), ValidUntil: gtime.New("2021-01-01T00:00:00Z")}).Update(); err != nil {
 			return err
 		}
-		values := map[string]any{"id": fmt.Sprint(f.User), "gender": "0", "postId": "12", "sort": map[string]string{"min": "0", "max": "0"}, "remark": "100%_", "updatedByName": f.Username + "_actor", "updatedAt": map[string]string{"from": "2026-09-07T10:15:32+08:00", "to": "2026-09-07T10:15:33+08:00"}, "validityState": "expired", "isPlatformSuperAdmin": false}
+		values := map[string]any{"id": fmt.Sprint(f.User), "gender": "0", "postId": "12", "remark": "100%_", "updatedByName": f.Username + "_actor", "updatedAt": map[string]string{"from": "2026-09-07T10:15:32+08:00", "to": "2026-09-07T10:15:33+08:00"}, "validityState": "expired", "isPlatformSuperAdmin": false}
 		query := func(page int) (*model.UserListOutput, error) {
 			raw, _ := json.Marshal(values)
 			return User().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: page, PageSize: 1, Filters: string(raw)})

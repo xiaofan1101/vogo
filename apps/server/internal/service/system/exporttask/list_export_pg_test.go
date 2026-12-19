@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
@@ -44,9 +45,9 @@ func TestListExportPreviewUsesSourcePermissionsPostgres(t *testing.T) {
 			return fmt.Errorf("list permission alone exposed %d tenants", n)
 		}
 		name := fmt.Sprintf("plan_%d", snowflake.GenID())
-		for _, suffix := range []string{"a", "b"} {
+		for i, suffix := range []string{"a", "b"} {
 			id := name + suffix
-			if _, err := dao.TenantPackage.Ctx(ctx).TX(tx).Data(do.TenantPackage{Id: id, Name: id, Code: "secret_" + id, Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
+			if _, err := dao.TenantPackage.Ctx(ctx).TX(tx).Data(do.TenantPackage{Id: id, Name: id, Code: "secret_" + id, MaxUsers: (i + 1) * 10, Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -62,6 +63,40 @@ func TestListExportPreviewUsesSourcePermissionsPostgres(t *testing.T) {
 		req.Query = map[string]any{"code": name}
 		if _, _, err := ExportTask().Preview(ctx, req); !isFieldDenied(err) {
 			return fmt.Errorf("hidden filter accepted: %v", err)
+		}
+		req.Query = map[string]any{"sortBy": "code", "sortDirection": "asc"}
+		if _, _, err := ExportTask().Preview(ctx, req); !isFieldDenied(err) {
+			return fmt.Errorf("hidden order accepted without filters: %v", err)
+		}
+		if _, err := ExportTask().Create(ctx, req); !isFieldDenied(err) {
+			return fmt.Errorf("created a task ordered by a hidden field: %v", err)
+		}
+		// 对照列表的默认 ID 顺序，验证预检、任务持久化和最终文件都保留同一排序。
+		req.Query = map[string]any{"name": name, "sortBy": "maxUsers", "sortDirection": "desc"}
+		if n, _, err := ExportTask().Preview(ctx, req); err != nil || n != 2 {
+			return fmt.Errorf("sorted preview returned %d: %v", n, err)
+		}
+		taskID, err := ExportTask().Create(ctx, req)
+		if err != nil {
+			return err
+		}
+		var task entity.SysExportTask
+		if err := dao.SysExportTask.Ctx(ctx).TX(tx).Fields("query").Where(do.SysExportTask{TenantId: consts.DefaultTenantId, Id: taskID}).Scan(&task); err != nil {
+			return err
+		}
+		saved, err := decodeExportTaskEnvelope(task.Query)
+		if err != nil || saved.SortBy != "maxUsers" || saved.SortDirection != "desc" || len(saved.Filters) != 1 || saved.Filters["name"] != name || len(req.Query) != 3 {
+			return fmt.Errorf("order and filters were not preserved independently: %v", err)
+		}
+		sorted, err := buildExportTaskFile(ctx, req.ExportType, saved)
+		if err != nil {
+			return err
+		}
+		defer sorted.Download.Close()
+		content, err := io.ReadAll(sorted.Download)
+		first, last := strings.Index(string(content), name+"b"), strings.Index(string(content), name+"a")
+		if err != nil || sorted.RowCount != 2 || first < 0 || last <= first || strings.Contains(string(content), "secret_") {
+			return fmt.Errorf("wrong order or hidden data in sorted export: %v", err)
 		}
 		req.Query = map[string]any{"name": name + "a"}
 		envelope, err := ExportTask().prepare(ctx, req)

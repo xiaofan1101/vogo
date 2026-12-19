@@ -21,7 +21,9 @@ type RuntimeEnvironmentItem struct {
 }
 
 type RuntimeEnvironmentListReq struct {
-	g.Meta `path:"/environments" method:"get" tags:"Agent 管理" summary:"运行环境列表"`
+	g.Meta        `path:"/environments" method:"get" tags:"Agent 管理" summary:"运行环境列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
 	PageReq
 	Keyword string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
 	Status  string `json:"status" v:"in:disabled,enabled#common.status_invalid"`
@@ -88,8 +90,10 @@ type PlatformTenantOptionsRes struct {
 }
 
 type PlatformRuntimeEnvironmentListReq struct {
-	g.Meta   `path:"/environments" method:"get" tags:"Agent 管理" summary:"平台运行环境列表"`
-	TenantId string `json:"tenantId" v:"required|max-length:32#agent.tenant_required|common.tenant_id_too_long"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	g.Meta        `path:"/environments" method:"get" tags:"Agent 管理" summary:"平台运行环境列表"`
+	TenantId      string `json:"tenantId" v:"required|max-length:32#agent.tenant_required|common.tenant_id_too_long"`
 	PageReq
 	Keyword string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
 	Status  string `json:"status" v:"in:disabled,enabled#common.status_invalid"`

@@ -287,6 +287,7 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 	items := make([]model.MenuListItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, model.MenuListItem{
+			CanReorder: tenantId == consts.DefaultTenantId || !systemaccess.IsProtectedPlatformMenuRow(row.AuthCode, row.Path),
 			AuditInfo:  row.AuditInfo,
 			Id:         row.Id,
 			Pid:        row.Pid,
@@ -398,6 +399,10 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 	}
 
 	return protection.GrantChange(ctx, tenantId, req.Id > 0, func(ctx context.Context, tx gdb.TX) error {
+		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "admin_menu"); lockErr != nil {
+			return lockErr
+		}
+
 		if err := ensureMenuIdentityUniqueTx(ctx, tx, tenantId, req); err != nil {
 			return err
 		}
@@ -457,6 +462,10 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
 		}
 
+		position, positionErr := pgmodel.ManualOrder(dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: req.Pid}), nil, req.Id == 0 || current.Pid != req.Pid, 0)
+		if positionErr != nil {
+			return positionErr
+		}
 		if req.Id > 0 {
 			if err := updateMenuDescendantPathsTx(ctx, tx, tenantId, current, level, treePath, userId); err != nil {
 				return err
@@ -481,7 +490,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 					Link:       strings.TrimSpace(req.Link),
 					IframeSrc:  strings.TrimSpace(req.IframeSrc),
 					Status:     req.Status,
-					Sort:       req.Sort,
+					Sort:       position,
 					Remark:     i18n.KeepSeedKey(current.Remark, req.Remark),
 					UpdatedBy:  userId,
 				}).
@@ -522,7 +531,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			Link:       strings.TrimSpace(req.Link),
 			IframeSrc:  strings.TrimSpace(req.IframeSrc),
 			Status:     req.Status,
-			Sort:       req.Sort,
+			Sort:       position,
 			Remark:     req.Remark,
 			CreatedBy:  userId,
 		}).Insert()
@@ -542,6 +551,10 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 	}
 
 	return protection.GrantChange(ctx, tenantId, true, func(ctx context.Context, tx gdb.TX) error {
+		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "admin_menu"); lockErr != nil {
+			return lockErr
+		}
+
 		var menus []menuMutationState
 		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
 			Fields("id, pid, auth_code, path").
@@ -694,47 +707,6 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 	})
 }
 
-// Sort 按拖拽结果重排同一父级下的菜单；必须提交该父级的全部子菜单，避免与并发修改交错出半新半旧的顺序。
-func (s *sMenu) Sort(ctx context.Context, pid int64, ids []int64) error {
-	// 拖拽排序直接改写 sort 字段，字段只读或隐藏时与编辑菜单一样不允许修改。
-	if !fieldpolicy.CanEdit(ctx, "system:menu", "sort") {
-		return fieldpolicy.Denied()
-	}
-	// 保留提交的先后顺序；数量与归属在事务里逐个核对同级菜单。
-	ids = batchids.UniqueInt64s(ids)
-	requestContext := bizctx.Current(ctx)
-	tenantId := requestContext.TenantID
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		siblings, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: pid}).
-			Fields("id, auth_code, path").LockUpdate().All()
-		if err != nil {
-			return err
-		}
-		if len(siblings) != len(ids) {
-			return inputerror.Invalid("menu.changed")
-		}
-		sortById := make(map[int64]int, len(ids))
-		for index, id := range ids {
-			sortById[id] = index + 1
-		}
-		for _, sibling := range siblings {
-			if _, ok := sortById[sibling["id"].Int64()]; !ok {
-				return inputerror.Invalid("menu.changed")
-			}
-			if tenantId != consts.DefaultTenantId && systemaccess.IsProtectedPlatformMenuRow(sibling["auth_code"].String(), sibling["path"].String()) {
-				return systemaccess.NewProtectedPlatformPermissionError()
-			}
-		}
-		for _, id := range ids {
-			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{Id: id, TenantId: tenantId}).
-				Data(do.AdminMenu{Sort: sortById[id], UpdatedBy: requestContext.UserID}).Update(); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
 // normalizeMenuEditInput 去掉标识类字段两端的空格；路由名称、地址和权限标识带空格会对不上。
 func normalizeMenuEditInput(input *model.MenuEditInput) *model.MenuEditInput {
 	normalized := *input
@@ -790,4 +762,26 @@ func buildInArgs[T any](firstArg interface{}, ids []T) []interface{} {
 		args = append(args, id)
 	}
 	return args
+}
+
+// Sort 只允许完整、可编辑的同级记录重排。
+func (s *sMenu) Sort(ctx context.Context, pid int64, original, ids []int64) error {
+	if !fieldpolicy.CanEdit(ctx, "system:menu", "sort") {
+		return fieldpolicy.Denied()
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+
+		check := func(row gdb.Record) error {
+			if tenant != consts.DefaultTenantId && systemaccess.IsProtectedPlatformMenuRow(row["auth_code"].String(), row["path"].String()) {
+				return systemaccess.NewProtectedPlatformPermissionError()
+			}
+			return nil
+		}
+		siblings := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Pid: pid}).Fields("id,sort,auth_code,path")
+		return pgmodel.Reorder(ctx, tx, tenant, "admin_menu", pid, original, ids, siblings, check, func(id int64, position int) error {
+			result, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{Id: id, TenantId: tenant, Pid: pid}).Data(do.AdminMenu{Sort: position, UpdatedBy: bizctx.UserID(ctx)}).Update()
+			return pgmodel.RequireAffected(result, err, 1, "data.changed")
+		})
+	})
 }

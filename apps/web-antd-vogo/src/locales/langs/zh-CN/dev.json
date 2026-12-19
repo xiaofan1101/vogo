@@ -24,7 +24,7 @@
     "tableDescription": "表说明",
     "addCommonFields": "补齐公共字段",
     "menuName": "菜单名称",
-    "menuOrder": "菜单排序",
+    "defaultOrder": "默认排序",
     "menuConfiguration": "菜单配置",
     "menuIcon": "菜单图标",
     "viewAndContinueConfiguringPreviousGenerationRecords": "查看并继续配置历史生成记录",

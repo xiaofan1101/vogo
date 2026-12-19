@@ -35,10 +35,10 @@ func tenantSchema(tenantID string) string {
 
 var disposableName = regexp.MustCompile(`^vogo_deleted_test_[a-z0-9_]+$`)
 
-// checkDisposable 只放行一次性库的名字；删库、建库、连库前都要过它。
+// checkDisposable 只校验测试库命名。常驻样本库也用此前缀，不能据此判断是否应清理。
 func checkDisposable(name string) error {
 	if !disposableName.MatchString(name) {
-		return fmt.Errorf("只允许操作一次性库 vogo_deleted_test_*，拒绝 %q", name)
+		return fmt.Errorf("只允许操作测试库 vogo_deleted_test_*，拒绝 %q", name)
 	}
 	return nil
 }
@@ -59,7 +59,7 @@ func openDB(opt options, name string, maxConns int) (*sql.DB, error) {
 	return db, db.Ping()
 }
 
-// recreateDB 删掉并重建一次性库。
+// recreateDB 删掉并重建指定测试库。
 func recreateDB(ctx context.Context, opt options, name string) error {
 	if err := dropDatabase(ctx, opt, name); err != nil {
 		return err
@@ -67,7 +67,7 @@ func recreateDB(ctx context.Context, opt options, name string) error {
 	return adminExec(ctx, opt, "CREATE DATABASE "+pq.QuoteIdentifier(name))
 }
 
-// dropDatabase 删掉一次性库（只认 vogo_deleted_test_*）。
+// dropDatabase 删掉指定测试库（只认 vogo_deleted_test_*）。
 func dropDatabase(ctx context.Context, opt options, name string) error {
 	if err := checkDisposable(name); err != nil {
 		return err
@@ -85,9 +85,11 @@ func adminExec(ctx context.Context, opt options, statement string) error {
 	return err
 }
 
-// checkTarget 确认 -dsn-base 指向本机、账号是 postgres、端口正是 -container 容器发布出来的端口，
-// 免得连到开发用的 PostgreSQL 或别的机器。
-func checkTarget(ctx context.Context, opt options) error {
+// checkTarget 只允许纯文件分析跳过容器检查。访问数据库前确认本机、postgres 账号和容器发布的端口。
+func checkTarget(ctx context.Context, opt options, command string) error {
+	if command == "callsites" || command == "report" {
+		return nil
+	}
 	u, err := url.Parse(opt.dsnBase)
 	if err != nil || u.Scheme != "postgres" || u.Hostname() != "127.0.0.1" || u.User.Username() != "postgres" || (u.Path != "" && u.Path != "/") {
 		return fmt.Errorf("-dsn-base 必须是 postgres://postgres@127.0.0.1:<端口>，不带库名")

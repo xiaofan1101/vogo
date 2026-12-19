@@ -19,8 +19,6 @@ import (
 const (
 	// tenantArchiveRetention 是租户删除后到清除数据的保留期。
 	tenantArchiveRetention = 30 * 24 * time.Hour
-	// listedTenantSort 是列表、详情测试给租户设的排序值。
-	listedTenantSort = 7
 )
 
 // archivedTenantRow 读出归档文件（zip）里的租户行：tables/public.tenant.jsonl 只有一行。
@@ -49,14 +47,11 @@ func archivedTenantRow(t *testing.T, path string) (row struct {
 	return row
 }
 
-// newListedTenant 建一个绑定套餐、排序值为 listedTenantSort 的租户，返回租户和套餐编号。
+// newListedTenant 建一个绑定套餐的租户，返回租户和套餐编号。
 func newListedTenant(t *testing.T) (tenantID, packageID string) {
 	t.Helper()
 	tenantID = pgtest.NewTenant(t)
 	packageID = pgtest.AllowCustomBrand(t, tenantID)
-	if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant SET sort=$1 WHERE id=$2", listedTenantSort, tenantID); err != nil {
-		t.Fatal(err)
-	}
 	return tenantID, packageID
 }
 
@@ -69,7 +64,7 @@ func softDeleteTenant(t *testing.T, tenantID string) {
 
 // 租户列表连着套餐名称查询，返回排序值和套餐名；已删除的租户不出现在列表里。
 // 防的是两件事：查询漏了排序列时管理页上所有租户都显示 0；连表后软删除条件不带表别名，整个列表报列名歧义。
-func TestTenantListReturnsSortAndPackageOfLiveTenantsPostgres(t *testing.T) {
+func TestTenantListReturnsPackageOfLiveTenantsPostgres(t *testing.T) {
 	tenantID, packageID := newListedTenant(t)
 	ctx := platformAdminContext()
 	list, err := Tenant().List(ctx, &model.TenantListInput{Page: 1, PageSize: 10, Id: tenantID})
@@ -79,8 +74,8 @@ func TestTenantListReturnsSortAndPackageOfLiveTenantsPostgres(t *testing.T) {
 	if len(list.Items) != 1 || list.Total != 1 {
 		t.Fatalf("the tenant list must find the tenant, got total=%d items=%+v", list.Total, list.Items)
 	}
-	if item := list.Items[0]; item.Sort != listedTenantSort || item.PackageId != packageID || item.PackageName == "" {
-		t.Errorf("the tenant list must return the sort value %d and package %s with its name, got %+v", listedTenantSort, packageID, item)
+	if item := list.Items[0]; item.PackageId != packageID || item.PackageName == "" {
+		t.Errorf("the tenant list must return package %s with its name, got %+v", packageID, item)
 	}
 
 	softDeleteTenant(t, tenantID)
@@ -101,8 +96,8 @@ func TestTenantDetailReturnsLiveTenantsWithTheirPackagePostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detail.Id != tenantID || detail.Sort != listedTenantSort || detail.PackageId != packageID || detail.PackageName == "" {
-		t.Errorf("the tenant detail must return the sort value %d and package %s with its name, got %+v", listedTenantSort, packageID, detail)
+	if detail.Id != tenantID || detail.PackageId != packageID || detail.PackageName == "" {
+		t.Errorf("the tenant detail must return package %s with its name, got %+v", packageID, detail)
 	}
 
 	softDeleteTenant(t, tenantID)

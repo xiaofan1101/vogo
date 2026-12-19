@@ -11,12 +11,14 @@ import (
 	api "vogo/api/admin/system"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
 	"vogo/internal/model/do"
 	"vogo/internal/service/system/credential"
 	"vogo/internal/test/bizfixture"
 )
 
 func TestExternalUserMfaResetRequiresOperatorCodePostgres(t *testing.T) {
+	envelope.UseProbeKeyForTest(t)
 	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		const tenant = consts.DefaultTenantId
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: tenant}).Data(do.AdminUser{IdentitySourceId: 42, LocalLoginEnabled: false}).Update(); err != nil {

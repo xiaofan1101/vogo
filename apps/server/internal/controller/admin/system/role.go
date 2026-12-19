@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/system"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/service/system/protection"
 	systemrole "vogo/internal/service/system/role"
 )
@@ -14,6 +15,10 @@ type cRole struct{}
 
 // List 获取角色列表
 func (c *cRole) List(ctx context.Context, req *v1.RoleListReq) (res *v1.RoleListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "role", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := systemrole.Role().List(ctx, mapRoleListInput(req))
 	if err != nil {
 		return nil, err

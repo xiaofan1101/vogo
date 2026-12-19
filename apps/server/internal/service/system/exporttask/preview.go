@@ -80,6 +80,10 @@ func validateExportCount(n int, confirmed bool) error {
 
 func countExportRows(ctx context.Context, kind string, e exportTaskEnvelope) (int, error) {
 	ctx = pgmodel.WithListTotalLimit(ctx, maxExportTaskRows)
+	ctx, err := e.sortedContext(ctx, kind)
+	if err != nil {
+		return 0, err
+	}
 	switch kind {
 	case "user":
 		r, err := systemuser.User().ExportCSVPage(ctx, userExportInput(e), 1)

@@ -16,6 +16,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
+import { useListSorting } from '#/composables/use-list-sorting';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -107,12 +108,15 @@ function updateRefresh() {
   }
 }
 
+const sorting = useListSorting(loadData, pagination);
 async function loadData(silent = false) {
   const request = ++latestRequest;
   if (!silent) loading.value = true;
   let isLoaded = false;
+  const sortRequest = sorting.start();
   try {
     const data = await getDataExportListApi({
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -120,9 +124,10 @@ async function loadData(silent = false) {
     rows.value = data.items;
     pagination.total = data.total;
     retentionDays.value = data.retentionDays;
+    sortRequest.accept();
     isLoaded = true;
   } finally {
-    if (request === latestRequest) {
+    if (sortRequest.finish() && request === latestRequest) {
       loading.value = false;
       // 离开页面或加载失败后停止轮询，避免后台持续请求或反复报错；手动刷新可恢复。
       if (isLoaded && !isUnmounted) {
@@ -205,6 +210,8 @@ onBeforeUnmount(() => {
     </a-alert>
 
     <a-table
+      :sorting="sorting"
+      sort-resource="dataExport"
       :columns="columns"
       :data-source="rows"
       :loading="loading"

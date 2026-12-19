@@ -23,7 +23,6 @@ type Tenant struct {
 	Domain              string      `json:"domain"                 orm:"domain"                 description:"独立域名"`
 	ExpireAt            *gtime.Time `json:"expire_at"              orm:"expire_at"              description:"到期时间"`
 	GraceDays           int         `json:"grace_days"             orm:"grace_days"             description:"宽限天数"`
-	Sort                int         `json:"sort"                   orm:"sort"                   description:"排序"`
 	CreatedBy           int64       `json:"created_by"             orm:"created_by"             description:""`
 	UpdatedBy           int64       `json:"updated_by"             orm:"updated_by"             description:""`
 	DeletedBy           int64       `json:"deleted_by"             orm:"deleted_by"             description:""`

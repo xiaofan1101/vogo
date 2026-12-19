@@ -1,3 +1,4 @@
+import type { ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -88,7 +89,7 @@ export async function getNotificationDeliveriesApi(
     page: number;
     pageSize: number;
     status?: DeliveryStatus;
-  },
+  } & ListOrder,
   options?: ListRequestOptions,
 ) {
   return requestClient.get<{ items: DeliveryRecord[]; total: number; totalCapped?: boolean }>(
@@ -118,12 +119,14 @@ export interface MessageTemplate {
   remark: string;
   updatedAt?: string;
 }
-export async function getMessageTemplatesApi(params: {
-  keyword?: string;
-  page: number;
-  pageSize: number;
-  status?: number;
-}) {
+export async function getMessageTemplatesApi(
+  params: ListOrder & {
+    keyword?: string;
+    page: number;
+    pageSize: number;
+    status?: number;
+  },
+) {
   const data = await requestClient.get<{ items: MessageTemplate[] | null; total: number }>(
     '/admin/notification-center/templates',
     { params },

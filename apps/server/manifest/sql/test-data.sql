@@ -299,10 +299,10 @@ BEGIN
             '手工测试数据：测试租户 vogo_test 使用，含全部可分给租户的菜单；清理 SQL 会删除', actor, 1, 9900, true);
 
     INSERT INTO public.tenant (id, name, status, remark, package_id, contact_name, contact_phone, contact_email, domain,
-                               expire_at, grace_days, sort, created_by, archive_status)
+                               expire_at, grace_days, created_by, archive_status)
     VALUES ('vogo_test', '测试租户（vogo_test）', 1, '手工测试数据专用租户，执行 test-data-cleanup.sql 整体删除',
             package_id, '测试联系人', '13800000000', 'vogo_test@example.com', 'vogo-test.localhost',
-            date_trunc('second', now()) + interval '1 year', 7, 0, actor, 'active');
+            date_trunc('second', now()) + interval '1 year', 7, actor, 'active');
 
     -- 2.2.1 给测试租户建好每张租户业务表的分区（tenancy.EnsureTenantPartitionsTx，见 tenant_partitions.sql），
     --       没有分区的租户号写不进任何租户业务表。
@@ -459,41 +459,41 @@ VALUES
 
 -- 3.4 用户（vogo_test）：密码都是装入时打印的「其余测试账号」密码
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, gender, dept_id, post_ids,
-                               valid_from, valid_until, status, sort, remark, created_by, deleted_by, deleted_at,
+                               valid_from, valid_until, status, remark, created_by, deleted_by, deleted_at,
                                must_change_password, locked_until, delete_batch_id, last_login_at)
 VALUES
   (9000000000106000002, 'vogo_test', 'vt_rd_lead', current_setting('vogo_testdata.user_password_hash'), '租户测试-研发负责人', 'vt_rd_lead@example.com', '13800000002', 1,
-   9000000000101000002, '9000000000111000001', NULL, NULL, 1, 2, '研发中心负责人，角色：本部门及下级', 9000000000106000001, NULL, NULL, false, NULL, NULL, now() - interval '3 hours'),
+   9000000000101000002, '9000000000111000001', NULL, NULL, 1, '研发中心负责人，角色：本部门及下级', 9000000000106000001, NULL, NULL, false, NULL, NULL, now() - interval '3 hours'),
   (9000000000106000003, 'vogo_test', 'vt_backend', current_setting('vogo_testdata.user_password_hash'), '租户测试-后端工程师', 'vt_backend@example.com', '13800000003', 1,
-   9000000000101000003, '9000000000111000002', NULL, NULL, 1, 3, '角色：仅本人', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
+   9000000000101000003, '9000000000111000002', NULL, NULL, 1, '角色：仅本人', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
   (9000000000106000004, 'vogo_test', 'vt_frontend', current_setting('vogo_testdata.user_password_hash'), '租户测试-前端工程师', 'vt_frontend@example.com', '13800000004', 2,
-   9000000000101000004, '9000000000111000002', NULL, NULL, 1, 4, '角色：本部门', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
+   9000000000101000004, '9000000000111000002', NULL, NULL, 1, '角色：本部门', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
   (9000000000106000005, 'vogo_test', 'vt_market', current_setting('vogo_testdata.user_password_hash'), '租户测试-市场专员', 'vt_market@example.com', '13800000005', 2,
-   9000000000101000005, '9000000000111000003', NULL, NULL, 1, 5, '角色：自定义部门（仅本人 + 研发中心）', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
+   9000000000101000005, '9000000000111000003', NULL, NULL, 1, '角色：自定义部门（仅本人 + 研发中心）', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
   (9000000000106000006, 'vogo_test', 'vt_all_scope', current_setting('vogo_testdata.user_password_hash'), '租户测试-总经理', 'vt_all_scope@example.com', '13800000006', 1,
-   9000000000101000001, '9000000000111000001,9000000000111000002', NULL, NULL, 1, 6, '总公司负责人，角色：全部数据', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
+   9000000000101000001, '9000000000111000001,9000000000111000002', NULL, NULL, 1, '总公司负责人，角色：全部数据', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
   (9000000000106000007, 'vogo_test', 'vt_disabled', current_setting('vogo_testdata.user_password_hash'), '租户测试-停用账号', 'vt_disabled@example.com', '13800000007', 0,
-   9000000000101000005, '', NULL, NULL, 2, 7, '停用账号，不能登录', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
+   9000000000101000005, '', NULL, NULL, 2, '停用账号，不能登录', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
   (9000000000106000008, 'vogo_test', 'vt_locked', current_setting('vogo_testdata.user_password_hash'), '租户测试-锁定账号', 'vt_locked@example.com', '13800000008', 0,
-   9000000000101000003, '', NULL, NULL, 1, 8, '管理员手动锁定 7 天', 9000000000106000001, NULL, NULL, false, now() + interval '7 days', NULL, NULL),
+   9000000000101000003, '', NULL, NULL, 1, '管理员手动锁定 7 天', 9000000000106000001, NULL, NULL, false, now() + interval '7 days', NULL, NULL),
   (9000000000106000009, 'vogo_test', 'vt_expired', current_setting('vogo_testdata.user_password_hash'), '租户测试-过期账号', 'vt_expired@example.com', '13800000009', 0,
-   9000000000101000004, '', now() - interval '60 days', now() - interval '1 day', 1, 9, '账号有效期已过', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
+   9000000000101000004, '', now() - interval '60 days', now() - interval '1 day', 1, '账号有效期已过', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
   (9000000000106000010, 'vogo_test', 'vt_deleted', current_setting('vogo_testdata.user_password_hash'), '租户测试-已删除账号', 'vt_deleted@example.com', '13800000010', 0,
-   9000000000101000003, '', NULL, NULL, 1, 10, '在回收站里，角色关联一起删除', 9000000000106000001,
+   9000000000101000003, '', NULL, NULL, 1, '在回收站里，角色关联一起删除', 9000000000106000001,
    9000000000106000001, now() - interval '1 day', false, NULL, 9000000000999000001, NULL),
   (9000000000106000011, 'vogo_test', 'vt_boundary_' || repeat('a', 52), current_setting('vogo_testdata.user_password_hash'), '租户测试-' || repeat('名', 59), '', '', 0,
-   0, '', NULL, NULL, 1, 11, NULL, 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
+   0, '', NULL, NULL, 1, NULL, 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
   (9000000000106000012, 'vogo_test', 'vt_extra_scope', current_setting('vogo_testdata.user_password_hash'), '租户测试-跨部门协作', 'vt_extra_scope@example.com', '13800000012', 1,
-   9000000000101000003, '9000000000111000002', NULL, NULL, 1, 12, '仅本人 + 个人补充部门「市场部」', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
+   9000000000101000003, '9000000000111000002', NULL, NULL, 1, '仅本人 + 个人补充部门「市场部」', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
   (9000000000106000013, 'vogo_test', 'vt_multi_role', current_setting('vogo_testdata.user_password_hash'), '租户测试-多角色', 'vt_multi_role@example.com', '13800000013', 2,
-   9000000000101000004, '9000000000111000002,9000000000111000003', NULL, NULL, 1, 13, '同时有「本部门」和「仅本人」，取较大范围', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL);
+   9000000000101000004, '9000000000111000002,9000000000111000003', NULL, NULL, 1, '同时有「本部门」和「仅本人」，取较大范围', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL);
 -- 批量用户：轮流放在研发中心、后端组、前端组、市场部，不分配角色
 -- 创建时间分散到最近 30 天，工作台的注册趋势有多个点。
-INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, gender, dept_id, status, sort, remark, created_by,
+INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, gender, dept_id, status, remark, created_by,
                                created_at, updated_at)
 SELECT 9000000000106000100 + g, 'vogo_test', 'vt_user_' || lpad(g::text, 3, '0'), current_setting('vogo_testdata.user_password_hash'),
        '租户测试-批量用户' || lpad(g::text, 3, '0'), 'vt_user_' || lpad(g::text, 3, '0') || '@example.com', '1390000' || lpad(g::text, 4, '0'),
-       g % 3, 9000000000101000002 + (g % 4), CASE WHEN g % 10 = 0 THEN 2 ELSE 1 END, 100 + g, '翻页用', 9000000000106000001,
+       g % 3, 9000000000101000002 + (g % 4), CASE WHEN g % 10 = 0 THEN 2 ELSE 1 END, '翻页用', 9000000000106000001,
        now() - g * interval '1 day', now() - g * interval '1 day'
   FROM generate_series(1, 30) g;
 
@@ -587,23 +587,23 @@ SELECT 9000000000104500000 + (r.n - 500000) * 10000 + row_number() OVER (PARTITI
  WHERE NOT t.is_protected AND NOT t.is_recycle;
 
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, gender, dept_id, post_ids,
-                               status, sort, remark, created_by, deleted_by, deleted_at, must_change_password, delete_batch_id)
+                               status, remark, created_by, deleted_by, deleted_at, must_change_password, delete_batch_id)
 VALUES
   (9000000000106500001, 'default', 'vd_ops_lead', current_setting('vogo_testdata.user_password_hash'), '平台测试-运营负责人', 'vd_ops_lead@example.com', '13700000001', 1,
-   9000000000101500001, '9000000000111500001', 1, 10, '角色：本部门及下级', 1, NULL, NULL, false, NULL),
+   9000000000101500001, '9000000000111500001', 1, '角色：本部门及下级', 1, NULL, NULL, false, NULL),
   (9000000000106500002, 'default', 'vd_ops', current_setting('vogo_testdata.user_password_hash'), '平台测试-运维', 'vd_ops@example.com', '13700000002', 1,
-   9000000000101500002, '9000000000111500001', 1, 11, '角色：仅本人', 1, NULL, NULL, false, NULL),
+   9000000000101500002, '9000000000111500001', 1, '角色：仅本人', 1, NULL, NULL, false, NULL),
   (9000000000106500003, 'default', 'vd_service', current_setting('vogo_testdata.user_password_hash'), '平台测试-客服', 'vd_service@example.com', '13700000003', 2,
-   9000000000101500003, '', 1, 12, '角色：本部门', 1, NULL, NULL, false, NULL),
+   9000000000101500003, '', 1, '角色：本部门', 1, NULL, NULL, false, NULL),
   (9000000000106500004, 'default', 'vd_disabled', current_setting('vogo_testdata.user_password_hash'), '平台测试-停用账号', '', '', 0,
-   9000000000101500002, '', 2, 13, '停用', 1, NULL, NULL, false, NULL),
+   9000000000101500002, '', 2, '停用', 1, NULL, NULL, false, NULL),
   (9000000000106500005, 'default', 'vd_deleted', current_setting('vogo_testdata.user_password_hash'), '平台测试-已删除账号', '', '', 0,
-   9000000000101500003, '', 1, 14, '在回收站里', 1, 1, now() - interval '1 day', false, 9000000000999500002);
-INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, gender, dept_id, status, sort, remark, created_by,
+   9000000000101500003, '', 1, '在回收站里', 1, 1, now() - interval '1 day', false, 9000000000999500002);
+INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, gender, dept_id, status, remark, created_by,
                                created_at, updated_at)
 SELECT 9000000000106500100 + g, 'default', 'vd_user_' || lpad(g::text, 3, '0'), current_setting('vogo_testdata.user_password_hash'),
        '平台测试-批量用户' || lpad(g::text, 3, '0'), 'vd_user_' || lpad(g::text, 3, '0') || '@example.com', '1370001' || lpad(g::text, 4, '0'),
-       g % 3, 9000000000101500001 + (g % 3), 1, 100 + g, '翻页用', 1,
+       g % 3, 9000000000101500001 + (g % 3), 1, '翻页用', 1,
        now() - g * interval '1 day', now() - g * interval '1 day'
   FROM generate_series(1, 30) g;
 
@@ -677,18 +677,18 @@ SELECT 9000000000109000000 + (u.id - 9000000000106000000), 'default', u.id, u.de
 SET LOCAL app.tenant_id = 'vogo_test';
 
 -- 4.1 字典（vogo_test）
-INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, sort, remark, is_builtin, created_by, deleted_by, deleted_at)
+INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, remark, is_builtin, created_by, deleted_by, deleted_at)
 VALUES
-  (9000000000121000001, 'vogo_test', '租户测试-颜色', 'vt_test_color', 1, 1, '普通字典：含默认项、停用项、已删除项', false, 9000000000106000001, NULL, NULL),
-  (9000000000121000002, 'vogo_test', '租户测试-停用字典', 'vt_test_disabled', 2, 2, '停用后页面取不到选项', false, 9000000000106000001, NULL, NULL),
-  (9000000000121000003, 'vogo_test', '租户测试-已删除字典', 'vt_test_deleted', 1, 3, '在回收站里，字典项随之删除', false, 9000000000106000001,
+  (9000000000121000001, 'vogo_test', '租户测试-颜色', 'vt_test_color', 1, '普通字典：含默认项、停用项、已删除项', false, 9000000000106000001, NULL, NULL),
+  (9000000000121000002, 'vogo_test', '租户测试-停用字典', 'vt_test_disabled', 2, '停用后页面取不到选项', false, 9000000000106000001, NULL, NULL),
+  (9000000000121000003, 'vogo_test', '租户测试-已删除字典', 'vt_test_deleted', 1, '在回收站里，字典项随之删除', false, 9000000000106000001,
    9000000000106000001, now() - interval '1 day'),
-  (9000000000121000004, 'vogo_test', '租户测试-' || repeat('字', 59), 'vt_' || repeat('d', 61), 1, 4, NULL, false, 9000000000106000001, NULL, NULL),
-  (9000000000121000005, 'vogo_test', '租户测试-覆盖平台字典', 'vd_test_override', 1, 5, '与平台字典同编码：本租户以这份为准，不回退平台', false, 9000000000106000001, NULL, NULL),
-  (9000000000121000006, 'vogo_test', '租户测试-多字典项', 'vt_test_many_items', 1, 6, '26 个字典项，用于字典项翻页', false, 9000000000106000001, NULL, NULL);
-INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, sort, remark, is_builtin, created_by)
+  (9000000000121000004, 'vogo_test', '租户测试-' || repeat('字', 59), 'vt_' || repeat('d', 61), 1, NULL, false, 9000000000106000001, NULL, NULL),
+  (9000000000121000005, 'vogo_test', '租户测试-覆盖平台字典', 'vd_test_override', 1, '与平台字典同编码：本租户以这份为准，不回退平台', false, 9000000000106000001, NULL, NULL),
+  (9000000000121000006, 'vogo_test', '租户测试-多字典项', 'vt_test_many_items', 1, '26 个字典项，用于字典项翻页', false, 9000000000106000001, NULL, NULL);
+INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, remark, is_builtin, created_by)
 SELECT 9000000000121000100 + g, 'vogo_test', '租户测试-批量字典' || lpad(g::text, 2, '0'), 'vt_test_bulk_' || lpad(g::text, 2, '0'),
-       1, 100 + g, '翻页用', false, 9000000000106000001
+       1, '翻页用', false, 9000000000106000001
   FROM generate_series(1, 25) g;
 
 INSERT INTO shared.sys_dict_data (id, tenant_id, dict_type, label, value, css_class, list_class, is_default, status, sort, remark,
@@ -824,28 +824,28 @@ SELECT 9000000000130000000 + g, 'vogo_test',
 
 -- 4.6 通知公告与站内信（vogo_test）。已发布的通知按 SyncNoticeRecipients 给接收人各写一条收件记录。
 INSERT INTO shared.admin_notice (id, tenant_id, source_kind, source_key, delivery_settings, title, content, text_params, type, status,
-                                 target_type, target_ids, published_at, sort, remark, created_by, deleted_by, deleted_at, delete_batch_id)
+                                 target_type, target_ids, published_at, remark, created_by, deleted_by, deleted_at, delete_batch_id)
 VALUES
   (9000000000131000001, 'vogo_test', 'announcement', '', '{}', '租户测试-全员公告：系统升级通知', '本周六 22:00-24:00 系统升级，期间可能无法访问。', '{}', 2, 1,
-   'all', '[]', now() - interval '3 days', 1, NULL, 9000000000106000001, NULL, NULL, NULL),
+   'all', '[]', now() - interval '3 days', NULL, 9000000000106000001, NULL, NULL, NULL),
   (9000000000131000002, 'vogo_test', 'announcement', '', '{}', '租户测试-研发周会通知', '请研发中心同事周一 10:00 参加周会。', '{}', 1, 1,
-   'users', '[9000000000106000001, 9000000000106000002, 9000000000106000003]', now() - interval '2 days', 2, NULL, 9000000000106000001, NULL, NULL, NULL),
+   'users', '[9000000000106000001, 9000000000106000002, 9000000000106000003]', now() - interval '2 days', NULL, 9000000000106000001, NULL, NULL, NULL),
   (9000000000131000003, 'vogo_test', 'announcement', '', '{}', '租户测试-停用的通知', '停用（未发布），收件箱里看不到。', '{}', 1, 2,
-   'all', '[]', NULL, 3, '停用', 9000000000106000001, NULL, NULL, NULL),
+   'all', '[]', NULL, '停用', 9000000000106000001, NULL, NULL, NULL),
   (9000000000131000004, 'vogo_test', 'announcement', '', '{}', '租户测试-已删除的通知', '在回收站里，收件记录一起删除。', '{}', 1, 1,
-   'users', '[9000000000106000001, 9000000000106000002]', now() - interval '4 days', 4, NULL, 9000000000106000001,
+   'users', '[9000000000106000001, 9000000000106000002]', now() - interval '4 days', NULL, 9000000000106000001,
    9000000000106000001, now() - interval '1 day', 9000000000999000101),
   (9000000000131000005, 'vogo_test', 'announcement', '', '{}', '租户测试-' || repeat('题', 123), repeat('正文内容取得比较长。', 200), '{}', 2, 1,
-   'users', '[9000000000106000001]', now() - interval '1 day', 5, NULL, 9000000000106000001, NULL, NULL, NULL),
+   'users', '[9000000000106000001]', now() - interval '1 day', NULL, 9000000000106000001, NULL, NULL, NULL),
   -- 系统站内信：标题和正文存翻译编码，按查看人的语言显示
   (9000000000131000006, 'vogo_test', 'system', 'vt-test:password-reset:admin', '{}', 'inbox.password_reset_title', 'inbox.password_reset_content', '{}', 1, 1,
-   'users', '[9000000000106000001]', now() - interval '5 hours', 0, NULL, NULL, NULL, NULL, NULL),
+   'users', '[9000000000106000001]', now() - interval '5 hours', NULL, NULL, NULL, NULL, NULL),
   (9000000000131000007, 'vogo_test', 'task', 'vt-test:export-failed:1', '{}', 'export.inbox_failed_title', 'export.inbox_failed_content',
    '{"name": "用户导出", "reason": "导出失败，请稍后重试"}', 1, 1,
-   'users', '[9000000000106000001]', now() - interval '4 hours', 0, NULL, NULL, NULL, NULL, NULL);
-INSERT INTO shared.admin_notice (id, tenant_id, source_kind, title, content, type, status, target_type, target_ids, published_at, sort, remark, created_by)
+   'users', '[9000000000106000001]', now() - interval '4 hours', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO shared.admin_notice (id, tenant_id, source_kind, title, content, type, status, target_type, target_ids, published_at, remark, created_by)
 SELECT 9000000000131000100 + g, 'vogo_test', 'announcement', '租户测试-批量通知' || lpad(g::text, 2, '0'), '翻页用的通知正文 ' || g, 1 + g % 2, 1,
-       'users', '[9000000000106000001]', now() - interval '1 minute' * g, 100 + g, '翻页用', 9000000000106000001
+       'users', '[9000000000106000001]', now() - interval '1 minute' * g, '翻页用', 9000000000106000001
   FROM generate_series(1, 25) g;
 
 -- 收件记录：全员公告给所有启用、未删除的账号（部分已读）
@@ -928,12 +928,12 @@ SELECT 9000000000137000000 + g, 'vogo_test', 'vt-testdata-sms-' || lpad(g::text,
 -- ----------------------------------------------------------------------------
 SET LOCAL app.tenant_id = 'default';
 
-INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, sort, remark, is_builtin, created_by, deleted_by, deleted_at)
+INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, remark, is_builtin, created_by, deleted_by, deleted_at)
 VALUES
-  (9000000000121500001, 'default', '平台测试-可被租户覆盖的字典', 'vd_test_override', 1, 101, '非 sys_ 编码：租户可以建同编码字典覆盖', false, 1, NULL, NULL),
-  (9000000000121500002, 'default', '平台测试-平台专用字典', 'sys_vd_test_platform', 1, 102, 'sys_ 编码：所有租户统一使用，租户只能查看', false, 1, NULL, NULL),
-  (9000000000121500003, 'default', '平台测试-停用字典', 'vd_test_disabled', 2, 103, '停用', false, 1, NULL, NULL),
-  (9000000000121500004, 'default', '平台测试-已删除字典', 'vd_test_deleted', 1, 104, '在回收站里', false, 1, 1, now() - interval '1 day');
+  (9000000000121500001, 'default', '平台测试-可被租户覆盖的字典', 'vd_test_override', 1, '非 sys_ 编码：租户可以建同编码字典覆盖', false, 1, NULL, NULL),
+  (9000000000121500002, 'default', '平台测试-平台专用字典', 'sys_vd_test_platform', 1, 'sys_ 编码：所有租户统一使用，租户只能查看', false, 1, NULL, NULL),
+  (9000000000121500003, 'default', '平台测试-停用字典', 'vd_test_disabled', 2, '停用', false, 1, NULL, NULL),
+  (9000000000121500004, 'default', '平台测试-已删除字典', 'vd_test_deleted', 1, '在回收站里', false, 1, 1, now() - interval '1 day');
 INSERT INTO shared.sys_dict_data (id, tenant_id, dict_type, label, value, list_class, is_default, status, sort, remark, created_by,
                                   deleted_by, deleted_at, delete_parent_id)
 VALUES
@@ -1003,14 +1003,14 @@ VALUES
   (9000000000130500003, 'default', '平台测试-停用背景', 9000000000125500043, 2, 103, 1, 1);
 
 INSERT INTO shared.admin_notice (id, tenant_id, source_kind, source_key, delivery_settings, title, content, text_params, type, status,
-                                 target_type, target_ids, published_at, sort, remark, created_by, deleted_by, deleted_at, delete_batch_id)
+                                 target_type, target_ids, published_at, remark, created_by, deleted_by, deleted_at, delete_batch_id)
 VALUES
   (9000000000131500001, 'default', 'announcement', '', '{}', '平台测试-平台全员公告', '平台运维窗口：每月第一个周日凌晨。', '{}', 2, 1,
-   'all', '[]', now() - interval '2 days', 101, NULL, 1, NULL, NULL, NULL),
+   'all', '[]', now() - interval '2 days', NULL, 1, NULL, NULL, NULL),
   (9000000000131500002, 'default', 'announcement', '', '{}', '平台测试-停用的通知', '停用（未发布）。', '{}', 1, 2,
-   'all', '[]', NULL, 102, '停用', 1, NULL, NULL, NULL),
+   'all', '[]', NULL, '停用', 1, NULL, NULL, NULL),
   (9000000000131500003, 'default', 'announcement', '', '{}', '平台测试-已删除的通知', '在回收站里。', '{}', 1, 1,
-   'users', '[1]', now() - interval '3 days', 103, NULL, 1, 1, now() - interval '1 day', 9000000000999500101);
+   'users', '[1]', now() - interval '3 days', NULL, 1, 1, now() - interval '1 day', 9000000000999500101);
 INSERT INTO shared.admin_notice_recipient (id, tenant_id, notice_id, user_id, is_read, read_at, created_at)
 SELECT 9000000000132501000 + row_number() OVER (ORDER BY u.id), 'default', 9000000000131500001, u.id,
        false, NULL, now() - interval '2 days'
@@ -1103,18 +1103,18 @@ VALUES
 SET LOCAL app.tenant_id = 'vogo_test';
 
 -- 5.1 会员等级（vogo_test）
-INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, deleted_by, deleted_at)
+INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, remark, created_by, deleted_by, deleted_at)
 VALUES
-  (9000000000202000001, 'vogo_test', '租户测试-普通会员', 'vt_level_normal', 0, 1.00, 1, 1, '注册即是', 9000000000106000001, NULL, NULL),
-  (9000000000202000002, 'vogo_test', '租户测试-白银会员', 'vt_level_silver', 1000, 0.95, 1, 2, '', 9000000000106000001, NULL, NULL),
-  (9000000000202000003, 'vogo_test', '租户测试-黄金会员', 'vt_level_gold', 5000, 0.90, 1, 3, '', 9000000000106000001, NULL, NULL),
-  (9000000000202000004, 'vogo_test', '租户测试-停用等级', 'vt_level_disabled', 10000, 0.85, 2, 4, '停用', 9000000000106000001, NULL, NULL),
-  (9000000000202000005, 'vogo_test', '租户测试-已删除等级', 'vt_level_deleted', 20000, 0.80, 1, 5, '在回收站里', 9000000000106000001,
+  (9000000000202000001, 'vogo_test', '租户测试-普通会员', 'vt_level_normal', 0, 1.00, 1, '注册即是', 9000000000106000001, NULL, NULL),
+  (9000000000202000002, 'vogo_test', '租户测试-白银会员', 'vt_level_silver', 1000, 0.95, 1, '', 9000000000106000001, NULL, NULL),
+  (9000000000202000003, 'vogo_test', '租户测试-黄金会员', 'vt_level_gold', 5000, 0.90, 1, '', 9000000000106000001, NULL, NULL),
+  (9000000000202000004, 'vogo_test', '租户测试-停用等级', 'vt_level_disabled', 10000, 0.85, 2, '停用', 9000000000106000001, NULL, NULL),
+  (9000000000202000005, 'vogo_test', '租户测试-已删除等级', 'vt_level_deleted', 20000, 0.80, 1, '在回收站里', 9000000000106000001,
    9000000000106000001, now() - interval '1 day'),
-  (9000000000202000006, 'vogo_test', '租户测试-' || repeat('级', 95), 'vt_' || repeat('l', 61), 0, 0.00, 1, 6, '', 9000000000106000001, NULL, NULL);
-INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by)
+  (9000000000202000006, 'vogo_test', '租户测试-' || repeat('级', 95), 'vt_' || repeat('l', 61), 0, 0.00, 1, '', 9000000000106000001, NULL, NULL);
+INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, remark, created_by)
 SELECT 9000000000202000100 + g, 'vogo_test', '租户测试-批量等级' || lpad(g::text, 2, '0'), 'vt_level_bulk_' || lpad(g::text, 2, '0'),
-       100000 + g * 1000, 0.99, 1, 100 + g, '翻页用', 9000000000106000001
+       100000 + g * 1000, 0.99, 1, '翻页用', 9000000000106000001
   FROM generate_series(1, 25) g;
 
 -- 5.2 会员分组（vogo_test）：已删除分组删除前已没有会员和菜单授权（GroupDelete 的前置条件）
@@ -1280,25 +1280,19 @@ SELECT 9000000000209000100 + g, 'vogo_test', 9000000000201000100 + g, 'vt_member
   FROM generate_series(1, 30) g;
 
 -- 5.9 会员通知（vogo_test）：status 1 已发布、2 未发布；收件记录只在发布时按目标生成（启用且未删除的会员）
-INSERT INTO shared.tenant_member_notice (id, tenant_id, title, content, text_params, source_kind, target_type, target_ids, status, published_at,
-                                         sort, remark, created_by, deleted_by, deleted_at, delete_batch_id)
+INSERT INTO shared.tenant_member_notice (id, tenant_id, title, content, text_params, source_kind, target_type, target_ids, status, published_at, remark, created_by, deleted_by, deleted_at, delete_batch_id)
 VALUES
-  (9000000000210000001, 'vogo_test', '租户测试-全员通知：会员日活动', '本周六会员日，全场积分翻倍。', '{}', 'announcement', 'all', '[]', 1, now() - interval '2 days',
-   1, '', 9000000000106000001, NULL, NULL, NULL),
-  (9000000000210000002, 'vogo_test', '租户测试-草稿：VIP 专享福利', '仅 VIP 分组可见，尚未发布。', '{}', 'announcement', 'groups', '[9000000000203000001]', 2, NULL,
-   2, '未发布，没有收件记录', 9000000000106000002, NULL, NULL, NULL),
-  (9000000000210000003, 'vogo_test', '租户测试-指定会员：订单发货提醒', '您的订单已发货。', '{}', 'announcement', 'members', '[9000000000201000001]', 1, now() - interval '1 day',
-   3, '', 9000000000106000002, NULL, NULL, NULL),
+  (9000000000210000001, 'vogo_test', '租户测试-全员通知：会员日活动', '本周六会员日，全场积分翻倍。', '{}', 'announcement', 'all', '[]', 1, now() - interval '2 days', '', 9000000000106000001, NULL, NULL, NULL),
+  (9000000000210000002, 'vogo_test', '租户测试-草稿：VIP 专享福利', '仅 VIP 分组可见，尚未发布。', '{}', 'announcement', 'groups', '[9000000000203000001]', 2, NULL, '未发布，没有收件记录', 9000000000106000002, NULL, NULL, NULL),
+  (9000000000210000003, 'vogo_test', '租户测试-指定会员：订单发货提醒', '您的订单已发货。', '{}', 'announcement', 'members', '[9000000000201000001]', 1, now() - interval '1 day', '', 9000000000106000002, NULL, NULL, NULL),
   (9000000000210000004, 'vogo_test', 'inbox.login_alert_title', 'inbox.login_alert_content',
    '{"reason": {"key": "inbox.login_alert_new_device"}, "time": "2026-12-11 09:30", "ip": "203.0.113.11", "location": "中国 广东 深圳", "browser": "Chrome", "os": "macOS"}',
-   'system', 'members', '[9000000000201000001]', 1, now() - interval '1 day', 0, '', NULL, NULL, NULL, NULL),
-  (9000000000210000005, 'vogo_test', '租户测试-已删除通知', '在回收站里，收件记录一起删除。', '{}', 'announcement', 'members', '[9000000000201000002]', 1, now() - interval '5 days',
-   5, '', 9000000000106000001, 9000000000106000001, now() - interval '1 day', 9000000000999000202),
-  (9000000000210000006, 'vogo_test', '租户测试-' || repeat('题', 195), '标题取满 200 字。', '{}', 'announcement', 'members', '[9000000000201000002]', 1, now() - interval '12 hours',
-   6, '', 9000000000106000001, NULL, NULL, NULL);
-INSERT INTO shared.tenant_member_notice (id, tenant_id, title, content, source_kind, target_type, target_ids, status, published_at, sort, remark, created_by)
+   'system', 'members', '[9000000000201000001]', 1, now() - interval '1 day', '', NULL, NULL, NULL, NULL),
+  (9000000000210000005, 'vogo_test', '租户测试-已删除通知', '在回收站里，收件记录一起删除。', '{}', 'announcement', 'members', '[9000000000201000002]', 1, now() - interval '5 days', '', 9000000000106000001, 9000000000106000001, now() - interval '1 day', 9000000000999000202),
+  (9000000000210000006, 'vogo_test', '租户测试-' || repeat('题', 195), '标题取满 200 字。', '{}', 'announcement', 'members', '[9000000000201000002]', 1, now() - interval '12 hours', '', 9000000000106000001, NULL, NULL, NULL);
+INSERT INTO shared.tenant_member_notice (id, tenant_id, title, content, source_kind, target_type, target_ids, status, published_at, remark, created_by)
 SELECT 9000000000210000100 + g, 'vogo_test', '租户测试-批量通知' || lpad(g::text, 2, '0'), '翻页用的通知正文 ' || g, 'announcement', 'members',
-       '[9000000000201000002]', 1, now() - (g || ' hours')::interval, 100 + g, '翻页用', 9000000000106000003
+       '[9000000000201000002]', 1, now() - (g || ' hours')::interval, '翻页用', 9000000000106000003
   FROM generate_series(1, 25) g;
 
 -- 收件记录：全员通知发给发布时启用且未删除的会员，前 10 个已读
@@ -1396,8 +1390,8 @@ VALUES
 -- ----------------------------------------------------------------------------
 SET LOCAL app.tenant_id = 'default';
 
-INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by)
-VALUES (9000000000202500001, 'default', '平台测试-钻石会员', 'vd_level_diamond', 50000, 0.80, 1, 10, '', 1);
+INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, remark, created_by)
+VALUES (9000000000202500001, 'default', '平台测试-钻石会员', 'vd_level_diamond', 50000, 0.80, 1, '', 1);
 INSERT INTO shared.tenant_member_group (id, tenant_id, name, code, status, sort, remark, created_by)
 VALUES (9000000000203500001, 'default', '平台测试-合作伙伴', 'vd_group_partner', 1, 10, '', 1);
 INSERT INTO shared.tenant_member_menu (id, tenant_id, pid, name, path, icon, menu_type, external, status, sort, remark, created_by)
@@ -1430,8 +1424,8 @@ VALUES
   (9000000000209500002, 'default', 9000000000201500002, 'vd_member_disabled', '203.0.113.52', 'Mozilla/5.0 Chrome/120.0', false, 'member.login_failed',
    now() - interval '2 hours', '中国 四川 成都', '');
 
-INSERT INTO shared.tenant_member_notice (id, tenant_id, title, content, source_kind, target_type, target_ids, status, published_at, sort, remark, created_by)
-VALUES (9000000000210500001, 'default', '平台测试-全员通知', '平台租户会员能看到这条通知。', 'announcement', 'all', '[]', 1, now() - interval '1 day', 10, '', 1);
+INSERT INTO shared.tenant_member_notice (id, tenant_id, title, content, source_kind, target_type, target_ids, status, published_at, remark, created_by)
+VALUES (9000000000210500001, 'default', '平台测试-全员通知', '平台租户会员能看到这条通知。', 'announcement', 'all', '[]', 1, now() - interval '1 day', '', 1);
 INSERT INTO shared.tenant_member_notice_recipient (id, tenant_id, notice_id, member_id, is_read, read_at, created_at, updated_at)
 VALUES (9000000000211500001, 'default', 9000000000210500001, 9000000000201500001, false, NULL, now() - interval '1 day', now() - interval '1 day');
 
@@ -2550,27 +2544,27 @@ VALUES
 -- ============================================================================
 -- 7.7 定时任务（平台专属，只放 default；做法见开头「不会产生后台副作用的做法」）
 -- ============================================================================
-INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark,
+INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, remark,
                              created_by, updated_by, deleted_by, deleted_at, definition_version, next_trigger_at)
 VALUES
-  (9000000000408500001, 'default', '平台测试-年度数据完整性巡检', 'vd_test', 'orphan_integrity_scan', '0 0 3 1 1 *', 1, false, 1, 100,
+  (9000000000408500001, 'default', '平台测试-年度数据完整性巡检', 'vd_test', 'orphan_integrity_scan', '0 0 3 1 1 *', 1, false, 1,
    '启用；每年 1 月 1 日 03:00 执行一次只读巡检，可手动「执行一次」', 1, 1, NULL, NULL, 2,
    date_trunc('year', now()) + interval '1 year' + interval '3 hours'),
-  (9000000000408500002, 'default', '平台测试-月度主机采样', 'vd_test', 'monitor_collect', '0 30 4 1 * *', 0, true, 1, 101,
+  (9000000000408500002, 'default', '平台测试-月度主机采样', 'vd_test', 'monitor_collect', '0 30 4 1 * *', 0, true, 1,
    '启用；每月 1 日 04:30 多采一次主机样本，允许并发', 1, 1, NULL, NULL, 1,
    date_trunc('month', now()) + interval '1 month' + interval '4 hours 30 minutes'),
-  (9000000000408500003, 'default', '平台测试-停用的任务', 'vd_test', 'monitor_collect', '0 */5 * * * *', 1, false, 2, 102,
+  (9000000000408500003, 'default', '平台测试-停用的任务', 'vd_test', 'monitor_collect', '0 */5 * * * *', 1, false, 2,
    '停用；调度器不会触发', 1, 1, NULL, NULL, 3, NULL),
-  (9000000000408500004, 'default', '平台测试-处理函数未注册', 'vd_test', 'vd_test_missing_handler', '0 0 * * * *', 1, false, 2, 103,
+  (9000000000408500004, 'default', '平台测试-处理函数未注册', 'vd_test', 'vd_test_missing_handler', '0 0 * * * *', 1, false, 2,
    '停用；处理函数不存在，编辑保存和执行都会提示「未注册的任务函数」', 1, 1, NULL, NULL, 1, NULL),
-  (9000000000408500005, 'default', '平台测试-已删除的任务', 'vd_test', 'orphan_integrity_scan', '0 0 4 * * *', 1, false, 2, 104,
+  (9000000000408500005, 'default', '平台测试-已删除的任务', 'vd_test', 'orphan_integrity_scan', '0 0 4 * * *', 1, false, 2,
    '在回收站里，恢复后保持停用', 1, 1, 1, now() - interval '1 day', 1, NULL),
-  (9000000000408500006, 'default', '平台测试-' || repeat('任', 123), repeat('g', 64), 'orphan_integrity_scan', '0 15 10 ? * MON-FRI', 1, false, 2, 105,
+  (9000000000408500006, 'default', '平台测试-' || repeat('任', 123), repeat('g', 64), 'orphan_integrity_scan', '0 15 10 ? * MON-FRI', 1, false, 2,
    NULL, 1, NULL, NULL, NULL, 1, NULL);
-INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark,
+INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, remark,
                              created_by, definition_version)
 SELECT 9000000000408500100 + g, 'default', '平台测试-批量任务' || lpad(g::text, 2, '0'), 'vd_test_bulk', 'monitor_collect',
-       '0 ' || (g % 60) || ' * * * *', g % 2, false, 2, 200 + g, '停用；翻页用', 1, 1
+       '0 ' || (g % 60) || ' * * * *', g % 2, false, 2, '停用；翻页用', 1, 1
   FROM generate_series(1, 25) g;
 
 -- 执行日志：只有终态。scheduled 的请求标识是 scheduled:任务:版本:计划时刻纳秒，manual 是 manual:前端生成的标识，retry 是 retry:原日志编号。
@@ -2624,26 +2618,26 @@ INSERT INTO shared.gen_codes (id, tenant_id, gen_type, gen_template, var_name, o
                               business_name, schema_name, master_columns, gen_status, menu_id, remark, created_by, updated_by, deleted_by, deleted_at)
 VALUES
   (9000000000410500001, 'default', 10, 0, 'SmsTemplate',
-   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "lucide:message-square", "name": "平台测试-短信模板示例", "sort": 90}, "presetStep": {"formGridCols": 2}}',
+   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "lucide:message-square", "name": "平台测试-短信模板示例"}, "presetStep": {"formGridCols": 2}}',
    'default', 'sms_template', '平台测试-短信模板生成示例', 'vdtest', 'smsTemplate', 'shared', '[]', 0, 0, '指向真实表，可同步字段和预览', 1, 1, NULL, NULL),
   (9000000000410500002, 'default', 10, 0, 'CmsCategory',
-   '{"tree": {"titleColumn": "name", "styleType": 2}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": "", "sort": 0}, "presetStep": {"formGridCols": 3}}',
+   '{"tree": {"titleColumn": "name", "styleType": 2}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 3}}',
    'default', 'cms_category', '平台测试-内容分类生成示例', 'vdtest', 'cmsCategory', 'shared', '[]', 0, 0, NULL, 1, NULL, NULL, NULL),
   (9000000000410500003, 'default', 10, 0, 'VdTestMissingTable',
-   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": "", "sort": 0}, "presetStep": {"formGridCols": 2}}',
+   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 2}}',
    'default', 'vd_test_missing_table', '平台测试-表不存在', 'vdtest', 'missingTable', 'shared', '[]', 0, 0, '表不存在，同步字段会报错', 1, NULL, NULL, NULL),
   (9000000000410500004, 'default', 10, 0, 'VdTestDeletedTable',
-   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": "", "sort": 0}, "presetStep": {"formGridCols": 2}}',
+   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 2}}',
    'default', 'vd_test_deleted_table', '平台测试-已删除的配置', 'vdtest', 'deletedTable', 'shared', '[]', 0, 0, '在回收站里', 1, NULL, 1, now() - interval '1 day'),
   (9000000000410500005, 'default', 10, 0, 'VdTestBoundary',
-   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": "", "sort": 0}, "presetStep": {"formGridCols": 4}}',
+   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 4}}',
    'default', 'vd_' || repeat('b', 60), '平台测试-' || repeat('注', 250), 'vd' || repeat('m', 30), repeat('n', 64), 'shared', '[]', 0, 0, NULL, 1, NULL, NULL, NULL)
 -- 一张表只能有一条代码生成配置。平台已经给 sms_template 或 cms_category 建过配置时跳过对应的测试配置，保留真实配置。
 ON CONFLICT (tenant_id, table_name) WHERE deleted_at IS NULL DO NOTHING;
 INSERT INTO shared.gen_codes (id, tenant_id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name,
                               business_name, schema_name, master_columns, gen_status, menu_id, remark, created_by)
 SELECT 9000000000410500100 + g, 'default', 10, 0, 'VdTestTable' || lpad(g::text, 2, '0'),
-       '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": "", "sort": 0}, "presetStep": {"formGridCols": 2}}',
+       '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 2}}',
        'default', 'vd_test_table_' || lpad(g::text, 2, '0'), '平台测试-批量配置' || lpad(g::text, 2, '0'), 'vdtest', 'table' || lpad(g::text, 2, '0'),
        'shared', '[]', 0, 0, '翻页用，表不存在', 1
   FROM generate_series(1, 25) g;
@@ -2820,47 +2814,47 @@ VALUES
 
 -- 8.3 配置项（草稿）
 -- 主测试应用 DEV application（命名空间 9000000000504001111）：32 个有效项 + 停用项 + 已删除项
-INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, sort, remark, created_by, updated_by, deleted_by, deleted_at)
+INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, remark, created_by, updated_by, deleted_by, deleted_at)
 VALUES
-  (9000000000506000001, 'vogo_test', 9000000000504001111, 'app.name', '订单服务', 'string', false, 1, 1, '应用名称', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000002, 'vogo_test', 9000000000504001111, 'server.port', '8080', 'number', false, 1, 2, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000003, 'vogo_test', 9000000000504001111, 'feature.enabled', 'true', 'boolean', false, 1, 3, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000004, 'vogo_test', 9000000000504001111, 'db.pool', '{"max":10,"idle":2}', 'json', false, 1, 4, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000005, 'vogo_test', 9000000000504001111, 'vt.text', E'第一行\n第二行', 'text', false, 1, 5, '多行文本', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000006, 'vogo_test', 9000000000504001111, 'vt.empty', '', 'string', false, 1, 6, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000007, 'vogo_test', 9000000000504001111, 'vt.item.disabled', 'off', 'string', false, 2, 7, '停用的配置项，不进发布快照', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000008, 'vogo_test', 9000000000504001111, 'vt.item.deleted', 'gone', 'string', false, 1, 8, '在回收站里', 9000000000106000001, 9000000000106000001,
+  (9000000000506000001, 'vogo_test', 9000000000504001111, 'app.name', '订单服务', 'string', false, 1, '应用名称', 9000000000106000001, 9000000000106000001, NULL, NULL),
+  (9000000000506000002, 'vogo_test', 9000000000504001111, 'server.port', '8080', 'number', false, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
+  (9000000000506000003, 'vogo_test', 9000000000504001111, 'feature.enabled', 'true', 'boolean', false, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
+  (9000000000506000004, 'vogo_test', 9000000000504001111, 'db.pool', '{"max":10,"idle":2}', 'json', false, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
+  (9000000000506000005, 'vogo_test', 9000000000504001111, 'vt.text', E'第一行\n第二行', 'text', false, 1, '多行文本', 9000000000106000001, 9000000000106000001, NULL, NULL),
+  (9000000000506000006, 'vogo_test', 9000000000504001111, 'vt.empty', '', 'string', false, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
+  (9000000000506000007, 'vogo_test', 9000000000504001111, 'vt.item.disabled', 'off', 'string', false, 2, '停用的配置项，不进发布快照', 9000000000106000001, 9000000000106000001, NULL, NULL),
+  (9000000000506000008, 'vogo_test', 9000000000504001111, 'vt.item.deleted', 'gone', 'string', false, 1, '在回收站里', 9000000000106000001, 9000000000106000001,
    9000000000106000001, now() - interval '1 day'),
-  (9000000000506000009, 'vogo_test', 9000000000504001111, 'vt.' || repeat('k', 253), 'boundary', 'string', false, 1, 9, repeat('备', 500), 9000000000106000001, 9000000000106000001, NULL, NULL);
-INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, sort, remark, created_by, updated_by)
+  (9000000000506000009, 'vogo_test', 9000000000504001111, 'vt.' || repeat('k', 253), 'boundary', 'string', false, 1, repeat('备', 500), 9000000000106000001, 9000000000106000001, NULL, NULL);
+INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, remark, created_by, updated_by)
 SELECT 9000000000506000009 + g, 'vogo_test', 9000000000504001111, 'vt.item.' || lpad(g::text, 2, '0'), 'value-' || lpad(g::text, 2, '0'),
-       'string', false, 1, 9 + g, '', 9000000000106000001, 9000000000106000001
+       'string', false, 1, '', 9000000000106000001, 9000000000106000001
   FROM generate_series(1, 25) g;
 -- 其他命名空间的配置项
-INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, sort, remark, created_by, updated_by)
+INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, remark, created_by, updated_by)
 VALUES
   -- TEST application：回滚到 v1 后草稿已同步成 v1 的内容（按键名排序）
-  (9000000000506000101, 'vogo_test', 9000000000504001211, 'app.name', '订单服务', 'string', false, 1, 1, '应用名称', 9000000000106000001, 9000000000106000001),
-  (9000000000506000102, 'vogo_test', 9000000000504001211, 'log.level', 'debug', 'string', false, 1, 2, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000103, 'vogo_test', 9000000000504001211, 'server.port', '8080', 'number', false, 1, 3, '', 9000000000106000001, 9000000000106000001),
+  (9000000000506000101, 'vogo_test', 9000000000504001211, 'app.name', '订单服务', 'string', false, 1, '应用名称', 9000000000106000001, 9000000000106000001),
+  (9000000000506000102, 'vogo_test', 9000000000504001211, 'log.level', 'debug', 'string', false, 1, '', 9000000000106000001, 9000000000106000001),
+  (9000000000506000103, 'vogo_test', 9000000000504001211, 'server.port', '8080', 'number', false, 1, '', 9000000000106000001, 9000000000106000001),
   -- PROD application：v3 待审批的内容就是当前草稿
-  (9000000000506000121, 'vogo_test', 9000000000504001311, 'app.name', '订单服务', 'string', false, 1, 1, '应用名称', 9000000000106000001, 9000000000106000001),
-  (9000000000506000122, 'vogo_test', 9000000000504001311, 'feature.enabled', 'false', 'boolean', false, 1, 2, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000123, 'vogo_test', 9000000000504001311, 'server.port', '80', 'number', false, 1, 3, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000124, 'vogo_test', 9000000000504001311, 'pay.timeout', '30', 'number', false, 1, 4, '新加的支付超时（秒）', 9000000000106000001, 9000000000106000001),
+  (9000000000506000121, 'vogo_test', 9000000000504001311, 'app.name', '订单服务', 'string', false, 1, '应用名称', 9000000000106000001, 9000000000106000001),
+  (9000000000506000122, 'vogo_test', 9000000000504001311, 'feature.enabled', 'false', 'boolean', false, 1, '', 9000000000106000001, 9000000000106000001),
+  (9000000000506000123, 'vogo_test', 9000000000504001311, 'server.port', '80', 'number', false, 1, '', 9000000000106000001, 9000000000106000001),
+  (9000000000506000124, 'vogo_test', 9000000000504001311, 'pay.timeout', '30', 'number', false, 1, '新加的支付超时（秒）', 9000000000106000001, 9000000000106000001),
   -- 公开命名空间 vt.shared
-  (9000000000506000141, 'vogo_test', 9000000000504001112, 'shared.timeout', '30', 'number', false, 1, 1, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000142, 'vogo_test', 9000000000504001112, 'shared.retry', '3', 'number', false, 1, 2, '', 9000000000106000001, 9000000000106000001),
+  (9000000000506000141, 'vogo_test', 9000000000504001112, 'shared.timeout', '30', 'number', false, 1, '', 9000000000106000001, 9000000000106000001),
+  (9000000000506000142, 'vogo_test', 9000000000504001112, 'shared.retry', '3', 'number', false, 1, '', 9000000000106000001, 9000000000106000001),
   -- json / yaml 命名空间只有 content 一项；名称 128 字的 text 命名空间也只有 content
-  (9000000000506000151, 'vogo_test', 9000000000504001113, 'content', '{"name":"vt","enabled":true}', 'json', false, 1, 1, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000152, 'vogo_test', 9000000000504001114, 'content', E'name: vt\nport: 8080', 'text', false, 1, 1, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000153, 'vogo_test', 9000000000504001117, 'content', '纯文本内容', 'text', false, 1, 1, '', 9000000000106000001, 9000000000106000001),
+  (9000000000506000151, 'vogo_test', 9000000000504001113, 'content', '{"name":"vt","enabled":true}', 'json', false, 1, '', 9000000000106000001, 9000000000106000001),
+  (9000000000506000152, 'vogo_test', 9000000000504001114, 'content', E'name: vt\nport: 8080', 'text', false, 1, '', 9000000000106000001, 9000000000106000001),
+  (9000000000506000153, 'vogo_test', 9000000000504001117, 'content', '纯文本内容', 'text', false, 1, '', 9000000000106000001, 9000000000106000001),
   -- vt_user_service DEV application
-  (9000000000506000161, 'vogo_test', 9000000000504002111, 'app.name', '用户服务', 'string', false, 1, 1, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000162, 'vogo_test', 9000000000504002111, 'cache.ttl', '600', 'number', false, 1, 2, '', 9000000000106000001, 9000000000106000001);
+  (9000000000506000161, 'vogo_test', 9000000000504002111, 'app.name', '用户服务', 'string', false, 1, '', 9000000000106000001, 9000000000106000001),
+  (9000000000506000162, 'vogo_test', 9000000000504002111, 'cache.ttl', '600', 'number', false, 1, '', 9000000000106000001, 9000000000106000001);
 -- 批量应用 DEV application 各一项
-INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, sort, remark, created_by, updated_by)
-SELECT 9000000000506001000 + g, 'vogo_test', 9000000000504000000 + ((g * 10 + 1) * 10 + 1) * 10 + 1, 'app.name', 'bulk-app-' || g, 'string', false, 1, 1, '',
+INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, remark, created_by, updated_by)
+SELECT 9000000000506001000 + g, 'vogo_test', 9000000000504000000 + ((g * 10 + 1) * 10 + 1) * 10 + 1, 'app.name', 'bulk-app-' || g, 'string', false, 1, '',
        9000000000106000001, 9000000000106000001
   FROM generate_series(101, 125) g;
 
@@ -3081,10 +3075,10 @@ SELECT 9000000000504500000 + (c.id - 9000000000503500000) * 10 + 1, 'default', e
  WHERE c.tenant_id = 'default' AND c.id BETWEEN 9000000000503500000 AND 9000000000503999999;
 
 -- vd_platform_service DEV application 的命名空间编号：环境 500011 → 集群 500111 → 命名空间 501111
-INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, sort, remark, created_by, updated_by)
+INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, remark, created_by, updated_by)
 VALUES
-  (9000000000506500001, 'default', 9000000000504501111, 'app.name', '平台服务', 'string', false, 1, 1, '', 1, 1),
-  (9000000000506500002, 'default', 9000000000504501111, 'server.port', '9000', 'number', false, 1, 2, '', 1, 1);
+  (9000000000506500001, 'default', 9000000000504501111, 'app.name', '平台服务', 'string', false, 1, '', 1, 1),
+  (9000000000506500002, 'default', 9000000000504501111, 'server.port', '9000', 'number', false, 1, '', 1, 1);
 
 INSERT INTO shared.config_release (id, tenant_id, namespace_id, release_key, version, source_draft_version, title, comment, release_type,
                                    snapshot, checksum, gray_rule, status, base_release_id, requested_by, review_comment,

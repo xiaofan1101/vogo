@@ -1,5 +1,9 @@
 {
   "common": {
+    "orderHint": "작은 값부터 표시, 비워 두면 끝에 추가",
+    "dragOrder": "끌어서 순서 변경",
+    "moveUp": "위로 이동",
+    "moveDown": "아래로 이동",
     "add": "추가",
     "available": "사용 가능",
     "batchPublish": "일괄 게시",

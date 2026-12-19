@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 
 import { requestClient } from '#/api/request';
 
@@ -15,7 +16,7 @@ export namespace DictDataApi {
     sort: number;
     remark: string;
   }
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     createdFrom?: string;
     createdTo?: string;
     value?: string;

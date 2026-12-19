@@ -127,19 +127,20 @@ const {
 });
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
       keyword: applied.value.searchForm.keyword || undefined,
       groupId: applied.value.searchForm.groupId,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.searchForm.status,
     };
     const data = await getMemberListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('member', listParams, data);
 
     dataSource.value = data.items;
@@ -149,7 +150,7 @@ async function loadData() {
       getMemberListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -214,14 +215,16 @@ function handleTableChange(pag: any) {
 onMounted(() => Promise.all([loadData(), loadLevelOptions(), loadGroupOptions()]));
 
 function handleDataViewChange() {
+  sorting.reset(true);
+  listExport.value = undefined;
   clearBatchSelection();
   pagination.current = 1;
   void loadData();
 }
 const initialListSearch = { ...searchForm };
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleListSearch,
 } = useListQuery({
@@ -231,6 +234,7 @@ const {
   clearSelection: clearBatchSelection,
 });
 function handleListReset() {
+  sorting.reset();
   resetListFilters(extraFilters);
   Object.assign(searchForm, initialListSearch);
   handleListSearch();
@@ -428,6 +432,8 @@ function moreActions(record: MemberApi.MemberItem) {
       </a-button>
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="member"
       :columns="columns"
       :data-source="dataSource"
       :loading="loading"

@@ -24,7 +24,7 @@
     "tableDescription": "테이블 설명",
     "addCommonFields": "공통 필드 채우기",
     "menuName": "메뉴 이름",
-    "menuOrder": "메뉴 정렬 순서",
+    "defaultOrder": "기본 정렬",
     "menuConfiguration": "메뉴 설정",
     "menuIcon": "메뉴 아이콘",
     "viewAndContinueConfiguringPreviousGenerationRecords": "이전 생성 기록을 보고 이어서 설정",

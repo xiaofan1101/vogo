@@ -27,24 +27,28 @@ const filters = reactive({ keyword: '', category: '', status: undefined as strin
 const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChanger: true });
 async function load() {
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const d = await getFlowDefinitionsApi({
       ...applied.value,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
+    if (!sortRequest.accept()) return;
     items.value = d.items;
     pagination.total = d.total;
   } finally {
-    loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
-const { applied, refresh, search } = useListQuery({
+const { sorting, applied, refresh, search } = useListQuery({
   filters: () => filters,
   load,
   pagination,
 });
 function reset() {
+  sorting.reset();
   filters.keyword = '';
   filters.category = '';
   filters.status = undefined;
@@ -114,6 +118,8 @@ const columns = computed(() => [
       </ListCreateButton>
     </template>
     <a-table
+      :sorting="sorting"
+      sort-resource="flowDefinition"
       size="middle"
       :columns="columns"
       :data-source="items"

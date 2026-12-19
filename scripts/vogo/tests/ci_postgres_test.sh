@@ -9,7 +9,8 @@ cat > "$fixture/bin/go" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "$1" == list ]]; then
-  printf '%s\n' vogo/internal/library/pgmodel vogo/internal/test/integration vogo/internal/service/flowcenter vogo/internal/cmd
+  # 把接口巡检放在普通包之间，验证它会被单独移到最后，且只执行一次。
+  printf '%s\n' vogo/internal/library/pgmodel vogo/internal/test/integration vogo/internal/test/apisweep vogo/internal/service/flowcenter vogo/internal/cmd
   exit 0
 fi
 printf '%s | db=%s reset=%s security=%s\n' "$*" "${VOGO_RUN_DB_TESTS:-}" "${VOGO_PG_INTEGRATION_RESET:-}" "${VOGO_PG_SECURITY_ASSERT_INITIALIZED:-}" >> "$CI_PG_CALLS"
@@ -28,6 +29,7 @@ calls = Path(os.environ['CI_PG_CALLS']).read_text().splitlines()
 assert calls == [
     'test -p=1 ./internal/test/integration -count=1 | db=1 reset=1 security=0',
     'test -p=1 vogo/internal/library/pgmodel vogo/internal/service/flowcenter vogo/internal/cmd -count=1 | db=1 reset=0 security=1',
+    'test -p=1 vogo/internal/test/apisweep -count=1 | db=1 reset=0 security=1',
 ], calls
 PY
 : > "$CI_PG_CALLS"

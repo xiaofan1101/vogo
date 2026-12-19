@@ -1,11 +1,12 @@
 import type { AuditInfo } from '#/api/core/audit';
-import type { ListDateParams } from '#/api/core/list';
+import type { ListDateParams, ListOrder } from '#/api/core/list';
+import type { SiblingOrder } from '#/api/core/sibling-order';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
 export namespace MemberApi {
-  export interface CheckinListParams extends ListDateParams {
+  export interface CheckinListParams extends ListDateParams, ListOrder {
     memberId?: string;
     /** Business-date filters; createdFrom/createdTo filter the actual check-in time. */
     beginDate?: string;
@@ -14,13 +15,13 @@ export namespace MemberApi {
     exactTotal?: boolean;
   }
 
-  export interface NoticeListParams extends ListDateParams {
+  export interface NoticeListParams extends ListDateParams, ListOrder {
     keyword?: string;
     status?: number;
     targetType?: string;
   }
 
-  export interface BalanceLogListParams extends ListDateParams {
+  export interface BalanceLogListParams extends ListDateParams, ListOrder {
     memberId?: string;
     changeType?: string;
     username?: string;
@@ -29,12 +30,12 @@ export namespace MemberApi {
     exactTotal?: boolean;
   }
 
-  export interface GroupListParams extends ListDateParams {
+  export interface GroupListParams extends ListDateParams, ListOrder {
     keyword?: string;
     status?: number;
   }
 
-  export interface LoginLogListParams extends ListDateParams {
+  export interface LoginLogListParams extends ListDateParams, ListOrder {
     keyword?: string;
     success?: string;
     ip?: string;
@@ -42,7 +43,7 @@ export namespace MemberApi {
     exactTotal?: boolean;
   }
 
-  export interface PointsLogListParams extends ListDateParams {
+  export interface PointsLogListParams extends ListDateParams, ListOrder {
     memberId?: string;
     username?: string;
     changeType?: string;
@@ -51,7 +52,7 @@ export namespace MemberApi {
     exactTotal?: boolean;
   }
 
-  export interface LevelListParams extends ListDateParams {
+  export interface LevelListParams extends ListDateParams, ListOrder {
     keyword?: string;
     status?: number;
   }
@@ -118,7 +119,6 @@ export namespace MemberApi {
     pointsMin: number;
     discount: number;
     status: number;
-    sort: number;
     remark: string;
   }
 
@@ -129,7 +129,6 @@ export namespace MemberApi {
     pointsMin?: number;
     discount?: number;
     status?: number;
-    sort?: number;
     remark?: string;
   }
 
@@ -220,7 +219,6 @@ export namespace MemberApi {
     targetIds: string[];
     status: number;
     publishedAt: string;
-    sort: number;
     remark: string;
     recipientCount: number;
     readCount: number;
@@ -235,7 +233,10 @@ export namespace MemberApi {
   }
 }
 
-export async function getMemberListApi(params: Record<string, any>, options?: ListRequestOptions) {
+export async function getMemberListApi(
+  params: ListOrder & Record<string, any>,
+  options?: ListRequestOptions,
+) {
   return requestClient.get<{
     items: MemberApi.MemberItem[];
     searchableFields: string[];
@@ -428,9 +429,17 @@ export function setMemberNoticeStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/member/notice/status', { ids, status });
 }
 
-export function getMemberNoticeRecipientsApi(params: Record<string, any>) {
-  return requestClient.get<{ items: MemberApi.NoticeRecipientItem[]; total: number }>(
-    '/admin/member/notice/recipients',
-    { params },
-  );
+export function getMemberNoticeRecipientsApi(
+  params: Record<string, any>,
+  options?: ListRequestOptions,
+) {
+  return requestClient.get<{
+    items: MemberApi.NoticeRecipientItem[];
+    total: number;
+    totalCapped?: boolean;
+  }>('/admin/member/notice/recipients', { params, ...options });
+}
+
+export function sortMemberMenuApi(order: SiblingOrder) {
+  return requestClient.post('/admin/member/menu/sort', order);
 }

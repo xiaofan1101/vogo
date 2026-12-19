@@ -7,9 +7,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"vogo/internal/library/fieldpolicy"
-	"vogo/internal/library/i18n"
-	"vogo/internal/library/pgmodel"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -18,6 +15,10 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/envelope"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/listfilter"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/relations"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -72,8 +73,8 @@ func (s *Service) ItemList(ctx context.Context, namespaceID int64, in model.Conf
 		return nil, 0, err
 	}
 	if err = buildModel().
-		Fields("id,key,value,value_type,is_secret,status,sort,remark,created_by,updated_by,created_at,updated_at").
-		Order("sort ASC,key ASC,id ASC").Limit((page-1)*pageSize, pageSize).Scan(&items); err != nil {
+		Fields("id,key,value,value_type,is_secret,status,remark,created_by,updated_by,created_at,updated_at").
+		Order(listfilter.Order(ctx, "configItem", "", "key ASC, id ASC")).Limit((page-1)*pageSize, pageSize).Scan(&items); err != nil {
 		return nil, 0, err
 	}
 	keys := make([]string, 0, len(items))
@@ -170,7 +171,7 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 		}
 		data := do.ConfigItem{
 			Key: key, ValueType: valueType, IsSecret: in.IsSecret,
-			Status: in.Status, Sort: in.Sort, Remark: strings.TrimSpace(in.Remark), UpdatedBy: userID,
+			Status: in.Status, Remark: strings.TrimSpace(in.Remark), UpdatedBy: userID,
 		}
 		if !keepExistingSecret {
 			data.Value = value
@@ -346,13 +347,13 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 		for _, item := range items {
 			key := strings.TrimSpace(item.Key)
 			var existing configCenterSyncItem
-			if err := tx.Model(dao.ConfigItem.Table()).Fields("id,key,value,value_type,is_secret,status,sort,remark").Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Key: key}).LockUpdate().Scan(&existing); err != nil && !isConfigCenterNoRows(err) {
+			if err := tx.Model(dao.ConfigItem.Table()).Fields("id,key,value,value_type,is_secret,status,remark").Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Key: key}).LockUpdate().Scan(&existing); err != nil && !isConfigCenterNoRows(err) {
 				return err
 			}
 			if existing.Id > 0 && strategy == "ignore" {
 				continue
 			}
-			next := configCenterSyncItem{Key: key, Value: item.Value, ValueType: item.ValueType, IsSecret: item.IsSecret, Status: 1, Sort: existing.Sort, Remark: strings.TrimSpace(item.Remark)}
+			next := configCenterSyncItem{Key: key, Value: item.Value, ValueType: item.ValueType, IsSecret: item.IsSecret, Status: 1, Remark: strings.TrimSpace(item.Remark)}
 			if err := validateConfigItemFieldChange(ctx, configItemImportFields, next, existing); err != nil {
 				return err
 			}
@@ -414,7 +415,7 @@ func (s *Service) ItemExport(ctx context.Context, namespaceID int64) ([]model.Co
 	items := make([]model.ConfigCenterImportItem, 0)
 	err := dao.ConfigItem.Ctx(ctx).
 		Where(do.ConfigItem{TenantId: tenantIDFromContext(ctx), NamespaceId: namespaceID, Status: 1}).
-		Fields("key,value,value_type,is_secret,remark").Order("sort ASC,key ASC").Scan(&items)
+		Fields("key,value,value_type,is_secret,remark").Order("key ASC,id ASC").Scan(&items)
 	if err != nil {
 		return nil, err
 	}

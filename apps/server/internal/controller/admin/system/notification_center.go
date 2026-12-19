@@ -6,6 +6,7 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 
 	api "vogo/api/admin/system"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	notificationservice "vogo/internal/service/notification"
@@ -33,6 +34,10 @@ func (c *cNotificationCenter) SaveChannel(ctx context.Context, req *api.Notifica
 	return &api.NotificationChannelSaveRes{}, notificationservice.NotificationCenter().SaveChannel(ctx, input)
 }
 func (c *cNotificationCenter) Deliveries(ctx context.Context, req *api.NotificationDeliveriesReq) (*api.NotificationDeliveriesRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "delivery", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	var input model.NotificationDeliveryInput
 	if err := gconv.Scan(req, &input); err != nil {
@@ -74,6 +79,10 @@ func (c *cNotificationCenter) Templates(ctx context.Context, req *api.Notificati
 }
 
 func (c *cNotificationCenter) MessageTemplates(ctx context.Context, req *api.NotificationMessageTemplatesReq) (*api.NotificationMessageTemplatesRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "templates", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	items, total, err := notificationservice.NotificationCenter().MessageTemplates(ctx, req.Keyword, req.Status, req.Page, req.PageSize)
 	if err != nil {
 		return nil, err

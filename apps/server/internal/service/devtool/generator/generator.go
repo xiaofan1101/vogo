@@ -47,31 +47,34 @@ type GenColumn struct {
 
 // TplData 模板数据（基于 masterColumns 配置）
 type TplData struct {
-	Table        string
-	Module       string
-	Comment      string
-	Schema       string
-	EntityName   string
-	VarName      string
-	ModulePath   string
-	ShortTable   string
-	Resource     string // 资源码，见 ResourceCode
-	GenType      int
-	Options      map[string]interface{}
-	AllColumns   []GenColumn
-	EditColumns  []GenColumn  // isEdit=true 的字段，不含主键 id：主键总在编辑请求里，不随可编辑配置
-	ListColumns  []GenColumn  // isList=true：表格里显示的列
-	ItemColumns  []GenColumn  // 列表项里主键以外的字段：列表项总带主键 id（编辑、删除、状态开关按它调接口），其余字段按 isList
-	QueryColumns []GenColumn  // isQuery=true，不含审计列：创建时间区间总走「更多筛选」的 createdFrom/createdTo
-	QueryFields  []QueryField // QueryColumns 各自的请求参数、校验和查询条件，见 queryFieldOf
-	SortColumns  []GenColumn  // isSort=true
-	RecycleList  []GenColumn  // 回收站列表显示、按关键字搜索的列，见 recycleFieldsOf
-	References   []Reference  // 引用别的表 ID 的列，生成的 service 登记到 relations，见 referencesOf
-	HasStatus    bool         // 是否生成状态开关、状态接口和状态按钮：有名为 status 的整数或布尔列
-	Status       StatusSwitch // HasStatus 时 status 列的开关取值和类型
-	HasGTime     bool
-	HasGJSON     bool
-	Keys         Keys // 生成的接口复用的通用提示编码
+	Table           string
+	Module          string
+	Comment         string
+	Schema          string
+	EntityName      string
+	VarName         string
+	ModulePath      string
+	ShortTable      string
+	Resource        string // 资源码，见 ResourceCode
+	GenType         int
+	Options         map[string]interface{}
+	AllColumns      []GenColumn
+	EditColumns     []GenColumn  // isEdit=true 的字段，不含主键 id：主键总在编辑请求里，不随可编辑配置
+	ListColumns     []GenColumn  // isList=true：表格里显示的列
+	ItemColumns     []GenColumn  // 列表项里主键以外的字段：列表项总带主键 id（编辑、删除、状态开关按它调接口），其余字段按 isList
+	QueryColumns    []GenColumn  // isQuery=true，不含审计列：创建时间区间总走「更多筛选」的 createdFrom/createdTo
+	QueryFields     []QueryField // QueryColumns 各自的请求参数、校验和查询条件，见 queryFieldOf
+	DefaultOrder    string       // 由生成配置决定，与运行时表头排序无关
+	Sortable        []string
+	HasManualOrder  bool
+	EditManualOrder bool
+	RecycleList     []GenColumn  // 回收站列表显示、按关键字搜索的列，见 recycleFieldsOf
+	References      []Reference  // 引用别的表 ID 的列，生成的 service 登记到 relations，见 referencesOf
+	HasStatus       bool         // 是否生成状态开关、状态接口和状态按钮：有名为 status 的整数或布尔列
+	Status          StatusSwitch // HasStatus 时 status 列的开关取值和类型
+	HasGTime        bool
+	HasGJSON        bool
+	Keys            Keys // 生成的接口复用的通用提示编码
 }
 
 // PrimaryKeyName 是生成代码要求的主键列名：列表项、详情和编辑都按它传记录，主键检查也按它。
@@ -103,7 +106,10 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 	}
 
 	// 按条件过滤列
-	var editColumns, listColumns, itemColumns, queryColumns, sortColumns []GenColumn
+	var editColumns, listColumns, itemColumns, queryColumns []GenColumn
+	var order []string
+	sortable := []string{}
+	var manual, editManual bool
 	var status StatusSwitch
 	hasStatus := false
 	for _, col := range allColumns {
@@ -111,6 +117,11 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 			status, hasStatus = statusSwitchOf(col)
 		}
 		// 编辑请求、详情和 model 总带主键 Id（新增时为空、编辑时按它更新），主键不再作为可编辑字段，否则会生成两个 Id。
+		if col.Name == "sort" {
+			manual = col.IsList
+			editManual = col.IsEdit
+			col.Required = false
+		}
 		if col.IsEdit && col.Name != PrimaryKeyName {
 			editColumns = append(editColumns, col)
 		}
@@ -124,11 +135,21 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		if col.IsQuery && !auditColumns[col.Name] {
 			queryColumns = append(queryColumns, col)
 		}
-		if col.IsSort {
-			sortColumns = append(sortColumns, col)
+		if col.IsSort && col.Name != "id" && col.Name != "sort" {
+			order = append(order, col.Name+" ASC")
+		}
+		if col.IsList && (col.Name == "code" || col.Name == "id") {
+			sortable = append(sortable, col.TsName)
 		}
 	}
 
+	// 数字人工顺序优先。没有业务排序列时，新建记录在前。
+	defaultOrder := "id DESC"
+	if manual || editManual {
+		defaultOrder = "sort ASC, id ASC"
+	} else if len(order) > 0 {
+		defaultOrder = strings.Join(append(order, "id ASC"), ", ")
+	}
 	data := TplData{
 		Table:        tableName,
 		Module:       moduleName,
@@ -146,13 +167,13 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		ListColumns:  statusAndSortLast(listColumns),
 		ItemColumns:  itemColumns,
 		QueryColumns: queryColumns,
-		SortColumns:  sortColumns,
-		RecycleList:  recycleFieldsOf(itemColumns),
-		HasStatus:    hasStatus,
-		Status:       status,
-		HasGTime:     usesGoType("gtime.Time", itemColumns, editColumns),
-		HasGJSON:     usesGoType("gjson.Json", itemColumns, editColumns),
-		Keys:         commonKeys,
+		DefaultOrder: defaultOrder, Sortable: sortable, HasManualOrder: manual, EditManualOrder: editManual,
+		RecycleList: recycleFieldsOf(itemColumns),
+		HasStatus:   hasStatus,
+		Status:      status,
+		HasGTime:    usesGoType("gtime.Time", itemColumns, editColumns),
+		HasGJSON:    usesGoType("gjson.Json", itemColumns, editColumns),
+		Keys:        commonKeys,
 	}
 	data.QueryFields = queryFieldsOf(data)
 	data.References = referencesOf(data)

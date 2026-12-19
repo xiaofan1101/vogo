@@ -107,7 +107,7 @@ func TestDisabledCategoryHidesItsWholeBranchFromThePortalPostgres(t *testing.T) 
 	moveChild := func(pid int64) {
 		t.Helper()
 		if err := Cms().DocumentCategorySave(ct.ActorContext(), &model.CmsCategoryEditInput{Id: child, Pid: pid,
-			Name: fmt.Sprintf("分类%d", child), Slug: fmt.Sprintf("public-category-%d", child), Status: consts.StatusEnabled, Sort: 1}); err != nil {
+			Name: fmt.Sprintf("分类%d", child), Slug: fmt.Sprintf("public-category-%d", child), Status: consts.StatusEnabled, Sort: new(1)}); err != nil {
 			t.Fatal(err)
 		}
 	}

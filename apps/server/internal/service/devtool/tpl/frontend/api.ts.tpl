@@ -5,6 +5,8 @@ import { requestClient } from '#/api/request';
 
 export namespace {{.EntityName}}Api {
   export interface ListParams {
+    sortBy?: string;
+    sortDirection?: 'asc' | 'desc';
     createdFrom?: string;
     createdTo?: string;
     filters?: string;

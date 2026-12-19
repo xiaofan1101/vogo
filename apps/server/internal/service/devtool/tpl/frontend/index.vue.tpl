@@ -3,6 +3,7 @@
 import type { {{.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
 import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
+{{if .HasManualOrder}}import {createManualOrderColumn} from '#/utils/manual-order-column';{{end}}
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
@@ -65,8 +66,9 @@ const deletedFields = computed(() => [{{range .RecycleList}}
 const editOpen = ref(false);
 const editRecordId = ref<null | string>(null);
 
-const columns = computed(() => [{{range $index, $column := .ListColumns}}
-  { {{if eq $index 0}}fixed: 'left' as const, {{end}}dataIndex: '{{.TsName}}', title: $t('{{webFieldKey $ .}}'), width: {{listColumnWidth .}}{{if or (eq .Align "center") (eq .Align "right")}}, align: '{{.Align}}' as const{{end}} },{{end}}
+const columns = computed(() => [{{range $index, $column := .ListColumns}}{{if eq .Name "sort"}}
+ createManualOrderColumn(),{{else}}
+  { {{if eq $index 0}}fixed: 'left' as const, {{end}}dataIndex: '{{.TsName}}', title: $t('{{webFieldKey $ .}}'), width: {{listColumnWidth .}}{{if or (eq .Align "center") (eq .Align "right")}}, align: '{{.Align}}' as const{{end}} },{{end}}{{end}}
   ...createAuditColumns(),
   createActionColumn(2),
 ]);
@@ -83,7 +85,7 @@ const {
   statusRequest: (ids, enabled) => set{{.EntityName}}StatusApi(ids, enabled ? {{.Status.On}} : {{.Status.Off}}),{{end}}
 });
 
-const { applied, refresh, search: handleSearch } = useListQuery({
+const { applied, sorting,refresh, search: handleSearch } = useListQuery({
   clearSelection: clearBatchSelection,
   filters: () => {
 {{if or (.HasQuery "time") (.HasQuery "date")}}    // 时间区间按界面时区转成 RFC 3339，日期区间是 YYYY-MM-DD；终点都不包含（时间加一秒、日期加一天）。
@@ -101,17 +103,19 @@ const { applied, refresh, search: handleSearch } = useListQuery({
 });
 
 async function loadData() {
+  const request=sorting.start();
   loading.value = true;
   try {
     const res = await get{{.EntityName}}ListApi({
-      ...applied.value,
+      ...applied.value, ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
+    if(!request.accept()) return;
     dataSource.value = res.items;
     pagination.total = res.total;
   } finally {
-    loading.value = false;
+    if(request.finish())loading.value = false;
   }
 }
 
@@ -122,11 +126,13 @@ function handleTableChange(pag: { current?: number; pageSize?: number }) {
 }
 
 function handleDataViewChange() {
+ sorting.reset(true);
   pagination.current = 1;
   void refresh();
 }
 
 function handleReset() {
+ sorting.reset();
   searchForm.value = {};{{range .QueryFields}}{{if and .Range (or (eq .Kind "time") (eq .Kind "date"))}}
   {{.Col.TsName}}Range.value = undefined;{{end}}{{end}}
   resetListFilters(extraFilters);
@@ -234,7 +240,7 @@ useFieldAccess('{{.Resource}}');
         @enable="handleBatchStatus(true)"{{end}}
       />
     </template>
-    <a-table
+    <a-table :sorting="sorting" sort-resource="{{.Resource}}"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="dataSource"

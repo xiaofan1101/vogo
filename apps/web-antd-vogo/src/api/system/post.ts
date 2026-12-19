@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 
 import { requestClient } from '#/api/request';
 
@@ -11,7 +12,7 @@ export namespace PostApi {
     sort: number;
     remark: string;
   }
-  export interface ListParams {
+  export interface ListParams extends ListOrder {
     code?: string;
     createdFrom?: string;
     createdTo?: string;

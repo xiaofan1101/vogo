@@ -20,6 +20,7 @@ import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
+import ManualOrderInput from '#/components/manual-order-input.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
@@ -34,6 +35,7 @@ import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
+import { createManualOrderColumn } from '#/utils/manual-order-column';
 
 import { publicationActions } from '../publication-actions';
 
@@ -84,12 +86,7 @@ const columns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   { dataIndex: 'status', title: $t('cms.common.status'), width: LIST_WIDTH.status },
-  {
-    dataIndex: 'sort',
-    align: 'right' as const,
-    title: $t('cms.common.sort'),
-    width: LIST_WIDTH.sort,
-  },
+  createManualOrderColumn(),
   ...createAuditColumns(),
   createActionColumn(3),
 ]);
@@ -146,7 +143,7 @@ function resetForm() {
     seoKeywords: '',
     seoTitle: '',
     slug: '',
-    sort: 0,
+    sort: undefined,
     status: 0,
     summary: '',
     title: '',
@@ -361,6 +358,7 @@ useFieldAccess('cms:article');
               <a-radio :value="2">{{ $t('cms.article.offline') }}</a-radio>
             </a-radio-group>
           </a-form-item>
+          <ManualOrderInput v-model:value="form.sort" />
         </FormSection>
       </a-form>
     </FormDrawer>

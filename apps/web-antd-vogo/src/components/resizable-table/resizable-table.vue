@@ -5,12 +5,15 @@ import type { StyleValue } from 'vue';
 
 import type { ResizableTableColumn } from './column-resize';
 
+import type { ListSorting, SortResource } from '#/composables/use-list-sorting';
+
 import { cloneVNode, computed, isVNode, onBeforeUnmount, onMounted, ref, useAttrs } from 'vue';
 
 import { useElementSize } from '@vueuse/core';
 import { message, Table } from 'ant-design-vue';
 
 import { useFieldAccess } from '#/composables/use-field-access';
+import { sortableFields } from '#/composables/use-list-sorting';
 import { formatListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { downloadTable } from '#/utils/table-file';
@@ -46,9 +49,17 @@ const props = withDefaults(
     loading?: TableProps['loading'];
     pagination?: TableProps['pagination'];
     scroll?: TableProps['scroll'];
+    sorting?: ListSorting;
+    sortResource?: SortResource;
+    sortFields?: string[];
+    localSort?: string[];
   }>(),
   {
     columns: undefined,
+    sorting: undefined,
+    sortResource: undefined,
+    sortFields: undefined,
+    localSort: undefined,
     dataFieldResource: undefined,
     dataSource: undefined,
     loading: false,
@@ -87,8 +98,39 @@ const visibleColumns = computed(() =>
     access.canView(column.dataIndex ?? column.key, props.dataFieldResource),
   ),
 );
+const sortable = computed(() =>
+  sortableFields(props.sortResource).filter(
+    (key) => !props.sortFields || props.sortFields.includes(key),
+  ),
+);
+const busy = computed(
+  () =>
+    props.loading === true ||
+    (Boolean(props.loading) &&
+      typeof props.loading === 'object' &&
+      props.loading.spinning !== false),
+);
 const resizableColumns = computed(() => {
-  const columns = withResizableColumns(visibleColumns.value, widths.value) as TableProps['columns'];
+  const columns = (
+    withResizableColumns(visibleColumns.value, widths.value) as TableProps['columns']
+  )?.map((column) => {
+    const field = String('dataIndex' in column ? column.dataIndex : column.key);
+    const params = props.sorting?.params;
+    let sortOrder: 'ascend' | 'descend' | null = null;
+    if (params?.sortBy === field) sortOrder = params.sortDirection === 'asc' ? 'ascend' : 'descend';
+    if (props.localSort?.includes(field)) {
+      return {
+        ...column,
+        ...(params ? { sortOrder } : {}),
+        sorter: (a: Record<string, unknown>, b: Record<string, unknown>) =>
+          String(a[field] ?? '').localeCompare(String(b[field] ?? ''), undefined, {
+            numeric: true,
+          }),
+      };
+    }
+    if (!props.sorting || !sortable.value.includes(field)) return column;
+    return { ...column, sorter: true, sortOrder };
+  });
   if (!columns || !narrow.value) return columns;
   // 窄容器中解除两侧固定，给中间内容留出可滚动的空间。
   return columns.map((column) => ({ ...column, fixed: false as const }));
@@ -140,6 +182,25 @@ function tableAttrs() {
         : node;
     forwarded[selectionKey] = { ...selection, renderCell };
   }
+  const sorting = props.sorting;
+  if (sorting) {
+    const onChange = forwarded.onChange as TableProps['onChange'];
+    const handler: NonNullable<TableProps['onChange']> = (page, filters, sorter, extra) => {
+      if (extra.action !== 'sort') return onChange?.(page, filters, sorter, extra);
+      const current = Array.isArray(sorter) ? sorter[0] : sorter;
+      const key = String(current?.field ?? current?.columnKey ?? '');
+      if (props.localSort?.length) {
+        if (!current?.order || props.localSort.includes(key)) sorting.apply(key, current?.order);
+        return;
+      }
+      if (!current?.order || sortable.value.includes(key)) {
+        void sorting.change(key, current?.order).catch(() => {
+          // 请求层已经提示错误，加载结束时 finish() 恢复上次成功的排序和页码。
+        });
+      }
+    };
+    forwarded.onChange = handler;
+  }
   return forwarded;
 }
 
@@ -188,6 +249,7 @@ onMounted(() => {
     element: () => tableRef.value?.$el,
     counts,
     exportable,
+    busy,
     run: exportPage,
   });
 });
@@ -258,6 +320,7 @@ async function exportPage(selectedOnly: boolean) {
       v-if="!registry && exportable"
       class="app-table__export"
       :read-counts="counts"
+      :disabled="busy"
       :run="exportPage"
       :size="paginationSize()"
     />

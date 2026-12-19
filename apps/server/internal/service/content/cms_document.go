@@ -47,7 +47,7 @@ func (s *sCms) DocumentCategoryList(ctx context.Context, input *model.CmsCategor
 		items := []model.CmsCategoryItem{}
 		if err := buildModel().
 			Fields("cat.id, cat.pid, cat.name, cat.slug, cat.status, cat.sort, cat.remark, cat.created_by, cat.updated_by, cat.created_at, cat.updated_at").
-			Order("cat.sort ASC, cat.id ASC").
+			Order(listfilter.Order(ctx, "docCategory", "cat.", "cat.sort ASC, cat.id ASC")).
 			Limit((input.Page-1)*input.PageSize, input.PageSize).
 			Scan(&items); err != nil {
 			return err
@@ -104,8 +104,12 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 		if err != nil {
 			return err
 		}
+		position, orderErr := pgmodel.ManualOrder(dao.CmsCategory.Ctx(ctx).TX(tx).Where(do.CmsCategory{TenantId: tenantID, Type: consts.CmsDocumentType}), input.Sort, input.Id == 0, 0)
+		if orderErr != nil {
+			return orderErr
+		}
 		data := do.CmsCategory{Pid: input.Pid, Name: strings.TrimSpace(input.Name), Slug: slug,
-			Status: input.Status, Sort: input.Sort, Remark: input.Remark}
+			Status: input.Status, Sort: position, Remark: input.Remark}
 		if input.Id > 0 {
 			data.UpdatedBy = userID
 			return updateDocumentCategoryTx(ctx, tx, tenantID, input.Id, data, pathStatus)
@@ -290,9 +294,13 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 				return err
 			}
 		}
+		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantID, Type: consts.CmsDocumentType}), input.Sort, input.Id == 0, 0)
+		if orderErr != nil {
+			return orderErr
+		}
 		data := do.CmsArticle{
 			CategoryId: input.CategoryId, Title: strings.TrimSpace(input.Title), Slug: slug,
-			Summary: input.Summary, Content: input.Content, Type: consts.CmsDocumentType, Status: input.Status, Sort: input.Sort,
+			Summary: input.Summary, Content: input.Content, Type: consts.CmsDocumentType, Status: input.Status, Sort: position,
 			SeoTitle: input.SeoTitle, SeoKeywords: input.SeoKeywords, SeoDescription: input.SeoDescription,
 		}
 		if input.Id > 0 {

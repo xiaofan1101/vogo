@@ -6,6 +6,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/tenant"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/model"
 	tenantbackup "vogo/internal/service/tenant/backup"
 )
@@ -17,6 +18,10 @@ type cTenantDataExport struct{}
 
 // List 查看本租户的数据导出记录
 func (c *cTenantDataExport) List(ctx context.Context, req *v1.TenantDataExportListReq) (res *v1.TenantDataExportListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "dataExport", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := tenantbackup.TenantDataExport().List(ctx, &model.TenantDataExportListInput{Page: req.Page, PageSize: req.PageSize})
 	if err != nil {
 		return nil, err

@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 
 import { requestClient } from '#/api/request';
 
@@ -121,11 +122,13 @@ export async function saveConfigSettingsApi(data: ConfigApi.SaveParams) {
 }
 
 /** 获取系统配置变更记录 */
-export async function getConfigChangesApi(params: {
-  key?: string;
-  page: number;
-  pageSize: number;
-}) {
+export async function getConfigChangesApi(
+  params: ListOrder & {
+    key?: string;
+    page: number;
+    pageSize: number;
+  },
+) {
   return requestClient.get<{ items: ConfigApi.Change[]; total: number }>('/admin/config/changes', {
     params,
   });

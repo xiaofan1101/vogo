@@ -126,7 +126,7 @@ func (s *sSMS) TemplateList(ctx context.Context, input *model.SmsTemplateListInp
 		}
 		output.Total = total
 		if err := query.Fields("id,code,name,content,provider_template_id,signature,status,remark,created_by,updated_by,created_at,updated_at").
-			Order("created_at DESC,id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items); err != nil {
+			Order(listfilter.Order(ctx, "smsTemplate", "", "created_at DESC, id DESC")).Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items); err != nil {
 			return err
 		}
 		return audituser.FillTx(ctx, tx, tenantID, output.Items, func(item *model.SmsTemplateItem) *model.AuditInfo {
@@ -617,7 +617,7 @@ func (s *sSMS) LogList(ctx context.Context, input *model.SmsLogListInput) (*mode
 		}
 		output.Total, output.TotalCapped = total, totalCapped
 		var rows []entity.SmsSendLog
-		if err = query.Order("created_at DESC,id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+		if err = query.Order(listfilter.Order(ctx, "smsLog", "", "created_at DESC, id DESC")).Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {

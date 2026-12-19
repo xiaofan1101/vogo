@@ -43,7 +43,7 @@ const formData = ref<GenApi.CodesDetail>({
     headOps: [],
     columnOps: [],
     autoOps: [],
-    menu: { pid: '0', icon: '', name: '', sort: 0 },
+    menu: { pid: '0', icon: '', name: '' },
     presetStep: { formGridCols: 2 },
   },
   dbName: '',
@@ -123,7 +123,7 @@ const masterColumns = computed(() => [
   { dataIndex: 'formGridSpan', key: 'formGridSpan', width: 100 },
   { dataIndex: 'isList', title: $t('dev.texts.list'), width: 50 },
   { dataIndex: 'isExport', title: $t('dev.texts.export'), width: 70 },
-  { dataIndex: 'isSort', title: $t('dev.texts.sortOrder'), width: 90 },
+  { dataIndex: 'isSort', title: $t('dev.texts.defaultOrder'), width: 130 },
   { dataIndex: 'isQuery', title: $t('dev.texts.search'), width: 70 },
   { dataIndex: 'queryWhere', title: $t('dev.texts.queryCondition'), width: 130 },
   { dataIndex: 'align', title: $t('dev.texts.alignment'), width: 90 },
@@ -353,7 +353,7 @@ useFieldAccess('dev:gen');
             <section class="mt-6">
               <h2 class="mb-3 text-base font-semibold">{{ $t('dev.texts.menuConfiguration') }}</h2>
               <a-row :gutter="16">
-                <a-col :sm="6" :xs="12">
+                <a-col :sm="8" :xs="24">
                   <a-form-item :label="$t('dev.texts.parentMenu')">
                     <a-tree-select
                       v-model:value="formData.options.menu.pid"
@@ -367,26 +367,17 @@ useFieldAccess('dev:gen');
                     />
                   </a-form-item>
                 </a-col>
-                <a-col :sm="6" :xs="12">
+                <a-col :sm="8" :xs="24">
                   <a-form-item :label="$t('dev.texts.menuName')">
                     <a-input v-model:value="formData.options.menu.name" />
                   </a-form-item>
                 </a-col>
-                <a-col :sm="6" :xs="12">
+                <a-col :sm="8" :xs="24">
                   <a-form-item :label="$t('dev.texts.menuIcon')">
                     <IconPicker
                       v-model="formData.options.menu.icon"
                       :page-size="48"
                       prefix="lucide"
-                    />
-                  </a-form-item>
-                </a-col>
-                <a-col :sm="6" :xs="12">
-                  <a-form-item :label="$t('dev.texts.menuOrder')">
-                    <a-input-number
-                      v-model:value="formData.options.menu.sort"
-                      :min="0"
-                      style="width: 100%"
                     />
                   </a-form-item>
                 </a-col>

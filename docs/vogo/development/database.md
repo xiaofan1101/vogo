@@ -63,10 +63,11 @@
 | `id` | `bigint NOT NULL` | 和 `tenant_id` 组成主键 `(tenant_id, id)`；由 service 用 `snowflake.GenID()` 生成，数据库不设默认值；种子数据用固定的小整数 |
 | `tenant_id` | `character varying(32) DEFAULT 'default' NOT NULL` | 租户业务表必有 |
 | `status` | `smallint DEFAULT 1 NOT NULL` + `CHECK (status IN (1, 2))` | 1 启用、2 停用（`consts.StatusEnabled`），多状态按业务定义 |
-| `sort` | `integer DEFAULT 0 NOT NULL` | 有排序需求时加 |
+| `sort` | `integer DEFAULT 0 NOT NULL` | 仅需保存人工顺序或专用业务顺序时加，表头排序不加列 |
 | `remark` | `text DEFAULT '' NOT NULL` | 有备注需求时加 |
 | `created_by`、`updated_by`、`deleted_by` | `bigint` | 由 service 写入 |
-| `created_at`、`updated_at` | `timestamp with time zone DEFAULT now()` | 由 GoFrame 自动维护，代码不赋值 |
+| `created_at` | `timestamp with time zone DEFAULT now() NOT NULL` | 每行都必须有创建时间；由 GoFrame 自动维护，代码不赋值 |
+| `updated_at` | `timestamp with time zone DEFAULT now()` | 由 GoFrame 自动维护，代码不赋值 |
 | `deleted_at` | `timestamp with time zone` | 软删除；有它时 ORM 查询自动加 `IS NULL` |
 
 ```sql
@@ -77,12 +78,11 @@ CREATE TABLE shared.cms_category (
     name character varying(100) NOT NULL,
     slug character varying(120) NOT NULL,
     status smallint DEFAULT 1 NOT NULL,
-    sort integer DEFAULT 0 NOT NULL,
     remark text DEFAULT ''::text NOT NULL,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT cms_category_pkey PRIMARY KEY (tenant_id, id),
@@ -95,6 +95,8 @@ CREATE POLICY tenant_isolation_cms_category ON shared.cms_category USING (tenant
 ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 ```
 
+- 列表分页必须有唯一的顺序。租户表默认 `id DESC`，平台字符串主键表默认 `created_at DESC, id DESC`，人工顺序为 `sort ASC, id ASC`，特定业务顺序见[逐页清单](../design/2026-12-18-list-sorting.md)。表头排序追加同向唯一键，空值沿用 PostgreSQL 默认规则。
+- 大表开放表头排序需同时满足三点。已有以租户和排序列或对应表达式开头的适用索引，部分索引的条件与查询一致。字段非空。连库巡检实际执行双向排序，且 [SQL 大数据量测试](../design/2026-12-14-sql-performance-test.md)在 1,000 万档通过性能判定。仓库检查 `repocheck/list_sorting_test.go` 核对列和索引前缀，执行计划还需用真实过滤范围验证。不要按表头数量批量加索引。
 - 主键写 `PRIMARY KEY (tenant_id, id)`，不另建只有 `tenant_id` 的索引：主键就是租户索引。主键只建在 `id` 上时，按 `id` 排序取数会顺着主键扫过别的租户的行（见「索引、约束与查询」）。`id` 只在租户内由数据库保证唯一，全局唯一靠雪花 ID：节点号由 `public.server_node` 的租约分配，同一时刻不会有两个实例用同一个节点号；租户表的查询都受 RLS 限制，只看得到当前租户的行。没有 `id` 的表（如 `auth_session_version`）主键也以 `tenant_id` 开头。
 - 命名：主键 `<表>_pkey`，普通索引 `idx_<表>_<列>`，唯一索引 `uk_<表>_<列>`（软删除表带 `WHERE deleted_at IS NULL`），检查约束 `chk_<表>_<含义>`，RLS 策略 `tenant_isolation_<表>`。
 - `CHECK` 写成表尾的命名约束，不写在列定义上。
@@ -135,6 +137,26 @@ ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 - 大表列表（日志、会员、文件、短信记录、任务执行、通知投递、流程实例等一个租户就能有几百万行的表）的页面接口，总数只数到 `pgmodel.ListTotalCap`（10000）条、只能翻到前 10000 条：列表接口在查询前调用 `pgmodel.WithCappedListTotal` 和 `pgmodel.CheckListPage`，总数用 `pgmodel.ListTotal` 数，超过时返回 `total=10000`、`totalCapped=true`。页面这时先显示「10,000+ 条，正在统计总数…」，再用同样的条件带 `exactTotal=true` 请求一次（控制器调用 `pgmodel.WithExactListTotal`）：这次总数数全，最多数 `pgmodel.ExactListTotalTimeout`（10 秒，用数据库的 `statement_timeout`，在保存点里设、数完回滚到保存点），数不完仍返回 `totalCapped=true`，页面显示「10,000+」；不缓存，每次查询都重新数；翻页范围不变。门户等不用登录的接口不提供 `exactTotal`，免得匿名请求反复触发整表计数。精确总数要把这个租户的行全数一遍（100 万行约 120 毫秒，和行数成正比），封顶后不到 1 毫秒；翻到第 5000 页要先跳过 10 万行（约 200 毫秒），封顶后最深的一页约 18 毫秒。导出、后台任务复用同一个列表查询时不带这个标记，总数照旧数全。新增这类大表列表时照做。
 - 大数据量下各功能 SQL 的耗时用 SQL 大数据量性能测试（`scripts/vogo/perf/sqlperf.sh`，设计见 [SQL 大数据量性能测试](../design/2026-12-14-sql-performance-test.md)）检查：它采集连库测试发出的全部 SQL，到按档位造好的大库上逐条执行并判红黄绿。新加的表要在 `apps/server/hack/tools/sqlperf/profile.yaml` 登记它的类（仓库检查会拦）；连库测试没走到的功能测不到。
 - 关键字搜索（前后都带 `%` 的 `ILIKE`）的模式用 `pgmodel.LikeContains` 拼：关键字里的 `%`、`_`、`\` 按普通字符搜。大表上常搜的列建 trigram 索引（`USING gin (列 gin_trgm_ops)`，要 `public.sql` 里装的 `pg_trgm` 扩展）；同一条查询常和渠道、状态这类等值条件一起用时，把等值列放进同一个 GIN 索引（`USING gin (列 gin_trgm_ops, channel, status)`，要 `btree_gin` 扩展），在索引里一起求交，不用取出全部关键字命中再逐行回表筛；一条搜索用 OR 查几列时每一列都要有，缺一列就只能全扫。trigram 至少要 3 个字符，更短的关键字仍按顺序扫，但列表总数封顶后扫到 10000 条命中就停。100 万行的日志按用户名搜，命中 200 条时从约 200 毫秒降到 2.5 毫秒。
+
+## SQL 性能库复用
+
+本机千万档共用 PostgreSQL 容器 `vogo-postgres-perf`（默认 `127.0.0.1:15433`）和数据卷 `vogo-postgres-perf-data`。其中的 `vogo_deleted_test_sqlperf` 是常驻样本库，测试结束后保留。即使库名以 `vogo_deleted_test_` 开头，也不能按普通测试库清理。入口见 [sqlperf.sh](../../../scripts/vogo/perf/sqlperf.sh) 和[性能测试设计第六节](../design/2026-12-14-sql-performance-test.md#六放在哪怎么跑)。
+
+在仓库根目录执行。先查现有容器和卷，容器已停止时用 `scripts/vogo/perf/sqlperf.sh start` 启动原容器。如果只剩卷，先确认可以挂回原卷。容器运行后可只读检查装数记录。
+
+```bash
+docker ps -a --filter 'name=^/vogo-postgres-perf$'
+docker volume ls --filter 'name=^vogo-postgres-perf-data$'
+docker exec vogo-postgres-perf psql -X -U postgres -d vogo_deleted_test_sqlperf \
+  -c 'SELECT n, version, loaded_at FROM sqlperf_seed.dataset'
+```
+
+1. 用 `scripts/vogo/perf/sqlperf.sh tool prepare -n 10000000` 核对档位和版本。已有库匹配时直接复用。**库不存在时本命令会建库装数**，仅查询状态时用上面的只读命令。版本由 [dataset.go](../../../apps/server/hack/tools/sqlperf/dataset.go) 对当前初始化 SQL、`test-data.sql` 和 `profile.yaml` 计算摘要。
+2. SQL 变动后先用 `scripts/vogo/perf/sqlperf.sh record` 重新采集。采集库与常驻库分开，采集不需要重装大库。已有当前语句时可用 `-callers` 限定调用方并用 `-name` 单独保存结果。例如复测运行环境列表可执行 `scripts/vogo/perf/sqlperf.sh tool check -callers 'runtimeEnvironmentList$' -name environment`。
+3. 版本不匹配时先查实际差异。仅需增加索引等不影响已装数据的结构变更时，按授权在性能库补齐，和按当前初始化 SQL 新建的一次性库核对结构、约束、索引及样本后，才可执行 `scripts/vogo/perf/sqlperf.sh tool prepare -n 10000000 -remark`。该参数只更新标记，不会修改结构或验证数据。不可用 `-remark` 或 `-adopt` 掩盖不一致。
+4. 档位、数据语义或造数规则改变，无法复用时，先说明原因、预计耗时和空间需求，得到维护人同意再重建。完成后检查装载报告中的跳表及失败批次，核对关键表行数，再执行一次同档位的 `prepare` 确认复用。未经明确授权，不执行 `-force`、`tenants -drop-big` 或 `destroy`。
+
+普通连库测试及 `record` 采集使用一次性库。大库上的测量限于只读或回滚事务，`scenario` 等需要实际修改数据的场景使用副本。仅清理本次创建的临时库和副本，保留常驻样本库及数据卷。
 
 ## PostgreSQL 专项规范
 
@@ -222,13 +244,13 @@ SELECT 'max_locks_per_transaction ≥ 512',
   - `public.sql`、`tenant_partitions.sql`、`shared.sql`：表、索引、约束、RLS 策略、租户分区函数和种子数据。由建表账号（线上是 Archery 等平台用的账号）依次执行，不出现任何数据库账号名、`GRANT`、`ALTER DEFAULT PRIVILEGES` 或 `DO` 语句块；`public.sql`、`shared.sql` 也不出现 `REVOKE`，`tenant_partitions.sql` 只把函数默认的执行权限从 `PUBLIC` 收回。`tenant_partitions.sql` 的函数以建表账号的身份建删分区，所以建表账号要一直保留本库的 `CREATE` 权限（每个租户建一个 schema），shared 下的父表也都要归它所有（挂分区、摘分区要求父表属主）；开发库和测试库的建表账号是超级用户，可视化建表建出的、归 `vogo_schema_owner` 所有的表也能挂分区。`shared.sql` 开头的 `set_config('app.tenant_id', 'default', false)` 要和后面的种子数据在同一个连接里执行：租户表强制启用 RLS，连表的属主写入也要求当前租户是 `default`。
   - `roles.sql`：线上唯一的运行账号 `vogo_app` 和它的授权（含两个分区函数的执行权限）。建完表后由运维用超级用户执行一次；账号名可以换成运维的命名，换名时一并改 `database.default.user`。PostgreSQL 的 `GRANT ... ON ALL TABLES` 只管执行时已有的表，所以它还对现有表的属主设了默认权限（`ALTER DEFAULT PRIVILEGES FOR ROLE`），以后建的表自动授权；换了建表账号时，对新账号也执行一次这两句。
   - `devtool.sql`：开发环境的可视化建表账号 `vogo_ddl`、`vogo_schema_owner` 和受控建表函数。代码生成在生产模式禁用，线上不执行；开发库和测试库在 `roles.sql` 之后执行。
-- 同目录的 `test-data.sql`、`test-data-cleanup.sql` 不属于初始化：是后台手工测试用的全系统测试数据和它的清理，只在开发库、测试库按需手工执行，建库、集成测试和打包都不执行它们。用法、账号和覆盖范围见[手工测试数据](test-data.md)；表结构或种子变化时同步更新这两个文件。
+- 同目录的 `test-data.sql`、`test-data-cleanup.sql` 用于后台手工测试，普通建库、集成测试和打包都不执行。性能工具首次装载大库时额外执行 `test-data.sql` 作为造数样本。用法、账号和覆盖范围见[手工测试数据](test-data.md)，表结构或种子变化时同步更新这两个文件。
 - 禁止在初始化 SQL 中加入 `DROP SCHEMA`、`DROP TABLE`、`TRUNCATE` 等破坏性清理语句；数据库清理由人工执行。唯一的例外是 `tenant_partitions.sql` 里清除租户的函数体（运行时删到期租户的分区和空 schema），初始化本身不删任何东西（`TestInitSQLDoesNotDestroyExistingDatabaseObjects` 检查）。
 - 禁止在同一 SQL 文件混写 PostgreSQL 与 MySQL 方言；未来引入 MySQL 时必须使用独立目录和独立结构契约测试。
 - 禁止只修改运行中的本地数据库；表结构变化必须同步初始化 SQL、主键、租户字段、RLS、索引、唯一约束、`CHECK`、字段注释、种子及测试。
 - 禁止在生产请求链路自动执行未经审查的结构迁移；生产 DDL 必须先评估锁、表重写、WAL/binlog、复制延迟、磁盘和回滚方案。
 - 表结构确定并应用到本地数据库后才能执行 `gf gen dao`；禁止手工修改 `dao/do/entity` 生成代码。
-- 开发库（`vogo`）由维护人自己删库重建；代码代理不对它执行写操作，也不写开发库同步脚本。测试、验证和 `gf gen dao` 连按当前 `public.sql`、`tenant_partitions.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建的一次性库（命名 `vogo_deleted_test_<用途>`），用完删除。
+- 开发库（`vogo`）由维护人自己删库重建，代码代理不对它执行写操作，也不写开发库同步脚本。普通连库测试、结构验证和 `gf gen dao` 连按当前 `public.sql`、`tenant_partitions.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建的一次性库（命名 `vogo_deleted_test_<用途>`），用完删除。大数据量性能测试遵循 [SQL 性能库复用](#sql-性能库复用)。
 - 生成代码的列顺序和字段注释取自所连的库，本地库必须与初始化 SQL 完全一致，否则别人对新建的库重新生成时会出现无关改动：
   - 新增列写在 `CREATE TABLE` 的末尾，与本地执行 `ALTER TABLE ... ADD COLUMN` 后的位置一致；
   - 修改字段注释时，本地库同步执行同样的 `COMMENT ON COLUMN`；

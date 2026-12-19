@@ -64,7 +64,6 @@ describe('complete list filters', () => {
         'filter.validUntil.from',
         'filter.validityState',
         'filter.lockedUntil.from',
-        'filter.sort.min',
         'filter.remark',
         'filter.createdByName',
         'filter.updatedByName',

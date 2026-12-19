@@ -80,12 +80,10 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 		return nil, err
 	}
 
-	offset := (req.Page - 1) * req.PageSize
+	order := listfilter.Order(ctx, "operLog", "l.", "l.created_at DESC, l.id DESC")
 	var result []model.OperLogItem
-	if err := buildModel().
+	if err := pgmodel.OrderedPage(buildModel(), "l.id", order, req.Page, req.PageSize).
 		Fields("l.id, l.title, l.text_params, l.method, l.url, l.ip, l.user_agent, l.request_body, l.response_body, l.change_detail, l.target_type, l.target_ids, l.trace_id, l.status, l.duration, l.user_id, l.username, l.created_at").
-		Order("l.created_at DESC, l.id DESC").
-		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
 		return nil, err
 	}

@@ -32,8 +32,8 @@ func TestDeletedMonitorAlertRuleRestoreRespectsTheCapPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status,sort)
-			SELECT $1::bigint+g,'default','补满规则'||($1::bigint+g),'cron.failed_count','>',1000,60,1,300,'[]'::jsonb,2,0 FROM generate_series(1,$2::int) g`,
+		if _, err = tx.ExecContext(ctx, `INSERT INTO monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status)
+			SELECT $1::bigint+g,'default','补满规则'||($1::bigint+g),'cron.failed_count','>',1000,60,1,300,'[]'::jsonb,2 FROM generate_series(1,$2::int) g`,
 			snowflake.GenID(), maxTenantMonitorAlertRules-current); err != nil {
 			return err
 		}

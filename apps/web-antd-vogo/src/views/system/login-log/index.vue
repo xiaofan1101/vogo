@@ -58,21 +58,22 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
-  const isCurrent = beginRequest();
   loading.value = true;
+  const sortRequest = sorting.start();
   try {
     const [beginTime, endTime] = getInclusiveFilterRange(applied.value.dateRange) || [];
     const listParams = {
       beginTime,
       endTime,
       ip: applied.value.ip || undefined,
+      ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: applied.value.status,
       username: applied.value.username || undefined,
     };
     const data = await getLoginLogListApi(listParams);
-    if (!isCurrent()) return;
+    if (!sortRequest.accept()) return;
     setListExport('login_log', listParams, data);
 
     dataSource.value = data.items;
@@ -81,7 +82,7 @@ async function loadData() {
       getLoginLogListApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    if (isCurrent()) loading.value = false;
+    if (sortRequest.finish()) loading.value = false;
   }
 }
 
@@ -92,8 +93,8 @@ function handleTableChange(pag: any) {
 }
 
 const {
+  sorting,
   applied,
-  beginRequest,
   refresh,
   search: handleSearch,
 } = useListQuery({
@@ -104,6 +105,7 @@ const {
 });
 
 function handleReset() {
+  sorting.reset();
   searchForm.username = '';
   searchForm.ip = '';
   searchForm.status = undefined;
@@ -175,6 +177,8 @@ watch(
     </template>
 
     <a-table
+      :sorting="sorting"
+      sort-resource="loginLog"
       :row-selection="exportSelection.rowSelection"
       :scroll="{ x: 'max-content' }"
       :columns="columns"

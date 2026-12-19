@@ -37,7 +37,6 @@ const formRef = ref();
 const formState = ref<DictTypeApi.EditParams>({
   name: '',
   type: '',
-  sort: 0,
   status: 1,
   remark: '',
 });
@@ -93,14 +92,12 @@ watch(open, async (val) => {
           name: props.record.name,
           type: props.record.type,
           remark: props.record.remark,
-          sort: props.record.sort,
           status: props.record.status,
         }
       : {
           name: '',
           type: '',
           remark: '',
-          sort: 0,
           status: 1,
         };
   }
@@ -150,14 +147,6 @@ async function handleOk() {
           "
           show-icon
           type="warning"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-        <a-input-number
-          v-model:value="formState.sort"
-          :min="0"
-          :placeholder="$t('system.texts.enterASortOrder')"
-          style="width: 100%"
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.status')" name="status">

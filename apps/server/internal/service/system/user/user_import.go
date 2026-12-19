@@ -345,10 +345,9 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 		validFrom, validFromErr := systemcsvio.ParseCSVOptionalTime(record["valid_from"])
 		validUntil, validUntilErr := systemcsvio.ParseCSVOptionalTime(record["valid_until"])
 		status, statusErr := systemcsvio.ParseCSVStatus(record["status"], consts.StatusEnabled)
-		sort, sortErr := systemcsvio.ParseCSVInt(record["sort"], 0)
 		validityErr := systemaccess.ValidateAccountValidityWindow(validFrom, validUntil)
 		contactErr := validateUserImportProfile(ctx, username, record["real_name"], record["email"], record["phone"])
-		if failure := systemcsvio.FirstCSVImportError(parseErr, contactErr, deptErr, roleErr, postErr, validFromErr, validUntilErr, validityErr, statusErr, sortErr); failure != nil {
+		if failure := systemcsvio.FirstCSVImportError(parseErr, contactErr, deptErr, roleErr, postErr, validFromErr, validUntilErr, validityErr, statusErr); failure != nil {
 			systemcsvio.AppendCSVImportFailure(ctx, &result, line, failure)
 			continue
 		}
@@ -357,7 +356,7 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 			Username: username, Password: password, RealName: record["real_name"],
 			Email: record["email"], Phone: record["phone"], Gender: gender, DeptId: deptId,
 			PostIds: postIds, RoleIds: roleIds, ValidFrom: validFrom, ValidUntil: validUntil,
-			Status: status, Sort: sort,
+			Status: status,
 			Remark: record["remark"],
 		})
 		if err != nil {

@@ -4,12 +4,14 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // CommerceOrderListReq 订单列表请求
 type CommerceOrderListReq struct {
-	g.Meta   `path:"/order/list" method:"get" tags:"商业化" summary:"获取租户订单列表"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
-	Status   int    `json:"status"`
-	OrderNo  string `json:"orderNo" v:"max-length:64#commerce.order_no_too_long"`
+	g.Meta        `path:"/order/list" method:"get" tags:"商业化" summary:"获取租户订单列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	TenantId      string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Status        int    `json:"status"`
+	OrderNo       string `json:"orderNo" v:"max-length:64#commerce.order_no_too_long"`
 }
 
 // CommerceOrderListRes 订单列表响应
@@ -135,12 +137,14 @@ type CommerceWechatPayCallbackReq struct {
 
 // CommercePaymentListReq 支付流水列表请求
 type CommercePaymentListReq struct {
-	g.Meta   `path:"/payment/list" method:"get" tags:"商业化" summary:"获取支付流水列表"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
-	OrderId  string `json:"orderId" v:"max-length:32#commerce.order_id_too_long"`
-	Provider string `json:"provider" v:"max-length:32#commerce.provider_too_long"`
+	g.Meta        `path:"/payment/list" method:"get" tags:"商业化" summary:"获取支付流水列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	TenantId      string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	OrderId       string `json:"orderId" v:"max-length:32#commerce.order_id_too_long"`
+	Provider      string `json:"provider" v:"max-length:32#commerce.provider_too_long"`
 }
 
 // CommercePaymentListRes 支付流水列表响应
@@ -246,12 +250,14 @@ type CommercePaymentItem struct {
 
 // CommerceRefundListReq 退款列表请求
 type CommerceRefundListReq struct {
-	g.Meta   `path:"/refund/list" method:"get" tags:"商业化" summary:"获取退款列表"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
-	OrderId  string `json:"orderId" v:"max-length:32#commerce.order_id_too_long"`
-	Status   string `json:"status" v:"max-length:16#commerce.refund_status_too_long"`
+	g.Meta        `path:"/refund/list" method:"get" tags:"商业化" summary:"获取退款列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	TenantId      string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	OrderId       string `json:"orderId" v:"max-length:32#commerce.order_id_too_long"`
+	Status        string `json:"status" v:"max-length:16#commerce.refund_status_too_long"`
 }
 
 // CommerceRefundListRes 退款列表响应
@@ -297,11 +303,13 @@ type CommerceRefundCreateRes struct {
 
 // CommerceInvoiceListReq 发票列表请求
 type CommerceInvoiceListReq struct {
-	g.Meta   `path:"/invoice/list" method:"get" tags:"商业化" summary:"获取发票列表"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
-	Status   string `json:"status" v:"max-length:16#commerce.invoice_status_too_long"`
+	g.Meta        `path:"/invoice/list" method:"get" tags:"商业化" summary:"获取发票列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	TenantId      string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Status        string `json:"status" v:"max-length:16#commerce.invoice_status_too_long"`
 }
 
 // CommerceInvoiceListRes 发票列表响应
@@ -362,11 +370,13 @@ type CommerceInvoiceStatusRes struct {
 
 // CommerceContractListReq 合同列表请求
 type CommerceContractListReq struct {
-	g.Meta   `path:"/contract/list" method:"get" tags:"商业化" summary:"获取合同列表"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
-	Status   string `json:"status" v:"max-length:16#commerce.contract_status_too_long"`
+	g.Meta        `path:"/contract/list" method:"get" tags:"商业化" summary:"获取合同列表"`
+	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
+	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	TenantId      string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Status        string `json:"status" v:"max-length:16#commerce.contract_status_too_long"`
 }
 
 // CommerceContractListRes 合同列表响应

@@ -420,7 +420,7 @@ func (s *sTenantRuntime) NotifyQuotaThreshold(ctx context.Context, tenantId, key
 		}
 		noticeId := snowflake.GenID()
 		// 系统站内信（source_kind=system）：标题和正文存编码，参数存 text_params，收件箱按查看人的语言渲染。
-		result, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{Id: noticeId, TenantId: tenantId, Title: quotaNoticeTitleKey, Content: quotaNoticeContentKey, TextParams: i18n.ParamsJSON(params), SourceKind: "system", SourceKey: remark, Type: 2, Status: 1, Sort: 0, Remark: remark, PublishedAt: gtime.Now()}).InsertIgnore()
+		result, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{Id: noticeId, TenantId: tenantId, Title: quotaNoticeTitleKey, Content: quotaNoticeContentKey, TextParams: i18n.ParamsJSON(params), SourceKind: "system", SourceKey: remark, Type: 2, Status: 1, Remark: remark, PublishedAt: gtime.Now()}).InsertIgnore()
 		if err != nil {
 			return err
 		}

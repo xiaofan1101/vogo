@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/tenant"
+	"vogo/internal/library/listfilter"
 	tenantservice "vogo/internal/service/tenant"
 )
 
@@ -13,6 +14,10 @@ type cTenantPackage struct{}
 
 // List 获取套餐列表
 func (c *cTenantPackage) List(ctx context.Context, req *v1.TenantPackageListReq) (res *v1.TenantPackageListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "tenantPackage", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	output, err := tenantservice.TenantPackage().List(ctx, tenantPackageListInput(req))
 	if err != nil {
 		return nil, err

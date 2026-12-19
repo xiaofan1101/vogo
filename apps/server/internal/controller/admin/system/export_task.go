@@ -10,6 +10,7 @@ import (
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	"vogo/internal/service/system/exporttask"
@@ -36,6 +37,10 @@ func (c *cExportTask) Create(ctx context.Context, req *v1.ExportTaskCreateReq) (
 }
 
 func (c *cExportTask) List(ctx context.Context, req *v1.ExportTaskListReq) (*v1.ExportTaskListRes, error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "exportTask", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := exporttask.ExportTask().List(ctx, &model.ExportTaskListInput{Page: req.Page, PageSize: req.PageSize,
 		ExportType: req.ExportType, Status: req.Status, All: req.All})

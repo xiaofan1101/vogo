@@ -24,7 +24,7 @@
     "tableDescription": "وصف الجدول",
     "addCommonFields": "إكمال الحقول المشتركة",
     "menuName": "اسم القائمة",
-    "menuOrder": "ترتيب القائمة",
+    "defaultOrder": "الترتيب الافتراضي",
     "menuConfiguration": "إعدادات القائمة",
     "menuIcon": "أيقونة القائمة",
     "viewAndContinueConfiguringPreviousGenerationRecords": "عرض سجلات التوليد السابقة ومتابعة إعدادها",

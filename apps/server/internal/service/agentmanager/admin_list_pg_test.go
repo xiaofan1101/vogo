@@ -9,7 +9,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/dao"
+	"vogo/internal/library/listfilter"
 	agentmodel "vogo/internal/model/agentmanager"
+	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
@@ -113,6 +116,52 @@ func TestDiagnosticListHidesDeletedOwnersAndPagesNewestFirstPostgres(t *testing.
 		}
 		_, err = AgentManager().DiagnosticList(ctx, agentmodel.DiagnosticListInput{PageInput: agentmodel.PageInput{Page: 1001, PageSize: 10}})
 		return bizfixture.ExpectClientError(err, "common.list_page_beyond_cap")
+	})
+}
+
+// 先按环境分页再统计节点，不能让一个环境的多个节点占满别的环境的位置。
+func TestRuntimeEnvironmentPageCountsNodesAfterOrderingPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		first, err := insertListEnvironmentTx(ctx, tx, false)
+		if err != nil {
+			return err
+		}
+		second, err := insertListEnvironmentTx(ctx, tx, false)
+		if err != nil {
+			return err
+		}
+		if _, err = insertListEnvironmentTx(ctx, tx, true); err != nil {
+			return err
+		}
+		for i, deleted := range []bool{false, false, true} {
+			node, err := insertListNodeTx(ctx, tx, first, time.Now(), deleted)
+			if err != nil {
+				return err
+			}
+			if i == 0 {
+				if _, err := dao.AgentNode.Ctx(ctx).TX(tx).Where(do.AgentNode{TenantId: "default", Id: node}).
+					Data(do.AgentNode{Status: "offline"}).Update(); err != nil {
+					return err
+				}
+			}
+		}
+		ctx, err = listfilter.WithSort(ctx, "taskEnvironment", "code", "desc")
+		if err != nil {
+			return err
+		}
+		for page, id := range []int64{second, first} {
+			list, err := runtimeEnvironmentList(ctx, tx, "default", agentmodel.RuntimeEnvironmentListInput{
+				PageInput: agentmodel.PageInput{Page: page + 1, PageSize: 1}, Keyword: "list-env-",
+			})
+			if err != nil {
+				return err
+			}
+			if list.Total != 2 || len(list.Items) != 1 || list.Items[0].Id != id ||
+				list.Items[0].NodeCount != page*2 || list.Items[0].OnlineCount != page {
+				return fmt.Errorf("page %d: got %+v (total %d), want environment %d, %d nodes, %d online", page+1, list.Items, list.Total, id, page*2, page)
+			}
+		}
+		return nil
 	})
 }
 

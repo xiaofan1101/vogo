@@ -25,7 +25,6 @@ type Tenant struct {
 	Domain              any         // 独立域名
 	ExpireAt            *gtime.Time // 到期时间
 	GraceDays           any         // 宽限天数
-	Sort                any         // 排序
 	CreatedBy           any         //
 	UpdatedBy           any         //
 	DeletedBy           any         //

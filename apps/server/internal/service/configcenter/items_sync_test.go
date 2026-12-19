@@ -68,7 +68,7 @@ func TestValidateConfigCenterSyncTarget(t *testing.T) {
 
 func TestConfigCenterSyncItemNeedsUpdate(t *testing.T) {
 	source := configCenterSyncItem{
-		Key: "timeout", Value: "3000", ValueType: "number", Status: 1, Sort: 10, Remark: "request timeout",
+		Key: "timeout", Value: "3000", ValueType: "number", Status: 1, Remark: "request timeout",
 	}
 	if configCenterSyncItemNeedsUpdate(source, source) {
 		t.Fatal("equal items must not create a new draft version")

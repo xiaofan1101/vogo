@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -13,7 +14,6 @@ export namespace CronApi {
     misfirePolicy: number;
     concurrent: boolean;
     status: number;
-    sort: number;
     remark: string;
     /** 下一次计划执行时间，停用或没有计划时为空 */
     nextTriggerAt: string;
@@ -42,7 +42,6 @@ export namespace CronApi {
     misfirePolicy?: number;
     concurrent?: boolean;
     status?: number;
-    sort?: number;
     remark?: string;
   }
   export interface LogItem {
@@ -70,7 +69,7 @@ export namespace CronApi {
     result: 'failed' | 'succeeded';
     remark: string;
   }
-  export interface LogListParams {
+  export interface LogListParams extends ListOrder {
     taskId?: string;
     page?: number;
     pageSize?: number;

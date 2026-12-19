@@ -27,7 +27,6 @@ type MonitorAlertRule struct {
 	LastEvaluatedAt *gtime.Time `json:"last_evaluated_at" orm:"last_evaluated_at" description:""`
 	LastNotifiedAt  *gtime.Time `json:"last_notified_at"  orm:"last_notified_at"  description:""`
 	Status          int         `json:"status"            orm:"status"            description:""`
-	Sort            int         `json:"sort"              orm:"sort"              description:""`
 	Remark          string      `json:"remark"            orm:"remark"            description:""`
 	CreatedBy       int64       `json:"created_by"        orm:"created_by"        description:""`
 	UpdatedBy       int64       `json:"updated_by"        orm:"updated_by"        description:""`

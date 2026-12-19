@@ -19,7 +19,7 @@ vi.mock('#/composables/use-tenant-brand', () => ({
 }));
 vi.mock('@vben/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/common-ui', () => ({
-  AuthenticationLogin: defineComponent({ setup: () => () => h('form') }),
+  AuthenticationLogin: () => h('form'),
   z: { string: () => ({ min: () => ({}) }) },
 }));
 
@@ -35,13 +35,16 @@ describe('login layout attribute inheritance', () => {
       );
       const host = document.createElement('div');
       document.body.append(host);
-      const app = createApp({
-        render: () => h(Login, { class: 'side-content w-full md:max-w-md', 'data-side': 'right' }),
-      });
+      const app = createApp(() =>
+        h(Login, { class: 'side-content w-full md:max-w-md', 'data-side': 'right' }),
+      );
       app.component(
         'ASelect',
         defineComponent({
-          props: { value: String, options: Array },
+          props: {
+            value: { default: 'local', type: String },
+            options: { default: () => [], type: Array },
+          },
           emits: ['update:value'],
           setup:
             (props, { emit }) =>
@@ -60,15 +63,7 @@ describe('login layout attribute inheritance', () => {
               ),
         }),
       );
-      app.component(
-        'AButton',
-        defineComponent({
-          setup:
-            (_, { slots }) =>
-            () =>
-              h('button', slots.default?.()),
-        }),
-      );
+      app.component('AButton', (_, { slots }) => h('button', slots.default?.()));
       app.mount(host);
       cleanup.push(() => {
         app.unmount();

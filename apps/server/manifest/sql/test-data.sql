@@ -8,7 +8,7 @@
 --       也可以在 GoLand 等数据库工具里打开文件整份执行。
 --       整份文件只有一条语句（一个 DO 块），自动提交模式下就是一个事务：任何一步失败都整体回滚，数据库保持原样，
 --       控制台也不会停在出错的事务里；成功结束即已提交。不要在手动提交模式下执行，否则还要自己提交。
--- 重复执行: 测试租户已存在（或保留区间里已有测试数据）时直接报错退出，不覆盖；先执行清理 SQL 再装入。
+-- 重复执行: 测试租户已存在（或装入范围内的保留区间里已有测试数据）时直接报错退出，不覆盖；先执行清理 SQL 再装入。
 -- 密码: 不在文件里写固定密码。装入时用 pgcrypto 随机生成，bcrypt（cost 10，$2a$ 前缀，与 Go 的
 --       golang.org/x/crypto/bcrypt 兼容）后入库，明文只在执行成功时用 NOTICE 打印在输出最后，请当场记下。
 -- 登录: 后台登录页按访问的域名识别租户，没有租户编号输入框。测试租户绑定域名 vogo-test.localhost，后台地址
@@ -98,23 +98,29 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.tenant WHERE id = 'vogo_test') THEN
         RAISE EXCEPTION '测试租户 vogo_test 已存在：请先执行 apps/server/manifest/sql/test-data-cleanup.sql，再重新装入';
     END IF;
-    -- 保留区间里残留的行会让后面的插入撞主键；这里先查一遍，给出明确原因。
+    -- 只检查将要写入的租户。超级用户绕过 RLS，显式限定 tenant_id 也让 PostgreSQL 排除无关分区。
+    -- public.tenant 的 id 是租户号，已在上面按 vogo_test 精确检查。
     FOREACH ctx IN ARRAY ARRAY['default', 'vogo_test'] LOOP
         PERFORM set_config('app.tenant_id', ctx, true);
         FOR rec IN
-            SELECT c.table_schema, c.table_name, c.data_type
+            SELECT c.table_schema, c.table_name, c.data_type,
+                   CASE WHEN EXISTS (
+                       SELECT 1 FROM information_schema.columns x
+                        WHERE x.table_schema = c.table_schema AND x.table_name = c.table_name AND x.column_name = 'tenant_id'
+                   ) THEN format('tenant_id = %L', ctx) ELSE 'TRUE' END AS tenant_filter
               FROM information_schema.columns c
               JOIN information_schema.tables t
                 ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
              WHERE c.table_schema IN ('public', 'shared') AND c.column_name = 'id'
+               AND (c.table_schema, c.table_name) <> ('public', 'tenant')
                AND c.data_type IN ('bigint', 'character varying')
         LOOP
             IF rec.data_type = 'bigint' THEN
-                EXECUTE format('SELECT count(*) FROM %I.%I WHERE id >= 9000000000000000000', rec.table_schema, rec.table_name)
+                EXECUTE format('SELECT count(*) FROM %I.%I WHERE %s AND id >= 9000000000000000000', rec.table_schema, rec.table_name, rec.tenant_filter)
                    INTO found_rows;
             ELSE
-                EXECUTE format('SELECT count(*) FROM %I.%I WHERE CASE WHEN id ~ ''^9[0-9]{18}$'' THEN id::numeric >= 9000000000000000000 ELSE false END',
-                               rec.table_schema, rec.table_name)
+                EXECUTE format('SELECT count(*) FROM %I.%I WHERE %s AND CASE WHEN id ~ ''^9[0-9]{18}$'' THEN id::numeric >= 9000000000000000000 ELSE false END',
+                               rec.table_schema, rec.table_name, rec.tenant_filter)
                    INTO found_rows;
             END IF;
             IF found_rows > 0 THEN

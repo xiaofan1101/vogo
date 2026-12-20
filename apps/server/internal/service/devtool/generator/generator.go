@@ -468,7 +468,7 @@ func newFuncMap() template.FuncMap {
 	return template.FuncMap{
 		"editBoundTag":    editBoundTag,
 		"newFormDefaults": newFormDefaults,
-		"webTitleKey":     webTitleKey,
+		"webTitleKey":     WebTitleKey,
 		"webFieldKey":     webFieldKey,
 		"switchOn":        func(col GenColumn) string { return intSwitchLiteral(col, col.SwitchValue(true)) },
 		"switchOff":       func(col GenColumn) string { return intSwitchLiteral(col, col.SwitchValue(false)) },

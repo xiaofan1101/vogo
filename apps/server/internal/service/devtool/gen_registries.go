@@ -21,7 +21,7 @@ const (
 	// fieldCatalogRegistry 是字段权限目录脚本（hack/tools/field-catalog/field_catalog.py）读的生成模块清单
 	// hack/tools/field-catalog/generated-resources.json：资源码 → 表名、资源名和签名地址对应的附件字段。脚本据此把生成模块的接口归到它的资源下。
 	fieldCatalogRegistry generationRegistry = "field-catalog"
-	// 生成模块的业务权限清单供前端导出控件读取，后端以编译进来的模块登记为准。
+	// 生成模块的标题翻译键和业务权限供前端导出任务页、导出控件读取，后端以编译进来的模块登记为准。
 	exportPermissionRegistry generationRegistry = "export-permissions"
 )
 
@@ -95,11 +95,14 @@ func mergeGeneratedRegistry(spec generationArtifact, data generator.TplData) ([]
 		}
 		members = removeJSONMember(members, []string{kind})
 		if data.HasExport() {
-			permissions, err := encodeJSONValue([]string{data.Resource + ":list", data.Resource + ":export"})
+			registration, err := encodeJSONValue(map[string]any{
+				"permissions": []string{data.Resource + ":list", data.Resource + ":export"},
+				"titleKey":    generator.WebTitleKey(data),
+			})
 			if err != nil {
 				return nil, err
 			}
-			members, err = insertJSONMember(members, []string{kind}, permissions)
+			members, err = insertJSONMember(members, []string{kind}, registration)
 			if err != nil {
 				return nil, err
 			}

@@ -69,6 +69,20 @@ func parseTimeBounds(from, to string) (start, end *time.Time, err error) {
 	return start, end, nil
 }
 
+// UTC 用于存储 UTC 墙钟时间的 timestamp without time zone 列。
+// PostgreSQL 比较这种列时会忽略参数的时区偏移，因此先把两个边界换算到 UTC。
+func (r ListCreatedRange) UTC() ListCreatedRange {
+	if r.from != nil {
+		start := r.from.UTC()
+		r.from = &start
+	}
+	if r.to != nil {
+		end := r.to.UTC()
+		r.to = &end
+	}
+	return r
+}
+
 func (r ListCreatedRange) Apply(query *gdb.Model, column string) *gdb.Model {
 	if r.from != nil {
 		query = query.WhereGTE(column, *r.from)

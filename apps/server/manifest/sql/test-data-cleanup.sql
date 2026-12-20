@@ -11,7 +11,8 @@
 --   a) 测试租户 vogo_test 不存在时报错退出（没有可清理的测试数据，或已经清理过）；
 --   b) public、shared 两个 schema 里所有带 tenant_id 列的表：删 tenant_id = 'vogo_test' 的行；
 --      表清单从 information_schema 动态读取，以后新增的租户表自动覆盖；
---   c) 所有带 id 列的表：删编号在保留区间（>= 9000000000000000000）的行，这是平台租户 default 里的测试数据。
+--   c) 带 id 的表（租户表 public.tenant 除外）：删保留区间（>= 9000000000000000000）的行。
+--      c 和 c2 在有 tenant_id 的表上只处理 default、vogo_test，避免超级用户跨租户操作。
 --      id 是 bigint 的按数值比较；id 是字符串的（套餐、订单等）只删 19 位数字串且数值在保留区间的行；
 --   c2) 没有 id 列、用组合主键的表（auth_session_version、log_forward_cursor、diagnostic_capture_chunk 等）：主键里的
 --       bigint 列落在保留区间的行（属于测试账号、测试外发目标等测试对象），一并删除；
@@ -59,24 +60,28 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- c) 所有带 id 列的表：删保留区间编号的行。default 上下文删平台侧测试数据；
-    --    vogo_test 上下文再扫一遍，兜住 tenant_id 列以外的情况（这时测试租户的行已在 b) 删完，正常为 0）。
+    -- c) 显式指定租户，避免绕过 RLS 的角色扫描、锁住其他租户的分区。租户本身只在 d) 精确删除。
     FOREACH ctx IN ARRAY ARRAY['default', 'vogo_test'] LOOP
         PERFORM set_config('app.tenant_id', ctx, true);
         FOR rec IN
-            SELECT c.table_schema, c.table_name, c.data_type
+            SELECT c.table_schema, c.table_name, c.data_type,
+                   CASE WHEN EXISTS (
+                       SELECT 1 FROM information_schema.columns x
+                        WHERE x.table_schema = c.table_schema AND x.table_name = c.table_name AND x.column_name = 'tenant_id'
+                   ) THEN format('tenant_id = %L', ctx) ELSE 'TRUE' END AS tenant_filter
               FROM information_schema.columns c
               JOIN information_schema.tables t
                 ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
              WHERE c.table_schema IN ('public', 'shared') AND c.column_name = 'id'
+               AND (c.table_schema, c.table_name) <> ('public', 'tenant')
                AND c.data_type IN ('bigint', 'character varying')
              ORDER BY c.table_schema, c.table_name
         LOOP
             IF rec.data_type = 'bigint' THEN
-                EXECUTE format('DELETE FROM %I.%I WHERE id >= 9000000000000000000', rec.table_schema, rec.table_name);
+                EXECUTE format('DELETE FROM %I.%I WHERE %s AND id >= 9000000000000000000', rec.table_schema, rec.table_name, rec.tenant_filter);
             ELSE
-                EXECUTE format('DELETE FROM %I.%I WHERE CASE WHEN id ~ ''^9[0-9]{18}$'' THEN id::numeric >= 9000000000000000000 ELSE false END',
-                               rec.table_schema, rec.table_name);
+                EXECUTE format('DELETE FROM %I.%I WHERE %s AND CASE WHEN id ~ ''^9[0-9]{18}$'' THEN id::numeric >= 9000000000000000000 ELSE false END',
+                               rec.table_schema, rec.table_name, rec.tenant_filter);
             END IF;
             GET DIAGNOSTICS deleted_rows = ROW_COUNT;
             IF deleted_rows > 0 THEN
@@ -92,7 +97,12 @@ BEGIN
     FOREACH ctx IN ARRAY ARRAY['default', 'vogo_test'] LOOP
         PERFORM set_config('app.tenant_id', ctx, true);
         FOR rec IN
-            SELECT k.table_schema, k.table_name, string_agg(format('%I >= 9000000000000000000', k.column_name), ' OR ') AS cond
+            SELECT k.table_schema, k.table_name,
+                   CASE WHEN EXISTS (
+                       SELECT 1 FROM information_schema.columns x
+                        WHERE x.table_schema = k.table_schema AND x.table_name = k.table_name AND x.column_name = 'tenant_id'
+                   ) THEN format('tenant_id = %L', ctx) ELSE 'TRUE' END AS tenant_filter,
+                   string_agg(format('%I >= 9000000000000000000', k.column_name), ' OR ') AS cond
               FROM information_schema.table_constraints tc
               JOIN information_schema.key_column_usage k
                 ON k.constraint_schema = tc.constraint_schema AND k.constraint_name = tc.constraint_name
@@ -106,7 +116,7 @@ BEGIN
              GROUP BY k.table_schema, k.table_name
              ORDER BY k.table_schema, k.table_name
         LOOP
-            EXECUTE format('DELETE FROM %I.%I WHERE %s', rec.table_schema, rec.table_name, rec.cond);
+            EXECUTE format('DELETE FROM %I.%I WHERE %s AND (%s)', rec.table_schema, rec.table_name, rec.tenant_filter, rec.cond);
             GET DIAGNOSTICS deleted_rows = ROW_COUNT;
             IF deleted_rows > 0 THEN
                 RAISE NOTICE 'c2) %.%：删除主键引用测试对象的 % 行（% 上下文）', rec.table_schema, rec.table_name, deleted_rows, ctx;

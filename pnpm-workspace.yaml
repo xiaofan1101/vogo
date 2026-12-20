@@ -36,6 +36,8 @@ overrides:
   '@vue/compiler-sfc': 'catalog:'
   clsx: 'catalog:'
   pinia: 'catalog:'
+  prosemirror-model: ^1.25.12
+  prosemirror-transform: ^1.12.2
   prosemirror-view: ^1.42.6
   vue: 'catalog:'
 

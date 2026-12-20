@@ -1,11 +1,22 @@
 import { shallowRef } from 'vue';
 
-import generatedPermissions from '../../../server/internal/service/system/exporttask/generated-permissions.json';
+import generatedRegistry from '../../../server/internal/service/system/exporttask/generated-permissions.json';
 import builtinPermissions from '../../../server/internal/service/system/exporttask/permissions.json';
 
-export const exportPermissions = { ...builtinPermissions, ...generatedPermissions };
+const generatedExports: Record<string, { permissions: string[]; titleKey: string }> =
+  generatedRegistry;
+export const exportPermissions = {
+  ...builtinPermissions,
+  ...Object.fromEntries(
+    Object.entries(generatedExports).map(([type, entry]) => [type, entry.permissions]),
+  ),
+};
 
-export type ExportType = `gen_${string}` | keyof typeof exportPermissions;
+export function exportTitleKey(type: string) {
+  return generatedExports[type]?.titleKey ?? `operations.export.types.${type}`;
+}
+
+export type ExportType = `gen_${string}` | keyof typeof builtinPermissions;
 
 /** 预检和创建任务都要求通用创建权限，以及清单中的每一项业务权限。 */
 export function canCreateListExport(

@@ -244,7 +244,7 @@ SELECT 'max_locks_per_transaction ≥ 512',
   - `public.sql`、`tenant_partitions.sql`、`shared.sql`：表、索引、约束、RLS 策略、租户分区函数和种子数据。由建表账号（线上是 Archery 等平台用的账号）依次执行，不出现任何数据库账号名、`GRANT`、`ALTER DEFAULT PRIVILEGES` 或 `DO` 语句块；`public.sql`、`shared.sql` 也不出现 `REVOKE`，`tenant_partitions.sql` 只把函数默认的执行权限从 `PUBLIC` 收回。`tenant_partitions.sql` 的函数以建表账号的身份建删分区，所以建表账号要一直保留本库的 `CREATE` 权限（每个租户建一个 schema），shared 下的父表也都要归它所有（挂分区、摘分区要求父表属主）；开发库和测试库的建表账号是超级用户，可视化建表建出的、归 `vogo_schema_owner` 所有的表也能挂分区。`shared.sql` 开头的 `set_config('app.tenant_id', 'default', false)` 要和后面的种子数据在同一个连接里执行：租户表强制启用 RLS，连表的属主写入也要求当前租户是 `default`。
   - `roles.sql`：线上唯一的运行账号 `vogo_app` 和它的授权（含两个分区函数的执行权限）。建完表后由运维用超级用户执行一次；账号名可以换成运维的命名，换名时一并改 `database.default.user`。PostgreSQL 的 `GRANT ... ON ALL TABLES` 只管执行时已有的表，所以它还对现有表的属主设了默认权限（`ALTER DEFAULT PRIVILEGES FOR ROLE`），以后建的表自动授权；换了建表账号时，对新账号也执行一次这两句。
   - `devtool.sql`：开发环境的可视化建表账号 `vogo_ddl`、`vogo_schema_owner` 和受控建表函数。代码生成在生产模式禁用，线上不执行；开发库和测试库在 `roles.sql` 之后执行。
-- 同目录的 `test-data.sql`、`test-data-cleanup.sql` 用于后台手工测试，普通建库、集成测试和打包都不执行。性能工具首次装载大库时额外执行 `test-data.sql` 作为造数样本。用法、账号和覆盖范围见[手工测试数据](test-data.md)，表结构或种子变化时同步更新这两个文件。
+- 同目录的 `test-data.sql`、`test-data-cleanup.sql` 用于后台手工测试和一次性库的接口巡检。普通建库和打包都不执行。性能工具首次装载大库时额外执行 `test-data.sql` 作为造数样本。用法、账号和覆盖范围见[手工测试数据](test-data.md)，表结构或种子变化时同步更新这两个文件。
 - 禁止在初始化 SQL 中加入 `DROP SCHEMA`、`DROP TABLE`、`TRUNCATE` 等破坏性清理语句；数据库清理由人工执行。唯一的例外是 `tenant_partitions.sql` 里清除租户的函数体（运行时删到期租户的分区和空 schema），初始化本身不删任何东西（`TestInitSQLDoesNotDestroyExistingDatabaseObjects` 检查）。
 - 禁止在同一 SQL 文件混写 PostgreSQL 与 MySQL 方言；未来引入 MySQL 时必须使用独立目录和独立结构契约测试。
 - 禁止只修改运行中的本地数据库；表结构变化必须同步初始化 SQL、主键、租户字段、RLS、索引、唯一约束、`CHECK`、字段注释、种子及测试。

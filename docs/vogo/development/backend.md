@@ -296,9 +296,9 @@ return err
 | 租户表、软删除表 | 生成的 service 在 `init` 里调用 `tenancy.RegisterGeneratedTable`（租户备份、恢复、数据导出和租户数据清理按这份白名单逐表处理，不登记就漏掉这张表的数据）和 `relations.RegisterGeneratedSoftDeleteTable`（引用这张表的强关系要求父记录有效）；已登记的表不变 |
 | 引用列 | 生成配置里引用候选列的「引用的表」：生成的 service 在 `init` 里调用 `relations.RegisterGeneratedReference` 登记（强关系，不改已有登记），保存前调用 `relations.LockReferenceParentsTx` 检查父记录，见下文 |
 | 菜单、按钮、超管 | 执行生成时写进当前租户的 `admin_menu`、`admin_role_menu`：页面，查看、新增、编辑、删除按钮，以及回收站的 `<资源码>:deleted:list`、`:deleted:restore`、`:deleted:purge` 三个按钮；按钮标题按生成人的请求语言写 |
-| 回收站 | 生成的 service 在 `init` 里调用 `recyclecatalog.RegisterGeneratedResource`（显示列表里的字符串列，最多 3 列，跳过敏感列；删除不级联，不按批次恢复），控制器调用 `middleware.RegisterDeletedDataResource`，`/admin/deleted-data/*` 认这三个权限码；页面的回收站入口见前端规范第 4 节 |
+| 回收站 | 生成的 service 在 `init` 里调用 `recyclecatalog.RegisterGeneratedResource`（显示列表里的字符串列，最多 3 列，跳过敏感列。富文本列在回收站和引用选项里只显示纯文本摘要。删除不级联，不按批次恢复），控制器调用 `middleware.RegisterDeletedDataResource`，`/admin/deleted-data/*` 认这三个权限码；页面的回收站入口见前端规范第 4 节 |
 | 树形表 | 父级为本表的 `pid` 或 `parent_id`，标题为业务文本列。列表按 `pid` 懒加载，`nodeId` 回显选中项，`excludeId` 排除自己和后代。按父级筛选使用 `treeParentId`。检索时返回平铺路径。服务在同一租户事务内锁定树并向上检查最多 64 层，拒绝环、断链和超深节点 |
-| 列表导出 | 有 `isExport` 列时，控制器通过 [RegisterGeneratedList](../../../apps/server/internal/service/system/exporttask/generated_list.go) 登记 `gen_<表名>` 任务。必须同时具备查看和导出权限，列按生成配置顺序并再次应用字段权限。前端权限由 [generated-permissions.json](../../../apps/server/internal/service/system/exporttask/generated-permissions.json) 提供。取消全部导出列后，重新生成时移除任务登记并停用匹配的导出按钮。再次生成保留现有按钮的停用状态，由管理员启用 |
+| 列表导出 | 有 `isExport` 列时，控制器通过 [RegisterGeneratedList](../../../apps/server/internal/service/system/exporttask/generated_list.go) 登记 `gen_<表名>` 任务。必须同时具备查看和导出权限，列按生成配置顺序并再次应用字段权限。前端业务权限 `permissions` 和标题翻译键 `titleKey` 由 [generated-permissions.json](../../../apps/server/internal/service/system/exporttask/generated-permissions.json) 提供。取消全部导出列后，重新生成时移除任务登记并停用匹配的导出按钮。再次生成保留现有按钮的停用状态，由管理员启用 |
 | 列表筛选 | 接口带 `filters`、`createdFrom`/`createdTo`，service 按第 3.4 节写；执行生成时在 `listfilter/catalog.json` 末尾追加一项（`audit: true`，没有业务字段），已有这一项时不动，保留后来补的字段 |
 | 字段权限 | 执行生成时在 `hack/tools/field-catalog/generated-resources.json` 登记资源码、表名和资源名；`hack/contract` 从生成的控制器读出接口，`field_catalog.py` 按这份清单把接口归到资源下；`repocheck/field_record_scope_test.go` 按这份清单认定生成的模块没有行级范围（列表、编辑只按租户） |
 | 文案 | 字段提示、页面文字合并写进模块的翻译表和前端语言包 |
@@ -350,7 +350,7 @@ return err
 |  | `IN`、`NOT IN` | 切片，最多 100 个值 | 同文字 |
 |  | `BETWEEN` | `<字段>From`、`<字段>To` 两个指针，两端都包含，可以只填一端 | 最小值、最大值两个数字输入框 |
 | 布尔 | `=` | `*bool` | 是、否下拉 |
-| 时间（timestamp） | `BETWEEN` | `<字段>From`、`<字段>To`，带时区偏移的 RFC 3339，用 `listfilter.ParseListCreatedRange` 解析，终点不包含 | `HistoryRangePicker`，按界面时区换算 |
+| 日期时间（`timestamp`、`timestamptz`） | `BETWEEN` | `<字段>From`、`<字段>To`，带时区偏移的 RFC 3339，用 `listfilter.ParseListCreatedRange` 解析，终点不包含 | `HistoryRangePicker`，按界面时区换算 |
 | 日期（date） | `BETWEEN` | `<字段>From`、`<字段>To`，`YYYY-MM-DD`（`date` 校验），终点不包含 | `HistoryRangePicker`（只选日期），结束日期加一天 |
 | 单值字典、普通引用 | `=`、`IN` | 按列类型传单值或数组 | 单选或多选 |
 | 图标、颜色、开关、树选择、级联、父级 | `=` | 按列类型传单值 | 等值筛选 |
@@ -359,7 +359,11 @@ return err
 
 时间只给区间：只填起点就是 `>=`、只填终点就是 `<`，与创建时间区间一致。审计列（创建人、修改人和时间）不进搜索栏，在「更多筛选」里。字段权限目录脚本把 `<字段>From`、`<字段>To` 归到这一列本身。
 
-生成的列表页有一份 golden（`apps/web-antd-vogo/src/views/dev/gen/__tests__/generated-list/`，查询示例模块的 `index.vue`、`edit.vue`、`api.ts`；只把接口文件的引用换成同目录的 `./api`，把 `completeListFilterFields` 的引用换成同目录的测试垫片 `complete-list-filter-fields.ts`——golden 的资源键只在执行生成时才合并进 listfilter 目录，真实函数的类型不接受它），前端测试 `generated-list-page.test.ts` 挂载它，断言搜索栏每一类查询、「更多筛选」、分页和批量操作发出的请求。`devtool` 的 `TestGeneratedListPageGoldenIsCurrent` 检查 golden 与模板一致（忽略空白、末尾逗号和 import 顺序，提交时 lefthook 会格式化）；改了前端模板后在 `apps/server` 运行 `VOGO_UPDATE_GOLDEN=1 go test ./internal/service/devtool -run TestGeneratedListPageGoldenIsCurrent` 重写再提交。前端类型检查覆盖 golden；golden 不进路由表（`router/access.ts` 排除 `__tests__`）。
+生成模块写入 PostgreSQL 的 `timestamp without time zone` 列前把时刻转成 UTC。区间查询同样用 `ListCreatedRange.UTC().Apply`，避免驱动和数据库忽略偏移后出现时差。`timestamptz` 由 PostgreSQL 按时刻处理。列表、详情、导出用 `genfield.Time` 输出 UTC RFC 3339，保留小数秒。`date` 只收发日历日期，不能跨时区换日。
+
+导出预览和创建接口的 `query` 最多含 256 个键。128 列的生成表扣除主键、租户和六个审计字段后，120 个业务列的区间最多用 240 个键，还要容纳创建时间区间、更多筛选和选中 ID。每个导出类型独立校验字段白名单。生成列表每项文本最多 8192 字节，多选查询最多 100 项，选中记录最多 1000 条。
+
+[前端样例](../../../apps/web-antd-vogo/src/views/dev/gen/__tests__/)覆盖普通列表、全控件和树形页面。挂载测试验证筛选、分页、表单回填和提交行为。样例使用本地 API 文件和测试专用的筛选字段目录，类型检查覆盖这些文件，路由排除 `__tests__`。改动前端模板后在 `apps/server` 运行 `VOGO_UPDATE_GOLDEN=1 go test ./internal/service/devtool -run TestGeneratedListPageGoldenIsCurrent -count=1` 重建样例。格式化后去掉环境变量重跑，核对生成结果与样例一致。
 
 目录约定的例外：开头带 `vogo:generated` 标记的生成文件不按手写模块的目录约定放。生成的控制器在 `controller/admin` 根目录（`generated_<模块>_<表>.go`），后台接口在 `api/admin/<模块>`，不另建 controller 目录，模块名也不进业务域白名单；`repocheck/controller_structure_test.go` 的两条目录检查只对带标记的文件、全是生成文件的接口模块放行，手写文件的规则不变（`devtool` 的 `TestGeneratedModulePassesRepositoryChecks` 把生成的模块放进仓库副本核对这一点）。
 

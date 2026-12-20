@@ -17740,7 +17740,7 @@
           },
           "query": {
             "additionalProperties": true,
-            "maxLength": 20,
+            "maxLength": 256,
             "type": "object"
           }
         },
@@ -17918,7 +17918,7 @@
           },
           "query": {
             "additionalProperties": true,
-            "maxLength": 20,
+            "maxLength": 256,
             "type": "object"
           }
         },

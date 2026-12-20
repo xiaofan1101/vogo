@@ -9,6 +9,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ExportTaskPage from '../index.vue';
 
 const api = vi.hoisted(() => ({ codes: [] as string[], detail: vi.fn(), list: vi.fn() }));
+vi.mock(
+  '../../../../../../server/internal/service/system/exporttask/generated-permissions.json',
+  () => ({
+    default: {
+      gen_admin_dept: {
+        permissions: ['gencheck:admin-dept:list', 'gencheck:admin-dept:export'],
+        titleKey: 'gencheck.generated.admin_dept.title',
+      },
+    },
+  }),
+);
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
@@ -104,6 +115,15 @@ describe('export task page', () => {
     const text = document.body.textContent ?? '';
     expect(text).toContain('operations.export.types.user');
     expect(text).toContain('operations.export.statuses.running');
+  });
+
+  it('uses the title of the generated page for its export task', async () => {
+    api.list.mockResolvedValue({
+      items: [task({ exportType: 'gen_admin_dept', status: 'success' })],
+      total: 1,
+    });
+    await mountPage();
+    expect(document.body.textContent).toContain('gencheck.generated.admin_dept.title');
   });
 
   it('refreshes while tasks are still running', async () => {

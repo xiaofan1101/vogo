@@ -13,8 +13,8 @@ import (
 // 取消这次尝试（照常重试）。进程中断由 30 秒的租约接手，不靠这里。
 
 // tenantBackupStallTimeout 是多久没有任何进展算卡死。正常的备份每秒写出几万行；最慢的一步是游标开始前数据库排序一张大表或
-// 慢链路上传一片（64 MB），都在几分钟内。30 分钟一点进展都没有只能是卡住了（数据库锁等待、对象存储连接挂住）。测试里改小。
-var tenantBackupStallTimeout = 30 * time.Minute
+// 慢链路上传一片（64 MB），都在几分钟内。30 分钟一点进展都没有只能是卡住了（数据库锁等待、对象存储连接挂住）。
+const tenantBackupStallTimeout = 30 * time.Minute
 
 var errTenantBackupStalled = errors.New("备份任务长时间没有进展")
 

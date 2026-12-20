@@ -35,7 +35,7 @@ vi.mock('#/api/system/deleted-data', () => ({
   restoreDeletedDataApi: vi.fn(),
 }));
 vi.mock('#/api/core/table-export', () => ({ exportTableFileApi: vi.fn() }));
-vi.mock('#/composables/use-dict-options', () => ({ useDictOptions: () => ref([]) }));
+vi.mock('#/api/system/dict-data', () => ({ getDictOptionsApi: async () => ({ items: {} }) }));
 vi.mock('#/composables/use-field-access', () => ({
   useFieldAccess: () => ({
     resource: ref('tenant:package'),

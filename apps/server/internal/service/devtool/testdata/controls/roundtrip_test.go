@@ -19,6 +19,7 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/service/gencheck"
+	"vogo/internal/service/system/recycle"
 	"vogo/internal/test/bizfixture"
 )
 
@@ -39,7 +40,7 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		}
 		str := func(id int64) string { return strconv.FormatInt(id, 10) }
 		amount := "9007199254740993.1234"
-		now := gtime.New(time.Date(2025, 12, 22, 10, 30, 45, 0, time.UTC))
+		now := gtime.New(time.Date(2025, 12, 22, 10, 30, 45, 0, time.FixedZone("UTC+8", 8*3600)))
 		in := model.GenControlMatrixEditInput{
 			Name: "control", SmallValue: -5, Quantity: 4, BigValue: 9007199254740993, Price: amount,
 			Memo: "备忘", Body: "<p><strong>安全</strong><script>alert(1)</script></p>", Icon: "lucide:circle", Color: "#12aB34",
@@ -85,7 +86,8 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		list := model.GenControlMatrixListInput{Page: 1, PageSize: 10, Name: in.Name, BigValue: &in.BigValue,
 			Quantity: &in.Quantity, SmallValue: &in.SmallValue, PriceFrom: &amount, PriceTo: &amount, Memo: in.Memo, Icon: in.Icon, Color: in.Color,
 			Enabled: &in.Enabled, Active: &in.Active, Rating: &in.Rating, DayFrom: "2025-12-22", DayTo: "2025-12-23",
-			StartedAtFrom: "2025-12-21T00:00:00Z", ZonedAtTo: "2025-12-23T00:00:00Z",
+			StartedAtFrom: "2025-12-22T02:30:45Z", StartedAtTo: "2025-12-22T02:30:46Z",
+			ZonedAtFrom: "2025-12-22T02:30:45Z", ZonedAtTo: "2025-12-22T02:30:46Z",
 			State: in.State, Choice: &in.Choice, States: []string{"absent", "1"}, Choices: []string{"2"}, Users: []string{str(f.User)},
 			UserId: &in.UserId, DeptId: &in.DeptId, AreaId: &in.AreaId, Phone: in.Phone, Email: in.Email, Ip: in.Ip, IdentityCard: in.IdentityCard, Digits: in.Digits, Amount: in.Amount,
 		}
@@ -94,6 +96,13 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 			return fmt.Errorf("matching query: %+v %v", out, err)
 		}
 		item := out.Items[0]
+		if item.StartedAt.Timestamp() != now.Timestamp() || item.ZonedAt.Timestamp() != now.Timestamp() {
+			return fmt.Errorf("wrong list instants: %v, %v", item.StartedAt, item.ZonedAt)
+		}
+		list.StartedAtFrom, list.StartedAtTo = "2025-12-22T10:30:45+08:00", "2025-12-22T10:30:46+08:00"
+		if same, err := service.List(ctx, list); err != nil || same.Total != 1 {
+			return fmt.Errorf("same instant filtered with offset: %+v %v", same, err)
+		}
 		if item.Body != "安全" || item.Price != in.Price || item.BigValue != in.BigValue || !slices.Equal(item.States, []string{"1", "2"}) || !slices.Equal(item.Users, []string{str(f.User)}) {
 			return fmt.Errorf("wrong list values: %+v", item)
 		}
@@ -104,7 +113,7 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		if detail.Body != "<p><strong>安全</strong></p>" || detail.Price != in.Price || detail.BigValue != in.BigValue ||
 			!slices.Equal(detail.Choices, in.Choices) || !slices.Equal(detail.States, item.States) || !slices.Equal(detail.Users, item.Users) ||
 			detail.Photo != photo || !slices.Equal(detail.Photos, []string{str(photo)}) || detail.FileId != file || !slices.Equal(detail.Files, in.Files) ||
-			detail.Day.Format("Y-m-d") != "2025-12-22" || detail.ZonedAt.Timestamp() != now.Timestamp() || detail.StartedAt.Format("Y-m-d H:i:s") != "2025-12-22 10:30:45" ||
+			detail.Day.Format("Y-m-d") != "2025-12-22" || detail.ZonedAt.Timestamp() != now.Timestamp() || detail.StartedAt.Timestamp() != now.Timestamp() ||
 			detail.Payload.Get("key").String() != "value" || detail.DeptId != parent || detail.AreaId != child || detail.UserId != f.User ||
 			detail.Name != in.Name || detail.SmallValue != in.SmallValue || detail.Quantity != in.Quantity || detail.Memo != in.Memo || detail.Color != in.Color || detail.Icon != in.Icon ||
 			detail.Enabled != in.Enabled || detail.Active != in.Active || detail.Rating != in.Rating || detail.State != in.State || detail.Choice != in.Choice ||
@@ -128,6 +137,24 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		updated, err := service.Detail(ctx, item.Id)
 		if err != nil || updated.Price != "" || len(updated.States) > 0 || len(updated.Files) > 0 || updated.Active != 1 {
 			return fmt.Errorf("clear values: %+v %v", updated, err)
+		}
+		if err := service.Delete(ctx, []int64{item.Id}); err != nil {
+			return err
+		}
+		const resource = "gencheck:gen-control-matrix"
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{resource + ":deleted:list", resource + ":deleted:restore"}); err != nil {
+			return err
+		}
+		deleted, err := recycle.DeletedData().List(ctx, &model.DeletedDataListInput{Resource: resource, Keyword: in.Name, Page: 1, PageSize: 10})
+		if err != nil || deleted.Total != 1 || deleted.Items[0].Values["body"] != item.Body {
+			return fmt.Errorf("recycle bin should show the list summary: %+v %v", deleted, err)
+		}
+		if err := recycle.DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: resource, Ids: []int64{item.Id}}); err != nil {
+			return err
+		}
+		restored, err := service.Detail(ctx, item.Id)
+		if err != nil || restored.Body != detail.Body {
+			return fmt.Errorf("restoring changed rich text: %+v %v", restored, err)
 		}
 		in.Choice, in.Enabled = 1, false // 与无关的组合和条件索引错开
 		err = service.Edit(ctx, in)

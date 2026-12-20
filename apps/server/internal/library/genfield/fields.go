@@ -95,7 +95,7 @@ func Time(value *gtime.Time, dateOnly bool) string {
 	if dateOnly {
 		return value.Format("Y-m-d")
 	}
-	return value.Time.Format(time.RFC3339Nano)
+	return value.Time.UTC().Format(time.RFC3339Nano)
 }
 
 // UniqueError 只转换本表已核验的索引，不向调用方暴露数据库错误详情。

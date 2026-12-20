@@ -24,7 +24,8 @@ async function rejectStepUp(reason: string, text: string) {
 afterEach(async () => {
   Modal.destroyAll();
   message.destroy();
-  await vi.waitUntil(() => !document.querySelector('[role="dialog"]'));
+  // destroyAll 会先播放退出动画，等弹窗卸载后再让下一条用例检查页面。
+  await vi.waitUntil(() => !document.querySelector('[role="dialog"]'), { timeout: 5000 });
   vi.clearAllMocks();
 });
 

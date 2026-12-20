@@ -18,6 +18,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/genfield"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
@@ -171,7 +172,9 @@ func resourceValues(ctx context.Context, row gdb.Record, resource recyclecatalog
 	for _, field := range resource.Fields {
 		values[field] = row[field].String()
 		if _, translated := resource.TextParams[field]; translated {
-			values[field] = i18n.Stored(ctx, row[field].String(), row[field+"_text_params"].String())
+			values[field] = i18n.Stored(ctx, values[field], row[field+"_text_params"].String())
+		} else if resource.RichText[field] {
+			values[field] = genfield.Summary(values[field])
 		}
 	}
 	return values

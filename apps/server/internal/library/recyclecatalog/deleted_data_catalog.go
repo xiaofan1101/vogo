@@ -15,7 +15,8 @@ import (
 
 type DeletedDataResource struct {
 	Table          string
-	Fields         []string // Explicit, nonsensitive business identification fields.
+	Fields         []string        // Explicit, nonsensitive business identification fields.
+	RichText       map[string]bool // 生成模块的富文本展示列，回收站和引用标签只返回纯文本摘要。
 	Query          func(context.Context) *gdb.Model
 	Batch          bool
 	UserColumn     string

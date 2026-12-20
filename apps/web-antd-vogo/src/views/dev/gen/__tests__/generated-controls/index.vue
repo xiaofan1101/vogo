@@ -6,16 +6,16 @@ import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { IconPicker } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 
-import { Input, message, Modal } from 'ant-design-vue';
+import { message, Modal } from 'ant-design-vue';
 
 import AttachmentCell from '#/components/attachment-cell.vue';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ColorInput from '#/components/color-input.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
+import FormIconPicker from '#/components/form-icon-picker.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
@@ -497,13 +497,7 @@ useFieldAccess('gencheck:gen-control-matrix');
           data-field="icon"
           data-field-query
         >
-          <IconPicker
-            v-model="searchForm.icon"
-            :input-component="Input"
-            model-value-prop="value"
-            icon-slot="prefix"
-            prefix="lucide"
-          />
+          <FormIconPicker v-model="searchForm.icon" />
         </a-form-item>
         <a-form-item
           :label="$t('gencheck.generated.gen_control_matrix.fields.color')"

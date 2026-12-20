@@ -5,10 +5,10 @@ import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
-{{if .HasSearch "Icon"}}import { IconPicker } from '@vben/common-ui';{{end}}{{if .HasCell "Icon"}}
+{{if .HasCell "Icon"}}
 import { IconifyIcon } from '@vben/icons';{{end}}
 
-import { {{if .HasSearch "Icon"}}Input, {{end}}message, Modal } from 'ant-design-vue';
+import { message, Modal } from 'ant-design-vue';
 
 import {
   delete{{.EntityName}}Api,
@@ -19,7 +19,8 @@ import {
 {{end}}import BusinessDataView from '#/components/business-data-view.vue';{{if .HasSearch "Color"}}
 import ColorInput from '#/components/color-input.vue';{{end}}{{if .HasQuery "dict"}}
 import DictSelect from '#/components/dict-select.vue';{{end}}{{if .HasDictCell}}
-import DictTag from '#/components/dict-tag.vue';{{end}}{{if or (.HasQuery "time") (.HasQuery "date")}}
+import DictTag from '#/components/dict-tag.vue';{{end}}{{if .HasSearch "Icon"}}
+import FormIconPicker from '#/components/form-icon-picker.vue';{{end}}{{if or (.HasQuery "time") (.HasQuery "date")}}
 import HistoryRangePicker from '#/components/history-range-picker.vue';{{end}}
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
@@ -221,7 +222,7 @@ useFieldAccess('{{.Resource}}');
           <ReferenceSelect v-model:value="searchForm.{{.Param}}" table="{{.Col.RefTable}}"{{if .List}} mode="multiple"{{end}}{{if eq .Col.FormMode "TreeSelect"}} tree{{end}} :placeholder="$t('listFilter.all')" style="min-width: 180px" />{{else if eq .Col.FormMode "Cascader"}}
           <ReferenceCascader v-model:value="searchForm.{{.Param}}" table="{{.Col.RefTable}}" :placeholder="$t('listFilter.all')" style="min-width: 180px" />{{else if eq .Col.FormMode "PidTreeSelect"}}
           <ParentTreeSelect v-model:value="searchForm.{{.Param}}" :load="get{{$.EntityName}}ListApi" title-key="{{$.TreeTitle.TsName}}" :placeholder="$t('listFilter.all')" style="min-width: 180px" />{{else if eq .Col.FormMode "Icon"}}
-          <IconPicker v-model="searchForm.{{.Param}}" :input-component="Input" model-value-prop="value" icon-slot="prefix" prefix="lucide" />{{else if eq .Col.FormMode "Color"}}
+          <FormIconPicker v-model="searchForm.{{.Param}}" />{{else if eq .Col.FormMode "Color"}}
           <ColorInput v-model:value="searchForm.{{.Param}}" />{{else if and (eq .Col.FormMode "Switch") (eq .Kind "number")}}
           <a-select v-model:value="searchForm.{{.Param}}" allow-clear :options="[{ label: $t('common.enabled'), value: {{switchOn .Col}} }, { label: $t('common.disabled'), value: {{switchOff .Col}} }]" :placeholder="$t('listFilter.all')" style="width: 120px" />{{else if and .List .Col.DictType}}
           <a-select

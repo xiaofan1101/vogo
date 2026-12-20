@@ -21,7 +21,7 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
-import { exportPermissions } from '#/composables/use-list-export';
+import { exportPermissions, exportTitleKey } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -121,7 +121,7 @@ const columns = computed(() => [
 ]);
 
 function typeLabel(type: string) {
-  return $t(`operations.export.types.${type}`);
+  return $t(exportTitleKey(type));
 }
 
 function statusLabel(status: string) {

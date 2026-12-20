@@ -43,6 +43,9 @@ func init() {
 	recyclecatalog.RegisterGeneratedResource("{{.Resource}}", recyclecatalog.DeletedDataResource{
 		Table: "{{.Table}}",
 		Fields: []string{ {{- range $index, $col := .RecycleList}}{{if $index}}, {{end}}"{{$col.Name}}"{{end -}} },
+		{{- if .HasListEditor}}
+		RichText: map[string]bool{ {{range .RecycleList}}{{if .RichText}}"{{.Name}}": true,{{end}}{{end}} },
+		{{- end}}
 		Query: dao.{{.EntityName}}.Ctx,
 		ClearAudit: func(ctx context.Context) any {
 			return do.{{.EntityName}}{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
@@ -89,7 +92,7 @@ func (s *s{{.EntityName}}) ListQuery(ctx context.Context, input model.{{.EntityN
 {{range .QueryFields}}{{if .List}}		if len(input.{{.GoName}}) > 0 {
 			{{if eq .Mode "?|"}}query = query.Where("jsonb_exists_any({{.Col.Name}}, ARRAY[?]::text[])", input.{{.GoName}}){{else}}query = query.Where{{if eq .Mode "IN"}}In{{else}}NotIn{{end}}("{{.Col.Name}}", input.{{.GoName}}){{end}}
 		}
-{{else if and .Range (eq .Kind "time")}}		query = {{.Col.TsName}}Range.Apply(query, "{{.Col.Name}}")
+{{else if and .Range (eq .Kind "time")}}		query = {{.Col.TsName}}Range.{{if .Col.TimestampWithoutZone}}UTC().{{end}}Apply(query, "{{.Col.Name}}")
 {{else if .Range}}		if input.{{.FromGoName}} != {{if eq .Kind "date"}}""{{else}}nil{{end}} {
 			query = query.WhereGTE("{{.Col.Name}}", {{if ne .Kind "date"}}*{{end}}input.{{.FromGoName}})
 		}
@@ -228,6 +231,12 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
     {{- range .EditColumns}}
+    {{- if .TimestampWithoutZone}}
+    // 无时区列按 UTC 存储，与区间查询和驱动读取时采用的时区一致。
+    if input.{{.GoName}} != nil {
+        input.{{.GoName}} = input.{{.GoName}}.UTC()
+    }
+    {{- end}}
     {{- if .RichText}}
     if clean, ok := genfield.RichText(input.{{.GoName}}); !ok {
         return inputerror.Invalid("{{$.InvalidKey .}}")

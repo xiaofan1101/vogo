@@ -15,7 +15,12 @@ import { currentPageIds } from '../resizable-table/export-page';
 import TableExportButton from '../resizable-table/table-export-button.vue';
 
 vi.mock('../../../../server/internal/service/system/exporttask/generated-permissions.json', () => ({
-  default: { gen_example: ['gen:example:list', 'gen:example:export'] },
+  default: {
+    gen_example: {
+      permissions: ['gen:example:list', 'gen:example:export'],
+      titleKey: 'gen.generated.example.title',
+    },
+  },
 }));
 const api = vi.hoisted(() => ({ create: vi.fn(), preview: vi.fn() }));
 vi.mock('#/api/system/operations', () => ({

@@ -62,6 +62,11 @@ func roleRule(data TplData, col GenColumn) fieldRule {
 
 func (col GenColumn) Decimal() bool { return col.FormMode == consts.FormModeInputDecimal }
 
+func (col GenColumn) TimestampWithoutZone() bool {
+	kind, _, _ := col.Storage()
+	return kind == "timestamp"
+}
+
 func (col GenColumn) Precision() int { _, n, _ := col.Storage(); return n }
 
 func (col GenColumn) Scale() int { _, _, s := col.Storage(); return s }

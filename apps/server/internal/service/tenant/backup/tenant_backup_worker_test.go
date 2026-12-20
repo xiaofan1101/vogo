@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -105,30 +106,36 @@ func readZipEntry(t *testing.T, path, name string) string {
 
 // 卡死检测：进展超过 tenantBackupStallTimeout 没有更新时取消这次尝试，报 errTenantBackupStalled；一直有进展时不打断。
 func TestTenantBackupStallCancelsOnlyStuckWork(t *testing.T) {
-	previous := tenantBackupStallTimeout
-	tenantBackupStallTimeout = 20 * time.Millisecond
-	t.Cleanup(func() { tenantBackupStallTimeout = previous })
-	renew := func(context.Context) error { return nil }
+	// 虚拟时间按租约和心跳推进，避免机器繁忙时把调度延迟当作任务卡死。
+	synctest.Test(t, func(t *testing.T) {
+		const interval = tenantBackupStallTimeout / 4
+		renew := func(context.Context) error { return nil }
 
-	stuck := withBackupHeartbeat(context.Background(), newBackupHeartbeat())
-	_, err := withTenantBackupLease(stuck, 5*time.Millisecond, renew, func(ctx context.Context) (tenantBackupAttemptResult, error) {
-		<-ctx.Done()
-		return tenantBackupAttemptResult{}, ctx.Err()
-	})
-	if !errors.Is(err, errTenantBackupStalled) {
-		t.Fatalf("work without progress must be cancelled as stalled, got %v", err)
-	}
-
-	progress := newBackupHeartbeat()
-	busy := withBackupHeartbeat(context.Background(), progress)
-	_, err = withTenantBackupLease(busy, 5*time.Millisecond, renew, func(ctx context.Context) (tenantBackupAttemptResult, error) {
-		for deadline := time.Now().Add(100 * time.Millisecond); time.Now().Before(deadline); {
-			progress.mark()
-			time.Sleep(2 * time.Millisecond)
+		start := time.Now()
+		stuck := withBackupHeartbeat(context.Background(), newBackupHeartbeat())
+		_, err := withTenantBackupLease(stuck, interval, renew, func(ctx context.Context) (tenantBackupAttemptResult, error) {
+			<-ctx.Done()
+			return tenantBackupAttemptResult{}, ctx.Err()
+		})
+		if !errors.Is(err, errTenantBackupStalled) {
+			t.Fatalf("work without progress must be cancelled as stalled, got %v", err)
 		}
-		return tenantBackupAttemptResult{}, ctx.Err()
+
+		if elapsed := time.Since(start); elapsed <= tenantBackupStallTimeout || elapsed > tenantBackupStallTimeout+interval {
+			t.Fatalf("stalled work was cancelled after %s", elapsed)
+		}
+
+		progress := newBackupHeartbeat()
+		busy := withBackupHeartbeat(context.Background(), progress)
+		_, err = withTenantBackupLease(busy, interval, renew, func(ctx context.Context) (tenantBackupAttemptResult, error) {
+			for deadline := time.Now().Add(2 * tenantBackupStallTimeout); time.Now().Before(deadline); {
+				progress.mark()
+				time.Sleep(interval / 2)
+			}
+			return tenantBackupAttemptResult{}, ctx.Err()
+		})
+		if err != nil {
+			t.Fatalf("work that keeps making progress must not be cancelled, got %v", err)
+		}
 	})
-	if err != nil {
-		t.Fatalf("work that keeps making progress must not be cancelled, got %v", err)
-	}
 }

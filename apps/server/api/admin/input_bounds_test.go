@@ -105,9 +105,8 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 	map[string]string{
 		"api/admin/system.ConfigSaveReq.Values": "标签 max-length:100 限制条数；服务层 SaveSettings（service/system/config/settings.go）经 writableDefinition 只接受已定义的配置键，" +
 			"Definition.Validate 按类型限制值：字符串 255、多行文本 2000、Markdown 30000、图片地址 512 个字符，布尔、数字、选项、颜色只接受固定格式",
-		"api/admin/system.ExportTaskPreviewReq.Query": "标签 max-length:20 限制条数。服务层 Preview 调用 normalizeExportTaskQuery，按类型白名单限制字段，filters 最长 8192 字节，其他文本最长 200 字符",
-		"api/admin/system.ExportTaskCreateReq.Query": "标签 max-length:20 限制条数；服务层 Create（service/system/exporttask/export_task.go）调用 normalizeExportTaskQuery，" +
-			"只接受导出类型白名单内的键，filters 不超过 8192 字节，ID 和状态转成数字，其余文本不超过 200 个字符，入库的是规范化结果",
+		"api/admin/system.ExportTaskPreviewReq.Query": "标签 max-length:256 限制键数。Preview 调用 normalizeExportTaskQuery，按导出类型校验字段和参数。生成列表每项文本最长 8192 字节，多选最多 100 项，选中 ID 最多 1000 项",
+		"api/admin/system.ExportTaskCreateReq.Query":  "标签 max-length:256 限制键数。Create 调用 normalizeExportTaskQuery，使用与预览相同的按类型白名单和单项限制，只保存规范化结果",
 		"api/admin/system.IdentityConnectionConfig.DepartmentValues": "标签 max-length:2000 限制条数；服务层 Save（service/system/identity/identity_source.go）调用 directory.Config.Validate" +
 			"（security/directory/directory.go），要求最多 2000 条、键非空且不超过 450 字节、部门 ID 非空且不超过 512 字节",
 		"api/admin/system.NoticeDeliverySettingsInput.SMSVariables": "标签 max-length:20 限制条数；服务层 Edit（service/notification/notice.go）调用 normalizeNoticeSMSSettings，" +

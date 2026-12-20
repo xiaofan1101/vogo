@@ -3,7 +3,20 @@ package genfield
 import (
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/os/gtime"
 )
+
+func TestTimeKeepsCalendarDateAndNormalizesInstant(t *testing.T) {
+	value := gtime.New(time.Date(2026, 5, 12, 1, 5, 23, 456000000, time.FixedZone("UTC+8", 8*3600)))
+	if got := Time(value, false); got != "2026-05-11T17:05:23.456Z" {
+		t.Fatalf("date-time response lost UTC or precision: %s", got)
+	}
+	if got := Time(value, true); got != "2026-05-12" {
+		t.Fatalf("calendar date shifted: %s", got)
+	}
+}
 
 func TestControlValues(t *testing.T) {
 	for _, tc := range []struct{ role, valid, invalid string }{

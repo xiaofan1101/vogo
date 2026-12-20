@@ -9,11 +9,10 @@ import type { FormInstance } from 'ant-design-vue';
 import type { {{.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
 
 import { computed, ref, watch } from 'vue';
-{{if $icon}}
-import { IconPicker } from '@vben/common-ui';{{end}}{{if $editor}}
+{{if $editor}}
 import { VbenTiptap } from '@vben/plugins/tiptap';{{end}}
 
-import { {{if $icon}}Input, {{end}}message } from 'ant-design-vue';
+import { message } from 'ant-design-vue';
 
 import {
   edit{{.EntityName}}Api,
@@ -25,7 +24,8 @@ import ColorInput from '#/components/color-input.vue';{{end}}{{if .HasEditor "Ch
 import DictCheckbox from '#/components/dict-checkbox.vue';{{end}}{{if .HasEditor "Radio"}}
 import DictRadio from '#/components/dict-radio.vue';{{end}}{{if .HasEditor "Select" "SelectMultiple"}}
 import DictSelect from '#/components/dict-select.vue';{{end}}{{if $drawer}}
-import FormDrawer from '#/components/form-drawer.vue';{{end}}
+import FormDrawer from '#/components/form-drawer.vue';{{end}}{{if $icon}}
+import FormIconPicker from '#/components/form-icon-picker.vue';{{end}}
 import FormSection from '#/components/form-section.vue';{{if .EditManualOrder}}
 import ManualOrderInput from '#/components/manual-order-input.vue';{{end}}{{if .HasEditor "PidTreeSelect"}}
 import ParentTreeSelect from '#/components/parent-tree-select.vue';{{end}}{{if .HasEditor "Cascader"}}
@@ -130,7 +130,7 @@ async function handleSubmit() {
           <a-input-number v-model:value="formData.{{.TsName}}"{{if $disabled}} disabled{{end}}{{if eq .WebType "string"}} string-mode{{end}}{{.NumberBounds}} :precision="{{if eq .FormMode "InputDecimal"}}{{.Props.precision}}{{else}}0{{end}}" class="w-full" :placeholder="{{.WebPlaceholder $}}" />{{else if or (eq .FormMode "InputTextarea") (eq .FormMode "Json")}}
           <a-textarea v-model:value="formData.{{.TsName}}"{{if $disabled}} disabled{{end}}{{if gt .Length 0}} :maxlength="{{.Length}}"{{end}} :placeholder="{{.WebPlaceholder $}}" :rows="{{if eq .FormMode "Json"}}6{{else if .Props.rows}}{{.Props.rows}}{{else}}4{{end}}" />{{else if eq .FormMode "InputEditor"}}
           <VbenTiptap v-model="formData.{{.TsName}}" :editable="{{if $disabled}}false{{else}}canEdit('{{.TsName}}'){{end}}" :placeholder="{{.WebPlaceholder $}}" />{{else if eq .FormMode "Icon"}}
-          <IconPicker v-if="{{if $disabled}}false{{else}}canEdit('{{.TsName}}'){{end}}" v-model="formData.{{.TsName}}" :input-component="Input" model-value-prop="value" icon-slot="prefix" prefix="lucide" :placeholder="{{.WebPlaceholder $}}" />
+          <FormIconPicker v-if="{{if $disabled}}false{{else}}canEdit('{{.TsName}}'){{end}}" v-model="formData.{{.TsName}}" :placeholder="{{.WebPlaceholder $}}" />
           <a-input v-else :value="formData.{{.TsName}}" disabled />{{else if eq .FormMode "Color"}}
           <ColorInput v-model:value="formData.{{.TsName}}"{{if $disabled}} disabled{{end}} :placeholder="{{.WebPlaceholder $}}" />{{else if or (eq .FormMode "Select") (eq .FormMode "SelectMultiple")}}
           <DictSelect v-model:value="formData.{{.TsName}}" type="{{.DictType}}"{{if $disabled}} disabled{{end}}{{if .IsArray}} mode="multiple"{{else if eq .WebType "number"}} value-type="number"{{end}} allow-clear :placeholder="{{.WebPlaceholder $}}" />{{else if eq .FormMode "Radio"}}

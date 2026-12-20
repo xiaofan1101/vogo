@@ -71,10 +71,14 @@ func TestTreeIdentifiersCannotCollide(t *testing.T) {
 func TestGeneratedExportPermissionsFollowRegeneration(t *testing.T) {
 	data := treeSampleData(t)
 	spec := generationArtifact{Registry: exportPermissionRegistry, OutputPath: filepath.Join(t.TempDir(), "generated-permissions.json")}
-	if err := os.WriteFile(spec.OutputPath, []byte(`{"gen_other":["other:list","other:export"]}`), 0600); err != nil {
+	if err := os.WriteFile(spec.OutputPath, []byte(`{"gen_other":{"permissions":["other:list","other:export"],"titleKey":"other.generated.sample.title"}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	save := func() map[string][]string {
+	type entry struct {
+		Permissions []string
+		TitleKey    string
+	}
+	save := func() map[string]entry {
 		t.Helper()
 		content, err := mergeGeneratedRegistry(spec, data)
 		if err != nil {
@@ -83,16 +87,16 @@ func TestGeneratedExportPermissionsFollowRegeneration(t *testing.T) {
 		if err := os.WriteFile(spec.OutputPath, content, 0600); err != nil {
 			t.Fatal(err)
 		}
-		var permissions map[string][]string
+		var permissions map[string]entry
 		if err := json.Unmarshal(content, &permissions); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(permissions["gen_other"], []string{"other:list", "other:export"}) {
+		if permissions["gen_other"].TitleKey != "other.generated.sample.title" || !slices.Equal(permissions["gen_other"].Permissions, []string{"other:list", "other:export"}) {
 			t.Fatalf("unrelated registration changed: %v", permissions)
 		}
 		return permissions
 	}
-	if got := save()["gen_admin_dept"]; !slices.Equal(got, []string{"gencheck:admin-dept:list", "gencheck:admin-dept:export"}) {
+	if got := save()["gen_admin_dept"]; got.TitleKey != "gencheck.generated.admin_dept.title" || !slices.Equal(got.Permissions, []string{"gencheck:admin-dept:list", "gencheck:admin-dept:export"}) {
 		t.Fatalf("task permissions %v", got)
 	}
 	for i := range data.AllColumns {

@@ -6,10 +6,9 @@ import type { GenControlMatrixApi } from './api';
 
 import { computed, ref, watch } from 'vue';
 
-import { IconPicker } from '@vben/common-ui';
 import { VbenTiptap } from '@vben/plugins/tiptap';
 
-import { Input, message } from 'ant-design-vue';
+import { message } from 'ant-design-vue';
 
 import AttachmentUpload from '#/components/attachment-upload.vue';
 import ColorInput from '#/components/color-input.vue';
@@ -17,6 +16,7 @@ import DictCheckbox from '#/components/dict-checkbox.vue';
 import DictRadio from '#/components/dict-radio.vue';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
+import FormIconPicker from '#/components/form-icon-picker.vue';
 import FormSection from '#/components/form-section.vue';
 import ReferenceCascader from '#/components/reference-cascader.vue';
 import ReferenceSelect from '#/components/reference-select.vue';
@@ -269,13 +269,9 @@ async function handleSubmit() {
           name="icon"
           data-field="icon"
         >
-          <IconPicker
+          <FormIconPicker
             v-if="canEdit('icon')"
             v-model="formData.icon"
-            :input-component="Input"
-            model-value-prop="value"
-            icon-slot="prefix"
-            prefix="lucide"
             :placeholder="
               $t('ui.formRules.required', [$t('gencheck.generated.gen_control_matrix.fields.icon')])
             "

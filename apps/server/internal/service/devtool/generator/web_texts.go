@@ -33,8 +33,8 @@ func (data TplData) WebRuleKey(col GenColumn) string {
 	return data.ModulePath + "." + WebTextPrefix(data.ShortTable) + ".rules." + col.TsName
 }
 
-// webTitleKey 和 webFieldKey 是页面里 $t 用的编码：语言包的命名空间（模块名）加位置。
-func webTitleKey(data TplData) string {
+// WebTitleKey 和 webFieldKey 是页面里 $t 用的编码：语言包的命名空间（模块名）加位置。
+func WebTitleKey(data TplData) string {
 	return data.ModulePath + "." + webTitlePath(data)
 }
 

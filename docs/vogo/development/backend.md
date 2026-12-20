@@ -297,11 +297,19 @@ return err
 | 引用列 | 生成配置里引用候选列的「引用的表」：生成的 service 在 `init` 里调用 `relations.RegisterGeneratedReference` 登记（强关系，不改已有登记），保存前调用 `relations.LockReferenceParentsTx` 检查父记录，见下文 |
 | 菜单、按钮、超管 | 执行生成时写进当前租户的 `admin_menu`、`admin_role_menu`：页面，查看、新增、编辑、删除按钮，以及回收站的 `<资源码>:deleted:list`、`:deleted:restore`、`:deleted:purge` 三个按钮；按钮标题按生成人的请求语言写 |
 | 回收站 | 生成的 service 在 `init` 里调用 `recyclecatalog.RegisterGeneratedResource`（显示列表里的字符串列，最多 3 列，跳过敏感列。富文本列在回收站和引用选项里只显示纯文本摘要。删除不级联，不按批次恢复），控制器调用 `middleware.RegisterDeletedDataResource`，`/admin/deleted-data/*` 认这三个权限码；页面的回收站入口见前端规范第 4 节 |
-| 树形表 | 父级为本表的 `pid` 或 `parent_id`，标题为业务文本列。列表按 `pid` 懒加载，`nodeId` 回显选中项，`excludeId` 排除自己和后代。按父级筛选使用 `treeParentId`。检索时返回平铺路径。服务在同一租户事务内锁定树并向上检查最多 64 层，拒绝环、断链和超深节点 |
+| 树形表 | 父级为本表的 `pid` 或 `parent_id`，标题为业务文本列。列表按 `pid` 懒加载，`nodeId` 回显选中项，`excludeId` 排除自己和后代。按父级筛选使用 `treeParentId`。检索时返回平铺路径。按配置登记实际父级列。服务在同一租户事务内锁定树，检查从根到新父级的节点数与移动子树高度之和，包含根和叶，最多 64 层，拒绝环、断链和超深移动 |
 | 列表导出 | 有 `isExport` 列时，控制器通过 [RegisterGeneratedList](../../../apps/server/internal/service/system/exporttask/generated_list.go) 登记 `gen_<表名>` 任务。必须同时具备查看和导出权限，列按生成配置顺序并再次应用字段权限。前端业务权限 `permissions` 和标题翻译键 `titleKey` 由 [generated-permissions.json](../../../apps/server/internal/service/system/exporttask/generated-permissions.json) 提供。取消全部导出列后，重新生成时移除任务登记并停用匹配的导出按钮。再次生成保留现有按钮的停用状态，由管理员启用 |
 | 列表筛选 | 接口带 `filters`、`createdFrom`/`createdTo`，service 按第 3.4 节写；执行生成时在 `listfilter/catalog.json` 末尾追加一项（`audit: true`，没有业务字段），已有这一项时不动，保留后来补的字段 |
 | 字段权限 | 执行生成时在 `hack/tools/field-catalog/generated-resources.json` 登记资源码、表名和资源名；`hack/contract` 从生成的控制器读出接口，`field_catalog.py` 按这份清单把接口归到资源下；`repocheck/field_record_scope_test.go` 按这份清单认定生成的模块没有行级范围（列表、编辑只按租户） |
 | 文案 | 字段提示、页面文字合并写进模块的翻译表和前端语言包 |
+
+普通导入、可视化建表与生成共用表结构和标识符检查。模块名不能使用 Go 关键字或 `main`，实体名按实际表名推导。可空的 `deleted_at` 新行默认值必须为 NULL。每个非空且无默认值的业务列都要有新增写入来源。拼接查询条件、默认排序和引用探测时，对校验过的标识符加双引号。
+
+字段目录用操作、完整响应路径和生成登记的物理列名、查询参数识别业务字段。顶层 `total` 是分页总数，`items[].total`、`keyword`、`order` 等业务列仍须检查字段权限。树的搜索路径和父级名称遵循标题列权限。
+
+生成的可选整数用指针区分未填写与显式 0。更新可空整数、日期、时间戳和 JSON 时，只有请求明确提交的可写字段才允许清空。JSON 还要检查 UTF-8 序列化长度与数值精度，详情也要防止将无法原样回传的数字交给编辑器。
+
+`GET /admin/reference/options` 按 `pid` 逐层返回直接下级，每次最多 50 项。续取传同一父级和最后一项的 `afterId`，按 ID 升序读取。游标不能与按 ID 回填、路径回填或关键词查询混用。
 
 执行生成后还要更新接口契约和字段权限目录（生成的控制器开头也写着），漏了 CI 的 `TestGeneratedFilesAreCurrent` 和 `field_catalog.py --check` 会失败：
 

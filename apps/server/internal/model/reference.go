@@ -5,6 +5,7 @@ type ReferenceOptionsInput struct {
 	Table       string
 	Keyword     string
 	Ids         []string
+	AfterId     string
 	Pid         string
 }
 

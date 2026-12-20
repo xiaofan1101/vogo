@@ -56,6 +56,7 @@ const rules = computed(() => ({
       ]),
     },
   ],
+  quantity: [generatedFieldRule('num', $t('gencheck.generated.gen_control_matrix.rules.quantity'))],
   color: [generatedFieldRule('color', $t('core.colorInput.invalid'))],
   payload: [generatedFieldRule('json', $t('gencheck.generated.gen_control_matrix.rules.payload'))],
   phone: [generatedFieldRule('phone', $t('gencheck.generated.gen_control_matrix.rules.phone'))],
@@ -81,7 +82,7 @@ watch(
     if (id) {
       void loadRecord(id, openCount);
     } else {
-      formData.value = { enabled: false, active: 1 };
+      formData.value = { enabled: false, active: 1, smallSwitch: 1 };
     }
   },
   { immediate: true },
@@ -626,6 +627,106 @@ async function handleSubmit() {
                 $t('gencheck.generated.gen_control_matrix.fields.amount'),
               ])
             "
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.order')"
+          name="order"
+          data-field="order"
+        >
+          <a-input
+            v-model:value="formData.order"
+            :placeholder="
+              $t('ui.formRules.required', [
+                $t('gencheck.generated.gen_control_matrix.fields.order'),
+              ])
+            "
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.keyword')"
+          name="keyword"
+          data-field="keyword"
+        >
+          <a-textarea
+            v-model:value="formData.keyword"
+            :maxlength="128"
+            :placeholder="
+              $t('ui.formRules.required', [
+                $t('gencheck.generated.gen_control_matrix.fields.keyword'),
+              ])
+            "
+            :rows="4"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.smallSwitch')"
+          name="smallSwitch"
+          data-field="smallSwitch"
+        >
+          <a-switch
+            v-model:checked="formData.smallSwitch"
+            :checked-value="1"
+            :un-checked-value="0"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.version')"
+          name="version"
+          data-field="version"
+        >
+          <a-rate v-model:value="formData.version" :count="5" />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.smallState')"
+          name="smallState"
+          data-field="smallState"
+        >
+          <DictSelect
+            v-model:value="formData.smallState"
+            type="sys_common_status"
+            value-type="number"
+            allow-clear
+            :placeholder="
+              $t('ui.formRules.selectRequired', [
+                $t('gencheck.generated.gen_control_matrix.fields.smallState'),
+              ])
+            "
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.intState')"
+          name="intState"
+          data-field="intState"
+        >
+          <DictSelect
+            v-model:value="formData.intState"
+            type="sys_common_status"
+            value-type="number"
+            allow-clear
+            :placeholder="
+              $t('ui.formRules.selectRequired', [
+                $t('gencheck.generated.gen_control_matrix.fields.intState'),
+              ])
+            "
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.textChoice')"
+          name="textChoice"
+          data-field="textChoice"
+        >
+          <DictRadio v-model:value="formData.textChoice" type="sys_common_status" />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.smallChoice')"
+          name="smallChoice"
+          data-field="smallChoice"
+        >
+          <DictRadio
+            v-model:value="formData.smallChoice"
+            type="sys_common_status"
+            value-type="number"
           />
         </a-form-item>
       </FormSection>

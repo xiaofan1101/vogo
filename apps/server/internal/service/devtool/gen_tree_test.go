@@ -14,14 +14,19 @@ import (
 	"vogo/internal/service/devtool/parser"
 )
 
-// 与前端挂载测试共用一棵树。备注只在表单和导出中出现，父级只在列表和表单中出现。
 func treeSampleData(t *testing.T) generator.TplData {
+	t.Helper()
+	return treeDataWithTitle(t, true)
+}
+
+// 浏览器挂载样例隐藏标题列，验证搜索路径能独立显示。连库样例保留标题列。
+func treeDataWithTitle(t *testing.T, listTitle bool) generator.TplData {
 	t.Helper()
 	options := gjson.New(`{"tree":{"pidColumn":"pid","titleColumn":"name"},"autoOps":[],"presetStep":{"formGridCols":2}}`)
 	columns, err := prepareGenColumns("admin_dept", consts.GenTypeTree, options, []generator.GenColumn{
 		{Name: "id", Dc: "ID", IsPrimary: true, IsList: true},
 		{Name: "pid", Dc: "上级", IsList: true, IsEdit: true, IsQuery: true, FormMode: consts.FormModePidTreeSelect},
-		{Name: "name", Dc: "名称", IsList: true, IsEdit: true, Required: true, IsQuery: true, QueryWhere: consts.WhereModeLikeAll, IsExport: true, FormMode: consts.FormModeInput},
+		{Name: "name", Dc: "名称", IsList: listTitle, IsEdit: true, Required: true, IsQuery: true, QueryWhere: consts.WhereModeLikeAll, IsExport: true, FormMode: consts.FormModeInput},
 		{Name: "remark", Dc: "备注", IsEdit: true, IsExport: true, FormMode: consts.FormModeInputTextarea},
 	}, []parser.Column{
 		{Name: "id", Type: "bigint", SqlType: "bigint", TsType: "string", GoType: "int64", IsPrimary: true},
@@ -48,7 +53,7 @@ func treeSampleData(t *testing.T) generator.TplData {
 
 func renderTreeSample(t *testing.T) []renderedGenerationArtifact {
 	t.Helper()
-	artifacts, err := renderGenerationArtifacts(treeSampleData(t))
+	artifacts, err := renderGenerationArtifacts(treeDataWithTitle(t, false))
 	if err != nil {
 		t.Fatal(err)
 	}

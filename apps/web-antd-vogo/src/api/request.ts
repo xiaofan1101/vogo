@@ -111,6 +111,24 @@ export function resolveResponseErrorMessage(
   return message;
 }
 
+/** 后端 consts.CodeNoPermission。 */
+const NO_PERMISSION_CODE = 10_003;
+
+/**
+ * 按 ID 回显引用名称（列表名称、编辑框回显）缺少父表页面权限时不提示，页面显示原始 ID。
+ * 搜索和逐层浏览是用户主动操作，仍提示无权限。
+ */
+export function isQuietReferenceLookup(error: unknown): boolean {
+  const config = (error as undefined | { config?: { params?: { ids?: unknown }; url?: unknown } })
+    ?.config;
+  return (
+    responseErrorCode(error) === NO_PERMISSION_CODE &&
+    config?.url === '/admin/reference/options' &&
+    Array.isArray(config.params?.ids) &&
+    config.params.ids.length > 0
+  );
+}
+
 /**
  * 限流提示去重：同一次限流（Retry-After 时间内）只提示一次。并发请求同时被 429 时（例如批量上传按并发上限同时发出的几个文件），
  * 不逐个弹出错误；返回 false 表示这次错误不再提示。
@@ -193,6 +211,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
     errorMessageResponseInterceptor((msg: string, error) => {
       // 动态码复核框负责提示，避免同时弹出报错。
       if (responseErrorCode(error) === STEP_UP_REQUIRED_CODE) return;
+      if (isQuietReferenceLookup(error)) return;
       if (responseErrorCode(error) === STEP_UP_MFA_REQUIRED_CODE) {
         showStepUpNotice(responseErrorReason(error), resolveResponseErrorMessage(msg, error));
         return;

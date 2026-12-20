@@ -166,7 +166,7 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 			queryColumns = append(queryColumns, col)
 		}
 		if col.IsSort && col.Name != "id" && col.Name != "sort" {
-			order = append(order, col.Name+" ASC")
+			order = append(order, strconv.Quote(col.Name)+" ASC")
 		}
 		if col.IsList && (col.Name == "code" || col.Name == "id") {
 			sortable = append(sortable, col.TsName)

@@ -109,12 +109,33 @@ func UniqueError(err error, table string, indexes map[string]string) error {
 	return err
 }
 
+// editorColor 是默认编辑器调色板（主题变量和 hsl 预设，可带透明度）与粘贴内容常见的颜色写法。
+var editorColor = regexp.MustCompile(`^(?:#[0-9a-fA-F]{3,8}` +
+	`|rgba?\(\d{1,3}, ?\d{1,3}, ?\d{1,3}(?:, ?(?:0|1|0?\.\d{1,3}))?\)` +
+	`|hsla?\((?:var\(--[a-z0-9-]{1,32}\)|\d{1,3}(?:\.\d{1,3})? \d{1,3}(?:\.\d{1,3})?% \d{1,3}(?:\.\d{1,3})?%)(?: / (?:0|1|0?\.\d{1,3}))?\))$`)
+
 var (
+	// editorPolicy 保留默认编辑器（@vben/plugins/tiptap）工具栏能产出的全部格式，前后端由
+	// testdata/editor-documents.txt 对齐。样式只放行对齐和颜色，链接只放行 http、https、mailto、tel，
+	// 图片只放行 http、https 外链和 base64 图片。
 	editorPolicy = func() *bluemonday.Policy {
 		p := bluemonday.NewPolicy()
-		p.AllowElements("p", "br", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li", "strong", "em", "s", "u", "code", "pre", "hr", "sub", "sup", "mark")
+		p.AllowElements("p", "br", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li", "strong", "em", "s", "u", "code", "pre", "hr", "sub", "sup", "mark", "span")
+		p.AllowStyles("text-align").MatchingEnum("left", "center", "right", "justify").OnElements("p", "h1", "h2", "h3", "h4", "h5", "h6")
+		p.AllowStyles("color").Matching(editorColor).OnElements("span")
+		p.AllowStyles("background-color").Matching(editorColor).OnElements("mark")
+		p.AllowStyles("color").MatchingEnum("inherit").OnElements("mark")
+		p.AllowAttrs("data-color").Matching(editorColor).OnElements("mark")
+		p.AllowAttrs("start").Matching(regexp.MustCompile(`^[0-9]{1,9}$`)).OnElements("ol")
+		p.AllowAttrs("class").Matching(regexp.MustCompile(`^language-[A-Za-z0-9_+#.-]{1,32}$`)).OnElements("code")
 		p.AllowAttrs("href").OnElements("a")
-		p.AllowURLSchemes("http", "https", "mailto")
+		p.AllowAttrs("target").Matching(regexp.MustCompile(`^_blank$`)).OnElements("a")
+		p.AllowAttrs("rel").Matching(regexp.MustCompile(`^noopener noreferrer nofollow$`)).OnElements("a")
+		p.AllowAttrs("src").OnElements("img")
+		p.AllowAttrs("class").Matching(regexp.MustCompile(`^vben-tiptap__image$`)).OnElements("img")
+		p.AllowAttrs("alt", "title").Matching(bluemonday.Paragraph).OnElements("img")
+		p.AllowURLSchemes("http", "https", "mailto", "tel")
+		p.AllowDataURIImages()
 		p.RequireParseableURLs(true)
 		p.RequireNoFollowOnLinks(true)
 		return p

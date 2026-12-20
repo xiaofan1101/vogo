@@ -490,6 +490,7 @@
   "build_time": "构建时间",
   "handler_kill_grace_seconds": "处理器终止宽限时间（秒）",
   "handler_max_output_bytes": "处理器最大输出量（字节）",
+  "has_default": "有默认值",
   "has_draft_changes": "存在草稿变更",
   "has_more": "存在更多记录",
   "has_value": "已配置值",

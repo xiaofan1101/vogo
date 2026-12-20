@@ -54,7 +54,11 @@ func WebTexts(data TplData) map[i18n.Lang]map[string]string {
 		i18n.ZhCN: {webTitlePath(data): webMessage(chineseText(data.Comment, data.ShortTable))},
 		i18n.EnUS: {webTitlePath(data): webMessage(englishText(data.Comment, data.ShortTable))},
 	}
-	for _, columns := range [][]GenColumn{data.QueryColumns, data.ListColumns, data.EditColumns} {
+	fieldGroups := [][]GenColumn{data.QueryColumns, data.ListColumns, data.EditColumns}
+	if data.IsTree() {
+		fieldGroups = append(fieldGroups, []GenColumn{data.TreeTitle()})
+	}
+	for _, columns := range fieldGroups {
 		for _, col := range columns {
 			// 人工顺序列和输入框使用公共组件的标题，只有单独配置的筛选项需要生成字段名。
 			if col.Name == "sort" && !col.IsQuery {
@@ -74,8 +78,8 @@ func WebTexts(data TplData) map[i18n.Lang]map[string]string {
 		if rule := col.WebRule(); rule != "" && rule != "color" {
 			path := strings.TrimPrefix(data.WebRuleKey(col), data.ModulePath+".")
 			if rule == "json" {
-				texts[i18n.ZhCN][path] = webMessage(chineseLabel(col) + "必须是有效的 JSON，且序列化后不能超过 100 KiB")
-				texts[i18n.EnUS][path] = webMessage(englishLabel(col) + " must be valid JSON and at most 100 KiB when serialized.")
+				texts[i18n.ZhCN][path] = webMessage(chineseLabel(col) + "必须是有效的 JSON，序列化后不能超过 100 KiB。请将超出安全范围或会丢失精度的数字写成字符串")
+				texts[i18n.EnUS][path] = webMessage(englishLabel(col) + " must be valid JSON of at most 100 KiB when serialized. Use strings for unsafe integers and numbers that would lose precision.")
 			} else {
 				texts[i18n.ZhCN][path] = webMessage(chineseLabel(col) + "格式不正确")
 				texts[i18n.EnUS][path] = webMessage("Invalid format for " + englishLabel(col) + ".")

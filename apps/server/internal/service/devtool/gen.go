@@ -123,7 +123,8 @@ func (s *sGen) GetColumnList(ctx context.Context, in model.GenColumnListInput) (
 			Length:     col.Length,
 			GoType:     col.GoType,
 			TsType:     col.TsType,
-			Comment:    col.Comment,
+			Comment:    sanitizeGenDisplayText(col.Comment),
+			HasDefault: col.Default != "",
 			IsNullable: col.IsNullable,
 			IsPrimary:  col.IsPrimary,
 			Index:      col.Index,
@@ -210,10 +211,8 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	if err := validateGenDisplayText("devtool.label_table_comment", in.TableComment); err != nil {
 		return nil, err
 	}
-	// VarName 兜底
-	if in.VarName == "" {
-		in.VarName = generator.SnakeToPascal(in.TableName)
-	}
+	// GoFrame DAO 的实体名由物理表名唯一确定。
+	entityName := generator.SnakeToPascal(in.TableName)
 	options, err := parseGenOptions(in.Options)
 	if err != nil {
 		return nil, err
@@ -274,7 +273,7 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 			Data(do.GenCodes{
 				GenType:       in.GenType,
 				GenTemplate:   in.GenTemplate,
-				VarName:       in.VarName,
+				VarName:       entityName,
 				DbName:        in.DbName,
 				TableName:     in.TableName,
 				TableComment:  in.TableComment,
@@ -299,7 +298,7 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 		TenantId:      tenantId,
 		GenType:       in.GenType,
 		GenTemplate:   in.GenTemplate,
-		VarName:       in.VarName,
+		VarName:       entityName,
 		DbName:        in.DbName,
 		TableName:     in.TableName,
 		TableComment:  in.TableComment,

@@ -85,7 +85,8 @@ const deletedFields = computed(() => [{{range .RecycleList}}
 const editOpen = ref(false);
 const editRecordId = ref<null | string>(null);
 
-const columns = computed(() => [{{range $index, $column := .ListColumns}}
+const columns = computed(() => [{{if and .IsTree (not .TreeTitle.IsList)}}
+  ...(canView('{{.TreeTitle.TsName}}') && dataSource.value.some((row) => row.treePath) ? [{dataIndex:'{{.TreeTitle.TsName}}',title:$t('{{webFieldKey . .TreeTitle}}'),width:240}] : []),{{end}}{{range $index, $column := .ListColumns}}
   {
     {{if eq .Name "sort"}}...createManualOrderColumn(),{{else}}dataIndex: '{{.TsName}}', title: $t('{{webFieldKey $ .}}'),{{end}} width: {{listColumnWidth .}},{{if .WebFixed $index}}
     fixed: '{{.WebFixed $index}}' as const,{{end}}{{if .WebAlign}}
@@ -200,7 +201,7 @@ async function handleStatusChange(record: {{.EntityName}}Api.Item, checked: bool
 onMounted(loadData);
 
 // 字段权限：搜索项、表格列和编辑弹窗按角色对这个资源的字段设置隐藏或只读。
-useFieldAccess('{{.Resource}}');
+{{if and .IsTree (not .TreeTitle.IsList)}}const { canView } = {{end}}useFieldAccess('{{.Resource}}');
 </script>
 
 <template>
@@ -289,7 +290,8 @@ useFieldAccess('{{.Resource}}');
       size="middle"
       @change="handleTableChange"
     >
-      <template #bodyCell="{ column, record }">{{range .ListColumns}}{{if and (eq .Name "status") $.HasStatus}}{{else if and $.IsTree (eq .Name $.TreeTitle.Name)}}
+      <template #bodyCell="{ column, record }">{{if and .IsTree (not .TreeTitle.IsList)}}
+        <span v-if="column.dataIndex === '{{.TreeTitle.TsName}}'" v-text="record.treePath"></span>{{end}}{{range .ListColumns}}{{if and (eq .Name "status") $.HasStatus}}{{else if and $.IsTree (eq .Name $.TreeTitle.Name)}}
         <template v-if="column.dataIndex === '{{.TsName}}'">
           <span v-text="record.treePath || record.{{.TsName}}"></span>
         </template>{{else if eq .FormMode "PidTreeSelect"}}

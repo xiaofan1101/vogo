@@ -46,7 +46,7 @@ func init() {
 	middleware.RegisterPermissionRule("POST", "/admin/{{.ModulePath}}/{{.ShortTable}}/status", []string{"{{.Resource}}:edit"}, "", ""){{end}}
 	// 回收站资源由 service 在 init 里登记（service 先于本包初始化），这里让回收站接口认这个资源的 :deleted:list|restore|purge。
 	middleware.RegisterDeletedDataResource("{{.Resource}}"){{if .HasExport}}
-	exporttask.RegisterGeneratedList("{{.ExportTaskType}}", "{{.Resource}}", "{{.DefaultOrder}}",
+	exporttask.RegisterGeneratedList("{{.ExportTaskType}}", "{{.Resource}}", {{printf "%q" .DefaultOrder}},
 		[]exporttask.GeneratedColumn{ {{range .ExportColumns}}{Name:"{{.Name}}",Code:"{{.TsName}}",Mode:"{{.FormMode}}"},{{end}} },
 		"filters createdFrom createdTo selectedIds:ids{{range .QueryFields}}{{if .Range}} {{.FromParam}}:{{.BoundGoType}} {{.ToParam}}:{{.BoundGoType}}{{else}} {{.Param}}:{{.GoType}}{{end}}{{end}}",
 		service.{{.EntityName}}().ListQuery){{end}}

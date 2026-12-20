@@ -30,6 +30,7 @@ type GenColumnListReq struct {
 type GenColumnListRes []GenColumnItem
 
 type GenColumnItem struct {
+	HasDefault bool   `json:"hasDefault"`
 	RefTable   string `json:"refTable"`
 	Name       string `json:"name"`
 	Type       string `json:"type"`
@@ -127,7 +128,6 @@ type GenCodesEditReq struct {
 	Id            int64  `json:"id"`
 	GenType       int    `json:"genType" v:"required#devtool.gen_type_required"`
 	GenTemplate   int    `json:"genTemplate"`
-	VarName       string `json:"varName" v:"max-length:255#devtool.var_name_too_long"`
 	DbName        string `json:"dbName" v:"max-length:128#devtool.db_name_too_long" d:"default"`
 	TableName     string `json:"tableName" v:"required|max-length:46#devtool.table_name_required|devtool.table_name_rule"`
 	TableComment  string `json:"tableComment" v:"max-length:255#devtool.table_comment_max_255"`

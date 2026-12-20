@@ -704,7 +704,8 @@ describe('visual code generator mode', () => {
 
     await click(buttonIn(footer, 'dev.texts.previewCode'));
     const saved = savedConfig();
-    expect(saved).toMatchObject({ tableName: 'shop_order', varName: 'ShopOrder' });
+    expect(saved).toMatchObject({ tableName: 'shop_order' });
+    expect(saved).not.toHaveProperty('varName');
     expect(saved.options.menu.icon).toBe('lucide:users');
     // 未设置宽度的主键应由服务端生成器按 ID 推断。
     expect(JSON.parse(saved.masterColumns)).toContainEqual(

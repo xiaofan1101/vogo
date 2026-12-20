@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/lib/pq"
 
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
@@ -42,9 +43,9 @@ func referenceProbeApplies(relation TenantOrphanRelation, activeOnly bool) bool 
 // ReferenceIDCondition 返回登记列按编号探测的条件。标识符只能来自内部登记；jsonb 包含运算可用 GIN 索引。
 func ReferenceIDCondition(table, column string) string {
 	if IsArrayReference(table, column) {
-		return column + " @> jsonb_build_array(?::text)"
+		return `"` + column + `"` + " @> jsonb_build_array(?::text)"
 	}
-	return column + " = ?"
+	return `"` + column + `"` + " = ?"
 }
 
 func deletedDataReferenceProbes(ctx context.Context, tx gdb.TX, table string, id int64, activeOnly bool) ([]referenceProbe, error) {
@@ -73,7 +74,7 @@ func deletedDataReferenceProbes(ctx context.Context, tx gdb.TX, table string, id
 			probe.values = []any{parent[relation.ParentColumn].String()}
 			// Deleted children with a snapshot are checked by the ID relation.
 			// Incomplete snapshots cannot release the natural-key reference.
-			probe.condition = "(" + relation.ChildColumn + " = ? AND (deleted_at IS NULL OR delete_parent_id IS NULL))"
+			probe.condition = `("` + relation.ChildColumn + `" = ? AND (deleted_at IS NULL OR delete_parent_id IS NULL))`
 		}
 		probes = append(probes, probe)
 	}
@@ -100,16 +101,30 @@ func ownedReferenceProbes(ctx context.Context, tx gdb.TX, table string, id int64
 			return nil, err
 		}
 		// 没有从属记录时也就没有引用它们的数据。
-		if ids == "" {
+		if len(ids) == 0 {
 			continue
 		}
+		scalarIDs := "{" + strings.Join(ids, ",") + "}"
+		var arrayIDs any
 		for _, relation := range referencing {
 			probe := referenceProbe{
-				child: relation.ChildTable, condition: relation.ChildColumn + " = ANY(?::bigint[])",
-				values: []any{ids}, softDelete: relation.ChildSoftDelete,
+				child: relation.ChildTable, condition: `"` + relation.ChildColumn + `"` + " = ANY(?::bigint[])",
+				values: []any{scalarIDs}, softDelete: relation.ChildSoftDelete,
 			}
 			if relation.ArrayReference {
-				probe.condition = relation.ChildColumn + " @> ANY(ARRAY(SELECT jsonb_build_array(unnest(?::text[]))))"
+				// 直接绑定 jsonb[]，让规划器按实际元素估算选择率。子查询构造的数组在 LIMIT 1 下容易触发全表扫描。
+				if arrayIDs == nil {
+					arrays := make(pq.StringArray, len(ids))
+					for i, value := range ids {
+						arrays[i] = `["` + value + `"]`
+					}
+					arrayIDs, err = arrays.Value()
+					if err != nil {
+						return nil, err
+					}
+				}
+				probe.condition = `"` + relation.ChildColumn + `" @> ANY(?::jsonb[])`
+				probe.values[0] = arrayIDs
 			}
 			if relation.ChildTable == table {
 				probe.condition = "(" + probe.condition + " AND id <> ?)"
@@ -139,25 +154,25 @@ func ownedReferencingRelations(ownedTable string, ownedTables map[string]bool, a
 	return referencing
 }
 
-// ownedRecordIDs 是随父记录一起删除的从属记录的 ID，写成 PostgreSQL 数组（如 {1,2}），没有从属记录时为空；activeOnly 时只算
+// ownedRecordIDs 是随父记录一起删除的从属记录的十进制 ID，没有从属记录时为空；activeOnly 时只算
 // 未删除的。先查出 ID、再按 ID 查引用，不写成「引用列 IN (查从属记录的子查询)」：子查询的结果规划时不知道，规划器只能按引用列
 // 的平均分布估每个 ID 命中多少行，引用列的取值很集中时（例如子表大部分行都引用同一条记录）估成每个 ID 命中几乎整个子表，
 // 加上 LIMIT 1 就选全表扫描（1000 万档实测 200 万行的子表一个都没命中时 0.3–0.6 秒）。ID 作为参数传进去，规划器按实际的值估，
 // 走子表引用列上的索引（同样的数据不到 1 毫秒）。
-func ownedRecordIDs(ctx context.Context, tx gdb.TX, table, column string, id int64, activeOnly bool) (string, error) {
+func ownedRecordIDs(ctx context.Context, tx gdb.TX, table, column string, id int64, activeOnly bool) ([]string, error) {
 	m := tx.Model(table).Ctx(ctx).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where(column, id)
 	if activeOnly && tenantSoftDeleteTables[table] {
 		m = m.WhereNull("deleted_at")
 	}
 	values, err := m.Array("id")
 	if err != nil || len(values) == 0 {
-		return "", err
+		return nil, err
 	}
 	ids := make([]string, 0, len(values))
 	for _, value := range values {
 		ids = append(ids, strconv.FormatInt(value.Int64(), 10))
 	}
-	return "{" + strings.Join(ids, ",") + "}", nil
+	return ids, nil
 }
 
 // lockReferencingRows 逐条引用锁住一行引用要删除的记录的子记录，返回还有子记录的引用。

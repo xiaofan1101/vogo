@@ -201,6 +201,7 @@ function refund(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  sessionStorage.clear();
   appErrors.length = 0;
   api.user.mockReturnValue({ userInfo: { tenantId: 'platform', userId: 'A' } });
   api.access.mockReturnValue(true);
@@ -372,6 +373,28 @@ describe('refund request ids', () => {
     modal.querySelector<HTMLButtonElement>('.ant-modal-footer button')!.click();
     await vi.waitFor(() => expect(modal.style.display).toBe('none'));
   }
+
+  it('recovers a timed out partial refund after the page is remounted and clears it after acceptance', async () => {
+    api.orders.mockResolvedValue({ items: [order({ status: 2 })], total: 1 });
+    api.refund.mockRejectedValueOnce(new Error('timeout'));
+    async function reopen() {
+      cleanup.pop()?.();
+      await flush();
+      await mountPage();
+      await clickButton('tenant.commerce.refunds', tableRows()[0]);
+    }
+    await reopen();
+    await typeInto(openModal().querySelector<HTMLInputElement>('.ant-input-number-input')!, '1200');
+    await typeInto(openModal().querySelector<HTMLTextAreaElement>('textarea')!, 'Partial refund');
+    await confirmModal();
+    await dismissRefund();
+    await reopen();
+    expect(openModal().textContent).toContain('tenant.commerce.refundOutcomeUnknown');
+    await confirmModal();
+    expect(api.refund.mock.calls[1]).toEqual(api.refund.mock.calls[0]);
+    await reopen();
+    expect(openModal().textContent).not.toContain('tenant.commerce.refundOutcomeUnknown');
+  });
 
   it('restores an uncertain refund across normal cancels, isolated by order and operator', async () => {
     const actor = reactive({ tenantId: 'platform', userId: 'A' });

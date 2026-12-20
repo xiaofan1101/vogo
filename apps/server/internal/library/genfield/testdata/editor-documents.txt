@@ -1,0 +1,33 @@
+<p><span style="color: hsl(var(--foreground));">text</span></p>
+<p><span style="color: hsl(var(--warning));">text</span></p>
+<p><span style="color: hsl(var(--success));">text</span></p>
+<p><span style="color: hsl(var(--destructive));">text</span></p>
+<p><span style="color: hsl(212 100% 45%);">text</span></p>
+<p><span style="color: hsl(245 82% 67%);">text</span></p>
+<p><span style="color: hsl(347 77% 60%);">text</span></p>
+<p><span style="color: hsl(42 84% 61%);">text</span></p>
+<p><span style="color: hsl(231 98% 65%);">text</span></p>
+<p><span style="color: hsl(161 90% 43%);">text</span></p>
+<p><span style="color: hsl(240 5% 26%);">text</span></p>
+<p><mark data-color="hsl(var(--warning) / 0.45)" style="background-color: hsl(var(--warning) / 0.45); color: inherit;">text</mark></p>
+<p><mark data-color="hsl(var(--success) / 0.35)" style="background-color: hsl(var(--success) / 0.35); color: inherit;">text</mark></p>
+<p><mark data-color="hsl(var(--primary) / 0.3)" style="background-color: hsl(var(--primary) / 0.3); color: inherit;">text</mark></p>
+<p><mark data-color="hsl(var(--destructive) / 0.3)" style="background-color: hsl(var(--destructive) / 0.3); color: inherit;">text</mark></p>
+<p><mark data-color="hsl(212 100% 45% / 0.4)" style="background-color: hsl(212 100% 45% / 0.4); color: inherit;">text</mark></p>
+<p><mark data-color="hsl(245 82% 67% / 0.4)" style="background-color: hsl(245 82% 67% / 0.4); color: inherit;">text</mark></p>
+<p><mark data-color="hsl(347 77% 60% / 0.4)" style="background-color: hsl(347 77% 60% / 0.4); color: inherit;">text</mark></p>
+<p><mark data-color="hsl(42 84% 61% / 0.4)" style="background-color: hsl(42 84% 61% / 0.4); color: inherit;">text</mark></p>
+<p><mark data-color="hsl(231 98% 65% / 0.4)" style="background-color: hsl(231 98% 65% / 0.4); color: inherit;">text</mark></p>
+<p><mark data-color="hsl(161 90% 43% / 0.4)" style="background-color: hsl(161 90% 43% / 0.4); color: inherit;">text</mark></p>
+<p><mark data-color="hsl(240 5% 26% / 0.4)" style="background-color: hsl(240 5% 26% / 0.4); color: inherit;">text</mark></p>
+<p style="text-align: left;">text</p><h2 style="text-align: left;">title</h2><p style="text-align: left;"></p>
+<p style="text-align: center;">text</p><h2 style="text-align: center;">title</h2><p style="text-align: center;"></p>
+<p style="text-align: right;">text</p><h2 style="text-align: right;">title</h2><p style="text-align: right;"></p>
+<p><a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com/a?b=1&amp;c=2">link</a></p>
+<p><a target="_blank" rel="noopener noreferrer nofollow" href="mailto:a@example.com">link</a></p>
+<p><a target="_blank" rel="noopener noreferrer nofollow" href="tel:+8613800000000">link</a></p>
+<img class="vben-tiptap__image" src="https://example.com/a.png"><p></p>
+<img class="vben-tiptap__image" src="data:image/png;base64,iVBORw0KGgo="><p></p>
+<ol start="3"><li><p>item</p></li></ol><ul><li><p>item</p></li></ul><p></p>
+<pre><code class="language-go">x := 1</code></pre><pre><code>plain</code></pre><p></p>
+<p><strong>b</strong><em>i</em><u>u</u><s>s</s><code>c</code>x<br>y</p><blockquote><p>q</p></blockquote><hr><h1>1</h1><h3>3</h3><h4>4</h4><p></p>

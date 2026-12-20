@@ -8,6 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GenConfig from '../config.vue';
 
 const api = vi.hoisted(() => ({
+  route: { params: { id: 'gen-1' }, query: {} },
+  replace: vi.fn(),
+  columns: vi.fn(),
   detail: vi.fn(),
   edit: vi.fn(),
   menus: vi.fn(),
@@ -15,8 +18,8 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { id: 'gen-1' } }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => api.route,
+  useRouter: () => ({ push: vi.fn(), replace: api.replace }),
 }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/components/business-data-view.vue', () => ({
@@ -27,6 +30,7 @@ vi.mock('#/components/business-data-view.vue', () => ({
   },
 }));
 vi.mock('#/api/dev/gen', () => ({
+  getGenColumnListApi: api.columns,
   editGenCodesApi: api.edit,
   executeGenCodeApi: vi.fn(),
   getGenDetailApi: api.detail,
@@ -123,6 +127,7 @@ function savedMenu() {
 }
 
 beforeEach(() => {
+  api.route.params.id = 'gen-1';
   api.detail.mockResolvedValue({
     businessName: 'order',
     createdAt: '',
@@ -449,4 +454,39 @@ describe('gen config form', () => {
     await save();
     expect(savedMenu().icon).toBe('lucide:users');
   });
+});
+
+it('loads editable column settings before creating a configuration and keeps the returned ID', async () => {
+  api.route.params.id = 'new';
+  api.route.query = {
+    tableName: 'shop_order',
+    moduleName: 'shop',
+    genType: '10',
+    businessName: 'Orders',
+  };
+  api.columns.mockResolvedValue([
+    {
+      name: 'status',
+      sqlType: 'integer',
+      type: 'integer',
+      isNullable: false,
+      hasDefault: false,
+      comment: 'Status',
+    },
+  ]);
+  api.edit.mockResolvedValue({ id: 'gen-7' });
+  const host = await mountPage();
+  expect(api.edit).not.toHaveBeenCalled();
+  const entity = host.querySelector<HTMLInputElement>('[data-field="varName"] input')!;
+  expect(entity.value).toBe('ShopOrder');
+  expect(entity.readOnly).toBe(true);
+  await save();
+  expect(JSON.parse(api.edit.mock.calls[0]![0].masterColumns)[0]).toMatchObject({
+    name: 'status',
+    isEdit: true,
+    required: true,
+  });
+  expect(api.replace).toHaveBeenCalledWith('/dev/gen/config/gen-7');
+  await save();
+  expect(api.edit.mock.calls[1]![0].id).toBe('gen-7');
 });

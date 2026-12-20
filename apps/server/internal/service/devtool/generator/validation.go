@@ -97,17 +97,37 @@ func (data TplData) HasListEditor() bool {
 
 func (data TplData) HasFieldChecks() bool {
 	return data.HasListEditor() || len(data.UniqueIndexes) > 0 || slices.ContainsFunc(data.QueryColumns, GenColumn.Decimal) || slices.ContainsFunc(data.EditColumns, func(col GenColumn) bool {
-		return col.FormMode == consts.FormModeJson || col.RichText() || col.Role() != "" || col.Decimal() || col.HasBounds()
+		return col.NullablePointer() || col.FormMode == consts.FormModeJson || col.RichText() || col.Role() != "" || col.Decimal() || col.HasBounds()
 	})
 }
 
 func (data TplData) EditTime() bool { return usesGoType("gtime.Time", data.EditColumns) }
 
+// 可空整数要区分未填写、显式 0 和有效值，查询条件仍沿用自己的参数类型。
+func (col GenColumn) OptionalInteger() bool {
+	return col.FormMode == consts.FormModeInputNumber && col.IsAllowNull == "YES" && !col.Required && col.Name != "sort" && !IsManagedColumn(col.Name)
+}
+
+func (col GenColumn) ValueType() string {
+	if col.OptionalInteger() {
+		return "*" + col.GoType
+	}
+	return col.GoType
+}
+
+func (col GenColumn) NullablePointer() bool {
+	return col.IsAllowNull == "YES" && !col.Required && (col.OptionalInteger() || col.GoType == "*gtime.Time" || col.GoType == "*gjson.Json")
+}
+
+func (data TplData) HasNullableEdit() bool {
+	return slices.ContainsFunc(data.EditColumns, GenColumn.NullablePointer)
+}
+
 func (col GenColumn) ResponseType() string {
 	if col.GoType == "*gtime.Time" {
 		return "string"
 	}
-	return col.GoType
+	return col.ValueType()
 }
 
 func (col GenColumn) OutputValue(object string) string {

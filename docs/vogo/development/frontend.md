@@ -222,12 +222,16 @@ async function handleOk() {
 }
 ```
 
+退款弹窗在本标签页的 `sessionStorage` 保存尚未收到明确结果的请求，按操作人所属租户、操作人、目标租户、订单隔离。重新挂载后沿用原请求号、金额和原因。收到明确结果或主动放弃后移除，不能保存重试信息时阻止提交。
+
 ### 生成器公共控件
 
+- 普通导入先进入 `/dev/gen/config/new`，允许在第一次保存前修改推断的控件和引用。实体名由表名推导，只读。模块名不能为 Go 关键字或 `main`。
+- 可选整数区分空值和 0。生成表单把明确清空的可空日期、时间、整数和 JSON 提交为 `null`。JSON 校验序列化后最多 100 KiB，超出安全整数范围或会丢失精度的数值需写成字符串。
 - 普通配置与可视化配置共用 [控件目录](../../../apps/web-antd-vogo/src/views/dev/gen/modules/controls.ts)、[属性检查](../../../apps/web-antd-vogo/src/views/dev/gen/modules/control-props.ts) 和 [列规则](../../../apps/web-antd-vogo/src/views/dev/gen/modules/column-rules.ts)。配置统一写入 `masterColumns`，设计区只保存顺序。生成表单按 `formGridCols` 排成 1–4 列，`formGridSpan` 不得超过列数。
-- [级联控件](../../../apps/web-antd-vogo/src/components/reference-cascader.vue) 只提交末级 ID，回显使用有权查看的完整路径。[树形父级控件](../../../apps/web-antd-vogo/src/components/parent-tree-select.vue) 调用本模块的列表接口，排除自身和后代。树表按层分页，筛选时显示平铺结果及路径。
-- 生成表单和搜索栏用 [FormIconPicker](../../../apps/web-antd-vogo/src/components/form-icon-picker.vue) 绑定图标值。弹层搜索框只筛选图标，不参与外层表单校验。富文本编辑器依赖同一份 ProseMirror 模型和变换实现，更新相关依赖后要验证换行、分段及回填。
-- 生成列表只导出勾选 `isExport` 的列。本页、选中项和筛选结果都由后端任务生成，本页和选中项传实际记录的 `selectedIds`。未勾选导出列时不提供导出入口。导出任务列表、筛选和详情从生成登记读取页面标题的翻译键，内置导出类型使用各自的文案。
+- [级联控件](../../../apps/web-antd-vogo/src/components/reference-cascader.vue) 只提交末级 ID，回显使用有权查看的完整路径。级联和树形引用按父级分批加载，满 50 项时用最后一项的 ID 作为 `afterId` 续取。“更多”不能作为选中值提交。[树形父级控件](../../../apps/web-antd-vogo/src/components/parent-tree-select.vue) 调用本模块的列表接口，排除自身和后代。树表按层分页，筛选时显示平铺结果及路径。
+- 生成表单和搜索栏用 [FormIconPicker](../../../apps/web-antd-vogo/src/components/form-icon-picker.vue) 绑定图标值。弹层搜索框只筛选图标，不参与外层表单校验。富文本编辑器依赖同一份 ProseMirror 模型和变换实现，更新相关依赖后要验证换行、分段及回填。服务端按白名单清洗富文本，编辑器工具栏或扩展变化后，在仓库根目录运行 `VOGO_UPDATE_GOLDEN=1 npx vitest run packages/effects/plugins/src/tiptap/__tests__/server-sanitizer.test.ts` 更新样例，再跑 `genfield` 的清洗测试。
+- 生成列表只导出勾选 `isExport` 的列。本页、选中项和筛选结果都由后端任务生成，本页和选中项传实际记录的 `selectedIds`。普通筛选项清空后的空数组不传，空的 `selectedIds` 仍须报错。未勾选导出列时不提供导出入口。导出任务列表、筛选和详情从生成登记读取页面标题的翻译键，内置导出类型使用各自的文案。
 - [生成页面挂载测试](../../../apps/web-antd-vogo/src/views/dev/gen/__tests__/generated-controls-page.test.ts) 使用全控件和树形样例。改模板后在 `apps/server` 运行 `VOGO_UPDATE_GOLDEN=1 go test ./internal/service/devtool -run TestGeneratedListPageGoldenIsCurrent`，格式化生成的前端样例并复查对应测试。
 
 - [ReferenceSelect](../../../apps/web-antd-vogo/src/components/reference-select.vue) 用 `table` 指定父表，`tree` 开启逐层加载。单选绑定字符串 ID，`mode="multiple"` 绑定字符串数组，组件负责搜索和回显。

@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import type { SelectValue } from 'ant-design-vue/es/select';
 
+import type { VNode } from 'vue';
+
 import type { ReferenceApi } from '#/api/core/reference';
 
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, h, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
 import { preferences } from '@vben/preferences';
 
 import { getReferenceOptionsApi } from '#/api/core/reference';
 import { referenceLabel } from '#/composables/use-reference-labels';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'ReferenceSelect' });
 
@@ -28,7 +31,8 @@ const ID_BATCH_SIZE = 100;
 
 interface Choice {
   isLeaf?: boolean;
-  label: string;
+  label: string | VNode;
+  selectable?: boolean;
   pId?: string;
   value: string;
 }
@@ -77,7 +81,7 @@ watch(
         if (!active) return;
         for (const item of data.items) labels.value.set(item.id, referenceLabel(item));
       } catch {
-        // 请求层提示，未取到的名称暂时显示原始 ID。
+        // 没有父表权限时请求层不提示；未取到的名称暂时显示原始 ID。
         if (!active) return;
       }
     }
@@ -91,8 +95,9 @@ function updateSelection(next: SelectValue) {
   for (const item of items) {
     if (item === undefined || item === null) continue;
     const id = String(typeof item === 'object' ? item.value : item);
+    if (id.startsWith('more-')) return;
     const option = options.value.find((entry) => entry.value === id);
-    if (option) labels.value.set(id, option.label);
+    if (typeof option?.label === 'string') labels.value.set(id, option.label);
     selected.push(id);
   }
   value.value = props.mode ? selected : selected[0];
@@ -107,14 +112,19 @@ watch(
     clearTimeout(timer);
     options.value = [];
     loadedKeys.value = [];
+    pending.clear();
     loading.value = visible && !!table;
     if (!loading.value) return;
     const search = [...text.trim()].slice(0, MAX_KEYWORD).join('');
     const query: ReferenceApi.OptionsParams = { table };
     if (search) query.keyword = search;
-    else if (props.tree) query.pid = '0';
+
     async function load() {
       try {
+        if (props.tree && !search) {
+          await loadTreePage('0');
+          return;
+        }
         const data = await getReferenceOptionsApi(query);
         if (current === sequence) {
           options.value = data.items.map((item) => ({
@@ -134,28 +144,63 @@ watch(
   },
 );
 
+const pending = new Set<string>();
 async function loadChildren(node: { value?: number | string }) {
+  await loadTreePage(String(node.value));
+}
+
+async function loadTreePage(pid: string, afterId?: string) {
   const current = sequence;
-  const pid = String(node.value);
-  // 加载失败时让树组件保留重试能力，只有确实返回空列表才标记为叶子。
-  const data = await getReferenceOptionsApi({ pid, table: props.table });
-  if (current !== sequence) return;
-  loadedKeys.value = [...loadedKeys.value, pid];
-  if (data.items.length === 0) {
-    options.value = options.value.map((item) =>
-      item.value === pid ? { ...item, isLeaf: true } : item,
-    );
-    return;
-  }
-  options.value = [
-    ...options.value,
-    ...data.items.map((item) => ({
-      isLeaf: false,
-      label: referenceLabel(item),
-      pId: pid,
+  if (props.disabled || pending.has(pid)) return;
+  pending.add(pid);
+  try {
+    const { items } = await getReferenceOptionsApi({
+      pid,
+      table: props.table,
+      ...(afterId ? { afterId } : {}),
+    });
+    if (current !== sequence) return;
+    const pId = pid === '0' ? undefined : pid;
+    const key = `more-${pid}`;
+    const nodes: Choice[] = items.map((item) => ({
       value: item.id,
-    })),
-  ];
+      label: referenceLabel(item),
+      pId,
+      isLeaf: false,
+    }));
+    const cursor = items.at(-1)?.id;
+    if (items.length === 50 && cursor) {
+      nodes.push({
+        isLeaf: true,
+        selectable: false,
+        pId,
+        value: key,
+        label: h(
+          'button',
+          {
+            type: 'button',
+            onClick: (event: MouseEvent) => {
+              event.stopPropagation();
+              void loadTreePage(pid, cursor).catch(() => {
+                /* 请求层提示，保留原按钮供重试。 */
+              });
+            },
+          },
+          $t('common.more'),
+        ),
+      });
+    }
+    options.value = [...options.value.filter((node) => node.value !== key), ...nodes];
+    if (pId && !afterId) {
+      loadedKeys.value = [...loadedKeys.value, pid];
+      if (items.length === 0)
+        options.value = options.value.map((node) =>
+          node.value === pid ? { ...node, isLeaf: true } : node,
+        );
+    }
+  } finally {
+    if (current === sequence) pending.delete(pid);
+  }
 }
 
 function handleOpen(visible: boolean) {

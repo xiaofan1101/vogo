@@ -10,7 +10,6 @@ import { message, Modal } from 'ant-design-vue';
 
 import {
   deleteGenCodesApi,
-  editGenCodesApi,
   getGenCodesListApi,
   getGenSelectsApi,
   getGenTableListApi,
@@ -27,6 +26,9 @@ import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+
+import { validModuleName } from './modules/column-rules';
+import { snakeToPascal } from './modules/field-library';
 
 defineOptions({ name: 'CodeGenerator' });
 
@@ -164,14 +166,6 @@ const createForm = reactive({
   varName: '',
 });
 
-/** Convert snake_case to PascalCase. */
-function snakeToPascal(s: string): string {
-  return s
-    .split('_')
-    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
-    .join('');
-}
-
 /** Infer the module name from the table-name prefix. */
 function inferModuleName(tableName: string): string {
   const prefixMap: Record<string, string> = {
@@ -221,33 +215,25 @@ async function handleCreateSubmit() {
     message.warning($t('dev.texts.selectADatabaseTable'));
     return;
   }
-  if (!createForm.moduleName) {
-    message.warning($t('dev.texts.enterAModuleName'));
-    return;
-  }
-  if (!createForm.varName) {
-    message.warning($t('dev.texts.enterAnEntityName'));
+  if (!validModuleName(createForm.moduleName)) {
+    message.warning($t('dev.texts.enterAModuleNameSuchAsSystem'));
     return;
   }
   createLoading.value = true;
   try {
-    const result = await editGenCodesApi({
-      genType: createForm.genType,
-      tableName: createForm.tableName,
-      moduleName: createForm.moduleName,
-      businessName: createForm.businessName,
-      varName: createForm.varName,
-      options: JSON.stringify({
-        autoOps: [],
-
-        menu: { icon: '', name: createForm.businessName, pid: '0' },
-        presetStep: { formGridCols: 2 },
-        tree: { pidColumn: '', titleColumn: '' },
-      }),
+    // 先进入未保存的字段配置，引用、索引和控件都确认后再创建配置。
+    await router.push({
+      path: '/dev/gen/config/new',
+      query: {
+        tableName: createForm.tableName,
+        moduleName: createForm.moduleName,
+        businessName: createForm.businessName,
+        tableComment: dbTables.value.find((t) => t.tableName === createForm.tableName)
+          ?.tableComment,
+        genType: createForm.genType,
+      },
     });
-    message.success($t('dev.texts.createdSuccessfully'));
     createOpen.value = false;
-    router.push(`/dev/gen/config/${result.id}`);
   } finally {
     createLoading.value = false;
   }
@@ -430,10 +416,7 @@ useFieldAccess('dev:gen');
           />
         </a-form-item>
         <a-form-item :label="$t('dev.texts.entityName')" required>
-          <a-input
-            v-model:value="createForm.varName"
-            :placeholder="$t('dev.texts.enterAnEntityNameSuchAsSysuser')"
-          />
+          <a-input :value="createForm.varName" readonly />
         </a-form-item>
       </a-form>
     </a-modal>

@@ -59,7 +59,7 @@ func initSQLTableProblems(table string) (i18n.List, error) {
 		return nil, err
 	}
 	sql := string(raw)
-	name := regexp.QuoteMeta("shared." + table)
+	name := genInitTablePattern(table)
 	var problems i18n.List
 	for _, check := range []struct {
 		pattern string

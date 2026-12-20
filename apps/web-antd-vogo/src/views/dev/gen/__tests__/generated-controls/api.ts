@@ -44,6 +44,14 @@ export namespace GenControlMatrixApi {
     identityCard?: string;
     digits?: string;
     amount?: string;
+    order?: string;
+    keyword?: string;
+    smallSwitch?: number;
+    version?: number;
+    smallState?: number;
+    intState?: number;
+    textChoice?: string;
+    smallChoice?: number;
   }
 
   export interface Item extends AuditInfo {
@@ -89,6 +97,14 @@ export namespace GenControlMatrixApi {
     identityCard?: string;
     digits?: string;
     amount?: string;
+    order?: string;
+    keyword?: string;
+    smallSwitch?: number;
+    version?: number;
+    smallState?: number;
+    intState?: number;
+    textChoice?: string;
+    smallChoice?: number;
   }
 
   export interface EditParams {
@@ -127,6 +143,14 @@ export namespace GenControlMatrixApi {
     identityCard?: string;
     digits?: string;
     amount?: string;
+    order?: string;
+    keyword?: string;
+    smallSwitch?: number;
+    version?: number;
+    smallState?: number;
+    intState?: number;
+    textChoice?: string;
+    smallChoice?: number;
   }
 
   export interface Detail extends EditParams {

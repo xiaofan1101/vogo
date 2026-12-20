@@ -15,6 +15,7 @@ export namespace ReferenceApi {
     includePath?: boolean;
     /** 树形父表的直接上级，根层传 '0'。 */
     pid?: string;
+    afterId?: string;
   }
 }
 

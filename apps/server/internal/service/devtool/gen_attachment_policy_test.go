@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"vogo/internal/library/fieldpolicy"
@@ -62,6 +64,36 @@ func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
 	} {
 		paths[route+action] = json.RawMessage(`{"get":{"x-permission":"gencheck:admin-notice:list","responses":{"200":{"content":{"application/json":{"schema":` + output + `}}}}}}`)
 	}
+	const names = "keyword,order,total,version,roleId"
+	props := map[string]any{}
+	params := []map[string]string{}
+	for _, name := range strings.Split(names, ",") {
+		props[name] = map[string]any{"type": "string"}
+		params = append(params, map[string]string{"name": name})
+	}
+	schema := map[string]any{"properties": props}
+	media := func(s any) any {
+		return map[string]any{"content": map[string]any{"application/json": map[string]any{"schema": s}}}
+	}
+	for _, op := range []string{"list", "edit", "detail"} {
+		method := "get"
+		request := map[string]any{"x-permission": "gencheck:admin-notice:" + op}
+		if op == "edit" {
+			method = "post"
+			request["requestBody"] = media(schema)
+		} else {
+			res := schema
+			if op == "list" {
+				res = map[string]any{"properties": map[string]any{"items": map[string]any{"type": "array", "items": schema}, "total": map[string]any{}}}
+				request["parameters"] = params
+			}
+			request["responses"] = map[string]any{"200": media(res)}
+		}
+		paths["/admin/gencheck/check/"+op], err = json.Marshal(map[string]any{method: request})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	const treeRoute = "/admin/gencheck/admin_dept/list"
 	paths[treeRoute] = json.RawMessage(`{"get":{"x-permission":"gencheck:admin-dept:list","parameters":[{"name":"treeParentId"},{"name":"nodeId"},{"name":"excludeId"}],"responses":{"200":{"content":{"application/json":{"schema":{"properties":{"items":{"type":"array","items":{"properties":{"name":{},"pid":{},"hasChildren":{},"treePath":{},"treeParentName":{}}}}}}}}}}}}`)
 	spec["paths"], err = json.Marshal(paths)
@@ -82,6 +114,28 @@ func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
 	}
 	var catalog fieldpolicy.Contract
 	read(filepath.Join(root, "internal/library/fieldpolicy/catalog.json"), &catalog)
+	list := catalog.Routes["GET /admin/gencheck/check/list"]
+	detail := catalog.Routes["GET /admin/gencheck/check/detail"]
+	edit := catalog.Routes["POST /admin/gencheck/check/edit"]
+	for _, key := range strings.Split(names, ",") {
+		ref := "gencheck:admin-notice." + key
+		if list.Outputs["items[]."+key] != ref || detail.Outputs[key] != ref || list.Queries[key] != ref || edit.Inputs[key] != ref || list.Outputs["total"] != "" {
+			t.Errorf("missing generated policy for %s", key)
+		}
+		restrictable := false
+		for _, r := range catalog.Resources {
+			if r.Code == edit.Resource {
+				for _, field := range r.Fields {
+					if field.Code == key {
+						restrictable = field.Writable && field.Output && field.FixedReason == "" && slices.Contains(field.AllowedModes, "hidden")
+					}
+				}
+			}
+		}
+		if !restrictable {
+			t.Errorf("%s cannot be restricted", key)
+		}
+	}
 	treePolicy := catalog.Routes["GET "+treeRoute]
 	if treePolicy.Outputs["items[].treeParentName"] != "gencheck:admin-dept.name" || treePolicy.Outputs["items[].treePath"] != "gencheck:admin-dept.name" ||
 		treePolicy.Queries["treeParentId"] != "gencheck:admin-dept.pid" || len(treePolicy.Queries) != 1 {

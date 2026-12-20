@@ -35,19 +35,19 @@ type {{.EntityName}}Item struct {
 	HasChildren bool `json:"has_children"`
 	TreeParentName string `json:"tree_parent_name"`
 	TreePath string `json:"tree_path"`{{end}}{{range .ItemColumns}}
-	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`{{if .IsAttachment}}
+	{{.GoName}} {{.ValueType}} `json:"{{.Name}}"`{{if .IsAttachment}}
     {{.GoName}}Url string `json:"{{.TsName}}Url"`
     {{.GoName}}Name string `json:"{{.TsName}}Name"`{{end}}{{end}}
 }
 
 type {{.EntityName}}EditInput struct {
 	Id int64{{range .EditColumns}}
-	{{.GoName}} {{if eq .Name "sort"}}*int{{else}}{{.GoType}}{{end}}{{end}}
+	{{.GoName}} {{if eq .Name "sort"}}*int{{else}}{{.ValueType}}{{end}}{{end}}
 }
 
 // {{.EntityName}}DetailOutput 是编辑表单的完整数据：主键和全部可编辑字段。
 type {{.EntityName}}DetailOutput struct {
 	Id int64 `json:"id"`{{range .EditColumns}}
-	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`{{if .IsAttachment}}
+	{{.GoName}} {{.ValueType}} `json:"{{.Name}}"`{{if .IsAttachment}}
     {{.GoName}}{{.DetailURLSuffix}} {{if .IsArray}}[]{{end}}string `json:"{{.TsName}}{{.DetailURLSuffix}}"`{{end}}{{end}}
 }

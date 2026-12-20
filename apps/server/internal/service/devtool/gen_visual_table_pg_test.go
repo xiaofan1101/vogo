@@ -51,7 +51,7 @@ func visualTableInput(table string) model.GenCreateTableInput {
 	column := func(name, sqlType, comment string, nullable bool, defaultValue string) model.GenCreateTableColumn {
 		return model.GenCreateTableColumn{Name: name, SqlType: sqlType, Comment: comment, Nullable: nullable, DefaultValue: defaultValue}
 	}
-	return model.GenCreateTableInput{TableName: table, TableComment: "可视化示例'表", Columns: []model.GenCreateTableColumn{
+	return model.GenCreateTableInput{TableName: table, TableComment: "可视化示例表", Columns: []model.GenCreateTableColumn{
 		{Name: "id", SqlType: "bigint", Comment: "主键", IsPrimary: true},
 		column("tenant_id", "varchar(32)", "租户", false, ""),
 		column("name", "varchar(64)", "名称", false, "''"),
@@ -147,7 +147,7 @@ func TestVisualTablesPassTheGenerationTableCheckPostgres(t *testing.T) {
 		"CREATE TABLE shared." + table + " (\n    id bigint NOT NULL,\n    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,",
 		"    amount numeric(10,2) DEFAULT 0,",
 		"    CONSTRAINT " + table + "_pkey PRIMARY KEY (tenant_id, id)\n) PARTITION BY LIST (tenant_id);",
-		"COMMENT ON TABLE shared." + table + " IS '可视化示例''表';",
+		"COMMENT ON TABLE shared." + table + " IS '可视化示例表';",
 		"COMMENT ON COLUMN shared." + table + ".name IS '名称';",
 		"ALTER TABLE shared." + table + " ENABLE ROW LEVEL SECURITY;",
 		"CREATE POLICY tenant_isolation_" + table + " ON shared." + table + " USING (",
@@ -214,5 +214,25 @@ func TestVisualTableCreationRollsBackWhenTheInitSQLCannotBeWrittenPostgres(t *te
 	}
 	if again, _ := os.ReadFile(path); !bytes.Equal(again, original) {
 		t.Fatal("a failed write must leave the init SQL unchanged")
+	}
+}
+
+func TestQuotedTableInInitializationSQL(t *testing.T) {
+	path := copyInitSQL(t, t.TempDir())
+	const sql = `CREATE TABLE shared."order" (
+    id bigint
+);
+ALTER TABLE shared."order" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE shared."order" FORCE ROW LEVEL SECURITY;
+CREATE POLICY order_policy ON shared."order" USING (true);
+`
+	if err := os.WriteFile(path, []byte(sql), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !tableInInitSQL([]byte(sql), "order") || tableInInitSQL([]byte(sql), "ord") {
+		t.Fatal("quoted table name not matched exactly")
+	}
+	if problems, err := initSQLTableProblems("order"); err != nil || len(problems) != 0 {
+		t.Fatal(problems, err)
 	}
 }

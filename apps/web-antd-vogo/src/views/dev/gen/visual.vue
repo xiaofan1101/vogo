@@ -27,7 +27,13 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
-import { configurationError, fitGrid, treeFields, updateTree } from './modules/column-rules';
+import {
+  configurationError,
+  fitGrid,
+  treeFields,
+  updateTree,
+  validModuleName,
+} from './modules/column-rules';
 import CreateTableDesigner from './modules/create-table-designer.vue';
 import FieldConfigTable from './modules/field-config-table.vue';
 import { snakeToPascal } from './modules/field-library';
@@ -352,7 +358,7 @@ function validateBasicStep() {
   if (
     !formData.genType ||
     !formData.tableName ||
-    !formData.moduleName ||
+    !validModuleName(formData.moduleName) ||
     !formData.businessName ||
     !formData.varName
   ) {
@@ -432,7 +438,6 @@ async function saveConfig() {
     schemaName: formData.schemaName,
     tableComment: formData.tableComment,
     tableName: formData.tableName,
-    varName: formData.varName,
   });
   // 预览前创建配置就已占用该表，即使后续预览失败也只能继续编辑已有配置。
   if (!formData.id) {
@@ -566,7 +571,8 @@ useFieldAccess('dev:gen');
                 </a-form-item>
                 <a-form-item :label="$t('dev.texts.entityName')" required data-field="varName">
                   <a-input
-                    v-model:value="formData.varName"
+                    :value="formData.varName"
+                    readonly
                     :placeholder="$t('dev.texts.forExampleCmsarticle')"
                   />
                 </a-form-item>

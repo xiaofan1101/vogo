@@ -41,8 +41,10 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		str := func(id int64) string { return strconv.FormatInt(id, 10) }
 		amount := "9007199254740993.1234"
 		now := gtime.New(time.Date(2025, 12, 22, 10, 30, 45, 0, time.FixedZone("UTC+8", 8*3600)))
+		small, qty, bigValue := -5, 4, int64(9007199254740993)
 		in := model.GenControlMatrixEditInput{
-			Name: "control", SmallValue: -5, Quantity: 4, BigValue: 9007199254740993, Price: amount,
+			Order: "reserved", Keyword: "line1\nline2", SmallSwitch: 1, Version: 4, SmallState: 1, IntState: 2, TextChoice: "1", SmallChoice: 2,
+			Name: "control", SmallValue: &small, Quantity: &qty, BigValue: &bigValue, Price: amount,
 			Memo: "备忘", Body: "<p><strong>安全</strong><script>alert(1)</script></p>", Icon: "lucide:circle", Color: "#12aB34",
 			Enabled: true, Active: 0, Rating: 7, Day: gtime.New("2025-12-22"), StartedAt: now, ZonedAt: now,
 			State: "1", Choice: 2, States: []string{"1", "2", "1", ""}, Choices: []string{"2", "1"},
@@ -68,7 +70,7 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 				v.Payload = gjson.New([]string{strings.Repeat("文", 35000)})
 			},
 			"precision": func(v *model.GenControlMatrixEditInput) { v.Price = "1.23456" },
-			"bounds":    func(v *model.GenControlMatrixEditInput) { v.SmallValue = 31 },
+			"bounds":    func(v *model.GenControlMatrixEditInput) { high := 31; v.SmallValue = &high },
 			"role":      func(v *model.GenControlMatrixEditInput) { v.Amount = "1.333" },
 			"rating":    func(v *model.GenControlMatrixEditInput) { v.Rating = 8 },
 			"switch":    func(v *model.GenControlMatrixEditInput) { v.Active = -1 },
@@ -83,8 +85,9 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		if err := service.Edit(ctx, in); err != nil {
 			return fmt.Errorf("insert: %w", err)
 		}
-		list := model.GenControlMatrixListInput{Page: 1, PageSize: 10, Name: in.Name, BigValue: &in.BigValue,
-			Quantity: &in.Quantity, SmallValue: &in.SmallValue, PriceFrom: &amount, PriceTo: &amount, Memo: in.Memo, Icon: in.Icon, Color: in.Color,
+		list := model.GenControlMatrixListInput{Page: 1, PageSize: 10, Name: in.Name, BigValue: in.BigValue,
+			Order: "serve", Keyword: in.Keyword, SmallSwitch: &in.SmallSwitch, Version: &in.Version, SmallState: &in.SmallState, IntState: &in.IntState, TextChoice: in.TextChoice, SmallChoice: &in.SmallChoice,
+			Quantity: in.Quantity, SmallValue: in.SmallValue, PriceFrom: &amount, PriceTo: &amount, Memo: in.Memo, Icon: in.Icon, Color: in.Color,
 			Enabled: &in.Enabled, Active: &in.Active, Rating: &in.Rating, DayFrom: "2025-12-22", DayTo: "2025-12-23",
 			StartedAtFrom: "2025-12-22T02:30:45Z", StartedAtTo: "2025-12-22T02:30:46Z",
 			ZonedAtFrom: "2025-12-22T02:30:45Z", ZonedAtTo: "2025-12-22T02:30:46Z",
@@ -103,19 +106,25 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		if same, err := service.List(ctx, list); err != nil || same.Total != 1 {
 			return fmt.Errorf("same instant filtered with offset: %+v %v", same, err)
 		}
-		if item.Body != "安全" || item.Price != in.Price || item.BigValue != in.BigValue || !slices.Equal(item.States, []string{"1", "2"}) || !slices.Equal(item.Users, []string{str(f.User)}) {
+		if item.Order != in.Order || item.Keyword != in.Keyword || item.SmallSwitch != 1 || item.Version != 4 || item.SmallState != 1 || item.IntState != 2 || item.TextChoice != "1" || item.SmallChoice != 2 {
+			return fmt.Errorf("wrong variant list values: %+v", item)
+		}
+		if item.Body != "安全" || item.Price != in.Price || item.BigValue == nil || *item.BigValue != *in.BigValue || !slices.Equal(item.States, []string{"1", "2"}) || !slices.Equal(item.Users, []string{str(f.User)}) {
 			return fmt.Errorf("wrong list values: %+v", item)
 		}
 		detail, err := service.Detail(ctx, item.Id)
 		if err != nil {
 			return err
 		}
-		if detail.Body != "<p><strong>安全</strong></p>" || detail.Price != in.Price || detail.BigValue != in.BigValue ||
+		if detail.Order != in.Order || detail.Keyword != in.Keyword || detail.SmallSwitch != 1 || detail.Version != 4 || detail.SmallState != 1 || detail.IntState != 2 || detail.TextChoice != "1" || detail.SmallChoice != 2 {
+			return fmt.Errorf("wrong variant detail: %+v", detail)
+		}
+		if detail.Body != "<p><strong>安全</strong></p>" || detail.Price != in.Price || detail.BigValue == nil || *detail.BigValue != *in.BigValue ||
 			!slices.Equal(detail.Choices, in.Choices) || !slices.Equal(detail.States, item.States) || !slices.Equal(detail.Users, item.Users) ||
 			detail.Photo != photo || !slices.Equal(detail.Photos, []string{str(photo)}) || detail.FileId != file || !slices.Equal(detail.Files, in.Files) ||
 			detail.Day.Format("Y-m-d") != "2025-12-22" || detail.ZonedAt.Timestamp() != now.Timestamp() || detail.StartedAt.Timestamp() != now.Timestamp() ||
 			detail.Payload.Get("key").String() != "value" || detail.DeptId != parent || detail.AreaId != child || detail.UserId != f.User ||
-			detail.Name != in.Name || detail.SmallValue != in.SmallValue || detail.Quantity != in.Quantity || detail.Memo != in.Memo || detail.Color != in.Color || detail.Icon != in.Icon ||
+			detail.Name != in.Name || detail.SmallValue == nil || *detail.SmallValue != *in.SmallValue || detail.Quantity == nil || *detail.Quantity != *in.Quantity || detail.Memo != in.Memo || detail.Color != in.Color || detail.Icon != in.Icon ||
 			detail.Enabled != in.Enabled || detail.Active != in.Active || detail.Rating != in.Rating || detail.State != in.State || detail.Choice != in.Choice ||
 			detail.Phone != in.Phone || detail.Email != in.Email || detail.Ip != in.Ip || detail.IdentityCard != in.IdentityCard || detail.Digits != in.Digits || detail.Amount != in.Amount {
 			return fmt.Errorf("wrong round trip: %+v", detail)
@@ -129,13 +138,28 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		if _, err := service.List(ctx, list); err == nil {
 			return fmt.Errorf("accepted excessive query scale")
 		}
+		// 模拟已有 JSONB 数据含超出浏览器精度的数字，详情必须先拒绝，避免原样保存时被改写。
+		if _, err := tx.Model("gen_control_matrix").Where("id", item.Id).Data("payload", gjson.New(`{"lines":[{"qty":9007199254740993}]}`)).Update(); err != nil {
+			return err
+		}
+		if _, err := service.Detail(ctx, item.Id); err == nil {
+			return fmt.Errorf("unsafe JSON returned to browser")
+		}
 		edit := in
+		zero := 0
+		edit.Id = item.Id
+		edit.Quantity = &zero
+		if err := service.Edit(ctx, edit); err == nil {
+			return fmt.Errorf("accepted explicit zero for positive integer")
+		}
+		edit.Quantity = nil
+		edit.Day, edit.StartedAt, edit.ZonedAt, edit.Payload = nil, nil, nil, nil
 		edit.Id, edit.Price, edit.States, edit.Files, edit.Active = item.Id, "", nil, nil, 1
 		if err := service.Edit(ctx, edit); err != nil {
 			return err
 		}
 		updated, err := service.Detail(ctx, item.Id)
-		if err != nil || updated.Price != "" || len(updated.States) > 0 || len(updated.Files) > 0 || updated.Active != 1 {
+		if err != nil || updated.Quantity != nil || updated.Day != nil || updated.StartedAt != nil || updated.ZonedAt != nil || updated.Payload != nil || updated.Price != "" || len(updated.States) > 0 || len(updated.Files) > 0 || updated.Active != 1 {
 			return fmt.Errorf("clear values: %+v %v", updated, err)
 		}
 		if err := service.Delete(ctx, []int64{item.Id}); err != nil {

@@ -68,6 +68,13 @@ func TestCreateAndGenerateAgreeOnTableStructure(t *testing.T) {
 			}
 			cfg := primaryKeyTestConfig()
 			cfg.TableName = in.TableName
+			for _, c := range in.Columns {
+				if c.Name == "sort" {
+					if err := cfg.MasterColumns.Set("2", generator.GenColumn{Name: "sort", Dc: "排序", FormMode: "InputNumber", IsEdit: true}); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
 			_, generateErr := buildGenerationData(context.Background(), cfg, fakeTableReader(t, rows))
 			if (createErr == nil) != tc.valid || (generateErr == nil) != tc.valid {
 				t.Fatalf("valid=%v, create=%v, generate=%v", tc.valid, createErr, generateErr)
@@ -175,5 +182,23 @@ func TestGeneratedTSPropertiesAreCheckedIndependently(t *testing.T) {
 				t.Fatal("TS property collision accepted")
 			}
 		})
+	}
+}
+
+func TestVisualTableRejectsUnusableStructure(t *testing.T) {
+	for _, name := range []string{"deleted_at", "page", "filters", "meta", "comment"} {
+		in := visualTableInput("gen_invalid")
+		in.TableComment = "测试"
+		switch name {
+		case "deleted_at":
+			in.Columns[len(in.Columns)-1].Nullable = false
+		case "comment":
+			in.TableComment = "Owner's test"
+		default:
+			in.Columns[2].Name = name
+		}
+		if _, _, err := normalizeGenCreateTableInput(in); err == nil {
+			t.Errorf("accepted %s", name)
+		}
 	}
 }

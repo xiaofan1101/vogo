@@ -194,7 +194,9 @@ func inferColumn(col parser.Column, genType int, id int, reference string) map[s
 		switch typed.FormMode {
 		case consts.FormModeSelect:
 			m["dictType"] = "sys_common_status"
-			m["isEdit"], m["required"] = false, false
+			// 无默认值的必填状态必须有新增入口。
+			m["isEdit"] = !col.IsNullable && col.Default == ""
+			m["required"] = m["isEdit"]
 		case consts.FormModeInputTextarea, consts.FormModeInputEditor, consts.FormModePidTreeSelect:
 			m["formGridSpan"] = 2
 			m["isList"], m["isExport"] = false, false

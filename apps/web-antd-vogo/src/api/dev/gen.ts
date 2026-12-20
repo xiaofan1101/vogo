@@ -19,6 +19,7 @@ export namespace GenApi {
     goType: string;
     tsType: string;
     comment: string;
+    hasDefault?: boolean;
     isNullable: boolean;
     isPrimary: boolean;
     index: string;
@@ -81,6 +82,7 @@ export namespace GenApi {
     length: number;
     isAllowNull: string;
     defaultValue: null | number | string;
+    hasDefault?: boolean;
     index: string;
     isPrimary: boolean;
     extra: string;
@@ -112,7 +114,6 @@ export namespace GenApi {
     id?: string;
     genType: number;
     genTemplate?: number;
-    varName: string;
     dbName?: string;
     tableName: string;
     tableComment?: string;

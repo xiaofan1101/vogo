@@ -126,7 +126,9 @@ BEGIN
         SELECT string_agg(upper(left(part, 1) COLLATE "C") || substr(part, 2), '' ORDER BY pos)
           INTO field_name
           FROM unnest(string_to_array(column_name, '_')) WITH ORDINALITY AS parts(part, pos);
-        IF field_name = ANY(seen_fields) THEN
+        IF field_name = ANY(seen_fields) OR field_name IN (
+            'Meta', 'Page', 'PageSize', 'SortBy', 'SortDirection', 'Filters', 'CreatedFrom', 'CreatedTo', 'SelectedIds'
+        ) THEN
             RAISE EXCEPTION 'duplicate generated field name' USING ERRCODE = '42701';
         END IF;
         seen_fields := array_append(seen_fields, field_name);
@@ -154,6 +156,7 @@ BEGIN
         -- 只有 id 带业务主键标记。复合主键的顺序由函数固定，禁止调用方提供序列或租户默认值。
         IF column_primary <> (column_name = 'id')
            OR (column_name = 'id' AND (column_type <> 'bigint' OR column_nullable OR default_value <> ''))
+           OR (column_name = 'deleted_at' AND (NOT column_nullable OR lower(default_value) NOT IN ('', 'null')))
            OR (column_name = 'tenant_id' AND (column_type <> 'varchar(32)' OR column_nullable OR default_value <> ''))
            OR (column_name = 'sort' AND column_type NOT IN ('integer', 'smallint'))
            OR (column_name IN ('created_by', 'updated_by', 'deleted_by') AND column_type <> 'bigint')

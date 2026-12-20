@@ -1976,6 +1976,7 @@ BEGIN
     FOREACH tenant_ctx IN ARRAY ARRAY['vogo_test', 'default'] LOOP
         PERFORM set_config('app.tenant_id', tenant_ctx, true);
 
+        -- 关联分片的子查询直接指定 tenant_ctx，让 PostgreSQL 在规划时排除其他租户的分区。
         -- 分片
         INSERT INTO shared.job_execution_shard (id, tenant_id, execution_id, shard_index, shard_total, shard_param, preferred_agent_id,
                                                 assigned_agent_id, status, current_attempt, result, error_message, started_at, finished_at,
@@ -2091,25 +2092,25 @@ BEGIN
                '{}'::jsonb,
                CASE WHEN p.total_shards = 1 THEN
                         (SELECT CASE WHEN sh.status = 'skipped' THEN '{}'::jsonb ELSE jsonb_strip_nulls(sh.result) END
-                           FROM shared.job_execution_shard sh WHERE sh.tenant_id = p.tenant_id AND sh.execution_id = 9000000000313000000 + p.n)
+                           FROM shared.job_execution_shard sh WHERE sh.tenant_id = tenant_ctx AND sh.execution_id = 9000000000313000000 + p.n)
                     ELSE jsonb_build_object('shards',
                         (SELECT jsonb_agg(jsonb_strip_nulls(sh.result) || jsonb_build_object('index', sh.shard_index, 'status', sh.status) ORDER BY sh.shard_index)
-                           FROM shared.job_execution_shard sh WHERE sh.tenant_id = p.tenant_id AND sh.execution_id = 9000000000313000000 + p.n))
+                           FROM shared.job_execution_shard sh WHERE sh.tenant_id = tenant_ctx AND sh.execution_id = 9000000000313000000 + p.n))
                END,
                p.err, 100, p.total_shards,
-               (SELECT count(*) FROM shared.job_execution_shard sh WHERE sh.tenant_id = p.tenant_id AND sh.execution_id = 9000000000313000000 + p.n AND sh.status = 'succeeded'),
-               (SELECT count(*) FROM shared.job_execution_shard sh WHERE sh.tenant_id = p.tenant_id AND sh.execution_id = 9000000000313000000 + p.n AND sh.status IN ('failed', 'timed_out')),
+               (SELECT count(*) FROM shared.job_execution_shard sh WHERE sh.tenant_id = tenant_ctx AND sh.execution_id = 9000000000313000000 + p.n AND sh.status = 'succeeded'),
+               (SELECT count(*) FROM shared.job_execution_shard sh WHERE sh.tenant_id = tenant_ctx AND sh.execution_id = 9000000000313000000 + p.n AND sh.status IN ('failed', 'timed_out')),
                CASE WHEN p.trigger_type IN ('cron', 'fixed_interval', 'fixed_delay') THEN date_trunc('minute', now() - p.hours_ago * interval '1 hour') END,
                now() - p.hours_ago * interval '1 hour',
                CASE WHEN p.status = 'skipped' THEN NULL ELSE now() - p.hours_ago * interval '1 hour' + interval '2 seconds' END,
-               (SELECT max(sh.finished_at) FROM shared.job_execution_shard sh WHERE sh.tenant_id = p.tenant_id AND sh.execution_id = 9000000000313000000 + p.n),
+               (SELECT max(sh.finished_at) FROM shared.job_execution_shard sh WHERE sh.tenant_id = tenant_ctx AND sh.execution_id = 9000000000313000000 + p.n),
                CASE WHEN j.timeout_seconds > 0 AND p.status <> 'skipped'
                     THEN now() - p.hours_ago * interval '1 hour' + interval '2 seconds' + j.timeout_seconds * interval '1 second' END,
                p.requested_by, false,
                CASE WHEN p.status = 'cancelled' THEN now() - p.hours_ago * interval '1 hour' + interval '4 seconds' END,
                CASE WHEN p.trigger_type IN ('manual', 'api', 'retry') THEN 'vogo-testdata-trace-' || p.n ELSE '' END,
                now() - p.hours_ago * interval '1 hour',
-               (SELECT max(sh.finished_at) FROM shared.job_execution_shard sh WHERE sh.tenant_id = p.tenant_id AND sh.execution_id = 9000000000313000000 + p.n)
+               (SELECT max(sh.finished_at) FROM shared.job_execution_shard sh WHERE sh.tenant_id = tenant_ctx AND sh.execution_id = 9000000000313000000 + p.n)
           FROM vt_job_exec_plan p
           JOIN shared.job_definition j ON j.tenant_id = p.tenant_id AND j.id = 9000000000311000000 + p.job_n
           LEFT JOIN shared.agent_configuration c
@@ -2617,7 +2618,7 @@ SELECT 9000000000409500100 + g, 'default', '平台测试-月度主机采样', 'm
 -- ============================================================================
 -- 7.8 代码生成配置（平台专属，只放 default）
 --     options 按 parseGenOptions 的要求带齐 tree、autoOps、menu、presetStep；master_columns 留空数组，
---     在页面点「同步字段」按表结构推断。指向真实表的两条可以预览和同步；指向不存在表的同步会报错。
+--     在页面点「同步字段」按表结构推断。指向真实表的两条同步后才可预览，指向不存在表的同步会报错。
 --     模块名用 vdtest：真要「生成代码」时文件写到 api/admin/vdtest 等新目录，不会覆盖现有模块（生成出的文件和菜单不随清理撤销）。
 -- ============================================================================
 INSERT INTO shared.gen_codes (id, tenant_id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name,
@@ -2625,7 +2626,7 @@ INSERT INTO shared.gen_codes (id, tenant_id, gen_type, gen_template, var_name, o
 VALUES
   (9000000000410500001, 'default', 10, 0, 'SmsTemplate',
    '{"tree": {"titleColumn": "", "pidColumn":""}, "autoOps": [], "menu": {"pid": "0", "icon": "lucide:message-square", "name": "平台测试-短信模板示例"}, "presetStep": {"formGridCols": 2}}',
-   'default', 'sms_template', '平台测试-短信模板生成示例', 'vdtest', 'smsTemplate', 'shared', '[]', 0, 0, '指向真实表，可同步字段和预览', 1, 1, NULL, NULL),
+   'default', 'sms_template', '平台测试-短信模板生成示例', 'vdtest', 'smsTemplate', 'shared', '[]', 0, 0, '指向真实表，先同步字段再预览', 1, 1, NULL, NULL),
   (9000000000410500002, 'default', 10, 0, 'CmsCategory',
    '{"tree": {"titleColumn": "name", "pidColumn":""}, "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 3}}',
    'default', 'cms_category', '平台测试-内容分类生成示例', 'vdtest', 'cmsCategory', 'shared', '[]', 0, 0, NULL, 1, NULL, NULL, NULL),
@@ -3616,7 +3617,8 @@ VALUES (9000000000527500001, 'default', 9000000000106500002, 9000000000106500003
 
 -- ----------------------------------------------------------------------------
 -- 最后：按表打印装入的测试数据行数，然后提交。统计口径与清理 SQL 的删除范围一致：
---   测试租户 vogo_test 的行（tenant_id 列）+ 保留区间编号的行（id 列）+ 没有 id 列的表里主键 bigint 列落在保留区间的行。
+--   只统计测试租户 vogo_test 和平台 default 的保留编号，避免为统计行数锁住其他租户的分区。
+--   无 tenant_id 的表按保留编号统计，public.tenant 只计入本次创建的测试租户。
 -- ----------------------------------------------------------------------------
 DECLARE
     rec record;
@@ -3656,10 +3658,10 @@ BEGIN
                 THEN 'CASE WHEN id ~ ''^9[0-9]{18}$'' THEN id::numeric >= 9000000000000000000 ELSE false END'
             WHEN rec.id_type IS NULL AND rec.key_cond IS NOT NULL THEN '(' || rec.key_cond || ')'
         END;
-        IF reserved_cond IS NOT NULL THEN
+        IF reserved_cond IS NOT NULL AND (rec.table_schema, rec.table_name) <> ('public', 'tenant') THEN
             PERFORM set_config('app.tenant_id', 'default', true);
             EXECUTE format('SELECT count(*) FROM %I.%I WHERE %s%s', rec.table_schema, rec.table_name, reserved_cond,
-                           CASE WHEN rec.has_tenant THEN ' AND tenant_id <> ''vogo_test''' ELSE '' END) INTO platform_rows;
+                           CASE WHEN rec.has_tenant THEN ' AND tenant_id = ''default''' ELSE '' END) INTO platform_rows;
         END IF;
         IF rec.table_schema = 'public' AND rec.table_name = 'tenant' THEN
             tenant_rows := 1;

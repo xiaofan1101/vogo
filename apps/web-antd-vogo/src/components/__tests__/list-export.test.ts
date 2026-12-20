@@ -240,3 +240,9 @@ it('separates sorting from fixed context and active filters', () => {
   ]);
   expect(listExport.value?.filters).toEqual({ status: 0 });
 });
+
+it('drops cleared multi-value filters without dropping a selection or false', () => {
+  const { setListExport, listExport } = useListExport();
+  setListExport('gen_example', { users: [], enabled: false, tags: ['a'] }, { total: 1 });
+  expect(listExport.value?.filters).toEqual({ enabled: false, tags: ['a'] });
+});

@@ -110,7 +110,7 @@ func ValidateNaturalKeyReferences(ctx context.Context, tx gdb.TX, table string, 
 		}
 		probes = append(probes, referenceProbe{
 			child: relation.ChildTable, values: []any{parent[relation.ParentColumn].String()}, softDelete: relation.ChildSoftDelete,
-			condition: "(" + relation.ChildColumn + " = ? AND (deleted_at IS NULL OR delete_parent_id IS NULL))",
+			condition: `("` + relation.ChildColumn + `" = ? AND (deleted_at IS NULL OR delete_parent_id IS NULL))`,
 		})
 	}
 	blocking, err := lockReferencingRows(ctx, tx, probes, false)

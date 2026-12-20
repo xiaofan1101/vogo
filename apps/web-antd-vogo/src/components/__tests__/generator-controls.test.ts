@@ -172,6 +172,39 @@ describe('reference select', () => {
 });
 
 describe('reference cascader', () => {
+  it.each(['0', firstId])(
+    'can select sibling 51 under %s without submitting the pagination entry',
+    async (pid) => {
+      const root = Array.from({ length: 50 }, (_, i) => page(String(i + 1), `Root${i}`).items[0]!);
+      api.get.mockImplementation(async (_url, { params }) => {
+        if (params.pid === pid) return params.afterId ? page('51', 'Last') : { items: root };
+        if (params.pid === '0') return page(firstId, 'Parent');
+        return { items: [] };
+      });
+      const update = vi.fn();
+      mount(() => h(ReferenceCascader, { table: 'dept', 'onUpdate:value': update }));
+      mouseDown('.ant-select-selector');
+      await flush();
+      if (pid !== '0') {
+        document.querySelector<HTMLElement>('.ant-cascader-menu-item')!.click();
+        await flush();
+        update.mockClear();
+      }
+      const entries = () =>
+        [...document.querySelectorAll('.ant-cascader-menu')]
+          .at(-1)!
+          .querySelectorAll<HTMLElement>('.ant-cascader-menu-item');
+      entries()[50]!.click();
+      await flush();
+      expect(update).not.toHaveBeenCalled();
+      expect(api.get.mock.lastCall?.[1].params).toMatchObject({ pid, afterId: '50' });
+      expect(entries()[50]!.textContent).toContain('Last');
+      entries()[50]!.click();
+      await flush();
+      expect(update).toHaveBeenCalledWith('51');
+    },
+  );
+
   it('loads the root and a second level, emits just the final ID and clears it', async () => {
     const parent = page(firstId, 'Root').items[0]!;
     const child = page(secondId, 'Branch').items[0]!;

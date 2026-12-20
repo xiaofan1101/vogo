@@ -259,3 +259,25 @@ func TestSwitchValuesPreserveIntegerRange(t *testing.T) {
 		t.Fatal("switch configuration lost its boundary values")
 	}
 }
+
+func TestGenerationRequiresSourceForNonNullBusinessColumns(t *testing.T) {
+	actual := []parser.Column{{Name: "id", Type: "bigint", SqlType: "bigint", IsPrimary: true, GoType: "int64"}, {Name: "status", Type: "integer", SqlType: "integer", GoType: "int"}}
+	configured := []generator.GenColumn{{Name: "id"}, {Name: "status", FormMode: consts.FormModeSelect, DictType: "sys_common_status"}}
+	prepare := func(columns []generator.GenColumn) error {
+		_, err := prepareGenColumns("demo_status", consts.GenTypeCrud, gjson.New(matrixOptions), columns, actual)
+		return err
+	}
+	for _, cols := range [][]generator.GenColumn{configured, configured[:1]} {
+		if prepare(cols) == nil {
+			t.Fatal("accepted an insert without required status")
+		}
+	}
+	configured[1].IsEdit = true
+	if err := prepare(configured); err != nil {
+		t.Fatal(err)
+	}
+	actual[1].Default = "1"
+	if err := prepare(configured[:1]); err != nil {
+		t.Fatal(err)
+	}
+}

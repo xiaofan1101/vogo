@@ -67,13 +67,13 @@ LABELS=json.loads((Path(__file__).resolve().parent/'field-policy-labels.json').r
 TABLEINFO={}
 for filename in ['public.sql','shared.sql']:
  sql=(SERVER/'manifest/sql'/filename).read_text()
- comments=dict(re.findall(r"COMMENT ON COLUMN (?:public|shared)\.([a-z_]+\.[a-z_]+) IS '((?:[^']|'')*)';",sql))
- names=dict(re.findall(r"COMMENT ON TABLE (?:public|shared)\.([a-z_]+) IS '((?:[^']|'')*)';",sql))
- for match in re.finditer(r'CREATE TABLE (public|shared)\.([a-z_]+) \((.*?)\n\)(?: PARTITION BY LIST \(tenant_id\))?;',sql,re.S):
+ comments={table+'.'+col:text for table,col,text in re.findall(r"""COMMENT ON COLUMN (?:public|shared)\."?([a-z_0-9]+)"?\."?([a-z_0-9]+)"? IS '((?:[^']|'')*)';""",sql)}
+ names=dict(re.findall(r"COMMENT ON TABLE (?:public|shared)\.\"?([a-z_0-9]+)\"? IS '((?:[^']|'')*)';",sql))
+ for match in re.finditer(r'CREATE TABLE (public|shared)\."?([a-z_0-9]+)"? \((.*?)\n\)(?: PARTITION BY LIST \(tenant_id\))?;',sql,re.S):
   schema,table,body=match.groups();columns={}
   for line in body.splitlines():
-   col=re.match(r'    ([a-z_][a-z_0-9]*) (.+?)(?:,)?$',line)
-   if col and col[1] not in {'constraint','check'}:columns[col[1]]={'type':col[2],'name':comments.get(f'{table}.{col[1]}','')}
+   col=re.match(r'    "?([a-z_][a-z_0-9]*)"? (.+?)(?:,)?$',line)
+   if col and (line.startswith('    "') or col[1] not in {'constraint','check'}):columns[col[1]]={'type':col[2],'name':comments.get(f'{table}.{col[1]}','')}
   TABLEINFO[table]={'schema':schema,'name':names.get(table,table),'columns':columns}
 missing_generated=sorted(code+' ('+info['table']+')' for code,info in GENERATED.items() if info['table'] not in TABLEINFO)
 if missing_generated:raise SystemExit('Generated resources need their table in manifest/sql/shared.sql or public.sql: '+', '.join(missing_generated))
@@ -169,6 +169,7 @@ FIELD_NAMES={('monitor:oper-log','targetIds'):('操作对象编号','Target IDs'
 
 def add_field(resource,key,output=False,writable=False):
  info=RESOURCES[resource]; cols=TABLEINFO[info['table']]['columns']; col=snake(key)
+ if resource in GENERATED:col=GENERATED[resource]['columns'].get(key,col)
  column_path=[]
  if '.' in key:
   root,*column_path=key.split('.');col=snake(root)
@@ -176,8 +177,9 @@ def add_field(resource,key,output=False,writable=False):
  if col not in cols and COLUMN_ALIAS.get(key) in cols:col=COLUMN_ALIAS[key]
  if col not in cols:col=''
  fixed=''
- if key in STRUCTURAL:fixed='structure'
- if key in AUTHORITY:fixed='authority'
+ structural = key in STRUCTURAL if resource not in GENERATED else key in ('id',GENERATED[resource].get('treePid'))
+ if structural:fixed='structure'
+ if key in AUTHORITY and resource not in GENERATED:fixed='authority'
  if any(part in SECRET for part in key.split('.')) or re.search(r'(?:Hash|Ciphertext|PrivateKey)$',key):fixed='credential'
  field=info['fields'].setdefault(key,{'code':key,'name':LABELS.get(snake(key.split('.')[-1])) or cols.get(col,{}).get('name','').split('；')[0].split('，')[0] or english(key),'nameEn':english(key),'column':col,'columnPath':column_path,'group':'audit' if key in AUDIT else 'fixed' if fixed else 'business','sensitive':any(part in SENSITIVE for part in key.split('.')),'defaultMode':FIELD_DEFAULTS.get((resource,key),'readonly'),'allowedModes':[] if fixed else ['hidden','readonly'],'fixedReason':fixed,'output':False,'writable':False})
  if (resource,key) in FIELD_NAMES:field['name'],field['nameEn']=FIELD_NAMES[(resource,key)]
@@ -226,6 +228,16 @@ for path, methods in SPEC['paths'].items():
    if owner in GENERATED and prop in GENERATED[owner]['attachmentUrls']:
     outputs[prop]=add_field(owner,GENERATED[owner]['attachmentUrls'][prop],output=True)
     continue
+   if owner in GENERATED:
+    # 区分顶层的分页信息、列表记录以及详情。业务列名可与通用参数同名。
+    if path.endswith('/list'):
+     if not prop.startswith('items[].'):continue
+     field=prop.removeprefix('items[].')
+     if GENERATED[owner].get('treePid') and field=='hasChildren':continue
+    elif path.endswith('/detail'):field=prop
+    else:continue
+    if field!='id':outputs[prop]=add_field(owner,field,output=True)
+    continue
    if prop.split('.')[-1].removesuffix('[]') in STRUCTURAL:continue
    parts=[part.removesuffix('[]') for part in prop.split('.') if part.removesuffix('[]') not in STRUCTURAL]
    # A root array is transport structure, not an empty business-field segment.
@@ -242,6 +254,14 @@ for path, methods in SPEC['paths'].items():
     if prop=='treeParentId':
      queries[prop]=add_field(owner,GENERATED[owner]['treePid'])
      continue
+   if owner in GENERATED:
+    if method=='get' and path.endswith('/list'):
+     if prop in ('page','pageSize','sortBy','sortDirection','filters') or (prop=='pid' and GENERATED[owner].get('treePid')):continue
+     field=GENERATED[owner]['queryFields'].get(prop,prop)
+     queries[prop]=add_field(owner,field)
+    elif method=='post' and (path.endswith('/edit') and prop!='id' or path.endswith('/status') and prop=='status'):
+     inputs[prop]=add_field(owner,prop,writable=True)
+    continue
    if prop in STRUCTURAL or prop in CONTROL:continue
    if method=='get' or path.endswith(('/list','/search','/options')):
     field={'createdFrom':'createdAt','createdTo':'createdAt','beginTime':'createdAt','endTime':'createdAt','lockedState':'lockedUntil','roleId':'roleIds','deptScopeId':'deptScopeIds'}.get(prop,prop)
@@ -258,7 +278,7 @@ for path, methods in SPEC['paths'].items():
     for input_path,child in children:
      inputs[input_path]=add_field(owner,input_path,writable=True)
   RESOURCES[owner]['permissions']=sorted(set(RESOURCES[owner]['permissions']+codes))
-  ROUTES[key]={'resource':owner,'inputs':inputs,'queries':queries,'outputs':outputs,'recordKey':'id' if 'id' in request else 'ids' if 'ids' in request else '', 'operation':op.get('operationId','')}
+  ROUTES[key]={'resource':owner,'inputs':inputs,'queries':queries,'outputs':outputs,'recordKey':'id' if 'id' in request else 'ids' if 'ids' in request and (owner not in GENERATED or path.endswith(('/status','/delete'))) else '', 'operation':op.get('operationId','')}
 # Search aliases and resource ownership are reviewed against SchemaFor and service calls.
 FILTER_OWNERS = {
  'exportTask':'system:export-task','operLog':'monitor:oper-log','loginLog':'monitor:login-log','docCategory':'cms:doc-category',

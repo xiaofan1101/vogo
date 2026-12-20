@@ -137,13 +137,12 @@ func init() {
 
 // ---- 代码生成 ----
 
-// 执行代码生成、可视化建表会改源码目录，巡检不调用（registerNotCalled）；巡检新建的配置也指向不存在的表，
-// 预览时在读表结构这一步就被拒绝。
+// 执行代码生成、可视化建表会改源码目录，巡检不调用（registerNotCalled）。
 const (
 	// bizGenSampleTable 是测试数据里指向真实表、可以预览的代码生成配置所对应的表。
 	bizGenSampleTable = "sms_template"
-	// bizGenNewTable 是巡检新建配置用的表名：数据库里没有这张表，配置能保存，但预览、执行都会被拒绝。
-	bizGenNewTable = "apisweep_missing_table"
+	// 新建配置必须对应真实表，选用样例未登记的岗位表验证字段推断。
+	bizGenNewTable = "admin_post"
 	// bizGenListPageSize 是查代码生成配置时取的条数（测试数据约 30 条）。
 	bizGenListPageSize = 100
 )
@@ -162,7 +161,7 @@ func bizGenConfigID(c *caseCtx, table string) string {
 // bizGenEditBody 把配置详情转成保存接口的请求体：生成选项和字段配置在保存接口里是 JSON 字符串。
 func bizGenEditBody(detail map[string]any) map[string]any {
 	body := map[string]any{}
-	for _, name := range []string{"id", "genType", "genTemplate", "varName", "dbName", "tableName", "tableComment",
+	for _, name := range []string{"id", "genType", "genTemplate", "dbName", "tableName", "tableComment",
 		"moduleName", "businessName", "schemaName"} {
 		body[name] = detail[name]
 	}
@@ -179,7 +178,10 @@ func bizGenEditBody(detail map[string]any) map[string]any {
 func init() {
 	registerCases(map[string]caseFunc{
 		"GET /admin/platform/gen/preview": func(c *caseCtx, req *request) {
-			req.query["id"] = bizGenConfigID(c, bizGenSampleTable)
+			// 巡检顺序不固定，预览也要先为样例同步真实表字段。
+			id := bizGenConfigID(c, bizGenSampleTable)
+			c.call("POST /admin/platform/gen/sync-columns", c.env().platform, request{body: map[string]any{"id": id}})
+			req.query["id"] = id
 		},
 		// 示例配置的字段初始为空。编辑前先按真实表结构同步，再把详情原样存回去。
 		"POST /admin/platform/gen/edit": func(c *caseCtx, req *request) {
@@ -190,8 +192,8 @@ func init() {
 			body := bizGenEditBody(bizDataOf(c.call("GET /admin/platform/gen/detail", c.env().platform, request{query: query})))
 			if c.variant == variantCreate {
 				delete(body, "id")
-				body["tableName"], body["varName"], body["masterColumns"] = bizGenNewTable, "", ""
-				body["moduleName"], body["businessName"], body["tableComment"] = "apisweep", "missingTable", "接口巡检生成配置"
+				body["tableName"], body["masterColumns"] = bizGenNewTable, ""
+				body["moduleName"], body["businessName"], body["tableComment"] = "apisweep", "adminPost", "接口巡检生成配置"
 			}
 			req.body = body
 		},

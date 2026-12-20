@@ -54,13 +54,14 @@ const completeFilterFields = computed(() =>
   completeListFilterFields('gencheck:admin-dept', extraFilterFields.value),
 );
 // 回收站列表显示的列，与后端回收站资源的 Fields 一致（值按列名返回）。
-const deletedFields = computed(() => [
-  { key: 'name', title: $t('gencheck.generated.admin_dept.fields.name') },
-]);
+const deletedFields = computed(() => []);
 const editOpen = ref(false);
 const editRecordId = ref<null | string>(null);
 
 const columns = computed(() => [
+  ...(canView('name') && dataSource.value.some((row) => row.treePath)
+    ? [{ dataIndex: 'name', title: $t('gencheck.generated.admin_dept.fields.name'), width: 240 }]
+    : []),
   {
     dataIndex: 'id',
     title: $t('gencheck.generated.admin_dept.fields.id'),
@@ -72,11 +73,6 @@ const columns = computed(() => [
     dataIndex: 'pid',
     title: $t('gencheck.generated.admin_dept.fields.pid'),
     width: 200,
-  },
-  {
-    dataIndex: 'name',
-    title: $t('gencheck.generated.admin_dept.fields.name'),
-    width: 220,
   },
   ...createAuditColumns(),
   createActionColumn(3),
@@ -185,7 +181,7 @@ function handleDelete(record: AdminDeptApi.Item) {
 onMounted(loadData);
 
 // 字段权限：搜索项、表格列和编辑弹窗按角色对这个资源的字段设置隐藏或只读。
-useFieldAccess('gencheck:admin-dept');
+const { canView } = useFieldAccess('gencheck:admin-dept');
 </script>
 
 <template>
@@ -269,10 +265,8 @@ useFieldAccess('gencheck:admin-dept');
       @change="handleTableChange"
     >
       <template #bodyCell="{ column, record }">
+        <span v-if="column.dataIndex === 'name'" v-text="record.treePath"></span>
         <span v-if="column.dataIndex === 'pid'" v-text="record.treeParentName"></span>
-        <template v-if="column.dataIndex === 'name'">
-          <span v-text="record.treePath || record.name"></span>
-        </template>
         <a-button
           v-if="
             column.key === 'action' && record.__nextPage && tree.expanded.value.includes(record.id)

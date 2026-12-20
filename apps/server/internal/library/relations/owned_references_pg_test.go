@@ -127,9 +127,23 @@ func TestArrayReferenceBlocksOwnedRecordDeletionPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		// 一次探测两个从属 ID。只有其中一项被引用，不能误拦其他父记录。
+		if _, err := insertAgentConfigurationTx(ctx, tx, parent, "shell"); err != nil {
+			return err
+		}
+		other, err := insertRuntimeEnvironmentTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if _, err = insertAgentConfigurationTx(ctx, tx, other, "shell"); err != nil {
+			return err
+		}
 		ids := []string{"1", fmt.Sprint(config)}
 		if _, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, Title: "array", Method: "POST", Url: "/array", Status: 1, TargetIds: gjson.New(ids)}).Insert(); err != nil {
 			return err
+		}
+		if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "agent_runtime_environment", other); err != nil {
+			return fmt.Errorf("unrelated parent: %w", err)
 		}
 		return bizfixture.ExpectClientError(relations.RestrictDeletedDataChildrenTx(ctx, tx, "agent_runtime_environment", parent), "relations.dependents_exist")
 	})

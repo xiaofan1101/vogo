@@ -123,8 +123,7 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 			col.Index = ""
 		}
 		col.Extra = ""
-		col.GoType = pgTypeToGoType(col.Type)
-		col.TsType = pgTypeToTsType(col.Type)
+		col.SetColumnTypes()
 		// 约束按列位置相邻返回。多条约束合成一列，主键优先于唯一约束。
 		if n := len(info.Columns); n > 0 && info.Columns[n-1].Name == col.Name {
 			if col.IsPrimary || info.Columns[n-1].Index == "" {
@@ -140,6 +139,12 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 
 // pgTypeToGoType 把 PostgreSQL 类型映射成生成代码的 Go 类型。只有 bigint 映射成 int64：生成模板把 int64 当作雪花 ID，
 // JSON 按字符串输出、TS 用 string；integer、smallint 是普通数字，映射成 int，JSON 和 TS 都是数字。
+// SetColumnTypes 统一数据库目录读取和建表预检使用的 Go、TS 类型。
+func (col *Column) SetColumnTypes() {
+	col.GoType = pgTypeToGoType(col.Type)
+	col.TsType = pgTypeToTsType(col.Type)
+}
+
 func pgTypeToGoType(pgType string) string {
 	switch strings.ToLower(pgType) {
 	case "bigint", "int8":

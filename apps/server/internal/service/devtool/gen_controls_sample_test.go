@@ -40,7 +40,7 @@ func controlMatrixColumns() []generator.GenColumn {
 	name.Required, name.Unique, name.IsExport, name.FormGridSpan = true, true, true, 2
 	name.Props = map[string]any{"placeholder": "请输入名称", "fixed": "left"}
 	add("small_value", "smallint", "InputNumber", "小整数").Props = map[string]any{"min": -12, "max": 30}
-	add("quantity", "integer", "InputNumber", "数量")
+	add("quantity", "integer", "InputNumber", "数量").FormRole = consts.FormRoleNum
 	add("big_value", "bigint", "InputNumber", "大整数").IsExport = true
 	price := add("price", "numeric(20,4)", "InputDecimal", "单价")
 	price.IsExport, price.QueryWhere = true, "BETWEEN"
@@ -73,6 +73,16 @@ func controlMatrixColumns() []generator.GenColumn {
 	add("identity_card", "varchar(32)", "Input", "证件").FormRole = "idCard"
 	add("digits", "varchar(32)", "Input", "正整数").FormRole = "num"
 	add("amount", "varchar(64)", "Input", "金额").FormRole = "amount"
+	// 同一控件的不同列类型也进入编译、数据库往返和页面挂载。保留关键字列验证 SQL 引用。
+	order := add("order", "text", "Input", "顺序说明")
+	order.IsSort, order.QueryWhere = true, consts.WhereModeLikeAll
+	add("keyword", "varchar(128)", "InputTextarea", "短备注")
+	add("small_switch", "smallint", "Switch", "小整数开关").Props = map[string]any{"checked-value": 1, "unchecked-value": 0}
+	add("version", "integer", "Rate", "版本评分").Props = map[string]any{"count": 5}
+	add("small_state", "smallint", "Select", "小整数状态")
+	add("int_state", "integer", "Select", "整数状态")
+	add("text_choice", "varchar(16)", "Radio", "文本单选")
+	add("small_choice", "smallint", "Radio", "小整数单选")
 	return columns
 }
 
@@ -136,4 +146,19 @@ func withMatrixDAO(t *testing.T, artifacts []renderedGenerationArtifact) []rende
 		artifacts = append(artifacts, renderedGenerationArtifact{spec: generationArtifact{OutputPath: filepath.Join(generatorServerRoot(), path)}, content: raw})
 	}
 	return artifacts
+}
+
+func TestMatrixCoversEveryControlStoragePair(t *testing.T) {
+	seen := map[string]bool{}
+	for _, col := range append(controlMatrixColumns(), treeSampleData(t).TreePID()) {
+		kind, _, _ := col.Storage()
+		seen[col.FormMode+"/"+kind] = true
+	}
+	for mode, spec := range generator.Controls {
+		for _, kind := range spec.Types {
+			if !seen[mode+"/"+kind] {
+				t.Errorf("missing generated round trip for %s on %s", mode, kind)
+			}
+		}
+	}
 }

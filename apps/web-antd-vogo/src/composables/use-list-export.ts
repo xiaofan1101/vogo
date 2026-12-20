@@ -58,7 +58,8 @@ export function useListExport() {
         ['exactTotal', 'page', 'pageSize'].includes(key) ||
         value === undefined ||
         value === null ||
-        value === ''
+        value === '' ||
+        (Array.isArray(value) && value.length === 0 && key !== 'selectedIds')
       )
         continue;
       if (key === 'sortBy' || key === 'sortDirection') {

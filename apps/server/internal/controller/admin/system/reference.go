@@ -13,7 +13,7 @@ var Reference = cReference{}
 type cReference struct{}
 
 func (c *cReference) Options(ctx context.Context, req *api.ReferenceOptionsReq) (*api.ReferenceOptionsRes, error) {
-	rows, err := recycle.ReferenceOptions(ctx, &model.ReferenceOptionsInput{Table: req.Table, Keyword: req.Keyword, Ids: req.Ids, Pid: req.Pid, IncludePath: req.IncludePath})
+	rows, err := recycle.ReferenceOptions(ctx, &model.ReferenceOptionsInput{Table: req.Table, Keyword: req.Keyword, Ids: req.Ids, Pid: req.Pid, AfterId: req.AfterId, IncludePath: req.IncludePath})
 	if err != nil {
 		return nil, err
 	}

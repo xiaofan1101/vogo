@@ -85,6 +85,14 @@ const edit = {
   id: big,
   name: 'Record',
   smallValue: -12,
+  order: 'reserved',
+  keyword: 'short note',
+  smallSwitch: 1,
+  version: 4,
+  smallState: 1,
+  intState: 2,
+  textChoice: '1',
+  smallChoice: 2,
   quantity: 37,
   bigValue: big,
   price: '9007199254740993.3020',
@@ -260,6 +268,8 @@ describe('generated control matrix', () => {
       'name',
       'smallValue',
       'quantity',
+      'order',
+      'keyword',
       'bigValue',
       'price',
       'memo',
@@ -277,6 +287,10 @@ describe('generated control matrix', () => {
     expect(input('memo').getAttribute('rows')).toBe('6');
     expect(field('body').textContent).toContain('Formatted body');
     expect(field('icon').textContent).toContain(edit.icon);
+    expect(field('version').querySelectorAll('.ant-rate-star-full')).toHaveLength(4);
+    expect(field('smallSwitch').querySelector('.ant-switch-checked')).toBeTruthy();
+    for (const name of ['smallState', 'intState', 'textChoice', 'smallChoice'])
+      expect(field(name)).toBeTruthy();
     expect(field('rating').querySelectorAll('.ant-rate-star')).toHaveLength(7);
     expect(field('rating').querySelectorAll('.ant-rate-star-full')).toHaveLength(6);
     expect(input('startedAt').value).toBe(formatDateTime(edit.startedAt));
@@ -371,8 +385,9 @@ describe('generated control matrix', () => {
     expect(request.post).toHaveBeenCalledExactlyOnceWith(`${base}/edit`, {
       name: 'new',
       active: 1,
+      smallSwitch: 1,
       enabled: false,
-      payload: null,
+      payload: undefined,
     });
   });
 
@@ -421,11 +436,11 @@ describe('generated control matrix', () => {
       'plan.md',
     ])
       expect(text, value).toContain(value);
-    expect(row.querySelectorAll('.ant-switch-disabled')).toHaveLength(2);
-    expect(row.querySelectorAll('.ant-rate-star-full')).toHaveLength(6);
+    expect(row.querySelectorAll('.ant-switch-disabled')).toHaveLength(3);
+    expect(row.querySelectorAll('.ant-rate-star-full')).toHaveLength(10);
     expect(row.querySelectorAll('.list-thumbnail')).toHaveLength(2);
     expect(row.querySelector('a[href="/a"]')?.textContent).toBe('plan.md');
-    expect(row.querySelectorAll('.ant-tag')).toHaveLength(8);
+    expect(row.querySelectorAll('.ant-tag')).toHaveLength(12);
     expect(row.querySelector('script')).toBeNull();
     enter('price', '9007199254740993.3020');
     enter('name', 'search');
@@ -447,8 +462,11 @@ describe('generated tree', () => {
     request.get.mockImplementation(async (_url, { params }) => {
       if (params.name)
         return {
-          items: [{ id: second, name: 'Child', treePath: 'Root / Child', hasChildren: true }],
-          total: 1,
+          items: [
+            { id: second, name: 'Child', treePath: 'Root / Child', hasChildren: true },
+            { id: big, name: 'Child', treePath: 'Other / Child' },
+          ],
+          total: 2,
         };
       if (params.pid)
         return {
@@ -467,17 +485,30 @@ describe('generated tree', () => {
     expect(request.get).toHaveBeenLastCalledWith(`${dept}/list`, {
       params: { pid: big, page: 1, pageSize: 100 },
     });
-    expect(document.querySelector('tbody')?.textContent).toContain('Child 1');
+    expect(document.querySelector('tbody')?.textContent).not.toContain('Child 1');
+    expect(document.querySelector(`tr[data-row-key="${second}1"]`)).toBeTruthy();
     await button('.ant-table-row .ant-btn-link');
     expect(request.get).toHaveBeenLastCalledWith(`${dept}/list`, {
       params: { pid: big, page: 2, pageSize: 100 },
     });
-    expect(document.querySelector('tbody')?.textContent).toContain('Child 2');
+    expect(document.querySelector('tbody')?.textContent).not.toContain('Child 2');
+    expect(document.querySelector(`tr[data-row-key="${second}2"]`)).toBeTruthy();
     enter('name', 'Child');
     await flush();
     await button('button[type="submit"]');
     expect(document.querySelector('tbody')?.textContent).toContain('Root / Child');
+    expect(document.querySelector('tbody')?.textContent).toContain('Other / Child');
     expect(document.querySelector('.ant-table-row-expand-icon')).toBeNull();
+  });
+
+  it('does not expose search paths when the title field is hidden', async () => {
+    ui.hidden.add('name');
+    request.get.mockResolvedValue({
+      items: [{ id: second, name: 'Child', treePath: 'Other / Child' }],
+      total: 1,
+    });
+    await render(() => h(Tree));
+    expect(document.querySelector('tbody')?.textContent).not.toContain('Other / Child');
   });
 
   it('gets the parent from the module and excludes the edited subtree', async () => {

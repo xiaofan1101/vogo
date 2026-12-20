@@ -30,6 +30,7 @@ type referenceQuery struct {
 	keys         []string
 	ids          []int64
 	parentColumn string
+	afterID      int64
 	pid          int64
 }
 
@@ -53,6 +54,13 @@ func parseReferenceQuery(input *model.ReferenceOptionsInput) (referenceQuery, er
 			return q, inputerror.Invalid("recycle.record_id_invalid")
 		}
 		q.ids = append(q.ids, id)
+	}
+	if input.AfterId != "" {
+		id, err := strconv.ParseInt(input.AfterId, 10, 64)
+		if err != nil || id <= 0 || strconv.FormatInt(id, 10) != input.AfterId || input.Pid == "" || len(input.Ids) != 0 || input.Keyword != "" || input.IncludePath {
+			return q, inputerror.Invalid("recycle.query_invalid")
+		}
+		q.afterID = id
 	}
 	if input.IncludePath {
 		q.parentColumn = relations.ReferenceParentColumn(input.Table)
@@ -119,6 +127,9 @@ func ReferenceOptions(ctx context.Context, input *model.ReferenceOptionsInput) (
 			}
 			if len(q.ids) > 0 {
 				query = query.WhereIn("d.id", q.ids)
+			}
+			if q.afterID > 0 {
+				query = query.WhereGT("d.id", q.afterID)
 			}
 			if input.Pid != "" {
 				if q.pid == 0 {

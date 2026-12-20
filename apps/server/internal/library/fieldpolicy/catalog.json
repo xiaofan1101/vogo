@@ -26280,6 +26280,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "hasDefault",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "有默认值",
+          "nameEn": "Has default",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "index",
           "column": "",
           "columnPath": [],
@@ -26622,11 +26636,11 @@
           "writable": false
         },
         {
-          "allowedModes": ["hidden", "readonly", "editable"],
+          "allowedModes": ["hidden", "readonly"],
           "code": "varName",
           "column": "var_name",
           "columnPath": [],
-          "defaultMode": "editable",
+          "defaultMode": "readonly",
           "fixedReason": "",
           "group": "business",
           "name": "变量名",
@@ -26634,7 +26648,7 @@
           "output": true,
           "sensitive": false,
           "sources": [],
-          "writable": true
+          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly"],
@@ -32420,6 +32434,7 @@
       "outputs": {
         "[].comment": "dev:gen.comment",
         "[].goType": "dev:gen.goType",
+        "[].hasDefault": "dev:gen.hasDefault",
         "[].index": "dev:gen.index",
         "[].isNullable": "dev:gen.isNullable",
         "[].isPrimary": "dev:gen.isPrimary",
@@ -34513,8 +34528,7 @@
         "remark": "dev:gen.remark",
         "schemaName": "dev:gen.schemaName",
         "tableComment": "dev:gen.tableComment",
-        "tableName": "dev:gen.tableName",
-        "varName": "dev:gen.varName"
+        "tableName": "dev:gen.tableName"
       },
       "operation": "GenCodesEdit",
       "outputs": {},

@@ -61,3 +61,14 @@ func TestGeneratedReferencesJoinTheSharedMetadata(t *testing.T) {
 		t.Fatal("a rejected registration changed the registered parent")
 	}
 }
+
+func TestConfiguredTreeParentOverridesOtherSelfReferences(t *testing.T) {
+	const table = "sys_log"
+	t.Cleanup(func() { delete(TenantRestoreReferenceColumns, table); delete(generatedTreeParents, table) })
+	RegisterGeneratedReference(table, "pid", table)
+	RegisterGeneratedReference(table, "parent_id", table)
+	RegisterGeneratedTreeParent(table, "parent_id")
+	if got := ReferenceParentColumn(table); got != "parent_id" {
+		t.Fatalf("selected parent_id, got %s", got)
+	}
+}

@@ -133,10 +133,20 @@ func prepareGenColumns(table string, genType int, options *gjson.Json, configure
 			return nil, newGenParamError("devtool.control_invalid", i18n.Params{"name": col.Name, "field": "refTable"})
 		}
 	}
+	// 插入时没有写入来源的业务列必须允许 NULL 或具有数据库默认值。也检查未提交的列。
+	written := make(map[string]bool, len(columns))
+	for _, col := range columns {
+		written[col.Name] = col.IsEdit
+	}
+	for _, col := range actual {
+		if !generator.IsManagedColumn(col.Name) && !col.IsNullable && col.Default == "" && !written[col.Name] {
+			return nil, newGenParamError("devtool.control_invalid", i18n.Params{"name": col.Name, "field": "isEdit"})
+		}
+	}
 	return columns, nil
 }
 
-// 普通导入没有逐列配置步骤，首次保存时从真实列选出树的父级和名称，用户随后可在配置页调整。
+// 接口未指定列配置时，从实际表结构推断树的父级和名称。
 func initializeGenLayout(genType int, options *gjson.Json, columns []generator.GenColumn) error {
 	grid := options.Get("presetStep.formGridCols").Int()
 	pid, title := options.Get("tree.pidColumn").String(), options.Get("tree.titleColumn").String()

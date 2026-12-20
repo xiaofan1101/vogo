@@ -78,6 +78,9 @@ func validateGenCreateTableAccess(tenantId string) error {
 
 func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVisualTableColumnSpec, error) {
 	tableName := strings.TrimSpace(in.TableName)
+	if err := validateGenDisplayText("devtool.label_table_comment", in.TableComment); err != nil {
+		return "", nil, err
+	}
 	if len(in.TableComment) > maxGenTableCommentBytes {
 		return "", nil, newGenParamError("devtool.table_comment_too_long", i18n.Params{"max": maxGenTableCommentBytes})
 	}
@@ -118,6 +121,9 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVi
 		} else if column.IsPrimary {
 			physical.PrimaryPosition = 2
 		}
+		kind, length, _ := generator.ColumnType(sqlType)
+		physical.Type, physical.Length = kind, int64(length)
+		physical.SetColumnTypes()
 		structure = append(structure, physical)
 		columns = append(columns, genVisualTableColumnSpec{
 			Name:         name,
@@ -130,6 +136,18 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVi
 		})
 	}
 	if err := validateGenStructure(tableName, structure); err != nil {
+		return "", nil, err
+	}
+	// 在执行 DDL 之前按普通表默认推断做一次最终标识符检查，包括区间、附件和审计字段。
+	raw, err := json.Marshal(InferColumns(tableName, structure, consts.GenTypeCrud))
+	if err != nil {
+		return "", nil, err
+	}
+	data, err := generator.BuildTplData(tableName, "gen", in.TableComment, "shared", consts.GenTypeCrud, "", string(raw))
+	if err != nil {
+		return "", nil, err
+	}
+	if err = validateGenIdentifiers(data); err != nil {
 		return "", nil, err
 	}
 	return tableName, columns, nil

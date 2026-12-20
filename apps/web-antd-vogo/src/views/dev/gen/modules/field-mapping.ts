@@ -55,6 +55,8 @@ export function tableColumnToField(column: GenApi.ColumnItem, genType = 10): Vis
   const { name, sqlType } = column;
   const formMode = inferControl(column, genType);
   const managed = column.isPrimary || isManagedColumn(name);
+  const editable =
+    !managed && (formMode !== 'Select' || (!column.isNullable && !column.hasDefault));
   const wide = ['InputEditor', 'InputTextarea', 'PidTreeSelect'].includes(formMode);
   const listed = managed
     ? name === 'id'
@@ -67,6 +69,7 @@ export function tableColumnToField(column: GenApi.ColumnItem, genType = 10): Vis
     dataType: column.type,
     dc: column.comment || name,
     defaultValue: null,
+    hasDefault: !!column.hasDefault,
     extra: '',
     ...controlTypes(column, formMode),
     goName: snakeToPascal(name),
@@ -76,7 +79,7 @@ export function tableColumnToField(column: GenApi.ColumnItem, genType = 10): Vis
     formGridSpan: wide ? 2 : 1,
     props: defaultProps(column, formMode),
     index: column.isPrimary ? 'PRI' : column.index,
-    isEdit: !managed && formMode !== 'Select',
+    isEdit: editable,
     isList: listed,
     isExport: listed || name === 'created_at',
     isSort: name === 'id',
@@ -88,7 +91,7 @@ export function tableColumnToField(column: GenApi.ColumnItem, genType = 10): Vis
     dictType: formMode === 'Select' ? 'sys_common_status' : '',
     refTable:
       controls[formMode]?.source === 'attachment' ? 'sys_attachment' : (column.refTable ?? ''),
-    required: !managed && !column.isNullable && name !== 'sort' && formMode !== 'Select',
+    required: editable && !column.isNullable && name !== 'sort',
     unique: false,
     width: 0,
     align: !managed && ['InputDecimal', 'InputNumber'].includes(formMode) ? 'right' : 'left',
@@ -140,6 +143,8 @@ export function syncTableFields(fields: VisualField[], columns: GenApi.ColumnIte
       length: column.length,
       isPrimary: column.isPrimary,
       isAllowNull: fresh.isAllowNull,
+      hasDefault: fresh.hasDefault,
+      defaultValue: fresh.defaultValue,
       index: fresh.index,
       refTable: sameKind ? old.refTable || fresh.refTable : fresh.refTable,
     };

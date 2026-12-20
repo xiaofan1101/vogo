@@ -49,6 +49,14 @@ type GenControlMatrix struct {
 	IdentityCard any         // 证件
 	Digits       any         // 正整数
 	Amount       any         // 金额
+	Order        any         // 顺序说明
+	Keyword      any         // 短备注
+	SmallSwitch  any         // 小整数开关
+	Version      any         // 版本评分
+	SmallState   any         // 小整数状态
+	IntState     any         // 整数状态
+	TextChoice   any         // 文本单选
+	SmallChoice  any         // 小整数单选
 	CreatedBy    any         // 创建人
 	UpdatedBy    any         // 修改人
 	DeletedBy    any         // 删除人

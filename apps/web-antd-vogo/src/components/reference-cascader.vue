@@ -7,6 +7,7 @@ import { preferences } from '@vben/preferences';
 
 import { getReferenceOptionsApi } from '#/api/core/reference';
 import { referenceLabel, referencePath } from '#/composables/use-reference-labels';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'ReferenceCascader' });
 const props = defineProps<{ disabled?: boolean; placeholder?: string; table: string }>();
@@ -47,22 +48,39 @@ watch(
 );
 
 async function load(selected: DefaultOptionType[]) {
-  const owner = selected.at(-1);
-  if (props.disabled || !props.table || owner?.children || owner?.loading) return;
+  const last = selected.at(-1);
+  const more = last?.value === 'more';
+  const owner = selected.at(more ? -2 : -1);
+  const siblings = owner ? owner.children : options.value;
+  if (
+    props.disabled ||
+    !props.table ||
+    (!more && owner?.children) ||
+    owner?.loading ||
+    (!owner && loading.value)
+  )
+    return;
+  const previous = more ? (siblings?.slice(0, -1) ?? []) : [];
   const current = sequence;
   if (owner) owner.loading = true;
   else loading.value = true;
   try {
     const { items } = await getReferenceOptionsApi({
+      ...(more ? { afterId: String(previous.at(-1)?.value) } : {}),
       pid: String(owner?.value ?? '0'),
       table: props.table,
     });
     if (current !== sequence) return;
-    const children = items.map((item) => ({
-      isLeaf: false,
-      label: referenceLabel(item),
-      value: item.id,
-    }));
+    const children: DefaultOptionType[] = [
+      ...previous,
+      ...items.map((item) => ({
+        isLeaf: false,
+        label: referenceLabel(item),
+        value: item.id,
+      })),
+    ];
+    if (items.length === 50)
+      children.push({ value: 'more', label: $t('common.more'), isLeaf: false });
     if (owner) {
       owner.children = children;
       owner.isLeaf = children.length === 0;
@@ -84,7 +102,7 @@ function open(visible: boolean) {
 }
 
 function change(next: unknown) {
-  if (props.disabled) return;
+  if (props.disabled || (Array.isArray(next) && next.at(-1) === 'more')) return;
   value.value = Array.isArray(next) && next.length > 0 ? String(next.at(-1)) : undefined;
 }
 

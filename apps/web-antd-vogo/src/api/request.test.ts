@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { createRateLimitNoticeFilter, resolveResponseErrorMessage } from './request';
+import {
+  createRateLimitNoticeFilter,
+  isQuietReferenceLookup,
+  resolveResponseErrorMessage,
+} from './request';
 
 describe('createRateLimitNoticeFilter', () => {
   it('shows one rate limit message per Retry-After window', () => {
@@ -13,6 +17,35 @@ describe('createRateLimitNoticeFilter', () => {
     expect(shouldNotify({ response: { status: 500 } })).toBe(true);
     now += 3000;
     expect(shouldNotify(limited)).toBe(true);
+  });
+});
+
+describe('isQuietReferenceLookup', () => {
+  const forbidden = (params: Record<string, unknown>, code = 10_003) => ({
+    config: { params, url: '/admin/reference/options' },
+    response: { data: { code }, status: 200 },
+  });
+
+  it('keeps ID lookups quiet without the parent page permission', () => {
+    expect(isQuietReferenceLookup(forbidden({ ids: ['1'], table: 'admin_user' }))).toBe(true);
+    expect(
+      isQuietReferenceLookup(forbidden({ ids: ['1'], includePath: true, table: 'admin_dept' })),
+    ).toBe(true);
+  });
+
+  it('still reports searches, other errors and other endpoints', () => {
+    expect(isQuietReferenceLookup(forbidden({ keyword: 'a', table: 'admin_user' }))).toBe(false);
+    expect(isQuietReferenceLookup(forbidden({ pid: '0', table: 'admin_dept' }))).toBe(false);
+    expect(isQuietReferenceLookup(forbidden({ ids: [], table: 'admin_user' }))).toBe(false);
+    expect(isQuietReferenceLookup(forbidden({ ids: ['1'], table: 'admin_user' }, 10_001))).toBe(
+      false,
+    );
+    expect(
+      isQuietReferenceLookup({
+        config: { params: { ids: ['1'] }, url: '/admin/user/list' },
+        response: { data: { code: 10_003 } },
+      }),
+    ).toBe(false);
   });
 });
 

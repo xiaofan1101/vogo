@@ -23,6 +23,16 @@ describe('generated editors', () => {
     await expect(rule.validator({}, bad)).rejects.toThrow('invalid');
   });
 
+  it.each(['{"qty":9007199254740993}', '[1e400]', '[1.000000000000000001]', '[1e-400]'])(
+    'rejects lossy JSON %s',
+    async (text) => {
+      await expect(generatedFieldRule('json', 'invalid').validator({}, text)).rejects.toThrow(
+        'invalid',
+      );
+      expect(() => parseJsonField(text)).toThrow(RangeError);
+    },
+  );
+
   it('limits serialized JSON by UTF-8 bytes, ignoring formatting whitespace', async () => {
     const rule = generatedFieldRule('json', 'limit');
     await expect(

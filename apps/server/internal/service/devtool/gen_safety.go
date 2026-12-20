@@ -3,6 +3,7 @@ package devtool
 import (
 	"context"
 	"encoding/json"
+	"go/token"
 	"io"
 	"os"
 	"path/filepath"
@@ -45,7 +46,7 @@ const (
 )
 
 func validateGenNames(moduleName, tableName string) error {
-	if !genModulePattern.MatchString(moduleName) {
+	if !genModulePattern.MatchString(moduleName) || token.Lookup(moduleName).IsKeyword() || moduleName == "main" {
 		return newGenParamError("devtool.module_name_invalid")
 	}
 	return validateGenTableName(tableName)
@@ -227,6 +228,9 @@ func validateGenStructure(table string, columns []parser.Column) error {
 				return newGenParamError("devtool.standard_column_invalid", i18n.Params{"name": col.Name, "expected": "bigint"})
 			}
 		case "created_at", "updated_at", "deleted_at":
+			if col.Name == "deleted_at" && (!col.IsNullable || col.Default != "" && !strings.EqualFold(col.Default, "NULL")) {
+				return newGenParamError("devtool.standard_column_invalid", i18n.Params{"name": col.Name, "expected": "timestamptz DEFAULT NULL"})
+			}
 			if sqlType != "timestamptz" {
 				return newGenParamError("devtool.standard_column_invalid", i18n.Params{"name": col.Name, "expected": "timestamptz"})
 			}

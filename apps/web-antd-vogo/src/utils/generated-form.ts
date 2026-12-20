@@ -5,8 +5,32 @@ export function decimalText(value: null | string | undefined, scale: number) {
   return scale ? `${integer}.${fraction.padEnd(scale, '0')}` : integer;
 }
 
+// 按十进制有效数字和指数比较，允许 1.20、1.2e0 等等价表示。
+function decimalParts(text: string) {
+  const [mantissa = '', exp = '0'] = text.toLowerCase().split('e');
+  const [integer = '', fraction = ''] = mantissa.replace(/^-/, '').split('.');
+  const digits = (integer + fraction).replace(/^0+/, '');
+  if (!digits) return '0';
+  const significant = digits.replace(/0+$/, '');
+  return `${significant}e${String(Number(exp) - fraction.length + digits.length - significant.length)}`;
+}
+
 export function parseJsonField(value?: string): unknown {
-  return value?.trim() ? JSON.parse(value) : null;
+  if (value === undefined) return undefined;
+  if (!value.trim()) return null;
+  const parsed: unknown = JSON.parse(value);
+  // 跳过带转义的字符串，只检查真正的数字字面量，防止 JSON.stringify 静默舍入或写入 null。
+  for (const [token] of value.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g)) {
+    if (token.startsWith('"')) continue;
+    const n = Number(token);
+    if (
+      !Number.isFinite(n) ||
+      (Number.isInteger(n) && !Number.isSafeInteger(n)) ||
+      decimalParts(token) !== decimalParts(String(n))
+    )
+      throw new RangeError('JSON number cannot be represented exactly');
+  }
+  return parsed;
 }
 
 function isAddress(value: string) {
@@ -28,7 +52,7 @@ const formats = {
   ip: isAddress,
   json: (value: string) => {
     try {
-      const serialized = JSON.stringify(JSON.parse(value));
+      const serialized = JSON.stringify(parseJsonField(value));
       return new TextEncoder().encode(serialized).byteLength <= 100 * 1024;
     } catch {
       return false;

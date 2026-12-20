@@ -30,9 +30,9 @@ import (
 	"vogo/internal/consts"
 	_ "vogo/internal/controller/admin"
 	"vogo/internal/dao"
-	"vogo/internal/model/do"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/model/do"
 	"vogo/internal/service/gencheck"
 	"vogo/internal/service/system/exporttask"
 	"vogo/internal/service/system/session"
@@ -41,86 +41,163 @@ import (
 )
 
 func TestTreeAndExportPostgres(t *testing.T) {
-	bizfixture.With(t,func(ctx context.Context,tx gdb.TX,f bizfixture.Fixture)error{
-		service:=gencheck.AdminDept()
-		prefix:="tree"+strconv.FormatInt(f.User,10)
-		create:=func(parent int64,label string)int64{
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		service := gencheck.AdminDept()
+		prefix := "tree" + strconv.FormatInt(f.User, 10)
+		create := func(parent int64, label string) int64 {
 			t.Helper()
-			name:=prefix+label
-			if err:=service.Edit(ctx,model.AdminDeptEditInput{Name:name,Pid:parent,Remark:"export-only"+label});err!=nil{t.Fatal(err)}
-			out,err:=service.List(ctx,model.AdminDeptListInput{Page:1,PageSize:10,Name:name})
-			if err!=nil||len(out.Items)!=1||out.Items[0].Pid!=parent{t.Fatalf("saved node %s: %+v %v",name,out,err)}
+			name := prefix + label
+			if err := service.Edit(ctx, model.AdminDeptEditInput{Name: name, Pid: parent, Remark: "export-only" + label}); err != nil {
+				t.Fatal(err)
+			}
+			out, err := service.List(ctx, model.AdminDeptListInput{Page: 1, PageSize: 10, Name: name})
+			if err != nil || len(out.Items) != 1 || out.Items[0].Pid != parent {
+				t.Fatalf("saved node %s: %+v %v", name, out, err)
+			}
 			return out.Items[0].Id
 		}
-		root:=create(0,"root")
-		mid:=create(root,"mid")
-		leaf:=create(mid,"leaf")
-		sibling:=create(root,"sibling")
-		list:=func(in model.AdminDeptListInput,total int)[]model.AdminDeptItem{
+		root := create(0, "root")
+		mid := create(root, "mid")
+		leaf := create(mid, "leaf")
+		sibling := create(root, "sibling")
+		list := func(in model.AdminDeptListInput, total int) []model.AdminDeptItem {
 			t.Helper()
-			if in.Page==0{in.Page=1}
-			if in.PageSize==0{in.PageSize=10}
-			out,err:=service.List(ctx,in)
-			if err!=nil||out.Total!=total||len(out.Items)!=min(in.PageSize,total){t.Fatalf("list %+v expected %d: %+v %v",in,total,out,err)}
+			if in.Page == 0 {
+				in.Page = 1
+			}
+			if in.PageSize == 0 {
+				in.PageSize = 10
+			}
+			out, err := service.List(ctx, in)
+			if err != nil || out.Total != total || len(out.Items) != min(in.PageSize, total) {
+				t.Fatalf("list %+v expected %d: %+v %v", in, total, out, err)
+			}
 			return out.Items
 		}
-		top,err:=service.List(ctx,model.AdminDeptListInput{Page:1,PageSize:100})
-		if err!=nil||len(top.Items)==0||top.Items[0].Id!=root||!top.Items[0].HasChildren{return fmt.Errorf("root level: %+v %v",top,err)}
-		children:=list(model.AdminDeptListInput{Pid:root,PageSize:1,Page:2},2)
-		if children[0].Id!=mid||!children[0].HasChildren||children[0].TreeParentName!=prefix+"root"{return fmt.Errorf("second page: %+v",children)}
-		rows:=list(model.AdminDeptListInput{Pid:root,Name:prefix+"leaf"},1)
-		if rows[0].HasChildren||rows[0].TreePath!=prefix+"root / "+prefix+"mid / "+prefix+"leaf"{return fmt.Errorf("flat path: %+v",rows)}
-		list(model.AdminDeptListInput{TreeParentId:&root},2)
-		list(model.AdminDeptListInput{NodeId:leaf},1)
-		list(model.AdminDeptListInput{NodeId:leaf,ExcludeId:mid},0)
-		list(model.AdminDeptListInput{Pid:mid,ExcludeId:mid},0)
-		list(model.AdminDeptListInput{Name:prefix,ExcludeId:mid},2)
-		for _,pid:=range []int64{root,mid,leaf,-1,snowflake.GenID()}{
-			if err:=service.Edit(ctx,model.AdminDeptEditInput{Id:root,Pid:pid,Name:prefix+"root"});err==nil{return fmt.Errorf("invalid parent accepted: %d",pid)}
+		top, err := service.List(ctx, model.AdminDeptListInput{Page: 1, PageSize: 100})
+		if err != nil || len(top.Items) == 0 || top.Items[0].Id != root || !top.Items[0].HasChildren {
+			return fmt.Errorf("root level: %+v %v", top, err)
 		}
-		err=service.Delete(ctx,[]int64{root})
-		if msg,ok:=inputerror.Message(err);!ok||msg.Key!="relations.dependents_exist"||!strings.Contains(err.Error(),"2"){return fmt.Errorf("children not reported: %v",err)}
-		if err:=service.Delete(ctx,[]int64{sibling});err!=nil{return err}
-		if err:=service.Edit(ctx,model.AdminDeptEditInput{Id:leaf,Pid:sibling,Name:prefix+"leaf"});err==nil{return fmt.Errorf("soft-deleted parent accepted")}
-		list(model.AdminDeptListInput{Pid:root},1)
-		if row:=list(model.AdminDeptListInput{NodeId:root,ExcludeId:mid},1)[0];row.HasChildren{
+		children := list(model.AdminDeptListInput{Pid: root, PageSize: 1, Page: 2}, 2)
+		if children[0].Id != mid || !children[0].HasChildren || children[0].TreeParentName != prefix+"root" {
+			return fmt.Errorf("second page: %+v", children)
+		}
+		rows := list(model.AdminDeptListInput{Pid: root, Name: prefix + "leaf"}, 1)
+		if rows[0].HasChildren || rows[0].TreePath != prefix+"root / "+prefix+"mid / "+prefix+"leaf" {
+			return fmt.Errorf("flat path: %+v", rows)
+		}
+		list(model.AdminDeptListInput{TreeParentId: &root}, 2)
+		list(model.AdminDeptListInput{NodeId: leaf}, 1)
+		list(model.AdminDeptListInput{NodeId: leaf, ExcludeId: mid}, 0)
+		list(model.AdminDeptListInput{Pid: mid, ExcludeId: mid}, 0)
+		list(model.AdminDeptListInput{Name: prefix, ExcludeId: mid}, 2)
+		for _, pid := range []int64{root, mid, leaf, -1, snowflake.GenID()} {
+			if err := service.Edit(ctx, model.AdminDeptEditInput{Id: root, Pid: pid, Name: prefix + "root"}); err == nil {
+				return fmt.Errorf("invalid parent accepted: %d", pid)
+			}
+		}
+		err = service.Delete(ctx, []int64{root})
+		if msg, ok := inputerror.Message(err); !ok || msg.Key != "relations.dependents_exist" || !strings.Contains(err.Error(), "2") {
+			return fmt.Errorf("children not reported: %v", err)
+		}
+		if err := service.Delete(ctx, []int64{sibling}); err != nil {
+			return err
+		}
+		if err := service.Edit(ctx, model.AdminDeptEditInput{Id: leaf, Pid: sibling, Name: prefix + "leaf"}); err == nil {
+			return fmt.Errorf("soft-deleted parent accepted")
+		}
+		list(model.AdminDeptListInput{Pid: root}, 1)
+		if row := list(model.AdminDeptListInput{NodeId: root, ExcludeId: mid}, 1)[0]; row.HasChildren {
 			return fmt.Errorf("excluded branch left a false expander")
 		}
 
-		if err:=session.BumpAdminSessionVersionTx(ctx,tx,consts.DefaultTenantId,f.Actor);err!=nil{return err}
-		version,err:=session.CurrentSessionVersionTx(ctx,tx,consts.DefaultTenantId,"admin",f.Actor)
-		if err!=nil{return err}
-		req:=&model.ExportTaskCreateInput{ExportType:"gen_admin_dept",ActorUserId:f.Actor,ActorSessionVersion:version,Query:map[string]any{"name":prefix}}
-		codes:=[]string{"system:export:create","gencheck:admin-dept:list","gencheck:admin-dept:export"}
-		for _,missing:=range codes{
+		// 层数包含根和叶。深度 62 加两层刚好可用，加三层必须整棵拒绝。
+		var deep int64
+		for n := 1; n <= 62; n++ {
+			id := snowflake.GenID()
+			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Pid: deep, Name: fmt.Sprintf("depth%03d-%d", n, id), Status: 1}).Insert(); err != nil {
+				return err
+			}
+			deep = id
+		}
+		if err := service.Edit(ctx, model.AdminDeptEditInput{Id: root, Pid: deep, Name: prefix + "root"}); err == nil {
+			return fmt.Errorf("oversized subtree accepted")
+		}
+		if err := service.Edit(ctx, model.AdminDeptEditInput{Id: mid, Pid: deep, Name: prefix + "mid"}); err != nil {
+			return err
+		}
+		if err := service.Edit(ctx, model.AdminDeptEditInput{Pid: leaf, Name: prefix + "beyond"}); err == nil {
+			return fmt.Errorf("accepted 65th level")
+		}
+		if err := service.Edit(ctx, model.AdminDeptEditInput{Id: mid, Pid: root, Name: prefix + "mid"}); err != nil {
+			return err
+		}
+		if err := session.BumpAdminSessionVersionTx(ctx, tx, consts.DefaultTenantId, f.Actor); err != nil {
+			return err
+		}
+		version, err := session.CurrentSessionVersionTx(ctx, tx, consts.DefaultTenantId, "admin", f.Actor)
+		if err != nil {
+			return err
+		}
+		req := &model.ExportTaskCreateInput{ExportType: "gen_admin_dept", ActorUserId: f.Actor, ActorSessionVersion: version, Query: map[string]any{"name": prefix}}
+		codes := []string{"system:export:create", "gencheck:admin-dept:list", "gencheck:admin-dept:export"}
+		for _, missing := range codes {
 			var permissions []string
-			for _,code:=range codes{if code!=missing{permissions=append(permissions,code)}}
-			if err:=bizfixture.SetActorPermissions(ctx,tx,f,1,permissions);err!=nil{return err}
-			if _,_,err:=exporttask.ExportTask().Preview(ctx,req);err==nil{return fmt.Errorf("preview allowed without %s",missing)}
+			for _, code := range codes {
+				if code != missing {
+					permissions = append(permissions, code)
+				}
+			}
+			if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, permissions); err != nil {
+				return err
+			}
+			if _, _, err := exporttask.ExportTask().Preview(ctx, req); err == nil {
+				return fmt.Errorf("preview allowed without %s", missing)
+			}
 		}
-		if err:=bizfixture.SetActorPermissions(ctx,tx,f,1,codes);err!=nil{return err}
-		if n,_,err:=exporttask.ExportTask().Preview(ctx,req);err!=nil||n!=3{return fmt.Errorf("flat export count: %d %v",n,err)}
-		req.Query["selectedIds"]=[]any{strconv.FormatInt(leaf,10),strconv.FormatInt(mid,10),strconv.FormatInt(sibling,10)}
-		req.Query["sortBy"],req.Query["sortDirection"]="id","asc"
-		if n,_,err:=exporttask.ExportTask().Preview(ctx,req);err!=nil||n!=2{return fmt.Errorf("selected count: %d %v",n,err)}
-		req.Query["treeParentId"]=strconv.FormatInt(mid,10)
-		if n,_,err:=exporttask.ExportTask().Preview(ctx,req);err!=nil||n!=1{return fmt.Errorf("parent-filtered selection: %d %v",n,err)}
-		if id,err:=exporttask.ExportTask().Create(ctx,req);err!=nil||id<=0{return fmt.Errorf("create task: %d %v",id,err)}
-		for _,param:=range []map[string]any{{"selectedIds":[]any{}},{"selectedIds":[]any{"-1"}},{"selectedIds":[]any{"bad"}},{"tenantId":"x"},{"pid":"0"}}{
-			req.Query=param
-			if _,_,err:=exporttask.ExportTask().Preview(ctx,req);err==nil{return fmt.Errorf("invalid export criteria accepted: %v",param)}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, codes); err != nil {
+			return err
 		}
-		// 刚好能走到第 64 个上级时允许保存。再往下一层、或上级分支自身成环都拒绝。
-		ancestor:=int64(0)
-		for i:=0;i<64;i++{
-			id:=snowflake.GenID()
-			if _,err:=dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{TenantId:consts.DefaultTenantId,Id:id,Pid:ancestor,Name:fmt.Sprintf("chain%d_%d",i,f.User)}).Insert();err!=nil{return err}
-			ancestor=id
+		if n, _, err := exporttask.ExportTask().Preview(ctx, req); err != nil || n != 3 {
+			return fmt.Errorf("flat export count: %d %v", n, err)
 		}
-		boundary:=create(ancestor,"boundary")
-		if err:=service.Edit(ctx,model.AdminDeptEditInput{Pid:boundary,Name:prefix+"tooDeep"});err==nil{return fmt.Errorf("accepted 65 ancestors")}
-		if _,err:=dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId:consts.DefaultTenantId,Id:ancestor}).Data(do.AdminDept{Pid:boundary}).Update();err!=nil{return err}
-		if err:=service.Edit(ctx,model.AdminDeptEditInput{Pid:ancestor,Name:prefix+"badChain"});err==nil{return fmt.Errorf("accepted a cycle above the parent")}
+		req.Query["selectedIds"] = []any{strconv.FormatInt(leaf, 10), strconv.FormatInt(mid, 10), strconv.FormatInt(sibling, 10)}
+		req.Query["sortBy"], req.Query["sortDirection"] = "id", "asc"
+		if n, _, err := exporttask.ExportTask().Preview(ctx, req); err != nil || n != 2 {
+			return fmt.Errorf("selected count: %d %v", n, err)
+		}
+		req.Query["treeParentId"] = strconv.FormatInt(mid, 10)
+		if n, _, err := exporttask.ExportTask().Preview(ctx, req); err != nil || n != 1 {
+			return fmt.Errorf("parent-filtered selection: %d %v", n, err)
+		}
+		if id, err := exporttask.ExportTask().Create(ctx, req); err != nil || id <= 0 {
+			return fmt.Errorf("create task: %d %v", id, err)
+		}
+		for _, param := range []map[string]any{{"selectedIds": []any{}}, {"selectedIds": []any{"-1"}}, {"selectedIds": []any{"bad"}}, {"tenantId": "x"}, {"pid": "0"}} {
+			req.Query = param
+			if _, _, err := exporttask.ExportTask().Preview(ctx, req); err == nil {
+				return fmt.Errorf("invalid export criteria accepted: %v", param)
+			}
+		}
+		// 根到当前节点刚好 64 层时允许保存。再往下一层、或上级分支自身成环都拒绝。
+		ancestor := int64(0)
+		for i := 0; i < 63; i++ {
+			id := snowflake.GenID()
+			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{TenantId: consts.DefaultTenantId, Id: id, Pid: ancestor, Name: fmt.Sprintf("chain%d_%d", i, f.User)}).Insert(); err != nil {
+				return err
+			}
+			ancestor = id
+		}
+		boundary := create(ancestor, "boundary")
+		if err := service.Edit(ctx, model.AdminDeptEditInput{Pid: boundary, Name: prefix + "tooDeep"}); err == nil {
+			return fmt.Errorf("accepted 65 levels")
+		}
+		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: consts.DefaultTenantId, Id: ancestor}).Data(do.AdminDept{Pid: boundary}).Update(); err != nil {
+			return err
+		}
+		if err := service.Edit(ctx, model.AdminDeptEditInput{Pid: ancestor, Name: prefix + "badChain"}); err == nil {
+			return fmt.Errorf("accepted a cycle above the parent")
+		}
 		return nil
 	})
 }

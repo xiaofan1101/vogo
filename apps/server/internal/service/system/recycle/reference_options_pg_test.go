@@ -86,6 +86,36 @@ func TestReferenceOptionsPermissionsAndScopePostgres(t *testing.T) {
 	})
 }
 
+func TestReferenceOptionsSiblingCursorPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		parent, _, err := bizfixture.InsertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		for i := 0; i < 50; i++ {
+			id := snowflake.GenID()
+			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Pid: parent, Name: fmt.Sprint(id), Status: 1}).Insert(); err != nil {
+				return err
+			}
+		}
+		input := &model.ReferenceOptionsInput{Table: "admin_dept", Pid: strconv.FormatInt(parent, 10)}
+		first, err := ReferenceOptions(ctx, input)
+		if err != nil || len(first) != 50 {
+			return fmt.Errorf("page 1 size %d: %v", len(first), err)
+		}
+		input.AfterId = first[49].Id
+		last, err := ReferenceOptions(ctx, input)
+		if err != nil || len(last) != 1 || last[0].Id == input.AfterId {
+			return fmt.Errorf("page 2 %+v: %v", last, err)
+		}
+		input.AfterId = "-1"
+		if _, err := ReferenceOptions(ctx, input); err == nil {
+			return fmt.Errorf("accepted negative cursor")
+		}
+		return nil
+	})
+}
+
 func TestReferenceOptionsTreeAndKeywordPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		parent, child, err := bizfixture.InsertDeptTree(ctx, tx)

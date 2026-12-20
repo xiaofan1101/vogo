@@ -14,6 +14,7 @@ import { message, Modal } from 'ant-design-vue';
 import {
   editGenCodesApi,
   executeGenCodeApi,
+  getGenColumnListApi,
   getGenDetailApi,
   getGenSelectsApi,
   previewGenCodeApi,
@@ -36,6 +37,7 @@ import {
   showReference,
   treeFields,
   updateTree,
+  validModuleName,
 } from './modules/column-rules';
 import ControlProperties from './modules/control-properties.vue';
 import {
@@ -46,6 +48,8 @@ import {
   queryModes,
   queryOptions,
 } from './modules/controls';
+import { snakeToPascal } from './modules/field-library';
+import { fieldsToMasterColumns, tableColumnToField } from './modules/field-mapping';
 
 defineOptions({ name: 'GenConfig' });
 
@@ -53,7 +57,7 @@ const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
 const loadFailed = ref(false);
-const locked = computed(() => loading.value || loadFailed.value || !formData.value.id);
+const locked = computed(() => loading.value || loadFailed.value || !formData.value.tableName);
 const activeTab = ref('basic');
 const menuTree = ref<TreeSelectProps['treeData']>([]);
 
@@ -181,13 +185,33 @@ function snapshot(detail: GenApi.CodesDetail) {
   return JSON.parse(JSON.stringify(detail)) as GenApi.CodesDetail;
 }
 
+async function newDraft() {
+  const tableName = String(route.query.tableName ?? '');
+  const genType = Number(route.query.genType);
+  const columns = await getGenColumnListApi(tableName, 'shared');
+  const detail = snapshot(formData.value);
+  detail.tableName = tableName;
+  detail.schemaName = 'shared';
+  detail.varName = snakeToPascal(tableName);
+  detail.moduleName = String(route.query.moduleName ?? '');
+  detail.businessName = String(route.query.businessName ?? '');
+  detail.tableComment = String(route.query.tableComment ?? '');
+  detail.options.menu.name = detail.businessName;
+  detail.genType = genType;
+  detail.masterColumns = fieldsToMasterColumns(
+    columns.map((column) => tableColumnToField(column, genType)),
+  );
+  updateTree(detail.masterColumns, detail.options.tree, genType, tableName);
+  return detail;
+}
+
 async function loadData() {
   const id = String(route.params.id);
   if (!id || id === 'undefined') return;
   loading.value = true;
   try {
     const [detail, selectsData, menus] = await Promise.all([
-      getGenDetailApi(id),
+      id === 'new' ? newDraft() : getGenDetailApi(id),
       getGenSelectsApi(),
       getMenuListApi(),
     ]);
@@ -218,6 +242,11 @@ async function loadData() {
 async function handleSave(action: 'generate' | 'preview' | 'save') {
   if (locked.value) return;
   const detail = formData.value;
+  if (!validModuleName(detail.moduleName)) {
+    activeTab.value = 'basic';
+    message.warning($t('dev.texts.enterAModuleNameSuchAsSystem'));
+    return;
+  }
   const error = configurationError(
     detail.masterColumns,
     detail.genType,
@@ -232,11 +261,10 @@ async function handleSave(action: 'generate' | 'preview' | 'save') {
   }
   loading.value = true;
   try {
-    await editGenCodesApi({
-      id: formData.value.id,
+    const result = await editGenCodesApi({
+      id: detail.id || undefined,
       genType: formData.value.genType,
       genTemplate: formData.value.genTemplate,
-      varName: formData.value.varName,
       dbName: formData.value.dbName,
       tableName: formData.value.tableName,
       tableComment: formData.value.tableComment,
@@ -246,6 +274,10 @@ async function handleSave(action: 'generate' | 'preview' | 'save') {
       options: JSON.stringify(formData.value.options),
       masterColumns: JSON.stringify(formData.value.masterColumns),
     });
+    if (!detail.id) {
+      detail.id = result.id;
+      await router.replace(`/dev/gen/config/${result.id}`);
+    }
     saved = snapshot(formData.value);
     message.success($t('dev.texts.savedSuccessfully'));
     if (action === 'preview') {
@@ -339,7 +371,10 @@ useFieldAccess('dev:gen');
                 </a-col>
                 <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.entityName')" data-field="varName">
-                    <a-input v-model:value="formData.varName" />
+                    <a-input :value="formData.varName" readonly />
+                  </a-form-item>
+                  <a-form-item :label="$t('dev.texts.moduleName')" data-field="moduleName">
+                    <a-input v-model:value="formData.moduleName" :disabled="!!formData.id" />
                   </a-form-item>
                 </a-col>
                 <a-col :sm="6" :xs="12">
@@ -432,10 +467,10 @@ useFieldAccess('dev:gen');
         <a-tab-pane key="columns" :tab="$t('dev.texts.mainTableFields')">
           <div class="mb-4">
             <a-space>
-              <a-button danger :disabled="locked" @click="handleSync(true)">
+              <a-button danger :disabled="locked || !formData.id" @click="handleSync(true)">
                 {{ $t('dev.texts.resetFields') }}
               </a-button>
-              <a-button :disabled="locked" @click="handleSync(false)">
+              <a-button :disabled="locked || !formData.id" @click="handleSync(false)">
                 {{ $t('dev.texts.synchronizeFields') }}
               </a-button>
             </a-space>

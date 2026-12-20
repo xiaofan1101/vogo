@@ -42,6 +42,17 @@ func TestSampleDataIsScopedToFixtureTenantsPostgres(t *testing.T) {
 		if _, err := tx.Exec(string(raw)); err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
+		// 仅验证同号数据未被删除还不够。装载时的统计也不能遍历其他租户的分区，
+		// 否则这些读锁会一直保留到清理完成，分区多时耗尽默认的共享锁内存。
+		var locked string
+		err = tx.QueryRow(`SELECT COALESCE(min(c.relname::text), '')
+            FROM pg_catalog.pg_locks l JOIN pg_catalog.pg_class c ON c.oid=l.relation
+            JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+            WHERE l.pid=pg_backend_pid() AND n.nspname=$1 AND c.relkind='r'
+              AND l.mode='AccessShareLock' AND l.granted`, "tenant_"+tenant).Scan(&locked)
+		if err != nil || locked != "" {
+			t.Fatalf("%s scanned unrelated tenant partition %q: %v", file, locked, err)
+		}
 	}
 	var dept, session, numeric, fixture bool
 	err = tx.QueryRow(`SELECT

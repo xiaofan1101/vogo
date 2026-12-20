@@ -33,15 +33,13 @@ var genInitSQLDisplayPath = filepath.Join("apps", "server", "manifest", "sql", "
 
 // tableInInitSQL 报告初始化 SQL 里是否已有这张表的建表语句。
 func tableInInitSQL(sql []byte, table string) bool {
-	return regexp.MustCompile(`(?m)^CREATE TABLE shared\.` + regexp.QuoteMeta(quoteGenIdentifier(table)) + ` \(`).Match(sql)
+	return regexp.MustCompile(`(?m)^CREATE TABLE ` + genInitTablePattern(table) + ` \(`).Match(sql)
 }
 
-// quoteGenIdentifier 按 PostgreSQL 的规则写出标识符：全是小写字母、数字、下划线时原样，否则加双引号。
-func quoteGenIdentifier(name string) string {
-	if regexp.MustCompile(`^[a-z_][a-z0-9_]*$`).MatchString(name) {
-		return name
-	}
-	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
+// 用 pg_catalog.quote_ident 写入的关键字表名会带双引号。
+func genInitTablePattern(table string) string {
+	name := regexp.QuoteMeta(table)
+	return `shared\.(?:` + name + `|"` + name + `")`
 }
 
 // createVisualTableWithInitSQL 在 DDL 事务里执行受控建表函数，读出新表的建表语句追加进初始化 SQL，写不进就回滚建表。

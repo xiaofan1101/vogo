@@ -48,7 +48,7 @@ type {{.EntityName}}Item struct {
 type {{.EntityName}}EditReq struct {
 	g.Meta `path:"/edit" method:"post" tags:"{{.Comment}}" summary:"创建或更新{{.Comment}}"`
 	Id int64 `json:"id"`{{range .EditColumns}}
-	{{.GoName}} {{if eq .Name "sort"}}*int{{else}}{{.GoType}}{{end}} `json:"{{.TsName}}"{{editBoundTag $ .}}`{{end}}
+	{{.GoName}} {{if eq .Name "sort"}}*int{{else}}{{.ValueType}}{{end}} `json:"{{.TsName}}"{{editBoundTag $ .}}`{{end}}
 }
 
 type {{.EntityName}}EditRes struct{}

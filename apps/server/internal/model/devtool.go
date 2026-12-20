@@ -20,6 +20,7 @@ type GenColumnListInput struct {
 }
 
 type GenColumnItem struct {
+	HasDefault bool
 	RefTable   string
 	Name       string
 	Type       string
@@ -101,7 +102,6 @@ type GenCodesEditInput struct {
 	Id            int64
 	GenType       int
 	GenTemplate   int
-	VarName       string
 	DbName        string
 	TableName     string
 	TableComment  string

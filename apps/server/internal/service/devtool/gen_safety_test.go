@@ -12,7 +12,7 @@ import (
 
 // 模块名和表名会拼进输出路径和生成的代码：只允许小写字母、数字（表名另允许下划线），借 // 注释和 .. 跳出生成目录的写法一律拒绝。
 func TestGenerationNamesRejectPathTraversal(t *testing.T) {
-	for _, module := range []string{"dao //../../../internal/dao", "../x", "a/b", "Tenant", "1abc", "", strings.Repeat("a", 33)} {
+	for _, module := range []string{"func", "type", "go", "main", "dao //../../../internal/dao", "../x", "a/b", "Tenant", "1abc", "", strings.Repeat("a", 33)} {
 		if err := validateGenNames(module, "admin_user"); err == nil {
 			t.Errorf("module name %q was accepted", module)
 		}

@@ -41,13 +41,49 @@ function newRequestId() {
   return globalThis.crypto.randomUUID().replaceAll('-', '');
 }
 
-// 渠道超时前可能已经受理。只在此页面内存中保存原始请求，关窗或收起都不代表放弃。
-const unresolved = shallowReactive(
-  new Set<{
-    data: CommerceApi.RefundCreateParams;
-    order: string;
-  }>(),
-);
+// 支付渠道可能已受理。按租户、操作人和订单保存本标签页内尚未得到明确结果的请求。
+type RefundAttempt = { data: CommerceApi.RefundCreateParams; order: string };
+const unresolved = shallowReactive(new Set<RefundAttempt>());
+function storageKey(order: string) {
+  return `vogo:refund:${order}`;
+}
+
+function readAttempts(order: string): CommerceApi.RefundCreateParams[] {
+  const rows: unknown = JSON.parse(sessionStorage.getItem(storageKey(order)) ?? '[]');
+  if (
+    !Array.isArray(rows) ||
+    rows.some(
+      (row) =>
+        !row ||
+        typeof row.requestId !== 'string' ||
+        !row.requestId ||
+        typeof row.orderId !== 'string' ||
+        !Number.isSafeInteger(row.amountCents) ||
+        row.amountCents <= 0 ||
+        typeof row.reason !== 'string',
+    )
+  )
+    throw new Error('Invalid refund state');
+  return rows;
+}
+
+function remember(request: RefundAttempt, pending: boolean) {
+  const { order, data } = request;
+  try {
+    const rows = readAttempts(order).filter((row) => row.requestId !== data.requestId);
+    if (pending) rows.push(data);
+    if (rows.length > 0) sessionStorage.setItem(storageKey(order), JSON.stringify(rows));
+    else sessionStorage.removeItem(storageKey(order));
+    if (pending) unresolved.add(request);
+    else unresolved.delete(request);
+    return true;
+  } catch {
+    // 无法记录请求时不要以新的请求号发起退款。
+    message.error($t('core.errors.requestFailed'));
+    return false;
+  }
+}
+
 const retry = computed(() => {
   const id = props.target?.requestId;
   return [...unresolved].find(
@@ -76,12 +112,23 @@ watch([open, orderKey], ([visible, key], [wasOpen, previousKey]) => {
     open.value = false;
     return;
   }
+  try {
+    unresolved.clear();
+    for (const data of readAttempts(key)) {
+      if (data.orderId !== props.target?.orderId) throw new Error('Invalid refund order');
+      unresolved.add({ order: key, data });
+    }
+  } catch {
+    open.value = false;
+    message.error($t('core.errors.requestFailed'));
+    return;
+  }
   initializeForm();
 });
 
 function discardRetry() {
   if (!open.value || submitting.value || props.target?.requestId || !retry.value) return;
-  unresolved.delete(retry.value);
+  if (!remember(retry.value, false)) return;
   initializeForm(true);
 }
 
@@ -96,9 +143,13 @@ async function handleRefund(close: () => void) {
   const offline = refundOffline.value;
   // 订单和退款记录入口可以重试同一笔退款，始终按提交时的快照发送。
   const request = retry.value ?? { data: { ...submitted, amountCents }, order: orderKey.value };
-  unresolved.add(request);
+  if (!remember(request, true)) return;
   const result = await createCommerceRefundApi(request.data);
-  unresolved.delete(request);
+  const resolved =
+    [...unresolved].find(
+      (row) => row.order === request.order && row.data.requestId === request.data.requestId,
+    ) ?? request;
+  remember(resolved, false);
   const current = refundForm.value;
   if (
     open.value &&

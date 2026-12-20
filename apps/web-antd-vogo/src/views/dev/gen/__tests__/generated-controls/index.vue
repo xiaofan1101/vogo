@@ -282,6 +282,46 @@ const columns = computed(() => [
     title: $t('gencheck.generated.gen_control_matrix.fields.amount'),
     width: 150,
   },
+  {
+    dataIndex: 'order',
+    title: $t('gencheck.generated.gen_control_matrix.fields.order'),
+    width: 150,
+  },
+  {
+    dataIndex: 'keyword',
+    title: $t('gencheck.generated.gen_control_matrix.fields.keyword'),
+    width: 300,
+  },
+  {
+    dataIndex: 'smallSwitch',
+    title: $t('gencheck.generated.gen_control_matrix.fields.smallSwitch'),
+    width: 100,
+  },
+  {
+    dataIndex: 'version',
+    title: $t('gencheck.generated.gen_control_matrix.fields.version'),
+    width: 100,
+  },
+  {
+    dataIndex: 'smallState',
+    title: $t('gencheck.generated.gen_control_matrix.fields.smallState'),
+    width: 100,
+  },
+  {
+    dataIndex: 'intState',
+    title: $t('gencheck.generated.gen_control_matrix.fields.intState'),
+    width: 100,
+  },
+  {
+    dataIndex: 'textChoice',
+    title: $t('gencheck.generated.gen_control_matrix.fields.textChoice'),
+    width: 150,
+  },
+  {
+    dataIndex: 'smallChoice',
+    title: $t('gencheck.generated.gen_control_matrix.fields.smallChoice'),
+    width: 100,
+  },
   ...createAuditColumns(),
   createActionColumn(2),
 ]);
@@ -769,6 +809,121 @@ useFieldAccess('gencheck:gen-control-matrix');
             "
           />
         </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.order')"
+          data-field="order"
+          data-field-query
+        >
+          <a-input
+            v-model:value="searchForm.order"
+            allow-clear
+            :placeholder="
+              $t('ui.formRules.required', [
+                $t('gencheck.generated.gen_control_matrix.fields.order'),
+              ])
+            "
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.keyword')"
+          data-field="keyword"
+          data-field-query
+        >
+          <a-input
+            v-model:value="searchForm.keyword"
+            allow-clear
+            :placeholder="
+              $t('ui.formRules.required', [
+                $t('gencheck.generated.gen_control_matrix.fields.keyword'),
+              ])
+            "
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.smallSwitch')"
+          data-field="smallSwitch"
+          data-field-query
+        >
+          <a-select
+            v-model:value="searchForm.smallSwitch"
+            allow-clear
+            :options="[
+              { label: $t('common.enabled'), value: 1 },
+              { label: $t('common.disabled'), value: 0 },
+            ]"
+            :placeholder="$t('listFilter.all')"
+            style="width: 120px"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.version')"
+          data-field="version"
+          data-field-query
+        >
+          <a-input-number
+            v-model:value="searchForm.version"
+            :placeholder="
+              $t('ui.formRules.required', [
+                $t('gencheck.generated.gen_control_matrix.fields.version'),
+              ])
+            "
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.smallState')"
+          data-field="smallState"
+          data-field-query
+        >
+          <DictSelect
+            v-model:value="searchForm.smallState"
+            allow-clear
+            type="sys_common_status"
+            value-type="number"
+            :placeholder="$t('listFilter.all')"
+            style="width: 150px"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.intState')"
+          data-field="intState"
+          data-field-query
+        >
+          <DictSelect
+            v-model:value="searchForm.intState"
+            allow-clear
+            type="sys_common_status"
+            value-type="number"
+            :placeholder="$t('listFilter.all')"
+            style="width: 150px"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.textChoice')"
+          data-field="textChoice"
+          data-field-query
+        >
+          <DictSelect
+            v-model:value="searchForm.textChoice"
+            allow-clear
+            type="sys_common_status"
+            :placeholder="$t('listFilter.all')"
+            style="width: 150px"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('gencheck.generated.gen_control_matrix.fields.smallChoice')"
+          data-field="smallChoice"
+          data-field-query
+        >
+          <DictSelect
+            v-model:value="searchForm.smallChoice"
+            allow-clear
+            type="sys_common_status"
+            value-type="number"
+            :placeholder="$t('listFilter.all')"
+            style="width: 150px"
+          />
+        </a-form-item>
         <a-form-item>
           <ListMoreFilters
             :model-value="extraFilters"
@@ -885,6 +1040,26 @@ useFieldAccess('gencheck:gen-control-matrix');
           :url="record.filesUrl"
           :count="record.files?.length"
         />
+        <a-switch
+          v-if="column.dataIndex === 'smallSwitch'"
+          :checked="record.smallSwitch"
+          :checked-value="1"
+          :un-checked-value="0"
+          disabled
+        />
+        <a-rate v-if="column.dataIndex === 'version'" :value="record.version" :count="5" disabled />
+        <template v-if="column.dataIndex === 'smallState'">
+          <DictTag type="sys_common_status" :value="record.smallState" />
+        </template>
+        <template v-if="column.dataIndex === 'intState'">
+          <DictTag type="sys_common_status" :value="record.intState" />
+        </template>
+        <template v-if="column.dataIndex === 'textChoice'">
+          <DictTag type="sys_common_status" :value="record.textChoice" />
+        </template>
+        <template v-if="column.dataIndex === 'smallChoice'">
+          <DictTag type="sys_common_status" :value="record.smallChoice" />
+        </template>
         <TableRowActions
           v-if="column.key === 'action'"
           :items="[

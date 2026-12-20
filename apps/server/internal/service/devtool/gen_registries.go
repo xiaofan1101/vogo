@@ -127,8 +127,21 @@ func mergeGeneratedRegistry(spec generationArtifact, data generator.TplData) ([]
 		for _, col := range data.ExportColumns() {
 			exportFields = append(exportFields, col.TsName)
 		}
-		keys := []string{"name", "nameEn", "table", "attachmentUrls"}
-		values := map[string]any{"name": name, "nameEn": nameEn, "table": data.Table, "attachmentUrls": urls}
+		// 物理列名不能由驼峰反推，例如 line_2 和 line2 对应同一个字段名。
+		columns := make(map[string]string, len(data.AllColumns))
+		for _, col := range data.AllColumns {
+			columns[col.TsName] = col.Name
+		}
+		queries := map[string]string{"createdFrom": "createdAt", "createdTo": "createdAt"}
+		for _, q := range data.QueryFields {
+			if q.Range {
+				queries[q.FromParam], queries[q.ToParam] = q.Col.TsName, q.Col.TsName
+			} else {
+				queries[q.Param] = q.Col.TsName
+			}
+		}
+		keys := []string{"name", "nameEn", "table", "attachmentUrls", "queryFields", "columns"}
+		values := map[string]any{"name": name, "nameEn": nameEn, "table": data.Table, "attachmentUrls": urls, "queryFields": queries, "columns": columns}
 		if data.HasExport() {
 			keys = append(keys, "exportFields")
 			values["exportFields"] = exportFields

@@ -52,7 +52,8 @@ func init() {
 		},
 	}){{range .References}}
 	relations.RegisterGenerated{{if .Col.IsArray}}Array{{end}}Reference("{{$.Table}}", "{{.Col.Name}}", "{{.Parent}}"){{end}}{{if .References}}
-	relations.RegisterGeneratedTableName("{{.Table}}", "{{.ReferenceTableNameKey}}"){{end}}
+	relations.RegisterGeneratedTableName("{{.Table}}", "{{.ReferenceTableNameKey}}"){{end}}{{if .IsTree}}
+    relations.RegisterGeneratedTreeParent("{{.Table}}","{{.TreePID.Name}}"){{end}}
 }
 
 // ListQuery 为页面和后台导出使用同一租户条件、业务筛选和创建时间区间。
@@ -90,7 +91,7 @@ func (s *s{{.EntityName}}) ListQuery(ctx context.Context, input model.{{.EntityN
 	}{{end}}{{end}}
 		query := dao.{{.EntityName}}.Ctx(ctx).Where(do.{{.EntityName}}{TenantId: tenantID})
 {{range .QueryFields}}{{if .List}}		if len(input.{{.GoName}}) > 0 {
-			{{if eq .Mode "?|"}}query = query.Where("jsonb_exists_any({{.Col.Name}}, ARRAY[?]::text[])", input.{{.GoName}}){{else}}query = query.Where{{if eq .Mode "IN"}}In{{else}}NotIn{{end}}("{{.Col.Name}}", input.{{.GoName}}){{end}}
+			{{if eq .Mode "?|"}}query = query.Where("jsonb_exists_any(\"{{.Col.Name}}\", ARRAY[?]::text[])", input.{{.GoName}}){{else}}query = query.Where{{if eq .Mode "IN"}}In{{else}}NotIn{{end}}("{{.Col.Name}}", input.{{.GoName}}){{end}}
 		}
 {{else if and .Range (eq .Kind "time")}}		query = {{.Col.TsName}}Range.{{if .Col.TimestampWithoutZone}}UTC().{{end}}Apply(query, "{{.Col.Name}}")
 {{else if .Range}}		if input.{{.FromGoName}} != {{if eq .Kind "date"}}""{{else}}nil{{end}} {
@@ -100,7 +101,7 @@ func (s *s{{.EntityName}}) ListQuery(ctx context.Context, input model.{{.EntityN
 			query = query.{{if eq .Kind "date"}}WhereLT{{else}}WhereLTE{{end}}("{{.Col.Name}}", {{if ne .Kind "date"}}*{{end}}input.{{.ToGoName}})
 		}
 {{else}}		if input.{{.GoName}} != {{if eq .Kind "text"}}""{{else}}nil{{end}} {
-			query = query.Where("{{.Col.Name}} {{.Operator}} ?", {{.Value}})
+			query = query.Where("\"{{.Col.Name}}\" {{.Operator}} ?", {{.Value}})
 		}
 {{end}}{{end}}		return filters.Apply(createdRange.Apply(query, "created_at")),nil
 }
@@ -151,11 +152,11 @@ func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}
 			UNION ALL
 			SELECT p."{{.TreePID.Name}}", p."{{.TreeTitle.Name}}", a.depth+1
 			FROM "{{.Table}}" p JOIN ancestors a ON p.id = a.pid
-			WHERE p.tenant_id = "{{.Table}}".tenant_id AND p.deleted_at IS NULL AND a.depth < 64
+			WHERE p.tenant_id = "{{.Table}}".tenant_id AND p.deleted_at IS NULL AND a.depth < 63
 		) SELECT string_agg(title, ' / ' ORDER BY depth DESC) FROM ancestors) AS tree_path`
 	}
 	{{- end}}
-	query = query.Fields(fields).Order(listfilter.Order(ctx,"{{.Resource}}","","{{.DefaultOrder}}"))
+	query = query.Fields(fields).Order(listfilter.Order(ctx,"{{.Resource}}","",{{printf "%q" .DefaultOrder}}))
 	if err := query.Page(input.Page, input.PageSize).Scan(&items); err != nil {
 		return nil, err
 	}
@@ -212,6 +213,11 @@ func (s *s{{.EntityName}}) Detail(ctx context.Context, id int64) (*model.{{.Enti
 	if detail == nil {
 		return nil, inputerror.Invalid("relations.record_missing")
 	}
+    {{- range .EditColumns}}{{if eq .FormMode "Json"}}
+    if !genfield.EditableJSON(ctx, "{{$.Resource}}", "{{.TsName}}", detail.{{.GoName}}) {
+        return nil, inputerror.Invalid("{{$.InvalidKey .}}")
+    }
+    {{- end}}{{end}}
     {{- if .HasEditAttachment}}
     urls := make(systemattachment.ReferenceURLs)
     {{- range .EditColumns}}{{if .IsAttachment}}{{if .IsArray}}
@@ -251,7 +257,7 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
     if !genfield.ValidJSONSize(input.{{.GoName}}) { return inputerror.Invalid("{{$.InvalidKey .}}") }
     {{- end}}
     {{- if .Role}}
-    if !genfield.Matches("{{.Role}}", input.{{.GoName}}) { return inputerror.Invalid("{{$.InvalidKey .}}") }
+    if {{if .OptionalInteger}}input.{{.GoName}}!=nil && {{end}}!genfield.Matches("{{.Role}}", {{if .OptionalInteger}}*{{end}}input.{{.GoName}}) { return inputerror.Invalid("{{$.InvalidKey .}}") }
     {{- end}}
     {{- if .Decimal}}
     if {{if not .Required}}input.{{.GoName}} != "" && {{end}}!genfield.Decimal(input.{{.GoName}}, {{.Precision}}, {{.Scale}}) {
@@ -263,7 +269,7 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
     if input.{{.GoName}} != {{.SwitchValue true}} && input.{{.GoName}} != {{.SwitchValue false}} { return inputerror.Invalid("{{$.InvalidKey .}}") }
     {{- end}}
     {{- if .HasBounds}}
-    if {{if and .Decimal (not .Required)}}input.{{.GoName}} != "" && {{end}}!genfield.Within(input.{{.GoName}}, {{printf "%q" (.Bound "min")}}, {{printf "%q" (.Bound "max")}}) { return inputerror.Invalid("{{$.InvalidKey .}}") }
+    if {{if and .Decimal (not .Required)}}input.{{.GoName}} != "" && {{end}}{{if .OptionalInteger}}input.{{.GoName}}!=nil && {{end}}!genfield.Within({{if .OptionalInteger}}*{{end}}input.{{.GoName}}, {{printf "%q" (.Bound "min")}}, {{printf "%q" (.Bound "max")}}) { return inputerror.Invalid("{{$.InvalidKey .}}") }
     {{- end}}
     {{- if .IsArray}}
     input.{{.GoName}} = pgmodel.NormalizeStringArray(input.{{.GoName}})
@@ -296,13 +302,19 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
         {{- end}}
 		{{- end}}
 {{if and .IsTree .TreePID.IsEdit}}
-		// 引用校验已经锁住直接上级。持树变更锁检查其祖先，断链、形成环或 64 层内找不到根都拒绝。
+		// 引用校验已经锁住直接上级。持树变更锁检查祖先与整棵子树，根和叶都计入 64 层。
 		if input.{{.TreePID.GoName}} != 0 {
 			ok,err := tx.Ctx(ctx).GetValue(`WITH RECURSIVE parents(id,pid,depth) AS (
 				SELECT id, "{{.TreePID.Name}}", 1 FROM "{{.Table}}" WHERE tenant_id = ? AND id = ? AND deleted_at IS NULL
 				UNION ALL SELECT p.id, p."{{.TreePID.Name}}", a.depth+1 FROM "{{.Table}}" p JOIN parents a ON p.id = a.pid
 				WHERE p.tenant_id = ? AND p.deleted_at IS NULL AND a.depth < 64
-			) SELECT bool_or(COALESCE(pid,0) = 0) AND NOT bool_or(id = ?) FROM parents`, tenantID, input.{{.TreePID.GoName}}, tenantID, input.Id)
+			),
+            branch(id,height) AS (
+                SELECT ?::bigint,1
+                UNION ALL SELECT n.id,b.height+1 FROM "{{.Table}}" n JOIN branch b ON n."{{.TreePID.Name}}"=b.id
+                WHERE b.id>0 AND n.tenant_id=? AND n.deleted_at IS NULL AND b.height<64
+            ) SELECT bool_or(COALESCE(pid,0) = 0) AND NOT bool_or(id = ?)
+                AND max(depth)+(SELECT max(height) FROM branch)<=64 FROM parents`, tenantID, input.{{.TreePID.GoName}}, tenantID, input.Id,tenantID,input.Id)
 			if err!=nil {return err}
 			if !ok.Bool() {return inputerror.Invalid("{{.TreeCycleKey}}")}
 		}
@@ -316,12 +328,15 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
  {{if eq .ManualOrderLimit 0}}if n,ok:=position.(int);ok && n>0 {return inputerror.Invalid("list_filter.order_full")}{{end}}
  {{end}}
  if input.Id > 0 {
-			result, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).
+            {{if .HasNullableEdit}}
+            // DO 的时间和 JSON 列是具体指针，不能承载 gdb.Raw("NULL")。按 DAO 列名在同一条更新里区分未提交和明确清空。
+            columns:=dao.{{.EntityName}}.Columns()
+            {{end}}
+            result, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).
 				Where(do.{{.EntityName}}{Id: input.Id, TenantId: tenantID}).
-				Data(do.{{.EntityName}}{ {{range .EditColumns}}
-					{{.GoName}}: {{if eq .Name "sort"}}position{{else if .IsArray}}gjson.New(input.{{.GoName}}){{else if .Decimal}}genfield.DecimalValue(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
-					UpdatedBy: userID,
-				}).Update()
+				{{if .HasNullableEdit}}OmitNilData().Data({{else}}Data(do.{{.EntityName}}{ {{end}}{{range .EditColumns}}
+                    {{if $.HasNullableEdit}}columns.{{.GoName}},{{else}}{{.GoName}}:{{end}} {{if eq .Name "sort"}}position{{else if .NullablePointer}}genfield.UpdateNullable(ctx,"{{$.Resource}}","{{.TsName}}", input.{{.GoName}}){{else if .IsArray}}gjson.New(input.{{.GoName}}){{else if .Decimal}}genfield.DecimalValue(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
+					{{if .HasNullableEdit}}columns.UpdatedBy, userID,{{else}}UpdatedBy: userID,}{{end}}).Update()
 			return pgmodel.RequireAffected(result, err, 1, "relations.record_missing")
 		}
 		_, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).Data(do.{{.EntityName}}{

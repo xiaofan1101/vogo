@@ -17,6 +17,15 @@ import {
 
 type Column = GenApi.MasterColumn;
 
+const reservedModules = new Set(
+  'main break default func interface select case defer go map struct chan else goto package switch const fallthrough if range type continue for import return var'.split(
+    ' ',
+  ),
+);
+export function validModuleName(name: string) {
+  return /^[a-z][a-z0-9]{0,31}$/.test(name) && !reservedModules.has(name);
+}
+
 export function isReferenceCandidate(col: Column) {
   return (
     storage(col).kind === 'bigint' &&
@@ -194,6 +203,16 @@ export function configurationError(
       return invalid($t('dev.texts.treeTitleField'));
   }
   for (const col of columns) {
+    if (
+      !col.isEdit &&
+      !isManagedColumn(col.name) &&
+      col.isAllowNull === 'NO' &&
+      !(
+        col.hasDefault ??
+        (col.defaultValue !== null && col.defaultValue !== undefined && col.defaultValue !== '')
+      )
+    )
+      return invalid($t('dev.texts.edit2'), col);
     const source = controls[col.formMode]?.source;
     if (!allowedControls(col, genType).includes(col.formMode))
       return invalid($t('dev.texts.formComponent'), col);

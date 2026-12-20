@@ -123,7 +123,7 @@
 | `UploadImages` 多图 | jsonb | []string / string[] | `attachment-upload.vue` 多图模式，属性 limit、accept | 第一张缩略图加数量 | 不可查询 |
 | `UploadFile` 单文件 | bigint | int64 / string | `attachment-upload.vue` 文件模式 | 文件名链接 | 不可查询 |
 | `UploadFiles` 多文件 | jsonb | []string / string[] | `attachment-upload.vue` 多文件模式 | 第一个文件名加数量 | 不可查询 |
-| `Json` JSON 文本 | jsonb（不属于以上多值控件） | *gjson.Json / `unknown` | `a-textarea`，提交前校验是合法 JSON | 不进列表 | 不可查询 |
+| `Json` JSON 文本 | jsonb（不属于以上多值控件） | *gjson.Json / `unknown` | `a-textarea`，提交前校验语法、100 KiB 限制和数字精度 | 不进列表 | 不可查询 |
 
 删除的表单类型：`DateRange`、`TimeRange`（D1）、`Time`（由 `Date`、`DateTime` 按列类型取代）、`remoteSelect`、`remoteSelects`（并入 `Reference`、`ReferenceMultiple`）。可视化页的 `pk` 设计类型删除（主键不进表单，见第 6.3 节）。
 
@@ -185,13 +185,13 @@
 `GenTypeTree` 生成：
 - 列表接口增加 `pid` 参数（不传表示根节点），每层分页；有子节点的行带 `hasChildren`；
 - `index.vue` 用树表格按父级懒加载，搜索时退回平铺列表并显示路径；
-- 保存时检查新父级：不能是自己，向上最多 64 层不能遇到自己（防环），父级必须在同租户且未删除；
+- 保存时检查新父级：不能是自己，祖先链不能遇到自己，父级必须在同租户且未删除。新父级深度加移动子树高度不能超过 64 层（根和叶都计入）；
 - 删除有子节点的记录时拒绝，报错带子节点数量（与引用阻止删除同一套检查，[relations](../../../apps/server/internal/library/relations)）；
 - `PidTreeSelect` 的数据来自本模块的列表接口。
 
 ### 6.5 引用选项接口（D6）
 
-新增 `GET /admin/reference/options`，参数 `table`、`keyword`（最长 64）、`ids`（最多 100）、`pid`（树形父表逐层取）：
+新增 `GET /admin/reference/options`，参数 `table`、`keyword`（最长 64）、`ids`（最多 100）、`pid`（树形父表逐层取）、`afterId`（同级按 ID 升序续取，每次最多 50 项）：
 - `table` 只能是 `genReferenceParents()` 里的表，其余一律拒绝；
 - 权限：调用人要有该资源在回收站目录里登记的页面权限（`seedCode`），后端校验，不能只靠前端隐藏；
 - 按该资源的 `Query`、`UserColumn`、`DeptColumn` 套用当前用户的数据范围；
@@ -247,7 +247,7 @@
 
 | 问题 | 位置 | 修法 |
 | --- | --- | --- |
-| 退款请求失败后关掉重开会换新请求号，若上次其实已受理，可能重复退一笔 | [refund-dialog.vue](../../../apps/web-antd-vogo/src/views/tenant/commerce/components/refund-dialog.vue) | 请求号跟着「这一笔退款」走，不跟着弹窗：提交失败（包括超时、网络错误）后保留请求号、金额和原因，直到收到明确结果或用户主动放弃；重新打开同一订单时恢复，并提示「上次提交结果未知，将按原请求重试」 |
+| 退款请求失败后关掉重开会换新请求号，若上次其实已受理，可能重复退一笔 | [refund-dialog.vue](../../../apps/web-antd-vogo/src/views/tenant/commerce/components/refund-dialog.vue) | 请求号跟着「这一笔退款」走，不跟着弹窗：提交失败（包括超时、网络错误）后保留请求号、金额和原因，直到收到明确结果或用户主动放弃；在同一标签页内按操作人、租户和订单隔离，页面重新挂载时恢复，并提示「上次提交结果未知，将按原请求重试」 |
 | 身份源同步记录翻页时两个请求一起失败，页码和表格不一致 | [identity-source/index.vue](../../../apps/web-antd-vogo/src/views/system/identity-source/index.vue) 的 `readSub` | 两个请求分开处理：页数据失败时恢复原页码；「最新任务」查询失败只保留已知的进行中状态，不影响表格 |
 | 可视化页历史记录只取前 100 条 | [history-list.vue](../../../apps/web-antd-vogo/src/views/dev/gen/modules/history-list.vue) | 改成分页列表，带关键字搜索 |
 | 生成后历史状态不刷新 | `visual.vue` | 保存、生成成功后通知历史列表重新加载 |
@@ -285,7 +285,7 @@
 1. 按[连库测试环境](../development/database.md)准备独立 PostgreSQL 和 Redis。全量连库脚本先初始化、再跑各包、最后跑接口巡检。另建一套用于浏览器，避免巡检修改平台配置或清理样例。
 2. 在独立工作区用建表服务创建全控件表及父级指向本表的树表。为名称配置租户内未删除记录的唯一索引，建立测试租户分区。用 `gf gen dao` 生成两表的数据访问代码，保存、预览和执行生成配置。按[后端开发规范](../development/backend.md#代码生成的模块)更新契约和字段权限目录，启动使用实测库的前后端。
 3. 按[全控件往返测试](../../../apps/server/internal/service/devtool/testdata/controls/roundtrip_test.go)选取数据。新建和编辑时核对大于 2⁵³ 的整数、高精度小数、日期和两类时间戳。用非零时区输入，核对回填的本地时间和 UTC 查询边界。再检查富文本分段、图标、字典、级联路径、附件替换、JSON 和格式校验。
-4. 将 28 个可查询字段同时提交，确认命中目标行。把大整数末位改动一位应查不到，改回应恢复。选中导出并下载 CSV，核对行数、字段顺序和精度。富文本、附件和 JSON 没有独立筛选项，按名称找到记录后核对列表或详情。
+4. 将 36 个可查询字段同时提交，确认命中目标行。把大整数末位改动一位应查不到，改回应恢复。选中导出并下载 CSV，核对行数、字段顺序和精度。富文本、附件和 JSON 没有独立筛选项，按名称找到记录后核对列表或详情。
 5. 创建根和子节点，展开后把子节点换到另一上级，按新上级查询并核对路径。删除子节点再删除根节点。检查普通表删除、回收站显示和恢复。结束后只清理本次建立的验证环境。
 
 ### 9.4 第 8 阶段验收记录
@@ -299,6 +299,19 @@
 - 服务端普通测试和连库回归覆盖同一份 188 个包的清单，首次中断后补跑了备份包和受影响的包。数据库调用点严格检查通过，1,930 个调用点全部执行。Agent 的竞态检测、静态检查和构建通过。
 - [接口巡检](../../../apps/server/internal/test/apisweep/sweep_pg_test.go)共调用 1,531 次。556 个接口中 527 个调通，27 个符合已登记的失败预期，2 个按规则不调用，没有 HTTP 5xx。装载和清理脚本通过[其他租户同号数据的隔离测试](../../../apps/server/internal/test/apisweep/fixtures_pg_test.go)，并在保留默认锁限额的 36 租户库完成清理。
 - 定时任务和备份进程恢复通过。身份源容量测试在 Linux 同网络环境下四个场景均通过。macOS 跨虚拟机并行运行时大目录场景曾超时，单独复测通过，16 个源中有 8 个超过实验设定的 30 秒新鲜度预算。测试数据量和生产时限均未调整。
+
+### 9.5 八阶段复核后的补测
+
+- [全控件样例](../../../apps/server/internal/service/devtool/gen_controls_sample_test.go)按控件目录核对 25 种控件和 37 个适用的列类型组合。补齐 8 个组合，覆盖生成、编译、写入回读和前端挂载。
+- 在隔离环境中生成全控件、树形和普通导入三个模块。浏览器实测 36 个条件组合筛选，命中行数依次为 1、0、1。核对可空值清除、JSON 精度、导出、附件替换、回收站恢复、树形移动，以及根级 52 项和下级 53 项引用的翻页回填。退款在浏览器中模拟接口超时，整页刷新后重试使用相同的请求号和请求体，未调用真实渠道。
+- 前端 401 个文件、2,402 个用例通过。后端普通测试及连库分批回归覆盖同一份 188 个包的清单。数据库调用点严格检查为 1,930/1,930。
+- [接口巡检](../../../apps/server/internal/test/apisweep/sweep_pg_test.go)共 1,528 次请求。556 个接口中 527 个调通，27 个符合登记的失败预期，2 个写源码的操作按规则不调用，无 HTTP 5xx。巡检先同步真实表字段再预览。样例装卸在默认锁限额下通过[分区隔离检查](../../../apps/server/internal/test/apisweep/fixtures_pg_test.go)。
+- 一次性库的 6 万行样本中，多值引用检查直接绑定数组后命中 GIN 索引。常驻千万档数据版本不匹配，本轮没有在该库测量。身份源容量测试四组断言通过，积压场景 259/768、大目录场景 6/16 超过 30 秒实验预算。
+
+### 9.6 Claude 复核后的修正
+
+- 富文本：默认编辑器的文字颜色、高亮颜色、对齐、电话链接和图片外链原先在保存时被清洗掉。服务端白名单改为保留这些格式，图片只接受 http、https 外链和 base64 图片，仍不提供上传（D5）。[编辑器测试](../../../packages/effects/plugins/src/tiptap/__tests__/server-sanitizer.test.ts)生成每种工具的输出，[清洗测试](../../../apps/server/internal/library/genfield/fields_test.go)要求原样保留。
+- 引用名称：没有父表页面权限时，按 ID 回显名称不再弹出无权限提示，显示原始 ID；搜索和逐层浏览仍提示。
 
 ## 10. 执行顺序
 

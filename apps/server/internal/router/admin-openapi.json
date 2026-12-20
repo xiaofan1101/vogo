@@ -6528,10 +6528,6 @@
           "tableName": {
             "maxLength": 46,
             "type": "string"
-          },
-          "varName": {
-            "maxLength": 255,
-            "type": "string"
           }
         },
         "required": [
@@ -6653,6 +6649,9 @@
           },
           "goType": {
             "type": "string"
+          },
+          "hasDefault": {
+            "type": "boolean"
           },
           "index": {
             "type": "string"
@@ -22171,6 +22170,11 @@
       },
       "admin.system.ReferenceOptionsReq": {
         "properties": {
+          "afterId": {
+            "description": "加载同一父级的下一批选项，传入上批末项 ID",
+            "maxLength": 19,
+            "type": "string"
+          },
           "ids": {
             "description": "按 ID 回显，最多 100 个十进制正整数",
             "items": {
@@ -70868,6 +70872,16 @@
               },
               "maxItems": 100,
               "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "afterId",
+            "required": false,
+            "schema": {
+              "description": "加载同一父级的下一批选项，传入上批末项 ID",
+              "maxLength": 19,
+              "type": "string"
             }
           },
           {

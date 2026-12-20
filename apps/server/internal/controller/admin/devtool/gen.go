@@ -38,7 +38,7 @@ func (c *cGen) ColumnList(ctx context.Context, req *v1.GenColumnListReq) (res v1
 		res = append(res, v1.GenColumnItem{
 			RefTable: item.RefTable, Name: item.Name, Type: item.Type, SqlType: item.SqlType, Length: item.Length,
 			GoType: item.GoType, TsType: item.TsType, Comment: item.Comment,
-			IsNullable: item.IsNullable, IsPrimary: item.IsPrimary, Index: item.Index,
+			HasDefault: item.HasDefault, IsNullable: item.IsNullable, IsPrimary: item.IsPrimary, Index: item.Index,
 		})
 	}
 	return res, nil
@@ -102,7 +102,7 @@ func (c *cGen) Detail(ctx context.Context, req *v1.GenDetailReq) (res *v1.GenDet
 // Edit 保存或更新生成配置
 func (c *cGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (res *v1.GenCodesEditRes, err error) {
 	output, err := devtoolservice.Gen().Edit(ctx, model.GenCodesEditInput{
-		Id: req.Id, GenType: req.GenType, GenTemplate: req.GenTemplate, VarName: req.VarName,
+		Id: req.Id, GenType: req.GenType, GenTemplate: req.GenTemplate,
 		DbName: req.DbName, TableName: req.TableName, TableComment: req.TableComment,
 		ModuleName: req.ModuleName, BusinessName: req.BusinessName, SchemaName: req.SchemaName,
 		Options: req.Options, MasterColumns: req.MasterColumns, Remark: req.Remark,

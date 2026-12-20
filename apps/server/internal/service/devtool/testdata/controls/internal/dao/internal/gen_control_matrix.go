@@ -57,6 +57,14 @@ type GenControlMatrixColumns struct {
 	IdentityCard string // 证件
 	Digits       string // 正整数
 	Amount       string // 金额
+	Order        string // 顺序说明
+	Keyword      string // 短备注
+	SmallSwitch  string // 小整数开关
+	Version      string // 版本评分
+	SmallState   string // 小整数状态
+	IntState     string // 整数状态
+	TextChoice   string // 文本单选
+	SmallChoice  string // 小整数单选
 	CreatedBy    string // 创建人
 	UpdatedBy    string // 修改人
 	DeletedBy    string // 删除人
@@ -103,6 +111,14 @@ var genControlMatrixColumns = GenControlMatrixColumns{
 	IdentityCard: "identity_card",
 	Digits:       "digits",
 	Amount:       "amount",
+	Order:        "order",
+	Keyword:      "keyword",
+	SmallSwitch:  "small_switch",
+	Version:      "version",
+	SmallState:   "small_state",
+	IntState:     "int_state",
+	TextChoice:   "text_choice",
+	SmallChoice:  "small_choice",
 	CreatedBy:    "created_by",
 	UpdatedBy:    "updated_by",
 	DeletedBy:    "deleted_by",

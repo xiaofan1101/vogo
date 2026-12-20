@@ -48,7 +48,7 @@ export function useReferenceLabels(
             labels.value.set(item.id, includePath ? referencePath(item) : referenceLabel(item));
           }
         } catch {
-          // 请求层已提示。不可访问的父表不继续发出剩余批次。
+          // 没有父表权限时请求层不提示，显示原始 ID；其他错误已提示。不再发出剩余批次。
           return;
         }
       }

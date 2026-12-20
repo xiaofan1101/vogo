@@ -4,7 +4,7 @@
 -- 用途: 给维护人在后台手工测试各模块准备数据。装入一个专用测试租户 vogo_test，并在平台租户 default 里放一份
 --       能区分的平台侧测试数据；测完执行 test-data-cleanup.sql 全部清掉，表结构和初始化种子不动。
 -- 执行: psql -v ON_ERROR_STOP=1 -d <库名> -f apps/server/manifest/sql/test-data.sql
---       用库属主或超级用户执行（要能 CREATE EXTENSION pgcrypto，并且是业务表属主，见下面「行级安全」）。
+--       装入和清理用建表账号或超级用户执行。首次装入要能创建 pgcrypto，清理要能删除测试租户的分区和 schema。
 --       也可以在 GoLand 等数据库工具里打开文件整份执行。
 --       整份文件只有一条语句（一个 DO 块），自动提交模式下就是一个事务：任何一步失败都整体回滚，数据库保持原样，
 --       控制台也不会停在出错的事务里；成功结束即已提交。不要在手动提交模式下执行，否则还要自己提交。
@@ -24,7 +24,7 @@
 --   表号见下方「表号一览」。
 --
 -- 行级安全（RLS）: shared 下的租户表都 ENABLE + FORCE ROW LEVEL SECURITY，策略是 tenant_id = current_setting('app.tenant_id')。
---   超级用户天然绕过 RLS；库属主（表属主）在 FORCE 下也要受策略约束，所以本文件不依赖「关掉 RLS」：
+--   超级用户天然绕过 RLS；没有 BYPASSRLS 的普通表属主在 FORCE 下也要受策略约束：
 --   1) SET LOCAL row_security = on：属主/普通账号按策略过滤（关掉时非超级用户会直接报错，不会悄悄漏数据）；
 --   2) 写哪个租户的行之前先 set_config('app.tenant_id', <租户>, true) 切换租户上下文（事务内有效，与 Server 的
 --      tenancy.SetTenantScopeTx 相同）。跨租户读写（例如从平台菜单模板复制菜单到测试租户）分两步：先在 default 上下文
@@ -68,6 +68,7 @@
 --   511 open_api_registration   512 open_api_token
 --   521 flow_definition         522 flow_version            523 flow_definition_role    524 flow_instance
 --   525 flow_task               526 flow_event              527 flow_delegation
+--   998 管理员要求下次登录改密的请求编号（password_change_request_id，后台账号和会员各一个）
 --   999 删除批次号（delete_batch_id 的取值，不是任何表的主键）
 --
 -- 命名约定: 测试租户的名称以「租户测试-」开头、编码以 vt_ 开头；平台租户的名称以「平台测试-」开头、编码以 vd_ 开头，
@@ -167,9 +168,8 @@ END;
 
 -- ----------------------------------------------------------------------------
 -- 2. 测试套餐与测试租户 vogo_test
---    按 internal/service/tenant/tenant.go 的 Edit（新建分支）、initTenantAgentRuntime、initTenantAccess 和
---    internal/service/system/org/employee_account.go 的 CreateLocalEmployeeTx 的写法建租户，差别只有：
---    编号用保留区间而不是雪花编号；创建人是平台管理员 admin（id=1）。
+--    后台 TenantService.Create 提交开通任务，internal/service/tenant/tenant_provision_worker.go 的 provisionTenant 完成建租户。
+--    这里直接写入开通完成后的数据，不创建排队任务。编号用保留区间，创建人是平台管理员 admin（id=1）。
 --
 --    初始化 SQL 里没有任何套餐（public.tenant_package 是空的），所以先建一个「全部租户功能」的测试套餐给测试租户用：
 --    menu_ids 取平台菜单模板里所有允许分给租户的菜单（不属于平台专属子树，见 platformmenu.ProtectedSet），
@@ -363,7 +363,7 @@ END;
 -- 3. 组织与权限（系统管理：部门、岗位、用户、角色、菜单、数据权限）
 --    场景：部门树（三级）、停用部门、已删除部门（进回收站）、名称取满 64 字；不同部门的用户、不同数据范围的角色
 --    （全部 / 本部门 / 本部门及下级 / 仅本人 / 仅本人+自定义部门）、角色停用和过期、账号停用/锁定/过期/已删除、
---    多角色账号、额外数据范围、30 个批量用户和 25 个批量角色/岗位用于翻页；「全部数据」角色另带回收站权限（见 3.3）。
+--    下次登录改密、多角色账号、额外数据范围、30 个批量用户和 25 个批量角色/岗位用于翻页；「全部数据」角色另带回收站权限（见 3.3）。
 --    软删除按 recyclecatalog 的约定：用户、角色、部门、菜单是批量资源，主记录和随它一起删除的关联（用户角色、
 --    角色菜单、角色部门）写同一个 delete_batch_id；岗位不是批量资源，只写 deleted_at、deleted_by。
 --    本地账号都有一条人员档案（CreateLocalEmployeeTx）：有部门时主部门即账号部门（manual），没有时待确认（pending）。
@@ -376,7 +376,8 @@ END;
 --                000101-000125 批量角色
 --      用户 106: 000001 admin / 000002 vt_rd_lead / 000003 vt_backend / 000004 vt_frontend / 000005 vt_market /
 --                000006 vt_all_scope / 000007 vt_disabled / 000008 vt_locked / 000009 vt_expired / 000010 vt_deleted /
---                000011 名称满 64 字 / 000012 vt_extra_scope / 000013 vt_multi_role / 000101-000130 vt_user_001..030
+--                000011 名称满 64 字 / 000012 vt_extra_scope / 000013 vt_multi_role / 000014 vt_force_change /
+--                000101-000130 vt_user_001..030
 --      岗位 111: 000001-000006 普通/停用/已删除/边界，000101-000125 批量岗位
 --    平台租户 default 的固定编号（挂在初始化种子「总部」部门 id=1 下）：
 --      部门 101: 500001 运营中心 / 500002 运维组 / 500003 客服组 / 500004 停用部门 / 500005 已删除部门
@@ -493,6 +494,12 @@ VALUES
    9000000000101000003, '9000000000111000002', NULL, NULL, 1, '仅本人 + 个人补充部门「市场部」', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL),
   (9000000000106000013, 'vogo_test', 'vt_multi_role', current_setting('vogo_testdata.user_password_hash'), '租户测试-多角色', 'vt_multi_role@example.com', '13800000013', 2,
    9000000000101000004, '9000000000111000002,9000000000111000003', NULL, NULL, 1, '同时有「本部门」和「仅本人」，取较大范围', 9000000000106000001, NULL, NULL, false, NULL, NULL, NULL);
+-- 模拟管理员要求下次登录改密。初始密码策略 must_change_password 保持默认 false，取消要求后可用原密码登录。
+INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, dept_id, status, remark, created_by, updated_by,
+                               password_change_request_id)
+VALUES (9000000000106000014, 'vogo_test', 'vt_force_change', current_setting('vogo_testdata.user_password_hash'),
+        '租户测试-下次登录改密', 9000000000101000003, 1, '管理员已要求下次登录改密', 9000000000106000001, 9000000000106000001,
+        9000000000998000001);
 -- 批量用户：轮流放在研发中心、后端组、前端组、市场部，不分配角色
 -- 创建时间分散到最近 30 天，工作台的注册趋势有多个点。
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, gender, dept_id, status, remark, created_by,
@@ -519,7 +526,8 @@ VALUES
   (9000000000107000012, 'vogo_test', 9000000000106000012, 9000000000103000005, NULL, NULL, NULL),
   (9000000000107000013, 'vogo_test', 9000000000106000013, 9000000000103000003, NULL, NULL, NULL),
   (9000000000107000014, 'vogo_test', 9000000000106000013, 9000000000103000005, NULL, NULL, NULL),
-  (9000000000107000015, 'vogo_test', 9000000000106000007, 9000000000103000009, 9000000000106000001, now() - interval '1 day', 9000000000999000002);
+  (9000000000107000015, 'vogo_test', 9000000000106000007, 9000000000103000009, 9000000000106000001, now() - interval '1 day', 9000000000999000002),
+  (9000000000107000016, 'vogo_test', 9000000000106000014, 9000000000103000005, NULL, NULL, NULL);
 
 -- 个人补充数据范围：vt_extra_scope → 市场部
 INSERT INTO shared.admin_user_data_scope (id, tenant_id, user_id, dept_id, created_by)
@@ -638,7 +646,7 @@ SELECT 9000000000109000000 + (u.id - 9000000000106000000), 'default', u.id, u.de
 --                记原字典编号）、名称/编码/标签/值取满列宽、覆盖平台字典（与平台同编码 vd_test_override）、26 项的字典
 --                （字典项翻页）、25 个批量字典（字典翻页）。
 --                default：可被租户覆盖的平台字典、sys_ 开头的平台专用字典（租户只能查看）、停用字典、已删除字典。
---      系统配置  vogo_test：品牌名称、版权方、客服电话、登录页标语（取满 255 字）、维护提示文案五项自定义值，和 30 条变更记录
+--      系统配置  vogo_test：品牌名称、版权方、客服电话、登录页标语（取满 255 字）四项自定义值，和 30 条变更记录
 --                （变更记录翻页；含「恢复默认」）。default：只放 3 条变更记录（最后一条恢复默认，平台当前配置不变）。
 --      文件管理  vogo_test：30 个不同上传人（不同部门的测试用户，按上传人做数据范围）、不同类型的文件，文件名取满 255 字，
 --                2 个已删除（回收站），2 个导出任务生成的系统文件（不出现在文件管理里），26 张图库图片。
@@ -657,7 +665,7 @@ SELECT 9000000000109000000 + (u.id - 9000000000106000000), 'default', u.id, u.de
 --                default：2 个（另有初始化种子 tenant_expiry_reminder，不动）。
 --      短信日志  vogo_test：30 条（已发送、发送失败、结果未知三种状态，阿里云/腾讯云两种渠道）；default：3 条。
 --
---    固定编号：字典类型 121（vt 000001-000006、000101-000125；default 500001-500004）；字典项 122；配置 123（vt 000001-000005）；
+--    固定编号：字典类型 121（vt 000001-000006、000101-000125；default 500001-500004）；字典项 122；配置 123（vt 000001-000004）；
 --      变更记录 124；文件 125（vt 000001-000030 普通、000031 边界、000032-000033 已删除、000034-000035 导出文件、
 --      000041-000066 图库；default 500001-500003 普通、500004 已删除、500034 导出文件、500041-500043 图库）；
 --      清理队列 126（与文件同号，失败补偿 000901-000902、500901）；导出任务 129；图库 130；通知 131；收件记录 132；
@@ -1048,7 +1056,7 @@ VALUES
 -- ----------------------------------------------------------------------------
 -- 5. 会员管理、会员认证、内容管理
 --    页面：会员管理（会员列表、会员等级、积分流水、登录日志、会员分组、资金流水、签到记录、会员通知、会员菜单）、
---          会员认证（短信登录配置、认证健康检查里的失败撤销）、内容管理（文章、文档及文档分类、官网设置）。
+--          登录配置（短信登录、认证健康检查里的失败撤销）、内容管理（文章、文档及文档分类、官网设置）。
 --
 --    场景清单：
 --      会员等级  正常三档（普通/白银/黄金）、停用、已删除（回收站）、名称满 100 字 + 编码满 64 字、25 个批量等级（翻页）
@@ -1058,7 +1066,7 @@ VALUES
 --      会员      VIP、新会员、停用、后台删除（回收站）、本人注销（deleted_by 为空，可由本人登录恢复）、
 --                已清除个人数据（anonymized_at，账号名改成 deleted_用户ID，密码清空、不能本地登录）、名称满 100 字且可选项全空、
 --                只能短信登录（local_login_enabled=false，没有密码）、前台注册（created_by 为空，带协议版本）、
---                邮箱已验证；30 个批量会员（翻页）。创建人分别是研发中心、后端组、前端组、市场部的测试账号和 admin，
+--                邮箱已验证、下次登录改密；30 个批量会员（翻页）。创建人分别是研发中心、后端组、前端组、市场部的测试账号和 admin，
 --                用来验证会员列表及积分/资金/签到/登录日志按「会员创建人」的数据范围过滤（applyMemberRowScope）
 --      积分流水  管理员调整（加、减，带 request_id）、签到奖励、清除个人数据清零（data_cleared），批量会员各一条签到奖励
 --      资金流水  充值（credit）、消费（debit），批量会员各一条充值；流水的前后余额与会员余额一致
@@ -1081,7 +1089,7 @@ VALUES
 --    固定编号（测试租户 vogo_test / 平台租户 default）：
 --      201 会员        000001 vt_member_vip / 000002 vt_member_new / 000003 vt_member_disabled / 000004 vt_member_deleted /
 --                      000005 vt_member_self_deleted / 000006 已清除个人数据 / 000007 名称满 100 字 / 000008 vt_member_sms_only /
---                      000009 vt_member_portal / 000010 vt_member_market / 000011 vt_member_frontend /
+--                      000009 vt_member_portal / 000010 vt_member_market / 000011 vt_member_frontend / 000012 vt_member_force_change /
 --                      000101-000130 vt_member_001..030；default 500001 vd_member_vip / 500002 vd_member_disabled / 500003 vd_member_deleted
 --      202 会员等级    000001 普通 / 000002 白银 / 000003 黄金 / 000004 停用 / 000005 已删除 / 000006 边界 / 000101-000125 批量；
 --                      default 500001 平台测试-钻石会员（另有初始化种子 610001 普通会员）
@@ -1095,7 +1103,7 @@ VALUES
 --
 --    没有造的表和原因：
 --      tenant_member_oauth_provider（第三方登录配置）：credentials_cipher 是绑定租户和记录的信封密文，配置页编辑、登录时都要解密，
---        SQL 造不出合法密文；请在后台「会员认证」里手工添加。
+--        SQL 造不出合法密文；请在后台「会员管理 → 登录配置」里手工添加。
 --      tenant_member_identity（第三方身份绑定）：依附第三方登录配置（last_provider_id），且 credential_cipher 是密文；没有配置就不造。
 --      tenant_member_phone_identity、tenant_member_sms_challenge：phone_cipher 是信封密文。短信登录要在后台启用并实际收发验证码测试。
 --      tenant_member_oauth_flow：private_cipher 是密文，而且是几分钟有效的授权中间状态，没有后台页面。
@@ -1209,6 +1217,12 @@ VALUES
    '租户测试-前端组会员', '周八', 1, NULL, 9000000000202000001, NULL, 0, 0, 1,
    now() - interval '20 days', '203.0.113.21', NULL, '前端组创建',
    9000000000106000004, NULL, NULL, true, '', '', NULL, NULL, NULL);
+-- 本地密码会员，单独设置可取消的改密要求，保留会员巡检账号的正常登录流程。
+INSERT INTO shared.tenant_member (id, tenant_id, user_id, username, password, nickname, level_id, status, register_at, remark,
+                                  created_by, updated_by, password_change_request_id)
+VALUES (9000000000201000012, 'vogo_test', 'vt00000012', 'vt_member_force_change', current_setting('vogo_testdata.user_password_hash'),
+        '租户测试-下次登录改密', 9000000000202000001, 1, now() - interval '10 days', '管理员已要求下次登录改密',
+        9000000000106000001, 9000000000106000001, 9000000000998000002);
 -- 批量会员：创建人轮流是研发中心、后端组、前端组、市场部的测试账号；各有 1 积分（签到）和 10.00 元余额（充值）
 INSERT INTO shared.tenant_member (id, tenant_id, user_id, username, phone, email, password, nickname, gender, level_id, group_id,
                                   points, balance, status, register_at, register_ip, remark, created_by)
@@ -1327,7 +1341,7 @@ INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type
 VALUES
   (9000000000123001001, 'vogo_test', 'member', '会员短信登录', 'member.smsLogin',
    '{"enabled":false,"allowRegistration":false,"templateId":0,"configVersion":1,"securityVersion":1,"allowedPrefixes":["+86"],"hourLimit":5,"dayLimit":10,"tenantDayLimit":1000,"codeExpireMinutes":5,"maxAttempts":5,"resendIntervalSeconds":60}',
-   'json', 1, 0, '会员认证页保存，系统配置页不显示', 9000000000106000001, 9000000000106000001);
+   'json', 1, 0, '登录配置页保存，系统配置页不显示', 9000000000106000001, 9000000000106000001);
 -- 失败的上游撤销任务：认证健康检查页「撤销失败」里显示。credential_cipher 留空，点重试后后台任务解不开密文，
 -- 直接改回失败（credential_unavailable），不会向第三方发请求。provider_id 指向一个不存在的配置编号（撤销任务不校验）。
 INSERT INTO shared.tenant_member_oauth_revoke_task (id, tenant_id, identity_id, grant_id, provider_id, generation, idempotency_key, status,
@@ -1439,8 +1453,8 @@ INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type
 VALUES
   (9000000000123501001, 'default', 'member', '会员短信登录', 'member.smsLogin',
    '{"enabled":false,"allowRegistration":false,"templateId":0,"configVersion":1,"securityVersion":1,"allowedPrefixes":["+86"],"hourLimit":5,"dayLimit":10,"tenantDayLimit":1000,"codeExpireMinutes":5,"maxAttempts":5,"resendIntervalSeconds":60}',
-   'json', 1, 0, '会员认证页保存，系统配置页不显示', 1, 1)
--- 平台已经在会员认证页保存过短信登录配置时跳过这条，保留真实配置（清理只删保留区间的编号，不会动它）。
+   'json', 1, 0, '登录配置页保存，系统配置页不显示', 1, 1)
+-- 平台已经在登录配置页保存过短信登录配置时跳过这条，保留真实配置（清理只删保留区间的编号，不会动它）。
 ON CONFLICT (tenant_id, key) WHERE deleted_at IS NULL DO NOTHING;
 
 INSERT INTO shared.cms_category (id, tenant_id, pid, name, slug, type, status, sort, remark, created_by)
@@ -1487,7 +1501,7 @@ VALUES
 --    调度与派发的处理（避免装入后被后台进程领走）：
 --      - 调度器只领取 status='enabled' 且 schedule_type<>'none' 且 next_trigger_at<=NOW() 的任务（scheduler.go buildLockDueJobsSQL）。
 --        启用的任务要么不调度（none），要么 next_trigger_at 远在将来：cron 任务用「每年 2 月 29 日 03:00」，next_trigger_at 取
---        下一个闰年的这个时刻；固定延迟任务间隔一年。停用任务 next_trigger_at 为空（与 JobSave 一致）。
+--        下一个闰年的这个时刻；固定延迟任务间隔一年。停用任务 next_trigger_at 为空（与 JobCreate、JobUpdate 一致）。
 --      - 执行、分片、尝试只造终态（succeeded/failed/timed_out/cancelled/skipped），不造 queued/dispatching/running/cancelling：
 --        这些状态会被派发、租约回收和超时处理改动。
 --      - 告警规则的接收人为空数组：接收人是逐项信封密文（PurposeAlertRuleReceiver），SQL 造不出；没有接收人的规则不会产生告警事件。
@@ -2174,7 +2188,7 @@ END;
 --        成功记录的设备标识为空、IP 是内网地址，测试人员真实登录时不会被判成「新设备 / 异地登录」而发提醒。
 --
 --    没覆盖的内容及原因:
---      * 告警规则 monitor_alert_rule：接收人列 receivers 存的是用平台主密钥信封加密的 JSON（AlertRuleSave 总会加密，空接收人也是信封），
+--      * 告警规则 monitor_alert_rule：接收人列 receivers 存的是用平台主密钥信封加密的 JSON（prepareMonitorAlertRule 对空接收人也加密），
 --        SQL 造不出；放一条非信封的值会让「告警规则」列表整页解密失败。告警事件因此挂在规则编号 0 上（规则名显示为空，
 --        孤儿巡检对 0 不报），要测规则的新增、编辑、静默、回收站，请在后台手工新建。
 --      * 告警投递的接收地址 receiver_ciphertext 是信封密文，测试投递只造终态行、密文留空（详情页只显示脱敏地址，不解密）。
@@ -2244,8 +2258,8 @@ WITH points AS (
     SELECT g AS i, date_trunc('minute', now()) - (288 - g) * interval '5 minutes' AS at FROM generate_series(1, 288) g
 ), routes(k, method, route, status_class, every) AS (
     VALUES (1, 'GET', '/admin/user/list', '2xx', 1),
-           (2, 'POST', '/admin/user/edit', '2xx', 2),
-           (3, 'GET', '/admin/job-center/jobs/list', '5xx', 6),
+           (2, 'POST', '/admin/user/update', '2xx', 2),
+           (3, 'GET', '/admin/job-center/jobs', '5xx', 6),
            (4, 'GET', '/unmatched', '4xx', 4)
 ), hist AS (
     SELECT p.at, r.method, r.route, r.status_class, p.i, r.k,
@@ -2282,7 +2296,7 @@ WITH points AS (
 ), routes(k, method, route, status_class, every) AS (
     VALUES (1, 'GET', '/admin/vd-test/tenant/list', '2xx', 1),
            (2, 'GET', '/admin/vd-test/monitor/overview', '2xx', 3),
-           (3, 'POST', '/admin/vd-test/tenant/edit', '5xx', 12)
+           (3, 'POST', '/admin/vd-test/tenant/update', '5xx', 12)
 ), hist AS (
     SELECT p.at, r.method, r.route, r.status_class, p.i, r.k,
            ARRAY[
@@ -2383,8 +2397,8 @@ VALUES
 
 -- ============================================================================
 -- 7.4 操作日志
---     标题存编码 operlog.title，参数是模块（/admin/ 后第一段路由）和操作（最后一段），有翻译时存 {"key": 编码}，
---     没有翻译时存路由原文（与 systemauditlog.OperationLogTitle 一致）。状态：1 成功、2 失败、3 结果待确认（finished_at 为空）。
+--     标题存编码 operlog.title，模块取 /admin/ 后第一段，操作取最后一段或业务上报的动作（角色授权用 permissions）。
+--     有翻译时存 {"key": 编码}，故意保留 vt-unknown-module 测试原文显示。状态：1 成功、2 失败、3 结果待确认（finished_at 为空）。
 --     数据范围：操作日志没有部门列，非「全部数据」的账号只能看到自己的日志。
 -- ============================================================================
 SET LOCAL app.tenant_id = 'vogo_test';
@@ -2392,10 +2406,10 @@ SET LOCAL app.tenant_id = 'vogo_test';
 INSERT INTO shared.sys_log (id, tenant_id, title, text_params, method, url, ip, user_agent, request_body, response_body, change_detail,
                             target_type, target_ids, trace_id, finished_at, status, duration, user_id, username, created_at)
 VALUES
-  (9000000000405000001, 'vogo_test', 'operlog.title', '{"module": {"key": "operlog.modules.role"}, "action": {"key": "operlog.actions.edit"}}',
-   'POST', '/api/v1/admin/role/edit', '10.0.0.11', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
-   '{"id":"9000000000103000003","name":"租户测试-本部门","dataScope":2}', '{"code":0,"message":"ok","data":null}',
-   '[{"type": "role", "id": "9000000000103000003", "action": "update", "before": {"name": "本部门", "dataScope": 3}, "after": {"name": "租户测试-本部门", "dataScope": 2}}]',
+  (9000000000405000001, 'vogo_test', 'operlog.title', '{"module": {"key": "operlog.modules.role"}, "action": {"key": "operlog.actions.permissions"}}',
+   'POST', '/api/v1/admin/role/permissions/update', '10.0.0.11', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+   '{"id":"9000000000103000003","name":"租户测试-本部门","code":"vt_role_dept","dataScope":2}', '{"code":0,"message":"ok","data":null}',
+   '[{"type": "role", "id": "9000000000103000003", "action": "permissions", "before": {"name": "本部门", "dataScope": 3}, "after": {"name": "租户测试-本部门", "dataScope": 2}}]',
    'role', '["9000000000103000003"]', 'vt0000000000000000000000000000001', now() - interval '2 hours' + interval '120 milliseconds', 1, 120,
    9000000000106000001, 'admin', now() - interval '2 hours'),
   (9000000000405000002, 'vogo_test', 'operlog.title', '{"module": {"key": "operlog.modules.user"}, "action": {"key": "operlog.actions.delete"}}',
@@ -2413,26 +2427,29 @@ VALUES
    '{}', '{"code":0,"message":"ok","data":null}', '[]',
    '', '[]', 'vt0000000000000000000000000000004', now() - interval '40 minutes', 1, 8,
    9000000000106000004, 'vt_frontend', now() - interval '40 minutes'),
-  (9000000000405000005, 'vogo_test', 'operlog.title', '{"module": {"key": "operlog.modules.config"}, "action": {"key": "operlog.actions.save"}}',
-   'POST', '/api/v1/admin/config/save', '10.0.0.15', repeat('U', 512),
-   repeat('{"k":"v"}', 200), '{"code":0,"message":"ok","data":null}', '[]',
+  (9000000000405000005, 'vogo_test', 'operlog.title', '{"module": {"key": "operlog.modules.config"}, "action": {"key": "operlog.actions.settings"}}',
+   'POST', '/api/v1/admin/config/settings', '10.0.0.15', repeat('U', 512),
+   jsonb_build_object('values', jsonb_build_object('brand.loginSlogan', '租户测试-' || repeat('语', 250)))::text, '{"code":0,"message":"ok","data":null}', '[]',
    '', '[]', 'vt0000000000000000000000000000005', now() - interval '30 minutes', 1, 4999,
    9000000000106000005, 'vt_market', now() - interval '30 minutes');
 -- 批量操作日志：8 个账号轮流，最近 5 天，每 7 条有 1 条失败
 INSERT INTO shared.sys_log (id, tenant_id, title, text_params, method, url, ip, user_agent, request_body, response_body, change_detail,
                             target_type, target_ids, trace_id, finished_at, status, duration, user_id, username, created_at)
 SELECT 9000000000405000100 + g, 'vogo_test', 'operlog.title',
-       jsonb_build_object('module', jsonb_build_object('key', 'operlog.modules.' || (ARRAY['user', 'role', 'job-center', 'cron'])[1 + g % 4]),
-                          'action', jsonb_build_object('key', 'operlog.actions.' || (ARRAY['list', 'edit', 'status', 'export'])[1 + g % 4])),
-       CASE WHEN g % 4 = 0 THEN 'GET' ELSE 'POST' END,
-       '/api/v1/admin/' || (ARRAY['user', 'role', 'job-center', 'cron'])[1 + g % 4] || '/' || (ARRAY['list', 'edit', 'status', 'export'])[1 + g % 4],
+       jsonb_build_object('module', jsonb_build_object('key', 'operlog.modules.' || split_part(r.route, '/', 1)),
+                          'action', jsonb_build_object('key', 'operlog.actions.' || split_part(r.route, '/', -1))),
+       r.method, '/api/v1/admin/' || r.route,
        '10.0.1.' || (g % 200), 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
-       '{}', CASE WHEN g % 7 = 0 THEN '{"code":50,"message":"参数错误","data":null}' ELSE '{"code":0,"message":"ok","data":null}' END, '[]',
+       CASE WHEN r.method = 'GET' THEN '' ELSE '{}' END,
+       CASE WHEN r.method = 'GET' THEN '' WHEN g % 7 = 0 THEN '{"code":50,"message":"参数错误","data":null}' ELSE '{"code":0,"message":"ok","data":null}' END, '[]',
        '', '[]', 'vt' || lpad(g::text, 31, '0'),
        now() - g * interval '3 hours' + (20 + g * 3) * interval '1 millisecond',
        CASE WHEN g % 7 = 0 THEN 2 ELSE 1 END, 20 + g * 3,
        u.id, u.username, now() - g * interval '3 hours'
   FROM generate_series(1, 38) g
+  JOIN (VALUES (0, 'GET', 'user/list'), (1, 'POST', 'role/permissions/create'),
+               (2, 'POST', 'job-center/jobs/status'), (3, 'POST', 'dict-type/export')) AS r(k, method, route)
+    ON r.k = g % 4
   JOIN (VALUES (0, 9000000000106000001, 'admin'), (1, 9000000000106000002, 'vt_rd_lead'), (2, 9000000000106000003, 'vt_backend'),
                (3, 9000000000106000004, 'vt_frontend'), (4, 9000000000106000005, 'vt_market'), (5, 9000000000106000006, 'vt_all_scope'),
                (6, 9000000000106000012, 'vt_extra_scope'), (7, 9000000000106000013, 'vt_multi_role')) AS u(k, id, username)
@@ -2443,9 +2460,9 @@ SET LOCAL app.tenant_id = 'default';
 INSERT INTO shared.sys_log (id, tenant_id, title, text_params, method, url, ip, user_agent, request_body, response_body, change_detail,
                             target_type, target_ids, trace_id, finished_at, status, duration, user_id, username, created_at)
 VALUES
-  (9000000000405500001, 'default', 'operlog.title', '{"module": {"key": "operlog.modules.platform"}, "action": {"key": "operlog.actions.edit"}}',
-   'POST', '/api/v1/admin/platform/tenant/edit', '10.0.2.1', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
-   '{"id":"vogo_test","name":"测试租户（vogo_test）"}', '{"code":0,"message":"ok","data":{"id":"vogo_test"}}',
+  (9000000000405500001, 'default', 'operlog.title', '{"module": {"key": "operlog.modules.platform"}, "action": {"key": "operlog.actions.create"}}',
+   'POST', '/api/v1/admin/platform/tenant/create', '10.0.2.1', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+   '{"name":"测试租户（vogo_test）","contactName":"测试联系人","packageId":"9000000000001000001","status":1}', '{"code":0,"message":"ok","data":{"id":"vogo_test","provisioning":true}}',
    '[{"type": "tenant", "id": "vogo_test", "action": "create", "after": {"name": "测试租户（vogo_test）", "packageId": "9000000000001000001"}}]',
    'tenant', '["vogo_test"]', 'vd0000000000000000000000000000001', now() - interval '3 hours', 1, 210, 1, 'admin', now() - interval '3 hours'),
   (9000000000405500002, 'default', 'operlog.title', '{"module": {"key": "operlog.modules.cron"}, "action": {"key": "operlog.actions.run"}}',
@@ -2455,14 +2472,16 @@ VALUES
 INSERT INTO shared.sys_log (id, tenant_id, title, text_params, method, url, ip, user_agent, request_body, response_body, change_detail,
                             target_type, target_ids, trace_id, finished_at, status, duration, user_id, username, created_at)
 SELECT 9000000000405500100 + g, 'default', 'operlog.title',
-       jsonb_build_object('module', jsonb_build_object('key', 'operlog.modules.' || (ARRAY['monitor', 'user', 'log-forward'])[1 + g % 3]),
-                          'action', jsonb_build_object('key', 'operlog.actions.' || (ARRAY['list', 'edit', 'save'])[1 + g % 3])),
-       CASE WHEN g % 3 = 0 THEN 'GET' ELSE 'POST' END,
-       '/api/v1/admin/' || (ARRAY['monitor', 'user', 'log-forward'])[1 + g % 3] || '/' || (ARRAY['list', 'edit', 'save'])[1 + g % 3],
+       jsonb_build_object('module', jsonb_build_object('key', 'operlog.modules.' || split_part(r.route, '/', 1)),
+                          'action', jsonb_build_object('key', 'operlog.actions.' || split_part(r.route, '/', -1))),
+       r.method, '/api/v1/admin/' || r.route,
        '10.0.3.' || g, 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
-       '{}', '{"code":0,"message":"ok","data":null}', '[]', '', '[]', 'vd' || lpad(g::text, 31, '0'),
+       CASE WHEN r.method = 'GET' THEN '' ELSE '{}' END,
+       CASE WHEN r.method = 'GET' THEN '' ELSE '{"code":0,"message":"ok","data":null}' END, '[]', '', '[]', 'vd' || lpad(g::text, 31, '0'),
        now() - g * interval '4 hours', 1, 10 + g, u.id, u.username, now() - g * interval '4 hours'
   FROM generate_series(1, 30) g
+  JOIN (VALUES (0, 'GET', 'monitor/overview'), (1, 'POST', 'user/update'), (2, 'POST', 'log-forward/update')) AS r(k, method, route)
+    ON r.k = g % 3
   JOIN (VALUES (0, 1::bigint, 'admin'), (1, 9000000000106500001, 'vd_ops_lead'), (2, 9000000000106500002, 'vd_ops'), (3, 9000000000106500003, 'vd_service')) AS u(k, id, username)
     ON u.k = g % 4;
 
@@ -2687,7 +2706,7 @@ VALUES
 --      应用 501：000001 vt_order_service（主测试应用，结构完整）/ 000002 vt_user_service（关联共享命名空间）/
 --               000003 停用应用 / 000004 已删除应用（应用、环境、集群、命名空间都在回收站）/ 000005 编码 64 字、名称 128 字、
 --               负责人和描述留空 / 000101-000125 批量应用（翻页）。
---      每个应用按 AppSave 的写法有 DEV、TEST、PROD 三个环境（PROD 发布需要审批），每个环境一个 default 集群和一个
+--      每个应用按 AppCreate 的写法有 DEV、TEST、PROD 三个环境（PROD 发布需要审批），每个环境一个 default 集群和一个
 --      application 命名空间。主测试应用另有：停用环境 UAT、已删除环境 STAGING、名称 64 字的环境；PROD 的上海集群
 --      （数据中心 sh-dc1）、TEST 的停用集群、DEV 的已删除集群和编码 64 字的集群；DEV 的公开命名空间 vt.shared、
 --      json 格式、yaml 格式（只有草稿、未发布）、停用和已删除的命名空间。
@@ -2757,7 +2776,7 @@ SELECT 9000000000501000000 + g, 'vogo_test', 'vt_bulk_app_' || lpad((g - 100)::t
        '', '翻页用', CASE WHEN g % 5 = 0 THEN 2 ELSE 1 END, 9000000000106000001, 9000000000106000001, now() - interval '20 days' + (g - 100) * interval '1 hour'
   FROM generate_series(101, 125) g;
 
--- 8.2 每个应用的三个默认环境、default 集群、application 命名空间（AppSave 的写法）。
+-- 8.2 每个应用的三个默认环境、default 集群、application 命名空间（AppCreate 的写法）。
 --     编号：环境 = 应用序号*10 + (1 DEV/2 TEST/3 PROD)，集群 = 环境序号*10 + 1，命名空间 = 集群序号*10 + 1。
 --     已删除应用（000004）的这些行也一起在回收站，删除时间早于应用（删除应用前要先删掉下级）。
 INSERT INTO shared.config_environment (id, tenant_id, app_id, code, name, require_approval, status, sort, created_by, updated_by, deleted_by, deleted_at)

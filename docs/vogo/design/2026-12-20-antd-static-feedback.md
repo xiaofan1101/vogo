@@ -1,6 +1,15 @@
 # antd 提示和确认框跟随主题与文字方向
 
-状态：未实施。2026-12-20 用户要求把这个问题写进方案，并定了 D1：统一设置全局配置（做法一）。其余分析、取舍和步骤是我（Claude）拟的，用户没有单独表态。问题按 ant-design-vue 4.2.6 源码推断，还没在浏览器里实测，第 1 阶段先复现。2026-12-20 codex 执行第 1 阶段前核对源码，指出 §1.2 两处不准（`message`、`notification` 的方向已自动同步；`ConfigProvider.config()` 不接受新版主题和方向），已据此更正 §1.2、§4、§5、§6。
+状态：已实施（2026-12-20，提交 `62b3fc077`、`0d3816cea`、`a945cd318`），Claude 验收通过，结果见「验收（Claude）」末尾。2026-12-20 用户要求把这个问题写进方案，并定了 D1：统一设置全局配置（做法一）。其余分析、取舍和步骤是我（Claude）拟的，用户没有单独表态。问题按 ant-design-vue 4.2.6 源码推断，还没在浏览器里实测，第 1 阶段先复现。2026-12-20 codex 执行第 1 阶段前核对源码，指出 §1.2 两处不准（`message`、`notification` 的方向已自动同步；`ConfigProvider.config()` 不接受新版主题和方向），已据此更正 §1.2、§4、§5、§6。随后 codex 的复现测试表明，其中「`message`、`notification` 的方向已自动同步」这条更正不成立，§1.2 已再次按实测更正。2026-12-20 用户要求 codex 一次开发完、由 Claude 验收，方案里不再设中途审阅关口，做不成时的备选预先写在 §3、§4（见「执行约定」）。
+
+## 执行约定
+
+codex 按本方案**一次开发完全部阶段**，中途不停下等人审；全部完成后由 Claude 按第 2 节「完成标准」验收（见「验收」一节），有问题再返工。
+
+- **遇到问题自己处理并记录，不停：** 方案的背景或源码分析和代码现状不符；复现、实测、对比的结果和预期不同；方案没写到的细节；某个做法照写行不通。处理原则：守住已定决策（D 项）和完成标准，选最接近的做法继续；方案写了备选的，按备选。
+- **只有两种情况停下：** 继续下去会违反 [AGENTS.md](../../../AGENTS.md) 的硬性规则（例如要写开发库 `vogo`、改常驻开发服务、推送远程、新增数据库外键、手改 `dao/do/entity`）；或者缺少开发所需的环境，根本写不下去。测试环境缺失不算，照常开发，在执行记录里写明哪些没验证。
+- **执行记录：** 在本文末尾「执行记录」一节逐条写：和方案不一致的地方（现象、证据、怎么处理的、理由）；自己做的选择；没跑或没通过的检查及原因；需要验收时特别注意的地方。
+- **提交：** 每个阶段单独提交，阶段之间不停顿，不推送。
 
 ## 1. 背景
 
@@ -22,12 +31,11 @@
 
 ant-design-vue 4.2.6：
 
-- **`message`、`notification` 的方向没有问题**：页面上的 `ConfigProvider` 组件有一段 `watchEffect`，方向变化时自动调用 `message.config({ rtl })`、`notification.config({ rtl })`（`config-provider/index.js` 第 260 行起）。原稿漏看了这一段，已更正。
-- **`Modal.confirm` 等静态方法的方向和主题**：它们用 `globalConfigForApi` 包一层 `ConfigProvider`（`modal/confirm.js`）。`globalConfigForApi` 的内容来自 `ConfigProvider.config()`。页面上的 `ConfigProvider` 组件只把语言同步过去（第 127 行），方向和主题不同步，项目也没有调用 `ConfigProvider.config()`。
-- **`message`、`notification` 的主题**：两者的静态方法不经过 `ConfigProvider`，暗色模式下是否仍按默认亮色渲染，待实测。
-- **`ConfigProvider.config()` 不接受新版主题和方向**：类型里的 `theme` 只有 6 个颜色字段（`config-provider/context.d.ts` 的 `Theme`，antd 3 的写法），传入后调用 `registerTheme` 生成旧式 CSS 变量；`app.vue` 用的 `algorithm`、`token` 和 `direction` 都不在类型里。运行时会把传入的对象原样展开给静态 `Modal` 外层的 `ConfigProvider`，能不能生效、会不会多生成旧式样式，要实测。
+- **三个静态方法都各自包一层 `ConfigProvider`**：`message`、`notification` 在 `vc-notification/Notification.js` 第 239 行，`Modal.confirm` 等在 `modal/confirm.js`。这一层的属性来自 `globalConfigForApi`，而 `globalConfigForApi` 只有 `ConfigProvider.config()` 设置过的内容和页面 `ConfigProvider` 同步过来的语言（`config-provider/index.js` 第 127 行），没有方向和主题。项目没有调用 `ConfigProvider.config()`。
+- **页面 `ConfigProvider` 的 `watchEffect` 不够用**：它在方向变化时调用 `message.config({ rtl })`、`notification.config({ rtl })`（第 260 行起），但上面那层 `ConfigProvider` 的方向默认是从左往右。codex 2026-12-20 的复现测试：按 `app.vue` 同样的设置渲染后，`message`、`notification` 都没有 RTL 类名，问题成立；三者的暗色主题类名都和页面一致，暗色效果以浏览器截图为准。
+- **`ConfigProvider.config()` 的类型只接受旧版主题**：类型里的 `theme` 只有 6 个颜色字段（`config-provider/context.d.ts` 的 `Theme`，antd 3 的写法），传入后调用 `registerTheme` 生成旧式 CSS 变量；`app.vue` 用的 `algorithm`、`token` 和 `direction` 都不在类型里。运行时会把传入的对象原样展开给上面那层 `ConfigProvider`，能不能生效、会不会多生成旧式样式，要实测。
 
-可能的表现：阿拉伯语下，确认框仍从左往右排；暗色模式下，确认框（可能还有提示、通知）仍是亮色。语言没有问题。
+已确认的表现：阿拉伯语下，`message`、`notification` 从左往右排（复现测试）。待确认：确认框的方向，三者在浏览器里的暗色效果。语言没有问题。
 
 ### 1.3 官方怎么说
 
@@ -56,36 +64,59 @@ ant-design-vue 4.2.6：
 
 推荐做法一的理由：问题出在静态方法读不到主题和方向，官方为此提供了全局配置接口。做法一一次覆盖全部调用，包括组件外和挂载前的。做法二要改约 200 个文件，挂载前的调用仍要另外兜底，等于两套写法并存。
 
-**更正后的前提**：做法一要靠 `ConfigProvider.config()` 把新版主题和方向传给静态方法，而它的类型不接受这两项（§1.2）。做法一能不能成立，由第 1 阶段实测决定；不成立就停下，请用户重新定 D1（备选做法二）。
+**更正后的前提和预定备选**：做法一要靠 `ConfigProvider.config()` 把新版主题和方向传给静态方法，而它的类型不接受这两项（§1.2）。为了不在中途停下，按下面的顺序处理（备选是我拟的，用户没有单独表态）：
+
+1. 运行时把新版主题和 `direction` 传给 `ConfigProvider.config()`，类型转换集中在一处小函数并注明原因；如果因此多生成旧式 CSS 变量，一并消除。三者的方向和主题都生效，就用这个做法。
+2. 某一项经全局配置仍不生效时，只对这一项改用 antd 官方的 `App.useApp()`（即做法二），范围限于受影响的那类调用，挂载前的调用仍走第 1 步的全局配置。
 
 ## 4. 做法要点
 
-以下以第 1 阶段实测做法一可行为前提：
+以下按 §3「预定备选」的第 1 步写；第 1 步对某一项不生效时，那一项按第 2 步处理。
 
-- `message`、`notification` 的方向已由 `ConfigProvider` 自动同步，不用再调用它们的 `config()`。
 - 在 `app.vue` 的 `tokenTheme`、`direction` 计算之后加一个 `watchEffect`，调用 `ConfigProvider.config()` 传入主题和方向；`bootstrap.ts` 在 `app.use(router)` 之前，按当前偏好先调用一次。
 - `ConfigProvider.config()` 的类型没有 `direction`（已核实），新版主题也不在类型里。实测运行时生效时，在一处小函数里集中做类型转换并写明原因；如果会多生成旧式 CSS 变量，要一并处理。确认框的方向如果无法经全局配置传入，改由 `Modal.confirm` 的 `direction` 参数统一传入：项目已有确认框的封装就改封装，没有就加一个小工具函数，并用 lint 规则禁止直接调用 `Modal.confirm`。
-- `message`、`notification` 在暗色模式下如果确实是亮色，而全局配置又管不到它们，停下请用户定。
+- `message`、`notification` 在暗色模式下如果确实是亮色，而全局配置又管不到它们，按 §3「预定备选」第 2 步处理。
 - 在[前端开发规范](../development/frontend.md)第 11 节「报错与提示」写明：主题和方向由 `app.vue` 统一设置，页面直接用 `message`、`Modal.confirm`。
 
 ## 5. 执行顺序
 
-每个阶段单独提交，完成后停下汇报，不推送。
+每个阶段单独提交，阶段之间不停顿，不推送。完成标准写的是这一阶段做完时代码应有的状态。
 
 | 阶段 | 内容 | 完成标准 |
 | --- | --- | --- |
-| 1 | 复现：挂载 `app.vue` 同样的 `ConfigProvider`（方向从右往左、暗色），调用 `message.success`、`Modal.confirm`、`notification.open`。断言 `Modal` 确认框带 `-rtl` 类名；`message`、`notification` 的方向顺带确认已正确；浏览器里切到阿拉伯语和暗色模式，三者各截图。另外实测：把当前的新版主题（含 `algorithm`、`token`）和 `direction` 传给 `ConfigProvider.config()` 后，静态 `Modal` 是否跟随主题和方向，`registerTheme` 是否生成多余的旧式 CSS 变量 | **结束后停下汇报**：哪些问题复现了、全局配置能不能生效。都复现不出来，本方案作废；全局配置不能生效，请用户重新定 D1 |
-| 2 | 按做法一修改；补规范 | 第 1 阶段的测试通过；`vue-tsc`、lint、相关测试通过 |
+| 1 | 复现：挂载 `app.vue` 同样的 `ConfigProvider`（方向从右往左、暗色），调用 `message.success`、`Modal.confirm`、`notification.open`。断言三者都带 `-rtl` 类名、主题和页面一致；浏览器里切到阿拉伯语和暗色模式，三者各截图。另外实测：把当前的新版主题（含 `algorithm`、`token`）和 `direction` 传给 `ConfigProvider.config()` 后，静态 `Modal` 是否跟随主题和方向，`registerTheme` 是否生成多余的旧式 CSS 变量 | 复现测试写好并提交；实测结论（哪些问题复现了、全局配置对哪几项生效）写进执行记录。复现不出来的问题不修，在执行记录里写明 |
+| 2 | 按 §3「预定备选」修改；补规范 | 第 1 阶段复现出的问题，对应测试全部通过；`vue-tsc`、lint、相关测试通过 |
 | 3 | 浏览器核对：阿拉伯语和暗色模式下，各截一张提示、确认框、通知；切换语言和主题后再截一次 | 第 2 节四条全部满足 |
 
 ## 6. 风险
 
-- **按源码推断**：原稿漏看了 `ConfigProvider` 自动同步方向的那段代码，已更正；剩下的推断仍可能不准（比如样式另有全局覆盖），所以第 1 阶段是门槛。
-- **做法一可能做不成**：`ConfigProvider.config()` 的类型只接受旧版颜色主题，新版主题和方向能否经它传给静态方法，要实测；不成立时 D1 要重新定。
+- **按源码推断**：这份方案两次按源码推断出错（先漏看自动同步方向的代码，再误以为它已生效），都由复现测试纠正。所以以第 1 阶段的实测为准。
+- **做法一可能做不成**：`ConfigProvider.config()` 的类型只接受旧版颜色主题，新版主题和方向能否经它传给静态方法要实测；不成立的那一项按 §3 预定备选改用 `App.useApp()`，改动面会变大。
 - **暗色主题的断言**：happy-dom 不计算 antd 的 CSS-in-JS 样式，测试里只能断言主题对应的类名或 token，暗色效果以浏览器截图为准。
 - **静态方法本身的局限**：做法一只让静态方法跟随全局的主题和方向。以后如果出现页面局部用另一套 `ConfigProvider`（比如某个区域单独用亮色），静态方法仍只认全局设置；目前项目没有这种用法。
 
+## 验收（Claude）
+
+codex 全部阶段完成后，由 Claude 验收：
+
+1. 逐条核对第 2 节完成标准。
+2. 重新运行复现测试、`vue-tsc`、lint 和相关测试。
+3. 浏览器里切到阿拉伯语和暗色模式，三种提示各截图；切换语言、主题后再截一次。
+4. 读执行记录，逐条判断处理是否合理，特别是 §3 预定备选用到了哪一步。
+
+不合格的列成返工清单交给 codex，修完再验。
+
+**2026-12-20 验收结果：通过，无返工。**
+
+- 第 2 节四条逐条核对：阿拉伯语下三者都有从右往左的类名（`message` 的 `ant-message-rtl` 按 antd 设计在内层 `ant-message-custom-content` 上），不刷新页面切回英语后新弹出的三者都从左往右；暗色下三者背景都是 `#242424`，浅色下都是白底；挂载前调用由复现测试和 codex 的浏览器记录覆盖。
+- 重跑：主应用 `__tests__`、`components`、`views/dev/gen` 共 26 个测试文件 280 个用例通过（含 [静态提示测试](../../../apps/web-antd-vogo/src/__tests__/static-feedback.test.ts) 的 10 个用例）；主应用类型检查、oxlint、ESLint、oxfmt、Stylelint 通过。
+- 代码：按 §3 预定备选第 1 步实现，没有用到第 2 步。类型转换集中在 [antd-config.ts](../../../apps/web-antd-vogo/src/adapter/antd-config.ts) 一处；应用里只有表单抽屉和只读字段两处局部 `ConfigProvider`，都已传入方向；`app.vue` 里为「从阿拉伯语切回时已打开的通知」补的一条样式有注释说明。
+- 浏览器：Claude 在本机开发服务器的登录页，切到阿拉伯语暗色和英语浅色各核对一次，结论与执行记录第 3 阶段一致。
+- 「待办」里两条（带按钮的通知在从右往左时按钮仍靠右、两个组件重复注册的告警）是范围外的已有问题，保留待办。
+
 ## 执行记录
+
+codex 开发时填写，格式见「执行约定」。
 
 ### 第 1 阶段 · 2026-12-20
 

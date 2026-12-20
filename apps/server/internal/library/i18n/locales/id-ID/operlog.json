@@ -217,6 +217,7 @@
   "operlog.modules.post": "Jabatan",
   "operlog.modules.profiling": "Diagnostik performa",
   "operlog.modules.queue": "Antrean bisnis",
+  "operlog.modules.reference": "Opsi referensi",
   "operlog.modules.role": "Peran",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "Penyimpanan",

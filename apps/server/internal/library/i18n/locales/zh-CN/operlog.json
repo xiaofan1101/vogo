@@ -217,6 +217,7 @@
   "operlog.modules.post": "岗位管理",
   "operlog.modules.profiling": "性能诊断",
   "operlog.modules.queue": "业务队列",
+  "operlog.modules.reference": "引用选项",
   "operlog.modules.role": "角色管理",
   "operlog.modules.sms": "短信",
   "operlog.modules.storage-config": "存储配置",

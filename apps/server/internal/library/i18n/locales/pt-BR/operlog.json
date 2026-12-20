@@ -217,6 +217,7 @@
   "operlog.modules.post": "Cargos",
   "operlog.modules.profiling": "Diagnóstico de desempenho",
   "operlog.modules.queue": "Filas de negócio",
+  "operlog.modules.reference": "Opções de referência",
   "operlog.modules.role": "Funções",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "Armazenamento",

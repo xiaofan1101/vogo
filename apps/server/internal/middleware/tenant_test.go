@@ -169,6 +169,7 @@ func TestExternalSideEffectAPIsDeclareServiceTransactions(t *testing.T) {
 		{"POST /admin/user/reset-password", systemAPI.UserResetPasswordReq{}},
 		{"POST /admin/user/change-password", systemAPI.UserChangePasswordReq{}},
 		{"POST /admin/user/import", systemAPI.UserCSVImportReq{}},
+		{"GET /admin/reference/options", systemAPI.ReferenceOptionsReq{}},
 		{"GET /admin/deleted-data/list", systemAPI.DeletedDataListReq{}},
 		{"POST /admin/deleted-data/preview", systemAPI.DeletedDataPreviewReq{}},
 		{"POST /admin/deleted-data/restore", systemAPI.DeletedDataRestoreReq{}},

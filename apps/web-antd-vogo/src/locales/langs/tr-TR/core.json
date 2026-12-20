@@ -228,6 +228,15 @@
     "labelValue": "{label}: {value}",
     "withNote": "{text} ({note})"
   },
+  "colorInput": {
+    "pick": "Renk seçin",
+    "invalid": "Rengi #RRGGBB biçiminde girin"
+  },
+  "attachmentUpload": {
+    "file": "Ek {id}",
+    "limit": "En fazla {count} dosya ekleyebilirsiniz",
+    "failed": "{names} yüklenemedi"
+  },
   "avatarUpload": {
     "change": "Avatarı değiştir",
     "cropFailed": "Resim kırpılamadı, lütfen başka bir resimle yeniden deneyin",

@@ -217,6 +217,7 @@
   "operlog.modules.post": "Quản lý chức vụ",
   "operlog.modules.profiling": "Chẩn đoán hiệu năng",
   "operlog.modules.queue": "Hàng đợi nghiệp vụ",
+  "operlog.modules.reference": "Tùy chọn tham chiếu",
   "operlog.modules.role": "Quản lý vai trò",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "Cấu hình lưu trữ",

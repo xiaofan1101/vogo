@@ -3,6 +3,7 @@ package apisweep
 import (
 	"fmt"
 	"slices"
+	"testing"
 	"time"
 
 	"vogo/internal/library/recyclecatalog"
@@ -56,6 +57,10 @@ func systemCatalogCases() map[string]caseFunc {
 		"POST /admin/dict-type/import": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"dictionaries": []any{map[string]any{"type": sysUnique("apisweep_import"), "name": "接口巡检导入",
 				"status": sysStatusEnabled, "items": []any{map[string]any{"label": "是", "value": "1", "status": sysStatusEnabled}}}}}
+		},
+		"GET /admin/reference/options": func(c *caseCtx, req *request) {
+			req.query = map[string]any{"table": "admin_dept", "pid": "0"}
+
 		},
 		"GET /admin/deleted-data/list": sysDeletedListCase,
 		"POST /admin/deleted-data/preview": func(c *caseCtx, req *request) {
@@ -237,4 +242,18 @@ func sysSortMemberMenuCase(c *caseCtx, req *request) {
 	pid := create("0")
 	a, b := create(pid), create(pid)
 	req.body = map[string]any{"pid": pid, "originalIds": []string{a, b}, "ids": []string{b, a}}
+}
+
+// 用真实的 ids[]=... 请求验证数组绑定和大整数回显，防止查询参数丢失时悄悄退成前 50 条。
+func (s *sweep) checkReferenceOptions(t *testing.T) {
+	t.Helper()
+	c := &caseCtx{s: s}
+	first, _ := sysCreateDict(c, s.env.tenant)
+	second, _ := sysCreateDict(c, s.env.tenant)
+	choices := c.call("GET /admin/reference/options", s.env.tenant, request{query: map[string]any{"table": "sys_dict_type", "ids": []any{first, second}}})
+	data, _ := choices.Data.(map[string]any)
+	items, _ := data["items"].([]any)
+	if len(items) != 2 || sysFindRow(items, "id", first) == nil || sysFindRow(items, "id", second) == nil {
+		t.Errorf("reference lookup failed to return exactly the two selected dictionaries, code=%d size=%d", choices.Code, len(items))
+	}
 }

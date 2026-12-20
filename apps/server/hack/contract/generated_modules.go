@@ -128,6 +128,9 @@ func permissionRules(permissionFile string, modules []generatedModuleFile) (map[
 			rules[key] = permission
 		}
 		for _, resource := range file.module.DeletedDataResources {
+			// 与运行时相同，生成模块也按父资源的列表权限提供引用选项。
+			const options = "GET /admin/reference/options"
+			rules[options] += "," + resource + ":list"
 			for key, action := range DeletedDataRouteActions {
 				code := resource + ":deleted:" + action
 				if rules[key] == "" {

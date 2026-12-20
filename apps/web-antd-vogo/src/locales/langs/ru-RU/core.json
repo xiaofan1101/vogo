@@ -228,6 +228,15 @@
     "labelValue": "{label}: {value}",
     "withNote": "{text} ({note})"
   },
+  "colorInput": {
+    "pick": "Выбрать цвет",
+    "invalid": "Введите цвет в формате #RRGGBB"
+  },
+  "attachmentUpload": {
+    "file": "Вложение {id}",
+    "limit": "Максимальное число файлов — {count}",
+    "failed": "Не удалось загрузить {names}"
+  },
   "avatarUpload": {
     "change": "Сменить аватар",
     "cropFailed": "Не удалось обрезать изображение. Попробуйте другое",

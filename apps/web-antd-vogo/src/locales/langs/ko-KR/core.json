@@ -228,6 +228,15 @@
     "labelValue": "{label}: {value}",
     "withNote": "{text}({note})"
   },
+  "colorInput": {
+    "pick": "색상 선택",
+    "invalid": "#RRGGBB 형식으로 색상을 입력하세요"
+  },
+  "attachmentUpload": {
+    "file": "첨부 파일 {id}",
+    "limit": "파일을 최대 {count}개까지 첨부할 수 있습니다",
+    "failed": "{names} 업로드 실패"
+  },
   "avatarUpload": {
     "change": "아바타 변경",
     "cropFailed": "이미지를 자르지 못했습니다. 다른 이미지로 다시 시도하세요",

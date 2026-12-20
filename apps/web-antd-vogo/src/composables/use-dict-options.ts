@@ -1,6 +1,6 @@
 import type { DictDataApi } from '#/api/system/dict-data';
 
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { preferences } from '@vben/preferences';
 
@@ -38,6 +38,7 @@ export function useDictOptions(type: () => string) {
     [type, () => preferences.app.locale],
     async ([value]) => {
       const current = ++sequence;
+      options.value = [];
       try {
         const loaded = await loadDictOptions(value);
         if (current === sequence) options.value = loaded;
@@ -48,4 +49,15 @@ export function useDictOptions(type: () => string) {
     { immediate: true },
   );
   return options;
+}
+
+/** 单值整数字段才转换为数字，多选字段的 jsonb 始终保存字符串数组。 */
+export function useDictChoices(type: () => string, numeric?: () => boolean) {
+  const options = useDictOptions(type);
+  return computed(() =>
+    options.value.map(({ label, value }) => ({
+      label,
+      value: numeric?.() ? Number(value) : value,
+    })),
+  );
 }

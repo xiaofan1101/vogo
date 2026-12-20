@@ -217,6 +217,7 @@
   "operlog.modules.post": "Posizioni",
   "operlog.modules.profiling": "Diagnostica delle prestazioni",
   "operlog.modules.queue": "Code applicative",
+  "operlog.modules.reference": "Opzioni di riferimento",
   "operlog.modules.role": "Ruoli",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "Archiviazione",

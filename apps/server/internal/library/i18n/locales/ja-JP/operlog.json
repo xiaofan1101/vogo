@@ -217,6 +217,7 @@
   "operlog.modules.post": "役職管理",
   "operlog.modules.profiling": "パフォーマンス診断",
   "operlog.modules.queue": "業務キュー",
+  "operlog.modules.reference": "参照先の候補",
   "operlog.modules.role": "ロール管理",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "ストレージ設定",

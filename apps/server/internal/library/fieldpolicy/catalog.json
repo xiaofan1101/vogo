@@ -70,6 +70,7 @@
     "GET /admin/profiling/targets": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/queue/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/queue/overview": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/reference/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/server-center/encryption/status": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/server-center/nodes": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/storage-config/list": "dedicated authority, personal identity, infrastructure or dynamic resource",

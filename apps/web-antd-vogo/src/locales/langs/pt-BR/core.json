@@ -228,6 +228,15 @@
     "labelValue": "{label}: {value}",
     "withNote": "{text} ({note})"
   },
+  "colorInput": {
+    "pick": "Escolher uma cor",
+    "invalid": "Insira uma cor no formato #RRGGBB"
+  },
+  "attachmentUpload": {
+    "file": "Anexo {id}",
+    "limit": "Você pode anexar até {count} arquivos",
+    "failed": "Falha ao enviar {names}"
+  },
   "avatarUpload": {
     "change": "Alterar avatar",
     "cropFailed": "Não foi possível recortar a imagem. Tente outra imagem.",

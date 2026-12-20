@@ -3,6 +3,8 @@ import { createApp, h, nextTick, ref } from 'vue';
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import DictCheckbox from '../dict-checkbox.vue';
+import DictRadio from '../dict-radio.vue';
 import DictSelect from '../dict-select.vue';
 import DictTag from '../dict-tag.vue';
 
@@ -80,10 +82,10 @@ describe('dictionary components', () => {
         ],
       },
     });
-    const value = ref<number | undefined>();
+    const value = ref<number | string | string[]>();
     mount(() =>
       h(DictSelect, {
-        'onUpdate:value': (next?: number | string) => (value.value = next as number | undefined),
+        'onUpdate:value': (next) => (value.value = next),
         type: 'select_gender',
         value: value.value,
         valueType: 'number',
@@ -97,5 +99,55 @@ describe('dictionary components', () => {
     document.querySelector<HTMLElement>('.ant-select-item-option')!.click();
     await flush();
     expect(value.value).toBe(1);
+  });
+
+  it('preserves a numeric zero for radios and string arrays for both multi-value controls', async () => {
+    api.options.mockResolvedValue({
+      items: {
+        flags: [
+          { label: 'Zero', value: '0' },
+          { label: 'One', value: '1' },
+        ],
+      },
+    });
+    const radio = ref<number | string | undefined>(1);
+    const checks = ref<string[] | undefined>(['1']);
+    const selected = ref<number | string | string[] | undefined>(['0']);
+    mount(() =>
+      h('div', [
+        h(DictRadio, {
+          'onUpdate:value': (next) => (radio.value = next),
+          type: 'flags',
+          value: radio.value,
+          valueType: 'number',
+        }),
+        h(DictCheckbox, {
+          'onUpdate:value': (next) => (checks.value = next),
+          type: 'flags',
+          value: checks.value,
+        }),
+        h(DictSelect, {
+          mode: 'multiple',
+          'onUpdate:value': (next) => (selected.value = next),
+          type: 'flags',
+          value: selected.value,
+        }),
+      ]),
+    );
+    await flush();
+    expect(api.options).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.ant-select-selection-item')?.textContent).toContain('Zero');
+    expect(document.querySelector<HTMLInputElement>('input[type=radio]:checked')?.value).toBe('1');
+    document.querySelector<HTMLInputElement>('input[type=radio]')!.click();
+    document.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    document
+      .querySelector<HTMLElement>('.ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    document.querySelectorAll<HTMLElement>('.ant-select-item-option')[1]!.click();
+    await flush();
+    expect(radio.value).toBe(0);
+    expect(checks.value).toEqual(['0', '1']);
+    expect(selected.value).toEqual(['0', '1']);
   });
 });

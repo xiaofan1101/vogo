@@ -217,6 +217,7 @@
   "operlog.modules.post": "Positionsverwaltung",
   "operlog.modules.profiling": "Leistungsdiagnose",
   "operlog.modules.queue": "Geschäftswarteschlangen",
+  "operlog.modules.reference": "Referenzoptionen",
   "operlog.modules.role": "Rollenverwaltung",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "Speicherkonfiguration",

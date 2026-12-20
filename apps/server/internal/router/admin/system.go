@@ -34,6 +34,10 @@ func systemRoutes(group *ghttp.RouterGroup) {
 		group.Bind(system.OpenAPI.DeleteToken)
 	})
 
+	group.Group("/reference", func(group *ghttp.RouterGroup) {
+		group.Bind(system.Reference.Options)
+	})
+
 	group.Group("/deleted-data", func(group *ghttp.RouterGroup) {
 		group.Bind(system.DeletedData.List)
 		group.Bind(system.DeletedData.Preview)

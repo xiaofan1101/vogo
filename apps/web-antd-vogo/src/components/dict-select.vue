@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-
-import { useDictOptions } from '#/composables/use-dict-options';
+import { useDictChoices } from '#/composables/use-dict-options';
 
 defineOptions({ name: 'DictSelect' });
 
@@ -9,22 +7,26 @@ const props = withDefaults(
   defineProps<{
     allowClear?: boolean;
     disabled?: boolean;
+    mode?: 'multiple';
     placeholder?: string;
     type: string;
     /** 字段是数字时设为 number，字典值会转成数字再写回。 */
     valueType?: 'number' | 'string';
   }>(),
-  { allowClear: false, disabled: false, placeholder: undefined, valueType: 'string' },
+  {
+    allowClear: false,
+    disabled: false,
+    mode: undefined,
+    placeholder: undefined,
+    valueType: 'string',
+  },
 );
 
-const value = defineModel<number | string | undefined>('value');
+const value = defineModel<number | string | string[] | undefined>('value');
 
-const options = useDictOptions(() => props.type);
-const selectOptions = computed(() =>
-  options.value.map((item) => ({
-    label: item.label,
-    value: props.valueType === 'number' ? Number(item.value) : item.value,
-  })),
+const options = useDictChoices(
+  () => props.type,
+  () => !props.mode && props.valueType === 'number',
 );
 </script>
 
@@ -32,8 +34,10 @@ const selectOptions = computed(() =>
   <a-select
     v-model:value="value"
     :allow-clear="allowClear"
-    :disabled="disabled"
-    :options="selectOptions"
+    :disabled="disabled || undefined"
+    :mode="mode"
+    :options="options"
+    option-filter-prop="label"
     :placeholder="placeholder"
   />
 </template>

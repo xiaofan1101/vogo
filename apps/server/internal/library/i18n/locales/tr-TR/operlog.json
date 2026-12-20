@@ -217,6 +217,7 @@
   "operlog.modules.post": "Pozisyonlar",
   "operlog.modules.profiling": "Performans tanılama",
   "operlog.modules.queue": "İş kuyrukları",
+  "operlog.modules.reference": "Başvuru seçenekleri",
   "operlog.modules.role": "Roller",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "Depolama yapılandırması",

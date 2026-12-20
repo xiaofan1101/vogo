@@ -11,7 +11,6 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/recyclecatalog"
 	"vogo/internal/library/relations"
-	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/service/devtool/generator"
 	"vogo/internal/service/devtool/parser"
@@ -29,7 +28,7 @@ import (
 func genReferenceParents() map[string]bool {
 	parents := map[string]bool{}
 	for _, resource := range recyclecatalog.DeletedDataResources {
-		if resource.NoTenant || resource.Platform || !tenancy.IsTenantScopedTable(resource.Table) {
+		if !resource.IsReferenceParent() {
 			continue
 		}
 		parents[resource.Table] = true
@@ -170,6 +169,5 @@ func genReferenceTableOptions(ctx context.Context) ([]model.GenReferenceTableOpt
 
 // 树形父表必须登记自身的父级引用，不能按表名猜测。
 func isTreeParent(table string) bool {
-	refs := relations.TenantRestoreReferenceColumns[table]
-	return table != "" && (refs["pid"] == table || refs["parent_id"] == table)
+	return relations.ReferenceParentColumn(table) != ""
 }

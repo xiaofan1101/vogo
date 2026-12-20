@@ -19,7 +19,7 @@ import (
 // 回收站接口不能多出服务层不认的权限码。
 func TestGeneratedRecycleBinResourceJoinsTheDeletedDataRoutes(t *testing.T) {
 	const resource = "demo:generated-item"
-	saved := map[string]permissionRule{}
+	saved := map[string]permissionRule{"GET /admin/reference/options": permissionRules["GET /admin/reference/options"]}
 	for key := range deletedDataRouteActions {
 		saved[key] = permissionRules[key]
 	}
@@ -45,6 +45,9 @@ func TestGeneratedRecycleBinResourceJoinsTheDeletedDataRoutes(t *testing.T) {
 		ClearAudit: func(context.Context) any { return nil },
 	})
 	RegisterDeletedDataResource(resource)
+	if codes, ok := permissionCodesForRoute("GET", "/admin/reference/options", false); !ok || !slices.Contains(codes, resource+":list") {
+		t.Fatalf("generated parent list permission missing: %v", codes)
+	}
 	for _, test := range []struct{ method, path, action string }{
 		{http.MethodGet, "/admin/deleted-data/list", "list"},
 		{http.MethodPost, "/admin/deleted-data/preview", "list"},
@@ -69,5 +72,22 @@ func TestGeneratedRecycleBinResourceJoinsTheDeletedDataRoutes(t *testing.T) {
 func TestDeletedDataRouteActionsMatchTheAPIContract(t *testing.T) {
 	if !reflect.DeepEqual(deletedDataRouteActions, contract.DeletedDataRouteActions) {
 		t.Fatalf("middleware %v and contract %v disagree", deletedDataRouteActions, contract.DeletedDataRouteActions)
+	}
+}
+
+func TestReferenceOptionsPermissionsMatchParentPages(t *testing.T) {
+	var want []string
+	for key, resource := range recyclecatalog.DeletedDataResources {
+		if resource.IsReferenceParent() {
+			want = append(want, recyclecatalog.DeletedDataSeedCode(key))
+		}
+	}
+	sort.Strings(want)
+	want = slices.Compact(want)
+	got, ok := permissionCodesForRoute("GET", "/admin/reference/options", false)
+	codes := slices.Clone(got)
+	sort.Strings(codes)
+	if !ok || !slices.Equal(codes, want) {
+		t.Fatalf("reference route codes = %v, want %v", codes, want)
 	}
 }

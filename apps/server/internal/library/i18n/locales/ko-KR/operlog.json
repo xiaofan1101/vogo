@@ -217,6 +217,7 @@
   "operlog.modules.post": "직위 관리",
   "operlog.modules.profiling": "성능 진단",
   "operlog.modules.queue": "업무 큐",
+  "operlog.modules.reference": "참조 옵션",
   "operlog.modules.role": "역할 관리",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "스토리지 설정",

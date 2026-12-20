@@ -217,6 +217,7 @@
   "operlog.modules.post": "Должности",
   "operlog.modules.profiling": "Диагностика производительности",
   "operlog.modules.queue": "Бизнес-очереди",
+  "operlog.modules.reference": "Варианты ссылок",
   "operlog.modules.role": "Роли",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "Хранилища",

@@ -76,6 +76,7 @@ func Bind(group *ghttp.RouterGroup) {
 	for key, want := range map[string]string{
 		"GET /admin/demo/order_item/list":  "demo:order-item:list",
 		"POST /admin/demo/order_item/edit": "create=demo:order-item:add; update=demo:order-item:edit",
+		"GET /admin/reference/options":     "system:post:list,demo:order-item:list",
 		"GET /admin/deleted-data/list":     "system:post:deleted:list,demo:order-item:deleted:list",
 		"POST /admin/deleted-data/preview": "system:post:deleted:list,demo:order-item:deleted:list",
 		"POST /admin/deleted-data/restore": "system:post:deleted:restore,demo:order-item:deleted:restore",
@@ -98,7 +99,8 @@ const testPermissionRules = `package middleware
 
 var permissionRules = map[string]permissionRule{
 	"GET /admin/post/list": {codes: []string{"system:post:list"}},
-	"GET /admin/deleted-data/list": {codes: []string{"system:post:deleted:list"}},
+	"GET /admin/reference/options": {codes: []string{"system:post:list"}},
+    "GET /admin/deleted-data/list": {codes: []string{"system:post:deleted:list"}},
 	"POST /admin/deleted-data/preview": {codes: []string{"system:post:deleted:list"}},
 	"POST /admin/deleted-data/restore": {codes: []string{"system:post:deleted:restore"}},
 	"POST /admin/deleted-data/purge": {codes: []string{"system:post:deleted:purge"}},

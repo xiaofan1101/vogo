@@ -22216,6 +22216,65 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.ReferenceOption": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "当前用户可见的识别字段，按列名返回",
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.ReferenceOptionsReq": {
+        "properties": {
+          "ids": {
+            "description": "按 ID 回显，最多 100 个十进制正整数",
+            "items": {
+              "maxLength": 19,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "keyword": {
+            "description": "在可见识别字段中搜索，最多返回 50 条",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "pid": {
+            "description": "树形父表的直接父节点 ID，0 代表根层",
+            "maxLength": 19,
+            "type": "string"
+          },
+          "table": {
+            "description": "生成器允许引用的租户业务表",
+            "maxLength": 63,
+            "type": "string"
+          }
+        },
+        "required": [
+          "table"
+        ],
+        "type": "object"
+      },
+      "admin.system.ReferenceOptionsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.ReferenceOption"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.RoleDeleteReq": {
         "properties": {
           "ids": {
@@ -70805,6 +70864,134 @@
         "x-permission": "system:queue:retry",
         "x-request-type": "QueueRetryReq",
         "x-response-type": "QueueRetryRes"
+      }
+    },
+    "/api/v1/admin/reference/options": {
+      "get": {
+        "operationId": "ReferenceOptions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "table",
+            "required": true,
+            "schema": {
+              "description": "生成器允许引用的租户业务表",
+              "maxLength": 63,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "description": "在可见识别字段中搜索，最多返回 50 条",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "schema": {
+              "description": "按 ID 回显，最多 100 个十进制正整数",
+              "items": {
+                "maxLength": 19,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 100,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pid",
+            "required": false,
+            "schema": {
+              "description": "树形父表的直接父节点 ID，0 代表根层",
+              "maxLength": 19,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.ReferenceOptionsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查询当前用户可见的父记录",
+        "tags": [
+          "引用选项"
+        ],
+        "x-permission": "agent-manager:configuration:list,agent-manager:environment:list,agent-manager:node:list,cms:article:list,cms:doc:list,config-center:app:list,config-center:item:list,job-center:alert:list,job-center:job:list,member:group:list,member:level:list,member:menu:list,member:notice:list,member:tenant-member:list,monitor:alert-rule:list,sms:template:list,system:attachment:list,system:cron:list,system:dept:list,system:dict-data:list,system:dict-type:list,system:menu:list,system:notice:list,system:post:list,system:role:list,system:user:list",
+        "x-request-type": "ReferenceOptionsReq",
+        "x-response-type": "ReferenceOptionsRes"
       }
     },
     "/api/v1/admin/role/delete": {

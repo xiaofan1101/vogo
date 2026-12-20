@@ -228,6 +228,15 @@
     "labelValue": "{label}: {value}",
     "withNote": "{text} ({note})"
   },
+  "colorInput": {
+    "pick": "เลือกสี",
+    "invalid": "ป้อนสีในรูปแบบ #RRGGBB"
+  },
+  "attachmentUpload": {
+    "file": "ไฟล์แนบ {id}",
+    "limit": "แนบไฟล์ได้สูงสุด {count} ไฟล์",
+    "failed": "อัปโหลด {names} ไม่สำเร็จ"
+  },
   "avatarUpload": {
     "change": "เปลี่ยนรูปโปรไฟล์",
     "cropFailed": "ตัดรูปภาพไม่สำเร็จ กรุณาลองใช้รูปภาพอื่น",

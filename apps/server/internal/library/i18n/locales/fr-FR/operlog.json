@@ -217,6 +217,7 @@
   "operlog.modules.post": "Gestion des postes",
   "operlog.modules.profiling": "Diagnostic des performances",
   "operlog.modules.queue": "Files d'attente métier",
+  "operlog.modules.reference": "Options de référence",
   "operlog.modules.role": "Gestion des rôles",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "Configuration de stockage",

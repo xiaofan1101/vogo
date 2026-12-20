@@ -228,6 +228,15 @@
     "labelValue": "{label}: {value}",
     "withNote": "{text} ({note})"
   },
+  "colorInput": {
+    "pick": "Farbe auswählen",
+    "invalid": "Farbe im Format #RRGGBB eingeben"
+  },
+  "attachmentUpload": {
+    "file": "Anhang {id}",
+    "limit": "Höchstens {count} Dateien zulässig",
+    "failed": "Upload von {names} fehlgeschlagen"
+  },
   "avatarUpload": {
     "change": "Avatar ändern",
     "cropFailed": "Das Bild konnte nicht zugeschnitten werden. Bitte versuchen Sie es mit einem anderen Bild",

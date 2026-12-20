@@ -217,6 +217,7 @@
   "operlog.modules.post": "職位管理",
   "operlog.modules.profiling": "效能診斷",
   "operlog.modules.queue": "業務佇列",
+  "operlog.modules.reference": "引用選項",
   "operlog.modules.role": "角色管理",
   "operlog.modules.sms": "簡訊",
   "operlog.modules.storage-config": "儲存設定",

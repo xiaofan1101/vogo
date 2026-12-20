@@ -228,6 +228,15 @@
     "labelValue": "{label}: {value}",
     "withNote": "{text} ({note})"
   },
+  "colorInput": {
+    "pick": "Pilih warna",
+    "invalid": "Masukkan warna dalam format #RRGGBB"
+  },
+  "attachmentUpload": {
+    "file": "Lampiran {id}",
+    "limit": "Anda dapat melampirkan hingga {count} berkas",
+    "failed": "Gagal mengunggah {names}"
+  },
   "avatarUpload": {
     "change": "Ganti avatar",
     "cropFailed": "Gagal memangkas gambar, coba gambar lain",

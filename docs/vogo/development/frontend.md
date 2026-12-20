@@ -222,6 +222,11 @@ async function handleOk() {
 }
 ```
 
+### 生成器公共控件
+
+- [ReferenceSelect](../../../apps/web-antd-vogo/src/components/reference-select.vue) 用 `table` 指定父表，`tree` 开启逐层加载。单选绑定字符串 ID，`mode="multiple"` 绑定字符串数组，组件负责搜索和回显。
+- [AttachmentUpload](../../../apps/web-antd-vogo/src/components/attachment-upload.vue) 只绑定附件 ID。用 `kind` 区分图片和文件，`multiple` 开启多选。列表用 [AttachmentCell](../../../apps/web-antd-vogo/src/components/attachment-cell.vue) 展示首项及总数。颜色使用 [ColorInput](../../../apps/web-antd-vogo/src/components/color-input.vue)，非空值格式为 `#RRGGBB`。
+
 ## 6. 列表约定（测试检查）
 
 `src/views/__tests__` 的测试扫描所有页面：
@@ -254,6 +259,7 @@ async function handleOk() {
   <DictSelect v-model:value="formState.gender" type="sys_user_gender" value-type="number" />
   ```
 
+- 单选按钮和多选框分别用 [DictRadio](../../../apps/web-antd-vogo/src/components/dict-radio.vue) 和 [DictCheckbox](../../../apps/web-antd-vogo/src/components/dict-checkbox.vue)。`DictSelect` 设置 `mode="multiple"` 后与多选框一样绑定字符串数组。
 - 脚本里取选项用 `useDictOptions`；字典修改后调用 `invalidateDictOptions()`。缓存按语言分开。
 - 引用的字典编码必须是存在的平台内置字典，细则见[字典约定](dictionaries.md)。
 

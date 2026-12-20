@@ -228,6 +228,15 @@
     "labelValue": "{label}: {value}",
     "withNote": "{text} ({note})"
   },
+  "colorInput": {
+    "pick": "Chọn màu",
+    "invalid": "Nhập màu theo định dạng #RRGGBB"
+  },
+  "attachmentUpload": {
+    "file": "Tệp đính kèm {id}",
+    "limit": "Có thể đính kèm tối đa {count} tệp",
+    "failed": "Không thể tải lên {names}"
+  },
   "avatarUpload": {
     "change": "Đổi ảnh đại diện",
     "cropFailed": "Không cắt được ảnh. Hãy thử ảnh khác.",

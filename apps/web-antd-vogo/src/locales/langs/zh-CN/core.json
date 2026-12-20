@@ -228,6 +228,15 @@
     "labelValue": "{label}：{value}",
     "withNote": "{text}（{note}）"
   },
+  "colorInput": {
+    "pick": "选择颜色",
+    "invalid": "请输入 #RRGGBB 格式的颜色值"
+  },
+  "attachmentUpload": {
+    "file": "附件 {id}",
+    "limit": "最多可添加 {count} 个附件",
+    "failed": "以下文件上传失败：{names}"
+  },
   "avatarUpload": {
     "change": "更换头像",
     "cropFailed": "图片裁剪失败，请换一张图片再试",

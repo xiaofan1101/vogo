@@ -228,6 +228,15 @@
     "labelValue": "{label}：{value}",
     "withNote": "{text}（{note}）"
   },
+  "colorInput": {
+    "pick": "色を選択",
+    "invalid": "色を #RRGGBB 形式で入力してください"
+  },
+  "attachmentUpload": {
+    "file": "添付ファイル {id}",
+    "limit": "添付できるファイルは {count} 件までです",
+    "failed": "{names} をアップロードできませんでした"
+  },
   "avatarUpload": {
     "change": "アバターを変更",
     "cropFailed": "画像のトリミングに失敗しました。別の画像でもう一度お試しください",

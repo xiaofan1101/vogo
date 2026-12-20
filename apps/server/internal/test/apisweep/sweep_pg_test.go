@@ -38,6 +38,7 @@ func TestEveryAPIRouteRunsPostgres(t *testing.T) {
 	}
 	s.login(t)
 	s.setup(t)
+	s.checkReferenceOptions(t)
 	for _, op := range ordered(ops) {
 		s.run(t, op)
 	}

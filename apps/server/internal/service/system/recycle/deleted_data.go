@@ -17,6 +17,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
@@ -79,7 +80,12 @@ func deletedDataRequiredCodes(key, action string) []string {
 }
 
 func deletedDataQuery(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, scope systemaccess.DataScopeContext) *gdb.Model {
-	query := resource.Query(ctx).TX(tx).Unscoped().As("d").WhereNotNull("d.deleted_at")
+	return scopedResourceQuery(ctx, tx, resource, scope).WhereNotNull("d.deleted_at")
+}
+
+// scopedResourceQuery 共用资源过滤和数据范围。调用方明确限制活动记录或已删除记录。
+func scopedResourceQuery(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, scope systemaccess.DataScopeContext) *gdb.Model {
+	query := resource.Query(ctx).TX(tx).Unscoped().As("d")
 	if !resource.NoTenant {
 		query = query.Where("d.tenant_id", bizctx.TenantID(ctx))
 	}
@@ -108,11 +114,67 @@ func deletedDataQuery(ctx context.Context, tx gdb.TX, resource recyclecatalog.De
 		}, scope)
 	}
 	// Creator-based resources use a tenant-scoped subquery. Unscoped applies
-	// only to deleted records, never to the users defining the current scope.
+	// only to the target resource, never to the users defining the current scope.
 	creators := systemaccess.ApplyDataScopeModelCondition(dao.AdminUser.Ctx(ctx).TX(tx).
 		Where(do.AdminUser{TenantId: bizctx.TenantID(ctx)}),
 		systemaccess.DataScopeColumns{UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).Fields("id")
 	return query.WhereIn("d.created_by", creators)
+}
+
+func visibleResourceFields(key string, resource recyclecatalog.DeletedDataResource, policy fieldpolicy.Policy) []string {
+	visible := []string{}
+	for _, column := range resource.Fields {
+		if policy.Visible(systemaccess.FieldColumnRef(key, column)) {
+			visible = append(visible, column)
+		}
+	}
+	return visible
+}
+
+func searchResourceFields(ctx context.Context, query *gdb.Model, resource recyclecatalog.DeletedDataResource, keyword string) *gdb.Model {
+	if keyword := strings.TrimSpace(keyword); keyword != "" {
+		parts, args := []string{}, []any{}
+		for _, field := range resource.Fields {
+			if paramsColumn, translated := resource.TextParams[field]; translated {
+				if paramsColumn != "" {
+					paramsColumn = "d." + paramsColumn
+				}
+				condition, conditionArgs := i18n.SearchCondition(ctx, "d."+field, paramsColumn, i18n.Keys(nil), keyword)
+				parts = append(parts, condition)
+				args = append(args, conditionArgs...)
+				continue
+			}
+			parts = append(parts, "d."+field+" ILIKE ?")
+			args = append(args, pgmodel.LikeContains(keyword))
+		}
+		if len(parts) == 0 {
+			query = query.Where("FALSE")
+		} else {
+			query = query.Where("("+strings.Join(parts, " OR ")+")", args...)
+		}
+	}
+	return query
+}
+
+func appendResourceFields(fields []string, resource recyclecatalog.DeletedDataResource) []string {
+	for _, field := range resource.Fields {
+		fields = append(fields, "d."+field)
+		if paramsColumn := resource.TextParams[field]; paramsColumn != "" {
+			fields = append(fields, "d."+paramsColumn+" AS "+field+"_text_params")
+		}
+	}
+	return fields
+}
+
+func resourceValues(ctx context.Context, row gdb.Record, resource recyclecatalog.DeletedDataResource) map[string]string {
+	values := make(map[string]string, len(resource.Fields))
+	for _, field := range resource.Fields {
+		values[field] = row[field].String()
+		if _, translated := resource.TextParams[field]; translated {
+			values[field] = i18n.Stored(ctx, row[field].String(), row[field+"_text_params"].String())
+		}
+	}
+	return values
 }
 
 func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInput) (*model.DeletedDataListOutput, error) {
@@ -133,40 +195,14 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		if err != nil {
 			return err
 		}
-		visible := []string{}
-		for _, column := range resource.Fields {
-			if policy.Visible(systemaccess.FieldColumnRef(input.Resource, column)) {
-				visible = append(visible, column)
-			}
-		}
-		resource.Fields = visible
+		resource.Fields = visibleResourceFields(input.Resource, resource, policy)
 
 		scope, err := currentDeletedDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
 		query := deletedDataQuery(ctx, tx, resource, scope)
-		if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-			parts, args := []string{}, []any{}
-			for _, field := range resource.Fields {
-				if paramsColumn, translated := resource.TextParams[field]; translated {
-					if paramsColumn != "" {
-						paramsColumn = "d." + paramsColumn
-					}
-					condition, conditionArgs := i18n.SearchCondition(ctx, "d."+field, paramsColumn, i18n.Keys(nil), keyword)
-					parts = append(parts, condition)
-					args = append(args, conditionArgs...)
-					continue
-				}
-				parts = append(parts, "d."+field+" ILIKE ?")
-				args = append(args, pgmodel.LikeContains(keyword))
-			}
-			if len(parts) == 0 {
-				query = query.Where("FALSE")
-			} else {
-				query = query.Where("("+strings.Join(parts, " OR ")+")", args...)
-			}
-		}
+		query = searchResourceFields(ctx, query, resource, input.Keyword)
 		output.Total, err = query.Count()
 		if err != nil {
 			return err
@@ -181,12 +217,7 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		if resource.Table == "sys_dict_data" {
 			fields = append(fields, "d.delete_parent_id")
 		}
-		for _, field := range resource.Fields {
-			fields = append(fields, "d."+field)
-			if paramsColumn := resource.TextParams[field]; paramsColumn != "" {
-				fields = append(fields, "d."+paramsColumn+" AS "+field+"_text_params")
-			}
-		}
+		fields = appendResourceFields(fields, resource)
 		rows, err := query.Fields(strings.Join(fields, ",")).Order("d.deleted_at DESC, d.id DESC").
 			Limit((input.Page-1)*input.PageSize, input.PageSize).All()
 		if err != nil {
@@ -209,7 +240,7 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 			}
 		}
 		for _, row := range rows {
-			item := model.DeletedDataItem{Id: row["id"].String(), Values: map[string]string{},
+			item := model.DeletedDataItem{Id: row["id"].String(), Values: resourceValues(ctx, row, resource),
 				DeletedAt: viewtime.Format(row["deleted_at"].GTime()), DeletedBy: names[row["deleted_by"].Int64()]}
 			if !policy.CanView(input.Resource, "deletedAt") {
 				item.DeletedAt = ""
@@ -233,12 +264,6 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 			}
 			if resource.Batch && row["delete_batch_id"].Int64() <= 0 {
 				item.RestoreBlockedReason = "missingDeletionBatch"
-			}
-			for _, field := range resource.Fields {
-				item.Values[field] = row[field].String()
-				if _, translated := resource.TextParams[field]; translated {
-					item.Values[field] = i18n.Stored(ctx, row[field].String(), row[field+"_text_params"].String())
-				}
 			}
 			output.Items = append(output.Items, item)
 		}

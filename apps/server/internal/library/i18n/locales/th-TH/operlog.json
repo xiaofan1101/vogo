@@ -217,6 +217,7 @@
   "operlog.modules.post": "การจัดการตำแหน่ง",
   "operlog.modules.profiling": "การวินิจฉัยประสิทธิภาพ",
   "operlog.modules.queue": "คิวธุรกิจ",
+  "operlog.modules.reference": "ตัวเลือกการอ้างอิง",
   "operlog.modules.role": "การจัดการบทบาท",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "การตั้งค่าที่เก็บข้อมูล",

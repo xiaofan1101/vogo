@@ -217,6 +217,7 @@
   "operlog.modules.post": "Puestos",
   "operlog.modules.profiling": "Diagnóstico de rendimiento",
   "operlog.modules.queue": "Colas de negocio",
+  "operlog.modules.reference": "Opciones de referencia",
   "operlog.modules.role": "Roles",
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "Almacenamiento",

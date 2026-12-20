@@ -217,6 +217,7 @@
   "operlog.modules.post": "إدارة المناصب",
   "operlog.modules.profiling": "تشخيص الأداء",
   "operlog.modules.queue": "قوائم انتظار الأعمال",
+  "operlog.modules.reference": "خيارات المرجع",
   "operlog.modules.role": "إدارة الأدوار",
   "operlog.modules.sms": "الرسائل النصية",
   "operlog.modules.storage-config": "إعدادات التخزين",

@@ -228,6 +228,15 @@
     "labelValue": "{label}: {value}",
     "withNote": "{text} ({note})"
   },
+  "colorInput": {
+    "pick": "اختر لونًا",
+    "invalid": "أدخل لونًا بالتنسيق ‎#RRGGBB"
+  },
+  "attachmentUpload": {
+    "file": "مرفق {id}",
+    "limit": "يمكنك إرفاق ما يصل إلى {count} من الملفات",
+    "failed": "تعذّر رفع {names}"
+  },
   "avatarUpload": {
     "change": "تغيير الصورة الرمزية",
     "cropFailed": "فشل قص الصورة، جرّب صورة أخرى",

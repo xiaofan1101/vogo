@@ -228,6 +228,15 @@
     "labelValue": "{label} : {value}",
     "withNote": "{text} ({note})"
   },
+  "colorInput": {
+    "pick": "Choisir une couleur",
+    "invalid": "Saisissez une couleur au format #RRGGBB"
+  },
+  "attachmentUpload": {
+    "file": "Pièce jointe {id}",
+    "limit": "Vous pouvez joindre jusqu’à {count} fichiers",
+    "failed": "Échec de l’envoi de {names}"
+  },
   "avatarUpload": {
     "change": "Changer d'avatar",
     "cropFailed": "Échec du recadrage de l'image, veuillez essayer avec une autre image",

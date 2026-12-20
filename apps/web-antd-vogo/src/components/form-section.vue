@@ -10,11 +10,11 @@ withDefaults(defineProps<{ columns?: 1 | 2 | 3 | 4; icon?: string; title?: strin
 
 <template>
   <section class="form-section">
-    <h3 v-if="title" class="mb-3 flex items-center gap-3 text-lg font-semibold">
+    <h3 v-if="title" class="mb-3 flex items-center gap-2 text-base font-semibold">
       <IconifyIcon
         v-if="icon"
         :icon="icon"
-        class="text-primary size-6 shrink-0"
+        class="text-primary size-4.5 shrink-0"
         aria-hidden="true"
       />
       {{ title }}

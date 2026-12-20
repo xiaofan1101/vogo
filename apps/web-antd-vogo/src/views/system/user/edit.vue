@@ -542,7 +542,6 @@ async function handleOk() {
   align-items: center;
   padding: 14px 18px;
   margin-block-start: 24px;
-  font-size: 16px;
   overflow-wrap: anywhere;
   background: hsl(var(--primary) / 6%);
   border: 1px solid hsl(var(--primary) / 28%);

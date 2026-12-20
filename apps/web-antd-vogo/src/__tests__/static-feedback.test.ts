@@ -5,12 +5,12 @@ import { createApp, h, nextTick, resolveComponent } from 'vue';
 import { changeLocale } from '@vben/locales';
 import { setTemporaryThemeMode, updatePreferences } from '@vben/preferences';
 
-import { ConfigProvider, Input, message, Modal, notification, theme } from 'ant-design-vue';
+import { Input, message, Modal, notification, theme } from 'ant-design-vue';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { registerAntdComponents } from '../adapter/antd-components';
 import { syncStaticFeedback } from '../adapter/antd-config';
 import App from '../app.vue';
-import { registerFieldAwareControls } from '../components/field-aware-controls';
 import FormDrawer from '../components/form-drawer.vue';
 import { setupI18n } from '../locales';
 
@@ -19,6 +19,7 @@ vi.mock('@vben/hooks', () => ({
   useAntdDesignTokens: () => ({ tokens: { colorPrimary: '#006be6' } }),
 }));
 
+vi.mock('../api/request', () => ({ requestClient: {} }));
 vi.mock('../composables/use-field-access', () => ({
   useFieldAccess: () => ({ canEdit: () => false, canView: () => true }),
 }));
@@ -112,20 +113,20 @@ describe('static feedback on the dark Arabic app', () => {
   });
 });
 
-it('keeps the first notification in RTL when rendering a drawer and a read-only field', async () => {
-  const { app, pageHash } = await createArabicApp(() => [
-    h(FormDrawer, { open: false, title: 'Edit' }),
-    h(resolveComponent('AFormItem'), { name: 'name' }, () => h(Input)),
-  ]);
-  app.component('AConfigProvider', ConfigProvider);
-  app.component('ADrawer', () => null);
-  app.component('AButton', () => null);
-  registerFieldAwareControls(app);
+it('keeps the page theme and RTL for a drawer, a read-only field and the first notification', async () => {
+  const { app, pageHash } = await createArabicApp(() =>
+    h(FormDrawer, { open: true, title: 'Edit' }, () =>
+      h(resolveComponent('AFormItem'), { name: 'name' }, () => h(Input)),
+    ),
+  );
+  registerAntdComponents(app);
   const host = document.createElement('div');
   try {
     app.mount(host);
     await nextTick();
-    expect(host.querySelector('input')?.disabled).toBe(true);
+    const field = document.querySelector<HTMLInputElement>('.ant-drawer-rtl input');
+    expect(field?.disabled).toBe(true);
+    expect(field?.classList).toContain(pageHash());
     notification.open({ duration: 0, message: 'تم الحفظ' });
     await nextTick();
     expect(document.querySelector('.ant-notification')?.classList).toContain(

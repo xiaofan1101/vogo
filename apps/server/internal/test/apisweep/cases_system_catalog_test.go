@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"vogo/internal/library/recyclecatalog"
+	systemconfig "vogo/internal/service/system/config"
 )
 
 // 菜单、字典类型、回收站、定时任务的用例。
@@ -29,6 +30,25 @@ var sysMenuFields = []string{"id", "pid", "name", "title", "path", "component", 
 
 func systemCatalogCases() map[string]caseFunc {
 	return map[string]caseFunc{
+		"GET /admin/oper-log/list": func(c *caseCtx, req *request) {
+			if c.variant == variantFull {
+				modules := c.mustCall("GET /admin/oper-log/modules", c.env().tenant, request{})
+				req.query["module"] = firstItem(modules, "items")["value"]
+			}
+		},
+		// 只回填准备阶段设好的平台会员登录站点。配置页的分组、只读项和密文不能直接用作保存参数。
+		"POST /admin/config/settings": func(c *caseCtx, req *request) {
+			if c.variant == variantRoundTrip {
+				sysAsPlatform(c, req)
+				settings := c.mustCall("GET /admin/config/settings", c.env().platform, request{})
+				const key = systemconfig.MemberLoginOriginKey
+				row := sysFindRow(settings["items"], "key", key)
+				if row["value"] != memberSiteOrigin {
+					c.s.t.Fatal("未读取到巡检配置的会员登录站点")
+				}
+				req.body = map[string]any{"values": map[string]any{key: row["value"]}}
+			}
+		},
 		"POST /admin/menu/create":      sysEditMenuCase,
 		"POST /admin/menu/update":      sysEditMenuCase,
 		"POST /admin/menu/sort":        sysSortMenuCase,

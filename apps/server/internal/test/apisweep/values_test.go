@@ -30,12 +30,13 @@ var uniqueSeq atomic.Int64
 
 // request 是一次调用的参数：查询参数、JSON 请求体或上传文件；as 不为空时只用这个身份调用。
 type request struct {
-	query  map[string]any
-	body   map[string]any
-	files  map[string]string // 字段名 → 文件种类（见 fileContent）
-	header map[string]string // 额外的请求头，例如企业登录回调要带上发起登录时下发的 Cookie
-	as     *identity
-	after  func() // 本次请求完成后清理用例临时状态
+	query     map[string]any
+	body      map[string]any
+	files     map[string]string // 字段名 → 文件种类（见 fileContent）
+	header    map[string]string // 额外的请求头，例如企业登录回调要带上发起登录时下发的 Cookie
+	as        *identity
+	wantError *failureExpectation // 只有显式反例填写，不能替代正向调用
+	after     func()              // 本次请求完成后清理用例临时状态
 }
 
 type builder struct {
@@ -51,6 +52,11 @@ func build(op *operation, h *harvest, variant string) (request, bool) {
 	for name, s := range op.queryParams {
 		if v, ok := b.field(name, s, op.required[name]); ok {
 			req.query[name] = v
+		}
+	}
+	if variant == variantFull && op.queryParams["sortBy"] != nil {
+		if fields := listSortFields(op); len(fields) > 0 {
+			req.query["sortBy"], req.query["sortDirection"] = fields[0], "asc"
 		}
 	}
 	for name, s := range op.pathParams {

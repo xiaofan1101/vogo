@@ -374,7 +374,7 @@ func (s *Service) Test(ctx context.Context, id int64) error {
 	}
 	sender, err := forward.NewSender(config)
 	if err != nil {
-		return sendFailed(err)
+		return sendFailed(ctx, err)
 	}
 	defer func() { _ = sender.Close() }()
 	sendCtx, cancel := context.WithTimeout(ctx, forward.RequestTimeout)
@@ -382,7 +382,7 @@ func (s *Service) Test(ctx context.Context, id int64) error {
 	event := forward.Event{ID: "test:" + strconv.FormatInt(snowflake.GenID(), 10), Type: "test", TenantID: tenantID, Time: time.Now(),
 		Fields: map[string]any{"message": i18n.Text(i18n.Default, "logforward.test_message", nil), "target": target.Name}}
 	if err := sender.Send(sendCtx, []forward.Event{event}); err != nil {
-		return sendFailed(err)
+		return sendFailed(ctx, err)
 	}
 	return nil
 }

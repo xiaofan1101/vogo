@@ -30,6 +30,7 @@ type response struct {
 	Status  int
 	Code    int
 	Message string
+	Reason  string
 	TraceID string
 	Data    any
 	Raw     string
@@ -132,6 +133,7 @@ func decodeResponse(httpResp *http.Response, raw []byte) response {
 	if code, ok := envelope["code"].(json.Number); ok {
 		n, _ := code.Int64()
 		out.Code = int(n)
+		out.Reason, _ = envelope["reason"].(string)
 		out.Message, _ = envelope["message"].(string)
 		out.TraceID, _ = envelope["traceId"].(string)
 		out.Data = envelope["data"]

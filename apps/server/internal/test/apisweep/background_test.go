@@ -3,6 +3,7 @@ package apisweep
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"testing"
 	"time"
 
@@ -53,10 +54,16 @@ func (s *sweep) runAllCrons(t *testing.T) []string {
 	for i, item := range items {
 		row, _ := item.(map[string]any)
 		requestID := fmt.Sprintf("apisweep-background-%04d-%d", i, time.Now().UnixNano())
-		res = s.do(run, s.env.platform, "background", request{query: map[string]any{},
-			body: map[string]any{"id": row["id"], "requestId": requestID}})
+		req := request{body: map[string]any{"id": row["id"], "requestId": requestID}}
+		// test-data.sql 特意保留了一个未注册处理函数的停用任务，手动执行应明确拒绝。
+		if row["invokeTarget"] == "vd_test_missing_handler" {
+			req.wantError = &failureExpectation{Status: http.StatusBadRequest, Code: consts.CodeParamInvalid, Reason: "cron.handler_not_registered"}
+		}
+		res = s.do(run, s.env.platform, "background", req)
 		if res.Code == consts.CodeSuccess {
 			requestIDs = append(requestIDs, "manual:"+requestID)
+		} else if req.wantError == nil {
+			t.Errorf("后台阶段：定时任务 %v 未能排队，HTTP %d code=%d reason=%s", row["id"], res.Status, res.Code, res.Reason)
 		}
 	}
 	return requestIDs

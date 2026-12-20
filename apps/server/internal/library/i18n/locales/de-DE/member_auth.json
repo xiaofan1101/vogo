@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "Die Einstellungen der Plattform-Anmeldeanwendung stehen in Konflikt. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
   "member_auth.provider_unavailable": "Diese Anmeldemethode ist nicht verfügbar. Bitte wählen Sie eine andere.",
   "member_auth.qr_already_used": "Dieser QR-Code wurde bereits verwendet. Bitte aktualisieren Sie ihn und scannen Sie erneut.",
+  "member_auth.qr_confirmation_required": "Bestätigen Sie die Anmeldung per QR-Code, um fortzufahren.",
   "member_auth.qr_expired": "Der QR-Code ist abgelaufen. Bitte aktualisieren Sie ihn und scannen Sie erneut.",
   "member_auth.reauthentication_failed": "Die Verifizierung ist fehlgeschlagen. Bitte verifizieren Sie sich erneut.",
   "member_auth.reauthentication_required": "Ihre Verifizierung ist abgelaufen. Bitte verifizieren Sie sich erneut, bevor Sie fortfahren.",

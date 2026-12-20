@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "يرجى اختيار من 1 إلى 500 مستأجر موجود",
   "logforward.secret_reenter": "بعد تغيير النوع أو العنوان أو طريقة المصادقة، يرجى إدخال كلمة المرور أو الرمز المميز أو API Key مجددًا",
   "logforward.secret_required": "يرجى إدخال كلمة المرور أو الرمز المميز أو API Key",
-  "logforward.send_failed": "فشل الإرسال: {error}",
+  "logforward.send_failed": "تعذّر الإرسال. تحقّق من إعدادات الوجهة واتصال الشبكة.",
   "logforward.source_type_invalid": "لا يمكن أن يتجاوز sourcetype في Splunk 128 حرفًا",
   "logforward.target_not_found": "هدف إعادة التوجيه غير موجود",
   "logforward.test_message": "هذا سجل اختباري لإعادة توجيه السجلات",

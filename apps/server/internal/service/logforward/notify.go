@@ -179,7 +179,8 @@ func jsonStrings(value *gjson.Json) []string {
 	return value.Var().Strings()
 }
 
-// sendFailed 把发送失败的原因转成给页面看的报错：去掉可能带凭据的内容。
-func sendFailed(err error) error {
-	return inputerror.Invalid("logforward.send_failed", i18n.Params{"error": safelog.PublicMessage(err, 500)})
+// 测试外发的网络诊断只记在服务端，租户页面不返回 DNS 和内部地址。
+func sendFailed(ctx context.Context, err error) error {
+	g.Log().Warningf(withoutForward(ctx), "测试日志外发失败 error=%s", safelog.DiagnosticError(err))
+	return inputerror.Invalid("logforward.send_failed")
 }

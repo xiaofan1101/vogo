@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "Sélectionnez de 1 à 500 locataires existants.",
   "logforward.secret_reenter": "Saisissez à nouveau le mot de passe, le jeton ou la clé API après avoir modifié le type, l'adresse ou l'authentification",
   "logforward.secret_required": "Saisissez le mot de passe, le jeton ou la clé API.",
-  "logforward.send_failed": "Échec de l'envoi : {error}",
+  "logforward.send_failed": "Échec de l’envoi. Vérifiez les paramètres de destination et la connexion réseau.",
   "logforward.source_type_invalid": "Le sourcetype Splunk ne peut pas dépasser 128 caractères.",
   "logforward.target_not_found": "La destination n'existe pas.",
   "logforward.test_message": "Ceci est une entrée de test du transfert des journaux.",

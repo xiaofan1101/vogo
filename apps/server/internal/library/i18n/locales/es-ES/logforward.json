@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "Seleccione entre 1 y 500 inquilinos existentes.",
   "logforward.secret_reenter": "Después de cambiar el tipo, la dirección o el método de autenticación, vuelva a introducir la contraseña, el token o la clave de API",
   "logforward.secret_required": "Introduzca la contraseña, el token o la clave de API.",
-  "logforward.send_failed": "No se pudo enviar: {error}",
+  "logforward.send_failed": "Error al enviar. Comprueba la configuración del destino y la conexión de red.",
   "logforward.source_type_invalid": "El sourcetype de Splunk no puede superar los 128 caracteres.",
   "logforward.target_not_found": "El destino de reenvío no existe.",
   "logforward.test_message": "Esta es una entrada de prueba del reenvío de registros.",

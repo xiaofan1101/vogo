@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "存在するテナントを 1～500 件選択してください",
   "logforward.secret_reenter": "種類、アドレス、または認証方式を変更した場合は、パスワード、トークン、または API Key を再入力してください",
   "logforward.secret_required": "パスワード、トークン、または API Key を入力してください",
-  "logforward.send_failed": "送信に失敗しました：{error}",
+  "logforward.send_failed": "送信できませんでした。転送先の設定とネットワーク接続を確認してください。",
   "logforward.source_type_invalid": "Splunk sourcetype は 128 文字以内で入力してください",
   "logforward.target_not_found": "転送先が存在しません",
   "logforward.test_message": "これはログ転送のテストログです",

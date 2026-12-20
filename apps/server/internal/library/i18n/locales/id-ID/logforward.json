@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "Pilih 1 hingga 500 tenant yang ada.",
   "logforward.secret_reenter": "Masukkan lagi kata sandi, token, atau kunci API setelah mengubah tipe, alamat, atau autentikasi",
   "logforward.secret_required": "Masukkan kata sandi, token, atau kunci API.",
-  "logforward.send_failed": "Pengiriman gagal: {error}",
+  "logforward.send_failed": "Gagal mengirim. Periksa pengaturan tujuan dan koneksi jaringan.",
   "logforward.source_type_invalid": "Sourcetype Splunk paling banyak 128 karakter.",
   "logforward.target_not_found": "Tujuan tidak ada.",
   "logforward.test_message": "Ini adalah entri uji penerusan log.",

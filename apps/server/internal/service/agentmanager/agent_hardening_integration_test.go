@@ -115,7 +115,7 @@ func newAgentFixture(t *testing.T) agentFixture {
 func (f agentFixture) enroll(t *testing.T, token, agentID string, key *ecdsa.PrivateKey) (*agentEnrollmentResult, error) {
 	t.Helper()
 	return f.service.EnrollAgent(context.Background(), token, "default", f.environmentCode, f.machineID, agentmodel.AgentTypeTask, agentID,
-		agentEnrollmentRequest{Name: agentID, CSRPEM: enrollmentCSRPEM(t, key, agentID)})
+		EnrollmentRequest{Name: agentID, CSRPEM: enrollmentCSRPEM(t, key, agentID)})
 }
 
 func (f agentFixture) nodeStatus(t *testing.T, agentID string) (int64, string) {

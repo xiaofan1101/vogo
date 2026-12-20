@@ -52,11 +52,13 @@ func (s *Service) Start(ctx context.Context) {
 	identityStart.Do(func() {
 		go func() {
 			cursor := ""
-			runIdentityDispatcher(ctx, time.Second, func(ctx context.Context) ([]identityCandidate, error) { return scanIdentityCandidates(ctx, &cursor) }, func(ctx context.Context, c identityCandidate) error { return s.processIdentitySync(ctx, c.SourceID) })
+			runIdentityDispatcher(ctx, time.Second, func(ctx context.Context) ([]identityCandidate, error) { return scanIdentityCandidates(ctx, &cursor) }, func(ctx context.Context, c identityCandidate) error { return s.ProcessIdentitySync(ctx, c.SourceID) })
 		}()
 	})
 }
-func (s *Service) processIdentitySync(ctx context.Context, sourceID int64) error {
+
+// ProcessIdentitySync 在当前租户中领取该身份源的同步任务并拉取目录快照。
+func (s *Service) ProcessIdentitySync(ctx context.Context, sourceID int64) error {
 	return s.processIdentitySyncWithReader(ctx, sourceID, func(ctx context.Context, cfg directory.Config) (directory.Snapshot, error) {
 		p, err := directory.New(cfg)
 		if err != nil {

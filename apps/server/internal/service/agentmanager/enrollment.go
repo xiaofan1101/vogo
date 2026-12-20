@@ -38,7 +38,8 @@ const (
 // enrollmentBodyReadTimeout 是读完接入请求体（最大 maxEnrollmentBodyBytes）的时限；测试中可调短。
 var enrollmentBodyReadTimeout = 30 * time.Second
 
-type agentEnrollmentRequest struct {
+// EnrollmentRequest 是 Agent 首次接入或续期时提交的名称和证书请求。
+type EnrollmentRequest struct {
 	Name     string `json:"name"`
 	CSRPEM   string `json:"csrPem"`
 	SourceIP string `json:"-"`
@@ -175,7 +176,7 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 	request.Body = http.MaxBytesReader(response, request.Body, maxEnrollmentBodyBytes)
 	decoder := json.NewDecoder(request.Body)
 	decoder.DisallowUnknownFields()
-	var input agentEnrollmentRequest
+	var input EnrollmentRequest
 	if err := decoder.Decode(&input); err != nil || ensureJSONEOF(decoder) != nil {
 		writeEnrollmentError(response, publicInputError("agent.enrollment_request_invalid"))
 		return
@@ -192,7 +193,7 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 	writeEnrollmentJSON(response, http.StatusOK, enrollmentHTTPResponse{Code: 0, Message: "success", Data: data})
 }
 
-func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentCode, machineID, agentType, agentID string, input agentEnrollmentRequest) (*agentEnrollmentResult, error) {
+func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentCode, machineID, agentType, agentID string, input EnrollmentRequest) (*agentEnrollmentResult, error) {
 	if agentType != agentmodel.AgentTypeTask || !safeEnvelopeIDPattern.MatchString(agentID) ||
 		!safeEnvelopeIDPattern.MatchString(machineID) || !safeEnvironmentCodePattern.MatchString(environmentCode) || strings.TrimSpace(tenantID) == "" {
 		return nil, publicInputError("agent.enrollment_identity_invalid")

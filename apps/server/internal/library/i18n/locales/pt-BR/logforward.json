@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "Selecione de 1 a 500 locatários existentes.",
   "logforward.secret_reenter": "Depois de alterar o tipo, o endereço ou o método de autenticação, informe novamente a senha, o token ou a API Key.",
   "logforward.secret_required": "Informe a senha, o token ou a API Key.",
-  "logforward.send_failed": "Falha no envio: {error}",
+  "logforward.send_failed": "Falha no envio. Verifique as configurações do destino e a conexão de rede.",
   "logforward.source_type_invalid": "O sourcetype do Splunk pode ter no máximo 128 caracteres.",
   "logforward.target_not_found": "O destino de encaminhamento não existe.",
   "logforward.test_message": "Este é um log de teste do encaminhamento de logs.",

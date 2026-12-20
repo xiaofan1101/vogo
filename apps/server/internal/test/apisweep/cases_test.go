@@ -6,16 +6,15 @@ import (
 	"vogo/internal/library/envelope"
 )
 
-// 自动填法调不通的接口在这里补用例，按模块分文件（cases_<模块>_test.go），在 init 里用 registerCases、
-// registerExpected 登记。用例能改参数、换身份，也能先调别的接口拿到要用的编号或凭证（见 caseCtx）。
+// 自动填法调不通的接口在这里补用例，按模块分文件（cases_<模块>_test.go），在 init 里用 registerCases 登记。
+// 用例能改参数、换身份，也能先调别的接口拿到要用的编号或凭证（见 caseCtx）。
 
 // caseFunc 调整一个接口的一次调用：改 req 的参数、文件或身份。
 type caseFunc func(c *caseCtx, req *request)
 
 var (
-	cases            = map[string]caseFunc{}
-	expectedFailures = map[string]string{} // 调不通的接口和原因（例如必须由第三方签名的回调）；能调通以后要删掉
-	notCalled        = map[string]string{} // 巡检不调用的接口和原因：调了会改源码目录这类巡检环境以外的东西
+	cases     = map[string]caseFunc{}
+	notCalled = map[string]string{} // 巡检不调用的接口和原因：调了会改源码目录这类巡检环境以外的东西
 )
 
 func registerCases(m map[string]caseFunc) {
@@ -55,15 +54,6 @@ func runAfterSuccess(key string) error {
 		return f()
 	}
 	return nil
-}
-
-func registerExpected(m map[string]string) {
-	for key, reason := range m {
-		if _, dup := expectedFailures[key]; dup {
-			panic("apisweep: duplicate expected failure " + key)
-		}
-		expectedFailures[key] = reason
-	}
 }
 
 // caseCtx 是用例能用的东西：收集到的编号、三种身份、调别的接口、读测试库。

@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "Конфликт настроек приложения для входа платформы. Обновите страницу и повторите попытку.",
   "member_auth.provider_unavailable": "Этот способ входа недоступен. Выберите другой.",
   "member_auth.qr_already_used": "Этот QR-код уже использован. Обновите его и отсканируйте снова.",
+  "member_auth.qr_confirmation_required": "Подтвердите вход по QR-коду, чтобы продолжить.",
   "member_auth.qr_expired": "Срок действия QR-кода истёк. Обновите его и отсканируйте снова.",
   "member_auth.reauthentication_failed": "Проверка не пройдена. Пройдите проверку снова.",
   "member_auth.reauthentication_required": "Срок вашей проверки истёк. Пройдите проверку снова, прежде чем продолжить.",

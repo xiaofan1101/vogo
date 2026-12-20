@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "Platform giriş uygulaması ayarlarında çakışma var. Sayfayı yenileyip tekrar deneyin.",
   "member_auth.provider_unavailable": "Bu giriş yöntemi şu anda kullanılamıyor. Lütfen başka bir yöntem seçin.",
   "member_auth.qr_already_used": "Bu QR kodu zaten kullanıldı. Yenileyip yeniden tarayın.",
+  "member_auth.qr_confirmation_required": "Devam etmek için QR koduyla girişi onaylayın.",
   "member_auth.qr_expired": "QR kodunun süresi doldu. Yenileyip yeniden tarayın.",
   "member_auth.reauthentication_failed": "Kimlik doğrulaması başarısız oldu. Lütfen yeniden doğrulayın.",
   "member_auth.reauthentication_required": "Kimlik doğrulamanızın süresi doldu. Devam etmeden önce yeniden doğrulayın.",

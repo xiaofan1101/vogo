@@ -144,14 +144,10 @@ func systemAccountCases() map[string]caseFunc {
 			a := sysMfaAccount(c, "mfa_codes")
 			req.as, req.body = &a.who, map[string]any{"code": a.nextCode()}
 		},
-		// 关闭的是上面「开启二次验证」那一步开起来的账号，要当前密码加动态码。
+		// 关闭后不能重复使用同一个账号。每种填法对应自己已启用二次验证的账号。
 		"POST /admin/user/mfa/disable": func(c *caseCtx, req *request) {
-			for _, variant := range []string{variantRequired, variantRoundTrip} {
-				if a := sysState(c).accounts["mfa_toggle_"+variant]; a != nil && len(a.secret) > 0 {
-					req.as, req.body = &a.who, map[string]any{"password": sweepPassword, "code": a.nextCode()}
-					return
-				}
-			}
+			a := sysMfaAccount(c, "mfa_toggle_"+c.variant)
+			req.as, req.body = &a.who, map[string]any{"password": sweepPassword, "code": a.nextCode()}
 		},
 		// 管理员重置别人的二次验证：对开着二次验证的巡检账号做（重置后它的会话失效，之后不再用它）。
 		"POST /admin/user/mfa/reset": func(c *caseCtx, req *request) {
@@ -190,6 +186,22 @@ func systemAccountCases() map[string]caseFunc {
 			sysTenantAccount(c, "password").who = identity{}
 			a := sysLoggedIn(c, "password")
 			req.as, req.body = &a.who, map[string]any{"oldPassword": sweepPassword, "newPassword": sysNewPassword}
+		},
+		"GET /admin/role/workspace": func(c *caseCtx, req *request) {
+			if c.variant == variantFull {
+				list := c.mustCall("GET /admin/role/list", c.env().tenant, request{query: sysPage(nil)})
+				req.query["id"] = firstItem(list, "items")["id"]
+			}
+		},
+		// 读取结果中的租户背景不是个人设置。仅回填允许自定义的个人背景和个人锁屏时间。
+		"POST /admin/lock-screen/preferences": func(c *caseCtx, req *request) {
+			if c.variant == variantRoundTrip {
+				prefs := c.harvest().objectFor(c.op.Path)
+				req.body = map[string]any{"autoLockMinutes": dataMap(prefs["autoLock"])["userMinutes"]}
+				if prefs["allowUserOverride"] == true {
+					req.body["settings"] = prefs["user"]
+				}
+			}
 		},
 		"POST /admin/role/permissions/create": writeSystemRoleCase,
 		"POST /admin/role/permissions/update": writeSystemRoleCase,
@@ -247,17 +259,16 @@ func sysCreateRole(c *caseCtx, purpose string) string {
 	return sysStr(sysFindRow(list.Data, "code", code)["id"])
 }
 
-// sysCreateDept 在测试租户的第一个顶级部门下新建一个巡检部门，按名称从部门树里找回编号。
+// sysCreateDept 独立创建本地顶级部门，避免在目录同步管理的部门下手动新增。
 func sysCreateDept(c *caseCtx) string {
-	tree := c.call("GET /admin/dept/list", c.env().tenant, request{})
-	parent := ""
-	if items := sysItems(tree); len(items) > 0 {
-		parent = sysStr(items[0]["id"])
-	}
 	name := sysUnique("接口巡检部门")
-	c.call("POST /admin/dept/create", c.env().tenant, request{body: map[string]any{"pid": parent, "name": name, "status": sysStatusEnabled}})
-	tree = c.call("GET /admin/dept/list", c.env().tenant, request{})
-	return sysStr(sysFindRow(tree.Data, "name", name)["id"])
+	c.mustCall("POST /admin/dept/create", c.env().tenant, request{body: map[string]any{"pid": 0, "name": name, "status": sysStatusEnabled}})
+	tree := c.call("GET /admin/dept/list", c.env().tenant, request{})
+	id := sysStr(sysFindRow(tree.Data, "name", name)["id"])
+	if id == "" {
+		c.s.t.Fatalf("%s 未找到新建的巡检部门", c.op.key())
+	}
+	return id
 }
 
 func init() {

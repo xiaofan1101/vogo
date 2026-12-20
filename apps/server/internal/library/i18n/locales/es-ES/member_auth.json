@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "Hay un conflicto en la configuración de la aplicación de inicio de sesión de la plataforma. Actualice la página e inténtelo de nuevo.",
   "member_auth.provider_unavailable": "Este método de inicio de sesión no está disponible temporalmente. Elija otro.",
   "member_auth.qr_already_used": "Este código QR ya se ha usado. Actualícelo y vuelva a escanearlo.",
+  "member_auth.qr_confirmation_required": "Confirma el inicio de sesión con el código QR para continuar.",
   "member_auth.qr_expired": "El código QR ha caducado. Actualícelo y vuelva a escanearlo.",
   "member_auth.reauthentication_failed": "No se pudo verificar su identidad. Vuelva a verificarla.",
   "member_auth.reauthentication_required": "La verificación de identidad ha caducado. Vuelva a verificar su identidad antes de continuar.",

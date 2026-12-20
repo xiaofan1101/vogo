@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "Pengaturan aplikasi masuk platform bentrok. Muat ulang lalu coba lagi.",
   "member_auth.provider_unavailable": "Metode masuk ini tidak tersedia. Silakan pilih metode lain.",
   "member_auth.qr_already_used": "Kode QR ini sudah digunakan. Muat ulang lalu pindai lagi.",
+  "member_auth.qr_confirmation_required": "Konfirmasi login dengan kode QR untuk melanjutkan.",
   "member_auth.qr_expired": "Kode QR telah kedaluwarsa. Muat ulang lalu pindai lagi.",
   "member_auth.reauthentication_failed": "Verifikasi gagal. Silakan verifikasi lagi.",
   "member_auth.reauthentication_required": "Verifikasi Anda telah kedaluwarsa. Verifikasi lagi sebelum melanjutkan.",

@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "平台登入應用設定衝突，請重新整理後重試。",
   "member_auth.provider_unavailable": "此登入方式暫不可用，請選擇其他方式。",
   "member_auth.qr_already_used": "QR Code 已使用，請重新整理後重新掃描。",
+  "member_auth.qr_confirmation_required": "請確認掃碼登入後繼續。",
   "member_auth.qr_expired": "QR Code 已過期，請重新整理後重新掃描。",
   "member_auth.reauthentication_failed": "身分驗證失敗，請重新驗證。",
   "member_auth.reauthentication_required": "身分驗證已失效，請重新驗證後再操作。",

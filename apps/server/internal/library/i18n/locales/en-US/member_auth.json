@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "The platform sign-in application settings conflict. Refresh and try again.",
   "member_auth.provider_unavailable": "This sign-in method is unavailable. Please choose another.",
   "member_auth.qr_already_used": "This QR code has already been used. Refresh it and scan again.",
+  "member_auth.qr_confirmation_required": "Confirm sign-in with the QR code to continue.",
   "member_auth.qr_expired": "The QR code has expired. Refresh it and scan again.",
   "member_auth.reauthentication_failed": "Verification failed. Please verify again.",
   "member_auth.reauthentication_required": "Your verification has expired. Verify again before continuing.",

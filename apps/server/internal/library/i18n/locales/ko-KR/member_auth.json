@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "플랫폼 로그인 애플리케이션 설정이 충돌합니다. 새로 고친 후 다시 시도하세요.",
   "member_auth.provider_unavailable": "이 로그인 방식은 일시적으로 사용할 수 없습니다. 다른 방식을 선택하세요.",
   "member_auth.qr_already_used": "이미 사용된 QR 코드입니다. 새로 고친 후 다시 스캔하세요.",
+  "member_auth.qr_confirmation_required": "계속하려면 QR 코드 로그인을 확인하세요.",
   "member_auth.qr_expired": "QR 코드가 만료되었습니다. 새로 고친 후 다시 스캔하세요.",
   "member_auth.reauthentication_failed": "본인 인증에 실패했습니다. 다시 인증하세요.",
   "member_auth.reauthentication_required": "본인 인증이 만료되었습니다. 다시 인증한 후 진행하세요.",

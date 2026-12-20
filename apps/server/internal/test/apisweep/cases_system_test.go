@@ -16,14 +16,6 @@ func init() {
 	registerCases(systemIdentityCases())
 	registerCases(systemCatalogCases())
 	registerCases(systemFileCases())
-	registerExpected(map[string]string{
-		"POST /admin/auth/identity/password": "LDAP/AD 账号密码登录要连企业的 LDAP 服务器校验密码；巡检里没有 LDAP 服务，" +
-			"外连也被挡住，只能走到「目录不可用」",
-		"POST /admin/identity-source/apply": "应用同步预览要一份状态为 ready 的预览：预览由后台任务连企业目录（LDAP、企业微信等）" +
-			"拉取快照后才变成 ready，巡检里外连被挡，预览只能停在 queued",
-		"POST /admin/dept/member-associate": "关联的两条员工记录都要来自目录同步（primary_identity_id 非空、来自不同身份源），" +
-			"员工记录只有同步企业目录时才会生成，巡检里连不上外部目录",
-	})
 }
 
 // 各模块通用的启用、停用状态值。

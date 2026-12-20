@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "Bitte wählen Sie 1 bis 500 vorhandene Mandanten aus.",
   "logforward.secret_reenter": "Nach einer Änderung von Typ, Adresse oder Authentifizierung geben Sie Passwort, Token oder API Key bitte erneut ein.",
   "logforward.secret_required": "Bitte geben Sie Passwort, Token oder API Key ein.",
-  "logforward.send_failed": "Senden fehlgeschlagen: {error}",
+  "logforward.send_failed": "Senden fehlgeschlagen. Prüfen Sie die Zieleinstellungen und die Netzwerkverbindung.",
   "logforward.source_type_invalid": "Der Splunk-sourcetype darf höchstens 128 Zeichen lang sein.",
   "logforward.target_not_found": "Das Weiterleitungsziel existiert nicht.",
   "logforward.test_message": "Dies ist ein Testeintrag der Protokollweiterleitung.",

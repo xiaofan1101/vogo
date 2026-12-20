@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "Mevcut kiracılardan 1 ile 500 arasında seçim yapın.",
   "logforward.secret_reenter": "Türü, adresi veya kimlik doğrulama yöntemini değiştirdikten sonra parolayı, belirteci veya API Key değerini yeniden girin.",
   "logforward.secret_required": "Parolayı, belirteci veya API Key değerini girin.",
-  "logforward.send_failed": "Gönderim başarısız oldu: {error}",
+  "logforward.send_failed": "Gönderilemedi. Hedef ayarlarını ve ağ bağlantısını kontrol edin.",
   "logforward.source_type_invalid": "Splunk sourcetype en fazla 128 karakter olabilir.",
   "logforward.target_not_found": "İletme hedefi mevcut değil.",
   "logforward.test_message": "Bu bir günlük iletme test kaydıdır.",

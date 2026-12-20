@@ -104,7 +104,7 @@ func TestEnrollAgentCreatesNodeCredentialAndConfiguredCertificate(t *testing.T) 
 	}
 	csrPEM := enrollmentCSRPEM(t, agentKey, agentID)
 	result, err := service.EnrollAgent(ctx, token, "default", environmentCode, machineID, agentmodel.AgentTypeTask, agentID,
-		agentEnrollmentRequest{Name: "integration Agent", CSRPEM: csrPEM})
+		EnrollmentRequest{Name: "integration Agent", CSRPEM: csrPEM})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestEnrollAgentCreatesNodeCredentialAndConfiguredCertificate(t *testing.T) 
 	}
 	pendingResult, err := service.EnrollAgent(ctx, "", "default", environmentCode, machineID,
 		agentmodel.AgentTypeTask, pendingAgentID,
-		agentEnrollmentRequest{Name: "pending integration Agent", CSRPEM: enrollmentCSRPEM(t, pendingKey, pendingAgentID)})
+		EnrollmentRequest{Name: "pending integration Agent", CSRPEM: enrollmentCSRPEM(t, pendingKey, pendingAgentID)})
 	if err != nil {
 		t.Fatal(err)
 	}

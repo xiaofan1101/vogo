@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "Conflitto nelle impostazioni dell'app di accesso della piattaforma. Aggiornare la pagina e riprovare.",
   "member_auth.provider_unavailable": "Questo metodo di accesso non è al momento disponibile. Sceglierne un altro.",
   "member_auth.qr_already_used": "Questo codice QR è già stato usato. Aggiornarlo e scansionarlo di nuovo.",
+  "member_auth.qr_confirmation_required": "Conferma l’accesso tramite codice QR per continuare.",
   "member_auth.qr_expired": "Il codice QR è scaduto. Aggiornarlo e scansionarlo di nuovo.",
   "member_auth.reauthentication_failed": "Verifica dell'identità non riuscita. Ripetere la verifica.",
   "member_auth.reauthentication_required": "La verifica dell'identità è scaduta. Ripetere la verifica prima di continuare.",

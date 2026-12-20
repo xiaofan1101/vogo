@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "Vui lòng chọn từ 1 đến 500 tenant hiện có.",
   "logforward.secret_reenter": "Sau khi đổi loại, địa chỉ hoặc phương thức xác thực, vui lòng nhập lại mật khẩu, token hoặc API Key.",
   "logforward.secret_required": "Vui lòng nhập mật khẩu, token hoặc API Key.",
-  "logforward.send_failed": "Gửi thất bại: {error}",
+  "logforward.send_failed": "Gửi không thành công. Hãy kiểm tra cấu hình đích và kết nối mạng.",
   "logforward.source_type_invalid": "sourcetype của Splunk tối đa 128 ký tự.",
   "logforward.target_not_found": "Đích chuyển tiếp không tồn tại.",
   "logforward.test_message": "Đây là một bản ghi nhật ký thử nghiệm của chức năng chuyển tiếp nhật ký.",

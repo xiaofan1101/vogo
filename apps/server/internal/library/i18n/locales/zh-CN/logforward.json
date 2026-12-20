@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "请选择 1 到 500 个存在的租户",
   "logforward.secret_reenter": "改了类型、地址或认证方式后，请重新填写密码、令牌或 API Key",
   "logforward.secret_required": "请填写密码、令牌或 API Key",
-  "logforward.send_failed": "发送失败：{error}",
+  "logforward.send_failed": "发送失败，请检查外发目标的配置和网络连接。",
   "logforward.source_type_invalid": "Splunk sourcetype 最长 128 个字符",
   "logforward.target_not_found": "外发目标不存在",
   "logforward.test_message": "这是一条日志外发测试日志",

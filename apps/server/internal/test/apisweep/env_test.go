@@ -18,6 +18,7 @@ import (
 
 	"vogo/internal/cmd"
 	"vogo/internal/library/datadir"
+	"vogo/internal/test/ldapfixture"
 	"vogo/internal/test/pgtest"
 )
 
@@ -52,18 +53,20 @@ func sweepConfig(agentTemplateDir string) (string, error) {
 // 占位文件：下载安装包只在模板后面追加租户的接入信息，不解析模板内容。
 const agentTemplateName = "vogo-agent-task-linux-amd64"
 
-// errOutboundBlocked 是巡检里所有外连域名解析得到的错误：短信、支付、身份源这类接口不真的连到外部服务。
+// errOutboundBlocked 拒绝没有本地模拟服务接管的 HTTPS 请求。
 var errOutboundBlocked = errors.New("apisweep: outbound network is blocked")
 
 // env 是一轮巡检的环境：起在本进程里的 Server、超级用户连接和三种身份。
 type env struct {
-	db       *sql.DB
-	client   *client
-	platform identity // 平台租户的超级管理员
-	tenant   identity // 测试租户的管理员
-	member   identity // 测试租户的会员
-	tenantAn identity // 测试租户域名下的匿名访问
-	anon     identity // 平台域名下的匿名访问
+	ldap      *ldapfixture.Server
+	providers *sweepProviders
+	db        *sql.DB
+	client    *client
+	platform  identity // 平台租户的超级管理员
+	tenant    identity // 测试租户的管理员
+	member    identity // 测试租户的会员
+	tenantAn  identity // 测试租户域名下的匿名访问
+	anon      identity // 平台域名下的匿名访问
 }
 
 func setupEnv(t *testing.T) *env {
@@ -77,7 +80,7 @@ func setupEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	e := &env{db: db}
+	e := &env{db: db, providers: newSweepProviders(t), ldap: ldapfixture.Start(t)}
 	e.loadTestData(t)
 	e.client = newClient(startServer(t))
 	e.anon = identity{name: "匿名（平台）", host: platformHost}
@@ -108,12 +111,10 @@ func writeAgentTemplate(t *testing.T) string {
 	return dir
 }
 
-// blockOutboundDNS 让域名解析只认 /etc/hosts：localhost 照常，外部域名立刻失败，不会真的发短信、调第三方。
+// 解析器只认本地主机和巡检接管的域名，所有其他域名返回 NXDOMAIN。
 func blockOutboundDNS(t *testing.T) {
 	previous := net.DefaultResolver
-	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
-		return nil, errOutboundBlocked
-	}}
+	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: sweepDNS}
 	t.Cleanup(func() { net.DefaultResolver = previous })
 }
 

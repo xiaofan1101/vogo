@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "Выберите от 1 до 500 существующих арендаторов.",
   "logforward.secret_reenter": "После изменения типа, адреса или способа аутентификации введите пароль, токен или ключ API снова",
   "logforward.secret_required": "Введите пароль, токен или ключ API.",
-  "logforward.send_failed": "Не удалось отправить: {error}",
+  "logforward.send_failed": "Не удалось отправить данные. Проверьте настройки получателя и подключение к сети.",
   "logforward.source_type_invalid": "Splunk sourcetype не может быть длиннее 128 символов.",
   "logforward.target_not_found": "Назначение не существует.",
   "logforward.test_message": "Это тестовая запись пересылки журналов.",

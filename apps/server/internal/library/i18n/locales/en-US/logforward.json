@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "Select 1 to 500 existing tenants.",
   "logforward.secret_reenter": "Enter the password, token or API key again after changing the type, address or authentication",
   "logforward.secret_required": "Enter the password, token or API key.",
-  "logforward.send_failed": "Sending failed: {error}",
+  "logforward.send_failed": "Sending failed. Check the destination settings and network connection.",
   "logforward.source_type_invalid": "The Splunk sourcetype must be at most 128 characters.",
   "logforward.target_not_found": "The destination does not exist.",
   "logforward.test_message": "This is a log forwarding test entry.",

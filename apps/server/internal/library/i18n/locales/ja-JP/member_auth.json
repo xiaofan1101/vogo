@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "プラットフォームのログインアプリケーション設定が競合しています。再読み込みしてからもう一度お試しください。",
   "member_auth.provider_unavailable": "このログイン方法は現在利用できません。別の方法を選択してください。",
   "member_auth.qr_already_used": "QR コードは既に使用されています。再読み込みしてからもう一度スキャンしてください。",
+  "member_auth.qr_confirmation_required": "QRコードでのログインを確認してください。",
   "member_auth.qr_expired": "QR コードの有効期限が切れました。再読み込みしてからもう一度スキャンしてください。",
   "member_auth.reauthentication_failed": "本人確認に失敗しました。もう一度確認してください。",
   "member_auth.reauthentication_required": "本人確認の有効期限が切れました。もう一度確認してから操作してください。",

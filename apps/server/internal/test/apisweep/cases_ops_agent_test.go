@@ -132,13 +132,6 @@ func opsAgentPlatformEnvironment(c *caseCtx, enabled bool) string {
 }
 
 func init() {
-	registerExpected(map[string]string{
-		"POST /admin/agent-manager/nodes/approve": "批准要求待审核节点持有有效的节点证书，节点证书只在 Agent 经 Agent Gateway（独立的 mTLS 监听）" +
-			"接入时签发；巡检不启动 Agent Manager 网关，也没有 Agent 进程，测试数据造不出真实签发的证书",
-		"GET /admin/agent-manager/profiling/analysis": "要已完成的 Agent 采集：剖析文件由 Agent 经网关上传，巡检没有在线 Agent，" +
-			"测试数据也造不出能解析的 pprof 打包文件（只造了失败、超时的采集）",
-		"GET /admin/agent-manager/profiling/download": "同 profiling/analysis：没有已完成的 Agent 采集可下载",
-	})
 	registerCases(map[string]caseFunc{
 		// 编辑巡检的 CA（证书不变时不用再传私钥），另导入一个新 CA。
 		"POST /admin/agent-manager/certificate-authorities/create": writeAgentmanagerCertificateauthorityCase,
@@ -179,6 +172,13 @@ func init() {
 		"POST /admin/agent-manager/profiling/delete": func(c *caseCtx, req *request) {
 			res := opsTenant(c, "POST /admin/agent-manager/profiling/collect", nil, opsAgentCollectBody(c))
 			req.body = map[string]any{"ids": []any{opsText(opsData(res)["id"])}}
+		},
+		// 只删除专用空环境，节点审核和证书用例创建的环境仍有引用。
+		"POST /admin/agent-manager/environments/delete": func(c *caseCtx, req *request) {
+			env := c.mustCall("POST /admin/agent-manager/environments/create", c.env().tenant, request{body: map[string]any{
+				"code": opsUnique("sweep-delete-"), "name": "巡检待删除运行环境", "enabled": false,
+			}})
+			req.body = map[string]any{"ids": []any{env["id"]}}
 		},
 		"POST /admin/platform/agent-manager/environments/status": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"tenantId": testTenant, "ids": []any{opsAgentPlatformEnvironment(c, true)}, "enabled": false}

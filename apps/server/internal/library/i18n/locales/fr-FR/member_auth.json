@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "Les paramètres de l'application de connexion de la plateforme sont en conflit. Actualisez la page et réessayez.",
   "member_auth.provider_unavailable": "Ce mode de connexion n'est pas disponible pour le moment. Choisissez-en un autre.",
   "member_auth.qr_already_used": "Ce QR code a déjà été utilisé. Actualisez-le et scannez-le à nouveau.",
+  "member_auth.qr_confirmation_required": "Confirmez la connexion par code QR pour continuer.",
   "member_auth.qr_expired": "Le QR code a expiré. Actualisez-le et scannez-le à nouveau.",
   "member_auth.reauthentication_failed": "La vérification d'identité a échoué. Vérifiez à nouveau.",
   "member_auth.reauthentication_required": "Votre vérification d'identité a expiré. Vérifiez à nouveau avant de continuer.",

@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "Selezionare da 1 a 500 tenant esistenti.",
   "logforward.secret_reenter": "Dopo aver modificato il tipo, l'indirizzo o il metodo di autenticazione, inserire di nuovo la password, il token o la chiave API.",
   "logforward.secret_required": "Inserire la password, il token o la chiave API.",
-  "logforward.send_failed": "Invio non riuscito: {error}",
+  "logforward.send_failed": "Invio non riuscito. Verifica le impostazioni della destinazione e la connessione di rete.",
   "logforward.source_type_invalid": "Il sourcetype di Splunk non può superare 128 caratteri.",
   "logforward.target_not_found": "La destinazione di inoltro non esiste.",
   "logforward.test_message": "Questa è una voce di log di prova dell'inoltro log.",

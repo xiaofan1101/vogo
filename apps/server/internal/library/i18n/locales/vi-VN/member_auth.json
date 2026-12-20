@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "Cấu hình ứng dụng đăng nhập của nền tảng bị xung đột. Vui lòng làm mới rồi thử lại.",
   "member_auth.provider_unavailable": "Phương thức đăng nhập này tạm thời không khả dụng. Vui lòng chọn cách khác.",
   "member_auth.qr_already_used": "Mã QR đã được sử dụng. Vui lòng làm mới rồi quét lại.",
+  "member_auth.qr_confirmation_required": "Vui lòng xác nhận đăng nhập bằng mã QR để tiếp tục.",
   "member_auth.qr_expired": "Mã QR đã hết hạn. Vui lòng làm mới rồi quét lại.",
   "member_auth.reauthentication_failed": "Xác minh danh tính thất bại. Vui lòng xác minh lại.",
   "member_auth.reauthentication_required": "Xác minh danh tính đã hết hiệu lực. Vui lòng xác minh lại trước khi thao tác.",

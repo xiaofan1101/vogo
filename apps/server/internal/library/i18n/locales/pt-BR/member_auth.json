@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "Há um conflito nas configurações do aplicativo de login da plataforma. Atualize a página e tente novamente.",
   "member_auth.provider_unavailable": "Este método de login não está disponível. Escolha outro.",
   "member_auth.qr_already_used": "Este QR code já foi usado. Atualize-o e escaneie novamente.",
+  "member_auth.qr_confirmation_required": "Confirme o login por código QR para continuar.",
   "member_auth.qr_expired": "O QR code expirou. Atualize-o e escaneie novamente.",
   "member_auth.reauthentication_failed": "A verificação de identidade falhou. Verifique novamente.",
   "member_auth.reauthentication_required": "Sua verificação de identidade expirou. Verifique novamente antes de continuar.",

@@ -14,6 +14,7 @@ import (
 func init() {
 	registerCases(map[string]caseFunc{
 		"POST /member/register":                 caseMemberRegister,
+		"POST /member/login":                    caseMemberLogin,
 		"POST /member/security/reauth/password": caseReauthPassword,
 		"POST /member/password/change":          casePasswordChange,
 		"POST /member/account/delete":           caseAccountDelete,
@@ -49,11 +50,15 @@ func registerBody(c *caseCtx, username string) map[string]any {
 		"termsVersion": dataString(versions, "termsVersion"), "privacyVersion": dataString(versions, "privacyVersion")}
 }
 
+func registerPortalMember(c *caseCtx, label string) string {
+	username := newPortalUsername(label)
+	c.mustCall("POST /member/register", c.env().tenantAn, request{body: registerBody(c, username)})
+	return username
+}
+
 // newPortalMember 用官网注册接口注册一个会员并用密码登录。
 func newPortalMember(c *caseCtx, label string) portalMember {
-	username := newPortalUsername(label)
-	c.call("POST /member/register", c.env().tenantAn, request{body: registerBody(c, username)})
-	return loginPortalMember(c, username)
+	return loginPortalMember(c, registerPortalMember(c, label))
 }
 
 // loginPortalMember 用巡检密码登录会员；开启了二次验证的会员拿不到令牌（要走 mfa/verify）。
@@ -76,7 +81,12 @@ func caseMemberRegister(c *caseCtx, req *request) {
 	req.as = &c.env().tenantAn
 }
 
-// caseReauthPassword 在收尾阶段调用，巡检的会员这时已退出登录，改用自己注册的会员。
+func caseMemberLogin(c *caseCtx, req *request) {
+	req.as = &c.env().tenantAn
+	req.body = map[string]any{"username": registerPortalMember(c, "login"), "password": sweepPassword}
+}
+
+// caseReauthPassword 使用独立会员，避免影响其他流程的操作许可。
 func caseReauthPassword(c *caseCtx, req *request) {
 	m := newPortalMember(c, "reauth")
 	req.body = map[string]any{"password": sweepPassword, "action": "delete_account"}

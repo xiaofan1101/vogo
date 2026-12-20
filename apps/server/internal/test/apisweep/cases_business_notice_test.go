@@ -94,15 +94,20 @@ func init() {
 		"POST /admin/notification-center/deliveries/retry": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"ids": []any{bizFailedEmailDelivery(c)}}
 		},
-		// 幂等键要 16～64 位，测试数据的验证码模板要变量 code、minutes；测试租户没有启用短信渠道，接口在调用服务商之前就会拒绝。
-		"POST /admin/sms/send": func(_ *caseCtx, req *request) {
-			req.body["requestId"] = bizRequestKey()
-			req.body["variables"] = map[string]any{"code": verificationCode, "minutes": "5"}
+		// 删除只操作自己新建的模板，避免通用取号选中稍后解绑手机仍要用的登录模板。
+		"POST /admin/sms/template/delete": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"ids": []string{newSMSTemplate(c, "巡检删除短信模板")}}
 		},
-	})
-	registerExpected(map[string]string{
-		"POST /admin/sms/send": "发送短信要调用短信服务商（HTTP 网关、阿里云、腾讯云），巡检里外连被挡住；测试租户没有启用短信渠道，" +
-			"接口停在「短信渠道未启用」，启用渠道后会因外连失败返回 500",
+		"POST /admin/sms/send": func(c *caseCtx, req *request) {
+			configureSweepSMS(c)
+			req.body = map[string]any{"templateId": newSMSTemplate(c, "巡检手工短信"),
+				"phone": "13900000009", "requestId": bizRequestKey(), "variables": map[string]any{"code": verificationCode}}
+			req.after = func() {
+				if c.deliveredCode("13900000009") != verificationCode {
+					c.s.t.Error("手工短信内容不匹配")
+				}
+			}
+		},
 	})
 }
 
@@ -114,16 +119,18 @@ const bizLogForwardTargetURL = "https://log-forward.example.com/apisweep"
 func init() {
 	registerCases(map[string]caseFunc{
 		"POST /admin/log-forward/create": writeMonitorLogforwardCase,
+		"POST /admin/log-forward/test": func(c *caseCtx, req *request) {
+			row := c.mustCall("POST /admin/log-forward/create", c.env().tenant, request{body: map[string]any{
+				"name": opsUnique("巡检日志接收端-"), "kind": "http", "logTypes": []string{"operation"}, "settings": map[string]any{"url": bizLogForwardTargetURL, "tls": true},
+			}})
+			req.body = map[string]any{"id": row["id"]}
+		},
 		"POST /admin/log-forward/update": writeMonitorLogforwardCase,
 		// 「已通知的租户」只有平台管理员能看（按目标编号查各租户收到的站内信，编号不存在时返回空列表）。
 		// 不在这里查平台的目标列表：查到的平台目标编号会被收集，租户的「重发」接口会取到它。
 		"GET /admin/log-forward/notices": func(c *caseCtx, req *request) {
 			req.as = &c.env().platform
 		},
-	})
-	registerExpected(map[string]string{
-		"POST /admin/log-forward/test": "测试外发要真的把一条日志发到目标（Kafka、Elasticsearch、Splunk、HTTP），巡检里外连被挡住" +
-			"（域名解析失败、保留地址被拒）",
 	})
 }
 

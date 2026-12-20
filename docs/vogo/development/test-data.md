@@ -329,4 +329,8 @@ shared 下的租户表（父表）都开启了 `ENABLE` 和 `FORCE ROW LEVEL SEC
 - [跨租户隔离测试](../../../apps/server/internal/test/apisweep/fixtures_pg_test.go)通过。系统自带的 `ScanTenantOrphans` 和 `ScanPublicOrphans` 在两个租户和公共表中均未发现孤儿记录。
 - 除上面列出的模拟路由外，480 条请求统计和 74 条操作日志的方法与路径均匹配后台 OpenAPI。日志标题引用的翻译编码在 16 种语言中均存在。
 - 用两个专用账号通过真实接口验证了改密要求的取消、重新设置、已有会话不受影响，以及自行改密后重新登录。
-- 在 `apps/server` 下运行 `go test ./internal/test/repocheck/...` 通过。[接口巡检](../../../apps/server/internal/test/apisweep/sweep_pg_test.go)在独立的 PostgreSQL 和 Redis 上通过，共调用 1539 次，600 个接口中 571 个调通，29 个有已登记的未调通原因，未发现预期外失败。
+- 在 `apps/server` 下运行 `go test ./internal/test/repocheck/...` 通过。
+- [全量接口巡检](../../../apps/server/internal/test/apisweep/sweep_pg_test.go)在一次性 PostgreSQL 库和独立 Redis 上通过。仅包含本次巡检修改的版本共 600 个接口，598 个在各自的正向用例中调通，共调用 1691 次。另在包含 5 个新增安全配置和登录告警接口的工作区验证了 605 个接口，603 个调通，共调用 1702 次。
+- 两轮均仅跳过 `POST /admin/platform/gen/execute` 和 `POST /admin/platform/gen/create-table`。前者会生成源码，后者会改写初始化 SQL。
+- 两轮均无网络错误或 HTTP 5xx。每轮 28 次权限拒绝均在换用有权限的身份后以相同参数成功。扫码未确认、定时任务处理函数未注册两条反例均返回预期的 HTTP 400、业务码和原因编码，两者对应的正向用例也都通过。
+- 巡检用本地服务模拟外部依赖，按实际业务流程准备验证码、授权会话、目录快照、Agent 节点、采集文件和告警记录。这些临时数据不写入 `test-data.sql`。复查时可设置 `VOGO_APISWEEP_OUT` 保存 JSON 和 Markdown 报告，运行条件见[后端开发规范](backend.md#14-接口变化后要同步的内容)。

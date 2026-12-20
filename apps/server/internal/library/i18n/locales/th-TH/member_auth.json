@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "การตั้งค่าแอปเข้าสู่ระบบของแพลตฟอร์มขัดแย้งกัน กรุณารีเฟรชแล้วลองอีกครั้ง",
   "member_auth.provider_unavailable": "วิธีการเข้าสู่ระบบนี้ไม่พร้อมใช้งานในขณะนี้ กรุณาเลือกวิธีอื่น",
   "member_auth.qr_already_used": "คิวอาร์โค้ดนี้ถูกใช้แล้ว กรุณารีเฟรชแล้วสแกนอีกครั้ง",
+  "member_auth.qr_confirmation_required": "โปรดยืนยันการเข้าสู่ระบบด้วยรหัส QR เพื่อดำเนินการต่อ",
   "member_auth.qr_expired": "คิวอาร์โค้ดหมดอายุแล้ว กรุณารีเฟรชแล้วสแกนอีกครั้ง",
   "member_auth.reauthentication_failed": "การยืนยันตัวตนไม่สำเร็จ กรุณายืนยันอีกครั้ง",
   "member_auth.reauthentication_required": "การยืนยันตัวตนหมดอายุแล้ว กรุณายืนยันอีกครั้งก่อนดำเนินการต่อ",

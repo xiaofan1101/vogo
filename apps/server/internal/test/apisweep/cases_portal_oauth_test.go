@@ -20,7 +20,7 @@ import (
 
 // 第三方登录和扫码登录的用例。巡检给测试租户配一个自建的支付宝登录方式（支付宝同时支持网页、App 内和电脑扫码），
 // 密钥对在巡检里生成：发起授权、创建扫码会话不连外部；支付宝的授权取消通知用同一把私钥签名，能真的通过验签。
-// 授权回调要向支付宝换身份（外连被挡住），所以完成授权、扫码批准这些接口登记为调不通。
+// 由本地 HTTPS 测试服务模拟换取身份和公钥，不向实际服务商发请求。
 
 func init() {
 	registerCases(map[string]caseFunc{
@@ -46,7 +46,7 @@ const (
 	portalQRProofHeader = "X-Member-QR-Proof"
 	// portalBrowserCookie 是中央登录域绑定浏览器的 Cookie：入口页写入，回调和 H5 授权码交换时核对。
 	portalBrowserCookie = "__Host-vogo-member-browser"
-	// portalJSAPICode 是填给支付宝 H5 授权码交换的授权码（格式合法，真正交换要连支付宝，巡检里连不上）。
+	// portalJSAPICode 是填给支付宝 H5 授权码交换的授权码。
 	portalJSAPICode = "sweep-auth-code"
 )
 
@@ -65,7 +65,7 @@ func alipayProvider(c *caseCtx) *portalAlipay {
 // saveAlipayProvider 在测试租户后台保存自建的支付宝登录方式：应用私钥和“支付宝公钥”都用巡检生成的同一对密钥，
 // 巡检因此能替支付宝给通知签名。
 func saveAlipayProvider(c *caseCtx) *portalAlipay {
-	key := newRSAKey()
+	key := c.env().providers.alipay
 	res := c.call("POST /admin/member/oauth/providers/create", c.env().tenant, request{body: map[string]any{
 		"provider": "alipay", "mode": "custom", "name": "接口巡检-支付宝", "clientId": portalAlipayAppID,
 		"privateKey": privatePEM(key), "publicKey": publicPEM(key), "subjectType": "open_id", "status": 1, "allowRegistration": true}})
@@ -131,13 +131,13 @@ func caseOAuthStart(c *caseCtx, req *request) {
 
 // portalQR 是一次电脑扫码会话：poll 是电脑轮询用的证明原文，ticket 是二维码里给手机扫的票据。
 type portalQR struct {
-	id     string
-	poll   string
-	ticket string
+	verifier string
+	id       string
+	poll     string
+	ticket   string
 }
 
-func qrStartBody(c *caseCtx, poll string) map[string]any {
-	_, completion := newVerifier()
+func qrStartBody(c *caseCtx, poll, completion string) map[string]any {
 	return map[string]any{"providerId": alipayProvider(c).providerID, "pollChallenge": memberoauth.Hash(poll),
 		"completionChallenge": completion, "deviceHint": "接口巡检电脑"}
 }
@@ -145,18 +145,20 @@ func qrStartBody(c *caseCtx, poll string) map[string]any {
 // startQR 创建一个扫码会话，返回编号、轮询证明和扫码票据。
 func startQR(c *caseCtx) portalQR {
 	poll, _ := newVerifier()
-	res := c.call("POST /member/qr/start", c.env().tenantAn, request{body: qrStartBody(c, poll)})
-	data := dataMap(res.Data)
+	verifier, challenge := newVerifier()
+	body := qrStartBody(c, poll, challenge)
+	data := c.mustCall("POST /member/qr/start", c.env().tenantAn, request{body: body})
 	ticket := ""
 	if u, err := url.Parse(dataString(data, "scanUrl")); err == nil {
 		ticket = u.Query().Get("ticket")
 	}
-	return portalQR{id: dataString(data, "id"), poll: poll, ticket: ticket}
+	return portalQR{verifier: verifier, id: dataString(data, "id"), poll: poll, ticket: ticket}
 }
 
 func caseQRStart(c *caseCtx, req *request) {
 	poll, _ := newVerifier()
-	req.body = qrStartBody(c, poll)
+	_, challenge := newVerifier()
+	req.body = qrStartBody(c, poll, challenge)
 	req.as = &c.env().tenantAn
 }
 
@@ -242,8 +244,7 @@ func caseAlipayJSAPICallback(c *caseCtx, req *request) {
 	req.as = &c.env().tenantAn
 }
 
-// caseAlipayJSAPICode 用真实的入口票据和浏览器绑定提交 H5 授权码：核对都能通过，最后向支付宝换身份时连不上（登记为调不通），
-// 前面查流程、核对配置的语句照样执行。
+// caseAlipayJSAPICode 用真实的入口票据和浏览器绑定提交 H5 授权码，向模拟网关换取身份。
 func caseAlipayJSAPICode(c *caseCtx, req *request) {
 	ticket, browser := enterInApp(c)
 	req.body = map[string]any{"entry": ticket, "code": portalJSAPICode}

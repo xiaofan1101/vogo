@@ -39,6 +39,7 @@
   "member_auth.platform_application_conflict": "平台登录应用配置冲突，请刷新后重试。",
   "member_auth.provider_unavailable": "此登录方式暂不可用，请选择其他方式。",
   "member_auth.qr_already_used": "二维码已使用，请刷新后重新扫码。",
+  "member_auth.qr_confirmation_required": "请确认扫码登录后继续。",
   "member_auth.qr_expired": "二维码已过期，请刷新后重新扫码。",
   "member_auth.reauthentication_failed": "身份验证失败，请重新验证。",
   "member_auth.reauthentication_required": "身份验证已失效，请重新验证后再操作。",

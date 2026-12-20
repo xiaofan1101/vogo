@@ -20,6 +20,15 @@ func opsEncryptionStatus(c *caseCtx) map[string]any {
 	return opsData(opsPlatform(c, "GET /admin/server-center/encryption/status", nil, nil))
 }
 
+// 保留当前的缓存和复用设置。独立保存用例沿用当前密钥，历史删除用例使用新生成的密钥。
+func opsEncryptionBody(status, key map[string]any) map[string]any {
+	body := map[string]any{"mode": "local", "password": sweepPassword, "fingerprint": key["fingerprint"]}
+	for _, name := range []string{"reuseSeconds", "maxUses", "cacheInitialSeconds", "cacheExtendSeconds", "cacheMaxAgeSeconds", "cacheMaxEntries"} {
+		body[name] = status[name]
+	}
+	return body
+}
+
 // opsHistoryRemove 删的是巡检自己换下来的历史主密钥：生成一把新的本地主密钥并保存为当前主密钥，原来那把进历史；
 // 再跑一次重新加密并等它结束（历史主密钥下没有信封、重新加密晚于退役时才能删）。
 func opsHistoryRemove(c *caseCtx, req *request) {
@@ -32,11 +41,7 @@ func opsRetireMasterKey(c *caseCtx) string {
 	current, _ := before["current"].(map[string]any)
 	ref := opsText(current["ref"])
 	key := opsData(opsPlatform(c, "POST /admin/server-center/encryption/local-key", nil, map[string]any{}))
-	// 缓存、复用这些设置照抄当前值，只换主密钥。
-	body := map[string]any{"mode": "local", "password": sweepPassword, "fingerprint": key["fingerprint"]}
-	for _, name := range []string{"reuseSeconds", "maxUses", "cacheInitialSeconds", "cacheExtendSeconds", "cacheMaxAgeSeconds", "cacheMaxEntries"} {
-		body[name] = before[name]
-	}
+	body := opsEncryptionBody(before, key)
 	if opsPlatform(c, "POST /admin/server-center/encryption/update", nil, body).Code != consts.CodeSuccess {
 		return ref
 	}
@@ -56,6 +61,10 @@ func opsRetireMasterKey(c *caseCtx) string {
 
 func init() {
 	registerCases(map[string]caseFunc{
+		"POST /admin/server-center/encryption/update": func(c *caseCtx, req *request) {
+			status := opsEncryptionStatus(c)
+			req.body = opsEncryptionBody(status, dataMap(status["current"]))
+		},
 		// Server 实例的性能剖析：采集本进程（租约有效的 Server 节点）的堆内存快照，等采集完成后解析、下载。
 		"POST /admin/profiling/collect": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"targetId": opsServerTarget(c), "profileTypes": []any{opsHeapProfile}}

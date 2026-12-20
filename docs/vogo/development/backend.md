@@ -486,7 +486,10 @@ Input、Output 放 `internal/model`，按指针传入。
 - 表结构变化：按[数据库开发规范](database.md)同步 `manifest/sql/` 初始化 SQL、约束、索引、字段注释和测试，应用到一次性库并确认结构一致后再运行 `gf gen dao`。
 - 路由、权限或前端接口变化：同步路由注册、权限表、菜单 SQL、角色菜单、接口文档、前端 API、类型和页面调用。
 - 改了 `api` 或路由后，在 `apps/server` 运行 `make ctrl`，完成控制器实现后运行 `go run ./hack/tools/gen-api-contract`，更新 `docs/vogo/generated/admin-api-contract.md` 和 `internal/router/admin-openapi.json`（`/api.json` 内嵌的就是这一份，仓库里只此一份 OpenAPI）。 契约工具在本机随机端口启动正式路由，使用 GoFrame 内置 OpenAPI 并补齐权限、参数约束和响应外壳。
-- 新增或改了接口后跑接口巡检（`internal/test/apisweep`，连库全量测试的最后一个包）：它按 `admin-openapi.json` 逐个调用全部接口，每个接口至少要调通一次；接口调完后按正式启动的方式启动后台任务，把每个定时任务立即执行一次并等它们跑完。自动填的参数调不通时，在该目录按模块的 `cases_<模块>_test.go` 里补用例（可以先调别的接口造数据、拿凭证）；只有必须连外部服务或第三方签名、测试里造不出的，才用 `registerExpected` 登记并写明原因；调了会改源码目录的接口（执行代码生成、可视化建表）用 `registerNotCalled` 登记，巡检不调用。巡检会改平台级设置，只在一次性测试库上跑，同一个库再跑前先重建。
+- 新增或改了接口后跑[接口巡检](../../../apps/server/internal/test/apisweep/sweep_pg_test.go)（连库全量测试的最后一个包）。按 `admin-openapi.json` 逐个调用，只有执行代码生成、可视化建表两个会写入源码目录的接口用 `registerNotCalled` 跳过。其余每个接口都要在自己的正向用例中至少成功一次。登录准备、辅助调用、排序检查和后台任务的成功记录不计入调通数。巡检会改平台级设置，须使用按当前初始化 SQL 新建的一次性测试库及独立 Redis。
+  - 每种实际发出的正向请求都要调通，包括只填必填项、完整筛选和读取配置后原样保存。遇到权限拒绝时可按用例换用已授权身份重试。自动填参无法成功时，在 `internal/test/apisweep/cases_<模块>_test.go` 补用例，先通过接口创建所需记录、凭据和会话。修改和删除使用各自的测试记录，避免破坏其他流程。通过隔离的本地服务模拟外部依赖，保留真实的身份校验、签名验证和业务处理。
+  - 拒绝场景通过 `request.wantError` 对单次请求同时断言 HTTP 状态、业务码和 `reason`。反例单独统计，同一接口仍须调通。网络错误、HTTP 5xx、反例不匹配或应调通的接口没有成功记录都会令巡检失败。可用 `VOGO_APISWEEP_OUT` 指定 JSON 和 Markdown 报告目录，失败请求只记录参数名。
+  - 接口调完后按正式启动方式启动后台任务，把每个定时任务立即执行一次并等它们跑完。
 - 改了权限表后同样运行 `go run ./hack/tools/gen-api-contract`：接口契约的 Permission 列就是每个接口的权限码；`permission.go` 里有规则却没有对应接口时，生成直接报错。
 - 改了 `Res` 结构体后重新生成字段权限目录：在仓库根目录运行 `python3 apps/server/hack/tools/field-catalog/field_catalog.py`，再 `pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json`，否则会有上千行纯格式差异。提交前看目录的差异：
   - 响应里新增的非业务元数据字段（如 `total`、`items` 这类）加进脚本里的 `STRUCTURAL` 集合。它按字段名全局生效，只放到处都是元数据的名字。

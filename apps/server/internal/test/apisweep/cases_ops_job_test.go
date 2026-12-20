@@ -108,11 +108,6 @@ func opsJobLoggedExecution(c *caseCtx) string {
 }
 
 func init() {
-	registerExpected(map[string]string{
-		"POST /admin/job-center/alert-events/retry": "告警投递记录只在执行以失败或超时结束时生成：要 Task Agent 回报失败，或任务中心调度器把排队超时的执行判失败；" +
-			"巡检没有在线 Agent；后台阶段虽然启动调度器，排队的执行等不到超时，取消的执行也不产生告警；测试数据也造不出（接收人是信封密文）",
-		"POST /admin/job-center/alert-events/cancel": "同 alert-events/retry：没有告警投递记录可取消（只在 Agent 回报失败或调度器判超时时生成）",
-	})
 	registerCases(map[string]caseFunc{
 		"GET /admin/job-center/executions/detail": func(c *caseCtx, req *request) {
 			req.query["id"] = opsJobFixtureOf(c).executionID

@@ -26,7 +26,9 @@ var destroyVerbs = map[string]bool{
 	"clear": true, "destroy": true, "archive": true, "kick": true, "force-logout": true,
 }
 
-var finalVerbs = map[string]bool{"logout": true, "change-password": true, "password": true}
+// 只有退出和修改密码会终止会话。目录密码登录和会员密码再验证都在写阶段完成，
+// 前者还需要管理员在退出之前创建身份源。
+var finalVerbs = map[string]bool{"logout": true, "change-password": true}
 
 func phaseOf(op *operation) int {
 	verb := op.verb()

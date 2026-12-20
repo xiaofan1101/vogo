@@ -21,7 +21,7 @@
   "logforward.scope_tenants_invalid": "กรุณาเลือกผู้เช่าที่มีอยู่จริง 1 ถึง 500 ราย",
   "logforward.secret_reenter": "หลังจากเปลี่ยนประเภท ที่อยู่ หรือวิธีการยืนยันตัวตน กรุณากรอกรหัสผ่าน โทเค็น หรือ API Key อีกครั้ง",
   "logforward.secret_required": "กรุณากรอกรหัสผ่าน โทเค็น หรือ API Key",
-  "logforward.send_failed": "ส่งไม่สำเร็จ: {error}",
+  "logforward.send_failed": "ส่งไม่สำเร็จ โปรดตรวจสอบการตั้งค่าปลายทางและการเชื่อมต่อเครือข่าย",
   "logforward.source_type_invalid": "sourcetype ของ Splunk ต้องไม่เกิน 128 อักขระ",
   "logforward.target_not_found": "ไม่พบปลายทางการส่งต่อ",
   "logforward.test_message": "นี่คือบันทึกทดสอบการส่งต่อบันทึก",

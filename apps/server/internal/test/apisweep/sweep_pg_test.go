@@ -2,9 +2,9 @@ package apisweep
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -21,7 +21,7 @@ import (
 const requestIDPrefix = "apisweep-"
 
 // TestEveryAPIRouteRunsPostgres 按接口文档逐个调用全部接口（后台、会员、门户、回调），用测试数据里的两个租户：
-// 每个接口至少要有一次调用成功，否则要在 expectedFailures 里写明原因。连库全量测试采集 SQL 时，这里发出的语句
+// 除会改写源码的接口外，每个接口都要独立调通，每种已执行的正向填法都要成功。连库全量测试采集 SQL 时，这里发出的语句
 // 和别的测试一起进入 SQL 大数据量性能测试；每次调用发了几条语句写进报告（设置 VOGO_APISWEEP_OUT 时）。
 // 巡检会改平台级设置（加密主密钥、会员登录站点）、留下平台租户的数据，只能在一次性测试库上跑，
 // 连库全量测试（scripts/vogo/ci/test-postgres.sh）把它放在所有包之后；同一个库要再跑先重建。
@@ -32,7 +32,7 @@ func TestEveryAPIRouteRunsPostgres(t *testing.T) {
 	}
 	e := setupEnv(t)
 	counter := installStatementCounter(t)
-	s := &sweep{env: e, h: newHarvest(), counter: counter, byKey: map[string]*operation{}}
+	s := &sweep{t: t, env: e, h: newHarvest(), counter: counter, byKey: map[string]*operation{}}
 	for _, op := range ops {
 		s.byKey[op.key()] = op
 	}
@@ -51,6 +51,7 @@ func TestEveryAPIRouteRunsPostgres(t *testing.T) {
 }
 
 type sweep struct {
+	t       *testing.T
 	env     *env
 	byKey   map[string]*operation
 	h       *harvest
@@ -61,18 +62,21 @@ type sweep struct {
 
 // callResult 是一次调用的结果。
 type callResult struct {
-	Op         string  `json:"op"`
-	Summary    string  `json:"summary"`
-	Phase      string  `json:"phase"`
-	Variant    string  `json:"variant"`
-	Identity   string  `json:"identity"`
-	Status     int     `json:"status"`
-	Code       int     `json:"code"`
-	Message    string  `json:"message,omitempty"`
-	Statements int     `json:"statements"`
-	Millis     float64 `json:"millis"`
-	OK         bool    `json:"ok"`
-	Request    string  `json:"request,omitempty"` // 没调通时发出的参数，方便查是哪个参数不对
+	Op         string              `json:"op"`
+	Summary    string              `json:"summary"`
+	Phase      string              `json:"phase"`
+	Variant    string              `json:"variant"`
+	Identity   string              `json:"identity"`
+	Status     int                 `json:"status"`
+	Code       int                 `json:"code"`
+	Reason     string              `json:"reason,omitempty"`
+	WantError  *failureExpectation `json:"wantError,omitempty"`
+	Message    string              `json:"message,omitempty"`
+	Statements int                 `json:"statements"`
+	Millis     float64             `json:"millis"`
+	OK         bool                `json:"ok"`
+
+	Fields []string `json:"fields,omitempty"`
 }
 
 // login 用真实登录接口登录三个账号：平台管理员、测试租户管理员、测试租户会员。
@@ -140,7 +144,7 @@ func (s *sweep) run(t *testing.T, op *operation) {
 		if req.as != nil {
 			identities = []identity{*req.as}
 		}
-		// 成对写接口必须用本次请求独立调通，不能只靠其他用例准备数据时的调用。
+		// 成对写接口还要验证对不存在的主键执行修改会被拒绝。
 		base := strings.TrimSuffix(op.key(), "/"+op.verb())
 		paired := (variant == variantCreate || variant == variantUpdate) &&
 			s.byKey[base+"/create"] != nil && s.byKey[base+"/update"] != nil
@@ -164,8 +168,8 @@ func (s *sweep) run(t *testing.T, op *operation) {
 		if req.after != nil {
 			req.after()
 		}
-		if paired && !succeeded {
-			t.Errorf("%s 未独立调通，详见巡检记录", op.key())
+		if req.wantError == nil && !succeeded {
+			t.Errorf("%s 的 %s 用例未独立调通，详见巡检记录", op.key(), variant)
 		}
 	}
 }
@@ -176,13 +180,13 @@ func (s *sweep) do(op *operation, who identity, variant string, req request) res
 	clearRateLimits()
 	started := time.Now()
 	res, err := s.env.client.call(op, who, req, requestID)
-	result := callResult{Op: op.key(), Summary: op.Summary, Phase: phaseNames[phaseOf(op)], Variant: variant, Identity: who.name,
+	result := callResult{WantError: req.wantError, Op: op.key(), Summary: op.Summary, Phase: phaseNames[phaseOf(op)], Variant: variant, Identity: who.name,
 		Millis: float64(time.Since(started).Microseconds()) / 1000, Statements: s.counter.take(requestID)}
 	if err != nil {
 		result.Code, result.Message = -1, err.Error()
 	} else {
-		result.Status, result.Code, result.Message = res.Status, res.Code, res.Message
-		result.OK = res.Status < 400 && res.Code == consts.CodeSuccess
+		result.Status, result.Code, result.Message, result.Reason = res.Status, res.Code, res.Message, res.Reason
+		result.OK = res.Status >= 200 && res.Status < 400 && res.Code == consts.CodeSuccess
 		if result.OK {
 			s.h.collect(op.Path, res.Data)
 			if err = runAfterSuccess(op.key()); err != nil {
@@ -191,10 +195,9 @@ func (s *sweep) do(op *operation, who identity, variant string, req request) res
 		}
 	}
 	if !result.OK {
-		body := maps.Clone(req.body)
-		delete(body, "operatorCode")
-		raw, _ := json.Marshal(map[string]any{"query": req.query, "body": body})
-		result.Request = string(raw)
+		// 请求中有密码、验证码、一次性许可和密钥，诊断报告只记录字段名。
+		result.Fields = slices.Sorted(maps.Keys(req.body))
+		result.Fields = append(result.Fields, slices.Sorted(maps.Keys(req.query))...)
 	}
 	s.results = append(s.results, result)
 	return res

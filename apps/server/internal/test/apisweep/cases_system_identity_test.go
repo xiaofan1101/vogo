@@ -187,10 +187,10 @@ func systemIdentityCases() map[string]caseFunc {
 		"POST /admin/identity-source/preview": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"id": sysIdentitySource(c, "ldap_preview_"+c.variant).id}
 		},
-		// 拿一份真实的（排队中的）预览去应用：预览要等后台任务连目录拉完快照才能应用，见 registerExpected。
+		"POST /admin/dept/member-associate": caseAssociateEmployees,
 		"POST /admin/identity-source/apply": func(c *caseCtx, req *request) {
-			res := c.call("POST /admin/identity-source/preview", c.env().tenant, request{body: map[string]any{"id": sysIdentitySource(c, "ldap").id}})
-			req.body = map[string]any{"id": sysData(res)["id"]}
+			_, run := previewLDAP(c)
+			req.body = map[string]any{"id": run}
 		},
 		"POST /admin/identity-source/status": func(c *caseCtx, req *request) {
 			id, version, _ := sysToggleSource(c)
@@ -224,7 +224,8 @@ func systemIdentityCases() map[string]caseFunc {
 			req.body, req.header = callback.body, callback.header
 		},
 		"POST /admin/auth/identity/password": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": sysIdentitySource(c, "ldap").id, "username": "apisweep", "password": sweepPassword}
+			req.as = &c.env().tenantAn
+			req.body = map[string]any{"id": createLDAPSource(c, true), "username": "alice", "password": "correct-password"}
 		},
 	}
 }

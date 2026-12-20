@@ -8,9 +8,8 @@ import (
 	"vogo/internal/library/listfilter"
 )
 
-// 复用成功的真实列表请求，保留父级、租户、部门等固定条件。两种方向都执行，让 SQL 性能采集覆盖反向扫描。
-func (s *sweep) checkListOrder(t *testing.T, op *operation, who identity, req request) {
-	t.Helper()
+// 完整筛选和逐列排序使用同一份资源目录。
+func listSortFields(op *operation) []string {
 	resource := map[string]string{
 		"GET /admin/config-center/apps":                    "configApp",
 		"GET /admin/attachment/list":                       "attachment",
@@ -57,7 +56,14 @@ func (s *sweep) checkListOrder(t *testing.T, op *operation, who identity, req re
 		"GET /admin/platform/package/list":                 "tenantPackage",
 		"GET /admin/user/list":                             "user",
 	}[op.key()]
-	if resource == "" {
+	return listfilter.Catalog[resource].Sortable
+}
+
+// 复用成功的真实列表请求，保留父级、租户、部门等固定条件。两种方向都执行，让 SQL 性能采集覆盖反向扫描。
+func (s *sweep) checkListOrder(t *testing.T, op *operation, who identity, req request) {
+	t.Helper()
+	fields := listSortFields(op)
+	if len(fields) == 0 {
 		t.Errorf("%s 缺少排序巡检资源", op.key())
 		return
 	}
@@ -65,7 +71,7 @@ func (s *sweep) checkListOrder(t *testing.T, op *operation, who identity, req re
 	if req.query == nil {
 		req.query = map[string]any{}
 	}
-	for _, field := range listfilter.Catalog[resource].Sortable {
+	for _, field := range fields {
 		for _, direction := range []string{"asc", "desc"} {
 			req.query["sortBy"] = field
 			req.query["sortDirection"] = direction

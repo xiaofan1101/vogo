@@ -139,6 +139,68 @@ describe('identity source records', () => {
     expect(files).toEqual(['saml-sp-A.xml']);
   });
 
+  it.each([
+    { pageFails: false, latestFails: true },
+    { pageFails: true, latestFails: false },
+    { pageFails: true, latestFails: true },
+  ])(
+    'keeps paging and task status independent on $pageFails / $latestFails failures',
+    async ({ pageFails, latestFails }) => {
+      const first = page('A');
+      first.items[0]!.status = 'running';
+      first.total = 41;
+      const older = page('A');
+      older.items[0]!.mode = 'older';
+      older.total = 41;
+      api.runs.mockResolvedValueOnce(first);
+      if (pageFails) api.runs.mockRejectedValueOnce(new Error('page unavailable'));
+      else api.runs.mockResolvedValueOnce(older);
+      if (latestFails) api.runs.mockRejectedValueOnce(new Error('latest unavailable'));
+      else api.runs.mockResolvedValueOnce(page('A'));
+      await mount();
+      await click('configure');
+      await click('runs');
+      const pane = document.querySelector<HTMLElement>('.ant-tabs-tabpane-active')!;
+      pane.querySelector<HTMLElement>('.ant-pagination-item-2 a')!.click();
+      await flush();
+      expect(pane.querySelector('.ant-pagination-item-active')?.textContent).toBe(
+        pageFails ? '1' : '2',
+      );
+      expect(pane.querySelector('.ant-table-tbody')?.textContent).toContain(
+        pageFails ? 'identity.A' : 'identity.older',
+      );
+      expect(pane.querySelector<HTMLButtonElement>('.ant-btn-primary')?.disabled).toBe(latestFails);
+    },
+  );
+
+  it('shows page data before a delayed latest lookup and ignores that lookup after paging again', async () => {
+    const delayed = Promise.withResolvers<ReturnType<typeof page>>();
+    const first = page('A');
+    first.total = 41;
+    first.items[0]!.status = 'queued';
+    const older = page('A');
+    older.total = 41;
+    older.items[0]!.mode = 'older';
+    api.runs
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(older)
+      .mockReturnValueOnce(delayed.promise)
+      .mockResolvedValueOnce(first);
+    await mount();
+    await click('configure');
+    await click('runs');
+    const pane = document.querySelector<HTMLElement>('.ant-tabs-tabpane-active')!;
+    pane.querySelector<HTMLElement>('.ant-pagination-item-2 a')!.click();
+    await flush();
+    expect(pane.querySelector('.ant-table-tbody')?.textContent).toContain('identity.older');
+    pane.querySelector<HTMLElement>('.ant-pagination-item-1 a')!.click();
+    await flush();
+    delayed.resolve(page('A'));
+    await flush();
+    expect(pane.querySelector('.ant-table-tbody')?.textContent).toContain('identity.queued');
+    expect(pane.querySelector<HTMLButtonElement>('.ant-btn-primary')?.disabled).toBe(true);
+  });
+
   it('continues tracking a queued run when viewing older pages, until it finishes', async () => {
     const latest = page('A');
     latest.items[0]!.status = 'queued';

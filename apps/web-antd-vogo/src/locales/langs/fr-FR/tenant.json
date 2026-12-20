@@ -93,6 +93,9 @@
     "restoreRenamed": "Administrateurs renommés"
   },
   "commerce": {
+    "refundOutcomeUnknown": "Le résultat du précédent envoi est inconnu. La demande de remboursement initiale sera renvoyée.",
+    "discardRefundRetry": "Abandonner la relance",
+    "discardRefundRetryConfirm": "Abandonner la relance n’annule pas un remboursement déjà demandé. Avant toute nouvelle demande, vérifiez que la demande initiale n’a pas été acceptée. Abandonner la relance ?",
     "retryRefund": "Relancer le remboursement",
     "amount": "Montant",
     "applyInvoice": "Demander une facture",

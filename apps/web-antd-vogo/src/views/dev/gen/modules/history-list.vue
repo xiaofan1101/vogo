@@ -1,7 +1,9 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { GenApi } from '#/api/dev/gen';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -10,6 +12,7 @@ import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
+import { useListQuery } from '#/composables/use-list-query';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
@@ -24,7 +27,8 @@ const emit = defineEmits<{
 }>();
 
 const loading = ref(false);
-let listRequest = 0;
+const searchForm = reactive({ varName: '' });
+const pagination = reactive({ current: 1, pageSize: 6, total: 0 });
 const rows = ref<GenApi.CodesItem[]>([]);
 
 const columns = computed(() => [
@@ -48,15 +52,38 @@ const columns = computed(() => [
   createActionColumn(2, 170),
 ]);
 
-async function loadData() {
-  const request = ++listRequest;
+async function loadData(): Promise<void> {
+  const request = sorting.start();
   loading.value = true;
   try {
-    const result = await getGenCodesListApi({ page: 1, pageSize: 100 });
-    if (request === listRequest) rows.value = result.items || [];
+    const { current, pageSize } = pagination;
+    const result = await getGenCodesListApi({
+      ...sorting.params,
+      page: current,
+      pageSize,
+      varName: applied.value.varName.trim() || undefined,
+    });
+    if (!request.current()) return;
+    // 删空末页后重新请求最后一个有效页，跨页批量删除可能一次减少多页。
+    const lastPage = Math.max(1, Math.ceil(result.total / pageSize));
+    if (current > lastPage) {
+      pagination.current = lastPage;
+      return loadData();
+    }
+    if (!request.accept()) return;
+    rows.value = result.items;
+    pagination.total = result.total;
+  } catch {
+    // 请求层已提示，历史刷新失败不影响已经完成的配置保存或生成。
   } finally {
-    if (request === listRequest) loading.value = false;
+    if (request.finish()) loading.value = false;
   }
+}
+
+function changePage(page: TablePaginationConfig) {
+  pagination.current = page.current ?? 1;
+  pagination.pageSize = page.pageSize ?? pagination.pageSize;
+  void loadData();
 }
 
 const {
@@ -93,14 +120,15 @@ function handleDelete(row: GenApi.CodesItem) {
   });
 }
 
-function refresh() {
-  clearBatchSelection();
-  return loadData();
-}
-
-onMounted(() => {
-  loadData();
+const { applied, refresh, search, sorting } = useListQuery({
+  filters: () => searchForm,
+  load: loadData,
+  pagination,
+  clearSelection: clearBatchSelection,
 });
+
+defineExpose({ refresh });
+onMounted(loadData);
 </script>
 
 <template>
@@ -109,6 +137,18 @@ onMounted(() => {
       <div class="font-medium">{{ $t('dev.texts.history') }}</div>
     </div>
     <ListPageToolbar class="mb-4">
+      <template #search>
+        <a-form layout="inline" @submit.prevent>
+          <a-form-item :label="$t('dev.texts.entityName')" data-field="varName" data-field-query>
+            <a-input-search
+              v-model:value="searchForm.varName"
+              allow-clear
+              :placeholder="$t('dev.texts.enterAnEntityName')"
+              @search="search"
+            />
+          </a-form-item>
+        </a-form>
+      </template>
       <template #batch>
         <TableBatchActions
           allow-delete
@@ -129,11 +169,14 @@ onMounted(() => {
       :columns="columns"
       :data-source="rows"
       :loading="loading"
-      :pagination="{ pageSize: 6, size: 'small' }"
+      :pagination="{ ...pagination, showSizeChanger: true, size: 'small' }"
+      :sorting="sorting"
+      sort-resource="gen"
       :row-selection="batchRowSelection"
       row-key="id"
       size="small"
       table-layout="fixed"
+      @change="changePage"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'genStatus'">

@@ -93,6 +93,9 @@
     "restoreRenamed": "Administradores renomeados"
   },
   "commerce": {
+    "refundOutcomeUnknown": "O resultado do envio anterior é desconhecido. A nova tentativa usará a solicitação de reembolso original.",
+    "discardRefundRetry": "Descartar nova tentativa",
+    "discardRefundRetryConfirm": "Descartar a nova tentativa não cancela um reembolso já solicitado. Antes de solicitar outro, verifique se a solicitação original não foi aceita. Descartar nova tentativa?",
     "retryRefund": "Tentar reembolso novamente",
     "amount": "Valor",
     "applyInvoice": "Solicitar fatura",

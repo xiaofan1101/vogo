@@ -93,6 +93,9 @@
     "restoreRenamed": "Yeniden adlandırılan yöneticiler"
   },
   "commerce": {
+    "refundOutcomeUnknown": "Önceki gönderimin sonucu bilinmiyor. İlk iade isteğiyle yeniden denenecek.",
+    "discardRefundRetry": "Yeniden denemekten vazgeç",
+    "discardRefundRetryConfirm": "Yeniden denemekten vazgeçmek, gönderilmiş iade isteğini iptal etmez. Yeni bir istek göndermeden önce ilk isteğin kabul edilmediğini doğrulayın. Yeniden denemekten vazgeçilsin mi?",
     "retryRefund": "İadeyi yeniden dene",
     "amount": "Tutar",
     "applyInvoice": "Fatura talep et",

@@ -1,7 +1,11 @@
 <script lang="ts" setup>
 import type { RefundTarget } from '../commerce-options';
 
-import { computed, ref, watch } from 'vue';
+import type { CommerceApi } from '#/api/platform/commerce';
+
+import { computed, ref, shallowReactive, watch } from 'vue';
+
+import { useUserStore } from '@vben/stores';
 
 import { message } from 'ant-design-vue';
 
@@ -14,11 +18,16 @@ defineOptions({ name: 'CommerceRefundDialog' });
 const props = defineProps<{ target?: RefundTarget }>();
 const emit = defineEmits<{ success: [] }>();
 const open = defineModel<boolean>('open', { default: false });
-const { modalProps, submit, submitting } = useModalSubmit(
-  open,
-  handleRefund,
-  () => props.target?.orderId,
+const user = useUserStore();
+const orderKey = computed(() =>
+  JSON.stringify([
+    user.userInfo?.tenantId,
+    user.userInfo?.userId,
+    props.target?.tenantId,
+    props.target?.orderId,
+  ]),
 );
+const { modalProps, submit, submitting } = useModalSubmit(open, handleRefund, () => orderKey.value);
 
 const refundOffline = ref(false);
 const refundForm = ref({
@@ -32,28 +41,49 @@ function newRequestId() {
   return globalThis.crypto.randomUUID().replaceAll('-', '');
 }
 
-// 收起后请求可能失败，重试要沿用提交时的金额和请求号。订单发起和指定退款记录分别保存。
-const collapsedRefunds = new Map<string, typeof refundForm.value>();
-const draftKey = computed(() =>
-  props.target?.requestId ? `refund:${props.target.requestId}` : `order:${props.target?.orderId}`,
+// 渠道超时前可能已经受理。只在此页面内存中保存原始请求，关窗或收起都不代表放弃。
+const unresolved = shallowReactive(
+  new Set<{
+    data: CommerceApi.RefundCreateParams;
+    order: string;
+  }>(),
 );
+const retry = computed(() => {
+  const id = props.target?.requestId;
+  return [...unresolved].find(
+    ({ order, data }) => order === orderKey.value && (!id || data.requestId === id),
+  );
+});
 
-function onCancel() {
-  if (submitting.value) collapsedRefunds.set(draftKey.value, { ...refundForm.value });
+function initializeForm(clear = false) {
+  const target = props.target;
+  if (!target) return;
+  refundOffline.value = target.offline;
+  refundForm.value = retry.value
+    ? { ...retry.value.data }
+    : {
+        amountCents: clear ? undefined : target.amountCents,
+        orderId: target.orderId,
+        reason: clear ? '' : target.reason,
+        requestId: target.requestId ?? newRequestId(),
+      };
 }
 
-watch(open, (value) => {
-  const target = props.target;
-  if (!value || !target) return;
-  refundOffline.value = target.offline;
-  refundForm.value = collapsedRefunds.get(draftKey.value) ?? {
-    amountCents: target.amountCents,
-    orderId: target.orderId,
-    reason: target.reason,
-    requestId: target.requestId ?? newRequestId(),
-  };
-  collapsedRefunds.delete(draftKey.value);
+watch([open, orderKey], ([visible, key], [wasOpen, previousKey]) => {
+  if (!visible) return;
+  // 切换操作账号后不能在旧订单的弹窗里提交新请求。
+  if (wasOpen && key !== previousKey) {
+    open.value = false;
+    return;
+  }
+  initializeForm();
 });
+
+function discardRetry() {
+  if (!open.value || submitting.value || props.target?.requestId || !retry.value) return;
+  unresolved.delete(retry.value);
+  initializeForm(true);
+}
 
 async function handleRefund(close: () => void) {
   const submitted = refundForm.value;
@@ -64,20 +94,23 @@ async function handleRefund(close: () => void) {
     return;
   }
   const offline = refundOffline.value;
-  const result = await createCommerceRefundApi({ ...submitted, amountCents });
-  // 同一请求既可能从订单发起，也可能从退款记录重试。
-  for (const [key, draft] of collapsedRefunds) {
-    if (draft.requestId === requestId) collapsedRefunds.delete(key);
-  }
+  // 订单和退款记录入口可以重试同一笔退款，始终按提交时的快照发送。
+  const request = retry.value ?? { data: { ...submitted, amountCents }, order: orderKey.value };
+  unresolved.add(request);
+  const result = await createCommerceRefundApi(request.data);
+  unresolved.delete(request);
   const current = refundForm.value;
-  if (open.value && current !== submitted && current.requestId === requestId) {
+  if (
+    open.value &&
+    orderKey.value === request.order &&
+    current !== submitted &&
+    current.requestId === requestId
+  ) {
     // 收起后重开了同一笔退款。已受理的请求不能再提交，新退款必须重新填金额。
     if (props.target?.requestId) {
       current.requestId = '';
     } else {
-      current.requestId = newRequestId();
-      current.amountCents = undefined;
-      current.reason = '';
+      initializeForm(true);
     }
   }
   if (result.status === 'success') {
@@ -99,7 +132,6 @@ async function handleRefund(close: () => void) {
     v-bind="modalProps"
     :ok-button-props="{ disabled: !refundForm.requestId }"
     :title="$t('tenant.commerce.createRefund')"
-    @cancel="onCancel"
     @ok="submit"
   >
     <a-alert
@@ -109,9 +141,27 @@ async function handleRefund(close: () => void) {
       show-icon
       type="info"
     />
-    <!-- 已登记的退款号只能按原金额和原因重试。新退款仍可更改。 -->
+    <a-alert
+      v-if="retry && !submitting"
+      class="mb-4"
+      :message="$t('tenant.commerce.refundOutcomeUnknown')"
+      show-icon
+      type="warning"
+    >
+      <template v-if="!target?.requestId" #description>
+        <a-popconfirm
+          :title="$t('tenant.commerce.discardRefundRetryConfirm')"
+          @confirm="discardRetry"
+        >
+          <a-button danger size="small" type="link">
+            {{ $t('tenant.commerce.discardRefundRetry') }}
+          </a-button>
+        </a-popconfirm>
+      </template>
+    </a-alert>
+    <!-- 已提交的退款号只能按原金额和原因重试。 -->
     <a-form
-      :disabled="submitting || !refundForm.requestId || !!target?.requestId"
+      :disabled="submitting || !refundForm.requestId || !!target?.requestId || !!retry"
       layout="vertical"
     >
       <a-form-item :label="$t('tenant.commerce.refundAmountCents')" required>

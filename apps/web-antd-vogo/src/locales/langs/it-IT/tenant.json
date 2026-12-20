@@ -93,6 +93,9 @@
     "restoreRenamed": "Amministratori rinominati"
   },
   "commerce": {
+    "refundOutcomeUnknown": "L’esito dell’invio precedente è sconosciuto. Il nuovo tentativo userà la richiesta di rimborso originale.",
+    "discardRefundRetry": "Abbandona il tentativo",
+    "discardRefundRetryConfirm": "Abbandonare il tentativo non annulla un rimborso già richiesto. Prima di richiederne un altro, verifica che la richiesta originale non sia stata accettata. Abbandonare il tentativo?",
     "retryRefund": "Riprova rimborso",
     "amount": "Importo",
     "applyInvoice": "Richiedi fattura",

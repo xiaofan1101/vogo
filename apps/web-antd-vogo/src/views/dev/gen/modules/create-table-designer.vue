@@ -276,6 +276,7 @@ async function handleCreateTable() {
 defineExpose({
   columns,
   formState,
+  loading,
 });
 
 useFieldAccess('dev:gen');

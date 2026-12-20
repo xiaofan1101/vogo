@@ -19,6 +19,7 @@ export interface RefundTarget {
   orderId: string;
   reason: string;
   requestId?: string;
+  tenantId: string;
 }
 
 /** 订单、发票、合同状态的标签颜色和文字，随界面语言变化。 */

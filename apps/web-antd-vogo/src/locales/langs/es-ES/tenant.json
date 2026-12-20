@@ -93,6 +93,9 @@
     "restoreRenamed": "Administradores renombrados"
   },
   "commerce": {
+    "refundOutcomeUnknown": "Se desconoce el resultado del envío anterior. Se reintentará con la solicitud de reembolso original.",
+    "discardRefundRetry": "Descartar el reintento",
+    "discardRefundRetryConfirm": "Descartar el reintento no cancela un reembolso ya solicitado. Antes de solicitar uno nuevo, comprueba que no se haya aceptado la solicitud original. ¿Descartar el reintento?",
     "retryRefund": "Reintentar reembolso",
     "amount": "Importe",
     "applyInvoice": "Solicitar factura",

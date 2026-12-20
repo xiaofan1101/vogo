@@ -93,6 +93,9 @@
     "restoreRenamed": "Administrator yang diganti namanya"
   },
   "commerce": {
+    "refundOutcomeUnknown": "Hasil pengajuan sebelumnya belum diketahui. Percobaan ulang akan menggunakan permintaan pengembalian dana semula.",
+    "discardRefundRetry": "Batalkan percobaan ulang",
+    "discardRefundRetryConfirm": "Membatalkan percobaan ulang tidak membatalkan pengembalian dana yang sudah diajukan. Pastikan permintaan semula belum diterima sebelum mengajukan yang baru. Batalkan percobaan ulang?",
     "retryRefund": "Coba ulang pengembalian dana",
     "amount": "Jumlah",
     "applyInvoice": "Ajukan faktur",

@@ -110,6 +110,9 @@ const gridColsOptions = computed(() => [
 const currentStep = ref(0);
 const sourceMode = ref<SourceMode>('existing');
 const sourceLoading = ref(false);
+const tableDesigner = ref<InstanceType<typeof CreateTableDesigner>>();
+const creatingTable = computed(() => tableDesigner.value?.loading ?? false);
+const historyList = ref<InstanceType<typeof HistoryList>>();
 let sourceRequest = 0;
 const loading = ref(false);
 const syncing = ref(false);
@@ -209,7 +212,8 @@ function clearSource() {
 }
 
 function changeSource(mode: SourceMode) {
-  if (working.value || currentStep.value !== 0 || sourceMode.value === mode) return;
+  if (creatingTable.value || working.value || currentStep.value !== 0 || sourceMode.value === mode)
+    return;
   clearSource();
   sourceMode.value = mode;
 }
@@ -262,9 +266,10 @@ async function refreshTables() {
     // 请求层已提示。刷新失败时仍保留可用列表，不能影响已经完成的建表或删除。
   }
 }
-async function handleTableCreated(tableName: string, tableComment: string) {
-  await loadSource(tableName, tableComment);
-  await refreshTables();
+function handleTableCreated(tableName: string, tableComment: string) {
+  // 建表已完成。即使导入字段失败，候选列表也应包含刚建好的表。
+  void refreshTables();
+  void loadSource(tableName, tableComment);
 }
 
 async function syncColumns() {
@@ -382,7 +387,7 @@ function validateFields() {
 }
 
 function handleNext() {
-  if (working.value) return;
+  if (working.value || creatingTable.value) return;
   if (currentStep.value === 0 && !validateSourceStep()) return;
   if (currentStep.value === 1 && !validateBasicStep()) return;
   currentStep.value += 1;
@@ -448,6 +453,7 @@ async function saveConfig() {
     tableOptions.value = tableOptions.value.filter((item) => item.tableName !== formData.tableName);
   }
   formData.id = result.id;
+  void historyList.value?.refresh();
   return result.id;
 }
 
@@ -472,6 +478,7 @@ async function handleExecute() {
     const id = await saveConfig();
     if (!id) return;
     await executeGenCodeApi(id);
+    void historyList.value?.refresh();
     message.success($t('dev.texts.codeGeneratedSuccessfully'));
   } finally {
     executeLoading.value = false;
@@ -517,6 +524,7 @@ useFieldAccess('dev:gen');
               v-for="item in sourceOptions"
               :key="item.value"
               class="source-card"
+              :disabled="creatingTable"
               :class="{ 'source-card--active': sourceMode === item.value }"
               type="button"
               @click="changeSource(item.value)"
@@ -547,11 +555,11 @@ useFieldAccess('dev:gen');
             size="small"
             :title="$t('dev.texts.createANewTable')"
           >
-            <CreateTableDesigner @created="handleTableCreated" />
+            <CreateTableDesigner ref="tableDesigner" @created="handleTableCreated" />
           </a-card>
 
           <a-card v-else class="visual-step-panel" size="small" :title="$t('dev.texts.history')">
-            <HistoryList @select="loadSource" @deleted="handleHistoryDeleted" />
+            <HistoryList ref="historyList" @select="loadSource" @deleted="handleHistoryDeleted" />
           </a-card>
         </section>
 
@@ -710,7 +718,7 @@ useFieldAccess('dev:gen');
 
       <div class="visual-footer">
         <a-space>
-          <a-button :disabled="working" @click="router.push('/dev/gen')">{{
+          <a-button :disabled="working || creatingTable" @click="router.push('/dev/gen')">{{
             $t('dev.texts.backToList')
           }}</a-button>
           <a-button :disabled="currentStep === 0 || working" @click="currentStep -= 1">
@@ -720,6 +728,7 @@ useFieldAccess('dev:gen');
         <a-space>
           <a-button
             v-if="currentStep < 2"
+            :disabled="creatingTable"
             :loading="sourceLoading"
             type="primary"
             @click="handleNext"
@@ -843,7 +852,12 @@ useFieldAccess('dev:gen');
     box-shadow 0.2s ease;
 }
 
-.source-card:hover,
+.source-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.source-card:hover:not(:disabled),
 .source-card--active {
   border-color: #1677ff;
   box-shadow: 0 0 0 2px rgb(22 119 255 / 12%);

@@ -736,6 +736,93 @@ describe('visual code generator mode', () => {
     },
   );
 
+  it('pages past the first 100 history entries, searches on the server and ignores stale pages', async () => {
+    const item = { id: 'gen-1', tableName: 'shop_coupon', varName: 'Coupon' };
+    const stale = Promise.withResolvers<{ items: unknown[]; total: number }>();
+    api.list
+      .mockResolvedValueOnce({ items: [{ id: 'gen-106', varName: 'Order' }], total: 106 })
+      .mockReturnValueOnce(stale.promise)
+      .mockResolvedValueOnce({ items: [item], total: 1 });
+    const host = await mount(VisualCodeGenerator);
+    await click(host.querySelectorAll('.source-card')[2]);
+    const history = host.querySelector('.history-list')!;
+    await click(history.querySelector('.ant-pagination-item-18 a'));
+    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 18, pageSize: 6 }));
+    await typeInto(history.querySelector('[data-field="varName"] input'), '  Coupon  ');
+    await click(history.querySelector('.ant-input-search-button'));
+    expect(api.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, pageSize: 6, varName: 'Coupon' }),
+    );
+    expect(history.querySelector('.ant-table-tbody')?.textContent).toContain('shop_coupon');
+    stale.resolve({ items: [{ id: 'gen-2', varName: 'Stale' }], total: 106 });
+    await flush();
+    expect(history.querySelector('.ant-table-tbody')?.textContent).toContain('shop_coupon');
+    expect(history.querySelector('.ant-pagination-item-active')?.textContent).toBe('1');
+  });
+
+  it('reloads the last remaining history page after deleting the only entry on a later page', async () => {
+    const item = { id: 'gen-1', varName: 'Coupon', tableName: 'shop_coupon' };
+    api.list.mockImplementation(async ({ page }) => {
+      const deleted = api.remove.mock.calls.length > 0;
+      const lastPage = deleted ? [] : [item];
+      const items = page === 1 ? [{ id: 'gen-7', varName: 'Order' }] : lastPage;
+      return { items, total: deleted ? 6 : 7 };
+    });
+    const host = await mount(VisualCodeGenerator);
+    await click(host.querySelectorAll('.source-card')[2]);
+    const history = host.querySelector('.history-list')!;
+    await click(history.querySelector('.ant-pagination-item-2 a'));
+    const confirm = vi
+      .spyOn(Modal, 'confirm')
+      .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
+    await click(buttonIn(history, 'dev.texts.delete'));
+    await confirm.mock.calls[0]![0].onOk?.();
+    await flush();
+    expect(api.remove).toHaveBeenCalledWith(['gen-1']);
+    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
+    expect(history.querySelector('.ant-table-tbody')?.textContent).toContain('Order');
+  });
+
+  it('refreshes history after saving for preview and after generating, even with a slow save refresh', async () => {
+    const detail = {
+      id: 'gen-9',
+      tableName: 'shop_order',
+      businessName: 'Orders',
+      moduleName: 'shop',
+      varName: 'Order',
+      genType: 10,
+      schemaName: 'shared',
+      masterColumns: fieldsToMasterColumns([tableColumnToField(column('title'))]),
+      options: {
+        autoOps: [],
+        menu: { icon: '', name: 'Orders', pid: 'menu-shop' },
+        presetStep: { formGridCols: 2 },
+        tree: { pidColumn: '', titleColumn: '' },
+      },
+    };
+    const delayed = Promise.withResolvers<{ items: unknown[]; total: number }>();
+    api.detail.mockResolvedValue(detail);
+    api.list
+      .mockResolvedValueOnce({ items: [detail], total: 1 })
+      .mockResolvedValueOnce({ items: [{ ...detail, varName: 'SavedOrder' }], total: 1 })
+      .mockReturnValueOnce(delayed.promise)
+      .mockResolvedValueOnce({ items: [{ ...detail, genStatus: 1 }], total: 1 });
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await click(host.querySelectorAll('.source-card')[2]);
+    const history = host.querySelector('.history-list')!;
+    await click(buttonIn(history, 'dev.texts.continueConfiguration'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    expect(history.querySelector('.ant-table-tbody')?.textContent).toContain('SavedOrder');
+    await click(buttonIn(footer, 'dev.texts.generateCode'));
+    expect(api.execute).toHaveBeenCalledWith('gen-9');
+    delayed.resolve({ items: [detail], total: 1 });
+    await flush();
+    for (let i = 0; i < 3; i++) await click(buttonIn(footer, 'dev.texts.previous'));
+    expect(history.querySelector('.ant-tag')?.textContent).toBe('dev.texts.generated');
+  });
+
   it('continues a saved configuration picked from the history list', async () => {
     api.tables.mockResolvedValue([{ tableName: 'shop_store', tableComment: 'Stores' }]);
     api.list.mockResolvedValue({
@@ -771,10 +858,11 @@ describe('visual code generator mode', () => {
     await click(buttonIn(history, 'dev.texts.continueConfiguration'));
 
     expect(api.detail).toHaveBeenCalledWith('gen-3');
-    expect(host.querySelector<HTMLInputElement>('[data-field="varName"] input')?.value).toBe(
+    const basic = [...host.querySelectorAll('.visual-step-content')].find((step) => isShown(step))!;
+    expect(basic.querySelector<HTMLInputElement>('[data-field="varName"] input')?.value).toBe(
       'Order',
     );
-    expect(host.querySelector('[data-test="icon-picker"]')?.textContent).toBe('lucide:box');
+    expect(basic.querySelector('[data-test="icon-picker"]')?.textContent).toBe('lucide:box');
     // 换一张表建配置时不能沿用历史记录的强制覆盖和父菜单。
     const footer = host.querySelector('.visual-footer')!;
     await click(buttonIn(footer, 'dev.texts.previous'));
@@ -953,6 +1041,32 @@ describe('visual code generator mode', () => {
     const params = savedConfig();
     expect(params.id).toBe('gen-3');
     expect(JSON.parse(params.masterColumns)).toEqual(detail.masterColumns);
+  });
+
+  it('locks the source during table creation and refreshes candidates before column import completes', async () => {
+    const created = Promise.withResolvers<{ tableName: string }>();
+    const imported = Promise.withResolvers<GenApi.ColumnItem[]>();
+    api.createTable.mockReturnValueOnce(created.promise);
+    api.columns.mockReturnValueOnce(imported.promise);
+    const host = await mount(VisualCodeGenerator);
+    await click(host.querySelectorAll('.source-card')[1]);
+    const designer = host.querySelector('.create-table-designer')!;
+    await typeInto(designer.querySelector('[data-field="tableName"] input'), 'shop_coupon');
+    await click(buttonIn(designer, 'dev.texts.createAndImport'));
+    const history = host.querySelectorAll<HTMLButtonElement>('.source-card')[2]!;
+    await click(history);
+    expect(history.disabled).toBe(true);
+    expect(api.list).not.toHaveBeenCalled();
+    expect(host.contains(designer)).toBe(true);
+    api.tables.mockResolvedValue([{ tableComment: 'Coupons', tableName: 'shop_coupon' }]);
+    created.resolve({ tableName: 'shop_coupon' });
+    await flush();
+    expect(api.tables).toHaveBeenCalledTimes(2);
+    expect(history.disabled).toBe(false);
+    imported.reject(new Error('column import failed'));
+    await flush();
+    await selectTable(host, 'shop_coupon');
+    expect(api.columns).toHaveBeenCalledTimes(2);
   });
 
   it('imports the fields of a table created in the designer', async () => {

@@ -93,6 +93,9 @@
     "restoreRenamed": "Renamed administrators"
   },
   "commerce": {
+    "refundOutcomeUnknown": "The previous refund outcome is unknown. Retrying will use the original request.",
+    "discardRefundRetry": "Discard retry",
+    "discardRefundRetryConfirm": "Discarding this retry will not cancel a submitted refund. Check that the original refund was not accepted before starting a new one. Discard retry?",
     "retryRefund": "Retry refund",
     "amount": "Amount",
     "applyInvoice": "Request Invoice",

@@ -93,6 +93,9 @@
     "restoreRenamed": "改了账号名的管理员"
   },
   "commerce": {
+    "refundOutcomeUnknown": "上次提交结果未知，将按原请求重试。",
+    "discardRefundRetry": "放弃本次重试",
+    "discardRefundRetryConfirm": "放弃重试不会撤销已提交的退款。请先确认原退款未受理，再发起新退款。确定放弃重试吗？",
     "retryRefund": "重试退款",
     "amount": "金额",
     "applyInvoice": "申请发票",

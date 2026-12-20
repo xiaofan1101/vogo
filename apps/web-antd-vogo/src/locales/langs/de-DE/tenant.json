@@ -93,6 +93,9 @@
     "restoreRenamed": "Umbenannte Administratoren"
   },
   "commerce": {
+    "refundOutcomeUnknown": "Das Ergebnis der letzten Erstattungsanfrage ist unbekannt. Der erneute Versuch verwendet die ursprüngliche Anfrage.",
+    "discardRefundRetry": "Erneuten Versuch verwerfen",
+    "discardRefundRetryConfirm": "Die eingereichte Erstattung wird dadurch nicht storniert. Prüfen Sie vor einer neuen Anfrage, ob die ursprüngliche Anfrage abgelehnt wurde. Erneuten Versuch verwerfen?",
     "retryRefund": "Erstattung erneut versuchen",
     "amount": "Betrag",
     "applyInvoice": "Rechnung beantragen",

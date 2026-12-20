@@ -93,6 +93,9 @@
     "restoreRenamed": "アカウント名を変更した管理者"
   },
   "commerce": {
+    "refundOutcomeUnknown": "前回の返金申請の結果は不明です。元の申請内容で再試行します。",
+    "discardRefundRetry": "再試行を中止",
+    "discardRefundRetryConfirm": "再試行を中止しても、申請済みの返金は取り消されません。新たに申請する前に、元の申請が受理されていないことを確認してください。再試行を中止しますか？",
     "retryRefund": "返金を再試行",
     "amount": "金額",
     "applyInvoice": "請求書を申請",

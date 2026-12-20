@@ -261,20 +261,24 @@ watch(
   { flush: 'sync' },
 );
 
-async function readSub() {
+async function readSub(current = subPaging.current, pageSize = subPaging.pageSize) {
   invalidateRecords();
   const sourceId = form.value?.id;
   const activeTab = tab.value;
   if (!drawer.value || !sourceId || sourceId === '0' || !['accounts', 'runs'].includes(activeTab))
     return;
   const request = subRequest;
+  const params = { sourceId, page: current, pageSize };
+  // 页码只和成功加载的记录一起更新。切换页、大小或刷新失败时仍显示原来那一页。
+  function setPage(total: number) {
+    Object.assign(subPaging, { current, pageSize, total });
+  }
+  function trackLatest(items: IdentityRun[]) {
+    if (request !== subRequest) return;
+    syncRunning.value = items.some((run) => ['queued', 'running'].includes(run.status));
+  }
   subLoading.value = true;
   try {
-    const params = {
-      sourceId,
-      page: subPaging.current,
-      pageSize: subPaging.pageSize,
-    };
     if (activeTab === 'accounts') {
       const data = await getIdentityAccountsApi({
         ...params,
@@ -283,27 +287,27 @@ async function readSub() {
       });
       if (request !== subRequest) return;
       accounts.value = data.items;
-      subPaging.total = data.total;
+      setPage(data.total);
     } else {
-      // 同一来源同时只能有一个任务，记录按新到旧排列。翻页时也检查最新记录，不用它替换用户正在看的页。
-      const [data, latest] = await Promise.all([
-        getIdentityRunsApi(params),
-        params.page === 1 ? undefined : getIdentityRunsApi({ sourceId, page: 1, pageSize: 1 }),
+      const page = getIdentityRunsApi(params);
+      // 最新任务独立更新轮询状态。任一请求失败或较慢都不丢弃另一个请求的结果。
+      const latest = current === 1 ? page : getIdentityRunsApi({ sourceId, page: 1, pageSize: 1 });
+      await Promise.allSettled([
+        latest.then((data) => trackLatest(data.items)),
+        page.then((data) => {
+          if (request !== subRequest) return;
+          runs.value = data.items;
+          setPage(data.total);
+          if (previewOpen.value) {
+            const id = selectedRun.value?.id;
+            selectedRun.value = data.items.find((row) => row.id === id);
+            if (!selectedRun.value) previewOpen.value = false;
+          }
+        }),
       ]);
-      if (request !== subRequest) return;
-      syncRunning.value = (latest ?? data).items.some((run) =>
-        ['queued', 'running'].includes(run.status),
-      );
-      runs.value = data.items;
-      subPaging.total = data.total;
-      if (previewOpen.value) {
-        const id = selectedRun.value?.id;
-        selectedRun.value = data.items.find((row) => row.id === id);
-        if (!selectedRun.value) previewOpen.value = false;
-      }
     }
   } catch {
-    // 请求层已提示。短暂失败不清除已知的在途状态，后续轮询仍检查该来源。
+    // 请求层已提示。保留原页和已知的在途状态。
   } finally {
     if (request === subRequest) {
       subLoading.value = false;
@@ -312,13 +316,14 @@ async function readSub() {
   }
 }
 function changeSubPage(page: TablePaginationConfig) {
-  subPaging.current = page.current ?? 1;
-  subPaging.pageSize = page.pageSize ?? subPaging.pageSize;
-  void readSub();
+  void readSub(page.current ?? 1, page.pageSize);
 }
 function changeTab() {
+  accounts.value = [];
+  runs.value = [];
+  subPaging.current = 1;
   subPaging.total = 0;
-  changeSubPage({ current: 1 });
+  void readSub();
 }
 async function preview() {
   const id = form.value?.id;
@@ -331,8 +336,7 @@ async function preview() {
     // 入队提示属于本次提交，刷新只针对仍在查看这个来源的同步记录。
     if (!drawer.value || form.value?.id !== id || tab.value !== 'runs') return;
     syncRunning.value = true;
-    subPaging.current = 1;
-    await readSub();
+    await readSub(1);
   } catch {
     // 请求层已提示入队失败，允许重试。
   } finally {
@@ -709,10 +713,7 @@ onBeforeUnmount(() => {
               v-model:value="accountKeyword"
               style="width: 260px"
               :placeholder="t('accountSearch')"
-              @search="
-                subPaging.current = 1;
-                readSub();
-              "
+              @search="readSub(1)"
             />
             <a-select
               v-model:value="accountStatus"
@@ -720,12 +721,9 @@ onBeforeUnmount(() => {
               :options="IDENTITY_ACCOUNT_STATUSES.map((value) => ({ label: t(value), value }))"
               :placeholder="t('status')"
               style="width: 160px"
-              @change="
-                subPaging.current = 1;
-                readSub();
-              "
+              @change="readSub(1)"
             />
-            <a-button @click="readSub">{{ t('refresh') }}</a-button>
+            <a-button @click="readSub()">{{ t('refresh') }}</a-button>
           </div>
           <a-table
             row-key="id"
@@ -753,7 +751,7 @@ onBeforeUnmount(() => {
         </a-tab-pane>
         <a-tab-pane v-if="!isLoginOnly" key="runs" :tab="t('runs')" :disabled="form.id === '0'">
           <div class="identity-toolbar">
-            <a-button @click="readSub">{{ t('refresh') }}</a-button>
+            <a-button @click="readSub()">{{ t('refresh') }}</a-button>
             <a-button
               v-if="can('sync')"
               type="primary"

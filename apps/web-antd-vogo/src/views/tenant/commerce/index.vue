@@ -239,6 +239,7 @@ function openRefund(order: CommerceApi.Order) {
     offline: order.payMethod === OFFLINE_PROVIDER,
     orderId: order.id,
     reason: '',
+    tenantId: order.tenantId,
   };
   refundOpen.value = true;
 }
@@ -251,6 +252,7 @@ function retryRefund(refund: CommerceApi.Refund) {
     orderId: refund.orderId,
     reason: refund.reason,
     requestId: refund.id,
+    tenantId: refund.tenantId,
   };
   refundOpen.value = true;
 }

@@ -93,6 +93,9 @@
     "restoreRenamed": "Quản trị viên đã đổi tên tài khoản"
   },
   "commerce": {
+    "refundOutcomeUnknown": "Chưa rõ kết quả lần gửi trước. Hệ thống sẽ thử lại bằng yêu cầu hoàn tiền ban đầu.",
+    "discardRefundRetry": "Bỏ lần thử lại",
+    "discardRefundRetryConfirm": "Bỏ lần thử lại không hủy yêu cầu hoàn tiền đã gửi. Trước khi gửi yêu cầu mới, hãy xác nhận yêu cầu ban đầu chưa được chấp nhận. Bạn có muốn bỏ lần thử lại không?",
     "retryRefund": "Thử lại hoàn tiền",
     "amount": "Số tiền",
     "applyInvoice": "Yêu cầu hóa đơn",

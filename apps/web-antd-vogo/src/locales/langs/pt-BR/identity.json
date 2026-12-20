@@ -162,6 +162,7 @@
     "otherMemberships": "Outros registros de vínculo",
     "title": "Membros do departamento",
     "search": "Pesquise por nome ou nome de usuário",
+    "deptOnly": "Apenas este departamento",
     "pendingOnly": "Requer confirmação ou mapeamento",
     "displayName": "Nome",
     "sourceName": "Origem do perfil",

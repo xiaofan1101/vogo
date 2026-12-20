@@ -2,6 +2,7 @@ package model
 
 type EmployeeQuery struct {
 	DeptId     int64  `json:"deptId,string"`
+	DeptOnly   bool   `json:"deptOnly"`
 	Unassigned bool   `json:"unassigned"`
 	Pending    bool   `json:"pending"`
 	Page       int    `json:"page"`

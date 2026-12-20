@@ -162,6 +162,7 @@
     "otherMemberships": "Otros registros de asignación",
     "title": "Miembros del departamento",
     "search": "Buscar por nombre o nombre de usuario",
+    "deptOnly": "Solo este departamento",
     "pendingOnly": "Requieren confirmación o asignación",
     "displayName": "Nombre",
     "sourceName": "Origen del perfil",

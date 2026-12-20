@@ -47,6 +47,7 @@ const canView = computed(() => hasAccessByCodes(['system:dept:members']));
 const busy = ref(false);
 const canManage = ref(false);
 const keyword = ref('');
+const deptOnly = ref(false);
 const pending = ref(false);
 const rows = ref<Employee[]>([]);
 const memberRows = computed(() =>
@@ -81,6 +82,7 @@ async function load() {
   try {
     const listParams = {
       deptId: props.deptId,
+      deptOnly: deptOnly.value || undefined,
       unassigned: props.unassigned || undefined,
       sourceId: props.sourceId,
       page: pagination.current,
@@ -90,7 +92,7 @@ async function load() {
     };
     const data = await getEmployeesApi(listParams);
     if (!isCurrent()) return;
-    setListExport('employee', listParams, data, ['deptId', 'unassigned', 'sourceId']);
+    setListExport('employee', listParams, data, ['deptId', 'deptOnly', 'unassigned', 'sourceId']);
     rows.value = data.items;
     pagination.total = data.total;
     canManage.value = data.canManage;
@@ -98,21 +100,34 @@ async function load() {
     if (isCurrent()) busy.value = false;
   }
 }
-function search() {
+function reloadFromTop() {
   detailOpen.value = false;
   detailRecord.value = undefined;
-  apply();
   if (props.split) memberTable.value?.scrollToTop();
   void load();
+}
+function search() {
+  apply();
+  reloadFromTop();
+}
+function changeScope() {
+  pagination.current = 1;
+  exportSelection.clearSelection();
+  reloadFromTop();
 }
 function handleTableChange(page: TablePaginationConfig) {
   pagination.current = page.current ?? 1;
   pagination.pageSize = page.pageSize ?? pagination.pageSize;
   void load();
 }
-watch(() => [props.deptId, props.sourceId, props.unassigned, canView.value], search, {
-  immediate: true,
-});
+watch(
+  () => [props.deptId, props.sourceId, props.unassigned, canView.value],
+  () => {
+    deptOnly.value = false;
+    changeScope();
+  },
+  { immediate: true },
+);
 const columns = computed(() => [
   {
     key: 'displayName',
@@ -230,6 +245,15 @@ async function saveAssociation() {
   <template v-if="canView">
     <div class="flex flex-wrap items-center gap-3" :class="split ? 'mb-2' : 'mb-4'">
       <h4 v-if="split" class="m-0 shrink-0 font-medium">{{ t('title') }}</h4>
+      <label v-if="deptId" class="inline-flex shrink-0 cursor-pointer items-center gap-2">
+        <a-switch
+          v-model:checked="deptOnly"
+          size="small"
+          :aria-label="t('deptOnly')"
+          @change="changeScope"
+        />
+        {{ t('deptOnly') }}
+      </label>
       <a-input-search
         v-model:value="keyword"
         :placeholder="t('search')"

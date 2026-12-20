@@ -162,6 +162,7 @@
     "otherMemberships": "Diğer üyelik kayıtları",
     "title": "Departman üyeleri",
     "search": "Ad soyad veya kullanıcı adı ara",
+    "deptOnly": "Yalnızca bu departman",
     "pendingOnly": "Yalnızca onay veya eşleme bekleyenler",
     "displayName": "Ad soyad",
     "sourceName": "Ana bilgi kaynağı",

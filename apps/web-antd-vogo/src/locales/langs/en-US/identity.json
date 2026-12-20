@@ -162,6 +162,7 @@
     "otherMemberships": "Other membership records",
     "title": "Department members",
     "search": "Search name or username",
+    "deptOnly": "This department only",
     "pendingOnly": "Needs confirmation or mapping",
     "displayName": "Name",
     "sourceName": "Profile source",

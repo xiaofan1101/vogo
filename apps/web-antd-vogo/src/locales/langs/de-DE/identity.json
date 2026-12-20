@@ -162,6 +162,7 @@
     "otherMemberships": "Weitere Zugehörigkeitseinträge",
     "title": "Abteilungsmitglieder",
     "search": "Name oder Benutzername suchen",
+    "deptOnly": "Nur diese Abteilung",
     "pendingOnly": "Nur unbestätigte oder nicht zugeordnete",
     "displayName": "Name",
     "sourceName": "Hauptquelle der Stammdaten",

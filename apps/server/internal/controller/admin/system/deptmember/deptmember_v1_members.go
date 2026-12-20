@@ -10,7 +10,10 @@ import (
 
 func (c *ControllerV1) Members(ctx context.Context, in *v1.MembersReq) (*v1.MembersRes, error) {
 	q := in.EmployeeQuery
-	items, total, canManage, err := c.employeeSvc.List(ctx, model.EmployeeQuery{DeptId: q.DeptId, Unassigned: q.Unassigned, Pending: q.Pending, Page: q.Page, PageSize: q.PageSize, Keyword: q.Keyword, SourceId: q.SourceId, Status: q.Status})
+	items, total, canManage, err := c.employeeSvc.List(ctx, model.EmployeeQuery{
+		DeptId: q.DeptId, DeptOnly: q.DeptOnly, Unassigned: q.Unassigned, Pending: q.Pending,
+		Page: q.Page, PageSize: q.PageSize, Keyword: q.Keyword, SourceId: q.SourceId, Status: q.Status,
+	})
 	if err != nil {
 		return nil, err
 	}

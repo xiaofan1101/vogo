@@ -23,7 +23,18 @@ export interface Employee {
   local: boolean;
   departments: EmployeeDepartment[];
 }
-export const getEmployeesApi = (params: Record<string, unknown>) =>
+export interface EmployeeListParams {
+  deptId?: string;
+  deptOnly?: boolean;
+  keyword?: string;
+  page: number;
+  pageSize: number;
+  pending?: boolean;
+  sourceId?: string;
+  status?: 'active' | 'disabled' | 'missing';
+  unassigned?: boolean;
+}
+export const getEmployeesApi = (params: EmployeeListParams) =>
   requestClient.get<{ canManage: boolean } & { items: Employee[]; total: number }>(
     '/admin/dept/members',
     { params },

@@ -162,6 +162,7 @@
     "otherMemberships": "Altri record di appartenenza",
     "title": "Membri del reparto",
     "search": "Cerca per nome o nome utente",
+    "deptOnly": "Solo questo reparto",
     "pendingOnly": "Solo da confermare o non mappati",
     "displayName": "Nome",
     "sourceName": "Origine principale del profilo",

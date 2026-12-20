@@ -18786,6 +18786,10 @@
             "minimum": 0,
             "type": "string"
           },
+          "deptOnly": {
+            "description": "指定 deptId 时默认包含所有下级部门，设为 true 仅查本部门",
+            "type": "boolean"
+          },
           "keyword": {
             "maxLength": 128,
             "minLength": 0,
@@ -44988,6 +44992,15 @@
             "schema": {
               "minimum": 0,
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deptOnly",
+            "required": false,
+            "schema": {
+              "description": "指定 deptId 时默认包含所有下级部门，设为 true 仅查本部门",
+              "type": "boolean"
             }
           },
           {

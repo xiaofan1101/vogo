@@ -162,6 +162,7 @@
     "otherMemberships": "Catatan keanggotaan lainnya",
     "title": "Anggota departemen",
     "search": "Cari nama atau nama pengguna",
+    "deptOnly": "Hanya departemen ini",
     "pendingOnly": "Hanya yang menunggu konfirmasi atau belum dipetakan",
     "displayName": "Nama",
     "sourceName": "Sumber utama profil",

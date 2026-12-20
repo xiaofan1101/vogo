@@ -2,6 +2,8 @@ package org
 
 import (
 	"context"
+	"fmt"
+	"slices"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -103,17 +105,29 @@ func (s *EmployeeService) List(ctx context.Context, q model.EmployeeQuery) ([]mo
 			Where("(e.primary_identity_id IS NULL AND u.id IS NOT NULL) OR (i.id IS NOT NULL AND s.id IS NOT NULL)")
 		query = ApplyEmployeeDataScope(query, scope)
 		if q.DeptId > 0 {
-			if scope.Scope != systemaccess.DataScopeAll && scope.Scope != systemaccess.DataScopeSelf && !systemaccess.DataScopeAllowsDept(scope, q.DeptId) {
-				return nil
+			depts := dao.AdminDept.Ctx(ctx).TX(tx).Fields("id").Where(do.AdminDept{TenantId: tenant})
+			if q.DeptOnly {
+				depts = depts.Where("id", q.DeptId)
+			} else {
+				depts = depts.Where("(id = ? OR tree_path LIKE ?)", q.DeptId, fmt.Sprintf("%%/%d/%%", q.DeptId))
 			}
-			// 部门里的人：主属部门是它的本地员工，加上在它下面有有效任职的员工。两路各按部门的索引取出员工编号再按主键连回，
-			// 写成 OR EXISTS 时规划器估不出行数，大租户上整张员工表扫一遍并连接全部账号和身份（10 万员工约 0.3 秒）。
+			// 员工可见不代表他的任职部门都可见，筛选范围也要与部门树取交集。
+			if visible, limited := EmployeeVisibleDepts(scope); limited {
+				if !slices.Contains(visible, q.DeptId) {
+					return nil
+				}
+				depts = depts.WhereIn("id", visible)
+			}
+			// 本地员工按主部门、目录员工按有效任职分别走部门索引。外层按员工编号匹配，多部门任职只计一次。
 			query = query.Where(`e.id IN (
+				WITH selected_depts AS (?)
 				SELECT d.id FROM admin_employee d
-				 WHERE d.tenant_id=? AND d.merged_into_id=0 AND d.primary_identity_id IS NULL AND d.primary_dept_id=?
+				 JOIN selected_depts sd ON sd.id=d.primary_dept_id
+				 WHERE d.tenant_id=? AND d.merged_into_id=0 AND d.primary_identity_id IS NULL
 				UNION ALL
 				SELECT m.employee_id FROM admin_employee_department m
-				 WHERE m.tenant_id=? AND m.dept_id=? AND m.status='active')`, tenant, q.DeptId, tenant, q.DeptId)
+				 JOIN selected_depts sd ON sd.id=m.dept_id
+				 WHERE m.tenant_id=? AND m.status='active')`, depts, tenant, tenant)
 		}
 		if q.Unassigned {
 			query = query.Where("e.primary_dept_id=0 AND NOT EXISTS (SELECT 1 FROM admin_employee_department m WHERE m.tenant_id=e.tenant_id AND m.employee_id=e.id AND m.dept_id>0 AND m.status='active')")

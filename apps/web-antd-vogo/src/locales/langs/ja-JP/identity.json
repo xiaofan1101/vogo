@@ -162,6 +162,7 @@
     "otherMemberships": "その他の所属記録",
     "title": "部署メンバー",
     "search": "氏名またはユーザー名で検索",
+    "deptOnly": "この部署のみ",
     "pendingOnly": "確認待ちまたは未マッピングのみ表示",
     "displayName": "氏名",
     "sourceName": "主たる情報ソース",

@@ -162,6 +162,7 @@
     "otherMemberships": "Bản ghi phòng ban khác",
     "title": "Thành viên phòng ban",
     "search": "Tìm theo họ tên hoặc tên người dùng",
+    "deptOnly": "Chỉ phòng ban này",
     "pendingOnly": "Chỉ xem mục chờ xác nhận hoặc chưa ánh xạ",
     "displayName": "Họ tên",
     "sourceName": "Nguồn hồ sơ chính",

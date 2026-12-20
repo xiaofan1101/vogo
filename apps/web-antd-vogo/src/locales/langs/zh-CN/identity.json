@@ -162,6 +162,7 @@
     "otherMemberships": "其他任职记录",
     "title": "部门成员",
     "search": "搜索姓名或用户名",
+    "deptOnly": "仅本部门",
     "pendingOnly": "仅看待确认或未映射",
     "displayName": "姓名",
     "sourceName": "资料主来源",

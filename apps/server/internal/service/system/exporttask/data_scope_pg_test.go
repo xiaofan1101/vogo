@@ -16,12 +16,52 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 
 func isDataScopeChanged(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "数据范围已变化")
+}
+
+func TestEmployeeExportUsesSelectedDepartmentScopePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		parent, child, err := bizfixture.InsertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dept:members", "system:export:create"}); err != nil {
+			return err
+		}
+		if _, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: consts.DefaultTenantId, UserId: f.User}).
+			Data(do.AdminEmployee{PrimaryDeptId: child, PrimaryMode: "manual"}).Update(); err != nil {
+			return err
+		}
+		if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, consts.DefaultTenantId, f.Actor); err != nil {
+			return err
+		}
+		version, err := systemsession.CurrentSessionVersionTx(ctx, tx, consts.DefaultTenantId, "admin", f.Actor)
+		if err != nil {
+			return err
+		}
+		source := listSources["employee"]
+		for deptOnly, want := range map[bool]int{false: 1, true: 0} {
+			query := map[string]any{"deptId": fmt.Sprint(parent), "deptOnly": deptOnly}
+			filters, err := source.normalize(query)
+			if err != nil {
+				return err
+			}
+			page, err := source.page(ctx, "employee", exportTaskEnvelope{ActorUserId: f.Actor, ActorSessionVersion: version, Filters: filters}, 1, 20)
+			if err != nil {
+				return err
+			}
+			if page.total != want || len(page.rows) != want {
+				return fmt.Errorf("employee export %v: got %d rows, total %d, want %d", filters, len(page.rows), page.total, want)
+			}
+		}
+		return nil
+	})
 }
 
 // createExportDepts 建两个部门，并把操作人放进第一个。

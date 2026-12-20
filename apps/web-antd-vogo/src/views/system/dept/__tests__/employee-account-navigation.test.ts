@@ -14,6 +14,8 @@ const api = vi.hoisted(() => ({
   primary: vi.fn(),
   associate: vi.fn(),
   departments: vi.fn(),
+  previewExport: vi.fn(),
+  createExport: vi.fn(),
 }));
 const granted = ref<string[]>([]);
 vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: '' }) }));
@@ -24,6 +26,10 @@ vi.mock('@vben/access', () => ({
   }),
 }));
 vi.mock('#/api/system/dept', () => ({ getDeptListApi: api.departments }));
+vi.mock('#/api/system/operations', () => ({
+  previewExportTaskApi: api.previewExport,
+  createExportTaskApi: api.createExport,
+}));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, number | string>) => {
     if (key === 'core.list.separator') return ', ';
@@ -294,6 +300,100 @@ describe('employee department summary and details', () => {
     expect(drawer.textContent).not.toContain(accountId);
     expect(drawer.querySelector('a')).toBeNull();
   });
+});
+
+describe('employee department scope', () => {
+  const switchSelector = '[role="switch"][aria-label="identity.employees.deptOnly"]';
+
+  it('keeps submitted filters without applying an unfinished keyword when the scope changes', async () => {
+    granted.value = ['system:dept:members'];
+    const { root } = await mountEmployees([], { split: true });
+    const input = root.querySelector<HTMLInputElement>('.ant-input-search input')!;
+    input.value = 'Ada';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await nextTick();
+    root.querySelector<HTMLInputElement>('.ant-checkbox-wrapper input')!.click();
+    await vi.waitFor(() =>
+      expect(api.list.mock.lastCall![0]).toMatchObject({ keyword: 'Ada', pending: true }),
+    );
+    input.value = 'Bea';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await nextTick();
+    root.querySelector<HTMLButtonElement>(switchSelector)!.click();
+    await vi.waitFor(() =>
+      expect(api.list.mock.lastCall![0]).toMatchObject({
+        keyword: 'Ada',
+        pending: true,
+        deptOnly: true,
+      }),
+    );
+    expect(input.value).toBe('Bea');
+  });
+
+  it('starts with descendants, resets the page and selection on toggle and resets the switch on a new department', async () => {
+    granted.value = ['system:dept:members'];
+    const items = Array.from({ length: 11 }, (_, index) => employee(String(index + 1), '0'));
+    const { root, deptId } = await mountEmployees(items, { split: true });
+    const toggle = root.querySelector<HTMLButtonElement>(switchSelector)!;
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(api.list.mock.lastCall![0].deptOnly).toBeUndefined();
+    root.querySelector<HTMLElement>('.ant-pagination-item-2')!.click();
+    await vi.waitFor(() => expect(api.list.mock.lastCall![0].page).toBe(2));
+    root.querySelector<HTMLInputElement>('.ant-table-row input[type="checkbox"]')!.click();
+    await nextTick();
+    expect(root.querySelector('.ant-table-row-selected')).not.toBeNull();
+    api.list.mockResolvedValueOnce({ items: [items[10]], total: 1, canManage: false });
+    toggle.click();
+    await vi.waitFor(() =>
+      expect(api.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ deptId: '42', deptOnly: true, page: 1 }),
+      ),
+    );
+    expect(root.querySelector('.ant-table-row-selected')).toBeNull();
+    deptId.value = '77';
+    await nextTick();
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(api.list.mock.lastCall![0].deptId).toBe('77');
+    expect(api.list.mock.lastCall![0].deptOnly).toBeUndefined();
+    deptId.value = undefined;
+    await nextTick();
+    expect(root.querySelector(switchSelector)).toBeNull();
+  });
+
+  it('keeps the chosen department scope for export all and reloads descendants when switched off', async () => {
+    granted.value = ['system:dept:members', 'system:export:create'];
+    api.previewExport.mockResolvedValue({ total: 1, confirmRequired: false });
+    const { root } = await mountEmployees([employee('1', '0')], { split: true });
+    const toggle = root.querySelector<HTMLButtonElement>(switchSelector)!;
+    toggle.click();
+    await nextTick();
+    await vi.waitFor(() => expect(root.querySelector('[data-test="table-export"]')).not.toBeNull());
+    root.querySelector<HTMLButtonElement>('[data-test="table-export"]')!.click();
+    await vi.waitFor(() => expect(document.querySelector('.ant-dropdown-menu')).not.toBeNull());
+    const exportAll = [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')].find(
+      (item) => item.textContent?.includes('operations.common.exportAll'),
+    )!;
+    exportAll.click();
+    await vi.waitFor(() =>
+      expect(api.createExport).toHaveBeenCalledWith(
+        'employee',
+        { deptId: '42', deptOnly: true },
+        false,
+      ),
+    );
+    toggle.click();
+    await vi.waitFor(() => expect(api.list.mock.lastCall![0].deptOnly).toBeUndefined());
+  });
+
+  it.each([{ unassigned: true }, { sourceId: '3' }])(
+    'hides the switch outside a department (%o)',
+    async (options) => {
+      granted.value = ['system:dept:members'];
+      const { root } = await mountEmployees([], options);
+      expect(root.querySelector(switchSelector)).toBeNull();
+      expect(api.list.mock.lastCall![0].deptOnly).toBeUndefined();
+    },
+  );
 });
 
 describe('employee account navigation', () => {

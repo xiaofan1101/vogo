@@ -162,6 +162,7 @@
     "otherMemberships": "기타 소속 기록",
     "title": "부서 구성원",
     "search": "이름 또는 사용자 이름 검색",
+    "deptOnly": "현재 부서만",
     "pendingOnly": "확인 대기 또는 미매핑 항목만 보기",
     "displayName": "이름",
     "sourceName": "정보 주 출처",

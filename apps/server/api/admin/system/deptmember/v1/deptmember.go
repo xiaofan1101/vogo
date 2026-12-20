@@ -2,6 +2,7 @@ package v1
 
 type EmployeeQuery struct {
 	DeptId     int64  `json:"deptId,string" v:"min:0#identity.dept_invalid"`
+	DeptOnly   bool   `json:"deptOnly" dc:"指定 deptId 时默认包含所有下级部门，设为 true 仅查本部门"`
 	Unassigned bool   `json:"unassigned"`
 	Pending    bool   `json:"pending"`
 	Page       int    `json:"page" v:"min:0#identity.page_invalid"`

@@ -162,6 +162,7 @@
     "otherMemberships": "Autres enregistrements d'affectation",
     "title": "Membres du département",
     "search": "Rechercher par nom ou nom d'utilisateur",
+    "deptOnly": "Ce service uniquement",
     "pendingOnly": "Uniquement à confirmer ou non mappés",
     "displayName": "Nom",
     "sourceName": "Source principale du profil",

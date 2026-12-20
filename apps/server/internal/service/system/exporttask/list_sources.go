@@ -653,12 +653,13 @@ var listSources = map[string]listSource{
 		},
 	},
 	"employee": {
-		filters: "deptId:int64 unassigned:bool pending:bool keyword sourceId:int64 status",
+		filters: "deptId:int64 deptOnly:bool unassigned:bool pending:bool keyword sourceId:int64 status",
 		columns: "id username realName employmentStatus sourceName",
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := model.EmployeeQuery{
 				Page: page, PageSize: size,
 				DeptId:     gconv.Int64(q["deptId"]),
+				DeptOnly:   gconv.Bool(q["deptOnly"]),
 				Unassigned: gconv.Bool(q["unassigned"]),
 				Pending:    gconv.Bool(q["pending"]),
 				Keyword:    gconv.String(q["keyword"]),

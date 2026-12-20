@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "ซิงค์ฟิลด์ฐานข้อมูล",
     "synchronizeFields": "ซิงค์ฟิลด์",
     "unique": "ไม่ซ้ำ",
+    "uniqueIndexRequired": "คอลัมน์นี้ต้องมีดัชนีแบบไม่ซ้ำก่อนสร้างโค้ด",
     "notConfigured": "ยังไม่ได้ตั้งค่า",
     "noTableDescription": "ยังไม่ได้ตั้งคำอธิบายตาราง",
     "notGenerated": "ยังไม่ได้สร้าง",

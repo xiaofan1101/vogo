@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "データベースのフィールドを同期",
     "synchronizeFields": "フィールドを同期",
     "unique": "一意",
+    "uniqueIndexRequired": "コード生成前に、この列に一意インデックスを設定してください。",
     "notConfigured": "未設定",
     "noTableDescription": "テーブルの説明が未設定です",
     "notGenerated": "未生成",

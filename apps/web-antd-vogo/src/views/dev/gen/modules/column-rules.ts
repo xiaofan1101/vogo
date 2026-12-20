@@ -2,8 +2,10 @@ import type { GenApi } from '#/api/dev/gen';
 
 import { $t } from '#/locales';
 
+import { invalidProperty, propertyLabels } from './control-props';
 import {
   allowedControls,
+  allowsFormRole,
   controls,
   controlTypes,
   defaultProps,
@@ -42,18 +44,31 @@ export function referenceTableOptions(
   const options: GenApi.SelectOption[] = tables.filter((item) => !tree || item.isTree);
   if (table && (!tree || genType === 11) && !options.some((item) => item.value === table))
     options.unshift({ label: table, value: table });
-  if (isReferenceCandidate(col))
+  if (isReferenceCandidate(col) && !tree)
     options.unshift({ label: $t('dev.texts.notAReference'), value: '-' });
   return options;
 }
 
+export function setEditable(column: Column, editable: boolean) {
+  column.isEdit = editable && !isManagedColumn(column.name);
+  if (!allowsFormRole(column, column.formRole)) column.formRole = 'none';
+}
+
+function sharedProps(column: Column) {
+  return Object.fromEntries(
+    Object.entries(column.props ?? {}).filter(([key]) =>
+      ['disabled', 'fixed', 'placeholder'].includes(key),
+    ),
+  );
+}
+
 export function normalizeColumn(column: Column, genType: number, previous?: Column) {
-  if (isManagedColumn(column.name)) column.isEdit = false;
   if (!allowedControls(column, genType).includes(column.formMode)) {
     column.formMode = inferControl(column, genType);
+    column.props = sharedProps(column);
     column.dictType = column.formMode === 'Select' ? 'sys_common_status' : '';
-    column.props = {};
   }
+  setEditable(column, column.isEdit);
   const mode = column.formMode;
   const source = controls[mode]?.source;
   Object.assign(column, controlTypes(column, mode));
@@ -65,7 +80,9 @@ export function normalizeColumn(column: Column, genType: number, previous?: Colu
   if (!column.queryWhere) column.isQuery = false;
   const { kind, scale } = storage(column);
   const before = previous ? storage(previous).kind : kind;
-  const props = { ...column.props };
+  const props = Object.fromEntries(
+    Object.entries(column.props ?? {}).filter(([key]) => controls[mode]?.props.includes(key)),
+  );
   // 表结构变化后保留通用属性，布尔开关和整数开关的取值不可通用。
   if (mode === 'Switch' && (kind === 'boolean') !== (before === 'boolean')) {
     delete props['checked-value'];
@@ -92,12 +109,8 @@ export function changeControl(column: Column, mode: string, genType: number, tab
   if (mode === column.formMode || !allowedControls(column, genType).includes(mode)) return;
   const source = controls[mode]?.source;
   const old = controls[column.formMode]?.source;
-  const retained = Object.entries(column.props).filter(
-    ([key]) =>
-      controls[mode]?.props.includes(key) && ['disabled', 'fixed', 'placeholder'].includes(key),
-  );
   column.formMode = mode;
-  column.props = Object.fromEntries(retained);
+  column.props = sharedProps(column);
   if (source === 'parent') column.refTable = table;
   else if (needsReference(column)) {
     if (column.refTable === '-' || old === 'attachment') column.refTable = '';
@@ -144,14 +157,19 @@ export function updateTree(
   table: string,
   pid?: string,
 ) {
-  tree.pidColumn = genType === 11 ? (pid ?? treeFields(columns, true)[0]?.value ?? '') : '';
-  tree.titleColumn =
-    genType === 11 ? tree.titleColumn || treeFields(columns, false)[0]?.value || '' : '';
+  function choice(selected: string, parent: boolean) {
+    if (genType !== 11) return '';
+    const choices = treeFields(columns, parent);
+    if (!selected) return choices[0]?.value ?? '';
+    return choices.some(({ value }) => value === selected) ? selected : '';
+  }
+  tree.pidColumn = choice(pid ?? tree.pidColumn, true);
+  tree.titleColumn = choice(tree.titleColumn, false);
   applyParent(columns, genType, tree.pidColumn, table);
 }
 
 export function fitGrid(columns: Column[], cols: number) {
-  for (const column of columns) column.formGridSpan = Math.min(column.formGridSpan, cols);
+  for (const column of columns) column.formGridSpan = Math.min(column.formGridSpan || 1, cols);
 }
 
 export function configurationError(
@@ -161,19 +179,29 @@ export function configurationError(
   table: string,
   selects: GenApi.SelectsData,
 ) {
-  const invalid = (name: string, field: string) => $t('dev.texts.controlInvalid', { name, field });
+  const invalid = (field: string, column?: Column) => {
+    const name = column?.name ?? table;
+    const label = column?.dc && column.dc !== name ? `${column.dc} (${name})` : name;
+    return {
+      column: column?.name,
+      message: $t('dev.texts.controlInvalid', { name: label, field }),
+    };
+  };
   if (genType === 11) {
     if (!treeFields(columns, true).some((item) => item.value === options.tree.pidColumn))
-      return invalid(table, $t('dev.texts.parentId'));
+      return invalid($t('dev.texts.parentId'));
     if (!treeFields(columns, false).some((item) => item.value === options.tree.titleColumn))
-      return invalid(table, $t('dev.texts.treeTitleField'));
+      return invalid($t('dev.texts.treeTitleField'));
   }
   for (const col of columns) {
     const source = controls[col.formMode]?.source;
-    const name = col.dc && col.dc !== col.name ? `${col.dc} (${col.name})` : col.name;
     if (!allowedControls(col, genType).includes(col.formMode))
-      return invalid(name, $t('dev.texts.formComponent'));
-    if (source === 'dict' && !col.dictType) return invalid(name, $t('dev.texts.bindDictionary'));
+      return invalid($t('dev.texts.formComponent'), col);
+    if (!allowsFormRole(col, col.formRole)) return invalid($t('dev.texts.validationRule'), col);
+    if (source === 'dict' && (!col.dictType || !/^[a-z][a-z0-9_]{0,63}$/.test(col.dictType)))
+      return invalid($t('dev.texts.bindDictionary'), col);
+    if (isReferenceCandidate(col) && !source && col.refTable !== '-')
+      return invalid($t('dev.texts.referenceTable'), col);
     if (
       needsReference(col) &&
       (!col.refTable ||
@@ -182,19 +210,15 @@ export function configurationError(
           (opt) => opt.value === col.refTable,
         ))
     )
-      return invalid(name, $t('dev.texts.referenceTable'));
+      return invalid($t('dev.texts.referenceTable'), col);
     if ((source === 'parent') !== (genType === 11 && col.name === options.tree.pidColumn))
-      return invalid(name, $t('dev.texts.parentId'));
-    if (col.formMode === 'Switch' && storage(col).kind !== 'boolean') {
-      const off = col.props['unchecked-value'];
-      const on = col.props['checked-value'];
-      if (!Number.isInteger(on)) return invalid(name, $t('dev.texts.onValue'));
-      if (!Number.isInteger(off) || on === off) return invalid(name, $t('dev.texts.offValue'));
-    }
-    if (col.formGridSpan > options.presetStep.formGridCols)
-      return invalid(name, $t('dev.texts.gridWidth'));
+      return invalid($t('dev.texts.parentId'), col);
+    const prop = invalidProperty(col);
+    if (prop) return invalid(propertyLabels()[prop] ?? prop, col);
+    if (col.formGridSpan < 1 || col.formGridSpan > options.presetStep.formGridCols)
+      return invalid($t('dev.texts.gridWidth'), col);
   }
-  return '';
+  return undefined;
 }
 
 // 仅把本次编辑的值叠加到同步结果，不覆盖重读到的表结构、新增列和其他人在服务器上修改的设置。
@@ -236,7 +260,6 @@ export function restoreDraft(
       'dictType',
       'refTable',
       'formRole',
-      'props',
       'formGridSpan',
       'isList',
       'isExport',
@@ -246,6 +269,15 @@ export function restoreDraft(
       'align',
       'width',
     ]);
+    const props = new Map(Object.entries(column.props));
+    const keys = new Set([...Object.keys(saved.props), ...Object.keys(edited.props)]);
+    for (const key of keys) {
+      if (saved.props[key] === edited.props[key]) continue;
+      const value = edited.props[key];
+      if (value === undefined) props.delete(key);
+      else props.set(key, value);
+    }
+    column.props = Object.fromEntries(props);
     normalizeColumn(column, fresh.genType, edited);
   }
 }

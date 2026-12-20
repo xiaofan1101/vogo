@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "Datenbankfelder synchronisieren",
     "synchronizeFields": "Felder synchronisieren",
     "unique": "Eindeutig",
+    "uniqueIndexRequired": "Diese Spalte benötigt vor der Codegenerierung einen eindeutigen Index.",
     "notConfigured": "Nicht konfiguriert",
     "noTableDescription": "Keine Tabellenbeschreibung festgelegt",
     "notGenerated": "Nicht generiert",

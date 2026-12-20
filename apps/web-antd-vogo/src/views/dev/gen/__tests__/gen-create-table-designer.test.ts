@@ -202,6 +202,16 @@ describe('create table designer', () => {
     ]);
   });
 
+  it('rejects a text field that would shadow the manual order input', async () => {
+    const warning = vi.spyOn(message, 'warning');
+    const { designer, host } = await mountDesigner();
+    designer.value!.columns.at(-1)!.name = 'sort';
+    await enterTableName(host, 'shop_coupon');
+    await clickButton(host, 'dev.texts.createAndImport');
+    expect(warning).toHaveBeenCalledWith('dev.texts.controlInvalid');
+    expect(api.createTable).not.toHaveBeenCalled();
+  });
+
   it('refuses to create a table without the tenant isolation column', async () => {
     const warning = vi.spyOn(message, 'warning');
     const { designer, host } = await mountDesigner();

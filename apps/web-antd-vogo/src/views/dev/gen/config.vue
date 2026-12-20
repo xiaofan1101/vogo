@@ -25,15 +25,14 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 import {
-  applyParent,
   changeControl,
   changeReference,
   configurationError,
   fitGrid,
-  needsReference,
   normalizeColumn,
   referenceTableOptions,
   restoreDraft,
+  setEditable,
   showReference,
   treeFields,
   updateTree,
@@ -42,6 +41,7 @@ import ControlProperties from './modules/control-properties.vue';
 import {
   controlOptions,
   controls,
+  formRoleOptions,
   isManagedColumn,
   queryModes,
   queryOptions,
@@ -202,12 +202,7 @@ async function loadData() {
     if (pendingSync && saved && detail.id === formData.value.id) {
       restoreDraft(saved, formData.value, detail, pendingSync === 'reset');
       fitGrid(detail.masterColumns, detail.options.presetStep.formGridCols);
-      applyParent(
-        detail.masterColumns,
-        detail.genType,
-        detail.options.tree.pidColumn,
-        detail.tableName,
-      );
+      updateTree(detail.masterColumns, detail.options.tree, detail.genType, detail.tableName);
     }
     saved = baseline;
     pendingSync = undefined;
@@ -231,7 +226,8 @@ async function handleSave(action: 'generate' | 'preview' | 'save') {
     selects.value,
   );
   if (error) {
-    message.warning(error);
+    activeTab.value = error.column ? 'columns' : 'basic';
+    message.warning(error.message);
     return;
   }
   loading.value = true;
@@ -366,7 +362,7 @@ useFieldAccess('dev:gen');
               </h2>
               <a-row :gutter="16">
                 <a-col :sm="6" :xs="12">
-                  <a-form-item :label="$t('dev.texts.treeTitleField')">
+                  <a-form-item :label="$t('dev.texts.treeTitleField')" required>
                     <a-select
                       v-model:value="formData.options.tree.titleColumn"
                       :options="treeFields(formData.masterColumns, false)"
@@ -479,7 +475,11 @@ useFieldAccess('dev:gen');
               </template>
               <!-- Editable -->
               <template v-else-if="column.dataIndex === 'isEdit'">
-                <a-checkbox v-model:checked="record.isEdit" v-if="!isManagedColumn(record.name)" />
+                <a-checkbox
+                  v-if="!isManagedColumn(record.name)"
+                  :checked="record.isEdit"
+                  @update:checked="setEditable(record, $event)"
+                />
               </template>
               <!-- Required -->
               <template v-else-if="column.dataIndex === 'required'">
@@ -487,7 +487,10 @@ useFieldAccess('dev:gen');
               </template>
               <!-- Unique -->
               <template v-else-if="column.dataIndex === 'unique'">
-                <a-checkbox v-model:checked="record.unique" />
+                <a-checkbox
+                  v-model:checked="record.unique"
+                  :title="$t('dev.texts.uniqueIndexRequired')"
+                />
               </template>
               <!-- Form component -->
               <template v-else-if="column.dataIndex === 'formMode'">
@@ -538,8 +541,8 @@ useFieldAccess('dev:gen');
                       formData.genType,
                     )
                   "
-                  :placeholder="needsReference(record) ? $t('dev.texts.required') : ''"
-                  :aria-required="needsReference(record)"
+                  :placeholder="$t('dev.texts.required')"
+                  aria-required="true"
                   allow-clear
                   data-test="ref-table"
                   show-search
@@ -554,7 +557,8 @@ useFieldAccess('dev:gen');
               <template v-else-if="column.dataIndex === 'formRole'">
                 <a-select
                   v-model:value="record.formRole"
-                  :options="selects.formRoles"
+                  :options="formRoleOptions(record, selects.formRoles)"
+                  :disabled="formRoleOptions(record, selects.formRoles).length <= 1"
                   size="small"
                   style="width: 100%"
                 />
@@ -612,7 +616,9 @@ useFieldAccess('dev:gen');
               <!-- Column width -->
               <template v-else-if="column.dataIndex === 'width'">
                 <a-input-number
-                  v-model:value="record.width"
+                  :value="record.width"
+                  :precision="0"
+                  @update:value="record.width = $event ?? 0"
                   :max="2000"
                   :min="0"
                   size="small"

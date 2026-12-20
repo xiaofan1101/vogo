@@ -217,6 +217,12 @@ function validateColumns() {
       return false;
     }
     if (!validIdentifier(column.name, 63)) return false;
+    if (column.name === 'sort' && !['integer', 'smallint'].includes(column.sqlType)) {
+      message.warning(
+        $t('dev.texts.controlInvalid', { name: 'sort', field: 'integer / smallint' }),
+      );
+      return false;
+    }
     const field = snakeToPascal(column.name);
     const previous = names.get(field);
     if (previous) {

@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "同步数据库字段",
     "synchronizeFields": "同步字段",
     "unique": "唯一",
+    "uniqueIndexRequired": "生成前，此字段必须有唯一索引。",
     "notConfigured": "未配置",
     "noTableDescription": "未设置表说明",
     "notGenerated": "未生成",

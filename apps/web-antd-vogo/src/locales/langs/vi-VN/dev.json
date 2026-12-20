@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "Đồng bộ trường cơ sở dữ liệu",
     "synchronizeFields": "Đồng bộ trường",
     "unique": "Duy nhất",
+    "uniqueIndexRequired": "Cột này phải có chỉ mục duy nhất trước khi tạo mã.",
     "notConfigured": "Chưa cấu hình",
     "noTableDescription": "Chưa đặt mô tả bảng",
     "notGenerated": "Chưa tạo",

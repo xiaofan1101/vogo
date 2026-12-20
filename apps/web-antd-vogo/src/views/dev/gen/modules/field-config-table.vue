@@ -31,7 +31,7 @@ const emit = defineEmits<{
   'update:modelValue': [fields: VisualField[]];
 }>();
 
-const selectedIndex = ref(0);
+const selectedIndex = defineModel<number>('selectedIndex', { default: 0 });
 const activeCollapse = ref(['table', 'common', 'base', 'senior']);
 const draggingPreset = ref<FieldPreset | null>(null);
 const draggingFieldIndex = ref<null | number>(null);
@@ -171,7 +171,6 @@ function handleDropToDesign() {
 }
 
 function handleSyncFromDatabase() {
-  selectedIndex.value = 0;
   emit('sync');
 }
 

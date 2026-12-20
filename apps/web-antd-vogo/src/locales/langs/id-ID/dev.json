@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "Sinkronkan kolom basis data",
     "synchronizeFields": "Sinkronkan kolom",
     "unique": "Unik",
+    "uniqueIndexRequired": "Kolom ini harus memiliki indeks unik sebelum kode dibuat.",
     "notConfigured": "Belum dikonfigurasi",
     "noTableDescription": "Keterangan tabel belum diatur",
     "notGenerated": "Belum dibuat",

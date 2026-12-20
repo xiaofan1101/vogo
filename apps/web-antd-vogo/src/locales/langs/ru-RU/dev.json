@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "Синхронизировать поля базы данных",
     "synchronizeFields": "Синхронизировать поля",
     "unique": "Уникальное",
+    "uniqueIndexRequired": "Перед генерацией кода для этого столбца нужен уникальный индекс.",
     "notConfigured": "Не настроено",
     "noTableDescription": "Описание таблицы не задано",
     "notGenerated": "Не сгенерировано",

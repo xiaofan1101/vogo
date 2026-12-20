@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "مزامنة حقول قاعدة البيانات",
     "synchronizeFields": "مزامنة الحقول",
     "unique": "فريد",
+    "uniqueIndexRequired": "يجب أن يكون لهذا العمود فهرس فريد قبل توليد الكود.",
     "notConfigured": "لم يتم الإعداد",
     "noTableDescription": "لم يُحدَّد وصف للجدول",
     "notGenerated": "لم يُولَّد",

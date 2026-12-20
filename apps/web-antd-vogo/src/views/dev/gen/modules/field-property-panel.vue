@@ -10,12 +10,19 @@ import { $t } from '#/locales';
 import {
   changeControl,
   changeReference,
-  needsReference,
   referenceTableOptions,
+  setEditable,
   showReference,
 } from './column-rules';
 import ControlProperties from './control-properties.vue';
-import { controlLabel, controlOptions, controls, isManagedColumn, queryOptions } from './controls';
+import {
+  controlLabel,
+  controlOptions,
+  controls,
+  formRoleOptions,
+  isManagedColumn,
+  queryOptions,
+} from './controls';
 
 defineOptions({ name: 'FieldPropertyPanel' });
 const props = withDefaults(
@@ -50,6 +57,9 @@ const switches = computed(
       { key: 'isSort', label: $t('dev.texts.defaultOrder') },
     ] as const,
 );
+const roles = computed(() =>
+  props.field ? formRoleOptions(props.field, props.selects.formRoles) : [],
+);
 const queries = computed(() =>
   queryOptions(props.field?.formMode ?? '', props.selects.queryWheres),
 );
@@ -58,7 +68,9 @@ function updateField<K extends keyof VisualField>(
   key: K,
   value: VisualField[K],
 ) {
-  emit('update:field', { ...field, [key]: value });
+  const next = { ...field, [key]: value };
+  if (key === 'isEdit') setEditable(next, next.isEdit);
+  emit('update:field', next);
 }
 function selectMode(field: VisualField, mode: string) {
   const next = { ...field };
@@ -125,11 +137,7 @@ function selectReference(field: VisualField, value?: string) {
             @update:value="updateField(field, 'dictType', $event ?? '')"
           />
         </a-form-item>
-        <a-form-item
-          v-if="showReference(field)"
-          :label="$t('dev.texts.referenceTable')"
-          :required="needsReference(field)"
-        >
+        <a-form-item v-if="showReference(field)" :label="$t('dev.texts.referenceTable')" required>
           <a-select
             :value="field.refTable || undefined"
             :options="referenceTableOptions(field, tableName, selects.refTables, genType)"
@@ -149,14 +157,19 @@ function selectReference(field: VisualField, value?: string) {
         </a-form-item>
         <a-form-item :label="$t('dev.texts.validationRule')">
           <a-select
-            :options="selects.formRoles"
+            :options="roles"
+            :disabled="roles.length <= 1"
             :value="field.formRole"
             @update:value="updateField(field, 'formRole', $event)"
           />
         </a-form-item>
         <a-divider orientation="left">{{ $t('dev.texts.fieldSwitches') }}</a-divider>
         <template v-for="item in switches" :key="item.key">
-          <a-form-item v-if="!('hidden' in item && item.hidden)" :label="item.label">
+          <a-form-item
+            v-if="!('hidden' in item && item.hidden)"
+            :label="item.label"
+            :tooltip="item.key === 'unique' ? $t('dev.texts.uniqueIndexRequired') : undefined"
+          >
             <a-segmented
               :disabled="'disabled' in item && item.disabled"
               :value="field[item.key] ? 1 : 0"
@@ -169,6 +182,7 @@ function selectReference(field: VisualField, value?: string) {
         <a-form-item :label="$t('dev.texts.columnWidth')">
           <a-input-number
             :value="field.width"
+            :precision="0"
             :min="0"
             :max="2000"
             class="w-full"

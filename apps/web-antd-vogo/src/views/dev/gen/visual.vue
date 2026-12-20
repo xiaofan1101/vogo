@@ -27,13 +27,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
-import {
-  applyParent,
-  configurationError,
-  fitGrid,
-  treeFields,
-  updateTree,
-} from './modules/column-rules';
+import { configurationError, fitGrid, treeFields, updateTree } from './modules/column-rules';
 import CreateTableDesigner from './modules/create-table-designer.vue';
 import FieldConfigTable from './modules/field-config-table.vue';
 import { snakeToPascal } from './modules/field-library';
@@ -123,9 +117,11 @@ const tableOptions = ref<GenApi.TableItem[]>([]);
 const menuTree = ref<TreeSelectProps['treeData']>([]);
 const previewFiles = ref<GenApi.PreviewFile[]>([]);
 const fields = ref<VisualField[]>([]);
+const selectedIndex = ref(0);
 // 记录本次导入/同步可配置的列，移出设计区不会删除数据库列。
 const schemaFields = ref<VisualField[]>([]);
 function setTableFields(next: VisualField[]) {
+  selectedIndex.value = 0;
   fields.value = next;
   schemaFields.value = next;
 }
@@ -284,7 +280,7 @@ async function syncColumns() {
     const columns = await getGenColumnListApi(formData.tableName, formData.schemaName);
     const next = syncTableFields(fields.value, columns, formData.genType);
     fitGrid(next, options.presetStep.formGridCols);
-    applyParent(next, formData.genType, options.tree.pidColumn, formData.tableName);
+    updateTree(next, options.tree, formData.genType, formData.tableName);
     setTableFields(next);
     message.success($t('dev.texts.fieldsSynchronizedSuccessfully'));
   } finally {
@@ -394,40 +390,34 @@ function handleNext() {
 }
 
 function buildOptions(): GenApi.GenOptions {
-  const saved = historyDetail?.options;
   return {
-    ...saved,
     autoOps: options.autoOps,
-
     menu: {
-      ...saved?.menu,
       icon: options.menu.icon,
       name: options.menu.name || formData.businessName,
       pid: options.menu.pid ?? '0',
     },
-    presetStep: {
-      ...saved?.presetStep,
-      formGridCols: options.presetStep.formGridCols,
-    },
-    tree: {
-      ...saved?.tree,
-      pidColumn: options.tree.pidColumn ?? '',
-      titleColumn: options.tree.titleColumn ?? '',
-    },
+    presetStep: { ...options.presetStep },
+    tree: { ...options.tree },
+    visualFields: fields.value.map((field) => field.name),
   };
 }
 
 async function saveConfig() {
   if (!validateSourceStep() || !validateBasicStep() || !validateFields()) return '';
+  const config = buildOptions();
   const error = configurationError(
     fields.value,
     formData.genType,
-    buildOptions(),
+    config,
     formData.tableName,
     selects.value,
   );
   if (error) {
-    message.warning(error);
+    currentStep.value = error.column ? 2 : 1;
+    if (error.column)
+      selectedIndex.value = fields.value.findIndex(({ name }) => name === error.column);
+    message.warning(error.message);
     return '';
   }
   const result = await editGenCodesApi({
@@ -438,10 +428,7 @@ async function saveConfig() {
     id: formData.id,
     masterColumns: JSON.stringify(fieldsToMasterColumns(fields.value)),
     moduleName: formData.moduleName,
-    options: JSON.stringify({
-      ...buildOptions(),
-      visualFields: fields.value.map((field) => field.name),
-    }),
+    options: JSON.stringify(config),
     schemaName: formData.schemaName,
     tableComment: formData.tableComment,
     tableName: formData.tableName,
@@ -695,6 +682,7 @@ useFieldAccess('dev:gen');
           <FieldConfigTable
             :key="formData.tableName"
             v-model="fields"
+            v-model:selected-index="selectedIndex"
             :selects="selects"
             :table-name="formData.tableName"
             :schema-fields="schemaFields"

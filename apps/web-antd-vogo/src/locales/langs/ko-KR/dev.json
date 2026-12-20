@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "데이터베이스 필드 동기화",
     "synchronizeFields": "필드 동기화",
     "unique": "고유",
+    "uniqueIndexRequired": "코드를 생성하기 전에 이 열에 고유 인덱스를 설정해야 합니다.",
     "notConfigured": "미설정",
     "noTableDescription": "테이블 설명 미설정",
     "notGenerated": "미생성",

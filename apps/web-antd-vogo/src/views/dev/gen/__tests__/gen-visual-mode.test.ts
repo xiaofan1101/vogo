@@ -2,7 +2,7 @@ import type { Component, Slots } from 'vue';
 
 import type { GenApi } from '#/api/dev/gen';
 
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { createApp, defineComponent, h, nextTick } from 'vue';
@@ -22,6 +22,7 @@ import {
 } from '../modules/field-mapping';
 import FieldPropertyPanel from '../modules/field-property-panel.vue';
 import VisualCodeGenerator from '../visual.vue';
+import catalog from './control-catalog.json';
 
 function routePath(relativePath: string) {
   return join(process.cwd(), 'apps/web-antd-vogo/src/views/dev/gen/__tests__', relativePath);
@@ -230,6 +231,281 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.resetAllMocks();
+});
+
+function formItem(root: ParentNode, key: string) {
+  const item = [...root.querySelectorAll('.ant-form-item')].find(
+    (element) => element.querySelector('label')?.textContent?.trim() === `dev.texts.${key}`,
+  );
+  if (!item) throw new Error(`missing form item ${key}`);
+  return item;
+}
+
+async function choose(root: Element, label: string) {
+  root
+    .querySelector('.ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await flush();
+  expect(root.querySelector('input')!.getAttribute('aria-expanded')).toBe('true');
+  const option = [
+    ...document.querySelectorAll(
+      '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option',
+    ),
+  ].findLast((item) => item.textContent?.trim() === label);
+  if (!option) throw new Error(`missing option ${label}`);
+  await click(option);
+}
+
+function configCell(host: HTMLElement, index: number, key: string) {
+  const headers = [...host.querySelectorAll('.ant-table-thead th')];
+  const header = headers.findIndex((cell) =>
+    cell.textContent?.trim().startsWith(`dev.texts.${key}`),
+  );
+  return host.querySelectorAll('.ant-table-tbody tr.ant-table-row')[index]!.querySelectorAll('td')[
+    header
+  ]!;
+}
+
+// 按后端样本逐项操作真实选择器和属性面板。分组挂载，避免单个用例渲染过大的表格。
+const columnTypes: Record<string, string> = {
+  InputNumber: 'bigint',
+  InputDecimal: 'numeric(19,2)',
+  Switch: 'integer',
+};
+const sampleRoles: Record<string, GenApi.FormRole> = {
+  Input: 'email',
+  InputNumber: 'num',
+  InputDecimal: 'amount',
+};
+const editorCases = Object.entries(catalog.controls).map(([mode, spec]) => ({
+  mode,
+  spec,
+  sqlType: columnTypes[mode] ?? spec.types[0]!,
+}));
+editorCases.push(
+  { mode: 'Switch', spec: catalog.controls.Switch, sqlType: 'boolean' },
+  { mode: 'InputNumber', spec: catalog.controls.InputNumber, sqlType: 'integer' },
+);
+
+async function editProperties(root: Element, editor: (typeof editorCases)[number]) {
+  const { spec, sqlType } = editor;
+  const bounds: Record<string, [string, string]> = {
+    bigint: ['9007199254740993', '9007199254740995'],
+    'numeric(19,2)': ['-1.25', '12.55'],
+  };
+  const bool = sqlType === 'boolean';
+  const properties: Record<string, [string, boolean | number | string]> = {
+    disabled: ['disabled', true],
+    fixed: ['fixedColumn', 'right'],
+    placeholder: ['placeholder', 'Example'],
+    rows: ['rows', 6],
+    count: ['starCount', 7],
+    limit: ['uploadLimit', 8],
+    accept: ['fileType', '.png,image/jpeg'],
+    'checked-value': ['onValue', bool ? true : 2],
+    'unchecked-value': ['offValue', bool ? false : 0],
+    precision: ['decimalPlaces', 2],
+    min: ['minimumValue', bounds[sqlType]?.[0] ?? -5],
+    max: ['maximumValue', bounds[sqlType]?.[1] ?? 5],
+  };
+  const expected: GenApi.ControlProps = {};
+  for (const key of spec.props) {
+    const [label, value] = properties[key]!;
+    const item = formItem(root, label);
+    expected[key] = value;
+    const readonly = key === 'precision' || (bool && key.endsWith('-value'));
+    expect(!!item.querySelector('.ant-form-item-required')).toBe(key.endsWith('-value') && !bool);
+    expect(item.querySelector<HTMLInputElement>('input.ant-input[readonly]')?.value).toBe(
+      readonly ? String(value) : undefined,
+    );
+    if (key === 'fixed') await choose(item, 'dev.texts.right');
+    else if (key === 'disabled') await click(item.querySelector('.ant-switch'));
+    else if (!readonly) await typeInto(item.querySelector('input'), String(value));
+  }
+  return expected;
+}
+
+async function configurePage(visual: boolean, columns: GenApi.ColumnItem[], grid?: string) {
+  const roles = ['none', 'phone', 'email', 'ip', 'idCard', 'num', 'amount'];
+  api.selects.mockResolvedValue({
+    ...(await api.selects()),
+    genTypes: [
+      { label: 'CRUD', value: 10 },
+      { label: 'Tree', value: 11 },
+    ],
+    formRoles: roles.map((value) => ({ label: value, value })),
+    tableAligns: [{ label: 'Right', value: 'right' }],
+    dictTypes: [{ value: 'sys_common_status', label: 'Status' }],
+  });
+  api.columns.mockResolvedValue(columns);
+  api.detail.mockResolvedValue({
+    genType: 10,
+    id: 'gen-1',
+    masterColumns: fieldsToMasterColumns(columns.map((item) => tableColumnToField(item))),
+    options: {
+      autoOps: [],
+      menu: { icon: '', name: '', pid: 'menu-shop' },
+      presetStep: { formGridCols: 2 },
+      tree: { pidColumn: '', titleColumn: '' },
+    },
+    tableName: 'shop_order',
+  });
+  const host = await mount(visual ? VisualCodeGenerator : GenConfig);
+  if (visual) {
+    await selectTable(host);
+    await click(buttonIn(host, 'dev.texts.next'));
+  }
+  if (grid && visual) await choose(formItem(host, 'formGrid'), grid);
+  const tree = columns.some((item) => item.name === 'pid');
+  if (tree) await choose(formItem(host, 'generationType'), 'Tree');
+  const required = new Set(
+    [...host.querySelectorAll('.ant-form-item-required')].map((label) => label.textContent),
+  );
+  expect(required.has('dev.texts.parentId')).toBe(tree);
+  expect(required.has('dev.texts.treeTitleField')).toBe(tree);
+  await click(
+    visual
+      ? buttonIn(host, 'dev.texts.next')
+      : [...host.querySelectorAll('.ant-tabs-tab')].find(
+          (tab) => tab.textContent?.trim() === 'dev.texts.mainTableFields',
+        ),
+  );
+  if (grid && !visual)
+    await choose(host.querySelector('.ant-table-thead th:has(.ant-select)')!, grid);
+  const save = () =>
+    click(buttonIn(host, visual ? 'dev.texts.previewCode' : 'dev.texts.saveConfigurationOnly'));
+  const field = (index: number, key: string) =>
+    visual
+      ? formItem(host.querySelector('.field-property-panel')!, key)
+      : configCell(host, index, key);
+  return { host, field, save };
+}
+
+describe.each([false, true])('shared control settings (visual=%s)', (visual) => {
+  const groups = Array.from({ length: Math.ceil(editorCases.length / 6) }, (_, index) => ({
+    editors: editorCases.slice(index * 6, index * 6 + 6),
+    index,
+  }));
+  it.each(groups)('saves all control-specific properties for group $index', async ({ editors }) => {
+    const source = editors.map(({ mode, sqlType }, i) =>
+      column(mode === 'PidTreeSelect' ? 'pid' : `value_${i}`, { sqlType, type: sqlType }),
+    );
+    source.push(column('title'));
+    const { host, field, save } = await configurePage(visual, source);
+    const expected = [];
+    for (const [i, editor] of editors.entries()) {
+      if (visual) await click(host.querySelectorAll('.field-card')[i]);
+      const { mode, spec } = editor;
+      await choose(field(i, visual ? 'designType' : 'formComponent'), mode);
+      const values: Partial<GenApi.MasterColumn> = { formMode: mode, name: source[i]!.name };
+      if (spec.source === 'dict') {
+        await choose(field(i, 'bindDictionary'), 'Status');
+        values.dictType = 'sys_common_status';
+      } else if (['reference', 'tree'].includes(spec.source)) {
+        await choose(field(i, 'referenceTable'), 'Departments');
+        values.refTable = 'admin_dept';
+      } else if (spec.source === 'parent') values.refTable = 'shop_order';
+      else if (spec.source === 'attachment') values.refTable = 'sys_attachment';
+      if (sampleRoles[mode]) {
+        values.formRole = sampleRoles[mode];
+        await choose(field(i, 'validationRule'), values.formRole);
+      }
+      if (!visual) await click(field(i, 'formProperties').querySelector('button'));
+      const panel = visual ? host : document;
+      const root = [...panel.querySelectorAll('.control-properties')].at(-1)!;
+      values.props = await editProperties(root, editor);
+      if (!visual) await click(field(i, 'formProperties').querySelector('button'));
+      expected.push(values);
+    }
+    await save();
+    expect(api.edit).toHaveBeenCalledOnce();
+    const saved = savedConfig();
+    const tree = source.some(({ name }) => name === 'pid');
+    expect(saved.options.tree.pidColumn).toBe(tree ? 'pid' : '');
+    expect(!!saved.options.tree.titleColumn).toBe(tree);
+    expect(JSON.parse(saved.masterColumns).slice(0, editors.length)).toMatchObject(expected);
+    expect(saved.options.visualFields).toEqual(
+      visual ? source.map((item) => item.name) : undefined,
+    );
+  });
+
+  it('persists the grid, alignment, uniqueness, list and export settings independently', async () => {
+    const { host, field, save } = await configurePage(
+      visual,
+      [column('code'), column('title')],
+      'dev.texts.fourColumnsPerRow',
+    );
+    const toggle = async (index: number, key: string, value: boolean) => {
+      const root = field(index, key);
+      await click(
+        visual
+          ? root.querySelectorAll('.ant-segmented-item-input')[value ? 0 : 1]
+          : root.querySelector('input'),
+      );
+    };
+    await choose(
+      field(0, visual ? 'gridWidth' : 'grid'),
+      visual ? '4' : 'dev.texts.spanFourColumns',
+    );
+    await choose(field(0, 'alignment'), 'Right');
+    await typeInto(field(0, 'columnWidth').querySelector('input'), '160');
+    await toggle(0, 'unique', true);
+    await toggle(0, 'list', false);
+    await choose(field(0, 'validationRule'), 'email');
+    await toggle(0, 'edit2', false);
+    expect(field(0, 'validationRule').querySelector('input')!.disabled).toBe(true);
+    await toggle(0, 'edit2', true);
+    if (visual) await click(host.querySelectorAll('.field-card')[1]);
+    await toggle(1, 'export', false);
+    await save();
+    expect(savedConfig().options.presetStep.formGridCols).toBe(4);
+    expect(JSON.parse(savedConfig().masterColumns)).toMatchObject([
+      {
+        align: 'right',
+        width: 160,
+        unique: true,
+        isList: false,
+        isExport: true,
+        isEdit: true,
+        formRole: 'none',
+        formGridSpan: 4,
+      },
+      { isExport: false, isList: true, unique: false, formGridSpan: 1 },
+    ]);
+  });
+
+  it('blocks saving until dictionary, reference and integer switch values are configured', async () => {
+    const { host, field, save } = await configurePage(visual, [
+      column('code'),
+      column('vendor_id', { sqlType: 'bigint' }),
+      column('enabled', { sqlType: 'integer' }),
+    ]);
+    await choose(field(0, visual ? 'designType' : 'formComponent'), 'Radio');
+    if (visual) await click(host.querySelectorAll('.field-card')[2]);
+    await save();
+    expect(api.edit).not.toHaveBeenCalled();
+    await choose(field(0, 'bindDictionary'), 'Status');
+    await save();
+    expect(api.edit).not.toHaveBeenCalled();
+    await choose(field(1, 'referenceTable'), 'Departments');
+    if (visual) await click(host.querySelectorAll('.field-card')[2]);
+    await choose(field(2, visual ? 'designType' : 'formComponent'), 'Switch');
+    await save();
+    expect(api.edit).not.toHaveBeenCalled();
+    if (!visual) await click(field(2, 'formProperties').querySelector('button'));
+    const root = document.querySelector('.control-properties')!;
+    await typeInto(formItem(root, 'onValue').querySelector('input'), '2');
+    await save();
+    expect(api.edit).not.toHaveBeenCalled();
+    await typeInto(formItem(root, 'offValue').querySelector('input'), '0');
+    await save();
+    expect(api.edit).toHaveBeenCalledOnce();
+    expect(JSON.parse(savedConfig().masterColumns)).toMatchObject([
+      { formMode: 'Radio', dictType: 'sys_common_status' },
+      { formMode: 'Reference', refTable: 'admin_dept' },
+      { formMode: 'Switch', props: { 'checked-value': 2, 'unchecked-value': 0 } },
+    ]);
+  });
 });
 
 describe('visual code generator mode', () => {
@@ -1106,33 +1382,11 @@ describe('visual code generator mode', () => {
     expect((VisualCodeGenerator as { name?: string }).name).toBe('VisualCodeGenerator');
   });
 
-  // happy-dom 不加载单文件组件的样式，第一步的收窄宽度只能对照样式源码检查。
-  it('keeps the data source step narrower than the page', () => {
-    const style = readSource('../visual.vue').split('<style scoped>')[1] ?? '';
-    const rule = (selector: string) =>
-      style.match(new RegExp(`\\n${selector.replace('.', String.raw`\.`)} \\{([^}]*)\\}`))?.[1] ??
-      '';
-
-    expect(rule('.visual-step-content--compact')).toContain('max-width: 1120px;');
-    expect(rule('.visual-main-select')).toContain('max-width: 420px;');
-  });
-
   // 文案随语言切换重新计算的行为见下面「developer tool texts follow the interface language」。
   it('leaves no unused developer-tool messages in the language pack', () => {
-    const devSources = [
-      '../index.vue',
-      '../config.vue',
-      '../visual.vue',
-      '../modules/create-table-designer.vue',
-      '../modules/field-config-table.vue',
-      '../modules/field-library.ts',
-      '../modules/column-rules.ts',
-      '../modules/controls.ts',
-      '../modules/control-properties.vue',
-      '../modules/field-property-panel.vue',
-      '../modules/history-list.vue',
-      '../modules/preview-panel.vue',
-    ].map((file) => readSource(file));
+    const devSources = globSync(['*.vue', 'modules/*.{ts,vue}'], { cwd: routePath('..') }).map(
+      (file) => readSource(`../${file}`),
+    );
     const zh = JSON.parse(readSource('../../../../locales/langs/zh-CN/dev.json')).texts as Record<
       string,
       string

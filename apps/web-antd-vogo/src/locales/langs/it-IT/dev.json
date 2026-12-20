@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "Sincronizza i campi del database",
     "synchronizeFields": "Sincronizza campi",
     "unique": "Univoco",
+    "uniqueIndexRequired": "Questa colonna deve avere un indice univoco prima di generare il codice.",
     "notConfigured": "Non configurato",
     "noTableDescription": "Nessuna descrizione della tabella",
     "notGenerated": "Non generato",

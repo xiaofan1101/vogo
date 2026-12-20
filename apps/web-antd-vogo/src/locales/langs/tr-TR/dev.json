@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "Veritabanı alanlarını eşitle",
     "synchronizeFields": "Alanları eşitle",
     "unique": "Benzersiz",
+    "uniqueIndexRequired": "Kod oluşturulmadan önce bu sütunda benzersiz bir dizin bulunmalıdır.",
     "notConfigured": "Yapılandırılmadı",
     "noTableDescription": "Tablo açıklaması ayarlanmadı",
     "notGenerated": "Üretilmedi",

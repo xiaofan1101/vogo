@@ -151,6 +151,7 @@
     "synchronizeDatabaseFields": "同步資料庫欄位",
     "synchronizeFields": "同步欄位",
     "unique": "唯一",
+    "uniqueIndexRequired": "產生程式碼前，此欄位必須有唯一索引。",
     "notConfigured": "未設定",
     "noTableDescription": "未設定資料表說明",
     "notGenerated": "未產生",

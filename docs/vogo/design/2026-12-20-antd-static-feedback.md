@@ -85,6 +85,16 @@ ant-design-vue 4.2.6：
 - **暗色主题的断言**：happy-dom 不计算 antd 的 CSS-in-JS 样式，测试里只能断言主题对应的类名或 token，暗色效果以浏览器截图为准。
 - **静态方法本身的局限**：做法一只让静态方法跟随全局的主题和方向。以后如果出现页面局部用另一套 `ConfigProvider`（比如某个区域单独用亮色），静态方法仍只认全局设置；目前项目没有这种用法。
 
+## 执行记录
+
+### 第 1 阶段 · 2026-12-20
+
+- 在 `10cb69087` 的主应用上运行 [静态提示测试](../../../apps/web-antd-vogo/src/__tests__/static-feedback.test.ts)。挂载 `app.vue`，用固定的浮层背景 token 代替 happy-dom 未加载的 CSS 变量。按 `message.success`、`Modal.confirm`、`notification.open` 的顺序调用，三个 RTL 类名断言均失败，三个主题类名断言均通过。保留失败断言供修复后复测。相关设计 token 测试、主应用类型检查和新增测试的 lint 均通过。
+- Chrome 登录页切到阿拉伯语和暗色，调用页面所用的静态 API 分别截图。三者均缺少 antd 的 RTL 类，但从 `<html dir="rtl">` 继承了方向，文字和图标实际从右往左排。三者背景都是 `#242424`，与页面的 `colorBgElevated` 一致。未复现普通内容排反或暗色下白底。登录页的两个公共接口返回 502，使用未登录页面验证，未操作业务数据。
+- 在浏览器里把页面的 `theme`（暗色算法和 15 个 token）与 `direction` 原样传给 `ConfigProvider.config()`。按上述顺序重建后，分别出现 `ant-message-rtl`、`ant-modal-wrap-rtl`、`ant-notification-rtl`。另在没有页面主题、文档方向为 LTR 的独立页面对照，静态确认框从白底 LTR 变为 `#242424` RTL，图标从左移到右侧。重复调用后仍只有一个动态样式节点，内容为 `:root {}`，没有旧式 CSS 变量。
+- 通知受调用顺序影响。在独立页面只挂载 `ConfigProvider` 和 `App`，首个通知有 RTL 类，销毁重建后丢失。仅设置全局配置且未挂载时，首个通知缺 RTL 类，第二次才有。两处都设置后，两次均有 RTL 类。`notification/index.js` 第 112–115 行在创建静态实例之前就计算方向类名，验收时应单独检查首次调用。
+
 ## 待办
 
-当前没有。
+- 带操作按钮的通知即使有 `ant-notification-rtl`，按钮仍靠右。Chrome 中 `notification/style/index.js` 的两条同优先级规则都命中，后面的 `float: right` 覆盖了 `float: left`。当前业务通知未传 `btn`，留待单独核对。
+- 登录页启动时 Vue 提示 `AFormItem` 和 `ATable` 重复注册。现有封装会替换 antd 同名组件，另行评估是否需要消除告警。

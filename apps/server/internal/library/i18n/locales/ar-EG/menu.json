@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "إعادة تعيين المصادقة الثنائية",
   "menu.seed.UserResetPwd": "إعادة تعيين كلمة المرور",
   "menu.seed.UserUnlock": "إلغاء قفل الحساب",
-  "menu.seed.VisualCodeGenerator": "مولّد الشيفرة المرئي",
   "menu.seed.agent-manager_ca_deleted_list": "عرض جهات إصدار الشهادات المحذوفة",
   "menu.seed.agent-manager_ca_deleted_purge": "حذف جهات إصدار الشهادات نهائيًا",
   "menu.seed.agent-manager_ca_deleted_restore": "استعادة جهات إصدار الشهادات",

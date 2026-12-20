@@ -21,7 +21,7 @@ import { snakeToCamel, snakeToPascal } from './field-library';
 
 export function buildMenuTreeData(list: MenuApi.Item[]): TreeSelectProps['treeData'] {
   return list
-    .filter((item) => item.type !== 2)
+    .filter((item) => item.type !== 3)
     .map((item) => ({
       children: item.children?.length ? buildMenuTreeData(item.children) : undefined,
       key: item.id,
@@ -31,12 +31,7 @@ export function buildMenuTreeData(list: MenuApi.Item[]): TreeSelectProps['treeDa
 }
 
 export function findFirstMenuId(list: MenuApi.Item[]): string | undefined {
-  for (const item of list) {
-    if (item.type !== 2) return item.id;
-    const childId = item.children?.length ? findFirstMenuId(item.children) : undefined;
-    if (childId) return childId;
-  }
-  return undefined;
+  return list.find((item) => item.type !== 3)?.id;
 }
 
 export function inferModuleName(tableName: string) {

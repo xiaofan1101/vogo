@@ -253,7 +253,7 @@ export function restoreDraft(
   fresh: GenApi.CodesDetail,
   reset: boolean,
 ) {
-  applyChanges(base, draft, fresh, ['genType', 'varName']);
+  applyChanges(base, draft, fresh, ['genType', 'moduleName', 'businessName', 'tableComment']);
   applyChanges(base.options, draft.options, fresh.options, ['autoOps']);
   applyChanges(base.options.menu, draft.options.menu, fresh.options.menu, ['name', 'icon', 'pid']);
   applyChanges(base.options.tree, draft.options.tree, fresh.options.tree, [
@@ -264,6 +264,8 @@ export function restoreDraft(
     'formGridCols',
   ]);
   if (reset) return;
+  // 仅覆盖本次拖动的顺序。新列没有旧位置，按同步结果的顺序追加。
+  applyChanges(base.options, draft.options, fresh.options, ['visualFields']);
   const before = new Map(base.masterColumns.map((col) => [col.name, col]));
   const edits = new Map(draft.masterColumns.map((col) => [col.name, col]));
   for (const column of fresh.masterColumns) {

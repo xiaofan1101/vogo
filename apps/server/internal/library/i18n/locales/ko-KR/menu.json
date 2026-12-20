@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "2단계 인증 재설정",
   "menu.seed.UserResetPwd": "비밀번호 재설정",
   "menu.seed.UserUnlock": "계정 잠금 해제",
-  "menu.seed.VisualCodeGenerator": "시각적 코드 생성",
   "menu.seed.agent-manager_ca_deleted_list": "삭제된 인증 기관 조회",
   "menu.seed.agent-manager_ca_deleted_purge": "인증 기관 영구 삭제",
   "menu.seed.agent-manager_ca_deleted_restore": "인증 기관 복원",

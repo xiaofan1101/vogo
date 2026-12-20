@@ -2102,14 +2102,6 @@
       "platformOnly": true
     },
     {
-      "id": "503",
-      "name": "可视化代码生成",
-      "module": "开发工具",
-      "path": "/dev/gen/visual",
-      "actions": [],
-      "platformOnly": true
-    },
-    {
       "id": "601",
       "name": "会员列表",
       "module": "会员管理",

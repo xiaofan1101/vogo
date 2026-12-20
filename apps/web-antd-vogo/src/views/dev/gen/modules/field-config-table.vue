@@ -21,13 +21,11 @@ const props = defineProps<{
   selects: GenApi.SelectsData;
   schemaFields: VisualField[];
   tableName: string;
-  syncing?: boolean;
   genType?: number;
   gridCols?: number;
 }>();
 
 const emit = defineEmits<{
-  sync: [];
   'update:modelValue': [fields: VisualField[]];
 }>();
 
@@ -170,10 +168,6 @@ function handleDropToDesign() {
   }
 }
 
-function handleSyncFromDatabase() {
-  emit('sync');
-}
-
 function statusColor(field: VisualField) {
   return controls[field.formMode]?.source ? 'purple' : 'blue';
 }
@@ -207,15 +201,13 @@ function statusColor(field: VisualField) {
 
     <a-card size="small">
       <template #title>
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <span>{{ $t('dev.texts.fieldList') }}</span>
-          <a-space>
+          <a-space wrap>
             <a-tag v-if="relationFields.length > 0" color="blue">
               {{ $t('dev.texts.relatedField') }} {{ relationFields.length }}
             </a-tag>
-            <a-button size="small" :loading="syncing" @click="handleSyncFromDatabase">
-              {{ $t('dev.texts.synchronizeDatabaseFields') }}
-            </a-button>
+            <slot name="actions"></slot>
           </a-space>
         </div>
       </template>

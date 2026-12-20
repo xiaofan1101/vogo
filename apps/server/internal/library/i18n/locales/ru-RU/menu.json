@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "Сброс двухфакторной аутентификации",
   "menu.seed.UserResetPwd": "Сброс пароля",
   "menu.seed.UserUnlock": "Разблокировка учётной записи",
-  "menu.seed.VisualCodeGenerator": "Визуальный генератор кода",
   "menu.seed.agent-manager_ca_deleted_list": "Просмотр удалённых центров сертификации",
   "menu.seed.agent-manager_ca_deleted_purge": "Безвозвратное удаление центров сертификации",
   "menu.seed.agent-manager_ca_deleted_restore": "Восстановление центров сертификации",

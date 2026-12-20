@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "Atur Ulang Autentikasi Dua Faktor",
   "menu.seed.UserResetPwd": "Atur Ulang Kata Sandi",
   "menu.seed.UserUnlock": "Buka Kunci Akun",
-  "menu.seed.VisualCodeGenerator": "Pembuatan kode visual",
   "menu.seed.agent-manager_ca_deleted_list": "Lihat otoritas sertifikat yang dihapus",
   "menu.seed.agent-manager_ca_deleted_purge": "Hapus permanen otoritas sertifikat",
   "menu.seed.agent-manager_ca_deleted_restore": "Pulihkan otoritas sertifikat",

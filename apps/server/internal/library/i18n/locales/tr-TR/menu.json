@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "İki faktörlü kimlik doğrulamayı sıfırla",
   "menu.seed.UserResetPwd": "Parolayı sıfırla",
   "menu.seed.UserUnlock": "Hesap kilidini aç",
-  "menu.seed.VisualCodeGenerator": "Görsel kod üreteci",
   "menu.seed.agent-manager_ca_deleted_list": "Silinen sertifika yetkililerini görüntüle",
   "menu.seed.agent-manager_ca_deleted_purge": "Sertifika yetkililerini kalıcı olarak sil",
   "menu.seed.agent-manager_ca_deleted_restore": "Sertifika yetkililerini geri yükle",

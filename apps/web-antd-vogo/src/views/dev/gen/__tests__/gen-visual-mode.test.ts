@@ -12,7 +12,6 @@ import { i18n } from '@vben/locales';
 import Antd, { Modal } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import GenConfig from '../config.vue';
 import GenList from '../index.vue';
 import FieldConfigTable from '../modules/field-config-table.vue';
 import {
@@ -21,7 +20,7 @@ import {
   tableColumnToField,
 } from '../modules/field-mapping';
 import FieldPropertyPanel from '../modules/field-property-panel.vue';
-import VisualCodeGenerator from '../visual.vue';
+import VisualEditor from '../visual.vue';
 import catalog from './control-catalog.json';
 
 function routePath(relativePath: string) {
@@ -33,6 +32,11 @@ function readSource(relativePath: string) {
 }
 
 const api = vi.hoisted(() => ({
+  route: { params: { id: 'new' }, path: '/dev/gen/config/new' },
+  openTabs: [] as { path: string; fullPath: string }[],
+  closeTab: vi.fn(),
+  replace: vi.fn(),
+  sync: vi.fn(),
   columns: vi.fn(),
   createTable: vi.fn(),
   remove: vi.fn(),
@@ -51,8 +55,12 @@ vi.mock('#/locales', async () => {
   return { $t: locales.$t };
 });
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { id: 'gen-1' } }),
-  useRouter: () => ({ push: api.push }),
+  useRoute: () => api.route,
+  useRouter: () => ({ push: api.push, replace: api.replace }),
+}));
+vi.mock('@vben/stores', async (load) => ({
+  ...(await load<typeof import('@vben/stores')>()),
+  useTabbarStore: () => ({ getTabs: api.openTabs, closeTab: api.closeTab }),
 }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
@@ -60,7 +68,13 @@ vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     setup(_: unknown, { slots }: { slots: Slots }) {
       return () =>
-        h('main', [slots.extra?.(), slots.search?.(), slots.actions?.(), slots.default?.()]);
+        h('main', [
+          slots.extra?.(),
+          slots.search?.(),
+          slots.batch?.(),
+          slots.actions?.(),
+          slots.default?.(),
+        ]);
     },
   },
 }));
@@ -76,7 +90,7 @@ vi.mock('#/api/dev/gen', () => ({
   getGenSelectsApi: api.selects,
   getGenTableListApi: api.tables,
   previewGenCodeApi: api.preview,
-  syncGenColumnsApi: vi.fn(),
+  syncGenColumnsApi: api.sync,
 }));
 vi.mock('#/api/system/menu', () => ({ getMenuListApi: api.menus }));
 vi.mock('@vben/icons', () => ({
@@ -200,6 +214,9 @@ function savedConfig() {
 }
 
 beforeEach(() => {
+  api.openTabs.length = 0;
+  api.route.params.id = 'new';
+  api.route.path = '/dev/gen/config/new';
   api.selects.mockResolvedValue({
     dictTypes: [],
     formModes: [],
@@ -216,7 +233,7 @@ beforeEach(() => {
     column('title', { comment: 'Title' }),
   ]);
   api.list.mockResolvedValue({ items: [], total: 0 });
-  api.edit.mockResolvedValue({ id: 'gen-9' });
+  api.edit.mockImplementation(async ({ id }) => ({ id: id ?? 'gen-9' }));
   api.preview.mockResolvedValue({
     files: [{ content: 'package order', name: 'order.go', path: 'internal/order.go' }],
   });
@@ -255,16 +272,6 @@ async function choose(root: Element, label: string) {
   ].findLast((item) => item.textContent?.trim() === label);
   if (!option) throw new Error(`missing option ${label}`);
   await click(option);
-}
-
-function configCell(host: HTMLElement, index: number, key: string) {
-  const headers = [...host.querySelectorAll('.ant-table-thead th')];
-  const header = headers.findIndex((cell) =>
-    cell.textContent?.trim().startsWith(`dev.texts.${key}`),
-  );
-  return host.querySelectorAll('.ant-table-tbody tr.ant-table-row')[index]!.querySelectorAll('td')[
-    header
-  ]!;
 }
 
 // 按后端样本逐项操作真实选择器和属性面板。分组挂载，避免单个用例渲染过大的表格。
@@ -326,7 +333,7 @@ async function editProperties(root: Element, editor: (typeof editorCases)[number
   return expected;
 }
 
-async function configurePage(visual: boolean, columns: GenApi.ColumnItem[], grid?: string) {
+async function configurePage(columns: GenApi.ColumnItem[], grid?: string) {
   const roles = ['none', 'phone', 'email', 'ip', 'idCard', 'num', 'amount'];
   api.selects.mockResolvedValue({
     ...(await api.selects()),
@@ -339,24 +346,10 @@ async function configurePage(visual: boolean, columns: GenApi.ColumnItem[], grid
     dictTypes: [{ value: 'sys_common_status', label: 'Status' }],
   });
   api.columns.mockResolvedValue(columns);
-  api.detail.mockResolvedValue({
-    genType: 10,
-    id: 'gen-1',
-    masterColumns: fieldsToMasterColumns(columns.map((item) => tableColumnToField(item))),
-    options: {
-      autoOps: [],
-      menu: { icon: '', name: '', pid: 'menu-shop' },
-      presetStep: { formGridCols: 2 },
-      tree: { pidColumn: '', titleColumn: '' },
-    },
-    tableName: 'shop_order',
-  });
-  const host = await mount(visual ? VisualCodeGenerator : GenConfig);
-  if (visual) {
-    await selectTable(host);
-    await click(buttonIn(host, 'dev.texts.next'));
-  }
-  if (grid && visual) await choose(formItem(host, 'formGrid'), grid);
+  const host = await mount(VisualEditor);
+  await selectTable(host);
+  await click(buttonIn(host, 'dev.texts.next'));
+  if (grid) await choose(formItem(host, 'formGrid'), grid);
   const tree = columns.some((item) => item.name === 'pid');
   if (tree) await choose(formItem(host, 'generationType'), 'Tree');
   const required = new Set(
@@ -364,25 +357,13 @@ async function configurePage(visual: boolean, columns: GenApi.ColumnItem[], grid
   );
   expect(required.has('dev.texts.parentId')).toBe(tree);
   expect(required.has('dev.texts.treeTitleField')).toBe(tree);
-  await click(
-    visual
-      ? buttonIn(host, 'dev.texts.next')
-      : [...host.querySelectorAll('.ant-tabs-tab')].find(
-          (tab) => tab.textContent?.trim() === 'dev.texts.mainTableFields',
-        ),
-  );
-  if (grid && !visual)
-    await choose(host.querySelector('.ant-table-thead th:has(.ant-select)')!, grid);
-  const save = () =>
-    click(buttonIn(host, visual ? 'dev.texts.previewCode' : 'dev.texts.saveConfigurationOnly'));
-  const field = (index: number, key: string) =>
-    visual
-      ? formItem(host.querySelector('.field-property-panel')!, key)
-      : configCell(host, index, key);
+  await click(buttonIn(host, 'dev.texts.next'));
+  const save = () => click(buttonIn(host, 'dev.texts.saveConfigurationOnly'));
+  const field = (key: string) => formItem(host.querySelector('.field-property-panel')!, key);
   return { host, field, save };
 }
 
-describe.each([false, true])('shared control settings (visual=%s)', (visual) => {
+describe('visual control settings', () => {
   const groups = Array.from({ length: Math.ceil(editorCases.length / 6) }, (_, index) => ({
     editors: editorCases.slice(index * 6, index * 6 + 6),
     index,
@@ -392,30 +373,27 @@ describe.each([false, true])('shared control settings (visual=%s)', (visual) => 
       column(mode === 'PidTreeSelect' ? 'pid' : `value_${i}`, { sqlType, type: sqlType }),
     );
     source.push(column('title'));
-    const { host, field, save } = await configurePage(visual, source);
+    const { host, field, save } = await configurePage(source);
     const expected = [];
     for (const [i, editor] of editors.entries()) {
-      if (visual) await click(host.querySelectorAll('.field-card')[i]);
+      await click(host.querySelectorAll('.field-card')[i]);
       const { mode, spec } = editor;
-      await choose(field(i, visual ? 'designType' : 'formComponent'), mode);
+      await choose(field('designType'), mode);
       const values: Partial<GenApi.MasterColumn> = { formMode: mode, name: source[i]!.name };
       if (spec.source === 'dict') {
-        await choose(field(i, 'bindDictionary'), 'Status');
+        await choose(field('bindDictionary'), 'Status');
         values.dictType = 'sys_common_status';
       } else if (['reference', 'tree'].includes(spec.source)) {
-        await choose(field(i, 'referenceTable'), 'Departments');
+        await choose(field('referenceTable'), 'Departments');
         values.refTable = 'admin_dept';
       } else if (spec.source === 'parent') values.refTable = 'shop_order';
       else if (spec.source === 'attachment') values.refTable = 'sys_attachment';
       if (sampleRoles[mode]) {
         values.formRole = sampleRoles[mode];
-        await choose(field(i, 'validationRule'), values.formRole);
+        await choose(field('validationRule'), values.formRole);
       }
-      if (!visual) await click(field(i, 'formProperties').querySelector('button'));
-      const panel = visual ? host : document;
-      const root = [...panel.querySelectorAll('.control-properties')].at(-1)!;
+      const root = [...host.querySelectorAll('.control-properties')].at(-1)!;
       values.props = await editProperties(root, editor);
-      if (!visual) await click(field(i, 'formProperties').querySelector('button'));
       expected.push(values);
     }
     await save();
@@ -425,39 +403,28 @@ describe.each([false, true])('shared control settings (visual=%s)', (visual) => 
     expect(saved.options.tree.pidColumn).toBe(tree ? 'pid' : '');
     expect(!!saved.options.tree.titleColumn).toBe(tree);
     expect(JSON.parse(saved.masterColumns).slice(0, editors.length)).toMatchObject(expected);
-    expect(saved.options.visualFields).toEqual(
-      visual ? source.map((item) => item.name) : undefined,
-    );
+    expect(saved.options.visualFields).toEqual(source.map((item) => item.name));
   });
 
   it('persists the grid, alignment, uniqueness, list and export settings independently', async () => {
     const { host, field, save } = await configurePage(
-      visual,
       [column('code'), column('title')],
       'dev.texts.fourColumnsPerRow',
     );
-    const toggle = async (index: number, key: string, value: boolean) => {
-      const root = field(index, key);
-      await click(
-        visual
-          ? root.querySelectorAll('.ant-segmented-item-input')[value ? 0 : 1]
-          : root.querySelector('input'),
-      );
+    const toggle = async (key: string, value: boolean) => {
+      await click(field(key).querySelectorAll('.ant-segmented-item-input')[value ? 0 : 1]);
     };
-    await choose(
-      field(0, visual ? 'gridWidth' : 'grid'),
-      visual ? '4' : 'dev.texts.spanFourColumns',
-    );
-    await choose(field(0, 'alignment'), 'Right');
-    await typeInto(field(0, 'columnWidth').querySelector('input'), '160');
-    await toggle(0, 'unique', true);
-    await toggle(0, 'list', false);
-    await choose(field(0, 'validationRule'), 'email');
-    await toggle(0, 'edit2', false);
-    expect(field(0, 'validationRule').querySelector('input')!.disabled).toBe(true);
-    await toggle(0, 'edit2', true);
-    if (visual) await click(host.querySelectorAll('.field-card')[1]);
-    await toggle(1, 'export', false);
+    await choose(field('gridWidth'), '4');
+    await choose(field('alignment'), 'Right');
+    await typeInto(field('columnWidth').querySelector('input'), '160');
+    await toggle('unique', true);
+    await toggle('list', false);
+    await choose(field('validationRule'), 'email');
+    await toggle('edit2', false);
+    expect(field('validationRule').querySelector('input')!.disabled).toBe(true);
+    await toggle('edit2', true);
+    await click(host.querySelectorAll('.field-card')[1]);
+    await toggle('export', false);
     await save();
     expect(savedConfig().options.presetStep.formGridCols).toBe(4);
     expect(JSON.parse(savedConfig().masterColumns)).toMatchObject([
@@ -476,24 +443,23 @@ describe.each([false, true])('shared control settings (visual=%s)', (visual) => 
   });
 
   it('blocks saving until dictionary, reference and integer switch values are configured', async () => {
-    const { host, field, save } = await configurePage(visual, [
+    const { host, field, save } = await configurePage([
       column('code'),
       column('vendor_id', { sqlType: 'bigint' }),
       column('enabled', { sqlType: 'integer' }),
     ]);
-    await choose(field(0, visual ? 'designType' : 'formComponent'), 'Radio');
-    if (visual) await click(host.querySelectorAll('.field-card')[2]);
+    await choose(field('designType'), 'Radio');
+    await click(host.querySelectorAll('.field-card')[2]);
     await save();
     expect(api.edit).not.toHaveBeenCalled();
-    await choose(field(0, 'bindDictionary'), 'Status');
+    await choose(field('bindDictionary'), 'Status');
     await save();
     expect(api.edit).not.toHaveBeenCalled();
-    await choose(field(1, 'referenceTable'), 'Departments');
-    if (visual) await click(host.querySelectorAll('.field-card')[2]);
-    await choose(field(2, visual ? 'designType' : 'formComponent'), 'Switch');
+    await choose(field('referenceTable'), 'Departments');
+    await click(host.querySelectorAll('.field-card')[2]);
+    await choose(field('designType'), 'Switch');
     await save();
     expect(api.edit).not.toHaveBeenCalled();
-    if (!visual) await click(field(2, 'formProperties').querySelector('button'));
     const root = document.querySelector('.control-properties')!;
     await typeInto(formItem(root, 'onValue').querySelector('input'), '2');
     await save();
@@ -525,7 +491,7 @@ describe('visual code generator mode', () => {
       column('birthday', { goType: '*gtime.Time', type: 'date', sqlType: 'date' }),
       ...audit.map((name) => column(name)),
     ]);
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
@@ -561,7 +527,7 @@ describe('visual code generator mode', () => {
   });
 
   it('does not let presets, copying or a conflicting name create fictitious columns', async () => {
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
@@ -586,7 +552,7 @@ describe('visual code generator mode', () => {
       column('title', { comment: 'Title' }),
       column('title_3', { comment: 'Subtitle' }),
     ]);
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
@@ -607,7 +573,7 @@ describe('visual code generator mode', () => {
     api.columns.mockResolvedValue([
       column('external_catalog_id', { goType: 'int64', sqlType: 'bigint', type: 'bigint' }),
     ]);
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
@@ -626,47 +592,60 @@ describe('visual code generator mode', () => {
     ]);
   });
 
-  it('removes an imported table from new configurations and shows the actual generation status', async () => {
-    const host = await mount(VisualCodeGenerator);
+  it('opens new and existing visual configurations from the list and shows the table description and status', async () => {
+    api.list.mockResolvedValue({
+      items: [
+        {
+          genStatus: 1,
+          genType: 10,
+          id: 'gen-9',
+          tableName: 'shop_order',
+          tableComment: 'Order details',
+          varName: 'Order',
+        },
+      ],
+      total: 1,
+    });
+    const host = await mount(GenList);
+    expect(host.querySelector('.ant-table-tbody')?.textContent).toContain('Order details');
+    expect(host.querySelector('.ant-table-tbody')?.textContent).toContain('dev.texts.generated');
+    await click(buttonIn(host, 'common.create'));
+    expect(api.push).toHaveBeenCalledWith('/dev/gen/config/new');
+    await click(buttonIn(host, 'dev.texts.generationConfiguration'));
+    expect(api.push).toHaveBeenCalledWith('/dev/gen/config/gen-9');
+    const fullPath = '/dev/gen/config/gen-9?pageKey=/dev/gen/config/new';
+    api.openTabs.push({ path: '/dev/gen/config/gen-9', fullPath });
+    await click(buttonIn(host, 'dev.texts.generationConfiguration'));
+    expect(api.push).toHaveBeenLastCalledWith(fullPath);
+    expect(api.edit).not.toHaveBeenCalled();
+  });
+
+  it('saves a draft without generating, then updates the returned ID and locks the table', async () => {
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
     await click(buttonIn(footer, 'dev.texts.next'));
-    api.tables.mockResolvedValue([]);
-    await click(buttonIn(footer, 'dev.texts.previewCode'));
-    for (let i = 0; i < 3; i++) await click(buttonIn(footer, 'dev.texts.previous'));
-    api.list.mockResolvedValue({
-      items: [
-        { genStatus: 1, genType: 10, id: 'gen-9', tableName: 'shop_order', varName: 'Order' },
-      ],
-      total: 1,
-    });
-    await click(host.querySelectorAll('.source-card')[2]);
-    expect(host.querySelector('.history-list .ant-tag')?.textContent).toBe('dev.texts.generated');
-    await click(host.querySelectorAll('.source-card')[0]);
-    host
-      .querySelector('.visual-main-select .ant-select-selector')!
-      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    await flush();
-    expect(
-      document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')?.textContent,
-    ).not.toContain('shop_order');
-  });
-
-  it('opens the visual generator next to the existing generator list', async () => {
-    const host = await mount(GenList);
-
-    await click(buttonIn(host, 'dev.texts.visualGenerator'));
-    expect(api.push).toHaveBeenCalledWith('/dev/gen/visual');
-
-    await click(buttonIn(host, 'dev.texts.generateNow'));
-    expect(texts(document, '.ant-modal-title')).toContain('dev.texts.generateNow');
+    expect(api.edit).not.toHaveBeenCalled();
+    await typeInto(formItem(host, 'fieldDescription2').querySelector('input'), 'Order ID');
+    await click(buttonIn(footer, 'dev.texts.saveConfigurationOnly'));
+    expect(savedConfig()).not.toHaveProperty('id');
+    expect(JSON.parse(savedConfig().masterColumns)[0].dc).toBe('Order ID');
+    expect(api.replace).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/dev/gen/config/gen-9' }),
+    );
+    await click(buttonIn(footer, 'dev.texts.previous'));
+    expect(buttonIn(footer, 'dev.texts.previous')?.disabled).toBe(true);
+    await click(buttonIn(footer, 'dev.texts.saveConfigurationOnly'));
+    expect(savedConfig().id).toBe('gen-9');
+    expect(api.preview).not.toHaveBeenCalled();
+    expect(api.execute).not.toHaveBeenCalled();
   });
 
   it('walks from an existing table through basic and field configuration to generated code', async () => {
     const writeText = vi.fn(async () => {});
     vi.stubGlobal('navigator', { clipboard: { writeText } });
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
 
     expect(texts(host, '.ant-steps-item-title')).toEqual([
       'dev.texts.dataSource',
@@ -677,7 +656,6 @@ describe('visual code generator mode', () => {
     expect(texts(host, '.source-card .source-card__title')).toEqual([
       'dev.texts.selectAnExistingTable2',
       'dev.texts.createANewTable',
-      'dev.texts.history',
     ]);
     // 第一步用收窄的版式：来源卡片和选表下拉框不铺满整页（宽度见下面的样式检查）。
     const sourceStep = host.querySelector('.visual-shell .visual-step-content--compact');
@@ -722,8 +700,18 @@ describe('visual code generator mode', () => {
     await click(buttonIn(previewPanel, 'dev.texts.copy'));
     expect(writeText).toHaveBeenCalledWith('package order');
 
+    const confirm = vi
+      .spyOn(Modal, 'confirm')
+      .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
+    const success = vi
+      .spyOn(Modal, 'success')
+      .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
+    api.execute.mockResolvedValue({ files: ['order.go', 'index.vue'] });
     await click(buttonIn(footer, 'dev.texts.generateCode'));
+    expect(api.execute).not.toHaveBeenCalled();
+    await confirm.mock.calls[0]![0].onOk?.();
     expect(api.execute).toHaveBeenCalledWith('gen-9');
+    expect(success).toHaveBeenCalledOnce();
   });
 
   it('keeps the same configuration throughout save, preview and execution', async () => {
@@ -733,9 +721,8 @@ describe('visual code generator mode', () => {
     api.edit.mockReturnValueOnce(save.promise);
     api.preview.mockReturnValueOnce(preview.promise);
     api.execute.mockReturnValueOnce(execute.promise);
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
-    const panel = host.querySelector('.preview-panel')!;
     const previous = buttonIn(footer, 'dev.texts.previous')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
@@ -753,8 +740,13 @@ describe('visual code generator mode', () => {
     preview.resolve({ files: [] });
     await flush();
     expect(previous.disabled).toBe(false);
+    const confirm = vi
+      .spyOn(Modal, 'confirm')
+      .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
     await click(buttonIn(footer, 'dev.texts.generateCode'));
-    await click(buttonIn(panel, 'dev.texts.previewCode'));
+    void confirm.mock.calls[0]![0].onOk?.();
+    await flush();
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
     expect(previous.disabled).toBe(true);
     expect(api.edit).toHaveBeenCalledTimes(2);
     expect(savedConfig()).toMatchObject({ id: 'gen-9', tableName: 'shop_order' });
@@ -771,7 +763,7 @@ describe('visual code generator mode', () => {
       { tableComment: 'Stores', tableName: 'shop_store' },
     ]);
     api.columns.mockReturnValueOnce(first.promise).mockResolvedValueOnce([column('store_name')]);
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
@@ -788,7 +780,7 @@ describe('visual code generator mode', () => {
   });
 
   it('keeps tree options empty for CRUD tables', async () => {
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
@@ -814,12 +806,7 @@ describe('visual code generator mode', () => {
       isSort: true,
       queryWhere: 'IN',
     };
-    api.list.mockResolvedValue({
-      items: [
-        { genStatus: 0, genType: 10, id: 'gen-3', tableName: 'shop_order', varName: 'Order' },
-      ],
-      total: 1,
-    });
+    api.route.params.id = 'gen-3';
     api.detail.mockResolvedValue({
       id: 'gen-3',
       businessName: 'Orders',
@@ -838,17 +825,19 @@ describe('visual code generator mode', () => {
         visualFields: ['removed', 'status'],
       },
     });
-    api.columns.mockResolvedValue([
-      column('status', { sqlType: 'varchar(80)', length: 80, isNullable: true }),
-      column('added'),
-    ]);
-    const host = await mount(VisualCodeGenerator);
-    await click(host.querySelectorAll('.source-card')[2]);
-    await click(buttonIn(host.querySelector('.history-list')!, 'dev.texts.continueConfiguration'));
+    const host = await mount(VisualEditor);
+    const changed = structuredClone(await api.detail());
+    changed.masterColumns = [
+      { ...saved, sqlType: 'varchar(80)', length: 80, isAllowNull: 'YES' },
+      { ...tableColumnToField(column('added')), id: 3 },
+    ];
+    changed.options.visualFields = ['status', 'added'];
+    api.detail.mockResolvedValue(changed);
     const footer = host.querySelector('.visual-footer')!;
     await click(buttonIn(footer, 'dev.texts.next'));
     await click(buttonIn(host, 'dev.texts.synchronizeDatabaseFields'));
-    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    expect(api.sync).toHaveBeenCalledWith('gen-3', false);
+    await click(buttonIn(host, 'dev.texts.previewCode'));
     const params = savedConfig();
     expect(params.id).toBe('gen-3');
     const columns = JSON.parse(params.masterColumns) as GenApi.MasterColumn[];
@@ -862,7 +851,7 @@ describe('visual code generator mode', () => {
   });
 
   it('keeps dragged order and adjusts incompatible queries while syncing schema changes', async () => {
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
@@ -893,7 +882,7 @@ describe('visual code generator mode', () => {
       column('metadata', { goType: '*gjson.Json', type: 'jsonb', sqlType: 'jsonb' }),
       column('birthday', { goType: '*gtime.Time', type: 'date', sqlType: 'date' }),
     ]);
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
@@ -920,7 +909,7 @@ describe('visual code generator mode', () => {
   });
 
   it('does not preview stale fields while synchronizing columns', async () => {
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
@@ -945,7 +934,7 @@ describe('visual code generator mode', () => {
     api.columns
       .mockResolvedValueOnce([column('order_no')])
       .mockRejectedValueOnce(new Error('failed'));
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await selectTable(host, 'shop_store');
@@ -957,62 +946,28 @@ describe('visual code generator mode', () => {
     expect(isShown(host.querySelector('.visual-step-content--compact'))).toBe(false);
   });
 
-  it.each(['loaded', 'pending', 'batch'])(
-    'invalidates a deleted %s history selection',
-    async (state) => {
-      const detail = {
-        id: 'gen-3',
-        tableName: 'shop_order',
-        businessName: 'Orders',
-        moduleName: 'shop',
-        varName: 'Order',
-        genType: 10,
-        schemaName: 'shared',
-        masterColumns: fieldsToMasterColumns([tableColumnToField(column('title'))]),
-        options: {
-          autoOps: ['forcedCover'],
-          menu: { icon: '', name: 'Orders', pid: 'menu-shop' },
-          presetStep: { formGridCols: 2 },
-          tree: { pidColumn: '', titleColumn: '' },
-        },
-      };
-      const pending = Promise.withResolvers<typeof detail>();
-      api.tables.mockResolvedValueOnce([]);
-      api.list.mockResolvedValueOnce({ items: [detail], total: 1 });
-      api.detail.mockReturnValueOnce(pending.promise);
-      const host = await mount(VisualCodeGenerator);
-      const footer = host.querySelector('.visual-footer')!;
-      await click(host.querySelectorAll('.source-card')[2]);
-      const history = host.querySelector('.history-list')!;
-      await click(buttonIn(history, 'dev.texts.continueConfiguration'));
-      if (state !== 'pending') {
-        pending.resolve(detail);
-        await flush();
-        await click(buttonIn(footer, 'dev.texts.previous'));
-      }
-      if (state === 'batch') {
-        await click(history.querySelector('.ant-table-tbody .ant-checkbox-input'));
-        await click(buttonIn(history, 'operations.common.batchDelete'));
-        await click(document.querySelector('.ant-popover .ant-btn-primary'));
-      } else {
-        const confirm = vi
-          .spyOn(Modal, 'confirm')
-          .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
-        await click(buttonIn(history, 'dev.texts.delete'));
-        await confirm.mock.calls[0]![0].onOk?.();
-      }
-      expect(api.remove).toHaveBeenCalledWith(['gen-3']);
-      if (state === 'pending') pending.resolve(detail);
-      await flush();
-      await click(buttonIn(footer, 'dev.texts.next'));
-      expect(isShown(host.querySelector('.visual-step-content--compact'))).toBe(true);
-      expect(host.querySelectorAll('.field-card')).toHaveLength(0);
-      expect(api.edit).not.toHaveBeenCalled();
-      await click(host.querySelectorAll('.source-card')[0]);
-      await selectTable(host);
-      expect(api.columns).toHaveBeenCalledWith('shop_order', 'shared');
-    },
-  );
+  it('deletes the selected configuration records in one request and clears the selection', async () => {
+    const openOrder = {
+      path: '/dev/gen/config/gen-2',
+      fullPath: '/dev/gen/config/gen-2?pageKey=/dev/gen/config/new',
+    };
+    api.openTabs.push(openOrder, { path: '/dev/gen/config/new', fullPath: '/dev/gen/config/new' });
+    api.list.mockResolvedValueOnce({
+      items: [
+        { id: 'gen-1', varName: 'Coupon' },
+        { id: 'gen-2', varName: 'Order' },
+      ],
+      total: 2,
+    });
+    const host = await mount(GenList);
+    await click(host.querySelector('.ant-table-thead .ant-checkbox-input'));
+    await click(buttonIn(host, 'operations.common.batchDelete'));
+    await click(document.querySelector('.ant-popover .ant-btn-primary'));
+    expect(api.remove).toHaveBeenCalledExactlyOnceWith(['gen-1', 'gen-2']);
+    expect(api.closeTab).toHaveBeenCalledExactlyOnceWith(openOrder, expect.anything());
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(buttonIn(host, 'operations.common.batchDelete')?.disabled).toBe(true);
+  });
 
   it('pages past the first 100 history entries, searches on the server and ignores stale pages', async () => {
     const item = { id: 'gen-1', tableName: 'shop_coupon', varName: 'Coupon' };
@@ -1021,15 +976,14 @@ describe('visual code generator mode', () => {
       .mockResolvedValueOnce({ items: [{ id: 'gen-106', varName: 'Order' }], total: 106 })
       .mockReturnValueOnce(stale.promise)
       .mockResolvedValueOnce({ items: [item], total: 1 });
-    const host = await mount(VisualCodeGenerator);
-    await click(host.querySelectorAll('.source-card')[2]);
-    const history = host.querySelector('.history-list')!;
-    await click(history.querySelector('.ant-pagination-item-18 a'));
-    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 18, pageSize: 6 }));
+    const history = await mount(GenList);
+    await click(history.querySelector('.ant-pagination-item-11 a'));
+    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 11, pageSize: 10 }));
     await typeInto(history.querySelector('[data-field="varName"] input'), '  Coupon  ');
-    await click(history.querySelector('.ant-input-search-button'));
+    history.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
     expect(api.list).toHaveBeenLastCalledWith(
-      expect.objectContaining({ page: 1, pageSize: 6, varName: 'Coupon' }),
+      expect.objectContaining({ page: 1, pageSize: 10, varName: 'Coupon' }),
     );
     expect(history.querySelector('.ant-table-tbody')?.textContent).toContain('shop_coupon');
     stale.resolve({ items: [{ id: 'gen-2', varName: 'Stale' }], total: 106 });
@@ -1040,123 +994,27 @@ describe('visual code generator mode', () => {
 
   it('reloads the last remaining history page after deleting the only entry on a later page', async () => {
     const item = { id: 'gen-1', varName: 'Coupon', tableName: 'shop_coupon' };
+    const openCoupon = { path: '/dev/gen/config/gen-1', fullPath: '/dev/gen/config/gen-1' };
+    api.openTabs.push(openCoupon);
     api.list.mockImplementation(async ({ page }) => {
       const deleted = api.remove.mock.calls.length > 0;
       const lastPage = deleted ? [] : [item];
       const items = page === 1 ? [{ id: 'gen-7', varName: 'Order' }] : lastPage;
-      return { items, total: deleted ? 6 : 7 };
+      return { items, total: deleted ? 10 : 11 };
     });
-    const host = await mount(VisualCodeGenerator);
-    await click(host.querySelectorAll('.source-card')[2]);
-    const history = host.querySelector('.history-list')!;
+    const history = await mount(GenList);
     await click(history.querySelector('.ant-pagination-item-2 a'));
     const confirm = vi
       .spyOn(Modal, 'confirm')
       .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
     await click(buttonIn(history, 'dev.texts.delete'));
+    expect(api.closeTab).not.toHaveBeenCalled();
     await confirm.mock.calls[0]![0].onOk?.();
     await flush();
     expect(api.remove).toHaveBeenCalledWith(['gen-1']);
+    expect(api.closeTab).toHaveBeenCalledExactlyOnceWith(openCoupon, expect.anything());
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
     expect(history.querySelector('.ant-table-tbody')?.textContent).toContain('Order');
-  });
-
-  it('refreshes history after saving for preview and after generating, even with a slow save refresh', async () => {
-    const detail = {
-      id: 'gen-9',
-      tableName: 'shop_order',
-      businessName: 'Orders',
-      moduleName: 'shop',
-      varName: 'Order',
-      genType: 10,
-      schemaName: 'shared',
-      masterColumns: fieldsToMasterColumns([tableColumnToField(column('title'))]),
-      options: {
-        autoOps: [],
-        menu: { icon: '', name: 'Orders', pid: 'menu-shop' },
-        presetStep: { formGridCols: 2 },
-        tree: { pidColumn: '', titleColumn: '' },
-      },
-    };
-    const delayed = Promise.withResolvers<{ items: unknown[]; total: number }>();
-    api.detail.mockResolvedValue(detail);
-    api.list
-      .mockResolvedValueOnce({ items: [detail], total: 1 })
-      .mockResolvedValueOnce({ items: [{ ...detail, varName: 'SavedOrder' }], total: 1 })
-      .mockReturnValueOnce(delayed.promise)
-      .mockResolvedValueOnce({ items: [{ ...detail, genStatus: 1 }], total: 1 });
-    const host = await mount(VisualCodeGenerator);
-    const footer = host.querySelector('.visual-footer')!;
-    await click(host.querySelectorAll('.source-card')[2]);
-    const history = host.querySelector('.history-list')!;
-    await click(buttonIn(history, 'dev.texts.continueConfiguration'));
-    await click(buttonIn(footer, 'dev.texts.next'));
-    await click(buttonIn(footer, 'dev.texts.previewCode'));
-    expect(history.querySelector('.ant-table-tbody')?.textContent).toContain('SavedOrder');
-    await click(buttonIn(footer, 'dev.texts.generateCode'));
-    expect(api.execute).toHaveBeenCalledWith('gen-9');
-    delayed.resolve({ items: [detail], total: 1 });
-    await flush();
-    for (let i = 0; i < 3; i++) await click(buttonIn(footer, 'dev.texts.previous'));
-    expect(history.querySelector('.ant-tag')?.textContent).toBe('dev.texts.generated');
-  });
-
-  it('continues a saved configuration picked from the history list', async () => {
-    api.tables.mockResolvedValue([{ tableName: 'shop_store', tableComment: 'Stores' }]);
-    api.list.mockResolvedValue({
-      items: [
-        { genStatus: 1, genType: 10, id: 'gen-3', tableName: 'shop_order', varName: 'Order' },
-      ],
-      total: 1,
-    });
-    api.detail.mockResolvedValue({
-      businessName: 'Orders',
-      genType: 10,
-      id: 'gen-3',
-      masterColumns: [],
-      moduleName: 'shop',
-      options: {
-        autoOps: ['forcedCover'],
-        menu: { icon: 'lucide:box', name: 'Orders', pid: 'menu-old' },
-        presetStep: { formGridCols: 3 },
-        tree: { pidColumn: '', titleColumn: '' },
-      },
-      schemaName: 'shared',
-      tableComment: 'Orders',
-      tableName: 'shop_order',
-      varName: 'Order',
-    });
-    const host = await mount(VisualCodeGenerator);
-
-    await click(host.querySelectorAll('.source-card')[2]);
-    const history = host.querySelector('.history-list')!;
-    // 历史记录表格放在卡片里，列宽固定，不出现横向滚动。
-    expect(history.querySelector('.history-list__table')).not.toBeNull();
-    expect(history.querySelector('.ant-table-scroll-horizontal')).toBeNull();
-    await click(buttonIn(history, 'dev.texts.continueConfiguration'));
-
-    expect(api.detail).toHaveBeenCalledWith('gen-3');
-    const basic = [...host.querySelectorAll('.visual-step-content')].find((step) => isShown(step))!;
-    expect(basic.querySelector<HTMLInputElement>('[data-field="varName"] input')?.value).toBe(
-      'Order',
-    );
-    expect(basic.querySelector('[data-test="icon-picker"]')?.textContent).toBe('lucide:box');
-    // 换一张表建配置时不能沿用历史记录的强制覆盖和父菜单。
-    const footer = host.querySelector('.visual-footer')!;
-    await click(buttonIn(footer, 'dev.texts.previous'));
-    await click(host.querySelectorAll('.source-card')[0]);
-    await selectTable(host, 'shop_store');
-    await click(buttonIn(footer, 'dev.texts.next'));
-    await click(buttonIn(footer, 'dev.texts.next'));
-    await click(buttonIn(footer, 'dev.texts.previewCode'));
-    expect(savedConfig()).toMatchObject({
-      tableName: 'shop_store',
-      options: {
-        autoOps: ['runDao'],
-        menu: { icon: 'lucide:file-list', name: 'Stores', pid: 'menu-shop' },
-        presetStep: { formGridCols: 2 },
-      },
-    });
   });
 
   it('preserves saved column settings and visual properties when previewing history', async () => {
@@ -1220,12 +1078,7 @@ describe('visual code generator mode', () => {
         unique: true,
       },
     ];
-    api.list.mockResolvedValue({
-      items: [
-        { genStatus: 0, genType: 10, id: 'gen-3', tableName: 'shop_order', varName: 'Order' },
-      ],
-      total: 1,
-    });
+    api.route.params.id = 'gen-3';
     api.detail.mockResolvedValue({
       businessName: 'Orders',
       genType: 10,
@@ -1247,9 +1100,10 @@ describe('visual code generator mode', () => {
       tableName: 'shop_order',
       varName: 'Order',
     });
-    const host = await mount(VisualCodeGenerator);
-    await click(host.querySelectorAll('.source-card')[2]);
-    await click(buttonIn(host.querySelector('.history-list')!, 'dev.texts.continueConfiguration'));
+    const host = await mount(VisualEditor);
+    expect(api.detail).toHaveBeenCalledWith('gen-3');
+    expect(api.tables).not.toHaveBeenCalled();
+    expect(host.querySelector('[data-test="icon-picker"]')?.textContent).toBe('lucide:box');
     const footer = host.querySelector('.visual-shell .visual-footer')!;
     await click(buttonIn(footer, 'dev.texts.next'));
     await click(buttonIn(footer, 'dev.texts.previewCode'));
@@ -1286,60 +1140,26 @@ describe('visual code generator mode', () => {
     expect(edited.slice(2)).toEqual([columns[1], columns[0]]);
   });
 
-  it('ignores a pending import when continuing a history record for the same table', async () => {
-    const pending = Promise.withResolvers<GenApi.ColumnItem[]>();
-    api.columns.mockReturnValueOnce(pending.promise);
-    const detail = {
-      businessName: 'Orders',
-      genType: 10,
-      id: 'gen-3',
-      masterColumns: fieldsToMasterColumns([tableColumnToField(column('saved_title'))]),
-      moduleName: 'shop',
-      options: {
-        autoOps: [],
-        menu: { icon: '', name: 'Orders', pid: 'menu-shop' },
-        presetStep: { formGridCols: 2 },
-        tree: { pidColumn: '', titleColumn: '' },
-      },
-      tableName: 'shop_order',
-      varName: 'Order',
-    };
-    api.list.mockResolvedValue({ items: [detail], total: 1 });
-    api.detail.mockResolvedValue(detail);
-    const host = await mount(VisualCodeGenerator);
-    await selectTable(host);
-    await click(host.querySelectorAll('.source-card')[2]);
-    await click(buttonIn(host.querySelector('.history-list')!, 'dev.texts.continueConfiguration'));
-    pending.resolve([column('wrong_column')]);
-    await flush();
-    const footer = host.querySelector('.visual-footer')!;
-    await click(buttonIn(footer, 'dev.texts.next'));
-    await click(buttonIn(footer, 'dev.texts.previewCode'));
-    const params = savedConfig();
-    expect(params.id).toBe('gen-3');
-    expect(JSON.parse(params.masterColumns)).toEqual(detail.masterColumns);
-  });
-
   it('locks the source during table creation and refreshes candidates before column import completes', async () => {
     const created = Promise.withResolvers<{ tableName: string }>();
     const imported = Promise.withResolvers<GenApi.ColumnItem[]>();
     api.createTable.mockReturnValueOnce(created.promise);
     api.columns.mockReturnValueOnce(imported.promise);
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     await click(host.querySelectorAll('.source-card')[1]);
     const designer = host.querySelector('.create-table-designer')!;
     await typeInto(designer.querySelector('[data-field="tableName"] input'), 'shop_coupon');
     await click(buttonIn(designer, 'dev.texts.createAndImport'));
-    const history = host.querySelectorAll<HTMLButtonElement>('.source-card')[2]!;
-    await click(history);
-    expect(history.disabled).toBe(true);
+    const existing = host.querySelectorAll<HTMLButtonElement>('.source-card')[0]!;
+    await click(existing);
+    expect(existing.disabled).toBe(true);
     expect(api.list).not.toHaveBeenCalled();
     expect(host.contains(designer)).toBe(true);
     api.tables.mockResolvedValue([{ tableComment: 'Coupons', tableName: 'shop_coupon' }]);
     created.resolve({ tableName: 'shop_coupon' });
     await flush();
     expect(api.tables).toHaveBeenCalledTimes(2);
-    expect(history.disabled).toBe(false);
+    expect(existing.disabled).toBe(false);
     imported.reject(new Error('column import failed'));
     await flush();
     await selectTable(host, 'shop_coupon');
@@ -1348,7 +1168,7 @@ describe('visual code generator mode', () => {
 
   it('imports the fields of a table created in the designer', async () => {
     api.createTable.mockResolvedValue({ tableName: 'shop_coupon' });
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
 
     await click(host.querySelectorAll('.source-card')[1]);
     const designer = host.querySelector('.create-table-designer')!;
@@ -1376,11 +1196,6 @@ describe('visual code generator mode', () => {
     expect(host.querySelector<HTMLInputElement>('[data-field="businessName"] input')?.value).toBe(
       'Coupons',
     );
-  });
-
-  // 标签页缓存按路由名匹配页面组件名，名字对不上时切换标签页会丢掉填了一半的配置。
-  it('names the page after its route so an open tab keeps its state', () => {
-    expect((VisualCodeGenerator as { name?: string }).name).toBe('VisualCodeGenerator');
   });
 
   // 文案随语言切换重新计算的行为见下面「developer tool texts follow the interface language」。
@@ -1468,42 +1283,9 @@ describe('developer tool texts follow the interface language', () => {
     expect(header()).not.toContain('生成类型');
   });
 
-  it('relabels the field columns of a saved configuration', async () => {
-    api.detail.mockResolvedValue({
-      businessName: 'Orders',
-      genType: 10,
-      id: 'gen-1',
-      masterColumns: [],
-      options: {
-        autoOps: [],
-
-        menu: { icon: '', name: '', pid: 'menu-shop' },
-        presetStep: { formGridCols: 2 },
-        tree: { pidColumn: '', titleColumn: '' },
-      },
-      tableName: 'shop_order',
-    });
-    useTexts(
-      { fieldColumnName: '字段列名', mainTableFields: '主表字段' },
-      { fieldColumnName: 'Name column', mainTableFields: 'Main table fields' },
-    );
-    const host = await mount(GenConfig);
-    await click(
-      [...host.querySelectorAll('.ant-tabs-tab-btn')].find(
-        (tab) => tab.textContent?.trim() === '主表字段',
-      ),
-    );
-    const header = () => host.querySelector('.ant-table-thead')?.textContent ?? '';
-    expect(header()).toContain('字段列名');
-
-    await switchToEnglish();
-    expect(header()).toContain('Name column');
-    expect(header()).not.toContain('字段列名');
-  });
-
   it('relabels the data source cards of the visual generator', async () => {
     useTexts({ createANewTable: '新建表' }, { createANewTable: 'New table' });
-    const host = await mount(VisualCodeGenerator);
+    const host = await mount(VisualEditor);
     expect(texts(host, '.source-card__title')).toContain('新建表');
 
     await switchToEnglish();

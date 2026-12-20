@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "重設兩步驟驗證",
   "menu.seed.UserResetPwd": "重設密碼",
   "menu.seed.UserUnlock": "解除帳號鎖定",
-  "menu.seed.VisualCodeGenerator": "視覺化程式碼產生",
   "menu.seed.agent-manager_ca_deleted_list": "查詢已刪除憑證核發機構",
   "menu.seed.agent-manager_ca_deleted_purge": "永久刪除憑證核發機構",
   "menu.seed.agent-manager_ca_deleted_restore": "還原憑證核發機構",

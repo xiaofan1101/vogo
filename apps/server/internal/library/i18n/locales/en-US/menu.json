@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "Reset Two-Factor Verification",
   "menu.seed.UserResetPwd": "Reset Password",
   "menu.seed.UserUnlock": "Unlock Account",
-  "menu.seed.VisualCodeGenerator": "Visual Code Generator",
   "menu.seed.agent-manager_ca_deleted_list": "View deleted certificate authorities",
   "menu.seed.agent-manager_ca_deleted_purge": "Permanently delete certificate authorities",
   "menu.seed.agent-manager_ca_deleted_restore": "Restore certificate authorities",

@@ -235,7 +235,7 @@ Input、Output 放 `internal/model`，按指针传入。
 | 字段权限 | 执行生成时在 `hack/tools/field-catalog/generated-resources.json` 登记资源码、表名和资源名；`hack/contract` 从生成的控制器读出接口，`field_catalog.py` 按这份清单把接口归到资源下；`repocheck/field_record_scope_test.go` 按这份清单认定生成的模块没有行级范围（列表、编辑只按租户） |
 | 文案 | 字段提示、页面文字合并写进模块的翻译表和前端语言包 |
 
-普通导入、可视化建表与生成共用表结构和标识符检查。模块名不能使用 Go 关键字或 `main`，实体名按实际表名推导。可空的 `deleted_at` 新行默认值必须为 NULL。每个非空且无默认值的业务列都要有新增写入来源。拼接查询条件、默认排序和引用探测时，对校验过的标识符加双引号。
+导入已有表、可视化建表与生成共用表结构和标识符检查。模块名不能使用 Go 关键字或 `main`，实体名按实际表名推导。可空的 `deleted_at` 新行默认值必须为 NULL。每个非空且无默认值的业务列都要有新增写入来源。拼接查询条件、默认排序和引用探测时，对校验过的标识符加双引号。
 
 字段目录用操作、完整响应路径和生成登记的物理列名、查询参数识别业务字段。顶层 `total` 是分页总数，`items[].total`、`keyword`、`order` 等业务列仍须检查字段权限。树的搜索路径和父级名称遵循标题列权限。
 
@@ -275,7 +275,7 @@ Input、Output 放 `internal/model`，按指针传入。
 - [控件目录](../../../apps/server/internal/service/devtool/generator/controls.go) 定义适用列类型、属性名和查询方式。[属性校验](../../../apps/server/internal/service/devtool/generator/control_props.go) 检查类型、必填值、上下限和精度。保存与生成共用 [prepareGenColumns](../../../apps/server/internal/service/devtool/gen_controls.go)。`numeric(p,s)` 在 Go 和 TS 中都用字符串。`jsonb` 多值控件用 `[]string` 和 `string[]`，JSON 文本用 `*gjson.Json` 和 `unknown`。普通表和树形表均支持预览和执行生成。
 - `unique` 以 PostgreSQL 真实唯一索引为准。预览和执行生成时检查单列或含 `tenant_id` 的两列唯一索引，允许只覆盖 `deleted_at IS NULL` 的活动记录。保存冲突按索引名返回对应字段的翻译提示。`formRole` 只允许可编辑列，文本输入支持全部规则，整数支持正整数与金额，小数支持金额。
 - [字段处理](../../../apps/server/internal/library/genfield/fields.go) 按 `numeric(p,s)` 的整数和小数位数检查输入，避免舍入。JSON 编辑字段按紧凑的 UTF-8 序列化结果限制为 100 KiB，接口使用 `json-bytes:102400` 规则，保存时再次检查。富文本使用 bluemonday 白名单清洗，禁止图片，清洗后上限 100 KB，列表和导出用纯文本摘要。日期按 `YYYY-MM-DD` 返回，日期时间使用带偏移的 RFC 3339。
-- 两个配置页共用 `masterColumns`。控件和控件属性存入 `formMode` 和 `props`，`options.visualFields` 只存设计区列名顺序。同步按列名保留顺序和仍适用的配置，新增列按表结构顺序追加。重置按数据库顺序重新推断，保留菜单、栅格等页面设置。布尔和整数开关互换时清除原取值，整数开关的两个值要显式填写且不能相等。
+- 可视化编辑器将字段设置写入 `masterColumns`。控件和控件属性存入 `formMode` 和 `props`，`options.visualFields` 只存设计区列名顺序。同步按列名保留顺序和仍适用的配置，新增列按表结构顺序追加。重置按数据库顺序重新推断，保留菜单、栅格等页面设置。布尔和整数开关互换时清除原取值，整数开关的两个值要显式填写且不能相等。
 - 在 `apps/server` 运行 `VOGO_UPDATE_GOLDEN=1 go test ./internal/service/devtool -run TestControlCatalogGoldenIsCurrent` 更新[控件目录样本](../../../apps/web-antd-vogo/src/views/dev/gen/__tests__/control-catalog.json)。[前端测试](../../../apps/web-antd-vogo/src/views/dev/gen/__tests__/gen-controls.test.ts) 比对控件、候选范围、推断结果、默认属性和 Go、TS 类型。
 - 导入表、同步新增字段和生成列表共用 [`generator.ListColumnWidth`](../../../apps/server/internal/service/devtool/generator/generator.go) 推断初始像素宽度。可视化配置未指定时传 `0`，主键和关联 ID 默认 200，订单号默认 320。已配置的正数优先，生成时限制在 50～360。修改通用字段的默认值时一并检查[前端列宽预设](../../../apps/web-antd-vogo/src/utils/list-column-width.ts)。
 - 生成的列表、编辑没有部门数据范围；回收站按创建人的数据范围列出，与岗位相同。

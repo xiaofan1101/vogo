@@ -17,15 +17,9 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: 'lucide:file-code', title: 'navigation.CodeGenerator' },
       },
       {
-        name: 'VisualCodeGenerator',
-        path: '/dev/gen/visual',
-        component: () => import('#/views/dev/gen/visual.vue'),
-        meta: { icon: 'lucide:blocks', title: 'navigation.VisualCodeGenerator' },
-      },
-      {
         name: 'GenConfig',
         path: '/dev/gen/config/:id',
-        component: () => import('#/views/dev/gen/config.vue'),
+        component: () => import('#/views/dev/gen/visual.vue'),
         meta: {
           activePath: '/dev/gen',
           hideInMenu: true,

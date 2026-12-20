@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "2 段階認証をリセット",
   "menu.seed.UserResetPwd": "パスワードをリセット",
   "menu.seed.UserUnlock": "アカウントのロックを解除",
-  "menu.seed.VisualCodeGenerator": "ビジュアルコード生成",
   "menu.seed.agent-manager_ca_deleted_list": "削除済みの認証局を照会",
   "menu.seed.agent-manager_ca_deleted_purge": "認証局を完全削除",
   "menu.seed.agent-manager_ca_deleted_restore": "認証局を復元",

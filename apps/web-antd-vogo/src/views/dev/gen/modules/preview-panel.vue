@@ -10,14 +10,7 @@ import { $t } from '#/locales';
 defineOptions({ name: 'PreviewPanel' });
 
 const props = defineProps<{
-  executeLoading?: boolean;
   files: GenApi.PreviewFile[];
-  previewLoading?: boolean;
-}>();
-
-const emit = defineEmits<{
-  execute: [];
-  preview: [];
 }>();
 
 const activePath = ref('');
@@ -45,28 +38,13 @@ async function handleCopy() {
 
 <template>
   <div class="preview-panel">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <div class="text-base font-medium">{{ $t('dev.texts.previewAndGenerate') }}</div>
-        <div class="mt-1 text-xs text-gray-500">
-          {{
-            $t('dev.texts.previewTheCodeBeforeConfirmingThatItShouldBeWrittenToTheProjectDirectory')
-          }}
-        </div>
+    <div class="mb-4">
+      <div class="text-base font-medium">{{ $t('dev.texts.previewAndGenerate') }}</div>
+      <div class="mt-1 text-xs text-gray-500">
+        {{
+          $t('dev.texts.previewTheCodeBeforeConfirmingThatItShouldBeWrittenToTheProjectDirectory')
+        }}
       </div>
-      <a-space>
-        <a-button :loading="previewLoading" :disabled="executeLoading" @click="emit('preview')">
-          {{ $t('dev.texts.previewCode') }}
-        </a-button>
-        <a-button
-          :loading="executeLoading"
-          :disabled="previewLoading"
-          type="primary"
-          @click="emit('execute')"
-        >
-          {{ $t('dev.texts.generateCode') }}
-        </a-button>
-      </a-space>
     </div>
 
     <a-empty

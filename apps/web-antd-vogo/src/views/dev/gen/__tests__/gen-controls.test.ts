@@ -155,7 +155,7 @@ function detail(): GenApi.CodesDetail {
   };
 }
 
-describe('validation shared by both configuration pages', () => {
+describe('generator field validation', () => {
   it.each([
     ['varchar(255)', roles],
     ['integer', ['none', 'num', 'amount']],

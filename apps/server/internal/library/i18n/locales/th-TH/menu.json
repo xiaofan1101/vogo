@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "รีเซ็ตการยืนยันตัวตนสองขั้นตอน",
   "menu.seed.UserResetPwd": "รีเซ็ตรหัสผ่าน",
   "menu.seed.UserUnlock": "ปลดล็อกบัญชี",
-  "menu.seed.VisualCodeGenerator": "การสร้างโค้ดแบบภาพ",
   "menu.seed.agent-manager_ca_deleted_list": "ดูผู้ออกใบรับรองที่ถูกลบ",
   "menu.seed.agent-manager_ca_deleted_purge": "ลบผู้ออกใบรับรองถาวร",
   "menu.seed.agent-manager_ca_deleted_restore": "กู้คืนผู้ออกใบรับรอง",

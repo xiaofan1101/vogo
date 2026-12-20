@@ -80,7 +80,6 @@ describe('table batch operation consistency', () => {
       'views/cms/docs/document-list.vue',
       'views/config-center/config/index.vue',
       'views/dev/gen/index.vue',
-      'views/dev/gen/modules/history-list.vue',
       'views/member/group/index.vue',
       'views/member/level/index.vue',
       'views/member/list/index.vue',

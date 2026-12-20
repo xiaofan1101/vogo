@@ -468,7 +468,7 @@ func (s *Service) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput)
 		return gerror.Wrap(err, "序列化字段配置失败")
 	}
 
-	// 两种编辑器共用列配置，设计区顺序随列同步或重置。
+	// 设计区的拖拽顺序随列同步，重置时恢复数据库列顺序。
 	update := do.GenCodes{MasterColumns: gjson.New(string(columnsJson))}
 	if cfg.Options != nil && cfg.Options.Contains("visualFields") {
 		if err = syncVisualFields(cfg.Options, newColumns, in.Reset); err != nil {

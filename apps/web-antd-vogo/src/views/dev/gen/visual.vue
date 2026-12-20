@@ -5,13 +5,14 @@ import type { VisualField } from './modules/field-library';
 
 import type { GenApi } from '#/api/dev/gen';
 
-import { computed, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onActivated, onMounted, reactive, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
+import { useAccess } from '@vben/access';
 import { IconPicker } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 
-import { message } from 'ant-design-vue';
+import { message, Modal } from 'ant-design-vue';
 
 import {
   createGenCodesApi,
@@ -21,6 +22,7 @@ import {
   getGenSelectsApi,
   getGenTableListApi,
   previewGenCodeApi,
+  syncGenColumnsApi,
   updateGenCodesApi,
 } from '#/api/dev/gen';
 import { getMenuListApi } from '#/api/system/menu';
@@ -31,6 +33,7 @@ import { $t } from '#/locales';
 import {
   configurationError,
   fitGrid,
+  restoreDraft,
   treeFields,
   updateTree,
   validModuleName,
@@ -47,12 +50,17 @@ import {
   syncTableFields,
   tableColumnToField,
 } from './modules/field-mapping';
-import HistoryList from './modules/history-list.vue';
 import PreviewPanel from './modules/preview-panel.vue';
 
-defineOptions({ name: 'VisualCodeGenerator' });
+defineOptions({ name: 'GenConfig' });
 
-type SourceMode = 'create' | 'existing' | 'history';
+type SourceMode = 'create' | 'existing';
+type Action = 'execute' | 'preview' | 'reset' | 'save' | 'sync';
+
+const { hasAccessByCodes } = useAccess();
+const canEdit = computed(() => hasAccessByCodes(['dev:gen:edit']));
+const canSync = computed(() => hasAccessByCodes(['dev:gen:sync']));
+const route = useRoute();
 
 const router = useRouter();
 
@@ -72,13 +80,6 @@ const sourceOptions = computed(
         icon: 'lucide:circle-plus',
         title: $t('dev.texts.createANewTable'),
         value: 'create',
-      },
-      {
-        color: 'warning',
-        desc: $t('dev.texts.viewAndContinueConfiguringPreviousGenerationRecords'),
-        icon: 'lucide:history',
-        title: $t('dev.texts.history'),
-        value: 'history',
       },
     ] as const,
 );
@@ -113,13 +114,11 @@ const sourceMode = ref<SourceMode>('existing');
 const sourceLoading = ref(false);
 const tableDesigner = ref<InstanceType<typeof CreateTableDesigner>>();
 const creatingTable = computed(() => tableDesigner.value?.loading ?? false);
-const historyList = ref<InstanceType<typeof HistoryList>>();
 let sourceRequest = 0;
 const loading = ref(false);
-const syncing = ref(false);
-const previewLoading = ref(false);
-const executeLoading = ref(false);
-const working = computed(() => syncing.value || previewLoading.value || executeLoading.value);
+const loadFailed = ref(false);
+const action = ref<Action>();
+const working = computed(() => !!action.value || loading.value || loadFailed.value);
 const tableOptions = ref<GenApi.TableItem[]>([]);
 const menuTree = ref<TreeSelectProps['treeData']>([]);
 const previewFiles = ref<GenApi.PreviewFile[]>([]);
@@ -132,7 +131,9 @@ function setTableFields(next: VisualField[]) {
   fields.value = next;
   schemaFields.value = next;
 }
-let historyDetail: GenApi.CodesDetail | undefined;
+let saved: GenApi.CodesDetail | undefined;
+// 同步已写入数据库时，即使详情回读失败，重试也只重新读取，不能再提交旧字段。
+let pendingSync: 'reset' | 'sync' | undefined;
 
 const selects = ref<GenApi.SelectsData>({
   dictTypes: [],
@@ -151,7 +152,11 @@ const sourceForm = reactive({
 const formData = reactive({
   businessName: '',
   genType: 10,
-  id: undefined as string | undefined,
+  id: '',
+  dbName: 'default',
+  genTemplate: 0,
+  genStatus: 0,
+  createdAt: '',
   moduleName: '',
   schemaName: 'shared',
   tableComment: '',
@@ -184,17 +189,26 @@ function setGrid(cols: number) {
   fitGrid(fields.value, cols);
 }
 
-async function loadInitialData() {
+async function loadData() {
   loading.value = true;
   try {
-    const [selectData, menus] = await Promise.all([
+    const id = formData.id || String(route.params.id);
+    const [selectData, menus, detail] = await Promise.all([
       getGenSelectsApi(),
       getMenuListApi(),
-      refreshTables(),
+      id === 'new' ? refreshTables() : getGenDetailApi(id),
     ]);
     selects.value = selectData;
     menuTree.value = buildMenuTreeData(menus);
     defaultMenuId = findFirstMenuId(menus);
+    if (detail) {
+      loadDetail(detail);
+      if (!pendingSync) currentStep.value = 1;
+      pendingSync = undefined;
+    }
+    loadFailed.value = false;
+  } catch {
+    loadFailed.value = true;
   } finally {
     loading.value = false;
   }
@@ -204,11 +218,9 @@ function clearSource() {
   sourceRequest++;
   sourceLoading.value = false;
   sourceForm.tableName = '';
-  historyDetail = undefined;
-  formData.id = undefined;
   formData.tableName = '';
   formData.genType = Number(selects.value.genTypes[0]?.value ?? 10);
-  // 强制覆盖和菜单位置只对选中的配置生效。
+  // 切换表时不沿用上一张表的强制覆盖和菜单位置。
   Object.assign(options, initialOptions());
   setTableFields([]);
   previewFiles.value = [];
@@ -221,21 +233,13 @@ function changeSource(mode: SourceMode) {
   sourceMode.value = mode;
 }
 
-// 表和历史记录可以交替选择，甚至来自同一张表。只有最后一次选择能填表和推进步骤。
+// 只接受最后一次选择的表，避免迟到的字段覆盖当前选择。
 async function loadSource(value: string, createdComment?: string) {
   if (working.value || currentStep.value !== 0) return;
   clearSource();
   const request = sourceRequest;
   sourceLoading.value = true;
   try {
-    if (sourceMode.value === 'history') {
-      // 详情还未返回时也要能按 id 撤销已删除的选择。
-      formData.id = value;
-      const detail = await getGenDetailApi(value);
-      if (request === sourceRequest) handleHistorySelect(detail);
-      return;
-    }
-
     const created = sourceMode.value === 'create';
     sourceMode.value = 'existing';
     sourceForm.tableName = value;
@@ -266,7 +270,7 @@ async function refreshTables() {
     const tables = await getGenTableListApi();
     if (request === tableRequest) tableOptions.value = tables;
   } catch {
-    // 请求层已提示。刷新失败时仍保留可用列表，不能影响已经完成的建表或删除。
+    // 请求层已提示。刷新失败时仍保留可用列表，不能影响已经完成的建表。
   }
 }
 function handleTableCreated(tableName: string, tableComment: string) {
@@ -275,59 +279,74 @@ function handleTableCreated(tableName: string, tableComment: string) {
   void loadSource(tableName, tableComment);
 }
 
-async function syncColumns() {
-  if (working.value || currentStep.value !== 2) return;
-  if (!formData.tableName) {
-    message.warning($t('dev.texts.selectADatabaseTableFirst'));
-    return;
+function draft(): GenApi.CodesDetail {
+  return {
+    ...formData,
+    options: buildOptions(),
+    masterColumns: fieldsToMasterColumns(fields.value),
+  };
+}
+
+function loadDetail(detail: GenApi.CodesDetail) {
+  // 保存一份归一化后的服务端配置，后续同步只恢复用户在此基础上做的修改。
+  const config = detail.options;
+  const baseline = {
+    ...detail,
+    options: {
+      ...config,
+      menu: { ...config.menu, pid: config.menu.pid || defaultMenuId || '0' },
+      visualFields: config.visualFields ?? detail.masterColumns.map(({ name }) => name),
+    },
+    masterColumns: fieldsToMasterColumns(
+      detail.masterColumns.map((column) => masterColumnToField(column, detail.genType)),
+    ),
+  };
+  const next = structuredClone(baseline);
+  if (pendingSync && saved) {
+    restoreDraft(saved, draft(), next, pendingSync === 'reset');
+    fitGrid(next.masterColumns, next.options.presetStep.formGridCols);
+    updateTree(next.masterColumns, next.options.tree, next.genType, next.tableName);
   }
-  if (fields.value.length > 0 && !validateFields()) return;
-  syncing.value = true;
+  const { options: settings, masterColumns, ...info } = next;
+  const order = new Map(settings.visualFields.map((name, index) => [name, index]));
+  masterColumns.sort((a, b) => (order.get(a.name) ?? Infinity) - (order.get(b.name) ?? Infinity));
+  Object.assign(formData, info);
+  Object.assign(options, settings);
+  setTableFields(masterColumns.map((column) => masterColumnToField(column, next.genType)));
+  saved = baseline;
+}
+
+async function syncColumns(reset: boolean) {
+  if (working.value || currentStep.value !== 2 || !formData.tableName) return;
+  action.value = reset ? 'reset' : 'sync';
   try {
-    const columns = await getGenColumnListApi(formData.tableName, formData.schemaName);
-    const next = syncTableFields(fields.value, columns, formData.genType);
-    fitGrid(next, options.presetStep.formGridCols);
-    updateTree(next, options.tree, formData.genType, formData.tableName);
-    setTableFields(next);
-    message.success($t('dev.texts.fieldsSynchronizedSuccessfully'));
+    if (formData.id) {
+      await syncGenColumnsApi(formData.id, reset);
+      pendingSync = reset ? 'reset' : 'sync';
+      await loadData();
+    } else {
+      // 未保存的草稿没有记录 ID，只读取真实列，不提前创建配置。
+      const columns = await getGenColumnListApi(formData.tableName, formData.schemaName);
+      const next = syncTableFields(fields.value, columns, formData.genType);
+      fitGrid(next, options.presetStep.formGridCols);
+      updateTree(next, options.tree, formData.genType, formData.tableName);
+      setTableFields(next);
+    }
+    if (!loadFailed.value)
+      message.success(
+        reset ? $t('dev.texts.resetSuccessfully') : $t('dev.texts.fieldsSynchronizedSuccessfully'),
+      );
   } finally {
-    syncing.value = false;
+    action.value = undefined;
   }
 }
 
-function handleHistoryDeleted(ids: string[]) {
-  void refreshTables();
-  if (sourceMode.value !== 'history' || !formData.id || !ids.includes(formData.id)) return;
-  clearSource();
-  currentStep.value = 0;
-}
-
-function handleHistorySelect(detail: GenApi.CodesDetail) {
-  historyDetail = detail;
-  formData.id = detail.id;
-  formData.genType = detail.genType;
-  formData.tableName = detail.tableName;
-  formData.tableComment = detail.tableComment;
-  formData.moduleName = detail.moduleName;
-  formData.businessName = detail.businessName;
-  formData.schemaName = detail.schemaName || 'shared';
-  formData.varName = detail.varName;
-  sourceForm.tableName = detail.tableName;
-
-  options.autoOps = [...detail.options.autoOps];
-  options.menu.icon = detail.options.menu.icon;
-  options.menu.name = detail.options.menu.name;
-  options.menu.pid = detail.options.menu.pid;
-  options.presetStep.formGridCols = detail.options.presetStep.formGridCols;
-  options.tree.pidColumn = detail.options.tree.pidColumn;
-  options.tree.titleColumn = detail.options.tree.titleColumn;
-
-  const order = new Map(detail.options.visualFields?.map((name, index) => [name, index]));
-  const columns = detail.masterColumns.toSorted(
-    (a, b) => (order.get(a.name) ?? Infinity) - (order.get(b.name) ?? Infinity),
-  );
-  setTableFields(columns.map((column) => masterColumnToField(column, detail.genType)));
-  currentStep.value = 1;
+function confirmReset() {
+  Modal.confirm({
+    title: $t('dev.texts.confirmReset'),
+    content: $t('dev.texts.confirmResetFields'),
+    onOk: () => syncColumns(true),
+  });
 }
 
 function fillNameFromTable(tableName: string, tableComment = '') {
@@ -342,14 +361,6 @@ function validateSourceStep() {
   if (sourceLoading.value) return false;
   if (sourceMode.value === 'existing' && !formData.tableName) {
     message.warning($t('dev.texts.selectAnExistingTable'));
-    return false;
-  }
-  if (sourceMode.value === 'create' && !formData.tableName) {
-    message.warning($t('dev.texts.createAndImportANewTableFirst'));
-    return false;
-  }
-  if (sourceMode.value === 'history' && !formData.id) {
-    message.warning($t('dev.texts.selectAHistoryRecord'));
     return false;
   }
   return true;
@@ -398,7 +409,7 @@ function handleNext() {
 
 function buildOptions(): GenApi.GenOptions {
   return {
-    autoOps: options.autoOps,
+    autoOps: [...options.autoOps],
     menu: {
       icon: options.menu.icon,
       name: options.menu.name || formData.businessName,
@@ -411,7 +422,14 @@ function buildOptions(): GenApi.GenOptions {
 }
 
 async function saveConfig() {
-  if (!validateSourceStep() || !validateBasicStep() || !validateFields()) return '';
+  if (!validateBasicStep()) {
+    currentStep.value = 1;
+    return '';
+  }
+  if (!validateFields()) {
+    currentStep.value = 2;
+    return '';
+  }
   const config = buildOptions();
   const error = configurationError(
     fields.value,
@@ -429,8 +447,8 @@ async function saveConfig() {
   }
   const { id: recordId, ...writeFields } = {
     businessName: formData.businessName,
-    dbName: historyDetail?.dbName,
-    genTemplate: historyDetail?.genTemplate,
+    dbName: formData.dbName,
+    genTemplate: formData.genTemplate,
     genType: formData.genType,
     id: formData.id,
     masterColumns: JSON.stringify(fieldsToMasterColumns(fields.value)),
@@ -440,86 +458,93 @@ async function saveConfig() {
     tableComment: formData.tableComment,
     tableName: formData.tableName,
   };
+  const editorPath = route.path;
   const result = recordId
     ? await updateGenCodesApi({ ...writeFields, id: recordId })
     : await createGenCodesApi(writeFields);
-  // 预览前创建配置就已占用该表，即使后续预览失败也只能继续编辑已有配置。
-  if (!formData.id) {
-    tableRequest++;
-    tableOptions.value = tableOptions.value.filter((item) => item.tableName !== formData.tableName);
-  }
   formData.id = result.id;
-  void historyList.value?.refresh();
+  saved = draft();
+  if (!recordId && route.path === editorPath) {
+    // 沿用新增页的标签键，替换为已保存的地址时保留当前步骤和进行中的预览。
+    await router.replace({ path: `/dev/gen/config/${result.id}`, query: { pageKey: editorPath } });
+  }
   return result.id;
 }
 
-async function handlePreview() {
-  if (working.value) return;
-  previewLoading.value = true;
+async function submit(operation: 'execute' | 'preview' | 'save') {
+  if (working.value || !canEdit.value || currentStep.value === 0) return;
+  action.value = operation;
   try {
     const id = await saveConfig();
     if (!id) return;
-    const result = await previewGenCodeApi(id);
-    previewFiles.value = result.files || [];
-    currentStep.value = 3;
+    if (operation === 'preview') {
+      const result = await previewGenCodeApi(id);
+      previewFiles.value = result.files;
+      currentStep.value = 3;
+    } else if (operation === 'execute') {
+      const result = await executeGenCodeApi(id);
+      Modal.success({
+        title: $t('dev.texts.generatedSuccessfully'),
+        content: $t('dev.texts.generatedArg0Files', { arg0: result.files.length }),
+      });
+    } else {
+      message.success($t('dev.texts.savedSuccessfully'));
+    }
   } finally {
-    previewLoading.value = false;
+    action.value = undefined;
   }
 }
 
-async function handleExecute() {
-  if (working.value) return;
-  executeLoading.value = true;
-  try {
-    const id = await saveConfig();
-    if (!id) return;
-    await executeGenCodeApi(id);
-    void historyList.value?.refresh();
-    message.success($t('dev.texts.codeGeneratedSuccessfully'));
-  } finally {
-    executeLoading.value = false;
-  }
+function confirmExecute() {
+  Modal.confirm({
+    title: $t('dev.texts.confirmGeneration'),
+    content: $t('dev.texts.generateTheCodeNow'),
+    onOk: () => submit('execute'),
+  });
 }
 
-onMounted(() => {
-  loadInitialData();
+onMounted(loadData);
+onActivated(() => {
+  // 开启页面缓存时，已保存的新增标签被再次用于新增，不能沿用原记录的 ID。
+  if (route.params.id === 'new' && formData.id) {
+    formData.id = '';
+    saved = undefined;
+    pendingSync = undefined;
+    currentStep.value = 0;
+    clearSource();
+    void loadData();
+  }
 });
 useFieldAccess('dev:gen');
 </script>
 
 <template>
-  <BusinessDataView fill :title="$t('navigation.VisualCodeGenerator')">
-    <a-skeleton v-if="loading" active />
+  <BusinessDataView fill :title="$t('navigation.GenConfig')">
+    <a-skeleton v-if="loading && !pendingSync" active />
+    <a-space v-else-if="loadFailed">
+      <a-button @click="router.push('/dev/gen')">{{ $t('dev.texts.backToList') }}</a-button>
+      <a-button type="primary" @click="loadData">{{ $t('common.refresh') }}</a-button>
+    </a-space>
     <div v-else class="visual-shell">
       <a-steps
         class="visual-steps"
-        :current="currentStep"
-        :items="stepItems"
+        :current="formData.id ? currentStep - 1 : currentStep"
+        :items="formData.id ? stepItems.slice(1) : stepItems"
         label-placement="vertical"
       />
 
       <div class="visual-body">
         <section
+          v-if="!formData.id"
           v-show="currentStep === 0"
           class="visual-step-content visual-step-content--compact"
         >
-          <a-alert
-            class="visual-warning"
-            closable
-            :message="
-              $t(
-                'dev.texts.restartTheBackendServiceAfterGenerationForTheChangesToTakeEffectIfRunGfG',
-              )
-            "
-            show-icon
-            type="warning"
-          />
-
           <div class="source-grid">
             <button
               v-for="item in sourceOptions"
               :key="item.value"
               class="source-card"
+              :aria-pressed="sourceMode === item.value"
               :disabled="creatingTable"
               :class="{ 'source-card--active': sourceMode === item.value }"
               type="button"
@@ -537,29 +562,38 @@ useFieldAccess('dev:gen');
 
           <a-select
             v-if="sourceMode === 'existing'"
-            :value="sourceForm.tableName"
+            :value="sourceForm.tableName || undefined"
             class="visual-main-select"
+            :loading="sourceLoading"
             :options="tableSelectOptions"
             :placeholder="$t('dev.texts.searchAndSelectADatabaseTable')"
+            option-filter-prop="label"
             show-search
             @change="loadSource($event)"
           />
 
           <a-card
-            v-else-if="sourceMode === 'create'"
+            v-else
             class="visual-step-panel"
             size="small"
             :title="$t('dev.texts.createANewTable')"
           >
             <CreateTableDesigner ref="tableDesigner" @created="handleTableCreated" />
           </a-card>
-
-          <a-card v-else class="visual-step-panel" size="small" :title="$t('dev.texts.history')">
-            <HistoryList ref="historyList" @select="loadSource" @deleted="handleHistoryDeleted" />
-          </a-card>
         </section>
 
-        <section v-show="currentStep === 1" class="visual-step-content">
+        <section v-show="currentStep === 1" class="visual-step-content" :inert="working">
+          <a-alert
+            class="mb-4"
+            closable
+            :message="
+              $t(
+                'dev.texts.restartTheBackendServiceAfterGenerationForTheChangesToTakeEffectIfRunGfG',
+              )
+            "
+            show-icon
+            type="warning"
+          />
           <a-form :label-col="{ flex: '90px' }" label-align="left" layout="horizontal">
             <section>
               <h2 class="mb-3 text-base font-semibold">
@@ -580,8 +614,8 @@ useFieldAccess('dev:gen');
                     :placeholder="$t('dev.texts.forExampleCmsarticle')"
                   />
                 </a-form-item>
-                <a-form-item :label="$t('dev.texts.database')">
-                  <a-input value="default" disabled />
+                <a-form-item :label="$t('dev.texts.database')" data-field="dbName">
+                  <a-input :value="formData.dbName" disabled />
                 </a-form-item>
                 <a-form-item :label="$t('dev.texts.databaseTable2')" data-field="tableName">
                   <a-input v-model:value="formData.tableName" disabled />
@@ -696,60 +730,85 @@ useFieldAccess('dev:gen');
             :selects="selects"
             :table-name="formData.tableName"
             :schema-fields="schemaFields"
-            :syncing="syncing"
             :gen-type="formData.genType"
             :grid-cols="options.presetStep.formGridCols"
-            @sync="syncColumns"
-          />
+          >
+            <template #actions>
+              <a-button
+                v-if="formData.id && canSync"
+                size="small"
+                danger
+                :loading="action === 'reset'"
+                :disabled="working"
+                @click="confirmReset"
+              >
+                {{ $t('dev.texts.resetFields') }}
+              </a-button>
+              <a-button
+                v-if="!formData.id || canSync"
+                size="small"
+                :loading="action === 'sync'"
+                :disabled="working"
+                @click="syncColumns(false)"
+              >
+                {{ $t('dev.texts.synchronizeDatabaseFields') }}
+              </a-button>
+            </template>
+          </FieldConfigTable>
         </section>
 
         <section v-show="currentStep === 3" class="visual-step-content">
-          <PreviewPanel
-            :execute-loading="executeLoading"
-            :files="previewFiles"
-            :preview-loading="previewLoading"
-            @execute="handleExecute"
-            @preview="handlePreview"
-          />
+          <PreviewPanel :files="previewFiles" />
         </section>
       </div>
 
       <div class="visual-footer">
-        <a-space>
-          <a-button :disabled="working || creatingTable" @click="router.push('/dev/gen')">{{
-            $t('dev.texts.backToList')
-          }}</a-button>
-          <a-button :disabled="currentStep === 0 || working" @click="currentStep -= 1">
+        <a-space wrap>
+          <a-button :disabled="working || creatingTable" @click="router.push('/dev/gen')">
+            {{ $t('dev.texts.backToList') }}
+          </a-button>
+          <a-button
+            :disabled="currentStep <= (formData.id ? 1 : 0) || working"
+            @click="currentStep -= 1"
+          >
             {{ $t('dev.texts.previous') }}
           </a-button>
         </a-space>
-        <a-space>
+        <a-space wrap>
           <a-button
-            v-if="currentStep < 2"
-            :disabled="creatingTable"
+            v-if="currentStep > 0 && currentStep < 3 && canEdit"
+            :disabled="working"
+            :loading="action === 'save'"
+            @click="submit('save')"
+          >
+            {{ $t('dev.texts.saveConfigurationOnly') }}
+          </a-button>
+          <a-button
+            v-if="currentStep >= 2 && canEdit && hasAccessByCodes(['dev:gen:preview'])"
+            :disabled="working"
+            :loading="action === 'preview'"
+            :type="currentStep === 2 ? 'primary' : 'default'"
+            @click="submit('preview')"
+          >
+            {{ $t('dev.texts.previewCode') }}
+          </a-button>
+          <a-button
+            v-if="currentStep >= 2 && canEdit && hasAccessByCodes(['dev:gen:execute'])"
+            :disabled="working"
+            :loading="action === 'execute'"
+            :type="currentStep === 3 ? 'primary' : 'default'"
+            @click="confirmExecute"
+          >
+            {{ $t('dev.texts.generateCode') }}
+          </a-button>
+          <a-button
+            v-if="currentStep < 2 && (currentStep !== 0 || sourceMode === 'existing')"
+            :disabled="working || creatingTable"
             :loading="sourceLoading"
             type="primary"
             @click="handleNext"
           >
             {{ $t('dev.texts.next') }}
-          </a-button>
-          <a-button
-            v-if="currentStep === 2"
-            :disabled="syncing"
-            :loading="previewLoading"
-            type="primary"
-            @click="handlePreview"
-          >
-            {{ $t('dev.texts.previewCode') }}
-          </a-button>
-          <a-button
-            v-if="currentStep === 3"
-            :disabled="previewLoading"
-            :loading="executeLoading"
-            type="primary"
-            @click="handleExecute"
-          >
-            {{ $t('dev.texts.generateCode') }}
           </a-button>
         </a-space>
       </div>
@@ -785,7 +844,6 @@ useFieldAccess('dev:gen');
 
 .visual-step-content {
   max-width: 1280px;
-  min-height: 520px;
   margin: 0 auto;
 }
 
@@ -796,12 +854,6 @@ useFieldAccess('dev:gen');
 
 .visual-step-content--wide {
   max-width: 1680px;
-}
-
-.visual-warning {
-  max-width: 1120px;
-  margin: 0 auto 18px;
-  text-align: start;
 }
 
 .visual-step-panel {
@@ -817,20 +869,26 @@ useFieldAccess('dev:gen');
 }
 
 .visual-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   align-items: center;
   justify-content: space-between;
-  padding-top: 16px;
+  padding: 12px 0;
   margin-top: 24px;
+  background: hsl(var(--card));
   border-top: 1px solid hsl(var(--border));
 }
 
 .source-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   width: 100%;
-  max-width: 1120px;
+  max-width: 760px;
   margin: 0 auto;
 }
 
@@ -879,10 +937,6 @@ useFieldAccess('dev:gen');
 
 .source-card__icon[data-color='success'] {
   background: #52c41a;
-}
-
-.source-card__icon[data-color='warning'] {
-  background: #faad14;
 }
 
 .source-card__body {

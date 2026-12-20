@@ -65,7 +65,7 @@ export namespace GenApi {
     autoOps: string[];
     menu: { icon: string; name: string; pid: string };
     presetStep: { formGridCols: number };
-    // 设计区只保存列顺序，控件设置与普通配置页共用 masterColumns。
+    // 设计区只保存列顺序，控件设置写入 masterColumns。
     visualFields?: string[];
   }
 

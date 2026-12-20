@@ -16,7 +16,6 @@ vi.mock('#/views/_core/profile/index.vue', () => ({ default: { name: 'ProfilePag
 vi.mock('#/views/_core/inbox/index.vue', () => ({ default: { name: 'InboxPage' } }));
 vi.mock('#/views/dev/gen/index.vue', () => ({ default: { name: 'GenListPage' } }));
 vi.mock('#/views/dev/gen/visual.vue', () => ({ default: { name: 'GenVisualPage' } }));
-vi.mock('#/views/dev/gen/config.vue', () => ({ default: { name: 'GenConfigPage' } }));
 
 type PageLoader = () => Promise<{ default: { name: string } }>;
 
@@ -68,18 +67,23 @@ describe('route table', () => {
     expect(routeNames(accessRoutes)).not.toContain('Inbox');
   });
 
-  it('opens the code generator list, visual generator and saved configuration pages', async () => {
+  it('offers one generator menu and opens the same visual editor for new and saved configurations', async () => {
     await expect(open(accessRoutes, '/dev/gen')).resolves.toMatchObject({
       name: 'CodeGenerator',
       page: 'GenListPage',
     });
-    await expect(open(accessRoutes, '/dev/gen/visual')).resolves.toMatchObject({
-      name: 'VisualCodeGenerator',
+    const routes = accessRoutes.find(({ name }) => name === 'DevTools')!.children!;
+    expect(routes.filter(({ meta }) => !meta?.hideInMenu).map(({ name }) => name)).toEqual([
+      'CodeGenerator',
+    ]);
+    await expect(open(accessRoutes, '/dev/gen/config/new')).resolves.toMatchObject({
+      name: 'GenConfig',
+      params: { id: 'new' },
       page: 'GenVisualPage',
     });
     await expect(open(accessRoutes, '/dev/gen/config/42')).resolves.toMatchObject({
       name: 'GenConfig',
-      page: 'GenConfigPage',
+      page: 'GenVisualPage',
       params: { id: '42' },
     });
   });

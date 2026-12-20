@@ -3,17 +3,14 @@ import type { TablePaginationConfig } from 'ant-design-vue';
 
 import type { GenApi } from '#/api/dev/gen';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
+
+import { useTabbarStore } from '@vben/stores';
 
 import { message, Modal } from 'ant-design-vue';
 
-import {
-  deleteGenCodesApi,
-  getGenCodesListApi,
-  getGenSelectsApi,
-  getGenTableListApi,
-} from '#/api/dev/gen';
+import { deleteGenCodesApi, getGenCodesListApi, getGenSelectsApi } from '#/api/dev/gen';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
@@ -27,12 +24,21 @@ import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
-import { validModuleName } from './modules/column-rules';
-import { snakeToPascal } from './modules/field-library';
-
 defineOptions({ name: 'CodeGenerator' });
 
 const router = useRouter();
+const tabbar = useTabbarStore();
+
+function configurationPath(id: string) {
+  return `/dev/gen/config/${id}`;
+}
+
+function editConfiguration(id: string) {
+  const path = configurationPath(id);
+  // 首次保存会保留新增页的标签键，再次打开这条配置时复用该标签。
+  const open = tabbar.getTabs.find((tab) => tab.path === path);
+  return router.push(open?.fullPath || path);
+}
 
 // Select options
 const selects = ref<GenApi.SelectsData>({
@@ -63,6 +69,12 @@ const columns = computed(() => [
   { fixed: 'left' as const, dataIndex: 'id', title: 'ID', width: LIST_WIDTH.id },
   { dataIndex: 'genType', title: $t('dev.texts.generationType'), width: 130 },
   { dataIndex: 'tableName', ellipsis: true, title: $t('dev.texts.databaseTable2'), width: 220 },
+  {
+    dataIndex: 'tableComment',
+    ellipsis: true,
+    title: $t('dev.texts.tableDescription'),
+    width: 180,
+  },
   { dataIndex: 'varName', ellipsis: true, title: $t('dev.texts.entityName'), width: 180 },
   { dataIndex: 'businessName', ellipsis: true, title: $t('dev.texts.generationName'), width: 180 },
   { dataIndex: 'genStatus', title: $t('dev.texts.generationStatus'), width: 140 },
@@ -76,7 +88,7 @@ const columns = computed(() => [
 ]);
 
 /** Load generator records. */
-async function loadData() {
+async function loadData(): Promise<void> {
   loading.value = true;
   const sortRequest = sorting.start();
   try {
@@ -85,12 +97,21 @@ async function loadData() {
       page: pagination.current,
       pageSize: pagination.pageSize,
       genType: applied.value.genType,
-      varName: applied.value.varName || undefined,
+      varName: applied.value.varName?.trim() || undefined,
       genStatus: applied.value.genStatus,
     });
+    if (!sortRequest.current()) return;
+    // 删空当前页时，回到剩余记录的最后一页。
+    const lastPage = Math.max(1, Math.ceil(data.total / pagination.pageSize));
+    if (pagination.current > lastPage) {
+      pagination.current = lastPage;
+      return loadData();
+    }
     if (!sortRequest.accept()) return;
     dataSource.value = data.items;
     pagination.total = data.total;
+  } catch {
+    // 请求层已提示，刷新失败时不撤销已经完成的删除。
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }
@@ -103,7 +124,7 @@ const {
   rowSelection: batchRowSelection,
   selectedRowKeys: batchSelectedRowKeys,
 } = useTableBatchSelection<GenApi.CodesItem>({
-  deleteRequest: deleteGenCodesApi,
+  deleteRequest: deleteRecords,
   onSuccess: loadData,
 });
 
@@ -139,13 +160,24 @@ function getGenTypeLabel(value: number): string {
   return item?.label || String(value);
 }
 
-/** Delete one generator record. */
+async function deleteRecords(ids: string[]) {
+  await deleteGenCodesApi(ids);
+  dataSource.value = dataSource.value.filter((record) => !ids.includes(record.id));
+  // 删除后不能从已打开的标签回到失效的配置，新增草稿和其他配置不受影响。
+  const deletedPaths = new Set(ids.map((id) => configurationPath(id)));
+  const tabs = tabbar.getTabs.filter((tab) => deletedPaths.has(tab.path));
+  for (const tab of tabs) await tabbar.closeTab(tab, router);
+}
+
 function handleDelete(record: GenApi.CodesItem) {
   Modal.confirm({
-    content: $t('dev.texts.deleteTheGenerationConfigurationForArg0', { arg0: record.varName }),
+    content: $t(
+      'dev.texts.deleteTheGenerationConfigurationForArg0ThisOnlyDeletesTheConfigurationRe',
+      { arg0: record.tableName },
+    ),
     title: $t('dev.texts.confirmDeletion'),
     async onOk() {
-      await deleteGenCodesApi([record.id]);
+      await deleteRecords([record.id]);
       // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
       clearBatchSelection();
       message.success($t('dev.texts.deletedSuccessfully'));
@@ -154,90 +186,17 @@ function handleDelete(record: GenApi.CodesItem) {
   });
 }
 
-// Generate-now modal
-const createOpen = ref(false);
-const createLoading = ref(false);
-const dbTables = ref<GenApi.TableItem[]>([]);
-const createForm = reactive({
-  genType: undefined as number | undefined,
-  tableName: '',
-  moduleName: '',
-  businessName: '',
-  varName: '',
+// 列表开启标签页缓存时，返回后也要显示新保存的配置和最新生成状态。
+let wasInactive = false;
+onDeactivated(() => {
+  wasInactive = true;
 });
-
-/** Infer the module name from the table-name prefix. */
-function inferModuleName(tableName: string): string {
-  const prefixMap: Record<string, string> = {
-    sys: 'system',
-    gen: 'dev',
-  };
-  const parts = tableName.split('_');
-  const prefix = parts[0];
-  if (parts.length > 1 && prefix !== undefined) {
-    return prefixMap[prefix] || prefix;
+onActivated(() => {
+  if (wasInactive) {
+    wasInactive = false;
+    void refresh();
   }
-  return '';
-}
-
-/** Open the generate-now modal. */
-async function openCreateModal() {
-  createForm.genType = undefined;
-  createForm.tableName = '';
-  createForm.moduleName = '';
-  createForm.businessName = '';
-  createForm.varName = '';
-  createOpen.value = true;
-  try {
-    dbTables.value = await getGenTableListApi();
-  } catch {
-    // A failed table lookup must not prevent the modal from opening.
-  }
-}
-
-/** Populate defaults after a database table is selected. */
-function handleTableSelect(tableName: string) {
-  const table = dbTables.value.find((t) => t.tableName === tableName);
-  if (table) {
-    createForm.moduleName = inferModuleName(tableName);
-    createForm.businessName = table.tableComment;
-    createForm.varName = snakeToPascal(tableName);
-  }
-}
-
-/** Submit the generate-now form. */
-async function handleCreateSubmit() {
-  if (!createForm.genType) {
-    message.warning($t('dev.texts.selectAGenerationType'));
-    return;
-  }
-  if (!createForm.tableName) {
-    message.warning($t('dev.texts.selectADatabaseTable'));
-    return;
-  }
-  if (!validModuleName(createForm.moduleName)) {
-    message.warning($t('dev.texts.enterAModuleNameSuchAsSystem'));
-    return;
-  }
-  createLoading.value = true;
-  try {
-    // 先进入未保存的字段配置，引用、索引和控件都确认后再创建配置。
-    await router.push({
-      path: '/dev/gen/config/new',
-      query: {
-        tableName: createForm.tableName,
-        moduleName: createForm.moduleName,
-        businessName: createForm.businessName,
-        tableComment: dbTables.value.find((t) => t.tableName === createForm.tableName)
-          ?.tableComment,
-        genType: createForm.genType,
-      },
-    });
-    createOpen.value = false;
-  } finally {
-    createLoading.value = false;
-  }
-}
+});
 
 onMounted(async () => {
   try {
@@ -298,11 +257,8 @@ useFieldAccess('dev:gen');
       </a-form>
     </template>
     <template #extra>
-      <a-button @click="router.push('/dev/gen/visual')">
-        {{ $t('dev.texts.visualGenerator') }}
-      </a-button>
-      <ListCreateButton @click="openCreateModal">
-        {{ $t('dev.texts.generateNow') }}
+      <ListCreateButton v-access:code="'dev:gen:edit'" @click="router.push('/dev/gen/config/new')">
+        {{ $t('common.create') }}
       </ListCreateButton>
     </template>
     <template #batch>
@@ -315,10 +271,6 @@ useFieldAccess('dev:gen');
         @delete="handleBatchDelete"
       />
     </template>
-    <!-- Search filters -->
-
-    <!-- Actions and generator records -->
-
     <a-table
       :sorting="sorting"
       sort-resource="gen"
@@ -353,12 +305,14 @@ useFieldAccess('dev:gen');
           v-else-if="column.key === 'action'"
           :items="[
             {
-              key: 'router.push',
+              key: 'configure',
+              access: 'dev:gen:detail',
               label: $t('dev.texts.generationConfiguration'),
-              run: () => router.push(`/dev/gen/config/${record.id}`),
+              run: () => editConfiguration(record.id),
             },
             {
               key: 'handleDelete',
+              access: 'dev:gen:delete',
               label: $t('dev.texts.delete'),
               danger: true,
               run: () => handleDelete(record),
@@ -367,51 +321,5 @@ useFieldAccess('dev:gen');
         />
       </template>
     </a-table>
-
-    <!-- Generate-now modal -->
-    <a-modal
-      centered
-      v-model:open="createOpen"
-      :confirm-loading="createLoading"
-      :title="$t('dev.texts.generateNow')"
-      @ok="handleCreateSubmit"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('dev.texts.generationType')" required>
-          <a-select
-            v-model:value="createForm.genType"
-            :options="selects.genTypes"
-            :placeholder="$t('dev.texts.selectAGenerationType')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('dev.texts.databaseTable2')" required>
-          <a-select
-            v-model:value="createForm.tableName"
-            :placeholder="$t('dev.texts.selectADatabaseTable')"
-            show-search
-            @change="handleTableSelect"
-          >
-            <a-select-option v-for="t in dbTables" :key="t.tableName" :value="t.tableName">
-              {{ t.tableName }} ({{ t.tableComment }})
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('dev.texts.moduleName')" required>
-          <a-input
-            v-model:value="createForm.moduleName"
-            :placeholder="$t('dev.texts.enterAModuleNameSuchAsSystem')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('dev.texts.businessName')">
-          <a-input
-            v-model:value="createForm.businessName"
-            :placeholder="$t('dev.texts.enterABusinessName')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('dev.texts.entityName')" required>
-          <a-input :value="createForm.varName" readonly />
-        </a-form-item>
-      </a-form>
-    </a-modal>
   </BusinessDataView>
 </template>

@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "Zwei-Faktor-Authentifizierung zurücksetzen",
   "menu.seed.UserResetPwd": "Passwort zurücksetzen",
   "menu.seed.UserUnlock": "Kontosperre aufheben",
-  "menu.seed.VisualCodeGenerator": "Visueller Codegenerator",
   "menu.seed.agent-manager_ca_deleted_list": "Gelöschte Zertifizierungsstellen anzeigen",
   "menu.seed.agent-manager_ca_deleted_purge": "Zertifizierungsstellen endgültig löschen",
   "menu.seed.agent-manager_ca_deleted_restore": "Zertifizierungsstellen wiederherstellen",

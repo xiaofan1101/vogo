@@ -8,14 +8,9 @@
 
 ### 1.1 生成器是什么
 
-代码生成器在「开发工具 → 代码生成」，有两个配置入口：
+「开发工具 → 代码生成」打开[配置列表](../../../apps/web-antd-vogo/src/views/dev/gen/index.vue)，集中管理所有已保存的配置。新增时可选择已有表或从零建表，编辑已保存的配置时直接进入基础配置。两种操作均使用[可视化编辑器](../../../apps/web-antd-vogo/src/views/dev/gen/visual.vue)，支持拖拽排序、选择控件、设置查询方式、字典和引用表。
 
-| 入口 | 页面 | 做什么 |
-| --- | --- | --- |
-| 普通配置页 | [config.vue](../../../apps/web-antd-vogo/src/views/dev/gen/config.vue) | 逐列选表单类型（`formMode`）、查询方式、字典、引用表等 |
-| 可视化页 | [visual.vue](../../../apps/web-antd-vogo/src/views/dev/gen/visual.vue) | 拖字段、选控件（`formMode`）、配控件属性；也能先可视化建表 |
-
-两边保存的都是 `gen_codes` 的一条配置（`masterColumns` 加 `options`）。执行生成时，后端读真实表结构对齐配置（[`buildGenerationData`](../../../apps/server/internal/service/devtool/gen_generate.go)），用 7 个模板产出一个模块：
+每条配置存入 `gen_codes`（`masterColumns` 加 `options`）。执行生成时，后端读真实表结构对齐配置（[`buildGenerationData`](../../../apps/server/internal/service/devtool/gen_generate.go)），用 7 个模板产出一个模块：
 
 | 模板 | 产物 |
 | --- | --- |
@@ -53,8 +48,8 @@
 
 ## 2. 目标与完成标准
 
-1. 普通配置页和可视化页使用同一份控件目录（第 4 节），两边能选的控件、每个控件能用在哪些列类型上完全一致。
-2. 目录里每个控件都满足：两个配置页能选、能保存；生成的 Go 代码能编译；生成的前端代码通过类型检查；编辑页能回填详情、提交后数据和回填前一致；列表按约定显示；能查询的按查询方式工作。每一项都有自动化测试（第 9 节）。
+1. 导入已有表和从零建表使用同一份控件目录（第 4 节），按列类型过滤可用的控件。
+2. 目录里每个控件都满足：可视化编辑器中能选、能保存；生成的 Go 代码能编译；生成的前端代码通过类型检查；编辑页能回填详情、提交后数据和回填前一致；列表按约定显示；能查询的按查询方式工作。每一项都有自动化测试（第 9 节）。
 3. 配置里的每个选项和可视化属性，要么改变生成结果（有测试证明），要么删除。不保留只存不用的配置。
 4. 可视化建表和生成使用同一套列名、主键、类型规则，建得出来的表一定能生成。
 5. 生成代码里不会出现重名字段，不会因为列名编译失败。
@@ -76,7 +71,7 @@
 | D9 | `unique` | 生成前要求该列在真实表上有唯一索引（含 `tenant_id` 的部分唯一索引也算），没有就拒绝生成；保存时撞唯一约束返回带字段名的业务错误 | 只在保存前查重不建索引：并发下仍会重复 |
 | D10 | `isExport` | 接入已有的导出任务（[export_task.go](../../../apps/server/internal/service/system/exporttask/export_task.go) 一族）和列表页的导出范围组件（[table-export-scope.vue](../../../apps/web-antd-vogo/src/components/table-export-scope.vue)），导出列就是勾选了 `isExport` 的列 | 删除 `isExport`：生成的列表没有导出 |
 | D11 | 树形表的两种样式（`options.tree.styleType`） | 只实现 1「标准树表格」：按父级逐层懒加载。删除 2「选项式树表」（现在没有任何定义） | 两种都做：要先定义 2 是什么样 |
-| D12 | `headOps`、`columnOps` | 删除。两个页面都没有编辑入口，模板也不读 | — |
+| D12 | `headOps`、`columnOps` | 删除。当时的两个页面都没有编辑入口，模板也不读 | — |
 | D13 | `presetStep.formGridCols` | 实现：编辑表单按 1–4 列栅格排，字段的 `formGridSpan` 占几格 | 删除 |
 
 数字（我拟的，用户没有单独表态；codex 按下表取值，用户改了以用户为准）：
@@ -94,7 +89,7 @@
 
 ## 4. 控件目录
 
-[后端控件目录](../../../apps/server/internal/service/devtool/generator/controls.go) 与[前端控件目录](../../../apps/web-antd-vogo/src/views/dev/gen/modules/controls.ts) 由同一组样本比对（第 9 节）。普通配置页的「表单类型」和可视化页的「设计类型」共用 `formMode`。[field-mapping.ts](../../../apps/web-antd-vogo/src/views/dev/gen/modules/field-mapping.ts) 按列名合并配置。
+[后端控件目录](../../../apps/server/internal/service/devtool/generator/controls.go) 与[前端控件目录](../../../apps/web-antd-vogo/src/views/dev/gen/modules/controls.ts) 由同一组样本比对（第 9 节）。可视化页的「设计类型」写入 `formMode`。[field-mapping.ts](../../../apps/web-antd-vogo/src/views/dev/gen/modules/field-mapping.ts) 按列名合并配置。
 
 | 控件 | 适用列（PostgreSQL） | Go / TS | 编辑控件 | 列表显示 | 搜索 |
 | --- | --- | --- | --- | --- | --- |
@@ -139,7 +134,7 @@
 | render | 删除。列表显示由控件决定（上表「列表显示」一列） | — |
 | min、max、precision、rows、count、accept、limit、checked-value、unchecked-value | 见上表各控件 | — |
 
-`visualFields` 只保留可视化页自己的排版信息（设计区顺序）；所有影响生成的属性都存进 `masterColumns` 的列配置（新增 `props` 对象），两个配置页读写同一处，生成器只读 `masterColumns`。
+`visualFields` 只保留可视化页自己的排版信息（设计区顺序）；所有影响生成的属性都存进 `masterColumns` 的列配置（新增 `props` 对象），生成器只读 `masterColumns`。
 
 ## 5. 生成选项逐项处理
 
@@ -178,7 +173,7 @@
 
 ### 6.3 编辑字段
 
-主键、租户、审计、软删除列由 `generator.IsManagedColumn` 排除，已实现，保留；这些列在两个配置页上不显示「可编辑」开关。
+主键、租户、审计、软删除列由 `generator.IsManagedColumn` 排除，已实现，保留；这些列在可视化编辑器中不显示「可编辑」开关。
 
 ### 6.4 树形表（D11）
 
@@ -236,7 +231,7 @@
 
 ### 7.2 生成器页面
 
-- 普通配置页、可视化页的控件选择、属性面板都从 `controls.ts` 取；按列类型过滤可选控件；整数开关、字典、引用等必填属性在面板上标为必填，保存前提示。
+- 可视化页的控件选择、属性面板都从 `controls.ts` 取；按列类型过滤可选控件；整数开关、字典、引用等必填属性在面板上标为必填，保存前提示。
 - 可视化页删除不生效的属性（`render`、`dict-options`），其余属性写进列配置的 `props`（第 4 节末尾）。
 - `field-mapping.ts` 删除两套类型互转，`syncTableFields` 按新结构合并。
 - 树形表配置：`pidColumn`、`titleColumn` 只能选本表里符合条件的列。
@@ -249,8 +244,8 @@
 | --- | --- | --- |
 | 退款请求失败后关掉重开会换新请求号，若上次其实已受理，可能重复退一笔 | [refund-dialog.vue](../../../apps/web-antd-vogo/src/views/tenant/commerce/components/refund-dialog.vue) | 请求号跟着「这一笔退款」走，不跟着弹窗：提交失败（包括超时、网络错误）后保留请求号、金额和原因，直到收到明确结果或用户主动放弃；在同一标签页内按操作人、租户和订单隔离，页面重新挂载时恢复，并提示「上次提交结果未知，将按原请求重试」 |
 | 身份源同步记录翻页时两个请求一起失败，页码和表格不一致 | [identity-source/index.vue](../../../apps/web-antd-vogo/src/views/system/identity-source/index.vue) 的 `readSub` | 两个请求分开处理：页数据失败时恢复原页码；「最新任务」查询失败只保留已知的进行中状态，不影响表格 |
-| 可视化页历史记录只取前 100 条 | [history-list.vue](../../../apps/web-antd-vogo/src/views/dev/gen/modules/history-list.vue) | 改成分页列表，带关键字搜索 |
-| 生成后历史状态不刷新 | `visual.vue` | 保存、生成成功后通知历史列表重新加载 |
+| 可视化页历史记录只取前 100 条 | [配置列表](../../../apps/web-antd-vogo/src/views/dev/gen/index.vue) | 历史记录并入列表，支持分页和搜索 |
+| 生成后历史状态不刷新 | `visual.vue` | 保存、生成后返回配置列表时刷新记录 |
 | 建表期间切换来源，候选表列表不刷新 | `visual.vue`、`create-table-designer.vue` | 建表进行中禁止切换来源；建表成功后由页面统一刷新候选表 |
 
 ## 9. 测试
@@ -270,7 +265,7 @@
   - 挂载测试：用详情数据打开 `edit.vue`，每个控件都回填正确、能操作，提交的请求体与详情一致（bigint、日期、多值、附件 id 不变形）；列表页每个控件按约定显示；
   - `vue-tsc` 覆盖 golden 文件；
   - `controls.ts` 与 `controls.go` 比对的测试（后端导出一份 JSON 给前端测试读，或前端测试解析 Go 源码中的表，二选一）。
-- **配置页**：每个控件、每个属性在普通配置页和可视化页都能选、能保存，且改动反映到生成结果（属性改了，golden 对应位置跟着变）。
+- **配置页**：每个控件、每个属性在可视化编辑器中都能选、能保存，且改动反映到生成结果（属性改了，golden 对应位置跟着变）。
 
 ### 9.2 回归
 
@@ -319,7 +314,7 @@
 
 | 阶段 | 内容 | 完成标准 |
 | --- | --- | --- |
-| 1 | 控件目录（前后端两份）、推断统一、配置校验；删除第 3、5 节定为删除的选项和控件 | 两个配置页只能选目录里的控件；目录比对测试通过 |
+| 1 | 控件目录（前后端两份）、推断统一、配置校验；删除第 3、5 节定为删除的选项和控件 | 当时的两个配置页只能选目录里的控件；目录比对测试通过 |
 | 2 | 建表与生成统一（6.8）、命名冲突检查（6.7） | 9.1 对应测试通过 |
 | 3 | 公共组件（7.1）和引用选项接口（6.5） | 组件挂载测试、接口权限测试通过 |
 | 4 | 数组引用（6.6）和附件字段 | 删除阻止、恢复检查、性能库计划通过 |
@@ -334,7 +329,7 @@
 - **引用选项接口是通用数据出口**：范围、权限、数据范围三道检查缺一道就会越权，按[跨模块安全边界](../../../AGENTS.md)要有测试。
 - **数组引用影响全局**：附件引用、回收站恢复、删除阻止都会多走一类检查，大表上必须走 GIN 索引，要在性能库上看计划。
 - **目录要两份**：前后端各一份，靠测试保持一致；只改一边测试会失败。
-- **工作量**：涉及后端生成器、关系登记、附件、权限登记，前端 6 个新组件和两个配置页，估计改动上百个文件，按第 10 节分 8 次提交。
+- **工作量**：涉及后端生成器、关系登记、附件、权限登记，前端 6 个新组件和当时的两个配置页，估计改动上百个文件，按第 10 节分 8 次提交。
 - **依赖未定的事**：D1–D13 已确认；第 3 节的数字用户没有单独表态，改了其中任何一个，相关阶段的测试取值跟着变。
 
 ## 12. 检查怎么收口

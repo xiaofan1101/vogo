@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "重置二次验证",
   "menu.seed.UserResetPwd": "重置密码",
   "menu.seed.UserUnlock": "解除账号锁定",
-  "menu.seed.VisualCodeGenerator": "可视化代码生成",
   "menu.seed.agent-manager_ca_deleted_list": "查询已删除证书颁发机构",
   "menu.seed.agent-manager_ca_deleted_purge": "永久删除证书颁发机构",
   "menu.seed.agent-manager_ca_deleted_restore": "恢复证书颁发机构",

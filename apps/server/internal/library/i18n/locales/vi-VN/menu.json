@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "Đặt lại xác thực hai yếu tố",
   "menu.seed.UserResetPwd": "Đặt lại mật khẩu",
   "menu.seed.UserUnlock": "Mở khóa tài khoản",
-  "menu.seed.VisualCodeGenerator": "Trình tạo mã trực quan",
   "menu.seed.agent-manager_ca_deleted_list": "Xem tổ chức cấp chứng chỉ đã xóa",
   "menu.seed.agent-manager_ca_deleted_purge": "Xóa vĩnh viễn tổ chức cấp chứng chỉ",
   "menu.seed.agent-manager_ca_deleted_restore": "Khôi phục tổ chức cấp chứng chỉ",

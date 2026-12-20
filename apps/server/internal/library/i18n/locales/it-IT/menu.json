@@ -383,7 +383,6 @@
   "menu.seed.UserResetMfa": "Reimposta autenticazione a due fattori",
   "menu.seed.UserResetPwd": "Reimposta password",
   "menu.seed.UserUnlock": "Sblocca account",
-  "menu.seed.VisualCodeGenerator": "Generatore di codice visuale",
   "menu.seed.agent-manager_ca_deleted_list": "Visualizza autorità di certificazione eliminate",
   "menu.seed.agent-manager_ca_deleted_purge": "Elimina definitivamente autorità di certificazione",
   "menu.seed.agent-manager_ca_deleted_restore": "Ripristina autorità di certificazione",

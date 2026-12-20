@@ -419,6 +419,7 @@ return err
 | `Wrap(err, key)`                      | 同 `Internal`，保留底层错误，`errors.Is/As` 仍可用     |
 
 - 文案登记在 `internal/library/i18n/locales/<语言>/<领域>.json`，每种语言都写；编码形如 `<领域>.<名称>`。不要建 `manifest/i18n`、`manifest/config/i18n` 或 `i18n` 目录：GoFrame 自带的 i18n 会自动加载它们，参数校验器会把报错编码换成固定语言的文字（`internal/test/repocheck` 有测试检查）。
+- 不用 GoFrame 自带的 `gi18n`（2026-12-20 评估）：它只按当前语言查一个字符串，参数用 `fmt.Sprintf` 按位置代入，不支持具名参数、参数里嵌套文案或一组文字；只认上下文里一字不差的语言名，没有 `Accept-Language` 判定和缺语言时的回退；翻译表是私有的，列不出全部编码，做不了按译文搜索；接上参数校验后会在校验时就把编码换成文字，接口拿不到 `reason`。存编码的列按查看人语言显示、内置数据编码和一致性测试也都要自己写。能替代的只有加载翻译表这一小块，换了不省代码，理由详见[后端文字按编码翻译](../design/2026-12-05-server-text-i18n.md#补记为什么不用-goframe-的-gi18n)。
 - 校验标签每条规则都写编码：`v:"required|max-length:64#post.code_required|post.code_too_long"`。
 - 给调用方看的报错用 `inputerror.Invalid/New`，不用 `gerror.New("中文")`、`fmt.Errorf`、`errors.New`：后者没有编码，接口只会返回通用的「系统内部错误」。参数校验不通过直接用 `Invalid`，不写成 `New(consts.CodeParamInvalid, ...)`，也不在模块里另起别名函数。
 - 不要把 `err.Error()` 当编码；底层包直接返回按编码创建的报错。

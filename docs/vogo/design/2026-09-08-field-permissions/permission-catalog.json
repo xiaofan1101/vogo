@@ -1992,6 +1992,39 @@
       "platformOnly": true
     },
     {
+      "id": "2301",
+      "name": "登录应用",
+      "module": "租户管理",
+      "path": "/tenant/login-apps",
+      "actions": [
+        {
+          "code": "platform:member-oauth-app:list",
+          "name": "查看公共登录应用",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "platform:member-oauth-app:manage",
+          "name": "管理公共登录应用",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "platform:member-oauth-app:disable",
+          "name": "启停公共登录应用",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "platform:member-oauth-app:grant",
+          "name": "授权租户使用公共应用",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": true
+    },
+    {
       "id": "501",
       "name": "代码生成",
       "module": "开发工具",
@@ -2209,36 +2242,6 @@
       "platformOnly": false
     },
     {
-      "id": "603",
-      "name": "积分流水",
-      "module": "会员管理",
-      "path": "/member/points-log",
-      "actions": [
-        {
-          "code": "member:points-log:list",
-          "name": "查看积分流水",
-          "read": true,
-          "sensitive": false
-        }
-      ],
-      "platformOnly": false
-    },
-    {
-      "id": "604",
-      "name": "登录日志",
-      "module": "会员管理",
-      "path": "/member/login-log",
-      "actions": [
-        {
-          "code": "member:login-log:list",
-          "name": "查看会员登录日志",
-          "read": true,
-          "sensitive": false
-        }
-      ],
-      "platformOnly": false
-    },
-    {
       "id": "605",
       "name": "会员分组",
       "module": "会员管理",
@@ -2285,6 +2288,21 @@
           "name": "永久删除会员分组",
           "read": false,
           "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "603",
+      "name": "积分流水",
+      "module": "会员管理",
+      "path": "/member/points-log",
+      "actions": [
+        {
+          "code": "member:points-log:list",
+          "name": "查看积分流水",
+          "read": true,
+          "sensitive": false
         }
       ],
       "platformOnly": false
@@ -2417,6 +2435,66 @@
           "name": "永久删除会员菜单",
           "read": false,
           "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "2300",
+      "name": "登录配置",
+      "module": "会员管理",
+      "path": "/member/auth",
+      "actions": [
+        {
+          "code": "member:oauth-provider:list",
+          "name": "查看会员登录配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:oauth-provider:manage",
+          "name": "管理会员登录配置",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:oauth-provider:switch",
+          "name": "切换会员登录应用",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:sms-login:view",
+          "name": "查看短信登录配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:sms-login:manage",
+          "name": "管理短信登录配置",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:sms-login:status",
+          "name": "启停短信登录",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "604",
+      "name": "会员日志",
+      "module": "会员管理",
+      "path": "/member/login-log",
+      "actions": [
+        {
+          "code": "member:login-log:list",
+          "name": "查看会员日志",
+          "read": true,
+          "sensitive": false
         }
       ],
       "platformOnly": false

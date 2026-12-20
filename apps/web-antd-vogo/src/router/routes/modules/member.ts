@@ -11,18 +11,6 @@ const routes: RouteRecordRaw[] = [
     path: '/member',
     children: [
       {
-        name: 'MemberAuth',
-        path: '/member/auth',
-        component: () => import('#/views/member/auth/index.vue'),
-        meta: { icon: 'lucide:shield-check', title: 'navigation.MemberAuth' },
-      },
-      {
-        name: 'PlatformMemberOAuthApps',
-        path: '/member/platform-apps',
-        component: () => import('#/views/member/auth/index.vue'),
-        meta: { icon: 'lucide:key-round', title: 'navigation.PlatformMemberOAuthApps' },
-      },
-      {
         name: 'TenantMemberList',
         path: '/member/list',
         component: () => import('#/views/member/list/index.vue'),
@@ -35,22 +23,16 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: 'lucide:badge', title: 'navigation.TenantMemberLevel' },
       },
       {
-        name: 'TenantMemberPointsLog',
-        path: '/member/points-log',
-        component: () => import('#/views/member/points-log/index.vue'),
-        meta: { icon: 'lucide:coins', title: 'navigation.TenantMemberPointsLog' },
-      },
-      {
-        name: 'TenantMemberLoginLog',
-        path: '/member/login-log',
-        component: () => import('#/views/member/login-log/index.vue'),
-        meta: { icon: 'lucide:log-in', title: 'navigation.TenantMemberLoginLog' },
-      },
-      {
         name: 'TenantMemberGroup',
         path: '/member/group',
         component: () => import('#/views/member/group/index.vue'),
         meta: { icon: 'lucide:users-round', title: 'navigation.TenantMemberGroup' },
+      },
+      {
+        name: 'TenantMemberPointsLog',
+        path: '/member/points-log',
+        component: () => import('#/views/member/points-log/index.vue'),
+        meta: { icon: 'lucide:coins', title: 'navigation.TenantMemberPointsLog' },
       },
       {
         name: 'TenantMemberBalanceLog',
@@ -75,6 +57,18 @@ const routes: RouteRecordRaw[] = [
         path: '/member/menu',
         component: () => import('#/views/member/menu/index.vue'),
         meta: { icon: 'lucide:panel-top', title: 'navigation.TenantMemberMenu' },
+      },
+      {
+        name: 'MemberAuth',
+        path: '/member/auth',
+        component: () => import('#/views/member/auth/index.vue'),
+        meta: { icon: 'lucide:shield-check', title: 'navigation.MemberAuth' },
+      },
+      {
+        name: 'TenantMemberLoginLog',
+        path: '/member/login-log',
+        component: () => import('#/views/member/login-log/index.vue'),
+        meta: { icon: 'lucide:log-in', title: 'navigation.TenantMemberLoginLog' },
       },
     ],
   },

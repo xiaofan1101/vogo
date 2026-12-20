@@ -47,7 +47,7 @@
   "TenantMemberList": "รายชื่อสมาชิก",
   "TenantMemberLevel": "ระดับสมาชิก",
   "TenantMemberPointsLog": "ประวัติคะแนน",
-  "TenantMemberLoginLog": "บันทึกการเข้าสู่ระบบ",
+  "TenantMemberLoginLog": "บันทึกสมาชิก",
   "Content": "การจัดการเนื้อหา",
   "CmsArticle": "การจัดการบทความ",
   "Profile": "โปรไฟล์",

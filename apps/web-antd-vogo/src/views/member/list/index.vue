@@ -297,7 +297,7 @@ function moreActions(record: MemberApi.MemberItem) {
     {
       key: 'log',
       access: 'member:login-log:list',
-      label: $t('system.texts.loginLogs'),
+      label: $t('member.loginLog.title'),
       run: () => router.push({ path: '/member/login-log', query: { account: record.username } }),
     },
     {

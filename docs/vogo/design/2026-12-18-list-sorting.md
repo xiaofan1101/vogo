@@ -277,7 +277,7 @@
 | 会员管理 → 会员等级 | `tenant_member_level` | `points_min ASC, id ASC` | 等级编码、积分门槛、折扣 | |
 | 会员管理 → 会员菜单 | `tenant_member_menu` | 不变 | 不开放 | 树形，用拖动 |
 | 会员管理 → 会员通知 | `tenant_member_notice`；接收人 `tenant_member_notice_recipient`★ | 通知 `n.id DESC`；接收人 `r.created_at DESC, r.id DESC` | 通知：发布时间；接收人：不开放 | 接收人列表没有覆盖它的时间索引 |
-| 会员管理 → 登录日志 | `tenant_member_login_log`★ | 不变 | 时间 | 走 `(tenant_id, created_at, id)` |
+| 会员管理 → 会员日志 | `tenant_member_login_log`★ | 不变 | 时间 | 走 `(tenant_id, created_at, id)` |
 | 会员管理 → 积分流水 | `tenant_member_points_log`★ | 不变 | 时间 | 积分变动值没有索引 |
 | 会员管理 → 资金流水 | `tenant_member_balance_log`★ | 不变 | 时间 | 金额没有索引 |
 | 会员管理 → 签到记录 | `tenant_member_checkin`★ | 不变 | 签到日期 | 走 `(tenant_id, checkin_date DESC, id DESC)` |
@@ -321,7 +321,7 @@
 | Server中心 → 节点管理 | `public.server_node` | 不开放 | 节点只有几个 |
 | 系统管理 → 存储配置（含迁移记录页） | `public.sys_storage_config`；迁移记录 `public.sys_storage_migration` | 不开放 | 只有几行 |
 | 系统监控 → 日志外发 | `log_forward_target` | 不开放 | 只有几个外发目标 |
-| 会员管理 → 登录配置、登录应用 | `tenant_member_oauth_provider`、`public.platform_member_oauth_app` | 不开放 | 只有几种登录方式；两个菜单共用一个页面 |
+| 会员管理 → 登录配置、租户管理 → 登录应用 | `tenant_member_oauth_provider`、`public.platform_member_oauth_app` | 不开放 | 只有几种登录方式，两个菜单共用一个页面组件 |
 | 任务中心 → 告警规则 | `job_alert_rule` | 不开放 | 规则少，用筛选 |
 | 租户管理 → 租户列表（建租户请求） | `public.tenant_provision` | 不开放 | 只显示进行中的请求 |
 | 租户管理 → 租户列表（已清除的租户） | `public.tenant` | 不开放 | 只有编号、名称、归档时间几列 |

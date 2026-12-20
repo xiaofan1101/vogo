@@ -40,6 +40,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('#/views/tenant/backup/index.vue'),
         meta: { icon: 'lucide:archive-restore', title: 'navigation.TenantBackup' },
       },
+      {
+        name: 'PlatformMemberOAuthApps',
+        path: '/tenant/login-apps',
+        component: () => import('#/views/member/auth/index.vue'),
+        meta: { icon: 'lucide:key-round', title: 'navigation.PlatformMemberOAuthApps' },
+      },
     ],
   },
 ];

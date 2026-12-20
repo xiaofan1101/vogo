@@ -2645,6 +2645,7 @@ VALUES
   (405, 'default', 400, 2, '0/400/', 'TenantCommerce', 'menu.seed.TenantCommerce', '/tenant/commerce', '#/views/tenant/commerce/index.vue', 'lucide:credit-card', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (407, 'default', 400, 2, '0/400/', 'TenantPaymentConfig', 'menu.seed.TenantPaymentConfig', '/tenant/payment-config', '#/views/tenant/payment-config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (406, 'default', 400, 2, '0/400/', 'TenantBackup', 'menu.seed.TenantBackup', '/tenant/backup', '#/views/tenant/backup/index.vue', 'lucide:archive-restore', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2301, 'default', 400, 2, '0/400/', 'PlatformMemberOAuthApps', 'menu.seed.PlatformMemberOAuthApps', '/tenant/login-apps', '#/views/member/auth/index.vue', 'lucide:key-round', 2, 'platform:member-oauth-app:list', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (500, 'default', 0, 1, '0/', 'DevTools', 'menu.seed.DevTools', '/dev', '', 'lucide:code', 1, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (501, 'default', 500, 2, '0/500/', 'CodeGenerator', 'menu.seed.CodeGenerator', '/dev/gen', '#/views/dev/gen/index.vue', 'lucide:file-code', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (502, 'default', 500, 2, '0/500/', 'GenConfig', 'menu.seed.GenConfig', '/dev/gen/config/:id', '#/views/dev/gen/config.vue', '', 2, '', '', TRUE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2652,13 +2653,14 @@ VALUES
   (600, 'default', 0, 1, '0/', 'Member', 'menu.seed.Member', '/member', '', 'lucide:users-round', 1, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (601, 'default', 600, 2, '0/600/', 'TenantMemberList', 'menu.seed.TenantMemberList', '/member/list', '#/views/member/list/index.vue', 'lucide:user-round', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (602, 'default', 600, 2, '0/600/', 'TenantMemberLevel', 'menu.seed.TenantMemberLevel', '/member/level', '#/views/member/level/index.vue', 'lucide:badge', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (603, 'default', 600, 2, '0/600/', 'TenantMemberPointsLog', 'menu.seed.TenantMemberPointsLog', '/member/points-log', '#/views/member/points-log/index.vue', 'lucide:coins', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (604, 'default', 600, 2, '0/600/', 'TenantMemberLoginLog', 'menu.seed.TenantMemberLoginLog', '/member/login-log', '#/views/member/login-log/index.vue', 'lucide:log-in', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (605, 'default', 600, 2, '0/600/', 'TenantMemberGroup', 'menu.seed.TenantMemberGroup', '/member/group', '#/views/member/group/index.vue', 'lucide:users-round', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (606, 'default', 600, 2, '0/600/', 'TenantMemberBalanceLog', 'menu.seed.TenantMemberBalanceLog', '/member/balance-log', '#/views/member/balance-log/index.vue', 'lucide:wallet-cards', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (607, 'default', 600, 2, '0/600/', 'TenantMemberCheckin', 'menu.seed.TenantMemberCheckin', '/member/checkin', '#/views/member/checkin/index.vue', 'lucide:calendar-check', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (608, 'default', 600, 2, '0/600/', 'TenantMemberNotice', 'menu.seed.TenantMemberNotice', '/member/notice', '#/views/member/notice/index.vue', 'lucide:mail', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (609, 'default', 600, 2, '0/600/', 'TenantMemberMenu', 'menu.seed.TenantMemberMenu', '/member/menu', '#/views/member/menu/index.vue', 'lucide:panel-top', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (605, 'default', 600, 2, '0/600/', 'TenantMemberGroup', 'menu.seed.TenantMemberGroup', '/member/group', '#/views/member/group/index.vue', 'lucide:users-round', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (603, 'default', 600, 2, '0/600/', 'TenantMemberPointsLog', 'menu.seed.TenantMemberPointsLog', '/member/points-log', '#/views/member/points-log/index.vue', 'lucide:coins', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (606, 'default', 600, 2, '0/600/', 'TenantMemberBalanceLog', 'menu.seed.TenantMemberBalanceLog', '/member/balance-log', '#/views/member/balance-log/index.vue', 'lucide:wallet-cards', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (607, 'default', 600, 2, '0/600/', 'TenantMemberCheckin', 'menu.seed.TenantMemberCheckin', '/member/checkin', '#/views/member/checkin/index.vue', 'lucide:calendar-check', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (608, 'default', 600, 2, '0/600/', 'TenantMemberNotice', 'menu.seed.TenantMemberNotice', '/member/notice', '#/views/member/notice/index.vue', 'lucide:mail', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (609, 'default', 600, 2, '0/600/', 'TenantMemberMenu', 'menu.seed.TenantMemberMenu', '/member/menu', '#/views/member/menu/index.vue', 'lucide:panel-top', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2300, 'default', 600, 2, '0/600/', 'MemberAuth', 'menu.seed.MemberAuth', '/member/auth', '#/views/member/auth/index.vue', 'lucide:shield-check', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (604, 'default', 600, 2, '0/600/', 'TenantMemberLoginLog', 'menu.seed.TenantMemberLoginLog', '/member/login-log', '#/views/member/login-log/index.vue', 'lucide:log-in', 2, '', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (700, 'default', 0, 1, '0/', 'Content', 'menu.seed.Content', '/cms', '', 'lucide:newspaper', 1, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (702, 'default', 700, 2, '0/700/', 'CmsArticle', 'menu.seed.CmsArticle', '/cms/article', '#/views/cms/article/index.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (704, 'default', 700, 2, '0/700/', 'CmsDocument', 'menu.seed.CmsDocument', '/cms/docs', '#/views/cms/docs/index.vue', 'lucide:notebook-text', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2885,6 +2887,16 @@ VALUES
   (6084, 'default', 608, 3, '0/600/608/', 'TenantMemberNoticePublish', 'menu.seed.TenantMemberNoticePublish', '', '', '', 3, 'member:notice:publish', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6090, 'default', 609, 3, '0/600/609/', 'TenantMemberMenuList', 'menu.seed.TenantMemberMenuList', '', '', '', 3, 'member:menu:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6091, 'default', 609, 3, '0/600/609/', 'TenantMemberMenuManage', 'menu.seed.TenantMemberMenuManage', '', '', '', 3, 'member:menu:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (23010, 'default', 2300, 3, '0/600/2300/', 'MemberAuthPermission0', 'menu.seed.MemberAuthPermission0', '', '', 'lucide:shield-check', 3, 'member:oauth-provider:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (23011, 'default', 2300, 3, '0/600/2300/', 'MemberAuthPermission1', 'menu.seed.MemberAuthPermission1', '', '', 'lucide:shield-check', 3, 'member:oauth-provider:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (23012, 'default', 2300, 3, '0/600/2300/', 'MemberAuthPermission2', 'menu.seed.MemberAuthPermission2', '', '', 'lucide:shield-check', 3, 'member:oauth-provider:switch', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (23013, 'default', 2300, 3, '0/600/2300/', 'MemberAuthPermission3', 'menu.seed.MemberAuthPermission3', '', '', 'lucide:shield-check', 3, 'member:sms-login:view', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (23014, 'default', 2300, 3, '0/600/2300/', 'MemberAuthPermission4', 'menu.seed.MemberAuthPermission4', '', '', 'lucide:shield-check', 3, 'member:sms-login:manage', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (23015, 'default', 2300, 3, '0/600/2300/', 'MemberAuthPermission5', 'menu.seed.MemberAuthPermission5', '', '', 'lucide:shield-check', 3, 'member:sms-login:status', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (23016, 'default', 2301, 3, '0/400/2301/', 'MemberAuthPermission6', 'menu.seed.MemberAuthPermission6', '', '', 'lucide:shield-check', 3, 'platform:member-oauth-app:list', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (23017, 'default', 2301, 3, '0/400/2301/', 'MemberAuthPermission7', 'menu.seed.MemberAuthPermission7', '', '', 'lucide:shield-check', 3, 'platform:member-oauth-app:manage', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (23018, 'default', 2301, 3, '0/400/2301/', 'MemberAuthPermission8', 'menu.seed.MemberAuthPermission8', '', '', 'lucide:shield-check', 3, 'platform:member-oauth-app:disable', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (23019, 'default', 2301, 3, '0/400/2301/', 'MemberAuthPermission9', 'menu.seed.MemberAuthPermission9', '', '', 'lucide:shield-check', 3, 'platform:member-oauth-app:grant', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7040, 'default', 704, 3, '0/700/704/', 'CmsDocumentList', 'menu.seed.CmsDocumentList', '', '', '', 3, 'cms:doc:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7041, 'default', 704, 3, '0/700/704/', 'CmsDocumentAdd', 'menu.seed.CmsDocumentAdd', '', '', '', 3, 'cms:doc:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7042, 'default', 704, 3, '0/700/704/', 'CmsDocumentEdit', 'menu.seed.CmsDocumentEdit', '', '', '', 3, 'cms:doc:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -3736,21 +3748,7 @@ CREATE INDEX IF NOT EXISTS idx_member_identity_provider ON shared.tenant_member_
 -- 门户「账号安全」列会员的登录方式；uk_member_identity_account 只收 active 的。
 CREATE INDEX idx_member_identity_member ON shared.tenant_member_identity USING btree (tenant_id, member_id);
 
--- Member authentication menus: only the default tenant template is granted here.
-INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort,created_at,updated_at) VALUES
-(2300,'default',600,2,'0/600/','MemberAuth','menu.seed.MemberAuth','/member/auth','#/views/member/auth/index.vue','lucide:shield-check',2,'',1,10,NOW(),NOW()),
-(2301,'default',600,2,'0/600/','PlatformMemberOAuthApps','menu.seed.PlatformMemberOAuthApps','/member/platform-apps','#/views/member/auth/index.vue','lucide:shield-check',2,'platform:member-oauth-app:list',1,11,NOW(),NOW()),
-(23010,'default',2300,3,'0/600/2300/','MemberAuthPermission0','menu.seed.MemberAuthPermission0','','','lucide:shield-check',3,'member:oauth-provider:list',1,0,NOW(),NOW()),
-(23011,'default',2300,3,'0/600/2300/','MemberAuthPermission1','menu.seed.MemberAuthPermission1','','','lucide:shield-check',3,'member:oauth-provider:manage',1,1,NOW(),NOW()),
-(23012,'default',2300,3,'0/600/2300/','MemberAuthPermission2','menu.seed.MemberAuthPermission2','','','lucide:shield-check',3,'member:oauth-provider:switch',1,2,NOW(),NOW()),
-(23013,'default',2300,3,'0/600/2300/','MemberAuthPermission3','menu.seed.MemberAuthPermission3','','','lucide:shield-check',3,'member:sms-login:view',1,3,NOW(),NOW()),
-(23014,'default',2300,3,'0/600/2300/','MemberAuthPermission4','menu.seed.MemberAuthPermission4','','','lucide:shield-check',3,'member:sms-login:manage',1,4,NOW(),NOW()),
-(23015,'default',2300,3,'0/600/2300/','MemberAuthPermission5','menu.seed.MemberAuthPermission5','','','lucide:shield-check',3,'member:sms-login:status',1,5,NOW(),NOW()),
-(23016,'default',2301,3,'0/600/2301/','MemberAuthPermission6','menu.seed.MemberAuthPermission6','','','lucide:shield-check',3,'platform:member-oauth-app:list',1,6,NOW(),NOW()),
-(23017,'default',2301,3,'0/600/2301/','MemberAuthPermission7','menu.seed.MemberAuthPermission7','','','lucide:shield-check',3,'platform:member-oauth-app:manage',1,7,NOW(),NOW()),
-(23018,'default',2301,3,'0/600/2301/','MemberAuthPermission8','menu.seed.MemberAuthPermission8','','','lucide:shield-check',3,'platform:member-oauth-app:disable',1,8,NOW(),NOW()),
-(23019,'default',2301,3,'0/600/2301/','MemberAuthPermission9','menu.seed.MemberAuthPermission9','','','lucide:shield-check',3,'platform:member-oauth-app:grant',1,9,NOW(),NOW())
-;
+-- 「登录配置」「登录应用」及其操作权限只预授平台超级管理员。
 INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at) SELECT 23000000+m.id,'default',r.id,m.id,NOW() FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2300,2301,23010,23011,23012,23013,23014,23015,23016,23017,23018,23019) AND NOT EXISTS(SELECT 1 FROM shared.admin_role_menu rm WHERE rm.tenant_id='default' AND rm.role_id=r.id AND rm.menu_id=m.id AND rm.deleted_at IS NULL) ;
 
 -- APIs remain closed until explicitly registered and enabled in the admin UI.

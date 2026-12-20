@@ -3,6 +3,7 @@ package menu
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -11,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
@@ -26,6 +28,49 @@ func findFrontendMenu(items []model.MenuItem, id int64) *model.MenuItem {
 		}
 	}
 	return nil
+}
+
+// 会员管理的二级页面都可纳入租户套餐。「租户管理」下的「登录应用」和授权按钮只能由平台使用。
+func TestMemberNavigationAndPackageScopePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		routes, err := New().GetAllMenus(ctx, f.Actor)
+		if err != nil {
+			return err
+		}
+		member, tenant := findFrontendMenu(routes, 600), findFrontendMenu(routes, 400)
+		if member == nil || tenant == nil {
+			return fmt.Errorf("missing member or tenant menu")
+		}
+		var paths []string
+		var ids []int64
+		for _, page := range member.Children {
+			paths = append(paths, page.Path)
+			ids = append(ids, page.Id)
+		}
+		want := []string{
+			"/member/list", "/member/level", "/member/group",
+			"/member/points-log", "/member/balance-log",
+			"/member/checkin", "/member/notice",
+			"/member/menu", "/member/auth", "/member/login-log",
+		}
+		if !slices.Equal(paths, want) {
+			return fmt.Errorf("member navigation = %v, want %v", paths, want)
+		}
+		if err := systemaccess.EnsurePackageMenuIdsAssignableTx(ctx, tx, ids); err != nil {
+			return err
+		}
+		apps := findFrontendMenu(tenant.Children, 2301)
+		if apps == nil || apps.Pid != tenant.Id || apps.Path != "/tenant/login-apps" {
+			return fmt.Errorf("expected a shared login apps page directly under tenant management")
+		}
+		for _, id := range []int64{apps.Id, 23016, 23017, 23018, 23019} {
+			err := systemaccess.EnsurePackageMenuIdsAssignableTx(ctx, tx, []int64{id})
+			if err := bizfixture.ExpectClientError(err, "menu.platform_permission_denied"); err != nil {
+				return fmt.Errorf("shared login apps menu %d: %w", id, err)
+			}
+		}
+		return nil
+	})
 }
 
 // 平台超级管理员的动态路由取平台租户全部启用的菜单，不看角色授权：新加的菜单没授给任何角色也能看到；停用的菜单和

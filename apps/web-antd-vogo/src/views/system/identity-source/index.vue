@@ -74,7 +74,7 @@ const kinds = computed(() =>
 const rows = ref<IdentitySource[]>([]);
 const busy = ref(false);
 const keyword = ref('');
-const paging = reactive({ current: 1, pageSize: 20, total: 0 });
+const paging = reactive({ current: 1, pageSize: 10, total: 0 });
 const drawer = ref(false);
 const organizationFields = ref<InstanceType<typeof OrganizationFields>>();
 const tab = ref('base');
@@ -97,7 +97,7 @@ const runs = ref<IdentityRun[]>([]);
 const previewingSources = reactive(new Set<string>());
 const syncRunning = ref(false);
 const subLoading = ref(false);
-const subPaging = reactive({ current: 1, pageSize: 20, total: 0 });
+const subPaging = reactive({ current: 1, pageSize: 10, total: 0 });
 const accountKeyword = ref('');
 const accountStatus = ref<string>();
 const selectedRun = ref<IdentityRun>();

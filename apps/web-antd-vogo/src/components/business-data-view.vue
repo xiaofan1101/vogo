@@ -404,6 +404,7 @@ watch([canView, resource, () => props.targetTenantId], () => {
           <div>
             <h1 class="m-0 flex flex-wrap items-center gap-2 text-lg font-semibold">
               <span>{{ pageTitle }}</span>
+              <slot v-if="!inline" name="titleExtra"></slot>
               <span
                 v-if="inline"
                 class="inline-flex h-6 shrink-0 items-center rounded-md bg-primary/10 px-2 text-xs font-medium leading-none text-primary"

@@ -20,7 +20,7 @@ const props = defineProps<{ settings: ConfigApi.Setting[] }>();
 
 const open = defineModel<boolean>('open', { default: false });
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 const loading = ref(false);
 const rows = ref<ConfigApi.Change[]>([]);
 const exportSelection = useTableExportSelection(() => rows.value.map((row) => row.id));
@@ -75,7 +75,7 @@ const {
 
 function handleTableChange(page: { current?: number; pageSize?: number }) {
   pagination.current = page.current ?? 1;
-  pagination.pageSize = page.pageSize ?? PAGE_SIZE;
+  pagination.pageSize = page.pageSize ?? pagination.pageSize;
   loadData();
 }
 

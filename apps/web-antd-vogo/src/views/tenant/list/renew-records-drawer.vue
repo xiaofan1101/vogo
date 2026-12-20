@@ -21,12 +21,12 @@ defineOptions({ name: 'TenantRenewRecordsDrawer' });
 const props = defineProps<Props>();
 const emit = defineEmits<{ 'update:open': [value: boolean] }>();
 
-const PAGE_SIZE = 10;
 /** 抽屉放宽，订单号、备注这类长内容有地方换行。 */
 const DRAWER_WIDTH = 640;
 
 const loading = ref(false);
 const page = ref(1);
+const pageSize = ref(10);
 const total = ref(0);
 const records = ref<TenantApi.RenewRecord[]>([]);
 
@@ -40,7 +40,7 @@ async function load() {
   if (!props.tenant) return;
   loading.value = true;
   try {
-    const data = await getTenantRenewRecordsApi(props.tenant.id, page.value, PAGE_SIZE);
+    const data = await getTenantRenewRecordsApi(props.tenant.id, page.value, pageSize.value);
     records.value = data.items;
     total.value = data.total;
   } catch {
@@ -76,10 +76,9 @@ watch(
     <template v-if="!loading || total > 0" #footer>
       <div class="flex justify-end">
         <ListPagination
-          hide-on-single-page
           :loading="loading"
           v-model:current="page"
-          :page-size="PAGE_SIZE"
+          v-model:page-size="pageSize"
           :total="total"
           size="small"
           @change="load"

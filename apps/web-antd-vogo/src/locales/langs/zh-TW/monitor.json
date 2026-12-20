@@ -5,6 +5,9 @@
     "unavailable": "無法使用"
   },
   "online": {
+    "location": "IP 所在地",
+    "duration": "已登入時間",
+    "summary": "目前清單 {accounts} 個帳號 · {sessions} 個工作階段",
     "confirmKick": "確認強制登出",
     "ip": "登入 IP",
     "kick": "強制登出",

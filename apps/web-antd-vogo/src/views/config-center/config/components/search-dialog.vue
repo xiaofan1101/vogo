@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { ConfigCenterApi } from '#/api/config-center';
 
-import { computed, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import { searchConfigItemsApi } from '#/api/config-center';
 import { $t } from '#/locales';
@@ -13,6 +15,7 @@ const searchLoading = ref(false);
 let searchSeq = 0;
 
 const searchResults = ref<ConfigCenterApi.SearchItem[]>([]);
+const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 
 const searchColumns = computed(() => [
   { dataIndex: 'appName', title: $t('config-center.common.application'), width: 180 },
@@ -26,23 +29,31 @@ const searchColumns = computed(() => [
   { dataIndex: 'value', title: $t('config-center.common.value'), ellipsis: true, width: 320 },
 ]);
 
-watch(searchOpen, async (value) => {
-  if (!value) return;
+async function load({ current = 1, pageSize = pagination.pageSize }: TablePaginationConfig = {}) {
   const seq = ++searchSeq;
-  searchResults.value = [];
   searchLoading.value = true;
   try {
     const data = await searchConfigItemsApi({
       appId: props.appId,
       keyword: props.keyword,
-      page: 1,
-      pageSize: 100,
+      page: current,
+      pageSize,
     });
     // 关掉后又换了关键字再搜时，丢弃上一次晚到的结果。
-    if (seq === searchSeq) searchResults.value = data.items;
+    if (seq !== searchSeq) return;
+    searchResults.value = data.items;
+    Object.assign(pagination, { current, pageSize, total: data.total });
   } finally {
     if (seq === searchSeq) searchLoading.value = false;
   }
+}
+
+watch(searchOpen, (value) => {
+  if (!value) return;
+  searchResults.value = [];
+  pagination.current = 1;
+  pagination.total = 0;
+  void load();
 });
 </script>
 <template>
@@ -58,9 +69,10 @@ watch(searchOpen, async (value) => {
       data-field-resource="config-center:item"
       :data-source="searchResults"
       :loading="searchLoading"
-      :pagination="false"
-      row-key="namespaceId"
+      :pagination="pagination"
+      :row-key="(item: ConfigCenterApi.SearchItem) => `${item.namespaceId}:${item.key}`"
       size="small"
+      @change="load"
     />
   </a-modal>
 </template>

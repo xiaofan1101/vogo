@@ -5,6 +5,9 @@
     "unavailable": "不可用"
   },
   "online": {
+    "location": "IP 归属地",
+    "duration": "已登录时长",
+    "summary": "当前列表 {accounts} 个账号 · {sessions} 条会话",
     "confirmKick": "确认强退",
     "ip": "登录 IP",
     "kick": "强退",

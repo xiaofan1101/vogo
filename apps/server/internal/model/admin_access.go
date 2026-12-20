@@ -251,7 +251,9 @@ type OnlineItem struct {
 	Username  string
 	RealName  string
 	Ip        string
-	UserAgent string
+	Location  string
+	Browser   string
+	Os        string
 	LoginTime string
 }
 

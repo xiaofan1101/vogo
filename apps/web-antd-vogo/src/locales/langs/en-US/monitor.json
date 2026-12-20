@@ -5,6 +5,9 @@
     "unavailable": "Unavailable"
   },
   "online": {
+    "location": "IP location",
+    "duration": "Time signed in",
+    "summary": "Current list · {accounts} accounts · {sessions} sessions",
     "confirmKick": "Confirm Forced Sign-out",
     "ip": "Login IP",
     "kick": "Force Sign-out",

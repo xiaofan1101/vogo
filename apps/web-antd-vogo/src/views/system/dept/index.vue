@@ -207,6 +207,7 @@ const siblingOrder = useSiblingOrder(
 
 <template>
   <BusinessDataView
+    fill
     :title="$t('system.texts.departmentManagement')"
     resource="system:dept"
     :fields="[{ key: 'name', title: $t('system.texts.departmentName') }]"
@@ -261,7 +262,7 @@ const siblingOrder = useSiblingOrder(
         </a-form-item>
       </a-form>
     </template>
-    <div class="organization-layout">
+    <div class="organization-layout list-page-split">
       <aside class="organization-tree">
         <div class="mb-3 flex items-center justify-between">
           <strong>{{ $t('identity.departmentTree') }}</strong>
@@ -274,7 +275,7 @@ const siblingOrder = useSiblingOrder(
             {{ $t('system.texts.addDepartment') }}
           </a-button>
         </div>
-        <a-spin :spinning="loading">
+        <a-spin :spinning="loading" wrapper-class-name="organization-tree__body">
           <a-tree
             :checkable="canBatch"
             check-strictly
@@ -314,7 +315,7 @@ const siblingOrder = useSiblingOrder(
       </aside>
       <section class="organization-members">
         <div class="organization-heading">
-          <div>
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <h3>
               {{
                 selected?.name ||
@@ -328,6 +329,16 @@ const siblingOrder = useSiblingOrder(
             <p v-if="selected?.leaderUserName">
               {{ labelValue($t('system.texts.personInCharge'), selected.leaderUserName) }}
             </p>
+            <span v-if="selected" class="inline-flex items-center gap-2">
+              {{ $t('system.texts.status') }}
+              <TableStatusSwitch
+                v-if="manual(selected)"
+                v-access:code="'system:dept:edit'"
+                :checked="selected.status === 1"
+                :request="(checked: boolean) => handleStatusChange(selected!, checked)"
+              />
+              <DictTag v-else type="sys_common_status" :value="selected.status" />
+            </span>
             <a-tag v-if="selected && !manual(selected)" color="blue">
               {{ $t('identity.sourceOwned') }}
             </a-tag>
@@ -341,16 +352,7 @@ const siblingOrder = useSiblingOrder(
             </a-button>
           </a-space>
         </div>
-        <a-descriptions v-if="selected" class="mb-4" size="small" :column="2">
-          <a-descriptions-item :label="$t('system.texts.status')">
-            <TableStatusSwitch
-              v-if="manual(selected)"
-              v-access:code="'system:dept:edit'"
-              :checked="selected.status === 1"
-              :request="(checked: boolean) => handleStatusChange(selected!, checked)"
-            />
-            <DictTag v-else type="sys_common_status" :value="selected.status" />
-          </a-descriptions-item>
+        <a-descriptions v-if="selected" class="mb-2" size="small" :column="2">
           <a-descriptions-item :label="$t('identity.createdBy')">
             {{ formatAuditActor(selected.createdBy, selected.createdByName) }} ·
             {{ formatDateTime(selected.createdAt) }}
@@ -360,8 +362,8 @@ const siblingOrder = useSiblingOrder(
             {{ formatDateTime(selected.updatedAt) }}
           </a-descriptions-item>
         </a-descriptions>
-        <h4 class="mb-4 font-medium">{{ $t('identity.employees.title') }}</h4>
         <DepartmentEmployees
+          split
           :dept-id="selected?.id"
           :unassigned="selectedKeys[0] === UNASSIGNED_DEPARTMENT"
         />
@@ -381,18 +383,27 @@ const siblingOrder = useSiblingOrder(
   display: grid;
   grid-template-columns: clamp(220px, 20vw, 300px) minmax(0, 1fr);
   gap: 24px;
-  min-height: 65vh;
 }
 
 .organization-tree {
-  max-height: 75vh;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   padding-inline-end: 20px;
-  overflow: auto;
   border-inline-end: 1px solid var(--ant-color-border-secondary);
 }
 
+.organization-tree :deep(.organization-tree__body) {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 .organization-members {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
 .organization-heading {
@@ -400,17 +411,20 @@ const siblingOrder = useSiblingOrder(
   gap: 16px;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-bottom: 8px;
 }
 
 .organization-heading h3 {
+  margin: 0;
   font-size: 16px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .organization-heading p {
-  margin-top: 8px;
+  margin: 0;
   color: var(--ant-color-text-secondary);
+  overflow-wrap: anywhere;
 }
 
 /* 树节点标题默认按内容撑开，长部门名会把树撑出横向滚动；让标题能收窄，节点里的名称才能省略。 */
@@ -434,9 +448,29 @@ const siblingOrder = useSiblingOrder(
   margin-inline-start: auto;
 }
 
-@media (max-width: 900px) {
+@media (width > 900px) {
   .organization-layout {
-    grid-template-columns: 1fr;
+    flex: 1 0 var(--list-min-height);
+    grid-template-rows: minmax(0, 1fr);
+    height: 0;
+  }
+
+  .organization-members {
+    /* 分栏高度还包含部门信息、成员筛选和分页，工具栏换行时保留可用的表体。 */
+    --list-min-height: 144px;
+
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .organization-members :deep(.app-table--main .ant-table-pagination) {
+    margin-block: 8px 4px;
+  }
+}
+
+@media (width <= 900px) {
+  .organization-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .organization-tree {

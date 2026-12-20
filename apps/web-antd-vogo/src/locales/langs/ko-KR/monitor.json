@@ -5,6 +5,9 @@
     "unavailable": "사용할 수 없음"
   },
   "online": {
+    "location": "IP 위치",
+    "duration": "로그인 경과 시간",
+    "summary": "현재 목록 · 계정 {accounts}개 · 세션 {sessions}개",
     "confirmKick": "강제 로그아웃 확인",
     "ip": "로그인 IP",
     "kick": "강제 로그아웃",

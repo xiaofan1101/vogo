@@ -211,7 +211,6 @@ onMounted(async () => {
           :scroll="{ x: 'max-content' }"
           row-key="externalId"
           size="small"
-          :pagination="{ pageSize: 10 }"
           class="mt-4"
           :columns="[
             { title: t('externalId'), dataIndex: 'externalId', width: 240 },

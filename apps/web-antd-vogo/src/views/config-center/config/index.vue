@@ -310,7 +310,6 @@ async function appSaved(id: string, creating: boolean) {
           :custom-row="appRowProps"
           :data-source="apps"
           :loading="loading"
-          :pagination="{ pageSize: 15, showSizeChanger: false }"
           :row-selection="appBatchRowSelection"
           row-key="id"
           :scroll="{ x: 'max-content' }"

@@ -1,10 +1,11 @@
 import type { Employee } from '#/api/system/employee';
 
-import { createApp, nextTick, ref } from 'vue';
+import { createApp, h, nextTick, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
-import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { registerAntdComponents } from '#/adapter/antd-components';
 
 import DirectoryEmployees from '../employees.vue';
 
@@ -15,6 +16,8 @@ const api = vi.hoisted(() => ({
   departments: vi.fn(),
 }));
 const granted = ref<string[]>([]);
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: '' }) }));
+vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: vi.fn() }));
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
     hasAccessByCodes: (codes: string[]) => codes.every((code) => granted.value.includes(code)),
@@ -52,7 +55,7 @@ afterEach(() => {
 
 async function mountEmployees(
   items: Employee[],
-  options: { canManage?: boolean; unassigned?: boolean } = {},
+  options: { canManage?: boolean; split?: boolean; unassigned?: boolean } = {},
 ) {
   api.list.mockResolvedValue({ items, total: items.length, canManage: options.canManage ?? false });
   const router = createRouter({
@@ -65,21 +68,69 @@ async function mountEmployees(
   await router.push('/system/dept');
   const root = document.createElement('div');
   document.body.append(root);
-  const app = createApp(DirectoryEmployees, {
-    deptId: options.unassigned ? undefined : '42',
-    unassigned: options.unassigned,
-  });
-  app.use(router).use(Antd).mount(root);
+  const deptId = ref(options.unassigned ? undefined : '42');
+  const app = createApp(() =>
+    h(DirectoryEmployees, {
+      deptId: deptId.value,
+      split: options.split,
+      unassigned: options.unassigned,
+    }),
+  );
+  registerAntdComponents(app);
+  app.use(router).mount(root);
   cleanups.push(() => {
     app.unmount();
     root.remove();
   });
   await nextTick();
   await nextTick();
-  return { root, router };
+  return { deptId, root, router };
 }
 
 describe('employee account navigation', () => {
+  it.each([true, false])(
+    'requests the selected page size even for short member lists (split=%s)',
+    async (split) => {
+      granted.value = ['system:dept:members'];
+      const { root, deptId } = await mountEmployees([employee('1', '0')], { split });
+      expect(api.list).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: 10 }));
+      root
+        .querySelector('.ant-pagination-options .ant-select-selector')!
+        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+      await vi.waitFor(() => {
+        const choices = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')];
+        expect(choices.map((option) => Number.parseInt(option.textContent))).toEqual([
+          10, 20, 50, 100,
+        ]);
+      });
+      document.querySelectorAll<HTMLElement>('.ant-select-item-option')[2]!.click();
+      await vi.waitFor(() =>
+        expect(api.list).toHaveBeenLastCalledWith(
+          expect.objectContaining({ page: 1, pageSize: 50 }),
+        ),
+      );
+      deptId.value = '77';
+      await nextTick();
+      expect(api.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ deptId: '77', page: 1, pageSize: 50 }),
+      );
+    },
+  );
+
+  it('starts a new department at the first row and keeps the visible columns', async () => {
+    granted.value = ['system:dept:members'];
+    const { deptId, root } = await mountEmployees([employee('1', accountId)], { split: true });
+    const body = root.querySelector<HTMLElement>('.ant-table-content')!;
+    body.scrollTop = 340;
+    body.scrollLeft = 180;
+    api.list.mockResolvedValueOnce({ items: [employee('2', '0')], total: 1, canManage: false });
+    deptId.value = '77';
+    await vi.waitFor(() => expect(root.textContent).toContain('Employee 2'));
+    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ deptId: '77', page: 1 }));
+    expect(body.scrollTop).toBe(0);
+    expect(body.scrollLeft).toBe(180);
+  });
+
   it('shows local unassigned personnel and sends only the organization assignment', async () => {
     granted.value = ['system:dept:members', 'system:user:list'];
     const person = {

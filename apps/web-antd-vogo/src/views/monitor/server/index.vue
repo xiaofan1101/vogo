@@ -13,6 +13,8 @@ import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
+import { formatUptime } from '../format-uptime';
+
 defineOptions({ name: 'ServerMonitor' });
 
 // 构建时间是 UTC 的 RFC 3339；开发构建未注入时后端返回 dev，原样显示。
@@ -34,19 +36,6 @@ const diskPercent = computed(() => {
 function formatBuildTime(value?: string): string {
   if (!value) return '-';
   return value === UNINJECTED_BUILD_TIME ? value : formatDateTime(value);
-}
-
-function formatUptime(seconds: number): string {
-  const days = Math.floor(seconds / 86_400);
-  const hours = Math.floor((seconds % 86_400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return [
-    days && $t('monitor.server.uptimeDays', { value: days }),
-    hours && $t('monitor.server.uptimeHours', { value: hours }),
-    $t('monitor.server.uptimeMinutes', { value: minutes }),
-  ]
-    .filter(Boolean)
-    .join('');
 }
 
 const slowRequestColumns = computed(() => [

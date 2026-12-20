@@ -6,6 +6,8 @@ type Item struct {
 	Username  string `json:"username"`
 	RealName  string `json:"realName"`
 	Ip        string `json:"ip"`
-	UserAgent string `json:"userAgent"`
+	Location  string `json:"location"`
+	Browser   string `json:"browser"`
+	Os        string `json:"os"`
 	LoginTime string `json:"loginTime"`
 }

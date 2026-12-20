@@ -16,7 +16,7 @@ const view = ref('definitions');
 const keyword = ref('');
 const loading = ref(false);
 const items = ref<FlowIssue[]>([]);
-const page = reactive({ current: 1, pageSize: 20, total: 0 });
+const page = reactive({ current: 1, pageSize: 10, total: 0 });
 
 // 健康检查按受检对象分页，每个对象可能对应零个或多个问题。
 function checkedObjects(total: number) {
@@ -84,7 +84,7 @@ onMounted(load);
       :loading="loading"
       :show-total="checkedObjects"
       v-model:current="page.current"
-      :page-size="page.pageSize"
+      v-model:page-size="page.pageSize"
       :total="page.total"
       @change="load"
     />

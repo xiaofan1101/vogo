@@ -23,6 +23,9 @@
     "activeTrend": "活躍趨勢"
   },
   "list": {
+    "previousColumns": "查看前面的欄位",
+    "scrollColumns": "水平捲動表格",
+    "nextColumns": "查看後面的欄位",
     "total": "共 {total} 筆",
     "totalCapped": "{total}+ 筆，只能翻看前 {total} 筆，請用篩選條件縮小範圍",
     "totalCounting": "{total}+ 筆，正在統計總數…",

@@ -572,6 +572,14 @@ codex 全部阶段完成后，由 Claude 验收：
 
 执行中发现的范围外问题记到这里，写明位置和复现方法，不在当前阶段顺手修。
 
+- [x] 2026-12-20 已完成。[宽表滚动与表头冻结](../features/system/list-filters.md#列表布局)及[在线用户信息](../features/system/list-filters.md#在线用户)。
+  - 菜单展开后，原来要滚到最后一行才能拖动横向滚动条。排查主应用 108 处业务表格，发现公共主表布局排除了无分页列表。[公共表格](../../../apps/web-antd-vogo/src/components/resizable-table/resizable-table.vue)现允许无分页主表显式启用表体滚动。菜单管理、会员菜单、日志外发、存储配置、Server 节点管理、在线用户已接入，窄屏或空间不足时保留整页滚动。菜单排序提示移到工具栏。
+  - [横向滑块](../../../apps/web-antd-vogo/src/components/resizable-table/table-scrollbar.vue)只在列宽溢出时显示，跟随所在表格，在分页之前或该表可视区底部操作。多表格、分栏、抽屉和展开行沿用各自的高度。保留列宽拖动、固定列和原生横滑。
+  - [在线用户](../../../apps/web-antd-vogo/src/views/monitor/online/index.vue)按当前列表分别统计账号和会话，增加姓名、IP 归属地、浏览器、操作系统、已登录时长。[会话服务](../../../apps/server/internal/service/system/session/online.go)过滤后再解析登录环境，不向列表下发原始 User-Agent 和会话标识。保持租户、部门、用户字段权限及按账号强退规则。共用的登录环境识别修正了 Android 和 iOS 的识别顺序。已同步 OpenAPI、16 种语言、列表说明和前端规范。
+  - Go 全量单测、构建、vet、staticcheck 和字段目录检查通过。一次性 PostgreSQL、Redis 验证会话和登录日志，接口巡检 600 个操作中 571 个成功、27 个符合预期失败、2 个按规则不调用，无 HTTP 5xx。
+  - 前端 404 个测试文件、2,426 个用例全部通过，类型检查、生产构建、格式和静态检查通过。覆盖左右书写方向的滑块联动、隐藏姓名、同秒同 IP 的多设备勾选及批量强退去重。
+  - Playwright 使用生产构建和模拟数据验证了上述六个主列表、岗位分页、已删除数据底部抽屉及请求分析多表格。1366×768 下，40 行菜单滚到中段后可直接横移，表头和左右固定列保持原位。拖宽列、折叠树、按钮、键盘和原生横滑均可用。390 像素宽屏幕和 560 像素高窗口改为整页滚动，滑块仍在可视区域。未逐一进行所有页面的浏览器实测。
+
 - [x] 2026-12-20 已完成。[已删除数据打开方式](2026-09-06-deleted-data-lifecycle.md#平台统一的打开方式)由平台统一配置。
   - 原先进入已删除数据后，返回按钮从右上方移到标题左侧，退出时原列表重新查询、排序和页码丢失。现支持原位切换、右侧抽屉（默认）、底部抽屉。查看和返回保留筛选草稿、排序、分页、滚动位置，恢复成功才刷新原列表。已同步[公共列表组件](../../../apps/web-antd-vogo/src/components/business-data-view.vue)、[生成器模板](../../../apps/server/internal/service/devtool/tpl/frontend/index.vue.tpl)、OpenAPI、16 种语言和开发规范。
   - [系统配置](../../../apps/server/internal/service/system/config/settings.go)在「基础配置」提供该项。平台管理员和超级管理员按现有配置权限维护。后端校验生效的内置角色，租户管理员和普通平台账号均不能修改或重置。原有查询、恢复、永久删除权限不变。

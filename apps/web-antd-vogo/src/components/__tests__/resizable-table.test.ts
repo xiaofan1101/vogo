@@ -48,6 +48,122 @@ async function renderPage(
 
 afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
+  vi.unstubAllGlobals();
+});
+
+/** jsdom 没有 ResizeObserver：记下所有被观察的元素，返回手动通知尺寸变化的函数。 */
+function stubResizeObserver() {
+  const observers = new Set<() => void>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private callback: ResizeObserverCallback) {}
+      disconnect() {}
+      observe(element: Element) {
+        observers.add(() =>
+          this.callback(
+            [
+              {
+                target: element,
+                contentRect: element.getBoundingClientRect(),
+              } as ResizeObserverEntry,
+            ],
+            this,
+          ),
+        );
+      }
+      unobserve() {}
+    },
+  );
+  return async () => {
+    for (const notify of [...observers]) notify();
+    await nextTick();
+  };
+}
+
+describe('horizontal table scrolling', () => {
+  it.each(['ltr', 'rtl'])(
+    'keeps the %s slider, buttons and native scrolling in sync',
+    async (dir) => {
+      const resize = stubResizeObserver();
+      const parent = document.createElement('div');
+      parent.dir = dir;
+      parent.className = 'business-data-view__body';
+      const host = await renderPage(
+        {
+          columns: COLUMNS,
+          dataSource: [{ id: '1', name: 'menu' }],
+          rowKey: 'id',
+          pagination: false,
+          mainTable: true,
+        },
+        {},
+        parent,
+      );
+      const body = host.querySelector<HTMLElement>('.ant-table-content')!;
+      body.style.direction = dir;
+      let width = 360;
+      Object.defineProperties(body, {
+        clientWidth: { get: () => width },
+        scrollWidth: { value: 1250 },
+      });
+      await resize();
+      const slider = host.querySelector<HTMLInputElement>('input[type=range]')!;
+      expect(slider?.max).toBe('890');
+      expect(host.querySelector('.ant-pagination')).toBeNull();
+      const sign = dir === 'rtl' ? -1 : 1;
+      body.scrollTop = 150;
+      slider.value = '250';
+      slider.dispatchEvent(new Event('input'));
+      expect(body.scrollLeft).toBe(sign * 250);
+      slider.nextElementSibling?.dispatchEvent(new MouseEvent('click'));
+      expect(Math.abs(body.scrollLeft)).toBeGreaterThan(250);
+      expect(body.scrollTop).toBe(150);
+      body.scrollLeft = sign * 890;
+      body.dispatchEvent(new Event('scroll'));
+      await nextTick();
+      expect(slider.value).toBe('890');
+      expect(slider.nextElementSibling?.hasAttribute('disabled')).toBe(true);
+      slider.previousElementSibling?.dispatchEvent(new MouseEvent('click'));
+      expect(Math.abs(body.scrollLeft)).toBeLessThan(890);
+      width = 1400;
+      await resize();
+      expect(host.querySelector('input[type=range]')).toBeNull();
+    },
+  );
+
+  it('moves the slider to the new scroll body after the table gains or loses a vertical scroll', async () => {
+    const resize = stubResizeObserver();
+    const props = reactive<Record<string, unknown>>({
+      columns: COLUMNS,
+      dataSource: [{ id: '1', name: 'menu' }],
+      rowKey: 'id',
+      pagination: false,
+    });
+    const host = await renderPage(props);
+    const overflow = (selector: string) => {
+      const body = host.querySelector<HTMLElement>(selector)!;
+      Object.defineProperties(body, {
+        clientWidth: { value: 360 },
+        scrollWidth: { value: 1250 },
+      });
+      return body;
+    };
+    const sliderBesides = (body: HTMLElement) =>
+      body.parentElement?.querySelector(':scope > .table-scrollbar input[type=range]');
+
+    props.scroll = { y: 200 };
+    await nextTick();
+    const fixedHeaderBody = overflow('.ant-table-body');
+    await resize();
+    expect(sliderBesides(fixedHeaderBody)).not.toBeNull();
+
+    props.scroll = undefined;
+    await nextTick();
+    const contentBody = overflow('.ant-table-content');
+    await resize();
+    expect(sliderBesides(contentBody)).not.toBeNull();
+  });
 });
 
 describe('every <a-table> gets resizable columns', () => {
@@ -267,7 +383,7 @@ describe('pagination totals', () => {
   });
 
   it('shows the filtered total, follows changes and leaves paging under the control of the page', async () => {
-    const pagination = reactive({ current: 1, pageSize: 10, total: 25, showSizeChanger: true });
+    const pagination = reactive({ current: 1, pageSize: 10, total: 25 });
     const onChange = vi.fn();
     const host = await renderPage({
       columns: COLUMNS,
@@ -289,6 +405,7 @@ describe('pagination totals', () => {
     pagination.total = 2;
     await nextTick();
     expect(label()).toBe('共 2 条');
+    expect(host.querySelector('.ant-pagination-options-size-changer')).not.toBeNull();
     expect(pagination).not.toHaveProperty('showTotal');
   });
   it('shows zero only after loading and keeps unpaginated tables free of totals', async () => {
@@ -312,9 +429,10 @@ describe('pagination totals', () => {
       columns: COLUMNS,
       dataSource: [{ id: 1 }],
       rowKey: 'id',
-      pagination: { total: 10_000, showTotal: () => '正在统计总数' },
+      pagination: { total: 25, showTotal: () => '正在统计总数' },
     });
     expect(custom.querySelector('.ant-pagination-total-text')?.textContent).toBe('正在统计总数');
+    expect(custom.querySelector('.ant-pagination-options-size-changer')).not.toBeNull();
     const local = await renderPage({
       columns: COLUMNS,
       dataSource: [{ id: 1 }, { id: 2 }],

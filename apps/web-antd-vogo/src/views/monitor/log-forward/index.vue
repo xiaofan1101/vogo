@@ -192,6 +192,7 @@ onMounted(loadData);
     </template>
     <div v-access:code="'monitor:log-forward:list'">
       <a-table
+        main-table
         :row-selection="canManage ? batchSelection : undefined"
         :columns="columns"
         :data-source="rows"

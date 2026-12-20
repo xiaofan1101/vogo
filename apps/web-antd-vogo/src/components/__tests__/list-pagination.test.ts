@@ -29,6 +29,7 @@ it('keeps the total when a standalone pager hides its controls and forwards page
     state.total = 11;
     await nextTick();
     expect(host.querySelector('.ant-pagination-total-text')?.textContent).toBe('共 11 条');
+    expect(host.querySelector('.ant-pagination-options-size-changer')).not.toBeNull();
     host.querySelector<HTMLElement>('.ant-pagination-item-2')!.click();
     expect(onChange).toHaveBeenCalledWith(2, 10);
   } finally {

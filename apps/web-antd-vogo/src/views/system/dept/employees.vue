@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { DeptApi } from '#/api/system/dept';
 import type { Employee } from '#/api/system/employee';
 
-import { computed, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 
 import { useAccess } from '@vben/access';
@@ -26,7 +28,12 @@ import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 defineOptions({ name: 'DepartmentEmployees' });
-const props = defineProps<{ deptId?: string; sourceId?: string; unassigned?: boolean }>();
+const props = defineProps<{
+  deptId?: string;
+  sourceId?: string;
+  split?: boolean;
+  unassigned?: boolean;
+}>();
 
 const { listExport, setListExport } = useListExport();
 const tableExport = provideTableExport();
@@ -39,11 +46,12 @@ const canManage = ref(false);
 const keyword = ref('');
 const pending = ref(false);
 const rows = ref<Employee[]>([]);
+const memberTable = ref<{ scrollToTop: () => void }>();
 const exportSelection = useTableExportSelection(() => rows.value.map((row) => row.id));
-const page = ref(1);
-const total = ref(0);
+const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const { applied, beginRequest, apply, refresh } = useListQuery({
   filters: () => ({ keyword: keyword.value, pending: pending.value }),
+  pagination,
   load,
   clearSelection: exportSelection.clearSelection,
 });
@@ -53,7 +61,7 @@ async function load() {
   if (!canView.value) {
     busy.value = false;
     rows.value = [];
-    total.value = 0;
+    pagination.total = 0;
     canManage.value = false;
     return;
   }
@@ -63,8 +71,8 @@ async function load() {
       deptId: props.deptId,
       unassigned: props.unassigned || undefined,
       sourceId: props.sourceId,
-      page: page.value,
-      pageSize: 20,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
       keyword: applied.value.keyword,
       pending: applied.value.pending || undefined,
     };
@@ -72,7 +80,7 @@ async function load() {
     if (!isCurrent()) return;
     setListExport('employee', listParams, data, ['deptId', 'unassigned', 'sourceId']);
     rows.value = data.items;
-    total.value = data.total;
+    pagination.total = data.total;
     canManage.value = data.canManage;
   } finally {
     if (isCurrent()) busy.value = false;
@@ -80,7 +88,12 @@ async function load() {
 }
 function search() {
   apply();
-  page.value = 1;
+  if (props.split) memberTable.value?.scrollToTop();
+  void load();
+}
+function handleTableChange(page: TablePaginationConfig) {
+  pagination.current = page.current ?? 1;
+  pagination.pageSize = page.pageSize ?? pagination.pageSize;
   void load();
 }
 watch(() => [props.deptId, props.sourceId, props.unassigned, canView.value], search, {
@@ -208,7 +221,8 @@ async function saveAssociation() {
 </script>
 <template>
   <template v-if="canView">
-    <div class="mb-4 flex flex-wrap items-center gap-3">
+    <div class="flex flex-wrap items-center gap-3" :class="split ? 'mb-2' : 'mb-4'">
+      <h4 v-if="split" class="m-0 shrink-0 font-medium">{{ t('title') }}</h4>
       <a-input-search
         v-model:value="keyword"
         :placeholder="t('search')"
@@ -229,19 +243,16 @@ async function saveAssociation() {
       <TableExportButton v-if="listExport" :list-export="listExport" :registry="tableExport" />
     </div>
     <a-table
+      ref="memberTable"
+      :size="split ? 'small' : undefined"
       :row-selection="exportSelection.rowSelection"
       :data-source="rows"
       :columns="columns"
       row-key="id"
       :loading="busy"
       :scroll="{ x: 1000 }"
-      :pagination="{ current: page, pageSize: 20, total, showSizeChanger: false }"
-      @change="
-        (p: { current?: number }) => {
-          page = p.current || 1;
-          load();
-        }
-      "
+      :pagination="pagination"
+      @change="handleTableChange"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'sourceName'">
@@ -385,5 +396,8 @@ async function saveAssociation() {
       />
     </a-modal>
   </template>
-  <a-empty v-else :description="t('noPermission')" />
+  <template v-else>
+    <h4 v-if="split" class="mb-4 font-medium">{{ t('title') }}</h4>
+    <a-empty :description="t('noPermission')" />
+  </template>
 </template>

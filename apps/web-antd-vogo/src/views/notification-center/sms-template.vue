@@ -58,7 +58,7 @@ const saving = ref(false);
 const open = ref(false);
 const sendOpen = ref(false);
 const rows = ref<SmsApi.TemplateItem[]>([]);
-const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const search = reactive({ keyword: '', status: undefined as number | undefined });
 const form = reactive({
   code: '',
@@ -313,7 +313,8 @@ useFieldAccess('sms:template');
         row-key="id"
         @change="
           (page: TablePaginationConfig) => {
-            pagination.current = page.current || 1;
+            pagination.current = page.current ?? 1;
+            pagination.pageSize = page.pageSize ?? pagination.pageSize;
             loadData();
           }
         "

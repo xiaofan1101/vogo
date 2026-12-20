@@ -33,7 +33,7 @@ const target = ref<string>();
 const task = ref<FlowTask>();
 const form = ref<Record<string, any>>({});
 const key = ref('');
-const pages = ref({ taskPage: 1, eventPage: 1 });
+const pages = ref({ taskPage: 1, taskPageSize: 10, eventPage: 1, eventPageSize: 10 });
 const mine = computed(() => String(user.userInfo?.userId) === detail.value?.instance.initiatorId);
 const active = computed(() =>
   ['blocked', 'returned', 'running'].includes(detail.value?.instance.status || ''),
@@ -47,17 +47,22 @@ const myTasks = computed(
 async function load() {
   loading.value = true;
   try {
-    pages.value = { taskPage: 1, eventPage: 1 };
-    detail.value = await getFlowDetailApi(props.id);
+    pages.value.taskPage = 1;
+    pages.value.eventPage = 1;
+    detail.value = await getFlowDetailApi(props.id, pages.value);
     form.value = structuredClone(toRaw(detail.value.formData));
   } finally {
     loading.value = false;
   }
 }
-async function loadHistory(kind: 'eventPage' | 'taskPage', page: number) {
+async function loadHistory(
+  kind: 'eventPage' | 'taskPage',
+  page: number,
+  pageSize = pages.value[`${kind}Size`],
+) {
   loading.value = true;
   try {
-    const next = { ...pages.value, [kind]: page };
+    const next = { ...pages.value, [kind]: page, [`${kind}Size`]: pageSize };
     const data = await getFlowDetailApi(props.id, next);
     if (detail.value) {
       detail.value.tasks = data.tasks;
@@ -215,11 +220,12 @@ const columns = computed(() => [
               row-key="id"
               :pagination="{
                 current: pages.taskPage,
-                pageSize: 20,
+                pageSize: pages.taskPageSize,
                 total: detail.taskTotal,
-                showSizeChanger: false,
               }"
-              @change="(p: TablePaginationConfig) => loadHistory('taskPage', p.current ?? 1)"
+              @change="
+                (p: TablePaginationConfig) => loadHistory('taskPage', p.current ?? 1, p.pageSize)
+              "
               size="small"
               :scroll="{ x: 910 }"
             >
@@ -250,13 +256,11 @@ const columns = computed(() => [
               </a-timeline-item>
             </a-timeline>
             <ListPagination
-              hide-on-single-page
               :loading="loading"
               :current="pages.eventPage"
-              :page-size="50"
+              :page-size="pages.eventPageSize"
               :total="detail.eventTotal"
-              :show-size-changer="false"
-              @change="(page: number) => loadHistory('eventPage', page)"
+              @change="(page: number, size: number) => loadHistory('eventPage', page, size)"
             />
           </a-tab-pane>
         </a-tabs>

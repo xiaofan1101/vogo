@@ -233,6 +233,7 @@ onMounted(loadData);
       </a-button>
     </template>
     <a-table
+      main-table
       :columns="columns"
       :data-source="items"
       :loading="loading"

@@ -23,6 +23,9 @@
     "activeTrend": "アクティブの推移"
   },
   "list": {
+    "previousColumns": "前の列",
+    "scrollColumns": "表を横にスクロール",
+    "nextColumns": "次の列",
     "total": "全 {total} 件",
     "totalCapped": "{total}+ 件。閲覧できるのは先頭の {total} 件までです。条件で絞り込んでください",
     "totalCounting": "{total}+ 件。総件数を集計しています…",

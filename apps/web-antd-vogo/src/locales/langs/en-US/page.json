@@ -23,6 +23,9 @@
     "activeTrend": "Activity Trend"
   },
   "list": {
+    "previousColumns": "Previous columns",
+    "scrollColumns": "Scroll table horizontally",
+    "nextColumns": "Next columns",
     "total": "Total records: {total}",
     "totalCapped": "{total}+ records; only the first {total} can be browsed. Use filters to narrow the results.",
     "totalCounting": "{total}+ records; counting the total…",

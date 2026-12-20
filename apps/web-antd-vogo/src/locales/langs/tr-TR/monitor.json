@@ -5,6 +5,9 @@
     "unavailable": "Kullanılamıyor"
   },
   "online": {
+    "location": "IP konumu",
+    "duration": "Oturum süresi",
+    "summary": "Geçerli liste · {accounts} hesap · {sessions} oturum",
     "confirmKick": "Zorla çıkışı onayla",
     "ip": "Giriş IP'si",
     "kick": "Zorla çıkış yaptır",

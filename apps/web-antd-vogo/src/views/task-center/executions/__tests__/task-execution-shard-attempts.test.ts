@@ -135,22 +135,22 @@ afterEach(() => {
 describe('task execution shard attempts', () => {
   it('pages through all attempts of one shard on demand', async () => {
     api.shardAttempts
-      .mockResolvedValueOnce(pageOf('S-A', 1, 20, 25))
-      .mockResolvedValueOnce(pageOf('S-A', 21, 25, 25));
+      .mockResolvedValueOnce(pageOf('S-A', 1, 10, 25))
+      .mockResolvedValueOnce(pageOf('S-A', 11, 20, 25));
     const [viewRetried] = await mountDrawer();
     expect(api.shardAttempts).not.toHaveBeenCalled();
     viewRetried!.click();
     await flush();
-    expect(api.shardAttempts.mock.calls).toEqual([['E1', 'S-A', { page: 1, pageSize: 20 }]]);
+    expect(api.shardAttempts.mock.calls).toEqual([['E1', 'S-A', { page: 1, pageSize: 10 }]]);
     expect(document.body.textContent).toContain('error-of-S-A-1');
     const nextPage = document.querySelector<HTMLElement>('.ant-modal .ant-pagination-item-2');
     expect(nextPage).not.toBeNull();
     nextPage!.click();
     await flush();
-    expect(api.shardAttempts.mock.calls[1]).toEqual(['E1', 'S-A', { page: 2, pageSize: 20 }]);
+    expect(api.shardAttempts.mock.calls[1]).toEqual(['E1', 'S-A', { page: 2, pageSize: 10 }]);
     const text = document.body.textContent ?? '';
-    expect(text).toContain('error-of-S-A-21');
-    expect(text).not.toContain('error-of-S-A-20');
+    expect(text).toContain('error-of-S-A-11');
+    expect(text).not.toContain('error-of-S-A-10');
   });
 
   it('keeps the shard opened last even if an earlier attempts page answers later', async () => {

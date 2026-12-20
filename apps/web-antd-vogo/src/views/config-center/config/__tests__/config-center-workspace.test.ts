@@ -203,6 +203,20 @@ afterEach(() => {
 });
 
 describe('config center application catalog', () => {
+  it('can open an application beyond the first 200 catalog entries', async () => {
+    const items = Array.from({ length: 200 }, (_, i) => appOf(String(1000 + i), `App${i}`));
+    api.apps
+      .mockResolvedValueOnce({ items, total: 201 })
+      .mockResolvedValueOnce({ items: [orders], total: 201 });
+    const { host } = await mountConfigCenter();
+    await click(
+      host.querySelector<HTMLElement>('.app-catalog .ant-pagination-item-21') ?? undefined,
+    );
+    expect(catalogRow('Orders')).toBeDefined();
+    await click(catalogRow('Orders'));
+    expect(host.querySelector('.app-workspace h2')?.textContent).toBe('Orders');
+  });
+
   it('lists applications first and enters one application workspace from its row', async () => {
     const { host, router } = await mountConfigCenter();
     expect(host.querySelector('h1')?.textContent).toBe('config-center.config.applications');

@@ -23,6 +23,9 @@
     "activeTrend": "Tren aktivitas"
   },
   "list": {
+    "previousColumns": "Kolom sebelumnya",
+    "scrollColumns": "Gulir tabel secara horizontal",
+    "nextColumns": "Kolom berikutnya",
     "total": "Total {total} catatan",
     "totalCapped": "{total}+ catatan; hanya {total} catatan pertama yang dapat dijelajahi. Gunakan filter untuk mempersempit hasil.",
     "totalCounting": "{total}+ catatan; sedang menghitung total…",

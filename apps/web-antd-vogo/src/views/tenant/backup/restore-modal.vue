@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { TenantBackupApi, TenantRestoreApi } from '#/api/platform/backup';
 
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
 
@@ -13,11 +13,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList } from '#/utils/list-text';
 
-import {
-  hasUnfinishedRestore,
-  isRetryingRestore,
-  RESTORE_REFRESH_INTERVAL_MS,
-} from './restore-tasks';
+import { isRetryingRestore, useRestoreTasks } from './restore-tasks';
 
 defineOptions({ name: 'TenantRestoreModal' });
 
@@ -26,8 +22,11 @@ const emit = defineEmits<{ restored: [] }>();
 const open = defineModel<boolean>('open', { default: false });
 
 const submitting = ref(false);
-const tasks = ref<TenantRestoreApi.Item[]>([]);
-let timer: ReturnType<typeof setTimeout> | undefined;
+const { loadTasks, pagination, running, tasks } = useRestoreTasks(
+  () => (open.value ? props.record?.id : undefined),
+  getTenantRestoreListApi,
+  () => emit('restored'),
+);
 
 const statusMap = computed<Record<string, { color: string; text: string }>>(() => ({
   failed: { color: 'red', text: $t('tenant.common.failed') },
@@ -71,24 +70,6 @@ function renamedAdmins(task: TenantRestoreApi.Item) {
   return joinList(task.renamedAdmins.map((admin) => `${admin.from} → ${admin.to}`));
 }
 
-function stopRefresh() {
-  if (timer) clearTimeout(timer);
-  timer = undefined;
-}
-
-async function loadTasks() {
-  const record = props.record;
-  if (!record) return;
-  stopRefresh();
-  const res = await getTenantRestoreListApi({ backupId: record.id, page: 1, pageSize: 20 });
-  const wasRunning = hasUnfinishedRestore(tasks.value);
-  tasks.value = res.items;
-  if (wasRunning && !hasUnfinishedRestore(res.items)) emit('restored');
-  if (open.value && hasUnfinishedRestore(res.items)) {
-    timer = setTimeout(loadTasks, RESTORE_REFRESH_INTERVAL_MS);
-  }
-}
-
 async function submit() {
   const record = props.record;
   if (!record) return;
@@ -101,17 +82,6 @@ async function submit() {
     submitting.value = false;
   }
 }
-
-watch(open, (value) => {
-  if (value) {
-    tasks.value = [];
-    loadTasks();
-  } else {
-    stopRefresh();
-  }
-});
-
-onBeforeUnmount(stopRefresh);
 </script>
 
 <template>
@@ -119,7 +89,7 @@ onBeforeUnmount(stopRefresh);
     centered
     v-model:open="open"
     :confirm-loading="submitting"
-    :ok-button-props="{ disabled: hasUnfinishedRestore(tasks) }"
+    :ok-button-props="{ disabled: running }"
     :ok-text="$t('tenant.backup.restoreStart')"
     :title="$t('tenant.backup.restoreTitle')"
     width="880px"
@@ -144,7 +114,8 @@ onBeforeUnmount(stopRefresh);
       :columns="taskColumns"
       :data-source="tasks"
       :locale="{ emptyText: $t('tenant.backup.restoreNoRecords') }"
-      :pagination="false"
+      :pagination="pagination"
+      @change="loadTasks"
       :scroll="{ x: 900 }"
       row-key="id"
       size="small"

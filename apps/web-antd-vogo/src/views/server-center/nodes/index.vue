@@ -128,85 +128,85 @@ onMounted(load);
         </a-button>
       </a-space>
     </template>
-    <a-spin :spinning="loading && !data">
-      <a-table
-        :columns="columns"
-        :data-source="nodes"
-        :locale="{ emptyText: t('noNodes') }"
-        :pagination="false"
-        :row-key="(node: ServerCenterApi.ServerNode) => `${node.nodeId}-${node.instanceId}`"
-        :scroll="{ x: 'max-content' }"
-        size="small"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'name'">
-            <div class="flex min-w-0 items-center gap-2">
-              <span class="min-w-0 truncate" :title="record.name">{{ record.name }}</span>
-              <a-tag v-if="record.current" class="shrink-0" color="blue">{{
-                t('currentNode')
-              }}</a-tag>
-            </div>
-          </template>
-          <template v-else-if="column.key === 'version'">{{ record.version || '—' }}</template>
-          <template v-else-if="column.dataIndex === 'commit'">
-            <span dir="ltr">{{
-              record.commit && record.commit !== 'dev' ? record.commit : '—'
-            }}</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'builtAt'">{{
-            record.builtAt ? formatTime(record.builtAt) : '—'
-          }}</template>
-          <template v-else-if="column.key === 'startedAt'">
-            {{ formatTime(record.startedAt) }}
-          </template>
-          <template v-else-if="column.key === 'lastRenewAt'">
-            {{ formatTime(record.lastRenewAt) }}
-          </template>
-          <template v-else-if="column.key === 'status'">
-            <a-tag :color="record.online ? 'green' : 'default'">
-              {{ record.online ? t('online') : t('offline') }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.key === 'masterKeys'">
-            <span :data-test="`server-node-keys-${record.nodeId}`">
-              <a-tooltip
-                v-if="missingCount(record as ServerCenterApi.ServerNode) > 0"
-                :title="missingText(record as ServerCenterApi.ServerNode)"
-              >
-                <a-tag
-                  :color="
-                    NODE_KEY_STATE_COLORS[keyStatus(record as ServerCenterApi.ServerNode).state]
-                  "
-                >
-                  {{ nodeKeyStateText(keyStatus(record as ServerCenterApi.ServerNode)) }}
-                </a-tag>
-              </a-tooltip>
+    <a-table
+      main-table
+      :loading="loading && !data"
+      :columns="columns"
+      :data-source="nodes"
+      :locale="{ emptyText: t('noNodes') }"
+      :pagination="false"
+      :row-key="(node: ServerCenterApi.ServerNode) => `${node.nodeId}-${node.instanceId}`"
+      :scroll="{ x: 'max-content' }"
+      size="small"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'name'">
+          <div class="flex min-w-0 items-center gap-2">
+            <span class="min-w-0 truncate" :title="record.name">{{ record.name }}</span>
+            <a-tag v-if="record.current" class="shrink-0" color="blue">{{
+              t('currentNode')
+            }}</a-tag>
+          </div>
+        </template>
+        <template v-else-if="column.key === 'version'">{{ record.version || '—' }}</template>
+        <template v-else-if="column.dataIndex === 'commit'">
+          <span dir="ltr">{{
+            record.commit && record.commit !== 'dev' ? record.commit : '—'
+          }}</span>
+        </template>
+        <template v-else-if="column.dataIndex === 'builtAt'">{{
+          record.builtAt ? formatTime(record.builtAt) : '—'
+        }}</template>
+        <template v-else-if="column.key === 'startedAt'">
+          {{ formatTime(record.startedAt) }}
+        </template>
+        <template v-else-if="column.key === 'lastRenewAt'">
+          {{ formatTime(record.lastRenewAt) }}
+        </template>
+        <template v-else-if="column.key === 'status'">
+          <a-tag :color="record.online ? 'green' : 'default'">
+            {{ record.online ? t('online') : t('offline') }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.key === 'masterKeys'">
+          <span :data-test="`server-node-keys-${record.nodeId}`">
+            <a-tooltip
+              v-if="missingCount(record as ServerCenterApi.ServerNode) > 0"
+              :title="missingText(record as ServerCenterApi.ServerNode)"
+            >
               <a-tag
-                v-else-if="keyStatus(record as ServerCenterApi.ServerNode).state === 'complete'"
-                :color="NODE_KEY_STATE_COLORS.complete"
+                :color="
+                  NODE_KEY_STATE_COLORS[keyStatus(record as ServerCenterApi.ServerNode).state]
+                "
               >
                 {{ nodeKeyStateText(keyStatus(record as ServerCenterApi.ServerNode)) }}
               </a-tag>
-              <span v-else class="text-muted-foreground">
-                {{ nodeKeyStateText(keyStatus(record as ServerCenterApi.ServerNode)) }}
-              </span>
+            </a-tooltip>
+            <a-tag
+              v-else-if="keyStatus(record as ServerCenterApi.ServerNode).state === 'complete'"
+              :color="NODE_KEY_STATE_COLORS.complete"
+            >
+              {{ nodeKeyStateText(keyStatus(record as ServerCenterApi.ServerNode)) }}
+            </a-tag>
+            <span v-else class="text-muted-foreground">
+              {{ nodeKeyStateText(keyStatus(record as ServerCenterApi.ServerNode)) }}
             </span>
-          </template>
-          <TableRowActions
-            v-else-if="column.key === 'action'"
-            :items="[
-              {
-                key: 'openSync',
-                label: t('sync'),
-                disabled: missingCount(record as ServerCenterApi.ServerNode) === 0,
-                testId: `server-node-sync-${record.nodeId}`,
-                run: () => openSync(record as ServerCenterApi.ServerNode),
-              },
-            ]"
-          />
+          </span>
         </template>
-      </a-table>
-    </a-spin>
+        <TableRowActions
+          v-else-if="column.key === 'action'"
+          :items="[
+            {
+              key: 'openSync',
+              label: t('sync'),
+              disabled: missingCount(record as ServerCenterApi.ServerNode) === 0,
+              testId: `server-node-sync-${record.nodeId}`,
+              run: () => openSync(record as ServerCenterApi.ServerNode),
+            },
+          ]"
+        />
+      </template>
+    </a-table>
 
     <VerifyDialog v-model:open="verifyOpen" :request="verifyRequest" />
     <a-modal

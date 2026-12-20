@@ -18,6 +18,7 @@ withDefaults(
 <template>
   <a-pagination
     v-if="total > 0 && (!hideOnSinglePage || total > pageSize)"
+    show-size-changer
     v-bind="$attrs"
     class="list-pagination"
     :total="total"
@@ -41,6 +42,10 @@ withDefaults(
   flex-wrap: wrap;
   row-gap: 8px;
   justify-content: flex-end;
+}
+
+.list-pagination.ant-pagination :deep(.ant-pagination-options-size-changer) {
+  min-inline-size: 7.5em;
 }
 
 .list-pagination.ant-pagination :deep(.ant-pagination-total-text) {

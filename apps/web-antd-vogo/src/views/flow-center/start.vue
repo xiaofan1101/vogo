@@ -28,7 +28,7 @@ const detailID = ref('');
 const detailOpen = ref(false);
 const applying = ref(false);
 const info = reactive({ title: '', businessKey: '', priority: 'normal' });
-const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 async function load() {
   loading.value = true;
   try {
@@ -129,10 +129,9 @@ onMounted(load);
       </div>
     </a-spin>
     <ListPagination
-      hide-on-single-page
       :loading="loading"
       v-model:current="pagination.current"
-      :page-size="pagination.pageSize"
+      v-model:page-size="pagination.pageSize"
       :total="pagination.total"
       class="mt-5 text-end"
       @change="load"

@@ -163,7 +163,7 @@ describe('identity sync preview', () => {
     await flush();
     second.resolve(page('page-two', 45));
     await flush();
-    expect(api.items).toHaveBeenLastCalledWith({ runId: '1', page: 3, pageSize: 20 });
+    expect(api.items).toHaveBeenLastCalledWith({ runId: '1', page: 3, pageSize: 10 });
     expect(document.body.textContent).toContain('page-three');
     expect(document.body.textContent).not.toContain('page-two');
     expect(applyButton().disabled).toBe(false);

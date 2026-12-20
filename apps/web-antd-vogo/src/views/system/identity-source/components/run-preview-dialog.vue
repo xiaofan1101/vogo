@@ -28,7 +28,7 @@ const runId = computed(() => (open.value ? props.run?.id : undefined));
 const showApply = computed(() => props.canApply && props.run?.status === 'ready');
 const preview = shallowRef<{ items: IdentityItem[]; runId: string }>();
 const itemsLoading = ref(false);
-const itemPaging = reactive({ current: 1, pageSize: 20, total: 0 });
+const itemPaging = reactive({ current: 1, pageSize: 10, total: 0 });
 const itemColumns = computed(() => [
   identityField('objectType', 130),
   identityField('name', LIST_WIDTH.name),

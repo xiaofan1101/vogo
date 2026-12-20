@@ -215,19 +215,24 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 		out.FormData = i.FormData.Map()
 		out.Tasks = []fm.Task{}
 		out.PendingTasks = []fm.Task{}
-		taskPage, eventPage := 1, 1
+		var history fm.DetailPages
 		if len(pages) > 0 {
-			taskPage = pages[0].TaskPage
-			eventPage = pages[0].EventPage
+			history = pages[0]
 		}
-		if taskPage < 1 {
-			taskPage = 1
-		}
-		if eventPage < 1 {
-			eventPage = 1
-		}
-		if taskPage > 1000000 || eventPage > 1000000 {
+		if history.TaskPage > 1000000 || history.EventPage > 1000000 {
 			return invalid("flow.page_out_of_range")
+		}
+		if history.TaskPageSize < 0 || history.EventPageSize < 0 {
+			return invalid("common.page_size_too_small")
+		}
+		if history.TaskPageSize > 100 || history.EventPageSize > 100 {
+			return invalid("common.page_size_max_100")
+		}
+		if history.TaskPageSize == 0 {
+			history.TaskPageSize = 10
+		}
+		if history.EventPageSize == 0 {
+			history.EventPageSize = 10
 		}
 		taskQuery := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: bizctx.TenantID(ctx), InstanceId: id})
 		out.TaskTotal, e = taskQuery.Count()
@@ -241,7 +246,7 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 		}
 		out.Events = []fm.Event{}
 		var tasks []entity.FlowTask
-		if e = taskQuery.Fields("id,step_index,step_name,round,assignee_id,assignee_name,original_user_id,kind,status,due_at,completed_at").OrderDesc("round").OrderDesc("step_index").OrderDesc("id").Page(taskPage, 20).Scan(&tasks); e != nil {
+		if e = taskQuery.Fields("id,step_index,step_name,round,assignee_id,assignee_name,original_user_id,kind,status,due_at,completed_at").OrderDesc("round").OrderDesc("step_index").OrderDesc("id").Page(max(1, history.TaskPage), history.TaskPageSize).Scan(&tasks); e != nil {
 			return e
 		}
 		for _, task := range tasks {
@@ -257,7 +262,7 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 			out.PendingTasks = append(out.PendingTasks, taskOutput(task))
 		}
 		var events []entity.FlowEvent
-		if e = eventQuery.Fields("id,actor_id,actor_name,action,comment,text_params,created_at").OrderDesc("created_at").OrderDesc("id").Page(eventPage, 50).Scan(&events); e != nil {
+		if e = eventQuery.Fields("id,actor_id,actor_name,action,comment,text_params,created_at").OrderDesc("created_at").OrderDesc("id").Page(max(1, history.EventPage), history.EventPageSize).Scan(&events); e != nil {
 			return e
 		}
 		for _, v := range events {

@@ -5,6 +5,9 @@
     "unavailable": "غير متاح"
   },
   "online": {
+    "location": "موقع عنوان IP",
+    "duration": "مدة تسجيل الدخول",
+    "summary": "القائمة الحالية · عدد الحسابات {accounts} · عدد الجلسات {sessions}",
     "confirmKick": "تأكيد الإخراج القسري",
     "ip": "عنوان IP لتسجيل الدخول",
     "kick": "إخراج قسري",

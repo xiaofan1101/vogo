@@ -16,7 +16,6 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/test/gtest"
 
-	"vogo/internal/model"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -440,7 +439,7 @@ func TestOnlineCountAndListUseIndexesWithoutScanningRedis(t *testing.T) {
 
 // 在线用户列表只保留数据范围内账号的会话，隐藏用户名或姓名字段时不返回对应值。
 func TestFilterOnlineItemsAppliesDataScopeAndFieldVisibility(t *testing.T) {
-	items := []model.OnlineItem{
+	items := []onlineSession{
 		{UserId: 1, Username: "alice", RealName: "爱丽丝", Ip: "10.0.0.1"},
 		{UserId: 2, Username: "bob", RealName: "鲍勃", Ip: "10.0.0.2"},
 	}

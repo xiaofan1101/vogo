@@ -136,8 +136,10 @@ export const getFlowInstancesApi = (params: FlowQuery, options?: ListRequestOpti
     `${base}/instances`,
     { params, ...options },
   );
-export const getFlowDetailApi = (id: string, pages?: { eventPage: number; taskPage: number }) =>
-  requestClient.get<FlowDetail>(`${base}/instances/detail`, { params: { id, ...pages } });
+export const getFlowDetailApi = (
+  id: string,
+  pages?: { eventPage: number; eventPageSize: number; taskPage: number; taskPageSize: number },
+) => requestClient.get<FlowDetail>(`${base}/instances/detail`, { params: { id, ...pages } });
 export const startFlowApi = (data: {
   businessKey: string;
   definitionId: string;

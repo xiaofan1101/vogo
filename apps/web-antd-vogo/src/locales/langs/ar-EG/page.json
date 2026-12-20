@@ -23,6 +23,9 @@
     "activeTrend": "اتجاه النشاط"
   },
   "list": {
+    "previousColumns": "الأعمدة السابقة",
+    "scrollColumns": "تمرير الجدول أفقيا",
+    "nextColumns": "الأعمدة التالية",
     "total": "الإجمالي {total} سجل",
     "totalCapped": "{total}+ سجل؛ يمكن تصفح أول {total} فقط. استخدم عوامل التصفية لتضييق النتائج.",
     "totalCounting": "{total}+ سجل؛ جارٍ حساب العدد الإجمالي…",

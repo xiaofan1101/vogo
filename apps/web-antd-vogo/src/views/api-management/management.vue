@@ -63,7 +63,7 @@ const open = ref(false);
 const secret = ref('');
 const keyword = ref('');
 const statusFilter = ref<number>();
-const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChanger: true });
+const pagination = reactive({ current: 1, pageSize: 10, total: 0, showSizeChanger: true });
 const scopeDefaults = (): APIScope => ({
   configAppId: '0',
   configEnvironmentId: '0',
@@ -409,7 +409,7 @@ onMounted(load);
       :pagination="
         mode === 'tokens'
           ? pagination
-          : { current: pagination.current, pageSize: pagination.pageSize, hideOnSinglePage: true }
+          : { current: pagination.current, pageSize: pagination.pageSize }
       "
       @change="
         (page: TablePaginationConfig) => {

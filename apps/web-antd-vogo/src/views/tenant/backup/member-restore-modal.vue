@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { TenantBackupApi, TenantMemberRestoreApi } from '#/api/platform/backup';
 
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
 
@@ -17,6 +17,8 @@ import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
+import { useRestoreTasks } from './restore-tasks';
+
 defineOptions({ name: 'TenantMemberRestoreModal' });
 
 const props = defineProps<{ record?: TenantBackupApi.Item }>();
@@ -26,15 +28,15 @@ const open = defineModel<boolean>('open', { default: false });
 const MAX_MEMBER_IDS = 1000;
 /** 全角逗号（U+FF0C，十进制 65292），按码位写 */
 const FULL_WIDTH_COMMA = String.fromCodePoint(65_292);
-/** 有排队或进行中的任务时刷新进度的间隔 */
-const REFRESH_INTERVAL_MS = 3000;
 
 const form = reactive({ memberIds: '', scope: 'members' as TenantMemberRestoreApi.Scope });
 const submitting = ref(false);
-const tasks = ref<TenantMemberRestoreApi.Item[]>([]);
+const { loadTasks, pagination, tasks } = useRestoreTasks(
+  () => (open.value ? props.record?.id : undefined),
+  getMemberRestoreListApi,
+);
 const detail = ref<TenantMemberRestoreApi.Detail>();
 const detailOpen = ref(false);
-let timer: ReturnType<typeof setTimeout> | undefined;
 
 const statusMap = computed<Record<string, { color: string; text: string }>>(() => ({
   failed: { color: 'red', text: $t('tenant.common.failed') },
@@ -114,22 +116,6 @@ function parseMemberIds(text: string) {
   ];
 }
 
-function stopRefresh() {
-  if (timer) clearTimeout(timer);
-  timer = undefined;
-}
-
-async function loadTasks() {
-  const record = props.record;
-  if (!record) return;
-  stopRefresh();
-  const res = await getMemberRestoreListApi({ backupId: record.id, page: 1, pageSize: 20 });
-  tasks.value = res.items;
-  if (open.value && res.items.some((item) => ['queued', 'running'].includes(item.status))) {
-    timer = setTimeout(loadTasks, REFRESH_INTERVAL_MS);
-  }
-}
-
 async function submit() {
   const record = props.record;
   if (!record) return;
@@ -162,13 +148,8 @@ watch(open, (value) => {
   if (value) {
     form.memberIds = '';
     form.scope = 'members';
-    loadTasks();
-  } else {
-    stopRefresh();
   }
 });
-
-onBeforeUnmount(stopRefresh);
 </script>
 
 <template>
@@ -216,7 +197,8 @@ onBeforeUnmount(stopRefresh);
     <a-table
       :columns="taskColumns"
       :data-source="tasks"
-      :pagination="false"
+      :pagination="pagination"
+      @change="loadTasks"
       :scroll="{ x: 940 }"
       row-key="id"
       size="small"
@@ -272,7 +254,6 @@ onBeforeUnmount(stopRefresh);
         :columns="skipColumns"
         :data-source="detail?.skips || []"
         :locale="{ emptyText: $t('tenant.backup.memberRestore.noSkips') }"
-        :pagination="{ pageSize: 20 }"
         :row-key="(skip: TenantMemberRestoreApi.Skip) => `${skip.memberId}-${skip.column}`"
         :scroll="{ x: 700 }"
         size="small"

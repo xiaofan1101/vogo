@@ -123,4 +123,25 @@ describe('恢复租户备份的弹窗', () => {
     await vi.advanceTimersByTimeAsync(RESTORE_REFRESH_INTERVAL_MS * 2);
     expect(mocks.list).toHaveBeenCalledTimes(3);
   });
+
+  it('查看旧记录时仍跟踪首页正在执行的任务，完成后保留当前页', async () => {
+    let active = true;
+    mocks.list.mockImplementation(async ({ page }) => ({
+      items: [task(page === 1 && active ? 'running' : 'success', { id: String(page) })],
+      total: 15,
+    }));
+    const { restored } = await mountModal();
+    const ok = [...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')].at(-1);
+    document.querySelector<HTMLElement>('.ant-pagination-item-2')!.click();
+    await flush();
+    expect(mocks.list).toHaveBeenCalledWith({ backupId: 'b1', page: 2, pageSize: 10 });
+    expect(ok?.disabled).toBe(true);
+    expect(restored).not.toHaveBeenCalled();
+    active = false;
+    await vi.advanceTimersByTimeAsync(RESTORE_REFRESH_INTERVAL_MS);
+    await flush();
+    expect(restored).toHaveBeenCalledTimes(1);
+    expect(ok?.disabled).toBe(false);
+    expect(document.querySelector('.ant-pagination-item-active')?.textContent).toBe('2');
+  });
 });

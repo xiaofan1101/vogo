@@ -5,6 +5,7 @@ import type { ListFilterValues } from '#/utils/list-filters';
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
+import { IconifyIcon } from '@vben/icons';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -275,14 +276,14 @@ const siblingOrder = useSiblingOrder(
         @enable="handleBatchStatus(true)"
       />
     </template>
-    <a-alert
-      v-if="canSort && !hasOrderFilters(applied)"
-      class="mb-4"
-      :message="$t('system.texts.dragMenuToSort')"
-      show-icon
-      type="info"
-    />
+    <template v-if="canSort && !hasOrderFilters(applied)" #actions>
+      <span class="inline-flex items-center gap-1 text-sm text-muted-foreground">
+        <IconifyIcon icon="lucide:info" class="size-4 shrink-0" aria-hidden="true" />
+        {{ $t('system.texts.dragMenuToSort') }}
+      </span>
+    </template>
     <a-table
+      main-table
       v-model:expanded-row-keys="expandedRowKeys"
       :columns="columns"
       :data-source="filteredList"

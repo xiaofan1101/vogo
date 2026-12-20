@@ -5,6 +5,9 @@
     "unavailable": "利用不可"
   },
   "online": {
+    "location": "IP の所在地",
+    "duration": "ログイン経過時間",
+    "summary": "現在の一覧 · {accounts} アカウント · {sessions} セッション",
     "confirmKick": "強制ログアウトの確認",
     "ip": "ログイン IP",
     "kick": "強制ログアウト",

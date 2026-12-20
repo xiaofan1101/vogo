@@ -59,7 +59,7 @@ const documents = ref<CmsDocumentApi.DocumentItem[]>([]);
 const listTotal = useListTotal();
 const pagination = reactive({
   current: 1,
-  pageSize: 20,
+  pageSize: 10,
   showTotal: listTotal.text,
   total: 0,
 });
@@ -475,7 +475,8 @@ useFieldAccess('cms:doc');
             row-key="id"
             @change="
               (page: TablePaginationConfig) => {
-                pagination.current = page.current || 1;
+                pagination.current = page.current ?? 1;
+                pagination.pageSize = page.pageSize ?? pagination.pageSize;
                 loadData();
               }
             "

@@ -117,11 +117,11 @@ func ParseLoginUserAgent(userAgent string) (browser, osName string) {
 func parseLoginUserAgent(userAgent string) (browser, osName string) {
 	ua := strings.ToLower(userAgent)
 	switch {
-	case strings.Contains(ua, "edg/"):
+	case strings.Contains(ua, "edg/"), strings.Contains(ua, "edga/"), strings.Contains(ua, "edgios/"):
 		browser = "Edge"
-	case strings.Contains(ua, "chrome/"):
+	case strings.Contains(ua, "chrome/"), strings.Contains(ua, "crios/"):
 		browser = "Chrome"
-	case strings.Contains(ua, "firefox/"):
+	case strings.Contains(ua, "firefox/"), strings.Contains(ua, "fxios/"):
 		browser = "Firefox"
 	case strings.Contains(ua, "safari/"):
 		browser = "Safari"
@@ -132,14 +132,15 @@ func parseLoginUserAgent(userAgent string) (browser, osName string) {
 	switch {
 	case strings.Contains(ua, "windows"):
 		osName = "Windows"
-	case strings.Contains(ua, "mac os"):
-		osName = "macOS"
-	case strings.Contains(ua, "linux"):
-		osName = "Linux"
+	// 移动端也会携带 Linux 或 like Mac OS X，先判断移动系统。
 	case strings.Contains(ua, "android"):
 		osName = "Android"
 	case strings.Contains(ua, "iphone") || strings.Contains(ua, "ipad"):
 		osName = "iOS"
+	case strings.Contains(ua, "mac os"):
+		osName = "macOS"
+	case strings.Contains(ua, "linux"):
+		osName = "Linux"
 	default:
 		osName = "Unknown"
 	}

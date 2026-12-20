@@ -23,6 +23,9 @@
     "activeTrend": "Andamento dell'attività"
   },
   "list": {
+    "previousColumns": "Colonne precedenti",
+    "scrollColumns": "Scorri la tabella orizzontalmente",
+    "nextColumns": "Colonne successive",
     "total": "{total} record in totale",
     "totalCapped": "{total}+ record; è possibile scorrere solo i primi {total}. Restringere con i filtri.",
     "totalCounting": "{total}+ record; calcolo del totale in corso…",

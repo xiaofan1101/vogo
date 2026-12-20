@@ -5,6 +5,9 @@
     "unavailable": "Nicht verfügbar"
   },
   "online": {
+    "location": "IP-Standort",
+    "duration": "Angemeldet seit",
+    "summary": "Aktuelle Liste · Konten {accounts} · Sitzungen {sessions}",
     "confirmKick": "Abmeldung erzwingen bestätigen",
     "ip": "Anmelde-IP",
     "kick": "Abmeldung erzwingen",

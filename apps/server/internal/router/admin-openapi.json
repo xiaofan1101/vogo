@@ -8339,6 +8339,13 @@
             "format": "int32",
             "type": "integer"
           },
+          "eventPageSize": {
+            "default": 10,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
           "id": {
             "format": "int64",
             "minimum": 1,
@@ -8347,6 +8354,13 @@
           "taskPage": {
             "default": 1,
             "format": "int32",
+            "type": "integer"
+          },
+          "taskPageSize": {
+            "default": 10,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
             "type": "integer"
           }
         },
@@ -15948,16 +15962,22 @@
       },
       "vogo.api.admin.monitor.online.v1.Item": {
         "properties": {
+          "browser": {
+            "type": "string"
+          },
           "ip": {
+            "type": "string"
+          },
+          "location": {
             "type": "string"
           },
           "loginTime": {
             "type": "string"
           },
-          "realName": {
+          "os": {
             "type": "string"
           },
-          "userAgent": {
+          "realName": {
             "type": "string"
           },
           "userId": {
@@ -48757,11 +48777,35 @@
           },
           {
             "in": "query",
+            "name": "taskPageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "eventPage",
             "required": false,
             "schema": {
               "default": 1,
               "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eventPageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer"
             }
           },

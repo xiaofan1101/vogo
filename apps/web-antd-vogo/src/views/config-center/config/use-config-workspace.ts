@@ -95,8 +95,15 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
   async function loadApps() {
     const current = appSorting.start();
     try {
-      const data = await getConfigAppsApi({ ...appSorting.params, page: 1, pageSize: 200 });
-      if (current.accept()) apps.value = data.items;
+      // 目录在本地分页，也用于按路由定位应用。接口单次最多返回 200 个应用。
+      const params = { ...appSorting.params, pageSize: 200 };
+      const { items, total } = await getConfigAppsApi({ ...params, page: 1 });
+      const catalog = [...items];
+      for (let page = 2; current.current() && (page - 1) * params.pageSize < total; page++) {
+        const data = await getConfigAppsApi({ ...params, page });
+        catalog.push(...data.items);
+      }
+      if (current.accept()) apps.value = catalog;
     } finally {
       current.finish();
     }

@@ -67,6 +67,7 @@ const open = ref(false);
 const previewOpen = ref(false);
 const recipientCount = useListTotal();
 const recipientPage = ref(1);
+const recipientPageSize = ref(10);
 let recipientRequest = 0;
 const recipientsOpen = ref(false);
 const rows = ref<MemberApi.NoticeItem[]>([]);
@@ -78,7 +79,7 @@ const recipientSelection = useTableExportSelection(() =>
 );
 const recipientTotal = ref(0);
 const recipientNoticeId = ref('');
-const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const search = reactive({
   keyword: '',
   status: undefined as number | undefined,
@@ -280,16 +281,17 @@ function showPreview(record: MemberApi.NoticeItem) {
   previewOpen.value = true;
 }
 
-async function loadRecipients(page = 1) {
+async function loadRecipients(page = 1, pageSize = recipientPageSize.value) {
   const seq = ++recipientRequest;
   const params = {
     noticeId: recipientNoticeId.value,
     page,
-    pageSize: 20,
+    pageSize,
   };
   const data = await getMemberNoticeRecipientsApi(params);
   if (seq !== recipientRequest) return false;
   recipientPage.value = page;
+  recipientPageSize.value = pageSize;
   recipients.value = data.items;
   recipientTotal.value = data.total;
   recipientCount.update(data, (options) =>
@@ -444,7 +446,8 @@ function moreActions(record: MemberApi.NoticeItem) {
         row-key="id"
         @change="
           (page: TablePaginationConfig) => {
-            pagination.current = page.current || 1;
+            pagination.current = page.current ?? 1;
+            pagination.pageSize = page.pageSize ?? pagination.pageSize;
             loadData();
           }
         "
@@ -569,13 +572,14 @@ function moreActions(record: MemberApi.NoticeItem) {
             :data-source="recipients"
             :pagination="{
               current: recipientPage,
-              pageSize: 20,
-              showSizeChanger: false,
+              pageSize: recipientPageSize,
               total: recipientTotal,
               showTotal: recipientCount.text,
             }"
             row-key="memberId"
-            @change="(page: TablePaginationConfig) => loadRecipients(page.current || 1)"
+            @change="
+              (page: TablePaginationConfig) => loadRecipients(page.current ?? 1, page.pageSize)
+            "
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'username'">{{

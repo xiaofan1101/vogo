@@ -1,14 +1,32 @@
 import type { Slots } from 'vue';
 
+import type { OnlineApi } from '#/api/monitor/online';
+
 import { createApp, h, nextTick } from 'vue';
 
-import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { registerAntdComponents } from '#/adapter/antd-components';
 
 import OnlineUserPage from '../index.vue';
 
-const api = vi.hoisted(() => ({ canKick: true, kick: vi.fn(), list: vi.fn() }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+const api = vi.hoisted(() => ({ canKick: true, hideName: false, kick: vi.fn(), list: vi.fn() }));
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: 'test' }) }));
+vi.mock('#/api/core/field-access', () => ({
+  getFieldAccessApi: async () => ({
+    modes: { 'system:user': api.hideName ? { realName: 'hidden' } : {} },
+    routes: {},
+  }),
+}));
+vi.mock('#/locales', () => ({
+  $t: (key: string, values: Record<string, number>) => {
+    if (key === 'monitor.online.summary')
+      return `${values.accounts} accounts, ${values.sessions} sessions`;
+    if (key === 'monitor.server.uptimeHours') return `${values.value}h`;
+    if (key === 'monitor.server.uptimeMinutes') return `${values.value}m`;
+    return key;
+  },
+}));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => api.canKick }) }));
 vi.mock('#/api/monitor/online', () => ({
   getOnlineListApi: api.list,
@@ -17,7 +35,7 @@ vi.mock('#/api/monitor/online', () => ({
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.batch?.(), slots.default?.()]);
+      return () => h('main', [slots.titleExtra?.(), slots.batch?.(), slots.default?.()]);
     },
   },
 }));
@@ -34,22 +52,41 @@ async function flush() {
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
+  vi.useRealTimers();
   vi.clearAllMocks();
   api.canKick = true;
+  api.hideName = false;
 });
 
+const alice: OnlineApi.Item = {
+  ip: '10.0.0.8',
+  loginTime: '2026-12-09T09:00:00Z',
+  userId: '9',
+  username: 'alice',
+  realName: 'Alice Green',
+  location: 'Internal',
+  browser: 'Firefox',
+  os: 'Windows',
+};
 const sessions = [
-  { ip: '10.0.0.8', loginTime: '2026-12-09 09:00:00', userId: '9', username: 'alice' },
-  { ip: '10.0.0.9', loginTime: '2026-12-09 09:30:00', userId: '9', username: 'alice' },
-  { ip: '10.0.0.7', loginTime: '2026-12-09 10:00:00', userId: '12', username: 'bob' },
+  alice,
+  { ...alice, ip: '10.0.0.9', loginTime: '2026-12-09T09:30:00Z' },
+  {
+    ...alice,
+    ip: '10.0.0.7',
+    loginTime: '2026-12-09T10:00:00Z',
+    userId: '12',
+    username: 'bob',
+    realName: 'Bob',
+  },
 ];
 
-async function mountPage() {
-  api.list.mockResolvedValue({ items: sessions, total: sessions.length });
+async function mountPage(items = sessions) {
+  api.list.mockResolvedValue({ items, total: items.length });
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({ render: () => h(OnlineUserPage) });
-  app.use(Antd);
+  registerAntdComponents(app);
   app.mount(host);
   cleanup.push(() => {
     app.unmount();
@@ -66,6 +103,34 @@ function kickButton(host: ParentNode) {
 }
 
 describe('online user list', () => {
+  it('separates accounts from sessions and shows the login environment and elapsed time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-09T10:23:00Z'));
+    const host = await mountPage();
+    expect(host.textContent).toContain('2 accounts, 3 sessions');
+    const row = host.querySelector('.ant-table-row')!;
+    for (const text of ['Alice Green', 'Internal', 'Firefox', 'Windows', '1h23m']) {
+      expect(row.textContent).toContain(text);
+    }
+  });
+
+  it('does not show a hidden name in a cell or a tooltip', async () => {
+    api.hideName = true;
+    const host = await mountPage();
+    expect(host.innerHTML).not.toContain('Alice Green');
+    expect(host.textContent).toContain('Firefox');
+    expect(host.textContent).not.toContain('system.texts.name');
+  });
+
+  it('keeps same-second logins from one IP independently selectable', async () => {
+    const host = await mountPage([alice, { ...alice, browser: 'Chrome' }]);
+    const checks = host.querySelectorAll<HTMLInputElement>('tbody .ant-checkbox-input');
+    checks[0]!.click();
+    await flush();
+    expect([...checks].map((item) => item.checked)).toEqual([true, false]);
+    expect(host.textContent).toContain('1 accounts, 2 sessions');
+  });
+
   it('lists every session returned in the backend list result', async () => {
     const host = await mountPage();
 

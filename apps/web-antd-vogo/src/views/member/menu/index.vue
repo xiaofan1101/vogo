@@ -298,6 +298,7 @@ const siblingOrder = useSiblingOrder(
     ></template>
     <div v-access:code="'member:menu:list'">
       <a-table
+        main-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="filteredList"

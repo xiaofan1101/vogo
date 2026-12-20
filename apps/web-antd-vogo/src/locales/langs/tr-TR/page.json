@@ -23,6 +23,9 @@
     "activeTrend": "Aktiflik eğilimi"
   },
   "list": {
+    "previousColumns": "Önceki sütunlar",
+    "scrollColumns": "Tabloyu yatay kaydır",
+    "nextColumns": "Sonraki sütunlar",
     "total": "Toplam {total} kayıt",
     "totalCapped": "{total}+ kayıt; yalnızca ilk {total} kayıt görüntülenebilir. Sonuçları filtrelerle daraltın.",
     "totalCounting": "{total}+ kayıt; toplam sayılıyor…",

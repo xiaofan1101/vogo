@@ -16,10 +16,13 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/iplocation"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemaccess "vogo/internal/service/system/access"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemguard "vogo/internal/service/system/guard"
 	"vogo/utility/batchids"
 	"vogo/utility/viewtime"
@@ -379,20 +382,19 @@ func (s *Service) List(ctx context.Context) (*model.OnlineListOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	items := make([]model.OnlineItem, 0, len(sessions))
-	for _, session := range sessions {
-		items = append(items, model.OnlineItem{
-			UserId:    session.UserId,
-			Username:  session.Username,
-			RealName:  session.RealName,
-			Ip:        session.Ip,
-			UserAgent: session.UserAgent,
-			LoginTime: session.LoginTime,
-		})
-	}
-	items, err = visibleOnlineItems(ctx, tenantId, items)
+	sessions, err = visibleOnlineItems(ctx, tenantId, sessions)
 	if err != nil {
 		return nil, err
+	}
+	// 只解析有权查看的会话，原始 User-Agent 和会话标识留在服务端。
+	items := make([]model.OnlineItem, 0, len(sessions))
+	for _, session := range sessions {
+		browser, osName := systemauditlog.ParseLoginUserAgent(session.UserAgent)
+		items = append(items, model.OnlineItem{
+			UserId: session.UserId, Username: session.Username, RealName: session.RealName,
+			Ip: session.Ip, Location: i18n.T(ctx, iplocation.Lookup(session.Ip), nil),
+			Browser: browser, Os: osName, LoginTime: session.LoginTime,
+		})
 	}
 	return &model.OnlineListOutput{Items: items, Total: len(items)}, nil
 }
@@ -444,7 +446,7 @@ func onlineTenantMemberMatches(member string, session onlineSession) bool {
 }
 
 // visibleOnlineItems 只保留操作人数据范围内账号的会话，用户名、姓名按用户字段权限返回。
-func visibleOnlineItems(ctx context.Context, tenantId string, items []model.OnlineItem) ([]model.OnlineItem, error) {
+func visibleOnlineItems(ctx context.Context, tenantId string, items []onlineSession) ([]onlineSession, error) {
 	policy, err := systemaccess.CurrentFieldPolicy(ctx)
 	if err != nil {
 		return nil, err
@@ -471,8 +473,8 @@ func visibleOnlineItems(ctx context.Context, tenantId string, items []model.Onli
 	return filterOnlineItems(items, visible, policy.Visible("system:user.username"), policy.Visible("system:user.realName")), nil
 }
 
-func filterOnlineItems(items []model.OnlineItem, visibleUserIds []int64, showUsername, showRealName bool) []model.OnlineItem {
-	result := make([]model.OnlineItem, 0, len(items))
+func filterOnlineItems(items []onlineSession, visibleUserIds []int64, showUsername, showRealName bool) []onlineSession {
+	result := make([]onlineSession, 0, len(items))
 	for _, item := range items {
 		if !batchids.Contains(visibleUserIds, item.UserId) {
 			continue

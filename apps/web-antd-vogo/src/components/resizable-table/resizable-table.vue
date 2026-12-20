@@ -7,7 +7,17 @@ import type { ResizableTableColumn } from './column-resize';
 
 import type { ListSorting, SortResource } from '#/composables/use-list-sorting';
 
-import { cloneVNode, computed, isVNode, onBeforeUnmount, onMounted, ref, useAttrs } from 'vue';
+import {
+  cloneVNode,
+  computed,
+  isVNode,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useAttrs,
+  watch,
+} from 'vue';
 
 import { useElementSize } from '@vueuse/core';
 import { message, Table } from 'ant-design-vue';
@@ -29,6 +39,7 @@ import { currentPageRows, exportFileName, pageCounts } from './export-page';
 import { renderCellText } from './render-cell-text';
 import { injectTableExport } from './table-export';
 import TableExportButton from './table-export-button.vue';
+import TableScrollbar from './table-scrollbar.vue';
 
 /**
  * 页面里的表格：注册成 a-table 和 ATable（见 index.ts），所有页面模板里的表格都用它。
@@ -48,6 +59,8 @@ const props = withDefaults(
     dataSource?: TableProps['dataSource'];
     disableExport?: boolean;
     loading?: TableProps['loading'];
+    /** 不分页的独立主列表也可使用表体滚动。详情表、同页的多张表不传。 */
+    mainTable?: boolean;
     pagination?: TableProps['pagination'];
     scroll?: TableProps['scroll'];
     sorting?: ListSorting;
@@ -73,14 +86,14 @@ const emit = defineEmits<{ resizeColumn: [width: number, column: ResizableTableC
 
 const attrs = useAttrs();
 const container = ref<HTMLElement>();
-// 主表直接位于页面正文中，或在一层权限容器、主列表页签内。
+// 主表位于正文、单层权限容器、分栏的主内容区或主列表页签内。
 // 抽屉、展开行和独立设置了纵向滚动的表格继续使用自己的布局。
 const isMainTable = computed(
   () =>
-    props.pagination !== false &&
+    (props.mainTable || props.pagination !== false) &&
     props.scroll?.y === undefined &&
     container.value?.parentElement?.matches(
-      '.business-data-view__body, .business-data-view__body > div, .business-data-view__body > .ant-tabs .ant-tabs-tabpane',
+      '.business-data-view__body, .business-data-view__body > div, .business-data-view__body > .list-page-split > section, .business-data-view__body > .ant-tabs .ant-tabs-tabpane',
     ),
 );
 const { width: availableWidth } = useElementSize(container);
@@ -89,6 +102,21 @@ const narrow = computed(
   () => availableWidth.value > 0 && availableWidth.value < NARROW_TABLE_WIDTH,
 );
 const tableRef = ref<{ $el?: HTMLElement }>();
+const scrollBody = shallowRef<HTMLElement>();
+// 有无纵向滚动时 Ant Design 渲染的表体元素不同。切换后要等表格按新设置渲染完再查找，渲染前查到的是旧结构。
+function findScrollBody() {
+  scrollBody.value =
+    tableRef.value?.$el?.querySelector<HTMLElement>(
+      props.scroll?.y === undefined ? '.ant-table-content' : '.ant-table-body',
+    ) ?? undefined;
+}
+onMounted(findScrollBody);
+watch(() => props.scroll?.y === undefined, findScrollBody, { flush: 'post' });
+function scrollToTop() {
+  if (scrollBody.value) scrollBody.value.scrollTop = 0;
+}
+defineExpose({ scrollToTop });
+
 const widths = ref<Record<string, number>>({});
 
 const inherited = useFieldAccess();
@@ -207,8 +235,8 @@ function tableAttrs() {
 
 const pagination = computed(() => {
   const options = props.pagination;
-  if (options === false || options.showTotal) return options;
-  return { ...options, showTotal: formatListTotal };
+  if (options === false) return false;
+  return { showSizeChanger: true, ...options, showTotal: options.showTotal ?? formatListTotal };
 });
 
 // Ant Design 在总数为 0 或设置了 hideOnSinglePage 且只有一页时不渲染分页器。
@@ -312,6 +340,7 @@ async function exportPage(selectedOnly: boolean) {
         <slot v-if="forwardsSlot(name, slotProps)" :name="name" v-bind="slotProps ?? {}"></slot>
       </template>
     </Table>
+    <TableScrollbar v-if="scrollBody" :body="scrollBody" />
     <div
       v-if="standaloneTotal !== undefined"
       class="app-table__total"
@@ -333,6 +362,27 @@ async function exportPage(selectedOnly: boolean) {
 <style scoped>
 .app-table {
   position: relative;
+  min-width: 0;
+}
+
+/* 只在自定义条就绪后将原生横条高度设为零，保留触控板滚动。给原生滚动条写样式后浏览器不再画默认滑块，
+   表体同时纵向滚动时要补上纵条的滑块，否则只剩一条空白槽。 */
+.app-table
+  :deep(
+    .ant-table-container:has(> .table-scrollbar)
+      > :is(.ant-table-content, .ant-table-body)::-webkit-scrollbar
+  ) {
+  width: 10px;
+  height: 0;
+}
+
+.app-table
+  :deep(
+    .ant-table-container:has(> .table-scrollbar)
+      > :is(.ant-table-content, .ant-table-body)::-webkit-scrollbar-thumb
+  ) {
+  background: hsl(var(--muted-foreground) / 60%);
+  border-radius: 8px;
 }
 
 /* 表头和表体共用一张表，横向滚动、列宽与固定列保持同步。排除单元格里的嵌套表格。 */
@@ -355,7 +405,9 @@ async function exportPage(selectedOnly: boolean) {
 }
 
 @media (width >= 768px) {
-  .business-data-view--scroll .app-table--main {
+  /* 分栏由各栏自己分配空间，主表保持栏内滚动，避免长列表带动侧栏。 */
+  .business-data-view--scroll .app-table--main,
+  .list-page-split > section > .app-table--main {
     &:deep(.ant-table-content:not(.ant-table-cell *)) {
       flex-basis: var(--list-min-height);
       height: 0;
@@ -379,6 +431,11 @@ async function exportPage(selectedOnly: boolean) {
       height: 1px;
     }
   }
+}
+
+/* 小号分页器也要给三位数的条数选项留够空间。 */
+.app-table :deep(.ant-pagination-options-size-changer) {
+  min-inline-size: 7.5em;
 }
 
 /* 总数提示可能比整行还长，允许它在分页栏内换行。 */

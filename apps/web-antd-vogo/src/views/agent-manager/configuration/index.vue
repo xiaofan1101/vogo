@@ -70,8 +70,8 @@ const environments = ref<AgentManagerApi.RuntimeEnvironmentOption[]>([]);
 const configurations = ref<AgentManagerApi.AgentConfiguration[]>([]);
 const authorities = ref<AgentManagerApi.CertificateAuthority[]>([]);
 
-const configurationPagination = reactive({ current: 1, pageSize: 20, total: 0 });
-const authorityPagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const configurationPagination = reactive({ current: 1, pageSize: 10, total: 0 });
+const authorityPagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const configurationFilter = reactive({ environmentId: undefined as string | undefined });
 const authorityFilter = reactive({ environmentId: undefined as string | undefined });
 

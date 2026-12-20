@@ -51,7 +51,7 @@ const saving = ref(false);
 const editOpen = ref(false);
 const testOpen = ref(false);
 const rows = ref<MonitorOperationsApi.AlertRuleItem[]>([]);
-const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const search = reactive({
   metric: undefined as string | undefined,
   name: '',
@@ -354,7 +354,8 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
         row-key="id"
         @change="
           (page: TablePaginationConfig) => {
-            pagination.current = page.current || 1;
+            pagination.current = page.current ?? 1;
+            pagination.pageSize = page.pageSize ?? pagination.pageSize;
             loadData();
           }
         "

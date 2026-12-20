@@ -117,7 +117,7 @@ describe('config change history', () => {
     await flush();
 
     expect(mocks.get).toHaveBeenCalledWith('/admin/config/changes', {
-      params: { key: undefined, page: 1, pageSize: 20 },
+      params: { key: undefined, page: 1, pageSize: 10 },
     });
     const drawer = document.querySelector<HTMLElement>('.ant-drawer-content')!;
     expect(drawer.querySelector('.ant-drawer-title')?.textContent).toBe(

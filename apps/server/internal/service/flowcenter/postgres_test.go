@@ -613,8 +613,21 @@ func TestFlowManagementScopeAndHistoryPaginationPostgres(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		if len(first.Events) != 50 || len(second.Events) != first.EventTotal-50 || first.Events[49].ID == second.Events[0].ID {
+		if len(first.Events) != 10 || len(second.Events) != 10 || first.Events[9].ID == second.Events[0].ID {
 			return errors.New("history pagination lost or duplicated records")
+		}
+		resized, e := New().Detail(viewer, id, fm.DetailPages{TaskPage: 2, TaskPageSize: 1, EventPage: 2, EventPageSize: 50})
+		if e != nil {
+			return e
+		}
+		if len(first.Tasks) != 2 || len(resized.Tasks) != 1 || resized.Tasks[0].ID != first.Tasks[1].ID ||
+			len(resized.Events) != first.EventTotal-50 || resized.EventTotal != first.EventTotal || resized.TaskTotal != first.TaskTotal {
+			return errors.New("task and event page sizes did not apply independently")
+		}
+		for _, invalidSize := range []fm.DetailPages{{TaskPageSize: 101}, {EventPageSize: 101}, {TaskPageSize: -1}, {EventPageSize: -1}} {
+			if _, e = New().Detail(viewer, id, invalidSize); e == nil {
+				return fmt.Errorf("invalid history size accepted: %+v", invalidSize)
+			}
 		}
 		reviewer, e := New().Detail(bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer}), id, fm.DetailPages{TaskPage: 100, EventPage: 1})
 		if e != nil {

@@ -5,6 +5,9 @@
     "unavailable": "Không khả dụng"
   },
   "online": {
+    "location": "Vị trí IP",
+    "duration": "Thời gian đăng nhập",
+    "summary": "Danh sách hiện tại · {accounts} tài khoản · {sessions} phiên",
     "confirmKick": "Xác nhận buộc đăng xuất",
     "ip": "IP đăng nhập",
     "kick": "Buộc đăng xuất",

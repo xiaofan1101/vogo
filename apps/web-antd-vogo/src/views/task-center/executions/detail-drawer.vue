@@ -33,7 +33,7 @@ const MAX_RETAINED_LOG_CHARS = 4 * 1024 * 1024;
 // 执行详情每个分片返回的最近尝试数，与服务端 executionDetailAttemptsPerShard 一致；更早的尝试按分片分页读取。
 const DETAIL_ATTEMPTS_PER_SHARD = 3;
 // 分片全部尝试每页条数（服务端每页最多 200 条）。
-const SHARD_ATTEMPTS_PAGE_SIZE = 20;
+const SHARD_ATTEMPTS_PAGE_SIZE = 10;
 
 const logs = ref<JobCenterApi.ExecutionLog[]>([]);
 const detail = ref<JobCenterApi.ExecutionDetail>();
@@ -119,7 +119,11 @@ const shardAttemptsPagination = reactive({
 // 每次读取分片尝试递增序号；切换分片、翻页或关闭后，先发后到的旧响应不再生效。
 let shardAttemptsRequestSeq = 0;
 
-async function loadShardAttempts(shardId: string, page: number) {
+async function loadShardAttempts(
+  shardId: string,
+  page: number,
+  pageSize = shardAttemptsPagination.pageSize,
+) {
   const executionId = props.execution?.id;
   if (!executionId) return;
   const requestSeq = ++shardAttemptsRequestSeq;
@@ -128,11 +132,12 @@ async function loadShardAttempts(shardId: string, page: number) {
   try {
     const result = await getExecutionShardAttemptsApi(executionId, shardId, {
       page,
-      pageSize: shardAttemptsPagination.pageSize,
+      pageSize,
     });
     if (isCurrentRequest() && shardAttemptsOpen.value && props.execution?.id === executionId) {
       shardAttempts.value = result.items;
       shardAttemptsPagination.current = page;
+      shardAttemptsPagination.pageSize = pageSize;
       shardAttemptsPagination.total = result.total;
     }
   } catch {
@@ -152,9 +157,9 @@ function openShardAttempts(shardId: string, shardIndex: number) {
   void loadShardAttempts(shardId, 1);
 }
 
-function changeShardAttemptsPage(page: { current?: number }) {
+function changeShardAttemptsPage(page: { current?: number; pageSize?: number }) {
   if (shardAttemptsTarget.value)
-    void loadShardAttempts(shardAttemptsTarget.value.id, page.current ?? 1);
+    void loadShardAttempts(shardAttemptsTarget.value.id, page.current ?? 1, page.pageSize);
 }
 
 function closeShardAttempts() {

@@ -42,7 +42,7 @@ const exportSelection = useTableExportSelection(() => rows.value.map((row) => ro
 const listTotal = useListTotal();
 const pagination = reactive({
   current: 1,
-  pageSize: 20,
+  pageSize: 10,
   total: 0,
   showTotal: listTotal.text,
 });
@@ -183,7 +183,8 @@ function handleListReset() {
         scroll-x="1400"
         @change="
           (page: TablePaginationConfig) => {
-            pagination.current = page.current || 1;
+            pagination.current = page.current ?? 1;
+            pagination.pageSize = page.pageSize ?? pagination.pageSize;
             loadData();
           }
         "

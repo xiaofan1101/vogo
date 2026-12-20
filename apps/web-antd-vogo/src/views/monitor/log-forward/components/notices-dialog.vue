@@ -59,7 +59,6 @@ watch(visible, (value) => {
       :data-source="items"
       :loading="loading"
       :locale="{ emptyText: t('noticesEmpty') }"
-      :pagination="{ pageSize: 10, hideOnSinglePage: true }"
       :row-key="
         (item: LogForwardApi.NoticeItem) =>
           `${item.tenantId}:${item.username}:${item.kind}:${item.sentAt}`

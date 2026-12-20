@@ -5,6 +5,9 @@
     "unavailable": "Indisponível"
   },
   "online": {
+    "location": "Localização do IP",
+    "duration": "Tempo de sessão",
+    "summary": "Lista atual · {accounts} contas · {sessions} sessões",
     "confirmKick": "Confirmar saída forçada",
     "ip": "IP de login",
     "kick": "Forçar saída",

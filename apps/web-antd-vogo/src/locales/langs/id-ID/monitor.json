@@ -5,6 +5,9 @@
     "unavailable": "Tidak tersedia"
   },
   "online": {
+    "location": "Lokasi IP",
+    "duration": "Durasi masuk",
+    "summary": "Daftar saat ini · {accounts} akun · {sessions} sesi",
     "confirmKick": "Konfirmasi paksa keluar",
     "ip": "IP masuk",
     "kick": "Paksa keluar",

@@ -23,6 +23,9 @@
     "activeTrend": "Tendance d'activité"
   },
   "list": {
+    "previousColumns": "Colonnes précédentes",
+    "scrollColumns": "Faire défiler le tableau horizontalement",
+    "nextColumns": "Colonnes suivantes",
     "total": "Total des enregistrements : {total}",
     "totalCapped": "{total}+ enregistrements ; seuls les {total} premiers peuvent être parcourus. Affinez avec des filtres.",
     "totalCounting": "{total}+ enregistrements ; calcul du total en cours…",

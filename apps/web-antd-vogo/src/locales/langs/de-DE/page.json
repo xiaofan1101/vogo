@@ -23,6 +23,9 @@
     "activeTrend": "Aktivitätstrend"
   },
   "list": {
+    "previousColumns": "Vorherige Spalten",
+    "scrollColumns": "Tabelle horizontal scrollen",
+    "nextColumns": "Nächste Spalten",
     "total": "Einträge insgesamt: {total}",
     "totalCapped": "{total}+ Einträge; nur die ersten {total} können durchgeblättert werden. Grenzen Sie mit Filtern ein.",
     "totalCounting": "{total}+ Einträge; Gesamtzahl wird ermittelt …",

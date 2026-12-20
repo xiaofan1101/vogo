@@ -8,6 +8,19 @@ import (
 	"vogo/internal/library/i18n"
 )
 
+func TestLoginUserAgentIdentifiesMobileSystemsBeforeDesktopTokens(t *testing.T) {
+	for _, tc := range []struct{ ua, browser, os string }{
+		{"Mozilla/5.0 (Linux; Android 14) Chrome/120.0 Mobile Safari/537.36", "Chrome", "Android"},
+		{"Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) Version/17.1 Mobile Safari/604.1", "Safari", "iOS"},
+		{"Mozilla/5.0 (iPad; CPU OS 17_1 like Mac OS X) CriOS/120.0 Mobile Safari/604.1", "Chrome", "iOS"},
+		{"Mozilla/5.0 (Macintosh; Intel Mac OS X) Chrome/120.0 Safari/537.36 Edg/120.0", "Edge", "macOS"},
+	} {
+		if browser, os := ParseLoginUserAgent(tc.ua); browser != tc.browser || os != tc.os {
+			t.Errorf("got %s on %s, want %s on %s", browser, os, tc.browser, tc.os)
+		}
+	}
+}
+
 // 新设备：回看期内成功登录过的设备里没有它；新地点：回看期内登录过的地区里没有它，按「国家 + 省」比较，
 // 同省换城市、只解析到省都不算新地点（内网不算地点）。账号第一次登录、或之前的记录都没有设备或地点信息
 // （功能上线前的记录）时不判断，避免误报。

@@ -20,7 +20,7 @@ describe('flow API contract', () => {
       api.publishFlowDefinitionApi('1', 1),
       api.getFlowOptionsApi('users'),
       api.getFlowInstancesApi({}),
-      api.getFlowDetailApi('1', { taskPage: 2, eventPage: 3 }),
+      api.getFlowDetailApi('1', { taskPage: 2, taskPageSize: 20, eventPage: 3, eventPageSize: 50 }),
       api.startFlowApi({
         definitionId: '1',
         title: '测试',
@@ -53,7 +53,7 @@ describe('flow API contract', () => {
     }
     expect(new Set(routes).size).toBe(13);
     expect(client.get).toHaveBeenCalledWith('/admin/flow-center/instances/detail', {
-      params: { id: '1', taskPage: 2, eventPage: 3 },
+      params: { id: '1', taskPage: 2, taskPageSize: 20, eventPage: 3, eventPageSize: 50 },
     });
   });
 });

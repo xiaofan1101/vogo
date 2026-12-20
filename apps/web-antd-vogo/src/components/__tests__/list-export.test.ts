@@ -1,15 +1,22 @@
-import type { ExportType } from '#/composables/use-list-export';
+import type { TableExportRegistry } from '../resizable-table/table-export';
 
-import { createApp, h } from 'vue';
+import { computed, createApp, h } from 'vue';
 
 import Antd, { message, Modal } from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { canCreateListExport, useListExport } from '#/composables/use-list-export';
+import {
+  canCreateListExport,
+  exportPermissions,
+  useListExport,
+} from '#/composables/use-list-export';
 
-import exportPermissions from '../../../../server/internal/service/system/exporttask/permissions.json';
+import { currentPageIds } from '../resizable-table/export-page';
 import TableExportButton from '../resizable-table/table-export-button.vue';
 
+vi.mock('../../../../server/internal/service/system/exporttask/generated-permissions.json', () => ({
+  default: { gen_example: ['gen:example:list', 'gen:example:export'] },
+}));
 const api = vi.hoisted(() => ({ create: vi.fn(), preview: vi.fn() }));
 vi.mock('#/api/system/operations', () => ({
   createExportTaskApi: api.create,
@@ -33,10 +40,14 @@ async function menu(total: number, label = '有效', confirmRequired = false) {
     ['dictType'],
   );
   api.preview.mockResolvedValue({ total, confirmRequired });
+  const items = await openMenu(scope);
+  return { filtered: items[2]!, all: items[3]!, scope };
+}
+async function openMenu(scope: ReturnType<typeof useListExport>, registry?: TableExportRegistry) {
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({
-    render: () => h(TableExportButton, { listExport: scope.listExport.value }),
+    render: () => h(TableExportButton, { registry, listExport: scope.listExport.value }),
   });
   app.use(Antd);
   app.mount(host);
@@ -44,7 +55,7 @@ async function menu(total: number, label = '有效', confirmRequired = false) {
   host.querySelector<HTMLButtonElement>('[data-test=table-export]')!.click();
   const items = () => [...document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')];
   await vi.waitFor(() => expect(items()).toHaveLength(4));
-  return { filtered: items()[2]!, all: items()[3]!, scope };
+  return items();
 }
 afterEach(() => {
   missing = '';
@@ -55,8 +66,39 @@ afterEach(() => {
 });
 
 describe('全量导出范围', () => {
+  it('未登记导出权限的生成页面不能创建任务', () => {
+    expect(canCreateListExport('gen_unregistered_sample', () => true)).toBe(false);
+  });
+  it.each([0, 1])('生成模块的本页和勾选范围 %i 使用服务端导出列和权限', async (index) => {
+    const scope = useListExport();
+    scope.setListExport('gen_example', { page: 2, name: 'test', sortBy: 'id' }, { total: 2 });
+    api.preview.mockResolvedValue({ total: 1, confirmRequired: false });
+    const local = vi.fn();
+    const table = document.createElement('table');
+    table.innerHTML =
+      '<tbody class="ant-table-tbody"><tr class="ant-table-row" data-row-key="9007199254740993"></tr><tr class="ant-table-row ant-table-row-selected" data-row-key="9007199254740995"></tr></tbody>';
+    const registry = {
+      available: computed(() => true),
+      counts: () => ({ count: 2, selected: 1 }),
+      pageIds: (selectedOnly: boolean) => currentPageIds(table, selectedOnly),
+      register: vi.fn(),
+      run: local,
+    };
+    const items = await openMenu(scope, registry);
+    items[index]!.click();
+    const filters = {
+      name: 'test',
+      sortBy: 'id',
+      selectedIds: index === 0 ? ['9007199254740993', '9007199254740995'] : ['9007199254740995'],
+    };
+    await vi.waitFor(() =>
+      expect(api.create).toHaveBeenCalledExactlyOnceWith('gen_example', filters, false),
+    );
+    expect(api.preview).toHaveBeenCalledExactlyOnceWith('gen_example', filters);
+    expect(local).not.toHaveBeenCalled();
+  });
   it('逐项核对服务端清单，业务权限须全部满足且不额外要求其他权限', () => {
-    for (const type of Object.keys(exportPermissions) as ExportType[]) {
+    for (const type of Object.keys(exportPermissions) as (keyof typeof exportPermissions)[]) {
       const codes = ['system:export:create', ...exportPermissions[type]];
       const granted = new Set(codes);
       const allowed = () =>
@@ -69,7 +111,7 @@ describe('全量导出范围', () => {
       }
     }
   });
-  it.each(['tenant', 'tenant_package'] as ExportType[])(
+  it.each(['tenant', 'tenant_package'] as (keyof typeof exportPermissions)[])(
     '逐项缺少 %s 所需权限都会拒绝预检',
     async (type) => {
       const info = vi.spyOn(message, 'info').mockImplementation(vi.fn());

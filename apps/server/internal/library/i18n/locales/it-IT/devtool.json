@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "Elimina definitivamente {title}",
   "devtool.menu_button_deleted_restore": "Ripristina {title}",
   "devtool.menu_button_edit": "Modifica {title}",
+  "devtool.menu_button_export": "Esporta {title}",
   "devtool.menu_button_list": "Visualizza {title}",
   "devtool.menu_conflict": "Il nome del menu {name} o la route {path} è già usato da un altro menu.",
   "devtool.menu_icon_invalid": "L'icona del menu può contenere solo lettere, cifre, due punti, trattini bassi e trattini, fino a 64 caratteri.",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "Il nome del modulo non può superare 64 caratteri.",
   "devtool.numeric_precision_too_large": "La precisione di numeric non può superare 1000.",
   "devtool.numeric_scale_too_large": "La scala di numeric non può essere maggiore della precisione.",
-  "devtool.only_crud_supported": "Al momento è supportata solo la generazione di codice per elenchi CRUD.",
   "devtool.option_string_array": "L'opzione di generazione {name} deve essere un array di stringhe.",
   "devtool.options_incomplete": "Le opzioni di generazione sono incomplete.",
   "devtool.options_menu_incomplete": "L'opzione di generazione menu è incompleta.",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "Il file di destinazione {path} esiste già. Selezionare «Sovrascrittura forzata» e riprovare.",
   "devtool.target_not_generated": "Il file di destinazione {path} non è stato scritto dal generatore di codice e non può essere sovrascritto.",
   "devtool.tenant_id_default_forbidden": "tenant_id non può avere un valore predefinito. Deve essere scritto dal contesto attendibile del tenant.",
-  "devtool.var_name_too_long": "Il nome dell'entità non può superare 255 caratteri."
+  "devtool.tree_cycle": "Il nodo padre crea un ciclo o supera la profondità massima.",
+  "devtool.var_name_too_long": "Il nome dell'entità non può superare 255 caratteri.",
+  "devtool.unique_index_required": "Creare un indice univoco per {name} prima di generare il codice."
 }

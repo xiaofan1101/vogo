@@ -4,7 +4,7 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type ExportTaskPreviewReq struct {
 	g.Meta     `path:"/preview" method:"post" tags:"导出任务" summary:"预检导出权限和数据量"`
-	ExportType string         `json:"exportType" v:"required|in:user,member,oper_log,login_log,tenant,tenant_package,order,payment,refund,invoice,contract,balance_log,points_log,checkin,member_login_log,member_group,member_level,member_notice,sms_log,cron_log,alert_incident,role,post,dict_type,dict_data,article,document,notice,attachment,release,job,execution,alert_event,delivery,employee#export.type_required|export.type_unsupported"`
+	ExportType string         `json:"exportType" v:"required|max-length:64#export.type_required|export.type_too_long"`
 	Query      map[string]any `json:"query" v:"max-length:20#export.query_too_many"`
 }
 
@@ -15,7 +15,7 @@ type ExportTaskPreviewRes struct {
 
 type ExportTaskCreateReq struct {
 	g.Meta     `path:"/create" method:"post" tags:"导出任务" summary:"创建异步导出任务"`
-	ExportType string         `json:"exportType" v:"required|in:user,member,oper_log,login_log,tenant,tenant_package,order,payment,refund,invoice,contract,balance_log,points_log,checkin,member_login_log,member_group,member_level,member_notice,sms_log,cron_log,alert_incident,role,post,dict_type,dict_data,article,document,notice,attachment,release,job,execution,alert_event,delivery,employee#export.type_required|export.type_unsupported"`
+	ExportType string         `json:"exportType" v:"required|max-length:64#export.type_required|export.type_too_long"`
 	Query      map[string]any `json:"query" v:"max-length:20#export.query_too_many"`
 	Confirmed  bool           `json:"confirmed" dc:"超过一万条时已确认导出"`
 }

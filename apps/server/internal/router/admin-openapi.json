@@ -17735,43 +17735,7 @@
             "type": "boolean"
           },
           "exportType": {
-            "enum": [
-              "user",
-              "member",
-              "oper_log",
-              "login_log",
-              "tenant",
-              "tenant_package",
-              "order",
-              "payment",
-              "refund",
-              "invoice",
-              "contract",
-              "balance_log",
-              "points_log",
-              "checkin",
-              "member_login_log",
-              "member_group",
-              "member_level",
-              "member_notice",
-              "sms_log",
-              "cron_log",
-              "alert_incident",
-              "role",
-              "post",
-              "dict_type",
-              "dict_data",
-              "article",
-              "document",
-              "notice",
-              "attachment",
-              "release",
-              "job",
-              "execution",
-              "alert_event",
-              "delivery",
-              "employee"
-            ],
+            "maxLength": 64,
             "type": "string"
           },
           "query": {
@@ -17949,43 +17913,7 @@
       "admin.system.ExportTaskPreviewReq": {
         "properties": {
           "exportType": {
-            "enum": [
-              "user",
-              "member",
-              "oper_log",
-              "login_log",
-              "tenant",
-              "tenant_package",
-              "order",
-              "payment",
-              "refund",
-              "invoice",
-              "contract",
-              "balance_log",
-              "points_log",
-              "checkin",
-              "member_login_log",
-              "member_group",
-              "member_level",
-              "member_notice",
-              "sms_log",
-              "cron_log",
-              "alert_incident",
-              "role",
-              "post",
-              "dict_type",
-              "dict_data",
-              "article",
-              "document",
-              "notice",
-              "attachment",
-              "release",
-              "job",
-              "execution",
-              "alert_event",
-              "delivery",
-              "employee"
-            ],
+            "maxLength": 64,
             "type": "string"
           },
           "query": {
@@ -22231,6 +22159,12 @@
           },
           "id": {
             "type": "string"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.ReferencePathNode"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -22246,6 +22180,10 @@
             },
             "maxItems": 100,
             "type": "array"
+          },
+          "includePath": {
+            "description": "仅按 ID 回显树形父记录时返回可见完整路径",
+            "type": "boolean"
           },
           "keyword": {
             "description": "在可见识别字段中搜索，最多返回 50 条",
@@ -22275,6 +22213,20 @@
               "$ref": "#/components/schemas/admin.system.ReferenceOption"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.ReferencePathNode": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -70874,6 +70826,15 @@
       "get": {
         "operationId": "ReferenceOptions",
         "parameters": [
+          {
+            "in": "query",
+            "name": "includePath",
+            "required": false,
+            "schema": {
+              "description": "仅按 ID 回显树形父记录时返回可见完整路径",
+              "type": "boolean"
+            }
+          },
           {
             "in": "query",
             "name": "table",

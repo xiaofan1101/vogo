@@ -36,6 +36,7 @@
   "export.query_too_many": "شروط استعلام التصدير كثيرة جدًا",
   "export.query_value_too_long": "شرط استعلام التصدير طويل جدًا",
   "export.retry_not_allowed": "لا يمكنك إعادة المحاولة إلا لمهام التصدير الفاشلة التي أنشأتها بنفسك",
+  "export.selection_limit": "يمكنك تصدير ما يصل إلى {max} صف محدد في المرة الواحدة",
   "export.status_too_long": "لا يمكن أن تتجاوز حالة المهمة 16 حرفًا",
   "export.task_fail_record_failed": "فشل تنفيذ مهمة التصدير {task} ({cause})، وحدث خطأ أثناء تسجيل حالة الفشل: {error}",
   "export.task_id_required": "معرّف مهمة التصدير مطلوب",

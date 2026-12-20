@@ -39,6 +39,9 @@ func TestGenerationRejectsInvalidControlConfiguration(t *testing.T) {
 		{"varchar(6)", `"formMode":"Color"`},
 		{"text", `"formMode":"Input","props":{"rows":2}`},
 		{"text", `"formMode":"Input","formRole":"password"`},
+		{"integer", `"formMode":"InputNumber","formRole":"phone"`},
+		{"numeric(10,2)", `"formMode":"InputDecimal","formRole":"num"`},
+		{"text", `"formMode":"InputEditor","formRole":"email"`},
 		{"integer", `"formMode":"Select"`},
 		{"integer", `"formMode":"Switch","props":{"checked-value":1}`},
 		{"smallint", `"formMode":"Switch","props":{"checked-value":0,"unchecked-value":0}`},
@@ -243,5 +246,16 @@ func TestSyncControlsAcrossStorageChanges(t *testing.T) {
 		got[2]["formMode"] != "Select" || got[2]["dictType"] != "sys_common_status" ||
 		!reflect.DeepEqual(got[3]["props"], map[string]any{"min": "2", "max": "12"}) {
 		t.Fatalf("synced controls: %+v", got)
+	}
+}
+
+func TestSwitchValuesPreserveIntegerRange(t *testing.T) {
+	var columns []generator.GenColumn
+	if err := json.Unmarshal([]byte(`[{"name":"status","formMode":"Switch","sqlType":"integer","goType":"int","props":{"checked-value":2147483647,"unchecked-value":0}}]`), &columns); err != nil {
+		t.Fatal(err)
+	}
+	col := columns[0]
+	if col.InvalidProp() != "" || col.SwitchValue(true) != 2147483647 || col.SwitchValue(false) != 0 {
+		t.Fatal("switch configuration lost its boundary values")
 	}
 }

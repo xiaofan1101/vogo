@@ -36,6 +36,7 @@
   "export.query_too_many": "The export has too many query conditions.",
   "export.query_value_too_long": "An export query condition is too long.",
   "export.retry_not_allowed": "You can only retry failed export tasks that you created.",
+  "export.selection_limit": "You can export up to {max} selected rows at a time.",
   "export.status_too_long": "The task status cannot exceed 16 characters.",
   "export.task_fail_record_failed": "Export task {task} failed ({cause}), and its failed status could not be saved: {error}",
   "export.task_id_required": "The export task ID is required.",

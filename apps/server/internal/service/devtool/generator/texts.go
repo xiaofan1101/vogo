@@ -106,7 +106,7 @@ func queryRules(data TplData, field QueryField) []fieldRule {
 	col := field.Col
 	if field.List {
 		rules := []fieldRule{tooManyValuesRule(data, col)}
-		if col.GoType == "string" {
+		if col.GoType == "string" || col.IsArray() {
 			rules = append(rules, fieldRule{rule: "foreach"}, eachLengthRule(data, col))
 		}
 		return rules
@@ -124,15 +124,13 @@ func editRules(data TplData, col GenColumn) []fieldRule {
 		rules = append(rules, requiredRule(data, col))
 	}
 	if col.IsArray() {
-		// 数组项的上限来自字典值长度，引用和附件是十进制 bigint ID。
-		col.Length = 128
-		if IsReferenceCandidate(col) {
-			col.Length = 19
-		}
 		rules = append(rules, arrayLimitRule(data, col), fieldRule{rule: "foreach"}, eachLengthRule(data, col))
 	}
 	if col.GoType == "string" {
 		rules = append(rules, maxLengthRule(data, col))
+	}
+	if rule := roleRule(data, col); rule.rule != "" {
+		rules = append(rules, rule)
 	}
 	return rules
 }
@@ -175,6 +173,17 @@ func FieldTexts(data TplData) map[i18n.Lang]map[string]string {
 	}
 	for _, col := range data.EditColumns {
 		add(editRules(data, col))
+		if col.NeedsValidation() {
+			add([]fieldRule{invalidRule(data, col)})
+		}
+	}
+	for _, col := range data.AllColumns {
+		if col.Unique {
+			add([]fieldRule{{key: data.UniqueKey(col), zh: chineseLabel(col) + "已存在", en: englishLabel(col) + " already exists."}})
+		}
+		if col.IsQuery && col.Decimal() {
+			add([]fieldRule{invalidRule(data, col)})
+		}
 	}
 	for _, reference := range data.EditReferences() {
 		add([]fieldRule{referenceMissingRule(reference)})

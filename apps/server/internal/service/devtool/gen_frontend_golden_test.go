@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"vogo/internal/library/i18n"
 )
 
 // generatedListGoldenDir 是生成的列表页的 golden 文件：前端测试 views/dev/gen/__tests__/generated-list-page.test.ts
@@ -16,32 +18,40 @@ func generatedListGoldenDir() string {
 	return filepath.Join(generatorServerRoot(), "..", "web-antd-vogo", "src", "views", "dev", "gen", "__tests__", "generated-list")
 }
 
-// generatedListGoldenImports 是 golden 与生成结果仅有的差别，两处引用换成 golden 目录里的文件：
+// golden 保留生成结果，只替换两处测试环境不存在的引用：
 //   - 接口文件：生成模块的 src/api/gencheck 不存在，前端解析不到，换成同目录的 ./api（生成的 api.ts）；
-//   - 「更多筛选」字段：真实的 completeListFilterFields 只接受 listfilter 目录里已有的资源键，gencheck:admin-role 只在执行
-//     生成时才合并进目录，类型检查通不过，换成同目录的测试垫片 ./complete-list-filter-fields。
-var generatedListGoldenImports = strings.NewReplacer(
-	"'#/api/gencheck/admin_role'", "'./api'",
-	"'#/utils/complete-list-filter-fields'", "'./complete-list-filter-fields'",
-)
+//   - 「更多筛选」字段：真实的 completeListFilterFields 只接受 listfilter 目录里已有的资源键，生成资源只在执行
+//     生成时才合并进目录，类型检查通不过，换成 generated-list 中的测试垫片 complete-list-filter-fields。
+var generatedListGoldenAPI = regexp.MustCompile(`'#/api/gencheck/[a-z0-9_]+'`)
 
-// 生成的列表页（查询示例：每一类查询，见 renderQuerySampleSpecs）写成 golden 文件，前端测试挂载它，模板改了 golden 却没跟上
+// 查询、全控件、树形表的三个样例都会实际挂载并参与前端类型检查。模板改了 golden 却没跟上
 // 就失败。比较时忽略空白和多余的末尾逗号：提交时 lefthook 用 oxfmt 格式化前端文件，只改换行和逗号。模板改了以后运行
 // VOGO_UPDATE_GOLDEN=1 go test ./internal/service/devtool -run TestGeneratedListPageGoldenIsCurrent 重写，再提交。
 func TestGeneratedListPageGoldenIsCurrent(t *testing.T) {
+	t.Run("query", func(t *testing.T) { checkFrontendSample(t, "generated-list", renderQuerySampleSpecs(t, true)) })
+	t.Run("controls", func(t *testing.T) { checkFrontendSample(t, "generated-controls", renderControlsSample(t)) })
+	t.Run("tree", func(t *testing.T) { checkFrontendSample(t, "generated-tree", renderTreeSample(t)) })
+}
+
+func checkFrontendSample(t *testing.T, sample string, artifacts []renderedGenerationArtifact) {
+	t.Helper()
 	update := os.Getenv("VOGO_UPDATE_GOLDEN") == "1"
+	filters := "'./complete-list-filter-fields'"
+	if sample != "generated-list" {
+		filters = "'../generated-list/complete-list-filter-fields'"
+	}
 	want := map[string]string{}
-	for _, artifact := range renderQuerySampleSpecs(t, true) {
+	for _, artifact := range artifacts {
 		name := map[string]string{"api.ts": "api.ts", "index.vue": "index.vue", "edit.vue": "edit.vue"}[artifact.spec.Name]
 		if name != "" {
-			want[name] = generatedListGoldenImports.Replace(string(artifact.content))
+			want[name] = strings.ReplaceAll(generatedListGoldenAPI.ReplaceAllString(string(artifact.content), "'./api'"), "'#/utils/complete-list-filter-fields'", filters)
 		}
 	}
 	if len(want) != 3 {
 		t.Fatalf("the sample must render api.ts, index.vue and edit.vue, got %v", len(want))
 	}
 	for name, content := range want {
-		path := filepath.Join(generatedListGoldenDir(), name)
+		path := filepath.Join(generatedListGoldenDir(), "..", sample, name)
 		if update {
 			mustMkdir(t, filepath.Dir(path))
 			if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
@@ -77,4 +87,35 @@ func normalizeFrontendSource(source string) string {
 	}
 	slices.Sort(imports)
 	return strings.Join(imports, "") + compact(frontendImport.ReplaceAllString(source, ""))
+}
+
+// 以实际生成的语言包复核占位符、表单规则和所有控件引用的通用文案。
+func TestControlSampleWebTranslations(t *testing.T) {
+	samples := renderControlsSample(t)
+	catalogs := map[i18n.Lang]map[string]string{}
+	for _, lang := range i18n.Languages {
+		texts := existingWebCatalog(t, lang)
+		for _, artifact := range samples {
+			if artifact.spec.Name == "web/"+string(lang)+"/gencheck.json" {
+				flattenWebCatalog(t, "gencheck", artifact.content, texts)
+			}
+		}
+		catalogs[lang] = texts
+	}
+	for _, artifact := range samples {
+		if !strings.HasSuffix(artifact.spec.Name, ".vue") {
+			continue
+		}
+		for _, match := range webStaticKey.FindAllStringSubmatch(string(artifact.content), -1) {
+			for lang, texts := range catalogs {
+				if strings.TrimSpace(texts[match[1]]) == "" {
+					t.Errorf("%s has no %s translation for %s", artifact.spec.Name, lang, match[1])
+				}
+			}
+		}
+	}
+	const placeholder = "gencheck.generated.gen_control_matrix.placeholders.name"
+	if catalogs[i18n.ZhCN][placeholder] != "请输入名称" || webHardCodedText.MatchString(catalogs[i18n.EnUS][placeholder]) {
+		t.Errorf("placeholder translations: %q / %q", catalogs[i18n.ZhCN][placeholder], catalogs[i18n.EnUS][placeholder])
+	}
 }

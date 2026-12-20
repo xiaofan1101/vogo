@@ -1,13 +1,20 @@
 package model
 
 type ReferenceOptionsInput struct {
-	Table   string
-	Keyword string
-	Ids     []string
-	Pid     string
+	IncludePath bool
+	Table       string
+	Keyword     string
+	Ids         []string
+	Pid         string
 }
 
 type ReferenceOption struct {
+	Path   []ReferencePathNode
+	Id     string
+	Fields map[string]string
+}
+
+type ReferencePathNode struct {
 	Id     string
 	Fields map[string]string
 }

@@ -36,6 +36,7 @@
   "export.query_too_many": "La requête d'exportation contient trop de conditions.",
   "export.query_value_too_long": "Une condition de la requête d'exportation est trop longue.",
   "export.retry_not_allowed": "Vous ne pouvez relancer que les tâches d'exportation en échec que vous avez créées.",
+  "export.selection_limit": "Vous pouvez exporter jusqu’à {max} lignes sélectionnées à la fois.",
   "export.status_too_long": "Le statut de la tâche ne peut pas dépasser 16 caractères.",
   "export.task_fail_record_failed": "La tâche d'exportation {task} a échoué ({cause}) et son statut d'échec n'a pas pu être enregistré : {error}",
   "export.task_id_required": "L'ID de la tâche d'exportation est obligatoire.",

@@ -77,7 +77,7 @@ func SupportsColumnType(kind string) bool {
 	return false
 }
 
-var columnTypePattern = regexp.MustCompile(`^([a-z ]+?)(?:\((\d+)(?:,\s*(\d+))?\))?$`)
+var columnTypePattern = regexp.MustCompile(`^([a-z0-9 ]+?)(?:\((\d+)(?:,\s*(\d+))?\))?$`)
 
 // ColumnType 按 PostgreSQL 实际类型判定。numeric 只接受显式精度，避免猜测金额位数。
 func ColumnType(sqlType string) (kind string, length, scale int) {
@@ -126,6 +126,9 @@ func (col GenColumn) AllowsControl(mode string, genType int) bool {
 	kind, n, s := col.Storage()
 	if !ok || !slices.Contains(c.Types, kind) {
 		return false
+	}
+	if col.Name == "sort" {
+		return mode == consts.FormModeInputNumber && (kind == "smallint" || kind == "integer")
 	}
 	switch mode {
 	case consts.FormModeColor:

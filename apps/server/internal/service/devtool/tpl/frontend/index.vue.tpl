@@ -3,39 +3,53 @@
 import type { {{.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
 import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
-{{if .HasManualOrder}}import {createManualOrderColumn} from '#/utils/manual-order-column';{{end}}
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { message, Modal } from 'ant-design-vue';
+{{if .HasSearch "Icon"}}import { IconPicker } from '@vben/common-ui';{{end}}{{if .HasCell "Icon"}}
+import { IconifyIcon } from '@vben/icons';{{end}}
+
+import { {{if .HasSearch "Icon"}}Input, {{end}}message, Modal } from 'ant-design-vue';
 
 import {
   delete{{.EntityName}}Api,
   get{{.EntityName}}ListApi,{{if .HasStatus}}
   set{{.EntityName}}StatusApi,{{end}}
 } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
-import BusinessDataView from '#/components/business-data-view.vue';{{if .HasQuery "dict"}}
-import DictSelect from '#/components/dict-select.vue';{{end}}{{if or (.HasQuery "time") (.HasQuery "date")}}
+{{if .HasListAttachment}}import AttachmentCell from '#/components/attachment-cell.vue';
+{{end}}import BusinessDataView from '#/components/business-data-view.vue';{{if .HasSearch "Color"}}
+import ColorInput from '#/components/color-input.vue';{{end}}{{if .HasQuery "dict"}}
+import DictSelect from '#/components/dict-select.vue';{{end}}{{if .HasDictCell}}
+import DictTag from '#/components/dict-tag.vue';{{end}}{{if or (.HasQuery "time") (.HasQuery "date")}}
 import HistoryRangePicker from '#/components/history-range-picker.vue';{{end}}
 import ListCreateButton from '#/components/list-create-button.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
-import ListSearchActions from '#/components/list-search-actions.vue';
+import ListSearchActions from '#/components/list-search-actions.vue';{{if .HasSearch "PidTreeSelect"}}
+import ParentTreeSelect from '#/components/parent-tree-select.vue';{{end}}{{if .HasSearch "Cascader"}}
+import ReferenceCascader from '#/components/reference-cascader.vue';{{end}}{{if .HasSearch "TreeSelect" "Reference" "ReferenceMultiple"}}
+import ReferenceSelect from '#/components/reference-select.vue';{{end}}
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableRowActions from '#/components/table-row-actions.vue';{{if .HasStatus}}
 import TableStatusSwitch from '#/components/table-status-switch.vue';{{end}}
 {{if .HasQuery "dictList"}}import { useDictOptions } from '#/composables/use-dict-options';
-{{end}}import { useFieldAccess } from '#/composables/use-field-access';
-import { useListQuery } from '#/composables/use-list-query';
+{{end}}import { useFieldAccess } from '#/composables/use-field-access';{{if .IsTree}}
+import { useGeneratedTree } from '#/composables/use-generated-tree';{{end}}{{if .HasExport}}
+import { useListExport } from '#/composables/use-list-export';{{end}}
+import { useListQuery } from '#/composables/use-list-query';{{if .HasCell "TreeSelect" "Cascader" "Reference" "ReferenceMultiple"}}
+import { useReferenceLabels } from '#/composables/use-reference-labels';{{end}}
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
-import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';{{if .HasCell "DateTime"}}
+import { renderDateTimeCell } from '#/utils/date-time-cell';{{end}}{{if .HasCell "InputDecimal"}}
+import { decimalText } from '#/utils/generated-form';{{end}}
 import {
   buildListFilterParams,
   resetListFilters,{{if .HasQuery "date"}}
   setFilterCalendarRange,{{end}}{{if .HasQuery "time"}}
   setFilterDateRange,{{end}}
-} from '#/utils/list-filters';
+} from '#/utils/list-filters';{{if .HasManualOrder}}
+import { createManualOrderColumn } from '#/utils/manual-order-column';{{end}}
 
 import EditModal from './edit.vue';
 
@@ -43,8 +57,12 @@ import EditModal from './edit.vue';
 defineOptions({ name: '{{.EntityName}}Management' });
 
 const loading = ref(false);
-const dataSource = ref<{{.EntityName}}Api.Item[]>([]);
-const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+{{if .HasExport}}const { listExport, setListExport } = useListExport();
+{{end}}{{if .IsTree}}const tree = useGeneratedTree<{{.EntityName}}Api.Item>((params) => get{{.EntityName}}ListApi({ ...sorting.params, ...params }));
+const dataSource = tree.rows;
+{{else}}const dataSource = ref<{{.EntityName}}Api.Item[]>([]);
+{{end}}const pagination = reactive({ current: 1, pageSize: {{if .IsTree}}100{{else}}10{{end}}, total: 0 });{{range .ListColumns}}{{if .ReferenceCell}}
+const {{.TsName}}Labels = useReferenceLabels('{{.RefTable}}', () => {{if $.IsTree}}tree.flatRows{{else}}dataSource{{end}}.value.map((row) => row.{{.TsName}}){{if eq .FormMode "Cascader"}}, true{{end}});{{end}}{{end}}
 const searchForm = ref<{{.EntityName}}Api.ListParams>({});{{range .QueryFields}}{{if and .Range (or (eq .Kind "time") (eq .Kind "date"))}}
 // {{.Col.TsName}} 的区间选择器的值是界面上看到的{{if eq .Kind "date"}}日期{{else}}时间{{end}}，查询时换算成接口的起止参数（见 useListQuery）。
 const {{.Col.TsName}}Range = ref<[string, string]>();{{end}}{{if and .List .Col.DictType}}
@@ -66,11 +84,15 @@ const deletedFields = computed(() => [{{range .RecycleList}}
 const editOpen = ref(false);
 const editRecordId = ref<null | string>(null);
 
-const columns = computed(() => [{{range $index, $column := .ListColumns}}{{if eq .Name "sort"}}
- createManualOrderColumn(),{{else}}
-  { {{if eq $index 0}}fixed: 'left' as const, {{end}}dataIndex: '{{.TsName}}', title: $t('{{webFieldKey $ .}}'), width: {{listColumnWidth .}}{{if or (eq .Align "center") (eq .Align "right")}}, align: '{{.Align}}' as const{{end}} },{{end}}{{end}}
+const columns = computed(() => [{{range $index, $column := .ListColumns}}
+  {
+    {{if eq .Name "sort"}}...createManualOrderColumn(),{{else}}dataIndex: '{{.TsName}}', title: $t('{{webFieldKey $ .}}'),{{end}} width: {{listColumnWidth .}},{{if .WebFixed $index}}
+    fixed: '{{.WebFixed $index}}' as const,{{end}}{{if .WebAlign}}
+    align: '{{.WebAlign}}' as const,{{end}}{{if eq .FormMode "DateTime"}}
+    customRender: renderDateTimeCell,{{end}}
+  },{{end}}
   ...createAuditColumns(),
-  createActionColumn(2),
+  createActionColumn({{if .IsTree}}3{{else}}2{{end}}),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -106,14 +128,18 @@ async function loadData() {
   const request=sorting.start();
   loading.value = true;
   try {
-    const res = await get{{.EntityName}}ListApi({
+    const params = {
       ...applied.value, ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
-    });
-    if(!request.accept()) return;
-    dataSource.value = res.items;
-    pagination.total = res.total;
+    };
+    const res = await get{{.EntityName}}ListApi(params);
+    if (!request.accept()) return;{{if .IsTree}}
+    const searching = Object.values(applied.value).some((value) => value !== undefined && value !== null && value !== '' && value !== '{}' && (!Array.isArray(value) || value.length > 0));
+    tree.reset(res.items, searching);{{else}}
+    dataSource.value = res.items;{{end}}
+    pagination.total = res.total;{{if .HasExport}}
+    setListExport('{{.ExportTaskType}}', params, {{if .IsTree}}{ total: res.total, totalCapped: !searching }{{else}}res{{end}});{{end}}
   } finally {
     if(request.finish())loading.value = false;
   }
@@ -180,17 +206,24 @@ useFieldAccess('{{.Resource}}');
   <BusinessDataView
     :title="$t('{{webTitleKey .}}')"
     resource="{{.Resource}}"
-    :fields="deletedFields"
+    :fields="deletedFields"{{if .HasExport}}
+    :list-export="listExport"{{end}}
     @change="handleDataViewChange"
     @restored="loadData"
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">{{range .QueryFields}}
         <a-form-item :label="$t('{{webFieldKey $ .Col}}')" data-field="{{.Col.TsName}}" data-field-query>{{if and .Range (eq .Kind "number")}}
-          <a-input-number v-model:value="searchForm.{{.FromParam}}" :placeholder="$t('listFilter.minimum')"{{if eq .TsType "string"}} string-mode{{end}} />
+          <a-input-number v-model:value="searchForm.{{.FromParam}}" :placeholder="$t('listFilter.minimum')"{{if eq .Col.Name "sort"}}{{.Col.NumberBounds}}{{end}}{{if eq .TsType "string"}} string-mode{{end}} />
           <span class="mx-1">–</span>
-          <a-input-number v-model:value="searchForm.{{.ToParam}}" :placeholder="$t('listFilter.maximum')"{{if eq .TsType "string"}} string-mode{{end}} />{{else if .Range}}
-          <HistoryRangePicker v-model:value="{{.Col.TsName}}Range"{{if eq .Kind "date"}} :show-time="false" value-format="YYYY-MM-DD"{{end}} />{{else if and .List .Col.DictType}}
+          <a-input-number v-model:value="searchForm.{{.ToParam}}" :placeholder="$t('listFilter.maximum')"{{if eq .Col.Name "sort"}}{{.Col.NumberBounds}}{{end}}{{if eq .TsType "string"}} string-mode{{end}} />{{else if .Range}}
+          <HistoryRangePicker v-model:value="{{.Col.TsName}}Range"{{if eq .Kind "date"}} :show-time="false" value-format="YYYY-MM-DD"{{end}} />{{else if or (eq .Col.FormMode "Reference") (eq .Col.FormMode "ReferenceMultiple") (eq .Col.FormMode "TreeSelect")}}
+          <ReferenceSelect v-model:value="searchForm.{{.Param}}" table="{{.Col.RefTable}}"{{if .List}} mode="multiple"{{end}}{{if eq .Col.FormMode "TreeSelect"}} tree{{end}} :placeholder="$t('listFilter.all')" style="min-width: 180px" />{{else if eq .Col.FormMode "Cascader"}}
+          <ReferenceCascader v-model:value="searchForm.{{.Param}}" table="{{.Col.RefTable}}" :placeholder="$t('listFilter.all')" style="min-width: 180px" />{{else if eq .Col.FormMode "PidTreeSelect"}}
+          <ParentTreeSelect v-model:value="searchForm.{{.Param}}" :load="get{{$.EntityName}}ListApi" title-key="{{$.TreeTitle.TsName}}" :placeholder="$t('listFilter.all')" style="min-width: 180px" />{{else if eq .Col.FormMode "Icon"}}
+          <IconPicker v-model="searchForm.{{.Param}}" :input-component="Input" model-value-prop="value" icon-slot="prefix" prefix="lucide" />{{else if eq .Col.FormMode "Color"}}
+          <ColorInput v-model:value="searchForm.{{.Param}}" />{{else if and (eq .Col.FormMode "Switch") (eq .Kind "number")}}
+          <a-select v-model:value="searchForm.{{.Param}}" allow-clear :options="[{ label: $t('common.enabled'), value: {{switchOn .Col}} }, { label: $t('common.disabled'), value: {{switchOff .Col}} }]" :placeholder="$t('listFilter.all')" style="width: 120px" />{{else if and .List .Col.DictType}}
           <a-select
             v-model:value="searchForm.{{.Param}}"
             mode="multiple"
@@ -212,7 +245,7 @@ useFieldAccess('{{.Resource}}');
           />{{else if and .Col.DictType (ne .Kind "bool")}}
           <DictSelect v-model:value="searchForm.{{.Param}}" allow-clear type="{{.Col.DictType}}"{{if eq .TsType "number"}} value-type="number"{{end}} :placeholder="$t('listFilter.all')" style="width: 150px" />{{else if eq .Kind "bool"}}
           <a-select v-model:value="searchForm.{{.Param}}" allow-clear :options="booleanOptions" :placeholder="$t('listFilter.all')" style="width: 120px" />{{else if eq .Kind "number"}}
-          <a-input-number v-model:value="searchForm.{{.Param}}"{{if eq .TsType "string"}} string-mode{{end}} :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .Col}}')])" />{{else}}
+          <a-input-number v-model:value="searchForm.{{.Param}}"{{if eq .Col.Name "sort"}}{{.Col.NumberBounds}}{{end}}{{if eq .TsType "string"}} string-mode{{end}} :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .Col}}')])" />{{else}}
           <a-input v-model:value="searchForm.{{.Param}}" allow-clear :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .Col}}')])" />{{end}}
         </a-form-item>{{end}}
         <a-form-item>
@@ -242,7 +275,11 @@ useFieldAccess('{{.Resource}}');
     </template>
     <a-table :sorting="sorting" sort-resource="{{.Resource}}"
       :scroll="{ x: 'max-content' }"
-      :columns="columns"
+      :columns="columns"{{if not .HasExport}}
+      disable-export{{end}}{{if .IsTree}}
+      children-column-name="__children"
+      :expanded-row-keys="tree.expanded.value"
+      @expand="tree.expand"{{end}}
       :data-source="dataSource"
       :loading="loading"
       :pagination="{ ...pagination, showSizeChanger: true }"
@@ -251,7 +288,26 @@ useFieldAccess('{{.Resource}}');
       size="middle"
       @change="handleTableChange"
     >
-      <template #bodyCell="{ column, record }">{{if .HasStatus}}
+      <template #bodyCell="{ column, record }">{{range .ListColumns}}{{if and (eq .Name "status") $.HasStatus}}{{else if and $.IsTree (eq .Name $.TreeTitle.Name)}}
+        <template v-if="column.dataIndex === '{{.TsName}}'">
+          <span v-text="record.treePath || record.{{.TsName}}"></span>
+        </template>{{else if eq .FormMode "PidTreeSelect"}}
+        <span v-if="column.dataIndex === '{{.TsName}}'" v-text="record.treeParentName"></span>{{else if eq .FormMode "InputDecimal"}}
+        <span v-if="column.dataIndex === '{{.TsName}}'" v-text="decimalText(record.{{.TsName}}, {{.Scale}})"></span>{{else if eq .FormMode "Color"}}
+        <span v-if="column.dataIndex === '{{.TsName}}' && record.{{.TsName}}" class="inline-flex items-center gap-2" dir="ltr">
+          <span class="size-4 rounded border" :style="{ backgroundColor: record.{{.TsName}} }"></span>
+          <span v-text="record.{{.TsName}}"></span>
+        </span>{{else if eq .FormMode "Icon"}}
+        <IconifyIcon v-if="column.dataIndex === '{{.TsName}}' && record.{{.TsName}}" :icon="record.{{.TsName}}" class="size-5" />{{else if eq .FormMode "Switch"}}
+        <a-switch v-if="column.dataIndex === '{{.TsName}}'" :checked="record.{{.TsName}}"{{if switchOn .}} :checked-value="{{switchOn .}}" :un-checked-value="{{switchOff .}}"{{end}} disabled />{{else if eq .FormMode "Rate"}}
+        <a-rate v-if="column.dataIndex === '{{.TsName}}'" :value="record.{{.TsName}}" :count="{{.Props.count}}" disabled />{{else if .DictType}}
+        <template v-if="column.dataIndex === '{{.TsName}}'">{{if .IsArray}}
+          <DictTag v-for="value in record.{{.TsName}}" :key="value" type="{{.DictType}}" :value="value" />{{else}}
+          <DictTag type="{{.DictType}}" :value="record.{{.TsName}}" />{{end}}
+        </template>{{else if .ReferenceCell}}
+        <span v-if="column.dataIndex === '{{.TsName}}'" v-text="{{.TsName}}Labels(record.{{.TsName}})"></span>{{else if .IsAttachment}}
+        <AttachmentCell v-if="column.dataIndex === '{{.TsName}}'" kind="{{.UploadKind}}" :name="record.{{.TsName}}Name || ''" :url="record.{{.TsName}}Url"{{if .IsArray}} :count="record.{{.TsName}}?.length"{{end}} />{{end}}{{end}}{{if .IsTree}}
+        <a-button v-if="column.key === 'action' && record.__nextPage && tree.expanded.value.includes(record.id)" size="small" type="link" :loading="tree.loading.value.has(record.id)" @click="tree.more(record)">{{vueText "common.more"}}</a-button>{{end}}{{if .HasStatus}}
         <template v-if="column.dataIndex === 'status'">
           <TableStatusSwitch
             v-access:code="'{{.Resource}}:edit'"

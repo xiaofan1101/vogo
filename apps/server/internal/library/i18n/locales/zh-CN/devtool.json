@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "永久删除{title}",
   "devtool.menu_button_deleted_restore": "恢复{title}",
   "devtool.menu_button_edit": "编辑{title}",
+  "devtool.menu_button_export": "导出{title}",
   "devtool.menu_button_list": "查看{title}",
   "devtool.menu_conflict": "菜单名称 {name} 或路由 {path} 已被其他菜单使用",
   "devtool.menu_icon_invalid": "菜单图标只能使用字母、数字、冒号、下划线和短横线，最多 64 个字符",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "模块名不能超过64个字符",
   "devtool.numeric_precision_too_large": "numeric 精度不能超过 1000",
   "devtool.numeric_scale_too_large": "numeric 小数位不能大于精度",
-  "devtool.only_crud_supported": "当前仅支持增删改查列表代码生成",
   "devtool.option_string_array": "生成选项 {name} 必须是字符串数组",
   "devtool.options_incomplete": "生成选项不完整",
   "devtool.options_menu_incomplete": "生成选项 menu 不完整",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "目标文件已存在: {path}；勾选强制覆盖后重试",
   "devtool.target_not_generated": "目标文件 {path} 不是代码生成写出的文件，不能覆盖",
   "devtool.tenant_id_default_forbidden": "tenant_id 不能设置默认值，必须由受信租户上下文写入",
-  "devtool.var_name_too_long": "实体名称不能超过255个字符"
+  "devtool.tree_cycle": "上级节点会形成循环或超出树的最大层数",
+  "devtool.var_name_too_long": "实体名称不能超过255个字符",
+  "devtool.unique_index_required": "字段 {name} 需要唯一索引，请先建索引再生成"
 }

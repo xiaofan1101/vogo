@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AttachmentCell from '../attachment-cell.vue';
 import AttachmentUpload from '../attachment-upload.vue';
 import ColorInput from '../color-input.vue';
+import ReferenceCascader from '../reference-cascader.vue';
 import ReferenceSelect from '../reference-select.vue';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -167,6 +168,60 @@ describe('reference select', () => {
     document.querySelectorAll<HTMLElement>('.ant-select-tree-title')[1]!.click();
     await flush();
     expect(value.value).toBe(secondId);
+  });
+});
+
+describe('reference cascader', () => {
+  it('loads the root and a second level, emits just the final ID and clears it', async () => {
+    const parent = page(firstId, 'Root').items[0]!;
+    const child = page(secondId, 'Branch').items[0]!;
+    api.get.mockImplementation(async (_url, { params }) => {
+      if (params.pid === '0') return { items: [parent] };
+      if (params.pid === firstId) return { items: [child] };
+      if (params.pid === secondId) return { items: [] };
+      if (params.ids?.[0] === firstId) return { items: [{ ...parent, path: [parent] }] };
+      return { items: [{ ...child, path: [parent, child] }] };
+    });
+    const value = ref<string>();
+    const host = mount(() =>
+      h(ReferenceCascader, {
+        'onUpdate:value': (next) => (value.value = next),
+        table: 'dept',
+        value: value.value,
+      }),
+    );
+    expect(api.get).not.toHaveBeenCalled();
+    mouseDown('.ant-select-selector');
+    await flush();
+    expect(api.get.mock.lastCall?.[1].params).toEqual({ pid: '0', table: 'dept' });
+    document.querySelector<HTMLElement>('.ant-cascader-menu-item')!.click();
+    await flush();
+    expect(api.get.mock.calls.some(([, req]) => req.params.pid === firstId)).toBe(true);
+    document.querySelectorAll<HTMLElement>('.ant-cascader-menu-item')[1]!.click();
+    await flush();
+    expect(value.value).toBe(secondId);
+    expect(host.textContent).toContain('HQ, Root / HQ, Branch');
+    mouseDown('.ant-select-clear');
+    await flush();
+    expect(value.value).toBeUndefined();
+  });
+
+  it('does not overwrite a path when an older detail lookup arrives late', async () => {
+    const stale = Promise.withResolvers<ReturnType<typeof page>>();
+    api.get.mockReturnValueOnce(stale.promise).mockResolvedValueOnce(page(secondId, 'New'));
+    const value = ref(firstId);
+    const host = mount(() => h(ReferenceCascader, { table: 'dept', value: value.value }));
+    value.value = secondId;
+    await flush();
+    expect(api.get.mock.lastCall?.[1].params).toEqual({
+      ids: [secondId],
+      includePath: true,
+      table: 'dept',
+    });
+    stale.resolve(page(firstId, 'Old'));
+    await flush();
+    expect(host.textContent).toContain('HQ, New');
+    expect(host.textContent).not.toContain('Old');
   });
 });
 

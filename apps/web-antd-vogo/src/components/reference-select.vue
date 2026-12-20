@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { preferences } from '@vben/preferences';
 
 import { getReferenceOptionsApi } from '#/api/core/reference';
-import { joinList } from '#/utils/list-text';
+import { referenceLabel } from '#/composables/use-reference-labels';
 
 defineOptions({ name: 'ReferenceSelect' });
 
@@ -33,10 +33,6 @@ interface Choice {
   value: string;
 }
 
-function itemLabel(item: ReferenceApi.Item) {
-  return joinList(Object.values(item.fields).filter(Boolean)) || item.id;
-}
-
 const options = shallowRef<Choice[]>([]);
 const labels = ref(new Map<string, string>());
 const loading = ref(false);
@@ -49,7 +45,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const ids = computed(() => {
   const current = value.value;
   if (Array.isArray(current)) return [...current];
-  return current ? [current] : [];
+  return current && current !== '0' ? [current] : [];
 });
 
 // 选中项独立于搜索结果和已展开的树节点，避免回显时把深层节点插入根层。
@@ -79,7 +75,7 @@ watch(
           table,
         });
         if (!active) return;
-        for (const item of data.items) labels.value.set(item.id, itemLabel(item));
+        for (const item of data.items) labels.value.set(item.id, referenceLabel(item));
       } catch {
         // 请求层提示，未取到的名称暂时显示原始 ID。
         if (!active) return;
@@ -123,7 +119,7 @@ watch(
         if (current === sequence) {
           options.value = data.items.map((item) => ({
             isLeaf: !!search,
-            label: itemLabel(item),
+            label: referenceLabel(item),
             value: item.id,
           }));
         }
@@ -155,7 +151,7 @@ async function loadChildren(node: { value?: number | string }) {
     ...options.value,
     ...data.items.map((item) => ({
       isLeaf: false,
-      label: itemLabel(item),
+      label: referenceLabel(item),
       pId: pid,
       value: item.id,
     })),

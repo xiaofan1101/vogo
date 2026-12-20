@@ -1,17 +1,20 @@
 import { shallowRef } from 'vue';
 
-import exportPermissions from '../../../server/internal/service/system/exporttask/permissions.json';
+import generatedPermissions from '../../../server/internal/service/system/exporttask/generated-permissions.json';
+import builtinPermissions from '../../../server/internal/service/system/exporttask/permissions.json';
 
-export { exportPermissions };
+export const exportPermissions = { ...builtinPermissions, ...generatedPermissions };
 
-export type ExportType = keyof typeof exportPermissions;
+export type ExportType = `gen_${string}` | keyof typeof exportPermissions;
 
 /** 预检和创建任务都要求通用创建权限，以及清单中的每一项业务权限。 */
 export function canCreateListExport(
   type: ExportType,
   hasAccessByCodes: (codes: string[]) => boolean,
 ) {
-  const codes = exportPermissions[type];
+  // 预览和测试生成的页面还没有登记导出类型，缺少权限清单时不允许创建任务。
+  if (!Object.hasOwn(exportPermissions, type)) return false;
+  const codes = exportPermissions[type as keyof typeof exportPermissions];
   return (
     codes.length > 0 &&
     hasAccessByCodes(['system:export:create']) &&

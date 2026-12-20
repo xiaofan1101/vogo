@@ -15,7 +15,8 @@ import (
 //     等格式规则不算，必须另写 max-length。
 //   - []T：用 max-length 声明条数（GoFrame 对切片按元素个数计）；元素是字符串时，还要用 foreach 约束
 //     每个元素，如 max-length:100|foreach|max-length:64；元素是结构体时递归检查结构体字段。
-//   - 映射、any、interface{}、g.Map、*gjson.Json、json.RawMessage、[]byte：标签无法限制键值长度或字节数，
+//   - *gjson.Json 可用 genfield 注册的 json-bytes:102400 检查序列化字节数，否则和任意值一样需登记豁免。
+//   - 映射、any、interface{}、g.Map、json.RawMessage、[]byte：标签无法限制键值长度或字节数，
 //     必须列入 inputBoundExemptions，写明服务层由哪个函数校验。
 //   - 数值、布尔、时间、上传文件 ghttp.UploadFile 指针（文件大小由上传服务限制）、g.Meta 不需要声明上限。
 //

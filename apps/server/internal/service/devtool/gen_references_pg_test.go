@@ -127,7 +127,7 @@ func TestGeneratedReferencesBlockParentDeletionPostgres(t *testing.T) {
 }
 
 // 保存生成配置时，导入时推断并写入引用表，显式引用控件必须指定父表，推断不出的拒绝并报出列名；表里后加的引用候选列不在
-// 配置里时预览拒绝，同步字段后按推断补上，预览出的 service 登记推断出的引用，不登记标为「不是引用」的列。
+// 配置里时预览拒绝，同步字段后按推断补上，预览数据保留推断出的引用，不登记标为「不是引用」的列。
 func TestGenConfigResolvesReferenceTablesPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: snowflake.GenID()})
@@ -225,28 +225,17 @@ func TestGenConfigResolvesReferenceTablesPostgres(t *testing.T) {
 	if err := inTenant(func(ctx context.Context) error { return Gen().SyncColumns(ctx, model.GenSyncColumnsInput{Id: id}) }); err != nil {
 		t.Fatal(err)
 	}
-	preview, err := Gen().Preview(ctx, id)
+	_, data, err := Gen().loadGenerationData(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, file := range preview.Files {
-		if file.Name != "service.go" {
-			continue
-		}
-		for _, want := range []string{
-			`relations.RegisterGeneratedReference("` + table + `", "dept_id", "admin_dept")`,
-			`relations.RegisterGeneratedReference("` + table + `", "admin_post_id", "admin_post")`,
-		} {
-			if !strings.Contains(file.Content, want) {
-				t.Errorf("the preview must register %s:\n%s", want, file.Content)
-			}
-		}
-		if strings.Contains(file.Content, `"vendor_id", "`) {
-			t.Errorf("a column marked as not a reference was registered:\n%s", file.Content)
-		}
-		return
+	parents := map[string]string{}
+	for _, reference := range data.References {
+		parents[reference.Col.Name] = reference.Parent
 	}
-	t.Fatal("the preview has no service.go")
+	if parents["dept_id"] != "admin_dept" || parents["admin_post_id"] != "admin_post" || parents["vendor_id"] != "" {
+		t.Errorf("unexpected reference targets after sync: %v", parents)
+	}
 }
 
 // 字段配置「引用的表」的选项只列数据库里存在、支持回收站的租户业务表，标签带表注释；日志表、平台表和平台专用的

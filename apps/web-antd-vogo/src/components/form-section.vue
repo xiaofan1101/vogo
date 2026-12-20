@@ -1,7 +1,11 @@
 <script lang="ts" setup>
 import { IconifyIcon } from '@vben/icons';
 
-defineProps<{ icon?: string; title?: string }>();
+withDefaults(defineProps<{ columns?: 1 | 2 | 3 | 4; icon?: string; title?: string }>(), {
+  columns: 2,
+  icon: undefined,
+  title: undefined,
+});
 </script>
 
 <template>
@@ -15,7 +19,7 @@ defineProps<{ icon?: string; title?: string }>();
       />
       {{ title }}
     </h3>
-    <div class="form-grid">
+    <div class="form-grid" :style="{ '--form-columns': columns }">
       <slot></slot>
     </div>
   </section>
@@ -65,11 +69,12 @@ defineProps<{ icon?: string; title?: string }>();
 
 @container (min-width: 560px) {
   .form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--form-columns), minmax(0, 1fr));
   }
 
+  .form-grid > :deep(.manual-order:not(.field-wide)),
   .form-grid > :deep(.ant-form-item:not(.field-wide)) {
-    grid-column: auto;
+    grid-column: span var(--form-span, 1);
   }
 }
 </style>

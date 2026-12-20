@@ -11,6 +11,27 @@ import (
 	"vogo/internal/service/devtool/parser"
 )
 
+// 索引名只取真实表元数据。普通组合唯一、表达式、只覆盖部分活动记录的索引不能保证该字段唯一。
+func bindUniqueIndexes(data *generator.TplData, columns []parser.Column) error {
+	indexes := make(map[string][]string, len(columns))
+	for _, col := range columns {
+		indexes[col.Name] = col.UniqueIndexes
+	}
+	data.UniqueIndexes = make(map[string]string)
+	for _, col := range data.AllColumns {
+		if !col.Unique {
+			continue
+		}
+		if len(indexes[col.Name]) == 0 {
+			return newGenParamError("devtool.unique_index_required", i18n.Params{"name": col.Name})
+		}
+		for _, index := range indexes[col.Name] {
+			data.UniqueIndexes[index] = data.UniqueKey(col)
+		}
+	}
+	return nil
+}
+
 var genDictCode = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 
 // 保存、预览和执行生成共用这个入口。只在按真实列重建物理类型之后检查控件。
@@ -40,7 +61,7 @@ func prepareGenColumns(table string, genType int, options *gjson.Json, configure
 		if col.FormRole == "" {
 			col.FormRole = consts.FormRoleNone
 		}
-		if _, ok := consts.FormRoleMap[col.FormRole]; !ok {
+		if _, ok := consts.FormRoleMap[col.FormRole]; !ok || !col.AllowsRole() {
 			return nil, invalid("formRole")
 		}
 		if col.FormGridSpan == 0 {

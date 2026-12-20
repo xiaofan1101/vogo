@@ -1,5 +1,7 @@
 <!-- vogo:generated -->
 <script lang="ts" setup>
+import type { FormInstance } from 'ant-design-vue';
+
 import type { AdminRoleApi } from './api';
 
 import { computed, ref, watch } from 'vue';
@@ -21,11 +23,9 @@ const open = defineModel<boolean>('open', { default: false });
 
 const loading = ref(false);
 const formData = ref<AdminRoleApi.EditParams>({});
-const formRef = ref();
-// 每次打开表单加一：取数回来时表单已经换成别的记录，就丢弃这次结果，不能把上一条的数据和 id 填进来。
+const formRef = ref<FormInstance>();
 let openCount = 0;
 
-// 写成 computed：切换语言后提示文字跟着更新。
 const rules = computed(() => ({
   name: [
     {
@@ -41,50 +41,52 @@ const rules = computed(() => ({
   ],
 }));
 
-watch(open, (val) => {
-  if (!val) {
-    return;
-  }
-  openCount += 1;
-  loading.value = false;
-  if (props.recordId) {
-    loadRecord(props.recordId, openCount);
-  } else {
-    formData.value = {};
-  }
-});
+// 详情和保存请求按打开次数隔离，迟到的响应不能覆盖新记录。
+watch(
+  [open, () => props.recordId],
+  ([visible, id]) => {
+    openCount += 1;
+    loading.value = false;
+    if (!visible) return;
+    formRef.value?.clearValidate();
+    if (id) {
+      void loadRecord(id, openCount);
+    } else {
+      formData.value = {};
+    }
+  },
+  { immediate: true },
+);
 
-// 编辑时按 id 取完整数据作初值：列表行只有进列表的字段，不在列表里的字段会是空的，保存时被提交成空值。
-// 取数期间提交按钮处于加载状态；取不到就关闭表单，不能拿空表单提交（没有 id 会新增一条）。
 async function loadRecord(id: string, opened: number) {
   formData.value = {};
   loading.value = true;
   try {
     const record = await getAdminRoleDetailApi(id);
-    if (opened === openCount) {
-      formData.value = record;
-    }
+    if (opened !== openCount) return;
+    formData.value = {
+      ...record,
+      id,
+    };
   } catch {
-    if (opened === openCount) {
-      open.value = false;
-    }
+    if (opened === openCount) open.value = false;
   } finally {
-    if (opened === openCount) {
-      loading.value = false;
-    }
+    if (opened === openCount) loading.value = false;
   }
 }
 
 async function handleSubmit() {
-  if (!(await validateEditorForm(formRef.value))) return;
+  if (!open.value || loading.value) return;
+  const opened = openCount;
   loading.value = true;
   try {
+    if (!(await validateEditorForm(formRef.value)) || opened !== openCount) return;
     await editAdminRoleApi(formData.value);
     message.success($t('ui.actionMessage.operationSuccess'));
-    open.value = false;
+    if (opened === openCount) open.value = false;
     emit('success');
   } finally {
-    loading.value = false;
+    if (opened === openCount) loading.value = false;
   }
 }
 </script>
@@ -92,6 +94,7 @@ async function handleSubmit() {
 <template>
   <a-modal
     centered
+    destroy-on-close
     v-model:open="open"
     :title="
       recordId
@@ -99,33 +102,56 @@ async function handleSubmit() {
         : $t('ui.actionTitle.create', [$t('gencheck.generated.admin_role.title')])
     "
     :confirm-loading="loading"
+    width="min(100vw, 680px)"
     @ok="handleSubmit"
   >
-    <a-form ref="formRef" :model="formData" :rules="rules" layout="vertical" scroll-to-first-error>
-      <FormSection>
-        <a-form-item :label="$t('gencheck.generated.admin_role.fields.name')" name="name">
+    <a-form
+      v-if="!recordId || formData.id"
+      ref="formRef"
+      :model="formData"
+      :rules="rules"
+      layout="vertical"
+      scroll-to-first-error
+    >
+      <FormSection :columns="2">
+        <a-form-item
+          :label="$t('gencheck.generated.admin_role.fields.name')"
+          name="name"
+          data-field="name"
+        >
           <a-input
             v-model:value="formData.name"
+            :maxlength="64"
             :placeholder="
               $t('ui.formRules.required', [$t('gencheck.generated.admin_role.fields.name')])
             "
           />
         </a-form-item>
-
-        <a-form-item :label="$t('gencheck.generated.admin_role.fields.code')" name="code">
+        <a-form-item
+          :label="$t('gencheck.generated.admin_role.fields.code')"
+          name="code"
+          data-field="code"
+        >
           <a-input
             v-model:value="formData.code"
+            :maxlength="64"
             :placeholder="
               $t('ui.formRules.required', [$t('gencheck.generated.admin_role.fields.code')])
             "
           />
         </a-form-item>
-
-        <ManualOrderInput v-model:value="formData.sort" />
+        <ManualOrderInput
+          v-model:value="formData.sort"
+          :min="1"
+          :max="20"
+          :placeholder="$t('gencheck.generated.admin_role.placeholders.sort')"
+          disabled
+          :span="2"
+        />
         <a-form-item
-          class="field-wide"
           :label="$t('gencheck.generated.admin_role.fields.remark')"
           name="remark"
+          data-field="remark"
         >
           <a-textarea
             v-model:value="formData.remark"

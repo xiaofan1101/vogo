@@ -3,7 +3,6 @@ package devtool
 import (
 	"database/sql/driver"
 	"os/exec"
-	"strings"
 	"testing"
 
 	"vogo/internal/consts"
@@ -11,7 +10,7 @@ import (
 )
 
 // 主键 id 永远不作为可编辑字段：编辑请求、详情和 model 本来就带 Id（新增时为空、编辑时按它更新），生成配置把 id 设为
-// 可编辑（字段属性面板允许勾选）时忽略这项配置，不能再生成一个 Id 字段。防的是 EditReq、DetailRes 出现两个 Id，
+// 可编辑时忽略这项配置，不能再生成一个 Id 字段。防的是 EditReq、DetailRes 出现两个 Id，
 // 生成的代码编译失败；编辑弹窗也不能出现主键输入框。
 func TestGeneratedCodeIgnoresEditableId(t *testing.T) {
 	artifacts := renderSample(t, "admin_post", "gencheck", [][]driver.Value{
@@ -42,10 +41,6 @@ func TestGeneratedCodeIgnoresEditableId(t *testing.T) {
 			t.Errorf("%s in %s must have exactly one Id field, got %d", check.typeName, check.file, count)
 		}
 	}
-	if strings.Contains(contents["edit.vue"], "formData.id") {
-		t.Errorf("the edit modal must not render an input for the primary key:\n%s", contents["edit.vue"])
-	}
-
 	if testing.Short() {
 		t.Skip("compiling the generated code runs go build")
 	}

@@ -36,6 +36,7 @@
   "export.query_too_many": "A consulta de exportação tem condições demais.",
   "export.query_value_too_long": "Uma condição da consulta de exportação é longa demais.",
   "export.retry_not_allowed": "Você só pode tentar novamente tarefas de exportação com falha criadas por você.",
+  "export.selection_limit": "É possível exportar até {max} linhas selecionadas por vez.",
   "export.status_too_long": "O status da tarefa não pode exceder 16 caracteres.",
   "export.task_fail_record_failed": "A tarefa de exportação {task} falhou ({cause}) e ocorreu um erro ao registrar o status de falha: {error}",
   "export.task_id_required": "O ID da tarefa de exportação é obrigatório.",

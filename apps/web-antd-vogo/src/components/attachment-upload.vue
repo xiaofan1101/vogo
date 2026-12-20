@@ -20,7 +20,10 @@ const props = defineProps<{
   kind: 'file' | 'image';
   limit?: number;
   multiple?: boolean;
+  /** 详情已批量签名的预览，不把这些只读字段写回编辑请求。 */
+  previews?: Record<string, string>;
 }>();
+const emit = defineEmits<{ uploading: [active: boolean] }>();
 const value = defineModel<string | string[] | undefined>('value');
 
 const field = Form.useInjectFormItemContext();
@@ -31,9 +34,10 @@ const accept = computed(() => props.accept || (props.kind === 'image' ? 'image/*
 const ids = computed(() => {
   const current = value.value;
   if (Array.isArray(current)) return [...current];
-  return current ? [current] : [];
+  return current && current !== '0' ? [current] : [];
 });
 const uploading = ref(false);
+watch(uploading, (active) => emit('uploading', active), { flush: 'sync' });
 const failed = ref<string[]>([]);
 const names = ref(new Map<string, string>());
 const urls = ref(new Map<string, string>());
@@ -51,7 +55,7 @@ watch([() => props.disabled, accept, maxCount, () => props.multiple], invalidate
 onBeforeUnmount(invalidateUpload);
 
 watch(
-  [ids, () => props.kind],
+  [ids, () => props.kind, () => props.previews],
   ([selected, kind], [, oldKind], onCleanup) => {
     // 部分成功时保留本批次的失败提示，后续外部换值或清空字段时丢弃旧提示。
     const written = uploadedIds;
@@ -70,6 +74,8 @@ watch(
       }
     }
     for (const id of selected) {
+      const preview = props.previews?.[id];
+      if (preview) urls.value.set(id, preview);
       if (urls.value.has(id)) continue;
       signAttachmentUrlApi(id, kind === 'image' ? 'inline' : 'attachment')
         .then(({ url }) => {

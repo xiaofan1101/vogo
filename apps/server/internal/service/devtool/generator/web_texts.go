@@ -25,6 +25,14 @@ func webFieldPath(data TplData, col GenColumn) string {
 	return WebTextPrefix(data.ShortTable) + ".fields." + col.TsName
 }
 
+func webPlaceholderPath(data TplData, col GenColumn) string {
+	return WebTextPrefix(data.ShortTable) + ".placeholders." + col.TsName
+}
+
+func (data TplData) WebRuleKey(col GenColumn) string {
+	return data.ModulePath + "." + WebTextPrefix(data.ShortTable) + ".rules." + col.TsName
+}
+
 // webTitleKey 和 webFieldKey 是页面里 $t 用的编码：语言包的命名空间（模块名）加位置。
 func webTitleKey(data TplData) string {
 	return data.ModulePath + "." + webTitlePath(data)
@@ -55,6 +63,23 @@ func WebTexts(data TplData) map[i18n.Lang]map[string]string {
 			path := webFieldPath(data, col)
 			texts[i18n.ZhCN][path] = webMessage(chineseLabel(col))
 			texts[i18n.EnUS][path] = webMessage(englishLabel(col))
+		}
+	}
+	for _, col := range data.EditColumns {
+		if text, _ := col.Props["placeholder"].(string); text != "" {
+			path := webPlaceholderPath(data, col)
+			texts[i18n.ZhCN][path] = webMessage(text)
+			texts[i18n.EnUS][path] = webMessage(englishText(text, col.Name))
+		}
+		if rule := col.WebRule(); rule != "" && rule != "color" {
+			path := strings.TrimPrefix(data.WebRuleKey(col), data.ModulePath+".")
+			if rule == "json" {
+				texts[i18n.ZhCN][path] = webMessage(chineseLabel(col) + "必须是有效的 JSON，且序列化后不能超过 100 KiB")
+				texts[i18n.EnUS][path] = webMessage(englishLabel(col) + " must be valid JSON and at most 100 KiB when serialized.")
+			} else {
+				texts[i18n.ZhCN][path] = webMessage(chineseLabel(col) + "格式不正确")
+				texts[i18n.EnUS][path] = webMessage("Invalid format for " + englishLabel(col) + ".")
+			}
 		}
 	}
 	return withOtherLanguages(texts)

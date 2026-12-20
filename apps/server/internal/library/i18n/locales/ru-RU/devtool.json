@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "{title}: безвозвратное удаление",
   "devtool.menu_button_deleted_restore": "{title}: восстановление",
   "devtool.menu_button_edit": "{title}: изменение",
+  "devtool.menu_button_export": "Экспортировать {title}",
   "devtool.menu_button_list": "{title}: просмотр",
   "devtool.menu_conflict": "Название меню {name} или маршрут {path} уже используется другим меню.",
   "devtool.menu_icon_invalid": "Значок меню может содержать только буквы, цифры, двоеточия, символы подчёркивания и дефисы, не более 64 символов.",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "Имя модуля не может быть длиннее 64 символов.",
   "devtool.numeric_precision_too_large": "Точность числа не может превышать 1000.",
   "devtool.numeric_scale_too_large": "Масштаб числа не может быть больше точности.",
-  "devtool.only_crud_supported": "В настоящее время поддерживается только генерация кода списка CRUD.",
   "devtool.option_string_array": "Параметр генерации {name} должен быть массивом строк.",
   "devtool.options_incomplete": "Параметры генерации неполные.",
   "devtool.options_menu_incomplete": "Параметр генерации menu неполный.",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "Целевой файл {path} уже существует. Выберите принудительную перезапись и повторите попытку.",
   "devtool.target_not_generated": "Целевой файл {path} создан не генератором кода и не может быть перезаписан.",
   "devtool.tenant_id_default_forbidden": "tenant_id не может иметь значение по умолчанию. Он должен записываться из доверенного контекста арендатора.",
-  "devtool.var_name_too_long": "Имя сущности не может быть длиннее 255 символов."
+  "devtool.tree_cycle": "Родительский узел создаёт цикл или превышает максимальную глубину.",
+  "devtool.var_name_too_long": "Имя сущности не может быть длиннее 255 символов.",
+  "devtool.unique_index_required": "Перед генерацией кода создайте уникальный индекс для {name}."
 }

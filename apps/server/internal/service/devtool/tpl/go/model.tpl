@@ -9,7 +9,10 @@ import ({{if .HasGJSON}}
 {{end}}
 type {{.EntityName}}ListInput struct {
 	Page int
-	PageSize int{{range .QueryFields}}{{if .Range}}
+	PageSize int{{if .IsTree}}
+	Pid int64
+	NodeId int64
+	ExcludeId int64{{end}}{{range .QueryFields}}{{if .Range}}
 	{{.FromGoName}} {{.BoundGoType}}
 	{{.ToGoName}} {{.BoundGoType}}{{else}}
 	{{.GoName}} {{.GoType}}{{end}}{{end}}
@@ -28,9 +31,13 @@ type {{.EntityName}}ListOutput struct {
 // {{.EntityName}}Item 是列表项：总带 id 和审计信息，其余字段按列表显示配置。
 type {{.EntityName}}Item struct {
 	AuditInfo
-	Id int64 `json:"id"`{{range .ItemColumns}}
+	Id int64 `json:"id"`{{if .IsTree}}
+	HasChildren bool `json:"has_children"`
+	TreeParentName string `json:"tree_parent_name"`
+	TreePath string `json:"tree_path"`{{end}}{{range .ItemColumns}}
 	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`{{if .IsAttachment}}
-    {{.GoName}}Url string `json:"{{.TsName}}Url"`{{end}}{{end}}
+    {{.GoName}}Url string `json:"{{.TsName}}Url"`
+    {{.GoName}}Name string `json:"{{.TsName}}Name"`{{end}}{{end}}
 }
 
 type {{.EntityName}}EditInput struct {

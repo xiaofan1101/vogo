@@ -37,6 +37,12 @@ func renderQuerySampleSpecs(t *testing.T, withFakeColumns bool) []renderedGenera
 		{Name: "is_builtin", Dc: "内置", IsQuery: true, QueryWhere: consts.WhereModeEq},
 	}
 	if withFakeColumns {
+		for index := range configured {
+			if configured[index].Name == "sort" {
+				configured[index].FormGridSpan = 2
+				configured[index].Props = map[string]any{"min": 1, "max": 20, "placeholder": "指定排序值", "disabled": true}
+			}
+		}
 		structure = append(structure,
 			[]driver.Value{"birthday", "date", int64(0), "date", "", true, "生日", false, ""},
 			[]driver.Value{"level", "integer", int64(0), "integer", "1", true, "等级", false, ""},

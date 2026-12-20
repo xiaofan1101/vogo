@@ -11,21 +11,28 @@ export namespace {{.EntityName}}Api {
     createdTo?: string;
     filters?: string;
     page?: number;
-    pageSize?: number;{{range .QueryFields}}{{if .Range}}
+    pageSize?: number;{{if .IsTree}}
+    pid?: string;
+    nodeId?: string;
+    excludeId?: string;{{end}}{{range .QueryFields}}{{if .Range}}
     {{.FromParam}}?: {{.TsType}};
     {{.ToParam}}?: {{.TsType}};{{else}}
     {{.Param}}?: {{.TsType}};{{end}}{{end}}
   }
 
   export interface Item extends AuditInfo {
-    id: string;{{range .ItemColumns}}
-    {{.TsName}}?: {{if eq .GoType "int64"}}string{{else}}{{.TsType}}{{end}};{{if .IsAttachment}}
+    id: string;{{if .IsTree}}
+    hasChildren: boolean;
+    treePath?: string;
+    treeParentName?: string;{{end}}{{range .ItemColumns}}
+    {{.TsName}}?: {{.WebType}};{{if .IsAttachment}}
+    {{.TsName}}Name?: string;
     {{.TsName}}Url?: string;{{end}}{{end}}
   }
 
   export interface EditParams {
     id?: string;{{range .EditColumns}}
-    {{.TsName}}?: {{if eq .GoType "int64"}}string{{else}}{{.TsType}}{{end}};{{end}}
+    {{.TsName}}?: {{.WebType}};{{end}}
   }
 
 {{if .HasEditAttachment}}  export interface Detail extends EditParams { {{- range .EditColumns}}{{if .IsAttachment}}
@@ -58,4 +65,4 @@ export async function delete{{.EntityName}}Api(ids: string[]) {
 export async function set{{.EntityName}}StatusApi(ids: string[], status: {{.Status.TsType}}) {
   return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/status', { ids, status });
 }
-{{end}}
+{{end -}}

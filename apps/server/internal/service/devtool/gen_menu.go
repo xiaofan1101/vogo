@@ -62,15 +62,20 @@ func generatedMenuButtons(ctx context.Context, data generator.TplData, title str
 	}
 	// 改状态是编辑的一种，用编辑按钮的权限码，不单独登记按钮。回收站的查看、恢复、永久删除三个按钮与初始化 SQL 给手写模块
 	// 登记的回收站按钮一样：同在页面下、排在业务按钮之后，权限码 <资源>:deleted:<动作>。
-	return []generatedMenuButton{
+	buttons := []generatedMenuButton{
 		button("List", "devtool.menu_button_list", "list", 0),
 		button("Add", "devtool.menu_button_add", "add", 1),
 		button("Edit", "devtool.menu_button_edit", "edit", 2),
 		button("Delete", "devtool.menu_button_delete", "delete", 3),
+	}
+	if data.HasExport() {
+		buttons = append(buttons, button("Export", "devtool.menu_button_export", "export", 4))
+	}
+	return append(buttons,
 		button("DeletedList", "devtool.menu_button_deleted_list", "deleted:list", 91),
 		button("DeletedRestore", "devtool.menu_button_deleted_restore", "deleted:restore", 92),
 		button("DeletedPurge", "devtool.menu_button_deleted_purge", "deleted:purge", 93),
-	}
+	)
 }
 
 // validateGeneratedMenu 确认生成的页面菜单和按钮放得进 admin_menu；保存配置和生成代码（写文件、登记菜单之前）都要检查。
@@ -191,6 +196,15 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 	if conflict.Int64() > 0 {
 		return 0, newGenParamError("devtool.menu_conflict", i18n.Params{"name": name, "path": path})
 	}
+	// 取消最后一列导出时，停用本页面原先生成的按钮。保留角色关系和已手动调整的按钮。
+	if menuId > 0 && !data.HasExport() {
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Where(do.AdminMenu{TenantId: tenantId, Pid: menuId, Type: generatedMenuTypeButton,
+				Name: data.EntityName + "Export", AuthCode: data.Resource + ":export", Status: consts.StatusEnabled}).
+			Data(do.AdminMenu{Status: consts.StatusDisabled, UpdatedBy: userId}).Update(); err != nil {
+			return 0, err
+		}
+	}
 	permissions := generatedMenuButtons(ctx, data, title)
 	// 先检查全部按钮的权限码，再写入任何菜单：已被其他菜单使用的权限码一律拒绝。
 	existingButtons := make(map[string]int64, len(permissions))
@@ -255,6 +269,10 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 				return 0, err
 			}
 		} else {
+			// 重新生成不能替管理员启用已停用的导出权限。
+			if permission.Code == data.Resource+":export" {
+				buttonData.Status = nil
+			}
 			buttonData.UpdatedBy = userId
 			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
 				Where(do.AdminMenu{Id: buttonId, TenantId: tenantId}).

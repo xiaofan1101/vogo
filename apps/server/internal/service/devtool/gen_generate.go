@@ -151,6 +151,9 @@ func buildGenerationData(ctx context.Context, cfg genConfigRow, readTable genTab
 	if err != nil {
 		return generator.TplData{}, err
 	}
+	if err := bindUniqueIndexes(&data, tableInfo.Columns); err != nil {
+		return generator.TplData{}, err
+	}
 	if err := validateGenTemplate(data); err != nil {
 		return generator.TplData{}, err
 	}
@@ -200,8 +203,8 @@ func parseGenOptions(raw string) (*gjson.Json, error) {
 }
 
 func validateGenerationType(genType int) error {
-	if genType != consts.GenTypeCrud {
-		return newGenParamError("devtool.only_crud_supported")
+	if genType != consts.GenTypeCrud && genType != consts.GenTypeTree {
+		return newGenParamError("devtool.options_incomplete")
 	}
 	return nil
 }

@@ -1,0 +1,139 @@
+// 此文件经 generationOverlay 与生成模块一同编译，只在一次性数据库中运行。
+package devtool_test
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	api "vogo/api/admin/gencheck"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/model"
+	"vogo/internal/service/gencheck"
+	"vogo/internal/test/bizfixture"
+)
+
+func TestGeneratedControlsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		service := gencheck.GenControlMatrix()
+		parent, child, err := bizfixture.InsertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		photo, err := bizfixture.InsertTestAttachment(ctx, tx, f.Actor, "image.png", "png")
+		if err != nil {
+			return err
+		}
+		file, err := bizfixture.InsertTestAttachment(ctx, tx, f.Actor, "report.txt", "txt")
+		if err != nil {
+			return err
+		}
+		str := func(id int64) string { return strconv.FormatInt(id, 10) }
+		amount := "9007199254740993.1234"
+		now := gtime.New(time.Date(2025, 12, 22, 10, 30, 45, 0, time.UTC))
+		in := model.GenControlMatrixEditInput{
+			Name: "control", SmallValue: -5, Quantity: 4, BigValue: 9007199254740993, Price: amount,
+			Memo: "备忘", Body: "<p><strong>安全</strong><script>alert(1)</script></p>", Icon: "lucide:circle", Color: "#12aB34",
+			Enabled: true, Active: 0, Rating: 7, Day: gtime.New("2025-12-22"), StartedAt: now, ZonedAt: now,
+			State: "1", Choice: 2, States: []string{"1", "2", "1", ""}, Choices: []string{"2", "1"},
+			UserId: f.User, Users: []string{str(f.User), "", str(f.User)}, DeptId: parent, AreaId: child,
+			Photo: photo, Photos: []string{str(photo), str(photo)}, FileId: file, Files: []string{str(file)}, Payload: gjson.New(map[string]any{"key": "value"}),
+			Phone: "13800000000", Email: "a@example.com", Ip: "2001:db8::1", IdentityCard: "11010119900101001X", Digits: "3", Amount: "10.52",
+		}
+		req := api.GenControlMatrixEditReq{Name: in.Name, Phone: in.Phone, Email: in.Email, Ip: in.Ip, IdentityCard: in.IdentityCard, Digits: in.Digits, Amount: in.Amount, Color: in.Color}
+		if err := g.Validator().Data(req).Run(ctx); err != nil {
+			return fmt.Errorf("valid request: %w", err)
+		}
+		req.Payload = gjson.New(map[string]string{"nested": strings.Repeat("文", 35000)})
+		if err := g.Validator().Data(req).Run(ctx); err == nil {
+			return fmt.Errorf("oversized JSON accepted")
+		}
+		req.Payload = in.Payload
+		req.Phone = "123"
+		if err := g.Validator().Data(req).Run(ctx); err == nil {
+			return fmt.Errorf("invalid phone accepted")
+		}
+		for name, change := range map[string]func(*model.GenControlMatrixEditInput){
+			"json size": func(v *model.GenControlMatrixEditInput) {
+				v.Payload = gjson.New([]string{strings.Repeat("文", 35000)})
+			},
+			"precision": func(v *model.GenControlMatrixEditInput) { v.Price = "1.23456" },
+			"bounds":    func(v *model.GenControlMatrixEditInput) { v.SmallValue = 31 },
+			"role":      func(v *model.GenControlMatrixEditInput) { v.Amount = "1.333" },
+			"rating":    func(v *model.GenControlMatrixEditInput) { v.Rating = 8 },
+			"switch":    func(v *model.GenControlMatrixEditInput) { v.Active = -1 },
+			"editor":    func(v *model.GenControlMatrixEditInput) { v.Body = strings.Repeat("文", 35000) },
+		} {
+			invalid := in
+			change(&invalid)
+			if err := service.Edit(ctx, invalid); err == nil {
+				return fmt.Errorf("invalid %s accepted", name)
+			}
+		}
+		if err := service.Edit(ctx, in); err != nil {
+			return fmt.Errorf("insert: %w", err)
+		}
+		list := model.GenControlMatrixListInput{Page: 1, PageSize: 10, Name: in.Name, BigValue: &in.BigValue,
+			Quantity: &in.Quantity, SmallValue: &in.SmallValue, PriceFrom: &amount, PriceTo: &amount, Memo: in.Memo, Icon: in.Icon, Color: in.Color,
+			Enabled: &in.Enabled, Active: &in.Active, Rating: &in.Rating, DayFrom: "2025-12-22", DayTo: "2025-12-23",
+			StartedAtFrom: "2025-12-21T00:00:00Z", ZonedAtTo: "2025-12-23T00:00:00Z",
+			State: in.State, Choice: &in.Choice, States: []string{"absent", "1"}, Choices: []string{"2"}, Users: []string{str(f.User)},
+			UserId: &in.UserId, DeptId: &in.DeptId, AreaId: &in.AreaId, Phone: in.Phone, Email: in.Email, Ip: in.Ip, IdentityCard: in.IdentityCard, Digits: in.Digits, Amount: in.Amount,
+		}
+		out, err := service.List(ctx, list)
+		if err != nil || out.Total != 1 || len(out.Items) != 1 {
+			return fmt.Errorf("matching query: %+v %v", out, err)
+		}
+		item := out.Items[0]
+		if item.Body != "安全" || item.Price != in.Price || item.BigValue != in.BigValue || !slices.Equal(item.States, []string{"1", "2"}) || !slices.Equal(item.Users, []string{str(f.User)}) {
+			return fmt.Errorf("wrong list values: %+v", item)
+		}
+		detail, err := service.Detail(ctx, item.Id)
+		if err != nil {
+			return err
+		}
+		if detail.Body != "<p><strong>安全</strong></p>" || detail.Price != in.Price || detail.BigValue != in.BigValue ||
+			!slices.Equal(detail.Choices, in.Choices) || !slices.Equal(detail.States, item.States) || !slices.Equal(detail.Users, item.Users) ||
+			detail.Photo != photo || !slices.Equal(detail.Photos, []string{str(photo)}) || detail.FileId != file || !slices.Equal(detail.Files, in.Files) ||
+			detail.Day.Format("Y-m-d") != "2025-12-22" || detail.ZonedAt.Timestamp() != now.Timestamp() || detail.StartedAt.Format("Y-m-d H:i:s") != "2025-12-22 10:30:45" ||
+			detail.Payload.Get("key").String() != "value" || detail.DeptId != parent || detail.AreaId != child || detail.UserId != f.User ||
+			detail.Name != in.Name || detail.SmallValue != in.SmallValue || detail.Quantity != in.Quantity || detail.Memo != in.Memo || detail.Color != in.Color || detail.Icon != in.Icon ||
+			detail.Enabled != in.Enabled || detail.Active != in.Active || detail.Rating != in.Rating || detail.State != in.State || detail.Choice != in.Choice ||
+			detail.Phone != in.Phone || detail.Email != in.Email || detail.Ip != in.Ip || detail.IdentityCard != in.IdentityCard || detail.Digits != in.Digits || detail.Amount != in.Amount {
+			return fmt.Errorf("wrong round trip: %+v", detail)
+		}
+		list.States = []string{"missing"}
+		if out, err := service.List(ctx, list); err != nil || out.Total != 0 {
+			return fmt.Errorf("missing value query %+v %v", out, err)
+		}
+		invalid := "2.34567"
+		list.PriceFrom = &invalid
+		if _, err := service.List(ctx, list); err == nil {
+			return fmt.Errorf("accepted excessive query scale")
+		}
+		edit := in
+		edit.Id, edit.Price, edit.States, edit.Files, edit.Active = item.Id, "", nil, nil, 1
+		if err := service.Edit(ctx, edit); err != nil {
+			return err
+		}
+		updated, err := service.Detail(ctx, item.Id)
+		if err != nil || updated.Price != "" || len(updated.States) > 0 || len(updated.Files) > 0 || updated.Active != 1 {
+			return fmt.Errorf("clear values: %+v %v", updated, err)
+		}
+		in.Choice, in.Enabled = 1, false // 与无关的组合和条件索引错开
+		err = service.Edit(ctx, in)
+		if msg, ok := inputerror.Message(err); !ok || !strings.HasSuffix(msg.Key, ".name_unique") {
+			return fmt.Errorf("duplicate name missing field-specific error: %+v %v", msg, err)
+		}
+		return nil
+	})
+}

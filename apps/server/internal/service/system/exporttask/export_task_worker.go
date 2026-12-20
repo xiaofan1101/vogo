@@ -253,6 +253,9 @@ func (e exportTaskEnvelope) sortedContext(ctx context.Context, kind string) (con
 		resource = kind
 	}
 	owner := fieldpolicy.ExportResources[kind]
+	if listSources[kind].generated {
+		resource = owner
+	}
 	if owner == "" {
 		return ctx, fieldpolicy.Denied()
 	}

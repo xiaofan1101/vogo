@@ -214,6 +214,10 @@ func validateGenStructure(table string, columns []parser.Column) error {
 			if col.Default != "" || col.IsNullable {
 				return newGenParamError("devtool.standard_column_invalid", i18n.Params{"name": col.Name, "expected": "bigint NOT NULL"})
 			}
+		case "sort":
+			if sqlType != "smallint" && sqlType != "integer" {
+				return newGenParamError("devtool.standard_column_invalid", i18n.Params{"name": col.Name, "expected": "integer / smallint"})
+			}
 		case "tenant_id":
 			if sqlType != "varchar(32)" || col.IsNullable {
 				return newGenParamError("devtool.standard_column_invalid", i18n.Params{"name": "tenant_id", "expected": "varchar(32) NOT NULL"})
@@ -312,6 +316,23 @@ func validateGenIdentifiers(data generator.TplData) error {
 			return err
 		}
 	}
+	if data.HasExport() {
+		if err := list.add("SelectedIds", "selectedIds", "export.selectedIds"); err != nil {
+			return err
+		}
+	}
+	if data.IsTree() {
+		for _, key := range []string{"Pid", "ExcludeId", "NodeId"} {
+			if err := list.add(key, generator.PascalToCamel(key), "ListReq."+key); err != nil {
+				return err
+			}
+		}
+		for _, key := range []string{"HasChildren", "TreePath", "TreeParentName"} {
+			if err := item.add(key, generator.PascalToCamel(key), "Item."+key); err != nil {
+				return err
+			}
+		}
+	}
 	for _, q := range data.QueryFields {
 		if q.Range {
 			if err := list.add(q.FromGoName, q.FromParam, q.Col.Name+" (BETWEEN From)"); err != nil {
@@ -340,6 +361,9 @@ func validateGenIdentifiers(data generator.TplData) error {
 			return err
 		}
 		if generator.Controls[c.FormMode].Source == "attachment" {
+			if err := item.add(c.GoName+"Name", c.TsName+"Name", c.Name+" ("+c.FormMode+" Name)"); err != nil {
+				return err
+			}
 			if err := item.add(c.GoName+"Url", c.TsName+"Url", c.Name+" ("+c.FormMode+" Url)"); err != nil {
 				return err
 			}
@@ -407,13 +431,17 @@ func validateArtifactPaths(artifacts []generationArtifact) error {
 		generatorLocaleRoot(serverRoot),
 		generatorWebLocaleRoot(serverRoot),
 	}
-	// 共用登记表只允许这两个文件本身，不放开它们所在的目录。
+	// 共用登记表只允许指定的文件本身，不放开它们所在的目录。
 	registries := map[string]bool{
 		filepath.Clean(listFilterCatalogPath(serverRoot)):    true,
 		filepath.Clean(fieldCatalogRegistryPath(serverRoot)): true,
+		filepath.Clean(exportPermissionPath(serverRoot)):     true,
 	}
 	for _, artifact := range artifacts {
-		if artifact.Registry != "" && registries[filepath.Clean(artifact.OutputPath)] {
+		if artifact.Registry != "" {
+			if !registries[filepath.Clean(artifact.OutputPath)] {
+				return newGenParamError("devtool.file_outside_output", i18n.Params{"path": artifact.DisplayPath})
+			}
 			continue
 		}
 		contained := false

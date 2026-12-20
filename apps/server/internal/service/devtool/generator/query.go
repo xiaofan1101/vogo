@@ -126,6 +126,10 @@ type QueryField struct {
 // queryFieldOf 返回一个查询列的请求参数、校验和查询条件。调用前列和查询方式已经按 QueryModeSupported 校验过。
 func queryFieldOf(data TplData, col GenColumn) QueryField {
 	field := QueryField{Col: col, Mode: QueryModeOf(col), Kind: QueryKindOf(col), GoName: col.GoName, Param: col.TsName}
+	// pid 保留给树的逐层加载。搜索父级时使用独立参数并返回平铺结果。
+	if data.IsTree() && col.Name == data.TreePID().Name {
+		field.GoName, field.Param = "TreeParentId", "treeParentId"
+	}
 	field.Range = field.Mode == consts.WhereModeBetween
 	field.List = field.Mode == consts.WhereModeIn || field.Mode == consts.WhereModeNotIn || field.Mode == consts.WhereModeAny
 	numberTs := "number"
@@ -139,6 +143,7 @@ func queryFieldOf(data TplData, col GenColumn) QueryField {
 		switch field.Kind {
 		case QueryKindNumber:
 			field.BoundGoType, field.TsType = "*"+col.GoType, numberTs
+			field.BoundTag = validationTag(queryRules(data, field))
 		case QueryKindDate:
 			field.BoundGoType, field.TsType = "string", "string"
 			field.BoundTag = validationTag([]fieldRule{{rule: "date", key: queryTimeInvalidKey}})
@@ -148,8 +153,11 @@ func queryFieldOf(data TplData, col GenColumn) QueryField {
 		}
 	case field.List:
 		field.Tag = validationTag(queryRules(data, field))
-		if field.Kind == QueryKindText || col.FormMode == consts.FormModeInputDecimal {
+		if field.Mode == consts.WhereModeAny || field.Kind == QueryKindText || col.FormMode == consts.FormModeInputDecimal {
 			field.GoType, field.TsType = "[]string", "string[]"
+		} else if col.GoType == "int64" {
+			// bigint 的 IN/NOT IN 只接收字符串，普通引用的多选也不会把 ID 转成 JS 数字。
+			field.GoType, field.TsType = "[]int64", "string[]"
 		} else {
 			field.GoType, field.TsType = "[]"+col.GoType, "(number | string)[]"
 		}
@@ -169,7 +177,8 @@ func queryFieldOf(data TplData, col GenColumn) QueryField {
 		case QueryKindBool:
 			field.GoType, field.TsType, field.Value = "*bool", "boolean", "*input."+col.GoName
 		default:
-			field.GoType, field.TsType, field.Value = "*"+col.GoType, numberTs, "*input."+col.GoName
+			field.GoType, field.TsType, field.Value = "*"+col.GoType, numberTs, "*input."+field.GoName
+			field.Tag = validationTag(queryRules(data, field))
 		}
 	}
 	return field

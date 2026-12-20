@@ -62,7 +62,9 @@ async function runExport(scope: 'all' | 'filtered' | 'page' | 'selected') {
   if (blocked.value) return;
   exporting.value = true;
   try {
-    if (scope === 'selected' || scope === 'page') {
+    const snapshot = props.listExport;
+    const page = scope === 'selected' || scope === 'page';
+    if (page && !snapshot?.type.startsWith('gen_')) {
       const selectedOnly = scope === 'selected';
       if (!(selectedOnly ? counts.value.selected : counts.value.count)) return;
       if (props.registry) {
@@ -71,7 +73,6 @@ async function runExport(scope: 'all' | 'filtered' | 'page' | 'selected') {
       } else await props.run?.(selectedOnly);
       return;
     }
-    const snapshot = props.listExport;
     if (!snapshot) return;
     if (reason.value) {
       message.info(reason.value);
@@ -79,9 +80,15 @@ async function runExport(scope: 'all' | 'filtered' | 'page' | 'selected') {
     }
     const ignore = scope === 'all' && filtered.value;
     if (scope === 'filtered' && !filtered.value) return;
+    const ids = page ? props.registry?.pageIds?.(scope === 'selected') : undefined;
+    if (page && !ids?.length) {
+      message.info($t('operations.common.exportEmpty'));
+      return;
+    }
     const query = {
       ...snapshot.context,
-      ...(scope === 'filtered' ? snapshot.filters : {}),
+      ...(scope === 'all' ? {} : snapshot.filters),
+      ...(ids ? { selectedIds: ids } : {}),
       ...snapshot.order,
     };
     const { previewExportTaskApi, createExportTaskApi } = await import('#/api/system/operations');

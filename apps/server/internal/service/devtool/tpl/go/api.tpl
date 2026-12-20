@@ -4,7 +4,7 @@ package {{.ModulePath}}
 
 import (
 	"github.com/gogf/gf/v2/frame/g"{{if .HasGJSON}}
-	"github.com/gogf/gf/v2/encoding/gjson"{{end}}{{if .HasGTime}}
+	"github.com/gogf/gf/v2/encoding/gjson"{{end}}{{if .EditTime}}
 	"github.com/gogf/gf/v2/os/gtime"{{end}}
 
 	commonApi "vogo/api/admin/common"
@@ -13,7 +13,10 @@ import (
 type {{.EntityName}}ListReq struct {
 	g.Meta   `path:"/list" method:"get" tags:"{{.Comment}}" summary:"获取{{.Comment}}列表"`
 	Page     int `json:"page" d:"1" v:"min:1#{{.Keys.PageInvalid}}"`
-	PageSize int `json:"pageSize" d:"10" v:"min:1|max:100#{{.Keys.PageSizeTooSmall}}|{{.Keys.PageSizeTooLarge}}"`{{range .QueryFields}}{{if .Range}}
+	PageSize int `json:"pageSize" d:"10" v:"min:1|max:100#{{.Keys.PageSizeTooSmall}}|{{.Keys.PageSizeTooLarge}}"`{{if .IsTree}}
+	Pid int64 `json:"pid" dc:"父级，默认加载根节点"`
+	NodeId int64 `json:"nodeId" dc:"按节点编号回显"`
+	ExcludeId int64 `json:"excludeId" dc:"选择父级时排除当前节点及其后代"`{{end}}{{range .QueryFields}}{{if .Range}}
 	{{.FromGoName}} {{.BoundGoType}} `json:"{{.FromParam}}"{{.BoundTag}}`
 	{{.ToGoName}} {{.BoundGoType}} `json:"{{.ToParam}}"{{.BoundTag}}`{{else}}
 	{{.GoName}} {{.GoType}} `json:"{{.Param}}"{{.Tag}}`{{end}}{{end}}
@@ -33,9 +36,13 @@ type {{.EntityName}}ListRes struct {
 // 其余字段按列表显示配置。
 type {{.EntityName}}Item struct {
 	commonApi.AuditInfo
-	Id int64 `json:"id,string"`{{range .ItemColumns}}
-	{{.GoName}} {{.GoType}} `json:"{{.TsName}}{{if eq .GoType "int64"}},string{{end}}"`{{if .IsAttachment}}
-    {{.GoName}}Url string `json:"{{.TsName}}Url"`{{end}}{{end}}
+	Id int64 `json:"id,string"`{{if .IsTree}}
+	HasChildren bool `json:"hasChildren"`
+	TreeParentName string `json:"treeParentName"`
+	TreePath string `json:"treePath,omitempty"`{{end}}{{range .ItemColumns}}
+	{{.GoName}} {{.ResponseType}} `json:"{{.TsName}}{{if eq .GoType "int64"}},string{{end}}"`{{if .IsAttachment}}
+    {{.GoName}}Url string `json:"{{.TsName}}Url"`
+    {{.GoName}}Name string `json:"{{.TsName}}Name"`{{end}}{{end}}
 }
 
 type {{.EntityName}}EditReq struct {
@@ -53,7 +60,7 @@ type {{.EntityName}}DetailReq struct {
 
 type {{.EntityName}}DetailRes struct {
 	Id int64 `json:"id,string"`{{range .EditColumns}}
-	{{.GoName}} {{.GoType}} `json:"{{.TsName}}{{if eq .GoType "int64"}},string{{end}}"`{{if .IsAttachment}}
+	{{.GoName}} {{.ResponseType}} `json:"{{.TsName}}{{if eq .GoType "int64"}},string{{end}}"`{{if .IsAttachment}}
     {{.GoName}}{{.DetailURLSuffix}} {{if .IsArray}}[]{{end}}string `json:"{{.TsName}}{{.DetailURLSuffix}}"`{{end}}{{end}}
 }
 

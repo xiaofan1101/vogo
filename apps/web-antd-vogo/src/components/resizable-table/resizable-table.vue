@@ -46,6 +46,7 @@ const props = withDefaults(
     /** 列所属的字段权限资源；不写时沿用页面声明的资源 */
     dataFieldResource?: string;
     dataSource?: TableProps['dataSource'];
+    disableExport?: boolean;
     loading?: TableProps['loading'];
     pagination?: TableProps['pagination'];
     scroll?: TableProps['scroll'];
@@ -231,7 +232,9 @@ const standaloneTotal = computed(() => {
 });
 
 // 只给有数据的分页列表提供导出。
-const exportable = computed(() => props.pagination !== false && Boolean(props.dataSource?.length));
+const exportable = computed(
+  () => !props.disableExport && props.pagination !== false && Boolean(props.dataSource?.length),
+);
 
 // 勾选了的行键（可能包括其他页上勾选的）。
 function selectedKeyCount(): number {

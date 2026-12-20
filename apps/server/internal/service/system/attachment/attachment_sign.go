@@ -297,7 +297,7 @@ func signAttachmentSignTargets(ctx context.Context, tenantId string, targets []A
 			}
 			continue
 		}
-		outputs[target.ID] = &model.AttachmentSignURLOutput{URL: signedURL, ExpiresAt: expiresAt}
+		outputs[target.ID] = &model.AttachmentSignURLOutput{Name: target.Name, URL: signedURL, ExpiresAt: expiresAt}
 	}
 	return outputs, firstErr
 }

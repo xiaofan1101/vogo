@@ -36,6 +36,7 @@
   "export.query_too_many": "エクスポートのクエリ条件が多すぎます",
   "export.query_value_too_long": "エクスポートのクエリ条件が長すぎます",
   "export.retry_not_allowed": "再試行できるのは、自分が作成した失敗したエクスポートタスクのみです",
+  "export.selection_limit": "一度にエクスポートできる選択行は最大 {max} 件です。",
   "export.status_too_long": "タスクのステータスは16文字以内で指定してください",
   "export.task_fail_record_failed": "エクスポートタスク {task} の実行に失敗し（{cause}）、失敗ステータスの記録中にエラーが発生しました：{error}",
   "export.task_id_required": "エクスポートタスク ID は必須です",

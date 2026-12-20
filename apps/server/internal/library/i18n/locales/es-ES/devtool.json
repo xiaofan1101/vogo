@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "Eliminar definitivamente {title}",
   "devtool.menu_button_deleted_restore": "Restaurar {title}",
   "devtool.menu_button_edit": "Editar {title}",
+  "devtool.menu_button_export": "Exportar {title}",
   "devtool.menu_button_list": "Ver {title}",
   "devtool.menu_conflict": "Otro menú ya usa el nombre de menú {name} o la ruta {path}.",
   "devtool.menu_icon_invalid": "El icono del menú solo puede contener letras, dígitos, dos puntos, guiones bajos y guiones, con un máximo de 64 caracteres.",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "El nombre del módulo no puede superar los 64 caracteres.",
   "devtool.numeric_precision_too_large": "La precisión de numeric no puede superar 1000.",
   "devtool.numeric_scale_too_large": "La escala de numeric no puede ser mayor que la precisión.",
-  "devtool.only_crud_supported": "Actualmente solo se admite la generación de código de listas CRUD.",
   "devtool.option_string_array": "La opción de generación {name} debe ser un array de cadenas.",
   "devtool.options_incomplete": "Las opciones de generación están incompletas.",
   "devtool.options_menu_incomplete": "La opción de generación menu está incompleta.",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "El archivo de destino {path} ya existe. Marque «Forzar sobrescritura» e inténtelo de nuevo.",
   "devtool.target_not_generated": "El archivo de destino {path} no lo ha escrito el generador de código y no se puede sobrescribir.",
   "devtool.tenant_id_default_forbidden": "tenant_id no puede tener un valor predeterminado. Debe escribirse desde el contexto de inquilino de confianza.",
-  "devtool.var_name_too_long": "El nombre de la entidad no puede superar los 255 caracteres."
+  "devtool.tree_cycle": "El elemento superior genera un ciclo o supera la profundidad máxima.",
+  "devtool.var_name_too_long": "El nombre de la entidad no puede superar los 255 caracteres.",
+  "devtool.unique_index_required": "Cree un índice único para {name} antes de generar el código."
 }

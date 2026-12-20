@@ -29,6 +29,12 @@ func TestCreateAndGenerateAgreeOnTableStructure(t *testing.T) {
 		{"table length", false, func(in *model.GenCreateTableInput) { in.TableName = strings.Repeat("x", 47) }},
 		{"missing audit", false, func(in *model.GenCreateTableInput) { in.Columns = in.Columns[:len(in.Columns)-1] }},
 		{"wrong audit type", false, func(in *model.GenCreateTableInput) { in.Columns[6].SqlType = "text" }},
+		{"invalid manual order type", false, func(in *model.GenCreateTableInput) {
+			in.Columns = append(in.Columns, model.GenCreateTableColumn{Name: "sort", SqlType: "boolean"})
+		}},
+		{"small manual order", true, func(in *model.GenCreateTableInput) {
+			in.Columns = append(in.Columns, model.GenCreateTableColumn{Name: "sort", SqlType: "smallint"})
+		}},
 		{"wrong tenant type", false, func(in *model.GenCreateTableInput) { in.Columns[1].SqlType = "text" }},
 		{"no key", false, func(in *model.GenCreateTableInput) { in.Columns[0].IsPrimary = false }},
 		{"different key", false, func(in *model.GenCreateTableInput) { in.Columns[0].Name = "other" }},
@@ -92,6 +98,7 @@ func TestGenerationChecksFinalFieldNames(t *testing.T) {
 		{"range upper reversed", "price_to", "price", []generator.GenColumn{query("price_to"), price}},
 		{"range vs IN", "price", "price_to", []generator.GenColumn{price, {Name: "price_to", FormMode: "Input", IsQuery: true, QueryWhere: "IN"}}},
 		{"range vs created", "CreatedFrom", "created", []generator.GenColumn{{Name: "created", FormMode: "InputNumber", QueryWhere: "BETWEEN", IsQuery: true}}},
+		{"attachment name", "avatar", "avatar_name", []generator.GenColumn{{Name: "avatar", FormMode: "UploadImage", IsList: true}, listed("avatar_name")}},
 		{"attachment URL", "avatar", "avatar_url", []generator.GenColumn{{Name: "avatar", FormMode: "UploadImage", IsList: true}, listed("avatar_url")}},
 		{"detail attachment URLs", "files", "files_urls", []generator.GenColumn{{Name: "files", FormMode: "UploadFiles", IsEdit: true}, {Name: "files_urls", FormMode: "Input", IsEdit: true}}},
 		{"multi attachment URL", "files_url", "files", []generator.GenColumn{listed("files_url"), {Name: "files", FormMode: "UploadFiles", IsList: true}}},

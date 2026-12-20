@@ -2,6 +2,7 @@ package recycle
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -52,6 +53,12 @@ func parseReferenceQuery(input *model.ReferenceOptionsInput) (referenceQuery, er
 			return q, inputerror.Invalid("recycle.record_id_invalid")
 		}
 		q.ids = append(q.ids, id)
+	}
+	if input.IncludePath {
+		q.parentColumn = relations.ReferenceParentColumn(input.Table)
+		if q.parentColumn == "" || len(q.ids) == 0 || input.Pid != "" || input.Keyword != "" {
+			return q, inputerror.Invalid("recycle.query_invalid")
+		}
 	}
 	if input.Pid != "" {
 		q.parentColumn = relations.ReferenceParentColumn(input.Table)
@@ -113,17 +120,32 @@ func ReferenceOptions(ctx context.Context, input *model.ReferenceOptionsInput) (
 			if len(q.ids) > 0 {
 				query = query.WhereIn("d.id", q.ids)
 			}
-			if q.parentColumn != "" {
-				query = query.Where("d."+q.parentColumn, q.pid)
+			if input.Pid != "" {
+				if q.pid == 0 {
+					query = query.Where("(d." + q.parentColumn + " = 0 OR d." + q.parentColumn + " IS NULL)")
+				} else {
+					query = query.Where("d."+q.parentColumn, q.pid)
+				}
 			}
 			query = searchResourceFields(ctx, query, resource, input.Keyword)
 			fields := appendResourceFields([]string{"d.id"}, resource)
+			if input.IncludePath {
+				fields = append(fields, "d."+q.parentColumn+" AS ref_parent_id")
+			}
 			rows, err := query.Fields(strings.Join(fields, ",")).Order("d.id ASC").Limit(limit - len(items)).All()
 			if err != nil {
 				return err
 			}
-			for _, row := range rows {
-				items = append(items, model.ReferenceOption{Id: row["id"].String(), Fields: resourceValues(ctx, row, resource)})
+			if input.IncludePath {
+				result, err := referencePaths(ctx, tx, resource, scope, fields, rows)
+				if err != nil {
+					return err
+				}
+				items = append(items, result...)
+			} else {
+				for _, row := range rows {
+					items = append(items, model.ReferenceOption{Id: row["id"].String(), Fields: resourceValues(ctx, row, resource)})
+				}
 			}
 			if len(items) == limit {
 				break
@@ -133,6 +155,59 @@ func ReferenceOptions(ctx context.Context, input *model.ReferenceOptionsInput) (
 	})
 	if err != nil {
 		return nil, deletedDataDBError(err)
+	}
+	return items, nil
+}
+
+// 每层合并查询一批父节点，复用相同的租户、业务、数据范围及字段过滤。
+// 任何一级不可见、有环或超过深度上限时，只保留已授权的叶子，不返回残缺路径或上级 ID。
+func referencePaths(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, scope systemaccess.DataScopeContext, fields []string, rows gdb.Result) ([]model.ReferenceOption, error) {
+	const maxDepth = 64
+	type node struct {
+		item model.ReferencePathNode
+		pid  int64
+	}
+	nodes := map[int64]node{}
+	items := make([]model.ReferenceOption, len(rows))
+	leaves := rows
+	for level := 0; len(rows) > 0 && level < maxDepth; level++ {
+		for _, row := range rows {
+			nodes[row["id"].Int64()] = node{model.ReferencePathNode{Id: row["id"].String(), Fields: resourceValues(ctx, row, resource)}, row["ref_parent_id"].Int64()}
+		}
+		var ids []int64
+		for _, row := range rows {
+			pid := row["ref_parent_id"].Int64()
+			if _, exists := nodes[pid]; pid > 0 && !exists {
+				ids = append(ids, pid)
+			}
+		}
+		if len(ids) == 0 || level+1 == maxDepth {
+			break
+		}
+		var err error
+		rows, err = scopedResourceQuery(ctx, tx, resource, scope).WhereNull("d.deleted_at").WhereIn("d.id", ids).Fields(strings.Join(fields, ",")).All()
+		if err != nil {
+			return nil, err
+		}
+	}
+	for i, leaf := range leaves {
+		id := leaf["id"].Int64()
+		item := nodes[id].item
+		items[i] = model.ReferenceOption{Id: item.Id, Fields: item.Fields}
+		var path []model.ReferencePathNode
+		for len(path) < maxDepth {
+			current, ok := nodes[id]
+			if !ok {
+				break
+			}
+			path = append(path, current.item)
+			if current.pid == 0 {
+				slices.Reverse(path)
+				items[i].Path = path
+				break
+			}
+			id = current.pid
+		}
 	}
 	return items, nil
 }

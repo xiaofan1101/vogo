@@ -7,9 +7,11 @@ import (
 
 	v1 "vogo/api/admin/{{.ModulePath}}"
 	commonController "vogo/internal/controller/admin/common"
+	{{if .HasGTime}}"vogo/internal/library/genfield"{{end}}
 	"vogo/internal/middleware"
 	"vogo/internal/model"
-	service "vogo/internal/service/{{.ModulePath}}"
+	service "vogo/internal/service/{{.ModulePath}}"{{if .HasExport}}
+	"vogo/internal/service/system/exporttask"{{end}}
 )
 
 type cGenerated{{.EntityName}} struct{}
@@ -43,13 +45,18 @@ func init() {
 	// 改状态是编辑的一种，按编辑权限码放行。
 	middleware.RegisterPermissionRule("POST", "/admin/{{.ModulePath}}/{{.ShortTable}}/status", []string{"{{.Resource}}:edit"}, "", ""){{end}}
 	// 回收站资源由 service 在 init 里登记（service 先于本包初始化），这里让回收站接口认这个资源的 :deleted:list|restore|purge。
-	middleware.RegisterDeletedDataResource("{{.Resource}}")
+	middleware.RegisterDeletedDataResource("{{.Resource}}"){{if .HasExport}}
+	exporttask.RegisterGeneratedList("{{.ExportTaskType}}", "{{.Resource}}", "{{.DefaultOrder}}",
+		[]exporttask.GeneratedColumn{ {{range .ExportColumns}}{Name:"{{.Name}}",Code:"{{.TsName}}",Mode:"{{.FormMode}}"},{{end}} },
+		"filters createdFrom createdTo selectedIds:ids{{range .QueryFields}}{{if .Range}} {{.FromParam}}:{{.BoundGoType}} {{.ToParam}}:{{.BoundGoType}}{{else}} {{.Param}}:{{.GoType}}{{end}}{{end}}",
+		service.{{.EntityName}}().ListQuery){{end}}
 }
 
 func (c *cGenerated{{.EntityName}}) List(ctx context.Context, req *v1.{{.EntityName}}ListReq) (*v1.{{.EntityName}}ListRes, error) {
 	output, err := service.{{.EntityName}}().List(ctx, model.{{.EntityName}}ListInput{
 		Page: req.Page,
-		PageSize: req.PageSize,{{range .QueryFields}}{{if .Range}}
+		PageSize: req.PageSize,{{if .IsTree}}
+		Pid: req.Pid, NodeId:req.NodeId, ExcludeId:req.ExcludeId,{{end}}{{range .QueryFields}}{{if .Range}}
 		{{.FromGoName}}: req.{{.FromGoName}},
 		{{.ToGoName}}: req.{{.ToGoName}},{{else}}
 		{{.GoName}}: req.{{.GoName}},{{end}}{{end}}
@@ -65,9 +72,11 @@ func (c *cGenerated{{.EntityName}}) List(ctx context.Context, req *v1.{{.EntityN
 	for _, item := range output.Items {
 		items = append(items, v1.{{.EntityName}}Item{
 			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
-			Id: item.Id,{{range .ItemColumns}}
-			{{.GoName}}: item.{{.GoName}},{{if .IsAttachment}}
-            {{.GoName}}Url: item.{{.GoName}}Url,{{end}}{{end}}
+			Id: item.Id,{{if .IsTree}}
+			HasChildren:item.HasChildren, TreeParentName:item.TreeParentName, TreePath:item.TreePath,{{end}}{{range .ItemColumns}}
+			{{.GoName}}: {{.OutputValue "item"}},{{if .IsAttachment}}
+            {{.GoName}}Url: item.{{.GoName}}Url,
+            {{.GoName}}Name: item.{{.GoName}}Name,{{end}}{{end}}
 		})
 	}
 	return &v1.{{.EntityName}}ListRes{Items: items, Total: output.Total}, nil
@@ -80,7 +89,7 @@ func (c *cGenerated{{.EntityName}}) Detail(ctx context.Context, req *v1.{{.Entit
 	}
 	return &v1.{{.EntityName}}DetailRes{
 		Id: detail.Id,{{range .EditColumns}}
-		{{.GoName}}: detail.{{.GoName}},{{if .IsAttachment}}
+		{{.GoName}}: {{.OutputValue "detail"}},{{if .IsAttachment}}
         {{.GoName}}{{.DetailURLSuffix}}: detail.{{.GoName}}{{.DetailURLSuffix}},{{end}}{{end}}
 	}, nil
 }

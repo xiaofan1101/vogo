@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -53,34 +54,37 @@ type GenColumn struct {
 
 // TplData 模板数据（基于 masterColumns 配置）
 type TplData struct {
-	Table           string
-	Module          string
-	Comment         string
-	Schema          string
-	EntityName      string
-	VarName         string
-	ModulePath      string
-	ShortTable      string
-	Resource        string // 资源码，见 ResourceCode
-	GenType         int
-	Options         map[string]interface{}
-	AllColumns      []GenColumn
-	EditColumns     []GenColumn  // 可编辑的业务列，主键和系统维护列不参与表单赋值
-	ListColumns     []GenColumn  // isList=true：表格里显示的列
-	ItemColumns     []GenColumn  // 列表项里主键以外的字段：列表项总带主键 id（编辑、删除、状态开关按它调接口），其余字段按 isList
-	QueryColumns    []GenColumn  // isQuery=true，不含审计列：创建时间区间总走「更多筛选」的 createdFrom/createdTo
-	QueryFields     []QueryField // QueryColumns 各自的请求参数、校验和查询条件，见 queryFieldOf
-	DefaultOrder    string       // 由生成配置决定，与运行时表头排序无关
-	Sortable        []string
-	HasManualOrder  bool
-	EditManualOrder bool
-	RecycleList     []GenColumn  // 回收站列表显示、按关键字搜索的列，见 recycleFieldsOf
-	References      []Reference  // 引用别的表 ID 的列，生成的 service 登记到 relations，见 referencesOf
-	HasStatus       bool         // 是否生成状态开关、状态接口和状态按钮：有名为 status 的整数或布尔列
-	Status          StatusSwitch // HasStatus 时 status 列的开关取值和类型
-	HasGTime        bool
-	HasGJSON        bool
-	Keys            Keys // 生成的接口复用的通用提示编码
+	Table              string
+	Module             string
+	Comment            string
+	Schema             string
+	EntityName         string
+	VarName            string
+	ModulePath         string
+	ShortTable         string
+	Resource           string // 资源码，见 ResourceCode
+	GenType            int
+	Options            map[string]interface{}
+	UniqueIndexes      map[string]string // 实际索引名到字段冲突提示，来自数据库，不能由表单指定
+	AllColumns         []GenColumn
+	EditColumns        []GenColumn  // 可编辑的业务列，主键和系统维护列不参与表单赋值
+	ListColumns        []GenColumn  // isList=true：表格里显示的列
+	ItemColumns        []GenColumn  // 列表项里主键以外的字段：列表项总带主键 id（编辑、删除、状态开关按它调接口），其余字段按 isList
+	QueryColumns       []GenColumn  // isQuery=true，不含审计列：创建时间区间总走「更多筛选」的 createdFrom/createdTo
+	QueryFields        []QueryField // QueryColumns 各自的请求参数、校验和查询条件，见 queryFieldOf
+	DefaultOrder       string       // 由生成配置决定，与运行时表头排序无关
+	Sortable           []string
+	HasManualOrder     bool
+	ManualOrderLimit   int
+	ManualOrderMinimum int
+	EditManualOrder    bool
+	RecycleList        []GenColumn  // 回收站列表显示、按关键字搜索的列，见 recycleFieldsOf
+	References         []Reference  // 引用别的表 ID 的列，生成的 service 登记到 relations，见 referencesOf
+	HasStatus          bool         // 是否生成状态开关、状态接口和状态按钮：有名为 status 的整数或布尔列
+	Status             StatusSwitch // HasStatus 时 status 列的开关取值和类型
+	HasGTime           bool
+	HasGJSON           bool
+	Keys               Keys // 生成的接口复用的通用提示编码
 }
 
 // PrimaryKeyName 是生成代码要求的主键列名：列表项、详情和编辑都按它传记录，主键检查也按它。
@@ -125,6 +129,7 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 	var order []string
 	sortable := []string{}
 	var manual, editManual bool
+	minimum, limit := 0, math.MaxInt32
 	var status StatusSwitch
 	hasStatus := false
 	for _, col := range allColumns {
@@ -133,6 +138,16 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		}
 		// 编辑请求、详情和 model 总带主键 Id（新增时为空、编辑时按它更新），主键不再作为可编辑字段，否则会生成两个 Id。
 		if col.Name == "sort" {
+			kind, _, _ := col.Storage()
+			if kind == "smallint" {
+				limit = math.MaxInt16
+			}
+			if n, err := strconv.Atoi(col.Bound("max")); err == nil {
+				limit = n
+			}
+			if n, err := strconv.Atoi(col.Bound("min")); err == nil {
+				minimum = n
+			}
 			manual = col.IsList
 			editManual = col.IsEdit
 			col.Required = false
@@ -182,13 +197,21 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		ListColumns:  statusAndSortLast(listColumns),
 		ItemColumns:  itemColumns,
 		QueryColumns: queryColumns,
-		DefaultOrder: defaultOrder, Sortable: sortable, HasManualOrder: manual, EditManualOrder: editManual,
+		DefaultOrder: defaultOrder, Sortable: sortable, HasManualOrder: manual, EditManualOrder: editManual, ManualOrderLimit: limit, ManualOrderMinimum: minimum,
 		RecycleList: recycleFieldsOf(itemColumns),
 		HasStatus:   hasStatus,
 		Status:      status,
 		HasGTime:    usesGoType("gtime.Time", itemColumns, editColumns),
 		HasGJSON:    usesGoType("gjson.Json", itemColumns, editColumns),
 		Keys:        commonKeys,
+	}
+	// 树节点选择和回显需要父级 ID、标题。列表可见列、回收站显示和导出仍分别使用各自的配置。
+	if data.IsTree() {
+		for _, col := range []GenColumn{data.TreePID(), data.TreeTitle()} {
+			if !col.IsList && col.Name != "" {
+				data.ItemColumns = append(data.ItemColumns, col)
+			}
+		}
 	}
 	data.QueryFields = queryFieldsOf(data)
 	data.References = referencesOf(data)
@@ -329,6 +352,19 @@ const textFieldMaxLength = 65535
 
 // stringFieldMaxLength 返回字符串字段的长度上限：有列宽按列宽，否则取 textFieldMaxLength。
 func stringFieldMaxLength(col GenColumn) int64 {
+	if col.FormMode == consts.FormModeInputDecimal {
+		_, p, _ := col.Storage()
+		return int64(p + 3) // 负号、小数点以及纯小数的整数位 0
+	}
+	if col.FormMode == consts.FormModeInputEditor {
+		return 1024 * 1024
+	}
+	if col.IsArray() {
+		if IsReferenceCandidate(col) {
+			return 19
+		}
+		return 128
+	}
 	if col.Length > 0 {
 		return col.Length
 	}
@@ -341,8 +377,24 @@ const (
 	switchOffValue = 2
 )
 
-// intSwitchLiteral 返回整数列开关的某个取值在生成的 TS 里的写法：int 写成数字；int64 在前端按字符串传（与雪花 ID 一致），
-// 写成字符串字面量。不是整数列返回空串，模板据此不给开关加取值属性。
+// SwitchValue 指定的整数开关按字段配置取值。普通状态字段使用系统启用和停用值。
+func (col GenColumn) SwitchValue(on bool) int {
+	key, fallback := "unchecked-value", switchOffValue
+	if on {
+		key, fallback = "checked-value", switchOnValue
+	}
+	if col.FormMode == consts.FormModeSwitch {
+		switch v := col.Props[key].(type) {
+		case int:
+			return v
+		case float64:
+			return int(v) // JSON 解码后的整数已按物理列验证
+		}
+	}
+	return fallback
+}
+
+// intSwitchLiteral 对 bigint 输出字符串字面量，布尔开关不设置自定义值。
 func intSwitchLiteral(col GenColumn, value int) string {
 	switch col.GoType {
 	case "int":
@@ -363,7 +415,7 @@ type StatusSwitch struct {
 	Rule   string // 状态接口参数的校验标签
 }
 
-// statusSwitchOf 按 status 列的类型给出开关取值：整数列开 = 1、关 = 2（int64 写成字符串），布尔列开 = true、关 = false。
+// statusSwitchOf 整数开关沿用字段的取值，普通整数状态默认 1、2，布尔状态为 true、false。
 // 其他类型没有开、关两个值，返回 false：不生成状态开关、状态接口和状态按钮。
 func statusSwitchOf(col GenColumn) (StatusSwitch, bool) {
 	switch col.GoType {
@@ -377,9 +429,9 @@ func statusSwitchOf(col GenColumn) (StatusSwitch, bool) {
 		return StatusSwitch{
 			GoType: col.GoType,
 			TsType: tsType,
-			On:     intSwitchLiteral(col, switchOnValue),
-			Off:    intSwitchLiteral(col, switchOffValue),
-			Rule:   statusRule(fmt.Sprintf("in:%d,%d", switchOnValue, switchOffValue)),
+			On:     intSwitchLiteral(col, col.SwitchValue(true)),
+			Off:    intSwitchLiteral(col, col.SwitchValue(false)),
+			Rule:   statusRule(fmt.Sprintf("in:%d,%d", col.SwitchValue(true), col.SwitchValue(false))),
 		}, true
 	}
 	return StatusSwitch{}, false
@@ -390,15 +442,18 @@ func statusRule(valueRule string) string {
 	return "required|" + valueRule + "#" + commonKeys.StatusRequired + "|" + commonKeys.StatusInvalid
 }
 
-// newFormDefaults 返回新增表单的初值：整数开关默认开（1，sys_common_status 的默认项是启用），否则开关显示「关」、
-// 提交的却是空值，后端整数字段收到 0。没有整数开关时是空对象。
+// newFormDefaults 整数开关默认使用配置的开启值，布尔开关初值为 false。
 func newFormDefaults(columns []GenColumn) string {
 	var fields []string
 	for _, col := range columns {
 		if col.FormMode != "Switch" {
 			continue
 		}
-		if value := intSwitchLiteral(col, switchOnValue); value != "" {
+		if col.GoType == "bool" {
+			fields = append(fields, col.TsName+": false")
+			continue
+		}
+		if value := intSwitchLiteral(col, col.SwitchValue(true)); value != "" {
 			fields = append(fields, col.TsName+": "+value)
 		}
 	}
@@ -415,8 +470,8 @@ func newFuncMap() template.FuncMap {
 		"newFormDefaults": newFormDefaults,
 		"webTitleKey":     webTitleKey,
 		"webFieldKey":     webFieldKey,
-		"switchOn":        func(col GenColumn) string { return intSwitchLiteral(col, switchOnValue) },
-		"switchOff":       func(col GenColumn) string { return intSwitchLiteral(col, switchOffValue) },
+		"switchOn":        func(col GenColumn) string { return intSwitchLiteral(col, col.SwitchValue(true)) },
+		"switchOff":       func(col GenColumn) string { return intSwitchLiteral(col, col.SwitchValue(false)) },
 		"toPascal":        SnakeToPascal,
 		"toCamel":         func(s string) string { return PascalToCamel(SnakeToPascal(s)) },
 		"toSnake":         func(s string) string { return s },

@@ -19,7 +19,7 @@ import (
 
 var hanCharacter = regexp.MustCompile(`\p{Han}`)
 
-var missingKeyLiteral = regexp.MustCompile(`MissingKey: "([^"]+)"`)
+var serviceFieldKey = regexp.MustCompile(`"(gencheck[.]generated[.][a-z0-9_.]+)"`)
 
 var tableNameKeyLiteral = regexp.MustCompile(`relations\.RegisterGeneratedTableName\("[^"]+", "([^"]+)"\)`)
 
@@ -28,6 +28,7 @@ var tableNameKeyLiteral = regexp.MustCompile(`relations\.RegisterGeneratedTableN
 // 这里对生成的模块套用 internal/library/i18n 覆盖测试的规则：引用的编码都已登记、生成的编码都被用到、
 // 编码以模块名开头、中英文编码相同、英文里没有中文。防的是生成的接口在英文界面返回中文提示，或接入后覆盖测试失败。
 func TestGeneratedValidationUsesRegisteredKeys(t *testing.T) {
+	checkGeneratedValidationKeys(t, renderControlsSample(t))
 	zh, en := checkGeneratedValidationKeys(t, renderSampleSpecs(t, []driver.Value{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""}))
 	for key, want := range map[string][2]string{
 		"gencheck.generated.admin_post.name_required": {"名称不能为空", "Name is required."},
@@ -76,9 +77,9 @@ func checkGeneratedValidationKeys(t *testing.T, artifacts []renderedGenerationAr
 	}
 
 	used := map[string]bool{}
-	// 生成的保存检查引用列时报的编码写在 service 里（relations.ReferenceValue 的 MissingKey），不在校验标签里；
+	// service 中也会直接使用引用、取值和唯一性校验提示。
 	// 删除被拦的提示里这张表的名称编码也在 service 的 init 里登记。
-	for _, pattern := range []*regexp.Regexp{missingKeyLiteral, tableNameKeyLiteral} {
+	for _, pattern := range []*regexp.Regexp{serviceFieldKey, tableNameKeyLiteral} {
 		for _, match := range pattern.FindAllStringSubmatch(contents["service.go"], -1) {
 			used[match[1]] = true
 		}
@@ -89,6 +90,9 @@ func checkGeneratedValidationKeys(t *testing.T, artifacts []renderedGenerationAr
 			t.Errorf("every rule needs its own key, got %q", tag)
 		}
 		for _, key := range keys {
+			if key == "" {
+				continue
+			} // foreach 没有独立提示
 			used[key] = true
 			if hanCharacter.MatchString(key) {
 				t.Errorf("validation messages must be keys, not Chinese text: %q", tag)

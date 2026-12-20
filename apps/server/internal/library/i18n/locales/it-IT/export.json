@@ -36,6 +36,7 @@
   "export.query_too_many": "La query di esportazione contiene troppe condizioni.",
   "export.query_value_too_long": "Una condizione della query di esportazione è troppo lunga.",
   "export.retry_not_allowed": "È possibile riprovare solo le attività di esportazione non riuscite create da sé.",
+  "export.selection_limit": "Puoi esportare fino a {max} righe selezionate alla volta.",
   "export.status_too_long": "Lo stato dell'attività non può superare 16 caratteri.",
   "export.task_fail_record_failed": "L'attività di esportazione {task} non è riuscita ({cause}) e non è stato possibile salvarne lo stato di errore: {error}",
   "export.task_id_required": "L'ID dell'attività di esportazione è obbligatorio.",

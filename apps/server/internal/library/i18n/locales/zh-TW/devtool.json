@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "永久刪除{title}",
   "devtool.menu_button_deleted_restore": "還原{title}",
   "devtool.menu_button_edit": "編輯{title}",
+  "devtool.menu_button_export": "匯出{title}",
   "devtool.menu_button_list": "檢視{title}",
   "devtool.menu_conflict": "選單名稱 {name} 或路由 {path} 已被其他選單使用",
   "devtool.menu_icon_invalid": "選單圖示只能使用字母、數字、冒號、底線和短橫線，最多 64 個字元",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "模組名稱不能超過64個字元",
   "devtool.numeric_precision_too_large": "numeric 精度不能超過 1000",
   "devtool.numeric_scale_too_large": "numeric 小數位不能大於精度",
-  "devtool.only_crud_supported": "目前僅支援增刪改查清單程式碼產生",
   "devtool.option_string_array": "產生選項 {name} 必須是字串陣列",
   "devtool.options_incomplete": "產生選項不完整",
   "devtool.options_menu_incomplete": "產生選項 menu 不完整",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "目標檔案已存在: {path}；勾選強制覆蓋後重試",
   "devtool.target_not_generated": "目標檔案 {path} 不是程式碼產生寫出的檔案，不能覆蓋",
   "devtool.tenant_id_default_forbidden": "tenant_id 不能設定預設值，必須由受信租戶上下文寫入",
-  "devtool.var_name_too_long": "實體名稱不能超過255個字元"
+  "devtool.tree_cycle": "上層節點會形成循環或超出樹狀結構的最大層數",
+  "devtool.var_name_too_long": "實體名稱不能超過255個字元",
+  "devtool.unique_index_required": "欄位 {name} 需要唯一索引，請先建立索引再產生程式碼"
 }

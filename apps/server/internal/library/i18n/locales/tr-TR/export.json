@@ -36,6 +36,7 @@
   "export.query_too_many": "Dışa aktarma sorgusunda çok fazla koşul var.",
   "export.query_value_too_long": "Dışa aktarma sorgu koşulu çok uzun.",
   "export.retry_not_allowed": "Yalnızca kendi oluşturduğunuz başarısız dışa aktarma görevlerini yeniden deneyebilirsiniz.",
+  "export.selection_limit": "Tek seferde en fazla {max} seçili satır dışa aktarılabilir.",
   "export.status_too_long": "Görev durumu en fazla 16 karakter olabilir.",
   "export.task_fail_record_failed": "Dışa aktarma görevi {task} başarısız oldu ({cause}) ve başarısız durumu kaydedilirken hata oluştu: {error}",
   "export.task_id_required": "Dışa aktarma görevi kimliği gereklidir.",

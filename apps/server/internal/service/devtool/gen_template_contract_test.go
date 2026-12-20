@@ -100,11 +100,13 @@ func TestGeneratorRendersAllApplicationArtifacts(t *testing.T) {
 }
 
 func TestGeneratorRejectsUnsupportedGenerationTypes(t *testing.T) {
-	if err := validateGenerationType(10); err != nil {
-		t.Fatalf("CRUD generation must remain supported: %v", err)
+	for _, kind := range []int{consts.GenTypeCrud, consts.GenTypeTree} {
+		if err := validateGenerationType(kind); err != nil {
+			t.Fatalf("generation type %d: %v", kind, err)
+		}
 	}
-	if err := validateGenerationType(11); err == nil {
-		t.Fatal("tree generation must not silently emit CRUD code")
+	if err := validateGenerationType(-1); err == nil {
+		t.Fatal("unexpected generation type accepted")
 	} else if gerror.Code(err).Code() != consts.CodeParamInvalid {
 		t.Fatalf("unsupported generation type must be a client-safe parameter error, got %v", err)
 	}

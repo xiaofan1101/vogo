@@ -2,6 +2,8 @@ import type { InjectionKey, Ref } from 'vue';
 
 import { computed, inject, provide, shallowRef } from 'vue';
 
+import { currentPageIds } from './export-page';
+
 /** 一张可以导出的表格：页面框架的「导出」按钮按它导出。 */
 export interface ExportableTable {
   /** 表格的根元素，用来判断表格当前是否显示（例如不在隐藏的标签页里） */
@@ -21,6 +23,7 @@ export interface TableExportRegistry {
   /** 导出页面上正在显示的第一张可导出的表格；没有时返回 false */
   run: (selectedOnly: boolean) => Promise<boolean>;
   counts: ExportableTable['counts'];
+  pageIds?: (selectedOnly: boolean) => string[];
 }
 
 const TABLE_EXPORT_KEY: InjectionKey<TableExportRegistry> = Symbol('table-export');
@@ -49,6 +52,7 @@ export function provideTableExport(): TableExportRegistry {
         tables.value = tables.value.filter((item) => item !== table);
       };
     },
+    pageIds: (selectedOnly) => currentPageIds(visibleTable()?.element(), selectedOnly),
     counts: () => visibleTable()?.counts() ?? { count: 0, selected: 0 },
     async run(selectedOnly) {
       const target = visibleTable();

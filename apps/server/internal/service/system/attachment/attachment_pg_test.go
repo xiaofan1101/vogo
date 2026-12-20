@@ -336,16 +336,16 @@ func TestSignURLsForTenantSignsOnlyThatTenantsAttachmentsPostgres(t *testing.T) 
 	ctx := context.Background()
 
 	urls := make(ReferenceURLs)
-	var first, single string
+	var first, single, firstName string
 	selected := []string{strconv.FormatInt(ids[4], 10), strconv.FormatInt(ids[6], 10)}
-	urls.AddFirst(selected, &first)
-	urls.Add(ids[4], &single)
+	urls.AddFirst(selected, &first, &firstName)
+	urls.Add(ids[4], &single, nil)
 	if len(urls) != 1 {
 		t.Fatal("list must only sign the first attachment")
 	}
 	all := urls.AddAll(selected)
 	urls.Sign(ctx, tenantID)
-	if first == "" || first != single || len(all) != 2 || first != all[0] || all[1] == "" || all[0] == all[1] {
+	if firstName == "" || first == "" || first != single || len(all) != 2 || first != all[0] || all[1] == "" || all[0] == all[1] {
 		t.Fatal("attachment signatures were not filled in selection order")
 	}
 	signed, err := Attachment().SignURLsForTenant(ctx, tenantID, ids)

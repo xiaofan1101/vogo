@@ -30,6 +30,14 @@ func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
 			}
 		}
 	}
+	// 再合并树形资源，验证路径和只作导出的列与附件映射可以同时生效。
+	tree, err := mergeGeneratedRegistry(generationArtifact{Registry: fieldCatalogRegistry, OutputPath: fieldCatalogRegistryPath(root)}, treeSampleData(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fieldCatalogRegistryPath(root), tree, 0600); err != nil {
+		t.Fatal(err)
+	}
 	specPath := filepath.Join(root, "internal/router/admin-openapi.json")
 	var spec map[string]json.RawMessage
 	read := func(path string, dest any) {
@@ -49,11 +57,13 @@ func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
 	}
 	const route = "/admin/gencheck/admin_notice/"
 	for action, output := range map[string]string{
-		"list":   `{"properties":{"items":{"type":"array","items":{"properties":{"targetIds":{},"targetIdsUrl":{}}}}}}`,
+		"list":   `{"properties":{"items":{"type":"array","items":{"properties":{"targetIds":{},"targetIdsUrl":{},"targetIdsName":{}}}}}}`,
 		"detail": `{"properties":{"targetIds":{},"targetIdsUrls":{"type":"array","items":{"type":"string"}}}}`,
 	} {
 		paths[route+action] = json.RawMessage(`{"get":{"x-permission":"gencheck:admin-notice:list","responses":{"200":{"content":{"application/json":{"schema":` + output + `}}}}}}`)
 	}
+	const treeRoute = "/admin/gencheck/admin_dept/list"
+	paths[treeRoute] = json.RawMessage(`{"get":{"x-permission":"gencheck:admin-dept:list","parameters":[{"name":"treeParentId"},{"name":"nodeId"},{"name":"excludeId"}],"responses":{"200":{"content":{"application/json":{"schema":{"properties":{"items":{"type":"array","items":{"properties":{"name":{},"pid":{},"hasChildren":{},"treePath":{},"treeParentName":{}}}}}}}}}}}}`)
 	spec["paths"], err = json.Marshal(paths)
 	if err != nil {
 		t.Fatal(err)
@@ -72,8 +82,30 @@ func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
 	}
 	var catalog fieldpolicy.Contract
 	read(filepath.Join(root, "internal/library/fieldpolicy/catalog.json"), &catalog)
+	treePolicy := catalog.Routes["GET "+treeRoute]
+	if treePolicy.Outputs["items[].treeParentName"] != "gencheck:admin-dept.name" || treePolicy.Outputs["items[].treePath"] != "gencheck:admin-dept.name" ||
+		treePolicy.Queries["treeParentId"] != "gencheck:admin-dept.pid" || len(treePolicy.Queries) != 1 {
+		t.Errorf("tree title and parent visibility: %+v", treePolicy)
+	}
+	exportField := false
+	for _, resource := range catalog.Resources {
+		if resource.Code != "gencheck:admin-dept" {
+			continue
+		}
+		for _, field := range resource.Fields {
+			if field.Code == "remark" && field.Output && field.Column == "remark" {
+				exportField = true
+			}
+		}
+	}
+	if !exportField {
+		t.Error("export-only field missing from the permissions catalog")
+	}
 	for action, key := range map[string]string{"list": "items[].targetIdsUrl", "detail": "targetIdsUrls"} {
 		outputs := catalog.Routes["GET "+route+action].Outputs
+		if action == "list" && outputs["items[].targetIdsName"] != "gencheck:admin-notice.targetIds" {
+			t.Errorf("file name is unprotected: %v", outputs)
+		}
 		if outputs[key] != "gencheck:admin-notice.targetIds" {
 			t.Errorf("%s: attachment link is not governed by its original field: %v", action, outputs)
 		}

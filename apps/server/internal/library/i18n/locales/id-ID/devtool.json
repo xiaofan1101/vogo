@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "Hapus permanen {title}",
   "devtool.menu_button_deleted_restore": "Pulihkan {title}",
   "devtool.menu_button_edit": "Edit {title}",
+  "devtool.menu_button_export": "Ekspor {title}",
   "devtool.menu_button_list": "Lihat {title}",
   "devtool.menu_conflict": "Nama menu {name} atau rute {path} sudah digunakan oleh menu lain.",
   "devtool.menu_icon_invalid": "Ikon menu hanya boleh berisi huruf, angka, titik dua, garis bawah, dan tanda hubung, paling banyak 64 karakter.",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "Nama modul tidak boleh lebih dari 64 karakter.",
   "devtool.numeric_precision_too_large": "Presisi numerik tidak boleh lebih dari 1000.",
   "devtool.numeric_scale_too_large": "Skala numerik tidak boleh lebih besar daripada presisi.",
-  "devtool.only_crud_supported": "Saat ini hanya pembuatan kode daftar CRUD yang didukung.",
   "devtool.option_string_array": "Opsi pembuatan {name} harus berupa array string.",
   "devtool.options_incomplete": "Opsi pembuatan tidak lengkap.",
   "devtool.options_menu_incomplete": "Opsi pembuatan menu tidak lengkap.",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "File target {path} sudah ada. Centang timpa paksa lalu coba lagi.",
   "devtool.target_not_generated": "File target {path} tidak ditulis oleh generator kode dan tidak dapat ditimpa.",
   "devtool.tenant_id_default_forbidden": "tenant_id tidak boleh memiliki nilai default. Nilainya harus ditulis dari konteks tenant tepercaya.",
-  "devtool.var_name_too_long": "Nama entitas tidak boleh lebih dari 255 karakter."
+  "devtool.tree_cycle": "Induk membentuk siklus atau melebihi kedalaman maksimum.",
+  "devtool.var_name_too_long": "Nama entitas tidak boleh lebih dari 255 karakter.",
+  "devtool.unique_index_required": "Buat indeks unik untuk {name} sebelum membuat kode."
 }

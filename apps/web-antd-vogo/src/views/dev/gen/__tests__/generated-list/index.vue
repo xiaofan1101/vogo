@@ -75,15 +75,31 @@ const editRecordId = ref<null | string>(null);
 
 const columns = computed(() => [
   {
-    fixed: 'left' as const,
     dataIndex: 'id',
     title: $t('gencheck.generated.admin_role.fields.id'),
     width: 200,
+    fixed: 'left' as const,
   },
-  { dataIndex: 'name', title: $t('gencheck.generated.admin_role.fields.name'), width: 220 },
-  { dataIndex: 'code', title: $t('gencheck.generated.admin_role.fields.code'), width: 150 },
-  { dataIndex: 'status', title: $t('gencheck.generated.admin_role.fields.status'), width: 100 },
-  createManualOrderColumn(),
+  {
+    dataIndex: 'name',
+    title: $t('gencheck.generated.admin_role.fields.name'),
+    width: 220,
+  },
+  {
+    dataIndex: 'code',
+    title: $t('gencheck.generated.admin_role.fields.code'),
+    width: 150,
+  },
+  {
+    dataIndex: 'status',
+    title: $t('gencheck.generated.admin_role.fields.status'),
+    width: 100,
+  },
+  {
+    ...createManualOrderColumn(),
+    width: 90,
+    align: 'right' as const,
+  },
   ...createAuditColumns(),
   createActionColumn(2),
 ]);
@@ -126,12 +142,13 @@ async function loadData() {
   const request = sorting.start();
   loading.value = true;
   try {
-    const res = await getAdminRoleListApi({
+    const params = {
       ...applied.value,
       ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
-    });
+    };
+    const res = await getAdminRoleListApi(params);
     if (!request.accept()) return;
     dataSource.value = res.items;
     pagination.total = res.total;
@@ -300,11 +317,15 @@ useFieldAccess('gencheck:admin-role');
           <a-input-number
             v-model:value="searchForm.sortFrom"
             :placeholder="$t('listFilter.minimum')"
+            :min="1"
+            :max="20"
           />
           <span class="mx-1">–</span>
           <a-input-number
             v-model:value="searchForm.sortTo"
             :placeholder="$t('listFilter.maximum')"
+            :min="1"
+            :max="20"
           />
         </a-form-item>
         <a-form-item
@@ -397,6 +418,7 @@ useFieldAccess('gencheck:admin-role');
       sort-resource="gencheck:admin-role"
       :scroll="{ x: 'max-content' }"
       :columns="columns"
+      disable-export
       :data-source="dataSource"
       :loading="loading"
       :pagination="{ ...pagination, showSizeChanger: true }"

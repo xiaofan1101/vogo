@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "{title} endgültig löschen",
   "devtool.menu_button_deleted_restore": "{title} wiederherstellen",
   "devtool.menu_button_edit": "{title} bearbeiten",
+  "devtool.menu_button_export": "{title} exportieren",
   "devtool.menu_button_list": "{title} anzeigen",
   "devtool.menu_conflict": "Der Menüname {name} oder die Route {path} wird bereits von einem anderen Menü verwendet.",
   "devtool.menu_icon_invalid": "Das Menüsymbol darf nur Buchstaben, Ziffern, Doppelpunkte, Unterstriche und Bindestriche enthalten (höchstens 64 Zeichen).",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "Der Modulname darf höchstens 64 Zeichen lang sein.",
   "devtool.numeric_precision_too_large": "Die numeric-Genauigkeit darf höchstens 1000 betragen.",
   "devtool.numeric_scale_too_large": "Die numeric-Nachkommastellen dürfen nicht größer als die Genauigkeit sein.",
-  "devtool.only_crud_supported": "Derzeit wird nur die Codegenerierung für CRUD-Listen unterstützt.",
   "devtool.option_string_array": "Die Generierungsoption {name} muss ein Array von Zeichenketten sein.",
   "devtool.options_incomplete": "Die Generierungsoptionen sind unvollständig.",
   "devtool.options_menu_incomplete": "Die Generierungsoption menu ist unvollständig.",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "Die Zieldatei {path} existiert bereits. Aktivieren Sie „Überschreiben erzwingen“ und versuchen Sie es erneut.",
   "devtool.target_not_generated": "Die Zieldatei {path} wurde nicht vom Codegenerator geschrieben und kann nicht überschrieben werden.",
   "devtool.tenant_id_default_forbidden": "tenant_id darf keinen Standardwert haben. Der Wert muss aus dem vertrauenswürdigen Mandantenkontext geschrieben werden.",
-  "devtool.var_name_too_long": "Der Entitätsname darf höchstens 255 Zeichen lang sein."
+  "devtool.tree_cycle": "Der übergeordnete Eintrag erzeugt einen Zyklus oder überschreitet die maximale Tiefe.",
+  "devtool.var_name_too_long": "Der Entitätsname darf höchstens 255 Zeichen lang sein.",
+  "devtool.unique_index_required": "Erstellen Sie vor der Generierung einen eindeutigen Index für {name}."
 }

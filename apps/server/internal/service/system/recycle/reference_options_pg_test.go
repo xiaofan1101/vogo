@@ -25,6 +25,8 @@ import (
 
 func TestReferenceOptionsRejectInvalidRequests(t *testing.T) {
 	for _, input := range []model.ReferenceOptionsInput{
+		{Table: "admin_user", Ids: []string{"1"}, IncludePath: true},
+		{Table: "admin_dept", IncludePath: true}, {Table: "admin_dept", Ids: []string{"1"}, Pid: "0", IncludePath: true},
 		{Table: "tenant"}, {Table: "sys_log"}, {Table: "admin_user WHERE true"},
 		{Table: "admin_user", Pid: "0"}, {Table: "admin_dept", Pid: "-1"},
 		{Table: "admin_user", Ids: []string{"0"}}, {Table: "admin_user", Ids: []string{""}},
@@ -98,6 +100,11 @@ func TestReferenceOptionsTreeAndKeywordPostgres(t *testing.T) {
 		if len(rows) != 1 || rows[0].Id != strconv.FormatInt(child, 10) {
 			return fmt.Errorf("unexpected child options %+v", rows)
 		}
+		byID := &model.ReferenceOptionsInput{Table: "admin_dept", Ids: []string{rows[0].Id}, IncludePath: true}
+		found, err := ReferenceOptions(ctx, byID)
+		if err != nil || len(found) != 1 || len(found[0].Path) != 2 || found[0].Path[0].Id != input.Pid || found[0].Path[1].Id != rows[0].Id || found[0].Path[0].Fields["name"] == "" {
+			return fmt.Errorf("unexpected department path: %+v %v", found, err)
+		}
 		input.Pid = "0"
 		input.Keyword = strconv.FormatInt(parent, 10)
 		rows, err = ReferenceOptions(ctx, input)
@@ -114,6 +121,13 @@ func TestReferenceOptionsTreeAndKeywordPostgres(t *testing.T) {
 		}
 		if len(rows) != 0 {
 			return fmt.Errorf("wildcard was not escaped: %+v", rows)
+		}
+		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: consts.DefaultTenantId, Id: parent}).Delete(); err != nil {
+			return err
+		}
+		found, err = ReferenceOptions(ctx, byID)
+		if err != nil || len(found) != 1 || len(found[0].Path) != 0 {
+			return fmt.Errorf("deleted ancestor exposed: %+v %v", found, err)
 		}
 		return nil
 	})

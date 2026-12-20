@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "Xóa vĩnh viễn {title}",
   "devtool.menu_button_deleted_restore": "Khôi phục {title}",
   "devtool.menu_button_edit": "Sửa {title}",
+  "devtool.menu_button_export": "Xuất {title}",
   "devtool.menu_button_list": "Xem {title}",
   "devtool.menu_conflict": "Tên menu {name} hoặc route {path} đã được menu khác sử dụng.",
   "devtool.menu_icon_invalid": "Biểu tượng menu chỉ được dùng chữ cái, chữ số, dấu hai chấm, dấu gạch dưới và dấu gạch ngang, tối đa 64 ký tự.",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "Tên mô-đun không được vượt quá 64 ký tự.",
   "devtool.numeric_precision_too_large": "Độ chính xác numeric không được vượt quá 1000.",
   "devtool.numeric_scale_too_large": "Số chữ số thập phân của numeric không được lớn hơn độ chính xác.",
-  "devtool.only_crud_supported": "Hiện chỉ hỗ trợ tạo mã cho danh sách CRUD.",
   "devtool.option_string_array": "Tùy chọn tạo mã {name} phải là mảng chuỗi.",
   "devtool.options_incomplete": "Tùy chọn tạo mã chưa đầy đủ.",
   "devtool.options_menu_incomplete": "Tùy chọn tạo mã menu chưa đầy đủ.",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "Tệp đích đã tồn tại: {path}; vui lòng chọn ghi đè bắt buộc rồi thử lại.",
   "devtool.target_not_generated": "Tệp đích {path} không phải do trình tạo mã ghi ra nên không thể ghi đè.",
   "devtool.tenant_id_default_forbidden": "tenant_id không được đặt giá trị mặc định, phải được ghi từ ngữ cảnh tenant tin cậy.",
-  "devtool.var_name_too_long": "Tên thực thể không được vượt quá 255 ký tự."
+  "devtool.tree_cycle": "Nút cha tạo vòng lặp hoặc vượt quá độ sâu tối đa.",
+  "devtool.var_name_too_long": "Tên thực thể không được vượt quá 255 ký tự.",
+  "devtool.unique_index_required": "Tạo chỉ mục duy nhất cho {name} trước khi tạo mã."
 }

@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "{title} 영구 삭제",
   "devtool.menu_button_deleted_restore": "{title} 복원",
   "devtool.menu_button_edit": "{title} 편집",
+  "devtool.menu_button_export": "{title} 내보내기",
   "devtool.menu_button_list": "{title} 보기",
   "devtool.menu_conflict": "메뉴 이름 {name} 또는 경로 {path}을(를) 이미 다른 메뉴에서 사용하고 있습니다.",
   "devtool.menu_icon_invalid": "메뉴 아이콘에는 영문자, 숫자, 콜론, 밑줄, 하이픈만 사용할 수 있으며 최대 64자입니다.",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "모듈 이름은 64자를 초과할 수 없습니다.",
   "devtool.numeric_precision_too_large": "numeric 정밀도는 1000을 초과할 수 없습니다.",
   "devtool.numeric_scale_too_large": "numeric 소수 자릿수는 정밀도보다 클 수 없습니다.",
-  "devtool.only_crud_supported": "현재는 CRUD 목록 코드 생성만 지원합니다.",
   "devtool.option_string_array": "생성 옵션 {name}은(는) 문자열 배열이어야 합니다.",
   "devtool.options_incomplete": "생성 옵션이 완전하지 않습니다.",
   "devtool.options_menu_incomplete": "생성 옵션 menu가 완전하지 않습니다.",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "대상 파일이 이미 존재합니다: {path}. 강제 덮어쓰기를 선택한 후 다시 시도하세요.",
   "devtool.target_not_generated": "대상 파일 {path}은(는) 코드 생성으로 작성된 파일이 아니므로 덮어쓸 수 없습니다.",
   "devtool.tenant_id_default_forbidden": "tenant_id에는 기본값을 설정할 수 없으며, 신뢰할 수 있는 테넌트 컨텍스트에서 기록해야 합니다.",
-  "devtool.var_name_too_long": "엔터티 이름은 255자를 초과할 수 없습니다."
+  "devtool.tree_cycle": "상위 노드가 순환하거나 최대 깊이를 초과합니다.",
+  "devtool.var_name_too_long": "엔터티 이름은 255자를 초과할 수 없습니다.",
+  "devtool.unique_index_required": "코드를 생성하기 전에 {name} 필드에 고유 인덱스를 만드세요."
 }

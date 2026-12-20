@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "حذف {title} نهائيًا",
   "devtool.menu_button_deleted_restore": "استعادة {title}",
   "devtool.menu_button_edit": "تعديل {title}",
+  "devtool.menu_button_export": "تصدير {title}",
   "devtool.menu_button_list": "عرض {title}",
   "devtool.menu_conflict": "اسم القائمة {name} أو المسار {path} مستخدم بالفعل من قِبل قائمة أخرى",
   "devtool.menu_icon_invalid": "لا يمكن أن تحتوي أيقونة القائمة إلا على أحرف وأرقام ونقطتين رأسيتين وشرطات سفلية وشرطات، وبحد أقصى 64 حرفًا",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "لا يمكن أن يتجاوز اسم الوحدة 64 حرفًا",
   "devtool.numeric_precision_too_large": "لا يمكن أن تتجاوز دقة numeric 1000",
   "devtool.numeric_scale_too_large": "لا يمكن أن تكون المنازل العشرية لـ numeric أكبر من الدقة",
-  "devtool.only_crud_supported": "لا يُدعم حاليًا إلا توليد شيفرة قائمة CRUD",
   "devtool.option_string_array": "يجب أن يكون خيار التوليد {name} مصفوفة نصوص",
   "devtool.options_incomplete": "خيارات التوليد غير مكتملة",
   "devtool.options_menu_incomplete": "خيار التوليد menu غير مكتمل",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "الملف المستهدف موجود بالفعل: {path}؛ حدّد خيار الاستبدال الإجباري ثم أعد المحاولة",
   "devtool.target_not_generated": "الملف المستهدف {path} لم يكتبه مولّد الشيفرة، ولا يمكن استبداله",
   "devtool.tenant_id_default_forbidden": "لا يمكن تعيين قيمة افتراضية لـ tenant_id، ويجب كتابته من سياق المستأجر الموثوق",
-  "devtool.var_name_too_long": "لا يمكن أن يتجاوز اسم الكيان 255 حرفًا"
+  "devtool.tree_cycle": "لا يمكن تعيين الأصل بسبب وجود دورة أو تجاوز الحد الأقصى للعمق",
+  "devtool.var_name_too_long": "لا يمكن أن يتجاوز اسم الكيان 255 حرفًا",
+  "devtool.unique_index_required": "أنشئ فهرسًا فريدًا للحقل {name} قبل إنشاء التعليمات البرمجية."
 }

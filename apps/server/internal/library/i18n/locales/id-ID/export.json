@@ -36,6 +36,7 @@
   "export.query_too_many": "Ekspor memiliki terlalu banyak kondisi kueri.",
   "export.query_value_too_long": "Ada kondisi kueri ekspor yang terlalu panjang.",
   "export.retry_not_allowed": "Anda hanya dapat mencoba ulang tugas ekspor gagal yang Anda buat.",
+  "export.selection_limit": "Anda dapat mengekspor hingga {max} baris yang dipilih sekaligus.",
   "export.status_too_long": "Status tugas tidak boleh lebih dari 16 karakter.",
   "export.task_fail_record_failed": "Tugas ekspor {task} gagal ({cause}), dan status gagalnya tidak dapat disimpan: {error}",
   "export.task_id_required": "ID tugas ekspor wajib diisi.",

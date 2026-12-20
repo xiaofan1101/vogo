@@ -201,6 +201,7 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 		{`"tenant_id"`, `"tenant_other"`},
 		{`"deleted_by"`, `"deleted_other"`},
 		{`"name":"name"`, `"name":"Upper"`},
+		{`"name":"name"`, `"name":"sort"`},
 		{`"name":"name"`, `"name":"name); DROP TABLE shared.admin_user; --"`},
 		{`"name":"name"`, `"name":"created__by"`},
 		{`"name":"id"`, `"name":"other_id"`},

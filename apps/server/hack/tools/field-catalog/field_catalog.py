@@ -188,6 +188,10 @@ def add_field(resource,key,output=False,writable=False):
  if resource=='member:tenant-member' and key in {'phone','email','realName','birthday','balance','points','remark'}:field.update(defaultMode='editable',allowedModes=['hidden','readonly','editable'],writable=True)
  return resource+'.'+key
 
+# 导出列不一定出现在列表或详情，独立登记才能配置可见性。
+for code,info in GENERATED.items():
+ for field in info.get('exportFields',[]):add_field(code,field,output=True)
+
 for path, methods in SPEC['paths'].items():
  if '/admin/' not in path:continue
  path=path.removeprefix('/api/v1')
@@ -214,6 +218,10 @@ for path, methods in SPEC['paths'].items():
    # This operation returns a points balance, not the member's money balance.
    # Its immutable log ID is receipt identity and must survive redaction.
    if key == 'POST /admin/member/points/adjust' and prop == 'logId':continue
+   # 路径和上级名称包含标题原文，跟随标题列的查看权限。hasChildren 和父级 ID 是树结构元数据。
+   if GENERATED.get(owner,{}).get('treeTitle') and prop in ('items[].treePath','items[].treeParentName'):
+    outputs[prop]=add_field(owner,GENERATED[owner]['treeTitle'],output=True)
+    continue
    # 签名链接本身就能访问文件，始终用原附件列的权限过滤。
    if owner in GENERATED and prop in GENERATED[owner]['attachmentUrls']:
     outputs[prop]=add_field(owner,GENERATED[owner]['attachmentUrls'][prop],output=True)
@@ -229,6 +237,11 @@ for path, methods in SPEC['paths'].items():
    outputs[prop]=add_field(owner,field,output=True)
   inputs={};queries={}
   for prop,spec in request.items():
+   if GENERATED.get(owner,{}).get('treePid') and method=='get':
+    if prop in ('nodeId','excludeId'):continue
+    if prop=='treeParentId':
+     queries[prop]=add_field(owner,GENERATED[owner]['treePid'])
+     continue
    if prop in STRUCTURAL or prop in CONTROL:continue
    if method=='get' or path.endswith(('/list','/search','/options')):
     field={'createdFrom':'createdAt','createdTo':'createdAt','beginTime':'createdAt','endTime':'createdAt','lockedState':'lockedUntil','roleId':'roleIds','deptScopeId':'deptScopeIds'}.get(prop,prop)

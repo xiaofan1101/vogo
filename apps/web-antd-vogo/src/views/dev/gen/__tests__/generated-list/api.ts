@@ -12,7 +12,7 @@ export namespace AdminRoleApi {
     filters?: string;
     page?: number;
     pageSize?: number;
-    id?: (number | string)[];
+    id?: string[];
     name?: string;
     code?: string[];
     dataScope?: number;

@@ -20,6 +20,7 @@ import (
 
 // listSource 只接收白名单中的业务条件。分页、租户和操作人均由服务端设置。
 type listSource struct {
+	generated        bool
 	filters, columns string
 	read             func(context.Context, map[string]any, int, int) (listPage, error)
 }
@@ -60,6 +61,16 @@ func (source listSource) normalize(query map[string]any) (map[string]any, error)
 		kind, ok := allowed[key]
 		if !ok {
 			return nil, exportTaskInputError("export.query_field_unsupported", i18n.Params{"field": key})
+		}
+		if source.generated {
+			value, err := normalizeGeneratedValue(key, kind, v)
+			if err != nil {
+				return nil, err
+			}
+			if value != nil {
+				result[key] = value
+			}
+			continue
 		}
 		if v == nil {
 			continue

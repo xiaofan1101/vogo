@@ -70,7 +70,8 @@ const (
 	shapeString                   // string、*string
 	shapeSlice                    // []T、[N]T
 	shapeMap                      // map[K]V、g.Map 等
-	shapeAny                      // any、interface{}、*gjson.Json、json.RawMessage、[]byte、*gvar.Var
+	shapeJSON                     // *gjson.Json 可以使用 genfield 注册的序列化字节上限规则
+	shapeAny                      // any、interface{}、json.RawMessage、[]byte、*gvar.Var
 	shapeStruct                   // api 内结构体或内联匿名结构体
 	shapeUnknown                  // 无法判定，需要登记到 externalTypeShapes
 )
@@ -96,7 +97,7 @@ var externalTypeShapes = map[string]shapeKind{
 	"github.com/gogf/gf/v2/frame/g.MapStrStr":    shapeMap,
 	"github.com/gogf/gf/v2/frame/g.Var":          shapeAny,
 	"github.com/gogf/gf/v2/container/gvar.Var":   shapeAny,
-	"github.com/gogf/gf/v2/encoding/gjson.Json":  shapeAny,
+	"github.com/gogf/gf/v2/encoding/gjson.Json":  shapeJSON,
 	"encoding/json.RawMessage":                   shapeAny,
 }
 
@@ -357,6 +358,13 @@ func fieldBoundProblems(shape fieldShape, rules fieldRules) []string {
 		return sliceBoundProblems(shape, rules)
 	case shapeMap:
 		return []string{"映射的键值长度无法用标签声明，需列入豁免并注明在服务层哪个函数里限制条数和键值长度"}
+	case shapeJSON:
+		for _, rule := range rules.whole {
+			if rule.name == "json-bytes" && rule.pattern == "102400" {
+				return nil
+			}
+		}
+		fallthrough
 	case shapeAny:
 		return []string{"任意值没有字节上限，需列入豁免并注明服务层由哪个函数限制序列化后的字节数"}
 	default:

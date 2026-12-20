@@ -45,6 +45,14 @@ function pageRows(root: HTMLElement) {
 function isSelected(row: Element) {
   return row.classList.contains('ant-table-row-selected');
 }
+/** 生成模块的本页、选中导出由服务端按配置的导出列生成。仅取本表实际展开的行键。 */
+export function currentPageIds(root: HTMLElement | undefined, selectedOnly: boolean) {
+  return (root ? pageRows(root) : [])
+    .filter((row) => !selectedOnly || isSelected(row))
+    .map((row) => (row instanceof HTMLElement ? row.dataset.rowKey : undefined))
+    .filter((id): id is string => !!id);
+}
+
 export function pageCounts(root?: HTMLElement) {
   const rows = root ? pageRows(root) : [];
   return { count: rows.length, selected: rows.filter((row) => isSelected(row)).length };

@@ -36,6 +36,7 @@
   "export.query_too_many": "Die Exportabfrage enthält zu viele Bedingungen.",
   "export.query_value_too_long": "Eine Bedingung der Exportabfrage ist zu lang.",
   "export.retry_not_allowed": "Sie können nur fehlgeschlagene Exportaufgaben wiederholen, die Sie selbst erstellt haben.",
+  "export.selection_limit": "Pro Export können höchstens {max} ausgewählte Zeilen exportiert werden.",
   "export.status_too_long": "Der Aufgabenstatus darf höchstens 16 Zeichen lang sein.",
   "export.task_fail_record_failed": "Die Exportaufgabe {task} ist fehlgeschlagen ({cause}), und ihr Fehlerstatus konnte nicht gespeichert werden: {error}",
   "export.task_id_required": "Die ID der Exportaufgabe ist erforderlich.",

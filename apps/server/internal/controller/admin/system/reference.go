@@ -13,13 +13,17 @@ var Reference = cReference{}
 type cReference struct{}
 
 func (c *cReference) Options(ctx context.Context, req *api.ReferenceOptionsReq) (*api.ReferenceOptionsRes, error) {
-	rows, err := recycle.ReferenceOptions(ctx, &model.ReferenceOptionsInput{Table: req.Table, Keyword: req.Keyword, Ids: req.Ids, Pid: req.Pid})
+	rows, err := recycle.ReferenceOptions(ctx, &model.ReferenceOptionsInput{Table: req.Table, Keyword: req.Keyword, Ids: req.Ids, Pid: req.Pid, IncludePath: req.IncludePath})
 	if err != nil {
 		return nil, err
 	}
 	items := make([]api.ReferenceOption, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, api.ReferenceOption{Id: row.Id, Fields: row.Fields})
+		item := api.ReferenceOption{Id: row.Id, Fields: row.Fields}
+		for _, node := range row.Path {
+			item.Path = append(item.Path, api.ReferencePathNode{Id: node.Id, Fields: node.Fields})
+		}
+		items = append(items, item)
 	}
 	return &api.ReferenceOptionsRes{Items: items}, nil
 }

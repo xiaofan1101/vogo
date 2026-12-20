@@ -36,6 +36,7 @@
   "export.query_too_many": "เงื่อนไขคำค้นการส่งออกมีมากเกินไป",
   "export.query_value_too_long": "เงื่อนไขคำค้นการส่งออกยาวเกินไป",
   "export.retry_not_allowed": "ลองอีกครั้งได้เฉพาะงานส่งออกที่ล้มเหลวซึ่งคุณสร้างเองเท่านั้น",
+  "export.selection_limit": "ส่งออกแถวที่เลือกได้สูงสุดครั้งละ {max} แถว",
   "export.status_too_long": "สถานะงานต้องไม่เกิน 16 อักขระ",
   "export.task_fail_record_failed": "งานส่งออก {task} ล้มเหลว ({cause}) และเกิดข้อผิดพลาดขณะบันทึกสถานะล้มเหลว: {error}",
   "export.task_id_required": "ต้องระบุ ID ของงานส่งออก",

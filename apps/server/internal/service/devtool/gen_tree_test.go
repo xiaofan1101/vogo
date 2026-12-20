@@ -1,0 +1,104 @@
+package devtool
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/gogf/gf/v2/encoding/gjson"
+
+	"vogo/internal/consts"
+	"vogo/internal/service/devtool/generator"
+	"vogo/internal/service/devtool/parser"
+)
+
+// 与前端挂载测试共用一棵树。备注只在表单和导出中出现，父级只在列表和表单中出现。
+func treeSampleData(t *testing.T) generator.TplData {
+	t.Helper()
+	options := gjson.New(`{"tree":{"pidColumn":"pid","titleColumn":"name"},"autoOps":[],"presetStep":{"formGridCols":2}}`)
+	columns, err := prepareGenColumns("admin_dept", consts.GenTypeTree, options, []generator.GenColumn{
+		{Name: "id", Dc: "ID", IsPrimary: true, IsList: true},
+		{Name: "pid", Dc: "上级", IsList: true, IsEdit: true, IsQuery: true, FormMode: consts.FormModePidTreeSelect},
+		{Name: "name", Dc: "名称", IsList: true, IsEdit: true, Required: true, IsQuery: true, QueryWhere: consts.WhereModeLikeAll, IsExport: true, FormMode: consts.FormModeInput},
+		{Name: "remark", Dc: "备注", IsEdit: true, IsExport: true, FormMode: consts.FormModeInputTextarea},
+	}, []parser.Column{
+		{Name: "id", Type: "bigint", SqlType: "bigint", TsType: "string", GoType: "int64", IsPrimary: true},
+		{Name: "pid", Type: "bigint", SqlType: "bigint", TsType: "string", GoType: "int64", IsNullable: true},
+		{Name: "name", Type: "character varying", SqlType: "varchar(64)", Length: 64, TsType: "string", GoType: "string"},
+		{Name: "remark", Type: "text", SqlType: "text", TsType: "string", GoType: "string", IsNullable: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(columns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := generator.BuildTplData("admin_dept", "gencheck", "示例树", "shared", consts.GenTypeTree, options.MustToJsonString(), string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateGenTemplate(data); err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func renderTreeSample(t *testing.T) []renderedGenerationArtifact {
+	t.Helper()
+	artifacts, err := renderGenerationArtifacts(treeSampleData(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return artifacts
+}
+
+func TestTreeIdentifiersCannotCollide(t *testing.T) {
+	for _, field := range []string{"node_id", "exclude_id", "tree_parent_id", "has_children", "tree_path", "tree_parent_name"} {
+		data := treeSampleData(t)
+		name := generator.SnakeToPascal(field)
+		col := generator.GenColumn{Name: field, GoName: name, TsName: generator.PascalToCamel(name)}
+		data.ItemColumns = append(data.ItemColumns, col)
+		data.QueryFields = append(data.QueryFields, generator.QueryField{Col: col, GoName: name, Param: col.TsName})
+		if genParamErrorKey(validateGenIdentifiers(data)) != "devtool.identifier_conflict" {
+			t.Errorf("tree field collision accepted: %s", field)
+		}
+	}
+}
+
+func TestGeneratedExportPermissionsFollowRegeneration(t *testing.T) {
+	data := treeSampleData(t)
+	spec := generationArtifact{Registry: exportPermissionRegistry, OutputPath: filepath.Join(t.TempDir(), "generated-permissions.json")}
+	if err := os.WriteFile(spec.OutputPath, []byte(`{"gen_other":["other:list","other:export"]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	save := func() map[string][]string {
+		t.Helper()
+		content, err := mergeGeneratedRegistry(spec, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(spec.OutputPath, content, 0600); err != nil {
+			t.Fatal(err)
+		}
+		var permissions map[string][]string
+		if err := json.Unmarshal(content, &permissions); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(permissions["gen_other"], []string{"other:list", "other:export"}) {
+			t.Fatalf("unrelated registration changed: %v", permissions)
+		}
+		return permissions
+	}
+	if got := save()["gen_admin_dept"]; !slices.Equal(got, []string{"gencheck:admin-dept:list", "gencheck:admin-dept:export"}) {
+		t.Fatalf("task permissions %v", got)
+	}
+	for i := range data.AllColumns {
+		data.AllColumns[i].IsExport = false
+	}
+	if _, ok := save()["gen_admin_dept"]; ok {
+		t.Fatal("stale export when all columns are deselected")
+	}
+}

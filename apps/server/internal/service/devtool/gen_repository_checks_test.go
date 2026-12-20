@@ -40,7 +40,10 @@ func TestGeneratedModulePassesRepositoryChecks(t *testing.T) {
 		copyFile(t, filepath.Join(controllerDir, entry.Name()), target)
 	}
 	mustMkdir(t, filepath.Join(root, "internal", "test", "repocheck"))
-	for _, artifact := range append(renderQuerySampleSpecs(t, true), renderArrayAttachmentSample(t)...) {
+	samples := append(renderQuerySampleSpecs(t, true), renderArrayAttachmentSample(t)...)
+	samples = append(samples, renderControlsSample(t)...)
+	samples = append(samples, renderTreeSample(t)...)
+	for _, artifact := range samples {
 		if artifact.spec.Name != "api.go" && artifact.spec.Name != "controller.go" {
 			continue
 		}

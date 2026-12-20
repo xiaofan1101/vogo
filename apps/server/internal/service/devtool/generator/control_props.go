@@ -75,6 +75,9 @@ func (col GenColumn) bound(value any) (*big.Rat, bool) {
 	if kind == "smallint" {
 		min, max = math.MinInt16, math.MaxInt16
 	}
+	if col.Name == "sort" {
+		min = 0
+	}
 	if !integerProp(value, min, max) {
 		return nil, false
 	}

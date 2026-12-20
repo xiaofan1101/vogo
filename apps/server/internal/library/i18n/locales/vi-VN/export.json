@@ -36,6 +36,7 @@
   "export.query_too_many": "Truy vấn xuất có quá nhiều điều kiện.",
   "export.query_value_too_long": "Điều kiện truy vấn xuất quá dài.",
   "export.retry_not_allowed": "Chỉ có thể thử lại tác vụ xuất thất bại do chính bạn tạo.",
+  "export.selection_limit": "Mỗi lần chỉ có thể xuất tối đa {max} hàng đã chọn.",
   "export.status_too_long": "Trạng thái tác vụ không được vượt quá 16 ký tự.",
   "export.task_fail_record_failed": "Tác vụ xuất {task} thực thi thất bại ({cause}), đã xảy ra lỗi khi ghi trạng thái thất bại: {error}",
   "export.task_id_required": "ID tác vụ xuất không được để trống.",

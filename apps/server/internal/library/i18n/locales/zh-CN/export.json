@@ -36,6 +36,7 @@
   "export.query_too_many": "导出查询条件过多",
   "export.query_value_too_long": "导出查询条件过长",
   "export.retry_not_allowed": "只能重试自己创建的失败导出任务",
+  "export.selection_limit": "每次最多导出 {max} 行选中数据，更多数据请按筛选条件导出",
   "export.status_too_long": "任务状态不能超过16个字符",
   "export.task_fail_record_failed": "导出任务 {task} 执行失败（{cause}），记录失败状态时出错：{error}",
   "export.task_id_required": "导出任务 ID 不能为空",

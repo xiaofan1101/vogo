@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "ลบ{title}ถาวร",
   "devtool.menu_button_deleted_restore": "กู้คืน{title}",
   "devtool.menu_button_edit": "แก้ไข{title}",
+  "devtool.menu_button_export": "ส่งออก{title}",
   "devtool.menu_button_list": "ดู{title}",
   "devtool.menu_conflict": "ชื่อเมนู {name} หรือเส้นทาง {path} ถูกใช้โดยเมนูอื่นแล้ว",
   "devtool.menu_icon_invalid": "ไอคอนเมนูมีได้เฉพาะตัวอักษร ตัวเลข โคลอน ขีดล่าง และยัติภังค์ ไม่เกิน 64 อักขระ",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "ชื่อโมดูลต้องไม่เกิน 64 อักขระ",
   "devtool.numeric_precision_too_large": "ความแม่นยำของ numeric ต้องไม่เกิน 1000",
   "devtool.numeric_scale_too_large": "จำนวนตำแหน่งทศนิยมของ numeric ต้องไม่มากกว่าความแม่นยำ",
-  "devtool.only_crud_supported": "ขณะนี้รองรับเฉพาะการสร้างโค้ดรายการ CRUD เท่านั้น",
   "devtool.option_string_array": "ตัวเลือกการสร้างโค้ด {name} ต้องเป็นอาร์เรย์ของสตริง",
   "devtool.options_incomplete": "ตัวเลือกการสร้างโค้ดไม่ครบถ้วน",
   "devtool.options_menu_incomplete": "ตัวเลือกการสร้างโค้ด menu ไม่ครบถ้วน",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "ไฟล์เป้าหมายมีอยู่แล้ว: {path} กรุณาเลือกบังคับเขียนทับแล้วลองอีกครั้ง",
   "devtool.target_not_generated": "ไฟล์เป้าหมาย {path} ไม่ได้สร้างโดยตัวสร้างโค้ด จึงเขียนทับไม่ได้",
   "devtool.tenant_id_default_forbidden": "tenant_id ตั้งค่าเริ่มต้นไม่ได้ ต้องเขียนจากบริบทผู้เช่าที่เชื่อถือได้",
-  "devtool.var_name_too_long": "ชื่อเอนทิตีต้องไม่เกิน 255 อักขระ"
+  "devtool.tree_cycle": "โหนดหลักทำให้เกิดวงจรหรือมีความลึกเกินขีดจำกัด",
+  "devtool.var_name_too_long": "ชื่อเอนทิตีต้องไม่เกิน 255 อักขระ",
+  "devtool.unique_index_required": "สร้างดัชนีที่ไม่ซ้ำสำหรับ {name} ก่อนสร้างโค้ด"
 }

@@ -21,6 +21,8 @@ const (
 	// fieldCatalogRegistry 是字段权限目录脚本（hack/tools/field-catalog/field_catalog.py）读的生成模块清单
 	// hack/tools/field-catalog/generated-resources.json：资源码 → 表名、资源名和签名地址对应的附件字段。脚本据此把生成模块的接口归到它的资源下。
 	fieldCatalogRegistry generationRegistry = "field-catalog"
+	// 生成模块的业务权限清单供前端导出控件读取，后端以编译进来的模块登记为准。
+	exportPermissionRegistry generationRegistry = "export-permissions"
 )
 
 // listFilterCatalogPath 是「更多筛选」字段目录的路径。
@@ -31,6 +33,10 @@ func listFilterCatalogPath(serverRoot string) string {
 // fieldCatalogRegistryPath 是字段权限目录脚本读的生成模块清单的路径。
 func fieldCatalogRegistryPath(serverRoot string) string {
 	return filepath.Join(serverRoot, "hack", "tools", "field-catalog", "generated-resources.json")
+}
+
+func exportPermissionPath(serverRoot string) string {
+	return filepath.Join(serverRoot, "internal", "service", "system", "exporttask", "generated-permissions.json")
 }
 
 // registryArtifacts 返回生成模块要合并写入的共用登记表。
@@ -47,6 +53,12 @@ func registryArtifacts(serverRoot string) []generationArtifact {
 			DisplayPath: filepath.Join("apps", "server", "hack", "tools", "field-catalog", "generated-resources.json"),
 			OutputPath:  fieldCatalogRegistryPath(serverRoot),
 			Registry:    fieldCatalogRegistry,
+		},
+		{
+			Name:        "exporttask/generated-permissions.json",
+			DisplayPath: filepath.Join("apps", "server", "internal", "service", "system", "exporttask", "generated-permissions.json"),
+			OutputPath:  exportPermissionPath(serverRoot),
+			Registry:    exportPermissionRegistry,
 		},
 	}
 }
@@ -76,13 +88,31 @@ func mergeGeneratedRegistry(spec generationArtifact, data generator.TplData) ([]
 			return nil, err
 		}
 		return appendJSONObjectMember(raw, entry)
+	case exportPermissionRegistry:
+		kind := data.ExportTaskType()
+		if !data.HasExport() && findJSONMember(members, kind) == -1 {
+			return nil, nil
+		}
+		members = removeJSONMember(members, []string{kind})
+		if data.HasExport() {
+			permissions, err := encodeJSONValue([]string{data.Resource + ":list", data.Resource + ":export"})
+			if err != nil {
+				return nil, err
+			}
+			members, err = insertJSONMember(members, []string{kind}, permissions)
+			if err != nil {
+				return nil, err
+			}
+		}
+		return encodeJSONMembers(members), nil
 	case fieldCatalogRegistry:
 		name, nameEn := generator.ResourceNames(data)
-		// URL 必须跟随原附件字段的查看权限。用响应路径区分列表首项、详情全量与同名普通列。
+		// URL 和文件名必须跟随原附件字段的查看权限。用响应路径区分列表首项、详情全量与同名普通列。
 		urls := map[string]string{}
 		for _, col := range data.ItemColumns {
 			if col.IsAttachment() {
 				urls["items[]."+col.TsName+"Url"] = col.TsName
+				urls["items[]."+col.TsName+"Name"] = col.TsName
 			}
 		}
 		for _, col := range data.EditColumns {
@@ -90,9 +120,21 @@ func mergeGeneratedRegistry(spec generationArtifact, data generator.TplData) ([]
 				urls[col.TsName+col.DetailURLSuffix()] = col.TsName
 			}
 		}
-		entry, err := jsonObjectMember(data.Resource, []string{"name", "nameEn", "table", "attachmentUrls"}, map[string]any{
-			"name": name, "nameEn": nameEn, "table": data.Table, "attachmentUrls": urls,
-		})
+		var exportFields []string
+		for _, col := range data.ExportColumns() {
+			exportFields = append(exportFields, col.TsName)
+		}
+		keys := []string{"name", "nameEn", "table", "attachmentUrls"}
+		values := map[string]any{"name": name, "nameEn": nameEn, "table": data.Table, "attachmentUrls": urls}
+		if data.HasExport() {
+			keys = append(keys, "exportFields")
+			values["exportFields"] = exportFields
+		}
+		if data.IsTree() {
+			keys = append(keys, "treeTitle", "treePid")
+			values["treeTitle"], values["treePid"] = data.TreeTitle().TsName, data.TreePID().TsName
+		}
+		entry, err := jsonObjectMember(data.Resource, keys, values)
 		if err != nil {
 			return nil, err
 		}

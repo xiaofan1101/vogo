@@ -67,6 +67,8 @@ export namespace GenApi {
     visualFields?: string[];
   }
 
+  export type FormRole = 'amount' | 'email' | 'idCard' | 'ip' | 'none' | 'num' | 'phone';
+
   export type ControlProps = Record<string, boolean | number | string>;
 
   // 字段配置
@@ -90,7 +92,7 @@ export namespace GenApi {
     required: boolean;
     unique: boolean;
     formMode: string;
-    formRole: string;
+    formRole: FormRole;
     formGridSpan: number;
     dictType: string;
     props: ControlProps;

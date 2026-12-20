@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "{title}を完全削除",
   "devtool.menu_button_deleted_restore": "{title}を復元",
   "devtool.menu_button_edit": "{title}を編集",
+  "devtool.menu_button_export": "{title}をエクスポート",
   "devtool.menu_button_list": "{title}を表示",
   "devtool.menu_conflict": "メニュー名 {name} またはルート {path} は既に別のメニューで使用されています",
   "devtool.menu_icon_invalid": "メニューアイコンには英字、数字、コロン、アンダースコア、ハイフンのみ使用でき、64 文字以内にしてください",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "モジュール名は64文字以内で入力してください",
   "devtool.numeric_precision_too_large": "numeric の精度は 1000 以下にしてください",
   "devtool.numeric_scale_too_large": "numeric の小数桁数は精度以下にしてください",
-  "devtool.only_crud_supported": "現在は CRUD 一覧のコード生成のみサポートしています",
   "devtool.option_string_array": "生成オプション {name} は文字列の配列にしてください",
   "devtool.options_incomplete": "生成オプションが不完全です",
   "devtool.options_menu_incomplete": "生成オプション menu が不完全です",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "対象ファイルは既に存在します: {path}。「強制上書き」にチェックを入れてから再試行してください",
   "devtool.target_not_generated": "対象ファイル {path} はコード生成で出力されたファイルではないため、上書きできません",
   "devtool.tenant_id_default_forbidden": "tenant_id にデフォルト値は設定できません。信頼できるテナントコンテキストから書き込む必要があります",
-  "devtool.var_name_too_long": "エンティティ名は255文字以内で入力してください"
+  "devtool.tree_cycle": "親ノードが循環しているか、階層の上限を超えています。",
+  "devtool.var_name_too_long": "エンティティ名は255文字以内で入力してください",
+  "devtool.unique_index_required": "コード生成の前に {name} に一意インデックスを作成してください。"
 }

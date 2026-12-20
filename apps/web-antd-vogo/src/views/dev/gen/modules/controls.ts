@@ -81,13 +81,14 @@ const sqlNames: Record<string, string> = {
   decimal: 'numeric',
 };
 export function storage(column: Column) {
-  const parts = /^([a-z ]+?)(?:\((\d+)(?:,\s*(\d+))?\))?$/.exec(
+  const parts = /^([a-z ]+?|int[248])(?:\((\d+)(?:,\s*(\d+))?\))?$/.exec(
     column.sqlType.trim().toLowerCase(),
   );
   const raw = parts?.[1] ?? '';
+  const kind = sqlNames[raw] ?? raw;
   return {
-    kind: sqlNames[raw] ?? raw,
-    size: Number(parts?.[2] ?? column.length ?? 0),
+    kind,
+    size: Number(parts?.[2] ?? (kind === 'varchar' ? column.length : 0) ?? 0),
     scale: Number(parts?.[3] ?? 0),
   };
 }
@@ -97,6 +98,8 @@ export function allowedControls(column: Column, genType: number) {
   return Object.keys(controls).filter((mode) => {
     const spec = controls[mode];
     if (!spec?.types.includes(kind) || (isManagedColumn(column.name) && spec.source)) return false;
+    if (column.name === 'sort')
+      return mode === 'InputNumber' && (kind === 'integer' || kind === 'smallint');
     if (mode === 'Color') return !size || size >= 7;
     if (mode === 'InputDecimal') return size > 0 && size <= 1000 && scale <= size;
     return (
@@ -120,6 +123,25 @@ export function controlOptions(
 }
 export function controlLabel(mode: string, labels: GenApi.SelectOption[]) {
   return labels.find((option) => option.value === mode)?.label ?? mode;
+}
+
+const formRoles: Record<string, GenApi.FormRole[]> = {
+  Input: ['email', 'ip', 'phone', 'idCard', 'num', 'amount'],
+  InputNumber: ['num', 'amount'],
+  InputDecimal: ['amount'],
+};
+
+export function allowsFormRole(column: GenApi.MasterColumn, role: number | string) {
+  return (
+    role === 'none' ||
+    (column.name !== 'sort' &&
+      column.isEdit &&
+      !!formRoles[column.formMode]?.some((item) => item === role))
+  );
+}
+
+export function formRoleOptions(column: GenApi.MasterColumn, options: GenApi.SelectOption[]) {
+  return options.filter(({ value }) => allowsFormRole(column, value));
 }
 
 export function inferControl(column: Column, genType: number) {

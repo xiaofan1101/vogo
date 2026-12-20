@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -19,9 +18,7 @@ import (
 	"vogo/internal/service/devtool/generator"
 )
 
-// 生成的编辑弹窗打开时按 id 取整条记录作初值，不用列表行：列表接口只返回进列表的字段，可编辑但不在列表里的字段（这里的备注）
-// 用列表行作初值时是空的，保存时提交成空值，覆盖库里的数据。详情接口返回编辑接口要提交的全部字段，只在编辑权限码下放行，
-// 按 id 和租户取一条。
+// 详情须包含全部可编辑字段，包括未进列表的备注，并且只能用编辑权限按租户和记录 ID 读取。
 func TestGeneratedEditModalLoadsTheFullRecord(t *testing.T) {
 	contents := renderSampleArtifacts(t, "admin_sample", "system", [][]driver.Value{
 		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
@@ -33,24 +30,7 @@ func TestGeneratedEditModalLoadsTheFullRecord(t *testing.T) {
 		{Name: "name", Dc: "名称", IsEdit: true, IsList: true, FormMode: consts.FormModeInput},
 		{Name: "remark", Dc: "备注", IsEdit: true, FormMode: consts.FormModeInputTextarea},
 	})
-	edit, page, frontendAPI := contents["edit.vue"], contents["index.vue"], contents["api.ts"]
-
-	if regexp.MustCompile(`props\.record\b`).MatchString(edit) {
-		t.Errorf("the edit modal must not start from the list row, it lacks the remark:\n%s", edit)
-	}
-	if !regexp.MustCompile(`import \{[^}]*\bgetAdminSampleDetailApi\b[^}]*\} from '#/api/system/admin_sample';`).MatchString(edit) ||
-		!regexp.MustCompile(`if \(props\.recordId\) \{\s*loadRecord\(props\.recordId, openCount\);`).MatchString(edit) ||
-		!regexp.MustCompile(`const record = await getAdminSampleDetailApi\(id\);\s*if \(opened === openCount\) \{\s*formData\.value = record;`).MatchString(edit) {
-		t.Errorf("the edit modal must fill the form with the record loaded by id:\n%s", edit)
-	}
-	if !strings.Contains(page, `editRecordId.value = record.id;`) || !strings.Contains(page, `:record-id="editRecordId"`) {
-		t.Errorf("the list page must hand the edit modal only the record id:\n%s", page)
-	}
-	if !regexp.MustCompile(`export async function getAdminSampleDetailApi\(id: string\) \{\s*` +
-		`return requestClient\.get<AdminSampleApi\.EditParams>\('/admin/system/admin_sample/detail', \{ params: \{ id \} \}\);`).MatchString(frontendAPI) {
-		t.Errorf("the frontend API must load the edit params from the detail route:\n%s", frontendAPI)
-	}
-
+	// 弹窗按 ID 加载详情和打开期间的切换由前端挂载测试覆盖。
 	if meta := goStructMetaTag(t, contents["api.go"], "AdminSampleDetailReq"); !strings.Contains(meta, `path:"/detail" method:"get"`) {
 		t.Errorf("the detail request must be GET /detail under the module prefix, got %s", meta)
 	}
@@ -89,6 +69,9 @@ func TestGeneratedGoCodeCompiles(t *testing.T) {
 			buildGeneratedGo(t, goTool, renderSampleSpecs(t, status))
 		})
 	}
+	t.Run("controls", func(t *testing.T) {
+		buildGeneratedGo(t, goTool, withMatrixDAO(t, renderControlsSample(t)))
+	})
 	t.Run("queries", func(t *testing.T) {
 		buildGeneratedGo(t, goTool, renderQuerySampleSpecs(t, true))
 	})

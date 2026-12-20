@@ -10,6 +10,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	{{if .HasFieldChecks}}"vogo/internal/library/genfield"{{end}}
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
@@ -51,12 +52,9 @@ func init() {
 	relations.RegisterGeneratedTableName("{{.Table}}", "{{.ReferenceTableNameKey}}"){{end}}
 }
 
-// List 分页查询：搜索栏的字段、「更多筛选」（listfilter/catalog.json 的 {{.Resource}} 项）和创建时间区间
-// （createdFrom 包含、createdTo 不包含）。数字和布尔条件没传时不加；数字区间两端都包含，时间、日期区间终点不包含。
-func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}ListInput) (*model.{{.EntityName}}ListOutput, error) {
+// ListQuery 为页面和后台导出使用同一租户条件、业务筛选和创建时间区间。
+func (s *s{{.EntityName}}) ListQuery(ctx context.Context, input model.{{.EntityName}}ListInput) (*gdb.Model,error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
-	ctx,err:=listfilter.WithSort(ctx,"{{.Resource}}",input.SortBy,input.SortDirection)
- if err!=nil{return nil,err}
  createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -64,13 +62,29 @@ func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}
 	filters, err := listfilter.Prepare(ctx, nil, tenantID, "{{.Resource}}", input.Filters, nil)
 	if err != nil {
 		return nil, err
-	}{{range .QueryFields}}{{if and .Range (eq .Kind "time")}}
+	}{{range .QueryFields}}{{if .Col.Decimal}}
+    {{- if .Range}}
+    for _, bound := range []*string{input.{{.FromGoName}}, input.{{.ToGoName}}} {
+        if bound != nil && !genfield.Decimal(*bound, {{.Col.Precision}}, {{.Col.Scale}}) {
+            return nil, inputerror.Invalid("{{$.InvalidKey .Col}}")
+        }
+    }
+    {{- else if .List}}
+    for _, value := range input.{{.GoName}} {
+        if !genfield.Decimal(value, {{.Col.Precision}}, {{.Col.Scale}}) {
+            return nil, inputerror.Invalid("{{$.InvalidKey .Col}}")
+        }
+    }
+    {{- else}}
+    if input.{{.GoName}} != nil && !genfield.Decimal(*input.{{.GoName}}, {{.Col.Precision}}, {{.Col.Scale}}) {
+        return nil, inputerror.Invalid("{{$.InvalidKey .Col}}")
+    }
+    {{- end}}{{end}}{{if and .Range (eq .Kind "time")}}
 	// {{.Col.Name}} 的区间与创建时间区间同样解析：带时区偏移的 RFC 3339，起点包含、终点不包含。
 	{{.Col.TsName}}Range, err := listfilter.ParseListCreatedRange(input.{{.FromGoName}}, input.{{.ToGoName}})
 	if err != nil {
 		return nil, err
 	}{{end}}{{end}}
-	buildQuery := func() *gdb.Model {
 		query := dao.{{.EntityName}}.Ctx(ctx).Where(do.{{.EntityName}}{TenantId: tenantID})
 {{range .QueryFields}}{{if .List}}		if len(input.{{.GoName}}) > 0 {
 			{{if eq .Mode "?|"}}query = query.Where("jsonb_exists_any({{.Col.Name}}, ARRAY[?]::text[])", input.{{.GoName}}){{else}}query = query.Where{{if eq .Mode "IN"}}In{{else}}NotIn{{end}}("{{.Col.Name}}", input.{{.GoName}}){{end}}
@@ -85,28 +99,98 @@ func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}
 {{else}}		if input.{{.GoName}} != {{if eq .Kind "text"}}""{{else}}nil{{end}} {
 			query = query.Where("{{.Col.Name}} {{.Operator}} ?", {{.Value}})
 		}
-{{end}}{{end}}		return filters.Apply(createdRange.Apply(query, "created_at"))
-	}
+{{end}}{{end}}		return filters.Apply(createdRange.Apply(query, "created_at")),nil
+}
 
-	total, err := buildQuery().Count()
+// List 分页查询：搜索栏的字段、「更多筛选」（listfilter/catalog.json 的 {{.Resource}} 项）和创建时间区间
+// （createdFrom 包含、createdTo 不包含）。数字和布尔条件没传时不加；数字区间两端都包含，时间、日期区间终点不包含。
+func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}ListInput) (*model.{{.EntityName}}ListOutput, error) {
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	ctx,err:=listfilter.WithSort(ctx,"{{.Resource}}",input.SortBy,input.SortDirection)
+ if err!=nil{return nil,err}
+	query,err:=s.ListQuery(ctx,input)
+	if err!=nil{return nil,err}
+	{{- if .IsTree}}
+	// 有搜索条件时不限制层级；节点回显也必须能找到尚未展开的深层记录。
+	flat := input.NodeId != 0 || input.CreatedFrom != "" || input.CreatedTo != "" || (input.Filters != "" && input.Filters != "{}"){{range .QueryFields}}{{if .List}} || len(input.{{.GoName}})>0{{else if .Range}} || input.{{.FromGoName}} != {{if eq .BoundGoType "string"}}""{{else}}nil{{end}} || input.{{.ToGoName}} != {{if eq .BoundGoType "string"}}""{{else}}nil{{end}}{{else}} || input.{{.GoName}} != {{if eq .GoType "string"}}""{{else}}nil{{end}}{{end}}{{end}}
+	if !flat {
+		if input.Pid == 0 {
+			query = query.Where("({{.TreePID.Name}} = 0 OR {{.TreePID.Name}} IS NULL)")
+		} else {
+			query = query.Where("{{.TreePID.Name}}",input.Pid)
+		}
+	}
+	if input.NodeId != 0 {
+		query = query.Where("id",input.NodeId)
+	}
+	if input.ExcludeId != 0 {
+		// 在 COUNT 和分页之前排除整枝，避免搜索与按 ID 回显绕过选择限制。
+		query = query.Where(`id NOT IN (
+			WITH RECURSIVE branch(id) AS (
+				SELECT id FROM "{{.Table}}" WHERE tenant_id = ? AND id = ? AND deleted_at IS NULL
+				UNION SELECT n.id FROM "{{.Table}}" n JOIN branch b ON n."{{.TreePID.Name}}" = b.id
+				WHERE n.tenant_id = ? AND n.deleted_at IS NULL
+			) SELECT id FROM branch)`, tenantID, input.ExcludeId, tenantID)
+	}
+	{{- end}}
+	total, err := query.Count()
 	if err != nil {
 		return nil, err
 	}
 	items := make([]model.{{.EntityName}}Item, 0)
-	query := buildQuery().Order(listfilter.Order(ctx,"{{.Resource}}","","{{.DefaultOrder}}"))
+	fields := `id,created_by,updated_by,created_at,updated_at{{range .ItemColumns}},"{{.Name}}"{{end}}`
+	{{- if .IsTree}}
+	fields += `, (SELECT p."{{.TreeTitle.Name}}" FROM "{{.Table}}" p WHERE p.tenant_id = "{{.Table}}".tenant_id
+		AND p.id = "{{.Table}}"."{{.TreePID.Name}}" AND p.deleted_at IS NULL) AS tree_parent_name`
+	if flat {
+		fields += `, (WITH RECURSIVE ancestors(pid,title,depth) AS (
+			SELECT "{{.Table}}"."{{.TreePID.Name}}", "{{.Table}}"."{{.TreeTitle.Name}}", 0
+			UNION ALL
+			SELECT p."{{.TreePID.Name}}", p."{{.TreeTitle.Name}}", a.depth+1
+			FROM "{{.Table}}" p JOIN ancestors a ON p.id = a.pid
+			WHERE p.tenant_id = "{{.Table}}".tenant_id AND p.deleted_at IS NULL AND a.depth < 64
+		) SELECT string_agg(title, ' / ' ORDER BY depth DESC) FROM ancestors) AS tree_path`
+	}
+	{{- end}}
+	query = query.Fields(fields).Order(listfilter.Order(ctx,"{{.Resource}}","","{{.DefaultOrder}}"))
 	if err := query.Page(input.Page, input.PageSize).Scan(&items); err != nil {
 		return nil, err
 	}
+	{{- if .IsTree}}
+	// 只探测当前页的直接下级。已排除整枝后，剩余节点的直接下级至多还要排除那一枝的根。
+	if len(items)>0 {
+		ids := make([]int64,len(items))
+		for i:=range items {ids[i]=items[i].Id}
+		parents,err:=dao.{{.EntityName}}.Ctx(ctx).Where(do.{{.EntityName}}{TenantId:tenantID}).
+			WhereIn("{{.TreePID.Name}}",ids).WhereNot("id",input.ExcludeId).
+			Group("{{.TreePID.Name}}").Array("{{.TreePID.Name}}")
+		if err!=nil{return nil,err}
+		hasChildren:=make(map[int64]bool,len(parents))
+		for _,parent:=range parents {hasChildren[parent.Int64()]=true}
+		for i:=range items {items[i].HasChildren=hasChildren[items[i].Id]}
+	}
+	{{- end}}
 	if err := audituser.Fill(ctx, tenantID, items, func(item *model.{{.EntityName}}Item) *model.AuditInfo {
 		return &item.AuditInfo
 	}); err != nil {
 		return nil, err
 	}
+    {{- if .HasListEditor}}
+    for i := range items {
+        {{- if and .IsTree .TreeTitle.RichText}}
+        items[i].TreePath = genfield.Summary(items[i].TreePath)
+        items[i].TreeParentName = genfield.Summary(items[i].TreeParentName)
+        {{- end}}
+        {{- range .ItemColumns}}{{if .RichText}}
+        items[i].{{.GoName}} = genfield.Summary(items[i].{{.GoName}})
+        {{- end}}{{end}}
+    }
+    {{- end}}
     {{- if .HasListAttachment}}
     urls := make(systemattachment.ReferenceURLs)
     for i := range items {
         {{- range .ItemColumns}}{{if .IsAttachment}}
-        urls.Add{{if .IsArray}}First{{end}}(items[i].{{.GoName}}, &items[i].{{.GoName}}Url)
+        urls.Add{{if .IsArray}}First{{end}}(items[i].{{.GoName}}, &items[i].{{.GoName}}Url, &items[i].{{.GoName}}Name)
         {{- end}}{{end}}
     }
     urls.Sign(ctx, tenantID)
@@ -130,7 +214,7 @@ func (s *s{{.EntityName}}) Detail(ctx context.Context, id int64) (*model.{{.Enti
     {{- range .EditColumns}}{{if .IsAttachment}}{{if .IsArray}}
     detail.{{.GoName}}Urls = urls.AddAll(detail.{{.GoName}})
     {{- else}}
-    urls.Add(detail.{{.GoName}}, &detail.{{.GoName}}Url)
+    urls.Add(detail.{{.GoName}}, &detail.{{.GoName}}Url, nil)
     {{- end}}{{end}}{{end}}
     urls.Sign(ctx, bizctx.TenantIDOrDefault(ctx))
     {{- end}}
@@ -143,7 +227,36 @@ func (s *s{{.EntityName}}) Detail(ctx context.Context, id int64) (*model.{{.Enti
 func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}EditInput) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
-    {{- range .EditColumns}}{{if .IsArray}}
+    {{- range .EditColumns}}
+    {{- if .RichText}}
+    if clean, ok := genfield.RichText(input.{{.GoName}}); !ok {
+        return inputerror.Invalid("{{$.InvalidKey .}}")
+    } else {
+        input.{{.GoName}} = clean
+    }
+    {{- if .Required}}
+    if genfield.Summary(input.{{.GoName}}) == "" { return inputerror.Invalid("{{$.RequiredKey .}}") }
+    {{- end}}
+    {{- end}}
+    {{- if eq .FormMode "Json"}}
+    if !genfield.ValidJSONSize(input.{{.GoName}}) { return inputerror.Invalid("{{$.InvalidKey .}}") }
+    {{- end}}
+    {{- if .Role}}
+    if !genfield.Matches("{{.Role}}", input.{{.GoName}}) { return inputerror.Invalid("{{$.InvalidKey .}}") }
+    {{- end}}
+    {{- if .Decimal}}
+    if {{if not .Required}}input.{{.GoName}} != "" && {{end}}!genfield.Decimal(input.{{.GoName}}, {{.Precision}}, {{.Scale}}) {
+        return inputerror.Invalid("{{$.InvalidKey .}}")
+    }
+    {{- else if eq .FormMode "Rate"}}
+    if input.{{.GoName}} < 0 || input.{{.GoName}} > {{index .Props "count"}} { return inputerror.Invalid("{{$.InvalidKey .}}") }
+    {{- else if and (eq .FormMode "Switch") (eq .GoType "int")}}
+    if input.{{.GoName}} != {{.SwitchValue true}} && input.{{.GoName}} != {{.SwitchValue false}} { return inputerror.Invalid("{{$.InvalidKey .}}") }
+    {{- end}}
+    {{- if .HasBounds}}
+    if {{if and .Decimal (not .Required)}}input.{{.GoName}} != "" && {{end}}!genfield.Within(input.{{.GoName}}, {{printf "%q" (.Bound "min")}}, {{printf "%q" (.Bound "max")}}) { return inputerror.Invalid("{{$.InvalidKey .}}") }
+    {{- end}}
+    {{- if .IsArray}}
     input.{{.GoName}} = pgmodel.NormalizeStringArray(input.{{.GoName}})
     {{- if .Required}}
     if len(input.{{.GoName}}) == 0 {
@@ -154,7 +267,12 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
         return inputerror.Invalid("{{$.ArrayLimitKey .}}")
     }
     {{- end}}{{end}}
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	{{if .UniqueIndexes}}err := {{else}}return {{end}}tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		{{- if .IsTree}}
+		if err:=pgmodel.LockTreeChange(ctx, tx, tenantID, "{{.Table}}"); err!=nil {
+			return err
+		}
+		{{- end}}
 		{{- if .EditReferences}}
         references := []relations.ReferenceValue{ {{range .EditReferences}}
 			relations.ReferenceValue{Column: "{{.Col.Name}}", {{if .Col.IsArray}}Array{{else}}Value{{end}}: input.{{.Col.GoName}}, MissingKey: "{{.MissingKey}}"},{{end}}
@@ -168,15 +286,31 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
         }
         {{- end}}
 		{{- end}}
-{{if .EditManualOrder}}
- position,orderErr:=pgmodel.ManualOrder(dao.{{.EntityName}}.Ctx(ctx).TX(tx).Where(do.{{.EntityName}}{TenantId:tenantID}),input.Sort,input.Id==0,0)
+{{if and .IsTree .TreePID.IsEdit}}
+		// 引用校验已经锁住直接上级。持树变更锁检查其祖先，断链、形成环或 64 层内找不到根都拒绝。
+		if input.{{.TreePID.GoName}} != 0 {
+			ok,err := tx.Ctx(ctx).GetValue(`WITH RECURSIVE parents(id,pid,depth) AS (
+				SELECT id, "{{.TreePID.Name}}", 1 FROM "{{.Table}}" WHERE tenant_id = ? AND id = ? AND deleted_at IS NULL
+				UNION ALL SELECT p.id, p."{{.TreePID.Name}}", a.depth+1 FROM "{{.Table}}" p JOIN parents a ON p.id = a.pid
+				WHERE p.tenant_id = ? AND p.deleted_at IS NULL AND a.depth < 64
+			) SELECT bool_or(COALESCE(pid,0) = 0) AND NOT bool_or(id = ?) FROM parents`, tenantID, input.{{.TreePID.GoName}}, tenantID, input.Id)
+			if err!=nil {return err}
+			if !ok.Bool() {return inputerror.Invalid("{{.TreeCycleKey}}")}
+		}
+{{end}}{{if .EditManualOrder}}
+ {{if or (gt .ManualOrderMinimum 0) (eq .ManualOrderLimit 0)}}
+ if input.Sort != nil && (*input.Sort < {{.ManualOrderMinimum}} || *input.Sort > {{.ManualOrderLimit}}) {return inputerror.Invalid("list_filter.order_invalid")}
+ {{end}}
+ position,orderErr:=pgmodel.ManualOrder(dao.{{.EntityName}}.Ctx(ctx).TX(tx).Where(do.{{.EntityName}}{TenantId:tenantID}){{if and .IsTree .TreePID.IsEdit}}.Where("{{.TreePID.Name}}",input.{{.TreePID.GoName}}){{end}},input.Sort,input.Id==0,{{.ManualOrderLimit}})
  if orderErr!=nil{return orderErr}
+ {{if gt .ManualOrderMinimum 0}}if n,ok:=position.(int);ok && n<{{.ManualOrderMinimum}} {position={{.ManualOrderMinimum}}}{{end}}
+ {{if eq .ManualOrderLimit 0}}if n,ok:=position.(int);ok && n>0 {return inputerror.Invalid("list_filter.order_full")}{{end}}
  {{end}}
  if input.Id > 0 {
 			result, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).
 				Where(do.{{.EntityName}}{Id: input.Id, TenantId: tenantID}).
 				Data(do.{{.EntityName}}{ {{range .EditColumns}}
-					{{.GoName}}: {{if eq .Name "sort"}}position{{else if .IsArray}}gjson.New(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
+					{{.GoName}}: {{if eq .Name "sort"}}position{{else if .IsArray}}gjson.New(input.{{.GoName}}){{else if .Decimal}}genfield.DecimalValue(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
 					UpdatedBy: userID,
 				}).Update()
 			return pgmodel.RequireAffected(result, err, 1, "relations.record_missing")
@@ -184,11 +318,18 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
 		_, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).Data(do.{{.EntityName}}{
 			Id: snowflake.GenID(),
 			TenantId: tenantID,{{range .EditColumns}}
-			{{.GoName}}: {{if eq .Name "sort"}}position{{else if .IsArray}}gjson.New(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
+			{{.GoName}}: {{if eq .Name "sort"}}position{{else if .IsArray}}gjson.New(input.{{.GoName}}){{else if .Decimal}}genfield.DecimalValue(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
 			CreatedBy: userID,
 		}).Insert()
 		return err
 	})
+    {{- if .UniqueIndexes}}
+    return genfield.UniqueError(err, "{{.Table}}", map[string]string{
+        {{- range $index, $key := .UniqueIndexes}}
+        {{printf "%q" $index}}: "{{$key}}",
+        {{- end}}
+    })
+    {{- end}}
 }
 
 // Delete 逐条锁住记录、检查有没有别的数据还引用它，再记下删除人并软删除；已经不在的记录跳过。
@@ -199,6 +340,11 @@ func (s *s{{.EntityName}}) Delete(ctx context.Context, ids []int64) error {
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		{{- if .IsTree}}
+		if err:=pgmodel.LockTreeChange(ctx, tx, tenantID, "{{.Table}}"); err!=nil {
+			return err
+		}
+		{{- end}}
 		for _, id := range ids {
 			row, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).
 				Where(do.{{.EntityName}}{Id: id, TenantId: tenantID}).

@@ -81,6 +81,7 @@ type AttachmentChunkState struct {
 }
 
 type AttachmentSignURLOutput struct {
+	Name      string
 	URL       string
 	ExpiresAt int64
 }

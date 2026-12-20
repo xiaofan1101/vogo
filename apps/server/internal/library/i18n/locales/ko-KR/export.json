@@ -36,6 +36,7 @@
   "export.query_too_many": "내보내기 조회 조건이 너무 많습니다.",
   "export.query_value_too_long": "내보내기 조회 조건이 너무 깁니다.",
   "export.retry_not_allowed": "본인이 만든 실패한 내보내기 작업만 다시 시도할 수 있습니다.",
+  "export.selection_limit": "한 번에 최대 {max}개의 선택한 행을 내보낼 수 있습니다.",
   "export.status_too_long": "작업 상태는 16자를 초과할 수 없습니다.",
   "export.task_fail_record_failed": "내보내기 작업 {task}이(가) 실패했고({cause}), 실패 상태를 기록하는 중 오류가 발생했습니다: {error}",
   "export.task_id_required": "내보내기 작업 ID는 필수입니다.",

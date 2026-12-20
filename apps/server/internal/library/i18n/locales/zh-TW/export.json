@@ -36,6 +36,7 @@
   "export.query_too_many": "匯出查詢條件過多",
   "export.query_value_too_long": "匯出查詢條件過長",
   "export.retry_not_allowed": "只能重試自己建立的失敗匯出任務",
+  "export.selection_limit": "每次最多匯出 {max} 筆選取資料，更多資料請按篩選條件匯出",
   "export.status_too_long": "任務狀態不能超過16個字元",
   "export.task_fail_record_failed": "匯出任務 {task} 執行失敗（{cause}），記錄失敗狀態時發生錯誤：{error}",
   "export.task_id_required": "匯出任務 ID 不能為空",

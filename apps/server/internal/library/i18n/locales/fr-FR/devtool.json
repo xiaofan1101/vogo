@@ -78,6 +78,7 @@
   "devtool.menu_button_deleted_purge": "Supprimer définitivement : {title}",
   "devtool.menu_button_deleted_restore": "Restaurer : {title}",
   "devtool.menu_button_edit": "Modifier : {title}",
+  "devtool.menu_button_export": "Exporter {title}",
   "devtool.menu_button_list": "Consulter : {title}",
   "devtool.menu_conflict": "Le nom de menu {name} ou la route {path} est déjà utilisé par un autre menu.",
   "devtool.menu_icon_invalid": "L'icône du menu ne peut contenir que des lettres, des chiffres, des deux-points, des traits de soulignement et des tirets, 64 caractères au maximum.",
@@ -88,7 +89,6 @@
   "devtool.module_name_too_long": "Le nom du module ne peut pas dépasser 64 caractères.",
   "devtool.numeric_precision_too_large": "La précision numeric ne peut pas dépasser 1000.",
   "devtool.numeric_scale_too_large": "Le nombre de décimales numeric ne peut pas être supérieur à la précision.",
-  "devtool.only_crud_supported": "Seule la génération de code de listes CRUD est actuellement prise en charge.",
   "devtool.option_string_array": "L'option de génération {name} doit être un tableau de chaînes.",
   "devtool.options_incomplete": "Les options de génération sont incomplètes.",
   "devtool.options_menu_incomplete": "L'option de génération menu est incomplète.",
@@ -140,5 +140,7 @@
   "devtool.target_exists": "Le fichier cible {path} existe déjà. Cochez l'écrasement forcé et réessayez.",
   "devtool.target_not_generated": "Le fichier cible {path} n'a pas été écrit par le générateur de code et ne peut pas être écrasé.",
   "devtool.tenant_id_default_forbidden": "tenant_id ne peut pas avoir de valeur par défaut. Il doit être renseigné à partir du contexte de locataire de confiance.",
-  "devtool.var_name_too_long": "Le nom de l'entité ne peut pas dépasser 255 caractères."
+  "devtool.tree_cycle": "Le parent crée un cycle ou dépasse la profondeur maximale.",
+  "devtool.var_name_too_long": "Le nom de l'entité ne peut pas dépasser 255 caractères.",
+  "devtool.unique_index_required": "Créez un index unique sur {name} avant de générer le code."
 }

@@ -2,6 +2,7 @@ package parser
 
 import (
 	"database/sql"
+	"github.com/lib/pq"
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -20,7 +21,8 @@ type Column struct {
 	IsPrimary       bool
 	PrimaryPosition int // 主键约束中的位置，从 1 开始，非主键列为 0
 	Identity        bool
-	HasGIN          bool // jsonb 原列上可用于 @> 的完整 GIN 索引，包含已软删除的记录
+	UniqueIndexes   []string // 本列或本列与租户组成的唯一索引，必须覆盖所有活动记录
+	HasGIN          bool     // jsonb 原列上可用于 @> 的完整 GIN 索引，包含已软删除的记录
 	Default         string
 	Index           string // 索引类型（"PRI"/"UNI"/""）
 	Extra           string // 额外信息（PostgreSQL中为空）
@@ -73,6 +75,22 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
                   JOIN pg_catalog.pg_opclass op ON op.oid = i.indclass[array_position(i.indkey::smallint[], c.ordinal_position::smallint)]
                  WHERE i.indrelid = st.oid AND i.indisvalid AND i.indisready AND i.indpred IS NULL
                    AND op.opcname IN ('jsonb_ops', 'jsonb_path_ops')
+            ),
+            ARRAY(
+                SELECT idx.relname
+                  FROM pg_catalog.pg_index i
+                  JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid
+                 WHERE i.indrelid = st.oid AND i.indisunique AND i.indisvalid AND i.indisready
+                   AND i.indexprs IS NULL
+                   AND (i.indpred IS NULL OR pg_get_expr(i.indpred, i.indrelid) = '(deleted_at IS NULL)')
+                   AND ((i.indnkeyatts = 1 AND i.indkey[0] = c.ordinal_position)
+                     OR (i.indnkeyatts = 2 AND EXISTS (
+                       SELECT 1 FROM pg_catalog.pg_attribute a
+                        WHERE a.attrelid = st.oid AND a.attname = 'tenant_id'
+                          AND ((i.indkey[0] = c.ordinal_position AND i.indkey[1] = a.attnum)
+                            OR (i.indkey[1] = c.ordinal_position AND i.indkey[0] = a.attnum))
+                     )))
+                 ORDER BY idx.relname
             )
 		FROM information_schema.columns c
         JOIN pg_catalog.pg_namespace ns ON ns.nspname = c.table_schema
@@ -91,7 +109,7 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 	for rows.Next() {
 		var col Column
 		var constraintType string
-		err = rows.Scan(&col.Name, &col.Type, &col.Length, &col.SqlType, &col.Default, &col.IsNullable, &col.Comment, &col.IsPrimary, &constraintType, &col.PrimaryPosition, &col.Identity, &col.HasGIN)
+		err = rows.Scan(&col.Name, &col.Type, &col.Length, &col.SqlType, &col.Default, &col.IsNullable, &col.Comment, &col.IsPrimary, &constraintType, &col.PrimaryPosition, &col.Identity, &col.HasGIN, pq.Array(&col.UniqueIndexes))
 		if err != nil {
 			return nil, err
 		}

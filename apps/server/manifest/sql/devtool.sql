@@ -155,6 +155,7 @@ BEGIN
         IF column_primary <> (column_name = 'id')
            OR (column_name = 'id' AND (column_type <> 'bigint' OR column_nullable OR default_value <> ''))
            OR (column_name = 'tenant_id' AND (column_type <> 'varchar(32)' OR column_nullable OR default_value <> ''))
+           OR (column_name = 'sort' AND column_type NOT IN ('integer', 'smallint'))
            OR (column_name IN ('created_by', 'updated_by', 'deleted_by') AND column_type <> 'bigint')
            OR (column_name IN ('created_at', 'updated_at', 'deleted_at') AND column_type NOT IN ('timestamptz', 'timestamp with time zone')) THEN
             RAISE EXCEPTION 'invalid visual table standard column or primary key' USING ERRCODE = '22023';

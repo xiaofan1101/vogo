@@ -496,28 +496,6 @@
           "go": "int",
           "props": {},
           "ts": "number"
-        },
-        "Radio": {
-          "go": "int",
-          "props": {},
-          "ts": "number"
-        },
-        "Rate": {
-          "go": "int",
-          "props": {
-            "count": 5
-          },
-          "ts": "number"
-        },
-        "Select": {
-          "go": "int",
-          "props": {},
-          "ts": "number"
-        },
-        "Switch": {
-          "go": "int",
-          "props": {},
-          "ts": "number"
         }
       },
       "name": "sort",

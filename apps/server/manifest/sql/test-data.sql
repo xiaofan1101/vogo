@@ -2631,7 +2631,7 @@ VALUES
    'default', 'vd_test_deleted_table', '平台测试-已删除的配置', 'vdtest', 'deletedTable', 'shared', '[]', 0, 0, '在回收站里', 1, NULL, 1, now() - interval '1 day'),
   (9000000000410500005, 'default', 10, 0, 'VdTestBoundary',
    '{"tree": {"titleColumn": "", "pidColumn":""}, "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 4}}',
-   'default', 'vd_' || repeat('b', 60), '平台测试-' || repeat('注', 250), 'vd' || repeat('m', 30), repeat('n', 64), 'shared', '[]', 0, 0, NULL, 1, NULL, NULL, NULL)
+   'default', 'vd_' || repeat('b', 43), '平台测试-' || repeat('注', 250), 'vd' || repeat('m', 30), repeat('n', 64), 'shared', '[]', 0, 0, NULL, 1, NULL, NULL, NULL)
 -- 一张表只能有一条代码生成配置。平台已经给 sms_template 或 cms_category 建过配置时跳过对应的测试配置，保留真实配置。
 ON CONFLICT (tenant_id, table_name) WHERE deleted_at IS NULL DO NOTHING;
 INSERT INTO shared.gen_codes (id, tenant_id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name,

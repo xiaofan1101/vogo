@@ -6526,7 +6526,7 @@
             "type": "string"
           },
           "tableName": {
-            "maxLength": 255,
+            "maxLength": 46,
             "type": "string"
           },
           "varName": {
@@ -6693,7 +6693,7 @@
             "type": "string"
           },
           "tableName": {
-            "maxLength": 255,
+            "maxLength": 46,
             "type": "string"
           }
         },
@@ -6753,7 +6753,7 @@
             "type": "string"
           },
           "tableName": {
-            "maxLength": 63,
+            "maxLength": 46,
             "type": "string"
           }
         },
@@ -65795,7 +65795,7 @@
             "name": "tableName",
             "required": true,
             "schema": {
-              "maxLength": 255,
+              "maxLength": 46,
               "type": "string"
             }
           },

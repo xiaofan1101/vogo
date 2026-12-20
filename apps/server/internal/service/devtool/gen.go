@@ -226,6 +226,9 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	if err != nil {
 		return nil, err
 	}
+	if err = validateGenStructure(in.TableName, tableInfo.Columns); err != nil {
+		return nil, err
+	}
 	columns, err := parseGenColumns(in.MasterColumns)
 	if err != nil {
 		return nil, err
@@ -261,7 +264,7 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	if err := validateGeneratedMenu(ctx, menuData); err != nil {
 		return nil, err
 	}
-	if err := validateGenQueryModes(menuData); err != nil {
+	if err := validateGenTemplate(menuData); err != nil {
 		return nil, err
 	}
 
@@ -374,7 +377,7 @@ func (s *sGen) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput) er
 	if len(tableInfo.Columns) == 0 {
 		return newGenParamError("devtool.columns_required")
 	}
-	if err := validateGenTableColumns(tableInfo.Columns); err != nil {
+	if err := validateGenStructure(cfg.TableName, tableInfo.Columns); err != nil {
 		return err
 	}
 	var newColumns []map[string]interface{}

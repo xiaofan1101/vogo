@@ -11,16 +11,6 @@ import (
 	"vogo/internal/model"
 )
 
-func TestValidateGenIdentifierRejectsUnsafeName(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		t.Assert(validateGenIdentifier("admin_dept"), true)
-		t.Assert(validateGenIdentifier("_draft_table2"), true)
-		t.Assert(validateGenIdentifier("bad-name"), false)
-		t.Assert(validateGenIdentifier("admin_dept;drop table sys_user"), false)
-		t.Assert(validateGenIdentifier(""), false)
-	})
-}
-
 func TestNormalizeGenCreateTableInputReturnsCodedClientErrors(t *testing.T) {
 	for _, input := range []model.GenCreateTableInput{
 		{TableName: "bad-table", Columns: []model.GenCreateTableColumn{{Name: "id", SqlType: "bigint"}}},
@@ -34,11 +24,8 @@ func TestNormalizeGenCreateTableInputReturnsCodedClientErrors(t *testing.T) {
 }
 
 func TestCreateTableRejectsCollidingGeneratedFieldNames(t *testing.T) {
-	in := model.GenCreateTableInput{TableName: "demo_title", Columns: []model.GenCreateTableColumn{
-		{Name: "tenant_id", SqlType: "varchar(32)"},
-		{Name: "title2", SqlType: "text"},
-		{Name: "title_2", SqlType: "text"},
-	}}
+	in := visualTableInput("demo_title")
+	in.Columns[2].Name, in.Columns[3].Name = "title2", "title_2"
 	if _, _, err := normalizeGenCreateTableInput(in); err == nil {
 		t.Fatal("both title columns would become Title2")
 	}
@@ -65,24 +52,16 @@ func TestNormalizeGenColumnTypeRejectsUnsafeType(t *testing.T) {
 
 func TestNormalizeGenCreateTableInputKeepsSupportedUIColumns(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		tableName, columns, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
-			TableName:    "demo_order",
-			TableComment: "订单'测试",
-			Columns: []model.GenCreateTableColumn{
-				{Name: "id", SqlType: "bigserial", Comment: "主键", IsPrimary: true},
-				{Name: "tenant_id", SqlType: "varchar(32)", Comment: "租户"},
-				{Name: "name", SqlType: "varchar(64)", Comment: "名称", Nullable: false, DefaultValue: "'new'"},
-				{Name: "created_at", SqlType: "timestamp", Comment: "创建时间", Nullable: false, DefaultValue: "now()"},
-			},
-		})
-
+		in := visualTableInput("demo_order")
+		in.Columns[2].DefaultValue = "'new'"
+		tableName, columns, err := normalizeGenCreateTableInput(in)
 		t.AssertNil(err)
 		t.Assert(tableName, "demo_order")
-		t.Assert(len(columns), 4)
-		t.Assert(columns[0].SqlType, "bigserial")
+		t.Assert(len(columns), len(in.Columns))
+		t.Assert(columns[0].SqlType, "bigint")
 		t.Assert(columns[1].Name, "tenant_id")
 		t.Assert(columns[2].DefaultValue, "'new'")
-		t.Assert(columns[3].DefaultValue, "now()")
+		t.Assert(columns[9].DefaultValue, "now()")
 	})
 }
 
@@ -96,45 +75,21 @@ func TestVisualTableCreationRequiresPlatformTenantAndDedicatedDDLConnection(t *t
 }
 
 func TestNormalizeGenCreateTableInputRequiresTenantColumn(t *testing.T) {
-	_, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
-		TableName: "demo_order",
-		Columns:   []model.GenCreateTableColumn{{Name: "id", SqlType: "bigserial", IsPrimary: true}},
-	})
-	if gerror.Code(err).Code() != consts.CodeParamInvalid {
-		t.Fatalf("shared visual tables without tenant_id must be rejected, got %v", err)
-	}
-
-	_, _, err = normalizeGenCreateTableInput(model.GenCreateTableInput{
-		TableName: "demo_order",
-		Columns: []model.GenCreateTableColumn{
-			{Name: "id", SqlType: "bigserial", IsPrimary: true},
-			{Name: "tenant_id", SqlType: "varchar(32)", Nullable: true},
-		},
-	})
-	if gerror.Code(err).Code() != consts.CodeParamInvalid {
-		t.Fatalf("nullable shared tenant_id must be rejected, got %v", err)
-	}
-
-	_, _, err = normalizeGenCreateTableInput(model.GenCreateTableInput{
-		TableName: "demo_order",
-		Columns: []model.GenCreateTableColumn{
-			{Name: "id", SqlType: "bigserial", IsPrimary: true},
-			{Name: "tenant_id", SqlType: "varchar(32)", Nullable: false, DefaultValue: "'default'"},
-		},
-	})
-	if gerror.Code(err).Code() != consts.CodeParamInvalid {
-		t.Fatalf("tenant_id default must be rejected instead of silently rewritten, got %v", err)
-	}
-
-	_, columns, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
-		TableName: "demo_order",
-		Columns: []model.GenCreateTableColumn{
-			{Name: "id", SqlType: "bigserial", IsPrimary: true},
-			{Name: "tenant_id", SqlType: "varchar(32)", Nullable: false},
-		},
-	})
-	if err != nil || len(columns) != 2 || columns[1].DefaultValue != "" {
-		t.Fatalf("trusted tenant_id without a default must pass: %+v err=%v", columns, err)
+	for _, name := range []string{"missing", "nullable", "client default", "marked primary"} {
+		in := visualTableInput("demo_order")
+		switch name {
+		case "missing":
+			in.Columns = append(in.Columns[:1], in.Columns[2:]...)
+		case "nullable":
+			in.Columns[1].Nullable = true
+		case "client default":
+			in.Columns[1].DefaultValue = "'default'"
+		case "marked primary":
+			in.Columns[1].IsPrimary = true
+		}
+		if _, _, err := normalizeGenCreateTableInput(in); gerror.Code(err).Code() != consts.CodeParamInvalid {
+			t.Errorf("%s tenant: %v", name, err)
+		}
 	}
 }
 
@@ -161,7 +116,9 @@ func TestNormalizeGenCreateTableInputBoundsDDLComplexity(t *testing.T) {
 		t.Fatalf("multiple primary keys must return a coded parameter error, got %v", err)
 	}
 
-	if validateGenIdentifier(strings.Repeat("a", 64)) {
-		t.Fatal("PostgreSQL identifiers longer than 63 bytes must be rejected before truncation")
+	in := visualTableInput("demo_order")
+	in.Columns[2].Name = strings.Repeat("a", 64)
+	if _, _, err := normalizeGenCreateTableInput(in); genParamErrorKey(err) != "devtool.column_name_not_lowercase" {
+		t.Fatalf("PostgreSQL identifiers longer than 63 bytes must be rejected before truncation: %v", err)
 	}
 }

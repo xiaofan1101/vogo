@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/library/i18n"
+	"vogo/internal/model"
 	"vogo/internal/service/devtool/generator"
 	"vogo/internal/service/devtool/parser"
 )
@@ -26,7 +28,6 @@ import (
 // 下划线），显示文字拒绝能打破字符串、结构体标签或插值的字符；字段的标识符和类型按真实表结构重算，不采用客户端提交的值。
 var (
 	genModulePattern     = regexp.MustCompile(`^[a-z][a-z0-9]{0,31}$`)
-	genTablePattern      = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 	genColumnPattern     = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 	genMenuIconPattern   = regexp.MustCompile(`^[A-Za-z0-9:_-]{0,64}$`)
 	genColumnAlignValues = map[string]bool{"": true, "left": true, "center": true, "right": true}
@@ -47,7 +48,11 @@ func validateGenNames(moduleName, tableName string) error {
 	if !genModulePattern.MatchString(moduleName) {
 		return newGenParamError("devtool.module_name_invalid")
 	}
-	if !genTablePattern.MatchString(tableName) {
+	return validateGenTableName(tableName)
+}
+
+func validateGenTableName(tableName string) error {
+	if !genColumnPattern.MatchString(tableName) || len(tableName) > maxGenTenantTableNameLength {
 		return newGenParamError("devtool.table_name_rule")
 	}
 	return nil
@@ -179,28 +184,66 @@ func reconcileGenColumns(configured []generator.GenColumn, actual []parser.Colum
 	return result, nil
 }
 
-// genPrimaryKeyName 和 genPrimaryKeyTypes 是生成代码要求的记录主键列：模板新增时用 snowflake.GenID() 写主键，前后端按 int64、
-// 字符串传递，只有名为 id 的 bigint 列能用；integer 放不下雪花 ID，插入会失败。
-const genPrimaryKeyName = generator.PrimaryKeyName
+// 建表时传入即将创建的列，保存配置和生成时传入数据库实际列，包含未选入表单的列。
+func validateGenStructure(table string, columns []parser.Column) error {
+	if err := validateGenTableName(table); err != nil {
+		return err
+	}
+	if len(columns) > maxGenVisualTableColumns {
+		return newGenParamError("devtool.column_count_invalid", i18n.Params{"max": maxGenVisualTableColumns})
+	}
+	if err := validateGenTableColumns(columns); err != nil {
+		return err
+	}
+	if err := validateGenPrimaryKey(table, columns); err != nil {
+		return err
+	}
+	if err := validateGenStandardColumns(table, columns); err != nil {
+		return err
+	}
+	for _, col := range columns {
+		sqlType, err := normalizeGenColumnType(col.SqlType)
+		if err != nil {
+			return err
+		}
+		if col.Identity || strings.HasPrefix(col.Default, "nextval(") {
+			return newGenParamError("devtool.column_type_unsupported", i18n.Params{"type": col.Name + " (IDENTITY / SERIAL)"})
+		}
+		switch col.Name {
+		case generator.PrimaryKeyName:
+			if col.Default != "" || col.IsNullable {
+				return newGenParamError("devtool.standard_column_invalid", i18n.Params{"name": col.Name, "expected": "bigint NOT NULL"})
+			}
+		case "tenant_id":
+			if sqlType != "varchar(32)" || col.IsNullable {
+				return newGenParamError("devtool.standard_column_invalid", i18n.Params{"name": "tenant_id", "expected": "varchar(32) NOT NULL"})
+			}
+		case "created_by", "updated_by", "deleted_by":
+			if sqlType != "bigint" {
+				return newGenParamError("devtool.standard_column_invalid", i18n.Params{"name": col.Name, "expected": "bigint"})
+			}
+		case "created_at", "updated_at", "deleted_at":
+			if sqlType != "timestamptz" {
+				return newGenParamError("devtool.standard_column_invalid", i18n.Params{"name": col.Name, "expected": "timestamptz"})
+			}
+		}
+	}
+	return nil
+}
 
-var genPrimaryKeyTypes = map[string]bool{"bigint": true, "int8": true, "bigserial": true}
-
-// validateGenPrimaryKey 在生成前按真实表结构检查主键：必须是 (tenant_id, id)、id 是 bigint，否则拒绝，报错带表名和实际主键。
-// 主键以 tenant_id 开头，生成的列表按 id 倒序分页时只扫本租户的行。
+// 主键顺序来自约束的列位置，与 CREATE TABLE 中的字段排列无关。
 func validateGenPrimaryKey(tableName string, columns []parser.Column) error {
 	var primary []parser.Column
-	seen := make(map[string]bool, len(columns))
 	for _, column := range columns {
-		// 读表结构按约束连接，同一列同时有主键和唯一约束时会出现两行，按列名去重。
-		if column.IsPrimary && !seen[column.Name] {
-			seen[column.Name] = true
+		if column.IsPrimary {
 			primary = append(primary, column)
 		}
 	}
 	if len(primary) == 0 {
 		return newGenParamError("devtool.primary_key_missing", i18n.Params{"table": tableName})
 	}
-	if isTenantAndBigintIDKey(primary) {
+	slices.SortFunc(primary, func(a, b parser.Column) int { return a.PrimaryPosition - b.PrimaryPosition })
+	if len(primary) == 2 && primary[0].Name == "tenant_id" && primary[1].Name == generator.PrimaryKeyName && primary[1].SqlType == "bigint" {
 		return nil
 	}
 	described := make([]string, 0, len(primary))
@@ -209,22 +252,6 @@ func validateGenPrimaryKey(tableName string, columns []parser.Column) error {
 	}
 	return newGenParamError("devtool.primary_key_not_tenant_and_id",
 		i18n.Params{"table": tableName, "primaryKey": strings.Join(described, ", ")})
-}
-
-func isTenantAndBigintIDKey(primary []parser.Column) bool {
-	if len(primary) != 2 {
-		return false
-	}
-	hasTenant, hasID := false, false
-	for _, column := range primary {
-		switch {
-		case column.Name == "tenant_id":
-			hasTenant = true
-		case column.Name == genPrimaryKeyName && genPrimaryKeyTypes[strings.ToLower(column.Type)]:
-			hasID = true
-		}
-	}
-	return hasTenant && hasID
 }
 
 // genStandardColumns 是生成的模块要求表里有的标准列（数据库规范的标准建表模板）：租户条件用 tenant_id；新增、编辑、删除
@@ -249,6 +276,91 @@ func validateGenStandardColumns(tableName string, columns []parser.Column) error
 		return nil
 	}
 	return newGenParamError("devtool.standard_columns_missing", i18n.Params{"table": tableName, "columns": strings.Join(missing, ", ")})
+}
+
+// 每个生成的结构体独立占用 Go 字段名和 JSON/TS 属性名，同名列跨结构体互不影响。
+type genFields struct {
+	goNames map[string]string
+	tsNames map[string]string
+}
+
+func newGenFields() genFields {
+	return genFields{goNames: map[string]string{}, tsNames: map[string]string{}}
+}
+
+func (fields genFields) add(goName, tsName, source string) error {
+	for _, target := range []struct {
+		name  string
+		names map[string]string
+	}{{goName, fields.goNames}, {tsName, fields.tsNames}} {
+		if first, exists := target.names[target.name]; exists {
+			return newGenParamError("devtool.identifier_conflict", i18n.Params{"name": target.name, "first": first, "second": source})
+		}
+		target.names[target.name] = source
+	}
+	return nil
+}
+
+// ListReq 与 ListInput 共用查询字段，ListParams 与 searchForm 使用它们的 JSON 名。
+// EditReq 与 DetailRes 使用相同的业务字段，额外的 g.Meta 只占用请求的 Go 字段名。
+func validateGenIdentifiers(data generator.TplData) error {
+	list, item, edit := newGenFields(), newGenFields(), newGenFields()
+	list.goNames["Meta"] = "ListReq.g.Meta"
+	edit.goNames["Meta"] = "EditReq.g.Meta"
+	for _, key := range []string{"Page", "PageSize", "SortBy", "SortDirection", "Filters", "CreatedFrom", "CreatedTo"} {
+		if err := list.add(key, generator.PascalToCamel(key), "ListReq."+key); err != nil {
+			return err
+		}
+	}
+	for _, q := range data.QueryFields {
+		if q.Range {
+			if err := list.add(q.FromGoName, q.FromParam, q.Col.Name+" (BETWEEN From)"); err != nil {
+				return err
+			}
+			if err := list.add(q.ToGoName, q.ToParam, q.Col.Name+" (BETWEEN To)"); err != nil {
+				return err
+			}
+		} else if err := list.add(q.GoName, q.Param, q.Col.Name); err != nil {
+			return err
+		}
+	}
+	item.goNames["AuditInfo"] = "Item.AuditInfo"
+	audit := reflect.TypeFor[model.AuditInfo]()
+	for i := 0; i < audit.NumField(); i++ {
+		name := audit.Field(i).Name
+		if err := item.add(name, generator.PascalToCamel(name), "AuditInfo."+name); err != nil {
+			return err
+		}
+	}
+	if err := item.add("Id", "id", "Item.Id"); err != nil {
+		return err
+	}
+	for _, c := range data.ItemColumns {
+		if err := item.add(c.GoName, c.TsName, c.Name); err != nil {
+			return err
+		}
+		if generator.Controls[c.FormMode].Source == "attachment" {
+			if err := item.add(c.GoName+"Url", c.TsName+"Url", c.Name+" ("+c.FormMode+" Url)"); err != nil {
+				return err
+			}
+		}
+	}
+	if err := edit.add("Id", "id", "EditReq.Id"); err != nil {
+		return err
+	}
+	for _, c := range data.EditColumns {
+		if err := edit.add(c.GoName, c.TsName, c.Name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateGenTemplate(data generator.TplData) error {
+	if err := validateGenQueryModes(data); err != nil {
+		return err
+	}
+	return validateGenIdentifiers(data)
 }
 
 // validateGenQueryModes 保存配置和生成时都按真实列类型检查查询方式（见 generator/query.go）。

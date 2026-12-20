@@ -9,18 +9,20 @@ import (
 
 // Column 数据库列信息
 type Column struct {
-	Name       string
-	Type       string
-	SqlType    string // SQL类型（如 "varchar(255)"）
-	Length     int64  // 字段长度
-	GoType     string
-	TsType     string
-	Comment    string
-	IsNullable bool
-	IsPrimary  bool
-	Default    string
-	Index      string // 索引类型（"PRI"/"UNI"/""）
-	Extra      string // 额外信息（PostgreSQL中为空）
+	Name            string
+	Type            string
+	SqlType         string // SQL类型（如 "varchar(255)"）
+	Length          int64  // 字段长度
+	GoType          string
+	TsType          string
+	Comment         string
+	IsNullable      bool
+	IsPrimary       bool
+	PrimaryPosition int // 主键约束中的位置，从 1 开始，非主键列为 0
+	Identity        bool
+	Default         string
+	Index           string // 索引类型（"PRI"/"UNI"/""）
+	Extra           string // 额外信息（PostgreSQL中为空）
 }
 
 // TableInfo 表信息
@@ -59,7 +61,9 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 			c.is_nullable = 'YES',
 			COALESCE(pgd.description, ''),
 			COALESCE(tc.constraint_type = 'PRIMARY KEY', false),
-			COALESCE(tc.constraint_type, '')
+			COALESCE(tc.constraint_type, ''),
+			CASE WHEN tc.constraint_type = 'PRIMARY KEY' THEN kcu.ordinal_position ELSE 0 END,
+			c.is_identity = 'YES'
 		FROM information_schema.columns c
 		LEFT JOIN pg_catalog.pg_statio_all_tables st ON st.schemaname = c.table_schema AND st.relname = c.table_name
 		LEFT JOIN pg_catalog.pg_description pgd ON pgd.objoid = st.relid AND pgd.objsubid = c.ordinal_position
@@ -76,7 +80,7 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 	for rows.Next() {
 		var col Column
 		var constraintType string
-		err = rows.Scan(&col.Name, &col.Type, &col.Length, &col.SqlType, &col.Default, &col.IsNullable, &col.Comment, &col.IsPrimary, &constraintType)
+		err = rows.Scan(&col.Name, &col.Type, &col.Length, &col.SqlType, &col.Default, &col.IsNullable, &col.Comment, &col.IsPrimary, &constraintType, &col.PrimaryPosition, &col.Identity)
 		if err != nil {
 			return nil, err
 		}
@@ -109,9 +113,9 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 // JSON 按字符串输出、TS 用 string；integer、smallint 是普通数字，映射成 int，JSON 和 TS 都是数字。
 func pgTypeToGoType(pgType string) string {
 	switch strings.ToLower(pgType) {
-	case "bigint", "int8", "bigserial":
+	case "bigint", "int8":
 		return "int64"
-	case "integer", "int", "int4", "serial", "smallint", "int2":
+	case "integer", "int", "int4", "smallint", "int2":
 		return "int"
 	case "boolean", "bool":
 		return "bool"
@@ -132,9 +136,9 @@ func pgTypeToGoType(pgType string) string {
 
 func pgTypeToTsType(pgType string) string {
 	switch strings.ToLower(pgType) {
-	case "bigint", "int8", "bigserial":
+	case "bigint", "int8":
 		return "string"
-	case "integer", "int", "int4", "serial", "smallint", "int2",
+	case "integer", "int", "int4", "smallint", "int2",
 		"real", "double precision", "float4", "float8":
 		return "number"
 	case "boolean", "bool":

@@ -63,12 +63,6 @@ function columnNames(host: HTMLElement) {
   return rows(host).map((row) => row.querySelector<HTMLInputElement>('td input')?.value);
 }
 
-function tenantRow(host: HTMLElement) {
-  return rows(host).find(
-    (row) => row.querySelector<HTMLInputElement>('td input')?.value === 'tenant_id',
-  )!;
-}
-
 async function clickButton(root: ParentNode, text: string) {
   [...root.querySelectorAll<HTMLButtonElement>('button')]
     .find((button) => button.textContent?.trim() === text)!
@@ -132,25 +126,36 @@ describe('create table designer', () => {
     });
   });
 
-  // 租户隔离字段供后端按租户隔离数据，名称、类型、主键、可空、默认值都不能改，也不能删。
-  it('locks the tenant isolation column', async () => {
+  it('locks the composite primary key and every standard field, leaving business fields editable', async () => {
     const { host } = await mountDesigner();
-    const cells = [...tenantRow(host).querySelectorAll('td')];
-    const [name, type, comment, primary, nullable, defaultValue, actions] = cells;
-    const input = (cell: Element | undefined) => cell!.querySelector<HTMLInputElement>('input')!;
+    for (const row of rows(host)) {
+      const cells = [...row.querySelectorAll('td')];
+      const input = (i: number) => cells[i]!.querySelector<HTMLInputElement>('input')!;
+      const name = input(0).value;
+      const locked = !['name', 'remark', 'status'].includes(name);
+      expect(input(3).disabled).toBe(true);
+      expect(input(3).checked).toBe(['id', 'tenant_id'].includes(name));
+      expect(input(0).disabled).toBe(locked);
+      expect(Boolean(cells[1]!.querySelector('.ant-select-disabled'))).toBe(locked);
+      for (const i of [2, 4, 5]) expect(input(i).disabled).toBe(locked);
+      expect(cells[6]!.querySelector<HTMLButtonElement>('button')!.disabled).toBe(locked);
+    }
+  });
 
-    expect(input(name).disabled).toBe(true);
-    expect(type!.querySelector('.ant-select-disabled')).not.toBeNull();
-    expect(input(primary).disabled).toBe(true);
-    expect(input(nullable).disabled).toBe(true);
-    expect(input(defaultValue).disabled).toBe(true);
-    // 字段说明只是注释，可以改。
-    expect(input(comment).disabled).toBe(false);
-    const remove = actions!.querySelector<HTMLButtonElement>('button')!;
-    expect(remove.disabled).toBe(true);
-    remove.click();
-    await flush();
-    expect(columnNames(host)).toContain('tenant_id');
+  it('rejects invalid identifiers and columns which map to the same generated property', async () => {
+    const { designer, host } = await mountDesigner();
+    api.createTable.mockResolvedValue({ tableName: 'demo' });
+    for (const invalid of ['Shop', '_draft', 'a'.repeat(47)]) {
+      await enterTableName(host, invalid);
+      await clickButton(host, 'dev.texts.createAndImport');
+      expect(api.createTable).not.toHaveBeenCalled();
+    }
+    await enterTableName(host, 'demo');
+    for (const invalid of ['_draft', 'Title', 'a'.repeat(64), 'created__at']) {
+      designer.value!.columns.at(-1)!.name = invalid;
+      await clickButton(host, 'dev.texts.createAndImport');
+      expect(api.createTable).not.toHaveBeenCalled();
+    }
   });
 
   it('creates the table with the tenant isolation column and reports the new table', async () => {
@@ -165,6 +170,9 @@ describe('create table designer', () => {
       tableName: string;
     };
     expect(params.tableName).toBe('shop_coupon');
+    expect(params.columns.filter((col) => 'isPrimary' in col && col.isPrimary)).toEqual([
+      expect.objectContaining({ name: 'id', sqlType: 'bigint', nullable: false }),
+    ]);
     expect(params.columns.map((column) => column.name)).toEqual([...SHARED_COLUMNS, 'name']);
     expect(params.columns.find((column) => column.name === 'tenant_id')).toEqual({
       comment: 'dev.texts.tenantId',
@@ -187,7 +195,7 @@ describe('create table designer', () => {
 
     await clickButton(host, 'dev.texts.createAndImport');
 
-    expect(warning).toHaveBeenCalledWith('dev.texts.tenantIsolationFieldIsRequired');
+    expect(warning).toHaveBeenCalledWith('dev.texts.standardColumnRequired');
     expect(api.createTable).not.toHaveBeenCalled();
   });
 });

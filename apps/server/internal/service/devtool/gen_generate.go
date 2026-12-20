@@ -128,10 +128,7 @@ func buildGenerationData(ctx context.Context, cfg genConfigRow, readTable genTab
 	if err != nil {
 		return generator.TplData{}, err
 	}
-	if err := validateGenPrimaryKey(cfg.TableName, tableInfo.Columns); err != nil {
-		return generator.TplData{}, err
-	}
-	if err := validateGenStandardColumns(cfg.TableName, tableInfo.Columns); err != nil {
+	if err := validateGenStructure(cfg.TableName, tableInfo.Columns); err != nil {
 		return generator.TplData{}, err
 	}
 	reconciled, err := prepareGenColumns(cfg.TableName, cfg.GenType, parsedOptions, configured, tableInfo.Columns)
@@ -154,7 +151,7 @@ func buildGenerationData(ctx context.Context, cfg genConfigRow, readTable genTab
 	if err != nil {
 		return generator.TplData{}, err
 	}
-	if err := validateGenQueryModes(data); err != nil {
+	if err := validateGenTemplate(data); err != nil {
 		return generator.TplData{}, err
 	}
 	return data, nil

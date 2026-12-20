@@ -66,6 +66,17 @@ var Controls = map[string]Control{
 	consts.FormModeJson:              control(jsonTypes, noQuery, "json", "placeholder"),
 }
 
+const MaxNumericPrecision = 1000
+
+func SupportsColumnType(kind string) bool {
+	for _, spec := range Controls {
+		if slices.Contains(spec.Types, kind) {
+			return true
+		}
+	}
+	return false
+}
+
 var columnTypePattern = regexp.MustCompile(`^([a-z ]+?)(?:\((\d+)(?:,\s*(\d+))?\))?$`)
 
 // ColumnType 按 PostgreSQL 实际类型判定。numeric 只接受显式精度，避免猜测金额位数。
@@ -120,7 +131,7 @@ func (col GenColumn) AllowsControl(mode string, genType int) bool {
 	case consts.FormModeColor:
 		return n == 0 || n >= 7
 	case consts.FormModeInputDecimal:
-		return n > 0 && n <= 1000 && s <= n
+		return n > 0 && n <= MaxNumericPrecision && s <= n
 	case consts.FormModePidTreeSelect:
 		return genType == consts.GenTypeTree && (col.Name == "pid" || col.Name == "parent_id")
 	}

@@ -60,7 +60,7 @@ func visualTableInput(table string) model.GenCreateTableInput {
 		column("created_by", "bigint", "创建人", true, ""),
 		column("updated_by", "bigint", "修改人", true, ""),
 		column("deleted_by", "bigint", "删除人", true, ""),
-		column("created_at", "timestamptz", "创建时间", true, "now()"),
+		column("created_at", "timestamptz", "创建时间", false, "now()"),
 		column("updated_at", "timestamptz", "修改时间", true, "now()"),
 		column("deleted_at", "timestamptz", "删除时间", true, ""),
 	}}
@@ -97,6 +97,11 @@ func TestVisualTablesPassTheGenerationTableCheckPostgres(t *testing.T) {
 		t.Fatalf("a visual table must pass the generation table check: %v", err)
 	}
 
+	cfg := primaryKeyTestConfig()
+	cfg.TableName = table
+	if _, err := buildGenerationData(ctx, cfg, genTableColumns); err != nil {
+		t.Fatalf("a visual table must generate from its actual PostgreSQL columns: %v", err)
+	}
 	updated, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

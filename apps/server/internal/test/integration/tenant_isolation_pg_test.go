@@ -182,36 +182,39 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 		SELECT public.vogo_create_tenant_partitions(id) FROM public.tenant WHERE id IN ('tenant_visual_a', 'tenant_visual_b');
 	`)
 	execAsRoleExpectError(t, db, "vogo_ddl", `CREATE TABLE shared.it_direct_ddl_denied (id bigint)`)
-	execAsRoleExpectError(t, db, "vogo_ddl", `
-		SELECT public.vogo_create_visual_table(
-			'it_missing_tenant',
-			'[{"name":"id","sqlType":"bigserial","comment":"","isPrimary":true,"nullable":false,"defaultValue":""}]'::jsonb,
-			'must fail'
-		)
-	`)
-	execAsRoleExpectError(t, db, "vogo_ddl", `
-		SELECT public.vogo_create_visual_table(
-			'tenant',
-			'[{"name":"tenant_id","sqlType":"varchar(32)","comment":"","isPrimary":false,"nullable":false,"defaultValue":""}]'::jsonb,
-			'must not shadow public.tenant'
-		)
-	`)
-	execAsRoleExpectError(t, db, "vogo_ddl", `
-		SELECT public.vogo_create_visual_table(
-			'it_malicious_json',
-			'[
-				{"name":"tenant_id","sqlType":"varchar(32)","comment":"","isPrimary":false,"nullable":false,"defaultValue":""},
-				{"name":"name); DROP TABLE shared.admin_user; --","sqlType":"text","comment":"","isPrimary":false,"nullable":true,"defaultValue":""}
-			]'::jsonb,
-			'must fail'
-		)
-	`)
-
 	const visualColumns = `[
-		{"name":"id","sqlType":"bigserial","comment":"primary","isPrimary":true,"nullable":false,"defaultValue":""},
-		{"name":"tenant_id","sqlType":"varchar(32)","comment":"tenant","isPrimary":false,"nullable":false,"defaultValue":"'default'"},
-		{"name":"name","sqlType":"varchar(64)","comment":"name","isPrimary":false,"nullable":false,"defaultValue":""}
+		{"name":"id","sqlType":"bigint","isPrimary":true,"nullable":false},
+		{"name":"tenant_id","sqlType":"varchar(32)","isPrimary":false,"nullable":false},
+		{"name":"created_by","sqlType":"bigint","isPrimary":false,"nullable":true},
+		{"name":"updated_by","sqlType":"bigint","isPrimary":false,"nullable":true},
+		{"name":"deleted_by","sqlType":"bigint","isPrimary":false,"nullable":true},
+		{"name":"created_at","sqlType":"timestamptz","isPrimary":false,"nullable":false,"defaultValue":"now()"},
+		{"name":"updated_at","sqlType":"timestamptz","isPrimary":false,"nullable":true,"defaultValue":"now()"},
+		{"name":"deleted_at","sqlType":"timestamptz","isPrimary":false,"nullable":true},
+		{"name":"name","sqlType":"varchar(64)","isPrimary":false,"nullable":false}
 	]`
+	// 直接用 DDL 角色调用，每次只改变一处，以免因其他必填列缺失而误判。
+	for _, table := range []string{"tenant", "BadTable", "_draft_table"} {
+		execAsRoleExpectError(t, db, "vogo_ddl", "SELECT public.vogo_create_visual_table($1, $2::jsonb, '')", table, visualColumns)
+	}
+	for _, tc := range []struct{ find, replace string }{
+		{`"tenant_id"`, `"tenant_other"`},
+		{`"deleted_by"`, `"deleted_other"`},
+		{`"name":"name"`, `"name":"Upper"`},
+		{`"name":"name"`, `"name":"name); DROP TABLE shared.admin_user; --"`},
+		{`"name":"name"`, `"name":"created__by"`},
+		{`"name":"id"`, `"name":"other_id"`},
+		{`"isPrimary":true`, `"isPrimary":false`},
+		{`"bigint"`, `"integer"`},
+		{`"bigint"`, `"bigserial"`},
+		{`"varchar(64)"`, `"serial"`},
+		{`"varchar(64)"`, `"uuid"`},
+		{`"varchar(32)"`, `"varchar(32)","defaultValue":"1"`},
+		{`"created_by","sqlType":"bigint"`, `"created_by","sqlType":"text"`},
+	} {
+		bad := strings.Replace(visualColumns, tc.find, tc.replace, 1)
+		execAsRoleExpectError(t, db, "vogo_ddl", "SELECT public.vogo_create_visual_table('it_invalid_shape', $1::jsonb, '')", bad)
+	}
 	execAsRole(t, db, "vogo_ddl", `
 		SELECT public.vogo_create_visual_table('it_visual_order', $1::jsonb, 'visual order')
 	`, visualColumns)
@@ -247,34 +250,12 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 		}
 	}
 
-	{
-		var (
-			identityKind   string
-			sequenceSchema string
-		)
-		if err := db.QueryRow(`
-			SELECT attribute.attidentity,
-			       sequence_namespace.nspname
-			  FROM pg_catalog.pg_attribute attribute
-			  JOIN pg_catalog.pg_class table_relation ON table_relation.oid = attribute.attrelid
-			  JOIN pg_catalog.pg_namespace table_namespace ON table_namespace.oid = table_relation.relnamespace
-			  JOIN pg_catalog.pg_depend dependency
-			    ON dependency.refobjid = table_relation.oid
-			   AND dependency.refobjsubid = attribute.attnum
-			   AND dependency.deptype = 'i'
-			  JOIN pg_catalog.pg_class sequence_relation
-			    ON sequence_relation.oid = dependency.objid
-			   AND sequence_relation.relkind = 'S'
-			  JOIN pg_catalog.pg_namespace sequence_namespace ON sequence_namespace.oid = sequence_relation.relnamespace
-			 WHERE table_namespace.nspname = $1
-			   AND table_relation.relname = $2
-			   AND attribute.attname = 'id'
-		`, "shared", "it_visual_order").Scan(&identityKind, &sequenceSchema); err != nil {
-			t.Fatalf("inspect identity sequence failed: %v", err)
-		}
-		if identityKind != "d" || sequenceSchema != "shared" {
-			t.Fatalf("visual table must use a shared-schema BY DEFAULT identity, kind=%q sequence_schema=%q", identityKind, sequenceSchema)
-		}
+	// 雪花 ID 由服务提供，数据库不分配自增序列或默认值。
+	var idType string
+	var generated bool
+	if err := db.QueryRow(`SELECT format_type(atttypid,atttypmod),attidentity <> '' OR atthasdef
+		FROM pg_catalog.pg_attribute WHERE attrelid='shared.it_visual_order'::regclass AND attname='id'`).Scan(&idType, &generated); err != nil || idType != "bigint" || generated {
+		t.Fatalf("visual id type=%s generated=%v err=%v", idType, generated, err)
 	}
 
 	var (
@@ -302,7 +283,7 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 		t.Fatalf("unsafe visual owner privileges dml=%t assume_owner=%t owner_login=%t owner_has_members=%t", ddlDML, ddlCanAssumeOwner, ownerCanLogin, ownerHasMembers)
 	}
 	for _, statement := range []string{
-		`INSERT INTO shared.it_visual_order (name) VALUES ('ddl')`,
+		`INSERT INTO shared.it_visual_order (id,name) VALUES (2,'ddl')`,
 		`ALTER TABLE shared.it_visual_order ADD COLUMN ddl_owned text`,
 		`DROP TABLE shared.it_visual_order`,
 	} {
@@ -314,12 +295,12 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 	assertVisualOrders(t, db, "tenant_visual_a", []string{"Order A"})
 	assertVisualOrders(t, db, "tenant_visual_b", []string{"Order B"})
 	execAsRoleInTenantExpectError(t, db, "vogo_app", "tenant_visual_a", `
-		INSERT INTO shared.it_visual_order (tenant_id, name)
-		VALUES ('tenant_visual_b', 'cross tenant')
+		INSERT INTO shared.it_visual_order (tenant_id, id, name)
+		VALUES ('tenant_visual_b', 3, 'cross tenant')
 	`)
 	// 不带 tenant_id 时取默认值 'default'，在别的租户里被租户隔离策略的 WITH CHECK 拒绝，不会写进平台租户。
 	execAsRoleInTenantExpectError(t, db, "vogo_app", "tenant_visual_a", `
-		INSERT INTO shared.it_visual_order (name) VALUES ('implicit tenant')
+		INSERT INTO shared.it_visual_order (id, name) VALUES (4, 'implicit tenant')
 	`)
 	execAsRoleExpectError(t, db, "vogo_app", `DROP TABLE shared.it_visual_order`)
 
@@ -824,7 +805,7 @@ func insertVisualOrder(t *testing.T, db *sql.DB, tenantId, name string) {
 	}
 	var insertedTenantId string
 	// 业务代码写入时总带 tenant_id；按标准建表模板默认值是 'default'，只对平台租户成立。
-	if err = tx.QueryRow(`INSERT INTO shared.it_visual_order (tenant_id, name) VALUES ($1, $2) RETURNING tenant_id`, tenantId, name).Scan(&insertedTenantId); err != nil {
+	if err = tx.QueryRow(`INSERT INTO shared.it_visual_order (tenant_id, id, name) VALUES ($1, 1, $2) RETURNING tenant_id`, tenantId, name).Scan(&insertedTenantId); err != nil {
 		t.Fatalf("insert visual order failed: %v", err)
 	}
 	if insertedTenantId != tenantId {

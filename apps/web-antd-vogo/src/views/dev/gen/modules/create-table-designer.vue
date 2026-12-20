@@ -11,6 +11,8 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 
+import { snakeToPascal } from './field-library';
+
 defineOptions({ name: 'CreateTableDesigner' });
 
 const emit = defineEmits<{
@@ -20,7 +22,6 @@ const emit = defineEmits<{
 interface DesignerColumn {
   comment: string;
   defaultValue?: string;
-  isPrimary: boolean;
   locked?: boolean;
   name: string;
   nullable: boolean;
@@ -33,18 +34,18 @@ const formState = reactive({
 });
 
 const loading = ref(false);
-const tenantIsolationColumnName = 'tenant_id';
+const maxColumns = 128;
+const identifier = /^[a-z][a-z0-9_]*$/;
 const publicColumnPresets: DesignerColumn[] = [
   {
     comment: $t('dev.texts.primaryKey'),
-    isPrimary: true,
+    locked: true,
     name: 'id',
     nullable: false,
     sqlType: 'bigint',
   },
   {
     comment: $t('dev.texts.tenantId'),
-    isPrimary: false,
     locked: true,
     name: 'tenant_id',
     nullable: false,
@@ -53,35 +54,33 @@ const publicColumnPresets: DesignerColumn[] = [
   {
     comment: $t('dev.texts.status'),
     defaultValue: '1',
-    isPrimary: false,
     name: 'status',
     nullable: true,
     sqlType: 'smallint',
   },
   {
     comment: $t('dev.texts.remarks'),
-    isPrimary: false,
     name: 'remark',
     nullable: true,
     sqlType: 'text',
   },
   {
     comment: $t('dev.texts.createdBy'),
-    isPrimary: false,
+    locked: true,
     name: 'created_by',
     nullable: true,
     sqlType: 'bigint',
   },
   {
     comment: $t('dev.texts.updatedBy'),
-    isPrimary: false,
+    locked: true,
     name: 'updated_by',
     nullable: true,
     sqlType: 'bigint',
   },
   {
     comment: $t('dev.texts.deletedBy'),
-    isPrimary: false,
+    locked: true,
     name: 'deleted_by',
     nullable: true,
     sqlType: 'bigint',
@@ -89,7 +88,7 @@ const publicColumnPresets: DesignerColumn[] = [
   {
     comment: $t('dev.texts.createdAt'),
     defaultValue: 'NOW()',
-    isPrimary: false,
+    locked: true,
     name: 'created_at',
     nullable: false,
     sqlType: 'timestamptz',
@@ -97,14 +96,14 @@ const publicColumnPresets: DesignerColumn[] = [
   {
     comment: $t('dev.texts.updatedAt'),
     defaultValue: 'NOW()',
-    isPrimary: false,
+    locked: true,
     name: 'updated_at',
     nullable: true,
     sqlType: 'timestamptz',
   },
   {
     comment: $t('dev.texts.deletedAt'),
-    isPrimary: false,
+    locked: true,
     name: 'deleted_at',
     nullable: true,
     sqlType: 'timestamptz',
@@ -119,7 +118,6 @@ const columns = ref([
   ...publicColumnPresets.map((column) => columnRow(column)),
   columnRow({
     comment: $t('dev.texts.name'),
-    isPrimary: false,
     name: 'name',
     nullable: false,
     sqlType: 'varchar(128)',
@@ -142,11 +140,11 @@ const tableColumns = computed(() => [
 ]);
 
 const sqlTypeOptions = [
-  'bigserial',
   'bigint',
   'integer',
   'smallint',
   'boolean',
+  'varchar(32)',
   'varchar(64)',
   'varchar(128)',
   'varchar(255)',
@@ -158,10 +156,15 @@ const sqlTypeOptions = [
   'timestamptz',
 ].map((value) => ({ label: value, value }));
 
+const standardColumns = publicColumnPresets.filter((column) => column.locked);
 const canSubmit = computed(() => formState.tableName.trim() && columns.value.length > 0);
 
 const usedNames = computed(() => new Set(columns.value.map((column) => column.name.trim())));
 const hasSort = computed(() => usedNames.value.has('sort'));
+const missingCommon = computed(() =>
+  publicColumnPresets.filter((item) => !usedNames.value.has(item.name)),
+);
+const full = computed(() => columns.value.length >= maxColumns);
 
 function addSortColumn() {
   if (hasSort.value) return;
@@ -169,7 +172,6 @@ function addSortColumn() {
     columnRow({
       comment: $t('dev.texts.sortOrder'),
       defaultValue: '0',
-      isPrimary: false,
       name: 'sort',
       nullable: false,
       sqlType: 'integer',
@@ -183,7 +185,6 @@ function addColumn() {
   columns.value.push(
     columnRow({
       comment: $t('dev.texts.newField'),
-      isPrimary: false,
       name: `field_${suffix}`,
       nullable: true,
       sqlType: 'varchar(128)',
@@ -192,50 +193,49 @@ function addColumn() {
 }
 
 function addCommonColumns() {
-  columns.value.push(
-    ...publicColumnPresets
-      .filter((item) => !usedNames.value.has(item.name))
-      .map((item) => columnRow(item)),
-  );
-}
-
-function isTenantIsolationColumn(column: DesignerColumn) {
-  return column.locked === true;
+  columns.value.push(...missingCommon.value.map(columnRow));
 }
 
 function removeColumn(index: number) {
-  const column = columns.value[index];
-  if (column && isTenantIsolationColumn(column)) {
-    message.warning($t('dev.texts.tenantIsolationFieldCannotBeRemoved'));
-    return;
-  }
-  columns.value.splice(index, 1);
+  if (!columns.value[index]?.locked) columns.value.splice(index, 1);
+}
+
+function validIdentifier(name: string, max: number) {
+  if (name.length <= max && identifier.test(name)) return true;
+  message.warning($t('dev.texts.identifierRule', { name, max }));
+  return false;
 }
 
 function validateColumns() {
-  const names = new Set<string>();
+  const names = new Map<string, string>();
   for (const column of columns.value) {
     column.name = column.name.trim();
     if (!column.name || !column.sqlType) {
       message.warning($t('dev.texts.fieldNameAndFieldTypeAreRequired'));
       return false;
     }
-    if (names.has(column.name)) {
-      message.warning($t('dev.texts.fieldArg0IsDuplicated', { arg0: column.name }));
+    if (!validIdentifier(column.name, 63)) return false;
+    const field = snakeToPascal(column.name);
+    const previous = names.get(field);
+    if (previous) {
+      const arg0 = previous === column.name ? previous : [previous, column.name].join(' / ');
+      message.warning($t('dev.texts.fieldArg0IsDuplicated', { arg0 }));
       return false;
     }
-    names.add(column.name);
+    names.set(field, column.name);
   }
-  const tenantColumn = columns.value.find(isTenantIsolationColumn);
-  if (
-    !tenantColumn ||
-    tenantColumn.name !== tenantIsolationColumnName ||
-    tenantColumn.sqlType.toLowerCase() !== 'varchar(32)' ||
-    tenantColumn.nullable ||
-    tenantColumn.isPrimary
-  ) {
-    message.warning($t('dev.texts.tenantIsolationFieldIsRequired'));
-    return false;
+  for (const preset of standardColumns) {
+    const column = columns.value.find((item) => item.name === preset.name);
+    if (
+      !column?.locked ||
+      column.sqlType !== preset.sqlType ||
+      column.nullable !== preset.nullable ||
+      column.defaultValue !== preset.defaultValue ||
+      column.comment !== preset.comment
+    ) {
+      message.warning($t('dev.texts.standardColumnRequired', { name: preset.name }));
+      return false;
+    }
   }
   return true;
 }
@@ -246,14 +246,15 @@ async function handleCreateTable() {
     message.warning($t('dev.texts.enterATableName'));
     return;
   }
-  if (!validateColumns()) return;
+  if (!validIdentifier(formState.tableName.trim(), 46) || !validateColumns()) return;
   loading.value = true;
   try {
     const params: GenApi.CreateTableParams = {
       columns: columns.value.map((column) => ({
         comment: column.comment,
         defaultValue: column.defaultValue || undefined,
-        isPrimary: column.isPrimary,
+        // 业务主键固定为 id，DDL 函数自动将 tenant_id 放在复合主键首位。
+        isPrimary: column.name === 'id',
         name: column.name,
         nullable: column.nullable,
         sqlType: column.sqlType,
@@ -308,11 +309,17 @@ useFieldAccess('dev:gen');
     <div class="mb-3 flex items-center justify-between">
       <div class="font-medium">{{ $t('dev.texts.fieldList') }}</div>
       <a-space>
-        <a-button :disabled="hasSort" @click="addSortColumn">{{
+        <a-button :disabled="hasSort || full" @click="addSortColumn">{{
           $t('dev.texts.sortOrder')
         }}</a-button>
-        <a-button @click="addCommonColumns">{{ $t('dev.texts.addCommonFields') }}</a-button>
-        <a-button type="primary" @click="addColumn">{{ $t('dev.texts.addField') }}</a-button>
+        <a-button
+          :disabled="!missingCommon.length || columns.length + missingCommon.length > maxColumns"
+          @click="addCommonColumns"
+          >{{ $t('dev.texts.addCommonFields') }}</a-button
+        >
+        <a-button type="primary" :disabled="full" @click="addColumn">{{
+          $t('dev.texts.addField')
+        }}</a-button>
       </a-space>
     </div>
 
@@ -329,14 +336,14 @@ useFieldAccess('dev:gen');
         <template v-if="column.dataIndex === 'name'">
           <a-input
             v-model:value="record.name"
-            :disabled="isTenantIsolationColumn(record)"
+            :disabled="record.locked"
             :placeholder="$t('dev.texts.fieldName')"
           />
         </template>
         <template v-else-if="column.dataIndex === 'sqlType'">
           <a-select
             v-model:value="record.sqlType"
-            :disabled="isTenantIsolationColumn(record)"
+            :disabled="record.locked"
             :options="sqlTypeOptions"
             show-search
           />
@@ -344,25 +351,20 @@ useFieldAccess('dev:gen');
         <template v-else-if="column.dataIndex === 'comment'">
           <a-input
             v-model:value="record.comment"
+            :disabled="record.locked"
             :placeholder="$t('dev.texts.fieldDescription2')"
           />
         </template>
         <template v-else-if="column.dataIndex === 'isPrimary'">
-          <a-checkbox
-            v-model:checked="record.isPrimary"
-            :disabled="isTenantIsolationColumn(record)"
-          />
+          <a-checkbox :checked="record.name === 'id' || record.name === 'tenant_id'" disabled />
         </template>
         <template v-else-if="column.dataIndex === 'nullable'">
-          <a-checkbox
-            v-model:checked="record.nullable"
-            :disabled="record.isPrimary || isTenantIsolationColumn(record)"
-          />
+          <a-checkbox v-model:checked="record.nullable" :disabled="record.locked" />
         </template>
         <template v-else-if="column.dataIndex === 'defaultValue'">
           <a-input
             v-model:value="record.defaultValue"
-            :disabled="isTenantIsolationColumn(record)"
+            :disabled="record.locked"
             :placeholder="$t('dev.texts.defaultValue')"
           />
         </template>
@@ -373,7 +375,7 @@ useFieldAccess('dev:gen');
               key: 'removeColumn',
               label: $t('dev.texts.delete'),
               danger: true,
-              disabled: isTenantIsolationColumn(record),
+              disabled: record.locked,
               run: () => removeColumn(index),
             },
           ]"

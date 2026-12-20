@@ -225,7 +225,23 @@ func (c tableStructureConn) QueryContext(_ context.Context, query string, _ []dr
 	if strings.Contains(query, "obj_description") {
 		return &staticRows{width: 1, values: [][]driver.Value{{"示例管理"}}}, nil
 	}
-	return &staticRows{width: len(c.columns[0]), values: c.columns}, nil
+	// 模拟约束列顺序，物理列通常按 id、tenant_id 排列，主键顺序相反。
+	values := make([][]driver.Value, 0, len(c.columns))
+	for _, row := range c.columns {
+		position := int64(0)
+		if row[7] == true {
+			switch row[0] {
+			case "tenant_id":
+				position = 1
+			case "id":
+				position = 2
+			default:
+				position = 3
+			}
+		}
+		values = append(values, append(append([]driver.Value{}, row...), position, false))
+	}
+	return &staticRows{width: 11, values: values}, nil
 }
 
 func (tableStructureConn) Prepare(string) (driver.Stmt, error) {

@@ -23,7 +23,7 @@ type GenTableItem struct {
 // GenColumnListReq 获取表的列信息
 type GenColumnListReq struct {
 	g.Meta    `path:"/column/list" method:"get" tags:"代码生成" summary:"获取表列信息"`
-	TableName string `json:"tableName" v:"required|max-length:255#devtool.table_name_required|devtool.table_name_too_long"`
+	TableName string `json:"tableName" v:"required|max-length:46#devtool.table_name_required|devtool.table_name_rule"`
 	Schema    string `json:"schema" v:"max-length:64#devtool.schema_too_long" d:"shared"`
 }
 
@@ -46,7 +46,7 @@ type GenColumnItem struct {
 // GenCreateTableReq 可视化建表
 type GenCreateTableReq struct {
 	g.Meta       `path:"/create-table" method:"post" tags:"代码生成" summary:"可视化建表"`
-	TableName    string                 `json:"tableName" v:"required|max-length:63#devtool.table_name_required|devtool.table_name_max_63"`
+	TableName    string                 `json:"tableName" v:"required|max-length:46#devtool.table_name_required|devtool.table_name_rule"`
 	TableComment string                 `json:"tableComment" v:"max-length:4096#devtool.table_comment_max_4096"`
 	Columns      []GenCreateTableColumn `json:"columns" v:"required|max-length:128#devtool.columns_required|devtool.columns_too_many"`
 }
@@ -128,7 +128,7 @@ type GenCodesEditReq struct {
 	GenTemplate   int    `json:"genTemplate"`
 	VarName       string `json:"varName" v:"max-length:255#devtool.var_name_too_long"`
 	DbName        string `json:"dbName" v:"max-length:128#devtool.db_name_too_long" d:"default"`
-	TableName     string `json:"tableName" v:"required|max-length:255#devtool.table_name_required|devtool.table_name_too_long"`
+	TableName     string `json:"tableName" v:"required|max-length:46#devtool.table_name_required|devtool.table_name_rule"`
 	TableComment  string `json:"tableComment" v:"max-length:255#devtool.table_comment_max_255"`
 	ModuleName    string `json:"moduleName" v:"required|max-length:64#devtool.module_name_required|devtool.module_name_too_long"`
 	BusinessName  string `json:"businessName" v:"required|max-length:64#devtool.business_name_required|devtool.business_name_too_long"`

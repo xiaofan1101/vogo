@@ -159,7 +159,8 @@ export namespace GenApi {
     name: string;
     sqlType: string;
     comment?: string;
-    isPrimary?: boolean;
+    // 只标识业务主键 id，数据库主键还包含 tenant_id。
+    isPrimary: boolean;
     nullable?: boolean;
     defaultValue?: string;
   }

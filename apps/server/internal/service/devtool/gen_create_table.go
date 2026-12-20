@@ -14,14 +14,15 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/service/devtool/generator"
+	"vogo/internal/service/devtool/parser"
 )
 
 var (
-	genIdentifierPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	genVarcharPattern    = regexp.MustCompile(`^varchar\(([1-9][0-9]{0,3})\)$`)
-	genNumericPattern    = regexp.MustCompile(`^numeric\(([1-9][0-9]?)(,([0-9]+))?\)$`)
-	genIntegerPattern    = regexp.MustCompile(`^-?[0-9]+$`)
-	genDecimalPattern    = regexp.MustCompile(`^-?[0-9]+\.[0-9]+$`)
+	genVarcharPattern = regexp.MustCompile(`^varchar\(([1-9][0-9]{0,3})\)$`)
+	genNumericPattern = regexp.MustCompile(`^numeric\(([1-9][0-9]{0,3})(,([0-9]{1,4}))?\)$`)
+	genIntegerPattern = regexp.MustCompile(`^-?[0-9]+$`)
+	genDecimalPattern = regexp.MustCompile(`^-?[0-9]+\.[0-9]+$`)
 )
 
 const (
@@ -76,9 +77,6 @@ func validateGenCreateTableAccess(tenantId string) error {
 
 func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVisualTableColumnSpec, error) {
 	tableName := strings.TrimSpace(in.TableName)
-	if !validateGenIdentifier(tableName) || len(tableName) > maxGenTenantTableNameLength {
-		return "", nil, newGenParamError("devtool.table_name_invalid")
-	}
 	if len(in.TableComment) > maxGenTableCommentBytes {
 		return "", nil, newGenParamError("devtool.table_comment_too_long", i18n.Params{"max": maxGenTableCommentBytes})
 	}
@@ -86,52 +84,37 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVi
 		return "", nil, newGenParamError("devtool.column_count_invalid", i18n.Params{"max": maxGenVisualTableColumns})
 	}
 
-	var (
-		columns      = make([]genVisualTableColumnSpec, 0, len(in.Columns))
-		seenNames    = make(genColumnNames, len(in.Columns))
-		hasTenantId  bool
-		primaryCount int
-	)
+	columns := make([]genVisualTableColumnSpec, 0, len(in.Columns))
+	structure := make([]parser.Column, 0, len(in.Columns))
 	for _, column := range in.Columns {
 		name := strings.TrimSpace(column.Name)
-		if !validateGenIdentifier(name) {
-			return "", nil, newGenParamError("devtool.column_name_invalid", i18n.Params{"name": column.Name})
-		}
-		if err := seenNames.add(name); err != nil {
-			return "", nil, err
-		}
 		if len(column.Comment) > maxGenColumnCommentBytes {
 			return "", nil, newGenParamError("devtool.column_comment_too_long", i18n.Params{"name": name, "max": maxGenColumnCommentBytes})
 		}
 		if len(column.DefaultValue) > maxGenDefaultValueBytes {
 			return "", nil, newGenParamError("devtool.column_default_too_long", i18n.Params{"name": name, "max": maxGenDefaultValueBytes})
 		}
-		if column.IsPrimary {
-			primaryCount++
-			if primaryCount > 1 {
-				return "", nil, newGenParamError("devtool.primary_key_too_many")
-			}
-		}
-
-		sqlType, err := normalizeGenColumnType(column.SqlType)
-		if err != nil {
-			return "", nil, err
-		}
+		sqlType := strings.ToLower(strings.TrimSpace(column.SqlType))
 		defaultValue, err := normalizeGenDefaultValue(column.DefaultValue)
 		if err != nil {
 			// normalizeGenDefaultValue 只返回按编码创建的报错，原因按同一语言翻译后代入。
 			reason, _ := inputerror.Message(err)
 			return "", nil, newGenParamError("devtool.column_default_invalid", i18n.Params{"name": name, "reason": reason})
 		}
+		// 建表接口只用 isPrimary 标识 id。受控函数固定把 tenant_id 放在复合主键第一位。
+		physical := parser.Column{Name: name, SqlType: sqlType, Default: defaultValue, IsNullable: column.Nullable, IsPrimary: column.IsPrimary}
 		if name == "tenant_id" {
-			if sqlType != "varchar(32)" || column.Nullable || column.IsPrimary {
-				return "", nil, newGenParamError("devtool.tenant_id_column_invalid")
+			if column.IsPrimary {
+				return "", nil, newGenParamError("devtool.standard_column_invalid", i18n.Params{"name": "tenant_id", "expected": "isPrimary=false"})
 			}
 			if defaultValue != "" {
 				return "", nil, newGenParamError("devtool.tenant_id_default_forbidden")
 			}
-			hasTenantId = true
+			physical.IsPrimary, physical.PrimaryPosition = true, 1
+		} else if column.IsPrimary {
+			physical.PrimaryPosition = 2
 		}
+		structure = append(structure, physical)
 		columns = append(columns, genVisualTableColumnSpec{
 			Name:         name,
 			SqlType:      sqlType,
@@ -141,21 +124,24 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVi
 			DefaultValue: defaultValue,
 		})
 	}
-	if !hasTenantId {
-		return "", nil, newGenParamError("devtool.tenant_id_column_required")
+	if err := validateGenStructure(tableName, structure); err != nil {
+		return "", nil, err
 	}
 	return tableName, columns, nil
-}
-
-func validateGenIdentifier(name string) bool {
-	name = strings.TrimSpace(name)
-	return len(name) <= 63 && genIdentifierPattern.MatchString(name)
 }
 
 func normalizeGenColumnType(sqlType string) (string, error) {
 	normalized := strings.ToLower(strings.TrimSpace(sqlType))
 	switch normalized {
-	case "bigint", "bigserial", "integer", "serial", "smallint", "boolean", "text", "jsonb", "date", "timestamp", "timestamptz":
+	case "timestamp with time zone":
+		return "timestamptz", nil
+	case "timestamp without time zone":
+		return "timestamp", nil
+	case "character varying":
+		return "varchar", nil
+	}
+	// 只有目录登记的基本类型可直接用于 DDL。numeric 必须指定精度。
+	if normalized != "numeric" && generator.SupportsColumnType(normalized) {
 		return normalized, nil
 	}
 	if genVarcharPattern.MatchString(normalized) {
@@ -163,7 +149,7 @@ func normalizeGenColumnType(sqlType string) (string, error) {
 	}
 	if matches := genNumericPattern.FindStringSubmatch(normalized); matches != nil {
 		precision, _ := strconv.Atoi(matches[1])
-		if precision > 38 {
+		if precision > generator.MaxNumericPrecision {
 			return "", newGenParamError("devtool.numeric_precision_too_large")
 		}
 		if matches[3] != "" {

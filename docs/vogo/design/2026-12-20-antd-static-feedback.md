@@ -1,6 +1,6 @@
 # antd 提示和确认框跟随主题与文字方向
 
-状态：未实施。2026-12-20 用户要求把这个问题写进方案，并定了 D1：统一设置全局配置（做法一）。其余分析、取舍和步骤是我（Claude）拟的，用户没有单独表态。问题按 ant-design-vue 4.2.6 源码推断，还没在浏览器里实测，第 1 阶段先复现。
+状态：未实施。2026-12-20 用户要求把这个问题写进方案，并定了 D1：统一设置全局配置（做法一）。其余分析、取舍和步骤是我（Claude）拟的，用户没有单独表态。问题按 ant-design-vue 4.2.6 源码推断，还没在浏览器里实测，第 1 阶段先复现。2026-12-20 codex 执行第 1 阶段前核对源码，指出 §1.2 两处不准（`message`、`notification` 的方向已自动同步；`ConfigProvider.config()` 不接受新版主题和方向），已据此更正 §1.2、§4、§5、§6。
 
 ## 1. 背景
 
@@ -22,10 +22,12 @@
 
 ant-design-vue 4.2.6：
 
-- `message`、`notification` 的静态方法自己渲染到 `body`，从右往左只看模块内的 `rtl` 变量，要调用 `message.config({ rtl: true })` 才会改。项目里没有调用。
-- `Modal.confirm` 等静态方法用 `globalConfigForApi` 包一层 `ConfigProvider`（`modal/confirm.js`）。`globalConfigForApi` 的内容来自 `ConfigProvider.config()`。页面上的 `ConfigProvider` 组件只把**语言**同步过去（`config-provider/index.js` 第 127 行），**主题和方向不同步**，项目也没有调用 `ConfigProvider.config()`。
+- **`message`、`notification` 的方向没有问题**：页面上的 `ConfigProvider` 组件有一段 `watchEffect`，方向变化时自动调用 `message.config({ rtl })`、`notification.config({ rtl })`（`config-provider/index.js` 第 260 行起）。原稿漏看了这一段，已更正。
+- **`Modal.confirm` 等静态方法的方向和主题**：它们用 `globalConfigForApi` 包一层 `ConfigProvider`（`modal/confirm.js`）。`globalConfigForApi` 的内容来自 `ConfigProvider.config()`。页面上的 `ConfigProvider` 组件只把语言同步过去（第 127 行），方向和主题不同步，项目也没有调用 `ConfigProvider.config()`。
+- **`message`、`notification` 的主题**：两者的静态方法不经过 `ConfigProvider`，暗色模式下是否仍按默认亮色渲染，待实测。
+- **`ConfigProvider.config()` 不接受新版主题和方向**：类型里的 `theme` 只有 6 个颜色字段（`config-provider/context.d.ts` 的 `Theme`，antd 3 的写法），传入后调用 `registerTheme` 生成旧式 CSS 变量；`app.vue` 用的 `algorithm`、`token` 和 `direction` 都不在类型里。运行时会把传入的对象原样展开给静态 `Modal` 外层的 `ConfigProvider`，能不能生效、会不会多生成旧式样式，要实测。
 
-可能的表现：阿拉伯语下，提示和确认框仍是从左往右排；暗色模式下，确认框仍是亮色。语言没有问题。
+可能的表现：阿拉伯语下，确认框仍从左往右排；暗色模式下，确认框（可能还有提示、通知）仍是亮色。语言没有问题。
 
 ### 1.3 官方怎么说
 
@@ -54,10 +56,16 @@ ant-design-vue 4.2.6：
 
 推荐做法一的理由：问题出在静态方法读不到主题和方向，官方为此提供了全局配置接口。做法一一次覆盖全部调用，包括组件外和挂载前的。做法二要改约 200 个文件，挂载前的调用仍要另外兜底，等于两套写法并存。
 
+**更正后的前提**：做法一要靠 `ConfigProvider.config()` 把新版主题和方向传给静态方法，而它的类型不接受这两项（§1.2）。做法一能不能成立，由第 1 阶段实测决定；不成立就停下，请用户重新定 D1（备选做法二）。
+
 ## 4. 做法要点
 
-- 在 `app.vue` 的 `tokenTheme`、`direction` 计算之后加一个 `watchEffect`，调用上述三个配置接口；`bootstrap.ts` 在 `app.use(router)` 之前，按当前偏好先调用一次。
-- `ConfigProvider.config()` 的类型声明里有没有 `direction`，第 1 阶段核实。没有的话，确认框的方向改由 `Modal.confirm` 的 `direction` 参数统一传入：项目已有确认框的封装就改封装，没有就加一个小工具函数，并用 lint 规则禁止直接调用 `Modal.confirm`。
+以下以第 1 阶段实测做法一可行为前提：
+
+- `message`、`notification` 的方向已由 `ConfigProvider` 自动同步，不用再调用它们的 `config()`。
+- 在 `app.vue` 的 `tokenTheme`、`direction` 计算之后加一个 `watchEffect`，调用 `ConfigProvider.config()` 传入主题和方向；`bootstrap.ts` 在 `app.use(router)` 之前，按当前偏好先调用一次。
+- `ConfigProvider.config()` 的类型没有 `direction`（已核实），新版主题也不在类型里。实测运行时生效时，在一处小函数里集中做类型转换并写明原因；如果会多生成旧式 CSS 变量，要一并处理。确认框的方向如果无法经全局配置传入，改由 `Modal.confirm` 的 `direction` 参数统一传入：项目已有确认框的封装就改封装，没有就加一个小工具函数，并用 lint 规则禁止直接调用 `Modal.confirm`。
+- `message`、`notification` 在暗色模式下如果确实是亮色，而全局配置又管不到它们，停下请用户定。
 - 在[前端开发规范](../development/frontend.md)第 11 节「报错与提示」写明：主题和方向由 `app.vue` 统一设置，页面直接用 `message`、`Modal.confirm`。
 
 ## 5. 执行顺序
@@ -66,13 +74,14 @@ ant-design-vue 4.2.6：
 
 | 阶段 | 内容 | 完成标准 |
 | --- | --- | --- |
-| 1 | 复现：挂载 `app.vue` 同样的 `ConfigProvider`（方向从右往左、暗色），调用 `message.success`、`Modal.confirm`、`notification.open`，断言渲染结果带 `-rtl` 类名、暗色样式；浏览器里切到阿拉伯语和暗色模式截图 | 测试失败、截图能看到问题，才继续；**复现不出来就停下汇报**，本方案作废 |
+| 1 | 复现：挂载 `app.vue` 同样的 `ConfigProvider`（方向从右往左、暗色），调用 `message.success`、`Modal.confirm`、`notification.open`。断言 `Modal` 确认框带 `-rtl` 类名；`message`、`notification` 的方向顺带确认已正确；浏览器里切到阿拉伯语和暗色模式，三者各截图。另外实测：把当前的新版主题（含 `algorithm`、`token`）和 `direction` 传给 `ConfigProvider.config()` 后，静态 `Modal` 是否跟随主题和方向，`registerTheme` 是否生成多余的旧式 CSS 变量 | **结束后停下汇报**：哪些问题复现了、全局配置能不能生效。都复现不出来，本方案作废；全局配置不能生效，请用户重新定 D1 |
 | 2 | 按做法一修改；补规范 | 第 1 阶段的测试通过；`vue-tsc`、lint、相关测试通过 |
 | 3 | 浏览器核对：阿拉伯语和暗色模式下，各截一张提示、确认框、通知；切换语言和主题后再截一次 | 第 2 节四条全部满足 |
 
 ## 6. 风险
 
-- **按源码推断**：第 1 阶段可能复现不出来（比如样式另有全局覆盖），所以第 1 阶段是门槛。
+- **按源码推断**：原稿漏看了 `ConfigProvider` 自动同步方向的那段代码，已更正；剩下的推断仍可能不准（比如样式另有全局覆盖），所以第 1 阶段是门槛。
+- **做法一可能做不成**：`ConfigProvider.config()` 的类型只接受旧版颜色主题，新版主题和方向能否经它传给静态方法，要实测；不成立时 D1 要重新定。
 - **暗色主题的断言**：happy-dom 不计算 antd 的 CSS-in-JS 样式，测试里只能断言主题对应的类名或 token，暗色效果以浏览器截图为准。
 - **静态方法本身的局限**：做法一只让静态方法跟随全局的主题和方向。以后如果出现页面局部用另一套 `ConfigProvider`（比如某个区域单独用亮色），静态方法仍只认全局设置；目前项目没有这种用法。
 

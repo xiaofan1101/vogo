@@ -4,6 +4,7 @@ import { defineComponent, h } from 'vue';
 
 import { ConfigProvider, FormItem } from 'ant-design-vue';
 
+import { antdDirection } from '#/adapter/antd-config';
 import { useFieldAccess } from '#/composables/use-field-access';
 
 // Preserve Ant Design's public props/slots; field restrictions are consumed at
@@ -24,7 +25,11 @@ const FieldFormItem = defineComponent({
         ...slots,
         default: () =>
           readonly
-            ? h(ConfigProvider, { componentDisabled: true }, { default: () => slots.default?.() })
+            ? h(
+                ConfigProvider,
+                { componentDisabled: true, direction: antdDirection.value },
+                { default: () => slots.default?.() },
+              )
             : slots.default?.(),
       });
     };

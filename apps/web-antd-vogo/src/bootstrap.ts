@@ -13,6 +13,7 @@ import Antd from 'ant-design-vue';
 
 import { $t, registerMenuTitleSource, setupI18n } from '#/locales';
 
+import { syncStaticFeedback } from './adapter/antd-config';
 import { initComponentAdapter } from './adapter/component';
 import { setupDatePickerTimezone } from './adapter/date-picker-timezone';
 import { initSetupVbenForm } from './adapter/form';
@@ -75,7 +76,8 @@ async function bootstrap(namespace: string) {
   const { initTippy } = await import('@vben/common-ui/es/tippy');
   initTippy(app);
 
-  // 配置路由及路由守卫
+  // 首次导航可能在根组件挂载前就触发菜单加载提示或请求报错。
+  syncStaticFeedback();
   app.use(router);
   // 切换语言时，内置菜单标题按新语言重新取。
   registerMenuTitleSource(createMenuTitleSource(router));

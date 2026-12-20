@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { IconifyIcon } from '@vben/icons';
 
+import { antdDirection } from '#/adapter/antd-config';
 import { $t } from '#/locales';
 
 const props = withDefaults(
@@ -35,7 +36,10 @@ function afterOpenChange(shown: boolean) {
 </script>
 
 <template>
-  <a-config-provider :theme="{ token: { controlHeight: 36, fontSize: 15 } }">
+  <a-config-provider
+    :direction="antdDirection"
+    :theme="{ token: { controlHeight: 36, fontSize: 15 } }"
+  >
     <a-drawer
       :open="open"
       role="dialog"

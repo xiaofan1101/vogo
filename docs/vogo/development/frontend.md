@@ -295,6 +295,8 @@ async function handleOk() {
 - 接口失败由请求层统一提示，页面不 catch 后重复提示；需要失败后恢复界面状态时 catch 并留空注释说明。
 - 成功提示用 `message.success`，文案来自语言包。
 - 删除、清除等不可恢复的操作用 `Modal.confirm` 二次确认。
+- 页面和组件外代码直接使用 antd 的 `message`、`Modal.confirm` 和 `notification`。静态提示的主题和文字方向由 [app.vue](../../../apps/web-antd-vogo/src/app.vue) 统一同步，[bootstrap.ts](../../../apps/web-antd-vogo/src/bootstrap.ts) 在安装路由前先初始化一次。页面不单独调用全局配置方法。
+- 新增局部 `ConfigProvider` 时也要传入 [antdDirection](../../../apps/web-antd-vogo/src/adapter/antd-config.ts)，避免局部配置的默认方向覆盖阿拉伯语提示的方向。
 
 ## 12. 导入、导出、上传与新窗口
 

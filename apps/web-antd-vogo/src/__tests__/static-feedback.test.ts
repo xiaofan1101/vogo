@@ -1,32 +1,87 @@
-import { createApp, nextTick } from 'vue';
+import type { RenderFunction } from 'vue';
 
-import { setTemporaryThemeMode } from '@vben/preferences';
+import { createApp, h, nextTick, resolveComponent } from 'vue';
 
-import { message, Modal, notification, theme } from 'ant-design-vue';
+import { changeLocale } from '@vben/locales';
+import { setTemporaryThemeMode, updatePreferences } from '@vben/preferences';
+
+import { ConfigProvider, Input, message, Modal, notification, theme } from 'ant-design-vue';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { syncStaticFeedback } from '../adapter/antd-config';
 import App from '../app.vue';
+import { registerFieldAwareControls } from '../components/field-aware-controls';
+import FormDrawer from '../components/form-drawer.vue';
 import { setupI18n } from '../locales';
 
-// happy-dom 不加载页面的主题变量，给 app.vue 提供固定的暗色浮层背景。
+// happy-dom 不加载页面 CSS 变量。保留一个自定义主色，浮层背景由实际的深浅色算法生成。
 vi.mock('@vben/hooks', () => ({
-  useAntdDesignTokens: () => ({ tokens: { colorBgElevated: '#1f1f1f' } }),
+  useAntdDesignTokens: () => ({ tokens: { colorPrimary: '#006be6' } }),
 }));
 
-describe('static feedback on the dark Arabic app', () => {
+vi.mock('../composables/use-field-access', () => ({
+  useFieldAccess: () => ({ canEdit: () => false, canView: () => true }),
+}));
+
+const surfaces = ['.ant-message-notice', '.ant-modal-confirm', '.ant-notification-notice'];
+
+async function createArabicApp(render: RenderFunction = () => null) {
   const app = createApp(App);
-  let pageHash: string;
+  await setupI18n(app, { initialLocale: 'ar-EG' });
+  setTemporaryThemeMode('dark');
+  let page: ReturnType<typeof theme.useToken>;
+  app.component('RouterView', {
+    setup() {
+      page = theme.useToken();
+      return render;
+    },
+  });
+  return { app, pageHash: () => page.hashId.value };
+}
+
+async function clearFeedback() {
+  message.destroy();
+  Modal.destroyAll();
+  notification.destroy();
+  await vi.waitFor(() => {
+    expect(
+      document.querySelector('.ant-modal-confirm, .ant-message, .ant-notification'),
+    ).toBeNull();
+  });
+}
+
+it('configures the first notification, route loading and request errors before mount', async () => {
+  const { app, pageHash } = await createArabicApp();
+  syncStaticFeedback();
+  // 通知先于其他静态实例创建，避免它们的 ConfigProvider 帮忙同步方向。
+  notification.open({ duration: 0, message: 'تم الحفظ' });
+  message.loading('تحميل', 0);
+  message.error('خطأ', 0);
+  Modal.confirm({ title: 'هل تريد المتابعة؟' });
+  await nextTick();
+  const classes = surfaces.map((selector) => document.querySelector(selector)?.className);
+  const missingRtl = [
+    '.ant-notification-rtl',
+    '.ant-message-loading.ant-message-rtl',
+    '.ant-message-error.ant-message-rtl',
+    '.ant-modal-wrap-rtl',
+  ].filter((selector) => !document.querySelector(selector));
+  app.mount(document.createElement('div'));
+  try {
+    expect(missingRtl).toEqual([]);
+    for (const className of classes) expect(className).toContain(pageHash());
+  } finally {
+    app.unmount();
+    await clearFeedback();
+  }
+});
+
+describe('static feedback on the dark Arabic app', () => {
+  let fixture: Awaited<ReturnType<typeof createArabicApp>>;
 
   beforeAll(async () => {
-    await setupI18n(app, { initialLocale: 'ar-EG' });
-    setTemporaryThemeMode('dark');
-    app.component('RouterView', {
-      setup() {
-        pageHash = theme.useToken().hashId.value;
-        return () => null;
-      },
-    });
-    app.mount(document.createElement('div'));
+    fixture = await createArabicApp();
+    fixture.app.mount(document.createElement('div'));
     await nextTick();
 
     message.success('تم الحفظ', 0);
@@ -35,11 +90,9 @@ describe('static feedback on the dark Arabic app', () => {
     await nextTick();
   });
 
-  afterAll(() => {
-    message.destroy();
-    Modal.destroyAll();
-    notification.destroy();
-    app.unmount();
+  afterAll(async () => {
+    fixture.app.unmount();
+    await clearFeedback();
   });
 
   // 文档自身的 dir 也会让文字右对齐。单独检查弹层有没有启用 antd 的 RTL 样式。
@@ -53,11 +106,91 @@ describe('static feedback on the dark Arabic app', () => {
   });
 
   // 比对页面上下文生成的主题类名，不依赖 antd 内部的哈希值或 happy-dom 的样式计算。
-  it.each(['.ant-message-notice', '.ant-modal-confirm', '.ant-notification-notice'])(
-    'uses the page theme for %s',
-    (selector) => {
-      expect(pageHash).toBeTruthy();
-      expect(document.querySelector(selector)?.classList).toContain(pageHash);
-    },
-  );
+  it.each(surfaces)('uses the page theme for %s', (selector) => {
+    expect(fixture.pageHash()).toBeTruthy();
+    expect(document.querySelector(selector)?.classList).toContain(fixture.pageHash());
+  });
+});
+
+it('keeps the first notification in RTL when rendering a drawer and a read-only field', async () => {
+  const { app, pageHash } = await createArabicApp(() => [
+    h(FormDrawer, { open: false, title: 'Edit' }),
+    h(resolveComponent('AFormItem'), { name: 'name' }, () => h(Input)),
+  ]);
+  app.component('AConfigProvider', ConfigProvider);
+  app.component('ADrawer', () => null);
+  app.component('AButton', () => null);
+  registerFieldAwareControls(app);
+  const host = document.createElement('div');
+  try {
+    app.mount(host);
+    await nextTick();
+    expect(host.querySelector('input')?.disabled).toBe(true);
+    notification.open({ duration: 0, message: 'تم الحفظ' });
+    await nextTick();
+    expect(document.querySelector('.ant-notification')?.classList).toContain(
+      'ant-notification-rtl',
+    );
+    expect(document.querySelector('.ant-notification-notice')?.classList).toContain(pageHash());
+  } finally {
+    app.unmount();
+    await clearFeedback();
+  }
+});
+
+it('updates static feedback when switching language, appearance and compact mode', async () => {
+  const { app, pageHash } = await createArabicApp();
+  app.mount(document.createElement('div'));
+  try {
+    let previous = pageHash();
+    for (const [locale, mode, compact] of [
+      ['en-US', 'light', false],
+      ['en-US', 'light', true],
+      ['ar-EG', 'dark', false],
+    ] as const) {
+      await changeLocale(locale);
+      setTemporaryThemeMode(mode);
+      updatePreferences({ app: { compact } });
+      await nextTick();
+      expect(pageHash()).not.toBe(previous);
+      previous = pageHash();
+
+      notification.open({ duration: 0, message: locale });
+      message.success(locale, 0);
+      Modal.confirm({ title: locale });
+      await nextTick();
+      const rtl = locale === 'ar-EG';
+      for (const selector of ['.ant-message-success', '.ant-modal-wrap', '.ant-notification']) {
+        expect(document.querySelector(selector)?.className.includes('-rtl'), selector).toBe(rtl);
+      }
+      for (const selector of surfaces) {
+        expect(document.querySelector(selector)?.classList, selector).toContain(pageHash());
+      }
+      await clearFeedback();
+    }
+  } finally {
+    app.unmount();
+    await clearFeedback();
+  }
+});
+
+it('preserves a persistent notification and updates its theme across a locale change', async () => {
+  const { app, pageHash } = await createArabicApp();
+  app.mount(document.createElement('div'));
+  try {
+    notification.warning({ duration: 0, message: 'Keep open' });
+    await nextTick();
+    const original = document.querySelector('.ant-notification-notice');
+    const dark = pageHash();
+    await changeLocale('en-US');
+    setTemporaryThemeMode('light');
+    await nextTick();
+    expect(pageHash()).not.toBe(dark);
+    expect(document.querySelector('.ant-notification-notice')).toBe(original);
+    expect(original?.classList).toContain(pageHash());
+    expect(original?.textContent).toContain('Keep open');
+  } finally {
+    app.unmount();
+    await clearFeedback();
+  }
 });

@@ -3,11 +3,12 @@ package devtool
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 // jsonMember 是前端语言包里的一项。值是对象时按文件里的顺序展开成下一层；其余值（文字等）保留文件里的原样内容，
@@ -38,7 +39,7 @@ func mergeGeneratedWebTexts(path, prefix string, texts map[string]string) ([]byt
 	}
 	members, err := readJSONMembers(raw)
 	if err != nil {
-		return nil, fmt.Errorf("读取前端语言包 %s 失败: %w", path, err)
+		return nil, gerror.Wrapf(err, "读取前端语言包 %s 失败", path)
 	}
 	members = removeJSONMember(members, strings.Split(prefix, "."))
 	keys := make([]string, 0, len(texts))
@@ -52,7 +53,7 @@ func mergeGeneratedWebTexts(path, prefix string, texts map[string]string) ([]byt
 			return nil, err
 		}
 		if members, err = insertJSONMember(members, strings.Split(key, "."), json.RawMessage(text)); err != nil {
-			return nil, fmt.Errorf("前端语言包 %s 登记 %s 失败: %w", path, key, err)
+			return nil, gerror.Wrapf(err, "前端语言包 %s 登记 %s 失败", path, key)
 		}
 	}
 	return encodeJSONMembers(members), nil
@@ -86,7 +87,7 @@ func insertJSONMember(members []jsonMember, path []string, value json.RawMessage
 			continue
 		}
 		if len(path) == 1 || !member.isObject {
-			return nil, fmt.Errorf("键 %s 已有值", path[0])
+			return nil, gerror.Newf("键 %s 已有值", path[0])
 		}
 		children, err := insertJSONMember(member.members, path[1:], value)
 		if err != nil {
@@ -124,7 +125,7 @@ func readJSONMembers(raw []byte) ([]jsonMember, error) {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
-		return nil, fmt.Errorf("不是 JSON 对象")
+		return nil, gerror.New("不是 JSON 对象")
 	}
 	var members []jsonMember
 	for decoder.More() {
@@ -135,13 +136,13 @@ func readJSONMembers(raw []byte) ([]jsonMember, error) {
 		key, _ := token.(string)
 		var value json.RawMessage
 		if err := decoder.Decode(&value); err != nil {
-			return nil, fmt.Errorf("键 %s 的值无效: %w", key, err)
+			return nil, gerror.Wrapf(err, "键 %s 的值无效", key)
 		}
 		member := jsonMember{key: key, raw: value}
 		if bytes.HasPrefix(bytes.TrimSpace(value), []byte("{")) {
 			children, err := readJSONMembers(value)
 			if err != nil {
-				return nil, fmt.Errorf("键 %s: %w", key, err)
+				return nil, gerror.Wrapf(err, "键 %s", key)
 			}
 			member = jsonMember{key: key, members: children, isObject: true}
 		}

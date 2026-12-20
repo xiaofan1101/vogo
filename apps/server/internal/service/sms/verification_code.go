@@ -2,12 +2,12 @@ package sms
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
@@ -53,7 +53,7 @@ func loadSystemSMSTx(ctx context.Context, tx gdb.TX, tenant, templateCode string
 		return nil, err
 	}
 	if channel.Status != 1 || notificationchannel.ValidateNotificationChannel(channel) != nil {
-		return nil, fmt.Errorf("租户短信渠道未启用或配置无效")
+		return nil, gerror.New("租户短信渠道未启用或配置无效")
 	}
 	codes := []string{templateCode}
 	// 同一租户的模板编码唯一，基础模板控制是否启用，可配独立的无变量译文和服务商模板号。
@@ -75,13 +75,13 @@ func loadSystemSMSTx(ctx context.Context, tx gdb.TX, tenant, templateCode string
 	}
 	if noticeLang != "" {
 		if template.Id == 0 || !noticeTemplate(template.Content) || (translated.Id != 0 && !noticeTemplate(translated.Content)) {
-			return nil, fmt.Errorf("通知模板 %s 缺失、停用、为空或包含变量", templateCode)
+			return nil, gerror.Newf("通知模板 %s 缺失、停用、为空或包含变量", templateCode)
 		}
 		if translated.Id != 0 {
 			template = translated
 		}
 	} else if template.Id == 0 || !verificationCodeTemplate(template.Content) {
-		return nil, fmt.Errorf("短信模板 %s 缺失、停用或内容不是只含 {{code}}", templateCode)
+		return nil, gerror.Newf("短信模板 %s 缺失、停用或内容不是只含 {{code}}", templateCode)
 	}
 	return &systemSMS{channel: channel, template: template}, nil
 }
@@ -167,7 +167,7 @@ func sendSystemSMS(ctx context.Context, tenant, kind, templateCode, phone string
 		logforward.MarkNew(ctx, tenant, logforward.SMS)
 	}
 	if sendErr != nil {
-		return fmt.Errorf("系统短信发送失败: %w", sendErr)
+		return gerror.Wrap(sendErr, "系统短信发送失败")
 	}
 	return finishErr
 }

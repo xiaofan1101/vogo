@@ -3,11 +3,12 @@ package notification
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 type simulationTransport func(*http.Request) (*http.Response, error)
@@ -28,7 +29,7 @@ func SimulateBot(ctx context.Context, channel, title, content, outcome string) (
 		raw, _ := json.MarshalIndent(data, "", "  ")
 		request = string(raw)
 		if outcome == "timeout" {
-			return nil, fmt.Errorf("simulated lost acknowledgement")
+			return nil, gerror.New("simulated lost acknowledgement")
 		}
 		status := 200
 		ack := map[string]string{"telegram": `{"ok":true,"result":{"message_id":1}}`, "lark": `{"code":0}`, "wecom": `{"errcode":0}`, "dingtalk": `{"errcode":0}`, "webhook": `{}`}[channel]

@@ -165,7 +165,6 @@
     "propertyConfiguration": "Настройка свойств",
     "treeTableStyle": "Стиль древовидной таблицы",
     "treeTableConfiguration": "Настройка древовидной таблицы",
-    "treeParentField": "Родительское поле дерева",
     "treeTitleField": "Поле названия дерева",
     "databaseTable": "Таблица данных",
     "database": "База данных",

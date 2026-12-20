@@ -7,7 +7,6 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
-	"fmt"
 	"reflect"
 	"regexp"
 	"slices"
@@ -18,6 +17,7 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 )
 
@@ -393,7 +393,7 @@ func ValidateQueries(p Policy, route Route, params map[string]any) error {
 func ValidateChanged(p Policy, ref string, submitted, stored any) error {
 	at := strings.IndexByte(ref, '.')
 	if at < 0 {
-		return fmt.Errorf("invalid field contract")
+		return gerror.New("invalid field contract")
 	}
 	resource, field := ref[:at], ref[at+1:]
 	if !p.CanView(resource, field) {

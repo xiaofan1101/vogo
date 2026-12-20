@@ -5,10 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"strconv"
 	"strings"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/library/i18n"
 	agentmodel "vogo/internal/model/agentmanager"
@@ -45,7 +46,7 @@ func (p *TaskProvider) Reauthenticate(ctx context.Context, identity agentmodel.I
 
 func (p *TaskProvider) Authenticate(ctx context.Context, bearer, claimedAgentID string) (agentmodel.Identity, error) {
 	if p == nil || p.service == nil {
-		return agentmodel.Identity{}, fmt.Errorf("task provider is not configured")
+		return agentmodel.Identity{}, gerror.New("task provider is not configured")
 	}
 	identity, err := p.service.AuthenticateAgent(ctx, bearer)
 	if err != nil {
@@ -63,7 +64,7 @@ func (p *TaskProvider) Authenticate(ctx context.Context, bearer, claimedAgentID 
 
 func (p *TaskProvider) Control(ctx context.Context, identity agentmodel.Identity) ([]agentmodel.Outbound, error) {
 	if p == nil || p.service == nil {
-		return nil, fmt.Errorf("task provider is not configured")
+		return nil, gerror.New("task provider is not configured")
 	}
 	if err := p.Reauthenticate(ctx, identity); err != nil {
 		return nil, err

@@ -1,21 +1,15 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { listSourceFiles } from './list-source-files';
+
 const appRoot = join(process.cwd(), 'apps/web-antd-vogo/src');
 
 function readSource(relativePath: string) {
   return readFileSync(join(appRoot, relativePath), 'utf8');
-}
-
-function listVueFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) return listVueFiles(path);
-    return entry.name.endsWith('.vue') ? [path] : [];
-  });
 }
 
 function extractColumnDefinitions(source: string) {
@@ -48,7 +42,7 @@ function extractColumnKeys(body: string) {
 }
 
 function withoutFilterDefinitions(source: string) {
-  const script = source.match(/<script[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? '';
+  const script = source.match(/<script[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? source;
   const ast = ts.createSourceFile('page.ts', script, ts.ScriptTarget.Latest, true);
   const ranges: Array<[number, number]> = [];
   for (const statement of ast.statements) {
@@ -73,16 +67,6 @@ function withoutFilterDefinitions(source: string) {
 
 // 以 At、Time、Until 结尾的时间字段，加上监控趋势的 at 和证书有效期的 notBefore、notAfter。
 const TIME_FIELD = /(?:At|Time|Until)$|^(?:at|notAfter|notBefore)$/;
-
-function listSourceFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      return ['__tests__', 'node_modules'].includes(entry.name) ? [] : listSourceFiles(path);
-    }
-    return /\.(?:ts|vue)$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [path] : [];
-  });
-}
 
 function stringProperty(node: ts.ObjectLiteralExpression, name: string) {
   for (const property of node.properties) {
@@ -250,7 +234,7 @@ describe('list display consistency', () => {
     const expectedSortColumnCount: Record<string, number> = {
       'views/cms/article/index.vue': 1,
       'views/cms/docs/index.vue': 2,
-      'views/config-center/config/index.vue': 0,
+      'views/config-center/config/use-config-columns.ts': 0,
       'views/member/group/index.vue': 1,
       'views/member/level/index.vue': 0,
       'views/member/menu/index.vue': 0,
@@ -310,7 +294,7 @@ describe('list display consistency', () => {
       'views/agent-manager/nodes/index.vue': ['columns'],
       'views/cms/article/index.vue': ['columns'],
       'views/cms/docs/index.vue': ['categoryColumns', 'documentColumns'],
-      'views/config-center/config/index.vue': ['appColumns', 'itemColumns'],
+      'views/config-center/config/use-config-columns.ts': ['appColumns', 'itemColumns'],
       'views/member/group/index.vue': ['columns'],
       'views/member/level/index.vue': ['columns'],
       'views/member/list/index.vue': ['columns'],
@@ -350,7 +334,7 @@ describe('list display consistency', () => {
     const internalAuditFields = new Set(['createdBy', 'deletedAt', 'deletedBy', 'updatedBy']);
     const viewsRoot = join(appRoot, 'views');
 
-    for (const absolutePath of listVueFiles(viewsRoot)) {
+    for (const absolutePath of listSourceFiles(viewsRoot)) {
       const relativePath = absolutePath.slice(appRoot.length + 1);
       const source = readFileSync(absolutePath, 'utf8');
       for (const definition of extractColumnDefinitions(source)) {
@@ -374,7 +358,7 @@ describe('list display consistency', () => {
     ];
     const viewsRoot = join(appRoot, 'views');
 
-    for (const absolutePath of listVueFiles(viewsRoot)) {
+    for (const absolutePath of listSourceFiles(viewsRoot)) {
       const relativePath = absolutePath.slice(appRoot.length + 1);
       const source = readFileSync(absolutePath, 'utf8').replaceAll(
         'createManualOrderColumn()',

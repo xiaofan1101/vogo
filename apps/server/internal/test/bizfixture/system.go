@@ -8,6 +8,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -94,7 +95,7 @@ func InsertRoleWithMenus(ctx context.Context, tx gdb.TX, scope int, codes ...str
 			return 0, err
 		}
 		if menuID.Int64() == 0 {
-			return 0, fmt.Errorf("menu %s is missing", code)
+			return 0, gerror.Newf("menu %s is missing", code)
 		}
 		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RoleId: roleID, MenuId: menuID.Int64()}).Insert(); err != nil {
 			return 0, err
@@ -154,7 +155,7 @@ func BuiltinPlatformAdminRoleID(ctx context.Context, tx gdb.TX) (int64, error) {
 		return 0, err
 	}
 	if value.Int64() == 0 {
-		return 0, fmt.Errorf("integration database needs the default admin role")
+		return 0, gerror.New("integration database needs the default admin role")
 	}
 	return value.Int64(), nil
 }

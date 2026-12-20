@@ -165,7 +165,6 @@
     "propertyConfiguration": "Configuration des propriétés",
     "treeTableStyle": "Style du tableau arborescent",
     "treeTableConfiguration": "Configuration du tableau arborescent",
-    "treeParentField": "Champ parent de l'arborescence",
     "treeTitleField": "Champ de nom de l'arborescence",
     "databaseTable": "Table de données",
     "database": "Base de données",

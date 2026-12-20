@@ -8,10 +8,10 @@ import SiteLink from './SiteLink.vue';
 
 const cleanup: (() => void)[] = [];
 
-async function renderLink(to: string) {
+async function renderLink(to: string, external = false) {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp({ render: () => h(SiteLink, { to }, () => 'link') });
+  const app = createApp({ render: () => h(SiteLink, { external, to }, () => 'link') });
   app.use(createPortalRouter(createMemoryHistory()));
   app.mount(host);
   cleanup.push(() => {
@@ -54,18 +54,9 @@ describe('siteLink', () => {
 
 describe('siteLink new tab flag', () => {
   it('opens a site path in a new tab when marked external', async () => {
-    const host = document.createElement('div');
-    document.body.append(host);
-    const app = createApp({
-      render: () => h(SiteLink, { external: true, to: '/promo' }, () => 'link'),
-    });
-    app.use(createPortalRouter(createMemoryHistory()));
-    app.mount(host);
-    await nextTick();
+    const host = await renderLink('/promo', true);
     const link = host.querySelector('a')!;
     expect(link.getAttribute('href')).toBe('/promo');
     expect(link.target).toBe('_blank');
-    app.unmount();
-    host.remove();
   });
 });

@@ -9,12 +9,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"math"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 const (
@@ -43,14 +44,14 @@ func issueEnrollmentTicketToken(tenantID string, configurationID, ticketID int64
 	}
 	nonce := make([]byte, 32)
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return "", "", fmt.Errorf("generate Agent enrollment token: %w", err)
+		return "", "", gerror.Wrap(err, "generate Agent enrollment token")
 	}
 	raw, err := json.Marshal(enrollmentTicketClaims{
 		TenantID: tenantID, ConfigurationID: configurationID, TicketID: ticketID, ExpiresAt: expiresAt.Unix(),
 		Nonce: base64.RawURLEncoding.EncodeToString(nonce),
 	})
 	if err != nil {
-		return "", "", fmt.Errorf("encode Agent enrollment token: %w", err)
+		return "", "", gerror.Wrap(err, "encode Agent enrollment token")
 	}
 	token := enrollmentTicketPrefix + base64.RawURLEncoding.EncodeToString(raw)
 	return token, enrollmentTicketHash(token), nil
@@ -121,13 +122,13 @@ func splitEnrollmentSettings(settings map[string]any) (map[string]any, int64, in
 	result := cloneSettings(settings)
 	authorityID, err := settingInt64(result[certificateAuthorityIDSetting])
 	if err != nil {
-		return nil, 0, 0, fmt.Errorf("invalid Agent certificate authority setting: %w", err)
+		return nil, 0, 0, gerror.Wrap(err, "invalid Agent certificate authority setting")
 	}
 	validityDays := defaultCertificateValidityDays
 	if value, exists := result[certificateValidityDaysSetting]; exists {
 		parsed, parseErr := settingInt64(value)
 		if parseErr != nil || parsed < 1 || parsed > maxCertificateValidityDays {
-			return nil, 0, 0, fmt.Errorf("invalid Agent certificate validity setting")
+			return nil, 0, 0, gerror.New("invalid Agent certificate validity setting")
 		}
 		validityDays = int(parsed)
 	}

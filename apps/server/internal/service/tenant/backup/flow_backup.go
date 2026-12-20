@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/library/tenancy"
 	fm "vogo/internal/model/flowcenter"
@@ -32,7 +33,7 @@ func newRestoreFlowRewrite(now time.Time) restoreFlowRewrite {
 func (f restoreFlowRewrite) rewriteBatch(batch backupRowBatch) (string, []map[string]interface{}, error) {
 	rows, err := decodeRestoreRows(json.RawMessage(batch.jsonArray()))
 	if err != nil {
-		return "", nil, fmt.Errorf("invalid flow backup table flow_instance")
+		return "", nil, gerror.New("invalid flow backup table flow_instance")
 	}
 	var events []map[string]interface{}
 	for _, row := range rows {

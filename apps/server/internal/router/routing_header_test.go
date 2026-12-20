@@ -35,7 +35,8 @@ func TestRoutingFollowsTheURLPathNotTheXUrlPathHeader(t *testing.T) {
 
 	url := fmt.Sprintf("http://127.0.0.1:%d/api/v1/admin/user/change-password", server.GetListenedPort())
 	request, _ := http.NewRequest(http.MethodPost, url, strings.NewReader("{}"))
-	request.Header.Set(ghttp.HeaderXUrlPath, "/api/v1/admin/user/delete")
+	// 客户端伪造的旧路由头（GoFrame 已废弃的 X-Url-Path）不能把请求转到别的接口。
+	request.Header.Set("X-Url-Path", "/api/v1/admin/user/delete")
 	response, err := (&http.Client{Timeout: 3 * time.Second}).Do(request)
 	if err != nil {
 		t.Fatal(err)

@@ -14,6 +14,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gctx"
@@ -351,7 +352,7 @@ func persistOperationLog(entry operationLogEntry, finalize bool) error {
 				return err
 			}
 			if count != 1 {
-				return fmt.Errorf("audit finalization affected %d rows", count)
+				return gerror.Newf("audit finalization affected %d rows", count)
 			}
 			logforward.MarkNew(ctx, entry.TenantId, logforward.Operation)
 			return nil
@@ -451,11 +452,6 @@ func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
 		}
 	}
 	return false
-}
-
-// sanitizeBody 脱敏请求体中的敏感字段
-func sanitizeBody(body string) string {
-	return sanitizeOperationBody("", body)
 }
 
 func sanitizeOperationBody(path, body string) string {

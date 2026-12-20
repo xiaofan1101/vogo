@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
@@ -128,7 +129,7 @@ func checkStagedFlowTx(tx gdb.TX) error {
 			return err
 		}
 		if orphan.Bool() {
-			return fmt.Errorf("flow backup contains orphan %s.definition_id", child)
+			return gerror.Newf("flow backup contains orphan %s.definition_id", child)
 		}
 	}
 	return nil

@@ -3,12 +3,11 @@ package commerce
 import (
 	"encoding/json"
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
+	"vogo/internal/test/sourcecheck"
 
 	"github.com/gogf/gf/v2/test/gtest"
 )
@@ -215,10 +214,7 @@ func TestValidateRefundRequestID(t *testing.T) {
 }
 
 func TestRefundProviderCallRunsOutsideDatabaseTransaction(t *testing.T) {
-	file, err := parser.ParseFile(token.NewFileSet(), "commerce.go", nil, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	file := sourcecheck.ParsePackage(t, ".", 0)
 	found := false
 	for _, declaration := range file.Decls {
 		function, ok := declaration.(*ast.FuncDecl)

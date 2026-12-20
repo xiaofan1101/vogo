@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import type { TrendMetric } from './diagnostic-analysis';
+import type { ComparisonRow } from './diagnostic-format';
 
 import type { AgentManagerApi } from '#/api/agent-manager';
 
@@ -26,23 +27,18 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
-import { renderDateTimeCell } from '#/utils/date-time-cell';
-import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { buildDiagnosticTrend, evaluateDiagnosticThresholds } from './diagnostic-analysis';
+import {
+  formatBytes,
+  formatHandlerMetrics,
+  formatNanoseconds,
+  formatOptionalBytes,
+  thresholdColor,
+} from './diagnostic-format';
+import { useDiagnosticColumns } from './use-diagnostic-columns';
 
 defineOptions({ name: 'AgentDiagnostics' });
-
-interface ComparisonRow {
-  environmentName: string;
-  latest?: AgentManagerApi.DiagnosticSample;
-  nodeId: string;
-  nodeName: string;
-  sampleCount: number;
-  status: 'unavailable' | ReturnType<typeof evaluateDiagnosticThresholds>['status'];
-  total: number;
-  truncated: boolean;
-}
 
 const MAX_COMPARISON_NODES = 5;
 
@@ -137,210 +133,13 @@ const comparisonRows = computed<ComparisonRow[]>(() =>
       };
     }),
 );
-const columns = computed(() => [
-  {
-    fixed: 'left' as const,
-    dataIndex: 'agentName',
-    title: $t('agent-manager.nodes.name'),
-    width: LIST_WIDTH.name,
-  },
-  { dataIndex: 'agentId', title: $t('agent-manager.nodes.agentId'), width: 220 },
-  { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 190 },
-  {
-    align: 'right' as const,
-    dataIndex: 'cpuPercent',
-    title: $t('agent-manager.diagnostics.cpu'),
-    width: 110,
-  },
-  {
-    dataIndex: 'memoryBytes',
-    align: 'right' as const,
-    title: $t('agent-manager.diagnostics.memory'),
-    width: 150,
-  },
-  {
-    dataIndex: 'heapBytes',
-    align: 'right' as const,
-    title: $t('agent-manager.diagnostics.heap'),
-    width: 120,
-  },
-  {
-    dataIndex: 'diskFreeBytes',
-    align: 'right' as const,
-    title: $t('agent-manager.diagnostics.diskFree'),
-    width: 150,
-  },
-  {
-    align: 'right' as const,
-    dataIndex: 'goroutines',
-    title: $t('agent-manager.diagnostics.goroutines'),
-    width: 110,
-  },
-  {
-    align: 'right' as const,
-    dataIndex: 'gcPauseNs',
-    title: $t('agent-manager.diagnostics.gcPause'),
-    width: 110,
-  },
-  {
-    align: 'right' as const,
-    dataIndex: 'openFds',
-    title: $t('agent-manager.diagnostics.openFds'),
-    width: 100,
-  },
-  {
-    align: 'right' as const,
-    dataIndex: 'runningTasks',
-    title: $t('agent-manager.diagnostics.running'),
-    width: 140,
-  },
-  {
-    align: 'right' as const,
-    dataIndex: 'queueDepth',
-    title: $t('agent-manager.diagnostics.queue'),
-    width: 130,
-  },
-  {
-    dataIndex: 'spoolBytes',
-    align: 'right' as const,
-    title: $t('agent-manager.diagnostics.spool'),
-    width: 120,
-  },
-  {
-    align: 'right' as const,
-    dataIndex: 'outboxItems',
-    title: $t('agent-manager.diagnostics.outbox'),
-    width: 130,
-  },
-  {
-    align: 'right' as const,
-    dataIndex: 'deadLetterItems',
-    title: $t('agent-manager.diagnostics.deadLetters'),
-    width: 160,
-  },
-  {
-    dataIndex: 'reconnectCount',
-    align: 'right' as const,
-    title: $t('agent-manager.diagnostics.reconnects'),
-    width: 110,
-  },
-  {
-    align: 'right' as const,
-    dataIndex: 'websocketRttMs',
-    title: $t('agent-manager.diagnostics.rtt'),
-    width: 150,
-  },
-  {
-    dataIndex: 'unavailableMetrics',
-    title: $t('agent-manager.diagnostics.unavailableMetrics'),
-    width: 190,
-  },
-  {
-    dataIndex: 'handlerMetrics',
-    title: $t('agent-manager.diagnostics.handlerMetrics'),
-    width: 150,
-  },
-  {
-    customRender: renderDateTimeCell,
-    dataIndex: 'collectedAt',
-    title: $t('agent-manager.diagnostics.collectedAt'),
-    width: LIST_WIDTH.dateTime,
-  },
-]);
-const comparisonColumns = computed(() => [
-  {
-    fixed: 'left' as const,
-    dataIndex: 'nodeName',
-    title: $t('agent-manager.diagnostics.node'),
-    width: 220,
-  },
-  { dataIndex: 'nodeId', title: $t('listColumns.nodeId'), width: LIST_WIDTH.id },
-  { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 180 },
-  {
-    align: 'right' as const,
-    dataIndex: 'sampleCount',
-    title: $t('listColumns.sampleCount'),
-    width: 165,
-  },
-  { align: 'right' as const, dataIndex: 'total', title: $t('listColumns.sampleTotal'), width: 150 },
-  {
-    align: 'right' as const,
-    dataIndex: 'cpuPercent',
-    title: $t('agent-manager.diagnostics.cpu'),
-    width: 110,
-  },
-  {
-    dataIndex: 'memoryBytes',
-    align: 'right' as const,
-    title: $t('agent-manager.diagnostics.memory'),
-    width: 140,
-  },
-  {
-    align: 'right' as const,
-    dataIndex: 'queueDepth',
-    title: $t('agent-manager.diagnostics.queue'),
-    width: 110,
-  },
-  {
-    align: 'right' as const,
-    dataIndex: 'deadLetterItems',
-    title: $t('agent-manager.diagnostics.deadLetters'),
-    width: 140,
-  },
-  {
-    dataIndex: 'reconnectCount',
-    align: 'right' as const,
-    title: $t('agent-manager.diagnostics.reconnects'),
-    width: 110,
-  },
-  {
-    align: 'right' as const,
-    dataIndex: 'websocketRttMs',
-    title: $t('agent-manager.diagnostics.rtt'),
-    width: 150,
-  },
-  {
-    dataIndex: 'collectedAt',
-    title: $t('agent-manager.diagnostics.collectedAt'),
-    width: LIST_WIDTH.dateTime,
-  },
-  { dataIndex: 'status', title: $t('agent-manager.diagnostics.thresholdStatus'), width: 130 },
-]);
-
-function numberValue(value: null | number | string | undefined) {
-  const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function formatBytes(value: null | number | string | undefined) {
-  let bytes = numberValue(value);
-  if (bytes <= 0) return '0 B';
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
-  let unit = 0;
-  while (bytes >= 1024 && unit < units.length - 1) {
-    bytes /= 1024;
-    unit += 1;
-  }
-  return `${bytes.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
-}
-
-function formatOptionalBytes(value: null | number | string | undefined) {
-  return value === null || value === undefined ? '-' : formatBytes(value);
-}
-
-function formatNanoseconds(value: null | number | string | undefined) {
-  return `${(numberValue(value) / 1_000_000).toFixed(2)} ms`;
-}
+const { columns, comparisonColumns } = useDiagnosticColumns();
 
 function formatTrendValue(value: number) {
   if (trendMetric.value === 'memoryBytes') return formatBytes(value);
   if (trendMetric.value === 'cpuPercent') return `${value.toFixed(1)}%`;
   if (trendMetric.value === 'websocketRttMs') return `${value.toFixed(0)} ms`;
   return value.toFixed(0);
-}
-
-function formatHandlerMetrics(value: null | Record<string, unknown> | undefined) {
-  return JSON.stringify(value ?? {}, undefined, 2);
 }
 
 function toRFC3339(value: string) {
@@ -354,10 +153,6 @@ function diagnosticQuery(nodeId?: string) {
     environmentId: applied.value.environmentId,
     nodeId,
   };
-}
-
-function thresholdColor(status: ComparisonRow['status']) {
-  return { critical: 'red', healthy: 'green', unavailable: 'default', warning: 'orange' }[status];
 }
 
 async function loadOptions() {
@@ -770,9 +565,6 @@ onMounted(async () => {
               </template>
               <template v-else-if="column.dataIndex === 'memoryBytes'">
                 {{ record.latest ? formatOptionalBytes(record.latest.memoryBytes) : '-' }}
-              </template>
-              <template v-else-if="column.dataIndex === 'collectedAt'">
-                {{ formatDateTime(record.latest?.collectedAt) || '-' }}
               </template>
               <template
                 v-else-if="

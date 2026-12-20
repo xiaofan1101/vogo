@@ -13,7 +13,7 @@ import (
 )
 
 // 查询方式要适用于列的类型：文字不能用区间和大小比较，时间只能用区间，JSON 不能查询。不适用的组合在预览和执行生成都经过的
-// buildGenerationData 里拒绝（保存配置时按提交的类型走同一个检查），报错带列名、所选方式和这一列支持的方式；不生成
+// buildGenerationData 里拒绝（保存配置时也按真实表结构检查），报错带列名、所选方式和这一列支持的方式；不生成
 // 查询不起作用或编译不过的代码。
 func TestGenerationRejectsQueryModesTheColumnTypeCannotUse(t *testing.T) {
 	structure := append([][]driver.Value{
@@ -56,6 +56,36 @@ func TestGenerationRejectsQueryModesTheColumnTypeCannotUse(t *testing.T) {
 	}
 }
 
+func TestSyncColumnsKeepsOrderAndOnlyReplacesUnsupportedQueries(t *testing.T) {
+	existing := []map[string]any{
+		{"name": "removed"},
+		{"name": "amount", "isQuery": true, "queryWhere": consts.WhereModeLikeAll},
+		{"name": "metadata", "isQuery": true, "queryWhere": consts.WhereModeEq},
+		{"name": "name", "isQuery": false, "queryWhere": consts.WhereModeIn},
+	}
+	columns := []parser.Column{
+		{Name: "id", GoType: "int64", IsPrimary: true},
+		{Name: "name", GoType: "string"},
+		{Name: "amount", GoType: "int"},
+		{Name: "metadata", GoType: "*gjson.Json"},
+		{Name: "created_at", GoType: "*gtime.Time"},
+	}
+	synced := SyncColumns("demo_order", existing, columns, consts.GenTypeCrud)
+	if len(synced) != len(columns) {
+		t.Fatalf("unexpected columns: %v", synced)
+	}
+	for i, name := range []string{"amount", "metadata", "name", "id", "created_at"} {
+		if synced[i]["name"] != name || synced[i]["id"] != i+1 {
+			t.Fatalf("unexpected column %d: %v", i, synced[i])
+		}
+	}
+	if synced[0]["queryWhere"] != consts.WhereModeEq || synced[0]["isQuery"] != true ||
+		synced[1]["queryWhere"] != "" || synced[1]["isQuery"] != false ||
+		synced[2]["queryWhere"] != consts.WhereModeIn || synced[2]["isQuery"] != false {
+		t.Fatalf("unexpected query settings: %v", synced[:3])
+	}
+}
+
 // 自动推断字段配置时按列名选的查询方式不适用于列的类型就换成这类列的默认方式（数字等于、时间区间、文字包含），
 // JSON 列不勾选查询：新建配置不改任何字段就能通过上面的检查。
 func TestInferredQueryModesFitTheColumnType(t *testing.T) {
@@ -79,6 +109,15 @@ func TestInferredQueryModesFitTheColumnType(t *testing.T) {
 		name := column["name"].(string)
 		if got := [2]any{column["isQuery"], column["queryWhere"]}; got != want[name] {
 			t.Errorf("%s: isQuery, queryWhere = %v, want %v", name, got, want[name])
+		}
+	}
+}
+
+func TestSyncKeepsImplicitEqualityOnText(t *testing.T) {
+	for _, old := range []map[string]any{{"name": "code", "isQuery": true}, {"name": "code", "isQuery": true, "queryWhere": ""}} {
+		got := SyncColumns("shop_order", []map[string]any{old}, []parser.Column{{Name: "code", GoType: "string"}}, consts.GenTypeCrud)
+		if got[0]["queryWhere"] != consts.WhereModeEq || got[0]["isQuery"] != true {
+			t.Errorf("sync changed exact text query: %v", got)
 		}
 	}
 }

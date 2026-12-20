@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 // DuplicateParamKeyError 表示以 JSON 字符串提交的参数里，同一个对象出现了重复的键。
@@ -136,5 +138,5 @@ func decodeJSONValue(decoder *json.Decoder) (any, error) {
 		_, err = decoder.Token()
 		return rows, err
 	}
-	return nil, fmt.Errorf("unexpected JSON delimiter %v", delimiter)
+	return nil, gerror.Newf("unexpected JSON delimiter %v", delimiter)
 }

@@ -3,10 +3,10 @@ package tenant
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -109,7 +109,7 @@ func changedOneRow(result sql.Result, err error) error {
 		return err
 	}
 	if affected != 1 {
-		return fmt.Errorf("删除租户时预期改到 1 行，实际 %d 行", affected)
+		return gerror.Newf("删除租户时预期改到 1 行，实际 %d 行", affected)
 	}
 	return nil
 }

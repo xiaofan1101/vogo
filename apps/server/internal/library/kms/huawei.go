@@ -2,10 +2,11 @@ package kms
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	huaweiauth "github.com/huaweicloud/huaweicloud-sdk-go-v3/core/auth"
 	huaweiprovider "github.com/huaweicloud/huaweicloud-sdk-go-v3/core/auth/provider"
@@ -18,7 +19,7 @@ import (
 
 func decryptHuawei(ctx context.Context, config Config, ciphertext []byte) ([]byte, error) {
 	if config.Region == "" && config.Endpoint == "" {
-		return nil, fmt.Errorf("kms.region or kms.endpoint is required for Huawei Cloud KMS")
+		return nil, gerror.New("kms.region or kms.endpoint is required for Huawei Cloud KMS")
 	}
 	credential, err := huaweiKMSCredential(config)
 	if err != nil {
@@ -30,7 +31,7 @@ func decryptHuawei(ctx context.Context, config Config, ciphertext []byte) ([]byt
 	} else {
 		kmsRegion, regionErr := huaweikmsregion.SafeValueOf(config.Region)
 		if regionErr != nil {
-			return nil, fmt.Errorf("Huawei Cloud KMS region %q is not supported", config.Region)
+			return nil, gerror.Newf("Huawei Cloud KMS region %q is not supported", config.Region)
 		}
 		builder.WithRegion(kmsRegion)
 	}
@@ -58,7 +59,7 @@ func decryptHuawei(ctx context.Context, config Config, ciphertext []byte) ([]byt
 		return decodeProviderPlaintext(*result.PlainTextBase64)
 	}
 	if result.PlainText == nil {
-		return nil, fmt.Errorf("Huawei Cloud KMS returned no plaintext")
+		return nil, gerror.New("Huawei Cloud KMS returned no plaintext")
 	}
 	return []byte(*result.PlainText), nil
 }
@@ -92,7 +93,7 @@ func huaweiAlgorithm(value string) (*huaweimodel.DecryptDataRequestBodyEncryptio
 	case "SM2_ENCRYPT":
 		return &algorithms.SM2_ENCRYPT, nil
 	default:
-		return nil, fmt.Errorf("unsupported Huawei Cloud KMS algorithm %q", value)
+		return nil, gerror.Newf("unsupported Huawei Cloud KMS algorithm %q", value)
 	}
 }
 
@@ -120,7 +121,7 @@ func huaweiKMSCredential(config Config) (huaweiauth.ICredential, error) {
 
 func encryptHuawei(ctx context.Context, config Config, plaintext []byte) ([]byte, error) {
 	if !utf8.Valid(plaintext) {
-		return nil, fmt.Errorf("Huawei Cloud KMS plaintext must be text")
+		return nil, gerror.New("Huawei Cloud KMS plaintext must be text")
 	}
 	credential, err := huaweiKMSCredential(config)
 	if err != nil {
@@ -132,7 +133,7 @@ func encryptHuawei(ctx context.Context, config Config, plaintext []byte) ([]byte
 	} else {
 		kmsRegion, regionErr := huaweikmsregion.SafeValueOf(config.Region)
 		if regionErr != nil {
-			return nil, fmt.Errorf("Huawei Cloud KMS region %q is not supported", config.Region)
+			return nil, gerror.Newf("Huawei Cloud KMS region %q is not supported", config.Region)
 		}
 		builder.WithRegion(kmsRegion)
 	}
@@ -148,7 +149,7 @@ func encryptHuawei(ctx context.Context, config Config, plaintext []byte) ([]byte
 		return nil, err
 	}
 	if result == nil || result.CipherText == nil {
-		return nil, fmt.Errorf("Huawei Cloud KMS returned no ciphertext")
+		return nil, gerror.New("Huawei Cloud KMS returned no ciphertext")
 	}
 	return decodeProviderCiphertext(*result.CipherText)
 }

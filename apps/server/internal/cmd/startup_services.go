@@ -2,11 +2,11 @@ package cmd
 
 import (
 	"context"
-	"fmt"
 	"net/url"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/utility/runmode"
@@ -30,7 +30,7 @@ func validateRedisPasswordForMode(ctx context.Context, mode string) error {
 func startupConfigString(ctx context.Context, key string) (string, error) {
 	value, err := g.Cfg().Get(ctx, key, "")
 	if err != nil {
-		return "", fmt.Errorf("读取 %s 失败: %w", key, err)
+		return "", gerror.Wrapf(err, "读取 %s 失败", key)
 	}
 	return value.String(), nil
 }

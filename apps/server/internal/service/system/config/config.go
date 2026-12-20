@@ -27,10 +27,6 @@ func Config() *sConfig {
 	return configService
 }
 
-func (s *sConfig) runtimeValue(ctx context.Context, key string) (string, bool, error) {
-	return s.runtimeValueForTenant(ctx, bizctx.TenantIDOrDefault(ctx), key)
-}
-
 func (s *sConfig) runtimeValueForTenant(ctx context.Context, tenantId, key string) (string, bool, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {

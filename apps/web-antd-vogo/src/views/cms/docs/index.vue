@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { CmsDocumentApi } from '#/api/cms/document';
 
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -468,7 +470,7 @@ useFieldAccess('cms:doc');
             :row-selection="documentBatchRowSelection"
             row-key="id"
             @change="
-              (page: any) => {
+              (page: TablePaginationConfig) => {
                 pagination.current = page.current || 1;
                 loadData();
               }

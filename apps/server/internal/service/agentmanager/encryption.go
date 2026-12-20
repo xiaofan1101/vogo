@@ -16,11 +16,6 @@ const (
 	PurposeCAPrivateKey = "agent_certificate_authority.private_key"
 	// PurposeGatewayTLSPrivateKey 是网关 TLS 私钥的用途，绑定平台租户、对象编号 0；信封在平台系统配置的网关证书记录里。
 	PurposeGatewayTLSPrivateKey = "agent_manager.gateway_tls.private_key"
-
-	// purposeSecretValuePrefix、purposeKMSAuthPrefix 加上敏感配置的键名，分别是明文配置值和租户 KMS 访问信息的用途，
-	// 绑定租户和 Agent 配置编号。
-	purposeSecretValuePrefix = "agent_configuration.secret_value:"
-	purposeKMSAuthPrefix     = "agent_configuration.kms_auth:"
 )
 
 func init() {
@@ -29,13 +24,6 @@ func init() {
 	envelope.RegisterField(envelope.Field{Table: "shared.agent_configuration", Column: "settings", JSON: true})
 	// 网关证书记录是平台租户 sys_config 里的一条 JSON（键 internal.agentManager.gatewayTls），私钥信封在 privateKeyEnvelope。
 	envelope.RegisterField(envelope.Field{Table: "shared.sys_config", Column: "value", JSON: true})
-}
-
-func secretValuePurpose(key string) string { return purposeSecretValuePrefix + key }
-func secretAuthPurpose(key string) string  { return purposeKMSAuthPrefix + key }
-
-func secretBinding(tenantID string, configurationID int64, purpose string) envelope.Binding {
-	return envelope.Binding{TenantID: tenantID, EntityID: configurationID, Purpose: purpose}
 }
 
 func caPrivateKeyBinding(tenantID string, authorityID int64) envelope.Binding {

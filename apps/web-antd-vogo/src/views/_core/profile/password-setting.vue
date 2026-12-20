@@ -70,10 +70,10 @@ const formSchema = computed((): VbenFormSchema[] => {
   ];
 });
 
-async function handleSubmit(values: Recordable<any>) {
+async function handleSubmit(values: Recordable<unknown>) {
   await changeCurrentUserPasswordApi({
-    newPassword: values.newPassword,
-    oldPassword: values.oldPassword,
+    newPassword: String(values.newPassword ?? ''),
+    oldPassword: String(values.oldPassword ?? ''),
   });
   if (userStore.userInfo) {
     userStore.setUserInfo({

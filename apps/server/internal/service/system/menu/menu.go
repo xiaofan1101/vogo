@@ -742,28 +742,6 @@ func buildMenuListTree(items []model.MenuListItem) []model.MenuListItem {
 		})
 }
 
-// buildInPlaceholders 构建 PostgreSQL IN 子句的占位符，startIdx 为起始参数序号
-func buildInPlaceholders[T any](ids []T, startIdx int) string {
-	result := ""
-	for i := range ids {
-		if i > 0 {
-			result += ", "
-		}
-		result += fmt.Sprintf("$%d", startIdx+i)
-	}
-	return result
-}
-
-// buildInArgs 构建 IN 查询的参数列表，第一个参数放在最前面
-func buildInArgs[T any](firstArg interface{}, ids []T) []interface{} {
-	args := make([]interface{}, 0, len(ids)+1)
-	args = append(args, firstArg)
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	return args
-}
-
 // Sort 只允许完整、可编辑的同级记录重排。
 func (s *sMenu) Sort(ctx context.Context, pid int64, original, ids []int64) error {
 	if !fieldpolicy.CanEdit(ctx, "system:menu", "sort") {

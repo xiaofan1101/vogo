@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -18,6 +17,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
@@ -145,11 +146,11 @@ func botRequest(ctx context.Context, c BotConfig, id, title, content string, now
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return nil, fmt.Errorf("通知序列化失败")
+		return nil, gerror.New("通知序列化失败")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		return nil, fmt.Errorf("通知请求创建失败")
+		return nil, gerror.New("通知请求创建失败")
 	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 	req.Header.Set("User-Agent", "Vogo-Notification/1.0")
@@ -170,7 +171,7 @@ func botRequest(ctx context.Context, c BotConfig, id, title, content string, now
 func SendBot(ctx context.Context, c BotConfig, id, title, content string) (string, error) {
 	policy, err := outboundhttp.NewPolicy(nil, nil)
 	if err != nil {
-		return "failed", fmt.Errorf("渠道出站策略无效")
+		return "failed", gerror.New("渠道出站策略无效")
 	}
 	return sendBot(ctx, outboundhttp.NewClient(policy, 10*time.Second), c, id, title, content, time.Now())
 }
@@ -182,18 +183,18 @@ func sendBot(ctx context.Context, client *http.Client, c BotConfig, id, title, c
 	}
 	response, err := client.Do(req)
 	if err != nil {
-		return "unknown", fmt.Errorf("渠道响应未确认")
+		return "unknown", gerror.New("渠道响应未确认")
 	}
 	defer response.Body.Close()
 	if response.StatusCode >= 400 && response.StatusCode < 500 {
-		return "failed", fmt.Errorf("渠道拒绝请求")
+		return "failed", gerror.New("渠道拒绝请求")
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return "unknown", fmt.Errorf("渠道响应未确认")
+		return "unknown", gerror.New("渠道响应未确认")
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil || len(body) > maxResponseBytes {
-		return "unknown", fmt.Errorf("渠道响应未确认")
+		return "unknown", gerror.New("渠道响应未确认")
 	}
 	if c.Channel == "webhook" {
 		return "sent", nil
@@ -207,11 +208,11 @@ func sendBot(ctx context.Context, client *http.Client, c BotConfig, id, title, c
 		} `json:"result"`
 	}
 	if json.Unmarshal(body, &ack) != nil {
-		return "unknown", fmt.Errorf("渠道响应格式无效")
+		return "unknown", gerror.New("渠道响应格式无效")
 	}
 	if c.Channel == "telegram" && ack.OK != nil {
 		if !*ack.OK {
-			return "failed", fmt.Errorf("Telegram 拒绝消息")
+			return "failed", gerror.New("Telegram 拒绝消息")
 		}
 		if ack.Result.MessageID != 0 {
 			return "sent", nil
@@ -225,7 +226,7 @@ func sendBot(ctx context.Context, client *http.Client, c BotConfig, id, title, c
 		if *code == 0 {
 			return "sent", nil
 		}
-		return "failed", fmt.Errorf("渠道拒绝消息")
+		return "failed", gerror.New("渠道拒绝消息")
 	}
-	return "unknown", fmt.Errorf("缺少渠道成功回执")
+	return "unknown", gerror.New("缺少渠道成功回执")
 }

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { CheckboxChangeEvent } from 'ant-design-vue/es/checkbox/interface';
+
 import type { RoleApi, RoleScopePreview } from '#/api/system/role';
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
@@ -171,7 +173,7 @@ async function findAccounts(username = '') {
               !dept.assignable ||
               (included.has(dept.id) && !deptIds.includes(dept.id))
             "
-            @change="(event: any) => toggle(dept.id, event.target.checked)"
+            @change="(event: CheckboxChangeEvent) => toggle(dept.id, event.target.checked)"
           >
             <IconifyIcon icon="lucide:network" />{{ dept.name }} </a-checkbox
           ><small v-if="included.has(dept.id) && !deptIds.includes(dept.id)">{{

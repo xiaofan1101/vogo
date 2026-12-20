@@ -4,10 +4,11 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
-	"fmt"
 	"math/big"
 	"strconv"
 	"strings"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/library/envelope"
 )
@@ -36,7 +37,7 @@ func GenerateRecoveryCodes() ([]string, error) {
 			}
 			index, err := rand.Int(rand.Reader, limit)
 			if err != nil {
-				return nil, fmt.Errorf("generate recovery code: %w", err)
+				return nil, gerror.Wrap(err, "generate recovery code")
 			}
 			builder.WriteByte(recoveryAlphabet[index.Int64()])
 		}
@@ -77,7 +78,7 @@ const RecoveryCodePurpose = "account_mfa.recovery_code"
 func HashRecoveryCode(ctx context.Context, tenantID string, userID int64, code string) (string, error) {
 	normalized := NormalizeRecoveryCode(code)
 	if normalized == "" {
-		return "", fmt.Errorf("invalid recovery code")
+		return "", gerror.New("invalid recovery code")
 	}
 	return recoveryMAC(ctx, tenantID, userID, normalized)
 }

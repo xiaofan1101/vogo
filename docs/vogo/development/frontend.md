@@ -191,7 +191,8 @@ const {
 - 直接引用 [FormDrawer](../../../apps/web-antd-vogo/src/components/form-drawer.vue) 和 [FormSection](../../../apps/web-antd-vogo/src/components/form-section.vue)。业务组件拥有表单数据、权限、校验和保存，公共组件负责标题、关闭、提交状态、间距及响应式布局。
 - `<a-form layout="vertical">` 内按业务含义分组。`FormSection` 可传 `title` 和 `icon`，单组可以省略标题。容器可用宽度达到 560px 时排两列，较窄时排一列。多行文本、起止时间、权限树等宽字段给 `a-form-item` 加 `class="field-wide"`。隐藏字段不留空位，整组隐藏时不显示标题。
 - 常用项优先，排序、备注等低频选项可放在「更多设置」中。影响账号或授权的摘要只展示有权查看的值，沿用表单字段权限和界面时区，使用业务名称，禁止展示密码、令牌或密钥。
-- 底部取消在前，主操作在后。用 `ok-text` 说明创建、保存或提交等动作。`confirm-loading` 期间防止重复提交和关闭。表单校验失败要让用户看见错误，分标签页的表单先切回对应页签。
+- 底部取消在前，主操作在后。用 `ok-text` 说明创建、保存或提交等动作。`confirm-loading` 期间防止重复提交和误关。表单校验失败要让用户看见错误，分标签页的表单先切回对应页签。
+- 使用 [useModalSubmit](../../../apps/web-antd-vogo/src/composables/use-modal-submit.ts) 的弹窗提交满 3 秒后可点「收起」。收起后请求继续执行，完成前拦截同一对象的重复提交。请求结束时保留结果提示，只能自动关闭发起请求时的弹窗。
 
 ### 数据与提交
 

@@ -165,7 +165,6 @@
     "propertyConfiguration": "Eigenschaftskonfiguration",
     "treeTableStyle": "Stil der Baumtabelle",
     "treeTableConfiguration": "Konfiguration der Baumtabelle",
-    "treeParentField": "Übergeordnetes Baumfeld",
     "treeTitleField": "Namensfeld des Baums",
     "databaseTable": "Datentabelle",
     "database": "Datenbank",

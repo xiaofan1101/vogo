@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { CheckboxChangeEvent } from 'ant-design-vue/es/checkbox/interface';
+
 import type { RoleApi } from '#/api/system/role';
 
 import { computed, ref, watch } from 'vue';
@@ -127,7 +129,8 @@ function grant(codes: string[], enabled: boolean) {
           :checked="visible.length > 0 && selected.length === visible.length"
           :indeterminate="selected.length > 0 && selected.length < visible.length"
           @change="
-            (event: any) => (selected = event.target.checked ? visible.map((api) => api.code) : [])
+            (event: CheckboxChangeEvent) =>
+              (selected = event.target.checked ? visible.map((api) => api.code) : [])
           "
         >
           {{ text('selectResults') }} </a-checkbox
@@ -148,7 +151,7 @@ function grant(codes: string[], enabled: boolean) {
               :checked="selected.includes(api.code)"
               :disabled="disabled"
               @change="
-                (event: any) =>
+                (event: CheckboxChangeEvent) =>
                   (selected = event.target.checked
                     ? [...selected, api.code]
                     : selected.filter((code) => code !== api.code))

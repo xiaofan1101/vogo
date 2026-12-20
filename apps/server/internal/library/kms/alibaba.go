@@ -3,17 +3,17 @@ package kms
 import (
 	"context"
 	"encoding/base64"
-	"fmt"
 
 	openapi "github.com/alibabacloud-go/darabonba-openapi/v2/client"
 	alikms "github.com/alibabacloud-go/kms-20160120/v3/client"
 	"github.com/alibabacloud-go/tea/dara"
 	aliyuncredentials "github.com/aliyun/credentials-go/credentials"
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 func decryptAlibaba(ctx context.Context, config Config, ciphertext []byte) ([]byte, error) {
 	if config.Region == "" {
-		return nil, fmt.Errorf("kms.region is required for Alibaba Cloud KMS")
+		return nil, gerror.New("kms.region is required for Alibaba Cloud KMS")
 	}
 	credential, err := alibabaKMSCredential(config)
 	if err != nil {
@@ -34,7 +34,7 @@ func decryptAlibaba(ctx context.Context, config Config, ciphertext []byte) ([]by
 		return nil, err
 	}
 	if result == nil || result.Body == nil || result.Body.Plaintext == nil {
-		return nil, fmt.Errorf("Alibaba Cloud KMS returned no plaintext")
+		return nil, gerror.New("Alibaba Cloud KMS returned no plaintext")
 	}
 	return decodeProviderPlaintext(*result.Body.Plaintext)
 }
@@ -89,7 +89,7 @@ func encryptAlibaba(ctx context.Context, config Config, plaintext []byte) ([]byt
 		return nil, err
 	}
 	if result == nil || result.Body == nil || result.Body.CiphertextBlob == nil {
-		return nil, fmt.Errorf("Alibaba Cloud KMS returned no ciphertext")
+		return nil, gerror.New("Alibaba Cloud KMS returned no ciphertext")
 	}
 	return decodeProviderCiphertext(*result.Body.CiphertextBlob)
 }

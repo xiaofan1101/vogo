@@ -25,11 +25,8 @@ func TestMaintenanceJobsCoverUnboundedOperationalHistory(t *testing.T) {
 		}
 	}
 
-	operationsSource, err := os.ReadFile("../../service/system/exporttask/export_task.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	operationsCleanup := sourcecheck.FunctionBody(t, string(operationsSource), "CleanupOperationsRetentionCron")
+	operationsSource := readDeclaringFile(t, "../../service/system/exporttask", "CleanupOperationsRetentionCron")
+	operationsCleanup := sourcecheck.FunctionBody(t, operationsSource, "CleanupOperationsRetentionCron")
 	for _, expected := range []string{
 		`"sys_attachment_delete_queue"`,
 		`"monitor_alert_delivery"`,

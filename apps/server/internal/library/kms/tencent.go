@@ -3,8 +3,8 @@ package kms
 import (
 	"context"
 	"encoding/base64"
-	"fmt"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	tencentcommon "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/profile"
 	tencentkms "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/kms/v20190118"
@@ -12,7 +12,7 @@ import (
 
 func decryptTencent(ctx context.Context, config Config, ciphertext []byte) ([]byte, error) {
 	if config.Region == "" {
-		return nil, fmt.Errorf("kms.region is required for Tencent Cloud KMS")
+		return nil, gerror.New("kms.region is required for Tencent Cloud KMS")
 	}
 	credential, err := tencentKMSCredential(config)
 	if err != nil {
@@ -33,7 +33,7 @@ func decryptTencent(ctx context.Context, config Config, ciphertext []byte) ([]by
 		return nil, err
 	}
 	if result == nil || result.Response == nil || result.Response.Plaintext == nil {
-		return nil, fmt.Errorf("Tencent Cloud KMS returned no plaintext")
+		return nil, gerror.New("Tencent Cloud KMS returned no plaintext")
 	}
 	return decodeProviderPlaintext(*result.Response.Plaintext)
 }
@@ -95,7 +95,7 @@ func encryptTencent(ctx context.Context, config Config, plaintext []byte) ([]byt
 		return nil, err
 	}
 	if result == nil || result.Response == nil || result.Response.CiphertextBlob == nil {
-		return nil, fmt.Errorf("Tencent Cloud KMS returned no ciphertext")
+		return nil, gerror.New("Tencent Cloud KMS returned no ciphertext")
 	}
 	return decodeProviderCiphertext(*result.Response.CiphertextBlob)
 }

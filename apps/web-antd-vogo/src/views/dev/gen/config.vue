@@ -24,11 +24,22 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
+import {
+  isManagedColumn,
+  isReferenceCandidate,
+  normalizeColumn,
+  referenceTableOptions,
+  restoreDraft,
+} from './modules/column-rules';
+import { queryModes } from './modules/query-modes';
+
 defineOptions({ name: 'GenConfig' });
 
 const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
+const loadFailed = ref(false);
+const locked = computed(() => loading.value || loadFailed.value || !formData.value.id);
 const activeTab = ref('basic');
 const menuTree = ref<TreeSelectProps['treeData']>([]);
 
@@ -71,30 +82,9 @@ const selects = ref<GenApi.SelectsData>({
 // Dictionary options use allowClear instead of an explicit unbound entry.
 const dictTypeOptions = computed(() => selects.value.dictTypes);
 
-// 「不是引用」：与后端 generator.RefTableNone 相同，「-」不是合法表名。
-const REF_TABLE_NONE = '-';
-// 名字符合引用列约定、但不是行引用的列，与后端 generator.IsReferenceCandidate 相同。
-const NON_REFERENCE_COLUMNS = new Set(['delete_batch_id', 'id', 'tenant_id']);
-
-// 引用候选列（bigint，名字以 _id 结尾或是 pid）要指定「引用的表」或选「不是引用」；清空表示保存时按推断补上，
-// 推断不出时保存会报出列名。是否候选、父表能不能选都以后端的检查为准。
-function isReferenceCandidate(column: { goType: string; name: string }) {
-  if (column.goType !== 'int64' || NON_REFERENCE_COLUMNS.has(column.name)) {
-    return false;
-  }
-  return column.name === 'pid' || column.name.endsWith('_id');
-}
-
-// 「引用的表」的选项：不是引用、本表（父级等自引用），以及后端给出的支持回收站的租户业务表。
-const refTableOptions = computed(() => {
-  const table = formData.value.tableName;
-  const tables = selects.value.refTables;
-  const self =
-    table && !tables.some((option) => option.value === table)
-      ? [{ label: table, value: table }]
-      : [];
-  return [{ label: $t('dev.texts.notAReference'), value: REF_TABLE_NONE }, ...self, ...tables];
-});
+const refTableOptions = computed(() =>
+  referenceTableOptions(formData.value.tableName, selects.value.refTables),
+);
 
 // Main-table field names used by the tree-table title selector.
 const columnNameOptions = computed(() =>
@@ -176,7 +166,14 @@ function handleParentMenuChange(value?: string) {
   formData.value.options.menu.pid = value ?? '0';
 }
 
-/** Load generator configuration. */
+let saved: GenApi.CodesDetail | undefined;
+// 回读失败时保留原草稿，刷新成功后仍按这次操作合并。
+let pendingSync: 'reset' | 'sync' | undefined;
+
+function snapshot(detail: GenApi.CodesDetail) {
+  return JSON.parse(JSON.stringify(detail)) as GenApi.CodesDetail;
+}
+
 async function loadData() {
   const id = String(route.params.id);
   if (!id || id === 'undefined') return;
@@ -187,20 +184,30 @@ async function loadData() {
       getGenSelectsApi(),
       getMenuListApi(),
     ]);
-    formData.value = detail;
+    loadFailed.value = false;
+    detail.masterColumns.forEach(normalizeColumn);
     selects.value = selectsData;
     menuTree.value = buildMenuTreeData(menus);
     const firstMenuId = findFirstMenuId(menus);
-    if (!formData.value.options.menu.pid && firstMenuId !== undefined) {
-      formData.value.options.menu.pid = firstMenuId;
+    if (!detail.options.menu.pid && firstMenuId !== undefined)
+      detail.options.menu.pid = firstMenuId;
+    const baseline = snapshot(detail);
+    if (pendingSync && saved && detail.id === formData.value.id) {
+      restoreDraft(saved, formData.value, detail, pendingSync === 'reset');
     }
+    saved = baseline;
+    pendingSync = undefined;
+    formData.value = detail;
+  } catch {
+    // 同步或重置可能已写入，回读失败时不允许拿旧配置再次覆盖。
+    loadFailed.value = true;
   } finally {
     loading.value = false;
   }
 }
 
-/** Save generator configuration. */
-async function handleSave() {
+async function handleSave(action: 'generate' | 'preview' | 'save') {
+  if (locked.value) return;
   loading.value = true;
   try {
     await editGenCodesApi({
@@ -217,28 +224,14 @@ async function handleSave() {
       options: JSON.stringify(formData.value.options),
       masterColumns: JSON.stringify(formData.value.masterColumns),
     });
+    saved = snapshot(formData.value);
     message.success($t('dev.texts.savedSuccessfully'));
-  } finally {
-    loading.value = false;
-  }
-}
-
-/** Preview generated code. */
-async function handlePreview() {
-  await handleSave();
-  const data = await previewGenCodeApi(formData.value.id);
-  previewFiles.value = data.files;
-  previewActiveKey.value = data.files[0]?.name || '';
-  previewOpen.value = true;
-}
-
-/** Execute code generation. */
-function handleExecute() {
-  Modal.confirm({
-    title: $t('dev.texts.confirmGeneration'),
-    content: $t('dev.texts.generateTheCodeNow'),
-    async onOk() {
-      await handleSave();
+    if (action === 'preview') {
+      const data = await previewGenCodeApi(formData.value.id);
+      previewFiles.value = data.files;
+      previewActiveKey.value = data.files[0]?.name || '';
+      previewOpen.value = true;
+    } else if (action === 'generate') {
       const data = await executeGenCodeApi(formData.value.id);
       Modal.success({
         title: $t('dev.texts.generatedSuccessfully'),
@@ -246,28 +239,41 @@ function handleExecute() {
         width: 520,
       });
       await loadData();
-    },
+    }
+  } finally {
+    loading.value = false;
+  }
+}
+
+function handleExecute() {
+  Modal.confirm({
+    title: $t('dev.texts.confirmGeneration'),
+    content: $t('dev.texts.generateTheCodeNow'),
+    onOk: () => handleSave('generate'),
   });
 }
 
-/** Synchronize or reset fields. */
 function handleSync(reset: boolean) {
-  if (reset) {
-    Modal.confirm({
-      title: $t('dev.texts.confirmReset'),
-      content: $t('dev.texts.resettingWillDiscardAllCustomConfigurationContinue'),
-      async onOk() {
-        await syncGenColumnsApi(formData.value.id, true);
-        await loadData();
-        message.success($t('dev.texts.resetSuccessfully'));
-      },
-    });
-  } else {
-    syncGenColumnsApi(formData.value.id, false).then(async () => {
+  async function sync() {
+    if (locked.value) return;
+    loading.value = true;
+    try {
+      await syncGenColumnsApi(formData.value.id, reset);
+      pendingSync = reset ? 'reset' : 'sync';
+      message.success(
+        reset ? $t('dev.texts.resetSuccessfully') : $t('dev.texts.synchronizedSuccessfully'),
+      );
       await loadData();
-      message.success($t('dev.texts.synchronizedSuccessfully'));
-    });
+    } finally {
+      loading.value = false;
+    }
   }
+  if (!reset) return sync();
+  Modal.confirm({
+    title: $t('dev.texts.confirmReset'),
+    content: $t('dev.texts.resettingWillDiscardAllCustomConfigurationContinue'),
+    onOk: sync,
+  });
 }
 
 onMounted(loadData);
@@ -278,12 +284,21 @@ useFieldAccess('dev:gen');
   <BusinessDataView fill :title="$t('navigation.GenConfig')">
     <template #extra>
       <a-button @click="router.push('/dev/gen')">{{ $t('dev.texts.backToList') }}</a-button>
-      <a-button @click="handlePreview">{{ $t('dev.texts.previewCode') }}</a-button>
-      <a-button @click="handleSave">{{ $t('dev.texts.saveConfigurationOnly') }}</a-button>
-      <a-button type="primary" @click="handleExecute">{{ $t('dev.texts.generate') }}</a-button>
+      <a-button :disabled="locked" @click="handleSave('preview')">{{
+        $t('dev.texts.previewCode')
+      }}</a-button>
+      <a-button :disabled="locked" @click="handleSave('save')">{{
+        $t('dev.texts.saveConfigurationOnly')
+      }}</a-button>
+      <a-button type="primary" :disabled="locked" @click="handleExecute">{{
+        $t('dev.texts.generate')
+      }}</a-button>
     </template>
     <a-spin :spinning="loading">
-      <a-tabs v-model:active-key="activeTab">
+      <a-button v-if="loadFailed" :loading="loading" @click="loadData">{{
+        $t('common.refresh')
+      }}</a-button>
+      <a-tabs v-else v-model:active-key="activeTab" :inert="loading">
         <!-- Basic information -->
         <a-tab-pane key="basic" :tab="$t('dev.texts.basicInformation')">
           <a-form label-align="left" :label-col="{ flex: '92px' }" :wrapper-col="{ flex: '1' }">
@@ -390,10 +405,10 @@ useFieldAccess('dev:gen');
         <a-tab-pane key="columns" :tab="$t('dev.texts.mainTableFields')">
           <div class="mb-4">
             <a-space>
-              <a-button danger @click="handleSync(true)">
+              <a-button danger :disabled="locked" @click="handleSync(true)">
                 {{ $t('dev.texts.resetFields') }}
               </a-button>
-              <a-button @click="handleSync(false)">
+              <a-button :disabled="locked" @click="handleSync(false)">
                 {{ $t('dev.texts.synchronizeFields') }}
               </a-button>
             </a-space>
@@ -432,8 +447,10 @@ useFieldAccess('dev:gen');
               </template>
               <!-- Editable -->
               <template v-else-if="column.dataIndex === 'isEdit'">
-                <!-- 主键永远不进编辑表单，生成时也会忽略它的可编辑设置。 -->
-                <a-checkbox v-model:checked="record.isEdit" :disabled="record.name === 'id'" />
+                <a-checkbox
+                  v-model:checked="record.isEdit"
+                  :disabled="isManagedColumn(record.name)"
+                />
               </template>
               <!-- Required -->
               <template v-else-if="column.dataIndex === 'required'">
@@ -463,7 +480,7 @@ useFieldAccess('dev:gen');
                   placeholder=""
                   size="small"
                   style="width: 100%"
-                  @update:value="(val: any) => (record.dictType = val || '')"
+                  @update:value="(val: unknown) => (record.dictType = val || '')"
                 />
               </template>
               <!-- Referenced table -->
@@ -477,7 +494,7 @@ useFieldAccess('dev:gen');
                   show-search
                   size="small"
                   style="width: 100%"
-                  @update:value="(val: any) => (record.refTable = val || '')"
+                  @update:value="(val: unknown) => (record.refTable = val || '')"
                 />
               </template>
               <!-- Validation rule -->
@@ -512,13 +529,21 @@ useFieldAccess('dev:gen');
               </template>
               <!-- Query field -->
               <template v-else-if="column.dataIndex === 'isQuery'">
-                <a-checkbox v-model:checked="record.isQuery" />
+                <a-checkbox
+                  v-model:checked="record.isQuery"
+                  :disabled="!queryModes(record.goType, record.sqlType).length"
+                />
               </template>
               <!-- Query condition -->
               <template v-else-if="column.dataIndex === 'queryWhere'">
                 <a-select
                   v-model:value="record.queryWhere"
-                  :options="selects.queryWheres"
+                  :disabled="!queryModes(record.goType, record.sqlType).length"
+                  :options="
+                    selects.queryWheres.filter((item) =>
+                      queryModes(record.goType, record.sqlType).includes(String(item.value)),
+                    )
+                  "
                   size="small"
                   style="width: 100%"
                 />

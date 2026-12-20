@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { DesignTypeConfig, FieldPreset, VisualField } from './field-library';
+import type { FieldPreset, VisualField } from './field-library';
 
 import type { GenApi } from '#/api/dev/gen';
 
@@ -7,51 +7,55 @@ import { computed, ref } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
-import { message } from 'ant-design-vue';
-
-import { getGenColumnListApi } from '#/api/dev/gen';
 import { $t } from '#/locales';
 
 import {
   baseFields,
   commonFields,
-  createFieldFromPreset,
-  defaultFormProps,
-  defaultTableProps,
   designTypes,
   getDesignTypeLabel,
-  guessDesignType,
-  guessQueryType,
   seniorFields,
 } from './field-library';
 import FieldPropertyPanel from './field-property-panel.vue';
+import { queryModes } from './query-modes';
 
 defineOptions({ name: 'FieldConfigTable' });
 
 const props = defineProps<{
   modelValue: VisualField[];
-  schemaName?: string;
   selects: GenApi.SelectsData;
-  tableName?: string;
+  schemaFields: VisualField[];
+  tableName: string;
+  syncing?: boolean;
   tableOptions: GenApi.TableItem[];
 }>();
 
 const emit = defineEmits<{
+  sync: [];
   'update:modelValue': [fields: VisualField[]];
 }>();
 
 const selectedIndex = ref(0);
-const activeCollapse = ref(['common', 'base', 'senior']);
+const activeCollapse = ref(['table', 'common', 'base', 'senior']);
 const draggingPreset = ref<FieldPreset | null>(null);
 const draggingFieldIndex = ref<null | number>(null);
 
 const selectedField = computed(() => props.modelValue[selectedIndex.value] || null);
 
-const fieldGroups = computed(() => [
-  { fields: commonFields.value, key: 'common', title: $t('dev.texts.commonFields') },
-  { fields: baseFields.value, key: 'base', title: $t('dev.texts.basicFields') },
-  { fields: seniorFields.value, key: 'senior', title: $t('dev.texts.advancedFields') },
-]);
+const schema = computed(() => new Map(props.schemaFields.map((field) => [field.name, field])));
+const fieldGroups = computed(() => {
+  const groups = [
+    { fields: commonFields.value, key: 'common', title: $t('dev.texts.commonFields') },
+    { fields: baseFields.value, key: 'base', title: $t('dev.texts.basicFields') },
+    { fields: seniorFields.value, key: 'senior', title: $t('dev.texts.advancedFields') },
+  ];
+  // 自定义列移出设计区后也能通过字段库加回。
+  const presets = new Set(groups.flatMap((group) => group.fields.map((field) => field.name)));
+  const custom = props.schemaFields.filter((field) => !presets.has(field.name));
+  if (custom.length > 0)
+    groups.unshift({ fields: custom, key: 'table', title: $t('dev.texts.mainTableFields') });
+  return groups;
+});
 
 const relationFields = computed(() =>
   props.modelValue.filter((field) => ['remoteSelect', 'remoteSelects'].includes(field.designType)),
@@ -68,16 +72,22 @@ function updateSelectedField(field: VisualField) {
   updateFields(nextFields);
 }
 
-function usedFieldNames() {
-  return new Set(props.modelValue.map((field) => field.name));
-}
-
-function addPresetField(preset: FieldPreset, insertIndex = props.modelValue.length) {
+// 已有表上的预设只能选择或恢复真实列。重复点击定位到原字段，拖动则调整顺序。
+function addPresetField(preset: FieldPreset, insertIndex?: number) {
+  const actual = schema.value.get(preset.name);
+  if (!actual) return;
+  const existing = props.modelValue.findIndex((field) => field.name === actual.name);
+  if (existing !== -1 && insertIndex === undefined) {
+    selectedIndex.value = existing;
+    return;
+  }
   const nextFields = [...props.modelValue];
-  const field = createFieldFromPreset(preset, usedFieldNames());
-  nextFields.splice(insertIndex, 0, field);
+  const [field] = existing === -1 ? [actual] : nextFields.splice(existing, 1);
+  if (!field) return;
+  const target = Math.min(insertIndex ?? nextFields.length, nextFields.length);
+  nextFields.splice(target, 0, field);
   updateFields(nextFields);
-  selectedIndex.value = insertIndex;
+  selectedIndex.value = target;
 }
 
 function removeField(index: number) {
@@ -86,13 +96,37 @@ function removeField(index: number) {
   selectedIndex.value = Math.min(index, Math.max(nextFields.length - 1, 0));
 }
 
+// 只把现有表中未使用的同类型编号列作为复制目标，编号可以不连续。
+const copyTargets = computed(() => {
+  const used = new Map(props.modelValue.map((field) => [field.name, field]));
+  const targets = new Map<string, VisualField>();
+  for (const target of props.schemaFields) {
+    if (used.has(target.name)) continue;
+    const match = /^(.+)_([1-9]\d*)$/.exec(target.name);
+    if (!match?.[1] || Number(match[2]) < 2) continue;
+    const source = used.get(match[1]);
+    if (!source || target.goType !== source.goType || target.dbType !== source.dbType) continue;
+    if (!targets.has(source.name)) targets.set(source.name, target);
+  }
+  return targets;
+});
+
 function cloneField(index: number) {
   const source = props.modelValue[index];
-  if (!source) return;
-  const usedNames = usedFieldNames();
-  const nextField = createFieldFromPreset(source, usedNames);
+  const target = source && copyTargets.value.get(source.name);
+  if (!source || !target) return;
+  // 只复制控件和展示设置。列标识、索引、物理类型与引用始终属于目标列。
+  const field = {
+    ...target,
+    designType: source.designType,
+    isList: source.isList,
+    isQuery: source.isQuery,
+    queryWhere: source.queryWhere,
+    _formProps: { ...source._formProps },
+    _tableProps: { ...source._tableProps },
+  };
   const nextFields = [...props.modelValue];
-  nextFields.splice(index + 1, 0, nextField);
+  nextFields.splice(index + 1, 0, field);
   updateFields(nextFields);
   selectedIndex.value = index + 1;
 }
@@ -126,46 +160,14 @@ function handleDropOnField(index: number) {
 
 function handleDropToDesign() {
   if (draggingPreset.value) {
-    addPresetField(draggingPreset.value);
+    addPresetField(draggingPreset.value, props.modelValue.length);
     draggingPreset.value = null;
   }
 }
 
-async function handleSyncFromDatabase() {
-  if (!props.tableName) {
-    message.warning($t('dev.texts.selectADatabaseTableFirst'));
-    return;
-  }
-  const columns = await getGenColumnListApi(props.tableName, props.schemaName || 'shared');
-  const nextFields = columns.map((column) => tableColumnToField(column));
-  updateFields(nextFields);
+function handleSyncFromDatabase() {
   selectedIndex.value = 0;
-  message.success($t('dev.texts.fieldsSynchronizedSuccessfully'));
-}
-
-function tableColumnToField(column: GenApi.ColumnItem): VisualField {
-  const designType = guessDesignType(column.sqlType, column.name);
-  const config = (designTypes.value[designType] || designTypes.value.string) as DesignTypeConfig;
-  return {
-    comment: column.comment || column.name,
-    dbType: column.sqlType,
-    defaultValue: '',
-    designType,
-    goType: column.goType || config.defaultGoType,
-    index: column.index,
-    isEdit: column.isPrimary || column.name === 'tenant_id' ? 0 : 1,
-    isList: column.name === 'deleted_at' || column.name === 'updated_at' ? 0 : 1,
-    isPk: column.isPrimary ? 1 : 0,
-    isQuery: column.isPrimary ? 0 : 1,
-    isRequired: column.isNullable ? 0 : 1,
-    length: column.length,
-    name: column.name,
-    nullable: column.isNullable,
-    queryType: guessQueryType(column.sqlType),
-    tsType: column.tsType || config.defaultTsType,
-    _formProps: defaultFormProps(designType),
-    _tableProps: defaultTableProps(designType),
-  };
+  emit('sync');
 }
 
 function statusColor(field: VisualField) {
@@ -183,7 +185,8 @@ function statusColor(field: VisualField) {
               v-for="field in group.fields"
               :key="`${group.key}-${field.name}`"
               class="field-library__chip"
-              draggable="true"
+              :disabled="!schema.has(field.name)"
+              :draggable="schema.has(field.name)"
               type="button"
               @click="addPresetField(field)"
               @dragstart="handleLibraryDrag(field)"
@@ -204,7 +207,7 @@ function statusColor(field: VisualField) {
             <a-tag v-if="relationFields.length > 0" color="blue">
               {{ $t('dev.texts.relatedField') }} {{ relationFields.length }}
             </a-tag>
-            <a-button size="small" @click="handleSyncFromDatabase">
+            <a-button size="small" :loading="syncing" @click="handleSyncFromDatabase">
               {{ $t('dev.texts.synchronizeDatabaseFields') }}
             </a-button>
           </a-space>
@@ -246,8 +249,11 @@ function statusColor(field: VisualField) {
                   <a-tag v-if="field.isPk" color="red">{{ $t('dev.texts.primaryKey') }}</a-tag>
                   <a-tag v-if="field.isList" color="blue">{{ $t('dev.texts.columns') }}</a-tag>
                   <a-tag v-if="field.isEdit" color="green">{{ $t('dev.texts.edit') }}</a-tag>
-                  <a-tag v-if="field.isQuery" color="purple">
-                    {{ $t('dev.texts.search2') }}{{ field.queryType }}
+                  <a-tag
+                    v-if="field.isQuery && queryModes(field.goType, field.dbType).length"
+                    color="purple"
+                  >
+                    {{ $t('dev.texts.search2') }}{{ field.queryWhere }}
                   </a-tag>
                   <a-tag v-if="field.isRequired" color="orange">
                     {{ $t('dev.texts.required') }}
@@ -255,7 +261,12 @@ function statusColor(field: VisualField) {
                 </div>
               </div>
               <a-space>
-                <a-button size="small" type="link" @click.stop="cloneField(index)">
+                <a-button
+                  size="small"
+                  type="link"
+                  :disabled="!copyTargets.has(field.name)"
+                  @click.stop="cloneField(index)"
+                >
                   {{ $t('dev.texts.copy') }}
                 </a-button>
                 <a-button danger size="small" type="link" @click.stop="removeField(index)">
@@ -291,6 +302,7 @@ function statusColor(field: VisualField) {
     <a-card class="field-property-card" size="small" :title="$t('dev.texts.propertyConfiguration')">
       <FieldPropertyPanel
         :field="selectedField"
+        :table-name="tableName"
         :selects="selects"
         :table-options="tableOptions"
         @update:field="updateSelectedField"
@@ -303,6 +315,11 @@ function statusColor(field: VisualField) {
 .field-library__chips {
   display: grid;
   gap: 8px;
+}
+
+.field-library__chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .field-library__chip {

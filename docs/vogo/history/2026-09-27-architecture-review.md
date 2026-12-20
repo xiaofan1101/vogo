@@ -121,7 +121,7 @@ Worker 与 HTTP 同进程本身不构成错误；[boot.go](../../../apps/server/
 
 ### F02 · P1 · 微信退款把“请求受理”直接写成“退款成功”
 
-**依据：**[refundPaymentProvider](../../../apps/server/internal/service/commerce/commerce_official_provider.go#L315) 只返回 error；微信分支在验签后直接返回，没有解析退款业务状态。[RefundCreate](../../../apps/server/internal/service/commerce/commerce.go#L680) 无错误即执行 `finalizeCommerceRefund`，并返回 `Status: "success"`。
+**依据：**[refundPaymentProvider](../../../apps/server/internal/service/commerce/commerce_official_provider.go#L333) 只返回 error；微信分支在验签后直接返回，没有解析退款业务状态。[RefundCreate](../../../apps/server/internal/service/commerce/commerce_refund.go#L95) 无错误即执行 `finalizeCommerceRefund`，并返回 `Status: "success"`。
 
 **后果：**微信返回有效签名的 `PROCESSING` 响应时，本地也会立即标记成功；后续关闭或异常无法正确反映。验签证明响应真实性，不证明退款已完成。微信官方明确区分 `SUCCESS / CLOSED / PROCESSING / ABNORMAL`，受理后需要查询或通知确认最终结果。[微信退款申请说明](https://pay.wechatpay.cn/doc/v3/merchant/4013071031)、[退款状态说明](https://pay.wechatpay.cn/doc/v3/merchant/4013071036)。
 
@@ -199,7 +199,7 @@ XFF="198.51.100.8, 192.0.2.10" -> 198.51.100.8
 
 - [notification_worker.go](../../../apps/server/internal/service/notification/notification_worker.go#L118) 使用短信模块的 `requireSingleSmsLogRow`。
 - [member_auth_credentials.go](../../../apps/server/internal/service/member/member_auth_credentials.go#L35) 使用身份源模块的 `identityOne`。
-- 通用租户上下文函数位于 [cron_engine.go](../../../apps/server/internal/service/monitor/cron/cron_engine.go#L385)，用户上下文函数位于 [member.go](../../../apps/server/internal/service/member/member.go#L219)。
+- 审查时，通用租户上下文函数位于 `cron_engine.go`，用户上下文函数位于 `member.go`。拆包后的对应实现见 [bizctx.TenantIDOrDefault](../../../apps/server/internal/library/bizctx/tenant.go#L19) 和 [bizctx.UserID](../../../apps/server/internal/library/bizctx/context.go#L76)。
 
 **后果：**包内调用没有领域边界，删除或重构短信、身份源、Cron 会牵动看似无关的业务。按文件名前缀分组只能改善浏览，Go 编译器仍无法限制依赖。
 
@@ -219,11 +219,11 @@ XFF="198.51.100.8, 192.0.2.10" -> 198.51.100.8
 
 ### F10 · P2 · 积分调整有事务原子性，但没有业务请求幂等
 
-**依据：**[积分调整请求](../../../apps/server/api/admin/member/member.go#L181) 没有请求唯一标识；[AdjustPoints](../../../apps/server/internal/service/member/member.go#L1054) 每次增加/扣减积分并生成新的流水。
+**依据：**[积分调整请求](../../../apps/server/api/admin/member/member.go#L207) 没有请求唯一标识；[AdjustPoints](../../../apps/server/internal/service/member/member_points.go#L30) 每次增加/扣减积分并生成新的流水。
 
 **后果：**数据库已经提交，但浏览器未收到响应或请求被重复提交时，同一笔业务可能重复调整积分。事务只能保证单次调整与流水一起成功，不能识别两次请求是否是同一笔业务。
 
-**建议：**请求携带业务唯一标识，数据库在租户范围建立唯一约束；同标识同参数返回原结果，参数不同则拒绝。参考 [余额调整已有业务号](../../../apps/server/internal/service/member/member_operations.go#L453) 的做法，同步前端、API、内部模型与初始化 SQL。
+**建议：**请求携带业务唯一标识，数据库在租户范围建立唯一约束；同标识同参数返回原结果，参数不同则拒绝。参考 [余额调整已有业务号](../../../apps/server/internal/service/member/member_operations.go#L282) 的做法，同步前端、API、内部模型与初始化 SQL。
 
 验证状态：请求与写入路径已确认；本轮未进行真实重复写入测试。
 

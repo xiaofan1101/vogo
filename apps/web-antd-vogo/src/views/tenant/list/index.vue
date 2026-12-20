@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { TenantPackageApi } from '#/api/tenant/package';
 import type { TenantApi } from '#/api/tenant/tenant';
 
@@ -55,7 +57,7 @@ const dataSource = ref<TenantApi.Item[]>([]);
 /** 平台整体维护：平台租户以外的全部租户只能查看、不能修改；不在维护中时为空。 */
 const platformMaintenance = ref<{ startedAt: string; startedByName: string }>();
 const editOpen = ref(false);
-const editRecord = ref<TenantApi.Item | undefined>();
+const editRecord = ref<TenantApi.EditRecord | undefined>();
 /** 重新开通的已清除租户：新增表单预填它的租户号和名称。 */
 const reprovisionTenant = ref<TenantApi.PurgedItem>();
 const purgedOpen = ref(false);
@@ -193,9 +195,9 @@ async function loadData() {
   }
 }
 
-function handleTableChange(pag: any) {
-  pagination.current = pag.current;
-  pagination.pageSize = pag.pageSize;
+function handleTableChange(pag: TablePaginationConfig) {
+  pagination.current = pag.current ?? 1;
+  pagination.pageSize = pag.pageSize ?? pagination.pageSize;
   loadData();
 }
 
@@ -254,7 +256,7 @@ function handleResetAdminPassword(record: TenantApi.Item) {
   resetAdminOpen.value = true;
 }
 
-function handleDetailEdit(detail: any) {
+function handleDetailEdit(detail: TenantApi.Detail) {
   // Open the edit modal from the details modal.
   editRecord.value = detail;
   reprovisionTenant.value = undefined;

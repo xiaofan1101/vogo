@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { SmsApi } from '#/api/notification-center/sms';
 import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
@@ -312,7 +314,7 @@ useFieldAccess('sms:template');
         :row-selection="batchRowSelection"
         row-key="id"
         @change="
-          (page: any) => {
+          (page: TablePaginationConfig) => {
             pagination.current = page.current || 1;
             loadData();
           }

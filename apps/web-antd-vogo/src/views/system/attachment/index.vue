@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+import type { UploadRequestOption } from 'ant-design-vue/es/vc-upload/interface';
+
 import type { AttachmentApi } from '#/api/system/attachment';
 
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
@@ -237,9 +240,9 @@ async function loadData() {
   }
 }
 
-function handleTableChange(pag: any) {
-  pagination.current = pag.current;
-  pagination.pageSize = pag.pageSize;
+function handleTableChange(pag: TablePaginationConfig) {
+  pagination.current = pag.current ?? 1;
+  pagination.pageSize = pag.pageSize ?? pagination.pageSize;
   loadData();
 }
 
@@ -339,7 +342,7 @@ async function cancelLargeUpload(key: string) {
   await largeUploads.cancel(key).catch(() => undefined);
 }
 
-async function handleUpload(options: any) {
+async function handleUpload(options: UploadRequestOption) {
   const { file, onError, onSuccess } = options;
   if (needsChunkedUpload(file as File)) {
     largeUploads.add(file as File);
@@ -353,7 +356,7 @@ async function handleUpload(options: any) {
     message.success($t('system.texts.uploadedArg0', { arg0: (file as File).name }));
     onSuccess?.({});
   } catch (error) {
-    onError?.(error);
+    onError?.(error instanceof Error ? error : new Error(String(error)));
   } finally {
     pendingUploads--;
     if (pendingUploads === 0) {

@@ -43,31 +43,65 @@ function safeDiagnosticReference(value: unknown) {
   return /^[a-zA-Z0-9._:-]+$/.test(value) ? value : '';
 }
 
+/** 响应体里报错用到的字段。 */
+interface ResponseErrorBody {
+  error?: unknown;
+  message?: unknown;
+  traceId?: unknown;
+}
+
+/** 请求失败时拿到的错误：axios 的错误对象，或请求层已经解开的响应体。这里只读下列字段。 */
+interface ResponseErrorLike extends ResponseErrorBody {
+  code?: unknown;
+  config?: { url?: unknown };
+  response?: {
+    config?: { url?: unknown };
+    data?: ResponseErrorBody;
+    headers?: Record<string, unknown> & { get?: (name: string) => unknown };
+    status?: number;
+    statusText?: string;
+  };
+}
+
+function asResponseError(error: unknown): ResponseErrorLike {
+  return typeof error === 'object' && error !== null ? error : {};
+}
+
 /** 代理管理报错附带的诊断参考号：响应里的追踪编号（traceId），没有时取响应头 X-Request-Id（服务端写入的同一个值）。 */
-function agentManagerDiagnosticReference(error: any, responseData: any) {
-  const headers = error?.response?.headers;
+function agentManagerDiagnosticReference(
+  error: ResponseErrorLike,
+  responseData: ResponseErrorBody,
+) {
+  const headers = error.response?.headers;
   return safeDiagnosticReference(
-    responseData?.traceId ?? headers?.get?.('x-request-id') ?? headers?.['x-request-id'],
+    responseData.traceId ?? headers?.get?.('x-request-id') ?? headers?.['x-request-id'],
   );
 }
 
-export function resolveResponseErrorMessage(msg: string, error: any, translate: typeof $t = $t) {
-  const status = error?.response?.status;
-  const responseData =
-    error?.response?.data ??
-    (error?.code !== undefined || typeof error?.message === 'string' ? error : {});
-  const bodyMessage = responseData?.error ?? responseData?.message ?? '';
+export function resolveResponseErrorMessage(
+  msg: string,
+  rawError: unknown,
+  translate: typeof $t = $t,
+): string {
+  const error = asResponseError(rawError);
+  const status = error.response?.status ?? 0;
+  const responseData: ResponseErrorBody =
+    error.response?.data ??
+    (error.code !== undefined || typeof error.message === 'string' ? error : {});
+  const rawMessage = responseData.error ?? responseData.message ?? '';
+  // 不是文字的提示（结构异常的响应体）不显示，改用请求层的通用提示。
+  const bodyMessage = typeof rawMessage === 'string' ? rawMessage : '';
 
   if (status === 404 || status === 405) {
     return translate('core.errors.apiNotFound');
   }
   if (status >= 400 && bodyMessage === 'success') {
-    return error?.response?.statusText || msg;
+    return error.response?.statusText || msg;
   }
   // 服务端已按请求语言（Accept-Language）翻译好提示，直接显示；提示是数据（如第三方原文）时原样显示。
   const message = bodyMessage || msg;
   // 代理管理的报错附带诊断参考号，便于管理员按追踪编号查服务端日志。
-  const requestUrl = error?.config?.url ?? error?.response?.config?.url ?? '';
+  const requestUrl = error.config?.url ?? error.response?.config?.url ?? '';
   if (typeof requestUrl === 'string' && requestUrl.includes('/agent-manager/')) {
     const reference = agentManagerDiagnosticReference(error, responseData);
     return reference

@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { MemberApi } from '#/api/member/member';
 import type { ListFilterValues } from '#/utils/list-filters';
 
@@ -165,7 +167,7 @@ useFieldAccess('member:checkin');
         :pagination="pagination"
         row-key="id"
         @change="
-          (page: any) => {
+          (page: TablePaginationConfig) => {
             pagination.current = page.current || 1;
             loadData();
           }

@@ -2,14 +2,15 @@ package repocheck
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 	authSource := readAccountValiditySource(t, "../../service/system/auth/auth.go")
-	userSource := readAccountValiditySource(t, "../../service/system/user/user.go")
-	middlewareSource := readAccountValiditySource(t, "../../middleware/permission.go")
+	userSource := readPackageSource(t, "../../service/system/user")
+	middlewareSource := readPackageSource(t, "../../middleware")
 	cmdSource := readAccountValiditySource(t, "../../router/admin/admin.go")
 
 	if !strings.Contains(authSource, "AccountEffectiveStatusAt(") {
@@ -64,14 +65,14 @@ func TestManagementContractsDoNotExposeDerivedEffectiveStatus(t *testing.T) {
 	for name, path := range map[string]string{
 		"user API":           "../../../api/admin/system/user.go",
 		"role API":           "../../../api/admin/system/role.go",
-		"management model":   "../../model/admin_operations.go",
+		"management model":   "../../model",
 		"bulk export model":  "../../model/bulk_data.go",
 		"controller mapping": "../../controller/admin/system/mapping.go",
-		"user service":       "../../service/system/user/user.go",
+		"user service":       "../../service/system/user",
 		"role service":       "../../service/system/role/role.go",
-		"export task":        "../../service/system/exporttask/export_task.go",
+		"export task":        "../../service/system/exporttask",
 	} {
-		source := readAccountValiditySource(t, path)
+		source := readSourceOrPackage(t, path)
 		for _, forbidden := range []string{"effectiveStatus", "EffectiveStatus", "effective_status"} {
 			if strings.Contains(source, forbidden) {
 				t.Fatalf("%s still exposes derived effective status through %q", name, forbidden)
@@ -100,4 +101,53 @@ func readAccountValiditySource(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(content)
+}
+
+// readPackageSource 读一个包里全部非测试 Go 文件：函数在包内按主题分文件，检查不依赖它落在哪个文件。
+func readPackageSource(t *testing.T, dir string) string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var source strings.Builder
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		source.WriteString(readAccountValiditySource(t, path))
+		source.WriteString("\n")
+	}
+	if source.Len() == 0 {
+		t.Fatalf("no Go source in %s", dir)
+	}
+	return source.String()
+}
+
+// readDeclaringFile 在包里找到声明 name 函数的那个文件并返回其内容，供需要按单个文件解析的检查使用。
+func readDeclaringFile(t *testing.T, dir, name string) string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		if source := readAccountValiditySource(t, path); strings.Contains(source, "\nfunc "+name+"(") {
+			return source
+		}
+	}
+	t.Fatalf("function %s not found in %s", name, dir)
+	return ""
+}
+
+// readSourceOrPackage 读一个文件，或一个目录下的整个包。
+func readSourceOrPackage(t *testing.T, path string) string {
+	t.Helper()
+	if strings.HasSuffix(path, ".go") {
+		return readAccountValiditySource(t, path)
+	}
+	return readPackageSource(t, path)
 }

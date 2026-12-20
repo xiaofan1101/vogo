@@ -18,6 +18,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 // Config 是一套对象存储的位置和凭据。
@@ -156,7 +158,7 @@ func Open(ctx context.Context, cfg Config, httpClient *http.Client) (Store, erro
 		return nil, errors.New("objectstore: endpoint and bucket are required")
 	}
 	if Rules(cfg.Driver).KeysRequired && (cfg.AccessKey == "" || cfg.SecretKey == "") {
-		return nil, fmt.Errorf("objectstore: %s requires an access key and a secret key", cfg.Driver)
+		return nil, gerror.Newf("objectstore: %s requires an access key and a secret key", cfg.Driver)
 	}
 	switch cfg.Driver {
 	case "s3":

@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { DictItemListFlags } from './dict-permissions';
 
 import type { DictDataApi } from '#/api/system/dict-data';
@@ -140,9 +142,9 @@ async function loadData() {
   }
 }
 
-function handleTableChange(pag: any) {
-  pagination.current = pag.current;
-  pagination.pageSize = pag.pageSize;
+function handleTableChange(pag: TablePaginationConfig) {
+  pagination.current = pag.current ?? 1;
+  pagination.pageSize = pag.pageSize ?? pagination.pageSize;
   loadData();
 }
 

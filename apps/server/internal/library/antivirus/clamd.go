@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
+
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 )
@@ -166,7 +168,7 @@ func (c *Clamd) streamChunks(conn net.Conn, reader io.Reader) error {
 			break
 		}
 		if readErr != nil {
-			return fmt.Errorf("读取待扫描文件失败: %w", readErr)
+			return gerror.Wrap(readErr, "读取待扫描文件失败")
 		}
 	}
 	if _, err := conn.Write(make([]byte, chunkHeaderBytes)); err != nil {
@@ -178,7 +180,7 @@ func (c *Clamd) streamChunks(conn net.Conn, reader io.Reader) error {
 // writeFailure 在发送失败时尽量读出 clamd 的回复：数据超过 StreamMaxLength 时，clamd 先回复错误再断开连接。
 func writeFailure(conn net.Conn, cause error) error {
 	if reply, err := readReply(conn); err == nil && reply != "" {
-		return fmt.Errorf("%w: 发送文件时 clamd 回复 %q", ErrUnavailable, preview(reply))
+		return gerror.Wrapf(ErrUnavailable, "发送文件时 clamd 回复 %q", preview(reply))
 	}
 	return unavailable("发送文件失败", cause)
 }
@@ -203,7 +205,7 @@ func parseScanReply(reply string) (Verdict, error) {
 			}
 		}
 	}
-	return Verdict{}, fmt.Errorf("%w: clamd 回复 %q", ErrUnavailable, preview(reply))
+	return Verdict{}, gerror.Wrapf(ErrUnavailable, "clamd 回复 %q", preview(reply))
 }
 
 // unavailable 是扫描路径上没有得到扫描结论的报错，只进日志（上传时换成 upload.scan_unavailable）。

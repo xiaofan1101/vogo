@@ -53,7 +53,7 @@ func TestAlertReceiverFingerprintRequiresMasterKey(t *testing.T) {
 }
 
 func TestAlertCooldownAndDedupeNeverCompareRandomizedCiphertext(t *testing.T) {
-	source := readJobCenterServiceSource(t, "agent.go")
+	source := readAgentSource(t)
 	for _, expected := range []string{
 		"receiverFingerprint", "previous.payload->>'receiverFingerprint'=$13",
 		"ON CONFLICT (tenant_id,dedupe_key,channel)",

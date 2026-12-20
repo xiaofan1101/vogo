@@ -2,28 +2,27 @@ package user
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"testing"
+	"vogo/internal/test/sourcecheck"
 )
 
 func TestSecurityMutationsAdvanceAuthoritativeSessionVersionInsideTenantTransaction(t *testing.T) {
 	targets := []struct {
-		file        string
+		dir         string
 		receiver    string
 		methods     []string
 		versionCall string
 		cleanupCall string
 	}{
 		{
-			file:        "user.go",
+			dir:         ".",
 			receiver:    "sUser",
 			methods:     []string{"Edit", "Delete", "SetStatus", "ResetPassword", "Lock", "ChangePassword"},
 			versionCall: "BumpAdminSessionVersionTx",
 			cleanupCall: "CleanupAdminSessionCache",
 		},
 		{
-			file:        "../../member/member.go",
+			dir:         "../../member",
 			receiver:    "sMember",
 			methods:     []string{"Edit", "Delete", "SetStatus", "ResetPassword"},
 			versionCall: "BumpMemberSessionVersionTx",
@@ -32,10 +31,7 @@ func TestSecurityMutationsAdvanceAuthoritativeSessionVersionInsideTenantTransact
 	}
 
 	for _, target := range targets {
-		parsed, err := parser.ParseFile(token.NewFileSet(), target.file, nil, 0)
-		if err != nil {
-			t.Fatalf("parse %s: %v", target.file, err)
-		}
+		parsed := sourcecheck.ParsePackage(t, target.dir, 0)
 		for _, method := range target.methods {
 			function := findSecurityMutationMethod(t, parsed, target.receiver, method)
 			callback := findTenantTransactionCallback(function.Body)
@@ -61,16 +57,13 @@ func TestSecurityMutationsAdvanceAuthoritativeSessionVersionInsideTenantTransact
 
 func TestUserAndMemberListsOwnShortTenantSnapshots(t *testing.T) {
 	for _, target := range []struct {
-		file     string
+		dir      string
 		receiver string
 	}{
-		{file: "user.go", receiver: "sUser"},
-		{file: "../../member/member.go", receiver: "sMember"},
+		{dir: ".", receiver: "sUser"},
+		{dir: "../../member", receiver: "sMember"},
 	} {
-		parsed, err := parser.ParseFile(token.NewFileSet(), target.file, nil, 0)
-		if err != nil {
-			t.Fatalf("parse %s: %v", target.file, err)
-		}
+		parsed := sourcecheck.ParsePackage(t, target.dir, 0)
 		function := findSecurityMutationMethod(t, parsed, target.receiver, "List")
 		transactionFunction := function
 		if target.receiver == "sMember" {

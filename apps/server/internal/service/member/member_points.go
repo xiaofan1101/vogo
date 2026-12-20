@@ -11,6 +11,8 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -91,4 +93,69 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjus
 		return nil, err
 	}
 	return &output, nil
+}
+
+func memberAdjustPointsUpdateSQL() string {
+	return `UPDATE tenant_member
+	   SET points = points + $1, updated_by = $2, updated_at = $3
+	 WHERE id = $4
+	   AND tenant_id = $5
+	   AND deleted_at IS NULL
+	   AND points + $1 >= 0`
+}
+
+func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogListInput) (*model.MemberPointsLogListOutput, error) {
+	// 页面列表：总数只数到上限，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
+		return nil, err
+	}
+	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	filters, err := listfilter.Prepare(ctx, nil, bizctx.TenantIDOrDefault(ctx), "memberPointsLog", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	dataScope, err := systemaccess.CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
+		model := memberChildListModel(dao.TenantMemberPointsLog.Ctx(ctx), "l", tenantId)
+		model = applyMemberRowScope(ctx, model, tenantId, "l.member_id", dataScope)
+		if req.MemberId > 0 {
+			model = model.Where("l.member_id", req.MemberId)
+		}
+		model = createdRange.Apply(model, "l.created_at")
+		if req.Username != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "m.username ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.Username)))
+		}
+		if req.ChangeType != "" {
+			model = model.Where("l.change_type", strings.TrimSpace(req.ChangeType))
+		}
+		return applyMemberPointsReasonKeyword(ctx, model, req.Reason)
+	}
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
+	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
+	if err != nil {
+		return nil, err
+	}
+	order := listfilter.Order(ctx, "memberPointsLog", "l.", "l.created_at DESC, l.id DESC")
+	ids, err := memberChildPageIDs(buildModel(), "l", order, req.Page, req.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	var items []model.MemberPointsLogItem
+	if len(ids) > 0 {
+		if err := memberChildPageModel(dao.TenantMemberPointsLog.Ctx(ctx), "l", tenantId, ids).
+			Fields("l.id, l.member_id, COALESCE(m.username, '') AS username, l.change_type, l.points, l.balance, l.reason, l.created_at").
+			Order(order).
+			Scan(&items); err != nil {
+			return nil, err
+		}
+	}
+	return &model.MemberPointsLogListOutput{Items: localizeMemberPointsLogItems(ctx, items), Total: total, TotalCapped: totalCapped}, nil
 }

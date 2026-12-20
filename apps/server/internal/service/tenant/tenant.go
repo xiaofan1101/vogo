@@ -10,6 +10,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/lib/pq"
@@ -337,7 +338,7 @@ func (s *sTenant) initTenantAgentRuntime(
 		Description: "Default Agent runtime environment", IsDefault: true, Status: "enabled",
 		CreatedBy: userId, UpdatedBy: userId,
 	}).Insert(); err != nil {
-		return fmt.Errorf("创建默认 Agent 运行环境失败: %w", err)
+		return gerror.Wrap(err, "创建默认 Agent 运行环境失败")
 	}
 	if _, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Data(do.AgentConfiguration{
 		Id: snowflake.GenID(), TenantId: tenantId, RuntimeEnvironmentId: environmentId,
@@ -346,7 +347,7 @@ func (s *sTenant) initTenantAgentRuntime(
 		Settings:       gjson.New(map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}),
 		Revision:       1, Status: "enabled", CreatedBy: userId, UpdatedBy: userId,
 	}).Insert(); err != nil {
-		return fmt.Errorf("创建默认 Task Agent 配置失败: %w", err)
+		return gerror.Wrap(err, "创建默认 Task Agent 配置失败")
 	}
 	return nil
 }
@@ -366,7 +367,7 @@ func (s *sTenant) getPackageMenuIds(ctx context.Context, packageId string) ([]in
 	}
 	var ids []int64
 	if err := json.Unmarshal([]byte(val.String()), &ids); err != nil {
-		return nil, fmt.Errorf("解析套餐菜单权限失败: %w", err)
+		return nil, gerror.Wrap(err, "解析套餐菜单权限失败")
 	}
 	return ids, nil
 }
@@ -408,13 +409,13 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 		IsBuiltin: true, DataScope: 1, FieldPermissions: gjson.New(tenantAdminFieldPermissions), Status: 1, Sort: 1,
 		Remark: "role.seed.tenant_admin_remark", CreatedBy: actorUserId,
 	}).Insert(); err != nil {
-		return fmt.Errorf("创建租户管理员角色失败: %w", err)
+		return gerror.Wrap(err, "创建租户管理员角色失败")
 	}
 
 	if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{
 		Id: snowflake.GenID(), TenantId: tenantId, UserId: adminUserId, RoleId: roleId,
 	}).Insert(); err != nil {
-		return fmt.Errorf("绑定租户管理员角色失败: %w", err)
+		return gerror.Wrap(err, "绑定租户管理员角色失败")
 	}
 
 	allowed := menuseed.BuildTenantSeedMenuAllowSet(defaultMenus, packageMenuIds)
@@ -448,14 +449,14 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 			Type: row.Type, AuthCode: row.AuthCode, Redirect: row.Redirect, HideInMenu: row.HideInMenu,
 			AffixTab: row.AffixTab, KeepAlive: row.KeepAlive, Link: row.Link, IframeSrc: row.IframeSrc, Status: row.Status, Sort: row.Sort, Remark: row.Remark, CreatedBy: actorUserId,
 		}).Insert(); err != nil {
-			return fmt.Errorf("初始化租户菜单失败: %w", err)
+			return gerror.Wrap(err, "初始化租户菜单失败")
 		}
 
 		if !recyclecatalog.IsDeletedDataPermission(row.AuthCode) {
 			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
 				Id: snowflake.GenID(), TenantId: tenantId, RoleId: roleId, MenuId: newId,
 			}).Insert(); err != nil {
-				return fmt.Errorf("绑定租户菜单权限失败: %w", err)
+				return gerror.Wrap(err, "绑定租户菜单权限失败")
 			}
 		}
 

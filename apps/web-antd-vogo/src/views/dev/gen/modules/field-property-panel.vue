@@ -7,6 +7,7 @@ import { computed } from 'vue';
 
 import { $t } from '#/locales';
 
+import { isManagedColumn, isReferenceCandidate, referenceTableOptions } from './column-rules';
 import {
   commonFormProps,
   commonTableProps,
@@ -15,6 +16,7 @@ import {
   designTypes,
   getDesignTypeLabel,
 } from './field-library';
+import { queryModes } from './query-modes';
 
 defineOptions({ name: 'FieldPropertyPanel' });
 
@@ -22,11 +24,14 @@ const props = defineProps<{
   field?: null | VisualField;
   selects: GenApi.SelectsData;
   tableOptions: GenApi.TableItem[];
+  tableName: string;
 }>();
 
 const emit = defineEmits<{
   'update:field': [field: VisualField];
 }>();
+
+const refTables = computed(() => referenceTableOptions(props.tableName, props.selects.refTables));
 
 const designTypeOptions = computed(() =>
   Object.entries(designTypes.value).map(([value, config]) => ({
@@ -45,13 +50,20 @@ const formPropConfigs = computed(() => {
   return designTypes.value[props.field.designType]?.form || commonFormProps.value;
 });
 
-const queryTypeOptions = computed(() => [
-  { label: $t('dev.texts.equals'), value: 'eq' },
-  { label: $t('dev.texts.contains'), value: 'like' },
-  { label: $t('dev.texts.range'), value: 'between' },
-  { label: $t('dev.texts.greaterThan'), value: 'gt' },
-  { label: $t('dev.texts.lessThan'), value: 'lt' },
-]);
+const queryOptions = computed(() => {
+  if (!props.field) return [];
+  const labels: Record<string, string> = {
+    '=': $t('dev.texts.equals'),
+    'LIKE %...%': $t('dev.texts.contains'),
+    BETWEEN: $t('dev.texts.range'),
+    '>': $t('dev.texts.greaterThan'),
+    '<': $t('dev.texts.lessThan'),
+  };
+  return queryModes(props.field.goType, props.field.dbType).map((value) => ({
+    value,
+    label: labels[value] ?? value,
+  }));
+});
 
 const flagOptions = computed(() => [
   { label: $t('dev.texts.yes'), value: 1 },
@@ -94,16 +106,12 @@ function updateField<K extends keyof VisualField>(
 
 function handleDesignTypeChange(type: string) {
   if (!props.field) return;
-  const config = designTypes.value[type];
-  const nextField = cloneField(props.field);
+  // 已经建表，控件只决定展示，不能替换实际列的物理类型、查询条件或通用布局。
   emit('update:field', {
-    ...nextField,
-    dbType: config?.defaultDbType || nextField.dbType,
+    ...cloneField(props.field),
     designType: type,
-    goType: config?.defaultGoType || nextField.goType,
-    tsType: config?.defaultTsType || nextField.tsType,
-    _formProps: defaultFormProps(type),
-    _tableProps: defaultTableProps(type),
+    _formProps: { ...defaultFormProps(type), span: props.field._formProps?.span },
+    _tableProps: { ...defaultTableProps(type), ...props.field._tableProps },
   });
 }
 
@@ -126,9 +134,20 @@ function updateOptions(field: VisualField, key: string, value: string) {
   emit('update:field', nextField);
 }
 
-function propValue(field: VisualField, scope: 'form' | 'table', item: PropConfig) {
+function propValue(field: VisualField, scope: 'form' | 'table', item: PropConfig): unknown {
   const propsData = scope === 'form' ? getFormProps(field) : getTableProps(field);
-  return propsData[item.key] as any;
+  return propsData[item.key];
+}
+
+/** 开关的开、关值默认是布尔值，只在文本框里转成文字，保留原配置类型。 */
+function scalarPropValue(
+  field: VisualField,
+  scope: 'form' | 'table',
+  item: PropConfig,
+): number | string | undefined {
+  const value = propValue(field, scope, item);
+  if (item.type === 'input' && typeof value === 'boolean') return String(value);
+  return typeof value === 'number' || typeof value === 'string' ? value : undefined;
 }
 
 function setPropValue(
@@ -175,32 +194,39 @@ function setPropValue(
           <a-input :value="field.comment" @update:value="updateField(field, 'comment', $event)" />
         </a-form-item>
         <a-form-item :label="$t('dev.texts.fieldName')">
-          <a-input :value="field.name" @update:value="updateField(field, 'name', $event)" />
+          <a-input :value="field.name" readonly />
         </a-form-item>
         <a-form-item :label="$t('dev.texts.databaseType')">
-          <a-input :value="field.dbType" @update:value="updateField(field, 'dbType', $event)" />
+          <a-input :value="field.dbType" readonly />
         </a-form-item>
         <a-form-item :label="$t('dev.texts.goType')">
-          <a-input :value="field.goType" @update:value="updateField(field, 'goType', $event)" />
+          <a-input :value="field.goType" readonly />
         </a-form-item>
         <a-form-item :label="$t('dev.texts.typescriptType')">
-          <a-input :value="field.tsType" @update:value="updateField(field, 'tsType', $event)" />
+          <a-input :value="field.tsType" readonly />
+        </a-form-item>
+        <a-form-item v-if="isReferenceCandidate(field)" :label="$t('dev.texts.referenceTable')">
+          <a-select
+            :value="field.refTable || undefined"
+            :options="refTables"
+            allow-clear
+            data-test="ref-table"
+            show-search
+            @update:value="updateField(field, 'refTable', $event ?? '')"
+          />
         </a-form-item>
         <a-form-item :label="$t('dev.texts.queryOperator')">
           <a-select
-            :options="queryTypeOptions"
-            :value="field.queryType"
-            @update:value="updateField(field, 'queryType', $event)"
+            :disabled="queryOptions.length === 0"
+            :options="queryOptions"
+            :value="queryOptions.length ? field.queryWhere : undefined"
+            @update:value="updateField(field, 'queryWhere', $event)"
           />
         </a-form-item>
 
         <a-divider orientation="left">{{ $t('dev.texts.fieldSwitches') }}</a-divider>
         <a-form-item :label="$t('dev.texts.primaryKey')">
-          <a-segmented
-            :options="flagOptions"
-            :value="field.isPk"
-            @update:value="updateField(field, 'isPk', $event)"
-          />
+          <a-segmented :options="flagOptions" :value="field.isPk" disabled />
         </a-form-item>
         <a-form-item :label="$t('dev.texts.list')">
           <a-segmented
@@ -210,9 +236,8 @@ function setPropValue(
           />
         </a-form-item>
         <a-form-item :label="$t('dev.texts.edit2')">
-          <!-- 主键永远不进编辑表单，生成时也会忽略它的可编辑设置。 -->
           <a-segmented
-            :disabled="field.name === 'id'"
+            :disabled="isManagedColumn(field.name)"
             :options="flagOptions"
             :value="field.isEdit"
             @update:value="updateField(field, 'isEdit', $event)"
@@ -221,7 +246,8 @@ function setPropValue(
         <a-form-item :label="$t('dev.texts.search')">
           <a-segmented
             :options="flagOptions"
-            :value="field.isQuery"
+            :disabled="queryOptions.length === 0"
+            :value="queryOptions.length ? field.isQuery : 0"
             @update:value="updateField(field, 'isQuery', $event)"
           />
         </a-form-item>
@@ -242,7 +268,7 @@ function setPropValue(
           <a-input
             v-if="item.type === 'input'"
             :placeholder="item.placeholder"
-            :value="propValue(field, 'table', item)"
+            :value="scalarPropValue(field, 'table', item)"
             @update:value="setPropValue(field, 'table', item, $event)"
           />
           <a-input-number
@@ -256,7 +282,7 @@ function setPropValue(
             allow-clear
             :options="item.options"
             :placeholder="item.placeholder"
-            :value="propValue(field, 'table', item)"
+            :value="scalarPropValue(field, 'table', item)"
             @update:value="setPropValue(field, 'table', item, $event)"
           />
           <a-switch
@@ -280,14 +306,14 @@ function setPropValue(
             allow-clear
             :options="tableSelectOptions"
             :placeholder="item.placeholder"
-            :value="propValue(field, 'form', item)"
+            :value="scalarPropValue(field, 'form', item)"
             show-search
             @update:value="setPropValue(field, 'form', item, $event)"
           />
           <a-input
             v-else-if="item.type === 'input'"
             :placeholder="item.placeholder"
-            :value="propValue(field, 'form', item)"
+            :value="scalarPropValue(field, 'form', item)"
             @update:value="setPropValue(field, 'form', item, $event)"
           />
           <a-input-number
@@ -301,7 +327,7 @@ function setPropValue(
             allow-clear
             :options="item.options"
             :placeholder="item.placeholder"
-            :value="propValue(field, 'form', item)"
+            :value="scalarPropValue(field, 'form', item)"
             @update:value="setPropValue(field, 'form', item, $event)"
           />
           <a-switch

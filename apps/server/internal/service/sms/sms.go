@@ -13,6 +13,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -357,7 +358,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 	// A caller-owned transaction would delay the sending intent commit until
 	// after the provider call, and roll it back on an unknown delivery outcome.
 	if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
-		return nil, fmt.Errorf("SMS delivery cannot run inside a transaction")
+		return nil, gerror.New("SMS delivery cannot run inside a transaction")
 	}
 	requestID := strings.TrimSpace(input.RequestId)
 	// 后台手动发送（channel 为空）只接受手动请求标识；通知投递传入渠道配置，使用 sys: 开头的系统请求标识。

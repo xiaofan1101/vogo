@@ -129,6 +129,8 @@ export function createChunkedUpload(file: File, options: ChunkedUploadOptions): 
   let controller = new AbortController();
   // 用户取消或离开页面时停止：cancel 还要删除服务器上的分片，pause 保留。
   let stopping: 'cancel' | 'pause' | undefined;
+  // 暂停、取消在别的回调里改 stopping，循环条件每次都要读当前值。
+  const isStopping = () => stopping !== undefined;
   let running: Promise<string | undefined> | undefined;
 
   function update(patch: Partial<ChunkedUploadSnapshot>) {
@@ -206,7 +208,7 @@ export function createChunkedUpload(file: File, options: ChunkedUploadOptions): 
     }
     let failure: unknown;
     const worker = async () => {
-      while (missing.length > 0 && failure === undefined && !stopping) {
+      while (missing.length > 0 && failure === undefined && !isStopping()) {
         const index = missing.shift() as number;
         try {
           await uploadChunk(index, state.chunkSize);

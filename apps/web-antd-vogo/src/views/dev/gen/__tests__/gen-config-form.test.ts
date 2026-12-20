@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   detail: vi.fn(),
   edit: vi.fn(),
   menus: vi.fn(),
+  sync: vi.fn(),
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('vue-router', () => ({
@@ -39,7 +40,7 @@ vi.mock('#/api/dev/gen', () => ({
     tableAligns: [],
   })),
   previewGenCodeApi: vi.fn(),
-  syncGenColumnsApi: vi.fn(),
+  syncGenColumnsApi: api.sync,
 }));
 vi.mock('#/api/system/menu', () => ({ getMenuListApi: api.menus }));
 vi.mock('@vben/common-ui', () => ({
@@ -199,6 +200,109 @@ describe('gen config form', () => {
     expect(savedMenu().pid).toBe('menu-users');
   });
 
+  it('blocks stale saves while syncing columns and until a failed reload is retried', async () => {
+    const sync = Promise.withResolvers<boolean>();
+    api.sync.mockReturnValueOnce(sync.promise);
+    const host = await mountPage();
+    host.querySelector<HTMLElement>('[data-test="icon-picker"]')!.click();
+    await flush();
+    [...host.querySelectorAll<HTMLElement>('.ant-tabs-tab')]
+      .find((tab) => tab.textContent?.trim() === 'dev.texts.mainTableFields')!
+      .click();
+    await flush();
+    const button = (label: string) =>
+      [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
+    button('dev.texts.synchronizeFields').click();
+    await save();
+    expect(api.sync).toHaveBeenCalledExactlyOnceWith('gen-1', false);
+    expect(api.edit).not.toHaveBeenCalled();
+    api.detail.mockRejectedValueOnce(new Error('reload failed'));
+    sync.resolve(true);
+    await flush();
+    await save();
+    expect(api.edit).not.toHaveBeenCalled();
+    button('common.refresh').click();
+    await flush();
+    await save();
+    expect(api.edit).toHaveBeenCalledOnce();
+    expect(savedMenu().icon).toBe('lucide:users');
+  });
+
+  it('keeps unsaved menu and column edits on sync without writing them automatically', async () => {
+    const base = await api.detail();
+    const original = {
+      id: 1,
+      name: 'title',
+      dc: 'Original',
+      goType: 'string',
+      sqlType: 'text',
+      queryWhere: 'LIKE %...%',
+      isQuery: true,
+    };
+    api.detail.mockResolvedValueOnce({ ...structuredClone(base), masterColumns: [original] });
+    api.detail.mockResolvedValue({
+      ...structuredClone(base),
+      masterColumns: [
+        { ...original, dc: 'Original', goType: 'int', sqlType: 'integer', queryWhere: '=' },
+        { id: 2, name: 'new_col', goType: 'int', sqlType: 'integer' },
+      ],
+    });
+    api.sync.mockResolvedValue(true);
+    const host = await mountPage();
+    host.querySelector<HTMLElement>('[data-test="icon-picker"]')!.click();
+    await flush();
+    const tab = [...host.querySelectorAll<HTMLElement>('.ant-tabs-tab')].find(
+      (item) => item.textContent?.trim() === 'dev.texts.mainTableFields',
+    )!;
+    tab.click();
+    await flush();
+    const label = host.querySelector<HTMLInputElement>('.ant-table-row td input.ant-input')!;
+    label.value = 'Edited';
+    label.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    const button = [...host.querySelectorAll('button')].find(
+      (item) => item.textContent?.trim() === 'dev.texts.synchronizeFields',
+    )!;
+    button.click();
+    await flush();
+    expect(api.sync).toHaveBeenCalledWith('gen-1', false);
+    expect(api.edit).not.toHaveBeenCalled();
+    await save();
+    expect(savedMenu().icon).toBe('lucide:users');
+    expect(JSON.parse(api.edit.mock.lastCall![0].masterColumns)).toMatchObject([
+      { name: 'title', dc: 'Edited', goType: 'int', queryWhere: '=' },
+      { name: 'new_col' },
+    ]);
+  });
+
+  it('disables both query controls for JSON columns', async () => {
+    api.detail.mockResolvedValue({
+      ...(await api.detail()),
+      masterColumns: [
+        {
+          id: 1,
+          name: 'metadata',
+          goType: '*gjson.Json',
+          sqlType: 'jsonb',
+          isQuery: false,
+          queryWhere: '',
+          formGridSpan: 1,
+        },
+      ],
+    });
+    const host = await mountPage();
+    [...host.querySelectorAll<HTMLElement>('.ant-tabs-tab')]
+      .find((tab) => tab.textContent?.trim() === 'dev.texts.mainTableFields')!
+      .click();
+    await flush();
+    const headers = [...host.querySelectorAll('.ant-table-thead th')];
+    const cells = host.querySelectorAll('.ant-table-tbody tr.ant-table-row td');
+    for (const label of ['dev.texts.search', 'dev.texts.queryCondition']) {
+      const index = headers.findIndex((cell) => cell.textContent?.trim() === label);
+      expect(cells[index]?.querySelector('input')?.disabled).toBe(true);
+    }
+  });
+
   it('does not let the primary key be marked editable', async () => {
     const column = (name: string, isEdit: boolean) => ({
       align: 'left',
@@ -232,7 +336,12 @@ describe('gen config form', () => {
     });
     api.detail.mockResolvedValue({
       ...(await api.detail()),
-      masterColumns: [column('id', false), column('title', true)],
+      masterColumns: [
+        column('id', false),
+        column('title', true),
+        { ...column('created_by', true), id: 3 },
+        { ...column('tenant_id', true), id: 4 },
+      ],
     });
     const host = await mountPage();
     [...host.querySelectorAll<HTMLElement>('.ant-tabs-tab')]
@@ -245,6 +354,7 @@ describe('gen config form', () => {
     ].map((row) => row.querySelector<HTMLInputElement>('td .ant-checkbox-input')!);
     expect(editableBoxes[0]!.disabled).toBe(true);
     expect(editableBoxes[1]!.disabled).toBe(false);
+    expect(editableBoxes.slice(2).map((box) => box.disabled)).toEqual([true, true]);
   });
 
   it('lets reference columns pick a referenced table or mark themselves as not a reference', async () => {

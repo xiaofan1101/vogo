@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/datadir"
@@ -301,7 +302,7 @@ func primaryKeyColumns(ctx context.Context, tenantId string, source backupTableS
 			 ORDER BY k.ord`, source.qualified())
 	})
 	if err == nil && len(keys) == 0 {
-		err = fmt.Errorf("备份表 %s 没有主键，不能按批断点续做", source.qualified())
+		err = gerror.Newf("备份表 %s 没有主键，不能按批断点续做", source.qualified())
 	}
 	return keys, err
 }

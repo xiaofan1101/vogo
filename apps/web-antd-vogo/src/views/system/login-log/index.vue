@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { LoginLogApi } from '#/api/system/login-log';
 
 import { computed, onMounted, reactive, ref, watch } from 'vue';
@@ -86,9 +88,9 @@ async function loadData() {
   }
 }
 
-function handleTableChange(pag: any) {
-  pagination.current = pag.current;
-  pagination.pageSize = pag.pageSize;
+function handleTableChange(pag: TablePaginationConfig) {
+  pagination.current = pag.current ?? 1;
+  pagination.pageSize = pag.pageSize ?? pagination.pageSize;
   loadData();
 }
 

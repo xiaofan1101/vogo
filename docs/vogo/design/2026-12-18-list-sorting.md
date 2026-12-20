@@ -68,8 +68,8 @@
 
 | 列表或读取方 | 当前顺序 | 位置 | 问题和处理 |
 | --- | --- | --- | --- |
-| 用户列表 | `u.sort ASC, u.id ASC` | [user.go:392](../../../apps/server/internal/service/system/user/user.go) | 移除 `sort` 后改为 `u.id DESC` |
-| 用户列表里的角色标签 | `r.sort ASC, r.id ASC` | [user.go:500](../../../apps/server/internal/service/system/user/user.go) | 随 `admin_role` 的决定 |
+| 用户列表 | `u.sort ASC, u.id ASC` | [user_list.go:120](../../../apps/server/internal/service/system/user/user_list.go) | 移除 `sort` 后改为 `u.id DESC` |
+| 用户列表里的角色标签 | `r.sort ASC, r.id ASC` | [user_list.go:253](../../../apps/server/internal/service/system/user/user_list.go) | 随 `admin_role` 的决定 |
 | 角色列表（用户编辑页、身份源页的角色选项也取自这里） | `r.sort ASC, r.id ASC` | [role.go:163](../../../apps/server/internal/service/system/role/role.go) | 随 `admin_role` 的决定 |
 | 岗位列表（用户编辑页的岗位选项也取自这里） | `sort ASC, id ASC` | [post.go:71](../../../apps/server/internal/service/system/org/post.go) | 保留 |
 | 部门树、角色数据范围的部门树 | `sort, id` | [dept.go:77](../../../apps/server/internal/service/system/org/dept.go)、[role_permissions.go:264](../../../apps/server/internal/service/system/role/role_permissions.go) | 保留 |
@@ -80,20 +80,20 @@
 | 图库、锁屏图片 | `sort ASC, id ASC` | [gallery.go:121、253](../../../apps/server/internal/service/system/gallery/gallery.go) | 保留。锁屏图片按这个顺序取前若干张 |
 | 后台公告管理列表 | `sort ASC, id DESC` | [notice.go:80](../../../apps/server/internal/service/notification/notice.go) | 唯一键方向和其他人工顺序相反。随 `admin_notice` 的决定 |
 | 后台公告收件箱 | `COALESCE(published_at, created_at) DESC, r.id DESC` | [notice.go:365](../../../apps/server/internal/service/notification/notice.go) | 不用 `sort` |
-| 告警规则列表 | `sort ASC, id DESC` | [monitor_alert.go:176](../../../apps/server/internal/service/monitor/monitor_alert.go) | 和下一行评估的 `id ASC` 方向不一致 |
-| 告警规则评估 | `sort ASC, id ASC` | [monitor_alert.go:611](../../../apps/server/internal/service/monitor/monitor_alert.go) | 逐条评估，错误汇总后返回 |
+| 告警规则列表 | `sort ASC, id DESC` | [monitor_alert.go:174](../../../apps/server/internal/service/monitor/monitor_alert.go) | 和下一行评估的 `id ASC` 方向不一致 |
+| 告警规则评估 | `sort ASC, id ASC` | [monitor_alert_evaluate.go:36](../../../apps/server/internal/service/monitor/monitor_alert_evaluate.go) | 逐条评估，错误汇总后返回 |
 | 配置项列表、导出、同步 | `sort, key, id`（导出为 `sort, key`） | [items.go:76、417](../../../apps/server/internal/service/configcenter/items.go)、[sync.go:232](../../../apps/server/internal/service/configcenter/sync.go) | 随 `config_item` 的决定 |
 | 配置发布快照 | `sort ASC, key ASC` | [release.go:444](../../../apps/server/internal/service/configcenter/release.go) | 读出后放进 map，顺序不进入发布内容 |
-| 配置中心环境、集群 | `sort ASC, id ASC` | [catalog.go:270、398](../../../apps/server/internal/service/configcenter/catalog.go)、[sync.go:62](../../../apps/server/internal/service/configcenter/sync.go) | 专用逻辑 |
-| 会员分组（会员列表、会员通知页的分组选项也取自这里） | `sort ASC, id ASC` | [member_operations.go:100](../../../apps/server/internal/service/member/member_operations.go) | 保留 |
-| 会员等级（会员列表的等级选项也取自这里） | `sort ASC, id ASC` | [member.go:1054](../../../apps/server/internal/service/member/member.go) | 随 `tenant_member_level` 的决定 |
-| 会员菜单 | `sort ASC, id ASC` | [member_operations.go:294、1303](../../../apps/server/internal/service/member/member_operations.go) | 保留 |
-| 会员通知管理列表 | `n.sort ASC, n.created_at DESC` | [member_operations.go:641](../../../apps/server/internal/service/member/member_operations.go) | 缺唯一键 |
-| 会员列表 | `m.created_at DESC, m.id DESC` | [member.go:450](../../../apps/server/internal/service/member/member.go) | 保留，已有同样写法的 `idx_tenant_member_created_at` |
+| 配置中心环境、集群 | `sort ASC, id ASC` | [catalog.go:271、399](../../../apps/server/internal/service/configcenter/catalog.go)、[sync.go:62](../../../apps/server/internal/service/configcenter/sync.go) | 专用逻辑 |
+| 会员分组（会员列表、会员通知页的分组选项也取自这里） | `sort ASC, id ASC` | [member_operations.go:89](../../../apps/server/internal/service/member/member_operations.go) | 保留 |
+| 会员等级（会员列表的等级选项也取自这里） | `sort ASC, id ASC` | [member_level.go:56](../../../apps/server/internal/service/member/member_level.go) | 随 `tenant_member_level` 的决定 |
+| 会员菜单 | `sort ASC, id ASC` | [member_menu.go:30](../../../apps/server/internal/service/member/member_menu.go)、[member_portal_account.go:347](../../../apps/server/internal/service/member/member_portal_account.go) | 保留 |
+| 会员通知管理列表 | `n.sort ASC, n.created_at DESC` | [member_notice.go:58](../../../apps/server/internal/service/member/member_notice.go) | 缺唯一键 |
+| 会员列表 | `m.created_at DESC, m.id DESC` | [member_list.go:174](../../../apps/server/internal/service/member/member_list.go) | 保留，已有同样写法的 `idx_tenant_member_created_at` |
 | 租户列表 | `t.sort ASC, t.created_at DESC` | [tenant.go:110](../../../apps/server/internal/service/tenant/tenant.go) | 缺唯一键 |
 | Agent 中心的租户选项 | `sort ASC, created_at ASC` | [admin_environment.go:140](../../../apps/server/internal/service/agentmanager/admin_environment.go) | 缺唯一键。随 `public.tenant` 的决定 |
 | 套餐列表（租户编辑页的套餐选项也取自这里） | `tp.sort ASC, tp.created_at DESC` | [tenant_package.go:96](../../../apps/server/internal/service/tenant/tenant_package.go) | 缺唯一键。改为 `tp.sort ASC, tp.id ASC` |
-| 订阅订单、支付、退款、发票、合同 | `created_at DESC` | [commerce.go:316、634、668、867、1019](../../../apps/server/internal/service/commerce/commerce.go) | 缺唯一键，追加 `id DESC` |
+| 订阅订单、支付、退款、发票、合同 | `created_at DESC` | [commerce_order.go:46](../../../apps/server/internal/service/commerce/commerce_order.go)、[commerce_payment.go:98](../../../apps/server/internal/service/commerce/commerce_payment.go)、[commerce_refund.go:68](../../../apps/server/internal/service/commerce/commerce_refund.go)、[commerce_invoice.go:86](../../../apps/server/internal/service/commerce/commerce_invoice.go)、[commerce_contract.go:71](../../../apps/server/internal/service/commerce/commerce_contract.go) | 缺唯一键，追加 `id DESC` |
 | 租户续费记录 | `created_at DESC` | [tenant.go:610](../../../apps/server/internal/service/tenant/tenant.go) | 缺唯一键，追加 `id DESC` |
 | 备份记录 | `created_at DESC` | [tenant_backup.go](../../../apps/server/internal/service/tenant/backup/tenant_backup.go) | 缺唯一键，追加 `id DESC` |
 | 执行记录 | `e.created_at DESC` | [admin_execution.go](../../../apps/server/internal/service/jobcenter/admin_execution.go) | 大表，缺唯一键，追加 `e.id DESC` |
@@ -102,10 +102,10 @@
 | Agent 证书机构 | `a.created_at DESC` | [admin_certificate.go](../../../apps/server/internal/service/agentmanager/admin_certificate.go) | 缺唯一键，追加 `a.id DESC` |
 | 运行环境、节点配置 | `e.is_default DESC, e.created_at ASC`（节点配置再加 `c.agent_type ASC`） | [admin_environment.go:99、177、478](../../../apps/server/internal/service/agentmanager/admin_environment.go) | 缺唯一键，末尾追加 `id ASC` |
 | Task Agent 配置 | `e.is_default DESC, e.created_at ASC` | [admin_configuration.go](../../../apps/server/internal/service/jobcenter/admin_configuration.go) | 缺唯一键，末尾追加 `id ASC` |
-| 会员通知的接收人 | `r.created_at DESC` | [member_operations.go:961](../../../apps/server/internal/service/member/member_operations.go) | 大表，缺唯一键，追加 `r.id DESC` |
+| 会员通知的接收人 | `r.created_at DESC` | [member_notice.go:403](../../../apps/server/internal/service/member/member_notice.go) | 大表，缺唯一键，追加 `r.id DESC` |
 | 文章、文档、门户文档 | `a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC` | [cms.go:369](../../../apps/server/internal/service/content/cms.go)、[cms_document.go:389](../../../apps/server/internal/service/content/cms_document.go)、[cms_document_public.go:116](../../../apps/server/internal/service/content/cms_document_public.go) | 保留，已有同样写法的索引 |
 | 文档分类、门户分类 | `cat.sort ASC, cat.id ASC` | [cms_document.go:50](../../../apps/server/internal/service/content/cms_document.go)、[cms_document_public.go:76](../../../apps/server/internal/service/content/cms_document_public.go) | 保留 |
-| 任务依赖 | `sort ASC, id ASC` | [jobcenter/agent.go:951](../../../apps/server/internal/service/jobcenter/agent.go) | 专用逻辑 |
+| 任务依赖 | `sort ASC, id ASC` | [jobcenter/agent_completion.go:221](../../../apps/server/internal/service/jobcenter/agent_completion.go) | 专用逻辑 |
 
 ## 4. 逐表评审
 
@@ -369,8 +369,8 @@
 - **[后端规范](../development/backend.md)**：「排序稳定」一条的示例 `Order("sort ASC, id ASC")` 改成指向默认顺序规则：租户表 `id DESC`，平台表 `created_at DESC, id DESC`，末尾必须有唯一键。
 - **[数据库规范](../development/database.md)**：字段表的 `sort` 改为「需要人工顺序时加」，并补充大表开放表头排序的三个条件。按真实的筛选、数据范围和执行计划决定索引，不为每个可点的表头机械地建索引。
 - **listfilter 清单**：资源级 `sortable` 与筛选字段分开登记。仓库检查确认大表资源上标记为可排序的列都有对应索引，而且不允许为空。
-- **生成器**：[可视化建表](../../../apps/web-antd-vogo/src/views/dev/gen/modules/create-table-designer.vue)的初始字段不含 `sort`，有人工顺序需求时从[字段库](../../../apps/web-antd-vogo/src/views/dev/gen/modules/field-library.ts)显式选上。[生成器](../../../apps/server/internal/service/devtool/generator/generator.go)的 `isSort` 只决定默认顺序（默认勾选的是 `id`），要和表头排序、数据库的 `sort` 列分开。[服务模板](../../../apps/server/internal/service/devtool/tpl/go/service.tpl)和[列表模板](../../../apps/server/internal/service/devtool/tpl/frontend/index.vue.tpl)统一接入公共能力。
-- [菜单登记](../../../apps/server/internal/service/devtool/gen.go)也走菜单树的事务锁。生成配置只指定上级、图标和名称。新页面或变更上级时追加到目标组末尾，再次生成不会重置同组页面和已有按钮的人工顺序。
+- **生成器**：[可视化建表](../../../apps/web-antd-vogo/src/views/dev/gen/modules/create-table-designer.vue)的初始字段不含 `sort`，有人工顺序需求时在建表前显式添加。配置已有表时只能选用表中已存在的 `sort` 列。[生成器](../../../apps/server/internal/service/devtool/generator/generator.go)的 `isSort` 只决定默认顺序（默认勾选的是 `id`），要和表头排序、数据库的 `sort` 列分开。[服务模板](../../../apps/server/internal/service/devtool/tpl/go/service.tpl)和[列表模板](../../../apps/server/internal/service/devtool/tpl/frontend/index.vue.tpl)统一接入公共能力。
+- [菜单登记](../../../apps/server/internal/service/devtool/gen_menu.go)也走菜单树的事务锁。生成配置只指定上级、图标和名称。新页面或变更上级时追加到目标组末尾，再次生成不会重置同组页面和已有按钮的人工顺序。
 - **真正移除字段时**一并更新：初始化 SQL 里的列和带 `sort` 的索引、种子和测试数据、查询和写入、导入导出（含 `list_sources` 的列）、选择器、回收站、接口和 OpenAPI、共享类型、listfilter 清单、字段权限清单、页面和表单、注释、各语言资源、测试。只维护当前契约；`dao/do/entity` 用 `gf gen dao` 生成；不写旧库升级脚本，不清理开发库。
 
 ## 8. 实施顺序与验收条件
@@ -421,7 +421,7 @@
 **查询与索引**
 
 - [平台业务表](../../../apps/server/manifest/sql/public.sql)按实际排序组合增加金额、发票号、付款、退款、开票及合同审核时间索引，以 ID 确保同值顺序稳定。订单同时覆盖全平台与指定租户列表。
-- [租户业务表](../../../apps/server/manifest/sql/shared.sql)补足用户有效期、用户名、Agent 节点标识、主机名和创建时间排序。[用户查询](../../../apps/server/internal/service/system/user/user.go)显式过滤已删除的用户，部门有效性放在左连接条件中。按部门名称筛选仍走关联，未使用部门字段的计数与选取分页 ID 可以省去部门查找。全量回放中发现的手机号、用户名配合创建时间筛选和运行环境编码排序也一并覆盖。用户名、环境编码的唯一性约束保持原样。
+- [租户业务表](../../../apps/server/manifest/sql/shared.sql)补足用户有效期、用户名、Agent 节点标识、主机名和创建时间排序。[用户查询](../../../apps/server/internal/service/system/user/user_list.go)显式过滤已删除的用户，部门有效性放在左连接条件中。按部门名称筛选仍走关联，未使用部门字段的计数与选取分页 ID 可以省去部门查找。全量回放中发现的手机号、用户名配合创建时间筛选和运行环境编码排序也一并覆盖。用户名、环境编码的唯一性约束保持原样。
 - 会员通知标题与参数使用联合 GIN 索引。[参数搜索](../../../apps/server/internal/library/i18n/search.go)先缩小候选范围，再逐值匹配，避免命中参数名。存在翻译匹配或 JSON 转义时跳过可能漏掉结果的文本预筛。原样本的 4 个通知场景都没有命中，另在 10 万条包含嵌套参数的通知中验证了有命中的查询。稀疏词首屏从 112.72 降到 0.05 毫秒，常见词深页从 44.77 降到 25.80 毫秒。
 - [操作日志](../../../apps/server/internal/service/system/auditlog/oper_log.go)曾按租户、模块、历史用户名、时间和 ID 建索引。仅在具有全部数据范围、标题和用户名可见、只按模块与用户名筛选时，枚举该模块的历史用户名并归并有序结果。最多处理 128 个不同用户名且最多归并 4 个匹配项，额外探测一个用户名识别越界。超出范围时整页按原条件查询，避免截断候选。外层仍复核租户、权限和原筛选条件。日志深页中位数从 64.16 降到 11.06 毫秒，访问页次从 27,115 降到 10,287。**2026-12-19 维护人决定撤掉**：这条索引加在写入最频繁的日志表上，只服务按模块和用户名筛选这一种查询，样本里占 850.86 MiB，写入代价没有测。索引和归并查询已删除，操作日志回到按 ID 先取本页再取整行的普通分页。
 - [运行环境](../../../apps/server/internal/service/agentmanager/admin_environment.go)先确定本页环境，再沿节点的租户、环境与状态索引逐个统计总数和在线数。默认首页无需将 9,382 条节点记录与环境信息一起排序，访问页次从 9,753 降到 508，耗时中位数从 18.13 降到 2.34 毫秒。
@@ -435,7 +435,7 @@
 
 ### 8.3 2026-12-19 会员关键词查询
 
-复用 PostgreSQL 18.7 千万档常驻性能库，大租户含 500 万条合成会员记录。按 8.1 节的前台标准回放[会员服务](../../../apps/server/internal/service/member/member.go)实际生成的 SQL。每轮执行三次，取后两次的平均耗时。表中单位为毫秒，首次执行单列，未清空数据库或系统缓存。
+复用 PostgreSQL 18.7 千万档常驻性能库，大租户含 500 万条合成会员记录。按 8.1 节的前台标准回放[会员列表](../../../apps/server/internal/service/member/member_list.go)实际生成的 SQL。每轮执行三次，取后两次的平均耗时。表中单位为毫秒，首次执行单列，未清空数据库或系统缓存。
 
 | 场景 | 优化前三轮中位数 | 优化后三轮中位数 | 优化后三轮最高值 | 第一轮首次执行 |
 | --- | ---: | ---: | ---: | ---: |

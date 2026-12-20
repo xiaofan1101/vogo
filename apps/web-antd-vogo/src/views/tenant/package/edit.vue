@@ -124,10 +124,13 @@ function getAllCheckedKeys(checked: number[], halfChecked: number[]): number[] {
   return [...checked, ...halfChecked];
 }
 
-function handleCheck(checked: number[] | { checked: number[]; halfChecked: number[] }, _e: any) {
+function handleCheck(
+  checked: number[] | { checked: number[]; halfChecked: number[] },
+  info: { halfCheckedKeys?: number[] },
+) {
   if (Array.isArray(checked)) {
     checkedKeys.value = checked;
-    halfCheckedKeys.value = _e.halfCheckedKeys || [];
+    halfCheckedKeys.value = info.halfCheckedKeys || [];
   } else {
     checkedKeys.value = checked.checked;
     halfCheckedKeys.value = checked.halfChecked;

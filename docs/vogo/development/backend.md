@@ -313,7 +313,7 @@ return err
 
 - 主键是 `(tenant_id, id)`，`id` 是 `bigint`；有标准列 `tenant_id`、`created_by`、`updated_by`、`deleted_by`、`created_at`、`updated_at`、`deleted_at`。缺任何一列，预览和执行生成都拒绝并列出缺的列：生成的代码按租户查询、写创建人修改人删除人，删除是软删除，回收站按删除人、删除时间列出和恢复。不需要 `delete_batch_id`，生成的删除不级联别的表。
 - 表按[数据库开发规范](database.md)的标准建表模板建在 shared schema，并写进 `manifest/sql/shared.sql`。生成器写不了建表语句、RLS 和索引，预览和执行生成前按初始化 SQL 和数据库目录核对，缺的项一次列出并拒绝（`devtool.table_setup_incomplete`）：初始化 SQL 里有建表语句、`ENABLE`/`FORCE ROW LEVEL SECURITY` 和租户隔离策略；数据库里启用并强制了行级安全，有 `FOR ALL`、按 `current_setting('app.tenant_id', true)` 比较 `tenant_id` 的策略（`WITH CHECK` 不写时 PostgreSQL 用 `USING` 检查写入）；`tenant_id` 不能为空，有以 `tenant_id` 开头的索引；没有数据库外键。这些条件也是生成的模块把表登记进租户表白名单的前提：白名单要与初始化 SQL 里启用 RLS 的表一致（`repocheck/tenant_table_contract_test.go`）。
-- 可视化建表默认不带 `sort`。显式选择人工顺序时生成顺序列和公共数字输入组件。生成器 `isSort` 只参与默认顺序，普通表无指定业务列时按 `id DESC`，指定业务列时以 `id ASC` 收尾。表头排序单独登记列表中展示的 `id`、`code` 并受字段权限约束。
+- 可视化建表默认不带 `sort`。在建表前显式添加人工顺序列时生成 `sort integer NOT NULL DEFAULT 0`，表单使用公共数字输入组件。配置已有表时不会更改表结构。生成器 `isSort` 只参与默认顺序，普通表无指定业务列时按 `id DESC`，指定业务列时以 `id ASC` 收尾。表头排序单独登记列表中展示的 `id`、`code` 并受字段权限约束。
 - 生成器登记菜单要取得菜单树变更锁。新页面或变更上级时追加到同级末尾，保留已有页面和按钮的同级顺序，不在生成选项里设置菜单序号。
 - 后台「可视化建表」建出的表直接满足上面的条件：受控建表函数 `public.vogo_create_visual_table` 按模板建表（`tenant_id` 默认 `'default'`；勾选的主键列和 `tenant_id` 组成主键 `(tenant_id, 主键列)`，生成的列表没有排序列时按 `id` 倒序分页，走主键只读本租户的行；没有主键列时另建 `idx_<表>_tenant` 索引；启用并强制 RLS、租户隔离策略），建好后从数据库目录读出建表语句（列、约束、注释、索引、RLS 和策略，写法同 shared.sql 现有的表），追加到 `shared.sql` 最后的 `COMMIT;` 之前。建表和写文件在同一个 DDL 事务里：写不进文件（`devtool.init_sql_write_failed`）就不建表，文件先写临时文件再改名替换，不留半截内容；`shared.sql` 里已有的同名表拒绝重复建（`devtool.table_in_init_sql`）。和代码生成一样只在开发环境可用。
 - 全新表的端到端（生成模块用一张新表，`repocheck` 的白名单与 RLS 一致检查随之通过）没有自动测试：需要 `gf gen dao` 生成的 dao 才能编译生成的代码。现有覆盖是三部分：白名单登记入口的单元测试（`tenancy`、`relations`）、生成代码的编译测试（`TestGeneratedGoCodeCompiles`，含登记调用）、生成前的表检查和可视化建表的连库测试（保证初始化 SQL 里有这张表的 `ENABLE ROW LEVEL SECURITY`）。
@@ -324,6 +324,8 @@ return err
   - 保存配置和预览、执行生成时，没指定的候选列再推断一次并存进配置；推断不出的列一次全部报出（`devtool.reference_unresolved`，表里有、字段配置里没有的候选列也算，要先同步字段），父表不允许的（`devtool.reference_table_invalid`）和与已有登记不同的（`devtool.reference_conflict`）拒绝。
   - 生成的引用都是强关系（不进 `tenantHistoricalReferences`），父表支持软删除时要求父记录有效。生成的保存在写入前按 `FOR SHARE` 锁住编辑表单里引用列的父记录，父记录不存在、属于别的租户或已删除时报字段自己的提示（`<模块>.generated.<表>.<列>_reference_missing`），值为 0 表示没有引用。回收站登记的租户资源的删除都在软删除前调用 `relations.ValidateDeletedDataReferences` 或 `RestrictDeletedDataChildrenTx`（第 3.5 节，`repocheck` 检查），会被生成模块的引用拦下，提示里引用方的名称是生成配置里的表注释（生成的 service 用 `relations.RegisterGeneratedTableName` 登记 `<模块>.generated.<表>.table_name`，文案由生成器写进模块的翻译表）。
   - 引用别的生成模块的表时，那个模块要先生成并编进程序（它在 `init` 里登记回收站资源后才能选）；生成模块之间 `init` 的先后不定，所以登记时不检查父表，父表由生成器在生成前检查。
+- 可视化建表、同步和生成时，列名转换成代码里的字段名后也不能重复，例如 `title2` 与 `title_2` 都会生成 `Title2`。保存、预览和执行生成时，按实际表结构校验字段。重复列名、表中不存在的列和与实际列类型不匹配的查询方式会被拒绝。列名对应的 Go、TS 字段名和类型、SQL 类型、长度、索引、默认值和可空性由表结构决定。主键、租户、审计及软删除字段不进入业务编辑表单。已保存的查询方式为空时按等值处理，新文本列默认模糊查询。
+- 普通配置页与可视化生成器按列名同步字段。已有列保留配置顺序，新增列按表结构顺序追加，移除列时一并清除对应的可视化属性。列类型变化后，仍适用的查询方式保留，不适用的改为该类型的默认方式，JSON 列关闭查询。重置字段会按表结构顺序重新推断并清除全部字段级可视化属性，保留菜单等页面设置。
 - 导入表、同步新增字段和生成列表共用 [`generator.ListColumnWidth`](../../../apps/server/internal/service/devtool/generator/generator.go) 推断初始像素宽度。可视化配置未指定时传 `0`，主键和关联 ID 默认 200，订单号默认 320。已配置的正数优先，生成时限制在 50～360。修改通用字段的默认值时一并检查[前端列宽预设](../../../apps/web-antd-vogo/src/utils/list-column-width.ts)。
 - 生成的列表、编辑没有部门数据范围；回收站按创建人的数据范围列出，与岗位相同。
 
@@ -394,6 +396,7 @@ return err
 - 校验标签每条规则都写编码：`v:"required|max-length:64#post.code_required|post.code_too_long"`。
 - 给调用方看的报错用 `inputerror.Invalid/New`，不用 `gerror.New("中文")`、`fmt.Errorf`、`errors.New`：后者没有编码，接口只会返回通用的「系统内部错误」。参数校验不通过直接用 `Invalid`，不写成 `New(consts.CodeParamInvalid, ...)`，也不在模块里另起别名函数。
 - 不要把 `err.Error()` 当编码；底层包直接返回按编码创建的报错。
+- 内部报错用 `gerror.New/Newf` 新建、`gerror.Wrap/Wrapf` 包装。日志按 `%+v` 打印时，`gerror` 会带出出错位置。只有一次包两个报错（两个 `%w`）时才用 `fmt.Errorf`，用法由 [repocheck](../../../apps/server/internal/test/repocheck/error_stack_test.go) 检查。包装带编码的 `inputerror` 时，业务码和翻译参数会保留，客户端仍按请求语言显示提示，见 [TestWrappedClientErrorKeepsCodeAndLocalizedMessage](../../../apps/server/internal/library/inputerror/input_test.go)。
 - controller 不包装 service 的报错，原样返回。
 - 写进表、之后再显示的系统文字存编码，参数存同一行的 `text_params`，读出用 `i18n.Stored`；报错写库用 `safelog.PublicMessage`，会写进表的内部报错用 `inputerror.Internal/Wrap`；系统站内信用 `inbox.SystemText`；存编码的列按页面文字搜索用 `i18n.SearchCondition`。
 - 初始化 SQL 写入的内置菜单标题，内置角色、部门、岗位、定时任务、字典的名称和备注写内置数据编码 `<领域>.seed.<名称>`（菜单为 `menu.seed.<菜单名>`），统一响应、报错参数和 CSV 导出按语言换成译文，按名称搜索用 `fieldpolicy.TranslatedKeywordSQL`；编辑时提交的文字没改就用 `i18n.KeepSeedKey` 保留编码。新增内置数据要同步登记中英文。
@@ -451,7 +454,7 @@ return err
 2. 在 `shared.sql` 的 `shared.sys_cron` 种子里加一行：名称写 `cron.seed.<名称>`，`misfire_policy=1`（`repocheck/cron_seed_test.go` 检查）。
 3. 在各语言的 `cron.json` 登记文案。
 
-处理函数签名是 `func(ctx context.Context) error`，自己管理短事务；按租户处理时用 `tenancy.Service().ListWritableTenantScopes` 遍历（跳过恢复数据中的租户，见 10.3 节），每个租户一个 `WithTenantContext`（见 `service/system/exporttask/export_task.go`）。
+处理函数签名是 `func(ctx context.Context) error`，自己管理短事务；按租户处理时用 `tenancy.Service().ListWritableTenantScopes` 遍历（跳过恢复数据中的租户，见 10.3 节），每个租户一个 `WithTenantContext`（见 `service/system/exporttask/export_task_cleanup.go`）。
 
 任务中心（`service/jobcenter`）把任务派给外部的 Task Agent（`apps/agent/task`）执行，不在里面注册 Go 处理函数。
 
@@ -513,7 +516,7 @@ return err
 - `OrderDesc`、`OrderAsc` 一次只传一列：`OrderDesc("a,b")` 拼出 `ORDER BY a,b DESC`，只有最后一列倒序。多列写 `OrderDesc("a").OrderDesc("b")`（`internal/test/repocheck/order_columns_test.go` 检查）。
 - `Data` 只传 `do` 对象，不传 `g.Map` 或 `map`；`do` 里不写 `CreatedAt`、`UpdatedAt`、`DeletedAt`。
 - ORM `Scan` 不扫进标量；`Raw(...).Value()` 不执行带 `RETURNING` 的语句（需要返回值用 `Scan` 或 `Query`）。
-- `Raw(...)` 取单行（`Scan` 进结构体、`One`、`Value`）时 GoFrame 会在末尾再补一个 `LIMIT 1`，SQL 自己也写了 `LIMIT` 就叠成语法错误。这类语句用 `tx.GetValue`、`tx.GetOne` 原样执行（见 `service/monitor/monitor_alert.go` 的 `monitorAlertMetricValueTx`）。
+- `Raw(...)` 取单行（`Scan` 进结构体、`One`、`Value`）时 GoFrame 会在末尾再补一个 `LIMIT 1`，SQL 自己也写了 `LIMIT` 就叠成语法错误。这类语句用 `tx.GetValue`、`tx.GetOne` 原样执行（见 `service/monitor/monitor_alert_evaluate.go` 的 `monitorAlertMetricValueTx`）。
 - 事务里所有 ORM 和 Raw SQL 绑定同一个 `tx`，不混用 `g.DB()`。
 - 接口定义变化后按现有模式手写 controller 并在 `internal/router` 绑定。不运行 `gf gen ctrl`：它按 GoFrame 默认目录生成，和本项目按模块分包的控制器结构不符，会生成几百个无用文件。
 - `gf gen dao` 只在表结构变化后运行，流程见[数据库开发规范](database.md)。升级 GoFrame 用 `make up`（`gf up -a`，同时升级命令行工具并自动修复代码）；Agent 的 task 模块在 `apps/agent/task` 下运行 `gf up -f`。
@@ -562,7 +565,7 @@ return err
 
 ### 15.3 仓库规则检查
 
-`internal/test/repocheck` 检查：分层与依赖方向、目录对应、`service/system` 根目录只放测试、ORM 写法（`do` 不写时间列、`Data` 不传 map、`Scan` 不扫标量、`Raw().Value()` 不带 `RETURNING`）、public 表经 `pgmodel`、租户表白名单与 RLS 一致、初始化 SQL 不含破坏性语句、种子文字都已翻译、定时任务种子、字段守卫范围口径、不建框架 i18n 目录、回收站租户资源的删除前都做引用检查（第 3.5 节）等。新增全仓规则时加到这里。
+`internal/test/repocheck` 检查：分层与依赖方向、目录对应、`service/system` 根目录只放测试、ORM 写法（`do` 不写时间列、`Data` 不传 map、`Scan` 不扫标量、`Raw().Value()` 不带 `RETURNING`）、public 表经 `pgmodel`、租户表白名单与 RLS 一致、初始化 SQL 不含破坏性语句、种子文字都已翻译、定时任务种子、字段守卫范围口径、不建框架 i18n 目录、回收站租户资源的删除前都做引用检查（第 3.5 节）、内部报错用 `gerror` 保留堆栈（第 6 节）等。新增全仓规则时加到这里。
 
 ## 16. 运行与验证
 
@@ -570,6 +573,7 @@ return err
 
 - 局部改动先运行受影响包的 `go test`；按回归范围选择包路径或 `-run`，不要把示例占位符当作命令执行。
 - 跨模块、公共基础设施、认证授权、租户隔离、依赖或构建配置改动运行 `go test ./...`；无法确定影响范围时也运行全量测试。CI 保留后端全量检查。
+- 静态检查：CI 跑 `go vet ./...` 和 staticcheck（版本固定在 `.github/workflows/ci.yml`），本地用 `go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`。确实要保留的写法用 `//lint:ignore <检查项> <原因>` 单独放行，不关掉整类检查。
 - 数据库隔离、并发或结构变化还需按数据库规范运行真实 PostgreSQL 集成测试；环境缺失时说明未验证项。
 - 根据影响覆盖参数校验、租户隔离、权限、事务失败、唯一约束及关键 SQL/ORM 行为。
 
@@ -594,7 +598,7 @@ return err
 - 禁止手改 `dao/do/entity`，禁止运行 `gf gen ctrl`。
 - 禁止 service 引用 `api` 的 Req/Res 或 HTTP 请求对象；禁止 `library` 依赖 `service`。
 - 禁止租户业务表只按主键查询、更新或删除；禁止事务里混用 `tx` 和 `g.DB()`；禁止事务里调外部服务。
-- 禁止给调用方的报错写死中文（`gerror.New("…")`、`fmt.Errorf`）；禁止把 `err.Error()` 当编码。
+- 禁止给调用方的报错写死中文（`gerror.New("…")`、`fmt.Errorf`）；禁止把 `err.Error()` 当编码；禁止用 `fmt.Errorf` 新建或包装只有一个原因的报错。
 - 禁止日志直接打印原始 err 或敏感信息；禁止 `fmt.Println`、`println`。
 - 禁止 controller 手写 JSON 响应（SSE、流、下载除外）。
 - 禁止 `Data` 传 map、`do` 写时间列、`Where` 表达式键不带 `= ?`。

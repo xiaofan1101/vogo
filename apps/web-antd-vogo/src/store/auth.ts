@@ -41,7 +41,7 @@ export const useAuthStore = defineStore('auth', () => {
    * @returns 账号开启了二次验证时没有令牌，返回 mfaTicket，由登录页继续第二步
    */
   async function authLogin(
-    params: Recordable<any>,
+    params: Recordable<unknown>,
     onSuccess?: () => Promise<void> | void,
     loginRequest?: () => Promise<AuthApi.LoginResult>,
   ): Promise<{ mfaTicket?: string; userInfo: null | UserInfo }> {

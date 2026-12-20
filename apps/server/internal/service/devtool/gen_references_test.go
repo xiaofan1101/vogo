@@ -147,31 +147,27 @@ func TestResolveReferencesRejectsUnresolvedAndDisallowedParents(t *testing.T) {
 	}
 }
 
-// 确定的 refTable 写回提交的字段配置时只改引用候选列，GenColumn 里没有的键（id、index 等）和其余值按原样保留。
+// 编辑器用 id 作为行键，保存时写回推断出的引用不能丢失列配置。
 func TestReferenceTablesAreWrittenBackWithoutLosingSettings(t *testing.T) {
-	raw := `[{"id":1,"name":"dept_id","goType":"int64","index":"","width":150},{"id":2,"name":"title","goType":"string","refTable":"x"}]`
-	columns, err := parseGenColumns(raw)
+	raw := `[{"id":7,"name":"dept_id","goType":"int64","index":"UNI","width":150},{"id":2,"name":"title","goType":"string","isSort":true}]`
+	cols, err := parseGenColumns(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := resolveGenReferences("demo_order", columns, nil)
+	resolved, err := resolveGenReferences("demo_order", cols, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	updated, err := withGenReferenceTables(raw, resolved)
+	encoded, err := json.Marshal(resolved)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var items []map[string]any
-	if err := json.Unmarshal([]byte(updated), &items); err != nil {
+	if err = json.Unmarshal(encoded, &items); err != nil {
 		t.Fatal(err)
 	}
-	want := []map[string]any{
-		{"id": float64(1), "name": "dept_id", "goType": "int64", "index": "", "width": float64(150), "refTable": "admin_dept"},
-		{"id": float64(2), "name": "title", "goType": "string", "refTable": "x"},
-	}
-	if !reflect.DeepEqual(items, want) {
-		t.Fatalf("written back settings = %v, want %v", items, want)
+	if len(items) != 2 || items[0]["id"] != float64(7) || items[0]["refTable"] != "admin_dept" || items[0]["width"] != float64(150) || items[0]["index"] != "UNI" || items[1]["isSort"] != true {
+		t.Fatalf("written back settings = %v", items)
 	}
 }
 

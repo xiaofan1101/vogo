@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { RefundTarget } from './commerce-options';
+
 import type { CommerceApi } from '#/api/platform/commerce';
 import type { TenantPackageApi } from '#/api/tenant/package';
 import type { TenantApi } from '#/api/tenant/tenant';
@@ -6,25 +8,18 @@ import type { TenantApi } from '#/api/tenant/tenant';
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
-import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  applyCommerceInvoiceApi,
   closeCommerceOrderApi,
-  createCommerceOrderApi,
-  createCommerceRefundApi,
   getCommerceContractListApi,
   getCommerceInvoiceListApi,
   getCommerceOrderListApi,
   getCommercePaymentChannelListApi,
   getCommercePaymentListApi,
   getCommerceRefundListApi,
-  payCommerceOrderApi,
-  saveCommerceContractApi,
   updateCommerceContractStatusApi,
-  updateCommerceInvoiceStatusApi,
 } from '#/api/platform/commerce';
 import { signAttachmentUrlApi } from '#/api/system/attachment';
 import { getTenantPackageListApi } from '#/api/tenant/package';
@@ -38,12 +33,24 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
-import { createActionColumn } from '#/utils/action-column';
-import { renderDateTimeCell } from '#/utils/date-time-cell';
-import { LIST_WIDTH } from '#/utils/list-column-width';
 import { isWebUrl } from '#/utils/web-url';
 
+import {
+  hasAttachmentId,
+  money,
+  OFFLINE_PROVIDER,
+  refundStatusColor,
+  refundStatusHint,
+  useCommerceStatusMaps,
+} from './commerce-options';
+import ContractDialog from './components/contract-dialog.vue';
+import InvoiceApplyDialog from './components/invoice-apply-dialog.vue';
+import InvoiceStatusDialog from './components/invoice-status-dialog.vue';
+import OrderCreateDialog from './components/order-create-dialog.vue';
+import PayDialog from './components/pay-dialog.vue';
+import RefundDialog from './components/refund-dialog.vue';
 import { hasContractAttachment, useCommerceBatch } from './use-commerce-batch';
+import { useCommerceColumns } from './use-commerce-columns';
 
 defineOptions({ name: 'TenantCommerce' });
 
@@ -89,271 +96,25 @@ const refunds = ref<CommerceApi.Refund[]>([]);
 const invoices = ref<CommerceApi.Invoice[]>([]);
 const contracts = ref<CommerceApi.Contract[]>([]);
 
-const orderOpen = ref(false);
-const orderForm = reactive({
-  months: 12,
-  packageId: undefined as string | undefined,
-  subject: '',
-  tenantId: undefined as string | undefined,
-  unitAmountCents: 0,
-});
-
-const invoiceOpen = ref(false);
-const invoiceForm = reactive({
-  orderId: '',
-  remark: '',
-  taxNo: '',
-  title: '',
-});
-
-const refundOpen = ref(false);
-const refundForm = reactive({
-  amountCents: 0,
-  orderId: '',
-  reason: '',
-  requestId: '',
-});
-
-// 线下收款渠道：没有第三方交易，收款确认即登记凭证，退款需线下退回后登记。
-const OFFLINE_PROVIDER = 'offline';
-
-const refundOffline = ref(false);
-
+const orderCreateOpen = ref(false);
+const activeOrder = ref<CommerceApi.Order>();
 const payOpen = ref(false);
-const paying = ref(false);
-const payForm = reactive({
-  orderId: '',
-  orderNo: '',
-  provider: '',
-  remark: '',
-  voucherNo: '',
-});
-const invoiceStatusOpen = ref(false);
-const invoiceStatusForm = reactive({
-  attachmentId: '',
-  fileUrl: '',
-  id: '',
-  invoiceNo: '',
-  remark: '',
-  status: '',
-});
-
+const invoiceApplyOpen = ref(false);
 const contractOpen = ref(false);
-const contractForm = reactive({
-  attachmentUrl: '',
-  name: '',
-  orderId: '',
-  remark: '',
-  status: 'draft',
-});
+const refundOpen = ref(false);
+const refundTarget = ref<RefundTarget>();
+const invoiceStatusOpen = ref(false);
+const invoiceStatusRecord = ref<CommerceApi.Invoice>();
+const invoiceStatusTarget = ref('');
 
-const orderStatusMap = computed<Record<number, { color: string; text: string }>>(() => ({
-  1: { color: 'orange', text: $t('tenant.commerce.paymentPending') },
-  2: { color: 'green', text: $t('tenant.commerce.paid') },
-  3: { color: 'default', text: $t('tenant.commerce.close') },
-}));
-
-const orderTypeMap = computed<Record<string, { color: string; text: string }>>(() => ({
-  platform: { color: 'default', text: $t('tenant.commerce.orderTypePlatform') },
-  renewal: { color: 'blue', text: $t('tenant.commerce.orderTypeRenewal') },
-}));
-
-const invoiceStatusMap = computed<Record<string, { color: string; text: string }>>(() => ({
-  applied: { color: 'orange', text: $t('tenant.commerce.invoiceApplied') },
-  issued: { color: 'green', text: $t('tenant.commerce.invoiceIssued') },
-  rejected: { color: 'red', text: $t('tenant.commerce.invoiceRejected') },
-  voided: { color: 'default', text: $t('tenant.commerce.invoiceVoided') },
-}));
-
-const contractStatusMap = computed<Record<string, { color: string; text: string }>>(() => ({
-  approved: { color: 'green', text: $t('tenant.commerce.statusApproved') },
-  archived: { color: 'default', text: $t('tenant.commerce.statusArchived') },
-  draft: { color: 'default', text: $t('tenant.commerce.draft') },
-  rejected: { color: 'red', text: $t('tenant.commerce.invoiceRejected') },
-  reviewing: { color: 'orange', text: $t('tenant.commerce.statusReviewing') },
-  signed: { color: 'blue', text: $t('tenant.commerce.signed') },
-}));
+const { contractStatusMap, invoiceStatusMap, orderStatusMap, orderTypeMap } =
+  useCommerceStatusMaps();
+const { contractColumns, invoiceColumns, orderColumns, paymentColumns, refundColumns } =
+  useCommerceColumns();
 
 const manualPaymentChannels = computed(() =>
   paymentChannels.value.filter((channel) => channel.manualConfirm),
 );
-
-const orderColumns = computed(() => [
-  {
-    fixed: 'left' as const,
-    dataIndex: 'orderNo',
-    title: $t('tenant.commerce.orderNo'),
-    width: LIST_WIDTH.orderNo,
-  },
-  { dataIndex: 'orderType', title: $t('tenant.commerce.orderType'), width: 120 },
-  { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: LIST_WIDTH.tenantName },
-  { dataIndex: 'packageName', title: $t('tenant.common.package'), width: LIST_WIDTH.packageName },
-  {
-    dataIndex: 'amountCents',
-    align: 'right' as const,
-    title: $t('tenant.commerce.amount'),
-    width: 110,
-  },
-  { align: 'right' as const, dataIndex: 'months', title: $t('tenant.common.month'), width: 90 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
-  {
-    customRender: renderDateTimeCell,
-    dataIndex: 'createdAt',
-    title: $t('tenant.common.createdAt'),
-    width: LIST_WIDTH.dateTime,
-  },
-  createActionColumn(3, 220),
-]);
-
-const invoiceColumns = computed(() => [
-  {
-    fixed: 'left' as const,
-    dataIndex: 'tenantName',
-    ellipsis: true,
-    title: $t('tenant.common.tenant'),
-    width: LIST_WIDTH.tenantName,
-  },
-  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: LIST_WIDTH.orderNo },
-  { dataIndex: 'title', ellipsis: true, title: $t('tenant.commerce.invoiceTitle'), width: 240 },
-  { dataIndex: 'invoiceNo', title: $t('tenant.commerce.invoiceNo'), width: LIST_WIDTH.invoiceNo },
-  {
-    dataIndex: 'amountCents',
-    align: 'right' as const,
-    title: $t('tenant.commerce.amount'),
-    width: 110,
-  },
-  { dataIndex: 'fileUrl', title: $t('tenant.commerce.electronicFile'), width: 130 },
-  {
-    customRender: renderDateTimeCell,
-    dataIndex: 'issuedAt',
-    title: $t('tenant.commerce.invoiceIssuedAt'),
-    width: LIST_WIDTH.dateTime,
-  },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
-  createActionColumn(3),
-]);
-
-const contractColumns = computed(() => [
-  {
-    fixed: 'left' as const,
-    dataIndex: 'tenantName',
-    ellipsis: true,
-    title: $t('tenant.common.tenant'),
-    width: LIST_WIDTH.tenantName,
-  },
-  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: LIST_WIDTH.orderNo },
-  {
-    dataIndex: 'name',
-    ellipsis: true,
-    title: $t('tenant.commerce.contractName'),
-    width: LIST_WIDTH.name,
-  },
-  { dataIndex: 'attachmentUrl', title: $t('tenant.commerce.attachment'), width: 120 },
-  {
-    customRender: renderDateTimeCell,
-    dataIndex: 'reviewedAt',
-    title: $t('tenant.commerce.reviewedAt'),
-    width: LIST_WIDTH.dateTime,
-  },
-  {
-    customRender: renderDateTimeCell,
-    dataIndex: 'archivedAt',
-    title: $t('tenant.commerce.archivedAt'),
-    width: LIST_WIDTH.dateTime,
-  },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
-  createActionColumn(3, 220),
-]);
-
-const paymentColumns = computed(() => [
-  {
-    fixed: 'left' as const,
-    dataIndex: 'orderNo',
-    title: $t('tenant.commerce.orderNo'),
-    width: LIST_WIDTH.orderNo,
-  },
-  { dataIndex: 'provider', title: $t('tenant.commerce.channel'), width: 120 },
-  {
-    dataIndex: 'providerTradeNo',
-    title: $t('tenant.commerce.channelTransaction'),
-    width: 300,
-  },
-  {
-    dataIndex: 'amountCents',
-    align: 'right' as const,
-    title: $t('tenant.commerce.amount'),
-    width: 120,
-  },
-  {
-    customRender: renderDateTimeCell,
-    dataIndex: 'paidAt',
-    title: $t('tenant.commerce.paidAt'),
-    width: LIST_WIDTH.dateTime,
-  },
-  {
-    dataIndex: 'confirmedByName',
-    title: $t('tenant.commerce.confirmedBy'),
-    width: LIST_WIDTH.actor,
-  },
-  {
-    dataIndex: 'confirmedAt',
-    title: $t('tenant.commerce.confirmedAt'),
-    width: LIST_WIDTH.dateTime,
-  },
-  { dataIndex: 'remark', title: $t('tenant.common.remark'), width: 220 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
-]);
-
-const refundColumns = computed(() => [
-  {
-    fixed: 'left' as const,
-    dataIndex: 'orderNo',
-    title: $t('tenant.commerce.orderNo'),
-    width: LIST_WIDTH.orderNo,
-  },
-  {
-    dataIndex: 'amountCents',
-    align: 'right' as const,
-    title: $t('tenant.commerce.refundAmount'),
-    width: 140,
-  },
-  { dataIndex: 'reason', title: $t('tenant.commerce.reason'), width: 260 },
-  {
-    customRender: renderDateTimeCell,
-    dataIndex: 'refundedAt',
-    title: $t('tenant.commerce.refundedAt'),
-    width: LIST_WIDTH.dateTime,
-  },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: LIST_WIDTH.status },
-  createActionColumn(1, 120),
-]);
-
-function refundStatusHint(refund: CommerceApi.Refund): string {
-  if (refund.lastError) return refund.lastError;
-  if (refund.provider === OFFLINE_PROVIDER && refund.status === 'success') {
-    return $t('tenant.commerce.offlineRefundRecorded');
-  }
-  return $t(`tenant.commerce.refundResult.${refund.status}`);
-}
-
-function refundStatusColor(status: CommerceApi.RefundStatus) {
-  const colors = {
-    pending: 'default',
-    processing: 'processing',
-    success: 'success',
-    closed: 'default',
-    abnormal: 'error',
-  };
-  return colors[status];
-}
-
-function money(cents: number): string {
-  return `¥${(cents / 100).toFixed(2)}`;
-}
-
-function hasAttachmentId(attachmentId?: string): boolean {
-  return Boolean(attachmentId && attachmentId !== '0');
-}
 
 function resetPagination() {
   pagination.current = 1;
@@ -466,84 +227,38 @@ function handleReset() {
   handleSearch();
 }
 
-async function handleCreateOrder() {
-  await createCommerceOrderApi(orderForm);
-  message.success($t('tenant.commerce.orderCreated'));
-  orderOpen.value = false;
-  await refresh();
-}
-
-function openInvoice(order: CommerceApi.Order) {
-  invoiceForm.orderId = order.id;
-  invoiceForm.title = order.tenantName;
-  invoiceForm.taxNo = '';
-  invoiceForm.remark = '';
-  invoiceOpen.value = true;
+function openOrderDialog(open: 'contract' | 'invoice', order: CommerceApi.Order) {
+  activeOrder.value = order;
+  if (open === 'contract') contractOpen.value = true;
+  else invoiceApplyOpen.value = true;
 }
 
 function openRefund(order: CommerceApi.Order) {
-  refundOffline.value = order.payMethod === OFFLINE_PROVIDER;
-  refundForm.orderId = order.id;
-  refundForm.amountCents = order.amountCents;
-  refundForm.reason = '';
-  refundForm.requestId = globalThis.crypto.randomUUID().replaceAll('-', '');
+  refundTarget.value = {
+    amountCents: order.amountCents,
+    offline: order.payMethod === OFFLINE_PROVIDER,
+    orderId: order.id,
+    reason: '',
+  };
   refundOpen.value = true;
 }
 
+// 重试沿用原退款记录的请求号，服务端按它认出是同一笔退款。
 function retryRefund(refund: CommerceApi.Refund) {
-  refundOffline.value = refund.provider === OFFLINE_PROVIDER;
-  refundForm.orderId = refund.orderId;
-  refundForm.amountCents = refund.amountCents;
-  refundForm.reason = refund.reason;
-  refundForm.requestId = refund.id;
+  refundTarget.value = {
+    amountCents: refund.amountCents,
+    offline: refund.provider === OFFLINE_PROVIDER,
+    orderId: refund.orderId,
+    reason: refund.reason,
+    requestId: refund.id,
+  };
   refundOpen.value = true;
-}
-
-async function handleRefund() {
-  if (refundForm.amountCents <= 0) {
-    message.warning($t('tenant.commerce.validateRefundAmount'));
-    return;
-  }
-  const result = await createCommerceRefundApi(refundForm);
-  if (result.status === 'success') {
-    message.success(
-      refundOffline.value
-        ? $t('tenant.commerce.offlineRefundRecorded')
-        : $t('tenant.commerce.refundSucceeded'),
-    );
-  } else {
-    message.info($t(`tenant.commerce.refundResult.${result.status}`));
-  }
-  refundOpen.value = false;
-  await refresh();
-}
-
-async function handleInvoiceApply() {
-  await applyCommerceInvoiceApi(invoiceForm);
-  message.success($t('tenant.commerce.invoiceApplySubmitted'));
-  invoiceOpen.value = false;
-  await refresh();
 }
 
 function openInvoiceStatus(invoice: CommerceApi.Invoice, status: string) {
-  invoiceStatusForm.attachmentId = status === 'issued' ? invoice.attachmentId : '';
-  invoiceStatusForm.fileUrl = status === 'issued' ? invoice.fileUrl : '';
-  invoiceStatusForm.id = invoice.id;
-  invoiceStatusForm.invoiceNo = status === 'issued' ? invoice.invoiceNo : '';
-  invoiceStatusForm.remark = '';
-  invoiceStatusForm.status = status;
+  invoiceStatusRecord.value = invoice;
+  invoiceStatusTarget.value = status;
   invoiceStatusOpen.value = true;
-}
-
-async function handleInvoiceStatus() {
-  if (invoiceStatusForm.status === 'issued' && !invoiceStatusForm.invoiceNo.trim()) {
-    message.warning($t('tenant.commerce.validateInvoiceNo'));
-    return;
-  }
-  await updateCommerceInvoiceStatusApi(invoiceStatusForm);
-  message.success($t('tenant.commerce.invoiceStatusUpdated'));
-  invoiceStatusOpen.value = false;
-  await refresh();
 }
 
 async function handleInvoiceFile(invoice: CommerceApi.Invoice) {
@@ -555,25 +270,6 @@ async function handleInvoiceFile(invoice: CommerceApi.Invoice) {
   if (isWebUrl(invoice.fileUrl)) {
     globalThis.open(invoice.fileUrl, '_blank', 'noopener,noreferrer');
   }
-}
-
-function openContract(order: CommerceApi.Order) {
-  contractForm.orderId = order.id;
-  contractForm.name = $t('tenant.commerce.contractDefaultName', {
-    package: order.packageName,
-    tenant: order.tenantName,
-  });
-  contractForm.attachmentUrl = '';
-  contractForm.status = 'draft';
-  contractForm.remark = '';
-  contractOpen.value = true;
-}
-
-async function handleContractSave() {
-  await saveCommerceContractApi(contractForm);
-  message.success($t('tenant.commerce.contractSaved'));
-  contractOpen.value = false;
-  await refresh();
 }
 
 function updateContractStatus(contract: CommerceApi.Contract, status: string) {
@@ -597,18 +293,11 @@ function updateContractStatus(contract: CommerceApi.Contract, status: string) {
 }
 
 function openPay(order: CommerceApi.Order) {
-  const channels = manualPaymentChannels.value;
-  const defaultChannel =
-    channels.find((channel) => channel.code === OFFLINE_PROVIDER) ?? channels[0];
-  if (!defaultChannel) {
+  if (manualPaymentChannels.value.length === 0) {
     message.warning($t('tenant.commerce.noManualChannel'));
     return;
   }
-  payForm.orderId = order.id;
-  payForm.orderNo = order.orderNo;
-  payForm.provider = defaultChannel.code;
-  payForm.voucherNo = '';
-  payForm.remark = '';
+  activeOrder.value = order;
   payOpen.value = true;
 }
 
@@ -626,32 +315,6 @@ function handleCloseOrder(order: CommerceApi.Order) {
       await refresh();
     },
   });
-}
-
-async function handlePay() {
-  if (!payForm.provider) {
-    message.warning($t('tenant.commerce.selectPaymentChannel'));
-    return;
-  }
-  const voucherNo = payForm.voucherNo.trim();
-  if (!voucherNo) {
-    message.warning($t('tenant.commerce.validateVoucherNo'));
-    return;
-  }
-  paying.value = true;
-  try {
-    await payCommerceOrderApi({
-      orderId: payForm.orderId,
-      provider: payForm.provider,
-      remark: payForm.remark.trim(),
-      voucherNo,
-    });
-    message.success($t('tenant.commerce.paymentConfirmSuccess'));
-    payOpen.value = false;
-    await refresh();
-  } finally {
-    paying.value = false;
-  }
 }
 
 onMounted(async () => {
@@ -747,7 +410,7 @@ useFieldAccess('tenant:order');
       }}</span>
     </template>
     <template #extra>
-      <ListCreateButton v-access:code="'tenant:commerce:order'" @click="orderOpen = true">
+      <ListCreateButton v-access:code="'tenant:commerce:order'" @click="orderCreateOpen = true">
         {{ $t('tenant.commerce.createOrder') }}
       </ListCreateButton>
     </template>
@@ -814,13 +477,13 @@ useFieldAccess('tenant:order');
                   label: $t('tenant.commerce.applyInvoice'),
                   access: 'tenant:commerce:invoice',
                   visible: Boolean(record.status === 2),
-                  run: () => openInvoice(record),
+                  run: () => openOrderDialog('invoice', record),
                 },
                 {
                   key: 'openContract',
                   label: $t('tenant.commerce.contract'),
                   access: 'tenant:commerce:contract',
-                  run: () => openContract(record),
+                  run: () => openOrderDialog('contract', record),
                 },
                 {
                   key: 'openRefund',
@@ -854,9 +517,6 @@ useFieldAccess('tenant:order');
             </template>
             <template v-if="column.dataIndex === 'provider'">
               {{ record.providerTypeName }}
-            </template>
-            <template v-if="column.dataIndex === 'confirmedAt'">
-              {{ formatDateTime(record.confirmedAt) || '-' }}
             </template>
             <template v-if="['confirmedByName', 'remark'].includes(column.dataIndex as string)">
               {{ record[column.dataIndex as string] || '-' }}
@@ -1051,194 +711,26 @@ useFieldAccess('tenant:order');
       </ul>
     </a-modal>
 
-    <a-modal
-      centered
-      v-model:open="orderOpen"
-      :title="$t('tenant.commerce.createOrder')"
-      @ok="handleCreateOrder"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('tenant.common.tenant')" required>
-          <a-select
-            v-model:value="orderForm.tenantId"
-            :placeholder="$t('tenant.commerce.selectTenant')"
-          >
-            <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
-              {{ tenant.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.package')" required>
-          <a-select
-            v-model:value="orderForm.packageId"
-            :placeholder="$t('tenant.commerce.selectPackage')"
-          >
-            <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
-              {{ pkg.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.month')" required>
-          <a-input-number v-model:value="orderForm.months" :min="1" style="width: 100%" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.monthlyAmount')">
-          <a-input-number v-model:value="orderForm.unitAmountCents" :min="0" style="width: 100%" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.orderSubject')">
-          <a-input v-model:value="orderForm.subject" allow-clear />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-
-    <a-modal
-      centered
+    <OrderCreateDialog
+      v-model:open="orderCreateOpen"
+      :package-options="packageOptions"
+      :tenant-options="tenantOptions"
+      @success="refresh"
+    />
+    <PayDialog
       v-model:open="payOpen"
-      :confirm-loading="paying"
-      :title="$t('tenant.commerce.confirmPayment')"
-      @ok="handlePay"
-    >
-      <a-alert
-        class="mb-4"
-        :message="$t('tenant.commerce.confirmPaymentHint')"
-        show-icon
-        type="info"
-      />
-      <a-form layout="vertical">
-        <a-form-item :label="$t('tenant.commerce.orderNo')">
-          <a-input v-model:value="payForm.orderNo" disabled />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.paymentChannel')" required>
-          <a-select
-            v-model:value="payForm.provider"
-            :placeholder="$t('tenant.commerce.selectPaymentChannel')"
-          >
-            <a-select-option
-              v-for="channel in manualPaymentChannels"
-              :key="channel.code"
-              :value="channel.code"
-            >
-              {{ channel.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.voucherNo')" required>
-          <a-input
-            v-model:value="payForm.voucherNo"
-            allow-clear
-            :maxlength="128"
-            :placeholder="$t('tenant.commerce.voucherNoPlaceholder')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.remark')">
-          <a-textarea v-model:value="payForm.remark" :maxlength="500" :rows="3" show-count />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-
-    <a-modal
-      centered
-      v-model:open="invoiceOpen"
-      :title="$t('tenant.commerce.applyInvoice')"
-      @ok="handleInvoiceApply"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('tenant.commerce.invoiceTitle')" required>
-          <a-input v-model:value="invoiceForm.title" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.taxNo')">
-          <a-input v-model:value="invoiceForm.taxNo" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.remark')">
-          <a-textarea v-model:value="invoiceForm.remark" :rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-
-    <a-modal
-      centered
-      v-model:open="refundOpen"
-      :title="$t('tenant.commerce.createRefund')"
-      @ok="handleRefund"
-    >
-      <a-alert
-        v-if="refundOffline"
-        class="mb-4"
-        :message="$t('tenant.commerce.offlineRefundHint')"
-        show-icon
-        type="info"
-      />
-      <a-form layout="vertical">
-        <a-form-item :label="$t('tenant.commerce.refundAmountCents')" required>
-          <a-input-number v-model:value="refundForm.amountCents" :min="1" style="width: 100%" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.refundReason')">
-          <a-textarea v-model:value="refundForm.reason" :rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-
-    <a-modal
-      centered
+      :channels="manualPaymentChannels"
+      :record="activeOrder"
+      @success="refresh"
+    />
+    <InvoiceApplyDialog v-model:open="invoiceApplyOpen" :record="activeOrder" @success="refresh" />
+    <RefundDialog v-model:open="refundOpen" :target="refundTarget" @success="refresh" />
+    <InvoiceStatusDialog
       v-model:open="invoiceStatusOpen"
-      :title="$t('tenant.commerce.invoiceStatusTransition')"
-      @ok="handleInvoiceStatus"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('tenant.commerce.targetStatus')">
-          <a-tag :color="invoiceStatusMap[invoiceStatusForm.status]?.color">
-            {{ invoiceStatusMap[invoiceStatusForm.status]?.text }}
-          </a-tag>
-        </a-form-item>
-        <a-form-item
-          v-if="invoiceStatusForm.status === 'issued'"
-          :label="$t('tenant.commerce.invoiceNo')"
-          required
-        >
-          <a-input v-model:value="invoiceStatusForm.invoiceNo" allow-clear />
-        </a-form-item>
-        <a-form-item
-          v-if="invoiceStatusForm.status === 'issued'"
-          :label="$t('tenant.commerce.attachmentId')"
-        >
-          <a-input
-            v-model:value="invoiceStatusForm.attachmentId"
-            allow-clear
-            :placeholder="$t('tenant.commerce.attachmentIdPlaceholder')"
-            style="width: 100%"
-          />
-        </a-form-item>
-        <a-form-item
-          v-if="invoiceStatusForm.status === 'issued'"
-          :label="$t('tenant.commerce.electronicFileUrl')"
-        >
-          <a-input v-model:value="invoiceStatusForm.fileUrl" allow-clear />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.remark')">
-          <a-textarea v-model:value="invoiceStatusForm.remark" :rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-
-    <a-modal
-      centered
-      v-model:open="contractOpen"
-      :title="$t('tenant.commerce.contractSave')"
-      @ok="handleContractSave"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('tenant.commerce.contractName')" required>
-          <a-input v-model:value="contractForm.name" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.attachmentUrl')">
-          <a-input v-model:value="contractForm.attachmentUrl" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.status')">
-          <a-tag color="default">{{ $t('tenant.commerce.draft') }}</a-tag>
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.remark')">
-          <a-textarea v-model:value="contractForm.remark" :rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      :record="invoiceStatusRecord"
+      :status="invoiceStatusTarget"
+      @success="refresh"
+    />
+    <ContractDialog v-model:open="contractOpen" :record="activeOrder" @success="refresh" />
   </BusinessDataView>
 </template>

@@ -19,6 +19,26 @@ import (
 	"vogo/internal/service/devtool/parser"
 )
 
+// PostgreSQL 的约束连接可能为同一列返回多行，主键标记不能被联合唯一约束覆盖。
+func TestImportColumnsWithOverlappingConstraints(t *testing.T) {
+	db := sql.OpenDB(tableStructureConnector{columns: [][]driver.Value{
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "", false, "Tenant", false, "UNIQUE"},
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "", false, "Tenant", true, "PRIMARY KEY"},
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "", false, "Tenant", false, "UNIQUE"},
+		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
+		{"code", "text", int64(0), "text", "", false, "Code", false, "UNIQUE"},
+	}})
+	defer db.Close()
+	table, err := parser.ParseTableWithDB(db, "shared", "admin_sample")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cols := table.Columns
+	if len(cols) != 3 || !cols[0].IsPrimary || cols[0].Index != "PRI" || cols[1].Name != "id" || cols[2].Index != "UNI" {
+		t.Fatalf("unexpected column order or constraints: %+v", cols)
+	}
+}
+
 func TestListColumnWidthsOnImportAndSync(t *testing.T) {
 	columns := []parser.Column{
 		{Name: "id", GoType: "int64", IsPrimary: true},

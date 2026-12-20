@@ -5,13 +5,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"runtime"
 	"runtime/pprof"
 	"sync"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/google/pprof/profile"
 )
 
@@ -164,7 +164,7 @@ func delta(before *profile.Profile, name string, started time.Time) ([]byte, err
 func lookup(name string) ([]byte, error) {
 	found := pprof.Lookup(name)
 	if found == nil {
-		return nil, fmt.Errorf("diagnostics: profile %q not found", name)
+		return nil, gerror.Newf("diagnostics: profile %q not found", name)
 	}
 	var buffer bytes.Buffer
 	if err := found.WriteTo(&buffer, 0); err != nil {

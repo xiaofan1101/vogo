@@ -37,6 +37,21 @@ func TestKeyedErrorsRenderInTheRequestLanguage(t *testing.T) {
 	}
 }
 
+func TestWrappedClientErrorKeepsCodeAndLocalizedMessage(t *testing.T) {
+	err := Invalid("validation.body_too_large", i18n.Params{"max": 8})
+	err = gerror.Wrapf(gerror.Wrap(err, "read upload"), "import batch %d", 42)
+	if got := gerror.Code(err).Code(); got != consts.CodeParamInvalid {
+		t.Fatalf("wrapped code = %d, want %d", got, consts.CodeParamInvalid)
+	}
+	reason, message, ok := ClientText(english(), err)
+	if !ok || reason != "validation.body_too_large" || message != "The request body exceeds the 8 MB limit." {
+		t.Fatalf("wrapped ClientText = %q %q %v", reason, message, ok)
+	}
+	if _, _, ok := ClientText(english(), gerror.Wrap(gerror.New("internal detail"), "read upload")); ok {
+		t.Fatal("wrapping an internal error must not make it visible to the caller")
+	}
+}
+
 // 校验标签里写的是编码：GoFrame 把它原样作为提示，返回时按请求语言翻译。
 func TestValidationMessagesWrittenAsKeysAreTranslated(t *testing.T) {
 	err := gvalid.New().Data("").Rules("required").Messages("common.internal_error").Run(context.Background())

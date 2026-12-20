@@ -46,7 +46,6 @@ type argPlan struct {
 	value  any
 	pool   []any
 	prefix bool // 前缀匹配（'x%'）：池里是真实值的前几个字符
-	insert bool // INSERT 的值：编号照用采集到的，避免和大库的行撞键
 }
 
 // prepared 是一种语句换好参数规则后的样子，可以按变体生成 SQL 和参数。

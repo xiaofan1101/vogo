@@ -118,6 +118,9 @@ func TestMemberEmailCodeRequiresGrantAndMailPostgres(t *testing.T) {
 		if _, err := MemberAuth().SendEmailCode(ctx, input); err == nil || !strings.Contains(err.Error(), "邮件服务") {
 			return fmt.Errorf("sending must be refused while platform email is not ready, got %v", err)
 		}
+		if len(*deliveries) != 0 {
+			return fmt.Errorf("a refused request must not send a code, got %d", len(*deliveries))
+		}
 		deliveries = captureMemberEmailCodes(t, true)
 		missing, _ := memberoauth.Random()
 		if _, err := MemberAuth().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: missing, Email: "new.address@example.com"}); err == nil || !hasErrorKey(err, "member_auth.reauthentication_required") {

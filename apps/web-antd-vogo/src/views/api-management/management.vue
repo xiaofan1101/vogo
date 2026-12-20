@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FormInstance } from 'ant-design-vue';
+import type { FormInstance, TablePaginationConfig } from 'ant-design-vue';
 import type { Dayjs } from 'dayjs';
 
 import type { APIOption, APIRegistration, APIScope, APIToken } from '#/api/open-api';
@@ -394,7 +394,7 @@ onMounted(load);
       :loading="loading"
       :columns="columns"
       :data-source="rows"
-      :row-key="(row: any) => row.code ?? row.id"
+      :row-key="(row: APIRegistration | APIToken) => ('code' in row ? row.code : row.id)"
       :scroll="{ x: 1000 }"
       :pagination="
         mode === 'tokens'
@@ -402,9 +402,9 @@ onMounted(load);
           : { current: pagination.current, pageSize: pagination.pageSize, hideOnSinglePage: true }
       "
       @change="
-        (page: any) => {
-          pagination.current = page.current;
-          pagination.pageSize = page.pageSize;
+        (page: TablePaginationConfig) => {
+          pagination.current = page.current ?? 1;
+          pagination.pageSize = page.pageSize ?? pagination.pageSize;
           if (mode === 'tokens') load();
         }
       "

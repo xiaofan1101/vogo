@@ -5,12 +5,12 @@ package directory
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
 	"vogo/internal/library/i18n"
@@ -268,7 +268,7 @@ func (s Snapshot) Validate() error {
 		users[u.ID] = true
 		for _, id := range u.DepartmentIDs {
 			if _, ok := depts[id]; !ok {
-				return fmt.Errorf("%w：成员引用不可见部门", ErrIncomplete)
+				return gerror.Wrap(ErrIncomplete, "成员引用不可见部门")
 			}
 		}
 	}

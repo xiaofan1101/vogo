@@ -219,7 +219,7 @@ func guardBindingCases(method, key string, field reflect.StructField) []guardBin
 		key[:1] + "_" + key[1:], key[:1] + "-" + key[1:], key[:1] + " " + key[1:], key[:1] + "." + key[1:], "_" + key,
 		strings.NewReplacer("s", "ſ", "S", "ſ").Replace(key), strings.NewReplacer("k", "K", "K", "K").Replace(key),
 		strings.NewReplacer("s", "ſ").Replace(strings.ToUpper(key[:1]) + key[1:]),
-		key[:1] + " " + key[1:], key[:1] + "​" + key[1:], key[:1] + "­" + key[1:],
+		key[:1] + " " + key[1:], key[:1] + "\u200b" + key[1:], key[:1] + "\u00ad" + key[1:],
 	} {
 		addSpelling(spelling)
 	}

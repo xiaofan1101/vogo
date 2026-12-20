@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { FlowDetail, FlowTask } from '#/api/flow-center';
 
 import { computed, ref, toRaw, watch } from 'vue';
@@ -217,7 +219,7 @@ const columns = computed(() => [
                 total: detail.taskTotal,
                 showSizeChanger: false,
               }"
-              @change="(p: any) => loadHistory('taskPage', p.current)"
+              @change="(p: TablePaginationConfig) => loadHistory('taskPage', p.current ?? 1)"
               size="small"
               :scroll="{ x: 910 }"
             >

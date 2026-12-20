@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
-	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
@@ -139,7 +138,7 @@ func responseEnvelope(request agentmodel.Envelope, payload any, responseError er
 	if payload != nil {
 		encoded, err := marshalPayload(payload)
 		if err != nil {
-			diagnosticErr := fmt.Errorf("encode response: %w", err)
+			diagnosticErr := gerror.Wrap(err, "encode response")
 			response.Error = safeWireError(diagnosticErr)
 			return response, diagnosticErr
 		}

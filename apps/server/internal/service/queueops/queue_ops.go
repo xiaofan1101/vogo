@@ -497,12 +497,3 @@ func formatTime(value *gtime.Time) string {
 	}
 	return value.Time.UTC().Format(time.RFC3339)
 }
-
-func latestNonEmpty(values ...string) string {
-	for _, value := range values {
-		if value != "" {
-			return value
-		}
-	}
-	return ""
-}

@@ -2,7 +2,6 @@ package devtool
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -89,7 +88,7 @@ func genColumnReference(table string, col parser.Column, parents map[string]bool
 
 // resolveGenReferences 确定每个引用候选列引用的父表，返回补好 refTable 的新字段列表（不改传入的列表）：没指定的按
 // inferGenReference 推断；推断不出的列一次全部报出。指定的父表要与这一列已有的登记相同（有登记时），否则要是本表或
-// genReferenceParents 里的表。actual 是真实表结构（生成时传入，保存配置时为 nil）：表里的引用候选列不在字段配置里时
+// genReferenceParents 里的表。actual 是真实表结构：表里的引用候选列不在字段配置里时
 // 也报出，要先同步字段，否则生成的模块不会登记它。
 func resolveGenReferences(table string, columns []generator.GenColumn, actual []parser.Column) ([]generator.GenColumn, error) {
 	parents := genReferenceParents()
@@ -136,37 +135,6 @@ func validateGenReference(table string, col generator.GenColumn, parents map[str
 		return nil
 	}
 	return newGenParamError("devtool.reference_table_invalid", i18n.Params{"name": col.Name, "table": col.RefTable})
-}
-
-// withGenReferenceTables 把确定的 refTable 写回提交的字段配置 JSON：只改引用候选列的 refTable，其余内容按原样保留
-// （字段配置里还有 id、index 等 GenColumn 没有的键）。columns 与 raw 里的字段一一对应、顺序相同。
-func withGenReferenceTables(raw string, columns []generator.GenColumn) (string, error) {
-	var items []map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &items); err != nil || len(items) != len(columns) {
-		return "", newGenParamError("devtool.columns_not_array")
-	}
-	updated := make([]map[string]json.RawMessage, 0, len(items))
-	for index, item := range items {
-		if !generator.IsReferenceCandidate(columns[index]) {
-			updated = append(updated, item)
-			continue
-		}
-		refTable, err := json.Marshal(columns[index].RefTable)
-		if err != nil {
-			return "", err
-		}
-		copied := make(map[string]json.RawMessage, len(item)+1)
-		for key, value := range item {
-			copied[key] = value
-		}
-		copied["refTable"] = refTable
-		updated = append(updated, copied)
-	}
-	result, err := json.Marshal(updated)
-	if err != nil {
-		return "", err
-	}
-	return string(result), nil
 }
 
 // genReferenceTableOptions 是字段配置「引用的表」的选项：genReferenceParents 里在数据库 shared schema 中存在的表，

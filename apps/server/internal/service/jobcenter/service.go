@@ -4,13 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
@@ -57,12 +56,6 @@ func traceIdFromContext(ctx context.Context) string {
 
 func (s *Service) withTenant(ctx context.Context, tenantId string, fn func(context.Context, gdb.TX) error) error {
 	return s.withTenantRoute(ctx, tenantId, false, fn)
-}
-
-// withAnyTenant 与 withTenant 相同，但已删除（可从回收站恢复）的租户也能进入。只用于加密迁移这类
-// 必须覆盖全部存量数据的维护任务。
-func (s *Service) withAnyTenant(ctx context.Context, tenantId string, fn func(context.Context, gdb.TX) error) error {
-	return s.withTenantRoute(ctx, tenantId, true, fn)
 }
 
 func (s *Service) withTenantRoute(ctx context.Context, tenantId string, includeDeleted bool, fn func(context.Context, gdb.TX) error) error {
@@ -126,20 +119,6 @@ func parsePositiveInt64(value, key string) (int64, error) {
 	return parsed, nil
 }
 
-func timestamp(value *time.Time) string {
-	if value == nil || value.IsZero() {
-		return ""
-	}
-	return value.UTC().Format(time.RFC3339Nano)
-}
-
-func opaqueLeaseToken(value int64) string {
-	if value <= 0 {
-		return ""
-	}
-	return strconv.FormatInt(value, 10)
-}
-
 func activeTenantIds(ctx context.Context) ([]string, error) {
 	var rows []struct {
 		Id string `json:"id"`
@@ -174,7 +153,7 @@ func runTenantBatch(ctx context.Context, operation string, tenantIds []string, f
 	for _, tenantId := range tenantIds {
 		if err := fn(tenantId); err != nil {
 			g.Log().Errorf(ctx, "任务中心租户批处理失败 operation=%s tenant=%s error=%s", operation, tenantId, safelog.DiagnosticError(err))
-			failures = append(failures, fmt.Errorf("%s tenant %s failed", operation, tenantId))
+			failures = append(failures, gerror.Newf("%s tenant %s failed", operation, tenantId))
 		}
 	}
 	return errors.Join(failures...)

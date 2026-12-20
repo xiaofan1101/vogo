@@ -2,6 +2,7 @@ package member
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -10,12 +11,17 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/i18n"
 	"vogo/internal/library/iplocation"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/logforward"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/notification/inbox"
+	systemaccess "vogo/internal/service/system/access"
 	systemauditlog "vogo/internal/service/system/auditlog"
 	"vogo/utility/snowflake"
 )
@@ -102,3 +108,64 @@ func recordMemberSecurityNoticeTx(ctx context.Context, tx gdb.TX, tenantId strin
 
 // memberNoticeSourceSystem 标明会员消息是系统发出的安全提醒，不是商家发布的通知（announcement）。
 const memberNoticeSourceSystem = "system"
+
+func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogListInput) (*model.MemberLoginLogListOutput, error) {
+	// 页面列表：总数只数到上限，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
+		return nil, err
+	}
+	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	filters, err := listfilter.Prepare(ctx, nil, bizctx.TenantIDOrDefault(ctx), "memberLoginLog", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	dataScope, err := systemaccess.CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
+		model := dao.TenantMemberLoginLog.Ctx(ctx).Where(do.TenantMemberLoginLog{TenantId: tenantId})
+		model = applyMemberRowScope(ctx, model, tenantId, "member_id", dataScope)
+		if req.Keyword != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "username ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.Keyword)))
+		}
+		if req.Success != "" {
+			model = model.Where("success", req.Success == "true" || req.Success == "1")
+		}
+		model = createdRange.Apply(model, "created_at")
+		if req.Ip != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "ip ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.Ip)))
+		}
+		return model
+	}
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
+	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
+	if err != nil {
+		return nil, err
+	}
+	offset := (req.Page - 1) * req.PageSize
+	var items []model.MemberLoginLogItem
+	if err := buildModel().
+		Fields("id, COALESCE(member_id, 0) AS member_id, username, ip, user_agent, success, message, created_at").
+		Order(listfilter.Order(ctx, "memberLoginLog", "", "created_at DESC, id DESC")).
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
+		return nil, err
+	}
+	return &model.MemberLoginLogListOutput{Items: localizeMemberLoginLogItems(ctx, items), Total: total, TotalCapped: totalCapped}, nil
+}
+
+// localizeMemberLoginLogItems 按查看人的语言翻译会员登录日志里的说明；旧记录里的文字原样显示。
+func localizeMemberLoginLogItems(ctx context.Context, items []model.MemberLoginLogItem) []model.MemberLoginLogItem {
+	localized := make([]model.MemberLoginLogItem, 0, len(items))
+	for _, item := range items {
+		item.Message = i18n.T(ctx, item.Message, nil)
+		localized = append(localized, item)
+	}
+	return localized
+}

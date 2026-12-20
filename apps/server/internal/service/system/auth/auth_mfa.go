@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -73,7 +72,7 @@ func LoginMfaTicketKey(ticket string) string {
 func startLoginMfa(ctx context.Context, user adminLoginAccount, externalIdentityID int64) (*model.LoginOutput, error) {
 	raw := make([]byte, LoginMfaTicketBytes)
 	if _, err := rand.Read(raw); err != nil {
-		return nil, fmt.Errorf("generate login MFA ticket: %w", err)
+		return nil, gerror.Wrap(err, "generate login MFA ticket")
 	}
 	ticket := base64.RawURLEncoding.EncodeToString(raw)
 	if _, err := g.Redis().Do(ctx, "EVAL", loginMfaIssueScript, 1, LoginMfaTicketKey(ticket),

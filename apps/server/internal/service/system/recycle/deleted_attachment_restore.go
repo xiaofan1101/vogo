@@ -2,11 +2,11 @@ package recycle
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
@@ -103,7 +103,7 @@ func verifyDeletedAttachmentObject(ctx context.Context, tenantID string, proof d
 			return err
 		}
 		if !info.Mode().IsRegular() || info.Size() != proof.size {
-			return fmt.Errorf("attachment object mismatch")
+			return gerror.New("attachment object mismatch")
 		}
 		return nil
 	}
@@ -114,7 +114,7 @@ func verifyDeletedAttachmentObject(ctx context.Context, tenantID string, proof d
 		return err
 	}
 	if size != proof.size {
-		return fmt.Errorf("attachment object unavailable")
+		return gerror.New("attachment object unavailable")
 	}
 	return nil
 }

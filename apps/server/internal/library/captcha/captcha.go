@@ -9,12 +9,12 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
-	"fmt"
 	"math/big"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
@@ -153,7 +153,7 @@ func randomAnswer() (string, error) {
 	for index := range answer {
 		value, err := rand.Int(rand.Reader, limit)
 		if err != nil {
-			return "", fmt.Errorf("generate captcha answer: %w", err)
+			return "", gerror.Wrap(err, "generate captcha answer")
 		}
 		answer[index] = alphabet[value.Int64()]
 	}
@@ -163,7 +163,7 @@ func randomAnswer() (string, error) {
 func randomID() (string, error) {
 	raw := make([]byte, idBytes)
 	if _, err := rand.Read(raw); err != nil {
-		return "", fmt.Errorf("generate captcha id: %w", err)
+		return "", gerror.Wrap(err, "generate captcha id")
 	}
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }

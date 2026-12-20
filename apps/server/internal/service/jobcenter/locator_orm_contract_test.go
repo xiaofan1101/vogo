@@ -7,7 +7,7 @@ import (
 )
 
 func TestIdentityLocatorCRUDUsesGeneratedDAO(t *testing.T) {
-	for _, file := range []string{"admin_job.go", "agent.go"} {
+	for _, file := range append([]string{"admin_job.go"}, agentSourceFiles...) {
 		source, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

@@ -3,9 +3,10 @@ package devtool
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/service/devtool/generator"
 )
@@ -61,7 +62,7 @@ func mergeGeneratedRegistry(spec generationArtifact, data generator.TplData) ([]
 	}
 	members, err := readJSONMembers(raw)
 	if err != nil {
-		return nil, fmt.Errorf("读取登记表 %s 失败: %w", spec.DisplayPath, err)
+		return nil, gerror.Wrapf(err, "读取登记表 %s 失败", spec.DisplayPath)
 	}
 	switch spec.Registry {
 	case listFilterRegistry:
@@ -96,7 +97,7 @@ func mergeGeneratedRegistry(spec generationArtifact, data generator.TplData) ([]
 		result = append(result, entry)
 		return encodeJSONMembers(append(result, members[position:]...)), nil
 	}
-	return nil, fmt.Errorf("未知的登记表 %s", spec.Registry)
+	return nil, gerror.Newf("未知的登记表 %s", spec.Registry)
 }
 
 // appendJSONObjectMember 把一项追加到顶层对象的末尾，文件里已有的内容一个字节都不改（目录里有手写的空行分组）；
@@ -107,7 +108,7 @@ func appendJSONObjectMember(raw []byte, member jsonMember) ([]byte, error) {
 		return encodeJSONMembers([]jsonMember{member}), nil
 	}
 	if trimmed[len(trimmed)-1] != '}' {
-		return nil, fmt.Errorf("登记表不是 JSON 对象")
+		return nil, gerror.New("登记表不是 JSON 对象")
 	}
 	body := bytes.TrimRight(trimmed[:len(trimmed)-1], " \t\r\n")
 	key, err := encodeJSONString(member.key)
@@ -123,7 +124,7 @@ func appendJSONObjectMember(raw []byte, member jsonMember) ([]byte, error) {
 	writeJSONObject(&out, member.members, "  ")
 	out.WriteString("\n}\n")
 	if !json.Valid(out.Bytes()) {
-		return nil, fmt.Errorf("登记表追加 %s 后不是合法的 JSON", member.key)
+		return nil, gerror.Newf("登记表追加 %s 后不是合法的 JSON", member.key)
 	}
 	return out.Bytes(), nil
 }

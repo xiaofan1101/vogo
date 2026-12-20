@@ -1,10 +1,9 @@
 <script lang="ts" setup>
 import type { TreeSelectProps } from 'ant-design-vue';
 
-import type { DesignTypeConfig, VisualField } from './modules/field-library';
+import type { VisualField } from './modules/field-library';
 
 import type { GenApi } from '#/api/dev/gen';
-import type { MenuApi } from '#/api/system/menu';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -18,6 +17,7 @@ import {
   editGenCodesApi,
   executeGenCodeApi,
   getGenColumnListApi,
+  getGenDetailApi,
   getGenSelectsApi,
   getGenTableListApi,
   previewGenCodeApi,
@@ -29,15 +29,16 @@ import { $t } from '#/locales';
 
 import CreateTableDesigner from './modules/create-table-designer.vue';
 import FieldConfigTable from './modules/field-config-table.vue';
+import { snakeToPascal } from './modules/field-library';
 import {
-  defaultFormProps,
-  defaultTableProps,
-  designTypes,
-  guessDesignType,
-  guessQueryType,
-  snakeToCamel,
-  snakeToPascal,
-} from './modules/field-library';
+  buildMenuTreeData,
+  fieldsToMasterColumns,
+  findFirstMenuId,
+  inferModuleName,
+  masterColumnToField,
+  syncTableFields,
+  tableColumnToField,
+} from './modules/field-mapping';
 import HistoryList from './modules/history-list.vue';
 import PreviewPanel from './modules/preview-panel.vue';
 
@@ -101,13 +102,24 @@ const gridColsOptions = computed(() => [
 
 const currentStep = ref(0);
 const sourceMode = ref<SourceMode>('existing');
+const sourceLoading = ref(false);
+let sourceRequest = 0;
 const loading = ref(false);
+const syncing = ref(false);
 const previewLoading = ref(false);
 const executeLoading = ref(false);
+const working = computed(() => syncing.value || previewLoading.value || executeLoading.value);
 const tableOptions = ref<GenApi.TableItem[]>([]);
 const menuTree = ref<TreeSelectProps['treeData']>([]);
 const previewFiles = ref<GenApi.PreviewFile[]>([]);
 const fields = ref<VisualField[]>([]);
+// 记录本次导入/同步可配置的列，移出设计区不会删除数据库列。
+const schemaFields = ref<VisualField[]>([]);
+function setTableFields(next: VisualField[]) {
+  fields.value = next;
+  schemaFields.value = next;
+}
+let historyDetail: GenApi.CodesDetail | undefined;
 
 const selects = ref<GenApi.SelectsData>({
   dictTypes: [],
@@ -134,22 +146,16 @@ const formData = reactive({
   varName: '',
 });
 
-const options = reactive({
-  autoOps: ['runDao'] as string[],
-  menu: {
-    icon: 'lucide:file-list',
-    name: '',
-    pid: undefined as string | undefined,
-  },
-  presetStep: {
-    formGridCols: 2,
-  },
-  tree: {
-    pidColumn: 'parent_id',
-    styleType: 1,
-    titleColumn: 'name',
-  },
-});
+let defaultMenuId: string | undefined;
+function initialOptions() {
+  return {
+    autoOps: ['runDao'],
+    menu: { icon: 'lucide:file-list', name: '', pid: defaultMenuId },
+    presetStep: { formGridCols: 2 },
+    tree: { styleType: 1, titleColumn: 'name' },
+  };
+}
+const options = reactive(initialOptions());
 
 const tableSelectOptions = computed(() =>
   tableOptions.value.map((item) => ({
@@ -179,65 +185,118 @@ const hasRemoteFieldsWithoutConfig = computed(() =>
 async function loadInitialData() {
   loading.value = true;
   try {
-    const [selectData, tables, menus] = await Promise.all([
+    const [selectData, menus] = await Promise.all([
       getGenSelectsApi(),
-      getGenTableListApi(),
       getMenuListApi(),
+      refreshTables(),
     ]);
     selects.value = selectData;
-    tableOptions.value = tables;
     menuTree.value = buildMenuTreeData(menus);
-    formData.genType = Number(selectData.genTypes[0]?.value ?? 10);
-    options.menu.pid = findFirstMenuId(menus);
+    defaultMenuId = findFirstMenuId(menus);
   } finally {
     loading.value = false;
   }
 }
 
-function buildMenuTreeData(list: MenuApi.Item[]): TreeSelectProps['treeData'] {
-  return list
-    .filter((item) => item.type !== 2)
-    .map((item) => ({
-      children: item.children?.length ? buildMenuTreeData(item.children) : undefined,
-      key: item.id,
-      title: item.title || item.name,
-      value: item.id,
-    }));
-}
-
-function findFirstMenuId(list: MenuApi.Item[]): string | undefined {
-  for (const item of list) {
-    if (item.type !== 2) return item.id;
-    const childId = item.children?.length ? findFirstMenuId(item.children) : undefined;
-    if (childId) return childId;
-  }
-  return undefined;
-}
-
-async function handleExistingTableChange(tableName: string) {
-  const table = tableOptions.value.find((item) => item.tableName === tableName);
-  await importTable(tableName, 'shared', table?.tableComment || '');
-}
-
-async function handleTableCreated(tableName: string) {
-  await importTable(tableName, 'shared', '');
-  sourceMode.value = 'existing';
-  sourceForm.tableName = tableName;
-  tableOptions.value = await getGenTableListApi();
-  currentStep.value = 1;
-}
-
-async function importTable(tableName: string, schemaName: string, tableComment: string) {
+function clearSource() {
+  sourceRequest++;
+  sourceLoading.value = false;
+  sourceForm.tableName = '';
+  historyDetail = undefined;
   formData.id = undefined;
-  formData.schemaName = schemaName || 'shared';
-  formData.tableName = tableName;
-  formData.tableComment = tableComment;
-  fillNameFromTable(tableName, tableComment);
-  const columns = await getGenColumnListApi(tableName, formData.schemaName);
-  fields.value = columns.map((column) => tableColumnToField(column));
+  formData.tableName = '';
+  formData.genType = Number(selects.value.genTypes[0]?.value ?? 10);
+  // 强制覆盖和菜单位置只对选中的配置生效。
+  Object.assign(options, initialOptions());
+  setTableFields([]);
+  previewFiles.value = [];
+}
+
+function changeSource(mode: SourceMode) {
+  if (working.value || currentStep.value !== 0 || sourceMode.value === mode) return;
+  clearSource();
+  sourceMode.value = mode;
+}
+
+// 表和历史记录可以交替选择，甚至来自同一张表。只有最后一次选择能填表和推进步骤。
+async function loadSource(value: string, createdComment?: string) {
+  if (working.value || currentStep.value !== 0) return;
+  clearSource();
+  const request = sourceRequest;
+  sourceLoading.value = true;
+  try {
+    if (sourceMode.value === 'history') {
+      // 详情还未返回时也要能按 id 撤销已删除的选择。
+      formData.id = value;
+      const detail = await getGenDetailApi(value);
+      if (request === sourceRequest) handleHistorySelect(detail);
+      return;
+    }
+
+    const created = sourceMode.value === 'create';
+    sourceMode.value = 'existing';
+    sourceForm.tableName = value;
+    const columns = await getGenColumnListApi(value, 'shared');
+    if (request !== sourceRequest) return;
+    const tableComment =
+      createdComment ??
+      tableOptions.value.find((item) => item.tableName === value)?.tableComment ??
+      '';
+    formData.schemaName = 'shared';
+    formData.tableName = value;
+    formData.tableComment = tableComment;
+    fillNameFromTable(value, tableComment);
+    setTableFields(columns.map((column) => tableColumnToField(column)));
+    if (created) currentStep.value = 1;
+  } catch {
+    // 请求层已提示。清掉选中值，允许重新选同一张表重试。
+    if (request === sourceRequest) clearSource();
+  } finally {
+    if (request === sourceRequest) sourceLoading.value = false;
+  }
+}
+
+let tableRequest = 0;
+async function refreshTables() {
+  const request = ++tableRequest;
+  try {
+    const tables = await getGenTableListApi();
+    if (request === tableRequest) tableOptions.value = tables;
+  } catch {
+    // 请求层已提示。刷新失败时仍保留可用列表，不能影响已经完成的建表或删除。
+  }
+}
+async function handleTableCreated(tableName: string, tableComment: string) {
+  await loadSource(tableName, tableComment);
+  await refreshTables();
+}
+
+async function syncColumns() {
+  if (working.value || currentStep.value !== 2) return;
+  if (!formData.tableName) {
+    message.warning($t('dev.texts.selectADatabaseTableFirst'));
+    return;
+  }
+  if (fields.value.length > 0 && !validateFields()) return;
+  syncing.value = true;
+  try {
+    const columns = await getGenColumnListApi(formData.tableName, formData.schemaName);
+    setTableFields(syncTableFields(fields.value, columns));
+    message.success($t('dev.texts.fieldsSynchronizedSuccessfully'));
+  } finally {
+    syncing.value = false;
+  }
+}
+
+function handleHistoryDeleted(ids: string[]) {
+  void refreshTables();
+  if (sourceMode.value !== 'history' || !formData.id || !ids.includes(formData.id)) return;
+  clearSource();
+  currentStep.value = 0;
 }
 
 function handleHistorySelect(detail: GenApi.CodesDetail) {
+  historyDetail = detail;
   formData.id = detail.id;
   formData.genType = detail.genType;
   formData.tableName = detail.tableName;
@@ -256,7 +315,12 @@ function handleHistorySelect(detail: GenApi.CodesDetail) {
   options.tree.styleType = detail.options.tree.styleType;
   options.tree.titleColumn = detail.options.tree.titleColumn;
 
-  fields.value = detail.masterColumns.map((column) => masterColumnToField(column));
+  const visualFields = new Map(detail.options.visualFields?.map((field) => [field.name, field]));
+  setTableFields(
+    detail.masterColumns.map((column) =>
+      masterColumnToField(column, visualFields.get(column.name)),
+    ),
+  );
   currentStep.value = 1;
 }
 
@@ -268,178 +332,8 @@ function fillNameFromTable(tableName: string, tableComment = '') {
   options.menu.name = tableComment || pureName || tableName;
 }
 
-function inferModuleName(tableName: string) {
-  const prefix = tableName.split('_')[0] || '';
-  const prefixMap: Record<string, string> = {
-    admin: 'system',
-    cms: 'cms',
-    gen: 'dev',
-    member: 'member',
-    sys: 'system',
-  };
-  return prefixMap[prefix] || prefix || 'system';
-}
-
-function tableColumnToField(column: GenApi.ColumnItem): VisualField {
-  const designType = guessDesignType(column.sqlType, column.name);
-  const config = (designTypes.value[designType] || designTypes.value.string) as DesignTypeConfig;
-  return {
-    comment: column.comment || column.name,
-    dbType: column.sqlType,
-    defaultValue: '',
-    designType,
-    goType: column.goType || config.defaultGoType,
-    index: column.index,
-    isEdit: column.isPrimary || column.name === 'tenant_id' ? 0 : 1,
-    isList: column.name === 'deleted_at' || column.name === 'updated_at' ? 0 : 1,
-    isPk: column.isPrimary ? 1 : 0,
-    isQuery: column.isPrimary ? 0 : 1,
-    isRequired: column.isNullable ? 0 : 1,
-    length: column.length,
-    name: column.name,
-    nullable: column.isNullable,
-    queryType: guessQueryType(column.sqlType),
-    tsType: column.tsType || config.defaultTsType,
-    _formProps: defaultFormProps(designType),
-    _tableProps: defaultTableProps(designType),
-  };
-}
-
-function masterColumnToField(column: GenApi.MasterColumn): VisualField {
-  const designType = formModeToDesignType(column.formMode, column.sqlType, column.name);
-  const config = (designTypes.value[designType] || designTypes.value.string) as DesignTypeConfig;
-  return {
-    comment: column.dc || column.name,
-    dbType: column.sqlType,
-    defaultValue: column.defaultValue ? String(column.defaultValue) : '',
-    designType,
-    goType: column.goType || config.defaultGoType,
-    index: column.index,
-    isEdit: column.isEdit ? 1 : 0,
-    isList: column.isList ? 1 : 0,
-    isPk: column.name === 'id' || column.index === 'PRI' ? 1 : 0,
-    isQuery: column.isQuery ? 1 : 0,
-    isRequired: column.required ? 1 : 0,
-    length: column.length,
-    name: column.name,
-    nullable: column.isAllowNull === 'YES',
-    queryType: queryWhereToQueryType(column.queryWhere),
-    refTable: column.refTable,
-    tsType: column.tsType || config.defaultTsType,
-    _formProps: defaultFormProps(designType),
-    _tableProps: { ...defaultTableProps(designType), width: column.width || undefined },
-  };
-}
-
-function fieldToMasterColumn(field: VisualField, index: number): GenApi.MasterColumn {
-  const goName = snakeToPascal(field.name);
-  const tableProps = field._tableProps || {};
-  const columnLength = field.length ?? 0;
-  return {
-    align: String(tableProps.align || 'left'),
-    dataType: field.dbType.split('(')[0] || field.dbType,
-    dc: field.comment || field.name,
-    defaultValue: field.defaultValue || null,
-    dictType: 0,
-    extra: field.extra || '',
-    formGridSpan: Number(field._formProps?.span || 1),
-    formMode: designTypeToFormMode(field.designType),
-    formRole: 'none',
-    goName,
-    goType: field.goType,
-    id: index + 1,
-    index: field.isPk ? 'PRI' : field.index || '',
-    isAllowNull: field.nullable === false || field.isRequired ? 'NO' : 'YES',
-    isEdit: field.isEdit === 1,
-    isExport: field.isList === 1,
-    isList: field.isList === 1,
-    isQuery: field.isQuery === 1,
-    isSort: false,
-    length: columnLength > 0 ? columnLength : parseSqlLength(field.dbType),
-    name: field.name,
-    queryWhere: queryTypeToQueryWhere(field.queryType),
-    refTable: field.refTable ?? '',
-    required: field.isRequired === 1,
-    sqlType: field.dbType,
-    tsName: snakeToCamel(field.name),
-    tsType: field.tsType,
-    unique: false,
-    // 0 交给生成器按字段类型设置列宽，避免覆盖主键、订单号等字段的默认值。
-    width: Number(tableProps.width || 0),
-  };
-}
-
-function formModeToDesignType(formMode: string, dbType: string, columnName: string) {
-  const map: Record<string, string> = {
-    Checkbox: 'checkbox',
-    Input: 'string',
-    InputEditor: 'editor',
-    InputNumber: 'number',
-    InputTextarea: 'textarea',
-    Radio: 'radio',
-    Select: 'select',
-    SelectMultiple: 'selects',
-    Switch: 'switch',
-    Time: dbType === 'date' ? 'date' : 'datetime',
-    UploadFile: 'file',
-    UploadFiles: 'files',
-    UploadImage: 'image',
-    UploadImages: 'images',
-  };
-  return map[formMode] || guessDesignType(dbType, columnName);
-}
-
-function designTypeToFormMode(designType: string) {
-  const map: Record<string, string> = {
-    checkbox: 'Checkbox',
-    color: 'Input',
-    date: 'Time',
-    datetime: 'Time',
-    editor: 'InputEditor',
-    file: 'UploadFile',
-    files: 'UploadFiles',
-    icon: 'Input',
-    image: 'UploadImage',
-    images: 'UploadImages',
-    number: 'InputNumber',
-    radio: 'Radio',
-    remoteSelect: 'Select',
-    remoteSelects: 'SelectMultiple',
-    select: 'Select',
-    selects: 'SelectMultiple',
-    string: 'Input',
-    switch: 'Switch',
-    textarea: 'InputTextarea',
-  };
-  return map[designType] || 'Input';
-}
-
-function queryTypeToQueryWhere(type: string) {
-  const map: Record<string, string> = {
-    between: 'BETWEEN',
-    eq: '=',
-    gt: '>',
-    like: 'LIKE %...%',
-    lt: '<',
-  };
-  return map[type] || '=';
-}
-
-function queryWhereToQueryType(type: string) {
-  if (!type) return 'eq';
-  if (type.includes('LIKE')) return 'like';
-  if (type.includes('BETWEEN')) return 'between';
-  if (type === '>') return 'gt';
-  if (type === '<') return 'lt';
-  return 'eq';
-}
-
-function parseSqlLength(sqlType: string) {
-  const match = sqlType.match(/\((\d+)/);
-  return match?.[1] ? Number(match[1]) : 0;
-}
-
 function validateSourceStep() {
+  if (sourceLoading.value) return false;
   if (sourceMode.value === 'existing' && !formData.tableName) {
     message.warning($t('dev.texts.selectAnExistingTable'));
     return false;
@@ -490,27 +384,33 @@ function validateFields() {
 }
 
 function handleNext() {
+  if (working.value) return;
   if (currentStep.value === 0 && !validateSourceStep()) return;
   if (currentStep.value === 1 && !validateBasicStep()) return;
   currentStep.value += 1;
 }
 
 function buildOptions(): GenApi.GenOptions {
+  const saved = historyDetail?.options;
   return {
+    ...saved,
     autoOps: options.autoOps,
-    columnOps: [],
-    headOps: [],
+    columnOps: saved?.columnOps ?? [],
+    headOps: saved?.headOps ?? [],
     menu: {
+      ...saved?.menu,
       icon: options.menu.icon,
       name: options.menu.name || formData.businessName,
       pid: options.menu.pid ?? '0',
     },
     presetStep: {
+      ...saved?.presetStep,
       formGridCols: options.presetStep.formGridCols,
     },
     tree: {
+      ...saved?.tree,
       styleType: options.tree.styleType,
-      titleColumn: options.tree.titleColumn,
+      titleColumn: options.tree.titleColumn ?? '',
     },
   };
 }
@@ -519,27 +419,39 @@ async function saveConfig() {
   if (!validateSourceStep() || !validateBasicStep() || !validateFields()) return '';
   const result = await editGenCodesApi({
     businessName: formData.businessName,
+    dbName: historyDetail?.dbName,
+    genTemplate: historyDetail?.genTemplate,
     genType: formData.genType,
     id: formData.id,
-    masterColumns: JSON.stringify(
-      fields.value.map((field, index) => fieldToMasterColumn(field, index)),
-    ),
+    masterColumns: JSON.stringify(fieldsToMasterColumns(fields.value)),
     moduleName: formData.moduleName,
     options: JSON.stringify({
       ...buildOptions(),
       generatorMode: 'xygo-visual',
-      visualFields: fields.value,
+      // 查询条件、顺序等共用配置只保存在 masterColumns。
+      visualFields: fields.value.map(({ name, designType, _formProps, _tableProps }) => ({
+        name,
+        designType,
+        _formProps,
+        _tableProps,
+      })),
     }),
     schemaName: formData.schemaName,
     tableComment: formData.tableComment,
     tableName: formData.tableName,
     varName: formData.varName,
   });
+  // 预览前创建配置就已占用该表，即使后续预览失败也只能继续编辑已有配置。
+  if (!formData.id) {
+    tableRequest++;
+    tableOptions.value = tableOptions.value.filter((item) => item.tableName !== formData.tableName);
+  }
   formData.id = result.id;
   return result.id;
 }
 
 async function handlePreview() {
+  if (working.value) return;
   previewLoading.value = true;
   try {
     const id = await saveConfig();
@@ -553,6 +465,7 @@ async function handlePreview() {
 }
 
 async function handleExecute() {
+  if (working.value) return;
   executeLoading.value = true;
   try {
     const id = await saveConfig();
@@ -605,7 +518,7 @@ useFieldAccess('dev:gen');
               class="source-card"
               :class="{ 'source-card--active': sourceMode === item.value }"
               type="button"
-              @click="sourceMode = item.value"
+              @click="changeSource(item.value)"
             >
               <span class="source-card__icon" :data-color="item.color">
                 <IconifyIcon :icon="item.icon" />
@@ -619,12 +532,12 @@ useFieldAccess('dev:gen');
 
           <a-select
             v-if="sourceMode === 'existing'"
-            v-model:value="sourceForm.tableName"
+            :value="sourceForm.tableName"
             class="visual-main-select"
             :options="tableSelectOptions"
             :placeholder="$t('dev.texts.searchAndSelectADatabaseTable')"
             show-search
-            @change="handleExistingTableChange"
+            @change="loadSource($event)"
           />
 
           <a-card
@@ -637,7 +550,7 @@ useFieldAccess('dev:gen');
           </a-card>
 
           <a-card v-else class="visual-step-panel" size="small" :title="$t('dev.texts.history')">
-            <HistoryList @select="handleHistorySelect" />
+            <HistoryList @select="loadSource" @deleted="handleHistoryDeleted" />
           </a-card>
         </section>
 
@@ -740,20 +653,16 @@ useFieldAccess('dev:gen');
                     show-search
                   />
                 </a-form-item>
-                <a-form-item :label="$t('dev.texts.treeParentField')">
-                  <a-select
-                    v-model:value="options.tree.pidColumn"
-                    :options="fieldNameOptions"
-                    allow-clear
-                    show-search
-                  />
-                </a-form-item>
               </div>
             </section>
           </a-form>
         </section>
 
-        <section v-show="currentStep === 2" class="visual-step-content visual-step-content--wide">
+        <section
+          v-show="currentStep === 2"
+          class="visual-step-content visual-step-content--wide"
+          :inert="working"
+        >
           <a-alert
             v-if="hasRemoteFieldsWithoutConfig"
             class="mb-4"
@@ -766,11 +675,14 @@ useFieldAccess('dev:gen');
             type="warning"
           />
           <FieldConfigTable
+            :key="formData.tableName"
             v-model="fields"
-            :schema-name="formData.schemaName"
             :selects="selects"
             :table-name="formData.tableName"
+            :schema-fields="schemaFields"
+            :syncing="syncing"
             :table-options="tableOptions"
+            @sync="syncColumns"
           />
         </section>
 
@@ -787,17 +699,25 @@ useFieldAccess('dev:gen');
 
       <div class="visual-footer">
         <a-space>
-          <a-button @click="router.push('/dev/gen')">{{ $t('dev.texts.backToList') }}</a-button>
-          <a-button :disabled="currentStep === 0" @click="currentStep -= 1">
+          <a-button :disabled="working" @click="router.push('/dev/gen')">{{
+            $t('dev.texts.backToList')
+          }}</a-button>
+          <a-button :disabled="currentStep === 0 || working" @click="currentStep -= 1">
             {{ $t('dev.texts.previous') }}
           </a-button>
         </a-space>
         <a-space>
-          <a-button v-if="currentStep < 2" type="primary" @click="handleNext">
+          <a-button
+            v-if="currentStep < 2"
+            :loading="sourceLoading"
+            type="primary"
+            @click="handleNext"
+          >
             {{ $t('dev.texts.next') }}
           </a-button>
           <a-button
             v-if="currentStep === 2"
+            :disabled="syncing"
             :loading="previewLoading"
             type="primary"
             @click="handlePreview"
@@ -806,6 +726,7 @@ useFieldAccess('dev:gen');
           </a-button>
           <a-button
             v-if="currentStep === 3"
+            :disabled="previewLoading"
             :loading="executeLoading"
             type="primary"
             @click="handleExecute"

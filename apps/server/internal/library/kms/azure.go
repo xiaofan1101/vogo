@@ -2,20 +2,20 @@ package kms
 
 import (
 	"context"
-	"fmt"
 	"net/url"
 	"strings"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/azkeys"
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 func validateAzureVaultURL(value string) error {
 	parsed, err := url.Parse(strings.TrimSpace(value))
 	if err != nil || parsed.Scheme != "https" || parsed.User != nil || parsed.Port() != "" ||
 		(parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return fmt.Errorf("Azure Key Vault URL must be an official absolute HTTPS vault URL")
+		return gerror.New("Azure Key Vault URL must be an official absolute HTTPS vault URL")
 	}
 	host := strings.ToLower(parsed.Hostname())
 	for _, suffix := range []string{".vault.azure.net", ".vault.azure.cn", ".vault.usgovcloudapi.net", ".vault.microsoftazure.de"} {
@@ -23,7 +23,7 @@ func validateAzureVaultURL(value string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("Azure Key Vault URL must use an official Azure vault domain")
+	return gerror.New("Azure Key Vault URL must use an official Azure vault domain")
 }
 
 func validAzureVaultName(value string) bool {
@@ -40,7 +40,7 @@ func validAzureVaultName(value string) bool {
 
 func decryptAzure(ctx context.Context, config Config, ciphertext []byte) ([]byte, error) {
 	if config.VaultURL == "" || config.KeyID == "" {
-		return nil, fmt.Errorf("kms.vaultUrl and kms.keyId are required for Azure Key Vault")
+		return nil, gerror.New("kms.vaultUrl and kms.keyId are required for Azure Key Vault")
 	}
 	credential, err := azureKMSCredential(config)
 	if err != nil {

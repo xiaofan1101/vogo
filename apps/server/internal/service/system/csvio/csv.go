@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/csv"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"strconv"
@@ -115,7 +114,7 @@ type CsvDownloadWriter struct {
 
 func newCSVDownloadWriter(output io.Writer, lang i18n.Lang) (*CsvDownloadWriter, error) {
 	if output == nil {
-		return nil, fmt.Errorf("CSV 输出不能为空")
+		return nil, gerror.New("CSV 输出不能为空")
 	}
 	if _, err := output.Write([]byte{0xEF, 0xBB, 0xBF}); err != nil {
 		return nil, err
@@ -374,7 +373,7 @@ func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([
 		return nil, err
 	}
 	if len(content) > maxCSVImportBytes {
-		return nil, fmt.Errorf("CSV 文件不能超过 %d MB", maxCSVImportBytes>>20)
+		return nil, gerror.Newf("CSV 文件不能超过 %d MB", maxCSVImportBytes>>20)
 	}
 
 	csvReader := csv.NewReader(bytes.NewReader(content))
@@ -382,30 +381,30 @@ func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([
 	csvReader.TrimLeadingSpace = true
 	header, err := csvReader.Read()
 	if err == io.EOF {
-		return nil, fmt.Errorf("CSV 文件为空")
+		return nil, gerror.New("CSV 文件为空")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("读取 CSV 表头失败: %w", err)
+		return nil, gerror.Wrap(err, "读取 CSV 表头失败")
 	}
 
 	if len(header) > maxCSVImportColumns {
-		return nil, fmt.Errorf("CSV 最多允许 %d 列", maxCSVImportColumns)
+		return nil, gerror.Newf("CSV 最多允许 %d 列", maxCSVImportColumns)
 	}
 	headerIndex := make(map[string]int, len(header))
 	for index, name := range header {
 		name = strings.TrimSpace(strings.TrimPrefix(name, "\ufeff"))
 		if name == "" {
-			return nil, fmt.Errorf("CSV 第 %d 列表头为空", index+1)
+			return nil, gerror.Newf("CSV 第 %d 列表头为空", index+1)
 		}
 		if _, exists := headerIndex[name]; exists {
-			return nil, fmt.Errorf("CSV 表头重复: %s", name)
+			return nil, gerror.Newf("CSV 表头重复: %s", name)
 		}
 		header[index] = name
 		headerIndex[name] = index
 	}
 	for _, name := range requiredHeaders {
 		if _, exists := headerIndex[name]; !exists {
-			return nil, fmt.Errorf("CSV 缺少必填列: %s", name)
+			return nil, gerror.Newf("CSV 缺少必填列: %s", name)
 		}
 	}
 
@@ -416,12 +415,12 @@ func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([
 			break
 		}
 		if readErr != nil {
-			return nil, fmt.Errorf("读取 CSV 失败: %w", readErr)
+			return nil, gerror.Wrap(readErr, "读取 CSV 失败")
 		}
 		// 空行会被跳过、带引号的值可以跨行，行号取这条记录在文件里的起始行。
 		line, _ := csvReader.FieldPos(0)
 		if len(record) > len(header) {
-			return nil, fmt.Errorf("CSV 第 %d 行列数超过表头", line)
+			return nil, gerror.Newf("CSV 第 %d 行列数超过表头", line)
 		}
 		row := make(map[string]string, len(header))
 		empty := true
@@ -440,7 +439,7 @@ func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([
 		}
 		rows = append(rows, CSVImportRow{Line: line, Values: row})
 		if len(rows) > maxRows {
-			return nil, fmt.Errorf("CSV 最多允许导入 %d 行", maxRows)
+			return nil, gerror.Newf("CSV 最多允许导入 %d 行", maxRows)
 		}
 	}
 	return rows, nil

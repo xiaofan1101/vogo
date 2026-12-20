@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/utility/runmode"
@@ -87,7 +88,7 @@ func Path(parts ...string) string {
 func Ensure(parts ...string) (string, error) {
 	dir := Path(parts...)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", fmt.Errorf("create data directory %s: %w", dir, err)
+		return "", gerror.Wrapf(err, "create data directory %s", dir)
 	}
 	return dir, nil
 }

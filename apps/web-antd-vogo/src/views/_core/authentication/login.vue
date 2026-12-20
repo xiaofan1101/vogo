@@ -100,7 +100,7 @@ const formSchema = computed<VbenFormSchema[]>(() => {
   return schema;
 });
 
-async function handleLogin(values: Recordable<any>) {
+async function handleLogin(values: Recordable<unknown>) {
   const local = providerId.value === 'local';
   try {
     const result = local
@@ -111,8 +111,8 @@ async function handleLogin(values: Recordable<any>) {
         })
       : await authStore.authIdentityLogin({
           id: providerId.value,
-          username: values.username,
-          password: values.password,
+          username: String(values.username ?? ''),
+          password: String(values.password ?? ''),
         });
     mfaTicket.value = result.mfaTicket ?? '';
   } catch (error) {

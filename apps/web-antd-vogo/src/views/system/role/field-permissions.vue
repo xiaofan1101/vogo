@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import type { CheckboxChangeEvent } from 'ant-design-vue/es/checkbox/interface';
+import type { RadioChangeEvent } from 'ant-design-vue/es/radio/interface';
+
 import type { FieldPermissionMode } from './field-permission-matrix';
 
 import type { RoleApi } from '#/api/system/role';
@@ -137,7 +140,9 @@ function change(codes: string[], mode?: FieldPermissionMode) {
           :disabled="disabled || !selectable.length"
           :checked="selectable.length > 0 && selected.length === selectable.length"
           :indeterminate="selected.length > 0 && selected.length < selectable.length"
-          @change="(event: any) => (selected = event.target.checked ? [...selectable] : [])"
+          @change="
+            (event: CheckboxChangeEvent) => (selected = event.target.checked ? [...selectable] : [])
+          "
         >
           {{ text('selectResults') }} </a-checkbox
         ><span class="muted">{{ text('selected') }} {{ selected.length }}</span>
@@ -181,7 +186,7 @@ function change(codes: string[], mode?: FieldPermissionMode) {
               :aria-label="field.name"
               :disabled="disabled || !!field.fixedReason"
               @change="
-                (event: any) =>
+                (event: CheckboxChangeEvent) =>
                   (selected = event.target.checked
                     ? [...selected, field.code]
                     : selected.filter((code) => code !== field.code))
@@ -205,7 +210,7 @@ function change(codes: string[], mode?: FieldPermissionMode) {
                 :value="mode(field)"
                 size="small"
                 :disabled="disabled"
-                @change="(event: any) => change([field.code], event.target.value)"
+                @change="(event: RadioChangeEvent) => change([field.code], event.target.value)"
               >
                 <a-radio-button
                   v-for="item in modes"

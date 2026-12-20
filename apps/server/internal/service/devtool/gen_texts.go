@@ -3,10 +3,11 @@ package devtool
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"os"
 	"sort"
 	"strings"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 // textEntry 是翻译表里的一条：编码和文案。
@@ -28,7 +29,7 @@ func mergeGeneratedTexts(path, prefix string, texts map[string]string) ([]byte, 
 	}
 	existing, err := readTextEntries(raw)
 	if err != nil {
-		return nil, fmt.Errorf("读取翻译表 %s 失败: %w", path, err)
+		return nil, gerror.Wrapf(err, "读取翻译表 %s 失败", path)
 	}
 	return encodeTextEntries(mergeTextEntries(existing, prefix, texts))
 }
@@ -62,7 +63,7 @@ func readTextEntries(raw []byte) ([]textEntry, error) {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
-		return nil, fmt.Errorf("不是 JSON 对象")
+		return nil, gerror.New("不是 JSON 对象")
 	}
 	var entries []textEntry
 	for decoder.More() {
@@ -73,7 +74,7 @@ func readTextEntries(raw []byte) ([]textEntry, error) {
 		key, _ := token.(string)
 		var text string
 		if err := decoder.Decode(&text); err != nil {
-			return nil, fmt.Errorf("编码 %s 的文案不是字符串: %w", key, err)
+			return nil, gerror.Wrapf(err, "编码 %s 的文案不是字符串", key)
 		}
 		entries = append(entries, textEntry{key: key, text: text})
 	}

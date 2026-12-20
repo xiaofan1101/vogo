@@ -121,7 +121,7 @@ const endpointFields = ['authorizationUrl', 'tokenUrl', 'userInfoUrl'] as const;
           >
             <a-input
               v-model:value="federation.fields[key]"
-              :disabled="kind === 'oidc' && key === 'subject'"
+              :disabled="kind === 'oidc' && key === 'subject' ? true : undefined"
             />
           </a-form-item>
           <a-form-item v-if="federation.fields.active" :label="t('claims.activeValue')" required>

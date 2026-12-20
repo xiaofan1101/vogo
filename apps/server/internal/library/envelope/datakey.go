@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
+
 	"golang.org/x/sync/singleflight"
 
 	"vogo/internal/library/kms"
@@ -115,7 +117,7 @@ func wrapDataKey(ctx context.Context, master MasterKeyConfig, plain, id []byte) 
 	if master.Mode == ModeLocal {
 		local, ok := localKeyByFingerprint(ctx, master.Fingerprint)
 		if !ok {
-			return wrappedKey{}, fmt.Errorf("%w: %s", ErrLocalKeyNotFound, master.Fingerprint)
+			return wrappedKey{}, gerror.Wrapf(ErrLocalKeyNotFound, "%s", master.Fingerprint)
 		}
 		wrapped, err := localWrap(local.key, plain, id)
 		entry.Wrapped = wrapped
@@ -212,24 +214,24 @@ func unwrapDataKey(ctx context.Context, settings Settings, envelope sealed) ([]b
 		if err == nil {
 			return key, nil
 		}
-		failures = append(failures, fmt.Errorf("%s: %w", entry.Provider.Name(), err))
+		failures = append(failures, gerror.Wrapf(err, "%s", entry.Provider.Name()))
 	}
 	return nil, fmt.Errorf("%w: %w", ErrDataKeyUnavailable, errors.Join(failures...))
 }
 
 func unwrapOne(ctx context.Context, entry wrappedKey, id []byte, known []MasterKeyConfig) ([]byte, error) {
 	if entry.WrapAlgorithm != WrapDefault {
-		return nil, fmt.Errorf("unsupported wrap algorithm %d", uint64(entry.WrapAlgorithm))
+		return nil, gerror.Newf("unsupported wrap algorithm %d", uint64(entry.WrapAlgorithm))
 	}
 	if entry.Provider == ProviderLocal {
 		local, ok := localKeyByFingerprint(ctx, hex.EncodeToString(entry.Fingerprint))
 		if !ok {
-			return nil, fmt.Errorf("%w: %s", ErrLocalKeyNotFound, hex.EncodeToString(entry.Fingerprint))
+			return nil, gerror.Wrapf(ErrLocalKeyNotFound, "%s", hex.EncodeToString(entry.Fingerprint))
 		}
 		return localUnwrap(local.key, entry.Wrapped, id)
 	}
 	if _, ok := providerNames[entry.Provider]; !ok {
-		return nil, fmt.Errorf("unsupported master key provider %d", uint64(entry.Provider))
+		return nil, gerror.Newf("unsupported master key provider %d", uint64(entry.Provider))
 	}
 	config, ok := kmsConfigFromEnvelope(entry, known)
 	if !ok {

@@ -11,11 +11,16 @@ import (
 	"text/template"
 	"unicode"
 
+	"github.com/gogf/gf/v2/errors/gerror"
+
 	"vogo/internal/consts"
 )
 
 // GenColumn 模板中使用的列配置（从 masterColumns JSON 解析）
 type GenColumn struct {
+	Id           int         `json:"id"`
+	Index        string      `json:"index"`
+	Extra        string      `json:"extra"`
 	Name         string      `json:"name"`
 	Dc           string      `json:"dc"`
 	DataType     string      `json:"dataType"`
@@ -59,7 +64,7 @@ type TplData struct {
 	GenType         int
 	Options         map[string]interface{}
 	AllColumns      []GenColumn
-	EditColumns     []GenColumn  // isEdit=true 的字段，不含主键 id：主键总在编辑请求里，不随可编辑配置
+	EditColumns     []GenColumn  // 可编辑的业务列，主键和系统维护列不参与表单赋值
 	ListColumns     []GenColumn  // isList=true：表格里显示的列
 	ItemColumns     []GenColumn  // 列表项里主键以外的字段：列表项总带主键 id（编辑、删除、状态开关按它调接口），其余字段按 isList
 	QueryColumns    []GenColumn  // isQuery=true，不含审计列：创建时间区间总走「更多筛选」的 createdFrom/createdTo
@@ -80,13 +85,22 @@ type TplData struct {
 // PrimaryKeyName 是生成代码要求的主键列名：列表项、详情和编辑都按它传记录，主键检查也按它。
 const PrimaryKeyName = "id"
 
+// IsManagedColumn 这些字段由租户上下文、主键分配、审计和软删除逻辑维护，不接受表单写入。
+func IsManagedColumn(name string) bool {
+	switch name {
+	case PrimaryKeyName, "tenant_id", "created_by", "updated_by", "deleted_by", "created_at", "updated_at", "deleted_at", "delete_batch_id":
+		return true
+	}
+	return false
+}
+
 // BuildTplData 构建模板数据（基于 masterColumns JSON）
 func BuildTplData(tableName, moduleName, comment, schemaName string, genType int, optionsJson string, masterColumnsJson string) (TplData, error) {
 	// 解析 masterColumns JSON
 	var allColumns []GenColumn
 	if masterColumnsJson != "" {
 		if err := json.Unmarshal([]byte(masterColumnsJson), &allColumns); err != nil {
-			return TplData{}, fmt.Errorf("解析 masterColumns JSON 失败: %w", err)
+			return TplData{}, gerror.Wrap(err, "解析 masterColumns JSON 失败")
 		}
 	}
 
@@ -94,7 +108,7 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 	var options map[string]interface{}
 	if optionsJson != "" {
 		if err := json.Unmarshal([]byte(optionsJson), &options); err != nil {
-			return TplData{}, fmt.Errorf("解析 options JSON 失败: %w", err)
+			return TplData{}, gerror.Wrap(err, "解析 options JSON 失败")
 		}
 	}
 
@@ -122,7 +136,7 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 			editManual = col.IsEdit
 			col.Required = false
 		}
-		if col.IsEdit && col.Name != PrimaryKeyName {
+		if col.IsEdit && !IsManagedColumn(col.Name) {
 			editColumns = append(editColumns, col)
 		}
 		// 创建人、修改人和时间由列表项的审计信息统一返回、显示在列表末尾，不再作为普通列。
@@ -444,19 +458,19 @@ func dictTypeName(dt interface{}) string {
 func RenderTemplateToString(tplPath string, data interface{}) (string, error) {
 	tplContent, err := os.ReadFile(tplPath)
 	if err != nil {
-		return "", fmt.Errorf("读取模板失败 %s: %w", tplPath, err)
+		return "", gerror.Wrapf(err, "读取模板失败 %s", tplPath)
 	}
 
 	funcMap := newFuncMap()
 
 	tmpl, err := template.New(filepath.Base(tplPath)).Funcs(funcMap).Parse(string(tplContent))
 	if err != nil {
-		return "", fmt.Errorf("解析模板失败: %w", err)
+		return "", gerror.Wrap(err, "解析模板失败")
 	}
 
 	var buf bytes.Buffer
 	if err = tmpl.Execute(&buf, data); err != nil {
-		return "", fmt.Errorf("渲染模板失败: %w", err)
+		return "", gerror.Wrap(err, "渲染模板失败")
 	}
 
 	return buf.String(), nil

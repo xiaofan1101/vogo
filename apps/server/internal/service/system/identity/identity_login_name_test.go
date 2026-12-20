@@ -32,10 +32,10 @@ func TestNormalizeIdentityLoginName(t *testing.T) {
 		{"empty", "   "},
 		{"control character", "ali\x00ce"},
 		{"tab inside", "ali\tce"},
-		{"zero width space", "ali​ce"},
-		{"zero width joiner", "ali‍ce"},
-		{"bidi override", "ali‮ce"},
-		{"soft hyphen", "ali­ce"},
+		{"zero width space", "ali\u200bce"},
+		{"zero width joiner", "ali\u200dce"},
+		{"bidi override", "ali\u202ece"},
+		{"soft hyphen", "ali\u00adce"},
 		{"invalid utf8", "ali\xffce"},
 		{"too long", strings.Repeat("a", identityLoginNameMaxRunes+1)},
 		// 兼容分解会把一个字符展开成多个，展开后超长同样拒绝，否则失败记录写不进日志。
@@ -57,7 +57,7 @@ func TestIdentityFailureRecordNameFollowsTheDirectoryEntry(t *testing.T) {
 	if got := identityFailureRecordName("alice", directory.User{ID: "guid", Username: "Alice.Wang"}); got != "alice.wang" {
 		t.Fatalf("a found entry must record under its own login name, got %q", got)
 	}
-	if got := identityFailureRecordName("alice", directory.User{ID: "guid", Username: "bad​name"}); got != "alice" {
+	if got := identityFailureRecordName("alice", directory.User{ID: "guid", Username: "bad\u200bname"}); got != "alice" {
 		t.Fatalf("an entry name that cannot be normalized must fall back to the typed name, got %q", got)
 	}
 }

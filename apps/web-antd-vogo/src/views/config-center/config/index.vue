@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ConfigCenterApi } from '#/api/config-center';
 
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
@@ -27,9 +27,6 @@ import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
-import { createActionColumn } from '#/utils/action-column';
-import { createAuditColumns } from '#/utils/audit-columns';
-import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import AppEditor from './components/app-editor.vue';
 import ClusterEditor from './components/cluster-editor.vue';
@@ -41,6 +38,8 @@ import PublishDialog from './components/publish-dialog.vue';
 import SearchDialog from './components/search-dialog.vue';
 import SharedNamespaceDialog from './components/shared-namespace-dialog.vue';
 import SyncDialog from './components/sync-dialog.vue';
+import { useConfigColumns } from './use-config-columns';
+import { useConfigDialogs } from './use-config-dialogs';
 import { confirmDelete } from './use-config-save';
 import { useConfigWorkspace } from './use-config-workspace';
 
@@ -83,49 +82,7 @@ const {
 
 const keyword = ref('');
 
-const appColumns = computed(() => [
-  {
-    dataIndex: 'name',
-    ellipsis: true,
-    title: $t('config-center.config.applicationName'),
-    width: LIST_WIDTH.name,
-  },
-  {
-    dataIndex: 'appId',
-    ellipsis: true,
-    title: $t('config-center.config.applicationCode'),
-    width: 210,
-  },
-  {
-    dataIndex: 'owner',
-    ellipsis: true,
-    title: $t('config-center.config.owner'),
-    width: LIST_WIDTH.actor,
-  },
-  {
-    dataIndex: 'description',
-    ellipsis: true,
-    title: $t('config-center.common.description'),
-    width: 280,
-  },
-  { dataIndex: 'status', title: $t('config-center.common.status'), width: LIST_WIDTH.status },
-  ...createAuditColumns(),
-  createActionColumn(3, 200),
-]);
-const itemColumns = computed(() => [
-  { dataIndex: 'key', ellipsis: true, title: $t('config-center.config.configKey'), width: 250 },
-  {
-    dataIndex: 'value',
-    ellipsis: true,
-    title: $t('config-center.config.configValue'),
-    width: 320,
-  },
-  { dataIndex: 'valueType', title: $t('config-center.common.type'), width: 100 },
-  { dataIndex: 'changeType', title: $t('config-center.common.change'), width: 90 },
-  { dataIndex: 'status', title: $t('config-center.common.status'), width: LIST_WIDTH.status },
-  ...createAuditColumns(),
-  createActionColumn(1),
-]);
+const { appColumns, itemColumns } = useConfigColumns();
 
 const {
   clearSelection: clearAppBatchSelection,
@@ -262,56 +219,31 @@ function handleDataViewChange() {
 
 useFieldAccess('config-center:app');
 
-const appEditorOpen = ref(false);
-const appEditorRecord = ref<ConfigCenterApi.App>();
-const environmentEditorOpen = ref(false);
-const environmentEditorRecord = ref<ConfigCenterApi.Environment>();
-const clusterEditorOpen = ref(false);
-const clusterEditorRecord = ref<ConfigCenterApi.Cluster>();
-const namespaceEditorOpen = ref(false);
-const namespaceEditorRecord = ref<ConfigCenterApi.Namespace>();
-const itemEditorOpen = ref(false);
-const itemEditorRecord = ref<ConfigCenterApi.Item>();
-const publishOpen = ref(false);
-const syncOpen = ref(false);
-const importOpen = ref(false);
-const sharedOpen = ref(false);
-const searchOpen = ref(false);
-
-function openAppEditor(record?: ConfigCenterApi.App) {
-  appEditorRecord.value = record;
-  appEditorOpen.value = true;
-}
-function openEnvironmentEditor(record?: ConfigCenterApi.Environment) {
-  environmentEditorRecord.value = record;
-  environmentEditorOpen.value = true;
-}
-function openClusterEditor(record?: ConfigCenterApi.Cluster) {
-  clusterEditorRecord.value = record;
-  clusterEditorOpen.value = true;
-}
-function openNamespaceEditor(record?: ConfigCenterApi.Namespace) {
-  if (!selectedCluster.value) {
-    message.warning($t('config-center.config.selectContext'));
-    return;
-  }
-  namespaceEditorRecord.value = record;
-  namespaceEditorOpen.value = true;
-}
-function openItemEditor(record?: ConfigCenterApi.Item) {
-  itemEditorRecord.value = record;
-  itemEditorOpen.value = true;
-}
-function openSyncDialog() {
-  if (!selectedNamespace.value || itemTotal.value === 0) return;
-  syncOpen.value = true;
-}
-function openSharedDialog() {
-  if (selectedClusterId.value) sharedOpen.value = true;
-}
-function openSearchDialog() {
-  if (keyword.value.trim()) searchOpen.value = true;
-}
+const {
+  appEditorOpen,
+  appEditorRecord,
+  clusterEditorOpen,
+  clusterEditorRecord,
+  environmentEditorOpen,
+  environmentEditorRecord,
+  importOpen,
+  itemEditorOpen,
+  itemEditorRecord,
+  namespaceEditorOpen,
+  namespaceEditorRecord,
+  openAppEditor,
+  openClusterEditor,
+  openEnvironmentEditor,
+  openItemEditor,
+  openNamespaceEditor,
+  openSearchDialog,
+  openSharedDialog,
+  openSyncDialog,
+  publishOpen,
+  searchOpen,
+  sharedOpen,
+  syncOpen,
+} = useConfigDialogs({ itemTotal, keyword, selectedCluster, selectedClusterId, selectedNamespace });
 async function reloadNamespaceItems() {
   clearItemBatchSelection();
   await loadNamespaces();

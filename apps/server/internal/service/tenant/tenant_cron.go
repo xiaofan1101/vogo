@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -140,7 +141,7 @@ func (s *sTenantCron) notifyExpiringTenant(ctx context.Context, tenant expiryRem
 			return err
 		}
 		if len(recipients) == 0 {
-			return fmt.Errorf("租户没有可用的管理员接收人")
+			return gerror.New("租户没有可用的管理员接收人")
 		}
 		firstDelivered = firstDelivered[:0]
 		for _, user := range recipients {

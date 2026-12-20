@@ -6,10 +6,10 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"fmt"
 	"strings"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/golang-jwt/jwt/v5"
 
@@ -86,7 +86,7 @@ func loadStartupSecrets(ctx context.Context) (startupSecrets, error) {
 func jwtConfigString(ctx context.Context, key string) (string, error) {
 	value, err := g.Cfg().Get(ctx, key, "")
 	if err != nil {
-		return "", fmt.Errorf("读取 %s 失败: %w", key, err)
+		return "", gerror.Wrapf(err, "读取 %s 失败", key)
 	}
 	return value.String(), nil
 }
@@ -102,7 +102,7 @@ func validateStartupSecretsForMode(mode string, secrets startupSecrets) error {
 	}
 	for _, item := range configured {
 		if strings.TrimSpace(item.value) == "" {
-			return fmt.Errorf("%s 不能为空", item.key)
+			return gerror.Newf("%s 不能为空", item.key)
 		}
 	}
 	if !runmode.IsProduct(mode) {
@@ -110,16 +110,16 @@ func validateStartupSecretsForMode(mode string, secrets startupSecrets) error {
 	}
 	for _, item := range configured {
 		if strings.TrimSpace(item.value) == item.defaultValue {
-			return fmt.Errorf("生产模式必须覆盖仓库默认的 %s", item.key)
+			return gerror.Newf("生产模式必须覆盖仓库默认的 %s", item.key)
 		}
 		if len([]byte(strings.TrimSpace(item.value))) < minimumProductJWTSecretBytes {
-			return fmt.Errorf("生产模式的 %s 长度不能少于 %d 字节", item.key, minimumProductJWTSecretBytes)
+			return gerror.Newf("生产模式的 %s 长度不能少于 %d 字节", item.key, minimumProductJWTSecretBytes)
 		}
 	}
 	for i := range configured {
 		for j := i + 1; j < len(configured); j++ {
 			if strings.TrimSpace(configured[i].value) == strings.TrimSpace(configured[j].value) {
-				return fmt.Errorf("生产模式的 %s 与 %s 必须使用不同密钥", configured[i].key, configured[j].key)
+				return gerror.Newf("生产模式的 %s 与 %s 必须使用不同密钥", configured[i].key, configured[j].key)
 			}
 		}
 	}
@@ -132,7 +132,7 @@ func jwtSigningSecret(ctx context.Context, key string) ([]byte, error) {
 		return nil, err
 	}
 	if strings.TrimSpace(secret) == "" {
-		return nil, fmt.Errorf("%s 不能为空", key)
+		return nil, gerror.Newf("%s 不能为空", key)
 	}
 	return []byte(secret), nil
 }
@@ -166,7 +166,7 @@ func ServerClusterSyncKey(ctx context.Context) ([]byte, error) {
 func parseJWT(tokenString string, claims jwt.Claims, secret []byte) (*jwt.Token, error) {
 	return jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
 		if token.Method.Alg() != jwt.SigningMethodHS256.Alg() {
-			return nil, fmt.Errorf("不允许的 JWT 签名算法")
+			return nil, gerror.New("不允许的 JWT 签名算法")
 		}
 		return secret, nil
 	},
@@ -184,7 +184,7 @@ func GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx context.Context, 
 		return "", err
 	}
 	if sessionVersion <= 0 {
-		return "", fmt.Errorf("会话版本无效")
+		return "", gerror.New("会话版本无效")
 	}
 	if expireSeconds <= 0 {
 		expireSeconds = defaultAccessExpireSeconds
@@ -218,7 +218,7 @@ func GenerateMemberAccessTokenWithSessionVersion(ctx context.Context, memberId i
 		return "", err
 	}
 	if sessionVersion <= 0 {
-		return "", fmt.Errorf("会员会话版本无效")
+		return "", gerror.New("会员会话版本无效")
 	}
 
 	claims := MemberJwtClaims{
@@ -259,7 +259,7 @@ func ParseAccessToken(ctx context.Context, tokenString string) (*JwtClaims, erro
 		return claims, nil
 	}
 
-	return nil, fmt.Errorf("无效的 Token")
+	return nil, gerror.New("无效的 Token")
 }
 
 // ParseMemberAccessToken 解析前台会员 AccessToken。
@@ -280,5 +280,5 @@ func ParseMemberAccessToken(ctx context.Context, tokenString string) (*MemberJwt
 		return claims, nil
 	}
 
-	return nil, fmt.Errorf("无效的会员 Token")
+	return nil, gerror.New("无效的会员 Token")
 }

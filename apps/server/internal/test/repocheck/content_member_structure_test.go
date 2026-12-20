@@ -2,18 +2,15 @@ package repocheck
 
 import (
 	"go/parser"
-	"go/token"
 	"strconv"
 	"strings"
 	"testing"
+	"vogo/internal/test/sourcecheck"
 )
 
 func TestContentAndMemberServicesDoNotDependOnTransportContracts(t *testing.T) {
-	for _, fileName := range []string{"../../service/content/cms.go", "../../service/member/member.go"} {
-		parsed, err := parser.ParseFile(token.NewFileSet(), fileName, nil, parser.ImportsOnly)
-		if err != nil {
-			t.Fatalf("parse %s: %v", fileName, err)
-		}
+	for _, fileName := range []string{"../../service/content", "../../service/member"} {
+		parsed := sourcecheck.ParsePackage(t, fileName, parser.ImportsOnly)
 		for _, item := range parsed.Imports {
 			path, err := strconv.Unquote(item.Path.Value)
 			if err != nil {

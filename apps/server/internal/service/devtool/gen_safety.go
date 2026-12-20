@@ -83,9 +83,42 @@ func validateGenOptionsText(options *gjson.Json) error {
 	return nil
 }
 
-// validateGenColumnsText 在保存时检查字段配置里由用户填写、会原样进入源码的值；标识符和类型在生成时按表结构重算。
-func validateGenColumnsText(columns []generator.GenColumn) error {
+// 数据库列名不同也可能生成同一个 Go/TS 字段，例如 title2 和 title_2 都会生成 Title2。
+type genColumnNames map[string]string
+
+func (names genColumnNames) add(name string) error {
+	field := generator.SnakeToPascal(name)
+	if previous, ok := names[field]; ok {
+		if previous != name {
+			name = field + " (" + previous + " / " + name + ")"
+		}
+		return newGenParamError("devtool.column_name_duplicate", i18n.Params{"name": name})
+	}
+	names[field] = name
+	return nil
+}
+
+// DAO 按整张表生成，即使某列不在页面配置里也不能和其他列重名。
+func validateGenTableColumns(columns []parser.Column) error {
+	names := make(genColumnNames, len(columns))
 	for _, column := range columns {
+		if !genColumnPattern.MatchString(column.Name) {
+			return newGenParamError("devtool.column_name_not_lowercase", i18n.Params{"name": column.Name})
+		}
+		if err := names.add(column.Name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGenColumnsText 保存和生成前检查字段名称的唯一性和会写入源码的设置。
+func validateGenColumnsText(columns []generator.GenColumn) error {
+	names := make(genColumnNames, len(columns))
+	for _, column := range columns {
+		if err := names.add(column.Name); err != nil {
+			return err
+		}
 		if err := validateGenDisplayText("devtool.label_column_comment", column.Dc); err != nil {
 			return err
 		}
@@ -110,15 +143,15 @@ func parseGenColumns(raw string) ([]generator.GenColumn, error) {
 // reconcileGenColumns 用真实表结构重算每个配置字段的标识符和类型：名字、Go/TS 字段名和类型、SQL 类型与长度都来自数据库，
 // 客户端只能决定说明、是否编辑/列表/查询、表单与查询方式等展示配置；不在表里的字段拒绝。
 func reconcileGenColumns(configured []generator.GenColumn, actual []parser.Column) ([]generator.GenColumn, error) {
-	structure := make(map[string]parser.Column, len(actual))
-	for _, column := range actual {
-		if !genColumnPattern.MatchString(column.Name) {
-			return nil, newGenParamError("devtool.column_name_not_lowercase", i18n.Params{"name": column.Name})
-		}
-		structure[column.Name] = column
+	if err := validateGenTableColumns(actual); err != nil {
+		return nil, err
 	}
 	if err := validateGenColumnsText(configured); err != nil {
 		return nil, err
+	}
+	structure := make(map[string]parser.Column, len(actual))
+	for _, column := range actual {
+		structure[column.Name] = column
 	}
 	result := make([]generator.GenColumn, 0, len(configured))
 	for _, column := range configured {
@@ -126,9 +159,17 @@ func reconcileGenColumns(configured []generator.GenColumn, actual []parser.Colum
 		if !ok {
 			return nil, newGenParamError("devtool.column_not_in_table", i18n.Params{"name": column.Name})
 		}
+		column.Index, column.Extra, column.IsPrimary = source.Index, source.Extra, source.IsPrimary
+		column.IsAllowNull, column.DefaultValue = boolToYesNo(source.IsNullable), source.Default
+		if generator.IsManagedColumn(column.Name) {
+			column.IsEdit = false
+		}
 		column.GoName = generator.SnakeToPascal(source.Name)
 		column.TsName = generator.PascalToCamel(column.GoName)
 		column.GoType, column.TsType = source.GoType, source.TsType
+		if !generator.IsReferenceCandidate(column) {
+			column.RefTable = ""
+		}
 		column.DataType, column.SqlType, column.Length = source.Type, source.SqlType, source.Length
 		result = append(result, column)
 	}
@@ -207,8 +248,7 @@ func validateGenStandardColumns(tableName string, columns []parser.Column) error
 	return newGenParamError("devtool.standard_columns_missing", i18n.Params{"table": tableName, "columns": strings.Join(missing, ", ")})
 }
 
-// validateGenQueryModes 检查每个查询字段的查询方式能否用于它的类型（对照表见 generator/query.go）：保存配置时按提交的
-// 字段类型、生成时按真实表结构各查一次，不支持的组合拒绝并列出这一列支持的方式，不生成不起作用或编译不过的查询。
+// validateGenQueryModes 保存配置和生成时都按真实列类型检查查询方式（见 generator/query.go）。
 // 审计列不进搜索栏（创建时间区间在「更多筛选」里），不检查。
 func validateGenQueryModes(data generator.TplData) error {
 	for _, col := range data.QueryColumns {

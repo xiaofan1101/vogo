@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { CheckboxChangeEvent } from 'ant-design-vue/es/checkbox/interface';
+
 import type { PermissionMenuNode } from './permission-menu-index';
 
 import type { RoleApi } from '#/api/system/role';
@@ -223,7 +225,7 @@ function batch(mode: 'all' | 'none' | 'read') {
             :checked="selectedIds.has(node.menu.id)"
             :disabled="disabled || !node.menu.assignable || !visiblePageIds.has(node.menu.id)"
             :aria-label="$t('role-permissions.selectFunctionPage', { name: title(node.menu) })"
-            @change="(event: any) => select(node.menu.id, event.target.checked)"
+            @change="(event: CheckboxChangeEvent) => select(node.menu.id, event.target.checked)"
           />
           <button
             type="button"
@@ -259,7 +261,9 @@ function batch(mode: 'all' | 'none' | 'read') {
           :checked="selectable.length > 0 && selected.length === selectable.length"
           :indeterminate="selected.length > 0 && selected.length < selectable.length"
           :disabled="disabled || !selectable.length"
-          @change="(event: any) => (selected = event.target.checked ? [...selectable] : [])"
+          @change="
+            (event: CheckboxChangeEvent) => (selected = event.target.checked ? [...selectable] : [])
+          "
         >
           {{ $t('role-permissions.selectFunctionResults', { count: selectable.length }) }}
         </a-checkbox>
@@ -298,7 +302,7 @@ function batch(mode: 'all' | 'none' | 'read') {
             class="mobile-function-selection"
             :checked="selectedIds.has(activePage.id)"
             :disabled="disabled || !activePage.assignable"
-            @change="(event: any) => select(activePage!.id, event.target.checked)"
+            @change="(event: CheckboxChangeEvent) => select(activePage!.id, event.target.checked)"
           >
             {{ text('addToBatch') }}
           </a-checkbox>
@@ -318,7 +322,7 @@ function batch(mode: 'all' | 'none' | 'read') {
               class="entry-check"
               :checked="granted.has(activePage.id)"
               :disabled="disabled || !activePage.assignable"
-              @change="(event: any) => grant(activePage!.id, event.target.checked)"
+              @change="(event: CheckboxChangeEvent) => grant(activePage!.id, event.target.checked)"
             >
               {{ text('allowPageEntry') }}
             </a-checkbox>
@@ -334,7 +338,7 @@ function batch(mode: 'all' | 'none' | 'read') {
               :title="action.authCode"
               :checked="granted.has(action.id)"
               :disabled="disabled || !activePage.assignable || !action.assignable"
-              @change="(event: any) => grant(action.id, event.target.checked)"
+              @change="(event: CheckboxChangeEvent) => grant(action.id, event.target.checked)"
             >
               <span class="function-action-label"
                 ><strong>{{ title(action) }}</strong

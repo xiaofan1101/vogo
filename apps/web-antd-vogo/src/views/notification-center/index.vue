@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type {
   DeliveryRecord,
   DeliveryStatus,
@@ -213,9 +215,9 @@ onMounted(load);
       :scroll="{ x: 1590 }"
       row-key="id"
       @change="
-        (page: any) => {
-          pagination.current = page.current;
-          pagination.pageSize = page.pageSize;
+        (page: TablePaginationConfig) => {
+          pagination.current = page.current ?? 1;
+          pagination.pageSize = page.pageSize ?? pagination.pageSize;
           load();
         }
       "

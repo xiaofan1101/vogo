@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/gogf/gf/v2/container/gvar"
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gctx"
 
@@ -164,7 +164,7 @@ func rewrapField(ctx context.Context, rewrapper *envelope.Rewrapper, field envel
 			return err
 		}
 		if err := rewrapTenantField(ctx, rewrapper, field, tenant, status); err != nil {
-			return fmt.Errorf("%s.%s tenant %s: %w", field.Table, field.Column, tenant, err)
+			return gerror.Wrapf(err, "%s.%s tenant %s", field.Table, field.Column, tenant)
 		}
 	}
 	return nil

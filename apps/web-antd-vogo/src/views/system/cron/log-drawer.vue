@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { CronApi } from '#/api/system/cron';
 
 import { computed, reactive, ref, watch } from 'vue';
@@ -186,9 +188,9 @@ async function loadData() {
   }
 }
 
-function handleTableChange(page: any) {
-  pagination.current = page.current;
-  pagination.pageSize = page.pageSize;
+function handleTableChange(page: TablePaginationConfig) {
+  pagination.current = page.current ?? 1;
+  pagination.pageSize = page.pageSize ?? pagination.pageSize;
   loadData();
 }
 

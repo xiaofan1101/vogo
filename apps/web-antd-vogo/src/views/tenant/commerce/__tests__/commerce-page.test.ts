@@ -2,6 +2,8 @@ import type { Slots } from 'vue';
 
 import { createApp, h, nextTick } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import Antd, { message } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,9 +11,11 @@ import CommercePage from '../index.vue';
 
 const api = vi.hoisted(() => ({
   access: vi.fn(),
+  applyInvoice: vi.fn(),
   batchClose: vi.fn(),
   batchReview: vi.fn(),
   contracts: vi.fn(),
+  createOrder: vi.fn(),
   invoices: vi.fn(),
   orders: vi.fn(),
   pay: vi.fn(),
@@ -19,6 +23,8 @@ const api = vi.hoisted(() => ({
   payments: vi.fn(),
   refund: vi.fn(),
   refunds: vi.fn(),
+  saveContract: vi.fn(),
+  updateInvoice: vi.fn(),
 }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: api.access }) }));
 vi.mock('#/locales', () => ({
@@ -31,16 +37,22 @@ vi.mock('#/components/business-data-view.vue', () => ({
     emits: ['change', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
       return () =>
-        h('main', [slots.search?.(), slots.batch?.(), slots.actions?.(), slots.default?.()]);
+        h('main', [
+          slots.search?.(),
+          slots.batch?.(),
+          slots.actions?.(),
+          slots.extra?.(),
+          slots.default?.(),
+        ]);
     },
   },
 }));
 vi.mock('#/api/platform/commerce', () => ({
-  applyCommerceInvoiceApi: vi.fn(),
+  applyCommerceInvoiceApi: api.applyInvoice,
   batchCloseCommerceOrdersApi: api.batchClose,
   batchReviewCommerceContractsApi: api.batchReview,
   closeCommerceOrderApi: vi.fn(),
-  createCommerceOrderApi: vi.fn(),
+  createCommerceOrderApi: api.createOrder,
   createCommerceRefundApi: api.refund,
   getCommerceContractListApi: api.contracts,
   getCommerceInvoiceListApi: api.invoices,
@@ -49,9 +61,9 @@ vi.mock('#/api/platform/commerce', () => ({
   getCommercePaymentListApi: api.payments,
   getCommerceRefundListApi: api.refunds,
   payCommerceOrderApi: api.pay,
-  saveCommerceContractApi: vi.fn(),
+  saveCommerceContractApi: api.saveContract,
   updateCommerceContractStatusApi: vi.fn(),
-  updateCommerceInvoiceStatusApi: vi.fn(),
+  updateCommerceInvoiceStatusApi: api.updateInvoice,
 }));
 vi.mock('#/api/system/attachment', () => ({ signAttachmentUrlApi: vi.fn() }));
 vi.mock('#/api/tenant/package', () => ({
@@ -125,6 +137,19 @@ async function confirmModal() {
   await flush();
 }
 
+async function submitSlowRequest(modal: HTMLElement) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  modal.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  await vi.advanceTimersByTimeAsync(3000);
+  vi.useRealTimers();
+}
+
+async function collapseModal() {
+  const modal = openModal();
+  await clickButton('common.collapse', modal);
+  await vi.waitFor(() => expect(modal.style.display).toBe('none'));
+}
+
 async function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -195,8 +220,68 @@ beforeEach(() => {
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.clearAllMocks();
+});
+
+describe('submitting commerce forms', () => {
+  it.each([
+    ['tenant.commerce.createOrder', api.createOrder],
+    ['tenant.commerce.contract', api.saveContract],
+    ['tenant.commerce.confirmPayment', api.pay],
+    ['tenant.commerce.applyInvoice', api.applyInvoice],
+    ['tenant.commerce.refunds', api.refund],
+    ['tenant.commerce.reject', api.updateInvoice],
+  ] as const)(
+    'prevents repeated submission of %s and allows retry after failure',
+    async (label, save) => {
+      const first = Promise.withResolvers<unknown>();
+      save.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ status: 'success' });
+      if (save === api.refund || save === api.applyInvoice) {
+        api.orders.mockResolvedValue({ items: [order({ status: 2 })], total: 1 });
+      }
+      if (save === api.updateInvoice) {
+        api.invoices.mockResolvedValue({
+          items: [{ id: 'invoice-1', status: 'applied' }],
+          total: 1,
+        });
+      }
+      await mountPage();
+      if (save === api.updateInvoice) await openTab('tenant.commerce.fileInvoice');
+      await clickButton(label);
+      const modal = openModal();
+      if (save === api.pay) {
+        await typeInto(modal.querySelector<HTMLInputElement>('input[maxlength="128"]')!, 'TX-1');
+      }
+      const ok = modal.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!;
+      const cancel = modal.querySelector<HTMLButtonElement>('.ant-modal-footer button')!;
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      ok.click();
+      ok.click();
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(ok.classList.contains('ant-btn-loading')).toBe(true);
+      expect(modal.querySelector('.ant-modal-close')).toBeNull();
+      expect(cancel.disabled).toBe(true);
+      cancel.click();
+      await vi.advanceTimersByTimeAsync(1);
+      vi.useRealTimers();
+      expect(openModal()).toBe(modal);
+      expect(cancel.disabled).toBe(false);
+      expect(cancel.textContent).toBe('common.collapse');
+      await confirmModal();
+      expect(save).toHaveBeenCalledTimes(1);
+      const failure = new Error('try again');
+      first.reject(failure);
+      await flush();
+      expect(appErrors).toContain(failure);
+      expect(cancel.textContent).not.toBe('common.collapse');
+      await confirmModal();
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(save === api.updateInvoice ? api.invoices : api.orders).toHaveBeenCalledTimes(2);
+    },
+  );
 });
 
 describe('confirming an offline payment', () => {
@@ -227,21 +312,6 @@ describe('confirming an offline payment', () => {
     });
   });
 
-  it('ignores repeated confirmation while the payment request is in flight', async () => {
-    let finish: (value: unknown) => void = () => {};
-    api.pay.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
-    await mountPage();
-
-    await clickButton('tenant.commerce.confirmPayment', tableRows()[0]);
-    await typeInto(openModal().querySelector<HTMLInputElement>('input[maxlength="128"]')!, 'TX-1');
-    await confirmModal();
-    await confirmModal();
-
-    expect(api.pay).toHaveBeenCalledTimes(1);
-    finish({ expireAt: '', orderId: 'order-1', status: 2 });
-    await flush();
-  });
-
   // 渠道类型名由后端按界面语言翻译后返回，收款记录照原样显示，确认人也列出来。
   it('lists payments with the channel type name translated by the server and who confirmed them', async () => {
     api.payments.mockResolvedValue({
@@ -260,8 +330,17 @@ describe('confirming an offline payment', () => {
           remark: '',
           status: 2,
         },
+        {
+          confirmedAt: '',
+          confirmedByName: '',
+          id: 'payment-2',
+          orderNo: 'NO-2',
+          provider: 'alipay',
+          providerTypeName: 'Alipay',
+          status: 2,
+        },
       ],
-      total: 1,
+      total: 2,
     });
     await mountPage();
 
@@ -273,10 +352,113 @@ describe('confirming an offline payment', () => {
     expect(cells).toContain('Offline payment');
     expect(cells).not.toContain('offline');
     expect(cells).toContain('Alice');
+    const headers = [...document.querySelectorAll('.ant-tabs-tabpane-active thead th')];
+    const confirmedAt = headers.findIndex(
+      (header) => header.textContent?.trim() === 'tenant.commerce.confirmedAt',
+    );
+    expect(cells[confirmedAt]).toBe(formatDateTime('2026-12-01 11:00:00'));
+    // 渠道回调没有人工确认时间，和确认人一样显示占位符。
+    expect(tableRows()[1]?.querySelectorAll('td')[confirmedAt]?.textContent?.trim()).toBe('-');
   });
 });
 
 describe('refund request ids', () => {
+  it('starts a fresh partial refund when the previous one finishes after reopening', async () => {
+    const pending = Promise.withResolvers<{ status: string }>();
+    api.orders.mockResolvedValue({ items: [order({ status: 2 })], total: 1 });
+    api.refund.mockReturnValueOnce(pending.promise);
+    await mountPage();
+    const openRefund = () => clickButton('tenant.commerce.refunds', tableRows()[0]);
+    const amount = () => openModal().querySelector<HTMLInputElement>('.ant-input-number-input')!;
+    const reason = () => openModal().querySelector<HTMLTextAreaElement>('textarea')!;
+    await openRefund();
+    await typeInto(amount(), '1200');
+    await typeInto(reason(), 'First refund');
+    await submitSlowRequest(openModal());
+    await collapseModal();
+    await openRefund();
+    expect(amount().disabled).toBe(true);
+    pending.resolve({ status: 'success' });
+    await flush();
+    expect(api.orders).toHaveBeenCalledTimes(2);
+    expect(amount().disabled).toBe(false);
+    expect(reason().value).toBe('');
+    await confirmModal();
+    expect(api.refund).toHaveBeenCalledTimes(1);
+    await typeInto(amount(), '2400');
+    await confirmModal();
+    expect(api.refund).toHaveBeenCalledTimes(2);
+    const [first, next] = api.refund.mock.calls.map(([data]) => data);
+    expect(first).toMatchObject({ amountCents: 1200, reason: 'First refund' });
+    expect(next).toMatchObject({ amountCents: 2400, orderId: 'order-1', reason: '' });
+    expect(next.requestId).toMatch(/^[a-f0-9]{32}$/);
+    expect(next.requestId).not.toBe(first.requestId);
+  });
+
+  it('keeps a hidden refund pending without closing or unlocking another order', async () => {
+    const first = Promise.withResolvers<{ status: string }>();
+    const second = Promise.withResolvers<{ status: string }>();
+    const success = vi.spyOn(message, 'success');
+    api.orders.mockResolvedValue({
+      items: [
+        order({ status: 2 }),
+        order({ id: 'order-2', orderNo: 'NO-2', status: 2, payMethod: 'offline' }),
+      ],
+      total: 2,
+    });
+    api.refund.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    await mountPage();
+    const openRefund = (index: number) =>
+      clickButton('tenant.commerce.refunds', tableRows()[index]);
+    await openRefund(0);
+    await submitSlowRequest(openModal());
+    await collapseModal();
+    expect(success).not.toHaveBeenCalled();
+    await openRefund(0);
+    await confirmModal();
+    expect(api.refund).toHaveBeenCalledTimes(1);
+    await collapseModal();
+    await openRefund(1);
+    await confirmModal();
+    expect(api.refund).toHaveBeenCalledTimes(2);
+    expect(api.refund.mock.calls.map(([data]) => data.orderId)).toEqual(['order-1', 'order-2']);
+    first.resolve({ status: 'success' });
+    await flush();
+    expect(success).toHaveBeenCalledExactlyOnceWith('tenant.commerce.refundSucceeded');
+    expect(api.orders).toHaveBeenCalledTimes(2);
+    expect(openModal().textContent).toContain('tenant.commerce.offlineRefundHint');
+    expect(openModal().querySelector<HTMLButtonElement>('.ant-modal-footer button')!.disabled).toBe(
+      true,
+    );
+    await confirmModal();
+    expect(api.refund).toHaveBeenCalledTimes(2);
+    second.resolve({ status: 'success' });
+    await flush();
+    expect(success).toHaveBeenLastCalledWith('tenant.commerce.offlineRefundRecorded');
+    expect(api.orders).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not turn a reopened retry into a new refund once it is accepted', async () => {
+    const pending = Promise.withResolvers<{ status: string }>();
+    api.refund.mockReturnValueOnce(pending.promise);
+    api.refunds.mockResolvedValue({ items: [refund()], total: 1 });
+    await mountPage();
+    await openTab('tenant.commerce.refunds');
+    await clickButton('tenant.commerce.retryRefund', tableRows()[0]);
+    await submitSlowRequest(openModal());
+    await collapseModal();
+    await clickButton('tenant.commerce.retryRefund', tableRows()[0]);
+    pending.resolve({ status: 'processing' });
+    await flush();
+    expect(
+      openModal().querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.disabled,
+    ).toBe(true);
+    await confirmModal();
+    expect(api.refund).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ requestId: 'refund-pending' }),
+    );
+  });
+
   it('retries pending refunds from the refund table with the original request id', async () => {
     api.payments.mockResolvedValue({
       items: [{ amountCents: 3000, id: 'payment-1', orderNo: 'NO-1', status: 2 }],
@@ -295,6 +477,12 @@ describe('refund request ids', () => {
     const [pendingRow, doneRow] = tableRows();
     expect(buttons('tenant.commerce.retryRefund', doneRow)).toHaveLength(0);
     await clickButton('tenant.commerce.retryRefund', pendingRow);
+    const amount = openModal().querySelector<HTMLInputElement>('.ant-input-number-input')!;
+    const reason = openModal().querySelector<HTMLTextAreaElement>('textarea')!;
+    expect(amount.value).toBe('3000');
+    expect(reason.value).toBe('duplicate charge');
+    expect(amount.disabled).toBe(true);
+    expect(reason.disabled).toBe(true);
     await confirmModal();
 
     expect(api.refund).toHaveBeenCalledWith({
@@ -306,28 +494,41 @@ describe('refund request ids', () => {
   });
 
   // 请求号在打开退款弹窗时生成；提交失败后再点确定沿用同一个，后端据此去重，不会退两次。
-  it('keeps one request id for every submit of the same refund', async () => {
-    vi.spyOn(globalThis.crypto, 'randomUUID')
-      .mockReturnValueOnce('11111111-2222-3333-4444-555555555555')
-      .mockReturnValueOnce('99999999-8888-7777-6666-555555555555');
-    api.orders.mockResolvedValue({ items: [order({ status: 2 })], total: 1 });
-    api.refund
-      .mockRejectedValueOnce(new Error('network'))
-      .mockResolvedValueOnce({ id: 'refund-1', status: 'processing' });
-    await mountPage();
+  it.each(['visible', 'reopened', 'hidden'])(
+    'retries the same refund after failure while %s',
+    async (state) => {
+      vi.spyOn(globalThis.crypto, 'randomUUID')
+        .mockReturnValueOnce('11111111-2222-3333-4444-555555555555')
+        .mockReturnValueOnce('99999999-8888-7777-6666-555555555555');
+      api.orders.mockResolvedValue({ items: [order({ status: 2 })], total: 1 });
+      const pending = Promise.withResolvers<unknown>();
+      api.refund.mockReturnValueOnce(pending.promise);
+      await mountPage();
 
-    await clickButton('tenant.commerce.refunds', tableRows()[0]);
-    await confirmModal();
-    await confirmModal();
+      await clickButton('tenant.commerce.refunds', tableRows()[0]);
+      const modal = openModal();
+      await typeInto(modal.querySelector<HTMLInputElement>('.ant-input-number-input')!, '1200');
+      await typeInto(modal.querySelector<HTMLTextAreaElement>('textarea')!, 'Duplicate payment');
+      await submitSlowRequest(modal);
+      if (state !== 'visible') await collapseModal();
+      if (state === 'reopened') await clickButton('tenant.commerce.refunds', tableRows()[0]);
+      pending.reject(new Error('network'));
+      await flush();
+      if (state === 'hidden') await clickButton('tenant.commerce.refunds', tableRows()[0]);
+      await confirmModal();
 
-    expect(api.refund).toHaveBeenCalledTimes(2);
-    const requestIds = api.refund.mock.calls.map(([params]) => params.requestId);
-    expect(requestIds).toEqual([
-      '11111111222233334444555555555555',
-      '11111111222233334444555555555555',
-    ]);
-    expect(appErrors).toHaveLength(1);
-  });
+      expect(api.refund).toHaveBeenCalledTimes(2);
+      const request = {
+        amountCents: 1200,
+        orderId: 'order-1',
+        reason: 'Duplicate payment',
+        requestId: '11111111222233334444555555555555',
+      };
+      expect(api.refund).toHaveBeenNthCalledWith(1, request);
+      expect(api.refund).toHaveBeenNthCalledWith(2, request);
+      expect(appErrors).toHaveLength(1);
+    },
+  );
 });
 
 async function toggleRow(index = 0) {

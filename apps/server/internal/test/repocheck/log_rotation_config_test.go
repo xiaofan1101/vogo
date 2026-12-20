@@ -68,7 +68,7 @@ func TestLoggersWritingFilesRotate(t *testing.T) {
 			err    error
 		)
 		if sources[name] == nil {
-			config, err = gjson.Load(filepath.Join("..", "..", "..", "manifest", "config", "config.yaml"))
+			config, err = gjson.LoadPath(filepath.Join("..", "..", "..", "manifest", "config", "config.yaml"), gjson.Options{})
 		} else {
 			config, err = gjson.LoadContent(sources[name])
 		}

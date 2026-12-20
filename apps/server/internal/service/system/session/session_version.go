@@ -2,7 +2,6 @@ package session
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -84,7 +83,7 @@ func BumpSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId, principalTyp
 		return 0, err
 	}
 	if row.Version <= 0 {
-		return 0, fmt.Errorf("会话版本递增失败")
+		return 0, gerror.New("会话版本递增失败")
 	}
 	return row.Version, nil
 }
@@ -103,7 +102,7 @@ func CurrentSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId, principal
 		return 0, err
 	}
 	if row.Version <= 0 {
-		return 0, fmt.Errorf("会话版本不存在")
+		return 0, gerror.New("会话版本不存在")
 	}
 	return row.Version, nil
 }
@@ -205,10 +204,10 @@ func SessionVersionsMatch(currentVersion, tokenVersion int64) bool {
 
 func validateSessionVersionIdentity(tenantId, principalType string, principalId int64) error {
 	if tenantId == "" || principalId <= 0 {
-		return fmt.Errorf("会话版本主体无效")
+		return gerror.New("会话版本主体无效")
 	}
 	if principalType != SessionPrincipalAdmin && principalType != SessionPrincipalMember {
-		return fmt.Errorf("会话版本主体类型无效")
+		return gerror.New("会话版本主体类型无效")
 	}
 	return nil
 }

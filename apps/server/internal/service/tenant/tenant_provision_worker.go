@@ -3,11 +3,11 @@ package tenant
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
@@ -307,7 +307,7 @@ func insertTenantAdminTx(ctx context.Context, tx gdb.TX, job entity.TenantProvis
 		CreatedBy: job.CreatedBy,
 	}).Insert()
 	if err != nil {
-		return fmt.Errorf("创建租户管理员失败: %w", err)
+		return gerror.Wrap(err, "创建租户管理员失败")
 	}
 	return nil
 }

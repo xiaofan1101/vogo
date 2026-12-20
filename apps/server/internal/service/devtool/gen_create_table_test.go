@@ -33,6 +33,21 @@ func TestNormalizeGenCreateTableInputReturnsCodedClientErrors(t *testing.T) {
 	}
 }
 
+func TestCreateTableRejectsCollidingGeneratedFieldNames(t *testing.T) {
+	in := model.GenCreateTableInput{TableName: "demo_title", Columns: []model.GenCreateTableColumn{
+		{Name: "tenant_id", SqlType: "varchar(32)"},
+		{Name: "title2", SqlType: "text"},
+		{Name: "title_2", SqlType: "text"},
+	}}
+	if _, _, err := normalizeGenCreateTableInput(in); err == nil {
+		t.Fatal("both title columns would become Title2")
+	}
+	in.Columns[2].Name = "title_3"
+	if _, _, err := normalizeGenCreateTableInput(in); err != nil {
+		t.Fatalf("distinct generated fields rejected: %v", err)
+	}
+}
+
 func TestNormalizeGenColumnTypeRejectsUnsafeType(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		sqlType, err := normalizeGenColumnType("varchar(64)")

@@ -26,7 +26,7 @@ import { validateEditorForm } from '#/utils/validate-editor-form';
 defineOptions({ name: 'TenantEdit' });
 
 const props = defineProps<{
-  record?: TenantApi.Item;
+  record?: TenantApi.EditRecord;
   /** 重新开通的已清除租户：新增时预填它的租户号（不能改）和名称，提交时带上 reprovision。 */
   reprovision?: TenantApi.PurgedItem;
 }>();

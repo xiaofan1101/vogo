@@ -8,13 +8,13 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -317,7 +317,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		}
 		plain, decryptErr := envelope.Decrypt(txCtx, sealed, caPrivateKeyBinding(auth.TenantID, authority.Id))
 		if decryptErr != nil {
-			return fmt.Errorf("decrypt Agent enrollment CA private key: %w", decryptErr)
+			return gerror.Wrap(decryptErr, "decrypt Agent enrollment CA private key")
 		}
 		caSigner, parseErr := parsePrivateKey(string(plain))
 		if parseErr != nil {
@@ -515,7 +515,7 @@ func ensureEnrollmentPublicKeyMatches(ctx context.Context, tx gdb.TX, tenantID s
 func parseSingleCertificate(value string) (*x509.Certificate, error) {
 	block, rest := pem.Decode([]byte(strings.TrimSpace(value)))
 	if block == nil || block.Type != "CERTIFICATE" || len(bytes.TrimSpace(rest)) != 0 {
-		return nil, fmt.Errorf("invalid Agent certificate PEM")
+		return nil, gerror.New("invalid Agent certificate PEM")
 	}
 	return x509.ParseCertificate(block.Bytes)
 }

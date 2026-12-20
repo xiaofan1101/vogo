@@ -2,8 +2,9 @@ package parser
 
 import (
 	"database/sql"
-	"fmt"
 	"strings"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 // Column 数据库列信息
@@ -68,7 +69,7 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 		ORDER BY c.ordinal_position
 	`, schema, tableName)
 	if err != nil {
-		return nil, fmt.Errorf("查询列信息失败: %w", err)
+		return nil, gerror.Wrap(err, "查询列信息失败")
 	}
 	defer rows.Close()
 
@@ -91,10 +92,17 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 		col.Extra = ""
 		col.GoType = pgTypeToGoType(col.Type)
 		col.TsType = pgTypeToTsType(col.Type)
+		// 约束按列位置相邻返回。多条约束合成一列，主键优先于唯一约束。
+		if n := len(info.Columns); n > 0 && info.Columns[n-1].Name == col.Name {
+			if col.IsPrimary || info.Columns[n-1].Index == "" {
+				info.Columns[n-1] = col
+			}
+			continue
+		}
 		info.Columns = append(info.Columns, col)
 	}
 
-	return info, nil
+	return info, rows.Err()
 }
 
 // pgTypeToGoType 把 PostgreSQL 类型映射成生成代码的 Go 类型。只有 bigint 映射成 int64：生成模板把 int64 当作雪花 ID，

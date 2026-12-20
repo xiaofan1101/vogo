@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { TenantBackupApi } from '#/api/platform/backup';
 import type { TenantApi } from '#/api/tenant/tenant';
 import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
@@ -264,7 +266,7 @@ onMounted(async () => {
       :scroll="{ x: 1520 }"
       row-key="id"
       @change="
-        (p: any) => {
+        (p: TablePaginationConfig) => {
           pagination.current = p.current || 1;
           pagination.pageSize = p.pageSize || 10;
           loadData();

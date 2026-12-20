@@ -3,10 +3,11 @@ package i18n
 import (
 	"embed"
 	"encoding/json"
-	"fmt"
 	"io/fs"
 	"path"
 	"sync/atomic"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 //go:embed locales
@@ -35,7 +36,7 @@ func loadCatalog() (catalog, error) {
 		c[lang] = map[string]string{}
 		entries, err := fs.ReadDir(localeFiles, "locales/"+string(lang))
 		if err != nil {
-			return nil, fmt.Errorf("读取翻译表目录 %s 失败: %w", lang, err)
+			return nil, gerror.Wrapf(err, "读取翻译表目录 %s 失败", lang)
 		}
 		for _, entry := range entries {
 			if entry.IsDir() || path.Ext(entry.Name()) != ".json" {
@@ -47,7 +48,7 @@ func loadCatalog() (catalog, error) {
 			}
 			for key, text := range messages {
 				if _, exists := c[lang][key]; exists {
-					return nil, fmt.Errorf("翻译表 %s 的编码 %s 重复登记", lang, key)
+					return nil, gerror.Newf("翻译表 %s 的编码 %s 重复登记", lang, key)
 				}
 				c[lang][key] = text
 			}
@@ -59,11 +60,11 @@ func loadCatalog() (catalog, error) {
 func readCatalogFile(lang, name string) (map[string]string, error) {
 	raw, err := localeFiles.ReadFile("locales/" + lang + "/" + name)
 	if err != nil {
-		return nil, fmt.Errorf("读取翻译表 %s/%s 失败: %w", lang, name, err)
+		return nil, gerror.Wrapf(err, "读取翻译表 %s/%s 失败", lang, name)
 	}
 	var messages map[string]string
 	if err := json.Unmarshal(raw, &messages); err != nil {
-		return nil, fmt.Errorf("翻译表 %s/%s 不是「编码 → 文案」的 JSON 对象: %w", lang, name, err)
+		return nil, gerror.Wrapf(err, "翻译表 %s/%s 不是「编码 → 文案」的 JSON 对象", lang, name)
 	}
 	return messages, nil
 }

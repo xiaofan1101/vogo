@@ -101,7 +101,7 @@ func (s *sNotificationCenter) drainTenantDeliveries(ctx context.Context, tenant 
 		found, err := s.processOne(child, tenant, sender)
 		cancel()
 		if err != nil {
-			return fmt.Errorf("通知队列处理失败: %s", safelog.DiagnosticError(err))
+			return gerror.Newf("通知队列处理失败: %s", safelog.DiagnosticError(err))
 		}
 		if !found {
 			return nil
@@ -158,7 +158,7 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 }
 func (s *sNotificationCenter) processOne(ctx context.Context, tenant string, sender notificationDeliverySender) (bool, error) {
 	if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
-		return false, fmt.Errorf("notification delivery cannot run inside a transaction")
+		return false, gerror.New("notification delivery cannot run inside a transaction")
 	}
 	var row entity.NotificationDelivery
 	var config model.NotificationChannelInput
@@ -217,7 +217,7 @@ func sendNotificationDelivery(ctx context.Context, row entity.NotificationDelive
 	if notification.IsSharedChannel(row.Channel) {
 		var snapshot model.NotificationChannelInput
 		if err := gconv.Scan(payload["botConfig"], &snapshot); err != nil || snapshot.Channel != row.Channel {
-			return "failed", fmt.Errorf("通知渠道快照无效")
+			return "failed", gerror.New("通知渠道快照无效")
 		}
 		return notification.SendBot(ctx, notificationchannel.NotificationBotConfig(snapshot), fmt.Sprintf("notification-%d-%d", row.Id, row.Attempts), row.Title, gconv.String(payload["content"]))
 	}
@@ -244,7 +244,7 @@ func sendNotificationDelivery(ctx context.Context, row entity.NotificationDelive
 	if err != nil {
 		return "unknown", err
 	}
-	return "unknown", fmt.Errorf("SMS outcome unavailable")
+	return "unknown", gerror.New("SMS outcome unavailable")
 }
 
 func nextNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) (entity.NotificationDelivery, error) {

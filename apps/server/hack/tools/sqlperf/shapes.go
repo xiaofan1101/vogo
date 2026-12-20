@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -61,11 +60,6 @@ func loadShapes(dir string) ([]*sqlrecord.Shape, error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out, nil
-}
-
-func recordFilesExist(dir string) bool {
-	entries, err := os.ReadDir(dir)
-	return err == nil && len(entries) > 0
 }
 
 // backgroundPattern 认出后台任务发出的语句（定时任务、队列、清理、导出、备份恢复、同步），合格线按 1 秒算。

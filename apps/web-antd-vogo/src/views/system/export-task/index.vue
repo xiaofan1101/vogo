@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { SystemOperationsApi } from '#/api/system/operations';
 
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
@@ -40,7 +42,7 @@ const PAGE_SIZE = 20;
 // 有排队或运行中的任务时定时刷新进度，全部结束后停止。
 const REFRESH_INTERVAL_MS = 3000;
 const ACTIVE_STATUSES = new Set(['queued', 'running']);
-const DETAIL_FIELDS = [
+const DETAIL_FIELDS: (keyof SystemOperationsApi.ExportTaskItem)[] = [
   'id',
   'exportType',
   'status',
@@ -55,7 +57,12 @@ const DETAIL_FIELDS = [
   'finishedAt',
   'createdAt',
 ];
-const DETAIL_TIME_FIELDS = new Set(['createdAt', 'expiresAt', 'finishedAt', 'startedAt']);
+const DETAIL_TIME_FIELDS = new Set<keyof SystemOperationsApi.ExportTaskItem>([
+  'createdAt',
+  'expiresAt',
+  'finishedAt',
+  'startedAt',
+]);
 
 const { hasAccessByCodes } = useAccess();
 const userStore = useUserStore();
@@ -354,7 +361,7 @@ useFieldAccess('system:export-task');
         row-key="id"
         scroll-x="1400"
         @change="
-          (page: any) => {
+          (page: TablePaginationConfig) => {
             pagination.current = page.current || 1;
             pagination.pageSize = page.pageSize || PAGE_SIZE;
             loadData();
@@ -415,9 +422,9 @@ useFieldAccess('system:export-task');
             <template v-if="key === 'exportType'">{{ typeLabel(detail.exportType) }}</template>
             <template v-else-if="key === 'status'">{{ statusLabel(detail.status) }}</template>
             <template v-else-if="DETAIL_TIME_FIELDS.has(key)">
-              {{ formatDateTime((detail as any)[key]) || '-' }}
+              {{ formatDateTime(String(detail[key] ?? '')) || '-' }}
             </template>
-            <template v-else>{{ (detail as any)[key] || '-' }}</template>
+            <template v-else>{{ detail[key] || '-' }}</template>
           </a-descriptions-item>
           <a-descriptions-item :label="$t('operations.export.queryJson')">
             <pre class="whitespace-pre-wrap">{{ JSON.stringify(detail.query, null, 2) }}</pre>

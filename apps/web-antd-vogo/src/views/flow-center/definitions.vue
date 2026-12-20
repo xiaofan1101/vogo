@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { FlowDefinition } from '#/api/flow-center';
 
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -128,9 +130,9 @@ const columns = computed(() => [
       row-key="id"
       :scroll="{ x: 1190 }"
       @change="
-        (p: any) => {
-          pagination.current = p.current;
-          pagination.pageSize = p.pageSize;
+        (p: TablePaginationConfig) => {
+          pagination.current = p.current ?? 1;
+          pagination.pageSize = p.pageSize ?? pagination.pageSize;
           load();
         }
       "

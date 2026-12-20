@@ -55,7 +55,7 @@ jobs:
 
       - name: Verify both frontends in the Server binary
         run: |
-          go install github.com/gogf/gf/cmd/gf/v2@v2.10.0
+          go install github.com/gogf/gf/cmd/gf/v2@v2.10.7
           bash scripts/vogo/ci/test-embedded-frontends.sh
 
   backend:
@@ -90,6 +90,15 @@ jobs:
         with:
           go-version-file: apps/server/go.mod
           cache-dependency-path: apps/server/go.sum
+
+      - name: Vet server
+        working-directory: apps/server
+        run: go vet ./...
+
+      # 版本固定，升级时先在本地跑一遍再改这里。
+      - name: Staticcheck server
+        working-directory: apps/server
+        run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
 
       - name: Test server
         working-directory: apps/server

@@ -3,13 +3,13 @@ package agentmanager
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
@@ -165,7 +165,7 @@ func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Id
 	}
 	injectServerManagedTaskSettings(settings, row.MaxConcurrency)
 	if raw, marshalErr := json.Marshal(settings); marshalErr != nil || len(raw) > maxResolvedSettingsBytes {
-		return nil, fmt.Errorf("resolved Agent configuration exceeds 512 KiB")
+		return nil, gerror.New("resolved Agent configuration exceeds 512 KiB")
 	}
 	return &agentmodel.ConfigGetResponse{Revision: row.Revision, Changed: true, Settings: settings}, nil
 }
@@ -227,11 +227,6 @@ func (s *Service) AgentDiagnostic(ctx context.Context, identity agentmodel.Ident
 		}).Insert()
 		return err
 	})
-}
-
-func validateDiagnosticReport(report agentmodel.DiagnosticReport) error {
-	_, err := diagnosticMetricsForStorage(report)
-	return err
 }
 
 const diagnosticUnavailableMetricsKey = "__vogoUnavailableMetrics"

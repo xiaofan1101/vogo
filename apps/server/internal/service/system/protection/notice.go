@@ -3,13 +3,13 @@ package protection
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -196,7 +196,7 @@ func (d delivery) send(ctx context.Context, channel, destination string, send fu
 	defer cancel()
 	var err error
 	if to == "" {
-		err = fmt.Errorf("未登记收件地址")
+		err = gerror.New("未登记收件地址")
 	} else {
 		err = send(attempt, to)
 	}

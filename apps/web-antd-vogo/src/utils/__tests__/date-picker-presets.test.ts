@@ -257,7 +257,7 @@ describe('date picker presets', () => {
         'components/list-more-filters.vue <HistoryRangePicker>',
         'views/system/login-log/index.vue <HistoryRangePicker>',
         'views/system/user/edit.vue <a-range-picker>',
-        'views/system/user/index.vue <a-date-picker>',
+        'views/system/user/components/lock-dialog.vue <a-date-picker>',
         'views/tenant/list/edit.vue <a-date-picker>',
       ]),
     );

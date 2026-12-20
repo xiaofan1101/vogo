@@ -21,7 +21,6 @@ import (
 )
 
 func TestManualIdentityChangeProtectionPostgres(t *testing.T) {
-	const tenant = consts.DefaultTenantId
 	for _, tc := range []struct {
 		name              string
 		disable, retained bool

@@ -2,11 +2,11 @@ package requestorigin
 
 import (
 	"context"
-	"fmt"
 	"net"
 	"net/url"
 	"strings"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/utility/runmode"
@@ -20,7 +20,7 @@ func ValidateOriginsForMode(mode string, origins []string) error {
 	}
 	for _, origin := range origins {
 		if isLoopbackOrigin(origin) {
-			return fmt.Errorf("生产模式的跨域白名单不能包含本机地址 %s", origin)
+			return gerror.Newf("生产模式的跨域白名单不能包含本机地址 %s", origin)
 		}
 	}
 	return nil

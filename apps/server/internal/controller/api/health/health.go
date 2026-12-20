@@ -6,12 +6,12 @@ package health
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
@@ -127,7 +127,7 @@ func runProbe(ctx context.Context, timeout time.Duration, check probe) error {
 	go func() {
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				done <- fmt.Errorf("检查时发生 panic: %v", recovered)
+				done <- gerror.Newf("检查时发生 panic: %v", recovered)
 			}
 		}()
 		done <- check(ctx)
@@ -136,7 +136,7 @@ func runProbe(ctx context.Context, timeout time.Duration, check probe) error {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
-		return fmt.Errorf("检查超过 %s: %w", timeout, ctx.Err())
+		return gerror.Wrapf(ctx.Err(), "检查超过 %s", timeout)
 	}
 }
 
@@ -157,7 +157,7 @@ func pingRedis(ctx context.Context) error {
 		return err
 	}
 	if !strings.EqualFold(value.String(), "PONG") {
-		return fmt.Errorf("PING 返回了意外的结果")
+		return gerror.New("PING 返回了意外的结果")
 	}
 	return nil
 }

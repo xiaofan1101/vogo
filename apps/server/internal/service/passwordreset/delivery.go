@@ -2,9 +2,9 @@ package passwordreset
 
 import (
 	"context"
-	"fmt"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/i18n"
@@ -73,11 +73,11 @@ func Send(ctx context.Context, delivery Delivery) error {
 		return notification.SendEmail(ctx, delivery.Receiver, subject, content)
 	case ChannelSMS:
 		if delivery.Realm == RealmMemberEmail {
-			return fmt.Errorf("验证邮箱只能发送邮件")
+			return gerror.New("验证邮箱只能发送邮件")
 		}
 		return smsservice.SendVerificationCode(ctx, delivery.TenantID, smsRequestKind, smsservice.PasswordResetTemplateCode, delivery.Receiver, delivery.Code)
 	}
-	return fmt.Errorf("不支持的找回方式")
+	return gerror.New("不支持的找回方式")
 }
 
 // EmailReady 返回平台邮件服务是否可用：找回密码的邮件方式和会员验证邮箱都依赖它。

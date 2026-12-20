@@ -3,8 +3,9 @@ package kms
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	gcpkms "cloud.google.com/go/kms/apiv1"
 	"cloud.google.com/go/kms/apiv1/kmspb"
@@ -19,18 +20,18 @@ func validateGCPServiceAccountCredentials(value string) error {
 		TokenURI    string `json:"token_uri"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(value)), &credentials); err != nil {
-		return fmt.Errorf("Google Cloud KMS credentialsJson must be valid JSON")
+		return gerror.New("Google Cloud KMS credentialsJson must be valid JSON")
 	}
 	if credentials.Type != "service_account" || strings.TrimSpace(credentials.ClientEmail) == "" ||
 		strings.TrimSpace(credentials.PrivateKey) == "" || credentials.TokenURI != "https://oauth2.googleapis.com/token" {
-		return fmt.Errorf("Google Cloud KMS credentialsJson must contain explicit service-account credentials with the standard token URI")
+		return gerror.New("Google Cloud KMS credentialsJson must contain explicit service-account credentials with the standard token URI")
 	}
 	return nil
 }
 
 func decryptGCP(ctx context.Context, config Config, ciphertext []byte) ([]byte, error) {
 	if config.KeyID == "" {
-		return nil, fmt.Errorf("kms.keyId must contain the Google Cloud KMS CryptoKey resource name")
+		return nil, gerror.New("kms.keyId must contain the Google Cloud KMS CryptoKey resource name")
 	}
 	clientOptions := gcpKMSClientOptions(config)
 	client, err := gcpkms.NewKeyManagementClient(ctx, clientOptions...)
@@ -51,7 +52,8 @@ func gcpKMSClientOptions(config Config) []option.ClientOption {
 		options = append(options, option.WithEndpoint(config.Endpoint))
 	}
 	if normalizedAuthMethod(config.AuthMethod) == "credentials_json" {
-		options = append(options, option.WithCredentialsJSON([]byte(config.Auth["credentialsJson"])))
+		// 配置校验已要求服务账号凭据；这里也按服务账号类型加载，不接受其他类型的凭据文件。
+		options = append(options, option.WithAuthCredentialsJSON(option.ServiceAccount, []byte(config.Auth["credentialsJson"])))
 	}
 	return options
 }

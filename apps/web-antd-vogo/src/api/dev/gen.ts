@@ -64,6 +64,15 @@ export namespace GenApi {
     autoOps: string[];
     menu: { icon: string; name: string; pid: string };
     presetStep: { formGridCols: number };
+    visualFields?: VisualFieldOptions[];
+  }
+
+  // 可视化设计器额外维护的属性。通用列配置以 masterColumns 为准。
+  export interface VisualFieldOptions {
+    name: string;
+    designType: string;
+    _formProps?: Record<string, unknown>;
+    _tableProps?: Record<string, unknown>;
   }
 
   // 字段配置
@@ -75,8 +84,9 @@ export namespace GenApi {
     sqlType: string;
     length: number;
     isAllowNull: string;
-    defaultValue: any;
+    defaultValue: null | number | string;
     index: string;
+    isPrimary: boolean;
     extra: string;
     goName: string;
     goType: string;
@@ -88,7 +98,7 @@ export namespace GenApi {
     formMode: string;
     formRole: string;
     formGridSpan: number;
-    dictType: any;
+    dictType: number | string;
     // 引用的表：引用候选列（bigint，名字以 _id 结尾或是 pid）引用的父表，'-' 表示不是引用，空串表示保存时按推断补上。
     refTable: string;
     isList: boolean;
@@ -119,7 +129,7 @@ export namespace GenApi {
 
   // 选项数据
   export interface SelectOption {
-    value: any;
+    value: number | string;
     label: string;
   }
 

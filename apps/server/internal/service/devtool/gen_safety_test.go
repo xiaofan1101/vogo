@@ -113,3 +113,31 @@ func TestRenderedArtifactsAreMarkedBoundedAndContained(t *testing.T) {
 		t.Fatal("generated service must normalize batch ids")
 	}
 }
+
+func TestGenerationRejectsDuplicateColumns(t *testing.T) {
+	_, err := reconcileGenColumns([]generator.GenColumn{{Name: "code"}, {Name: "code"}}, []parser.Column{{Name: "code", GoType: "string"}})
+	if err == nil {
+		t.Fatal("duplicate config would generate duplicate fields")
+	}
+	for _, names := range [][2]string{{"title2", "title_2"}, {"created_by", "created__by"}} {
+		_, err := reconcileGenColumns([]generator.GenColumn{{Name: names[1], IsEdit: true}},
+			[]parser.Column{{Name: names[0]}, {Name: names[1]}})
+		if err == nil {
+			t.Errorf("database columns %v would produce the same generated identifier", names)
+		}
+	}
+}
+
+func TestGeneratedEditOnlyIncludesBusinessColumns(t *testing.T) {
+	data, err := generator.BuildTplData("shop_order", "shop", "订单", "shared", 10, "{}", `[
+ {"name":"id","isEdit":true},{"name":"tenant_id","isEdit":true},
+ {"name":"created_by","isEdit":true},{"name":"updated_by","isEdit":true},{"name":"deleted_by","isEdit":true},
+ {"name":"created_at","isEdit":true},{"name":"updated_at","isEdit":true},{"name":"deleted_at","isEdit":true},
+ {"name":"delete_batch_id","isEdit":true},{"name":"code","isEdit":true}]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data.EditColumns) != 1 || data.EditColumns[0].Name != "code" {
+		t.Fatalf("edit columns contain server-managed values: %v", data.EditColumns)
+	}
+}

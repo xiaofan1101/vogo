@@ -359,7 +359,7 @@ function useVersion(config: FlowConfig) {
                 <a-form-item :label="t('conditional')">
                   <a-switch
                     :checked="!!step.condition"
-                    @change="(v: any) => condition(!!v)"
+                    @change="(checked: unknown) => condition(!!checked)"
                   /> </a-form-item
                 ><template v-if="step.condition">
                   <div class="grid grid-cols-2 gap-3">

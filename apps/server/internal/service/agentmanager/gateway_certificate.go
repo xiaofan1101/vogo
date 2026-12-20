@@ -37,6 +37,7 @@ const (
 	gatewayCertificateRefreshInterval = 30 * time.Second
 )
 
+//lint:ignore ST1005 以产品名 Agent Gateway 开头，不改成小写。
 var errGatewayCertificateMissing = errors.New("Agent Gateway TLS certificate is not configured")
 
 type gatewayCertificateRecord struct {
@@ -91,11 +92,11 @@ func sealGatewayCertificateRecord(ctx context.Context, certificatePEM, privateKe
 
 func openGatewayCertificateRecord(ctx context.Context, record gatewayCertificateRecord) (*tls.Certificate, error) {
 	if record.Version != 1 || strings.TrimSpace(record.CertificatePEM) == "" {
-		return nil, fmt.Errorf("invalid Agent gateway TLS record")
+		return nil, gerror.New("invalid Agent gateway TLS record")
 	}
 	privateKey, err := envelope.Decrypt(ctx, record.PrivateKeyEnvelope, gatewayPrivateKeyBinding())
 	if err != nil {
-		return nil, fmt.Errorf("decrypt Agent gateway TLS private key: %w", err)
+		return nil, gerror.Wrap(err, "decrypt Agent gateway TLS private key")
 	}
 	defer clear(privateKey)
 	certificate, _, err := parseGatewayCertificatePair(record.CertificatePEM, string(privateKey))
@@ -161,7 +162,7 @@ func parseGatewayCertificatePair(certificatePEM, privateKeyPEM string) (*tls.Cer
 
 func gatewayCertificateChainMetadata(certificate *tls.Certificate) (string, int, error) {
 	if certificate == nil || len(certificate.Certificate) < 2 {
-		return "", 0, fmt.Errorf("Agent Gateway verified fullchain is missing")
+		return "", 0, gerror.New("Agent Gateway verified fullchain is missing")
 	}
 	root, err := x509.ParseCertificate(certificate.Certificate[len(certificate.Certificate)-1])
 	if err != nil {
@@ -201,7 +202,7 @@ func (s *Service) gatewayCertificateForHandshake(*tls.ClientHelloInfo) (*tls.Cer
 	certificate := s.gatewayCertificate
 	s.mu.RUnlock()
 	if certificate == nil {
-		return nil, fmt.Errorf("Agent Gateway TLS certificate is unavailable")
+		return nil, gerror.New("Agent Gateway TLS certificate is unavailable")
 	}
 	return certificate, nil
 }
@@ -276,7 +277,7 @@ func loadGatewayCertificateRecord(ctx context.Context) (gatewayCertificateRecord
 	}
 	var record gatewayCertificateRecord
 	if err := json.Unmarshal([]byte(row.Value), &record); err != nil {
-		return gatewayCertificateRecord{}, true, fmt.Errorf("invalid Agent Gateway TLS database record: %w", err)
+		return gatewayCertificateRecord{}, true, gerror.Wrap(err, "invalid Agent Gateway TLS database record")
 	}
 	return record, true, nil
 }
@@ -465,11 +466,11 @@ func (s *Service) refreshGatewayCertificateOnce(ctx context.Context) error {
 	s.mu.RUnlock()
 	record, exists, err := s.gatewayRecordLoader(ctx)
 	if err != nil {
-		loadErr := fmt.Errorf("load Agent Gateway certificate refresh record: %w", err)
+		loadErr := gerror.Wrap(err, "load Agent Gateway certificate refresh record")
 		state := s.gatewayRuntimeStatus()
 		if state.Enabled && state.Initialized && !state.Running && currentCertificate != nil {
 			if startErr := s.startGateway(); startErr != nil {
-				return errors.Join(loadErr, fmt.Errorf("restart Agent Gateway with the last valid certificate: %w", startErr))
+				return errors.Join(loadErr, gerror.Wrap(startErr, "restart Agent Gateway with the last valid certificate"))
 			}
 		}
 		return loadErr
@@ -483,7 +484,7 @@ func (s *Service) refreshGatewayCertificateOnce(ctx context.Context) error {
 	}
 	certificate, err := openGatewayCertificateRecord(ctx, record)
 	if err != nil {
-		return fmt.Errorf("open Agent Gateway certificate refresh record: %w", err)
+		return gerror.Wrap(err, "open Agent Gateway certificate refresh record")
 	}
 	version := gatewayCertificateRecordVersion(record)
 	if currentSource == "database" && currentVersion == version {
@@ -504,7 +505,7 @@ func (s *Service) refreshGatewayCertificateOnce(ctx context.Context) error {
 				s.gatewayCertificateRecordVersion = currentVersion
 			}
 			s.mu.Unlock()
-			return fmt.Errorf("start Agent Gateway after certificate refresh: %w", err)
+			return gerror.Wrap(err, "start Agent Gateway after certificate refresh")
 		}
 	}
 	return nil

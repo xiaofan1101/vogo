@@ -88,7 +88,7 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVi
 
 	var (
 		columns      = make([]genVisualTableColumnSpec, 0, len(in.Columns))
-		seenNames    = make(map[string]struct{}, len(in.Columns))
+		seenNames    = make(genColumnNames, len(in.Columns))
 		hasTenantId  bool
 		primaryCount int
 	)
@@ -97,10 +97,9 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVi
 		if !validateGenIdentifier(name) {
 			return "", nil, newGenParamError("devtool.column_name_invalid", i18n.Params{"name": column.Name})
 		}
-		if _, exists := seenNames[name]; exists {
-			return "", nil, newGenParamError("devtool.column_name_duplicate", i18n.Params{"name": name})
+		if err := seenNames.add(name); err != nil {
+			return "", nil, err
 		}
-		seenNames[name] = struct{}{}
 		if len(column.Comment) > maxGenColumnCommentBytes {
 			return "", nil, newGenParamError("devtool.column_comment_too_long", i18n.Params{"name": name, "max": maxGenColumnCommentBytes})
 		}

@@ -15,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
@@ -205,7 +206,7 @@ func writeAttachmentArchiveEntry(archive *zip.Writer, name string, target Attach
 		return err
 	}
 	if written != target.Size {
-		return fmt.Errorf("附件 %d 的内容与登记大小不一致", target.ID)
+		return gerror.Newf("附件 %d 的内容与登记大小不一致", target.ID)
 	}
 	return nil
 }

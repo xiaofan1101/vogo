@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/inputerror"
@@ -101,7 +102,7 @@ func DecryptWith(ctx context.Context, settings Settings, value string, binding B
 		return nil, err
 	}
 	if envelope.Algorithm != AlgorithmAES256GCM {
-		return nil, fmt.Errorf("%w: %d", ErrUnsupported, uint64(envelope.Algorithm))
+		return nil, gerror.Wrapf(ErrUnsupported, "%d", uint64(envelope.Algorithm))
 	}
 	key, err := store.decryptionKey(ctx, settings.withDefaults(), envelope)
 	if err != nil {
@@ -136,7 +137,7 @@ func EncryptJSONObject(ctx context.Context, tenantID string, entityID int64, pur
 	}
 	plain, err := json.Marshal(value)
 	if err != nil {
-		return nil, fmt.Errorf("encode encrypted object: %w", err)
+		return nil, gerror.Wrap(err, "encode encrypted object")
 	}
 	sealedValue, err := Encrypt(ctx, plain, Binding{TenantID: tenantID, EntityID: entityID, Purpose: purpose})
 	if err != nil {

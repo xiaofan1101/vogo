@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
@@ -166,7 +166,7 @@ func tenantRequestTransaction(r *ghttp.Request) (bool, error) {
 	case "service":
 		return false, nil
 	default:
-		return false, fmt.Errorf("无效的接口事务归属声明")
+		return false, gerror.New("无效的接口事务归属声明")
 	}
 }
 
@@ -177,7 +177,7 @@ func resolveRequestTenantId(tenantMode, tokenTenantId, headerTenantId string) (s
 	}
 	if tokenTenantId != "" {
 		if headerTenantId != "" && headerTenantId != tokenTenantId {
-			return "", fmt.Errorf("租户标识与登录凭证不一致")
+			return "", gerror.New("租户标识与登录凭证不一致")
 		}
 		return tokenTenantId, nil
 	}

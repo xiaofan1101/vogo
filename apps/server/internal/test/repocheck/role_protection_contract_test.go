@@ -7,7 +7,7 @@ import (
 
 func TestBuiltInRoleProtectionIsAppliedAcrossManagementLifecycle(t *testing.T) {
 	roleSource := readAccountValiditySource(t, "../../service/system/role/role.go")
-	userSource := readAccountValiditySource(t, "../../service/system/user/user.go")
+	userSource := readPackageSource(t, "../../service/system/user")
 
 	for _, snippet := range []string{
 		"ValidateRoleCreate(",

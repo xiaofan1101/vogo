@@ -224,6 +224,66 @@ describe('administrator password change requests', () => {
 });
 
 describe('user account lock', () => {
+  it.each([
+    ['system:user:lock', 'system.texts.lock'],
+    ['system:user:resetPwd', 'system.texts.resetPassword'],
+  ] as const)(
+    'lets a slow %s finish after switching users without closing the new form',
+    async (code, label) => {
+      mocks.codes = [code];
+      await mountUsers([{ id: '7', username: 'charlie' }]);
+      const request = Promise.withResolvers<unknown>();
+      mocks.post.mockReturnValueOnce(request.promise);
+      clickRowButton('bob', label);
+      await flush();
+      const modal = document.querySelector<HTMLElement>('.ant-modal')!;
+      const fillPassword = async () => {
+        if (code !== 'system:user:resetPwd') return;
+        const input = modal.querySelector<HTMLInputElement>('input[type="password"]')!;
+        expect(input.value).toBe('');
+        input.value = 'fake-input';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await flush();
+      };
+      await fillPassword();
+      const submit = modal.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!;
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      submit.click();
+      submit.click();
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+      expect(modal.querySelector('.ant-modal-close')).toBeNull();
+      expect(modal.querySelector<HTMLButtonElement>('.ant-modal-footer button')!.disabled).toBe(
+        true,
+      );
+      await vi.advanceTimersByTimeAsync(1);
+      vi.useRealTimers();
+      const collapse = modal.querySelector<HTMLButtonElement>('.ant-modal-footer button')!;
+      expect(collapse.textContent).toBe('common.collapse');
+      const waitForClose = () =>
+        vi.waitFor(() => {
+          const wrapper = modal.closest<HTMLElement>('.ant-modal-wrap');
+          expect(!wrapper?.isConnected || wrapper.style.display === 'none').toBe(true);
+        });
+      collapse.click();
+      await waitForClose();
+      clickRowButton('charlie', label);
+      await flush();
+      await fillPassword();
+      request.resolve({});
+      await flush();
+      expect(modal.textContent).toContain('charlie');
+      expect(modal.closest<HTMLElement>('.ant-modal-wrap')?.style.display).not.toBe('none');
+      expect(modal.querySelector<HTMLButtonElement>('.ant-modal-footer button')!.disabled).toBe(
+        false,
+      );
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+      submit.click();
+      await waitForClose();
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it('shows until when an account is locked and unlocks it after confirmation', async () => {
     mocks.codes = ['system:user:unlock'];
     vi.spyOn(Modal, 'confirm').mockImplementation((config) => {

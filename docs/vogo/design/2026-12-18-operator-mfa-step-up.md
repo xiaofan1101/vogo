@@ -191,7 +191,7 @@
 | `service/system/user/account_mfa_self.go`、`views/_core/profile/security-setting.vue` | 企业账号可以绑定、重新生成恢复码和关闭验证器。关闭时校验动态码或恢复码，只有本地账号还需提供当前密码。个人强制要求生效时禁止关闭。 |
 | `service/system/auth/auth.go`、`service/system/auth/auth_mfa.go` | 第一步认证通过后，已绑定账号只获得二次验证票据。企业登录的票据关联原外部身份，签发令牌前再次检查身份源和绑定状态，避免两步之间身份被停用后仍能登录。 |
 | `store/auth.ts`、`views/_core/authentication/` | LDAP 密码登录与 SSO 回调共用 `login-mfa-step.vue`，支持动态码、恢复码和票据失效后重新登录。 |
-| `service/system/user/user.go`、`middleware/permission.go` | 登录结果、个人资料和在线请求采用一致的绑定要求，企业账号不能通过已有会话绕过强制绑定。 |
+| `service/system/user/user.go`、`middleware/account_guard.go` | 登录结果、个人资料和在线请求采用一致的绑定要求，企业账号不能通过已有会话绕过强制绑定。 |
 | `service/accountsecurity/manage.go`、`components/account-security/index.vue` | 租户要求、个人要求与取消、重新绑定均适用于企业账号。需要复核的操作在打开输入框前先读取操作人本人的验证器状态，提交时服务端仍逐次核验。 |
 | `service/system/user/account_mfa_reset.go`、`controller/admin/system/user_mfa.go`、`views/system/user/index.vue` | 核查重置入口，允许重置企业账号的二次验证，保留权限、本人及平台超管等原有限制。用户和会员重置均校验操作人的动态码。 |
 | `service/system/protection/protection.go`、`service/accountsecurity/delivery.go` | 企业操作人不再免复核。本人确认联系方式和锁屏继续校验本地密码。找回密码、邀请、强制改密等本地密码操作的适用范围保持不变。 |

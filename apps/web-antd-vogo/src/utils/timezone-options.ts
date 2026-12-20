@@ -57,8 +57,10 @@ export function timezoneOptions(at: Date = new Date()): TimezoneOption[] {
 export function isSupportedTimezone(value: string): boolean {
   if (!value) return false;
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value });
-    return true;
+    // 不认识的时区名在构造时抛 RangeError。
+    return Boolean(
+      new Intl.DateTimeFormat('en-US', { timeZone: value }).resolvedOptions().timeZone,
+    );
   } catch {
     return false;
   }

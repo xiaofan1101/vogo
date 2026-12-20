@@ -24,50 +24,50 @@ func InferColumns(table string, columns []parser.Column, genType int) []map[stri
 // 是候选列但还没指定时按推断补上，已指定的保留。
 func SyncColumns(table string, existing []map[string]interface{}, columns []parser.Column, genType int) []map[string]interface{} {
 	parents := genReferenceParents()
-	// 构建已有字段映射（按 name 索引）
-	existMap := make(map[string]map[string]interface{}, len(existing))
-	for _, m := range existing {
-		name, _ := m["name"].(string)
-		if name != "" {
-			existMap[name] = m
-		}
-	}
-
-	// 构建新字段列表中的名称集合
-	newNameSet := make(map[string]bool, len(columns))
+	// 存量列按配置顺序保留，新增列按数据库顺序追加。重置才按表结构重新排列全部列。
+	remaining := make(map[string]parser.Column, len(columns))
 	for _, col := range columns {
-		newNameSet[col.Name] = true
+		remaining[col.Name] = col
 	}
-
 	result := make([]map[string]interface{}, 0, len(columns))
-	for i, col := range columns {
-		if old, ok := existMap[col.Name]; ok {
-			// 保留用户配置，更新数据库元数据
-			old["id"] = i + 1
-			old["dataType"] = col.Type
-			old["sqlType"] = col.SqlType
-			old["length"] = col.Length
-			old["isAllowNull"] = boolToYesNo(col.IsNullable)
-			old["defaultValue"] = col.Default
-			old["index"] = col.Index
-			old["extra"] = col.Extra
-			old["goType"] = col.GoType
-			old["tsType"] = col.TsType
-			old["goName"] = generator.SnakeToPascal(col.Name)
-			old["tsName"] = generator.PascalToCamel(generator.SnakeToPascal(col.Name))
-			refTable, _ := old["refTable"].(string)
-			if refTable == "" || !generator.IsReferenceCandidate(generator.GenColumn{Name: col.Name, GoType: col.GoType}) {
-				old["refTable"] = genColumnReference(table, col, parents)
-			}
-			result = append(result, old)
-		} else {
-			// 新字段，执行推断
-			m := inferColumn(col, genType, i+1)
-			m["refTable"] = genColumnReference(table, col, parents)
-			result = append(result, m)
+	for _, old := range existing {
+		name, _ := old["name"].(string)
+		col, ok := remaining[name]
+		if !ok {
+			continue
 		}
+		delete(remaining, name)
+		old["id"] = len(result) + 1
+		if generator.IsManagedColumn(name) {
+			old["isEdit"] = false
+		}
+		old["dataType"] = col.Type
+		old["sqlType"] = col.SqlType
+		old["length"] = col.Length
+		old["isAllowNull"] = boolToYesNo(col.IsNullable)
+		old["defaultValue"] = col.Default
+		old["index"] = col.Index
+		old["isPrimary"] = col.IsPrimary
+		old["extra"] = col.Extra
+		old["goType"] = col.GoType
+		old["tsType"] = col.TsType
+		old["goName"] = generator.SnakeToPascal(col.Name)
+		old["tsName"] = generator.PascalToCamel(generator.SnakeToPascal(col.Name))
+		refTable, _ := old["refTable"].(string)
+		if refTable == "" || !generator.IsReferenceCandidate(generator.GenColumn{Name: col.Name, GoType: col.GoType}) {
+			old["refTable"] = genColumnReference(table, col, parents)
+		}
+		normalizeColumnQuery(old, generator.GenColumn{GoType: col.GoType, DataType: col.Type})
+		result = append(result, old)
 	}
-
+	for _, col := range columns {
+		if _, ok := remaining[col.Name]; !ok {
+			continue
+		}
+		m := inferColumn(col, genType, len(result)+1)
+		m["refTable"] = genColumnReference(table, col, parents)
+		result = append(result, m)
+	}
 	return result
 }
 
@@ -89,6 +89,7 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		"isAllowNull":  boolToYesNo(col.IsNullable),
 		"defaultValue": col.Default,
 		"index":        col.Index,
+		"isPrimary":    col.IsPrimary,
 		"extra":        col.Extra,
 		"goName":       goName,
 		"goType":       col.GoType,
@@ -163,7 +164,7 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isExport"] = false
 
 	// 规则6: 操作人字段
-	case name == "created_by" || name == "updated_by" || name == "deleted_by":
+	case name == "created_by" || name == "updated_by" || name == "deleted_by" || name == "delete_batch_id":
 		m["formMode"] = consts.FormModeInputNumber
 		m["isEdit"] = false
 		m["isList"] = false
@@ -278,13 +279,23 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		IsPrimary: col.IsPrimary, FormMode: m["formMode"].(string),
 	}
 	m["width"] = generator.ListColumnWidth(typed)
-	if !generator.QueryModeSupported(typed, m["queryWhere"].(string)) {
+	normalizeColumnQuery(m, typed)
+	return m
+}
+
+func normalizeColumnQuery(m map[string]any, typed generator.GenColumn) {
+	mode, _ := m["queryWhere"].(string)
+	// 已保存列缺省的查询方式是等值，新列由 inferColumn 单独赋初值。
+	typed.QueryWhere = mode
+	mode = generator.QueryModeOf(typed)
+	if generator.QueryModeSupported(typed, mode) {
+		m["queryWhere"] = mode
+	} else {
 		m["queryWhere"] = generator.DefaultQueryMode(typed)
 		if m["queryWhere"] == "" {
 			m["isQuery"] = false
 		}
 	}
-	return m
 }
 
 // boolToYesNo 将布尔值转换为 "YES"/"NO"

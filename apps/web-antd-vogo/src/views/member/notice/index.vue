@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { MemberApi } from '#/api/member/member';
 import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
@@ -444,7 +446,7 @@ function moreActions(record: MemberApi.NoticeItem) {
         :row-selection="batchRowSelection"
         row-key="id"
         @change="
-          (page: any) => {
+          (page: TablePaginationConfig) => {
             pagination.current = page.current || 1;
             loadData();
           }
@@ -576,7 +578,7 @@ function moreActions(record: MemberApi.NoticeItem) {
               showTotal: recipientCount.text,
             }"
             row-key="memberId"
-            @change="(page: any) => loadRecipients(page.current || 1)"
+            @change="(page: TablePaginationConfig) => loadRecipients(page.current || 1)"
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'username'">{{

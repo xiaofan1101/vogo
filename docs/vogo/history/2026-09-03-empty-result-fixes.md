@@ -40,7 +40,7 @@
 | `cron.go`、`system_status.go` | 运行、启用不存在的定时任务，以及查询、重试不存在的日志，进入原有“不存在”分支。 |
 | `database_maintenance.go` | 不符合归档清理条件或已被其他流程处理的租户，不领取、不清理，不误报执行失败。 |
 | `auth.go`、`auth_lock.go`、`user.go` | 缺失账号仍拒绝认证；不存在的锁定记录允许幂等解锁；真实数据库错误不再伪装成密码错误或会话过期。 |
-| `middleware/tenant.go`、`middleware/permission.go` | 不存在租户返回 403，已删除账号返回 401，不误报 500，也不放行请求。 |
+| `middleware/tenant.go`、`middleware/account_guard.go` | 不存在租户返回 403，已删除账号返回 401，不误报 500，也不放行请求。 |
 | `session_version.go` | 导出账号或版本缺失仍拒绝；版本 UPSERT 使用 `TX.GetScan`，保留递增结果和合法性检查。 |
 | `data_scope.go`、`dept.go` | 数据权限主体缺失拒绝访问；不存在的上级部门返回业务错误，不能继续构造层级。 |
 | `menu.go`、`role.go` | 缺失对象返回原有业务错误；删除菜单时没有剩余子菜单是正常情况。 |

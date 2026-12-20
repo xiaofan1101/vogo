@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 // responseLimit 是读取目标响应的最大字节数：只用来判断成功和取出错原因。
@@ -30,7 +31,7 @@ func post(ctx context.Context, client *http.Client, url, contentType string, bod
 	defer func() { _ = response.Body.Close() }()
 	content, _ := io.ReadAll(io.LimitReader(response.Body, responseLimit))
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return content, fmt.Errorf("HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(content)))
+		return content, gerror.Newf("HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(content)))
 	}
 	return content, nil
 }
@@ -88,7 +89,7 @@ func bulkItemError(content []byte) error {
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(content, &result); err != nil {
-		return fmt.Errorf("unexpected bulk response: %w", err)
+		return gerror.Wrap(err, "unexpected bulk response")
 	}
 	if !result.Errors {
 		return nil
@@ -97,11 +98,11 @@ func bulkItemError(content []byte) error {
 		for _, outcome := range item {
 			if outcome.Error != nil {
 				detail, _ := json.Marshal(outcome.Error)
-				return fmt.Errorf("bulk item failed: %s", detail)
+				return gerror.Newf("bulk item failed: %s", detail)
 			}
 		}
 	}
-	return fmt.Errorf("bulk request reported errors")
+	return gerror.New("bulk request reported errors")
 }
 
 func (s *elasticsearchSender) Close() error { return closeIdle(s.client) }
@@ -139,7 +140,7 @@ func (s *splunkSender) Send(ctx context.Context, events []Event) error {
 		Code int    `json:"code"`
 	}
 	if json.Unmarshal(content, &result) == nil && result.Code != 0 {
-		return fmt.Errorf("HEC code %d: %s", result.Code, result.Text)
+		return gerror.Newf("HEC code %d: %s", result.Code, result.Text)
 	}
 	return nil
 }

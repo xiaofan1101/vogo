@@ -5,7 +5,6 @@ import (
 	"io"
 	"mime"
 	"net/http"
-	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -82,13 +81,6 @@ func attachmentResponse(target AttachmentSignTarget) (disposition, contentType s
 		return mime.FormatMediaType(attachmentDispositionInline, map[string]string{"filename": target.Name}), contentType
 	}
 	return mime.FormatMediaType(AttachmentDispositionDownload, map[string]string{"filename": target.Name}), contentType
-}
-
-// attachmentResponseQuery 把响应头覆盖转换成对象存储预签名链接的 response-* 参数；
-// 总是同时覆盖 Content-Disposition 和 Content-Type，不依赖对象上传时登记的类型。
-func attachmentResponseQuery(target AttachmentSignTarget) url.Values {
-	disposition, contentType := attachmentResponse(target)
-	return url.Values{"response-content-disposition": {disposition}, "response-content-type": {contentType}}
 }
 
 // sniffAttachmentSource 读取上传文件开头识别真实类型。

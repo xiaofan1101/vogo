@@ -26,7 +26,10 @@ func TestMemberProfileFieldsAreExposedAcrossAdminPortalAndFrontend(t *testing.T)
 
 func TestMemberGeneratedUserIDRetriesKeepPortalInsideTenantTransaction(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		source := readMemberContractFile(t, "member.go")
+		// 生成会员号的重试在 member.go，后台新增在 member_edit.go，门户注册在 member_portal.go。
+		source := readMemberContractFile(t, "member.go") +
+			readMemberContractFile(t, "member_edit.go") +
+			readMemberContractFile(t, "member_portal.go")
 
 		t.Assert(strings.Contains(source, "Propagation: gdb.PropagationNested"), true)
 		t.Assert(strings.Count(source, "insertMemberInNestedTransaction(ctx, tx, do.TenantMember{") == 1, true)

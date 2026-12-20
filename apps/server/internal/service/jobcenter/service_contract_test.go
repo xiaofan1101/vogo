@@ -15,6 +15,20 @@ func readJobCenterServiceSource(t *testing.T, name string) string {
 	return string(data)
 }
 
+// agentSourceFiles 是 Agent 协议的实现：接口入口、领取派发、收尾汇总按顺序分在三个文件。
+var agentSourceFiles = []string{"agent.go", "agent_assignment.go", "agent_completion.go"}
+
+// readAgentSource 按顺序拼起 Agent 协议的三个文件，检查不依赖函数落在哪个文件。
+func readAgentSource(t *testing.T) string {
+	t.Helper()
+	var source strings.Builder
+	for _, name := range agentSourceFiles {
+		source.WriteString(readJobCenterServiceSource(t, name))
+		source.WriteString("\n")
+	}
+	return source.String()
+}
+
 func TestTransactionsUseExplicitTX(t *testing.T) {
 	service := readJobCenterServiceSource(t, "service.go")
 	for _, expected := range []string{
@@ -26,7 +40,7 @@ func TestTransactionsUseExplicitTX(t *testing.T) {
 			t.Fatalf("explicit transaction contract missing %q", expected)
 		}
 	}
-	for _, name := range []string{"admin_job.go", "admin_execution.go", "execution.go", "agent.go", "scheduler.go"} {
+	for _, name := range append([]string{"admin_job.go", "admin_execution.go", "execution.go", "scheduler.go"}, agentSourceFiles...) {
 		source := readJobCenterServiceSource(t, name)
 		if strings.Contains(source, "func(txCtx context.Context) error") {
 			t.Fatalf("%s contains a transaction callback without explicit TX", name)
@@ -36,7 +50,7 @@ func TestTransactionsUseExplicitTX(t *testing.T) {
 
 func TestExecutionSnapshotExcludesSecretsAndDrivesAssignments(t *testing.T) {
 	execution := readJobCenterServiceSource(t, "execution.go")
-	agent := readJobCenterServiceSource(t, "agent.go")
+	agent := readAgentSource(t)
 	for _, forbidden := range []string{`"apiTokenHash"`, `"apiTokenId"`} {
 		if strings.Contains(execution, forbidden) {
 			t.Fatalf("definition snapshot leaks credential field %s", forbidden)
@@ -60,7 +74,7 @@ func TestTriggerParamsRemainAuditOnly(t *testing.T) {
 		!strings.Contains(execution, "envelope.EncryptJSONObject(ctx, tenantId, job.Id, PurposeTriggerParams") {
 		t.Fatal("trigger params must remain encrypted at rest for execution audit")
 	}
-	agent := readJobCenterServiceSource(t, "agent.go")
+	agent := readAgentSource(t)
 	if strings.Contains(agent, "e.job_id,e.trigger_params,e.trigger_key") || strings.Contains(agent, "assignmentPayload(handlerParams,") {
 		t.Fatal("trigger params must never flow into executable Agent payload")
 	}
@@ -105,7 +119,7 @@ func TestSelfScopeGuardsJobAndExecutionEntryPoints(t *testing.T) {
 }
 
 func TestClaimEnforcesCapacityAndConcurrency(t *testing.T) {
-	source := readJobCenterServiceSource(t, "agent.go")
+	source := readAgentSource(t)
 	for _, expected := range []string{
 		"limit > agent.AvailableSlots",
 		"job-environment:%d",
@@ -133,7 +147,7 @@ func TestRoutingAndPreferredFallbackRequireHandlerCapability(t *testing.T) {
 		}
 	}
 
-	agent := readJobCenterServiceSource(t, "agent.go")
+	agent := readAgentSource(t)
 	if !strings.Contains(agent, `pa.capabilities @> jsonb_build_array(e.definition_snapshot->>'handlerType')`) {
 		t.Fatal("preferred-agent availability must include its current handler capability so capability changes can fall back")
 	}
@@ -182,7 +196,7 @@ func TestRetentionAndAlertCooldownAreEnforced(t *testing.T) {
 			t.Fatalf("maintenance retention key is ignored: %s", key)
 		}
 	}
-	agent := readJobCenterServiceSource(t, "agent.go")
+	agent := readAgentSource(t)
 	for _, expected := range []string{
 		"previous.rule_id=$3", "previous.event_type=$6", "previous.channel=$7",
 		"previous.payload->>'receiverFingerprint'=$13", "$12::integer*INTERVAL '1 second'",
@@ -197,7 +211,7 @@ func TestRetentionAndAlertCooldownAreEnforced(t *testing.T) {
 }
 
 func TestLeaseExpiryAndCancellationFinalizationAreEnforced(t *testing.T) {
-	agent := readJobCenterServiceSource(t, "agent.go")
+	agent := readAgentSource(t)
 	if strings.Count(agent, "attempt.LeaseExpiresAt == nil || !attempt.LeaseExpiresAt.After(gtime.Now())") < 2 {
 		t.Fatal("start and complete must reject expired leases")
 	}
@@ -240,17 +254,17 @@ func TestBlockStrategiesHaveCompleteTerminalShapes(t *testing.T) {
 
 func TestFixedDelayUsesSharedFirstTerminalFinalizer(t *testing.T) {
 	for file, minimumCalls := range map[string]int{
-		"agent.go":           1,
-		"scheduler.go":       1,
-		"admin_execution.go": 1,
-		"execution.go":       2,
+		"agent_completion.go": 1,
+		"scheduler.go":        1,
+		"admin_execution.go":  1,
+		"execution.go":        2,
 	} {
 		source := readJobCenterServiceSource(t, file)
 		if calls := strings.Count(source, "s.finalizeTerminalExecution("); calls < minimumCalls {
 			t.Fatalf("%s has %d shared terminal finalizer calls, want at least %d", file, calls, minimumCalls)
 		}
 	}
-	agent := readJobCenterServiceSource(t, "agent.go")
+	agent := readAgentSource(t)
 	if strings.Contains(agent, "NextTriggerAt: gtime.New(finishedAt.Add") {
 		t.Fatal("Agent completion must not separately advance fixed-delay scheduling")
 	}
@@ -263,7 +277,7 @@ func TestFixedDelayUsesSharedFirstTerminalFinalizer(t *testing.T) {
 }
 
 func TestAgentRegisterAndHeartbeatReserveOutstandingLeaseCapacity(t *testing.T) {
-	source := readJobCenterServiceSource(t, "agent.go")
+	source := readAgentSource(t)
 	if calls := strings.Count(source, "countAgentActiveAttempts(txCtx, tx, identity.TenantId, identity.AgentRecordId)"); calls < 2 {
 		t.Fatalf("Agent registration and heartbeat must both count outstanding leases, got %d calls", calls)
 	}
@@ -380,7 +394,7 @@ func TestBroadcastPlansOneShardForEveryOnlineCapableAgent(t *testing.T) {
 }
 
 func TestTerminalAggregationPersistsPublicExecutionResult(t *testing.T) {
-	agent := readJobCenterServiceSource(t, "agent.go")
+	agent := readAgentSource(t)
 	start := strings.Index(agent, "func aggregateExecution")
 	if start < 0 {
 		t.Fatal("execution aggregation implementation is missing")
@@ -430,7 +444,7 @@ func TestDestructiveAdminActionsFenceConcurrentClaimsAndTriggers(t *testing.T) {
 }
 
 func TestPublicJobCredentialsRequireAnEnabledTenant(t *testing.T) {
-	agent := readJobCenterServiceSource(t, "agent.go")
+	agent := readAgentSource(t)
 	for _, name := range []string{"AuthenticateAgent"} {
 		start := strings.Index(agent, "func (s *Service) "+name)
 		if start < 0 {
@@ -453,7 +467,7 @@ func TestPublicJobCredentialsRequireAnEnabledTenant(t *testing.T) {
 }
 
 func TestPublicPayloadLimitsHaveAPITagsAndServiceGuards(t *testing.T) {
-	agent := readJobCenterServiceSource(t, "agent.go")
+	agent := readAgentSource(t)
 	for _, expected := range []string{
 		"validateAgentCompletionPayload(input.Output, input.Error)",
 		"validateTriggerParams(params)",
@@ -489,7 +503,7 @@ func TestAgentLogInsertTreatsSnowflakeShardIDAsBigint(t *testing.T) {
 }
 
 func TestExpectedClientFailuresDoNotUseUncodedErrors(t *testing.T) {
-	for _, file := range []string{"admin_job.go", "admin_execution.go", "agent.go", "execution.go"} {
+	for _, file := range append([]string{"admin_job.go", "admin_execution.go", "execution.go"}, agentSourceFiles...) {
 		source := readJobCenterServiceSource(t, file)
 		if strings.Contains(source, "gerror.New") || strings.Contains(source, "gerror.Wrap") {
 			t.Fatalf("%s contains uncoded expected client errors that the response boundary would hide as 500", file)

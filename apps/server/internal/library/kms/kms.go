@@ -3,11 +3,12 @@ package kms
 import (
 	"context"
 	"encoding/base64"
-	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 type kmsDecryptor func(context.Context, Config, []byte) ([]byte, error)
@@ -27,7 +28,7 @@ func decryptKMSKey(ctx context.Context, config Config, ciphertext []byte) ([]byt
 	provider := strings.ToLower(strings.TrimSpace(config.Provider))
 	decryptor, ok := kmsDecryptors[provider]
 	if !ok {
-		return nil, fmt.Errorf("unsupported KMS provider %q", config.Provider)
+		return nil, gerror.Newf("unsupported KMS provider %q", config.Provider)
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -36,7 +37,7 @@ func decryptKMSKey(ctx context.Context, config Config, ciphertext []byte) ([]byt
 	defer cancel()
 	plaintext, err := decryptor(decryptCtx, config, ciphertext)
 	if err != nil {
-		return nil, fmt.Errorf("%s KMS decrypt failed: %w", provider, err)
+		return nil, gerror.Wrapf(err, "%s KMS decrypt failed", provider)
 	}
 	return plaintext, nil
 }
@@ -47,7 +48,7 @@ func DecryptPlatform(ctx context.Context, config Config, ciphertext []byte) ([]b
 		return nil, err
 	}
 	if len(ciphertext) == 0 {
-		return nil, fmt.Errorf("KMS ciphertext is required")
+		return nil, gerror.New("KMS ciphertext is required")
 	}
 	return decryptKMSKey(ctx, config, ciphertext)
 }
@@ -58,7 +59,7 @@ func Decrypt(ctx context.Context, config Config, ciphertext []byte) ([]byte, err
 		return nil, err
 	}
 	if len(ciphertext) == 0 {
-		return nil, fmt.Errorf("KMS ciphertext is required")
+		return nil, gerror.New("KMS ciphertext is required")
 	}
 	return decryptKMSKey(ctx, config, ciphertext)
 }
@@ -66,7 +67,7 @@ func Decrypt(ctx context.Context, config Config, ciphertext []byte) ([]byte, err
 func decodeProviderPlaintext(value string) ([]byte, error) {
 	plaintext, err := base64.StdEncoding.DecodeString(value)
 	if err != nil {
-		return nil, fmt.Errorf("KMS plaintext is not valid base64")
+		return nil, gerror.New("KMS plaintext is not valid base64")
 	}
 	return plaintext, nil
 }
@@ -121,10 +122,10 @@ func Encrypt(ctx context.Context, config Config, plaintext []byte) ([]byte, erro
 	provider := strings.ToLower(strings.TrimSpace(config.Provider))
 	encryptor, ok := kmsEncryptors[provider]
 	if !ok {
-		return nil, fmt.Errorf("unsupported KMS provider %q", config.Provider)
+		return nil, gerror.Newf("unsupported KMS provider %q", config.Provider)
 	}
 	if len(plaintext) == 0 {
-		return nil, fmt.Errorf("KMS plaintext is required")
+		return nil, gerror.New("KMS plaintext is required")
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -133,10 +134,10 @@ func Encrypt(ctx context.Context, config Config, plaintext []byte) ([]byte, erro
 	defer cancel()
 	ciphertext, err := encryptor(callCtx, config, plaintext)
 	if err != nil {
-		return nil, fmt.Errorf("%s KMS encrypt failed: %w", provider, err)
+		return nil, gerror.Wrapf(err, "%s KMS encrypt failed", provider)
 	}
 	if len(ciphertext) == 0 {
-		return nil, fmt.Errorf("%s KMS returned no ciphertext", provider)
+		return nil, gerror.Newf("%s KMS returned no ciphertext", provider)
 	}
 	return ciphertext, nil
 }
@@ -145,7 +146,7 @@ func Encrypt(ctx context.Context, config Config, plaintext []byte) ([]byte, erro
 func decodeProviderCiphertext(value string) ([]byte, error) {
 	raw, err := base64.StdEncoding.DecodeString(value)
 	if err != nil || encodeProviderCiphertext(raw) != value {
-		return nil, fmt.Errorf("KMS ciphertext is not canonical base64")
+		return nil, gerror.New("KMS ciphertext is not canonical base64")
 	}
 	return raw, nil
 }

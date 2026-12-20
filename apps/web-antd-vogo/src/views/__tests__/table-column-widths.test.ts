@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import ts from 'typescript';
@@ -6,17 +6,9 @@ import { describe, expect, it } from 'vitest';
 
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
-const viewsRoot = join(process.cwd(), 'apps/web-antd-vogo/src/views');
+import { listSourceFiles } from './list-source-files';
 
-function listVueFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      return listVueFiles(path);
-    }
-    return entry.name.endsWith('.vue') ? [path] : [];
-  });
-}
+const viewsRoot = join(process.cwd(), 'apps/web-antd-vogo/src/views');
 
 function propertyName(property: ts.ObjectLiteralElementLike) {
   if (!property.name) {
@@ -75,17 +67,20 @@ describe('table column widths', () => {
     const invalidWidths: string[] = [];
     const missingWidths: string[] = [];
 
-    for (const file of listVueFiles(viewsRoot)) {
+    for (const file of listSourceFiles(viewsRoot)) {
       const source = readFileSync(file, 'utf8');
-      if (!hasBusinessTable(source)) {
+      const isVue = file.endsWith('.vue');
+      if (isVue && !hasBusinessTable(source)) {
         continue;
       }
 
-      const script = [...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
-        .map((match) => match[1])
-        .join('\n');
+      const script = isVue
+        ? [...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
+            .map((match) => match[1])
+            .join('\n')
+        : source;
       // 模板里直接写在 :columns="[...]" 上的列定义也要检查：漏写宽度的列会占满整行。
-      const templateColumns = tableOpeningTags(source)
+      const templateColumns = (isVue ? tableOpeningTags(source) : [])
         .map((table) => /:columns="(\[[^"]*\])"/.exec(table.source)?.[1])
         .filter((value): value is string => Boolean(value))
         .map((value, index) => `const templateColumns${index} = ${value};`)
@@ -143,7 +138,8 @@ describe('table column widths', () => {
   it('preserves configured widths with horizontal scrolling when needed', () => {
     const missingScroll: string[] = [];
 
-    for (const file of listVueFiles(viewsRoot)) {
+    for (const file of listSourceFiles(viewsRoot)) {
+      if (!file.endsWith('.vue')) continue;
       const source = readFileSync(file, 'utf8');
       for (const table of tableOpeningTags(source)) {
         if (!table.source.includes(':scroll=') && !table.source.includes('table-layout="fixed"')) {

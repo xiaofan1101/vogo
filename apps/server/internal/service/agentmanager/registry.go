@@ -13,9 +13,12 @@ import (
 	agentmodel "vogo/internal/model/agentmanager"
 )
 
+// 两个报错都以产品名 Agent 开头，不改成小写。
 var (
+	//lint:ignore ST1005 以产品名开头
 	errConnectionUnavailable = errors.New("Agent 通道未连接")
-	errWriteQueueFull        = errors.New("Agent 通道写队列已满")
+	//lint:ignore ST1005 以产品名开头
+	errWriteQueueFull = errors.New("Agent 通道写队列已满")
 )
 
 type connection struct {

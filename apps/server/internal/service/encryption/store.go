@@ -5,9 +5,9 @@ package encryption
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -39,7 +39,7 @@ func loadSettings(ctx context.Context) (envelope.Settings, error) {
 		return settings, err
 	}
 	if err := json.Unmarshal([]byte(value), &settings); err != nil {
-		return settings, fmt.Errorf("parse encryption settings: %w", err)
+		return settings, gerror.Wrap(err, "parse encryption settings")
 	}
 	return settings, nil
 }
@@ -52,7 +52,7 @@ func loadLocalKeyRecords(ctx context.Context) ([]localKeyRecord, error) {
 	}
 	var records []localKeyRecord
 	if err := json.Unmarshal([]byte(value), &records); err != nil {
-		return nil, fmt.Errorf("parse local master key records: %w", err)
+		return nil, gerror.Wrap(err, "parse local master key records")
 	}
 	return records, nil
 }
@@ -84,7 +84,7 @@ func loadLocalKeyRecordsTx(ctx context.Context, tx gdb.TX) ([]localKeyRecord, er
 	}
 	var records []localKeyRecord
 	if err := json.Unmarshal([]byte(value), &records); err != nil {
-		return nil, fmt.Errorf("parse local master key records: %w", err)
+		return nil, gerror.Wrap(err, "parse local master key records")
 	}
 	return records, nil
 }

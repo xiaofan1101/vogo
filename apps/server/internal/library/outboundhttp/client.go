@@ -3,7 +3,6 @@ package outboundhttp
 import (
 	"context"
 	"crypto/tls"
-	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
@@ -11,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 type lookupIPAddrFunc func(ctx context.Context, host string) ([]net.IPAddr, error)
@@ -64,7 +65,7 @@ func NewPolicy(allowedPrivateOrigins, allowedPrivateCIDRs []string) (Policy, err
 
 func NewPolicyWithResolver(allowedPrivateOrigins, allowedPrivateCIDRs []string, lookup lookupIPAddrFunc) (Policy, error) {
 	if lookup == nil {
-		return Policy{}, fmt.Errorf("outbound HTTP DNS resolver is required")
+		return Policy{}, gerror.New("outbound HTTP DNS resolver is required")
 	}
 	policy := Policy{
 		allowedPrivateOrigins: make(map[string]struct{}, len(allowedPrivateOrigins)),
@@ -78,10 +79,10 @@ func NewPolicyWithResolver(allowedPrivateOrigins, allowedPrivateCIDRs []string, 
 		}
 		parsed, err := url.Parse(rawOrigin)
 		if err != nil {
-			return Policy{}, fmt.Errorf("invalid outbound HTTP origin %q: %w", rawOrigin, err)
+			return Policy{}, gerror.Wrapf(err, "invalid outbound HTTP origin %q", rawOrigin)
 		}
 		if parsed.Path != "" && parsed.Path != "/" || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {
-			return Policy{}, fmt.Errorf("outbound HTTP allowlist entry must be an exact origin: %q", rawOrigin)
+			return Policy{}, gerror.Newf("outbound HTTP allowlist entry must be an exact origin: %q", rawOrigin)
 		}
 		origin, err := normalizedOrigin(parsed)
 		if err != nil {
@@ -96,7 +97,7 @@ func NewPolicyWithResolver(allowedPrivateOrigins, allowedPrivateCIDRs []string, 
 		}
 		_, network, err := net.ParseCIDR(rawCIDR)
 		if err != nil {
-			return Policy{}, fmt.Errorf("invalid outbound HTTP CIDR %q: %w", rawCIDR, err)
+			return Policy{}, gerror.Wrapf(err, "invalid outbound HTTP CIDR %q", rawCIDR)
 		}
 		policy.allowedPrivateCIDRs = append(policy.allowedPrivateCIDRs, network)
 	}
@@ -133,7 +134,7 @@ func newClient(policy Policy, headerTimeout, timeout time.Duration) *http.Client
 		Timeout:   timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
-				return fmt.Errorf("stopped after 10 redirects")
+				return gerror.New("stopped after 10 redirects")
 			}
 			return policy.ValidateURL(req.Context(), req.URL.String())
 		},
@@ -158,7 +159,7 @@ type safeRoundTripper struct {
 
 func (t safeRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req == nil || req.URL == nil {
-		return nil, fmt.Errorf("outbound HTTP request URL is required")
+		return nil, gerror.New("outbound HTTP request URL is required")
 	}
 	if err := t.policy.ValidateURL(req.Context(), req.URL.String()); err != nil {
 		return nil, err
@@ -174,7 +175,7 @@ func (t safeRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 func (p Policy) ValidateURL(ctx context.Context, rawURL string) error {
 	parsed, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil {
-		return fmt.Errorf("invalid outbound HTTP URL: %w", err)
+		return gerror.Wrap(err, "invalid outbound HTTP URL")
 	}
 	origin, err := normalizedOrigin(parsed)
 	if err != nil {
@@ -197,7 +198,7 @@ func (p Policy) DialContext(ctx context.Context, network, address string) (net.C
 func (p Policy) dialContext(ctx context.Context, network, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
-		return nil, fmt.Errorf("invalid outbound HTTP address %q: %w", address, err)
+		return nil, gerror.Wrapf(err, "invalid outbound HTTP address %q", address)
 	}
 	ips, err := p.resolve(ctx, host)
 	if err != nil {
@@ -217,7 +218,7 @@ func (p Policy) dialContext(ctx context.Context, network, address string) (net.C
 		lastErr = dialErr
 	}
 	if lastErr == nil {
-		lastErr = fmt.Errorf("outbound HTTP host %q has no IP address", host)
+		lastErr = gerror.Newf("outbound HTTP host %q has no IP address", host)
 	}
 	return nil, lastErr
 }
@@ -225,17 +226,17 @@ func (p Policy) dialContext(ctx context.Context, network, address string) (net.C
 func (p Policy) resolve(ctx context.Context, host string) ([]net.IPAddr, error) {
 	host = strings.TrimSpace(strings.Trim(host, "[]"))
 	if host == "" {
-		return nil, fmt.Errorf("outbound HTTP host is required")
+		return nil, gerror.New("outbound HTTP host is required")
 	}
 	if ip := net.ParseIP(host); ip != nil {
 		return []net.IPAddr{{IP: ip}}, nil
 	}
 	addresses, err := p.lookupIPAddr(ctx, host)
 	if err != nil {
-		return nil, fmt.Errorf("resolve outbound HTTP host %q: %w", host, err)
+		return nil, gerror.Wrapf(err, "resolve outbound HTTP host %q", host)
 	}
 	if len(addresses) == 0 {
-		return nil, fmt.Errorf("outbound HTTP host %q has no IP address", host)
+		return nil, gerror.Newf("outbound HTTP host %q has no IP address", host)
 	}
 	return addresses, nil
 }
@@ -245,10 +246,10 @@ func (p Policy) validateResolvedIPs(origin string, addresses []net.IPAddr) error
 	for _, address := range addresses {
 		ip := address.IP
 		if ip == nil {
-			return fmt.Errorf("outbound HTTP DNS returned an invalid address")
+			return gerror.New("outbound HTTP DNS returned an invalid address")
 		}
 		if isNeverAllowedIP(ip) {
-			return fmt.Errorf("outbound HTTP endpoint resolves to a forbidden address")
+			return gerror.New("outbound HTTP endpoint resolves to a forbidden address")
 		}
 		if !isRestrictedIP(ip) {
 			continue
@@ -256,7 +257,7 @@ func (p Policy) validateResolvedIPs(origin string, addresses []net.IPAddr) error
 		if originAllowed || p.ipAllowedByCIDR(ip) {
 			continue
 		}
-		return fmt.Errorf("outbound HTTP endpoint resolves to a restricted address")
+		return gerror.New("outbound HTTP endpoint resolves to a restricted address")
 	}
 	return nil
 }
@@ -309,7 +310,7 @@ func normalizedNetIP(ip net.IP) (netip.Addr, bool) {
 
 func normalizedOrigin(parsed *url.URL) (string, error) {
 	if parsed == nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || parsed.User != nil {
-		return "", fmt.Errorf("outbound HTTP endpoint must use http(s) without userinfo")
+		return "", gerror.New("outbound HTTP endpoint must use http(s) without userinfo")
 	}
 	port := parsed.Port()
 	if port == "" {
@@ -320,7 +321,7 @@ func normalizedOrigin(parsed *url.URL) (string, error) {
 		}
 	}
 	if _, err := strconv.Atoi(port); err != nil {
-		return "", fmt.Errorf("invalid outbound HTTP port")
+		return "", gerror.New("invalid outbound HTTP port")
 	}
 	host := strings.ToLower(parsed.Hostname())
 	return strings.ToLower(parsed.Scheme) + "://" + net.JoinHostPort(host, port), nil

@@ -8,12 +8,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
@@ -204,7 +205,7 @@ func readSMSResponse(response *http.Response) ([]byte, error) {
 		return nil, err
 	}
 	if len(body) > smsResponseMaxSize {
-		return nil, fmt.Errorf("SMS response is too large")
+		return nil, gerror.New("SMS response is too large")
 	}
 	return body, nil
 }

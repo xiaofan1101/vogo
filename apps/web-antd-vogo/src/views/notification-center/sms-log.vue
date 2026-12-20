@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { SmsApi } from '#/api/notification-center/sms';
 import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
@@ -180,7 +182,7 @@ function handleListReset() {
         row-key="id"
         scroll-x="1400"
         @change="
-          (page: any) => {
+          (page: TablePaginationConfig) => {
             pagination.current = page.current || 1;
             loadData();
           }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
@@ -118,7 +119,7 @@ func listNodes(ctx context.Context, onlineOnly bool) ([]Node, error) {
 	nodes := make([]Node, 0, len(rows))
 	for _, row := range rows {
 		if row.DatabaseNow == nil {
-			return nil, fmt.Errorf("server node query returned no database time")
+			return nil, gerror.New("server node query returned no database time")
 		}
 		nodes = append(nodes, fromEntity(row.ServerNode, row.DatabaseNow.Time, sampledAt))
 	}

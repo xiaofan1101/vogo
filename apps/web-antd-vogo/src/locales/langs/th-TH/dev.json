@@ -165,7 +165,6 @@
     "propertyConfiguration": "การตั้งค่าคุณสมบัติ",
     "treeTableStyle": "รูปแบบตารางแบบต้นไม้",
     "treeTableConfiguration": "การตั้งค่าตารางแบบต้นไม้",
-    "treeParentField": "ฟิลด์ระดับบนของต้นไม้",
     "treeTitleField": "ฟิลด์ชื่อของต้นไม้",
     "databaseTable": "ตารางข้อมูล",
     "database": "ฐานข้อมูล",

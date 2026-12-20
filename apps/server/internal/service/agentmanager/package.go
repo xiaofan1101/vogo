@@ -263,7 +263,7 @@ func validateAgentPackageAuthority(
 	signer, parseErr := parsePrivateKey(string(plaintext))
 	if parseErr != nil || !publicKeysEqual(certificate.PublicKey, signer.Public()) {
 		if parseErr == nil {
-			parseErr = fmt.Errorf("Agent CA private key does not match certificate")
+			parseErr = gerror.New("Agent CA private key does not match certificate")
 		}
 		g.Log().Errorf(ctx, "校验 Agent CA 私钥失败 configuration=%d authority=%d error=%s", configurationID, authority.Id, agentManagerLogDetail(parseErr))
 		return state
@@ -391,7 +391,7 @@ func buildConfigurationPackage(
 			return
 		}
 		if revokeErr := revokeTicket(issuedToken); revokeErr != nil {
-			resultErr = errors.Join(resultErr, fmt.Errorf("撤销未交付的 Agent 接入票据失败: %w", revokeErr))
+			resultErr = errors.Join(resultErr, gerror.Wrap(revokeErr, "撤销未交付的 Agent 接入票据失败"))
 		}
 	}()
 	if strings.TrimSpace(issuedToken) == "" {

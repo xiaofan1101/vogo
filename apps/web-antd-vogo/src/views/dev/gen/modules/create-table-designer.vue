@@ -14,7 +14,7 @@ import { createActionColumn } from '#/utils/action-column';
 defineOptions({ name: 'CreateTableDesigner' });
 
 const emit = defineEmits<{
-  created: [tableName: string];
+  created: [tableName: string, tableComment: string];
 }>();
 
 interface DesignerColumn {
@@ -110,15 +110,20 @@ const publicColumnPresets: DesignerColumn[] = [
     sqlType: 'timestamptz',
   },
 ];
-const columns = ref<DesignerColumn[]>([
-  ...publicColumnPresets.map((item) => ({ ...item })),
-  {
+// 字段名可以修改，不能用它标识表格行，否则输入时会重建输入框并丢失焦点。
+let nextRowId = 0;
+function columnRow(column: DesignerColumn) {
+  return { ...column, rowId: ++nextRowId };
+}
+const columns = ref([
+  ...publicColumnPresets.map((column) => columnRow(column)),
+  columnRow({
     comment: $t('dev.texts.name'),
     isPrimary: false,
     name: 'name',
     nullable: false,
     sqlType: 'varchar(128)',
-  },
+  }),
 ]);
 
 const tableColumns = computed(() => [
@@ -155,20 +160,42 @@ const sqlTypeOptions = [
 
 const canSubmit = computed(() => formState.tableName.trim() && columns.value.length > 0);
 
+const usedNames = computed(() => new Set(columns.value.map((column) => column.name.trim())));
+const hasSort = computed(() => usedNames.value.has('sort'));
+
+function addSortColumn() {
+  if (hasSort.value) return;
+  columns.value.push(
+    columnRow({
+      comment: $t('dev.texts.sortOrder'),
+      defaultValue: '0',
+      isPrimary: false,
+      name: 'sort',
+      nullable: false,
+      sqlType: 'integer',
+    }),
+  );
+}
+
 function addColumn() {
-  columns.value.push({
-    comment: $t('dev.texts.newField'),
-    isPrimary: false,
-    name: `field_${columns.value.length + 1}`,
-    nullable: true,
-    sqlType: 'varchar(128)',
-  });
+  let suffix = columns.value.length + 1;
+  while (usedNames.value.has(`field_${suffix}`)) suffix++;
+  columns.value.push(
+    columnRow({
+      comment: $t('dev.texts.newField'),
+      isPrimary: false,
+      name: `field_${suffix}`,
+      nullable: true,
+      sqlType: 'varchar(128)',
+    }),
+  );
 }
 
 function addCommonColumns() {
-  const usedNames = new Set(columns.value.map((item) => item.name));
   columns.value.push(
-    ...publicColumnPresets.filter((item) => !usedNames.has(item.name)).map((item) => ({ ...item })),
+    ...publicColumnPresets
+      .filter((item) => !usedNames.value.has(item.name))
+      .map((item) => columnRow(item)),
   );
 }
 
@@ -188,6 +215,7 @@ function removeColumn(index: number) {
 function validateColumns() {
   const names = new Set<string>();
   for (const column of columns.value) {
+    column.name = column.name.trim();
     if (!column.name || !column.sqlType) {
       message.warning($t('dev.texts.fieldNameAndFieldTypeAreRequired'));
       return false;
@@ -213,6 +241,7 @@ function validateColumns() {
 }
 
 async function handleCreateTable() {
+  if (loading.value) return;
   if (!formState.tableName.trim()) {
     message.warning($t('dev.texts.enterATableName'));
     return;
@@ -230,11 +259,11 @@ async function handleCreateTable() {
         sqlType: column.sqlType,
       })),
       tableComment: formState.tableComment,
-      tableName: formState.tableName,
+      tableName: formState.tableName.trim(),
     };
     const result = await createGenTableApi(params);
     message.success($t('dev.texts.tableCreatedSuccessfully'));
-    emit('created', result.tableName);
+    emit('created', result.tableName, params.tableComment ?? '');
   } finally {
     loading.value = false;
   }
@@ -249,7 +278,7 @@ useFieldAccess('dev:gen');
 </script>
 
 <template>
-  <div class="create-table-designer">
+  <div class="create-table-designer" :inert="loading">
     <a-alert
       class="mb-4"
       :message="
@@ -279,6 +308,9 @@ useFieldAccess('dev:gen');
     <div class="mb-3 flex items-center justify-between">
       <div class="font-medium">{{ $t('dev.texts.fieldList') }}</div>
       <a-space>
+        <a-button :disabled="hasSort" @click="addSortColumn">{{
+          $t('dev.texts.sortOrder')
+        }}</a-button>
         <a-button @click="addCommonColumns">{{ $t('dev.texts.addCommonFields') }}</a-button>
         <a-button type="primary" @click="addColumn">{{ $t('dev.texts.addField') }}</a-button>
       </a-space>
@@ -289,7 +321,7 @@ useFieldAccess('dev:gen');
       :columns="tableColumns"
       :data-source="columns"
       :pagination="false"
-      row-key="name"
+      row-key="rowId"
       size="small"
       table-layout="fixed"
     >

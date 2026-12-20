@@ -45,8 +45,8 @@ async function loadPreferences() {
   Object.assign(preferences, await getNotificationPreferencesApi());
 }
 
-async function handleChange({ fieldName, value }: Recordable<any>) {
-  const key = fieldName as keyof UserApi.NotificationPreferences;
+async function handleChange({ fieldName, value }: Recordable<unknown>) {
+  const key = String(fieldName) as keyof UserApi.NotificationPreferences;
   const previous = preferences[key];
   preferences[key] = Boolean(value);
   try {

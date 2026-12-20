@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { NoticeApi } from '#/api/notification-center/notice';
 
 import {
@@ -269,9 +271,9 @@ onBeforeUnmount(() => {
       row-key="id"
       :row-selection="rowSelection"
       @change="
-        (page: any) => {
-          pagination.current = page.current;
-          pagination.pageSize = page.pageSize;
+        (page: TablePaginationConfig) => {
+          pagination.current = page.current ?? 1;
+          pagination.pageSize = page.pageSize ?? pagination.pageSize;
           loadData();
         }
       "

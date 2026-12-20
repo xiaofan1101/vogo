@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { MessageTemplate } from '#/api/notification-center';
 
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -190,9 +192,9 @@ onMounted(load);
       :pagination="pagination"
       :scroll="{ x: 1200 }"
       @change="
-        (page: any) => {
-          pagination.current = page.current;
-          pagination.pageSize = page.pageSize;
+        (page: TablePaginationConfig) => {
+          pagination.current = page.current ?? 1;
+          pagination.pageSize = page.pageSize ?? pagination.pageSize;
           load();
         }
       "

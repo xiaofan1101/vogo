@@ -256,12 +256,17 @@ async function save() {
     void refreshFieldAccess().catch(() => {});
     if (props.record?.id) await load();
     else open.value = false;
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const failure = (error ?? {}) as {
+      code?: unknown;
+      response?: { data?: { code?: unknown }; status?: unknown };
+      status?: unknown;
+    };
     conflict.value =
-      error?.response?.status === 409 ||
-      error?.status === 409 ||
-      error?.code === 30_005 ||
-      error?.response?.data?.code === 30_005;
+      failure.response?.status === 409 ||
+      failure.status === 409 ||
+      failure.code === 30_005 ||
+      failure.response?.data?.code === 30_005;
   } finally {
     saving.value = false;
   }

@@ -85,7 +85,7 @@ func TestCanonicalParamKeyMatchesGoFrameForEveryRune(t *testing.T) {
 	}
 	for _, pair := range [][2]string{
 		{"status", "ſtatus"}, {"status", "STATUſ"}, {"key", "Key"}, {"name", "NAME"},
-		{"ids", "ıds"}, {"ids", "İds"}, {"ids", "i_d-s s.s"}, {"ids", "i​ds"}, {"ids", "ｉds"},
+		{"ids", "ıds"}, {"ids", "İds"}, {"ids", "i_d-s s.s"}, {"ids", "i\u200bds"}, {"ids", "ｉds"},
 		{"strasse", "straße"}, {"ohm", "Ωhm"}, {"aa", "Åa"},
 	} {
 		check(pair[0], pair[1])
@@ -98,8 +98,8 @@ func TestCanonicalParamKeyMatchesStructBinding(t *testing.T) {
 		Status int
 		Ids    []int64
 	}
-	for _, key := range []string{"status", "Status", "ſtatus", "STATUſ", "st_at-us", "st atus", "s­tatus", "ｓtatus",
-		"ids", "IDS", "idſ", "ıds", "i.d.s", "i ds", "ids​"} {
+	for _, key := range []string{"status", "Status", "ſtatus", "STATUſ", "st_at-us", "st atus", "s\u00adtatus", "ｓtatus",
+		"ids", "IDS", "idſ", "ıds", "i.d.s", "i ds", "ids\u200b"} {
 		var bound target
 		if err := gconv.Struct(map[string]any{key: 7}, &bound); err != nil {
 			t.Fatal(err)

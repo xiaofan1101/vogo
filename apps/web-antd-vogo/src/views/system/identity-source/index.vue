@@ -1,25 +1,23 @@
 <script setup lang="ts">
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type {
   IdentityAccount,
-  IdentityItem,
   IdentityKind,
   IdentityRun,
   IdentitySource,
 } from '#/api/system/identity-source';
 import type { RoleApi } from '#/api/system/role';
 
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  applyIdentitySyncApi,
-  bindIdentityAccountApi,
   deleteIdentitySourceApi,
   getIdentityAccountsApi,
-  getIdentityItemsApi,
   getIdentityMetadataApi,
   getIdentityRunsApi,
   getIdentitySourceApi,
@@ -28,10 +26,8 @@ import {
   revokeIdentityAccountApi,
   saveIdentitySourceApi,
   setIdentitySourceStatusApi,
-  testIdentitySourceApi,
 } from '#/api/system/identity-source';
 import { getRoleListApi } from '#/api/system/role';
-import { getUserListApi } from '#/api/system/user';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictTag from '#/components/dict-tag.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
@@ -41,13 +37,15 @@ import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
-import { createActionColumn } from '#/utils/action-column';
-import { renderDateTimeCell } from '#/utils/date-time-cell';
-import { LIST_WIDTH } from '#/utils/list-column-width';
 import { StepUpInterrupted } from '#/utils/response-error-code';
 
 import DepartmentEmployees from '../dept/employees.vue';
+import AccountBindDialog from './components/account-bind-dialog.vue';
+import ConnectionTestDialog from './components/connection-test-dialog.vue';
+import MappingFields from './components/mapping-fields.vue';
+import RunPreviewDialog from './components/run-preview-dialog.vue';
 import FederationFields from './federation-fields.vue';
+import { defaultFederation, ldapFlavorDefaults, newIdentitySource } from './identity-defaults';
 import { IDENTITY_ACCOUNT_STATUSES, runCount } from './identity-display';
 import OrganizationFields from './organization-fields.vue';
 import {
@@ -57,6 +55,7 @@ import {
   loginOnly,
   providerFields,
 } from './provider-fields';
+import { useIdentityColumns } from './use-identity-columns';
 
 defineOptions({ name: 'IdentitySourceManagement' });
 const t = (key: string) => $t(`identity.${key}`);
@@ -79,6 +78,9 @@ const drawer = ref(false);
 const organizationFields = ref<InstanceType<typeof OrganizationFields>>();
 const tab = ref('base');
 const form = ref<IdentitySource>();
+const savingSource = shallowRef<IdentitySource>();
+const saving = computed(() => !!savingSource.value && savingSource.value === form.value);
+const fieldsDisabled = computed(() => saving.value || !can('manage') || !can('mapping'));
 const isLoginOnly = computed(() => loginOnly(form.value?.kind));
 const isDataOnly = computed(() => dataOnly(form.value?.kind));
 const isEnterprise = computed(() => !!form.value && enterpriseKinds.includes(form.value.kind));
@@ -91,82 +93,23 @@ const secretLabelKey = computed(() => {
 const roles = ref<RoleApi.Item[]>([]);
 const accounts = ref<IdentityAccount[]>([]);
 const runs = ref<IdentityRun[]>([]);
-const items = ref<IdentityItem[]>([]);
-const itemsLoading = ref(false);
+const previewingSources = reactive(new Set<string>());
+const syncRunning = ref(false);
+const subLoading = ref(false);
 const subPaging = reactive({ current: 1, pageSize: 20, total: 0 });
 const accountKeyword = ref('');
 const accountStatus = ref<string>();
-const itemPaging = reactive({ current: 1, pageSize: 20, total: 0 });
 const selectedRun = ref<IdentityRun>();
 const previewOpen = ref(false);
 const bindOpen = ref(false);
 const binding = ref<IdentityAccount>();
-const bindUserId = ref<string>();
-const userOptions = ref<{ label: string; value: string }[]>([]);
 const testOpen = ref(false);
-const testUser = ref('');
-const testPassword = ref('');
 let timer: ReturnType<typeof setTimeout> | undefined;
+let listRequest = 0;
+let subRequest = 0;
+let editRequest = 0;
 
-function identityField(key: string, width: number) {
-  return { key, dataIndex: key, title: t(key), width };
-}
-
-function identityTime(key: string) {
-  return { ...identityField(key, LIST_WIDTH.dateTime), customRender: renderDateTimeCell };
-}
-
-const columns = computed(() => [
-  identityField('name', LIST_WIDTH.name),
-  identityField('kind', 140),
-  identityField('status', LIST_WIDTH.status),
-  identityField('boundUsers', 130),
-  identityTime('lastSyncAt'),
-  identityField('lastError', 300),
-  createActionColumn(2),
-]);
-const accountColumns = computed(() => [
-  identityField('username', LIST_WIDTH.username),
-  identityField('displayName', LIST_WIDTH.personName),
-  ...(isDataOnly.value
-    ? [
-        identityField('email', LIST_WIDTH.email),
-        identityField('phone', LIST_WIDTH.phone),
-        identityField('departmentIds', 240),
-        identityField('status', 130),
-        identityTime('verifiedAt'),
-      ]
-    : [
-        identityField('externalId', 240),
-        identityField('userId', LIST_WIDTH.id),
-        identityField('status', 130),
-        identityField('reason', 260),
-        createActionColumn(2),
-      ]),
-]);
-const runColumns = computed(() => [
-  identityField('mode', 120),
-  identityField('status', 130),
-  { key: 'users', title: $t('listColumns.usersCount'), width: 135, align: 'right' as const },
-  {
-    key: 'departments',
-    title: $t('listColumns.departmentsCount'),
-    width: 135,
-    align: 'right' as const,
-  },
-  { key: 'revoked', title: $t('listColumns.revokedCount'), width: 135, align: 'right' as const },
-  identityField('errorMessage', 300),
-  identityTime('createdAt'),
-  identityTime('finishedAt'),
-  createActionColumn(1, 120),
-]);
-const itemColumns = computed(() => [
-  identityField('objectType', 130),
-  identityField('name', LIST_WIDTH.name),
-  identityField('externalId', 240),
-  identityField('action', 120),
-  identityField('reason', 260),
-]);
+const { accountColumns, columns, runColumns } = useIdentityColumns(isDataOnly);
 const roleOptions = computed(() =>
   roles.value
     .filter((r) => !r.isBuiltin && r.status === 1)
@@ -186,6 +129,7 @@ function handleReset() {
   handleSearch();
 }
 async function load() {
+  const request = ++listRequest;
   busy.value = true;
   try {
     const data = await getIdentitySourcesApi({
@@ -193,86 +137,34 @@ async function load() {
       page: paging.current,
       pageSize: paging.pageSize,
     });
+    if (request !== listRequest) return;
     rows.value = data.items;
     paging.total = data.total;
   } finally {
-    busy.value = false;
+    if (request === listRequest) busy.value = false;
   }
 }
-function initial(): IdentitySource {
-  return {
-    id: '0',
-    version: 0,
-    name: '',
-    kind: 'ldap',
-    status: 2,
-    autoCreate: false,
-    syncInterval: 3600,
-    staleSeconds: 600,
-    maxRevokePercent: 20,
-    mappings: [],
-    config: {
-      organization: { mode: 'independent', rootDeptId: '0', mappings: [] },
-      rootIds: [],
-      allowedGroups: [],
-      flavor: 'ad',
-      tlsMode: 'ldaps',
-      idAttr: 'objectGUID',
-      loginAttr: 'sAMAccountName',
-      nameAttr: 'displayName',
-      emailAttr: 'mail',
-      phoneAttr: 'telephoneNumber',
-      userFilter: '(&(objectClass=user)(sAMAccountName={username}))',
-      redirectUrl: `${location.origin}${import.meta.env.BASE_URL}auth/identity-callback`,
-    },
-  };
-}
 async function edit(row?: IdentitySource) {
-  form.value = row ? await getIdentitySourceApi(row.id) : initial();
+  // 旧版本尚未提交时不能再为同一条记录拉取编辑副本，新建和其他来源不受影响。
+  if (row && row.id === savingSource.value?.id) return;
+  const request = ++editRequest;
+  const source = row ? await getIdentitySourceApi(row.id) : newIdentitySource();
+  if (request !== editRequest) return;
+  form.value = source;
   tab.value = 'base';
   drawer.value = true;
   if (can('mapping')) {
     const result = await getRoleListApi({ page: 1, pageSize: 1000 });
-    roles.value = result.items;
+    if (request === editRequest) roles.value = result.items;
   }
-}
-/** 新建登录型身份源时用户标识字段的默认路径。 */
-function defaultSubjectField(kind: IdentityKind) {
-  if (kind === 'oidc') return '/sub';
-  if (kind === 'oauth2') return '/id';
-  return '';
 }
 function switchKind(value: IdentityKind) {
   if (!form.value) return;
   form.value.kind = value;
-  form.value.config = { ...initial().config, kind: value };
+  form.value.config = { ...newIdentitySource().config, kind: value };
   if (loginOnly(value)) {
     delete form.value.config.organization;
-    form.value.config.federation = {
-      authorizationUrl: '',
-      tokenUrl: '',
-      userInfoUrl: '',
-      jwksUrl: '',
-      tokenAuthMethod: 'client_secret_basic',
-      scopes: value === 'oidc' ? ['profile', 'email'] : [],
-      fields: {
-        subject: defaultSubjectField(value),
-        username: value === 'oidc' ? '/preferred_username' : '',
-        name: value === 'saml' ? '' : '/name',
-        email: value === 'saml' ? '' : '/email',
-        phone: '',
-        groups: '',
-        active: '',
-        activeValue: '',
-      },
-      saml: {
-        ssoUrl: '',
-        acsUrl: `${location.origin}/api/v1/admin/auth/identity/saml/acs`,
-        idpCert: '',
-        certificate: '',
-        nameIdFormat: 'persistent',
-      },
-    };
+    form.value.config.federation = defaultFederation(value);
   }
   form.value.mappings = [];
   form.value.autoCreate = false;
@@ -281,42 +173,46 @@ function switchKind(value: IdentityKind) {
 }
 function switchFlavor(value: string) {
   if (!form.value) return;
-  Object.assign(
-    form.value.config,
-    value === 'ad'
-      ? {
-          idAttr: 'objectGUID',
-          loginAttr: 'sAMAccountName',
-          userFilter: '(&(objectClass=user)(sAMAccountName={username}))',
-        }
-      : {
-          idAttr: 'entryUUID',
-          loginAttr: 'uid',
-          userFilter: '(&(objectClass=inetOrgPerson)(uid={username}))',
-        },
-  );
+  Object.assign(form.value.config, ldapFlavorDefaults(value));
 }
 async function save() {
-  if (!form.value || (organizationFields.value && !organizationFields.value.validate())) return;
-  busy.value = true;
+  const source = form.value;
+  if (!drawer.value || !source || savingSource.value) return;
+  if (organizationFields.value && !organizationFields.value.validate()) return;
+  savingSource.value = source;
+  // 新建草稿的 id 都是 0，只锁定和回填发起保存的表单。
+  const isCurrent = () => drawer.value && form.value === source;
   try {
-    const data = await saveIdentitySourceApi(form.value);
-    form.value = await getIdentitySourceApi(data.id);
+    const data = await saveIdentitySourceApi(source);
     message.success(t('saved'));
-    await load();
+    if (isCurrent()) {
+      try {
+        const saved = await getIdentitySourceApi(data.id);
+        if (isCurrent()) form.value = saved;
+      } catch {
+        // 请求层已提示回读失败。原表单仍带新建标记或旧版本，不能再次提交。
+        if (isCurrent()) {
+          drawer.value = false;
+          form.value = undefined;
+        }
+      }
+    }
   } catch (error) {
-    if (!(error instanceof StepUpInterrupted)) throw error;
+    if (error instanceof StepUpInterrupted) return;
+    throw error;
   } finally {
-    busy.value = false;
+    savingSource.value = undefined;
   }
+  await load();
 }
 async function downloadMetadata() {
-  if (!form.value || form.value.id === '0') return;
-  const { xml } = await getIdentityMetadataApi(form.value.id);
+  const id = form.value?.id;
+  if (!id || id === '0') return;
+  const { xml } = await getIdentityMetadataApi(id);
   const url = URL.createObjectURL(new Blob([xml], { type: 'application/samlmetadata+xml' }));
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `saml-sp-${form.value.id}.xml`;
+  anchor.download = `saml-sp-${id}.xml`;
   anchor.click();
   URL.revokeObjectURL(url);
 }
@@ -338,118 +234,128 @@ function changeStatus(row: IdentitySource, enabled: boolean) {
     });
   });
 }
-async function readSub() {
-  if (!drawer.value || !form.value || form.value.id === '0') return;
-  const sourceId = form.value.id;
-  const activeTab = tab.value;
+function invalidateRecords() {
+  subRequest++;
   if (timer) clearTimeout(timer);
-  busy.value = true;
+  subLoading.value = false;
+}
+
+// 抽屉销毁后页面仍在，切换来源时连同之前的选中行、确认弹窗一起清空。
+watch(
+  [drawer, () => form.value?.id],
+  () => {
+    invalidateRecords();
+    accounts.value = [];
+    accountKeyword.value = '';
+    accountStatus.value = undefined;
+    runs.value = [];
+    syncRunning.value = false;
+    subPaging.current = 1;
+    subPaging.total = 0;
+    previewOpen.value = false;
+    testOpen.value = false;
+    selectedRun.value = undefined;
+    bindOpen.value = false;
+    binding.value = undefined;
+  },
+  { flush: 'sync' },
+);
+
+async function readSub() {
+  invalidateRecords();
+  const sourceId = form.value?.id;
+  const activeTab = tab.value;
+  if (!drawer.value || !sourceId || sourceId === '0' || !['accounts', 'runs'].includes(activeTab))
+    return;
+  const request = subRequest;
+  subLoading.value = true;
   try {
     const params = {
-      sourceId: form.value.id,
+      sourceId,
       page: subPaging.current,
       pageSize: subPaging.pageSize,
-      keyword: accountKeyword.value,
-      status: accountStatus.value,
     };
-    if (tab.value === 'accounts') {
-      const data = await getIdentityAccountsApi(params);
+    if (activeTab === 'accounts') {
+      const data = await getIdentityAccountsApi({
+        ...params,
+        keyword: accountKeyword.value,
+        status: accountStatus.value,
+      });
+      if (request !== subRequest) return;
       accounts.value = data.items;
       subPaging.total = data.total;
-    } else if (tab.value === 'runs') {
-      const data = await getIdentityRunsApi(params);
+    } else {
+      // 同一来源同时只能有一个任务，记录按新到旧排列。翻页时也检查最新记录，不用它替换用户正在看的页。
+      const [data, latest] = await Promise.all([
+        getIdentityRunsApi(params),
+        params.page === 1 ? undefined : getIdentityRunsApi({ sourceId, page: 1, pageSize: 1 }),
+      ]);
+      if (request !== subRequest) return;
+      syncRunning.value = (latest ?? data).items.some((run) =>
+        ['queued', 'running'].includes(run.status),
+      );
       runs.value = data.items;
       subPaging.total = data.total;
-      if (
-        drawer.value &&
-        form.value?.id === sourceId &&
-        tab.value === activeTab &&
-        data.items.some((row) => ['queued', 'running'].includes(row.status))
-      )
-        timer = setTimeout(readSub, 3000);
+      if (previewOpen.value) {
+        const id = selectedRun.value?.id;
+        selectedRun.value = data.items.find((row) => row.id === id);
+        if (!selectedRun.value) previewOpen.value = false;
+      }
     }
+  } catch {
+    // 请求层已提示。短暂失败不清除已知的在途状态，后续轮询仍检查该来源。
   } finally {
-    busy.value = false;
+    if (request === subRequest) {
+      subLoading.value = false;
+      if (activeTab === 'runs' && syncRunning.value) timer = setTimeout(readSub, 3000);
+    }
   }
 }
-function changeTab() {
-  subPaging.current = 1;
+function changeSubPage(page: TablePaginationConfig) {
+  subPaging.current = page.current ?? 1;
+  subPaging.pageSize = page.pageSize ?? subPaging.pageSize;
   void readSub();
 }
+function changeTab() {
+  subPaging.total = 0;
+  changeSubPage({ current: 1 });
+}
 async function preview() {
-  if (!form.value) return;
-  await previewIdentitySourceApi(form.value.id);
-  tab.value = 'runs';
-  subPaging.current = 1;
-  await readSub();
-  message.success(t('previewQueued'));
+  const id = form.value?.id;
+  if (!id || id === '0' || previewingSources.has(id) || syncRunning.value || subLoading.value)
+    return;
+  previewingSources.add(id);
+  try {
+    await previewIdentitySourceApi(id);
+    message.success(t('previewQueued'));
+    // 入队提示属于本次提交，刷新只针对仍在查看这个来源的同步记录。
+    if (!drawer.value || form.value?.id !== id || tab.value !== 'runs') return;
+    syncRunning.value = true;
+    subPaging.current = 1;
+    await readSub();
+  } catch {
+    // 请求层已提示入队失败，允许重试。
+  } finally {
+    previewingSources.delete(id);
+  }
 }
-async function openPreview(run: IdentityRun) {
+function openPreview(run: IdentityRun) {
+  if (run.sourceId !== form.value?.id) return;
   selectedRun.value = run;
-  itemPaging.current = 1;
   previewOpen.value = true;
-  await readItems();
 }
-async function readItems() {
-  if (!selectedRun.value) return;
-  itemsLoading.value = true;
-  try {
-    const data = await getIdentityItemsApi({
-      runId: selectedRun.value.id,
-      page: itemPaging.current,
-      pageSize: itemPaging.pageSize,
-    });
-    items.value = data.items;
-    itemPaging.total = data.total;
-  } finally {
-    itemsLoading.value = false;
-  }
+async function afterApply(sourceId: string) {
+  if (drawer.value && form.value?.id === sourceId && tab.value === 'runs') await readSub();
+  await load();
 }
-function apply(run: IdentityRun) {
-  Modal.confirm({
-    title: t('applyConfirm'),
-    content: t(isDataOnly.value ? 'hrApplyHint' : 'applyHint'),
-    async onOk() {
-      await applyIdentitySyncApi(run.id);
-      previewOpen.value = false;
-      await readSub();
-      await load();
-    },
-  });
-}
-async function test() {
-  if (!form.value) return;
-  busy.value = true;
-  try {
-    const result = await testIdentitySourceApi({
-      id: form.value.id,
-      username: testUser.value,
-      password: testPassword.value,
-    });
-    message.success(result.message);
-  } finally {
-    testPassword.value = '';
-    busy.value = false;
-  }
-}
-async function searchUsers(value = '') {
-  const result = await getUserListApi({ username: value, page: 1, pageSize: 50 });
-  userOptions.value = result.items
-    .filter((row) => !row.isPlatformSuperAdmin)
-    .map((row) => ({ label: `${row.realName} (${row.username})`, value: row.id }));
-}
-async function openBind(row: IdentityAccount) {
+function openBind(row: IdentityAccount) {
+  if (row.sourceId !== form.value?.id) return;
   binding.value = row;
-  bindUserId.value = undefined;
   bindOpen.value = true;
-  await searchUsers();
 }
-async function bind() {
-  if (!binding.value || !bindUserId.value) return;
-  await bindIdentityAccountApi(binding.value.id, bindUserId.value);
-  bindOpen.value = false;
-  await readSub();
+async function afterBind(sourceId: string) {
   message.success(t('pendingVerification'));
+  if (drawer.value && form.value?.id === sourceId && tab.value === 'accounts') await readSub();
 }
 function removeSource(row: IdentitySource) {
   Modal.confirm({
@@ -464,25 +370,26 @@ function removeSource(row: IdentitySource) {
   });
 }
 function revoke(row: IdentityAccount) {
+  if (row.sourceId !== form.value?.id) return;
   Modal.confirm({
     title: t('revokeConfirm'),
     content: row.username,
     async onOk() {
       try {
         await revokeIdentityAccountApi(row.id);
-        await readSub();
+        if (drawer.value && form.value?.id === row.sourceId && tab.value === 'accounts')
+          await readSub();
       } catch (error) {
         if (!(error instanceof StepUpInterrupted)) throw error;
       }
     },
   });
 }
-function stopPolling() {
-  if (timer) clearTimeout(timer);
-}
 onMounted(load);
 onBeforeUnmount(() => {
-  if (timer) clearTimeout(timer);
+  // 仍在入队或读取详情的请求可能在页面离开后完成，不能再打开抽屉或启动新轮询。
+  editRequest++;
+  drawer.value = false;
 });
 </script>
 <template>
@@ -511,8 +418,9 @@ onBeforeUnmount(() => {
       :pagination="paging"
       :scroll="{ x: 1080 }"
       @change="
-        (p: { current?: number }) => {
-          paging.current = p.current || 1;
+        (p: TablePaginationConfig) => {
+          paging.current = p.current ?? 1;
+          paging.pageSize = p.pageSize ?? paging.pageSize;
           load();
         }
       "
@@ -522,6 +430,7 @@ onBeforeUnmount(() => {
         <template v-else-if="column.key === 'status' && can('manage')">
           <TableStatusSwitch
             :checked="record.status === 1"
+            :disabled="savingSource?.id === record.id"
             :request="(checked: boolean) => changeStatus(record, checked)"
           />
         </template>
@@ -534,12 +443,18 @@ onBeforeUnmount(() => {
         <TableRowActions
           v-else-if="column.key === 'action'"
           :items="[
-            { key: 'configure', label: t('configure'), run: () => edit(record) },
+            {
+              key: 'configure',
+              label: t('configure'),
+              disabled: savingSource?.id === record.id,
+              run: () => edit(record),
+            },
             {
               key: 'delete',
               label: $t('system.texts.delete'),
               access: 'system:identity-source:manage',
               visible: record.status !== 1,
+              disabled: savingSource?.id === record.id,
               danger: true,
               run: () => removeSource(record as IdentitySource),
             },
@@ -553,12 +468,11 @@ onBeforeUnmount(() => {
     width="min(960px, 100vw)"
     :title="form?.name || t('add')"
     :destroy-on-close="true"
-    @close="stopPolling"
   >
     <template v-if="form">
       <a-tabs v-model:active-key="tab" @change="changeTab">
         <a-tab-pane key="base" :tab="t('base')">
-          <a-form layout="vertical" :disabled="!can('manage') || !can('mapping')">
+          <a-form layout="vertical" :disabled="fieldsDisabled">
             <div class="identity-grid">
               <a-form-item :label="t('name')" required>
                 <a-input v-model:value="form.name" :maxlength="64" />
@@ -566,7 +480,7 @@ onBeforeUnmount(() => {
               <a-form-item :label="t('kind')">
                 <a-select
                   :value="form.kind"
-                  :disabled="form.id !== '0'"
+                  :disabled="fieldsDisabled || form.id !== '0'"
                   :options="kinds"
                   @change="switchKind"
                 />
@@ -763,7 +677,7 @@ onBeforeUnmount(() => {
           <OrganizationFields
             ref="organizationFields"
             v-model="form.config"
-            :disabled="!can('mapping') || !can('manage')"
+            :disabled="fieldsDisabled"
             :source-id="form.id"
             :kind="form.kind"
             :key="`${form.id}:${form.kind}`"
@@ -777,58 +691,13 @@ onBeforeUnmount(() => {
           <DepartmentEmployees :source-id="form.id" />
         </a-tab-pane>
         <a-tab-pane key="mapping" :tab="t(isDataOnly ? 'syncSettings' : 'mapping')">
-          <a-form layout="vertical" :disabled="!can('mapping') || !can('manage')">
-            <template v-if="!isDataOnly">
-              <a-form-item :label="t(isLoginOnly ? 'federationGroups' : 'allowedGroups')">
-                <a-select v-model:value="form.config.allowedGroups" mode="tags" />
-                <p class="identity-help">
-                  {{ t(isLoginOnly ? 'federationGroupsHint' : 'groupsHint') }}
-                </p>
-              </a-form-item>
-              <a-form-item :label="t(isLoginOnly ? 'loginAutoCreate' : 'autoCreate')">
-                <a-switch v-model:checked="form.autoCreate" />
-                <p class="identity-help">{{ t('autoHint') }}</p>
-              </a-form-item>
-              <div v-for="(mapping, index) in form.mappings" :key="index" class="identity-mapping">
-                <a-input
-                  v-model:value="mapping.externalGroup"
-                  :placeholder="t(isLoginOnly ? 'federationGroups' : 'groupPlaceholder')"
-                />
-                <a-select
-                  v-model:value="mapping.roleId"
-                  :options="roleOptions"
-                  show-search
-                  option-filter-prop="label"
-                  :placeholder="t('role')"
-                />
-                <a-button danger @click="form.mappings.splice(index, 1)">
-                  {{ t('remove') }}
-                </a-button>
-              </div>
-              <a-button class="my-4" @click="form.mappings.push({ externalGroup: '', roleId: '' })">
-                {{ t('addMapping') }}
-              </a-button>
-            </template>
-            <div class="identity-grid">
-              <a-form-item v-if="!isLoginOnly" :label="t('syncInterval')">
-                <a-input-number v-model:value="form.syncInterval" :min="300" :max="86400" />
-              </a-form-item>
-              <a-form-item
-                v-if="!isDataOnly"
-                :label="t(isLoginOnly ? 'loginValidity' : 'staleSeconds')"
-              >
-                <a-input-number v-model:value="form.staleSeconds" :min="60" :max="3600" />
-              </a-form-item>
-              <a-form-item v-if="!isDataOnly && !isLoginOnly" :label="t('maxRevokePercent')">
-                <a-input-number v-model:value="form.maxRevokePercent" :min="0" :max="100" />
-              </a-form-item>
-            </div>
-            <p class="identity-help">
-              {{
-                t(isLoginOnly ? 'federationSessionHint' : isDataOnly ? 'hrSyncHint' : 'syncHint')
-              }}
-            </p>
-          </a-form>
+          <MappingFields
+            v-model:form="form"
+            :data-only="isDataOnly"
+            :disabled="fieldsDisabled"
+            :login-only="isLoginOnly"
+            :role-options="roleOptions"
+          />
         </a-tab-pane>
         <a-tab-pane
           key="accounts"
@@ -862,15 +731,10 @@ onBeforeUnmount(() => {
             row-key="id"
             :columns="accountColumns"
             :data-source="accounts"
-            :loading="busy"
+            :loading="subLoading"
             :pagination="subPaging"
             :scroll="{ x: 1260 }"
-            @change="
-              (p: { current?: number }) => {
-                subPaging.current = p.current || 1;
-                readSub();
-              }
-            "
+            @change="changeSubPage"
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'status'">{{ t(record.status) }}</template>
@@ -890,7 +754,13 @@ onBeforeUnmount(() => {
         <a-tab-pane v-if="!isLoginOnly" key="runs" :tab="t('runs')" :disabled="form.id === '0'">
           <div class="identity-toolbar">
             <a-button @click="readSub">{{ t('refresh') }}</a-button>
-            <a-button v-if="can('sync')" type="primary" @click="preview">
+            <a-button
+              v-if="can('sync')"
+              type="primary"
+              :loading="previewingSources.has(form.id)"
+              :disabled="syncRunning || subLoading"
+              @click="preview"
+            >
               {{ t('preview') }}
             </a-button>
           </div>
@@ -899,15 +769,10 @@ onBeforeUnmount(() => {
             row-key="id"
             :columns="runColumns"
             :data-source="runs"
-            :loading="busy && runs.length === 0"
+            :loading="subLoading && runs.length === 0"
             :pagination="subPaging"
             :scroll="{ x: 900 }"
-            @change="
-              (p: { current?: number }) => {
-                subPaging.current = p.current || 1;
-                readSub();
-              }
-            "
+            @change="changeSubPage"
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'status' || column.key === 'mode'">
@@ -937,7 +802,8 @@ onBeforeUnmount(() => {
         <a-button
           v-if="can('manage') && can('mapping')"
           type="primary"
-          :loading="busy"
+          :loading="saving"
+          :disabled="!!savingSource"
           @click="save"
         >
           {{ t('save') }}
@@ -945,74 +811,27 @@ onBeforeUnmount(() => {
       </a-space>
     </template>
   </a-drawer>
-  <a-modal
+  <RunPreviewDialog
     v-model:open="previewOpen"
-    :title="t('changes')"
-    width="min(1050px, 96vw)"
-    :footer="null"
-  >
-    <a-alert class="mb-4" :message="selectedRun?.errorMessage || t('previewHint')" type="info" />
-    <a-table
-      :columns="itemColumns"
-      :data-source="items"
-      :loading="itemsLoading"
-      :pagination="itemPaging"
-      :scroll="{ x: 900 }"
-      row-key="id"
-      @change="
-        (p: { current?: number }) => {
-          itemPaging.current = p.current || 1;
-          readItems();
-        }
-      "
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'action' || column.key === 'objectType'">
-          {{ t(record[column.key]) }}
-        </template>
-      </template>
-    </a-table>
-    <a-button
-      v-if="selectedRun?.status === 'ready' && can('sync') && can('mapping')"
-      type="primary"
-      @click="apply(selectedRun)"
-    >
-      {{ t('apply') }}
-    </a-button>
-  </a-modal>
-  <a-modal centered v-model:open="bindOpen" :title="t('bind')" @ok="bind">
-    <a-alert class="mb-4" type="warning" :message="t('bindHint')" />
-    <p v-if="!isLoginOnly" class="mb-4 text-muted-foreground">
-      {{ t('directoryBindPersonnelHint') }}
-    </p>
-    <a-select
-      v-model:value="bindUserId"
-      style="width: 100%"
-      show-search
-      :filter-option="false"
-      :options="userOptions"
-      @search="searchUsers"
-    />
-  </a-modal>
-  <a-modal
-    centered
+    :can-apply="can('sync') && can('mapping')"
+    :data-only="isDataOnly"
+    :run="selectedRun"
+    @applied="afterApply"
+  />
+  <AccountBindDialog
+    v-model:open="bindOpen"
+    :login-only="isLoginOnly"
+    :record="binding"
+    @success="afterBind"
+  />
+  <ConnectionTestDialog
+    v-if="form"
     v-model:open="testOpen"
-    :title="t(isLoginOnly ? 'protocolTest' : isDataOnly ? 'directoryTest' : 'test')"
-    :confirm-loading="busy"
-    :ok-text="t(isLoginOnly ? 'protocolTest' : isDataOnly ? 'directoryTest' : 'test')"
-    @ok="test"
-    @cancel="testPassword = ''"
-  >
-    <a-alert class="mb-4" :message="t(isDataOnly ? 'hrTestHint' : 'testHint')" type="info" />
-    <a-form v-if="form?.kind === 'ldap'" layout="vertical">
-      <a-form-item :label="t('username')">
-        <a-input v-model:value="testUser" autocomplete="off" />
-      </a-form-item>
-      <a-form-item :label="t('password')">
-        <a-input-password v-model:value="testPassword" autocomplete="new-password" />
-      </a-form-item>
-    </a-form>
-  </a-modal>
+    :data-only="isDataOnly"
+    :kind="form.kind"
+    :login-only="isLoginOnly"
+    :source-id="form.id"
+  />
 </template>
 <style scoped>
 .identity-grid {
@@ -1027,13 +846,6 @@ onBeforeUnmount(() => {
   color: var(--ant-color-text-secondary);
 }
 
-.identity-mapping {
-  display: grid;
-  grid-template-columns: 1fr 1fr auto;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
 .identity-toolbar {
   display: flex;
   gap: 16px;
@@ -1044,10 +856,6 @@ onBeforeUnmount(() => {
 
 @media (max-width: 640px) {
   .identity-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .identity-mapping {
     grid-template-columns: 1fr;
   }
 

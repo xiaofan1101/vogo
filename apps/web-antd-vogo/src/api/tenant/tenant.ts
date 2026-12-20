@@ -38,6 +38,11 @@ export namespace TenantApi {
     platformMaintenanceStartedAt: string;
     platformMaintenanceStartedByName: string;
   }
+  /** 编辑表单的初值：列表行和详情都带这些字段，从详情里点编辑时直接用详情。 */
+  export type EditRecord = Pick<
+    Detail,
+    'contactName' | 'contactPhone' | 'domain' | 'expireAt' | 'id' | 'name' | 'packageId' | 'status'
+  >;
   export interface Detail {
     id: string;
     name: string;

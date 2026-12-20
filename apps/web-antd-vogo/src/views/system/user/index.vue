@@ -1,7 +1,9 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { DeptApi } from '#/api/system/dept';
 import type { UserApi } from '#/api/system/user';
-import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+import type { ListFilterValues } from '#/utils/list-filters';
 
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -20,9 +22,7 @@ import {
   deleteUserApi,
   getUserListApi,
   importUsersApi,
-  lockUserApi,
   markUserRestoreRenameHandledApi,
-  resetUserPasswordApi,
   setUserPasswordChangeRequestApi,
   setUserStatusApi,
   unlockUserApi,
@@ -44,20 +44,23 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
-import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { downloadCsv } from '#/utils/csv';
-import { createDatePickerPresets } from '#/utils/date-picker-presets';
-import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 import { joinList, withNote } from '#/utils/list-text';
-import { StepUpInterrupted } from '#/utils/response-error-code';
 
 import UserBatchActions from './batch-actions.vue';
+import LockDialog from './components/lock-dialog.vue';
+import ResetPasswordDialog from './components/reset-password-dialog.vue';
 import UserDetail from './detail.vue';
 import UserEdit from './edit.vue';
 import { importErrorReport, userImportTemplate } from './import-template';
-import { isUserOperationLocked } from './user-operations';
+import { useUserFilterFields } from './user-list-filters';
+import {
+  isManualLockDisabled,
+  isUserOperationLocked,
+  passwordBlockedReason,
+} from './user-operations';
 
 defineOptions({ name: 'UserManagement' });
 const { listExport, setListExport } = useListExport();
@@ -69,58 +72,13 @@ const postOptions = ref<{ label: string; value: string }[]>([]);
 const roleOptions = ref<{ label: string; value: string }[]>([]);
 const searchableFields = ref<string[]>([]);
 const extraFilters = reactive<ListFilterValues>({});
-const completeFilterFields = computed(() =>
-  completeListFilterFields('user', extraFilterFields.value, searchableFields.value).map(
-    (field): ListFilterField => {
-      if (field.key === 'filter.postId' && hasAccessByCodes(['system:post:list']))
-        return {
-          ...field,
-          kind: 'select',
-          label: $t('system.texts.post'),
-          options: postOptions.value,
-        };
-      if (field.key === 'filter.deptScopeId' && hasAccessByCodes(['system:dept:list']))
-        return { ...field, kind: 'select', options: deptOptions.value };
-      return field;
-    },
-  ),
-);
-const extraFilterFields = computed<ListFilterField[]>(
-  () =>
-    [
-      {
-        key: 'deptId',
-        label: $t('listFilter.department'),
-        kind: 'select',
-        options: deptOptions.value,
-      },
-      { key: 'roleId', label: $t('listFilter.role'), kind: 'select', options: roleOptions.value },
-      { key: 'phone', label: $t('listFilter.phone') },
-      { key: 'email', label: $t('listFilter.email') },
-      {
-        key: 'lockedState',
-        label: $t('listFilter.lockedState'),
-        kind: 'select',
-        options: [
-          { label: $t('listFilter.locked'), value: 'locked' },
-          { label: $t('listFilter.unlocked'), value: 'unlocked' },
-        ],
-      },
-      {
-        key: 'createdFrom',
-        toKey: 'createdTo',
-        label: $t('listFilter.createdRange'),
-        kind: 'date-range',
-      },
-    ].filter((field) => {
-      if (['email', 'phone'].includes(field.key)) return searchableFields.value.includes(field.key);
-      if (field.key === 'deptId') return hasAccessByCodes(['system:dept:list']);
-      if (field.key === 'roleId') return hasAccessByCodes(['system:role:list']);
-      return true;
-    }) as ListFilterField[],
-);
+const { completeFilterFields } = useUserFilterFields({
+  deptOptions,
+  postOptions,
+  roleOptions,
+  searchableFields,
+});
 
-const datePickerPresets = computed(() => createDatePickerPresets());
 const userStore = useUserStore();
 const router = useRouter();
 const route = useRoute();
@@ -147,13 +105,9 @@ function showDetail(record: UserApi.Item) {
 }
 const importing = ref(false);
 const resetOpen = ref(false);
-const resetting = ref(false);
-const resetPassword = ref('');
 const resetTarget = ref<UserApi.Item>();
 const lockOpen = ref(false);
-const locking = ref(false);
 const lockTarget = ref<UserApi.Item>();
-const lockUntil = ref('');
 const currentIsPlatformSuperAdmin = computed(() =>
   Boolean(userStore.userInfo?.roles?.includes('superadmin')),
 );
@@ -229,29 +183,9 @@ const {
   statusRequest: (ids, enabled) => setUserStatusApi(ids, enabled ? 1 : 2),
 });
 
-function isManualLockDisabled(record: UserApi.Item) {
-  return (
-    record.id === userStore.userInfo?.userId ||
-    (record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value)
-  );
-}
-
 const passwordChangePermission = 'system:user:forcePasswordChange';
 // 一次强制改密最多选中的账号数，与后端 UserPasswordChangeRequestReq 的 ids 上限一致。
 const PASSWORD_CHANGE_BATCH_LIMIT = 100;
-
-function passwordBlockedReason(record: UserApi.Item, reset = false) {
-  if (record.id === userStore.userInfo?.userId) {
-    return reset
-      ? $t('system.user.passwordChange.selfReset')
-      : $t('system.user.passwordChange.self');
-  }
-  if (record.identitySourceId && record.identitySourceId !== '0')
-    return $t('identity.managedPassword');
-  if (record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value)
-    return $t('system.user.passwordChange.protected');
-  return '';
-}
 
 const passwordChangeActions = computed(() => {
   if (!hasAccessByCodes([passwordChangePermission]) || !canView('passwordChangeRequested'))
@@ -259,7 +193,9 @@ const passwordChangeActions = computed(() => {
   const blocked =
     batchSelectedIds.value.length > PASSWORD_CHANGE_BATCH_LIMIT
       ? $t('system.user.passwordChange.limit')
-      : batchSelectedRows.value.map((row) => row && passwordBlockedReason(row)).find(Boolean);
+      : batchSelectedRows.value
+          .map((row) => row && passwordBlockedReason(row, operationContext.value))
+          .find(Boolean);
   return [
     {
       key: 'forcePasswordChange',
@@ -339,9 +275,9 @@ async function loadData() {
   }
 }
 
-function handleTableChange(pag: any) {
-  pagination.current = pag.current;
-  pagination.pageSize = pag.pageSize;
+function handleTableChange(pag: TablePaginationConfig) {
+  pagination.current = pag.current ?? 1;
+  pagination.pageSize = pag.pageSize ?? pagination.pageSize;
   loadData();
 }
 
@@ -414,52 +350,12 @@ async function handleStatusChange(record: UserApi.Item, checked: boolean) {
 
 function handleResetPassword(record: UserApi.Item) {
   resetTarget.value = record;
-  resetPassword.value = '';
   resetOpen.value = true;
-}
-
-async function handleResetPasswordSubmit() {
-  if (!resetTarget.value || !resetPassword.value) {
-    message.warning($t('system.texts.enterANewPassword'));
-    return;
-  }
-  resetting.value = true;
-  try {
-    await resetUserPasswordApi([resetTarget.value.id], resetPassword.value);
-    message.success($t('system.texts.passwordResetSuccessfully'));
-    resetOpen.value = false;
-  } catch (error) {
-    if (!(error instanceof StepUpInterrupted)) throw error;
-  } finally {
-    resetting.value = false;
-  }
 }
 
 function handleLock(record: UserApi.Item) {
   lockTarget.value = record;
-  // 带时区偏移发送，后端按偏移换算，不受服务器时区影响。
-  lockUntil.value = interfaceNow().add(30, 'minute').format('YYYY-MM-DDTHH:mm:ssZ');
   lockOpen.value = true;
-}
-
-async function handleLockSubmit() {
-  if (
-    !lockTarget.value ||
-    !lockUntil.value ||
-    !parseInterfaceTime(lockUntil.value).isAfter(interfaceNow())
-  ) {
-    message.warning($t('system.texts.lockUntilMustBeFuture'));
-    return;
-  }
-  locking.value = true;
-  try {
-    await lockUserApi(lockTarget.value.id, lockUntil.value);
-    message.success($t('system.texts.accountLocked'));
-    lockOpen.value = false;
-    await loadData();
-  } finally {
-    locking.value = false;
-  }
 }
 
 function handleUnlock(record: UserApi.Item) {
@@ -589,12 +485,14 @@ onMounted(loadSearchOptions);
 // 重置二次验证不可用时的提示：未开启，或按锁定规则不能操作这个账号。
 function resetMfaHint(record: UserApi.Item) {
   if (!record.mfaEnabled) return $t('core.mfa.statusDisabled');
-  return isManualLockDisabled(record) ? $t('security.unavailable') : undefined;
+  return isManualLockDisabled(record, operationContext.value)
+    ? $t('security.unavailable')
+    : undefined;
 }
 
 function rowActions(record: UserApi.Item) {
-  const resetReason = passwordBlockedReason(record, true);
-  const changeReason = passwordBlockedReason(record);
+  const resetReason = passwordBlockedReason(record, operationContext.value, true);
+  const changeReason = passwordBlockedReason(record, operationContext.value);
   return [
     { key: 'detail', label: $t('system.texts.details'), run: () => showDetail(record) },
     {
@@ -615,7 +513,7 @@ function rowActions(record: UserApi.Item) {
       key: 'kick',
       access: 'monitor:online:kick',
       label: $t('security.kick'),
-      disabled: Boolean(isManualLockDisabled(record)),
+      disabled: Boolean(isManualLockDisabled(record, operationContext.value)),
       run: () => security.value?.confirm('kick', record),
     },
     {
@@ -649,7 +547,7 @@ function rowActions(record: UserApi.Item) {
       label: $t('system.texts.lock'),
       run: () => handleLock(record),
       visible: Boolean(!record.isLocked),
-      disabled: Boolean(isManualLockDisabled(record)),
+      disabled: Boolean(isManualLockDisabled(record, operationContext.value)),
     },
     {
       key: 'unlock',
@@ -674,7 +572,7 @@ function rowActions(record: UserApi.Item) {
       label: $t('system.texts.resetMfa'),
       run: () => security.value?.confirm('reset-mfa', record),
       title: resetMfaHint(record),
-      disabled: !record.mfaEnabled || Boolean(isManualLockDisabled(record)),
+      disabled: !record.mfaEnabled || Boolean(isManualLockDisabled(record, operationContext.value)),
     },
     {
       key: 'delete',
@@ -887,42 +785,7 @@ function rowActions(record: UserApi.Item) {
     <UserEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
     <UserDetail v-model:open="detailOpen" :record="detailRecord" />
 
-    <a-modal
-      centered
-      v-model:open="lockOpen"
-      :confirm-loading="locking"
-      :title="$t('system.texts.lockAccountArg0', { arg0: lockTarget?.username || '' })"
-      @ok="handleLockSubmit"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('system.texts.lockUntil')" required>
-          <a-date-picker
-            v-model:value="lockUntil"
-            :presets="datePickerPresets"
-            class="w-full"
-            show-time
-            value-format="YYYY-MM-DDTHH:mm:ssZ"
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-
-    <a-modal
-      centered
-      v-model:open="resetOpen"
-      :confirm-loading="resetting"
-      :title="$t('system.texts.resetPassword')"
-      @ok="handleResetPasswordSubmit"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('system.texts.userArg0', { arg0: resetTarget?.username || '' })">
-          <a-input-password
-            v-model:value="resetPassword"
-            autocomplete="new-password"
-            :placeholder="$t('system.texts.enterANewPasswordThatMeetsTheCurrentSecurityPolicy')"
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <LockDialog v-model:open="lockOpen" :record="lockTarget" @success="loadData" />
+    <ResetPasswordDialog v-model:open="resetOpen" :record="resetTarget" />
   </BusinessDataView>
 </template>

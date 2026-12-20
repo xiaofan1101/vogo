@@ -2,10 +2,11 @@
 package kms
 
 import (
-	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 // Config 是一把 KMS 密钥的位置和访问方式。Auth 是显式访问凭据（只用于租户自带 KMS）；
@@ -27,13 +28,13 @@ type Config struct {
 func ValidatePlatformConfig(config Config) error {
 	provider := strings.ToLower(strings.TrimSpace(config.Provider))
 	if method := strings.ToLower(strings.TrimSpace(config.AuthMethod)); method != "" && method != "default" {
-		return fmt.Errorf("platform KMS must use the default credential chain")
+		return gerror.New("platform KMS must use the default credential chain")
 	}
 	if len(config.Auth) > 0 {
-		return fmt.Errorf("platform KMS must not carry explicit credentials")
+		return gerror.New("platform KMS must not carry explicit credentials")
 	}
 	if strings.TrimSpace(config.KeyID) == "" {
-		return fmt.Errorf("KMS keyId is required")
+		return gerror.New("KMS keyId is required")
 	}
 	if endpoint := strings.TrimSpace(config.Endpoint); endpoint != "" {
 		if err := validateHTTPSURL(endpoint, "KMS endpoint"); err != nil {
@@ -48,12 +49,12 @@ func ValidatePlatformConfig(config Config) error {
 		return validateKMSRegion("AWS KMS", config.Region)
 	case "gcp":
 		if !strings.HasPrefix(config.KeyID, "projects/") {
-			return fmt.Errorf("Google Cloud KMS keyId must be the CryptoKey resource name")
+			return gerror.New("Google Cloud KMS keyId must be the CryptoKey resource name")
 		}
 		return nil
 	case "azure":
 		if strings.TrimSpace(config.KeyVersion) == "" {
-			return fmt.Errorf("Azure Key Vault key version is required")
+			return gerror.New("Azure Key Vault key version is required")
 		}
 		return validateAzureVaultURL(config.VaultURL)
 	case "alibaba":
@@ -63,7 +64,7 @@ func ValidatePlatformConfig(config Config) error {
 	case "huawei":
 		return validateKMSRegion("Huawei Cloud KMS", config.Region)
 	default:
-		return fmt.Errorf("unsupported KMS provider %q", config.Provider)
+		return gerror.Newf("unsupported KMS provider %q", config.Provider)
 	}
 }
 
@@ -79,7 +80,7 @@ func ValidateTenantConfig(config Config) error {
 		config.Auth = map[string]string{}
 	}
 	if strings.TrimSpace(config.Endpoint) != "" {
-		return fmt.Errorf("tenant KMS custom endpoint is not allowed")
+		return gerror.New("tenant KMS custom endpoint is not allowed")
 	}
 	switch provider {
 	case "aws":
@@ -91,7 +92,7 @@ func ValidateTenantConfig(config Config) error {
 		})
 	case "gcp":
 		if strings.TrimSpace(config.KeyID) == "" {
-			return fmt.Errorf("Google Cloud KMS keyId is required")
+			return gerror.New("Google Cloud KMS keyId is required")
 		}
 		if err := validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
 			"credentials_json": {Required: []string{"credentialsJson"}},
@@ -104,7 +105,7 @@ func ValidateTenantConfig(config Config) error {
 			return err
 		}
 		if strings.TrimSpace(config.KeyID) == "" {
-			return fmt.Errorf("Azure Key Vault keyId is required")
+			return gerror.New("Azure Key Vault keyId is required")
 		}
 		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
 			"client_secret": {
@@ -147,7 +148,7 @@ func ValidateTenantConfig(config Config) error {
 			},
 		})
 	default:
-		return fmt.Errorf("unsupported KMS provider %q", config.Provider)
+		return gerror.Newf("unsupported KMS provider %q", config.Provider)
 	}
 }
 
@@ -157,10 +158,10 @@ var kmsRegionPattern = regexp.MustCompile(`^[a-z]{2,}(-[a-z0-9]+){1,4}$`)
 
 func validateKMSRegion(label, region string) error {
 	if region == "" {
-		return fmt.Errorf("%s region is required", label)
+		return gerror.Newf("%s region is required", label)
 	}
 	if !kmsRegionPattern.MatchString(region) {
-		return fmt.Errorf("%s region must be a region identifier such as cn-north-4", label)
+		return gerror.Newf("%s region must be a region identifier such as cn-north-4", label)
 	}
 	return nil
 }
@@ -173,7 +174,7 @@ type kmsAuthFieldPolicy struct {
 func validateExplicitAuthFields(provider, method string, auth map[string]string, methods map[string]kmsAuthFieldPolicy) error {
 	policy, ok := methods[method]
 	if !ok {
-		return fmt.Errorf("tenant %s KMS authentication method %q is not allowed", provider, method)
+		return gerror.Newf("tenant %s KMS authentication method %q is not allowed", provider, method)
 	}
 	allowed := make(map[string]struct{}, len(policy.Required)+len(policy.Optional))
 	for _, field := range append(append([]string(nil), policy.Required...), policy.Optional...) {
@@ -181,12 +182,12 @@ func validateExplicitAuthFields(provider, method string, auth map[string]string,
 	}
 	for field := range auth {
 		if _, exists := allowed[field]; !exists {
-			return fmt.Errorf("tenant %s KMS authentication field %q is not allowed", provider, field)
+			return gerror.Newf("tenant %s KMS authentication field %q is not allowed", provider, field)
 		}
 	}
 	for _, field := range policy.Required {
 		if strings.TrimSpace(auth[field]) == "" {
-			return fmt.Errorf("%s KMS authentication field %s is required", provider, field)
+			return gerror.Newf("%s KMS authentication field %s is required", provider, field)
 		}
 	}
 	return nil
@@ -195,7 +196,7 @@ func validateExplicitAuthFields(provider, method string, auth map[string]string,
 func validateHTTPSURL(value, name string) error {
 	parsed, err := url.Parse(strings.TrimSpace(value))
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
-		return fmt.Errorf("%s must be an absolute HTTPS URL", name)
+		return gerror.Newf("%s must be an absolute HTTPS URL", name)
 	}
 	return nil
 }

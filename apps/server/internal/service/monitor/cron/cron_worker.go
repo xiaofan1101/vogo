@@ -3,10 +3,10 @@ package cron
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
@@ -114,7 +114,7 @@ func runCronHandlerWithLease(parent context.Context, fn CronFunc, interval time.
 		close(stop)
 		<-stopped
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("panic: %v", recovered)
+			err = gerror.Newf("panic: %v", recovered)
 		}
 		if cause := context.Cause(ctx); cause != nil {
 			err = cause

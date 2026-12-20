@@ -19,6 +19,9 @@ func TestSystemCrudServicesUseGoFrameOrm(t *testing.T) {
 		"guard/role_assignment.go",
 		"guard/super_admin_protection.go",
 		"user/user.go",
+		"user/user_account.go",
+		"user/user_edit.go",
+		"user/user_list.go",
 	}
 	for _, file := range files {
 		file := file

@@ -2,10 +2,10 @@ package tenancy
 
 import (
 	"context"
-	"fmt"
 	"regexp"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
@@ -173,7 +173,7 @@ func TenantScopedTableNames() []string {
 // TenantQualifiedTable 返回白名单内租户业务表在共享 schema 中的限定名。
 func TenantQualifiedTable(table string) (string, error) {
 	if !IsTenantScopedTable(table) {
-		return "", fmt.Errorf("无效的租户数据表: %s", table)
+		return "", gerror.Newf("无效的租户数据表: %s", table)
 	}
 	return sharedSchema + "." + table, nil
 }

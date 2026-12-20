@@ -6,9 +6,9 @@ import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import FieldConfigTable from '../modules/field-config-table.vue';
+import { baseFields, commonFields, createPreset, seniorFields } from '../modules/field-library';
 
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
-vi.mock('#/api/dev/gen', () => ({ getGenColumnListApi: vi.fn() }));
 vi.mock('@vben/icons', () => ({
   IconifyIcon: ({ icon }: { icon?: string }) => h('i', { 'data-icon': icon }),
 }));
@@ -40,6 +40,13 @@ async function mountFieldConfig(initial: VisualField[] = []) {
     render: () =>
       h(FieldConfigTable, {
         modelValue: fields.value,
+        tableName: 'shop_order',
+        schemaFields: [
+          ...commonFields.value,
+          ...baseFields.value,
+          ...seniorFields.value,
+          ...initial,
+        ],
         'onUpdate:modelValue': (value: VisualField[]) => (fields.value = value),
         selects,
         tableOptions: [],
@@ -79,6 +86,24 @@ afterEach(() => {
 });
 
 describe('visual generator field configuration', () => {
+  it('displays both switch values without changing their boolean defaults', async () => {
+    const { fields, host } = await mountFieldConfig([
+      createPreset('enabled', 'Enabled', 'switch', 'boolean'),
+    ]);
+    const items = [...host.querySelectorAll('.field-property-panel .ant-form-item')];
+    const valueFor = (label: string) =>
+      items
+        .find((item) => item.querySelector('label')?.textContent?.trim() === label)
+        ?.querySelector('input')?.value;
+
+    expect(valueFor('dev.texts.onValue')).toBe('true');
+    expect(valueFor('dev.texts.offValue')).toBe('false');
+    expect(fields.value[0]?._formProps).toMatchObject({
+      'checked-value': true,
+      'unchecked-value': false,
+    });
+  });
+
   it('adds the tenant field from the library with its isolation column type', async () => {
     const { host } = await mountFieldConfig();
 
@@ -120,10 +145,22 @@ describe('visual generator field configuration', () => {
     expect(editable.querySelector('.ant-segmented')?.classList).toContain('ant-segmented-disabled');
   });
 
-  it('types a remote multiple select as an array of string ids', async () => {
-    const { host } = await mountFieldConfig();
-    libraryChip(host, 'dev.texts.name').click();
-    await flush();
+  it('locks the actual column metadata including its primary key flag', async () => {
+    const { host } = await mountFieldConfig([
+      createPreset('title', 'Title', 'string', 'varchar(255)'),
+    ]);
+    const formItem = (key: string) =>
+      [...host.querySelectorAll('.field-property-panel .ant-form-item')].find(
+        (item) => item.querySelector('label')?.textContent === `dev.texts.${key}`,
+      )!;
+    for (const key of ['goType', 'databaseType', 'typescriptType', 'fieldName']) {
+      expect(formItem(key).querySelector('input')?.readOnly).toBe(true);
+    }
+    expect(formItem('primaryKey').querySelector('.ant-segmented-disabled')).not.toBeNull();
+  });
+
+  it('keeps JSON queries disabled when changing to a remote multiple select', async () => {
+    const { host } = await mountFieldConfig([createPreset('name', 'Name', 'selects', 'jsonb')]);
 
     const designType = host.querySelector<HTMLElement>('.field-property-panel .ant-select')!;
     designType
@@ -140,6 +177,10 @@ describe('visual generator field configuration', () => {
     await flush();
 
     expect(fieldMeta(host)).toEqual(['name · jsonb · string / string[]']);
+    const query = [...host.querySelectorAll('.field-property-panel .ant-form-item')].find(
+      (item) => item.querySelector('label')?.textContent === 'dev.texts.search',
+    );
+    expect(query?.querySelector('input')?.disabled).toBe(true);
   });
 
   it('drags a relation field from the library into the design area', async () => {

@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 const (
@@ -37,7 +39,7 @@ var secretEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
 func GenerateSecret() ([]byte, error) {
 	secret := make([]byte, SecretBytes)
 	if _, err := rand.Read(secret); err != nil {
-		return nil, fmt.Errorf("generate TOTP secret: %w", err)
+		return nil, gerror.Wrap(err, "generate TOTP secret")
 	}
 	return secret, nil
 }

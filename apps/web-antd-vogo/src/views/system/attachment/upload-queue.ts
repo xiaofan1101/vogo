@@ -38,6 +38,8 @@ export function createUploadQueue<T>(options: UploadQueueOptions<T>): UploadQueu
   const pending: UploadTask<T>[] = [];
   let active = 0;
   let paused: Promise<void> | undefined;
+  // 限流退避在别的回调里设置和清除 paused，循环条件每次都要读当前值。
+  const isPaused = () => paused !== undefined;
 
   function pauseFor(ms: number) {
     if (paused) return;
@@ -68,7 +70,7 @@ export function createUploadQueue<T>(options: UploadQueueOptions<T>): UploadQueu
   }
 
   function pump() {
-    while (!paused && active < concurrency) {
+    while (!isPaused() && active < concurrency) {
       const task = pending.shift();
       if (!task) return;
       void run(task);

@@ -3,8 +3,9 @@ package backup
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"regexp"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 // tenantDataExportSecretColumnPattern 匹配名字像口令、密钥、令牌、哈希、密文、凭据的列。导出范围内命中的每一列
@@ -118,13 +119,13 @@ func redactDataExportRow(qualified string, line []byte) ([]byte, error) {
 	}
 	var row map[string]json.RawMessage
 	if err := json.Unmarshal(line, &row); err != nil {
-		return nil, fmt.Errorf("解析 %s 失败: %w", qualified, err)
+		return nil, gerror.Wrapf(err, "解析 %s 失败", qualified)
 	}
 	for column := range stripped {
 		delete(row, column)
 	}
 	if err := redactDataExportSecretValues(qualified, row); err != nil {
-		return nil, fmt.Errorf("处理 %s 失败: %w", qualified, err)
+		return nil, gerror.Wrapf(err, "处理 %s 失败", qualified)
 	}
 	return json.Marshal(row)
 }

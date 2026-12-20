@@ -5,7 +5,7 @@ import { computed, onMounted, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteGenCodesApi, getGenCodesListApi, getGenDetailApi } from '#/api/dev/gen';
+import { deleteGenCodesApi, getGenCodesListApi } from '#/api/dev/gen';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import ListRefreshButton from '#/components/list-refresh-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -19,10 +19,12 @@ import { LIST_WIDTH } from '#/utils/list-column-width';
 defineOptions({ name: 'HistoryList' });
 
 const emit = defineEmits<{
-  select: [detail: GenApi.CodesDetail];
+  select: [id: string];
+  deleted: [ids: string[]];
 }>();
 
 const loading = ref(false);
+let listRequest = 0;
 const rows = ref<GenApi.CodesItem[]>([]);
 
 const columns = computed(() => [
@@ -47,12 +49,13 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
+  const request = ++listRequest;
   loading.value = true;
   try {
     const result = await getGenCodesListApi({ page: 1, pageSize: 100 });
-    rows.value = result.items || [];
+    if (request === listRequest) rows.value = result.items || [];
   } finally {
-    loading.value = false;
+    if (request === listRequest) loading.value = false;
   }
 }
 
@@ -63,13 +66,14 @@ const {
   rowSelection: batchRowSelection,
   selectedRowKeys: batchSelectedRowKeys,
 } = useTableBatchSelection<GenApi.CodesItem>({
-  deleteRequest: deleteGenCodesApi,
+  deleteRequest: deleteHistory,
   onSuccess: loadData,
 });
 
-async function handleContinue(row: GenApi.CodesItem) {
-  const detail = await getGenDetailApi(row.id);
-  emit('select', detail);
+async function deleteHistory(ids: string[]) {
+  await deleteGenCodesApi(ids);
+  rows.value = rows.value.filter((row) => !ids.includes(row.id));
+  emit('deleted', ids);
 }
 
 function handleDelete(row: GenApi.CodesItem) {
@@ -79,7 +83,7 @@ function handleDelete(row: GenApi.CodesItem) {
       { arg0: row.tableName },
     ),
     onOk: async () => {
-      await deleteGenCodesApi([row.id]);
+      await deleteHistory([row.id]);
       // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
       clearBatchSelection();
       message.success($t('dev.texts.deletedSuccessfully'));
@@ -133,8 +137,8 @@ onMounted(() => {
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'genStatus'">
-          <a-tag :color="record.genStatus === 2 ? 'green' : 'default'">
-            {{ record.genStatus === 2 ? $t('dev.texts.generated') : $t('dev.texts.saved') }}
+          <a-tag :color="record.genStatus === 1 ? 'green' : 'default'">
+            {{ record.genStatus === 1 ? $t('dev.texts.generated') : $t('dev.texts.saved') }}
           </a-tag>
         </template>
         <TableRowActions
@@ -143,7 +147,7 @@ onMounted(() => {
             {
               key: 'handleContinue',
               label: $t('dev.texts.continueConfiguration'),
-              run: () => handleContinue(record),
+              run: () => emit('select', record.id),
             },
             {
               key: 'handleDelete',

@@ -2,13 +2,20 @@ package devtool
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/util/gconv"
 
+	"vogo/internal/consts"
+	"vogo/internal/dao"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/model/do"
 	"vogo/internal/service/devtool/generator"
+	"vogo/utility/snowflake"
 )
 
 // admin_menu.name 和 admin_menu.title 都是 varchar(64)，PostgreSQL 按字符计。
@@ -111,4 +118,169 @@ func validateGeneratedMenuTitles(ctx context.Context, data generator.TplData) er
 		"max":   adminMenuTitleMaxChars - (longest - titleChars),
 		"limit": adminMenuTitleMaxChars,
 	})
+}
+
+// generatedMenuTypeButton 是 admin_menu 的按钮类型；生成的页面挂在目录或页面下，不能挂在按钮下。
+const generatedMenuTypeButton = 3
+
+// ensureGeneratedMenuTx 登记生成的页面菜单和按钮，返回页面菜单 ID。只更新这份配置以前登记的菜单（menuId）和它下面的按钮：
+// 名称、路由或权限码已被其他菜单占用时拒绝，不能借生成改写、移动或重新启用别的菜单和权限码；上级菜单不能是按钮，
+// 也不能是本菜单或它的下级。
+func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, data generator.TplData, menuId int64) (int64, error) {
+	menuOptions, _ := data.Options["menu"].(map[string]interface{})
+	pid := gconv.Int64(menuOptions["pid"])
+	title := generatedMenuTitle(data)
+	icon := strings.TrimSpace(gconv.String(menuOptions["icon"]))
+	if err := pgmodel.LockTreeChange(ctx, tx, tenantId, "admin_menu"); err != nil {
+		return 0, err
+	}
+	name := generatedMenuName(data)
+	path := "/" + data.ModulePath + "/" + data.ShortTable
+	component := "#/views/" + data.ModulePath + "/" + data.ShortTable + "/index.vue"
+
+	// 新菜单或调整上级时追加到目标组末尾。重新生成不能覆盖在菜单管理里调整过的顺序。
+	appendMenu := menuId == 0
+	if menuId > 0 {
+		row, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{Id: menuId, TenantId: tenantId}).Fields("pid").One()
+		if err != nil && !pgmodel.IsNoRows(err) {
+			return 0, err
+		}
+		if len(row) == 0 {
+			menuId = 0
+		}
+		appendMenu = menuId == 0 || row["pid"].Int64() != pid
+	}
+
+	level := 1
+	treePath := "0/"
+	if pid > 0 {
+		var parent struct {
+			Id       int64  `json:"id"`
+			Type     int    `json:"type"`
+			Level    int    `json:"level"`
+			TreePath string `json:"tree_path"`
+		}
+		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Fields("id, type, level, tree_path").
+			Where(do.AdminMenu{Id: pid, TenantId: tenantId}).
+			Scan(&parent); err != nil && !pgmodel.IsNoRows(err) {
+			return 0, err
+		}
+		if parent.Id == 0 {
+			return 0, newGenParamError("devtool.parent_menu_not_found")
+		}
+		if parent.Type == generatedMenuTypeButton {
+			return 0, newGenParamError("devtool.parent_menu_is_button")
+		}
+		if menuId > 0 && (pid == menuId || strings.Contains("/"+parent.TreePath, fmt.Sprintf("/%d/", menuId))) {
+			return 0, newGenParamError("devtool.parent_menu_cycle")
+		}
+		level = parent.Level + 1
+		treePath = fmt.Sprintf("%s%d/", parent.TreePath, pid)
+	}
+
+	conflict, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+		Fields("id").
+		Where(do.AdminMenu{TenantId: tenantId}).
+		Where("name = ? OR path = ?", name, path).
+		WhereNot("id", menuId).
+		Value()
+	if err != nil {
+		return 0, err
+	}
+	if conflict.Int64() > 0 {
+		return 0, newGenParamError("devtool.menu_conflict", i18n.Params{"name": name, "path": path})
+	}
+	permissions := generatedMenuButtons(ctx, data, title)
+	// 先检查全部按钮的权限码，再写入任何菜单：已被其他菜单使用的权限码一律拒绝。
+	existingButtons := make(map[string]int64, len(permissions))
+	for _, permission := range permissions {
+		var existing struct {
+			Id  int64 `json:"id"`
+			Pid int64 `json:"pid"`
+		}
+		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Fields("id, pid").
+			Where(do.AdminMenu{TenantId: tenantId}).
+			Where("auth_code", permission.Code).
+			Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
+			return 0, err
+		}
+		if existing.Id > 0 && (menuId == 0 || existing.Pid != menuId) {
+			return 0, newGenParamError("devtool.permission_conflict", i18n.Params{"code": permission.Code})
+		}
+		existingButtons[permission.Code] = existing.Id
+	}
+	position, err := pgmodel.ManualOrder(dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: pid}), nil, appendMenu, 0)
+	if err != nil {
+		return 0, err
+	}
+	menuData := do.AdminMenu{
+		Pid: pid, Level: level, TreePath: treePath, Name: name, Title: title,
+		Path: path, Component: component, Icon: icon, Type: 2, Status: 1, Sort: position,
+	}
+	if menuId == 0 {
+		menuId = snowflake.GenID()
+		menuData.Id = menuId
+		menuData.TenantId = tenantId
+		menuData.CreatedBy = userId
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(menuData).Insert(); err != nil {
+			return 0, err
+		}
+	} else {
+		menuData.UpdatedBy = userId
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Where(do.AdminMenu{Id: menuId, TenantId: tenantId}).
+			Data(menuData).
+			Update(); err != nil {
+			return 0, err
+		}
+	}
+
+	buttonTreePath := fmt.Sprintf("%s%d/", treePath, menuId)
+	menuIds := []int64{menuId}
+	for _, permission := range permissions {
+		buttonId := existingButtons[permission.Code]
+		buttonData := do.AdminMenu{
+			Pid: menuId, Level: level + 1, TreePath: buttonTreePath, Name: permission.Name,
+			Title: permission.Title, Type: generatedMenuTypeButton, AuthCode: permission.Code, Status: 1,
+		}
+		if buttonId == 0 {
+			buttonId = snowflake.GenID()
+			buttonData.Id = buttonId
+			buttonData.Sort = permission.Sort
+			buttonData.TenantId = tenantId
+			buttonData.CreatedBy = userId
+			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(buttonData).Insert(); err != nil {
+				return 0, err
+			}
+		} else {
+			buttonData.UpdatedBy = userId
+			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+				Where(do.AdminMenu{Id: buttonId, TenantId: tenantId}).
+				Data(buttonData).
+				Update(); err != nil {
+				return 0, err
+			}
+		}
+		menuIds = append(menuIds, buttonId)
+	}
+
+	roleValues, err := dao.AdminRole.Ctx(ctx).TX(tx).
+		Fields("id").
+		Where(do.AdminRole{TenantId: tenantId, Code: consts.RoleCodePlatformSuperAdmin}).
+		Array()
+	if err != nil {
+		return 0, err
+	}
+	for _, roleValue := range roleValues {
+		for _, id := range menuIds {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
+				Id: snowflake.GenID(), TenantId: tenantId, RoleId: roleValue.Int64(), MenuId: id,
+			}).InsertIgnore(); err != nil {
+				return 0, err
+			}
+		}
+	}
+	return menuId, nil
 }

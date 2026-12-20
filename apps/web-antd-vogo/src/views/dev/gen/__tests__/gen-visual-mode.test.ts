@@ -1,5 +1,7 @@
 import type { Component, Slots } from 'vue';
 
+import type { GenApi } from '#/api/dev/gen';
+
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -7,12 +9,17 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 
 import { i18n } from '@vben/locales';
 
-import Antd from 'ant-design-vue';
+import Antd, { Modal } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import GenConfig from '../config.vue';
 import GenList from '../index.vue';
 import FieldConfigTable from '../modules/field-config-table.vue';
+import {
+  fieldsToMasterColumns,
+  masterColumnToField,
+  tableColumnToField,
+} from '../modules/field-mapping';
 import FieldPropertyPanel from '../modules/field-property-panel.vue';
 import VisualCodeGenerator from '../visual.vue';
 
@@ -27,6 +34,7 @@ function readSource(relativePath: string) {
 const api = vi.hoisted(() => ({
   columns: vi.fn(),
   createTable: vi.fn(),
+  remove: vi.fn(),
   detail: vi.fn(),
   edit: vi.fn(),
   execute: vi.fn(),
@@ -57,7 +65,7 @@ vi.mock('#/components/business-data-view.vue', () => ({
 }));
 vi.mock('#/api/dev/gen', () => ({
   createGenTableApi: api.createTable,
-  deleteGenCodesApi: vi.fn(),
+  deleteGenCodesApi: api.remove,
   editGenCodesApi: api.edit,
   executeGenCodeApi: api.execute,
   getGenCodesListApi: api.list,
@@ -147,6 +155,18 @@ async function typeInto(input: HTMLInputElement | null, value: string) {
   await flush();
 }
 
+async function selectTable(host: HTMLElement, name = 'shop_order') {
+  host
+    .querySelector('.visual-main-select .ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await flush();
+  await click(
+    [...document.querySelectorAll('.ant-select-item-option')].find((option) =>
+      option.textContent?.trim().startsWith(`${name} (`),
+    ),
+  );
+}
+
 function isShown(element: Element | null) {
   return !!element && (element as HTMLElement).style.display !== 'none';
 }
@@ -168,13 +188,12 @@ function column(name: string, overrides: Record<string, unknown> = {}) {
 }
 
 function savedConfig() {
-  const params = api.edit.mock.lastCall![0] as Record<string, unknown> & {
+  const params = api.edit.mock.lastCall![0] as GenApi.EditParams & {
     masterColumns: string;
-    options: string;
   };
   return {
     ...params,
-    options: JSON.parse(params.options) as { menu: { icon: string } },
+    options: JSON.parse(params.options) as GenApi.GenOptions,
   };
 }
 
@@ -209,10 +228,154 @@ afterEach(() => {
   i18n.global.setLocaleMessage('zh-CN', {});
   i18n.global.setLocaleMessage('en-US', {});
   vi.unstubAllGlobals();
-  vi.clearAllMocks();
+  vi.restoreAllMocks();
+  vi.resetAllMocks();
 });
 
 describe('visual code generator mode', () => {
+  it('keeps server managed columns out of edits and binds query operators to the SQL type', async () => {
+    const audit = [
+      'tenant_id',
+      'created_by',
+      'updated_by',
+      'deleted_by',
+      'created_at',
+      'updated_at',
+      'deleted_at',
+      'delete_batch_id',
+    ];
+    api.columns.mockResolvedValue([
+      column('birthday', { goType: '*gtime.Time', type: 'date', sqlType: 'date' }),
+      ...audit.map((name) => column(name)),
+    ]);
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    host
+      .querySelector('.field-property-panel .ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    await click(
+      [...document.querySelectorAll('.ant-select-item-option')].find((item) =>
+        item.textContent?.includes('dev.texts.singleLineText'),
+      ),
+    );
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    const columns = JSON.parse(savedConfig().masterColumns) as GenApi.MasterColumn[];
+    expect(columns[0]).toMatchObject({
+      name: 'birthday',
+      formMode: 'Input',
+      isQuery: true,
+      queryWhere: 'BETWEEN',
+      goType: '*gtime.Time',
+      sqlType: 'date',
+    });
+    expect(columns.filter((c) => c.isEdit).map((c) => c.name)).toEqual(['birthday']);
+  });
+
+  it('uses equality for a saved blank text query and contains for a new one', () => {
+    const title = tableColumnToField(column('title'));
+    const [saved] = fieldsToMasterColumns([title]);
+    const existing = masterColumnToField({ ...saved!, queryWhere: '' });
+    expect(fieldsToMasterColumns([existing])[0]?.queryWhere).toBe('=');
+    expect(saved?.queryWhere).toBe('LIKE %...%');
+  });
+
+  it('does not let presets, copying or a conflicting name create fictitious columns', async () => {
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(host, 'dev.texts.sortOrder'));
+    await click(buttonIn(host.querySelector('.field-card')!, 'dev.texts.copy'));
+    expect(host.querySelectorAll('.field-card')).toHaveLength(2);
+    const name = [...host.querySelectorAll('.field-property-panel .ant-form-item')]
+      .find((item) => item.querySelector('label')?.textContent === 'dev.texts.fieldName')!
+      .querySelector('input')!;
+    expect(name.readOnly).toBe(true);
+    await click(buttonIn(host, 'dev.texts.synchronizeDatabaseFields'));
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    expect(JSON.parse(savedConfig().masterColumns)).toMatchObject([
+      { name: 'id', dc: 'id' },
+      { name: 'title', dc: 'Title' },
+    ]);
+  });
+
+  it('copies display settings only to an unused, compatible physical column', async () => {
+    api.columns.mockResolvedValue([
+      column('title', { comment: 'Title' }),
+      column('title_3', { comment: 'Subtitle' }),
+    ]);
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    const cards = () => host.querySelectorAll('.field-card');
+    await click(buttonIn(cards()[1]!, 'dev.texts.delete'));
+    expect(cards()).toHaveLength(1);
+    await click(buttonIn(cards()[0]!, 'dev.texts.copy'));
+    expect(cards()).toHaveLength(2);
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    expect(JSON.parse(savedConfig().masterColumns)).toMatchObject([
+      { name: 'title', dc: 'Title' },
+      { name: 'title_3', dc: 'Subtitle' },
+    ]);
+  });
+
+  it('lets a visual reference column opt out of inference, including after field sync', async () => {
+    api.columns.mockResolvedValue([
+      column('external_catalog_id', { goType: 'int64', sqlType: 'bigint', type: 'bigint' }),
+    ]);
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(host, 'dev.texts.synchronizeDatabaseFields'));
+    host
+      .querySelector('[data-test="ref-table"] .ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    const choices = [...document.querySelectorAll('.ant-select-item-option')];
+    expect(choices.some((item) => item.textContent?.trim() === 'shop_order')).toBe(true);
+    await click(choices.find((item) => item.textContent?.trim() === 'dev.texts.notAReference'));
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    expect(JSON.parse(savedConfig().masterColumns)).toMatchObject([
+      { name: 'external_catalog_id', refTable: '-' },
+    ]);
+  });
+
+  it('removes an imported table from new configurations and shows the actual generation status', async () => {
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    api.tables.mockResolvedValue([]);
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    for (let i = 0; i < 3; i++) await click(buttonIn(footer, 'dev.texts.previous'));
+    api.list.mockResolvedValue({
+      items: [
+        { genStatus: 1, genType: 10, id: 'gen-9', tableName: 'shop_order', varName: 'Order' },
+      ],
+      total: 1,
+    });
+    await click(host.querySelectorAll('.source-card')[2]);
+    expect(host.querySelector('.history-list .ant-tag')?.textContent).toBe('dev.texts.generated');
+    await click(host.querySelectorAll('.source-card')[0]);
+    host
+      .querySelector('.visual-main-select .ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    expect(
+      document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')?.textContent,
+    ).not.toContain('shop_order');
+  });
+
   it('opens the visual generator next to the existing generator list', async () => {
     const host = await mount(GenList);
 
@@ -242,17 +405,7 @@ describe('visual code generator mode', () => {
     // 第一步用收窄的版式：来源卡片和选表下拉框不铺满整页（宽度见下面的样式检查）。
     const sourceStep = host.querySelector('.visual-shell .visual-step-content--compact');
     expect(isShown(sourceStep)).toBe(true);
-    const tableSelect = sourceStep!.querySelector<HTMLElement>('.visual-main-select')!;
-
-    tableSelect
-      .querySelector('.ant-select-selector')!
-      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    await flush();
-    await click(
-      [...document.querySelectorAll('.ant-select-item-option')].find(
-        (option) => option.textContent?.trim() === 'shop_order (Orders)',
-      ),
-    );
+    await selectTable(host);
     expect(api.columns).toHaveBeenCalledWith('shop_order', 'shared');
 
     const footer = host.querySelector('.visual-shell .visual-footer')!;
@@ -295,7 +448,305 @@ describe('visual code generator mode', () => {
     expect(api.execute).toHaveBeenCalledWith('gen-9');
   });
 
+  it('keeps the same configuration throughout save, preview and execution', async () => {
+    const save = Promise.withResolvers<{ id: string }>();
+    const preview = Promise.withResolvers<{ files: [] }>();
+    const execute = Promise.withResolvers<{ files: [] }>();
+    api.edit.mockReturnValueOnce(save.promise);
+    api.preview.mockReturnValueOnce(preview.promise);
+    api.execute.mockReturnValueOnce(execute.promise);
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    const panel = host.querySelector('.preview-panel')!;
+    const previous = buttonIn(footer, 'dev.texts.previous')!;
+    await selectTable(host);
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    const start = buttonIn(footer, 'dev.texts.previewCode')!;
+    start.click();
+    start.click();
+    await flush();
+    expect(api.edit).toHaveBeenCalledTimes(1);
+    expect(previous.disabled).toBe(true);
+    save.resolve({ id: 'gen-9' });
+    await flush();
+    expect(api.preview).toHaveBeenCalledExactlyOnceWith('gen-9');
+    expect(previous.disabled).toBe(true);
+    preview.resolve({ files: [] });
+    await flush();
+    expect(previous.disabled).toBe(false);
+    await click(buttonIn(footer, 'dev.texts.generateCode'));
+    await click(buttonIn(panel, 'dev.texts.previewCode'));
+    expect(previous.disabled).toBe(true);
+    expect(api.edit).toHaveBeenCalledTimes(2);
+    expect(savedConfig()).toMatchObject({ id: 'gen-9', tableName: 'shop_order' });
+    expect(api.execute).toHaveBeenCalledExactlyOnceWith('gen-9');
+    execute.resolve({ files: [] });
+    await flush();
+    expect(previous.disabled).toBe(false);
+  });
+
+  it('only imports columns for the latest selected table', async () => {
+    const first = Promise.withResolvers<GenApi.ColumnItem[]>();
+    api.tables.mockResolvedValue([
+      { tableComment: 'Orders', tableName: 'shop_order' },
+      { tableComment: 'Stores', tableName: 'shop_store' },
+    ]);
+    api.columns.mockReturnValueOnce(first.promise).mockResolvedValueOnce([column('store_name')]);
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await click(buttonIn(footer, 'dev.texts.next'));
+    expect(isShown(host.querySelector('.visual-step-content--compact'))).toBe(true);
+    await selectTable(host, 'shop_store');
+    first.resolve([column('order_no')]);
+    await flush();
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    const saved = savedConfig();
+    expect(saved.tableName).toBe('shop_store');
+    expect(JSON.parse(saved.masterColumns)).toMatchObject([{ name: 'store_name' }]);
+  });
+
+  it('submits an empty tree title when the optional selection is cleared', async () => {
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await click(buttonIn(footer, 'dev.texts.next'));
+    const title = [...host.querySelectorAll('.ant-form-item')].find((item) =>
+      item.querySelector('label')?.textContent?.includes('dev.texts.treeTitleField'),
+    )!;
+    title
+      .querySelector('.ant-select-clear')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    await flush();
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    expect(savedConfig().options.tree).toEqual({ styleType: 1, titleColumn: '' });
+  });
+
+  it('syncs schema changes without resetting matching fields in a saved configuration', async () => {
+    const [removed, status] = fieldsToMasterColumns([
+      tableColumnToField(column('removed')),
+      tableColumnToField(column('status')),
+    ]);
+    const saved = {
+      ...status,
+      dc: 'Order status',
+      dictType: 'sys_common_status',
+      formGridSpan: 2,
+      formMode: 'Select',
+      isExport: false,
+      isSort: true,
+      queryWhere: '!=',
+    };
+    api.list.mockResolvedValue({
+      items: [
+        { genStatus: 0, genType: 10, id: 'gen-3', tableName: 'shop_order', varName: 'Order' },
+      ],
+      total: 1,
+    });
+    api.detail.mockResolvedValue({
+      id: 'gen-3',
+      businessName: 'Orders',
+      genType: 10,
+      moduleName: 'shop',
+      schemaName: 'shared',
+      tableName: 'shop_order',
+      varName: 'Order',
+      masterColumns: [removed, saved],
+      options: {
+        autoOps: [],
+        columnOps: [],
+        headOps: [],
+        menu: { name: 'Orders', icon: '', pid: 'menu-shop' },
+        presetStep: { formGridCols: 2 },
+        tree: { styleType: 1, titleColumn: '' },
+        visualFields: [{ name: 'status', designType: 'select', _tableProps: { fixed: 'right' } }],
+      },
+    });
+    api.columns.mockResolvedValue([
+      column('status', { sqlType: 'varchar(80)', length: 80, isNullable: true }),
+      column('added'),
+    ]);
+    const host = await mount(VisualCodeGenerator);
+    await click(host.querySelectorAll('.source-card')[2]);
+    await click(buttonIn(host.querySelector('.history-list')!, 'dev.texts.continueConfiguration'));
+    const footer = host.querySelector('.visual-footer')!;
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(host, 'dev.texts.synchronizeDatabaseFields'));
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    const params = savedConfig();
+    expect(params.id).toBe('gen-3');
+    const columns = JSON.parse(params.masterColumns) as GenApi.MasterColumn[];
+    expect(columns).toMatchObject([
+      { ...saved, sqlType: 'varchar(80)', length: 80, isAllowNull: 'YES' },
+      { name: 'added' },
+    ]);
+    expect(columns[1]!.id).not.toBe(columns[0]!.id);
+    expect(params.options.visualFields?.[0]).toMatchObject({
+      name: 'status',
+      designType: 'select',
+      _tableProps: { fixed: 'right' },
+    });
+  });
+
+  it('keeps dragged order and adjusts incompatible queries while syncing schema changes', async () => {
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    const cards = host.querySelectorAll('.field-card');
+    cards[1]!.dispatchEvent(new Event('dragstart', { bubbles: true }));
+    cards[0]!.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(host.querySelector('.field-card__meta')?.textContent).toContain('title');
+    api.columns.mockResolvedValue([
+      column('id', { goType: 'int64', isPrimary: true, sqlType: 'bigint' }),
+      column('amount', { goType: 'float64', type: 'real', sqlType: 'real' }),
+      column('title', { goType: 'int', type: 'integer', sqlType: 'integer' }),
+      column('metadata', { goType: '*gjson.Json', type: 'jsonb', sqlType: 'jsonb' }),
+    ]);
+    await click(buttonIn(host, 'dev.texts.synchronizeDatabaseFields'));
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    expect(JSON.parse(savedConfig().masterColumns)).toMatchObject([
+      { name: 'title', isQuery: true, queryWhere: '=', goType: 'int' },
+      { name: 'id', isQuery: false },
+      { name: 'amount', isQuery: true, queryWhere: '=' },
+      { name: 'metadata', isQuery: false, queryWhere: '' },
+    ]);
+  });
+
+  it('does not offer search for JSON and only offers range queries for dates', async () => {
+    api.columns.mockResolvedValue([
+      column('metadata', { goType: '*gjson.Json', type: 'jsonb', sqlType: 'jsonb' }),
+      column('birthday', { goType: '*gtime.Time', type: 'date', sqlType: 'date' }),
+    ]);
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    const queryField = (label: string) =>
+      [...host.querySelectorAll('.field-property-panel .ant-form-item')].find(
+        (item) => item.querySelector('label')?.textContent === label,
+      )!;
+    expect(queryField('dev.texts.search').querySelector('input')?.disabled).toBe(true);
+    await click(host.querySelectorAll('.field-card')[1]);
+    queryField('dev.texts.queryOperator')
+      .querySelector('.ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    const dropdown = [...document.querySelectorAll('.ant-select-dropdown')].find((menu) =>
+      menu.textContent?.includes('dev.texts.range'),
+    )!;
+    expect(texts(dropdown, '.ant-select-item-option')).toEqual(['dev.texts.range']);
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    expect(JSON.parse(savedConfig().masterColumns)).toMatchObject([
+      { name: 'metadata', isQuery: false, queryWhere: '' },
+      { name: 'birthday', isQuery: true, queryWhere: 'BETWEEN' },
+    ]);
+  });
+
+  it('does not preview stale fields while synchronizing columns', async () => {
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    const pending = Promise.withResolvers<GenApi.ColumnItem[]>();
+    api.columns.mockReturnValueOnce(pending.promise);
+    await click(buttonIn(host, 'dev.texts.synchronizeDatabaseFields'));
+    expect(buttonIn(footer, 'dev.texts.previous')?.disabled).toBe(true);
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    expect(api.edit).not.toHaveBeenCalled();
+    pending.resolve([column('new_title')]);
+    await flush();
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    expect(JSON.parse(savedConfig().masterColumns)).toMatchObject([{ name: 'new_title' }]);
+  });
+
+  it('does not reuse the last table after an import fails', async () => {
+    api.tables.mockResolvedValue([
+      { tableComment: 'Orders', tableName: 'shop_order' },
+      { tableComment: 'Stores', tableName: 'shop_store' },
+    ]);
+    api.columns
+      .mockResolvedValueOnce([column('order_no')])
+      .mockRejectedValueOnce(new Error('failed'));
+    const host = await mount(VisualCodeGenerator);
+    const footer = host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await selectTable(host, 'shop_store');
+    await click(buttonIn(footer, 'dev.texts.next'));
+    expect(isShown(host.querySelector('.visual-step-content--compact'))).toBe(true);
+    expect(texts(host, '.field-card .field-card__meta')).toEqual([]);
+    await selectTable(host, 'shop_store');
+    await click(buttonIn(footer, 'dev.texts.next'));
+    expect(isShown(host.querySelector('.visual-step-content--compact'))).toBe(false);
+  });
+
+  it.each(['loaded', 'pending', 'batch'])(
+    'invalidates a deleted %s history selection',
+    async (state) => {
+      const detail = {
+        id: 'gen-3',
+        tableName: 'shop_order',
+        businessName: 'Orders',
+        moduleName: 'shop',
+        varName: 'Order',
+        genType: 10,
+        schemaName: 'shared',
+        masterColumns: fieldsToMasterColumns([tableColumnToField(column('title'))]),
+        options: {
+          autoOps: ['forcedCover'],
+          menu: { icon: '', name: 'Orders', pid: 'menu-shop' },
+          presetStep: { formGridCols: 2 },
+          tree: { styleType: 1, titleColumn: '' },
+        },
+      };
+      const pending = Promise.withResolvers<typeof detail>();
+      api.tables.mockResolvedValueOnce([]);
+      api.list.mockResolvedValueOnce({ items: [detail], total: 1 });
+      api.detail.mockReturnValueOnce(pending.promise);
+      const host = await mount(VisualCodeGenerator);
+      const footer = host.querySelector('.visual-footer')!;
+      await click(host.querySelectorAll('.source-card')[2]);
+      const history = host.querySelector('.history-list')!;
+      await click(buttonIn(history, 'dev.texts.continueConfiguration'));
+      if (state !== 'pending') {
+        pending.resolve(detail);
+        await flush();
+        await click(buttonIn(footer, 'dev.texts.previous'));
+      }
+      if (state === 'batch') {
+        await click(history.querySelector('.ant-table-tbody .ant-checkbox-input'));
+        await click(buttonIn(history, 'operations.common.batchDelete'));
+        await click(document.querySelector('.ant-popover .ant-btn-primary'));
+      } else {
+        const confirm = vi
+          .spyOn(Modal, 'confirm')
+          .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
+        await click(buttonIn(history, 'dev.texts.delete'));
+        await confirm.mock.calls[0]![0].onOk?.();
+      }
+      expect(api.remove).toHaveBeenCalledWith(['gen-3']);
+      if (state === 'pending') pending.resolve(detail);
+      await flush();
+      await click(buttonIn(footer, 'dev.texts.next'));
+      expect(isShown(host.querySelector('.visual-step-content--compact'))).toBe(true);
+      expect(host.querySelectorAll('.field-card')).toHaveLength(0);
+      expect(api.edit).not.toHaveBeenCalled();
+      await click(host.querySelectorAll('.source-card')[0]);
+      await selectTable(host);
+      expect(api.columns).toHaveBeenCalledWith('shop_order', 'shared');
+    },
+  );
+
   it('continues a saved configuration picked from the history list', async () => {
+    api.tables.mockResolvedValue([{ tableName: 'shop_store', tableComment: 'Stores' }]);
     api.list.mockResolvedValue({
       items: [
         { genStatus: 1, genType: 10, id: 'gen-3', tableName: 'shop_order', varName: 'Order' },
@@ -309,9 +760,9 @@ describe('visual code generator mode', () => {
       masterColumns: [],
       moduleName: 'shop',
       options: {
-        autoOps: [],
-        menu: { icon: 'lucide:box', name: 'Orders', pid: 'menu-shop' },
-        presetStep: { formGridCols: 2 },
+        autoOps: ['forcedCover'],
+        menu: { icon: 'lucide:box', name: 'Orders', pid: 'menu-old' },
+        presetStep: { formGridCols: 3 },
         tree: { styleType: 1, titleColumn: '' },
       },
       schemaName: 'shared',
@@ -333,10 +784,27 @@ describe('visual code generator mode', () => {
       'Order',
     );
     expect(host.querySelector('[data-test="icon-picker"]')?.textContent).toBe('lucide:box');
+    // 换一张表建配置时不能沿用历史记录的强制覆盖和父菜单。
+    const footer = host.querySelector('.visual-footer')!;
+    await click(buttonIn(footer, 'dev.texts.previous'));
+    await click(host.querySelectorAll('.source-card')[0]);
+    await selectTable(host, 'shop_store');
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    expect(savedConfig()).toMatchObject({
+      id: undefined,
+      tableName: 'shop_store',
+      options: {
+        autoOps: ['runDao'],
+        menu: { icon: 'lucide:file-list', name: 'Stores', pid: 'menu-shop' },
+        presetStep: { formGridCols: 2 },
+      },
+    });
   });
 
-  it('keeps the referenced tables of a saved configuration when saving it again', async () => {
-    const savedColumn = (name: string, refTable: string) => ({
+  it('preserves saved column settings and visual properties when previewing history', async () => {
+    const savedColumn = (name: string, refTable: string): GenApi.MasterColumn => ({
       align: 'left',
       dataType: 'bigint',
       dc: name,
@@ -350,6 +818,7 @@ describe('visual code generator mode', () => {
       goType: 'int64',
       id: 0,
       index: name === 'id' ? 'PRI' : '',
+      isPrimary: name === 'id',
       isAllowNull: 'NO',
       isEdit: name !== 'id',
       isExport: true,
@@ -367,6 +836,34 @@ describe('visual code generator mode', () => {
       unique: false,
       width: 100,
     });
+    const columns = [
+      { ...savedColumn('id', ''), id: 1 },
+      { ...savedColumn('dept_id', 'admin_dept'), id: 2, formMode: 'TreeSelect', queryWhere: '>=' },
+      {
+        ...savedColumn('status', ''),
+        id: 3,
+        align: 'right',
+        defaultValue: 0,
+        dictType: 'sys_common_status',
+        formGridSpan: 2,
+        formMode: 'Select',
+        isExport: false,
+        isSort: true,
+        unique: true,
+      },
+    ];
+    const departmentProps = {
+      name: 'dept_id',
+      designType: 'number',
+      _formProps: { placeholder: 'Choose department' },
+      _tableProps: { fixed: 'right' },
+    };
+    const visual = {
+      name: 'status',
+      designType: 'select',
+      _formProps: { placeholder: 'Select status' },
+      _tableProps: { fixed: 'left' },
+    };
     api.list.mockResolvedValue({
       items: [
         { genStatus: 0, genType: 10, id: 'gen-3', tableName: 'shop_order', varName: 'Order' },
@@ -377,10 +874,15 @@ describe('visual code generator mode', () => {
       businessName: 'Orders',
       genType: 10,
       id: 'gen-3',
-      masterColumns: [savedColumn('id', ''), savedColumn('dept_id', 'admin_dept')],
+      masterColumns: columns,
+      dbName: 'test-db',
+      genTemplate: 2,
       moduleName: 'shop',
       options: {
-        autoOps: [],
+        autoOps: ['forcedCover'],
+        columnOps: ['edit'],
+        headOps: ['add'],
+        visualFields: [visual, departmentProps],
         menu: { icon: 'lucide:box', name: 'Orders', pid: 'menu-shop' },
         presetStep: { formGridCols: 2 },
         tree: { styleType: 1, titleColumn: '' },
@@ -391,25 +893,88 @@ describe('visual code generator mode', () => {
       varName: 'Order',
     });
     const host = await mount(VisualCodeGenerator);
-
     await click(host.querySelectorAll('.source-card')[2]);
     await click(buttonIn(host.querySelector('.history-list')!, 'dev.texts.continueConfiguration'));
     const footer = host.querySelector('.visual-shell .visual-footer')!;
     await click(buttonIn(footer, 'dev.texts.next'));
     await click(buttonIn(footer, 'dev.texts.previewCode'));
 
-    // 可视化模式不改「引用的表」，保存时原样带回，不让后端重新推断而丢掉用户的选择。
-    const params = api.edit.mock.lastCall![0] as { masterColumns: string };
-    const columns = JSON.parse(params.masterColumns) as {
-      name: string;
-      refTable: string;
-      width: number;
-    }[];
-    expect(columns.find((column) => column.name === 'id')?.width).toBe(100);
-    expect(Object.fromEntries(columns.map((column) => [column.name, column.refTable]))).toEqual({
-      dept_id: 'admin_dept',
-      id: '',
+    const params = savedConfig();
+    expect(JSON.parse(params.masterColumns)).toEqual(columns);
+    expect(params).toMatchObject({ dbName: 'test-db', genTemplate: 2, id: 'gen-3' });
+    expect(params.options).toMatchObject({
+      autoOps: ['forcedCover'],
+      columnOps: ['edit'],
+      headOps: ['add'],
+      visualFields: expect.arrayContaining([
+        expect.objectContaining({
+          name: 'dept_id',
+          _formProps: expect.objectContaining({ placeholder: 'Choose department' }),
+          _tableProps: expect.objectContaining({ fixed: 'right' }),
+        }),
+        expect.objectContaining({
+          name: 'status',
+          _formProps: expect.objectContaining({ placeholder: 'Select status', span: 2 }),
+          _tableProps: expect.objectContaining({ fixed: 'left', width: 100 }),
+        }),
+      ]),
     });
+    // 即使页面意外改动只读属性，重排后的已有列也只应写入展示设置。
+    const [id, department, status] = columns.map((column) => masterColumnToField(column));
+    const copied = tableColumnToField(column('status_2'));
+    const edited = fieldsToMasterColumns([
+      copied,
+      { ...status!, name: 'order_status', comment: 'Order status', dbType: 'text', isQuery: 1 },
+      department!,
+      id!,
+    ]);
+    expect(edited[0]).toMatchObject({ id: 4, name: 'status_2', dictType: 0 });
+    expect(edited[1]).toMatchObject({
+      id: 3,
+      name: 'status',
+      dc: 'Order status',
+      goName: 'status',
+      tsName: 'status',
+      sqlType: 'bigint',
+      isQuery: true,
+      isExport: false,
+      dictType: 'sys_common_status',
+    });
+    expect(edited.slice(2)).toEqual([columns[1], columns[0]]);
+  });
+
+  it('ignores a pending import when continuing a history record for the same table', async () => {
+    const pending = Promise.withResolvers<GenApi.ColumnItem[]>();
+    api.columns.mockReturnValueOnce(pending.promise);
+    const detail = {
+      businessName: 'Orders',
+      genType: 10,
+      id: 'gen-3',
+      masterColumns: fieldsToMasterColumns([tableColumnToField(column('saved_title'))]),
+      moduleName: 'shop',
+      options: {
+        autoOps: [],
+        menu: { icon: '', name: 'Orders', pid: 'menu-shop' },
+        presetStep: { formGridCols: 2 },
+        tree: { styleType: 1, titleColumn: '' },
+      },
+      tableName: 'shop_order',
+      varName: 'Order',
+    };
+    api.list.mockResolvedValue({ items: [detail], total: 1 });
+    api.detail.mockResolvedValue(detail);
+    const host = await mount(VisualCodeGenerator);
+    await selectTable(host);
+    await click(host.querySelectorAll('.source-card')[2]);
+    await click(buttonIn(host.querySelector('.history-list')!, 'dev.texts.continueConfiguration'));
+    pending.resolve([column('wrong_column')]);
+    await flush();
+    const footer = host.querySelector('.visual-footer')!;
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+    const params = savedConfig();
+    expect(params.id).toBe('gen-3');
+    expect(JSON.parse(params.masterColumns)).toEqual(detail.masterColumns);
   });
 
   it('imports the fields of a table created in the designer', async () => {
@@ -418,11 +983,16 @@ describe('visual code generator mode', () => {
 
     await click(host.querySelectorAll('.source-card')[1]);
     const designer = host.querySelector('.create-table-designer')!;
+    await click(buttonIn(designer, 'dev.texts.sortOrder'));
     await typeInto(designer.querySelector('[data-field="tableName"] input'), 'shop_coupon');
+    await typeInto(designer.querySelector('[data-field="tableComment"] input'), 'Coupons');
     await click(buttonIn(designer, 'dev.texts.createAndImport'));
 
     expect(api.createTable).toHaveBeenCalledWith(
       expect.objectContaining({ tableName: 'shop_coupon' }),
+    );
+    expect(api.createTable.mock.lastCall![0].columns).toContainEqual(
+      expect.objectContaining({ name: 'sort', sqlType: 'integer' }),
     );
     expect(api.columns).toHaveBeenCalledWith('shop_coupon', 'shared');
     expect(host.querySelector<HTMLInputElement>('[data-field="tableName"] input')?.value).toBe(
@@ -430,6 +1000,12 @@ describe('visual code generator mode', () => {
     );
     expect(host.querySelector<HTMLInputElement>('[data-field="varName"] input')?.value).toBe(
       'ShopCoupon',
+    );
+    expect(host.querySelector<HTMLInputElement>('[data-field="tableComment"] input')?.value).toBe(
+      'Coupons',
+    );
+    expect(host.querySelector<HTMLInputElement>('[data-field="businessName"] input')?.value).toBe(
+      'Coupons',
     );
   });
 
@@ -458,6 +1034,7 @@ describe('visual code generator mode', () => {
       '../modules/create-table-designer.vue',
       '../modules/field-config-table.vue',
       '../modules/field-library.ts',
+      '../modules/column-rules.ts',
       '../modules/field-property-panel.vue',
       '../modules/history-list.vue',
       '../modules/preview-panel.vue',
@@ -523,7 +1100,7 @@ describe('developer tool texts follow the interface language', () => {
     isQuery: 1,
     isRequired: 0,
     name: 'title',
-    queryType: 'eq',
+    queryWhere: '=',
     tsType: 'string',
   } as const;
   const selects = {
@@ -604,6 +1181,8 @@ describe('developer tool texts follow the interface language', () => {
     useTexts({ commonFields: '常用字段' }, { commonFields: 'Common fields' });
     const host = await mount(FieldConfigTable, {
       modelValue: [],
+      schemaFields: [],
+      tableName: 'shop_order',
       selects,
       tableOptions: [],
     });
@@ -615,7 +1194,12 @@ describe('developer tool texts follow the interface language', () => {
 
   it('relabels the query operator of the selected field', async () => {
     useTexts({ equals: '等于' }, { equals: 'Equals' });
-    const host = await mount(FieldPropertyPanel, { field, selects, tableOptions: [] });
+    const host = await mount(FieldPropertyPanel, {
+      field,
+      selects,
+      tableName: 'shop_order',
+      tableOptions: [],
+    });
     const operator = () => texts(host, '.ant-select-selection-item');
     expect(operator()).toContain('等于');
 

@@ -2,12 +2,13 @@ package captcha
 
 import (
 	"bytes"
-	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"math"
 	"math/rand/v2"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 const (
@@ -57,7 +58,7 @@ func render(answer string) ([]byte, error) {
 	}
 	var buffer bytes.Buffer
 	if err := png.Encode(&buffer, img); err != nil {
-		return nil, fmt.Errorf("encode captcha image: %w", err)
+		return nil, gerror.Wrap(err, "encode captcha image")
 	}
 	return buffer.Bytes(), nil
 }

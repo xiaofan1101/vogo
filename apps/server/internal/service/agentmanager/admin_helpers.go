@@ -40,22 +40,12 @@ func userIDFromContext(ctx context.Context) int64 {
 	return bizctx.UserID(ctx)
 }
 
-func traceIDFromContext(ctx context.Context) string {
-	return bizctx.TraceID(ctx)
-}
-
 func (s *Service) withTenant(ctx context.Context, tenantID string, fn func(context.Context, gdb.TX) error) error {
 	return s.withTenantPropagation(ctx, tenantID, gdb.PropagationRequired, false, fn)
 }
 
 func (s *Service) withNewTenant(ctx context.Context, tenantID string, fn func(context.Context, gdb.TX) error) error {
 	return s.withTenantPropagation(ctx, tenantID, gdb.PropagationRequiresNew, false, fn)
-}
-
-// withAnyTenant 与 withTenant 相同，但已删除（可从回收站恢复）的租户也能进入。只用于密钥迁移这类
-// 必须覆盖全部存量数据的维护任务。
-func (s *Service) withAnyTenant(ctx context.Context, tenantID string, fn func(context.Context, gdb.TX) error) error {
-	return s.withTenantPropagation(ctx, tenantID, gdb.PropagationRequired, true, fn)
 }
 
 func (s *Service) withTenantPropagation(ctx context.Context, tenantID string, propagation gdb.Propagation, includeDeleted bool, fn func(context.Context, gdb.TX) error) error {

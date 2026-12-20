@@ -5,6 +5,7 @@ import (
 	"io"
 	"sort"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/google/pprof/profile"
 )
 
@@ -64,7 +65,7 @@ func Analyze(r io.Reader, sampleIndex int, withStacks bool) (*Analysis, error) {
 		return nil, err
 	}
 	if len(parsed.SampleType) == 0 {
-		return nil, fmt.Errorf("diagnostics: profile has no sample types")
+		return nil, gerror.New("diagnostics: profile has no sample types")
 	}
 	if sampleIndex < 0 || sampleIndex >= len(parsed.SampleType) {
 		sampleIndex = defaultSampleIndex(parsed)

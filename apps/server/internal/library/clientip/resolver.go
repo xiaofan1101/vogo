@@ -2,11 +2,12 @@
 package clientip
 
 import (
-	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
 	"strings"
+
+	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 type Resolver struct{ proxies []netip.Prefix }
@@ -16,7 +17,7 @@ func New(cidrs []string) (*Resolver, error) {
 	for _, raw := range cidrs {
 		p, err := netip.ParsePrefix(strings.TrimSpace(raw))
 		if err != nil || p.Bits() == 0 || p.Addr().Is4In6() {
-			return nil, fmt.Errorf("invalid trusted proxy CIDR %q", raw)
+			return nil, gerror.Newf("invalid trusted proxy CIDR %q", raw)
 		}
 		r.proxies = append(r.proxies, p.Masked())
 	}

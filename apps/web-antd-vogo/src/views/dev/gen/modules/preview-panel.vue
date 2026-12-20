@@ -55,10 +55,15 @@ async function handleCopy() {
         </div>
       </div>
       <a-space>
-        <a-button :loading="previewLoading" @click="emit('preview')">
+        <a-button :loading="previewLoading" :disabled="executeLoading" @click="emit('preview')">
           {{ $t('dev.texts.previewCode') }}
         </a-button>
-        <a-button :loading="executeLoading" type="primary" @click="emit('execute')">
+        <a-button
+          :loading="executeLoading"
+          :disabled="previewLoading"
+          type="primary"
+          @click="emit('execute')"
+        >
           {{ $t('dev.texts.generateCode') }}
         </a-button>
       </a-space>

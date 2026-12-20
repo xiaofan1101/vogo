@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
@@ -346,7 +347,7 @@ func parseTelemetryHistogram(raw string) ([]int64, error) {
 		return histogram, nil
 	}
 	if err := json.Unmarshal([]byte(raw), &histogram); err != nil {
-		return nil, fmt.Errorf("parse telemetry histogram: %w", err)
+		return nil, gerror.Wrap(err, "parse telemetry histogram")
 	}
 	return histogram, nil
 }

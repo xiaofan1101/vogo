@@ -113,12 +113,12 @@ const PreviewGroup = defineAsyncComponent(() =>
 const withDefaultPlaceholder = (
   component: Component,
   type: 'input' | 'select',
-  componentProps: Recordable<any> = {},
+  componentProps: Recordable<unknown> = {},
 ) => {
   return defineComponent({
     name: component.name,
     inheritAttrs: false,
-    setup: (props: any, { attrs, expose, slots }) => {
+    setup: (props: Recordable<unknown>, { attrs, expose, slots }) => {
       const placeholder = props?.placeholder || attrs?.placeholder || $t(`ui.placeholder.${type}`);
       // 透传组件暴露的方法
       const innerRef = ref();
@@ -355,7 +355,7 @@ function cropImage(file: File, aspectRatio: string | undefined) {
             },
             () =>
               h(VCropper, {
-                ref: (ref: any) => (cropperRef.value = ref),
+                ref: (instance) => (cropperRef.value = instance as typeof cropperRef.value),
                 img: objectUrl as string,
                 aspectRatio,
               }),
@@ -368,6 +368,29 @@ function cropImage(file: File, aspectRatio: string | undefined) {
   });
 }
 
+/** 带预览上传组件自己读取的属性，其余属性原样透传给 Upload；短横线写法是模板里的同名属性。 */
+interface PreviewUploadAttrs {
+  /** 裁剪比例，如 '1:1'。 */
+  'aspect-ratio'?: string;
+  aspectRatio?: string;
+  beforeUpload?: (file: UploadFile) => boolean | Promise<boolean>;
+  crop?: boolean;
+  disabled?: boolean;
+  draggable?: boolean;
+  'file-list'?: UploadProps['fileList'];
+  fileList?: UploadProps['fileList'];
+  handleChange?: (event: UploadChangeParam) => void;
+  'list-type'?: UploadProps['listType'];
+  listType?: UploadProps['listType'];
+  'max-size'?: number;
+  maxSize?: number;
+  modelValue?: UploadProps['fileList'];
+  multiple?: boolean;
+  onDragSort?: (oldIndex: number, newIndex: number) => void;
+  onHandleChange?: (event: UploadChangeParam) => void;
+  placeholder?: string;
+}
+
 /**
  * 带预览功能的上传组件
  */
@@ -375,7 +398,8 @@ const withPreviewUpload = () => {
   return defineComponent({
     name: Upload.name,
     emits: ['update:modelValue'],
-    setup(props: any, { attrs, slots, emit }: { attrs: any; emit: any; slots: any }) {
+    setup(props: Recordable<unknown>, { attrs: rawAttrs, slots, emit }) {
+      const attrs = rawAttrs as PreviewUploadAttrs;
       const previewVisible = ref<boolean>(false);
       const placeholder = attrs?.placeholder || $t('ui.placeholder.upload');
       const listType = attrs?.listType || attrs?.['list-type'] || 'text';
@@ -522,7 +546,8 @@ const withPreviewUpload = () => {
               onChange: handleChange,
               onPreview: handlePreview,
             },
-            renderUploadButton() as any,
+            // h() 的子节点参数不收 null，禁用时传 undefined 表示没有上传按钮。
+            renderUploadButton() ?? undefined,
           ),
         );
     },

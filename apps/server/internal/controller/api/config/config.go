@@ -106,15 +106,6 @@ func (c *cConfig) Notifications(ctx context.Context, req *configv1.Notifications
 	return nil, nil
 }
 
-func bearerToken(r *ghttp.Request) string {
-	value := strings.TrimSpace(r.GetHeader("Authorization"))
-	parts := strings.Fields(value)
-	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-		return ""
-	}
-	return parts[1]
-}
-
 func parseClientLabels(value string) (map[string]string, error) {
 	labels := make(map[string]string)
 	value = strings.TrimSpace(value)

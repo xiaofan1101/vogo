@@ -63,7 +63,7 @@ func TestIdentityPasswordLoginRejectsInvisibleCharactersPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, username := range []string{fmt.Sprintf("ldap​_%d", id), fmt.Sprintf("ldap\x01_%d", id), fmt.Sprintf("ldap‮_%d", id)} {
+		for _, username := range []string{fmt.Sprintf("ldap\u200b_%d", id), fmt.Sprintf("ldap\x01_%d", id), fmt.Sprintf("ldap\u202e_%d", id)} {
 			// 目录地址不可达：交给目录就会提示“暂时不可用”，在本地拒绝时提示凭据错误。
 			if _, err := IdentitySource().PasswordLogin(ctx, sourceID, username, "Guess-9274!"); err == nil || !strings.Contains(err.Error(), "企业账号验证失败") {
 				return fmt.Errorf("username %q must be rejected before asking the directory, got %v", username, err)

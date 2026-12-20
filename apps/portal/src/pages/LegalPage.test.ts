@@ -31,16 +31,21 @@ afterEach(() => {
   getLegalDocumentApi.mockReset();
 });
 
-async function mountLegal(kind: 'privacy' | 'terms') {
-  getLegalDocumentApi.mockImplementation(async (value: 'privacy' | 'terms') => DOCUMENTS[value]);
+async function renderLegal(kind: 'privacy' | 'terms') {
   const { default: LegalPage } = await import('./LegalPage.vue');
   const current = ref(kind);
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({ render: () => h(LegalPage, { kind: current.value }) });
   app.mount(host);
-  await vi.waitFor(() => expect(host.querySelector('h1')).not.toBeNull());
   return { app, current, host };
+}
+
+async function mountLegal(kind: 'privacy' | 'terms') {
+  getLegalDocumentApi.mockImplementation(async (value: 'privacy' | 'terms') => DOCUMENTS[value]);
+  const mounted = await renderLegal(kind);
+  await vi.waitFor(() => expect(mounted.host.querySelector('h1')).not.toBeNull());
+  return mounted;
 }
 
 describe('legal page', () => {
@@ -70,10 +75,7 @@ describe('legal page', () => {
 
   it('says so when the agreement cannot be loaded', async () => {
     getLegalDocumentApi.mockRejectedValue(new Error('network'));
-    const { default: LegalPage } = await import('./LegalPage.vue');
-    const host = document.createElement('div');
-    document.body.append(host);
-    createApp({ render: () => h(LegalPage, { kind: 'privacy' }) }).mount(host);
+    const { host } = await renderLegal('privacy');
     await nextTick();
     await vi.waitFor(() => expect(host.textContent).toContain(copy.legalUnavailable));
   });

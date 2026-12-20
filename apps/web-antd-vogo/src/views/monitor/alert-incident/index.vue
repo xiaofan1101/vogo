@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { MonitorOperationsApi } from '#/api/monitor/operations';
 
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -247,7 +249,7 @@ useFieldAccess('monitor:alert-incident');
         :pagination="pagination"
         row-key="id"
         @change="
-          (page: any) => {
+          (page: TablePaginationConfig) => {
             pagination.current = page.current || 1;
             loadData();
           }

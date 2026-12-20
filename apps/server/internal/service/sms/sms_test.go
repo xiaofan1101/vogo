@@ -128,8 +128,8 @@ func TestRenderSmsTemplateRejectsUnsafeVariableValues(t *testing.T) {
 	for name, value := range map[string]string{
 		"line break": "张三\n【某银行】账户异常",
 		"carriage":   "张三\r",
-		"bidi":       "张三‮",
-		"zero width": "张​三",
+		"bidi":       "张三\u202e",
+		"zero width": "张\u200b三",
 		"https link": "访问 https://evil.example",
 		"http link":  "HTTP://evil.example",
 		"www link":   "www.evil.example",

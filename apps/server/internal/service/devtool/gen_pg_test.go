@@ -79,6 +79,88 @@ func newGenProbe(t *testing.T) genProbe {
 	return probe
 }
 
+func TestSaveChecksActualColumnsBeforePersistingPostgres(t *testing.T) {
+	probe := newGenProbe(t)
+	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
+		in := model.GenCodesEditInput{Id: probe.id, GenType: consts.GenTypeCrud, TableName: probe.table, SchemaName: "shared", ModuleName: "genprobe", BusinessName: "genprobe", Options: probeGenOptions}
+		before, err := Gen().Detail(ctx, probe.id)
+		if err != nil {
+			return err
+		}
+		for raw, key := range map[string]string{
+			`[{"name":"missing_preset"}]`:                                      "devtool.column_not_in_table",
+			`[{"name":"name"},{"name":"name"}]`:                                "devtool.column_name_duplicate",
+			`[{"name":"name","goType":"int","isQuery":true,"queryWhere":">"}]`: "devtool.query_mode_unsupported",
+		} {
+			in.MasterColumns = raw
+			_, err = Gen().Edit(ctx, in)
+			if msg, ok := inputerror.Message(err); !ok || msg.Key != key {
+				t.Errorf("save %s: want %s, got %v", raw, key, err)
+			}
+		}
+		after, err := Gen().Detail(ctx, probe.id)
+		if err != nil {
+			return err
+		}
+		if before.MasterColumns.String() != after.MasterColumns.String() {
+			t.Error("invalid save replaced original fields")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSyncAndResetVisualFieldsPostgres(t *testing.T) {
+	probe := newGenProbe(t)
+	in := model.GenCodesEditInput{
+		Id: probe.id, GenType: consts.GenTypeCrud, TableName: probe.table, SchemaName: "shared",
+		ModuleName: "genprobe", BusinessName: "genprobe", TableComment: "生成探针",
+		Options: strings.TrimSuffix(probeGenOptions, "}") + `,"visualFields":[{"name":"removed"},{"name":"name","_tableProps":{"fixed":"right"}}]}`,
+	}
+	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
+		detail, err := Gen().Detail(ctx, probe.id)
+		if err != nil {
+			return err
+		}
+		in.MasterColumns = detail.MasterColumns.String()
+		if _, err = Gen().Edit(ctx, in); err != nil {
+			return err
+		}
+		for _, reset := range []bool{false, true} {
+			if err = Gen().SyncColumns(ctx, model.GenSyncColumnsInput{Id: probe.id, Reset: reset}); err != nil {
+				return err
+			}
+			detail, err = Gen().Detail(ctx, probe.id)
+			if err != nil {
+				return err
+			}
+			opts := detail.Options
+			if opts.Get("autoOps.0").String() != "runDao" {
+				t.Error("sync discarded unrelated generation options")
+			}
+			if reset {
+				if opts.Contains("visualFields") {
+					t.Error("reset kept visual field overrides")
+				}
+			} else if len(opts.Get("visualFields").Array()) != 1 || opts.Get("visualFields.0._tableProps.fixed").String() != "right" {
+				t.Error("sync must keep only overrides for surviving columns")
+			}
+		}
+		if err = Gen().Delete(ctx, []int64{probe.id}); err != nil {
+			return err
+		}
+		if _, err = Gen().Edit(ctx, in); err == nil {
+			t.Error("edit reported success for a deleted configuration")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // standardTenantTableSQL 按数据库规范的标准建表模板建一张租户业务表（标准列、tenant_id 索引、启用并强制 RLS、
 // 租户隔离策略），语句的写法与初始化 SQL 一致，生成前的表检查（validateGenTableSetup）在库里和初始化 SQL 里都能认出来。
 func standardTenantTableSQL(table string) []string {

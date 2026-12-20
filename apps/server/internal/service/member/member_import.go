@@ -3,13 +3,17 @@ package member
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemcsvio "vogo/internal/service/system/csvio"
 	"vogo/utility/tenantslots"
@@ -64,4 +68,65 @@ func existingImportMemberUsernames(ctx context.Context, tenantId string, records
 		return nil
 	})
 	return existing, err
+}
+
+// ImportCSV 逐行新建会员。进程内和每个租户同时运行的导入数有上限；账号已存在的行在写库前直接记失败，不做密码哈希。
+func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
+	release, err := acquireMemberImportSlot(bizctx.TenantIDOrDefault(ctx))
+	if err != nil {
+		return model.CSVImportResult{}, err
+	}
+	defer release()
+	records, err := systemcsvio.DecodeCSVImport(reader, []string{"username", "password"}, 2000)
+	if err != nil {
+		return model.CSVImportResult{}, systemcsvio.CsvImportClientError(err)
+	}
+	existing, err := existingImportMemberUsernames(ctx, bizctx.TenantIDOrDefault(ctx), records)
+	if err != nil {
+		return model.CSVImportResult{}, err
+	}
+	result := model.CSVImportResult{Errors: []string{}}
+	seenUsernames := make(map[string]struct{}, len(records))
+	for _, row := range records {
+		line, record := row.Line, row.Values
+		username := strings.TrimSpace(record["username"])
+		password := record["password"]
+		if username == "" || password == "" {
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_password_required"))
+			continue
+		}
+		normalizedUsername := normalizeMemberIdentity(username)
+		if _, exists := seenUsernames[normalizedUsername]; exists {
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_duplicate"))
+			continue
+		}
+		seenUsernames[normalizedUsername] = struct{}{}
+		if _, taken := existing[normalizedUsername]; taken {
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_exists"))
+			continue
+		}
+		gender, genderErr := systemcsvio.ParseCSVInt(record["gender"], 0)
+		if genderErr == nil && (gender < 0 || gender > 2) {
+			genderErr = inputerror.Invalid("member.import_gender_invalid")
+		}
+		levelId, levelErr := systemcsvio.ParseCSVInt64(record["level_id"], 0)
+		status, statusErr := systemcsvio.ParseCSVStatus(record["status"], consts.StatusEnabled)
+		if genderErr != nil || levelErr != nil || statusErr != nil {
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, systemcsvio.FirstCSVImportError(genderErr, levelErr, statusErr))
+			continue
+		}
+
+		err = s.Edit(ctx, &model.MemberEditInput{
+			Username: username, Password: password, Phone: record["phone"], Email: record["email"],
+			Nickname: record["nickname"], RealName: record["real_name"], Birthday: record["birthday"],
+			Gender: gender, LevelId: levelId,
+			Status: status, Remark: record["remark"],
+		})
+		if err != nil {
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, systemcsvio.SafeCSVWriteError(ctx, err))
+			continue
+		}
+		result.Imported++
+	}
+	return result, nil
 }

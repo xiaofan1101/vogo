@@ -3,7 +3,6 @@ package devtool
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/i18n"
@@ -61,14 +61,14 @@ func createVisualTableWithInitSQL(ctx context.Context, tableName, columnsJSON, c
 	written := false
 	err = genDDLDB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO pg_catalog, pg_temp"); err != nil {
-			return fmt.Errorf("收紧可视化建表 search_path 失败: %w", err)
+			return gerror.Wrap(err, "收紧可视化建表 search_path 失败")
 		}
 		if _, err := tx.ExecContext(ctx, "SELECT public.vogo_create_visual_table($1, $2::jsonb, $3)", tableName, columnsJSON, comment); err != nil {
-			return fmt.Errorf("执行受控可视化建表失败: %w", err)
+			return gerror.Wrap(err, "执行受控可视化建表失败")
 		}
 		block, err := visualTableInitSQL(ctx, tx, tableName)
 		if err != nil {
-			return fmt.Errorf("读取可视化建表的表结构失败: %w", err)
+			return gerror.Wrap(err, "读取可视化建表的表结构失败")
 		}
 		updated, err := insertBeforeFinalCommit(original, block)
 		if err != nil {
@@ -103,7 +103,7 @@ func visualTableInitSQL(ctx context.Context, tx gdb.TX, table string) (string, e
 		return "", err
 	}
 	if relation.IsEmpty() {
-		return "", fmt.Errorf("表 shared.%s 不存在", table)
+		return "", gerror.Newf("表 shared.%s 不存在", table)
 	}
 	oid, qualified := relation["oid"].Int64(), "shared."+relation["name"].String()
 	columns, err := tx.GetAll(`SELECT pg_catalog.quote_ident(a.attname) AS name, pg_catalog.format_type(a.atttypid, a.atttypmod) AS type,
@@ -201,7 +201,7 @@ func visualTableInitSQL(ctx context.Context, tx gdb.TX, table string) (string, e
 func insertBeforeFinalCommit(original []byte, block string) ([]byte, error) {
 	body := bytes.TrimRight(original, " \t\r\n")
 	if !bytes.HasSuffix(body, []byte("COMMIT;")) {
-		return nil, fmt.Errorf("初始化 SQL 不以 COMMIT; 结尾")
+		return nil, gerror.New("初始化 SQL 不以 COMMIT; 结尾")
 	}
 	head := bytes.TrimRight(body[:len(body)-len("COMMIT;")], " \t\r\n")
 	var out bytes.Buffer

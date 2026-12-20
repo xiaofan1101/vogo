@@ -99,6 +99,39 @@ describe('create table designer', () => {
     expect(host.querySelector('.ant-table-scroll-horizontal')).toBeNull();
   });
 
+  it('keeps focus while typing a column name and avoids reusing a name on add', async () => {
+    const { host } = await mountDesigner();
+    const input = rows(host).at(-1)!.querySelector<HTMLInputElement>('td input')!;
+    input.focus();
+    input.value = 'field_12';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    expect(document.activeElement).toBe(input);
+    await clickButton(host, 'dev.texts.addField');
+    expect(columnNames(host).slice(-2)).toEqual(['field_12', 'field_13']);
+  });
+
+  it('does not add an existing common or sort column again with surrounding spaces', async () => {
+    const { designer, host } = await mountDesigner();
+    designer.value!.columns.find((column) => column.name === 'remark')!.name = ' remark ';
+    await clickButton(host, 'dev.texts.addCommonFields');
+    await clickButton(host, 'dev.texts.sortOrder');
+    designer.value!.columns.at(-1)!.name = ' sort ';
+    await flush();
+    await clickButton(host, 'dev.texts.sortOrder');
+    await enterTableName(host, 'shop_order');
+    api.createTable.mockResolvedValue({ tableName: 'shop_order' });
+    await clickButton(host, 'dev.texts.createAndImport');
+    const columns = api.createTable.mock.lastCall?.[0].columns;
+    expect(columns).toHaveLength(SHARED_COLUMNS.length + 2);
+    expect(columns.at(-1)).toMatchObject({
+      name: 'sort',
+      sqlType: 'integer',
+      nullable: false,
+      defaultValue: '0',
+    });
+  });
+
   // 租户隔离字段供后端按租户隔离数据，名称、类型、主键、可空、默认值都不能改，也不能删。
   it('locks the tenant isolation column', async () => {
     const { host } = await mountDesigner();
@@ -141,7 +174,7 @@ describe('create table designer', () => {
       nullable: false,
       sqlType: 'varchar(32)',
     });
-    expect(created).toHaveBeenCalledWith('shop_coupon');
+    expect(created).toHaveBeenCalledWith('shop_coupon', '');
   });
 
   it('refuses to create a table without the tenant isolation column', async () => {

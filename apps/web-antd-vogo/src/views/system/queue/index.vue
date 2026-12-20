@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TablePaginationConfig } from 'ant-design-vue';
+
 import type { SystemOperationsApi } from '#/api/system/operations';
 
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -269,7 +271,7 @@ onMounted(loadData);
           <a-select
             :value="search.queue"
             style="width: 220px"
-            @change="(queue: any) => selectQueue(String(queue))"
+            @change="(queue: unknown) => selectQueue(String(queue))"
           >
             <a-select-option v-for="item in overview" :key="item.queue" :value="item.queue">
               {{ queueName(item.queue) }}
@@ -322,7 +324,7 @@ onMounted(loadData);
         :row-selection="batchActions.length ? rowSelection : undefined"
         row-key="id"
         @change="
-          (page: any) => {
+          (page: TablePaginationConfig) => {
             pagination.current = page.current || 1;
             pagination.pageSize = page.pageSize || pagination.pageSize;
             loadData();

@@ -5,6 +5,9 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path/filepath"
+	"sort"
+	"strings"
 	"testing"
 )
 
@@ -93,4 +96,38 @@ func AssertCallOutsideFunctionLiteral(t *testing.T, source, method, callName str
 	if !found {
 		t.Fatalf("%s no longer calls %s", method, callName)
 	}
+}
+
+// ParsePackage 解析目录下全部非测试 Go 文件，把声明和导入合进一个文件返回：函数在包内按主题分文件，检查不依赖它落在哪个文件。
+func ParsePackage(t *testing.T, dir string, mode parser.Mode) *ast.File {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	if len(names) == 0 {
+		t.Fatalf("no Go source in %s", dir)
+	}
+	fset := token.NewFileSet()
+	var merged *ast.File
+	for _, name := range names {
+		parsed, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, mode)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if merged == nil {
+			merged = &ast.File{Name: parsed.Name}
+		}
+		merged.Decls = append(merged.Decls, parsed.Decls...)
+		merged.Imports = append(merged.Imports, parsed.Imports...)
+	}
+	return merged
 }

@@ -35,7 +35,7 @@ func (s *Service) runtimeValueForTenant(ctx context.Context, tenantId, key strin
 
 	var value string
 	var ok bool
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		value, ok, err = s.RuntimeValueForTenantTx(ctx, tx, tenantId, key)
 		return err
@@ -94,13 +94,13 @@ func (s *Service) RuntimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenant
 
 // platformRuntimeValue 在独立的平台事务中读取平台级配置，不改变调用方事务的租户上下文。
 func (s *Service) platformRuntimeValue(ctx context.Context, key string) (string, bool, error) {
-	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
+	scope, err := tenancy.GetTenantScope(ctx, consts.DefaultTenantId)
 	if err != nil {
 		return "", false, err
 	}
 	var value string
 	var ok bool
-	err = tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		value, ok, err = s.RuntimeValueForTenantTx(ctx, tx, consts.DefaultTenantId, key)
 		return err

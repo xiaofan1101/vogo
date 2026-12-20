@@ -36,7 +36,7 @@ import (
 )
 
 func (s *Service) ProcessQueued(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
+	scopes, err := tenancy.ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func (s *Service) ProcessQueued(ctx context.Context) error {
 
 func (s *Service) claimNext(ctx context.Context, tenantID string) (entity.SysExportTask, bool, error) {
 	var task entity.SysExportTask
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantID, Status: "running"}).
 			Where("started_at < ?", time.Now().Add(-30*time.Minute)).Data(do.SysExportTask{Status: "queued", Progress: 0,
 			StartedAt: nil, Error: "export.lease_expired_requeued", TextParams: i18n.ParamsJSON(nil)}).Update(); err != nil {
@@ -134,7 +134,7 @@ func (s *Service) processClaimed(ctx context.Context, task entity.SysExportTask)
 	if retentionDays > 90 {
 		retentionDays = 90
 	}
-	err = tenancy.Service().WithTenantContext(workerCtx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(workerCtx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 			return err
 		}
@@ -178,7 +178,7 @@ func deleteUnlinkedExportFile(ctx context.Context, tenantID string, attachmentID
 func (s *Service) failClaimed(ctx context.Context, task entity.SysExportTask, cause error) error {
 	reason := exportFailureReason(ctx, task, cause)
 	var failed bool
-	err := tenancy.Service().WithTenantContext(ctx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: task.Id, TenantId: task.TenantId, Status: "running"}).
 			Data(do.SysExportTask{Status: "failed", Progress: 0, Error: reason.Key, TextParams: i18n.ParamsJSON(reason.Params), FinishedAt: gtime.Now()}).Update()
 		if err != nil {
@@ -424,7 +424,7 @@ func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsho
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output *model.OperLogListOutput
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 			return err
 		}
@@ -451,7 +451,7 @@ func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsh
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output *model.LoginLogListOutput
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 			return err
 		}

@@ -40,7 +40,7 @@ func TestCronProcessKillPreservesQueueAndDoesNotReplayUnknownPostgres(t *testing
 	processcheck.Start(t, "TestCronProcessWorker", "cron-restarted-b", env)
 	status := func(request string, want int) (bool, error) {
 		matches := false
-		err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			value, err := tx.Ctx(ctx).Raw(`SELECT status FROM sys_cron_log WHERE tenant_id=$1 AND request_id=$2`, tenant, "manual:"+request).Value()
 			matches = value != nil && !value.IsNil() && value.Int() == want
 			return err

@@ -35,7 +35,7 @@ func enableTenantSmsChannel(t *testing.T, ctx context.Context, tenantID string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.NotificationChannel.Ctx(ctx).TX(tx).Data(do.NotificationChannel{Id: channelID, TenantId: tenantID, Channel: "sms", Status: 1, Settings: gjson.New(settings)}).Insert()
 		return err
 	})

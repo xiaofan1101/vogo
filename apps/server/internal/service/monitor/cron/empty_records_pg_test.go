@@ -38,7 +38,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := tenancy.Service().WithTenantContext(ctx, tenantID, test.run)
+			err := tenancy.WithTenantContext(ctx, tenantID, test.run)
 			if err == nil || errors.Is(err, sql.ErrNoRows) || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("missing record: got %v, want business error containing %q", err, test.want)
 			}

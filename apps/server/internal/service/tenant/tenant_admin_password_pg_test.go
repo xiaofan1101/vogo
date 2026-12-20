@@ -38,7 +38,7 @@ func resetTargetTenant(ctx context.Context, tx gdb.TX, withAdmin bool) (string, 
 		return "", nil, err
 	}
 	users := []int64{snowflake.GenID(), snowflake.GenID()}
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for i, id := range users {
 			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: tenantID, Username: fmt.Sprintf("u%d_%d", i, id), Password: "unusable-test-hash",
 				RealName: "租户用户", Status: consts.StatusEnabled, LocalLoginEnabled: true, LockedUntil: gtime.New(time.Now().Add(time.Hour))}).Insert(); err != nil {
@@ -92,7 +92,7 @@ func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 			return fmt.Errorf("an ordinary user must not be reset while the tenant has an admin, got %v", err)
 		}
 		const versionBefore = 1
-		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			_, err := tx.Exec("INSERT INTO shared.auth_session_version (tenant_id, principal_type, principal_id, version) VALUES ($1, 'admin', $2, $3)", tenantID, users[0], versionBefore)
 			return err
 		}); err != nil {
@@ -108,7 +108,7 @@ func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 		if err := systemcredential.ValidatePassword(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID}), out.TemporaryPassword); err != nil {
 			return fmt.Errorf("temporary password must satisfy the policy: %w", err)
 		}
-		return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			return assertTenantAdminReset(ctx, tx, tenantID, users[0], versionBefore, out.TemporaryPassword, f.OperationLog.Changes())
 		})
 	})
@@ -128,7 +128,7 @@ func TestPlatformResetTenantAdminPasswordClearsMfaPostgres(t *testing.T) {
 			return err
 		}
 		admin := users[0]
-		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			_, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantID, Id: admin}).
 				Data(g.Map{"mfa_secret": "sealed-test-secret", "mfa_enabled_at": gtime.Now(), "mfa_last_used_step": 42, "mfa_recovery_codes": `["unused-hash"]`}).Update()
 			if err != nil {
@@ -143,7 +143,7 @@ func TestPlatformResetTenantAdminPasswordClearsMfaPostgres(t *testing.T) {
 		if _, err := Default().ResetAdminPassword(ctx, tenantID, admin, true, f.OperatorCode); err == nil {
 			return errors.New("master key failure must block password reset")
 		}
-		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			row, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantID, Id: admin}).Fields("password,mfa_secret").One()
 			if err != nil {
 				return err
@@ -167,7 +167,7 @@ func TestPlatformResetTenantAdminPasswordClearsMfaPostgres(t *testing.T) {
 		if !out.MfaCleared || !out.IPAllowlistCleared {
 			return fmt.Errorf("the result must say the second factor and the IP allowlist were cleared: %+v", out)
 		}
-		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			row, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantID, Id: admin}).
 				Fields("mfa_secret, mfa_enabled_at, mfa_last_used_step, mfa_recovery_codes::text AS codes").One()
 			if err != nil {

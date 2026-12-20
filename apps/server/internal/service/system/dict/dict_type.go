@@ -55,7 +55,7 @@ func (s *DictTypeService) List(ctx context.Context, req *model.DictTypeListInput
 			Order(listfilter.Order(ctx, "dictType", "", "type ASC, id ASC")).Scan(items)
 	}
 	output := &model.DictTypeListOutput{Items: []model.DictTypeItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if tenant == consts.DefaultTenantId {
 			total, err := query(ctx, tx, tenant).Count()
 			if err != nil {
@@ -132,7 +132,7 @@ func tenantDictTypesWithPlatformTx(
 
 // Create 新增字典类型
 func (s *DictTypeService) Create(ctx context.Context, req *model.DictTypeCreateInput) error {
-	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		return createDictTypeTx(ctx, tx, req)
 	}))
 }
@@ -142,7 +142,7 @@ func (s *DictTypeService) Update(ctx context.Context, req *model.DictTypeUpdateI
 	if req.Id <= 0 {
 		return inputerror.Invalid("common.id_required")
 	}
-	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		return updateDictTypeTx(ctx, tx, req)
 	}))
 }
@@ -223,7 +223,7 @@ func (s *DictTypeService) Delete(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return err
 	}
-	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			root := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: id})
 			row, err := root.Fields("id,is_builtin").LockUpdate().One()
@@ -256,7 +256,7 @@ func (s *DictTypeService) SetStatus(ctx context.Context, ids []int64, status int
 	if err != nil {
 		return err
 	}
-	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if status != consts.StatusEnabled {
 			builtin, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), IsBuiltin: true}).WhereIn("id", ids).Count()
 			if err != nil {

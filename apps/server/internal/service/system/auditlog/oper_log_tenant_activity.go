@@ -35,7 +35,7 @@ type tenantActivityRow struct {
 func (s *OperLogService) TenantActivities(ctx context.Context, targetTenantId string) ([]model.TenantActivityItem, error) {
 	tenantId := bizctx.TenantID(ctx)
 	var rows []tenantActivityRow
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err

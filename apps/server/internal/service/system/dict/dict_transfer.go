@@ -45,7 +45,7 @@ func (s *DictTypeService) Export(ctx context.Context, ids []int64) (*model.DictT
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	result := &model.DictTransfer{Dictionaries: []model.DictTransferType{}}
-	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var types []entity.SysDictType
 		if err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: tenant}).WhereIn("id", ids).
 			OrderAsc("type").OrderAsc("id").Scan(&types); err != nil {
@@ -93,7 +93,7 @@ func (s *DictTypeService) Import(ctx context.Context, data *model.DictTransfer) 
 	if err != nil {
 		return result, err
 	}
-	err = invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err = invalidateDictOptionsAfter(ctx, tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, dictionary := range data.Dictionaries {
 			if err := importDictTypeTx(ctx, tx, dictionary, access); err != nil {
 				return err

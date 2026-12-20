@@ -56,7 +56,7 @@ func renewalTenantFixture(t *testing.T) (context.Context, string, string, time.T
 func cleanupRenewalNotices(t *testing.T, tenant string) {
 	t.Helper()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId})
-	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM admin_notice_recipient WHERE tenant_id='default' AND notice_id IN (
 			SELECT id FROM admin_notice WHERE tenant_id='default' AND source_key LIKE 'tenant-renewal-order:%' AND content LIKE $1)`, "%（"+tenant+"）%"); err != nil {
 			return err
@@ -264,7 +264,7 @@ func TestTenantRenewalPaymentExtendsExpiryPostgres(t *testing.T) {
 func countPlatformRenewalNotices(orderId string) (int, error) {
 	count := 0
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId})
-	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		value, err := tx.GetValue("SELECT COUNT(*) FROM admin_notice WHERE tenant_id='default' AND source_key LIKE $1", "tenant-renewal-order:"+orderId+":%")
 		count = value.Int()
 		return err

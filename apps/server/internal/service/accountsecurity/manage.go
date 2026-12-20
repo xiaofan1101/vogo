@@ -174,7 +174,7 @@ func Overview(ctx context.Context, member bool, id int64) (*model.AccountSecurit
 	}
 	out := &model.AccountSecurity{}
 	var showPhone, showEmail bool
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		a, err := loadTx(ctx, tx, member, id, false)
 		if err != nil {
 			return err
@@ -299,7 +299,7 @@ func Apply(ctx context.Context, c model.SecurityCommand) error {
 	var pending []delivery
 	var device target
 	txCtx, afterCommit := tenancy.WithAfterCommitHooks(ctx)
-	err = tenancy.Service().WithTenantContext(txCtx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(txCtx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		// 后台账号的锁定由 systemuser.Lock 自己守住最后一个可用管理员，这里只为有效期守。
 		var admins systemguard.TenantAdminGuard
 		if !c.Member && c.Action == "validity" {
@@ -350,7 +350,7 @@ func Apply(ctx context.Context, c model.SecurityCommand) error {
 		if err != nil {
 			return err
 		}
-		if err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			return device.recordTx(ctx, tx, c.Action)
 		}); err != nil {
 			return err

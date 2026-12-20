@@ -32,7 +32,7 @@ func (s *Service) UnlockScreen(ctx context.Context, password string) error {
 		return err
 	}
 	defer release()
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var user entity.AdminUser
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields("id, password, identity_source_id, local_login_enabled").

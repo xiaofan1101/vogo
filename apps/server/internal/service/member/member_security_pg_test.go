@@ -37,7 +37,7 @@ func TestMemberLoginEnforcesSecurityRequirementsPostgres(t *testing.T) {
 	first := registerPortalMemberForTest(t, ctx, password)
 	set := func(data do.TenantMember) {
 		t.Helper()
-		if err := tenancy.Service().WithTenantContext(ctx, first.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, first.TenantId, func(ctx context.Context, tx gdb.TX) error {
 			_, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: first.TenantId, Id: first.MemberId}).Data(data).Update()
 			return err
 		}); err != nil {
@@ -219,7 +219,7 @@ func TestRequestSessionReusePostgres(t *testing.T) {
 		t.Fatal("revoked session accepted on next request")
 	}
 	b := registerPortalMemberForTest(t, ctx, "Member-Reuse-123!")
-	if err = tenancy.Service().WithTenantContext(ctx, b.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err = tenancy.WithTenantContext(ctx, b.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		return systemsession.BumpMemberSessionVersionTx(ctx, tx, b.TenantId, b.MemberId)
 	}); err != nil {
 		t.Fatal(err)

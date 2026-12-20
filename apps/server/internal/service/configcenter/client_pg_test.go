@@ -53,7 +53,7 @@ func withClientTenant(t *testing.T, run func(ctx context.Context, tx gdb.TX, ten
 		}
 	})
 	rollback := errors.New("rollback config client fixtures")
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := run(ctx, tx, tenantID); err != nil {
 			return err
 		}

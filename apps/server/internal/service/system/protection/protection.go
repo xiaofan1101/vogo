@@ -35,7 +35,7 @@ func Confirm(ctx context.Context, code string) (context.Context, error) {
 		return ctx, err
 	}
 	defer attempt.Settle()
-	err = tenancy.Service().WithNewTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithNewTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenant, actor)
 		if err != nil {
 			return err
@@ -82,7 +82,7 @@ func Require(ctx context.Context) error {
 	if proof, ok := ctx.Value(confirmationKey{}).(confirmation); ok && proof.actor == actor && proof.tenant == tenant {
 		return nil
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		state, err := systemcredential.ReadAccountMfaStateTx(ctx, tx, tenant, actor)
 		if err != nil {
 			return err
@@ -103,7 +103,7 @@ func VerifyOperatorCode(ctx context.Context, code string) error {
 // Write 在服务自己提交或并入请求事务两种情况下，均只在最外层提交后运行通知。
 func Write(ctx context.Context, tenant string, fn func(context.Context, gdb.TX) error) error {
 	scoped, committed := tenancy.WithAfterCommitHooks(ctx)
-	if err := tenancy.Service().WithTenantContext(scoped, tenant, fn); err != nil {
+	if err := tenancy.WithTenantContext(scoped, tenant, fn); err != nil {
 		return err
 	}
 	tenancy.AfterCommit(ctx, committed)
@@ -113,7 +113,7 @@ func Write(ctx context.Context, tenant string, fn func(context.Context, gdb.TX) 
 // GrantChange 必须在取得其他行锁前调用。只有原有管理权限全部失去才需要复核。
 func GrantChange(ctx context.Context, tenant string, track bool, fn func(context.Context, gdb.TX) error) error {
 	if !track {
-		return tenancy.Service().WithTenantContext(ctx, tenant, fn)
+		return tenancy.WithTenantContext(ctx, tenant, fn)
 	}
 	return Write(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemguard.LockTenantGrantTx(ctx, tx, tenant); err != nil {

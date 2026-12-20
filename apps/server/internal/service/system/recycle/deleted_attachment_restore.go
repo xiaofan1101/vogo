@@ -28,7 +28,7 @@ type deletedAttachmentProofKey struct{}
 // happens after it commits. The mutation rechecks the same locator under lock.
 func verifyDeletedAttachments(ctx context.Context, ids []int64) (context.Context, error) {
 	proofs := map[int64]deletedAttachmentProof{}
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		resource, err := authorizeDeletedData(ctx, "system:attachment", "restore")
 		if err != nil {
 			return err

@@ -26,7 +26,7 @@ func (s *MonitorService) AlertIncidentList(ctx context.Context, input *model.Mon
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorAlertIncidentListOutput{Items: []model.MonitorAlertIncidentItem{}}
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).As("i").LeftJoin("monitor_alert_rule r", "r.id=i.rule_id AND r.tenant_id=i.tenant_id").
 			Where("i.tenant_id", tenantId)
 		if input.Status != "" {
@@ -62,7 +62,7 @@ func (s *MonitorService) AlertIncidentList(ctx context.Context, input *model.Mon
 func (s *MonitorService) AlertIncidentDetail(ctx context.Context, id int64) (*model.MonitorAlertIncidentItem, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var item model.MonitorAlertIncidentItem
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var row struct {
 			entity.MonitorAlertIncident
 			RuleName string `json:"rule_name"`
@@ -111,7 +111,7 @@ func (s *MonitorService) AlertIncidentResolve(ctx context.Context, id int64) err
 
 func (s *MonitorService) updateAlertIncidentStatus(ctx context.Context, id int64, status string) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		states := []string{"firing"}
 		data := do.MonitorAlertIncident{Status: status}
 		if status == "acknowledged" {
@@ -136,5 +136,5 @@ func (s *MonitorService) updateAlertIncidentStatus(ctx context.Context, id int64
 }
 
 func (s *MonitorService) BatchAlertIncidentAcknowledge(ctx context.Context, ids []int64) error {
-	return tenancy.Service().Batch(ctx, ids, s.AlertIncidentAcknowledge)
+	return tenancy.Batch(ctx, ids, s.AlertIncidentAcknowledge)
 }

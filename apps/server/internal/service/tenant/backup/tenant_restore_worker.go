@@ -313,7 +313,7 @@ func recordTenantRestoreLog(ctx context.Context, run tenantRestoreRun, renamed [
 		after["renamedAdmins"] = renamed
 	}
 	title, params := systemauditlog.OperationLogTitle("platform", "restore-finished")
-	err = tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: run.createdBy,
 			Username: run.createdByName, Title: title, TextParams: systemauditlog.OperationLogTitleParams(params), Method: "POST",
 			Url: tenantRestoreRoute, RequestBody: string(request),

@@ -160,7 +160,7 @@ func Update(ctx context.Context, in UpdateInput) error {
 	}
 	after.SigningKey = signingKey
 	userID := bizctx.UserID(ctx)
-	err = tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		return saveSettingsTx(ctx, tx, after, userID)
 	})
 	if err != nil {
@@ -325,7 +325,7 @@ func auditView(settings envelope.Settings) map[string]any {
 func notifyPlatformAdmins(ctx context.Context, master envelope.MasterKeyConfig, userID int64, reset bool) {
 	operator := bizctx.Username(ctx)
 	stamp := master.AddedAt
-	err := tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		admins, err := systemguard.TenantAdminUserIdsTx(ctx, tx, consts.DefaultTenantId)
 		if err != nil {
 			return err
@@ -351,7 +351,7 @@ func notifyPlatformAdmins(ctx context.Context, master envelope.MasterKeyConfig, 
 
 // notifyLocalKeySynced 给平台租户的全部管理员各发一条站内信：本地主密钥被同步到了哪些 Server 节点。
 func notifyLocalKeySynced(ctx context.Context, fingerprint, requestID, nodes, operator string) {
-	err := tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		admins, err := systemguard.TenantAdminUserIdsTx(ctx, tx, consts.DefaultTenantId)
 		if err != nil {
 			return err

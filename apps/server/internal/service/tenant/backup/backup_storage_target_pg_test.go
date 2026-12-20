@@ -105,7 +105,7 @@ func chooseBackupStorage(t *testing.T, ctx context.Context, id int64) {
 		}
 		return
 	}
-	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		def, _ := systemconfig.DefinitionFor(systemconfig.TenantBackupStorageKey)
 		return systemconfig.New().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
 			TenantId: consts.DefaultTenantId, Key: def.Key, Value: strconv.FormatInt(id, 10), Name: i18n.Text(i18n.Default, systemconfig.NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind),

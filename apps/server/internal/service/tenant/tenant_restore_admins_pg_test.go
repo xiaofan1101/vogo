@@ -27,7 +27,7 @@ import (
 func adminSessionVersion(t *testing.T, ctx context.Context, tenantID string, adminID int64) int64 {
 	t.Helper()
 	var version int64
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		version, err = systemsession.EnsureAdminSessionVersionTx(ctx, tx, tenantID, adminID)
 		return err

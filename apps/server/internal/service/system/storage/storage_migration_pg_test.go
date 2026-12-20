@@ -226,7 +226,7 @@ func TestStorageMigrationSkipsFilesOwnedByTheDeleteQueuePostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), `UPDATE shared.sys_attachment_delete_queue SET purge_requested=TRUE, status='pending' WHERE tenant_id=$1 AND attachment_id=$2 AND status='failed'`, tenant, busy); err != nil {
 		t.Fatal(err)
 	}
-	err = tenancy.Service().WithTenantContext(platformContext(), tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(platformContext(), tenant, func(ctx context.Context, tx gdb.TX) error {
 		return repointAttachmentTx(ctx, tx, tenant, source, systemattachment.StorageConfig{Id: target}, busy, &systemattachment.StoredAttachmentObject{Driver: "local", Path: "x"}, systemattachment.AttachmentObjectLocator{Driver: "local", Path: "x"}, "snapshot")
 	})
 	if err == nil {

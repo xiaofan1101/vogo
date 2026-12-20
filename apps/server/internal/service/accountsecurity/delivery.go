@@ -218,7 +218,7 @@ func ConfirmContact(ctx context.Context, channel, code, password string) error {
 		return err
 	}
 	tenant, id := bizctx.TenantID(ctx), bizctx.UserID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var u entity.AdminUser
 		where := do.AdminUser{TenantId: tenant, Id: id}
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id,email,phone").Where(where).LockUpdate().Scan(&u); err != nil {

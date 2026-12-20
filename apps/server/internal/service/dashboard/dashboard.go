@@ -39,7 +39,7 @@ func (s *Service) GetStats(ctx context.Context) (*model.DashboardStatsOutput, er
 		registerTrend   []model.DashboardTrend
 		activeTrend     []model.DashboardTrend
 	)
-	if err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		if tenantId == "default" {
 			// 租户总数属于平台视角，普通租户不能看到该统计。

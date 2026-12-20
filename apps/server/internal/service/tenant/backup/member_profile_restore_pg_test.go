@@ -42,7 +42,7 @@ func newMemberRestoreTenant(t *testing.T) string {
 
 func execMemberSQL(t *testing.T, tenantID, statement string, args ...any) {
 	t.Helper()
-	if err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, err := tx.ExecContext(ctx, statement, args...)
 		return err
 	}); err != nil {

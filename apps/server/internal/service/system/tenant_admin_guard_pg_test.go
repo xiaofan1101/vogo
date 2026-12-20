@@ -154,7 +154,7 @@ func TestConcurrentAdminRemovalsQueueOnTheTenantAdminLockPostgres(t *testing.T) 
 	}
 	verified := func(id int64) context.Context {
 		var code string
-		if err := tenancy.Service().WithTenantContext(seed.as(id), seed.tenant, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(seed.as(id), seed.tenant, func(ctx context.Context, tx gdb.TX) error {
 			var err error
 			code, err = bizfixture.EnableOperatorMfa(ctx, tx, seed.tenant, id)
 			return err

@@ -59,7 +59,7 @@ func (s *Service) Providers(ctx context.Context) ([]model.IdentityPublicProvider
 		return nil, err
 	}
 	out := []model.IdentityPublicProvider{}
-	err = tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		return dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: bizctx.TenantID(ctx), Status: 1}).WhereNotIn("kind", []string{"moka", "beisen"}).Fields("id,name,kind").Order("id").Limit(50).Scan(&out)
 	})
 	return out, err
@@ -71,7 +71,7 @@ func publicIdentitySource(ctx context.Context, id int64) (context.Context, entit
 	if err != nil {
 		return ctx, source, cfg, err
 	}
-	err = tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		source, err = sourceTx(ctx, tx, id, false)
 		if err != nil {
@@ -111,7 +111,7 @@ func (s *Service) Authorize(ctx context.Context, id int64) (string, string, erro
 	if err != nil {
 		return "", "", err
 	}
-	err = tenancy.Service().WithTenantContext(ctx, source.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, source.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		current, err := sourceTx(ctx, tx, id, true)
 		if err != nil {
 			return err
@@ -132,7 +132,7 @@ func (s *Service) Callback(ctx context.Context, state, code, browser string) (*m
 		return nil, directory.ErrCredentials
 	}
 	var ticket entity.AdminIdentityTicket
-	err = tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		ticket, err = consumeIdentityTicketTx(ctx, tx, state, browser)
 		return err
@@ -286,7 +286,7 @@ func identityEntryLoginGate(ctx context.Context, sourceId int64, typed string, e
 // identityFailureLockCheck 检查这个 IP 是否因登录失败过多被暂停登录该名字。
 func identityFailureLockCheck(ctx context.Context, name string) error {
 	tenantId := bizctx.TenantID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		locked, err := systemauditlog.LoginFailureLockedTx(ctx, tx, tenantId, name, bizctx.ClientIP(ctx), nil)
 		if err != nil {
 			return err
@@ -304,7 +304,7 @@ func completeIdentityLogin(ctx context.Context, source entity.AdminIdentitySourc
 	}
 	var username string
 	var externalID int64
-	err := tenancy.Service().WithTenantContext(ctx, source.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, source.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemorg.LockEmployeeDirectoryTx(ctx, tx); err != nil {
 			return err
 		}
@@ -360,7 +360,7 @@ func (s *Service) Accounts(ctx context.Context, q model.IdentityQuery) ([]model.
 	}
 	items := []model.IdentityAccount{}
 	total := 0
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		source, err := sourceTx(ctx, tx, q.SourceId, false)
 		if err != nil {
 			return err
@@ -412,7 +412,7 @@ func (s *Service) Bind(ctx context.Context, identityID, userID int64) error {
 		return err
 	}
 	tenant := bizctx.TenantID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemorg.LockEmployeeDirectoryTx(ctx, tx); err != nil {
 			return err
 		}
@@ -525,7 +525,7 @@ func (s *Service) Runs(ctx context.Context, q model.IdentityQuery) ([]model.Iden
 	}
 	items := []model.IdentitySyncRun{}
 	total := 0
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		query := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: bizctx.TenantID(ctx), SourceId: q.SourceId})
 		var err error
 		total, err = query.Clone().Count()
@@ -552,7 +552,7 @@ func (s *Service) Items(ctx context.Context, q model.IdentityQuery) ([]model.Ide
 	}
 	items := []model.IdentitySyncItem{}
 	total := 0
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
 		sourceId, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: q.RunId}).Fields("source_id").Value()
 		if err != nil {

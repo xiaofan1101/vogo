@@ -112,7 +112,7 @@ func TestMonitorObservabilitySummarizesRequestBucketsPostgres(t *testing.T) {
 	}
 
 	// P95 告警只看规则窗口（60 分钟）里的行：只有 30 分钟前那两行。
-	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		value, available, err := monitorAlertMetricValueTx(ctx, tx, entity.MonitorAlertRule{TenantId: tenant, Metric: "request.p95_ms", WindowMinutes: 60}, now)
 		if err != nil {
 			return err

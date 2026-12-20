@@ -95,7 +95,7 @@ func (s *TenantService) AdminCandidates(ctx context.Context, tenantID string) (*
 		return nil, err
 	}
 	output := &model.TenantAdminCandidatesOutput{Items: []model.TenantAdminCandidate{}}
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		rows, fallbackAll, err := tenantAdminCandidatesTx(ctx, tx, tenantID)
 		if err != nil {
 			return err

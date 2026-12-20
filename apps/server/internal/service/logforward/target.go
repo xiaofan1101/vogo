@@ -67,7 +67,7 @@ func isPlatform(ctx context.Context) bool {
 func (s *Service) List(ctx context.Context) ([]model.LogForwardTarget, error) {
 	tenantID := bizctx.TenantID(ctx)
 	var rows []entity.LogForwardTarget
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		return dao.LogForwardTarget.Ctx(ctx).TX(tx).Where(do.LogForwardTarget{TenantId: tenantID}).OrderAsc("name").Scan(&rows)
 	})
 	if err != nil {
@@ -129,7 +129,7 @@ func (s *Service) Create(ctx context.Context, in model.LogForwardTargetCreateInp
 		return 0, err
 	}
 	var saved entity.LogForwardTarget
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 
 		id := snowflake.GenID()
 
@@ -174,7 +174,7 @@ func (s *Service) Update(ctx context.Context, in model.LogForwardTargetUpdateInp
 		before    *entity.LogForwardTarget
 		stoppedAt []string
 	)
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 
 		current, err := loadTargetTx(ctx, tx, tenantID, in.Id)
 		if err != nil {
@@ -236,7 +236,7 @@ func (s *Service) BatchSetEnabled(ctx context.Context, ids []int64, enabled bool
 		stoppedAt     []string
 	}
 	changes := make([]change, 0, len(ids))
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			var ch change
 			var err error
@@ -290,7 +290,7 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 		before    entity.LogForwardTarget
 		stoppedAt []string
 	)
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		if before, err = loadTargetTx(ctx, tx, tenantID, id); err != nil {
 			return err
@@ -326,7 +326,7 @@ func (s *Service) Resend(ctx context.Context, in model.LogForwardResendInput) er
 		return inputerror.Invalid("logforward.resend_time_invalid")
 	}
 	tenantID := bizctx.TenantID(ctx)
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		target, err := loadTargetTx(ctx, tx, tenantID, in.Id)
 		if err != nil {
 			return err
@@ -360,7 +360,7 @@ func (s *Service) Resend(ctx context.Context, in model.LogForwardResendInput) er
 func (s *Service) Test(ctx context.Context, id int64) error {
 	tenantID := bizctx.TenantID(ctx)
 	var target entity.LogForwardTarget
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		target, err = loadTargetTx(ctx, tx, tenantID, id)
 		return err
@@ -560,7 +560,7 @@ func targetAudit(target *entity.LogForwardTarget) map[string]any {
 func deleteCursorsTx(ctx context.Context, tx gdb.TX, target entity.LogForwardTarget, types []string) error {
 	tenants := []string{target.TenantId}
 	if target.TenantId == consts.DefaultTenantId {
-		scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+		scopes, err := tenancy.ListTenantScopes(ctx, false)
 		if err != nil {
 			return err
 		}
@@ -589,7 +589,7 @@ func deleteCursorsTx(ctx context.Context, tx gdb.TX, target entity.LogForwardTar
 func rewindCursorsTx(ctx context.Context, tx gdb.TX, target entity.LogForwardTarget, types []string, from time.Time) error {
 	tenants := []string{target.TenantId}
 	if target.TenantId == consts.DefaultTenantId {
-		scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+		scopes, err := tenancy.ListTenantScopes(ctx, false)
 		if err != nil {
 			return err
 		}

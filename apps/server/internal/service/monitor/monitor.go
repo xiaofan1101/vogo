@@ -53,7 +53,7 @@ func (s *MonitorService) GetServerInfo(ctx context.Context) (*model.ServerInfoOu
 		slowRequests    model.SlowRequestInfo
 		databaseHealthy bool
 	)
-	if err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		slowRequests, databaseHealthy = buildSlowRequestInfoTx(ctx, tx, tenantId, threshold)
 		return nil
 	}); err != nil {

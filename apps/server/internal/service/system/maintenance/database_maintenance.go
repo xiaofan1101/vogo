@@ -311,14 +311,14 @@ func buildSmsRecoverySQL() string {
 }
 
 func RecoverStaleSmsSendsCron(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
+	scopes, err := tenancy.ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
 	cutoff := time.Now().Add(-smsservice.SmsSendingRecoveryAge)
 	for _, scope := range scopes {
 		scope := scope
-		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			_, err := tx.ExecContext(ctx, buildSmsRecoverySQL(), scope.Id, cutoff, smsRecoveryBatchSize, smsRecoveryReasonKey)
 			return err
 		}); err != nil {
@@ -545,7 +545,7 @@ func purgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, i
 		return false, 0, err
 	}
 	completed := false
-	err = tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		var state struct {
 			ArchiveStatus string `json:"archive_status"`
 		}
@@ -651,7 +651,7 @@ func tenantPurgeHasRemainingRowsTx(ctx context.Context, tx gdb.TX, tenantId stri
 }
 
 func ScanOrphanDataCron(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
+	scopes, err := tenancy.ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}

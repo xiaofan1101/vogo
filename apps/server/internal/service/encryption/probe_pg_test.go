@@ -147,7 +147,7 @@ func TestProbeAlertsOnceAndRecoversPostgres(t *testing.T) {
 	configureDB(t)
 	ctx := platformRequest()
 	var admins []int64
-	if err := tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		admins, err = systemguard.TenantAdminUserIdsTx(ctx, tx, consts.DefaultTenantId)
 		return err

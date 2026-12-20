@@ -22,7 +22,7 @@ import (
 func listedTenant(t *testing.T, ctx context.Context, tenantID string) (model.TenantItem, *model.PlatformMaintenanceInfo) {
 	t.Helper()
 	var list *model.TenantListOutput
-	if err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, _ gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, _ gdb.TX) error {
 		var err error
 		list, err = Default().List(ctx, &model.TenantListInput{Id: tenantID, Page: 1, PageSize: 10})
 		return err

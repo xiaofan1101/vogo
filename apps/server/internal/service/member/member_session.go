@@ -114,7 +114,7 @@ func (s *MemberService) matchPortalMemberSession(ctx context.Context, tenantId s
 	if source.Method == "password" {
 		return true
 	}
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		return validateMemberSourceTx(ctx, tx, tenantId, memberId, source)
 	})
 	return err == nil
@@ -188,7 +188,7 @@ func (s *MemberAuthService) Logout(ctx context.Context, auth model.MemberPortalA
 	if !s.memberSvc.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return memberSessionExpiredError()
 	}
-	if err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, err := validatePortalMemberTx(ctx, tx, auth, false)
 		return err
 	}); err != nil {

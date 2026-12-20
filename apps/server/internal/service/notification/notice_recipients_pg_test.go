@@ -23,7 +23,7 @@ func TestAllStaffNoticeWithNoActiveUsersClearsItsRecipientsPostgres(t *testing.T
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant})
 	user, notice := snowflake.GenID(), snowflake.GenID()
 
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: user, TenantId: tenant, Username: fmt.Sprintf("notice_user_%d", user), Password: "unusable-test-hash", Status: 1}).Insert(); err != nil {
 			return err
 		}

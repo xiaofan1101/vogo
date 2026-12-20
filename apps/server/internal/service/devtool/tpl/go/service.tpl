@@ -308,7 +308,7 @@ func (s *{{.EntityName}}Service) withWrite(ctx context.Context, recordID int64, 
         return inputerror.Invalid("{{$.ArrayLimitKey .}}")
     }
     {{- end}}{{end}}
-	{{if .UniqueIndexes}}err := {{else}}return {{end}}tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	{{if .UniqueIndexes}}err := {{else}}return {{end}}tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		{{- if .IsTree}}
 		if err:=pgmodel.LockTreeChange(ctx, tx, tenantID, "{{.Table}}"); err!=nil {
 			return err
@@ -372,7 +372,7 @@ func (s *{{.EntityName}}Service) Delete(ctx context.Context, ids []int64) error 
 		return err
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		{{- if .IsTree}}
 		if err:=pgmodel.LockTreeChange(ctx, tx, tenantID, "{{.Table}}"); err!=nil {
 			return err
@@ -414,7 +414,7 @@ func (s *{{.EntityName}}Service) SetStatus(ctx context.Context, ids []int64, sta
 		return err
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).
 			Where(do.{{.EntityName}}{TenantId: tenantID}).
 			WhereIn("id", ids).

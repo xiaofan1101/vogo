@@ -124,7 +124,7 @@ func (s *MemberService) LevelDelete(ctx context.Context, ids []int64) error {
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
 			var level struct {
 				Id int64 `json:"id"`

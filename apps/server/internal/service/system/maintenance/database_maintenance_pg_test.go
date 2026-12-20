@@ -41,7 +41,7 @@ func insertExportTask(t *testing.T, tenantID, status string, attachmentID int64,
 // claimExpiredExports 在租户事务里领取一批过期导出并提交，返回任务编号到文件编号的对应。
 func claimExpiredExports(ctx context.Context, tenantID string, limit int) (map[int64]int64, error) {
 	claimed := map[int64]int64{}
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		artifacts, err := ClaimExpiredExportArtifactsTx(ctx, tx, tenantID, limit)
 		for _, artifact := range artifacts {
 			claimed[artifact.Id] = artifact.AttachmentId

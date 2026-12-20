@@ -135,13 +135,13 @@ func validateCronInvocationScope(tenantId, invokeTarget string) error {
 
 // cleanExpiredLogs 按系统配置清理过期日志
 func cleanExpiredLogs(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
+	scopes, err := tenancy.ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
 	for _, scope := range scopes {
 		scope := scope
-		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			var (
 				operCutoff        = retentionCutoffTx(ctx, tx, scope.Id, "audit.operLog.retentionDays", 180)
 				loginCutoff       = retentionCutoffTx(ctx, tx, scope.Id, "audit.loginLog.retentionDays", 180)

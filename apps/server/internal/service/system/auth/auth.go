@@ -115,7 +115,7 @@ func (s *Service) Login(ctx context.Context, in model.LoginInput) (res *model.Lo
 	passwordFailed := false
 	mfaPending := false
 
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 名单外的 IP 在查账号和核对密码之前拒绝，不能用来试密码。
 		if !AdminIPAllowedTx(ctx, tx, tenantId, bizctx.ClientIP(ctx)) {
 			return adminIPNotAllowedLoginError()

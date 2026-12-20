@@ -27,7 +27,7 @@ func VerifyCurrentAdmin(ctx context.Context, password, code string) error {
 		return err
 	}
 	defer release()
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err

@@ -54,7 +54,7 @@ func newKickTarget(t *testing.T) (bizfixture.CommittedTenant, int64) {
 // committedAdminSessionVersion 用新的连接读出已提交的会话版本。
 func committedAdminSessionVersion(tenant string, user int64) (int64, error) {
 	var version int64
-	err := tenancy.Service().WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		version, err = CurrentSessionVersionTx(ctx, tx, tenant, SessionPrincipalAdmin, user)
 		return err

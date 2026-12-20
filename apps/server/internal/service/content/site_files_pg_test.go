@@ -41,7 +41,7 @@ func newSitemapTenant(t *testing.T) (string, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 			if _, err := dao.CmsArticle.Ctx(ctx).TX(tx).Unscoped().Where(do.CmsArticle{TenantId: tenantID}).Delete(); err != nil {
 				return err
 			}
@@ -58,7 +58,7 @@ func newSitemapTenant(t *testing.T) (string, string) {
 func insertSitemapCategory(t *testing.T, tenantID string, status int) int64 {
 	t.Helper()
 	id := snowflake.GenID()
-	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.CmsCategory.Ctx(ctx).TX(tx).Data(do.CmsCategory{
 			Id: id, TenantId: tenantID, Name: "文档分类", Slug: fmt.Sprintf("sitemap-category-%d", id),
 			Type: consts.CmsDocumentType, Status: status, PathStatus: documentCategoryPathStatus(status, consts.StatusEnabled),
@@ -73,7 +73,7 @@ func insertSitemapCategory(t *testing.T, tenantID string, status int) int64 {
 
 func insertSitemapContents(t *testing.T, tenantID string, items ...sitemapContent) {
 	t.Helper()
-	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, item := range items {
 			data := do.CmsArticle{
 				Id: snowflake.GenID(), TenantId: tenantID, CategoryId: item.CategoryId, Title: item.Slug, Slug: item.Slug,

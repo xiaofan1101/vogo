@@ -58,7 +58,7 @@ func (s *Service) References(ctx context.Context, id int64) ([]model.AttachmentR
 		columns = append(columns, platformAttachmentReferences...)
 	}
 	references := make([]model.AttachmentReference, 0)
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := s.authorizeAttachmentTx(ctx, tx, tenantId, id); err != nil {
 			return err
 		}

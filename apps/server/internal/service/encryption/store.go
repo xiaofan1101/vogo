@@ -59,7 +59,7 @@ func loadLocalKeyRecords(ctx context.Context) ([]localKeyRecord, error) {
 
 // registerLocalKey 登记一把新生成的本地主密钥（已登记的不重复记）。
 func registerLocalKey(ctx context.Context, record localKeyRecord, userID int64) error {
-	return tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		records, err := loadLocalKeyRecordsTx(ctx, tx)
 		if err != nil {
 			return err
@@ -91,7 +91,7 @@ func loadLocalKeyRecordsTx(ctx context.Context, tx gdb.TX) ([]localKeyRecord, er
 
 func loadConfigValue(ctx context.Context, key string) (string, error) {
 	var value string
-	err := tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		value, err = configValueTx(ctx, tx, key)
 		return err

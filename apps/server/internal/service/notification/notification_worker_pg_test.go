@@ -153,7 +153,7 @@ func insertStaleSendingDelivery(t *testing.T, tenant string) int64 {
 	t.Helper()
 	cleanupNotificationRows(t, tenant)
 	id := snowflake.GenID()
-	err := tenancy.Service().WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Data(do.NotificationDelivery{Id: id, TenantId: tenant, NoticeId: id, UserId: id, Title: "卡住的投递",
 			Channel: "email", Payload: gjson.New(map[string]any{}), Status: "sending", Attempts: 1, LeaseUntil: gtime.New(time.Now().Add(-time.Hour))}).Insert()
 		return err

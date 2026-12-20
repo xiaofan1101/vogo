@@ -40,7 +40,7 @@ func commitPlatformTimezone(t *testing.T, timezone string) {
 			t.Errorf("cleanup system timezone: %v", err)
 		}
 	})
-	if err := tenancy.Service().WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.SysConfig.Ctx(ctx).TX(tx).Data(do.SysConfig{
 			Id: id, TenantId: consts.DefaultTenantId, GroupName: "basic", Name: "系统时区", Key: "system.timezone", Value: timezone, Status: consts.StatusEnabled,
 		}).Insert()

@@ -48,7 +48,7 @@ func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres
 	}
 	id, queueID := snowflake.GenID(), snowflake.GenID()
 	var actor int64
-	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		value, err := dao.AdminRole.Ctx(ctx).TX(tx).As("r").InnerJoin("admin_user_role ur", "ur.role_id=r.id AND ur.tenant_id=r.tenant_id AND ur.deleted_at IS NULL").Where("r.tenant_id", consts.DefaultTenantId).Where("r.code", consts.RoleCodePlatformSuperAdmin).Fields("ur.user_id").Limit(1).Value()
 		if err != nil {
 			return err
@@ -67,7 +67,7 @@ func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := tenancy.Service().WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 			if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: consts.DefaultTenantId, Id: id}).Delete(); err != nil {
 				return err
 			}
@@ -93,7 +93,7 @@ func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres
 		t.Fatalf("concurrent restore/purge succeeded %d times", successes)
 	}
 	var active bool
-	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		count, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: consts.DefaultTenantId, Id: id}).Count()
 		active = count == 1
 		return err
@@ -102,7 +102,7 @@ func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres
 		t.Fatal(err)
 	}
 	if active {
-		if err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 			return systemattachment.Default().Delete(ctx, []int64{id})
 		}); err != nil {
 			t.Fatal(err)
@@ -121,7 +121,7 @@ func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres
 	if err := systemattachment.TestFinishAttachmentDeleteQueueItem(ctx, consts.DefaultTenantId, queueID, item.LeaseAt.Clone().Add(-time.Minute), nil); err != nil {
 		t.Fatal(err)
 	}
-	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		queue, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: consts.DefaultTenantId, Id: queueID}).Fields("status").One()
 		if err != nil {
 			return err
@@ -140,7 +140,7 @@ func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres
 	if err := systemattachment.TestFinishAttachmentDeleteQueueItem(ctx, consts.DefaultTenantId, queueID, item.LeaseAt, nil); err != nil {
 		t.Fatal(err)
 	}
-	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		count, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: consts.DefaultTenantId, Id: id}).Count()
 		if err != nil {
 			return err
@@ -177,7 +177,7 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: queueID, TenantId: consts.DefaultTenantId, AttachmentId: id, Driver: "local", Path: path, Url: raw, Status: systemattachment.AttachmentQueueStatusDone, QueuedAt: gtime.NewFromTime(time.Now().Add(-72 * time.Hour))}).Insert(); err != nil {
 			return err
 		}
-		if err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 			return systemattachment.Default().Delete(ctx, []int64{id})
 		}); err != nil {
 			return err
@@ -189,7 +189,7 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 		if err := recycleservice.New().Restore(ctx, input); err != nil {
 			return err
 		}
-		if err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 			return systemattachment.Default().Delete(ctx, []int64{id})
 		}); err != nil {
 			return err

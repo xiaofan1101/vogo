@@ -145,7 +145,7 @@ func newCommittedMemberTenant(t *testing.T) committedMemberTenant {
 // commit 在租户里开一个事务执行 write 并提交。
 func (f committedMemberTenant) commit(t *testing.T, write func(ctx context.Context, tx gdb.TX) error) {
 	t.Helper()
-	if err := tenancy.Service().WithTenantContext(f.ctx, f.tenant, write); err != nil {
+	if err := tenancy.WithTenantContext(f.ctx, f.tenant, write); err != nil {
 		t.Fatal(err)
 	}
 }

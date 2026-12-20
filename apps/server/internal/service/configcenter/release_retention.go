@@ -55,7 +55,7 @@ func defaultReleaseRetentionPolicy() releaseRetentionPolicy {
 // CleanupReleaseHistoryCron 按保留策略清理各租户的配置发布记录，由每小时的运维历史数据清理任务调用。
 // 单个租户失败不影响其他租户，最后汇总报错。
 func CleanupReleaseHistoryCron(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
+	scopes, err := tenancy.ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -95,7 +95,7 @@ func cleanupTenantReleases(ctx context.Context, scope tenancy.ScopeInfo, policy 
 
 func withReleaseCleanupTenant(ctx context.Context, scope tenancy.ScopeInfo, run func(ctx context.Context, tx gdb.TX) error) error {
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: scope.Id})
-	return tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, run)
+	return tenancy.WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, run)
 }
 
 // buildDeleteExcessReleasesSQL 删除一批超出保留数的发布记录。参数：$1 租户，$2 每个命名空间保留的已发布记录数，

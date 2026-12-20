@@ -55,7 +55,7 @@ func (s *MemberService) List(ctx context.Context, req *model.MemberListInput) (*
 func (s *MemberService) listSnapshot(ctx context.Context, req *model.MemberListInput) (*model.MemberListOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result *model.MemberListOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		result, err = s.listTx(ctx, tx, tenantId, req, memberListOptions{withTotal: true})
 		return err
@@ -299,7 +299,7 @@ func (s *MemberService) exportCSVPage(ctx context.Context, input model.MemberCSV
 	opts.expectedTotal = input.ExpectedTotal
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result *model.MemberListOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion); err != nil {
 			return err
 		}

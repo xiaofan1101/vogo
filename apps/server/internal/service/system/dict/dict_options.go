@@ -96,7 +96,7 @@ func normalizeDictTypes(types []string) ([]string, error) {
 func loadDictOptions(ctx context.Context, tenant string, types []string) (map[string][]model.DictOption, map[string]bool, error) {
 	result := make(map[string][]model.DictOption, len(types))
 	defined := make(map[string]bool, len(types))
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		rows, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: tenant}).WhereIn("type", types).Fields("type,status").All()
 		if err != nil {
 			return err

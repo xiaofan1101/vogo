@@ -88,7 +88,7 @@ func (s *UserService) UploadAvatar(ctx context.Context, file *multipart.FileHead
 func (s *UserService) SetCurrentAvatar(ctx context.Context, attachmentId int64) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var current struct {
 			Id                 int64 `json:"id"`
 			AvatarAttachmentId int64 `json:"avatar_attachment_id"`

@@ -66,7 +66,7 @@ var legalKeys = []string{LegalUserAgreementKey, LegalPrivacyPolicyKey}
 func (s *Service) LegalDocumentsForTenant(ctx context.Context, tenantId string) (LegalDocuments, error) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
 	var docs LegalDocuments
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		docs, err = s.LegalDocumentsForTenantTx(ctx, tx, tenantId)
 		return err
@@ -95,12 +95,12 @@ func (s *Service) LegalDocumentsForTenantTx(ctx context.Context, tx gdb.TX, tena
 }
 
 func (s *Service) platformLegalRows(ctx context.Context) (map[string]legalRow, error) {
-	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
+	scope, err := tenancy.GetTenantScope(ctx, consts.DefaultTenantId)
 	if err != nil {
 		return nil, err
 	}
 	var rows map[string]legalRow
-	err = tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		rows, err = legalRowsTx(ctx, tx, consts.DefaultTenantId)
 		return err

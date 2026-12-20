@@ -134,7 +134,7 @@ func (s *Service) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (r
 		}
 	}()
 
-	err = tenancy.Service().WithTenantContext(ctx, claim.tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, claim.tenantId, func(ctx context.Context, tx gdb.TX) error {
 		user, state, err := loadLoginMfaAccountTx(ctx, tx, claim)
 		if err != nil {
 			return err

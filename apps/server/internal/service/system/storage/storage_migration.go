@@ -81,7 +81,7 @@ func (s *Service) Usage(ctx context.Context) ([]model.StorageConfigUsage, error)
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return nil, err
 	}
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.ListTenantScopes(ctx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (s *Service) Usage(ctx context.Context) ([]model.StorageConfigUsage, error)
 }
 
 func addTenantStorageUsage(ctx context.Context, tenantId string, totals map[int64]*model.StorageConfigUsage) error {
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var rows []struct {
 			StorageConfigId int64 `json:"storage_config_id"`
 			FileCount       int64 `json:"file_count"`
@@ -162,7 +162,7 @@ func (s *Service) StartMigration(ctx context.Context, sourceId, targetId int64) 
 	}
 	id := snowflake.GenID()
 	// 目标随迁移开始标为已使用，之后不能删除或修改存储位置。
-	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := pgmodel.PublicTX(ctx, tx, dao.SysStorageMigration).Data(do.SysStorageMigration{
 			Id: id, SourceConfigId: sourceId, TargetConfigId: targetId, Status: storageMigrationRunning,
 			TotalCount: total, CreatedBy: bizctx.UserID(ctx),
@@ -179,13 +179,13 @@ func (s *Service) StartMigration(ctx context.Context, sourceId, targetId int64) 
 }
 
 func countMigratableAttachments(ctx context.Context, sourceId int64) (int, error) {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.ListTenantScopes(ctx, false)
 	if err != nil {
 		return 0, err
 	}
 	total := 0
 	for _, scope := range scopes {
-		err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			count, err := migratableAttachmentsQuery(ctx, tx, scope.Id, sourceId, 0).Count()
 			total += count
 			return err
@@ -329,7 +329,7 @@ func processStorageMigration(ctx context.Context, migration entity.SysStorageMig
 	if err != nil {
 		return err
 	}
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.ListTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -351,7 +351,7 @@ func processStorageMigration(ctx context.Context, migration entity.SysStorageMig
 			afterId = migration.CursorAttachmentId
 		}
 		var rows []migratableAttachment
-		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			return migratableAttachmentsQuery(ctx, tx, scope.Id, migration.SourceConfigId, afterId).
 				Fields("id, name, size, mime_type, driver, path").OrderAsc("id").Limit(budget).Scan(&rows)
 		}); err != nil {

@@ -193,14 +193,14 @@ func (f *forwarder) reloadTargets(ctx context.Context, now time.Time) error {
 	if fresh {
 		return nil
 	}
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.ListTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
 	var targets []entity.LogForwardTarget
 	for _, scope := range scopes {
 		var rows []entity.LogForwardTarget
-		err := tenancy.Service().WithNewTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithNewTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			return dao.LogForwardTarget.Ctx(ctx).TX(tx).Where(do.LogForwardTarget{TenantId: scope.Id, Enabled: true}).Scan(&rows)
 		})
 		if err != nil {
@@ -235,7 +235,7 @@ func (f *forwarder) hasTarget(id int64) bool {
 
 // addFullScan 把所有目标覆盖的（租户、日志种类）都加进来核对一遍，调用方持锁。
 func (f *forwarder) addFullScan(ctx context.Context) {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.ListTenantScopes(ctx, false)
 	if err != nil {
 		return
 	}
@@ -294,7 +294,7 @@ func (f *forwarder) forwardKey(ctx context.Context, key activeKey, inMaintenance
 func (f *forwarder) forwardBatch(ctx context.Context, target entity.LogForwardTarget, key activeKey) (int, error) {
 	var events []forward.Event
 	upper := time.Now().Add(-settleDelay)
-	err := tenancy.Service().WithNewTenantContext(ctx, key.tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithNewTenantContext(ctx, key.tenantID, func(ctx context.Context, tx gdb.TX) error {
 		after, err := loadPosition(ctx, tx, target, key)
 		if err != nil {
 			return err
@@ -317,7 +317,7 @@ func (f *forwarder) forwardBatch(ctx context.Context, target entity.LogForwardTa
 	}
 	last := events[len(events)-1]
 	lastID, _ := strconv.ParseInt(last.ID[len(key.logType)+1:], 10, 64)
-	err = tenancy.Service().WithNewTenantContext(ctx, key.tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithNewTenantContext(ctx, key.tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.LogForwardCursor.Ctx(ctx).TX(tx).
 			Data(do.LogForwardCursor{TargetId: target.Id, TenantId: key.tenantID, LogType: string(key.logType), LastTime: gtime.New(last.Time), LastId: lastID}).
 			OnConflict("target_id", "tenant_id", "log_type").Save()
@@ -414,7 +414,7 @@ func (f *forwarder) recordFailure(ctx context.Context, target entity.LogForwardT
 var saveTargetError = func(ctx context.Context, target entity.LogForwardTarget, err error) {
 	message := safelog.PublicMessage(err, 500)
 	g.Log().Warningf(withoutForward(ctx), "日志外发失败 target=%d error=%s", target.Id, safelog.DiagnosticError(err))
-	_ = tenancy.Service().WithNewTenantContext(ctx, target.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	_ = tenancy.WithNewTenantContext(ctx, target.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.LogForwardTarget.Ctx(ctx).TX(tx).Where(do.LogForwardTarget{Id: target.Id, TenantId: target.TenantId}).
 			Data(do.LogForwardTarget{LastError: message.Key, LastErrorParams: i18n.ParamsJSON(message.Params), LastErrorAt: gtime.Now()}).Update()
 		return err
@@ -423,7 +423,7 @@ var saveTargetError = func(ctx context.Context, target entity.LogForwardTarget, 
 
 // saveTargetSuccess 把最近成功时间写到目标上；测试里替换掉，免得连数据库。
 var saveTargetSuccess = func(ctx context.Context, target entity.LogForwardTarget) {
-	_ = tenancy.Service().WithNewTenantContext(ctx, target.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	_ = tenancy.WithNewTenantContext(ctx, target.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.LogForwardTarget.Ctx(ctx).TX(tx).Where(do.LogForwardTarget{Id: target.Id, TenantId: target.TenantId}).
 			Data(do.LogForwardTarget{LastSuccessAt: gtime.Now()}).Update()
 		return err
@@ -454,7 +454,7 @@ func (f *forwarder) recordSuccess(ctx context.Context, target entity.LogForwardT
 func (s *Service) Backlog(ctx context.Context, id int64) ([]BacklogItem, error) {
 	tenantID := bizctx.TenantID(ctx)
 	var target entity.LogForwardTarget
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		target, err = loadTargetTx(ctx, tx, tenantID, id)
 		return err
@@ -462,7 +462,7 @@ func (s *Service) Backlog(ctx context.Context, id int64) ([]BacklogItem, error) 
 	if err != nil {
 		return nil, err
 	}
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.ListTenantScopes(ctx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -477,7 +477,7 @@ func (s *Service) Backlog(ctx context.Context, id int64) ([]BacklogItem, error) 
 				continue
 			}
 			var count int
-			err := tenancy.Service().WithNewTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+			err := tenancy.WithNewTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 				after, err := loadPosition(ctx, tx, target, key)
 				if err != nil {
 					return err

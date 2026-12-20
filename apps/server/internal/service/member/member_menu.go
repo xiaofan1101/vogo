@@ -26,7 +26,7 @@ import (
 func (s *MemberService) MenuList(ctx context.Context) ([]model.MemberMenuItem, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	items := []model.MemberMenuItem{}
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var rows []entity.TenantMemberMenu
 		if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{TenantId: tenantId}).Order("sort ASC,id ASC").Scan(&rows); err != nil {
 			return err
@@ -66,7 +66,7 @@ func (s *MemberService) MenuCreate(ctx context.Context, input *model.MemberMenuC
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	menuId := snowflake.GenID()
 
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "tenant_member_menu"); lockErr != nil {
 			return lockErr
 		}
@@ -129,7 +129,7 @@ func (s *MemberService) MenuUpdate(ctx context.Context, input *model.MemberMenuU
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	menuId := input.Id
 
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "tenant_member_menu"); lockErr != nil {
 			return lockErr
 		}
@@ -201,7 +201,7 @@ func (s *MemberService) MenuDelete(ctx context.Context, ids []int64) error {
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "tenant_member_menu"); lockErr != nil {
 			return lockErr
 		}
@@ -271,7 +271,7 @@ func (s *MemberService) MenuSort(ctx context.Context, pid int64, original, ids [
 		return fieldpolicy.Denied()
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var check func(gdb.Record) error
 		siblings := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{TenantId: tenant, Pid: pid}).Fields("id,sort")
 		return pgmodel.Reorder(ctx, tx, tenant, "tenant_member_menu", pid, original, ids, siblings, check, func(id int64, position int) error {

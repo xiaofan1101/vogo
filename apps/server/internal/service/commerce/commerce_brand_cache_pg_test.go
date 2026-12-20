@@ -52,7 +52,7 @@ func TestOrderPaymentRefreshesTheTenantBrandPostgres(t *testing.T) {
 		}
 	})
 	// 租户此前保存过的 Logo；当前没有套餐，不生效。
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		def, _ := systemconfig.DefinitionFor(systemconfig.BrandLogoKey)
 		return systemconfig.New().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: tenantID, Key: def.Key, Value: tenantLogo, Name: i18n.Text(i18n.Default, systemconfig.NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind)})
 	})

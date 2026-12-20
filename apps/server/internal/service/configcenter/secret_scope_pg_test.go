@@ -56,7 +56,7 @@ func withConfigSecretScopeFixture(t *testing.T, run func(fx configSecretScopeFix
 	plainUser, keeperUser := snowflake.GenID(), snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: plainUser})
 	rollback := errors.New("rollback secret scope fixtures")
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		fx := configSecretScopeFixture{
 			plain: ctx, keeper: bizctx.WithValues(ctx, bizctx.Values{UserID: keeperUser}), tx: tx, tenantID: tenantID,
 			sourceNamespace: snowflake.GenID(), sourceSecretItem: snowflake.GenID(), sourcePlainItem: snowflake.GenID(), targetCluster: snowflake.GenID(),

@@ -51,7 +51,7 @@ func commitExportFile(t *testing.T) int64 {
 	root := t.TempDir()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId})
 	var id int64
-	if err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		id, err = insertStoredFile(ctx, tx, consts.DefaultTenantId, root, time.Now(), true)
 		return err
@@ -319,7 +319,7 @@ func TestExpiredExportFilesAreDeletedFromAttachmentStoragePostgres(t *testing.T)
 	root := t.TempDir()
 	expiredTask, brokenTask := snowflake.GenID(), snowflake.GenID()
 	var expiredFile, brokenFile int64
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		if expiredFile, err = insertStoredFile(ctx, tx, tenantID, root, time.Now(), true); err != nil {
 			return err
@@ -346,7 +346,7 @@ func TestExpiredExportFilesAreDeletedFromAttachmentStoragePostgres(t *testing.T)
 		t.Fatalf("the export whose file cannot be deleted must be reported, got %v", err)
 	}
 
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for file, wantPurged := range map[int64]bool{expiredFile: true, brokenFile: false} {
 			purged, err := exportFilePurgeQueued(ctx, tx, tenantID, file)
 			if err != nil {

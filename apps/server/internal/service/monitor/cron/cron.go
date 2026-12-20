@@ -169,7 +169,7 @@ func (s *CronService) Create(ctx context.Context, req *model.CronCreateInput) er
 	if err := s.cronEngineSvc.ValidateTask(ctx, req.InvokeTarget, req.CronExpression); err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		data := do.SysCron{Name: req.Name, GroupName: req.GroupName, InvokeTarget: strings.TrimSpace(req.InvokeTarget),
 			CronExpression: strings.TrimSpace(req.CronExpression), MisfirePolicy: req.MisfirePolicy, Concurrent: req.Concurrent,
 			Status: req.Status, Remark: req.Remark, UpdatedBy: bizctx.UserID(ctx)}
@@ -197,7 +197,7 @@ func (s *CronService) Update(ctx context.Context, req *model.CronUpdateInput) er
 	if err := s.cronEngineSvc.ValidateTask(ctx, req.InvokeTarget, req.CronExpression); err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		data := do.SysCron{Name: req.Name, GroupName: req.GroupName, InvokeTarget: strings.TrimSpace(req.InvokeTarget),
 			CronExpression: strings.TrimSpace(req.CronExpression), MisfirePolicy: req.MisfirePolicy, Concurrent: req.Concurrent,
 			Status: req.Status, Remark: req.Remark, UpdatedBy: bizctx.UserID(ctx)}
@@ -239,7 +239,7 @@ func (s *CronService) Delete(ctx context.Context, ids []int64) error {
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			task, err := cronDefinitionTx(ctx, tx, tenant, id)
 			if err != nil {
@@ -276,7 +276,7 @@ func (s *CronService) SetStatus(ctx context.Context, ids []int64, status int) er
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			task, err := cronDefinitionTx(ctx, tx, tenant, id)
 			if err != nil {

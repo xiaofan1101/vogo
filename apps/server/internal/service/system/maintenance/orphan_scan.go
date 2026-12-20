@@ -163,7 +163,7 @@ func ScanTenantOrphans(ctx context.Context, tenantID string) ([]string, error) {
 }
 
 func scanTenantOrphans(ctx context.Context, tenantID string, batchRows int) ([]string, error) {
-	scope, err := tenancy.Service().GetTenantScope(ctx, tenantID)
+	scope, err := tenancy.GetTenantScope(ctx, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +234,7 @@ func countTenantOrphansAtOnce(ctx context.Context, scope tenancy.ScopeInfo, tena
 
 // withOrphanScanTenant 在租户事务里执行巡检的一条语句；调用方已在事务里时（测试）并入调用方的事务。
 func withOrphanScanTenant(ctx context.Context, scope tenancy.ScopeInfo, fn func(ctx context.Context, tx gdb.TX) error) error {
-	return tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequired, fn)
+	return tenancy.WithResolvedTenantContext(ctx, scope, gdb.PropagationRequired, fn)
 }
 
 func tenantTablesWithoutID(ctx context.Context) (map[string]bool, error) {

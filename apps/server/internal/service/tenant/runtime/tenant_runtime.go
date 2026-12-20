@@ -249,7 +249,7 @@ func (s *Service) getEffectiveQuotaLimit(ctx context.Context, tenantId, key stri
 func (s *Service) getQuotaUsage(ctx context.Context, tenantId, key string) (int64, error) {
 	switch key {
 	case "max_users":
-		table, err := tenancy.Service().QualifiedTable(ctx, tenantId, "admin_user")
+		table, err := tenancy.QualifiedTable(ctx, tenantId, "admin_user")
 		if err != nil {
 			return 0, err
 		}
@@ -262,7 +262,7 @@ func (s *Service) getQuotaUsage(ctx context.Context, tenantId, key string) (int6
 		}
 		return val.Int64(), nil
 	case "max_storage":
-		table, err := tenancy.Service().QualifiedTable(ctx, tenantId, "sys_attachment")
+		table, err := tenancy.QualifiedTable(ctx, tenantId, "sys_attachment")
 		if err != nil {
 			return 0, err
 		}
@@ -348,7 +348,7 @@ func (s *Service) PublicConfig(ctx context.Context, req *model.TenantPublicConfi
 }
 
 func (s *Service) applyPublicSystemConfig(ctx context.Context, result *model.TenantPublicConfigOutput) error {
-	return tenancy.Service().WithTenantContext(ctx, result.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, result.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		result.AdminEntryEnabled = s.configSvc.RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", true)
 		result.DefaultHomePath = s.configSvc.RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "/analytics")
 		result.RememberAccountEnabled = s.configSvc.RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", true)
@@ -411,7 +411,7 @@ func (s *Service) NotifyQuotaThreshold(ctx context.Context, tenantId, key string
 
 	remark := fmt.Sprintf("quota:%s:%s", key, level)
 	params := quotaNoticeParams(tenantId, key, level, usage, limit)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		count, err := dao.AdminNotice.Ctx(ctx).TX(tx).
 			Where(do.AdminNotice{TenantId: tenantId, Remark: remark}).
 			Count()
@@ -471,7 +471,7 @@ func (s *Service) Stats(ctx context.Context, tenantId string) (*model.TenantStat
 	var result model.TenantStatsOutput
 
 	// 用户数
-	userTable, err := tenancy.Service().QualifiedTable(ctx, tenantId, "admin_user")
+	userTable, err := tenancy.QualifiedTable(ctx, tenantId, "admin_user")
 	if err != nil {
 		return nil, err
 	}
@@ -484,7 +484,7 @@ func (s *Service) Stats(ctx context.Context, tenantId string) (*model.TenantStat
 	result.UserCount = userCount.Int64()
 
 	// 存储用量（附件大小之和，MB，含回收站）
-	attachmentTable, err := tenancy.Service().QualifiedTable(ctx, tenantId, "sys_attachment")
+	attachmentTable, err := tenancy.QualifiedTable(ctx, tenantId, "sys_attachment")
 	if err != nil {
 		return nil, err
 	}

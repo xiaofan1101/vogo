@@ -61,14 +61,14 @@ func newBackupWorkerTenant(t *testing.T, ctx context.Context) string {
 	t.Helper()
 	tenant := pgtest.NewTenant(t)
 	// admin_user 有租户行级安全策略，应用角色必须在该租户上下文里写入和清理。
-	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		_, err := tx.Exec(`INSERT INTO shared.admin_user (id,tenant_id,username,status,local_login_enabled) VALUES ($1,$2,'backup_admin',1,FALSE)`, snowflake.GenID(), tenant)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := tenancy.Service().WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
 			_, err := tx.Exec("DELETE FROM shared.admin_user WHERE tenant_id=$1", tenant)
 			return err
 		}); err != nil {

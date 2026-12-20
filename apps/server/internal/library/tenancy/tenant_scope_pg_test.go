@@ -16,7 +16,7 @@ import (
 func TestTenantScopeLocatorsExcludeSoftDeletedTenantsPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	ctx := context.Background()
-	if _, err := Service().GetTenantScope(ctx, tenantID); err != nil {
+	if _, err := GetTenantScope(ctx, tenantID); err != nil {
 		t.Fatalf("an active tenant must be located: %v", err)
 	}
 	if !listsTenantScope(t, tenantID, false) {
@@ -26,13 +26,13 @@ func TestTenantScopeLocatorsExcludeSoftDeletedTenantsPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := Service().GetTenantScope(ctx, tenantID); err == nil {
+	if _, err := GetTenantScope(ctx, tenantID); err == nil {
 		t.Error("GetTenantScope located a soft-deleted tenant")
 	} else if message, _ := inputerror.Message(err); message.Key != "tenant.not_found" {
 		t.Errorf("a missing tenant must be reported as tenant.not_found, got %v", err)
 	}
 	entered := false
-	err := Service().WithTenantContext(ctx, tenantID, func(context.Context, gdb.TX) error {
+	err := WithTenantContext(ctx, tenantID, func(context.Context, gdb.TX) error {
 		entered = true
 		return nil
 	})
@@ -48,7 +48,7 @@ func TestTenantScopeLocatorsExcludeSoftDeletedTenantsPostgres(t *testing.T) {
 
 func listsTenantScope(t *testing.T, tenantID string, enabledOnly bool) bool {
 	t.Helper()
-	scopes, err := Service().ListTenantScopes(context.Background(), enabledOnly)
+	scopes, err := ListTenantScopes(context.Background(), enabledOnly)
 	if err != nil {
 		t.Fatal(err)
 	}

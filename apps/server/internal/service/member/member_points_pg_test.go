@@ -56,7 +56,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 	otherTenant := pgtest.NewTenant(t) // also gates this test on the dedicated DB switch.
 	actor, otherActor, member, otherMember := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "default", UserID: actor})
-	setup := tenancy.Service().WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
+	setup := tenancy.WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
 		role, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: "default", Code: consts.RoleCodePlatformSuperAdmin}).Fields("id").Value()
 		if err != nil {
 			return err
@@ -87,7 +87,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 		t.Fatal(setup)
 	}
 	t.Cleanup(func() {
-		if err := tenancy.Service().WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
 			for _, q := range []string{"DELETE FROM shared.tenant_member_points_log WHERE member_id IN ($1,$2)", "DELETE FROM shared.tenant_member WHERE id IN ($1,$2)"} {
 				if _, err := tx.ExecContext(ctx, q, member, otherMember); err != nil {
 					return err
@@ -159,7 +159,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 			t.Fatal(result.err)
 		}
 	}
-	if err := tenancy.Service().WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
 		balance, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: "default", Id: member}).Fields("points").Value()
 		if err != nil {
 			return err
@@ -183,7 +183,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 	if err != nil || *replay != *first {
 		t.Fatalf("historical result changed: %+v %v", replay, err)
 	}
-	err = tenancy.Service().WithTenantContext(ctx, otherTenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, otherTenant, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.ExecContext(ctx, "SET LOCAL ROLE vogo_app"); err != nil {
 			return err
 		}
@@ -204,7 +204,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 	rolledBack.RequestID += "-rollback"
 	rolledBack.Points = 2
 	rollback := errors.New("rollback points fixture")
-	err = tenancy.Service().WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
 		if _, err := NewMemberService().AdjustPoints(ctx, &rolledBack); err != nil {
 			return err
 		}
@@ -218,7 +218,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 		t.Fatalf("rolled-back key was consumed: %+v %v", replayed, err)
 	}
 	// Another writer cannot bypass the tenant-scoped unique constraint.
-	err = tenancy.Service().WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: snowflake.GenID(), TenantId: "default", MemberId: member, ChangeType: "adjust", Points: 10, Balance: 25, RequestId: input.RequestID}).Insert()
 		return err
 	})

@@ -58,7 +58,7 @@ func TestOrphanGeneratedExportFilesAreCleanedPostgres(t *testing.T) {
 	root := t.TempDir()
 	old := time.Now().Add(-2 * systemmaintenance.OrphanGeneratedAttachmentMinAge)
 	var orphan, broken, referenced, fresh, uploaded int64
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		if orphan, err = insertStoredFile(ctx, tx, tenantID, root, old, true); err != nil {
 			return err
@@ -90,7 +90,7 @@ func TestOrphanGeneratedExportFilesAreCleanedPostgres(t *testing.T) {
 		t.Fatalf("the broken orphan file must be reported, got %v", err)
 	}
 
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for id, wantDeleted := range map[int64]bool{orphan: true, broken: false, referenced: false, fresh: false, uploaded: false} {
 			row, err := tx.Ctx(ctx).GetOne(`SELECT deleted_at IS NOT NULL AS deleted FROM sys_attachment WHERE tenant_id=$1 AND id=$2`, tenantID, id)
 			if err != nil {

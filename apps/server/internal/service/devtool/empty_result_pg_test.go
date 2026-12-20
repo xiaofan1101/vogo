@@ -18,7 +18,7 @@ import (
 func TestGeneratedMenuLookupFirstAndRepeatPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	rollback := errors.New("rollback generated-menu fixtures")
-	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		data := generator.TplData{EntityName: "ScanFixture", ModulePath: "tests", ShortTable: "scan_fixture", Resource: "tests:scan-fixture"}
 		var menuID int64
 		for range 2 {

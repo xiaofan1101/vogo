@@ -58,7 +58,7 @@ func (s *UserService) ResetMfa(ctx context.Context, id int64, operatorCode strin
 		return err
 	}
 	reset := false
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id); err != nil {
 			return err
 		}
@@ -89,7 +89,7 @@ func (s *UserService) ResetMfa(ctx context.Context, id int64, operatorCode strin
 // 读事务结束后才访问 KMS，没数据时跳过探测，写事务仍需复查。
 func CheckUserMfaReset(ctx context.Context, tenantID string, id int64, authorize func(context.Context, gdb.TX) error) (bool, error) {
 	var hasData bool
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := authorize(ctx, tx); err != nil {
 			return err
 		}

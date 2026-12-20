@@ -65,7 +65,7 @@ func (s *MemberService) GroupList(ctx context.Context, input *model.MemberGroupL
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberGroupListOutput{Items: []model.MemberGroupItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{TenantId: tenantId})
 		if input.Keyword != "" {
 			keyword := pgmodel.LikeContains(strings.TrimSpace(input.Keyword))
@@ -160,7 +160,7 @@ func (s *MemberService) GroupCreate(ctx context.Context, input *model.MemberGrou
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	groupId := snowflake.GenID()
 
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		menuIds := batchids.UniqueInt64s(input.MenuIds)
 		if err := lockMemberGroupMenus(ctx, tx, tenantId, menuIds); err != nil {
 			return err
@@ -193,7 +193,7 @@ func (s *MemberService) GroupUpdate(ctx context.Context, input *model.MemberGrou
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	groupId := input.Id
 
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		menuIds := batchids.UniqueInt64s(input.MenuIds)
 		if err := lockMemberGroupMenus(ctx, tx, tenantId, menuIds); err != nil {
 			return err
@@ -228,7 +228,7 @@ func (s *MemberService) GroupDelete(ctx context.Context, ids []int64) error {
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
 			var group struct {
 				Id int64 `json:"id"`
@@ -295,7 +295,7 @@ func (s *MemberService) GroupStatus(ctx context.Context, ids []int64, status int
 
 func (s *MemberService) SetGroup(ctx context.Context, memberIds []int64, groupId int64) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if groupId > 0 {
 			if err := validateMemberGroup(ctx, tx, tenantId, groupId); err != nil {
 				return err
@@ -333,7 +333,7 @@ func (s *MemberService) AdjustBalance(ctx context.Context, input *model.MemberBa
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := checkMemberDataScopeTx(ctx, tx, input.MemberId); err != nil {
 			return err
 		}
@@ -378,7 +378,7 @@ func (s *MemberService) BalanceLogList(ctx context.Context, input *model.MemberB
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberBalanceLogListOutput{Items: []model.MemberBalanceLogItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
@@ -432,7 +432,7 @@ func (s *MemberService) CheckinList(ctx context.Context, input *model.MemberChec
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberCheckinListOutput{Items: []model.MemberCheckinItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err

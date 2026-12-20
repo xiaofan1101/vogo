@@ -75,7 +75,7 @@ func TestLockReferenceParentsWaitsForAConcurrentParentDeletionPostgres(t *testin
 	tenantID := pgtest.NewTenant(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID})
 	var category int64
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		category, err = insertCategoryTx(ctx, tx, tenantID)
 		return err
@@ -93,7 +93,7 @@ func TestLockReferenceParentsWaitsForAConcurrentParentDeletionPostgres(t *testin
 		_, err := tx.ExecContext(ctx, "UPDATE cms_category SET deleted_at=NOW() WHERE tenant_id=$1 AND id=$2", tenantID, category)
 		return err
 	}, func() error {
-		return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			return relations.LockReferenceParentsTx(ctx, tx, "cms_article", categoryReference(category))
 		})
 	})

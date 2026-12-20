@@ -69,7 +69,7 @@ func parseID(id string) (int64, error) {
 }
 
 func (s *Store) withTenant(ctx context.Context, tenantID string, fn func(ctx context.Context, tx gdb.TX) error) error {
-	return tenancy.Service().WithTenantContext(ctx, tenantID, fn)
+	return tenancy.WithTenantContext(ctx, tenantID, fn)
 }
 
 func captureModel(ctx context.Context, tx gdb.TX) *gdb.Model {

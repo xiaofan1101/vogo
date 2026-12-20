@@ -78,7 +78,7 @@ func (s *Service) ArticleCreate(ctx context.Context, req *model.CmsArticleCreate
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
 	slug := cmsSlugOrTitle(req.Slug, req.Title)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantId, Type: consts.CmsArticleType}), req.Sort, true, 0)
 		if orderErr != nil {
 			return orderErr
@@ -117,7 +117,7 @@ func (s *Service) ArticleUpdate(ctx context.Context, req *model.CmsArticleUpdate
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
 	slug := cmsSlugOrTitle(req.Slug, req.Title)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantId, Type: consts.CmsArticleType}), req.Sort, false, 0)
 		if orderErr != nil {
 			return orderErr
@@ -180,7 +180,7 @@ func (s *Service) ArticleDelete(ctx context.Context, ids []int64) error {
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
 			if err := validateArticleRecordTx(ctx, tx, tenantId, id); err != nil {
 				return err
@@ -210,7 +210,7 @@ func setPublicationStatus(ctx context.Context, ids []int64, status int, kind str
 		return inputerror.Invalid("common.status_invalid")
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var records []struct {
 			Id          int64       `json:"id"`
 			Status      int         `json:"status"`
@@ -275,7 +275,7 @@ func (s *Service) PortalHome(ctx context.Context, input *model.CmsPortalHomeInpu
 	var blocks map[string]model.CmsBlockItem
 	var articles []model.CmsArticleItem
 	var hasDocs bool
-	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		if seo, err = loadSiteSeoTx(ctx, tx, site.TenantId); err != nil {
 			return err
@@ -303,7 +303,7 @@ func (s *Service) PortalArticleList(ctx context.Context, input *model.CmsPortalA
 		return nil, err
 	}
 	var output *model.CmsArticleListOutput
-	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		output, err = s.articleListForTenant(ctx, tx, site.TenantId, input.Page, input.PageSize, input.Keyword, consts.CmsArticleType, 0, 1, true, listfilter.ListCreatedRange{})
 		return err
@@ -320,7 +320,7 @@ func (s *Service) PortalArticleDetail(ctx context.Context, input *model.CmsPorta
 		return nil, err
 	}
 	var item model.CmsArticleItem
-	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		model := buildCmsArticleModel(ctx, tx, site.TenantId, true).
 			Where("a.type", consts.CmsArticleType).Where("a.status", 1)
 		if input.Id > 0 {

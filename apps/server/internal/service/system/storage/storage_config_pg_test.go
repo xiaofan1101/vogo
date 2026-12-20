@@ -369,7 +369,7 @@ func TestUploadMarkingWaitsForAStorageLocationChangePostgres(t *testing.T) {
 		_, err := New().Update(ctx, model.StorageConfigUpdateInput{Id: id, StorageConfigCreateInput: model.StorageConfigCreateInput{Name: "并发回归", Driver: "local", LocalPath: moved, Status: consts.StatusEnabled}})
 		return err
 	}, func() error {
-		return tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		return tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 			return systemattachment.MarkStorageConfigInUseTx(ctx, tx, snapshot)
 		})
 	})

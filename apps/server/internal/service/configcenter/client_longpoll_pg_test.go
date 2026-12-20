@@ -69,7 +69,7 @@ func newClientSubscriptionFixture(t *testing.T) clientSubscriptionFixture {
 	}
 	pgtest.UseTenantPartitions(t, fx.tenantID)
 	t.Cleanup(func() {
-		cleanupErr := tenancy.Service().WithTenantContext(context.Background(), fx.tenantID, func(ctx context.Context, tx gdb.TX) error {
+		cleanupErr := tenancy.WithTenantContext(context.Background(), fx.tenantID, func(ctx context.Context, tx gdb.TX) error {
 			for _, table := range clientSubscriptionTables {
 				if _, err := tx.Model(table).Ctx(ctx).Unscoped().Where("tenant_id", fx.tenantID).Delete(); err != nil {
 					return err
@@ -96,7 +96,7 @@ func newClientSubscriptionFixture(t *testing.T) clientSubscriptionFixture {
 		{dao.OpenApiToken.Table(), do.OpenApiToken{Id: fx.tokenID, TenantId: fx.tenantID, TokenKey: key, Name: "poll test", SecretHash: "unusable-test-hash", RoleId: role, Status: 1,
 			ConfigAppId: fx.appID, ConfigEnvironmentId: fx.environment, NamespaceScopes: gjson.New([]string{"application"})}},
 	}
-	if err := tenancy.Service().WithTenantContext(fx.ctx, fx.tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(fx.ctx, fx.tenantID, func(ctx context.Context, tx gdb.TX) error {
 		return insertClientFixtures(ctx, tx, rows)
 	}); err != nil {
 		t.Fatal(err)
@@ -117,7 +117,7 @@ func (fx clientSubscriptionFixture) notify(tx gdb.TX, id int64) error {
 // update 在独立的已提交事务里改数据，模拟另一个后端进程或后台操作。
 func (fx clientSubscriptionFixture) update(t *testing.T, write func(ctx context.Context, tx gdb.TX) error) {
 	t.Helper()
-	if err := tenancy.Service().WithTenantContext(fx.ctx, fx.tenantID, write); err != nil {
+	if err := tenancy.WithTenantContext(fx.ctx, fx.tenantID, write); err != nil {
 		t.Error(err)
 	}
 }

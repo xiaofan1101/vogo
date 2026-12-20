@@ -64,7 +64,7 @@ func (s *DictDataService) List(ctx context.Context, req *model.DictDataListInput
 			Order(listfilter.Order(ctx, "dictData", "", "sort ASC, id ASC")).Limit((req.Page-1)*req.PageSize, req.PageSize).Scan(&output.Items)
 	}
 	output := &model.DictDataListOutput{Items: []model.DictDataItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if req.DictType == "" {
 			return fillDictDataAudit(ctx, tx, tenant, output, page)
 		}
@@ -114,7 +114,7 @@ func fillDictDataAudit(ctx context.Context, tx gdb.TX, tenant string, output *mo
 
 // Create 新增字典数据
 func (s *DictDataService) Create(ctx context.Context, req *model.DictDataCreateInput) error {
-	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		return createDictDataTx(ctx, tx, req)
 	}))
 }
@@ -124,7 +124,7 @@ func (s *DictDataService) Update(ctx context.Context, req *model.DictDataUpdateI
 	if req.Id <= 0 {
 		return inputerror.Invalid("common.id_required")
 	}
-	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		return updateDictDataTx(ctx, tx, req)
 	}))
 }
@@ -240,7 +240,7 @@ func (s *DictDataService) Delete(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return err
 	}
-	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if err := ensureDictItemsNotBuiltinTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), ids); err != nil {
 			return err
 		}
@@ -259,7 +259,7 @@ func (s *DictDataService) SetStatus(ctx context.Context, ids []int64, status int
 	if err != nil {
 		return err
 	}
-	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if status != consts.StatusEnabled {
 			if err := ensureDictItemsNotBuiltinTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), ids); err != nil {
 				return err

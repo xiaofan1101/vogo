@@ -36,17 +36,17 @@ func TestTenantScopeRejectsWritesWhileTheTenantIsInMaintenancePostgres(t *testin
 	write := bizctx.WithValues(read, bizctx.Values{WriteRequest: true})
 	platformWrite := bizctx.WithValues(write, bizctx.Values{TenantID: consts.DefaultTenantId})
 
-	if _, err := Service().GetTenantScope(read, inMaintenance); err != nil {
+	if _, err := GetTenantScope(read, inMaintenance); err != nil {
 		t.Fatalf("reads and background tasks must still open the tenant in maintenance: %v", err)
 	}
-	if _, err := Service().GetTenantScope(platformWrite, inMaintenance); err != nil {
+	if _, err := GetTenantScope(platformWrite, inMaintenance); err != nil {
 		t.Fatalf("a platform administrator's operation on the tenant in maintenance must go on: %v", err)
 	}
-	if _, err := Service().GetTenantScope(write, other); err != nil {
+	if _, err := GetTenantScope(write, other); err != nil {
 		t.Fatalf("another tenant's writes must not be affected: %v", err)
 	}
 	entered := false
-	err := Service().WithTenantContext(write, inMaintenance, func(context.Context, gdb.TX) error {
+	err := WithTenantContext(write, inMaintenance, func(context.Context, gdb.TX) error {
 		entered = true
 		return nil
 	})
@@ -122,9 +122,9 @@ func TestPlatformMaintenanceCoversEveryTenantButThePlatformPostgres(t *testing.T
 
 func scopeIds(t *testing.T, writable bool) []string {
 	t.Helper()
-	list := Service().ListTenantScopes
+	list := ListTenantScopes
 	if writable {
-		list = Service().ListWritableTenantScopes
+		list = ListWritableTenantScopes
 	}
 	scopes, err := list(context.Background(), false)
 	if err != nil {

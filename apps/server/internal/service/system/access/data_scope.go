@@ -48,7 +48,7 @@ type DataScopeColumns struct {
 // CurrentDataScope 读取操作人的数据范围；加入调用方的租户事务，没有时开启一个。
 func CurrentDataScope(ctx context.Context) (DataScopeContext, error) {
 	var scope DataScopeContext
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		scope, err = currentDataScope(ctx, tx)
 		return err

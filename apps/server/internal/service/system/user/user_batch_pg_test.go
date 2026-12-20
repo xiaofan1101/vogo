@@ -165,7 +165,7 @@ func waitUntilQueuedBehind(ctx context.Context, holder int, done <-chan struct{}
 func holdSuperAdminRoleThenLockAccount(ctx context.Context, userId int64, contender func() error) (queued bool, contenderErr, err error) {
 	done := make(chan struct{})
 	started := false
-	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(txCtx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(txCtx context.Context, tx gdb.TX) error {
 		if _, err := systemguard.LockPlatformSuperAdminRoleTx(txCtx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
@@ -204,7 +204,7 @@ func committedPlatformAccount(t *testing.T) int64 {
 			}
 		}
 	})
-	err := tenancy.Service().WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("lock_order_%d", id),
 			Password: "unusable-test-hash", RealName: "锁顺序回归", Status: consts.StatusEnabled}).Insert()
 		return err

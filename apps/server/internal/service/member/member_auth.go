@@ -326,7 +326,7 @@ func memberSafeExpiry(now time.Time, seconds int) *gtime.Time {
 // withMemberAuthTenant gives short state transitions a consistent lock order across OAuth, QR and SMS.
 // Network exchanges and SMS delivery run after this transaction has committed.
 func withMemberAuthTenant(ctx context.Context, tenant string, fn func(context.Context, gdb.TX) error) error {
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if err := memberAuthLockTx(ctx, tx, tenant); err != nil {
 			return err
 		}

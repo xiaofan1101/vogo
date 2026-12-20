@@ -30,7 +30,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := tenancy.Service().WithTenantContext(ctx, tenantID, test.run)
+			err := tenancy.WithTenantContext(ctx, tenantID, test.run)
 			if err == nil || errors.Is(err, sql.ErrNoRows) || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("missing record: got %v, want business error containing %q", err, test.want)
 			}
@@ -50,7 +50,7 @@ func TestSingleRecordQueriesPreserveDatabaseErrorsPostgres(t *testing.T) {
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+			err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 
 				if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO pg_catalog"); err != nil {
 					return err

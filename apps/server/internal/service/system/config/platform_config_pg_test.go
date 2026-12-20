@@ -34,7 +34,7 @@ func TestTenantReadsPlatformConfigPostgres(t *testing.T) {
 		t.Fatalf("tenant must read the platform timezone, got %q err=%v", value, err)
 	}
 
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		value, ok, err := New().RuntimeValueForTenantTx(ctx, tx, tenantID, "system.timezone")
 		if err != nil {
 			return err

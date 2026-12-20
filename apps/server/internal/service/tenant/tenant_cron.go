@@ -123,7 +123,7 @@ func (s *TenantCronService) notifyExpiringTenant(ctx context.Context, tenant exp
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant.Id})
 	message := newExpiryReminderMessage(tenant)
 	var firstDelivered []expiryReminderContact
-	err := tenancy.Service().WithTenantContext(ctx, tenant.Id, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant.Id, func(ctx context.Context, tx gdb.TX) error {
 		// Renewal or disablement between discovery and delivery cancels this snapshot.
 		current, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: tenant.Id, Status: consts.TenantStatusEnabled, ExpireAt: tenant.ExpireAt}).WhereGT("expire_at", now).WhereLTE("expire_at", deadline).Lock(gdb.LockForShare).One()
 		if err != nil {

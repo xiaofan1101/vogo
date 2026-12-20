@@ -72,7 +72,7 @@ func (s *Service) Rename(ctx context.Context, id int64, name string) error {
 		return err
 	}
 	tenantId := bizctx.TenantID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := s.authorizeAttachmentTx(ctx, tx, tenantId, id); err != nil {
 			return err
 		}
@@ -118,7 +118,7 @@ func (s *Service) DownloadArchive(ctx context.Context, ids []int64, open func(si
 	}
 	tenantId := bizctx.TenantID(ctx)
 	targets := make([]AttachmentSignTarget, 0, len(ids))
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var total int64
 		for _, id := range ids {
 			target, err := s.loadAuthorizedAttachmentSignTargetTx(ctx, tx, tenantId, id)

@@ -31,14 +31,14 @@ func init() {
 // cleanupIdentityRound 对全部未删除租户清理一轮过期的登录票据和过了保留期的同步记录。平时票据随调度器的候选扫描清理
 // （cleanupExpiredIdentityTickets），同步记录在领取同步任务时清理（processIdentitySyncWithReader），这里是同样的两步。
 func cleanupIdentityRound(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
+	scopes, err := tenancy.ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
 	var errs []error
 	for _, scope := range scopes {
 		tenantCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: scope.Id})
-		errs = append(errs, tenancy.Service().WithTenantContext(tenantCtx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+		errs = append(errs, tenancy.WithTenantContext(tenantCtx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			if err := cleanupExpiredIdentityTicketsTx(ctx, tx, scope.Id); err != nil {
 				return err
 			}
@@ -71,7 +71,7 @@ func (s *Service) processIdentitySyncWithReader(ctx context.Context, sourceID in
 	var run entity.AdminIdentitySyncRun
 	var source entity.AdminIdentitySource
 	var cfg directory.Config
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		// Serialize admission for a tenant across replicas, without holding a
 		// connection or transaction while reading an external directory.
 		locked, err := tx.GetValue("SELECT pg_try_advisory_xact_lock(hashtextextended($1,0))", "identity-admission:"+tenant)
@@ -144,7 +144,7 @@ func (s *Service) processIdentitySyncWithReader(ctx context.Context, sourceID in
 	}
 	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 45*time.Second)
 	defer cancel()
-	err = tenancy.Service().WithTenantContext(finish, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(finish, tenant, func(ctx context.Context, tx gdb.TX) error {
 		current, err := sourceTx(ctx, tx, source.Id, true)
 		if err != nil {
 			return err
@@ -195,9 +195,9 @@ func (s *Service) processIdentitySyncWithReader(ctx context.Context, sourceID in
 		return err
 	}
 	if readErr == nil && run.Mode == "scheduled" {
-		applyErr := tenancy.Service().WithTenantContext(finish, tenant, func(ctx context.Context, tx gdb.TX) error { return applyIdentityRunTx(ctx, tx, run.Id, true) })
+		applyErr := tenancy.WithTenantContext(finish, tenant, func(ctx context.Context, tx gdb.TX) error { return applyIdentityRunTx(ctx, tx, run.Id, true) })
 		if applyErr != nil {
-			return tenancy.Service().WithTenantContext(finish, tenant, func(ctx context.Context, tx gdb.TX) error {
+			return tenancy.WithTenantContext(finish, tenant, func(ctx context.Context, tx gdb.TX) error {
 				_, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "ready"}).Data(do.AdminIdentitySyncRun{ErrorMessage: "identity.run_auto_apply_incomplete"}).Update()
 				return err
 			})

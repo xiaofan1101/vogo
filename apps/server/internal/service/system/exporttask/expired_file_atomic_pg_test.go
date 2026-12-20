@@ -30,7 +30,7 @@ func TestExpiredExportFileAndTaskReferenceAreClearedTogetherPostgres(t *testing.
 	root := t.TempDir()
 	changedTask, expiredTask := snowflake.GenID(), snowflake.GenID()
 	var changedFile, expiredFile int64
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		if changedFile, err = insertStoredFile(ctx, tx, tenantID, root, time.Now(), true); err != nil {
 			return err
@@ -60,7 +60,7 @@ func TestExpiredExportFileAndTaskReferenceAreClearedTogetherPostgres(t *testing.
 		t.Fatal(err)
 	}
 
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, check := range []struct {
 			task, file       int64
 			wantTaskFile     int64

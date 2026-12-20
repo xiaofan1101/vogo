@@ -127,7 +127,7 @@ func TestExportTaskCapacityIsSerializedPerTenantPostgres(t *testing.T) {
 	reserved, release := make(chan struct{}), make(chan struct{})
 	firstDone, secondDone := make(chan error, 1), make(chan error, 1)
 	go func() {
-		firstDone <- tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		firstDone <- tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			if err := reserve(ctx, tx); err != nil {
 				return err
 			}
@@ -141,7 +141,7 @@ func TestExportTaskCapacityIsSerializedPerTenantPostgres(t *testing.T) {
 	case err := <-firstDone:
 		t.Fatalf("first reservation failed: %v", err)
 	}
-	go func() { secondDone <- tenancy.Service().WithTenantContext(ctx, tenantID, reserve) }()
+	go func() { secondDone <- tenancy.WithTenantContext(ctx, tenantID, reserve) }()
 	select {
 	case err := <-secondDone:
 		close(release)

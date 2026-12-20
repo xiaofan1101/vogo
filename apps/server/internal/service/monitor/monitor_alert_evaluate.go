@@ -23,7 +23,7 @@ import (
 // EvaluateAlerts 评估启用租户的告警规则，再投递告警。停用、过期和宽限期的租户不评估也不投递，
 // 与任务中心只处理启用租户一致；它们排队中的投递在租户重新启用后继续。
 func (s *MonitorService) EvaluateAlerts(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, true)
+	scopes, err := tenancy.ListWritableTenantScopes(ctx, true)
 	if err != nil {
 		return err
 	}
@@ -31,7 +31,7 @@ func (s *MonitorService) EvaluateAlerts(ctx context.Context) error {
 	var errs []error
 	for _, scope := range scopes {
 		var rules []entity.MonitorAlertRule
-		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			return dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: scope.Id, Status: 1}).
 				Order("id ASC").Scan(&rules)
 		}); err != nil {
@@ -39,7 +39,7 @@ func (s *MonitorService) EvaluateAlerts(ctx context.Context) error {
 			continue
 		}
 		for _, rule := range rules {
-			if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+			if err := tenancy.WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 				return evaluateMonitorAlertRuleTx(ctx, tx, rule)
 			}); err != nil {
 				errs = append(errs, inputerror.Wrap(err, "monitor.alert_rule_evaluate_failed", i18n.Params{"rule": rule.Id}))

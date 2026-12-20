@@ -26,7 +26,7 @@ func TestMonitorAlertMetricsCoverCronFailuresAndQueueBacklogPostgres(t *testing.
 		}
 	})
 	now := time.Now()
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		for _, run := range []struct {
 			status   int
 			finished time.Time

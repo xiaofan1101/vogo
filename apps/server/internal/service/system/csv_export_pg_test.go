@@ -212,7 +212,7 @@ func committedPlatformSuperAdmin(t *testing.T) (actor, version int64) {
 			}
 		}
 	})
-	err := tenancy.Service().WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		super, err := systemaccess.PlatformSuperAdminRoleIdTx(ctx, tx, consts.DefaultTenantId, false)
 		if err != nil {
 			return err

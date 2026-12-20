@@ -143,7 +143,7 @@ func PrepareExportReadContext(ctx context.Context, resource string, params any) 
 
 func currentFieldPolicyInTenant(ctx context.Context) (fieldpolicy.Policy, error) {
 	var result fieldpolicy.Policy
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		rules, err := CurrentFieldPermissions(ctx)
 		if err != nil {
 			return err

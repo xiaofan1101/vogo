@@ -275,7 +275,7 @@ func (s *Service) List(ctx context.Context, q model.IdentityQuery) ([]model.Iden
 	}
 	items := []model.IdentitySourceItem{}
 	total := 0
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		query := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: bizctx.TenantID(ctx)})
 		if q.Keyword != "" {
 			query = query.WhereLike("name", pgmodel.LikeContains(q.Keyword))
@@ -307,7 +307,7 @@ func (s *Service) Detail(ctx context.Context, id int64) (model.IdentitySourceIte
 	if err := identityPermission(ctx, "list"); err != nil {
 		return out, err
 	}
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		row, err := sourceTx(ctx, tx, id, false)
 		if err != nil {
 			return err
@@ -703,7 +703,7 @@ func (s *Service) Test(ctx context.Context, id int64, username, password string)
 	}
 	var source entity.AdminIdentitySource
 	var cfg directory.Config
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		source, err = sourceTx(ctx, tx, id, false)
 		if err != nil {

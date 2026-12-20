@@ -53,7 +53,7 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 		UserID:   1,
 		Username: "admin",
 	})
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		_, err := dao.AdminUser.Ctx(txCtx).TX(tx).Data(do.AdminUser{
 			Id:       userID,
 			TenantId: tenantID,
@@ -155,7 +155,7 @@ func TestLoginFailureLockTreatsUnknownUsernamesTheSamePostgres(t *testing.T) {
 func loadAdminSessionVersion(t *testing.T, ctx context.Context, tenantID string, userID int64) int64 {
 	t.Helper()
 	var version int64
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var err error
 		version, err = systemsession.CurrentSessionVersionTx(txCtx, tx, tenantID, systemsession.SessionPrincipalAdmin, userID)
 		return err
@@ -170,7 +170,7 @@ func loadAdminUserLockedUntil(t *testing.T, ctx context.Context, tenantID string
 	var row struct {
 		LockedUntil *gtime.Time `json:"locked_until"`
 	}
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		return dao.AdminUser.Ctx(txCtx).TX(tx).
 			Fields("locked_until").
 			Where(do.AdminUser{TenantId: tenantID, Id: userID}).

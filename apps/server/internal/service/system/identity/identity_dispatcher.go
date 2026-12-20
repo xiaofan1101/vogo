@@ -133,7 +133,7 @@ func scanIdentityCandidates(ctx context.Context, cursor *string) ([]identityCand
 	var result []identityCandidate
 	for _, tenant := range tenants {
 		child, stop := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), time.Second)
-		err := tenancy.Service().WithTenantContext(child, tenant, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithTenantContext(child, tenant, func(ctx context.Context, tx gdb.TX) error {
 			var sources []struct {
 				Id                               int64
 				Kind                             string
@@ -179,7 +179,7 @@ func scanIdentityCandidates(ctx context.Context, cursor *string) ([]identityCand
 func cleanupExpiredIdentityTickets(ctx context.Context, tenant string) {
 	child, stop := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), time.Second)
 	defer stop()
-	if err := tenancy.Service().WithTenantContext(child, tenant, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(child, tenant, func(ctx context.Context, tx gdb.TX) error {
 		return cleanupExpiredIdentityTicketsTx(ctx, tx, tenant)
 	}); err != nil {
 		g.Log().Warningf(ctx, "身份源过期登录票据清理失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(err))

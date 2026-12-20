@@ -48,7 +48,7 @@ func platformObservabilityContext(t *testing.T) (context.Context, *[]observabili
 func storedPlatformValue(t *testing.T, ctx context.Context, key string) string {
 	t.Helper()
 	var value string
-	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		raw, err := dao.SysConfig.Ctx(ctx).TX(tx).Where(do.SysConfig{TenantId: consts.DefaultTenantId, Key: key}).Value("value")
 		value = raw.String()
 		return err

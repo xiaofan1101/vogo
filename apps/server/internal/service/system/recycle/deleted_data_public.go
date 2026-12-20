@@ -40,7 +40,7 @@ func (s *Service) mutatePublic(ctx context.Context, input *model.DeletedDataMuta
 	}
 	sort.Strings(keys)
 	output := &model.DeletedDataPreviewOutput{}
-	err = tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		return tx.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 			resource, err := authorizeDeletedData(ctx, input.Resource, action)
 			if err != nil {

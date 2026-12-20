@@ -69,17 +69,17 @@ type galleryRow struct {
 
 // withPlatformGalleryRead 在独立的平台事务里读取平台内置图片，不改变调用方的租户上下文。
 func withPlatformGalleryRead(ctx context.Context, read func(ctx context.Context, tx gdb.TX) error) error {
-	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
+	scope, err := tenancy.GetTenantScope(ctx, consts.DefaultTenantId)
 	if err != nil {
 		return err
 	}
-	return tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, read)
+	return tenancy.WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, read)
 }
 
 // withGalleryReadScope 按图片所属租户选择读取事务：本租户用本租户上下文，平台内置图片用平台上下文。
 func withGalleryReadScope(ctx context.Context, owner string, read func(ctx context.Context, tx gdb.TX) error) error {
 	if owner == bizctx.TenantIDOrDefault(ctx) {
-		return tenancy.Service().WithTenantContext(ctx, owner, read)
+		return tenancy.WithTenantContext(ctx, owner, read)
 	}
 	return withPlatformGalleryRead(ctx, read)
 }
@@ -193,7 +193,7 @@ func (s *GalleryService) Create(ctx context.Context, in *model.GalleryCreateInpu
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	// 上传前校验上限，避免排序值无效时已占用存储配额。
 	var position any
-	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		position, err = pgmodel.ManualOrder(dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: tenant}), in.Sort, true, 9999)
 		return err
@@ -205,7 +205,7 @@ func (s *GalleryService) Create(ctx context.Context, in *model.GalleryCreateInpu
 		return 0, err
 	}
 	id := snowflake.GenID()
-	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.SysGalleryImage.Ctx(ctx).TX(tx).Data(do.SysGalleryImage{
 			Id: id, TenantId: tenant, Name: strings.TrimSpace(in.Name), AttachmentId: attachmentID,
 			Status: in.Status, Sort: position, CreatedBy: bizctx.UserID(ctx), UpdatedBy: bizctx.UserID(ctx),
@@ -218,7 +218,7 @@ func (s *GalleryService) Create(ctx context.Context, in *model.GalleryCreateInpu
 // Update 修改本租户图片的名称、排序和状态；平台内置图片只能由平台修改。
 func (s *GalleryService) Update(ctx context.Context, in *model.GalleryUpdateInput) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		position, orderErr := pgmodel.ManualOrder(dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: tenant}), in.Sort, false, 9999)
 		if orderErr != nil {
 			return orderErr
@@ -238,7 +238,7 @@ func (s *GalleryService) Delete(ctx context.Context, ids []int64) error {
 		return err
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: tenant}).WhereIn("id", ids).Delete()
 		return pgmodel.RequireAffected(result, err, len(ids), "gallery.some_not_editable")
 	})

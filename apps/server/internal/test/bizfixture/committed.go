@@ -65,7 +65,7 @@ func (ct CommittedTenant) ActorContext() context.Context {
 // Commit 在测试租户的事务里执行 write 并提交。
 func (ct CommittedTenant) Commit(t *testing.T, write func(ctx context.Context, tx gdb.TX) error) {
 	t.Helper()
-	if err := tenancy.Service().WithTenantContext(context.Background(), ct.ID, write); err != nil {
+	if err := tenancy.WithTenantContext(context.Background(), ct.ID, write); err != nil {
 		t.Fatalf("commit test tenant rows: %v", err)
 	}
 }

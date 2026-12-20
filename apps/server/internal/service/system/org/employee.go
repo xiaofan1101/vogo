@@ -84,7 +84,7 @@ func (s *EmployeeService) List(ctx context.Context, q model.EmployeeQuery) ([]mo
 	out := []model.EmployeeItem{}
 	total := 0
 	canManage := false
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
 		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
@@ -179,7 +179,7 @@ func (s *EmployeeService) SetPrimary(ctx context.Context, id, version, deptID in
 		return inputerror.Invalid("employee.params_invalid")
 	}
 	var movedAccount int64
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if err := requireEmployeeManager(ctx, tx); err != nil {
 			return err
 		}
@@ -239,7 +239,7 @@ func (s *EmployeeService) Associate(ctx context.Context, from, to, fromVersion, 
 	if from == to || from <= 0 || to <= 0 {
 		return inputerror.Invalid("employee.link_same_record")
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if err := requireEmployeeManager(ctx, tx); err != nil {
 			return err
 		}

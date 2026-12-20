@@ -31,7 +31,7 @@ func cmsDocumentParamError(key string) error {
 func (s *Service) DocumentCategoryList(ctx context.Context, input *model.CmsCategoryListInput) (*model.CmsCategoryListOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output model.CmsCategoryListOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
@@ -73,7 +73,7 @@ func (s *Service) DocumentCategoryCreate(ctx context.Context, input *model.CmsCa
 	if slug == "" {
 		return cmsDocumentParamError("content.category_slug_required")
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockDocumentCategoryTreeTx(ctx, tx, tenantID); err != nil {
 			return err
 		}
@@ -112,7 +112,7 @@ func (s *Service) DocumentCategoryUpdate(ctx context.Context, input *model.CmsCa
 	if slug == "" {
 		return cmsDocumentParamError("content.category_slug_required")
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockDocumentCategoryTreeTx(ctx, tx, tenantID); err != nil {
 			return err
 		}
@@ -189,7 +189,7 @@ func (s *Service) DocumentCategoryDelete(ctx context.Context, ids []int64) error
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
 			exists, err := lockDocumentCategoryTx(ctx, tx, tenantID, id, true)
 			if err != nil {
@@ -241,7 +241,7 @@ func (s *Service) DocumentCategoryStatus(ctx context.Context, ids []int64, statu
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockDocumentCategoryTreeTx(ctx, tx, tenantID); err != nil {
 			return err
 		}
@@ -288,7 +288,7 @@ func setDocumentCategoryStatusTx(ctx context.Context, tx gdb.TX, tenantID string
 func (s *Service) DocumentList(ctx context.Context, input *model.CmsArticleListInput) (*model.CmsArticleListOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output *model.CmsArticleListOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		output, err = s.articleListForTenant(ctx, tx, tenantID, input.Page, input.PageSize,
 			input.Keyword, consts.CmsDocumentType, input.CategoryId, input.Status, false, listfilter.ListCreatedRange{})
@@ -307,7 +307,7 @@ func (s *Service) DocumentCreate(ctx context.Context, input *model.CmsArticleCre
 	if slug == "" {
 		return cmsDocumentParamError("content.document_slug_required")
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.CategoryId, true); err != nil {
 			return err
 		}
@@ -349,7 +349,7 @@ func (s *Service) DocumentUpdate(ctx context.Context, input *model.CmsArticleUpd
 	if slug == "" {
 		return cmsDocumentParamError("content.document_slug_required")
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.CategoryId, true); err != nil {
 			return err
 		}
@@ -403,7 +403,7 @@ func (s *Service) DocumentDelete(ctx context.Context, ids []int64) error {
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
 			if err := validateDocumentArticleTx(ctx, tx, tenantID, id); err != nil {
 				return err
@@ -445,7 +445,7 @@ func (s *Service) PublicDocumentSearch(ctx context.Context, input *model.CmsDocu
 		return nil, err
 	}
 	var output model.CmsArticleListOutput
-	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		buildModel := func() *gdb.Model {
 			query := publicDocumentModel(ctx, tx, site.TenantId)
 			if keyword != "" {
@@ -486,7 +486,7 @@ func (s *Service) PublicDocumentDetail(ctx context.Context, input *model.CmsDocu
 		return nil, cmsDocumentParamError("content.document_not_found")
 	}
 	output := model.CmsDocumentDetailOutput{CategoryPath: []model.CmsDocumentCategoryItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := publicDocumentModel(ctx, tx, site.TenantId).Where("a.slug", slug).
 			Fields(cmsDocumentFields(true)).Scan(&output.Item); err != nil && !pgmodel.IsNoRows(err) {
 			return err

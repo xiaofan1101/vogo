@@ -192,7 +192,7 @@ func SetTenantScopeTx(ctx context.Context, tx gdb.TX, tenantId string) error {
 // GetTenantScope 读出租户（不存在、已删除的拒绝）。WithTenantContext 开租户事务前都经过这里，会员门户、开放接口和后台
 // 不走请求事务的接口改租户数据都要先开租户事务，所以租户在维护中时的写请求也在这里拒绝（见 rejectMaintenanceScope），
 // 是否在维护中和租户行在同一条查询里带出。
-func (s *sTenantScope) GetTenantScope(ctx context.Context, tenantId string) (ScopeInfo, error) {
+func GetTenantScope(ctx context.Context, tenantId string) (ScopeInfo, error) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
 	tenantColumns := dao.Tenant.Columns()
 	var scope struct {
@@ -228,15 +228,15 @@ func rejectMaintenanceScope(ctx context.Context, inMaintenance bool) error {
 }
 
 // QualifiedTable 校验租户存在后返回租户业务表的限定名。
-func (s *sTenantScope) QualifiedTable(ctx context.Context, tenantId, table string) (string, error) {
-	if _, err := Service().GetTenantScope(ctx, tenantId); err != nil {
+func QualifiedTable(ctx context.Context, tenantId, table string) (string, error) {
+	if _, err := GetTenantScope(ctx, tenantId); err != nil {
 		return "", err
 	}
 	return TenantQualifiedTable(table)
 }
 
-func (s *sTenantScope) WithTenantContext(ctx context.Context, tenantId string, fn func(ctx context.Context, tx gdb.TX) error) error {
-	scope, err := Service().GetTenantScope(ctx, tenantId)
+func WithTenantContext(ctx context.Context, tenantId string, fn func(ctx context.Context, tx gdb.TX) error) error {
+	scope, err := GetTenantScope(ctx, tenantId)
 	if err != nil {
 		return err
 	}
@@ -248,7 +248,7 @@ func (s *sTenantScope) WithTenantContext(ctx context.Context, tenantId string, f
 	})
 }
 
-func (s *sTenantScope) WithResolvedTenantContext(
+func WithResolvedTenantContext(
 	ctx context.Context,
 	scope ScopeInfo,
 	propagation gdb.Propagation,
@@ -263,8 +263,8 @@ func (s *sTenantScope) WithResolvedTenantContext(
 }
 
 // WithNewTenantContext 始终开启独立的租户事务，用于外部副作用完成后的短时数据库收尾。
-func (s *sTenantScope) WithNewTenantContext(ctx context.Context, tenantId string, fn func(ctx context.Context, tx gdb.TX) error) error {
-	scope, err := Service().GetTenantScope(ctx, tenantId)
+func WithNewTenantContext(ctx context.Context, tenantId string, fn func(ctx context.Context, tx gdb.TX) error) error {
+	scope, err := GetTenantScope(ctx, tenantId)
 	if err != nil {
 		return err
 	}
@@ -276,12 +276,12 @@ func (s *sTenantScope) WithNewTenantContext(ctx context.Context, tenantId string
 	})
 }
 
-func (s *sTenantScope) ListTenantScopes(ctx context.Context, enabledOnly bool) ([]ScopeInfo, error) {
-	return s.listTenantScopes(ctx, enabledOnly, false)
+func ListTenantScopes(ctx context.Context, enabledOnly bool) ([]ScopeInfo, error) {
+	return listTenantScopes(ctx, enabledOnly, false)
 }
 
 // listTenantScopes 列出没有删除的租户；enabledOnly 只要启用的，writableOnly 不要维护中的（见 ListWritableTenantScopes）。
-func (s *sTenantScope) listTenantScopes(ctx context.Context, enabledOnly, writableOnly bool) ([]ScopeInfo, error) {
+func listTenantScopes(ctx context.Context, enabledOnly, writableOnly bool) ([]ScopeInfo, error) {
 	tenantColumns := dao.Tenant.Columns()
 	var scopes []ScopeInfo
 	scopeModel := pgmodel.Public(ctx, dao.Tenant).
@@ -302,7 +302,3 @@ func (s *sTenantScope) listTenantScopes(ctx context.Context, enabledOnly, writab
 	}
 	return scopes, nil
 }
-
-type sTenantScope struct{}
-
-func Service() *sTenantScope { return &sTenantScope{} }

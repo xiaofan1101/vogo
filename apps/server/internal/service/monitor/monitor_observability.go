@@ -70,7 +70,7 @@ func (s *MonitorService) Overview(ctx context.Context, input *model.MonitorRange
 		Since: spec.Since.Format(time.RFC3339),
 		Until: spec.Until.Format(time.RFC3339),
 	}
-	if err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var aggregate monitorAggregateRow
 		if err := tx.Ctx(ctx).Raw(`
 			SELECT COALESCE(SUM(request_count), 0) AS request_count,
@@ -147,7 +147,7 @@ func (s *MonitorService) RequestTrend(ctx context.Context, input *model.MonitorR
 	spec := resolveMonitorRange(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorRequestTrendOutput{Range: spec.Name, Items: []model.MonitorRequestTrendItem{}}
-	if err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var rows []struct {
 			At           *gtime.Time `json:"at"`
 			RequestCount int64       `json:"request_count"`
@@ -199,7 +199,7 @@ func (s *MonitorService) RequestModules(ctx context.Context, input *model.Monito
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorModuleOutput{Items: []model.MonitorModuleItem{}}
 	moduleExpression := "CASE WHEN route LIKE '/admin/%' THEN COALESCE(NULLIF(split_part(route,'/',3),''),'admin') WHEN route LIKE '/api/%' THEN COALESCE(NULLIF(split_part(route,'/',3),''),'api') ELSE COALESCE(NULLIF(split_part(route,'/',2),''),'root') END"
-	if err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var rows []struct {
 			Module       string `json:"module"`
 			RequestCount int64  `json:"request_count"`
@@ -235,7 +235,7 @@ func (s *MonitorService) SlowRoutes(ctx context.Context, input *model.MonitorRan
 	spec := resolveMonitorRange(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorSlowRouteOutput{Items: []model.MonitorSlowRouteItem{}}
-	if err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var rows []struct {
 			Method       string `json:"method"`
 			Route        string `json:"route"`
@@ -287,7 +287,7 @@ func (s *MonitorService) HostTrend(ctx context.Context, input *model.MonitorRang
 	spec := resolveMonitorRange(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorHostTrendOutput{Range: spec.Name, Items: []model.MonitorHostTrendItem{}}
-	if err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var rows []struct {
 			SampledAt          *gtime.Time `json:"sampled_at"`
 			InstanceId         string      `json:"instance_id"`

@@ -19,7 +19,7 @@ import (
 // evaluateRuleOnce 按定时评估的做法读出规则当前的状态，在租户事务里评估一次。
 func evaluateRuleOnce(t *testing.T, tenant string, ruleID int64) {
 	t.Helper()
-	err := tenancy.Service().WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
 		var rule entity.MonitorAlertRule
 		if err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: tenant, Id: ruleID}).Scan(&rule); err != nil {
 			return err

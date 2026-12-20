@@ -29,7 +29,7 @@ func configureStatementTimeoutDB(t *testing.T) {
 func showStatementTimeout(t *testing.T, ctx context.Context) string {
 	t.Helper()
 	var timeout string
-	err := Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		value, err := tx.GetValue("SHOW statement_timeout")
 		timeout = value.String()
 		return err
@@ -60,7 +60,7 @@ func TestRequestStatementTimeoutCancelsSlowStatementsPostgres(t *testing.T) {
 	configureStatementTimeoutDB(t)
 	ctx := withStatementTimeout(context.Background(), 100*time.Millisecond)
 	started := time.Now()
-	err := Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, err := tx.Exec("SELECT pg_sleep(2)")
 		return err
 	})

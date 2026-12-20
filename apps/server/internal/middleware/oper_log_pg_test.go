@@ -261,7 +261,7 @@ func assertDeferredAuditFinishes(t *testing.T, tenant, path string, reserved int
 		t.Fatalf("reserved id=%d, audit row id=%v (%v)", reserved, id, err)
 	}
 	finish := func(outcome operlog.Outcome) {
-		err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			return operlog.FinishTx(ctx, tx, tenant, reserved, outcome)
 		})
 		if err != nil {
@@ -325,7 +325,7 @@ func TestOperationLogWritesTheRequestChangesWhenItEndsPostgres(t *testing.T) {
 				r.Middleware.Next()
 			}, OperLog, func(r *ghttp.Request) {
 				// 与真实请求一样在租户事务里执行业务。
-				e := tenancy.Service().WithTenantContext(r.GetCtx(), tenant, func(ctx context.Context, tx gdb.TX) error {
+				e := tenancy.WithTenantContext(r.GetCtx(), tenant, func(ctx context.Context, tx gdb.TX) error {
 					r.SetCtx(ctx)
 					r.Middleware.Next()
 					return r.GetError()

@@ -57,7 +57,7 @@ func (s *UserService) GetCurrentProfile(ctx context.Context) (*model.CurrentUser
 		model.CurrentUserProfile
 		PostIds string `json:"post_ids"`
 	}
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).As("u").
 			LeftJoin("admin_dept d", "d.id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted_at IS NULL").
 			Fields("u.id AS user_id, u.username, u.real_name, u.email, u.phone, u.gender, u.identity_source_id, "+

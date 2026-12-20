@@ -103,7 +103,7 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 	}
 	// 备份之后才保存的会员短信登录配置：恢复不回滚认证状态，这一行要保留。
 	smsLogin := `{"enabled":false,"configVersion":3}`
-	if err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		return systemconfig.New().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: tenantID, Key: systemconfig.MemberSMSLoginKey, Value: smsLogin, Name: "会员短信登录", Group: "member", Type: "json"})
 	}); err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 		t.Fatal("restoring an old backup must not bring back menus outside the tenant's current package")
 	}
 	var kept string
-	if err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		kept = systemconfig.New().RuntimeStringForTenantTx(ctx, tx, tenantID, systemconfig.MemberSMSLoginKey, "")
 		return nil
 	}); err != nil || kept != smsLogin {

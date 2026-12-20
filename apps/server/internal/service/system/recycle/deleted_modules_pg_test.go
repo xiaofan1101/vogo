@@ -36,7 +36,7 @@ func withDeletedModuleFixture(t *testing.T, test func(context.Context, gdb.TX, i
 		t.Skip("requires PostgreSQL integration database")
 	}
 	sentinel := errors.New("rollback module restoration fixture")
-	err := tenancy.Service().WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		super, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformSuperAdmin}).Fields("id").One()
 		if err != nil {
 			return err

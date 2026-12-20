@@ -199,7 +199,7 @@ func rewrapTenantField(ctx context.Context, rewrapper *envelope.Rewrapper, field
 			upper *gvar.Var
 		)
 		// 已删除的租户也要扫，直接按编号进入它的数据范围（不经「租户存在」检查）。
-		err := tenancy.Service().WithResolvedTenantContext(ctx, tenancy.ScopeInfo{Id: tenant}, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithResolvedTenantContext(ctx, tenancy.ScopeInfo{Id: tenant}, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 			var err error
 			if upper, err = rewrapScanUpper(ctx, tx, field, tenant, after); err != nil {
 				return err
@@ -387,7 +387,7 @@ func RemoveHistory(ctx context.Context, ref, password, code string) error {
 		return inputerror.Invalid("encryption.history_not_found")
 	}
 	userID := bizctx.UserID(ctx)
-	err = tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		return saveSettingsTx(ctx, tx, after, userID)
 	})
 	if err != nil {

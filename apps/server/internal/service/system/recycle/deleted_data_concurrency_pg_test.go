@@ -34,7 +34,7 @@ func TestDeletedDataConcurrentRestoreAndPurgePostgres(t *testing.T) {
 	defer cancel()
 	ids := []int64{snowflake.GenID(), snowflake.GenID(), snowflake.GenID()}
 	var actor int64
-	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		value, err := dao.AdminRole.Ctx(ctx).TX(tx).As("r").
 			InnerJoin("admin_user_role ur", "ur.role_id=r.id AND ur.tenant_id=r.tenant_id AND ur.deleted_at IS NULL").
 			Where("r.tenant_id", consts.DefaultTenantId).Where("r.code", consts.RoleCodePlatformSuperAdmin).
@@ -62,7 +62,7 @@ func TestDeletedDataConcurrentRestoreAndPurgePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := tenancy.Service().WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 			_, err := dao.AdminPost.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminPost{TenantId: consts.DefaultTenantId}).WhereIn("id", ids).Delete()
 			return err
 		}); err != nil {
@@ -91,7 +91,7 @@ func TestDeletedDataConcurrentRestoreAndPurgePostgres(t *testing.T) {
 		return &model.DeletedDataMutationInput{Resource: "system:post", Ids: []int64{id}}
 	}
 	race(func() error { return New().Restore(ctx, input(ids[0])) }, func() error { return New().Restore(ctx, input(ids[1])) })
-	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		count, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{TenantId: consts.DefaultTenantId}).WhereIn("id", ids[:2]).Count()
 		if err != nil {
 			return err
@@ -105,7 +105,7 @@ func TestDeletedDataConcurrentRestoreAndPurgePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	race(func() error { return New().Restore(ctx, input(ids[2])) }, func() error { return New().Purge(ctx, input(ids[2])) })
-	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		row, err := dao.AdminPost.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminPost{TenantId: consts.DefaultTenantId, Id: ids[2]}).Fields("id,deleted_at").One()
 		if err != nil {
 			return err

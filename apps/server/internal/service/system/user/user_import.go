@@ -63,7 +63,7 @@ func existingImportUsernames(ctx context.Context, tenantId string, records []sys
 	if len(usernames) == 0 {
 		return existing, nil
 	}
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		values, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantId}).WhereIn("username", usernames).Fields("username").Array()
 		if err != nil {
 			return err
@@ -145,7 +145,7 @@ func (l *userImportLookup) addDepts(depts []userImportDept, lang i18n.Lang) {
 // 范围外的部门与不存在的部门同样解析不到，导入报错不会透露范围外的部门是否存在。
 func loadUserImportLookup(ctx context.Context, tenantId string) (*userImportLookup, error) {
 	lookup := newUserImportLookup()
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err

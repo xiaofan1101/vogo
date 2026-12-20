@@ -157,7 +157,7 @@ func notifyProbe(ctx context.Context, id servernode.Identity, started, at time.T
 	}}
 	// 实例标识可能很长，摘要限制来源键长度。恢复消息和故障消息分别去重。
 	digest := sha256.Sum256([]byte(id.InstanceID))
-	return tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		admins, err := systemguard.TenantAdminUserIdsTx(ctx, tx, consts.DefaultTenantId)
 		if err != nil {
 			return err

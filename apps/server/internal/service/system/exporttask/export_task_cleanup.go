@@ -19,7 +19,7 @@ import (
 
 // CleanupExpired 清理各租户过期的导出文件和没有导出任务引用的孤儿导出文件；某个文件或租户失败时跳过它继续处理其他的，最后汇总报错。
 func (s *Service) CleanupExpired(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
+	scopes, err := tenancy.ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -38,7 +38,7 @@ func (s *Service) cleanupExpiredArtifactsForTenant(ctx context.Context, tenantID
 	var errs []error
 	for range systemmaintenance.DatabaseMaintenanceMaxBatches {
 		var artifacts []systemmaintenance.ExpiredExportTaskArtifact
-		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			var err error
 			artifacts, err = systemmaintenance.ClaimExpiredExportArtifactsTx(ctx, tx, tenantID, systemmaintenance.DatabaseMaintenanceBatchSize)
 			return err
@@ -66,7 +66,7 @@ func (s *Service) cleanupExpiredArtifactsForTenant(ctx context.Context, tenantID
 func cleanupOrphanGeneratedFilesForTenant(ctx context.Context, tenantID string) error {
 	createdBefore := time.Now().Add(-systemmaintenance.OrphanGeneratedAttachmentMinAge)
 	var ids []int64
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		ids, err = systemmaintenance.ListOrphanGeneratedAttachmentsTx(ctx, tx, tenantID, createdBefore, systemmaintenance.DatabaseMaintenanceBatchSize)
 		return err
@@ -75,7 +75,7 @@ func cleanupOrphanGeneratedFilesForTenant(ctx context.Context, tenantID string) 
 	}
 	var errs []error
 	for _, id := range ids {
-		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			return systemmaintenance.PurgeOrphanGeneratedAttachmentTx(ctx, tx, tenantID, createdBefore, id)
 		}); err != nil {
 			errs = append(errs, inputerror.Wrap(err, "export.cleanup_orphan_failed", i18n.Params{"tenant": tenantID, "attachment": id}))
@@ -87,7 +87,7 @@ func cleanupOrphanGeneratedFilesForTenant(ctx context.Context, tenantID string) 
 // clearExpiredExportArtifact 在同一个事务里删除过期导出的文件（申请永久删除）并清掉导出任务的 attachment_id。分成两个事务时，
 // 文件删了而清编号失败或进程退出，导出任务就以强关系指向已删除的文件，直到下一轮重试。
 func clearExpiredExportArtifact(ctx context.Context, tenantID string, artifact systemmaintenance.ExpiredExportTaskArtifact) error {
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if artifact.AttachmentId > 0 {
 			if err := systemattachment.DeleteAttachmentsTx(ctx, tx, tenantID, systemattachment.SystemAttachmentDeleterID, []int64{artifact.AttachmentId}); err != nil {
 				return err
@@ -101,12 +101,12 @@ func clearExpiredExportArtifact(ctx context.Context, tenantID string, artifact s
 // 任一步骤或租户失败都不影响其余步骤和租户，最后汇总报错。
 func CleanupOperationsRetentionCron(ctx context.Context) error {
 	errs := []error{exportTaskSvc.CleanupExpired(ctx)}
-	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
+	scopes, err := tenancy.ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return errors.Join(append(errs, err)...)
 	}
 	for _, scope := range scopes {
-		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			days := func(key string, fallback int) int {
 				return systemconfig.RetentionDays(key, configSvc.RuntimeIntForTenantTx(ctx, tx, scope.Id, key, fallback), fallback)
 			}

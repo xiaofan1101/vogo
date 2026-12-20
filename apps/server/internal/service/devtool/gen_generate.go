@@ -65,7 +65,7 @@ type renderedGenerationArtifact struct {
 func (s *Service) loadGenerationData(ctx context.Context, id int64) (genConfigRow, generator.TplData, error) {
 	var cfg genConfigRow
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.GenCodes.Ctx(ctx).TX(tx).
 			Fields("menu_id, table_name, table_comment, module_name, business_name, schema_name, gen_type, options, master_columns").
 			Where(do.GenCodes{Id: id, TenantId: tenantId}).
@@ -419,7 +419,7 @@ func (s *Service) Execute(ctx context.Context, id int64) (*model.GenExecuteOutpu
 func (s *Service) finalizeGenerationInNewTenantTransaction(ctx context.Context, id, menuId int64, data generator.TplData) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
-	return tenancy.Service().WithNewTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithNewTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		generatedMenuId, err := ensureGeneratedMenuTx(ctx, tx, tenantId, userId, data, menuId)
 		if err != nil {
 			return err

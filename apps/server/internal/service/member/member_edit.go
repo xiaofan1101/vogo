@@ -88,7 +88,7 @@ func (s *MemberService) Create(ctx context.Context, req *model.MemberCreateInput
 		return err
 	}
 
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemaccess.ValidateFieldServiceInput(ctx, "POST /admin/member/create", req); err != nil {
 			return err
 		}
@@ -179,7 +179,7 @@ func (s *MemberService) Update(ctx context.Context, req *model.MemberUpdateInput
 	// 名额只包住 bcrypt，各项检查和写入不占名额，也不在事务里做 bcrypt。
 
 	invalidateSessions := false
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemaccess.ValidateFieldServiceInput(ctx, "POST /admin/member/update", req); err != nil {
 			return err
 		}
@@ -346,7 +346,7 @@ func (s *MemberService) Delete(ctx context.Context, ids []int64) error {
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := memberAuthLockTx(ctx, tx, tenantId); err != nil {
 			return err
 		}
@@ -382,7 +382,7 @@ func (s *MemberService) SetStatus(ctx context.Context, ids []int64, status int) 
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			if err := checkMemberDataScopeTx(ctx, tx, id); err != nil {
 				return err
@@ -442,14 +442,14 @@ func (s *MemberService) ResetPassword(ctx context.Context, id int64, password st
 		}
 		return nil
 	}
-	if err := tenancy.Service().WithTenantContext(ctx, tenantId, checkTarget); err != nil {
+	if err := tenancy.WithTenantContext(ctx, tenantId, checkTarget); err != nil {
 		return err
 	}
 	hash, err := hashManagedMemberPassword(ctx, tenantId, password)
 	if err != nil {
 		return err
 	}
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := checkTarget(ctx, tx); err != nil {
 			return err
 		}

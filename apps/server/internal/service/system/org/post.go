@@ -102,7 +102,7 @@ func postPosition(ctx context.Context, tx gdb.TX, tenantID string, sort *int, cr
 func (s *PostService) Create(ctx context.Context, req *model.PostCreateInput) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		position, orderErr := postPosition(ctx, tx, tenantID, req.Sort, true)
 		if orderErr != nil {
 			return orderErr
@@ -124,7 +124,7 @@ func (s *PostService) Update(ctx context.Context, req *model.PostUpdateInput) er
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		position, orderErr := postPosition(ctx, tx, tenantID, req.Sort, false)
 		if orderErr != nil {
 			return orderErr
@@ -156,7 +156,7 @@ func (s *PostService) Delete(ctx context.Context, ids []int64) error {
 		return err
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			row, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: id, TenantId: tenantID}).Fields("id").LockUpdate().One()
 			if err != nil {
@@ -186,7 +186,7 @@ func (s *PostService) SetStatus(ctx context.Context, ids []int64, status int) er
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.AdminPost.Ctx(ctx).TX(tx).
 			Where(do.AdminPost{TenantId: tenantId}).
 			WhereIn("id", ids).

@@ -38,7 +38,7 @@ func TestCronLogListScopesToSelectedTaskPostgres(t *testing.T) {
 	}
 
 	var output *model.CronLogListOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		output, err = logquery.List(ctx, &model.CronLogListInput{
 			Page: 1, PageSize: 10, Status: -1, TaskName: "数据清理", InvokeTarget: "cleanup_primary",

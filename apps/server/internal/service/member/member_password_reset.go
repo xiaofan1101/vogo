@@ -173,7 +173,7 @@ func findMemberPasswordResetAccountTx(ctx context.Context, tx gdb.TX, target mem
 
 func findMemberPasswordResetAccount(ctx context.Context, target memberPasswordResetTarget) (memberPasswordResetAccount, error) {
 	var account memberPasswordResetAccount
-	err := tenancy.Service().WithTenantContext(ctx, target.tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, target.tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		account, err = findMemberPasswordResetAccountTx(ctx, tx, target, false)
 		return err
@@ -275,7 +275,7 @@ func (s *MemberService) ResetPasswordByCode(ctx context.Context, in model.Member
 	if err != nil {
 		return err
 	}
-	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		return applyMemberPasswordResetTx(ctx, tx, target, subject, in, hash)
 	})
 	if err != nil {

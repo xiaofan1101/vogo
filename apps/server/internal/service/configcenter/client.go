@@ -31,7 +31,7 @@ type configCenterClientCluster struct {
 
 func (s *Service) ClientConfig(ctx context.Context, identity model.ConfigCenterClientIdentity, in model.ConfigCenterClientConfigInput) (*model.ConfigCenterClientConfigOutput, error) {
 	var output *model.ConfigCenterClientConfigOutput
-	err := tenancy.Service().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		code := in.PermissionCode
 		if code == "" {
@@ -67,7 +67,7 @@ func (s *Service) ClientNotifications(ctx context.Context, identity model.Config
 		changed      []model.ConfigCenterClientNotification
 		namespaceIDs map[string][]int64
 	)
-	err = tenancy.Service().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var queryErr error
 		identity, queryErr = s.refreshClientPermissionTx(ctx, tx, identity, systemopenapi.OpenAPIConfigSubscribe)
 		if queryErr != nil {

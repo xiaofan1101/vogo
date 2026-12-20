@@ -59,7 +59,7 @@ func TestRestoreKeepsTheTenantsLogsPostgres(t *testing.T) {
 		}
 	}
 	var wallet struct{ Points, Balance int64 }
-	if err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		return tx.Ctx(ctx).Raw(`SELECT points, balance FROM tenant_member WHERE tenant_id=$1 AND id=$2`, tenantID, memberID).Scan(&wallet)
 	}); err != nil {
 		t.Fatal(err)
@@ -72,7 +72,7 @@ func TestRestoreKeepsTheTenantsLogsPostgres(t *testing.T) {
 // execTenantSQL 在租户上下文里执行一条语句；按日志对待的记录用原始 SQL 写，只填必需的列。
 func execTenantSQL(t *testing.T, ctx context.Context, tenantID, statement string, args ...any) {
 	t.Helper()
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, err := tx.ExecContext(ctx, statement, args...)
 		return err
 	}); err != nil {
@@ -92,7 +92,7 @@ func writeTenantLogs(t *testing.T, ctx context.Context, tenantID string, memberI
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO sys_config_change (id,tenant_id,config_key) VALUES ($1,$2,'restore.key')`, ids["sys_config_change"], tenantID)
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO tenant_member_points_log (id,tenant_id,member_id,points,balance,change_type) VALUES ($1,$2,$3,5,15,'checkin')`,
 		ids["tenant_member_points_log"], tenantID, memberID)
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: ids["sys_log"], TenantId: tenantID, Title: "log", Method: "POST", Url: "/x", Status: 1}).Insert(); err != nil {
 			return err
 		}
@@ -116,7 +116,7 @@ func writeTenantLogs(t *testing.T, ctx context.Context, tenantID string, memberI
 }
 
 func tenantLogCount(ctx context.Context, tenantID, table string, id int64) (count int, err error) {
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		count, err = tx.Model(table).Ctx(ctx).Where("tenant_id", tenantID).Where("id", id).Count()
 		return err
 	})

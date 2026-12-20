@@ -30,7 +30,7 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: actor})
 	params := map[string]any{"url": "https://example.invalid"}
 	rollback := errors.New("rollback managed job fixtures")
-	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		super, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformSuperAdmin}).Fields("id").Value()
 		if err != nil {
 			return err

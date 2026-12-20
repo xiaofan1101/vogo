@@ -97,7 +97,7 @@ func (s *Service) TemplateList(ctx context.Context, input *model.SmsTemplateList
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	output := &model.SmsTemplateListOutput{Items: []model.SmsTemplateItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenantID})
 		if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
 			query = query.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ? OR code ILIKE ?"), pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword))
@@ -156,7 +156,7 @@ func (s *Service) TemplateCreate(ctx context.Context, input *model.SmsTemplateCr
 		return 0, err
 	}
 	templateID := snowflake.GenID()
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		data.Id, data.TenantId, data.CreatedBy = templateID, tenantID, bizctx.UserID(ctx)
 		_, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Data(data).Insert()
 		return err
@@ -174,7 +174,7 @@ func (s *Service) TemplateUpdate(ctx context.Context, input *model.SmsTemplateUp
 		return 0, err
 	}
 	templateID := input.Id
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: input.Id, TenantId: tenantID}).Data(data).Update()
 		if err != nil {
 			return err
@@ -194,7 +194,7 @@ func (s *Service) TemplateDelete(ctx context.Context, ids []int64) error {
 		return err
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
 			row, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: id, TenantId: tenantID}).Fields("id").LockUpdate().One()
 			if err != nil {
@@ -228,7 +228,7 @@ func (s *Service) TemplateStatus(ctx context.Context, ids []int64, status int) e
 		return err
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenantID}).WhereIn("id", ids).
 			Data(do.SmsTemplate{Status: status, UpdatedBy: bizctx.UserID(ctx)}).Update()
 		if err != nil {
@@ -321,7 +321,7 @@ func RenderSmsTemplate(content string, values map[string]string) (string, []stri
 func (s *Service) Preview(ctx context.Context, input *model.SmsPreviewInput) (*model.SmsPreviewOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	output := &model.SmsPreviewOutput{}
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var template entity.SmsTemplate
 		if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: input.TemplateId, TenantId: tenantID}).Scan(&template); err != nil && !pgmodel.IsNoRows(err) {
 			return err
@@ -388,7 +388,7 @@ func (s *Service) SendForNotification(ctx context.Context, input *model.SmsSendI
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	prepared := SmsPreparedSend{LogID: snowflake.GenID(), RequestID: requestID, Variables: copyStringMap(input.Variables)}
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		phoneHash, err := HashSMSPhone(ctx, phone)
 		if err != nil {
 			return err
@@ -510,7 +510,7 @@ func (s *Service) SendForNotification(ctx context.Context, input *model.SmsSendI
 	// responding. Keep tracing/tenant values, but bound this independent cleanup.
 	finishCtx, cancelFinish := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelFinish()
-	finishErr := tenancy.Service().WithTenantContext(finishCtx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	finishErr := tenancy.WithTenantContext(finishCtx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		data := do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params), FinishedAt: gtime.Now()}
 		if status == "sent" {
 			data.SentAt = gtime.Now()
@@ -601,7 +601,7 @@ func (s *Service) LogList(ctx context.Context, input *model.SmsLogListInput) (*m
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	output := &model.SmsLogListOutput{Items: []model.SmsLogItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenantID})
 		if input.TemplateCode != "" {
 			query = query.Where(do.SmsSendLog{TemplateCode: strings.TrimSpace(input.TemplateCode)})

@@ -93,7 +93,7 @@ func (s *MemberService) PortalRegister(ctx context.Context, input *model.MemberP
 	if err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		memberId := snowflake.GenID()
 		_, err := insertMemberWithGeneratedUserID(generateMemberUserID, func(memberUserID string) error {
 			return insertPortalMemberTx(ctx, tx, do.TenantMember{
@@ -160,7 +160,7 @@ func (s *MemberService) PortalLogin(ctx context.Context, input *model.MemberPort
 		}
 	}()
 	var sessionVersion int64
-	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 账号名唯一索引包含已删除的会员，按账号名最多查到一个；已删除的也要查到，本人注销的会员登录即恢复。
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().
 			Fields("id, user_id, username, password, nickname, status, local_login_enabled, deleted_at, deleted_by, anonymized_at, login_failure_reset_at, valid_from, valid_until, locked_until").
@@ -239,7 +239,7 @@ func (s *MemberService) PortalProfile(ctx context.Context, input *model.MemberPo
 		return nil, inputerror.New(consts.CodeNotLoggedIn, "member.session_expired")
 	}
 	var profile model.MemberPortalProfileOutput
-	err := tenancy.Service().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).
 			Fields("id, tenant_id, user_id, username, phone, email, email_verified_at IS NOT NULL AS email_verified, nickname, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, gender, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, COALESCE(level_id, 0) AS level_id, COALESCE(group_id, 0) AS group_id, points, balance, status, register_at, register_ip, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = tenant_member.tenant_id AND principal_type = 'member' AND principal_id = tenant_member.id), 0) AS session_version").
 			Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).

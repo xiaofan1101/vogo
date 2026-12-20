@@ -49,7 +49,7 @@ func noticeText(target entity.LogForwardTarget, event string) inbox.SystemText {
 
 // notifyTenant 给租户的全部管理员各发一条通知；同一事件只发一次。
 func notifyTenant(ctx context.Context, target entity.LogForwardTarget, tenantID, event string) error {
-	return tenancy.Service().WithNewTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithNewTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		admins, err := systemguard.TenantAdminUserIdsTx(ctx, tx, tenantID)
 		if err != nil {
 			return err
@@ -78,7 +78,7 @@ func forwardedTenants(ctx context.Context, target entity.LogForwardTarget) []str
 	if target.TenantId != consts.DefaultTenantId {
 		return nil
 	}
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.ListTenantScopes(ctx, false)
 	if err != nil {
 		g.Log().Warningf(ctx, "读取租户列表失败 error=%s", safelog.DiagnosticError(err))
 		return nil
@@ -89,7 +89,7 @@ func forwardedTenants(ctx context.Context, target entity.LogForwardTarget) []str
 			continue
 		}
 		var count int
-		err := tenancy.Service().WithNewTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithNewTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			var err error
 			count, err = dao.LogForwardCursor.Ctx(ctx).TX(tx).Where(do.LogForwardCursor{TargetId: target.Id, TenantId: scope.Id}).Count()
 			return err
@@ -106,7 +106,7 @@ func (s *Service) Notices(ctx context.Context, id int64) ([]model.LogForwardNoti
 	if !isPlatform(ctx) {
 		return nil, inputerror.Invalid("logforward.target_not_found")
 	}
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.ListTenantScopes(ctx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +121,7 @@ func (s *Service) Notices(ctx context.Context, id int64) ([]model.LogForwardNoti
 			Username    string
 			PublishedAt *gtime.Time
 		}
-		err := tenancy.Service().WithNewTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithNewTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			return dao.AdminNotice.Ctx(ctx).TX(tx).As("n").
 				Fields("n.source_key, u.username, n.published_at").
 				InnerJoin("admin_notice_recipient r", "r.tenant_id = n.tenant_id AND r.notice_id = n.id").

@@ -55,7 +55,7 @@ func existingImportMemberUsernames(ctx context.Context, tenantId string, records
 	if len(usernames) == 0 {
 		return existing, nil
 	}
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 账号名唯一索引包含已删除的会员：删除的会员保留期内可以恢复，账号名仍被占用。
 		values, err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenantId}).
 			Where("LOWER(username) IN(?)", usernames).Fields("username").Array()

@@ -26,7 +26,7 @@ func (s *UserService) GetPreferences(ctx context.Context) (map[string]any, error
 		Preferences *gjson.Json `json:"preferences"`
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		return dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields(dao.AdminUser.Columns().Preferences).
 			Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: tenant}).
@@ -58,7 +58,7 @@ func (s *UserService) UpdatePreferences(ctx context.Context, preferences map[str
 		value = string(encoded)
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		columns := dao.AdminUser.Columns()
 		// Unscoped 关闭自动写入修改时间，软删除条件随之关闭，这里补上。
 		_, err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().

@@ -44,7 +44,7 @@ func (s *NotificationCenterService) Channels(ctx context.Context) ([]model.Notif
 		return nil, err
 	}
 	result := []model.NotificationChannelItem{{Channel: "inbox", Status: 1}}
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, channel := range externalNotificationChannels {
 			row, config, err := notificationchannel.NotificationChannelTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), channel)
 			if err != nil {
@@ -85,7 +85,7 @@ func (s *NotificationCenterService) UpdateChannel(ctx context.Context, input mod
 	input.Endpoint = strings.TrimSpace(input.Endpoint)
 	input = notificationchannel.NormalizeSMSProviderFields(input)
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		// Tenant row serializes channel creation and configuration changes.
 		if err := lockNotificationTenantTx(ctx, tx, tenant); err != nil {
 			return err
@@ -150,7 +150,7 @@ func (s *NotificationCenterService) ChannelOptions(ctx context.Context) ([]model
 		return nil, err
 	}
 	result := []model.NotificationChannelOption{{Channel: "inbox", Status: 1}}
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, channel := range externalNotificationChannels {
 			row, config, err := notificationchannel.NotificationChannelTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), channel)
 			if err != nil {

@@ -43,7 +43,7 @@ func createLoginTestUser(t *testing.T, password string, row do.AdminUser) string
 	username := fmt.Sprintf("disclosure_%d", userID)
 	row.Id, row.TenantId, row.Username, row.Password, row.RealName = userID, tenantID, username, string(hash), "登录提示测试"
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: 1, Username: "admin"})
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		_, err := dao.AdminUser.Ctx(txCtx).TX(tx).Data(row).Insert()
 		return err
 	}); err != nil {
@@ -113,7 +113,7 @@ func TestFailureLockCountsOnlyCredentialFailuresPostgres(t *testing.T) {
 		return nil
 	}
 	rollback := fmt.Errorf("rollback")
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		if err := insert(txCtx, tx, "auth.too_many_failures", 10); err != nil {
 			return err
 		}
@@ -154,7 +154,7 @@ func TestEnterprisePasswordLoginChecksTheFailureLockFirstPostgres(t *testing.T) 
 			t.Errorf("cleanup login logs: %v", err)
 		}
 	})
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		for i := 0; i < 5; i++ {
 			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: snowflake.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: systemauditlog.IdentityLoginFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
 				return err

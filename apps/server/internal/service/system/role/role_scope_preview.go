@@ -36,7 +36,7 @@ func (s *Service) ScopePreview(ctx context.Context, input model.RoleScopePreview
 		}
 	}
 	output := &model.RoleScopePreview{UserId: strconv.FormatInt(input.UserId, 10), ProposedScope: input.DataScope, SelfIncluded: input.DataScope == systemaccess.DataScopeSelf}
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		// 预览只用于展示，不按授予规则拒绝；但只返回操作人自己数据范围内的部门。
 		operator, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {

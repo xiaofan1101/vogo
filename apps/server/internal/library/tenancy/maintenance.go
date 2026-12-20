@@ -101,8 +101,8 @@ func LoadMaintenanceTenants(ctx context.Context) (MaintenanceTenants, error) {
 
 // ListWritableTenantScopes 同 ListTenantScopes，但不含维护中的租户：会写租户数据、逐个租户处理的后台任务用它选租户，
 // 维护中的租户这一轮跳过，解除后下一轮自动继续。
-func (s *sTenantScope) ListWritableTenantScopes(ctx context.Context, enabledOnly bool) ([]ScopeInfo, error) {
-	return s.listTenantScopes(ctx, enabledOnly, true)
+func ListWritableTenantScopes(ctx context.Context, enabledOnly bool) ([]ScopeInfo, error) {
+	return listTenantScopes(ctx, enabledOnly, true)
 }
 
 // MaintenanceState 是租户的维护状态：Platform 为 true 时来自平台整体维护，否则是这个租户单独设的维护。

@@ -187,7 +187,7 @@ func (s *DeptService) Create(ctx context.Context, req *model.DeptCreateInput) er
 	if req.Pid < 0 {
 		return inputerror.Invalid("dept.parent_invalid")
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "admin_dept"); lockErr != nil {
 			return lockErr
 		}
@@ -275,7 +275,7 @@ func (s *DeptService) Update(ctx context.Context, req *model.DeptUpdateInput) er
 	if req.Pid < 0 {
 		return inputerror.Invalid("dept.parent_invalid")
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "admin_dept"); lockErr != nil {
 			return lockErr
 		}
@@ -433,7 +433,7 @@ func (s *DeptService) Delete(ctx context.Context, ids []int64) error {
 	}
 	requestContext := bizctx.Current(ctx)
 	tenantID, actor := requestContext.TenantID, requestContext.UserID
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "admin_dept"); lockErr != nil {
 			return lockErr
 		}
@@ -504,7 +504,7 @@ func (s *DeptService) SetStatus(ctx context.Context, ids []int64, status int) er
 	if err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			if err := systemaccess.CheckDeptDataScopeAccess(ctx, id); err != nil {
 				return err
@@ -567,7 +567,7 @@ func (s *DeptService) Sort(ctx context.Context, pid int64, original, ids []int64
 		return fieldpolicy.Denied()
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 
 		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {

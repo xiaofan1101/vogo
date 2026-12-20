@@ -93,7 +93,7 @@ func noticeTemplate(content string) bool {
 // VerificationCodeSMSReady 报告租户能否发送指定编码的验证码短信。
 func VerificationCodeSMSReady(ctx context.Context, tenant, templateCode string) (bool, error) {
 	ready := false
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		config, err := loadSystemSMSTx(ctx, tx, tenant, templateCode, "")
 		ready = err == nil && config != nil
 		return nil
@@ -123,7 +123,7 @@ func sendSystemSMS(ctx context.Context, tenant, kind, templateCode, phone string
 	logID := snowflake.GenID()
 	var prepared SmsPreparedSend
 	var channel model.NotificationChannelInput
-	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		config, err := loadSystemSMSTx(ctx, tx, tenant, templateCode, noticeLang)
 		if err != nil {
 			return err
@@ -159,7 +159,7 @@ func sendSystemSMS(ctx context.Context, tenant, kind, templateCode, phone string
 		}
 	}
 	publicError := SmsPublicMessage(sendErr)
-	finishErr := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	finishErr := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		return pgmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant, Id: logID, Status: "sending"}).
 			Data(do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params), FinishedAt: gtime.Now()}).Update())
 	})

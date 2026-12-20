@@ -34,7 +34,7 @@ func (s *Service) Preview(ctx context.Context, id int64) (int64, error) {
 		return 0, err
 	}
 	var runID int64
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		source, err := sourceTx(ctx, tx, id, true)
 		if err != nil {
 			return err
@@ -215,7 +215,7 @@ func (s *Service) Apply(ctx context.Context, runID int64) error {
 	if err := identityPermission(ctx, "mapping"); err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error { return applyIdentityRunTx(ctx, tx, runID, false) })
+	return tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error { return applyIdentityRunTx(ctx, tx, runID, false) })
 }
 func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled bool) error {
 	if err := systemorg.LockEmployeeDirectoryTx(ctx, tx); err != nil {

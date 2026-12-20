@@ -253,7 +253,7 @@ func (s *NotificationCenterService) Deliveries(ctx context.Context, input model.
 	}
 	result := []model.NotificationDeliveryItem{}
 	total, totalCapped := 0, false
-	err = tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		q := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: bizctx.TenantIDOrDefault(ctx)})
 		if input.Keyword != "" {
 			q = q.Where("(title ILIKE ? OR user_name ILIKE ?)", pgmodel.LikeContains(input.Keyword), pgmodel.LikeContains(input.Keyword))
@@ -304,7 +304,7 @@ func (s *NotificationCenterService) Retry(ctx context.Context, id int64) error {
 		return err
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var row entity.NotificationDelivery
 		if err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: id}).Fields("id,tenant_id,notice_id,user_id,channel,status,payload,attempts").LockUpdate().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
@@ -400,7 +400,7 @@ func init() {
 		}
 		var errs []error
 		for _, tenant := range tenants {
-			errs = append(errs, tenancy.Service().WithTenantContext(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), tenant, func(ctx context.Context, tx gdb.TX) error {
+			errs = append(errs, tenancy.WithTenantContext(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), tenant, func(ctx context.Context, tx gdb.TX) error {
 				return cleanupNotificationDeliveriesTx(ctx, tx, tenant)
 			}))
 		}
@@ -419,5 +419,5 @@ func cleanupNotificationDeliveriesTx(ctx context.Context, tx gdb.TX, tenant stri
 }
 
 func (s *NotificationCenterService) BatchRetry(ctx context.Context, ids []int64) error {
-	return tenancy.Service().Batch(ctx, ids, s.Retry)
+	return tenancy.Batch(ctx, ids, s.Retry)
 }

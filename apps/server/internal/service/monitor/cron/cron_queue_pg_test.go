@@ -30,7 +30,7 @@ func newCronQueueFixture(t *testing.T) (context.Context, string, int64, string) 
 		Default().mu.Lock()
 		delete(Default().registry, handler)
 		Default().mu.Unlock()
-		if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM sys_cron_log WHERE tenant_id=$1`, tenant); err != nil {
 				return err
 			}
@@ -40,7 +40,7 @@ func newCronQueueFixture(t *testing.T) (context.Context, string, int64, string) 
 			t.Error(err)
 		}
 	})
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO sys_cron (id,tenant_id,name,invoke_target,cron_expression,misfire_policy,concurrent,status)
 			VALUES($1,$2,'调度回归',$3,'* * * * * *',1,false,1)`, id, tenant, handler)
 		return err
@@ -53,7 +53,7 @@ func newCronQueueFixture(t *testing.T) (context.Context, string, int64, string) 
 
 func cronFixtureTx(t *testing.T, ctx context.Context, tenant string, fn func(context.Context, gdb.TX) error) {
 	t.Helper()
-	if err := tenancy.Service().WithTenantContext(ctx, tenant, fn); err != nil {
+	if err := tenancy.WithTenantContext(ctx, tenant, fn); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -72,7 +72,7 @@ func TestCronTwoSchedulersClaimOneOccurrencePostgres(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			engine := &CronEngineService{registry: map[string]CronFunc{handler: func(context.Context) error { return nil }}}
-			errors <- tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error { return engine.scheduleDueCronTx(ctx, tx, tenant, now) })
+			errors <- tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error { return engine.scheduleDueCronTx(ctx, tx, tenant, now) })
 		}()
 	}
 	wg.Wait()
@@ -236,7 +236,7 @@ func TestCronTwoWorkersCannotExecuteSameRunPostgres(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			var run cronExecution
-			err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+			err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 				var err error
 				run, err = claimCronExecutionTx(ctx, tx, tenant)
 				return err
@@ -332,7 +332,7 @@ func TestCronLateSuccessCannotOverrideLostExecutionRightsPostgres(t *testing.T) 
 				if invalidation == "disabled" {
 					return NewCronService().SetStatus(ctx, []int64{id}, 2)
 				}
-				return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+				return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 					column := "lease_until"
 					if invalidation == "timeout" {
 						column = "timeout_at"

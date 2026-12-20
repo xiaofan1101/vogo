@@ -253,11 +253,11 @@ func (s *Service) loadManagedMutualTLSConfig(ctx context.Context, config Config)
 
 // withGatewayCertificateTx 在独立的平台租户事务里读写网关证书：不加入调用方的事务，并按平台租户通过行级安全。
 func withGatewayCertificateTx(ctx context.Context, fn func(context.Context, gdb.TX) error) error {
-	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
+	scope, err := tenancy.GetTenantScope(ctx, consts.DefaultTenantId)
 	if err != nil {
 		return err
 	}
-	return tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, fn)
+	return tenancy.WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, fn)
 }
 
 func gatewayCertificateConfig(ctx context.Context, tx gdb.TX) *gdb.Model {

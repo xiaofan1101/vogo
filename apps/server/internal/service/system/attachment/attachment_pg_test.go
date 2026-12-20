@@ -279,7 +279,7 @@ func TestSignUrlSignsOnlyTheActorsTenantAttachmentsPostgres(t *testing.T) {
 
 	relations.RegisterGeneratedArrayReference("sys_log", "target_ids", "sys_attachment")
 	t.Cleanup(func() { delete(relations.TenantRestoreReferenceColumns, "sys_log") })
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range []int64{own, colleague, foreign, generated} {
 			refs := []relations.ReferenceValue{{Column: "target_ids", Array: []string{strconv.FormatInt(id, 10)}, MissingKey: "attachment.not_found"}}
 			err := CheckReferenceAccessTx(ctx, tx, "sys_log", refs)

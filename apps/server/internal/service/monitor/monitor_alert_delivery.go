@@ -97,7 +97,7 @@ func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.
 // 一个租户的慢接收方只占住它自己的名额，其他租户在下一次调用时照常开始。投递在定时任务返回后继续，
 // 因此脱离调用方的取消，并以 monitorAlertSendingTimeout 为上限；错误记录日志。
 func (s *MonitorService) ProcessAlertDeliveries(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, true)
+	scopes, err := tenancy.ListWritableTenantScopes(ctx, true)
 	if err != nil {
 		return err
 	}
@@ -144,7 +144,7 @@ func processTenantAlertDeliveries(ctx context.Context, tenantId string, now func
 // 返回的是仍需投递的记录。
 func claimMonitorAlertDeliveries(ctx context.Context, tenantId string) ([]entity.MonitorAlertDelivery, error) {
 	var deliveries []entity.MonitorAlertDelivery
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 进程在发送途中退出时投递会停在 sending；超时的按失败处理、按重试次数重新排队。测试邮件没有重试，直接取消。
 		if _, err := tx.ExecContext(ctx, `UPDATE monitor_alert_delivery
 			SET status=CASE WHEN incident_id=$3 THEN 'cancelled' ELSE 'failed' END,
@@ -246,7 +246,7 @@ func releaseMonitorAlertDeliveries(ctx context.Context, tenantId string, deliver
 	for _, delivery := range deliveries {
 		ids = append(ids, delivery.Id)
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{TenantId: tenantId, Status: "sending"}).WhereIn("id", ids).
 			Data(do.MonitorAlertDelivery{Status: "queued"}).Update()
 		return err
@@ -259,7 +259,7 @@ func deliverMonitorAlert(ctx context.Context, delivery entity.MonitorAlertDelive
 		return err
 	}
 	var incident entity.MonitorAlertIncident
-	if err = tenancy.Service().WithTenantContext(ctx, delivery.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err = tenancy.WithTenantContext(ctx, delivery.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{Id: delivery.IncidentId, TenantId: delivery.TenantId}).Scan(&incident); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
@@ -326,7 +326,7 @@ func createMonitorInboxNotice(ctx context.Context, tenantId string, userId int64
 }
 
 func updateMonitorAlertDelivery(ctx context.Context, tenantId string, delivery entity.MonitorAlertDelivery, deliveryErr error) error {
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		data := do.MonitorAlertDelivery{Status: "sent", SentAt: gtime.Now(), Error: "", TextParams: i18n.ParamsJSON(nil)}
 		if deliveryErr != nil {
 			retryCount := delivery.RetryCount + 1
@@ -349,7 +349,7 @@ func reserveMonitorTestEmail(ctx context.Context, tenantId, receiver string) (in
 	if err != nil {
 		return 0, err
 	}
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, []string{receiver}); err != nil {
 			return err
 		}
@@ -378,7 +378,7 @@ func finishMonitorTestEmail(ctx context.Context, tenantId string, deliveryId int
 		reason := monitorDeliveryError(sendErr)
 		data = do.MonitorAlertDelivery{Status: "cancelled", Error: reason.Key, TextParams: i18n.ParamsJSON(reason.Params)}
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{Id: deliveryId, TenantId: tenantId, Status: "sending"}).Data(data).Update()
 		return err
 	})

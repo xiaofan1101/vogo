@@ -65,7 +65,7 @@ func newGenProbe(t *testing.T) genProbe {
 		}
 	})
 	createStandardTenantTable(t, probe.table)
-	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
+	err := tenancy.WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
 		output, err := New().Create(ctx, model.GenCodesCreateInput{GenType: consts.GenTypeCrud, TableName: probe.table, TableComment: "生成探针",
 			ModuleName: "genprobe", BusinessName: "genprobe", SchemaName: "shared", Options: probeGenOptions})
 		if err == nil {
@@ -81,7 +81,7 @@ func newGenProbe(t *testing.T) genProbe {
 
 func TestSaveChecksActualColumnsBeforePersistingPostgres(t *testing.T) {
 	probe := newGenProbe(t)
-	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
+	err := tenancy.WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
 		in := model.GenCodesUpdateInput{Id: probe.id, GenCodesCreateInput: model.GenCodesCreateInput{GenType: consts.GenTypeCrud, TableName: probe.table, SchemaName: "shared", ModuleName: "genprobe", BusinessName: "genprobe", Options: probeGenOptions}}
 		before, err := New().Detail(ctx, probe.id)
 		if err != nil {
@@ -123,7 +123,7 @@ func TestSaveChecksActualPrimaryKeyOrderAndTemplateNamesPostgres(t *testing.T) {
 		if _, err := g.DB().Exec(probe.ctx, "ALTER TABLE shared."+probe.table+" "+ddl); err != nil {
 			t.Fatal(err)
 		}
-		err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
+		err := tenancy.WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
 			_, err := New().Update(ctx, in)
 			return err
 		})
@@ -139,7 +139,7 @@ func TestSaveChecksActualPrimaryKeyOrderAndTemplateNamesPostgres(t *testing.T) {
 func TestSyncAndResetVisualFieldsPostgres(t *testing.T) {
 	probe := newGenProbe(t)
 	in := model.GenCodesUpdateInput{Id: probe.id, GenCodesCreateInput: model.GenCodesCreateInput{GenType: consts.GenTypeCrud, TableName: probe.table, SchemaName: "shared", ModuleName: "genprobe", BusinessName: "genprobe", TableComment: "生成探针", Options: strings.TrimSuffix(probeGenOptions, "}") + `,"visualFields":["removed","name"]}`}}
-	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
+	err := tenancy.WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
 		detail, err := New().Detail(ctx, probe.id)
 		if err != nil {
 			return err

@@ -40,7 +40,7 @@ func newWorkerIdentitySource(t *testing.T, nextSyncAt *gtime.Time) (context.Cont
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: id, TenantId: tenant, Name: "人事系统", Kind: "moka",
 			Status: 1, Version: 1, Settings: settings, NextSyncAt: nextSyncAt}).Insert()
 		return err
@@ -66,7 +66,7 @@ func sourceDepartmentCount(t *testing.T, tenant string, source int64) int {
 func TestIdentityPreviewRunRecordsPlannedChangesWithoutApplyingPostgres(t *testing.T) {
 	ctx, tenant, source := newWorkerIdentitySource(t, gtime.New(time.Now().Add(time.Hour)))
 	var run int64
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		run, err = enqueueIdentitySyncTx(ctx, tx, entity.AdminIdentitySource{Id: source, TenantId: tenant, Version: 1, Kind: "moka"}, "preview")
 		return err

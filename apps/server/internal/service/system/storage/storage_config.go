@@ -100,7 +100,7 @@ func (s *Service) Create(ctx context.Context, in model.StorageConfigCreateInput)
 
 	id := int64(0)
 	userId := bizctx.UserID(ctx)
-	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		secretKey := in.SecretKey
 
 		id = snowflake.GenID()
@@ -153,7 +153,7 @@ func (s *Service) Update(ctx context.Context, in model.StorageConfigUpdateInput)
 
 	id := in.Id
 	userId := bizctx.UserID(ctx)
-	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		secretKey := in.SecretKey
 
 		current, err := loadStorageConfigTx(ctx, tx, id)
@@ -208,7 +208,7 @@ func (s *Service) SetDefault(ctx context.Context, id int64) error {
 	if err := probeStorage(ctx, probed); err != nil {
 		return storageConnectivityError(ctx, err)
 	}
-	return tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		config, err := loadStorageConfigTx(ctx, tx, id)
 		if err != nil {
 			return err
@@ -240,7 +240,7 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		config, err := loadStorageConfigTx(ctx, tx, id)
 		if err != nil {
 			return err

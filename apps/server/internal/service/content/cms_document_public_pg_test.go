@@ -26,7 +26,7 @@ import (
 func insertPublicCategory(t *testing.T, tenantID string, pid int64, status, sort int) int64 {
 	t.Helper()
 	id := snowflake.GenID()
-	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		pathStatus, err := documentCategoryPathStatusTx(ctx, tx, tenantID, pid, status)
 		if err != nil {
 			return err
@@ -210,7 +210,7 @@ func TestPortalHomeTellsWhetherPublicDocumentsExistPostgres(t *testing.T) {
 func insertPublicDocument(t *testing.T, tenantID string, categoryID int64, slug string, status, sort int, publishedAt time.Time) int64 {
 	t.Helper()
 	id := snowflake.GenID()
-	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.CmsArticle.Ctx(ctx).TX(tx).Data(do.CmsArticle{
 			Id: id, TenantId: tenantID, CategoryId: categoryID, Title: slug, Slug: slug, Summary: slug + " 摘要",
 			Content: "正文", Type: consts.CmsDocumentType, Status: status, Sort: sort, PublishedAt: gtime.New(publishedAt),

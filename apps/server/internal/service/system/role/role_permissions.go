@@ -288,7 +288,7 @@ func isRegisteredReadAction(code string) bool { return roleReadActions[code] }
 
 func (s *Service) PermissionWorkspace(ctx context.Context, id int64) (*model.RolePermissionWorkspace, error) {
 	var output *model.RolePermissionWorkspace
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		output, err = rolePermissionCatalogTx(ctx, tx, bizctx.TenantID(ctx))
 		if err != nil {

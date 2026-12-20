@@ -399,7 +399,7 @@ func (s *TenantService) getPackageMenuIds(ctx context.Context, packageId string)
 func (s *TenantService) getDefaultMenuSeedRows(ctx context.Context) ([]menuseed.TenantMenuSeedRow, error) {
 	var rows []menuseed.TenantMenuSeedRow
 	columns := dao.AdminMenu.Columns()
-	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		return dao.AdminMenu.Ctx(ctx).TX(tx).
 			Fields(columns.Id, columns.Pid, columns.Level, columns.TreePath, columns.Name, columns.Title,
 				columns.Path, columns.Component, columns.Icon, columns.Type, columns.AuthCode, columns.Redirect,
@@ -648,7 +648,7 @@ func (s *TenantService) RenewRecords(ctx context.Context, req *model.TenantRenew
 	for index, row := range rows {
 		operators[index].CreatedBy = row.OperatorId
 	}
-	if err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		return audituser.FillTx(ctx, tx, consts.DefaultTenantId, operators, func(info *model.AuditInfo) *model.AuditInfo { return info })
 	}); err != nil {
 		return nil, err
@@ -679,7 +679,7 @@ func (s *TenantService) QuotaUpdate(ctx context.Context, req *model.TenantQuotaU
 			return err
 		}
 	}
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		policy, err := systemaccess.CurrentFieldPolicy(ctx)
 		if err != nil {
 			return err

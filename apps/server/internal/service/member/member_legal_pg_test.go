@@ -34,7 +34,7 @@ func agreedPortalRegisterInput(t *testing.T, ctx context.Context, in model.Membe
 func portalMemberLegalRow(t *testing.T, ctx context.Context, tenantID, username string) (entity.TenantMember, bool) {
 	t.Helper()
 	var member entity.TenantMember
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		row, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenantID, Username: username}).
 			Fields("id,terms_version,privacy_version,legal_accepted_at").One()
 		if err != nil || row.IsEmpty() {

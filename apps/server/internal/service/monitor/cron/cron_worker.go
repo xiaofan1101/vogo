@@ -43,7 +43,7 @@ func (s *CronEngineService) tickTenant(parent context.Context, tenant string) er
 	defer cancel()
 	// Recovery locks executions only. Commit it before acquiring definitions so
 	// edits (definition -> execution) cannot deadlock with a recovery scan.
-	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		return recoverCronExecutionsTx(ctx, tx, tenant)
 	}); err != nil {
 		return err
@@ -55,7 +55,7 @@ func (s *CronEngineService) tickTenant(parent context.Context, tenant string) er
 	default:
 	}
 	var run cronExecution
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		now, err := tx.Ctx(ctx).Raw("SELECT NOW()").Value()
 		if err != nil {
 			return err
@@ -124,7 +124,7 @@ func runCronHandlerWithLease(parent context.Context, fn CronFunc, interval time.
 }
 
 func renewCronExecution(ctx context.Context, run cronExecution) error {
-	return tenancy.Service().WithTenantContext(ctx, run.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, run.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		result, err := tx.ExecContext(ctx, `UPDATE sys_cron_log l SET lease_until=NOW()+($4*INTERVAL '1 second')
 			WHERE l.tenant_id=$1 AND l.id=$2 AND l.lease_owner=$3 AND l.status=0 AND NOT l.cancel_requested
 			AND l.lease_until>NOW() AND l.timeout_at>NOW()
@@ -173,7 +173,7 @@ const cronPublicErrorLimit = 500
 
 // finishCronExecution 写入执行结果；reason 是失败原因的编码和参数，成功时为空。
 func finishCronExecution(ctx context.Context, run cronExecution, status int, reason i18n.Message, duration int64) error {
-	return tenancy.Service().WithTenantContext(ctx, run.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, run.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		// Keep the same definition -> execution lock order as edit/claim. Include
 		// soft-deleted definitions so a concurrent edit cannot race finalization.
 		if _, err := tx.Ctx(ctx).Raw(`SELECT id FROM sys_cron WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, run.TenantId, run.TaskId).Value(); err != nil {

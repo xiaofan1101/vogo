@@ -572,4 +572,12 @@ codex 全部阶段完成后，由 Claude 验收：
 
 执行中发现的范围外问题记到这里，写明位置和复现方法，不在当前阶段顺手修。
 
-- 2026-12-20 验收时发现（Claude）：[tenancy](../../../apps/server/internal/library/tenancy/tenant_scope.go) 的 `Service()` 仍是「不导出类型 `sTenantScope` + 取用函数」，代码里有 579 处调用。它在 `internal/library`，不在 D9 统计的 43 个 service 里，本次不改。要不要按 D9 改另行决定。
+- [x] 2026-12-20 已完成。[tenancy](../../../apps/server/internal/library/tenancy/tenant_scope.go) 改用包级函数。
+  - Claude 验收时发现租户事务仍通过空结构体和取用函数调用。该包位于 `internal/library`，未计入 D9 的 43 个服务。验收后单独确认按无状态公共库处理。
+  - 移除空结构体和取用函数，将 8 个公开方法及 1 个内部辅助方法改为包级函数。更新 237 个 Go 文件中的 579 处外部调用、包内引用、SQL 调用栈测试、[代码生成模板](../../../apps/server/internal/service/devtool/tpl/go/service.tpl)和[后端开发规范](../development/backend.md)。租户校验、维护限制、事务传播和 RLS 设置保持不变。
+  - `go build ./...`、`go vet ./...`、staticcheck、`go test -p=4 ./...` 和 `scripts/vogo/ci/test-postgres.sh` 均通过。全量连库回归使用一次性库和默认磁盘保护阈值，覆盖 163 个测试包。巡检 600 个操作，571 个成功，27 个符合登记的失败预期，2 个按规则不调用，无 HTTP 5xx。
+  - Claude 复核通过，无返工（2026-12-20）：
+    - 差异除 `tenancy` 包内去掉接收者外，全部是 `tenancy.Service().X` 换成 `tenancy.X`。
+    - 代码、模板和文档里没有遗留的 `tenancy.Service()`、`sTenantScope`。生产代码没有按这些函数名识别调用栈的地方，SQL 调用栈测试已改成新名字。
+    - 重跑 `go build`、`go vet`、staticcheck 和 `go test ./...`，全部通过。
+    - 一次性库上重跑了 `tenancy`、`middleware`、`sqlrecord`、`bizfixture`、`devtool`（含生成器全控件矩阵）和 `diagnostics` 的连库测试，全部通过。全量连库回归以 codex 的记录为准，没有重跑：这次是改名，漏改的调用都会编译失败。

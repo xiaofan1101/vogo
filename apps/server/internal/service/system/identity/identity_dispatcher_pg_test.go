@@ -56,7 +56,7 @@ func TestIdentityAdmissionAcrossWorkersPostgres(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = tenancy.Service().WithTenantContext(ctx, target, func(ctx context.Context, tx gdb.TX) error {
+		err = tenancy.WithTenantContext(ctx, target, func(ctx context.Context, tx gdb.TX) error {
 			if _, err := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: id, TenantId: target, Name: "来源", Kind: "moka", Status: 1, Version: 1, Settings: cfg, NextSyncAt: gtime.New(time.Now().Add(time.Hour))}).Insert(); err != nil {
 				return err
 			}

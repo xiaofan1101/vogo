@@ -39,7 +39,7 @@ func TestEmptyAttachmentDeleteQueuePostgres(t *testing.T) {
 
 func TestDeleteMissingAttachmentIsIdempotentPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		return systemattachment.DeleteAttachmentsTx(ctx, tx, tenantID, 0, []int64{snowflake.GenID()})
 	})
 	if err != nil {
@@ -83,7 +83,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := tenancy.Service().WithTenantContext(ctx, tenantID, test.run)
+			err := tenancy.WithTenantContext(ctx, tenantID, test.run)
 			if err == nil || errors.Is(err, sql.ErrNoRows) || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("missing record: got %v, want business error containing %q", err, test.want)
 			}
@@ -109,7 +109,7 @@ func TestAttachmentQueueClaimBoundariesPostgres(t *testing.T) {
 	if _, found, claimed, err := systemattachment.Default().ClaimAttachmentDeleteQueueItem(ctx, emptyTenantID); err != nil || found || claimed {
 		t.Fatalf("another tenant's task must not be claimed: found=%v claimed=%v err=%v", found, claimed, err)
 	}
-	err = tenancy.Service().WithTenantContext(ctx, taskTenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, taskTenantID, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.QueryContext(ctx, "SELECT id FROM sys_attachment_delete_queue WHERE tenant_id=$1 AND id=$2 FOR UPDATE", taskTenantID, queueID); err != nil {
 			return err
 		}
@@ -144,7 +144,7 @@ func TestSingleRecordQueriesPreserveDatabaseErrorsPostgres(t *testing.T) {
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+			err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 				// Only this transaction loses access to business tables; no schema or data is changed.
 				if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO pg_catalog"); err != nil {
 					return err
@@ -173,7 +173,7 @@ func TestEmptyBackgroundClaimsPostgres(t *testing.T) {
 func TestSessionVersionReturningPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	rollback := errors.New("rollback session-version fixtures")
-	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		userID := snowflake.GenID()
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{
 			Id: userID, TenantId: tenantID, Username: "scan-test", Password: "unused-in-session-test", Status: 1,

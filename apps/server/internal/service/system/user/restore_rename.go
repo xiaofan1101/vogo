@@ -23,7 +23,7 @@ import (
 func (s *UserService) MarkRestoreRenameHandled(ctx context.Context, id int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id); err != nil {
 			return err
 		}

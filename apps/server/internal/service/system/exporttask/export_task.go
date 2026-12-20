@@ -184,7 +184,7 @@ func (s *Service) Create(ctx context.Context, input *model.ExportTaskCreateInput
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	taskID := snowflake.GenID()
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, input.ActorUserId, input.ActorSessionVersion); err != nil {
 			return err
 		}
@@ -277,7 +277,7 @@ func (s *Service) List(ctx context.Context, input *model.ExportTaskListInput) (*
 		return nil, err
 	}
 	output := &model.ExportTaskListOutput{Items: []model.ExportTaskItem{}}
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		query := exportTaskQuery(ctx, tx, tenantID)
 		if !input.All {
 			query = query.Where("t.created_by", bizctx.UserID(ctx))
@@ -313,7 +313,7 @@ func (s *Service) List(ctx context.Context, input *model.ExportTaskListInput) (*
 func (s *Service) Detail(ctx context.Context, id int64) (*model.ExportTaskItem, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var row exportTaskRow
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := exportTaskQuery(ctx, tx, tenantID).Where("t.id", id).Fields(exportTaskFields).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
@@ -347,14 +347,14 @@ func (s *Service) BatchCancel(ctx context.Context, ids []int64, pendingOnly bool
 	if len(ids) == 1 && !pendingOnly {
 		statuses, rejectKey = append(statuses, "running"), "export.cancel_not_allowed"
 	}
-	return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error {
+	return tenancy.Batch(ctx, ids, func(ctx context.Context, id int64) error {
 		return s.cancel(ctx, id, statuses, rejectKey)
 	})
 }
 
 func (s *Service) cancel(ctx context.Context, id int64, statuses []string, rejectKey string) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: bizctx.UserID(ctx)}).
 			WhereIn("status", statuses).Data(do.SysExportTask{Status: "cancelled", Progress: 0,
 			FinishedAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}).Update()
@@ -374,7 +374,7 @@ func (s *Service) cancel(ctx context.Context, id int64, statuses []string, rejec
 func (s *Service) Retry(ctx context.Context, id, sessionVersion int64) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var task entity.SysExportTask
 		if err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: userID, Status: "failed"}).
 			LockUpdate().Scan(&task); err != nil && !pgmodel.IsNoRows(err) {
@@ -425,7 +425,7 @@ func (s *Service) Download(ctx context.Context, id int64) (*model.ExportTaskDown
 	var exportType, fileName string
 	var artifactFields []string
 	var attachmentID int64
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var row struct {
 			Query        *gjson.Json `json:"query"`
 			Status       string      `json:"status"`
@@ -494,5 +494,5 @@ func decodeExportTaskEnvelope(value *gjson.Json) (exportTaskEnvelope, error) {
 }
 
 func (s *Service) BatchRetry(ctx context.Context, ids []int64, sessionVersion int64) error {
-	return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error { return s.Retry(ctx, id, sessionVersion) })
+	return tenancy.Batch(ctx, ids, func(ctx context.Context, id int64) error { return s.Retry(ctx, id, sessionVersion) })
 }

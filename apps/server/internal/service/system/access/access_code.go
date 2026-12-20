@@ -58,7 +58,7 @@ func HasAnyAccessCode(ctx context.Context, userId int64, requiredCodes []string)
 
 	tenantId := bizctx.TenantID(ctx)
 	allowed := false
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		allowed, err = UserHasAnyAccessCodeTx(ctx, tx, tenantId, userId, requiredCodes)
 		return err

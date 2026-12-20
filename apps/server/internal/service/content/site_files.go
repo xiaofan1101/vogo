@@ -62,7 +62,7 @@ func (s *Service) portalSitemap(ctx context.Context, host string, maxEntries int
 		return nil, err
 	}
 	var entries []model.PortalSitemapEntry
-	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		legal, err := s.configSvc.LegalDocumentsForTenantTx(ctx, tx, site.TenantId)
 		if err != nil {
 			return err

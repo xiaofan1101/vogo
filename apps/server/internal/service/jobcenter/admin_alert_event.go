@@ -187,7 +187,7 @@ func (s *Service) AlertEventCancel(ctx context.Context, ids []int64, pendingOnly
 	if len(ids) == 1 && !pendingOnly {
 		statuses, rejectKey = append(statuses, alertStatusSending), "job.alert_event_cancel_pending_only"
 	}
-	return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error {
+	return tenancy.Batch(ctx, ids, func(ctx context.Context, id int64) error {
 		return cancelAlertEvent(ctx, id, statuses, rejectKey)
 	})
 }
@@ -306,5 +306,5 @@ func safeRawAlertError(text string) bool {
 }
 
 func (s *Service) BatchAlertEventRetry(ctx context.Context, ids []int64) error {
-	return tenancy.Service().Batch(ctx, ids, s.AlertEventRetry)
+	return tenancy.Batch(ctx, ids, s.AlertEventRetry)
 }

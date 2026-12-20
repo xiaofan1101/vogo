@@ -24,7 +24,7 @@ const bulkBackupRows = 4*backupBatchRows + 1
 func tenantTableDigest(t *testing.T, tenantID, table string) string {
 	t.Helper()
 	var digest string
-	if err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		value, err := tx.GetValue(fmt.Sprintf(`SELECT COUNT(*) || ':' || md5(COALESCE(string_agg(row_to_json(t)::text, '' ORDER BY id), ''))
 			FROM %s t WHERE tenant_id = $1`, table), tenantID)
 		digest = value.String()

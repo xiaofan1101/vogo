@@ -29,7 +29,7 @@ func (s *CronService) RetryLog(ctx context.Context, id int64) error {
 
 func enqueueManualCron(ctx context.Context, taskID int64, requestID string, retryOf int64) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var original cronExecution
 		if retryOf > 0 {
 			if err := tx.Ctx(ctx).Raw("SELECT "+cronExecutionFields+" FROM sys_cron_log WHERE tenant_id=$1 AND id=$2", tenant, retryOf).Scan(&original); err != nil && !pgmodel.IsNoRows(err) {

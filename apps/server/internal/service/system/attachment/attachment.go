@@ -87,7 +87,7 @@ func (s *Service) Usage(ctx context.Context) (*model.AttachmentUsageOutput, erro
 		FileCount int64 `json:"file_count"`
 		TotalSize int64 `json:"total_size"`
 	}
-	if err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		return dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().
 			Fields("COUNT(*) FILTER (WHERE deleted_at IS NULL) AS file_count, COALESCE(SUM(size), 0) AS total_size").
 			Where(do.SysAttachment{TenantId: tenantId}).

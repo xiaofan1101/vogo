@@ -23,7 +23,7 @@ func memberDataSnapshot(t *testing.T, ctx context.Context, tenantID string) map[
 	for _, table := range consts.MemberTables {
 		queries[table] = fmt.Sprintf(`SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text), '[]')::text FROM %s r WHERE tenant_id = $1`, table)
 	}
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for name, query := range queries {
 			value, err := tx.GetValue(query, tenantID)
 			if err != nil {

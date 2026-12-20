@@ -30,7 +30,7 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	tenant := bizctx.TenantID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		source, err := sourceTx(ctx, tx, id, true)
 		if err != nil {
 			return err

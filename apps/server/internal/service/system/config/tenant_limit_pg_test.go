@@ -66,7 +66,7 @@ func TestTenantSettingsCannotLoosenPlatformLimitsPostgres(t *testing.T) {
 func TestPlatformLimitsApplyToSavedTenantValuesPostgres(t *testing.T) {
 	requirePlatformPasswordRules(t)
 	ctx, tenantID := tenantConfigContext(t)
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for key, value := range map[string]string{"upload.maxSizeMb": "500", "security.password.requireUppercase": "false"} {
 			def, _ := DefinitionFor(key)
 			if err := New().UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{

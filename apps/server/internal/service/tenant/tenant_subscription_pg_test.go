@@ -37,7 +37,7 @@ func subscriptionFixture(t *testing.T) (context.Context, string) {
 		t.Fatal(err)
 	}
 	ctx := bizctx.WithValues(background, bizctx.Values{TenantID: tenant, UserID: snowflake.GenID()})
-	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		for _, menu := range []do.AdminMenu{
 			{Id: snowflake.GenID(), TenantId: tenant, Pid: 0, Level: 1, TreePath: "0/", Name: "System", Title: "系统管理", Path: "/system", Type: 1, Status: 1, Sort: 1},
 			{Id: snowflake.GenID(), TenantId: tenant, Pid: 0, Level: 1, TreePath: "0/", Name: "MySubscription", Title: "我的套餐", Path: "/system/subscription", Type: 2, Status: 1, Sort: 2},
@@ -51,7 +51,7 @@ func subscriptionFixture(t *testing.T) (context.Context, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			_, err := tx.ExecContext(ctx, "DELETE FROM admin_menu WHERE tenant_id=$1", tenant)
 			return err
 		}); err != nil {
@@ -74,7 +74,7 @@ func cleanupPlatformRenewalNotices(t *testing.T, tenant string) {
 	t.Helper()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId})
 	pattern := "%（" + tenant + "）%"
-	if err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM admin_notice_recipient WHERE tenant_id='default' AND notice_id IN (
 			SELECT id FROM admin_notice WHERE tenant_id='default' AND source_key LIKE 'tenant-renewal-order:%' AND content LIKE $1)`, pattern); err != nil {
 			return err
@@ -90,7 +90,7 @@ func cleanupPlatformRenewalNotices(t *testing.T, tenant string) {
 func overviewInRequest(t *testing.T, ctx context.Context, tenant string) *model.TenantSubscriptionOverview {
 	t.Helper()
 	var overview *model.TenantSubscriptionOverview
-	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		overview, err = NewTenantSubscriptionService().Overview(ctx)
 		return err

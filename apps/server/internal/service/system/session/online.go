@@ -455,7 +455,7 @@ func visibleOnlineItems(ctx context.Context, tenantId string, items []model.Onli
 	}
 	userIds = batchids.UniqueInt64s(userIds)
 	visible := userIds
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil || scope.Scope == systemaccess.DataScopeAll || len(userIds) == 0 {
 			return err
@@ -497,7 +497,7 @@ func (s *Service) Kick(ctx context.Context, userIds []int64) error {
 	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		superRoleId, err := systemaccess.PlatformSuperAdminRoleIdTx(ctx, tx, tenantId, false)
 		if err != nil {
 			return err

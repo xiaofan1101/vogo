@@ -102,7 +102,7 @@ func (s *MemberService) AccessRequirements(ctx context.Context, a model.MemberPo
 		return ctx, false, false, memberSessionExpiredError()
 	}
 	var password, mfa bool
-	err := tenancy.Service().WithTenantContext(ctx, a.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, a.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		row, e := portalAccessTx(ctx, tx, a)
 		if e != nil {
 			return e

@@ -79,7 +79,7 @@ func identitySourceCallbacks(cfg directory.Config) []string {
 //
 // 回调地址失效时返回通用的配置失效提示（不是凭据错误，登录用户知道该找管理员），具体原因只写服务端日志。
 func identitySourceCallbacksTrusted(ctx context.Context, tenant string, sourceID int64, cfg directory.Config) error {
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		for _, target := range identitySourceCallbacks(cfg) {
 			if err := identityCallbackTrustedTx(ctx, tx, tenant, target); err != nil {
 				return err

@@ -34,7 +34,7 @@ func (s *MemberService) NoticeList(ctx context.Context, input *model.MemberNotic
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberNoticeListOutput{Items: []model.MemberNoticeItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.TenantMemberNotice.Ctx(ctx).TX(tx).As("n").Where("n.tenant_id", tenantId)
 		query = applyMemberNoticeKeyword(ctx, query, input.Keyword)
 		if input.Status >= 0 {
@@ -174,7 +174,7 @@ func (s *MemberService) NoticeCreate(ctx context.Context, input *model.MemberNot
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	noticeId := snowflake.GenID()
 
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := validateMemberNoticeTargetsTx(ctx, tx, tenantId, targetType, targetIds); err != nil {
 			return err
 		}
@@ -221,7 +221,7 @@ func (s *MemberService) NoticeUpdate(ctx context.Context, input *model.MemberNot
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	noticeId := input.Id
 
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := validateMemberNoticeTargetsTx(ctx, tx, tenantId, targetType, targetIds); err != nil {
 			return err
 		}
@@ -340,7 +340,7 @@ func (s *MemberService) NoticeDelete(ctx context.Context, ids []int64) error {
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
 			root, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{TenantId: tenantId, Id: id}).Fields("id").LockUpdate().One()
 			if err != nil {
@@ -382,7 +382,7 @@ func (s *MemberService) NoticeStatus(ctx context.Context, ids []int64, status in
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var notices []entity.TenantMemberNotice
 		query := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{TenantId: tenantId}).WhereIn("id", ids)
 		if err := query.Clone().Fields("id,status,target_type,target_ids").OrderAsc("id").LockUpdate().Scan(&notices); err != nil && !pgmodel.IsNoRows(err) {
@@ -420,7 +420,7 @@ func (s *MemberService) NoticeRecipientList(ctx context.Context, input *model.Me
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberNoticeRecipientOutput{Items: []model.MemberNoticeRecipientItem{}}
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err

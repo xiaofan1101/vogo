@@ -73,7 +73,7 @@ func AuthorizeManagedOpenAPI(ctx context.Context, code, token, publicKey string)
 	} else {
 		identity.TokenId = locator.RecordId
 	}
-	err = tenancy.Service().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if !identity.Public {
 			var row entity.OpenApiToken
 			if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields("id,secret_hash,token_key").Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: key}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {

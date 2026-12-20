@@ -70,7 +70,7 @@ func TestMemberPortalIsReadOnlyWhileTheTenantIsInMaintenancePostgres(t *testing.
 	expectRestoring("updating the profile", NewMemberService().PortalUpdateProfile(write, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth, Nickname: "恢复中"}))
 	expectRestoring("registering", NewMemberService().PortalRegister(write, agreedPortalRegisterInput(t, read, model.MemberPortalRegisterInput{TenantId: tenantID,
 		Username: fmt.Sprintf("restoring_new_%d", snowflake.GenID()), Password: password})))
-	expectRestoring("a registration finished by a third-party or QR login", tenancy.Service().WithTenantContext(read, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	expectRestoring("a registration finished by a third-party or QR login", tenancy.WithTenantContext(read, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, err := memberCreatePasswordlessTx(ctx, tx, tenantID, "第三方注册", "", memberLegalAcceptance{})
 		return err
 	}))

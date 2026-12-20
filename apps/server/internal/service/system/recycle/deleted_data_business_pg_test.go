@@ -31,7 +31,7 @@ func TestDeletedPlatformEnvironmentUsesExplicitTargetTenantPostgres(t *testing.T
 		if err := pgtest.CreateTenantTx(ctx, tx, tenantID); err != nil {
 			return err
 		}
-		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			_, err := dao.AgentRuntimeEnvironment.Ctx(ctx).TX(tx).Data(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID, Code: "restore-target", Name: "Restore target", Status: "enabled", DeletedAt: gtime.Now(), DeleteBatchId: snowflake.GenID()}).Insert()
 			return err
 		}); err != nil {

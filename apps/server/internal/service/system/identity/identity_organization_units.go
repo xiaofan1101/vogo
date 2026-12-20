@@ -19,7 +19,7 @@ func (s *Service) OrganizationUnits(ctx context.Context, id int64) ([]model.Iden
 		return nil, err
 	}
 	out := []model.IdentityOrgUnit{}
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if _, err := sourceTx(ctx, tx, id, false); err != nil {
 			return err
 		}

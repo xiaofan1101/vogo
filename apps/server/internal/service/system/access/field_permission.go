@@ -129,7 +129,7 @@ func LocalizeFieldResources(ctx context.Context, resources []model.FieldPermissi
 func CurrentFieldPermissions(ctx context.Context) (FieldPermissionSet, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result FieldPermissionSet
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		result, err = CurrentFieldPermissionsTx(ctx, tx, tenantId, bizctx.UserID(ctx))
 		return err

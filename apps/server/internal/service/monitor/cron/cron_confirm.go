@@ -86,7 +86,7 @@ func (s *CronService) ConfirmLog(ctx context.Context, id int64, succeeded bool, 
 	if succeeded {
 		status = cronSucceeded
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var row struct {
 			Id     int64 `json:"id"`
 			Status int   `json:"status"`
@@ -108,5 +108,5 @@ func (s *CronService) ConfirmLog(ctx context.Context, id int64, succeeded bool, 
 }
 
 func (s *CronService) BatchConfirmLog(ctx context.Context, ids []int64, succeeded bool, remark string) error {
-	return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error { return s.ConfirmLog(ctx, id, succeeded, remark) })
+	return tenancy.Batch(ctx, ids, func(ctx context.Context, id int64) error { return s.ConfirmLog(ctx, id, succeeded, remark) })
 }

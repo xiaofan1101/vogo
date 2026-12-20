@@ -153,7 +153,7 @@ func TestGenConfigResolvesReferenceTablesPostgres(t *testing.T) {
 	}
 	useInitSQL(t, strings.Join(statements, "\n")+"\n")
 	inTenant := func(fn func(ctx context.Context) error) error {
-		return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, _ gdb.TX) error { return fn(ctx) })
+		return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, _ gdb.TX) error { return fn(ctx) })
 	}
 	save := func(columns string) (int64, error) {
 		var id int64

@@ -172,7 +172,7 @@ func TestForwarderSendsEachFinishedLogOncePostgres(t *testing.T) {
 	key := activeKey{tenant, forward.Operation}
 	backlog := func() int {
 		var count int
-		err := tenancy.Service().WithNewTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithNewTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			after, err := loadPosition(ctx, tx, target, key)
 			if err != nil {
 				return err

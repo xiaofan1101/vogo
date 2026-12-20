@@ -83,7 +83,7 @@ func runIdentityCapacity(t *testing.T, scenario identityCapacityScenario) {
 	// Model a simultaneous burst with 30s of remaining source freshness. These
 	// are fresh test fixtures; production timestamps and leases are untouched.
 	for _, tenant := range tenantIDs {
-		err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			if _, err := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant}).Data(do.AdminIdentitySource{LastSyncAt: gtime.New(started.Add(-30 * time.Second))}).Update(); err != nil {
 				return err
 			}
@@ -218,7 +218,7 @@ func runIdentityCapacity(t *testing.T, scenario identityCapacityScenario) {
 	// Confirm durable publication and organization ownership, not just callback completion.
 	for _, tenant := range tenantIDs {
 		readCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant})
-		err := tenancy.Service().WithTenantContext(readCtx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithTenantContext(readCtx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			var rows []entity.AdminIdentitySyncRun
 			if err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant}).WhereIn("id", runIDs[tenant]).Scan(&rows); err != nil {
 				return err
@@ -289,7 +289,7 @@ func seedIdentityCapacity(t *testing.T, ctx context.Context, scenario identityCa
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = tenancy.Service().WithTenantContext(child, tenant, func(ctx context.Context, tx gdb.TX) error {
+			err = tenancy.WithTenantContext(child, tenant, func(ctx context.Context, tx gdb.TX) error {
 				if _, err := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: id, TenantId: tenant, Name: fmt.Sprintf("来源-%d", j), Kind: "ldap", Status: 1, Version: 1, StaleSeconds: 60, Settings: cfg, NextSyncAt: gtime.New(time.Now().Add(time.Hour))}).Insert(); err != nil {
 					return err
 				}

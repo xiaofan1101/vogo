@@ -291,7 +291,7 @@ func assertQueueRetentionDeletes(t *testing.T, tenantID string) {
 	if _, err := g.DB().Exec(ctx, "UPDATE shared.sys_attachment_delete_queue SET processed_at=NOW()-INTERVAL '31 days' WHERE tenant_id=$1", tenantID); err != nil {
 		t.Fatal(err)
 	}
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		return systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_attachment_delete_queue", "processed_at", tenantID, time.Now().AddDate(0, 0, -30))
 	}); err != nil {
 		t.Fatal(err)

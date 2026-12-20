@@ -47,7 +47,7 @@ func memberLoginSuccessKey(method string) string {
 // recordMemberLogin 写入会员登录日志（各种登录方式共用），并记下归属地。completed 表示这次真正完成了登录（签发了会话）：
 // 此时记下设备标识，判断是否新设备、新地点，是的话给会员发一条站内消息（规则与后台账号相同，见 systemservice.UnfamiliarLogin）。
 func recordMemberLogin(ctx context.Context, tenantId string, memberId int64, username string, success, completed bool, message string) error {
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		ip := bizctx.ClientIP(ctx)
 		location := iplocation.Lookup(ip)
 		now := time.Now()

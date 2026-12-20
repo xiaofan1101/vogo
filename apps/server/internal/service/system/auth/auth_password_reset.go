@@ -113,11 +113,11 @@ func findAdminPasswordResetAccountTx(ctx context.Context, tx gdb.TX, tenant, use
 
 // findAdminPasswordResetAccount 在租户上下文里查找账号；租户不存在时当作账号不存在。
 func findAdminPasswordResetAccount(ctx context.Context, tenant, username string) (adminPasswordResetAccount, error) {
-	if _, err := tenancy.Service().GetTenantScope(ctx, tenant); err != nil {
+	if _, err := tenancy.GetTenantScope(ctx, tenant); err != nil {
 		return adminPasswordResetAccount{}, nil
 	}
 	var account adminPasswordResetAccount
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		account, err = findAdminPasswordResetAccountTx(ctx, tx, tenant, username, false)
 		return err
@@ -128,7 +128,7 @@ func findAdminPasswordResetAccount(ctx context.Context, tenant, username string)
 // PasswordResetOptions 返回租户可用的找回方式，只反映通道是否配置好；租户不存在时都不可用。
 func (s *Service) PasswordResetOptions(ctx context.Context, tenantID string) model.PasswordResetOptionsOutput {
 	tenant := bizctx.NormalizeTenantID(tenantID)
-	if _, err := tenancy.Service().GetTenantScope(ctx, tenant); err != nil {
+	if _, err := tenancy.GetTenantScope(ctx, tenant); err != nil {
 		return model.PasswordResetOptionsOutput{}
 	}
 	options := passwordreset.ChannelOptions(ctx, tenant)
@@ -213,7 +213,7 @@ func (s *Service) ResetPasswordByCode(ctx context.Context, in model.AdminPasswor
 	if err != nil {
 		return err
 	}
-	err = tenancy.Service().WithTenantContext(tenantCtx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(tenantCtx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		return applyAdminPasswordResetTx(ctx, tx, tenant, username, subject, in, hash)
 	})
 	if err != nil {

@@ -48,7 +48,7 @@ func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
 		}
 	})
 	rollback := errors.New("rollback empty-result config fixtures")
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		appID, environmentID, clusterID, namespaceID, releaseID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		for _, fixture := range []struct {
 			table string

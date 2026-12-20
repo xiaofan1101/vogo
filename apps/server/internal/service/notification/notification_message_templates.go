@@ -116,7 +116,7 @@ func (s *NotificationCenterService) MessageTemplates(ctx context.Context, keywor
 	}
 	items := []model.NotificationMessageTemplate{}
 	total := 0
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		q := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: bizctx.TenantIDOrDefault(ctx)})
 		if keyword != "" {
 			q = q.Where("(name ILIKE ? OR code ILIKE ? OR title ILIKE ?)", pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword))
@@ -160,7 +160,7 @@ func (s *NotificationCenterService) CreateMessageTemplate(ctx context.Context, i
 		return err
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockNotificationTenantTx(ctx, tx, tenant); err != nil {
 			return err
 		}
@@ -200,7 +200,7 @@ func (s *NotificationCenterService) UpdateMessageTemplate(ctx context.Context, i
 		return err
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockNotificationTenantTx(ctx, tx, tenant); err != nil {
 			return err
 		}
@@ -247,7 +247,7 @@ func (s *NotificationCenterService) TemplateStatus(ctx context.Context, ids []in
 		return err
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockNotificationTenantTx(ctx, tx, tenant); err != nil {
 			return err
 		}

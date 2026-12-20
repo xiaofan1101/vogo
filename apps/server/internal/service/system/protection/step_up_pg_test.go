@@ -67,7 +67,7 @@ func TestOperatorMfaStepUpPostgres(t *testing.T) {
 	})
 	code := accountmfa.CodeAt(secret, accountmfa.StepAt(time.Now()))
 	rollback := errors.New("rollback after verification")
-	err = tenancy.Service().WithTenantContext(ctx, ct.ID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, ct.ID, func(ctx context.Context, tx gdb.TX) error {
 		verified, err := protection.Confirm(ctx, code)
 		if err != nil {
 			return err

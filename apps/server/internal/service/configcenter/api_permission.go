@@ -20,7 +20,7 @@ func (s *Service) ManagedClient(ctx context.Context) (model.ConfigCenterClientId
 		return model.ConfigCenterClientIdentity{}, err
 	}
 	identity := model.ConfigCenterClientIdentity{TenantId: access.TenantId, AppId: access.ConfigAppId, EnvironmentId: access.ConfigEnvironmentId, KeyId: access.Key, Scopes: access.NamespaceScopes, ManagedAccess: &access}
-	err = tenancy.Service().WithTenantContext(ctx, access.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, access.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var app entity.ConfigApp
 		if err := dao.ConfigApp.Ctx(ctx).TX(tx).Fields("app_id").Where(do.ConfigApp{TenantId: access.TenantId, Id: access.ConfigAppId, Status: 1}).Scan(&app); err != nil {
 			if isConfigCenterNoRows(err) {

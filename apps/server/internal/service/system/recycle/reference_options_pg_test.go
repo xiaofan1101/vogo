@@ -170,7 +170,7 @@ func TestReferenceOptionsIsolateTenantsAndExportsPostgres(t *testing.T) {
 		if err := pgtest.CreateTenantTx(ctx, tx, foreign); err != nil {
 			return err
 		}
-		if err := tenancy.Service().WithTenantContext(ctx, foreign, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(ctx, foreign, func(ctx context.Context, tx gdb.TX) error {
 			_, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: foreignID, TenantId: foreign, Name: "foreign", Level: 1, TreePath: "0/", Status: 1}).Insert()
 			return err
 		}); err != nil {

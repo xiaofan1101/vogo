@@ -26,7 +26,7 @@ func deletedTargetContext(ctx context.Context, key, action, target string) (cont
 	if key != "agent-manager:environment" || bizctx.TenantID(ctx) != consts.DefaultTenantId || len(target) > 32 {
 		return ctx, systemaccess.NewProtectedPlatformPermissionError()
 	}
-	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := authorizeDeletedData(ctx, key, action); err != nil {
 			return err
 		}
@@ -60,7 +60,7 @@ func deletedTargetGrant(ctx context.Context, key, action string) bool {
 }
 
 func withDeletedDataTenant(ctx context.Context, fn func(context.Context, gdb.TX) error) error {
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if _, ok := ctx.Value(deletedTargetKey{}).(deletedTargetAuthorization); !ok {
 			return fn(ctx, tx)
 		}

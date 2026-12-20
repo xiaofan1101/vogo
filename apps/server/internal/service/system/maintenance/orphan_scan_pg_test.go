@@ -143,7 +143,7 @@ func TestTenantOrphanScanReportsCappedCountAcrossBatchesPostgres(t *testing.T) {
 func TestArrayOrphansCountEachActiveChildOncePostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	ctx := context.Background()
-	scope, err := tenancy.Service().GetTenantScope(ctx, tenantID)
+	scope, err := tenancy.GetTenantScope(ctx, tenantID)
 	if err != nil {
 		t.Fatal(err)
 	}

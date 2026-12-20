@@ -70,7 +70,7 @@ func (s *MemberService) PortalUpdateProfile(ctx context.Context, input *model.Me
 	if err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		member, err := validatePortalMemberTx(ctx, tx, input.MemberPortalAuthenticatedInput, true)
 		if err != nil {
 			return err
@@ -116,7 +116,7 @@ func (s *MemberService) PortalChangePassword(ctx context.Context, input *model.M
 		return err
 	}
 	defer release()
-	err = tenancy.Service().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		member, err := validatePortalMemberTx(ctx, tx, input.MemberPortalAuthenticatedInput, true)
 		if err != nil {
 			return err
@@ -164,7 +164,7 @@ func (s *MemberService) PortalCheckin(ctx context.Context, auth model.MemberPort
 		reward = 0
 	}
 	output := &model.MemberPortalCheckinOutput{CheckedIn: true, CheckinDate: date.Format("2006-01-02"), RewardPoints: reward}
-	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		member, err := validatePortalMemberTx(ctx, tx, auth, true)
 		if err != nil {
 			return err
@@ -204,7 +204,7 @@ func (s *MemberService) PortalCheckinStatus(ctx context.Context, auth model.Memb
 	now := time.Now().In(location)
 	date := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
 	output := &model.MemberPortalCheckinStatusOutput{CheckinDate: date.Format("2006-01-02")}
-	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		member, err := validatePortalMemberTx(ctx, tx, auth, false)
 		if err != nil {
 			return err
@@ -227,7 +227,7 @@ func (s *MemberService) PortalPointsLogs(ctx context.Context, auth model.MemberP
 		return nil, memberSessionExpiredError()
 	}
 	output := &model.MemberPortalPointsLogOutput{Items: []model.MemberPointsLogItem{}}
-	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := validatePortalMemberTx(ctx, tx, auth, false); err != nil {
 			return err
 		}
@@ -253,7 +253,7 @@ func (s *MemberService) PortalBalanceLogs(ctx context.Context, auth model.Member
 		return nil, memberSessionExpiredError()
 	}
 	output := &model.MemberPortalBalanceLogOutput{Items: []model.MemberBalanceLogItem{}}
-	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		member, err := validatePortalMemberTx(ctx, tx, auth, false)
 		if err != nil {
 			return err
@@ -276,7 +276,7 @@ func (s *MemberService) PortalNotices(ctx context.Context, auth model.MemberPort
 		return nil, memberSessionExpiredError()
 	}
 	output := &model.MemberPortalNoticeOutput{Items: []model.MemberPortalNoticeItem{}}
-	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := validatePortalMemberTx(ctx, tx, auth, false); err != nil {
 			return err
 		}
@@ -311,7 +311,7 @@ func (s *MemberService) PortalNoticeRead(ctx context.Context, auth model.MemberP
 	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return memberSessionExpiredError()
 	}
-	return tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := validatePortalMemberTx(ctx, tx, auth, false); err != nil {
 			return err
 		}
@@ -330,7 +330,7 @@ func (s *MemberService) PortalMenus(ctx context.Context, auth model.MemberPortal
 		return nil, memberSessionExpiredError()
 	}
 	items := []model.MemberMenuItem{}
-	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		member, err := validatePortalMemberTx(ctx, tx, auth, false)
 		if err != nil {
 			return err

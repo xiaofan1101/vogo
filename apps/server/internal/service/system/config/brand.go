@@ -72,12 +72,12 @@ func (s *Service) customBrandAllowed(ctx context.Context, tenantId string) (bool
 	if tenantId == consts.DefaultTenantId {
 		return true, nil
 	}
-	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
+	scope, err := tenancy.GetTenantScope(ctx, consts.DefaultTenantId)
 	if err != nil {
 		return false, err
 	}
 	var allowed bool
-	err = tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		value, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).As("t").
 			InnerJoin("public."+dao.TenantPackage.Table()+" p", "p.id=t.package_id AND p.deleted_at IS NULL").
 			Where("t.id", tenantId).WhereNull("t.deleted_at").Value("p.allow_custom_brand")

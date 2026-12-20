@@ -111,7 +111,7 @@ func prepareFieldParams(ctx context.Context, route fieldpolicy.Route, rawParams 
 	}
 	slices.Sort(columns)
 	columns = slices.Compact(columns)
-	return result, tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return result, tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		records, err := loadFieldRecordsTx(ctx, tx, route.Resource, columns, validIDs)
 		if err != nil {
 			return err

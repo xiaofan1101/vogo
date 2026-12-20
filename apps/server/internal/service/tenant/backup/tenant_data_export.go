@@ -120,7 +120,7 @@ func (s *TenantDataExportService) List(ctx context.Context, in *model.TenantData
 		return nil, err
 	}
 	output := &model.TenantDataExportListOutput{Items: []model.TenantDataExportItem{}, RetentionDays: dataExportRetentionDays(ctx, tenantId)}
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := func() *gdb.Model {
 			return pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Where(do.TenantBackupRecord{TenantId: tenantId, Type: tenantDataExportType})
 		}

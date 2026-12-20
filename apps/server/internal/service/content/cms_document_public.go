@@ -61,7 +61,7 @@ func (s *Service) PublicDocumentTree(ctx context.Context, input *model.CmsDocume
 		return nil, err
 	}
 	output := model.CmsDocumentTreeOutput{Items: []model.CmsDocumentCategoryItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		buildModel := func() *gdb.Model {
 			return s.documentCategoryModel(ctx, tx, site.TenantId, "", consts.StatusEnabled, systemaccess.DataScopeContext{}, true).
 				Where("cat.pid", input.Pid)
@@ -103,7 +103,7 @@ func (s *Service) PublicDocumentList(ctx context.Context, input *model.CmsDocume
 		return nil, err
 	}
 	output := model.CmsArticleListOutput{Items: []model.CmsArticleItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		buildModel := func() *gdb.Model {
 			return publicDocumentModel(ctx, tx, site.TenantId).Where("a.category_id", input.CategoryId)
 		}

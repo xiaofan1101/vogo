@@ -36,7 +36,7 @@ func (s *OperLogService) List(ctx context.Context, req *model.OperLogListInput) 
 
 	tenantId := bizctx.TenantID(ctx)
 	var output *model.OperLogListOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		output, err = s.ListTx(ctx, tx, tenantId, req)
 		return err

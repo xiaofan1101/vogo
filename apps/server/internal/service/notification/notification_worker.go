@@ -163,7 +163,7 @@ func (s *NotificationCenterService) processOne(ctx context.Context, tenant strin
 	var row entity.NotificationDelivery
 	var config model.NotificationChannelInput
 	var payload map[string]any
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		row, err = claimNotificationDeliveryTx(ctx, tx, tenant)
 		if err != nil || row.Id == 0 || row.Status == "cancelled" {
@@ -200,7 +200,7 @@ func (s *NotificationCenterService) processOne(ctx context.Context, tenant strin
 	}
 	finishCtx, cancel := context.WithTimeout(bizctx.WithValues(context.WithoutCancel(ctx), bizctx.Values{TenantID: tenant}), 10*time.Second)
 	defer cancel()
-	err = tenancy.Service().WithTenantContext(finishCtx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(finishCtx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		data := do.NotificationDelivery{Status: status, Error: publicError}
 		if status == "sent" {
 			data.SentAt = gtime.Now()

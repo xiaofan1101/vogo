@@ -43,7 +43,7 @@ func WithMfaOperator(t *testing.T, test func(context.Context, gdb.TX, Fixture) e
 	const tenant = consts.DefaultTenantId
 	id := snowflake.GenID()
 	var code string
-	err := tenancy.Service().WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: tenant, Username: fmt.Sprintf("mfa_operator_%d", id), Password: "unusable-test-hash", RealName: "复核测试", Status: consts.StatusEnabled}).Insert()
 		if err != nil {
 			return err
@@ -55,7 +55,7 @@ func WithMfaOperator(t *testing.T, test func(context.Context, gdb.TX, Fixture) e
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := tenancy.Service().WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
 			_, err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminUser{TenantId: tenant, Id: id}).Delete()
 			return err
 		}); err != nil {

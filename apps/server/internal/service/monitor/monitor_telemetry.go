@@ -209,7 +209,7 @@ func flushTelemetryBuckets(ctx context.Context, buckets map[telemetryBucketKey]*
 			retainTelemetryRetry(retry, tenantBuckets, telemetryRetryCapacity)
 			continue
 		}
-		err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			for _, key := range sortedTelemetryKeys(tenantBuckets) {
 				bucket := tenantBuckets[key]
 				histogram, err := json.Marshal(bucket.Histogram)

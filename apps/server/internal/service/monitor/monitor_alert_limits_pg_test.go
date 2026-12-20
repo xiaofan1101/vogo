@@ -344,7 +344,7 @@ func TestFailedMonitorTestEmailIsCancelledAndReleasesTheBudgetPostgres(t *testin
 	if status, reason := rows[0]["status"].String(), rows[0]["error"].String(); status != "cancelled" || reason != "notification.smtp_config_incomplete" {
 		t.Fatalf("the failed test email = %s %q, want cancelled with the sender configuration reason", status, reason)
 	}
-	err = tenancy.Service().WithTenantContext(context.Background(), tenant.id, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(context.Background(), tenant.id, func(ctx context.Context, tx gdb.TX) error {
 		used, err := alertmail.UsedTx(ctx, tx, tenant.id, time.Now())
 		if err == nil && used != 0 {
 			return fmt.Errorf("the failed test email still counts %d emails against the hourly budget, want 0", used)

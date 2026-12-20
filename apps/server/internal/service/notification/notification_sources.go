@@ -26,7 +26,7 @@ func (s *NoticeService) RecordSystemInboxOnce(ctx context.Context, tenant, categ
 		return false, inputerror.Invalid("notification.source_invalid")
 	}
 	created := false
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		user, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID, Status: 1}).Fields("id").Lock(gdb.LockForShare).One()
 		if err != nil {
 			return err

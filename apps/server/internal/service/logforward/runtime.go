@@ -189,7 +189,7 @@ func (r *runtimeForwarder) refresh(ctx context.Context) error {
 	r.mu.Unlock()
 	if stale {
 		var rows []entity.LogForwardTarget
-		err := tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 			return dao.LogForwardTarget.Ctx(ctx).TX(tx).Where(do.LogForwardTarget{TenantId: consts.DefaultTenantId, Enabled: true}).Scan(&rows)
 		})
 		if err != nil {

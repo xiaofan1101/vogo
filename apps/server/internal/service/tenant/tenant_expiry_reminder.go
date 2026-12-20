@@ -96,7 +96,7 @@ var (
 // loadExpiryReminderChannels 在独立的平台事务中读取平台的邮件、短信渠道和到期提醒短信模板。
 func loadExpiryReminderChannels(ctx context.Context) (expiryReminderChannels, error) {
 	var result expiryReminderChannels
-	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, email, err := notificationchannel.NotificationChannelTx(ctx, tx, consts.DefaultTenantId, "email")
 		if err != nil {
 			return err

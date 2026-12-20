@@ -95,7 +95,7 @@ func ReferenceOptions(ctx context.Context, input *model.ReferenceOptionsInput) (
 		limit = len(q.ids)
 	}
 	items := make([]model.ReferenceOption, 0, limit)
-	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var allowed []string
 		for _, key := range q.keys {
 			ok, err := systemaccess.UserHasAnyAccessCodeTx(ctx, tx, tenant, user, []string{recyclecatalog.DeletedDataSeedCode(key)})

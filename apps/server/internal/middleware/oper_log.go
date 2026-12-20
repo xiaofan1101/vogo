@@ -333,7 +333,7 @@ func persistOperationLog(entry operationLogEntry, finalize bool) error {
 		UserAgent: entry.UserAgent,
 	}), 5*time.Second)
 	defer cancel()
-	return tenancy.Service().WithTenantContext(asyncCtx, entry.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(asyncCtx, entry.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if finalize {
 			// 标题参数照写：业务交来实际做的动作（或变更里的动作）时，标题在结束时才定。
 			data := do.SysLog{

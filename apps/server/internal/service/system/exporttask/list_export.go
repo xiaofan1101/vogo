@@ -114,7 +114,7 @@ func (source listSource) normalize(query map[string]any) (map[string]any, error)
 func (source listSource) page(ctx context.Context, kind string, e exportTaskEnvelope, page, size int) (listPage, error) {
 	var result listPage
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenant, e.ActorUserId, e.ActorSessionVersion); err != nil {
 			return err
 		}

@@ -57,7 +57,7 @@ func (s *Service) Metadata(ctx context.Context, id int64) (string, error) {
 		return "", err
 	}
 	var cfg directory.Config
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		source, err := sourceTx(ctx, tx, id, false)
 		if err != nil {
 			return err
@@ -85,7 +85,7 @@ func (s *Service) SAMLACS(ctx context.Context, state, response string) (string, 
 	var ticket entity.AdminIdentityTicket
 	var source entity.AdminIdentitySource
 	var cfg directory.Config
-	err = tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if err := identityOptional(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), StateHash: systemcredential.IdentityHash(state)}).WhereGT("expires_at", gtime.Now()).Where("payload = '{}'::jsonb").Fields("id,tenant_id,source_id,source_version").Scan(&ticket)); err != nil {
 			return err
 		}
@@ -122,7 +122,7 @@ func finishIdentitySAMLACS(ctx context.Context, source entity.AdminIdentitySourc
 	if err := identitySourceCallbacksTrusted(ctx, source.TenantId, source.Id, cfg); err != nil {
 		return "", err
 	}
-	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		return stageIdentitySAMLTx(ctx, tx, source, ticket, result.User, result.ValidUntil)
 	})
 	if err != nil {

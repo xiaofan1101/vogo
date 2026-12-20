@@ -23,7 +23,7 @@ func TestNewTenantAdminRoleHasNoHiddenFieldsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			if err := Default().initTenantAccess(ctx, tx, tenantID, nil, nil, users[0], f.Actor); err != nil {
 				return err
 			}

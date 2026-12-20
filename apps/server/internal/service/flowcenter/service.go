@@ -66,7 +66,7 @@ func require(ctx context.Context, codes ...string) error {
 	return nil
 }
 func transaction(ctx context.Context, fn func(context.Context, gdb.TX) error) error {
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), fn)
+	return tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), fn)
 }
 func userQuery(ctx context.Context, tx gdb.TX) *gdb.Model {
 	return dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: bizctx.TenantID(ctx), Status: 1}).Where("(valid_from IS NULL OR valid_from<=NOW()) AND (valid_until IS NULL OR valid_until>=NOW())")

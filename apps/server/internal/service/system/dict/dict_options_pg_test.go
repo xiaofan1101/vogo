@@ -135,7 +135,7 @@ func createPlatformDict(t *testing.T, tenantID, codePrefix string) string {
 func dictTypeIdForTenant(t *testing.T, ctx context.Context, tenantID, dictType string) int64 {
 	t.Helper()
 	var typeId int64
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		value, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: tenantID, Type: dictType}).Value("id")
 		typeId = value.Int64()
 		return err

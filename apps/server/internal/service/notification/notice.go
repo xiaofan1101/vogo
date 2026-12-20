@@ -311,7 +311,7 @@ func (s *NoticeService) SetStatus(ctx context.Context, ids []int64, status int) 
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var notifyUserIDs []int64
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var notices []struct {
 			Id         int64       `json:"id"`
 			Status     int         `json:"status"`
@@ -502,7 +502,7 @@ func updateInboxItems(ctx context.Context, ids []int64, data do.AdminNoticeRecip
 		return err
 	}
 	tenant, user := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		clearedAt, err := inboxClearedAt(dao.AdminUser.Ctx(ctx).TX(tx), tenant, user)
 		if err != nil {
 			return err

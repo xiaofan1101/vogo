@@ -17,7 +17,7 @@ import (
 func TestTenantTransactionsUseTheTenantsOwnPartitionPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	ctx := context.Background()
-	err := Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.Exec("INSERT INTO sys_log (id, tenant_id, title) VALUES (1, $1, 'partition')", tenantID); err != nil {
 			return err
 		}

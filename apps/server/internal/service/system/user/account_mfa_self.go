@@ -37,7 +37,7 @@ func NewAccountMfaService() *AccountMfaService {
 func (s *AccountMfaService) Status(ctx context.Context) (*model.AccountMfaStatus, error) {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
 	var out model.AccountMfaStatus
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
@@ -62,7 +62,7 @@ func (s *AccountMfaService) Status(ctx context.Context) (*model.AccountMfaStatus
 func (s *AccountMfaService) Setup(ctx context.Context) (*model.AccountMfaSetup, error) {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
 	var out model.AccountMfaSetup
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
@@ -110,7 +110,7 @@ func (s *AccountMfaService) Enable(ctx context.Context, code string) ([]string, 
 	}
 	defer attempt.Settle()
 	var codes []string
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
@@ -166,7 +166,7 @@ func (s *AccountMfaService) Disable(ctx context.Context, in model.AccountMfaDisa
 		return err
 	}
 	defer release()
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
@@ -210,7 +210,7 @@ func (s *AccountMfaService) RegenerateRecoveryCodes(ctx context.Context, code st
 	}
 	defer attempt.Settle()
 	var codes []string
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err

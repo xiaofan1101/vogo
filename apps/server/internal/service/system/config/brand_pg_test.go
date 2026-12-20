@@ -24,7 +24,7 @@ func TestCustomBrandRequiresPackagePostgres(t *testing.T) {
 		t.Fatalf("a tenant without the custom brand package must not save brand settings, got %v", err)
 	}
 	// 套餐降级前保存的值：不再生效，改用平台的品牌。
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		def, _ := DefinitionFor("brand.logo")
 		return New().UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{TenantId: tenantID, Key: def.Key, Value: tenantLogo, Name: i18n.Text(i18n.Default, NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind)})
 	})

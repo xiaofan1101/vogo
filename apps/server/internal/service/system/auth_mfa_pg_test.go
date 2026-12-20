@@ -63,7 +63,7 @@ func newMfaTestAccount(t *testing.T, password string) mfaTestAccount {
 	tenantID := consts.DefaultTenantId
 	username := createLoginTestUser(t, password, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true})
 	var userID int64
-	if err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		value, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantID, Username: username}).Fields("id").Value()
 		userID = value.Int64()
 		return err
@@ -91,7 +91,7 @@ func (a mfaTestAccount) login(t *testing.T, client context.Context) *model.Login
 func (a mfaTestAccount) state(t *testing.T) systemcredential.AccountMfaState {
 	t.Helper()
 	var state systemcredential.AccountMfaState
-	if err := tenancy.Service().WithTenantContext(context.Background(), a.tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(context.Background(), a.tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		state, err = systemcredential.LoadAccountMfaStateTx(ctx, tx, a.tenantID, a.userID)
 		return err
@@ -129,7 +129,7 @@ func enableAccountMfa(t *testing.T, account mfaTestAccount) ([]byte, []string, i
 func loginLogCount(t *testing.T, tenantID, username, msg string) int {
 	t.Helper()
 	var count int
-	if err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		count, err = dao.SysLoginLog.Ctx(ctx).TX(tx).Where(do.SysLoginLog{TenantId: tenantID, Username: username, Msg: msg}).Count()
 		return err

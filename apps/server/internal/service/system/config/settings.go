@@ -176,7 +176,7 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.ConfigUpdateInput
 		return err
 	}
 	userId := bizctx.UserID(ctx)
-	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if backupStorage != nil {
 			if err := backupStorageGuard.CheckTx(ctx, tx, backupStorage.id, backupStorage.fingerprint); err != nil {
 				return err
@@ -286,7 +286,7 @@ func definitionSort(key string) int {
 
 func (s *Service) tenantValues(ctx context.Context, tenant string, keys []string) (map[string]string, error) {
 	values := map[string]string{}
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		values, err = configValuesTx(ctx, tx, tenant, keys)
 		return err
@@ -301,12 +301,12 @@ func (s *Service) PlatformValues(ctx context.Context, keys []string) (map[string
 
 // platformValues 在独立的平台事务中批量读取平台配置，不改变调用方事务的租户上下文。
 func (s *Service) platformValues(ctx context.Context, keys []string) (map[string]string, error) {
-	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
+	scope, err := tenancy.GetTenantScope(ctx, consts.DefaultTenantId)
 	if err != nil {
 		return nil, err
 	}
 	values := map[string]string{}
-	err = tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		values, err = configValuesTx(ctx, tx, consts.DefaultTenantId, keys)
 		return err

@@ -50,7 +50,7 @@ func updateMemberMfaTx(ctx context.Context, tx gdb.TX, tenant string, memberID i
 
 // withPortalMemberMfa 在租户事务里锁住当前会员并执行 fn；会话失效时返回会话过期。
 func withPortalMemberMfa(ctx context.Context, auth model.MemberPortalAuthenticatedInput, fn func(context.Context, gdb.TX, entity.TenantMember) error) error {
-	return tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		member, err := validatePortalMemberTx(ctx, tx, auth, true)
 		if err != nil {
 			return err
@@ -235,7 +235,7 @@ func (s *MemberService) ResetMfa(ctx context.Context, id int64, operatorCode str
 		return memberMfaSubject(member).HasMfaData(), nil
 	}
 	var checked bool
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		checked, err = read(ctx, tx, false)
 		return err
@@ -252,7 +252,7 @@ func (s *MemberService) ResetMfa(ctx context.Context, id int64, operatorCode str
 		return err
 	}
 	cleared := false
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		hasData, err := read(ctx, tx, true)
 		if err != nil || !hasData {
 			return err

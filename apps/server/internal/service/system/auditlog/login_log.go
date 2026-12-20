@@ -49,7 +49,7 @@ func (s *LoginLogService) Record(ctx context.Context, tenantId string, userId in
 	if tenantId == "" {
 		tenantId = "default"
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		return s.recordTx(ctx, tx, tenantId, userId, username, success, msg)
 	})
 }
@@ -160,7 +160,7 @@ func (s *LoginLogService) List(ctx context.Context, req *model.LoginLogListInput
 
 	tenantId := bizctx.TenantID(ctx)
 	var output *model.LoginLogListOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		output, err = s.ListTx(ctx, tx, tenantId, req)
 		return err

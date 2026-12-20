@@ -41,7 +41,7 @@ func TestFunctionNameMatchesStaticNames(t *testing.T) {
 
 func TestOriginOfTreatsStatementsIssuedInsideTestCallbacksAsTestStatements(t *testing.T) {
 	driver := runtime.Frame{Function: "vogo/internal/library/pgmodel.(*postgresMetadataDriver).DoCommit", File: "driver.go"}
-	scope := runtime.Frame{Function: "vogo/internal/library/tenancy.(*sTenantScope).WithTenantContext", File: "scope.go"}
+	scope := runtime.Frame{Function: "vogo/internal/library/tenancy.WithTenantContext", File: "tenant_scope.go"}
 	testFunc := runtime.Frame{Function: "vogo/internal/middleware.TestOperLog", File: "oper_log_pg_test.go"}
 	testCallback := runtime.Frame{Function: "vogo/internal/middleware.TestOperLog.func1", File: "oper_log_pg_test.go"}
 	helper := runtime.Frame{Function: "vogo/internal/test/bizfixture.With", File: "fixture.go"}
@@ -60,7 +60,7 @@ func TestOriginOfTreatsStatementsIssuedInsideTestCallbacksAsTestStatements(t *te
 		{"test callback inside tenant scope", []runtime.Frame{driver, testCallback, scope, testFunc}, "", "", "vogo/internal/middleware.TestOperLog"},
 		{"fixture helper inside tenant scope", []runtime.Frame{driver, helper, scope, testFunc}, "", "", "vogo/internal/middleware.TestOperLog"},
 		{"service called from a test", []runtime.Frame{driver, service, scope, handler, testFunc},
-			"vogo/internal/service/member.sMember.List", "vogo/internal/library/tenancy.sTenantScope.WithTenantContext", "vogo/internal/middleware.TestOperLog"},
+			"vogo/internal/service/member.sMember.List", "vogo/internal/library/tenancy.WithTenantContext", "vogo/internal/middleware.TestOperLog"},
 		// 接口巡检的请求：路由和中间件包在控制器外面，入口取控制器。
 		{"HTTP request through router and middleware", []runtime.Frame{driver, service, controller, handler, router, netHTTP},
 			"vogo/internal/service/member.sMember.List", "vogo/internal/controller/admin/member.cMember.List", ""},

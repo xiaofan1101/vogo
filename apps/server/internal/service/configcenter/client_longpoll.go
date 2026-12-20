@@ -422,7 +422,7 @@ func (h *clientLongPollHub) runReleaseWatch(ctx context.Context, tenantID string
 
 func scanTenantLatestReleaseMessages(ctx context.Context, tenantID string) (map[int64]int64, error) {
 	var latest map[int64]int64
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		latest, err = loadTenantLatestReleaseMessageIDs(ctx, tx, tenantID)
 		return err
@@ -433,7 +433,7 @@ func scanTenantLatestReleaseMessages(ctx context.Context, tenantID string) (map[
 // refreshClientSubscriptionAccess 在独立的租户事务里重新解析凭据的授权和范围。
 func refreshClientSubscriptionAccess(ctx context.Context, access model.OpenAPIAccess, code string) (model.OpenAPIAccess, error) {
 	var refreshed model.OpenAPIAccess
-	err := tenancy.Service().WithTenantContext(ctx, access.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, access.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		refreshed, err = systemopenapi.RefreshManagedOpenAPIAccessTx(ctx, tx, access, code)
 		return err

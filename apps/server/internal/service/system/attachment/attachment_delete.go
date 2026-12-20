@@ -37,7 +37,7 @@ type attachmentDeleteQueueItem struct {
 
 // ProcessDeleteQueue 使用短事务逐项抢占，远端 HTTP/本地文件删除在事务外执行。
 func (s *Service) ProcessDeleteQueue(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
+	scopes, err := tenancy.ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -169,7 +169,7 @@ func (s *Service) Delete(ctx context.Context, ids []int64) error {
 			return err
 		}
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			if err := denySystemGeneratedAttachmentTx(ctx, tx, tenantId, id); err != nil {
 				return err
@@ -184,7 +184,7 @@ func (s *Service) DeleteGeneratedForTenant(ctx context.Context, tenantId string,
 	if strings.TrimSpace(tenantId) == "" {
 		return inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		return DeleteAttachmentsTx(ctx, tx, tenantId, SystemAttachmentDeleterID, ids)
 	})
 }
@@ -197,7 +197,7 @@ func (s *Service) SoftDeleteUnreferencedForTenant(ctx context.Context, tenantId 
 		return inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
 	}
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantId})
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := denySystemGeneratedAttachmentTx(ctx, tx, tenantId, id); err != nil {
 			return err
 		}

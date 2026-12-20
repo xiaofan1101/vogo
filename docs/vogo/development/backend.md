@@ -136,7 +136,7 @@ Input、Output 放 `internal/model`，按指针传入。
 
 新增、修改分别实现 `Create` 和 `Update`。新增输入不含主键，修改输入携带主键，缺失记录返回业务错误。两者可共用字段转换、校验和事务辅助函数。禁止根据主键的零值选择写入方式。详见[岗位服务](../../../apps/server/internal/service/system/org/post.go)。
 
-- 写操作放进 `tenancy.Service().WithTenantContext`，事务里每个查询都 `.TX(tx)`，条件都带 `TenantId`。
+- 写操作放进 `tenancy.WithTenantContext`，事务里每个查询都 `.TX(tx)`，条件都带 `TenantId`。
 - 新记录的 ID 用 `snowflake.GenID()`；写入用 `do` 对象，填 `CreatedBy`/`UpdatedBy`，不填 `CreatedAt`/`UpdatedAt`/`DeletedAt`。
 - 唯一冲突由数据库唯一索引兜底，按 PostgreSQL 错误码 `23505` 加约束名识别，再转成业务报错（`isPostCodeConflict`）。
 - 编辑和改状态检查影响行数：单条看 `RowsAffected`，批量用 `pgmodel.RequireAffected(result, err, len(ids), "<编码>")`。
@@ -413,7 +413,7 @@ Input、Output 放 `internal/model`，按指针传入。
 2. 在 `shared.sql` 的 `shared.sys_cron` 种子里加一行：名称写 `cron.seed.<名称>`，`misfire_policy=1`（`repocheck/cron_seed_test.go` 检查）。
 3. 在各语言的 `cron.json` 登记文案。
 
-处理函数签名是 `func(ctx context.Context) error`，自己管理短事务；按租户处理时用 `tenancy.Service().ListWritableTenantScopes` 遍历（跳过恢复数据中的租户，见 10.3 节），每个租户一个 `WithTenantContext`（见 `service/system/exporttask/export_task_cleanup.go`）。
+处理函数签名是 `func(ctx context.Context) error`，自己管理短事务；按租户处理时用 `tenancy.ListWritableTenantScopes` 遍历（跳过恢复数据中的租户，见 10.3 节），每个租户一个 `WithTenantContext`（见 `service/system/exporttask/export_task_cleanup.go`）。
 
 任务中心（`service/jobcenter`）把任务派给外部的 Task Agent（`apps/agent/task`）执行，不在里面注册 Go 处理函数。
 
@@ -422,7 +422,7 @@ Input、Output 放 `internal/model`，按指针传入。
 - 项目没有消息队列。异步一律是「数据库队列表 + 轮询 worker」：业务事务里写入队列行，worker 在事务外投递；领取任务用 `FOR UPDATE SKIP LOCKED`。参考 `notification_delivery`、`sys_export_task`。
 - 常驻 worker 写成 `Start(ctx)` + `sync.Once` 起一个 goroutine，内部 `time.NewTicker` 循环并响应 `ctx.Done()`（`service/notification/notification_worker.go`）；在 `internal/cmd/boot.go` 里按顺序启动。按租户公平调度用 `utility/tenantdispatch`，重任务名额用 `utility/tenantslots`。
 - 队列表要有保留期和分批清理，见[数据库开发规范](database.md)。
-- 会写租户数据的后台任务跳过维护中的租户，解除后下一轮自动继续：逐个租户处理的用 `tenancy.Service().ListWritableTenantScopes`（`ListTenantScopes` 不排除，接口里统计、核对时用它）；自己查 `public.tenant` 选租户的在条件里加 `tenancy.NotInMaintenanceCondition("tenant.id")`（租户号列要带表名，不带时子查询里的 `tenant_id` 指向维护表自己）；一轮里要反复判断的先读一次 `tenancy.LoadMaintenanceTenants`（用 `.Has` 判断），动手前单独判断用 `tenancy.InMaintenance`。跳过会把一次性的全量扫描误标成完成的（存储迁移、重新加密）不能跳过：停在这个租户前面、等维护结束再接着做。逐个后台任务的处理见[租户备份](../features/tenant/tenant-backup.md#维护期间租户只能看维护状态)。
+- 会写租户数据的后台任务跳过维护中的租户，解除后下一轮自动继续：逐个租户处理的用 `tenancy.ListWritableTenantScopes`（`ListTenantScopes` 不排除，接口里统计、核对时用它）；自己查 `public.tenant` 选租户的在条件里加 `tenancy.NotInMaintenanceCondition("tenant.id")`（租户号列要带表名，不带时子查询里的 `tenant_id` 指向维护表自己）；一轮里要反复判断的先读一次 `tenancy.LoadMaintenanceTenants`（用 `.Has` 判断），动手前单独判断用 `tenancy.InMaintenance`。跳过会把一次性的全量扫描误标成完成的（存储迁移、重新加密）不能跳过：停在这个租户前面、等维护结束再接着做。逐个后台任务的处理见[租户备份](../features/tenant/tenant-backup.md#维护期间租户只能看维护状态)。
 
 ## 11. 配置
 

@@ -152,7 +152,7 @@ func (s *Service) ResolveLocalDownload(ctx context.Context, downloadToken string
 		return nil, err
 	}
 	var target localAttachmentDownloadTarget
-	err = tenancy.Service().WithTenantContext(ctx, payload.TenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, payload.TenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		target, err = s.loadLocalAttachmentDownloadTargetTx(ctx, tx, payload.TenantID, payload.AttachmentID)
 		return err
@@ -337,11 +337,11 @@ func AttachmentLocatorFromSnapshot(rawLocator, driver, path string) (AttachmentO
 }
 
 func WithAttachmentTenantTransaction(ctx context.Context, tenantID string, propagation gdb.Propagation, fn func(context.Context, gdb.TX) error) error {
-	scope, err := tenancy.Service().GetTenantScope(ctx, tenantID)
+	scope, err := tenancy.GetTenantScope(ctx, tenantID)
 	if err != nil {
 		return err
 	}
-	return tenancy.Service().WithResolvedTenantContext(ctx, scope, propagation, fn)
+	return tenancy.WithResolvedTenantContext(ctx, scope, propagation, fn)
 }
 
 // ensureTenantObjectKey 对象键按「租户 ID/日期/文件」生成。删除前确认对象属于当前租户，

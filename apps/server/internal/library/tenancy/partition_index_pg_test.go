@@ -22,7 +22,7 @@ func TestTenantPartitionsLetTheAppRoleUseSearchIndexesPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	other := pgtest.NewTenant(t)
 	ctx := context.Background()
-	err := Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.Exec("SET LOCAL ROLE vogo_app"); err != nil {
 			return err
 		}

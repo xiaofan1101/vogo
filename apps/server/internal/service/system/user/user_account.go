@@ -38,7 +38,7 @@ func (s *UserService) Delete(ctx context.Context, ids []int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		admins, err := systemguard.GuardTenantAdminsTx(ctx, tx, tenantId)
 		if err != nil {
 			return err
@@ -127,7 +127,7 @@ func (s *UserService) SetStatus(ctx context.Context, ids []int64, status int) er
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 启用不会减少管理员，只有停用需要租户级授权锁。
 		var admins systemguard.TenantAdminGuard
 		if status != consts.StatusEnabled {
@@ -215,7 +215,7 @@ func (s *UserService) RequirePasswordChange(ctx context.Context, ids []int64, re
 	if slices.Contains(ids, actorID) {
 		return inputerror.Invalid("user.password_change_self")
 	}
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		superRoleID, err := systemguard.LockPlatformSuperAdminRole(ctx, tenantID)
 		if err != nil {
 			return err
@@ -308,7 +308,7 @@ func (s *UserService) ResetPassword(ctx context.Context, ids []int64, password, 
 		}
 		return nil
 	}
-	if err := tenancy.Service().WithTenantContext(ctx, tenantId, checkTargets); err != nil {
+	if err := tenancy.WithTenantContext(ctx, tenantId, checkTargets); err != nil {
 		return err
 	}
 	ctx, err = protection.Confirm(ctx, operatorCode)
@@ -400,7 +400,7 @@ func (s *UserService) SetDept(ctx context.Context, ids []int64, deptId int64) er
 		return err
 	}
 	tenantId := bizctx.TenantID(ctx)
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 与删除、停用、重置密码相同，先锁平台超级管理员角色再改账号，保持锁顺序一致。
 		if _, err := systemguard.LockPlatformSuperAdminRole(ctx, tenantId); err != nil {
 			return err
@@ -498,7 +498,7 @@ func (s *UserService) Lock(ctx context.Context, id int64, lockedUntil *gtime.Tim
 		return err
 	}
 
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 锁定期间账号不能登录，与停用一样可能让租户没有可用的管理员。
 		admins, err := systemguard.GuardTenantAdminsTx(ctx, tx, tenantId)
 		if err != nil {
@@ -551,7 +551,7 @@ func (s *UserService) Unlock(ctx context.Context, id int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id); err != nil {
 			return err
 		}
@@ -607,7 +607,7 @@ func (s *UserService) ChangePassword(ctx context.Context, oldPassword, newPasswo
 	if err != nil {
 		return err
 	}
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemguard.EnsureLocalCredentialTx(ctx, tx, tenantId, userId); err != nil {
 			return err
 		}

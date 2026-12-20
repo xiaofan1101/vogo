@@ -75,7 +75,7 @@ func createPasswordResetTestUser(t *testing.T, tenantID, username string, row do
 	userID := snowflake.GenID()
 	row.Id, row.TenantId, row.Username, row.Password, row.RealName = userID, tenantID, username, string(hash), "找回密码测试"
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: 1, Username: "admin"})
-	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		_, err := dao.AdminUser.Ctx(txCtx).TX(tx).Data(row).Insert()
 		return err
 	}); err != nil {
@@ -221,7 +221,7 @@ func TestAdminPasswordResetByCodePostgres(t *testing.T) {
 	username := uniqueResetUsername("pwreset_ok")
 	userID := createPasswordResetTestUser(t, tenant, username, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true,
 		Email: "reset-flow@example.com", MustChangePassword: true, LockedUntil: gtime.New(time.Now().Add(time.Hour))})
-	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		_, err := systemsession.EnsureAdminSessionVersionTx(ctx, tx, tenant, userID)
 		return err
 	}); err != nil {

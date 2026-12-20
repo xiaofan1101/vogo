@@ -32,7 +32,7 @@ import (
 func (s *UserService) List(ctx context.Context, req *model.UserListInput) (*model.UserListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 	var result *model.UserListOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		result, err = s.listTx(ctx, tx, tenantId, req)
 		return err
@@ -349,7 +349,7 @@ func (s *UserService) ExportCSV(ctx context.Context, input model.UserCSVExportIn
 func (s *UserService) ExportCSVPage(ctx context.Context, input model.UserCSVExportInput, page int) (*model.UserListOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result *model.UserListOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion); err != nil {
 			return err
 		}

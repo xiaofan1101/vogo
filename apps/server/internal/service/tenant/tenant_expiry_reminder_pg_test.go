@@ -58,7 +58,7 @@ func installFakeExpiryReminder(t *testing.T, channels expiryReminderChannels, se
 // setExpiryContacts 给夹具里的管理员填邮箱、手机号和通知偏好。
 func setExpiryContacts(t *testing.T, ctx context.Context, tenant string, users []int64, contacts []expiryReminderContact) {
 	t.Helper()
-	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		for i, contact := range contacts {
 			data := do.AdminUser{Email: contact.Email, Phone: contact.Phone}
 			if contact.Preferences != nil {
@@ -86,7 +86,7 @@ func expiringTenantSnapshot(t *testing.T, ctx context.Context, tenant string) ex
 func systemInboxTotal(t *testing.T, ctx context.Context, tenant string, user int64) int {
 	t.Helper()
 	total := 0
-	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		inbox, err := notificationservice.NewNoticeService().InboxList(bizctx.WithValues(ctx, bizctx.Values{UserID: user}), model.NoticeInboxListInput{Page: 1, PageSize: 10, Category: "system"})
 		total = inbox.Total
 		return err

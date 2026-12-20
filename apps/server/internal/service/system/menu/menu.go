@@ -822,7 +822,7 @@ func (s *Service) Sort(ctx context.Context, pid int64, original, ids []int64) er
 		return fieldpolicy.Denied()
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 
 		check := func(row gdb.Record) error {
 			if tenant != consts.DefaultTenantId && systemaccess.IsProtectedPlatformMenuRow(row["auth_code"].String(), row["path"].String()) {

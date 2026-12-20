@@ -51,7 +51,7 @@ func AccountGuard(r *ghttp.Request) {
 	mfaSetupRequired := false
 	passwordExpired := false
 	ipAllowed := true
-	if err := tenancy.Service().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields("id, status, identity_source_id, local_login_enabled, valid_from, valid_until, must_change_password, password_change_request_id, mfa_required, mfa_enabled_at, password_changed_at, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).

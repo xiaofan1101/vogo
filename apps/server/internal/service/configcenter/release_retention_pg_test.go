@@ -41,7 +41,7 @@ func newReleaseRetentionTenant(t *testing.T) tenancy.ScopeInfo {
 		t.Fatal(err)
 	}
 	pgtest.UseTenantPartitions(t, tenantID)
-	scope, err := tenancy.Service().GetTenantScope(context.Background(), tenantID)
+	scope, err := tenancy.GetTenantScope(context.Background(), tenantID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func newReleaseRetentionTenant(t *testing.T) tenancy.ScopeInfo {
 
 func withReleaseRetentionTx(scope tenancy.ScopeInfo, run func(ctx context.Context, tx gdb.TX) error) error {
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: scope.Id})
-	return tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, run)
+	return tenancy.WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, run)
 }
 
 // retentionRelease 按版本从旧到新描述一条发布记录；base 是同一命名空间里作为对比基线的记录标签。

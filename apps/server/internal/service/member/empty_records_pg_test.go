@@ -44,7 +44,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := tenancy.Service().WithTenantContext(ctx, tenantID, test.run)
+			err := tenancy.WithTenantContext(ctx, tenantID, test.run)
 			if err == nil || errors.Is(err, sql.ErrNoRows) || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("missing record: got %v, want business error containing %q", err, test.want)
 			}
@@ -65,7 +65,7 @@ func TestMissingDeletesAreIdempotentPostgres(t *testing.T) {
 		{"member menu", func(ctx context.Context) error { return NewMemberService().MenuDelete(ctx, []int64{missingID}) }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error { return test.run(ctx) })
+			err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error { return test.run(ctx) })
 			if err != nil {
 				t.Fatalf("deleting an absent record must be a no-op: %v", err)
 			}

@@ -44,7 +44,7 @@ func ownAPITx(ctx context.Context, fn func(context.Context, gdb.TX) error) error
 	if bizctx.TenantID(ctx) == "" {
 		return managedAPIDenied()
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), fn)
+	return tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), fn)
 }
 func apiAffected(result sql.Result, err error) error {
 	if err != nil {

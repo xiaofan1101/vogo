@@ -92,7 +92,7 @@ func (s *Service) Overview(ctx context.Context) (*model.QueueOverviewOutput, err
 func (s *Service) queueStats(ctx context.Context, queue string) (queueStats, error) {
 	var stats queueStats
 	tenantID := bizctx.TenantID(ctx)
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var query string
 		switch queue {
 		case QueueAttachment:
@@ -145,7 +145,7 @@ func (s *Service) List(ctx context.Context, input *model.QueueListInput) (*model
 func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput) (*model.QueueListOutput, error) {
 	tenantID := bizctx.TenantID(ctx)
 	output := &model.QueueListOutput{Items: []model.QueueItem{}}
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		switch input.Queue {
 		case QueueAttachment:
 			query := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantID})
@@ -280,7 +280,7 @@ func (s *Service) Retry(ctx context.Context, queue string, ids []int64, sessionV
 	if err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, _ gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, _ gdb.TX) error {
 		for _, id := range ids {
 			if err := s.retryOne(ctx, queue, id, sessionVersion); err != nil {
 				return err
@@ -320,13 +320,13 @@ func (s *Service) Cancel(ctx context.Context, queue string, ids []int64, pending
 	case QueueExport:
 		return s.exportTaskSvc.BatchCancel(ctx, ids, pendingOnly)
 	case QueueAttachment:
-		return tenancy.Service().Batch(ctx, ids, s.cancelAttachmentQueueItem)
+		return tenancy.Batch(ctx, ids, s.cancelAttachmentQueueItem)
 	case QueueMonitorDelivery:
 		statuses := []string{"queued"}
 		if len(ids) == 1 && !pendingOnly {
 			statuses = cancellableQueueStatuses(queue)
 		}
-		return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error {
+		return tenancy.Batch(ctx, ids, func(ctx context.Context, id int64) error {
 			return s.updateCoreStatus(ctx, queue, id, statuses, do.MonitorAlertDelivery{Status: "cancelled", Error: queueDeliveryCancelledKey, TextParams: i18n.ParamsJSON(nil)})
 		})
 	default:
@@ -351,7 +351,7 @@ func attachmentQueueSubject(ctx context.Context, attachmentID int64, status stri
 // 与列表的撤回按钮一致。
 func (s *Service) cancelAttachmentQueueItem(ctx context.Context, id int64) error {
 	tenantID := bizctx.TenantID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, cancelErr, err := lockAttachmentQueueItemTx(ctx, tx, tenantID, id, cancellableQueueStatuses(QueueAttachment))
 		if err != nil {
 			return err
@@ -369,7 +369,7 @@ func (s *Service) cancelAttachmentQueueItem(ctx context.Context, id int64) error
 // checkAttachmentRetry 锁住失败的附件清理项并按 attachmentQueueActions 校验能否重试，与列表的重试按钮一致。
 func (s *Service) checkAttachmentRetry(ctx context.Context, id int64) error {
 	tenantID := bizctx.TenantID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		canRetry, _, err := lockAttachmentQueueItemTx(ctx, tx, tenantID, id, []string{"failed"})
 		if err != nil {
 			return err
@@ -429,7 +429,7 @@ func attachmentOutOfScopeError() error {
 
 func (s *Service) updateCoreStatus(ctx context.Context, queue string, id int64, from []string, data any) error {
 	tenantID := bizctx.TenantID(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var result sql.Result
 		var err error
 		switch queue {

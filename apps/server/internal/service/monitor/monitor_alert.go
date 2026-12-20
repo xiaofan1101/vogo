@@ -154,7 +154,7 @@ func parseMonitorAlertTime(value string) (*gtime.Time, error) {
 func (s *MonitorService) AlertRuleList(ctx context.Context, input *model.MonitorAlertRuleListInput) (*model.MonitorAlertRuleListOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorAlertRuleListOutput{Items: []model.MonitorAlertRuleItem{}}
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: tenantId})
 		if input.Status > 0 {
 			query = query.Where(do.MonitorAlertRule{Status: input.Status})
@@ -238,7 +238,7 @@ func (s *MonitorService) AlertRuleCreate(ctx context.Context, input *model.Monit
 	if err != nil {
 		return 0, err
 	}
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, monitorEmailReceivers(receivers)); err != nil {
 			return err
 		}
@@ -265,7 +265,7 @@ func (s *MonitorService) AlertRuleUpdate(ctx context.Context, input *model.Monit
 	if err != nil {
 		return 0, err
 	}
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, monitorEmailReceivers(receivers)); err != nil {
 			return err
 		}
@@ -293,7 +293,7 @@ func (s *MonitorService) AlertRuleDelete(ctx context.Context, ids []int64) error
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	now := gtime.Now()
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			row, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).Fields("id").LockUpdate().One()
 			if err != nil {
@@ -332,7 +332,7 @@ func (s *MonitorService) AlertRuleStatus(ctx context.Context, ids []int64, statu
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: tenantId}).WhereIn("id", ids).
 			Data(do.MonitorAlertRule{Status: status, CurrentHits: 0, UpdatedBy: bizctx.UserID(ctx)}).Update()
 		if err != nil {
@@ -359,7 +359,7 @@ func (s *MonitorService) AlertRuleSilence(ctx context.Context, ids []int64, unti
 		return err
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		rules := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: tenant}).WhereIn("id", ids)
 		found, err := rules.Clone().Fields("id").OrderAsc("id").LockUpdate().Array()
 		if err != nil {

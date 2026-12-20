@@ -58,7 +58,7 @@ func (s *LockScreenService) storedPreferences(ctx context.Context) (lockScreenSt
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	// 显式进入租户事务：有请求事务时加入它，没有时（如服务直接调用）也有租户上下文。
-	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		return dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields("lock_screen_preferences").
 			Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: tenant}).
@@ -177,7 +177,7 @@ func (s *LockScreenService) UpdatePreferences(ctx context.Context, input model.L
 		return inputerror.Invalid("lock_screen.auto_lock_invalid")
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		stored := lockScreenStored{Background: input.Background, AutoLockMinutes: input.AutoLockMinutes}
 		if !tenantSettings.AllowUserOverride {
 			current, err := s.storedPreferences(ctx)

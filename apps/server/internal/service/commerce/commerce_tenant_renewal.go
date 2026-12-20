@@ -226,7 +226,7 @@ var renewalNoticeRoleCodes = []string{consts.RoleCodePlatformSuperAdmin, consts.
 func notifyPlatformRenewalRequested(ctx context.Context, tenantId, tenantName string, order model.TenantRenewalCreateOutput) {
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId})
 	text := renewalRequestedNotice(tenantId, tenantName, order)
-	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		users, err := inbox.ActiveBuiltinRoleUsers(ctx, tx, consts.DefaultTenantId, renewalNoticeRoleCodes, time.Now().UTC()).Fields("u.id").Array()
 		if err != nil {
 			return err

@@ -76,7 +76,7 @@ func insertConfigChangeTx(ctx context.Context, tx gdb.TX, tenant, key string, ch
 func (s *Service) Changes(ctx context.Context, in model.ConfigChangeListInput) (*model.ConfigChangeListOutput, error) {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	output := &model.ConfigChangeListOutput{Items: []model.ConfigChangeItem{}}
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.SysConfigChange.Ctx(ctx).TX(tx).Where(do.SysConfigChange{TenantId: tenant})
 		if key := strings.TrimSpace(in.Key); key != "" {
 			query = query.Where(do.SysConfigChange{ConfigKey: key})

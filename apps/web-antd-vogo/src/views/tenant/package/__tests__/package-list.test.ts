@@ -1,9 +1,8 @@
 import { createApp, nextTick, ref } from 'vue';
 
-import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { registerResizableTable } from '#/components/resizable-table';
+import { registerAntdComponents } from '#/adapter/antd-components';
 
 import PackageList from '../index.vue';
 
@@ -56,8 +55,7 @@ async function mount(actions: string[]) {
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp(PackageList);
-  app.use(Antd);
-  registerResizableTable(app);
+  registerAntdComponents(app);
   app.directive('access', {
     mounted(element, binding) {
       if (!permissions.has(binding.value)) element.remove();

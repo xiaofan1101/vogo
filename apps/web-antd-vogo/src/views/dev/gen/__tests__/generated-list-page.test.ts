@@ -2,10 +2,9 @@ import type { Slots } from 'vue';
 
 import { createApp, h, nextTick } from 'vue';
 
-import Antd from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { registerResizableTable } from '#/components/resizable-table';
+import { registerAntdComponents } from '#/adapter/antd-components';
 import { parseInterfaceTime } from '#/utils/interface-time';
 
 import GeneratedListPage from './generated-list/index.vue';
@@ -125,8 +124,7 @@ async function mountPage() {
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({ render: () => h(GeneratedListPage) });
-  app.use(Antd);
-  registerResizableTable(app);
+  registerAntdComponents(app);
   for (const name of ['a-input', 'a-input-number', 'a-select'])
     app.component(name, modelStub(name));
   app.directive('access', {});

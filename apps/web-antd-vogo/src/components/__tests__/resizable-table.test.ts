@@ -1,11 +1,10 @@
 import { createApp, defineComponent, h, nextTick, reactive, resolveComponent } from 'vue';
 
-import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { registerAntdComponents } from '#/adapter/antd-components';
 import { useListSorting } from '#/composables/use-list-sorting';
 
-import { registerResizableTable } from '../resizable-table';
 import { RESIZE_KEY_ATTRIBUTE } from '../resizable-table/column-resize';
 import { currentPageRows } from '../resizable-table/export-page';
 
@@ -26,7 +25,7 @@ const COLUMNS = [
 ];
 const cleanups: (() => void)[] = [];
 
-/** 像页面一样在模板里写 <a-table>：应用装了 Ant Design，再注册可拖动列宽的表格。 */
+/** 通过应用入口注册组件，和业务页面一样用 <a-table> 渲染。 */
 async function renderPage(
   props: Record<string, unknown>,
   slots: Record<string, unknown> = {},
@@ -37,8 +36,7 @@ async function renderPage(
     setup: () => () => h(resolveComponent('a-table'), props, slots),
   });
   const app = createApp(Page);
-  app.use(Antd);
-  registerResizableTable(app);
+  registerAntdComponents(app);
   app.mount(host);
   cleanups.push(() => {
     app.unmount();
@@ -172,6 +170,33 @@ describe('every <a-table> gets resizable columns', () => {
     });
 
     expect(host.querySelector<HTMLTableElement>('table')?.style.width).toBe('410px');
+  });
+
+  it('resizes the visible column and forwards the drag event through the global table', async () => {
+    const onResizeColumn = vi.fn();
+    const host = await renderPage({
+      columns: COLUMNS,
+      dataSource: [],
+      onResizeColumn,
+      pagination: false,
+    });
+    const header = host.querySelector<HTMLElement>('th[data-resize-key="name"]')!;
+    // happy-dom 没有布局，补上表头宽度和鼠标左键，事件仍走 antd 的拖动把手。
+    header.getBoundingClientRect = () => new DOMRect(0, 0, 200, 40);
+    function mouse(type: string, x: number) {
+      const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x });
+      return Object.defineProperties(event, { which: { value: 1 }, pageX: { value: x } });
+    }
+    header.querySelector('.ant-table-resize-handle')!.dispatchEvent(mouse('mousedown', 200));
+    document.documentElement.dispatchEvent(mouse('mousemove', 260));
+    document.documentElement.dispatchEvent(mouse('mouseup', 260));
+    await vi.waitFor(() => {
+      expect(host.querySelector<HTMLTableElement>('table')?.style.width).toBe('470px');
+    });
+    expect(onResizeColumn).toHaveBeenCalledWith(
+      260,
+      expect.objectContaining({ dataIndex: 'name' }),
+    );
   });
 
   it('keeps the scroll width the page set', async () => {

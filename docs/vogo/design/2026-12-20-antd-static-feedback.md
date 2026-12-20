@@ -153,7 +153,26 @@ codex 开发时填写，格式见「执行约定」。
 - [app.vue](../../../apps/web-antd-vogo/src/app.vue) 将按钮设为 `float: inline-end`，跟随通知的实际方向。首次验证时发现根组件挂载前样式还未命中，将限定范围的 `.vogo-app` 移至 [入口 HTML](../../../apps/web-antd-vogo/index.html) 的挂载容器。没有给业务通知增加按钮。
 - Playwright 按按钮和通知的实际边界核对。[阿拉伯语修复前](../history/screenshots/antd-static-feedback/notification-action-before-rtl.jpg)靠右，[修复后](../history/screenshots/antd-static-feedback/notification-action-after-rtl.jpg)距左侧 25 px，[英语](../history/screenshots/antd-static-feedback/notification-action-after-ltr.jpg)距右侧 24 px。双向切换时保留同一按钮，位置正确。延迟加载 Motion 后，根组件挂载前的首条阿拉伯语通知也靠左。静态提示 10 项测试、Stylelint 和格式检查通过。
 
+### 待办 2 · 表单项和表格注册 · 2026-12-20
+
+- Chrome 登录页和 Vitest 都重现了两条 Vue 告警。原入口先安装全量 antd，再以相同名称注册项目封装。[新注册入口](../../../apps/web-antd-vogo/src/adapter/antd-components.ts) 只在调用 `Antd.install` 时跳过 `Form` 和 `Table` 两个插件，单独注册它们附带的 7 个组件。`AFormItem` 和 `ATable` 各注册一次，使用原有封装。没有屏蔽告警、修改 Vue 注册方法或改动权限判断。
+- [注册测试](../../../apps/web-antd-vogo/src/adapter/__tests__/antd-components.test.ts) 用原生 antd 安装结果对照，检查无告警、所有名称均可用、只有这两个组件使用项目封装，核对全局方法和原生表格指令。升级 antd 时特别留意这两个插件是否增加了子组件。
+- [字段权限测试](../../../apps/web-antd-vogo/src/composables/__tests__/field-access.test.ts) 覆盖两种标签写法、隐藏、只读、可编辑、查询项和隐藏列内容。[表格测试](../../../apps/web-antd-vogo/src/components/__tests__/resizable-table.test.ts) 增加鼠标拖动、滚动宽度及回调断言。原先重复安装的 8 个测试文件共用应用注册入口，回归包括排序、分页、插槽、勾选、导出、会员页及生成页面。
+- Chrome 重新加载登录页后，Vue 告警从 2 条降至 0 条。在隔离页沿用真实应用上下文挂载样例，普通输入框可见，权限未加载时受限输入框和数据未显示。拖动列宽从 200 px 到 254 px，回调给出同一宽度和正确的列，操作列按钮可点击。再次核对待办 1 的 5 种场景，全部通过。
+- 重点回归 15 个文件、103 项通过。仓库根目录运行 `pnpm exec vitest run --dom --maxWorkers=2 apps/web-antd-vogo/src packages/effects/hooks/src/__tests__/use-design-tokens.test.ts`，250 个文件、1,321 项全部通过。主应用类型检查和改动文件的 oxlint、ESLint、oxfmt、Stylelint 通过。登录页两个公共接口仍返回 502，未验证登录后的真实业务流程，未运行完整 CI。
+
+### 两条待办的验收交接（Claude）
+
+原三个阶段的验收结论保持不变。待办 1 的提交是 `ac584ee67`，待办 2 的提交包含本段记录。Claude Code 只读验收请求因 OAuth 认证失败（HTTP 401）未完成，两条待办均待复核。
+
+请从 `a3c18a34c` 开始核对这两次提交，按以上记录复测阿拉伯语和英语的通知按钮、切换时已打开的通知、启动告警，以及字段隐藏、只读、查询、拖动列宽、排序与导出。以下命令在仓库根目录执行。
+
+```sh
+pnpm exec vitest run --dom --maxWorkers=2 apps/web-antd-vogo/src/adapter/__tests__/antd-components.test.ts apps/web-antd-vogo/src/composables/__tests__/field-access.test.ts apps/web-antd-vogo/src/components/__tests__ apps/web-antd-vogo/src/__tests__/static-feedback.test.ts
+pnpm -F @vben/web-antd-vogo run typecheck
+```
+
 ## 待办
 
 - [x] 带操作按钮的通知跟随文字方向对齐。见执行记录「待办 1」，待 Claude 复核。
-- 登录页启动时 Vue 提示 `AFormItem` 和 `ATable` 重复注册。现有封装会替换 antd 同名组件，另行评估是否需要消除告警。
+- [x] 消除 `AFormItem` 和 `ATable` 重复注册告警，保留字段权限和表格行为。见执行记录「待办 2」，待 Claude 复核。

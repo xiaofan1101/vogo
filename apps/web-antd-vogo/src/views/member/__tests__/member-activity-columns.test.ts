@@ -1,10 +1,8 @@
 import { createApp, h } from 'vue';
 
-import Antd from 'ant-design-vue';
 import { describe, expect, it, vi } from 'vitest';
 
-import { registerFieldAwareControls } from '#/components/field-aware-controls';
-import { registerResizableTable } from '#/components/resizable-table';
+import { registerAntdComponents } from '#/adapter/antd-components';
 import { currentPageRows } from '#/components/resizable-table/export-page';
 
 import BalanceLog from '../balance-log/index.vue';
@@ -48,9 +46,7 @@ describe('member activity columns', () => {
       const host = document.createElement('div');
       document.body.append(host);
       const app = createApp({ render: () => h(page) });
-      app.use(Antd);
-      registerFieldAwareControls(app);
-      registerResizableTable(app);
+      registerAntdComponents(app);
       app.directive('access', {});
       app.mount(host);
       try {

@@ -258,7 +258,7 @@ async function handleOk() {
 - 模板里用 `v-access:code="'<领域>:<资源>:<动作>'"`，脚本里用 `useAccess().hasAccessByCodes([...])`；不用 `AccessControl` 组件和 `v-access:role`。
 - 权限码与后端 `permission.go`、菜单按钮行一致：列表 `:list`、新增 `:add`、编辑和改状态 `:edit`、删除 `:delete`。按钮所用的权限码有测试逐个核对（如 `views/system/__tests__/system-button-access.test.ts`）。
 - 前端隐藏只是体验，后端必须有权限校验。
-- 需要字段权限的页面调用 `useFieldAccess('<资源码>')`；表单项写 `data-field`（或 `name`），全局替换的 `AFormItem` 会按字段权限隐藏或置为只读。
+- 需要字段权限的页面调用 `useFieldAccess('<资源码>')`；表单项写 `data-field`（或 `name`），全局注册的 `AFormItem` 会按字段权限隐藏或置为只读。
 
 ## 8. 字典
 
@@ -345,10 +345,10 @@ async function handleOk() {
 | `components/history-range-picker.vue` | 历史时间范围选择器，自带快捷项 |
 | `components/avatar-upload.vue` | 头像裁剪上传 |
 | [SafeMarkdownBody](../../../packages/effects/common-ui/src/components/safe-markdown-body/safe-markdown-body.vue) | 后台文档、会员通知、系统配置和门户正文共用。只传 Markdown 原文，编辑器联动滚动时加 `source-lines`。页面不直接渲染 HTML |
-| `components/resizable-table/` | 全局替换 `ATable`：按字段权限隐藏列、文本省略与悬浮提示、拖动列宽、注册导出 |
+| `components/resizable-table/` | 全局注册为 `ATable`，按字段权限隐藏列、文本省略与悬浮提示、拖动列宽、注册导出 |
 | `components/table-cell-tags.vue` | 一行展示多个标签，悬浮显示全部内容 |
 | `components/list-thumbnail.vue` | 文件列表和图库的缩略图及加载失败占位 |
-| `components/field-aware-controls.ts` | 全局替换 `AFormItem`：按字段权限隐藏或置为只读 |
+| `components/field-aware-controls.ts` | 全局注册为 `AFormItem`，按字段权限隐藏或置为只读 |
 | `composables/use-table-batch-selection.ts` | 批量勾选与批量操作 |
 | `composables/use-field-access.ts` | 字段权限 |
 | `composables/use-dict-options.ts` | 字典选项与缓存 |
@@ -360,6 +360,7 @@ async function handleOk() {
 
 ## 16. 测试
 
+- 同时使用 antd 和项目表单项、表格封装的挂载测试，调用与应用入口相同的 [registerAntdComponents(app)](../../../apps/web-antd-vogo/src/adapter/antd-components.ts)，避免重复注册 `AFormItem` 和 `ATable`。
 - 测试放在被测代码所在目录的 `__tests__` 里：页面测试放 `views/<模块>/<页面>/__tests__/`，`api`、`store`、`utils`、`layouts` 等目录的测试放各自的 `__tests__/`；只有跨多个模块的页面约定检查（列宽、状态列、列表展示等）放 `views/__tests__/`。
 - 测行为：挂载组件、操作界面、断言接口调用和显示结果。不写读源码字符串复述实现的测试；检查旧名字、空转的测试直接删。
 - 新增全页面的约定检查时加到 `views/__tests__/`，并让它对现有页面全部通过。

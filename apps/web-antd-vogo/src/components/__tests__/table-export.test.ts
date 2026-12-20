@@ -1,12 +1,12 @@
 import { createApp, defineComponent, h, nextTick, ref, resolveComponent } from 'vue';
 
-import Antd, { message, Switch, Tag } from 'ant-design-vue';
+import { message, Switch, Tag } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { registerAntdComponents } from '#/adapter/antd-components';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 
 import BusinessDataView from '../business-data-view.vue';
-import { registerResizableTable } from '../resizable-table';
 import TableExportScope from '../table-export-scope.vue';
 
 const mocks = vi.hoisted(() => ({
@@ -75,8 +75,7 @@ async function mount(render: () => ReturnType<typeof h>) {
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp(defineComponent({ setup: () => render }));
-  app.use(Antd);
-  registerResizableTable(app);
+  registerAntdComponents(app);
   app.mount(host);
   cleanups.push(() => {
     app.unmount();

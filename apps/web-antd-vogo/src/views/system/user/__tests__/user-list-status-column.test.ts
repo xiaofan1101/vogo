@@ -2,10 +2,9 @@ import type { Slots } from 'vue';
 
 import { computed, createApp, h, nextTick, reactive } from 'vue';
 
-import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { registerResizableTable } from '#/components/resizable-table';
+import { registerAntdComponents } from '#/adapter/antd-components';
 
 import UserManagement from '../index.vue';
 
@@ -51,8 +50,7 @@ async function mountPage() {
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({ render: () => h(UserManagement) });
-  app.use(Antd);
-  registerResizableTable(app);
+  registerAntdComponents(app);
   app.directive('access', {});
   app.mount(host);
   cleanup.push(() => {

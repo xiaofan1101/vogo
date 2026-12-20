@@ -9,17 +9,15 @@ import '@vben/styles/antd';
 import { setupSelectableLabels } from '@vben/utils';
 
 import { useTitle } from '@vueuse/core';
-import Antd from 'ant-design-vue';
 
 import { $t, registerMenuTitleSource, setupI18n } from '#/locales';
 
+import { registerAntdComponents } from './adapter/antd-components';
 import { syncStaticFeedback } from './adapter/antd-config';
 import { initComponentAdapter } from './adapter/component';
 import { setupDatePickerTimezone } from './adapter/date-picker-timezone';
 import { initSetupVbenForm } from './adapter/form';
 import App from './app.vue';
-import { registerFieldAwareControls } from './components/field-aware-controls';
-import { registerResizableTable } from './components/resizable-table';
 import { setupAccountTimezone } from './composables/account-timezone';
 import { router } from './router';
 import { createMenuTitleSource } from './router/menu-titles';
@@ -43,11 +41,7 @@ async function bootstrap(namespace: string) {
 
   const app = createApp(App);
 
-  // 全局注册 Ant Design Vue 组件（a-card、a-table、a-form 等）
-  app.use(Antd);
-  registerFieldAwareControls(app);
-  // 所有列表按字段权限去掉看不到的列，并且都可以拖动列宽（<a-table> 和加了 v-resizable-columns 的原生表格）。
-  registerResizableTable(app);
+  registerAntdComponents(app);
 
   // 注册v-loading指令
   registerLoadingDirective(app, {

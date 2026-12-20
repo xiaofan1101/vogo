@@ -1,9 +1,8 @@
 import { createApp, h, nextTick } from 'vue';
 
-import Antd from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { registerResizableTable } from '#/components/resizable-table';
+import { registerAntdComponents } from '#/adapter/antd-components';
 import { currentPageRows } from '#/components/resizable-table/export-page';
 
 import MemberList from '../index.vue';
@@ -88,8 +87,7 @@ async function mountPage() {
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({ render: () => h(MemberList) });
-  app.use(Antd);
-  registerResizableTable(app);
+  registerAntdComponents(app);
   app.directive('access', {});
   app.mount(host);
   cleanup.push(() => {

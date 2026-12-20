@@ -6,12 +6,11 @@ import { createApp, h, nextTick, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
 
-import Antd, { message } from 'ant-design-vue';
+import { message } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { registerAntdComponents } from '#/adapter/antd-components';
 import { setupDatePickerTimezone } from '#/adapter/date-picker-timezone';
-import { registerFieldAwareControls } from '#/components/field-aware-controls';
-import { registerResizableTable } from '#/components/resizable-table';
 
 import Edit from './generated-controls/edit.vue';
 import Index from './generated-controls/index.vue';
@@ -207,9 +206,7 @@ async function render(renderPage: () => ReturnType<typeof h>) {
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({ render: renderPage });
-  app.use(Antd);
-  registerFieldAwareControls(app);
-  registerResizableTable(app);
+  registerAntdComponents(app);
   app.directive('access', {});
   app.mount(host);
   cleanup.push(() => {

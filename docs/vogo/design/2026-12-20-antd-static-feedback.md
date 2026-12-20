@@ -147,7 +147,13 @@ codex 开发时填写，格式见「执行约定」。
 - 另开页面延迟加载路由安装后的 Motion 插件，确认根应用尚未挂载。依次调用首条通知、`message.loading`、`message.error` 和确认框，均启用 RTL，浮层背景为 `#242424`，主题类名与随后挂载的页面一致。
 - 本地后端 `127.0.0.1:8888` 拒绝连接，登录页两个公共请求返回 502。验证覆盖真实静态 API 和挂载时机，未验证登录后的完整业务流程。按前端改动范围运行第 2 阶段所列检查和浏览器核对，未运行完整 CI。三个阶段开发完成，待 Claude 验收。
 
+### 待办 1 · 通知操作按钮 · 2026-12-20
+
+- 在 Chrome 登录页用页面加载的 `notification.open` 传入 `btn` 和 `duration: 0`。新建阿拉伯语通知和从英语切换到阿拉伯语时，按钮都距右侧约 25 px。antd 4.2.6 的默认右浮动覆盖了同优先级的 RTL 规则。
+- [app.vue](../../../apps/web-antd-vogo/src/app.vue) 将按钮设为 `float: inline-end`，跟随通知的实际方向。首次验证时发现根组件挂载前样式还未命中，将限定范围的 `.vogo-app` 移至 [入口 HTML](../../../apps/web-antd-vogo/index.html) 的挂载容器。没有给业务通知增加按钮。
+- Playwright 按按钮和通知的实际边界核对。[阿拉伯语修复前](../history/screenshots/antd-static-feedback/notification-action-before-rtl.jpg)靠右，[修复后](../history/screenshots/antd-static-feedback/notification-action-after-rtl.jpg)距左侧 25 px，[英语](../history/screenshots/antd-static-feedback/notification-action-after-ltr.jpg)距右侧 24 px。双向切换时保留同一按钮，位置正确。延迟加载 Motion 后，根组件挂载前的首条阿拉伯语通知也靠左。静态提示 10 项测试、Stylelint 和格式检查通过。
+
 ## 待办
 
-- 带操作按钮的通知即使有 `ant-notification-rtl`，按钮仍靠右。Chrome 中 `notification/style/index.js` 的两条同优先级规则都命中，后面的 `float: right` 覆盖了 `float: left`。当前业务通知未传 `btn`，留待单独核对。
+- [x] 带操作按钮的通知跟随文字方向对齐。见执行记录「待办 1」，待 Claude 复核。
 - 登录页启动时 Vue 提示 `AFormItem` 和 `ATable` 重复注册。现有封装会替换 antd 同名组件，另行评估是否需要消除告警。

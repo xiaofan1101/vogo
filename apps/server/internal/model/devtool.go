@@ -43,6 +43,7 @@ type GenCreateTableColumn struct {
 	Name         string
 	SqlType      string
 	Comment      string
+	IsMultiValue bool
 	IsPrimary    bool
 	Nullable     bool
 	DefaultValue string

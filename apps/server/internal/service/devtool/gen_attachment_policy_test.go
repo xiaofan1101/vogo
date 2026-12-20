@@ -1,0 +1,81 @@
+package devtool
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"vogo/internal/library/fieldpolicy"
+)
+
+// 生成的多附件列在列表签首项、详情签所有项。用真实的目录脚本验证两个响应路径都服从附件列的权限。
+func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 is required to build the field catalog")
+	}
+	root := filepath.Join(t.TempDir(), "apps", "server")
+	for _, path := range []string{"hack/tools/field-catalog/field_catalog.py", "hack/tools/field-catalog/field-policy-labels.json",
+		"manifest/sql/shared.sql", "manifest/sql/public.sql", "internal/library/listfilter/catalog.json", "internal/router/admin-openapi.json"} {
+		dst := filepath.Join(root, path)
+		mustMkdir(t, filepath.Dir(dst))
+		copyFile(t, filepath.Join(generatorServerRoot(), path), dst)
+	}
+	for _, file := range renderArrayAttachmentSample(t) {
+		if file.spec.Registry == fieldCatalogRegistry {
+			if err := os.WriteFile(fieldCatalogRegistryPath(root), file.content, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	specPath := filepath.Join(root, "internal/router/admin-openapi.json")
+	var spec map[string]json.RawMessage
+	read := func(path string, dest any) {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = json.Unmarshal(raw, dest); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(specPath, &spec)
+	var paths map[string]json.RawMessage
+	if err = json.Unmarshal(spec["paths"], &paths); err != nil {
+		t.Fatal(err)
+	}
+	const route = "/admin/gencheck/admin_notice/"
+	for action, output := range map[string]string{
+		"list":   `{"properties":{"items":{"type":"array","items":{"properties":{"targetIds":{},"targetIdsUrl":{}}}}}}`,
+		"detail": `{"properties":{"targetIds":{},"targetIdsUrls":{"type":"array","items":{"type":"string"}}}}`,
+	} {
+		paths[route+action] = json.RawMessage(`{"get":{"x-permission":"gencheck:admin-notice:list","responses":{"200":{"content":{"application/json":{"schema":` + output + `}}}}}}`)
+	}
+	spec["paths"], err = json.Marshal(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(specPath, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	mustMkdir(t, filepath.Join(root, "internal/library/fieldpolicy"))
+	cmd := exec.Command(python, filepath.Join(root, "hack/tools/field-catalog/field_catalog.py"))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build catalog: %v\n%s", err, out)
+	}
+	var catalog fieldpolicy.Contract
+	read(filepath.Join(root, "internal/library/fieldpolicy/catalog.json"), &catalog)
+	for action, key := range map[string]string{"list": "items[].targetIdsUrl", "detail": "targetIdsUrls"} {
+		outputs := catalog.Routes["GET "+route+action].Outputs
+		if outputs[key] != "gencheck:admin-notice.targetIds" {
+			t.Errorf("%s: attachment link is not governed by its original field: %v", action, outputs)
+		}
+	}
+}

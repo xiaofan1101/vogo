@@ -107,6 +107,7 @@
   "devtool.query_column_unsupported": "フィールド {name} の型（JSON など）は検索条件に使用できません。このフィールドの「検索」をオフにしてください",
   "devtool.query_mode_unsupported": "フィールド {name} では検索方式 {mode} を使用できません。このフィールドで使用できる方式：{modes}",
   "devtool.record_not_found": "設定レコードが存在しません",
+  "devtool.array_reference_gin_required": "コードを生成する前に、複数値の参照フィールド {name} の全行を対象とする GIN インデックスを作成してください。",
   "devtool.reference_conflict": "フィールド {name} は参照テーブル {registered} として登録済みのため、「参照するテーブル」ではこのテーブルのみ選択できます",
   "devtool.reference_table_invalid": "フィールド {name} はテーブル {table} を参照できません。参照できるのは、ごみ箱に対応したテナント業務テーブル（削除するとごみ箱に入り、完全削除の前に参照を確認するもの）またはこのテーブルのみです",
   "devtool.reference_unresolved": "これらのフィールドは別のテーブルの ID を参照しているように見えます（bigint で、名前が _id で終わるか pid）が、参照するテーブルが指定されておらず、推測もできません：{columns}。フィールド設定の「参照するテーブル」で選択するか、「参照ではない」を選択してください。フィールド設定にないフィールドは先に同期してください",

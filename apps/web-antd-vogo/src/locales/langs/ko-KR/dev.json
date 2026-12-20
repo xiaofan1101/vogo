@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "필드 {arg0}이(가) 중복되었습니다",
     "fieldSwitches": "필드 스위치",
     "fieldLibrary": "필드 라이브러리",
+    "multiValueJson": "jsonb · 다중 값 (GIN)",
     "fieldType": "필드 유형",
     "fieldList": "필드 목록",
     "fieldColumnName": "필드 열 이름",

@@ -107,6 +107,7 @@
   "devtool.query_column_unsupported": "Kiểu của trường {name} (như JSON) không thể dùng làm điều kiện truy vấn. Vui lòng bỏ chọn “Truy vấn” của trường này.",
   "devtool.query_mode_unsupported": "Trường {name} không thể dùng cách truy vấn {mode}; trường này hỗ trợ: {modes}",
   "devtool.record_not_found": "Bản ghi cấu hình không tồn tại.",
+  "devtool.array_reference_gin_required": "Trước khi tạo mã, hãy tạo chỉ mục GIN cho tất cả các hàng của trường tham chiếu nhiều giá trị {name}.",
   "devtool.reference_conflict": "Trường {name} đã được đăng ký là tham chiếu tới bảng {registered}, “Bảng được tham chiếu” chỉ có thể chọn bảng này.",
   "devtool.reference_table_invalid": "Trường {name} không thể tham chiếu bảng {table}: chỉ có thể tham chiếu bảng nghiệp vụ tenant có hỗ trợ thùng rác (khi xóa sẽ vào thùng rác, kiểm tra tham chiếu trước khi xóa vĩnh viễn) hoặc chính bảng này.",
   "devtool.reference_unresolved": "Các trường này có vẻ tham chiếu ID của bảng khác (bigint, tên kết thúc bằng _id hoặc là pid) nhưng chưa chỉ định bảng được tham chiếu và cũng không suy ra được: {columns}. Vui lòng chọn trong “Bảng được tham chiếu” của cấu hình trường, hoặc chọn “Không phải tham chiếu”; trường chưa có trong cấu hình trường thì đồng bộ trường trước.",

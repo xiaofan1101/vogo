@@ -139,6 +139,7 @@ const tableColumns = computed(() => [
   createActionColumn(1),
 ]);
 
+const multiValueType = 'jsonb-multi';
 const sqlTypeOptions = [
   'bigint',
   'integer',
@@ -155,6 +156,7 @@ const sqlTypeOptions = [
   'jsonb',
   'timestamptz',
 ].map((value) => ({ label: value, value }));
+sqlTypeOptions.push({ label: $t('dev.texts.multiValueJson'), value: multiValueType });
 
 const standardColumns = publicColumnPresets.filter((column) => column.locked);
 const canSubmit = computed(() => formState.tableName.trim() && columns.value.length > 0);
@@ -257,7 +259,8 @@ async function handleCreateTable() {
         isPrimary: column.name === 'id',
         name: column.name,
         nullable: column.nullable,
-        sqlType: column.sqlType,
+        isMultiValue: column.sqlType === multiValueType || undefined,
+        sqlType: column.sqlType === multiValueType ? 'jsonb' : column.sqlType,
       })),
       tableComment: formState.tableComment,
       tableName: formState.tableName.trim(),

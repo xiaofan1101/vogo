@@ -6,12 +6,18 @@ import "strings"
 // 「-」不是合法的表名，不会和表名混淆。
 const RefTableNone = "-"
 
-// IsReferenceCandidate 匹配 bigint 的命名约定和显式引用、单附件控件。系统列不登记。
+// IsReferenceCandidate 匹配 bigint 的命名约定、显式引用和附件控件（含 jsonb 多值引用）。系统列不登记。
 func IsReferenceCandidate(col GenColumn) bool {
-	if col.GoType != "int64" || IsManagedColumn(col.Name) {
+	if IsManagedColumn(col.Name) {
 		return false
 	}
 	source := Controls[col.FormMode].Source
+	if col.IsArray() {
+		return source == "reference" || source == "attachment"
+	}
+	if col.GoType != "int64" {
+		return false
+	}
 	return col.Name == "pid" || strings.HasSuffix(col.Name, "_id") || source == "reference" || source == "tree" || source == "attachment"
 }
 

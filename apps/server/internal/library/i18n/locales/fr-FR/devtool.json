@@ -107,6 +107,7 @@
   "devtool.query_column_unsupported": "Le type du champ {name} (par exemple JSON) ne peut pas servir de condition de requête. Décochez son option « Requête ».",
   "devtool.query_mode_unsupported": "Le champ {name} ne peut pas utiliser le mode de requête {mode}. Modes pris en charge pour ce champ : {modes}.",
   "devtool.record_not_found": "L'enregistrement de configuration n'existe pas.",
+  "devtool.array_reference_gin_required": "Avant de générer le code, créez un index GIN couvrant toutes les lignes du champ de référence multivalué {name}.",
   "devtool.reference_conflict": "Le champ {name} est déjà enregistré comme référence à la table {registered}. « Table référencée » ne peut être que {registered}.",
   "devtool.reference_table_invalid": "Le champ {name} ne peut pas référencer la table {table}. Seules les tables métier de locataire prenant en charge la corbeille (les enregistrements supprimés vont dans la corbeille et les références sont vérifiées avant la suppression définitive), ou cette table elle-même, peuvent être référencées.",
   "devtool.reference_unresolved": "Ces champs semblent référencer l'ID d'une autre table (bigint, nom se terminant par _id ou pid), mais aucune table référencée n'est définie et aucune ne peut être déduite : {columns}. Sélectionnez-en une sous « Table référencée » dans la configuration des champs, ou choisissez « Pas une référence ». Pour les champs absents de la configuration des champs, synchronisez d'abord les champs.",

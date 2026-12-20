@@ -139,3 +139,24 @@ func TestTenantOrphanScanReportsCappedCountAcrossBatchesPostgres(t *testing.T) {
 		t.Fatalf("want %v, got %v", want, found)
 	}
 }
+
+func TestArrayOrphansCountEachActiveChildOncePostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := context.Background()
+	scope, err := tenancy.Service().GetTenantScope(ctx, tenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := snowflake.GenID()
+	for _, ids := range []string{`[]`, `["` + strconv.FormatInt(id, 10) + `"]`, `["1","2"]`, `[3]`, `["9223372036854775808"]`, `{}`} {
+		execOrphanFixture(t, `INSERT INTO shared.admin_notice (id,tenant_id,title,target_ids) VALUES($1,$2,'array',$3::jsonb)`, id, tenantID, ids)
+		id = snowflake.GenID()
+	}
+	rel := relations.TenantOrphanRelation{ChildTable: "admin_notice", ChildColumn: "target_ids", ParentTable: "admin_notice", ChildSoftDelete: true, ParentMustBeActive: true, ArrayReference: true}
+	for _, batched := range []bool{false, true} {
+		count, err := countTenantOrphans(ctx, scope, tenantID, rel, batched, 2)
+		if err != nil || count != 4 {
+			t.Errorf("batched=%v orphan rows=%d err=%v", batched, count, err)
+		}
+	}
+}

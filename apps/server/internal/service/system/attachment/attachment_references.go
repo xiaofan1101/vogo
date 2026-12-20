@@ -70,7 +70,7 @@ func (s *sAttachment) References(ctx context.Context, id int64) ([]model.Attachm
 			return inputerror.Invalid("attachment.not_found")
 		}
 		for _, column := range columns {
-			query := tx.Model(column.Table).Where(column.Column, id)
+			query := tx.Model(column.Table).Where(relations.ReferenceIDCondition(column.Table, column.Column), id)
 			if !column.Platform {
 				query = query.Where("tenant_id", tenantId)
 			}

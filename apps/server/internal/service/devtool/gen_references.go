@@ -94,11 +94,21 @@ func resolveGenReferences(table string, columns []generator.GenColumn, actual []
 	resolved := make([]generator.GenColumn, 0, len(columns))
 	configured := make(map[string]bool, len(columns))
 	var unresolved []string
+	indexed := make(map[string]bool, len(actual))
+	for _, col := range actual {
+		indexed[col.Name] = col.HasGIN
+	}
 	for _, col := range columns {
 		configured[col.Name] = true
 		if !generator.IsReferenceCandidate(col) {
+			if relations.IsArrayReference(table, col.Name) {
+				return nil, newGenParamError("devtool.reference_conflict", i18n.Params{"name": col.Name, "registered": relations.TenantRestoreReferenceColumns[table][col.Name]})
+			}
 			resolved = append(resolved, col)
 			continue
+		}
+		if col.IsArray() && !indexed[col.Name] {
+			return nil, newGenParamError("devtool.array_reference_gin_required", i18n.Params{"name": col.Name})
 		}
 		if col.RefTable == "" {
 			col.RefTable = inferGenReference(table, col.Name, parents)
@@ -112,7 +122,7 @@ func resolveGenReferences(table string, columns []generator.GenColumn, actual []
 		resolved = append(resolved, col)
 	}
 	for _, col := range actual {
-		if !configured[col.Name] && generator.IsReferenceCandidate(generator.GenColumn{Name: col.Name, GoType: col.GoType}) {
+		if !configured[col.Name] && (relations.IsArrayReference(table, col.Name) || generator.IsReferenceCandidate(generator.GenColumn{Name: col.Name, GoType: col.GoType})) {
 			unresolved = append(unresolved, col.Name)
 		}
 	}
@@ -125,7 +135,7 @@ func resolveGenReferences(table string, columns []generator.GenColumn, actual []
 // validateGenReference 检查一个引用候选列指定的父表；没指定时不报错，由调用方汇总。
 func validateGenReference(table string, col generator.GenColumn, parents map[string]bool) error {
 	if registered, ok := relations.TenantRestoreReferenceColumns[table][col.Name]; ok {
-		if col.RefTable != "" && col.RefTable != registered {
+		if (col.RefTable != "" && col.RefTable != registered) || col.IsArray() != relations.IsArrayReference(table, col.Name) {
 			return newGenParamError("devtool.reference_conflict", i18n.Params{"name": col.Name, "registered": registered})
 		}
 		return nil

@@ -123,6 +123,14 @@ func editRules(data TplData, col GenColumn) []fieldRule {
 	if col.Required {
 		rules = append(rules, requiredRule(data, col))
 	}
+	if col.IsArray() {
+		// 数组项的上限来自字典值长度，引用和附件是十进制 bigint ID。
+		col.Length = 128
+		if IsReferenceCandidate(col) {
+			col.Length = 19
+		}
+		rules = append(rules, arrayLimitRule(data, col), fieldRule{rule: "foreach"}, eachLengthRule(data, col))
+	}
 	if col.GoType == "string" {
 		rules = append(rules, maxLengthRule(data, col))
 	}

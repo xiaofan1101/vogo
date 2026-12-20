@@ -84,11 +84,6 @@ func prepareGenColumns(table string, genType int, options *gjson.Json, configure
 			if spec.Source == "tree" && !isTreeParent(col.RefTable) && !(col.RefTable == table && genType == consts.GenTypeTree) {
 				return nil, invalid("refTable")
 			}
-			if col.IsArray() {
-				if err := validateGenReference(table, *col, genReferenceParents()); err != nil {
-					return nil, err
-				}
-			}
 		case "parent":
 			if col.Name != pid || (col.RefTable != "" && col.RefTable != table) {
 				return nil, invalid("refTable")

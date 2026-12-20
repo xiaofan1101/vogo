@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "{arg0} alanı yineleniyor",
     "fieldSwitches": "Alan anahtarları",
     "fieldLibrary": "Alan kütüphanesi",
+    "multiValueJson": "jsonb · Çoklu değer (GIN)",
     "fieldType": "Alan türü",
     "fieldList": "Alan listesi",
     "fieldColumnName": "Alan sütun adı",

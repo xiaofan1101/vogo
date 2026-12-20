@@ -615,6 +615,19 @@ func validateDeletedDataParents(ctx context.Context, tx gdb.TX, table string, ro
 	}
 	sort.Strings(columns)
 	for _, column := range columns {
+		if relations.IsArrayReference(table, column) {
+			if row[column] == nil || row[column].IsNil() {
+				continue
+			}
+			var ids []string
+			if err := json.Unmarshal(row[column].Bytes(), &ids); err != nil || ids == nil {
+				return inputerror.Invalid("recycle.dependency_missing")
+			}
+			if err := relations.LockReferenceParentsTx(ctx, tx, table, relations.ReferenceValue{Column: column, Array: ids, MissingKey: "recycle.dependency_missing"}); err != nil {
+				return err
+			}
+			continue
+		}
 		id := row[column].Int64()
 		if id <= 0 {
 			continue

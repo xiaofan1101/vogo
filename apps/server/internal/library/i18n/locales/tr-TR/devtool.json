@@ -107,6 +107,7 @@
   "devtool.query_column_unsupported": "{name} alanının türü (ör. JSON) sorgu koşulu olarak kullanılamaz. Bu alanın “Sorgu” seçeneğini kaldırın.",
   "devtool.query_mode_unsupported": "{name} alanı {mode} sorgu yöntemini kullanamaz. Bu alanın desteklediği yöntemler: {modes}",
   "devtool.record_not_found": "Yapılandırma kaydı mevcut değil.",
+  "devtool.array_reference_gin_required": "Kod oluşturmadan önce çok değerli {name} başvuru alanının tüm satırlarını kapsayan bir GIN dizini oluşturun.",
   "devtool.reference_conflict": "{name} alanı zaten {registered} tablosuna başvuru olarak kayıtlı. “Başvurulan tablo” için yalnızca {registered} seçilebilir.",
   "devtool.reference_table_invalid": "{name} alanı {table} tablosuna başvuramaz. Yalnızca geri dönüşüm kutusunu destekleyen kiracı iş tablolarına (silinen kayıtlar geri dönüşüm kutusuna gider ve kalıcı silmeden önce başvurular denetlenir) veya bu tablonun kendisine başvurulabilir.",
   "devtool.reference_unresolved": "Şu alanlar başka bir tablonun kimliğine başvuru gibi görünüyor (bigint, adı _id ile biten veya pid), ancak başvurulan tablo belirtilmemiş ve çıkarılamıyor: {columns}. Alan yapılandırmasındaki “Başvurulan tablo” bölümünden bir tablo seçin veya “Başvuru değil” seçeneğini seçin. Alan yapılandırmasında olmayan alanlar için önce alanları eşitleyin.",

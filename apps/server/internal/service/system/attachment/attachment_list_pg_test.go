@@ -3,13 +3,16 @@ package attachment
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/relations"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"
@@ -98,5 +101,32 @@ func TestAttachmentListFiltersByUploaderAndTimeAndShowsStoragePostgres(t *testin
 			return fmt.Errorf("the platform sees which storage config holds the file, got %q", recent.Items[0].StorageConfigName)
 		}
 		return nil
+	})
+}
+
+// sys_log.target_ids 是带有 GIN 索引的租户 jsonb 数组。仅在本测试进程临时登记，
+// 让 sqlperf 能在常驻样本库复放真实的附件引用、删除探测 SQL。
+func TestAttachmentArrayReferencesPostgres(t *testing.T) {
+	relations.RegisterGeneratedArrayReference("sys_log", "target_ids", "sys_attachment")
+	t.Cleanup(func() { delete(relations.TenantRestoreReferenceColumns, "sys_log") })
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		used, err := bizfixture.InsertTestAttachment(ctx, tx, f.Actor, "array.png", "png")
+		if err != nil {
+			return err
+		}
+		selected := []relations.ReferenceValue{{Column: "target_ids", Array: []string{strconv.FormatInt(used, 10)}, MissingKey: "attachment.not_found"}}
+		if err := CheckReferenceAccessTx(ctx, tx, "sys_log", selected); err != nil {
+			return err
+		}
+		recordID := snowflake.GenID()
+		ids := []string{"1", strconv.FormatInt(used, 10)}
+		if _, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: recordID, TenantId: consts.DefaultTenantId, Title: "array", Method: "POST", Url: "/array", Status: 1, TargetIds: gjson.New(ids)}).Insert(); err != nil {
+			return err
+		}
+		refs, err := Attachment().References(ctx, used)
+		if err != nil || len(refs) != 1 || refs[0].Table != "sys_log" || refs[0].Column != "target_ids" || refs[0].Count != 1 || len(refs[0].RecordIds) != 1 || refs[0].RecordIds[0] != recordID {
+			return fmt.Errorf("array reference sample: %+v %v", refs, err)
+		}
+		return bizfixture.ExpectClientError(relations.RestrictDeletedDataChildrenTx(ctx, tx, "sys_attachment", used), "relations.dependents_exist")
 	})
 }

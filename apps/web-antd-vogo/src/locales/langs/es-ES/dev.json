@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "El campo {arg0} está duplicado",
     "fieldSwitches": "Opciones del campo",
     "fieldLibrary": "Biblioteca de campos",
+    "multiValueJson": "jsonb · Varios valores (GIN)",
     "fieldType": "Tipo de campo",
     "fieldList": "Lista de campos",
     "fieldColumnName": "Nombre de la columna",

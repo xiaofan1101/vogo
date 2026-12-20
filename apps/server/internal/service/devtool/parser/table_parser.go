@@ -20,6 +20,7 @@ type Column struct {
 	IsPrimary       bool
 	PrimaryPosition int // 主键约束中的位置，从 1 开始，非主键列为 0
 	Identity        bool
+	HasGIN          bool // jsonb 原列上可用于 @> 的完整 GIN 索引，包含已软删除的记录
 	Default         string
 	Index           string // 索引类型（"PRI"/"UNI"/""）
 	Extra           string // 额外信息（PostgreSQL中为空）
@@ -63,10 +64,20 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 			COALESCE(tc.constraint_type = 'PRIMARY KEY', false),
 			COALESCE(tc.constraint_type, ''),
 			CASE WHEN tc.constraint_type = 'PRIMARY KEY' THEN kcu.ordinal_position ELSE 0 END,
-			c.is_identity = 'YES'
+			c.is_identity = 'YES',
+            c.data_type = 'jsonb' AND EXISTS (
+                SELECT 1
+                  FROM pg_catalog.pg_index i
+                  JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid
+                  JOIN pg_catalog.pg_am am ON am.oid = idx.relam AND am.amname = 'gin'
+                  JOIN pg_catalog.pg_opclass op ON op.oid = i.indclass[array_position(i.indkey::smallint[], c.ordinal_position::smallint)]
+                 WHERE i.indrelid = st.oid AND i.indisvalid AND i.indisready AND i.indpred IS NULL
+                   AND op.opcname IN ('jsonb_ops', 'jsonb_path_ops')
+            )
 		FROM information_schema.columns c
-		LEFT JOIN pg_catalog.pg_statio_all_tables st ON st.schemaname = c.table_schema AND st.relname = c.table_name
-		LEFT JOIN pg_catalog.pg_description pgd ON pgd.objoid = st.relid AND pgd.objsubid = c.ordinal_position
+        JOIN pg_catalog.pg_namespace ns ON ns.nspname = c.table_schema
+        JOIN pg_catalog.pg_class st ON st.relnamespace = ns.oid AND st.relname = c.table_name
+		LEFT JOIN pg_catalog.pg_description pgd ON pgd.objoid = st.oid AND pgd.objsubid = c.ordinal_position
 		LEFT JOIN information_schema.key_column_usage kcu ON kcu.table_schema = c.table_schema AND kcu.table_name = c.table_name AND kcu.column_name = c.column_name
 		LEFT JOIN information_schema.table_constraints tc ON tc.table_schema = kcu.table_schema AND tc.table_name = kcu.table_name AND tc.constraint_name = kcu.constraint_name AND tc.constraint_type IN ('PRIMARY KEY', 'UNIQUE')
 		WHERE c.table_schema = $1 AND c.table_name = $2
@@ -80,7 +91,7 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 	for rows.Next() {
 		var col Column
 		var constraintType string
-		err = rows.Scan(&col.Name, &col.Type, &col.Length, &col.SqlType, &col.Default, &col.IsNullable, &col.Comment, &col.IsPrimary, &constraintType, &col.PrimaryPosition, &col.Identity)
+		err = rows.Scan(&col.Name, &col.Type, &col.Length, &col.SqlType, &col.Default, &col.IsNullable, &col.Comment, &col.IsPrimary, &constraintType, &col.PrimaryPosition, &col.Identity, &col.HasGIN)
 		if err != nil {
 			return nil, err
 		}

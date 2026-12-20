@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "Поле {arg0} повторяется",
     "fieldSwitches": "Переключатели полей",
     "fieldLibrary": "Библиотека полей",
+    "multiValueJson": "jsonb · Несколько значений (GIN)",
     "fieldType": "Тип поля",
     "fieldList": "Список полей",
     "fieldColumnName": "Имя столбца поля",

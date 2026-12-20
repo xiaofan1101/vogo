@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "字段 {arg0} 重复",
     "fieldSwitches": "字段开关",
     "fieldLibrary": "字段库",
+    "multiValueJson": "jsonb · 多值 (GIN)",
     "fieldType": "字段类型",
     "fieldList": "字段列表",
     "fieldColumnName": "字段列名",

@@ -107,6 +107,7 @@
   "devtool.query_column_unsupported": "필드 {name}의 유형(예: JSON)은 조회 조건으로 사용할 수 없습니다. 해당 필드의 '조회'를 해제하세요.",
   "devtool.query_mode_unsupported": "필드 {name}에는 조회 방식 {mode}을(를) 사용할 수 없습니다. 이 필드가 지원하는 방식: {modes}",
   "devtool.record_not_found": "설정 기록이 존재하지 않습니다.",
+  "devtool.array_reference_gin_required": "코드를 생성하기 전에 다중 값 참조 필드 {name}의 모든 행을 포함하는 GIN 인덱스를 만드세요.",
   "devtool.reference_conflict": "필드 {name}은(는) 이미 참조 테이블 {registered}(으)로 등록되어 있으므로 '참조 테이블'은 이 테이블만 선택할 수 있습니다.",
   "devtool.reference_table_invalid": "필드 {name}은(는) 테이블 {table}을(를) 참조할 수 없습니다. 휴지통을 지원하는 테넌트 업무 테이블(삭제 시 휴지통으로 이동하고 영구 삭제 전에 참조를 확인) 또는 이 테이블만 참조할 수 있습니다.",
   "devtool.reference_unresolved": "다음 필드는 다른 테이블의 ID를 참조하는 것으로 보이지만(bigint, 이름이 _id로 끝나거나 pid) 참조 테이블이 지정되지 않았고 추론할 수도 없습니다: {columns}. 필드 설정의 '참조 테이블'에서 선택하거나 '참조 아님'을 선택하세요. 필드 설정에 없는 필드는 먼저 필드를 동기화하세요.",

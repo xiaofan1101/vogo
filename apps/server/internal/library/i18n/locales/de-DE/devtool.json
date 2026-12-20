@@ -107,6 +107,7 @@
   "devtool.query_column_unsupported": "Der Typ des Felds {name} (z. B. JSON) kann nicht als Abfragebedingung verwendet werden. Bitte deaktivieren Sie die Option „Abfrage“.",
   "devtool.query_mode_unsupported": "Das Feld {name} kann den Abfragemodus {mode} nicht verwenden. Für dieses Feld unterstützte Modi: {modes}",
   "devtool.record_not_found": "Der Konfigurationsdatensatz existiert nicht.",
+  "devtool.array_reference_gin_required": "Erstellen Sie vor der Codegenerierung einen GIN-Index für alle Zeilen des mehrwertigen Referenzfelds {name}.",
   "devtool.reference_conflict": "Das Feld {name} ist bereits als Verweis auf die Tabelle {registered} registriert. Als „Referenzierte Tabelle“ kann nur {registered} gewählt werden.",
   "devtool.reference_table_invalid": "Das Feld {name} kann nicht auf die Tabelle {table} verweisen. Verwiesen werden kann nur auf Geschäftstabellen von Mandanten mit Papierkorb (gelöschte Datensätze kommen in den Papierkorb, vor dem endgültigen Löschen werden Verweise geprüft) oder auf diese Tabelle selbst.",
   "devtool.reference_unresolved": "Diese Felder scheinen auf die ID einer anderen Tabelle zu verweisen (bigint, Name endet auf _id oder lautet pid), aber es ist keine referenzierte Tabelle angegeben und es lässt sich keine ableiten: {columns}. Bitte wählen Sie in der Feldkonfiguration unter „Referenzierte Tabelle“ eine aus oder wählen Sie „Kein Verweis“. Felder, die in der Feldkonfiguration fehlen, synchronisieren Sie bitte zuerst.",

@@ -3,6 +3,7 @@ package relations
 import (
 	"context"
 	"regexp"
+	"strconv"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -23,6 +24,22 @@ var generatedIdentifierPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 // 已登记的列不能改：父表相同时不变，不同时 panic，生成的模块不能借同名列改掉手写模块或别的生成模块的登记。父表是否允许由生成器
 // 在生成前检查；这里不要求父表已在租户表白名单里，生成模块之间 init 的先后不定，引用的生成模块可能还没登记。
 func RegisterGeneratedReference(childTable, column, parentTable string) {
+	registerGeneratedReference(childTable, column, parentTable, false)
+}
+
+// 数组和单值引用共用父表登记、强关系和软删除规则。额外标记只决定如何读写该列。
+var generatedArrayReferences = map[string]bool{}
+
+// RegisterGeneratedArrayReference 登记 jsonb 字符串数组中的引用，生成模块在 init 中调用。
+func RegisterGeneratedArrayReference(childTable, column, parentTable string) {
+	registerGeneratedReference(childTable, column, parentTable, true)
+}
+
+func IsArrayReference(table, column string) bool {
+	return TenantRestoreReferenceColumns[table][column] != "" && generatedArrayReferences[table+"."+column]
+}
+
+func registerGeneratedReference(childTable, column, parentTable string, array bool) {
 	if !tenancy.IsTenantScopedTable(childTable) {
 		panic("generated reference table " + childTable + " is not a registered tenant table")
 	}
@@ -31,7 +48,7 @@ func RegisterGeneratedReference(childTable, column, parentTable string) {
 	}
 	registered := TenantRestoreReferenceColumns[childTable]
 	if parent, ok := registered[column]; ok {
-		if parent != parentTable {
+		if parent != parentTable || array != IsArrayReference(childTable, column) {
 			panic("generated reference " + childTable + "." + column + " -> " + parentTable + " conflicts with the registered parent " + parent)
 		}
 		return
@@ -42,13 +59,34 @@ func RegisterGeneratedReference(childTable, column, parentTable string) {
 	}
 	columns[column] = parentTable
 	TenantRestoreReferenceColumns[childTable] = columns
+	generatedArrayReferences[childTable+"."+column] = array
 }
 
 // ReferenceValue 是保存时要写进一个引用列的值；MissingKey 是父记录不在（不存在、属于别的租户或已删除）时的提示编码。
 type ReferenceValue struct {
 	Column     string
 	Value      int64
+	Array      []string
 	MissingKey string
+}
+
+// IDs 返回要锁定的编号。非规范编号（例如 "001"）不能被按 id::text 探测的删除检查找到，因此拒绝。
+func (v ReferenceValue) IDs() ([]int64, error) {
+	if v.Value < 0 || (v.Value > 0 && v.Array != nil) {
+		return nil, inputerror.Invalid(v.MissingKey)
+	}
+	if v.Value > 0 {
+		return []int64{v.Value}, nil
+	}
+	ids := make([]int64, 0, len(v.Array))
+	for _, text := range v.Array {
+		id, err := strconv.ParseInt(text, 10, 64)
+		if err != nil || id <= 0 || strconv.FormatInt(id, 10) != text {
+			return nil, inputerror.Invalid(v.MissingKey)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 
 // LockReferenceParentsTx 在写入引用列之前逐个锁住父记录（FOR SHARE）并检查它还在；值为 0 表示没有引用，跳过。父表支持软删除、
@@ -61,21 +99,28 @@ func LockReferenceParentsTx(ctx context.Context, tx gdb.TX, table string, values
 		if !ok || value.MissingKey == "" {
 			return gerror.Newf("reference %s.%s is not registered", table, value.Column)
 		}
-		if value.Value == 0 {
-			continue
-		}
-		if value.Value < 0 || !tenancy.IsTenantScopedTable(parent) {
+		if IsArrayReference(table, value.Column) && value.Value != 0 || !IsArrayReference(table, value.Column) && value.Array != nil {
 			return inputerror.Invalid(value.MissingKey)
 		}
-		m := tx.Model(parent).Ctx(ctx).Unscoped().Where("tenant_id", tenantID).Where("id", value.Value).Fields("id").LockShared()
-		if TenantOrphanParentMustBeActive(table, value.Column, parent) {
-			m = m.WhereNull("deleted_at")
-		}
-		found, err := m.One()
+		ids, err := value.IDs()
 		if err != nil {
 			return err
 		}
-		if found.IsEmpty() {
+		if len(ids) == 0 {
+			continue
+		}
+		if !tenancy.IsTenantScopedTable(parent) {
+			return inputerror.Invalid(value.MissingKey)
+		}
+		m := tx.Model(parent).Ctx(ctx).Unscoped().Where("tenant_id", tenantID).WhereIn("id", ids)
+		if TenantOrphanParentMustBeActive(table, value.Column, parent) {
+			m = m.WhereNull("deleted_at")
+		}
+		found, err := m.OrderAsc("id").LockShared().Array("id")
+		if err != nil {
+			return err
+		}
+		if len(found) != len(ids) {
 			return inputerror.Invalid(value.MissingKey)
 		}
 	}

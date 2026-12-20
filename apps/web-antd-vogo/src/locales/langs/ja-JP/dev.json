@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "フィールド {arg0} が重複しています",
     "fieldSwitches": "フィールドのスイッチ",
     "fieldLibrary": "フィールドライブラリ",
+    "multiValueJson": "jsonb · 複数値 (GIN)",
     "fieldType": "フィールド型",
     "fieldList": "フィールド一覧",
     "fieldColumnName": "フィールドの列名",

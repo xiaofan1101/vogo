@@ -107,6 +107,7 @@
   "devtool.query_column_unsupported": "O tipo do campo {name} (por exemplo, JSON) não pode ser usado como condição de consulta. Desmarque “Consulta” nele.",
   "devtool.query_mode_unsupported": "O campo {name} não pode usar o modo de consulta {mode}. Este campo suporta: {modes}",
   "devtool.record_not_found": "O registro de configuração não existe.",
+  "devtool.array_reference_gin_required": "Antes de gerar o código, crie um índice GIN para todas as linhas do campo de referência com vários valores {name}.",
   "devtool.reference_conflict": "O campo {name} já está registrado como referência à tabela {registered}; em “Tabela referenciada” só é possível selecioná-la.",
   "devtool.reference_table_invalid": "O campo {name} não pode referenciar a tabela {table}: só é possível referenciar tabelas de negócio de locatários com suporte à Lixeira (registros excluídos vão para a Lixeira e as referências são verificadas antes da exclusão permanente) ou a própria tabela.",
   "devtool.reference_unresolved": "Estes campos parecem referenciar o ID de outra tabela (bigint, com nome terminado em _id ou igual a pid), mas nenhuma tabela referenciada foi indicada nem pôde ser inferida: {columns}. Selecione-a em “Tabela referenciada” na configuração dos campos ou escolha “Não é referência”; para campos que não estão na configuração dos campos, sincronize os campos primeiro.",

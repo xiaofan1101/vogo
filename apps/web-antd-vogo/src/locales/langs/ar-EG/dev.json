@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "الحقل {arg0} مكرر",
     "fieldSwitches": "مفاتيح الحقول",
     "fieldLibrary": "مكتبة الحقول",
+    "multiValueJson": "jsonb · قيم متعددة (GIN)",
     "fieldType": "نوع الحقل",
     "fieldList": "قائمة الحقول",
     "fieldColumnName": "اسم عمود الحقل",

@@ -6718,6 +6718,10 @@
             "maxLength": 1024,
             "type": "string"
           },
+          "isMultiValue": {
+            "description": "jsonb 多值列，建表时自动建立 GIN 索引",
+            "type": "boolean"
+          },
           "isPrimary": {
             "type": "boolean"
           },

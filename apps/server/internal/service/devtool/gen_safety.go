@@ -352,6 +352,12 @@ func validateGenIdentifiers(data generator.TplData) error {
 		if err := edit.add(c.GoName, c.TsName, c.Name); err != nil {
 			return err
 		}
+		if c.IsAttachment() {
+			suffix := c.DetailURLSuffix()
+			if err := edit.add(c.GoName+suffix, c.TsName+suffix, c.Name+" ("+c.FormMode+" "+suffix+")"); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

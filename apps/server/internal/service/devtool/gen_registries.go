@@ -19,7 +19,7 @@ const (
 	// filters 参数，前端 utils/complete-list-filter-fields.ts 直接 import 它。生成的模块登记一项，键是资源码。
 	listFilterRegistry generationRegistry = "listfilter"
 	// fieldCatalogRegistry 是字段权限目录脚本（hack/tools/field-catalog/field_catalog.py）读的生成模块清单
-	// hack/tools/field-catalog/generated-resources.json：资源码 → 表名和资源名。脚本据此把生成模块的接口归到它的资源下。
+	// hack/tools/field-catalog/generated-resources.json：资源码 → 表名、资源名和签名地址对应的附件字段。脚本据此把生成模块的接口归到它的资源下。
 	fieldCatalogRegistry generationRegistry = "field-catalog"
 )
 
@@ -78,8 +78,20 @@ func mergeGeneratedRegistry(spec generationArtifact, data generator.TplData) ([]
 		return appendJSONObjectMember(raw, entry)
 	case fieldCatalogRegistry:
 		name, nameEn := generator.ResourceNames(data)
-		entry, err := jsonObjectMember(data.Resource, []string{"name", "nameEn", "table"}, map[string]any{
-			"name": name, "nameEn": nameEn, "table": data.Table,
+		// URL 必须跟随原附件字段的查看权限。用响应路径区分列表首项、详情全量与同名普通列。
+		urls := map[string]string{}
+		for _, col := range data.ItemColumns {
+			if col.IsAttachment() {
+				urls["items[]."+col.TsName+"Url"] = col.TsName
+			}
+		}
+		for _, col := range data.EditColumns {
+			if col.IsAttachment() {
+				urls[col.TsName+col.DetailURLSuffix()] = col.TsName
+			}
+		}
+		entry, err := jsonObjectMember(data.Resource, []string{"name", "nameEn", "table", "attachmentUrls"}, map[string]any{
+			"name": name, "nameEn": nameEn, "table": data.Table, "attachmentUrls": urls,
 		})
 		if err != nil {
 			return nil, err

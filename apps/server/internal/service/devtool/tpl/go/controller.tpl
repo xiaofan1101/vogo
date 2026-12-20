@@ -66,7 +66,8 @@ func (c *cGenerated{{.EntityName}}) List(ctx context.Context, req *v1.{{.EntityN
 		items = append(items, v1.{{.EntityName}}Item{
 			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
 			Id: item.Id,{{range .ItemColumns}}
-			{{.GoName}}: item.{{.GoName}},{{end}}
+			{{.GoName}}: item.{{.GoName}},{{if .IsAttachment}}
+            {{.GoName}}Url: item.{{.GoName}}Url,{{end}}{{end}}
 		})
 	}
 	return &v1.{{.EntityName}}ListRes{Items: items, Total: output.Total}, nil
@@ -79,7 +80,8 @@ func (c *cGenerated{{.EntityName}}) Detail(ctx context.Context, req *v1.{{.Entit
 	}
 	return &v1.{{.EntityName}}DetailRes{
 		Id: detail.Id,{{range .EditColumns}}
-		{{.GoName}}: detail.{{.GoName}},{{end}}
+		{{.GoName}}: detail.{{.GoName}},{{if .IsAttachment}}
+        {{.GoName}}{{.DetailURLSuffix}}: detail.{{.GoName}}{{.DetailURLSuffix}},{{end}}{{end}}
 	}, nil
 }
 

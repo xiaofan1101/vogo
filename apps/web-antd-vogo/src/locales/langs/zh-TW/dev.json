@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "欄位 {arg0} 重複",
     "fieldSwitches": "欄位開關",
     "fieldLibrary": "欄位庫",
+    "multiValueJson": "jsonb · 多值 (GIN)",
     "fieldType": "欄位類型",
     "fieldList": "欄位清單",
     "fieldColumnName": "欄位資料行名稱",

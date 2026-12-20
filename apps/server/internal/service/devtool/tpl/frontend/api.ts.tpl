@@ -19,7 +19,8 @@ export namespace {{.EntityName}}Api {
 
   export interface Item extends AuditInfo {
     id: string;{{range .ItemColumns}}
-    {{.TsName}}?: {{if eq .GoType "int64"}}string{{else}}{{.TsType}}{{end}};{{end}}
+    {{.TsName}}?: {{if eq .GoType "int64"}}string{{else}}{{.TsType}}{{end}};{{if .IsAttachment}}
+    {{.TsName}}Url?: string;{{end}}{{end}}
   }
 
   export interface EditParams {
@@ -27,7 +28,11 @@ export namespace {{.EntityName}}Api {
     {{.TsName}}?: {{if eq .GoType "int64"}}string{{else}}{{.TsType}}{{end}};{{end}}
   }
 
-  export interface ListResult {
+{{if .HasEditAttachment}}  export interface Detail extends EditParams { {{- range .EditColumns}}{{if .IsAttachment}}
+    {{.TsName}}{{.DetailURLSuffix}}?: string{{if .IsArray}}[]{{end}};{{end}}{{end}}
+  }
+
+{{end}}  export interface ListResult {
     items: Item[];
     total: number;
   }
@@ -39,7 +44,7 @@ export async function get{{.EntityName}}ListApi(params: {{.EntityName}}Api.ListP
 
 /** 按 id 取编辑表单的完整数据（全部可编辑字段），列表行只有进列表的字段。 */
 export async function get{{.EntityName}}DetailApi(id: string) {
-  return requestClient.get<{{.EntityName}}Api.EditParams>('/admin/{{.ModulePath}}/{{.ShortTable}}/detail', { params: { id } });
+  return requestClient.get<{{.EntityName}}Api.{{if .HasEditAttachment}}Detail{{else}}EditParams{{end}}>('/admin/{{.ModulePath}}/{{.ShortTable}}/detail', { params: { id } });
 }
 
 export async function edit{{.EntityName}}Api(data: {{.EntityName}}Api.EditParams) {

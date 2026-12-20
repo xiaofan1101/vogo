@@ -239,9 +239,9 @@ func (c tableStructureConn) QueryContext(_ context.Context, query string, _ []dr
 				position = 3
 			}
 		}
-		values = append(values, append(append([]driver.Value{}, row...), position, false))
+		values = append(values, append(append([]driver.Value{}, row...), position, false, row[1] == "jsonb"))
 	}
-	return &staticRows{width: 11, values: values}, nil
+	return &staticRows{width: 12, values: values}, nil
 }
 
 func (tableStructureConn) Prepare(string) (driver.Stmt, error) {

@@ -107,6 +107,7 @@
   "devtool.query_column_unsupported": "Tipe bidang {name} (misalnya JSON) tidak dapat digunakan sebagai kondisi kueri. Hapus centang opsi “Kueri”-nya.",
   "devtool.query_mode_unsupported": "Bidang {name} tidak dapat menggunakan mode kueri {mode}. Mode yang didukung untuk bidang ini: {modes}.",
   "devtool.record_not_found": "Data konfigurasi tidak ada.",
+  "devtool.array_reference_gin_required": "Sebelum membuat kode, buat indeks GIN untuk semua baris di kolom referensi multinilai {name}.",
   "devtool.reference_conflict": "Bidang {name} sudah terdaftar sebagai referensi ke tabel {registered}. Tabel yang direferensikan harus {registered}.",
   "devtool.reference_table_invalid": "Bidang {name} tidak dapat mereferensikan tabel {table}. Hanya tabel bisnis tenant yang memiliki tempat sampah (data yang dihapus masuk ke tempat sampah dan referensi diperiksa sebelum penghapusan permanen), atau tabel ini sendiri, yang dapat direferensikan.",
   "devtool.reference_unresolved": "Bidang-bidang ini tampaknya mereferensikan ID tabel lain (bigint, bernama *_id atau pid), tetapi tidak ada tabel referensi yang ditetapkan dan tidak dapat disimpulkan: {columns}. Pilih salah satu di “Tabel yang direferensikan” pada pengaturan bidang, atau pilih “Bukan referensi”. Untuk bidang yang tidak ada di pengaturan bidang, sinkronkan bidang terlebih dahulu.",

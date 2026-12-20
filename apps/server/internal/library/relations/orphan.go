@@ -13,6 +13,7 @@ type TenantOrphanRelation struct {
 	ParentTable        string
 	ParentColumn       string
 	TextReference      bool
+	ArrayReference     bool
 	ChildSoftDelete    bool
 	ParentMustBeActive bool
 	// Historical 是历史引用（tenantHistoricalReferences）：父记录删除后子记录照样保留。不是历史引用的都是强关系，父表不支持
@@ -118,6 +119,7 @@ func TenantOrphanRelations() []TenantOrphanRelation {
 			}
 			relations = append(relations, TenantOrphanRelation{
 				ChildTable: childTable, ChildColumn: childColumn, ParentTable: parentTable,
+				ArrayReference:     IsArrayReference(childTable, childColumn),
 				ChildSoftDelete:    tenantSoftDeleteTables[childTable],
 				ParentMustBeActive: TenantOrphanParentMustBeActive(childTable, childColumn, parentTable),
 				Historical:         tenantHistoricalReferences[childTable+"."+childColumn],

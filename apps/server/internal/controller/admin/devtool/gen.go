@@ -50,7 +50,7 @@ func (c *cGen) CreateTable(ctx context.Context, req *v1.GenCreateTableReq) (res 
 	for _, column := range req.Columns {
 		columns = append(columns, model.GenCreateTableColumn{
 			Name: column.Name, SqlType: column.SqlType, Comment: column.Comment,
-			IsPrimary: column.IsPrimary, Nullable: column.Nullable, DefaultValue: column.DefaultValue,
+			IsMultiValue: column.IsMultiValue, IsPrimary: column.IsPrimary, Nullable: column.Nullable, DefaultValue: column.DefaultValue,
 		})
 	}
 	output, err := devtoolservice.Gen().CreateTable(ctx, model.GenCreateTableInput{

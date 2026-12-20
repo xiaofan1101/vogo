@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import CreateTableDesigner from '../modules/create-table-designer.vue';
 
 interface DesignerExpose {
-  columns: { name: string }[];
+  columns: { name: string; sqlType: string }[];
 }
 
 const api = vi.hoisted(() => ({ createTable: vi.fn() }));
@@ -183,6 +183,23 @@ describe('create table designer', () => {
       sqlType: 'varchar(32)',
     });
     expect(created).toHaveBeenCalledWith('shop_coupon', '');
+  });
+
+  it('requests a GIN index for multi-value jsonb and leaves ordinary JSON alone', async () => {
+    api.createTable.mockResolvedValue({ tableName: 'shop_gallery' });
+    const { designer, host } = await mountDesigner();
+    await enterTableName(host, 'shop_gallery');
+    const columns = designer.value!.columns;
+    columns.at(-1)!.sqlType = 'jsonb';
+    await clickButton(host, 'dev.texts.addField');
+    columns.at(-1)!.sqlType = 'jsonb-multi';
+    await flush();
+    expect(rows(host).at(-1)!.textContent).toContain('dev.texts.multiValueJson');
+    await clickButton(host, 'dev.texts.createAndImport');
+    expect(api.createTable.mock.lastCall![0].columns.slice(-2)).toMatchObject([
+      { isMultiValue: undefined, sqlType: 'jsonb' },
+      { isMultiValue: true, sqlType: 'jsonb' },
+    ]);
   });
 
   it('refuses to create a table without the tenant isolation column', async () => {

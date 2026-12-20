@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "Feld {arg0} ist doppelt vorhanden",
     "fieldSwitches": "Feldschalter",
     "fieldLibrary": "Feldbibliothek",
+    "multiValueJson": "jsonb · Mehrere Werte (GIN)",
     "fieldType": "Feldtyp",
     "fieldList": "Feldliste",
     "fieldColumnName": "Spaltenname des Felds",

@@ -93,6 +93,7 @@ func TestGenerationChecksFinalFieldNames(t *testing.T) {
 		{"range vs IN", "price", "price_to", []generator.GenColumn{price, {Name: "price_to", FormMode: "Input", IsQuery: true, QueryWhere: "IN"}}},
 		{"range vs created", "CreatedFrom", "created", []generator.GenColumn{{Name: "created", FormMode: "InputNumber", QueryWhere: "BETWEEN", IsQuery: true}}},
 		{"attachment URL", "avatar", "avatar_url", []generator.GenColumn{{Name: "avatar", FormMode: "UploadImage", IsList: true}, listed("avatar_url")}},
+		{"detail attachment URLs", "files", "files_urls", []generator.GenColumn{{Name: "files", FormMode: "UploadFiles", IsEdit: true}, {Name: "files_urls", FormMode: "Input", IsEdit: true}}},
 		{"multi attachment URL", "files_url", "files", []generator.GenColumn{listed("files_url"), {Name: "files", FormMode: "UploadFiles", IsList: true}}},
 	}
 	for _, name := range []string{"page", "page_size", "sort_by", "sort_direction", "filters", "created_from", "created_to"} {
@@ -136,7 +137,7 @@ func TestGenerationChecksFinalFieldNames(t *testing.T) {
 			for i := range tc.columns {
 				tc.columns[i].IsQuery = false
 				tc.columns[i].IsList = tc.columns[i].Name == "meta"
-				tc.columns[i].IsEdit = !tc.columns[i].IsList
+				tc.columns[i].IsEdit = !tc.columns[i].IsList && !tc.columns[i].IsAttachment()
 			}
 			encoded, err = json.Marshal(tc.columns)
 			if err != nil {

@@ -107,6 +107,7 @@
   "devtool.query_column_unsupported": "El tipo del campo {name} (por ejemplo, JSON) no se puede usar como condición de consulta. Desmarque su opción «Buscar».",
   "devtool.query_mode_unsupported": "El campo {name} no puede usar el operador de consulta {mode}. Operadores admitidos para este campo: {modes}.",
   "devtool.record_not_found": "El registro de configuración no existe.",
+  "devtool.array_reference_gin_required": "Antes de generar el código, crea un índice GIN que abarque todas las filas del campo de referencia multivalor {name}.",
   "devtool.reference_conflict": "El campo {name} ya está registrado como referencia a la tabla {registered}. En «Tabla referenciada» solo puede elegir {registered}.",
   "devtool.reference_table_invalid": "El campo {name} no puede hacer referencia a la tabla {table}. Solo se puede hacer referencia a tablas de negocio de inquilino con papelera (los registros eliminados van a la papelera y las referencias se comprueban antes de eliminarlos definitivamente) o a esta misma tabla.",
   "devtool.reference_unresolved": "Estos campos parecen hacer referencia al ID de otra tabla (bigint, con nombre terminado en _id o pid), pero no se ha indicado ninguna tabla referenciada ni se puede deducir: {columns}. Elija una en «Tabla referenciada» de la configuración de campos o elija «Sin referencia». Para los campos que no aparecen en la configuración de campos, sincronice primero los campos.",

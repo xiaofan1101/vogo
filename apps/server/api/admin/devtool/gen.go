@@ -55,6 +55,7 @@ type GenCreateTableColumn struct {
 	Name         string `json:"name" v:"required|max-length:63#devtool.column_name_required|devtool.column_name_too_long"`
 	SqlType      string `json:"sqlType" v:"required|max-length:64#devtool.column_type_required|devtool.column_type_too_long"`
 	Comment      string `json:"comment" v:"max-length:1024#devtool.column_comment_max"`
+	IsMultiValue bool   `json:"isMultiValue" dc:"jsonb 多值列，建表时自动建立 GIN 索引"`
 	IsPrimary    bool   `json:"isPrimary"`
 	Nullable     bool   `json:"nullable"`
 	DefaultValue string `json:"defaultValue" v:"max-length:1024#devtool.default_value_too_long"`

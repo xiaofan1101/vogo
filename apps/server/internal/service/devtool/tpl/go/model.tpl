@@ -29,7 +29,8 @@ type {{.EntityName}}ListOutput struct {
 type {{.EntityName}}Item struct {
 	AuditInfo
 	Id int64 `json:"id"`{{range .ItemColumns}}
-	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`{{end}}
+	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`{{if .IsAttachment}}
+    {{.GoName}}Url string `json:"{{.TsName}}Url"`{{end}}{{end}}
 }
 
 type {{.EntityName}}EditInput struct {
@@ -40,5 +41,6 @@ type {{.EntityName}}EditInput struct {
 // {{.EntityName}}DetailOutput 是编辑表单的完整数据：主键和全部可编辑字段。
 type {{.EntityName}}DetailOutput struct {
 	Id int64 `json:"id"`{{range .EditColumns}}
-	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`{{end}}
+	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`{{if .IsAttachment}}
+    {{.GoName}}{{.DetailURLSuffix}} {{if .IsArray}}[]{{end}}string `json:"{{.TsName}}{{.DetailURLSuffix}}"`{{end}}{{end}}
 }

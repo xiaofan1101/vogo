@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "ฟิลด์ {arg0} ซ้ำกัน",
     "fieldSwitches": "สวิตช์ฟิลด์",
     "fieldLibrary": "คลังฟิลด์",
+    "multiValueJson": "jsonb · หลายค่า (GIN)",
     "fieldType": "ประเภทฟิลด์",
     "fieldList": "รายการฟิลด์",
     "fieldColumnName": "ชื่อคอลัมน์ของฟิลด์",

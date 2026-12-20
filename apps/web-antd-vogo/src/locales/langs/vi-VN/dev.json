@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "Trường {arg0} bị trùng",
     "fieldSwitches": "Công tắc trường",
     "fieldLibrary": "Thư viện trường",
+    "multiValueJson": "jsonb · Nhiều giá trị (GIN)",
     "fieldType": "Kiểu trường",
     "fieldList": "Danh sách trường",
     "fieldColumnName": "Tên cột của trường",

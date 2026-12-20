@@ -5,7 +5,8 @@ package {{.ModulePath}}
 import (
 	"context"
 
-	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/database/gdb"{{if .HasEditArray}}
+    "github.com/gogf/gf/v2/encoding/gjson"{{end}}
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
@@ -17,7 +18,8 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/service/audituser"
+	"vogo/internal/service/audituser"{{if or .HasAttachmentReference .HasListAttachment .HasEditAttachment}}
+    systemattachment "vogo/internal/service/system/attachment"{{end}}
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -45,7 +47,7 @@ func init() {
 			return do.{{.EntityName}}{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 		},
 	}){{range .References}}
-	relations.RegisterGeneratedReference("{{$.Table}}", "{{.Col.Name}}", "{{.Parent}}"){{end}}{{if .References}}
+	relations.RegisterGenerated{{if .Col.IsArray}}Array{{end}}Reference("{{$.Table}}", "{{.Col.Name}}", "{{.Parent}}"){{end}}{{if .References}}
 	relations.RegisterGeneratedTableName("{{.Table}}", "{{.ReferenceTableNameKey}}"){{end}}
 }
 
@@ -100,6 +102,15 @@ func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}
 	}); err != nil {
 		return nil, err
 	}
+    {{- if .HasListAttachment}}
+    urls := make(systemattachment.ReferenceURLs)
+    for i := range items {
+        {{- range .ItemColumns}}{{if .IsAttachment}}
+        urls.Add{{if .IsArray}}First{{end}}(items[i].{{.GoName}}, &items[i].{{.GoName}}Url)
+        {{- end}}{{end}}
+    }
+    urls.Sign(ctx, tenantID)
+    {{- end}}
 	return &model.{{.EntityName}}ListOutput{Items: items, Total: total}, nil
 }
 
@@ -114,6 +125,15 @@ func (s *s{{.EntityName}}) Detail(ctx context.Context, id int64) (*model.{{.Enti
 	if detail == nil {
 		return nil, inputerror.Invalid("relations.record_missing")
 	}
+    {{- if .HasEditAttachment}}
+    urls := make(systemattachment.ReferenceURLs)
+    {{- range .EditColumns}}{{if .IsAttachment}}{{if .IsArray}}
+    detail.{{.GoName}}Urls = urls.AddAll(detail.{{.GoName}})
+    {{- else}}
+    urls.Add(detail.{{.GoName}}, &detail.{{.GoName}}Url)
+    {{- end}}{{end}}{{end}}
+    urls.Sign(ctx, bizctx.TenantIDOrDefault(ctx))
+    {{- end}}
 	return detail, nil
 }
 
@@ -123,13 +143,30 @@ func (s *s{{.EntityName}}) Detail(ctx context.Context, id int64) (*model.{{.Enti
 func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}EditInput) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
+    {{- range .EditColumns}}{{if .IsArray}}
+    input.{{.GoName}} = pgmodel.NormalizeStringArray(input.{{.GoName}})
+    {{- if .Required}}
+    if len(input.{{.GoName}}) == 0 {
+        return inputerror.Invalid("{{$.RequiredKey .}}")
+    }
+    {{- end}}
+    if len(input.{{.GoName}}) > {{.ArrayLimit}} {
+        return inputerror.Invalid("{{$.ArrayLimitKey .}}")
+    }
+    {{- end}}{{end}}
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		{{- if .EditReferences}}
-		if err := relations.LockReferenceParentsTx(ctx, tx, "{{.Table}}",{{range .EditReferences}}
-			relations.ReferenceValue{Column: "{{.Col.Name}}", Value: input.{{.Col.GoName}}, MissingKey: "{{.MissingKey}}"},{{end}}
-		); err != nil {
-			return err
-		}
+        references := []relations.ReferenceValue{ {{range .EditReferences}}
+			relations.ReferenceValue{Column: "{{.Col.Name}}", {{if .Col.IsArray}}Array{{else}}Value{{end}}: input.{{.Col.GoName}}, MissingKey: "{{.MissingKey}}"},{{end}}
+        }
+        if err := relations.LockReferenceParentsTx(ctx, tx, "{{.Table}}", references...); err != nil {
+            return err
+        }
+        {{- if .HasAttachmentReference}}
+        if err := systemattachment.CheckReferenceAccessTx(ctx, tx, "{{.Table}}", references); err != nil {
+            return err
+        }
+        {{- end}}
 		{{- end}}
 {{if .EditManualOrder}}
  position,orderErr:=pgmodel.ManualOrder(dao.{{.EntityName}}.Ctx(ctx).TX(tx).Where(do.{{.EntityName}}{TenantId:tenantID}),input.Sort,input.Id==0,0)
@@ -139,7 +176,7 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
 			result, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).
 				Where(do.{{.EntityName}}{Id: input.Id, TenantId: tenantID}).
 				Data(do.{{.EntityName}}{ {{range .EditColumns}}
-					{{.GoName}}: {{if eq .Name "sort"}}position{{else}}input.{{.GoName}}{{end}},{{end}}
+					{{.GoName}}: {{if eq .Name "sort"}}position{{else if .IsArray}}gjson.New(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
 					UpdatedBy: userID,
 				}).Update()
 			return pgmodel.RequireAffected(result, err, 1, "relations.record_missing")
@@ -147,7 +184,7 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
 		_, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).Data(do.{{.EntityName}}{
 			Id: snowflake.GenID(),
 			TenantId: tenantID,{{range .EditColumns}}
-			{{.GoName}}: {{if eq .Name "sort"}}position{{else}}input.{{.GoName}}{{end}},{{end}}
+			{{.GoName}}: {{if eq .Name "sort"}}position{{else if .IsArray}}gjson.New(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
 			CreatedBy: userID,
 		}).Insert()
 		return err

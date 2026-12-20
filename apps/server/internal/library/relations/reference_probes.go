@@ -39,6 +39,14 @@ func referenceProbeApplies(relation TenantOrphanRelation, activeOnly bool) bool 
 	return !(activeOnly && relation.ChildTable == "config_instance")
 }
 
+// ReferenceIDCondition 返回登记列按编号探测的条件。标识符只能来自内部登记；jsonb 包含运算可用 GIN 索引。
+func ReferenceIDCondition(table, column string) string {
+	if IsArrayReference(table, column) {
+		return column + " @> jsonb_build_array(?::text)"
+	}
+	return column + " = ?"
+}
+
 func deletedDataReferenceProbes(ctx context.Context, tx gdb.TX, table string, id int64, activeOnly bool) ([]referenceProbe, error) {
 	owned := map[string]bool{}
 	for _, relation := range recyclecatalog.DeletedPermissionRelations(table) {
@@ -56,7 +64,7 @@ func deletedDataReferenceProbes(ctx context.Context, tx gdb.TX, table string, id
 		if relation.ParentTable != table || owned[relation.ChildTable+"."+relation.ChildColumn] || !referenceProbeApplies(relation, activeOnly) {
 			continue
 		}
-		probe := referenceProbe{child: relation.ChildTable, condition: relation.ChildColumn + " = ?", values: []any{id}, softDelete: relation.ChildSoftDelete}
+		probe := referenceProbe{child: relation.ChildTable, condition: ReferenceIDCondition(relation.ChildTable, relation.ChildColumn), values: []any{id}, softDelete: relation.ChildSoftDelete}
 		if relation.TextReference {
 			parent, err := tx.Model(table).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where("id", id).Fields(relation.ParentColumn).One()
 			if err != nil {
@@ -99,6 +107,9 @@ func ownedReferenceProbes(ctx context.Context, tx gdb.TX, table string, id int64
 			probe := referenceProbe{
 				child: relation.ChildTable, condition: relation.ChildColumn + " = ANY(?::bigint[])",
 				values: []any{ids}, softDelete: relation.ChildSoftDelete,
+			}
+			if relation.ArrayReference {
+				probe.condition = relation.ChildColumn + " @> ANY(ARRAY(SELECT jsonb_build_array(unnest(?::text[]))))"
 			}
 			if relation.ChildTable == table {
 				probe.condition = "(" + probe.condition + " AND id <> ?)"

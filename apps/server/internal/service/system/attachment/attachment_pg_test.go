@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -24,6 +25,8 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/relations"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
@@ -274,6 +277,21 @@ func TestSignUrlSignsOnlyTheActorsTenantAttachmentsPostgres(t *testing.T) {
 	execTestSQL(t, "UPDATE shared.sys_attachment SET deleted_by=$2 WHERE id=$1", generated, SystemAttachmentDeleterID)
 	ctx := uploadContext(tenantID, actor)
 
+	relations.RegisterGeneratedArrayReference("sys_log", "target_ids", "sys_attachment")
+	t.Cleanup(func() { delete(relations.TenantRestoreReferenceColumns, "sys_log") })
+	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range []int64{own, colleague, foreign, generated} {
+			refs := []relations.ReferenceValue{{Column: "target_ids", Array: []string{strconv.FormatInt(id, 10)}, MissingKey: "attachment.not_found"}}
+			err := CheckReferenceAccessTx(ctx, tx, "sys_log", refs)
+			if (id == own) != (err == nil) {
+				return fmt.Errorf("reference access id=%d own=%t: %v", id, id == own, err)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
 	before := time.Now().Unix()
 	signed, err := Attachment().SignUrl(ctx, own, attachmentDispositionInline)
 	if err != nil {
@@ -317,6 +335,19 @@ func TestSignURLsForTenantSignsOnlyThatTenantsAttachmentsPostgres(t *testing.T) 
 	}
 	ctx := context.Background()
 
+	urls := make(ReferenceURLs)
+	var first, single string
+	selected := []string{strconv.FormatInt(ids[4], 10), strconv.FormatInt(ids[6], 10)}
+	urls.AddFirst(selected, &first)
+	urls.Add(ids[4], &single)
+	if len(urls) != 1 {
+		t.Fatal("list must only sign the first attachment")
+	}
+	all := urls.AddAll(selected)
+	urls.Sign(ctx, tenantID)
+	if first == "" || first != single || len(all) != 2 || first != all[0] || all[1] == "" || all[0] == all[1] {
+		t.Fatal("attachment signatures were not filled in selection order")
+	}
 	signed, err := Attachment().SignURLsForTenant(ctx, tenantID, ids)
 	if err != nil || len(signed) != len(paths) {
 		t.Fatalf("only the tenant's own attachments must be signed, got %d links (%v)", len(signed), err)

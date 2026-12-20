@@ -43,7 +43,8 @@ type tenantOrphanSQLParts struct {
 	// childActive 只查未删除的子记录；子表不能软删除时为空。
 	childActive string
 	// nonZero 跳过数字引用列为 0（没有引用）的行；按文字引用（字典类型）时为空。
-	nonZero string
+	nonZero        string
+	arrayReference bool
 }
 
 func tenantOrphanParts(relation relations.TenantOrphanRelation) (tenantOrphanSQLParts, error) {
@@ -72,10 +73,30 @@ func tenantOrphanParts(relation relations.TenantOrphanRelation) (tenantOrphanSQL
 	if relation.ChildSoftDelete {
 		parts.childActive = " AND child.deleted_at IS NULL"
 	}
-	if !relation.TextReference {
+	parts.arrayReference = relation.ArrayReference
+	if !relation.TextReference && !relation.ArrayReference {
 		parts.nonZero = fmt.Sprintf(" AND child.%s<>0", relation.ChildColumn)
 	}
 	return parts, nil
+}
+
+// 一条子记录里即使有多个失效引用，也只记一次。损坏的编号不能转 bigint，按父记录缺失处理，
+// 不让一列的坏数据中断其他表的巡检。对父记录仍按 (tenant_id, id) 主键查找。
+func (p tenantOrphanSQLParts) parentJoin(tenant string) string {
+	if !p.arrayReference {
+		return fmt.Sprintf("LEFT JOIN %s parent ON parent.tenant_id=%s AND parent.%s=child.%s%s", p.parent, tenant, p.parentColumn, p.childColumn, p.parentActive)
+	}
+	return fmt.Sprintf(`
+        JOIN LATERAL (
+            SELECT parent.id
+              FROM jsonb_array_elements(CASE WHEN jsonb_typeof(child.%[1]s)='array' THEN child.%[1]s ELSE '[null]'::jsonb END) elem(value)
+              LEFT JOIN %[2]s parent ON parent.tenant_id=%[3]s
+               AND parent.id=CASE WHEN jsonb_typeof(elem.value)='string'
+                    AND (elem.value #>> '{}') ~ '^[1-9][0-9]{0,18}$'
+                    AND (length(elem.value #>> '{}') < 19 OR (elem.value #>> '{}') <= '9223372036854775807')
+                   THEN (elem.value #>> '{}')::bigint END%[4]s
+             WHERE parent.id IS NULL LIMIT 1
+        ) parent ON TRUE`, p.childColumn, p.parent, tenant, p.parentActive)
 }
 
 // buildTenantOrphanProbeSQL 整张子表一条语句数孤儿（$1 租户、$2 条数上限），只用于没有 id 列、不能分批的子表。
@@ -88,16 +109,14 @@ func buildTenantOrphanProbeSQL(relation relations.TenantOrphanRelation) (string,
 		SELECT COUNT(*) FROM (
 			SELECT 1
 			  FROM %s child
-			  LEFT JOIN %s parent
-			    ON parent.tenant_id=child.tenant_id
-			   AND parent.%s=child.%s%s
+			  %s
 			 WHERE child.tenant_id=$1%s
 			   AND child.%s IS NOT NULL
 			   %s
 			   AND parent.id IS NULL
 			 LIMIT $2
 		) orphan_rows
-	`, parts.child, parts.parent, parts.parentColumn, parts.childColumn, parts.parentActive, parts.childActive,
+	`, parts.child, parts.parentJoin("child.tenant_id"), parts.childActive,
 		parts.childColumn, parts.nonZero), nil
 }
 
@@ -127,14 +146,12 @@ func buildTenantOrphanBatchSQL(relation relations.TenantOrphanRelation) (string,
 		SELECT COUNT(*) AS scanned, COALESCE(MAX(batch.id), 0) AS last_id,
 		       (SELECT COUNT(*)
 		          FROM batch child
-		          LEFT JOIN %s parent
-		            ON parent.tenant_id=$1
-		           AND parent.%s=child.%s%s
+		          %s
 		         WHERE child.%s IS NOT NULL%s
 		           %s
 		           AND parent.id IS NULL) AS orphans
 		  FROM batch
-	`, strings.Join(columns, ", "), parts.child, parts.parent, parts.parentColumn, parts.childColumn, parts.parentActive,
+	`, strings.Join(columns, ", "), parts.child, parts.parentJoin("$1"),
 		parts.childColumn, parts.childActive, parts.nonZero), nil
 }
 

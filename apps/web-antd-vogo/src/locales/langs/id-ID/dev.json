@@ -195,6 +195,7 @@
     "fieldArg0IsDuplicated": "Kolom {arg0} duplikat",
     "fieldSwitches": "Sakelar kolom",
     "fieldLibrary": "Pustaka kolom",
+    "multiValueJson": "jsonb · Banyak nilai (GIN)",
     "fieldType": "Jenis kolom",
     "fieldList": "Daftar kolom",
     "fieldColumnName": "Nama kolom basis data",

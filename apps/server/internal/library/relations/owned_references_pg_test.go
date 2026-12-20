@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
@@ -110,5 +111,26 @@ func TestOwnedRecordReferencesBlockPurgingTheParentPostgres(t *testing.T) {
 			return fmt.Errorf("an environment without configurations has nothing referencing its owned records: %w", err)
 		}
 		return nil
+	})
+}
+
+// 删除运行环境会同时删除其 Agent 配置，指向配置的数组引用也要一起检查。
+func TestArrayReferenceBlocksOwnedRecordDeletionPostgres(t *testing.T) {
+	relations.RegisterGeneratedArrayReference("sys_log", "target_ids", "agent_configuration")
+	t.Cleanup(func() { delete(relations.TenantRestoreReferenceColumns, "sys_log") })
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		parent, err := insertRuntimeEnvironmentTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		config, err := insertAgentConfigurationTx(ctx, tx, parent, "task")
+		if err != nil {
+			return err
+		}
+		ids := []string{"1", fmt.Sprint(config)}
+		if _, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, Title: "array", Method: "POST", Url: "/array", Status: 1, TargetIds: gjson.New(ids)}).Insert(); err != nil {
+			return err
+		}
+		return bizfixture.ExpectClientError(relations.RestrictDeletedDataChildrenTx(ctx, tx, "agent_runtime_environment", parent), "relations.dependents_exist")
 	})
 }

@@ -113,6 +113,9 @@ func renderSample(t *testing.T, table, module string, columns [][]driver.Value, 
 	if err != nil {
 		t.Fatal(err)
 	}
+	for i := range reconciled {
+		reconciled[i].SetControlTypes()
+	}
 	if reconciled, err = resolveGenReferences(table, reconciled, info.Columns); err != nil {
 		t.Fatal(err)
 	}

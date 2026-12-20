@@ -37,6 +37,7 @@ type genVisualTableColumnSpec struct {
 	Name         string `json:"name"`
 	SqlType      string `json:"sqlType"`
 	Comment      string `json:"comment"`
+	IsMultiValue bool   `json:"isMultiValue"`
 	IsPrimary    bool   `json:"isPrimary"`
 	Nullable     bool   `json:"nullable"`
 	DefaultValue string `json:"defaultValue"`
@@ -95,6 +96,9 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVi
 			return "", nil, newGenParamError("devtool.column_default_too_long", i18n.Params{"name": name, "max": maxGenDefaultValueBytes})
 		}
 		sqlType := strings.ToLower(strings.TrimSpace(column.SqlType))
+		if column.IsMultiValue && sqlType != "jsonb" {
+			return "", nil, newGenParamError("devtool.control_invalid", i18n.Params{"name": name, "field": "isMultiValue"})
+		}
 		defaultValue, err := normalizeGenDefaultValue(column.DefaultValue)
 		if err != nil {
 			// normalizeGenDefaultValue 只返回按编码创建的报错，原因按同一语言翻译后代入。
@@ -119,6 +123,7 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVi
 			Name:         name,
 			SqlType:      sqlType,
 			Comment:      column.Comment,
+			IsMultiValue: column.IsMultiValue,
 			IsPrimary:    column.IsPrimary,
 			Nullable:     column.Nullable,
 			DefaultValue: defaultValue,

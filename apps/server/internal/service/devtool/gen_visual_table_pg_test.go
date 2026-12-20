@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
@@ -90,7 +91,11 @@ func TestVisualTablesPassTheGenerationTableCheckPostgres(t *testing.T) {
 	table := fmt.Sprintf("genvisual_%d", snowflake.GenID())
 	dropTestTable(t, table)
 
-	if _, err := Gen().CreateTable(ctx, visualTableInput(table)); err != nil {
+	in := visualTableInput(table)
+	in.Columns = append(in.Columns,
+		model.GenCreateTableColumn{Name: "files", SqlType: "jsonb", IsMultiValue: true, Nullable: true},
+		model.GenCreateTableColumn{Name: "payload", SqlType: "jsonb", Nullable: true})
+	if _, err := Gen().CreateTable(ctx, in); err != nil {
 		t.Fatalf("create visual table: %v", err)
 	}
 	if err := validateGenTableSetup(ctx, "shared", table); err != nil {
@@ -102,6 +107,33 @@ func TestVisualTablesPassTheGenerationTableCheckPostgres(t *testing.T) {
 	if _, err := buildGenerationData(ctx, cfg, genTableColumns); err != nil {
 		t.Fatalf("a visual table must generate from its actual PostgreSQL columns: %v", err)
 	}
+	checkGIN := func() {
+		t.Helper()
+		for _, tc := range []struct {
+			column, mode, target string
+			indexed              bool
+		}{
+			{"files", "UploadImages", "", true},
+			{"files", "ReferenceMultiple", "admin_user", true},
+			{"payload", "UploadFiles", "", false},
+			{"payload", "ReferenceMultiple", "admin_user", false},
+		} {
+			cfg.MasterColumns = gjson.New([]map[string]any{{"name": tc.column, "formMode": tc.mode, "isEdit": true, "refTable": tc.target}})
+			data, err := buildGenerationData(ctx, cfg, genTableColumns)
+			if tc.indexed {
+				if err != nil || len(data.References) != 1 || !data.References[0].Col.IsArray() {
+					t.Fatalf("%s %s: expected array reference, got %v, %v", tc.column, tc.mode, data.References, err)
+				}
+			} else if m, ok := inputerror.Message(err); !ok || m.Key != "devtool.array_reference_gin_required" || m.Params["name"] != tc.column {
+				t.Fatalf("%s %s without a full GIN index should be rejected: %v", tc.column, tc.mode, err)
+			}
+		}
+	}
+	checkGIN()
+	if _, err := g.DB().Exec(ctx, "CREATE INDEX ON shared."+table+" USING gin (tenant_id,payload) WHERE deleted_at IS NULL"); err != nil {
+		t.Fatal(err)
+	}
+	checkGIN() // 部分索引覆盖不到回收站中的引用。
 	updated, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -140,6 +172,7 @@ func TestVisualTablesPassTheGenerationTableCheckPostgres(t *testing.T) {
 		t.Fatalf("the table rebuilt from the init SQL must pass the generation table check: %v", err)
 	}
 
+	checkGIN()
 	_, err = Gen().CreateTable(ctx, visualTableInput(table))
 	if message, ok := inputerror.Message(err); !ok || message.Key != "devtool.table_in_init_sql" {
 		t.Fatalf("a table already in the init SQL must be rejected, got %v", err)

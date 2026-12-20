@@ -107,6 +107,7 @@
   "devtool.query_column_unsupported": "欄位 {name} 的類型（如 JSON）不能作為查詢條件，請取消它的「查詢」",
   "devtool.query_mode_unsupported": "欄位 {name} 不能用查詢方式 {mode}，這個欄位支援：{modes}",
   "devtool.record_not_found": "設定紀錄不存在",
+  "devtool.array_reference_gin_required": "多值參照欄位 {name} 需要涵蓋全部記錄的 GIN 索引，請先建立索引再產生",
   "devtool.reference_conflict": "欄位 {name} 已登記為引用資料表 {registered}，「引用的表」只能選它",
   "devtool.reference_table_invalid": "欄位 {name} 不能引用資料表 {table}：只能引用支援資源回收筒的租戶業務表（刪除進資源回收筒，永久刪除前檢查引用）或本表",
   "devtool.reference_unresolved": "這些欄位像是引用別的資料表的 ID（bigint，名稱以 _id 結尾或是 pid），但沒有指定引用的表，也推斷不出：{columns}。請在欄位設定的「引用的表」裡選擇，或選「不是引用」；欄位設定裡沒有的欄位請先同步欄位",

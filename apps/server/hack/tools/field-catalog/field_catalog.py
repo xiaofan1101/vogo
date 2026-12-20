@@ -214,6 +214,10 @@ for path, methods in SPEC['paths'].items():
    # This operation returns a points balance, not the member's money balance.
    # Its immutable log ID is receipt identity and must survive redaction.
    if key == 'POST /admin/member/points/adjust' and prop == 'logId':continue
+   # 签名链接本身就能访问文件，始终用原附件列的权限过滤。
+   if owner in GENERATED and prop in GENERATED[owner]['attachmentUrls']:
+    outputs[prop]=add_field(owner,GENERATED[owner]['attachmentUrls'][prop],output=True)
+    continue
    if prop.split('.')[-1].removesuffix('[]') in STRUCTURAL:continue
    parts=[part.removesuffix('[]') for part in prop.split('.') if part.removesuffix('[]') not in STRUCTURAL]
    # A root array is transport structure, not an empty business-field segment.

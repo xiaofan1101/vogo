@@ -102,7 +102,8 @@ BEGIN
     LOOP
         IF jsonb_typeof(column_spec) <> 'object'
            OR COALESCE(jsonb_typeof(column_spec -> 'isPrimary'), '') <> 'boolean'
-           OR COALESCE(jsonb_typeof(column_spec -> 'nullable'), '') <> 'boolean' THEN
+           OR COALESCE(jsonb_typeof(column_spec -> 'nullable'), '') <> 'boolean'
+           OR (column_spec ? 'isMultiValue' AND jsonb_typeof(column_spec -> 'isMultiValue') <> 'boolean') THEN
             RAISE EXCEPTION 'invalid visual table column object' USING ERRCODE = '22023';
         END IF;
 
@@ -112,6 +113,9 @@ BEGIN
         default_value := btrim(COALESCE(column_spec ->> 'defaultValue', ''));
         column_primary := (column_spec ->> 'isPrimary')::boolean;
         column_nullable := (column_spec ->> 'nullable')::boolean;
+        IF (column_spec ->> 'isMultiValue')::boolean AND column_type <> 'jsonb' THEN
+            RAISE EXCEPTION 'multi-value columns must be jsonb' USING ERRCODE = '22023';
+        END IF;
 
         IF column_name IS NULL
            OR octet_length(column_name) > 63
@@ -201,6 +205,10 @@ BEGIN
     LOOP
         column_name := btrim(column_spec ->> 'name');
         column_comment := COALESCE(column_spec ->> 'comment', '');
+        -- 永久删除时也会检查已软删除的子记录，不能加 deleted_at IS NULL 部分条件。
+        IF (column_spec ->> 'isMultiValue')::boolean THEN
+            EXECUTE format('CREATE INDEX ON %I.%I USING gin (tenant_id, %I)', target_schema, target_table, column_name);
+        END IF;
         IF column_comment <> '' THEN
             EXECUTE format('COMMENT ON COLUMN %I.%I.%I IS %L', target_schema, target_table, column_name, column_comment);
         END IF;

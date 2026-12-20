@@ -107,6 +107,7 @@
   "devtool.query_column_unsupported": "Il tipo del campo {name} (ad esempio JSON) non può essere usato come condizione di ricerca. Deselezionare la relativa opzione «Cerca».",
   "devtool.query_mode_unsupported": "Il campo {name} non può usare l'operatore di ricerca {mode}. Operatori supportati per questo campo: {modes}.",
   "devtool.record_not_found": "Il record di configurazione non esiste.",
+  "devtool.array_reference_gin_required": "Prima di generare il codice, crea un indice GIN su tutte le righe per il campo di riferimento multivalore {name}.",
   "devtool.reference_conflict": "Il campo {name} è già registrato come riferimento alla tabella {registered}. In «Tabella referenziata» è possibile scegliere solo {registered}.",
   "devtool.reference_table_invalid": "Il campo {name} non può fare riferimento alla tabella {table}. È possibile fare riferimento solo alle tabelle di business del tenant con cestino (i record eliminati finiscono nel cestino e i riferimenti vengono verificati prima dell'eliminazione definitiva) oppure a questa stessa tabella.",
   "devtool.reference_unresolved": "Questi campi sembrano riferimenti all'ID di un'altra tabella (bigint, con nome che termina in _id o pid), ma non è specificata alcuna tabella referenziata e non è possibile dedurla: {columns}. Sceglierne una in «Tabella referenziata» nella configurazione dei campi oppure scegliere «Non è un riferimento». Per i campi assenti dalla configurazione dei campi, sincronizzare prima i campi.",

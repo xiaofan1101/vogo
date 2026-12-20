@@ -34,7 +34,8 @@ type {{.EntityName}}ListRes struct {
 type {{.EntityName}}Item struct {
 	commonApi.AuditInfo
 	Id int64 `json:"id,string"`{{range .ItemColumns}}
-	{{.GoName}} {{.GoType}} `json:"{{.TsName}}{{if eq .GoType "int64"}},string{{end}}"`{{end}}
+	{{.GoName}} {{.GoType}} `json:"{{.TsName}}{{if eq .GoType "int64"}},string{{end}}"`{{if .IsAttachment}}
+    {{.GoName}}Url string `json:"{{.TsName}}Url"`{{end}}{{end}}
 }
 
 type {{.EntityName}}EditReq struct {
@@ -52,7 +53,8 @@ type {{.EntityName}}DetailReq struct {
 
 type {{.EntityName}}DetailRes struct {
 	Id int64 `json:"id,string"`{{range .EditColumns}}
-	{{.GoName}} {{.GoType}} `json:"{{.TsName}}{{if eq .GoType "int64"}},string{{end}}"`{{end}}
+	{{.GoName}} {{.GoType}} `json:"{{.TsName}}{{if eq .GoType "int64"}},string{{end}}"`{{if .IsAttachment}}
+    {{.GoName}}{{.DetailURLSuffix}} {{if .IsArray}}[]{{end}}string `json:"{{.TsName}}{{.DetailURLSuffix}}"`{{end}}{{end}}
 }
 
 type {{.EntityName}}DeleteReq struct {

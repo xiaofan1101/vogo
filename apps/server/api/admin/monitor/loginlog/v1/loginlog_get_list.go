@@ -16,6 +16,7 @@ type GetListReq struct {
 	Status        int    `json:"status"`
 	BeginTime     string `json:"beginTime" v:"max-length:40#common.created_from_invalid"`
 	EndTime       string `json:"endTime" v:"max-length:40#common.created_to_invalid"`
+	AlertReason   string `json:"alertReason" v:"in:device,location,both#member.login_result_filter_invalid"`
 	ExactTotal    bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 

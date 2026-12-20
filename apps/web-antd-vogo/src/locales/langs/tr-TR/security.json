@@ -54,5 +54,26 @@
   "binding-blocked": "Engellendi",
   "binding-member_deleted": "Üye silindi",
   "email-notice": "Güvenlik e-postası",
-  "sms-notice": "Güvenlik SMS’i"
+  "sms-notice": "Güvenlik SMS’i",
+  "center": {
+    "currentAccount": "Geçerli hesap",
+    "loginAccount": "Giriş sırasındaki hesap",
+    "admins": "Yöneticiler",
+    "members": "Üyeler",
+    "reason": "Neden",
+    "device": "Yeni cihaz",
+    "location": "Yeni konum",
+    "both": "Yeni cihaz ve konum",
+    "accounts": "Etkilenen hesaplar",
+    "protection": "Giriş koruması",
+    "password": "Parola ilkesi",
+    "mfa": "İki faktörlü doğrulama",
+    "sessions": "Oturum ilkesi",
+    "network": "Ağ erişimi",
+    "browser": "Tarayıcı güvenliği",
+    "identity": "Kimlik sağlayıcı güvenliği",
+    "outbound": "Giden bağlantılar",
+    "allowlist": "Yönetim paneli giriş IP izin listesi",
+    "blocklist": "Genel IP engelleme listesi"
+  }
 }

@@ -206,7 +206,8 @@
     "platform": "平台管理",
     "dev": "開發工具",
     "tenant": "租戶管理",
-    "notification-center": "通知中心"
+    "notification-center": "通知中心",
+    "security": "安全中心"
   },
   "functionPrerequisite": "目前角色尚未授予此資源的功能權限。欄位設定會保留，使用時仍需同時符合功能權限和資料範圍。",
   "sourceConstraint": "此欄位同時受下列來源欄位的限制：",
@@ -223,6 +224,7 @@
     "monitor": "系統監控",
     "tools": "公用與開發工具",
     "other": "其他資源",
-    "notification-center": "通知中心"
+    "notification-center": "通知中心",
+    "security": "安全中心"
   }
 }

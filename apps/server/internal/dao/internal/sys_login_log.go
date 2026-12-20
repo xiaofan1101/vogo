@@ -21,34 +21,36 @@ type SysLoginLogDao struct {
 
 // SysLoginLogColumns defines and stores column names for the table sys_login_log.
 type SysLoginLogColumns struct {
-	Id         string //
-	TenantId   string //
-	UserId     string // 登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名
-	Username   string //
-	Ip         string //
-	Location   string //
-	Browser    string //
-	Os         string //
-	Status     string //
-	Msg        string //
-	LoginTime  string //
-	DeviceHash string // 登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识
+	Id          string //
+	TenantId    string //
+	UserId      string // 登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名
+	Username    string //
+	Ip          string //
+	Location    string //
+	Browser     string //
+	Os          string //
+	Status      string //
+	Msg         string //
+	LoginTime   string //
+	DeviceHash  string // 登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识
+	AlertReason string // 完成登录时识别的异常原因：device 新设备，location 新地点，both 两者，空表示未触发提醒
 }
 
 // sysLoginLogColumns holds the columns for the table sys_login_log.
 var sysLoginLogColumns = SysLoginLogColumns{
-	Id:         "id",
-	TenantId:   "tenant_id",
-	UserId:     "user_id",
-	Username:   "username",
-	Ip:         "ip",
-	Location:   "location",
-	Browser:    "browser",
-	Os:         "os",
-	Status:     "status",
-	Msg:        "msg",
-	LoginTime:  "login_time",
-	DeviceHash: "device_hash",
+	Id:          "id",
+	TenantId:    "tenant_id",
+	UserId:      "user_id",
+	Username:    "username",
+	Ip:          "ip",
+	Location:    "location",
+	Browser:     "browser",
+	Os:          "os",
+	Status:      "status",
+	Msg:         "msg",
+	LoginTime:   "login_time",
+	DeviceHash:  "device_hash",
+	AlertReason: "alert_reason",
 }
 
 // NewSysLoginLogDao creates and returns a new DAO object for table data access.

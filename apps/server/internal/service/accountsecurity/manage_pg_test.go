@@ -326,3 +326,45 @@ func TestAdminLockSharesUserManagementAndRemindersNeedSignInPostgres(t *testing.
 		return nil
 	})
 }
+
+func TestSecurityOverviewOnlyShowsAuthorizedCurrentUsernamePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"system:user:security", "member:tenant-member:security"}); err != nil {
+			return err
+		}
+		role, err := bizfixture.ActorRoleID(ctx, tx, f)
+		if err != nil {
+			return err
+		}
+		id := snowflake.GenID()
+		name := fmt.Sprintf("security_member_%d", id)
+		if _, err = dao.TenantMember.Ctx(ctx).TX(tx).Data(do.TenantMember{Id: id, TenantId: consts.DefaultTenantId, UserId: fmt.Sprintf("id%08d", id%100000000), Username: name, Password: "unusable-test-hash", Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
+			return err
+		}
+		for _, hidden := range []bool{false, true} {
+			if hidden {
+				if err = bizfixture.SetRoleFieldPermissions(ctx, tx, role, "system:user.username:hidden", "member:tenant-member.username:hidden"); err != nil {
+					return err
+				}
+			}
+			for _, tc := range []struct {
+				member bool
+				id     int64
+				name   string
+			}{{false, f.Actor, f.Username + "_actor"}, {true, id, name}} {
+				summary, err := Overview(ctx, tc.member, tc.id)
+				if err != nil {
+					return err
+				}
+				want := tc.name
+				if hidden {
+					want = ""
+				}
+				if summary.Username != want {
+					t.Errorf("unexpected current username visibility for %s with hidden=%v", realm(tc.member), hidden)
+				}
+			}
+		}
+		return nil
+	})
+}

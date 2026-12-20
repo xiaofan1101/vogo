@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "Gestisci criteri account",
   "menu.seed.TenantMemberDelivery": "Verifica e avvisi",
   "menu.seed.TenantMemberDevice": "Disconnetti dispositivo",
-  "menu.seed.TenantMemberSecurity": "Sicurezza account"
+  "menu.seed.TenantMemberSecurity": "Sicurezza account",
+  "menu.seed.SecurityCenter": "Centro sicurezza",
+  "menu.seed.LoginAlerts": "Accessi insoliti",
+  "menu.seed.LoginPolicy": "Criteri di accesso",
+  "menu.seed.IpAccess": "Controllo accessi IP",
+  "menu.seed.NetworkSecurity": "Sicurezza di rete",
+  "menu.seed.LoginPolicyView": "Visualizza Criteri di accesso",
+  "menu.seed.LoginPolicyEdit": "Modifica Criteri di accesso",
+  "menu.seed.NetworkSecurityView": "Visualizza Sicurezza di rete",
+  "menu.seed.NetworkSecurityEdit": "Modifica Sicurezza di rete",
+  "menu.seed.IpAllowlistView": "Visualizza Elenco di IP consentiti per l'accesso alla console di amministrazione",
+  "menu.seed.IpAllowlistEdit": "Modifica Elenco di IP consentiti per l'accesso alla console di amministrazione",
+  "menu.seed.IpBlocklistView": "Visualizza Elenco globale di IP bloccati",
+  "menu.seed.IpBlocklistEdit": "Modifica Elenco globale di IP bloccati",
+  "menu.seed.AdminLoginAlerts": "Visualizza Accessi insoliti (Amministratori)",
+  "menu.seed.MemberLoginAlerts": "Visualizza Accessi insoliti (Membri)"
 }

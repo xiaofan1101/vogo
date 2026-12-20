@@ -34,7 +34,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 		}
 		target := ids[0]
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{
-			"system:user:list", "system:user:edit", "system:user:resetPwd", "system:user:delete", "monitor:online:kick",
+			"system:user:list", "system:user:edit", "system:user:resetPwd", "system:user:delete", "security:online:kick",
 		}); err != nil {
 			return err
 		}

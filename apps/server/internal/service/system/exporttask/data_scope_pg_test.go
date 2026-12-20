@@ -76,7 +76,7 @@ func createExportDepts(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (in
 	return dept, otherDept, err
 }
 
-// 生成时按导出类型记下数据范围：用户、会员按部门，日志没有部门列，非全部范围只能看本人的记录。
+// 生成时按导出类型记下数据范围：用户和后台日志按账号所属部门，会员按创建人所属部门。
 // 生成期间范围被放宽时，快照代表不了文件内容，任务失败重新导出。
 func TestExportDataScopeSnapshotFollowsEachExportTypePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
@@ -88,7 +88,7 @@ func TestExportDataScopeSnapshotFollowsEachExportTypePostgres(t *testing.T) {
 			return err
 		}
 		byDept := systemaccess.DataScopeCoverage{DeptIds: []int64{dept}}
-		for exportType, want := range map[string]systemaccess.DataScopeCoverage{"user": byDept, "member": byDept, "oper_log": {Self: true}, "login_log": {Self: true}} {
+		for exportType, want := range map[string]systemaccess.DataScopeCoverage{"user": byDept, "member": byDept, "oper_log": byDept, "login_log": byDept} {
 			got, err := currentExportDataScope(ctx, exportType)
 			if err != nil {
 				return err

@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "인증 코드 발송",
   "operlog.actions.seo": "SEO 저장",
   "operlog.actions.set-members": "그룹 구성원 조정",
+  "operlog.actions.alerts": "이상 로그인",
   "operlog.actions.settings": "시스템 설정",
   "operlog.actions.setup": "2단계 인증 연결 시작",
   "operlog.actions.shard-attempts": "샤드 실행 시도",

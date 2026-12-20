@@ -130,7 +130,7 @@ ALTER TABLE shared.sys_log RENAME COLUMN resp_body TO response_body;
 | `service/oper_log.go` | 表名 `sys_oper_log` → `sys_log`，字段 `req_body`/`resp_body` → `request_body`/`response_body` |
 | `api/admin/monitor/operlog/v1/operlog.go` | 结构体字段 `ReqBody`/`RespBody` → `RequestBody`/`ResponseBody`，JSON tag 同步 |
 | 前端 `api/system/oper-log.ts` | Item 接口字段名更新 |
-| 前端 `views/system/oper-log/index.vue` | 表格列 dataIndex 更新 |
+| 前端 `views/security/oper-log/index.vue` | 表格列 dataIndex 更新 |
 
 ---
 

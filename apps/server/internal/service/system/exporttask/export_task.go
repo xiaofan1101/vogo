@@ -88,7 +88,7 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 		"user":      {"filters": {}, "phone": {}, "email": {}, "roleId": {}, "lockedState": {}, "createdFrom": {}, "createdTo": {}, "username": {}, "realName": {}, "deptId": {}, "status": {}},
 		"member":    {"filters": {}, "keyword": {}, "status": {}, "levelId": {}, "groupId": {}},
 		"oper_log":  {"target": {}, "module": {}, "username": {}, "status": {}, "beginTime": {}, "endTime": {}},
-		"login_log": {"username": {}, "ip": {}, "status": {}, "beginTime": {}, "endTime": {}},
+		"login_log": {"alertReason": {}, "username": {}, "ip": {}, "status": {}, "beginTime": {}, "endTime": {}},
 	}
 	allowed, ok := allowedByType[exportType]
 	if !ok {
@@ -112,6 +112,12 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 				return nil, exportTaskInputError("export.query_id_invalid")
 			}
 			result[key] = parsed
+		case "alertReason":
+			reason := gconv.String(value)
+			if reason != "" && reason != "device" && reason != "location" && reason != "both" {
+				return nil, exportTaskInputError("member.login_result_filter_invalid")
+			}
+			result[key] = reason
 		case "module":
 			module := strings.TrimSpace(gconv.String(value))
 			if module != "" && !systemauditlog.IsOperationLogModule(module) {
@@ -400,6 +406,11 @@ func (s *Service) Retry(ctx context.Context, id, sessionVersion int64) error {
 		envelope, err := decodeExportTaskEnvelope(task.Query)
 		if err != nil {
 			return exportTaskInputError("export.task_payload_invalid")
+		}
+		if task.ExportType == "login_log" {
+			if _, err := systemaccess.PrepareExportReadContext(ctx, "security:login-log", envelope.Filters); err != nil {
+				return err
+			}
 		}
 		envelope.ActorSessionVersion = sessionVersion
 		// 重新排队同样占用导出名额。

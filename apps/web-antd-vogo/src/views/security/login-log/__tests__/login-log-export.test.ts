@@ -9,7 +9,11 @@ const api = vi.hoisted(() => ({
   codes: [] as string[],
   createExport: vi.fn(),
   list: vi.fn(),
+  visible: true,
   push: vi.fn(),
+}));
+vi.mock('#/composables/use-field-access', () => ({
+  useFieldAccess: () => ({ canView: () => api.visible, ready: { value: true } }),
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('vue-router', () => ({
@@ -62,6 +66,7 @@ function exportButton(host: HTMLElement) {
 }
 
 beforeEach(() => {
+  api.visible = true;
   api.list.mockResolvedValue({ items: [], total: 0 });
   api.createExport.mockResolvedValue({});
 });
@@ -74,7 +79,7 @@ afterEach(() => {
 
 describe('login log export', () => {
   // 按当前筛选条件创建异步导出，需同时有导出与查看登录日志权限。
-  it.each([[['system:export:create']], [['monitor:login-log:list']]])(
+  it.each([[['system:export:create']], [['security:login-log:list']]])(
     'explains missing access without both export and view permissions (%j)',
     async (codes) => {
       api.codes = codes;
@@ -95,8 +100,26 @@ describe('login log export', () => {
     },
   );
 
+  it('omits the reason column and filter for ordinary log readers', async () => {
+    api.codes = ['security:login-log:list', 'security:member-alert:list', 'system:export:create'];
+    const host = await mountPage();
+    expect(host.querySelector('[data-field="alertReason"]')).toBeNull();
+    expect(host.textContent).not.toContain('security.center.reason');
+  });
+  it('requires field visibility in addition to the alert grant', async () => {
+    api.codes = ['security:login-log:list', 'security:admin-alert:list'];
+    api.visible = false;
+    const host = await mountPage();
+    expect(host.textContent).not.toContain('security.center.reason');
+    expect(api.list).toHaveBeenCalledWith(expect.objectContaining({ alertReason: undefined }));
+  });
   it('exports the filtered login logs as a background task', async () => {
-    api.codes = ['system:export:list', 'system:export:create', 'monitor:login-log:list'];
+    api.codes = [
+      'system:export:list',
+      'system:export:create',
+      'security:login-log:list',
+      'security:admin-alert:list',
+    ];
     const host = await mountPage();
     const username = host.querySelector<HTMLInputElement>(
       'input[placeholder="system.texts.enterAUserName"]',
@@ -105,6 +128,14 @@ describe('login log export', () => {
     username.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
 
+    host
+      .querySelector('[data-field="alertReason"] .ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')]
+      .find((option) => option.textContent?.trim() === 'security.center.both')!
+      .click();
+    await flush();
     host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
     await flush();
     username.value = 'unsubmitted';
@@ -123,7 +154,7 @@ describe('login log export', () => {
     await vi.waitFor(() => expect(api.createExport).toHaveBeenCalled());
     expect(api.createExport).toHaveBeenCalledWith(
       'login_log',
-      expect.objectContaining({ username: 'eve' }),
+      expect.objectContaining({ username: 'eve', alertReason: 'both' }),
       false,
     );
     expect(api.push).toHaveBeenCalledWith('/system/export-task');

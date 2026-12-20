@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "Отправка кода подтверждения",
   "operlog.actions.seo": "Сохранение SEO",
   "operlog.actions.set-members": "Изменение членов группы",
+  "operlog.actions.alerts": "Необычные входы",
   "operlog.actions.settings": "Системные настройки",
   "operlog.actions.setup": "Начало привязки двухфакторной аутентификации",
   "operlog.actions.shard-attempts": "Попытки выполнения сегментов",

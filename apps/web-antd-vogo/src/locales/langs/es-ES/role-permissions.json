@@ -206,7 +206,8 @@
     "platform": "Plataforma",
     "dev": "Herramientas de desarrollo",
     "tenant": "Inquilinos",
-    "notification-center": "Notificaciones"
+    "notification-center": "Notificaciones",
+    "security": "Centro de seguridad"
   },
   "functionPrerequisite": "Este rol no tiene permisos funcionales sobre este recurso. La configuración de campos se conserva; el acceso también requiere permisos funcionales y un ámbito de datos que coincida.",
   "sourceConstraint": "También está restringido por estos campos de origen:",
@@ -223,6 +224,7 @@
     "monitor": "Monitorización",
     "tools": "Herramientas compartidas y de desarrollo",
     "other": "Otros recursos",
-    "notification-center": "Notificaciones"
+    "notification-center": "Notificaciones",
+    "security": "Centro de seguridad"
   }
 }

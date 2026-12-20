@@ -54,5 +54,26 @@
   "binding-blocked": "Blocked",
   "binding-member_deleted": "Member deleted",
   "email-notice": "Security email",
-  "sms-notice": "Security SMS"
+  "sms-notice": "Security SMS",
+  "center": {
+    "currentAccount": "Current account",
+    "loginAccount": "Account at sign-in",
+    "admins": "Admin users",
+    "members": "Members",
+    "reason": "Reason",
+    "device": "New device",
+    "location": "New location",
+    "both": "New device and location",
+    "accounts": "Affected accounts",
+    "protection": "Sign-in protection",
+    "password": "Password policy",
+    "mfa": "Two-factor authentication",
+    "sessions": "Session policy",
+    "network": "Network access",
+    "browser": "Browser security",
+    "identity": "Identity provider security",
+    "outbound": "Outbound connections",
+    "allowlist": "Admin sign-in IP allowlist",
+    "blocklist": "Global IP blocklist"
+  }
 }

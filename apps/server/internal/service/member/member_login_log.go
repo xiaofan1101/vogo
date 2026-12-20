@@ -45,7 +45,7 @@ func memberLoginSuccessKey(method string) string {
 }
 
 // recordMemberLogin 写入会员登录日志（各种登录方式共用），并记下归属地。completed 表示这次真正完成了登录（签发了会话）：
-// 此时记下设备标识，判断是否新设备、新地点，是的话给会员发一条站内消息（规则与后台账号相同，见 systemservice.UnfamiliarLogin）。
+// 此时记下设备标识，判断是否新设备、新地点，是的话给会员发一条站内消息（规则与后台账号相同，见 systemauditlog.UnfamiliarLogin）。
 func recordMemberLogin(ctx context.Context, tenantId string, memberId int64, username string, success, completed bool, message string) error {
 	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		ip := bizctx.ClientIP(ctx)
@@ -53,40 +53,40 @@ func recordMemberLogin(ctx context.Context, tenantId string, memberId int64, use
 		now := time.Now()
 		completed = completed && success && memberId > 0
 		deviceHash := ""
+		alertReason := ""
 		var previous []systemauditlog.LoginSighting
 		if completed {
 			deviceHash = systemauditlog.LoginDeviceHash(bizctx.DeviceID(ctx))
 			if err := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Fields("device_hash, ip").
 				Where(do.TenantMemberLoginLog{TenantId: tenantId, MemberId: memberId, Success: true}).
+				WhereNot("message", memberMfaPendingKey).
 				WhereGTE("created_at", gtime.New(now.Add(-systemauditlog.LoginAlertLookback))).
 				OrderDesc("created_at").Limit(500).Scan(&previous); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
+			alertReason = systemauditlog.LoginAlertReason(previous, systemauditlog.LoginSighting{DeviceHash: deviceHash, IP: ip})
 		}
 		if _, err := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Data(do.TenantMemberLoginLog{
-			Id:         snowflake.GenID(),
-			TenantId:   tenantId,
-			MemberId:   nilMemberId(memberId),
-			Username:   username,
-			Ip:         ip,
-			UserAgent:  bizctx.UserAgent(ctx),
-			Success:    success,
-			Message:    message,
-			Location:   location,
-			DeviceHash: deviceHash,
+			Id:          snowflake.GenID(),
+			TenantId:    tenantId,
+			MemberId:    nilMemberId(memberId),
+			Username:    username,
+			Ip:          ip,
+			UserAgent:   bizctx.UserAgent(ctx),
+			Success:     success,
+			Message:     message,
+			Location:    location,
+			AlertReason: alertReason,
+			DeviceHash:  deviceHash,
 		}).Insert(); err != nil {
 			return err
 		}
 		logforward.MarkNew(ctx, tenantId, logforward.MemberLogin)
-		if !completed {
-			return nil
-		}
-		newDevice, newLocation := systemauditlog.UnfamiliarLogin(previous, systemauditlog.LoginSighting{DeviceHash: deviceHash, IP: ip})
-		if !newDevice && !newLocation {
+		if alertReason == "" {
 			return nil
 		}
 		browser, osName := systemauditlog.ParseLoginUserAgent(bizctx.UserAgent(ctx))
-		text := systemauditlog.LoginAlertMessage(newDevice, newLocation, systemauditlog.LoginAlertDetail{
+		text := systemauditlog.LoginAlertMessage(alertReason, systemauditlog.LoginAlertDetail{
 			Time: now.Format("2006-01-02 15:04"), IP: ip, Location: location, Browser: browser, OS: osName,
 		})
 		return recordMemberSecurityNoticeTx(ctx, tx, tenantId, memberId, text)
@@ -168,4 +168,21 @@ func localizeMemberLoginLogItems(ctx context.Context, items []model.MemberLoginL
 		localized = append(localized, item)
 	}
 	return localized
+}
+
+// LoginAlerts 与会员日志相同，按会员创建人限制可见范围。
+func (s *MemberService) LoginAlerts(ctx context.Context, in model.LoginAlertInput) (*model.LoginAlertOutput, error) {
+	tenant := bizctx.TenantID(ctx)
+	var result *model.LoginAlertOutput
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		logs := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Where(do.TenantMemberLoginLog{TenantId: tenant})
+		logs = applyMemberRowScope(ctx, logs, tenant, "member_id", scope)
+		result, err = systemauditlog.QueryLoginAlerts(ctx, logs, in, true)
+		return err
+	})
+	return result, err
 }

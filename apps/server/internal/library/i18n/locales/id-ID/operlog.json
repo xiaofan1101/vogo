@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "Kirim kode",
   "operlog.actions.seo": "Simpan SEO",
   "operlog.actions.set-members": "Atur anggota grup",
+  "operlog.actions.alerts": "Login tidak biasa",
   "operlog.actions.settings": "Pengaturan",
   "operlog.actions.setup": "Mulai pengaturan autentikasi dua faktor",
   "operlog.actions.shard-attempts": "Percobaan shard",

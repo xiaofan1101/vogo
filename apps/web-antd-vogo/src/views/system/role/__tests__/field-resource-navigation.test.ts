@@ -100,7 +100,7 @@ describe('field resource navigation', () => {
     await search('后台用户');
     expect(host.querySelector('[data-resource="system:user"]')).not.toBeNull();
   });
-  it('places the entire current catalog in the ten approved groups exactly once', () => {
+  it('places the entire current catalog in the approved groups exactly once', () => {
     const catalog = JSON.parse(
       readFileSync('apps/server/internal/library/fieldpolicy/catalog.json', 'utf8'),
     );
@@ -114,7 +114,8 @@ describe('field resource navigation', () => {
       ['job-center', 7],
       ['agent-manager', 7],
       ['notification-center', 3],
-      ['monitor', 9],
+      ['security', 2],
+      ['monitor', 7],
       ['tools', 3],
     ]);
     const codes = groups.flatMap((group) => group.resources.map((item) => item.code));

@@ -19,13 +19,13 @@ func FieldPermission(r *ghttp.Request) {
 		return
 	}
 	ctx := r.GetCtx()
-	policy, err := systemaccess.CurrentFieldPolicy(ctx)
+	key := r.Method + " " + normalizePermissionPath(r.URL.Path)
+	route, registered := fieldpolicy.Catalog.Routes[key]
+	policy, err := systemaccess.FieldPolicyForResource(ctx, route.Resource)
 	if err != nil {
 		r.SetError(err)
 		return
 	}
-	key := r.Method + " " + normalizePermissionPath(r.URL.Path)
-	route, registered := fieldpolicy.Catalog.Routes[key]
 	r.SetCtx(fieldpolicy.With(ctx, policy, route.Resource))
 	if registered {
 		restored, err := systemaccess.PrepareFieldParams(r.GetCtx(), route, r.GetRequestMap())

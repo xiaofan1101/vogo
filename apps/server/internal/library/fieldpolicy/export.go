@@ -4,8 +4,8 @@ package fieldpolicy
 var ExportResources = map[string]string{
 	"user":             "system:user",
 	"member":           "member:tenant-member",
-	"oper_log":         "monitor:oper-log",
-	"login_log":        "monitor:login-log",
+	"oper_log":         "security:oper-log",
+	"login_log":        "security:login-log",
 	"tenant":           "tenant",
 	"tenant_package":   "tenant:package",
 	"order":            "tenant:order",

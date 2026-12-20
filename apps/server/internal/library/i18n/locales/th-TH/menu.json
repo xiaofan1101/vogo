@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "จัดการนโยบายบัญชี",
   "menu.seed.TenantMemberDelivery": "การยืนยันและแจ้งเตือน",
   "menu.seed.TenantMemberDevice": "ออกจากอุปกรณ์",
-  "menu.seed.TenantMemberSecurity": "ความปลอดภัยบัญชี"
+  "menu.seed.TenantMemberSecurity": "ความปลอดภัยบัญชี",
+  "menu.seed.SecurityCenter": "ศูนย์ความปลอดภัย",
+  "menu.seed.LoginAlerts": "การเข้าสู่ระบบผิดปกติ",
+  "menu.seed.LoginPolicy": "นโยบายการเข้าสู่ระบบ",
+  "menu.seed.IpAccess": "ควบคุมการเข้าถึงด้วย IP",
+  "menu.seed.NetworkSecurity": "ความปลอดภัยเครือข่าย",
+  "menu.seed.LoginPolicyView": "ดู นโยบายการเข้าสู่ระบบ",
+  "menu.seed.LoginPolicyEdit": "แก้ไข นโยบายการเข้าสู่ระบบ",
+  "menu.seed.NetworkSecurityView": "ดู ความปลอดภัยเครือข่าย",
+  "menu.seed.NetworkSecurityEdit": "แก้ไข ความปลอดภัยเครือข่าย",
+  "menu.seed.IpAllowlistView": "ดู รายการ IP ที่อนุญาตสำหรับการเข้าสู่ระบบคอนโซลผู้ดูแลระบบ",
+  "menu.seed.IpAllowlistEdit": "แก้ไข รายการ IP ที่อนุญาตสำหรับการเข้าสู่ระบบคอนโซลผู้ดูแลระบบ",
+  "menu.seed.IpBlocklistView": "ดู รายการ IP ที่บล็อกส่วนกลาง",
+  "menu.seed.IpBlocklistEdit": "แก้ไข รายการ IP ที่บล็อกส่วนกลาง",
+  "menu.seed.AdminLoginAlerts": "ดู การเข้าสู่ระบบผิดปกติ (ผู้ดูแลระบบ)",
+  "menu.seed.MemberLoginAlerts": "ดู การเข้าสู่ระบบผิดปกติ (สมาชิก)"
 }

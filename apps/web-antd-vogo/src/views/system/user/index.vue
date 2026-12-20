@@ -503,16 +503,16 @@ function rowActions(record: UserApi.Item) {
     },
     {
       key: 'kick',
-      access: 'monitor:online:kick',
+      access: 'security:online:kick',
       label: $t('security.kick'),
       disabled: Boolean(isManualLockDisabled(record, operationContext.value)),
       run: () => security.value?.confirm('kick', record),
     },
     {
       key: 'log',
-      access: 'monitor:login-log:list',
+      access: 'security:login-log:list',
       label: $t('system.texts.loginLogs'),
-      run: () => router.push({ path: '/monitor/login-log', query: { account: record.username } }),
+      run: () => router.push({ path: '/security/login-log', query: { account: record.username } }),
     },
     {
       key: 'resetPwd',

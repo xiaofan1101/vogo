@@ -54,5 +54,26 @@
   "binding-blocked": "已停用",
   "binding-member_deleted": "会员已删除",
   "email-notice": "安全邮件",
-  "sms-notice": "安全短信"
+  "sms-notice": "安全短信",
+  "center": {
+    "currentAccount": "当前账号",
+    "loginAccount": "登录时账号",
+    "admins": "后台用户",
+    "members": "会员",
+    "reason": "异常类型",
+    "device": "新设备",
+    "location": "新地点",
+    "both": "新设备和新地点",
+    "accounts": "异常账号数",
+    "protection": "登录保护",
+    "password": "密码策略",
+    "mfa": "二次验证",
+    "sessions": "会话策略",
+    "network": "网络访问",
+    "browser": "浏览器安全",
+    "identity": "身份源安全",
+    "outbound": "出站访问",
+    "allowlist": "后台登录 IP 白名单",
+    "blocklist": "全局 IP 黑名单"
+  }
 }

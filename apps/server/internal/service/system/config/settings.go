@@ -21,9 +21,9 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 )
 
-// Settings 返回当前租户在系统配置页可维护的配置及其生效值。
+// settings 返回当前租户在指定页面可维护的配置及其生效值。
 // 平台级配置只对平台租户可见；租户没有设置的可继承配置显示平台值。
-func (s *Service) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
+func (s *Service) settings(ctx context.Context, page string) ([]model.ConfigSetting, error) {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	var defs []Definition
 	var own map[string]string
@@ -32,7 +32,7 @@ func (s *Service) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
 		if err != nil {
 			return err
 		}
-		defs = visibleDefinitions(tenant, admin)
+		defs = slices.DeleteFunc(visibleDefinitions(tenant, admin), func(def Definition) bool { return settingPage(def) != page })
 		keys := make([]string, 0, len(defs))
 		for _, def := range defs {
 			keys = append(keys, def.Key)

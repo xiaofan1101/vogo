@@ -39,7 +39,7 @@ const activities = ref<OperLogApi.TenantActivity[]>([]);
 
 const { hasAccessByCodes } = useAccess();
 /** 最近操作取自操作日志，与操作日志页同一个权限。 */
-const canViewActivities = computed(() => hasAccessByCodes(['monitor:oper-log:list']));
+const canViewActivities = computed(() => hasAccessByCodes(['security:oper-log:list']));
 
 /** 操作对象类型和动作 → 文字键；新出现、还没有文字的动作原样显示编码。 */
 const ACTIVITY_LABEL_KEYS: Record<string, string> = {

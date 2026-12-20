@@ -206,7 +206,8 @@
     "platform": "Quản lý nền tảng",
     "dev": "Công cụ phát triển",
     "tenant": "Quản lý tenant",
-    "notification-center": "Thông báo"
+    "notification-center": "Thông báo",
+    "security": "Trung tâm bảo mật"
   },
   "functionPrerequisite": "Vai trò hiện tại chưa được cấp quyền chức năng cho tài nguyên này. Cài đặt trường sẽ được giữ lại, khi sử dụng vẫn phải đồng thời thỏa mãn quyền chức năng và phạm vi dữ liệu.",
   "sourceConstraint": "Trường này đồng thời bị giới hạn bởi các trường nguồn sau:",
@@ -223,6 +224,7 @@
     "monitor": "Giám sát hệ thống",
     "tools": "Công cụ chung và phát triển",
     "other": "Tài nguyên khác",
-    "notification-center": "Thông báo"
+    "notification-center": "Thông báo",
+    "security": "Trung tâm bảo mật"
   }
 }

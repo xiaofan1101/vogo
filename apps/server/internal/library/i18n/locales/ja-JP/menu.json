@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "アカウントポリシー管理",
   "menu.seed.TenantMemberDelivery": "確認と通知",
   "menu.seed.TenantMemberDevice": "端末をログアウト",
-  "menu.seed.TenantMemberSecurity": "アカウントの安全性"
+  "menu.seed.TenantMemberSecurity": "アカウントの安全性",
+  "menu.seed.SecurityCenter": "セキュリティセンター",
+  "menu.seed.LoginAlerts": "異常ログイン",
+  "menu.seed.LoginPolicy": "ログインポリシー",
+  "menu.seed.IpAccess": "IP アクセス制御",
+  "menu.seed.NetworkSecurity": "ネットワークセキュリティ",
+  "menu.seed.LoginPolicyView": "ログインポリシー 表示",
+  "menu.seed.LoginPolicyEdit": "ログインポリシー 編集",
+  "menu.seed.NetworkSecurityView": "ネットワークセキュリティ 表示",
+  "menu.seed.NetworkSecurityEdit": "ネットワークセキュリティ 編集",
+  "menu.seed.IpAllowlistView": "管理画面ログインの IP 許可リスト 表示",
+  "menu.seed.IpAllowlistEdit": "管理画面ログインの IP 許可リスト 編集",
+  "menu.seed.IpBlocklistView": "グローバル IP ブロックリスト 表示",
+  "menu.seed.IpBlocklistEdit": "グローバル IP ブロックリスト 編集",
+  "menu.seed.AdminLoginAlerts": "異常ログイン (管理ユーザー) 表示",
+  "menu.seed.MemberLoginAlerts": "異常ログイン (会員) 表示"
 }

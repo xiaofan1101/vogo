@@ -19,7 +19,7 @@ import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
-import { formatUptime } from '../format-uptime';
+import { formatUptime } from '../../monitor/format-uptime';
 
 defineOptions({ name: 'OnlineUser' });
 
@@ -62,7 +62,7 @@ const columns = computed(() => [
 ]);
 
 const { hasAccessByCodes } = useAccess();
-const canKick = computed(() => hasAccessByCodes(['monitor:online:kick']));
+const canKick = computed(() => hasAccessByCodes(['security:online:kick']));
 const { clearSelection, handleBatchAction, loadingAction, rowSelection, selectedRows } =
   useTableBatchSelection<OnlineApi.Item>({ onSuccess: loadData });
 // 勾选按会话，踢出按账号：同一账号的多条会话只提交一次。

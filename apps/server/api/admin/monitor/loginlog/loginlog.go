@@ -11,5 +11,6 @@ import (
 )
 
 type ILoginlogV1 interface {
+	Alerts(ctx context.Context, req *v1.AlertsReq) (res *v1.AlertsRes, err error)
 	GetList(ctx context.Context, req *v1.GetListReq) (res *v1.GetListRes, err error)
 }

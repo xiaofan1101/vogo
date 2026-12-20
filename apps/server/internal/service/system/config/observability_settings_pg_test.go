@@ -82,7 +82,7 @@ func TestMetricsTokenIsEncryptedAndNeverShownPostgres(t *testing.T) {
 	if stored := storedPlatformValue(t, ctx, MetricsTokenKey); stored == "" || strings.Contains(stored, token) {
 		t.Fatalf("令牌必须加密保存，库里的值 %q", stored)
 	}
-	settings, err := New().Settings(ctx)
+	settings, err := New().settings(ctx, SystemPage)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestMetricsTokenIsEncryptedAndNeverShownPostgres(t *testing.T) {
 	if loaded, err := New().ObservabilitySettings(ctx); err != nil || loaded.Metrics.Token != "" {
 		t.Fatalf("恢复默认后令牌必须清除, err=%v", err)
 	}
-	changes, err := New().Changes(ctx, model.ConfigChangeListInput{Key: MetricsTokenKey, Page: 1, PageSize: 10})
+	changes, err := New().changes(ctx, SystemPage, model.ConfigChangeListInput{Key: MetricsTokenKey, Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestObservabilitySettingsReadEverySavedValuePostgres(t *testing.T) {
 func TestTenantsCannotSeeOrChangeObservabilitySettingsPostgres(t *testing.T) {
 	ctx, _ := tenantConfigContext(t)
 
-	settings, err := New().Settings(ctx)
+	settings, err := New().settings(ctx, SystemPage)
 	if err != nil {
 		t.Fatal(err)
 	}

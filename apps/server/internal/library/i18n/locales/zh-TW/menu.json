@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "管理帳號原則",
   "menu.seed.TenantMemberDelivery": "驗證與通知",
   "menu.seed.TenantMemberDevice": "登出裝置",
-  "menu.seed.TenantMemberSecurity": "帳號安全"
+  "menu.seed.TenantMemberSecurity": "帳號安全",
+  "menu.seed.SecurityCenter": "安全中心",
+  "menu.seed.LoginAlerts": "異常登入",
+  "menu.seed.LoginPolicy": "登入安全策略",
+  "menu.seed.IpAccess": "IP 存取控制",
+  "menu.seed.NetworkSecurity": "網路安全",
+  "menu.seed.LoginPolicyView": "檢視登入安全策略",
+  "menu.seed.LoginPolicyEdit": "修改登入安全策略",
+  "menu.seed.NetworkSecurityView": "檢視網路安全",
+  "menu.seed.NetworkSecurityEdit": "修改網路安全",
+  "menu.seed.IpAllowlistView": "檢視後台登入 IP 白名單",
+  "menu.seed.IpAllowlistEdit": "修改後台登入 IP 白名單",
+  "menu.seed.IpBlocklistView": "檢視全域 IP 黑名單",
+  "menu.seed.IpBlocklistEdit": "修改全域 IP 黑名單",
+  "menu.seed.AdminLoginAlerts": "檢視後台使用者異常登入",
+  "menu.seed.MemberLoginAlerts": "檢視會員異常登入"
 }

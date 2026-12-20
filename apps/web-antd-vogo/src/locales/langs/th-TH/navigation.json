@@ -92,5 +92,11 @@
   "MySubscription": "แพ็กเกจของฉัน",
   "TenantDataExport": "การส่งออกข้อมูล",
   "ServerCenter": "ศูนย์ Server",
-  "ServerNodes": "จัดการโหนด"
+  "ServerNodes": "จัดการโหนด",
+  "SecurityCenter": "ศูนย์ความปลอดภัย",
+  "LoginAlerts": "การเข้าสู่ระบบผิดปกติ",
+  "LoginPolicy": "นโยบายการเข้าสู่ระบบ",
+  "IpAccess": "ควบคุมการเข้าถึงด้วย IP",
+  "NetworkSecurity": "ความปลอดภัยเครือข่าย",
+  "ServerEncryption": "คีย์หลักสำหรับการเข้ารหัส"
 }

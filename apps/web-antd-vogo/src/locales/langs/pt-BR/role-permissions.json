@@ -206,7 +206,8 @@
     "platform": "Plataforma",
     "dev": "Ferramentas de desenvolvimento",
     "tenant": "Locatários",
-    "notification-center": "Notificações"
+    "notification-center": "Notificações",
+    "security": "Central de segurança"
   },
   "functionPrerequisite": "Esta função não tem permissões funcionais para este recurso. As configurações de campo são mantidas; o acesso também exige permissões funcionais e um escopo de dados correspondente.",
   "sourceConstraint": "Também restrito por estes campos de origem:",
@@ -223,6 +224,7 @@
     "monitor": "Monitoramento",
     "tools": "Ferramentas compartilhadas e de desenvolvimento",
     "other": "Outros recursos",
-    "notification-center": "Notificações"
+    "notification-center": "Notificações",
+    "security": "Central de segurança"
   }
 }

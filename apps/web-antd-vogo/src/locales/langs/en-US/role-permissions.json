@@ -206,7 +206,8 @@
     "platform": "Platform",
     "dev": "Developer tools",
     "tenant": "Tenants",
-    "notification-center": "Notifications"
+    "notification-center": "Notifications",
+    "security": "Security Center"
   },
   "functionPrerequisite": "This role has no function permissions for this resource. Field settings are retained; access also requires function permissions and a matching data scope.",
   "sourceConstraint": "Also restricted by these source fields:",
@@ -223,6 +224,7 @@
     "monitor": "Monitoring",
     "tools": "Shared & developer tools",
     "other": "Other resources",
-    "notification-center": "Notifications"
+    "notification-center": "Notifications",
+    "security": "Security Center"
   }
 }

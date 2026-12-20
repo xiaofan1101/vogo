@@ -103,6 +103,7 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 	},
 	// ---- api/admin/system ----
 	map[string]string{
+		"api/admin/system/config/v1.SecurityUpdateReq.Values": "标签 max-length:100 限制条数。SavePage 只允许当前分组定义的键，UpdateSettings 通过 Definition.Validate 校验类型和长度，IP 名单最多 25600 字符",
 		"api/admin/system/config/v1.UpdateReq.Values": "标签 max-length:100 限制条数；服务层 UpdateSettings（service/system/config/settings.go）经 writableDefinition 只接受已定义的配置键，" +
 			"Definition.Validate 按类型限制值：字符串 255、多行文本 2000、Markdown 30000、图片地址 512 个字符，布尔、数字、选项、颜色只接受固定格式",
 		"api/admin/system/exporttask/v1.PreviewReq.Query": "标签 max-length:256 限制键数。Preview 调用 normalizeExportTaskQuery，按导出类型校验字段和参数。生成列表每项文本最长 8192 字节，多选最多 100 项，选中 ID 最多 1000 项",

@@ -54,5 +54,26 @@
   "binding-blocked": "차단됨",
   "binding-member_deleted": "회원 삭제됨",
   "email-notice": "보안 이메일",
-  "sms-notice": "보안 문자"
+  "sms-notice": "보안 문자",
+  "center": {
+    "currentAccount": "현재 계정",
+    "loginAccount": "로그인 당시 계정",
+    "admins": "관리자",
+    "members": "회원",
+    "reason": "탐지 사유",
+    "device": "새 기기",
+    "location": "새 위치",
+    "both": "새 기기 및 위치",
+    "accounts": "영향받은 계정",
+    "protection": "로그인 보호",
+    "password": "비밀번호 정책",
+    "mfa": "2단계 인증",
+    "sessions": "세션 정책",
+    "network": "네트워크 접근",
+    "browser": "브라우저 보안",
+    "identity": "인증 제공자 보안",
+    "outbound": "외부 연결",
+    "allowlist": "관리 콘솔 로그인 IP 허용 목록",
+    "blocklist": "전역 IP 차단 목록"
+  }
 }

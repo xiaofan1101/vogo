@@ -45,7 +45,7 @@ func (s *OperLogService) TenantActivities(ctx context.Context, targetTenantId st
 			Where("l.tenant_id", tenantId).
 			WhereIn("l.target_type", tenantActivityTypes).
 			Where("l.target_ids @> ?::jsonb", gjson.New([]string{targetTenantId}).MustToJsonString())
-		query = systemaccess.ApplyDataScopeModelCondition(query, systemaccess.DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}, dataScope)
+		query = applyLogAccountScope(ctx, tx, query, tenantId, dataScope)
 		return query.Order("l.created_at DESC, l.id DESC").Limit(tenantActivityLimit).Scan(&rows)
 	})
 	if err != nil {

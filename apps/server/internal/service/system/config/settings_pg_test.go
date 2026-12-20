@@ -40,7 +40,7 @@ func TestMfaRequirementSettingsPostgres(t *testing.T) {
 			t.Errorf("%s unexpectedly enabled", key)
 		}
 	}
-	changes, err := cfg.Changes(ctx, model.ConfigChangeListInput{Page: 1, PageSize: 10})
+	changes, err := cfg.changes(ctx, LoginPolicyPage, model.ConfigChangeListInput{Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
 	if got := New().RuntimeStringForTenant(ctx, tenantID, "tenant.defaultHomePath", "fallback"); got != "/analytics" {
 		t.Fatalf("unset home path must use its definition default, got %q", got)
 	}
-	settings, err := New().Settings(ctx)
+	settings, err := New().settings(ctx, LoginPolicyPage)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,16 +106,20 @@ func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
 	if got := New().RuntimeIntForTenant(ctx, tenantID, lockKey, 99); got != 4 {
 		t.Fatalf("tenant must inherit the platform lock threshold, got %d", got)
 	}
-	if settings, err = New().Settings(ctx); err != nil {
+	if settings, err = New().settings(ctx, LoginPolicyPage); err != nil {
 		t.Fatal(err)
 	}
 	if setting, ok := settingByKey(t, settings, lockKey); !ok || setting.Value != "4" || setting.Source != model.ConfigSourcePlatform {
 		t.Fatalf("inherited setting must show the platform value, got %+v", setting)
 	}
-	if setting, ok := settingByKey(t, settings, "tenant.defaultHomePath"); !ok || setting.Value != "/analytics" || setting.Source != model.ConfigSourceDefault {
+	systemSettings, err := New().settings(ctx, SystemPage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if setting, ok := settingByKey(t, systemSettings, "tenant.defaultHomePath"); !ok || setting.Value != "/analytics" || setting.Source != model.ConfigSourceDefault {
 		t.Fatalf("unset home path must show the default value, got %+v", setting)
 	}
-	if _, ok := settingByKey(t, settings, "system.timezone"); ok {
+	if _, ok := settingByKey(t, systemSettings, "system.timezone"); ok {
 		t.Fatal("tenants must not see platform-wide settings")
 	}
 
@@ -125,7 +129,7 @@ func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
 	if got := New().RuntimeIntForTenant(ctx, tenantID, lockKey, 99); got != 3 {
 		t.Fatalf("tenant value must override the platform value, got %d", got)
 	}
-	if settings, err = New().Settings(ctx); err != nil {
+	if settings, err = New().settings(ctx, LoginPolicyPage); err != nil {
 		t.Fatal(err)
 	}
 	if setting, _ := settingByKey(t, settings, lockKey); setting.Source != model.ConfigSourceCustom || setting.Name != "登录失败锁定次数" {

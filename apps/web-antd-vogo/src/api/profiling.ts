@@ -1,7 +1,7 @@
 import { requestClient } from '#/api/request';
 
 /**
- * 性能诊断（pprof 按需采集）的接口。系统监控 → 性能诊断只采 Server 实例（仅平台），
+ * 性能诊断（pprof 按需采集）的接口。Server中心 → 性能诊断只采 Server 实例（仅平台），
  * Agent中心 → 性能诊断只采本租户的 Agent；两边接口结构相同，只是地址不同。
  */
 export namespace ProfilingApi {

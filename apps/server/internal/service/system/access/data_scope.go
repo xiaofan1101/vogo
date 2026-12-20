@@ -726,3 +726,6 @@ func DataScopeAllowsDept(scope DataScopeContext, deptId int64) bool {
 	}
 	return false
 }
+
+// LogAccountScopeColumns 供日志查询和导出快照共用，部门取自当前账号。
+var LogAccountScopeColumns = DataScopeColumns{Alias: "scope_account", UserIdColumn: "id", DeptIdColumn: "dept_id"}

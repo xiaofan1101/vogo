@@ -3,9 +3,20 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import Antd, { Modal } from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import IpAccess from '../../../security/ip-access/index.vue';
+import LoginPolicy from '../../../security/login-policy/index.vue';
 import ConfigPage from '../index.vue';
 
-const api = vi.hoisted(() => ({ save: vi.fn(), settings: vi.fn() }));
+const api = vi.hoisted(() => ({
+  grants: new Set<string>(),
+  save: vi.fn(),
+  settings: vi.fn(),
+  security: vi.fn(),
+  saveSecurity: vi.fn(),
+}));
+vi.mock('@vben/access', () => ({
+  useAccess: () => ({ hasAccessByCodes: ([code]: string[]) => api.grants.has(code!) }),
+}));
 // 带参数的文案把参数值附在键后面，便于断言插进文案里的地址、原因等。
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
@@ -34,7 +45,7 @@ vi.mock('#/api/core/lock-screen', () => ({ getLockScreenImagesApi: vi.fn(async (
 // 服务端返回按界面语言翻译好的分组标题和选项名称；测试数据里只写取值，这里按服务端的格式补上。
 const server = vi.hoisted(() => ({
   response(data: { items: Record<string, unknown>[] }) {
-    const titles: Record<string, string> = { auth: '登录授权', monitor: '监控配置' };
+    const titles: Record<string, string> = { monitor: '监控配置' };
     const items = data.items.map((item): Record<string, unknown> => ({
       remark: '',
       ...item,
@@ -53,6 +64,8 @@ const server = vi.hoisted(() => ({
 vi.mock('#/api/system/config', () => ({
   getConfigSettingsApi: async () => server.response(await api.settings()),
   updateConfigSettingsApi: api.save,
+  getSecuritySettingsApi: api.security,
+  updateSecuritySettingsApi: api.saveSecurity,
 }));
 const storageApi = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('#/api/system/storage-config', () => ({ getStorageConfigListApi: storageApi.list }));
@@ -108,10 +121,10 @@ async function flush() {
   }
 }
 
-async function mountPage() {
+async function mountPage(page = ConfigPage) {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp(ConfigPage);
+  const app = createApp(page);
   app.use(Antd);
   app.directive('access', {});
   app.mount(host);
@@ -147,16 +160,16 @@ function autoConfirm() {
 
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
+  api.grants.clear();
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
 describe('system config settings', () => {
   it('shows where each value comes from', async () => {
-    api.settings.mockResolvedValue({ items: settings });
-    await mountPage();
-    openGroup('登录授权');
-    await flush();
+    api.security.mockResolvedValue(server.response({ items: settings.slice(1) }));
+    api.grants.add('security:login-policy:list').add('security:login-policy:edit');
+    await mountPage(LoginPolicy);
     const text = document.body.textContent ?? '';
     expect(text).toContain('system.texts.customized');
     expect(text).toContain('system.texts.inheritedFromPlatform');
@@ -164,8 +177,9 @@ describe('system config settings', () => {
 
   it('does not let a tenant turn off a setting the platform requires', async () => {
     const required = { ...settings.at(-1)!, limit: 'min', platformValue: 'true' };
-    api.settings.mockResolvedValue({ items: [required] });
-    await mountPage();
+    api.security.mockResolvedValue(server.response({ items: [required] }));
+    api.grants.add('security:login-policy:list').add('security:login-policy:edit');
+    await mountPage(LoginPolicy);
     expect(document.querySelector('.ant-switch')!.classList).toContain('ant-switch-disabled');
   });
 
@@ -221,37 +235,35 @@ describe('system config settings', () => {
   });
 
   it('saves only the changed values in one request', async () => {
-    api.settings.mockResolvedValue({ items: settings });
-    api.save.mockResolvedValue({});
-    await mountPage();
-    openGroup('登录授权');
-    await flush();
+    api.security.mockResolvedValue(server.response({ items: settings.slice(1) }));
+    api.saveSecurity.mockResolvedValue({});
+    api.grants.add('security:login-policy:list').add('security:login-policy:edit');
+    await mountPage(LoginPolicy);
     document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
     await flush();
     autoConfirm();
     saveButton().click();
     await flush();
-    expect(api.save).toHaveBeenCalledTimes(1);
-    expect(api.save).toHaveBeenCalledWith({
+    expect(api.saveSecurity).toHaveBeenCalledTimes(1);
+    expect(api.saveSecurity).toHaveBeenCalledWith('login-policy', {
       reset: [],
       values: { 'auth.singleSessionOnly': 'false' },
     });
   });
 
   it('asks for confirmation with the usage notice before saving', async () => {
-    api.settings.mockResolvedValue({ items: settings });
-    api.save.mockResolvedValue({});
+    api.security.mockResolvedValue(server.response({ items: settings.slice(1) }));
+    api.saveSecurity.mockResolvedValue({});
     const confirm = vi
       .spyOn(Modal, 'confirm')
       .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
-    await mountPage();
-    openGroup('登录授权');
-    await flush();
+    api.grants.add('security:login-policy:list').add('security:login-policy:edit');
+    await mountPage(LoginPolicy);
     document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
     await flush();
     saveButton().click();
     await flush();
-    expect(api.save).not.toHaveBeenCalled();
+    expect(api.saveSecurity).not.toHaveBeenCalled();
     expect(confirm).toHaveBeenCalledTimes(1);
     const config = confirm.mock.calls[0]![0];
     expect(config.title).toBe('system.texts.saveChangesConfirm');
@@ -259,7 +271,7 @@ describe('system config settings', () => {
 
     await config.onOk?.();
     await flush();
-    expect(api.save).toHaveBeenCalledWith({
+    expect(api.saveSecurity).toHaveBeenCalledWith('login-policy', {
       reset: [],
       values: { 'auth.singleSessionOnly': 'false' },
     });
@@ -273,23 +285,24 @@ describe('system config settings', () => {
   });
 
   it('restores inheritance for a customized value', async () => {
-    api.settings.mockResolvedValue({ items: settings });
-    api.save.mockResolvedValue({});
+    api.security.mockResolvedValue(server.response({ items: settings.slice(1) }));
+    api.saveSecurity.mockResolvedValue({});
     autoConfirm();
-    await mountPage();
-    openGroup('登录授权');
-    await flush();
+    api.grants.add('security:login-policy:list').add('security:login-policy:edit');
+    await mountPage(LoginPolicy);
     document.querySelector<HTMLButtonElement>('[data-test="restore-setting"]')!.click();
     await flush();
-    expect(api.save).toHaveBeenCalledWith({ reset: ['auth.accessTokenExpireMinutes'], values: {} });
+    expect(api.saveSecurity).toHaveBeenCalledWith('login-policy', {
+      reset: ['auth.accessTokenExpireMinutes'],
+      values: {},
+    });
   });
 
   it('does not ask to restore when clicking the setting name or its source tag', async () => {
-    api.settings.mockResolvedValue({ items: settings });
+    api.security.mockResolvedValue(server.response({ items: settings.slice(1) }));
     const confirm = vi.spyOn(Modal, 'confirm');
-    await mountPage();
-    openGroup('登录授权');
-    await flush();
+    api.grants.add('security:login-policy:list').add('security:login-policy:edit');
+    await mountPage(LoginPolicy);
     const restore = document.querySelector<HTMLButtonElement>('[data-test="restore-setting"]')!;
     // 恢复按钮放在表单项标题（label）里，点标题文字时浏览器会把点击转给它。
     const label = restore.closest<HTMLElement>('.system-config-label')!;
@@ -300,10 +313,9 @@ describe('system config settings', () => {
   });
 
   it('shows unsaved changes in the toolbar without pushing the form down', async () => {
-    api.settings.mockResolvedValue({ items: settings });
-    await mountPage();
-    openGroup('登录授权');
-    await flush();
+    api.security.mockResolvedValue(server.response({ items: settings.slice(1) }));
+    api.grants.add('security:login-policy:list').add('security:login-policy:edit');
+    await mountPage(LoginPolicy);
     const toolbar = document.querySelector('.system-config-toolbar')!;
     expect(toolbar.textContent).not.toContain('system.texts.thereAreUnsavedChanges');
 
@@ -320,19 +332,18 @@ describe('system config settings', () => {
   });
 
   it('keeps other unsaved edits when restoring one value', async () => {
-    api.settings.mockResolvedValue({ items: settings });
-    api.save.mockResolvedValue({});
+    api.security.mockResolvedValue(server.response({ items: settings.slice(1) }));
+    api.saveSecurity.mockResolvedValue({});
     autoConfirm();
-    await mountPage();
-    openGroup('登录授权');
-    await flush();
+    api.grants.add('security:login-policy:list').add('security:login-policy:edit');
+    await mountPage(LoginPolicy);
     document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
     await flush();
     document.querySelector<HTMLButtonElement>('[data-test="restore-setting"]')!.click();
     await flush();
     saveButton().click();
     await flush();
-    expect(api.save).toHaveBeenLastCalledWith({
+    expect(api.saveSecurity).toHaveBeenLastCalledWith('login-policy', {
       reset: [],
       values: { 'auth.singleSessionOnly': 'false' },
     });
@@ -478,6 +489,34 @@ describe('system config settings', () => {
     });
   });
 
+  it('keeps the two IP scopes independent and hides unauthorized controls', async () => {
+    api.grants.add('platform:ip-blocklist:list');
+    api.security.mockResolvedValue(
+      server.response({
+        items: [
+          {
+            ...settings[0],
+            group: 'security',
+            key: 'security.access.ipBlocklist',
+            kind: 'ip-blocklist',
+            name: '全局 IP 黑名单',
+            value: '203.0.113.3',
+            source: 'custom',
+          },
+        ],
+      }),
+    );
+    await mountPage(IpAccess);
+    expect(api.security).toHaveBeenCalledExactlyOnceWith('ip-blocklist');
+    expect(api.settings).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain('security.center.allowlist');
+    expect(saveButton()).toBeUndefined();
+    expect(document.querySelector('[data-test="restore-setting"]')).toBeNull();
+    expect(
+      document.querySelector<HTMLInputElement>('[data-test="ip-allowlist-address"]')?.disabled,
+    ).toBe(true);
+  });
+
   it('edits the admin sign-in IP allowlist entry by entry', async () => {
     const allowlist = {
       ...settings[0],
@@ -490,9 +529,11 @@ describe('system config settings', () => {
       source: 'custom',
       value: '203.0.113.0/24 # 上海办公室',
     };
-    api.settings.mockResolvedValue({ clientIp: '198.51.100.7', items: [allowlist] });
-    api.save.mockResolvedValue({});
-    await mountPage();
+    api.security.mockResolvedValue({ clientIp: '198.51.100.7', items: [allowlist] });
+    api.saveSecurity.mockResolvedValue({});
+    api.grants.add('security:ip-allowlist:list').add('security:ip-allowlist:edit');
+    await mountPage(IpAccess);
+    expect(api.security).toHaveBeenCalledExactlyOnceWith('ip-allowlist');
     const rows = () => [...document.querySelectorAll('[data-test="ip-allowlist-row"]')];
     const field = (row: Element, name: string) =>
       row.querySelector<HTMLInputElement>(`[data-test="ip-allowlist-${name}"]`)!;
@@ -521,14 +562,14 @@ describe('system config settings', () => {
     autoConfirm();
     saveButton().click();
     await flush();
-    expect(api.save).not.toHaveBeenCalled();
+    expect(api.saveSecurity).not.toHaveBeenCalled();
 
     rows()[2]!.querySelector<HTMLButtonElement>('[data-test="ip-allowlist-remove"]')!.click();
     await flush();
     await typeInto(field(rows()[1]!, 'note'), 'VPN 出口');
     saveButton().click();
     await flush();
-    expect(api.save).toHaveBeenCalledWith({
+    expect(api.saveSecurity).toHaveBeenCalledWith('ip-allowlist', {
       reset: [],
       values: {
         'security.login.adminIpAllowlist': '203.0.113.0/24 # 上海办公室\n198.51.100.7 # VPN 出口',

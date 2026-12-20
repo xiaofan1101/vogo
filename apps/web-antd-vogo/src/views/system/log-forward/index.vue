@@ -41,7 +41,7 @@ import {
 
 defineOptions({ name: 'LogForward' });
 
-const MANAGE_CODE = 'monitor:log-forward:manage';
+const MANAGE_CODE = 'system:log-forward:manage';
 
 const t = (key: string, params?: Record<string, unknown>) =>
   params ? $t(`operations.logForward.${key}`, params) : $t(`operations.logForward.${key}`);
@@ -178,19 +178,19 @@ onMounted(loadData);
         :loading-action="batchLoading"
         @clear="clearBatchSelection"
         allow-status
-        status-access-code="monitor:log-forward:manage"
+        status-access-code="system:log-forward:manage"
         @enable="handleBatchStatus(true)"
         @disable="handleBatchStatus(false)"
     /></template>
     <template #extra>
-      <div v-access:code="'monitor:log-forward:list'" class="flex flex-wrap items-center gap-2">
+      <div v-access:code="'system:log-forward:list'" class="flex flex-wrap items-center gap-2">
         <ListRefreshButton :loading="loading" @click="refresh" />
-        <ListCreateButton v-access:code="'monitor:log-forward:manage'" @click="openEditor()">
+        <ListCreateButton v-access:code="'system:log-forward:manage'" @click="openEditor()">
           {{ t('add') }}
         </ListCreateButton>
       </div>
     </template>
-    <div v-access:code="'monitor:log-forward:list'">
+    <div v-access:code="'system:log-forward:list'">
       <a-table
         main-table
         :row-selection="canManage ? batchSelection : undefined"
@@ -266,20 +266,20 @@ onMounted(loadData);
               {
                 key: 'edit',
                 label: $t('operations.common.edit'),
-                access: 'monitor:log-forward:manage',
+                access: 'system:log-forward:manage',
                 run: () => openEditor(record as LogForwardApi.Target),
               },
               {
                 key: 'test',
                 label: t('test'),
-                access: 'monitor:log-forward:manage',
+                access: 'system:log-forward:manage',
                 loading: testingId === record.id,
                 run: () => testTarget(record as LogForwardApi.Target),
               },
               {
                 key: 'resend',
                 label: t('resend'),
-                access: 'monitor:log-forward:manage',
+                access: 'system:log-forward:manage',
                 run: () => openTargetDialog('resend', record as LogForwardApi.Target),
               },
               {
@@ -296,7 +296,7 @@ onMounted(loadData);
               {
                 key: 'delete',
                 label: $t('operations.common.delete'),
-                access: 'monitor:log-forward:manage',
+                access: 'system:log-forward:manage',
                 danger: true,
                 run: () => removeTarget(record as LogForwardApi.Target),
               },

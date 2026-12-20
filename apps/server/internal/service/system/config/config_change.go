@@ -73,8 +73,8 @@ func insertConfigChangeTx(ctx context.Context, tx gdb.TX, tenant, key string, ch
 	return err
 }
 
-// Changes 返回当前租户的配置变更记录，最新的在前。
-func (s *Service) Changes(ctx context.Context, in model.ConfigChangeListInput) (*model.ConfigChangeListOutput, error) {
+// changes 返回当前租户当前页面的配置变更记录，最新的在前。
+func (s *Service) changes(ctx context.Context, page string, in model.ConfigChangeListInput) (*model.ConfigChangeListOutput, error) {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	output := &model.ConfigChangeListOutput{Items: []model.ConfigChangeItem{}}
 	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -83,9 +83,16 @@ func (s *Service) Changes(ctx context.Context, in model.ConfigChangeListInput) (
 		if err != nil {
 			return err
 		}
-		if !admin {
-			query = query.WhereNot("config_key", DeletedDataViewModeKey)
+		var keys []string
+		for _, def := range visibleDefinitions(tenant, admin) {
+			if settingPage(def) == page {
+				keys = append(keys, def.Key)
+			}
 		}
+		if len(keys) == 0 {
+			return nil
+		}
+		query = query.WhereIn("config_key", keys)
 		if key := strings.TrimSpace(in.Key); key != "" {
 			query = query.Where(do.SysConfigChange{ConfigKey: key})
 		}

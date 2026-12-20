@@ -206,7 +206,8 @@
     "platform": "Platform yönetimi",
     "dev": "Geliştirici araçları",
     "tenant": "Kiracı yönetimi",
-    "notification-center": "Bildirimler"
+    "notification-center": "Bildirimler",
+    "security": "Güvenlik merkezi"
   },
   "functionPrerequisite": "Bu role bu kaynak için henüz işlev yetkisi verilmedi. Alan ayarları korunur; kullanım için yine işlev yetkisi ve veri kapsamının birlikte sağlanması gerekir.",
   "sourceConstraint": "Bu alan aynı zamanda şu kaynak alanlarla da kısıtlanır:",
@@ -223,6 +224,7 @@
     "monitor": "Sistem izleme",
     "tools": "Ortak ve geliştirici araçları",
     "other": "Diğer kaynaklar",
-    "notification-center": "Bildirimler"
+    "notification-center": "Bildirimler",
+    "security": "Güvenlik merkezi"
   }
 }

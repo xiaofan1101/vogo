@@ -92,5 +92,11 @@
   "MySubscription": "Мой тариф",
   "TenantDataExport": "Экспорт данных",
   "ServerCenter": "Центр Server",
-  "ServerNodes": "Управление узлами"
+  "ServerNodes": "Управление узлами",
+  "SecurityCenter": "Центр безопасности",
+  "LoginAlerts": "Необычные входы",
+  "LoginPolicy": "Политики входа",
+  "IpAccess": "Доступ по IP",
+  "NetworkSecurity": "Сетевая безопасность",
+  "ServerEncryption": "Мастер-ключ шифрования"
 }

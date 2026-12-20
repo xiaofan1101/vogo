@@ -38,12 +38,20 @@ func TestMemberLoginAlertsOnNewDeviceOrLocationPostgres(t *testing.T) {
 		for _, step := range []struct {
 			device, ip string
 			alerts     int
+			pending    bool
 		}{
-			{home, "114.114.114.114", 0},
-			{home, "114.114.114.114", 0},
-			{other, "114.114.114.114", 1},
-			{home, "202.96.128.86", 2},
+			{home, "114.114.114.114", 0, false},
+			{home, "114.114.114.114", 0, false},
+			{other, "114.114.114.114", 1, true},
+			{home, "202.96.128.86", 2, true},
 		} {
+			// 未完成二次验证的审计记录不能让新设备或新地点成为已知环境。
+			if step.pending {
+				at := bizctx.WithValues(ctx, bizctx.Values{ClientIP: step.ip, DeviceID: step.device})
+				if err := recordMemberLogin(at, consts.DefaultTenantId, memberID.Int64(), username, true, false, memberMfaPendingKey); err != nil {
+					return err
+				}
+			}
 			if err := login(step.device, step.ip); err != nil {
 				return err
 			}
@@ -58,6 +66,83 @@ func TestMemberLoginAlertsOnNewDeviceOrLocationPostgres(t *testing.T) {
 		location, err := tx.GetValue(`SELECT location FROM tenant_member_login_log WHERE tenant_id=$1 AND member_id=$2 ORDER BY created_at DESC, id DESC LIMIT 1`, consts.DefaultTenantId, memberID.Int64())
 		if err != nil || location.String() != "中国 广东省 广州市" {
 			return fmt.Errorf("the member login log must record the location, got %q %v", location.String(), err)
+		}
+		in := model.LoginAlertInput{Username: username, Page: 1, PageSize: 1}
+		alertRows, err := NewMemberService().LoginAlerts(ctx, in)
+		if err != nil {
+			return err
+		}
+		if alertRows.Total != 2 || alertRows.DeviceCount != 1 || alertRows.LocationCount != 1 || alertRows.BothCount != 0 || alertRows.AccountCount != 1 || len(alertRows.Items) != 1 || alertRows.Items[0].AccountId != memberID.Int64() || alertRows.Items[0].AlertReason != "location" || alertRows.Items[0].LoginTime == nil {
+			t.Fatalf("alert summary/page: %+v", alertRows)
+		}
+		in.AlertReason = "device"
+		alertRows, err = NewMemberService().LoginAlerts(ctx, in)
+		if err != nil || alertRows.Total != 1 || alertRows.Items[0].AlertReason != "device" {
+			t.Fatalf("reason filter: %+v %v", alertRows, err)
+		}
+		return nil
+	})
+}
+
+// 系统安全消息只在会员本人的收件箱中展示。即使能管理、发布普通通知，也不能查看或修改它。
+func TestMemberSecurityAlertsArePrivatePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		_, other, err := scopedMembersTx(ctx, tx, f)
+		if err != nil {
+			return err
+		}
+		for _, device := range []string{"fixture-device-one-0001", "fixture-device-two-0002"} {
+			at := bizctx.WithValues(ctx, bizctx.Values{ClientIP: "192.0.2.87", DeviceID: device})
+			if err := recordMemberLogin(at, consts.DefaultTenantId, other, "example", true, true, "member.login_succeeded"); err != nil {
+				return err
+			}
+		}
+		idValue, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{TenantId: consts.DefaultTenantId, SourceKind: memberNoticeSourceSystem}).WhereLike("target_ids::text", fmt.Sprintf("%%%d%%", other)).Value("id")
+		if err != nil {
+			return err
+		}
+		id := idValue.Int64()
+		if id == 0 {
+			t.Fatal("missing member security notification")
+		}
+		svc := NewMemberService()
+		list, err := svc.NoticeList(ctx, &model.MemberNoticeListInput{Page: 1, PageSize: 100, Status: 1, TargetType: "members"})
+		if err != nil {
+			return err
+		}
+		for _, n := range list.Items {
+			if n.Id == id {
+				t.Error("private alert appeared in the announcement list")
+			}
+		}
+		recipients, err := svc.NoticeRecipientList(ctx, &model.MemberNoticeRecipientInput{Page: 1, PageSize: 10, NoticeId: id})
+		if err != nil {
+			return err
+		}
+		if recipients.Total != 0 || len(recipients.Items) != 0 {
+			t.Error("private recipients appeared in announcement management")
+		}
+		if _, err := svc.NoticeUpdate(ctx, &model.MemberNoticeUpdateInput{Id: id, MemberNoticeCreateInput: model.MemberNoticeCreateInput{Title: "changed", Content: "replacement", TargetType: "members", TargetIds: []int64{other}, Status: 1}}); err == nil {
+			t.Error("edited a system alert")
+		}
+		if err := svc.NoticeStatus(ctx, []int64{id}, 2); err == nil {
+			t.Error("withdrew a system alert")
+		}
+		if err := svc.NoticeDelete(ctx, []int64{id}); err == nil {
+			t.Error("deleted a system alert")
+		}
+		count, err := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Where(do.TenantMemberNoticeRecipient{TenantId: consts.DefaultTenantId, NoticeId: id, MemberId: other}).Count()
+		if err != nil {
+			return err
+		}
+		if count != 1 {
+			t.Error("personal delivery was lost")
+		}
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"member:notice:list", "member:login-log:list", "security:admin-alert:list"}); err != nil {
+			return err
+		}
+		if _, err = svc.LoginAlerts(ctx, model.LoginAlertInput{Page: 1, PageSize: 10}); err == nil {
+			t.Error("admin alerts grant must not grant member alerts")
 		}
 		return nil
 	})

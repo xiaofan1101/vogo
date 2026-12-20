@@ -19,7 +19,7 @@ import (
 // 边界要和原来数全时一样。
 func TestExportTaskAcceptsTheRowLimitAndRejectsOneMorePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"monitor:login-log:list", "system:export:create"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"security:login-log:list", "system:export:create"}); err != nil {
 			return err
 		}
 		if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, consts.DefaultTenantId, f.Actor); err != nil {

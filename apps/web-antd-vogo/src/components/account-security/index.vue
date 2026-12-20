@@ -25,7 +25,7 @@ import { batchActions, securityLabel, securityPermissions, stepUpActions } from 
 
 const props = defineProps<{
   busy?: boolean;
-  ids: string[];
+  ids?: string[];
   member?: boolean;
   record?: SecurityTarget;
   selfId?: string;
@@ -132,10 +132,20 @@ watch(visible, async (value) => {
   active.value = 'overview';
   await load(props.record);
 });
+function accountLabel(row: SecurityTarget, current?: SecuritySummary) {
+  if (!row.fromLoginLog) return row.username;
+  const name = current?.username;
+  const parts = [`#${row.id}`];
+  if (name) parts.push(`${$t('security.center.currentAccount')} ${name}`);
+  if (row.username && name !== row.username) {
+    parts.push(`${$t('security.center.loginAccount')} ${row.username}`);
+  }
+  return parts.join(' · ');
+}
 async function confirm(action: string, row?: SecurityTarget, device?: string) {
-  const ids = row ? [row.id] : [...props.ids];
+  const ids = row ? [row.id] : [...(props.ids ?? [])];
   const s = row && visible.value && target.value?.id === row.id ? data.value : undefined;
-  const label = row?.username || $t('security.targets', { count: ids.length });
+  const label = row ? accountLabel(row, s) : $t('security.targets', { count: ids.length });
   if (working.value) return;
   // 这里直接展示输入框。先查本人状态，避免未绑定时必须先编一个码才能看到开启入口。
   if (stepUpActions.includes(action)) {
@@ -224,7 +234,7 @@ defineExpose({ confirm });
 </script>
 <template>
   <a-dropdown
-    v-if="batch.length"
+    v-if="ids && batch.length"
     :trigger="['click']"
     :disabled="busy || !ids.length || ids.length > 100"
   >
@@ -241,7 +251,9 @@ defineExpose({ confirm });
   </a-dropdown>
   <a-drawer
     v-model:open="visible"
-    :title="[$t('security.title'), target?.username].join(' · ')"
+    :title="
+      target ? [$t('security.title'), accountLabel(target, data)].join(' · ') : $t('security.title')
+    "
     width="min(680px, 100vw)"
   >
     <a-spin :spinning="loading">

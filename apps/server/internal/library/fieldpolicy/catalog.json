@@ -13,6 +13,8 @@
     "GET /admin/auth/identity/providers": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/cms/site": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/config/changes": "dedicated infrastructure or aggregate endpoint",
+    "GET /admin/config/security/changes": "dedicated infrastructure or aggregate endpoint",
+    "GET /admin/config/security/settings": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/config/settings": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/cron/handlers": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/cron/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -102,6 +104,7 @@
     "POST /admin/cms/site/appearance": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/cms/site/section": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/cms/site/seo": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/config/security/settings": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/config/settings": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/cron/log/confirm": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/data-export/create": "dedicated infrastructure or aggregate endpoint",
@@ -220,7 +223,7 @@
     "jobAlert": "job-center:alert",
     "jobAlertEvent": "job-center:alert-event",
     "jobExecution": "job-center:execution",
-    "loginLog": "monitor:login-log",
+    "loginLog": "security:login-log",
     "member": "member:tenant-member",
     "memberBalanceLog": "member:balance-log",
     "memberCheckin": "member:checkin",
@@ -234,7 +237,7 @@
     "monitorAlert": "monitor:alert-rule",
     "monitorIncident": "monitor:alert-incident",
     "notice": "system:notice",
-    "operLog": "monitor:oper-log",
+    "operLog": "security:oper-log",
     "post": "system:post",
     "role": "system:role",
     "smsLog": "sms:log",
@@ -2103,7 +2106,7 @@
         "username",
         "created_at"
       ],
-      "owner": "monitor:oper-log",
+      "owner": "security:oper-log",
       "table": "sys_log"
     },
     {
@@ -2120,9 +2123,10 @@
         "status",
         "msg",
         "login_time",
-        "device_hash"
+        "device_hash",
+        "alert_reason"
       ],
-      "owner": "monitor:login-log",
+      "owner": "security:login-log",
       "table": "sys_login_log"
     },
     {
@@ -2411,7 +2415,8 @@
         "message",
         "created_at",
         "location",
-        "device_hash"
+        "device_hash",
+        "alert_reason"
       ],
       "owner": "member:login-log",
       "table": "tenant_member_login_log"
@@ -4108,7 +4113,7 @@
       "name": "后台用户",
       "nameEn": "Admin users",
       "permissions": [
-        "monitor:online:kick",
+        "security:online:kick",
         "system:user:add",
         "system:user:delete",
         "system:user:delivery",
@@ -11287,6 +11292,36 @@
       "fields": [
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "accountCount",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "异常账号数",
+          "nameEn": "Account count",
+          "output": true,
+          "sensitive": false,
+          "sources": ["member:login-log.memberId", "member:login-log.username"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "alertReason",
+          "column": "alert_reason",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "异常原因",
+          "nameEn": "Alert reason",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "exactTotal",
           "column": "",
           "columnPath": [],
@@ -11311,6 +11346,21 @@
           "nameEn": "Ip",
           "output": true,
           "sensitive": true,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "location",
+          "column": "location",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "登录位置",
+          "nameEn": "Location",
+          "output": true,
+          "sensitive": false,
           "sources": [],
           "writable": false
         },
@@ -11404,20 +11454,6 @@
         },
         {
           "allowedModes": [],
-          "code": "location",
-          "column": "location",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "登录位置",
-          "nameEn": "Location",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
           "code": "message",
           "column": "message",
           "columnPath": [],
@@ -11463,7 +11499,7 @@
       "module": "member",
       "name": "会员登录日志",
       "nameEn": "Member login logs",
-      "permissions": ["member:login-log:list"],
+      "permissions": ["member:login-log:list", "security:member-alert:list"],
       "readOnly": true,
       "schema": "shared",
       "table": "tenant_member_login_log"
@@ -22339,7 +22375,7 @@
       "table": "job_alert_event"
     },
     {
-      "code": "monitor:oper-log",
+      "code": "security:oper-log",
       "fields": [
         {
           "allowedModes": ["hidden", "readonly"],
@@ -22653,17 +22689,47 @@
         }
       ],
       "hasTenant": true,
-      "module": "monitor",
+      "module": "security",
       "name": "操作日志",
       "nameEn": "Operation logs",
-      "permissions": ["monitor:oper-log:list"],
+      "permissions": ["security:oper-log:list"],
       "readOnly": true,
       "schema": "shared",
       "table": "sys_log"
     },
     {
-      "code": "monitor:login-log",
+      "code": "security:login-log",
       "fields": [
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "accountCount",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "异常账号数",
+          "nameEn": "Account count",
+          "output": true,
+          "sensitive": false,
+          "sources": ["security:login-log.userId", "security:login-log.username"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "alertReason",
+          "column": "alert_reason",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "异常原因",
+          "nameEn": "Alert reason",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
         {
           "allowedModes": ["hidden", "readonly"],
           "code": "browser",
@@ -22770,6 +22836,21 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "userId",
+          "column": "user_id",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "业务用户 ID",
+          "nameEn": "User id",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "username",
           "column": "username",
           "columnPath": [],
@@ -22781,20 +22862,6 @@
           "output": true,
           "sensitive": false,
           "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "createdAt",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "创建时间",
-          "nameEn": "Created at",
-          "output": false,
-          "sensitive": false,
           "writable": false
         },
         {
@@ -22830,12 +22897,12 @@
           "code": "os",
           "column": "os",
           "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
+          "defaultMode": "readonly",
+          "fixedReason": "structure",
           "group": "fixed",
           "name": "操作系统",
           "nameEn": "Os",
-          "output": false,
+          "output": true,
           "sensitive": false,
           "writable": false
         },
@@ -22852,27 +22919,13 @@
           "output": false,
           "sensitive": false,
           "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "userId",
-          "column": "user_id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "业务用户 ID",
-          "nameEn": "User id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
         }
       ],
       "hasTenant": true,
-      "module": "monitor",
+      "module": "security",
       "name": "登录日志",
       "nameEn": "Login logs",
-      "permissions": ["monitor:login-log:list"],
+      "permissions": ["security:admin-alert:list", "security:login-log:list"],
       "readOnly": true,
       "schema": "shared",
       "table": "sys_login_log"
@@ -23872,7 +23925,7 @@
           "nameEn": "Slow requests.url",
           "output": true,
           "sensitive": false,
-          "sources": ["monitor:oper-log.url"],
+          "sources": ["security:oper-log.url"],
           "writable": false
         },
         {
@@ -23887,7 +23940,7 @@
           "nameEn": "Slow requests.username",
           "output": true,
           "sensitive": false,
-          "sources": ["monitor:oper-log.username"],
+          "sources": ["security:oper-log.username"],
           "writable": false
         },
         {
@@ -30910,8 +30963,8 @@
       "inputs": {},
       "operation": "aggregate",
       "outputs": {
-        "activeTrend": "monitor:login-log.createdAt",
-        "overview.todayLoginCount": "monitor:login-log.createdAt",
+        "activeTrend": "security:login-log.loginTime",
+        "overview.todayLoginCount": "security:login-log.loginTime",
         "registerTrend": "system:user.createdAt"
       },
       "queries": {},
@@ -31447,28 +31500,58 @@
       "recordKey": "",
       "resource": "job-center:job"
     },
+    "GET /admin/login-log/alerts": {
+      "inputs": {},
+      "operation": "monitor.loginlog.Alerts",
+      "outputs": {
+        "accountCount": "security:login-log.accountCount",
+        "bothCount": "security:login-log.alertReason",
+        "deviceCount": "security:login-log.alertReason",
+        "items[].accountId": "security:login-log.userId",
+        "items[].alertReason": "security:login-log.alertReason",
+        "items[].browser": "security:login-log.browser",
+        "items[].ip": "security:login-log.ip",
+        "items[].location": "security:login-log.location",
+        "items[].loginTime": "security:login-log.loginTime",
+        "items[].os": "security:login-log.os",
+        "items[].username": "security:login-log.username",
+        "locationCount": "security:login-log.alertReason"
+      },
+      "queries": {
+        "alertReason": "security:login-log.alertReason",
+        "beginTime": "security:login-log.loginTime",
+        "endTime": "security:login-log.loginTime",
+        "ip": "security:login-log.ip",
+        "username": "security:login-log.username"
+      },
+      "recordKey": "",
+      "resource": "security:login-log"
+    },
     "GET /admin/login-log/list": {
       "inputs": {},
       "operation": "monitor.loginlog.GetList",
       "outputs": {
-        "items[].browser": "monitor:login-log.browser",
-        "items[].ip": "monitor:login-log.ip",
-        "items[].location": "monitor:login-log.location",
-        "items[].loginTime": "monitor:login-log.loginTime",
-        "items[].msg": "monitor:login-log.msg",
-        "items[].status": "monitor:login-log.status",
-        "items[].username": "monitor:login-log.username"
+        "items[].alertReason": "security:login-log.alertReason",
+        "items[].browser": "security:login-log.browser",
+        "items[].ip": "security:login-log.ip",
+        "items[].location": "security:login-log.location",
+        "items[].loginTime": "security:login-log.loginTime",
+        "items[].msg": "security:login-log.msg",
+        "items[].os": "security:login-log.os",
+        "items[].status": "security:login-log.status",
+        "items[].username": "security:login-log.username"
       },
       "queries": {
-        "beginTime": "monitor:login-log.createdAt",
-        "endTime": "monitor:login-log.createdAt",
-        "exactTotal": "monitor:login-log.exactTotal",
-        "ip": "monitor:login-log.ip",
-        "status": "monitor:login-log.status",
-        "username": "monitor:login-log.username"
+        "alertReason": "security:login-log.alertReason",
+        "beginTime": "security:login-log.loginTime",
+        "endTime": "security:login-log.loginTime",
+        "exactTotal": "security:login-log.exactTotal",
+        "ip": "security:login-log.ip",
+        "status": "security:login-log.status",
+        "username": "security:login-log.username"
       },
       "recordKey": "",
-      "resource": "monitor:login-log"
+      "resource": "security:login-log"
     },
     "GET /admin/member/balance-log/list": {
       "inputs": {},
@@ -31620,6 +31703,33 @@
       "recordKey": "",
       "resource": "member:tenant-member"
     },
+    "GET /admin/member/login-log/alerts": {
+      "inputs": {},
+      "operation": "member.loginlog.Alerts",
+      "outputs": {
+        "accountCount": "member:login-log.accountCount",
+        "bothCount": "member:login-log.alertReason",
+        "deviceCount": "member:login-log.alertReason",
+        "items[].accountId": "member:login-log.memberId",
+        "items[].alertReason": "member:login-log.alertReason",
+        "items[].browser": "member:login-log.userAgent",
+        "items[].ip": "member:login-log.ip",
+        "items[].location": "member:login-log.location",
+        "items[].loginTime": "member:login-log.createdAt",
+        "items[].os": "member:login-log.userAgent",
+        "items[].username": "member:login-log.username",
+        "locationCount": "member:login-log.alertReason"
+      },
+      "queries": {
+        "alertReason": "member:login-log.alertReason",
+        "beginTime": "member:login-log.createdAt",
+        "endTime": "member:login-log.createdAt",
+        "ip": "member:login-log.ip",
+        "username": "member:login-log.username"
+      },
+      "recordKey": "",
+      "resource": "member:login-log"
+    },
     "GET /admin/member/login-log/list": {
       "inputs": {},
       "operation": "member.loginlog.GetList",
@@ -31769,6 +31879,7 @@
         "phoneVerified": "member:tenant-member.phoneVerified",
         "recoveryCount": "member:tenant-member.recoveryCount",
         "tenantMfaRequired": "member:tenant-member.tenantMfaRequired",
+        "username": "member:tenant-member.username",
         "validFrom": "member:tenant-member.validFrom",
         "validUntil": "member:tenant-member.validUntil"
       },
@@ -32160,47 +32271,47 @@
       "inputs": {},
       "operation": "monitor.operlog.GetList",
       "outputs": {
-        "items[].changeDetail": "monitor:oper-log.changeDetail",
-        "items[].createdAt": "monitor:oper-log.createdAt",
-        "items[].duration": "monitor:oper-log.duration",
-        "items[].ip": "monitor:oper-log.ip",
-        "items[].method": "monitor:oper-log.method",
-        "items[].requestBody": "monitor:oper-log.requestBody",
-        "items[].responseBody": "monitor:oper-log.responseBody",
-        "items[].status": "monitor:oper-log.status",
-        "items[].targetIds": "monitor:oper-log.targetIds",
-        "items[].targetType": "monitor:oper-log.targetType",
-        "items[].title": "monitor:oper-log.title",
-        "items[].traceId": "monitor:oper-log.traceId",
-        "items[].url": "monitor:oper-log.url",
-        "items[].userAgent": "monitor:oper-log.userAgent",
-        "items[].userId": "monitor:oper-log.userId",
-        "items[].username": "monitor:oper-log.username"
+        "items[].changeDetail": "security:oper-log.changeDetail",
+        "items[].createdAt": "security:oper-log.createdAt",
+        "items[].duration": "security:oper-log.duration",
+        "items[].ip": "security:oper-log.ip",
+        "items[].method": "security:oper-log.method",
+        "items[].requestBody": "security:oper-log.requestBody",
+        "items[].responseBody": "security:oper-log.responseBody",
+        "items[].status": "security:oper-log.status",
+        "items[].targetIds": "security:oper-log.targetIds",
+        "items[].targetType": "security:oper-log.targetType",
+        "items[].title": "security:oper-log.title",
+        "items[].traceId": "security:oper-log.traceId",
+        "items[].url": "security:oper-log.url",
+        "items[].userAgent": "security:oper-log.userAgent",
+        "items[].userId": "security:oper-log.userId",
+        "items[].username": "security:oper-log.username"
       },
       "queries": {
-        "beginTime": "monitor:oper-log.createdAt",
-        "endTime": "monitor:oper-log.createdAt",
-        "exactTotal": "monitor:oper-log.exactTotal",
-        "module": "monitor:oper-log.title",
-        "status": "monitor:oper-log.status",
-        "target": "monitor:oper-log.targetIds",
-        "username": "monitor:oper-log.username"
+        "beginTime": "security:oper-log.createdAt",
+        "endTime": "security:oper-log.createdAt",
+        "exactTotal": "security:oper-log.exactTotal",
+        "module": "security:oper-log.title",
+        "status": "security:oper-log.status",
+        "target": "security:oper-log.targetIds",
+        "username": "security:oper-log.username"
       },
       "recordKey": "",
-      "resource": "monitor:oper-log"
+      "resource": "security:oper-log"
     },
     "GET /admin/oper-log/tenant-activities": {
       "inputs": {},
       "operation": "monitor.operlog.TenantActivities",
       "outputs": {
-        "items[].action": "monitor:oper-log.changeDetail",
-        "items[].createdAt": "monitor:oper-log.createdAt",
-        "items[].targetType": "monitor:oper-log.targetType",
-        "items[].username": "monitor:oper-log.username"
+        "items[].action": "security:oper-log.changeDetail",
+        "items[].createdAt": "security:oper-log.createdAt",
+        "items[].targetType": "security:oper-log.targetType",
+        "items[].username": "security:oper-log.username"
       },
       "queries": {},
       "recordKey": "",
-      "resource": "monitor:oper-log"
+      "resource": "security:oper-log"
     },
     "GET /admin/platform/agent-manager/environments": {
       "inputs": {},
@@ -32940,6 +33051,7 @@
         "phoneVerified": "system:user.phoneVerified",
         "recoveryCount": "system:user.recoveryCount",
         "tenantMfaRequired": "system:user.tenantMfaRequired",
+        "username": "system:user.username",
         "validFrom": "system:user.validFrom",
         "validUntil": "system:user.validUntil"
       },

@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "Kelola kebijakan akun",
   "menu.seed.TenantMemberDelivery": "Verifikasi dan pemberitahuan",
   "menu.seed.TenantMemberDevice": "Keluar dari perangkat",
-  "menu.seed.TenantMemberSecurity": "Keamanan akun"
+  "menu.seed.TenantMemberSecurity": "Keamanan akun",
+  "menu.seed.SecurityCenter": "Pusat keamanan",
+  "menu.seed.LoginAlerts": "Login tidak biasa",
+  "menu.seed.LoginPolicy": "Kebijakan login",
+  "menu.seed.IpAccess": "Kontrol akses IP",
+  "menu.seed.NetworkSecurity": "Keamanan jaringan",
+  "menu.seed.LoginPolicyView": "Lihat Kebijakan login",
+  "menu.seed.LoginPolicyEdit": "Ubah Kebijakan login",
+  "menu.seed.NetworkSecurityView": "Lihat Keamanan jaringan",
+  "menu.seed.NetworkSecurityEdit": "Ubah Keamanan jaringan",
+  "menu.seed.IpAllowlistView": "Lihat Daftar izin IP masuk admin",
+  "menu.seed.IpAllowlistEdit": "Ubah Daftar izin IP masuk admin",
+  "menu.seed.IpBlocklistView": "Lihat Daftar blokir IP global",
+  "menu.seed.IpBlocklistEdit": "Ubah Daftar blokir IP global",
+  "menu.seed.AdminLoginAlerts": "Lihat Login tidak biasa (Administrator)",
+  "menu.seed.MemberLoginAlerts": "Lihat Login tidak biasa (Anggota)"
 }

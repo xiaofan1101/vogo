@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "Политика аккаунта",
   "menu.seed.TenantMemberDelivery": "Проверка и уведомления",
   "menu.seed.TenantMemberDevice": "Завершить сеанс",
-  "menu.seed.TenantMemberSecurity": "Безопасность учётной записи"
+  "menu.seed.TenantMemberSecurity": "Безопасность учётной записи",
+  "menu.seed.SecurityCenter": "Центр безопасности",
+  "menu.seed.LoginAlerts": "Необычные входы",
+  "menu.seed.LoginPolicy": "Политики входа",
+  "menu.seed.IpAccess": "Доступ по IP",
+  "menu.seed.NetworkSecurity": "Сетевая безопасность",
+  "menu.seed.LoginPolicyView": "Просмотр Политики входа",
+  "menu.seed.LoginPolicyEdit": "Изменение Политики входа",
+  "menu.seed.NetworkSecurityView": "Просмотр Сетевая безопасность",
+  "menu.seed.NetworkSecurityEdit": "Изменение Сетевая безопасность",
+  "menu.seed.IpAllowlistView": "Просмотр Список разрешённых IP-адресов для входа администраторов",
+  "menu.seed.IpAllowlistEdit": "Изменение Список разрешённых IP-адресов для входа администраторов",
+  "menu.seed.IpBlocklistView": "Просмотр Глобальный чёрный список IP-адресов",
+  "menu.seed.IpBlocklistEdit": "Изменение Глобальный чёрный список IP-адресов",
+  "menu.seed.AdminLoginAlerts": "Просмотр Необычные входы (Администраторы)",
+  "menu.seed.MemberLoginAlerts": "Просмотр Необычные входы (Участники)"
 }

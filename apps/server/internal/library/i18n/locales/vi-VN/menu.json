@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "Quản lý chính sách tài khoản",
   "menu.seed.TenantMemberDelivery": "Xác minh và thông báo",
   "menu.seed.TenantMemberDevice": "Đăng xuất thiết bị",
-  "menu.seed.TenantMemberSecurity": "Bảo mật tài khoản"
+  "menu.seed.TenantMemberSecurity": "Bảo mật tài khoản",
+  "menu.seed.SecurityCenter": "Trung tâm bảo mật",
+  "menu.seed.LoginAlerts": "Đăng nhập bất thường",
+  "menu.seed.LoginPolicy": "Chính sách đăng nhập",
+  "menu.seed.IpAccess": "Kiểm soát truy cập IP",
+  "menu.seed.NetworkSecurity": "Bảo mật mạng",
+  "menu.seed.LoginPolicyView": "Xem Chính sách đăng nhập",
+  "menu.seed.LoginPolicyEdit": "Sửa Chính sách đăng nhập",
+  "menu.seed.NetworkSecurityView": "Xem Bảo mật mạng",
+  "menu.seed.NetworkSecurityEdit": "Sửa Bảo mật mạng",
+  "menu.seed.IpAllowlistView": "Xem Danh sách IP được phép đăng nhập trang quản trị",
+  "menu.seed.IpAllowlistEdit": "Sửa Danh sách IP được phép đăng nhập trang quản trị",
+  "menu.seed.IpBlocklistView": "Xem Danh sách chặn IP toàn cục",
+  "menu.seed.IpBlocklistEdit": "Sửa Danh sách chặn IP toàn cục",
+  "menu.seed.AdminLoginAlerts": "Xem Đăng nhập bất thường (Quản trị viên)",
+  "menu.seed.MemberLoginAlerts": "Xem Đăng nhập bất thường (Thành viên)"
 }

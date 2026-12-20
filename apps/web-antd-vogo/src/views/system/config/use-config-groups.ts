@@ -66,7 +66,7 @@ export function useConfigGroups(
 
   function selectGroup(group: string) {
     activeGroupKey.value = group;
-    if (route.query.group !== group) {
+    if (route.name === CONFIG_ROUTE_NAME && route.query.group !== group) {
       void router.replace({ query: { ...route.query, group, pageKey: SYSTEM_CONFIG_PATH } });
     }
   }

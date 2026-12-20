@@ -206,7 +206,8 @@
     "platform": "プラットフォーム管理",
     "dev": "開発ツール",
     "tenant": "テナント管理",
-    "notification-center": "通知センター"
+    "notification-center": "通知センター",
+    "security": "セキュリティセンター"
   },
   "functionPrerequisite": "現在のロールには、このリソースの機能権限がまだ付与されていません。フィールド設定は保持されますが、利用時には機能権限とデータ範囲の両方を満たす必要があります。",
   "sourceConstraint": "このフィールドは、次の設定元フィールドによっても制限されます:",
@@ -223,6 +224,7 @@
     "monitor": "システム監視",
     "tools": "共通ツールと開発ツール",
     "other": "その他のリソース",
-    "notification-center": "通知センター"
+    "notification-center": "通知センター",
+    "security": "セキュリティセンター"
   }
 }

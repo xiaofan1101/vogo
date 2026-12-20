@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
-    hasAccessByCodes: (codes: string[]) => codes.includes('monitor:profiling:delete'),
+    hasAccessByCodes: (codes: string[]) => codes.includes('server-center:profiling:delete'),
   }),
 }));
 vi.mock('#/locales', () => ({

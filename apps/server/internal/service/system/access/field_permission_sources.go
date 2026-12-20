@@ -51,7 +51,7 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 	case "member:level":
 		query = dao.TenantMemberLevel.Ctx(ctx).TX(tx)
 	case "member:notice":
-		query = dao.TenantMemberNotice.Ctx(ctx).TX(tx)
+		query = dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where("source_kind", "announcement")
 	case "member:login-log":
 		query = dao.TenantMemberLoginLog.Ctx(ctx).TX(tx)
 	case "member:points-log":
@@ -110,9 +110,9 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 		query = dao.JobAlertRule.Ctx(ctx).TX(tx)
 	case "job-center:alert-event":
 		query = dao.JobAlertEvent.Ctx(ctx).TX(tx)
-	case "monitor:oper-log":
+	case "security:oper-log":
 		query = dao.SysLog.Ctx(ctx).TX(tx)
-	case "monitor:login-log":
+	case "security:login-log":
 		query = dao.SysLoginLog.Ctx(ctx).TX(tx)
 	case "monitor:server":
 		query = pgmodel.PublicTX(ctx, tx, dao.MonitorHostSample)

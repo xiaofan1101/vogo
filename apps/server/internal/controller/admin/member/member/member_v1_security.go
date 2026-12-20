@@ -14,6 +14,7 @@ func (c *ControllerV1) Security(ctx context.Context, req *v1.SecurityReq) (*v1.S
 	}
 	out := &v1.SecurityRes{
 		Active:            s.Active,
+		Username:          s.Username,
 		Local:             s.Local,
 		MfaEnabled:        s.MfaEnabled,
 		MfaRequired:       s.MfaRequired,

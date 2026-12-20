@@ -21,7 +21,7 @@ import (
 var logRoutePrefixes = []string{
 	"/api/v1/admin/oper-log/", "/api/v1/admin/login-log/", "/api/v1/admin/member/login-log/",
 	"/api/v1/admin/cron/log/", "/api/v1/admin/sms/log/", "/api/v1/admin/job-center/executions",
-	"/api/v1/admin/job-center/alert-events", "/api/v1/admin/notification-center/deliveries", "/api/v1/admin/config/changes",
+	"/api/v1/admin/job-center/alert-events", "/api/v1/admin/notification-center/deliveries", "/api/v1/admin/config/changes", "/api/v1/admin/config/security/changes",
 	"/api/v1/admin/identity-source/runs", "/api/v1/admin/monitor/alert-incidents/", "/api/v1/admin/member/points-log/",
 	"/api/v1/admin/member/balance-log/", "/api/v1/admin/member/checkin/",
 }

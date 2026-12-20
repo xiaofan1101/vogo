@@ -20,7 +20,7 @@ TABLES = {
  'config-center:app':'config_app','config-center:environment':'config_environment','config-center:cluster':'config_cluster','config-center:namespace':'config_namespace','config-center:link':'config_namespace_link','config-center:item':'config_item','config-center:release':'config_release','config-center:instance':'config_instance',
  'agent-manager:environment':'agent_runtime_environment','agent-manager:configuration':'agent_configuration','agent-manager:enrollment':'agent_enrollment_ticket','agent-manager:node':'agent_node','agent-manager:ca':'agent_certificate_authority','agent-manager:certificate':'agent_node_certificate','agent-manager:diagnostic':'agent_diagnostic_sample',
  'job-center:job':'job_definition','job-center:execution':'job_execution','job-center:shard':'job_execution_shard','job-center:attempt':'job_execution_attempt','job-center:log':'job_log_chunk','job-center:alert':'job_alert_rule','job-center:alert-event':'job_alert_event',
- 'monitor:oper-log':'sys_log','monitor:login-log':'sys_login_log','monitor:server':'monitor_host_sample','monitor:request':'monitor_request_bucket','monitor:alert-rule':'monitor_alert_rule','monitor:alert-incident':'monitor_alert_incident','monitor:alert-delivery':'monitor_alert_delivery',
+ 'security:oper-log':'sys_log','security:login-log':'sys_login_log','monitor:server':'monitor_host_sample','monitor:request':'monitor_request_bucket','monitor:alert-rule':'monitor_alert_rule','monitor:alert-incident':'monitor_alert_incident','monitor:alert-delivery':'monitor_alert_delivery',
  'sms:template':'sms_template','sms:log':'sms_send_log','dev:gen':'gen_codes',
  'tenant':'tenant','tenant:backup':'tenant_backup_record','tenant:contract':'tenant_contract','tenant:invoice':'tenant_invoice','tenant:order':'tenant_order','tenant:package':'tenant_package','tenant:payment':'tenant_payment','tenant:refund':'tenant_refund','tenant:renew-record':'tenant_renewal_record',
 }
@@ -36,6 +36,7 @@ for code,info in GENERATED.items():
  TABLES[code]=info['table']
 # Route owners that differ from their operation permission family.
 OVERRIDES = {
+ '/admin/login-log/alerts':'security:login-log','/admin/member/login-log/alerts':'member:login-log',
  '/admin/agent-manager/nodes':'agent-manager:node','/admin/agent-manager/environments':'agent-manager:environment','/admin/agent-manager/certificate-authorities':'agent-manager:ca',
  '/admin/job-center/environments/options':'agent-manager:environment','/admin/job-center/jobs':'job-center:job','/admin/job-center/alert-events':'job-center:alert-event','/admin/member/level':'member:level','/admin/platform/agent-manager/tenants/options':'tenant',
  '/admin/agent-manager/connections':'agent-manager:node','/admin/config-center/search':'config-center:item','/admin/job-center/agent-configurations':'agent-manager:configuration','/admin/member/balance-log':'member:balance-log','/admin/monitor/alert-incidents':'monitor:alert-incident','/admin/monitor/hosts/trend':'monitor:server','/admin/monitor/alert-rules/silence':'monitor:alert-rule','/admin/notice/inbox':'system:notice','/admin/platform/backup/list':'tenant:backup',
@@ -142,7 +143,7 @@ RESOURCE_LABELS = {
  'job-center:shard': ('执行分片', 'Execution shards'), 'job-center:attempt': ('执行尝试', 'Execution attempts'),
  'job-center:log': ('执行日志', 'Execution logs'), 'job-center:alert': ('任务告警规则', 'Job alert rules'),
  'job-center:alert-event': ('任务告警记录', 'Job alert records'),
- 'monitor:oper-log': ('操作日志', 'Operation logs'), 'monitor:login-log': ('登录日志', 'Login logs'),
+ 'security:oper-log': ('操作日志', 'Operation logs'), 'security:login-log': ('登录日志', 'Login logs'),
  'monitor:server': ('服务监控', 'Server monitoring'), 'monitor:request': ('请求分析', 'Request analytics'),
  'monitor:alert-rule': ('监控告警规则', 'Monitoring alert rules'),
  'monitor:alert-incident': ('监控告警事件', 'Monitoring incidents'),
@@ -165,7 +166,7 @@ for code in ('system:notice','sms:template','sms:log'):
 ROUTES={}; EXCLUSIONS={}
 
 # Column names shared with other tables (e.g. notice target_ids) carry a different meaning in the operation log.
-FIELD_NAMES={('monitor:oper-log','targetIds'):('操作对象编号','Target IDs'),('monitor:oper-log','targetType'):('操作对象类型','Target type'),('monitor:oper-log','traceId'):('链路编号','Trace ID')}
+FIELD_NAMES={('security:oper-log','targetIds'):('操作对象编号','Target IDs'),('security:oper-log','targetType'):('操作对象类型','Target type'),('security:oper-log','traceId'):('链路编号','Trace ID')}
 
 def add_field(resource,key,output=False,writable=False):
  info=RESOURCES[resource]; cols=TABLEINFO[info['table']]['columns']; col=snake(key)
@@ -238,10 +239,17 @@ for path, methods in SPEC['paths'].items():
     else:continue
     if field!='id':outputs[prop]=add_field(owner,field,output=True)
     continue
+   if prop=='items[].os' and path in ('/admin/member/login-log/alerts','/admin/login-log/alerts','/admin/login-log/list'):
+    outputs[prop]=add_field(owner,'userAgent' if owner=='member:login-log' else 'os',output=True)
+    continue
    if prop.split('.')[-1].removesuffix('[]') in STRUCTURAL:continue
    parts=[part.removesuffix('[]') for part in prop.split('.') if part.removesuffix('[]') not in STRUCTURAL]
    # A root array is transport structure, not an empty business-field segment.
    field='.'.join(part for part in parts if part)
+   if path in ('/admin/login-log/alerts','/admin/member/login-log/alerts'):
+    # The alert list projects the same accounts, devices and timestamps as the source log.
+    field={'accountId':'memberId' if owner=='member:login-log' else 'userId','deviceCount':'alertReason','locationCount':'alertReason','bothCount':'alertReason'}.get(field,field)
+    if owner=='member:login-log':field={'browser':'userAgent','loginTime':'createdAt'}.get(field,field)
    if key == 'POST /admin/member/points/adjust' and prop == 'balance':field='points'
    # A tenant activity's action is read from the change detail of the operation log.
    if key == 'GET /admin/oper-log/tenant-activities' and field == 'action':field='changeDetail'
@@ -265,6 +273,7 @@ for path, methods in SPEC['paths'].items():
    if prop in STRUCTURAL or prop in CONTROL:continue
    if method=='get' or path.endswith(('/list','/search','/options')):
     field={'createdFrom':'createdAt','createdTo':'createdAt','beginTime':'createdAt','endTime':'createdAt','lockedState':'lockedUntil','roleId':'roleIds','deptScopeId':'deptScopeIds'}.get(prop,prop)
+    if owner=='security:login-log' and prop in ('beginTime','endTime'):field='loginTime'
     # Range bounds <column>From/<column>To (generated list queries) restrict the column itself.
     columns=TABLEINFO[RESOURCES[owner]['table']]['columns']
     bound=re.fullmatch(r'(.+?)(From|To)',field)
@@ -281,7 +290,7 @@ for path, methods in SPEC['paths'].items():
   ROUTES[key]={'resource':owner,'inputs':inputs,'queries':queries,'outputs':outputs,'recordKey':'id' if 'id' in request else 'ids' if 'ids' in request and (owner not in GENERATED or path.endswith(('/status','/delete'))) else '', 'operation':op.get('operationId','')}
 # Search aliases and resource ownership are reviewed against SchemaFor and service calls.
 FILTER_OWNERS = {
- 'exportTask':'system:export-task','operLog':'monitor:oper-log','loginLog':'monitor:login-log','docCategory':'cms:doc-category',
+ 'exportTask':'system:export-task','operLog':'security:oper-log','loginLog':'security:login-log','docCategory':'cms:doc-category',
  'user':'system:user','role':'system:role','menu':'system:menu','dept':'system:dept','post':'system:post','notice':'system:notice','dictType':'system:dict-type','dictData':'system:dict-data','attachment':'system:attachment','cron':'system:cron','cronLog':'system:cron-log',
  'member':'member:tenant-member','memberGroup':'member:group','memberMenu':'member:menu','memberLevel':'member:level','memberNotice':'member:notice','memberCheckin':'member:checkin','memberPointsLog':'member:points-log','memberBalanceLog':'member:balance-log','memberLoginLog':'member:login-log',
  'cmsArticle':'cms:article','configApp':'config-center:app','configEnvironment':'config-center:environment','configCluster':'config-center:cluster','configNamespace':'config-center:namespace','configLink':'config-center:link','configItem':'config-center:item','configRelease':'config-center:release','configInstance':'config-center:instance',
@@ -321,6 +330,8 @@ for owner,info in RESOURCES.items():
  for key,field in info['fields'].items():
   deps=list(field.get('sources',[]))
   if key in SOURCES:deps+=SOURCES[key]
+  if key=='accountCount' and owner in ('security:login-log','member:login-log'):
+   deps += [owner+'.username',owner+('.userId' if owner=='security:login-log' else '.memberId')]
   if key in {'avatarUrl','avatarAttachmentId'} and 'avatar' in info['fields']:deps.append(owner+'.avatar')
   if key.endswith('Name') and key[:-4]+'Id' in info['fields']:deps.append(owner+'.'+key[:-4]+'Id')
   if key.endswith('Url') and key[:-3]+'Id' in info['fields']:deps.append(owner+'.'+key[:-3]+'Id')
@@ -376,7 +387,7 @@ for owner,info in RESOURCES.items():
   if key in {'clusterName','clusterCode'} and owner.startswith('config-center:'):sources.append('config-center:cluster.'+('name' if key.endswith('Name') else 'code'))
   if owner=='tenant' and key.startswith('quotas.') and leaf in {'overrideVal','effectiveValue'}:sources.append('tenant.quotaOverrides')
   # 服务监控的慢请求明细读的是操作日志，操作日志里隐藏的用户名和访问地址在这里也要隐藏。
-  if owner=='monitor:server' and key in {'slowRequests.username','slowRequests.url'}:sources.append('monitor:oper-log.'+leaf)
+  if owner=='monitor:server' and key in {'slowRequests.username','slowRequests.url'}:sources.append('security:oper-log.'+leaf)
   if sources:field['sources']=sorted(set(sources))
 # Source columns for API projections of managed JSON settings.
 for info in RESOURCES.values():
@@ -409,7 +420,7 @@ for aliases in physical.values():
 # visible. Totals without a hidden grouping value retain normal row-scope rules.
 AGGREGATES={
  'GET /admin/job-center/overview':('job-center:job',{'enabledJobCount':'job-center:job.status','runningExecutionCount':'job-center:execution.status','todayExecutionCount':'job-center:execution.createdAt','todaySuccessCount':'job-center:execution.status','todayFailedCount':'job-center:execution.status','onlineAgentCount':'agent-manager:node.status'}),
- 'GET /admin/dashboard/stats':('system:user',{'registerTrend':'system:user.createdAt','activeTrend':'monitor:login-log.createdAt','overview.todayLoginCount':'monitor:login-log.createdAt'}),
+ 'GET /admin/dashboard/stats':('system:user',{'registerTrend':'system:user.createdAt','activeTrend':'security:login-log.loginTime','overview.todayLoginCount':'security:login-log.loginTime'}),
  'GET /admin/monitor/overview':('monitor:request',{'summary.errorRate':'monitor:request.errorCount','summary.p95Ms':'monitor:request.p95Ms','summary.slowCount':'monitor:request.slowCount','summary.activeMemberCount':'member:login-log.createdAt','summary.firingAlertCount':'monitor:alert-incident.status'}),
 }
 for route,(owner,outputs) in AGGREGATES.items():

@@ -206,7 +206,8 @@
     "platform": "Plattformverwaltung",
     "dev": "Entwicklertools",
     "tenant": "Mandantenverwaltung",
-    "notification-center": "Benachrichtigungen"
+    "notification-center": "Benachrichtigungen",
+    "security": "Sicherheitscenter"
   },
   "functionPrerequisite": "Diese Rolle hat noch keine Funktionsberechtigung für diese Ressource. Die Feldeinstellungen bleiben erhalten; für den Zugriff müssen weiterhin Funktionsberechtigung und Datenbereich erfüllt sein.",
   "sourceConstraint": "Dieses Feld ist zusätzlich durch folgende Quellfelder eingeschränkt:",
@@ -223,6 +224,7 @@
     "monitor": "Systemüberwachung",
     "tools": "Allgemeine und Entwicklertools",
     "other": "Sonstige Ressourcen",
-    "notification-center": "Benachrichtigungen"
+    "notification-center": "Benachrichtigungen",
+    "security": "Sicherheitscenter"
   }
 }

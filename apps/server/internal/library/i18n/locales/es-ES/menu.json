@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "Gestionar política de cuenta",
   "menu.seed.TenantMemberDelivery": "Verificación y avisos",
   "menu.seed.TenantMemberDevice": "Cerrar sesión del dispositivo",
-  "menu.seed.TenantMemberSecurity": "Seguridad de la cuenta"
+  "menu.seed.TenantMemberSecurity": "Seguridad de la cuenta",
+  "menu.seed.SecurityCenter": "Centro de seguridad",
+  "menu.seed.LoginAlerts": "Accesos inusuales",
+  "menu.seed.LoginPolicy": "Políticas de acceso",
+  "menu.seed.IpAccess": "Control de acceso IP",
+  "menu.seed.NetworkSecurity": "Seguridad de red",
+  "menu.seed.LoginPolicyView": "Ver Políticas de acceso",
+  "menu.seed.LoginPolicyEdit": "Editar Políticas de acceso",
+  "menu.seed.NetworkSecurityView": "Ver Seguridad de red",
+  "menu.seed.NetworkSecurityEdit": "Editar Seguridad de red",
+  "menu.seed.IpAllowlistView": "Ver Lista de IP permitidas para iniciar sesión en la consola de administración",
+  "menu.seed.IpAllowlistEdit": "Editar Lista de IP permitidas para iniciar sesión en la consola de administración",
+  "menu.seed.IpBlocklistView": "Ver Lista global de IP bloqueadas",
+  "menu.seed.IpBlocklistEdit": "Editar Lista global de IP bloqueadas",
+  "menu.seed.AdminLoginAlerts": "Ver Accesos inusuales (Administradores)",
+  "menu.seed.MemberLoginAlerts": "Ver Accesos inusuales (Miembros)"
 }

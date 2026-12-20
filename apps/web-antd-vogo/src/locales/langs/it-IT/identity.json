@@ -48,7 +48,7 @@
   "disabledAttr": "Attributo di disattivazione (obbligatorio per OpenLDAP)",
   "disabledValue": "Valore di disattivazione (obbligatorio per OpenLDAP)",
   "caPem": "Certificato CA personalizzato (PEM, facoltativo)",
-  "ldapHint": "La connessione richiede la verifica dei certificati. L'\"host:porta\" del server di directory deve essere aggiunto da un amministratore della piattaforma in \"Impostazioni di sistema → Sicurezza → Server LDAP a cui le origini di identità possono connettersi\"; non è possibile disattivare la verifica TLS da questa pagina.",
+  "ldapHint": "La connessione richiede la verifica dei certificati. L'\"host:porta\" del server di directory deve essere aggiunto da un amministratore della piattaforma in \"Centro sicurezza → Sicurezza di rete → Sicurezza dei provider di identità → Server LDAP a cui le origini di identità possono connettersi\"; non è possibile disattivare la verifica TLS da questa pagina.",
   "appId": "App ID / App Key dell'applicazione",
   "corpId": "Corp ID dell'azienda",
   "agentId": "Agent ID dell'applicazione",

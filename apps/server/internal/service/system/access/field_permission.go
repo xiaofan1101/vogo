@@ -104,7 +104,7 @@ func FieldPermissionInputError(key string, params ...i18n.Params) error {
 // CurrentFieldPolicy resolves effective roles again for every request/background
 // export. It never trusts client supplied field modes or stale frontend state.
 func CurrentFieldPolicy(ctx context.Context) (fieldpolicy.Policy, error) {
-	return currentFieldPolicyInTenant(ctx)
+	return FieldPolicyForResource(ctx, "")
 }
 
 // LocalizeFieldResources 按请求语言选字段权限目录里资源和字段的名称（目录里存了中英文两份），返回新的列表。

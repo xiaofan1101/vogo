@@ -19,7 +19,7 @@ func TestDeletedViewModePermissionsPostgres(t *testing.T) {
 	cfg := New()
 	check := func(ctx context.Context, visible bool, want string) {
 		t.Helper()
-		settings, err := cfg.Settings(ctx)
+		settings, err := cfg.settings(ctx, SystemPage)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -42,7 +42,7 @@ func TestDeletedViewModePermissionsPostgres(t *testing.T) {
 				t.Fatalf("expected forbidden for save/reset, got %v", err)
 			}
 		}
-		changes, err := cfg.Changes(ctx, model.ConfigChangeListInput{Page: 1, PageSize: 10, Key: key})
+		changes, err := cfg.changes(ctx, SystemPage, model.ConfigChangeListInput{Page: 1, PageSize: 10, Key: key})
 		if err != nil || changes.Total != 0 {
 			t.Fatalf("hidden setting in history: %+v err=%v", changes, err)
 		}
@@ -52,7 +52,7 @@ func TestDeletedViewModePermissionsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		check(ctx, true, "right")
 		history := model.ConfigChangeListInput{Page: 1, PageSize: 10, Key: key}
-		before, err := cfg.Changes(ctx, history)
+		before, err := cfg.changes(ctx, SystemPage, history)
 		if err != nil {
 			return err
 		}
@@ -80,7 +80,7 @@ func TestDeletedViewModePermissionsPostgres(t *testing.T) {
 		}
 		deny(ctx)
 		check(admin, true, "inline")
-		changes, err := cfg.Changes(admin, history)
+		changes, err := cfg.changes(admin, SystemPage, history)
 		if err != nil || changes.Total != before.Total+2 {
 			t.Fatalf("expected two audited updates, got %+v err=%v", changes, err)
 		}

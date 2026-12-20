@@ -10,6 +10,7 @@ type SecurityReq struct {
 }
 
 type SecurityRes struct {
+	Username          string            `json:"username,omitempty" dc:"当前账号名，具备账号名查看权限时返回"`
 	Active            bool              `json:"active" dc:"账号当前能否登录：启用、在有效期内且未锁定"`
 	Local             bool              `json:"local"`
 	MfaEnabled        bool              `json:"mfaEnabled"`

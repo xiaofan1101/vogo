@@ -24,7 +24,7 @@ func (s *OperLogService) List(ctx context.Context, req *model.OperLogListInput) 
 	if err := validateOperationLogModule(req.Module); err != nil {
 		return nil, err
 	}
-	ctx, policyErr := systemaccess.PrepareExportReadContext(ctx, "monitor:oper-log", req)
+	ctx, policyErr := systemaccess.PrepareExportReadContext(ctx, "security:oper-log", req)
 	if policyErr != nil {
 		return nil, policyErr
 	}
@@ -65,10 +65,7 @@ func (s *OperLogService) ListTx(ctx context.Context, tx gdb.TX, tenantId string,
 			model = model.Where("l.status", req.Status)
 		}
 		model = createdAt.Apply(model, "l.created_at")
-		return systemaccess.ApplyDataScopeModelCondition(model, systemaccess.DataScopeColumns{
-			Alias:        "l",
-			UserIdColumn: "user_id",
-		}, dataScope)
+		return applyLogAccountScope(ctx, tx, model, tenantId, dataScope)
 	}
 
 	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())

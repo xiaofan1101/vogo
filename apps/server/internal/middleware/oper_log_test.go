@@ -356,3 +356,20 @@ func TestOperatorCodeNeverAppearsInOperationBody(t *testing.T) {
 		}
 	}
 }
+
+func TestSecuritySettingsAuditKeepsSectionWithoutExposingPolicyValues(t *testing.T) {
+	body := `{"section":"ip-allowlist","values":{"security.login.adminIpAllowlist":"203.0.113.5 # office"},"reset":["security.login.adminIpAllowlist"]}`
+	got := sanitizeOperationBody("/api/v1/admin/config/security/settings", body)
+	if strings.Contains(got, "203.0.113.5") || strings.Contains(got, "office") || strings.Contains(got, "adminIpAllowlist") || !strings.Contains(got, "ip-allowlist") {
+		t.Fatalf("expected the section, but no policy values, in the audit log: %s", got)
+	}
+}
+
+func TestLoginAlertExportAuditHidesReasonFilter(t *testing.T) {
+	for _, action := range []string{"preview", "create"} {
+		got := sanitizeOperationBody("/api/v1/admin/export-task/"+action, `{"exportType":"login_log","query":{"alertReason":"device","status":1}}`)
+		if strings.Contains(got, "device") || !strings.Contains(got, "login_log") {
+			t.Errorf("incorrect export audit: %s", got)
+		}
+	}
+}

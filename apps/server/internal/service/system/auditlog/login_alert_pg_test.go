@@ -11,6 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
+	"vogo/internal/model"
 	"vogo/internal/test/bizfixture"
 )
 
@@ -35,12 +36,20 @@ func TestAdminLoginAlertsOnNewDeviceOrLocationPostgres(t *testing.T) {
 		for _, step := range []struct {
 			device, ip string
 			alerts     int
+			pending    bool
 		}{
-			{home, "114.114.114.114", 0},
-			{home, "114.114.114.114", 0},
-			{other, "114.114.114.114", 1},
-			{home, "202.96.128.86", 2},
+			{home, "114.114.114.114", 0, false},
+			{home, "114.114.114.114", 0, false},
+			{other, "114.114.114.114", 1, true},
+			{home, "202.96.128.86", 2, true},
 		} {
+			// 未完成二次验证的审计记录不能让新设备或新地点成为已知环境。
+			if step.pending {
+				at := bizctx.WithValues(ctx, bizctx.Values{ClientIP: step.ip, DeviceID: step.device})
+				if err := NewLoginLogService().Record(at, consts.DefaultTenantId, f.Actor, "alert-test", true, LoginMfaPendingKey); err != nil {
+					return err
+				}
+			}
 			if err := login(step.device, step.ip); err != nil {
 				return err
 			}
@@ -59,6 +68,19 @@ func TestAdminLoginAlertsOnNewDeviceOrLocationPostgres(t *testing.T) {
 		location, err := tx.GetValue(`SELECT location FROM sys_login_log WHERE tenant_id=$1 AND user_id=$2 ORDER BY login_time DESC, id DESC LIMIT 1`, consts.DefaultTenantId, f.Actor)
 		if err != nil || location.String() != "中国 广东省 广州市" {
 			return fmt.Errorf("the login log must record the location, got %q %v", location.String(), err)
+		}
+		in := model.LoginAlertInput{Username: "alert-test", Page: 1, PageSize: 1}
+		alertRows, err := NewLoginLogService().Alerts(ctx, in)
+		if err != nil {
+			return err
+		}
+		if alertRows.Total != 2 || alertRows.DeviceCount != 1 || alertRows.LocationCount != 1 || alertRows.BothCount != 0 || alertRows.AccountCount != 1 || len(alertRows.Items) != 1 || alertRows.Items[0].AccountId != f.Actor || alertRows.Items[0].AlertReason != "location" || alertRows.Items[0].LoginTime == nil {
+			t.Fatalf("alert summary/page: %+v", alertRows)
+		}
+		in.AlertReason = "device"
+		alertRows, err = NewLoginLogService().Alerts(ctx, in)
+		if err != nil || alertRows.Total != 1 || alertRows.Items[0].AlertReason != "device" {
+			t.Fatalf("reason filter: %+v %v", alertRows, err)
 		}
 		return nil
 	})

@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "Manage account policy",
   "menu.seed.TenantMemberDelivery": "Verification and notices",
   "menu.seed.TenantMemberDevice": "Sign out device",
-  "menu.seed.TenantMemberSecurity": "Account security"
+  "menu.seed.TenantMemberSecurity": "Account security",
+  "menu.seed.SecurityCenter": "Security Center",
+  "menu.seed.LoginAlerts": "Unusual sign-ins",
+  "menu.seed.LoginPolicy": "Sign-in policies",
+  "menu.seed.IpAccess": "IP access control",
+  "menu.seed.NetworkSecurity": "Network security",
+  "menu.seed.LoginPolicyView": "View Sign-in policies",
+  "menu.seed.LoginPolicyEdit": "Edit Sign-in policies",
+  "menu.seed.NetworkSecurityView": "View Network security",
+  "menu.seed.NetworkSecurityEdit": "Edit Network security",
+  "menu.seed.IpAllowlistView": "View Admin sign-in IP allowlist",
+  "menu.seed.IpAllowlistEdit": "Edit Admin sign-in IP allowlist",
+  "menu.seed.IpBlocklistView": "View Global IP blocklist",
+  "menu.seed.IpBlocklistEdit": "Edit Global IP blocklist",
+  "menu.seed.AdminLoginAlerts": "View Unusual sign-ins (Admin users)",
+  "menu.seed.MemberLoginAlerts": "View Unusual sign-ins (Members)"
 }

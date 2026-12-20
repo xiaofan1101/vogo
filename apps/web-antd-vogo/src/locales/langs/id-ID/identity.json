@@ -48,7 +48,7 @@
   "disabledAttr": "Atribut penanda nonaktif (wajib untuk OpenLDAP)",
   "disabledValue": "Nilai penanda nonaktif (wajib untuk OpenLDAP)",
   "caPem": "Sertifikat CA kustom (PEM, opsional)",
-  "ldapHint": "Koneksi wajib mengaktifkan validasi sertifikat. “Host:port” server direktori harus ditambahkan oleh administrator platform di “Konfigurasi sistem → Keamanan → Server LDAP yang boleh dihubungkan sumber identitas”; validasi TLS tidak boleh dinonaktifkan di halaman.",
+  "ldapHint": "Koneksi wajib mengaktifkan validasi sertifikat. “Host:port” server direktori harus ditambahkan oleh administrator platform di “Pusat keamanan → Keamanan jaringan → Keamanan penyedia identitas → Server LDAP yang boleh dihubungkan sumber identitas”; validasi TLS tidak boleh dinonaktifkan di halaman.",
   "appId": "App ID / App Key aplikasi",
   "corpId": "Corp ID perusahaan",
   "agentId": "Agent ID aplikasi",

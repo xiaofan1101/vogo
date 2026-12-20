@@ -92,5 +92,11 @@
   "MySubscription": "باقتي",
   "TenantDataExport": "تصدير البيانات",
   "ServerCenter": "مركز Server",
-  "ServerNodes": "إدارة العقد"
+  "ServerNodes": "إدارة العقد",
+  "SecurityCenter": "مركز الأمان",
+  "LoginAlerts": "تسجيلات دخول غير معتادة",
+  "LoginPolicy": "سياسات تسجيل الدخول",
+  "IpAccess": "التحكم في الوصول حسب IP",
+  "NetworkSecurity": "أمان الشبكة",
+  "ServerEncryption": "المفتاح الرئيسي للتشفير"
 }

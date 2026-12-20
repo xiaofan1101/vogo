@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "發送驗證碼",
   "operlog.actions.seo": "儲存 SEO",
   "operlog.actions.set-members": "調整分組成員",
+  "operlog.actions.alerts": "異常登入",
   "operlog.actions.settings": "系統設定",
   "operlog.actions.setup": "開始綁定兩步驟驗證",
   "operlog.actions.shard-attempts": "分片執行嘗試",

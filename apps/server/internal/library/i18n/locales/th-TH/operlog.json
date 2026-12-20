@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "ส่งรหัสยืนยัน",
   "operlog.actions.seo": "บันทึก SEO",
   "operlog.actions.set-members": "ปรับสมาชิกของกลุ่ม",
+  "operlog.actions.alerts": "การเข้าสู่ระบบผิดปกติ",
   "operlog.actions.settings": "การตั้งค่าระบบ",
   "operlog.actions.setup": "เริ่มผูกการยืนยันตัวตนสองขั้นตอน",
   "operlog.actions.shard-attempts": "ความพยายามรันชาร์ด",

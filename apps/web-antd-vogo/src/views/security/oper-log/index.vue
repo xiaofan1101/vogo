@@ -12,6 +12,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
@@ -24,6 +25,7 @@ import { getInclusiveFilterRange } from '#/utils/list-filters';
 import { labelValue } from '#/utils/list-text';
 
 defineOptions({ name: 'OperLogManagement' });
+useFieldAccess('security:oper-log');
 const { listExport, setListExport } = useListExport();
 const loading = ref(false);
 const dataSource = ref<OperLogApi.Item[]>([]);
@@ -168,7 +170,11 @@ onMounted(() => {
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">
-        <a-form-item :label="$t('system.texts.operationModule')">
+        <a-form-item
+          data-field-query
+          data-field="title"
+          :label="$t('system.texts.operationModule')"
+        >
           <a-select
             v-model:value="searchForm.module"
             data-test="oper-log-module-filter"
@@ -180,7 +186,11 @@ onMounted(() => {
             show-search
           />
         </a-form-item>
-        <a-form-item :label="$t('system.texts.operationTarget')">
+        <a-form-item
+          data-field-query
+          data-field="targetIds"
+          :label="$t('system.texts.operationTarget')"
+        >
           <a-input
             v-model:value="searchForm.target"
             allow-clear
@@ -188,14 +198,14 @@ onMounted(() => {
             :placeholder="$t('system.texts.enterAnOperationTarget')"
           />
         </a-form-item>
-        <a-form-item :label="$t('system.texts.operator')">
+        <a-form-item data-field-query data-field="username" :label="$t('system.texts.operator')">
           <a-input
             v-model:value="searchForm.username"
             allow-clear
             :placeholder="$t('system.texts.enterAnOperator')"
           />
         </a-form-item>
-        <a-form-item :label="$t('system.texts.status')">
+        <a-form-item data-field-query data-field="status" :label="$t('system.texts.status')">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
@@ -207,7 +217,11 @@ onMounted(() => {
             <a-select-option :value="3">{{ $t('system.texts.auditPending') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('system.texts.operationTime')">
+        <a-form-item
+          data-field-query
+          data-field="createdAt"
+          :label="$t('system.texts.operationTime')"
+        >
           <HistoryRangePicker v-model:value="searchForm.dateRange" />
         </a-form-item>
         <a-form-item>

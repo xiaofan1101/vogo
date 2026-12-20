@@ -11483,6 +11483,116 @@
         "properties": {},
         "type": "object"
       },
+      "vogo.api.admin.member.loginlog.v1.AlertItem": {
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "alertReason": {
+            "type": "string"
+          },
+          "browser": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "loginTime": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.member.loginlog.v1.AlertsReq": {
+        "properties": {
+          "alertReason": {
+            "description": "device 新设备，location 新地点，both 两者同时发生",
+            "enum": [
+              "device",
+              "location",
+              "both"
+            ],
+            "type": "string"
+          },
+          "beginTime": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "endTime": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "ip": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 10,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "username": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.member.loginlog.v1.AlertsRes": {
+        "properties": {
+          "accountCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "bothCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "deviceCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.member.loginlog.v1.AlertItem"
+            },
+            "type": "array"
+          },
+          "locationCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true，仅限制翻页范围，统计仍覆盖全部筛选结果",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.member.loginlog.v1.GetListReq": {
         "properties": {
           "createdFrom": {
@@ -12174,6 +12284,10 @@
           },
           "tenantMfaRequired": {
             "type": "boolean"
+          },
+          "username": {
+            "description": "当前账号名，具备账号名查看权限时返回",
+            "type": "string"
           },
           "validFrom": {
             "type": "string"
@@ -15325,8 +15439,126 @@
         },
         "type": "object"
       },
+      "vogo.api.admin.monitor.loginlog.v1.AlertItem": {
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "alertReason": {
+            "type": "string"
+          },
+          "browser": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "loginTime": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.monitor.loginlog.v1.AlertsReq": {
+        "properties": {
+          "alertReason": {
+            "description": "device 新设备，location 新地点，both 两者同时发生",
+            "enum": [
+              "device",
+              "location",
+              "both"
+            ],
+            "type": "string"
+          },
+          "beginTime": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "endTime": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "ip": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 10,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "username": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.monitor.loginlog.v1.AlertsRes": {
+        "properties": {
+          "accountCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "bothCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "deviceCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.monitor.loginlog.v1.AlertItem"
+            },
+            "type": "array"
+          },
+          "locationCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true，仅限制翻页范围，统计仍覆盖全部筛选结果",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.monitor.loginlog.v1.GetListReq": {
         "properties": {
+          "alertReason": {
+            "enum": [
+              "device",
+              "location",
+              "both"
+            ],
+            "type": "string"
+          },
           "beginTime": {
             "maxLength": 40,
             "type": "string"
@@ -15396,6 +15628,9 @@
       },
       "vogo.api.admin.monitor.loginlog.v1.Item": {
         "properties": {
+          "alertReason": {
+            "type": "string"
+          },
           "browser": {
             "type": "string"
           },
@@ -17592,6 +17827,64 @@
         },
         "type": "object"
       },
+      "vogo.api.admin.system.changes.v1.SecurityChangesReq": {
+        "properties": {
+          "key": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "section": {
+            "description": "登录策略、后台白名单、全局黑名单或平台网络设置",
+            "enum": [
+              "login-policy",
+              "ip-allowlist",
+              "ip-blocklist",
+              "network"
+            ],
+            "type": "string"
+          },
+          "sortBy": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "sortDirection": {
+            "maxLength": 4,
+            "type": "string"
+          }
+        },
+        "required": [
+          "section"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.changes.v1.SecurityChangesRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.changes.v1.ChangeItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.system.channels.v1.GetListReq": {
         "properties": {},
         "type": "object"
@@ -17926,6 +18219,76 @@
         },
         "type": "object"
       },
+      "vogo.api.admin.system.config.v1.SecuritySettingsReq": {
+        "properties": {
+          "section": {
+            "description": "登录策略、后台白名单、全局黑名单或平台网络设置",
+            "enum": [
+              "login-policy",
+              "ip-allowlist",
+              "ip-blocklist",
+              "network"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "section"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.config.v1.SecuritySettingsRes": {
+        "properties": {
+          "clientIp": {
+            "description": "IP 访问控制页使用服务端识别的客户端地址",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.config.v1.Setting"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.config.v1.SecurityUpdateReq": {
+        "properties": {
+          "reset": {
+            "items": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "section": {
+            "description": "登录策略、后台白名单、全局黑名单或平台网络设置",
+            "enum": [
+              "login-policy",
+              "ip-allowlist",
+              "ip-blocklist",
+              "network"
+            ],
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxLength": 100,
+            "type": "object"
+          }
+        },
+        "required": [
+          "section"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.config.v1.SecurityUpdateRes": {
+        "properties": {},
+        "type": "object"
+      },
       "vogo.api.admin.system.config.v1.Setting": {
         "properties": {
           "defaultValue": {
@@ -17990,9 +18353,6 @@
       },
       "vogo.api.admin.system.config.v1.SettingsRes": {
         "properties": {
-          "clientIp": {
-            "type": "string"
-          },
           "groups": {
             "items": {
               "$ref": "#/components/schemas/vogo.api.admin.system.config.v1.Group"
@@ -25960,6 +26320,10 @@
           },
           "tenantMfaRequired": {
             "type": "boolean"
+          },
+          "username": {
+            "description": "当前账号名，具备账号名查看权限时返回",
+            "type": "string"
           },
           "validFrom": {
             "type": "string"
@@ -42339,6 +42703,341 @@
         "x-response-type": "GetListRes"
       }
     },
+    "/api/v1/admin/config/security/changes": {
+      "get": {
+        "operationId": "system.changes.SecurityChanges",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "section",
+            "required": true,
+            "schema": {
+              "description": "登录策略、后台白名单、全局黑名单或平台网络设置",
+              "enum": [
+                "login-policy",
+                "ip-allowlist",
+                "ip-blocklist",
+                "network"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortBy",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortDirection",
+            "required": false,
+            "schema": {
+              "maxLength": 4,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.changes.v1.SecurityChangesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取安全配置变更记录",
+        "tags": [
+          "安全中心"
+        ],
+        "x-permission": "security:login-policy:list,security:ip-allowlist:list,platform:ip-blocklist:list,platform:network-security:list",
+        "x-request-type": "SecurityChangesReq",
+        "x-response-type": "SecurityChangesRes"
+      }
+    },
+    "/api/v1/admin/config/security/settings": {
+      "get": {
+        "operationId": "system.config.SecuritySettings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "section",
+            "required": true,
+            "schema": {
+              "description": "登录策略、后台白名单、全局黑名单或平台网络设置",
+              "enum": [
+                "login-policy",
+                "ip-allowlist",
+                "ip-blocklist",
+                "network"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.config.v1.SecuritySettingsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取安全配置",
+        "tags": [
+          "安全中心"
+        ],
+        "x-permission": "security:login-policy:list,security:ip-allowlist:list,platform:ip-blocklist:list,platform:network-security:list",
+        "x-request-type": "SecuritySettingsReq",
+        "x-response-type": "SecuritySettingsRes"
+      },
+      "post": {
+        "operationId": "system.config.SecurityUpdate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.config.v1.SecurityUpdateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.config.v1.SecurityUpdateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改安全配置",
+        "tags": [
+          "安全中心"
+        ],
+        "x-permission": "security:login-policy:edit,security:ip-allowlist:edit,platform:ip-blocklist:edit,platform:network-security:edit",
+        "x-request-type": "SecurityUpdateReq",
+        "x-response-type": "SecurityUpdateRes"
+      }
+    },
     "/api/v1/admin/config/settings": {
       "get": {
         "operationId": "system.config.Settings",
@@ -54668,7 +55367,7 @@
         "tags": [
           "日志外发"
         ],
-        "x-permission": "monitor:log-forward:list",
+        "x-permission": "system:log-forward:list",
         "x-request-type": "BacklogReq",
         "x-response-type": "BacklogRes"
       }
@@ -54759,7 +55458,7 @@
         "tags": [
           "日志外发"
         ],
-        "x-permission": "monitor:log-forward:manage",
+        "x-permission": "system:log-forward:manage",
         "x-request-type": "CreateReq",
         "x-response-type": "CreateRes"
       }
@@ -54850,7 +55549,7 @@
         "tags": [
           "日志外发"
         ],
-        "x-permission": "monitor:log-forward:manage",
+        "x-permission": "system:log-forward:manage",
         "x-request-type": "DeleteReq",
         "x-response-type": "DeleteRes"
       }
@@ -54931,7 +55630,7 @@
         "tags": [
           "日志外发"
         ],
-        "x-permission": "monitor:log-forward:list",
+        "x-permission": "system:log-forward:list",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
       }
@@ -55022,7 +55721,7 @@
         "tags": [
           "日志外发"
         ],
-        "x-permission": "monitor:log-forward:list",
+        "x-permission": "system:log-forward:list",
         "x-request-type": "NoticesReq",
         "x-response-type": "NoticesRes"
       }
@@ -55113,7 +55812,7 @@
         "tags": [
           "日志外发"
         ],
-        "x-permission": "monitor:log-forward:manage",
+        "x-permission": "system:log-forward:manage",
         "x-request-type": "ResendReq",
         "x-response-type": "ResendRes"
       }
@@ -55204,7 +55903,7 @@
         "tags": [
           "日志外发"
         ],
-        "x-permission": "monitor:log-forward:manage",
+        "x-permission": "system:log-forward:manage",
         "x-request-type": "StatusReq",
         "x-response-type": "StatusRes"
       }
@@ -55295,7 +55994,7 @@
         "tags": [
           "日志外发"
         ],
-        "x-permission": "monitor:log-forward:manage",
+        "x-permission": "system:log-forward:manage",
         "x-request-type": "TestConnectionReq",
         "x-response-type": "TestConnectionRes"
       }
@@ -55386,9 +56085,165 @@
         "tags": [
           "日志外发"
         ],
-        "x-permission": "monitor:log-forward:manage",
+        "x-permission": "system:log-forward:manage",
         "x-request-type": "UpdateReq",
         "x-response-type": "UpdateRes"
+      }
+    },
+    "/api/v1/admin/login-log/alerts": {
+      "get": {
+        "operationId": "monitor.loginlog.Alerts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "username",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ip",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "alertReason",
+            "required": false,
+            "schema": {
+              "description": "device 新设备，location 新地点，both 两者同时发生",
+              "enum": [
+                "device",
+                "location",
+                "both"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beginTime",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "endTime",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.monitor.loginlog.v1.AlertsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查询后台异常登录",
+        "tags": [
+          "安全中心"
+        ],
+        "x-permission": "security:admin-alert:list",
+        "x-request-type": "AlertsReq",
+        "x-response-type": "AlertsRes"
       }
     },
     "/api/v1/admin/login-log/list": {
@@ -55483,6 +56338,19 @@
           },
           {
             "in": "query",
+            "name": "alertReason",
+            "required": false,
+            "schema": {
+              "enum": [
+                "device",
+                "location",
+                "both"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "exactTotal",
             "required": false,
             "schema": {
@@ -55564,7 +56432,7 @@
         "tags": [
           "登录日志管理"
         ],
-        "x-permission": "monitor:login-log:list",
+        "x-permission": "security:login-log:list",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
       }
@@ -57750,6 +58618,162 @@
         "x-permission": "member:tenant-member:list",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
+      }
+    },
+    "/api/v1/admin/member/login-log/alerts": {
+      "get": {
+        "operationId": "member.loginlog.Alerts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "username",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ip",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "alertReason",
+            "required": false,
+            "schema": {
+              "description": "device 新设备，location 新地点，both 两者同时发生",
+              "enum": [
+                "device",
+                "location",
+                "both"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beginTime",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "endTime",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.member.loginlog.v1.AlertsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查询会员异常登录",
+        "tags": [
+          "安全中心"
+        ],
+        "x-permission": "security:member-alert:list",
+        "x-request-type": "AlertsReq",
+        "x-response-type": "AlertsRes"
       }
     },
     "/api/v1/admin/member/login-log/list": {
@@ -65926,7 +66950,7 @@
         "tags": [
           "在线用户"
         ],
-        "x-permission": "monitor:online:kick",
+        "x-permission": "security:online:kick",
         "x-request-type": "KickReq",
         "x-response-type": "KickRes"
       }
@@ -66007,7 +67031,7 @@
         "tags": [
           "在线用户"
         ],
-        "x-permission": "monitor:online:list",
+        "x-permission": "security:online:list",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
       }
@@ -67151,7 +68175,7 @@
         "tags": [
           "操作日志管理"
         ],
-        "x-permission": "monitor:oper-log:list",
+        "x-permission": "security:oper-log:list",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
       }
@@ -67232,7 +68256,7 @@
         "tags": [
           "操作日志管理"
         ],
-        "x-permission": "monitor:oper-log:list",
+        "x-permission": "security:oper-log:list",
         "x-request-type": "ModulesReq",
         "x-response-type": "ModulesRes"
       }
@@ -67324,7 +68348,7 @@
         "tags": [
           "操作日志管理"
         ],
-        "x-permission": "monitor:oper-log:list",
+        "x-permission": "security:oper-log:list",
         "x-request-type": "TenantActivitiesReq",
         "x-response-type": "TenantActivitiesRes"
       }
@@ -75474,7 +76498,7 @@
         "tags": [
           "性能诊断"
         ],
-        "x-permission": "monitor:profiling:list",
+        "x-permission": "server-center:profiling:list",
         "x-request-type": "AnalysisReq",
         "x-response-type": "ProfilingAnalysisRes"
       }
@@ -75565,7 +76589,7 @@
         "tags": [
           "性能诊断"
         ],
-        "x-permission": "monitor:profiling:collect",
+        "x-permission": "server-center:profiling:collect",
         "x-request-type": "CollectReq",
         "x-response-type": "ProfilingCollectRes"
       }
@@ -75656,7 +76680,7 @@
         "tags": [
           "性能诊断"
         ],
-        "x-permission": "monitor:profiling:delete",
+        "x-permission": "server-center:profiling:delete",
         "x-request-type": "DeleteReq",
         "x-response-type": "ProfilingDeleteRes"
       }
@@ -75749,7 +76773,7 @@
         "tags": [
           "性能诊断"
         ],
-        "x-permission": "monitor:profiling:list",
+        "x-permission": "server-center:profiling:list",
         "x-request-type": "DownloadReq",
         "x-response-type": "ProfilingDownloadRes"
       }
@@ -75830,7 +76854,7 @@
         "tags": [
           "性能诊断"
         ],
-        "x-permission": "monitor:profiling:list",
+        "x-permission": "server-center:profiling:list",
         "x-request-type": "GetListReq",
         "x-response-type": "ProfilingListRes"
       }
@@ -75911,7 +76935,7 @@
         "tags": [
           "性能诊断"
         ],
-        "x-permission": "monitor:profiling:collect",
+        "x-permission": "server-center:profiling:collect",
         "x-request-type": "TargetsReq",
         "x-response-type": "ProfilingTargetsRes"
       }
@@ -82809,7 +83833,7 @@
         "tags": [
           "用户管理"
         ],
-        "x-permission": "system:user:policy,system:user:device,system:user:delivery,system:user:lock,system:user:unlock,system:user:resetMfa,monitor:online:kick",
+        "x-permission": "system:user:policy,system:user:device,system:user:delivery,system:user:lock,system:user:unlock,system:user:resetMfa,security:online:kick",
         "x-request-type": "ManageSecurityReq",
         "x-response-type": "ManageSecurityRes"
       }

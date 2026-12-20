@@ -24,7 +24,7 @@ import (
 // 按模块筛选操作日志：只列出选中模块的记录，操作名称里碰巧带着这个模块名的其他模块记录不算。
 func TestOperationLogListFiltersByModulePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"monitor:oper-log:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"security:oper-log:list"}); err != nil {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
@@ -72,7 +72,7 @@ func TestOperationLogListFiltersByModulePostgres(t *testing.T) {
 // 多个历史用户名的记录交错且时间相同时，按模块和用户名筛选的分页不丢不重，升序和隐藏字段也按同样条件处理。
 func TestOperationLogModuleUsernamePagesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"monitor:oper-log:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"security:oper-log:list"}); err != nil {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
@@ -121,7 +121,7 @@ func TestOperationLogModuleUsernamePagesPostgres(t *testing.T) {
 			return err
 		}
 		for _, field := range []string{"title", "username"} {
-			hidden := fieldpolicy.With(ctx, fieldpolicy.Policy{"monitor:oper-log." + field: "hidden"}, "monitor:oper-log")
+			hidden := fieldpolicy.With(ctx, fieldpolicy.Policy{"security:oper-log." + field: "hidden"}, "security:oper-log")
 			if err := check(hidden, 1, 0); err != nil {
 				return err
 			}

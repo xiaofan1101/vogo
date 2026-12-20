@@ -84,6 +84,36 @@
           "sensitive": false
         },
         {
+          "code": "system:user:forcePasswordChange",
+          "name": "强制改密",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:user:security",
+          "name": "账号安全",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:user:policy",
+          "name": "管理账号策略",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:user:delivery",
+          "name": "验证与通知",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:user:device",
+          "name": "该设备下线",
+          "read": false,
+          "sensitive": false
+        },
+        {
           "code": "system:user:deleted:list",
           "name": "查询已删除用户",
           "read": true,
@@ -1485,19 +1515,115 @@
       "platformOnly": false
     },
     {
-      "id": "301",
-      "name": "在线用户",
-      "module": "系统监控",
-      "path": "/monitor/online",
+      "id": "2501",
+      "name": "异常登录",
+      "module": "安全中心",
+      "path": "/security/login-alerts",
       "actions": [
         {
-          "code": "monitor:online:list",
+          "code": "security:admin-alert:list",
+          "name": "查看后台用户异常登录",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "security:member-alert:list",
+          "name": "查看会员异常登录",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "2502",
+      "name": "登录安全策略",
+      "module": "安全中心",
+      "path": "/security/login-policy",
+      "actions": [
+        {
+          "code": "security:login-policy:list",
+          "name": "查看登录安全策略",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "security:login-policy:edit",
+          "name": "修改登录安全策略",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "2503",
+      "name": "IP 访问控制",
+      "module": "安全中心",
+      "path": "/security/ip-access",
+      "actions": [
+        {
+          "code": "security:ip-allowlist:list",
+          "name": "查看后台登录 IP 白名单",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "security:ip-allowlist:edit",
+          "name": "修改后台登录 IP 白名单",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "platform:ip-blocklist:list",
+          "name": "查看全局 IP 黑名单",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "platform:ip-blocklist:edit",
+          "name": "修改全局 IP 黑名单",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "2504",
+      "name": "网络安全",
+      "module": "安全中心",
+      "path": "/security/network",
+      "actions": [
+        {
+          "code": "platform:network-security:list",
+          "name": "查看网络安全",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "platform:network-security:edit",
+          "name": "修改网络安全",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": true
+    },
+    {
+      "id": "301",
+      "name": "在线用户",
+      "module": "安全中心",
+      "path": "/security/online",
+      "actions": [
+        {
+          "code": "security:online:list",
           "name": "查看在线用户",
           "read": true,
           "sensitive": false
         },
         {
-          "code": "monitor:online:kick",
+          "code": "security:online:kick",
           "name": "踢出在线用户",
           "read": false,
           "sensitive": true
@@ -1523,11 +1649,11 @@
     {
       "id": "303",
       "name": "操作日志",
-      "module": "系统监控",
-      "path": "/monitor/oper-log",
+      "module": "安全中心",
+      "path": "/security/oper-log",
       "actions": [
         {
-          "code": "monitor:oper-log:list",
+          "code": "security:oper-log:list",
           "name": "查看操作日志",
           "read": true,
           "sensitive": false
@@ -1538,11 +1664,11 @@
     {
       "id": "304",
       "name": "登录日志",
-      "module": "系统监控",
-      "path": "/monitor/login-log",
+      "module": "安全中心",
+      "path": "/security/login-log",
       "actions": [
         {
-          "code": "monitor:login-log:list",
+          "code": "security:login-log:list",
           "name": "查看登录日志",
           "read": true,
           "sensitive": false
@@ -1655,17 +1781,17 @@
     {
       "id": "309",
       "name": "日志外发",
-      "module": "系统监控",
-      "path": "/monitor/log-forward",
+      "module": "系统管理",
+      "path": "/system/log-forward",
       "actions": [
         {
-          "code": "monitor:log-forward:list",
+          "code": "system:log-forward:list",
           "name": "查看日志外发",
           "read": true,
           "sensitive": false
         },
         {
-          "code": "monitor:log-forward:manage",
+          "code": "system:log-forward:manage",
           "name": "管理日志外发",
           "read": false,
           "sensitive": false
@@ -1676,29 +1802,29 @@
     {
       "id": "310",
       "name": "性能诊断",
-      "module": "系统监控",
-      "path": "/monitor/profiling",
+      "module": "Server中心",
+      "path": "/server-center/profiling",
       "actions": [
         {
-          "code": "monitor:profiling:list",
+          "code": "server-center:profiling:list",
           "name": "查看性能剖析",
           "read": true,
           "sensitive": false
         },
         {
-          "code": "monitor:profiling:collect",
+          "code": "server-center:profiling:collect",
           "name": "采集性能剖析",
           "read": false,
           "sensitive": false
         },
         {
-          "code": "monitor:profiling:delete",
+          "code": "server-center:profiling:delete",
           "name": "删除性能剖析",
           "read": false,
           "sensitive": true
         }
       ],
-      "platformOnly": false
+      "platformOnly": true
     },
     {
       "id": "402",
@@ -1727,6 +1853,18 @@
         {
           "code": "tenant:status",
           "name": "启停租户",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:batch-status",
+          "name": "批量启停租户",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:export",
+          "name": "导出租户",
           "read": false,
           "sensitive": false
         },
@@ -1797,6 +1935,12 @@
           "code": "tenant:package:list",
           "name": "查看套餐",
           "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:export",
+          "name": "导出套餐",
+          "read": false,
           "sensitive": false
         },
         {
@@ -1883,6 +2027,12 @@
         {
           "code": "tenant:commerce:contract",
           "name": "合同管理",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:commerce:batch-close",
+          "name": "批量关闭订单",
           "read": false,
           "sensitive": false
         },
@@ -2160,6 +2310,54 @@
           "name": "重置会员二次验证",
           "read": false,
           "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:security",
+          "name": "账号安全",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:policy",
+          "name": "管理账号策略",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:delivery",
+          "name": "验证与通知",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:device",
+          "name": "该设备下线",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:force-password-change",
+          "name": "强制改密",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:lock",
+          "name": "锁定账号",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:tenant-member:unlock",
+          "name": "解除账号锁定",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:tenant-member:kick",
+          "name": "全部下线",
+          "read": false,
+          "sensitive": true
         },
         {
           "code": "member:tenant-member:deleted:list",

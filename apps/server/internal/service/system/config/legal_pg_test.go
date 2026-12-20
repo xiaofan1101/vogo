@@ -68,7 +68,7 @@ func TestLegalDocumentsInheritPlatformAndVersionByUpdateTimePostgres(t *testing.
 		t.Fatalf("the tenant's own agreement must replace the inherited one with a new version, got %+v", docs)
 	}
 	legalVersionWithin(t, docs.UserAgreement.Version, before, time.Now())
-	settings, err := New().Settings(ctx)
+	settings, err := New().settings(ctx, SystemPage)
 	if err != nil {
 		t.Fatal(err)
 	}

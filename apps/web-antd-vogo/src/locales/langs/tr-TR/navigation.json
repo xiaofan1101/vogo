@@ -92,5 +92,11 @@
   "MySubscription": "Planım",
   "TenantDataExport": "Veri dışa aktarma",
   "ServerCenter": "Server Merkezi",
-  "ServerNodes": "Düğüm yönetimi"
+  "ServerNodes": "Düğüm yönetimi",
+  "SecurityCenter": "Güvenlik merkezi",
+  "LoginAlerts": "Olağandışı girişler",
+  "LoginPolicy": "Giriş ilkeleri",
+  "IpAccess": "IP erişim denetimi",
+  "NetworkSecurity": "Ağ güvenliği",
+  "ServerEncryption": "Şifreleme ana anahtarı"
 }

@@ -2,6 +2,8 @@ import { $t } from '#/locales';
 
 export interface SecurityTarget {
   id: string;
+  /** 来自登录日志时，username 只代表登录当时的快照。 */
+  fromLoginLog?: boolean;
   username: string;
 }
 /**
@@ -52,7 +54,7 @@ export function securityPermissions(member: boolean, action: string): string[] {
       return [`${p}:${action}`];
     }
     case 'kick': {
-      return [member ? `${p}:kick` : 'monitor:online:kick'];
+      return [member ? `${p}:kick` : 'security:online:kick'];
     }
     case 'rebind': {
       return [`${p}:${reset}`, `${p}:policy`];

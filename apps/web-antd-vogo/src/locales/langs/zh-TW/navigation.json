@@ -92,5 +92,11 @@
   "MySubscription": "我的方案",
   "TenantDataExport": "資料匯出",
   "ServerCenter": "Server中心",
-  "ServerNodes": "節點管理"
+  "ServerNodes": "節點管理",
+  "SecurityCenter": "安全中心",
+  "LoginAlerts": "異常登入",
+  "LoginPolicy": "登入安全策略",
+  "IpAccess": "IP 存取控制",
+  "NetworkSecurity": "網路安全",
+  "ServerEncryption": "加密主金鑰"
 }

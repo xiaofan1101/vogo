@@ -92,5 +92,11 @@
   "MySubscription": "내 요금제",
   "TenantDataExport": "데이터 내보내기",
   "ServerCenter": "Server 센터",
-  "ServerNodes": "노드 관리"
+  "ServerNodes": "노드 관리",
+  "SecurityCenter": "보안 센터",
+  "LoginAlerts": "이상 로그인",
+  "LoginPolicy": "로그인 보안 정책",
+  "IpAccess": "IP 접근 제어",
+  "NetworkSecurity": "네트워크 보안",
+  "ServerEncryption": "암호화 마스터 키"
 }

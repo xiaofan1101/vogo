@@ -48,7 +48,7 @@
   "disabledAttr": "Thuộc tính đánh dấu vô hiệu (bắt buộc với OpenLDAP)",
   "disabledValue": "Giá trị đánh dấu vô hiệu (bắt buộc với OpenLDAP)",
   "caPem": "Chứng chỉ CA tùy chỉnh (PEM, không bắt buộc)",
-  "ldapHint": "Kết nối phải bật xác minh chứng chỉ. “Máy chủ:cổng” của máy chủ thư mục phải được quản trị viên nền tảng thêm vào “Cài đặt hệ thống → Bảo mật → Máy chủ LDAP mà nguồn danh tính được phép kết nối”; không cho phép tắt xác minh TLS trên trang.",
+  "ldapHint": "Kết nối phải bật xác minh chứng chỉ. “Máy chủ:cổng” của máy chủ thư mục phải được quản trị viên nền tảng thêm vào “Trung tâm bảo mật → Bảo mật mạng → Bảo mật nguồn danh tính → Máy chủ LDAP mà nguồn danh tính được phép kết nối”; không cho phép tắt xác minh TLS trên trang.",
   "appId": "App ID / App Key của ứng dụng",
   "corpId": "Corp ID của doanh nghiệp",
   "agentId": "Agent ID của ứng dụng",

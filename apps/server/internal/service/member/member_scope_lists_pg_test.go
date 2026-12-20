@@ -32,7 +32,7 @@ func scopedMembersTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (mine
 			"INSERT INTO tenant_member_points_log (id,tenant_id,member_id,change_type,points,balance) VALUES($1,'default',$2,'checkin',1,1)",
 			"INSERT INTO tenant_member_balance_log (id,tenant_id,member_id,change_type,amount,before_balance,after_balance,biz_no) VALUES($1::bigint,'default',$2,'recharge',1,0,1,'scope-'||$1::text)",
 			"INSERT INTO tenant_member_checkin (id,tenant_id,member_id,checkin_date,reward_points) VALUES($1,'default',$2,CURRENT_DATE,1)",
-			"INSERT INTO tenant_member_login_log (id,tenant_id,member_id,username,ip,success) VALUES($1,'default',$2,'scope','203.0.113.1',true)",
+			"INSERT INTO tenant_member_login_log (id,tenant_id,member_id,username,ip,success,alert_reason) VALUES($1,'default',$2,'scope','203.0.113.1',true,'location')",
 		} {
 			if _, err = tx.ExecContext(ctx, statement, snowflake.GenID(), id); err != nil {
 				return 0, 0, err
@@ -60,7 +60,7 @@ func memberIDsOf[T any](items []T, memberID func(T) int64) map[int64]bool {
 func TestMemberChildListsFollowTheMemberDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{
-			"member:points-log:list", "member:balance:list", "member:checkin:list", "member:login-log:list",
+			"member:points-log:list", "member:balance:list", "member:checkin:list", "member:login-log:list", "security:member-alert:list",
 		}); err != nil {
 			return err
 		}
@@ -98,6 +98,13 @@ func TestMemberChildListsFollowTheMemberDataScopePostgres(t *testing.T) {
 		logins, err := NewMemberService().LoginLogList(ctx, &model.MemberLoginLogListInput{Page: 1, PageSize: 100})
 		if err != nil {
 			return err
+		}
+		alerts, err := NewMemberService().LoginAlerts(ctx, model.LoginAlertInput{Page: 1, PageSize: 10, Username: "scope"})
+		if err != nil {
+			return err
+		}
+		if alerts.AccountCount != 1 || alerts.Total != 1 || alerts.LocationCount != 1 || len(alerts.Items) != 1 || alerts.Items[0].AccountId != mine {
+			return fmt.Errorf("restricted member alert list and counts must include only the operator's members: %+v", alerts)
 		}
 		return check("login log", memberIDsOf(logins.Items, func(item model.MemberLoginLogItem) int64 { return item.MemberId }))
 	})

@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "Gửi mã xác minh",
   "operlog.actions.seo": "Lưu SEO",
   "operlog.actions.set-members": "Điều chỉnh thành viên nhóm",
+  "operlog.actions.alerts": "Đăng nhập bất thường",
   "operlog.actions.settings": "Cài đặt hệ thống",
   "operlog.actions.setup": "Bắt đầu liên kết xác thực hai yếu tố",
   "operlog.actions.shard-attempts": "Lần thử thực thi phân đoạn",

@@ -92,5 +92,11 @@
   "MySubscription": "Paket saya",
   "TenantDataExport": "Ekspor data",
   "ServerCenter": "Pusat Server",
-  "ServerNodes": "Manajemen node"
+  "ServerNodes": "Manajemen node",
+  "SecurityCenter": "Pusat keamanan",
+  "LoginAlerts": "Login tidak biasa",
+  "LoginPolicy": "Kebijakan login",
+  "IpAccess": "Kontrol akses IP",
+  "NetworkSecurity": "Keamanan jaringan",
+  "ServerEncryption": "Kunci master enkripsi"
 }

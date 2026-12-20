@@ -92,5 +92,11 @@
   "MySubscription": "Mein Tarif",
   "TenantDataExport": "Datenexport",
   "ServerCenter": "Server-Center",
-  "ServerNodes": "Knotenverwaltung"
+  "ServerNodes": "Knotenverwaltung",
+  "SecurityCenter": "Sicherheitscenter",
+  "LoginAlerts": "Ungewöhnliche Anmeldungen",
+  "LoginPolicy": "Anmelderichtlinien",
+  "IpAccess": "IP-Zugriffskontrolle",
+  "NetworkSecurity": "Netzwerksicherheit",
+  "ServerEncryption": "Verschlüsselungs-Hauptschlüssel"
 }

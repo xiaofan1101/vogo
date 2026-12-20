@@ -855,6 +855,7 @@ CREATE TABLE shared.sys_login_log (
     msg character varying(255) DEFAULT ''::character varying,
     login_time timestamp with time zone DEFAULT now() NOT NULL,
     device_hash character varying(64) DEFAULT ''::character varying NOT NULL,
+    alert_reason character varying(12) NOT NULL DEFAULT '' CHECK (alert_reason IN ('', 'device', 'location', 'both')),
     CONSTRAINT sys_login_log_pkey PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
 
@@ -1055,6 +1056,7 @@ CREATE TABLE shared.tenant_member_login_log (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     location character varying(128) DEFAULT ''::character varying NOT NULL,
     device_hash character varying(64) DEFAULT ''::character varying NOT NULL,
+    alert_reason character varying(12) NOT NULL DEFAULT '' CHECK (alert_reason IN ('', 'device', 'location', 'both')),
     CONSTRAINT tenant_member_login_log_pkey PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
 -- shared.tenant_member_points_log
@@ -1956,6 +1958,7 @@ CREATE INDEX idx_sys_log_username_trgm ON shared.sys_log USING gin (username gin
 CREATE INDEX idx_sys_log_duration ON shared.sys_log USING btree (tenant_id, duration);
 -- shared.sys_login_log indexes
 CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);
+CREATE INDEX idx_sys_login_log_alerts ON shared.sys_login_log (tenant_id, login_time DESC, id DESC) WHERE alert_reason <> '';
 CREATE INDEX idx_sys_login_log_failure_window ON shared.sys_login_log USING btree (tenant_id, username, login_time DESC) WHERE (status = 2);
 CREATE INDEX idx_sys_login_log_failure_ip_window ON shared.sys_login_log USING btree (tenant_id, ip, login_time DESC) WHERE (status = 2);
 CREATE INDEX idx_sys_login_log_tenant_user_time ON shared.sys_login_log USING btree (tenant_id, user_id, login_time DESC);
@@ -2003,6 +2006,7 @@ CREATE INDEX idx_tenant_member_deleted_id ON shared.tenant_member USING btree (t
 CREATE UNIQUE INDEX uk_tenant_member_level_code ON shared.tenant_member_level USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_login_log indexes
 CREATE INDEX idx_tenant_member_login_log_retention ON shared.tenant_member_login_log USING btree (tenant_id, created_at, id);
+CREATE INDEX idx_tenant_member_login_log_alerts ON shared.tenant_member_login_log (tenant_id, created_at DESC, id DESC) WHERE alert_reason <> '';
 CREATE INDEX idx_tenant_member_login_log_failure_window ON shared.tenant_member_login_log USING btree (tenant_id, username, created_at DESC) WHERE (NOT success);
 CREATE INDEX idx_tenant_member_login_log_failure_ip_window ON shared.tenant_member_login_log USING btree (tenant_id, ip, created_at DESC) WHERE (NOT success);
 -- 按会员查登录日志（数据范围、按会员筛选、清除删除会员的个人数据）要包含失败的登录。
@@ -2500,6 +2504,7 @@ COMMENT ON COLUMN shared.sys_log.trace_id IS '请求的链路编号，与服务�
 COMMENT ON COLUMN shared.sys_log.finished_at IS '请求结束、结果写好的时间；为空表示结果待确认。日志外发按它推进进度';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
 COMMENT ON COLUMN shared.sys_login_log.user_id IS '登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名';
+COMMENT ON COLUMN shared.sys_login_log.alert_reason IS '完成登录时识别的异常原因：device 新设备，location 新地点，both 两者，空表示未触发提醒';
 COMMENT ON COLUMN shared.sys_login_log.device_hash IS '登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识';
 COMMENT ON TABLE shared.monitor_request_bucket IS '租户请求遥测一分钟聚合桶';
 COMMENT ON TABLE shared.monitor_alert_rule IS '系统监控告警规则';
@@ -2534,6 +2539,7 @@ COMMENT ON INDEX shared.uk_tenant_member_phone IS '联系电话在租户内唯�
 COMMENT ON TABLE shared.tenant_member_level IS '租户会员等级表';
 COMMENT ON TABLE shared.tenant_member_login_log IS '租户会员登录日志表';
 COMMENT ON COLUMN shared.tenant_member_login_log.location IS '按登录 IP 解析的归属地（国家、省、市），内网地址为“内网”，解析不到时为空';
+COMMENT ON COLUMN shared.tenant_member_login_log.alert_reason IS '完成登录时识别的异常原因：device 新设备，location 新地点，both 两者，空表示未触发提醒';
 COMMENT ON COLUMN shared.tenant_member_login_log.device_hash IS '登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识';
 COMMENT ON TABLE shared.tenant_member_points_log IS '租户会员积分流水表';
 COMMENT ON COLUMN shared.tenant_member_points_log.request_id IS '管理员积分调整的租户级幂等标识，系统积分事件无需填写';
@@ -2628,17 +2634,33 @@ VALUES
   (1504, 'default', 1500, 2, '0/1500/', 'AgentDiagnostics', 'menu.seed.AgentDiagnostics', '/agent-manager/diagnostics', '#/views/agent-manager/diagnostics/index.vue', 'lucide:activity', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1601, 'default', 1906, 3, '0/1900/1906/', 'SmsTemplate', 'menu.seed.SmsTemplate', '/notification-center/templates/sms', '#/views/notification-center/sms-template.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1603, 'default', 1907, 3, '0/1900/1907/', 'SmsLog', 'menu.seed.SmsLog', '/notification-center/deliveries/sms', '#/views/notification-center/sms-log.vue', 'lucide:history', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2400, 'default', 0, 1, '0/', 'ServerCenter', 'menu.seed.ServerCenter', '/server-center', '', 'lucide:server', 1, '', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2500, 'default', 0, 1, '0/', 'SecurityCenter', 'menu.seed.SecurityCenter', '/security', '', 'lucide:shield-check', 1, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2501, 'default', 2500, 2, '0/2500/', 'LoginAlerts', 'menu.seed.LoginAlerts', '/security/login-alerts', '#/views/security/login-alerts/index.vue', 'lucide:shield-alert', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2502, 'default', 2500, 2, '0/2500/', 'LoginPolicy', 'menu.seed.LoginPolicy', '/security/login-policy', '#/views/security/login-policy/index.vue', 'lucide:key-round', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2503, 'default', 2500, 2, '0/2500/', 'IpAccess', 'menu.seed.IpAccess', '/security/ip-access', '#/views/security/ip-access/index.vue', 'lucide:list-filter', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2504, 'default', 2500, 2, '0/2500/', 'NetworkSecurity', 'menu.seed.NetworkSecurity', '/security/network', '#/views/security/network/index.vue', 'lucide:shield-ellipsis', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (25010, 'default', 2501, 3, '0/2500/2501/', 'AdminLoginAlerts', 'menu.seed.AdminLoginAlerts', '', '', '', 3, 'security:admin-alert:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (25011, 'default', 2501, 3, '0/2500/2501/', 'MemberLoginAlerts', 'menu.seed.MemberLoginAlerts', '', '', '', 3, 'security:member-alert:list', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (25020, 'default', 2502, 3, '0/2500/2502/', 'LoginPolicyView', 'menu.seed.LoginPolicyView', '', '', '', 3, 'security:login-policy:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (25021, 'default', 2502, 3, '0/2500/2502/', 'LoginPolicyEdit', 'menu.seed.LoginPolicyEdit', '', '', '', 3, 'security:login-policy:edit', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (25030, 'default', 2503, 3, '0/2500/2503/', 'IpAllowlistView', 'menu.seed.IpAllowlistView', '', '', '', 3, 'security:ip-allowlist:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (25031, 'default', 2503, 3, '0/2500/2503/', 'IpAllowlistEdit', 'menu.seed.IpAllowlistEdit', '', '', '', 3, 'security:ip-allowlist:edit', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (25032, 'default', 2503, 3, '0/2500/2503/', 'IpBlocklistView', 'menu.seed.IpBlocklistView', '', '', '', 3, 'platform:ip-blocklist:list', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (25033, 'default', 2503, 3, '0/2500/2503/', 'IpBlocklistEdit', 'menu.seed.IpBlocklistEdit', '', '', '', 3, 'platform:ip-blocklist:edit', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (25040, 'default', 2504, 3, '0/2500/2504/', 'NetworkSecurityView', 'menu.seed.NetworkSecurityView', '', '', '', 3, 'platform:network-security:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (25041, 'default', 2504, 3, '0/2500/2504/', 'NetworkSecurityEdit', 'menu.seed.NetworkSecurityEdit', '', '', '', 3, 'platform:network-security:edit', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (300, 'default', 0, 1, '0/', 'Monitor', 'menu.seed.Monitor', '/monitor', '', 'lucide:activity', 1, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (301, 'default', 300, 2, '0/300/', 'OnlineUser', 'menu.seed.OnlineUser', '/monitor/online', '#/views/monitor/online/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (301, 'default', 2500, 2, '0/2500/', 'OnlineUser', 'menu.seed.OnlineUser', '/security/online', '#/views/security/online/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (302, 'default', 300, 2, '0/300/', 'ServerMonitor', 'menu.seed.ServerMonitor', '/monitor/server', '#/views/monitor/server/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (303, 'default', 300, 2, '0/300/', 'OperLogManagement', 'menu.seed.OperLogManagement', '/monitor/oper-log', '#/views/system/oper-log/index.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (304, 'default', 300, 2, '0/300/', 'LoginLogManagement', 'menu.seed.LoginLogManagement', '/monitor/login-log', '#/views/system/login-log/index.vue', 'lucide:log-in', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (305, 'default', 300, 2, '0/300/', 'MonitorOverview', 'menu.seed.MonitorOverview', '/monitor/overview', '#/views/monitor/overview/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (306, 'default', 300, 2, '0/300/', 'MonitorRequest', 'menu.seed.MonitorRequest', '/monitor/request', '#/views/monitor/request/index.vue', 'lucide:chart-no-axes-combined', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (307, 'default', 300, 2, '0/300/', 'MonitorAlertRule', 'menu.seed.MonitorAlertRule', '/monitor/alert-rule', '#/views/monitor/alert-rule/index.vue', 'lucide:bell-ring', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (308, 'default', 300, 2, '0/300/', 'MonitorAlertIncident', 'menu.seed.MonitorAlertIncident', '/monitor/alert-incident', '#/views/monitor/alert-incident/index.vue', 'lucide:triangle-alert', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (309, 'default', 300, 2, '0/300/', 'LogForward', 'menu.seed.LogForward', '/monitor/log-forward', '#/views/monitor/log-forward/index.vue', 'lucide:send', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (310, 'default', 300, 2, '0/300/', 'ServerProfiling', 'menu.seed.ServerProfiling', '/monitor/profiling', '#/views/monitor/profiling/index.vue', 'lucide:flame', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (303, 'default', 2500, 2, '0/2500/', 'OperLogManagement', 'menu.seed.OperLogManagement', '/security/oper-log', '#/views/security/oper-log/index.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (304, 'default', 2500, 2, '0/2500/', 'LoginLogManagement', 'menu.seed.LoginLogManagement', '/security/login-log', '#/views/security/login-log/index.vue', 'lucide:log-in', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (305, 'default', 300, 2, '0/300/', 'MonitorOverview', 'menu.seed.MonitorOverview', '/monitor/overview', '#/views/monitor/overview/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (306, 'default', 300, 2, '0/300/', 'MonitorRequest', 'menu.seed.MonitorRequest', '/monitor/request', '#/views/monitor/request/index.vue', 'lucide:chart-no-axes-combined', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (307, 'default', 300, 2, '0/300/', 'MonitorAlertRule', 'menu.seed.MonitorAlertRule', '/monitor/alert-rule', '#/views/monitor/alert-rule/index.vue', 'lucide:bell-ring', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (308, 'default', 300, 2, '0/300/', 'MonitorAlertIncident', 'menu.seed.MonitorAlertIncident', '/monitor/alert-incident', '#/views/monitor/alert-incident/index.vue', 'lucide:triangle-alert', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (309, 'default', 200, 2, '0/200/', 'LogForward', 'menu.seed.LogForward', '/system/log-forward', '#/views/system/log-forward/index.vue', 'lucide:send', 2, '', '', FALSE, FALSE, 1, 13, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (310, 'default', 2400, 2, '0/2400/', 'ServerProfiling', 'menu.seed.ServerProfiling', '/server-center/profiling', '#/views/server-center/profiling/index.vue', 'lucide:flame', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (400, 'default', 0, 1, '0/', 'Tenant', 'menu.seed.Tenant', '/tenant', '', 'lucide:building-2', 1, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (402, 'default', 400, 2, '0/400/', 'TenantList', 'menu.seed.TenantList', '/tenant/list', '#/views/tenant/list/index.vue', 'lucide:list', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (401, 'default', 400, 2, '0/400/', 'TenantPackage', 'menu.seed.TenantPackage', '/tenant/package', '#/views/tenant/package/index.vue', 'lucide:package', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2740,11 +2762,11 @@ VALUES
   (2103, 'default', 210, 3, '0/1900/210/', 'NoticeDelete', 'menu.seed.NoticeDelete', '', '', '', 3, 'system:notice:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2104, 'default', 210, 3, '0/1900/210/', 'NoticeStatus', 'menu.seed.NoticeStatus', '', '', '', 3, 'system:notice:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
 
-  (3010, 'default', 301, 3, '0/300/301/', 'OnlineList', 'menu.seed.OnlineList', '', '', '', 3, 'monitor:online:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3011, 'default', 301, 3, '0/300/301/', 'OnlineKick', 'menu.seed.OnlineKick', '', '', '', 3, 'monitor:online:kick', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3010, 'default', 301, 3, '0/2500/301/', 'OnlineList', 'menu.seed.OnlineList', '', '', '', 3, 'security:online:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3011, 'default', 301, 3, '0/2500/301/', 'OnlineKick', 'menu.seed.OnlineKick', '', '', '', 3, 'security:online:kick', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3021, 'default', 302, 3, '0/300/302/', 'ServerView', 'menu.seed.ServerView', '', '', '', 3, 'monitor:server:view', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3030, 'default', 303, 3, '0/300/303/', 'OperLogList', 'menu.seed.OperLogList', '', '', '', 3, 'monitor:oper-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3040, 'default', 304, 3, '0/300/304/', 'LoginLogList', 'menu.seed.LoginLogList', '', '', '', 3, 'monitor:login-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3030, 'default', 303, 3, '0/2500/303/', 'OperLogList', 'menu.seed.OperLogList', '', '', '', 3, 'security:oper-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3040, 'default', 304, 3, '0/2500/304/', 'LoginLogList', 'menu.seed.LoginLogList', '', '', '', 3, 'security:login-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4010, 'default', 401, 3, '0/400/401/', 'TenantPackageList', 'menu.seed.TenantPackageList', '', '', '', 3, 'tenant:package:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4017, 'default', 401, 3, '0/400/401/', 'TenantPackageExport', 'menu.seed.TenantPackageExport', '', '', '', 3, 'tenant:package:export', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4011, 'default', 401, 3, '0/400/401/', 'TenantPackageEdit', 'menu.seed.TenantPackageEdit', '', '', '', 3, 'tenant:package:edit', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2867,11 +2889,11 @@ VALUES
   (3081, 'default', 308, 3, '0/300/308/', 'MonitorAlertAcknowledge', 'menu.seed.MonitorAlertAcknowledge', '', '', '', 3, 'monitor:alert:acknowledge', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3082, 'default', 308, 3, '0/300/308/', 'MonitorAlertResolve', 'menu.seed.MonitorAlertResolve', '', '', '', 3, 'monitor:alert:resolve', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3083, 'default', 308, 3, '0/300/308/', 'MonitorAlertSilence', 'menu.seed.MonitorAlertSilence', '', '', '', 3, 'monitor:alert:silence', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3090, 'default', 309, 3, '0/300/309/', 'LogForwardList', 'menu.seed.LogForwardList', '', '', '', 3, 'monitor:log-forward:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3091, 'default', 309, 3, '0/300/309/', 'LogForwardManage', 'menu.seed.LogForwardManage', '', '', '', 3, 'monitor:log-forward:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3100, 'default', 310, 3, '0/300/310/', 'ServerProfilingList', 'menu.seed.ServerProfilingList', '', '', '', 3, 'monitor:profiling:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3101, 'default', 310, 3, '0/300/310/', 'ServerProfilingCollect', 'menu.seed.ServerProfilingCollect', '', '', '', 3, 'monitor:profiling:collect', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3102, 'default', 310, 3, '0/300/310/', 'ServerProfilingDelete', 'menu.seed.ServerProfilingDelete', '', '', '', 3, 'monitor:profiling:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3090, 'default', 309, 3, '0/200/309/', 'LogForwardList', 'menu.seed.LogForwardList', '', '', '', 3, 'system:log-forward:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3091, 'default', 309, 3, '0/200/309/', 'LogForwardManage', 'menu.seed.LogForwardManage', '', '', '', 3, 'system:log-forward:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3100, 'default', 310, 3, '0/2400/310/', 'ServerProfilingList', 'menu.seed.ServerProfilingList', '', '', '', 3, 'server-center:profiling:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3101, 'default', 310, 3, '0/2400/310/', 'ServerProfilingCollect', 'menu.seed.ServerProfilingCollect', '', '', '', 3, 'server-center:profiling:collect', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3102, 'default', 310, 3, '0/2400/310/', 'ServerProfilingDelete', 'menu.seed.ServerProfilingDelete', '', '', '', 3, 'server-center:profiling:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6050, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupList', 'menu.seed.TenantMemberGroupList', '', '', '', 3, 'member:group:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6051, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupAdd', 'menu.seed.TenantMemberGroupAdd', '', '', '', 3, 'member:group:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6052, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupEdit', 'menu.seed.TenantMemberGroupEdit', '', '', '', 3, 'member:group:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -3168,6 +3190,7 @@ SELECT id + 2000000, tenant_id, 1, id, NOW()
 FROM shared.admin_menu
 WHERE tenant_id = 'default'
   AND id IN (
+    2400, 2500, 2501, 2502, 2503, 2504, 25010, 25011, 25020, 25021, 25030, 25031, 25032, 25033, 25040, 25041,
     213, 214, 215, 305, 306, 307, 308, 309, 310, 605, 606, 607, 608, 609, 704, 706,
     1601, 1603,
     2130, 2131, 2132, 2133, 2134, 2135, 2140, 2141, 2142, 2150, 2151, 2152, 2153,
@@ -4184,17 +4207,16 @@ INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,a
 INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22006,'default',2200,3,'0/150/2200/','IdentitySourceBind','menu.seed.IdentitySourceBind',3,'system:identity-source:bind',1,6 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:bind' AND deleted_at IS NULL);
 INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at) SELECT 22000000+m.id,'default',r.id,m.id,NOW() FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND (m.id=2200 OR m.auth_code LIKE 'system:identity-source:%') AND NOT EXISTS(SELECT 1 FROM shared.admin_role_menu rm WHERE rm.tenant_id='default' AND rm.role_id=r.id AND rm.menu_id=m.id AND rm.deleted_at IS NULL);
 
--- Server中心只属于平台：节点管理（在运行的 Server 进程 public.server_node 和本地主密钥同步）、加密主密钥。
+-- Server中心的目录和性能诊断已在上面预授平台管理员。以下为节点管理（在运行的 Server 进程 public.server_node 和本地主密钥同步）、加密主密钥。
 -- 加密主密钥能决定全部密文由谁解开，和同步主密钥一样只预授超管。
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
-(2400,'default',0,1,'0/','ServerCenter','menu.seed.ServerCenter','/server-center','','lucide:server',1,'',1,11),
 (2401,'default',2400,2,'0/2400/','ServerNodes','menu.seed.ServerNodes','/server-center/nodes','#/views/server-center/nodes/index.vue','lucide:server-cog',2,'server-center:node:list',1,1),
 (24010,'default',2401,3,'0/2400/2401/','ServerNodeList','menu.seed.ServerNodeList','','','',3,'server-center:node:list',1,0),
 (24011,'default',2401,3,'0/2400/2401/','ServerNodeSyncMasterKey','menu.seed.ServerNodeSyncMasterKey','','','',3,'server-center:node:sync-master-key',1,1),
-(2402,'default',2400,2,'0/2400/','ServerEncryption','menu.seed.ServerEncryption','/server-center/encryption','#/views/server-center/encryption/index.vue','lucide:lock-keyhole',2,'server-center:encryption:list',1,2),
+(2402,'default',2400,2,'0/2400/','ServerEncryption','menu.seed.ServerEncryption','/server-center/encryption','#/views/server-center/encryption/index.vue','lucide:lock-keyhole',2,'server-center:encryption:list',1,3),
 (24020,'default',2402,3,'0/2400/2402/','EncryptionView','menu.seed.EncryptionView','','','',3,'server-center:encryption:list',1,0),
 (24021,'default',2402,3,'0/2400/2402/','EncryptionManage','menu.seed.EncryptionManage','','','',3,'server-center:encryption:manage',1,1);
-INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 24000000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2400,2401,24010,24011,2402,24020,24021);
+INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 24000000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2401,24010,24011,2402,24020,24021);
 
 CREATE INDEX IF NOT EXISTS idx_identity_employee ON shared.admin_external_identity(tenant_id,employee_id);
 CREATE INDEX idx_admin_external_identity_username_trgm ON shared.admin_external_identity USING gin (username gin_trgm_ops);

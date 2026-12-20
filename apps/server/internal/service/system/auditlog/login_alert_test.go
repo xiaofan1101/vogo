@@ -54,7 +54,7 @@ func TestUnfamiliarLogin(t *testing.T) {
 
 // 提醒内容写明是新设备还是新地点，带上时间、IP、地点、浏览器和系统，以及不是本人时该做什么；存编码，按查看人语言渲染。
 func TestLoginAlertContent(t *testing.T) {
-	text := LoginAlertMessage(true, true, LoginAlertDetail{Time: "2026-12-05 09:30", IP: "203.0.113.9", Location: "中国 广东省 深圳市", Browser: "Chrome", OS: "macOS"})
+	text := LoginAlertMessage("both", LoginAlertDetail{Time: "2026-12-05 09:30", IP: "203.0.113.9", Location: "中国 广东省 深圳市", Browser: "Chrome", OS: "macOS"})
 	render := func(lang i18n.Lang) (string, string) {
 		raw, err := json.Marshal(i18n.EncodeParams(text.Params))
 		if err != nil {
@@ -76,7 +76,7 @@ func TestLoginAlertContent(t *testing.T) {
 	if title != "New sign-in from a new device and location" || !strings.Contains(content, "change your password") || !strings.Contains(content, "203.0.113.9") {
 		t.Errorf("en = %q / %q", title, content)
 	}
-	if text := LoginAlertMessage(true, false, LoginAlertDetail{}); i18n.Text(i18n.EnUS, text.ContentKey, text.Params) == "" ||
+	if text := LoginAlertMessage("device", LoginAlertDetail{}); i18n.Text(i18n.EnUS, text.ContentKey, text.Params) == "" ||
 		!strings.Contains(i18n.Text(i18n.EnUS, text.ContentKey, text.Params), "location Unknown") {
 		t.Errorf("unknown location must render as Unknown: %s", i18n.Text(i18n.EnUS, text.ContentKey, text.Params))
 	}

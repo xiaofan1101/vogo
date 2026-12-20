@@ -92,7 +92,7 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"system:notice": {Table: "admin_notice", Fields: []string{"title"}, Query: dao.AdminNotice.Ctx, Batch: true, ClearAudit: func(ctx context.Context) any {
 		return do.AdminNotice{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
 	}},
-	"member:notice": {Table: "tenant_member_notice", Fields: []string{"title"}, TextParams: map[string]string{"title": "text_params"}, Query: dao.TenantMemberNotice.Ctx, Batch: true, ClearAudit: func(ctx context.Context) any {
+	"member:notice": {Table: "tenant_member_notice", Fields: []string{"title"}, Query: dao.TenantMemberNotice.Ctx, Filter: func(m *gdb.Model) *gdb.Model { return m.Where("d.source_kind", "announcement") }, Batch: true, ClearAudit: func(ctx context.Context) any {
 		return do.TenantMemberNotice{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
 	}},
 	"member:level": {Table: "tenant_member_level", Fields: []string{"name", "code"}, Query: dao.TenantMemberLevel.Ctx, ClearAudit: func(ctx context.Context) any {

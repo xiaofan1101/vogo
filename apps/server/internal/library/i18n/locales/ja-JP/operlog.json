@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "認証コードの送信",
   "operlog.actions.seo": "SEO の保存",
   "operlog.actions.set-members": "グループメンバーの調整",
+  "operlog.actions.alerts": "異常ログイン",
   "operlog.actions.settings": "システム設定",
   "operlog.actions.setup": "2 段階認証の設定開始",
   "operlog.actions.shard-attempts": "シャードの実行試行",

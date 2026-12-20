@@ -377,7 +377,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 			return nil
 		}
 
-		if err := writer.Write([]string{"id", "username", "ip", "location", "browser", "os", "status", "message", "login_time"}); err != nil {
+		if err := writer.Write(systemaccess.ExportFieldColumns["login_log"]); err != nil {
 			return err
 		}
 		for page := 1; ; page++ {
@@ -397,7 +397,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 			}
 			for _, item := range result.Items {
 				if err := writer.Write([]string{strconv.FormatInt(item.Id, 10), item.Username, item.Ip, item.Location,
-					item.Browser, item.Os, strconv.Itoa(item.Status), item.Msg, item.LoginTime.String()}); err != nil {
+					item.Browser, item.Os, strconv.Itoa(item.Status), item.Msg, item.LoginTime.String(), item.AlertReason}); err != nil {
 					return err
 				}
 				written++
@@ -413,7 +413,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 
 // exportOperLogPage 与列表接口一样，先按字段权限检查筛选条件，隐藏字段不能用来筛选。
 func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, snapshotEnd string, input *model.OperLogListInput) (*model.OperLogListOutput, error) {
-	ctx, err := systemaccess.PrepareExportReadContext(ctx, "monitor:oper-log", input)
+	ctx, err := systemaccess.PrepareExportReadContext(ctx, "security:oper-log", input)
 	if err != nil {
 		return nil, err
 	}
@@ -440,7 +440,7 @@ func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsho
 
 // exportLoginLogPage 与列表接口一样，先按字段权限检查筛选条件，隐藏字段不能用来筛选。
 func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, snapshotEnd string, input *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
-	ctx, err := systemaccess.PrepareExportReadContext(ctx, "monitor:login-log", input)
+	ctx, err := systemaccess.PrepareExportReadContext(ctx, "security:login-log", input)
 	if err != nil {
 		return nil, err
 	}

@@ -206,7 +206,8 @@
     "platform": "플랫폼 관리",
     "dev": "개발 도구",
     "tenant": "테넌트 관리",
-    "notification-center": "알림 센터"
+    "notification-center": "알림 센터",
+    "security": "보안 센터"
   },
   "functionPrerequisite": "현재 역할에 이 리소스의 기능 권한이 아직 부여되지 않았습니다. 필드 설정은 유지되며, 사용하려면 기능 권한과 데이터 범위를 모두 충족해야 합니다.",
   "sourceConstraint": "이 필드는 다음 출처 필드의 제한도 함께 받습니다:",
@@ -223,6 +224,7 @@
     "monitor": "시스템 모니터링",
     "tools": "공통 및 개발 도구",
     "other": "기타 리소스",
-    "notification-center": "알림 센터"
+    "notification-center": "알림 센터",
+    "security": "보안 센터"
   }
 }

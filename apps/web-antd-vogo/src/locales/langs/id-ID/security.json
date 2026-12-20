@@ -54,5 +54,26 @@
   "binding-blocked": "Diblokir",
   "binding-member_deleted": "Anggota dihapus",
   "email-notice": "Email keamanan",
-  "sms-notice": "SMS keamanan"
+  "sms-notice": "SMS keamanan",
+  "center": {
+    "currentAccount": "Akun saat ini",
+    "loginAccount": "Akun saat masuk",
+    "admins": "Administrator",
+    "members": "Anggota",
+    "reason": "Alasan",
+    "device": "Perangkat baru",
+    "location": "Lokasi baru",
+    "both": "Perangkat dan lokasi baru",
+    "accounts": "Akun terdampak",
+    "protection": "Perlindungan login",
+    "password": "Kebijakan kata sandi",
+    "mfa": "Autentikasi dua faktor",
+    "sessions": "Kebijakan sesi",
+    "network": "Akses jaringan",
+    "browser": "Keamanan peramban",
+    "identity": "Keamanan penyedia identitas",
+    "outbound": "Koneksi keluar",
+    "allowlist": "Daftar izin IP masuk admin",
+    "blocklist": "Daftar blokir IP global"
+  }
 }

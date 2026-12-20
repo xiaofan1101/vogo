@@ -48,7 +48,7 @@
   "disabledAttr": "Attribut für Deaktivierungskennzeichen (für OpenLDAP erforderlich)",
   "disabledValue": "Wert des Deaktivierungskennzeichens (für OpenLDAP erforderlich)",
   "caPem": "Eigenes CA-Zertifikat (PEM, optional)",
-  "ldapHint": "Für die Verbindung ist die Zertifikatsprüfung erforderlich. Ein Plattformadministrator muss „Host:Port“ des Verzeichnisservers unter „Systemeinstellungen → Sicherheit → LDAP-Server, mit denen sich Identitätsquellen verbinden dürfen“ eintragen. Die TLS-Prüfung kann auf dieser Seite nicht deaktiviert werden.",
+  "ldapHint": "Für die Verbindung ist die Zertifikatsprüfung erforderlich. Ein Plattformadministrator muss „Host:Port“ des Verzeichnisservers unter „Sicherheitscenter → Netzwerksicherheit → Sicherheit der Identitätsanbieter → LDAP-Server, mit denen sich Identitätsquellen verbinden dürfen“ eintragen. Die TLS-Prüfung kann auf dieser Seite nicht deaktiviert werden.",
   "appId": "App ID / App Key der Anwendung",
   "corpId": "Corp ID des Unternehmens",
   "agentId": "Agent ID der Anwendung",

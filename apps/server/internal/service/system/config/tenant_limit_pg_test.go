@@ -87,7 +87,7 @@ func TestPlatformLimitsApplyToSavedTenantValuesPostgres(t *testing.T) {
 		t.Fatal("a tenant must not turn off a password rule the platform requires")
 	}
 
-	settings, err := New().Settings(ctx)
+	settings, err := New().settings(ctx, SystemPage)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,11 @@ func TestPlatformLimitsApplyToSavedTenantValuesPostgres(t *testing.T) {
 	if upload.Value != "100" || upload.Max != 100 || upload.Limit != "max" || upload.PlatformValue != "100" || upload.Source != model.ConfigSourceCustom {
 		t.Fatalf("the upload limit must show the effective value and the platform maximum, got %+v", upload)
 	}
-	uppercase, _ := settingByKey(t, settings, "security.password.requireUppercase")
+	loginSettings, err := New().settings(ctx, LoginPolicyPage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uppercase, _ := settingByKey(t, loginSettings, "security.password.requireUppercase")
 	if uppercase.Value != "true" || uppercase.Limit != "min" || uppercase.PlatformValue != "true" {
 		t.Fatalf("a password rule the platform requires must show as required, got %+v", uppercase)
 	}

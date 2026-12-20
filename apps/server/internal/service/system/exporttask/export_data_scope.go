@@ -43,8 +43,8 @@ var exportDataScopeColumns = map[string]systemaccess.DataScopeColumns{
 	"employee":         {UserIdColumn: "id", DeptIdColumn: "dept_id"},
 	"user":             {Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"},
 	"member":           {Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"},
-	"oper_log":         {Alias: "l", UserIdColumn: "user_id"},
-	"login_log":        {Alias: "l", UserIdColumn: "user_id"},
+	"oper_log":         systemaccess.LogAccountScopeColumns,
+	"login_log":        systemaccess.LogAccountScopeColumns,
 }
 
 func exportDataScopeChangedError() error {

@@ -130,6 +130,11 @@ var setupSteps = []setupStep{
 
 func init() {
 	registerCases(map[string]caseFunc{
+		"GET /admin/config/security/settings": func(_ *caseCtx, req *request) { req.query = map[string]any{"section": "login-policy"} },
+		"GET /admin/config/security/changes":  func(_ *caseCtx, req *request) { req.query = map[string]any{"section": "login-policy"} },
+		"POST /admin/config/security/settings": func(_ *caseCtx, req *request) {
+			req.body = map[string]any{"section": "login-policy", "reset": []string{"auth.rememberAccountEnabled"}}
+		},
 		// 登录用巡检账号的正确密码：错密码会记登录失败，累计几次后同一 IP 的登录都要图形验证码。
 		"POST /admin/auth/login": func(_ *caseCtx, req *request) {
 			req.body = map[string]any{"username": "admin", "password": sweepPassword, "tenantId": testTenant}

@@ -54,5 +54,26 @@
   "binding-blocked": "Bloqueada",
   "binding-member_deleted": "Miembro eliminado",
   "email-notice": "Correo de seguridad",
-  "sms-notice": "SMS de seguridad"
+  "sms-notice": "SMS de seguridad",
+  "center": {
+    "currentAccount": "Cuenta actual",
+    "loginAccount": "Cuenta al iniciar sesión",
+    "admins": "Administradores",
+    "members": "Miembros",
+    "reason": "Motivo",
+    "device": "Dispositivo nuevo",
+    "location": "Ubicación nueva",
+    "both": "Dispositivo y ubicación nuevos",
+    "accounts": "Cuentas afectadas",
+    "protection": "Protección de acceso",
+    "password": "Política de contraseñas",
+    "mfa": "Autenticación de dos factores",
+    "sessions": "Política de sesiones",
+    "network": "Acceso a la red",
+    "browser": "Seguridad del navegador",
+    "identity": "Seguridad de proveedores de identidad",
+    "outbound": "Conexiones salientes",
+    "allowlist": "Lista de IP permitidas para iniciar sesión en la consola de administración",
+    "blocklist": "Lista global de IP bloqueadas"
+  }
 }

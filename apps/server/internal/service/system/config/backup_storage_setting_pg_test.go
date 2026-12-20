@@ -37,7 +37,7 @@ func TestBackupStorageDefaultsToTheLocalDirectoryPostgres(t *testing.T) {
 func TestTenantsCannotChooseTheBackupStoragePostgres(t *testing.T) {
 	ctx, _ := tenantConfigContext(t)
 
-	settings, err := New().Settings(ctx)
+	settings, err := New().settings(ctx, SystemPage)
 	if err != nil {
 		t.Fatal(err)
 	}

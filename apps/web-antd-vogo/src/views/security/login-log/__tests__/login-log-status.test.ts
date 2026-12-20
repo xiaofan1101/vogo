@@ -8,6 +8,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import LoginLogPage from '../index.vue';
 
 const api = vi.hoisted(() => ({ list: vi.fn() }));
+vi.mock('#/composables/use-field-access', () => ({
+  useFieldAccess: () => ({ canView: () => true, ready: { value: true } }),
+}));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),

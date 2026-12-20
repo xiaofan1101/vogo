@@ -69,7 +69,7 @@ describe('table batch operation consistency', () => {
       'views/system/cron/log-drawer.vue',
       'views/system/export-task/index.vue',
       'views/notification-center/templates.vue',
-      'views/monitor/log-forward/index.vue',
+      'views/system/log-forward/index.vue',
       'views/task-center/alerts/events-panel.vue',
       'views/notification-center/index.vue',
       'views/monitor/alert-incident/index.vue',
@@ -101,7 +101,7 @@ describe('table batch operation consistency', () => {
       'views/task-center/jobs/index.vue',
       'views/tenant/package/index.vue',
       'views/api-management/management.vue',
-      'views/monitor/online/index.vue',
+      'views/security/online/index.vue',
     ];
 
     for (const path of expectedViews) {
@@ -130,8 +130,8 @@ describe('table batch operation consistency', () => {
       'views/notification-center/sms-log.vue',
       'views/system/data-export/index.vue',
       'views/system/dept/employees.vue',
-      'views/system/login-log/index.vue',
-      'views/system/oper-log/index.vue',
+      'views/security/login-log/index.vue',
+      'views/security/oper-log/index.vue',
       'views/task-center/executions/index.vue',
       'views/tenant/backup/index.vue',
     ]) {

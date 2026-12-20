@@ -92,5 +92,11 @@
   "MySubscription": "My Subscription",
   "TenantDataExport": "Data Export",
   "ServerCenter": "Server Center",
-  "ServerNodes": "Node Management"
+  "ServerNodes": "Node Management",
+  "SecurityCenter": "Security Center",
+  "LoginAlerts": "Unusual sign-ins",
+  "LoginPolicy": "Sign-in policies",
+  "IpAccess": "IP access control",
+  "NetworkSecurity": "Network security",
+  "ServerEncryption": "Encryption Master Key"
 }

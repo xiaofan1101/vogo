@@ -48,7 +48,7 @@
   "disabledAttr": "사용 중지 표시 속성(OpenLDAP 필수)",
   "disabledValue": "사용 중지 표시 값(OpenLDAP 필수)",
   "caPem": "사용자 지정 CA 인증서(PEM, 선택 사항)",
-  "ldapHint": "연결 시 인증서 검증을 사용해야 합니다. 디렉터리 서버의 '호스트:포트'는 플랫폼 관리자가 '시스템 설정 → 보안 → ID 소스 연결 허용 LDAP 서버'에 추가해야 하며, 페이지에서 TLS 검증을 끌 수 없습니다.",
+  "ldapHint": "연결 시 인증서 검증을 사용해야 합니다. 디렉터리 서버의 '호스트:포트'는 플랫폼 관리자가 '보안 센터 → 네트워크 보안 → 인증 제공자 보안 → ID 소스 연결 허용 LDAP 서버'에 추가해야 하며, 페이지에서 TLS 검증을 끌 수 없습니다.",
   "appId": "애플리케이션 App ID / App Key",
   "corpId": "기업 Corp ID",
   "agentId": "애플리케이션 Agent ID",

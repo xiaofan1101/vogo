@@ -47,7 +47,7 @@ func TestNonAdminOperatorCannotManageBuiltinAdminAccountsPostgres(t *testing.T) 
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{
 			"system:user:list", "system:user:edit", "system:user:resetPwd", "system:user:status", "system:user:delete",
-			"system:role:edit", "monitor:online:kick",
+			"system:role:edit", "security:online:kick",
 		}); err != nil {
 			return err
 		}
@@ -123,7 +123,7 @@ func TestRoleGrantCannotExceedTheOperatorsMenuPermissionsPostgres(t *testing.T) 
 // 在线用户踢出与账号管理一样受数据范围约束，且目标账号必须存在。
 func TestOnlineKickFollowsDataScopeAndRequiresAnExistingUserPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"monitor:online:kick"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"security:online:kick"}); err != nil {
 			return err
 		}
 		if err := systemsession.New().Kick(ctx, []int64{f.User}); err == nil || !strings.Contains(err.Error(), "无数据权限") {

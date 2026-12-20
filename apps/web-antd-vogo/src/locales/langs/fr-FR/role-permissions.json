@@ -206,7 +206,8 @@
     "platform": "Gestion de la plateforme",
     "dev": "Outils de développement",
     "tenant": "Gestion des locataires",
-    "notification-center": "Notifications"
+    "notification-center": "Notifications",
+    "security": "Centre de sécurité"
   },
   "functionPrerequisite": "Ce rôle ne dispose pas encore des autorisations fonctionnelles sur cette ressource. Les paramètres de champ sont conservés ; l'utilisation exige en plus les autorisations fonctionnelles et le périmètre des données correspondant.",
   "sourceConstraint": "Ce champ est également limité par les champs sources suivants :",
@@ -223,6 +224,7 @@
     "monitor": "Supervision du système",
     "tools": "Outils communs et de développement",
     "other": "Autres ressources",
-    "notification-center": "Notifications"
+    "notification-center": "Notifications",
+    "security": "Centre de sécurité"
   }
 }

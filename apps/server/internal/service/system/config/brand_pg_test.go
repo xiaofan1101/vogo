@@ -35,7 +35,7 @@ func TestCustomBrandRequiresPackagePostgres(t *testing.T) {
 	if got := New().RuntimeStringForTenant(ctx, tenantID, "brand.logo", "unset"); got != platformLogo {
 		t.Fatalf("without the package the platform logo %q must be used, got %q", platformLogo, got)
 	}
-	settings, err := New().Settings(ctx)
+	settings, err := New().settings(ctx, SystemPage)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestCustomBrandRequiresPackagePostgres(t *testing.T) {
 	if got := New().RuntimeStringForTenant(ctx, tenantID, "brand.logo", "unset"); got != tenantLogo {
 		t.Fatalf("the tenant logo must take effect, got %q", got)
 	}
-	if settings, err = New().Settings(ctx); err != nil {
+	if settings, err = New().settings(ctx, SystemPage); err != nil {
 		t.Fatal(err)
 	}
 	if logo, _ := settingByKey(t, settings, "brand.logo"); logo.Locked || logo.Value != tenantLogo {

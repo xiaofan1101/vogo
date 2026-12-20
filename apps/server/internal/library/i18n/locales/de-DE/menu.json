@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "Kontorichtlinie verwalten",
   "menu.seed.TenantMemberDelivery": "Verifizierung und Hinweise",
   "menu.seed.TenantMemberDevice": "Gerät abmelden",
-  "menu.seed.TenantMemberSecurity": "Kontosicherheit"
+  "menu.seed.TenantMemberSecurity": "Kontosicherheit",
+  "menu.seed.SecurityCenter": "Sicherheitscenter",
+  "menu.seed.LoginAlerts": "Ungewöhnliche Anmeldungen",
+  "menu.seed.LoginPolicy": "Anmelderichtlinien",
+  "menu.seed.IpAccess": "IP-Zugriffskontrolle",
+  "menu.seed.NetworkSecurity": "Netzwerksicherheit",
+  "menu.seed.LoginPolicyView": "Anzeigen Anmelderichtlinien",
+  "menu.seed.LoginPolicyEdit": "Bearbeiten Anmelderichtlinien",
+  "menu.seed.NetworkSecurityView": "Anzeigen Netzwerksicherheit",
+  "menu.seed.NetworkSecurityEdit": "Bearbeiten Netzwerksicherheit",
+  "menu.seed.IpAllowlistView": "Anzeigen IP-Zulassungsliste für die Admin-Anmeldung",
+  "menu.seed.IpAllowlistEdit": "Bearbeiten IP-Zulassungsliste für die Admin-Anmeldung",
+  "menu.seed.IpBlocklistView": "Anzeigen Globale IP-Sperrliste",
+  "menu.seed.IpBlocklistEdit": "Bearbeiten Globale IP-Sperrliste",
+  "menu.seed.AdminLoginAlerts": "Anzeigen Ungewöhnliche Anmeldungen (Admin-Benutzer)",
+  "menu.seed.MemberLoginAlerts": "Anzeigen Ungewöhnliche Anmeldungen (Mitglieder)"
 }

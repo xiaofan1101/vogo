@@ -73,14 +73,29 @@ func UnfamiliarLogin(previous []LoginSighting, current LoginSighting) (newDevice
 	return newDevice, newLocation
 }
 
+// LoginAlertReason 将同一次判定用于登录日志和给本人的提醒。
+func LoginAlertReason(previous []LoginSighting, current LoginSighting) string {
+	device, location := UnfamiliarLogin(previous, current)
+	switch {
+	case device && location:
+		return "both"
+	case device:
+		return "device"
+	case location:
+		return "location"
+	default:
+		return ""
+	}
+}
+
 // LoginAlertMessage 返回异常登录提醒的标题和正文（编码和参数），后台账号的站内信和会员消息共用，读出时按查看人的语言渲染。
 // 地点是 IP 归属地库查出的地名（数据，不翻译）；内网等登记过编码的地点按编码翻译，查不到时显示「未知」。
-func LoginAlertMessage(newDevice, newLocation bool, detail LoginAlertDetail) inbox.SystemText {
+func LoginAlertMessage(alertReason string, detail LoginAlertDetail) inbox.SystemText {
 	reason := "inbox.login_alert_new_device_and_location"
-	switch {
-	case !newLocation:
+	switch alertReason {
+	case "device":
 		reason = "inbox.login_alert_new_device"
-	case !newDevice:
+	case "location":
 		reason = "inbox.login_alert_new_location"
 	}
 	var location any = detail.Location

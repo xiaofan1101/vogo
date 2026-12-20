@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "发送验证码",
   "operlog.actions.seo": "保存 SEO",
   "operlog.actions.set-members": "调整分组成员",
+  "operlog.actions.alerts": "异常登录",
   "operlog.actions.settings": "系统设置",
   "operlog.actions.setup": "开始绑定二次验证",
   "operlog.actions.shard-attempts": "分片执行尝试",

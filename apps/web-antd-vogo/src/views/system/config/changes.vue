@@ -16,7 +16,7 @@ import { configChangeValue } from './config-change-value';
 
 defineOptions({ name: 'ConfigChanges' });
 
-const props = defineProps<{ settings: ConfigApi.Setting[] }>();
+const props = defineProps<{ section?: ConfigApi.Section; settings: ConfigApi.Setting[] }>();
 
 const open = defineModel<boolean>('open', { default: false });
 
@@ -48,6 +48,7 @@ async function loadData() {
   const sortRequest = sorting.start();
   try {
     const data = await getConfigChangesApi({
+      ...(props.section ? { section: props.section } : {}),
       key: applied.value.key,
       ...sorting.params,
       page: pagination.current,

@@ -206,7 +206,8 @@
     "platform": "Manajemen platform",
     "dev": "Alat pengembang",
     "tenant": "Manajemen tenant",
-    "notification-center": "Notifikasi"
+    "notification-center": "Notifikasi",
+    "security": "Pusat keamanan"
   },
   "functionPrerequisite": "Peran ini belum diberi izin fungsi untuk sumber daya ini. Pengaturan kolom tetap disimpan, tetapi saat digunakan tetap harus memenuhi izin fungsi dan cakupan data.",
   "sourceConstraint": "Kolom ini juga dibatasi oleh kolom sumber berikut:",
@@ -223,6 +224,7 @@
     "monitor": "Pemantauan sistem",
     "tools": "Alat umum dan pengembang",
     "other": "Sumber daya lainnya",
-    "notification-center": "Notifikasi"
+    "notification-center": "Notifikasi",
+    "security": "Pusat keamanan"
   }
 }

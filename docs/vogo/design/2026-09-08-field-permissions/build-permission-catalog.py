@@ -93,7 +93,7 @@ for page in [row for row in menus if row['type'] == 2]:
     pages.append({
         'id': str(page['id']), 'name': page['title'], 'module': module_of(page),
         'path': page['path'], 'actions': actions,
-        'platformOnly': page['path'].startswith(('/tenant', '/dev')),
+        'platformOnly': page['path'].startswith(('/tenant', '/dev', '/security/network', '/server-center')),
     })
 
 api = [

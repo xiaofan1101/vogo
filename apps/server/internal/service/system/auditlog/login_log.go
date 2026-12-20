@@ -29,9 +29,16 @@ type LoginLogService struct{}
 
 func NewLoginLogService() *LoginLogService { return &LoginLogService{} }
 
-// loginLogDataScopeColumns 登录日志没有部门列，「仅本人」按登录账号 ID 关联：用户名可以修改，改成别人用过的名字
-// 不能因此看到或删除那个名字留下的日志。
-var loginLogDataScopeColumns = systemaccess.DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}
+// applyLogAccountScope 用同租户账号 ID 关联当前所属部门，不能根据可复用的历史用户名认领日志。
+// 只有全部范围包含账号已删除或未识别到账号的记录。
+func applyLogAccountScope(ctx context.Context, tx gdb.TX, logs *gdb.Model, tenantID string, scope systemaccess.DataScopeContext) *gdb.Model {
+	if scope.Scope == systemaccess.DataScopeAll {
+		return logs
+	}
+	accounts := dao.AdminUser.Ctx(ctx).TX(tx).As("scope_account").Fields("scope_account.id").Where("scope_account.tenant_id", tenantID)
+	accounts = systemaccess.ApplyDataScopeModelCondition(accounts, systemaccess.LogAccountScopeColumns, scope)
+	return logs.WhereIn("l.user_id", accounts)
+}
 
 func loginLogStatus(success bool) int {
 	if success {
@@ -70,42 +77,42 @@ func (s *LoginLogService) recordTx(ctx context.Context, tx gdb.TX, tenantId stri
 	// 只有真正完成的登录（不含密码正确、还差二次验证的那一步）记设备并判断是否异常，否则同一次登录会提醒两次。
 	completed := success && userId != UnresolvedLoginUserId && msg != LoginMfaPendingKey
 	deviceHash := ""
+	alertReason := ""
 	var previous []LoginSighting
 	if completed {
 		deviceHash = LoginDeviceHash(bizctx.DeviceID(ctx))
 		if err := dao.SysLoginLog.Ctx(ctx).TX(tx).Fields("device_hash, ip").
 			Where(do.SysLoginLog{TenantId: tenantId, UserId: userId, Status: loginLogStatus(true)}).
+			WhereNot("msg", LoginMfaPendingKey).
 			WhereGTE("login_time", gtime.New(now.Add(-LoginAlertLookback))).
 			OrderDesc("login_time").Limit(loginAlertHistoryLimit).Scan(&previous); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
+		alertReason = LoginAlertReason(previous, LoginSighting{DeviceHash: deviceHash, IP: ip})
 	}
 	logID := snowflake.GenID()
 	if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{
-		Id:         logID,
-		TenantId:   tenantId,
-		UserId:     userId,
-		Username:   username,
-		Ip:         ip,
-		Location:   location,
-		Browser:    browser,
-		Os:         osName,
-		Status:     loginLogStatus(success),
-		Msg:        msg,
-		LoginTime:  gtime.New(now),
-		DeviceHash: deviceHash,
+		Id:          logID,
+		TenantId:    tenantId,
+		UserId:      userId,
+		Username:    username,
+		Ip:          ip,
+		Location:    location,
+		Browser:     browser,
+		Os:          osName,
+		Status:      loginLogStatus(success),
+		Msg:         msg,
+		LoginTime:   gtime.New(now),
+		AlertReason: alertReason,
+		DeviceHash:  deviceHash,
 	}).Insert(); err != nil {
 		return err
 	}
 	logforward.MarkNew(ctx, tenantId, logforward.AdminLogin)
-	if !completed {
+	if alertReason == "" {
 		return nil
 	}
-	newDevice, newLocation := UnfamiliarLogin(previous, LoginSighting{DeviceHash: deviceHash, IP: ip})
-	if !newDevice && !newLocation {
-		return nil
-	}
-	text := LoginAlertMessage(newDevice, newLocation, LoginAlertDetail{Time: now.Format("2006-01-02 15:04"), IP: ip, Location: location, Browser: browser, OS: osName})
+	text := LoginAlertMessage(alertReason, LoginAlertDetail{Time: now.Format("2006-01-02 15:04"), IP: ip, Location: location, Browser: browser, OS: osName})
 	return inbox.RecordSystemTx(ctx, tx, tenantId, "system", "login-alert:"+strconv.FormatInt(logID, 10), userId, text)
 }
 
@@ -149,7 +156,7 @@ func parseLoginUserAgent(userAgent string) (browser, osName string) {
 
 // List 获取登录日志分页列表
 func (s *LoginLogService) List(ctx context.Context, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
-	ctx, policyErr := systemaccess.PrepareExportReadContext(ctx, "monitor:login-log", req)
+	ctx, policyErr := systemaccess.PrepareExportReadContext(ctx, "security:login-log", req)
 	if policyErr != nil {
 		return nil, policyErr
 	}
@@ -170,6 +177,22 @@ func (s *LoginLogService) List(ctx context.Context, req *model.LoginLogListInput
 }
 
 func (s *LoginLogService) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
+	// 页面和导出均按本次读取的有效权限选列，不把无权查看的原因带入结果。
+	policy, resource, ok := fieldpolicy.Current(ctx)
+	if !ok || resource != "security:login-log" {
+		var err error
+		ctx, err = systemaccess.PrepareExportReadContext(ctx, "security:login-log", req)
+		if err != nil {
+			return nil, err
+		}
+		policy, _, _ = fieldpolicy.Current(ctx)
+	}
+	fields := "l.id, l.username, l.ip, l.location, l.browser, l.os, l.status, l.msg, l.login_time"
+	if policy.CanView("security:login-log", "alertReason") {
+		fields += ", l.alert_reason"
+	} else if req.AlertReason != "" {
+		return nil, fieldpolicy.Denied()
+	}
 	loginTime, err := listfilter.ParseInclusiveTimeRange(req.BeginTime, req.EndTime)
 	if err != nil {
 		return nil, err
@@ -187,11 +210,14 @@ func (s *LoginLogService) ListTx(ctx context.Context, tx gdb.TX, tenantId string
 		if req.Ip != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.ip ILIKE ?"), pgmodel.LikeContains(req.Ip))
 		}
+		if req.AlertReason != "" {
+			model = model.Where("l.alert_reason", req.AlertReason)
+		}
 		if req.Status > 0 {
 			model = model.Where("l.status", req.Status)
 		}
 		model = loginTime.Apply(model, "l.login_time")
-		return systemaccess.ApplyDataScopeModelCondition(model, loginLogDataScopeColumns, dataScope)
+		return applyLogAccountScope(ctx, tx, model, tenantId, dataScope)
 	}
 
 	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
@@ -202,7 +228,7 @@ func (s *LoginLogService) ListTx(ctx context.Context, tx gdb.TX, tenantId string
 	offset := (req.Page - 1) * req.PageSize
 	var result []model.LoginLogItem
 	if err := buildModel().
-		Fields("l.id, l.username, l.ip, l.location, l.browser, l.os, l.status, l.msg, l.login_time").
+		Fields(fields).
 		Order(listfilter.Order(ctx, "loginLog", "l.", "l.login_time DESC, l.id DESC")).
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {

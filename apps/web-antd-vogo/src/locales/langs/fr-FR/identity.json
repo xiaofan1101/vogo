@@ -48,7 +48,7 @@
   "disabledAttr": "Attribut d'indicateur de désactivation (obligatoire pour OpenLDAP)",
   "disabledValue": "Valeur d'indicateur de désactivation (obligatoire pour OpenLDAP)",
   "caPem": "Certificat CA personnalisé (PEM, facultatif)",
-  "ldapHint": "La validation du certificat est obligatoire pour la connexion. Le « hôte:port » du serveur d'annuaire doit être ajouté par un administrateur de la plateforme dans « Paramètres système → Sécurité → Serveurs LDAP auxquels les sources d'identité peuvent se connecter » ; la vérification TLS ne peut pas être désactivée depuis la page.",
+  "ldapHint": "La validation du certificat est obligatoire pour la connexion. Le « hôte:port » du serveur d'annuaire doit être ajouté par un administrateur de la plateforme dans « Centre de sécurité → Sécurité réseau → Sécurité des fournisseurs d’identité → Serveurs LDAP auxquels les sources d'identité peuvent se connecter » ; la vérification TLS ne peut pas être désactivée depuis la page.",
   "appId": "App ID / App Key de l'application",
   "corpId": "Corp ID de l'entreprise",
   "agentId": "Agent ID de l'application",

@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "Enviar código de verificação",
   "operlog.actions.seo": "Salvar SEO",
   "operlog.actions.set-members": "Ajustar membros do grupo",
+  "operlog.actions.alerts": "Logins incomuns",
   "operlog.actions.settings": "Configurações do sistema",
   "operlog.actions.setup": "Iniciar configuração da autenticação de dois fatores",
   "operlog.actions.shard-attempts": "Tentativas de execução de shards",

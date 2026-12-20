@@ -54,5 +54,26 @@
   "binding-blocked": "Gesperrt",
   "binding-member_deleted": "Mitglied gelöscht",
   "email-notice": "Sicherheits-E-Mail",
-  "sms-notice": "Sicherheits-SMS"
+  "sms-notice": "Sicherheits-SMS",
+  "center": {
+    "currentAccount": "Aktuelles Konto",
+    "loginAccount": "Konto bei der Anmeldung",
+    "admins": "Admin-Benutzer",
+    "members": "Mitglieder",
+    "reason": "Grund",
+    "device": "Neues Gerät",
+    "location": "Neuer Ort",
+    "both": "Neues Gerät und neuer Ort",
+    "accounts": "Betroffene Konten",
+    "protection": "Anmeldeschutz",
+    "password": "Passwortrichtlinie",
+    "mfa": "Zwei-Faktor-Authentifizierung",
+    "sessions": "Sitzungsrichtlinie",
+    "network": "Netzwerkzugriff",
+    "browser": "Browsersicherheit",
+    "identity": "Sicherheit der Identitätsanbieter",
+    "outbound": "Ausgehende Verbindungen",
+    "allowlist": "IP-Zulassungsliste für die Admin-Anmeldung",
+    "blocklist": "Globale IP-Sperrliste"
+  }
 }

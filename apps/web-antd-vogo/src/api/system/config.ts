@@ -90,8 +90,13 @@ export namespace ConfigApi {
     items: Setting[];
     groups: Group[];
     observability: null | ObservabilityStatus;
-    /** 服务端识别到的本次请求的客户端 IP，与保存后台登录 IP 白名单时检查的是同一个地址；取不到时为空。 */
-    clientIp: string;
+  }
+
+  export type Section = 'ip-allowlist' | 'ip-blocklist' | 'login-policy' | 'network';
+
+  export interface SecuritySettings {
+    items: Setting[];
+    clientIp?: string;
   }
 
   /** 一次配置变更；oldValue 为 null 表示修改前使用默认值或平台值，newValue 为 null 表示恢复默认 */
@@ -125,11 +130,25 @@ export async function updateConfigSettingsApi(data: ConfigApi.SaveParams) {
 export async function getConfigChangesApi(
   params: ListOrder & {
     key?: string;
+    section?: ConfigApi.Section;
     page: number;
     pageSize: number;
   },
 ) {
-  return requestClient.get<{ items: ConfigApi.Change[]; total: number }>('/admin/config/changes', {
-    params,
+  return requestClient.get<{ items: ConfigApi.Change[]; total: number }>(
+    params.section ? '/admin/config/security/changes' : '/admin/config/changes',
+    {
+      params,
+    },
+  );
+}
+
+export function getSecuritySettingsApi(section: ConfigApi.Section) {
+  return requestClient.get<ConfigApi.SecuritySettings>('/admin/config/security/settings', {
+    params: { section },
   });
+}
+
+export function updateSecuritySettingsApi(section: ConfigApi.Section, data: ConfigApi.SaveParams) {
+  return requestClient.post('/admin/config/security/settings', { section, ...data });
 }

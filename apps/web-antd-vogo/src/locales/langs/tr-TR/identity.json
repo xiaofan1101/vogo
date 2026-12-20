@@ -48,7 +48,7 @@
   "disabledAttr": "Devre dışı işareti özniteliği (OpenLDAP için zorunlu)",
   "disabledValue": "Devre dışı işareti değeri (OpenLDAP için zorunlu)",
   "caPem": "Özel CA sertifikası (PEM, isteğe bağlı)",
-  "ldapHint": "Bağlantıda sertifika doğrulaması etkin olmalıdır. Dizin sunucusunun “ana bilgisayar:bağlantı noktası” değeri bir platform yöneticisi tarafından “Sistem ayarları → Güvenlik ilkeleri → Kimlik kaynaklarının bağlanabileceği LDAP sunucuları” listesine eklenmelidir; TLS doğrulaması sayfada kapatılamaz.",
+  "ldapHint": "Bağlantıda sertifika doğrulaması etkin olmalıdır. Dizin sunucusunun “ana bilgisayar:bağlantı noktası” değeri bir platform yöneticisi tarafından “Güvenlik merkezi → Ağ güvenliği → Kimlik sağlayıcı güvenliği → Kimlik kaynaklarının bağlanabileceği LDAP sunucuları” listesine eklenmelidir; TLS doğrulaması sayfada kapatılamaz.",
   "appId": "Uygulama App ID / App Key",
   "corpId": "Kurum Corp ID",
   "agentId": "Uygulama Agent ID",

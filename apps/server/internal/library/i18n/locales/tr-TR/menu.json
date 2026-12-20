@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "Hesap ilkesini yönet",
   "menu.seed.TenantMemberDelivery": "Doğrulama ve bildirim",
   "menu.seed.TenantMemberDevice": "Cihaz oturumunu kapat",
-  "menu.seed.TenantMemberSecurity": "Hesap güvenliği"
+  "menu.seed.TenantMemberSecurity": "Hesap güvenliği",
+  "menu.seed.SecurityCenter": "Güvenlik merkezi",
+  "menu.seed.LoginAlerts": "Olağandışı girişler",
+  "menu.seed.LoginPolicy": "Giriş ilkeleri",
+  "menu.seed.IpAccess": "IP erişim denetimi",
+  "menu.seed.NetworkSecurity": "Ağ güvenliği",
+  "menu.seed.LoginPolicyView": "Görüntüle Giriş ilkeleri",
+  "menu.seed.LoginPolicyEdit": "Düzenle Giriş ilkeleri",
+  "menu.seed.NetworkSecurityView": "Görüntüle Ağ güvenliği",
+  "menu.seed.NetworkSecurityEdit": "Düzenle Ağ güvenliği",
+  "menu.seed.IpAllowlistView": "Görüntüle Yönetim paneli giriş IP izin listesi",
+  "menu.seed.IpAllowlistEdit": "Düzenle Yönetim paneli giriş IP izin listesi",
+  "menu.seed.IpBlocklistView": "Görüntüle Genel IP engelleme listesi",
+  "menu.seed.IpBlocklistEdit": "Düzenle Genel IP engelleme listesi",
+  "menu.seed.AdminLoginAlerts": "Görüntüle Olağandışı girişler (Yöneticiler)",
+  "menu.seed.MemberLoginAlerts": "Görüntüle Olağandışı girişler (Üyeler)"
 }

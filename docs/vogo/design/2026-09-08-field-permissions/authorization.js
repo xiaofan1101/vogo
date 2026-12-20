@@ -89,7 +89,9 @@ export function createAuthorizationDesigner(catalog, ui) {
     '配置中心',
     '任务中心',
     'Agent中心',
+    '安全中心',
     '系统监控',
+    'Server中心',
     '短信中心',
     '仪表盘',
     '租户管理',
@@ -135,7 +137,9 @@ export function createAuthorizationDesigner(catalog, ui) {
     } else {
       state.features[`page:${page.id}`] = true;
       page.actions.forEach((action) => {
-        if (mode === 'all' || action.read) state.features[action.code] = true;
+        if (!action.code.startsWith('platform:') && (mode === 'all' || action.read)) {
+          state.features[action.code] = true;
+        }
       });
     }
   }
@@ -179,7 +183,7 @@ export function createAuthorizationDesigner(catalog, ui) {
       <header><label class="page-select"><input type="checkbox" data-page-select="${page.id}" aria-label="选择${html(page.name)}" ${chosen.has(page.id) ? 'checked' : ''} ${page.platformOnly ? 'disabled' : ''} /><span><strong>${html(page.name)}</strong><small>${html(page.path)}</small></span></label>
       <div class="feature-card-meta"><span>${featureCount(page)} / ${page.actions.length} 项操作</span>${page.platformOnly ? '<span class="tag">平台专属</span>' : `<label class="checkbox"><input type="checkbox" data-page-entry="${page.id}" aria-label="进入${html(page.name)}" ${granted(page) ? 'checked' : ''} />页面入口</label>`}</div></header>
       ${page.platformOnly ? '<p class="restriction-reason">由平台角色管理，当前租户角色不可授予。</p>' : ''}
-      <div class="feature-actions">${page.actions.map((action) => `<label class="action-option ${action.sensitive ? 'sensitive-action' : ''}" title="${html(action.code)}"><input type="checkbox" data-feature-code="${html(action.code)}" aria-label="${html(action.name)}" ${state.features[action.code] ? 'checked' : ''} ${page.platformOnly ? 'disabled' : ''} /><span>${html(action.name)}${action.sensitive ? '<small>敏感操作</small>' : ''}</span></label>`).join('') || '<span class="muted">该页面仅设置入口访问</span>'}</div></article>`,
+      <div class="feature-actions">${page.actions.map((action) => `<label class="action-option ${action.sensitive ? 'sensitive-action' : ''}" title="${html(action.code)}"><input type="checkbox" data-feature-code="${html(action.code)}" aria-label="${html(action.name)}" ${state.features[action.code] ? 'checked' : ''} ${page.platformOnly || action.code.startsWith('platform:') ? 'disabled' : ''} /><span>${html(action.name)}${action.code.startsWith('platform:') ? '<small>平台专属</small>' : ''}${action.sensitive ? '<small>敏感操作</small>' : ''}</span></label>`).join('') || '<span class="muted">该页面仅设置入口访问</span>'}</div></article>`,
         )
         .join('') || empty('没有匹配的功能', 'features');
   }
@@ -351,7 +355,7 @@ export function createAuthorizationDesigner(catalog, ui) {
     if (target.dataset.featureCode) {
       const code = target.dataset.featureCode;
       const { page } = featureLookup.get(code);
-      if (page.platformOnly) return;
+      if (page.platformOnly || code.startsWith('platform:')) return;
       change(() => {
         if (target.checked) {
           state.features[code] = true;

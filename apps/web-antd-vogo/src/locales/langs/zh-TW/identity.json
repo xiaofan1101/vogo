@@ -48,7 +48,7 @@
   "disabledAttr": "停用標記屬性（OpenLDAP 必填）",
   "disabledValue": "停用標記值（OpenLDAP 必填）",
   "caPem": "自訂 CA 憑證（PEM，選填）",
-  "ldapHint": "連線需啟用憑證驗證。目錄伺服器的「主機:連接埠」須由平台管理員加入「系統設定 → 安全 → 身分來源允許連線的 LDAP 伺服器」；不允許在頁面上關閉 TLS 驗證。",
+  "ldapHint": "連線需啟用憑證驗證。目錄伺服器的「主機:連接埠」須由平台管理員加入「安全中心 → 網路安全 → 身分來源安全 → 身分來源允許連線的 LDAP 伺服器」；不允許在頁面上關閉 TLS 驗證。",
   "appId": "應用程式 App ID / App Key",
   "corpId": "企業 Corp ID",
   "agentId": "應用程式 Agent ID",

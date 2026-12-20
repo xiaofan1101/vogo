@@ -93,14 +93,13 @@ const resourceGroups = [
       'sms:log',
     ],
   ],
+  ['security', ['security:login-log', 'security:oper-log']],
   [
     'monitor',
     [
       'monitor:server',
       'system:cron',
       'system:cron-log',
-      'monitor:oper-log',
-      'monitor:login-log',
       'monitor:request',
       'monitor:alert-rule',
       'monitor:alert-incident',

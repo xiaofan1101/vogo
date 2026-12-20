@@ -3,26 +3,46 @@ package model
 
 import "github.com/gogf/gf/v2/os/gtime"
 
+// LoginAlertInput 仅用于已完成且触发提醒的登录，后台和会员使用各自的账号数据范围。
+type LoginAlertInput struct {
+	Page, PageSize                                int
+	Username, Ip, AlertReason, BeginTime, EndTime string
+}
+
+type LoginAlertItem struct {
+	Id, AccountId                                               int64
+	Username, AlertReason, Ip, Location, Browser, Os, UserAgent string
+	LoginTime                                                   *gtime.Time
+}
+
+type LoginAlertOutput struct {
+	TotalCapped                                                bool
+	Items                                                      []LoginAlertItem
+	Total, AccountCount, DeviceCount, LocationCount, BothCount int
+}
+
 type LoginLogListInput struct {
-	Page      int
-	PageSize  int
-	Username  string
-	Ip        string
-	Status    int
-	BeginTime string
-	EndTime   string
+	AlertReason string
+	Page        int
+	PageSize    int
+	Username    string
+	Ip          string
+	Status      int
+	BeginTime   string
+	EndTime     string
 }
 
 type LoginLogItem struct {
-	Id        int64
-	Username  string
-	Ip        string
-	Location  string
-	Browser   string
-	Os        string
-	Status    int
-	Msg       string
-	LoginTime *gtime.Time
+	AlertReason string
+	Id          int64
+	Username    string
+	Ip          string
+	Location    string
+	Browser     string
+	Os          string
+	Status      int
+	Msg         string
+	LoginTime   *gtime.Time
 }
 
 type LoginLogListOutput struct {

@@ -1,8 +1,8 @@
 {
   "user": ["system:user:export"],
   "member": ["member:tenant-member:export"],
-  "oper_log": ["monitor:oper-log:list"],
-  "login_log": ["monitor:login-log:list"],
+  "oper_log": ["security:oper-log:list"],
+  "login_log": ["security:login-log:list"],
   "tenant": ["tenant:export", "tenant:list"],
   "tenant_package": ["tenant:package:export", "tenant:package:list"],
   "order": ["tenant:commerce:list"],

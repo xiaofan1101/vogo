@@ -39,7 +39,7 @@ var writePermissions = []struct {
 	{"/admin/identity-source/create", "/admin/identity-source/update", []string{"system:identity-source:manage"}, []string{"system:identity-source:manage"}},
 	{"/admin/job-center/alert-rules/create", "/admin/job-center/alert-rules/update", []string{"job-center:alert:manage"}, []string{"job-center:alert:manage"}},
 	{"/admin/job-center/jobs/create", "/admin/job-center/jobs/update", []string{"job-center:job:add"}, []string{"job-center:job:edit"}},
-	{"/admin/log-forward/create", "/admin/log-forward/update", []string{"monitor:log-forward:manage"}, []string{"monitor:log-forward:manage"}},
+	{"/admin/log-forward/create", "/admin/log-forward/update", []string{"system:log-forward:manage"}, []string{"system:log-forward:manage"}},
 	{"/admin/member/create", "/admin/member/update", []string{"member:tenant-member:add"}, []string{"member:tenant-member:edit"}},
 	{"/admin/member/group/create", "/admin/member/group/update", []string{"member:group:add"}, []string{"member:group:edit"}},
 	{"/admin/member/level/create", "/admin/member/level/update", []string{"member:level:add"}, []string{"member:level:edit"}},

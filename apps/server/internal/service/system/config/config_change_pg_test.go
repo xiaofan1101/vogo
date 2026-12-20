@@ -33,7 +33,7 @@ func TestConfigChangesRecordOldAndNewValuesPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	output, err := New().Changes(ctx, model.ConfigChangeListInput{Key: key, Page: 1, PageSize: 10})
+	output, err := New().changes(ctx, LoginPolicyPage, model.ConfigChangeListInput{Key: key, Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}

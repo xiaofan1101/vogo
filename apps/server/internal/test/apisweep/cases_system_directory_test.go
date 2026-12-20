@@ -12,7 +12,7 @@ import (
 // 仅在一次性库放行本轮 LDAPS 监听地址。登录用的目录有角色映射，关联员工用的两个目录只同步人员。
 func createLDAPSource(c *caseCtx, login bool) string {
 	e := c.env()
-	c.mustCall("POST /admin/config/settings", e.platform, request{body: map[string]any{"values": map[string]any{systemconfig.IdentityLDAPAllowedAddrsKey: e.ldap.Address}}})
+	c.mustCall("POST /admin/config/security/settings", e.platform, request{body: map[string]any{"section": "network", "values": map[string]any{systemconfig.IdentityLDAPAllowedAddrsKey: e.ldap.Address}}})
 	config := map[string]any{
 		"organization": map[string]any{"mode": "independent", "mappings": []any{}},
 		"ldapUrl":      "ldaps://" + e.ldap.Address, "caPem": e.ldap.CA, "flavor": "openldap",

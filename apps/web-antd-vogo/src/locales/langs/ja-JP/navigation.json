@@ -92,5 +92,11 @@
   "MySubscription": "マイプラン",
   "TenantDataExport": "データエクスポート",
   "ServerCenter": "Server センター",
-  "ServerNodes": "ノード管理"
+  "ServerNodes": "ノード管理",
+  "SecurityCenter": "セキュリティセンター",
+  "LoginAlerts": "異常ログイン",
+  "LoginPolicy": "ログインポリシー",
+  "IpAccess": "IP アクセス制御",
+  "NetworkSecurity": "ネットワークセキュリティ",
+  "ServerEncryption": "暗号化マスターキー"
 }

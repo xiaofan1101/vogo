@@ -21,6 +21,7 @@ vi.mock(
   'ant-design-vue/es/vc-picker/generate/dayjs',
   () => import('ant-design-vue/lib/vc-picker/generate/dayjs'),
 );
+vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,

@@ -54,5 +54,26 @@
   "binding-blocked": "停止中",
   "binding-member_deleted": "会員削除済み",
   "email-notice": "セキュリティメール",
-  "sms-notice": "セキュリティ SMS"
+  "sms-notice": "セキュリティ SMS",
+  "center": {
+    "currentAccount": "現在のアカウント",
+    "loginAccount": "ログイン時のアカウント",
+    "admins": "管理ユーザー",
+    "members": "会員",
+    "reason": "検出理由",
+    "device": "新しい端末",
+    "location": "新しい場所",
+    "both": "端末と場所の両方が新規",
+    "accounts": "対象アカウント数",
+    "protection": "ログイン保護",
+    "password": "パスワードポリシー",
+    "mfa": "二段階認証",
+    "sessions": "セッションポリシー",
+    "network": "ネットワークアクセス",
+    "browser": "ブラウザーの安全性",
+    "identity": "認証元のセキュリティ",
+    "outbound": "外部接続",
+    "allowlist": "管理画面ログインの IP 許可リスト",
+    "blocklist": "グローバル IP ブロックリスト"
+  }
 }

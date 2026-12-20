@@ -268,8 +268,8 @@
 | 系统管理 → 业务队列 | `sys_attachment_delete_queue`★ 等几种队列 | 不变 | 不开放 | 几种队列合在一个页面，没有覆盖整个列表的时间索引 |
 | 系统管理 → 我的套餐 | `public.tenant_order` | `created_at DESC, id DESC` | 订单号、金额、支付时间、创建时间 | 和「订阅订单」共用订单查询 |
 | 系统管理 → 数据导出 | `public.tenant_backup_record` | 不变 | 创建时间、到期时间 | |
-| 系统监控 → 操作日志 | `sys_log`★ | 不变 | 时间 | 耗时虽有索引，但大表只开放默认时间列，不开放 |
-| 系统监控 → 登录日志 | `sys_login_log`★ | 不变 | 登录时间 | 走 `(tenant_id, login_time)` |
+| 安全中心 → 操作日志 | `sys_log`★ | 不变 | 时间 | 耗时虽有索引，但大表只开放默认时间列，不开放 |
+| 安全中心 → 登录日志 | `sys_login_log`★ | 不变 | 登录时间 | 走 `(tenant_id, login_time)` |
 | 系统监控 → 告警规则 | `monitor_alert_rule` | `id DESC` | 不开放 | 静默截止会变；其余是名称、指标、渠道、状态 |
 | 系统监控 → 告警事件 | `monitor_alert_incident`★、`monitor_alert_delivery`★ | 不变 | 不开放 | 不显示创建时间；最后出现时间会变 |
 | 会员管理 → 会员列表 | `tenant_member`★ | 不变 | 用户名（不区分大小写） | 未删除会员按 `(tenant_id, lower(username), id)` 翻页。原唯一索引继续约束重名。积分、余额、最近登录会变 |
@@ -317,10 +317,10 @@
 
 | 页面或位置 | 读的数据 | 可排序列 | 说明 |
 | --- | --- | --- | --- |
-| 系统监控 → 在线用户 | Redis 里的在线会话 | 用户名、登录时间 | 会话数随在线人数增长 |
+| 安全中心 → 在线用户 | Redis 里的在线会话 | 用户名、登录时间 | 会话数随在线人数增长 |
 | Server中心 → 节点管理 | `public.server_node` | 不开放 | 节点只有几个 |
 | 系统管理 → 存储配置（含迁移记录页） | `public.sys_storage_config`；迁移记录 `public.sys_storage_migration` | 不开放 | 只有几行 |
-| 系统监控 → 日志外发 | `log_forward_target` | 不开放 | 只有几个外发目标 |
+| 系统管理 → 日志外发 | `log_forward_target` | 不开放 | 只有几个外发目标 |
 | 会员管理 → 登录配置、租户管理 → 登录应用 | `tenant_member_oauth_provider`、`public.platform_member_oauth_app` | 不开放 | 只有几种登录方式，两个菜单共用一个页面组件 |
 | 任务中心 → 告警规则 | `job_alert_rule` | 不开放 | 规则少，用筛选 |
 | 租户管理 → 租户列表（建租户请求） | `public.tenant_provision` | 不开放 | 只显示进行中的请求 |

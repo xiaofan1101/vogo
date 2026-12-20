@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -18,7 +19,7 @@ var ExportFieldColumns = map[string][]string{
 	"user":      {"username", "password", "real_name", "email", "phone", "gender", "dept", "post_codes", "role_codes", "valid_from", "valid_until", "status", "remark", "created_at"},
 	"member":    {"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id", "level_name", "points", "status", "register_at", "register_ip", "remark", "created_at"},
 	"oper_log":  {"id", "title", "method", "url", "ip", "user_agent", "status", "duration_ms", "user_id", "username", "created_at"},
-	"login_log": {"id", "username", "ip", "location", "browser", "os", "status", "message", "login_time"},
+	"login_log": {"id", "username", "ip", "location", "browser", "os", "status", "message", "login_time", "alert_reason"},
 }
 
 // userExportColumnSources 用户导出按导入模板写部门名称路径和角色、岗位编码，字段权限仍按对应的编号字段判断。
@@ -39,16 +40,20 @@ func FieldColumnRef(resource, column string) string {
 		parts[i] = strings.ToUpper(parts[i][:1]) + parts[i][1:]
 	}
 	key := strings.Join(parts, "")
-	if resource == "monitor:oper-log" && key == "durationMs" {
+	if resource == "security:oper-log" && key == "durationMs" {
 		key = "duration"
 	}
-	if resource == "monitor:login-log" && key == "message" {
+	if resource == "security:login-log" && key == "message" {
 		key = "msg"
 	}
 	return resource + "." + key
 }
 func CheckExportFieldRefs(ctx context.Context, refs []string) error {
-	p, err := CurrentFieldPolicy(ctx)
+	resource := ""
+	if slices.Contains(refs, "security:login-log.alertReason") {
+		resource = "security:login-log"
+	}
+	p, err := FieldPolicyForResource(ctx, resource)
 	if err != nil {
 		return err
 	}
@@ -60,7 +65,7 @@ func CheckExportFieldRefs(ctx context.Context, refs []string) error {
 	return nil
 }
 func PrepareFieldCSVDownload(ctx context.Context, resource string, build func(*systemcsvio.CsvDownloadWriter) error) (*systemcsvio.CSVDownload, int64, error) {
-	policy, err := CurrentFieldPolicy(ctx)
+	policy, err := FieldPolicyForResource(ctx, resource)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -101,7 +106,7 @@ func PrepareFieldCSVDownload(ctx context.Context, resource string, build func(*s
 }
 
 func PrepareExportReadContext(ctx context.Context, resource string, params any) (context.Context, error) {
-	policy, err := CurrentFieldPolicy(ctx)
+	policy, err := FieldPolicyForResource(ctx, resource)
 	if err != nil {
 		return ctx, err
 	}
@@ -141,14 +146,36 @@ func PrepareExportReadContext(ctx context.Context, resource string, params any) 
 	return result, fieldpolicy.ValidateQueries(policy, route, values)
 }
 
-func currentFieldPolicyInTenant(ctx context.Context) (fieldpolicy.Policy, error) {
+// FieldPolicyForResource 把异常查看权限和字段权限取交集。导出任务的筛选条件也可能包含异常原因。
+// 仅在相关资源上附加限制，避免影响其他业务的审计内容和字段判定。
+func FieldPolicyForResource(ctx context.Context, resource string) (fieldpolicy.Policy, error) {
 	var result fieldpolicy.Policy
-	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
-		rules, err := CurrentFieldPermissions(ctx)
+	tenant, actor := bizctx.TenantID(ctx), bizctx.UserID(ctx)
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		rules, err := CurrentFieldPermissionsTx(ctx, tx, tenant, actor)
 		if err != nil {
 			return err
 		}
 		result = rules.policy()
+		var grant string
+		switch resource {
+		case "security:login-log", "system:export-task":
+			resource, grant = "security:login-log", "security:admin-alert:list"
+		case "member:login-log":
+			grant = "security:member-alert:list"
+		default:
+			return nil
+		}
+		if result["*"] == FieldPermissionEditable || !result.CanView(resource, "alertReason") {
+			return nil
+		}
+		allowed, err := UserHasAnyAccessCodeTx(ctx, tx, tenant, actor, []string{grant})
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			result[resource+".alertReason"] = FieldPermissionHidden
+		}
 		return nil
 	})
 	return result, err

@@ -1,6 +1,7 @@
 import { requestClient } from '#/api/request';
 
 export interface SecuritySummary {
+  username?: string;
   /** 账号当前能否登录：启用、在有效期内且未锁定 */
   active: boolean;
   local: boolean;

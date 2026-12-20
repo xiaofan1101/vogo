@@ -21,6 +21,7 @@ func listSortFields(op *operation) []string {
 		"GET /admin/platform/commerce/payment/list":        "tenantPayment",
 		"GET /admin/platform/commerce/refund/list":         "tenantRefund",
 		"GET /admin/config/changes":                        "configChange",
+		"GET /admin/config/security/changes":               "configChange",
 		"GET /admin/cron/log/list":                         "cronLog",
 		"GET /admin/agent-manager/diagnostics":             "taskDiagnostic",
 		"GET /admin/dict-data/list":                        "dictData",

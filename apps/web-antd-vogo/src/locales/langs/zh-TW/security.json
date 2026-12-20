@@ -54,5 +54,26 @@
   "binding-blocked": "已停用",
   "binding-member_deleted": "會員已刪除",
   "email-notice": "安全郵件",
-  "sms-notice": "安全簡訊"
+  "sms-notice": "安全簡訊",
+  "center": {
+    "currentAccount": "目前帳號",
+    "loginAccount": "登入時帳號",
+    "admins": "後台使用者",
+    "members": "會員",
+    "reason": "異常類型",
+    "device": "新裝置",
+    "location": "新地點",
+    "both": "新裝置和新地點",
+    "accounts": "異常帳號數",
+    "protection": "登入保護",
+    "password": "密碼策略",
+    "mfa": "兩步驟驗證",
+    "sessions": "工作階段策略",
+    "network": "網路存取",
+    "browser": "瀏覽器安全",
+    "identity": "身分來源安全",
+    "outbound": "對外連線",
+    "allowlist": "後台登入 IP 白名單",
+    "blocklist": "全域 IP 黑名單"
+  }
 }

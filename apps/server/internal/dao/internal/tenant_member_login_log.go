@@ -21,32 +21,34 @@ type TenantMemberLoginLogDao struct {
 
 // TenantMemberLoginLogColumns defines and stores column names for the table tenant_member_login_log.
 type TenantMemberLoginLogColumns struct {
-	Id         string //
-	TenantId   string //
-	MemberId   string //
-	Username   string //
-	Ip         string //
-	UserAgent  string //
-	Success    string //
-	Message    string //
-	CreatedAt  string //
-	Location   string // 按登录 IP 解析的归属地（国家、省、市），内网地址为“内网”，解析不到时为空
-	DeviceHash string // 登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识
+	Id          string //
+	TenantId    string //
+	MemberId    string //
+	Username    string //
+	Ip          string //
+	UserAgent   string //
+	Success     string //
+	Message     string //
+	CreatedAt   string //
+	Location    string // 按登录 IP 解析的归属地（国家、省、市），内网地址为“内网”，解析不到时为空
+	DeviceHash  string // 登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识
+	AlertReason string // 完成登录时识别的异常原因：device 新设备，location 新地点，both 两者，空表示未触发提醒
 }
 
 // tenantMemberLoginLogColumns holds the columns for the table tenant_member_login_log.
 var tenantMemberLoginLogColumns = TenantMemberLoginLogColumns{
-	Id:         "id",
-	TenantId:   "tenant_id",
-	MemberId:   "member_id",
-	Username:   "username",
-	Ip:         "ip",
-	UserAgent:  "user_agent",
-	Success:    "success",
-	Message:    "message",
-	CreatedAt:  "created_at",
-	Location:   "location",
-	DeviceHash: "device_hash",
+	Id:          "id",
+	TenantId:    "tenant_id",
+	MemberId:    "member_id",
+	Username:    "username",
+	Ip:          "ip",
+	UserAgent:   "user_agent",
+	Success:     "success",
+	Message:     "message",
+	CreatedAt:   "created_at",
+	Location:    "location",
+	DeviceHash:  "device_hash",
+	AlertReason: "alert_reason",
 }
 
 // NewTenantMemberLoginLogDao creates and returns a new DAO object for table data access.

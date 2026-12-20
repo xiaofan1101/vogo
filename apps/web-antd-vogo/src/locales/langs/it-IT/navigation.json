@@ -92,5 +92,11 @@
   "MySubscription": "Il mio piano",
   "TenantDataExport": "Esportazione dati",
   "ServerCenter": "Centro Server",
-  "ServerNodes": "Gestione nodi"
+  "ServerNodes": "Gestione nodi",
+  "SecurityCenter": "Centro sicurezza",
+  "LoginAlerts": "Accessi insoliti",
+  "LoginPolicy": "Criteri di accesso",
+  "IpAccess": "Controllo accessi IP",
+  "NetworkSecurity": "Sicurezza di rete",
+  "ServerEncryption": "Chiave master di cifratura"
 }

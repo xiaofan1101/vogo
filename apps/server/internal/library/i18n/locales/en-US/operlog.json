@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "Send code",
   "operlog.actions.seo": "Save SEO",
   "operlog.actions.set-members": "Set group members",
+  "operlog.actions.alerts": "Unusual sign-ins",
   "operlog.actions.settings": "Settings",
   "operlog.actions.setup": "Start MFA setup",
   "operlog.actions.shard-attempts": "Shard attempts",

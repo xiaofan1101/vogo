@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "إدارة سياسة الحساب",
   "menu.seed.TenantMemberDelivery": "التحقق والإشعارات",
   "menu.seed.TenantMemberDevice": "تسجيل الخروج من الجهاز",
-  "menu.seed.TenantMemberSecurity": "أمان الحساب"
+  "menu.seed.TenantMemberSecurity": "أمان الحساب",
+  "menu.seed.SecurityCenter": "مركز الأمان",
+  "menu.seed.LoginAlerts": "تسجيلات دخول غير معتادة",
+  "menu.seed.LoginPolicy": "سياسات تسجيل الدخول",
+  "menu.seed.IpAccess": "التحكم في الوصول حسب IP",
+  "menu.seed.NetworkSecurity": "أمان الشبكة",
+  "menu.seed.LoginPolicyView": "عرض سياسات تسجيل الدخول",
+  "menu.seed.LoginPolicyEdit": "تعديل سياسات تسجيل الدخول",
+  "menu.seed.NetworkSecurityView": "عرض أمان الشبكة",
+  "menu.seed.NetworkSecurityEdit": "تعديل أمان الشبكة",
+  "menu.seed.IpAllowlistView": "عرض قائمة IP المسموح بها لتسجيل الدخول إلى لوحة الإدارة",
+  "menu.seed.IpAllowlistEdit": "تعديل قائمة IP المسموح بها لتسجيل الدخول إلى لوحة الإدارة",
+  "menu.seed.IpBlocklistView": "عرض قائمة IP المحظورة العامة",
+  "menu.seed.IpBlocklistEdit": "تعديل قائمة IP المحظورة العامة",
+  "menu.seed.AdminLoginAlerts": "عرض تسجيلات دخول غير معتادة (المسؤولون)",
+  "menu.seed.MemberLoginAlerts": "عرض تسجيلات دخول غير معتادة (الأعضاء)"
 }

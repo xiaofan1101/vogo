@@ -88,7 +88,7 @@ func permission(member bool, action string) string {
 		if member {
 			return prefix + "kick"
 		}
-		return "monitor:online:kick"
+		return "security:online:kick"
 	case "device":
 		return prefix + "device"
 	case "reset-email", "reset-sms", "cancel-reset", "invite", "cancel-invite", "verify-email", "verify-phone", "notify", "assist-email", "assist-phone", "assist-unbind", "assist-password":
@@ -184,6 +184,9 @@ func Overview(ctx context.Context, member bool, id int64) (*model.AccountSecurit
 			return err
 		}
 		showPhone, showEmail = fp.CanView(realm(member), "phone"), fp.CanView(realm(member), "email")
+		if fp.CanView(realm(member), "username") {
+			out.Username = a.username
+		}
 		out.Local = a.local
 		out.Active = a.signInAllowed()
 		out.ChangeRequested, out.MustChange = a.request != 0, a.initial

@@ -92,5 +92,11 @@
   "MySubscription": "Gói của tôi",
   "TenantDataExport": "Xuất dữ liệu",
   "ServerCenter": "Trung tâm Server",
-  "ServerNodes": "Quản lý nút"
+  "ServerNodes": "Quản lý nút",
+  "SecurityCenter": "Trung tâm bảo mật",
+  "LoginAlerts": "Đăng nhập bất thường",
+  "LoginPolicy": "Chính sách đăng nhập",
+  "IpAccess": "Kiểm soát truy cập IP",
+  "NetworkSecurity": "Bảo mật mạng",
+  "ServerEncryption": "Khóa chính mã hóa"
 }

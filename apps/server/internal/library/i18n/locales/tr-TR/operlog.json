@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "Doğrulama kodu gönder",
   "operlog.actions.seo": "SEO ayarlarını kaydet",
   "operlog.actions.set-members": "Grup üyelerini ayarla",
+  "operlog.actions.alerts": "Olağandışı girişler",
   "operlog.actions.settings": "Sistem ayarları",
   "operlog.actions.setup": "İki faktörlü kimlik doğrulama kurulumunu başlat",
   "operlog.actions.shard-attempts": "Parça yürütme denemeleri",

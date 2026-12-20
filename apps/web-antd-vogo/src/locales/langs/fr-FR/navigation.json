@@ -92,5 +92,11 @@
   "MySubscription": "Mon forfait",
   "TenantDataExport": "Exportation des données",
   "ServerCenter": "Centre Server",
-  "ServerNodes": "Gestion des nœuds"
+  "ServerNodes": "Gestion des nœuds",
+  "SecurityCenter": "Centre de sécurité",
+  "LoginAlerts": "Connexions inhabituelles",
+  "LoginPolicy": "Politiques de connexion",
+  "IpAccess": "Contrôle d’accès IP",
+  "NetworkSecurity": "Sécurité réseau",
+  "ServerEncryption": "Clé principale de chiffrement"
 }

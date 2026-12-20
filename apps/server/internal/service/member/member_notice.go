@@ -27,6 +27,9 @@ import (
 	"vogo/utility/viewtime"
 )
 
+// 商家公告和个人系统提醒共表，公告管理只能访问商家公告。
+const memberNoticeSourceAnnouncement = "announcement"
+
 func (s *MemberService) NoticeList(ctx context.Context, input *model.MemberNoticeListInput) (*model.MemberNoticeListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
@@ -35,7 +38,7 @@ func (s *MemberService) NoticeList(ctx context.Context, input *model.MemberNotic
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberNoticeListOutput{Items: []model.MemberNoticeItem{}}
 	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		query := dao.TenantMemberNotice.Ctx(ctx).TX(tx).As("n").Where("n.tenant_id", tenantId)
+		query := dao.TenantMemberNotice.Ctx(ctx).TX(tx).As("n").Where("n.tenant_id", tenantId).Where("n.source_kind", memberNoticeSourceAnnouncement)
 		query = applyMemberNoticeKeyword(ctx, query, input.Keyword)
 		if input.Status >= 0 {
 			query = query.Where("n.status", input.Status)
@@ -72,7 +75,7 @@ func (s *MemberService) NoticeList(ctx context.Context, input *model.MemberNotic
 			output.Items = append(output.Items, model.MemberNoticeItem{
 				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
 					CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
-				Id: row.Id, Title: memberNoticeText(ctx, row.SourceKind, row.Title, row.TextParams), Content: memberNoticeText(ctx, row.SourceKind, row.Content, row.TextParams), TargetType: row.TargetType,
+				Id: row.Id, Title: row.Title, Content: row.Content, TargetType: row.TargetType,
 				TargetIds: notificationinbox.Int64sFromJSON(row.TargetIds), Status: row.Status,
 				PublishedAt: viewtime.Format(row.PublishedAt), Remark: row.Remark,
 				RecipientCount: count.RecipientCount, ReadCount: count.ReadCount,
@@ -127,7 +130,7 @@ const memberNoticePublished = 1
 func ensureMemberNoticeStatusChangeAllowedTx(ctx context.Context, tx gdb.TX, tenantId string, id int64, status int) error {
 	current := memberNoticeUnpublished
 	if id > 0 {
-		value, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).LockUpdate().Value("status")
+		value, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{SourceKind: memberNoticeSourceAnnouncement, Id: id, TenantId: tenantId}).LockUpdate().Value("status")
 		if err != nil {
 			return err
 		}
@@ -181,7 +184,7 @@ func (s *MemberService) NoticeCreate(ctx context.Context, input *model.MemberNot
 		if err := ensureMemberNoticeStatusChangeAllowedTx(ctx, tx, tenantId, int64(0), input.Status); err != nil {
 			return err
 		}
-		data := do.TenantMemberNotice{Title: input.Title, Content: input.Content, TargetType: targetType, TargetIds: gjson.New(targetIds),
+		data := do.TenantMemberNotice{SourceKind: memberNoticeSourceAnnouncement, Title: input.Title, Content: input.Content, TargetType: targetType, TargetIds: gjson.New(targetIds),
 			Status: input.Status, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
 
 		data.Id, data.TenantId, data.CreatedBy = noticeId, tenantId, bizctx.UserID(ctx)
@@ -193,7 +196,7 @@ func (s *MemberService) NoticeCreate(ctx context.Context, input *model.MemberNot
 			if err := syncMemberNoticeRecipientsTx(ctx, tx, tenantId, noticeId, targetType, targetIds); err != nil {
 				return err
 			}
-			_, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: noticeId, TenantId: tenantId}).
+			_, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{SourceKind: memberNoticeSourceAnnouncement, Id: noticeId, TenantId: tenantId}).
 				Data(do.TenantMemberNotice{PublishedAt: gtime.Now()}).Update()
 			return err
 		}
@@ -231,7 +234,7 @@ func (s *MemberService) NoticeUpdate(ctx context.Context, input *model.MemberNot
 		data := do.TenantMemberNotice{Title: input.Title, Content: input.Content, TargetType: targetType, TargetIds: gjson.New(targetIds),
 			Status: input.Status, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
 
-		result, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: input.Id, TenantId: tenantId}).Data(data).Update()
+		result, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{SourceKind: memberNoticeSourceAnnouncement, Id: input.Id, TenantId: tenantId}).Data(data).Update()
 		if err != nil {
 			return err
 		}
@@ -244,7 +247,7 @@ func (s *MemberService) NoticeUpdate(ctx context.Context, input *model.MemberNot
 			if err := syncMemberNoticeRecipientsTx(ctx, tx, tenantId, noticeId, targetType, targetIds); err != nil {
 				return err
 			}
-			_, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: noticeId, TenantId: tenantId}).
+			_, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{SourceKind: memberNoticeSourceAnnouncement, Id: noticeId, TenantId: tenantId}).
 				Data(do.TenantMemberNotice{PublishedAt: gtime.Now()}).Update()
 			return err
 		}
@@ -342,7 +345,7 @@ func (s *MemberService) NoticeDelete(ctx context.Context, ids []int64) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
-			root, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{TenantId: tenantId, Id: id}).Fields("id").LockUpdate().One()
+			root, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{SourceKind: memberNoticeSourceAnnouncement, TenantId: tenantId, Id: id}).Fields("id").LockUpdate().One()
 			if err != nil {
 				return err
 			}
@@ -357,11 +360,11 @@ func (s *MemberService) NoticeDelete(ctx context.Context, ids []int64) error {
 			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "tenant_member_notice", id, bizctx.UserID(ctx), batch); err != nil {
 				return err
 			}
-			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).
+			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{SourceKind: memberNoticeSourceAnnouncement, Id: id, TenantId: tenantId}).
 				Data(do.TenantMemberNotice{DeletedBy: bizctx.UserID(ctx), DeleteBatchId: batch}).Update(); err != nil {
 				return err
 			}
-			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).Delete(); err != nil {
+			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{SourceKind: memberNoticeSourceAnnouncement, Id: id, TenantId: tenantId}).Delete(); err != nil {
 				return err
 			}
 		}
@@ -384,7 +387,7 @@ func (s *MemberService) NoticeStatus(ctx context.Context, ids []int64, status in
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var notices []entity.TenantMemberNotice
-		query := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{TenantId: tenantId}).WhereIn("id", ids)
+		query := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{SourceKind: memberNoticeSourceAnnouncement, TenantId: tenantId}).WhereIn("id", ids)
 		if err := query.Clone().Fields("id,status,target_type,target_ids").OrderAsc("id").LockUpdate().Scan(&notices); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
@@ -425,7 +428,10 @@ func (s *MemberService) NoticeRecipientList(ctx context.Context, input *model.Me
 		if err != nil {
 			return err
 		}
-		query := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).As("r").LeftJoin("tenant_member m", "m.id=r.member_id AND m.tenant_id=r.tenant_id").
+		query := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).As("r").
+			InnerJoin("tenant_member_notice n", "n.tenant_id=r.tenant_id AND n.id=r.notice_id AND n.deleted_at IS NULL").
+			Where("n.source_kind", memberNoticeSourceAnnouncement).
+			LeftJoin("tenant_member m", "m.id=r.member_id AND m.tenant_id=r.tenant_id").
 			Where("r.tenant_id", tenantId).Where("r.notice_id", input.NoticeId)
 		query = applyMemberRowScope(ctx, query, tenantId, "r.member_id", dataScope)
 		if input.IsRead != "" {

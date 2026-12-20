@@ -1,5 +1,7 @@
 {
   "id": "记录 ID",
+  "alert_reason": "异常原因",
+  "account_count": "异常账号数",
   "tenant_id": "租户标识",
   "quota_overrides": "配额覆盖值",
   "identity_source_id": "企业身份源",

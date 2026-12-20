@@ -135,7 +135,7 @@ func TestFieldCodesRejectRetiredArrayProjections(t *testing.T) {
 
 // 看日志的人只要有任何隐藏字段，操作日志里的请求参数、响应和变更前后都不返回：这些内容可能带着他看不到的字段。
 func TestOperationLogDropsBodiesAndChangesForRestrictedViewers(t *testing.T) {
-	route := Route{Resource: "monitor:oper-log", Outputs: map[string]string{}}
+	route := Route{Resource: "security:oper-log", Outputs: map[string]string{}}
 	row := func() map[string]any {
 		return map[string]any{"items": []any{map[string]any{"title": "角色管理 - 权限变更", "requestBody": "{}", "responseBody": "{}", "changeDetail": `[{"after":{"realName":"private"}}]`}}}
 	}
@@ -280,6 +280,46 @@ func TestShardAttemptsUseTheSameFieldsAsExecutionDetailAttempts(t *testing.T) {
 		}
 		if ref != want {
 			t.Errorf("%s maps to %s, want %s like the execution detail", path, ref, want)
+		}
+	}
+}
+
+func TestLoginAlertFieldsFollowSourceLogRestrictions(t *testing.T) {
+	for _, tc := range []struct {
+		route, resource, time, device string
+	}{
+		{"GET /admin/login-log/alerts", "security:login-log", "loginTime", "browser"},
+		{"GET /admin/member/login-log/alerts", "member:login-log", "createdAt", "userAgent"},
+	} {
+		route := Catalog.Routes[tc.route]
+		policy := New([]string{tc.resource + ".username:hidden", tc.resource + "." + tc.time + ":hidden", tc.resource + "." + tc.device + ":hidden"})
+		if err := ValidateQueries(policy, route, map[string]any{"beginTime": "2026-10-01 00:00:00"}); err == nil {
+			t.Fatalf("%s allowed a time filter on a hidden login time", tc.route)
+		}
+		data, err := Redact(policy, route, map[string]any{"accountCount": 1, "items": []map[string]any{{
+			"username": "hidden-account", "loginTime": "hidden-date", "browser": "hidden-agent", "os": "Linux", "alertReason": "both",
+		}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(data)
+		result := string(raw)
+		if strings.Contains(result, "hidden-") || strings.Contains(result, "accountCount") || !strings.Contains(result, "both") || strings.Contains(result, "Linux") != (tc.device == "browser") {
+			t.Fatalf("%s disclosed or over-filtered login details: %s", tc.route, result)
+		}
+	}
+}
+
+func TestLoginAlertCountRequiresAccountID(t *testing.T) {
+	for resource, path := range map[string]string{"security:login-log.userId": "GET /admin/login-log/alerts", "member:login-log.memberId": "GET /admin/member/login-log/alerts"} {
+		p := New([]string{resource + ":hidden"})
+		result, err := Redact(p, Catalog.Routes[path], map[string]any{"accountCount": 1, "items": []map[string]any{{"accountId": "203", "username": "sample"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, _ := json.Marshal(result)
+		if strings.Contains(string(data), "accountCount") || strings.Contains(string(data), "accountId") || !strings.Contains(string(data), "sample") {
+			t.Errorf("incorrect account field projection for %s: %s", resource, data)
 		}
 	}
 }

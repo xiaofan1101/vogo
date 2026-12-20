@@ -133,7 +133,7 @@ func operLogInput(filters map[string]any, page, size int) *model.OperLogListInpu
 }
 
 func loginLogInput(filters map[string]any, page, size int) *model.LoginLogListInput {
-	return &model.LoginLogListInput{Page: page, PageSize: size,
+	return &model.LoginLogListInput{AlertReason: gconv.String(filters["alertReason"]), Page: page, PageSize: size,
 		Username: gconv.String(filters["username"]), Ip: gconv.String(filters["ip"]), Status: gconv.Int(filters["status"]),
 		BeginTime: gconv.String(filters["beginTime"]), EndTime: gconv.String(filters["endTime"])}
 }

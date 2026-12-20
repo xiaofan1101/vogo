@@ -206,7 +206,8 @@
     "platform": "Gestione della piattaforma",
     "dev": "Strumenti per sviluppatori",
     "tenant": "Gestione tenant",
-    "notification-center": "Notifiche"
+    "notification-center": "Notifiche",
+    "security": "Centro sicurezza"
   },
   "functionPrerequisite": "Questo ruolo non ha ancora le autorizzazioni funzionali su questa risorsa. Le impostazioni dei campi vengono conservate, ma per l'uso occorrono comunque sia le autorizzazioni funzionali sia l'ambito dei dati.",
   "sourceConstraint": "Questo campo è limitato anche dai seguenti campi di origine:",
@@ -223,6 +224,7 @@
     "monitor": "Monitoraggio di sistema",
     "tools": "Strumenti comuni e per sviluppatori",
     "other": "Altre risorse",
-    "notification-center": "Notifiche"
+    "notification-center": "Notifiche",
+    "security": "Centro sicurezza"
   }
 }

@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "إرسال رمز التحقق",
   "operlog.actions.seo": "حفظ SEO",
   "operlog.actions.set-members": "تعديل أعضاء المجموعة",
+  "operlog.actions.alerts": "تسجيلات دخول غير معتادة",
   "operlog.actions.settings": "إعدادات النظام",
   "operlog.actions.setup": "بدء ربط المصادقة الثنائية",
   "operlog.actions.shard-attempts": "محاولات تنفيذ الأجزاء",

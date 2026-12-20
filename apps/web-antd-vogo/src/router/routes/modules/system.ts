@@ -76,6 +76,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('#/views/system/queue/index.vue'),
         meta: { icon: 'lucide:list-restart', title: 'navigation.QueueManagement' },
       },
+      {
+        name: 'LogForward',
+        path: '/system/log-forward',
+        component: () => import('#/views/system/log-forward/index.vue'),
+        meta: { icon: 'lucide:send', title: 'navigation.LogForward' },
+      },
     ],
   },
 ];

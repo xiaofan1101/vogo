@@ -87,6 +87,32 @@ function button(name: string) {
   );
 }
 describe('account security drawer', () => {
+  it('confirms a renamed account with its current identity and the login snapshot', async () => {
+    mocks.get.mockResolvedValueOnce({ username: 'renamed', active: true });
+    const view = await mount(false, []);
+    const row = { id: '13', username: 'old-name', fromLoginLog: true };
+    await view.open(row);
+    await view.confirm('lock', row);
+    await flush();
+    for (const selector of ['.ant-drawer-title', '.ant-modal-body']) {
+      const text = document.querySelector(selector)?.textContent;
+      expect(text).toContain('renamed');
+      expect(text).toContain('old-name');
+      expect(text).toContain('#13');
+    }
+  });
+  it('uses the ID and labels a snapshot when the current name is hidden', async () => {
+    mocks.get.mockResolvedValueOnce({ active: true });
+    const view = await mount(true, []);
+    const row = { id: '27', username: 'old-name', fromLoginLog: true };
+    await view.open(row);
+    await view.confirm('lock', row);
+    await flush();
+    const text = document.querySelector('.ant-modal-body')?.textContent;
+    expect(text).toContain('#27');
+    expect(text).toContain('security.center.loginAccount old-name');
+    expect(text).not.toContain('security.center.currentAccount');
+  });
   it('separates policy and delivery and disables password actions on a passwordless member', async () => {
     mocks.access.add('member:tenant-member:delivery');
     mocks.get.mockResolvedValue({

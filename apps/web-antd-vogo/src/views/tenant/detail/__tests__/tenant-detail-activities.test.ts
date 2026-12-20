@@ -115,7 +115,7 @@ afterEach(() => {
 
 describe('tenant detail recent activities', () => {
   it('lists what the platform did to the tenant, newest first, for operation log viewers', async () => {
-    granted.value = ['monitor:oper-log:list'];
+    granted.value = ['security:oper-log:list'];
     await openDetail();
 
     expect(api.activities).toHaveBeenCalledWith('acme');
@@ -128,7 +128,7 @@ describe('tenant detail recent activities', () => {
   });
 
   it('says so when the tenant has no recorded activity', async () => {
-    granted.value = ['monitor:oper-log:list'];
+    granted.value = ['security:oper-log:list'];
     api.activities.mockResolvedValue({ items: [] });
     await openDetail();
 

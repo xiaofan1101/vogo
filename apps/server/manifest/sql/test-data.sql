@@ -177,8 +177,8 @@ END;
 -- ----------------------------------------------------------------------------
 DECLARE
     -- 平台菜单里「平台专属」的判断（platformmenu.authCodePrefixes / paths），自身或任一上级命中即为平台专属。
-    protected_code_re constant text := '^(tenant:|dev:|platform:|server-center:|system:menu:|system:cron:|system:storage-config:|monitor:profiling:)';
-    protected_path_re constant text := '^(/tenant|/dev|/system/menu|/system/cron|/system/storage-config|/monitor/profiling|/server-center)(/|$)';
+    protected_code_re constant text := '^(tenant:|dev:|platform:|server-center:|system:menu:|system:cron:|system:storage-config:)';
+    protected_path_re constant text := '^(/tenant|/dev|/system/menu|/system/cron|/system/storage-config|/security/network|/server-center)(/|$)';
     -- 每个租户都有的菜单（platformmenu.tenantBaselineMenus）：订阅和数据导出，自身或任一上级命中即算。
     baseline_code_re constant text := '^(system:subscription:|system:data-export:)';
     baseline_path_re constant text := '^(/system/subscription|/system/data-export)(/|$)';
@@ -2151,10 +2151,10 @@ END;
 --                                     default 每 10 分钟一个），含 2xx/4xx/5xx 和慢请求，直方图 10 档与代码一致。
 --      系统监控 → 告警事件            shared.monitor_alert_incident：告警中 / 已确认 / 已恢复，vogo_test 30 条可翻页；
 --                                     shared.monitor_alert_delivery：站内信已发送、邮件已发送、Webhook 失败（已重试 5 次）、已取消。
---      系统监控 → 操作日志            shared.sys_log：成功 / 失败 / 结果待确认，带变更前后，不同账号（非「全部数据」的账号只看到自己的）；
+--      安全中心 → 操作日志            shared.sys_log：成功 / 失败 / 结果待确认，带变更前后，覆盖不同操作账号的数据范围；
 --                                     vogo_test 43 条、default 32 条。
---      系统监控 → 登录日志            shared.sys_login_log：登录成功、密码错误、账号停用、账号锁定、不存在的账号；vogo_test 36 条、default 14 条。
---      系统监控 → 日志外发            shared.log_forward_target：http / elasticsearch / kafka / splunk，全部停用；有最近失败原因的、
+--      安全中心 → 登录日志            shared.sys_login_log：登录成功、密码错误、账号停用、账号锁定、不存在的账号；vogo_test 36 条、default 14 条。
+--      系统管理 → 日志外发            shared.log_forward_target：http / elasticsearch / kafka / splunk，全部停用；有最近失败原因的、
 --                                     名称满 64 字的；平台目标覆盖「只发平台 / 全部租户 / 只发指定租户 / 排除指定租户」四种范围。
 --      系统管理 → 定时任务（平台）    shared.sys_cron + sys_cron_log：启用、停用、处理函数未注册、已删除（回收站）、名称满 128 字、
 --                                     25 个批量任务翻页；执行日志有成功、失败、已取消、结果未知（可人工核对）、已核对、重试，共 40 条。
@@ -2399,7 +2399,7 @@ VALUES
 -- 7.4 操作日志
 --     标题存编码 operlog.title，模块取 /admin/ 后第一段，操作取最后一段或业务上报的动作（角色授权用 permissions）。
 --     有翻译时存 {"key": 编码}，故意保留 vt-unknown-module 测试原文显示。状态：1 成功、2 失败、3 结果待确认（finished_at 为空）。
---     数据范围：操作日志没有部门列，非「全部数据」的账号只能看到自己的日志。
+--     操作日志按同租户操作账号 ID 关联当前所属部门。仅本人按账号 ID 判断，无法关联账号的记录仅全部数据范围可见。
 -- ============================================================================
 SET LOCAL app.tenant_id = 'vogo_test';
 

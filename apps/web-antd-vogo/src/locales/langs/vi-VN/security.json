@@ -54,5 +54,26 @@
   "binding-blocked": "Đã chặn",
   "binding-member_deleted": "Đã xóa thành viên",
   "email-notice": "Email bảo mật",
-  "sms-notice": "SMS bảo mật"
+  "sms-notice": "SMS bảo mật",
+  "center": {
+    "currentAccount": "Tài khoản hiện tại",
+    "loginAccount": "Tài khoản lúc đăng nhập",
+    "admins": "Quản trị viên",
+    "members": "Thành viên",
+    "reason": "Lý do",
+    "device": "Thiết bị mới",
+    "location": "Vị trí mới",
+    "both": "Thiết bị và vị trí mới",
+    "accounts": "Tài khoản bị ảnh hưởng",
+    "protection": "Bảo vệ đăng nhập",
+    "password": "Chính sách mật khẩu",
+    "mfa": "Xác thực hai yếu tố",
+    "sessions": "Chính sách phiên",
+    "network": "Truy cập mạng",
+    "browser": "Bảo mật trình duyệt",
+    "identity": "Bảo mật nguồn danh tính",
+    "outbound": "Kết nối đi",
+    "allowlist": "Danh sách IP được phép đăng nhập trang quản trị",
+    "blocklist": "Danh sách chặn IP toàn cục"
+  }
 }

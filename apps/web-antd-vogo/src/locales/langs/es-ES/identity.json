@@ -48,7 +48,7 @@
   "disabledAttr": "Atributo de desactivación (obligatorio para OpenLDAP)",
   "disabledValue": "Valor de desactivación (obligatorio para OpenLDAP)",
   "caPem": "Certificado de CA personalizado (PEM, opcional)",
-  "ldapHint": "La validación del certificado es obligatoria. Un administrador de la plataforma debe añadir el host:puerto del directorio en Configuración del sistema → Seguridad → Servidores LDAP a los que pueden conectarse las fuentes de identidad. La validación TLS no se puede desactivar.",
+  "ldapHint": "La validación del certificado es obligatoria. Un administrador de la plataforma debe añadir el host:puerto del directorio en Centro de seguridad → Seguridad de red → Seguridad de proveedores de identidad → Servidores LDAP a los que pueden conectarse las fuentes de identidad. La validación TLS no se puede desactivar.",
   "appId": "App ID / App Key de la aplicación",
   "corpId": "ID de la empresa",
   "agentId": "Agent ID",

@@ -92,5 +92,11 @@
   "MySubscription": "Meu plano",
   "TenantDataExport": "Exportação de dados",
   "ServerCenter": "Central de Server",
-  "ServerNodes": "Gestão de nós"
+  "ServerNodes": "Gestão de nós",
+  "SecurityCenter": "Central de segurança",
+  "LoginAlerts": "Logins incomuns",
+  "LoginPolicy": "Políticas de login",
+  "IpAccess": "Controle de acesso por IP",
+  "NetworkSecurity": "Segurança de rede",
+  "ServerEncryption": "Chave mestra de criptografia"
 }

@@ -533,5 +533,20 @@
   "menu.seed.TenantMemberPolicy": "계정 정책 관리",
   "menu.seed.TenantMemberDelivery": "인증 및 알림",
   "menu.seed.TenantMemberDevice": "기기 로그아웃",
-  "menu.seed.TenantMemberSecurity": "계정 보안"
+  "menu.seed.TenantMemberSecurity": "계정 보안",
+  "menu.seed.SecurityCenter": "보안 센터",
+  "menu.seed.LoginAlerts": "이상 로그인",
+  "menu.seed.LoginPolicy": "로그인 보안 정책",
+  "menu.seed.IpAccess": "IP 접근 제어",
+  "menu.seed.NetworkSecurity": "네트워크 보안",
+  "menu.seed.LoginPolicyView": "로그인 보안 정책 조회",
+  "menu.seed.LoginPolicyEdit": "로그인 보안 정책 수정",
+  "menu.seed.NetworkSecurityView": "네트워크 보안 조회",
+  "menu.seed.NetworkSecurityEdit": "네트워크 보안 수정",
+  "menu.seed.IpAllowlistView": "관리 콘솔 로그인 IP 허용 목록 조회",
+  "menu.seed.IpAllowlistEdit": "관리 콘솔 로그인 IP 허용 목록 수정",
+  "menu.seed.IpBlocklistView": "전역 IP 차단 목록 조회",
+  "menu.seed.IpBlocklistEdit": "전역 IP 차단 목록 수정",
+  "menu.seed.AdminLoginAlerts": "이상 로그인 (관리자) 조회",
+  "menu.seed.MemberLoginAlerts": "이상 로그인 (회원) 조회"
 }

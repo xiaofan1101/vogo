@@ -150,6 +150,7 @@
   "operlog.actions.send-code": "Bestätigungscode senden",
   "operlog.actions.seo": "SEO speichern",
   "operlog.actions.set-members": "Gruppenmitglieder festlegen",
+  "operlog.actions.alerts": "Ungewöhnliche Anmeldungen",
   "operlog.actions.settings": "Systemeinstellungen",
   "operlog.actions.setup": "Einrichtung der Zwei-Faktor-Authentifizierung starten",
   "operlog.actions.shard-attempts": "Shard-Ausführungsversuche",

@@ -30,6 +30,7 @@ type SecurityEvent struct {
 	Result      string `json:"result"`
 }
 type AccountSecurity struct {
+	Username          string            `json:"username,omitempty"`
 	Active            bool              `json:"active" dc:"账号当前能否登录：启用、在有效期内且未锁定"`
 	Local             bool              `json:"local"`
 	MfaEnabled        bool              `json:"mfaEnabled"`

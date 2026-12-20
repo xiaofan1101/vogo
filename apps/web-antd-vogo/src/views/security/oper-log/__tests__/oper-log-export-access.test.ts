@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OperLogPage from '../index.vue';
 
 const api = vi.hoisted(() => ({ codes: [] as string[], list: vi.fn() }));
+vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@vben/access', () => ({
@@ -66,9 +67,9 @@ afterEach(() => {
 // 按筛选条件导出见 oper-log-page.test.ts；这里只管入口：需同时有导出与查看操作日志权限。
 describe('operation log export access', () => {
   it.each([
-    [['system:export:create', 'monitor:oper-log:list'], true],
+    [['system:export:create', 'security:oper-log:list'], true],
     [['system:export:create'], false],
-    [['monitor:oper-log:list'], false],
+    [['security:oper-log:list'], false],
   ])('with %j allows full export: %s', async (codes, shown) => {
     expect(await exportAllowedWith(codes)).toBe(shown);
   });

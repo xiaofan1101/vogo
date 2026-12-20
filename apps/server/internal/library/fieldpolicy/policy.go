@@ -332,7 +332,7 @@ func Redact(p Policy, route Route, value any) (any, error) {
 			removePath(result, strings.Split(path, "."))
 		}
 	}
-	if strings.HasPrefix(route.Resource, "monitor:") {
+	if route.Resource == "security:oper-log" || strings.HasPrefix(route.Resource, "monitor:") {
 		pruneAuditBodies(result, p.AnyHiddenData())
 	}
 	if route.Resource == "system:export-task" {

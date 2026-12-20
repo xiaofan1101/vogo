@@ -19,7 +19,8 @@ const api = vi.hoisted(() => ({
   items: vi.fn(),
   list: vi.fn(async () => ({ items: [source('A'), source('B')], total: 2 })),
   runs: vi.fn(),
-  save: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
   test: vi.fn(),
   users: vi.fn(),
 }));
@@ -45,8 +46,8 @@ vi.mock('#/api/system/identity-source', () => ({
   getIdentityRunsApi: api.runs,
   getIdentitySourceApi: api.detail,
   getIdentitySourcesApi: api.list,
-  createIdentitySourceApi: api.save,
-  updateIdentitySourceApi: api.save,
+  createIdentitySourceApi: api.create,
+  updateIdentitySourceApi: api.update,
   testIdentitySourceApi: api.test,
 }));
 vi.mock('../../dept/employees.vue', () => ({ default: () => null }));
@@ -256,7 +257,7 @@ describe('identity source records', () => {
 
   it('only blocks reopening the source being written until its latest version is available', async () => {
     const write = Promise.withResolvers<{ id: string }>();
-    api.save.mockReturnValueOnce(write.promise).mockResolvedValueOnce({ id: 'A' });
+    api.update.mockReturnValueOnce(write.promise).mockResolvedValueOnce({ id: 'A' });
     await mount();
     await click('configure');
     await click('save');
@@ -271,7 +272,7 @@ describe('identity source records', () => {
     await flush();
     await click('configure');
     await click('save');
-    expect(api.save.mock.calls.map(([data]) => data.version)).toEqual([1, 2]);
+    expect(api.update.mock.calls.map(([data]) => data.version)).toEqual([1, 2]);
   });
 
   it('reports a queued preview after switching sources without switching the new drawer tab', async () => {
@@ -388,7 +389,7 @@ describe('identity source records', () => {
     const detail = Promise.withResolvers<ReturnType<typeof source>>();
     await mount();
     await click('configure');
-    api.save.mockReturnValueOnce(write.promise);
+    api.update.mockReturnValueOnce(write.promise);
     api.detail.mockReturnValueOnce(detail.promise);
     const name = () =>
       document.querySelector<HTMLInputElement>('.ant-drawer input[maxlength="64"]')!;
@@ -404,27 +405,42 @@ describe('identity source records', () => {
     await click('close');
   });
 
+  it('submits a new source through the create API without the draft id', async () => {
+    api.create.mockResolvedValueOnce({ id: 'C' });
+    await mount();
+    await click('add');
+    await typeInto('.ant-drawer .ant-tabs-tabpane-active input[maxlength="64"]', 'New source');
+    await click('save');
+    expect(api.update).not.toHaveBeenCalled();
+    expect(api.create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: 'ldap', name: 'New source' }),
+    );
+    expect(api.create.mock.calls[0]![0]).not.toHaveProperty('id');
+    expect(api.detail).toHaveBeenLastCalledWith('C');
+  });
+
   it('refreshes the list and closes the stale creation form if the detail read fails', async () => {
     const success = vi.spyOn(message, 'success');
     await mount();
     await click('add');
-    api.save.mockResolvedValueOnce({ id: 'A' });
+    api.create.mockResolvedValueOnce({ id: 'A' });
     api.detail.mockRejectedValueOnce(new Error('detail unavailable'));
     await click('save');
     expect(success).toHaveBeenCalledExactlyOnceWith('identity.saved');
     expect(api.list).toHaveBeenCalledTimes(2);
     await vi.waitFor(() => expect(document.querySelector('.ant-drawer-open')).toBeNull());
     await click('configure');
-    api.save.mockResolvedValueOnce({ id: 'A' });
+    api.update.mockResolvedValueOnce({ id: 'A' });
     await click('save');
-    expect(api.save.mock.calls.map(([data]) => data.id)).toEqual(['0', 'A']);
+    expect(api.create).toHaveBeenCalledOnce();
+    expect(api.update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'A' }));
   });
 
   it('keeps a later draft editable when the previous detail request fails', async () => {
     const pending = Promise.withResolvers<ReturnType<typeof source>>();
     await mount();
     await click('configure');
-    api.save.mockResolvedValueOnce({ id: 'A' });
+    api.update.mockResolvedValueOnce({ id: 'A' });
     api.detail.mockReturnValueOnce(pending.promise);
     await click('save');
     await click('close');
@@ -447,13 +463,13 @@ describe('identity source records', () => {
       await mount();
       await click('configure');
       if (request === 'save') {
-        api.save.mockReturnValueOnce(pending.promise);
+        api.update.mockReturnValueOnce(pending.promise);
       } else {
-        api.save.mockResolvedValueOnce({ id: 'A' });
+        api.update.mockResolvedValueOnce({ id: 'A' });
         api.detail.mockReturnValueOnce(pending.promise);
       }
       await click('save');
-      expect(api.save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'A' }));
+      expect(api.update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'A' }));
       expect(api.detail).toHaveBeenCalledTimes(request === 'detail' ? 2 : 1);
       expect(success).toHaveBeenCalledTimes(request === 'detail' ? 1 : 0);
       await click('close');
@@ -465,10 +481,11 @@ describe('identity source records', () => {
       expect(success).toHaveBeenCalledExactlyOnceWith('identity.saved');
       expect(api.list).toHaveBeenCalledTimes(2);
       expect(document.querySelector<HTMLInputElement>(name)?.value).toBe('New draft');
-      api.save.mockResolvedValueOnce({ id: 'B' });
+      api.create.mockResolvedValueOnce({ id: 'B' });
       await click('save');
-      expect(api.save).toHaveBeenLastCalledWith(
-        expect.objectContaining({ id: '0', name: 'New draft' }),
+      expect(api.update).toHaveBeenCalledOnce();
+      expect(api.create).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ name: 'New draft' }),
       );
       expect(document.querySelector<HTMLInputElement>(name)?.value).toBe('B');
     },
@@ -476,11 +493,11 @@ describe('identity source records', () => {
 
   it('does not report success if the operator cancels verification', async () => {
     const success = vi.spyOn(message, 'success');
-    api.save.mockRejectedValueOnce(new StepUpInterrupted({}));
+    api.update.mockRejectedValueOnce(new StepUpInterrupted({}));
     await mount();
     await click('configure');
     await click('save');
-    expect(api.save).toHaveBeenCalledTimes(1);
+    expect(api.update).toHaveBeenCalledTimes(1);
     expect(success).not.toHaveBeenCalled();
   });
 

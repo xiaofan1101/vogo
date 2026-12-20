@@ -184,10 +184,12 @@ async function save() {
   // 新建草稿的 id 都是 0，只锁定和回填发起保存的表单。
   const isCurrent = () => drawer.value && form.value === source;
   try {
+    // 新建草稿的 id 是 '0'（见 newIdentitySource），不能当作已有记录走修改接口。
     const { id: recordId, ...writeFields } = source;
-    const data = recordId
-      ? await updateIdentitySourceApi({ ...writeFields, id: recordId })
-      : await createIdentitySourceApi(writeFields);
+    const data =
+      recordId === '0'
+        ? await createIdentitySourceApi(writeFields)
+        : await updateIdentitySourceApi({ ...writeFields, id: recordId });
     message.success(t('saved'));
     if (isCurrent()) {
       try {

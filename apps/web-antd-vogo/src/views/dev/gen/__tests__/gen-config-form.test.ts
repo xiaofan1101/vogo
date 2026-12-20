@@ -36,7 +36,7 @@ vi.mock('#/api/dev/gen', () => ({
     formRoles: [],
     genTypes: [],
     queryWheres: [],
-    refTables: [{ label: 'admin_dept (部门)', value: 'admin_dept' }],
+    refTables: [{ isTree: true, label: 'admin_dept (部门)', value: 'admin_dept' }],
     tableAligns: [],
   })),
   previewGenCodeApi: vi.fn(),
@@ -135,11 +135,10 @@ beforeEach(() => {
     moduleName: 'shop',
     options: {
       autoOps: [],
-      columnOps: [],
-      headOps: [],
+
       menu: { icon: '', name: 'Orders', pid: '' },
       presetStep: { formGridCols: 2 },
-      tree: { styleType: 1, titleColumn: '' },
+      tree: { pidColumn: '', titleColumn: '' },
     },
     schemaName: '',
     tableComment: 'Orders',
@@ -312,7 +311,7 @@ describe('gen config form', () => {
       dictType: null,
       extra: '',
       formGridSpan: 1,
-      formMode: 'Input',
+      formMode: 'InputNumber',
       formRole: 'none',
       goName: name,
       goType: 'int64',
@@ -349,12 +348,12 @@ describe('gen config form', () => {
       .click();
     await flush();
 
-    const editableBoxes = [
-      ...host.querySelectorAll<HTMLElement>('.ant-table-tbody tr.ant-table-row'),
-    ].map((row) => row.querySelector<HTMLInputElement>('td .ant-checkbox-input')!);
-    expect(editableBoxes[0]!.disabled).toBe(true);
-    expect(editableBoxes[1]!.disabled).toBe(false);
-    expect(editableBoxes.slice(2).map((box) => box.disabled)).toEqual([true, true]);
+    const headers = [...host.querySelectorAll('.ant-table-thead th')];
+    const index = headers.findIndex((cell) => cell.textContent?.trim() === 'dev.texts.edit2');
+    const editable = [...host.querySelectorAll('.ant-table-tbody tr.ant-table-row')].map(
+      (row) => !!row.querySelectorAll('td')[index]?.querySelector('input'),
+    );
+    expect(editable).toEqual([false, true, false, false]);
   });
 
   it('lets reference columns pick a referenced table or mark themselves as not a reference', async () => {
@@ -366,7 +365,9 @@ describe('gen config form', () => {
       dictType: null,
       extra: '',
       formGridSpan: 1,
-      formMode: 'Input',
+      formMode: refTable
+        ? 'Reference'
+        : ({ int64: 'InputNumber', string: 'Input' } as Record<string, string>)[goType],
       formRole: 'none',
       goName: name,
       goType,

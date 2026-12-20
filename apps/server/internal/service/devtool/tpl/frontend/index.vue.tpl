@@ -47,8 +47,8 @@ const dataSource = ref<{{.EntityName}}Api.Item[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = ref<{{.EntityName}}Api.ListParams>({});{{range .QueryFields}}{{if and .Range (or (eq .Kind "time") (eq .Kind "date"))}}
 // {{.Col.TsName}} 的区间选择器的值是界面上看到的{{if eq .Kind "date"}}日期{{else}}时间{{end}}，查询时换算成接口的起止参数（见 useListQuery）。
-const {{.Col.TsName}}Range = ref<[string, string]>();{{end}}{{if and .List (hasDictType .Col.DictType)}}
-const {{.Col.TsName}}DictOptions = useDictOptions(() => '{{dictTypeName .Col.DictType}}');{{end}}{{end}}{{if .HasQuery "bool"}}
+const {{.Col.TsName}}Range = ref<[string, string]>();{{end}}{{if and .List .Col.DictType}}
+const {{.Col.TsName}}DictOptions = useDictOptions(() => '{{.Col.DictType}}');{{end}}{{end}}{{if .HasQuery "bool"}}
 const booleanOptions = computed(() => [
   { label: $t('listFilter.options.boolean.true'), value: true },
   { label: $t('listFilter.options.boolean.false'), value: false },
@@ -190,7 +190,7 @@ useFieldAccess('{{.Resource}}');
           <a-input-number v-model:value="searchForm.{{.FromParam}}" :placeholder="$t('listFilter.minimum')"{{if eq .TsType "string"}} string-mode{{end}} />
           <span class="mx-1">–</span>
           <a-input-number v-model:value="searchForm.{{.ToParam}}" :placeholder="$t('listFilter.maximum')"{{if eq .TsType "string"}} string-mode{{end}} />{{else if .Range}}
-          <HistoryRangePicker v-model:value="{{.Col.TsName}}Range"{{if eq .Kind "date"}} :show-time="false" value-format="YYYY-MM-DD"{{end}} />{{else if and .List (hasDictType .Col.DictType)}}
+          <HistoryRangePicker v-model:value="{{.Col.TsName}}Range"{{if eq .Kind "date"}} :show-time="false" value-format="YYYY-MM-DD"{{end}} />{{else if and .List .Col.DictType}}
           <a-select
             v-model:value="searchForm.{{.Param}}"
             mode="multiple"
@@ -209,8 +209,8 @@ useFieldAccess('{{.Resource}}');
             :token-separators="[',']"
             :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .Col}}')])"
             style="min-width: 180px"
-          />{{else if and (hasDictType .Col.DictType) (ne .Kind "bool")}}
-          <DictSelect v-model:value="searchForm.{{.Param}}" allow-clear type="{{dictTypeName .Col.DictType}}"{{if eq .TsType "number"}} value-type="number"{{end}} :placeholder="$t('listFilter.all')" style="width: 150px" />{{else if eq .Kind "bool"}}
+          />{{else if and .Col.DictType (ne .Kind "bool")}}
+          <DictSelect v-model:value="searchForm.{{.Param}}" allow-clear type="{{.Col.DictType}}"{{if eq .TsType "number"}} value-type="number"{{end}} :placeholder="$t('listFilter.all')" style="width: 150px" />{{else if eq .Kind "bool"}}
           <a-select v-model:value="searchForm.{{.Param}}" allow-clear :options="booleanOptions" :placeholder="$t('listFilter.all')" style="width: 120px" />{{else if eq .Kind "number"}}
           <a-input-number v-model:value="searchForm.{{.Param}}"{{if eq .TsType "string"}} string-mode{{end}} :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .Col}}')])" />{{else}}
           <a-input v-model:value="searchForm.{{.Param}}" allow-clear :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .Col}}')])" />{{end}}

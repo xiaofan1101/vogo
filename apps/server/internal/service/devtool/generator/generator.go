@@ -18,36 +18,37 @@ import (
 
 // GenColumn 模板中使用的列配置（从 masterColumns JSON 解析）
 type GenColumn struct {
-	Id           int         `json:"id"`
-	Index        string      `json:"index"`
-	Extra        string      `json:"extra"`
-	Name         string      `json:"name"`
-	Dc           string      `json:"dc"`
-	DataType     string      `json:"dataType"`
-	SqlType      string      `json:"sqlType"`
-	Length       int64       `json:"length"`
-	IsAllowNull  string      `json:"isAllowNull"`
-	DefaultValue interface{} `json:"defaultValue"`
-	GoName       string      `json:"goName"`
-	GoType       string      `json:"goType"`
-	TsName       string      `json:"tsName"`
-	TsType       string      `json:"tsType"`
-	IsEdit       bool        `json:"isEdit"`
-	Required     bool        `json:"required"`
-	Unique       bool        `json:"unique"`
-	FormMode     string      `json:"formMode"`
-	FormRole     string      `json:"formRole"`
-	FormGridSpan int         `json:"formGridSpan"`
-	DictType     interface{} `json:"dictType"`
-	RefTable     string      `json:"refTable"` // 引用的表，见 reference.go
-	IsList       bool        `json:"isList"`
-	IsExport     bool        `json:"isExport"`
-	IsSort       bool        `json:"isSort"`
-	IsQuery      bool        `json:"isQuery"`
-	QueryWhere   string      `json:"queryWhere"`
-	Align        string      `json:"align"`
-	Width        int64       `json:"width"`
-	IsPrimary    bool        `json:"isPrimary"`
+	Id           int            `json:"id"`
+	Index        string         `json:"index"`
+	Extra        string         `json:"extra"`
+	Name         string         `json:"name"`
+	Dc           string         `json:"dc"`
+	DataType     string         `json:"dataType"`
+	SqlType      string         `json:"sqlType"`
+	Length       int64          `json:"length"`
+	IsAllowNull  string         `json:"isAllowNull"`
+	DefaultValue interface{}    `json:"defaultValue"`
+	GoName       string         `json:"goName"`
+	GoType       string         `json:"goType"`
+	TsName       string         `json:"tsName"`
+	TsType       string         `json:"tsType"`
+	IsEdit       bool           `json:"isEdit"`
+	Required     bool           `json:"required"`
+	Unique       bool           `json:"unique"`
+	Props        map[string]any `json:"props"`
+	FormMode     string         `json:"formMode"`
+	FormRole     string         `json:"formRole"`
+	FormGridSpan int            `json:"formGridSpan"`
+	DictType     string         `json:"dictType"`
+	RefTable     string         `json:"refTable"` // 引用的表，见 reference.go
+	IsList       bool           `json:"isList"`
+	IsExport     bool           `json:"isExport"`
+	IsSort       bool           `json:"isSort"`
+	IsQuery      bool           `json:"isQuery"`
+	QueryWhere   string         `json:"queryWhere"`
+	Align        string         `json:"align"`
+	Width        int64          `json:"width"`
+	IsPrimary    bool           `json:"isPrimary"`
 }
 
 // TplData 模板数据（基于 masterColumns 配置）
@@ -229,7 +230,7 @@ func recycleFieldsOf(items []GenColumn) []GenColumn {
 		if len(fields) == maxRecycleFields {
 			break
 		}
-		if col.GoType != "string" || recycleSensitiveColumns[col.Name] || containsAnyWord(col.Name, "password", "secret", "token") {
+		if col.GoType != "string" || col.FormMode == consts.FormModeInputDecimal || recycleSensitiveColumns[col.Name] || containsAnyWord(col.Name, "password", "secret", "token") {
 			continue
 		}
 		fields = append(fields, col)
@@ -410,7 +411,6 @@ func newFormDefaults(columns []GenColumn) string {
 // newFuncMap 创建模板函数映射
 func newFuncMap() template.FuncMap {
 	return template.FuncMap{
-		"dictTypeName":    dictTypeName,
 		"editBoundTag":    editBoundTag,
 		"newFormDefaults": newFormDefaults,
 		"webTitleKey":     webTitleKey,
@@ -425,33 +425,7 @@ func newFuncMap() template.FuncMap {
 		// vueText 写出 Vue 模板里显示一条文字的插值 {{ $t('编码') }}：Go 模板的分隔符也是 {{ }}，不能直接写在模板里。
 		"vueText":         func(key string) string { return "{{ $t('" + key + "') }}" },
 		"listColumnWidth": ListColumnWidth,
-		"hasDictType":     hasDictType,
 	}
-}
-
-// hasDictType 报告字段是否绑定了字典（配置里没选字典时是 0 或空串）。
-func hasDictType(dt interface{}) bool {
-	return dictTypeName(dt) != ""
-}
-
-// dictTypeName 返回字段绑定的字典编码，没有时返回空串。
-func dictTypeName(dt interface{}) string {
-	switch v := dt.(type) {
-	case string:
-		if v == "0" {
-			return ""
-		}
-		return strings.TrimSpace(v)
-	case float64:
-		if v != 0 {
-			return fmt.Sprint(v)
-		}
-	case int:
-		if v != 0 {
-			return fmt.Sprint(v)
-		}
-	}
-	return ""
 }
 
 // RenderTemplateToString 渲染模板为字符串（不写入文件）

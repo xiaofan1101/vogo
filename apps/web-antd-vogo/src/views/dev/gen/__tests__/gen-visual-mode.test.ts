@@ -204,7 +204,7 @@ beforeEach(() => {
     formRoles: [],
     genTypes: [{ label: 'CRUD', value: 10 }],
     queryWheres: [],
-    refTables: [],
+    refTables: [{ value: 'admin_dept', label: 'Departments', isTree: true }],
     tableAligns: [],
   });
   api.tables.mockResolvedValue([{ tableComment: 'Orders', tableName: 'shop_order' }]);
@@ -257,16 +257,16 @@ describe('visual code generator mode', () => {
       .querySelector('.field-property-panel .ant-select-selector')!
       .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     await flush();
-    await click(
-      [...document.querySelectorAll('.ant-select-item-option')].find((item) =>
-        item.textContent?.includes('dev.texts.singleLineText'),
-      ),
-    );
+    const modes = [...document.querySelectorAll('.ant-select-dropdown')].find((menu) =>
+      menu.textContent?.includes('Date'),
+    )!;
+    expect(texts(modes, '.ant-select-item-option')).toEqual(['Date']);
+    await click(modes.querySelector('.ant-select-item-option'));
     await click(buttonIn(footer, 'dev.texts.previewCode'));
     const columns = JSON.parse(savedConfig().masterColumns) as GenApi.MasterColumn[];
     expect(columns[0]).toMatchObject({
       name: 'birthday',
-      formMode: 'Input',
+      formMode: 'Date',
       isQuery: true,
       queryWhere: 'BETWEEN',
       goType: '*gtime.Time',
@@ -509,21 +509,15 @@ describe('visual code generator mode', () => {
     expect(JSON.parse(saved.masterColumns)).toMatchObject([{ name: 'store_name' }]);
   });
 
-  it('submits an empty tree title when the optional selection is cleared', async () => {
+  it('keeps tree options empty for CRUD tables', async () => {
     const host = await mount(VisualCodeGenerator);
     const footer = host.querySelector('.visual-footer')!;
     await selectTable(host);
     await click(buttonIn(footer, 'dev.texts.next'));
-    const title = [...host.querySelectorAll('.ant-form-item')].find((item) =>
-      item.querySelector('label')?.textContent?.includes('dev.texts.treeTitleField'),
-    )!;
-    title
-      .querySelector('.ant-select-clear')!
-      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
-    await flush();
+    expect(host.textContent).not.toContain('dev.texts.treeTitleField');
     await click(buttonIn(footer, 'dev.texts.next'));
     await click(buttonIn(footer, 'dev.texts.previewCode'));
-    expect(savedConfig().options.tree).toEqual({ styleType: 1, titleColumn: '' });
+    expect(savedConfig().options.tree).toEqual({ pidColumn: '', titleColumn: '' });
   });
 
   it('syncs schema changes without resetting matching fields in a saved configuration', async () => {
@@ -534,12 +528,13 @@ describe('visual code generator mode', () => {
     const saved = {
       ...status,
       dc: 'Order status',
+      props: { fixed: 'right' },
       dictType: 'sys_common_status',
       formGridSpan: 2,
       formMode: 'Select',
       isExport: false,
       isSort: true,
-      queryWhere: '!=',
+      queryWhere: 'IN',
     };
     api.list.mockResolvedValue({
       items: [
@@ -558,12 +553,11 @@ describe('visual code generator mode', () => {
       masterColumns: [removed, saved],
       options: {
         autoOps: [],
-        columnOps: [],
-        headOps: [],
+
         menu: { name: 'Orders', icon: '', pid: 'menu-shop' },
         presetStep: { formGridCols: 2 },
-        tree: { styleType: 1, titleColumn: '' },
-        visualFields: [{ name: 'status', designType: 'select', _tableProps: { fixed: 'right' } }],
+        tree: { pidColumn: '', titleColumn: '' },
+        visualFields: ['removed', 'status'],
       },
     });
     api.columns.mockResolvedValue([
@@ -585,11 +579,8 @@ describe('visual code generator mode', () => {
       { name: 'added' },
     ]);
     expect(columns[1]!.id).not.toBe(columns[0]!.id);
-    expect(params.options.visualFields?.[0]).toMatchObject({
-      name: 'status',
-      designType: 'select',
-      _tableProps: { fixed: 'right' },
-    });
+    expect(params.options.visualFields).toEqual(['status', 'added']);
+    expect(columns[0]?.props.fixed).toBe('right');
   });
 
   it('keeps dragged order and adjusts incompatible queries while syncing schema changes', async () => {
@@ -605,7 +596,7 @@ describe('visual code generator mode', () => {
     expect(host.querySelector('.field-card__meta')?.textContent).toContain('title');
     api.columns.mockResolvedValue([
       column('id', { goType: 'int64', isPrimary: true, sqlType: 'bigint' }),
-      column('amount', { goType: 'float64', type: 'real', sqlType: 'real' }),
+      column('amount', { goType: 'string', type: 'numeric', sqlType: 'numeric(12,2)' }),
       column('title', { goType: 'int', type: 'integer', sqlType: 'integer' }),
       column('metadata', { goType: '*gjson.Json', type: 'jsonb', sqlType: 'jsonb' }),
     ]);
@@ -704,7 +695,7 @@ describe('visual code generator mode', () => {
           autoOps: ['forcedCover'],
           menu: { icon: '', name: 'Orders', pid: 'menu-shop' },
           presetStep: { formGridCols: 2 },
-          tree: { styleType: 1, titleColumn: '' },
+          tree: { pidColumn: '', titleColumn: '' },
         },
       };
       const pending = Promise.withResolvers<typeof detail>();
@@ -763,7 +754,7 @@ describe('visual code generator mode', () => {
         autoOps: ['forcedCover'],
         menu: { icon: 'lucide:box', name: 'Orders', pid: 'menu-old' },
         presetStep: { formGridCols: 3 },
-        tree: { styleType: 1, titleColumn: '' },
+        tree: { pidColumn: '', titleColumn: '' },
       },
       schemaName: 'shared',
       tableComment: 'Orders',
@@ -809,7 +800,8 @@ describe('visual code generator mode', () => {
       dataType: 'bigint',
       dc: name,
       defaultValue: null,
-      dictType: 0,
+      dictType: '',
+      props: {},
       extra: '',
       formGridSpan: 1,
       formMode: 'InputNumber',
@@ -838,9 +830,20 @@ describe('visual code generator mode', () => {
     });
     const columns = [
       { ...savedColumn('id', ''), id: 1 },
-      { ...savedColumn('dept_id', 'admin_dept'), id: 2, formMode: 'TreeSelect', queryWhere: '>=' },
+      {
+        ...savedColumn('dept_id', 'admin_dept'),
+        id: 2,
+        formMode: 'TreeSelect',
+        queryWhere: '=',
+        props: { fixed: 'right', placeholder: 'Choose department' },
+      },
       {
         ...savedColumn('status', ''),
+        dataType: 'integer',
+        sqlType: 'integer',
+        goType: 'int',
+        tsType: 'number',
+        props: { fixed: 'left', placeholder: 'Select status' },
         id: 3,
         align: 'right',
         defaultValue: 0,
@@ -852,18 +855,6 @@ describe('visual code generator mode', () => {
         unique: true,
       },
     ];
-    const departmentProps = {
-      name: 'dept_id',
-      designType: 'number',
-      _formProps: { placeholder: 'Choose department' },
-      _tableProps: { fixed: 'right' },
-    };
-    const visual = {
-      name: 'status',
-      designType: 'select',
-      _formProps: { placeholder: 'Select status' },
-      _tableProps: { fixed: 'left' },
-    };
     api.list.mockResolvedValue({
       items: [
         { genStatus: 0, genType: 10, id: 'gen-3', tableName: 'shop_order', varName: 'Order' },
@@ -880,12 +871,11 @@ describe('visual code generator mode', () => {
       moduleName: 'shop',
       options: {
         autoOps: ['forcedCover'],
-        columnOps: ['edit'],
-        headOps: ['add'],
-        visualFields: [visual, departmentProps],
+
+        visualFields: ['id', 'dept_id', 'status'],
         menu: { icon: 'lucide:box', name: 'Orders', pid: 'menu-shop' },
         presetStep: { formGridCols: 2 },
-        tree: { styleType: 1, titleColumn: '' },
+        tree: { pidColumn: '', titleColumn: '' },
       },
       schemaName: 'shared',
       tableComment: 'Orders',
@@ -904,38 +894,26 @@ describe('visual code generator mode', () => {
     expect(params).toMatchObject({ dbName: 'test-db', genTemplate: 2, id: 'gen-3' });
     expect(params.options).toMatchObject({
       autoOps: ['forcedCover'],
-      columnOps: ['edit'],
-      headOps: ['add'],
-      visualFields: expect.arrayContaining([
-        expect.objectContaining({
-          name: 'dept_id',
-          _formProps: expect.objectContaining({ placeholder: 'Choose department' }),
-          _tableProps: expect.objectContaining({ fixed: 'right' }),
-        }),
-        expect.objectContaining({
-          name: 'status',
-          _formProps: expect.objectContaining({ placeholder: 'Select status', span: 2 }),
-          _tableProps: expect.objectContaining({ fixed: 'left', width: 100 }),
-        }),
-      ]),
+
+      visualFields: ['id', 'dept_id', 'status'],
     });
     // 即使页面意外改动只读属性，重排后的已有列也只应写入展示设置。
     const [id, department, status] = columns.map((column) => masterColumnToField(column));
     const copied = tableColumnToField(column('status_2'));
     const edited = fieldsToMasterColumns([
       copied,
-      { ...status!, name: 'order_status', comment: 'Order status', dbType: 'text', isQuery: 1 },
+      { ...status!, name: 'order_status', dc: 'Order status', sqlType: 'text', isQuery: true },
       department!,
       id!,
     ]);
-    expect(edited[0]).toMatchObject({ id: 4, name: 'status_2', dictType: 0 });
+    expect(edited[0]).toMatchObject({ id: 4, name: 'status_2', dictType: '' });
     expect(edited[1]).toMatchObject({
       id: 3,
       name: 'status',
       dc: 'Order status',
       goName: 'status',
       tsName: 'status',
-      sqlType: 'bigint',
+      sqlType: 'integer',
       isQuery: true,
       isExport: false,
       dictType: 'sys_common_status',
@@ -956,7 +934,7 @@ describe('visual code generator mode', () => {
         autoOps: [],
         menu: { icon: '', name: 'Orders', pid: 'menu-shop' },
         presetStep: { formGridCols: 2 },
-        tree: { styleType: 1, titleColumn: '' },
+        tree: { pidColumn: '', titleColumn: '' },
       },
       tableName: 'shop_order',
       varName: 'Order',
@@ -1035,6 +1013,8 @@ describe('visual code generator mode', () => {
       '../modules/field-config-table.vue',
       '../modules/field-library.ts',
       '../modules/column-rules.ts',
+      '../modules/controls.ts',
+      '../modules/control-properties.vue',
       '../modules/field-property-panel.vue',
       '../modules/history-list.vue',
       '../modules/preview-panel.vue',
@@ -1070,13 +1050,11 @@ describe('visual code generator mode', () => {
       i18n.global.setLocaleMessage('en-US', { ...previousEn, dev: enDev });
 
       i18n.global.locale.value = 'zh-CN';
-      expect(fieldLibrary.designTypes.value.pk?.label).toBe(zhDev.texts.primaryKey);
       expect(fieldLibrary.commonFields.value.find((field) => field.name === 'id')?.comment).toBe(
         zhDev.texts.primaryKey,
       );
 
       i18n.global.locale.value = 'en-US';
-      expect(fieldLibrary.designTypes.value.pk?.label).toBe(enDev.texts.primaryKey);
       expect(fieldLibrary.commonFields.value.find((field) => field.name === 'id')?.comment).toBe(
         enDev.texts.primaryKey,
       );
@@ -1089,20 +1067,7 @@ describe('visual code generator mode', () => {
 });
 
 describe('developer tool texts follow the interface language', () => {
-  const field = {
-    comment: 'Title',
-    dbType: 'varchar(255)',
-    designType: 'string',
-    goType: 'string',
-    isEdit: 1,
-    isList: 1,
-    isPk: 0,
-    isQuery: 1,
-    isRequired: 0,
-    name: 'title',
-    queryWhere: '=',
-    tsType: 'string',
-  } as const;
+  const field = { ...tableColumnToField(column('title')), queryWhere: '=' };
   const selects = {
     dictTypes: [],
     formModes: [],
@@ -1142,11 +1107,10 @@ describe('developer tool texts follow the interface language', () => {
       masterColumns: [],
       options: {
         autoOps: [],
-        columnOps: [],
-        headOps: [],
+
         menu: { icon: '', name: '', pid: 'menu-shop' },
         presetStep: { formGridCols: 2 },
-        tree: { styleType: 1, titleColumn: '' },
+        tree: { pidColumn: '', titleColumn: '' },
       },
       tableName: 'shop_order',
     });

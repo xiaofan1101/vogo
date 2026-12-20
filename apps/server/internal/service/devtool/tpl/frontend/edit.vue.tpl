@@ -87,9 +87,9 @@ async function handleSubmit() {
     <a-form ref="formRef" :model="formData" :rules="rules" layout="vertical" scroll-to-first-error>
       <FormSection>{{range .EditColumns}}{{if eq .Name "sort"}}
         <ManualOrderInput v-model:value="formData.sort" />{{else}}
-        <a-form-item{{if or (eq .FormGridSpan 2) (eq .FormMode "InputTextarea") (eq .FormMode "InputEditor") (eq .FormMode "TimeRange") (eq .FormMode "DateRange")}} class="field-wide"{{end}} :label="$t('{{webFieldKey $ .}}')" name="{{.TsName}}">{{if eq .FormMode "Input"}}
-          <a-input v-model:value="formData.{{.TsName}}" :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />{{else if eq .FormMode "InputNumber"}}
-          <a-input-number v-model:value="formData.{{.TsName}}" style="width: 100%" :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />{{else if eq .FormMode "InputTextarea"}}
+        <a-form-item{{if or (eq .FormGridSpan 2) (eq .FormMode "InputTextarea") (eq .FormMode "InputEditor")}} class="field-wide"{{end}} :label="$t('{{webFieldKey $ .}}')" name="{{.TsName}}">{{if eq .FormMode "Input"}}
+          <a-input v-model:value="formData.{{.TsName}}" :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />{{else if or (eq .FormMode "InputNumber") (eq .FormMode "InputDecimal")}}
+          <a-input-number v-model:value="formData.{{.TsName}}"{{if eq .TsType "string"}} string-mode{{end}}{{if eq .FormMode "InputDecimal"}} :precision="{{.Props.precision}}"{{end}} style="width: 100%" :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />{{else if eq .FormMode "InputTextarea"}}
           <a-textarea v-model:value="formData.{{.TsName}}" :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" :rows="4" />{{else if eq .FormMode "InputEditor"}}
           <a-textarea v-model:value="formData.{{.TsName}}" :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" :rows="6" />{{else if eq .FormMode "Select"}}
           <a-select v-model:value="formData.{{.TsName}}" :placeholder="$t('ui.formRules.selectRequired', [$t('{{webFieldKey $ .}}')])">
@@ -101,10 +101,8 @@ async function handleSubmit() {
           <a-checkbox-group v-model:value="formData.{{.TsName}}">
           </a-checkbox-group>{{else if eq .FormMode "Switch"}}
           <a-switch v-model:checked="formData.{{.TsName}}"{{if switchOn .}} :checked-value="{{switchOn .}}" :un-checked-value="{{switchOff .}}"{{end}} />{{else if eq .FormMode "Date"}}
-          <a-date-picker v-model:value="formData.{{.TsName}}" style="width: 100%" />{{else if eq .FormMode "DateRange"}}
-          <a-range-picker v-model:value="formData.{{.TsName}}" style="width: 100%" />{{else if eq .FormMode "Time"}}
-          <a-date-picker v-model:value="formData.{{.TsName}}" show-time style="width: 100%" />{{else if eq .FormMode "TimeRange"}}
-          <a-range-picker v-model:value="formData.{{.TsName}}" show-time style="width: 100%" />{{else if eq .FormMode "TreeSelect"}}
+          <a-date-picker v-model:value="formData.{{.TsName}}" value-format="YYYY-MM-DD" style="width: 100%" />{{else if eq .FormMode "DateTime"}}
+          <a-date-picker v-model:value="formData.{{.TsName}}" value-format="YYYY-MM-DDTHH:mm:ssZ" show-time style="width: 100%" />{{else if eq .FormMode "TreeSelect"}}
           <a-tree-select v-model:value="formData.{{.TsName}}" :placeholder="$t('ui.formRules.selectRequired', [$t('{{webFieldKey $ .}}')])" style="width: 100%" />{{else if eq .FormMode "PidTreeSelect"}}
           <a-tree-select v-model:value="formData.{{.TsName}}" :placeholder="$t('ui.formRules.selectRequired', [$t('{{webFieldKey $ .}}')])" style="width: 100%" />{{else if eq .FormMode "Cascader"}}
           <a-cascader v-model:value="formData.{{.TsName}}" :placeholder="$t('ui.formRules.selectRequired', [$t('{{webFieldKey $ .}}')])" style="width: 100%" />{{else if eq .FormMode "UploadImage"}}

@@ -181,9 +181,12 @@ func init() {
 		"GET /admin/platform/gen/preview": func(c *caseCtx, req *request) {
 			req.query["id"] = bizGenConfigID(c, bizGenSampleTable)
 		},
-		// 编辑填法把示例配置原样存回去；新建填法用同样的选项给一张不存在的表建配置（字段配置留空）。
+		// 示例配置的字段初始为空。编辑前先按真实表结构同步，再把详情原样存回去。
 		"POST /admin/platform/gen/edit": func(c *caseCtx, req *request) {
 			query := map[string]any{"id": bizGenConfigID(c, bizGenSampleTable)}
+			if c.variant != variantCreate {
+				c.call("POST /admin/platform/gen/sync-columns", c.env().platform, request{body: query})
+			}
 			body := bizGenEditBody(bizDataOf(c.call("GET /admin/platform/gen/detail", c.env().platform, request{query: query})))
 			if c.variant == variantCreate {
 				delete(body, "id")

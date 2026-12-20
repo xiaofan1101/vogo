@@ -134,12 +134,8 @@ func buildGenerationData(ctx context.Context, cfg genConfigRow, readTable genTab
 	if err := validateGenStandardColumns(cfg.TableName, tableInfo.Columns); err != nil {
 		return generator.TplData{}, err
 	}
-	reconciled, err := reconcileGenColumns(configured, tableInfo.Columns)
+	reconciled, err := prepareGenColumns(cfg.TableName, cfg.GenType, parsedOptions, configured, tableInfo.Columns)
 	if err != nil {
-		return generator.TplData{}, err
-	}
-	// 按真实表结构再确定一次引用列：类型或列名可能在保存配置后改过，表里新加的引用候选列不在配置里时也拒绝。
-	if reconciled, err = resolveGenReferences(cfg.TableName, reconciled, tableInfo.Columns); err != nil {
 		return generator.TplData{}, err
 	}
 	columns, err := json.Marshal(reconciled)
@@ -170,14 +166,16 @@ func parseGenOptions(raw string) (*gjson.Json, error) {
 		return nil, newGenParamError("devtool.options_not_object")
 	}
 	var tree genTreeOptions
-	if value, ok := fields["tree"]; !ok || json.Unmarshal(value, &tree) != nil || tree.TitleColumn == nil || tree.StyleType == nil || (*tree.StyleType != 1 && *tree.StyleType != 2) {
+	if value, ok := fields["tree"]; !ok || json.Unmarshal(value, &tree) != nil || tree.TitleColumn == nil || tree.PidColumn == nil {
 		return nil, newGenParamError("devtool.options_tree_incomplete")
 	}
-	for _, name := range []string{"headOps", "columnOps", "autoOps"} {
-		value, ok := fields[name]
-		var items []string
-		if !ok || json.Unmarshal(value, &items) != nil || items == nil {
-			return nil, newGenParamError("devtool.option_string_array", i18n.Params{"name": name})
+	var ops []string
+	if json.Unmarshal(fields["autoOps"], &ops) != nil || ops == nil {
+		return nil, newGenParamError("devtool.option_string_array", i18n.Params{"name": "autoOps"})
+	}
+	for _, op := range ops {
+		if op != "runDao" && op != "forcedCover" {
+			return nil, newGenParamError("devtool.options_incomplete")
 		}
 	}
 	var menu genMenuOptions
@@ -187,6 +185,19 @@ func parseGenOptions(raw string) (*gjson.Json, error) {
 	var preset genPresetStepOptions
 	if value, ok := fields["presetStep"]; !ok || json.Unmarshal(value, &preset) != nil || preset.FormGridCols == nil || *preset.FormGridCols < 1 || *preset.FormGridCols > 4 {
 		return nil, newGenParamError("devtool.options_preset_step_incomplete")
+	}
+	type config struct {
+		Tree         genTreeOptions       `json:"tree"`
+		Menu         genMenuOptions       `json:"menu"`
+		Preset       genPresetStepOptions `json:"presetStep"`
+		AutoOps      []string             `json:"autoOps"`
+		VisualFields []string             `json:"visualFields,omitempty"`
+	}
+	var parsed config
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&parsed) != nil || string(fields["visualFields"]) == "null" {
+		return nil, newGenParamError("devtool.options_incomplete")
 	}
 	return gjson.New(raw), nil
 }

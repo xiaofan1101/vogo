@@ -25,13 +25,27 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 import {
-  isManagedColumn,
-  isReferenceCandidate,
+  applyParent,
+  changeControl,
+  changeReference,
+  configurationError,
+  fitGrid,
+  needsReference,
   normalizeColumn,
   referenceTableOptions,
   restoreDraft,
+  showReference,
+  treeFields,
+  updateTree,
 } from './modules/column-rules';
-import { queryModes } from './modules/query-modes';
+import ControlProperties from './modules/control-properties.vue';
+import {
+  controlOptions,
+  controls,
+  isManagedColumn,
+  queryModes,
+  queryOptions,
+} from './modules/controls';
 
 defineOptions({ name: 'GenConfig' });
 
@@ -50,9 +64,8 @@ const formData = ref<GenApi.CodesDetail>({
   genTemplate: 0,
   varName: '',
   options: {
-    tree: { titleColumn: '', styleType: 1 },
-    headOps: [],
-    columnOps: [],
+    tree: { titleColumn: '', pidColumn: '' },
+
     autoOps: [],
     menu: { pid: '0', icon: '', name: '' },
     presetStep: { formGridCols: 2 },
@@ -79,20 +92,13 @@ const selects = ref<GenApi.SelectsData>({
   refTables: [],
 });
 
-// Dictionary options use allowClear instead of an explicit unbound entry.
-const dictTypeOptions = computed(() => selects.value.dictTypes);
-
-const refTableOptions = computed(() =>
-  referenceTableOptions(formData.value.tableName, selects.value.refTables),
-);
-
-// Main-table field names used by the tree-table title selector.
-const columnNameOptions = computed(() =>
-  formData.value.masterColumns.map((col) => ({
-    value: col.name,
-    label: `${col.name} (${col.dc || col.name})`,
-  })),
-);
+function setTree(genType: number, pid?: string) {
+  const detail = formData.value;
+  updateTree(detail.masterColumns, detail.options.tree, genType, detail.tableName, pid);
+}
+function setGrid(cols: number) {
+  fitGrid(formData.value.masterColumns, cols);
+}
 
 // Code preview
 const previewOpen = ref(false);
@@ -107,6 +113,7 @@ const masterColumns = computed(() => [
   { dataIndex: 'required', title: $t('dev.texts.required'), width: 80 },
   { dataIndex: 'unique', title: $t('dev.texts.unique'), width: 70 },
   { dataIndex: 'formMode', title: $t('dev.texts.formComponent'), width: 140 },
+  { dataIndex: 'props', title: $t('dev.texts.formProperties'), width: 104 },
   { dataIndex: 'dictType', title: $t('dev.texts.bindDictionary'), width: 160 },
   { dataIndex: 'refTable', title: $t('dev.texts.referenceTable'), width: 180 },
   { dataIndex: 'formRole', title: $t('dev.texts.validationRule'), width: 120 },
@@ -185,7 +192,7 @@ async function loadData() {
       getMenuListApi(),
     ]);
     loadFailed.value = false;
-    detail.masterColumns.forEach(normalizeColumn);
+    detail.masterColumns.forEach((col) => normalizeColumn(col, detail.genType));
     selects.value = selectsData;
     menuTree.value = buildMenuTreeData(menus);
     const firstMenuId = findFirstMenuId(menus);
@@ -194,6 +201,13 @@ async function loadData() {
     const baseline = snapshot(detail);
     if (pendingSync && saved && detail.id === formData.value.id) {
       restoreDraft(saved, formData.value, detail, pendingSync === 'reset');
+      fitGrid(detail.masterColumns, detail.options.presetStep.formGridCols);
+      applyParent(
+        detail.masterColumns,
+        detail.genType,
+        detail.options.tree.pidColumn,
+        detail.tableName,
+      );
     }
     saved = baseline;
     pendingSync = undefined;
@@ -208,6 +222,18 @@ async function loadData() {
 
 async function handleSave(action: 'generate' | 'preview' | 'save') {
   if (locked.value) return;
+  const detail = formData.value;
+  const error = configurationError(
+    detail.masterColumns,
+    detail.genType,
+    detail.options,
+    detail.tableName,
+    selects.value,
+  );
+  if (error) {
+    message.warning(error);
+    return;
+  }
   loading.value = true;
   try {
     await editGenCodesApi({
@@ -308,7 +334,11 @@ useFieldAccess('dev:gen');
               <a-row :gutter="16">
                 <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.generationType')" data-field="genType">
-                    <a-select v-model:value="formData.genType" :options="selects.genTypes" />
+                    <a-select
+                      v-model:value="formData.genType"
+                      @change="setTree($event)"
+                      :options="selects.genTypes"
+                    />
                   </a-form-item>
                 </a-col>
                 <a-col :sm="6" :xs="12">
@@ -339,17 +369,18 @@ useFieldAccess('dev:gen');
                   <a-form-item :label="$t('dev.texts.treeTitleField')">
                     <a-select
                       v-model:value="formData.options.tree.titleColumn"
-                      :options="columnNameOptions"
+                      :options="treeFields(formData.masterColumns, false)"
                       :placeholder="$t('dev.texts.select')"
                     />
                   </a-form-item>
                 </a-col>
                 <a-col :sm="6" :xs="12">
-                  <a-form-item :label="$t('dev.texts.treeTableStyle')">
-                    <a-radio-group v-model:value="formData.options.tree.styleType">
-                      <a-radio :value="1">{{ $t('dev.texts.standardTreeTable') }}</a-radio>
-                      <a-radio :value="2">{{ $t('dev.texts.optionStyleTreeTable') }}</a-radio>
-                    </a-radio-group>
+                  <a-form-item :label="$t('dev.texts.parentId')" required>
+                    <a-select
+                      :value="formData.options.tree.pidColumn || undefined"
+                      :options="treeFields(formData.masterColumns, true)"
+                      @update:value="setTree(formData.genType, $event)"
+                    />
                   </a-form-item>
                 </a-col>
               </a-row>
@@ -428,6 +459,7 @@ useFieldAccess('dev:gen');
                   <span>{{ $t('dev.texts.grid') }}</span>
                   <a-select
                     v-model:value="formData.options.presetStep.formGridCols"
+                    @change="setGrid"
                     :options="gridColsOptions"
                     size="small"
                     style="width: 110px"
@@ -447,10 +479,7 @@ useFieldAccess('dev:gen');
               </template>
               <!-- Editable -->
               <template v-else-if="column.dataIndex === 'isEdit'">
-                <a-checkbox
-                  v-model:checked="record.isEdit"
-                  :disabled="isManagedColumn(record.name)"
-                />
+                <a-checkbox v-model:checked="record.isEdit" v-if="!isManagedColumn(record.name)" />
               </template>
               <!-- Required -->
               <template v-else-if="column.dataIndex === 'required'">
@@ -463,38 +492,62 @@ useFieldAccess('dev:gen');
               <!-- Form component -->
               <template v-else-if="column.dataIndex === 'formMode'">
                 <a-select
-                  v-model:value="record.formMode"
-                  :options="selects.formModes"
+                  :value="record.formMode || undefined"
+                  :options="controlOptions(record, formData.genType, selects.formModes)"
+                  @update:value="
+                    changeControl(record, $event, formData.genType, formData.tableName)
+                  "
                   size="small"
                   style="width: 100%"
                 />
               </template>
-              <!-- Bound dictionary -->
+              <template v-else-if="column.dataIndex === 'props'">
+                <a-popover trigger="click" placement="bottom">
+                  <template #content>
+                    <a-form class="w-72" :label-col="{ span: 9 }" size="small">
+                      <ControlProperties :column="record" @update:props="record.props = $event" />
+                    </a-form>
+                  </template>
+                  <a-button size="small" type="link">{{ $t('dev.texts.formProperties') }}</a-button>
+                </a-popover>
+              </template>
               <template v-else-if="column.dataIndex === 'dictType'">
                 <a-select
-                  :value="
-                    record.dictType === 0 || record.dictType === '0' ? undefined : record.dictType
-                  "
-                  :options="dictTypeOptions"
+                  v-if="controls[record.formMode]?.source === 'dict'"
+                  :value="record.dictType || undefined"
+                  :options="selects.dictTypes"
+                  :placeholder="$t('dev.texts.required')"
+                  aria-required="true"
                   allow-clear
-                  placeholder=""
+                  show-search
+                  option-filter-prop="label"
                   size="small"
                   style="width: 100%"
-                  @update:value="(val: unknown) => (record.dictType = val || '')"
+                  @update:value="record.dictType = $event ?? ''"
                 />
               </template>
-              <!-- Referenced table -->
               <template v-else-if="column.dataIndex === 'refTable'">
                 <a-select
-                  v-if="isReferenceCandidate(record)"
+                  v-if="showReference(record)"
                   :value="record.refTable || undefined"
-                  :options="refTableOptions"
+                  :options="
+                    referenceTableOptions(
+                      record,
+                      formData.tableName,
+                      selects.refTables,
+                      formData.genType,
+                    )
+                  "
+                  :placeholder="needsReference(record) ? $t('dev.texts.required') : ''"
+                  :aria-required="needsReference(record)"
                   allow-clear
                   data-test="ref-table"
                   show-search
                   size="small"
                   style="width: 100%"
-                  @update:value="(val: unknown) => (record.refTable = val || '')"
+                  @update:value="
+                    changeReference(record, $event ?? '', formData.genType, formData.tableName)
+                  "
                 />
               </template>
               <!-- Validation rule -->
@@ -517,7 +570,10 @@ useFieldAccess('dev:gen');
               </template>
               <!-- List visibility -->
               <template v-else-if="column.dataIndex === 'isList'">
-                <a-checkbox v-model:checked="record.isList" />
+                <a-checkbox
+                  v-model:checked="record.isList"
+                  :disabled="record.formMode === 'Json'"
+                />
               </template>
               <!-- Export inclusion -->
               <template v-else-if="column.dataIndex === 'isExport'">
@@ -531,19 +587,15 @@ useFieldAccess('dev:gen');
               <template v-else-if="column.dataIndex === 'isQuery'">
                 <a-checkbox
                   v-model:checked="record.isQuery"
-                  :disabled="!queryModes(record.goType, record.sqlType).length"
+                  :disabled="!queryModes(record.formMode).length"
                 />
               </template>
               <!-- Query condition -->
               <template v-else-if="column.dataIndex === 'queryWhere'">
                 <a-select
                   v-model:value="record.queryWhere"
-                  :disabled="!queryModes(record.goType, record.sqlType).length"
-                  :options="
-                    selects.queryWheres.filter((item) =>
-                      queryModes(record.goType, record.sqlType).includes(String(item.value)),
-                    )
-                  "
+                  :disabled="!queryModes(record.formMode).length"
+                  :options="queryOptions(record.formMode, selects.queryWheres)"
                   size="small"
                   style="width: 100%"
                 />

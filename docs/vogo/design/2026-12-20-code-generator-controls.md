@@ -1,6 +1,8 @@
 # 代码生成器：表单控件与生成选项一次补齐
 
-状态：未实施，由 codex 按本文执行。2026-12-20 用户定了「一次性补齐」，并确认[第 3 节](#3-取舍与数字)的 D1–D13 全部按推荐执行。第 3 节的数字和其余步骤是我（Claude）拟的，用户没有单独表态，codex 按文中取值执行，用户改了以用户为准。执行前先核对代码现状，文中行号以 2026-12-20 的工作区为准。
+第 1 阶段已实现控件目录、推断与配置校验。第 2–8 阶段待实施，树形配置可保存，树形生成和各控件的完整模板在第 5 阶段验收。
+
+2026-12-20 用户定了「一次性补齐」，并确认[第 3 节](#3-取舍与数字)的 D1–D13 全部按推荐执行。第 3 节的数字和其余步骤是我（Claude）拟的，用户没有单独表态，codex 按文中取值执行，用户改了以用户为准。执行前先核对代码现状，文中行号以 2026-12-20 的工作区为准。
 
 ## 1. 背景
 
@@ -11,7 +13,7 @@
 | 入口 | 页面 | 做什么 |
 | --- | --- | --- |
 | 普通配置页 | [config.vue](../../../apps/web-antd-vogo/src/views/dev/gen/config.vue) | 逐列选表单类型（`formMode`）、查询方式、字典、引用表等 |
-| 可视化页 | [visual.vue](../../../apps/web-antd-vogo/src/views/dev/gen/visual.vue) | 拖字段、选设计类型（`designType`）、配控件属性；也能先可视化建表 |
+| 可视化页 | [visual.vue](../../../apps/web-antd-vogo/src/views/dev/gen/visual.vue) | 拖字段、选控件（`formMode`）、配控件属性；也能先可视化建表 |
 
 两边保存的都是 `gen_codes` 的一条配置（`masterColumns` 加 `options`）。执行生成时，后端读真实表结构对齐配置（[`buildGenerationData`](../../../apps/server/internal/service/devtool/gen_generate.go)），用 7 个模板产出一个模块：
 
@@ -27,7 +29,7 @@
 
 ### 1.2 现状缺口
 
-后端定义了 21 种表单类型（[gen_codes.go](../../../apps/server/internal/consts/gen_codes.go) 的 `FormMode*`），可视化页有 20 种设计类型（[field-library.ts](../../../apps/web-antd-vogo/src/views/dev/gen/modules/field-library.ts) 的 `designTypes`），两套不一一对应。编辑表单模板里完整可用的只有输入框、数字（非 bigint）、多行文本、开关、评分 5 种，富文本实际是多行文本。
+实施前，后端定义了 21 种表单类型，可视化页有 20 种设计类型，两套不一一对应。编辑表单模板里完整可用的只有输入框、数字（非 bigint）、多行文本、开关、评分 5 种，富文本实际是多行文本。
 
 | 类别 | 现状 |
 | --- | --- |
@@ -92,7 +94,7 @@
 
 ## 4. 控件目录
 
-一份目录，前后端各存一份同样的表：后端在 `generator` 包新建 `controls.go`，前端在 `views/dev/gen/modules/` 新建 `controls.ts`，两边由一个测试比对（第 9 节）。普通配置页的「表单类型」下拉、可视化页的「设计类型」都从这份目录取；`designType` 和 `formMode` 合并成同一个值，不再互相换算（删除 [field-mapping.ts](../../../apps/web-antd-vogo/src/views/dev/gen/modules/field-mapping.ts) 里的 `formModeToDesignType`、`designTypeToFormMode` 和「同一模式对应多种设计类型」的匹配逻辑）。
+[后端控件目录](../../../apps/server/internal/service/devtool/generator/controls.go) 与[前端控件目录](../../../apps/web-antd-vogo/src/views/dev/gen/modules/controls.ts) 由同一组样本比对（第 9 节）。普通配置页的「表单类型」和可视化页的「设计类型」共用 `formMode`。[field-mapping.ts](../../../apps/web-antd-vogo/src/views/dev/gen/modules/field-mapping.ts) 按列名合并配置。
 
 | 控件 | 适用列（PostgreSQL） | Go / TS | 编辑控件 | 列表显示 | 搜索 |
 | --- | --- | --- | --- | --- | --- |

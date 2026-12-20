@@ -6,7 +6,22 @@ import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import FieldConfigTable from '../modules/field-config-table.vue';
-import { baseFields, commonFields, createPreset, seniorFields } from '../modules/field-library';
+import { tableColumnToField } from '../modules/field-mapping';
+
+function field(name: string, sqlType: string) {
+  return tableColumnToField({
+    name,
+    sqlType,
+    type: sqlType,
+    goType: '',
+    tsType: '',
+    length: 0,
+    index: '',
+    comment: name,
+    isPrimary: name === 'id' || name === 'tenant_id',
+    isNullable: false,
+  });
+}
 
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/icons', () => ({
@@ -15,7 +30,7 @@ vi.mock('@vben/icons', () => ({
 
 const selects = {
   dictTypes: [],
-  formModes: [],
+  formModes: [{ value: 'ReferenceMultiple', label: 'References' }],
   formRoles: [],
   genTypes: [],
   queryWheres: [],
@@ -42,14 +57,14 @@ async function mountFieldConfig(initial: VisualField[] = []) {
         modelValue: fields.value,
         tableName: 'shop_order',
         schemaFields: [
-          ...commonFields.value,
-          ...baseFields.value,
-          ...seniorFields.value,
+          ...['id', 'parent_id', 'created_by', 'deleted_by'].map((name) => field(name, 'bigint')),
+          field('tenant_id', 'varchar(32)'),
+          field('name', 'varchar(128)'),
+          field('title', 'varchar(255)'),
           ...initial,
         ],
         'onUpdate:modelValue': (value: VisualField[]) => (fields.value = value),
         selects,
-        tableOptions: [],
       }),
   });
   app.use(Antd);
@@ -87,9 +102,7 @@ afterEach(() => {
 
 describe('visual generator field configuration', () => {
   it('displays both switch values without changing their boolean defaults', async () => {
-    const { fields, host } = await mountFieldConfig([
-      createPreset('enabled', 'Enabled', 'switch', 'boolean'),
-    ]);
+    const { fields, host } = await mountFieldConfig([field('enabled', 'boolean')]);
     const items = [...host.querySelectorAll('.field-property-panel .ant-form-item')];
     const valueFor = (label: string) =>
       items
@@ -98,7 +111,7 @@ describe('visual generator field configuration', () => {
 
     expect(valueFor('dev.texts.onValue')).toBe('true');
     expect(valueFor('dev.texts.offValue')).toBe('false');
-    expect(fields.value[0]?._formProps).toMatchObject({
+    expect(fields.value[0]?.props).toMatchObject({
       'checked-value': true,
       'unchecked-value': false,
     });
@@ -123,7 +136,7 @@ describe('visual generator field configuration', () => {
 
     // 雪花 ID 超过 2^53，前端用 number 会丢精度，主键和关联 ID 一律用字符串。
     expect(fieldMeta(host)).toEqual([
-      'id · bigserial · int64 / string',
+      'id · bigint · int64 / string',
       'parent_id · bigint · int64 / string',
       'created_by · bigint · int64 / string',
     ]);
@@ -141,14 +154,12 @@ describe('visual generator field configuration', () => {
     ].find(
       (item) =>
         item.querySelector('.ant-form-item-label')?.textContent?.trim() === 'dev.texts.edit2',
-    )!;
-    expect(editable.querySelector('.ant-segmented')?.classList).toContain('ant-segmented-disabled');
+    );
+    expect(editable).toBeUndefined();
   });
 
   it('locks the actual column metadata including its primary key flag', async () => {
-    const { host } = await mountFieldConfig([
-      createPreset('title', 'Title', 'string', 'varchar(255)'),
-    ]);
+    const { host } = await mountFieldConfig([field('title', 'varchar(255)')]);
     const formItem = (key: string) =>
       [...host.querySelectorAll('.field-property-panel .ant-form-item')].find(
         (item) => item.querySelector('label')?.textContent === `dev.texts.${key}`,
@@ -159,8 +170,8 @@ describe('visual generator field configuration', () => {
     expect(formItem('primaryKey').querySelector('.ant-segmented-disabled')).not.toBeNull();
   });
 
-  it('keeps JSON queries disabled when changing to a remote multiple select', async () => {
-    const { host } = await mountFieldConfig([createPreset('name', 'Name', 'selects', 'jsonb')]);
+  it('enables contains-any queries and requires a parent when switching JSON to multiple references', async () => {
+    const { host } = await mountFieldConfig([field('name', 'jsonb')]);
 
     const designType = host.querySelector<HTMLElement>('.field-property-panel .ant-select')!;
     designType
@@ -168,22 +179,23 @@ describe('visual generator field configuration', () => {
       .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     await flush();
     const search = designType.querySelector<HTMLInputElement>('input')!;
-    search.value = 'remoteSelects';
+    search.value = 'References';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
     [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')]
-      .find((option) => option.textContent?.trim() === 'dev.texts.remoteMultipleSelect')!
+      .find((option) => option.textContent?.trim() === 'References')!
       .click();
     await flush();
 
-    expect(fieldMeta(host)).toEqual(['name · jsonb · string / string[]']);
+    expect(fieldMeta(host)).toEqual(['name · jsonb · []string / string[]']);
     const query = [...host.querySelectorAll('.field-property-panel .ant-form-item')].find(
       (item) => item.querySelector('label')?.textContent === 'dev.texts.search',
     );
-    expect(query?.querySelector('input')?.disabled).toBe(true);
+    expect(query?.querySelector('input')?.disabled).toBe(false);
+    expect(host.querySelector('[data-test=ref-table]')).not.toBeNull();
   });
 
-  it('drags a relation field from the library into the design area', async () => {
+  it('drags an audit field without turning it into a relation', async () => {
     const { host } = await mountFieldConfig();
     const chip = libraryChip(host, 'dev.texts.deletedBy');
     expect(chip.getAttribute('draggable')).toBe('true');
@@ -191,10 +203,9 @@ describe('visual generator field configuration', () => {
     await drag(chip, host.querySelector<HTMLElement>('.design-area')!);
 
     expect(fieldMeta(host)).toEqual([expect.stringMatching(/^deleted_by · bigint · /)]);
-    // 远程选择字段会多出一个关联表页签，提醒配置关联表的显示字段和值字段。
     expect(
       [...host.querySelectorAll('.ant-tabs-tab-btn')].map((tab) => tab.textContent?.trim()),
-    ).toEqual(['dev.texts.mainTableFields', 'dev.texts.arg0Relation']);
+    ).toEqual(['dev.texts.mainTableFields']);
   });
 
   it('reorders fields by dragging one card onto another', async () => {

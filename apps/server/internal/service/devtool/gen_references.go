@@ -139,7 +139,7 @@ func validateGenReference(table string, col generator.GenColumn, parents map[str
 
 // genReferenceTableOptions 是字段配置「引用的表」的选项：genReferenceParents 里在数据库 shared schema 中存在的表，
 // 按表名排序，标签带表注释。本表和「不是引用」由页面加上。
-func genReferenceTableOptions(ctx context.Context) ([]model.GenSelectOption, error) {
+func genReferenceTableOptions(ctx context.Context) ([]model.GenReferenceTableOption, error) {
 	type tableRow struct {
 		TableName    string `json:"table_name"`
 		TableComment string `json:"table_comment"`
@@ -153,7 +153,7 @@ func genReferenceTableOptions(ctx context.Context) ([]model.GenSelectOption, err
 		return nil, err
 	}
 	parents := genReferenceParents()
-	options := make([]model.GenSelectOption, 0, len(parents))
+	options := make([]model.GenReferenceTableOption, 0, len(parents))
 	for _, table := range tables {
 		if !parents[table.TableName] {
 			continue
@@ -162,8 +162,14 @@ func genReferenceTableOptions(ctx context.Context) ([]model.GenSelectOption, err
 		if comment := sanitizeGenDisplayText(table.TableComment); comment != "" {
 			label = fmt.Sprintf("%s (%s)", table.TableName, comment)
 		}
-		options = append(options, model.GenSelectOption{Value: table.TableName, Label: label})
+		options = append(options, model.GenReferenceTableOption{Value: table.TableName, Label: label, IsTree: isTreeParent(table.TableName)})
 	}
-	sort.Slice(options, func(i, j int) bool { return options[i].Value.(string) < options[j].Value.(string) })
+	sort.Slice(options, func(i, j int) bool { return options[i].Value < options[j].Value })
 	return options, nil
+}
+
+// 树形父表必须登记自身的父级引用，不能按表名猜测。
+func isTreeParent(table string) bool {
+	refs := relations.TenantRestoreReferenceColumns[table]
+	return table != "" && (refs["pid"] == table || refs["parent_id"] == table)
 }

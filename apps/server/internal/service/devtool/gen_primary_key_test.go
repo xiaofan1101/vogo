@@ -15,7 +15,7 @@ import (
 )
 
 // primaryKeyTestOptions 是能通过校验的生成选项（不运行 gf gen dao）。
-const primaryKeyTestOptions = `{"tree":{"titleColumn":"","styleType":1},"headOps":[],"columnOps":[],"autoOps":[],` +
+const primaryKeyTestOptions = `{"tree":{"titleColumn":"","pidColumn":""},"autoOps":[],` +
 	`"menu":{"pid":"0","icon":"","name":""},"presetStep":{"formGridCols":2}}`
 
 // 生成的代码按雪花 ID 写主键（service 新增时 snowflake.GenID()），前后端把主键当 int64、字符串传；租户表的主键以 tenant_id 开头，

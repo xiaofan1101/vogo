@@ -15,6 +15,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/consts"
 	"vogo/internal/library/i18n"
 	"vogo/internal/service/devtool/generator"
 	"vogo/internal/service/devtool/parser"
@@ -167,7 +168,9 @@ func reconcileGenColumns(configured []generator.GenColumn, actual []parser.Colum
 		column.GoName = generator.SnakeToPascal(source.Name)
 		column.TsName = generator.PascalToCamel(column.GoName)
 		column.GoType, column.TsType = source.GoType, source.TsType
-		if !generator.IsReferenceCandidate(column) {
+		// JSONB 多值引用和附件也有父表。整数控件的显式引用留给统一校验拒绝，不能静默丢掉。
+		control := generator.Controls[column.FormMode]
+		if !generator.IsReferenceCandidate(column) && control.Source != "reference" && control.Source != "attachment" && column.FormMode != consts.FormModeInputNumber {
 			column.RefTable = ""
 		}
 		column.DataType, column.SqlType, column.Length = source.Type, source.SqlType, source.Length

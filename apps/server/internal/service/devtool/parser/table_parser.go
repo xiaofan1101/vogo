@@ -50,9 +50,9 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 			c.data_type,
 			COALESCE(c.character_maximum_length::bigint, 0),
 			CASE
-				WHEN c.data_type = 'character varying' THEN 'varchar(' || COALESCE(c.character_maximum_length::text, '255') || ')'
+				WHEN c.data_type = 'character varying' AND c.character_maximum_length IS NOT NULL THEN 'varchar(' || c.character_maximum_length::text || ')'
 				WHEN c.data_type = 'character' THEN 'char(' || COALESCE(c.character_maximum_length::text, '1') || ')'
-				WHEN c.data_type = 'numeric' THEN 'numeric(' || COALESCE(c.numeric_precision::text, '10') || ',' || COALESCE(c.numeric_scale::text, '0') || ')'
+				WHEN c.data_type = 'numeric' AND c.numeric_precision IS NOT NULL THEN 'numeric(' || c.numeric_precision::text || ',' || c.numeric_scale::text || ')'
 				ELSE c.data_type
 			END,
 			COALESCE(c.column_default, ''),
@@ -121,7 +121,7 @@ func pgTypeToGoType(pgType string) string {
 		return "*gtime.Time"
 	case "date":
 		return "*gtime.Time"
-	case "numeric", "decimal", "real", "double precision", "float4", "float8":
+	case "real", "double precision", "float4", "float8":
 		return "float64"
 	case "jsonb", "json":
 		return "*gjson.Json"
@@ -134,13 +134,13 @@ func pgTypeToTsType(pgType string) string {
 	switch strings.ToLower(pgType) {
 	case "bigint", "int8", "bigserial":
 		return "string"
-	case "integer", "int", "int4", "serial", "smallint", "int2", "numeric", "decimal",
+	case "integer", "int", "int4", "serial", "smallint", "int2",
 		"real", "double precision", "float4", "float8":
 		return "number"
 	case "boolean", "bool":
 		return "boolean"
 	case "jsonb", "json":
-		return "Record<string, any>"
+		return "unknown"
 	default:
 		return "string"
 	}

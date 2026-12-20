@@ -27,13 +27,13 @@ func TestGenerationRejectsQueryModesTheColumnTypeCannotUse(t *testing.T) {
 		name, columns, wantKey string
 		wantParams             map[string]any
 	}{
-		{"text range", `{"name":"name","dc":"名称","isQuery":true,"queryWhere":"BETWEEN"}`, "devtool.query_mode_unsupported",
+		{"text range", `{"name":"name","dc":"名称","formMode":"Input","isQuery":true,"queryWhere":"BETWEEN"}`, "devtool.query_mode_unsupported",
 			map[string]any{"name": "name", "mode": "BETWEEN", "modes": "=, !=, IN, NOT IN, LIKE, LIKE %...%"}},
-		{"time comparison", `{"name":"valid_from","dc":"生效时间","isQuery":true,"queryWhere":">="}`, "devtool.query_mode_unsupported",
+		{"time comparison", `{"name":"valid_from","dc":"生效时间","formMode":"DateTime","isQuery":true,"queryWhere":">="}`, "devtool.query_mode_unsupported",
 			map[string]any{"name": "valid_from", "mode": ">=", "modes": "BETWEEN"}},
-		{"time without a mode", `{"name":"valid_from","dc":"生效时间","isQuery":true}`, "devtool.query_mode_unsupported",
+		{"time without a mode", `{"name":"valid_from","dc":"生效时间","formMode":"DateTime","isQuery":true}`, "devtool.query_mode_unsupported",
 			map[string]any{"name": "valid_from", "mode": "="}},
-		{"json", `{"name":"extra","dc":"扩展","isQuery":true,"queryWhere":"="}`, "devtool.query_column_unsupported",
+		{"json", `{"name":"extra","dc":"扩展","formMode":"Json","isQuery":true,"queryWhere":"="}`, "devtool.query_column_unsupported",
 			map[string]any{"name": "extra"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -103,7 +103,7 @@ func TestInferredQueryModesFitTheColumnType(t *testing.T) {
 		"enabled":  {true, consts.WhereModeEq},
 		"content":  {false, ""},
 		"title":    {true, consts.WhereModeLikeAll},
-		"birthday": {false, consts.WhereModeBetween},
+		"birthday": {true, consts.WhereModeBetween},
 	}
 	for _, column := range columns {
 		name := column["name"].(string)

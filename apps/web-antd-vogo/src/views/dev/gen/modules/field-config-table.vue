@@ -9,15 +9,10 @@ import { IconifyIcon } from '@vben/icons';
 
 import { $t } from '#/locales';
 
-import {
-  baseFields,
-  commonFields,
-  designTypes,
-  getDesignTypeLabel,
-  seniorFields,
-} from './field-library';
+import { needsReference, normalizeColumn } from './column-rules';
+import { allowedControls, controlLabel, controls, queryModes } from './controls';
+import { baseFields, commonFields, seniorFields } from './field-library';
 import FieldPropertyPanel from './field-property-panel.vue';
-import { queryModes } from './query-modes';
 
 defineOptions({ name: 'FieldConfigTable' });
 
@@ -27,7 +22,8 @@ const props = defineProps<{
   schemaFields: VisualField[];
   tableName: string;
   syncing?: boolean;
-  tableOptions: GenApi.TableItem[];
+  genType?: number;
+  gridCols?: number;
 }>();
 
 const emit = defineEmits<{
@@ -51,15 +47,15 @@ const fieldGroups = computed(() => {
   ];
   // 自定义列移出设计区后也能通过字段库加回。
   const presets = new Set(groups.flatMap((group) => group.fields.map((field) => field.name)));
-  const custom = props.schemaFields.filter((field) => !presets.has(field.name));
+  const custom = props.schemaFields
+    .filter((field) => !presets.has(field.name))
+    .map((field) => ({ name: field.name, comment: field.dc || field.name }));
   if (custom.length > 0)
     groups.unshift({ fields: custom, key: 'table', title: $t('dev.texts.mainTableFields') });
   return groups;
 });
 
-const relationFields = computed(() =>
-  props.modelValue.filter((field) => ['remoteSelect', 'remoteSelects'].includes(field.designType)),
-);
+const relationFields = computed(() => props.modelValue.filter(needsReference));
 
 function updateFields(fields: VisualField[]) {
   emit('update:modelValue', fields);
@@ -105,7 +101,12 @@ const copyTargets = computed(() => {
     const match = /^(.+)_([1-9]\d*)$/.exec(target.name);
     if (!match?.[1] || Number(match[2]) < 2) continue;
     const source = used.get(match[1]);
-    if (!source || target.goType !== source.goType || target.dbType !== source.dbType) continue;
+    if (
+      !source ||
+      target.sqlType !== source.sqlType ||
+      !allowedControls(target, props.genType ?? 10).includes(source.formMode)
+    )
+      continue;
     if (!targets.has(source.name)) targets.set(source.name, target);
   }
   return targets;
@@ -118,14 +119,18 @@ function cloneField(index: number) {
   // 只复制控件和展示设置。列标识、索引、物理类型与引用始终属于目标列。
   const field = {
     ...target,
-    designType: source.designType,
+    formMode: source.formMode,
     isList: source.isList,
     isQuery: source.isQuery,
     queryWhere: source.queryWhere,
-    _formProps: { ...source._formProps },
-    _tableProps: { ...source._tableProps },
+    props: { ...source.props },
+    align: source.align,
+    width: source.width,
+    formGridSpan: source.formGridSpan,
+    dictType: source.dictType,
   };
   const nextFields = [...props.modelValue];
+  normalizeColumn(field, props.genType ?? 10);
   nextFields.splice(index + 1, 0, field);
   updateFields(nextFields);
   selectedIndex.value = index + 1;
@@ -171,7 +176,7 @@ function handleSyncFromDatabase() {
 }
 
 function statusColor(field: VisualField) {
-  return designTypes.value[field.designType]?.color || 'default';
+  return controls[field.formMode]?.source ? 'purple' : 'blue';
 }
 </script>
 
@@ -191,7 +196,9 @@ function statusColor(field: VisualField) {
               @click="addPresetField(field)"
               @dragstart="handleLibraryDrag(field)"
             >
-              <IconifyIcon :icon="designTypes[field.designType]?.icon || 'lucide:square'" />
+              <IconifyIcon
+                :icon="schema.get(field.name)?.isPrimary ? 'lucide:key-round' : 'lucide:columns-3'"
+              />
               <span>{{ field.comment }}</span>
             </button>
           </div>
@@ -237,25 +244,22 @@ function statusColor(field: VisualField) {
               </div>
               <div class="field-card__main">
                 <div class="field-card__title">
-                  <span>{{ field.comment || field.name }}</span>
+                  <span>{{ field.dc || field.name }}</span>
                   <a-tag :color="statusColor(field)">
-                    {{ getDesignTypeLabel(field.designType) }}
+                    {{ controlLabel(field.formMode, selects.formModes) }}
                   </a-tag>
                 </div>
                 <div class="field-card__meta">
-                  {{ field.name }} · {{ field.dbType }} · {{ field.goType }} / {{ field.tsType }}
+                  {{ field.name }} · {{ field.sqlType }} · {{ field.goType }} / {{ field.tsType }}
                 </div>
                 <div class="field-card__tags">
-                  <a-tag v-if="field.isPk" color="red">{{ $t('dev.texts.primaryKey') }}</a-tag>
+                  <a-tag v-if="field.isPrimary" color="red">{{ $t('dev.texts.primaryKey') }}</a-tag>
                   <a-tag v-if="field.isList" color="blue">{{ $t('dev.texts.columns') }}</a-tag>
                   <a-tag v-if="field.isEdit" color="green">{{ $t('dev.texts.edit') }}</a-tag>
-                  <a-tag
-                    v-if="field.isQuery && queryModes(field.goType, field.dbType).length"
-                    color="purple"
-                  >
+                  <a-tag v-if="field.isQuery && queryModes(field.formMode).length" color="purple">
                     {{ $t('dev.texts.search2') }}{{ field.queryWhere }}
                   </a-tag>
-                  <a-tag v-if="field.isRequired" color="orange">
+                  <a-tag v-if="field.required" color="orange">
                     {{ $t('dev.texts.required') }}
                   </a-tag>
                 </div>
@@ -279,18 +283,13 @@ function statusColor(field: VisualField) {
         <a-tab-pane
           v-for="field in relationFields"
           :key="`rel-${field.name}`"
-          :tab="$t('dev.texts.arg0Relation', { arg0: field.comment })"
+          :tab="$t('dev.texts.arg0Relation', { arg0: field.dc })"
         >
           <a-alert
             :message="
               $t('dev.texts.relatedTableArg0', {
-                arg0: field._formProps?.['remote-table'] || $t('dev.texts.notConfigured'),
+                arg0: field.refTable || $t('dev.texts.notConfigured'),
               })
-            "
-            :description="
-              $t(
-                'dev.texts.remoteSelectionFieldsUseTheRelatedTableDisplayFieldAndValueFieldConfigur',
-              )
             "
             show-icon
             type="info"
@@ -304,7 +303,8 @@ function statusColor(field: VisualField) {
         :field="selectedField"
         :table-name="tableName"
         :selects="selects"
-        :table-options="tableOptions"
+        :gen-type="genType"
+        :grid-cols="gridCols"
         @update:field="updateSelectedField"
       />
     </a-card>

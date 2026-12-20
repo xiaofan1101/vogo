@@ -11,6 +11,7 @@ export namespace GenApi {
 
   // 列信息
   export interface ColumnItem {
+    refTable?: string;
     name: string;
     type: string;
     sqlType: string;
@@ -58,22 +59,15 @@ export namespace GenApi {
 
   // Options 结构
   export interface GenOptions {
-    tree: { styleType: number; titleColumn: string };
-    headOps: string[];
-    columnOps: string[];
+    tree: { pidColumn: string; titleColumn: string };
     autoOps: string[];
     menu: { icon: string; name: string; pid: string };
     presetStep: { formGridCols: number };
-    visualFields?: VisualFieldOptions[];
+    // 设计区只保存列顺序，控件设置与普通配置页共用 masterColumns。
+    visualFields?: string[];
   }
 
-  // 可视化设计器额外维护的属性。通用列配置以 masterColumns 为准。
-  export interface VisualFieldOptions {
-    name: string;
-    designType: string;
-    _formProps?: Record<string, unknown>;
-    _tableProps?: Record<string, unknown>;
-  }
+  export type ControlProps = Record<string, boolean | number | string>;
 
   // 字段配置
   export interface MasterColumn {
@@ -98,8 +92,9 @@ export namespace GenApi {
     formMode: string;
     formRole: string;
     formGridSpan: number;
-    dictType: number | string;
-    // 引用的表：引用候选列（bigint，名字以 _id 结尾或是 pid）引用的父表，'-' 表示不是引用，空串表示保存时按推断补上。
+    dictType: string;
+    props: ControlProps;
+    // 引用控件必须指定父表。普通 bigint 候选列用 '-' 明确排除引用。
     refTable: string;
     isList: boolean;
     isExport: boolean;
@@ -141,7 +136,7 @@ export namespace GenApi {
     tableAligns: SelectOption[];
     dictTypes: SelectOption[];
     // 「引用的表」能选的表：支持回收站的租户业务表；本表和「不是引用」由页面加上。
-    refTables: SelectOption[];
+    refTables: (SelectOption & { isTree: boolean })[];
   }
 
   // 预览文件

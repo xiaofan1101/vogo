@@ -2610,7 +2610,7 @@ SELECT 9000000000409500100 + g, 'default', '平台测试-月度主机采样', 'm
 
 -- ============================================================================
 -- 7.8 代码生成配置（平台专属，只放 default）
---     options 按 parseGenOptions 的要求带齐 tree、headOps、columnOps、autoOps、menu、presetStep；master_columns 留空数组，
+--     options 按 parseGenOptions 的要求带齐 tree、autoOps、menu、presetStep；master_columns 留空数组，
 --     在页面点「同步字段」按表结构推断。指向真实表的两条可以预览和同步；指向不存在表的同步会报错。
 --     模块名用 vdtest：真要「生成代码」时文件写到 api/admin/vdtest 等新目录，不会覆盖现有模块（生成出的文件和菜单不随清理撤销）。
 -- ============================================================================
@@ -2618,26 +2618,26 @@ INSERT INTO shared.gen_codes (id, tenant_id, gen_type, gen_template, var_name, o
                               business_name, schema_name, master_columns, gen_status, menu_id, remark, created_by, updated_by, deleted_by, deleted_at)
 VALUES
   (9000000000410500001, 'default', 10, 0, 'SmsTemplate',
-   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "lucide:message-square", "name": "平台测试-短信模板示例"}, "presetStep": {"formGridCols": 2}}',
+   '{"tree": {"titleColumn": "", "pidColumn":""}, "autoOps": [], "menu": {"pid": "0", "icon": "lucide:message-square", "name": "平台测试-短信模板示例"}, "presetStep": {"formGridCols": 2}}',
    'default', 'sms_template', '平台测试-短信模板生成示例', 'vdtest', 'smsTemplate', 'shared', '[]', 0, 0, '指向真实表，可同步字段和预览', 1, 1, NULL, NULL),
   (9000000000410500002, 'default', 10, 0, 'CmsCategory',
-   '{"tree": {"titleColumn": "name", "styleType": 2}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 3}}',
+   '{"tree": {"titleColumn": "name", "pidColumn":""}, "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 3}}',
    'default', 'cms_category', '平台测试-内容分类生成示例', 'vdtest', 'cmsCategory', 'shared', '[]', 0, 0, NULL, 1, NULL, NULL, NULL),
   (9000000000410500003, 'default', 10, 0, 'VdTestMissingTable',
-   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 2}}',
+   '{"tree": {"titleColumn": "", "pidColumn":""}, "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 2}}',
    'default', 'vd_test_missing_table', '平台测试-表不存在', 'vdtest', 'missingTable', 'shared', '[]', 0, 0, '表不存在，同步字段会报错', 1, NULL, NULL, NULL),
   (9000000000410500004, 'default', 10, 0, 'VdTestDeletedTable',
-   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 2}}',
+   '{"tree": {"titleColumn": "", "pidColumn":""}, "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 2}}',
    'default', 'vd_test_deleted_table', '平台测试-已删除的配置', 'vdtest', 'deletedTable', 'shared', '[]', 0, 0, '在回收站里', 1, NULL, 1, now() - interval '1 day'),
   (9000000000410500005, 'default', 10, 0, 'VdTestBoundary',
-   '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 4}}',
+   '{"tree": {"titleColumn": "", "pidColumn":""}, "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 4}}',
    'default', 'vd_' || repeat('b', 60), '平台测试-' || repeat('注', 250), 'vd' || repeat('m', 30), repeat('n', 64), 'shared', '[]', 0, 0, NULL, 1, NULL, NULL, NULL)
 -- 一张表只能有一条代码生成配置。平台已经给 sms_template 或 cms_category 建过配置时跳过对应的测试配置，保留真实配置。
 ON CONFLICT (tenant_id, table_name) WHERE deleted_at IS NULL DO NOTHING;
 INSERT INTO shared.gen_codes (id, tenant_id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name,
                               business_name, schema_name, master_columns, gen_status, menu_id, remark, created_by)
 SELECT 9000000000410500100 + g, 'default', 10, 0, 'VdTestTable' || lpad(g::text, 2, '0'),
-       '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 2}}',
+       '{"tree": {"titleColumn": "", "pidColumn":""}, "autoOps": [], "menu": {"pid": "0", "icon": "", "name": ""}, "presetStep": {"formGridCols": 2}}',
        'default', 'vd_test_table_' || lpad(g::text, 2, '0'), '平台测试-批量配置' || lpad(g::text, 2, '0'), 'vdtest', 'table' || lpad(g::text, 2, '0'),
        'shared', '[]', 0, 0, '翻页用，表不存在', 1
   FROM generate_series(1, 25) g;

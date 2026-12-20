@@ -29,10 +29,10 @@ func renderReferenceSampleSpecs(t *testing.T) []renderedGenerationArtifact {
 		{"remark", "text", int64(0), "text", "''::text", false, "备注", false, ""},
 	}, []generator.GenColumn{
 		{Name: "id", Dc: "ID", IsList: true, IsPrimary: true},
-		{Name: "app_id", Dc: "应用", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeInputNumber},
-		{Name: "cluster_id", Dc: "集群", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeInputNumber},
+		{Name: "app_id", Dc: "应用", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeReference, RefTable: "config_app"},
+		{Name: "cluster_id", Dc: "集群", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeReference, RefTable: "config_cluster"},
 		{Name: "name", Dc: "名称", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeInput},
-		{Name: "notification_id", Dc: "通知", IsEdit: true, IsList: true, FormMode: consts.FormModeInputNumber, RefTable: "admin_notice"},
+		{Name: "notification_id", Dc: "通知", IsEdit: true, IsList: true, FormMode: consts.FormModeReference, RefTable: "admin_notice"},
 		{Name: "remark", Dc: "备注", IsEdit: true, FormMode: consts.FormModeInputTextarea},
 	})
 }

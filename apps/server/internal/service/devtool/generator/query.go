@@ -14,7 +14,7 @@ import (
 //	数字（整数、bigint、numeric）=、!=、>、>=、<、<=、IN、NOT IN、BETWEEN
 //	布尔                      =
 //	时间、日期                BETWEEN：只填起点即「>=」、只填终点即「<」，与创建时间区间一致
-//	JSON                      不能查询
+//	JSON                      多选控件可查包含任一，其他不查询
 const (
 	QueryKindText   = "text"
 	QueryKindNumber = "number"
@@ -42,6 +42,12 @@ const queryTimeInvalidKey = "list_filter.time_invalid"
 
 // QueryKindOf 返回列在查询条件里的类型；不能查询的列（JSON 等）返回空串。
 func QueryKindOf(col GenColumn) string {
+	if col.FormMode == consts.FormModeInputDecimal {
+		return QueryKindNumber
+	}
+	if col.IsArray() {
+		return QueryKindText
+	}
 	switch col.GoType {
 	case "string":
 		return QueryKindText
@@ -68,6 +74,9 @@ func QueryModeOf(col GenColumn) string {
 
 // SupportedQueryModes 返回列支持的查询方式，不能查询的列返回空。
 func SupportedQueryModes(col GenColumn) []string {
+	if spec, ok := Controls[col.FormMode]; ok {
+		return spec.Queries
+	}
 	return queryModes[QueryKindOf(col)]
 }
 
@@ -79,15 +88,15 @@ func QueryModeSupported(col GenColumn, mode string) bool {
 // DefaultQueryMode 是自动推断字段配置时这类列的默认查询方式：文字「包含」、数字和布尔「=」、时间和日期区间；
 // 不能查询的列返回空串。
 func DefaultQueryMode(col GenColumn) string {
-	switch QueryKindOf(col) {
-	case QueryKindText:
-		return consts.WhereModeLikeAll
-	case QueryKindNumber, QueryKindBool:
-		return consts.WhereModeEq
-	case QueryKindTime, QueryKindDate:
-		return consts.WhereModeBetween
+	modes := SupportedQueryModes(col)
+	if len(modes) == 0 {
+		return ""
 	}
-	return ""
+	if !slices.Contains(modes, consts.WhereModeLikeAll) {
+		return modes[0]
+	}
+	return consts.WhereModeLikeAll
+
 }
 
 // QueryField 是搜索栏的一个查询条件：列表请求的参数（区间是起止两个参数，IN、NOT IN 是带条数上限的切片）、
@@ -118,9 +127,9 @@ type QueryField struct {
 func queryFieldOf(data TplData, col GenColumn) QueryField {
 	field := QueryField{Col: col, Mode: QueryModeOf(col), Kind: QueryKindOf(col), GoName: col.GoName, Param: col.TsName}
 	field.Range = field.Mode == consts.WhereModeBetween
-	field.List = field.Mode == consts.WhereModeIn || field.Mode == consts.WhereModeNotIn
+	field.List = field.Mode == consts.WhereModeIn || field.Mode == consts.WhereModeNotIn || field.Mode == consts.WhereModeAny
 	numberTs := "number"
-	if col.GoType == "int64" {
+	if col.GoType == "int64" || col.FormMode == consts.FormModeInputDecimal {
 		numberTs = "string" // bigint 在前端按字符串传，与雪花 ID 一致
 	}
 	switch {
@@ -139,7 +148,7 @@ func queryFieldOf(data TplData, col GenColumn) QueryField {
 		}
 	case field.List:
 		field.Tag = validationTag(queryRules(data, field))
-		if field.Kind == QueryKindText {
+		if field.Kind == QueryKindText || col.FormMode == consts.FormModeInputDecimal {
 			field.GoType, field.TsType = "[]string", "string[]"
 		} else {
 			field.GoType, field.TsType = "[]"+col.GoType, "(number | string)[]"
@@ -179,7 +188,7 @@ func queryFieldsOf(data TplData) []QueryField {
 // bool 是布尔下拉（是、否），time、date 是时间、日期区间。
 func (data TplData) HasQuery(control string) bool {
 	for _, field := range data.QueryFields {
-		dict := hasDictType(field.Col.DictType) && field.Kind != QueryKindBool // 布尔列总用是、否两项，不按字典
+		dict := field.Col.DictType != "" && field.Kind != QueryKindBool // 布尔列总用是、否两项，不按字典
 		single := !field.Range && !field.List
 		switch {
 		case control == "dict" && dict && single,

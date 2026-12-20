@@ -6,18 +6,13 @@ import "strings"
 // 「-」不是合法的表名，不会和表名混淆。
 const RefTableNone = "-"
 
-// nonReferenceColumns 是名字符合引用列约定、但不是行引用的列：主键，租户（按 tenant_id 隔离，不指向租户表里的行），
-// 删除批次号（回收站按批恢复的标记）。
-var nonReferenceColumns = map[string]bool{PrimaryKeyName: true, "tenant_id": true, "delete_batch_id": true}
-
-// IsReferenceCandidate 报告一列是否按约定可能引用别的表的 ID：bigint（Go 类型 int64），名字以 _id 结尾或是 pid（父级）。
-// 这样的列在生成配置里要指定「引用的表」或标为「不是引用」。审计人列 created_by、updated_by、deleted_by 与手写模块一样
-// 不当作引用（名字不以 _id 结尾）。
+// IsReferenceCandidate 匹配 bigint 的命名约定和显式引用、单附件控件。系统列不登记。
 func IsReferenceCandidate(col GenColumn) bool {
-	if col.GoType != "int64" || nonReferenceColumns[col.Name] {
+	if col.GoType != "int64" || IsManagedColumn(col.Name) {
 		return false
 	}
-	return col.Name == "pid" || strings.HasSuffix(col.Name, "_id")
+	source := Controls[col.FormMode].Source
+	return col.Name == "pid" || strings.HasSuffix(col.Name, "_id") || source == "reference" || source == "tree" || source == "attachment"
 }
 
 // Reference 是生成的模块登记的一条引用：列和它引用的父表。Edit 为 true 时列在编辑表单里，生成的保存先锁住父记录、检查它

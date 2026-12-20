@@ -340,7 +340,7 @@ CREATE TABLE shared.gen_codes (
     gen_type integer DEFAULT 10 NOT NULL,
     gen_template integer DEFAULT 0,
     var_name character varying(255) NOT NULL,
-    options jsonb DEFAULT '{"tree":{"titleColumn":"","styleType":1},"headOps":[],"columnOps":[],"autoOps":[],"menu":{"pid":"0","icon":"","name":""},"presetStep":{"formGridCols":2}}'::jsonb NOT NULL,
+    options jsonb DEFAULT '{"tree":{"titleColumn":"","pidColumn":""},"autoOps":[],"menu":{"pid":"0","icon":"","name":""},"presetStep":{"formGridCols":2}}'::jsonb NOT NULL,
     db_name character varying(128) DEFAULT 'default'::character varying,
     table_name character varying(255) NOT NULL,
     table_comment character varying(255) DEFAULT ''::character varying,
@@ -360,11 +360,12 @@ CREATE TABLE shared.gen_codes (
     CONSTRAINT gen_codes_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_gen_codes_options CHECK (
         jsonb_typeof(options) = 'object'
-        AND options ?& ARRAY['tree', 'headOps', 'columnOps', 'autoOps', 'menu', 'presetStep']
+        AND options ?& ARRAY['tree', 'autoOps', 'menu', 'presetStep']
         AND jsonb_typeof(options->'tree') = 'object'
-        AND (options->'tree') ?& ARRAY['titleColumn', 'styleType']
-        AND jsonb_typeof(options->'headOps') = 'array'
-        AND jsonb_typeof(options->'columnOps') = 'array'
+        AND (options->'tree') ?& ARRAY['titleColumn', 'pidColumn']
+        AND jsonb_typeof(options->'tree'->'titleColumn') = 'string'
+        AND jsonb_typeof(options->'tree'->'pidColumn') = 'string'
+        AND (NOT options ? 'visualFields' OR jsonb_typeof(options->'visualFields') = 'array')
         AND jsonb_typeof(options->'autoOps') = 'array'
         AND jsonb_typeof(options->'menu') = 'object'
         AND (options->'menu') ?& ARRAY['pid', 'icon', 'name']

@@ -27,7 +27,7 @@ const (
 	// fakeGfWaitTimeout 是等生成走到 gf gen dao 的最长时间。
 	fakeGfWaitTimeout = 10 * time.Second
 	// probeGenOptions 是能通过校验的生成选项，autoOps 里开着 runDao，生成前要执行 gf gen dao。
-	probeGenOptions = `{"tree":{"titleColumn":"","styleType":1},"headOps":[],"columnOps":[],"autoOps":["runDao"],` +
+	probeGenOptions = `{"tree":{"titleColumn":"","pidColumn":""},"autoOps":["runDao"],` +
 		`"menu":{"pid":"0","icon":"","name":""},"presetStep":{"formGridCols":2}}`
 )
 
@@ -88,9 +88,12 @@ func TestSaveChecksActualColumnsBeforePersistingPostgres(t *testing.T) {
 			return err
 		}
 		for raw, key := range map[string]string{
-			`[{"name":"missing_preset"}]`:                                      "devtool.column_not_in_table",
-			`[{"name":"name"},{"name":"name"}]`:                                "devtool.column_name_duplicate",
-			`[{"name":"name","goType":"int","isQuery":true,"queryWhere":">"}]`: "devtool.query_mode_unsupported",
+			`[{"name":"name","formMode":"UploadImage","sqlType":"bigint"}]`:                       "devtool.control_invalid",
+			`[{"name":"name","formMode":"Select"}]`:                                               "devtool.control_invalid",
+			`[{"name":"name","formMode":"Input","props":{"count":5}}]`:                            "devtool.control_invalid",
+			`[{"name":"missing_preset"}]`:                                                         "devtool.column_not_in_table",
+			`[{"name":"name"},{"name":"name"}]`:                                                   "devtool.column_name_duplicate",
+			`[{"name":"name","formMode":"Input","goType":"int","isQuery":true,"queryWhere":">"}]`: "devtool.query_mode_unsupported",
 		} {
 			in.MasterColumns = raw
 			_, err = Gen().Edit(ctx, in)
@@ -117,11 +120,14 @@ func TestSyncAndResetVisualFieldsPostgres(t *testing.T) {
 	in := model.GenCodesEditInput{
 		Id: probe.id, GenType: consts.GenTypeCrud, TableName: probe.table, SchemaName: "shared",
 		ModuleName: "genprobe", BusinessName: "genprobe", TableComment: "生成探针",
-		Options: strings.TrimSuffix(probeGenOptions, "}") + `,"visualFields":[{"name":"removed"},{"name":"name","_tableProps":{"fixed":"right"}}]}`,
+		Options: strings.TrimSuffix(probeGenOptions, "}") + `,"visualFields":["removed","name"]}`,
 	}
 	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
 		detail, err := Gen().Detail(ctx, probe.id)
 		if err != nil {
+			return err
+		}
+		if err := detail.MasterColumns.Set("2.props.fixed", "right"); err != nil {
 			return err
 		}
 		in.MasterColumns = detail.MasterColumns.String()
@@ -144,7 +150,7 @@ func TestSyncAndResetVisualFieldsPostgres(t *testing.T) {
 				if opts.Contains("visualFields") {
 					t.Error("reset kept visual field overrides")
 				}
-			} else if len(opts.Get("visualFields").Array()) != 1 || opts.Get("visualFields.0._tableProps.fixed").String() != "right" {
+			} else if len(opts.Get("visualFields").Array()) != len(detail.MasterColumns.Array()) || opts.Get("visualFields.0").String() != detail.MasterColumns.Get("0.name").String() || detail.MasterColumns.Get("2.props.fixed").String() != "right" {
 				t.Error("sync must keep only overrides for surviving columns")
 			}
 		}

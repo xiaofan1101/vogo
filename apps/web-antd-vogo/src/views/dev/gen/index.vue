@@ -239,11 +239,10 @@ async function handleCreateSubmit() {
       varName: createForm.varName,
       options: JSON.stringify({
         autoOps: [],
-        columnOps: [],
-        headOps: [],
+
         menu: { icon: '', name: createForm.businessName, pid: '0' },
         presetStep: { formGridCols: 2 },
-        tree: { styleType: 1, titleColumn: '' },
+        tree: { pidColumn: '', titleColumn: '' },
       }),
     });
     message.success($t('dev.texts.createdSuccessfully'));

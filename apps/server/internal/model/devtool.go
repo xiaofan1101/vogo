@@ -20,6 +20,7 @@ type GenColumnListInput struct {
 }
 
 type GenColumnItem struct {
+	RefTable   string
 	Name       string
 	Type       string
 	SqlType    string
@@ -134,6 +135,12 @@ type GenExecuteOutput struct {
 	Files []string
 }
 
+type GenReferenceTableOption struct {
+	IsTree bool
+	Value  string
+	Label  string
+}
+
 type GenSelectOption struct {
 	Value interface{}
 	Label string
@@ -146,5 +153,5 @@ type GenSelectsOutput struct {
 	QueryWheres []GenSelectOption
 	TableAligns []GenSelectOption
 	DictTypes   []GenSelectOption
-	RefTables   []GenSelectOption // 字段配置「引用的表」能选的表，见 devtool.genReferenceTableOptions
+	RefTables   []GenReferenceTableOption // 字段配置「引用的表」能选的表，见 devtool.genReferenceTableOptions
 }

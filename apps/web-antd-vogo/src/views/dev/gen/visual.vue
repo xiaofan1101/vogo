@@ -27,6 +27,13 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
+import {
+  applyParent,
+  configurationError,
+  fitGrid,
+  treeFields,
+  updateTree,
+} from './modules/column-rules';
 import CreateTableDesigner from './modules/create-table-designer.vue';
 import FieldConfigTable from './modules/field-config-table.vue';
 import { snakeToPascal } from './modules/field-library';
@@ -152,7 +159,7 @@ function initialOptions() {
     autoOps: ['runDao'],
     menu: { icon: 'lucide:file-list', name: '', pid: defaultMenuId },
     presetStep: { formGridCols: 2 },
-    tree: { styleType: 1, titleColumn: 'name' },
+    tree: { pidColumn: '', titleColumn: '' },
   };
 }
 const options = reactive(initialOptions());
@@ -164,23 +171,12 @@ const tableSelectOptions = computed(() =>
   })),
 );
 
-const fieldNameOptions = computed(() =>
-  fields.value.map((field) => ({
-    label: `${field.name} (${field.comment || field.name})`,
-    value: field.name,
-  })),
-);
-
-const hasRemoteFieldsWithoutConfig = computed(() =>
-  fields.value.some((field) => {
-    if (!['remoteSelect', 'remoteSelects'].includes(field.designType)) return false;
-    return (
-      !field._formProps?.['remote-table'] ||
-      !field._formProps?.['remote-label'] ||
-      !field._formProps?.['remote-value']
-    );
-  }),
-);
+function setTree(genType: number, pid?: string) {
+  updateTree(fields.value, options.tree, genType, formData.tableName, pid);
+}
+function setGrid(cols: number) {
+  fitGrid(fields.value, cols);
+}
 
 async function loadInitialData() {
   loading.value = true;
@@ -246,7 +242,7 @@ async function loadSource(value: string, createdComment?: string) {
     formData.tableName = value;
     formData.tableComment = tableComment;
     fillNameFromTable(value, tableComment);
-    setTableFields(columns.map((column) => tableColumnToField(column)));
+    setTableFields(columns.map((column) => tableColumnToField(column, formData.genType)));
     if (created) currentStep.value = 1;
   } catch {
     // 请求层已提示。清掉选中值，允许重新选同一张表重试。
@@ -281,7 +277,10 @@ async function syncColumns() {
   syncing.value = true;
   try {
     const columns = await getGenColumnListApi(formData.tableName, formData.schemaName);
-    setTableFields(syncTableFields(fields.value, columns));
+    const next = syncTableFields(fields.value, columns, formData.genType);
+    fitGrid(next, options.presetStep.formGridCols);
+    applyParent(next, formData.genType, options.tree.pidColumn, formData.tableName);
+    setTableFields(next);
     message.success($t('dev.texts.fieldsSynchronizedSuccessfully'));
   } finally {
     syncing.value = false;
@@ -312,15 +311,14 @@ function handleHistorySelect(detail: GenApi.CodesDetail) {
   options.menu.name = detail.options.menu.name;
   options.menu.pid = detail.options.menu.pid;
   options.presetStep.formGridCols = detail.options.presetStep.formGridCols;
-  options.tree.styleType = detail.options.tree.styleType;
+  options.tree.pidColumn = detail.options.tree.pidColumn;
   options.tree.titleColumn = detail.options.tree.titleColumn;
 
-  const visualFields = new Map(detail.options.visualFields?.map((field) => [field.name, field]));
-  setTableFields(
-    detail.masterColumns.map((column) =>
-      masterColumnToField(column, visualFields.get(column.name)),
-    ),
+  const order = new Map(detail.options.visualFields?.map((name, index) => [name, index]));
+  const columns = detail.masterColumns.toSorted(
+    (a, b) => (order.get(a.name) ?? Infinity) - (order.get(b.name) ?? Infinity),
   );
+  setTableFields(columns.map((column) => masterColumnToField(column, detail.genType)));
   currentStep.value = 1;
 }
 
@@ -370,7 +368,7 @@ function validateFields() {
   }
   const names = new Set<string>();
   for (const field of fields.value) {
-    if (!field.name || !field.dbType) {
+    if (!field.name || !field.sqlType) {
       message.warning($t('dev.texts.fieldNameAndDatabaseTypeAreRequired'));
       return false;
     }
@@ -395,8 +393,7 @@ function buildOptions(): GenApi.GenOptions {
   return {
     ...saved,
     autoOps: options.autoOps,
-    columnOps: saved?.columnOps ?? [],
-    headOps: saved?.headOps ?? [],
+
     menu: {
       ...saved?.menu,
       icon: options.menu.icon,
@@ -409,7 +406,7 @@ function buildOptions(): GenApi.GenOptions {
     },
     tree: {
       ...saved?.tree,
-      styleType: options.tree.styleType,
+      pidColumn: options.tree.pidColumn ?? '',
       titleColumn: options.tree.titleColumn ?? '',
     },
   };
@@ -417,6 +414,17 @@ function buildOptions(): GenApi.GenOptions {
 
 async function saveConfig() {
   if (!validateSourceStep() || !validateBasicStep() || !validateFields()) return '';
+  const error = configurationError(
+    fields.value,
+    formData.genType,
+    buildOptions(),
+    formData.tableName,
+    selects.value,
+  );
+  if (error) {
+    message.warning(error);
+    return '';
+  }
   const result = await editGenCodesApi({
     businessName: formData.businessName,
     dbName: historyDetail?.dbName,
@@ -427,14 +435,7 @@ async function saveConfig() {
     moduleName: formData.moduleName,
     options: JSON.stringify({
       ...buildOptions(),
-      generatorMode: 'xygo-visual',
-      // 查询条件、顺序等共用配置只保存在 masterColumns。
-      visualFields: fields.value.map(({ name, designType, _formProps, _tableProps }) => ({
-        name,
-        designType,
-        _formProps,
-        _tableProps,
-      })),
+      visualFields: fields.value.map((field) => field.name),
     }),
     schemaName: formData.schemaName,
     tableComment: formData.tableComment,
@@ -562,7 +563,11 @@ useFieldAccess('dev:gen');
               </h2>
               <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
                 <a-form-item :label="$t('dev.texts.generationType')" required data-field="genType">
-                  <a-select v-model:value="formData.genType" :options="selects.genTypes" />
+                  <a-select
+                    v-model:value="formData.genType"
+                    @change="setTree($event)"
+                    :options="selects.genTypes"
+                  />
                 </a-form-item>
                 <a-form-item :label="$t('dev.texts.entityName')" required data-field="varName">
                   <a-input
@@ -642,13 +647,29 @@ useFieldAccess('dev:gen');
                 <a-form-item :label="$t('dev.texts.formGrid')">
                   <a-select
                     v-model:value="options.presetStep.formGridCols"
+                    @change="setGrid"
                     :options="gridColsOptions"
                   />
                 </a-form-item>
-                <a-form-item :label="$t('dev.texts.treeTitleField')">
+                <a-form-item
+                  v-if="formData.genType === 11"
+                  :label="$t('dev.texts.parentId')"
+                  required
+                >
+                  <a-select
+                    :value="options.tree.pidColumn || undefined"
+                    :options="treeFields(fields, true)"
+                    @update:value="setTree(formData.genType, $event)"
+                  />
+                </a-form-item>
+                <a-form-item
+                  v-if="formData.genType === 11"
+                  :label="$t('dev.texts.treeTitleField')"
+                  required
+                >
                   <a-select
                     v-model:value="options.tree.titleColumn"
-                    :options="fieldNameOptions"
+                    :options="treeFields(fields, false)"
                     allow-clear
                     show-search
                   />
@@ -663,17 +684,6 @@ useFieldAccess('dev:gen');
           class="visual-step-content visual-step-content--wide"
           :inert="working"
         >
-          <a-alert
-            v-if="hasRemoteFieldsWithoutConfig"
-            class="mb-4"
-            :message="
-              $t(
-                'dev.texts.someRemoteSelectionFieldsDoNotHaveARelatedTableDisplayFieldOrValueFieldC',
-              )
-            "
-            show-icon
-            type="warning"
-          />
           <FieldConfigTable
             :key="formData.tableName"
             v-model="fields"
@@ -681,7 +691,8 @@ useFieldAccess('dev:gen');
             :table-name="formData.tableName"
             :schema-fields="schemaFields"
             :syncing="syncing"
-            :table-options="tableOptions"
+            :gen-type="formData.genType"
+            :grid-cols="options.presetStep.formGridCols"
             @sync="syncColumns"
           />
         </section>

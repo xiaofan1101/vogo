@@ -24,7 +24,7 @@ func renderAttachmentReferenceSpecs(t *testing.T, parent string) []renderedGener
 		{Name: "id", Dc: "ID", IsList: true, IsPrimary: true},
 		{Name: "name", Dc: "名称", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeInput},
 		{Name: "url", Dc: "地址", IsEdit: true, Required: true, FormMode: consts.FormModeInput},
-		{Name: "storage_config_id", Dc: "引用的记录", IsEdit: true, IsList: true, FormMode: consts.FormModeInputNumber, RefTable: parent},
+		{Name: "storage_config_id", Dc: "引用的记录", IsEdit: true, IsList: true, FormMode: consts.FormModeReference, RefTable: parent},
 	})
 }
 

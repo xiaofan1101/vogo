@@ -1,0 +1,1000 @@
+{
+  "controls": {
+    "Cascader": {
+      "types": ["bigint"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["="],
+      "source": "tree"
+    },
+    "Checkbox": {
+      "types": ["jsonb"],
+      "props": ["disabled", "fixed"],
+      "queries": ["?|"],
+      "source": "dict"
+    },
+    "Color": {
+      "types": ["varchar"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["="],
+      "source": ""
+    },
+    "Date": {
+      "types": ["date"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["BETWEEN"],
+      "source": ""
+    },
+    "DateTime": {
+      "types": ["timestamp", "timestamptz"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["BETWEEN"],
+      "source": ""
+    },
+    "Icon": {
+      "types": ["varchar"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["="],
+      "source": ""
+    },
+    "Input": {
+      "types": ["varchar", "text"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["=", "!=", "IN", "NOT IN", "LIKE", "LIKE %...%"],
+      "source": ""
+    },
+    "InputDecimal": {
+      "types": ["numeric"],
+      "props": ["disabled", "fixed", "placeholder", "min", "max", "precision"],
+      "queries": ["=", "!=", "\u003e", "\u003e=", "\u003c", "\u003c=", "IN", "NOT IN", "BETWEEN"],
+      "source": ""
+    },
+    "InputEditor": {
+      "types": ["text"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": [],
+      "source": ""
+    },
+    "InputNumber": {
+      "types": ["smallint", "integer", "bigint"],
+      "props": ["disabled", "fixed", "placeholder", "min", "max"],
+      "queries": ["=", "!=", "\u003e", "\u003e=", "\u003c", "\u003c=", "IN", "NOT IN", "BETWEEN"],
+      "source": ""
+    },
+    "InputTextarea": {
+      "types": ["varchar", "text"],
+      "props": ["disabled", "fixed", "placeholder", "rows"],
+      "queries": ["=", "!=", "IN", "NOT IN", "LIKE", "LIKE %...%"],
+      "source": ""
+    },
+    "Json": {
+      "types": ["jsonb"],
+      "props": ["disabled", "placeholder"],
+      "queries": [],
+      "source": "json"
+    },
+    "PidTreeSelect": {
+      "types": ["bigint"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["="],
+      "source": "parent"
+    },
+    "Radio": {
+      "types": ["varchar", "smallint", "integer"],
+      "props": ["disabled", "fixed"],
+      "queries": ["=", "IN"],
+      "source": "dict"
+    },
+    "Rate": {
+      "types": ["smallint", "integer"],
+      "props": ["disabled", "fixed", "count"],
+      "queries": ["=", "!=", "\u003e", "\u003e=", "\u003c", "\u003c=", "IN", "NOT IN", "BETWEEN"],
+      "source": ""
+    },
+    "Reference": {
+      "types": ["bigint"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["=", "IN"],
+      "source": "reference"
+    },
+    "ReferenceMultiple": {
+      "types": ["jsonb"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["?|"],
+      "source": "reference"
+    },
+    "Select": {
+      "types": ["varchar", "smallint", "integer"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["=", "IN"],
+      "source": "dict"
+    },
+    "SelectMultiple": {
+      "types": ["jsonb"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["?|"],
+      "source": "dict"
+    },
+    "Switch": {
+      "types": ["boolean", "smallint", "integer"],
+      "props": ["disabled", "fixed", "checked-value", "unchecked-value"],
+      "queries": ["="],
+      "source": ""
+    },
+    "TreeSelect": {
+      "types": ["bigint"],
+      "props": ["disabled", "fixed", "placeholder"],
+      "queries": ["="],
+      "source": "tree"
+    },
+    "UploadFile": {
+      "types": ["bigint"],
+      "props": ["disabled", "fixed", "accept"],
+      "queries": [],
+      "source": "attachment"
+    },
+    "UploadFiles": {
+      "types": ["jsonb"],
+      "props": ["disabled", "fixed", "accept", "limit"],
+      "queries": [],
+      "source": "attachment"
+    },
+    "UploadImage": {
+      "types": ["bigint"],
+      "props": ["disabled", "fixed", "accept"],
+      "queries": [],
+      "source": "attachment"
+    },
+    "UploadImages": {
+      "types": ["jsonb"],
+      "props": ["disabled", "fixed", "accept", "limit"],
+      "queries": [],
+      "source": "attachment"
+    }
+  },
+  "samples": [
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "InputNumber",
+      "modes": {
+        "InputNumber": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "id",
+      "query": "=",
+      "refTable": "",
+      "sqlType": "bigint"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "Input",
+      "modes": {
+        "Color": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Icon": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Input": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "InputTextarea": {
+          "go": "string",
+          "props": {
+            "rows": 4
+          },
+          "ts": "string"
+        },
+        "Radio": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Select": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "name",
+      "query": "LIKE %...%",
+      "refTable": "",
+      "sqlType": "varchar(32)"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "Input",
+      "modes": {
+        "Icon": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Input": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "InputTextarea": {
+          "go": "string",
+          "props": {
+            "rows": 4
+          },
+          "ts": "string"
+        },
+        "Radio": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Select": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "color",
+      "query": "LIKE %...%",
+      "refTable": "",
+      "sqlType": "varchar(6)"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "Color",
+      "modes": {
+        "Color": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Icon": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Input": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "InputTextarea": {
+          "go": "string",
+          "props": {
+            "rows": 4
+          },
+          "ts": "string"
+        },
+        "Radio": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Select": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "color",
+      "query": "=",
+      "refTable": "",
+      "sqlType": "varchar(7)"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "Icon",
+      "modes": {
+        "Color": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Icon": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Input": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "InputTextarea": {
+          "go": "string",
+          "props": {
+            "rows": 4
+          },
+          "ts": "string"
+        },
+        "Radio": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Select": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "icon",
+      "query": "=",
+      "refTable": "",
+      "sqlType": "character varying"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "Input",
+      "modes": {
+        "Color": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Icon": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Input": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "InputTextarea": {
+          "go": "string",
+          "props": {
+            "rows": 4
+          },
+          "ts": "string"
+        },
+        "Radio": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Select": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "avatar",
+      "query": "LIKE %...%",
+      "refTable": "",
+      "sqlType": "varchar(120)"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "InputEditor",
+      "modes": {
+        "Input": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "InputEditor": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "InputTextarea": {
+          "go": "string",
+          "props": {
+            "rows": 4
+          },
+          "ts": "string"
+        }
+      },
+      "name": "body",
+      "query": "",
+      "refTable": "",
+      "sqlType": "text"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "InputTextarea",
+      "modes": {
+        "Color": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Icon": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Input": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "InputTextarea": {
+          "go": "string",
+          "props": {
+            "rows": 4
+          },
+          "ts": "string"
+        },
+        "Radio": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        },
+        "Select": {
+          "go": "string",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "remark",
+      "query": "LIKE %...%",
+      "refTable": "",
+      "sqlType": "varchar(512)"
+    },
+    {
+      "dict": "sys_common_status",
+      "genType": 10,
+      "mode": "Select",
+      "modes": {
+        "InputNumber": {
+          "go": "int",
+          "props": {},
+          "ts": "number"
+        },
+        "Radio": {
+          "go": "int",
+          "props": {},
+          "ts": "number"
+        },
+        "Rate": {
+          "go": "int",
+          "props": {
+            "count": 5
+          },
+          "ts": "number"
+        },
+        "Select": {
+          "go": "int",
+          "props": {},
+          "ts": "number"
+        },
+        "Switch": {
+          "go": "int",
+          "props": {},
+          "ts": "number"
+        }
+      },
+      "name": "status",
+      "query": "=",
+      "refTable": "",
+      "sqlType": "smallint"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "InputNumber",
+      "modes": {
+        "InputNumber": {
+          "go": "int",
+          "props": {},
+          "ts": "number"
+        },
+        "Radio": {
+          "go": "int",
+          "props": {},
+          "ts": "number"
+        },
+        "Rate": {
+          "go": "int",
+          "props": {
+            "count": 5
+          },
+          "ts": "number"
+        },
+        "Select": {
+          "go": "int",
+          "props": {},
+          "ts": "number"
+        },
+        "Switch": {
+          "go": "int",
+          "props": {},
+          "ts": "number"
+        }
+      },
+      "name": "sort",
+      "query": "=",
+      "refTable": "",
+      "sqlType": "integer"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "InputNumber",
+      "modes": {
+        "Cascader": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "InputNumber": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "Reference": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "TreeSelect": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadFile": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadImage": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "status",
+      "query": "=",
+      "refTable": "",
+      "sqlType": "bigint"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "InputDecimal",
+      "modes": {
+        "InputDecimal": {
+          "go": "string",
+          "props": {
+            "precision": 2
+          },
+          "ts": "string"
+        }
+      },
+      "name": "price",
+      "query": "=",
+      "refTable": "",
+      "sqlType": "numeric(18,2)"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "Switch",
+      "modes": {
+        "Switch": {
+          "go": "bool",
+          "props": {
+            "checked-value": true,
+            "unchecked-value": false
+          },
+          "ts": "boolean"
+        }
+      },
+      "name": "enabled",
+      "query": "=",
+      "refTable": "",
+      "sqlType": "boolean"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "Date",
+      "modes": {
+        "Date": {
+          "go": "*gtime.Time",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "day",
+      "query": "BETWEEN",
+      "refTable": "",
+      "sqlType": "date"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "DateTime",
+      "modes": {
+        "DateTime": {
+          "go": "*gtime.Time",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "starts",
+      "query": "BETWEEN",
+      "refTable": "",
+      "sqlType": "timestamp without time zone"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "DateTime",
+      "modes": {
+        "DateTime": {
+          "go": "*gtime.Time",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "created_at",
+      "query": "BETWEEN",
+      "refTable": "",
+      "sqlType": "timestamp with time zone"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "Reference",
+      "modes": {
+        "Cascader": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "InputNumber": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "Reference": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "TreeSelect": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadFile": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadImage": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "dept_id",
+      "query": "=",
+      "refTable": "admin_dept",
+      "sqlType": "bigint"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "UploadImage",
+      "modes": {
+        "Cascader": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "InputNumber": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "Reference": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "TreeSelect": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadFile": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadImage": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "avatar_id",
+      "query": "",
+      "refTable": "",
+      "sqlType": "bigint"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "UploadFile",
+      "modes": {
+        "Cascader": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "InputNumber": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "Reference": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "TreeSelect": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadFile": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadImage": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "file",
+      "query": "",
+      "refTable": "",
+      "sqlType": "bigint"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "UploadFiles",
+      "modes": {
+        "Checkbox": {
+          "go": "[]string",
+          "props": {},
+          "ts": "string[]"
+        },
+        "Json": {
+          "go": "*gjson.Json",
+          "props": {},
+          "ts": "unknown"
+        },
+        "ReferenceMultiple": {
+          "go": "[]string",
+          "props": {},
+          "ts": "string[]"
+        },
+        "SelectMultiple": {
+          "go": "[]string",
+          "props": {},
+          "ts": "string[]"
+        },
+        "UploadFiles": {
+          "go": "[]string",
+          "props": {
+            "limit": 5
+          },
+          "ts": "string[]"
+        },
+        "UploadImages": {
+          "go": "[]string",
+          "props": {
+            "limit": 5
+          },
+          "ts": "string[]"
+        }
+      },
+      "name": "files",
+      "query": "",
+      "refTable": "",
+      "sqlType": "jsonb"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "UploadImages",
+      "modes": {
+        "Checkbox": {
+          "go": "[]string",
+          "props": {},
+          "ts": "string[]"
+        },
+        "Json": {
+          "go": "*gjson.Json",
+          "props": {},
+          "ts": "unknown"
+        },
+        "ReferenceMultiple": {
+          "go": "[]string",
+          "props": {},
+          "ts": "string[]"
+        },
+        "SelectMultiple": {
+          "go": "[]string",
+          "props": {},
+          "ts": "string[]"
+        },
+        "UploadFiles": {
+          "go": "[]string",
+          "props": {
+            "limit": 5
+          },
+          "ts": "string[]"
+        },
+        "UploadImages": {
+          "go": "[]string",
+          "props": {
+            "limit": 5
+          },
+          "ts": "string[]"
+        }
+      },
+      "name": "images",
+      "query": "",
+      "refTable": "",
+      "sqlType": "jsonb"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "Json",
+      "modes": {
+        "Checkbox": {
+          "go": "[]string",
+          "props": {},
+          "ts": "string[]"
+        },
+        "Json": {
+          "go": "*gjson.Json",
+          "props": {},
+          "ts": "unknown"
+        },
+        "ReferenceMultiple": {
+          "go": "[]string",
+          "props": {},
+          "ts": "string[]"
+        },
+        "SelectMultiple": {
+          "go": "[]string",
+          "props": {},
+          "ts": "string[]"
+        },
+        "UploadFiles": {
+          "go": "[]string",
+          "props": {
+            "limit": 5
+          },
+          "ts": "string[]"
+        },
+        "UploadImages": {
+          "go": "[]string",
+          "props": {
+            "limit": 5
+          },
+          "ts": "string[]"
+        }
+      },
+      "name": "config",
+      "query": "",
+      "refTable": "",
+      "sqlType": "jsonb"
+    },
+    {
+      "dict": "",
+      "genType": 10,
+      "mode": "Reference",
+      "modes": {
+        "Cascader": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "InputNumber": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "Reference": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "TreeSelect": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadFile": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadImage": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "parent_id",
+      "query": "=",
+      "refTable": "demo_product",
+      "sqlType": "bigint"
+    },
+    {
+      "dict": "",
+      "genType": 11,
+      "mode": "PidTreeSelect",
+      "modes": {
+        "Cascader": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "InputNumber": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "PidTreeSelect": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "Reference": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "TreeSelect": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadFile": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        },
+        "UploadImage": {
+          "go": "int64",
+          "props": {},
+          "ts": "string"
+        }
+      },
+      "name": "pid",
+      "query": "=",
+      "refTable": "demo_product",
+      "sqlType": "bigint"
+    }
+  ]
+}

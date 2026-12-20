@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -27,7 +28,7 @@ type sGen struct{}
 
 type genTreeOptions struct {
 	TitleColumn *string `json:"titleColumn"`
-	StyleType   *int    `json:"styleType"`
+	PidColumn   *string `json:"pidColumn"`
 }
 
 type genMenuOptions struct {
@@ -111,9 +112,11 @@ func (s *sGen) GetColumnList(ctx context.Context, in model.GenColumnListInput) (
 		return nil, err
 	}
 
+	parents := genReferenceParents()
 	var result []model.GenColumnItem
 	for _, col := range tableInfo.Columns {
 		result = append(result, model.GenColumnItem{
+			RefTable:   genColumnReference(in.TableName, col, parents),
 			Name:       col.Name,
 			Type:       col.Type,
 			SqlType:    col.SqlType,
@@ -235,15 +238,14 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 		if columns, err = parseGenColumns(string(inferred)); err != nil {
 			return nil, err
 		}
+		if err = initializeGenLayout(in.GenType, options, columns); err != nil {
+			return nil, err
+		}
 	}
 	if len(columns) == 0 {
 		return nil, newGenParamError("devtool.columns_required")
 	}
-	if columns, err = reconcileGenColumns(columns, tableInfo.Columns); err != nil {
-		return nil, err
-	}
-	// 引用候选列没指定「引用的表」时按推断补上并存进配置，推断不出或父表不允许时拒绝，报出列名。
-	if columns, err = resolveGenReferences(in.TableName, columns, tableInfo.Columns); err != nil {
+	if columns, err = prepareGenColumns(in.TableName, in.GenType, options, columns, tableInfo.Columns); err != nil {
 		return nil, err
 	}
 	raw, err := json.Marshal(columns)
@@ -390,13 +392,25 @@ func (s *sGen) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput) er
 		newColumns = SyncColumns(cfg.TableName, existing, tableInfo.Columns, cfg.GenType)
 	}
 
-	// 序列化并保存
+	// 新增或重置的宽字段不能超过当前表单列数。两种父级候选同时存在时，只保留选定的那一列。
+	if cfg.Options != nil {
+		grid := cfg.Options.Get("presetStep.formGridCols").Int()
+		pid := cfg.Options.Get("tree.pidColumn").String()
+		for _, col := range newColumns {
+			if grid > 0 && gconv.Int(col["formGridSpan"]) > grid {
+				col["formGridSpan"] = grid
+			}
+			if cfg.GenType == consts.GenTypeTree && col["formMode"] == consts.FormModePidTreeSelect && col["name"] != pid {
+				col["formMode"] = consts.FormModeReference
+			}
+		}
+	}
 	columnsJson, err := json.Marshal(newColumns)
 	if err != nil {
 		return gerror.Wrap(err, "序列化字段配置失败")
 	}
 
-	// 两种编辑器共用列配置。可视化专属属性也要随列删除或重置，不能在下次打开时恢复旧值。
+	// 两种编辑器共用列配置，设计区顺序随列同步或重置。
 	update := do.GenCodes{MasterColumns: gjson.New(string(columnsJson))}
 	if cfg.Options != nil && cfg.Options.Contains("visualFields") {
 		if err = syncVisualFields(cfg.Options, newColumns, in.Reset); err != nil {
@@ -415,18 +429,9 @@ func syncVisualFields(options *gjson.Json, columns []map[string]any, reset bool)
 	if reset {
 		return options.Remove("visualFields")
 	}
-	byName := make(map[string]map[string]any)
-	for _, field := range options.Get("visualFields").Maps() {
-		if name, ok := field["name"].(string); ok {
-			byName[name] = field
-		}
-	}
-	fields := make([]map[string]any, 0, len(byName))
+	fields := make([]string, 0, len(columns))
 	for _, column := range columns {
-		name, _ := column["name"].(string)
-		if field, ok := byName[name]; ok {
-			fields = append(fields, field)
-		}
+		fields = append(fields, column["name"].(string))
 	}
 	return options.Set("visualFields", fields)
 }
@@ -436,12 +441,14 @@ func (s *sGen) Selects(ctx context.Context) (*model.GenSelectsOutput, error) {
 	res := &model.GenSelectsOutput{}
 
 	// 生成类型
-	for k, v := range consts.GenTypeNameMap {
+	for _, k := range []int{consts.GenTypeCrud, consts.GenTypeTree} {
+		v := consts.GenTypeNameMap[k]
 		res.GenTypes = append(res.GenTypes, model.GenSelectOption{Value: k, Label: i18n.T(ctx, v, nil)})
 	}
 
 	// 表单组件
-	for k, v := range consts.FormModeMap {
+	for k := range generator.Controls {
+		v := consts.FormModeMap[k]
 		res.FormModes = append(res.FormModes, model.GenSelectOption{Value: k, Label: i18n.T(ctx, v, nil)})
 	}
 
@@ -466,13 +473,15 @@ func (s *sGen) Selects(ctx context.Context) (*model.GenSelectsOutput, error) {
 		DictName string `json:"dict_name"`
 	}
 	var dicts []dictRow
-	_ = dao.SysDictType.Ctx(ctx).
+	if err := dao.SysDictType.Ctx(ctx).
 		Fields("type AS dict_type, name AS dict_name").
-		Where(do.SysDictType{Status: 1}).
+		Where(do.SysDictType{TenantId: bizctx.TenantID(ctx), Status: 1}).
 		Order("id ASC").
-		Scan(&dicts)
+		Scan(&dicts); err != nil {
+		return nil, err
+	}
 	for _, d := range dicts {
-		res.DictTypes = append(res.DictTypes, model.GenSelectOption{Value: d.DictType, Label: d.DictName})
+		res.DictTypes = append(res.DictTypes, model.GenSelectOption{Value: d.DictType, Label: i18n.Stored(ctx, d.DictName, "")})
 	}
 	if res.DictTypes == nil {
 		res.DictTypes = []model.GenSelectOption{}

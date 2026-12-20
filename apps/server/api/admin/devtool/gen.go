@@ -30,6 +30,7 @@ type GenColumnListReq struct {
 type GenColumnListRes []GenColumnItem
 
 type GenColumnItem struct {
+	RefTable   string `json:"refTable"`
 	Name       string `json:"name"`
 	Type       string `json:"type"`
 	SqlType    string `json:"sqlType"`
@@ -201,12 +202,18 @@ type GenSelectOption struct {
 	Label string      `json:"label"`
 }
 
+type GenReferenceTableOption struct {
+	Value  string `json:"value"`
+	Label  string `json:"label"`
+	IsTree bool   `json:"isTree"`
+}
+
 type GenSelectsRes struct {
-	GenTypes    []GenSelectOption `json:"genTypes"`
-	FormModes   []GenSelectOption `json:"formModes"`
-	FormRoles   []GenSelectOption `json:"formRoles"`
-	QueryWheres []GenSelectOption `json:"queryWheres"`
-	TableAligns []GenSelectOption `json:"tableAligns"`
-	DictTypes   []GenSelectOption `json:"dictTypes"`
-	RefTables   []GenSelectOption `json:"refTables" dc:"字段配置「引用的表」能选的表：支持回收站的租户业务表，本表和「不是引用」由页面加上"`
+	GenTypes    []GenSelectOption         `json:"genTypes"`
+	FormModes   []GenSelectOption         `json:"formModes"`
+	FormRoles   []GenSelectOption         `json:"formRoles"`
+	QueryWheres []GenSelectOption         `json:"queryWheres"`
+	TableAligns []GenSelectOption         `json:"tableAligns"`
+	DictTypes   []GenSelectOption         `json:"dictTypes"`
+	RefTables   []GenReferenceTableOption `json:"refTables" dc:"字段配置「引用的表」能选的表：支持回收站的租户业务表，本表和「不是引用」由页面加上"`
 }

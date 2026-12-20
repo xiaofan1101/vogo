@@ -6670,6 +6670,9 @@
           "name": {
             "type": "string"
           },
+          "refTable": {
+            "type": "string"
+          },
           "sqlType": {
             "type": "string"
           },
@@ -6894,6 +6897,20 @@
         },
         "type": "object"
       },
+      "admin.devtool.GenReferenceTableOption": {
+        "properties": {
+          "isTree": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.devtool.GenSelectOption": {
         "properties": {
           "label": {
@@ -6945,7 +6962,7 @@
           "refTables": {
             "description": "字段配置「引用的表」能选的表：支持回收站的租户业务表，本表和「不是引用」由页面加上",
             "items": {
-              "$ref": "#/components/schemas/admin.devtool.GenSelectOption"
+              "$ref": "#/components/schemas/admin.devtool.GenReferenceTableOption"
             },
             "type": "array"
           },

@@ -318,30 +318,35 @@ return err
 - 后台「可视化建表」建出的表直接满足上面的条件：受控建表函数 `public.vogo_create_visual_table` 按模板建表（`tenant_id` 默认 `'default'`；勾选的主键列和 `tenant_id` 组成主键 `(tenant_id, 主键列)`，生成的列表没有排序列时按 `id` 倒序分页，走主键只读本租户的行；没有主键列时另建 `idx_<表>_tenant` 索引；启用并强制 RLS、租户隔离策略），建好后从数据库目录读出建表语句（列、约束、注释、索引、RLS 和策略，写法同 shared.sql 现有的表），追加到 `shared.sql` 最后的 `COMMIT;` 之前。建表和写文件在同一个 DDL 事务里：写不进文件（`devtool.init_sql_write_failed`）就不建表，文件先写临时文件再改名替换，不留半截内容；`shared.sql` 里已有的同名表拒绝重复建（`devtool.table_in_init_sql`）。和代码生成一样只在开发环境可用。
 - 全新表的端到端（生成模块用一张新表，`repocheck` 的白名单与 RLS 一致检查随之通过）没有自动测试：需要 `gf gen dao` 生成的 dao 才能编译生成的代码。现有覆盖是三部分：白名单登记入口的单元测试（`tenancy`、`relations`）、生成代码的编译测试（`TestGeneratedGoCodeCompiles`，含登记调用）、生成前的表检查和可视化建表的连库测试（保证初始化 SQL 里有这张表的 `ENABLE ROW LEVEL SECURITY`）。
 - 表里引用别的表 ID 的列由生成器登记，不手写：删除前的引用检查、回收站恢复前的父记录检查和孤儿数据巡检都按登记做。规则在 `internal/service/devtool/gen_references.go`：
-  - 引用候选列是名字以 `_id` 结尾或叫 `pid` 的 `bigint` 列，不含主键 `id`、`tenant_id` 和 `delete_batch_id`；审计人列 `created_by`、`updated_by`、`deleted_by` 与手写模块一样不当作引用。字段配置的「引用的表」填父表，或选「不是引用」（存为 `-`）。
+  - 自动推断引用的候选列是名字以 `_id` 结尾或叫 `pid` 的 `bigint` 列，不含主键 `id`、`tenant_id` 和 `delete_batch_id`；审计人列 `created_by`、`updated_by`、`deleted_by` 与手写模块一样不当作引用。其他业务 `bigint` 列也可以显式选引用、树选择、级联或单附件控件。普通数字控件需要排除命名推断时选「不是引用」（存为 `-`）。单附件与多附件控件的目标表固定为 `sys_attachment`。
   - 导入表、同步字段时推断默认值，依次看：这张表这一列已有的登记（手写模块的表，只能沿用）；`pid`、`parent_id` 指本表；`<名字>_id` 对应名为 `<名字>` 的表，或与本表同前缀的 `<前缀>_<名字>`（如 `shop_order_item` 的 `order_id` 对应 `shop_order`）；别的表的同名列登记都指向同一张表时沿用（如 `dept_id` 对应 `admin_dept`），指向不止一张（如 `menu_id`）时不猜。
-  - 父表只能是本表，或回收站登记的租户资源表（手写模块的和已编进程序的生成模块的，不含平台专用资源）：这些表的记录删除后进回收站，永久删除前做引用检查，被引用的父记录删不掉。日志、会话、队列这类按保留期直接清理的表，和不在租户备份里的平台表不能选：引用它们的记录会变成孤儿。字段配置页的下拉只列这些表（`/admin/platform/gen/selects` 的 `refTables`），本表和「不是引用」由页面加上。
-  - 保存配置和预览、执行生成时，没指定的候选列再推断一次并存进配置；推断不出的列一次全部报出（`devtool.reference_unresolved`，表里有、字段配置里没有的候选列也算，要先同步字段），父表不允许的（`devtool.reference_table_invalid`）和与已有登记不同的（`devtool.reference_conflict`）拒绝。
-  - 生成的引用都是强关系（不进 `tenantHistoricalReferences`），父表支持软删除时要求父记录有效。生成的保存在写入前按 `FOR SHARE` 锁住编辑表单里引用列的父记录，父记录不存在、属于别的租户或已删除时报字段自己的提示（`<模块>.generated.<表>.<列>_reference_missing`），值为 0 表示没有引用。回收站登记的租户资源的删除都在软删除前调用 `relations.ValidateDeletedDataReferences` 或 `RestrictDeletedDataChildrenTx`（第 3.5 节，`repocheck` 检查），会被生成模块的引用拦下，提示里引用方的名称是生成配置里的表注释（生成的 service 用 `relations.RegisterGeneratedTableName` 登记 `<模块>.generated.<表>.table_name`，文案由生成器写进模块的翻译表）。
+  - 父表只能是本表，或回收站登记的租户资源表（手写模块的和已编进程序的生成模块的，不含平台专用资源）：这些表的记录删除后进回收站，永久删除前做引用检查，被引用的父记录删不掉。日志、会话、队列这类按保留期直接清理的表，和不在租户备份里的平台表不能选：引用它们的记录会变成孤儿。字段配置页的下拉只列这些表（`/admin/platform/gen/selects` 的 `refTables`），本表和「不是引用」由页面加上。`refTables[].isTree` 根据父表登记的 `pid` 或 `parent_id` 自引用确定。
+  - 列信息接口通过 `refTable` 提供推断结果。保存、预览和执行生成时，引用控件必须显式指定父表。普通整数控件不能带父表。未决定是否引用的候选列再推断一次，推断不出的列一次全部报出（`devtool.reference_unresolved`，表里有、字段配置里没有的候选列也算，要先同步字段），父表不允许的（`devtool.reference_table_invalid`）和与已有登记不同的（`devtool.reference_conflict`）拒绝。
+  - 生成的单值引用都是强关系（不进 `tenantHistoricalReferences`），父表支持软删除时要求父记录有效。生成的保存在写入前按 `FOR SHARE` 锁住编辑表单里引用列的父记录，父记录不存在、属于别的租户或已删除时报字段自己的提示（`<模块>.generated.<表>.<列>_reference_missing`），值为 0 表示没有引用。回收站登记的租户资源的删除都在软删除前调用 `relations.ValidateDeletedDataReferences` 或 `RestrictDeletedDataChildrenTx`（第 3.5 节，`repocheck` 检查），会被生成模块的引用拦下，提示里引用方的名称是生成配置里的表注释（生成的 service 用 `relations.RegisterGeneratedTableName` 登记 `<模块>.generated.<表>.table_name`，文案由生成器写进模块的翻译表）。
   - 引用别的生成模块的表时，那个模块要先生成并编进程序（它在 `init` 里登记回收站资源后才能选）；生成模块之间 `init` 的先后不定，所以登记时不检查父表，父表由生成器在生成前检查。
-- 可视化建表、同步和生成时，列名转换成代码里的字段名后也不能重复，例如 `title2` 与 `title_2` 都会生成 `Title2`。保存、预览和执行生成时，按实际表结构校验字段。重复列名、表中不存在的列和与实际列类型不匹配的查询方式会被拒绝。列名对应的 Go、TS 字段名和类型、SQL 类型、长度、索引、默认值和可空性由表结构决定。主键、租户、审计及软删除字段不进入业务编辑表单。已保存的查询方式为空时按等值处理，新文本列默认模糊查询。
-- 普通配置页与可视化生成器按列名同步字段。已有列保留配置顺序，新增列按表结构顺序追加，移除列时一并清除对应的可视化属性。列类型变化后，仍适用的查询方式保留，不适用的改为该类型的默认方式，JSON 列关闭查询。重置字段会按表结构顺序重新推断并清除全部字段级可视化属性，保留菜单等页面设置。
+- 可视化建表、同步和生成时，列名转换成代码里的字段名后也不能重复，例如 `title2` 与 `title_2` 都会生成 `Title2`。保存、预览和执行生成时，按实际表结构校验字段。重复列名、表中不存在的列和与实际列类型不匹配的查询方式会被拒绝。列名对应的 Go、TS 字段名、SQL 类型、长度、索引、默认值和可空性由表结构决定。Go、TS 类型按实际列类型和控件重算。主键、租户、审计及软删除字段不进入业务编辑表单。已保存的查询方式为空时按等值处理，新文本列默认模糊查询。
+- [控件目录](../../../apps/server/internal/service/devtool/generator/controls.go) 定义适用列类型、属性名和查询方式。[属性校验](../../../apps/server/internal/service/devtool/generator/control_props.go) 检查类型、必填值、上下限和精度。保存与生成共用 [prepareGenColumns](../../../apps/server/internal/service/devtool/gen_controls.go)。`numeric(p,s)` 在 Go 和 TS 中都用字符串。`jsonb` 多值控件用 `[]string` 和 `string[]`，JSON 文本用 `*gjson.Json` 和 `unknown`。树形配置可保存，预览和执行目前只开放 CRUD。
+- 两个配置页共用 `masterColumns`。控件和控件属性存入 `formMode` 和 `props`，`options.visualFields` 只存设计区列名顺序。同步按列名保留顺序和仍适用的配置，新增列按表结构顺序追加。重置按数据库顺序重新推断，保留菜单、栅格等页面设置。布尔和整数开关互换时清除原取值，整数开关的两个值要显式填写且不能相等。
+- 在 `apps/server` 运行 `VOGO_UPDATE_GOLDEN=1 go test ./internal/service/devtool -run TestControlCatalogGoldenIsCurrent` 更新[控件目录样本](../../../apps/web-antd-vogo/src/views/dev/gen/__tests__/control-catalog.json)。[前端测试](../../../apps/web-antd-vogo/src/views/dev/gen/__tests__/gen-controls.test.ts) 比对控件、候选范围、推断结果、默认属性和 Go、TS 类型。
 - 导入表、同步新增字段和生成列表共用 [`generator.ListColumnWidth`](../../../apps/server/internal/service/devtool/generator/generator.go) 推断初始像素宽度。可视化配置未指定时传 `0`，主键和关联 ID 默认 200，订单号默认 320。已配置的正数优先，生成时限制在 50～360。修改通用字段的默认值时一并检查[前端列宽预设](../../../apps/web-antd-vogo/src/utils/list-column-width.ts)。
 - 生成的列表、编辑没有部门数据范围；回收站按创建人的数据范围列出，与岗位相同。
 
-搜索栏的查询方式按列的类型限定（对照表在 `internal/service/devtool/generator/query.go`）。保存生成配置和预览、执行生成时都检查，类型用不了的查询方式直接拒绝并列出这一列支持的方式；自动推断的字段配置已按类型选好默认方式：
+搜索栏的查询方式先按物理类型限定，再按控件收窄（见 `generator/query.go` 和 `generator/controls.go`）。保存生成配置和预览、执行生成时都检查，类型用不了的查询方式直接拒绝并列出这一列支持的方式；自动推断的字段配置已按类型选好默认方式：
 
 | 列的类型 | 查询方式 | 请求参数 | 页面控件 |
 | --- | --- | --- | --- |
-| 文字（varchar、text） | `=`、`!=`、`LIKE`（前缀）、`LIKE %...%`（包含） | `string`，按列宽限长 | 输入框；绑定字典时字典下拉 |
-|  | `IN`、`NOT IN` | `[]string`，最多 100 个值，每个值按列宽限长 | 可输入多个值的下拉；绑定字典时字典多选 |
-| 数字（整数、bigint、numeric） | `=`、`!=`、`>`、`>=`、`<`、`<=` | 指针（没传不加条件，能按 0 查） | 数字输入框；绑定字典时字典下拉 |
+| 文本输入框（varchar、text） | `=`、`!=`、`LIKE`（前缀）、`LIKE %...%`（包含） | `string`，按列宽限长 | 输入框 |
+|  | `IN`、`NOT IN` | `[]string`，最多 100 个值，每个值按列宽限长 | 可输入多个值的下拉 |
+| 数字（整数、bigint、numeric） | `=`、`!=`、`>`、`>=`、`<`、`<=` | 指针（没传不加条件，能按 0 查） | 数字输入框 |
 |  | `IN`、`NOT IN` | 切片，最多 100 个值 | 同文字 |
 |  | `BETWEEN` | `<字段>From`、`<字段>To` 两个指针，两端都包含，可以只填一端 | 最小值、最大值两个数字输入框 |
 | 布尔 | `=` | `*bool` | 是、否下拉 |
 | 时间（timestamp） | `BETWEEN` | `<字段>From`、`<字段>To`，带时区偏移的 RFC 3339，用 `listfilter.ParseListCreatedRange` 解析，终点不包含 | `HistoryRangePicker`，按界面时区换算 |
 | 日期（date） | `BETWEEN` | `<字段>From`、`<字段>To`，`YYYY-MM-DD`（`date` 校验），终点不包含 | `HistoryRangePicker`（只选日期），结束日期加一天 |
-| JSON | 不能查询 | — | — |
+| 单值字典、普通引用 | `=`、`IN` | 按列类型传单值或数组 | 单选或多选 |
+| 图标、颜色、开关、树选择、级联、父级 | `=` | 按列类型传单值 | 等值筛选 |
+| 多选字典、多选引用（jsonb） | `?\|`（包含任一） | `[]string` | 多选 |
+| JSON 文本、附件、富文本 | 不能查询 | — | — |
 
 时间只给区间：只填起点就是 `>=`、只填终点就是 `<`，与创建时间区间一致。审计列（创建人、修改人和时间）不进搜索栏，在「更多筛选」里。字段权限目录脚本把 `<字段>From`、`<字段>To` 归到这一列本身。
 

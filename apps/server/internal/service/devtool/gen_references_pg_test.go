@@ -126,7 +126,7 @@ func TestGeneratedReferencesBlockParentDeletionPostgres(t *testing.T) {
 	runGeneratedModuleTest(t, renderReferenceSampleSpecs(t), "TestGeneratedReferencesPostgres", generatedReferenceTest)
 }
 
-// 保存生成配置时，引用候选列没指定「引用的表」就按推断补上并存进配置，推断不出的拒绝并报出列名；表里后加的引用候选列不在
+// 保存生成配置时，导入时推断并写入引用表，显式引用控件必须指定父表，推断不出的拒绝并报出列名；表里后加的引用候选列不在
 // 配置里时预览拒绝，同步字段后按推断补上，预览出的 service 登记推断出的引用，不登记标为「不是引用」的列。
 func TestGenConfigResolvesReferenceTablesPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
@@ -185,7 +185,9 @@ func TestGenConfigResolvesReferenceTablesPostgres(t *testing.T) {
 	for _, column := range columns {
 		switch column["name"] {
 		case "dept_id":
-			column["refTable"] = ""
+			if column["formMode"] != consts.FormModeReference || column["refTable"] != "admin_dept" {
+				t.Fatalf("expected a configured reference: %v", column)
+			}
 		case "vendor_id":
 			column["refTable"] = generator.RefTableNone
 		}
@@ -257,7 +259,7 @@ func TestReferenceTableOptionsListRecycleBinTenantTablesPostgres(t *testing.T) {
 	}
 	labels := map[string]string{}
 	for _, option := range options {
-		labels[option.Value.(string)] = option.Label
+		labels[option.Value] = option.Label
 	}
 	if !strings.HasPrefix(labels["admin_dept"], "admin_dept (") || labels["cms_category"] == "" {
 		t.Errorf("recycle bin tenant tables must be listed with their comments, got %v", labels)

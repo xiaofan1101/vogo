@@ -112,8 +112,8 @@ func TestGeneratorRejectsUnsupportedGenerationTypes(t *testing.T) {
 
 func TestGeneratorOptionsRequireFormalShape(t *testing.T) {
 	valid := `{
-		"tree":{"titleColumn":"","styleType":1},
-		"headOps":[],"columnOps":[],"autoOps":[],
+		"tree":{"titleColumn":"","pidColumn":""},
+		"autoOps":[],
 		"menu":{"pid":"0","icon":"","name":""},
 		"presetStep":{"formGridCols":2}
 	}`
@@ -122,8 +122,8 @@ func TestGeneratorOptionsRequireFormalShape(t *testing.T) {
 	}
 	for _, invalid := range []string{
 		`{}`,
-		`{"tree":{},"headOps":[],"columnOps":[],"autoOps":[],"menu":{},"presetStep":{"formGridCols":2}}`,
-		`{"tree":{"titleColumn":"","styleType":1},"headOps":{},"columnOps":[],"autoOps":[],"menu":{"pid":"0","icon":"","name":""},"presetStep":{"formGridCols":2}}`,
+		`{"tree":{},"autoOps":[],"menu":{},"presetStep":{"formGridCols":2}}`,
+		`{"tree":{"titleColumn":"","pidColumn":""},"autoOps":{},"menu":{"pid":"0","icon":"","name":""},"presetStep":{"formGridCols":2}}`,
 	} {
 		if _, err := parseGenOptions(invalid); err == nil {
 			t.Fatalf("incomplete generator options were accepted: %s", invalid)

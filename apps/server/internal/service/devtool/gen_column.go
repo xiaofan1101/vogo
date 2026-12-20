@@ -1,7 +1,9 @@
 package devtool
 
 import (
-	"strings"
+	"strconv"
+
+	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/consts"
 	"vogo/internal/service/devtool/generator"
@@ -13,8 +15,7 @@ func InferColumns(table string, columns []parser.Column, genType int) []map[stri
 	parents := genReferenceParents()
 	result := make([]map[string]interface{}, 0, len(columns))
 	for i, col := range columns {
-		m := inferColumn(col, genType, i+1)
-		m["refTable"] = genColumnReference(table, col, parents)
+		m := inferColumn(col, genType, i+1, genColumnReference(table, col, parents))
 		result = append(result, m)
 	}
 	return result
@@ -41,6 +42,7 @@ func SyncColumns(table string, existing []map[string]interface{}, columns []pars
 		if generator.IsManagedColumn(name) {
 			old["isEdit"] = false
 		}
+		oldType, _ := old["sqlType"].(string)
 		old["dataType"] = col.Type
 		old["sqlType"] = col.SqlType
 		old["length"] = col.Length
@@ -49,34 +51,99 @@ func SyncColumns(table string, existing []map[string]interface{}, columns []pars
 		old["index"] = col.Index
 		old["isPrimary"] = col.IsPrimary
 		old["extra"] = col.Extra
-		old["goType"] = col.GoType
-		old["tsType"] = col.TsType
 		old["goName"] = generator.SnakeToPascal(col.Name)
 		old["tsName"] = generator.PascalToCamel(generator.SnakeToPascal(col.Name))
-		refTable, _ := old["refTable"].(string)
-		if refTable == "" || !generator.IsReferenceCandidate(generator.GenColumn{Name: col.Name, GoType: col.GoType}) {
-			old["refTable"] = genColumnReference(table, col, parents)
+		ref, _ := old["refTable"].(string)
+		mode, _ := old["formMode"].(string)
+		typed := generator.GenColumn{Name: name, GoType: col.GoType, TsType: col.TsType, SqlType: col.SqlType, DataType: col.Type, Length: col.Length, FormMode: mode}
+		source := generator.Controls[mode].Source
+		if !typed.AllowsControl(mode, genType) {
+			if ref != generator.RefTableNone || col.GoType != "int64" {
+				ref = genColumnReference(table, col, parents)
+			}
+			typed.RefTable = ref
+			typed.FormMode = generator.InferControl(typed, genType)
+			old["formMode"] = typed.FormMode
+			old["props"] = typed.DefaultProps()
+			old["dictType"] = ""
+			if typed.FormMode == consts.FormModeSelect {
+				old["dictType"] = "sys_common_status"
+			}
+			source = generator.Controls[typed.FormMode].Source
+		} else {
+			props, _ := old["props"].(map[string]any)
+			old["props"] = syncControlProps(typed, oldType, props)
 		}
-		normalizeColumnQuery(old, generator.GenColumn{GoType: col.GoType, DataType: col.Type})
+		if source == "attachment" {
+			ref = "sys_attachment"
+		} else if ref == "" || (!generator.IsReferenceCandidate(typed) && source != "reference") {
+			ref = genColumnReference(table, col, parents)
+		}
+		if source == "json" {
+			old["isList"] = false
+		}
+		typed.SetControlTypes()
+		old["goType"], old["tsType"], old["refTable"] = typed.GoType, typed.TsType, ref
+		normalizeColumnQuery(old, typed)
 		result = append(result, old)
 	}
 	for _, col := range columns {
 		if _, ok := remaining[col.Name]; !ok {
 			continue
 		}
-		m := inferColumn(col, genType, len(result)+1)
-		m["refTable"] = genColumnReference(table, col, parents)
+		m := inferColumn(col, genType, len(result)+1, genColumnReference(table, col, parents))
 		result = append(result, m)
 	}
 	return result
 }
 
+// 同一个控件跨存储类型时，保留展示设置。布尔值不能当作整数开关的业务取值。
+func syncControlProps(col generator.GenColumn, oldType string, props map[string]any) map[string]any {
+	if props == nil {
+		return col.DefaultProps()
+	}
+	before, _, _ := generator.ColumnType(oldType)
+	kind, _, scale := col.Storage()
+	switch col.FormMode {
+	case consts.FormModeInputDecimal:
+		props["precision"] = scale
+	case consts.FormModeSwitch:
+		if (before == "boolean") != (kind == "boolean") {
+			delete(props, "checked-value")
+			delete(props, "unchecked-value")
+			for key, value := range col.DefaultProps() {
+				props[key] = value
+			}
+		}
+	case consts.FormModeInputNumber:
+		for _, key := range []string{"min", "max"} {
+			value, ok := props[key]
+			if !ok || before == kind {
+				continue
+			}
+			if kind == "bigint" {
+				props[key] = gconv.String(value)
+			} else if before == "bigint" {
+				if n, err := strconv.ParseInt(gconv.String(value), 10, 32); err == nil {
+					props[key] = int(n)
+				}
+			}
+		}
+	}
+	return props
+}
+
 // inferColumn 对单个列进行智能推断
-func inferColumn(col parser.Column, genType int, id int) map[string]interface{} {
+func inferColumn(col parser.Column, genType int, id int, reference string) map[string]interface{} {
 	name := col.Name
 	goName := generator.SnakeToPascal(name)
 	tsName := generator.PascalToCamel(goName)
-	nameLower := strings.ToLower(name)
+	typed := generator.GenColumn{Name: name, DataType: col.Type, SqlType: col.SqlType, Length: col.Length, GoType: col.GoType, TsType: col.TsType, RefTable: reference, IsPrimary: col.IsPrimary}
+	typed.FormMode = generator.InferControl(typed, genType)
+	typed.SetControlTypes()
+	if generator.Controls[typed.FormMode].Source == "attachment" {
+		reference = "sys_attachment"
+	}
 
 	// 基础字段
 	m := map[string]interface{}{
@@ -92,22 +159,24 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		"isPrimary":    col.IsPrimary,
 		"extra":        col.Extra,
 		"goName":       goName,
-		"goType":       col.GoType,
+		"goType":       typed.GoType,
 		"tsName":       tsName,
-		"tsType":       col.TsType,
+		"tsType":       typed.TsType,
 		// 默认配置
-		"formMode":     consts.FormModeInput,
+		"formMode":     typed.FormMode,
+		"props":        typed.DefaultProps(),
+		"refTable":     reference,
 		"formRole":     consts.FormRoleNone,
 		"align":        "left",
 		"required":     false,
 		"unique":       false,
-		"dictType":     0,
+		"dictType":     "",
 		"isEdit":       true,
 		"isList":       true,
 		"isQuery":      true,
 		"isSort":       false,
 		"isExport":     true,
-		"queryWhere":   consts.WhereModeLikeAll,
+		"queryWhere":   generator.DefaultQueryMode(typed),
 		"formGridSpan": 1,
 	}
 
@@ -116,167 +185,24 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["dc"] = name
 	}
 
-	// 按优先级匹配推断规则（首个匹配生效）
-	switch {
-	// 规则1: 主键或 id 字段（tenant_id 也在主键里，按规则2处理）
-	case name == "id" || (col.IsPrimary && name != "tenant_id"):
-		m["formMode"] = consts.FormModeInputNumber
-		m["isEdit"] = false
-		m["isList"] = true
-		m["isSort"] = true
-		m["isQuery"] = false
-		m["isExport"] = true
-		m["formGridSpan"] = 1
-
-	// 规则2: 租户ID
-	case name == "tenant_id":
-		m["formMode"] = consts.FormModeInput
-		m["isEdit"] = false
-		m["isList"] = false
-		m["isQuery"] = false
-		m["isSort"] = false
-		m["isExport"] = false
-
-	// 规则3: 创建时间。列表按创建时间区间查询一律走「更多筛选」的 createdFrom/createdTo（生成的接口总带这两个参数），
-	// 不进搜索栏。
-	case name == "created_at":
-		m["formMode"] = consts.FormModeTimeRange
-		m["isEdit"] = false
-		m["isList"] = false
-		m["isQuery"] = false
-		m["queryWhere"] = consts.WhereModeBetween
-		m["isExport"] = true
-
-	// 规则4: 更新时间
-	case name == "updated_at":
-		m["formMode"] = consts.FormModeTime
-		m["isEdit"] = false
-		m["isList"] = false
-		m["isQuery"] = false
-		m["isExport"] = false
-
-	// 规则5: 删除时间
-	case name == "deleted_at":
-		m["formMode"] = consts.FormModeTime
-		m["isEdit"] = false
-		m["isList"] = false
-		m["isQuery"] = false
-		m["isExport"] = false
-
-	// 规则6: 操作人字段
-	case name == "created_by" || name == "updated_by" || name == "deleted_by" || name == "delete_batch_id":
-		m["formMode"] = consts.FormModeInputNumber
-		m["isEdit"] = false
-		m["isList"] = false
-		m["isQuery"] = false
-		m["isExport"] = false
-
-	// 规则7: 排序字段
-	case name == "sort":
-		m["formMode"] = consts.FormModeInputNumber
-		m["isEdit"] = true
-		m["isList"] = true
-		m["isSort"] = false
-		m["isExport"] = true
-
-	// 规则8: 备注字段
-	case name == "remark":
-		m["formMode"] = consts.FormModeInputTextarea
-		m["isEdit"] = true
-		m["isList"] = false
-		m["isExport"] = false
-		m["formGridSpan"] = 2
-
-	// 规则9: 状态字段（整数类型）
-	case strings.Contains(nameLower, "status") && isIntType(col.GoType):
-		m["formMode"] = consts.FormModeSelect
-		m["dictType"] = "sys_common_status"
-		m["isEdit"] = false
-		m["isList"] = true
-		m["isQuery"] = true
-		m["queryWhere"] = consts.WhereModeEq
-		m["isExport"] = true
-
-	// 规则10: 图片字段
-	case containsAny(nameLower, "image", "avatar", "logo"):
-		m["formMode"] = consts.FormModeUploadImage
-		m["isEdit"] = true
-		m["isList"] = true
-		m["isExport"] = true
-
-	// 规则11: 文件字段
-	case containsAny(nameLower, "file", "attach"):
-		m["formMode"] = consts.FormModeUploadFile
-		m["isEdit"] = true
-		m["isList"] = false
-		m["isExport"] = false
-
-	// 规则12: 内容字段
-	case containsAny(nameLower, "content", "body"):
-		m["formMode"] = consts.FormModeInputEditor
-		m["isEdit"] = true
-		m["isList"] = false
-		m["isExport"] = false
-		m["formGridSpan"] = 2
-
-	// 规则13: 父级ID字段
-	case containsAny(nameLower, "pid", "parent_id"):
-		if genType == consts.GenTypeTree {
-			m["formMode"] = consts.FormModePidTreeSelect
-		} else {
-			m["formMode"] = consts.FormModeInputNumber
+	if generator.IsManagedColumn(name) || col.IsPrimary {
+		m["isEdit"], m["isQuery"] = false, false
+		m["isList"], m["isSort"] = name == "id", name == "id"
+		m["isExport"] = name == "id" || name == "created_at"
+	} else {
+		m["required"] = !col.IsNullable && name != "sort"
+		switch typed.FormMode {
+		case consts.FormModeSelect:
+			m["dictType"] = "sys_common_status"
+			m["isEdit"], m["required"] = false, false
+		case consts.FormModeInputTextarea, consts.FormModeInputEditor, consts.FormModePidTreeSelect:
+			m["formGridSpan"] = 2
+			m["isList"], m["isExport"] = false, false
+		case consts.FormModeJson, consts.FormModeUploadFile, consts.FormModeUploadFiles:
+			m["isList"], m["isExport"] = false, false
+		case consts.FormModeInputNumber, consts.FormModeInputDecimal:
+			m["align"] = "right"
 		}
-		m["isEdit"] = true
-		m["isList"] = false
-		m["isExport"] = false
-		m["formGridSpan"] = 2
-
-	// 规则14: 布尔类型
-	case col.GoType == "bool":
-		m["formMode"] = consts.FormModeSwitch
-		m["isEdit"] = true
-		m["isList"] = true
-		m["isExport"] = true
-
-	// 规则15: 时间类型
-	case col.GoType == "*gtime.Time":
-		m["formMode"] = consts.FormModeTime
-		m["isEdit"] = false
-		m["isList"] = true
-		m["isQuery"] = false
-		m["queryWhere"] = consts.WhereModeBetween
-		m["isExport"] = true
-
-	// 规则16: 数字类型
-	case col.GoType == "int64" || col.GoType == "int" || col.GoType == "float64":
-		m["formMode"] = consts.FormModeInputNumber
-		m["isEdit"] = true
-		m["isList"] = true
-		m["isExport"] = true
-
-	// 规则17: 长文本字符串
-	case col.GoType == "string" && col.Length > 500:
-		m["formMode"] = consts.FormModeInputTextarea
-		m["isEdit"] = true
-		m["isList"] = false
-		m["isExport"] = false
-		m["formGridSpan"] = 2
-
-	// 规则18: 默认（短字符串）
-	default:
-		m["formMode"] = consts.FormModeInput
-		m["isEdit"] = true
-		m["isList"] = true
-		m["isQuery"] = true
-		m["queryWhere"] = consts.WhereModeLikeAll
-		m["isExport"] = true
-	}
-
-	// 上面的规则按列名选查询方式，没有看类型（例如数字列也落到默认的「包含」）：查询方式不适用于这一列的类型时改用
-	// 这类列的默认方式，不能查询的列（JSON 等）不勾选查询；保存和生成时按同一张表校验（validateGenQueryModes）。
-	typed := generator.GenColumn{
-		Name: name, GoType: col.GoType, DataType: col.Type,
-		IsPrimary: col.IsPrimary, FormMode: m["formMode"].(string),
 	}
 	m["width"] = generator.ListColumnWidth(typed)
 	normalizeColumnQuery(m, typed)
@@ -304,23 +230,4 @@ func boolToYesNo(b bool) string {
 		return "YES"
 	}
 	return "NO"
-}
-
-// isIntType 判断 Go 类型是否为整数类型
-func isIntType(goType string) bool {
-	switch goType {
-	case "int", "int64", "int32", "int16", "int8":
-		return true
-	}
-	return false
-}
-
-// containsAny 检查字符串是否包含任意一个子串
-func containsAny(s string, substrs ...string) bool {
-	for _, sub := range substrs {
-		if strings.Contains(s, sub) {
-			return true
-		}
-	}
-	return false
 }

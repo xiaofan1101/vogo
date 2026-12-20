@@ -71,7 +71,7 @@ func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}
 	buildQuery := func() *gdb.Model {
 		query := dao.{{.EntityName}}.Ctx(ctx).Where(do.{{.EntityName}}{TenantId: tenantID})
 {{range .QueryFields}}{{if .List}}		if len(input.{{.GoName}}) > 0 {
-			query = query.Where{{if eq .Mode "IN"}}In{{else}}NotIn{{end}}("{{.Col.Name}}", input.{{.GoName}})
+			{{if eq .Mode "?|"}}query = query.Where("jsonb_exists_any({{.Col.Name}}, ARRAY[?]::text[])", input.{{.GoName}}){{else}}query = query.Where{{if eq .Mode "IN"}}In{{else}}NotIn{{end}}("{{.Col.Name}}", input.{{.GoName}}){{end}}
 		}
 {{else if and .Range (eq .Kind "time")}}		query = {{.Col.TsName}}Range.Apply(query, "{{.Col.Name}}")
 {{else if .Range}}		if input.{{.FromGoName}} != {{if eq .Kind "date"}}""{{else}}nil{{end}} {

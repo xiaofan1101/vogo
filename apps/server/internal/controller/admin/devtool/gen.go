@@ -36,7 +36,7 @@ func (c *cGen) ColumnList(ctx context.Context, req *v1.GenColumnListReq) (res v1
 	res = make(v1.GenColumnListRes, 0, len(items))
 	for _, item := range items {
 		res = append(res, v1.GenColumnItem{
-			Name: item.Name, Type: item.Type, SqlType: item.SqlType, Length: item.Length,
+			RefTable: item.RefTable, Name: item.Name, Type: item.Type, SqlType: item.SqlType, Length: item.Length,
 			GoType: item.GoType, TsType: item.TsType, Comment: item.Comment,
 			IsNullable: item.IsNullable, IsPrimary: item.IsPrimary, Index: item.Index,
 		})
@@ -153,11 +153,15 @@ func (c *cGen) Selects(ctx context.Context, req *v1.GenSelectsReq) (res *v1.GenS
 	if err != nil {
 		return nil, err
 	}
+	tables := make([]v1.GenReferenceTableOption, 0, len(output.RefTables))
+	for _, item := range output.RefTables {
+		tables = append(tables, v1.GenReferenceTableOption{Value: item.Value, Label: item.Label, IsTree: item.IsTree})
+	}
 	return &v1.GenSelectsRes{
 		GenTypes: toGenSelectOptions(output.GenTypes), FormModes: toGenSelectOptions(output.FormModes),
 		FormRoles: toGenSelectOptions(output.FormRoles), QueryWheres: toGenSelectOptions(output.QueryWheres),
 		TableAligns: toGenSelectOptions(output.TableAligns), DictTypes: toGenSelectOptions(output.DictTypes),
-		RefTables: toGenSelectOptions(output.RefTables),
+		RefTables: tables,
 	}, nil
 }
 

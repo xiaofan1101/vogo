@@ -13,6 +13,14 @@
 - 登录页支持输入 `tenantId`：`apps/web-antd-vogo/src/views/_core/authentication/login.vue`。
 - 请求头只发送 `Authorization` 和语言，不再由前端主动传 `X-Tenant-Id`，符合“已登录请求以 token 租户为准”的安全方向。
 
+「租户管理」下的六个页面按以下顺序展示。三类业务只用于排序，所有页面均为二级菜单。
+
+| 业务分类 | 二级菜单 |
+| --- | --- |
+| 租户运营 | 租户列表、套餐管理、订阅订单 |
+| 平台配置 | 支付配置、登录应用 |
+| 数据维护 | 备份恢复 |
+
 ### 后端
 
 - 路由入口是 `apps/server/internal/router/routes.go`（全局中间件）；公开接口在子包 `router/api`，后台管理接口（`/admin/*`）在子包 `router/admin`，按模块分文件。

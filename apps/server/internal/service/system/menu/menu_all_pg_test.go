@@ -30,6 +30,33 @@ func findFrontendMenu(items []model.MenuItem, id int64) *model.MenuItem {
 	return nil
 }
 
+// 租户运营、平台配置、数据维护只决定展示顺序，六个页面仍直接挂在租户管理下。
+func TestTenantNavigationPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, f bizfixture.Fixture) error {
+		routes, err := New().GetAllMenus(ctx, f.Actor)
+		if err != nil {
+			return err
+		}
+		tenant := findFrontendMenu(routes, 400)
+		if tenant == nil {
+			return fmt.Errorf("missing tenant menu")
+		}
+		var paths []string
+		for _, page := range tenant.Children {
+			paths = append(paths, page.Path)
+		}
+		want := []string{
+			"/tenant/list", "/tenant/package", "/tenant/commerce",
+			"/tenant/payment-config", "/tenant/login-apps",
+			"/tenant/backup",
+		}
+		if !slices.Equal(paths, want) {
+			return fmt.Errorf("tenant navigation = %v, want %v", paths, want)
+		}
+		return nil
+	})
+}
+
 // 会员管理的二级页面都可纳入租户套餐。「租户管理」下的「登录应用」和授权按钮只能由平台使用。
 func TestMemberNavigationAndPackageScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {

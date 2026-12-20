@@ -1701,69 +1701,6 @@
       "platformOnly": false
     },
     {
-      "id": "401",
-      "name": "套餐管理",
-      "module": "租户管理",
-      "path": "/tenant/package",
-      "actions": [
-        {
-          "code": "tenant:package:list",
-          "name": "查看套餐",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "tenant:package:edit",
-          "name": "编辑套餐",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "tenant:package:delete",
-          "name": "删除套餐",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "tenant:package:detail",
-          "name": "查看套餐详情",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "tenant:package:sync-preview",
-          "name": "预览套餐同步",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "tenant:package:sync",
-          "name": "同步套餐菜单",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "tenant:package:deleted:list",
-          "name": "查询已删除租户套餐",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "tenant:package:deleted:restore",
-          "name": "恢复租户套餐",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "tenant:package:deleted:purge",
-          "name": "永久删除租户套餐",
-          "read": false,
-          "sensitive": true
-        }
-      ],
-      "platformOnly": true
-    },
-    {
       "id": "402",
       "name": "租户列表",
       "module": "租户管理",
@@ -1844,6 +1781,69 @@
         {
           "code": "tenant:deleted:purge",
           "name": "永久删除租户",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": true
+    },
+    {
+      "id": "401",
+      "name": "套餐管理",
+      "module": "租户管理",
+      "path": "/tenant/package",
+      "actions": [
+        {
+          "code": "tenant:package:list",
+          "name": "查看套餐",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:edit",
+          "name": "编辑套餐",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:delete",
+          "name": "删除套餐",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:package:detail",
+          "name": "查看套餐详情",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:sync-preview",
+          "name": "预览套餐同步",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:sync",
+          "name": "同步套餐菜单",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:deleted:list",
+          "name": "查询已删除租户套餐",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:deleted:restore",
+          "name": "恢复租户套餐",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:package:deleted:purge",
+          "name": "永久删除租户套餐",
           "read": false,
           "sensitive": true
         }
@@ -1959,39 +1959,6 @@
       "platformOnly": true
     },
     {
-      "id": "406",
-      "name": "备份恢复",
-      "module": "租户管理",
-      "path": "/tenant/backup",
-      "actions": [
-        {
-          "code": "tenant:backup:list",
-          "name": "查看备份",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "tenant:backup:export",
-          "name": "创建备份",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "tenant:backup:restore",
-          "name": "恢复备份",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "tenant:backup:download",
-          "name": "下载备份",
-          "read": false,
-          "sensitive": false
-        }
-      ],
-      "platformOnly": true
-    },
-    {
       "id": "2301",
       "name": "登录应用",
       "module": "租户管理",
@@ -2018,6 +1985,39 @@
         {
           "code": "platform:member-oauth-app:grant",
           "name": "授权租户使用公共应用",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": true
+    },
+    {
+      "id": "406",
+      "name": "备份恢复",
+      "module": "租户管理",
+      "path": "/tenant/backup",
+      "actions": [
+        {
+          "code": "tenant:backup:list",
+          "name": "查看备份",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:backup:export",
+          "name": "创建备份",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:backup:restore",
+          "name": "恢复备份",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:backup:download",
+          "name": "下载备份",
           "read": false,
           "sensitive": false
         }

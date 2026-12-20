@@ -101,6 +101,21 @@ ant-design-vue 4.2.6：
 - 仅设置全局配置后，新弹层能跟随切换，但从阿拉伯语切回英文时，已显示的通知容器会保留创建时的 RTL 类。独立试用 §3 第 2 步，`App.useApp().notification` 缺少 RTL 类，切换主题后存量通知还出现透明背景。最终保留第 1 步，在 [app.vue](../../../apps/web-antd-vogo/src/app.vue) 为该应用下的旧通知补充 LTR 样式。Chrome 复核时，未读通知保留，切换方向和主题均生效。没有替换静态调用或改动已显示的文案。
 - 主应用类型检查、oxlint、ESLint、oxfmt 和 Stylelint 通过。主应用及设计 token 回归共 249 个文件、1,318 项。四个 worker 并行时，语言包结构检查与生成器第 2 组控件保存测试分别超过默认的 5 秒限制，其余 1,316 项通过。单 worker 原超时限制复跑这两个文件，73 项全部通过。没有调整测试超时或跳过用例。
 
+### 第 3 阶段 · 2026-12-20
+
+基于 `0d3816cea`，在 Chrome（1440 × 900）同一登录页调用应用实际加载的 `notification.open`、`message.success` 和 `Modal.confirm`。每组先触发通知，单独截图。用工具栏从阿拉伯语暗色切到英语浅色。登录页没有紧凑模式入口，使用应用的 `updatePreferences` 开启紧凑模式。未手动设置 antd 全局配置。
+
+| 界面 | 方向与浮层背景 | 提示 | 确认框 | 通知 |
+| --- | --- | --- | --- | --- |
+| 阿拉伯语暗色 | RTL，`#242424` | [42 px](../history/screenshots/antd-static-feedback/ar-dark-message.jpg) | [138 px](../history/screenshots/antd-static-feedback/ar-dark-modal.jpg) | [96 px](../history/screenshots/antd-static-feedback/ar-dark-notification.jpg) |
+| 英语浅色 | LTR，`#ffffff` | [40 px](../history/screenshots/antd-static-feedback/en-light-message.jpg) | [138 px](../history/screenshots/antd-static-feedback/en-light-modal.jpg) | [94 px](../history/screenshots/antd-static-feedback/en-light-notification.jpg) |
+| 英语浅色紧凑 | LTR，`#ffffff` | [35 px](../history/screenshots/antd-static-feedback/en-compact-message.jpg) | [114 px](../history/screenshots/antd-static-feedback/en-compact-modal.jpg) | [78 px](../history/screenshots/antd-static-feedback/en-compact-notification.jpg) |
+
+- 表内链接标注浮层实测高度。三者的主题类名与页面一致，背景与 `colorBgElevated` 一致，阿拉伯语下都有 RTL 类，英语下均无。英语文案不变时，紧凑模式让三者字号从 14 px 变成 12 px，高度均减小。动态样式只有空的 `:root` 规则，没有旧式变量。
+- 保持三者打开，分别从英语、阿拉伯语出发往返切换，核对 6 组状态。原节点均保留，方向、背景和字号跟随页面。阿拉伯语时提示和确认框的图标在右、通知关闭按钮在左，英语时相反。验收已显示的通知时要看实际方向和按钮位置，容器可能保留初始方向类名。
+- 另开页面延迟加载路由安装后的 Motion 插件，确认根应用尚未挂载。依次调用首条通知、`message.loading`、`message.error` 和确认框，均启用 RTL，浮层背景为 `#242424`，主题类名与随后挂载的页面一致。
+- 本地后端 `127.0.0.1:8888` 拒绝连接，登录页两个公共请求返回 502。验证覆盖真实静态 API 和挂载时机，未验证登录后的完整业务流程。按前端改动范围运行第 2 阶段所列检查和浏览器核对，未运行完整 CI。三个阶段开发完成，待 Claude 验收。
+
 ## 待办
 
 - 带操作按钮的通知即使有 `ant-notification-rtl`，按钮仍靠右。Chrome 中 `notification/style/index.js` 的两条同优先级规则都命中，后面的 `float: right` 覆盖了 `float: left`。当前业务通知未传 `btn`，留待单独核对。

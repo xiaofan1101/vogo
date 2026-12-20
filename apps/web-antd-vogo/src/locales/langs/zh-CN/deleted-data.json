@@ -1,6 +1,5 @@
 {
   "normal": "正常数据",
-  "deleted": "已删除",
   "deletedBy": "删除人",
   "deletedAt": "删除时间",
   "search": "搜索业务名称或编码",
@@ -124,7 +123,7 @@
   "restoreJobNotice": "任务恢复后保持停用，API 触发入口保持关闭，需要重新配置；不会补跑历史执行。",
   "restoreDraftNotice": "只恢复工作区中的配置并更新草稿版本，不会发布配置。",
   "open": "已删除数据",
-  "back": "返回正常数据",
+  "back": "返回列表",
   "missingDeletionBatch": "记录的删除批次不完整，无法安全恢复。",
   "missingParentSnapshot": "记录缺少原父记录快照，无法安全恢复。"
 }

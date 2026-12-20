@@ -1,6 +1,5 @@
 {
   "normal": "Active records",
-  "deleted": "Deleted",
   "deletedBy": "Deleted by",
   "deletedAt": "Deleted at",
   "search": "Search by business name or code",
@@ -124,7 +123,7 @@
   "restoreJobNotice": "Restored jobs stay disabled with API triggering off. Reconfigure before enabling; past executions are not replayed.",
   "restoreDraftNotice": "Restores the workspace item and advances its draft version without publishing.",
   "open": "Deleted data",
-  "back": "Back to active data",
+  "back": "Back to list",
   "missingDeletionBatch": "The deletion batch is incomplete. This record cannot be safely restored.",
   "missingParentSnapshot": "The parent snapshot is missing. This record cannot be safely restored."
 }

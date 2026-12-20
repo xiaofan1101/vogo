@@ -210,6 +210,7 @@ const siblingOrder = useSiblingOrder(
     :title="$t('system.texts.departmentManagement')"
     resource="system:dept"
     :fields="[{ key: 'name', title: $t('system.texts.departmentName') }]"
+    @open-deleted="clearSelection"
     @restored="refresh"
   >
     <template v-if="canBatch" #batch>

@@ -572,6 +572,12 @@ codex 全部阶段完成后，由 Claude 验收：
 
 执行中发现的范围外问题记到这里，写明位置和复现方法，不在当前阶段顺手修。
 
+- [x] 2026-12-20 已完成。[已删除数据打开方式](2026-09-06-deleted-data-lifecycle.md#平台统一的打开方式)由平台统一配置。
+  - 原先进入已删除数据后，返回按钮从右上方移到标题左侧，退出时原列表重新查询、排序和页码丢失。现支持原位切换、右侧抽屉（默认）、底部抽屉。查看和返回保留筛选草稿、排序、分页、滚动位置，恢复成功才刷新原列表。已同步[公共列表组件](../../../apps/web-antd-vogo/src/components/business-data-view.vue)、[生成器模板](../../../apps/server/internal/service/devtool/tpl/frontend/index.vue.tpl)、OpenAPI、16 种语言和开发规范。
+  - [系统配置](../../../apps/server/internal/service/system/config/settings.go)在「基础配置」提供该项。平台管理员和超级管理员按现有配置权限维护。后端校验生效的内置角色，租户管理员和普通平台账号均不能修改或重置。原有查询、恢复、永久删除权限不变。
+  - Go 全量单测、构建、vet、staticcheck、字段目录校验通过。一次性 PostgreSQL 和 Redis 环境验证了角色、配置、回收站、代码生成及中间件，接口巡检 600 个操作中 571 个成功、27 个符合登记的失败预期、2 个按规则不调用，无 HTTP 5xx。
+  - 前端 404 个测试文件、2,421 个用例全部通过，类型检查、生产构建、格式和静态检查通过。Playwright 使用生产构建与模拟接口检查了系统配置选项、岗位管理三种打开方式、退出后列表状态、确认框优先响应 Esc 和窄屏右侧抽屉。未对所有业务页逐一进行浏览器联调。
+
 - [x] 2026-12-20 已完成。[tenancy](../../../apps/server/internal/library/tenancy/tenant_scope.go) 改用包级函数。
   - Claude 验收时发现租户事务仍通过空结构体和取用函数调用。该包位于 `internal/library`，未计入 D9 的 43 个服务。验收后单独确认按无状态公共库处理。
   - 移除空结构体和取用函数，将 8 个公开方法及 1 个内部辅助方法改为包级函数。更新 237 个 Go 文件中的 579 处外部调用、包内引用、SQL 调用栈测试、[代码生成模板](../../../apps/server/internal/service/devtool/tpl/go/service.tpl)和[后端开发规范](../development/backend.md)。租户校验、维护限制、事务传播和 RLS 设置保持不变。

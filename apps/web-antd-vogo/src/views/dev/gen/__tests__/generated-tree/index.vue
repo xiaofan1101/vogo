@@ -139,12 +139,6 @@ function handleTableChange(pag: { current?: number; pageSize?: number }) {
   loadData();
 }
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  pagination.current = 1;
-  void refresh();
-}
-
 function handleReset() {
   sorting.reset();
   searchForm.value = {};
@@ -190,7 +184,7 @@ const { canView } = useFieldAccess('gencheck:admin-dept');
     resource="gencheck:admin-dept"
     :fields="deletedFields"
     :list-export="listExport"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
     @restored="loadData"
   >
     <template #search>

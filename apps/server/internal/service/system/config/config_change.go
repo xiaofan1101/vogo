@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/snowflake"
 )
 
@@ -78,6 +79,13 @@ func (s *Service) Changes(ctx context.Context, in model.ConfigChangeListInput) (
 	output := &model.ConfigChangeListOutput{Items: []model.ConfigChangeItem{}}
 	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.SysConfigChange.Ctx(ctx).TX(tx).Where(do.SysConfigChange{TenantId: tenant})
+		admin, err := systemaccess.CurrentPlatformAdminTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if !admin {
+			query = query.WhereNot("config_key", DeletedDataViewModeKey)
+		}
 		if key := strings.TrimSpace(in.Key); key != "" {
 			query = query.Where(do.SysConfigChange{ConfigKey: key})
 		}

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { AgentManagerApi } from '#/api/agent-manager';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 import { useUserStore } from '@vben/stores';
 
@@ -169,12 +169,15 @@ function reset() {
   search();
 }
 
-function changeTenant() {
-  sorting.reset(true);
-  clearBatchSelection();
-  pagination.current = 1;
-  loadData();
-}
+// 选择租户和保存到另一个租户都会改变业务范围，在随后加载前清空原租户的选择和排序。
+watch(
+  selectedTenantId,
+  () => {
+    sorting.reset(true);
+    clearBatchSelection();
+  },
+  { flush: 'sync' },
+);
 
 function openEditor(item?: AgentManagerApi.RuntimeEnvironment) {
   editing.value = item;
@@ -263,13 +266,6 @@ onMounted(async () => {
   await loadData();
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 useFieldAccess('agent-manager:environment');
 </script>
 
@@ -280,7 +276,7 @@ useFieldAccess('agent-manager:environment');
     :target-tenant-id="isPlatformTenant ? selectedTenantId : undefined"
     resource="agent-manager:environment"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form
@@ -300,7 +296,7 @@ useFieldAccess('agent-manager:environment');
             :placeholder="$t('agent-manager.environments.selectTenant')"
             show-search
             style="width: 260px"
-            @change="changeTenant"
+            @change="loadData"
           />
         </a-form-item>
         <a-form-item

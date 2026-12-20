@@ -101,6 +101,9 @@ function createView(overrides: Record<string, unknown> = {}, slotOverrides?: () 
   );
   for (const [name, tag] of [
     ['a-select', 'select'],
+    ['a-dropdown', 'div'],
+    ['a-menu', 'div'],
+    ['a-menu-item', 'div'],
     ['a-card', 'div'],
     ['a-form', 'form'],
     ['a-space', 'span'],
@@ -108,6 +111,25 @@ function createView(overrides: Record<string, unknown> = {}, slotOverrides?: () 
   ] as const) {
     app.component(name, (_, { attrs, slots }) => h(tag, attrs, slots.default?.()));
   }
+  app.component('ADrawer', (_, { attrs, emit, slots }) => {
+    if (!attrs.open) {
+      void nextTick(() => emit('afterOpenChange', false));
+      return null;
+    }
+    return h(
+      'aside',
+      {
+        'data-placement': attrs.placement,
+        onKeydown(event: KeyboardEvent) {
+          if (attrs.keyboard && event.key === 'Escape') emit('close');
+        },
+        onClick(event: Event) {
+          if (attrs['mask-closable'] && event.target === event.currentTarget) emit('close');
+        },
+      },
+      [slots.title?.(), slots.extra?.(), slots.default?.()],
+    );
+  });
   app.component('AInput', (_, { attrs }) => h('input', attrs));
   app.component('ATable', Table);
   app.mount(element);
@@ -138,6 +160,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   granted.value = [];
   api.list.mockResolvedValue({
+    viewMode: 'inline',
     items: [{ id: '42', values: { username: 'test' }, deletedAt: '', deletedBy: '' }],
     total: 1,
   });
@@ -210,7 +233,7 @@ describe('business deleted-data view', () => {
     expect(widths[1]).toBeGreaterThan(0);
   });
 
-  it('places the title above search and opens a separate deleted view with a back button', async () => {
+  it('switches in place and restores the original mounted form, table and scroll position', async () => {
     granted.value = ['system:user:deleted:list'];
     const wrapper = createView();
     await flushPromises();
@@ -219,18 +242,28 @@ describe('business deleted-data view', () => {
     expect(title?.textContent).toBe('Users');
     expect(title.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(wrapper.querySelector('.create-record')).not.toBeNull();
-    expect(wrapper.querySelector('.normal-tab')).toBeNull();
+    const records = wrapper.querySelector<HTMLElement>('.normal-records')!;
+    (search as HTMLInputElement).value = 'draft';
+    wrapper.scrollTop = 157;
     await showDeleted(wrapper);
     expect(wrapper.querySelector('h1')?.textContent).toContain('Users');
-    expect(wrapper.querySelector('h1')?.textContent).toContain('deleted-data.deleted');
-    expect(wrapper.querySelector('.normal-records')).toBeNull();
-    expect(wrapper.querySelector('[aria-label="normal-search"]')).toBeNull();
+    expect(wrapper.querySelector('h1')?.textContent).toContain('deleted-data.open');
+    expect(wrapper.scrollTop).toBe(0);
+    expect(records.parentElement?.style.display).toBe('none');
+    expect(search.closest<HTMLElement>('.list-page-toolbar')?.style.display).toBe('none');
     const back = wrapper.querySelector('[aria-label="deleted-data.back"]');
     expect(back).not.toBeNull();
-    expect(back?.textContent?.trim()).toBe('');
+    expect(back?.textContent?.trim()).toBe('deleted-data.back');
+    expect(back?.closest('header')).toBe(title.closest('header'));
+    wrapper.scrollTop = 35;
     await showDeleted(wrapper, false);
-    expect(wrapper.querySelector('.normal-records')).not.toBeNull();
+    expect(wrapper.querySelector('.normal-records')).toBe(records);
+    expect(records.parentElement?.style.display).not.toBe('none');
+    expect(wrapper.querySelector('[aria-label="normal-search"]')).toBe(search);
+    expect((search as HTMLInputElement).value).toBe('draft');
+    expect(wrapper.scrollTop).toBe(157);
     expect(wrapper.querySelector('.records')).toBeNull();
+    expect(restored).not.toHaveBeenCalled();
   });
 
   it('shows the summary between the title and the search, and hides it with the deleted view', async () => {
@@ -244,7 +277,7 @@ describe('business deleted-data view', () => {
     expect(summary.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await showDeleted(wrapper);
-    expect(wrapper.querySelector('.normal-summary')).toBeNull();
+    expect(summary.parentElement?.style.display).toBe('none');
   });
 
   it('pads the content area itself and places it right after the search bar', async () => {
@@ -290,6 +323,60 @@ describe('business deleted-data view', () => {
     expect(wrapper.querySelector('.page-refresh')).toBeNull();
   });
 
+  it.each(['right', 'bottom'])(
+    'keeps the main list under the %s drawer and locks its mode until close',
+    async (viewMode) => {
+      granted.value = ['system:user:deleted:list'];
+      api.list.mockResolvedValueOnce({ viewMode, items: [], total: 0 });
+      const opened = vi.fn();
+      const wrapper = createView({ onOpenDeleted: opened });
+      const main = wrapper.querySelector('.normal-records')!;
+      await showDeleted(wrapper);
+      const drawer = wrapper.querySelector('aside')!;
+      expect(drawer.dataset.placement).toBe(viewMode);
+      expect(drawer.textContent).toContain('Users');
+      expect(drawer.textContent).toContain('deleted-data.open');
+      expect(main.parentElement?.style.display).not.toBe('none');
+      expect(wrapper.querySelector('h1')?.textContent).toBe('Users');
+      expect(opened).toHaveBeenCalledOnce();
+      drawer.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await flushPromises();
+      expect(api.list).toHaveBeenCalledTimes(2);
+      expect(wrapper.querySelector('aside')).toBe(drawer);
+      drawer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await flushPromises();
+      expect(wrapper.querySelector('aside')).toBeNull();
+      expect(wrapper.querySelector('.normal-records')).toBe(main);
+      expect(restored).not.toHaveBeenCalled();
+      await showDeleted(wrapper);
+      expect(wrapper.querySelector('[aria-label="deleted-data.back"]')).not.toBeNull();
+      expect(wrapper.querySelector('aside')).toBeNull();
+    },
+  );
+
+  it('keeps a drawer open while a confirmation is pending and allows the mask after cancel', async () => {
+    granted.value = ['system:user:deleted:list', 'system:user:deleted:restore'];
+    api.list.mockResolvedValueOnce({ viewMode: 'bottom', items: [{ id: '7' }], total: 1 });
+    const wrapper = createView();
+    await showDeleted(wrapper);
+    const drawer = wrapper.querySelector('aside')!;
+    const button = (key: string) =>
+      [...drawer.querySelectorAll('button')].find((b) => b.textContent?.trim() === key)!;
+    button('deleted-data.restore').click();
+    await flushPromises();
+    drawer.click();
+    drawer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(button('common.collapse').disabled).toBe(true);
+    await flushPromises();
+    expect(drawer.isConnected).toBe(true);
+    api.confirm.mock.calls[0]![0].onCancel();
+    await nextTick();
+    drawer.click();
+    await flushPromises();
+    expect(drawer.isConnected).toBe(false);
+    expect(api.restore).not.toHaveBeenCalled();
+  });
+
   it('keeps authorized bulk actions visible and disabled until rows are selected', async () => {
     granted.value = [
       'system:user:deleted:list',
@@ -332,6 +419,7 @@ describe('business deleted-data view', () => {
   it('explains retained history and blocks permanent deletion even with an action grant', async () => {
     granted.value = ['system:user:deleted:list', 'system:user:deleted:purge'];
     api.list.mockResolvedValue({
+      viewMode: 'inline',
       items: [
         {
           id: '42',
@@ -413,9 +501,24 @@ describe('business deleted-data view', () => {
     expect(wrapper.textContent).not.toContain('private');
     expect(Boolean(wrapper.querySelector('.records'))).toBe(false);
   });
+  it('removes an open drawer immediately when the view grant is revoked', async () => {
+    granted.value = ['system:user:deleted:list'];
+    api.list.mockResolvedValueOnce({ viewMode: 'right', items: [{ id: 'private' }], total: 1 });
+    const wrapper = createView();
+    await showDeleted(wrapper);
+    expect(wrapper.querySelector('aside')?.textContent).toContain('private');
+    granted.value = [];
+    await nextTick();
+    expect(wrapper.querySelector('aside')).toBeNull();
+    expect(wrapper.textContent).not.toContain('private');
+    expect(wrapper.querySelector('[aria-label="deleted-data.open"]')).toBeNull();
+    expect(restored).not.toHaveBeenCalled();
+  });
+
   it('disables restoration when the historical relationship batch is missing', async () => {
     granted.value = ['system:user:deleted:list', 'system:user:deleted:restore'];
     api.list.mockResolvedValue({
+      viewMode: 'inline',
       items: [
         {
           id: 'old',

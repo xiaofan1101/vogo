@@ -212,7 +212,7 @@ function itemTableChange(pagination: { current: number; pageSize: number }) {
   changeItemPage(pagination.current, pagination.pageSize);
 }
 
-function handleDataViewChange() {
+function clearBatchSelections() {
   clearAppBatchSelection();
   clearItemBatchSelection();
 }
@@ -273,7 +273,7 @@ async function appSaved(id: string, creating: boolean) {
       'config-center:item',
     ]"
     @restored="refresh"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelections"
   >
     <template v-if="!selectedApp" #extra>
       <ListCreateButton @click="openAppEditor()">

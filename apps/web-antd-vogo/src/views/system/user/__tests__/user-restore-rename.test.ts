@@ -33,7 +33,7 @@ vi.mock('#/composables/use-field-access', () => ({
 }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
-    emits: ['change', 'restored'],
+    emits: ['openDeleted', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
       return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
     },

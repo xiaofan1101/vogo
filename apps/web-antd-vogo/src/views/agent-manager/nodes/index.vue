@@ -274,13 +274,6 @@ onMounted(async () => {
   await loadData();
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 useFieldAccess('agent-manager:node');
 </script>
 
@@ -290,7 +283,7 @@ useFieldAccess('agent-manager:node');
     :description="$t('agent-manager.nodes.description')"
     resource="agent-manager:node"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form v-access:code="'agent-manager:node:list'" layout="inline" @submit.prevent="search">

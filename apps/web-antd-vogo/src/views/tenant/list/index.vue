@@ -351,13 +351,6 @@ onMounted(() => {
   loadData();
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  pagination.current = 1;
-  void refresh();
-}
-
 useFieldAccess('tenant');
 
 function rowActions(record: TenantApi.Item) {
@@ -430,7 +423,7 @@ function rowActions(record: TenantApi.Item) {
     resource="tenant"
     :resources="['tenant', 'tenant:quota']"
     @restored="refresh"
-    @change="handleDataViewChange"
+    @open-deleted="clearSelection"
   >
     <template v-if="canBatchStatus" #batch>
       <TableBatchActions

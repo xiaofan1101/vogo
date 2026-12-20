@@ -187,11 +187,6 @@ onMounted(async () => {
   }
 });
 
-function handleDataViewChange() {
-  pagination.current = 1;
-  void loadData();
-}
-
 useFieldAccess('job-center:execution');
 </script>
 
@@ -209,7 +204,6 @@ useFieldAccess('job-center:execution');
       'job-center:log',
     ]"
     @restored="loadData"
-    @change="handleDataViewChange"
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="search">

@@ -220,14 +220,6 @@ onMounted(() => {
   loadData();
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 useFieldAccess('tenant:package');
 function moreActions(record: TenantPackageApi.Item) {
   return [
@@ -254,7 +246,7 @@ function moreActions(record: TenantPackageApi.Item) {
     :title="$t('tenant.package.title')"
     resource="tenant:package"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">

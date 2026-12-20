@@ -1,6 +1,5 @@
 {
   "normal": "Registros ativos",
-  "deleted": "Excluídos",
   "deletedBy": "Excluído por",
   "deletedAt": "Excluído em",
   "search": "Pesquise por nome de negócio ou código",
@@ -124,7 +123,7 @@
   "restoreJobNotice": "As tarefas restauradas permanecem desativadas, com o acionamento por API desligado. Reconfigure-as antes de ativar; execuções anteriores não são reexecutadas.",
   "restoreDraftNotice": "Restaura o item do espaço de trabalho e avança a versão do rascunho, sem publicar.",
   "open": "Dados excluídos",
-  "back": "Voltar aos dados ativos",
+  "back": "Voltar à lista",
   "missingDeletionBatch": "O lote de exclusão está incompleto. Este registro não pode ser restaurado com segurança.",
   "missingParentSnapshot": "O instantâneo do registro pai está ausente. Este registro não pode ser restaurado com segurança."
 }

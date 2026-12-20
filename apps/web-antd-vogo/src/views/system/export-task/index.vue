@@ -286,17 +286,11 @@ onBeforeUnmount(() => {
   stopRefresh();
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  pagination.current = 1;
-  void refresh();
-}
-
 useFieldAccess('system:export-task');
 </script>
 
 <template>
-  <BusinessDataView :title="$t('operations.export.title')" @change="handleDataViewChange">
+  <BusinessDataView :title="$t('operations.export.title')">
     <template v-if="canBatch" #batch
       ><TableBatchActions
         :busy="loading"

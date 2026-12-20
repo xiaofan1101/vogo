@@ -1,6 +1,5 @@
 {
   "normal": "Datos activos",
-  "deleted": "Eliminados",
   "deletedBy": "Eliminado por",
   "deletedAt": "Fecha de eliminación",
   "search": "Buscar por nombre de negocio o código",
@@ -124,7 +123,7 @@
   "restoreJobNotice": "Las tareas restauradas permanecen desactivadas y con la activación por API cerrada; vuelva a configurarlas. Las ejecuciones pasadas no se recuperan.",
   "restoreDraftNotice": "Solo restaura la configuración del área de trabajo y actualiza la versión del borrador, sin publicarla.",
   "open": "Datos eliminados",
-  "back": "Volver a los datos activos",
+  "back": "Volver a la lista",
   "missingDeletionBatch": "El lote de eliminación del registro está incompleto, por lo que no se puede restaurar de forma segura.",
   "missingParentSnapshot": "Falta la instantánea del registro padre original, por lo que no se puede restaurar de forma segura."
 }

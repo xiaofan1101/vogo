@@ -14,6 +14,7 @@ type GetListReq struct {
 }
 
 type GetListRes struct {
-	Items []Item `json:"items"`
-	Total int    `json:"total"`
+	Items    []Item `json:"items"`
+	Total    int    `json:"total"`
+	ViewMode string `json:"viewMode" dc:"平台统一的打开方式：inline 原位切换、right 右侧抽屉、bottom 底部抽屉"`
 }

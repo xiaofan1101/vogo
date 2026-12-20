@@ -1,6 +1,5 @@
 {
   "normal": "Dati attivi",
-  "deleted": "Eliminati",
   "deletedBy": "Eliminato da",
   "deletedAt": "Data di eliminazione",
   "search": "Cerca per nome o codice di business",
@@ -124,7 +123,7 @@
   "restoreJobNotice": "Dopo il ripristino l'attività resta disabilitata e l'avvio tramite API resta disattivato, quindi va riconfigurata; le esecuzioni passate non vengono recuperate.",
   "restoreDraftNotice": "Ripristina solo la configurazione nell'area di lavoro e aggiorna la versione della bozza, senza pubblicarla.",
   "open": "Dati eliminati",
-  "back": "Torna ai dati attivi",
+  "back": "Torna all’elenco",
   "missingDeletionBatch": "Il batch di eliminazione del record è incompleto: impossibile ripristinarlo in sicurezza.",
   "missingParentSnapshot": "Manca lo snapshot del record padre originale: impossibile ripristinarlo in sicurezza."
 }

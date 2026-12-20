@@ -117,14 +117,6 @@ function dataScopeLabel(scope: number) {
   return labels[scope] || $t('system.texts.unknown');
 }
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 async function loadData() {
   loading.value = true;
   const sortRequest = sorting.start();
@@ -254,7 +246,7 @@ useFieldAccess('system:role');
       { key: 'name', title: $t('system.texts.roleName') },
       { key: 'code', title: $t('system.texts.roleCode') },
     ]"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
     @restored="loadData"
   >
     <template #search>

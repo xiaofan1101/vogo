@@ -308,13 +308,6 @@ onMounted(async () => {
   await Promise.all([loadData(), loadOptions()]);
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
 const initialListSearch = { ...search };
 const {
   sorting,
@@ -368,7 +361,7 @@ function moreActions(record: MemberApi.NoticeItem) {
     :title="$t('operations.member.noticeManagementTitle')"
     resource="member:notice"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form

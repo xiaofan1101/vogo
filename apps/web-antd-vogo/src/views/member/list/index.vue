@@ -217,13 +217,6 @@ function handleTableChange(pag: TablePaginationConfig) {
 
 onMounted(() => Promise.all([loadData(), loadLevelOptions(), loadGroupOptions()]));
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
 const initialListSearch = { ...searchForm };
 const {
   sorting,
@@ -352,7 +345,7 @@ function moreActions(record: MemberApi.MemberItem) {
     :title="$t('member.list.title')"
     resource="member:tenant-member"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">

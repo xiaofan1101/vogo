@@ -18,18 +18,28 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // Settings 返回当前租户在系统配置页可维护的配置及其生效值。
 // 平台级配置只对平台租户可见；租户没有设置的可继承配置显示平台值。
 func (s *Service) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	defs := visibleDefinitions(tenant)
-	keys := make([]string, 0, len(defs))
-	for _, def := range defs {
-		keys = append(keys, def.Key)
-	}
-	own, err := s.tenantValues(ctx, tenant, keys)
+	var defs []Definition
+	var own map[string]string
+	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		admin, err := systemaccess.CurrentPlatformAdminTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		defs = visibleDefinitions(tenant, admin)
+		keys := make([]string, 0, len(defs))
+		for _, def := range defs {
+			keys = append(keys, def.Key)
+		}
+		own, err = configValuesTx(ctx, tx, tenant, keys)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -177,6 +187,16 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.ConfigUpdateInput
 	}
 	userId := bizctx.UserID(ctx)
 	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		// changed 同时包含保存和重置的键。连同其他配置一起提交时也必须整批拒绝。
+		if slices.Contains(changed, DeletedDataViewModeKey) {
+			admin, err := systemaccess.CurrentPlatformAdminTx(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if !admin {
+				return inputerror.New(consts.CodeNoPermission, "config.platform_admin_only")
+			}
+		}
 		if backupStorage != nil {
 			if err := backupStorageGuard.CheckTx(ctx, tx, backupStorage.id, backupStorage.fingerprint); err != nil {
 				return err
@@ -249,12 +269,11 @@ func encryptSecretValues(ctx context.Context, tenant string, values map[string]s
 	return stored, nil
 }
 
-func visibleDefinitions(tenant string) []Definition {
-	defs := Definitions()
-	if tenant == consts.DefaultTenantId {
-		return defs
-	}
-	return slices.DeleteFunc(defs, func(def Definition) bool { return def.Platform })
+func visibleDefinitions(tenant string, platformAdmin bool) []Definition {
+	return slices.DeleteFunc(Definitions(), func(def Definition) bool {
+		return (def.Platform && tenant != consts.DefaultTenantId) ||
+			(def.Key == DeletedDataViewModeKey && !platformAdmin)
+	})
 }
 
 func writableDefinition(tenant, key string) (Definition, error) {

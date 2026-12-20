@@ -262,14 +262,6 @@ onMounted(async () => {
   }
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 useFieldAccess('job-center:job');
 function moreActions(record: JobCenterApi.Job) {
   return [
@@ -301,7 +293,7 @@ function moreActions(record: JobCenterApi.Job) {
     resource="job-center:job"
     :resources="['job-center:job', 'job-center:dependency']"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="search">

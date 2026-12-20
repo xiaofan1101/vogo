@@ -21,13 +21,15 @@ import (
 	"vogo/internal/model"
 )
 
-// 平台运行参数：任务中心、Agent中心、邮件发送，以及跨域、可信代理、入口页 CSP、外连 HTTP 这些部署级安全设置
+// 平台运行参数：已删除数据打开方式、任务中心、Agent中心、邮件发送，以及跨域、可信代理、入口页 CSP、外连 HTTP 这些部署级安全设置
 // （「系统配置」里只有平台能改的几组）。原来写在配置文件里，现在放后台，不填用定义里的默认值。
 //
 // 各模块通过 PlatformRuntimeInt 等读进程内快照，或用 OnPlatformRuntimeChange 在值变化时重新应用。快照在启动时
 // （ApplyRuntime）、每分钟定时刷新时和本机保存这些配置后重新读取：本机保存立即生效，其他服务器最迟一分钟后生效。
 // 读不到数据库时沿用上一次的值，从未读到时用默认值，数据库出问题时程序照常按默认值运行。
 const (
+	DeletedDataViewModeKey = "system.deletedDataViewMode"
+
 	JobGroup   = "job"
 	AgentGroup = "agent"
 	MailGroup  = "mail"
@@ -88,6 +90,7 @@ func platformNumber(key, group string, value, minimum, maximum int64) Definition
 
 // platformRuntimeDefinitions 是平台运行参数的定义，取值范围沿用原来配置文件的校验。
 var platformRuntimeDefinitions = []Definition{
+	{Key: DeletedDataViewModeKey, Group: "basic", Kind: KindSelect, Default: "right", Options: []string{"inline", "right", "bottom"}, Platform: true},
 	platformNumber(JobSchedulerIntervalMsKey, JobGroup, 1000, 100, 60000),
 	platformNumber(JobMisfireGraceMsKey, JobGroup, 2000, 100, 300000),
 	platformNumber(JobSchedulerBatchSizeKey, JobGroup, 50, 1, 1000),
@@ -200,6 +203,12 @@ func runtimeInt(key, raw string) int {
 // PlatformRuntimeString 返回文本参数的当前值（去掉首尾空白）。
 func (s *Service) PlatformRuntimeString(key string) string {
 	return strings.TrimSpace(platformRuntimeValue(key))
+}
+
+// DeletedDataViewMode 只下发平台选定的打开方式，不接受租户或用户覆盖。
+func (s *Service) DeletedDataViewMode() string {
+	def, _ := DefinitionFor(DeletedDataViewModeKey)
+	return validOr(def, s.PlatformRuntimeString(def.Key), def.Default)
 }
 
 // PlatformRuntimeLines 返回多行参数（每行一项）的当前值，去掉空行。

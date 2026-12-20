@@ -19,6 +19,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemconfig "vogo/internal/service/system/config"
 	systemopenapi "vogo/internal/service/system/openapi"
 	systemorg "vogo/internal/service/system/org"
 	systemrole "vogo/internal/service/system/role"
@@ -117,6 +118,7 @@ func TestDeletedDataMissingDependencyRollsBackRestorePostgres(t *testing.T) {
 }
 
 func TestDeletedDataRoleGrantAndDataScopePostgres(t *testing.T) {
+	t.Cleanup(systemconfig.SetPlatformRuntimeValuesForTest(context.Background(), map[string]string{systemconfig.DeletedDataViewModeKey: "bottom"}))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
@@ -129,7 +131,7 @@ func TestDeletedDataRoleGrantAndDataScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if list.Total != 1 || len(list.Items) != 1 {
+		if list.ViewMode != "bottom" || list.Total != 1 || len(list.Items) != 1 {
 			return fmt.Errorf("delegated view grant returned %+v", list)
 		}
 		mutation := &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}

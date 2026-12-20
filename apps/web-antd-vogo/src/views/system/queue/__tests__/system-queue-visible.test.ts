@@ -21,7 +21,7 @@ vi.mock('#/locales', () => ({
 }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
-    emits: ['change', 'restored'],
+    emits: ['openDeleted', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
       return () =>
         h('main', [

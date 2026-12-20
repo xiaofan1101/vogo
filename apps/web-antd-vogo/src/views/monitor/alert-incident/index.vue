@@ -174,11 +174,6 @@ function handleReset() {
 
 onMounted(loadData);
 
-function handleDataViewChange() {
-  pagination.current = 1;
-  void refresh();
-}
-
 useFieldAccess('monitor:alert-incident');
 </script>
 
@@ -188,7 +183,7 @@ useFieldAccess('monitor:alert-incident');
     :title="$t('operations.alert.incidentTitle')"
     resource="monitor:alert-incident"
     @restored="refresh"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template v-if="canBatch" #batch
       ><TableBatchActions

@@ -203,12 +203,6 @@ onMounted(() => {
   loadData();
 });
 
-function handleDataViewChange() {
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 useFieldAccess('system:notice');
 </script>
 
@@ -218,7 +212,7 @@ useFieldAccess('system:notice');
     :title="$t('navigation.NoticeManagement')"
     resource="system:notice"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">

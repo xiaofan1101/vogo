@@ -89,14 +89,6 @@ const {
   statusRequest: (ids, enabled) => setPostStatusApi(ids, enabled ? 1 : 2),
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 async function loadData() {
   loading.value = true;
   const sortRequest = sorting.start();
@@ -208,7 +200,7 @@ useFieldAccess('system:post');
       { key: 'name', title: $t('system.texts.postName') },
       { key: 'code', title: $t('system.texts.postCode') },
     ]"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
     @restored="loadData"
   >
     <template #search>

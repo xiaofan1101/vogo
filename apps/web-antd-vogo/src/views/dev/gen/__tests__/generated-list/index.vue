@@ -163,12 +163,6 @@ function handleTableChange(pag: { current?: number; pageSize?: number }) {
   loadData();
 }
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  pagination.current = 1;
-  void refresh();
-}
-
 function handleReset() {
   sorting.reset();
   searchForm.value = {};
@@ -222,7 +216,7 @@ useFieldAccess('gencheck:admin-role');
     :title="$t('gencheck.generated.admin_role.title')"
     resource="gencheck:admin-role"
     :fields="deletedFields"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
     @restored="loadData"
   >
     <template #search>

@@ -330,13 +330,6 @@ onMounted(async () => {
   await loadData();
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  pagination.current = 1;
-  void refresh();
-}
-
 useFieldAccess('tenant:order');
 </script>
 
@@ -347,7 +340,7 @@ useFieldAccess('tenant:order');
     resource="tenant:order"
     :resources="['tenant:order', 'tenant:contract', 'tenant:invoice']"
     @restored="refresh"
-    @change="handleDataViewChange"
+    @open-deleted="clearSelection"
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">

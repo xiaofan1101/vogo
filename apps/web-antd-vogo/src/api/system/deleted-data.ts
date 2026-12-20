@@ -1,6 +1,7 @@
 import { requestClient } from '#/api/request';
 
 export namespace DeletedDataApi {
+  export type ViewMode = 'bottom' | 'inline' | 'right';
   export type Action = 'purge' | 'restore';
   export interface Item {
     id: string;
@@ -30,10 +31,11 @@ export namespace DeletedDataApi {
 }
 
 export function getDeletedDataListApi(params: DeletedDataApi.ListParams) {
-  return requestClient.get<{ items: DeletedDataApi.Item[]; total: number }>(
-    '/admin/deleted-data/list',
-    { params },
-  );
+  return requestClient.get<{
+    items: DeletedDataApi.Item[];
+    total: number;
+    viewMode: DeletedDataApi.ViewMode;
+  }>('/admin/deleted-data/list', { params });
 }
 
 export function previewDeletedDataApi(

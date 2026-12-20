@@ -375,14 +375,6 @@ onBeforeUnmount(() => {
   void largeUploads.stopAll();
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 const access = useFieldAccess('system:attachment');
 </script>
 
@@ -392,7 +384,7 @@ const access = useFieldAccess('system:attachment');
     :title="$t('system.texts.fileManagement')"
     resource="system:attachment"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #summary>
       <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" data-attachment-usage>

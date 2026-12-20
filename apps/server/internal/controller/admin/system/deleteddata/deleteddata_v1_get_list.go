@@ -18,5 +18,5 @@ func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.Get
 	for _, item := range output.Items {
 		items = append(items, v1.Item{Id: item.Id, Values: item.Values, DeletedAt: item.DeletedAt, DeletedBy: item.DeletedBy, RestoreBlockedReason: item.RestoreBlockedReason, PurgeBlockedReason: item.PurgeBlockedReason})
 	}
-	return &v1.GetListRes{Items: items, Total: output.Total}, nil
+	return &v1.GetListRes{Items: items, Total: output.Total, ViewMode: output.ViewMode}, nil
 }

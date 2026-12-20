@@ -31,6 +31,7 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemaccess "vogo/internal/service/system/access"
 	systemattachment "vogo/internal/service/system/attachment"
+	systemconfig "vogo/internal/service/system/config"
 	systemdict "vogo/internal/service/system/dict"
 	systemguard "vogo/internal/service/system/guard"
 	systemorg "vogo/internal/service/system/org"
@@ -182,7 +183,7 @@ func (s *Service) List(ctx context.Context, input *model.DeletedDataListInput) (
 	if input == nil || input.Page < 1 || input.PageSize < 1 || input.PageSize > 100 || len([]rune(input.Keyword)) > 200 {
 		return nil, inputerror.Invalid("recycle.query_invalid")
 	}
-	output := &model.DeletedDataListOutput{Items: []model.DeletedDataItem{}}
+	output := &model.DeletedDataListOutput{Items: []model.DeletedDataItem{}, ViewMode: systemconfig.New().DeletedDataViewMode()}
 	ctx, err := deletedTargetContext(ctx, input.Resource, "list", input.TargetTenantId)
 	if err != nil {
 		return nil, err

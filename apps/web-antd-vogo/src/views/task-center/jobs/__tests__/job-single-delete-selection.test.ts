@@ -26,10 +26,9 @@ vi.mock('#/api/job-center', () => ({
 }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/utils/complete-list-filter-fields', () => ({ completeListFilterFields: () => [] }));
-// 声明事件，免得 @change 落到根元素上，被表格勾选框冒泡上来的原生 change 事件触发。
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
-    emits: ['change', 'restored'],
+    emits: ['openDeleted', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
       return () =>
         h('main', [

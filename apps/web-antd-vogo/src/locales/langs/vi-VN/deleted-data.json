@@ -1,6 +1,5 @@
 {
   "normal": "Dữ liệu đang dùng",
-  "deleted": "Đã xóa",
   "deletedBy": "Người xóa",
   "deletedAt": "Thời gian xóa",
   "search": "Tìm theo tên hoặc mã nghiệp vụ",
@@ -124,7 +123,7 @@
   "restoreJobNotice": "Tác vụ sau khi khôi phục vẫn ở trạng thái tắt, lối kích hoạt qua API vẫn đóng và cần cấu hình lại; các lần thực thi trong quá khứ sẽ không được chạy bù.",
   "restoreDraftNotice": "Chỉ khôi phục cấu hình trong không gian làm việc và cập nhật phiên bản nháp, không phát hành cấu hình.",
   "open": "Dữ liệu đã xóa",
-  "back": "Quay lại dữ liệu đang dùng",
+  "back": "Quay lại danh sách",
   "missingDeletionBatch": "Lô xóa của bản ghi không đầy đủ, không thể khôi phục an toàn.",
   "missingParentSnapshot": "Bản ghi thiếu ảnh chụp của bản ghi cha gốc, không thể khôi phục an toàn."
 }

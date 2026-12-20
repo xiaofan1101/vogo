@@ -1,6 +1,5 @@
 {
   "normal": "Normal veriler",
-  "deleted": "Silinenler",
   "deletedBy": "Silen",
   "deletedAt": "Silinme zamanı",
   "search": "İş adı veya kodla ara",
@@ -124,7 +123,7 @@
   "restoreJobNotice": "Geri yüklenen görevler devre dışı kalır ve API tetikleme girişi kapalı kalır, yeniden yapılandırılması gerekir; geçmiş yürütmeler telafi amacıyla yeniden çalıştırılmaz.",
   "restoreDraftNotice": "Yalnızca çalışma alanındaki yapılandırma geri yüklenir ve taslak sürüm güncellenir; yapılandırma yayınlanmaz.",
   "open": "Silinen veriler",
-  "back": "Normal verilere dön",
+  "back": "Listeye dön",
   "missingDeletionBatch": "Kaydın silme grubu eksik, güvenli şekilde geri yüklenemez.",
   "missingParentSnapshot": "Kayıtta özgün üst kaydın anlık görüntüsü eksik, güvenli şekilde geri yüklenemez."
 }

@@ -214,7 +214,7 @@ const siblingOrder = useSiblingOrder(
       { key: 'path', title: $t('system.texts.routePath') },
       { key: 'auth_code', title: $t('system.texts.permissionIdentifier') },
     ]"
-    @change="clearBatchSelection"
+    @open-deleted="clearBatchSelection"
     @restored="loadData"
   >
     <template #search>

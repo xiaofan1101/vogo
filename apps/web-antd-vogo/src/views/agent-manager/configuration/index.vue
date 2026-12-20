@@ -284,13 +284,9 @@ function loadPermittedLists() {
   ]);
 }
 
-function handleDataViewChange() {
-  sorting.reset(true);
+function clearBatchSelections() {
   clearConfigurationBatchSelection();
   clearAuthorityBatchSelection();
-  configurationPagination.current = 1;
-  authorityPagination.current = 1;
-  void loadPermittedLists();
 }
 
 useFieldAccess('agent-manager:configuration');
@@ -332,7 +328,7 @@ async function reloadConfiguration() {
       'agent-manager:enrollment',
     ]"
     @restored="loadPermittedLists"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelections"
   >
     <div v-if="canViewPage">
       <a-tabs v-model:active-key="activeTab">

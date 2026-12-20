@@ -43,7 +43,7 @@ vi.mock('#/composables/use-dict-options', async () => {
 });
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
-    emits: ['change', 'restored'],
+    emits: ['openDeleted', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
       return () =>
         h('main', [slots.extra?.(), slots.search?.(), slots.batch?.(), slots.default?.()]);

@@ -1,6 +1,5 @@
 {
   "normal": "正常資料",
-  "deleted": "已刪除",
   "deletedBy": "刪除者",
   "deletedAt": "刪除時間",
   "search": "搜尋業務名稱或代碼",
@@ -124,7 +123,7 @@
   "restoreJobNotice": "任務還原後維持停用，API 觸發入口維持關閉，需要重新設定；不會補執行歷史執行。",
   "restoreDraftNotice": "只還原工作區中的設定並更新草稿版本，不會發布設定。",
   "open": "已刪除資料",
-  "back": "返回正常資料",
+  "back": "返回列表",
   "missingDeletionBatch": "紀錄的刪除批次不完整，無法安全還原。",
   "missingParentSnapshot": "紀錄缺少原上層紀錄的快照，無法安全還原。"
 }

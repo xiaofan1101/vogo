@@ -248,13 +248,6 @@ onMounted(async () => {
   loadData();
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 useFieldAccess('dev:gen');
 </script>
 
@@ -263,7 +256,7 @@ useFieldAccess('dev:gen');
     :title="$t('dev.texts.codeGeneration')"
     resource="dev:gen"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">

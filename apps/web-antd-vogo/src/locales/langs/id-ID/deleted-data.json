@@ -1,6 +1,5 @@
 {
   "normal": "Data normal",
-  "deleted": "Dihapus",
   "deletedBy": "Dihapus oleh",
   "deletedAt": "Waktu dihapus",
   "search": "Cari nama atau kode bisnis",
@@ -124,7 +123,7 @@
   "restoreJobNotice": "Setelah dipulihkan, tugas tetap nonaktif dan pemicu API tetap tertutup sehingga perlu dikonfigurasi ulang; eksekusi historis tidak akan dijalankan ulang.",
   "restoreDraftNotice": "Hanya memulihkan konfigurasi di ruang kerja dan memperbarui versi draf, tanpa menerbitkan konfigurasi.",
   "open": "Data terhapus",
-  "back": "Kembali ke data normal",
+  "back": "Kembali ke daftar",
   "missingDeletionBatch": "Batch penghapusan catatan tidak lengkap, sehingga tidak dapat dipulihkan dengan aman.",
   "missingParentSnapshot": "Catatan tidak memiliki snapshot catatan induk asli, sehingga tidak dapat dipulihkan dengan aman."
 }

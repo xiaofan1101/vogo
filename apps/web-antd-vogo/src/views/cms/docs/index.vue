@@ -321,13 +321,9 @@ function handleDocumentReset() {
 
 onMounted(loadData);
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
+function clearBatchSelections() {
   clearCategoryBatchSelection();
   clearDocumentBatchSelection();
-  pagination.current = 1;
-  void loadData();
 }
 
 useFieldAccess('cms:doc');
@@ -340,7 +336,7 @@ useFieldAccess('cms:doc');
     resource="cms:doc"
     :resources="['cms:doc', 'cms:doc-category']"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelections"
   >
     <div v-access:code="'cms:doc:list'">
       <div class="docs-layout">

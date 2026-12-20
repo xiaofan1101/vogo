@@ -31,17 +31,17 @@ vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/composables/use-field-access', () => ({
   useFieldAccess: () => ({ canEdit: () => true, canView: () => true }),
 }));
-// 用两个按钮代替数据视图切换和回收站恢复后发出的事件。
+// 模拟打开已删除数据和恢复成功两个事件。
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
-    emits: ['change', 'restored'],
+    emits: ['openDeleted', 'restored'],
     setup(
       _: unknown,
-      { emit, slots }: { emit: (event: 'change' | 'restored') => void; slots: Slots },
+      { emit, slots }: { emit: (event: 'openDeleted' | 'restored') => void; slots: Slots },
     ) {
       return () =>
         h('main', [
-          h('button', { 'data-view-event': 'change', onClick: () => emit('change') }),
+          h('button', { 'data-view-event': 'openDeleted', onClick: () => emit('openDeleted') }),
           h('button', { 'data-view-event': 'restored', onClick: () => emit('restored') }),
           slots.default?.(),
         ]);
@@ -77,7 +77,7 @@ async function mountPage(codes: string[]) {
   await flush();
 }
 
-async function emitDataViewEvent(event: 'change' | 'restored') {
+async function emitDataViewEvent(event: 'openDeleted' | 'restored') {
   document.querySelector<HTMLButtonElement>(`[data-view-event="${event}"]`)!.click();
   await flush();
 }
@@ -152,26 +152,23 @@ describe('agent configuration page access', () => {
     expect(state.authorities).not.toHaveBeenCalled();
   });
 
-  // 切换数据视图、从回收站恢复后重新加载时，也只请求有权限的列表，不发出会被后端拒绝的请求。
-  describe.each(['change', 'restored'] as const)('after the data view emits %s', (event) => {
-    it('reloads only the CA list for CA managers', async () => {
-      await mountPage(['agent-manager:ca:manage']);
-      state.authorities.mockClear();
+  it('keeps the authorized CA list on open and only reloads it after restoring', async () => {
+    await mountPage(['agent-manager:ca:manage']);
+    state.authorities.mockClear();
+    await emitDataViewEvent('openDeleted');
+    expect(state.authorities).not.toHaveBeenCalled();
+    await emitDataViewEvent('restored');
+    expect(state.authorities).toHaveBeenCalledOnce();
+    expect(state.configurations).not.toHaveBeenCalled();
+  });
 
-      await emitDataViewEvent(event);
-
-      expect(state.authorities).toHaveBeenCalledTimes(1);
-      expect(state.configurations).not.toHaveBeenCalled();
-    });
-
-    it('reloads only the configuration list for package operators', async () => {
-      await mountPage(['agent-manager:configuration:package']);
-      state.configurations.mockClear();
-
-      await emitDataViewEvent(event);
-
-      expect(state.configurations).toHaveBeenCalledTimes(1);
-      expect(state.authorities).not.toHaveBeenCalled();
-    });
+  it('keeps the configuration list on open and only reloads it after restoring', async () => {
+    await mountPage(['agent-manager:configuration:package']);
+    state.configurations.mockClear();
+    await emitDataViewEvent('openDeleted');
+    expect(state.configurations).not.toHaveBeenCalled();
+    await emitDataViewEvent('restored');
+    expect(state.configurations).toHaveBeenCalledOnce();
+    expect(state.authorities).not.toHaveBeenCalled();
   });
 });

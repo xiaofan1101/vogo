@@ -29,10 +29,9 @@ vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { roles: [], u
 vi.mock('#/composables/use-field-access', () => ({
   useFieldAccess: () => ({ canEdit: () => true, canView: () => true, ready: computed(() => true) }),
 }));
-// 声明事件，免得 @change 落到根元素上，被页面里冒泡上来的原生 change 事件触发。
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
-    emits: ['change', 'restored'],
+    emits: ['openDeleted', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
       return () =>
         h('main', [slots.search?.(), slots.extra?.(), slots.actions?.(), slots.default?.()]);

@@ -385,12 +385,6 @@ function handleTableChange(pag: { current?: number; pageSize?: number }) {
   loadData();
 }
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  pagination.current = 1;
-  void refresh();
-}
-
 function handleReset() {
   sorting.reset();
   searchForm.value = {};
@@ -441,7 +435,7 @@ useFieldAccess('gencheck:gen-control-matrix');
     resource="gencheck:gen-control-matrix"
     :fields="deletedFields"
     :list-export="listExport"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
     @restored="loadData"
   >
     <template #search>

@@ -218,12 +218,6 @@ async function sendMessage() {
 
 onMounted(loadData);
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
 const initialListSearch = { ...search };
 const {
   sorting,
@@ -251,7 +245,7 @@ useFieldAccess('sms:template');
     :title="$t('operations.sms.templateTitle')"
     resource="sms:template"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form

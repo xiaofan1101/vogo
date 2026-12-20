@@ -132,6 +132,15 @@ describe('package list', () => {
     name.dispatchEvent(new Event('input', { bubbles: true }));
     await vi.waitFor(() => expect(batch().disabled).toBe(false));
     await vi.waitFor(() => expect(button(host, 'operations.common.export')).toBeDefined());
+    api.deleted.mockResolvedValue({ viewMode: 'inline', items: [], total: 0 });
+    button(header, 'deleted-data.open')!.click();
+    await vi.waitFor(() => expect(button(header, 'deleted-data.back')).toBeDefined());
+    button(header, 'deleted-data.back')!.click();
+    await nextTick();
+    expect(api.list).toHaveBeenCalledTimes(3);
+    expect(name.isConnected).toBe(true);
+    expect(name.value).toBe('Draft');
+    expect(checkbox().checked).toBe(false);
     button(form, 'common.refresh')!.click();
     await vi.waitFor(() => expect(api.list).toHaveBeenCalledTimes(4));
     expect(api.list).toHaveBeenLastCalledWith(
@@ -156,7 +165,7 @@ describe('package list', () => {
   });
 
   it('keeps the deleted view query independent and resets it to the first page', async () => {
-    api.deleted.mockResolvedValue({ items: [], total: 0 });
+    api.deleted.mockResolvedValue({ viewMode: 'inline', items: [], total: 0 });
     const host = await mount(['deleted:list']);
     button(host, 'deleted-data.open')!.click();
     const waitForResults = async (count: number) => {

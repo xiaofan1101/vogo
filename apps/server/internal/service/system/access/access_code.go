@@ -83,6 +83,21 @@ func RoleIdsForUserTx(ctx context.Context, tx gdb.TX, tenantId string, userId in
 	return roleIdsForUserModel(dao.AdminRole.Ctx(ctx).TX(tx), tenantId, userId)
 }
 
+// CurrentPlatformAdminTx 只认可平台租户里当前生效的内置超级管理员、管理员角色。
+// 系统配置的编辑权限也能授给普通角色，不能用它判断管理员身份。
+func CurrentPlatformAdminTx(ctx context.Context, tx gdb.TX) (bool, error) {
+	tenantID, userID := bizctx.TenantID(ctx), bizctx.UserID(ctx)
+	if tenantID != consts.DefaultTenantId || userID <= 0 {
+		return false, nil
+	}
+	count, err := effectiveUserRoleModel(dao.AdminRole.Ctx(ctx).TX(tx), tenantID).
+		Where("ur.user_id", userID).
+		Where("r.is_builtin", true).
+		WhereIn("r.code", []string{consts.RoleCodePlatformSuperAdmin, consts.RoleCodePlatformAdmin}).
+		Count()
+	return count > 0, err
+}
+
 func HasPlatformSuperRoleCode(tenantId string, roleCodes []string) bool {
 	if tenantId != consts.DefaultTenantId {
 		return false

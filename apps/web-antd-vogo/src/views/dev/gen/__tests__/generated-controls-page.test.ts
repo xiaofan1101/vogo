@@ -39,7 +39,7 @@ vi.mock('#/composables/use-field-access', () => ({
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     props: ['listExport'],
-    emits: ['change', 'restored'],
+    emits: ['openDeleted', 'restored'],
     setup(props: { listExport?: ListExport }, { slots }: { slots: Slots }) {
       return () => {
         ui.scope = props.listExport;

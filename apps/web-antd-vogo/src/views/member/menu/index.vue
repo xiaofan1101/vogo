@@ -91,10 +91,6 @@ const {
   statusRequest: (ids, enabled) => setMemberMenuStatusApi(ids, enabled ? 1 : 2),
 });
 
-function handleDataViewChange() {
-  clearBatchSelection();
-}
-
 async function loadData() {
   loading.value = true;
   try {
@@ -233,7 +229,7 @@ const siblingOrder = useSiblingOrder(
       { key: 'name', title: $t('operations.member.menuName') },
       { key: 'path', title: $t('operations.member.path') },
     ]"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
     @restored="loadData"
   >
     <template #search>

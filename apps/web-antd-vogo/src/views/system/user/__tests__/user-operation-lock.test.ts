@@ -53,10 +53,9 @@ vi.mock('#/api/system/dict-data', () => ({
 vi.mock('#/composables/use-field-access', () => ({
   useFieldAccess: () => ({ canEdit: () => true, canView: () => true, ready: computed(() => true) }),
 }));
-// 页面监听 change 事件；不声明时会落到根元素上，被表格勾选框冒泡的原生 change 触发。
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
-    emits: ['change', 'restored'],
+    emits: ['openDeleted', 'restored'],
     setup(_: unknown, { slots }: { slots: Slots }) {
       return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
     },

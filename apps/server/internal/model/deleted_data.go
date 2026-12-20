@@ -20,8 +20,9 @@ type DeletedDataItem struct {
 }
 
 type DeletedDataListOutput struct {
-	Items []DeletedDataItem `json:"items"`
-	Total int               `json:"total"`
+	Items    []DeletedDataItem `json:"items"`
+	Total    int               `json:"total"`
+	ViewMode string            `json:"viewMode"`
 }
 
 type DeletedDataMutationInput struct {

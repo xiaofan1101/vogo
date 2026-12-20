@@ -242,14 +242,6 @@ function handlePasswordChangeRequest(record: UserApi.Item) {
   });
 }
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 async function loadData() {
   if (!fieldsReady.value) return;
   loading.value = true;
@@ -595,7 +587,7 @@ function rowActions(record: UserApi.Item) {
       { key: 'username', title: $t('system.texts.username') },
       { key: 'real_name', title: $t('system.texts.name') },
     ]"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
     @restored="loadData"
   >
     <template #search>

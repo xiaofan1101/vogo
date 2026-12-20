@@ -270,12 +270,6 @@ function handleReset() {
 
 onMounted(loadData);
 
-function handleDataViewChange() {
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 const fieldAccess = useFieldAccess('monitor:alert-rule');
 </script>
 
@@ -284,7 +278,7 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
     :title="$t('operations.alert.ruleTitle')"
     resource="monitor:alert-rule"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form

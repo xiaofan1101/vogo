@@ -206,11 +206,6 @@ function handleTableChange(pag: TablePaginationConfig) {
 
 onMounted(loadData);
 
-function handleDataViewChange() {
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
 const initialListSearch = { ...searchForm };
 const {
   applied,
@@ -237,7 +232,7 @@ useFieldAccess('cms:article');
     :title="$t('cms.article.title')"
     resource="cms:article"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">

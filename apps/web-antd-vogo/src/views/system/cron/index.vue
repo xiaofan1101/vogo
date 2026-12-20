@@ -217,12 +217,6 @@ onMounted(() => {
   loadData();
 });
 
-function handleDataViewChange() {
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 useFieldAccess('system:cron');
 </script>
 
@@ -231,7 +225,7 @@ useFieldAccess('system:cron');
     :title="$t('system.texts.scheduledTasks')"
     resource="system:cron"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">

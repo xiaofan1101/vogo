@@ -98,14 +98,6 @@ const {
   statusRequest: (ids, enabled) => setMemberGroupStatusApi(ids, enabled ? 1 : 2),
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 async function loadData() {
   loading.value = true;
   const sortRequest = sorting.start();
@@ -220,7 +212,7 @@ useFieldAccess('member:group');
       { key: 'name', title: $t('operations.member.groupName') },
       { key: 'code', title: $t('operations.common.code') },
     ]"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
     @restored="loadData"
   >
     <template #search>

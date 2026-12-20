@@ -1,6 +1,5 @@
 {
   "normal": "Données actives",
-  "deleted": "Supprimées",
   "deletedBy": "Supprimé par",
   "deletedAt": "Supprimé le",
   "search": "Rechercher par nom métier ou code",
@@ -124,7 +123,7 @@
   "restoreJobNotice": "Les tâches restaurées restent désactivées et le déclenchement par API reste fermé ; elles doivent être reconfigurées. Les exécutions passées ne sont pas rattrapées.",
   "restoreDraftNotice": "Seule la configuration de l'espace de travail est restaurée et la version brouillon mise à jour ; aucune configuration n'est publiée.",
   "open": "Données supprimées",
-  "back": "Retour aux données actives",
+  "back": "Retour à la liste",
   "missingDeletionBatch": "Le lot de suppression de cet enregistrement est incomplet ; la restauration ne peut pas se faire en toute sécurité.",
   "missingParentSnapshot": "L'instantané de l'enregistrement parent est manquant ; la restauration ne peut pas se faire en toute sécurité."
 }

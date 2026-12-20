@@ -234,14 +234,6 @@ onMounted(() => {
   loadData();
 });
 
-function handleDataViewChange() {
-  sorting.reset(true);
-  listExport.value = undefined;
-  clearBatchSelection();
-  pagination.current = 1;
-  void loadData();
-}
-
 useFieldAccess('system:dict-type');
 </script>
 
@@ -252,7 +244,7 @@ useFieldAccess('system:dict-type');
     resource="system:dict-type"
     :resources="['system:dict-type', 'system:dict-data']"
     @restored="loadData"
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">

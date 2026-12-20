@@ -153,12 +153,6 @@ function handleTableChange(pag: { current?: number; pageSize?: number }) {
   loadData();
 }
 
-function handleDataViewChange() {
- sorting.reset(true);
-  pagination.current = 1;
-  void refresh();
-}
-
 function handleReset() {
  sorting.reset();
   searchForm.value = {};{{range .QueryFields}}{{if and .Range (or (eq .Kind "time") (eq .Kind "date"))}}
@@ -210,7 +204,7 @@ onMounted(loadData);
     resource="{{.Resource}}"
     :fields="deletedFields"{{if .HasExport}}
     :list-export="listExport"{{end}}
-    @change="handleDataViewChange"
+    @open-deleted="clearBatchSelection"
     @restored="loadData"
   >
     <template #search>

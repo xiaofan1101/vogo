@@ -91,6 +91,7 @@ export async function setPostStatusApi(ids: string[], status: number) {
 新的管理列表照岗位管理 `src/views/system/post/index.vue` 写：
 
 - 外框用 `BusinessDataView`。标题右侧按权限显示「已删除数据」，由 `resource` 指定资源。`#extra` 依次放导入、`ListCreateButton` 等页面操作，新增放在末尾。
+- 「已删除数据」的[打开方式](../design/2026-09-06-deleted-data-lifecycle.md#平台统一的打开方式)由平台统一配置。`BusinessDataView` 根据首次查询返回的 `viewMode` 选择原位切换、右侧抽屉或底部抽屉。页面用 `@open-deleted="clearBatchSelection"` 清空业务勾选，仅在 `@restored="loadData"` 时按已提交条件刷新原列表。打开和退出时保留原列表的排序、页码、草稿和导出条件。
 - 在 `#search` 中用 `<a-form layout="inline" @submit.prevent="handleSearch">` 包住筛选项和 `<ListSearchActions :loading="loading" @reset="handleReset" @refresh="refresh" />`。搜索按钮和回车共用表单提交。查询项带 `data-field="<字段>" data-field-query`，按字段权限隐藏。其余条件放进 `ListMoreFilters`，用 `completeListFilterFields` 和 `buildListFilterParams` 处理。
 - 搜索栏下方的 `#batch` 放勾选计数、取消选择和批量操作，`#actions` 放表格专用工具。外框自动在右侧提供导出入口。嵌入页签的列表用 `ListPageToolbar` 的同名插槽。直接引用公共组件，手写页面与生成页面共用一套实现。
 - 列定义写在 `index.vue` 的 `const columns = computed(() => [...])`，切换语言时标题会更新；每列写像素 `width`。通用列从 [`LIST_WIDTH`](../../../apps/web-antd-vogo/src/utils/list-column-width.ts) 选宽度，例如普通用户名用 `username`，带标签的用 `usernameWithBadge`。特殊列按实际内容、翻译后的表头和同一行可同时出现的按钮留空间，避免按当前页数据伸缩。末尾接 `...createAuditColumns()` 和操作列。

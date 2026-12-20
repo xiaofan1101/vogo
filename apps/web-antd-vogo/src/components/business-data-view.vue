@@ -3,7 +3,16 @@ import type { DeletedDataApi } from '#/api/system/deleted-data';
 import type { ListExport } from '#/composables/use-list-export';
 import type { TableExportSelection } from '#/composables/use-table-batch-selection';
 
-import { computed, onBeforeUnmount, reactive, ref, useSlots, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onDeactivated,
+  reactive,
+  ref,
+  useSlots,
+  watch,
+} from 'vue';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
@@ -25,6 +34,7 @@ import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
+import DeletedDataPanel from './deleted-data-panel.vue';
 import { deletedFieldWidth, deletedResourceFields } from './deleted-data-resources';
 import ListPageToolbar from './list-page-toolbar.vue';
 import ListSearchActions from './list-search-actions.vue';
@@ -49,7 +59,7 @@ const props = defineProps<{
   targetTenantId?: string;
   title?: string;
 }>();
-const emit = defineEmits<{ change: []; restored: [] }>();
+const emit = defineEmits<{ openDeleted: []; restored: [] }>();
 const slots = useSlots();
 
 const page = ref<HTMLElement>();
@@ -110,9 +120,13 @@ const canRestore = computed(
 const canPurge = computed(
   () => canView.value && hasAccessByCodes([`${resource.value}:deleted:purge`]),
 );
+// 首次查询一并取得平台的打开方式。一次查看期间保持容器不变，退出动画结束后再卸载。
+const viewMode = ref<DeletedDataApi.ViewMode>();
 const deleted = ref(false);
+const inline = computed(() => deleted.value && viewMode.value === 'inline');
 const keyword = ref('');
 const loading = ref(false);
+const opening = computed(() => loading.value && !viewMode.value);
 const busy = ref(false);
 const rows = ref<DeletedDataApi.Item[]>([]);
 const {
@@ -154,12 +168,76 @@ function reasonText(reason: string | undefined) {
 const selectedRestoreBlocked = computed(() =>
   selectedRows.value.some((row) => row.restoreBlockedReason),
 );
+// 窄屏可能滚动整页，宽屏则在表格或卡片列表内滚动。只在原位切换时暂存位置。
+let restoreScroll: (() => void) | undefined;
+function rememberScroll() {
+  const root = page.value;
+  if (!root) return;
+  const host = root.closest<HTMLElement>('[data-layout-region="scroll"]') ?? viewport.value;
+  const elements = [
+    ...root.querySelectorAll<HTMLElement>('.app-table--main .ant-table-content, .list-page-items'),
+  ];
+  if (host) elements.push(host);
+  const positions = elements.map((element) => ({
+    element,
+    top: element.scrollTop,
+    left: element.scrollLeft,
+  }));
+  const wasScrolling = scrollList.value;
+  restoreScroll = () => {
+    scrollList.value = wasScrolling;
+    void nextTick(() => {
+      for (const { element, top, left } of positions) {
+        element.scrollTop = top;
+        element.scrollLeft = left;
+      }
+    });
+  };
+  if (host) host.scrollTop = 0;
+}
+
+function clearDeletedRows() {
+  requestVersion++;
+  rows.value = [];
+  clearSelection();
+  pagination.current = 1;
+  pagination.total = 0;
+  loading.value = false;
+}
+
+function finishClose() {
+  deleted.value = false;
+  viewMode.value = undefined;
+  clearDeletedRows();
+  restoreScroll?.();
+  restoreScroll = undefined;
+}
+
+function closeDeleted() {
+  if (busy.value || !deleted.value) return;
+  if (viewMode.value === 'inline') {
+    finishClose();
+    return;
+  }
+  requestVersion++;
+  deleted.value = false;
+}
+
+function openDeleted() {
+  if (busy.value || loading.value || viewMode.value) return;
+  void loadData(true);
+}
+
 onBeforeUnmount(() => {
   requestVersion++;
 });
+onDeactivated(() => {
+  if (opening.value) clearDeletedRows();
+  else closeDeleted();
+});
 
-async function loadData() {
-  if (!deleted.value || !canView.value) return;
+async function loadData(openingView = false) {
+  if ((!openingView && !deleted.value) || !canView.value) return;
   const version = ++requestVersion;
   loading.value = true;
   try {
@@ -170,10 +248,16 @@ async function loadData() {
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
-    if (version === requestVersion && deleted.value && canView.value) {
-      rows.value = result.items;
-      pagination.total = result.total;
+    if (version !== requestVersion || !canView.value) return;
+    if (openingView) {
+      if (result.viewMode === 'inline') rememberScroll();
+      viewMode.value = result.viewMode;
+      deleted.value = true;
+      props.exportSelection?.clearSelection();
+      emit('openDeleted');
     }
+    rows.value = result.items;
+    pagination.total = result.total;
   } finally {
     if (version === requestVersion) loading.value = false;
   }
@@ -241,6 +325,7 @@ async function mutate(action: DeletedDataApi.Action, ids: string[]) {
     const data = { resource: resource.value, targetTenantId: props.targetTenantId, ids };
     const impact = await previewDeletedDataApi({ ...data, action });
     if (
+      !deleted.value ||
       data.resource !== resource.value ||
       data.targetTenantId !== props.targetTenantId ||
       !canView.value ||
@@ -263,6 +348,7 @@ async function mutate(action: DeletedDataApi.Action, ids: string[]) {
       },
       async onOk() {
         if (
+          !deleted.value ||
           data.resource !== resource.value ||
           data.targetTenantId !== props.targetTenantId ||
           !canView.value ||
@@ -276,12 +362,12 @@ async function mutate(action: DeletedDataApi.Action, ids: string[]) {
           await (action === 'restore' ? restoreDeletedDataApi(data) : purgeDeletedDataApi(data));
           clearSelection();
           message.success($t('deleted-data.success'));
+          if (action === 'restore') emit('restored');
           await loadData();
           if (rows.value.length === 0 && pagination.current > 1) {
             pagination.current--;
             await loadData();
           }
-          if (action === 'restore') emit('restored');
         } finally {
           busy.value = false;
         }
@@ -293,16 +379,14 @@ async function mutate(action: DeletedDataApi.Action, ids: string[]) {
   }
 }
 
-watch([deleted, canView, resource, () => props.targetTenantId], () => {
-  requestVersion++;
-  rows.value = [];
-  clearSelection();
-  pagination.current = 1;
-  pagination.total = 0;
-  loading.value = false;
-  emit('change');
-  if (!canView.value) deleted.value = false;
-  else if (deleted.value) void loadData();
+watch([canView, resource, () => props.targetTenantId], () => {
+  // 资源或目标租户变化时丢弃旧结果。权限撤销时立即移除可见内容，不等抽屉动画。
+  if (!canView.value || !deleted.value) {
+    finishClose();
+    return;
+  }
+  clearDeletedRows();
+  void loadData();
 });
 </script>
 
@@ -317,34 +401,33 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
       <header class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
         <!-- 标题行最低按按钮高度（32px）：右侧有没有按钮，标题区都一样高，下面的筛选栏和表格位置不变。 -->
         <div class="flex min-h-8 min-w-0 items-center gap-3">
-          <a-button
-            v-if="deleted && canView"
-            class="business-data-view__navigation"
-            :aria-label="$t('deleted-data.back')"
-            :disabled="busy"
-            @click="deleted = false"
-          >
-            <template #icon><IconifyIcon icon="lucide:arrow-left" /></template>
-          </a-button>
           <div>
             <h1 class="m-0 flex flex-wrap items-center gap-2 text-lg font-semibold">
               <span>{{ pageTitle }}</span>
               <span
-                v-if="deleted"
-                class="inline-flex h-6 shrink-0 items-center rounded-md bg-muted px-2 text-xs font-normal leading-none text-muted-foreground"
+                v-if="inline"
+                class="inline-flex h-6 shrink-0 items-center rounded-md bg-primary/10 px-2 text-xs font-medium leading-none text-primary"
               >
-                {{ $t('deleted-data.deleted') }}
+                {{ $t('deleted-data.open') }}
               </span>
             </h1>
-            <p v-if="description && !deleted" class="mb-0 mt-1 text-sm text-muted-foreground">
+            <p v-if="description" class="mb-0 mt-1 text-sm text-muted-foreground">
               {{ description }}
             </p>
           </div>
         </div>
+        <a-button
+          v-if="inline"
+          class="business-data-view__navigation"
+          :aria-label="$t('deleted-data.back')"
+          :disabled="busy"
+          @click="closeDeleted"
+        >
+          <template #icon><IconifyIcon icon="lucide:arrow-left" class="rtl:rotate-180" /></template>
+          {{ $t('deleted-data.back') }}
+        </a-button>
         <div
-          v-if="
-            !deleted && (slots.extra || canView || (tableExport.available.value && !hasToolbar()))
-          "
+          v-else-if="slots.extra || canView || (tableExport.available.value && !hasToolbar())"
           class="flex flex-wrap items-center justify-end gap-2"
         >
           <TableExportButton
@@ -355,8 +438,9 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
             v-if="canView"
             class="business-data-view__navigation"
             :aria-label="$t('deleted-data.open')"
-            :disabled="busy"
-            @click="deleted = true"
+            :disabled="busy || !!viewMode"
+            :loading="opening"
+            @click="openDeleted"
           >
             <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
             {{ $t('deleted-data.open') }}
@@ -364,7 +448,16 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
           <slot name="extra"></slot>
         </div>
       </header>
-      <div v-if="deleted && canView" class="business-data-view__body p-5">
+      <DeletedDataPanel
+        v-if="viewMode && canView"
+        :mode="viewMode"
+        :min-list-height="MIN_LIST_HEIGHT"
+        :open="deleted"
+        :title="pageTitle"
+        :busy="busy"
+        @close="closeDeleted"
+        @closed="finishClose"
+      >
         <ListPageToolbar class="mb-4">
           <template #search>
             <a-form layout="inline" @submit.prevent="search">
@@ -424,6 +517,7 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
           </template>
         </ListPageToolbar>
         <a-table
+          disable-export
           :columns="columns"
           :data-source="rows"
           :loading="loading"
@@ -481,44 +575,43 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
             </template>
           </template>
         </a-table>
+      </DeletedDataPanel>
+      <!-- 概览（如各队列的统计卡片）放在标题和筛选栏之间，筛选栏紧挨着它筛选的列表。 -->
+      <div v-if="slots.summary" v-show="!inline" class="px-5 pt-4">
+        <slot name="summary"></slot>
       </div>
-      <template v-else>
-        <!-- 概览（如各队列的统计卡片）放在标题和筛选栏之间，筛选栏紧挨着它筛选的列表。 -->
-        <div v-if="slots.summary" class="px-5 pt-4">
-          <slot name="summary"></slot>
-        </div>
-        <ListPageToolbar v-if="hasToolbar()" class="px-5 py-4">
-          <template v-if="slots.search" #search><slot name="search"></slot></template>
-          <template v-if="slots.batch || exportSelection?.selectedCount" #batch>
-            <slot name="batch">
-              <TableBatchActions
-                v-if="exportSelection"
-                :selected-count="exportSelection.selectedCount"
-                @clear="exportSelection.clearSelection"
-              />
-            </slot>
-          </template>
-          <template v-if="slots.actions || tableExport.available.value || listExport" #actions>
-            <slot name="actions"></slot>
-            <TableExportButton
-              v-if="tableExport.available.value || listExport"
-              :registry="tableExport"
-              :list-export="listExport"
+      <ListPageToolbar v-if="hasToolbar()" v-show="!inline" class="px-5 py-4">
+        <template v-if="slots.search" #search><slot name="search"></slot></template>
+        <template v-if="slots.batch || exportSelection?.selectedCount" #batch>
+          <slot name="batch">
+            <TableBatchActions
+              v-if="exportSelection"
+              :selected-count="exportSelection.selectedCount"
+              @clear="exportSelection.clearSelection"
             />
-          </template>
-        </ListPageToolbar>
-        <!--
+          </slot>
+        </template>
+        <template v-if="slots.actions || tableExport.available.value || listExport" #actions>
+          <slot name="actions"></slot>
+          <TableExportButton
+            v-if="tableExport.available.value || listExport"
+            :registry="tableExport"
+            :list-export="listExport"
+          />
+        </template>
+      </ListPageToolbar>
+      <!--
           内容区的内边距由外框统一给：左右、底部 20px；有筛选栏时紧接筛选栏（筛选栏自带上下 16px），
           没有筛选栏时离标题区 16px。页面里不再自己包一层带内边距的容器。
         -->
-        <div
-          v-if="slots.default"
-          class="business-data-view__body px-5 pb-5"
-          :class="{ 'pt-4': !hasToolbar() }"
-        >
-          <slot></slot>
-        </div>
-      </template>
+      <div
+        v-if="slots.default"
+        v-show="!inline"
+        class="business-data-view__body px-5 pb-5"
+        :class="{ 'pt-4': !hasToolbar() }"
+      >
+        <slot></slot>
+      </div>
     </section>
   </div>
 </template>

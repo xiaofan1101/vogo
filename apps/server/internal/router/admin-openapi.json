@@ -18090,6 +18090,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "viewMode": {
+            "description": "平台统一的打开方式：inline 原位切换、right 右侧抽屉、bottom 底部抽屉",
+            "type": "string"
           }
         },
         "type": "object"

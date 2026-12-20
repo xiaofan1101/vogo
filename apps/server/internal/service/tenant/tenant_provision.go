@@ -272,7 +272,7 @@ func tenantProvisionConflict(ctx context.Context, err error, reprovision bool) e
 	return err
 }
 
-// ListPurged 列出数据已清除的租户（按删除前归档完成的时间倒序）：它们只能导出备份，可以用原租户号重新开通。Keyword 按租户号或名称搜。
+// ListPurged 列出数据已清除的租户（按删除前归档完成的时间倒序）。它们只能下载已有备份，可以用原租户号重新开通。Keyword 按租户号或名称搜。
 func (s *TenantService) ListPurged(ctx context.Context, req *model.TenantPurgedListInput) (*model.TenantPurgedListOutput, error) {
 	columns := dao.Tenant.Columns()
 	buildModel := func() *gdb.Model {

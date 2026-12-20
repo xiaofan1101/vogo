@@ -1972,7 +1972,7 @@
         },
         {
           "code": "tenant:backup:export",
-          "name": "导出备份",
+          "name": "创建备份",
           "read": false,
           "sensitive": false
         },

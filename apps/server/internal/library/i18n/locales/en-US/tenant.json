@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "The status of the platform tenant cannot be changed.",
   "tenant.platform_tenant_cannot_data_export": "Data export is not available for the platform tenant.",
   "tenant.platform_tenant_cannot_delete": "The platform tenant cannot be deleted.",
-  "tenant.platform_tenant_cannot_export_backup": "Backups cannot be exported for the platform tenant.",
+  "tenant.platform_tenant_cannot_export_backup": "Backups cannot be created for the platform tenant.",
   "tenant.platform_tenant_cannot_order": "Orders cannot be placed for the platform tenant.",
   "tenant.platform_tenant_cannot_recreate": "The platform tenant cannot be recreated.",
   "tenant.platform_tenant_cannot_renew": "The platform tenant cannot be renewed.",

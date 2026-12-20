@@ -57,8 +57,8 @@ const filters = reactive({
   status: undefined as string | undefined,
   tenantId: undefined as string | undefined,
 });
-const exportOpen = ref(false);
-const exportForm = reactive({
+const createOpen = ref(false);
+const createForm = reactive({
   remark: '',
   tenantId: undefined as string | undefined,
 });
@@ -166,14 +166,14 @@ function handleReset() {
   handleSearch();
 }
 
-async function handleExport() {
-  if (!exportForm.tenantId) {
+async function handleCreate() {
+  if (!createForm.tenantId) {
     message.warning($t('tenant.backup.selectTenant'));
     return;
   }
-  await exportTenantBackupApi(exportForm.tenantId, exportForm.remark);
+  await exportTenantBackupApi(createForm.tenantId, createForm.remark);
   message.success($t('tenant.backup.createSuccess'));
-  exportOpen.value = false;
+  createOpen.value = false;
   await loadData();
 }
 
@@ -247,8 +247,8 @@ onMounted(async () => {
       </a-form>
     </template>
     <template #extra>
-      <a-button v-access:code="'tenant:backup:export'" type="primary" @click="exportOpen = true">
-        {{ $t('tenant.backup.export') }}
+      <a-button v-access:code="'tenant:backup:export'" type="primary" @click="createOpen = true">
+        {{ $t('tenant.backup.create') }}
       </a-button>
     </template>
     <a-table
@@ -336,14 +336,15 @@ onMounted(async () => {
 
     <a-modal
       centered
-      v-model:open="exportOpen"
-      :title="$t('tenant.backup.exportTitle')"
-      @ok="handleExport"
+      v-model:open="createOpen"
+      :ok-text="$t('tenant.backup.start')"
+      :title="$t('tenant.backup.createTitle')"
+      @ok="handleCreate"
     >
       <a-form layout="vertical">
         <a-form-item :label="$t('tenant.common.tenant')" required>
           <a-select
-            v-model:value="exportForm.tenantId"
+            v-model:value="createForm.tenantId"
             :placeholder="$t('tenant.backup.selectTenant')"
           >
             <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
@@ -352,7 +353,7 @@ onMounted(async () => {
           </a-select>
         </a-form-item>
         <a-form-item :label="$t('tenant.common.remark')">
-          <a-textarea v-model:value="exportForm.remark" :rows="3" />
+          <a-textarea v-model:value="createForm.remark" :rows="3" />
         </a-form-item>
       </a-form>
     </a-modal>

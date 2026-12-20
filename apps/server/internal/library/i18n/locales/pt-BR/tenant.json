@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "O status do locatário da plataforma não pode ser alterado.",
   "tenant.platform_tenant_cannot_data_export": "A exportação de dados não está disponível para o locatário da plataforma.",
   "tenant.platform_tenant_cannot_delete": "O locatário da plataforma não pode ser excluído.",
-  "tenant.platform_tenant_cannot_export_backup": "Não é possível exportar backups do locatário da plataforma.",
+  "tenant.platform_tenant_cannot_export_backup": "Não é possível criar backups do locatário da plataforma.",
   "tenant.platform_tenant_cannot_order": "Não é possível fazer pedidos para o locatário da plataforma.",
   "tenant.platform_tenant_cannot_recreate": "O locatário da plataforma não pode ser recriado.",
   "tenant.platform_tenant_cannot_renew": "O locatário da plataforma não pode ser renovado.",

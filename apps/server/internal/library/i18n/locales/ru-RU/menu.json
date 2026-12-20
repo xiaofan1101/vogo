@@ -300,7 +300,7 @@
   "menu.seed.TenantAdminPasswordReset": "Сброс пароля администратора арендатора",
   "menu.seed.TenantBackup": "Резервное копирование и восстановление",
   "menu.seed.TenantBackupDownload": "Скачивание резервной копии",
-  "menu.seed.TenantBackupExport": "Экспорт резервной копии",
+  "menu.seed.TenantBackupExport": "Создать резервную копию",
   "menu.seed.TenantBackupList": "Просмотр резервных копий",
   "menu.seed.TenantBackupRestore": "Восстановление из резервной копии",
   "menu.seed.TenantCommerce": "Заказы подписок",

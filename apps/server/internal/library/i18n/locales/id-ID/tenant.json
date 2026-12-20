@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "Status tenant platform tidak dapat diubah.",
   "tenant.platform_tenant_cannot_data_export": "Ekspor data tidak tersedia untuk tenant platform.",
   "tenant.platform_tenant_cannot_delete": "Tenant platform tidak dapat dihapus.",
-  "tenant.platform_tenant_cannot_export_backup": "Cadangan tidak dapat diekspor untuk tenant platform.",
+  "tenant.platform_tenant_cannot_export_backup": "Cadangan tidak dapat dibuat untuk tenant platform.",
   "tenant.platform_tenant_cannot_order": "Pesanan tidak dapat dibuat untuk tenant platform.",
   "tenant.platform_tenant_cannot_recreate": "Tenant platform tidak dapat dibuat ulang.",
   "tenant.platform_tenant_cannot_renew": "Tenant platform tidak dapat diperpanjang.",

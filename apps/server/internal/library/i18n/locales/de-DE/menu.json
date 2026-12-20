@@ -300,7 +300,7 @@
   "menu.seed.TenantAdminPasswordReset": "Administratorpasswort zurücksetzen",
   "menu.seed.TenantBackup": "Sicherung und Wiederherstellung",
   "menu.seed.TenantBackupDownload": "Sicherung herunterladen",
-  "menu.seed.TenantBackupExport": "Sicherung exportieren",
+  "menu.seed.TenantBackupExport": "Sicherung erstellen",
   "menu.seed.TenantBackupList": "Sicherungen anzeigen",
   "menu.seed.TenantBackupRestore": "Sicherung wiederherstellen",
   "menu.seed.TenantCommerce": "Abonnementbestellungen",

@@ -4,7 +4,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 )
 
-// GetListReq 数据已清除的租户列表请求：这些租户只能导出备份，可以用原租户号重新开通。按删除时间（删除前归档完成的时间）倒序。
+// GetListReq 数据已清除的租户列表请求。这些租户只能下载已有备份，可以用原租户号重新开通。按删除时间（删除前归档完成的时间）倒序。
 type GetListReq struct {
 	g.Meta   `path:"/purged/list" method:"get" tags:"租户管理" summary:"获取数据已清除的租户"`
 	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`

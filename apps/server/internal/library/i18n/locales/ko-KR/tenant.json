@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "플랫폼 테넌트는 상태를 변경할 수 없습니다.",
   "tenant.platform_tenant_cannot_data_export": "플랫폼 테넌트는 데이터 내보내기를 사용할 수 없습니다.",
   "tenant.platform_tenant_cannot_delete": "플랫폼 테넌트는 삭제할 수 없습니다.",
-  "tenant.platform_tenant_cannot_export_backup": "플랫폼 테넌트는 백업을 내보낼 수 없습니다.",
+  "tenant.platform_tenant_cannot_export_backup": "플랫폼 테넌트의 백업을 생성할 수 없습니다.",
   "tenant.platform_tenant_cannot_order": "플랫폼 테넌트는 주문할 수 없습니다.",
   "tenant.platform_tenant_cannot_recreate": "플랫폼 테넌트는 다시 생성할 수 없습니다.",
   "tenant.platform_tenant_cannot_renew": "플랫폼 테넌트는 갱신할 수 없습니다.",

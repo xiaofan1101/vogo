@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "Der Status des Plattform-Mandanten kann nicht geändert werden.",
   "tenant.platform_tenant_cannot_data_export": "Der Datenexport ist für den Plattform-Mandanten nicht verfügbar.",
   "tenant.platform_tenant_cannot_delete": "Der Plattform-Mandant kann nicht gelöscht werden.",
-  "tenant.platform_tenant_cannot_export_backup": "Für den Plattform-Mandanten können keine Sicherungen exportiert werden.",
+  "tenant.platform_tenant_cannot_export_backup": "Für den Plattform-Mandanten können keine Sicherungen erstellt werden.",
   "tenant.platform_tenant_cannot_order": "Für den Plattform-Mandanten können keine Bestellungen aufgegeben werden.",
   "tenant.platform_tenant_cannot_recreate": "Der Plattform-Mandant kann nicht neu erstellt werden.",
   "tenant.platform_tenant_cannot_renew": "Der Plattform-Mandant kann nicht verlängert werden.",

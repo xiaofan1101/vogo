@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "لا يمكن تعديل حالة مستأجر المنصة",
   "tenant.platform_tenant_cannot_data_export": "لا يمكن لمستأجر المنصة استخدام تصدير البيانات",
   "tenant.platform_tenant_cannot_delete": "لا يمكن حذف مستأجر المنصة",
-  "tenant.platform_tenant_cannot_export_backup": "لا يمكن تصدير النسخ الاحتياطية لمستأجر المنصة",
+  "tenant.platform_tenant_cannot_export_backup": "لا يمكن إنشاء نسخة احتياطية لمستأجر المنصة",
   "tenant.platform_tenant_cannot_order": "لا يمكن لمستأجر المنصة إنشاء طلبات",
   "tenant.platform_tenant_cannot_recreate": "لا يمكن إعادة إنشاء مستأجر المنصة",
   "tenant.platform_tenant_cannot_renew": "لا يمكن تجديد اشتراك مستأجر المنصة",

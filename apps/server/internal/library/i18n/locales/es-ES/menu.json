@@ -300,7 +300,7 @@
   "menu.seed.TenantAdminPasswordReset": "Restablecer la contraseña del administrador del inquilino",
   "menu.seed.TenantBackup": "Copia de seguridad y restauración",
   "menu.seed.TenantBackupDownload": "Descargar copia de seguridad",
-  "menu.seed.TenantBackupExport": "Exportar copia de seguridad",
+  "menu.seed.TenantBackupExport": "Crear copia de seguridad",
   "menu.seed.TenantBackupList": "Ver copias de seguridad",
   "menu.seed.TenantBackupRestore": "Restaurar copia de seguridad",
   "menu.seed.TenantCommerce": "Pedidos de suscripción",

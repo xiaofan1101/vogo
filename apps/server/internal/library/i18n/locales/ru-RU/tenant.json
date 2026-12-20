@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "Статус арендатора платформы нельзя изменить.",
   "tenant.platform_tenant_cannot_data_export": "Экспорт данных недоступен для арендатора платформы.",
   "tenant.platform_tenant_cannot_delete": "Арендатора платформы нельзя удалить.",
-  "tenant.platform_tenant_cannot_export_backup": "Для арендатора платформы нельзя экспортировать резервные копии.",
+  "tenant.platform_tenant_cannot_export_backup": "Для арендатора платформы нельзя создавать резервные копии.",
   "tenant.platform_tenant_cannot_order": "Для арендатора платформы нельзя оформлять заказы.",
   "tenant.platform_tenant_cannot_recreate": "Арендатора платформы нельзя создать повторно.",
   "tenant.platform_tenant_cannot_renew": "Арендатора платформы нельзя продлить.",

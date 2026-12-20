@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "ไม่สามารถเปลี่ยนสถานะของผู้เช่าแพลตฟอร์มได้",
   "tenant.platform_tenant_cannot_data_export": "ผู้เช่าแพลตฟอร์มไม่สามารถใช้การส่งออกข้อมูลได้",
   "tenant.platform_tenant_cannot_delete": "ไม่สามารถลบผู้เช่าแพลตฟอร์มได้",
-  "tenant.platform_tenant_cannot_export_backup": "ไม่สามารถส่งออกข้อมูลสำรองของผู้เช่าแพลตฟอร์มได้",
+  "tenant.platform_tenant_cannot_export_backup": "ไม่สามารถสร้างข้อมูลสำรองของผู้เช่าแพลตฟอร์มได้",
   "tenant.platform_tenant_cannot_order": "ไม่สามารถสร้างคำสั่งซื้อให้ผู้เช่าแพลตฟอร์มได้",
   "tenant.platform_tenant_cannot_recreate": "ไม่สามารถสร้างผู้เช่าแพลตฟอร์มใหม่ได้",
   "tenant.platform_tenant_cannot_renew": "ไม่สามารถต่ออายุผู้เช่าแพลตฟอร์มได้",

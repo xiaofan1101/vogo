@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "プラットフォームテナントのステータスは変更できません",
   "tenant.platform_tenant_cannot_data_export": "プラットフォームテナントではデータエクスポートを使用できません",
   "tenant.platform_tenant_cannot_delete": "プラットフォームテナントは削除できません",
-  "tenant.platform_tenant_cannot_export_backup": "プラットフォームテナントではバックアップをエクスポートできません",
+  "tenant.platform_tenant_cannot_export_backup": "プラットフォームテナントのバックアップは作成できません",
   "tenant.platform_tenant_cannot_order": "プラットフォームテナントでは注文できません",
   "tenant.platform_tenant_cannot_recreate": "プラットフォームテナントは再作成できません",
   "tenant.platform_tenant_cannot_renew": "プラットフォームテナントは更新できません",

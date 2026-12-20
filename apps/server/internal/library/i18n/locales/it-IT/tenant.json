@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "Impossibile modificare lo stato del tenant della piattaforma.",
   "tenant.platform_tenant_cannot_data_export": "L'esportazione dati non è disponibile per il tenant della piattaforma.",
   "tenant.platform_tenant_cannot_delete": "Impossibile eliminare il tenant della piattaforma.",
-  "tenant.platform_tenant_cannot_export_backup": "Impossibile esportare backup per il tenant della piattaforma.",
+  "tenant.platform_tenant_cannot_export_backup": "Impossibile creare backup per il tenant della piattaforma.",
   "tenant.platform_tenant_cannot_order": "Impossibile effettuare ordini per il tenant della piattaforma.",
   "tenant.platform_tenant_cannot_recreate": "Impossibile ricreare il tenant della piattaforma.",
   "tenant.platform_tenant_cannot_renew": "Impossibile rinnovare il tenant della piattaforma.",

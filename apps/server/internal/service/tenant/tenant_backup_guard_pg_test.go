@@ -47,7 +47,7 @@ func useLocalBackupDirectory(t *testing.T) {
 	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
 }
 
-// 修复前备份导出和恢复都不排除平台租户 default：有导出和下载权限的人能拿到全部平台管理员的密码哈希，
+// 修复前创建备份和恢复备份都不排除平台租户 default。有创建备份和下载权限的人能拿到全部平台管理员的密码哈希，
 // 恢复则把平台账号、角色、菜单和操作日志回滚到备份时的状态。
 func TestBackupRejectsThePlatformTenantPostgres(t *testing.T) {
 	pgtest.NewTenant(t)

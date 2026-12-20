@@ -300,7 +300,7 @@
   "menu.seed.TenantAdminPasswordReset": "إعادة تعيين كلمة مرور المسؤول",
   "menu.seed.TenantBackup": "النسخ الاحتياطي والاستعادة",
   "menu.seed.TenantBackupDownload": "تنزيل النسخة الاحتياطية",
-  "menu.seed.TenantBackupExport": "تصدير النسخة الاحتياطية",
+  "menu.seed.TenantBackupExport": "إنشاء نسخة احتياطية",
   "menu.seed.TenantBackupList": "عرض النسخ الاحتياطية",
   "menu.seed.TenantBackupRestore": "استعادة النسخة الاحتياطية",
   "menu.seed.TenantCommerce": "طلبات الاشتراك",

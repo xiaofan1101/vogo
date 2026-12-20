@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "Không thể thay đổi trạng thái của tenant nền tảng.",
   "tenant.platform_tenant_cannot_data_export": "Tenant nền tảng không thể dùng chức năng xuất dữ liệu.",
   "tenant.platform_tenant_cannot_delete": "Không thể xóa tenant nền tảng.",
-  "tenant.platform_tenant_cannot_export_backup": "Tenant nền tảng không thể xuất bản sao lưu.",
+  "tenant.platform_tenant_cannot_export_backup": "Không thể tạo bản sao lưu cho tenant nền tảng.",
   "tenant.platform_tenant_cannot_order": "Tenant nền tảng không thể đặt đơn hàng.",
   "tenant.platform_tenant_cannot_recreate": "Không thể tạo lại tenant nền tảng.",
   "tenant.platform_tenant_cannot_renew": "Không thể gia hạn tenant nền tảng.",

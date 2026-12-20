@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "Le statut du locataire de la plateforme ne peut pas être modifié.",
   "tenant.platform_tenant_cannot_data_export": "L'exportation de données n'est pas disponible pour le locataire de la plateforme.",
   "tenant.platform_tenant_cannot_delete": "Le locataire de la plateforme ne peut pas être supprimé.",
-  "tenant.platform_tenant_cannot_export_backup": "Les sauvegardes ne peuvent pas être exportées pour le locataire de la plateforme.",
+  "tenant.platform_tenant_cannot_export_backup": "Impossible de créer une sauvegarde pour le locataire de la plateforme.",
   "tenant.platform_tenant_cannot_order": "Aucune commande ne peut être passée pour le locataire de la plateforme.",
   "tenant.platform_tenant_cannot_recreate": "Le locataire de la plateforme ne peut pas être recréé.",
   "tenant.platform_tenant_cannot_renew": "Le locataire de la plateforme ne peut pas être renouvelé.",

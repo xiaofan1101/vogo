@@ -300,7 +300,7 @@
   "menu.seed.TenantAdminPasswordReset": "管理者パスワードをリセット",
   "menu.seed.TenantBackup": "バックアップと復元",
   "menu.seed.TenantBackupDownload": "バックアップをダウンロード",
-  "menu.seed.TenantBackupExport": "バックアップをエクスポート",
+  "menu.seed.TenantBackupExport": "バックアップを作成",
   "menu.seed.TenantBackupList": "バックアップを表示",
   "menu.seed.TenantBackupRestore": "バックアップを復元",
   "menu.seed.TenantCommerce": "サブスクリプション注文",

@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "Platform kiracısının durumu değiştirilemez.",
   "tenant.platform_tenant_cannot_data_export": "Veri dışa aktarma platform kiracısı için kullanılamaz.",
   "tenant.platform_tenant_cannot_delete": "Platform kiracısı silinemez.",
-  "tenant.platform_tenant_cannot_export_backup": "Platform kiracısı için yedek dışa aktarılamaz.",
+  "tenant.platform_tenant_cannot_export_backup": "Platform kiracısı için yedek oluşturulamaz.",
   "tenant.platform_tenant_cannot_order": "Platform kiracısı için sipariş verilemez.",
   "tenant.platform_tenant_cannot_recreate": "Platform kiracısı yeniden oluşturulamaz.",
   "tenant.platform_tenant_cannot_renew": "Platform kiracısı yenilenemez.",

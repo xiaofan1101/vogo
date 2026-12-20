@@ -96,7 +96,7 @@ export namespace TenantApi {
     /** 用数据已清除的租户的原租户号重新开通一个全新的租户（id 必须是这样的租户），不带任何旧数据 */
     reprovision?: boolean;
   }
-  /** 数据已清除的租户：只能导出备份，可以用原租户号重新开通 */
+  /** 数据已清除的租户只能下载已有备份，可以用原租户号重新开通 */
   export interface PurgedItem {
     id: string;
     name: string;

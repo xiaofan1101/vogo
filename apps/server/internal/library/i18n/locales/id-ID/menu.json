@@ -300,7 +300,7 @@
   "menu.seed.TenantAdminPasswordReset": "Atur Ulang Kata Sandi Administrator Tenant",
   "menu.seed.TenantBackup": "Cadangan dan pemulihan",
   "menu.seed.TenantBackupDownload": "Unduh Cadangan",
-  "menu.seed.TenantBackupExport": "Ekspor Cadangan",
+  "menu.seed.TenantBackupExport": "Buat cadangan",
   "menu.seed.TenantBackupList": "Lihat Cadangan",
   "menu.seed.TenantBackupRestore": "Pulihkan Cadangan",
   "menu.seed.TenantCommerce": "Pesanan langganan",

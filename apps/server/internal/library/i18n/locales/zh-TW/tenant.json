@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "平台租戶不能修改狀態",
   "tenant.platform_tenant_cannot_data_export": "平台租戶不能使用資料匯出",
   "tenant.platform_tenant_cannot_delete": "平台租戶不能刪除",
-  "tenant.platform_tenant_cannot_export_backup": "平台租戶不能匯出備份",
+  "tenant.platform_tenant_cannot_export_backup": "平台租戶無法建立備份",
   "tenant.platform_tenant_cannot_order": "平台租戶不能下單",
   "tenant.platform_tenant_cannot_recreate": "平台租戶不能重新建立",
   "tenant.platform_tenant_cannot_renew": "平台租戶不能續費",

@@ -300,7 +300,7 @@
   "menu.seed.TenantAdminPasswordReset": "관리자 비밀번호 재설정",
   "menu.seed.TenantBackup": "백업 및 복원",
   "menu.seed.TenantBackupDownload": "백업 다운로드",
-  "menu.seed.TenantBackupExport": "백업 내보내기",
+  "menu.seed.TenantBackupExport": "백업 생성",
   "menu.seed.TenantBackupList": "백업 조회",
   "menu.seed.TenantBackupRestore": "백업 복원",
   "menu.seed.TenantCommerce": "구독 주문",

@@ -300,7 +300,7 @@
   "menu.seed.TenantAdminPasswordReset": "重設管理員密碼",
   "menu.seed.TenantBackup": "備份還原",
   "menu.seed.TenantBackupDownload": "下載備份",
-  "menu.seed.TenantBackupExport": "匯出備份",
+  "menu.seed.TenantBackupExport": "建立備份",
   "menu.seed.TenantBackupList": "檢視備份",
   "menu.seed.TenantBackupRestore": "還原備份",
   "menu.seed.TenantCommerce": "訂閱訂單",

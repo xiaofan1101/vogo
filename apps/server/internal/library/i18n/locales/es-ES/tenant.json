@@ -67,7 +67,7 @@
   "tenant.platform_tenant_cannot_change_status": "No se puede cambiar el estado del inquilino de la plataforma.",
   "tenant.platform_tenant_cannot_data_export": "La exportación de datos no está disponible para el inquilino de la plataforma.",
   "tenant.platform_tenant_cannot_delete": "El inquilino de la plataforma no se puede eliminar.",
-  "tenant.platform_tenant_cannot_export_backup": "No se pueden exportar copias de seguridad del inquilino de la plataforma.",
+  "tenant.platform_tenant_cannot_export_backup": "No se pueden crear copias de seguridad del inquilino de la plataforma.",
   "tenant.platform_tenant_cannot_order": "No se pueden realizar pedidos para el inquilino de la plataforma.",
   "tenant.platform_tenant_cannot_recreate": "El inquilino de la plataforma no se puede volver a crear.",
   "tenant.platform_tenant_cannot_renew": "El inquilino de la plataforma no se puede renovar.",

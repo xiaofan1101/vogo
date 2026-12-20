@@ -300,7 +300,7 @@
   "menu.seed.TenantAdminPasswordReset": "รีเซ็ตรหัสผ่านผู้ดูแลระบบ",
   "menu.seed.TenantBackup": "สำรองข้อมูลและกู้คืน",
   "menu.seed.TenantBackupDownload": "ดาวน์โหลดข้อมูลสำรอง",
-  "menu.seed.TenantBackupExport": "ส่งออกข้อมูลสำรอง",
+  "menu.seed.TenantBackupExport": "สร้างข้อมูลสำรอง",
   "menu.seed.TenantBackupList": "ดูข้อมูลสำรอง",
   "menu.seed.TenantBackupRestore": "กู้คืนข้อมูลสำรอง",
   "menu.seed.TenantCommerce": "คำสั่งซื้อการสมัครใช้งาน",

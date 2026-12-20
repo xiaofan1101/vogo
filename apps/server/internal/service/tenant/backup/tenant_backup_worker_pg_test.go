@@ -56,7 +56,7 @@ func tenantBackupWorkerFixture(t *testing.T) (context.Context, func(string) tena
 	}
 }
 
-// newBackupWorkerTenant 建一个带账号的普通租户（平台租户不能导出备份）。
+// newBackupWorkerTenant 建一个带账号的普通租户（平台租户不能创建备份）。
 func newBackupWorkerTenant(t *testing.T, ctx context.Context) string {
 	t.Helper()
 	tenant := pgtest.NewTenant(t)

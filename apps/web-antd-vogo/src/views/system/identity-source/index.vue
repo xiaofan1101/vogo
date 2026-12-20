@@ -476,6 +476,7 @@ onBeforeUnmount(() => {
   <a-drawer
     v-model:open="drawer"
     width="min(960px, 100vw)"
+    :push="false"
     :title="form?.name || t('add')"
     :destroy-on-close="true"
   >

@@ -524,7 +524,7 @@ overrides:
 
 patchedDependencies:
   '@ant-design/icons-vue@7.0.1': 83fe6092200163ac0a845d09f871d68f07d83765bcf666e1200347bd255c8fa4
-  ant-design-vue@4.2.6: a38e427cf3538cef91ef0bcf249520b64d46b87931ec5232ad7e69daab7bcdaf
+  ant-design-vue@4.2.6: 8dea6def4e094bc69fbf56c1b3fdfe778ebb1920234861349a14a307b9091834
 
 importers:
 
@@ -737,7 +737,7 @@ importers:
         version: 15.0.0(vue@3.5.41(typescript@6.0.3))
       ant-design-vue:
         specifier: 'catalog:'
-        version: 4.2.6(patch_hash=a38e427cf3538cef91ef0bcf249520b64d46b87931ec5232ad7e69daab7bcdaf)(vue@3.5.41(typescript@6.0.3))
+        version: 4.2.6(patch_hash=8dea6def4e094bc69fbf56c1b3fdfe778ebb1920234861349a14a307b9091834)(vue@3.5.41(typescript@6.0.3))
       dayjs:
         specifier: 'catalog:'
         version: 1.11.23
@@ -800,7 +800,7 @@ importers:
         version: 15.0.0(vue@3.5.41(typescript@6.0.3))
       ant-design-vue:
         specifier: 'catalog:'
-        version: 4.2.6(patch_hash=a38e427cf3538cef91ef0bcf249520b64d46b87931ec5232ad7e69daab7bcdaf)(vue@3.5.41(typescript@6.0.3))
+        version: 4.2.6(patch_hash=8dea6def4e094bc69fbf56c1b3fdfe778ebb1920234861349a14a307b9091834)(vue@3.5.41(typescript@6.0.3))
       dayjs:
         specifier: 'catalog:'
         version: 1.11.23
@@ -15910,7 +15910,7 @@ snapshots:
 
   ansis@4.4.0: {}
 
-  ant-design-vue@4.2.6(patch_hash=a38e427cf3538cef91ef0bcf249520b64d46b87931ec5232ad7e69daab7bcdaf)(vue@3.5.41(typescript@6.0.3)):
+  ant-design-vue@4.2.6(patch_hash=8dea6def4e094bc69fbf56c1b3fdfe778ebb1920234861349a14a307b9091834)(vue@3.5.41(typescript@6.0.3)):
     dependencies:
       '@ant-design/colors': 6.0.0
       '@ant-design/icons-vue': 7.0.1(patch_hash=83fe6092200163ac0a845d09f871d68f07d83765bcf666e1200347bd255c8fa4)(vue@3.5.41(typescript@6.0.3))

@@ -153,6 +153,13 @@
   "integrationHelp": "串接說明",
   "syncSettings": "同步設定",
   "employees": {
+    "detail": "成員詳情",
+    "memberships": "任職資訊",
+    "primaryPending": "主要部門待確認",
+    "moreDepartments": "另有 {count} 個部門",
+    "departmentCount": "{count} 個部門",
+    "departments": "所屬部門",
+    "otherMemberships": "其他任職記錄",
     "title": "部門成員",
     "search": "搜尋姓名或使用者名稱",
     "pendingOnly": "僅看待確認或未對應",

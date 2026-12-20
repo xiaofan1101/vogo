@@ -153,6 +153,13 @@
   "integrationHelp": "Guia de configuração",
   "syncSettings": "Configurações de sincronização",
   "employees": {
+    "detail": "Detalhes do membro",
+    "memberships": "Vínculos com departamentos",
+    "primaryPending": "Departamento principal a confirmar",
+    "moreDepartments": "Mais {count}",
+    "departmentCount": "Departamentos: {count}",
+    "departments": "Departamento",
+    "otherMemberships": "Outros registros de vínculo",
     "title": "Membros do departamento",
     "search": "Pesquise por nome ou nome de usuário",
     "pendingOnly": "Requer confirmação ou mapeamento",

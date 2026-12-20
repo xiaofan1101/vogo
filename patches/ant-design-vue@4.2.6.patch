@@ -60,3 +60,102 @@ index af411295a9f43c3cc31e53af40ad0b44ff822af7..8af032cdf4a441f6f2845e5e7cc26bfc
        nonce,
        clientOnly,
        order = 0
+diff --git a/es/tabs/src/TabNavList/index.js b/es/tabs/src/TabNavList/index.js
+index 30506c90e93e498ae6d2090e125e6c855576724c..4b9da2ec73500131df4fbf94a74bf26adf57aa69 100644
+--- a/es/tabs/src/TabNavList/index.js
++++ b/es/tabs/src/TabNavList/index.js
+@@ -1,7 +1,7 @@
+ import _objectSpread from "@babel/runtime/helpers/esm/objectSpread2";
+ import _extends from "@babel/runtime/helpers/esm/extends";
+ import { resolveDirective as _resolveDirective, createVNode as _createVNode } from "vue";
+-import { useRafState } from '../hooks/useRaf';
++import useRaf, { useRafState } from '../hooks/useRaf';
+ import TabNode from './TabNode';
+ import useOffsets from '../hooks/useOffsets';
+ import OperationNode from './OperationNode';
+@@ -349,6 +349,8 @@ export default defineComponent({
+       // Update buttons records
+       updateTabSizes();
+     };
++    // vogo 补丁：“更多”按钮会改变导航区宽度，两处尺寸通知合并到下一帧，避免在通知中再次改变被观察元素。
++    const scheduleListHolderResize = useRaf(onListHolderResize);
+     // ======================== Dropdown =======================
+     const hiddenTabs = computed(() => [...tabs.value.slice(0, visibleStart.value), ...tabs.value.slice(visibleEnd.value + 1)]);
+     // =================== Link & Operations ===================
+@@ -494,7 +496,7 @@ export default defineComponent({
+         "prefixCls": pre,
+         "extra": slots.leftExtra
+       }, null), _createVNode(ResizeObserver, {
+-        "onResize": onListHolderResize
++        "onResize": scheduleListHolderResize
+       }, {
+         default: () => [_createVNode("div", {
+           "class": classNames(wrapPrefix, {
+@@ -505,7 +507,7 @@ export default defineComponent({
+           }),
+           "ref": tabsWrapperRef
+         }, [_createVNode(ResizeObserver, {
+-          "onResize": onListHolderResize
++          "onResize": scheduleListHolderResize
+         }, {
+           default: () => [_createVNode("div", {
+             "ref": tabListRef,
+diff --git a/lib/tabs/src/TabNavList/index.js b/lib/tabs/src/TabNavList/index.js
+index e336b954d7b4d5f738f88616c7234b32da542fff..22ebcf6dffcc022ce6bbd8951105840dac19e438 100644
+--- a/lib/tabs/src/TabNavList/index.js
++++ b/lib/tabs/src/TabNavList/index.js
+@@ -356,6 +356,8 @@ var _default = exports.default = (0, _vue.defineComponent)({
+       // Update buttons records
+       updateTabSizes();
+     };
++    // vogo 补丁：“更多”按钮会改变导航区宽度，两处尺寸通知合并到下一帧，避免在通知中再次改变被观察元素。
++    const scheduleListHolderResize = (0, _useRaf.default)(onListHolderResize);
+     // ======================== Dropdown =======================
+     const hiddenTabs = (0, _vue.computed)(() => [...tabs.value.slice(0, visibleStart.value), ...tabs.value.slice(visibleEnd.value + 1)]);
+     // =================== Link & Operations ===================
+@@ -501,7 +503,7 @@ var _default = exports.default = (0, _vue.defineComponent)({
+         "prefixCls": pre,
+         "extra": slots.leftExtra
+       }, null), (0, _vue.createVNode)(_vcResizeObserver.default, {
+-        "onResize": onListHolderResize
++        "onResize": scheduleListHolderResize
+       }, {
+         default: () => [(0, _vue.createVNode)("div", {
+           "class": (0, _classNames.default)(wrapPrefix, {
+@@ -512,7 +514,7 @@ var _default = exports.default = (0, _vue.defineComponent)({
+           }),
+           "ref": tabsWrapperRef
+         }, [(0, _vue.createVNode)(_vcResizeObserver.default, {
+-          "onResize": onListHolderResize
++          "onResize": scheduleListHolderResize
+         }, {
+           default: () => [(0, _vue.createVNode)("div", {
+             "ref": tabListRef,
+diff --git a/es/vc-table/hooks/useColumns.js b/es/vc-table/hooks/useColumns.js
+index f1cff5fcea82744ce859dc42afbf1e1d884214bd..ebc81f698bce6e32229481e1699f6db1358d81c3 100644
+--- a/es/vc-table/hooks/useColumns.js
++++ b/es/vc-table/hooks/useColumns.js
+@@ -192,7 +192,8 @@ function useColumns(_ref, transformColumns) {
+   if (process.env.NODE_ENV !== 'production') {
+     watchEffect(() => {
+       setTimeout(() => {
+-        warningFixed(flattenColumns.value);
++        // vogo 补丁：按列定义的顺序校验，RTL 渲染时交换的左右标记不参与校验。
++        warningFixed(flatColumns(mergedColumns.value));
+       });
+     });
+   }
+diff --git a/lib/vc-table/hooks/useColumns.js b/lib/vc-table/hooks/useColumns.js
+index c18da4422600acc27f0842b73ac118542af6d38e..ecf7ddad17ca72f0d0b5d80e9a168ad1d7b670aa 100644
+--- a/lib/vc-table/hooks/useColumns.js
++++ b/lib/vc-table/hooks/useColumns.js
+@@ -198,7 +198,8 @@ function useColumns(_ref, transformColumns) {
+   if (process.env.NODE_ENV !== 'production') {
+     (0, _vue.watchEffect)(() => {
+       setTimeout(() => {
+-        warningFixed(flattenColumns.value);
++        // vogo 补丁：按列定义的顺序校验，RTL 渲染时交换的左右标记不参与校验。
++        warningFixed(flatColumns(mergedColumns.value));
+       });
+     });
+   }

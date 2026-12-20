@@ -153,6 +153,13 @@
   "integrationHelp": "คำแนะนำการเชื่อมต่อ",
   "syncSettings": "การตั้งค่าการซิงค์",
   "employees": {
+    "detail": "รายละเอียดสมาชิก",
+    "memberships": "ข้อมูลสังกัดแผนก",
+    "primaryPending": "รอยืนยันแผนกหลัก",
+    "moreDepartments": "อีก {count} แผนก",
+    "departmentCount": "{count} แผนก",
+    "departments": "แผนกที่สังกัด",
+    "otherMemberships": "บันทึกการสังกัดอื่น ๆ",
     "title": "บุคลากรในแผนก",
     "search": "ค้นหาชื่อหรือชื่อผู้ใช้",
     "pendingOnly": "เฉพาะที่รอยืนยันหรือยังไม่ได้แมป",

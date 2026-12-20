@@ -153,6 +153,13 @@
   "integrationHelp": "Guía de configuración",
   "syncSettings": "Configuración de sincronización",
   "employees": {
+    "detail": "Detalles del miembro",
+    "memberships": "Asignaciones a departamentos",
+    "primaryPending": "Departamento principal pendiente",
+    "moreDepartments": "{count} más",
+    "departmentCount": "Departamentos: {count}",
+    "departments": "Departamento",
+    "otherMemberships": "Otros registros de asignación",
     "title": "Miembros del departamento",
     "search": "Buscar por nombre o nombre de usuario",
     "pendingOnly": "Requieren confirmación o asignación",

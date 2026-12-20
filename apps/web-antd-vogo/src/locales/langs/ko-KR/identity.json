@@ -153,6 +153,13 @@
   "integrationHelp": "연동 안내",
   "syncSettings": "동기화 설정",
   "employees": {
+    "detail": "구성원 상세 정보",
+    "memberships": "소속 부서 정보",
+    "primaryPending": "주 부서 확인 대기 중",
+    "moreDepartments": "외 {count}개 부서",
+    "departmentCount": "부서 {count}개",
+    "departments": "소속 부서",
+    "otherMemberships": "기타 소속 기록",
     "title": "부서 구성원",
     "search": "이름 또는 사용자 이름 검색",
     "pendingOnly": "확인 대기 또는 미매핑 항목만 보기",

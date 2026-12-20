@@ -1,5 +1,8 @@
 import { createApp, defineComponent, h, nextTick, reactive, resolveComponent } from 'vue';
 
+import { localeDirection } from '@vben/locales';
+
+import { ConfigProvider } from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { registerAntdComponents } from '#/adapter/antd-components';
@@ -33,7 +36,12 @@ async function renderPage(
 ) {
   document.body.append(host);
   const Page = defineComponent({
-    setup: () => () => h(resolveComponent('a-table'), props, slots),
+    setup() {
+      const table = () => h(resolveComponent('a-table'), props, slots);
+      if (!host.lang) return table;
+      const direction = localeDirection(host.lang);
+      return () => h(ConfigProvider, { direction }, table);
+    },
   });
   const app = createApp(Page);
   registerAntdComponents(app);
@@ -46,13 +54,19 @@ async function renderPage(
   return host;
 }
 
-afterEach(() => {
+function unmountPages() {
   cleanups.splice(0).forEach((cleanup) => cleanup());
+}
+
+afterEach(() => {
+  unmountPages();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-/** jsdom 没有 ResizeObserver：记下所有被观察的元素，返回手动通知尺寸变化的函数。 */
+/** 单独推进尺寸通知和动画帧，检查通知期间是否触发布局变化。 */
 function stubResizeObserver() {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
   const observers = new Set<() => void>();
   vi.stubGlobal(
     'ResizeObserver',
@@ -81,7 +95,85 @@ function stubResizeObserver() {
   };
 }
 
+async function nextFrame() {
+  vi.advanceTimersToNextFrame();
+  await nextTick();
+}
+
+describe('fixed columns', () => {
+  async function renderFixedTable(lang: string, start: 'left' | 'right', end: 'left' | 'right') {
+    const host = document.createElement('div');
+    host.lang = lang;
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await renderPage(
+        {
+          columns: [
+            { dataIndex: 'name', title: '名称', fixed: start, width: 180 },
+            { dataIndex: 'status', title: '状态', width: 120 },
+            { key: 'action', title: '操作', fixed: end, width: 90 },
+          ],
+          dataSource: [{ id: '1', name: 'Admin' }],
+          rowKey: 'id',
+          pagination: false,
+        },
+        {},
+        host,
+      );
+      // Ant Design Vue 在挂载后的下一个任务中校验固定列顺序。
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return { host, warnings: error.mock.calls.map(([message]) => message) };
+    } finally {
+      error.mockRestore();
+    }
+  }
+
+  it.each([
+    ['zh-CN', 'left', 'right'],
+    ['en-US', 'left', 'right'],
+    ['ar-EG', 'right', 'left'],
+  ])('pins the correct edges without warnings in %s', async (lang, start, end) => {
+    const { host, warnings } = await renderFixedTable(lang, 'left', 'right');
+    expect(warnings).toEqual([]);
+    expect(host.querySelector(`th.ant-table-cell-fix-${start}`)?.textContent).toContain('名称');
+    expect(host.querySelector(`th.ant-table-cell-fix-${end}`)?.textContent).toContain('操作');
+  });
+
+  it.each(['zh-CN', 'ar-EG'])('still reports misplaced fixed columns in %s', async (lang) => {
+    const { warnings } = await renderFixedTable(lang, 'right', 'left');
+    expect(warnings).toContainEqual(expect.stringContaining("missing `fixed='left'`"));
+    expect(warnings).toContainEqual(expect.stringContaining("missing `fixed='right'`"));
+  });
+});
+
 describe('horizontal table scrolling', () => {
+  it('waits for the latest width before changing the layout and stops measuring on unmount', async () => {
+    const resize = stubResizeObserver();
+    const host = await renderPage({ columns: COLUMNS, pagination: false });
+    const body = host.querySelector<HTMLElement>('.ant-table-content')!;
+    let width = 350;
+    const scrollWidth = vi.fn(() => 900);
+    Object.defineProperties(body, {
+      clientWidth: { get: () => width },
+      scrollWidth: { get: scrollWidth },
+    });
+    const slider = () => host.querySelector<HTMLInputElement>('.table-scrollbar input');
+    await resize();
+    width = 425;
+    await resize();
+    expect(slider()).toBeNull();
+    await nextFrame();
+    expect(slider()?.max).toBe('475');
+    expect(scrollWidth).toHaveBeenCalledOnce();
+
+    width = 950;
+    await resize();
+    expect(slider()).not.toBeNull();
+    unmountPages();
+    await nextFrame();
+    expect(scrollWidth).toHaveBeenCalledOnce();
+  });
+
   it.each(['ltr', 'rtl'])(
     'keeps the %s slider, buttons and native scrolling in sync',
     async (dir) => {
@@ -108,6 +200,7 @@ describe('horizontal table scrolling', () => {
         scrollWidth: { value: 1250 },
       });
       await resize();
+      await nextFrame();
       const slider = host.querySelector<HTMLInputElement>('input[type=range]')!;
       expect(slider?.max).toBe('890');
       expect(host.querySelector('.ant-pagination')).toBeNull();
@@ -128,6 +221,7 @@ describe('horizontal table scrolling', () => {
       expect(Math.abs(body.scrollLeft)).toBeLessThan(890);
       width = 1400;
       await resize();
+      await nextFrame();
       expect(host.querySelector('input[type=range]')).toBeNull();
     },
   );
@@ -156,12 +250,14 @@ describe('horizontal table scrolling', () => {
     await nextTick();
     const fixedHeaderBody = overflow('.ant-table-body');
     await resize();
+    await nextFrame();
     expect(sliderBesides(fixedHeaderBody)).not.toBeNull();
 
     props.scroll = undefined;
     await nextTick();
     const contentBody = overflow('.ant-table-content');
     await resize();
+    await nextFrame();
     expect(sliderBesides(contentBody)).not.toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
@@ -22,13 +22,23 @@ function syncPosition() {
   position.value = Math.min(limit.value, Math.round(Math.abs(props.body.scrollLeft)));
 }
 
-// 表体随侧栏、弹窗和窗口改变宽度，table 随拖动列宽、字段权限改变宽度。
-useResizeObserver([body, table], () => {
+let resizeFrame: number | undefined;
+
+function measure() {
+  resizeFrame = undefined;
   const viewport = props.body;
   width.value = viewport.clientWidth;
   limit.value = width.value ? Math.max(0, viewport.scrollWidth - width.value) : 0;
   rtl.value = getComputedStyle(viewport).direction === 'rtl';
   syncPosition();
+}
+
+// 增删横条会改变外层表格高度。等本轮尺寸通知结束，下一帧只测量一次最新的表体和列宽。
+useResizeObserver([body, table], () => {
+  resizeFrame ??= requestAnimationFrame(measure);
+});
+onBeforeUnmount(() => {
+  if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame);
 });
 useEventListener(body, 'scroll', syncPosition, { passive: true });
 

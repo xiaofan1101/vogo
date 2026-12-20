@@ -153,6 +153,13 @@
   "integrationHelp": "Guide d'intégration",
   "syncSettings": "Paramètres de synchronisation",
   "employees": {
+    "detail": "Détails du membre",
+    "memberships": "Affectations aux départements",
+    "primaryPending": "Département principal à confirmer",
+    "moreDepartments": "{count} de plus",
+    "departmentCount": "Départements : {count}",
+    "departments": "Département",
+    "otherMemberships": "Autres enregistrements d'affectation",
     "title": "Membres du département",
     "search": "Rechercher par nom ou nom d'utilisateur",
     "pendingOnly": "Uniquement à confirmer ou non mappés",

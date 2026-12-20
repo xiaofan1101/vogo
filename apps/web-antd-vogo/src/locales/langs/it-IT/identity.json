@@ -153,6 +153,13 @@
   "integrationHelp": "Guida all'integrazione",
   "syncSettings": "Impostazioni di sincronizzazione",
   "employees": {
+    "detail": "Dettagli membro",
+    "memberships": "Appartenenza ai reparti",
+    "primaryPending": "Reparto principale da confermare",
+    "moreDepartments": "Altri {count}",
+    "departmentCount": "Reparti: {count}",
+    "departments": "Reparto di appartenenza",
+    "otherMemberships": "Altri record di appartenenza",
     "title": "Membri del reparto",
     "search": "Cerca per nome o nome utente",
     "pendingOnly": "Solo da confermare o non mappati",

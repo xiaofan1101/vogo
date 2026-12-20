@@ -153,6 +153,13 @@
   "integrationHelp": "Einrichtungshinweise",
   "syncSettings": "Synchronisierungseinstellungen",
   "employees": {
+    "detail": "Mitgliedsdetails",
+    "memberships": "Abteilungszugehörigkeiten",
+    "primaryPending": "Hauptabteilung noch offen",
+    "moreDepartments": "{count} weitere",
+    "departmentCount": "Abteilungen: {count}",
+    "departments": "Abteilung",
+    "otherMemberships": "Weitere Zugehörigkeitseinträge",
     "title": "Abteilungsmitglieder",
     "search": "Name oder Benutzername suchen",
     "pendingOnly": "Nur unbestätigte oder nicht zugeordnete",

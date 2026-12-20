@@ -111,18 +111,27 @@ async function run(item: Action) {
   white-space: nowrap;
 }
 
+/*
+ * 列宽不够时各按钮平分宽度，放得下的短文案保持原宽，长文案在按钮内显示省略号，完整文案见按钮的 title。
+ * 文字不限宽会画到相邻按钮上。
+ */
 .table-row-actions :deep(.ant-btn-link) {
+  flex: 1 1 0;
   min-width: 0;
+  max-width: max-content;
   padding-inline: 4px;
+  overflow: hidden;
 }
 
 .table-row-actions :deep(.ant-btn-link > span:not(.ant-btn-loading-icon)) {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  vertical-align: top;
 }
 
 .table-row-actions :deep([aria-haspopup='menu']) {
-  flex-shrink: 0;
+  flex: none;
 }
 
 .danger-start {

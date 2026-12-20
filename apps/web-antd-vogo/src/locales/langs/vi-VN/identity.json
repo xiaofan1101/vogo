@@ -153,6 +153,13 @@
   "integrationHelp": "Hướng dẫn tích hợp",
   "syncSettings": "Cài đặt đồng bộ",
   "employees": {
+    "detail": "Chi tiết thành viên",
+    "memberships": "Thông tin phòng ban",
+    "primaryPending": "Chờ xác nhận phòng ban chính",
+    "moreDepartments": "Thêm {count} phòng ban",
+    "departmentCount": "{count} phòng ban",
+    "departments": "Phòng ban trực thuộc",
+    "otherMemberships": "Bản ghi phòng ban khác",
     "title": "Thành viên phòng ban",
     "search": "Tìm theo họ tên hoặc tên người dùng",
     "pendingOnly": "Chỉ xem mục chờ xác nhận hoặc chưa ánh xạ",

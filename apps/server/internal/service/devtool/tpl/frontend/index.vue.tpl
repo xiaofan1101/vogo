@@ -86,7 +86,7 @@ const editOpen = ref(false);
 const editRecordId = ref<null | string>(null);
 
 const columns = computed(() => [{{if and .IsTree (not .TreeTitle.IsList)}}
-  ...(canView('{{.TreeTitle.TsName}}') && dataSource.value.some((row) => row.treePath) ? [{dataIndex:'{{.TreeTitle.TsName}}',title:$t('{{webFieldKey . .TreeTitle}}'),width:240}] : []),{{end}}{{range $index, $column := .ListColumns}}
+  ...(canView('{{.TreeTitle.TsName}}') && dataSource.value.some((row) => row.treePath) ? [{dataIndex:'{{.TreeTitle.TsName}}',title:$t('{{webFieldKey . .TreeTitle}}'),width:240,fixed:'left' as const}] : []),{{end}}{{range $index, $column := .ListColumns}}
   {
     {{if eq .Name "sort"}}...createManualOrderColumn(),{{else}}dataIndex: '{{.TsName}}', title: $t('{{webFieldKey $ .}}'),{{end}} width: {{listColumnWidth .}},{{if .WebFixed $index}}
     fixed: '{{.WebFixed $index}}' as const,{{end}}{{if .WebAlign}}

@@ -153,6 +153,13 @@
   "integrationHelp": "導入ガイド",
   "syncSettings": "同期設定",
   "employees": {
+    "detail": "メンバー詳細",
+    "memberships": "所属情報",
+    "primaryPending": "主部署の確認待ち",
+    "moreDepartments": "ほか{count}部署",
+    "departmentCount": "{count}部署",
+    "departments": "所属部署",
+    "otherMemberships": "その他の所属記録",
     "title": "部署メンバー",
     "search": "氏名またはユーザー名で検索",
     "pendingOnly": "確認待ちまたは未マッピングのみ表示",

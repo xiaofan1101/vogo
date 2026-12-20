@@ -153,6 +153,13 @@
   "integrationHelp": "دليل الربط",
   "syncSettings": "إعدادات المزامنة",
   "employees": {
+    "detail": "تفاصيل العضو",
+    "memberships": "عضويات الأقسام",
+    "primaryPending": "بانتظار تأكيد القسم الرئيسي",
+    "moreDepartments": "أقسام إضافية: {count}",
+    "departmentCount": "الأقسام: {count}",
+    "departments": "القسم التابع له",
+    "otherMemberships": "سجلات عضوية أخرى",
     "title": "أفراد القسم",
     "search": "ابحث بالاسم أو اسم المستخدم",
     "pendingOnly": "عرض غير المؤكد أو غير المربوط فقط",

@@ -57,7 +57,8 @@ const columns = computed(() => [
     customRender: ({ record }: { record: OnlineApi.Item }) => loginDuration(record.loginTime),
     width: 115,
   },
-  ...(canKick.value ? [createActionColumn(1)] : []),
+  // 部分语言的强退按钮较长，文字溢出会使固定列在横向滚到末端时偏移。
+  ...(canKick.value ? [createActionColumn(1, 200)] : []),
 ]);
 
 const { hasAccessByCodes } = useAccess();

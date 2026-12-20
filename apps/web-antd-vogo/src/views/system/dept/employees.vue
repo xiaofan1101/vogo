@@ -5,7 +5,6 @@ import type { DeptApi } from '#/api/system/dept';
 import type { Employee } from '#/api/system/employee';
 
 import { computed, reactive, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 
@@ -27,6 +26,11 @@ import { useTableExportSelection } from '#/composables/use-table-batch-selection
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+
+import EmployeeAccount from './employee-account.vue';
+import { activeDepartments, departmentSummary } from './employee-departments';
+import EmployeeDetail from './employee-detail.vue';
+
 defineOptions({ name: 'DepartmentEmployees' });
 const props = defineProps<{
   deptId?: string;
@@ -40,12 +44,20 @@ const tableExport = provideTableExport();
 const t = (key: string) => $t(`identity.employees.${key}`);
 const { hasAccessByCodes } = useAccess();
 const canView = computed(() => hasAccessByCodes(['system:dept:members']));
-const canViewAccounts = computed(() => hasAccessByCodes(['system:user:list']));
 const busy = ref(false);
 const canManage = ref(false);
 const keyword = ref('');
 const pending = ref(false);
 const rows = ref<Employee[]>([]);
+const memberRows = computed(() =>
+  rows.value.map((row) => ({ ...row, summary: departmentSummary(row) })),
+);
+const detailOpen = ref(false);
+const detailRecord = ref<Employee>();
+function showDetail(record: Employee) {
+  detailRecord.value = record;
+  detailOpen.value = true;
+}
 const memberTable = ref<{ scrollToTop: () => void }>();
 const exportSelection = useTableExportSelection(() => rows.value.map((row) => row.id));
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
@@ -87,6 +99,8 @@ async function load() {
   }
 }
 function search() {
+  detailOpen.value = false;
+  detailRecord.value = undefined;
   apply();
   if (props.split) memberTable.value?.scrollToTop();
   void load();
@@ -103,12 +117,13 @@ const columns = computed(() => [
   {
     key: 'displayName',
     dataIndex: 'displayName',
+    fixed: 'left',
     ellipsis: true,
     title: t('displayName'),
     width: LIST_WIDTH.personName,
   },
   { key: 'sourceName', dataIndex: 'sourceName', title: t('sourceName'), width: 200 },
-  { key: 'primaryDept', dataIndex: 'primaryDept', title: t('primaryDept'), width: 200 },
+  { key: 'primaryDept', dataIndex: 'primaryDept', title: t('departments'), width: 300 },
   {
     key: 'employmentStatus',
     dataIndex: 'employmentStatus',
@@ -116,7 +131,7 @@ const columns = computed(() => [
     width: 150,
   },
   { key: 'account', dataIndex: 'account', title: t('account'), width: 240 },
-  createActionColumn(2, 205),
+  createActionColumn(3, 260),
 ]);
 const primaryDept = ref('0');
 const primaryOpen = ref(false);
@@ -124,13 +139,6 @@ const saving = ref(false);
 const selected = ref<Employee>();
 const localDepartments = ref<DeptApi.Item[]>([]);
 const primaryLoading = ref(false);
-function primaryDeptName(record: Employee) {
-  return (
-    record.departments.find((d) => d.deptId === record.primaryDeptId)?.deptName ||
-    (record.local ? t('unassigned') : '—')
-  );
-}
-
 function flattenDepartments(items: DeptApi.Item[]): DeptApi.Item[] {
   return items.flatMap((item) => [item, ...flattenDepartments(item.children || [])]);
 }
@@ -141,12 +149,11 @@ const primaryOptions = computed(() => {
         (dept) => dept.status === 1 && (!dept.identitySourceId || dept.identitySourceId === '0'),
       )
       .map((dept) => ({ value: dept.id, label: dept.name }));
-  const seen = new Set<string>();
-  return (selected.value?.departments || [])
-    .filter(
-      (d) => d.status === 'active' && d.deptId !== '0' && !seen.has(d.deptId) && seen.add(d.deptId),
-    )
-    .map((d) => ({ value: d.deptId, label: d.deptName }));
+  if (!selected.value) return [];
+  return [...activeDepartments(selected.value).values()].map((d) => ({
+    value: d.deptId,
+    label: d.deptName,
+  }));
 });
 async function editPrimary(item: Employee) {
   selected.value = item;
@@ -246,7 +253,7 @@ async function saveAssociation() {
       ref="memberTable"
       :size="split ? 'small' : undefined"
       :row-selection="exportSelection.rowSelection"
-      :data-source="rows"
+      :data-source="memberRows"
       :columns="columns"
       row-key="id"
       :loading="busy"
@@ -260,90 +267,68 @@ async function saveAssociation() {
           <span v-else>{{ record.sourceName }}</span>
         </template>
         <template v-else-if="column.key === 'displayName'">
-          <span :title="record.displayName || record.username">
+          <button
+            v-if="record.displayName || record.username"
+            type="button"
+            class="block max-w-full truncate text-start text-primary hover:underline"
+            :title="record.displayName || record.username"
+            @click="showDetail(record)"
+          >
             {{ record.displayName || record.username }}
-          </span>
+          </button>
+          <span v-else>—</span>
         </template>
         <template v-else-if="column.key === 'primaryDept'">
-          <div class="flex min-w-0 items-center gap-2">
-            <span class="min-w-0 truncate" :title="primaryDeptName(record)">{{
-              primaryDeptName(record)
-            }}</span>
-            <a-tag
-              v-if="!record.local"
-              class="shrink-0"
-              :color="record.primaryMode === 'pending' ? 'orange' : 'default'"
+          <a-tooltip :title="record.summary.tooltip" :trigger="['hover', 'focus']">
+            <div
+              class="flex min-w-0 items-center gap-2"
+              :tabindex="record.summary.countLabel ? 0 : undefined"
             >
-              {{ t(`modes.${record.primaryMode}`) }}
-            </a-tag>
-          </div>
+              <a-tag v-if="record.summary.pending" class="!me-0 min-w-0 truncate" color="orange">
+                {{ record.summary.label }}
+              </a-tag>
+              <span v-else class="min-w-0 truncate">{{ record.summary.label }}</span>
+              <a-tag v-if="record.summary.countLabel" class="!me-0 shrink-0">
+                {{ record.summary.countLabel }}
+              </a-tag>
+              <a-tag v-if="record.summary.unresolved" class="!me-0 shrink-0" color="orange">
+                {{ t('states.unresolved') }}
+              </a-tag>
+            </div>
+          </a-tooltip>
         </template>
-        <a-tag v-else-if="column.key === 'employmentStatus'">
+        <a-tag
+          v-else-if="column.key === 'employmentStatus'"
+          :color="record.employmentStatus === 'active' ? 'success' : 'default'"
+        >
           {{ t(`states.${record.employmentStatus}`) }}
         </a-tag>
-        <template v-else-if="column.key === 'account'">
-          <a-space wrap>
-            <span>{{ record.userId !== '0' ? t('opened') : t('notOpened') }}</span>
-            <RouterLink
-              v-if="canViewAccounts && record.userId !== '0'"
-              class="text-primary"
-              :to="{
-                name: 'UserManagement',
-                query: { userId: record.userId, pageKey: '/system/user' },
-              }"
-            >
-              {{ t('viewAccount') }}
-            </RouterLink>
-          </a-space>
-        </template>
+        <EmployeeAccount v-else-if="column.key === 'account'" :user-id="record.userId" />
         <TableRowActions
-          v-else-if="column.key === 'action' && canManage"
+          v-else-if="column.key === 'action'"
           :items="[
+            {
+              key: 'detail',
+              label: $t('common.detail'),
+              run: () => showDetail(record),
+            },
             {
               key: 'editPrimary',
               label: t(record.local ? 'setDepartment' : 'setPrimary'),
+              visible: canManage,
               run: () => editPrimary(record),
             },
             {
               key: 'associate',
               label: t('associate'),
-              visible: Boolean(!record.local),
+              visible: canManage && !record.local,
               run: () => associate(record),
             },
           ]"
         />
       </template>
-      <template #expandedRowRender="{ record }">
-        <a-table
-          :data-source="record.departments"
-          :scroll="{ x: 'max-content' }"
-          :row-key="
-            (d: { identityId: string; externalDeptId: string }) =>
-              `${d.identityId}:${d.externalDeptId}`
-          "
-          size="small"
-          :pagination="false"
-          :columns="[
-            { title: t('membershipSource'), dataIndex: 'sourceName', width: 200 },
-            { title: t('department'), dataIndex: 'deptName', width: 200 },
-            { title: t('externalId'), dataIndex: 'externalDeptId', width: 200 },
-            { title: t('membershipState'), dataIndex: 'status', width: 150 },
-          ]"
-        >
-          <template #bodyCell="{ column, record: membership }">
-            <span v-if="column.dataIndex === 'sourceName' && membership.sourceId === '0'">{{
-              t('localSource')
-            }}</span>
-            <a-tag
-              v-else-if="column.dataIndex === 'status'"
-              :color="membership.status === 'unresolved' ? 'orange' : 'default'"
-            >
-              {{ t(`states.${membership.status}`) }}
-            </a-tag>
-          </template>
-        </a-table>
-      </template>
     </a-table>
+    <EmployeeDetail v-model:open="detailOpen" :record="detailRecord" />
     <a-modal
       centered
       v-model:open="primaryOpen"

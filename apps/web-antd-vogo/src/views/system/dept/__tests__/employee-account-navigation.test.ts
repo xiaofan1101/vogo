@@ -1,4 +1,4 @@
-import type { Employee } from '#/api/system/employee';
+import type { Employee, EmployeeDepartment } from '#/api/system/employee';
 
 import { createApp, h, nextTick, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -24,7 +24,14 @@ vi.mock('@vben/access', () => ({
   }),
 }));
 vi.mock('#/api/system/dept', () => ({ getDeptListApi: api.departments }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: Record<string, number | string>) => {
+    if (key === 'core.list.separator') return ', ';
+    if (key === 'core.text.labelValue') return `${params?.label}: ${params?.value}`;
+    if (key === 'core.text.withNote') return `${params?.text} (${params?.note})`;
+    return params?.count === undefined ? key : `${key} ${params.count}`;
+  },
+}));
 vi.mock('#/api/system/employee', () => ({
   getEmployeesApi: api.list,
   setEmployeePrimaryApi: api.primary,
@@ -46,6 +53,47 @@ const employee = (id: string, userId: string): Employee => ({
   employmentStatus: 'active',
   departments: [],
 });
+function membership(deptId: string, deptName: string, sourceId = '1'): EmployeeDepartment {
+  return {
+    deptId,
+    deptName,
+    externalDeptId: `ext-${sourceId}-${deptId}`,
+    identityId: sourceId,
+    sourceId,
+    sourceName: `Source ${sourceId}`,
+    status: 'active',
+  };
+}
+
+function button(root: Element, label: string) {
+  const match = [...root.querySelectorAll('button')].find(
+    (item) => item.textContent?.trim() === label,
+  );
+  if (!match) throw new Error(`Missing button ${label}`);
+  return match;
+}
+
+async function summaryTooltip(row: Element) {
+  const cell = row.querySelectorAll('td')[3]!;
+  cell.firstElementChild!.dispatchEvent(new MouseEvent('mouseenter'));
+  await vi.waitFor(() => expect(document.querySelector('.ant-tooltip-inner')).not.toBeNull());
+  return document.querySelector('.ant-tooltip-inner')!.textContent;
+}
+
+async function openDetail(row: Element) {
+  button(row, 'common.detail').click();
+  await vi.waitFor(() => expect(document.querySelector('.ant-drawer-body section')).not.toBeNull());
+  const sections = [...document.querySelectorAll('.ant-drawer-body section')];
+  return sections.map((section) => ({
+    title: section.querySelector('h4')?.textContent?.trim(),
+    text: section.textContent ?? '',
+    names: [...section.querySelectorAll('li')].map((li) =>
+      li.querySelector('span')?.textContent?.trim(),
+    ),
+    tags: [...section.querySelectorAll('.ant-tag')].map((tag) => tag.textContent?.trim()),
+  }));
+}
+
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
@@ -55,7 +103,7 @@ afterEach(() => {
 
 async function mountEmployees(
   items: Employee[],
-  options: { canManage?: boolean; split?: boolean; unassigned?: boolean } = {},
+  options: { canManage?: boolean; sourceId?: string; split?: boolean; unassigned?: boolean } = {},
 ) {
   api.list.mockResolvedValue({ items, total: items.length, canManage: options.canManage ?? false });
   const router = createRouter({
@@ -68,10 +116,12 @@ async function mountEmployees(
   await router.push('/system/dept');
   const root = document.createElement('div');
   document.body.append(root);
-  const deptId = ref(options.unassigned ? undefined : '42');
+  const deptId = ref(options.unassigned || options.sourceId ? undefined : '42');
+  const sourceId = ref(options.sourceId);
   const app = createApp(() =>
     h(DirectoryEmployees, {
       deptId: deptId.value,
+      sourceId: sourceId.value,
       split: options.split,
       unassigned: options.unassigned,
     }),
@@ -84,8 +134,167 @@ async function mountEmployees(
   });
   await nextTick();
   await nextTick();
-  return { deptId, root, router };
+  return { deptId, root, router, sourceId };
 }
+
+describe('employee department summary and details', () => {
+  it('opens a single local membership by name without expanding or reloading the department list', async () => {
+    granted.value = ['system:dept:members', 'system:user:list'];
+    const person = {
+      ...employee('1', accountId),
+      local: true,
+      primaryIdentityId: '0',
+      primaryMode: 'manual',
+      primaryDeptId: '42',
+      departments: [{ ...membership('42', 'HQ', '0'), externalDeptId: '' }],
+    };
+    const { root } = await mountEmployees([person], { split: true });
+    const row = root.querySelector('.ant-table-row')!;
+    expect(row.textContent).toContain('HQ');
+    expect(row.querySelector('.ant-table-row-expand-icon')).toBeNull();
+    expect(row.textContent).not.toContain('identity.employees.moreDepartments');
+    expect(row.textContent).not.toContain('identity.employees.setDepartment');
+    const body = root.querySelector<HTMLElement>('.ant-table-content')!;
+    body.scrollTop = 230;
+    body.scrollLeft = 80;
+    button(row, 'Employee 1').click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('.ant-drawer-body')?.textContent).toContain('HQ'),
+    );
+    const drawer = document.querySelector('.ant-drawer')!;
+    expect(drawer.textContent).toContain('identity.employees.localSource');
+    expect(drawer.querySelector('a')?.getAttribute('href')).toContain(`userId=${accountId}`);
+    granted.value = ['system:dept:members'];
+    await nextTick();
+    expect(drawer.querySelector('a')).toBeNull();
+    drawer.querySelector<HTMLButtonElement>('.ant-drawer-close')!.click();
+    await vi.waitFor(() => expect(document.querySelector('.ant-drawer-open')).toBeNull());
+    expect(root.querySelectorAll('.ant-table-row')).toHaveLength(1);
+    expect([body.scrollTop, body.scrollLeft]).toEqual([230, 80]);
+    expect(api.list).toHaveBeenCalledOnce();
+  });
+
+  it('counts visible active departments once and groups every source mapping by department in read-only source details', async () => {
+    granted.value = ['system:dept:members'];
+    const person = {
+      ...employee('2', accountId),
+      primaryDeptId: '8',
+      primaryMode: 'upstream',
+      departments: [
+        membership('2', 'Sales'),
+        membership('8', 'Research'),
+        membership('2', 'Sales', '3'),
+        membership('8', 'Research', '3'),
+        { ...membership('9', 'Former'), status: 'missing' },
+        { ...membership('0', ''), status: 'unresolved' },
+      ],
+    };
+    const { root, sourceId } = await mountEmployees([person], { sourceId: '3' });
+    expect(api.list).toHaveBeenCalledWith(
+      expect.objectContaining({ sourceId: '3', deptId: undefined }),
+    );
+    const row = root.querySelector('.ant-table-row')!;
+    expect(row.textContent).toContain('Research');
+    expect(row.textContent).toContain('identity.employees.moreDepartments 1');
+    expect(row.textContent).toContain('identity.employees.states.unresolved');
+    expect(row.textContent).not.toContain('identity.employees.setPrimary');
+    expect(row.textContent).not.toContain('identity.employees.associate');
+    expect(row.textContent).not.toContain('ext-');
+    expect(await summaryTooltip(row)).toBe('Research, Sales');
+    const [memberships, others] = await openDetail(row);
+    // 列表写「另 1 个部门」，详情按部门计 2 个；两个来源映射到主部门时只标一次。
+    expect(memberships).toMatchObject({
+      title: 'identity.employees.memberships (2)',
+      names: ['Research', 'Sales'],
+    });
+    expect(
+      memberships!.tags.filter((tag) => tag === 'identity.employees.primaryDept'),
+    ).toHaveLength(1);
+    for (const id of ['ext-1-8', 'ext-3-8', 'ext-1-2', 'ext-3-2']) {
+      expect(memberships!.text).toContain(id);
+    }
+    expect(others).toMatchObject({
+      title: 'identity.employees.otherMemberships (2)',
+      names: ['—', 'Former'],
+      tags: ['identity.employees.states.unresolved', 'identity.employees.states.missing'],
+    });
+    expect(others!.text).toContain('ext-1-0');
+    expect(others!.text).toContain('ext-1-9');
+    const drawer = document.querySelector('.ant-drawer-body')!;
+    expect(drawer.textContent).toContain('identity.employees.modes.upstream');
+    expect(drawer.querySelector('a')).toBeNull();
+    sourceId.value = '4';
+    await vi.waitFor(() => expect(document.querySelector('.ant-drawer-open')).toBeNull());
+    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ sourceId: '4' }));
+  });
+
+  it('does not infer a primary department or report unassigned for a pending choice', async () => {
+    granted.value = ['system:dept:members'];
+    const person = {
+      ...employee('4', '0'),
+      departments: [membership('5', 'Sales'), membership('8', 'Research')],
+    };
+    const { root } = await mountEmployees([person], { canManage: true, split: true });
+    const row = root.querySelector('.ant-table-row')!;
+    expect(row.textContent).toContain('identity.employees.primaryPending');
+    expect(row.textContent).toContain('identity.employees.departmentCount 2');
+    expect(row.textContent).not.toContain('identity.employees.unassigned');
+    expect(row.textContent).not.toContain('Sales');
+    expect(row.textContent).toContain('identity.employees.setPrimary');
+    expect(row.textContent).toContain('identity.employees.associate');
+    // 长语言下标签会截断，悬停时要能看到完整状态。
+    expect(await summaryTooltip(row)).toBe('identity.employees.primaryPending: Sales, Research');
+    const sections = await openDetail(row);
+    expect(sections).toHaveLength(1);
+    expect(sections[0]).toMatchObject({
+      title: 'identity.employees.memberships (2)',
+      names: ['Sales', 'Research'],
+    });
+    expect(sections[0]!.tags).not.toContain('identity.employees.primaryDept');
+    expect(api.primary).not.toHaveBeenCalled();
+  });
+
+  it('shows the unassigned status on hover and lists unmapped records apart from memberships', async () => {
+    granted.value = ['system:dept:members'];
+    const person = {
+      ...employee('6', '0'),
+      departments: [{ ...membership('0', ''), status: 'unresolved' }],
+    };
+    const { root } = await mountEmployees([person], { sourceId: '3' });
+    const row = root.querySelector('.ant-table-row')!;
+    expect(row.textContent).toContain('identity.employees.unassigned');
+    expect(row.textContent).toContain('identity.employees.states.unresolved');
+    expect(await summaryTooltip(row)).toBe('identity.employees.unassigned');
+    const [memberships, others] = await openDetail(row);
+    expect(memberships).toMatchObject({ title: 'identity.employees.memberships (0)', names: [] });
+    expect(memberships!.text).toContain('common.noData');
+    expect(others).toMatchObject({
+      title: 'identity.employees.otherMemberships (1)',
+      tags: ['identity.employees.states.unresolved'],
+    });
+  });
+
+  it('keeps an inaccessible primary department distinct from an unassigned member', async () => {
+    granted.value = ['system:dept:members'];
+    const person = {
+      ...employee('5', accountId),
+      displayName: '',
+      username: '',
+      primaryDeptId: '9007199254740995',
+      primaryMode: 'manual',
+    };
+    const { root } = await mountEmployees([person], { sourceId: '3' });
+    const row = root.querySelector('.ant-table-row')!;
+    expect(row.textContent).not.toContain('identity.employees.unassigned');
+    button(row, 'common.detail').click();
+    await vi.waitFor(() => expect(document.querySelector('.ant-drawer-body')).not.toBeNull());
+    const drawer = document.querySelector('.ant-drawer-body')!;
+    expect(drawer.textContent).not.toContain('identity.employees.unassigned');
+    expect(drawer.textContent).not.toContain(person.primaryDeptId);
+    expect(drawer.textContent).not.toContain(accountId);
+    expect(drawer.querySelector('a')).toBeNull();
+  });
+});
 
 describe('employee account navigation', () => {
   it.each([true, false])(

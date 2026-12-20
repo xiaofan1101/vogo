@@ -153,6 +153,13 @@
   "integrationHelp": "Инструкция по подключению",
   "syncSettings": "Настройки синхронизации",
   "employees": {
+    "detail": "Сведения о сотруднике",
+    "memberships": "Принадлежность к отделам",
+    "primaryPending": "Основной отдел не подтверждён",
+    "moreDepartments": "Ещё {count}",
+    "departmentCount": "Отделов: {count}",
+    "departments": "Отдел",
+    "otherMemberships": "Другие записи о принадлежности",
     "title": "Сотрудники отдела",
     "search": "Поиск по имени или имени пользователя",
     "pendingOnly": "Только требующие подтверждения или сопоставления",

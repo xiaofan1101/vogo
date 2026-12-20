@@ -495,6 +495,12 @@ describe('generated tree', () => {
     await button('button[type="submit"]');
     expect(document.querySelector('tbody')?.textContent).toContain('Root / Child');
     expect(document.querySelector('tbody')?.textContent).toContain('Other / Child');
+    const pinned = document.querySelectorAll<HTMLElement>('thead th.ant-table-cell-fix-left');
+    expect([...pinned].map((cell) => cell.dataset.resizeKey)).toEqual([
+      undefined, // 勾选列
+      'name',
+      'id',
+    ]);
     expect(document.querySelector('.ant-table-row-expand-icon')).toBeNull();
   });
 

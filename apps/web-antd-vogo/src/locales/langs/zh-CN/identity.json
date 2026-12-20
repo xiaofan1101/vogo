@@ -153,6 +153,13 @@
   "integrationHelp": "接入说明",
   "syncSettings": "同步设置",
   "employees": {
+    "detail": "成员详情",
+    "memberships": "任职信息",
+    "primaryPending": "主部门待确认",
+    "moreDepartments": "另 {count} 个部门",
+    "departmentCount": "{count} 个部门",
+    "departments": "所属部门",
+    "otherMemberships": "其他任职记录",
     "title": "部门成员",
     "search": "搜索姓名或用户名",
     "pendingOnly": "仅看待确认或未映射",

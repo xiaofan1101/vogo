@@ -153,6 +153,13 @@
   "integrationHelp": "Panduan integrasi",
   "syncSettings": "Pengaturan sinkronisasi",
   "employees": {
+    "detail": "Detail anggota",
+    "memberships": "Keanggotaan departemen",
+    "primaryPending": "Departemen utama belum dikonfirmasi",
+    "moreDepartments": "{count} lainnya",
+    "departmentCount": "Departemen: {count}",
+    "departments": "Departemen",
+    "otherMemberships": "Catatan keanggotaan lainnya",
     "title": "Anggota departemen",
     "search": "Cari nama atau nama pengguna",
     "pendingOnly": "Hanya yang menunggu konfirmasi atau belum dipetakan",

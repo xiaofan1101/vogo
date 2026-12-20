@@ -60,7 +60,14 @@ const editRecordId = ref<null | string>(null);
 
 const columns = computed(() => [
   ...(canView('name') && dataSource.value.some((row) => row.treePath)
-    ? [{ dataIndex: 'name', title: $t('gencheck.generated.admin_dept.fields.name'), width: 240 }]
+    ? [
+        {
+          dataIndex: 'name',
+          title: $t('gencheck.generated.admin_dept.fields.name'),
+          width: 240,
+          fixed: 'left' as const,
+        },
+      ]
     : []),
   {
     dataIndex: 'id',

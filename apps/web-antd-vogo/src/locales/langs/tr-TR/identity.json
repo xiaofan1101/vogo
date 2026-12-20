@@ -153,6 +153,13 @@
   "integrationHelp": "Entegrasyon kılavuzu",
   "syncSettings": "Eşitleme ayarları",
   "employees": {
+    "detail": "Üye ayrıntıları",
+    "memberships": "Departman üyelikleri",
+    "primaryPending": "Ana departman onay bekliyor",
+    "moreDepartments": "{count} tane daha",
+    "departmentCount": "Departman sayısı: {count}",
+    "departments": "Bağlı olduğu departman",
+    "otherMemberships": "Diğer üyelik kayıtları",
     "title": "Departman üyeleri",
     "search": "Ad soyad veya kullanıcı adı ara",
     "pendingOnly": "Yalnızca onay veya eşleme bekleyenler",

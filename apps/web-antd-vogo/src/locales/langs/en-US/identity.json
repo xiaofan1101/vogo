@@ -153,6 +153,13 @@
   "integrationHelp": "Setup guide",
   "syncSettings": "Sync settings",
   "employees": {
+    "detail": "Member details",
+    "memberships": "Department memberships",
+    "primaryPending": "Primary department pending",
+    "moreDepartments": "{count} more",
+    "departmentCount": "Departments: {count}",
+    "departments": "Department",
+    "otherMemberships": "Other membership records",
     "title": "Department members",
     "search": "Search name or username",
     "pendingOnly": "Needs confirmation or mapping",

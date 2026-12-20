@@ -48,7 +48,7 @@ func TestIdentitySourceStatusSwitchRevokesSessionsAndGrantsPostgres(t *testing.T
 		if err != nil {
 			return err
 		}
-		if err := IdentitySource().SetStatus(ctx, sourceID, 1, consts.StatusDisabled); err != nil {
+		if err := New().SetStatus(ctx, sourceID, 1, consts.StatusDisabled); err != nil {
 			return err
 		}
 		source, err := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{Id: sourceID}).Fields("status,version").One()
@@ -63,10 +63,10 @@ func TestIdentitySourceStatusSwitchRevokesSessionsAndGrantsPostgres(t *testing.T
 		if err != nil || grants != 0 {
 			return fmt.Errorf("disabling must withdraw directory role grants, got %d %v", grants, err)
 		}
-		if err := IdentitySource().SetStatus(ctx, sourceID, 1, consts.StatusEnabled); err == nil {
+		if err := New().SetStatus(ctx, sourceID, 1, consts.StatusEnabled); err == nil {
 			return fmt.Errorf("a stale version must be rejected")
 		}
-		if err := IdentitySource().SetStatus(ctx, sourceID, 2, consts.StatusEnabled); err != nil {
+		if err := New().SetStatus(ctx, sourceID, 2, consts.StatusEnabled); err != nil {
 			return err
 		}
 		return nil

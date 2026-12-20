@@ -19,7 +19,7 @@ func TestCronSchedulerOnlyTicksPlatformTenantPostgres(t *testing.T) {
 		return err
 	})
 	restorePlatformCronTriggers(t, ctx)
-	engine := &sCronEngine{registry: map[string]CronFunc{handler: func(context.Context) error { return nil }}}
+	engine := &CronEngineService{registry: map[string]CronFunc{handler: func(context.Context) error { return nil }}}
 
 	engine.schedulerTick(ctx)
 

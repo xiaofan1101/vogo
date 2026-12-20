@@ -170,7 +170,7 @@
 - `index.vue.tpl`：`#bodyCell` 按控件的「列表显示」输出；导出按 D10。
 - `api.tpl`、`model.tpl`、`service.tpl`：
   - 多值字段按 `[]string` 收发，保存前去重、去空并检查条数上限；
-  - 附件字段保存前校验附件属于当前租户；列表、详情返回时用 `systemattachment.Attachment().SignURLsForTenant` 批量签名（与[会员列表签头像](../../../apps/server/internal/service/member/member_list.go)相同），列表只签每行第一个附件；
+  - 附件字段保存前校验附件属于当前租户；列表、详情返回时用 `systemattachment.Default().SignURLsForTenant` 批量签名（与[会员列表签头像](../../../apps/server/internal/service/member/member_list.go)相同），列表只签每行第一个附件；
   - 富文本保存前按 D5 清洗；
   - `formRole`、numeric 精度按 D7、D8 生成校验；
   - 唯一约束按 D9。

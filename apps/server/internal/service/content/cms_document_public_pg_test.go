@@ -46,7 +46,7 @@ func insertPublicCategory(t *testing.T, tenantID string, pid int64, status, sort
 // publicTreeLevel 取门户目录的一层（一页）。
 func publicTreeLevel(t *testing.T, tenantID string, pid int64, page, pageSize int) *model.CmsDocumentTreeOutput {
 	t.Helper()
-	output, err := Cms().PublicDocumentTree(context.Background(), &model.CmsDocumentTreeInput{
+	output, err := New().PublicDocumentTree(context.Background(), &model.CmsDocumentTreeInput{
 		TenantId: tenantID, Pid: pid, Page: page, PageSize: pageSize,
 	})
 	if err != nil {
@@ -111,7 +111,7 @@ func TestPublicDocumentTreeListsOneLevelWithCountsPostgres(t *testing.T) {
 	if level := publicTreeLevel(t, tenantID, disabled, 1, 50); len(level.Items) != 0 || level.Total != 0 {
 		t.Fatalf("the children of a disabled category list %v, want none (hidden child %d)", categoryIDs(level.Items), hiddenChild)
 	}
-	if _, err := Cms().PublicDocumentTree(context.Background(), &model.CmsDocumentTreeInput{TenantId: tenantID, Pid: -1}); !isInputKey(err, "docs.parent_invalid") {
+	if _, err := New().PublicDocumentTree(context.Background(), &model.CmsDocumentTreeInput{TenantId: tenantID, Pid: -1}); !isInputKey(err, "docs.parent_invalid") {
 		t.Fatalf("a negative parent err = %v, want docs.parent_invalid", err)
 	}
 }
@@ -142,7 +142,7 @@ func TestPublicDocumentTreePagesAndCapsALevelPostgres(t *testing.T) {
 	if capped.Total != pgmodel.ListTotalCap || !capped.TotalCapped || len(capped.Items) != 50 {
 		t.Fatalf("a crowded level total=%d capped=%v items=%d, want the capped total and a full page", capped.Total, capped.TotalCapped, len(capped.Items))
 	}
-	if _, err := Cms().PublicDocumentTree(context.Background(), &model.CmsDocumentTreeInput{
+	if _, err := New().PublicDocumentTree(context.Background(), &model.CmsDocumentTreeInput{
 		TenantId: tenantID, Pid: second, Page: pgmodel.ListTotalCap/50 + 1, PageSize: 50,
 	}); !isInputKey(err, "common.list_page_beyond_cap") {
 		t.Fatalf("a level page beyond the cap err = %v, want common.list_page_beyond_cap", err)
@@ -165,7 +165,7 @@ func TestPublicDocumentDetailReturnsTheCategoryPathPostgres(t *testing.T) {
 	insertPublicDocument(t, tenantID, hiddenLeaf, "hidden-doc", consts.StatusEnabled, 0, time.Now())
 
 	detail := func(slug string) (*model.CmsDocumentDetailOutput, error) {
-		return Cms().PublicDocumentDetail(context.Background(), &model.CmsDocumentDetailInput{TenantId: tenantID, Slug: slug})
+		return New().PublicDocumentDetail(context.Background(), &model.CmsDocumentDetailInput{TenantId: tenantID, Slug: slug})
 	}
 	deep, err := detail("deep-doc")
 	if err != nil {
@@ -187,7 +187,7 @@ func TestPortalHomeTellsWhetherPublicDocumentsExistPostgres(t *testing.T) {
 	tenantID, _ := newSitemapTenant(t)
 	home := func() bool {
 		t.Helper()
-		output, err := Cms().PortalHome(context.Background(), &model.CmsPortalHomeInput{TenantId: tenantID})
+		output, err := New().PortalHome(context.Background(), &model.CmsPortalHomeInput{TenantId: tenantID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -240,7 +240,7 @@ func TestPublicDocumentListPagesPublishedDocumentsOfOneCategoryPostgres(t *testi
 
 	list := func(tenantID string, categoryID int64, page, pageSize int) *model.CmsArticleListOutput {
 		t.Helper()
-		output, err := Cms().PublicDocumentList(context.Background(), &model.CmsDocumentListInput{
+		output, err := New().PublicDocumentList(context.Background(), &model.CmsDocumentListInput{
 			TenantId: tenantID, CategoryId: categoryID, Page: page, PageSize: pageSize,
 		})
 		if err != nil {
@@ -288,7 +288,7 @@ func TestPublicDocumentListPagesPublishedDocumentsOfOneCategoryPostgres(t *testi
 			t.Errorf("%s lists %v (total %d), want %d documents and none of the category", name, ids(output), output.Total, wantTotal)
 		}
 	}
-	if _, err := Cms().PublicDocumentList(context.Background(), &model.CmsDocumentListInput{TenantId: tenantID}); !isInputKey(err, "content.category_required") {
+	if _, err := New().PublicDocumentList(context.Background(), &model.CmsDocumentListInput{TenantId: tenantID}); !isInputKey(err, "content.category_required") {
 		t.Errorf("listing without a category err = %v, want content.category_required", err)
 	}
 }
@@ -318,7 +318,7 @@ func TestPublicDocumentListCapsTheTotalPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	list := func(page int) (*model.CmsArticleListOutput, error) {
-		return Cms().PublicDocumentList(context.Background(), &model.CmsDocumentListInput{
+		return New().PublicDocumentList(context.Background(), &model.CmsDocumentListInput{
 			TenantId: tenantID, CategoryId: categoryID, Page: page, PageSize: 20,
 		})
 	}

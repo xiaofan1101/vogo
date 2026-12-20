@@ -102,7 +102,7 @@ func (s *Service) TaskAgentConfigurationList(ctx context.Context, input jobmodel
 	return &jobmodel.TaskAgentConfigurationListOutput{Items: items, Total: total}, nil
 }
 
-func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel.TaskAgentConfigurationSaveInput) error {
+func (s *Service) TaskAgentConfigurationUpdate(ctx context.Context, input jobmodel.TaskAgentConfigurationUpdateInput) error {
 	if err := requireAllDataScope(ctx); err != nil {
 		return err
 	}
@@ -194,7 +194,7 @@ func (s *Service) TaskAgentConfigurationStatus(ctx context.Context, ids []int64,
 	})
 }
 
-func validateTaskAgentConfiguration(input jobmodel.TaskAgentConfigurationSaveInput) error {
+func validateTaskAgentConfiguration(input jobmodel.TaskAgentConfigurationUpdateInput) error {
 	if input.Id <= 0 || !validTaskRouteStrategy(input.RouteStrategy) || !validTaskBlockStrategy(input.BlockStrategy) {
 		return inputError("job.agent_strategy_invalid")
 	}

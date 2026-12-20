@@ -65,7 +65,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 		if identity.Status != "conflict" {
 			return fmt.Errorf("missing conflict state")
 		}
-		if err = IdentitySource().Bind(ctx, identity.Id, f.User); err != nil {
+		if err = New().Bind(ctx, identity.Id, f.User); err != nil {
 			return err
 		}
 		id, err = applyIdentityUserTx(ctx, tx, source, cfg, snap.Users[0], departments, []model.IdentityMapping{mapping}, true)
@@ -114,7 +114,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 		if err = systemguard.EnsureLocalCredentialTx(ctx, tx, tenant, f.User); err == nil {
 			return fmt.Errorf("directory account gained a local password path")
 		}
-		if err = IdentitySource().Revoke(ctx, identity.Id); err != nil {
+		if err = New().Revoke(ctx, identity.Id); err != nil {
 			return err
 		}
 		if systemsession.ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id) == nil {

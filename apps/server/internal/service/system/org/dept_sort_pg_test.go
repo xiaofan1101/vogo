@@ -49,7 +49,7 @@ func TestDepartmentOrderNeedsTheWholeLocalGroupPostgres(t *testing.T) {
 				if !scenario.writable {
 					ctx = fieldpolicy.With(ctx, fieldpolicy.Policy{"system:dept.sort": "readonly"}, "system:dept")
 				}
-				err = Dept().Sort(ctx, parent, []int64{first, second}, []int64{second, first})
+				err = NewDeptService().Sort(ctx, parent, []int64{first, second}, []int64{second, first})
 				if (err == nil) != scenario.allowed {
 					return fmt.Errorf("allowed=%v, order request returned %v", scenario.allowed, err)
 				}

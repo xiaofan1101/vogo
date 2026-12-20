@@ -30,13 +30,13 @@ func TestRestoringMenuRoleGrantsRequiresTheOperatorToOwnTheMenuPostgres(t *testi
 		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RoleId: f.Role, MenuId: menuID}).Insert(); err != nil {
 			return err
 		}
-		if err := systemmenu.Menu().Delete(ctx, []int64{menuID}); err != nil {
+		if err := systemmenu.New().Delete(ctx, []int64{menuID}); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:menu:deleted:list", "system:menu:deleted:restore"}); err != nil {
 			return err
 		}
-		err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:menu", Ids: []int64{menuID}})
+		err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:menu", Ids: []int64{menuID}})
 		if err == nil || !strings.Contains(err.Error(), "菜单或按钮权限") {
 			return fmt.Errorf("restoring a menu's role grants the operator does not own must be rejected, got %v", err)
 		}
@@ -55,7 +55,7 @@ func TestRestoringMenuRoleGrantsRequiresTheOperatorToOwnTheMenuPostgres(t *testi
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: super.Int64()}).Insert(); err != nil {
 			return err
 		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:menu", Ids: []int64{menuID}}); err != nil {
+		if err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:menu", Ids: []int64{menuID}}); err != nil {
 			return fmt.Errorf("the platform super administrator must restore the menu, got %v", err)
 		}
 		if granted, err = dao.AdminRoleMenu.Ctx(ctx).TX(tx).Where(do.AdminRoleMenu{TenantId: consts.DefaultTenantId, RoleId: f.Role, MenuId: menuID}).Count(); err != nil || granted != 1 {

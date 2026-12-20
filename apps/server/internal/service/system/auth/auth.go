@@ -30,12 +30,16 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sAuth struct{}
+type Service struct {
+	configSvc   *systemconfig.Service
+	loginLogSvc *systemauditlog.LoginLogService
+}
 
-var authService = &sAuth{}
-
-func Auth() *sAuth {
-	return authService
+func New() *Service {
+	return &Service{
+		configSvc:   systemconfig.New(),
+		loginLogSvc: systemauditlog.NewLoginLogService(),
+	}
 }
 
 func accountLoginUnavailableError(status string) error {
@@ -71,7 +75,7 @@ type adminLoginAccount struct {
 const adminLoginAccountFields = "id, username, password, real_name, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, password_change_request_id, valid_from, valid_until, locked_until, login_failure_reset_at, mfa_required, mfa_enabled_at, password_changed_at"
 
 // Login 用户登录
-func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.LoginOutput, err error) {
+func (s *Service) Login(ctx context.Context, in model.LoginInput) (res *model.LoginOutput, err error) {
 	tenantId := bizctx.NormalizeTenantID(in.TenantID)
 	// 限流在查库和写登录日志之前：被拒绝的尝试不再消耗数据库和 bcrypt。
 	if in.ExternalIdentityID == 0 {
@@ -103,7 +107,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		if res != nil && res.TenantID != "" {
 			tenantId = res.TenantID
 		}
-		if logErr := systemauditlog.LoginLog().Record(ctx, tenantId, user.Id, in.Username, success, msg); logErr != nil {
+		if logErr := s.loginLogSvc.Record(ctx, tenantId, user.Id, in.Username, success, msg); logErr != nil {
 			g.Log().Warningf(ctx, "写入登录日志失败 error=%s", safelog.DiagnosticError(logErr))
 		}
 	}()
@@ -162,7 +166,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 	})
 	if passwordFailed {
 		// 失败记录是登录失败锁定的计数依据，写入失败时不能当作普通的密码错误返回。
-		if recordErr := systemauditlog.LoginLog().Record(ctx, tenantId, user.Id, in.Username, false, systemauditlog.LoginCredentialFailureKey); recordErr != nil {
+		if recordErr := s.loginLogSvc.Record(ctx, tenantId, user.Id, in.Username, false, systemauditlog.LoginCredentialFailureKey); recordErr != nil {
 			return nil, gerror.Wrap(recordErr, "记录登录失败失败")
 		}
 		loginAuditRecorded = true
@@ -206,7 +210,7 @@ func checkAdminLoginAccountTx(ctx context.Context, tx gdb.TX, tenantId string, u
 }
 
 // issueAdminLoginTx 为已通过全部认证的账号签发访问令牌，并记录最近登录时间。
-func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLoginAccount) (*model.LoginOutput, error) {
+func (s *Service) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLoginAccount) (*model.LoginOutput, error) {
 	// 所有登录方式（本地密码、二次验证第二步、企业身份源）签发令牌前都再检查一次后台登录 IP 白名单。
 	if !AdminIPAllowedTx(ctx, tx, user.TenantId, bizctx.ClientIP(ctx)) {
 		return nil, adminIPNotAllowedLoginError()
@@ -225,7 +229,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 	if err != nil {
 		return nil, gerror.Wrap(err, "生成 AccessToken 失败")
 	}
-	singleSessionOnly := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, user.TenantId, "auth.singleSessionOnly", false)
+	singleSessionOnly := s.configSvc.RuntimeBoolForTenantTx(ctx, tx, user.TenantId, "auth.singleSessionOnly", false)
 	passwordExpired := systemcredential.AdminPasswordExpiredTx(ctx, tx, user.TenantId, user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId)
 	roleCodes, err := systemaccess.RoleCodesForIdsTx(ctx, tx, user.TenantId, roleIds)
 	if err != nil {
@@ -256,7 +260,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 // saveAdminLoginSession 保存服务端在线会话，与访问令牌同时到期。
 func saveAdminLoginSession(ctx context.Context, res *model.LoginOutput) error {
 	requestContext := bizctx.Current(ctx)
-	if saveErr := systemsession.Online().SaveSession(
+	if saveErr := onlineSvc.SaveSession(
 		ctx, res.TenantID, res.UserID, res.SessionID, res.Username, res.RealName,
 		requestContext.ClientIP, requestContext.UserAgent, res.SessionMaxAge, res.SingleSessionOnly,
 	); saveErr != nil {
@@ -280,8 +284,8 @@ func adminLoginAuditKey(err error) string {
 }
 
 // generateAccessToken 生成访问令牌并返回它的有效秒数（不超过账号有效期），在线会话按同一时长保存。
-func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion, passwordChangeRequestID int64, validUntil *gtime.Time) (string, int, error) {
-	minutes := systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.accessTokenExpireMinutes", 120)
+func (s *Service) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion, passwordChangeRequestID int64, validUntil *gtime.Time) (string, int, error) {
+	minutes := s.configSvc.RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.accessTokenExpireMinutes", 120)
 	if minutes <= 0 {
 		minutes = 120
 	}
@@ -305,6 +309,8 @@ func capAccountLifetimeSeconds(configuredSeconds int, validUntil *gtime.Time) in
 }
 
 // GetAccessCodes 获取权限码（从数据库查询真实权限）
-func (s *sAuth) GetAccessCodes(ctx context.Context) ([]string, error) {
+func (s *Service) GetAccessCodes(ctx context.Context) ([]string, error) {
 	return systemaccess.GetAccessCodes(ctx, bizctx.UserID(ctx))
 }
+
+var onlineSvc = systemsession.New()

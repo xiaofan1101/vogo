@@ -80,20 +80,20 @@ func TestDeletedConfigRestorationKeepsReleaseAndUpdatesOnlyDraftPostgres(t *test
 				return err
 			}
 		}
-		if err := configcenter.ConfigCenter().AppDelete(ctx, []int64{app}); err == nil {
+		if err := configcenter.New().AppDelete(ctx, []int64{app}); err == nil {
 			return errors.New("application deletion ignored active environments")
 		}
-		if err := configcenter.ConfigCenter().NamespaceDelete(ctx, namespace); err == nil {
+		if err := configcenter.New().NamespaceDelete(ctx, namespace); err == nil {
 			return errors.New("namespace deletion ignored active items")
 		}
-		if err := configcenter.ConfigCenter().ItemDelete(ctx, namespace, []int64{item}); err != nil {
+		if err := configcenter.New().ItemDelete(ctx, namespace, []int64{item}); err != nil {
 			return err
 		}
-		if err := configcenter.ConfigCenter().NamespaceDelete(ctx, namespace); err != nil {
+		if err := configcenter.New().NamespaceDelete(ctx, namespace); err != nil {
 			return err
 		}
 		nsInput := &model.DeletedDataMutationInput{Resource: "config-center:namespace", Ids: []int64{namespace}}
-		if err := core.DeletedData().Restore(ctx, nsInput); err != nil {
+		if err := core.New().Restore(ctx, nsInput); err != nil {
 			return fmt.Errorf("namespace restoration: %w", err)
 		}
 		before, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: consts.DefaultTenantId, Id: namespace}).Fields("status,draft_version,current_release_id").One()
@@ -104,10 +104,10 @@ func TestDeletedConfigRestorationKeepsReleaseAndUpdatesOnlyDraftPostgres(t *test
 			return errors.New("restoration enabled or republished the namespace")
 		}
 		itemInput := &model.DeletedDataMutationInput{Resource: "config-center:item", Ids: []int64{item}}
-		if _, err := core.DeletedData().Preview(ctx, itemInput, "restore"); err != nil {
+		if _, err := core.New().Preview(ctx, itemInput, "restore"); err != nil {
 			return err
 		}
-		if err := core.DeletedData().Restore(ctx, itemInput); err != nil {
+		if err := core.New().Restore(ctx, itemInput); err != nil {
 			return err
 		}
 		after, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: consts.DefaultTenantId, Id: namespace}).Fields("draft_version,current_release_id").One()
@@ -142,11 +142,11 @@ func TestDeletedAgentEnvironmentRestoresOnlyOwnedBatchDisabledPostgres(t *testin
 				return err
 			}
 		}
-		if err := agentmanager.AgentManager().RuntimeEnvironmentDelete(ctx, []int64{env}); err != nil {
+		if err := agentmanager.Default().RuntimeEnvironmentDelete(ctx, []int64{env}); err != nil {
 			return err
 		}
 		input := &model.DeletedDataMutationInput{Resource: "agent-manager:environment", Ids: []int64{env}}
-		if err := core.DeletedData().Restore(ctx, input); err != nil {
+		if err := core.New().Restore(ctx, input); err != nil {
 			return err
 		}
 		rows, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Where(do.AgentConfiguration{TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env}).Fields("id,status,revision").All()
@@ -160,7 +160,7 @@ func TestDeletedAgentEnvironmentRestoresOnlyOwnedBatchDisabledPostgres(t *testin
 		if _, err := dao.AgentEnrollmentTicket.Ctx(ctx).TX(tx).Data(do.AgentEnrollmentTicket{Id: ticket, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, ConfigurationId: oldConfig, TokenHash: strings.Repeat("a", 64), ExpiresAt: gtime.Now().Add(time.Hour), Status: "issued"}).Insert(); err != nil {
 			return err
 		}
-		if err := core.DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "agent-manager:configuration", Ids: []int64{oldConfig}}); err != nil {
+		if err := core.New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "agent-manager:configuration", Ids: []int64{oldConfig}}); err != nil {
 			return err
 		}
 		credential, err := dao.AgentEnrollmentTicket.Ctx(ctx).TX(tx).Where(do.AgentEnrollmentTicket{TenantId: consts.DefaultTenantId, Id: ticket}).Fields("status").One()
@@ -192,10 +192,10 @@ func TestDeletedJobRestorationRevokesAPIAndPreservesDependencyPostgres(t *testin
 		if _, err := dao.JobDependency.Ctx(ctx).TX(tx).Data(do.JobDependency{Id: dependency, TenantId: consts.DefaultTenantId, ParentJobId: parent, ChildJobId: child, CreatedBy: actor}).Insert(); err != nil {
 			return err
 		}
-		if err := jobcenter.JobCenter().JobDelete(ctx, []int64{child}); err != nil {
+		if err := jobcenter.Default().JobDelete(ctx, []int64{child}); err != nil {
 			return err
 		}
-		if err := core.DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "job-center:job", Ids: []int64{child}}); err != nil {
+		if err := core.New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "job-center:job", Ids: []int64{child}}); err != nil {
 			return err
 		}
 		row, err := dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: consts.DefaultTenantId, Id: child}).Fields("status,api_trigger_enabled,next_trigger_at,version").One()
@@ -231,7 +231,7 @@ func TestDeletedAgentConfigurationRestoreRequiresItsEnabledCAPostgres(t *testing
 			return err
 		}
 		input := &model.DeletedDataMutationInput{Resource: "agent-manager:configuration", Ids: []int64{config}}
-		if err := bizfixture.ExpectClientError(core.DeletedData().Restore(ctx, input), "agent.deleted_ca_unavailable"); err != nil {
+		if err := bizfixture.ExpectClientError(core.New().Restore(ctx, input), "agent.deleted_ca_unavailable"); err != nil {
 			return fmt.Errorf("restoring a configuration whose CA does not exist: %w", err)
 		}
 		now := gtime.Now()
@@ -240,7 +240,7 @@ func TestDeletedAgentConfigurationRestoreRequiresItsEnabledCAPostgres(t *testing
 			NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour), Status: "disabled", CreatedBy: actor}).Insert(); err != nil {
 			return err
 		}
-		if err := bizfixture.ExpectClientError(core.DeletedData().Restore(ctx, input), "agent.deleted_ca_unavailable"); err != nil {
+		if err := bizfixture.ExpectClientError(core.New().Restore(ctx, input), "agent.deleted_ca_unavailable"); err != nil {
 			return fmt.Errorf("restoring a configuration whose CA is disabled: %w", err)
 		}
 		deleted, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Unscoped().Where(do.AgentConfiguration{TenantId: consts.DefaultTenantId, Id: config}).Value("deleted_at")
@@ -250,7 +250,7 @@ func TestDeletedAgentConfigurationRestoreRequiresItsEnabledCAPostgres(t *testing
 		if _, err := dao.AgentCertificateAuthority.Ctx(ctx).TX(tx).Where(do.AgentCertificateAuthority{TenantId: consts.DefaultTenantId, Id: authority}).Data(do.AgentCertificateAuthority{Status: "enabled"}).Update(); err != nil {
 			return err
 		}
-		if err := core.DeletedData().Restore(ctx, input); err != nil {
+		if err := core.New().Restore(ctx, input); err != nil {
 			return fmt.Errorf("a configuration whose CA is enabled was not restored: %w", err)
 		}
 		restored, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Where(do.AgentConfiguration{TenantId: consts.DefaultTenantId, Id: config}).Count()

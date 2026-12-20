@@ -43,7 +43,7 @@ func TestStaleQueuedAttemptsExpireOnlyWithoutOnlineCapableAgentPostgres(t *testi
 		if err != nil {
 			return err
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -65,7 +65,7 @@ func TestStaleQueuedAttemptsExpireOnlyWithoutOnlineCapableAgentPostgres(t *testi
 			err := dao.JobExecution.Ctx(ctx).TX(tx).Where(do.JobExecution{TenantId: consts.DefaultTenantId, Id: output.ExecutionId}).Scan(&execution)
 			return execution, err
 		}
-		if err = JobCenter().expireStaleQueuedAttemptsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
+		if err = Default().expireStaleQueuedAttemptsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
 			return err
 		}
 		execution, err := readExecution()
@@ -75,12 +75,12 @@ func TestStaleQueuedAttemptsExpireOnlyWithoutOnlineCapableAgentPostgres(t *testi
 		if execution.Status != jobmodel.ExecutionStatusQueued {
 			return fmt.Errorf("an online capable agent can still claim the attempt, but the execution became %s: %q", execution.Status, execution.ErrorMessage)
 		}
-		heartbeatWindow := time.Duration(JobCenter().runtimeConfig().HeartbeatTimeoutSecond) * time.Second
+		heartbeatWindow := time.Duration(Default().runtimeConfig().HeartbeatTimeoutSecond) * time.Second
 		if _, err = dao.AgentNode.Ctx(ctx).TX(tx).Where(do.AgentNode{TenantId: consts.DefaultTenantId, Id: capable}).
 			Data(do.AgentNode{LastSeenAt: gtime.New(now.Add(-heartbeatWindow - time.Second))}).Update(); err != nil {
 			return err
 		}
-		if err = JobCenter().expireStaleQueuedAttemptsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
+		if err = Default().expireStaleQueuedAttemptsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
 			return err
 		}
 		if execution, err = readExecution(); err != nil {
@@ -105,7 +105,7 @@ func TestStaleQueuedAttemptsExpireWhenTaskConfigurationDisabledPostgres(t *testi
 		if err != nil {
 			return err
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -121,7 +121,7 @@ func TestStaleQueuedAttemptsExpireWhenTaskConfigurationDisabledPostgres(t *testi
 			Data(do.AgentConfiguration{Status: jobmodel.StatusDisabled}).Update(); err != nil {
 			return err
 		}
-		if err = JobCenter().expireStaleQueuedAttemptsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
+		if err = Default().expireStaleQueuedAttemptsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
 			return err
 		}
 		var execution entity.JobExecution
@@ -147,7 +147,7 @@ func TestClaimUsesSharedClaimableDefinitionPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -157,7 +157,7 @@ func TestClaimUsesSharedClaimableDefinitionPostgres(t *testing.T) {
 			Data(do.JobExecutionAttempt{AvailableAt: gtime.New(now.Add(-time.Hour))}).Update(); err != nil {
 			return err
 		}
-		heartbeatWindow := time.Duration(JobCenter().runtimeConfig().HeartbeatTimeoutSecond) * time.Second
+		heartbeatWindow := time.Duration(Default().runtimeConfig().HeartbeatTimeoutSecond) * time.Second
 		agentID, err := insertTaskAgentTx(ctx, tx, environment, []string{"http"}, now.Add(-heartbeatWindow-time.Second))
 		if err != nil {
 			return err
@@ -170,7 +170,7 @@ func TestClaimUsesSharedClaimableDefinitionPostgres(t *testing.T) {
 			TenantId: consts.DefaultTenantId, AgentRecordId: agentID, AgentId: fmt.Sprintf("r8j-agent-%d", agentID),
 			RuntimeEnvironmentId: environment, EnvironmentCode: fmt.Sprintf("r7e-env-%d", environment), Status: "online",
 		}
-		assignments, err := JobCenter().claimAgentAssignments(ctx, tx, identity, []string{"http"}, 1)
+		assignments, err := Default().claimAgentAssignments(ctx, tx, identity, []string{"http"}, 1)
 		if err != nil {
 			return err
 		}
@@ -181,7 +181,7 @@ func TestClaimUsesSharedClaimableDefinitionPostgres(t *testing.T) {
 			Data(do.AgentNode{LastSeenAt: gtime.New(now)}).Update(); err != nil {
 			return err
 		}
-		if assignments, err = JobCenter().claimAgentAssignments(ctx, tx, identity, []string{"http"}, 1); err != nil {
+		if assignments, err = Default().claimAgentAssignments(ctx, tx, identity, []string{"http"}, 1); err != nil {
 			return err
 		}
 		if len(assignments) != 1 {

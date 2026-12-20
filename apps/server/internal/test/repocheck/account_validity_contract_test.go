@@ -63,14 +63,15 @@ func TestRoleValidityCoversPermissionAndManagementLifecycle(t *testing.T) {
 
 func TestManagementContractsDoNotExposeDerivedEffectiveStatus(t *testing.T) {
 	for name, path := range map[string]string{
-		"user API":           "../../../api/admin/system/user.go",
-		"role API":           "../../../api/admin/system/role.go",
-		"management model":   "../../model",
-		"bulk export model":  "../../model/bulk_data.go",
-		"controller mapping": "../../controller/admin/system/mapping.go",
-		"user service":       "../../service/system/user",
-		"role service":       "../../service/system/role/role.go",
-		"export task":        "../../service/system/exporttask",
+		"user API":          "../../../api/admin/system/user/v1",
+		"role API":          "../../../api/admin/system/role/v1",
+		"management model":  "../../model",
+		"bulk export model": "../../model/bulk_data.go",
+		"user mapping":      "../../controller/admin/system/user",
+		"role mapping":      "../../controller/admin/system/role",
+		"user service":      "../../service/system/user",
+		"role service":      "../../service/system/role/role.go",
+		"export task":       "../../service/system/exporttask",
 	} {
 		source := readSourceOrPackage(t, path)
 		for _, forbidden := range []string{"effectiveStatus", "EffectiveStatus", "effective_status"} {

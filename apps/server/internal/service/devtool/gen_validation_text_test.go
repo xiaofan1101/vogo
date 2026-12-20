@@ -84,7 +84,16 @@ func checkGeneratedValidationKeys(t *testing.T, artifacts []renderedGenerationAr
 			used[match[1]] = true
 		}
 	}
-	for _, tag := range goValidationTags(t, contents["api.go"]) {
+	var tags []string
+	for name, source := range contents {
+		if strings.HasPrefix(name, "api") && strings.HasSuffix(name, ".go") {
+			tags = append(tags, goValidationTags(t, source)...)
+		}
+	}
+	if len(tags) == 0 {
+		t.Fatal("generated API has no validation tags")
+	}
+	for _, tag := range tags {
 		rules, keys := splitValidationTag(tag)
 		if len(keys) != len(rules) {
 			t.Errorf("every rule needs its own key, got %q", tag)
@@ -183,9 +192,6 @@ func goValidationTags(t *testing.T, source string) []string {
 		}
 		return true
 	})
-	if len(tags) == 0 {
-		t.Fatal("generated API has no validation tags")
-	}
 	return tags
 }
 

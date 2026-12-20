@@ -9,7 +9,6 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/token"
-	systemsession "vogo/internal/service/system/session"
 )
 
 // AdminAuth 后台管理认证中间件
@@ -48,7 +47,7 @@ func AdminAuth(r *ghttp.Request) {
 	})
 
 	// 检查 token 绑定的会话是否仍然有效。
-	if !systemsession.Online().MatchSession(ctx, claims.TenantId, claims.UserId, claims.SessionId) {
+	if !onlineSvc.MatchSession(ctx, claims.TenantId, claims.UserId, claims.SessionId) {
 		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "auth.session_expired"))
 		return
 	}

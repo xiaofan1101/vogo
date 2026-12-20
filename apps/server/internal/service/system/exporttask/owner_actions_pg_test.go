@@ -44,18 +44,18 @@ func TestExportTaskActionsAreOwnerScopedPostgres(t *testing.T) {
 	otherCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: other})
 
 	queued := insertExportTask(t, tenantID, owner, "queued")
-	if err := ExportTask().BatchCancel(ownerCtx, []int64{queued, snowflake.GenID()}, false); err == nil || taskStatus(t, queued) != "queued" {
+	if err := New().BatchCancel(ownerCtx, []int64{queued, snowflake.GenID()}, false); err == nil || taskStatus(t, queued) != "queued" {
 		t.Fatal("an invalid second task must roll back cancellation of the first")
 	}
-	if err := ExportTask().BatchCancel(otherCtx, []int64{queued}, false); err == nil || taskStatus(t, queued) != "queued" {
+	if err := New().BatchCancel(otherCtx, []int64{queued}, false); err == nil || taskStatus(t, queued) != "queued" {
 		t.Fatal("a user must not cancel another user's export task")
 	}
-	if err := ExportTask().BatchCancel(ownerCtx, []int64{queued}, false); err != nil || taskStatus(t, queued) != "cancelled" {
+	if err := New().BatchCancel(ownerCtx, []int64{queued}, false); err != nil || taskStatus(t, queued) != "cancelled" {
 		t.Fatalf("the owner must cancel the export task: %v", err)
 	}
 
 	failed := insertExportTask(t, tenantID, owner, "failed")
-	if err := ExportTask().Retry(otherCtx, failed, 1); err == nil || taskStatus(t, failed) != "failed" {
+	if err := New().Retry(otherCtx, failed, 1); err == nil || taskStatus(t, failed) != "failed" {
 		t.Fatal("a user must not retry another user's export task")
 	}
 }

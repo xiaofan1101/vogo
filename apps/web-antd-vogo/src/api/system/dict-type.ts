@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { requestClient } from '#/api/request';
 
@@ -62,9 +63,14 @@ export async function getDictTypeListApi(params: DictTypeApi.ListParams) {
   });
 }
 
-/** 编辑字典类型 */
-export async function editDictTypeApi(data: DictTypeApi.EditParams) {
-  return requestClient.post('/admin/dict-type/edit', data);
+/** 新增字典类型 */
+export async function createDictTypeApi(data: CreatePayload<DictTypeApi.EditParams>) {
+  return requestClient.post('/admin/dict-type/create', data);
+}
+
+/** 修改字典类型 */
+export async function updateDictTypeApi(data: UpdatePayload<DictTypeApi.EditParams>) {
+  return requestClient.post('/admin/dict-type/update', data);
 }
 
 /** 删除字典类型 */

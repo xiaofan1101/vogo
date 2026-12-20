@@ -22,17 +22,22 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
+	configservice "vogo/internal/service/system/config"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
 
-type sCms struct{}
+type Service struct {
+	configSvc        *configservice.Service
+	tenantRuntimeSvc *tenantruntime.Service
+}
 
-var cmsService = &sCms{}
-
-func Cms() *sCms {
-	return cmsService
+func New() *Service {
+	return &Service{
+		configSvc:        configservice.New(),
+		tenantRuntimeSvc: tenantruntime.New(),
+	}
 }
 
 func validateCmsStatus(status int, allowed ...int) error {
@@ -57,7 +62,7 @@ func cmsSlugOrTitle(slug, title string) string {
 	return normalizeCmsSlug(title)
 }
 
-func (s *sCms) ArticleList(ctx context.Context, req *model.CmsArticleListInput) (*model.CmsArticleListOutput, error) {
+func (s *Service) ArticleList(ctx context.Context, req *model.CmsArticleListInput) (*model.CmsArticleListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -66,7 +71,7 @@ func (s *sCms) ArticleList(ctx context.Context, req *model.CmsArticleListInput) 
 	return s.articleListForTenant(ctx, nil, tenantId, req.Page, req.PageSize, req.Keyword, consts.CmsArticleType, 0, req.Status, false, createdRange, req.Filters)
 }
 
-func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) error {
+func (s *Service) ArticleCreate(ctx context.Context, req *model.CmsArticleCreateInput) error {
 	if err := validateCmsStatus(req.Status, 0, consts.StatusEnabled, consts.StatusDisabled); err != nil {
 		return err
 	}
@@ -74,7 +79,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 	userId := bizctx.UserID(ctx)
 	slug := cmsSlugOrTitle(req.Slug, req.Title)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantId, Type: consts.CmsArticleType}), req.Sort, req.Id == 0, 0)
+		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantId, Type: consts.CmsArticleType}), req.Sort, true, 0)
 		if orderErr != nil {
 			return orderErr
 		}
@@ -92,41 +97,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			SeoDescription: req.SeoDescription,
 			UpdatedBy:      userId,
 		}
-		if req.Id > 0 {
-			if err := validateArticleRecordTx(ctx, tx, tenantId, req.Id); err != nil {
-				return err
-			}
-			var current struct {
-				Id          int64       `json:"id"`
-				PublishedAt *gtime.Time `json:"published_at"`
-			}
-			if err := dao.CmsArticle.Ctx(ctx).TX(tx).
-				Fields("id,published_at").
-				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: consts.CmsArticleType}).
-				LockUpdate().
-				Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
-				return err
-			}
-			if current.Id == 0 {
-				return inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
-			}
-			if req.Status == consts.StatusEnabled && current.PublishedAt == nil {
-				data.PublishedAt = gtime.Now()
-			}
-			result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: consts.CmsArticleType}).Data(data).Update()
-			if err != nil {
-				return slugConflictError(err, "content.article_slug_taken")
-			}
-			affected, err := result.RowsAffected()
-			if err != nil {
-				return err
-			}
-			if affected != 1 {
-				return inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
-			}
-			return nil
-		}
+
 		data.Id, data.TenantId, data.CreatedBy = snowflake.GenID(), tenantId, userId
 		if req.Status == consts.StatusEnabled {
 			data.PublishedAt = gtime.Now()
@@ -136,7 +107,73 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 	})
 }
 
-func (s *sCms) ArticleDelete(ctx context.Context, ids []int64) error {
+func (s *Service) ArticleUpdate(ctx context.Context, req *model.CmsArticleUpdateInput) error {
+	if req.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	if err := validateCmsStatus(req.Status, 0, consts.StatusEnabled, consts.StatusDisabled); err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	userId := bizctx.UserID(ctx)
+	slug := cmsSlugOrTitle(req.Slug, req.Title)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantId, Type: consts.CmsArticleType}), req.Sort, false, 0)
+		if orderErr != nil {
+			return orderErr
+		}
+		data := do.CmsArticle{
+			Title:          req.Title,
+			Slug:           slug,
+			Summary:        req.Summary,
+			Content:        req.Content,
+			Cover:          req.Cover,
+			Type:           consts.CmsArticleType,
+			Status:         req.Status,
+			Sort:           position,
+			SeoTitle:       req.SeoTitle,
+			SeoKeywords:    req.SeoKeywords,
+			SeoDescription: req.SeoDescription,
+			UpdatedBy:      userId,
+		}
+
+		if err := validateArticleRecordTx(ctx, tx, tenantId, req.Id); err != nil {
+			return err
+		}
+		var current struct {
+			Id          int64       `json:"id"`
+			PublishedAt *gtime.Time `json:"published_at"`
+		}
+		if err := dao.CmsArticle.Ctx(ctx).TX(tx).
+			Fields("id,published_at").
+			Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: consts.CmsArticleType}).
+			LockUpdate().
+			Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
+			return err
+		}
+		if current.Id == 0 {
+			return inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
+		}
+		if req.Status == consts.StatusEnabled && current.PublishedAt == nil {
+			data.PublishedAt = gtime.Now()
+		}
+		result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
+			Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: consts.CmsArticleType}).Data(data).Update()
+		if err != nil {
+			return slugConflictError(err, "content.article_slug_taken")
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected != 1 {
+			return inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
+		}
+		return nil
+	})
+}
+
+func (s *Service) ArticleDelete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -156,7 +193,7 @@ func (s *sCms) ArticleDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sCms) ArticleStatus(ctx context.Context, ids []int64, status int) error {
+func (s *Service) ArticleStatus(ctx context.Context, ids []int64, status int) error {
 	return setPublicationStatus(ctx, ids, status, consts.CmsArticleType)
 }
 
@@ -225,12 +262,12 @@ func setPublicationStatus(ctx context.Context, ids []int64, status int, kind str
 	})
 }
 
-func (s *sCms) PortalSiteConfig(ctx context.Context, input *model.TenantPublicConfigInput) (*model.TenantPublicConfigOutput, error) {
-	return tenantruntime.Service().PublicConfig(ctx, input)
+func (s *Service) PortalSiteConfig(ctx context.Context, input *model.TenantPublicConfigInput) (*model.TenantPublicConfigOutput, error) {
+	return s.tenantRuntimeSvc.PublicConfig(ctx, input)
 }
 
-func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) (*model.CmsPortalHomeOutput, error) {
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
+func (s *Service) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) (*model.CmsPortalHomeOutput, error) {
+	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
@@ -260,8 +297,8 @@ func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) 
 	return &model.CmsPortalHomeOutput{Site: *site, Seo: seo, Blocks: filterPortalSiteBlocks(blocks), Articles: articles, HasDocs: hasDocs}, nil
 }
 
-func (s *sCms) PortalArticleList(ctx context.Context, input *model.CmsPortalArticleListInput) (*model.CmsArticleListOutput, error) {
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
+func (s *Service) PortalArticleList(ctx context.Context, input *model.CmsPortalArticleListInput) (*model.CmsArticleListOutput, error) {
+	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
@@ -277,8 +314,8 @@ func (s *sCms) PortalArticleList(ctx context.Context, input *model.CmsPortalArti
 	return output, nil
 }
 
-func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalArticleDetailInput) (*model.CmsArticleItem, error) {
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
+func (s *Service) PortalArticleDetail(ctx context.Context, input *model.CmsPortalArticleDetailInput) (*model.CmsArticleItem, error) {
+	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +346,7 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 	return &item, nil
 }
 
-func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool, createdRange listfilter.ListCreatedRange, advanced ...string) (*model.CmsArticleListOutput, error) {
+func (s *Service) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool, createdRange listfilter.ListCreatedRange, advanced ...string) (*model.CmsArticleListOutput, error) {
 	// 后台和门户的文章、文档列表都是页面列表：总数只数到 pgmodel.ListTotalCap 条，只能翻看前面这些，
 	// 不把这一类的全部文章数一遍（门户列表是匿名接口，每次请求都数）。
 	ctx = pgmodel.WithCappedListTotal(ctx)

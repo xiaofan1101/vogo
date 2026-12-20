@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { requestClient } from '#/api/request';
 import { stepUpPost } from '#/api/step-up';
@@ -144,8 +145,12 @@ export async function getRoleWorkspaceApi(id?: string): Promise<RoleApi.Workspac
   });
 }
 
-export async function saveRolePermissionsApi(data: RoleApi.EditParams) {
-  return stepUpPost('/admin/role/permissions', data);
+export async function createRolePermissionsApi(data: CreatePayload<RoleApi.EditParams>) {
+  return stepUpPost('/admin/role/permissions/create', data);
+}
+
+export async function updateRolePermissionsApi(data: UpdatePayload<RoleApi.EditParams>) {
+  return stepUpPost('/admin/role/permissions/update', data);
 }
 
 export interface RoleScopePreview {

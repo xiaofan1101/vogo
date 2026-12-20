@@ -48,7 +48,7 @@ func (fx instanceFixture) identity(keyID string, public bool) model.ConfigCenter
 }
 
 func (fx instanceFixture) read(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, clientIP string) error {
-	_, err := ConfigCenter().clientConfigInTenant(ctx, tx, identity, model.ConfigCenterClientConfigInput{
+	_, err := New().clientConfigInTenant(ctx, tx, identity, model.ConfigCenterClientConfigInput{
 		AppCode: identity.AppCode, Namespace: "application", ClientIp: clientIP, Labels: map[string]string{"zone": "a"},
 	})
 	return err

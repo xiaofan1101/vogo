@@ -41,7 +41,7 @@ func checkAntivirusAddress(value string) error {
 }
 
 // AntivirusConfig 读取平台的病毒扫描配置（没有保存过的用定义里的默认值），换成 clamd 客户端配置；未开启时 Enabled 为 false。
-func (s *sConfig) AntivirusConfig(ctx context.Context) (antivirus.Config, error) {
+func (s *Service) AntivirusConfig(ctx context.Context) (antivirus.Config, error) {
 	values, err := s.platformValues(ctx, antivirusSettingKeys)
 	if err != nil {
 		return antivirus.Config{}, err
@@ -68,7 +68,7 @@ func antivirusSettingsFrom(values map[string]string) antivirus.Settings {
 
 // checkAntivirusSettings 按保存后的整体设置校验病毒扫描配置；开启扫描或改 clamd 地址时，保存前先连一次 clamd，
 // 连不上就不保存，避免误开后全平台的上传都被拒绝。关闭扫描、只改超时或上限时不连 clamd。
-func (s *sConfig) checkAntivirusSettings(ctx context.Context, tenant string, in model.ConfigSaveInput) error {
+func (s *Service) checkAntivirusSettings(ctx context.Context, tenant string, in model.ConfigUpdateInput) error {
 	if tenant != consts.DefaultTenantId || !slices.ContainsFunc(append(slices.Collect(maps.Keys(in.Values)), in.Reset...), isAntivirusKey) {
 		return nil
 	}

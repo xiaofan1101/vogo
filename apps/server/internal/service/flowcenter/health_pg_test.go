@@ -23,7 +23,7 @@ func TestDefinitionHealthReportsUnpublishedAndBrokenAssigneesPostgres(t *testing
 			c := validConfig()
 			c.Steps[0].AssigneeType = "users"
 			c.Steps[0].UserIDs = []string{fmt.Sprint(assignee)}
-			return FlowCenter().SaveDefinition(ctx, fm.DefinitionInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: prefix + name, Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
+			return New().CreateDefinition(ctx, fm.DefinitionCreateInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: prefix + name, Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
 		}
 		unpublished, e := save("未发布", f.reviewer)
 		if e != nil {
@@ -38,7 +38,7 @@ func TestDefinitionHealthReportsUnpublishedAndBrokenAssigneesPostgres(t *testing
 			return e
 		}
 		for _, id := range []int64{broken, healthy} {
-			if e = FlowCenter().Publish(ctx, id, 1); e != nil {
+			if e = New().Publish(ctx, id, 1); e != nil {
 				return e
 			}
 		}
@@ -46,7 +46,7 @@ func TestDefinitionHealthReportsUnpublishedAndBrokenAssigneesPostgres(t *testing
 			return e
 		}
 
-		issues, total, e := FlowCenter().Health(ctx, fm.Query{View: "definitions", Keyword: prefix, Page: 1, PageSize: 20})
+		issues, total, e := New().Health(ctx, fm.Query{View: "definitions", Keyword: prefix, Page: 1, PageSize: 20})
 		if e != nil {
 			return e
 		}

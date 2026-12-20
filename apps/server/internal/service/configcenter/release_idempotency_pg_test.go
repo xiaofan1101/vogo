@@ -23,14 +23,14 @@ func TestReleasesRejectContentThatIsAlreadyEffectivePostgres(t *testing.T) {
 			if err != nil {
 				return 0, err
 			}
-			id, _, err := ConfigCenter().Publish(ctx, model.ConfigCenterPublishInput{
+			id, _, err := New().Publish(ctx, model.ConfigCenterPublishInput{
 				NamespaceId: fx.sourceNamespace, ExpectedDraftVersion: draft.Int64(), Title: releaseType, ReleaseType: releaseType,
 				GrayRule: model.ConfigCenterGrayRule{IPs: ips},
 			})
 			return id, err
 		}
 		rollback := func(releaseID int64) error {
-			_, _, err := ConfigCenter().Rollback(ctx, model.ConfigCenterRollbackInput{ReleaseId: releaseID})
+			_, _, err := New().Rollback(ctx, model.ConfigCenterRollbackInput{ReleaseId: releaseID})
 			return err
 		}
 		editTimeout := func(value string) error {
@@ -39,7 +39,7 @@ func TestReleasesRejectContentThatIsAlreadyEffectivePostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			_, err = ConfigCenter().ItemSave(ctx, model.ConfigCenterItemSaveInput{Id: id.Int64(), NamespaceId: fx.sourceNamespace, Key: "timeout", Value: value, ValueType: "string"})
+			_, err = New().ItemUpdate(ctx, model.ConfigCenterItemUpdateInput{Id: id.Int64(), ConfigCenterItemCreateInput: model.ConfigCenterItemCreateInput{NamespaceId: fx.sourceNamespace, Key: "timeout", Value: value, ValueType: "string"}})
 			return err
 		}
 		const (

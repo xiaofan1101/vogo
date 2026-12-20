@@ -24,7 +24,6 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
-	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/passwordcheck"
 	"vogo/utility/snowflake"
 )
@@ -59,8 +58,8 @@ func insertPortalMemberTx(ctx context.Context, tx gdb.TX, data do.TenantMember) 
 const portalRegisterIPLimit = 20
 
 // PortalRegister 会员门户注册：限流、各项输入检查和协议同意检查在 bcrypt 之前；哈希前领取会员门户的密码名额，不占后台登录的名额。
-func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalRegisterInput) error {
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
+func (s *MemberService) PortalRegister(ctx context.Context, input *model.MemberPortalRegisterInput) error {
+	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return err
 	}
@@ -126,8 +125,8 @@ const (
 	portalLoginAccountLimit = 10
 )
 
-func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLoginInput) (res *model.MemberPortalLoginOutput, err error) {
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
+func (s *MemberService) PortalLogin(ctx context.Context, input *model.MemberPortalLoginInput) (res *model.MemberPortalLoginOutput, err error) {
+	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +234,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 	}, nil
 }
 
-func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalProfileInput) (*model.MemberPortalProfileOutput, error) {
+func (s *MemberService) PortalProfile(ctx context.Context, input *model.MemberPortalProfileInput) (*model.MemberPortalProfileOutput, error) {
 	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId, input.SessionVersion) {
 		return nil, inputerror.New(consts.CodeNotLoggedIn, "member.session_expired")
 	}
@@ -262,7 +261,7 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 	profile.AvatarUrl = memberAvatarURL(ctx, input.TenantId, profile.AvatarAttachmentId)
 	profile.EmailChangeAvailable = memberEmailReady(ctx)
 	def, _ := systemconfig.DefinitionFor(systemconfig.MemberDeletedRetentionYearsKey)
-	profile.DeletedRetentionYears = systemconfig.Config().RuntimeIntForTenant(ctx, consts.DefaultTenantId, def.Key, gconv.Int(def.Default))
+	profile.DeletedRetentionYears = s.configSvc.RuntimeIntForTenant(ctx, consts.DefaultTenantId, def.Key, gconv.Int(def.Default))
 	return &profile, nil
 }
 

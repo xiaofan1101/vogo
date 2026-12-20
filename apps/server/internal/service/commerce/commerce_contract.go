@@ -56,7 +56,7 @@ func canTransitCommerceContractStatus(from, to string) bool {
 	}
 }
 
-func (s *sCommerce) ContractList(ctx context.Context, req *model.CommerceContractListInput) (*model.CommerceContractListOutput, error) {
+func (s *Service) ContractList(ctx context.Context, req *model.CommerceContractListInput) (*model.CommerceContractListOutput, error) {
 	query := pgmodel.Public(ctx, dao.TenantContract).As("c").WhereNull("c.deleted_at")
 	if req.TenantId != "" {
 		query = query.Where("c.tenant_id", req.TenantId)
@@ -88,7 +88,63 @@ func (s *sCommerce) ContractList(ctx context.Context, req *model.CommerceContrac
 	return &model.CommerceContractListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContractSaveInput) (*model.CommerceContractSaveOutput, error) {
+func (s *Service) ContractCreate(ctx context.Context, req *model.CommerceContractCreateInput) (*model.CommerceContractSaveOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
+	id := ""
+	status := strings.TrimSpace(req.Status)
+	if status == "" {
+		status = commerceContractStatusDraft
+	}
+	status, err := normalizeCommerceContractStatus(status)
+	if err != nil {
+		return nil, err
+	}
+	if status != commerceContractStatusDraft {
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.contract_save_draft_only")
+	}
+	attachmentId, err := normalizeCommerceAttachmentID(req.AttachmentId, i18n.M("commerce.contract_attachment_id"))
+	if err != nil {
+		return nil, err
+	}
+	if err = weburl.Validate(req.AttachmentUrl, "commerce.contract_attachment_url_invalid"); err != nil {
+		return nil, err
+	}
+
+	id = fmt.Sprintf("%d", snowflake.GenID())
+
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var order struct {
+			Id       string `json:"id"`
+			TenantId string `json:"tenant_id"`
+		}
+		if err := pgmodel.PublicTX(ctx, tx, dao.TenantOrder).Fields("id, tenant_id").
+			Where(do.TenantOrder{Id: req.OrderId}).WhereNull("deleted_at").LockUpdate().Scan(&order); err != nil && !pgmodel.IsNoRows(err) {
+			return err
+		}
+		if order.Id == "" {
+			return inputerror.New(consts.CodeParamInvalid, "commerce.order_not_found")
+		}
+
+		_, err := pgmodel.PublicTX(ctx, tx, dao.TenantContract).Data(do.TenantContract{
+			Id: id, TenantId: order.TenantId, OrderId: order.Id, Name: req.Name,
+			AttachmentId: attachmentId, AttachmentUrl: req.AttachmentUrl, Status: status,
+			Remark: req.Remark, CreatedBy: bizctx.UserID(ctx),
+		}).Insert()
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	operlog.Record(ctx, "commerce_contract", "save", id, nil, req)
+	return &model.CommerceContractSaveOutput{Id: id}, nil
+}
+
+func (s *Service) ContractUpdate(ctx context.Context, req *model.CommerceContractUpdateInput) (*model.CommerceContractSaveOutput, error) {
+	if req.Id == "" {
+		return nil, inputerror.Invalid("common.id_required")
+	}
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -111,9 +167,7 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 	if err = weburl.Validate(req.AttachmentUrl, "commerce.contract_attachment_url_invalid"); err != nil {
 		return nil, err
 	}
-	if id == "" {
-		id = fmt.Sprintf("%d", snowflake.GenID())
-	}
+
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var order struct {
 			Id       string `json:"id"`
@@ -125,14 +179,6 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 		}
 		if order.Id == "" {
 			return inputerror.New(consts.CodeParamInvalid, "commerce.order_not_found")
-		}
-		if req.Id == "" {
-			_, err := pgmodel.PublicTX(ctx, tx, dao.TenantContract).Data(do.TenantContract{
-				Id: id, TenantId: order.TenantId, OrderId: order.Id, Name: req.Name,
-				AttachmentId: attachmentId, AttachmentUrl: req.AttachmentUrl, Status: status,
-				Remark: req.Remark, CreatedBy: bizctx.UserID(ctx),
-			}).Insert()
-			return err
 		}
 
 		var current struct {
@@ -169,7 +215,7 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 	return &model.CommerceContractSaveOutput{Id: id}, nil
 }
 
-func (s *sCommerce) ContractStatus(ctx context.Context, req *model.CommerceContractStatusInput) (*model.CommerceContractStatusOutput, error) {
+func (s *Service) ContractStatus(ctx context.Context, req *model.CommerceContractStatusInput) (*model.CommerceContractStatusOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}

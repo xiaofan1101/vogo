@@ -101,7 +101,7 @@ func TestTenantDeliveryRunStopsAfterOneBatchPostgres(t *testing.T) {
 	ct := bizfixture.NewCommittedTenant(t)
 	queueEmailDeliveries(t, ct, notificationTenantBatch+extraQueuedDeliveries)
 	sent := 0
-	err := NotificationCenter().drainTenantDeliveries(context.Background(), ct.ID, func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error) {
+	err := NewNotificationCenterService().drainTenantDeliveries(context.Background(), ct.ID, func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error) {
 		sent++
 		return "sent", nil
 	})
@@ -128,7 +128,7 @@ func TestTenantDeliveryRunStopsWhenItsTimeBudgetIsUsedPostgres(t *testing.T) {
 	ct := bizfixture.NewCommittedTenant(t)
 	queueEmailDeliveries(t, ct, budgetQueuedDeliveries)
 	sent := 0
-	err := NotificationCenter().drainTenantDeliveries(context.Background(), ct.ID, func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error) {
+	err := NewNotificationCenterService().drainTenantDeliveries(context.Background(), ct.ID, func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error) {
 		sent++
 		time.Sleep(slowSendDuration)
 		return "sent", nil
@@ -183,7 +183,7 @@ func TestStuckTenantDoesNotHoldUpOtherTenantsDeliveriesPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	go NotificationCenter().run(ctx)
+	go NewNotificationCenterService().run(ctx)
 	defer notificationDispatcher.Wait()
 	defer func() { _ = lock.Rollback() }()
 	defer cancel()
@@ -220,7 +220,7 @@ func TestQueuedDeliveryToADisabledUserIsCancelledWhenClaimedPostgres(t *testing.
 		t.Fatal(err)
 	}
 
-	err := NotificationCenter().drainTenantDeliveries(context.Background(), ct.ID, func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error) {
+	err := NewNotificationCenterService().drainTenantDeliveries(context.Background(), ct.ID, func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error) {
 		t.Error("a delivery to a disabled user must not be sent")
 		return "sent", nil
 	})
@@ -245,7 +245,7 @@ func TestCancellingAnInactiveDeliveryDoesNotEndTheRunPostgres(t *testing.T) {
 	}
 	sent := []int64{}
 
-	err := NotificationCenter().drainTenantDeliveries(context.Background(), ct.ID, func(_ context.Context, row entity.NotificationDelivery, _ model.NotificationChannelInput, _ map[string]any) (string, error) {
+	err := NewNotificationCenterService().drainTenantDeliveries(context.Background(), ct.ID, func(_ context.Context, row entity.NotificationDelivery, _ model.NotificationChannelInput, _ map[string]any) (string, error) {
 		sent = append(sent, row.Id)
 		return "sent", nil
 	})

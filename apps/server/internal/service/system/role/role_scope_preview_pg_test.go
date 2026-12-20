@@ -23,7 +23,7 @@ func TestScopePreviewWorksForRolesBroaderThanTheOperatorPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		preview, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeAll})
+		preview, err := New().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeAll})
 		if err != nil {
 			return fmt.Errorf("previewing a role broader than the operator must work: %w", err)
 		}
@@ -31,7 +31,7 @@ func TestScopePreviewWorksForRolesBroaderThanTheOperatorPostgres(t *testing.T) {
 			return fmt.Errorf("preview scope = %d", preview.ProposedScope)
 		}
 		outside := snowflake.GenID()
-		preview, err = Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeDept, DeptIds: []int64{outside}})
+		preview, err = New().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeDept, DeptIds: []int64{outside}})
 		if err != nil {
 			return err
 		}
@@ -70,7 +70,7 @@ func TestScopePreviewHidesTheAccountDepartmentWhenTheFieldIsHiddenPostgres(t *te
 			return err
 		}
 		input := model.RoleScopePreviewInput{UserId: user, DataScope: systemaccess.DataScopeDept, DeptIds: []int64{extra}}
-		preview, err := Role().ScopePreview(ctx, input)
+		preview, err := New().ScopePreview(ctx, input)
 		if err != nil {
 			return err
 		}
@@ -80,7 +80,7 @@ func TestScopePreviewHidesTheAccountDepartmentWhenTheFieldIsHiddenPostgres(t *te
 		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.deptId:hidden"); err != nil {
 			return err
 		}
-		if preview, err = Role().ScopePreview(ctx, input); err != nil {
+		if preview, err = New().ScopePreview(ctx, input); err != nil {
 			return err
 		}
 		if preview.DeptId != "" || len(preview.CurrentDeptIds) != 0 || slices.Contains(preview.ProposedDeptIds, fmt.Sprint(dept)) {

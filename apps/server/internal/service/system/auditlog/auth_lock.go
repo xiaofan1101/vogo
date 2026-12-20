@@ -44,7 +44,7 @@ func LoginFailureLockedTx(ctx context.Context, tx gdb.TX, tenantId, username, ip
 
 // LoginFailureLockThresholdTx 返回登录失败锁定次数（security.login.maxFailedAttempts），后台账号和会员共用；0 表示不锁定。
 func LoginFailureLockThresholdTx(ctx context.Context, tx gdb.TX, tenantId string) int {
-	return systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.maxFailedAttempts", 5)
+	return configSvc.RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.maxFailedAttempts", 5)
 }
 
 // LoginFailureCountingStartTx 返回失败锁定的统计起点：锁定时长（security.login.lockMinutes）之前，且不早于账号的失败计数重置点。
@@ -67,7 +67,7 @@ func AccountLoginFailuresTx(ctx context.Context, tx gdb.TX, tenantId, username, 
 
 // LoginFailureWindowStartTx 返回失败锁定统计窗口（security.login.lockMinutes）的起点。
 func LoginFailureWindowStartTx(ctx context.Context, tx gdb.TX, tenantId string) *gtime.Time {
-	lockMinutes := systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.lockMinutes", 30)
+	lockMinutes := configSvc.RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.lockMinutes", 30)
 	if lockMinutes <= 0 {
 		lockMinutes = 30
 	}
@@ -100,3 +100,5 @@ const (
 
 // IdentityLoginFailureKey 企业身份验证失败时写入登录日志的说明。
 const IdentityLoginFailureKey = "auth.identity_login_failed"
+
+var configSvc = systemconfig.New()

@@ -39,7 +39,7 @@ func memberQROutput(qr entity.TenantMemberQrSession) *model.MemberQROutput {
 	return &model.MemberQROutput{ID: qr.Id, Status: qr.Status, Origin: qr.Origin, DeviceHint: qr.DeviceHint, DisplayCode: qr.DisplayCode, ExpiresIn: max(0, int(time.Until(qr.ExpiresAt.Time).Seconds()))}
 }
 
-func (s *sMemberAuth) QRStart(ctx context.Context, in model.MemberQRStartInput) (*model.MemberQROutput, error) {
+func (s *MemberAuthService) QRStart(ctx context.Context, in model.MemberQRStartInput) (*model.MemberQROutput, error) {
 	tenant, err := memberPublicTenant(ctx)
 	if err != nil {
 		return nil, err
@@ -86,7 +86,7 @@ func (s *sMemberAuth) QRStart(ctx context.Context, in model.MemberQRStartInput) 
 	out.ScanURL = origin + "/api/v1/member/qr/scan?ticket=" + url.QueryEscape(proof)
 	return out, nil
 }
-func (s *sMemberAuth) QRScan(ctx context.Context, ticket string) (*model.MemberQROutput, error) {
+func (s *MemberAuthService) QRScan(ctx context.Context, ticket string) (*model.MemberQROutput, error) {
 	loc, err := memberGetRoute(ctx, "qr", ticket)
 	if err != nil {
 		return nil, err
@@ -105,7 +105,7 @@ func (s *sMemberAuth) QRScan(ctx context.Context, ticket string) (*model.MemberQ
 	})
 	return out, err
 }
-func (s *sMemberAuth) QRMobileStart(ctx context.Context, ticket, challenge string) (*model.MemberAuthStartOutput, error) {
+func (s *MemberAuthService) QRMobileStart(ctx context.Context, ticket, challenge string) (*model.MemberAuthStartOutput, error) {
 	loc, err := memberGetRoute(ctx, "qr", ticket)
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func (s *sMemberAuth) QRMobileStart(ctx context.Context, ticket, challenge strin
 	return s.startFlow(ctx, loc.Tenant, model.MemberAuthStartInput{ProviderID: qr.ProviderId, Purpose: "login", Scene: "in_app", Challenge: challenge, Origin: qr.Origin, QRSessionID: qr.Id})
 }
 
-func (s *sMemberAuth) QRConfirmation(ctx context.Context, ticket, browser, verifier string, approve bool) (*model.MemberQROutput, error) {
+func (s *MemberAuthService) QRConfirmation(ctx context.Context, ticket, browser, verifier string, approve bool) (*model.MemberQROutput, error) {
 	loc, err := memberGetRoute(ctx, "result", ticket)
 	if err != nil {
 		return nil, err
@@ -183,7 +183,7 @@ func (s *sMemberAuth) QRConfirmation(ctx context.Context, ticket, browser, verif
 	return out, err
 }
 
-func (s *sMemberAuth) QRStatus(ctx context.Context, id int64, proof string, cancel bool) (*model.MemberQROutput, error) {
+func (s *MemberAuthService) QRStatus(ctx context.Context, id int64, proof string, cancel bool) (*model.MemberQROutput, error) {
 	tenant, err := memberPublicTenant(ctx)
 	if err != nil {
 		return nil, err
@@ -215,7 +215,7 @@ func (s *sMemberAuth) QRStatus(ctx context.Context, id int64, proof string, canc
 	return out, err
 }
 
-func (s *sMemberAuth) QRComplete(ctx context.Context, id int64, in model.MemberAuthCompleteInput) (*model.MemberAuthResult, error) {
+func (s *MemberAuthService) QRComplete(ctx context.Context, id int64, in model.MemberAuthCompleteInput) (*model.MemberAuthResult, error) {
 	tenant, err := memberPublicTenant(ctx)
 	if err != nil {
 		return nil, err
@@ -265,7 +265,7 @@ func (s *sMemberAuth) QRComplete(ctx context.Context, id int64, in model.MemberA
 	return beginMemberLogin(ctx, tenant, out.Member, out.Version, out.Source, out.Restored)
 }
 
-func (s *sMemberAuth) JSAPIEntry(ctx context.Context, ticket, browser string) (memberoauth.Config, string, error) {
+func (s *MemberAuthService) JSAPIEntry(ctx context.Context, ticket, browser string) (memberoauth.Config, string, error) {
 	loc, err := memberGetRoute(ctx, "entry", ticket)
 	if err != nil {
 		return memberoauth.Config{}, "", err

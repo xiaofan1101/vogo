@@ -4,7 +4,7 @@
 
 ## 1. 说的是哪一段代码
 
-账号安全改动给会员门户加了一道统一检查：`member.Member().AccessRequirements`。会员每次调用需要登录的门户接口，控制器的 `memberAuthInput`（`controller/api/member/member.go`）都会先调用它。它负责：
+账号安全改动给会员门户加了一道统一检查：`member.NewMemberService().AccessRequirements`。会员每次调用需要登录的门户接口，控制器的 `memberAuthInput`（`controller/api/member/member.go`）都会先调用它。它负责：
 
 - 会话是否仍然有效：租户可用、会员可用（启用、在有效期内、未锁定）、会话版本匹配；短信或第三方登录的会话还要检查登录来源仍然有效。
 - 本次登录是否被要求先改密，或先绑定二次验证；是的话，只放行改密、绑定、读资料、退出这几个接口。

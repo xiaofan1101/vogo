@@ -24,7 +24,7 @@ import (
 func TestFieldGuardRejectsSubmittedHiddenFieldsWhateverTheValuePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		restricted := fieldpolicy.With(ctx, fieldpolicy.New([]string{"system:user.realName:hidden"}), "system:user")
-		route := fieldpolicy.Catalog.Routes["POST /admin/user/edit"]
+		route := fieldpolicy.Catalog.Routes["POST /admin/user/update"]
 		for _, guess := range []string{"删除回归用户", "wrong guess"} {
 			_, err := PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.User), "realName": guess})
 			if gerror.Code(err).Code() != consts.CodeNoPermission {
@@ -63,7 +63,7 @@ func TestFieldGuardRejectsOmittedRestrictedFieldForSeveralRecordsPostgres(t *tes
 	})
 }
 
-// /admin/role/status、/admin/role/permissions 走请求事务：守卫若对角色行加锁，锁会一直持有到服务里再取
+// /admin/role/status、/admin/role/permissions/update 走请求事务：守卫若对角色行加锁，锁会一直持有到服务里再取
 // 租户级授权锁之后；编辑账号、添加成员是先取授权锁再锁同一角色行，两条路径交叉就会死锁。守卫只做只读比对，
 // 不能持有记录行锁。
 func TestFieldGuardDoesNotHoldRecordRowLocksPostgres(t *testing.T) {

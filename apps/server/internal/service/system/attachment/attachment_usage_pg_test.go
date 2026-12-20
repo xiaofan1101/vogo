@@ -45,7 +45,7 @@ func TestAttachmentUsageCountsActiveFilesAndRecycledSpacePostgres(t *testing.T) 
 	}
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
-	usage, err := Attachment().Usage(ctx)
+	usage, err := Default().Usage(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

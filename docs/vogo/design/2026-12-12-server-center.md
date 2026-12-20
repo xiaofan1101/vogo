@@ -120,6 +120,6 @@ Server 多节点部署后，按节点看的状态和要做的事会越来越多�
 
 实施记录：
 
-- 后端：接口定义挪到 `api/admin/servercenter/encryption.go`，控制器挪到 `internal/controller/admin/servercenter/encryption.go`，路由并进 `internal/router/admin/servercenter.go`；按节点同步在 `internal/service/encryption/sync.go`（`SyncLocalKeys`、`planNodeSync`），每把主密钥的持有情况在 `internal/service/encryption/nodes.go`（`localKeyHoldings`）。测试 `internal/service/encryption/node_sync_test.go`：同步一台补齐它缺的全部、同步全部只发给在线且缺的节点、没人持有时照样列出目标、持有台数只算在线节点、指定节点不在线时拒绝。
+- 后端：接口定义挪到 `api/admin/servercenter/encryption/v1/`，控制器挪到 `internal/controller/admin/servercenter/encryption/`，路由并进 `internal/router/admin/servercenter.go`；按节点同步在 `internal/service/encryption/sync.go`（`SyncLocalKeys`、`planNodeSync`），每把主密钥的持有情况在 `internal/service/encryption/nodes.go`（`localKeyHoldings`）。测试 `internal/service/encryption/node_sync_test.go`：同步一台补齐它缺的全部、同步全部只发给在线且缺的节点、没人持有时照样列出目标、持有台数只算在线节点、指定节点不在线时拒绝。
 - 前端：页面挪到 `apps/web-antd-vogo/src/views/server-center/encryption`（`index.vue` 管刷新、保存和离开前确认，`components/local-keys-table.vue` 是本地主密钥列表），接口在 `apps/web-antd-vogo/src/api/server-center/encryption.ts`；文案从 `system.json` 的 `encryption` 挪到 `server-center.json`。测试 `encryption-page.test.ts`、`server-nodes-page.test.ts`。
 - 操作日志：加密主密钥的接口现在属于 `server-center` 模块，原来的 `encryption` 模块从可选列表里删掉。

@@ -26,14 +26,14 @@ func TestExportQueueShowsOnlyOwnTasksPostgres(t *testing.T) {
 	}
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: owner})
 
-	list, err := QueueOps().List(ctx, &model.QueueListInput{Queue: QueueExport, Page: 1, PageSize: 10})
+	list, err := New().List(ctx, &model.QueueListInput{Queue: QueueExport, Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if list.Total != 1 || len(list.Items) != 1 {
 		t.Fatalf("export queue must list only the current user's tasks, got total=%d items=%d", list.Total, len(list.Items))
 	}
-	stats, err := QueueOps().queueStats(ctx, QueueExport)
+	stats, err := New().queueStats(ctx, QueueExport)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,10 +56,10 @@ func TestQueueBacklogCountsFromRetryPostgres(t *testing.T) {
 	})
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
-	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{id}, 1); err != nil {
+	if err := New().Retry(ctx, QueueAttachment, []int64{id}, 1); err != nil {
 		t.Fatal(err)
 	}
-	stats, err := QueueOps().queueStats(ctx, QueueAttachment)
+	stats, err := New().queueStats(ctx, QueueAttachment)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,19 +90,19 @@ func TestBatchCancelQueuedExportsPostgres(t *testing.T) {
 		}
 	}
 	for _, ids := range [][]int64{{running}, {first, running}, {first, other}} {
-		if err := QueueOps().Cancel(ctx, QueueExport, ids, len(ids) == 1); err == nil {
+		if err := New().Cancel(ctx, QueueExport, ids, len(ids) == 1); err == nil {
 			t.Fatalf("unexpectedly cancelled %v", ids)
 		}
 		check(first, "queued")
 		check(running, "running")
 		check(other, "queued")
 	}
-	if err := QueueOps().Cancel(ctx, QueueExport, []int64{second, first, first}, true); err != nil {
+	if err := New().Cancel(ctx, QueueExport, []int64{second, first, first}, true); err != nil {
 		t.Fatal(err)
 	}
 	check(first, "cancelled")
 	check(second, "cancelled")
-	if err := QueueOps().Cancel(ctx, QueueExport, []int64{running}, false); err != nil {
+	if err := New().Cancel(ctx, QueueExport, []int64{running}, false); err != nil {
 		t.Fatal(err)
 	}
 	check(running, "cancelled")

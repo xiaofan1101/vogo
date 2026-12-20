@@ -118,7 +118,7 @@ async function save() {
 }
 
 function savedRole() {
-  return mocks.post.mock.calls.find(([url]) => url === '/admin/role/permissions')?.[1];
+  return mocks.post.mock.calls.find(([url]) => url === '/admin/role/permissions/update')?.[1];
 }
 
 beforeEach(() => {

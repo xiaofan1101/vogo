@@ -28,7 +28,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"vogo/internal/consts"
-	_ "vogo/internal/controller/admin"
+	_ "vogo/internal/controller/admin/gencheck/admin_dept"
 	"vogo/internal/dao"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
@@ -42,12 +42,12 @@ import (
 
 func TestTreeAndExportPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		service := gencheck.AdminDept()
+		service := gencheck.NewAdminDeptService()
 		prefix := "tree" + strconv.FormatInt(f.User, 10)
 		create := func(parent int64, label string) int64 {
 			t.Helper()
 			name := prefix + label
-			if err := service.Edit(ctx, model.AdminDeptEditInput{Name: name, Pid: parent, Remark: "export-only" + label}); err != nil {
+			if err := service.Create(ctx, model.AdminDeptCreateInput{Name: name, Pid: parent, Remark: "export-only" + label}); err != nil {
 				t.Fatal(err)
 			}
 			out, err := service.List(ctx, model.AdminDeptListInput{Page: 1, PageSize: 10, Name: name})
@@ -92,7 +92,7 @@ func TestTreeAndExportPostgres(t *testing.T) {
 		list(model.AdminDeptListInput{Pid: mid, ExcludeId: mid}, 0)
 		list(model.AdminDeptListInput{Name: prefix, ExcludeId: mid}, 2)
 		for _, pid := range []int64{root, mid, leaf, -1, snowflake.GenID()} {
-			if err := service.Edit(ctx, model.AdminDeptEditInput{Id: root, Pid: pid, Name: prefix + "root"}); err == nil {
+			if err := service.Update(ctx, model.AdminDeptUpdateInput{Id:root,AdminDeptCreateInput:model.AdminDeptCreateInput{Pid: pid, Name: prefix + "root"}}); err == nil {
 				return fmt.Errorf("invalid parent accepted: %d", pid)
 			}
 		}
@@ -103,7 +103,7 @@ func TestTreeAndExportPostgres(t *testing.T) {
 		if err := service.Delete(ctx, []int64{sibling}); err != nil {
 			return err
 		}
-		if err := service.Edit(ctx, model.AdminDeptEditInput{Id: leaf, Pid: sibling, Name: prefix + "leaf"}); err == nil {
+		if err := service.Update(ctx, model.AdminDeptUpdateInput{Id:leaf,AdminDeptCreateInput:model.AdminDeptCreateInput{Pid: sibling, Name: prefix + "leaf"}}); err == nil {
 			return fmt.Errorf("soft-deleted parent accepted")
 		}
 		list(model.AdminDeptListInput{Pid: root}, 1)
@@ -120,16 +120,16 @@ func TestTreeAndExportPostgres(t *testing.T) {
 			}
 			deep = id
 		}
-		if err := service.Edit(ctx, model.AdminDeptEditInput{Id: root, Pid: deep, Name: prefix + "root"}); err == nil {
+		if err := service.Update(ctx, model.AdminDeptUpdateInput{Id:root,AdminDeptCreateInput:model.AdminDeptCreateInput{Pid: deep, Name: prefix + "root"}}); err == nil {
 			return fmt.Errorf("oversized subtree accepted")
 		}
-		if err := service.Edit(ctx, model.AdminDeptEditInput{Id: mid, Pid: deep, Name: prefix + "mid"}); err != nil {
+		if err := service.Update(ctx, model.AdminDeptUpdateInput{Id:mid,AdminDeptCreateInput:model.AdminDeptCreateInput{Pid: deep, Name: prefix + "mid"}}); err != nil {
 			return err
 		}
-		if err := service.Edit(ctx, model.AdminDeptEditInput{Pid: leaf, Name: prefix + "beyond"}); err == nil {
+		if err := service.Create(ctx, model.AdminDeptCreateInput{Pid: leaf, Name: prefix + "beyond"}); err == nil {
 			return fmt.Errorf("accepted 65th level")
 		}
-		if err := service.Edit(ctx, model.AdminDeptEditInput{Id: mid, Pid: root, Name: prefix + "mid"}); err != nil {
+		if err := service.Update(ctx, model.AdminDeptUpdateInput{Id:mid,AdminDeptCreateInput:model.AdminDeptCreateInput{Pid: root, Name: prefix + "mid"}}); err != nil {
 			return err
 		}
 		if err := session.BumpAdminSessionVersionTx(ctx, tx, consts.DefaultTenantId, f.Actor); err != nil {
@@ -151,31 +151,31 @@ func TestTreeAndExportPostgres(t *testing.T) {
 			if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, permissions); err != nil {
 				return err
 			}
-			if _, _, err := exporttask.ExportTask().Preview(ctx, req); err == nil {
+			if _, _, err := exporttask.New().Preview(ctx, req); err == nil {
 				return fmt.Errorf("preview allowed without %s", missing)
 			}
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, codes); err != nil {
 			return err
 		}
-		if n, _, err := exporttask.ExportTask().Preview(ctx, req); err != nil || n != 3 {
+		if n, _, err := exporttask.New().Preview(ctx, req); err != nil || n != 3 {
 			return fmt.Errorf("flat export count: %d %v", n, err)
 		}
 		req.Query["selectedIds"] = []any{strconv.FormatInt(leaf, 10), strconv.FormatInt(mid, 10), strconv.FormatInt(sibling, 10)}
 		req.Query["sortBy"], req.Query["sortDirection"] = "id", "asc"
-		if n, _, err := exporttask.ExportTask().Preview(ctx, req); err != nil || n != 2 {
+		if n, _, err := exporttask.New().Preview(ctx, req); err != nil || n != 2 {
 			return fmt.Errorf("selected count: %d %v", n, err)
 		}
 		req.Query["treeParentId"] = strconv.FormatInt(mid, 10)
-		if n, _, err := exporttask.ExportTask().Preview(ctx, req); err != nil || n != 1 {
+		if n, _, err := exporttask.New().Preview(ctx, req); err != nil || n != 1 {
 			return fmt.Errorf("parent-filtered selection: %d %v", n, err)
 		}
-		if id, err := exporttask.ExportTask().Create(ctx, req); err != nil || id <= 0 {
+		if id, err := exporttask.New().Create(ctx, req); err != nil || id <= 0 {
 			return fmt.Errorf("create task: %d %v", id, err)
 		}
 		for _, param := range []map[string]any{{"selectedIds": []any{}}, {"selectedIds": []any{"-1"}}, {"selectedIds": []any{"bad"}}, {"tenantId": "x"}, {"pid": "0"}} {
 			req.Query = param
-			if _, _, err := exporttask.ExportTask().Preview(ctx, req); err == nil {
+			if _, _, err := exporttask.New().Preview(ctx, req); err == nil {
 				return fmt.Errorf("invalid export criteria accepted: %v", param)
 			}
 		}
@@ -189,13 +189,13 @@ func TestTreeAndExportPostgres(t *testing.T) {
 			ancestor = id
 		}
 		boundary := create(ancestor, "boundary")
-		if err := service.Edit(ctx, model.AdminDeptEditInput{Pid: boundary, Name: prefix + "tooDeep"}); err == nil {
+		if err := service.Create(ctx, model.AdminDeptCreateInput{Pid: boundary, Name: prefix + "tooDeep"}); err == nil {
 			return fmt.Errorf("accepted 65 levels")
 		}
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: consts.DefaultTenantId, Id: ancestor}).Data(do.AdminDept{Pid: boundary}).Update(); err != nil {
 			return err
 		}
-		if err := service.Edit(ctx, model.AdminDeptEditInput{Pid: ancestor, Name: prefix + "badChain"}); err == nil {
+		if err := service.Create(ctx, model.AdminDeptCreateInput{Pid: ancestor, Name: prefix + "badChain"}); err == nil {
 			return fmt.Errorf("accepted a cycle above the parent")
 		}
 		return nil

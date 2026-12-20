@@ -63,7 +63,7 @@ const tenantRestoreListFields = `id, tenant_id, backup_id, status, attempts, err
 	CASE WHEN status = 'queued' THEN next_attempt_at END AS next_attempt_at`
 
 // ListRestores 列出一份备份的恢复回原租户任务，新的在前；失败或等待重试的原因按查看人的语言显示。
-func (s *sTenantBackup) ListRestores(ctx context.Context, in *model.TenantRestoreListInput) (*model.TenantRestoreListOutput, error) {
+func (s *TenantBackupService) ListRestores(ctx context.Context, in *model.TenantRestoreListInput) (*model.TenantRestoreListOutput, error) {
 	base := func() *gdb.Model {
 		return pgmodel.Public(ctx, dao.TenantRestore).Where(do.TenantRestore{BackupId: in.BackupId})
 	}

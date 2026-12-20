@@ -13,7 +13,7 @@ import (
 	"vogo/internal/library/tenancy"
 )
 
-func (s *sCron) RunNow(ctx context.Context, id int64, requestID string) error {
+func (s *CronService) RunNow(ctx context.Context, id int64, requestID string) error {
 	requestID = strings.TrimSpace(requestID)
 	if !cronRequestIDPattern.MatchString(requestID) {
 		return inputerror.Invalid("cron.request_id_invalid")
@@ -21,7 +21,7 @@ func (s *sCron) RunNow(ctx context.Context, id int64, requestID string) error {
 	return enqueueManualCron(ctx, id, "manual:"+requestID, 0)
 }
 
-func (s *sCron) RetryLog(ctx context.Context, id int64) error {
+func (s *CronService) RetryLog(ctx context.Context, id int64) error {
 	// Retrying the same failed attempt is one durable operation. A later failed
 	// retry has its own log ID and can be retried explicitly in turn.
 	return enqueueManualCron(ctx, 0, fmt.Sprintf("retry:%d", id), id)
@@ -50,7 +50,7 @@ func enqueueManualCron(ctx context.Context, taskID int64, requestID string, retr
 		if err := validateCronInvocationScope(tenant, task.InvokeTarget); err != nil {
 			return err
 		}
-		if err := CronEngine().ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
+		if err := Default().ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
 			return err
 		}
 		if retryOf > 0 && original.DefinitionVersion != task.DefinitionVersion {

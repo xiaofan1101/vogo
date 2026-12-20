@@ -6,9 +6,9 @@ var (
 	TestEncodeAttachmentObjectLocator                     = EncodeAttachmentObjectLocator
 	TestDeleteAttachmentObjectByLocatorOutsideTransaction = DeleteAttachmentObjectByLocatorOutsideTransaction
 	TestFinalizeAttachmentPurgeTx                         = finalizeAttachmentPurgeTx
-	TestClaimAttachmentDeleteQueueItem                    = Attachment().ClaimAttachmentDeleteQueueItem
-	TestFinishAttachmentDeleteQueueItem                   = Attachment().finishAttachmentDeleteQueueItem
-	TestStoreAttachmentSource                             = Attachment().storeAttachmentSource
+	TestClaimAttachmentDeleteQueueItem                    = Default().ClaimAttachmentDeleteQueueItem
+	TestFinishAttachmentDeleteQueueItem                   = Default().finishAttachmentDeleteQueueItem
+	TestStoreAttachmentSource                             = Default().storeAttachmentSource
 )
 
 const TestAttachmentQueueStatusProcessing = attachmentQueueStatusProcessing

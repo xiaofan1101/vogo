@@ -26,9 +26,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sNotice struct{}
-
-var noticeService = &sNotice{}
+type NoticeService struct{}
 
 // noticeSourceAnnouncement 是公告管理唯一能查看和操作的来源。系统提醒、任务告警与公告同表，
 // 只发给个人，由收件人在自己的收件箱处理，公告管理按「公告不存在」处理它们的 ID。
@@ -38,11 +36,9 @@ func noticeNotFoundError() error {
 	return inputerror.Invalid("notification.notice_not_found")
 }
 
-func Notice() *sNotice {
-	return noticeService
-}
+func NewNoticeService() *NoticeService { return &NoticeService{} }
 
-func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.NoticeListOutput, error) {
+func (s *NoticeService) List(ctx context.Context, req *model.NoticeListInput) (*model.NoticeListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -90,7 +86,7 @@ func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.
 	return &model.NoticeListOutput{Items: result, Total: total}, nil
 }
 
-func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
+func (s *NoticeService) Create(ctx context.Context, req *model.NoticeCreateInput) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
 	targetType, targetIds, err := normalizeNoticeTargets(req.TargetType, req.TargetIds)
@@ -102,7 +98,7 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 		return err
 	}
 
-	noticeId := req.Id
+	noticeId := int64(0)
 	var notifyUserIds []int64
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		settings, err := prepareNoticeDeliverySettingsTx(ctx, tx, tenantId, noticeId, deliverySettings)
@@ -112,49 +108,23 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 		if err := ensureNoticeStatusChangeAllowedTx(ctx, tx, tenantId, noticeId, req.Status); err != nil {
 			return err
 		}
-		if noticeId > 0 {
-			result, err := dao.AdminNotice.Ctx(ctx).TX(tx).
-				Where(do.AdminNotice{Id: noticeId, TenantId: tenantId, SourceKind: noticeSourceAnnouncement}).
-				Data(do.AdminNotice{
-					DeliverySettings: gjson.New(settings),
-					Title:            req.Title,
-					Content:          req.Content,
-					Type:             req.Type,
-					TargetType:       targetType,
-					TargetIds:        gjson.New(targetIds),
-					Status:           req.Status,
-					Remark:           req.Remark,
-					UpdatedBy:        userId,
-				}).
-				Update()
-			if err != nil {
-				return err
-			}
-			affected, err := result.RowsAffected()
-			if err != nil {
-				return err
-			}
-			if affected == 0 {
-				return noticeNotFoundError()
-			}
-		} else {
-			noticeId = snowflake.GenID()
-			if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
-				Id:               noticeId,
-				TenantId:         tenantId,
-				SourceKind:       noticeSourceAnnouncement,
-				DeliverySettings: gjson.New(settings),
-				Title:            req.Title,
-				Content:          req.Content,
-				Type:             req.Type,
-				TargetType:       targetType,
-				TargetIds:        gjson.New(targetIds),
-				Status:           req.Status,
-				Remark:           req.Remark,
-				CreatedBy:        userId,
-			}).Insert(); err != nil {
-				return err
-			}
+
+		noticeId = snowflake.GenID()
+		if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
+			Id:               noticeId,
+			TenantId:         tenantId,
+			SourceKind:       noticeSourceAnnouncement,
+			DeliverySettings: gjson.New(settings),
+			Title:            req.Title,
+			Content:          req.Content,
+			Type:             req.Type,
+			TargetType:       targetType,
+			TargetIds:        gjson.New(targetIds),
+			Status:           req.Status,
+			Remark:           req.Remark,
+			CreatedBy:        userId,
+		}).Insert(); err != nil {
+			return err
 		}
 
 		if req.Status == 1 {
@@ -181,7 +151,82 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 	return err
 }
 
-func (s *sNotice) Delete(ctx context.Context, ids []int64) error {
+func (s *NoticeService) Update(ctx context.Context, req *model.NoticeUpdateInput) error {
+	if req.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	userId := bizctx.UserID(ctx)
+	targetType, targetIds, err := normalizeNoticeTargets(req.TargetType, req.TargetIds)
+	if err != nil {
+		return err
+	}
+	deliverySettings, err := normalizeNoticeSMSSettings(req.DeliverySettings)
+	if err != nil {
+		return err
+	}
+
+	noticeId := req.Id
+	var notifyUserIds []int64
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		settings, err := prepareNoticeDeliverySettingsTx(ctx, tx, tenantId, noticeId, deliverySettings)
+		if err != nil {
+			return err
+		}
+		if err := ensureNoticeStatusChangeAllowedTx(ctx, tx, tenantId, noticeId, req.Status); err != nil {
+			return err
+		}
+
+		result, err := dao.AdminNotice.Ctx(ctx).TX(tx).
+			Where(do.AdminNotice{Id: noticeId, TenantId: tenantId, SourceKind: noticeSourceAnnouncement}).
+			Data(do.AdminNotice{
+				DeliverySettings: gjson.New(settings),
+				Title:            req.Title,
+				Content:          req.Content,
+				Type:             req.Type,
+				TargetType:       targetType,
+				TargetIds:        gjson.New(targetIds),
+				Status:           req.Status,
+				Remark:           req.Remark,
+				UpdatedBy:        userId,
+			}).
+			Update()
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return noticeNotFoundError()
+		}
+
+		if req.Status == 1 {
+			resolved, err := notificationinbox.SyncNoticeRecipients(ctx, tx, tenantId, noticeId, targetType, targetIds)
+			if err != nil {
+				return err
+			}
+			notifyUserIds = resolved
+			if err := enqueueNoticeDeliveriesTx(ctx, tx, tenantId, noticeId, resolved); err != nil {
+				return err
+			}
+			_, err = dao.AdminNotice.Ctx(ctx).TX(tx).
+				Where(do.AdminNotice{Id: noticeId, TenantId: tenantId}).
+				WhereNull("published_at").
+				Data(do.AdminNotice{PublishedAt: gtime.Now()}).
+				Update()
+			return err
+		}
+		return cancelNoticeDeliveriesTx(ctx, tx, tenantId, []int64{noticeId})
+	})
+	if err == nil && len(notifyUserIds) > 0 {
+		inboxNoticeHub.publish(tenantId, notifyUserIds)
+	}
+	return err
+}
+
+func (s *NoticeService) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -252,7 +297,7 @@ func ensureNoticeStatusChangeAllowedTx(ctx context.Context, tx gdb.TX, tenantId 
 	return systemaccess.RequireAccessCode(ctx, "system:notice:status", "notification.notice_status_forbidden")
 }
 
-func (s *sNotice) SetStatus(ctx context.Context, ids []int64, status int) error {
+func (s *NoticeService) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != noticeActive && status != noticeDisabled {
 		return inputerror.Invalid("common.status_invalid")
 	}
@@ -316,7 +361,7 @@ func (s *sNotice) SetStatus(ctx context.Context, ids []int64, status int) error 
 	return err
 }
 
-func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInput) (*model.NoticeInboxListOutput, error) {
+func (s *NoticeService) InboxList(ctx context.Context, input model.NoticeInboxListInput) (*model.NoticeInboxListOutput, error) {
 	span, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -385,7 +430,7 @@ func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInpu
 }
 
 // MarkInboxRead 把收件箱里的一条消息标记已读；已移除、已清空的消息不改。
-func (s *sNotice) MarkInboxRead(ctx context.Context, id int64) error {
+func (s *NoticeService) MarkInboxRead(ctx context.Context, id int64) error {
 	clearedAt, err := currentInboxClearedAt(ctx)
 	if err != nil {
 		return err
@@ -398,7 +443,7 @@ func (s *sNotice) MarkInboxRead(ctx context.Context, id int64) error {
 	return err
 }
 
-func (s *sNotice) MarkAllInboxRead(ctx context.Context) error {
+func (s *NoticeService) MarkAllInboxRead(ctx context.Context) error {
 	clearedAt, err := currentInboxClearedAt(ctx)
 	if err != nil {
 		return err
@@ -411,22 +456,22 @@ func (s *sNotice) MarkAllInboxRead(ctx context.Context) error {
 	return err
 }
 
-func (s *sNotice) DismissInboxItem(ctx context.Context, ids []int64) error {
+func (s *NoticeService) DismissInboxItem(ctx context.Context, ids []int64) error {
 	return updateInboxItems(ctx, ids, do.AdminNoticeRecipient{DismissedAt: gtime.Now()})
 }
 
 // SubscribeInbox 登记当前账号的收件箱推送连接；账号、租户或本进程的连接数到上限时返回错误。
-func (s *sNotice) SubscribeInbox(ctx context.Context) (<-chan struct{}, func(), error) {
+func (s *NoticeService) SubscribeInbox(ctx context.Context) (<-chan struct{}, func(), error) {
 	return inboxNoticeHub.subscribe(bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx))
 }
 
 // ValidateInboxStream 收件箱推送是长连接，鉴权中间件只在建立时检查一次；心跳时按后台长连接的统一规则复核会话，
 // 见 systemservice.ValidateAdminStreamSession。
-func (s *sNotice) ValidateInboxStream(ctx context.Context, sessionId string, sessionVersion int64) error {
+func (s *NoticeService) ValidateInboxStream(ctx context.Context, sessionId string, sessionVersion int64) error {
 	return systemsession.ValidateAdminStreamSession(ctx, sessionId, sessionVersion)
 }
 
-func (s *sNotice) InboxDetail(ctx context.Context, id int64) (*model.NoticeInboxItem, error) {
+func (s *NoticeService) InboxDetail(ctx context.Context, id int64) (*model.NoticeInboxItem, error) {
 	clearedAt, err := currentInboxClearedAt(ctx)
 	if err != nil {
 		return nil, err
@@ -447,7 +492,7 @@ func (s *sNotice) InboxDetail(ctx context.Context, id int64) (*model.NoticeInbox
 	localizeInboxItem(ctx, &item)
 	return &item, nil
 }
-func (s *sNotice) MarkInboxReadBatch(ctx context.Context, ids []int64) error {
+func (s *NoticeService) MarkInboxReadBatch(ctx context.Context, ids []int64) error {
 	return updateInboxItems(ctx, ids, do.AdminNoticeRecipient{IsRead: true, ReadAt: gtime.Now()})
 }
 

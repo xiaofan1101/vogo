@@ -14,7 +14,7 @@ import (
 )
 
 // OrganizationUnits 返回身份源的组织单元映射，只包含映射到操作人数据范围内部门的单元（见 identityOrgUnitsInScope）。
-func (s *sIdentitySource) OrganizationUnits(ctx context.Context, id int64) ([]model.IdentityOrgUnit, error) {
+func (s *Service) OrganizationUnits(ctx context.Context, id int64) ([]model.IdentityOrgUnit, error) {
 	if err := identityPermission(ctx, "list"); err != nil {
 		return nil, err
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -22,7 +23,6 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/service/audituser"
-	jobcenterService "vogo/internal/service/jobcenter"
 	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
@@ -184,14 +184,24 @@ func (s *Service) RuntimeEnvironmentOptions(ctx context.Context) ([]agentmodel.R
 	return items, nil
 }
 
-func (s *Service) RuntimeEnvironmentSave(ctx context.Context, input agentmodel.RuntimeEnvironmentSaveInput) (int64, error) {
+func (s *Service) RuntimeEnvironmentCreate(ctx context.Context, input agentmodel.RuntimeEnvironmentCreateInput) (int64, error) {
 	if err := requireAllDataScope(ctx); err != nil {
 		return 0, err
 	}
-	return s.runtimeEnvironmentSave(ctx, tenantIDFromContext(ctx), input)
+	return s.runtimeEnvironmentCreate(ctx, tenantIDFromContext(ctx), input)
 }
 
-func (s *Service) PlatformRuntimeEnvironmentSave(ctx context.Context, input agentmodel.PlatformRuntimeEnvironmentSaveInput) (int64, error) {
+func (s *Service) RuntimeEnvironmentUpdate(ctx context.Context, input agentmodel.RuntimeEnvironmentUpdateInput) (int64, error) {
+	if input.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	if err := requireAllDataScope(ctx); err != nil {
+		return 0, err
+	}
+	return s.runtimeEnvironmentUpdate(ctx, tenantIDFromContext(ctx), input)
+}
+
+func (s *Service) PlatformRuntimeEnvironmentCreate(ctx context.Context, input agentmodel.PlatformRuntimeEnvironmentCreateInput) (int64, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return 0, err
 	}
@@ -202,15 +212,37 @@ func (s *Service) PlatformRuntimeEnvironmentSave(ctx context.Context, input agen
 	if err = requireAllDataScope(ctx); err != nil {
 		return 0, err
 	}
-	id, err := s.runtimeEnvironmentSave(ctx, tenantID, input.RuntimeEnvironmentSaveInput)
+	id, err := s.runtimeEnvironmentCreate(ctx, tenantID, input.RuntimeEnvironmentCreateInput)
 	if err != nil {
 		return 0, err
 	}
-	recordPlatformRuntimeEnvironmentAudit(ctx, "save", tenantID, id, strings.TrimSpace(input.Code), runtimeEnvironmentAuditStatus(input.Enabled))
+	recordPlatformRuntimeEnvironmentAudit(ctx, "create", tenantID, id, strings.TrimSpace(input.Code), runtimeEnvironmentAuditStatus(input.Enabled))
 	return id, nil
 }
 
-func (s *Service) runtimeEnvironmentSave(ctx context.Context, tenantID string, input agentmodel.RuntimeEnvironmentSaveInput) (int64, error) {
+func (s *Service) PlatformRuntimeEnvironmentUpdate(ctx context.Context, input agentmodel.PlatformRuntimeEnvironmentUpdateInput) (int64, error) {
+	if input.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	if err := operlog.Require(ctx); err != nil {
+		return 0, err
+	}
+	tenantID, err := platformRuntimeTenantFromContext(ctx, input.TenantId)
+	if err != nil {
+		return 0, err
+	}
+	if err = requireAllDataScope(ctx); err != nil {
+		return 0, err
+	}
+	id, err := s.runtimeEnvironmentUpdate(ctx, tenantID, input.RuntimeEnvironmentUpdateInput)
+	if err != nil {
+		return 0, err
+	}
+	recordPlatformRuntimeEnvironmentAudit(ctx, "update", tenantID, id, strings.TrimSpace(input.Code), runtimeEnvironmentAuditStatus(input.Enabled))
+	return id, nil
+}
+
+func (s *Service) runtimeEnvironmentCreate(ctx context.Context, tenantID string, input agentmodel.RuntimeEnvironmentCreateInput) (int64, error) {
 	input.Code = strings.TrimSpace(input.Code)
 	input.Name = strings.TrimSpace(input.Name)
 	input.Description = strings.TrimSpace(input.Description)
@@ -228,27 +260,47 @@ func (s *Service) runtimeEnvironmentSave(ctx context.Context, tenantID string, i
 	if input.Enabled {
 		status = "enabled"
 	}
-	if input.Id == 0 {
-		input.Id = snowflake.GenID()
-		err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-			if _, err := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).Data(do.AgentRuntimeEnvironment{
-				Id: input.Id, TenantId: tenantID, Code: input.Code, Name: input.Name,
-				Description: input.Description, IsDefault: false, Status: status,
-				CreatedBy: userID, UpdatedBy: userID,
-			}).Insert(); err != nil {
-				return err
-			}
-			_, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Data(do.AgentConfiguration{
-				Id: snowflake.GenID(), TenantId: tenantID, RuntimeEnvironmentId: input.Id,
-				AgentType: agentmodel.AgentTypeTask, RouteStrategy: "round_robin", BlockStrategy: "serial",
-				MaxConcurrency: 100,
-				Settings:       gjson.New(map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}),
-				Revision:       1, Status: status, CreatedBy: userID, UpdatedBy: userID,
-			}).Insert()
+
+	recordID := snowflake.GenID()
+	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		if _, err := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).Data(do.AgentRuntimeEnvironment{
+			Id: recordID, TenantId: tenantID, Code: input.Code, Name: input.Name,
+			Description: input.Description, IsDefault: false, Status: status,
+			CreatedBy: userID, UpdatedBy: userID,
+		}).Insert(); err != nil {
 			return err
-		})
-		return input.Id, err
+		}
+		_, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Data(do.AgentConfiguration{
+			Id: snowflake.GenID(), TenantId: tenantID, RuntimeEnvironmentId: recordID,
+			AgentType: agentmodel.AgentTypeTask, RouteStrategy: "round_robin", BlockStrategy: "serial",
+			MaxConcurrency: 100,
+			Settings:       gjson.New(map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}),
+			Revision:       1, Status: status, CreatedBy: userID, UpdatedBy: userID,
+		}).Insert()
+		return err
+	})
+	return recordID, err
+}
+
+func (s *Service) runtimeEnvironmentUpdate(ctx context.Context, tenantID string, input agentmodel.RuntimeEnvironmentUpdateInput) (int64, error) {
+	input.Code = strings.TrimSpace(input.Code)
+	input.Name = strings.TrimSpace(input.Name)
+	input.Description = strings.TrimSpace(input.Description)
+	if !safeEnvironmentCodePattern.MatchString(input.Code) {
+		return 0, adminInputError("agent.environment_code_invalid")
 	}
+	if input.Name == "" || len([]rune(input.Name)) > 128 {
+		return 0, adminInputError("agent.environment_name_invalid")
+	}
+	if len([]rune(input.Description)) > 2000 {
+		return 0, adminInputError("agent.environment_description_too_long")
+	}
+	userID := userIDFromContext(ctx)
+	status := "disabled"
+	if input.Enabled {
+		status = "enabled"
+	}
+
 	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var row entity.AgentRuntimeEnvironment
 		if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
@@ -504,7 +556,7 @@ func (s *Service) ConfigurationList(ctx context.Context, input agentmodel.Config
 	return &agentmodel.ConfigurationListOutput{Items: items, Total: total}, nil
 }
 
-func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.ConfigurationSaveInput) (int64, error) {
+func (s *Service) ConfigurationCreate(ctx context.Context, input agentmodel.ConfigurationCreateInput) (int64, error) {
 	if err := requireAllDataScope(ctx); err != nil {
 		return 0, err
 	}
@@ -517,7 +569,7 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 	if input.Enabled {
 		status = "enabled"
 	}
-	requestedID := input.Id
+
 	configurationID := snowflake.GenID()
 	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var environment entity.AgentRuntimeEnvironment
@@ -540,52 +592,99 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		}
 		var existing entity.AgentConfiguration
 		query := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Where(do.AgentConfiguration{TenantId: tenantID})
-		if requestedID > 0 {
-			query = query.Where("id", requestedID)
-		} else {
-			query = query.Where("runtime_environment_id", input.RuntimeEnvironmentId).Where("agent_type", input.AgentType)
-		}
+
+		query = query.Where("runtime_environment_id", input.RuntimeEnvironmentId).Where("agent_type", input.AgentType)
+
 		if err := normalizeOptionalScan(query.LockUpdate().Scan(&existing)); err != nil {
 			return err
 		}
-		if existing.Id > 0 && (existing.RuntimeEnvironmentId != input.RuntimeEnvironmentId || existing.AgentType != input.AgentType) {
+		if existing.Id != 0 {
+			return adminBusinessError("agent.configuration_already_exists")
+		}
+
+		publicSettings := map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}
+
+		settings := gjson.New(storeEnrollmentSettings(publicSettings, input.CertificateAuthorityId, input.CertificateValidityDays))
+
+		_, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Data(do.AgentConfiguration{
+			Id: configurationID, TenantId: tenantID, RuntimeEnvironmentId: input.RuntimeEnvironmentId,
+			AgentType: input.AgentType, RouteStrategy: "round_robin", BlockStrategy: "serial",
+			MaxConcurrency: 100, Settings: settings,
+			Revision: 1, Status: status, CreatedBy: userID, UpdatedBy: userID,
+		}).Insert()
+		return err
+	})
+	return configurationID, err
+}
+
+func (s *Service) ConfigurationUpdate(ctx context.Context, input agentmodel.ConfigurationUpdateInput) (int64, error) {
+	if input.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	if err := requireAllDataScope(ctx); err != nil {
+		return 0, err
+	}
+	if err := validateConfigurationInput(input.ConfigurationCreateInput); err != nil {
+		return 0, err
+	}
+	tenantID := tenantIDFromContext(ctx)
+	userID := userIDFromContext(ctx)
+	status := "disabled"
+	if input.Enabled {
+		status = "enabled"
+	}
+	requestedID := input.Id
+
+	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		var environment entity.AgentRuntimeEnvironment
+		if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
+			Where(do.AgentRuntimeEnvironment{Id: input.RuntimeEnvironmentId, TenantId: tenantID}).LockUpdate().Scan(&environment)); err != nil {
+			return err
+		}
+		if environment.Id == 0 {
+			return adminBusinessError("agent.environment_not_found")
+		}
+		var authority entity.AgentCertificateAuthority
+		if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+			Where(do.AgentCertificateAuthority{Id: input.CertificateAuthorityId, TenantId: tenantID,
+				RuntimeEnvironmentId: input.RuntimeEnvironmentId, Status: "enabled"}).
+			LockUpdate().Scan(&authority)); err != nil {
+			return err
+		}
+		if authority.Id == 0 {
+			return adminBusinessError("agent.client_ca_unavailable_for_environment")
+		}
+		var existing entity.AgentConfiguration
+		query := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Where(do.AgentConfiguration{TenantId: tenantID})
+
+		query = query.Where("id", requestedID)
+
+		if err := normalizeOptionalScan(query.LockUpdate().Scan(&existing)); err != nil {
+			return err
+		}
+		if existing.Id == 0 {
+			return adminBusinessError("agent.package_configuration_not_found")
+		}
+		if existing.RuntimeEnvironmentId != input.RuntimeEnvironmentId || existing.AgentType != input.AgentType {
 			return adminBusinessError("agent.configuration_target_immutable")
 		}
-		if existing.Id > 0 && existing.Status == "enabled" && status == "disabled" {
+		if existing.Status == "enabled" && status == "disabled" {
 			if err := ensureNoActiveEnvironmentExecutions(txCtx, tx, tenantID, input.RuntimeEnvironmentId); err != nil {
 				return err
 			}
 		}
-		existingSettings := map[string]any{}
-		if existing.Id > 0 {
-			parsed, parseErr := jsonObject(existing.Settings)
-			if parseErr != nil {
-				return parseErr
-			}
-			existingSettings = parsed
+		existingSettings, parseErr := jsonObject(existing.Settings)
+		if parseErr != nil {
+			return parseErr
 		}
+
 		publicSettings, _, _, err := splitEnrollmentSettings(existingSettings)
 		if err != nil {
 			return err
 		}
-		if existing.Id == 0 {
-			publicSettings = map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}
-		}
-		if existing.Id > 0 {
-			configurationID = existing.Id
-		}
+
 		settings := gjson.New(storeEnrollmentSettings(publicSettings, input.CertificateAuthorityId, input.CertificateValidityDays))
-		if existing.Id == 0 {
-			input.Id = configurationID
-			_, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Data(do.AgentConfiguration{
-				Id: input.Id, TenantId: tenantID, RuntimeEnvironmentId: input.RuntimeEnvironmentId,
-				AgentType: input.AgentType, RouteStrategy: "round_robin", BlockStrategy: "serial",
-				MaxConcurrency: 100, Settings: settings,
-				Revision: 1, Status: status, CreatedBy: userID, UpdatedBy: userID,
-			}).Insert()
-			return err
-		}
-		input.Id = existing.Id
+
 		_, err = tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{Id: existing.Id, TenantId: tenantID}).Data(do.AgentConfiguration{
 			Settings: settings, Revision: existing.Revision + 1, Status: status, UpdatedBy: userID,
@@ -599,10 +698,10 @@ func (s *Service) ConfigurationStatus(ctx context.Context, ids []int64, enabled 
 	if err := requireAllDataScope(ctx); err != nil {
 		return err
 	}
-	return jobcenterService.JobCenter().TaskAgentConfigurationStatus(ctx, ids, enabled)
+	return s.jobCenterSvc.TaskAgentConfigurationStatus(ctx, ids, enabled)
 }
 
-func validateConfigurationInput(input agentmodel.ConfigurationSaveInput) error {
+func validateConfigurationInput(input agentmodel.ConfigurationCreateInput) error {
 	if input.RuntimeEnvironmentId <= 0 || input.AgentType != agentmodel.AgentTypeTask {
 		return adminInputError("agent.configuration_target_invalid")
 	}

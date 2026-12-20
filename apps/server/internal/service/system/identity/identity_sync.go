@@ -29,7 +29,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-func (s *sIdentitySource) Preview(ctx context.Context, id int64) (int64, error) {
+func (s *Service) Preview(ctx context.Context, id int64) (int64, error) {
 	if err := identityPermission(ctx, "sync"); err != nil {
 		return 0, err
 	}
@@ -208,7 +208,7 @@ func annotateIdentityPlanTx(ctx context.Context, tx gdb.TX, snap directory.Snaps
 	}
 	return nil
 }
-func (s *sIdentitySource) Apply(ctx context.Context, runID int64) error {
+func (s *Service) Apply(ctx context.Context, runID int64) error {
 	if err := identityPermission(ctx, "sync"); err != nil {
 		return err
 	}

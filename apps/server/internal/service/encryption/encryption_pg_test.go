@@ -96,13 +96,13 @@ func TestMasterKeyChangeAndRewrapPostgres(t *testing.T) {
 		t.Fatalf("encrypt before configuring = %v, want ErrMasterKeyMissing", err)
 	}
 
-	input := SaveInput{Master: envelope.MasterKeyConfig{Mode: envelope.ModeLocal, Fingerprint: "0123456789abcdef"},
+	input := UpdateInput{Master: envelope.MasterKeyConfig{Mode: envelope.ModeLocal, Fingerprint: "0123456789abcdef"},
 		ReuseSeconds: 3600, MaxUses: 1000, CacheInitialSeconds: 600, CacheExtendSeconds: 60, CacheMaxAgeSeconds: 259200, CacheMaxEntries: 100}
-	if err := Save(ctx, input); errorKey(err) != "encryption.local_key_missing_on_node" {
+	if err := Update(ctx, input); errorKey(err) != "encryption.local_key_missing_on_node" {
 		t.Fatalf("saving a fingerprint this node does not hold = %v", err)
 	}
 	input.Master.Fingerprint = fingerprintA
-	if err := Save(ctx, input); err != nil {
+	if err := Update(ctx, input); err != nil {
 		t.Fatal(err)
 	}
 	// 已删除、还能从回收站恢复的租户：它的密文也要被重新加密。
@@ -137,7 +137,7 @@ func TestMasterKeyChangeAndRewrapPostgres(t *testing.T) {
 	}
 
 	input.Master.Fingerprint = fingerprintB
-	if err := Save(ctx, input); err != nil {
+	if err := Update(ctx, input); err != nil {
 		t.Fatal(err)
 	}
 	settings, _ := loadSettings(ctx)
@@ -208,9 +208,9 @@ func TestRewrapScansTenantFieldInSegmentsPostgres(t *testing.T) {
 	})
 	_, _ = g.DB().Exec(ctx, "DELETE FROM shared.sys_config WHERE tenant_id='default' AND key=$1", settingsKey)
 	envelope.Invalidate()
-	input := SaveInput{Master: envelope.MasterKeyConfig{Mode: envelope.ModeLocal, Fingerprint: fingerprintA},
+	input := UpdateInput{Master: envelope.MasterKeyConfig{Mode: envelope.ModeLocal, Fingerprint: fingerprintA},
 		ReuseSeconds: 3600, MaxUses: 1000, CacheInitialSeconds: 600, CacheExtendSeconds: 60, CacheMaxAgeSeconds: 259200, CacheMaxEntries: 100}
-	if err := Save(ctx, input); err != nil {
+	if err := Update(ctx, input); err != nil {
 		t.Fatal(err)
 	}
 
@@ -235,7 +235,7 @@ func TestRewrapScansTenantFieldInSegmentsPostgres(t *testing.T) {
 		}
 	}
 	input.Master.Fingerprint = fingerprintB
-	if err := Save(ctx, input); err != nil {
+	if err := Update(ctx, input); err != nil {
 		t.Fatal(err)
 	}
 	settings, err := loadSettings(ctx)
@@ -293,9 +293,9 @@ func TestSigningKeyResetAfterMasterKeyLossPostgres(t *testing.T) {
 	})
 	_, _ = g.DB().Exec(ctx, "DELETE FROM shared.sys_config WHERE tenant_id='default' AND key=$1", settingsKey)
 	envelope.ResetCaches()
-	input := SaveInput{Master: envelope.MasterKeyConfig{Mode: envelope.ModeLocal, Fingerprint: fingerprintA},
+	input := UpdateInput{Master: envelope.MasterKeyConfig{Mode: envelope.ModeLocal, Fingerprint: fingerprintA},
 		ReuseSeconds: 3600, MaxUses: 1000, CacheInitialSeconds: 600, CacheExtendSeconds: 60, CacheMaxAgeSeconds: 259200, CacheMaxEntries: 100}
-	if err := Save(ctx, input); err != nil {
+	if err := Update(ctx, input); err != nil {
 		t.Fatal(err)
 	}
 	before, err := envelope.MAC(ctx, "test", "a")
@@ -310,11 +310,11 @@ func TestSigningKeyResetAfterMasterKeyLossPostgres(t *testing.T) {
 		t.Fatalf("status after losing key A = %q, %v", status.SigningKeyState, err)
 	}
 	input.Master.Fingerprint = fingerprintB
-	if err := Save(ctx, input); errorKey(err) != "encryption.signing_key_unavailable" {
+	if err := Update(ctx, input); errorKey(err) != "encryption.signing_key_unavailable" {
 		t.Fatalf("switching without reset = %v, want signing_key_unavailable", err)
 	}
 	input.ResetSigningKey = true
-	if err := Save(ctx, input); err != nil {
+	if err := Update(ctx, input); err != nil {
 		t.Fatalf("switching with reset = %v", err)
 	}
 	after, err := envelope.MAC(ctx, "test", "a")
@@ -324,7 +324,7 @@ func TestSigningKeyResetAfterMasterKeyLossPostgres(t *testing.T) {
 	if status, _ := GetStatus(ctx); status.SigningKeyState != SigningKeyOK {
 		t.Fatalf("status after reset = %q", status.SigningKeyState)
 	}
-	if err := Save(ctx, input); errorKey(err) != "encryption.signing_key_still_readable" {
+	if err := Update(ctx, input); errorKey(err) != "encryption.signing_key_still_readable" {
 		t.Fatalf("resetting a readable signing key = %v, want signing_key_still_readable", err)
 	}
 }

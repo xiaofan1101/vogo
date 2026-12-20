@@ -34,16 +34,16 @@ func platformAlipayAppTx(ctx context.Context, tx gdb.TX, clientID string) (int64
 	if err != nil {
 		return 0, memberResolvedProvider{}, nil, err
 	}
-	appID, err := MemberAuth().ConfigSave(ctx, model.MemberAuthConfigInput{Provider: "alipay", Name: "platform alipay", ClientID: clientID, SubjectType: "open_id",
+	appID, err := NewMemberAuthService().ConfigCreate(ctx, model.MemberAuthConfigCreateInput{Provider: "alipay", Name: "platform alipay", ClientID: clientID, SubjectType: "open_id",
 		PrivateKey: string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})),
 		PublicKey:  string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: public})), Status: 1}, true)
 	if err != nil {
 		return 0, memberResolvedProvider{}, nil, err
 	}
-	if err = MemberAuth().GrantApp(ctx, appID, "default", true); err != nil {
+	if err = NewMemberAuthService().GrantApp(ctx, appID, "default", true); err != nil {
 		return 0, memberResolvedProvider{}, nil, err
 	}
-	providerID, err := MemberAuth().ConfigSave(ctx, model.MemberAuthConfigInput{Provider: "alipay", Mode: "platform", PlatformAppID: appID, Status: 1, MigrationDays: 7}, false)
+	providerID, err := NewMemberAuthService().ConfigCreate(ctx, model.MemberAuthConfigCreateInput{Provider: "alipay", Mode: "platform", PlatformAppID: appID, Status: 1, MigrationDays: 7}, false)
 	if err != nil {
 		return 0, memberResolvedProvider{}, nil, err
 	}
@@ -83,7 +83,7 @@ func TestPlatformAlipayRevocationReachesTenantIdentitiesAndPendingFlowsPostgres(
 			return err
 		}
 		for range 2 {
-			if err = MemberAuth().AlipayNotification(ctx, appID, "platform", values); err != nil {
+			if err = NewMemberAuthService().AlipayNotification(ctx, appID, "platform", values); err != nil {
 				return err
 			}
 			// 平台范围的通知逐个进入每个租户的数据范围，之后的查询回到默认租户。

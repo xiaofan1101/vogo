@@ -41,7 +41,7 @@ func TestCertificateAuthorityReferenceErrorIsActionable(t *testing.T) {
 
 func TestCertificateAuthorityDeactivateAndDeleteShareRowLockGuard(t *testing.T) {
 	certificateSource := mustReadAgentManagerSource(t, "admin_certificate.go")
-	for _, functionName := range []string{"CertificateAuthoritySave", "CertificateAuthorityStatus", "CertificateAuthorityDelete"} {
+	for _, functionName := range []string{"CertificateAuthorityUpdate", "CertificateAuthorityStatus", "CertificateAuthorityDelete"} {
 		body := agentManagerFunctionSource(t, certificateSource, functionName)
 		lockIndex := strings.Index(body, ".LockUpdate().Scan(")
 		guardIndex := strings.Index(body, "ensureCertificateAuthorityCanDeactivate(")
@@ -67,7 +67,7 @@ func TestCertificateAuthorityDeactivateAndDeleteShareRowLockGuard(t *testing.T) 
 	}
 
 	configurationSource := mustReadAgentManagerSource(t, "admin_environment.go")
-	configurationSave := agentManagerFunctionSource(t, configurationSource, "ConfigurationSave")
+	configurationSave := agentManagerFunctionSource(t, configurationSource, "ConfigurationUpdate")
 	if !strings.Contains(configurationSave, "LockUpdate().Scan(&authority)") {
 		t.Fatal("Agent configuration binding must lock the enabled CA row to serialize with CA deactivation")
 	}

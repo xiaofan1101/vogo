@@ -451,7 +451,7 @@ func (f *forwarder) recordSuccess(ctx context.Context, target entity.LogForwardT
 }
 
 // Backlog 统计外发目标还没发出的日志条数（每个租户、每种日志最多数到 1 万条）。
-func (s *sLogForward) Backlog(ctx context.Context, id int64) ([]BacklogItem, error) {
+func (s *Service) Backlog(ctx context.Context, id int64) ([]BacklogItem, error) {
 	tenantID := bizctx.TenantID(ctx)
 	var target entity.LogForwardTarget
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {

@@ -193,7 +193,7 @@ func queryCommerceRefund(ctx context.Context, plan commerceRefundPlan) error {
 
 var commerceRefundWorkerOnce sync.Once
 
-func (s *sCommerce) StartRefundReconciler(ctx context.Context) {
+func (s *Service) StartRefundReconciler(ctx context.Context) {
 	commerceRefundWorkerOnce.Do(func() {
 		go func() {
 			ticker := time.NewTicker(30 * time.Second)

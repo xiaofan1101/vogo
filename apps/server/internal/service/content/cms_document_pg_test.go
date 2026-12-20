@@ -60,7 +60,7 @@ func documentSlugs(items []model.CmsArticleItem) []string {
 // 门户文档搜索只搜本租户已发布的文档：草稿、已下线的文档和别的租户的文档即使命中关键字也不返回，总数也不算它们。
 func TestPublicDocumentSearchFindsOnlyPublishedDocumentsOfTheTenantPostgres(t *testing.T) {
 	tenantID, _, _ := newPublicDocumentTenants(t)
-	result, err := Cms().PublicDocumentSearch(context.Background(), &model.CmsDocumentSearchInput{
+	result, err := New().PublicDocumentSearch(context.Background(), &model.CmsDocumentSearchInput{
 		TenantId: tenantID, Keyword: publicDocumentKeyword, Page: 1, PageSize: 50,
 	})
 	if err != nil {
@@ -75,7 +75,7 @@ func TestPublicDocumentSearchFindsOnlyPublishedDocumentsOfTheTenantPostgres(t *t
 func TestPublicDocumentDetailReadsOnlyPublishedDocumentsOfTheTenantPostgres(t *testing.T) {
 	tenantID, _, otherTenantID := newPublicDocumentTenants(t)
 	detail := func(tenantID, slug string) (*model.CmsDocumentDetailOutput, error) {
-		return Cms().PublicDocumentDetail(context.Background(), &model.CmsDocumentDetailInput{TenantId: tenantID, Slug: slug})
+		return New().PublicDocumentDetail(context.Background(), &model.CmsDocumentDetailInput{TenantId: tenantID, Slug: slug})
 	}
 	output, err := detail(tenantID, publishedDocumentSlug)
 	if err != nil {
@@ -115,12 +115,12 @@ func TestDocumentCategoryDeleteWaitsForAnInFlightDocumentSavePostgres(t *testing
 		return err
 	})
 	ctx := ct.ActorContext()
-	document := &model.CmsArticleEditInput{CategoryId: categoryID, Title: "并发保存的文档", Slug: fmt.Sprintf("in-flight-%d", categoryID)}
+	document := &model.CmsArticleCreateInput{CategoryId: categoryID, Title: "并发保存的文档", Slug: fmt.Sprintf("in-flight-%d", categoryID)}
 
 	deleteErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, _ gdb.TX) error {
-		return Cms().DocumentSave(txCtx, document)
+		return New().DocumentCreate(txCtx, document)
 	}, func() error {
-		return Cms().DocumentCategoryDelete(ctx, []int64{categoryID})
+		return New().DocumentCategoryDelete(ctx, []int64{categoryID})
 	})
 	if err != nil {
 		t.Fatalf("save a document into the category: %v", err)

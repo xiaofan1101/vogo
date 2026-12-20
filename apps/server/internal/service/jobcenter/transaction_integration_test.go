@@ -32,7 +32,7 @@ func TestTransactionRollsBackAllWritesOnCallbackError(t *testing.T) {
 	t.Cleanup(cleanup)
 
 	sentinel := errors.New("force rollback")
-	err := (&Service{}).transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+	err := (&Service{configSvc: Default().configSvc}).transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
 		if _, insertErr := tx.ExecContext(txCtx, `INSERT INTO public.open_api_access_locator
 			(key_id,tenant_id,record_id,kind) VALUES($1,'default',1,'token')`, tokenID); insertErr != nil {
 			return insertErr
@@ -90,7 +90,7 @@ func TestAgentPollUnavailableNodeOrConfigurationReturnsEmptySuccess(t *testing.T
 	}
 	poll := func() {
 		t.Helper()
-		output, err := (&Service{}).AgentPoll(ctx, identity, jobmodel.AgentPollInput{
+		output, err := (&Service{configSvc: Default().configSvc}).AgentPoll(ctx, identity, jobmodel.AgentPollInput{
 			AgentId: identity.AgentId, Environment: identity.EnvironmentCode, AvailableSlots: 1,
 			WaitSeconds: 0, Capabilities: []string{"http"},
 		})
@@ -162,7 +162,7 @@ func TestManualTriggerCreatesQueuedExecution(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service := &Service{}
+	service := &Service{configSvc: Default().configSvc}
 	var output *jobmodel.JobTriggerOutput
 	err := service.withTenant(ctx, "default", func(txCtx context.Context, tx gdb.TX) error {
 		var triggerErr error

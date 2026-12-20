@@ -63,7 +63,7 @@ func TestGrantingRolesBehindAnExpiringRestrictionIsRejectedPostgres(t *testing.T
 			if err != nil {
 				return err
 			}
-			return Role().AddMembers(ctx, ef.wide, []int64{target})
+			return New().AddMembers(ctx, ef.wide, []int64{target})
 		}},
 		{"replace account roles", func(ctx context.Context, tx gdb.TX, ef expiringGrantFixture) error {
 			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.lasting)
@@ -83,7 +83,7 @@ func TestGrantingRolesBehindAnExpiringRestrictionIsRejectedPostgres(t *testing.T
 			if _, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.wide, ef.lasting, ef.expiring); err != nil {
 				return err
 			}
-			return Role().SetStatus(ctx, []int64{ef.lasting}, consts.StatusDisabled)
+			return New().SetStatus(ctx, []int64{ef.lasting}, consts.StatusDisabled)
 		}},
 	}
 	for _, tc := range cases {
@@ -110,10 +110,10 @@ func TestGrantingRolesBehindAnExpiringRestrictionIsRejectedPostgres(t *testing.T
 		if err != nil {
 			return err
 		}
-		if err := Role().AddMembers(ctx, ef.wide, []int64{target}); err != nil {
+		if err := New().AddMembers(ctx, ef.wide, []int64{target}); err != nil {
 			return fmt.Errorf("granting a wider role behind a lasting restriction must be allowed, got %v", err)
 		}
-		if err := Role().AddMembers(ctx, ef.expiring, []int64{target}); err != nil {
+		if err := New().AddMembers(ctx, ef.expiring, []int64{target}); err != nil {
 			return fmt.Errorf("granting an expiring restriction must be allowed, got %v", err)
 		}
 		// 账号只有会到期的角色时，到期后没有任何角色和权限；再加一个会到期的角色不算放宽。
@@ -131,7 +131,7 @@ func TestGrantingRolesBehindAnExpiringRestrictionIsRejectedPostgres(t *testing.T
 		if err := bizfixture.SetRoleValidity(ctx, tx, another, nil, bizfixture.HoursFromNow(48)); err != nil {
 			return err
 		}
-		if err := Role().AddMembers(ctx, another, []int64{temporary}); err != nil {
+		if err := New().AddMembers(ctx, another, []int64{temporary}); err != nil {
 			return fmt.Errorf("granting another expiring role to a temporary account must be allowed, got %v", err)
 		}
 		return nil
@@ -144,8 +144,7 @@ func replaceAccountRoles(ctx context.Context, tx gdb.TX, userId int64, roleIds .
 	if err != nil {
 		return err
 	}
-	return systemuser.User().Edit(ctx, &model.UserEditInput{Id: userId, Username: account["username"].String(), RealName: account["real_name"].String(),
-		Status: account["status"].Int(), RoleIds: roleIds})
+	return systemuser.Default().Update(ctx, &model.UserUpdateInput{Id: userId, UserCreateInput: model.UserCreateInput{Username: account["username"].String(), RealName: account["real_name"].String(), Status: account["status"].Int(), RoleIds: roleIds}})
 }
 
 // 更高权限的管理员给账号配了“长期宽角色 + 有期限的限制角色”：此刻合并后不宽于受限操作人，限制角色到期后就宽了。
@@ -170,14 +169,14 @@ func TestManagingAnAccountHeldBackOnlyByAnExpiringRestrictionIsRejectedPostgres(
 		if err != nil {
 			return err
 		}
-		if err := systemuser.User().ResetPassword(ctx, []int64{heldBack}, "Reset-Pass-8462!", ""); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
+		if err := systemuser.Default().ResetPassword(ctx, []int64{heldBack}, "Reset-Pass-8462!", ""); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
 			return fmt.Errorf("an account whose only lasting role is wider than the operator must not be manageable, got %v", err)
 		}
 		lasting, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.wide, ef.lasting)
 		if err != nil {
 			return err
 		}
-		if err := systemuser.User().ResetPassword(ctx, []int64{lasting}, "Reset-Pass-8462!", ""); err != nil {
+		if err := systemuser.Default().ResetPassword(ctx, []int64{lasting}, "Reset-Pass-8462!", ""); err != nil {
 			return fmt.Errorf("an account restricted by a lasting role stays manageable, got %v", err)
 		}
 		return nil
@@ -226,7 +225,7 @@ func TestGrantingRolesThatOutliveTheirRestrictionIsRejectedPostgres(t *testing.T
 		action func(context.Context, gdb.TX, staggeredExpiryFixture) error
 	}{
 		{"create an account with both roles", "到期后", func(ctx context.Context, _ gdb.TX, sf staggeredExpiryFixture) error {
-			return systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("staggered_%d", snowflake.GenID()), Password: "Staggered-Grant-8462!",
+			return systemuser.Default().Create(ctx, &model.UserCreateInput{Username: fmt.Sprintf("staggered_%d", snowflake.GenID()), Password: "Staggered-Grant-8462!",
 				Status: 1, RoleIds: []int64{sf.restriction, sf.wide}})
 		}},
 		{"add the wide role behind the restriction", "到期后", func(ctx context.Context, tx gdb.TX, sf staggeredExpiryFixture) error {
@@ -234,14 +233,14 @@ func TestGrantingRolesThatOutliveTheirRestrictionIsRejectedPostgres(t *testing.T
 			if err != nil {
 				return err
 			}
-			return Role().AddMembers(ctx, sf.wide, []int64{target})
+			return New().AddMembers(ctx, sf.wide, []int64{target})
 		}},
 		{"reset the password of an account held back until the restriction expires", "超出你的权限范围", func(ctx context.Context, tx gdb.TX, sf staggeredExpiryFixture) error {
 			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, sf.restriction, sf.wide)
 			if err != nil {
 				return err
 			}
-			return systemuser.User().ResetPassword(ctx, []int64{target}, "Staggered-Grant-8462!", "")
+			return systemuser.Default().ResetPassword(ctx, []int64{target}, "Staggered-Grant-8462!", "")
 		}},
 	}
 	for _, tc := range cases {
@@ -264,7 +263,7 @@ func TestGrantingRolesThatOutliveTheirRestrictionIsRejectedPostgres(t *testing.T
 		if err != nil {
 			return err
 		}
-		if err := systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("staggered_%d", snowflake.GenID()), Password: "Staggered-Grant-8462!",
+		if err := systemuser.Default().Create(ctx, &model.UserCreateInput{Username: fmt.Sprintf("staggered_%d", snowflake.GenID()), Password: "Staggered-Grant-8462!",
 			Status: 1, RoleIds: []int64{sf.restriction, sf.wide}}); err != nil {
 			return fmt.Errorf("a restriction that outlives the wide role must keep the grant allowed, got %v", err)
 		}
@@ -308,7 +307,7 @@ func TestGrantingAPendingRoleIsCheckedFromItsStartPostgres(t *testing.T) {
 		action func(context.Context, gdb.TX, pendingGrantFixture) error
 	}{
 		{"create an account with the pending role", "超出自己的字段权限", func(ctx context.Context, _ gdb.TX, pf pendingGrantFixture) error {
-			return systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("pending_%d", snowflake.GenID()), Password: "Pending-Grant-8462!",
+			return systemuser.Default().Create(ctx, &model.UserCreateInput{Username: fmt.Sprintf("pending_%d", snowflake.GenID()), Password: "Pending-Grant-8462!",
 				Status: 1, RoleIds: []int64{pf.pending}})
 		}},
 		{"add the pending role to an account without roles", "超出自己的字段权限", func(ctx context.Context, tx gdb.TX, pf pendingGrantFixture) error {
@@ -316,14 +315,14 @@ func TestGrantingAPendingRoleIsCheckedFromItsStartPostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return Role().AddMembers(ctx, pf.pending, []int64{target})
+			return New().AddMembers(ctx, pf.pending, []int64{target})
 		}},
 		{"reset the password of an account holding only the pending role", "超出你的权限范围", func(ctx context.Context, tx gdb.TX, pf pendingGrantFixture) error {
 			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, pf.pending)
 			if err != nil {
 				return err
 			}
-			return systemuser.User().ResetPassword(ctx, []int64{target}, "Pending-Grant-8462!", "")
+			return systemuser.Default().ResetPassword(ctx, []int64{target}, "Pending-Grant-8462!", "")
 		}},
 	}
 	for _, tc := range cases {
@@ -350,7 +349,7 @@ func TestGrantingAPendingRoleIsCheckedFromItsStartPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Role().AddMembers(ctx, pf.pending, []int64{target}); err != nil {
+		if err := New().AddMembers(ctx, pf.pending, []int64{target}); err != nil {
 			return fmt.Errorf("a pending role behind a lasting restriction must be grantable, got %v", err)
 		}
 		return nil

@@ -50,7 +50,7 @@ func TestMemberAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 		}
 		const rejected = "头像附件不存在或格式无效"
 		createMember := func(username string, avatar int64) (int64, error) {
-			if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Pass-9274!", Status: 1, AvatarAttachmentId: avatar}); err != nil {
+			if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: username, Password: "Member-Pass-9274!", Status: 1, AvatarAttachmentId: avatar}); err != nil {
 				return 0, err
 			}
 			value, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Username: username}).Fields("id").Value()
@@ -73,10 +73,10 @@ func TestMemberAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 			Data(do.TenantMember{AvatarAttachmentId: othersImage}).Update(); err != nil {
 			return err
 		}
-		if err := Member().Edit(ctx, &model.MemberEditInput{Id: first, Username: fmt.Sprintf("avatar_first_%d", f.User), Nickname: "保持头像", Status: 1, AvatarAttachmentId: othersImage}); err != nil {
+		if err := NewMemberService().Update(ctx, &model.MemberUpdateInput{Id: first, MemberCreateInput: model.MemberCreateInput{Username: fmt.Sprintf("avatar_first_%d", f.User), Nickname: "保持头像", Status: 1, AvatarAttachmentId: othersImage}}); err != nil {
 			return fmt.Errorf("keeping a member's current avatar must stay allowed: %w", err)
 		}
-		if err := Member().Edit(ctx, &model.MemberEditInput{Id: second, Username: fmt.Sprintf("avatar_second_%d", f.User), Status: 1, AvatarAttachmentId: othersImage}); err == nil || !strings.Contains(err.Error(), rejected) {
+		if err := NewMemberService().Update(ctx, &model.MemberUpdateInput{Id: second, MemberCreateInput: model.MemberCreateInput{Username: fmt.Sprintf("avatar_second_%d", f.User), Status: 1, AvatarAttachmentId: othersImage}}); err == nil || !strings.Contains(err.Error(), rejected) {
 			return fmt.Errorf("another member's avatar uploaded by someone else must not be reused, got %v", err)
 		}
 		// 现有头像的文件被停用后，保留它不是新的引用，编辑其他资料仍然允许。
@@ -84,7 +84,7 @@ func TestMemberAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 			Data(do.SysAttachment{Status: consts.StatusDisabled}).Update(); err != nil {
 			return err
 		}
-		if err := Member().Edit(ctx, &model.MemberEditInput{Id: first, Username: fmt.Sprintf("avatar_first_%d", f.User), Nickname: "头像文件已停用", Status: 1, AvatarAttachmentId: othersImage}); err != nil {
+		if err := NewMemberService().Update(ctx, &model.MemberUpdateInput{Id: first, MemberCreateInput: model.MemberCreateInput{Username: fmt.Sprintf("avatar_first_%d", f.User), Nickname: "头像文件已停用", Status: 1, AvatarAttachmentId: othersImage}}); err != nil {
 			return fmt.Errorf("keeping a current avatar whose file was disabled must stay allowed: %w", err)
 		}
 		if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: consts.DefaultTenantId, Id: othersImage}).
@@ -107,7 +107,7 @@ func TestMemberAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 		defer func() { _, _ = g.Redis().Del(context.Background(), key) }()
 		auth := model.MemberPortalAuthenticatedInput{TenantId: consts.DefaultTenantId, MemberId: first, Username: fmt.Sprintf("avatar_first_%d", f.User), SessionId: sessionID, SessionVersion: version}
 		update := func(avatar int64) error {
-			return Member().PortalUpdateProfile(ctx, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth, Nickname: "门户会员", AvatarAttachmentId: avatar})
+			return NewMemberService().PortalUpdateProfile(ctx, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth, Nickname: "门户会员", AvatarAttachmentId: avatar})
 		}
 		if err := update(ownImage); err == nil || !strings.Contains(err.Error(), rejected) {
 			return fmt.Errorf("a member must not point the avatar at an image they did not get through the avatar flow, got %v", err)
@@ -180,7 +180,7 @@ func resolveAvatarURL(t *testing.T, ctx context.Context, avatarURL string) strin
 	if err != nil {
 		t.Fatalf("parse avatar URL %q: %v", avatarURL, err)
 	}
-	download, err := systemattachment.Attachment().ResolveLocalDownload(ctx, parsed.Query().Get("token"))
+	download, err := systemattachment.Default().ResolveLocalDownload(ctx, parsed.Query().Get("token"))
 	if err != nil {
 		t.Fatalf("the avatar URL %q must resolve to a file: %v", avatarURL, err)
 	}
@@ -249,7 +249,7 @@ func captureLogs(t *testing.T) func() []string {
 func TestMemberAvatarUploadSignsThePreviewForTheRequestTenantPostgres(t *testing.T) {
 	f, root := newAvatarUploadTenant(t)
 
-	out, err := Member().UploadAvatar(f.ctx, &model.MemberAvatarUploadInput{File: avatarFile(t)})
+	out, err := NewMemberService().UploadAvatar(f.ctx, &model.MemberAvatarUploadInput{File: avatarFile(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestMemberAvatarUploadKeepsTheAttachmentWhenPreviewSigningFailsPostgres(t *
 	withoutAttachmentSigningKey(t)
 	logs := captureLogs(t)
 
-	out, err := Member().UploadAvatar(f.ctx, &model.MemberAvatarUploadInput{File: avatarFile(t)})
+	out, err := NewMemberService().UploadAvatar(f.ctx, &model.MemberAvatarUploadInput{File: avatarFile(t)})
 	if err != nil || out == nil || out.AttachmentId <= 0 {
 		t.Fatalf("a stored avatar must be returned even when its preview cannot be signed, got %+v (%v)", out, err)
 	}
@@ -297,12 +297,12 @@ func TestMemberListSignsAvatarsInOneBatchPostgres(t *testing.T) {
 	const membersWithAvatars = 3
 	avatarByUsername := make(map[string]int64, membersWithAvatars)
 	for range membersWithAvatars {
-		uploaded, err := Member().UploadAvatar(f.ctx, &model.MemberAvatarUploadInput{File: avatarFile(t)})
+		uploaded, err := NewMemberService().UploadAvatar(f.ctx, &model.MemberAvatarUploadInput{File: avatarFile(t)})
 		if err != nil {
 			t.Fatal(err)
 		}
 		username := fmt.Sprintf("batch_avatar_%d", uploaded.AttachmentId)
-		if err := Member().Edit(f.ctx, &model.MemberEditInput{Username: username, Password: "Member-Pass-9274!", Status: consts.StatusEnabled,
+		if err := NewMemberService().Create(f.ctx, &model.MemberCreateInput{Username: username, Password: "Member-Pass-9274!", Status: consts.StatusEnabled,
 			AvatarAttachmentId: uploaded.AttachmentId}); err != nil {
 			t.Fatal(err)
 		}
@@ -312,7 +312,7 @@ func TestMemberListSignsAvatarsInOneBatchPostgres(t *testing.T) {
 	var list *model.MemberListOutput
 	statements, err := gdb.CatchSQL(f.ctx, func(ctx context.Context) error {
 		var err error
-		list, err = Member().List(ctx, &model.MemberListInput{Page: 1, PageSize: 20, Status: -1})
+		list, err = NewMemberService().List(ctx, &model.MemberListInput{Page: 1, PageSize: 20, Status: -1})
 		return err
 	})
 	if err != nil {

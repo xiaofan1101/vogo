@@ -25,7 +25,7 @@ func TestPublicConfigResolvesExpiredAndGraceTenantsPostgres(t *testing.T) {
 		if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant SET status=$1 WHERE id=$2", test.status, tenantID); err != nil {
 			t.Fatal(err)
 		}
-		_, err := Service().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: tenantID})
+		_, err := New().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: tenantID})
 		if (err == nil) != test.allowed {
 			t.Fatalf("tenant status %d: allowed=%v, got %v", test.status, test.allowed, err)
 		}

@@ -14,6 +14,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	configservice "vogo/internal/service/system/config"
 )
 
 const (
@@ -34,16 +35,19 @@ const (
 	commerceContractStatusArchived  = "archived"
 )
 
-type sCommerce struct{}
+type Service struct {
+	configSvc *configservice.Service
+}
 
 var (
-	commerceService        = &sCommerce{}
 	orderNoTenantSanitizer = regexp.MustCompile(`[^A-Za-z0-9]+`)
 	refundRequestIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,32}$`)
 )
 
-func Commerce() *sCommerce {
-	return commerceService
+func New() *Service {
+	return &Service{
+		configSvc: configservice.New(),
+	}
 }
 
 func requireSingleCommerceRow(result sql.Result, message string) error {

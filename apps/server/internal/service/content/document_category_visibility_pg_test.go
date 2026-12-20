@@ -36,22 +36,22 @@ func portalBranchVisibility(t *testing.T, tenantID, host string, root, child, gr
 	}
 	var detail, search, list, sitemap []bool
 	for i, slug := range slugs {
-		_, err := Cms().PublicDocumentDetail(ctx, &model.CmsDocumentDetailInput{TenantId: tenantID, Slug: slug})
+		_, err := New().PublicDocumentDetail(ctx, &model.CmsDocumentDetailInput{TenantId: tenantID, Slug: slug})
 		if err != nil && !isInputKey(err, "content.document_not_found") {
 			t.Fatal(err)
 		}
 		detail = append(detail, err == nil)
-		found, err := Cms().PublicDocumentSearch(ctx, &model.CmsDocumentSearchInput{TenantId: tenantID, Keyword: slug, Page: 1, PageSize: 20})
+		found, err := New().PublicDocumentSearch(ctx, &model.CmsDocumentSearchInput{TenantId: tenantID, Keyword: slug, Page: 1, PageSize: 20})
 		if err != nil {
 			t.Fatal(err)
 		}
 		search = append(search, slices.Contains(documentSlugs(found.Items), slug))
-		listed, err := Cms().PublicDocumentList(ctx, &model.CmsDocumentListInput{TenantId: tenantID, CategoryId: []int64{child, grandchild}[i], Page: 1, PageSize: 20})
+		listed, err := New().PublicDocumentList(ctx, &model.CmsDocumentListInput{TenantId: tenantID, CategoryId: []int64{child, grandchild}[i], Page: 1, PageSize: 20})
 		if err != nil {
 			t.Fatal(err)
 		}
 		list = append(list, slices.Contains(documentSlugs(listed.Items), slug))
-		entries, err := Cms().PortalSitemap(ctx, host)
+		entries, err := New().PortalSitemap(ctx, host)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -59,7 +59,7 @@ func portalBranchVisibility(t *testing.T, tenantID, host string, root, child, gr
 			return strings.HasSuffix(entry.Path, "/docs/"+slug)
 		}))
 	}
-	home, err := Cms().PortalHome(ctx, &model.CmsPortalHomeInput{TenantId: tenantID})
+	home, err := New().PortalHome(ctx, &model.CmsPortalHomeInput{TenantId: tenantID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,14 +100,13 @@ func TestDisabledCategoryHidesItsWholeBranchFromThePortalPostgres(t *testing.T) 
 	}
 	setStatus := func(id int64, status int) {
 		t.Helper()
-		if err := Cms().DocumentCategoryStatus(ct.ActorContext(), []int64{id}, status); err != nil {
+		if err := New().DocumentCategoryStatus(ct.ActorContext(), []int64{id}, status); err != nil {
 			t.Fatal(err)
 		}
 	}
 	moveChild := func(pid int64) {
 		t.Helper()
-		if err := Cms().DocumentCategorySave(ct.ActorContext(), &model.CmsCategoryEditInput{Id: child, Pid: pid,
-			Name: fmt.Sprintf("分类%d", child), Slug: fmt.Sprintf("public-category-%d", child), Status: consts.StatusEnabled, Sort: new(1)}); err != nil {
+		if err := New().DocumentCategoryUpdate(ct.ActorContext(), &model.CmsCategoryUpdateInput{Id: child, CmsCategoryCreateInput: model.CmsCategoryCreateInput{Pid: pid, Name: fmt.Sprintf("分类%d", child), Slug: fmt.Sprintf("public-category-%d", child), Status: consts.StatusEnabled, Sort: new(1)}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -115,7 +114,7 @@ func TestDisabledCategoryHidesItsWholeBranchFromThePortalPostgres(t *testing.T) 
 	expect("all enabled", visible)
 	setStatus(root, consts.StatusDisabled)
 	expect("root disabled", branchVisibility{})
-	admin, err := Cms().DocumentList(ct.ActorContext(), &model.CmsArticleListInput{CategoryId: grandchild, Status: -1, Page: 1, PageSize: 20})
+	admin, err := New().DocumentList(ct.ActorContext(), &model.CmsArticleListInput{CategoryId: grandchild, Status: -1, Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,9 +141,9 @@ func TestEnablingAChildWaitsForAnInFlightParentDisablePostgres(t *testing.T) {
 	ctx := ct.ActorContext()
 
 	enableErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, _ gdb.TX) error {
-		return Cms().DocumentCategoryStatus(txCtx, []int64{root}, consts.StatusDisabled)
+		return New().DocumentCategoryStatus(txCtx, []int64{root}, consts.StatusDisabled)
 	}, func() error {
-		return Cms().DocumentCategoryStatus(ctx, []int64{child}, consts.StatusEnabled)
+		return New().DocumentCategoryStatus(ctx, []int64{child}, consts.StatusEnabled)
 	})
 	if err != nil || enableErr != nil {
 		t.Fatalf("disable the parent err = %v, enable the child err = %v", err, enableErr)

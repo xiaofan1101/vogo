@@ -58,7 +58,7 @@ func addNonnegativeMemberAmount(current, change int64, keys memberAmountKeys) (i
 	return current + change, nil
 }
 
-func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInput) (*model.MemberGroupListOutput, error) {
+func (s *MemberService) GroupList(ctx context.Context, input *model.MemberGroupListInput) (*model.MemberGroupListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -116,74 +116,113 @@ func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInp
 	return output, err
 }
 
-func (s *sMember) GroupSave(ctx context.Context, input *model.MemberGroupSaveInput) (int64, error) {
-	// 新建只认 id=0：负数会走到新建分支直接插入，之后删除和启停都因 ID 无效被拒绝，记录无法清理。
-	if input.Id < 0 {
-		return 0, membermenu.MemberOperationInputError("member.group_id_invalid")
-	}
+func validateMemberGroupInput(input *model.MemberGroupCreateInput) error {
 	input.Name = strings.TrimSpace(input.Name)
 	input.Code = strings.ToLower(strings.TrimSpace(input.Code))
 	if input.Name == "" || !memberOperationCodePattern.MatchString(input.Code) {
-		return 0, membermenu.MemberOperationInputError("member.group_name_or_code_invalid")
+		return membermenu.MemberOperationInputError("member.group_name_or_code_invalid")
 	}
 	if input.Status != 1 && input.Status != 2 {
-		return 0, membermenu.MemberOperationInputError("member.group_status_invalid")
+		return membermenu.MemberOperationInputError("member.group_status_invalid")
+	}
+	return nil
+}
+func lockMemberGroupMenus(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) error {
+	if len(menuIds) > 0 {
+		var menus []struct {
+			Id int64 `json:"id"`
+		}
+		if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id").Where(do.TenantMemberMenu{TenantId: tenantId}).
+			WhereIn("id", menuIds).Order("id").LockUpdate().Scan(&menus); err != nil {
+			return err
+		}
+		if len(menus) != len(menuIds) {
+			return membermenu.MemberOperationInputError("member.menu_not_found")
+		}
+	}
+	return nil
+}
+func insertMemberGroupMenus(ctx context.Context, tx gdb.TX, tenantId string, groupId int64, menuIds []int64) error {
+	for _, menuId := range menuIds {
+		if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Data(do.TenantMemberGroupMenu{Id: snowflake.GenID(), TenantId: tenantId,
+			GroupId: groupId, MenuId: menuId}).Insert(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *MemberService) GroupCreate(ctx context.Context, input *model.MemberGroupCreateInput) (int64, error) {
+
+	if err := validateMemberGroupInput(input); err != nil {
+		return 0, err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	groupId := input.Id
-	if groupId == 0 {
-		groupId = snowflake.GenID()
-	}
+	groupId := snowflake.GenID()
+
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		menuIds := batchids.UniqueInt64s(input.MenuIds)
-		if len(menuIds) > 0 {
-			var menus []struct {
-				Id int64 `json:"id"`
-			}
-			if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id").Where(do.TenantMemberMenu{TenantId: tenantId}).
-				WhereIn("id", menuIds).Order("id").LockUpdate().Scan(&menus); err != nil {
-				return err
-			}
-			if len(menus) != len(menuIds) {
-				return membermenu.MemberOperationInputError("member.menu_not_found")
-			}
+		if err := lockMemberGroupMenus(ctx, tx, tenantId, menuIds); err != nil {
+			return err
 		}
-		position, orderErr := pgmodel.ManualOrder(dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{TenantId: tenantId}), input.Sort, input.Id == 0, 0)
+		position, orderErr := pgmodel.ManualOrder(dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{TenantId: tenantId}), input.Sort, true, 0)
 		if orderErr != nil {
 			return orderErr
 		}
 		data := do.TenantMemberGroup{Name: input.Name, Code: input.Code, Status: input.Status, Sort: position,
 			Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
-		if input.Id > 0 {
-			result, err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{Id: input.Id, TenantId: tenantId}).Data(data).Update()
-			if err != nil {
-				return err
-			}
-			affected, _ := result.RowsAffected()
-			if affected == 0 {
-				return membermenu.MemberOperationInputError("member.group_not_found")
-			}
-		} else {
-			data.Id, data.TenantId, data.CreatedBy = groupId, tenantId, bizctx.UserID(ctx)
-			if _, err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
-				return err
-			}
-		}
-		if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: tenantId, GroupId: groupId}).Delete(); err != nil {
+
+		data.Id, data.TenantId, data.CreatedBy = groupId, tenantId, bizctx.UserID(ctx)
+		if _, err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
 			return err
 		}
-		for _, menuId := range menuIds {
-			if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Data(do.TenantMemberGroupMenu{Id: snowflake.GenID(), TenantId: tenantId,
-				GroupId: groupId, MenuId: menuId}).Insert(); err != nil {
-				return err
-			}
-		}
-		return nil
+
+		return insertMemberGroupMenus(ctx, tx, tenantId, groupId, menuIds)
 	})
 	return groupId, err
 }
 
-func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
+func (s *MemberService) GroupUpdate(ctx context.Context, input *model.MemberGroupUpdateInput) (int64, error) {
+	if input.Id <= 0 {
+		return 0, membermenu.MemberOperationInputError("member.group_id_invalid")
+	}
+
+	if err := validateMemberGroupInput(&input.MemberGroupCreateInput); err != nil {
+		return 0, err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	groupId := input.Id
+
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		menuIds := batchids.UniqueInt64s(input.MenuIds)
+		if err := lockMemberGroupMenus(ctx, tx, tenantId, menuIds); err != nil {
+			return err
+		}
+		position, orderErr := pgmodel.ManualOrder(dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{TenantId: tenantId}), input.Sort, false, 0)
+		if orderErr != nil {
+			return orderErr
+		}
+		data := do.TenantMemberGroup{Name: input.Name, Code: input.Code, Status: input.Status, Sort: position,
+			Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
+
+		result, err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{Id: input.Id, TenantId: tenantId}).Data(data).Update()
+		if err != nil {
+			return err
+		}
+		affected, _ := result.RowsAffected()
+		if affected == 0 {
+			return membermenu.MemberOperationInputError("member.group_not_found")
+		}
+
+		if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: tenantId, GroupId: groupId}).Delete(); err != nil {
+			return err
+		}
+		return insertMemberGroupMenus(ctx, tx, tenantId, groupId, menuIds)
+	})
+	return groupId, err
+}
+
+func (s *MemberService) GroupDelete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -233,7 +272,7 @@ func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sMember) GroupStatus(ctx context.Context, ids []int64, status int) error {
+func (s *MemberService) GroupStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return membermenu.MemberOperationInputError("member.member_group_status_invalid")
 	}
@@ -254,7 +293,7 @@ func (s *sMember) GroupStatus(ctx context.Context, ids []int64, status int) erro
 	return nil
 }
 
-func (s *sMember) SetGroup(ctx context.Context, memberIds []int64, groupId int64) error {
+func (s *MemberService) SetGroup(ctx context.Context, memberIds []int64, groupId int64) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if groupId > 0 {
@@ -279,7 +318,7 @@ func (s *sMember) SetGroup(ctx context.Context, memberIds []int64, groupId int64
 	})
 }
 
-func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceAdjustInput) error {
+func (s *MemberService) AdjustBalance(ctx context.Context, input *model.MemberBalanceAdjustInput) error {
 	if input.Amount == 0 || strings.TrimSpace(input.BizNo) == "" || strings.TrimSpace(input.Reason) == "" {
 		return membermenu.MemberOperationInputError("member.balance_adjust_fields_required")
 	}
@@ -327,7 +366,7 @@ func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceA
 	})
 }
 
-func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalanceLogListInput) (*model.MemberBalanceLogListOutput, error) {
+func (s *MemberService) BalanceLogList(ctx context.Context, input *model.MemberBalanceLogListInput) (*model.MemberBalanceLogListOutput, error) {
 	// 页面列表：总数只数到上限，只能翻看前面这些。
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
@@ -381,7 +420,7 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 	return output, err
 }
 
-func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinListInput) (*model.MemberCheckinListOutput, error) {
+func (s *MemberService) CheckinList(ctx context.Context, input *model.MemberCheckinListInput) (*model.MemberCheckinListOutput, error) {
 	// 页面列表：总数只数到上限，只能翻看前面这些。
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {

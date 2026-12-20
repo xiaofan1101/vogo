@@ -42,7 +42,7 @@ func TestAdminLoginBindsTheTokenToTheDatabaseSessionVersionPostgres(t *testing.T
 		loginCtx := bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("203.0.113.%d", snowflake.GenID()%250)})
 		// loginAndCompare 登录一次，核对返回、令牌和数据库三处的会话版本都是 want。
 		loginAndCompare := func(want int64, when string) error {
-			out, err := Auth().Login(loginCtx, model.LoginInput{TenantID: tenant, Username: username.String(), Password: password})
+			out, err := New().Login(loginCtx, model.LoginInput{TenantID: tenant, Username: username.String(), Password: password})
 			if err != nil {
 				return fmt.Errorf("%s: login: %w", when, err)
 			}

@@ -37,7 +37,7 @@ func TestMemberCheckinTimeRangePostgres(t *testing.T) {
 			CreatedFrom: "2026-09-07T10:15:32+08:00", CreatedTo: "2026-09-07T10:15:33+08:00"}
 		for _, page := range []int{1, 2, 3} {
 			input.Page = page
-			result, err := Member().CheckinList(ctx, &input)
+			result, err := NewMemberService().CheckinList(ctx, &input)
 			if err != nil {
 				return err
 			}
@@ -51,7 +51,7 @@ func TestMemberCheckinTimeRangePostgres(t *testing.T) {
 		}
 		// Existing business-date filters remain available and combine with the timestamp filter.
 		input.Page, input.PageSize, input.BeginDate, input.EndDate = 1, 10, "2026-09-02", "2026-09-02"
-		result, err := Member().CheckinList(ctx, &input)
+		result, err := NewMemberService().CheckinList(ctx, &input)
 		if err != nil {
 			return err
 		}

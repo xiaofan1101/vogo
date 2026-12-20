@@ -22,7 +22,7 @@ func (f agentFixture) enrolledAgent(t *testing.T, agentID string) drainAgent {
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity, err := jobcenter.JobCenter().AuthenticateAgent(context.Background(), result.BearerToken)
+	identity, err := jobcenter.Default().AuthenticateAgent(context.Background(), result.BearerToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func (f agentFixture) enrolledAgent(t *testing.T, agentID string) drainAgent {
 // start 模拟 Agent 进程启动：先注册，再报一次不排空的心跳。
 func (a drainAgent) start(t *testing.T) {
 	t.Helper()
-	if _, err := jobcenter.JobCenter().AgentRegister(context.Background(), a.identity, jobmodel.AgentRegisterInput{
+	if _, err := jobcenter.Default().AgentRegister(context.Background(), a.identity, jobmodel.AgentRegisterInput{
 		AgentId: a.identity.AgentId, Environment: a.identity.EnvironmentCode, Hostname: "drain-host", Version: "1.0.0",
 		Os: "linux", Arch: "amd64", Capabilities: []string{"python"}, TotalSlots: 1,
 	}); err != nil {
@@ -43,7 +43,7 @@ func (a drainAgent) start(t *testing.T) {
 
 func (a drainAgent) heartbeat(t *testing.T, draining bool) {
 	t.Helper()
-	if err := jobcenter.JobCenter().AgentHeartbeat(context.Background(), a.identity, jobmodel.AgentHeartbeatInput{
+	if err := jobcenter.Default().AgentHeartbeat(context.Background(), a.identity, jobmodel.AgentHeartbeatInput{
 		AgentId: a.identity.AgentId, Environment: a.identity.EnvironmentCode, Draining: draining, TotalSlots: 1, AvailableSlots: 1,
 	}); err != nil {
 		t.Fatal(err)
@@ -52,7 +52,7 @@ func (a drainAgent) heartbeat(t *testing.T, draining bool) {
 
 func (a drainAgent) commands(t *testing.T) []jobmodel.AgentCommand {
 	t.Helper()
-	commands, err := jobcenter.JobCenter().AgentCommands(context.Background(), a.identity)
+	commands, err := jobcenter.Default().AgentCommands(context.Background(), a.identity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestAdminDrainSurvivesAgentRestartAndReEnrollmentPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity, err := jobcenter.JobCenter().AuthenticateAgent(context.Background(), result.BearerToken)
+	identity, err := jobcenter.Default().AuthenticateAgent(context.Background(), result.BearerToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestAdminDrainSurvivesAgentRestartAndReEnrollmentPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if agent.identity, err = jobcenter.JobCenter().AuthenticateAgent(context.Background(), renewed.BearerToken); err != nil {
+	if agent.identity, err = jobcenter.Default().AuthenticateAgent(context.Background(), renewed.BearerToken); err != nil {
 		t.Fatal(err)
 	}
 	agent.start(t)
@@ -158,7 +158,7 @@ func TestLateDrainAcknowledgementDoesNotUndoAnAdminResumePostgres(t *testing.T) 
 	drainCommand := agent.command(t, "drain")
 	agent.drain(t, false)
 
-	if err := jobcenter.JobCenter().AgentCommandAck(context.Background(), agent.identity, jobmodel.AgentCommandAckInput{
+	if err := jobcenter.Default().AgentCommandAck(context.Background(), agent.identity, jobmodel.AgentCommandAckInput{
 		AgentId: agent.identity.AgentId, CommandId: drainCommand.Id, Status: "completed",
 	}); err != nil {
 		t.Fatal(err)

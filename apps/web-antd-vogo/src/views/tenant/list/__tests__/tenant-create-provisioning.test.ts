@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import TenantEdit from '../edit.vue';
 
-const api = vi.hoisted(() => ({ edit: vi.fn(), editQuota: vi.fn() }));
+const api = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), editQuota: vi.fn() }));
 // 应用里 ant-design-vue 用的是 es 版；vitest 加载的是 CommonJS 版（lib），选择器读的是 lib 里那份 dayjs 配置。
 vi.mock(
   'ant-design-vue/es/vc-picker/generate/dayjs',
@@ -20,8 +20,9 @@ vi.mock('#/api/tenant/package', () => ({
   }),
 }));
 vi.mock('#/api/tenant/tenant', () => ({
-  editTenantApi: api.edit,
-  editTenantQuotaApi: api.editQuota,
+  createTenantApi: api.create,
+  updateTenantApi: api.update,
+  updateTenantQuotaApi: api.editQuota,
   getTenantDetailApi: vi.fn(),
   TENANT_RATE_LIMIT_SCALE: { default: 10, key: 'rate_limit_scale', max: 1000, min: 1 },
 }));
@@ -128,7 +129,7 @@ describe('creating a tenant', () => {
   it('sends the filled quotas with the create request and says the tenant is created in the background', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 9, 10, 15, 30));
-    api.edit.mockResolvedValue({
+    api.create.mockResolvedValue({
       adminPassword: 'Init-Pass-123',
       id: 't_acme',
       provisioning: true,
@@ -142,8 +143,12 @@ describe('creating a tenant', () => {
     await flush();
 
     // 租户在后台建好前还不存在，配额随新增请求一起提交，不另调配额接口；没填的项不发。
-    expect(api.edit).toHaveBeenCalledOnce();
-    expect(api.edit.mock.calls[0]![0]).toMatchObject({ quotas: [{ key: 'max_users', value: 50 }] });
+    expect(api.create).toHaveBeenCalledOnce();
+    expect(api.create.mock.calls[0]![0]).not.toHaveProperty('id');
+    expect(api.update).not.toHaveBeenCalled();
+    expect(api.create.mock.calls[0]![0]).toMatchObject({
+      quotas: [{ key: 'max_users', value: 50 }],
+    });
     expect(api.editQuota).not.toHaveBeenCalled();
     const dialog = document.querySelector('.ant-modal-confirm')?.textContent ?? '';
     expect(dialog).toContain('tenant.list.createQueued');
@@ -154,7 +159,7 @@ describe('creating a tenant', () => {
   it('sends no quota overrides when none are filled', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 9, 10, 15, 30));
-    api.edit.mockResolvedValue({
+    api.create.mockResolvedValue({
       adminPassword: 'Init-Pass-123',
       id: 't_acme',
       provisioning: true,
@@ -164,14 +169,18 @@ describe('creating a tenant', () => {
     document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
 
-    expect(api.edit.mock.calls[0]![0]).toMatchObject({ quotas: [] });
+    expect(api.create.mock.calls[0]![0]).toMatchObject({ quotas: [] });
     expect(api.editQuota).not.toHaveBeenCalled();
   });
 
   it('reactivates a purged tenant with its original ID locked and its name prefilled', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 9, 10, 15, 30));
-    api.edit.mockResolvedValue({ adminPassword: 'Init-Pass-123', id: 't_old', provisioning: true });
+    api.update.mockResolvedValue({
+      adminPassword: 'Init-Pass-123',
+      id: 't_old',
+      provisioning: true,
+    });
     await mountNewTenant({ archivedAt: '2026-10-01T00:00:00Z', id: 't_old', name: 'Old tenant' });
 
     expect(document.querySelector('.ant-drawer-title')?.textContent).toContain(
@@ -190,8 +199,9 @@ describe('creating a tenant', () => {
     document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
 
-    expect(api.edit).toHaveBeenCalledOnce();
-    expect(api.edit.mock.calls[0]![0]).toMatchObject({
+    expect(api.update).toHaveBeenCalledOnce();
+    expect(api.create).not.toHaveBeenCalled();
+    expect(api.update.mock.calls[0]![0]).toMatchObject({
       id: 't_old',
       name: 'Old tenant',
       reprovision: true,
@@ -201,7 +211,7 @@ describe('creating a tenant', () => {
   it('does not ask for reactivation on an ordinary create', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 9, 10, 15, 30));
-    api.edit.mockResolvedValue({
+    api.create.mockResolvedValue({
       adminPassword: 'Init-Pass-123',
       id: 't_acme',
       provisioning: true,
@@ -213,7 +223,7 @@ describe('creating a tenant', () => {
     document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
     await flush();
 
-    expect(api.edit.mock.calls[0]![0]).not.toHaveProperty('reprovision', true);
-    expect(api.edit.mock.calls[0]![0].id).toBeUndefined();
+    expect(api.create.mock.calls[0]![0]).not.toHaveProperty('reprovision', true);
+    expect(api.create.mock.calls[0]![0]).not.toHaveProperty('id');
   });
 });

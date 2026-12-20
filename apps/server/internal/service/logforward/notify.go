@@ -102,7 +102,7 @@ func forwardedTenants(ctx context.Context, target entity.LogForwardTarget) []str
 }
 
 // Notices 列出平台目标给各租户管理员发过的通知（已通知的租户），最新的在前。
-func (s *sLogForward) Notices(ctx context.Context, id int64) ([]model.LogForwardNotice, error) {
+func (s *Service) Notices(ctx context.Context, id int64) ([]model.LogForwardNotice, error) {
 	if !isPlatform(ctx) {
 		return nil, inputerror.Invalid("logforward.target_not_found")
 	}

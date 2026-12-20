@@ -3,7 +3,6 @@ package exporttask
 import (
 	"context"
 	"fmt"
-	"github.com/gogf/gf/v2/os/gtime"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -50,10 +50,10 @@ func TestExportTaskAuditViewListsEveryUsersTasksPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"system:export:list"}); err != nil {
 			return err
 		}
-		if _, err := ExportTask().List(ctx, &model.ExportTaskListInput{Page: 1, PageSize: 100, All: true}); err == nil {
+		if _, err := New().List(ctx, &model.ExportTaskListInput{Page: 1, PageSize: 100, All: true}); err == nil {
 			t.Fatal("listing everyone's exports requires the audit permission")
 		}
-		own, err := ExportTask().List(ctx, &model.ExportTaskListInput{Page: 1, PageSize: 100})
+		own, err := New().List(ctx, &model.ExportTaskListInput{Page: 1, PageSize: 100})
 		if err != nil {
 			return err
 		}
@@ -64,7 +64,7 @@ func TestExportTaskAuditViewListsEveryUsersTasksPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"system:export:list", "system:export:audit"}); err != nil {
 			return err
 		}
-		all, err := ExportTask().List(ctx, &model.ExportTaskListInput{Page: 1, PageSize: 100, All: true})
+		all, err := New().List(ctx, &model.ExportTaskListInput{Page: 1, PageSize: 100, All: true})
 		if err != nil {
 			return err
 		}
@@ -76,7 +76,7 @@ func TestExportTaskAuditViewListsEveryUsersTasksPostgres(t *testing.T) {
 				t.Fatalf("audit view must show who submitted the export, got %+v", item)
 			}
 		}
-		if _, err := ExportTask().Detail(ctx, theirs); err != nil {
+		if _, err := New().Detail(ctx, theirs); err != nil {
 			t.Fatalf("auditors can open another user's export details: %v", err)
 		}
 		return nil

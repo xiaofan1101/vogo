@@ -24,7 +24,7 @@ func TestGatewayCertificateAdminIOFollowsIndependentDatabaseTransactions(t *test
 		}
 	}
 
-	save := agentManagerMethodBody(t, source, "PlatformGatewayCertificateSave")
+	save := agentManagerMethodBody(t, source, "PlatformGatewayCertificateUpdate")
 	storeIndex := strings.Index(save, "storeGatewayCertificateRecord")
 	installIndex := strings.Index(save, "installGatewayCertificateRecord")
 	startIndex := strings.Index(save, "startGateway")
@@ -42,7 +42,7 @@ func TestGatewayCertificateAdminIOFollowsIndependentDatabaseTransactions(t *test
 
 func TestGatewayCertificateSaveHandsOnlyNonSensitiveSummaryToTheOperationLog(t *testing.T) {
 	source := readAgentManagerSource(t, "gateway_certificate.go")
-	save := agentManagerMethodBody(t, source, "PlatformGatewayCertificateSave")
+	save := agentManagerMethodBody(t, source, "PlatformGatewayCertificateUpdate")
 	for _, expected := range []string{"operlog.Require(ctx)", "operlog.Record(ctx, \"agent_gateway_certificate\"", "gatewayCertificateAuditSummary(record)"} {
 		if !strings.Contains(save, expected) {
 			t.Fatalf("gateway certificate save must hand its summary to the operation log, missing %s", expected)
@@ -89,7 +89,7 @@ func TestAgentNodeDisconnectRunsAfterIndependentTenantTransaction(t *testing.T) 
 func TestPlatformRuntimeEnvironmentMutationsWriteMetadataOnlyAudit(t *testing.T) {
 	source := readAgentManagerSource(t, "admin_environment.go")
 	for _, methodName := range []string{
-		"PlatformRuntimeEnvironmentSave",
+		"PlatformRuntimeEnvironmentCreate", "PlatformRuntimeEnvironmentUpdate",
 		"PlatformRuntimeEnvironmentStatus",
 		"PlatformRuntimeEnvironmentDelete",
 	} {

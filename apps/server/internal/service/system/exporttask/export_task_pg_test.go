@@ -90,7 +90,7 @@ func insertSucceededUserExport(ctx context.Context, tx gdb.TX, owner, attachment
 
 // downloadContent 下载导出文件并读出全部内容。
 func downloadContent(ctx context.Context, id int64) (string, error) {
-	output, err := ExportTask().Download(ctx, id)
+	output, err := New().Download(ctx, id)
 	if err != nil {
 		return "", err
 	}
@@ -115,7 +115,7 @@ func TestExportDownloadIsLimitedToTheTaskOwnerPostgres(t *testing.T) {
 		if content, err := downloadContent(ctx, own); err != nil || content != exportFileContent {
 			return fmt.Errorf("the owner must download the export file, got %q, %v", content, err)
 		}
-		if _, err := ExportTask().Download(ctx, others); errorKey(err) != "export.file_unavailable" {
+		if _, err := New().Download(ctx, others); errorKey(err) != "export.file_unavailable" {
 			return fmt.Errorf("downloading another user's export must be rejected as unavailable, got %v", err)
 		}
 		return nil
@@ -139,7 +139,7 @@ func TestExportDownloadRechecksTheExportPermissionPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, nil); err != nil {
 			return err
 		}
-		if _, err := ExportTask().Download(ctx, id); errorKey(err) != "export.data_permission_revoked" {
+		if _, err := New().Download(ctx, id); errorKey(err) != "export.data_permission_revoked" {
 			return fmt.Errorf("after the export permission is revoked the download must be rejected, got %v", err)
 		}
 		return nil
@@ -161,10 +161,10 @@ func TestExportTaskDetailIsLimitedToTheOwnerPostgres(t *testing.T) {
 			return err
 		}
 		// 对照：提交人能打开自己的任务。
-		if item, err := ExportTask().Detail(ctx, own); err != nil || item.Id != own {
+		if item, err := New().Detail(ctx, own); err != nil || item.Id != own {
 			return fmt.Errorf("the owner must open the export task, got %+v, %v", item, err)
 		}
-		if item, err := ExportTask().Detail(ctx, others); errorKey(err) != "export.task_not_found" {
+		if item, err := New().Detail(ctx, others); errorKey(err) != "export.task_not_found" {
 			return fmt.Errorf("without the audit permission another user's export must look missing, got %+v, %v", item, err)
 		}
 		return nil
@@ -250,7 +250,7 @@ func TestExportWorkerStoresTheFileInAttachmentStoragePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := ExportTask().processClaimed(ctx, task); err != nil {
+		if err := New().processClaimed(ctx, task); err != nil {
 			return err
 		}
 		var done entity.SysExportTask
@@ -286,7 +286,7 @@ func TestExportFileIsDeletedWhenTheTaskChangedDuringGenerationPostgres(t *testin
 		if err != nil {
 			return err
 		}
-		if err := ExportTask().processClaimed(ctx, task); err == nil {
+		if err := New().processClaimed(ctx, task); err == nil {
 			return fmt.Errorf("a task cancelled during generation must not be marked finished")
 		}
 		files, err := tx.Ctx(ctx).GetAll(`SELECT id FROM sys_attachment WHERE tenant_id=$1 AND created_by=$2`, consts.DefaultTenantId, f.Actor)
@@ -342,7 +342,7 @@ func TestExpiredExportFilesAreDeletedFromAttachmentStoragePostgres(t *testing.T)
 		t.Fatal(err)
 	}
 
-	if err := ExportTask().cleanupExpiredArtifactsForTenant(ctx, tenantID); err == nil || !strings.Contains(err.Error(), strconv.FormatInt(brokenTask, 10)) {
+	if err := New().cleanupExpiredArtifactsForTenant(ctx, tenantID); err == nil || !strings.Contains(err.Error(), strconv.FormatInt(brokenTask, 10)) {
 		t.Fatalf("the export whose file cannot be deleted must be reported, got %v", err)
 	}
 

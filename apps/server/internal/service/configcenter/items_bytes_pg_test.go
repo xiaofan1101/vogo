@@ -66,26 +66,29 @@ func fillNamespaceBytes(ctx context.Context, tx gdb.TX, tenantID string, namespa
 func TestConfigItemWritesRespectByteLimitsPostgres(t *testing.T) {
 	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
 		ctx := fx.keeper
-		save := func(id int64, key, value, remark string) (int64, error) {
-			return ConfigCenter().ItemSave(ctx, model.ConfigCenterItemSaveInput{Id: id, NamespaceId: fx.sourceNamespace, Key: key, Value: value, ValueType: "text", Remark: remark})
+		create := func(key, value, remark string) (int64, error) {
+			return New().ItemCreate(ctx, model.ConfigCenterItemCreateInput{NamespaceId: fx.sourceNamespace, Key: key, Value: value, ValueType: "text", Remark: remark})
+		}
+		update := func(id int64, key, value, remark string) (int64, error) {
+			return New().ItemUpdate(ctx, model.ConfigCenterItemUpdateInput{Id: id, ConfigCenterItemCreateInput: model.ConfigCenterItemCreateInput{NamespaceId: fx.sourceNamespace, Key: key, Value: value, ValueType: "text", Remark: remark}})
 		}
 		importItems := func(items ...model.ConfigCenterImportItem) error {
-			_, err := ConfigCenter().ItemImport(ctx, fx.sourceNamespace, "cover", items)
+			_, err := New().ItemImport(ctx, fx.sourceNamespace, "cover", items)
 			return err
 		}
 		oversized := strings.Repeat("v", configItemValueMaxBytes+1)
 
-		if _, err := save(0, "big.ascii", oversized, ""); !isConfigValueTooLargeError(err) {
+		if _, err := create("big.ascii", oversized, ""); !isConfigValueTooLargeError(err) {
 			t.Errorf("a value over %d bytes must be rejected, got %v", configItemValueMaxBytes, err)
 		}
 		// 按 UTF-8 字节计：字符数不到上限的中文也会超出。
-		if _, err := save(0, "big.cjk", strings.Repeat("值", configItemValueMaxBytes/3+1), ""); !isConfigValueTooLargeError(err) {
+		if _, err := create("big.cjk", strings.Repeat("值", configItemValueMaxBytes/3+1), ""); !isConfigValueTooLargeError(err) {
 			t.Errorf("a multi-byte value over %d bytes must be rejected, got %v", configItemValueMaxBytes, err)
 		}
-		if _, err := save(0, "long.remark", "1", strings.Repeat("备", configItemRemarkMaxChars+1)); !isConfigRemarkTooLongError(err) {
+		if _, err := create("long.remark", "1", strings.Repeat("备", configItemRemarkMaxChars+1)); !isConfigRemarkTooLongError(err) {
 			t.Errorf("a remark over %d characters must be rejected, got %v", configItemRemarkMaxChars, err)
 		}
-		if _, err := save(0, "max.value", strings.Repeat("v", configItemValueMaxBytes), strings.Repeat("备", configItemRemarkMaxChars)); err != nil {
+		if _, err := create("max.value", strings.Repeat("v", configItemValueMaxBytes), strings.Repeat("备", configItemRemarkMaxChars)); err != nil {
 			t.Errorf("a value and a remark exactly at the limits must be accepted: %v", err)
 		}
 		// 导入逐条校验，任一条超限整批拒绝。
@@ -104,21 +107,21 @@ func TestConfigItemWritesRespectByteLimitsPostgres(t *testing.T) {
 			return err
 		}
 		// 4 字节的键加 97 字节的值超出剩余的 100 字节；4 字节的键加 96 字节的值正好用完。
-		if _, err := save(0, "over", strings.Repeat("o", free-3), ""); !isNamespaceBytesLimitError(err) {
+		if _, err := create("over", strings.Repeat("o", free-3), ""); !isNamespaceBytesLimitError(err) {
 			t.Errorf("an item that overflows the namespace must be rejected, got %v", err)
 		}
-		fitsID, err := save(0, "fits", strings.Repeat("a", free-4), "")
+		fitsID, err := create("fits", strings.Repeat("a", free-4), "")
 		if err != nil {
 			t.Errorf("an item that exactly fills the namespace must be accepted: %v", err)
 		}
 		// 命名空间已满：让已有配置项变大、加长备注都会被拒绝；等长修改不受影响。
-		if _, err := save(fitsID, "fits", strings.Repeat("b", free-3), ""); !isNamespaceBytesLimitError(err) {
+		if _, err := update(fitsID, "fits", strings.Repeat("b", free-3), ""); !isNamespaceBytesLimitError(err) {
 			t.Errorf("growing an item of a full namespace must be rejected, got %v", err)
 		}
-		if _, err := save(fitsID, "fits", strings.Repeat("b", free-4), ""); err != nil {
+		if _, err := update(fitsID, "fits", strings.Repeat("b", free-4), ""); err != nil {
 			t.Errorf("an equal-size change in a full namespace must be accepted: %v", err)
 		}
-		if _, err := save(fx.sourcePlainItem, "timeout", "3000", "x"); !isNamespaceBytesLimitError(err) {
+		if _, err := update(fx.sourcePlainItem, "timeout", "3000", "x"); !isNamespaceBytesLimitError(err) {
 			t.Errorf("a longer remark in a full namespace must be rejected, got %v", err)
 		}
 		if err := importItems(model.ConfigCenterImportItem{Key: "fits", Value: strings.Repeat("c", free-4), ValueType: "text"}); err != nil {
@@ -141,7 +144,7 @@ func TestConfigItemWritesRespectByteLimitsPostgres(t *testing.T) {
 			return err
 		}
 		sync := func(itemIDs ...int64) error {
-			_, err := ConfigCenter().ItemSync(ctx, model.ConfigCenterItemSyncInput{SourceNamespaceId: fx.sourceNamespace, TargetClusterIds: []int64{fx.targetCluster}, ItemIds: itemIDs, Strategy: "cover"})
+			_, err := New().ItemSync(ctx, model.ConfigCenterItemSyncInput{SourceNamespaceId: fx.sourceNamespace, TargetClusterIds: []int64{fx.targetCluster}, ItemIds: itemIDs, Strategy: "cover"})
 			return err
 		}
 		if err := sync(); !isNamespaceBytesLimitError(err) {
@@ -166,7 +169,7 @@ func TestConfigItemWritesRespectByteLimitsPostgres(t *testing.T) {
 		if err := prepareConfigRestorationTx(ctx, fx.tx, "config_item", restored); !isNamespaceBytesLimitError(err) {
 			t.Errorf("restoring an item into a full namespace must be rejected, got %v", err)
 		}
-		if err := ConfigCenter().ItemDelete(ctx, fx.sourceNamespace, []int64{fitsID}); err != nil {
+		if err := New().ItemDelete(ctx, fx.sourceNamespace, []int64{fitsID}); err != nil {
 			return err
 		}
 		if err := prepareConfigRestorationTx(ctx, fx.tx, "config_item", restored); err != nil {

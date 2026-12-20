@@ -286,7 +286,7 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 
 func isRegisteredReadAction(code string) bool { return roleReadActions[code] }
 
-func (s *sRole) PermissionWorkspace(ctx context.Context, id int64) (*model.RolePermissionWorkspace, error) {
+func (s *Service) PermissionWorkspace(ctx context.Context, id int64) (*model.RolePermissionWorkspace, error) {
 	var output *model.RolePermissionWorkspace
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		var err error
@@ -341,7 +341,7 @@ func normalizeRoleMenuIds(ids []int64, parents map[int64]int64) ([]int64, error)
 	return result, nil
 }
 
-func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *model.RolePermissionSnapshot, input *model.RoleEditInput) error {
+func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *model.RolePermissionSnapshot, input *model.RoleCreateInput) error {
 	allowedFields := map[string]bool{}
 	for _, r := range catalog.Fields {
 		for _, f := range r.Fields {

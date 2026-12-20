@@ -9,16 +9,16 @@ import (
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	commonApi "vogo/api/admin/common"
+	commonapi "vogo/api/admin/common"
 	"vogo/internal/library/diagnostics"
 	diagnosticservice "vogo/internal/service/diagnostic"
 )
 
 // ProfilingTargets 把可以采集的对象和采集参数范围转成接口数据（系统监控、Agent中心两个性能诊断页共用）。
-func ProfilingTargets(targets []diagnosticservice.Target) *commonApi.ProfilingTargetsRes {
-	items := make([]commonApi.ProfilingTarget, 0, len(targets))
+func ProfilingTargets(targets []diagnosticservice.Target) *commonapi.ProfilingTargetsRes {
+	items := make([]commonapi.ProfilingTarget, 0, len(targets))
 	for _, target := range targets {
-		items = append(items, commonApi.ProfilingTarget{
+		items = append(items, commonapi.ProfilingTarget{
 			Id: target.ID, Name: target.Name, Detail: target.Detail, Online: target.Online, Current: target.Current,
 		})
 	}
@@ -26,24 +26,24 @@ func ProfilingTargets(targets []diagnosticservice.Target) *commonApi.ProfilingTa
 	for _, profileType := range diagnostics.ProfileTypes {
 		profileTypes = append(profileTypes, string(profileType))
 	}
-	return &commonApi.ProfilingTargetsRes{
+	return &commonapi.ProfilingTargetsRes{
 		Items: items, ProfileTypes: profileTypes, MinSeconds: diagnostics.MinSeconds,
 		MaxSeconds: diagnostics.MaxSeconds, Seconds: diagnostics.DefaultSeconds,
 	}
 }
 
 // ProfilingList 把采集列表转成接口数据。
-func ProfilingList(items []diagnosticservice.Item) *commonApi.ProfilingListRes {
-	result := make([]commonApi.ProfilingItem, 0, len(items))
+func ProfilingList(items []diagnosticservice.Item) *commonapi.ProfilingListRes {
+	result := make([]commonapi.ProfilingItem, 0, len(items))
 	for _, item := range items {
 		result = append(result, ProfilingItem(item))
 	}
-	return &commonApi.ProfilingListRes{Items: result}
+	return &commonapi.ProfilingListRes{Items: result}
 }
 
 // ProfilingItem 把一次采集转成接口数据。
-func ProfilingItem(item diagnosticservice.Item) commonApi.ProfilingItem {
-	return commonApi.ProfilingItem{
+func ProfilingItem(item diagnosticservice.Item) commonapi.ProfilingItem {
+	return commonapi.ProfilingItem{
 		Id: item.ID, TargetId: item.TargetID, TargetName: item.TargetName, ProfileTypes: ProfileTypeNames(item.ProfileTypes),
 		Seconds: item.Seconds, Status: string(item.DisplayStatus), Error: item.Error, Size: item.Size,
 		CreatedByName: item.CreatedByName, CreatedAt: formatProfilingTime(&item.CreatedAt),
@@ -71,31 +71,31 @@ func ParseProfileTypes(names []string) []diagnostics.ProfileType {
 }
 
 // ProfilingAnalysis 把一种剖析的解析结果转成接口数据。
-func ProfilingAnalysis(item diagnosticservice.Item, profileType diagnostics.ProfileType, analysis *diagnostics.Analysis) *commonApi.ProfilingAnalysisRes {
-	res := &commonApi.ProfilingAnalysisRes{
+func ProfilingAnalysis(item diagnosticservice.Item, profileType diagnostics.ProfileType, analysis *diagnostics.Analysis) *commonapi.ProfilingAnalysisRes {
+	res := &commonapi.ProfilingAnalysisRes{
 		Item: ProfilingItem(item), ProfileType: string(profileType),
-		SampleTypes: make([]commonApi.ProfilingSampleType, 0, len(analysis.SampleTypes)),
+		SampleTypes: make([]commonapi.ProfilingSampleType, 0, len(analysis.SampleTypes)),
 		SampleIndex: analysis.SampleIndex, Unit: analysis.Unit, Total: analysis.Total, DurationNanos: analysis.DurationNanos,
-		Top: make([]commonApi.ProfilingTopItem, 0, len(analysis.Top)), Flame: profilingFlameNode(analysis.Flame),
-		Stacks: make([]commonApi.ProfilingStack, 0, len(analysis.Stacks)),
+		Top: make([]commonapi.ProfilingTopItem, 0, len(analysis.Top)), Flame: profilingFlameNode(analysis.Flame),
+		Stacks: make([]commonapi.ProfilingStack, 0, len(analysis.Stacks)),
 	}
 	for _, sampleType := range analysis.SampleTypes {
-		res.SampleTypes = append(res.SampleTypes, commonApi.ProfilingSampleType{Type: sampleType.Type, Unit: sampleType.Unit})
+		res.SampleTypes = append(res.SampleTypes, commonapi.ProfilingSampleType{Type: sampleType.Type, Unit: sampleType.Unit})
 	}
 	for _, top := range analysis.Top {
-		res.Top = append(res.Top, commonApi.ProfilingTopItem{Name: top.Name, Flat: top.Flat, Cum: top.Cum})
+		res.Top = append(res.Top, commonapi.ProfilingTopItem{Name: top.Name, Flat: top.Flat, Cum: top.Cum})
 	}
 	for _, stack := range analysis.Stacks {
-		res.Stacks = append(res.Stacks, commonApi.ProfilingStack{Count: stack.Count, Frames: stack.Frames})
+		res.Stacks = append(res.Stacks, commonapi.ProfilingStack{Count: stack.Count, Frames: stack.Frames})
 	}
 	return res
 }
 
-func profilingFlameNode(node *diagnostics.FlameNode) *commonApi.ProfilingFlameNode {
+func profilingFlameNode(node *diagnostics.FlameNode) *commonapi.ProfilingFlameNode {
 	if node == nil {
 		return nil
 	}
-	result := &commonApi.ProfilingFlameNode{Name: node.Name, Value: node.Value}
+	result := &commonapi.ProfilingFlameNode{Name: node.Name, Value: node.Value}
 	for _, child := range node.Children {
 		result.Children = append(result.Children, profilingFlameNode(child))
 	}

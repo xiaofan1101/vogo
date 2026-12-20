@@ -214,7 +214,7 @@ func (d delivery) send(ctx context.Context) (err error) {
 
 // ConfirmContact 只有本人可以提交新联系方式收到的验证码。锁定用户后用当前地址复核。
 func ConfirmContact(ctx context.Context, channel, code, password string) error {
-	if err := systemauth.Auth().UnlockScreen(ctx, password); err != nil {
+	if err := authSvc.UnlockScreen(ctx, password); err != nil {
 		return err
 	}
 	tenant, id := bizctx.TenantID(ctx), bizctx.UserID(ctx)
@@ -242,3 +242,5 @@ func ConfirmContact(ctx context.Context, channel, code, password string) error {
 		return pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(where).Data(data).Update())
 	})
 }
+
+var authSvc = systemauth.New()

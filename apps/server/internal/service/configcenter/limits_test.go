@@ -15,7 +15,7 @@ func TestGrayRuleIsLimitedAfterNormalization(t *testing.T) {
 	for i := 0; i < 400; i++ {
 		ips = append(ips, fmt.Sprintf("10.0.%d.%d", i/250, i%250))
 	}
-	_, _, err := ConfigCenter().Publish(context.Background(), model.ConfigCenterPublishInput{
+	_, _, err := New().Publish(context.Background(), model.ConfigCenterPublishInput{
 		NamespaceId: 1, Title: "gray", ReleaseType: "gray", GrayRule: model.ConfigCenterGrayRule{IPs: ips},
 	})
 	if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("灰度规则不能超过 %d KiB", configGrayRuleMaxBytes>>10)) {
@@ -41,14 +41,14 @@ func TestReleaseTextLimitsAreCheckedBeforeTheTransaction(t *testing.T) {
 	longComment := strings.Repeat("说", configReleaseCommentMaxChars+1)
 	cases := map[string]error{
 		"发布标题": func() error {
-			_, _, err := ConfigCenter().Publish(ctx, model.ConfigCenterPublishInput{NamespaceId: 1, Title: strings.Repeat("标", configReleaseTitleMaxChars+1)})
+			_, _, err := New().Publish(ctx, model.ConfigCenterPublishInput{NamespaceId: 1, Title: strings.Repeat("标", configReleaseTitleMaxChars+1)})
 			return err
 		}(),
 		"发布说明": func() error {
-			_, _, err := ConfigCenter().Rollback(ctx, model.ConfigCenterRollbackInput{ReleaseId: 1, Comment: longComment})
+			_, _, err := New().Rollback(ctx, model.ConfigCenterRollbackInput{ReleaseId: 1, Comment: longComment})
 			return err
 		}(),
-		"审批意见": ConfigCenter().Review(ctx, model.ConfigCenterReviewInput{ReleaseId: 1, Comment: longComment}),
+		"审批意见": New().Review(ctx, model.ConfigCenterReviewInput{ReleaseId: 1, Comment: longComment}),
 	}
 	for field, err := range cases {
 		if err == nil || !strings.Contains(err.Error(), field+"不能超过") {

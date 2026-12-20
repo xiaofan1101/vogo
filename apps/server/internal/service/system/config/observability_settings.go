@@ -58,7 +58,7 @@ func checkTracingEndpoint(value string) error {
 }
 
 // ObservabilitySettings 读取平台的监控配置（没有保存过的用定义里的默认值），令牌解密成明文。
-func (s *sConfig) ObservabilitySettings(ctx context.Context) (observability.Settings, error) {
+func (s *Service) ObservabilitySettings(ctx context.Context) (observability.Settings, error) {
 	values, err := s.platformValues(ctx, observabilitySettingKeys)
 	if err != nil {
 		return observability.Settings{}, err
@@ -97,7 +97,7 @@ func observabilitySettingsFrom(ctx context.Context, values map[string]string) (o
 }
 
 // checkObservabilitySettings 按保存后的整体设置校验监控配置（例如监听内网地址时必须有令牌）；本次没有改监控配置时不检查。
-func (s *sConfig) checkObservabilitySettings(ctx context.Context, tenant string, in model.ConfigSaveInput) error {
+func (s *Service) checkObservabilitySettings(ctx context.Context, tenant string, in model.ConfigUpdateInput) error {
 	if tenant != consts.DefaultTenantId || !slices.ContainsFunc(append(slices.Collect(maps.Keys(in.Values)), in.Reset...), isObservabilityKey) {
 		return nil
 	}
@@ -139,7 +139,7 @@ func applySubmittedObservabilityValue(settings *observability.Settings, key, val
 }
 
 // applyObservability 把平台的监控配置交给本进程的指标端点和链路追踪；读取失败时，本进程还没应用过设置就用默认设置。
-func (s *sConfig) applyObservability(ctx context.Context) error {
+func (s *Service) applyObservability(ctx context.Context) error {
 	settings, err := s.ObservabilitySettings(ctx)
 	if err != nil {
 		if defaultsErr := applyObservabilityDefaults(ctx); defaultsErr != nil {
@@ -151,7 +151,7 @@ func (s *sConfig) applyObservability(ctx context.Context) error {
 }
 
 // ObservabilityStatus 返回本进程指标端点和链路追踪的实际状态；监控配置是平台级的，租户得到 nil。
-func (s *sConfig) ObservabilityStatus(ctx context.Context) *observability.Status {
+func (s *Service) ObservabilityStatus(ctx context.Context) *observability.Status {
 	if bizctx.TenantIDOrDefault(ctx) != consts.DefaultTenantId {
 		return nil
 	}

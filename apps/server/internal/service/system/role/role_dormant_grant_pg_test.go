@@ -67,7 +67,7 @@ func TestGrantingADormantRoleIsCheckedAsTheWholeRolePostgres(t *testing.T) {
 		grant func(context.Context, gdb.TX, int64) error
 	}{
 		{"create an account", func(ctx context.Context, _ gdb.TX, roleId int64) error {
-			return systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("dormant_%d", snowflake.GenID()), Password: "Dormant-Grant-8462!",
+			return systemuser.Default().Create(ctx, &model.UserCreateInput{Username: fmt.Sprintf("dormant_%d", snowflake.GenID()), Password: "Dormant-Grant-8462!",
 				Status: 1, RoleIds: []int64{roleId}})
 		}},
 		{"replace account roles", func(ctx context.Context, tx gdb.TX, roleId int64) error {
@@ -82,7 +82,7 @@ func TestGrantingADormantRoleIsCheckedAsTheWholeRolePostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return Role().AddMembers(ctx, roleId, []int64{target})
+			return New().AddMembers(ctx, roleId, []int64{target})
 		}},
 	}
 	for _, dormancy := range dormancies {

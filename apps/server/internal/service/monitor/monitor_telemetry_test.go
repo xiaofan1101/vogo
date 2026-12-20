@@ -109,7 +109,7 @@ func TestCompareMonitorAlertValueSupportsConfiguredOperators(t *testing.T) {
 }
 
 func TestTelemetryQueueOverflowNeverBlocksAndDropsQueryData(t *testing.T) {
-	telemetry := &sMonitorTelemetry{queue: make(chan telemetryObservation, 1)}
+	telemetry := &MonitorTelemetryService{queue: make(chan telemetryObservation, 1)}
 	telemetry.Observe("tenant-a", "get", "/api/v1/admin/member/123?token=secret", 200, 15*time.Millisecond)
 	telemetry.Observe("tenant-a", "get", "/api/v1/admin/member/456?token=other", 500, 20*time.Millisecond)
 	if got := telemetry.Dropped(); got != 1 {
@@ -168,7 +168,7 @@ func TestMonitorAvailabilityNeverRepresentsCollectionFailureAsHealthy(t *testing
 // 未匹配路由的请求统一归入一个桶，非常规请求方法归为 OTHER，路由按字段长度截断；
 // 否则攻击者用超长路径或方法名就能让整批遥测写入失败并无限堆积在内存里。
 func TestTelemetryObservationBoundsMethodAndRoute(t *testing.T) {
-	telemetry := &sMonitorTelemetry{queue: make(chan telemetryObservation, 2)}
+	telemetry := &MonitorTelemetryService{queue: make(chan telemetryObservation, 2)}
 	telemetry.Observe("tenant-a", "AAAAAAAAAAAAAAAAAAAA", "", 404, time.Millisecond)
 	telemetry.Observe("tenant-a", "get", "/api/v1/"+strings.Repeat("长", 400), 200, time.Millisecond)
 

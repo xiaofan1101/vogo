@@ -1,6 +1,7 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListDateParams, ListOrder } from '#/api/core/list';
 import type { SiblingOrder } from '#/api/core/sibling-order';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -245,8 +246,12 @@ export async function getMemberListApi(
   }>('/admin/member/list', { params, ...options });
 }
 
-export async function editMemberApi(data: MemberApi.MemberEditParams) {
-  return requestClient.post('/admin/member/edit', data);
+export async function createMemberApi(data: CreatePayload<MemberApi.MemberEditParams>) {
+  return requestClient.post('/admin/member/create', data);
+}
+
+export async function updateMemberApi(data: UpdatePayload<MemberApi.MemberEditParams>) {
+  return requestClient.post('/admin/member/update', data);
 }
 
 export async function uploadMemberAvatarApi(file: File) {
@@ -303,8 +308,12 @@ export async function getMemberLevelListApi(params: MemberApi.LevelListParams) {
   );
 }
 
-export async function editMemberLevelApi(data: MemberApi.LevelEditParams) {
-  return requestClient.post('/admin/member/level/edit', data);
+export async function createMemberLevelApi(data: CreatePayload<MemberApi.LevelEditParams>) {
+  return requestClient.post('/admin/member/level/create', data);
+}
+
+export async function updateMemberLevelApi(data: UpdatePayload<MemberApi.LevelEditParams>) {
+  return requestClient.post('/admin/member/level/update', data);
 }
 
 export async function deleteMemberLevelApi(ids: string[]) {
@@ -344,8 +353,12 @@ export function getMemberGroupListApi(params: MemberApi.GroupListParams) {
   );
 }
 
-export function saveMemberGroupApi(data: Partial<MemberApi.GroupItem>) {
-  return requestClient.post<{ id: string }>('/admin/member/group/save', data);
+export function createMemberGroupApi(data: CreatePayload<Partial<MemberApi.GroupItem>>) {
+  return requestClient.post<{ id: string }>('/admin/member/group/create', data);
+}
+
+export function updateMemberGroupApi(data: UpdatePayload<Partial<MemberApi.GroupItem>>) {
+  return requestClient.post<{ id: string }>('/admin/member/group/update', data);
 }
 
 export function deleteMemberGroupApi(ids: string[]) {
@@ -367,8 +380,12 @@ export function getMemberMenuListApi() {
   return requestClient.get<{ items: MemberApi.MenuItem[] }>('/admin/member/menu/list');
 }
 
-export function saveMemberMenuApi(data: Partial<MemberApi.MenuItem>) {
-  return requestClient.post<{ id: string }>('/admin/member/menu/save', data);
+export function createMemberMenuApi(data: CreatePayload<Partial<MemberApi.MenuItem>>) {
+  return requestClient.post<{ id: string }>('/admin/member/menu/create', data);
+}
+
+export function updateMemberMenuApi(data: UpdatePayload<Partial<MemberApi.MenuItem>>) {
+  return requestClient.post<{ id: string }>('/admin/member/menu/update', data);
 }
 
 export function deleteMemberMenuApi(ids: string[]) {
@@ -417,8 +434,12 @@ export function getMemberNoticeListApi(params: MemberApi.NoticeListParams) {
   );
 }
 
-export function saveMemberNoticeApi(data: Partial<MemberApi.NoticeItem>) {
-  return requestClient.post<{ id: string }>('/admin/member/notice/save', data);
+export function createMemberNoticeApi(data: CreatePayload<Partial<MemberApi.NoticeItem>>) {
+  return requestClient.post<{ id: string }>('/admin/member/notice/create', data);
+}
+
+export function updateMemberNoticeApi(data: UpdatePayload<Partial<MemberApi.NoticeItem>>) {
+  return requestClient.post<{ id: string }>('/admin/member/notice/update', data);
 }
 
 export function deleteMemberNoticeApi(ids: string[]) {

@@ -24,7 +24,7 @@ var ipBlocklistCache struct {
 // IPBlocklist 返回全局 IP 黑名单，供每个请求的拦截中间件使用。每台服务最多每 10 秒读一次平台配置，本机保存时立即刷新；
 // 只有一个请求负责重新读取，读取在锁外进行，其他请求继续用当前名单，数据库变慢时不会让所有请求排队。
 // 读取或解析失败时沿用上一次的名单，从未读到时不拦截：名单读不到时不能把所有人挡在外面。
-func (s *sConfig) IPBlocklist(ctx context.Context) ipallowlist.List {
+func (s *Service) IPBlocklist(ctx context.Context) ipallowlist.List {
 	ipBlocklistCache.Lock()
 	current := ipBlocklistCache.list
 	fresh := !ipBlocklistCache.loadedAt.IsZero() && time.Since(ipBlocklistCache.loadedAt) < ipBlocklistRefreshInterval
@@ -49,7 +49,7 @@ func (s *sConfig) IPBlocklist(ctx context.Context) ipallowlist.List {
 	return ipBlocklistCache.list
 }
 
-func (s *sConfig) loadIPBlocklist(ctx context.Context) (ipallowlist.List, error) {
+func (s *Service) loadIPBlocklist(ctx context.Context) (ipallowlist.List, error) {
 	platform, err := s.platformValues(ctx, []string{IPBlocklistKey})
 	if err != nil {
 		return ipallowlist.List{}, err

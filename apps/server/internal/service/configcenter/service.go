@@ -20,14 +20,11 @@ var (
 	clusterPattern       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	namespaceNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 	itemKeyPattern       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$`)
-	serviceInstance      = &Service{}
 )
 
 type Service struct{}
 
-func ConfigCenter() *Service {
-	return serviceInstance
-}
+func New() *Service { return &Service{} }
 
 func tenantIDFromContext(ctx context.Context) string {
 	return bizctx.TenantID(ctx)

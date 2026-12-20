@@ -19,7 +19,7 @@ func TestAdminLoginAlertsOnNewDeviceOrLocationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		login := func(device, ip string) error {
 			at := bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip, DeviceID: device, UserAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X) Chrome/120.0"})
-			return LoginLog().Record(at, consts.DefaultTenantId, f.Actor, "alert-test", true, "auth.login_succeeded")
+			return NewLoginLogService().Record(at, consts.DefaultTenantId, f.Actor, "alert-test", true, "auth.login_succeeded")
 		}
 		alerts := func() ([]string, error) {
 			// 提醒存编码和参数，按中文读出后再核对原因。

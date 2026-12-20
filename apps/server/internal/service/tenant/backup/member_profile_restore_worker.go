@@ -46,7 +46,7 @@ type memberRestoreRun struct {
 }
 
 // memberRestoreWorker 领取并执行会员资料恢复任务，随备份的后台任务一起启动。
-func (s *sTenantBackup) memberRestoreWorker(ctx context.Context) {
+func (s *TenantBackupService) memberRestoreWorker(ctx context.Context) {
 	ticker := time.NewTicker(memberRestorePollInterval)
 	defer ticker.Stop()
 	for {
@@ -66,7 +66,7 @@ func (s *sTenantBackup) memberRestoreWorker(ctx context.Context) {
 }
 
 // ProcessMemberRestore 领取一个到期的会员资料恢复任务并执行这一次尝试；没有任务时返回 false。
-func (s *sTenantBackup) ProcessMemberRestore(ctx context.Context) (bool, error) {
+func (s *TenantBackupService) ProcessMemberRestore(ctx context.Context) (bool, error) {
 	if !heavyTaskAllowed(ctx) {
 		return false, nil
 	}
@@ -142,7 +142,7 @@ func claimMemberRestore(ctx context.Context) (run memberRestoreRun, err error) {
 
 // executeMemberRestore 执行一次尝试：只读备份里的会员表那一个文件，按会员编号从小到大分批改回，全部做完标成成功。备份或租户已经不能用
 // （备份文件不在了、文件坏了、数据已清除等）时直接失败；其他报错释放任务，等一会儿重试，从上次提交的那批之后接着做。
-func (s *sTenantBackup) executeMemberRestore(ctx context.Context, run memberRestoreRun) error {
+func (s *TenantBackupService) executeMemberRestore(ctx context.Context, run memberRestoreRun) error {
 	source, err := openMemberRestoreSource(ctx, run)
 	if err != nil {
 		return finishMemberRestoreAttempt(ctx, run, err, inputerror.IsClientError(err))
@@ -331,7 +331,7 @@ func renewMemberRestoreLeaseTx(ctx context.Context, tx gdb.TX, run memberRestore
 
 // applyMemberRestoreBatch 在一个短事务里处理一批会员：先续约，在租户的数据范围里改回资料，再推进进度和跳过明细。改回和进度一起提交，
 // 重试不会重复改。租约被别的执行者领走时这批不动会员（renewMemberRestoreLeaseTx）。rows 是这批会员在备份里的行，备份里没有的会员不在里面。
-func (s *sTenantBackup) applyMemberRestoreBatch(ctx context.Context, run memberRestoreRun, batch int, ids []int64, rows map[int64]map[string]any, total int) (memberRestoreBatchResult, error) {
+func (s *TenantBackupService) applyMemberRestoreBatch(ctx context.Context, run memberRestoreRun, batch int, ids []int64, rows map[int64]map[string]any, total int) (memberRestoreBatchResult, error) {
 	var result memberRestoreBatchResult
 	err := g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		if err := renewMemberRestoreLeaseTx(ctx, tx, run); err != nil {

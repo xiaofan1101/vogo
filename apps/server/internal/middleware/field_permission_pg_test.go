@@ -15,7 +15,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
 
-	systemAPI "vogo/api/admin/system"
+	noticev1 "vogo/api/admin/system/notice/v1"
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/fieldpolicy"
@@ -23,7 +23,7 @@ import (
 	"vogo/internal/test/pgtest"
 )
 
-const noticeEditRouteKey = "POST /admin/notice/edit"
+const noticeCreateRouteKey = "POST /admin/notice/create"
 
 // 新建通知时把投递设置写成 JSON 字符串、里面用 Channels 这类别名键：GoFrame 会把字符串反序列化进
 // NoticeDeliverySettingsInput 并按大小写折叠匹配字段，守卫必须按同样的嵌套结构检查，否则只读或隐藏的
@@ -84,7 +84,7 @@ func serveNoticeEditGuard(t *testing.T, policy fieldpolicy.Policy) string {
 	if err = server.SetListener(listener); err != nil {
 		t.Fatal(err)
 	}
-	route := fieldpolicy.Catalog.Routes[noticeEditRouteKey]
+	route := fieldpolicy.Catalog.Routes[noticeCreateRouteKey]
 	server.BindMiddleware("/*", writeGuardBindingError, func(r *ghttp.Request) {
 		if err := ambiguousRequestParams(r); err != nil {
 			r.SetError(err)
@@ -102,13 +102,13 @@ func serveNoticeEditGuard(t *testing.T, policy fieldpolicy.Policy) string {
 		}
 		r.Middleware.Next()
 	})
-	server.BindHandler("POST:/api/v1/admin/notice/edit", func(r *ghttp.Request) {
-		var req systemAPI.NoticeEditReq
+	server.BindHandler("POST:/api/v1/admin/notice/create", func(r *ghttp.Request) {
+		var req noticev1.UpdateReq
 		if err := r.GetRequestStruct(&req); err != nil {
 			r.Response.Write("bind error: " + err.Error())
 			return
 		}
-		bound := systemAPI.NoticeDeliverySettingsInput{}
+		bound := noticev1.DeliverySettingsInput{}
 		if req.DeliverySettings != nil {
 			bound = *req.DeliverySettings
 		}
@@ -118,7 +118,7 @@ func serveNoticeEditGuard(t *testing.T, policy fieldpolicy.Policy) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = server.Shutdown() })
-	return fmt.Sprintf("http://127.0.0.1:%d/api/v1/admin/notice/edit", server.GetListenedPort())
+	return fmt.Sprintf("http://127.0.0.1:%d/api/v1/admin/notice/create", server.GetListenedPort())
 }
 
 func postNoticeEdit(t *testing.T, target, body string) string {

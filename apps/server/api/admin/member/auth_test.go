@@ -1,10 +1,12 @@
-package member
+package member_test
 
 import (
 	"context"
 	"testing"
 
 	"github.com/gogf/gf/v2/frame/g"
+
+	smsloginv1 "vogo/api/admin/member/smslogin/v1"
 )
 
 func TestSMSRuleRequestValidation(t *testing.T) {
@@ -23,7 +25,7 @@ func TestSMSRuleRequestValidation(t *testing.T) {
 		{"long interval", 5, 5, 301, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			request := OAuthSMSSaveReq{OAuthSMSConfig: OAuthSMSConfig{
+			request := smsloginv1.UpdateReq{Config: smsloginv1.Config{
 				CodeExpireMinutes: tc.minutes, MaxAttempts: tc.attempts, ResendIntervalSeconds: tc.interval,
 			}}
 			err := g.Validator().Data(request).Run(context.Background())

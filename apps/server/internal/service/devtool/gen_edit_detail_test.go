@@ -31,16 +31,16 @@ func TestGeneratedEditModalLoadsTheFullRecord(t *testing.T) {
 		{Name: "remark", Dc: "备注", IsEdit: true, FormMode: consts.FormModeInputTextarea},
 	})
 	// 弹窗按 ID 加载详情和打开期间的切换由前端挂载测试覆盖。
-	if meta := goStructMetaTag(t, contents["api.go"], "AdminSampleDetailReq"); !strings.Contains(meta, `path:"/detail" method:"get"`) {
+	if meta := goStructMetaTag(t, contents["api_get_one.go"], "GetOneReq"); !strings.Contains(meta, `path:"/detail" method:"get"`) {
 		t.Errorf("the detail request must be GET /detail under the module prefix, got %s", meta)
 	}
-	editFields, detailFields := goStructJSONNames(t, contents["api.go"], "AdminSampleEditReq"), goStructJSONNames(t, contents["api.go"], "AdminSampleDetailRes")
+	editFields, detailFields := goStructJSONNames(t, contents["api.go"], "Fields"), goStructJSONNames(t, contents["api_get_one.go"], "GetOneRes")
+	editFields["Id"] = "id"
 	if !reflect.DeepEqual(editFields, detailFields) || detailFields["Remark"] != "remark" {
 		t.Errorf("the detail must return every field the edit request submits, edit %v, detail %v", editFields, detailFields)
 	}
 	controller := contents["controller.go"]
-	if !strings.Contains(controller, "generatedAdminSample.Detail,") ||
-		!strings.Contains(controller, `middleware.RegisterPermissionRule("GET", "/admin/system/admin_sample/detail", []string{"system:admin-sample:edit"}, "", "")`) {
+	if !strings.Contains(controller, `middleware.RegisterPermissionRule("GET", "/admin/system/admin_sample/detail", []string{"system:admin-sample:edit"})`) {
 		t.Errorf("the detail route must be registered behind the edit permission:\n%s", controller)
 	}
 	if !strings.Contains(contents["service.go"], "Where(do.AdminSample{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).\n\t\tScan(&detail)") {
@@ -105,7 +105,7 @@ func generationOverlay(t *testing.T, artifacts []renderedGenerationArtifact) (st
 		if !isGo && !embedded {
 			continue
 		}
-		if _, err := os.Stat(artifact.spec.OutputPath); isGo && !os.IsNotExist(err) {
+		if _, err := os.Stat(artifact.spec.OutputPath); isGo && artifact.spec.Registry == "" && !os.IsNotExist(err) {
 			t.Fatalf("the overlay must not shadow an existing file %s", artifact.spec.DisplayPath)
 		}
 		backing := filepath.Join(dir, fmt.Sprintf("%d%s", index, filepath.Ext(artifact.spec.OutputPath)))

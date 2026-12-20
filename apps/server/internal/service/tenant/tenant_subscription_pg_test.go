@@ -92,7 +92,7 @@ func overviewInRequest(t *testing.T, ctx context.Context, tenant string) *model.
 	var overview *model.TenantSubscriptionOverview
 	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		overview, err = TenantSubscription().Overview(ctx)
+		overview, err = NewTenantSubscriptionService().Overview(ctx)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func TestSubscriptionOverviewShowsOwnPackagePostgres(t *testing.T) {
 		t.Fatalf("no renewal is pending yet, got %+v", overview.PendingRenewal)
 	}
 
-	order, err := commerceservice.Commerce().TenantRenewalCreate(ctx, 6)
+	order, err := commerceservice.New().TenantRenewalCreate(ctx, 6)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestSubscriptionOverviewShowsOwnPackagePostgres(t *testing.T) {
 func TestSubscriptionOverviewRejectsThePlatformTenantPostgres(t *testing.T) {
 	pgtest.NewTenant(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1})
-	if _, err := TenantSubscription().Overview(ctx); err == nil || !strings.Contains(err.Error(), "平台租户") {
+	if _, err := NewTenantSubscriptionService().Overview(ctx); err == nil || !strings.Contains(err.Error(), "平台租户") {
 		t.Fatalf("the platform tenant must be rejected, got %v", err)
 	}
 }

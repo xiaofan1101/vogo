@@ -22,7 +22,7 @@ func Telemetry(r *ghttp.Request) {
 	if r.Router != nil && r.Response.Status != http.StatusNotFound {
 		route = r.Router.Uri
 	}
-	monitorservice.MonitorTelemetry().Observe(
+	monitorservice.DefaultTelemetry().Observe(
 		requestContext.TenantID,
 		r.Method,
 		route,

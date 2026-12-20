@@ -81,10 +81,10 @@ func TestStaleSessionVersionRemovesOnlyItsOwnMarkerPostgres(t *testing.T) {
 
 	assertSessionExpired(t, requestWithIdentity(t, url, stale.token, ""))
 	ctx := context.Background()
-	if systemsession.Online().MatchSession(ctx, account.tenant.ID, account.tenant.Actor, stale.id) {
+	if systemsession.New().MatchSession(ctx, account.tenant.ID, account.tenant.Actor, stale.id) {
 		t.Error("the stale session kept its online marker")
 	}
-	if !systemsession.Online().MatchSession(ctx, account.tenant.ID, account.tenant.Actor, fresh.id) {
+	if !systemsession.New().MatchSession(ctx, account.tenant.ID, account.tenant.Actor, fresh.id) {
 		t.Error("rejecting the stale session removed the new session's online marker")
 	}
 	if got := requestWithIdentity(t, url, fresh.token, ""); got.status != http.StatusOK || got.body != "ok" {
@@ -108,7 +108,7 @@ func TestRoutePermissionCodesAreSeededPostgres(t *testing.T) {
 	permissionRulesMu.RLock()
 	defer permissionRulesMu.RUnlock()
 	for route, rule := range permissionRules {
-		for _, code := range append(append([]string{}, rule.codes...), rule.createCode, rule.updateCode) {
+		for _, code := range rule.codes {
 			if code != "" && !seeded[code] {
 				t.Errorf("%s requires %s, which has no seeded menu or button", route, code)
 			}

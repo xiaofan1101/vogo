@@ -18,8 +18,6 @@ import (
 	"github.com/gogf/gf/v2/util/gvalid"
 )
 
-// 本文件是 TestRequestFieldsDeclareInputBounds 的判定实现，规则说明见 input_bounds_test.go。
-
 const (
 	// apiImportPrefix 是仓库模块名，导入路径去掉它就是相对 apps/server 的包路径（如 api/admin/system）。
 	apiImportPrefix = "vogo/"

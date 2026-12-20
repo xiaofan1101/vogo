@@ -25,11 +25,11 @@ func newCronQueueFixture(t *testing.T) (context.Context, string, int64, string) 
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant})
 	id := snowflake.GenID()
 	handler := fmt.Sprintf("cron_fixture_%d", id)
-	CronEngine().Register(handler, func(context.Context) error { return nil })
+	Default().Register(handler, func(context.Context) error { return nil })
 	t.Cleanup(func() {
-		CronEngine().mu.Lock()
-		delete(CronEngine().registry, handler)
-		CronEngine().mu.Unlock()
+		Default().mu.Lock()
+		delete(Default().registry, handler)
+		Default().mu.Unlock()
 		if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM sys_cron_log WHERE tenant_id=$1`, tenant); err != nil {
 				return err
@@ -71,7 +71,7 @@ func TestCronTwoSchedulersClaimOneOccurrencePostgres(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			engine := &sCronEngine{registry: map[string]CronFunc{handler: func(context.Context) error { return nil }}}
+			engine := &CronEngineService{registry: map[string]CronFunc{handler: func(context.Context) error { return nil }}}
 			errors <- tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error { return engine.scheduleDueCronTx(ctx, tx, tenant, now) })
 		}()
 	}
@@ -96,10 +96,10 @@ func TestCronTwoSchedulersClaimOneOccurrencePostgres(t *testing.T) {
 
 func TestCronDefinitionChangeCancelsRemoteQueuedAndRunningPostgres(t *testing.T) {
 	ctx, tenant, id, handler := newCronQueueFixture(t)
-	if err := Cron().RunNow(ctx, id, "cron-queued-request-0001"); err != nil {
+	if err := NewCronService().RunNow(ctx, id, "cron-queued-request-0001"); err != nil {
 		t.Fatal(err)
 	}
-	if err := Cron().Edit(ctx, &model.CronEditInput{Id: id, Name: "已修改", GroupName: "default", InvokeTarget: handler, CronExpression: "0 * * * * *", MisfirePolicy: 1, Status: 1}); err != nil {
+	if err := NewCronService().Update(ctx, &model.CronUpdateInput{Id: id, CronCreateInput: model.CronCreateInput{Name: "已修改", GroupName: "default", InvokeTarget: handler, CronExpression: "0 * * * * *", MisfirePolicy: 1, Status: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -116,7 +116,7 @@ func TestCronDefinitionChangeCancelsRemoteQueuedAndRunningPostgres(t *testing.T)
 		}
 		return err
 	})
-	if err := Cron().RunNow(ctx, id, "cron-running-request-0002"); err != nil {
+	if err := NewCronService().RunNow(ctx, id, "cron-running-request-0002"); err != nil {
 		t.Fatal(err)
 	}
 	var run cronExecution
@@ -131,7 +131,7 @@ func TestCronDefinitionChangeCancelsRemoteQueuedAndRunningPostgres(t *testing.T)
 	if err := renewCronExecution(ctx, run); err != nil {
 		t.Fatal(err)
 	}
-	if err := Cron().SetStatus(ctx, []int64{id}, 2); err != nil {
+	if err := NewCronService().SetStatus(ctx, []int64{id}, 2); err != nil {
 		t.Fatal(err)
 	}
 	if err := renewCronExecution(ctx, run); err == nil {
@@ -141,7 +141,7 @@ func TestCronDefinitionChangeCancelsRemoteQueuedAndRunningPostgres(t *testing.T)
 
 func TestCronRestartRecoversQueuedButDoesNotReplayUncertainRunPostgres(t *testing.T) {
 	ctx, tenant, id, _ := newCronQueueFixture(t)
-	if err := Cron().RunNow(ctx, id, "cron-restart-request-0001"); err != nil {
+	if err := NewCronService().RunNow(ctx, id, "cron-restart-request-0001"); err != nil {
 		t.Fatal(err)
 	}
 	var run cronExecution
@@ -173,7 +173,7 @@ func TestCronRestartRecoversQueuedButDoesNotReplayUncertainRunPostgres(t *testin
 		}
 		return err
 	})
-	if err := Cron().RetryLog(ctx, run.Id); err == nil {
+	if err := NewCronService().RetryLog(ctx, run.Id); err == nil {
 		t.Fatal("uncertain external effect was blindly retried")
 	}
 	if err := renewCronExecution(ctx, run); err == nil {
@@ -185,7 +185,7 @@ func TestCronManualAndRetryRequestsAreIdempotentPostgres(t *testing.T) {
 	ctx, tenant, id, _ := newCronQueueFixture(t)
 	const request = "cron-idempotent-request-0001"
 	for range 2 {
-		if err := Cron().RunNow(ctx, id, request); err != nil {
+		if err := NewCronService().RunNow(ctx, id, request); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -200,7 +200,7 @@ func TestCronManualAndRetryRequestsAreIdempotentPostgres(t *testing.T) {
 		return err
 	})
 	for range 2 {
-		if err := Cron().RetryLog(ctx, original.Id); err != nil {
+		if err := NewCronService().RetryLog(ctx, original.Id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -211,7 +211,7 @@ func TestCronManualAndRetryRequestsAreIdempotentPostgres(t *testing.T) {
 		}
 		return err
 	})
-	if err := Cron().Delete(ctx, []int64{id}); err != nil {
+	if err := NewCronService().Delete(ctx, []int64{id}); err != nil {
 		t.Fatal(err)
 	}
 	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -225,7 +225,7 @@ func TestCronManualAndRetryRequestsAreIdempotentPostgres(t *testing.T) {
 
 func TestCronTwoWorkersCannotExecuteSameRunPostgres(t *testing.T) {
 	ctx, tenant, id, handler := newCronQueueFixture(t)
-	if err := Cron().RunNow(ctx, id, "cron-worker-request-0001"); err != nil {
+	if err := NewCronService().RunNow(ctx, id, "cron-worker-request-0001"); err != nil {
 		t.Fatal(err)
 	}
 	claimed := make(chan cronExecution, 2)
@@ -265,7 +265,7 @@ func TestCronTwoWorkersCannotExecuteSameRunPostgres(t *testing.T) {
 		t.Fatalf("one execution acquired by %d workers", owners)
 	}
 	called := false
-	engine := &sCronEngine{registry: map[string]CronFunc{handler: func(ctx context.Context) error {
+	engine := &CronEngineService{registry: map[string]CronFunc{handler: func(ctx context.Context) error {
 		if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
 			return fmt.Errorf("handler inherited a database transaction")
 		}
@@ -290,7 +290,7 @@ func TestCronTwoWorkersCannotExecuteSameRunPostgres(t *testing.T) {
 
 func TestCronRetentionRemovesCancelledQueueButKeepsActiveWorkPostgres(t *testing.T) {
 	ctx, tenant, id, handler := newCronQueueFixture(t)
-	if err := Cron().RunNow(ctx, id, "cron-retention-request-0001"); err != nil {
+	if err := NewCronService().RunNow(ctx, id, "cron-retention-request-0001"); err != nil {
 		t.Fatal(err)
 	}
 	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -317,7 +317,7 @@ func TestCronLateSuccessCannotOverrideLostExecutionRightsPostgres(t *testing.T) 
 	for _, invalidation := range []string{"lease", "timeout", "disabled"} {
 		t.Run(invalidation, func(t *testing.T) {
 			ctx, tenant, id, handler := newCronQueueFixture(t)
-			if err := Cron().RunNow(ctx, id, "cron-late-success-request-0001"); err != nil {
+			if err := NewCronService().RunNow(ctx, id, "cron-late-success-request-0001"); err != nil {
 				t.Fatal(err)
 			}
 			var run cronExecution
@@ -326,11 +326,11 @@ func TestCronLateSuccessCannotOverrideLostExecutionRightsPostgres(t *testing.T) 
 				run, err = claimCronExecutionTx(ctx, tx, tenant)
 				return err
 			})
-			engine := &sCronEngine{registry: map[string]CronFunc{handler: func(ctx context.Context) error {
+			engine := &CronEngineService{registry: map[string]CronFunc{handler: func(ctx context.Context) error {
 				// Simulate rights changing after the last heartbeat, before the
 				// callback returns success and before any recovery scan runs.
 				if invalidation == "disabled" {
-					return Cron().SetStatus(ctx, []int64{id}, 2)
+					return NewCronService().SetStatus(ctx, []int64{id}, 2)
 				}
 				return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 					column := "lease_until"
@@ -356,7 +356,7 @@ func TestCronLateSuccessCannotOverrideLostExecutionRightsPostgres(t *testing.T) 
 func TestCronQueueRuntimeRoleCannotReadOrClaimAnotherTenantPostgres(t *testing.T) {
 	ctx, tenant, _, _ := newCronQueueFixture(t)
 	otherCtx, _, otherID, _ := newCronQueueFixture(t)
-	if err := Cron().RunNow(otherCtx, otherID, "cron-isolation-request-0001"); err != nil {
+	if err := NewCronService().RunNow(otherCtx, otherID, "cron-isolation-request-0001"); err != nil {
 		t.Fatal(err)
 	}
 	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -399,9 +399,9 @@ func TestCronConcurrentRequestIDReuseAcrossTasksIsRejectedPostgres(t *testing.T)
 	const request = "cron-shared-request-0001"
 
 	contenderErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, _ gdb.TX) error {
-		return Cron().RunNow(txCtx, first, request)
+		return NewCronService().RunNow(txCtx, first, request)
 	}, func() error {
-		return Cron().RunNow(ctx, second, request)
+		return NewCronService().RunNow(ctx, second, request)
 	})
 
 	if err != nil {

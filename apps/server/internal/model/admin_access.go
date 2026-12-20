@@ -36,10 +36,9 @@ type RoleListOutput struct {
 	Total int
 }
 
-type RoleEditInput struct {
+type RoleCreateInput struct {
 	Version          string
 	CatalogVersion   string
-	Id               int64
 	Name             string
 	Code             string
 	DataScope        int
@@ -52,6 +51,11 @@ type RoleEditInput struct {
 	Sort             *int
 	Remark           string
 	MenuIds          []int64
+}
+
+type RoleUpdateInput struct {
+	Id int64
+	RoleCreateInput
 }
 
 type MenuItem struct {
@@ -109,8 +113,7 @@ type MenuListItem struct {
 
 type MenuListOutput []MenuListItem
 
-type MenuEditInput struct {
-	Id         int64
+type MenuCreateInput struct {
 	Pid        int64
 	Name       string
 	Title      string
@@ -128,6 +131,11 @@ type MenuEditInput struct {
 	IframeSrc string
 	Status    int
 	Remark    string
+}
+
+type MenuUpdateInput struct {
+	Id int64
+	MenuCreateInput
 }
 
 type UserInfoOutput struct {
@@ -214,8 +222,7 @@ type UserListOutput struct {
 	Total            int
 }
 
-type UserEditInput struct {
-	Id       int64
+type UserCreateInput struct {
 	Username string
 	Password string
 	RealName string
@@ -232,6 +239,11 @@ type UserEditInput struct {
 	ValidUntil         *gtime.Time
 	Status             int
 	Remark             string
+}
+
+type UserUpdateInput struct {
+	Id int64
+	UserCreateInput
 }
 
 type OnlineItem struct {

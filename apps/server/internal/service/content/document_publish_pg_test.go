@@ -29,19 +29,22 @@ func TestDocumentSaveRequiresPublishPermissionToChangeStatusPostgres(t *testing.
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"cms:doc:add", "cms:doc:edit"}); err != nil {
 			return err
 		}
-		save := func(id int64, status int) error {
-			return Cms().DocumentSave(ctx, &model.CmsArticleEditInput{Id: id, CategoryId: categoryID.Int64(), Title: fmt.Sprintf("文档%d-%d", id, status), Content: "正文", Status: status})
+		create := func(status int) error {
+			return New().DocumentCreate(ctx, &model.CmsArticleCreateInput{CategoryId: categoryID.Int64(), Title: fmt.Sprintf("文档%d-%d", 0, status), Content: "正文", Status: status})
 		}
-		if err := save(0, consts.StatusEnabled); err == nil {
+		update := func(id int64, status int) error {
+			return New().DocumentUpdate(ctx, &model.CmsArticleUpdateInput{Id: id, CmsArticleCreateInput: model.CmsArticleCreateInput{CategoryId: categoryID.Int64(), Title: fmt.Sprintf("文档%d-%d", id, status), Content: "正文", Status: status}})
+		}
+		if err := create(consts.StatusEnabled); err == nil {
 			return fmt.Errorf("creating a published document without cms:doc:publish succeeded")
 		}
-		if err := save(documentID, consts.StatusEnabled); err == nil {
+		if err := update(documentID, consts.StatusEnabled); err == nil {
 			return fmt.Errorf("publishing a draft through save without cms:doc:publish succeeded")
 		}
-		if err := save(documentID, 0); err != nil {
+		if err := update(documentID, 0); err != nil {
 			return fmt.Errorf("editing a draft without changing its status must stay allowed: %w", err)
 		}
-		if err := save(0, 0); err != nil {
+		if err := create(0); err != nil {
 			return fmt.Errorf("creating a draft must stay allowed: %w", err)
 		}
 		status, err := dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{Id: documentID}).Value("status")
@@ -51,7 +54,7 @@ func TestDocumentSaveRequiresPublishPermissionToChangeStatusPostgres(t *testing.
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"cms:doc:edit", "cms:doc:publish"}); err != nil {
 			return err
 		}
-		if err := save(documentID, consts.StatusEnabled); err != nil {
+		if err := update(documentID, consts.StatusEnabled); err != nil {
 			return fmt.Errorf("an editor with cms:doc:publish must be able to save and publish: %w", err)
 		}
 		return nil
@@ -70,7 +73,7 @@ func TestPublishedDocumentEditsRequirePublishPermissionPostgres(t *testing.T) {
 			return err
 		}
 		save := func(title string, status int) error {
-			return Cms().DocumentSave(ctx, &model.CmsArticleEditInput{Id: documentID, CategoryId: categoryID.Int64(), Title: title, Content: title, Status: status})
+			return New().DocumentUpdate(ctx, &model.CmsArticleUpdateInput{Id: documentID, CmsArticleCreateInput: model.CmsArticleCreateInput{CategoryId: categoryID.Int64(), Title: title, Content: title, Status: status}})
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"cms:doc:edit", "cms:doc:publish"}); err != nil {
 			return err

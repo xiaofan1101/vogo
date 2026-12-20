@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -299,8 +300,16 @@ export function getRuntimeEnvironmentOptionsApi() {
   );
 }
 
-export function saveRuntimeEnvironmentApi(data: AgentManagerApi.RuntimeEnvironmentSaveParams) {
-  return requestClient.post<{ id: string }>(`${prefix}/environments/save`, data);
+export function createRuntimeEnvironmentApi(
+  data: CreatePayload<AgentManagerApi.RuntimeEnvironmentSaveParams>,
+) {
+  return requestClient.post<{ id: string }>(`${prefix}/environments/create`, data);
+}
+
+export function updateRuntimeEnvironmentApi(
+  data: UpdatePayload<AgentManagerApi.RuntimeEnvironmentSaveParams>,
+) {
+  return requestClient.post<{ id: string }>(`${prefix}/environments/update`, data);
 }
 
 export function setRuntimeEnvironmentStatusApi(ids: string[], enabled: boolean) {
@@ -326,10 +335,16 @@ export function getPlatformRuntimeEnvironmentsApi(
   );
 }
 
-export function savePlatformRuntimeEnvironmentApi(
-  data: AgentManagerApi.PlatformRuntimeEnvironmentSaveParams,
+export function createPlatformRuntimeEnvironmentApi(
+  data: CreatePayload<AgentManagerApi.PlatformRuntimeEnvironmentSaveParams>,
 ) {
-  return requestClient.post<{ id: string }>(`${platformPrefix}/environments/save`, data);
+  return requestClient.post<{ id: string }>(`${platformPrefix}/environments/create`, data);
+}
+
+export function updatePlatformRuntimeEnvironmentApi(
+  data: UpdatePayload<AgentManagerApi.PlatformRuntimeEnvironmentSaveParams>,
+) {
+  return requestClient.post<{ id: string }>(`${platformPrefix}/environments/update`, data);
 }
 
 export function setPlatformRuntimeEnvironmentStatusApi(
@@ -354,11 +369,11 @@ export function getPlatformGatewayCertificateApi() {
   );
 }
 
-export function savePlatformGatewayCertificateApi(
+export function updatePlatformGatewayCertificateApi(
   data: AgentManagerApi.PlatformGatewayCertificateSaveParams,
 ) {
   return requestClient.post<AgentManagerApi.PlatformGatewayCertificateStatus>(
-    `${platformPrefix}/gateway-certificate/save`,
+    `${platformPrefix}/gateway-certificate/update`,
     data,
   );
 }
@@ -370,8 +385,16 @@ export function getAgentConfigurationsApi(params: AgentManagerApi.ConfigurationL
   );
 }
 
-export function saveAgentConfigurationApi(data: AgentManagerApi.ConfigurationSaveParams) {
-  return requestClient.post<{ id: string }>(`${prefix}/configurations/save`, data);
+export function createAgentConfigurationApi(
+  data: CreatePayload<AgentManagerApi.ConfigurationSaveParams>,
+) {
+  return requestClient.post<{ id: string }>(`${prefix}/configurations/create`, data);
+}
+
+export function updateAgentConfigurationApi(
+  data: UpdatePayload<AgentManagerApi.ConfigurationSaveParams>,
+) {
+  return requestClient.post<{ id: string }>(`${prefix}/configurations/update`, data);
 }
 
 export function setAgentConfigurationStatusApi(ids: string[], enabled: boolean) {
@@ -405,8 +428,16 @@ export function getCertificateAuthoritiesApi(
   );
 }
 
-export function saveCertificateAuthorityApi(data: AgentManagerApi.CertificateAuthoritySaveParams) {
-  return requestClient.post<{ id: string }>(`${prefix}/certificate-authorities/save`, data);
+export function createCertificateAuthorityApi(
+  data: CreatePayload<AgentManagerApi.CertificateAuthoritySaveParams>,
+) {
+  return requestClient.post<{ id: string }>(`${prefix}/certificate-authorities/create`, data);
+}
+
+export function updateCertificateAuthorityApi(
+  data: UpdatePayload<AgentManagerApi.CertificateAuthoritySaveParams>,
+) {
+  return requestClient.post<{ id: string }>(`${prefix}/certificate-authorities/update`, data);
 }
 
 export function setCertificateAuthorityStatusApi(ids: string[], enabled: boolean) {

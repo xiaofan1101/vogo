@@ -27,7 +27,7 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("sms-budget-%d", f.Actor)})
-		if err := notificationservice.NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
+		if err := notificationservice.NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
 			return err
 		}
 		templateID := snowflake.GenID()
@@ -37,7 +37,7 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 		config := memberSMSRulesInput(t, 5, 5, 60)
 		config.Enabled, config.AllowRegistration, config.TemplateID = true, true, templateID
 		config.HourLimit, config.DayLimit, config.TenantDayLimit = 1, 2, 100000
-		if err := MemberAuth().SMSSave(ctx, config); err != nil {
+		if err := NewMemberAuthService().SMSUpdate(ctx, config); err != nil {
 			return err
 		}
 		sentLog := func(phone, kind string, age time.Duration) error {
@@ -101,7 +101,7 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 		sendTo := func(phone string) error {
 			verifier, _ := memberoauth.Random()
 			requestID, _ := memberoauth.Random()
-			_, err := MemberAuth().smsSend(ctx, model.MemberSMSSendInput{Phone: phone, Purpose: "login", RequestID: requestID, Challenge: memberoauth.Hash(verifier)}, send)
+			_, err := NewMemberAuthService().smsSend(ctx, model.MemberSMSSendInput{Phone: phone, Purpose: "login", RequestID: requestID, Challenge: memberoauth.Hash(verifier)}, send)
 			return err
 		}
 		// 每号码每小时上限 1：过去 1 小时已发过 1 条，拒绝。
@@ -128,12 +128,12 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		saved, err := MemberAuth().SMSConfig(ctx)
+		saved, err := NewMemberAuthService().SMSConfig(ctx)
 		if err != nil {
 			return err
 		}
 		config.Version, config.TenantDayLimit = saved.Version, tenantSent
-		if err := MemberAuth().SMSSave(ctx, config); err != nil {
+		if err := NewMemberAuthService().SMSUpdate(ctx, config); err != nil {
 			return err
 		}
 		if err := sendTo("+8613800006794"); err == nil || !hasErrorKey(err, "member_auth.sms_rate_limited") {

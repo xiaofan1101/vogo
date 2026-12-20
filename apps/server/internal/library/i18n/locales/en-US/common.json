@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "Omit the ID when creating a record",
   "common.batch_id_invalid": "The batch contains an invalid ID.",
   "common.batch_ids_required": "Select at least one item.",
   "common.batch_limit": "A single batch operation supports at most 100 items.",

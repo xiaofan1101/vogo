@@ -2,61 +2,52 @@ package middleware
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"io"
-	"net"
 	"net/http"
 	"reflect"
 	"sort"
-	"strings"
 	"testing"
-	"time"
 
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/test/gtest"
-	"github.com/gogf/gf/v2/util/guid"
 
-	"vogo/api/admin/system"
+	deleteddatav1 "vogo/api/admin/system/deleteddata/v1"
 	recyclecatalog "vogo/internal/library/recyclecatalog"
 )
 
 func TestPermissionCodesForRoute(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		codes, ok := permissionCodesForRoute(http.MethodPost, "/admin/user/edit", false)
+		codes, ok := permissionCodesForRoute(http.MethodPost, "/admin/user/create")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:add"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/edit", true)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/update")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:edit"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/delete", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/delete")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:delete"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/package/status", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/package/status")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"tenant:package:edit"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/user/list", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/user/list")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:list"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/unlock", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/unlock")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:unlock"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/password-change-request", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/password-change-request")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:forcePasswordChange"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/lock", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/lock")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:lock"})
 
-		_, ok = permissionCodesForRoute(http.MethodPost, "/admin/account-lock/unlock", false)
+		_, ok = permissionCodesForRoute(http.MethodPost, "/admin/account-lock/unlock")
 		t.Assert(ok, false)
 	})
 }
@@ -69,7 +60,7 @@ func TestGeneratedPermissionRuleCanBeRegistered(t *testing.T) {
 	registerPermissionRule(http.MethodGet, "/admin/generated/example/list", permissionRule{
 		codes: []string{"generated:example:list"},
 	})
-	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/generated/example/list", false)
+	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/generated/example/list")
 	if !ok {
 		t.Fatal("generated route permission rule was not registered")
 	}
@@ -80,11 +71,11 @@ func TestGeneratedPermissionRuleCanBeRegistered(t *testing.T) {
 
 func TestPermissionPathsSupportApiV1AdminPrefix(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		codes, ok := permissionCodesForRoute(http.MethodGet, "/api/v1/admin/user/list", false)
+		codes, ok := permissionCodesForRoute(http.MethodGet, "/api/v1/admin/user/list")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:list"})
 
-		t.Assert(isPermissionExemptRoute(http.MethodGet, "/api/v1/admin/user/info"), true)
+		t.Assert(IsPermissionExemptRoute(http.MethodGet, "/api/v1/admin/user/info"), true)
 		t.Assert(isForcePasswordChangeExemptRoute(http.MethodGet, "/api/v1/admin/menu/all"), true)
 		t.Assert(isPlatformControlPath("/api/v1/admin/platform/tenant/list"), true)
 		t.Assert(canAccessPlatformControlPath("tenant_a", "/api/v1/admin/platform/tenant/list"), false)
@@ -101,7 +92,7 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 			{"/admin/role/members/add", "system:role:edit"},
 			{"/admin/role/members/remove", "system:role:edit"},
 			{"/admin/identity-source/delete", "system:identity-source:manage"},
-			{"/admin/storage-config/edit", "system:storage-config:edit"},
+			{"/admin/storage-config/create", "system:storage-config:edit"},
 			{"/admin/storage-config/default", "system:storage-config:edit"},
 			{"/admin/storage-config/delete", "system:storage-config:delete"},
 			{"/admin/storage-config/test", "system:storage-config:test"},
@@ -116,68 +107,68 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 			{"/admin/agent-manager/configurations/status", "agent-manager:configuration:manage"},
 			{"/admin/job-center/agent-configurations/status", "job-center:configuration:manage"},
 		} {
-			codes, ok := permissionCodesForRoute(http.MethodPost, tc.path, false)
+			codes, ok := permissionCodesForRoute(http.MethodPost, tc.path)
 			t.Assert(ok, true)
 			t.AssertIN(tc.code, codes)
 		}
 
-		codes, ok := permissionCodesForRoute(http.MethodPost, "/admin/dict-type/edit", false)
+		codes, ok := permissionCodesForRoute(http.MethodPost, "/admin/dict-type/create")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:dict-type:add"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/dict-type/edit", true)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/dict-type/update")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:dict-type:edit"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/attachment/upload", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/attachment/upload")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:attachment:upload"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/attachment/references", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/attachment/references")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:attachment:list"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/gen/execute", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/gen/execute")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"dev:gen:execute"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/online/kick", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/online/kick")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"monitor:online:kick"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/commerce/order/batch-close", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/commerce/order/batch-close")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"tenant:commerce:batch-close"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/commerce/contract/batch-review", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/commerce/contract/batch-review")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"tenant:commerce:contract"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/platform/commerce/payment/channel-list", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/platform/commerce/payment/channel-list")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"tenant:commerce:pay"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/attachment/sign-url", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/attachment/sign-url")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:attachment:list"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/member/list", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/member/list")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"member:tenant-member:list"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/member/edit", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/member/create")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"member:tenant-member:add"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/member/edit", true)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/member/update")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"member:tenant-member:edit"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/member/avatar/upload", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/member/avatar/upload")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"member:tenant-member:add", "member:tenant-member:edit"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/member/level/list", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/member/level/list")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{
 			"member:level:list",
@@ -186,55 +177,55 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 			"member:tenant-member:edit",
 		})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cms/article/list", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cms/article/list")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"cms:article:list"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cms/site", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cms/site")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"cms:site:view"})
 		for _, path := range []string{"/admin/cms/site/appearance", "/admin/cms/site/seo", "/admin/cms/site/section"} {
-			codes, ok = permissionCodesForRoute(http.MethodPost, path, false)
+			codes, ok = permissionCodesForRoute(http.MethodPost, path)
 			t.Assert(ok, true)
 			t.Assert(codes, []string{"cms:site:edit"})
 		}
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cron/log/list", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cron/log/list")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:cron:log-list"})
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cron/log/detail", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cron/log/detail")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:cron:log-list"})
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/cron/log/retry", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/cron/log/retry")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:cron:log-retry"})
 
-		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/cron-log/list", false)
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/cron-log/list")
 		t.Assert(ok, false)
 
 		// 迁移状态、存储状态已删除，不再有对应路由。
-		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/migration/list", false)
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/migration/list")
 		t.Assert(ok, false)
-		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/storage", false)
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/storage")
 		t.Assert(ok, false)
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/monitor/overview", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/monitor/overview")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"monitor:overview:view"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/member/balance/adjust", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/member/balance/adjust")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"member:balance:adjust"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/export-task/create", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/export-task/create")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:export:create"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/sms/send", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/sms/send")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"sms:send"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/cms/doc/save", true)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/cms/doc/update")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"cms:doc:edit"})
 	})
@@ -267,11 +258,11 @@ func TestPlatformRuntimeEnvironmentRoutesReuseAgentManagerPermissions(t *testing
 		}{
 			{http.MethodGet, "/admin/platform/agent-manager/tenants/options", "agent-manager:environment:list"},
 			{http.MethodGet, "/admin/platform/agent-manager/environments", "agent-manager:environment:list"},
-			{http.MethodPost, "/admin/platform/agent-manager/environments/save", "agent-manager:environment:manage"},
+			{http.MethodPost, "/admin/platform/agent-manager/environments/create", "agent-manager:environment:manage"},
 			{http.MethodPost, "/admin/platform/agent-manager/environments/status", "agent-manager:environment:manage"},
 			{http.MethodPost, "/admin/platform/agent-manager/environments/delete", "agent-manager:environment:manage"},
 		} {
-			codes, ok := permissionCodesForRoute(tc.method, tc.path, false)
+			codes, ok := permissionCodesForRoute(tc.method, tc.path)
 			t.Assert(ok, true)
 			t.AssertIN(tc.code, codes)
 		}
@@ -280,16 +271,16 @@ func TestPlatformRuntimeEnvironmentRoutesReuseAgentManagerPermissions(t *testing
 
 func TestPermissionExemptRoutes(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/user/info"), true)
-		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/menu/all"), true)
+		t.Assert(IsPermissionExemptRoute(http.MethodGet, "/admin/user/info"), true)
+		t.Assert(IsPermissionExemptRoute(http.MethodGet, "/admin/menu/all"), true)
 		// 字典选项是页面下拉框的公共数据，登录即可读取；字典管理接口仍需权限。
-		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/dict-data/options"), true)
-		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/dict-data/list"), false)
-		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/auth/codes"), true)
-		t.Assert(isPermissionExemptRoute(http.MethodPost, "/admin/auth/logout"), true)
-		t.Assert(isPermissionExemptRoute(http.MethodPost, "/admin/auth/unlock"), true)
-		t.Assert(isPermissionExemptRoute(http.MethodPost, "/admin/user/change-password"), true)
-		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/user/list"), false)
+		t.Assert(IsPermissionExemptRoute(http.MethodGet, "/admin/dict-data/options"), true)
+		t.Assert(IsPermissionExemptRoute(http.MethodGet, "/admin/dict-data/list"), false)
+		t.Assert(IsPermissionExemptRoute(http.MethodGet, "/admin/auth/codes"), true)
+		t.Assert(IsPermissionExemptRoute(http.MethodPost, "/admin/auth/logout"), true)
+		t.Assert(IsPermissionExemptRoute(http.MethodPost, "/admin/auth/unlock"), true)
+		t.Assert(IsPermissionExemptRoute(http.MethodPost, "/admin/user/change-password"), true)
+		t.Assert(IsPermissionExemptRoute(http.MethodGet, "/admin/user/list"), false)
 	})
 }
 
@@ -317,7 +308,7 @@ func TestForcePasswordChangeExemptRoutes(t *testing.T) {
 // 重置他人二次验证需要按钮权限；自己的二次验证管理不需要菜单权限，只要登录即可。
 func TestUserMfaRoutePermissions(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		codes, ok := permissionCodesForRoute(http.MethodPost, "/admin/user/mfa/reset", false)
+		codes, ok := permissionCodesForRoute(http.MethodPost, "/admin/user/mfa/reset")
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:resetMfa"})
 		t.Assert(requiresPermissionRule(http.MethodPost, "/admin/user/mfa/reset"), true)
@@ -328,7 +319,7 @@ func TestUserMfaRoutePermissions(t *testing.T) {
 			{http.MethodPost, "/admin/user/mfa/disable"},
 			{http.MethodPost, "/admin/user/mfa/recovery-codes"},
 		} {
-			t.Assert(isPermissionExemptRoute(route[0], route[1]), true)
+			t.Assert(IsPermissionExemptRoute(route[0], route[1]), true)
 		}
 	})
 }
@@ -353,133 +344,13 @@ func TestMfaSetupExemptRoutes(t *testing.T) {
 // “管理环境集群及命名空间”（config-center:namespace:manage）名下：管理员照着菜单授权会判断错谁能改环境审批策略。
 func TestConfigCenterEnvironmentAndClusterRoutesUseTheNamespaceManagePermission(t *testing.T) {
 	for _, route := range []string{
-		"/admin/config-center/environments/save", "/admin/config-center/environments/delete",
-		"/admin/config-center/clusters/save", "/admin/config-center/clusters/delete",
+		"/admin/config-center/environments/create", "/admin/config-center/environments/delete",
+		"/admin/config-center/clusters/create", "/admin/config-center/clusters/delete",
 	} {
-		codes, ok := permissionCodesForRoute("POST", route, false)
+		codes, ok := permissionCodesForRoute("POST", route)
 		if !ok || len(codes) != 1 || codes[0] != "config-center:namespace:manage" {
 			t.Errorf("%s must require config-center:namespace:manage, got %v", route, codes)
 		}
-	}
-}
-
-// GoFrame 绑定请求参数时不区分大小写并忽略 _ - 空格，权限判断必须按同样的规则识别记录编号，
-// 否则只有「新增」权限的人可以把参数写成 Id 来修改已有数据。
-func TestRecordIDIsRecognisedHoweverTheKeyIsSpelled(t *testing.T) {
-	for _, key := range []string{"id", "Id", "ID", "i_d", "I-D", " id"} {
-		if !requestCarriesRecordID(map[string]any{key: "123"}) {
-			t.Fatalf("key %q must count as a record id", key)
-		}
-	}
-	// 服务按 id > 0 判断编辑，"00"、负数、非数字都会被当成新建，权限也必须按新增要求。
-	for _, params := range []map[string]any{{}, {"id": "0"}, {"id": ""}, {"ids": "1"}, {"pid": "5"},
-		{"id": "00"}, {"id": "-1"}, {"id": -1}, {"id": "0.0"}, {"id": "abc"}} {
-		if requestCarriesRecordID(params) {
-			t.Fatalf("%v must not count as editing an existing record", params)
-		}
-	}
-}
-
-// 请求参数的值按 JSON 解码后的原始类型判断：绑定到 int64 时 true 会变成 1、1.5 会变成 1，
-// 它们都在修改已有记录，必须按编辑要求权限。
-func TestRecordIDFollowsBindingConversionOfRawValues(t *testing.T) {
-	cases := []struct {
-		name  string
-		value any
-		want  bool
-	}{
-		{name: "json true", value: true, want: true},
-		{name: "json false", value: false, want: false},
-		{name: "json number", value: json.Number("1"), want: true},
-		{name: "json fraction", value: json.Number("1.5"), want: true},
-		{name: "json fraction below one", value: json.Number("0.5"), want: false},
-		{name: "json exponent", value: json.Number("1e3"), want: true},
-		{name: "hex string", value: "0x10", want: true},
-		{name: "plus sign", value: "+5", want: true},
-		{name: "padded string binds to zero", value: " 5 ", want: false},
-		{name: "json null", value: nil, want: false},
-		{name: "array", value: []any{"1"}, want: false},
-		{name: "object", value: map[string]any{"id": "3"}, want: false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := requestCarriesRecordID(map[string]any{"id": tc.value}); got != tc.want {
-				t.Fatalf("requestCarriesRecordID(id=%#v) = %v, want %v", tc.value, got, tc.want)
-			}
-		})
-	}
-}
-
-type recordIDBindingReq struct {
-	Id int64 `json:"id"`
-}
-
-// 权限判断与真实的请求绑定必须一致：绑定后 id > 0（服务按编辑处理）时一定要求编辑权限，
-// 绑定后 id <= 0（服务按新增处理）时只要求新增权限。
-func TestRecordIDDetectionMatchesRequestBinding(t *testing.T) {
-	baseURL := serveRecordIDBinding(t)
-	client := http.Client{Timeout: 3 * time.Second}
-	jsonBodies := []string{
-		`{"id":true}`, `{"Id":true}`, `{"i_d":true}`, `{"id":false}`, `{"id":null}`, `{}`,
-		`{"id":1}`, `{"id":1.5}`, `{"id":0.5}`, `{"id":-0.5}`, `{"id":1e3}`, `{"id":1e400}`,
-		`{"id":"1.5"}`, `{"id":"0x10"}`, `{"id":"+5"}`, `{"id":" 5 "}`, `{"id":"1_000"}`,
-		`{"id":"Infinity"}`, `{"id":"NaN"}`, `{"id":"true"}`, `{"id":"abc"}`, `{"id":"00"}`,
-		`{"id":-1}`, `{"id":[1]}`, `{"id":[]}`, `{"id":{"id":3}}`, `{"id":9223372036854775808}`,
-		// GoFrame 只去掉 ASCII 符号，非 ASCII 的空白、软连字符、全角字母都保留，这些写法不会绑定到 id。
-		"{\"i\u00add\":5}", `{"i d":5}`, `{"ｉd":5}`, `{"ıd":5}`, `{"I-d":5}`,
-	}
-	for _, body := range jsonBodies {
-		assertRecordIDMatchesBinding(t, client, baseURL, "application/json", body)
-	}
-	formBodies := []string{"id=true", "id=1.5", "id=0x10", "id[]=3", "id=%205", "id=0&id=7", "id=7&id=0"}
-	for _, body := range formBodies {
-		assertRecordIDMatchesBinding(t, client, baseURL, "application/x-www-form-urlencoded", body)
-	}
-}
-
-func serveRecordIDBinding(t *testing.T) string {
-	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := g.Server(guid.S())
-	server.SetDumpRouterMap(false)
-	if err = server.SetListener(listener); err != nil {
-		t.Fatal(err)
-	}
-	server.BindHandler("POST:/record-id", func(r *ghttp.Request) {
-		var req recordIDBindingReq
-		if parseErr := r.Parse(&req); parseErr != nil {
-			r.Response.Write("parse error: ", parseErr.Error())
-			return
-		}
-		r.Response.Write(fmt.Sprintf("bound=%t carries=%t", req.Id > 0, isUpdatePermissionRequest(r)))
-	})
-	if err = server.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = server.Shutdown() })
-	return fmt.Sprintf("http://127.0.0.1:%d/record-id", server.GetListenedPort())
-}
-
-func assertRecordIDMatchesBinding(t *testing.T, client http.Client, url, contentType, body string) {
-	t.Helper()
-	response, err := client.Post(url, contentType, strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer response.Body.Close()
-	data, err := io.ReadAll(response.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var bound, carries bool
-	if _, err = fmt.Sscanf(string(data), "bound=%t carries=%t", &bound, &carries); err != nil {
-		t.Fatalf("%s body %s: unexpected response %q", contentType, body, data)
-	}
-	if bound != carries {
-		t.Fatalf("%s body %s: bound id > 0 is %v but permission treats it as editing = %v", contentType, body, bound, carries)
 	}
 }
 
@@ -498,7 +369,7 @@ func TestJobCenterPermissionMatrix(t *testing.T) {
 	}{
 		{http.MethodGet, "/admin/job-center/overview", []string{"job-center:overview:view"}},
 		{http.MethodGet, "/admin/job-center/agent-configurations", []string{"job-center:configuration:list"}},
-		{http.MethodPost, "/admin/job-center/agent-configurations/save", []string{"job-center:configuration:manage"}},
+		{http.MethodPost, "/admin/job-center/agent-configurations/update", []string{"job-center:configuration:manage"}},
 		{http.MethodGet, "/admin/agent-manager/environments", []string{"agent-manager:environment:list"}},
 		{http.MethodGet, "/admin/agent-manager/nodes", []string{"agent-manager:node:list", "agent-manager:diagnostic:list"}},
 		{http.MethodPost, "/admin/agent-manager/nodes/delete", []string{"agent-manager:node:delete"}},
@@ -514,14 +385,14 @@ func TestJobCenterPermissionMatrix(t *testing.T) {
 		{http.MethodGet, "/admin/job-center/executions/shard-attempts", []string{"job-center:execution:list"}},
 		{http.MethodPost, "/admin/job-center/executions/cancel", []string{"job-center:execution:cancel"}},
 		{http.MethodGet, "/admin/job-center/alert-rules", []string{"job-center:alert:list"}},
-		{http.MethodPost, "/admin/job-center/alert-rules/save", []string{"job-center:alert:manage"}},
+		{http.MethodPost, "/admin/job-center/alert-rules/create", []string{"job-center:alert:manage"}},
 		{http.MethodGet, "/admin/job-center/alert-events", []string{"job-center:alert:list"}},
 		{http.MethodPost, "/admin/job-center/alert-events/retry", []string{"job-center:alert:manage"}},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
-			codes, ok := permissionCodesForRoute(tc.method, tc.path, false)
+			codes, ok := permissionCodesForRoute(tc.method, tc.path)
 			if !ok {
 				t.Fatalf("permission rule is missing")
 			}
@@ -538,7 +409,7 @@ func TestJobCenterPermissionMatrix(t *testing.T) {
 }
 
 func TestJobOptionsAllowAnyConsumerListPermission(t *testing.T) {
-	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/job-center/jobs/options", false)
+	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/job-center/jobs/options")
 	if !ok {
 		t.Fatal("job options permission rule is missing")
 	}
@@ -554,7 +425,7 @@ func TestJobOptionsAllowAnyConsumerListPermission(t *testing.T) {
 }
 
 func TestRuntimeEnvironmentOptionsAllowEveryPageConsumer(t *testing.T) {
-	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/agent-manager/environments/options", false)
+	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/agent-manager/environments/options")
 	if !ok {
 		t.Fatal("runtime environment options permission rule is missing")
 	}
@@ -577,7 +448,7 @@ func TestRuntimeEnvironmentOptionsAllowEveryPageConsumer(t *testing.T) {
 }
 
 func TestTaskEnvironmentOptionsAllowConfigurationAndJobConsumers(t *testing.T) {
-	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/job-center/environments/options", false)
+	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/job-center/environments/options")
 	if !ok {
 		t.Fatal("Task environment options permission rule is missing")
 	}
@@ -614,11 +485,11 @@ func TestDataExportRoutesRequireTheirPermissionCodes(t *testing.T) {
 		{http.MethodGet, "/api/v1/admin/data-export/download", []string{"system:data-export:download"}},
 	}
 	for _, tc := range cases {
-		codes, ok := permissionCodesForRoute(tc.method, tc.path, false)
+		codes, ok := permissionCodesForRoute(tc.method, tc.path)
 		if !ok || !reflect.DeepEqual(codes, tc.want) {
 			t.Fatalf("%s %s codes=%v ok=%v, want %v", tc.method, tc.path, codes, ok, tc.want)
 		}
-		if isPermissionExemptRoute(tc.method, tc.path) {
+		if IsPermissionExemptRoute(tc.method, tc.path) {
 			t.Fatalf("%s %s must not skip the permission check", tc.method, tc.path)
 		}
 	}
@@ -643,7 +514,7 @@ func TestDeletedDataRoutePermissionCatalogMatchesResources(t *testing.T) {
 		{"POST", "/admin/deleted-data/restore", "restore"},
 		{"POST", "/admin/deleted-data/purge", "purge"},
 	} {
-		got, found := permissionCodesForRoute(test.method, test.path, false)
+		got, found := permissionCodesForRoute(test.method, test.path)
 		if !found {
 			t.Fatalf("missing permission rule for %s", test.path)
 		}
@@ -664,7 +535,7 @@ func TestDeletedDataAuditingCannotBeDisabledByOptionalModules(t *testing.T) {
 }
 
 func TestDeletedDataMutationCommitsBeforeSessionCacheCleanup(t *testing.T) {
-	for _, request := range []any{system.DeletedDataRestoreReq{}, system.DeletedDataPurgeReq{}} {
+	for _, request := range []any{deleteddatav1.RestoreReq{}, deleteddatav1.PurgeReq{}} {
 		meta, ok := reflect.TypeOf(request).FieldByName("Meta")
 		if !ok || meta.Tag.Get("transaction") != "service" {
 			t.Fatalf("%T must own its tenant transaction so session cleanup follows commit", request)
@@ -684,11 +555,11 @@ func TestSubscriptionRoutesRequireTheirPermissionCodes(t *testing.T) {
 		{http.MethodPost, "/api/v1/admin/subscription/order/cancel", []string{"system:subscription:cancel"}},
 	}
 	for _, tc := range cases {
-		codes, ok := permissionCodesForRoute(tc.method, tc.path, false)
+		codes, ok := permissionCodesForRoute(tc.method, tc.path)
 		if !ok || !reflect.DeepEqual(codes, tc.want) {
 			t.Fatalf("%s %s codes=%v ok=%v, want %v", tc.method, tc.path, codes, ok, tc.want)
 		}
-		if isPermissionExemptRoute(tc.method, tc.path) {
+		if IsPermissionExemptRoute(tc.method, tc.path) {
 			t.Fatalf("%s %s must not skip the permission check", tc.method, tc.path)
 		}
 	}
@@ -702,7 +573,7 @@ func TestReadOnlyTenantsCanStillRequestRenewal(t *testing.T) {
 		}
 	}
 	for _, route := range []struct{ method, path string }{
-		{http.MethodPost, "/api/v1/admin/user/edit"},
+		{http.MethodPost, "/api/v1/admin/user/create"},
 		{http.MethodPost, "/api/v1/admin/platform/commerce/order/create"},
 		{http.MethodPut, "/api/v1/admin/subscription/renew"},
 	} {

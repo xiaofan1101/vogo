@@ -49,6 +49,7 @@
   "agent.collected_from_invalid": "收集開始時間格式無效",
   "agent.collected_to_invalid": "收集結束時間格式無效",
   "agent.configuration_ca_missing": "請先為 Agent 設定選擇用戶端憑證 CA",
+  "agent.configuration_already_exists": "此執行環境已有 Agent 設定",
   "agent.configuration_id_invalid": "Agent 設定 ID 無效",
   "agent.configuration_id_required": "Agent 設定 ID 不能為空",
   "agent.configuration_or_environment_unavailable": "Agent 設定或執行環境不存在、未啟用",

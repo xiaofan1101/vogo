@@ -95,7 +95,7 @@ func TestVisualTablesPassTheGenerationTableCheckPostgres(t *testing.T) {
 	in.Columns = append(in.Columns,
 		model.GenCreateTableColumn{Name: "files", SqlType: "jsonb", IsMultiValue: true, Nullable: true},
 		model.GenCreateTableColumn{Name: "payload", SqlType: "jsonb", Nullable: true})
-	if _, err := Gen().CreateTable(ctx, in); err != nil {
+	if _, err := New().CreateTable(ctx, in); err != nil {
 		t.Fatalf("create visual table: %v", err)
 	}
 	if err := validateGenTableSetup(ctx, "shared", table); err != nil {
@@ -173,7 +173,7 @@ func TestVisualTablesPassTheGenerationTableCheckPostgres(t *testing.T) {
 	}
 
 	checkGIN()
-	_, err = Gen().CreateTable(ctx, visualTableInput(table))
+	_, err = New().CreateTable(ctx, visualTableInput(table))
 	if message, ok := inputerror.Message(err); !ok || message.Key != "devtool.table_in_init_sql" {
 		t.Fatalf("a table already in the init SQL must be rejected, got %v", err)
 	}
@@ -200,7 +200,7 @@ func TestVisualTableCreationRollsBackWhenTheInitSQLCannotBeWrittenPostgres(t *te
 	table := fmt.Sprintf("genvisual_%d", snowflake.GenID())
 	dropTestTable(t, table)
 
-	_, err = Gen().CreateTable(ctx, visualTableInput(table))
+	_, err = New().CreateTable(ctx, visualTableInput(table))
 	message, ok := inputerror.Message(err)
 	if !ok || message.Key != "devtool.init_sql_write_failed" || message.Params["path"] != genInitSQLDisplayPath {
 		t.Fatalf("an unwritable init SQL must fail with devtool.init_sql_write_failed, got %v", err)

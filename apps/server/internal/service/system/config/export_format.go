@@ -12,7 +12,7 @@ const (
 )
 
 // ExportFormat 返回当前租户的列表导出格式；读取失败或取值不认识时用 csv。
-func (s *sConfig) ExportFormat(ctx context.Context) string {
+func (s *Service) ExportFormat(ctx context.Context) string {
 	if value := s.RuntimeString(ctx, ExportFormatKey, ExportFormatCSV); value == ExportFormatXLSX {
 		return ExportFormatXLSX
 	}

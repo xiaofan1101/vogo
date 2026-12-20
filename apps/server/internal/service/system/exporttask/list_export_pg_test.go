@@ -41,7 +41,7 @@ func TestListExportPreviewUsesSourcePermissionsPostgres(t *testing.T) {
 			return err
 		}
 		req.ExportType = "tenant"
-		if n, _, err := ExportTask().Preview(ctx, req); err == nil || n != 0 {
+		if n, _, err := New().Preview(ctx, req); err == nil || n != 0 {
 			return fmt.Errorf("list permission alone exposed %d tenants", n)
 		}
 		name := fmt.Sprintf("plan_%d", snowflake.GenID())
@@ -53,30 +53,30 @@ func TestListExportPreviewUsesSourcePermissionsPostgres(t *testing.T) {
 		}
 		req.ExportType = "tenant_package"
 		req.Query = map[string]any{"name": name}
-		if n, confirm, err := ExportTask().Preview(ctx, req); err != nil || n != 2 || confirm {
+		if n, confirm, err := New().Preview(ctx, req); err != nil || n != 2 || confirm {
 			return fmt.Errorf("filtered preview %d %v: %v", n, confirm, err)
 		}
 		req.Query = nil
-		if n, _, err := ExportTask().Preview(ctx, req); err != nil || n < 2 {
+		if n, _, err := New().Preview(ctx, req); err != nil || n < 2 {
 			return fmt.Errorf("full preview %d: %v", n, err)
 		}
 		req.Query = map[string]any{"code": name}
-		if _, _, err := ExportTask().Preview(ctx, req); !isFieldDenied(err) {
+		if _, _, err := New().Preview(ctx, req); !isFieldDenied(err) {
 			return fmt.Errorf("hidden filter accepted: %v", err)
 		}
 		req.Query = map[string]any{"sortBy": "code", "sortDirection": "asc"}
-		if _, _, err := ExportTask().Preview(ctx, req); !isFieldDenied(err) {
+		if _, _, err := New().Preview(ctx, req); !isFieldDenied(err) {
 			return fmt.Errorf("hidden order accepted without filters: %v", err)
 		}
-		if _, err := ExportTask().Create(ctx, req); !isFieldDenied(err) {
+		if _, err := New().Create(ctx, req); !isFieldDenied(err) {
 			return fmt.Errorf("created a task ordered by a hidden field: %v", err)
 		}
 		// 对照列表的默认 ID 顺序，验证预检、任务持久化和最终文件都保留同一排序。
 		req.Query = map[string]any{"name": name, "sortBy": "maxUsers", "sortDirection": "desc"}
-		if n, _, err := ExportTask().Preview(ctx, req); err != nil || n != 2 {
+		if n, _, err := New().Preview(ctx, req); err != nil || n != 2 {
 			return fmt.Errorf("sorted preview returned %d: %v", n, err)
 		}
-		taskID, err := ExportTask().Create(ctx, req)
+		taskID, err := New().Create(ctx, req)
 		if err != nil {
 			return err
 		}
@@ -99,7 +99,7 @@ func TestListExportPreviewUsesSourcePermissionsPostgres(t *testing.T) {
 			return fmt.Errorf("wrong order or hidden data in sorted export: %v", err)
 		}
 		req.Query = map[string]any{"name": name + "a"}
-		envelope, err := ExportTask().prepare(ctx, req)
+		envelope, err := New().prepare(ctx, req)
 		if err != nil {
 			return err
 		}
@@ -138,7 +138,7 @@ func TestListExportSourcesReadAuthorizedPagesPostgres(t *testing.T) {
 			if kind == "dict_data" {
 				req.Query = map[string]any{"dictType": "sys_common_status"}
 			}
-			if _, _, err := ExportTask().Preview(ctx, req); err != nil {
+			if _, _, err := New().Preview(ctx, req); err != nil {
 				return fmt.Errorf("preview %s: %w", kind, err)
 			}
 		}
@@ -162,10 +162,10 @@ func TestTenantExportsRequireEveryPermissionPostgres(t *testing.T) {
 						return err
 					}
 					req.ExportType = kind
-					if n, _, err := ExportTask().Preview(ctx, req); err == nil || n != 0 {
+					if n, _, err := New().Preview(ctx, req); err == nil || n != 0 {
 						return fmt.Errorf("preview exposed %d rows without %s", n, missing)
 					}
-					if id, err := ExportTask().Create(ctx, req); err == nil || id != 0 {
+					if id, err := New().Create(ctx, req); err == nil || id != 0 {
 						return fmt.Errorf("task accepted without %s", missing)
 					}
 					return nil

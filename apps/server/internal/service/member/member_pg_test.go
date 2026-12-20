@@ -58,7 +58,7 @@ func TestLevelDeleteRejectsLevelsStillInUsePostgres(t *testing.T) {
 			return err
 		}
 
-		err = Member().LevelDelete(ctx, []int64{levelID})
+		err = NewMemberService().LevelDelete(ctx, []int64{levelID})
 		if message, _ := inputerror.Message(err); message.Key != "member.level_in_use" {
 			return fmt.Errorf("deleting a level that still has a member got %v, want member.level_in_use", err)
 		}
@@ -66,10 +66,10 @@ func TestLevelDeleteRejectsLevelsStillInUsePostgres(t *testing.T) {
 			return fmt.Errorf("a level in use must stay after the rejected delete, exists=%v err=%v", exists, err)
 		}
 
-		if err := Member().Delete(ctx, []int64{memberID}); err != nil {
+		if err := NewMemberService().Delete(ctx, []int64{memberID}); err != nil {
 			return fmt.Errorf("delete member: %w", err)
 		}
-		if err := Member().LevelDelete(ctx, []int64{levelID}); err != nil {
+		if err := NewMemberService().LevelDelete(ctx, []int64{levelID}); err != nil {
 			return fmt.Errorf("a level whose only member is in the recycle bin must be deletable: %w", err)
 		}
 		if exists, err := memberLevelExistsTx(ctx, tx, levelID); err != nil || exists {
@@ -87,17 +87,17 @@ func TestLevelDeleteDetachesMembersInTheRecycleBinPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Member().Delete(ctx, []int64{memberID}); err != nil {
+		if err := NewMemberService().Delete(ctx, []int64{memberID}); err != nil {
 			return fmt.Errorf("delete member: %w", err)
 		}
-		if err := Member().LevelDelete(ctx, []int64{levelID}); err != nil {
+		if err := NewMemberService().LevelDelete(ctx, []int64{levelID}); err != nil {
 			return fmt.Errorf("delete level: %w", err)
 		}
 		if levelID, err := memberLevelIDTx(ctx, tx, memberID); err != nil || levelID != 0 {
 			return fmt.Errorf("a member in the recycle bin must lose the deleted level, level_id=%d err=%v", levelID, err)
 		}
 		restore := &model.DeletedDataMutationInput{Resource: "member:tenant-member", Ids: []int64{memberID}}
-		if err := recycleservice.DeletedData().Restore(ctx, restore); err != nil {
+		if err := recycleservice.New().Restore(ctx, restore); err != nil {
 			return fmt.Errorf("restore member: %w", err)
 		}
 		if levelID, err := memberLevelIDTx(ctx, tx, memberID); err != nil || levelID != 0 {
@@ -209,10 +209,9 @@ func TestLevelDeleteWaitsForInFlightLevelAssignmentPostgres(t *testing.T) {
 	member := f.insertMember(t, 0)
 
 	deleteErr, err := pgtest.ContendWithHeldLocks(f.ctx, func(txCtx context.Context, _ gdb.TX) error {
-		return Member().Edit(txCtx, &model.MemberEditInput{Id: member, Username: lockTestMemberUsername(member),
-			Status: consts.StatusEnabled, LevelId: level})
+		return NewMemberService().Update(txCtx, &model.MemberUpdateInput{Id: member, MemberCreateInput: model.MemberCreateInput{Username: lockTestMemberUsername(member), Status: consts.StatusEnabled, LevelId: level}})
 	}, func() error {
-		return Member().LevelDelete(f.ctx, []int64{level})
+		return NewMemberService().LevelDelete(f.ctx, []int64{level})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -233,7 +232,7 @@ func TestLevelDeleteIsAllOrNothingPostgres(t *testing.T) {
 	used := f.insertLevel(t)
 	f.insertMember(t, used)
 
-	if err := Member().LevelDelete(f.ctx, []int64{used, free}); !hasErrorKey(err, "member.level_in_use") {
+	if err := NewMemberService().LevelDelete(f.ctx, []int64{used, free}); !hasErrorKey(err, "member.level_in_use") {
 		t.Fatalf("deleting levels where one is still in use got %v, want member.level_in_use", err)
 	}
 	if activeLevelCount(t, free) != 1 {
@@ -248,11 +247,11 @@ func TestMemberListReturnsRegistrationTimeAndIPPostgres(t *testing.T) {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: clientIP})
 		username := fmt.Sprintf("register_info_%d", f.User)
 		before := time.Now().Add(-time.Minute)
-		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Pass-9274!", Status: consts.StatusEnabled}); err != nil {
+		if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: username, Password: "Member-Pass-9274!", Status: consts.StatusEnabled}); err != nil {
 			return err
 		}
 
-		list, err := Member().List(ctx, &model.MemberListInput{Page: 1, PageSize: 10, Keyword: username, Status: -1})
+		list, err := NewMemberService().List(ctx, &model.MemberListInput{Page: 1, PageSize: 10, Keyword: username, Status: -1})
 		if err != nil {
 			return err
 		}
@@ -283,7 +282,7 @@ func TestMemberPortalLoginBindsTheTokenToTheDatabaseSessionVersionPostgres(t *te
 	})
 	ctx := bizctx.WithValues(f.ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", snowflake.GenID()%250, snowflake.GenID()/7%250)})
 	username, password := fmt.Sprintf("session_bind_%d", snowflake.GenID()), "Session-Bind-9274!"
-	if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
+	if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
 		t.Fatal(err)
 	}
 	memberID := committedInt(t, "SELECT id FROM shared.tenant_member WHERE tenant_id=$1 AND username=$2", f.tenant, username)
@@ -293,7 +292,7 @@ func TestMemberPortalLoginBindsTheTokenToTheDatabaseSessionVersionPostgres(t *te
 		})
 	}
 	login := func() model.MemberPortalAuthenticatedInput {
-		out, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: f.tenant, Username: username, Password: password})
+		out, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: f.tenant, Username: username, Password: password})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -308,7 +307,7 @@ func TestMemberPortalLoginBindsTheTokenToTheDatabaseSessionVersionPostgres(t *te
 			SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
 	}
 	profile := func(auth model.MemberPortalAuthenticatedInput) error {
-		_, err := Member().PortalProfile(ctx, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId,
+		_, err := NewMemberService().PortalProfile(ctx, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId,
 			Username: auth.Username, SessionId: auth.SessionId, SessionVersion: auth.SessionVersion})
 		return err
 	}

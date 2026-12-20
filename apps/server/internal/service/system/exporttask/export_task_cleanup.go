@@ -18,7 +18,7 @@ import (
 )
 
 // CleanupExpired 清理各租户过期的导出文件和没有导出任务引用的孤儿导出文件；某个文件或租户失败时跳过它继续处理其他的，最后汇总报错。
-func (s *sExportTask) CleanupExpired(ctx context.Context) error {
+func (s *Service) CleanupExpired(ctx context.Context) error {
 	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
@@ -30,11 +30,11 @@ func (s *sExportTask) CleanupExpired(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-func (s *sExportTask) cleanupExpiredForTenant(ctx context.Context, tenantID string) error {
+func (s *Service) cleanupExpiredForTenant(ctx context.Context, tenantID string) error {
 	return errors.Join(s.cleanupExpiredArtifactsForTenant(ctx, tenantID), cleanupOrphanGeneratedFilesForTenant(ctx, tenantID))
 }
 
-func (s *sExportTask) cleanupExpiredArtifactsForTenant(ctx context.Context, tenantID string) error {
+func (s *Service) cleanupExpiredArtifactsForTenant(ctx context.Context, tenantID string) error {
 	var errs []error
 	for range systemmaintenance.DatabaseMaintenanceMaxBatches {
 		var artifacts []systemmaintenance.ExpiredExportTaskArtifact
@@ -100,7 +100,7 @@ func clearExpiredExportArtifact(ctx context.Context, tenantID string, artifact s
 // CleanupOperationsRetentionCron 先清理过期导出文件，再按保留天数清理各租户的运维数据，并按保留数清理配置中心发布记录和发布通知。
 // 任一步骤或租户失败都不影响其余步骤和租户，最后汇总报错。
 func CleanupOperationsRetentionCron(ctx context.Context) error {
-	errs := []error{ExportTask().CleanupExpired(ctx)}
+	errs := []error{exportTaskSvc.CleanupExpired(ctx)}
 	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return errors.Join(append(errs, err)...)
@@ -108,7 +108,7 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 	for _, scope := range scopes {
 		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			days := func(key string, fallback int) int {
-				return systemconfig.RetentionDays(key, systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, key, fallback), fallback)
+				return systemconfig.RetentionDays(key, configSvc.RuntimeIntForTenantTx(ctx, tx, scope.Id, key, fallback), fallback)
 			}
 			var (
 				telemetryRetentionDays = days("monitor.telemetryRetentionDays", 30)
@@ -145,7 +145,7 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 	}
 	// 发布记录每条带完整快照，按批独立提交，不放进上面每个租户的单个事务。
 	errs = append(errs, configcenter.CleanupReleaseHistoryCron(ctx))
-	globalRetentionDays := systemconfig.Config().RuntimeIntForTenant(ctx, "default", "monitor.telemetryRetentionDays", 30)
+	globalRetentionDays := configSvc.RuntimeIntForTenant(ctx, "default", "monitor.telemetryRetentionDays", 30)
 	if globalRetentionDays < 1 {
 		globalRetentionDays = 30
 	}
@@ -155,3 +155,7 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 	}))
 	return errors.Join(errs...)
 }
+
+var exportTaskSvc = New()
+
+var configSvc = systemconfig.New()

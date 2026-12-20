@@ -52,7 +52,7 @@ vi.mock('#/api/server-center/encryption', () => ({
   generateLocalMasterKeyApi: mocks.generate,
   getEncryptionStatusApi: mocks.status,
   removeEncryptionHistoryApi: mocks.removeHistory,
-  saveEncryptionApi: mocks.save,
+  updateEncryptionApi: mocks.save,
   startEncryptionRewrapApi: mocks.rewrap,
 }));
 

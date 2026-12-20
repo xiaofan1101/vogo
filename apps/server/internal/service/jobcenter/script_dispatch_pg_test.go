@@ -7,11 +7,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"vogo-agent-scriptspec"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-
-	"vogo-agent-scriptspec"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -42,7 +41,7 @@ func insertScriptAgentTx(ctx context.Context, tx gdb.TX, environmentID int64, ve
 
 // triggerClaimableTx 触发任务，并把这次执行的尝试改成已可领取。
 func triggerClaimableTx(ctx context.Context, tx gdb.TX, jobID, actor int64) (int64, error) {
-	output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: jobID, OperatorId: actor})
+	output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: jobID, OperatorId: actor})
 	if err != nil {
 		return 0, err
 	}
@@ -54,7 +53,7 @@ func triggerClaimableTx(ctx context.Context, tx gdb.TX, jobID, actor int64) (int
 func claimAsTx(ctx context.Context, tx gdb.TX, environmentID, agentID int64) ([]jobmodel.AgentAssignment, error) {
 	identity := jobmodel.AgentIdentity{TenantId: consts.DefaultTenantId, AgentRecordId: agentID, AgentId: fmt.Sprintf("r8j-agent-%d", agentID),
 		RuntimeEnvironmentId: environmentID, EnvironmentCode: fmt.Sprintf("r7e-env-%d", environmentID), Status: "online"}
-	return JobCenter().claimAgentAssignments(ctx, tx, identity, []string{"http", "python", "go"}, 1)
+	return Default().claimAgentAssignments(ctx, tx, identity, []string{"http", "python", "go"}, 1)
 }
 
 // insertSecretScriptJobTx 创建一个 Python 内置脚本任务，password 是加密参数。
@@ -247,7 +246,7 @@ func TestSavedSecretsAreNotReusedWhenTheDestinationChangesPostgres(t *testing.T)
 			return err
 		}
 		token := "Bearer saved-token"
-		id, err := JobCenter().JobSave(ctx, jobmodel.JobSaveInput{
+		id, err := Default().JobCreate(ctx, jobmodel.JobCreateInput{
 			EnvironmentId: environment, Code: fmt.Sprintf("secret-bind-%d", environment), Name: "secret binding",
 			ScheduleType: "none", Timezone: "Asia/Shanghai", MisfirePolicy: "ignore", HandlerType: "http",
 			HandlerParams: map[string]any{"url": "https://api.example.com/v1/jobs", "method": "POST"},
@@ -257,29 +256,29 @@ func TestSavedSecretsAreNotReusedWhenTheDestinationChangesPostgres(t *testing.T)
 		if err != nil {
 			return err
 		}
-		edit := func(mutate func(*jobmodel.JobSaveInput)) error {
-			detail, err := JobCenter().JobDetail(ctx, id)
+		edit := func(mutate func(*jobmodel.JobCreateInput)) error {
+			detail, err := Default().JobDetail(ctx, id)
 			if err != nil {
 				return err
 			}
-			input := detail.JobSaveInput
+			input := detail.JobUpdateInput
 			input.SecretParams = []jobmodel.JobSecretParamInput{{Name: "Authorization"}}
-			mutate(&input)
-			_, err = JobCenter().JobSave(ctx, input)
+			mutate(&input.JobCreateInput)
+			_, err = Default().JobUpdate(ctx, input)
 			return err
 		}
-		for name, mutate := range map[string]func(*jobmodel.JobSaveInput){
-			"another host": func(input *jobmodel.JobSaveInput) {
+		for name, mutate := range map[string]func(*jobmodel.JobCreateInput){
+			"another host": func(input *jobmodel.JobCreateInput) {
 				input.HandlerParams = map[string]any{"url": "https://attacker.example/v1/jobs", "method": "POST"}
 			},
-			"another environment": func(input *jobmodel.JobSaveInput) { input.EnvironmentId = other },
-			"another selector":    func(input *jobmodel.JobSaveInput) { input.AgentSelector = map[string]string{"owner": "attacker"} },
+			"another environment": func(input *jobmodel.JobCreateInput) { input.EnvironmentId = other },
+			"another selector":    func(input *jobmodel.JobCreateInput) { input.AgentSelector = map[string]string{"owner": "attacker"} },
 		} {
 			if err := edit(mutate); err == nil {
 				return fmt.Errorf("%s: a saved secret was reused after its destination changed", name)
 			}
 		}
-		if err := edit(func(input *jobmodel.JobSaveInput) {
+		if err := edit(func(input *jobmodel.JobCreateInput) {
 			input.HandlerParams = map[string]any{"url": "https://api.example.com/v2/jobs?x=1", "method": "POST"}
 			input.Name = "renamed"
 		}); err != nil {

@@ -31,7 +31,8 @@ vi.mock('#/components/business-data-view.vue', () => ({
 }));
 vi.mock('#/api/dev/gen', () => ({
   getGenColumnListApi: api.columns,
-  editGenCodesApi: api.edit,
+  createGenCodesApi: api.edit,
+  updateGenCodesApi: api.edit,
   executeGenCodeApi: vi.fn(),
   getGenDetailApi: api.detail,
   getGenSelectsApi: vi.fn(async () => ({

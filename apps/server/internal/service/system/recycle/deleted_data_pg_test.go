@@ -33,11 +33,11 @@ func TestDeletedDataRestoresOnlyCurrentUserDeletionBatchPostgres(t *testing.T) {
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.User, RoleId: f.OldRole}).Delete(); err != nil {
 			return err
 		}
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
 		input := &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}
-		preview, err := DeletedData().Preview(ctx, input, "restore")
+		preview, err := New().Preview(ctx, input, "restore")
 		if err != nil {
 			return err
 		}
@@ -51,7 +51,7 @@ func TestDeletedDataRestoresOnlyCurrentUserDeletionBatchPostgres(t *testing.T) {
 		if active != 0 {
 			return errors.New("preview must not persist a restoration")
 		}
-		if err := DeletedData().Restore(ctx, input); err != nil {
+		if err := New().Restore(ctx, input); err != nil {
 			return err
 		}
 		for _, item := range []struct {
@@ -72,13 +72,13 @@ func TestDeletedDataRestoresOnlyCurrentUserDeletionBatchPostgres(t *testing.T) {
 
 func TestDeletedDataUniqueConflictRollsBackMainAndBindingsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, Username: f.Username, Password: "unusable-test-hash", Status: 1}).Insert(); err != nil {
 			return err
 		}
-		err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}})
+		err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}})
 		if err == nil || !strings.Contains(err.Error(), "占用") {
 			return fmt.Errorf("want a safe uniqueness error, got %v", err)
 		}
@@ -95,13 +95,13 @@ func TestDeletedDataUniqueConflictRollsBackMainAndBindingsPostgres(t *testing.T)
 
 func TestDeletedDataMissingDependencyRollsBackRestorePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
-		if err := systemrole.Role().Delete(ctx, []int64{f.Role}); err != nil {
+		if err := systemrole.New().Delete(ctx, []int64{f.Role}); err != nil {
 			return err
 		}
-		err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}})
+		err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}})
 		if err == nil || !strings.Contains(err.Error(), "关联对象") {
 			return fmt.Errorf("want dependency error, got %v", err)
 		}
@@ -118,14 +118,14 @@ func TestDeletedDataMissingDependencyRollsBackRestorePostgres(t *testing.T) {
 
 func TestDeletedDataRoleGrantAndDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:deleted:list"}); err != nil {
 			return err
 		}
 		input := &model.DeletedDataListInput{Resource: "system:user", Keyword: f.Username, Page: 1, PageSize: 10}
-		list, err := DeletedData().List(ctx, input)
+		list, err := New().List(ctx, input)
 		if err != nil {
 			return err
 		}
@@ -134,33 +134,33 @@ func TestDeletedDataRoleGrantAndDataScopePostgres(t *testing.T) {
 		}
 		mutation := &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}
 		for _, action := range []string{"restore", "purge"} {
-			if _, err := DeletedData().Preview(ctx, mutation, action); err == nil || !strings.Contains(err.Error(), "权限") {
+			if _, err := New().Preview(ctx, mutation, action); err == nil || !strings.Contains(err.Error(), "权限") {
 				return fmt.Errorf("view grant allowed %s: %v", action, err)
 			}
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:deleted:restore"}); err != nil {
 			return err
 		}
-		if err := DeletedData().Restore(ctx, mutation); err == nil || !strings.Contains(err.Error(), "权限") {
+		if err := New().Restore(ctx, mutation); err == nil || !strings.Contains(err.Error(), "权限") {
 			return fmt.Errorf("restore without view permission: %v", err)
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:user:deleted:list", "system:user:deleted:restore"}); err != nil {
 			return err
 		}
-		list, err = DeletedData().List(ctx, input)
+		list, err = New().List(ctx, input)
 		if err != nil {
 			return err
 		}
 		if list.Total != 0 {
 			return errors.New("self scope leaked another user's deleted record/count")
 		}
-		if err := DeletedData().Restore(ctx, mutation); err == nil {
+		if err := New().Restore(ctx, mutation); err == nil {
 			return errors.New("self scope restored another user")
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:deleted:list", "system:user:deleted:restore"}); err != nil {
 			return err
 		}
-		if err := DeletedData().Restore(ctx, mutation); err != nil {
+		if err := New().Restore(ctx, mutation); err != nil {
 			return fmt.Errorf("explicit ordinary-role grant could not restore: %w", err)
 		}
 		return nil
@@ -169,11 +169,11 @@ func TestDeletedDataRoleGrantAndDataScopePostgres(t *testing.T) {
 
 func TestDeletedDataPurgeRemovesBindingsButPreservesRolesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
 		input := &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}
-		if _, err := DeletedData().Preview(ctx, input, "purge"); err != nil {
+		if _, err := New().Preview(ctx, input, "purge"); err != nil {
 			return err
 		}
 		stored, err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Count()
@@ -183,7 +183,7 @@ func TestDeletedDataPurgeRemovesBindingsButPreservesRolesPostgres(t *testing.T) 
 		if stored != 1 {
 			return errors.New("purge preview persisted its deletion")
 		}
-		if err := DeletedData().Purge(ctx, input); err != nil {
+		if err := New().Purge(ctx, input); err != nil {
 			return err
 		}
 		for _, query := range []*gdb.Model{
@@ -230,7 +230,7 @@ func TestDeletedDataRejectsForeignTenantAndActiveRowsPostgres(t *testing.T) {
 		if _, err := tx.Exec("SET LOCAL ROLE vogo_app"); err != nil {
 			return err
 		}
-		list, err := DeletedData().List(ctx, &model.DeletedDataListInput{Resource: "system:user", Keyword: f.Username, Page: 1, PageSize: 10})
+		list, err := New().List(ctx, &model.DeletedDataListInput{Resource: "system:user", Keyword: f.Username, Page: 1, PageSize: 10})
 		if err != nil {
 			return err
 		}
@@ -239,7 +239,7 @@ func TestDeletedDataRejectsForeignTenantAndActiveRowsPostgres(t *testing.T) {
 		}
 		for _, id := range []int64{f.User, otherID} {
 			for _, action := range []string{"restore", "purge"} {
-				if _, err := DeletedData().Preview(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{id}}, action); err == nil {
+				if _, err := New().Preview(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{id}}, action); err == nil {
 					return fmt.Errorf("%s accepted active/foreign row", action)
 				}
 			}
@@ -268,32 +268,32 @@ func TestDeletedDataMissingBatchAndIndependentChildrenPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{DeptId: deptID, PostIds: fmt.Sprintf(" %d ", postID)}).Update(); err != nil {
 			return err
 		}
-		if err := systemorg.Dept().Delete(ctx, []int64{deptID}); err == nil {
+		if err := systemorg.NewDeptService().Delete(ctx, []int64{deptID}); err == nil {
 			return errors.New("deleted a department with an active user")
 		}
-		if err := systemorg.Post().Delete(ctx, []int64{postID}); err == nil {
+		if err := systemorg.NewPostService().Delete(ctx, []int64{postID}); err == nil {
 			return errors.New("deleted a post with an active user")
 		}
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
-		if err := systemorg.Post().Delete(ctx, []int64{postID}); err != nil {
+		if err := systemorg.NewPostService().Delete(ctx, []int64{postID}); err != nil {
 			return err
 		}
-		if err := DeletedData().Purge(ctx, &model.DeletedDataMutationInput{Resource: "system:post", Ids: []int64{postID}}); err == nil {
+		if err := New().Purge(ctx, &model.DeletedDataMutationInput{Resource: "system:post", Ids: []int64{postID}}); err == nil {
 			return errors.New("purged the post needed by a recoverable user")
 		}
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{DeleteBatchId: gdb.Raw("NULL")}).Update(); err != nil {
 			return err
 		}
-		list, err := DeletedData().List(ctx, &model.DeletedDataListInput{Resource: "system:user", Keyword: f.Username, Page: 1, PageSize: 10})
+		list, err := New().List(ctx, &model.DeletedDataListInput{Resource: "system:user", Keyword: f.Username, Page: 1, PageSize: 10})
 		if err != nil {
 			return err
 		}
 		if len(list.Items) != 1 || list.Items[0].RestoreBlockedReason != "missingDeletionBatch" {
 			return errors.New("incomplete restore metadata missing from list")
 		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}); err == nil {
+		if err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}); err == nil {
 			return errors.New("restored a user with missing deletion metadata without a complete binding batch")
 		}
 		return nil
@@ -306,7 +306,7 @@ func TestDeletedDataHiddenFieldsCannotBeSearchedPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{RealName: hidden}).Update(); err != nil {
 			return err
 		}
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:deleted:list"}); err != nil {
@@ -319,14 +319,14 @@ func TestDeletedDataHiddenFieldsCannotBeSearchedPostgres(t *testing.T) {
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId}).WhereIn("id", roles).Data(do.AdminRole{FieldPermissions: gjson.New([]string{"system:user.realName:hidden"})}).Update(); err != nil {
 			return err
 		}
-		list, err := DeletedData().List(ctx, &model.DeletedDataListInput{Resource: "system:user", Keyword: f.Username, Page: 1, PageSize: 10})
+		list, err := New().List(ctx, &model.DeletedDataListInput{Resource: "system:user", Keyword: f.Username, Page: 1, PageSize: 10})
 		if err != nil {
 			return err
 		}
 		if len(list.Items) != 1 || list.Items[0].Values["real_name"] != "" {
 			return errors.New("hidden real name leaked in deleted list")
 		}
-		list, err = DeletedData().List(ctx, &model.DeletedDataListInput{Resource: "system:user", Keyword: hidden, Page: 1, PageSize: 10})
+		list, err = New().List(ctx, &model.DeletedDataListInput{Resource: "system:user", Keyword: hidden, Page: 1, PageSize: 10})
 		if err != nil {
 			return err
 		}
@@ -398,7 +398,7 @@ func TestDeletedMenuPackageValidationPreservesTenantScopePostgres(t *testing.T) 
 
 func TestDeletedUserRestoreRespectsQuotaPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
 		usage, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId}).Count()
@@ -408,7 +408,7 @@ func TestDeletedUserRestoreRespectsQuotaPostgres(t *testing.T) {
 		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: consts.DefaultTenantId}).Data(do.Tenant{QuotaMaxUsers: usage}).Update(); err != nil {
 			return err
 		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}); err == nil || !strings.Contains(err.Error(), "配额") {
+		if err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}); err == nil || !strings.Contains(err.Error(), "配额") {
 			return fmt.Errorf("restoration ignored quota: %v", err)
 		}
 		count, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Count()
@@ -436,13 +436,13 @@ func TestDeletedDataRestoreRebuildsHierarchyAndValidatesRoleFieldsPostgres(t *te
 				return err
 			}
 		}
-		if err := systemorg.Dept().Delete(ctx, []int64{child}); err != nil {
+		if err := systemorg.NewDeptService().Delete(ctx, []int64{child}); err != nil {
 			return err
 		}
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: parent, TenantId: consts.DefaultTenantId}).Data(do.AdminDept{Pid: root, Level: 2, TreePath: fmt.Sprintf("0/%d/", root)}).Update(); err != nil {
 			return err
 		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dept", Ids: []int64{child}}); err != nil {
+		if err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dept", Ids: []int64{child}}); err != nil {
 			return err
 		}
 		row, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: child, TenantId: consts.DefaultTenantId}).Fields("level,tree_path").One()
@@ -452,13 +452,13 @@ func TestDeletedDataRestoreRebuildsHierarchyAndValidatesRoleFieldsPostgres(t *te
 		if row["level"].Int() != 3 || row["tree_path"].String() != fmt.Sprintf("0/%d/%d/", root, parent) {
 			return errors.New("restored department retained obsolete ancestry")
 		}
-		if err := systemrole.Role().Delete(ctx, []int64{f.Role}); err != nil {
+		if err := systemrole.New().Delete(ctx, []int64{f.Role}); err != nil {
 			return err
 		}
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminRole{Id: f.Role, TenantId: consts.DefaultTenantId}).Data(do.AdminRole{FieldPermissions: gjson.New([]string{"*"})}).Update(); err != nil {
 			return err
 		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{f.Role}}); err == nil {
+		if err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{f.Role}}); err == nil {
 			return errors.New("role restoration bypassed wildcard field-permission protection")
 		}
 		return nil
@@ -467,20 +467,20 @@ func TestDeletedDataRestoreRebuildsHierarchyAndValidatesRoleFieldsPostgres(t *te
 
 func TestDeletedDataPurgePreservesOtherRecoveryBatchesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
-		if err := systemrole.Role().Delete(ctx, []int64{f.Role}); err != nil {
+		if err := systemrole.New().Delete(ctx, []int64{f.Role}); err != nil {
 			return err
 		}
 		roleInput := &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{f.Role}}
-		if err := DeletedData().Purge(ctx, roleInput); err == nil {
+		if err := New().Purge(ctx, roleInput); err == nil {
 			return errors.New("role purge erased bindings needed by a deleted user's batch")
 		}
-		if err := DeletedData().Restore(ctx, roleInput); err != nil {
+		if err := New().Restore(ctx, roleInput); err != nil {
 			return err
 		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}); err != nil {
+		if err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}); err != nil {
 			return err
 		}
 		count, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.User}).Count()
@@ -517,23 +517,23 @@ func TestDeletedDepartmentScopeIncludesOnlyAuthorizedDeletedDescendantsPostgres(
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{DeptId: root}).Update(); err != nil {
 			return err
 		}
-		if err := systemorg.Dept().Delete(ctx, []int64{child, other}); err != nil {
+		if err := systemorg.NewDeptService().Delete(ctx, []int64{child, other}); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:deleted:list", "system:dept:deleted:restore"}); err != nil {
 			return err
 		}
-		list, err := DeletedData().List(ctx, &model.DeletedDataListInput{Resource: "system:dept", Keyword: prefix, Page: 1, PageSize: 10})
+		list, err := New().List(ctx, &model.DeletedDataListInput{Resource: "system:dept", Keyword: prefix, Page: 1, PageSize: 10})
 		if err != nil {
 			return err
 		}
 		if list.Total != 1 || len(list.Items) != 1 || list.Items[0].Id != fmt.Sprint(child) {
 			return errors.New("department scope omitted an authorized deleted descendant or leaked another subtree")
 		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dept", Ids: []int64{other}}); err == nil {
+		if err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dept", Ids: []int64{other}}); err == nil {
 			return errors.New("restored a deleted department outside current subtree")
 		}
-		return DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dept", Ids: []int64{child}})
+		return New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dept", Ids: []int64{child}})
 	})
 }
 
@@ -544,13 +544,13 @@ func TestDeletedRoleRestoreChecksOpenAPIGrantsPostgres(t *testing.T) {
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "开放接口角色", Code: fmt.Sprintf("restore_api_%d", roleID), DataScope: systemaccess.DataScopeSelf, Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}).Insert(); err != nil {
 			return err
 		}
-		if err := systemrole.Role().Delete(ctx, []int64{roleID}); err != nil {
+		if err := systemrole.New().Delete(ctx, []int64{roleID}); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:deleted:list", "system:role:deleted:restore"}); err != nil {
 			return err
 		}
-		err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{roleID}})
+		err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{roleID}})
 		if err == nil || !strings.Contains(err.Error(), "开放 API") {
 			return fmt.Errorf("restoring a role with open API grants beyond the operator must be rejected, got %v", err)
 		}
@@ -568,7 +568,7 @@ func TestDeletedMappedRoleRestoreRequiresAllDataScopePostgres(t *testing.T) {
 		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, SourceId: snowflake.GenID(), ExternalGroup: "ops", RoleId: roleID}).Insert(); err != nil {
 			return err
 		}
-		if err := systemrole.Role().Delete(ctx, []int64{roleID}); err != nil {
+		if err := systemrole.New().Delete(ctx, []int64{roleID}); err != nil {
 			return err
 		}
 		// 操作人只能看到自己创建的角色，回收站里看得到这个角色。
@@ -576,13 +576,13 @@ func TestDeletedMappedRoleRestoreRequiresAllDataScopePostgres(t *testing.T) {
 			return err
 		}
 		restore := &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{roleID}}
-		if err := DeletedData().Restore(ctx, restore); err == nil || !strings.Contains(err.Error(), "全部数据范围") {
+		if err := New().Restore(ctx, restore); err == nil || !strings.Contains(err.Error(), "全部数据范围") {
 			return fmt.Errorf("restoring a mapped role without the all-data scope must be rejected, got %v", err)
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:deleted:list", "system:role:deleted:restore"}); err != nil {
 			return err
 		}
-		if err := DeletedData().Restore(ctx, restore); err != nil {
+		if err := New().Restore(ctx, restore); err != nil {
 			return fmt.Errorf("an operator with the all-data scope must restore the mapped role, got %v", err)
 		}
 		return nil
@@ -604,10 +604,10 @@ func TestDeletedUserRestoreRequiresItsPostsPostgres(t *testing.T) {
 			return err
 		}
 		input := &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
-		if err := DeletedData().Restore(ctx, input); err != nil {
+		if err := New().Restore(ctx, input); err != nil {
 			return fmt.Errorf("a user whose posts all exist was not restored: %w", err)
 		}
 		restored, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Value("post_ids")
@@ -615,13 +615,13 @@ func TestDeletedUserRestoreRequiresItsPostsPostgres(t *testing.T) {
 			return fmt.Errorf("restored post ids = %q (err=%v), want %q", restored.String(), err, postIds)
 		}
 
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
-		if err := systemorg.Post().Delete(ctx, []int64{removed}); err != nil {
+		if err := systemorg.NewPostService().Delete(ctx, []int64{removed}); err != nil {
 			return err
 		}
-		if err := bizfixture.ExpectClientError(DeletedData().Restore(ctx, input), "recycle.post_missing"); err != nil {
+		if err := bizfixture.ExpectClientError(New().Restore(ctx, input), "recycle.post_missing"); err != nil {
 			return fmt.Errorf("restoring a user whose post was deleted: %w", err)
 		}
 		active, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Count()

@@ -239,7 +239,7 @@ func TestUploadFailuresAreCompensatedWithoutOrphansPostgres(t *testing.T) {
 			assertUploadQueueRow(t, "failed", uploadQueueRow(t, tenantID), "pending", 0)
 			assertNoTenantOrphans(t, tenantID, "failed")
 
-			if err := systemattachment.Attachment().ProcessDeleteQueue(context.Background()); err != nil {
+			if err := systemattachment.Default().ProcessDeleteQueue(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			assertUploadQueueRow(t, "compensated", uploadQueueRow(t, tenantID), systemattachment.AttachmentQueueStatusDone, 0)
@@ -272,7 +272,7 @@ func TestUploadAbandonedByAnExitedProcessIsCompensatedPostgres(t *testing.T) {
 	}
 	assertNoTenantOrphans(t, tenantID, "abandoned")
 
-	if err := systemattachment.Attachment().ProcessDeleteQueue(context.Background()); err != nil {
+	if err := systemattachment.Default().ProcessDeleteQueue(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	assertUploadQueueRow(t, "reclaimed", uploadQueueRow(t, tenantID), systemattachment.AttachmentQueueStatusDone, 0)

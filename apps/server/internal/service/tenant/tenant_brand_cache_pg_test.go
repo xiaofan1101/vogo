@@ -25,7 +25,7 @@ func TestPackageChangesRefreshTenantBrandPostgres(t *testing.T) {
 	})
 	packageID := pgtest.AllowCustomBrand(t, tenantID)
 	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
-	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.BrandLogoKey: tenantLogo}}); err != nil {
+	if err := systemconfig.New().UpdateSettings(tenantCtx, model.ConfigUpdateInput{Values: map[string]string{systemconfig.BrandLogoKey: tenantLogo}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := profileLogo(t, tenantID); got != tenantLogo {
@@ -33,7 +33,7 @@ func TestPackageChangesRefreshTenantBrandPostgres(t *testing.T) {
 	}
 
 	platformCtx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()}))
-	if err := TenantPackage().Edit(platformCtx, &model.TenantPackageEditInput{Id: packageID, Name: "custom brand regression", Code: packageID, AllowCustomBrand: false, Status: 1}); err != nil {
+	if err := NewTenantPackageService().Update(platformCtx, &model.TenantPackageUpdateInput{Id: packageID, TenantPackageCreateInput: model.TenantPackageCreateInput{Name: "custom brand regression", Code: packageID, AllowCustomBrand: false, Status: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	platformLogo := profileLogo(t, consts.DefaultTenantId)
@@ -45,11 +45,11 @@ func TestPackageChangesRefreshTenantBrandPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant SET package_id=$1 WHERE id=$2", packageID, tenantID); err != nil {
 		t.Fatal(err)
 	}
-	systemconfig.Config().InvalidatePublicProfile(context.Background(), tenantID)
+	systemconfig.New().InvalidatePublicProfile(context.Background(), tenantID)
 	if got := profileLogo(t, tenantID); got != platformLogo {
 		t.Fatalf("setup: logo = %q", got)
 	}
-	if _, err := Tenant().Edit(platformCtx, &model.TenantEditInput{Id: tenantID, Name: "empty result regression", PackageId: otherPackage, Status: 1, GraceDays: 7}); err != nil {
+	if _, err := Default().Update(platformCtx, &model.TenantUpdateInput{Id: tenantID, TenantCreateInput: model.TenantCreateInput{Name: "empty result regression", PackageId: otherPackage, Status: 1, GraceDays: 7}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := profileLogo(t, tenantID); got != tenantLogo {
@@ -59,7 +59,7 @@ func TestPackageChangesRefreshTenantBrandPostgres(t *testing.T) {
 
 func profileLogo(t *testing.T, tenantID string) string {
 	t.Helper()
-	profile, err := systemconfig.Config().PublicProfileForTenant(context.Background(), tenantID)
+	profile, err := systemconfig.New().PublicProfileForTenant(context.Background(), tenantID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -36,7 +36,7 @@ func TestQuotaNoticeIsSentOncePerLevelPostgres(t *testing.T) {
 		if _, err := g.DB().Exec(ctx, "UPDATE public.tenant SET quota_max_storage=$1 WHERE id=$2", limitMB, tenantID); err != nil {
 			t.Fatal(err)
 		}
-		if err := Service().NotifyQuotaThreshold(ctx, tenantID, "max_storage"); err != nil {
+		if err := New().NotifyQuotaThreshold(ctx, tenantID, "max_storage"); err != nil {
 			t.Fatal(err)
 		}
 	}

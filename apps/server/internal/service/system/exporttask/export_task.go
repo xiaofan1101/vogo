@@ -28,6 +28,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemauditlog "vogo/internal/service/system/auditlog"
+	configservice "vogo/internal/service/system/config"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/utility/snowflake"
 	"vogo/utility/viewtime"
@@ -58,12 +59,16 @@ type exportTaskEnvelope struct {
 	Filters             map[string]any                  `json:"filters"`
 }
 
-type sExportTask struct{}
+type Service struct {
+	attachmentSvc *systemattachment.Service
+	configSvc     *configservice.Service
+}
 
-var exportTaskService = &sExportTask{}
-
-func ExportTask() *sExportTask {
-	return exportTaskService
+func New() *Service {
+	return &Service{
+		attachmentSvc: systemattachment.Default(),
+		configSvc:     configservice.New(),
+	}
 }
 
 // exportTaskInputError 创建导出任务的参数报错；key 是翻译表里的编码。
@@ -131,7 +136,7 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 	return result, nil
 }
 
-func (s *sExportTask) prepare(ctx context.Context, input *model.ExportTaskCreateInput) (exportTaskEnvelope, error) {
+func (s *Service) prepare(ctx context.Context, input *model.ExportTaskCreateInput) (exportTaskEnvelope, error) {
 	input.ExportType = strings.ToLower(strings.TrimSpace(input.ExportType))
 	permissions, ok := exportTypePermissions[input.ExportType]
 	if !ok {
@@ -165,7 +170,7 @@ func (s *sExportTask) prepare(ctx context.Context, input *model.ExportTaskCreate
 	return exportTaskEnvelope{ActorUserId: input.ActorUserId, ActorSessionVersion: input.ActorSessionVersion, Filters: filters, SortBy: by, SortDirection: direction}, nil
 }
 
-func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateInput) (int64, error) {
+func (s *Service) Create(ctx context.Context, input *model.ExportTaskCreateInput) (int64, error) {
 	envelope, err := s.prepare(ctx, input)
 	if err != nil {
 		return 0, err
@@ -255,7 +260,7 @@ func canAuditExports(ctx context.Context) (bool, error) {
 	return systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{exportAuditPermission})
 }
 
-func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput) (*model.ExportTaskListOutput, error) {
+func (s *Service) List(ctx context.Context, input *model.ExportTaskListInput) (*model.ExportTaskListOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	if input.All {
 		allowed, err := canAuditExports(ctx)
@@ -305,7 +310,7 @@ func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput
 }
 
 // Detail 返回导出任务详情；提交人可以查看自己的任务，审计权限可以查看任何人的任务。
-func (s *sExportTask) Detail(ctx context.Context, id int64) (*model.ExportTaskItem, error) {
+func (s *Service) Detail(ctx context.Context, id int64) (*model.ExportTaskItem, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var row exportTaskRow
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
@@ -337,7 +342,7 @@ func (s *sExportTask) Detail(ctx context.Context, id int64) (*model.ExportTaskIt
 }
 
 // BatchCancel 取消本人的导出任务。多条或 pendingOnly 时只取消排队中的任务，单条才可以取消执行中的任务。
-func (s *sExportTask) BatchCancel(ctx context.Context, ids []int64, pendingOnly bool) error {
+func (s *Service) BatchCancel(ctx context.Context, ids []int64, pendingOnly bool) error {
 	statuses, rejectKey := []string{"queued"}, "export.cancel_queued_only"
 	if len(ids) == 1 && !pendingOnly {
 		statuses, rejectKey = append(statuses, "running"), "export.cancel_not_allowed"
@@ -347,7 +352,7 @@ func (s *sExportTask) BatchCancel(ctx context.Context, ids []int64, pendingOnly 
 	})
 }
 
-func (s *sExportTask) cancel(ctx context.Context, id int64, statuses []string, rejectKey string) error {
+func (s *Service) cancel(ctx context.Context, id int64, statuses []string, rejectKey string) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: bizctx.UserID(ctx)}).
@@ -366,7 +371,7 @@ func (s *sExportTask) cancel(ctx context.Context, id int64, statuses []string, r
 
 // Retry 把自己创建的失败任务重新排队。任务按当前登录会话执行：失败可能正是会话变化导致的，
 // 沿用创建时的会话版本会每次都失败；同时复核导出权限并清空上次的执行时间。
-func (s *sExportTask) Retry(ctx context.Context, id, sessionVersion int64) error {
+func (s *Service) Retry(ctx context.Context, id, sessionVersion int64) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
@@ -415,7 +420,7 @@ func (s *sExportTask) Retry(ctx context.Context, id, sessionVersion int64) error
 	})
 }
 
-func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTaskDownloadOutput, error) {
+func (s *Service) Download(ctx context.Context, id int64) (*model.ExportTaskDownloadOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var exportType, fileName string
 	var artifactFields []string
@@ -467,7 +472,7 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 	if err := systemaccess.CheckExportFieldRefs(ctx, artifactFields); err != nil {
 		return nil, err
 	}
-	stream, err := systemattachment.Attachment().OpenForTenant(ctx, tenantID, attachmentID)
+	stream, err := s.attachmentSvc.OpenForTenant(ctx, tenantID, attachmentID)
 	if err != nil {
 		return nil, err
 	}
@@ -488,6 +493,6 @@ func decodeExportTaskEnvelope(value *gjson.Json) (exportTaskEnvelope, error) {
 	return envelope, nil
 }
 
-func (s *sExportTask) BatchRetry(ctx context.Context, ids []int64, sessionVersion int64) error {
+func (s *Service) BatchRetry(ctx context.Context, ids []int64, sessionVersion int64) error {
 	return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error { return s.Retry(ctx, id, sessionVersion) })
 }

@@ -33,14 +33,9 @@ func init() {
 	envelope.RegisterField(envelope.Field{Table: "public.sys_storage_config", Column: "secret_cipher", Platform: true})
 }
 
-type sStorageConfig struct{}
+type Service struct{}
 
-var storageConfigService = &sStorageConfig{}
-
-// StorageConfig 是平台维护的附件存储配置，只有平台租户可以管理。
-func StorageConfig() *sStorageConfig {
-	return storageConfigService
-}
+func New() *Service { return &Service{} }
 
 func ensurePlatformStorageAccess(ctx context.Context) error {
 	if bizctx.TenantID(ctx) != consts.DefaultTenantId {
@@ -62,7 +57,7 @@ func loadStorageConfigTx(ctx context.Context, tx gdb.TX, id int64) (systemattach
 }
 
 // storageConfigCandidate 是按提交内容修改后的配置；未填写密钥时沿用已保存的密钥。
-func storageConfigCandidate(current systemattachment.StorageConfig, in model.StorageConfigEditInput) systemattachment.StorageConfig {
+func storageConfigCandidate(current systemattachment.StorageConfig, in model.StorageConfigCreateInput) systemattachment.StorageConfig {
 	candidate := current
 	candidate.Driver, candidate.LocalPath, candidate.Endpoint = in.Driver, in.LocalPath, in.Endpoint
 	candidate.Bucket, candidate.Region, candidate.AccessKey = in.Bucket, in.Region, in.AccessKey
@@ -73,7 +68,7 @@ func storageConfigCandidate(current systemattachment.StorageConfig, in model.Sto
 }
 
 // List 返回全部存储配置，不包含 SecretKey。
-func (s *sStorageConfig) List(ctx context.Context) ([]model.StorageConfigItem, error) {
+func (s *Service) List(ctx context.Context) ([]model.StorageConfigItem, error) {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return nil, err
 	}
@@ -93,8 +88,8 @@ func (s *sStorageConfig) List(ctx context.Context) ([]model.StorageConfigItem, e
 	return items, nil
 }
 
-// Edit 新建或修改存储配置；SecretKey 留空时保留已保存的密钥。
-func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInput) (int64, error) {
+// Create 新建存储配置。
+func (s *Service) Create(ctx context.Context, in model.StorageConfigCreateInput) (int64, error) {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return 0, err
 	}
@@ -102,46 +97,14 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 	if err := validateStorageConfigInput(in); err != nil {
 		return 0, err
 	}
-	// 默认配置决定所有新上传：保存前在事务外先用新设置测试连通性。
-	probedDefault := false
-	if in.Id > 0 {
-		current, err := systemattachment.LoadStorageConfig(ctx, in.Id)
-		if err != nil {
-			return 0, err
-		}
-		if current.IsDefault {
-			if err := probeStorage(ctx, storageConfigCandidate(current, in)); err != nil {
-				return 0, storageConnectivityError(ctx, err)
-			}
-			probedDefault = true
-		}
-	}
-	id := in.Id
+
+	id := int64(0)
 	userId := bizctx.UserID(ctx)
 	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		secretKey := in.SecretKey
-		if id > 0 {
-			current, err := loadStorageConfigTx(ctx, tx, id)
-			if err != nil {
-				return err
-			}
-			if current.IsDefault && !probedDefault {
-				return inputerror.Invalid("storage.just_set_default")
-			}
-			if in.Status != consts.StatusEnabled {
-				if err := rejectBackupStorageInUseTx(ctx, tx, id, "storage.backup_target_cannot_disable"); err != nil {
-					return err
-				}
-			}
-			if err := validateStorageConfigChange(current, in); err != nil {
-				return err
-			}
-			if secretKey == "" {
-				secretKey = current.SecretKey
-			}
-		} else {
-			id = snowflake.GenID()
-		}
+
+		id = snowflake.GenID()
+
 		if objectstore.Rules(in.Driver).KeysRequired && (in.AccessKey == "" || secretKey == "") {
 			return inputerror.Invalid("storage.keys_required", i18n.Params{"driver": strings.ToUpper(in.Driver)})
 		}
@@ -154,9 +117,7 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 			Region: in.Region, PublicBaseUrl: in.PublicBaseUrl, AccessKey: in.AccessKey, SecretCipher: cipher,
 			Status: in.Status, Remark: in.Remark, UpdatedBy: userId,
 		}
-		if in.Id > 0 {
-			return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Data(data).Update())
-		}
+
 		data.Id, data.CreatedBy = id, userId
 		_, err = pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Data(data).Insert()
 		return err
@@ -164,8 +125,76 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 	return id, err
 }
 
+// Update 修改存储配置，SecretKey 留空时保留原密钥。
+func (s *Service) Update(ctx context.Context, in model.StorageConfigUpdateInput) (int64, error) {
+	if in.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	if err := ensurePlatformStorageAccess(ctx); err != nil {
+		return 0, err
+	}
+	in.StorageConfigCreateInput = normalizeStorageConfigInput(in.StorageConfigCreateInput)
+	if err := validateStorageConfigInput(in.StorageConfigCreateInput); err != nil {
+		return 0, err
+	}
+	// 默认配置决定所有新上传：保存前在事务外先用新设置测试连通性。
+	probedDefault := false
+
+	current, err := systemattachment.LoadStorageConfig(ctx, in.Id)
+	if err != nil {
+		return 0, err
+	}
+	if current.IsDefault {
+		if err := probeStorage(ctx, storageConfigCandidate(current, in.StorageConfigCreateInput)); err != nil {
+			return 0, storageConnectivityError(ctx, err)
+		}
+		probedDefault = true
+	}
+
+	id := in.Id
+	userId := bizctx.UserID(ctx)
+	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		secretKey := in.SecretKey
+
+		current, err := loadStorageConfigTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if current.IsDefault && !probedDefault {
+			return inputerror.Invalid("storage.just_set_default")
+		}
+		if in.Status != consts.StatusEnabled {
+			if err := rejectBackupStorageInUseTx(ctx, tx, id, "storage.backup_target_cannot_disable"); err != nil {
+				return err
+			}
+		}
+		if err := validateStorageConfigChange(current, in.StorageConfigCreateInput); err != nil {
+			return err
+		}
+		if secretKey == "" {
+			secretKey = current.SecretKey
+		}
+
+		if objectstore.Rules(in.Driver).KeysRequired && (in.AccessKey == "" || secretKey == "") {
+			return inputerror.Invalid("storage.keys_required", i18n.Params{"driver": strings.ToUpper(in.Driver)})
+		}
+		cipher, err := encryptStorageSecret(ctx, id, secretKey)
+		if err != nil {
+			return err
+		}
+		data := do.SysStorageConfig{
+			Name: in.Name, Driver: in.Driver, LocalPath: in.LocalPath, Endpoint: in.Endpoint, Bucket: in.Bucket,
+			Region: in.Region, PublicBaseUrl: in.PublicBaseUrl, AccessKey: in.AccessKey, SecretCipher: cipher,
+			Status: in.Status, Remark: in.Remark, UpdatedBy: userId,
+		}
+
+		return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Data(data).Update())
+	})
+	return id, err
+}
+
 // SetDefault 指定新上传使用的配置：只能选择启用的配置，并且要先通过连通性测试。
-func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
+func (s *Service) SetDefault(ctx context.Context, id int64) error {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return err
 	}
@@ -207,7 +236,7 @@ func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
 }
 
 // Delete 删除从未被附件或备份使用的非默认配置；已使用的配置只能停用。正被选为备份存放位置的配置不能删除。
-func (s *sStorageConfig) Delete(ctx context.Context, id int64) error {
+func (s *Service) Delete(ctx context.Context, id int64) error {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return err
 	}
@@ -230,7 +259,7 @@ func (s *sStorageConfig) Delete(ctx context.Context, id int64) error {
 }
 
 // Test 写入并删除一个探测文件，确认配置可用。
-func (s *sStorageConfig) Test(ctx context.Context, id int64) error {
+func (s *Service) Test(ctx context.Context, id int64) error {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return err
 	}
@@ -248,7 +277,7 @@ func encryptStorageSecret(ctx context.Context, id int64, secret string) (string,
 	return envelope.EncryptText(ctx, systemattachment.StorageSecretTenant, id, systemattachment.StorageSecretPurpose, secret)
 }
 
-func normalizeStorageConfigInput(in model.StorageConfigEditInput) model.StorageConfigEditInput {
+func normalizeStorageConfigInput(in model.StorageConfigCreateInput) model.StorageConfigCreateInput {
 	trim := strings.TrimSpace
 	in.Name, in.Driver, in.LocalPath = trim(in.Name), strings.ToLower(trim(in.Driver)), trim(in.LocalPath)
 	in.Endpoint, in.Bucket, in.Region = strings.TrimRight(trim(in.Endpoint), "/"), trim(in.Bucket), trim(in.Region)
@@ -264,7 +293,7 @@ func normalizeStorageConfigInput(in model.StorageConfigEditInput) model.StorageC
 	return in
 }
 
-func validateStorageConfigInput(in model.StorageConfigEditInput) error {
+func validateStorageConfigInput(in model.StorageConfigCreateInput) error {
 	if in.Name == "" || len([]rune(in.Name)) > 64 {
 		return inputerror.Invalid("storage.name_invalid")
 	}
@@ -301,7 +330,7 @@ func validateStorageConfigInput(in model.StorageConfigEditInput) error {
 }
 
 // validateStorageConfigChange 已有附件的配置只能改名称、状态、凭据和公开域名，存储位置不能变。
-func validateStorageConfigChange(current systemattachment.StorageConfig, in model.StorageConfigEditInput) error {
+func validateStorageConfigChange(current systemattachment.StorageConfig, in model.StorageConfigCreateInput) error {
 	if current.IsDefault && in.Status != consts.StatusEnabled {
 		return inputerror.Invalid("storage.default_cannot_disable")
 	}

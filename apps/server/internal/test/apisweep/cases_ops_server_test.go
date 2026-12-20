@@ -37,7 +37,7 @@ func opsRetireMasterKey(c *caseCtx) string {
 	for _, name := range []string{"reuseSeconds", "maxUses", "cacheInitialSeconds", "cacheExtendSeconds", "cacheMaxAgeSeconds", "cacheMaxEntries"} {
 		body[name] = before[name]
 	}
-	if opsPlatform(c, "POST /admin/server-center/encryption/save", nil, body).Code != consts.CodeSuccess {
+	if opsPlatform(c, "POST /admin/server-center/encryption/update", nil, body).Code != consts.CodeSuccess {
 		return ref
 	}
 	time.Sleep(opsRewrapRetireGap)

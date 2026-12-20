@@ -90,11 +90,8 @@ func TestEditingBuiltInDataKeepsTheSeedKeyUnlessTheTextChangedPostgres(t *testin
 		}
 		editMenu := func(title string) string {
 			t.Helper()
-			input := &model.MenuEditInput{Id: menu.Id, Pid: menu.Pid, Name: menu.Name, Title: title, Path: menu.Path, Component: menu.Component,
-				Icon: menu.Icon, Type: menu.Type, AuthCode: menu.AuthCode, Redirect: menu.Redirect, HideInMenu: menu.HideInMenu,
-				AffixTab: menu.AffixTab, KeepAlive: menu.KeepAlive, Link: menu.Link, IframeSrc: menu.IframeSrc, Status: menu.Status,
-				Remark: menu.Remark}
-			if err := Menu().Edit(ctx, input); err != nil {
+			input := &model.MenuUpdateInput{Id: menu.Id, MenuCreateInput: model.MenuCreateInput{Pid: menu.Pid, Name: menu.Name, Title: title, Path: menu.Path, Component: menu.Component, Icon: menu.Icon, Type: menu.Type, AuthCode: menu.AuthCode, Redirect: menu.Redirect, HideInMenu: menu.HideInMenu, AffixTab: menu.AffixTab, KeepAlive: menu.KeepAlive, Link: menu.Link, IframeSrc: menu.IframeSrc, Status: menu.Status, Remark: menu.Remark}}
+			if err := New().Update(ctx, input); err != nil {
 				t.Fatalf("edit built-in menu: %v", err)
 			}
 			stored, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Id: menu.Id}).Value("title")
@@ -122,8 +119,8 @@ func TestEditingBuiltInDataKeepsTheSeedKeyUnlessTheTextChangedPostgres(t *testin
 		}
 		editPost := func(name string) string {
 			t.Helper()
-			input := &model.PostEditInput{Id: post["id"].Int64(), Name: name, Code: post["code"].String(), Status: post["status"].Int(), Sort: new(post["sort"].Int()), Remark: post["remark"].String()}
-			if err := systemorg.Post().Edit(ctx, input); err != nil {
+			input := &model.PostUpdateInput{Id: post["id"].Int64(), PostCreateInput: model.PostCreateInput{Name: name, Code: post["code"].String(), Status: post["status"].Int(), Sort: new(post["sort"].Int()), Remark: post["remark"].String()}}
+			if err := systemorg.NewPostService().Update(ctx, input); err != nil {
 				t.Fatalf("edit built-in post: %v", err)
 			}
 			stored, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{TenantId: tenant, Id: post["id"].Int64()}).Value("name")

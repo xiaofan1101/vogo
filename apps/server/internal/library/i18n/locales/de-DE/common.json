@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "Beim Anlegen keinen ID-Wert angeben",
   "common.batch_id_invalid": "Der Stapelvorgang enthält eine ungültige ID.",
   "common.batch_ids_required": "Bitte wählen Sie mindestens einen Eintrag aus.",
   "common.batch_limit": "Ein Stapelvorgang kann höchstens 100 Einträge umfassen.",

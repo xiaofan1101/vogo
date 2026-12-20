@@ -36,12 +36,14 @@ const (
 // businessQueues 按概览展示顺序列出可查询和操作的队列；队列名称由前端按语言显示。
 var businessQueues = []string{QueueAttachment, QueueExport, QueueMonitorDelivery}
 
-type Service struct{}
+type Service struct {
+	exportTaskSvc *exporttask.Service
+}
 
-var service = &Service{}
-
-func QueueOps() *Service {
-	return service
+func New() *Service {
+	return &Service{
+		exportTaskSvc: exporttask.New(),
+	}
 }
 
 // 管理员在业务队列里取消、撤回时写进队列项 error 列的原因编码，text_params 写空对象。
@@ -291,7 +293,7 @@ func (s *Service) Retry(ctx context.Context, queue string, ids []int64, sessionV
 func (s *Service) retryOne(ctx context.Context, queue string, id, sessionVersion int64) error {
 	switch queue {
 	case QueueExport:
-		return exporttask.ExportTask().Retry(ctx, id, sessionVersion)
+		return s.exportTaskSvc.Retry(ctx, id, sessionVersion)
 	case QueueAttachment:
 		if err := s.checkAttachmentRetry(ctx, id); err != nil {
 			return err
@@ -316,7 +318,7 @@ func (s *Service) retryOne(ctx context.Context, queue string, id, sessionVersion
 func (s *Service) Cancel(ctx context.Context, queue string, ids []int64, pendingOnly bool) error {
 	switch queue {
 	case QueueExport:
-		return exporttask.ExportTask().BatchCancel(ctx, ids, pendingOnly)
+		return s.exportTaskSvc.BatchCancel(ctx, ids, pendingOnly)
 	case QueueAttachment:
 		return tenancy.Service().Batch(ctx, ids, s.cancelAttachmentQueueItem)
 	case QueueMonitorDelivery:

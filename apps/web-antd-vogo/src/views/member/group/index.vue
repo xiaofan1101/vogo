@@ -9,11 +9,12 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createMemberGroupApi,
   deleteMemberGroupApi,
   getMemberGroupListApi,
   getMemberMenuListApi,
-  saveMemberGroupApi,
   setMemberGroupStatusApi,
+  updateMemberGroupApi,
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
@@ -162,7 +163,10 @@ async function save() {
   }
   saving.value = true;
   try {
-    await saveMemberGroupApi(form);
+    const { id: recordId, ...writeFields } = form;
+    await (recordId
+      ? updateMemberGroupApi({ ...writeFields, id: recordId })
+      : createMemberGroupApi(writeFields));
     message.success($t('operations.common.operationSuccess'));
     open.value = false;
     await loadData();

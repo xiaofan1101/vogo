@@ -74,12 +74,12 @@ func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *mana
 }
 func (f *managedAPIFixture) register(ctx context.Context) error {
 	var err error
-	f.registration, err = OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Code: OpenAPIConfigRead, Name: "Read", AuthMode: "token", Status: 1})
+	f.registration, err = New().CreateAPI(ctx, model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRead, Name: "Read", AuthMode: "token", Status: 1})
 	return err
 }
 func (f *managedAPIFixture) issue(ctx context.Context) error {
 	var err error
-	f.token, f.plain, err = OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Test", RoleId: f.role, Status: 1, OpenAPIScope: f.scope})
+	f.token, f.plain, err = New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Test", RoleId: f.role, Status: 1, OpenAPIScope: f.scope})
 	return err
 }
 func TestManagedAPITokenRegistrationRevocationAndIsolationPostgres(t *testing.T) {
@@ -107,7 +107,7 @@ func TestManagedAPITokenRegistrationRevocationAndIsolationPostgres(t *testing.T)
 			return errors.New("anonymous private API accepted")
 		}
 		// Rotation must invalidate a previously authenticated in-memory identity too.
-		rotated, err := OpenAPIManagement().RotateToken(ctx, f.token)
+		rotated, err := New().RotateToken(ctx, f.token)
 		if err != nil {
 			return err
 		}
@@ -138,16 +138,16 @@ func TestManagedAPITokenRegistrationRevocationAndIsolationPostgres(t *testing.T)
 			return errors.New("expired token accepted")
 		}
 		// Cross-tenant identifiers must fail without mutating foreign records.
-		in := model.OpenAPITokenInput{Name: "Cross tenant", RoleId: 1, Status: 1, OpenAPIScope: f.scope}
-		if _, _, err := OpenAPIManagement().SaveToken(ctx, in); err == nil {
+		in := model.OpenAPITokenCreateInput{Name: "Cross tenant", RoleId: 1, Status: 1, OpenAPIScope: f.scope}
+		if _, _, err := New().CreateToken(ctx, in); err == nil {
 			return errors.New("cross-tenant role bound")
 		}
 		in.RoleId = f.role
 		in.ConfigAppId = 1
-		if _, _, err := OpenAPIManagement().SaveToken(ctx, in); err == nil {
+		if _, _, err := New().CreateToken(ctx, in); err == nil {
 			return errors.New("cross-tenant app bound")
 		}
-		items, _, err := OpenAPIManagement().Tokens(ctx, 1, 20, "")
+		items, _, err := New().Tokens(ctx, 1, 20, "")
 		if err != nil {
 			return err
 		}
@@ -155,13 +155,13 @@ func TestManagedAPITokenRegistrationRevocationAndIsolationPostgres(t *testing.T)
 			return errors.New("token listing crossed tenant boundary")
 		}
 		// 混入已不存在的 ID 时整批拒绝，Token 和它的定位记录都保留。
-		if err := OpenAPIManagement().DeleteToken(ctx, []int64{f.token, snowflake.GenID()}); err == nil {
+		if err := New().DeleteToken(ctx, []int64{f.token, snowflake.GenID()}); err == nil {
 			return errors.New("batch token delete accepted a missing token")
 		}
 		if kept, err := ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{TenantId: f.tenant, RecordId: f.token, Kind: "token"}).Count(); err != nil || kept != 1 {
 			return fmt.Errorf("rejected batch removed the token locator: count=%d err=%v", kept, err)
 		}
-		if err := OpenAPIManagement().DeleteToken(ctx, []int64{f.token}); err != nil {
+		if err := New().DeleteToken(ctx, []int64{f.token}); err != nil {
 			return err
 		}
 		count, err := ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{TenantId: f.tenant, RecordId: f.token, Kind: "token"}).Count()
@@ -179,16 +179,16 @@ func TestManagedAPIPublicScopeAndSuspensionPostgres(t *testing.T) {
 		if err := f.register(ctx); err != nil {
 			return fmt.Errorf("register API: %w", err)
 		}
-		input := model.OpenAPIRegistrationInput{Id: f.registration, Code: OpenAPIConfigRead, Name: "Public read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}
+		input := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRead, Name: "Public read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
 		wildcard := input
 		wildcard.NamespaceScopes = []string{"*"}
-		if _, err := OpenAPIManagement().SaveAPI(ctx, wildcard); err == nil {
+		if _, err := New().UpdateAPI(ctx, wildcard); err == nil {
 			return errors.New("public wildcard scope accepted")
 		}
-		if _, err := OpenAPIManagement().SaveAPI(ctx, input); err != nil {
+		if _, err := New().UpdateAPI(ctx, input); err != nil {
 			return err
 		}
-		list, err := OpenAPIManagement().APIs(ctx)
+		list, err := New().APIs(ctx)
 		if err != nil {
 			return err
 		}
@@ -212,13 +212,13 @@ func TestManagedAPIPublicScopeAndSuspensionPostgres(t *testing.T) {
 			return errors.New("public locator granted another API")
 		}
 		input.Status = 2
-		if _, err := OpenAPIManagement().SaveAPI(ctx, input); err != nil {
+		if _, err := New().UpdateAPI(ctx, input); err != nil {
 			return err
 		}
 		if _, err := RefreshManagedOpenAPIAccessTx(ctx, tx, access, OpenAPIConfigRead); err == nil {
 			return errors.New("public call survived registration suspension")
 		}
-		if err := OpenAPIManagement().DeleteAPI(ctx, []int64{f.registration}); err != nil {
+		if err := New().DeleteAPI(ctx, []int64{f.registration}); err != nil {
 			return err
 		}
 		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, "", key); err == nil {
@@ -236,27 +236,27 @@ func TestManagedAPISuspensionStillWorksAfterBusinessScopeRevocationPostgres(t *t
 		if err := f.issue(ctx); err != nil {
 			return err
 		}
-		publication := model.OpenAPIRegistrationInput{Id: f.registration, Code: OpenAPIConfigRead, Name: "Public", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}
-		if _, err := OpenAPIManagement().SaveAPI(ctx, publication); err != nil {
+		publication := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRead, Name: "Public", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
+		if _, err := New().UpdateAPI(ctx, publication); err != nil {
 			return err
 		}
 		if _, err := dao.ConfigApp.Ctx(ctx).TX(tx).Where(do.ConfigApp{TenantId: f.tenant, Id: f.app}).Data(do.ConfigApp{Status: 2}).Update(); err != nil {
 			return err
 		}
-		token := model.OpenAPITokenInput{Id: f.token, Name: "Suspended", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}
-		if _, secret, err := OpenAPIManagement().SaveToken(ctx, token); err != nil || secret != "" {
+		token := model.OpenAPITokenUpdateInput{Id: f.token, OpenAPITokenCreateInput: model.OpenAPITokenCreateInput{Name: "Suspended", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}}
+		if _, secret, err := New().UpdateToken(ctx, token); err != nil || secret != "" {
 			return fmt.Errorf("cannot suspend existing token without issuing a new secret: %w", err)
 		}
 		token.Status = 1
-		if _, _, err := OpenAPIManagement().SaveToken(ctx, token); err == nil {
+		if _, _, err := New().UpdateToken(ctx, token); err == nil {
 			return errors.New("re-enabled token with inactive business scope")
 		}
 		publication.Status = 2
-		if _, err := OpenAPIManagement().SaveAPI(ctx, publication); err != nil {
+		if _, err := New().UpdateAPI(ctx, publication); err != nil {
 			return err
 		}
 		publication.Status = 1
-		if _, err := OpenAPIManagement().SaveAPI(ctx, publication); err == nil {
+		if _, err := New().UpdateAPI(ctx, publication); err == nil {
 			return errors.New("re-enabled public API with inactive business scope")
 		}
 		return nil
@@ -275,7 +275,7 @@ func TestManagedAPIRotationRollsBackWhenLocatorIsMissingPostgres(t *testing.T) {
 		// Mirror the request transaction boundary: propagate the service error
 		// through a savepoint so the fixture transaction itself can inspect rollback.
 		if err := g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationNested}, func(ctx context.Context, _ gdb.TX) error {
-			_, err := OpenAPIManagement().RotateToken(ctx, f.token)
+			_, err := New().RotateToken(ctx, f.token)
 			return err
 		}); err == nil {
 			return errors.New("rotation accepted a missing locator")
@@ -383,7 +383,7 @@ func TestNamespaceOptionsListTheEnvironmentsEnabledNamespacesPostgres(t *testing
 			return err
 		}
 		names := func(keyword string) (string, error) {
-			options, err := OpenAPIManagement().Options(ctx, "namespace", keyword, f.env)
+			options, err := New().Options(ctx, "namespace", keyword, f.env)
 			if err != nil {
 				return "", err
 			}

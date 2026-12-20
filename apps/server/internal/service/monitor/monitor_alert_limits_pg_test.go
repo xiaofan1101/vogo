@@ -62,8 +62,8 @@ func useUpTenantAlertEmailBudget(t *testing.T, tenant string, count int) {
 	}
 }
 
-func monitorAlertRuleInput(name string, channel string, receivers ...string) *model.MonitorAlertRuleSaveInput {
-	return &model.MonitorAlertRuleSaveInput{Name: name, Metric: "cron.failed_count", Comparator: ">", Threshold: 1000,
+func monitorAlertRuleInput(name string, channel string, receivers ...string) *model.MonitorAlertRuleCreateInput {
+	return &model.MonitorAlertRuleCreateInput{Name: name, Metric: "cron.failed_count", Comparator: ">", Threshold: 1000,
 		WindowMinutes: 60, ConsecutiveHits: 1, CooldownSeconds: 300, Channels: []string{channel}, Receivers: receivers, Status: 1}
 }
 
@@ -101,13 +101,13 @@ func deliveryState(t *testing.T, id int64) (string, string) {
 // 现在与任务中心一致，邮件接收人必须是本租户启用用户的邮箱。
 func TestMonitorAlertEmailReceiversMustBeTenantUsersPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
-	if _, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput("外部邮箱", "email", "outsider@example.net")); err == nil || !strings.Contains(err.Error(), "本租户启用用户") {
+	if _, err := Default().AlertRuleCreate(tenant.ctx, monitorAlertRuleInput("外部邮箱", "email", "outsider@example.net")); err == nil || !strings.Contains(err.Error(), "本租户启用用户") {
 		t.Fatalf("an outside email receiver must be rejected, got %v", err)
 	}
-	if _, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput("本租户邮箱", "email", strings.ToUpper(tenant.email))); err != nil {
+	if _, err := Default().AlertRuleCreate(tenant.ctx, monitorAlertRuleInput("本租户邮箱", "email", strings.ToUpper(tenant.email))); err != nil {
 		t.Fatalf("a tenant user's email must be accepted: %v", err)
 	}
-	if _, err := Monitor().AlertChannelTest(tenant.ctx, "email", "outsider@example.net"); err == nil || !strings.Contains(err.Error(), "本租户启用用户") {
+	if _, err := Default().AlertChannelTest(tenant.ctx, "email", "outsider@example.net"); err == nil || !strings.Contains(err.Error(), "本租户启用用户") {
 		t.Fatalf("a test email to an outside address must be rejected before sending, got %v", err)
 	}
 }
@@ -117,7 +117,7 @@ func TestMonitorAlertEmailReceiversMustBeTenantUsersPostgres(t *testing.T) {
 func TestMonitorAlertTestEmailCountsTowardTheTenantBudgetPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	useUpTenantAlertEmailBudget(t, tenant.id, 100)
-	if _, err := Monitor().AlertChannelTest(tenant.ctx, "email", tenant.email); err == nil || !strings.Contains(err.Error(), "上限") {
+	if _, err := Default().AlertChannelTest(tenant.ctx, "email", tenant.email); err == nil || !strings.Contains(err.Error(), "上限") {
 		t.Fatalf("a test email after the tenant used its hourly budget must be refused, got %v", err)
 	}
 }
@@ -127,7 +127,7 @@ func TestMonitorAlertEmailDeliveriesAreScreenedPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	reachEveryTenantInOneRound(t)
 	outsider := insertQueuedMonitorEmail(t, tenant.id, "outsider@example.net")
-	if err := Monitor().ProcessAlertDeliveries(context.Background()); err != nil {
+	if err := Default().ProcessAlertDeliveries(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	monitorAlertDispatcher.Wait()
@@ -137,7 +137,7 @@ func TestMonitorAlertEmailDeliveriesAreScreenedPostgres(t *testing.T) {
 
 	useUpTenantAlertEmailBudget(t, tenant.id, 100)
 	overBudget := insertQueuedMonitorEmail(t, tenant.id, tenant.email)
-	if err := Monitor().ProcessAlertDeliveries(context.Background()); err != nil {
+	if err := Default().ProcessAlertDeliveries(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	monitorAlertDispatcher.Wait()
@@ -151,31 +151,34 @@ func TestMonitorAlertRulesAreCappedPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	fast := monitorAlertRuleInput("无冷却", "inbox", fmt.Sprint(tenant.user))
 	fast.CooldownSeconds = 0
-	if _, err := Monitor().AlertRuleSave(tenant.ctx, fast); err == nil {
+	if _, err := Default().AlertRuleCreate(tenant.ctx, fast); err == nil {
 		t.Fatal("a rule without a cooldown must be rejected")
 	}
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status)
 		SELECT $1::bigint+g,$2,'既有规则'||g,'cron.failed_count','>',1000,60,1,300,'[]'::jsonb,2 FROM generate_series(1,100) g`, snowflake.GenID()+1<<40, tenant.id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput("第 101 条", "inbox", fmt.Sprint(tenant.user))); err == nil || !strings.Contains(err.Error(), "上限") {
+	if _, err := Default().AlertRuleCreate(tenant.ctx, monitorAlertRuleInput("第 101 条", "inbox", fmt.Sprint(tenant.user))); err == nil || !strings.Contains(err.Error(), "上限") {
 		t.Fatalf("the 101st rule must be rejected, got %v", err)
 	}
 }
 
-// 修复前 id 为负数时用它直接当主键插入，建出的规则删不掉也改不了。按项目约定，id 不大于 0 一律新建并由服务端生成。
-func TestMonitorAlertRuleWithNegativeIdIsCreatedWithAServerIdPostgres(t *testing.T) {
+// 新增的规则使用服务端生成的主键，负数主键的修改不能新增规则。
+func TestMonitorAlertRuleRejectsNegativeUpdateIDPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	input := monitorAlertRuleInput("负数 ID", "inbox", fmt.Sprint(tenant.user))
-	input.Id = -1
-	id, err := Monitor().AlertRuleSave(tenant.ctx, input)
+
+	if _, err := Default().AlertRuleUpdate(tenant.ctx, &model.MonitorAlertRuleUpdateInput{Id: -1, MonitorAlertRuleCreateInput: *input}); err == nil {
+		t.Fatal("accepted a negative rule ID")
+	}
+	id, err := Default().AlertRuleCreate(tenant.ctx, input)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if id <= 0 {
 		t.Fatalf("the rule must get a server-generated id, got %d", id)
 	}
-	if err = Monitor().AlertRuleDelete(tenant.ctx, []int64{id}); err != nil {
+	if err = Default().AlertRuleDelete(tenant.ctx, []int64{id}); err != nil {
 		t.Fatalf("the created rule must be deletable: %v", err)
 	}
 }
@@ -194,7 +197,7 @@ func TestDisabledTenantsAreNotEvaluatedOrDeliveredPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(ctx, "UPDATE public.tenant SET status=2 WHERE id=$1", tenant.id); err != nil {
 		t.Fatal(err)
 	}
-	_ = Monitor().EvaluateAlerts(ctx)
+	_ = Default().EvaluateAlerts(ctx)
 	monitorAlertDispatcher.Wait()
 	evaluated, err := g.DB().GetValue(ctx, "SELECT last_evaluated_at FROM shared.monitor_alert_rule WHERE id=$1", rule)
 	if err != nil {
@@ -221,7 +224,7 @@ func TestAlertIncidentDetailLimitsDeliveriesPostgres(t *testing.T) {
 		SELECT $1::bigint+g,$2,$3,'inbox','sent',NOW()-g*INTERVAL '1 second' FROM generate_series(1,150) g`, snowflake.GenID()+1<<40, tenant.id, incident); err != nil {
 		t.Fatal(err)
 	}
-	item, err := Monitor().AlertIncidentDetail(tenant.ctx, incident)
+	item, err := Default().AlertIncidentDetail(tenant.ctx, incident)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +238,7 @@ func TestRemovingAlertRuleCancelsQueuedDeliveriesPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	ctx := context.Background()
 	for _, remove := range []string{"delete", "disable", "save-disabled"} {
-		id, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput("撤下规则-"+remove, "inbox", fmt.Sprint(tenant.user)))
+		id, err := Default().AlertRuleCreate(tenant.ctx, monitorAlertRuleInput("撤下规则-"+remove, "inbox", fmt.Sprint(tenant.user)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -250,13 +253,13 @@ func TestRemovingAlertRuleCancelsQueuedDeliveriesPostgres(t *testing.T) {
 		}
 		switch remove {
 		case "delete":
-			err = Monitor().AlertRuleDelete(tenant.ctx, []int64{id})
+			err = Default().AlertRuleDelete(tenant.ctx, []int64{id})
 		case "disable":
-			err = Monitor().AlertRuleStatus(tenant.ctx, []int64{id}, 2)
+			err = Default().AlertRuleStatus(tenant.ctx, []int64{id}, 2)
 		default:
 			input := monitorAlertRuleInput("撤下规则-"+remove, "inbox", fmt.Sprint(tenant.user))
-			input.Id, input.Status = id, 2
-			_, err = Monitor().AlertRuleSave(tenant.ctx, input)
+			input.Status = 2
+			_, err = Default().AlertRuleUpdate(tenant.ctx, &model.MonitorAlertRuleUpdateInput{Id: id, MonitorAlertRuleCreateInput: *input})
 		}
 		if err != nil {
 			t.Fatal(err)
@@ -328,7 +331,7 @@ func TestStaleTestEmailIsCancelledNotRequeuedPostgres(t *testing.T) {
 // 这条登记要改成已取消并写明原因：留在「发送中」会一直占着额度（直到 10 分钟后被当成中断取消），管理员也看不到失败原因。
 func TestFailedMonitorTestEmailIsCancelledAndReleasesTheBudgetPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
-	if _, err := Monitor().AlertChannelTest(tenant.ctx, "email", tenant.email); err == nil {
+	if _, err := Default().AlertChannelTest(tenant.ctx, "email", tenant.email); err == nil {
 		t.Fatal("a test email without a platform sender account must report the failure")
 	}
 	rows, err := g.DB().GetAll(context.Background(), "SELECT incident_id,channel,status,error FROM shared.monitor_alert_delivery WHERE tenant_id=$1", tenant.id)
@@ -357,18 +360,18 @@ func TestBatchAlertRuleSilencePostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	var ids []int64
 	for _, name := range []string{"批量静默一", "批量静默二"} {
-		id, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput(name, "email", tenant.email))
+		id, err := Default().AlertRuleCreate(tenant.ctx, monitorAlertRuleInput(name, "email", tenant.email))
 		if err != nil {
 			t.Fatal(err)
 		}
 		ids = append(ids, id)
 	}
 	until := time.Now().Add(time.Hour).Format(time.RFC3339)
-	if err := Monitor().AlertRuleSilence(tenant.ctx, []int64{ids[0], snowflake.GenID()}, until); err == nil {
+	if err := Default().AlertRuleSilence(tenant.ctx, []int64{ids[0], snowflake.GenID()}, until); err == nil {
 		t.Fatal("accepted a missing rule")
 	}
 	for _, ts := range []string{until, ""} {
-		if err := Monitor().AlertRuleSilence(tenant.ctx, ids, ts); err != nil {
+		if err := Default().AlertRuleSilence(tenant.ctx, ids, ts); err != nil {
 			t.Fatal(err)
 		}
 		for _, id := range ids {

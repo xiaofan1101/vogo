@@ -15,7 +15,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	api "vogo/api/admin/gencheck"
+	api "vogo/api/admin/gencheck/gen_control_matrix/v1"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/service/gencheck"
@@ -25,7 +25,7 @@ import (
 
 func TestGeneratedControlsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		service := gencheck.GenControlMatrix()
+		service := gencheck.NewGenControlMatrixService()
 		parent, child, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
@@ -42,7 +42,7 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		amount := "9007199254740993.1234"
 		now := gtime.New(time.Date(2025, 12, 22, 10, 30, 45, 0, time.FixedZone("UTC+8", 8*3600)))
 		small, qty, bigValue := -5, 4, int64(9007199254740993)
-		in := model.GenControlMatrixEditInput{
+		in := model.GenControlMatrixCreateInput{
 			Order: "reserved", Keyword: "line1\nline2", SmallSwitch: 1, Version: 4, SmallState: 1, IntState: 2, TextChoice: "1", SmallChoice: 2,
 			Name: "control", SmallValue: &small, Quantity: &qty, BigValue: &bigValue, Price: amount,
 			Memo: "备忘", Body: "<p><strong>安全</strong><script>alert(1)</script></p>", Icon: "lucide:circle", Color: "#12aB34",
@@ -52,7 +52,7 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 			Photo: photo, Photos: []string{str(photo), str(photo)}, FileId: file, Files: []string{str(file)}, Payload: gjson.New(map[string]any{"key": "value"}),
 			Phone: "13800000000", Email: "a@example.com", Ip: "2001:db8::1", IdentityCard: "11010119900101001X", Digits: "3", Amount: "10.52",
 		}
-		req := api.GenControlMatrixEditReq{Name: in.Name, Phone: in.Phone, Email: in.Email, Ip: in.Ip, IdentityCard: in.IdentityCard, Digits: in.Digits, Amount: in.Amount, Color: in.Color}
+		req := api.Fields{Name: in.Name, Phone: in.Phone, Email: in.Email, Ip: in.Ip, IdentityCard: in.IdentityCard, Digits: in.Digits, Amount: in.Amount, Color: in.Color}
 		if err := g.Validator().Data(req).Run(ctx); err != nil {
 			return fmt.Errorf("valid request: %w", err)
 		}
@@ -65,24 +65,24 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		if err := g.Validator().Data(req).Run(ctx); err == nil {
 			return fmt.Errorf("invalid phone accepted")
 		}
-		for name, change := range map[string]func(*model.GenControlMatrixEditInput){
-			"json size": func(v *model.GenControlMatrixEditInput) {
+		for name, change := range map[string]func(*model.GenControlMatrixCreateInput){
+			"json size": func(v *model.GenControlMatrixCreateInput) {
 				v.Payload = gjson.New([]string{strings.Repeat("文", 35000)})
 			},
-			"precision": func(v *model.GenControlMatrixEditInput) { v.Price = "1.23456" },
-			"bounds":    func(v *model.GenControlMatrixEditInput) { high := 31; v.SmallValue = &high },
-			"role":      func(v *model.GenControlMatrixEditInput) { v.Amount = "1.333" },
-			"rating":    func(v *model.GenControlMatrixEditInput) { v.Rating = 8 },
-			"switch":    func(v *model.GenControlMatrixEditInput) { v.Active = -1 },
-			"editor":    func(v *model.GenControlMatrixEditInput) { v.Body = strings.Repeat("文", 35000) },
+			"precision": func(v *model.GenControlMatrixCreateInput) { v.Price = "1.23456" },
+			"bounds":    func(v *model.GenControlMatrixCreateInput) { high := 31; v.SmallValue = &high },
+			"role":      func(v *model.GenControlMatrixCreateInput) { v.Amount = "1.333" },
+			"rating":    func(v *model.GenControlMatrixCreateInput) { v.Rating = 8 },
+			"switch":    func(v *model.GenControlMatrixCreateInput) { v.Active = -1 },
+			"editor":    func(v *model.GenControlMatrixCreateInput) { v.Body = strings.Repeat("文", 35000) },
 		} {
 			invalid := in
 			change(&invalid)
-			if err := service.Edit(ctx, invalid); err == nil {
+			if err := service.Create(ctx, invalid); err == nil {
 				return fmt.Errorf("invalid %s accepted", name)
 			}
 		}
-		if err := service.Edit(ctx, in); err != nil {
+		if err := service.Create(ctx, in); err != nil {
 			return fmt.Errorf("insert: %w", err)
 		}
 		list := model.GenControlMatrixListInput{Page: 1, PageSize: 10, Name: in.Name, BigValue: in.BigValue,
@@ -145,17 +145,17 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		if _, err := service.Detail(ctx, item.Id); err == nil {
 			return fmt.Errorf("unsafe JSON returned to browser")
 		}
-		edit := in
+		edit := model.GenControlMatrixUpdateInput{GenControlMatrixCreateInput: in}
 		zero := 0
 		edit.Id = item.Id
 		edit.Quantity = &zero
-		if err := service.Edit(ctx, edit); err == nil {
+		if err := service.Update(ctx, edit); err == nil {
 			return fmt.Errorf("accepted explicit zero for positive integer")
 		}
 		edit.Quantity = nil
 		edit.Day, edit.StartedAt, edit.ZonedAt, edit.Payload = nil, nil, nil, nil
 		edit.Id, edit.Price, edit.States, edit.Files, edit.Active = item.Id, "", nil, nil, 1
-		if err := service.Edit(ctx, edit); err != nil {
+		if err := service.Update(ctx, edit); err != nil {
 			return err
 		}
 		updated, err := service.Detail(ctx, item.Id)
@@ -169,11 +169,11 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{resource + ":deleted:list", resource + ":deleted:restore"}); err != nil {
 			return err
 		}
-		deleted, err := recycle.DeletedData().List(ctx, &model.DeletedDataListInput{Resource: resource, Keyword: in.Name, Page: 1, PageSize: 10})
+		deleted, err := recycle.New().List(ctx, &model.DeletedDataListInput{Resource: resource, Keyword: in.Name, Page: 1, PageSize: 10})
 		if err != nil || deleted.Total != 1 || deleted.Items[0].Values["body"] != item.Body {
 			return fmt.Errorf("recycle bin should show the list summary: %+v %v", deleted, err)
 		}
-		if err := recycle.DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: resource, Ids: []int64{item.Id}}); err != nil {
+		if err := recycle.New().Restore(ctx, &model.DeletedDataMutationInput{Resource: resource, Ids: []int64{item.Id}}); err != nil {
 			return err
 		}
 		restored, err := service.Detail(ctx, item.Id)
@@ -181,7 +181,7 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 			return fmt.Errorf("restoring changed rich text: %+v %v", restored, err)
 		}
 		in.Choice, in.Enabled = 1, false // 与无关的组合和条件索引错开
-		err = service.Edit(ctx, in)
+		err = service.Create(ctx, in)
 		if msg, ok := inputerror.Message(err); !ok || !strings.HasSuffix(msg.Key, ".name_unique") {
 			return fmt.Errorf("duplicate name missing field-specific error: %+v %v", msg, err)
 		}

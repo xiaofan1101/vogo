@@ -146,7 +146,7 @@ func ClearedAccountMfaColumns() g.Map {
 
 // AdminMfaRequiredTx 返回租户是否要求后台账号开启二次验证（security.mfa.requireAdmin，平台和每个租户分别设置）。
 func AdminMfaRequiredTx(ctx context.Context, tx gdb.TX, tenantId string) bool {
-	return systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, systemconfig.AdminMfaRequiredKey, false)
+	return configSvc.RuntimeBoolForTenantTx(ctx, tx, tenantId, systemconfig.AdminMfaRequiredKey, false)
 }
 
 // AccountMfaSetupRequiredTx 合并账号要求和租户策略，仅约束尚未绑定验证器的后台账号。
@@ -163,11 +163,13 @@ func AccountMfaSetupRequired(mfaEnabledAt *gtime.Time, tenantRequires func() boo
 }
 
 // AccountMfaRate 限制绑定、重新生成恢复码和操作复核时的动态码尝试，按账号计数，持有会话的人也不能借此爆破动态码。
-// 和核对当前密码一样，只有动态码错了才占次数（见 verifyAttempt）。
-func AccountMfaRate(ctx context.Context, tenantId string, userId int64) (*verifyAttempt, error) {
+// 和核对当前密码一样，只有动态码错了才占次数（见 VerifyAttempt）。
+func AccountMfaRate(ctx context.Context, tenantId string, userId int64) (*VerifyAttempt, error) {
 	return startVerifyAttempt(ctx, tenantId, "account-mfa", userId)
 }
 
 func AccountMfaCodeError() error {
 	return inputerror.Invalid("auth.mfa_code_incorrect")
 }
+
+var configSvc = systemconfig.New()

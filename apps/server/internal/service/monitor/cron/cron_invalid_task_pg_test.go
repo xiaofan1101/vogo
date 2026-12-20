@@ -24,7 +24,7 @@ func TestInvalidCronTaskDoesNotBlockOtherTasksPostgres(t *testing.T) {
 		return err
 	})
 	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		return CronEngine().scheduleDueCronTx(ctx, tx, tenant, now)
+		return Default().scheduleDueCronTx(ctx, tx, tenant, now)
 	})
 	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		queued, err := tx.Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_cron_log WHERE tenant_id=$1 AND task_id=$2`, tenant, valid).Value()

@@ -34,7 +34,7 @@ func TestExecutionDetailKeepsShardsRunByADeletedAgentPostgres(t *testing.T) {
 			return err
 		}
 
-		detail, err := JobCenter().ExecutionDetail(ctx, fixture.ExecutionId)
+		detail, err := Default().ExecutionDetail(ctx, fixture.ExecutionId)
 
 		if err != nil {
 			return err

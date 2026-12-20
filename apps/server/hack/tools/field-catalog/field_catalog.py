@@ -259,7 +259,7 @@ for path, methods in SPEC['paths'].items():
      if prop in ('page','pageSize','sortBy','sortDirection','filters') or (prop=='pid' and GENERATED[owner].get('treePid')):continue
      field=GENERATED[owner]['queryFields'].get(prop,prop)
      queries[prop]=add_field(owner,field)
-    elif method=='post' and (path.endswith('/edit') and prop!='id' or path.endswith('/status') and prop=='status'):
+    elif method=='post' and (path.endswith(('/create','/update')) and prop!='id' or path.endswith('/status') and prop=='status'):
      inputs[prop]=add_field(owner,prop,writable=True)
     continue
    if prop in STRUCTURAL or prop in CONTROL:continue
@@ -419,11 +419,10 @@ for route,(owner,outputs) in AGGREGATES.items():
  ROUTES[route]={'resource':owner,'inputs':{},'queries':{},'outputs':outputs,'recordKey':'','operation':'aggregate'}
 # Authority catalogs remain available to authorized role managers, while the
 # role's ordinary business fields use the same rules as the list/editor.
-# Role profile and its four permission kinds are saved atomically through one route.
-ROUTES['POST /admin/role/permissions'] = {**ROUTES['POST /admin/role/permissions'], 'operation': 'role-permissions-save'}
+# Each role write saves the profile and its four permission kinds atomically.
 role_outputs = ROUTES['GET /admin/role/list']['outputs']
 ROUTES['GET /admin/role/workspace'] = {'resource': 'system:role', 'inputs': {}, 'queries': {}, 'outputs': {'role.' + path.removeprefix('items[].'): ref for path, ref in role_outputs.items() if path.startswith('items[].')}, 'recordKey': 'id', 'operation': 'role-workspace'}
-for route in ['POST /admin/role/permissions', 'GET /admin/role/workspace']:
+for route in ['POST /admin/role/permissions/create', 'POST /admin/role/permissions/update', 'GET /admin/role/workspace']:
  EXCLUSIONS.pop(route, None)
 # Shard attempts return the same attempt rows as the execution detail's attempts[]:
 # they must use the detail's attempts.* fields, not the execution's own same-named fields.

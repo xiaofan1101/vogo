@@ -33,7 +33,7 @@ func TestUserEditKeepsDepartmentWithinDataScopePostgres(t *testing.T) {
 			return err
 		}
 		name := fmt.Sprintf("scope_user_%d", own)
-		err := User().Edit(ctx, &model.UserEditInput{Username: name + "_x", Password: "ScopeUser-9274!", RealName: "范围外", Status: 1, DeptId: other})
+		err := Default().Create(ctx, &model.UserCreateInput{Username: name + "_x", Password: "ScopeUser-9274!", RealName: "范围外", Status: 1, DeptId: other})
 		if err == nil || !strings.Contains(err.Error(), "无部门数据权限") {
 			t.Fatalf("a manager limited to their department must not create users elsewhere, got %v", err)
 		}
@@ -41,21 +41,21 @@ func TestUserEditKeepsDepartmentWithinDataScopePostgres(t *testing.T) {
 		if err := setActorUserFieldsEditable(ctx, tx, f.Actor); err != nil {
 			return err
 		}
-		err = User().Edit(ctx, &model.UserEditInput{Id: -1, Username: name + "_neg", Password: "ScopeUser-9274!", RealName: "范围外", Status: 1, DeptId: other})
+		err = Default().Update(ctx, &model.UserUpdateInput{Id: -1, UserCreateInput: model.UserCreateInput{Username: name + "_neg", Password: "ScopeUser-9274!", RealName: "范围外", Status: 1, DeptId: other}})
 		if err == nil {
 			return fmt.Errorf("a negative user id must be rejected instead of creating a user outside the data scope")
 		}
 		if n, countErr := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Username: name + "_neg"}).Count(); countErr != nil || n != 0 {
 			return fmt.Errorf("a negative user id must not create an account, count=%d err=%v", n, countErr)
 		}
-		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "ScopeUser-9274!", RealName: "范围内", Status: 1, DeptId: own}); err != nil {
+		if err := Default().Create(ctx, &model.UserCreateInput{Username: name, Password: "ScopeUser-9274!", RealName: "范围内", Status: 1, DeptId: own}); err != nil {
 			return err
 		}
 		created, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Username: name}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		err = User().Edit(ctx, &model.UserEditInput{Id: created.Int64(), Username: name, RealName: "范围内", Status: 1, DeptId: other})
+		err = Default().Update(ctx, &model.UserUpdateInput{Id: created.Int64(), UserCreateInput: model.UserCreateInput{Username: name, RealName: "范围内", Status: 1, DeptId: other}})
 		if err == nil || !strings.Contains(err.Error(), "无部门数据权限") {
 			t.Fatalf("a manager limited to their department must not move users elsewhere, got %v", err)
 		}
@@ -81,7 +81,7 @@ func TestUnassignedAndNegativeDepartmentsNeedTheWholeDataScopePostgres(t *testin
 			return err
 		}
 		name := fmt.Sprintf("unassigned_%d", own)
-		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "ScopeUser-9274!", RealName: "范围内", Status: 1, DeptId: own}); err != nil {
+		if err := Default().Create(ctx, &model.UserCreateInput{Username: name, Password: "ScopeUser-9274!", RealName: "范围内", Status: 1, DeptId: own}); err != nil {
 			return err
 		}
 		created, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Username: name}).Fields("id").Value()
@@ -91,12 +91,12 @@ func TestUnassignedAndNegativeDepartmentsNeedTheWholeDataScopePostgres(t *testin
 		for _, deptId := range []int64{0, -1} {
 			attempts := map[string]func() error{
 				"create": func() error {
-					return User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("%s_%d", name, -deptId), Password: "ScopeUser-9274!", RealName: "范围外", Status: 1, DeptId: deptId})
+					return Default().Create(ctx, &model.UserCreateInput{Username: fmt.Sprintf("%s_%d", name, -deptId), Password: "ScopeUser-9274!", RealName: "范围外", Status: 1, DeptId: deptId})
 				},
 				"edit": func() error {
-					return User().Edit(ctx, &model.UserEditInput{Id: created.Int64(), Username: name, RealName: "范围内", Status: 1, DeptId: deptId})
+					return Default().Update(ctx, &model.UserUpdateInput{Id: created.Int64(), UserCreateInput: model.UserCreateInput{Username: name, RealName: "范围内", Status: 1, DeptId: deptId}})
 				},
-				"batch": func() error { return User().SetDept(ctx, []int64{created.Int64()}, deptId) },
+				"batch": func() error { return Default().SetDept(ctx, []int64{created.Int64()}, deptId) },
 			}
 			for action, attempt := range attempts {
 				if err := attempt(); err == nil {
@@ -115,10 +115,10 @@ func TestUnassignedAndNegativeDepartmentsNeedTheWholeDataScopePostgres(t *testin
 		if err := setActorUserFieldsEditable(ctx, tx, f.Actor); err != nil {
 			return err
 		}
-		if err := User().SetDept(ctx, []int64{created.Int64()}, 0); err != nil {
+		if err := Default().SetDept(ctx, []int64{created.Int64()}, 0); err != nil {
 			return fmt.Errorf("a manager with the whole data scope must unassign the department, got %v", err)
 		}
-		if err := User().Edit(ctx, &model.UserEditInput{Username: name + "_all", Password: "ScopeUser-9274!", RealName: "未分配", Status: 1, DeptId: -1}); err == nil {
+		if err := Default().Create(ctx, &model.UserCreateInput{Username: name + "_all", Password: "ScopeUser-9274!", RealName: "未分配", Status: 1, DeptId: -1}); err == nil {
 			return fmt.Errorf("a negative department must be rejected even with the whole data scope")
 		}
 		return nil

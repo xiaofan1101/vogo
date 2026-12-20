@@ -62,7 +62,7 @@ func insertRestoreMember(t *testing.T, tenantID string, id int64, username, phon
 func runMemberRestores(t *testing.T, ctx context.Context) {
 	t.Helper()
 	for range 10 {
-		processed, err := TenantBackup().ProcessMemberRestore(ctx)
+		processed, err := Default().ProcessMemberRestore(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -137,7 +137,7 @@ func TestMemberProfileRestoreRestoresProfilesAndRecordsSkipsPostgres(t *testing.
 	for _, n := range []int64{1, 2, 3, 4, 5, 7, 8, 1} {
 		ids = append(ids, fmt.Sprint(m(n)))
 	}
-	created, err := TenantBackup().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeMembers, MemberIds: ids})
+	created, err := Default().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeMembers, MemberIds: ids})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestMemberProfileRestoreRestoresProfilesAndRecordsSkipsPostgres(t *testing.
 		t.Errorf("another tenant's member with the same id must not change, got %v", got.Map())
 	}
 
-	detail, err := TenantBackup().MemberRestoreDetail(viewerContext("zh-CN"), created.Id)
+	detail, err := Default().MemberRestoreDetail(viewerContext("zh-CN"), created.Id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,11 +233,11 @@ func TestMemberProfileRestoreResumesBatchesWithoutRepeatingPostgres(t *testing.T
 		t.Fatal(err)
 	}
 	execMemberSQL(t, tenantID, `UPDATE tenant_member SET nickname='错的昵称' WHERE tenant_id=$1 AND id <> $2`, tenantID, members[5])
-	created, err := TenantBackup().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged})
+	created, err := Default().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = TenantBackup().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged})
+	_, err = Default().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged})
 	if e := bizfixture.ExpectClientError(err, tenantTaskInProgressKey); e != nil {
 		t.Fatal(e)
 	}
@@ -251,11 +251,11 @@ func TestMemberProfileRestoreResumesBatchesWithoutRepeatingPostgres(t *testing.T
 		return nil
 	}
 	t.Cleanup(func() { memberRestoreBatchSize, memberRestoreBatchHook = previousSize, nil })
-	if _, err := TenantBackup().ProcessMemberRestore(ctx); err == nil {
+	if _, err := Default().ProcessMemberRestore(ctx); err == nil {
 		t.Fatal("the interrupted attempt must report its error")
 	}
 	memberRestoreBatchHook = nil
-	interrupted, err := TenantBackup().MemberRestoreDetail(ctx, created.Id)
+	interrupted, err := Default().MemberRestoreDetail(ctx, created.Id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestMemberProfileRestoreResumesBatchesWithoutRepeatingPostgres(t *testing.T
 	}
 	runMemberRestores(t, ctx)
 
-	done, err := TenantBackup().MemberRestoreDetail(ctx, created.Id)
+	done, err := Default().MemberRestoreDetail(ctx, created.Id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestMemberProfileRestoreFailsAfterTheAttemptLimitPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	created, err := TenantBackup().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged})
+	created, err := Default().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestMemberProfileRestoreFailsAfterTheAttemptLimitPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	runMemberRestores(t, ctx)
-	list, err := TenantBackup().ListMemberRestores(viewerContext("zh-CN"), &model.TenantMemberRestoreListInput{BackupId: backup.Id, Page: 1, PageSize: 10})
+	list, err := Default().ListMemberRestores(viewerContext("zh-CN"), &model.TenantMemberRestoreListInput{BackupId: backup.Id, Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +327,7 @@ func TestMemberProfileRestoreRejectsAPurgedTenantPostgres(t *testing.T) {
 		purge_after=NOW()-INTERVAL '1 minute' WHERE id=$1`, tenantID); err != nil {
 		t.Fatal(err)
 	}
-	_, err = TenantBackup().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged})
+	_, err = Default().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged})
 	if e := bizfixture.ExpectClientError(err, "backup.tenant_purged_cannot_restore"); e != nil {
 		t.Fatal(e)
 	}

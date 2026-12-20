@@ -36,7 +36,7 @@ func TestDictOptionsInheritPlatformDictionariesPostgres(t *testing.T) {
 	reservedType := createPlatformDict(t, tenantID, "sys_platform_dict")
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
-	options, err := DictData().Options(ctx, []string{"sys_user_gender", platformType, reservedType, "missing_type"})
+	options, err := NewDictDataService().Options(ctx, []string{"sys_user_gender", platformType, reservedType, "missing_type"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,21 +55,21 @@ func TestDictOptionsInheritPlatformDictionariesPostgres(t *testing.T) {
 	// 租户不能占用 sys_ 前缀：内置字典、平台的普通 sys_ 字典和平台还没有的 sys_ 编码，
 	// 新建、导入、把自己的字典改成这种编码都要拒绝。
 	ownType := fmt.Sprintf("own_dict_%d", snowflake.GenID())
-	if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "自有字典", Type: ownType, Status: 1}); err != nil {
+	if err := NewDictTypeService().Create(ctx, &model.DictTypeCreateInput{Name: "自有字典", Type: ownType, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
 	ownId := dictTypeIdForTenant(t, ctx, tenantID, ownType)
 	for _, reserved := range []string{"sys_user_gender", reservedType, fmt.Sprintf("sys_tenant_dict_%d", snowflake.GenID())} {
 		attempts := map[string]func() error{
 			"create": func() error {
-				return DictType().Edit(ctx, &model.DictTypeEditInput{Name: "平台编码", Type: reserved, Status: 1})
+				return NewDictTypeService().Create(ctx, &model.DictTypeCreateInput{Name: "平台编码", Type: reserved, Status: 1})
 			},
 			"import": func() error {
-				_, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{{Name: "平台编码", Type: reserved, Status: 1}}})
+				_, err := NewDictTypeService().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{{Name: "平台编码", Type: reserved, Status: 1}}})
 				return err
 			},
 			"rename": func() error {
-				return DictType().Edit(ctx, &model.DictTypeEditInput{Id: ownId, Name: "自有字典", Type: reserved, Status: 1})
+				return NewDictTypeService().Update(ctx, &model.DictTypeUpdateInput{Id: ownId, DictTypeCreateInput: model.DictTypeCreateInput{Name: "自有字典", Type: reserved, Status: 1}})
 			},
 		}
 		for name, attempt := range attempts {
@@ -78,7 +78,7 @@ func TestDictOptionsInheritPlatformDictionariesPostgres(t *testing.T) {
 			}
 		}
 	}
-	if options, err = DictData().Options(ctx, []string{"sys_user_gender", reservedType}); err != nil {
+	if options, err = NewDictDataService().Options(ctx, []string{"sys_user_gender", reservedType}); err != nil {
 		t.Fatal(err)
 	}
 	if got := dictOptionValues(options["sys_user_gender"]) + "|" + dictOptionValues(options[reservedType]); got != "0,1,2|1" {
@@ -86,13 +86,13 @@ func TestDictOptionsInheritPlatformDictionariesPostgres(t *testing.T) {
 	}
 
 	// 租户建立同编码字典后覆盖平台的普通字典，缓存随之失效。
-	if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "等级", Type: platformType, Status: 1}); err != nil {
+	if err := NewDictTypeService().Create(ctx, &model.DictTypeCreateInput{Name: "等级", Type: platformType, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err := DictData().Edit(ctx, &model.DictDataEditInput{DictType: platformType, Label: "特级", Value: "9", Status: 1}); err != nil {
+	if err := NewDictDataService().Create(ctx, &model.DictDataCreateInput{DictType: platformType, Label: "特级", Value: "9", Status: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if options, err = DictData().Options(ctx, []string{platformType}); err != nil {
+	if options, err = NewDictDataService().Options(ctx, []string{platformType}); err != nil {
 		t.Fatal(err)
 	}
 	if got := dictOptionValues(options[platformType]); got != "9" {
@@ -100,10 +100,10 @@ func TestDictOptionsInheritPlatformDictionariesPostgres(t *testing.T) {
 	}
 
 	// 停用的字典类型不再下发数据，也不回退到平台字典。
-	if err := DictType().SetStatus(ctx, []int64{dictTypeIdForTenant(t, ctx, tenantID, platformType)}, 2); err != nil {
+	if err := NewDictTypeService().SetStatus(ctx, []int64{dictTypeIdForTenant(t, ctx, tenantID, platformType)}, 2); err != nil {
 		t.Fatal(err)
 	}
-	if options, err = DictData().Options(ctx, []string{platformType}); err != nil {
+	if options, err = NewDictDataService().Options(ctx, []string{platformType}); err != nil {
 		t.Fatal(err)
 	}
 	if got := dictOptionValues(options[platformType]); got != "" {
@@ -123,10 +123,10 @@ func createPlatformDict(t *testing.T, tenantID, codePrefix string) string {
 		}
 	})
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
-	if err := DictType().Edit(platformCtx, &model.DictTypeEditInput{Name: "平台等级", Type: platformType, Status: 1}); err != nil {
+	if err := NewDictTypeService().Create(platformCtx, &model.DictTypeCreateInput{Name: "平台等级", Type: platformType, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err := DictData().Edit(platformCtx, &model.DictDataEditInput{DictType: platformType, Label: "一级", Value: "1", Status: 1}); err != nil {
+	if err := NewDictDataService().Create(platformCtx, &model.DictDataCreateInput{DictType: platformType, Label: "一级", Value: "1", Status: 1}); err != nil {
 		t.Fatal(err)
 	}
 	return platformType
@@ -148,13 +148,13 @@ func dictTypeIdForTenant(t *testing.T, ctx context.Context, tenantID, dictType s
 func TestDictDataRejectsDuplicateValuePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		dictType := fmt.Sprintf("dup_dict_%d", snowflake.GenID())
-		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "重复值测试", Type: dictType, Status: 1}); err != nil {
+		if err := NewDictTypeService().Create(ctx, &model.DictTypeCreateInput{Name: "重复值测试", Type: dictType, Status: 1}); err != nil {
 			return err
 		}
-		if err := DictData().Edit(ctx, &model.DictDataEditInput{DictType: dictType, Label: "一", Value: "1", Status: 1}); err != nil {
+		if err := NewDictDataService().Create(ctx, &model.DictDataCreateInput{DictType: dictType, Label: "一", Value: "1", Status: 1}); err != nil {
 			return err
 		}
-		err := DictData().Edit(ctx, &model.DictDataEditInput{DictType: dictType, Label: "二", Value: "1", Status: 1})
+		err := NewDictDataService().Create(ctx, &model.DictDataCreateInput{DictType: dictType, Label: "二", Value: "1", Status: 1})
 		if err == nil || !strings.Contains(err.Error(), "字典值已存在") {
 			t.Fatalf("duplicate dictionary value must be rejected, got %v", err)
 		}
@@ -200,7 +200,7 @@ func TestDictOptionsPlatformChangeReachesInheritingTenantsPostgres(t *testing.T)
 	platformType := createPlatformDict(t, tenantID, "inherit_cache")
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
-	options, err := DictData().Options(ctx, []string{platformType})
+	options, err := NewDictDataService().Options(ctx, []string{platformType})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,10 +217,10 @@ func TestDictOptionsPlatformChangeReachesInheritingTenantsPostgres(t *testing.T)
 		t.Fatalf("the tenant must have cached the inherited dictionary, exists=%d err=%v", exists, err)
 	}
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
-	if err := DictData().Edit(platformCtx, &model.DictDataEditInput{DictType: platformType, Label: "二级", Value: "2", Sort: new(1), Status: 1}); err != nil {
+	if err := NewDictDataService().Create(platformCtx, &model.DictDataCreateInput{DictType: platformType, Label: "二级", Value: "2", Sort: new(1), Status: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if options, err = DictData().Options(ctx, []string{platformType}); err != nil {
+	if options, err = NewDictDataService().Options(ctx, []string{platformType}); err != nil {
 		t.Fatal(err)
 	}
 	if got := dictOptionValues(options[platformType]); got != "1,2" {
@@ -234,7 +234,7 @@ func TestDictOptionsCacheOnlyDefinedTypesPostgres(t *testing.T) {
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
 	unknown := fmt.Sprintf("missing_%d", snowflake.GenID())
-	options, err := DictData().Options(ctx, []string{unknown, "sys_user_gender"})
+	options, err := NewDictDataService().Options(ctx, []string{unknown, "sys_user_gender"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +255,7 @@ func TestDictOptionsCacheOnlyDefinedTypesPostgres(t *testing.T) {
 			t.Fatalf("cache entry for %s: exists=%d, want %d", dictType, exists, want)
 		}
 	}
-	if _, err := DictData().Options(ctx, []string{"Bad Type!"}); err == nil {
+	if _, err := NewDictDataService().Options(ctx, []string{"Bad Type!"}); err == nil {
 		t.Fatal("a dictionary code outside the allowed characters must be rejected")
 	}
 }

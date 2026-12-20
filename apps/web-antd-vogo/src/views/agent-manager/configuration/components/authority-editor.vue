@@ -5,7 +5,7 @@ import { computed, reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { saveCertificateAuthorityApi } from '#/api/agent-manager';
+import { createCertificateAuthorityApi, updateCertificateAuthorityApi } from '#/api/agent-manager';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
@@ -54,7 +54,10 @@ async function saveAuthority() {
   if (!(await validateEditorForm(authorityFormRef.value))) return;
   saving.value = true;
   try {
-    await saveCertificateAuthorityApi({ ...authorityForm });
+    const { id: recordId, ...writeFields } = { ...authorityForm };
+    await (recordId
+      ? updateCertificateAuthorityApi({ ...writeFields, id: recordId })
+      : createCertificateAuthorityApi(writeFields));
     message.success($t('agent-manager.common.saved'));
     authorityForm.privateKeyPem = '';
     authorityEditorOpen.value = false;

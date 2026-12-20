@@ -9,7 +9,10 @@ const api = vi.hoisted(() => ({ users: vi.fn(), edit: vi.fn() }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/system/user', () => ({ getUserListApi: api.users }));
-vi.mock('#/api/notification-center/notice', () => ({ editNoticeApi: api.edit }));
+vi.mock('#/api/notification-center/notice', () => ({
+  createNoticeApi: api.edit,
+  updateNoticeApi: api.edit,
+}));
 vi.mock('#/api/notification-center', () => ({
   getMessageTemplatesApi: vi.fn(),
   getNotificationChannelOptionsApi: vi.fn(),

@@ -50,7 +50,7 @@ func TestOperationLogModuleOptionsListEveryModuleByName(t *testing.T) {
 
 // 模块只能从列表里选；不认识的模块直接报错，不当成「没有记录」。
 func TestOperationLogListRejectsUnknownModule(t *testing.T) {
-	_, err := OperLog().List(context.Background(), &model.OperLogListInput{Page: 1, PageSize: 10, Module: "no-such-module"})
+	_, err := NewOperLogService().List(context.Background(), &model.OperLogListInput{Page: 1, PageSize: 10, Module: "no-such-module"})
 
 	message, ok := inputerror.Message(err)
 	if !ok || message.Key != "monitor.oper_module_invalid" {

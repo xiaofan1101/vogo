@@ -20,7 +20,7 @@ func TestManagedClientReportsMissingConfigAppPostgres(t *testing.T) {
 			TenantId: consts.DefaultTenantId, Code: systemopenapi.OpenAPIConfigRead, RegistrationId: snowflake.GenID(),
 			OpenAPIScope: model.OpenAPIScope{ConfigAppId: snowflake.GenID(), ConfigEnvironmentId: snowflake.GenID()},
 		}
-		_, err := ConfigCenter().ManagedClient(systemopenapi.WithOpenAPIAccess(ctx, access))
+		_, err := New().ManagedClient(systemopenapi.WithOpenAPIAccess(ctx, access))
 		return bizfixture.ExpectClientError(err, "config_center.app_not_found")
 	})
 }

@@ -22,12 +22,11 @@ import (
 	tenantvalidation "vogo/internal/library/tenancy/validation"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemconfig "vogo/internal/service/system/config"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
 	"vogo/utility/snowflake"
 )
 
-func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListInput) (*model.CommerceOrderListOutput, error) {
+func (s *Service) OrderList(ctx context.Context, req *model.CommerceOrderListInput) (*model.CommerceOrderListOutput, error) {
 	// 软删除条件在这里显式带上表别名；关联的租户表、套餐表也有 deleted_at，ORM 自动追加的不带别名条件会引起列名歧义。
 	query := pgmodel.Public(ctx, dao.TenantOrder).As("o").Unscoped().WhereNull("o.deleted_at")
 	if req.TenantId != "" {
@@ -62,7 +61,7 @@ func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListI
 	return &model.CommerceOrderListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCreateInput) (*model.CommerceOrderCreateOutput, error) {
+func (s *Service) OrderCreate(ctx context.Context, req *model.CommerceOrderCreateInput) (*model.CommerceOrderCreateOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -133,7 +132,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 }
 
 // OrderPay 后台确认订单收款：核实款项到账后登记收款凭证，订单按已支付开通。不向任何第三方发起请求。
-func (s *sCommerce) OrderPay(ctx context.Context, req *model.CommerceOrderPayInput) (*model.CommerceOrderPayOutput, error) {
+func (s *Service) OrderPay(ctx context.Context, req *model.CommerceOrderPayInput) (*model.CommerceOrderPayOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -166,7 +165,7 @@ func (s *sCommerce) OrderPay(ctx context.Context, req *model.CommerceOrderPayInp
 
 // completeOrderPayment 记录一笔到账并开通订单。manual 非空表示后台登记收款凭证的手工确认：
 // 已支付订单不再重复登记，同一渠道的凭证号已登记过时拒绝；渠道回调传 nil，重复到达的回调按幂等成功返回。
-func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider, providerTradeNo string, manual *manualPaymentConfirmation) (*model.CommerceOrderPayOutput, error) {
+func (s *Service) completeOrderPayment(ctx context.Context, orderId, provider, providerTradeNo string, manual *manualPaymentConfirmation) (*model.CommerceOrderPayOutput, error) {
 	callbackKey, err := NormalizePaymentCallbackKey(provider, providerTradeNo)
 	if err != nil {
 		return nil, err
@@ -304,12 +303,12 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 	}
 	// 订单可能换了套餐，能否自定义品牌随之变化。
 	if paidTenantId != "" {
-		tenancy.AfterCommit(ctx, func(ctx context.Context) { systemconfig.Config().InvalidatePublicProfile(ctx, paidTenantId) })
+		tenancy.AfterCommit(ctx, func(ctx context.Context) { s.configSvc.InvalidatePublicProfile(ctx, paidTenantId) })
 	}
 	return &result, nil
 }
 
-func (s *sCommerce) completeOrderPaymentByOrderNo(ctx context.Context, provider, orderNo, providerTradeNo string, amountCents int64) (*model.CommerceOrderPayOutput, error) {
+func (s *Service) completeOrderPaymentByOrderNo(ctx context.Context, provider, orderNo, providerTradeNo string, amountCents int64) (*model.CommerceOrderPayOutput, error) {
 	var order struct {
 		Id          string `json:"id"`
 		AmountCents int64  `json:"amount_cents"`

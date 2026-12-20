@@ -15,7 +15,7 @@ import (
 func TestRuntimeConfigUsesTenantValuesOrDefaultPostgres(t *testing.T) {
 	bizfixture.UseRetiredFileConfig(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		value, err := systemconfig.Config().RuntimeStringForTenantStrict(ctx, consts.DefaultTenantId, "missing.current.config", "local")
+		value, err := systemconfig.New().RuntimeStringForTenantStrict(ctx, consts.DefaultTenantId, "missing.current.config", "local")
 		if err != nil {
 			return err
 		}

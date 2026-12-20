@@ -36,7 +36,7 @@ type attachmentDeleteQueueItem struct {
 }
 
 // ProcessDeleteQueue 使用短事务逐项抢占，远端 HTTP/本地文件删除在事务外执行。
-func (s *sAttachment) ProcessDeleteQueue(ctx context.Context) error {
+func (s *Service) ProcessDeleteQueue(ctx context.Context) error {
 	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
@@ -62,7 +62,7 @@ func (s *sAttachment) ProcessDeleteQueue(ctx context.Context) error {
 	return nil
 }
 
-func (s *sAttachment) ClaimAttachmentDeleteQueueItem(ctx context.Context, tenantId string) (item attachmentDeleteQueueItem, found bool, claimed bool, err error) {
+func (s *Service) ClaimAttachmentDeleteQueueItem(ctx context.Context, tenantId string) (item attachmentDeleteQueueItem, found bool, claimed bool, err error) {
 	err = WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 			Fields("id, driver, path, url, status").
@@ -125,7 +125,7 @@ func (s *sAttachment) ClaimAttachmentDeleteQueueItem(ctx context.Context, tenant
 	return
 }
 
-func (s *sAttachment) finishAttachmentDeleteQueueItem(ctx context.Context, tenantId string, queueId int64, leaseAt *gtime.Time, deleteErr error) error {
+func (s *Service) finishAttachmentDeleteQueueItem(ctx context.Context, tenantId string, queueId int64, leaseAt *gtime.Time, deleteErr error) error {
 	return WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		data := do.SysAttachmentDeleteQueue{ProcessedAt: gtime.Now(), Status: AttachmentQueueStatusDone, Error: "", TextParams: i18n.ParamsJSON(nil)}
 		if deleteErr != nil {
@@ -156,7 +156,7 @@ func (s *sAttachment) finishAttachmentDeleteQueueItem(ctx context.Context, tenan
 }
 
 // Delete 删除附件
-func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
+func (s *Service) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -180,7 +180,7 @@ func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
 }
 
 // DeleteGeneratedForTenant 幂等删除系统生成附件，供已完成租户校验的内部任务清理使用。
-func (s *sAttachment) DeleteGeneratedForTenant(ctx context.Context, tenantId string, ids []int64) error {
+func (s *Service) DeleteGeneratedForTenant(ctx context.Context, tenantId string, ids []int64) error {
 	if strings.TrimSpace(tenantId) == "" {
 		return inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
 	}
@@ -192,7 +192,7 @@ func (s *sAttachment) DeleteGeneratedForTenant(ctx context.Context, tenantId str
 // SoftDeleteUnreferencedForTenant 软删除一个不再被任何记录引用的附件（会员注销后清理头像使用）：进回收站，文件保留，
 // 管理员可以恢复或永久删除。deleted_by 留空：这是系统代会员删除的，不记在某个管理员名下；也不能记为 0，0 表示系统生成的文件，不进回收站。
 // 仍有记录引用（其他会员头像、图库、合同、发票等）或附件已不存在时返回错误、不删除。
-func (s *sAttachment) SoftDeleteUnreferencedForTenant(ctx context.Context, tenantId string, id int64) error {
+func (s *Service) SoftDeleteUnreferencedForTenant(ctx context.Context, tenantId string, id int64) error {
 	if strings.TrimSpace(tenantId) == "" {
 		return inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
 	}

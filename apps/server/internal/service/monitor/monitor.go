@@ -21,22 +21,31 @@ import (
 	"vogo/internal/model"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
+	sessionservice "vogo/internal/service/system/session"
 )
 
-type sMonitor struct {
+type MonitorService struct {
+	configSvc           *systemconfig.Service
+	monitorTelemetrySvc *MonitorTelemetryService
+	onlineSvc           *sessionservice.Service
+
 	startTime   time.Time
 	cpuMu       sync.Mutex
 	lastCPUTime time.Duration
 	lastCPUWall time.Time
 }
 
-var monitorService = &sMonitor{startTime: time.Now()}
+var monitorService = &MonitorService{
+	configSvc:           systemconfig.New(),
+	monitorTelemetrySvc: DefaultTelemetry(),
+	onlineSvc:           sessionservice.New(),
+	startTime:           time.Now()}
 
-func Monitor() *sMonitor { return monitorService }
+func Default() *MonitorService { return monitorService }
 
-func (s *sMonitor) GetServerInfo(ctx context.Context) (*model.ServerInfoOutput, error) {
+func (s *MonitorService) GetServerInfo(ctx context.Context) (*model.ServerInfoOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	threshold := systemconfig.Config().RuntimeInt(ctx, "monitor.slowRequestThresholdMs", 1000)
+	threshold := s.configSvc.RuntimeInt(ctx, "monitor.slowRequestThresholdMs", 1000)
 	if threshold < 1 {
 		threshold = 1000
 	}
@@ -102,7 +111,7 @@ func buildMemoryInfo(mem runtime.MemStats) model.MemoryInfo {
 	}
 }
 
-func (s *sMonitor) buildCPUInfo() model.CpuInfo {
+func (s *MonitorService) buildCPUInfo() model.CpuInfo {
 	var usage syscall.Rusage
 	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &usage); err != nil {
 		return model.CpuInfo{}

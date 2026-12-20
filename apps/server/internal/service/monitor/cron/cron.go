@@ -28,15 +28,17 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sCron struct{}
-
-var cronService = &sCron{}
-
-func Cron() *sCron {
-	return cronService
+type CronService struct {
+	cronEngineSvc *CronEngineService
 }
 
-func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, error) {
+func NewCronService() *CronService {
+	return &CronService{
+		cronEngineSvc: Default(),
+	}
+}
+
+func (s *CronService) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, error) {
 	var row logquery.Row
 	if err := dao.SysCronLog.Ctx(ctx).
 		Fields(logquery.ItemFields).
@@ -52,7 +54,7 @@ func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, er
 }
 
 // List 获取定时任务分页列表
-func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.CronListOutput, error) {
+func (s *CronService) List(ctx context.Context, req *model.CronListInput) (*model.CronListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -147,13 +149,13 @@ func fillCronLastRuns(ctx context.Context, tenantId string, items []model.CronIt
 }
 
 // cronScheduleChanged 判断这次修改是否影响调度：调用目标、表达式、错过执行策略、并发和启停。
-func cronScheduleChanged(task cronDefinition, next *model.CronEditInput) bool {
+func cronScheduleChanged(task cronDefinition, next *model.CronUpdateInput) bool {
 	return task.InvokeTarget != strings.TrimSpace(next.InvokeTarget) || task.CronExpression != strings.TrimSpace(next.CronExpression) ||
 		task.MisfirePolicy != next.MisfirePolicy || task.Concurrent != next.Concurrent || task.Status != next.Status
 }
 
-// Edit writes the definition and invalidates pending/running work atomically.
-func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
+// Create writes the definition and invalidates pending/running work atomically.
+func (s *CronService) Create(ctx context.Context, req *model.CronCreateInput) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	if err := validateCronInvocationScope(tenant, req.InvokeTarget); err != nil {
 		return err
@@ -164,48 +166,73 @@ func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
 	if req.MisfirePolicy != 0 && req.MisfirePolicy != 1 {
 		return inputerror.Invalid("cron.misfire_policy_invalid")
 	}
-	if err := CronEngine().ValidateTask(ctx, req.InvokeTarget, req.CronExpression); err != nil {
+	if err := s.cronEngineSvc.ValidateTask(ctx, req.InvokeTarget, req.CronExpression); err != nil {
 		return err
 	}
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		data := do.SysCron{Name: req.Name, GroupName: req.GroupName, InvokeTarget: strings.TrimSpace(req.InvokeTarget),
 			CronExpression: strings.TrimSpace(req.CronExpression), MisfirePolicy: req.MisfirePolicy, Concurrent: req.Concurrent,
 			Status: req.Status, Remark: req.Remark, UpdatedBy: bizctx.UserID(ctx)}
-		if req.Id > 0 {
-			task, err := cronDefinitionTx(ctx, tx, tenant, req.Id)
-			if err != nil {
-				return err
-			}
-			if task.Id == 0 {
-				return inputerror.Invalid("cron.task_not_found")
-			}
-			current, err := dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Fields("name,remark").One()
-			if err != nil {
-				return err
-			}
-			data.Name = i18n.KeepSeedKey(current["name"].String(), req.Name)
-			data.Remark = i18n.KeepSeedKey(current["remark"].String(), req.Remark)
-			// 只改名称、分组、排序、备注时不影响调度，不打断排队或运行中的执行。
-			if !cronScheduleChanged(task, req) {
-				return cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Data(data).Update())
-			}
-			data.DefinitionVersion = task.DefinitionVersion + 1
-			if err := cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Data(data).Update()); err != nil {
-				return err
-			}
-			if err := resetCronNextTriggerTx(ctx, tx, tenant, req.Id); err != nil {
-				return err
-			}
-			return cancelCronExecutionsTx(ctx, tx, tenant, req.Id)
-		}
+
 		data.Id, data.TenantId, data.CreatedBy, data.DefinitionVersion = snowflake.GenID(), tenant, bizctx.UserID(ctx), 1
 		return cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Data(data).Insert())
 	})
 }
 
+// Update writes the definition and invalidates pending/running work atomically.
+func (s *CronService) Update(ctx context.Context, req *model.CronUpdateInput) error {
+	if req.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	if err := validateCronInvocationScope(tenant, req.InvokeTarget); err != nil {
+		return err
+	}
+	if req.Status != consts.StatusEnabled && req.Status != consts.StatusDisabled {
+		return inputerror.Invalid("cron.task_status_invalid")
+	}
+	if req.MisfirePolicy != 0 && req.MisfirePolicy != 1 {
+		return inputerror.Invalid("cron.misfire_policy_invalid")
+	}
+	if err := s.cronEngineSvc.ValidateTask(ctx, req.InvokeTarget, req.CronExpression); err != nil {
+		return err
+	}
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		data := do.SysCron{Name: req.Name, GroupName: req.GroupName, InvokeTarget: strings.TrimSpace(req.InvokeTarget),
+			CronExpression: strings.TrimSpace(req.CronExpression), MisfirePolicy: req.MisfirePolicy, Concurrent: req.Concurrent,
+			Status: req.Status, Remark: req.Remark, UpdatedBy: bizctx.UserID(ctx)}
+
+		task, err := cronDefinitionTx(ctx, tx, tenant, req.Id)
+		if err != nil {
+			return err
+		}
+		if task.Id == 0 {
+			return inputerror.Invalid("cron.task_not_found")
+		}
+		current, err := dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Fields("name,remark").One()
+		if err != nil {
+			return err
+		}
+		data.Name = i18n.KeepSeedKey(current["name"].String(), req.Name)
+		data.Remark = i18n.KeepSeedKey(current["remark"].String(), req.Remark)
+		// 只改名称、分组、排序、备注时不影响调度，不打断排队或运行中的执行。
+		if !cronScheduleChanged(task, req) {
+			return cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Data(data).Update())
+		}
+		data.DefinitionVersion = task.DefinitionVersion + 1
+		if err := cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Data(data).Update()); err != nil {
+			return err
+		}
+		if err := resetCronNextTriggerTx(ctx, tx, tenant, req.Id); err != nil {
+			return err
+		}
+		return cancelCronExecutionsTx(ctx, tx, tenant, req.Id)
+	})
+}
+
 // Delete retains historical execution snapshots, cancels queued executions and
 // asks current owners to stop via the same persistent cancellation flag.
-func (s *sCron) Delete(ctx context.Context, ids []int64) error {
+func (s *CronService) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -239,7 +266,7 @@ func (s *sCron) Delete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sCron) SetStatus(ctx context.Context, ids []int64, status int) error {
+func (s *CronService) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return inputerror.Invalid("cron.task_status_invalid")
 	}
@@ -262,7 +289,7 @@ func (s *sCron) SetStatus(ctx context.Context, ids []int64, status int) error {
 				return err
 			}
 			if status == consts.StatusEnabled {
-				if err := CronEngine().ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
+				if err := s.cronEngineSvc.ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
 					return err
 				}
 			}

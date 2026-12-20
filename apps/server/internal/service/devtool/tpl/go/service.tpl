@@ -25,12 +25,10 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type s{{.EntityName}} struct{}
+type {{.EntityName}}Service struct{}
 
-var {{.VarName}}Service = &s{{.EntityName}}{}
-
-func {{.EntityName}}() *s{{.EntityName}} {
-	return {{.VarName}}Service
+func New{{.EntityName}}Service() *{{.EntityName}}Service {
+ return &{{.EntityName}}Service{}
 }
 
 // init 登记这张表：租户业务表白名单（租户备份、恢复、数据导出和清理按它逐表处理）、软删除表（引用它的关系要求父记录有效），
@@ -57,7 +55,7 @@ func init() {
 }
 
 // ListQuery 为页面和后台导出使用同一租户条件、业务筛选和创建时间区间。
-func (s *s{{.EntityName}}) ListQuery(ctx context.Context, input model.{{.EntityName}}ListInput) (*gdb.Model,error) {
+func (s *{{.EntityName}}Service) ListQuery(ctx context.Context, input model.{{.EntityName}}ListInput) (*gdb.Model,error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
  createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
@@ -108,7 +106,7 @@ func (s *s{{.EntityName}}) ListQuery(ctx context.Context, input model.{{.EntityN
 
 // List 分页查询：搜索栏的字段、「更多筛选」（listfilter/catalog.json 的 {{.Resource}} 项）和创建时间区间
 // （createdFrom 包含、createdTo 不包含）。数字和布尔条件没传时不加；数字区间两端都包含，时间、日期区间终点不包含。
-func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}ListInput) (*model.{{.EntityName}}ListOutput, error) {
+func (s *{{.EntityName}}Service) List(ctx context.Context, input model.{{.EntityName}}ListInput) (*model.{{.EntityName}}ListOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	ctx,err:=listfilter.WithSort(ctx,"{{.Resource}}",input.SortBy,input.SortDirection)
  if err!=nil{return nil,err}
@@ -203,7 +201,7 @@ func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}
 }
 
 // Detail 按 id 取当前租户的一条记录，作编辑表单的初值；列表只返回进列表的字段，不能拿列表行当初值。
-func (s *s{{.EntityName}}) Detail(ctx context.Context, id int64) (*model.{{.EntityName}}DetailOutput, error) {
+func (s *{{.EntityName}}Service) Detail(ctx context.Context, id int64) (*model.{{.EntityName}}DetailOutput, error) {
 	var detail *model.{{.EntityName}}DetailOutput
 	if err := dao.{{.EntityName}}.Ctx(ctx).
 		Where(do.{{.EntityName}}{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
@@ -230,12 +228,40 @@ func (s *s{{.EntityName}}) Detail(ctx context.Context, id int64) (*model.{{.Enti
 	return detail, nil
 }
 
-// Edit 只写编辑表单里的字段（EditColumns），其他列不动；编辑时前端用 Detail 的完整数据作初值，提交的就是库里的现值或改后的值。
-// 要编辑的记录已被删除时报错，不能当作保存成功。{{if .EditReferences}}引用列先锁住父记录、检查它还在（0 表示没有引用），
-// 删除父记录时的引用检查等这次保存提交后再查。{{end}}
-func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}EditInput) error {
-	tenantID := bizctx.TenantIDOrDefault(ctx)
-	userID := bizctx.UserID(ctx)
+func (s *{{.EntityName}}Service) Create(ctx context.Context, input model.{{.EntityName}}CreateInput) error {
+ return s.withWrite(ctx,0,input,func(ctx context.Context,tx gdb.TX,tenantID string,input model.{{.EntityName}}CreateInput{{if .EditManualOrder}}, position any{{end}}) error {
+ userID:=bizctx.UserID(ctx)
+ _, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).Data(do.{{.EntityName}}{
+			Id: snowflake.GenID(),
+			TenantId: tenantID,{{range .EditColumns}}
+			{{.GoName}}: {{if eq .Name "sort"}}position{{else if .IsArray}}gjson.New(input.{{.GoName}}){{else if .Decimal}}genfield.DecimalValue(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
+			CreatedBy: userID,
+		}).Insert()
+		return err
+ })
+}
+
+func (s *{{.EntityName}}Service) Update(ctx context.Context, fields model.{{.EntityName}}UpdateInput) error {
+ if fields.Id<=0 {return inputerror.Invalid("{{.Keys.IdRequired}}")}
+ return s.withWrite(ctx,fields.Id,fields.{{.EntityName}}CreateInput,func(ctx context.Context,tx gdb.TX,tenantID string,input model.{{.EntityName}}CreateInput{{if .EditManualOrder}}, position any{{end}}) error {
+ userID:=bizctx.UserID(ctx)
+ {{if .HasNullableEdit}}
+            // DO 的时间和 JSON 列是具体指针，不能承载 gdb.Raw("NULL")。按 DAO 列名在同一条更新里区分未提交和明确清空。
+            columns:=dao.{{.EntityName}}.Columns()
+            {{end}}
+            result, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).
+				Where(do.{{.EntityName}}{Id: fields.Id, TenantId: tenantID}).
+				{{if .HasNullableEdit}}OmitNilData().Data({{else}}Data(do.{{.EntityName}}{ {{end}}{{range .EditColumns}}
+                    {{if $.HasNullableEdit}}columns.{{.GoName}},{{else}}{{.GoName}}:{{end}} {{if eq .Name "sort"}}position{{else if .NullablePointer}}genfield.UpdateNullable(ctx,"{{$.Resource}}","{{.TsName}}", input.{{.GoName}}){{else if .IsArray}}gjson.New(input.{{.GoName}}){{else if .Decimal}}genfield.DecimalValue(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
+					{{if .HasNullableEdit}}columns.UpdatedBy, userID,{{else}}UpdatedBy: userID,}{{end}}).Update()
+			return pgmodel.RequireAffected(result, err, 1, "relations.record_missing")
+ })
+}
+
+// withWrite 在同一租户事务内校验引用、树结构和排序，再执行对应的写入。
+func (s *{{.EntityName}}Service) withWrite(ctx context.Context, recordID int64, input model.{{.EntityName}}CreateInput, persist func(context.Context,gdb.TX,string,model.{{.EntityName}}CreateInput{{if .EditManualOrder}},any{{end}}) error) error {
+ tenantID := bizctx.TenantIDOrDefault(ctx)
+
     {{- range .EditColumns}}
     {{- if .TimestampWithoutZone}}
     // 无时区列按 UTC 存储，与区间查询和驱动读取时采用的时区一致。
@@ -314,7 +340,7 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
                 UNION ALL SELECT n.id,b.height+1 FROM "{{.Table}}" n JOIN branch b ON n."{{.TreePID.Name}}"=b.id
                 WHERE b.id>0 AND n.tenant_id=? AND n.deleted_at IS NULL AND b.height<64
             ) SELECT bool_or(COALESCE(pid,0) = 0) AND NOT bool_or(id = ?)
-                AND max(depth)+(SELECT max(height) FROM branch)<=64 FROM parents`, tenantID, input.{{.TreePID.GoName}}, tenantID, input.Id,tenantID,input.Id)
+                AND max(depth)+(SELECT max(height) FROM branch)<=64 FROM parents`, tenantID, input.{{.TreePID.GoName}}, tenantID, recordID,tenantID,recordID)
 			if err!=nil {return err}
 			if !ok.Bool() {return inputerror.Invalid("{{.TreeCycleKey}}")}
 		}
@@ -322,30 +348,13 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
  {{if or (gt .ManualOrderMinimum 0) (eq .ManualOrderLimit 0)}}
  if input.Sort != nil && (*input.Sort < {{.ManualOrderMinimum}} || *input.Sort > {{.ManualOrderLimit}}) {return inputerror.Invalid("list_filter.order_invalid")}
  {{end}}
- position,orderErr:=pgmodel.ManualOrder(dao.{{.EntityName}}.Ctx(ctx).TX(tx).Where(do.{{.EntityName}}{TenantId:tenantID}){{if and .IsTree .TreePID.IsEdit}}.Where("{{.TreePID.Name}}",input.{{.TreePID.GoName}}){{end}},input.Sort,input.Id==0,{{.ManualOrderLimit}})
+ position,orderErr:=pgmodel.ManualOrder(dao.{{.EntityName}}.Ctx(ctx).TX(tx).Where(do.{{.EntityName}}{TenantId:tenantID}){{if and .IsTree .TreePID.IsEdit}}.Where("{{.TreePID.Name}}",input.{{.TreePID.GoName}}){{end}},input.Sort,recordID==0,{{.ManualOrderLimit}})
  if orderErr!=nil{return orderErr}
  {{if gt .ManualOrderMinimum 0}}if n,ok:=position.(int);ok && n<{{.ManualOrderMinimum}} {position={{.ManualOrderMinimum}}}{{end}}
  {{if eq .ManualOrderLimit 0}}if n,ok:=position.(int);ok && n>0 {return inputerror.Invalid("list_filter.order_full")}{{end}}
  {{end}}
- if input.Id > 0 {
-            {{if .HasNullableEdit}}
-            // DO 的时间和 JSON 列是具体指针，不能承载 gdb.Raw("NULL")。按 DAO 列名在同一条更新里区分未提交和明确清空。
-            columns:=dao.{{.EntityName}}.Columns()
-            {{end}}
-            result, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).
-				Where(do.{{.EntityName}}{Id: input.Id, TenantId: tenantID}).
-				{{if .HasNullableEdit}}OmitNilData().Data({{else}}Data(do.{{.EntityName}}{ {{end}}{{range .EditColumns}}
-                    {{if $.HasNullableEdit}}columns.{{.GoName}},{{else}}{{.GoName}}:{{end}} {{if eq .Name "sort"}}position{{else if .NullablePointer}}genfield.UpdateNullable(ctx,"{{$.Resource}}","{{.TsName}}", input.{{.GoName}}){{else if .IsArray}}gjson.New(input.{{.GoName}}){{else if .Decimal}}genfield.DecimalValue(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
-					{{if .HasNullableEdit}}columns.UpdatedBy, userID,{{else}}UpdatedBy: userID,}{{end}}).Update()
-			return pgmodel.RequireAffected(result, err, 1, "relations.record_missing")
-		}
-		_, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).Data(do.{{.EntityName}}{
-			Id: snowflake.GenID(),
-			TenantId: tenantID,{{range .EditColumns}}
-			{{.GoName}}: {{if eq .Name "sort"}}position{{else if .IsArray}}gjson.New(input.{{.GoName}}){{else if .Decimal}}genfield.DecimalValue(input.{{.GoName}}){{else}}input.{{.GoName}}{{end}},{{end}}
-			CreatedBy: userID,
-		}).Insert()
-		return err
+return persist(ctx,tx,tenantID,input{{if .EditManualOrder}},position{{end}})
+
 	})
     {{- if .UniqueIndexes}}
     return genfield.UniqueError(err, "{{.Table}}", map[string]string{
@@ -357,7 +366,7 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
 }
 
 // Delete 逐条锁住记录、检查有没有别的数据还引用它，再记下删除人并软删除；已经不在的记录跳过。
-func (s *s{{.EntityName}}) Delete(ctx context.Context, ids []int64) error {
+func (s *{{.EntityName}}Service) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -399,7 +408,7 @@ func (s *s{{.EntityName}}) Delete(ctx context.Context, ids []int64) error {
 }
 {{if .HasStatus}}
 // SetStatus 批量改状态；有记录已被删除时整批不改。
-func (s *s{{.EntityName}}) SetStatus(ctx context.Context, ids []int64, status {{.Status.GoType}}) error {
+func (s *{{.EntityName}}Service) SetStatus(ctx context.Context, ids []int64, status {{.Status.GoType}}) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err

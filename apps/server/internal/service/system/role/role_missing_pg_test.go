@@ -17,7 +17,7 @@ import (
 // 修复前这条提示用了通用错误码，接口把它当内部错误，返回 500「系统内部错误」。
 func TestRoleStatusReportsMissingRolePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture) error {
-		err := Role().SetStatus(ctx, []int64{snowflake.GenID()}, consts.StatusDisabled)
+		err := New().SetStatus(ctx, []int64{snowflake.GenID()}, consts.StatusDisabled)
 		return bizfixture.ExpectClientError(err, "role.not_found")
 	})
 }
@@ -25,7 +25,7 @@ func TestRoleStatusReportsMissingRolePostgres(t *testing.T) {
 // 删除不存在的角色同样提示「角色不存在」，不报 500。
 func TestRoleDeleteReportsMissingRolePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture) error {
-		err := Role().Delete(ctx, []int64{snowflake.GenID()})
+		err := New().Delete(ctx, []int64{snowflake.GenID()})
 		return bizfixture.ExpectClientError(err, "role.not_found")
 	})
 }
@@ -33,7 +33,7 @@ func TestRoleDeleteReportsMissingRolePostgres(t *testing.T) {
 // 预览数据范围时选的账号不存在，按「账号不可用」拒绝，不报 500。
 func TestRoleScopePreviewReportsMissingUserPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture) error {
-		_, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: snowflake.GenID(), DataScope: systemaccess.DataScopeAll})
+		_, err := New().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: snowflake.GenID(), DataScope: systemaccess.DataScopeAll})
 		return bizfixture.ExpectClientError(err, "role.preview_user_unavailable")
 	})
 }

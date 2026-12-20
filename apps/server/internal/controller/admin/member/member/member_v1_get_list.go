@@ -1,0 +1,22 @@
+package member
+
+import (
+	"context"
+
+	"vogo/api/admin/member/member/v1"
+	"vogo/internal/library/listfilter"
+	"vogo/internal/library/pgmodel"
+)
+
+func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (res *v1.GetListRes, err error) {
+	ctx, sortErr := listfilter.WithSort(ctx, "member", req.SortBy, req.SortDirection)
+	if sortErr != nil {
+		return nil, sortErr
+	}
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
+	output, err := c.memberSvc.List(ctx, mapMemberListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapMemberListOutput(output), nil
+}

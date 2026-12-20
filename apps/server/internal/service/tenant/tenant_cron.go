@@ -23,13 +23,14 @@ import (
 	"vogo/internal/service/notification/inbox"
 )
 
-type sTenantCron struct{}
+type TenantCronService struct {
+	noticeSvc *notificationservice.NoticeService
+}
 
-var tenantCronService = &sTenantCron{}
-
-// TenantCron 返回租户定时任务服务实例
-func TenantCron() *sTenantCron {
-	return tenantCronService
+func NewTenantCronService() *TenantCronService {
+	return &TenantCronService{
+		noticeSvc: notificationservice.NewNoticeService(),
+	}
 }
 
 // CheckExpire 检查并更新租户到期状态
@@ -37,7 +38,7 @@ func TenantCron() *sTenantCron {
 // 逻辑：
 //  1. 状态为启用（1）且 expire_at <= now → 更新为已过期（3）
 //  2. 状态为已过期（3）且 expire_at + grace_days <= now → 更新为停用（2）
-func (s *sTenantCron) CheckExpire(ctx context.Context) error {
+func (s *TenantCronService) CheckExpire(ctx context.Context) error {
 	now := gtime.Now().Time
 
 	// 1. 启用 → 已过期：expire_at 已过且尚未进入宽限期计算
@@ -76,7 +77,7 @@ func (s *sTenantCron) CheckExpire(ctx context.Context) error {
 
 // NotifyExpiring checks the current seven-day reminder stage. A distinct expiry
 // and recipient identify an event; retries reuse the inbox's durable source key.
-func (s *sTenantCron) NotifyExpiring(ctx context.Context) error {
+func (s *TenantCronService) NotifyExpiring(ctx context.Context) error {
 	now := time.Now().UTC()
 	deadline := now.AddDate(0, 0, 7)
 	cursor := ""
@@ -117,7 +118,7 @@ type expiryReminderTenant struct {
 	ExpireAt *gtime.Time `json:"expire_at"`
 }
 
-func (s *sTenantCron) notifyExpiringTenant(ctx context.Context, tenant expiryReminderTenant, now, deadline time.Time) (bool, error) {
+func (s *TenantCronService) notifyExpiringTenant(ctx context.Context, tenant expiryReminderTenant, now, deadline time.Time) (bool, error) {
 	handled := false
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant.Id})
 	message := newExpiryReminderMessage(tenant)
@@ -146,7 +147,7 @@ func (s *sTenantCron) notifyExpiringTenant(ctx context.Context, tenant expiryRem
 		firstDelivered = firstDelivered[:0]
 		for _, user := range recipients {
 			key := fmt.Sprintf("tenant-expiry:7d:%s:%d", tenant.ExpireAt.Time.UTC().Format(time.RFC3339Nano), user.Id)
-			created, err := notificationservice.Notice().RecordSystemInboxOnce(ctx, tenant.Id, "system", key, user.Id, message.Notice)
+			created, err := s.noticeSvc.RecordSystemInboxOnce(ctx, tenant.Id, "system", key, user.Id, message.Notice)
 			if err != nil {
 				return err
 			}

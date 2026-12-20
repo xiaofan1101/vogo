@@ -75,10 +75,10 @@ func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
 	media := func(s any) any {
 		return map[string]any{"content": map[string]any{"application/json": map[string]any{"schema": s}}}
 	}
-	for _, op := range []string{"list", "edit", "detail"} {
+	for _, op := range []string{"list", "create", "update", "detail"} {
 		method := "get"
 		request := map[string]any{"x-permission": "gencheck:admin-notice:" + op}
-		if op == "edit" {
+		if op == "create" || op == "update" {
 			method = "post"
 			request["requestBody"] = media(schema)
 		} else {
@@ -116,7 +116,7 @@ func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
 	read(filepath.Join(root, "internal/library/fieldpolicy/catalog.json"), &catalog)
 	list := catalog.Routes["GET /admin/gencheck/check/list"]
 	detail := catalog.Routes["GET /admin/gencheck/check/detail"]
-	edit := catalog.Routes["POST /admin/gencheck/check/edit"]
+	edit := catalog.Routes["POST /admin/gencheck/check/update"]
 	for _, key := range strings.Split(names, ",") {
 		ref := "gencheck:admin-notice." + key
 		if list.Outputs["items[]."+key] != ref || detail.Outputs[key] != ref || list.Queries[key] != ref || edit.Inputs[key] != ref || list.Outputs["total"] != "" {

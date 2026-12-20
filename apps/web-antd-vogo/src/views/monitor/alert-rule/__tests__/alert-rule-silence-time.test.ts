@@ -36,7 +36,8 @@ vi.mock('#/components/table-status-switch.vue', () => ({ default: { render: () =
 vi.mock('#/api/monitor/operations', () => ({
   deleteAlertRuleApi: vi.fn(),
   getAlertRuleListApi: api.list,
-  saveAlertRuleApi: api.save,
+  createAlertRuleApi: api.save,
+  updateAlertRuleApi: api.save,
   setAlertRuleStatusApi: vi.fn(),
   silenceAlertRuleApi: vi.fn(),
   testAlertChannelApi: vi.fn(),

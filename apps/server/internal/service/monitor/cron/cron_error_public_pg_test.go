@@ -17,11 +17,11 @@ import (
 // 数据库错误带完整 SQL 和数值参数，gerror 还带 Go 堆栈和构建机路径。现在入库的是通用原因的编码，完整诊断只写服务端日志。
 func TestCronFailureStoresAPublicErrorPostgres(t *testing.T) {
 	ctx, tenant, id, handler := newCronQueueFixture(t)
-	engine := &sCronEngine{registry: map[string]CronFunc{handler: func(context.Context) error {
+	engine := &CronEngineService{registry: map[string]CronFunc{handler: func(context.Context) error {
 		return gerror.WrapCode(gcode.CodeDbOperationError, errors.New("pq: canceling statement due to statement timeout"),
 			`SELECT "id" FROM "sys_cron" WHERE "tenant_id"='x' AND "id"=4242`)
 	}}}
-	if err := Cron().RunNow(ctx, id, "cron-public-error-0001"); err != nil {
+	if err := NewCronService().RunNow(ctx, id, "cron-public-error-0001"); err != nil {
 		t.Fatal(err)
 	}
 	var run cronExecution

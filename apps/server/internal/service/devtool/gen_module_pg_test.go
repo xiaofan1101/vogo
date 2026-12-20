@@ -27,6 +27,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/hack/contract"
 	"vogo/internal/model"
 	"vogo/internal/service/gencheck"
 	"vogo/internal/service/system/recycle"
@@ -34,14 +35,35 @@ import (
 )
 
 func TestGeneratedModuleLifecyclePostgres(t *testing.T) {
+	// 通过真实的生成路由和权限注册表核对两条写路径，捕获遗漏导入或未绑定的资源。
+	spec, err := contract.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"/api/v1/admin/gencheck/admin_post/create": "gencheck:admin-post:add",
+		"/api/v1/admin/gencheck/admin_post/update": "gencheck:admin-post:edit",
+	}
+	for _, endpoint := range spec.Endpoints {
+		if code, ok := want[endpoint.Path]; ok && endpoint.Method == "POST" {
+			if code != endpoint.Permission {
+				t.Fatalf("%s permission %q, want %q", endpoint.Path, endpoint.Permission, code)
+			}
+			delete(want, endpoint.Path)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("unbound generated routes: %v", want)
+	}
+
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		name := fmt.Sprintf("gencheck_%d", f.User)
-		if err := gencheck.AdminPost().Edit(ctx, model.AdminPostEditInput{Name: name, Code: name, Status: 1}); err != nil {
+		if err := gencheck.NewAdminPostService().Create(ctx, model.AdminPostCreateInput{Name: name, Code: name, Status: 1}); err != nil {
 			return fmt.Errorf("create: %w", err)
 		}
 		count := func(input model.AdminPostListInput) (int, int64, error) {
 			input.Page, input.PageSize, input.Name = 1, 10, name
-			output, err := gencheck.AdminPost().List(ctx, input)
+			output, err := gencheck.NewAdminPostService().List(ctx, input)
 			if err != nil {
 				return 0, 0, err
 			}
@@ -74,7 +96,7 @@ func TestGeneratedModuleLifecyclePostgres(t *testing.T) {
 			return errors.New("a filter outside the list filter catalog was accepted")
 		}
 
-		if err := gencheck.AdminPost().Delete(ctx, []int64{id}); err != nil {
+		if err := gencheck.NewAdminPostService().Delete(ctx, []int64{id}); err != nil {
 			return fmt.Errorf("delete: %w", err)
 		}
 		if total, _, err := count(model.AdminPostListInput{}); err != nil || total != 0 {
@@ -83,7 +105,7 @@ func TestGeneratedModuleLifecyclePostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"gencheck:admin-post:deleted:list", "gencheck:admin-post:deleted:restore"}); err != nil {
 			return err
 		}
-		deleted, err := recycle.DeletedData().List(ctx, &model.DeletedDataListInput{Resource: "gencheck:admin-post", Keyword: name, Page: 1, PageSize: 10})
+		deleted, err := recycle.New().List(ctx, &model.DeletedDataListInput{Resource: "gencheck:admin-post", Keyword: name, Page: 1, PageSize: 10})
 		if err != nil {
 			return fmt.Errorf("recycle bin list: %w", err)
 		}
@@ -91,10 +113,10 @@ func TestGeneratedModuleLifecyclePostgres(t *testing.T) {
 			return fmt.Errorf("recycle bin list = %+v", deleted)
 		}
 		mutation := &model.DeletedDataMutationInput{Resource: "gencheck:admin-post", Ids: []int64{id}}
-		if err := recycle.DeletedData().Purge(ctx, mutation); err == nil {
+		if err := recycle.New().Purge(ctx, mutation); err == nil {
 			return errors.New("purge was allowed without the purge permission")
 		}
-		if err := recycle.DeletedData().Restore(ctx, mutation); err != nil {
+		if err := recycle.New().Restore(ctx, mutation); err != nil {
 			return fmt.Errorf("restore: %w", err)
 		}
 		if total, restored, err := count(model.AdminPostListInput{}); err != nil || total != 1 || restored != id {
@@ -210,7 +232,7 @@ func TestGeneratedListQueriesPostgres(t *testing.T) {
 			if input.Name == "" {
 				input.Name = prefix
 			}
-			output, err := gencheck.AdminRole().List(ctx, input)
+			output, err := gencheck.NewAdminRoleService().List(ctx, input)
 			if err != nil {
 				return 0, err
 			}

@@ -100,6 +100,23 @@ type NotificationMessageTemplate struct {
 	UpdatedAt string
 }
 
+type NotificationMessageTemplateCreateInput struct {
+	Code      string
+	Name      string
+	Title     string
+	Content   string
+	Channels  []string
+	Variables []string
+	Status    int
+	Remark    string
+	UpdatedAt string
+}
+
+type NotificationMessageTemplateUpdateInput struct {
+	Id int64
+	NotificationMessageTemplateCreateInput
+}
+
 type NotificationChannelOption struct {
 	Channel    string
 	Status     int

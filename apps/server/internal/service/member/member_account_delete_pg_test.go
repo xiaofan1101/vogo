@@ -53,7 +53,7 @@ func TestMemberSelfDeleteRefusedWhileBalanceRemainsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		err = MemberAuth().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: auth, Grant: grant, Username: member.Username})
+		err = NewMemberAuthService().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: auth, Grant: grant, Username: member.Username})
 		if err == nil || !strings.Contains(err.Error(), "余额") || !strings.Contains(err.Error(), "联系商家") {
 			return fmt.Errorf("deleting with a balance must be refused with a clear message, got %v", err)
 		}
@@ -192,7 +192,7 @@ func deleteOwnAccount(ctx context.Context, tx gdb.TX, fx memberDeletionFixture) 
 	if err != nil {
 		return err
 	}
-	return MemberAuth().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: grant, Username: fx.member.Username})
+	return NewMemberAuthService().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: grant, Username: fx.member.Username})
 }
 
 // backdateMemberDeletion 把会员的删除时间改到 years 年前，模拟保留期已满或未满。
@@ -216,21 +216,21 @@ func TestMemberSelfDeleteOnlyMarksTheAccountPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := MemberAuth().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: otherGrant, Username: member.Username}); err == nil || !hasErrorKey(err, "member_auth.reauthentication_required") {
+		if err := NewMemberAuthService().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: otherGrant, Username: member.Username}); err == nil || !hasErrorKey(err, "member_auth.reauthentication_required") {
 			return fmt.Errorf("a grant for another action must not delete the account, got %v", err)
 		}
 		grant, err := memberIssueOperationTx(ctx, tx, fx.auth, "delete_account", "password", 0, "")
 		if err != nil {
 			return err
 		}
-		if err := MemberAuth().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: grant, Username: "someone_else"}); err == nil || !strings.Contains(err.Error(), "账号") {
+		if err := NewMemberAuthService().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: grant, Username: "someone_else"}); err == nil || !strings.Contains(err.Error(), "账号") {
 			return fmt.Errorf("a wrong username confirmation must be refused, got %v", err)
 		}
 		before, err := systemsession.CurrentSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalMember, member.Id)
 		if err != nil {
 			return err
 		}
-		if err := MemberAuth().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: grant, Username: " " + strings.ToUpper(member.Username) + " "}); err != nil {
+		if err := NewMemberAuthService().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: grant, Username: " " + strings.ToUpper(member.Username) + " "}); err != nil {
 			return fmt.Errorf("deleting with points and no balance must succeed: %w", err)
 		}
 
@@ -273,17 +273,17 @@ func TestMemberSelfDeleteOnlyMarksTheAccountPostgres(t *testing.T) {
 		if after, err := systemsession.CurrentSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalMember, member.Id); err != nil || after <= before {
 			return fmt.Errorf("deletion must revoke every session, version %d -> %d (%v)", before, after, err)
 		}
-		if Member().matchPortalMemberSession(ctx, tenant, member.Id, fx.auth.SessionId, fx.auth.SessionVersion) {
+		if NewMemberService().matchPortalMemberSession(ctx, tenant, member.Id, fx.auth.SessionId, fx.auth.SessionVersion) {
 			return fmt.Errorf("the server-side session must be removed")
 		}
-		if err := MemberAuth().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: grant, Username: member.Username}); err == nil {
+		if err := NewMemberAuthService().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: grant, Username: member.Username}); err == nil {
 			return fmt.Errorf("the deletion must not be replayed")
 		}
 		if len(*purged) != 0 {
 			return fmt.Errorf("the avatar must stay until the retention ends, got %v", *purged)
 		}
 		// 账号名仍被占用：别人注册同名账号被拒绝。
-		if err := Member().Edit(ctx, &model.MemberEditInput{Username: member.Username, Password: "Member-Reuse-Pass-4471!", Status: consts.StatusEnabled}); err == nil || !strings.Contains(err.Error(), "账号名已被占用") {
+		if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: member.Username, Password: "Member-Reuse-Pass-4471!", Status: consts.StatusEnabled}); err == nil || !strings.Contains(err.Error(), "账号名已被占用") {
 			return fmt.Errorf("the deleted member's username must stay taken, got %v", err)
 		}
 		return nil
@@ -306,7 +306,7 @@ func TestSelfDeletedMemberIsRestoredBySigningInPostgres(t *testing.T) {
 			restored := false
 			switch method {
 			case "password":
-				out, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenant, Username: fx.member.Username, Password: memberAccountPassword})
+				out, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenant, Username: fx.member.Username, Password: memberAccountPassword})
 				if err != nil {
 					return fmt.Errorf("signing in with the password must restore the account: %w", err)
 				}
@@ -345,7 +345,7 @@ func TestAdminDeletedMemberCannotRestoreItselfPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Member().Delete(ctx, []int64{fx.member.Id}); err != nil {
+		if err := NewMemberService().Delete(ctx, []int64{fx.member.Id}); err != nil {
 			return err
 		}
 		var row entity.TenantMember
@@ -361,10 +361,10 @@ func TestAdminDeletedMemberCannotRestoreItselfPostgres(t *testing.T) {
 		if _, _, err := memberLoginMemberTx(ctx, tx, tenant, fx.member.Id); err == nil || !hasErrorKey(err, "member_auth.member_unavailable") {
 			return fmt.Errorf("signing in must not undo an admin deletion, got %v", err)
 		}
-		if _, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenant, Username: fx.member.Username, Password: memberAccountPassword}); err == nil || !strings.Contains(err.Error(), "联系商家") {
+		if _, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenant, Username: fx.member.Username, Password: memberAccountPassword}); err == nil || !strings.Contains(err.Error(), "联系商家") {
 			return fmt.Errorf("the password sign-in must tell the member to contact the merchant, got %v", err)
 		}
-		if _, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenant, Username: fx.member.Username, Password: "wrong-password"}); err == nil || strings.Contains(err.Error(), "联系商家") {
+		if _, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenant, Username: fx.member.Username, Password: "wrong-password"}); err == nil || strings.Contains(err.Error(), "联系商家") {
 			return fmt.Errorf("a wrong password must not reveal the deletion, got %v", err)
 		}
 		if err := checkDeletedMemberRestorableTx(ctx, tx, gdb.Record{"id": gvar.New(fx.member.Id)}); err != nil {
@@ -400,7 +400,7 @@ func TestExpiredDeletedMemberPersonalDataIsClearedPostgres(t *testing.T) {
 				return err
 			}
 		}
-		if err := MemberAuth().cleanupExpiredDeletedMembers(ctx, tenant); err != nil {
+		if err := NewMemberAuthService().cleanupExpiredDeletedMembers(ctx, tenant); err != nil {
 			return err
 		}
 
@@ -482,7 +482,7 @@ func TestExpiredDeletedMemberPersonalDataIsClearedPostgres(t *testing.T) {
 		if existing, err := memberExternalIdentityTx(ctx, tx, tenant, fx.provider, fx.subject); err != nil || existing.Id != 0 {
 			return fmt.Errorf("the released third-party account must be able to register again, got %d (%v)", existing.Id, err)
 		}
-		if err := Member().Edit(ctx, &model.MemberEditInput{Username: fx.member.Username, Password: "Member-Reuse-Pass-4471!", Status: consts.StatusEnabled}); err != nil {
+		if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: fx.member.Username, Password: "Member-Reuse-Pass-4471!", Status: consts.StatusEnabled}); err != nil {
 			return fmt.Errorf("the cleared member's username must be reusable: %w", err)
 		}
 		return nil

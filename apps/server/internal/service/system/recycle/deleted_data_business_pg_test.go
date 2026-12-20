@@ -40,14 +40,14 @@ func TestDeletedPlatformEnvironmentUsesExplicitTargetTenantPostgres(t *testing.T
 		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
-		out, err := DeletedData().List(ctx, &model.DeletedDataListInput{Resource: "agent-manager:environment", TargetTenantId: tenantID, Page: 1, PageSize: 10})
+		out, err := New().List(ctx, &model.DeletedDataListInput{Resource: "agent-manager:environment", TargetTenantId: tenantID, Page: 1, PageSize: 10})
 		if err != nil {
 			return err
 		}
 		if len(out.Items) != 1 || out.Items[0].Id != fmt.Sprint(id) {
 			t.Fatal("platform query used the wrong tenant")
 		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "agent-manager:environment", TargetTenantId: tenantID, Ids: []int64{id}}); err != nil {
+		if err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "agent-manager:environment", TargetTenantId: tenantID, Ids: []int64{id}}); err != nil {
 			return err
 		}
 		current, err := tx.GetValue("SELECT current_setting('app.tenant_id')")
@@ -57,11 +57,11 @@ func TestDeletedPlatformEnvironmentUsesExplicitTargetTenantPostgres(t *testing.T
 		if current.String() != consts.DefaultTenantId {
 			t.Fatal("target query leaked its RLS context")
 		}
-		if _, err := DeletedData().List(ctx, &model.DeletedDataListInput{Resource: "system:user", TargetTenantId: tenantID, Page: 1, PageSize: 10}); err == nil {
+		if _, err := New().List(ctx, &model.DeletedDataListInput{Resource: "system:user", TargetTenantId: tenantID, Page: 1, PageSize: 10}); err == nil {
 			t.Fatal("generic resource accepted a cross-tenant target")
 		}
 		foreignCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID})
-		if _, err := DeletedData().List(foreignCtx, &model.DeletedDataListInput{Resource: "agent-manager:environment", TargetTenantId: consts.DefaultTenantId, Page: 1, PageSize: 10}); err == nil {
+		if _, err := New().List(foreignCtx, &model.DeletedDataListInput{Resource: "agent-manager:environment", TargetTenantId: consts.DefaultTenantId, Page: 1, PageSize: 10}); err == nil {
 			t.Fatal("ordinary tenant used the platform target option")
 		}
 		return nil
@@ -75,10 +75,10 @@ func TestDeletedPublicPackageRestoresStringIdentityAndRejectsReferencesPostgres(
 			return err
 		}
 		input := &model.DeletedDataMutationInput{Resource: "tenant:package", Keys: []string{id}}
-		if _, err := DeletedData().Preview(ctx, input, "restore"); err != nil {
+		if _, err := New().Preview(ctx, input, "restore"); err != nil {
 			return err
 		}
-		if err := DeletedData().Restore(ctx, input); err != nil {
+		if err := New().Restore(ctx, input); err != nil {
 			return err
 		}
 		if _, err := tx.Ctx(ctx).Exec(`UPDATE public.tenant_package SET deleted_at=now() WHERE id=$1`, id); err != nil {
@@ -88,7 +88,7 @@ func TestDeletedPublicPackageRestoresStringIdentityAndRejectsReferencesPostgres(
 		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "package reference", PackageId: id, Status: 2}).Insert(); err != nil {
 			return err
 		}
-		if err := DeletedData().Purge(ctx, input); err == nil {
+		if err := New().Purge(ctx, input); err == nil {
 			t.Fatal("purged package referenced by a disabled tenant")
 		}
 		return nil
@@ -98,7 +98,7 @@ func TestDeletedPublicPackageRestoresStringIdentityAndRejectsReferencesPostgres(
 func TestDeletedEveryRegisteredResourceCanQueryPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		for key := range recyclecatalog.DeletedDataResources {
-			if _, err := DeletedData().List(ctx, &model.DeletedDataListInput{Resource: key, Page: 1, PageSize: 1}); err != nil {
+			if _, err := New().List(ctx, &model.DeletedDataListInput{Resource: key, Page: 1, PageSize: 1}); err != nil {
 				return fmt.Errorf("resource %s: %w", key, err)
 			}
 		}
@@ -120,17 +120,17 @@ func TestDeletedNoticePreservesReadStateAndIndependentDismissalPostgres(t *testi
 		if _, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: consts.DefaultTenantId, Id: oldReceipt}).Delete(); err != nil {
 			return err
 		}
-		if err := notificationservice.Notice().Delete(ctx, []int64{id}); err != nil {
+		if err := notificationservice.NewNoticeService().Delete(ctx, []int64{id}); err != nil {
 			return err
 		}
-		preview, err := DeletedData().Preview(ctx, &model.DeletedDataMutationInput{Resource: "system:notice", Ids: []int64{id}}, "restore")
+		preview, err := New().Preview(ctx, &model.DeletedDataMutationInput{Resource: "system:notice", Ids: []int64{id}}, "restore")
 		if err != nil {
 			return err
 		}
 		if preview.RelatedCount != 1 {
 			t.Fatalf("restoration includes independently deleted receipts: %+v", preview)
 		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:notice", Ids: []int64{id}}); err != nil {
+		if err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:notice", Ids: []int64{id}}); err != nil {
 			return err
 		}
 		rows, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: consts.DefaultTenantId, NoticeId: id}).Fields("id,is_read,read_at").All()
@@ -148,7 +148,7 @@ func TestDeletedDictionaryRequiresParentAndPreservesRecoverableReferencesPostgre
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		typeID, dataID := snowflake.GenID(), snowflake.GenID()
 		key := fmt.Sprintf("deleted_dict_%d", typeID)
-		if err := systemdict.DictType().Edit(ctx, &model.DictTypeEditInput{Name: key, Type: key, Status: 1}); err != nil {
+		if err := systemdict.NewDictTypeService().Create(ctx, &model.DictTypeCreateInput{Name: key, Type: key, Status: 1}); err != nil {
 			return err
 		}
 		row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: consts.DefaultTenantId, Type: key}).Fields("id").One()
@@ -159,38 +159,38 @@ func TestDeletedDictionaryRequiresParentAndPreservesRecoverableReferencesPostgre
 		if _, err = dao.SysDictData.Ctx(ctx).TX(tx).Data(do.SysDictData{Id: dataID, TenantId: consts.DefaultTenantId, DictType: key, Label: "test", Value: "test", CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
-		if err := systemdict.DictType().Delete(ctx, []int64{typeID}); err == nil {
+		if err := systemdict.NewDictTypeService().Delete(ctx, []int64{typeID}); err == nil {
 			t.Fatal("active items must prevent type deletion")
 		}
-		if err := systemdict.DictData().Delete(ctx, []int64{dataID}); err != nil {
+		if err := systemdict.NewDictDataService().Delete(ctx, []int64{dataID}); err != nil {
 			return err
 		}
-		if err := systemdict.DictType().Delete(ctx, []int64{typeID}); err != nil {
+		if err := systemdict.NewDictTypeService().Delete(ctx, []int64{typeID}); err != nil {
 			return err
 		}
-		if err := systemdict.DictType().Edit(ctx, &model.DictTypeEditInput{Name: "replacement", Type: key, Status: 1}); err != nil {
+		if err := systemdict.NewDictTypeService().Create(ctx, &model.DictTypeCreateInput{Name: "replacement", Type: key, Status: 1}); err != nil {
 			return err
 		}
 		replacement, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: consts.DefaultTenantId, Type: key}).Fields("id").One()
 		if err != nil {
 			return err
 		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-data", Ids: []int64{dataID}}); err == nil {
+		if err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-data", Ids: []int64{dataID}}); err == nil {
 			t.Fatal("item attached to a replacement type with the same natural key")
 		}
-		if err := systemdict.DictType().Delete(ctx, []int64{replacement["id"].Int64()}); err != nil {
+		if err := systemdict.NewDictTypeService().Delete(ctx, []int64{replacement["id"].Int64()}); err != nil {
 			return err
 		}
-		if err := DeletedData().Purge(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-type", Ids: []int64{replacement["id"].Int64()}}); err != nil {
+		if err := New().Purge(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-type", Ids: []int64{replacement["id"].Int64()}}); err != nil {
 			return fmt.Errorf("unreferenced replacement retained another parent's child: %w", err)
 		}
-		if err := DeletedData().Purge(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-type", Ids: []int64{typeID}}); err == nil {
+		if err := New().Purge(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-type", Ids: []int64{typeID}}); err == nil {
 			t.Fatal("purge lost a recoverable item's natural-key dependency")
 		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-type", Ids: []int64{typeID}}); err != nil {
+		if err := New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-type", Ids: []int64{typeID}}); err != nil {
 			return err
 		}
-		return DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-data", Ids: []int64{dataID}})
+		return New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-data", Ids: []int64{dataID}})
 	})
 }
 
@@ -218,7 +218,7 @@ func TestDeletedPackageRestoreRechecksItsMenusPostgres(t *testing.T) {
 			}
 		}
 		restore := func(menu int64) error {
-			return DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "tenant:package", Keys: []string{packages[menu]}})
+			return New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "tenant:package", Keys: []string{packages[menu]}})
 		}
 		if err := restore(assignable); err != nil {
 			return fmt.Errorf("a package whose menus are all assignable was not restored: %w", err)

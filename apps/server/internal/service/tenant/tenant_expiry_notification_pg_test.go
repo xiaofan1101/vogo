@@ -74,7 +74,7 @@ func TestTenantExpiryNotificationReachesAdminsPostgres(t *testing.T) {
 	}
 	results := make(chan error, 2)
 	for range 2 {
-		go func() { results <- TenantCron().NotifyExpiring(context.Background()) }()
+		go func() { results <- NewTenantCronService().NotifyExpiring(context.Background()) }()
 	}
 	for range 2 {
 		if err := <-results; err != nil {
@@ -83,7 +83,7 @@ func TestTenantExpiryNotificationReachesAdminsPostgres(t *testing.T) {
 	}
 	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		for i, user := range users {
-			inbox, err := notificationservice.Notice().InboxList(bizctx.WithValues(ctx, bizctx.Values{UserID: user}), model.NoticeInboxListInput{Page: 1, PageSize: 10, Category: "system"})
+			inbox, err := notificationservice.NewNoticeService().InboxList(bizctx.WithValues(ctx, bizctx.Values{UserID: user}), model.NoticeInboxListInput{Page: 1, PageSize: 10, Category: "system"})
 			if err != nil {
 				return err
 			}
@@ -107,14 +107,14 @@ func TestTenantExpiryNotificationReachesAdminsPostgres(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if handled, err := TenantCron().notifyExpiringTenant(ctx, stale, time.Now(), time.Now().AddDate(0, 0, 7)); err != nil || handled {
+	if handled, err := NewTenantCronService().notifyExpiringTenant(ctx, stale, time.Now(), time.Now().AddDate(0, 0, 7)); err != nil || handled {
 		t.Fatalf("stale expiry snapshot delivered: %v %v", handled, err)
 	}
-	if err := TenantCron().NotifyExpiring(context.Background()); err != nil {
+	if err := NewTenantCronService().NotifyExpiring(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		inbox, err := notificationservice.Notice().InboxList(bizctx.WithValues(ctx, bizctx.Values{UserID: users[0]}), model.NoticeInboxListInput{Page: 1, PageSize: 10, Category: "system"})
+		inbox, err := notificationservice.NewNoticeService().InboxList(bizctx.WithValues(ctx, bizctx.Values{UserID: users[0]}), model.NoticeInboxListInput{Page: 1, PageSize: 10, Category: "system"})
 		if err != nil {
 			return err
 		}
@@ -129,11 +129,11 @@ func TestTenantExpiryNotificationReachesAdminsPostgres(t *testing.T) {
 func TestTenantExpiryNotificationReportsFailureAndContinuesPostgres(t *testing.T) {
 	expiryNotificationFixture(t, false)
 	ctx, tenant, users := expiryNotificationFixture(t, true)
-	if err := TenantCron().NotifyExpiring(context.Background()); err == nil {
+	if err := NewTenantCronService().NotifyExpiring(context.Background()); err == nil {
 		t.Fatal("missing recipients reported success")
 	}
 	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		inbox, err := notificationservice.Notice().InboxList(bizctx.WithValues(ctx, bizctx.Values{UserID: users[0]}), model.NoticeInboxListInput{Page: 1, PageSize: 10})
+		inbox, err := notificationservice.NewNoticeService().InboxList(bizctx.WithValues(ctx, bizctx.Values{UserID: users[0]}), model.NoticeInboxListInput{Page: 1, PageSize: 10})
 		if err != nil {
 			return err
 		}

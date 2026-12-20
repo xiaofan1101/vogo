@@ -527,3 +527,8 @@ func PascalToCamel(s string) string {
 	runes[0] = unicode.ToLower(runes[0])
 	return string(runes)
 }
+
+// ControllerName 由路由子包名确定，与表名是否带模块前缀无关。
+func (data TplData) ControllerName() string { return SnakeToPascal(data.ShortTable) }
+func (data TplData) ItemTime() bool         { return usesGoType("gtime.Time", data.ItemColumns) }
+func (data TplData) EditJSON() bool         { return usesGoType("gjson.Json", data.EditColumns) }

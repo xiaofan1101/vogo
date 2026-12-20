@@ -64,8 +64,8 @@ func TestAttachmentResponseKeepsNameAndPreviewsOnlySafeTypes(t *testing.T) {
 
 // 远程存储的临时链接总是覆盖响应头：伪装成 .doc 的网页即使对象登记为 text/html，打开也只会下载。
 func TestRemoteSignedURLAlwaysOverridesResponseHeaders(t *testing.T) {
-	signer := func(_ context.Context, _ AttachmentObjectLocator) (storageCredentials, error) {
-		return storageCredentials{AccessKey: "AK", SecretKey: "SK"}, nil
+	signer := func(_ context.Context, _ AttachmentObjectLocator) (StorageCredentials, error) {
+		return StorageCredentials{AccessKey: "AK", SecretKey: "SK"}, nil
 	}
 	for _, tc := range []struct {
 		driver, mimeType, disposition string

@@ -68,7 +68,7 @@ func TestAdminLoginRequiresCaptchaAfterThreeFailuresPostgres(t *testing.T) {
 	username := createLoginTestUser(t, password, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true})
 	attacker := bizfixture.LoginContextFromIP(tenantID)
 	login := func(ctx context.Context, password, captchaID, answer string) error {
-		_, err := systemauth.Auth().Login(ctx, model.LoginInput{TenantID: tenantID, Username: username, Password: password, CaptchaID: captchaID, CaptchaAnswer: answer})
+		_, err := systemauth.New().Login(ctx, model.LoginInput{TenantID: tenantID, Username: username, Password: password, CaptchaID: captchaID, CaptchaAnswer: answer})
 		return err
 	}
 
@@ -103,13 +103,13 @@ func TestAdminLoginCaptchaCountsFailuresPerIPPostgres(t *testing.T) {
 	target := createLoginTestUser(t, password, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true})
 	sprayer := bizfixture.LoginContextFromIP(tenantID)
 	for _, username := range sprayed {
-		if _, err := systemauth.Auth().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: username, Password: "Wrong-Password-1!"}); err == nil || gerror.Code(err).Code() == consts.CodeCaptchaRequired {
+		if _, err := systemauth.New().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: username, Password: "Wrong-Password-1!"}); err == nil || gerror.Code(err).Code() == consts.CodeCaptchaRequired {
 			t.Fatalf("a single failure per account must not ask for a captcha yet, got %v", err)
 		}
 	}
-	_, err := systemauth.Auth().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: target, Password: password})
+	_, err := systemauth.New().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: target, Password: password})
 	requireCaptchaCode(t, err, consts.CodeCaptchaRequired, "same IP, untouched account")
-	if _, err := systemauth.Auth().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: target, Password: password, CaptchaID: testCaptchaID, CaptchaAnswer: testCaptchaAnswer}); err != nil {
+	if _, err := systemauth.New().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: target, Password: password, CaptchaID: testCaptchaID, CaptchaAnswer: testCaptchaAnswer}); err != nil {
 		t.Fatalf("a valid captcha must let the same IP sign in, got %v", err)
 	}
 

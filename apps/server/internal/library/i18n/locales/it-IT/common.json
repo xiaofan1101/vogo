@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "Non inviare l’ID durante la creazione",
   "common.batch_id_invalid": "L'operazione in blocco contiene un ID non valido.",
   "common.batch_ids_required": "Selezionare almeno un elemento.",
   "common.batch_limit": "Una singola operazione in blocco supporta al massimo 100 elementi.",

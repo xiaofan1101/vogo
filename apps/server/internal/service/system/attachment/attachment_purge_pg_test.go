@@ -32,13 +32,13 @@ func TestSoftDeleteUnreferencedAttachmentKeepsTheFileInTheRecycleBinPostgres(t *
 			Username: prefix + "-member", Status: consts.StatusEnabled, LocalLoginEnabled: false, AvatarAttachmentId: shared}).Insert(); err != nil {
 			return err
 		}
-		if err := Attachment().SoftDeleteUnreferencedForTenant(ctx, consts.DefaultTenantId, shared); err == nil {
+		if err := Default().SoftDeleteUnreferencedForTenant(ctx, consts.DefaultTenantId, shared); err == nil {
 			return fmt.Errorf("an attachment still used as another member's avatar must not be deleted")
 		}
 		if live, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{Id: shared}).Count(); err != nil || live != 1 {
 			return fmt.Errorf("the referenced attachment must stay, count=%d err=%v", live, err)
 		}
-		if err := Attachment().SoftDeleteUnreferencedForTenant(ctx, consts.DefaultTenantId, free); err != nil {
+		if err := Default().SoftDeleteUnreferencedForTenant(ctx, consts.DefaultTenantId, free); err != nil {
 			return fmt.Errorf("an unreferenced attachment must be soft-deleted: %w", err)
 		}
 		if live, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{Id: free}).Count(); err != nil || live != 0 {
@@ -57,7 +57,7 @@ func TestSoftDeleteUnreferencedAttachmentKeepsTheFileInTheRecycleBinPostgres(t *
 		if err != nil || queued != 0 {
 			return fmt.Errorf("the stored object must be kept, not requested for permanent deletion, count=%d err=%v", queued, err)
 		}
-		if err := Attachment().SoftDeleteUnreferencedForTenant(ctx, consts.DefaultTenantId, free); err == nil {
+		if err := Default().SoftDeleteUnreferencedForTenant(ctx, consts.DefaultTenantId, free); err == nil {
 			return fmt.Errorf("deleting a removed attachment again must report that it is gone")
 		}
 		return nil

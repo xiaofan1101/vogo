@@ -40,9 +40,14 @@ type {{.EntityName}}Item struct {
     {{.GoName}}Name string `json:"{{.TsName}}Name"`{{end}}{{end}}
 }
 
-type {{.EntityName}}EditInput struct {
-	Id int64{{range .EditColumns}}
+type {{.EntityName}}CreateInput struct {
+{{range .EditColumns}}
 	{{.GoName}} {{if eq .Name "sort"}}*int{{else}}{{.ValueType}}{{end}}{{end}}
+}
+
+type {{.EntityName}}UpdateInput struct {
+ Id int64
+ {{.EntityName}}CreateInput
 }
 
 // {{.EntityName}}DetailOutput 是编辑表单的完整数据：主键和全部可编辑字段。

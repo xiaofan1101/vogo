@@ -31,7 +31,7 @@ func TestInboxClearHidesOnlyEarlierMessagesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Notice().MarkInboxRead(userCtx, before[1]); err != nil {
+		if err := NewNoticeService().MarkInboxRead(userCtx, before[1]); err != nil {
 			return err
 		}
 		actorItems, err := recordInboxClearFixtures(ctx, tx, tenant, f.Actor, "actor", 1)
@@ -50,7 +50,7 @@ func TestInboxClearHidesOnlyEarlierMessagesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Notice().ClearInbox(userCtx); err != nil {
+		if err := NewNoticeService().ClearInbox(userCtx); err != nil {
 			return err
 		}
 		if err := expectClearOnlyStampsAccount(ctx, tx, f.User, updatedAt); err != nil {
@@ -70,13 +70,13 @@ func TestInboxClearHidesOnlyEarlierMessagesPostgres(t *testing.T) {
 		if err := expectInbox(userCtx, 2, after...); err != nil {
 			return fmt.Errorf("messages after clearing: %w", err)
 		}
-		if detail, err := Notice().InboxDetail(userCtx, after[0]); err != nil || detail.Id != after[0] {
+		if detail, err := NewNoticeService().InboxDetail(userCtx, after[0]); err != nil || detail.Id != after[0] {
 			return fmt.Errorf("a message after clearing must open, got %v", err)
 		}
-		if err := Notice().MarkInboxReadBatch(userCtx, after[:1]); err != nil {
+		if err := NewNoticeService().MarkInboxReadBatch(userCtx, after[:1]); err != nil {
 			return fmt.Errorf("a message after clearing must be markable: %w", err)
 		}
-		if err := Notice().MarkAllInboxRead(userCtx); err != nil {
+		if err := NewNoticeService().MarkAllInboxRead(userCtx); err != nil {
 			return err
 		}
 		if err := expectInbox(userCtx, 0, after...); err != nil {
@@ -103,7 +103,7 @@ func recordInboxClearFixtures(ctx context.Context, tx gdb.TX, tenant string, use
 	for index := range count {
 		key := fmt.Sprintf("inbox-clear-%s-%d-%d", label, userID, index)
 		text := notificationinbox.SystemText{TitleKey: "inbox.password_reset_title", ContentKey: "inbox.password_reset_content"}
-		if err := Notice().RecordSystemInbox(ctx, tenant, "system", key, userID, text); err != nil {
+		if err := NewNoticeService().RecordSystemInbox(ctx, tenant, "system", key, userID, text); err != nil {
 			return nil, err
 		}
 		notice, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenant, SourceKind: "system", SourceKey: key}).Value("id")
@@ -151,7 +151,7 @@ func inTenantScope(ctx context.Context, tx gdb.TX, tenant string, fn func() erro
 
 // expectInbox 检查收件箱列表正好是 items（新的在前）、未读数是 unread。
 func expectInbox(ctx context.Context, unread int, items ...int64) error {
-	inbox, err := Notice().InboxList(ctx, model.NoticeInboxListInput{Page: 1, PageSize: 20})
+	inbox, err := NewNoticeService().InboxList(ctx, model.NoticeInboxListInput{Page: 1, PageSize: 20})
 	if err != nil {
 		return err
 	}
@@ -163,7 +163,7 @@ func expectInbox(ctx context.Context, unread int, items ...int64) error {
 			return fmt.Errorf("item %d: want %d, got %d", index, want, item.Id)
 		}
 	}
-	unreadOnly, err := Notice().InboxList(ctx, model.NoticeInboxListInput{Page: 1, PageSize: 20, UnreadOnly: true})
+	unreadOnly, err := NewNoticeService().InboxList(ctx, model.NoticeInboxListInput{Page: 1, PageSize: 20, UnreadOnly: true})
 	if err != nil {
 		return err
 	}
@@ -202,14 +202,14 @@ func expectClearOnlyStampsAccount(ctx context.Context, tx gdb.TX, userID int64, 
 
 // expectClearedMessageUntouchable：清空前的消息打不开、不能批量标记已读（和已移除的一样报错），单条标记已读不报错也不改它。
 func expectClearedMessageUntouchable(ctx context.Context, tx gdb.TX, id int64) error {
-	_, detailErr := Notice().InboxDetail(ctx, id)
+	_, detailErr := NewNoticeService().InboxDetail(ctx, id)
 	if err := bizfixture.ExpectClientError(detailErr, "notification.inbox_item_not_found"); err != nil {
 		return fmt.Errorf("detail of a cleared message: %w", err)
 	}
-	if err := bizfixture.ExpectClientError(Notice().MarkInboxReadBatch(ctx, []int64{id}), "notification.inbox_items_invalid"); err != nil {
+	if err := bizfixture.ExpectClientError(NewNoticeService().MarkInboxReadBatch(ctx, []int64{id}), "notification.inbox_items_invalid"); err != nil {
 		return fmt.Errorf("batch read of a cleared message: %w", err)
 	}
-	if err := Notice().MarkInboxRead(ctx, id); err != nil {
+	if err := NewNoticeService().MarkInboxRead(ctx, id); err != nil {
 		return err
 	}
 	if read, err := recipientRead(ctx, tx, id); err != nil || read {
@@ -243,7 +243,7 @@ func expectClearNeverMovesBack(ctx context.Context, tx gdb.TX, userID int64) err
 	if _, err := users.Data(do.AdminUser{InboxClearedAt: later}).Update(); err != nil {
 		return err
 	}
-	if err := Notice().ClearInbox(ctx); err != nil {
+	if err := NewNoticeService().ClearInbox(ctx); err != nil {
 		return err
 	}
 	stored, err := inboxClearedAt(dao.AdminUser.Ctx(ctx).TX(tx), consts.DefaultTenantId, userID)

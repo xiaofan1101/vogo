@@ -118,7 +118,7 @@ func TestUnbindUnlinksTheExternalIdentityAndEndsSessionsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = MemberAuth().Unbind(ctx, model.MemberCredentialInput{Auth: auth, Grant: grant, IdentityID: identity.Id}); err != nil {
+		if err = NewMemberAuthService().Unbind(ctx, model.MemberCredentialInput{Auth: auth, Grant: grant, IdentityID: identity.Id}); err != nil {
 			return err
 		}
 		row, err := memberIdentityRowTx(ctx, tx, identity.Id)
@@ -146,7 +146,7 @@ func TestUnbindPhoneUnlinksTheLoginPhonePostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return MemberAuth().PhoneChange(ctx, model.MemberCredentialInput{Auth: auth, Grant: grant, Action: "unbind_phone"})
+			return NewMemberAuthService().PhoneChange(ctx, model.MemberCredentialInput{Auth: auth, Grant: grant, Action: "unbind_phone"})
 		}
 		if err = unbind(); !hasErrorKey(err, "member_auth.phone_not_bound") {
 			t.Fatalf("unbinding a phone that was never bound: %v", err)
@@ -179,7 +179,7 @@ func assertMemberSessionsEnded(t *testing.T, ctx context.Context, tx gdb.TX, aut
 	if version != auth.SessionVersion+1 {
 		t.Fatalf("member session version after a credential change: got %d want %d", version, auth.SessionVersion+1)
 	}
-	if Member().matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
+	if NewMemberService().matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		t.Fatal("the session from before the credential change still works")
 	}
 	return nil

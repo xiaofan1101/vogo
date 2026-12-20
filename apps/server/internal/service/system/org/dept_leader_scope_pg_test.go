@@ -48,7 +48,7 @@ func TestDeptListHidesLeadersOutsideTheOperatorsScopePostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:list"}); err != nil {
 			return err
 		}
-		tree, err := Dept().List(ctx)
+		tree, err := NewDeptService().List(ctx)
 		if err != nil {
 			return err
 		}

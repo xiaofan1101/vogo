@@ -25,10 +25,10 @@ func registerPortalMemberForTest(t *testing.T, ctx context.Context, password str
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.tenant_member_login_log WHERE tenant_id='default' AND username=$1", username)
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.tenant_member WHERE tenant_id='default' AND username=$1", username)
 	})
-	if err := Member().PortalRegister(ctx, agreedPortalRegisterInput(t, ctx, model.MemberPortalRegisterInput{TenantId: consts.DefaultTenantId, Username: username, Password: password})); err != nil {
+	if err := NewMemberService().PortalRegister(ctx, agreedPortalRegisterInput(t, ctx, model.MemberPortalRegisterInput{TenantId: consts.DefaultTenantId, Username: username, Password: password})); err != nil {
 		t.Fatal(err)
 	}
-	login, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: username, Password: password})
+	login, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: username, Password: password})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,12 +50,12 @@ func TestPortalChangePasswordLimitsOldPasswordGuessesPostgres(t *testing.T) {
 	auth := registerPortalMemberForTest(t, ctx, password)
 	guess := &model.MemberPortalChangePasswordInput{MemberPortalAuthenticatedInput: auth, OldPassword: "wrong-guess", NewPassword: "Portal-New-8163!"}
 	for attempt := 1; attempt <= portalChangePasswordLimit; attempt++ {
-		if err := Member().PortalChangePassword(ctx, guess); err == nil || !strings.Contains(err.Error(), "原密码错误") {
+		if err := NewMemberService().PortalChangePassword(ctx, guess); err == nil || !strings.Contains(err.Error(), "原密码错误") {
 			t.Fatalf("attempt %d must fail as a wrong old password, got %v", attempt, err)
 		}
 	}
 	guess.OldPassword = password
-	if err := Member().PortalChangePassword(ctx, guess); err == nil || !hasErrorKey(err, "member_auth.auth_rate_limited") {
+	if err := NewMemberService().PortalChangePassword(ctx, guess); err == nil || !hasErrorKey(err, "member_auth.auth_rate_limited") {
 		t.Fatalf("guesses beyond the limit must be throttled even with the right password, got %v", err)
 	}
 }

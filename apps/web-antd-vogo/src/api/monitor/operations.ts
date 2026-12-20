@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -158,8 +159,16 @@ export function getAlertRuleListApi(params: Record<string, any>) {
   );
 }
 
-export function saveAlertRuleApi(data: Partial<MonitorOperationsApi.AlertRuleItem>) {
-  return requestClient.post<{ id: string }>('/admin/monitor/alert-rules/save', data);
+export function createAlertRuleApi(
+  data: CreatePayload<Partial<MonitorOperationsApi.AlertRuleItem>>,
+) {
+  return requestClient.post<{ id: string }>('/admin/monitor/alert-rules/create', data);
+}
+
+export function updateAlertRuleApi(
+  data: UpdatePayload<Partial<MonitorOperationsApi.AlertRuleItem>>,
+) {
+  return requestClient.post<{ id: string }>('/admin/monitor/alert-rules/update', data);
 }
 
 export function deleteAlertRuleApi(ids: string[]) {

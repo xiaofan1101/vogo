@@ -225,7 +225,7 @@ func TestGeneratedServiceRegistersAndChecksReferences(t *testing.T) {
 	if strings.Contains(service, `RegisterGeneratedReference("config_namespace", "remark"`) {
 		t.Error("a plain column must not be registered as a reference")
 	}
-	if strings.Index(service, "LockReferenceParentsTx") > strings.Index(service, "if input.Id > 0") {
+	if strings.Index(service, "LockReferenceParentsTx") > strings.Index(service, "return persist(") {
 		t.Error("the parents must be locked before the record is written")
 	}
 	var zh map[string]string

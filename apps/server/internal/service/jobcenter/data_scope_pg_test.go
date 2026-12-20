@@ -34,7 +34,7 @@ func TestDeptScopedUserCannotReachUnassignedJobPostgres(t *testing.T) {
 			return err
 		}
 		// 超级管理员先触发一次，留下未归属任务的历史执行。
-		history, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: unassigned, OperatorId: f.Actor})
+		history, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: unassigned, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -44,10 +44,10 @@ func TestDeptScopedUserCannotReachUnassignedJobPostgres(t *testing.T) {
 		}); err != nil {
 			return err
 		}
-		if _, err = JobCenter().JobDetail(ctx, unassigned); err == nil {
+		if _, err = Default().JobDetail(ctx, unassigned); err == nil {
 			return errors.New("a department-scoped user read the unassigned job's decrypted parameters")
 		}
-		list, err := JobCenter().JobList(ctx, jobmodel.JobListInput{PageInput: jobmodel.PageInput{Page: 1, PageSize: 100}})
+		list, err := Default().JobList(ctx, jobmodel.JobListInput{PageInput: jobmodel.PageInput{Page: 1, PageSize: 100}})
 		if err != nil {
 			return err
 		}
@@ -61,19 +61,19 @@ func TestDeptScopedUserCannotReachUnassignedJobPostgres(t *testing.T) {
 		if !foundOwned {
 			return errors.New("job list must still include the user's own department job")
 		}
-		if err = JobCenter().JobStatus(ctx, []int64{unassigned}, false); err == nil {
+		if err = Default().JobStatus(ctx, []int64{unassigned}, false); err == nil {
 			return errors.New("a department-scoped user disabled the unassigned job")
 		}
-		if _, err = JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: unassigned, OperatorId: f.Actor}); err == nil {
+		if _, err = Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: unassigned, OperatorId: f.Actor}); err == nil {
 			return errors.New("a department-scoped user triggered the unassigned job")
 		}
-		if err = JobCenter().JobDelete(ctx, []int64{unassigned}); err == nil {
+		if err = Default().JobDelete(ctx, []int64{unassigned}); err == nil {
 			return errors.New("a department-scoped user deleted the unassigned job")
 		}
-		if _, err = JobCenter().ExecutionDetail(ctx, history.ExecutionId); err == nil {
+		if _, err = Default().ExecutionDetail(ctx, history.ExecutionId); err == nil {
 			return errors.New("a department-scoped user read the unassigned job's execution")
 		}
-		if _, err = JobCenter().JobDetail(ctx, owned); err != nil {
+		if _, err = Default().JobDetail(ctx, owned); err != nil {
 			return fmt.Errorf("own department job must stay readable: %w", err)
 		}
 		return nil

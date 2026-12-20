@@ -17,12 +17,12 @@ func TestExecutionListRejectsUnparsableStartedRangePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture) error {
 		page := jobmodel.PageInput{Page: 1, PageSize: 20}
 
-		_, err := JobCenter().ExecutionList(ctx, jobmodel.ExecutionListInput{PageInput: page, StartedFrom: "apisweep"})
+		_, err := Default().ExecutionList(ctx, jobmodel.ExecutionListInput{PageInput: page, StartedFrom: "apisweep"})
 
 		if _, ok := inputerror.Message(err); !ok {
 			t.Fatalf("格式不对的开始时间应该是参数错误，实际是：%v", err)
 		}
-		if _, err = JobCenter().ExecutionList(ctx, jobmodel.ExecutionListInput{PageInput: page,
+		if _, err = Default().ExecutionList(ctx, jobmodel.ExecutionListInput{PageInput: page,
 			StartedFrom: "2026-12-01T00:00:00.000Z", StartedTo: "2026-12-15T23:59:59.999999Z"}); err != nil {
 			t.Fatalf("页面送来的时间范围应该能查：%v", err)
 		}

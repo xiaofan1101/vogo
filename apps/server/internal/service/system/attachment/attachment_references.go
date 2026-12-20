@@ -51,7 +51,7 @@ func attachmentReferenceColumns() []attachmentReferenceColumn {
 }
 
 // References 列出引用该附件的业务记录，帮助判断能否删除；与其他文件管理操作一样只能查看数据范围内上传的附件，系统生成的导出文件除外。
-func (s *sAttachment) References(ctx context.Context, id int64) ([]model.AttachmentReference, error) {
+func (s *Service) References(ctx context.Context, id int64) ([]model.AttachmentReference, error) {
 	tenantId := bizctx.TenantID(ctx)
 	columns := attachmentReferenceColumns()
 	if tenantId == consts.DefaultTenantId {

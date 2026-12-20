@@ -181,8 +181,16 @@ export async function getGenControlMatrixDetailApi(id: string) {
   );
 }
 
-export async function editGenControlMatrixApi(data: GenControlMatrixApi.EditParams) {
-  return requestClient.post('/admin/gencheck/gen_control_matrix/edit', data);
+export async function createGenControlMatrixApi(
+  data: Omit<GenControlMatrixApi.EditParams, 'id'> & { id?: never },
+) {
+  return requestClient.post('/admin/gencheck/gen_control_matrix/create', data);
+}
+
+export async function updateGenControlMatrixApi(
+  data: Omit<GenControlMatrixApi.EditParams, 'id'> & { id: string },
+) {
+  return requestClient.post('/admin/gencheck/gen_control_matrix/update', data);
 }
 
 export async function deleteGenControlMatrixApi(ids: string[]) {

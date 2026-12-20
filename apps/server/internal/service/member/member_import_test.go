@@ -33,7 +33,7 @@ func TestMemberImportLimitsConcurrentImports(t *testing.T) {
 	for index := range allowedConcurrentImports {
 		tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: fmt.Sprintf("member_import_global_%d", index)})
 		go func() {
-			_, err := Member().ImportCSV(tenantCtx, blockingCSVReader{reading: reading, release: release})
+			_, err := NewMemberService().ImportCSV(tenantCtx, blockingCSVReader{reading: reading, release: release})
 			done <- err
 		}()
 	}
@@ -47,7 +47,7 @@ func TestMemberImportLimitsConcurrentImports(t *testing.T) {
 	}
 
 	// 用户名为空的行在写库前就记失败，导入未被限流时会正常返回结果。
-	_, err := Member().ImportCSV(context.Background(), strings.NewReader("username,password\n,\n"))
+	_, err := NewMemberService().ImportCSV(context.Background(), strings.NewReader("username,password\n,\n"))
 	close(release)
 	for range allowedConcurrentImports {
 		<-done
@@ -55,7 +55,7 @@ func TestMemberImportLimitsConcurrentImports(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "全站导入任务较多，请稍后再试") {
 		t.Fatalf("an import beyond the limit must be rejected immediately, got %v", err)
 	}
-	if _, err := Member().ImportCSV(context.Background(), strings.NewReader("username,password\n,\n")); err != nil {
+	if _, err := NewMemberService().ImportCSV(context.Background(), strings.NewReader("username,password\n,\n")); err != nil {
 		t.Fatalf("finished imports must release their slots, got %v", err)
 	}
 }
@@ -67,7 +67,7 @@ func TestMemberImportAllowsOneImportPerTenant(t *testing.T) {
 	release := make(chan struct{})
 	done := make(chan error, 1)
 	go func() {
-		_, err := Member().ImportCSV(tenantCtx, blockingCSVReader{reading: reading, release: release})
+		_, err := NewMemberService().ImportCSV(tenantCtx, blockingCSVReader{reading: reading, release: release})
 		done <- err
 	}()
 	select {
@@ -76,9 +76,9 @@ func TestMemberImportAllowsOneImportPerTenant(t *testing.T) {
 		close(release)
 		t.Fatal("the first import must start reading its file")
 	}
-	_, err := Member().ImportCSV(tenantCtx, strings.NewReader("username,password\n,\n"))
+	_, err := NewMemberService().ImportCSV(tenantCtx, strings.NewReader("username,password\n,\n"))
 	otherCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "member_import_tenant_b"})
-	_, otherErr := Member().ImportCSV(otherCtx, strings.NewReader("username,password\n,\n"))
+	_, otherErr := NewMemberService().ImportCSV(otherCtx, strings.NewReader("username,password\n,\n"))
 	close(release)
 	<-done
 	if err == nil || !strings.Contains(err.Error(), "本租户已有会员导入") {

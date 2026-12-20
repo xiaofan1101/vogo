@@ -22,7 +22,7 @@ func EnsureUserQuotaAvailableTx(ctx context.Context, tx gdb.TX, tenantID string,
 	if row.IsEmpty() {
 		return inputerror.Invalid("user.tenant_unavailable")
 	}
-	return tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantID, "max_users", count)
+	return tenantRuntimeSvc.EnsureQuotaAvailable(ctx, tenantID, "max_users", count)
 }
 
 func EnsureTenantRoleIdsAssignable(ctx context.Context, tenantId string, roleIds []int64) error {
@@ -63,3 +63,5 @@ func LoadUserRoleIds(ctx context.Context, tenantId string, userId int64) ([]int6
 	}
 	return roleIds, nil
 }
+
+var tenantRuntimeSvc = tenantruntime.New()

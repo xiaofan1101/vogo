@@ -1,15 +1,15 @@
 package contract
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+
+	"vogo/internal/middleware"
 )
 
 type Endpoint struct {
@@ -18,10 +18,10 @@ type Endpoint struct {
 	Request     string
 	Response    string
 	Summary     string
-	Tag         string
 	OperationId string
 	Permission  string
 
+	operation      map[string]any
 	requestSchema  string
 	responseSchema string
 	requestFields  []schemaField
@@ -33,29 +33,6 @@ type Spec struct {
 	Schemas   map[string]interface{}
 }
 
-type apiMeta struct {
-	Ref     typeRef
-	Path    string
-	Method  string
-	Tag     string
-	Summary string
-	Mime    string
-}
-
-type controllerMethod struct {
-	Request  typeRef
-	Response typeRef
-}
-
-type typeRef struct {
-	PackagePath string
-	Name        string
-}
-
-func (r typeRef) key() string {
-	return r.PackagePath + "." + r.Name
-}
-
 type schemaField struct {
 	Name     string
 	In       string
@@ -63,105 +40,7 @@ type schemaField struct {
 	Schema   map[string]interface{}
 }
 
-type routeBinding struct {
-	Prefix     string
-	Controller string
-	Method     string
-}
-
-var (
-	groupPattern                = regexp.MustCompile(`(?:s|group)\.Group\("([^"]+)"`)
-	bindPattern                 = regexp.MustCompile(`group\.Bind\((?:\w+\.)?(\w+)\.(\w+)\)`)
-	permissionPattern           = regexp.MustCompile(`^"([A-Z]+) ([^"]+)":\s+\{(.+)\},?$`)
-	codesPattern                = regexp.MustCompile(`codes:\s+\[\]string\{([^}]*)\}`)
-	createPattern               = regexp.MustCompile(`createCode:\s+"([^"]+)"`)
-	updatePattern               = regexp.MustCompile(`updateCode:\s+"([^"]+)"`)
-	exemptKeyPattern            = regexp.MustCompile(`"([A-Z]+ /admin/[^"]+)"`)
-	pathParamPattern            = regexp.MustCompile(`\{([^{}]+)\}`)
-	operationIDSeparatorPattern = regexp.MustCompile(`[^A-Za-z0-9]+`)
-)
-
-func Generate(serverRoot string) (Spec, error) {
-	registry, err := parseAPIRegistry(serverRoot)
-	if err != nil {
-		return Spec{}, err
-	}
-	controllerMethods := make(map[string]controllerMethod)
-	for _, dir := range []string{
-		filepath.Join(serverRoot, "internal", "controller", "admin"),
-		filepath.Join(serverRoot, "internal", "controller", "api"),
-	} {
-		items, err := parseControllerMethods(dir)
-		if err != nil {
-			return Spec{}, err
-		}
-		for name, method := range items {
-			controllerMethods[name] = method
-		}
-	}
-	bindings, generatedPrefix, err := scanRouteSource(filepath.Join(serverRoot, "internal", "router"))
-	if err != nil {
-		return Spec{}, err
-	}
-	permissionFile := filepath.Join(serverRoot, "internal", "middleware", "permission.go")
-	modules, err := readGeneratedModules(filepath.Join(serverRoot, "internal", "controller", "admin"))
-	if err != nil {
-		return Spec{}, err
-	}
-	permissions, err := permissionRules(permissionFile, modules)
-	if err != nil {
-		return Spec{}, err
-	}
-	generatedBindings, err := generatedRouteBindings(modules, generatedPrefix)
-	if err != nil {
-		return Spec{}, err
-	}
-	bindings = append(bindings, generatedBindings...)
-	exemptRoutes, err := parsePermissionExemptRoutes(permissionFile)
-	if err != nil {
-		return Spec{}, err
-	}
-
-	endpoints := make([]Endpoint, 0, len(bindings))
-	for _, binding := range bindings {
-		controllerMethod, ok := controllerMethods[binding.Controller+"."+binding.Method]
-		if !ok {
-			return Spec{}, fmt.Errorf("bound controller method %s.%s was not discovered", binding.Controller, binding.Method)
-		}
-		meta, ok := registry.metas[controllerMethod.Request.key()]
-		if !ok {
-			return Spec{}, fmt.Errorf("bound request type %s has no GoFrame route metadata", controllerMethod.Request.key())
-		}
-		fullPath := joinRoute(binding.Prefix, meta.Path)
-		method := strings.ToUpper(meta.Method)
-		endpoints = append(endpoints, Endpoint{
-			Method:         method,
-			Path:           fullPath,
-			Request:        controllerMethod.Request.Name,
-			Response:       controllerMethod.Response.Name,
-			Summary:        meta.Summary,
-			Tag:            meta.Tag,
-			OperationId:    strings.TrimSuffix(controllerMethod.Request.Name, "Req"),
-			Permission:     permissionFor(permissions, exemptRoutes, method, fullPath),
-			requestSchema:  registry.componentName(controllerMethod.Request),
-			responseSchema: registry.componentName(controllerMethod.Response),
-			requestFields:  registry.fields(controllerMethod.Request),
-			requestMime:    meta.Mime,
-		})
-	}
-
-	if unmatched := unmatchedPermissionRules(permissions, endpoints); len(unmatched) > 0 {
-		return Spec{}, fmt.Errorf("permission rules without a route, remove them from internal/middleware/permission.go: %s", strings.Join(unmatched, "; "))
-	}
-	sort.Slice(endpoints, func(i, j int) bool {
-		if endpoints[i].Path == endpoints[j].Path {
-			return endpoints[i].Method < endpoints[j].Method
-		}
-		return endpoints[i].Path < endpoints[j].Path
-	})
-	assignUniqueOperationIDs(endpoints)
-	return Spec{Endpoints: endpoints, Schemas: registry.schemas()}, nil
-}
+var pathParamPattern = regexp.MustCompile(`\{([^{}]+)\}`)
 
 // unmatchedPermissionRules 返回没有对应接口的权限规则，按字母序排列；接口删了而规则没删时会出现在这里。
 func unmatchedPermissionRules(rules map[string]string, endpoints []Endpoint) []string {
@@ -177,20 +56,6 @@ func unmatchedPermissionRules(rules map[string]string, endpoints []Endpoint) []s
 	}
 	sort.Strings(unmatched)
 	return unmatched
-}
-
-func assignUniqueOperationIDs(endpoints []Endpoint) {
-	counts := make(map[string]int, len(endpoints))
-	for _, endpoint := range endpoints {
-		counts[endpoint.OperationId]++
-	}
-	for i := range endpoints {
-		if counts[endpoints[i].OperationId] < 2 {
-			continue
-		}
-		suffix := operationIDSeparatorPattern.ReplaceAllString(endpoints[i].Method+"_"+endpoints[i].Path, "_")
-		endpoints[i].OperationId += "_" + strings.Trim(suffix, "_")
-	}
 }
 
 func RenderMarkdown(spec Spec) []byte {
@@ -294,15 +159,14 @@ func RenderOpenAPI(spec Spec) ([]byte, error) {
 		if paths[endpoint.Path] == nil {
 			paths[endpoint.Path] = map[string]interface{}{}
 		}
-		operation := map[string]interface{}{
-			"operationId":     endpoint.OperationId,
-			"summary":         endpoint.Summary,
-			"tags":            []string{endpoint.Tag},
-			"x-permission":    endpoint.Permission,
-			"x-request-type":  endpoint.Request,
-			"x-response-type": endpoint.Response,
-			"responses":       openAPIResponses(endpoint),
-		}
+		operation := cloneSchema(endpoint.operation)
+		operation["operationId"] = endpoint.OperationId
+		operation["x-permission"] = endpoint.Permission
+		operation["x-request-type"] = endpoint.Request
+		operation["x-response-type"] = endpoint.Response
+		operation["responses"] = openAPIResponses(endpoint)
+		delete(operation, "requestBody")
+		delete(operation, "parameters")
 		if endpointRequiresBearerAuth(endpoint) {
 			operation["security"] = []map[string][]string{{"bearerAuth": {}}}
 		}
@@ -707,7 +571,7 @@ func cloneSchema(schema map[string]interface{}) map[string]interface{} {
 }
 
 func WriteGenerated(serverRoot string) error {
-	spec, err := Generate(serverRoot)
+	spec, err := Generate()
 	if err != nil {
 		return err
 	}
@@ -727,103 +591,7 @@ func WriteGenerated(serverRoot string) error {
 	return os.WriteFile(runtimeOutput, openAPI, 0o644)
 }
 
-func goFiles(dir string) ([]string, error) {
-	var files []string
-	if err := filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		files = append(files, path)
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	sort.Strings(files)
-	return files, nil
-}
-
-// parseRouteBindings 从 internal/router 展开后的路由源码里取出每个 group.Bind 及其所在分组的前缀。
-func parseRouteBindings(routerDir string) ([]routeBinding, error) {
-	bindings, _, err := scanRouteSource(routerDir)
-	return bindings, err
-}
-
-// scanRouteSource 同 parseRouteBindings，另外返回代码生成的模块挂载的分组前缀：路由源码里遍历
-// admin.GeneratedRoutes() 的那一行所在的分组；没有这一行时为空串。
-func scanRouteSource(routerDir string) ([]routeBinding, string, error) {
-	lines, err := expandRouterSource(routerDir)
-	if err != nil {
-		return nil, "", err
-	}
-	generatedPrefix := ""
-	var bindings []routeBinding
-	var groups []struct {
-		depth  int
-		prefix string
-	}
-	depth := 0
-	for _, line := range lines {
-		lineDepth := depth + strings.Count(line, "{") - strings.Count(line, "}")
-		trimmed := strings.TrimSpace(line)
-		if match := groupPattern.FindStringSubmatch(trimmed); len(match) == 2 {
-			prefix := joinRoute(currentPrefix(groups), match[1])
-			groups = append(groups, struct {
-				depth  int
-				prefix string
-			}{depth: lineDepth, prefix: prefix})
-		}
-		if match := bindPattern.FindStringSubmatch(trimmed); len(match) == 3 {
-			bindings = append(bindings, routeBinding{
-				Prefix:     currentPrefix(groups),
-				Controller: match[1],
-				Method:     match[2],
-			})
-		}
-		if generatedRoutesPattern.MatchString(trimmed) {
-			generatedPrefix = currentPrefix(groups)
-		}
-		depth = lineDepth
-		for len(groups) > 0 && groups[len(groups)-1].depth > depth {
-			groups = groups[:len(groups)-1]
-		}
-	}
-	return bindings, generatedPrefix, nil
-}
-
-func parsePermissionRules(file string) (map[string]string, error) {
-	result := map[string]string{}
-	err := scanLines(file, func(line string) {
-		line = strings.TrimSpace(line)
-		match := permissionPattern.FindStringSubmatch(line)
-		if len(match) != 4 {
-			return
-		}
-		result[match[1]+" "+match[2]] = parsePermissionBody(match[3])
-	})
-	return result, err
-}
-
-func parsePermissionBody(body string) string {
-	if match := codesPattern.FindStringSubmatch(body); len(match) == 2 {
-		return strings.ReplaceAll(strings.ReplaceAll(match[1], `"`, ""), ", ", ",")
-	}
-	var parts []string
-	if match := createPattern.FindStringSubmatch(body); len(match) == 2 {
-		parts = append(parts, "create="+match[1])
-	}
-	if match := updatePattern.FindStringSubmatch(body); len(match) == 2 {
-		parts = append(parts, "update="+match[1])
-	}
-	if len(parts) == 0 {
-		return "missing"
-	}
-	return strings.Join(parts, "; ")
-}
-
-func permissionFor(rules map[string]string, exemptRoutes map[string]struct{}, method, routePath string) string {
+func permissionFor(rules map[string]string, method, routePath string) string {
 	permissionPath := stripApiPrefix(normalizeRoutePath(routePath))
 	if !strings.HasPrefix(permissionPath, "/admin/") {
 		return "public"
@@ -835,7 +603,7 @@ func permissionFor(rules map[string]string, exemptRoutes map[string]struct{}, me
 	if permission := rules[key]; permission != "" {
 		return permission
 	}
-	if _, ok := exemptRoutes[key]; ok {
+	if middleware.IsPermissionExemptRoute(method, permissionPath) {
 		return "exempt"
 	}
 	return "missing"
@@ -867,64 +635,6 @@ func isPublicRoute(key string) bool {
 	default:
 		return false
 	}
-}
-
-func parsePermissionExemptRoutes(file string) (map[string]struct{}, error) {
-	result := map[string]struct{}{}
-	inFunction := false
-	braceDepth := 0
-	err := scanLines(file, func(line string) {
-		trimmed := strings.TrimSpace(line)
-		if !inFunction {
-			if strings.HasPrefix(trimmed, "func isPermissionExemptRoute(") {
-				inFunction = true
-				braceDepth = strings.Count(line, "{") - strings.Count(line, "}")
-			}
-			return
-		}
-		for _, match := range exemptKeyPattern.FindAllStringSubmatch(line, -1) {
-			result[match[1]] = struct{}{}
-		}
-		braceDepth += strings.Count(line, "{") - strings.Count(line, "}")
-		if braceDepth <= 0 {
-			inFunction = false
-		}
-	})
-	return result, err
-}
-
-func scanLines(file string, visit func(line string)) error {
-	f, err := os.Open(file)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		visit(scanner.Text())
-	}
-	return scanner.Err()
-}
-
-func currentPrefix(groups []struct {
-	depth  int
-	prefix string
-}) string {
-	if len(groups) == 0 {
-		return ""
-	}
-	return groups[len(groups)-1].prefix
-}
-
-func joinRoute(prefix, routePath string) string {
-	if routePath == "" || routePath == "/" {
-		if prefix == "" {
-			return "/"
-		}
-		return normalizeRoutePath(prefix)
-	}
-	return normalizeRoutePath(path.Join(prefix, routePath))
 }
 
 func normalizeRoutePath(routePath string) string {

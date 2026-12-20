@@ -25,13 +25,9 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sLoginLog struct{}
+type LoginLogService struct{}
 
-var loginLogService = &sLoginLog{}
-
-func LoginLog() *sLoginLog {
-	return loginLogService
-}
+func NewLoginLogService() *LoginLogService { return &LoginLogService{} }
 
 // loginLogDataScopeColumns 登录日志没有部门列，「仅本人」按登录账号 ID 关联：用户名可以修改，改成别人用过的名字
 // 不能因此看到或删除那个名字留下的日志。
@@ -49,7 +45,7 @@ const UnresolvedLoginUserId int64 = 0
 
 // Record 写入登录日志。userId 是登录时对应到的本地账号，没有时传 UnresolvedLoginUserId；
 // 「仅本人」的数据范围按它关联，不按会被修改的用户名。
-func (s *sLoginLog) Record(ctx context.Context, tenantId string, userId int64, username string, success bool, msg string) error {
+func (s *LoginLogService) Record(ctx context.Context, tenantId string, userId int64, username string, success bool, msg string) error {
 	if tenantId == "" {
 		tenantId = "default"
 	}
@@ -58,7 +54,7 @@ func (s *sLoginLog) Record(ctx context.Context, tenantId string, userId int64, u
 	})
 }
 
-func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, username string, success bool, msg string) error {
+func (s *LoginLogService) recordTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, username string, success bool, msg string) error {
 	if msg == "" {
 		msg = "auth.login_failed"
 		if success {
@@ -151,7 +147,7 @@ func parseLoginUserAgent(userAgent string) (browser, osName string) {
 }
 
 // List 获取登录日志分页列表
-func (s *sLoginLog) List(ctx context.Context, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
+func (s *LoginLogService) List(ctx context.Context, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
 	ctx, policyErr := systemaccess.PrepareExportReadContext(ctx, "monitor:login-log", req)
 	if policyErr != nil {
 		return nil, policyErr
@@ -172,7 +168,7 @@ func (s *sLoginLog) List(ctx context.Context, req *model.LoginLogListInput) (*mo
 	return output, err
 }
 
-func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
+func (s *LoginLogService) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
 	loginTime, err := listfilter.ParseInclusiveTimeRange(req.BeginTime, req.EndTime)
 	if err != nil {
 		return nil, err

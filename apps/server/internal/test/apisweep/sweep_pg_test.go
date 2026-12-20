@@ -140,8 +140,19 @@ func (s *sweep) run(t *testing.T, op *operation) {
 		if req.as != nil {
 			identities = []identity{*req.as}
 		}
+		// 成对写接口必须用本次请求独立调通，不能只靠其他用例准备数据时的调用。
+		base := strings.TrimSuffix(op.key(), "/"+op.verb())
+		paired := (variant == variantCreate || variant == variantUpdate) &&
+			s.byKey[base+"/create"] != nil && s.byKey[base+"/update"] != nil
+		succeeded := false
 		for _, who := range identities {
 			res := s.do(op, who, variant, req)
+			if res.Status >= 200 && res.Status < 400 && res.Code == consts.CodeSuccess {
+				succeeded = true
+				if paired && variant == variantUpdate {
+					s.checkMissingUpdate(t, op, who, req)
+				}
+			}
 			if !sorted && op.Method == "GET" && op.queryParams["sortBy"] != nil && res.Status == 200 && res.Code == consts.CodeSuccess {
 				sorted = true
 				s.checkListOrder(t, op, who, req)
@@ -152,6 +163,9 @@ func (s *sweep) run(t *testing.T, op *operation) {
 		}
 		if req.after != nil {
 			req.after()
+		}
+		if paired && !succeeded {
+			t.Errorf("%s 未独立调通，详见巡检记录", op.key())
 		}
 	}
 }
@@ -237,4 +251,21 @@ func (c *statementCounter) take(id string) int {
 	n := c.counts[id]
 	delete(c.counts, id)
 	return n
+}
+
+// 复用已通过校验和授权的请求，仅替换主键。不存在的记录不能被插入或当作更新成功。
+func (s *sweep) checkMissingUpdate(t *testing.T, op *operation, who identity, req request) {
+	t.Helper()
+	req.body = maps.Clone(req.body)
+	req.body["id"] = "9000000000999999999"
+	if op.key() == "POST /admin/platform/tenant/update" {
+		req.body["id"] = "vgnone99"
+	}
+	clearRateLimits()
+	requestID := fmt.Sprintf("%s%d", requestIDPrefix, s.seq.Add(1))
+	res, err := s.env.client.call(op, who, req, requestID)
+	s.counter.take(requestID)
+	if err != nil || res.Status >= 500 || res.Code == consts.CodeSuccess || res.Code == consts.CodeNotLoggedIn {
+		t.Errorf("%s 修改不存在的记录未返回业务错误: status=%d code=%d err=%v", op.key(), res.Status, res.Code, err)
+	}
 }

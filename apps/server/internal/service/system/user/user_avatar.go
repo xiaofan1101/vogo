@@ -71,11 +71,11 @@ func validateUserAvatarUpload(file *multipart.FileHeader) error {
 
 // UploadAvatar 上传头像图片并返回附件 ID 和访问地址。上传本身不改任何账号的头像：
 // 个人中心随后调用 SetCurrentAvatar，用户管理在保存账号时引用这个附件。
-func (s *sUser) UploadAvatar(ctx context.Context, file *multipart.FileHeader) (*model.UserAvatarUploadOutput, error) {
+func (s *UserService) UploadAvatar(ctx context.Context, file *multipart.FileHeader) (*model.UserAvatarUploadOutput, error) {
 	if err := validateUserAvatarUpload(file); err != nil {
 		return nil, err
 	}
-	attachmentId, err := systemattachment.Attachment().Upload(ctx, &model.AttachmentUploadInput{File: file})
+	attachmentId, err := s.attachmentSvc.Upload(ctx, &model.AttachmentUploadInput{File: file})
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func (s *sUser) UploadAvatar(ctx context.Context, file *multipart.FileHeader) (*
 
 // SetCurrentAvatar 设置当前账号的头像；attachmentId 为 0 表示移除头像。
 // 头像不属于目录同步的资料，目录账号也可以自己设置。
-func (s *sUser) SetCurrentAvatar(ctx context.Context, attachmentId int64) error {
+func (s *UserService) SetCurrentAvatar(ctx context.Context, attachmentId int64) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -174,7 +174,7 @@ func signUserAvatars(ctx context.Context, tenantId string, items []model.UserIte
 	if len(ids) == 0 {
 		return
 	}
-	signed, err := systemattachment.Attachment().SignURLsForTenant(ctx, tenantId, ids)
+	signed, err := systemattachment.Default().SignURLsForTenant(ctx, tenantId, ids)
 	if err != nil {
 		g.Log().Warningf(ctx, "批量生成后台账号头像访问地址失败 error=%s", safelog.DiagnosticError(err))
 	}
@@ -190,7 +190,7 @@ func signUserAvatar(ctx context.Context, tenantId string, attachmentId int64) (s
 	if attachmentId <= 0 {
 		return "", 0
 	}
-	signed, err := systemattachment.Attachment().SignUrlForTenant(ctx, tenantId, attachmentId)
+	signed, err := systemattachment.Default().SignUrlForTenant(ctx, tenantId, attachmentId)
 	if err != nil {
 		g.Log().Warningf(ctx, "生成后台账号头像访问地址失败: attachment_id=%d error=%s", attachmentId, safelog.DiagnosticError(err))
 		return "", 0

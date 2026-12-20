@@ -45,7 +45,7 @@ type LockScreenTenantSettings struct {
 }
 
 // LockScreenSettingsForTenant 读取租户生效的锁屏设置：租户没有设置的项沿用平台的值，都没有或不合法时用默认值。
-func (s *sConfig) LockScreenSettingsForTenant(ctx context.Context, tenantId string) (LockScreenTenantSettings, error) {
+func (s *Service) LockScreenSettingsForTenant(ctx context.Context, tenantId string) (LockScreenTenantSettings, error) {
 	values, _, err := s.effectiveValuesForTenant(ctx, tenantId, LockScreenGroup, true)
 	if err != nil {
 		return LockScreenTenantSettings{}, err

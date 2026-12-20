@@ -71,26 +71,24 @@ type telemetryBucket struct {
 	Histogram     []int64
 }
 
-type sMonitorTelemetry struct {
+type MonitorTelemetryService struct {
 	queue     chan telemetryObservation
 	startOnce sync.Once
 	dropped   atomic.Uint64
 }
 
-var monitorTelemetryService = &sMonitorTelemetry{queue: make(chan telemetryObservation, telemetryQueueCapacity)}
+var monitorTelemetryService = &MonitorTelemetryService{queue: make(chan telemetryObservation, telemetryQueueCapacity)}
 
-func MonitorTelemetry() *sMonitorTelemetry {
-	return monitorTelemetryService
-}
+func DefaultTelemetry() *MonitorTelemetryService { return monitorTelemetryService }
 
-func (s *sMonitorTelemetry) Start(ctx context.Context) {
+func (s *MonitorTelemetryService) Start(ctx context.Context) {
 	s.startOnce.Do(func() {
 		go s.run(ctx)
 	})
 }
 
 // Observe 记录一次请求。path 应是匹配到的路由模板；为空表示没有匹配到接口，统一记为 telemetryUnmatchedRoute。
-func (s *sMonitorTelemetry) Observe(tenantID, method, path string, status int, duration time.Duration) {
+func (s *MonitorTelemetryService) Observe(tenantID, method, path string, status int, duration time.Duration) {
 	route := telemetryUnmatchedRoute
 	if path != "" {
 		normalized, ok := normalizeTelemetryRoute(path)
@@ -136,11 +134,11 @@ func truncateTelemetryRoute(route string) string {
 	return string(runes[:telemetryRouteMaxLength])
 }
 
-func (s *sMonitorTelemetry) Dropped() uint64 {
+func (s *MonitorTelemetryService) Dropped() uint64 {
 	return s.dropped.Load()
 }
 
-func (s *sMonitorTelemetry) run(ctx context.Context) {
+func (s *MonitorTelemetryService) run(ctx context.Context) {
 	ticker := time.NewTicker(telemetryFlushInterval)
 	defer ticker.Stop()
 	buckets := map[telemetryBucketKey]*telemetryBucket{}

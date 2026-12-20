@@ -46,7 +46,7 @@ type genVisualTableColumnSpec struct {
 // CreateTable 根据可视化字段配置在共享 schema 中创建租户业务表：按数据库规范的标准建表模板建表（tenant_id 默认 'default'、
 // tenant_id 索引、启用并强制 RLS、租户隔离策略），并把建表语句追加进初始化 SQL，建出的表直接通过生成前的表检查。
 // 只在开发环境可用（路由挂了 DevToolsOutsideProduction），与代码生成写源码文件的限制一致。
-func (s *sGen) CreateTable(ctx context.Context, in model.GenCreateTableInput) (*model.GenCreateTableOutput, error) {
+func (s *Service) CreateTable(ctx context.Context, in model.GenCreateTableInput) (*model.GenCreateTableOutput, error) {
 	if err := validateGenCreateTableAccess(bizctx.TenantID(ctx)); err != nil {
 		return nil, err
 	}

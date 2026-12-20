@@ -9,7 +9,6 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
-	systemconfig "vogo/internal/service/system/config"
 )
 
 // HashPassword 对密码进行 bcrypt 哈希
@@ -47,11 +46,11 @@ func passwordPolicyError(key string, params ...i18n.Params) error {
 
 func passwordPolicyFromContext(ctx context.Context) PasswordPolicy {
 	return PasswordPolicy{
-		MinLength:        systemconfig.Config().RuntimeInt(ctx, "security.password.minLength", 8),
-		RequireUppercase: systemconfig.Config().RuntimeBool(ctx, "security.password.requireUppercase", false),
-		RequireLowercase: systemconfig.Config().RuntimeBool(ctx, "security.password.requireLowercase", false),
-		RequireNumber:    systemconfig.Config().RuntimeBool(ctx, "security.password.requireNumber", false),
-		RequireSpecial:   systemconfig.Config().RuntimeBool(ctx, "security.password.requireSpecial", false),
+		MinLength:        configSvc.RuntimeInt(ctx, "security.password.minLength", 8),
+		RequireUppercase: configSvc.RuntimeBool(ctx, "security.password.requireUppercase", false),
+		RequireLowercase: configSvc.RuntimeBool(ctx, "security.password.requireLowercase", false),
+		RequireNumber:    configSvc.RuntimeBool(ctx, "security.password.requireNumber", false),
+		RequireSpecial:   configSvc.RuntimeBool(ctx, "security.password.requireSpecial", false),
 	}
 }
 

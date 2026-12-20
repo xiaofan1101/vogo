@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { preferences } from '@vben/preferences';
@@ -364,10 +365,11 @@ export namespace JobCenterApi {
 
 const endpoints = {
   agentConfigurations: '/admin/job-center/agent-configurations',
-  agentConfigurationsSave: '/admin/job-center/agent-configurations/save',
+  agentConfigurationsUpdate: '/admin/job-center/agent-configurations/update',
   alertRules: '/admin/job-center/alert-rules',
   alertRulesDelete: '/admin/job-center/alert-rules/delete',
-  alertRulesSave: '/admin/job-center/alert-rules/save',
+  alertRulesCreate: '/admin/job-center/alert-rules/create',
+  alertRulesUpdate: '/admin/job-center/alert-rules/update',
   alertRulesStatus: '/admin/job-center/alert-rules/status',
   alertEvents: '/admin/job-center/alert-events',
   alertEventsRetry: '/admin/job-center/alert-events/retry',
@@ -384,7 +386,8 @@ const endpoints = {
   jobDetail: '/admin/job-center/jobs/detail',
   jobs: '/admin/job-center/jobs',
   jobOptions: '/admin/job-center/jobs/options',
-  jobSave: '/admin/job-center/jobs/save',
+  jobCreate: '/admin/job-center/jobs/create',
+  jobUpdate: '/admin/job-center/jobs/update',
   jobStatus: '/admin/job-center/jobs/status',
   jobTrigger: '/admin/job-center/jobs/trigger',
   overview: '/admin/job-center/overview',
@@ -418,10 +421,10 @@ export async function getTaskAgentConfigurationsApi(
   );
 }
 
-export async function saveTaskAgentConfigurationApi(
+export async function updateTaskAgentConfigurationApi(
   data: JobCenterApi.TaskAgentConfigurationSaveParams,
 ) {
-  return requestClient.post(endpoints.agentConfigurationsSave, data);
+  return requestClient.post(endpoints.agentConfigurationsUpdate, data);
 }
 
 export async function getJobsApi(params: JobCenterApi.JobListParams) {
@@ -432,8 +435,12 @@ export async function getJobOptionsApi() {
   return requestClient.get<{ items: JobCenterApi.JobOption[] }>(endpoints.jobOptions);
 }
 
-export async function saveJobApi(data: JobCenterApi.JobSaveParams) {
-  return requestClient.post(endpoints.jobSave, data);
+export async function createJobApi(data: CreatePayload<JobCenterApi.JobSaveParams>) {
+  return requestClient.post(endpoints.jobCreate, data);
+}
+
+export async function updateJobApi(data: UpdatePayload<JobCenterApi.JobSaveParams>) {
+  return requestClient.post(endpoints.jobUpdate, data);
 }
 
 export async function getJobDetailApi(id: string) {
@@ -554,8 +561,12 @@ export async function getAlertRulesApi(params: JobCenterApi.PageParams = {}) {
   });
 }
 
-export async function saveAlertRuleApi(data: JobCenterApi.AlertRuleSaveParams) {
-  return requestClient.post(endpoints.alertRulesSave, data);
+export async function createAlertRuleApi(data: CreatePayload<JobCenterApi.AlertRuleSaveParams>) {
+  return requestClient.post(endpoints.alertRulesCreate, data);
+}
+
+export async function updateAlertRuleApi(data: UpdatePayload<JobCenterApi.AlertRuleSaveParams>) {
+  return requestClient.post(endpoints.alertRulesUpdate, data);
 }
 
 export async function deleteAlertRuleApi(ids: string[]) {

@@ -20,7 +20,7 @@ import (
 	"vogo/utility/batchids"
 )
 
-func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDataMutationInput, action string, preview bool) (*model.DeletedDataPreviewOutput, error) {
+func (s *Service) mutatePublic(ctx context.Context, input *model.DeletedDataMutationInput, action string, preview bool) (*model.DeletedDataPreviewOutput, error) {
 	if !preview {
 		if err := operlog.Require(ctx); err != nil {
 			return nil, err

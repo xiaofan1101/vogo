@@ -29,14 +29,14 @@ import (
 // transaction while executing a handler or waiting for external services.
 type CronFunc func(context.Context) error
 
-type sCronEngine struct {
+type CronEngineService struct {
 	mu        sync.RWMutex
 	registry  map[string]CronFunc
 	startOnce sync.Once
 	slots     chan struct{}
 }
 
-var cronEngineService = &sCronEngine{registry: make(map[string]CronFunc)}
+var cronEngineService = &CronEngineService{registry: make(map[string]CronFunc)}
 
 // cleanupCronTargets 是按保留期、过期或定时删除数据的内置定时任务，登记进清理目录（cleanupcatalog）。
 var cleanupCronTargets = []string{"attachment_delete_queue", "cleanExpiredLogs", "ops_retention_cleanup", "tenant_archive_purge"}
@@ -48,15 +48,15 @@ func init() {
 	}
 }
 
-func CronEngine() *sCronEngine { return cronEngineService }
+func Default() *CronEngineService { return cronEngineService }
 
-func (s *sCronEngine) Register(name string, fn CronFunc) {
+func (s *CronEngineService) Register(name string, fn CronFunc) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.registry[name] = fn
 }
 
-func (s *sCronEngine) handler(name string) (CronFunc, bool) {
+func (s *CronEngineService) handler(name string) (CronFunc, bool) {
 	s.mu.RLock()
 	fn, ok := s.registry[name]
 	s.mu.RUnlock()
@@ -68,7 +68,7 @@ func (s *sCronEngine) handler(name string) (CronFunc, bool) {
 
 // Start starts a bounded worker pool. Definitions and pending executions remain
 // authoritative in PostgreSQL; no instance keeps a private schedule registry.
-func (s *sCronEngine) Start(ctx context.Context) error {
+func (s *CronEngineService) Start(ctx context.Context) error {
 	s.startOnce.Do(func() {
 		s.slots = make(chan struct{}, cronWorkerLimit)
 		go s.schedulerLoop(ctx)
@@ -79,9 +79,9 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 func builtInCronFuncs() map[string]CronFunc {
 	return map[string]CronFunc{
 		"cleanExpiredLogs":          cleanExpiredLogs,
-		"tenant_expire_check":       tenantservice.TenantCron().CheckExpire,
-		"tenant_expire_notify":      tenantservice.TenantCron().NotifyExpiring,
-		"attachment_delete_queue":   systemattachment.Attachment().ProcessDeleteQueue,
+		"tenant_expire_check":       tenantCronSvc.CheckExpire,
+		"tenant_expire_notify":      tenantCronSvc.NotifyExpiring,
+		"attachment_delete_queue":   systemattachment.Default().ProcessDeleteQueue,
 		"monitor_collect":           monitorservice.CollectHostSamplesCron,
 		"monitor_alert_evaluate":    monitorservice.EvaluateMonitorAlertsCron,
 		"export_task_process":       exporttask.ProcessExportTasksCron,
@@ -98,13 +98,13 @@ func builtInCronFuncs() map[string]CronFunc {
 func cleanupOperationsRetention(ctx context.Context) error {
 	return errors.Join(
 		exporttask.CleanupOperationsRetentionCron(ctx),
-		tenantbackup.TenantDataExport().CleanupExpired(ctx),
+		tenantDataExportSvc.CleanupExpired(ctx),
 		systemattachment.CleanupExpiredChunkUploadsCron(ctx),
 	)
 }
 
 // ValidateTask 表达式和调用目标都是使用者能改正的输入，返回明确提示而不是内部错误。
-func (s *sCronEngine) ValidateTask(_ context.Context, invokeTarget, expression string) error {
+func (s *CronEngineService) ValidateTask(_ context.Context, invokeTarget, expression string) error {
 	if _, ok := s.handler(strings.TrimSpace(invokeTarget)); !ok {
 		return inputerror.Invalid("cron.handler_not_registered", i18n.Params{"target": invokeTarget})
 	}
@@ -170,6 +170,12 @@ func cleanExpiredLogs(ctx context.Context) error {
 }
 
 func retentionCutoffTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallbackDays int) time.Time {
-	days := systemconfig.RetentionDays(key, systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, key, fallbackDays), fallbackDays)
+	days := systemconfig.RetentionDays(key, configSvc.RuntimeIntForTenantTx(ctx, tx, tenantId, key, fallbackDays), fallbackDays)
 	return time.Now().AddDate(0, 0, -days)
 }
+
+var tenantCronSvc = tenantservice.NewTenantCronService()
+
+var tenantDataExportSvc = tenantbackup.NewTenantDataExportService()
+
+var configSvc = systemconfig.New()

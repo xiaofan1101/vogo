@@ -216,7 +216,7 @@ describe('role edit drawer', () => {
     button(roleLabels.save, '.workspace-footer button').click();
     await flush();
     expect(mocks.post).toHaveBeenCalledWith(
-      '/admin/role/permissions',
+      '/admin/role/permissions/create',
       expect.objectContaining({
         name: '新名称',
         menuIds: ['1', '2'],

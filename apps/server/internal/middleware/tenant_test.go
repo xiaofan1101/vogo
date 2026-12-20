@@ -17,17 +17,33 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 	"github.com/gogf/gf/v2/util/guid"
 
-	agentmanagerAPI "vogo/api/admin/agentmanager"
-	commerceAPI "vogo/api/admin/commerce"
-	commonAPI "vogo/api/admin/common"
-	dashboardAPI "vogo/api/admin/dashboard"
-	devtoolAPI "vogo/api/admin/devtool"
-	jobcenterAPI "vogo/api/admin/jobcenter"
-	memberAPI "vogo/api/admin/member"
-	monitorAPI "vogo/api/admin/monitor"
-	smsAPI "vogo/api/admin/sms"
-	systemAPI "vogo/api/admin/system"
-	tenantAPI "vogo/api/admin/tenant"
+	configurationv1 "vogo/api/admin/agentmanager/configuration/v1"
+	nodev1 "vogo/api/admin/agentmanager/node/v1"
+	platformgatewaycertificatev1 "vogo/api/admin/agentmanager/platformgatewaycertificate/v1"
+	refundv1 "vogo/api/admin/commerce/refund/v1"
+	attachmentv1 "vogo/api/admin/common/attachment/v1"
+	authv1 "vogo/api/admin/common/auth/v1"
+	sessionv1 "vogo/api/admin/common/session/v1"
+	dashboardv1 "vogo/api/admin/dashboard/dashboard/v1"
+	genv1 "vogo/api/admin/devtool/gen/v1"
+	executionv1 "vogo/api/admin/jobcenter/execution/v1"
+	memberv1 "vogo/api/admin/member/member/v1"
+	cronv1 "vogo/api/admin/monitor/cron/v1"
+	cronlogv1 "vogo/api/admin/monitor/cronlog/v1"
+	monitorv1 "vogo/api/admin/monitor/monitor/v1"
+	onlinev1 "vogo/api/admin/monitor/online/v1"
+	smsv1 "vogo/api/admin/sms/sms/v1"
+	deleteddatav1 "vogo/api/admin/system/deleteddata/v1"
+	exporttaskv1 "vogo/api/admin/system/exporttask/v1"
+	identitysourcev1 "vogo/api/admin/system/identitysource/v1"
+	inboxv1 "vogo/api/admin/system/inbox/v1"
+	referencev1 "vogo/api/admin/system/reference/v1"
+	storageconfigv1 "vogo/api/admin/system/storageconfig/v1"
+	userv1 "vogo/api/admin/system/user/v1"
+	backupv1 "vogo/api/admin/tenant/backup/v1"
+	dataexportv1 "vogo/api/admin/tenant/dataexport/v1"
+	memberrestorev1 "vogo/api/admin/tenant/memberrestore/v1"
+	tenantv1 "vogo/api/admin/tenant/tenant/v1"
 	"vogo/internal/consts"
 )
 
@@ -153,61 +169,61 @@ func TestExternalSideEffectAPIsDeclareServiceTransactions(t *testing.T) {
 		route   string
 		request any
 	}{
-		{"GET /admin/notice/inbox/stream", systemAPI.NoticeInboxStreamReq{}},
-		{"GET /admin/job-center/executions/logs/stream", jobcenterAPI.ExecutionLogStreamReq{}},
-		{"GET /admin/attachment/sign-url", commonAPI.AttachmentSignUrlReq{}},
-		{"GET /admin/attachment/list", commonAPI.AttachmentListReq{}},
-		{"GET /admin/attachment/download", commonAPI.AttachmentDownloadReq{}},
-		{"POST /admin/storage-config/edit", systemAPI.StorageConfigEditReq{}},
-		{"POST /admin/storage-config/default", systemAPI.StorageConfigDefaultReq{}},
-		{"GET /admin/storage-config/usage", systemAPI.StorageConfigUsageReq{}},
-		{"POST /admin/storage-config/migrate", systemAPI.StorageConfigMigrateReq{}},
-		{"POST /admin/user/edit", systemAPI.UserEditReq{}},
-		{"POST /admin/user/delete", systemAPI.UserDeleteReq{}},
-		{"POST /admin/user/status", systemAPI.UserStatusReq{}},
-		{"POST /admin/identity-source/test", systemAPI.IdentityTestReq{}},
-		{"POST /admin/user/reset-password", systemAPI.UserResetPasswordReq{}},
-		{"POST /admin/user/change-password", systemAPI.UserChangePasswordReq{}},
-		{"POST /admin/user/import", systemAPI.UserCSVImportReq{}},
-		{"GET /admin/reference/options", systemAPI.ReferenceOptionsReq{}},
-		{"GET /admin/deleted-data/list", systemAPI.DeletedDataListReq{}},
-		{"POST /admin/deleted-data/preview", systemAPI.DeletedDataPreviewReq{}},
-		{"POST /admin/deleted-data/restore", systemAPI.DeletedDataRestoreReq{}},
-		{"POST /admin/deleted-data/purge", systemAPI.DeletedDataPurgeReq{}},
-		{"GET /admin/member/list", memberAPI.TenantMemberListReq{}},
-		{"POST /admin/member/edit", memberAPI.TenantMemberEditReq{}},
-		{"POST /admin/member/delete", memberAPI.TenantMemberDeleteReq{}},
-		{"POST /admin/member/status", memberAPI.TenantMemberStatusReq{}},
-		{"POST /admin/member/reset-password", memberAPI.TenantMemberResetPasswordReq{}},
-		{"POST /admin/member/import", memberAPI.TenantMemberCSVImportReq{}},
-		{"POST /admin/member/avatar/upload", memberAPI.TenantMemberAvatarUploadReq{}},
-		{"POST /admin/user/avatar/upload", systemAPI.UserAvatarUploadReq{}},
-		{"POST /admin/attachment/upload", commonAPI.AttachmentUploadReq{}},
-		{"POST /admin/agent-manager/configurations/package", agentmanagerAPI.ConfigurationPackageReq{}},
-		{"GET /admin/agent-manager/configurations/package-readiness", agentmanagerAPI.ConfigurationPackageReadinessReq{}},
-		{"POST /admin/agent-manager/nodes/status", agentmanagerAPI.NodeStatusReq{}},
-		{"POST /admin/agent-manager/nodes/delete", agentmanagerAPI.NodeDeleteReq{}},
-		{"GET /admin/platform/agent-manager/gateway-certificate", agentmanagerAPI.PlatformGatewayCertificateStatusReq{}},
-		{"POST /admin/platform/agent-manager/gateway-certificate/save", agentmanagerAPI.PlatformGatewayCertificateSaveReq{}},
-		{"POST /admin/platform/commerce/refund/create", commerceAPI.CommerceRefundCreateReq{}},
-		{"GET /admin/dashboard/stats", dashboardAPI.DashboardStatsReq{}},
-		{"GET /admin/monitor/info", monitorAPI.ServerInfoReq{}},
-		{"GET /admin/platform/backup/download", tenantAPI.TenantBackupDownloadReq{}},
-		{"GET /admin/export-task/download", systemAPI.ExportTaskDownloadReq{}},
-		{"POST /admin/platform/backup/restore", tenantAPI.TenantBackupRestoreReq{}},
-		{"POST /admin/platform/gen/execute", devtoolAPI.GenExecuteReq{}},
-		{"GET /admin/online/list", monitorAPI.OnlineListReq{}},
-		{"POST /admin/online/kick", monitorAPI.OnlineKickReq{}},
-		{"POST /admin/auth/logout", commonAPI.LogoutReq{}},
-		{"POST /admin/auth/unlock", commonAPI.UnlockScreenReq{}},
-		{"POST /admin/cron/run", monitorAPI.CronRunReq{}},
-		{"POST /admin/cron/log/retry", monitorAPI.CronLogRetryReq{}},
-		{"POST /admin/sms/send", smsAPI.SendReq{}},
-		{"POST /admin/platform/backup/export", tenantAPI.TenantBackupExportReq{}},
-		{"POST /admin/platform/backup/member-restore/create", tenantAPI.TenantMemberRestoreCreateReq{}},
-		{"POST /admin/data-export/create", tenantAPI.TenantDataExportCreateReq{}},
-		{"GET /admin/data-export/download", tenantAPI.TenantDataExportDownloadReq{}},
-		{"POST /admin/platform/tenant/delete", tenantAPI.TenantDeleteReq{}},
+		{"GET /admin/notice/inbox/stream", inboxv1.StreamReq{}},
+		{"GET /admin/job-center/executions/logs/stream", executionv1.LogStreamReq{}},
+		{"GET /admin/attachment/sign-url", attachmentv1.SignUrlReq{}},
+		{"GET /admin/attachment/list", attachmentv1.GetListReq{}},
+		{"GET /admin/attachment/download", attachmentv1.DownloadReq{}},
+		{"POST /admin/storage-config/create", storageconfigv1.CreateReq{Fields: storageconfigv1.Fields{}}},
+		{"POST /admin/storage-config/default", storageconfigv1.DefaultReq{}},
+		{"GET /admin/storage-config/usage", storageconfigv1.UsageReq{}},
+		{"POST /admin/storage-config/migrate", storageconfigv1.MigrateReq{}},
+		{"POST /admin/user/create", userv1.CreateReq{Fields: userv1.Fields{}}},
+		{"POST /admin/user/delete", userv1.DeleteReq{}},
+		{"POST /admin/user/status", userv1.StatusReq{}},
+		{"POST /admin/identity-source/test", identitysourcev1.TestConnectionReq{}},
+		{"POST /admin/user/reset-password", userv1.ResetPasswordReq{}},
+		{"POST /admin/user/change-password", userv1.ChangePasswordReq{}},
+		{"POST /admin/user/import", userv1.CSVImportReq{}},
+		{"GET /admin/reference/options", referencev1.OptionsReq{}},
+		{"GET /admin/deleted-data/list", deleteddatav1.GetListReq{}},
+		{"POST /admin/deleted-data/preview", deleteddatav1.PreviewReq{}},
+		{"POST /admin/deleted-data/restore", deleteddatav1.RestoreReq{}},
+		{"POST /admin/deleted-data/purge", deleteddatav1.PurgeReq{}},
+		{"GET /admin/member/list", memberv1.GetListReq{}},
+		{"POST /admin/member/create", memberv1.CreateReq{Fields: memberv1.Fields{}}},
+		{"POST /admin/member/delete", memberv1.DeleteReq{}},
+		{"POST /admin/member/status", memberv1.StatusReq{}},
+		{"POST /admin/member/reset-password", memberv1.ResetPasswordReq{}},
+		{"POST /admin/member/import", memberv1.CSVImportReq{}},
+		{"POST /admin/member/avatar/upload", memberv1.AvatarUploadReq{}},
+		{"POST /admin/user/avatar/upload", userv1.AvatarUploadReq{}},
+		{"POST /admin/attachment/upload", attachmentv1.UploadReq{}},
+		{"POST /admin/agent-manager/configurations/package", configurationv1.PackageReq{}},
+		{"GET /admin/agent-manager/configurations/package-readiness", configurationv1.PackageReadinessReq{}},
+		{"POST /admin/agent-manager/nodes/status", nodev1.StatusReq{}},
+		{"POST /admin/agent-manager/nodes/delete", nodev1.DeleteReq{}},
+		{"GET /admin/platform/agent-manager/gateway-certificate", platformgatewaycertificatev1.StatusReq{}},
+		{"POST /admin/platform/agent-manager/gateway-certificate/update", platformgatewaycertificatev1.UpdateReq{}},
+		{"POST /admin/platform/commerce/refund/create", refundv1.CreateReq{}},
+		{"GET /admin/dashboard/stats", dashboardv1.StatsReq{}},
+		{"GET /admin/monitor/info", monitorv1.ServerInfoReq{}},
+		{"GET /admin/platform/backup/download", backupv1.DownloadReq{}},
+		{"GET /admin/export-task/download", exporttaskv1.DownloadReq{}},
+		{"POST /admin/platform/backup/restore", backupv1.RestoreReq{}},
+		{"POST /admin/platform/gen/execute", genv1.ExecuteReq{}},
+		{"GET /admin/online/list", onlinev1.GetListReq{}},
+		{"POST /admin/online/kick", onlinev1.KickReq{}},
+		{"POST /admin/auth/logout", authv1.LogoutReq{}},
+		{"POST /admin/auth/unlock", sessionv1.UnlockScreenReq{}},
+		{"POST /admin/cron/run", cronv1.RunReq{}},
+		{"POST /admin/cron/log/retry", cronlogv1.RetryReq{}},
+		{"POST /admin/sms/send", smsv1.SendReq{}},
+		{"POST /admin/platform/backup/export", backupv1.ExportReq{}},
+		{"POST /admin/platform/backup/member-restore/create", memberrestorev1.CreateReq{}},
+		{"POST /admin/data-export/create", dataexportv1.CreateReq{}},
+		{"GET /admin/data-export/download", dataexportv1.DownloadReq{}},
+		{"POST /admin/platform/tenant/delete", tenantv1.DeleteReq{}},
 	} {
 		t.Run(test.route, func(t *testing.T) {
 			field, ok := reflect.TypeOf(test.request).FieldByName("Meta")

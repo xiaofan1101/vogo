@@ -32,7 +32,7 @@ type tenantActivityRow struct {
 
 // TenantActivities 列出平台对一个租户做过的最近操作：操作日志里操作对象含这个租户的记录（只有成功的请求才记操作对象），
 // 最新的在前，最多 10 条；与操作日志列表一样只看操作人数据范围内的记录。
-func (s *sOperLog) TenantActivities(ctx context.Context, targetTenantId string) ([]model.TenantActivityItem, error) {
+func (s *OperLogService) TenantActivities(ctx context.Context, targetTenantId string) ([]model.TenantActivityItem, error) {
 	tenantId := bizctx.TenantID(ctx)
 	var rows []tenantActivityRow
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {

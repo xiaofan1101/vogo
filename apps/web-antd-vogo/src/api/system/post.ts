@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { requestClient } from '#/api/request';
 
@@ -38,9 +39,14 @@ export async function getPostListApi(params: PostApi.ListParams) {
   });
 }
 
-/** 编辑岗位 */
-export async function editPostApi(data: PostApi.EditParams) {
-  return requestClient.post('/admin/post/edit', data);
+/** 新增岗位 */
+export async function createPostApi(data: CreatePayload<PostApi.EditParams>) {
+  return requestClient.post('/admin/post/create', data);
+}
+
+/** 修改岗位 */
+export async function updatePostApi(data: UpdatePayload<PostApi.EditParams>) {
+  return requestClient.post('/admin/post/update', data);
 }
 
 /** 删除岗位 */

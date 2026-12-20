@@ -62,7 +62,7 @@ func orderCloseConfigs(ctx context.Context) ([]paymentProviderConfig, error) {
 }
 
 // OrderClose 关闭待支付订单；渠道已付款时按付款确认，返回已支付状态。
-func (s *sCommerce) OrderClose(ctx context.Context, req *model.CommerceOrderCloseInput) (*model.CommerceOrderPayOutput, error) {
+func (s *Service) OrderClose(ctx context.Context, req *model.CommerceOrderCloseInput) (*model.CommerceOrderPayOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func (s *sCommerce) OrderClose(ctx context.Context, req *model.CommerceOrderClos
 	return result, nil
 }
 
-func (s *sCommerce) closeOrder(ctx context.Context, orderId string, configs []paymentProviderConfig) (*model.CommerceOrderPayOutput, error) {
+func (s *Service) closeOrder(ctx context.Context, orderId string, configs []paymentProviderConfig) (*model.CommerceOrderPayOutput, error) {
 	var order struct {
 		Id          string `json:"id"`
 		OrderNo     string `json:"order_no"`

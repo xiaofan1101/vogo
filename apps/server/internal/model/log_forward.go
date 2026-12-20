@@ -30,9 +30,8 @@ type LogForwardTarget struct {
 	UpdatedAt      string
 }
 
-// LogForwardTargetSaveInput 是新建或修改外发目标的输入；Id 为 0 表示新建。
-type LogForwardTargetSaveInput struct {
-	Id             int64
+// LogForwardTargetCreateInput 是新建或修改外发目标的输入；Id 为 0 表示新建。
+type LogForwardTargetCreateInput struct {
 	Name           string
 	Kind           string
 	Enabled        bool
@@ -44,6 +43,11 @@ type LogForwardTargetSaveInput struct {
 	// Secret 为空且 KeepSecret 为 true 时沿用已保存的密钥。
 	Secret     string
 	KeepSecret bool
+}
+
+type LogForwardTargetUpdateInput struct {
+	Id int64
+	LogForwardTargetCreateInput
 }
 
 // LogForwardResendInput 是「从某个时间重新发送」的输入；LogTypes 为空表示这个目标的全部日志种类。

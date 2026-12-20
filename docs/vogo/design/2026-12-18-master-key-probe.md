@@ -123,15 +123,15 @@
 | --- | --- | --- |
 | 系统配置保存 `security.mfa.requireAdmin` / `requireMember` 为开启 | `SaveSettings`（[settings.go](../../../apps/server/internal/service/system/config/settings.go)） | 已有调用，换成新判定 |
 | 账号安全「要求开启二次验证」「要求重新绑定」 | `require-mfa`、`rebind`（[manage.go](../../../apps/server/internal/service/accountsecurity/manage.go)） | 已有调用，换成新判定 |
-| 用户管理「重置二次验证」 | `sUser.ResetMfa`（[account_mfa_reset.go](../../../apps/server/internal/service/system/user/account_mfa_reset.go)） | 目标账号已有二次验证数据时 |
-| 会员管理「重置二次验证」 | `sMember.ResetMfa`（[member_mfa.go](../../../apps/server/internal/service/member/member_mfa.go)） | 同上 |
+| 用户管理「重置二次验证」 | `UserService.ResetMfa`（[account_mfa_reset.go](../../../apps/server/internal/service/system/user/account_mfa_reset.go)） | 目标账号已有二次验证数据时 |
+| 会员管理「重置二次验证」 | `MemberService.ResetMfa`（[member_mfa.go](../../../apps/server/internal/service/member/member_mfa.go)） | 同上 |
 | 平台「重置租户管理员密码」（会一并清掉验证器） | [tenant_admin_password.go](../../../apps/server/internal/service/tenant/tenant_admin_password.go) 调用 `ResetUserMfaTx` | 同上；探测失败时整笔拒绝，密码也不改 |
 
 目标账号没有二次验证数据时，清除本来就什么也不做，不探测。所以故障期间给没开二次验证的账号重置密码不受影响。
 
 本人关闭二次验证不在清单里：关闭要先输入当前动态码，服务坏了本来就过不了；服务正常时关掉后马上能重新绑定。
 
-原先只被测试使用的 `ResetUserMfa` 入口已删除。[后台账号重置测试](../../../apps/server/internal/service/system/account_mfa_admin_pg_test.go)改走真实的 `sUser.ResetMfa`，租户管理员密码重置继续在写事务中调用 `ResetUserMfaTx`。
+原先只被测试使用的 `ResetUserMfa` 入口已删除。[后台账号重置测试](../../../apps/server/internal/service/system/account_mfa_admin_pg_test.go)改走真实的 `UserService.ResetMfa`，租户管理员密码重置继续在写事务中调用 `ResetUserMfaTx`。
 
 ### 5.4 清除验证器为什么「有就探测」
 

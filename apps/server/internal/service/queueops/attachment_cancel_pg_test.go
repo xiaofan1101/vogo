@@ -51,7 +51,7 @@ func TestCancellingAPurgeKeepsTheFileRestorablePostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_attachment_delete_queue SET purge_requested=TRUE WHERE id=$1", pending); err != nil {
 		t.Fatal(err)
 	}
-	if err := QueueOps().Cancel(ctx, QueueAttachment, []int64{pending}, false); err != nil {
+	if err := New().Cancel(ctx, QueueAttachment, []int64{pending}, false); err != nil {
 		t.Fatal(err)
 	}
 	row, err := g.DB().GetOne(context.Background(), "SELECT status, purge_requested FROM shared.sys_attachment_delete_queue WHERE id=$1", pending)
@@ -63,7 +63,7 @@ func TestCancellingAPurgeKeepsTheFileRestorablePostgres(t *testing.T) {
 	}
 
 	processing := insertAttachmentQueueItem(t, tenantID, insertAttachmentRecord(t, tenantID, &actor), "processing", "")
-	if err := QueueOps().Cancel(ctx, QueueAttachment, []int64{processing}, false); err == nil {
+	if err := New().Cancel(ctx, QueueAttachment, []int64{processing}, false); err == nil {
 		t.Fatal("a cleanup already being processed must not be cancelled")
 	}
 	if got := attachmentQueueStatus(t, processing); got != "processing" {
@@ -88,10 +88,10 @@ func TestSystemGeneratedPurgeCannotBeCancelledPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_attachment_delete_queue SET purge_requested=TRUE WHERE id=$1", pending); err != nil {
 		t.Fatal(err)
 	}
-	if err := QueueOps().Cancel(ctx, QueueAttachment, []int64{pending}, false); err == nil || !strings.Contains(err.Error(), "系统生成的文件到期清理不能撤回") {
+	if err := New().Cancel(ctx, QueueAttachment, []int64{pending}, false); err == nil || !strings.Contains(err.Error(), "系统生成的文件到期清理不能撤回") {
 		t.Fatalf("the purge of a system-generated file must not be withdrawn, got %v", err)
 	}
-	list, err := QueueOps().List(ctx, &model.QueueListInput{Queue: QueueAttachment, Page: 1, PageSize: 20})
+	list, err := New().List(ctx, &model.QueueListInput{Queue: QueueAttachment, Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestOrphanObjectCleanupCannotBeCancelledPostgres(t *testing.T) {
 	leftover := insertAttachmentQueueItem(t, tenantID, snowflake.GenID(), "pending", "upload failed")
 	replaced := insertAttachmentQueueItem(t, tenantID, insertAttachmentRecord(t, tenantID, nil), "pending", "")
 	for name, id := range map[string]int64{"upload leftover": leftover, "replaced content": replaced} {
-		err := QueueOps().Cancel(ctx, QueueAttachment, []int64{id}, false)
+		err := New().Cancel(ctx, QueueAttachment, []int64{id}, false)
 		if err == nil || !strings.Contains(err.Error(), "无主文件的清理不能撤销") {
 			t.Fatalf("%s: the cleanup of an orphan object must not be cancelled, got %v", name, err)
 		}
@@ -127,7 +127,7 @@ func TestOrphanObjectCleanupCannotBeCancelledPostgres(t *testing.T) {
 			t.Fatalf("%s: a rejected cancellation must keep the cleanup pending, got %s", name, got)
 		}
 	}
-	list, err := QueueOps().List(ctx, &model.QueueListInput{Queue: QueueAttachment, Page: 1, PageSize: 20})
+	list, err := New().List(ctx, &model.QueueListInput{Queue: QueueAttachment, Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatal(err)
 	}

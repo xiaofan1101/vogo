@@ -32,7 +32,7 @@ func TestResetRechecksPrivilegesAfterHashPostgres(t *testing.T) {
 			return err
 		}
 		granted := false
-		svc := &sUser{hashManagedPassword: func(ctx context.Context, tenant, password string) (string, error) {
+		svc := &UserService{configSvc: Default().configSvc, attachmentSvc: Default().attachmentSvc, tenantRuntimeSvc: Default().tenantRuntimeSvc, hashManagedPassword: func(ctx context.Context, tenant, password string) (string, error) {
 			_, e := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: tenant, RoleId: rid, UserId: id}).Insert()
 			granted = e == nil
 			return "unused", e

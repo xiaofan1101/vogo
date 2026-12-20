@@ -7,7 +7,12 @@ import { computed, nextTick, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { editCronApi, getCronHandlersApi, previewCronApi } from '#/api/system/cron';
+import {
+  createCronApi,
+  getCronHandlersApi,
+  previewCronApi,
+  updateCronApi,
+} from '#/api/system/cron';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
@@ -142,7 +147,8 @@ async function handleOk() {
   if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
-    await editCronApi(formState.value);
+    const { id: recordId, ...writeFields } = formState.value;
+    await (recordId ? updateCronApi({ ...writeFields, id: recordId }) : createCronApi(writeFields));
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');

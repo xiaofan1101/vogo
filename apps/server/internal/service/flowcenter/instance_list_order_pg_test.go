@@ -33,7 +33,7 @@ func TestFlowInstancesListNewestFirstPostgres(t *testing.T) {
 				return e
 			}
 		}
-		items, total, _, e := FlowCenter().Instances(ctx, fm.Query{View: "mine", DefinitionID: definition, Page: 1, PageSize: 20})
+		items, total, _, e := New().Instances(ctx, fm.Query{View: "mine", DefinitionID: definition, Page: 1, PageSize: 20})
 		if e != nil {
 			return e
 		}
@@ -69,7 +69,7 @@ func TestFlowInstancesKeywordSearchListsMatchesNewestFirstPostgres(t *testing.T)
 			}
 		}
 		query := func(keyword string, page, pageSize int) ([]int64, int, error) {
-			items, total, _, e := FlowCenter().Instances(pgmodel.WithCappedListTotal(ctx),
+			items, total, _, e := New().Instances(pgmodel.WithCappedListTotal(ctx),
 				fm.Query{View: "mine", DefinitionID: definition, Keyword: keyword, Page: page, PageSize: pageSize})
 			listed := make([]int64, 0, len(items))
 			for _, item := range items {

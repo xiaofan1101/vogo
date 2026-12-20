@@ -26,7 +26,7 @@ func TestAttachmentListNormalizesExtensionAndShowsUploaderPostgres(t *testing.T)
 		if err != nil {
 			return err
 		}
-		out, err := Attachment().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20, Name: name, Ext: " .PNG "})
+		out, err := Default().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20, Name: name, Ext: " .PNG "})
 		if err != nil {
 			return err
 		}
@@ -51,14 +51,14 @@ func TestAttachmentReferencesListBusinessUsagePostgres(t *testing.T) {
 		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: taskId, TenantId: consts.DefaultTenantId, ExportType: "user", AttachmentId: used, CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
-		refs, err := Attachment().References(ctx, used)
+		refs, err := Default().References(ctx, used)
 		if err != nil {
 			return err
 		}
 		if len(refs) != 1 || refs[0].Table != "sys_export_task" || refs[0].Count != 1 || len(refs[0].RecordIds) != 1 || refs[0].RecordIds[0] != taskId {
 			t.Fatalf("export task reference must be listed, got %+v", refs)
 		}
-		if refs, err = Attachment().References(ctx, unused); err != nil || len(refs) != 0 {
+		if refs, err = Default().References(ctx, unused); err != nil || len(refs) != 0 {
 			t.Fatalf("an unused file has no references, got %+v %v", refs, err)
 		}
 		return nil
@@ -83,14 +83,14 @@ func TestAttachmentListFiltersByUploaderAndTimeAndShowsStoragePostgres(t *testin
 		if _, err := tx.ExecContext(ctx, "UPDATE sys_attachment SET created_at=NOW()-INTERVAL '10 days' WHERE id=$1", old); err != nil {
 			return err
 		}
-		byUploader, err := Attachment().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20, Name: prefix, Uploader: f.Username + "_actor"})
+		byUploader, err := Default().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20, Name: prefix, Uploader: f.Username + "_actor"})
 		if err != nil {
 			return err
 		}
 		if len(byUploader.Items) != 1 || byUploader.Items[0].Id != mine {
 			return fmt.Errorf("uploader filter must keep only that user's files, got %+v", byUploader.Items)
 		}
-		recent, err := Attachment().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20, Name: prefix, CreatedFrom: time.Now().AddDate(0, 0, -3).Format(time.RFC3339)})
+		recent, err := Default().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20, Name: prefix, CreatedFrom: time.Now().AddDate(0, 0, -3).Format(time.RFC3339)})
 		if err != nil {
 			return err
 		}
@@ -123,7 +123,7 @@ func TestAttachmentArrayReferencesPostgres(t *testing.T) {
 		if _, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: recordID, TenantId: consts.DefaultTenantId, Title: "array", Method: "POST", Url: "/array", Status: 1, TargetIds: gjson.New(ids)}).Insert(); err != nil {
 			return err
 		}
-		refs, err := Attachment().References(ctx, used)
+		refs, err := Default().References(ctx, used)
 		if err != nil || len(refs) != 1 || refs[0].Table != "sys_log" || refs[0].Column != "target_ids" || refs[0].Count != 1 || len(refs[0].RecordIds) != 1 || refs[0].RecordIds[0] != recordID {
 			return fmt.Errorf("array reference sample: %+v %v", refs, err)
 		}

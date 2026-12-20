@@ -5,7 +5,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { editPostApi } from '#/api/system/post';
+import { createPostApi, updatePostApi } from '#/api/system/post';
 import DictSelect from '#/components/dict-select.vue';
 import ManualOrderInput from '#/components/manual-order-input.vue';
 import { $t } from '#/locales';
@@ -64,7 +64,8 @@ async function handleOk() {
   if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
-    await editPostApi(formState.value);
+    const { id: recordId, ...writeFields } = formState.value;
+    await (recordId ? updatePostApi({ ...writeFields, id: recordId }) : createPostApi(writeFields));
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');

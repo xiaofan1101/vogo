@@ -51,14 +51,14 @@ var (
 // 多次调用只登记一次。
 func ConfigureSecurityHeaders(ctx context.Context) {
 	configureSecurityHeadersOnce.Do(func() {
-		systemconfig.Config().OnPlatformRuntimeChange(ctx, []string{systemconfig.ContentSecurityPolicyKey}, applyContentSecurityPolicy)
+		configSvc.OnPlatformRuntimeChange(ctx, []string{systemconfig.ContentSecurityPolicyKey}, applyContentSecurityPolicy)
 	})
 }
 
 // applyContentSecurityPolicy 按入口页 CSP 的当前值设置策略。值保存时已校验；库里的值仍无效时（例如从旧备份恢复）
 // 沿用当前策略并记警告，不让服务因此停下。
 func applyContentSecurityPolicy(ctx context.Context) {
-	policy, ok := normalizeContentSecurityPolicy(systemconfig.Config().PlatformRuntimeString(systemconfig.ContentSecurityPolicyKey))
+	policy, ok := normalizeContentSecurityPolicy(configSvc.PlatformRuntimeString(systemconfig.ContentSecurityPolicyKey))
 	if !ok {
 		g.Log().Warningf(ctx, "后台配置的入口页 CSP 含换行或其他控制字符，沿用当前策略")
 		return

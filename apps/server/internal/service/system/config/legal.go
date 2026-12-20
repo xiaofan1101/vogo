@@ -63,7 +63,7 @@ type legalRow struct {
 var legalKeys = []string{LegalUserAgreementKey, LegalPrivacyPolicyKey}
 
 // LegalDocumentsForTenant 在租户上下文中读取租户生效的用户协议和隐私政策。
-func (s *sConfig) LegalDocumentsForTenant(ctx context.Context, tenantId string) (LegalDocuments, error) {
+func (s *Service) LegalDocumentsForTenant(ctx context.Context, tenantId string) (LegalDocuments, error) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
 	var docs LegalDocuments
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -76,7 +76,7 @@ func (s *sConfig) LegalDocumentsForTenant(ctx context.Context, tenantId string) 
 
 // LegalDocumentsForTenantTx 在调用方的租户事务里读取生效的协议：租户自己的值优先，没有设置或不合法时使用平台的值，
 // 平台也没有时使用内置模板。平台的值在独立的平台事务里读取，不改变调用方事务的租户上下文；平台租户自己的值就是平台的值。
-func (s *sConfig) LegalDocumentsForTenantTx(ctx context.Context, tx gdb.TX, tenantId string) (LegalDocuments, error) {
+func (s *Service) LegalDocumentsForTenantTx(ctx context.Context, tx gdb.TX, tenantId string) (LegalDocuments, error) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
 	own, err := legalRowsTx(ctx, tx, tenantId)
 	if err != nil {
@@ -94,7 +94,7 @@ func (s *sConfig) LegalDocumentsForTenantTx(ctx context.Context, tx gdb.TX, tena
 	}, nil
 }
 
-func (s *sConfig) platformLegalRows(ctx context.Context) (map[string]legalRow, error) {
+func (s *Service) platformLegalRows(ctx context.Context) (map[string]legalRow, error) {
 	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
 	if err != nil {
 		return nil, err

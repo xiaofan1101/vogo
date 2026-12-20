@@ -23,7 +23,7 @@ func TestPublicConfigTellsTheLoginPageWhenCaptchaIsAlwaysRequiredPostgres(t *tes
 	})
 	required := func() bool {
 		t.Helper()
-		config, err := Service().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: tenantID})
+		config, err := New().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: tenantID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -33,7 +33,7 @@ func TestPublicConfigTellsTheLoginPageWhenCaptchaIsAlwaysRequiredPostgres(t *tes
 		t.Fatal("by default the login page must not show the captcha up front")
 	}
 	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
-	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.AdminLoginCaptchaKey: systemconfig.LoginCaptchaAlways}}); err != nil {
+	if err := systemconfig.New().UpdateSettings(tenantCtx, model.ConfigUpdateInput{Values: map[string]string{systemconfig.AdminLoginCaptchaKey: systemconfig.LoginCaptchaAlways}}); err != nil {
 		t.Fatal(err)
 	}
 	if !required() {

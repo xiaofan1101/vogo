@@ -25,7 +25,7 @@ const (
 // CleanupExpired 删除过了保留期的数据导出文件（本地文件、各次尝试留下的文件、对象存储里的对象），再把记录标记为
 // expired。随每小时的运维历史数据清理执行；某条记录的文件删除失败时跳过它，下次再试，最后汇总报错
 // （报错按编码创建，写进定时任务日志后按查看人的语言渲染）。
-func (s *sTenantDataExport) CleanupExpired(ctx context.Context) error {
+func (s *TenantDataExportService) CleanupExpired(ctx context.Context) error {
 	var (
 		errs   []error
 		failed []string

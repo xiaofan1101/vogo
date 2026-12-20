@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { preferences } from '@vben/preferences';
 import { useAccessStore } from '@vben/stores';
@@ -79,9 +80,14 @@ export async function getNoticeListApi(params: NoticeApi.ListParams) {
   });
 }
 
-/** 编辑通知公告 */
-export async function editNoticeApi(data: NoticeApi.EditParams) {
-  return requestClient.post('/admin/notice/edit', data);
+/** 新增通知公告 */
+export async function createNoticeApi(data: CreatePayload<NoticeApi.EditParams>) {
+  return requestClient.post('/admin/notice/create', data);
+}
+
+/** 修改通知公告 */
+export async function updateNoticeApi(data: UpdatePayload<NoticeApi.EditParams>) {
+  return requestClient.post('/admin/notice/update', data);
 }
 
 /** 删除通知公告 */

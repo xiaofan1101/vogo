@@ -203,7 +203,7 @@ func TestClientConfigRegistersInstanceWithMatchedClusterDataCenterPostgres(t *te
 		}
 		identity := model.ConfigCenterClientIdentity{TenantId: tenantID, AppId: appID, AppCode: "instance-test", EnvironmentId: environmentID, KeyId: "instance-key"}
 		for _, requested := range []string{"random-1", "random-2", "", "dc-a"} {
-			if _, err := ConfigCenter().clientConfigInTenant(ctx, tx, identity, model.ConfigCenterClientConfigInput{
+			if _, err := New().clientConfigInTenant(ctx, tx, identity, model.ConfigCenterClientConfigInput{
 				AppCode: identity.AppCode, Namespace: "application", DataCenter: requested, ClientIp: "10.0.0.1",
 			}); err != nil {
 				return err

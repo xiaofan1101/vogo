@@ -74,28 +74,28 @@ func TestMemberChildListsFollowTheMemberDataScopePostgres(t *testing.T) {
 			}
 			return nil
 		}
-		points, err := Member().PointsLogList(ctx, &model.MemberPointsLogListInput{Page: 1, PageSize: 100})
+		points, err := NewMemberService().PointsLogList(ctx, &model.MemberPointsLogListInput{Page: 1, PageSize: 100})
 		if err != nil {
 			return err
 		}
 		if err = check("points log", memberIDsOf(points.Items, func(item model.MemberPointsLogItem) int64 { return item.MemberId })); err != nil {
 			return err
 		}
-		balance, err := Member().BalanceLogList(ctx, &model.MemberBalanceLogListInput{Page: 1, PageSize: 100})
+		balance, err := NewMemberService().BalanceLogList(ctx, &model.MemberBalanceLogListInput{Page: 1, PageSize: 100})
 		if err != nil {
 			return err
 		}
 		if err = check("balance log", memberIDsOf(balance.Items, func(item model.MemberBalanceLogItem) int64 { return item.MemberId })); err != nil {
 			return err
 		}
-		checkins, err := Member().CheckinList(ctx, &model.MemberCheckinListInput{Page: 1, PageSize: 100})
+		checkins, err := NewMemberService().CheckinList(ctx, &model.MemberCheckinListInput{Page: 1, PageSize: 100})
 		if err != nil {
 			return err
 		}
 		if err = check("checkin list", memberIDsOf(checkins.Items, func(item model.MemberCheckinItem) int64 { return item.MemberId })); err != nil {
 			return err
 		}
-		logins, err := Member().LoginLogList(ctx, &model.MemberLoginLogListInput{Page: 1, PageSize: 100})
+		logins, err := NewMemberService().LoginLogList(ctx, &model.MemberLoginLogListInput{Page: 1, PageSize: 100})
 		if err != nil {
 			return err
 		}
@@ -113,10 +113,10 @@ func TestMemberNoticeTargetsFollowTheMemberDataScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err = Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Title: "t", Content: "c", TargetType: "members", TargetIds: []int64{mine, other}, Status: 2}); err == nil {
+		if _, err = NewMemberService().NoticeCreate(ctx, &model.MemberNoticeCreateInput{Title: "t", Content: "c", TargetType: "members", TargetIds: []int64{mine, other}, Status: 2}); err == nil {
 			return fmt.Errorf("a notice must not target members outside the operator's data scope")
 		}
-		if _, err = Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Title: "t", Content: "c", TargetType: "all", Status: 2}); err == nil {
+		if _, err = NewMemberService().NoticeCreate(ctx, &model.MemberNoticeCreateInput{Title: "t", Content: "c", TargetType: "all", Status: 2}); err == nil {
 			return fmt.Errorf("a notice to all members must require the all data scope")
 		}
 		noticeID := snowflake.GenID()
@@ -128,7 +128,7 @@ func TestMemberNoticeTargetsFollowTheMemberDataScopePostgres(t *testing.T) {
 				return err
 			}
 		}
-		recipients, err := Member().NoticeRecipientList(ctx, &model.MemberNoticeRecipientInput{Page: 1, PageSize: 100, NoticeId: noticeID})
+		recipients, err := NewMemberService().NoticeRecipientList(ctx, &model.MemberNoticeRecipientInput{Page: 1, PageSize: 100, NoticeId: noticeID})
 		if err != nil {
 			return err
 		}

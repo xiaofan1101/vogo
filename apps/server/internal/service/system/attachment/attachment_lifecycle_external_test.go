@@ -80,8 +80,8 @@ func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: actor})
 	input := &model.DeletedDataMutationInput{Resource: "system:attachment", Ids: []int64{id}}
 	start, results := make(chan struct{}), make(chan error, 2)
-	go func() { <-start; results <- recycleservice.DeletedData().Restore(ctx, input) }()
-	go func() { <-start; results <- recycleservice.DeletedData().Purge(ctx, input) }()
+	go func() { <-start; results <- recycleservice.New().Restore(ctx, input) }()
+	go func() { <-start; results <- recycleservice.New().Purge(ctx, input) }()
 	close(start)
 	successes := 0
 	for i := 0; i < 2; i++ {
@@ -103,11 +103,11 @@ func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres
 	}
 	if active {
 		if err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-			return systemattachment.Attachment().Delete(ctx, []int64{id})
+			return systemattachment.Default().Delete(ctx, []int64{id})
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if err := recycleservice.DeletedData().Purge(ctx, input); err != nil {
+		if err := recycleservice.New().Purge(ctx, input); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -115,7 +115,7 @@ func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres
 	if err != nil || !found || !claimed || item.Id != queueID {
 		t.Fatalf("claim test purge: found=%v claimed=%v err=%v", found, claimed, err)
 	}
-	if err := recycleservice.DeletedData().Restore(ctx, input); err == nil {
+	if err := recycleservice.New().Restore(ctx, input); err == nil {
 		t.Fatal("restoration raced past a worker claim")
 	}
 	if err := systemattachment.TestFinishAttachmentDeleteQueueItem(ctx, consts.DefaultTenantId, queueID, item.LeaseAt.Clone().Add(-time.Minute), nil); err != nil {
@@ -178,7 +178,7 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 			return err
 		}
 		if err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-			return systemattachment.Attachment().Delete(ctx, []int64{id})
+			return systemattachment.Default().Delete(ctx, []int64{id})
 		}); err != nil {
 			return err
 		}
@@ -186,15 +186,15 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 			t.Fatal("soft deletion removed the object")
 		}
 		input := &model.DeletedDataMutationInput{Resource: "system:attachment", Ids: []int64{id}}
-		if err := recycleservice.DeletedData().Restore(ctx, input); err != nil {
+		if err := recycleservice.New().Restore(ctx, input); err != nil {
 			return err
 		}
 		if err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-			return systemattachment.Attachment().Delete(ctx, []int64{id})
+			return systemattachment.Default().Delete(ctx, []int64{id})
 		}); err != nil {
 			return err
 		}
-		preview, err := recycleservice.DeletedData().Preview(ctx, input, "purge")
+		preview, err := recycleservice.New().Preview(ctx, input, "purge")
 		if err != nil {
 			return err
 		}
@@ -209,7 +209,7 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 		if state["purge_requested"].Bool() {
 			t.Fatal("preview queued a real purge")
 		}
-		if err := recycleservice.DeletedData().Purge(ctx, input); err != nil {
+		if err := recycleservice.New().Purge(ctx, input); err != nil {
 			return err
 		}
 		// 已完成的记录重新排队清理，积压时长从这次申请算起。
@@ -220,7 +220,7 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 		if time.Since(queuedAt.Time()) > time.Minute {
 			t.Fatalf("a purge request must restart the waiting time, queued_at=%v", queuedAt)
 		}
-		if err := recycleservice.DeletedData().Restore(ctx, input); err == nil {
+		if err := recycleservice.New().Restore(ctx, input); err == nil {
 			t.Fatal("purge request allowed restore")
 		}
 		count, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: consts.DefaultTenantId, Id: id}).Count()

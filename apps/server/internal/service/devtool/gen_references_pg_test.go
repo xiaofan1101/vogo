@@ -83,12 +83,12 @@ func TestGeneratedReferencesPostgres(t *testing.T) {
 		}
 
 		missing := "gencheck.generated.config_namespace.notification_id_reference_missing"
-		input := model.ConfigNamespaceEditInput{AppId: appID, ClusterId: clusterID, Name: name, NotificationId: noticeID + 1}
-		if err := gencheck.ConfigNamespace().Edit(ctx, input); messageKey(err) != missing {
+		input := model.ConfigNamespaceCreateInput{AppId: appID, ClusterId: clusterID, Name: name, NotificationId: noticeID + 1}
+		if err := gencheck.NewConfigNamespaceService().Create(ctx, input); messageKey(err) != missing {
 			return fmt.Errorf("a record referencing a missing notice was saved: %v", err)
 		}
 		input.NotificationId = noticeID
-		if err := gencheck.ConfigNamespace().Edit(ctx, input); err != nil {
+		if err := gencheck.NewConfigNamespaceService().Create(ctx, input); err != nil {
 			return fmt.Errorf("create: %w", err)
 		}
 		id, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: tenant, Name: name}).Value("id")
@@ -99,7 +99,7 @@ func TestGeneratedReferencesPostgres(t *testing.T) {
 		if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "admin_notice", noticeID); messageKey(err) != "relations.dependents_exist" {
 			return fmt.Errorf("deleting a notice referenced by the generated module was not blocked: %v", err)
 		}
-		if err := gencheck.ConfigNamespace().Delete(ctx, []int64{id.Int64()}); err != nil {
+		if err := gencheck.NewConfigNamespaceService().Delete(ctx, []int64{id.Int64()}); err != nil {
 			return fmt.Errorf("delete: %w", err)
 		}
 		if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "admin_notice", noticeID); err != nil {
@@ -113,7 +113,7 @@ func TestGeneratedReferencesPostgres(t *testing.T) {
 			return err
 		}
 		input.Name = name + "_b"
-		if err := gencheck.ConfigNamespace().Edit(ctx, input); messageKey(err) != missing {
+		if err := gencheck.NewConfigNamespaceService().Create(ctx, input); messageKey(err) != missing {
 			return errors.New("a record referencing a deleted notice was saved")
 		}
 		return nil
@@ -131,7 +131,7 @@ func TestGeneratedReferencesBlockParentDeletionPostgres(t *testing.T) {
 func TestGenConfigResolvesReferenceTablesPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: snowflake.GenID()})
-	table := fmt.Sprintf("genref_%d", snowflake.GenID())
+	table := fmt.Sprintf("genref_item_%d", snowflake.GenID())
 	t.Cleanup(func() {
 		for _, query := range []string{
 			"DELETE FROM shared.admin_menu WHERE tenant_id='" + tenant + "'",
@@ -158,7 +158,7 @@ func TestGenConfigResolvesReferenceTablesPostgres(t *testing.T) {
 	save := func(columns string) (int64, error) {
 		var id int64
 		err := inTenant(func(ctx context.Context) error {
-			output, err := Gen().Edit(ctx, model.GenCodesEditInput{GenType: consts.GenTypeCrud, TableName: table, TableComment: "引用探针",
+			output, err := New().Create(ctx, model.GenCodesCreateInput{GenType: consts.GenTypeCrud, TableName: table, TableComment: "引用探针",
 				ModuleName: "genref", BusinessName: "genref", SchemaName: "shared", Options: probeGenOptions, MasterColumns: columns})
 			if err == nil {
 				id = output.Id
@@ -219,13 +219,13 @@ func TestGenConfigResolvesReferenceTablesPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "ALTER TABLE shared."+table+" ADD COLUMN admin_post_id bigint DEFAULT 0 NOT NULL"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Gen().Preview(ctx, id); unresolved(err) != "admin_post_id" {
+	if _, err := New().Preview(ctx, id); unresolved(err) != "admin_post_id" {
 		t.Fatalf("previewing with a reference column missing from the settings: %s", unresolved(err))
 	}
-	if err := inTenant(func(ctx context.Context) error { return Gen().SyncColumns(ctx, model.GenSyncColumnsInput{Id: id}) }); err != nil {
+	if err := inTenant(func(ctx context.Context) error { return New().SyncColumns(ctx, model.GenSyncColumnsInput{Id: id}) }); err != nil {
 		t.Fatal(err)
 	}
-	_, data, err := Gen().loadGenerationData(ctx, id)
+	_, data, err := New().loadGenerationData(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}

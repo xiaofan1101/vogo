@@ -12,7 +12,7 @@ import (
 
 // PasswordMaxAgeDaysTx 返回后台账号本地密码的有效天数（security.password.maxAgeDays）；0 表示不过期。
 func PasswordMaxAgeDaysTx(ctx context.Context, tx gdb.TX, tenantId string) int {
-	return max(0, systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, systemconfig.PasswordMaxAgeDaysKey, 0))
+	return max(0, configSvc.RuntimeIntForTenantTx(ctx, tx, tenantId, systemconfig.PasswordMaxAgeDaysKey, 0))
 }
 
 // AdminPasswordExpired 判断后台账号的本地密码是否超过有效天数：只对本地密码账号生效，企业身份源账号没有本地密码；

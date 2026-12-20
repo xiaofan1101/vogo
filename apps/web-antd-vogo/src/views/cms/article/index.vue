@@ -11,10 +11,11 @@ import { useAccess } from '@vben/access';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createCmsArticleApi,
   deleteCmsArticleApi,
-  editCmsArticleApi,
   getCmsArticleListApi,
   setCmsArticleStatusApi,
+  updateCmsArticleApi,
 } from '#/api/cms/cms';
 import BusinessDataView from '#/components/business-data-view.vue';
 import FormDrawer from '#/components/form-drawer.vue';
@@ -165,7 +166,10 @@ function handleEdit(record: CmsApi.ArticleItem) {
 async function handleSave() {
   saving.value = true;
   try {
-    await editCmsArticleApi(form);
+    const { id: recordId, ...writeFields } = form;
+    await (recordId
+      ? updateCmsArticleApi({ ...writeFields, id: recordId })
+      : createCmsArticleApi(writeFields));
     message.success($t('cms.common.operationSucceeded'));
     editOpen.value = false;
     await refresh();

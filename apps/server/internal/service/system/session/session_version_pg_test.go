@@ -25,7 +25,7 @@ func TestLogoutAdvancesTheSessionVersionOnlyForTheCurrentTokenPostgres(t *testin
 			return err
 		}
 		for _, sessionId := range []string{"stale", "current"} {
-			if err := Online().SaveSession(ctx, tenant, f.User, sessionId, f.Username, "", "", "", onlineFixtureTTLSeconds, false); err != nil {
+			if err := New().SaveSession(ctx, tenant, f.User, sessionId, f.Username, "", "", "", onlineFixtureTTLSeconds, false); err != nil {
 				return err
 			}
 		}
@@ -40,26 +40,26 @@ func TestLogoutAdvancesTheSessionVersionOnlyForTheCurrentTokenPostgres(t *testin
 			return nil
 		}
 
-		if err := Online().LogoutSession(ctx, tenant, f.User, "stale", 1); err != nil {
+		if err := New().LogoutSession(ctx, tenant, f.User, "stale", 1); err != nil {
 			return fmt.Errorf("stale logout: %w", err)
 		}
 		if err := assertVersion(2, "after the stale token logged out"); err != nil {
 			return err
 		}
-		if Online().MatchSession(ctx, tenant, f.User, "stale") {
+		if New().MatchSession(ctx, tenant, f.User, "stale") {
 			t.Error("the stale token's own online marker must be removed")
 		}
-		if !Online().MatchSession(ctx, tenant, f.User, "current") {
+		if !New().MatchSession(ctx, tenant, f.User, "current") {
 			t.Error("a stale token logging out must not revoke the current session")
 		}
 
-		if err := Online().LogoutSession(ctx, tenant, f.User, "current", 2); err != nil {
+		if err := New().LogoutSession(ctx, tenant, f.User, "current", 2); err != nil {
 			return fmt.Errorf("current logout: %w", err)
 		}
 		if err := assertVersion(3, "after the current token logged out"); err != nil {
 			return err
 		}
-		if Online().MatchSession(ctx, tenant, f.User, "current") {
+		if New().MatchSession(ctx, tenant, f.User, "current") {
 			t.Error("the current token logging out must clear the account's online sessions")
 		}
 		return nil

@@ -130,7 +130,7 @@ func writeDataExportAttachments(ctx context.Context, archive *backupArchiveWrite
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		stream, err := systemattachment.Attachment().OpenForTenant(ctx, tenantId, item.Id)
+		stream, err := systemattachment.Default().OpenForTenant(ctx, tenantId, item.Id)
 		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()

@@ -311,13 +311,13 @@ flowchart TD
 
 ### 5.2 建议接口契约
 
-以下路径均相对 `/api/v1/admin/server-center`。以[现有接口](../../../apps/server/api/admin/servercenter/encryption.go)、[后端权限表](../../../apps/server/internal/middleware/permission.go)和[前端类型](../../../apps/web-antd-vogo/src/api/server-center/encryption.ts)为基准。平台租户和权限码由后端检查，普通租户不得通过直接请求获取平台诊断。
+以下路径均相对 `/api/v1/admin/server-center`。以[现有接口](../../../apps/server/api/admin/servercenter/encryption/v1/)、[后端权限表](../../../apps/server/internal/middleware/permission.go)和[前端类型](../../../apps/web-antd-vogo/src/api/server-center/encryption.ts)为基准。平台租户和权限码由后端检查，普通租户不得通过直接请求获取平台诊断。
 
 | 接口 | 阶段和变更 | 权限 |
 | --- | --- | --- |
 | `GET /encryption/status` | 一期增加 `revision`、`health`、`checkedAt`、`lastSuccessAt` 和能力摘要。二期增加 `standby`、`coverage`、`backupStatus` 及任务状态。只读已有报告，不主动访问 KMS | `server-center:encryption:list` |
 | `POST /encryption/check` | 一期新增。仅重测已保存的当前配置，无自定义地址或凭据入参。返回检查编号，状态页按编号和版本查看结果 | `server-center:encryption:manage` |
-| `POST /encryption/save` | 一期引入 `expectedRevision`。二期把原平铺的主密钥字段直接改为 `current` 和可空的 `standby`，保留缓存选项。服务端决定历史引用及签名信封，不能由请求指定 | `server-center:encryption:manage` |
+| `POST /encryption/update` | 一期引入 `expectedRevision`。二期把原平铺的主密钥字段直接改为 `current` 和可空的 `standby`，保留缓存选项。服务端决定历史引用及签名信封，不能由请求指定 | `server-center:encryption:manage` |
 | `POST /encryption/rewrap` | 二期接收 `expectedRevision`、`action` 和已有任务的 `jobId`。动作限定为 `start`、`pause`、`resume`、`retryFailed`，返回任务号。版本冲突时刷新状态后重新决定 | `server-center:encryption:manage` |
 | `POST /encryption/history-remove` | 二期校验预期版本、目标引用、最新覆盖证明及备份结论。任一阻塞均不删除，返回脱敏原因 | `server-center:encryption:manage` |
 | `GET /nodes`、`POST /nodes/sync-master-keys` | 查询补充节点状态。同步后触发实测，传输成功但实测失败仍显示未就绪 | 分别沿用 `server-center:node:list`、`server-center:node:sync-master-key` |

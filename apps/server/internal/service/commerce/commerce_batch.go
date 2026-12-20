@@ -34,7 +34,7 @@ func platformBatchIDs(ctx context.Context, ids []string) ([]string, error) {
 }
 
 // OrderBatchClose 在同一批次内使用同一份渠道配置。每笔订单复用单笔关单的验签、核款和并发保护。
-func (s *sCommerce) OrderBatchClose(ctx context.Context, ids []string) ([]model.CommerceOrderBatchCloseItem, error) {
+func (s *Service) OrderBatchClose(ctx context.Context, ids []string) ([]model.CommerceOrderBatchCloseItem, error) {
 	ids, err := platformBatchIDs(ctx, ids)
 	if err != nil {
 		return nil, err
@@ -52,7 +52,7 @@ func (s *sCommerce) OrderBatchClose(ctx context.Context, ids []string) ([]model.
 // 渠道请求无法随数据库事务回滚。只在两笔之间检查时间预算，留出最后一笔查单和履约的时间。
 const batchCloseStartBudget = 90 * time.Second
 
-func (s *sCommerce) closeBatchOrders(ctx context.Context, ids []string, configs []paymentProviderConfig) []model.CommerceOrderBatchCloseItem {
+func (s *Service) closeBatchOrders(ctx context.Context, ids []string, configs []paymentProviderConfig) []model.CommerceOrderBatchCloseItem {
 	deadline := time.Now().Add(batchCloseStartBudget)
 	items := make([]model.CommerceOrderBatchCloseItem, 0, len(ids))
 	for _, id := range ids {
@@ -91,7 +91,7 @@ func (s *sCommerce) closeBatchOrders(ctx context.Context, ids []string, configs 
 }
 
 // ContractBatchReview 仅提交审核。按 ID 顺序锁定并检查全批，避免覆盖并发审核、合同备注和历史审批信息。
-func (s *sCommerce) ContractBatchReview(ctx context.Context, ids []string) error {
+func (s *Service) ContractBatchReview(ctx context.Context, ids []string) error {
 	ids, err := platformBatchIDs(ctx, ids)
 	if err != nil {
 		return err

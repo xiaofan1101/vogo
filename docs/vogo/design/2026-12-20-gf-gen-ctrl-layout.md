@@ -1,6 +1,8 @@
 # 接口目录改用 gf gen ctrl 规范（按资源拆子模块）
 
-状态：未实施。2026-12-20 用户要求按「方式二」（大模块按资源拆成子模块）写改造方案，并定了 D1–D4，全部按官方做法：每个接口一个控制器文件（D1）、类型名去掉资源前缀（D2）、开放接口一起改（D3）、每个接口一个定义文件（D4）。同日又定了 D5（操作词按官方建议命名）和 D6（「新增或修改」合一的接口拆成新增、修改两个接口），以及 D7（service 的保存函数跟着拆成 `Create`、`Update`）。随后又定了 D8（接口文档改用 GoFrame 内置生成）和 D9（service 改用官方示例的写法，细则用户确认按我拟的执行）。其余规则、数字和步骤是我（Claude）拟的，用户没有单独表态。执行前先核对代码现状，文中数字按 2026-12-20 的工作区统计。2026-12-20 用户要求 codex 一次开发完、由 Claude 验收，方案里不再设中途审阅关口（见「执行约定」）。
+状态：已实施（2026-12-20），Claude 验收通过（见[验收](#验收claude)）。正文保留方案制定时的基线与决策，当前路径见[映射表](2026-12-20-gf-gen-ctrl-mapping.md)，实测差异见[执行记录](#执行记录)。
+
+2026-12-20 用户要求按「方式二」（大模块按资源拆成子模块）写改造方案，并定了 D1–D4，全部按官方做法：每个接口一个控制器文件（D1）、类型名去掉资源前缀（D2）、开放接口一起改（D3）、每个接口一个定义文件（D4）。同日又定了 D5（操作词按官方建议命名）和 D6（「新增或修改」合一的接口拆成新增、修改两个接口），以及 D7（service 的保存函数跟着拆成 `Create`、`Update`）。随后又定了 D8（接口文档改用 GoFrame 内置生成）和 D9（service 改用官方示例的写法，细则用户确认按我拟的执行）。其余规则、数字和步骤是我（Claude）拟的，用户没有单独表态。执行前先核对代码现状，文中数字按 2026-12-20 的工作区统计。2026-12-20 用户要求 codex 一次开发完、由 Claude 验收，方案里不再设中途审阅关口（见「执行约定」）。
 
 ## 执行约定
 
@@ -120,7 +122,7 @@ internal/controller/admin/system/user/
 
 用户 2026-12-20 定：按官方做法去掉资源前缀。下面保留当时的说明。
 
-两种做法都要把定义搬进 `api/admin/system/post/v1/`，所有引用都要改 import 路径；差别只在类型名和方法名。以岗位为例，现在 `api/admin/system/post.go` 里是：
+两种做法都要把定义搬进 `api/admin/system/post/v1/`，所有引用都要改 import 路径；差别只在类型名和方法名。以岗位为例，基线中岗位定义（现位于 [post/v1](../../../apps/server/api/admin/system/post/v1/)）是：
 
 ```go
 package system
@@ -318,12 +320,13 @@ api/admin/
 │   │   └── v1/
 │   │       ├── post.go               共用类型（Item）
 │   │       ├── post_get_list.go      GetListReq、GetListRes（D5）
-│   │       ├── post_edit.go
+│   │       ├── post_create.go
+│   │       ├── post_update.go
 │   │       ├── post_delete.go
 │   │       └── post_status.go
 │   └── user/ ……
 ├── member/
-│   ├── member/                       会员本身：list、edit、delete、status……
+│   ├── member/                       会员本身：list、create、update、delete、status……
 │   │   ├── member.go
 │   │   └── v1/member.go
 │   ├── level/
@@ -340,7 +343,8 @@ internal/controller/admin/
 │   │   ├── post.go                   只生成一次：子模块自定义内容
 │   │   ├── post_new.go               只生成一次：ControllerV1、NewV1()
 │   │   ├── post_v1_get_list.go       每个接口一个文件
-│   │   ├── post_v1_edit.go
+│   │   ├── post_v1_create.go
+│   │   ├── post_v1_update.go
 │   │   ├── post_v1_delete.go
 │   │   └── post_v1_status.go
 │   └── user/ ……
@@ -348,7 +352,11 @@ internal/controller/admin/
 
 api/api/config/                       开放接口（D3）
 ├── config.go                         gf gen ctrl 生成：IConfigV1
-└── v1/config.go                      不变
+└── v1/
+    ├── config.go                     共用类型
+    ├── config_config.go
+    ├── config_raw_config.go
+    └── config_notifications.go
 internal/controller/api/config/
 ├── config.go
 ├── config_new.go
@@ -383,7 +391,7 @@ internal/controller/api/config/
 | 控制器的辅助函数 | 写成包级函数或小写方法。整体绑定时，`ControllerV1` 上任何不符合处理函数签名的导出方法都会让服务启动失败（GoFrame `ghttp_server_service_object.go` 的 `doBindObject` 调用 `Fatalf`） |
 | 子模块自定义内容 | 放在只生成一次的 `<子模块>.go` |
 | `operationId` | 内置生成不填，按 D8 的补充步骤写成 `<模块>.<子模块>.<方法>`，如 `system.post.GetList` |
-| 契约里的类型名 | 跟着包路径变，如 `admin.system.post.v1.GetListReq` |
+| 契约里的类型名 | OpenAPI 组件按完整包路径命名，如 `vogo.api.admin.system.post.v1.GetListReq`。接口表和扩展字段使用 Go 类型短名，如 `GetListReq` |
 
 方法名、类型名变化不影响运行：操作日志、限流、租户事务、链路追踪读的是路由路径和 `g.Meta` 标签，不读方法名（已核对 `middleware` 下的 `oper_log.go`、`rate_limit.go`、`tenant.go`、`telemetry.go`）。字段权限目录里的 `operation` 字段（[policy.go](../../../apps/server/internal/library/fieldpolicy/policy.go) 的 `Route.Operation`）只做记录，运行时不读，重新生成即可。
 
@@ -394,7 +402,7 @@ internal/controller/api/config/
 ```go
 // internal/router/admin/system.go
 group.Group("/post", func(group *ghttp.RouterGroup) {
-    group.Bind(post.NewV1()) // 现在是逐个绑定 system.Post.List、Edit、Delete、SetStatus
+    group.Bind(systempost.NewV1())
 })
 ```
 
@@ -402,7 +410,7 @@ group.Group("/post", func(group *ghttp.RouterGroup) {
 
 **生成模块的路由**：控制器搬进 `controller/admin/<模块>/<表>/` 子包后，不能再由子包在 `init` 里登记到根包。根包要 import 子包才能触发 `init`，子包又要 import 根包来登记，形成循环引用。改为：
 
-- 代码生成器维护 [`internal/router/admin/generated.go`](../../../apps/server/internal/router/admin)：每次执行生成时，按已有的生成模块重写整个文件，每个模块一行 `group.Group(前缀, ... group.Bind(<包>.NewV1()))`，按模块和表名排序；
+- 代码生成器维护 [`internal/router/admin/generated.go`](../../../apps/server/internal/router/admin/generated.go)：每次执行生成时，按已有的生成模块重写整个文件，每个模块一行 `group.Group(前缀, ... group.Bind(<包>.NewV1()))`，按模块和表名排序；
 - 删除 `RegisterGeneratedRoute`、`GeneratedRoutes` 和 `controller/admin` 根包；
 - 导出任务、回收站权限的登记仍写在生成控制器包的 `init` 里，由路由文件 import 时触发。
 
@@ -490,10 +498,78 @@ codex 全部阶段完成后，由 Claude 验收：
 
 不合格的列成返工清单交给 codex，修完再验。
 
+**2026-12-20 验收结果：通过，无返工。** 改动全部在工作区，codex 没有按阶段提交（见下文），提交由用户决定。
+
+- 第 2 节七条逐条核对：
+  - 第 1 条：在 `apps/server` 运行 `gf gen ctrl`（v2.10.7），`api`、`internal/controller` 逐文件比对没有差异。CI 后端任务已加 `gf gen ctrl`、`git diff --exit-code` 和未跟踪文件检查。
+  - 第 2 条：契约对照脚本显示基线 556 个操作、当前 600 个，未登记差异 0，多余 0。
+  - 第 3 条：原来按 `id` 选权限码的 17 条规则逐条拆成新增、修改两条，新增只认新增权限码，修改只认修改权限码。其余保存接口拆开后两条路径用同一个权限码。
+  - 第 6 条：新增请求在 `g.Meta` 标 `rejectId`，由参数中间件拒绝顶层 `id` 及其别名；修改请求 `id` 必填。`isUpdatePermissionRequest`、`requestCarriesRecordID`、`createCode`、`updateCode` 已全部删除。44 对路由有权限测试（静态规则和连库各一份），另有按正式绑定检查主键的路由测试。
+  - 第 7 条：`internal/service` 下不再有「不导出类型 + 取用函数」的写法。9 个共享实例（方案的 7 个，加任务中心和 Agent 管理）都有并发取用得到同一实例的测试。
+  - 第 4 条：在临时 worktree 里用开发工具真实生成了一个模块（建表 `acc_widget`）。生成后运行 `gf gen ctrl` 没有改动，路由文件按第 7 节写入。
+  - 第 5 条：`controller/admin` 根包、`RegisterGeneratedRoute`、`GeneratedRoutes` 已删除，结构检查只认新目录。
+- 重跑结果：
+  - 后端：`go build`、`go vet`、staticcheck 2026.2.2、`go test ./...` 通过；字段目录 `--check` 通过。
+  - 连库：`scripts/vogo/ci/test-postgres.sh` 在一次性库上整轮通过，包括初始化、全部包和接口巡检，用时 21 分钟。
+  - 前端：类型检查、构建通过；140 个改动文件的 oxlint、ESLint、oxfmt、Stylelint 通过；在仓库根目录跑全量单测，404 个文件、2,419 个用例通过。
+- 抽查：
+  - 保存操作分类：第 2 类里有两项带插入分支，即通知渠道（按渠道类型保存一份）和流程委托（按当前用户保存一份）。两项都属于「保存一份配置」，分类合理。
+  - 写法：手写岗位模块和生成模块的控制器、service 与第 6 节、D9 一致。
+- 浏览器：用独立的 18888 服务、一次性库和构建后的前端，真实登录、走真实菜单。
+  - 服务启动时没有路由绑定错误。
+  - 「组织架构 → 岗位管理」：新增走 `/post/create`，编辑走 `/post/update`。
+  - 临时 worktree 里生成的「仪表盘 → 验收物件」：新增走 `/acc/widget/create`，修改走 `/acc/widget/update`。
+  - 两处列表都只有一条记录，名称已更新。
+- 执行记录逐条判断：
+  - 子包共 127 + 8 个，多于方案估计的约 95 个：这是按绑定前缀和中间件拆出来的，合理。
+  - 保存操作 55 项，比方案多出流程中心两个以 `Save` 开头的操作：按实际写入流程判断，合理。
+  - 操作名 `Test` 改为 `TestConnection`，路径不变：避免 gf 把文件生成成 `_test.go`，合理。
+  - 备份的磁盘阈值：codex 只在自己的测试进程里临时调到 8%。本次验收时磁盘可用约 32%，按默认 10% 阈值整轮通过，这一条已复核。
+  - 没有按阶段提交：和「执行约定」的「每个阶段单独提交」不一致，codex 按仓库会话规则把改动留在工作区。这不影响代码，提交由用户决定。
+- 两处小问题，不影响验收，没有返工：
+  - [permission.go](../../../apps/server/internal/middleware/permission.go) 里拆开的规则前后多了空行，打断了 gofmt 的对齐分组，只影响排版。
+  - 生成路由文件的导入别名带下划线（如 `acc_widget`），gofmt 和 staticcheck 都不报。
+
 ## 执行记录
 
-codex 开发时填写，格式见「执行约定」。
+### 范围与取舍
+
+- 以 `d854cf4ef` 为基线。[迁移映射](2026-12-20-gf-gen-ctrl-mapping.md)逐项记录原有 556 个操作。按资源、绑定前缀和中间件分成 127 个后台子包与 8 个开放接口包。配置客户端、会员、任务触发等开放协议仍用原路径。跨资源类型留在上级模块，控制器方法在各自包中使用服务字段。
+- 统计请求名尾部的 `Edit`、`Save` 得到 53 项。核对实际写入流程又找到流程定义和委托两个以 `Save` 开头的请求。55 项中 44 项拆为新增和修改，11 项只改为修改，未发现只新增的合并接口。共 593 条路径、600 个操作，`operationId` 均唯一。17 组权限码分别授权，其余 27 组沿用各自的共用写权限。
+- 租户重新开通需要已清除租户的原 ID，使用修改接口。新增租户仍由服务端分配 ID。Agent 配置已有同一运行环境记录时拒绝新增，证书更新找不到记录时报错。会员等级和租户套餐修改检查实际命中行数。新增请求拒绝额外的顶层主键及别名，嵌套字段保留业务含义。
+- GoFrame CLI 会把操作名 `Test` 对应的文件生成为 Go 测试文件，正式编译不会包含该方法。身份源、日志外发和存储配置使用 `TestConnection`，保留原 HTTP 路径。代码生成器校验去掉模块前缀后的包名，拒绝数字开头、关键字、`main` 和 `_test` 结尾的资源名。测试临时表也使用有效的资源包名。
+- 除 43 组原服务外，还纳入了 5 组以其他方式暴露的服务。定时任务、监控遥测、监控、租户备份、租户、附件、用户以及任务中心和 Agent 管理共 9 个共享入口接受并发实例检查。监控包的遥测入口为 `DefaultTelemetry()`。共用代码通过包内辅助函数复用，新增和修改各有独立的服务入口。
+- [内置 OpenAPI 对照](2026-12-20-gf-gen-ctrl-openapi-diff.md)记录了差异和补齐方式。接口定义、控制器和生成模块使用同一套正式绑定，权限信息来自注册表。生成路由复用字段权限工具的资源清单，按模块和资源排序。CLI 维护的 Go 接口文件保留官方文件头，覆盖时还要求同一资源的定义文件有生成标记。
+
+### 验证与复核
+
+- 迁移前后分别对照基线，按方法和路径展开引用。当前可在 `apps/server` 运行 `python3 hack/tools/compare-contract/compare.py`。新增移除主键、修改要求主键，其他字段及原有权限按映射核对。字段目录保留原有 66 个资源、1,810 个字段，登记 325 条路由，另列出 196 条专用路由排除项。
+- 使用 GoFrame CLI v2.10.7 在 `apps/server` 运行 `make ctrl`，比较前后 API 和控制器目录 1,869 个文件的路径和内容，未发现差异。生成器另用全控件样例在临时目录运行 CLI。正式路由启动由契约测试及接口巡检验证。
+- 浏览器在临时 Vite 入口挂载手写岗位和生成角色的真实表单与请求函数，连接一次性库上的 GoFrame 控制器。页面壳、语言和字典选项使用测试替身，身份由测试租户夹具提供。两次新增均未送出 ID，修改均携带原 ID，重新查询确认两条记录的名称已更新。完整认证和权限链另由接口巡检、权限测试覆盖。
+- 早期按包并发连库时租户清理有一次未完成，串行回归 `internal/service/system/maintenance` 已通过。测试中的旧服务调用、把零主键当新增的夹具、字段权限用例选错写路径、平台租户创建后用其他租户注销等问题均按新契约调整。巡检对成对写接口的成功修改请求另发不存在的主键，曾发现会员等级在零命中时错误返回成功。
+- 方案中的提交与外部验收按仓库会话规则处理。开发改动保留在工作区，未提交、推送或调用外部验收工具。阶段性检查按改动范围执行，完整连库回归在整合后执行，失败包串行复测。未改动开发库、常驻服务或数据库初始化结构。
+
+### 实测结果
+
+| 范围 | 结果与复核方法 |
+| --- | --- |
+| 后端 | `go build ./...`、`go vet ./...`、staticcheck 2026.2.2、`go test ./...` 通过。控制器结构、并发实例、路由主键与契约测试已覆盖。 |
+| 契约与字段 | `go run ./hack/tools/gen-api-contract` 生成正式文件。基线对照无多余操作、无未登记差异，`field_catalog.py --check` 通过。 |
+| 前端 | 主应用类型检查、构建、改动文件的格式与静态检查通过。前两轮有可视化建表用例超时、退款弹窗动画等待失败。分别单独复测通过，随后在仓库根目录运行 `pnpm exec vitest run --dom --maxWorkers=3 --testTimeout=60000`，404 个文件、2,419 条测试在同一轮通过。 |
+| 权限和数据保护 | 用仅授予对应按钮的测试账户核对 44 对路由。字段权限、菜单权限变化的二次验证、已使用存储配置的位置保护和密钥保留均已连库复测。 |
+| 代码生成 | `TestGeneratedControlMatrixPostgres` 和 `TestGeneratedControlsMatchGoFrame` 通过。另用生成模块的生命周期测试核对正式路由、权限、写入、列表及回收站。生成器整包连库复测通过。 |
+| 接口巡检 | 600 个操作，571 个调通，27 个符合已登记的失败预期，2 个按规则不调用，无 HTTP 5xx。原有预期清单未变。44 条新增和 44 条修改均以各自的请求独立成功，修改还验证了不存在的主键。 |
+
+连库使用独立 PostgreSQL 和 Redis。执行 `scripts/vogo/ci/test-postgres.sh` 期间仍在调整代码，部分包因接口签名变动编译失败，另有测试夹具仍按旧方式传参。首轮 12 个失败包全部按包复测通过，另行运行接口巡检。对照 `go test ./...` 的包清单，163 个有测试的包均有通过记录。临时容器和一次性库已移除。
+
+本机磁盘可用比例降至约 9.4% 时，备份按默认 10% 保护阈值中止，连带影响导出、恢复等 7 条接口。仅在租户、备份和巡检复测进程中用工作区外的 Go 测试覆盖文件将 `resourceguard.DiskMinFreeRatio` 设为 8%，保留 5 GiB 绝对下限。生产代码及持久配置未变。独立验收建议在磁盘可用比例高于 10% 的环境按默认值复核。
+
+巡检曾有 4 条写接口只有准备数据时的调用成功。为流程定义、配置中心应用和商务合同提供可用的新增参数，修改会员时排除密码。对成对的新增、修改接口单独断言本次调用成功，以免准备数据的结果掩盖失败。
+
+未运行整条远程 CI，包括单独的 SQL 大数据量性能、竞态检测和容量检查。本次执行范围为本方案第 11 节和相关本地检查。
 
 ## 待办
 
-当前没有。执行中发现的范围外问题记到这里，写明位置和复现方法，不在当前阶段顺手修。
+执行中发现的范围外问题记到这里，写明位置和复现方法，不在当前阶段顺手修。
+
+- 2026-12-20 验收时发现（Claude）：[tenancy](../../../apps/server/internal/library/tenancy/tenant_scope.go) 的 `Service()` 仍是「不导出类型 `sTenantScope` + 取用函数」，代码里有 579 处调用。它在 `internal/library`，不在 D9 统计的 43 个 service 里，本次不改。要不要按 D9 改另行决定。

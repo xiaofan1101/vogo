@@ -84,7 +84,7 @@ func backupPartsDir(job tenantBackupExportJob) string {
 }
 
 // writeTenantBackupResumable 按断点做完一次备份尝试，写出 job.path 上的 zip，返回文件大小。
-func (s *sTenantBackup) writeTenantBackupResumable(ctx context.Context, job tenantBackupExportJob, now time.Time) (int64, error) {
+func (s *TenantBackupService) writeTenantBackupResumable(ctx context.Context, job tenantBackupExportJob, now time.Time) (int64, error) {
 	if err := ensureTenantLiveForBackup(ctx, job.tenantId); err != nil {
 		return 0, err
 	}

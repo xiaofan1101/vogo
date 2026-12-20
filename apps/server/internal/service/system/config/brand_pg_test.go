@@ -19,23 +19,23 @@ const tenantLogo = "https://tenant.example.com/logo.png"
 func TestCustomBrandRequiresPackagePostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 
-	err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"brand.logo": tenantLogo}})
+	err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{"brand.logo": tenantLogo}})
 	if err == nil || !strings.Contains(err.Error(), "套餐") {
 		t.Fatalf("a tenant without the custom brand package must not save brand settings, got %v", err)
 	}
 	// 套餐降级前保存的值：不再生效，改用平台的品牌。
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		def, _ := DefinitionFor("brand.logo")
-		return Config().UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{TenantId: tenantID, Key: def.Key, Value: tenantLogo, Name: i18n.Text(i18n.Default, NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind)})
+		return New().UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{TenantId: tenantID, Key: def.Key, Value: tenantLogo, Name: i18n.Text(i18n.Default, NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind)})
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	platformLogo := Config().RuntimeStringForTenant(context.Background(), "default", "brand.logo", "unset")
-	if got := Config().RuntimeStringForTenant(ctx, tenantID, "brand.logo", "unset"); got != platformLogo {
+	platformLogo := New().RuntimeStringForTenant(context.Background(), "default", "brand.logo", "unset")
+	if got := New().RuntimeStringForTenant(ctx, tenantID, "brand.logo", "unset"); got != platformLogo {
 		t.Fatalf("without the package the platform logo %q must be used, got %q", platformLogo, got)
 	}
-	settings, err := Config().Settings(ctx)
+	settings, err := New().Settings(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,13 +47,13 @@ func TestCustomBrandRequiresPackagePostgres(t *testing.T) {
 	}
 
 	pgtest.AllowCustomBrand(t, tenantID)
-	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"brand.logo": tenantLogo}}); err != nil {
+	if err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{"brand.logo": tenantLogo}}); err != nil {
 		t.Fatalf("a tenant with the custom brand package must save brand settings: %v", err)
 	}
-	if got := Config().RuntimeStringForTenant(ctx, tenantID, "brand.logo", "unset"); got != tenantLogo {
+	if got := New().RuntimeStringForTenant(ctx, tenantID, "brand.logo", "unset"); got != tenantLogo {
 		t.Fatalf("the tenant logo must take effect, got %q", got)
 	}
-	if settings, err = Config().Settings(ctx); err != nil {
+	if settings, err = New().Settings(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if logo, _ := settingByKey(t, settings, "brand.logo"); logo.Locked || logo.Value != tenantLogo {

@@ -44,7 +44,7 @@ func TestRestoringABackupWhoseFileIsGoneIsAClientErrorPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backupID})
+	_, err := Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backupID})
 	if e := bizfixture.ExpectClientError(err, "backup.file_not_found"); e != nil {
 		t.Fatal(e)
 	}

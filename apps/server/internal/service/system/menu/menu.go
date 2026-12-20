@@ -32,13 +32,9 @@ import (
 	"vogo/utility/weburl"
 )
 
-type sMenu struct{}
+type Service struct{}
 
-var menuService = &sMenu{}
-
-func Menu() *sMenu {
-	return menuService
-}
+func New() *Service { return &Service{} }
 
 // menuRow 数据库菜单行
 type menuRow struct {
@@ -65,7 +61,7 @@ type menuRow struct {
 	Remark     string `json:"remark"`
 }
 
-type menuMutationState struct {
+type MenuMutationState struct {
 	Id       int64  `json:"id"`
 	Pid      int64  `json:"pid"`
 	Level    int    `json:"level"`
@@ -78,17 +74,17 @@ type menuMutationState struct {
 	Remark   string `json:"remark"`
 }
 
-func LoadMenuMutationStateTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (menuMutationState, error) {
-	var state menuMutationState
+func LoadMenuMutationStateTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (MenuMutationState, error) {
+	var state MenuMutationState
 	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
 		Fields("id, pid, level, tree_path, auth_code, path, type, status, title, remark").
 		Where(do.AdminMenu{Id: id, TenantId: tenantId}).
 		LockUpdate().
 		Scan(&state); err != nil && !pgmodel.IsNoRows(err) {
-		return menuMutationState{}, err
+		return MenuMutationState{}, err
 	}
 	if state.Id == 0 {
-		return menuMutationState{}, inputerror.New(consts.CodeParamInvalid, "menu.not_found")
+		return MenuMutationState{}, inputerror.New(consts.CodeParamInvalid, "menu.not_found")
 	}
 	return state, nil
 }
@@ -97,7 +93,7 @@ func updateMenuDescendantPathsTx(
 	ctx context.Context,
 	tx gdb.TX,
 	tenantId string,
-	current menuMutationState,
+	current MenuMutationState,
 	newLevel int,
 	newTreePath string,
 	userId int64,
@@ -109,7 +105,7 @@ func updateMenuDescendantPathsTx(
 		return nil
 	}
 
-	var descendants []menuMutationState
+	var descendants []MenuMutationState
 	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
 		Fields("id, level, tree_path").
 		Where(do.AdminMenu{TenantId: tenantId}).
@@ -142,7 +138,7 @@ func updateMenuDescendantPathsTx(
 }
 
 // GetAllMenus 获取当前用户的菜单树（前端动态路由用）
-func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOutput, error) {
+func (s *Service) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 
 	// 1. 获取用户角色ID列表
@@ -272,7 +268,7 @@ func buildFrontendMenuTree(rows []menuRow) model.MenuTreeOutput {
 }
 
 // List 获取菜单管理列表（树结构）
-func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
+func (s *Service) List(ctx context.Context) (model.MenuListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 
 	var rows []menuRow
@@ -328,7 +324,7 @@ const (
 )
 
 // validateMenuEditInput 校验接口层无法表达的组合规则。
-func validateMenuEditInput(req *model.MenuEditInput) error {
+func validateMenuEditInput(req *model.MenuCreateInput) error {
 	if req.Type == systemaccess.MenuTypeButton && strings.TrimSpace(req.AuthCode) == "" {
 		return inputerror.New(consts.CodeParamInvalid, "menu.button_auth_code_required")
 	}
@@ -348,16 +344,14 @@ func validateMenuEditInput(req *model.MenuEditInput) error {
 	return weburl.Validate(iframeSrc, "menu.iframe_src_url_invalid")
 }
 
-// ensureMenuIdentityUniqueTx 路由名称在租户内唯一；按钮权限标识在租户的按钮之间唯一，页面可与其按钮共用。
+// ensureCreateMenuIdentityUniqueTx 路由名称在租户内唯一；按钮权限标识在租户的按钮之间唯一，页面可与其按钮共用。
 // 事务锁让同一租户的菜单保存依次检查，避免并发保存同时通过检查。
-func ensureMenuIdentityUniqueTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.MenuEditInput) error {
+func ensureCreateMenuIdentityUniqueTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.MenuCreateInput) error {
 	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", tenantId+":admin-menu-identity"); err != nil {
 		return err
 	}
 	nameQuery := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Name: req.Name})
-	if req.Id > 0 {
-		nameQuery = nameQuery.WhereNot("id", req.Id)
-	}
+
 	count, err := nameQuery.Count()
 	if err != nil {
 		return err
@@ -369,9 +363,7 @@ func ensureMenuIdentityUniqueTx(ctx context.Context, tx gdb.TX, tenantId string,
 		return nil
 	}
 	codeQuery := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Type: systemaccess.MenuTypeButton, AuthCode: strings.TrimSpace(req.AuthCode)})
-	if req.Id > 0 {
-		codeQuery = codeQuery.WhereNot("id", req.Id)
-	}
+
 	if count, err = codeQuery.Count(); err != nil {
 		return err
 	}
@@ -381,8 +373,41 @@ func ensureMenuIdentityUniqueTx(ctx context.Context, tx gdb.TX, tenantId string,
 	return nil
 }
 
-// Edit 创建或更新菜单
-func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
+// ensureUpdateMenuIdentityUniqueTx 路由名称在租户内唯一；按钮权限标识在租户的按钮之间唯一，页面可与其按钮共用。
+// 事务锁让同一租户的菜单保存依次检查，避免并发保存同时通过检查。
+func ensureUpdateMenuIdentityUniqueTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.MenuUpdateInput) error {
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", tenantId+":admin-menu-identity"); err != nil {
+		return err
+	}
+	nameQuery := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Name: req.Name})
+
+	nameQuery = nameQuery.WhereNot("id", req.Id)
+
+	count, err := nameQuery.Count()
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return inputerror.Invalid("menu.name_exists")
+	}
+	if req.Type != systemaccess.MenuTypeButton {
+		return nil
+	}
+	codeQuery := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Type: systemaccess.MenuTypeButton, AuthCode: strings.TrimSpace(req.AuthCode)})
+
+	codeQuery = codeQuery.WhereNot("id", req.Id)
+
+	if count, err = codeQuery.Count(); err != nil {
+		return err
+	}
+	if count > 0 {
+		return inputerror.Invalid("menu.auth_code_exists")
+	}
+	return nil
+}
+
+// Create 新增菜单
+func (s *Service) Create(ctx context.Context, input *model.MenuCreateInput) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
@@ -394,49 +419,14 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 	if systemaccess.IsProtectedPlatformAuthCode(tenantId, req.AuthCode) {
 		return systemaccess.NewProtectedPlatformPermissionError()
 	}
-	if req.Id > 0 && req.Pid == req.Id {
-		return inputerror.New(consts.CodeParamInvalid, "menu.parent_self")
-	}
 
-	return protection.GrantChange(ctx, tenantId, req.Id > 0, func(ctx context.Context, tx gdb.TX) error {
+	return protection.GrantChange(ctx, tenantId, false, func(ctx context.Context, tx gdb.TX) error {
 		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "admin_menu"); lockErr != nil {
 			return lockErr
 		}
 
-		if err := ensureMenuIdentityUniqueTx(ctx, tx, tenantId, req); err != nil {
+		if err := ensureCreateMenuIdentityUniqueTx(ctx, tx, tenantId, req); err != nil {
 			return err
-		}
-		var current menuMutationState
-		var effects *menuEffectSnapshot
-		if req.Id > 0 {
-			var err error
-			current, err = LoadMenuMutationStateTx(ctx, tx, tenantId, req.Id)
-			if err != nil {
-				return err
-			}
-			if systemaccess.IsProtectedPlatformMenuRow(current.AuthCode, current.Path) && tenantId != consts.DefaultTenantId {
-				return systemaccess.NewProtectedPlatformPermissionError()
-			}
-			// 改标识、改成按钮都会把标识授给持有这个菜单的角色；改类型、改标识、启停、移动要求菜单在操作人的授予上限内，
-			// 启停和移动写入后还要检查生效状态变化的菜单（见 menu_ownership.go）。
-			if menuEditGrantsAuthCode(current, req.Type, req.AuthCode) {
-				if err := systemguard.EnsureAuthCodeGrantableTx(ctx, tx, tenantId, req.AuthCode); err != nil {
-					return err
-				}
-			}
-			if effects, err = ensureMenuMutationOwnedTx(ctx, tx, tenantId, current, req.Pid, req.Type, req.AuthCode, req.Status); err != nil {
-				return err
-			}
-			// 按钮不进菜单树，下级会从侧边栏消失。
-			if req.Type == systemaccess.MenuTypeButton {
-				children, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: req.Id}).Count()
-				if err != nil {
-					return err
-				}
-				if children > 0 {
-					return inputerror.Invalid("menu.has_children_to_button")
-				}
-			}
 		}
 
 		level := 1
@@ -452,62 +442,14 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			if parent.Type == systemaccess.MenuTypeButton {
 				return inputerror.Invalid("menu.button_no_children")
 			}
-			if req.Id > 0 {
-				currentPrefix := fmt.Sprintf("%s%d/", current.TreePath, current.Id)
-				if strings.HasPrefix(parent.TreePath, currentPrefix) {
-					return inputerror.New(consts.CodeParamInvalid, "menu.move_into_child")
-				}
-			}
+
 			level = parent.Level + 1
 			treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
 		}
 
-		position, positionErr := pgmodel.ManualOrder(dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: req.Pid}), nil, req.Id == 0 || current.Pid != req.Pid, 0)
+		position, positionErr := pgmodel.ManualOrder(dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: req.Pid}), nil, true, 0)
 		if positionErr != nil {
 			return positionErr
-		}
-		if req.Id > 0 {
-			if err := updateMenuDescendantPathsTx(ctx, tx, tenantId, current, level, treePath, userId); err != nil {
-				return err
-			}
-			result, err := dao.AdminMenu.Ctx(ctx).TX(tx).
-				Where(do.AdminMenu{Id: req.Id, TenantId: tenantId}).
-				Data(do.AdminMenu{
-					Pid:        req.Pid,
-					Level:      level,
-					TreePath:   treePath,
-					Name:       req.Name,
-					Title:      i18n.KeepSeedKey(current.Title, req.Title),
-					Path:       req.Path,
-					Component:  req.Component,
-					Icon:       req.Icon,
-					Type:       req.Type,
-					AuthCode:   req.AuthCode,
-					Redirect:   req.Redirect,
-					HideInMenu: req.HideInMenu,
-					AffixTab:   req.AffixTab,
-					KeepAlive:  req.KeepAlive,
-					Link:       strings.TrimSpace(req.Link),
-					IframeSrc:  strings.TrimSpace(req.IframeSrc),
-					Status:     req.Status,
-					Sort:       position,
-					Remark:     i18n.KeepSeedKey(current.Remark, req.Remark),
-					UpdatedBy:  userId,
-				}).
-				Update()
-			if err != nil {
-				return err
-			}
-			if affected, _ := result.RowsAffected(); affected != 1 {
-				return inputerror.Invalid("menu.changed")
-			}
-			if err := effects.ensureChangesOwnedTx(ctx, tx); err != nil {
-				return err
-			}
-			if current.Pid != req.Pid {
-				return grantMovedMenuParentsTx(ctx, tx, tenantId, req.Id, treePath)
-			}
-			return nil
 		}
 
 		id := snowflake.GenID()
@@ -539,8 +481,140 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 	})
 }
 
+// Update 修改菜单
+func (s *Service) Update(ctx context.Context, input *model.MenuUpdateInput) error {
+	if input.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
+	req := &model.MenuUpdateInput{Id: input.Id, MenuCreateInput: *normalizeMenuEditInput(&input.MenuCreateInput)}
+
+	if err := validateMenuEditInput(&req.MenuCreateInput); err != nil {
+		return err
+	}
+	if systemaccess.IsProtectedPlatformAuthCode(tenantId, req.AuthCode) {
+		return systemaccess.NewProtectedPlatformPermissionError()
+	}
+	if req.Pid == req.Id {
+		return inputerror.New(consts.CodeParamInvalid, "menu.parent_self")
+	}
+
+	return protection.GrantChange(ctx, tenantId, true, func(ctx context.Context, tx gdb.TX) error {
+		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "admin_menu"); lockErr != nil {
+			return lockErr
+		}
+
+		if err := ensureUpdateMenuIdentityUniqueTx(ctx, tx, tenantId, req); err != nil {
+			return err
+		}
+		var current MenuMutationState
+		var effects *menuEffectSnapshot
+
+		var err error
+		current, err = LoadMenuMutationStateTx(ctx, tx, tenantId, req.Id)
+		if err != nil {
+			return err
+		}
+		if systemaccess.IsProtectedPlatformMenuRow(current.AuthCode, current.Path) && tenantId != consts.DefaultTenantId {
+			return systemaccess.NewProtectedPlatformPermissionError()
+		}
+		// 改标识、改成按钮都会把标识授给持有这个菜单的角色；改类型、改标识、启停、移动要求菜单在操作人的授予上限内，
+		// 启停和移动写入后还要检查生效状态变化的菜单（见 menu_ownership.go）。
+		if menuEditGrantsAuthCode(current, req.Type, req.AuthCode) {
+			if err := systemguard.EnsureAuthCodeGrantableTx(ctx, tx, tenantId, req.AuthCode); err != nil {
+				return err
+			}
+		}
+		if effects, err = ensureMenuMutationOwnedTx(ctx, tx, tenantId, current, req.Pid, req.Type, req.AuthCode, req.Status); err != nil {
+			return err
+		}
+		// 按钮不进菜单树，下级会从侧边栏消失。
+		if req.Type == systemaccess.MenuTypeButton {
+			children, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: req.Id}).Count()
+			if err != nil {
+				return err
+			}
+			if children > 0 {
+				return inputerror.Invalid("menu.has_children_to_button")
+			}
+		}
+
+		level := 1
+		treePath := "0/"
+		if req.Pid > 0 {
+			parent, err := LoadMenuMutationStateTx(ctx, tx, tenantId, req.Pid)
+			if err != nil {
+				return err
+			}
+			if tenantId != consts.DefaultTenantId && systemaccess.IsProtectedPlatformMenuRow(parent.AuthCode, parent.Path) {
+				return systemaccess.NewProtectedPlatformPermissionError()
+			}
+			if parent.Type == systemaccess.MenuTypeButton {
+				return inputerror.Invalid("menu.button_no_children")
+			}
+
+			currentPrefix := fmt.Sprintf("%s%d/", current.TreePath, current.Id)
+			if strings.HasPrefix(parent.TreePath, currentPrefix) {
+				return inputerror.New(consts.CodeParamInvalid, "menu.move_into_child")
+			}
+
+			level = parent.Level + 1
+			treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
+		}
+
+		position, positionErr := pgmodel.ManualOrder(dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: req.Pid}), nil, current.Pid != req.Pid, 0)
+		if positionErr != nil {
+			return positionErr
+		}
+
+		if err := updateMenuDescendantPathsTx(ctx, tx, tenantId, current, level, treePath, userId); err != nil {
+			return err
+		}
+		result, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Where(do.AdminMenu{Id: req.Id, TenantId: tenantId}).
+			Data(do.AdminMenu{
+				Pid:        req.Pid,
+				Level:      level,
+				TreePath:   treePath,
+				Name:       req.Name,
+				Title:      i18n.KeepSeedKey(current.Title, req.Title),
+				Path:       req.Path,
+				Component:  req.Component,
+				Icon:       req.Icon,
+				Type:       req.Type,
+				AuthCode:   req.AuthCode,
+				Redirect:   req.Redirect,
+				HideInMenu: req.HideInMenu,
+				AffixTab:   req.AffixTab,
+				KeepAlive:  req.KeepAlive,
+				Link:       strings.TrimSpace(req.Link),
+				IframeSrc:  strings.TrimSpace(req.IframeSrc),
+				Status:     req.Status,
+				Sort:       position,
+				Remark:     i18n.KeepSeedKey(current.Remark, req.Remark),
+				UpdatedBy:  userId,
+			}).
+			Update()
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected != 1 {
+			return inputerror.Invalid("menu.changed")
+		}
+		if err := effects.ensureChangesOwnedTx(ctx, tx); err != nil {
+			return err
+		}
+		if current.Pid != req.Pid {
+			return grantMovedMenuParentsTx(ctx, tx, tenantId, req.Id, treePath)
+		}
+		return nil
+	})
+}
+
 // Delete 删除菜单
-func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
+func (s *Service) Delete(ctx context.Context, ids []int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
@@ -555,7 +629,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 			return lockErr
 		}
 
-		var menus []menuMutationState
+		var menus []MenuMutationState
 		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
 			Fields("id, pid, auth_code, path").
 			Where(do.AdminMenu{TenantId: tenantId}).
@@ -626,7 +700,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 }
 
 // menuIdsChildrenFirst 按在这一批里的层级从深到浅排出要删除的菜单，同一层按 ID 排。
-func menuIdsChildrenFirst(menus []menuMutationState) []int64 {
+func menuIdsChildrenFirst(menus []MenuMutationState) []int64 {
 	parents := make(map[int64]int64, len(menus))
 	for _, menu := range menus {
 		parents[menu.Id] = menu.Pid
@@ -658,7 +732,7 @@ func menuIdsChildrenFirst(menus []menuMutationState) []int64 {
 }
 
 // SetStatus 修改菜单状态
-func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
+func (s *Service) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return inputerror.New(consts.CodeParamInvalid, "menu.status_invalid")
 	}
@@ -708,7 +782,7 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 }
 
 // normalizeMenuEditInput 去掉标识类字段两端的空格；路由名称、地址和权限标识带空格会对不上。
-func normalizeMenuEditInput(input *model.MenuEditInput) *model.MenuEditInput {
+func normalizeMenuEditInput(input *model.MenuCreateInput) *model.MenuCreateInput {
 	normalized := *input
 	normalized.Name = strings.TrimSpace(input.Name)
 	normalized.Title = strings.TrimSpace(input.Title)
@@ -743,7 +817,7 @@ func buildMenuListTree(items []model.MenuListItem) []model.MenuListItem {
 }
 
 // Sort 只允许完整、可编辑的同级记录重排。
-func (s *sMenu) Sort(ctx context.Context, pid int64, original, ids []int64) error {
+func (s *Service) Sort(ctx context.Context, pid int64, original, ids []int64) error {
 	if !fieldpolicy.CanEdit(ctx, "system:menu", "sort") {
 		return fieldpolicy.Denied()
 	}

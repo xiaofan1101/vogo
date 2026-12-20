@@ -7,7 +7,7 @@ import (
 )
 
 // ValidateHTTPBoundary is shared by public controllers; tenant headers never select an identity domain.
-func (s *sMemberAuth) ValidateHTTPBoundary(ctx context.Context, origin string, central, write bool) error {
+func (s *MemberAuthService) ValidateHTTPBoundary(ctx context.Context, origin string, central, write bool) error {
 	if central {
 		expected, err := memberLoginOrigin(ctx)
 		if err != nil {
@@ -29,7 +29,7 @@ func (s *sMemberAuth) ValidateHTTPBoundary(ctx context.Context, origin string, c
 	return nil
 }
 
-func (s *sMemberAuth) JSAPICode(ctx context.Context, entry, code, browser string) (string, error) {
+func (s *MemberAuthService) JSAPICode(ctx context.Context, entry, code, browser string) (string, error) {
 	cfg, state, err := s.JSAPIEntry(ctx, entry, browser)
 	if err != nil {
 		return "", err
@@ -42,7 +42,7 @@ func (s *sMemberAuth) JSAPICode(ctx context.Context, entry, code, browser string
 	return s.exchangeFlow(ctx, loc, cfg.Provider, 0, "started", state, code, browser)
 }
 
-func (s *sMemberAuth) ValidateMemberSite(ctx context.Context, tenant string) error {
+func (s *MemberAuthService) ValidateMemberSite(ctx context.Context, tenant string) error {
 	current, err := memberPublicTenant(ctx)
 	if err != nil {
 		return err

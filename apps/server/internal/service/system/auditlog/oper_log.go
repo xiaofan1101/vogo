@@ -15,16 +15,12 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 )
 
-type sOperLog struct{}
+type OperLogService struct{}
 
-var operLogService = &sOperLog{}
-
-func OperLog() *sOperLog {
-	return operLogService
-}
+func NewOperLogService() *OperLogService { return &OperLogService{} }
 
 // List 获取操作日志分页列表
-func (s *sOperLog) List(ctx context.Context, req *model.OperLogListInput) (*model.OperLogListOutput, error) {
+func (s *OperLogService) List(ctx context.Context, req *model.OperLogListInput) (*model.OperLogListOutput, error) {
 	if err := validateOperationLogModule(req.Module); err != nil {
 		return nil, err
 	}
@@ -48,7 +44,7 @@ func (s *sOperLog) List(ctx context.Context, req *model.OperLogListInput) (*mode
 	return output, err
 }
 
-func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.OperLogListInput) (*model.OperLogListOutput, error) {
+func (s *OperLogService) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.OperLogListInput) (*model.OperLogListOutput, error) {
 	createdAt, err := listfilter.ParseInclusiveTimeRange(req.BeginTime, req.EndTime)
 	if err != nil {
 		return nil, err

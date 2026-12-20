@@ -25,7 +25,7 @@ func TestRestoreKeepsTheTenantsLogsPostgres(t *testing.T) {
 	useLocalBackupDirectory(t)
 	ctx := platformAdminContext()
 	code := fmt.Sprintf("logs_%d", snowflake.GenID())
-	if err := TenantPackage().Edit(ctx, &model.TenantPackageEditInput{Name: code, Code: code, MenuIds: []int64{2010}, Status: 1}); err != nil {
+	if err := NewTenantPackageService().Create(ctx, &model.TenantPackageCreateInput{Name: code, Code: code, MenuIds: []int64{2010}, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
 	packageID, err := g.DB().GetValue(ctx, "SELECT id FROM public.tenant_package WHERE code=$1", code)
@@ -33,8 +33,7 @@ func TestRestoreKeepsTheTenantsLogsPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	tenantID := fmt.Sprintf("restore_logs_%d", snowflake.GenID()%1_000_000_000)
-	createTenantNow(t, ctx, &model.TenantEditInput{Id: tenantID, Name: "日志租户", ContactName: "联系人", PackageId: packageID.String(),
-		ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: 1})
+	createTenantNow(t, ctx, &model.TenantUpdateInput{Id: tenantID, TenantCreateInput: model.TenantCreateInput{Name: "日志租户", ContactName: "联系人", PackageId: packageID.String(), ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: 1}})
 	memberID := snowflake.GenID()
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO tenant_member (id,tenant_id,user_id,username,points,balance,local_login_enabled) VALUES ($1,$2,'ab12345678',$3,10,100,false)`,
 		memberID, tenantID, fmt.Sprintf("restore_member_%d", memberID))

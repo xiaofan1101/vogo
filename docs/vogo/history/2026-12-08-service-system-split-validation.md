@@ -1,5 +1,7 @@
 # `service/system` 拆包验证记录（2026-12-08）
 
+> 本文保留拆包前的接收者、备选方案和当时的验证命令，便于复核决策。当前服务实例使用 [New 和 Default](../development/backend-service-boundaries.md#服务实例)，对应角色、菜单、认证、附件的类型为各包的 `Service`，用户为 `user.UserService`。当前控制器按资源调用 `NewV1()`，路由见 [router/admin](../../../apps/server/internal/router/admin/)。
+
 拆包执行后的验证过程，不再随代码更新；方案和执行结果见 [`service/system` 拆包](../design/2026-12-08-service-system-split.md)。
 
 ## 验证

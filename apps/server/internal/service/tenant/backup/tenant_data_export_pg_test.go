@@ -26,7 +26,7 @@ import (
 
 func dataExportList(t *testing.T, ctx context.Context) *model.TenantDataExportListOutput {
 	t.Helper()
-	output, err := TenantDataExport().List(ctx, &model.TenantDataExportListInput{Page: 1, PageSize: 10})
+	output, err := NewTenantDataExportService().List(ctx, &model.TenantDataExportListInput{Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func dataExportList(t *testing.T, ctx context.Context) *model.TenantDataExportLi
 
 func dataExportCreate(t *testing.T, ctx context.Context) string {
 	t.Helper()
-	output, err := TenantDataExport().Create(ctx)
+	output, err := NewTenantDataExportService().Create(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestDataExportIsIsolatedBetweenTenantsPostgres(t *testing.T) {
 	if got := dataExportList(t, owner); got.Total != 1 || got.Items[0].Id != id || !got.Items[0].Downloadable {
 		t.Fatalf("the owner must see its downloadable export, got %+v", got)
 	}
-	if file, err := TenantDataExport().Download(owner, id); err != nil || file.Path == "" || !strings.HasSuffix(file.FileName, ".zip") {
+	if file, err := NewTenantDataExportService().Download(owner, id); err != nil || file.Path == "" || !strings.HasSuffix(file.FileName, ".zip") {
 		t.Fatalf("the owner must download its export, got %+v %v", file, err)
 	}
 
@@ -69,7 +69,7 @@ func TestDataExportIsIsolatedBetweenTenantsPostgres(t *testing.T) {
 	if got := dataExportList(t, other); got.Total != 0 || len(got.Items) != 0 {
 		t.Fatalf("another tenant must not list the export, got %+v", got)
 	}
-	_, err := TenantDataExport().Download(other, id)
+	_, err := NewTenantDataExportService().Download(other, id)
 	requireErrorContains(t, err, "数据导出不存在")
 }
 
@@ -81,14 +81,14 @@ func TestDataExportRequiresItsPermissionCodesPostgres(t *testing.T) {
 	f.runQueuedExport(t, id)
 
 	listOnly := f.user(t, f.tenant, []string{"system:data-export:list"}, `["*"]`)
-	if _, err := TenantDataExport().Create(listOnly); err == nil {
+	if _, err := NewTenantDataExportService().Create(listOnly); err == nil {
 		t.Fatal("creating a data export requires system:data-export:create")
 	}
-	if _, err := TenantDataExport().Download(listOnly, id); err == nil {
+	if _, err := NewTenantDataExportService().Download(listOnly, id); err == nil {
 		t.Fatal("downloading a data export requires system:data-export:download")
 	}
 	nothing := f.user(t, f.tenant, nil, `["*"]`)
-	if _, err := TenantDataExport().List(nothing, &model.TenantDataExportListInput{Page: 1, PageSize: 10}); err == nil {
+	if _, err := NewTenantDataExportService().List(nothing, &model.TenantDataExportListInput{Page: 1, PageSize: 10}); err == nil {
 		t.Fatal("listing data exports requires system:data-export:list")
 	}
 }
@@ -97,11 +97,11 @@ func TestDataExportRequiresItsPermissionCodesPostgres(t *testing.T) {
 func TestDataExportRejectsThePlatformTenantPostgres(t *testing.T) {
 	f := newDataExportFixture(t)
 	platform := bizctx.WithValues(f.ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1})
-	_, err := TenantDataExport().Create(platform)
+	_, err := NewTenantDataExportService().Create(platform)
 	requireErrorContains(t, err, "平台租户")
-	_, err = TenantDataExport().List(platform, &model.TenantDataExportListInput{Page: 1, PageSize: 10})
+	_, err = NewTenantDataExportService().List(platform, &model.TenantDataExportListInput{Page: 1, PageSize: 10})
 	requireErrorContains(t, err, "平台租户")
-	_, err = TenantDataExport().Download(platform, "1")
+	_, err = NewTenantDataExportService().Download(platform, "1")
 	requireErrorContains(t, err, "平台租户")
 }
 
@@ -110,7 +110,7 @@ func TestDataExportAllowsOneUnfinishedExportPerTenantPostgres(t *testing.T) {
 	f := newDataExportFixture(t)
 	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
 	id := dataExportCreate(t, owner)
-	_, err := TenantDataExport().Create(owner)
+	_, err := NewTenantDataExportService().Create(owner)
 	requireErrorContains(t, err, "已有进行中的数据导出")
 	_, err = insertSecondDataExportRecord(f, f.tenant)
 	if err == nil {
@@ -122,7 +122,7 @@ func TestDataExportAllowsOneUnfinishedExportPerTenantPostgres(t *testing.T) {
 
 func insertSecondDataExportRecord(f *dataExportFixture, tenant string) (string, error) {
 	id := fmt.Sprint(snowflake.GenID())
-	_, err := (&sTenantBackup{}).insertDataExportRecord(f.ctx, tenant, id, filepath.Join(f.backupRoot, tenant, id+".zip"), 0, 7)
+	_, err := (&TenantBackupService{}).insertDataExportRecord(f.ctx, tenant, id, filepath.Join(f.backupRoot, tenant, id+".zip"), 0, 7)
 	return id, err
 }
 
@@ -135,24 +135,24 @@ func TestDataExportRunsAtMostTwoAtOncePostgres(t *testing.T) {
 	}
 	var running []tenantBackupExportJob
 	for range 2 {
-		job, err := (&sTenantBackup{}).claimDataExportJob(f.ctx)
+		job, err := (&TenantBackupService{}).claimDataExportJob(f.ctx)
 		if err != nil || job.id == "" {
 			t.Fatalf("a free slot must be claimed: %+v %v", job, err)
 		}
 		running = append(running, job)
 	}
-	if job, err := (&sTenantBackup{}).claimDataExportJob(f.ctx); err != nil || job.id != "" {
+	if job, err := (&TenantBackupService{}).claimDataExportJob(f.ctx); err != nil || job.id != "" {
 		t.Fatalf("a third export must wait while two are running: %+v %v", job, err)
 	}
-	if _, err := (&sTenantBackup{}).executeExportJob(f.ctx, running[0]); err != nil {
+	if _, err := (&TenantBackupService{}).executeExportJob(f.ctx, running[0]); err != nil {
 		t.Fatal(err)
 	}
-	third, err := (&sTenantBackup{}).claimDataExportJob(f.ctx)
+	third, err := (&TenantBackupService{}).claimDataExportJob(f.ctx)
 	if err != nil || third.id == "" || third.id == running[0].id || third.id == running[1].id {
 		t.Fatalf("the waiting export must start after a slot frees up: %+v %v (ids %v)", third, err, ids)
 	}
 	for _, job := range []tenantBackupExportJob{running[1], third} {
-		if _, err := (&sTenantBackup{}).executeExportJob(f.ctx, job); err != nil {
+		if _, err := (&TenantBackupService{}).executeExportJob(f.ctx, job); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -173,9 +173,9 @@ func TestDataExportRejectsCallersWithHiddenFieldsPostgres(t *testing.T) {
 	id := dataExportCreate(t, owner)
 	f.runQueuedExport(t, id)
 	hidden := f.user(t, f.tenant, dataExportAllCodes, `[]`)
-	_, err := TenantDataExport().Create(hidden)
+	_, err := NewTenantDataExportService().Create(hidden)
 	requireErrorContains(t, err, "隐藏字段")
-	_, err = TenantDataExport().Download(hidden, id)
+	_, err = NewTenantDataExportService().Download(hidden, id)
 	requireErrorContains(t, err, "隐藏字段")
 }
 
@@ -299,17 +299,17 @@ func TestDataExportCleanupRemovesExpiredFilesPostgres(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatal(err)
 	}
-	if err := TenantDataExport().CleanupExpired(f.ctx); err != nil {
+	if err := NewTenantDataExportService().CleanupExpired(f.ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatal("an export inside its retention period must be kept")
 	}
 	f.exec(t, `UPDATE public.tenant_backup_record SET expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1`, id)
-	if _, err := TenantDataExport().Download(owner, id); err == nil || !strings.Contains(err.Error(), "过期") {
+	if _, err := NewTenantDataExportService().Download(owner, id); err == nil || !strings.Contains(err.Error(), "过期") {
 		t.Fatalf("an export past its retention period must not be downloaded: %v", err)
 	}
-	if err := TenantDataExport().CleanupExpired(f.ctx); err != nil {
+	if err := NewTenantDataExportService().CleanupExpired(f.ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -367,17 +367,17 @@ func TestDataExportWaitsOnlyWhileItsOwnTenantIsInMaintenancePostgres(t *testing.
 			}
 		})
 	}
-	if err := TenantBackup().SetManualMaintenance(f.ctx, other, true); err != nil {
+	if err := Default().SetManualMaintenance(f.ctx, other, true); err != nil {
 		t.Fatal(err)
 	}
 	id := dataExportCreate(t, owner)
-	if err := TenantBackup().SetManualMaintenance(f.ctx, f.tenant, true); err != nil {
+	if err := Default().SetManualMaintenance(f.ctx, f.tenant, true); err != nil {
 		t.Fatal(err)
 	}
-	if job, err := (&sTenantBackup{}).claimDataExportJob(f.ctx); err != nil || job.id != "" {
+	if job, err := (&TenantBackupService{}).claimDataExportJob(f.ctx); err != nil || job.id != "" {
 		t.Fatalf("an export must wait while its tenant is in maintenance, claimed %q err=%v", job.id, err)
 	}
-	if err := TenantBackup().SetManualMaintenance(f.ctx, f.tenant, false); err != nil {
+	if err := Default().SetManualMaintenance(f.ctx, f.tenant, false); err != nil {
 		t.Fatal(err)
 	}
 	f.runQueuedExport(t, id)
@@ -391,7 +391,7 @@ func TestDataExportStopsWhenTheDiskIsAlmostFullPostgres(t *testing.T) {
 	previous := resourceguard.DiskMinFreeBytes
 	resourceguard.DiskMinFreeBytes = math.MaxUint64
 	t.Cleanup(func() { resourceguard.DiskMinFreeBytes = previous })
-	worker := &sTenantBackup{}
+	worker := &TenantBackupService{}
 	job, err := worker.claimDataExportJob(f.ctx)
 	if err != nil || job.id != id {
 		t.Fatalf("claimed %q err=%v, want %q", job.id, err, id)

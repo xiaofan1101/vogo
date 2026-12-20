@@ -19,7 +19,8 @@ import (
 	"github.com/gogf/gf/v2/util/guid"
 
 	"vogo/internal/consts"
-	systemController "vogo/internal/controller/admin/system"
+	rolectrl "vogo/internal/controller/admin/system/role"
+	userctrl "vogo/internal/controller/admin/system/user"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/middleware"
@@ -171,8 +172,8 @@ func serveStatusRoutes(tx gdb.TX, f bizfixture.Fixture) (string, func(), error) 
 			r.SetCtx(bizctx.WithValues(requestCtx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor}))
 			r.Middleware.Next()
 		}, middleware.FieldPermission)
-		group.Group("/user", func(group *ghttp.RouterGroup) { group.Bind(systemController.User.SetStatus) })
-		group.Group("/role", func(group *ghttp.RouterGroup) { group.Bind(systemController.Role.SetStatus) })
+		group.Group("/user", func(group *ghttp.RouterGroup) { group.Bind(userctrl.NewV1().Status) })
+		group.Group("/role", func(group *ghttp.RouterGroup) { group.Bind(rolectrl.NewV1().Status) })
 	})
 	if err = server.Start(); err != nil {
 		return "", nil, err

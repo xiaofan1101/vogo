@@ -42,7 +42,7 @@ func siteSectionKey(code string) string {
 // loadSiteSeoTx 读首页 SEO；没有保存过时三项都为空。
 func loadSiteSeoTx(ctx context.Context, tx gdb.TX, tenantId string) (model.CmsSiteSeoInput, error) {
 	var seo model.CmsSiteSeoInput
-	raw := systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantId, siteSeoKey, "")
+	raw := configSvc.RuntimeStringForTenantTx(ctx, tx, tenantId, siteSeoKey, "")
 	if strings.TrimSpace(raw) == "" {
 		return seo, nil
 	}
@@ -56,7 +56,7 @@ func loadSiteSeoTx(ctx context.Context, tx gdb.TX, tenantId string) (model.CmsSi
 func loadSiteSectionsTx(ctx context.Context, tx gdb.TX, tenantId string) (map[string]model.CmsBlockItem, error) {
 	blocks := make(map[string]model.CmsBlockItem, len(SiteSectionCodes))
 	for _, code := range SiteSectionCodes {
-		raw := systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantId, siteSectionKey(code), "")
+		raw := configSvc.RuntimeStringForTenantTx(ctx, tx, tenantId, siteSectionKey(code), "")
 		if strings.TrimSpace(raw) == "" {
 			continue
 		}
@@ -79,18 +79,18 @@ func saveSiteConfigTx(ctx context.Context, tx gdb.TX, tenantId, key, name string
 	if err != nil {
 		return err
 	}
-	return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
+	return configSvc.UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
 		TenantId: tenantId, Key: key, Value: string(raw), Name: name, Group: "site", Type: "json",
 		Remark: "官网设置保存，系统配置页不显示", UserId: bizctx.UserID(ctx),
 	})
 }
 
 // SiteGet 返回当前租户的官网设置。官网是租户单例，只按 cms:site 权限控制，不走创建人数据范围。
-func (s *sCms) SiteGet(ctx context.Context) (*model.CmsSiteOutput, error) {
+func (s *Service) SiteGet(ctx context.Context) (*model.CmsSiteOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.CmsSiteOutput{}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		output.Template = systemconfig.NormalizeSiteTemplate(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate))
+		output.Template = systemconfig.NormalizeSiteTemplate(s.configSvc.RuntimeStringForTenantTx(ctx, tx, tenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate))
 		seo, err := loadSiteSeoTx(ctx, tx, tenantId)
 		if err != nil {
 			return err
@@ -110,17 +110,17 @@ func (s *sCms) SiteGet(ctx context.Context) (*model.CmsSiteOutput, error) {
 }
 
 // SiteAppearanceSave 保存官网模板；品牌主色在系统参数的品牌设置中维护。
-func (s *sCms) SiteAppearanceSave(ctx context.Context, in *model.CmsSiteAppearanceInput) error {
+func (s *Service) SiteAppearanceSave(ctx context.Context, in *model.CmsSiteAppearanceInput) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		config := systemconfig.SiteTemplateConfig
 		config.TenantId, config.Value, config.UserId = tenantId, strings.TrimSpace(in.Template), bizctx.UserID(ctx)
-		return systemconfig.Config().UpsertForTenantTx(ctx, tx, config)
+		return s.configSvc.UpsertForTenantTx(ctx, tx, config)
 	})
 }
 
 // SiteSeoSave 保存首页 SEO 信息。
-func (s *sCms) SiteSeoSave(ctx context.Context, in *model.CmsSiteSeoInput) error {
+func (s *Service) SiteSeoSave(ctx context.Context, in *model.CmsSiteSeoInput) error {
 	seo := model.CmsSiteSeoInput{
 		SeoTitle:       strings.TrimSpace(in.SeoTitle),
 		SeoKeywords:    strings.TrimSpace(in.SeoKeywords),
@@ -136,7 +136,7 @@ func (s *sCms) SiteSeoSave(ctx context.Context, in *model.CmsSiteSeoInput) error
 }
 
 // SiteSectionSave 按板块编码保存首页板块，整块覆盖。
-func (s *sCms) SiteSectionSave(ctx context.Context, in *model.CmsSiteSectionInput) error {
+func (s *Service) SiteSectionSave(ctx context.Context, in *model.CmsSiteSectionInput) error {
 	section, err := NormalizeSiteSection(in)
 	if err != nil {
 		return err

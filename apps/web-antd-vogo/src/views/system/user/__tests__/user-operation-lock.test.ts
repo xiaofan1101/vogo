@@ -32,7 +32,8 @@ vi.mock('@vben/stores', () => ({
 }));
 vi.mock('#/api/system/user', () => ({
   deleteUserApi: vi.fn(),
-  editUserApi: vi.fn(),
+  createUserApi: vi.fn(),
+  updateUserApi: vi.fn(),
   getUserListApi: mocks.list,
   importUsersApi: vi.fn(),
   lockUserApi: vi.fn(),

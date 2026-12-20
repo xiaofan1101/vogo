@@ -32,39 +32,38 @@ func errorKey(err error) string {
 // inputs 记着每个菜单保存时的完整参数，移动时只改 Pid 原样提交。
 type menuChain struct {
 	root, dir, page, button, other int64
-	inputs                         map[int64]model.MenuEditInput
+	inputs                         map[int64]model.MenuUpdateInput
 }
 
-func createChainMenu(ctx context.Context, tx gdb.TX, chain *menuChain, input model.MenuEditInput) (int64, error) {
-	if err := Menu().Edit(ctx, &input); err != nil {
+func createChainMenu(ctx context.Context, tx gdb.TX, chain *menuChain, input model.MenuCreateInput) (int64, error) {
+	if err := New().Create(ctx, &input); err != nil {
 		return 0, err
 	}
 	value, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Name: input.Name}).Fields("id").Value()
 	if err != nil {
 		return 0, err
 	}
-	input.Id = value.Int64()
-	chain.inputs[input.Id] = input
-	return input.Id, nil
+	chain.inputs[value.Int64()] = model.MenuUpdateInput{Id: value.Int64(), MenuCreateInput: input}
+	return value.Int64(), nil
 }
 
 func createMenuChain(ctx context.Context, tx gdb.TX) (*menuChain, error) {
 	suffix := snowflake.GenID()
-	chain := &menuChain{inputs: map[int64]model.MenuEditInput{}}
+	chain := &menuChain{inputs: map[int64]model.MenuUpdateInput{}}
 	var err error
-	if chain.root, err = createChainMenu(ctx, tx, chain, model.MenuEditInput{Name: fmt.Sprintf("ChainRoot%d", suffix), Title: "顶级目录", Path: fmt.Sprintf("/chain-%d", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
+	if chain.root, err = createChainMenu(ctx, tx, chain, model.MenuCreateInput{Name: fmt.Sprintf("ChainRoot%d", suffix), Title: "顶级目录", Path: fmt.Sprintf("/chain-%d", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
 		return nil, err
 	}
-	if chain.dir, err = createChainMenu(ctx, tx, chain, model.MenuEditInput{Pid: chain.root, Name: fmt.Sprintf("ChainDir%d", suffix), Title: "下级目录", Path: fmt.Sprintf("/chain-%d/dir", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
+	if chain.dir, err = createChainMenu(ctx, tx, chain, model.MenuCreateInput{Pid: chain.root, Name: fmt.Sprintf("ChainDir%d", suffix), Title: "下级目录", Path: fmt.Sprintf("/chain-%d/dir", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
 		return nil, err
 	}
-	if chain.page, err = createChainMenu(ctx, tx, chain, model.MenuEditInput{Pid: chain.dir, Name: fmt.Sprintf("ChainPage%d", suffix), Title: "页面", Path: fmt.Sprintf("/chain-%d/dir/page", suffix), Component: "/test/index", Type: menuTypeMenu, Status: 1}); err != nil {
+	if chain.page, err = createChainMenu(ctx, tx, chain, model.MenuCreateInput{Pid: chain.dir, Name: fmt.Sprintf("ChainPage%d", suffix), Title: "页面", Path: fmt.Sprintf("/chain-%d/dir/page", suffix), Component: "/test/index", Type: menuTypeMenu, Status: 1}); err != nil {
 		return nil, err
 	}
-	if chain.button, err = createChainMenu(ctx, tx, chain, model.MenuEditInput{Pid: chain.page, Name: fmt.Sprintf("ChainButton%d", suffix), Title: "按钮", Type: systemaccess.MenuTypeButton, AuthCode: fmt.Sprintf("chain:test:%d", suffix), Status: 1}); err != nil {
+	if chain.button, err = createChainMenu(ctx, tx, chain, model.MenuCreateInput{Pid: chain.page, Name: fmt.Sprintf("ChainButton%d", suffix), Title: "按钮", Type: systemaccess.MenuTypeButton, AuthCode: fmt.Sprintf("chain:test:%d", suffix), Status: 1}); err != nil {
 		return nil, err
 	}
-	if chain.other, err = createChainMenu(ctx, tx, chain, model.MenuEditInput{Name: fmt.Sprintf("ChainOther%d", suffix), Title: "另一个目录", Path: fmt.Sprintf("/chain-other-%d", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
+	if chain.other, err = createChainMenu(ctx, tx, chain, model.MenuCreateInput{Name: fmt.Sprintf("ChainOther%d", suffix), Title: "另一个目录", Path: fmt.Sprintf("/chain-other-%d", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
 		return nil, err
 	}
 	return chain, nil
@@ -74,7 +73,7 @@ func createMenuChain(ctx context.Context, tx gdb.TX) (*menuChain, error) {
 func (chain *menuChain) moveMenu(ctx context.Context, id, pid int64) error {
 	input := chain.inputs[id]
 	input.Pid = pid
-	return Menu().Edit(ctx, &input)
+	return New().Update(ctx, &input)
 }
 
 // menuPosition 读出菜单的上级、层级和 tree_path。
@@ -164,25 +163,25 @@ func insertRole(t *testing.T, ct bizfixture.CommittedTenant) int64 {
 }
 
 // createMenu 以操作人身份经 Edit 新建菜单（已提交）并授给 holders 里的角色，返回带编号的完整保存参数。
-func createMenu(t *testing.T, ct bizfixture.CommittedTenant, input model.MenuEditInput, holders ...int64) model.MenuEditInput {
+func createMenu(t *testing.T, ct bizfixture.CommittedTenant, input model.MenuCreateInput, holders ...int64) model.MenuUpdateInput {
 	t.Helper()
-	if err := Menu().Edit(ct.ActorContext(), &input); err != nil {
+	if err := New().Create(ct.ActorContext(), &input); err != nil {
 		t.Fatalf("create menu %s: %v", input.Name, err)
 	}
 	id, err := g.DB().GetValue(context.Background(), "SELECT id FROM shared.admin_menu WHERE tenant_id = $1 AND name = $2", ct.ID, input.Name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	input.Id = id.Int64()
+
 	ct.Commit(t, func(ctx context.Context, tx gdb.TX) error {
 		for _, role := range holders {
-			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: ct.ID, RoleId: role, MenuId: input.Id}).Insert(); err != nil {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: ct.ID, RoleId: role, MenuId: id.Int64()}).Insert(); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
-	return input
+	return model.MenuUpdateInput{Id: id.Int64(), MenuCreateInput: input}
 }
 
 // committedMenuPosition 读出已提交菜单的上级、层级和 tree_path。
@@ -201,17 +200,17 @@ func TestRejectedMenuMoveLeavesTheSubtreeInPlacePostgres(t *testing.T) {
 	ct := bizfixture.NewCommittedTenant(t)
 	suffix := snowflake.GenID()
 	holder := insertRole(t, ct)
-	page := createMenu(t, ct, model.MenuEditInput{Name: fmt.Sprintf("RollbackPage%d", suffix), Title: "被移动页面", Path: fmt.Sprintf("/rollback-%d", suffix),
+	page := createMenu(t, ct, model.MenuCreateInput{Name: fmt.Sprintf("RollbackPage%d", suffix), Title: "被移动页面", Path: fmt.Sprintf("/rollback-%d", suffix),
 		Component: "/test/index", Type: menuTypeMenu, Status: 1}, ct.AdminRole, holder)
-	button := createMenu(t, ct, model.MenuEditInput{Pid: page.Id, Name: fmt.Sprintf("RollbackButton%d", suffix), Title: "按钮",
+	button := createMenu(t, ct, model.MenuCreateInput{Pid: page.Id, Name: fmt.Sprintf("RollbackButton%d", suffix), Title: "按钮",
 		Type: systemaccess.MenuTypeButton, AuthCode: fmt.Sprintf("rollback:test:%d", suffix), Status: 1}, ct.AdminRole, holder)
 	// holder 没有这个页面，移动时不能借移动把页面授给它。
-	host := createMenu(t, ct, model.MenuEditInput{Name: fmt.Sprintf("RollbackHost%d", suffix), Title: "新上级页面", Path: fmt.Sprintf("/rollback-host-%d", suffix),
+	host := createMenu(t, ct, model.MenuCreateInput{Name: fmt.Sprintf("RollbackHost%d", suffix), Title: "新上级页面", Path: fmt.Sprintf("/rollback-host-%d", suffix),
 		Component: "/test/index", Type: menuTypeMenu, Status: 1}, ct.AdminRole)
 
 	move := page
 	move.Pid = host.Id
-	if err := Menu().Edit(ct.ActorContext(), &move); errorKey(err) != "menu.move_parent_not_held" {
+	if err := New().Update(ct.ActorContext(), &move); errorKey(err) != "menu.move_parent_not_held" {
 		t.Errorf("moving under a page the holder lacks must fail with menu.move_parent_not_held, got %v", err)
 	}
 	for _, want := range []struct {
@@ -235,18 +234,18 @@ func TestRejectedMenuMoveLeavesTheSubtreeInPlacePostgres(t *testing.T) {
 func TestMovingUnderAParentDeletedMeanwhileIsRejectedPostgres(t *testing.T) {
 	ct := bizfixture.NewCommittedTenant(t)
 	suffix := snowflake.GenID()
-	parent := createMenu(t, ct, model.MenuEditInput{Name: fmt.Sprintf("RaceParent%d", suffix), Title: "被删除的上级", Path: fmt.Sprintf("/race-parent-%d", suffix),
+	parent := createMenu(t, ct, model.MenuCreateInput{Name: fmt.Sprintf("RaceParent%d", suffix), Title: "被删除的上级", Path: fmt.Sprintf("/race-parent-%d", suffix),
 		Type: MenuTypeDirectory, Status: 1})
-	moved := createMenu(t, ct, model.MenuEditInput{Name: fmt.Sprintf("RaceMoved%d", suffix), Title: "被移动目录", Path: fmt.Sprintf("/race-moved-%d", suffix),
+	moved := createMenu(t, ct, model.MenuCreateInput{Name: fmt.Sprintf("RaceMoved%d", suffix), Title: "被移动目录", Path: fmt.Sprintf("/race-moved-%d", suffix),
 		Type: MenuTypeDirectory, Status: 1})
 	ctx := ct.ActorContext()
 	move := moved
 	move.Pid = parent.Id
 
 	moveErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, _ gdb.TX) error {
-		return Menu().Delete(txCtx, []int64{parent.Id})
+		return New().Delete(txCtx, []int64{parent.Id})
 	}, func() error {
-		return Menu().Edit(ctx, &move)
+		return New().Update(ctx, &move)
 	})
 	if err != nil {
 		t.Fatalf("delete the parent: %v", err)

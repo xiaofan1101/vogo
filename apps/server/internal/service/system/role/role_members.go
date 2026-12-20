@@ -20,18 +20,18 @@ import (
 )
 
 // AddMembers 把用户加入角色；已是成员的用户保持不变。
-func (s *sRole) AddMembers(ctx context.Context, roleId int64, userIds []int64) error {
+func (s *Service) AddMembers(ctx context.Context, roleId int64, userIds []int64) error {
 	return s.updateMembers(ctx, roleId, userIds, true)
 }
 
 // RemoveMembers 把用户移出角色；不是成员的用户保持不变。
-func (s *sRole) RemoveMembers(ctx context.Context, roleId int64, userIds []int64) error {
+func (s *Service) RemoveMembers(ctx context.Context, roleId int64, userIds []int64) error {
 	return s.updateMembers(ctx, roleId, userIds, false)
 }
 
 // updateMembers 与用户编辑里的角色分配走同样的检查：数据范围与菜单授权上限、账号合并后的字段权限上限、
 // 企业账号不能授予内置角色、内置管理员保护；成员变化的用户会重新登录获取权限。
-func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64, add bool) error {
+func (s *Service) updateMembers(ctx context.Context, roleId int64, userIds []int64, add bool) error {
 	userIds, err := batchids.NormalizeInt64(userIds)
 	if err != nil {
 		return err

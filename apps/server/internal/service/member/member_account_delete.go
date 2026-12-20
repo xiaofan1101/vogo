@@ -20,9 +20,9 @@ import (
 // DeleteAccount 会员自助注销，立即生效：核对并消费注销许可后只给会员打删除标记（删除人留空，表示本人注销），
 // 作废进行中的验证、让全部会话失效。资料、积分、头像、登录方式和各类记录都不动：保留期内本人用原来的登录方式
 // 重新登录或注册即恢复，满保留年数后由后台任务清除个人数据。余额未结清时拒绝。
-func (s *sMemberAuth) DeleteAccount(ctx context.Context, in model.MemberAccountDeleteInput) error {
+func (s *MemberAuthService) DeleteAccount(ctx context.Context, in model.MemberAccountDeleteInput) error {
 	a := in.Auth
-	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
+	if !s.memberSvc.matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	err := withMemberAuthTenant(ctx, a.TenantId, func(ctx context.Context, tx gdb.TX) error {

@@ -9,10 +9,11 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createMemberLevelApi,
   deleteMemberLevelApi,
-  editMemberLevelApi,
   getMemberLevelListApi,
   setMemberLevelStatusApi,
+  updateMemberLevelApi,
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
@@ -155,7 +156,10 @@ function handleEdit(record: MemberApi.LevelItem) {
 async function handleSave() {
   saving.value = true;
   try {
-    await editMemberLevelApi(form);
+    const { id: recordId, ...writeFields } = form;
+    await (recordId
+      ? updateMemberLevelApi({ ...writeFields, id: recordId })
+      : createMemberLevelApi(writeFields));
     message.success($t('member.common.operationSuccess'));
     editOpen.value = false;
     await loadData();

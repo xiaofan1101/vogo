@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListDateParams, ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -56,8 +57,12 @@ export function getSmsTemplateListApi(params: SmsApi.TemplateListParams) {
   );
 }
 
-export function saveSmsTemplateApi(data: Partial<SmsApi.TemplateItem>) {
-  return requestClient.post<{ id: string }>('/admin/sms/template/save', data);
+export function createSmsTemplateApi(data: CreatePayload<Partial<SmsApi.TemplateItem>>) {
+  return requestClient.post<{ id: string }>('/admin/sms/template/create', data);
+}
+
+export function updateSmsTemplateApi(data: UpdatePayload<Partial<SmsApi.TemplateItem>>) {
+  return requestClient.post<{ id: string }>('/admin/sms/template/update', data);
 }
 
 export function deleteSmsTemplateApi(ids: string[]) {

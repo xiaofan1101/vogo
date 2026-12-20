@@ -12,6 +12,11 @@ up: cli.install
 build: cli.install
 	@../../scripts/vogo/vogo.sh server "$(ENV)"
 
+# Generate controller interfaces and missing methods from versioned API definitions.
+.PHONY: ctrl
+ctrl: cli.install
+	@gf gen ctrl
+
 # Generate Go files for DAO/DO/Entity.
 .PHONY: dao
 dao: cli.install

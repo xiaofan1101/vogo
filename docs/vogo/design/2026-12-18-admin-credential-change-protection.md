@@ -8,10 +8,10 @@
 
 | 操作 | 入口 | 实施前的行为 |
 | --- | --- | --- |
-| 重置密码：管理员给对方设一个新密码 | 组织架构 → 用户管理 →「重置密码」，单个或批量，`POST /admin/user/reset-password`，`systemuser.User().ResetPassword` | 不复核操作人，不通知本人 |
+| 重置密码：管理员给对方设一个新密码 | 组织架构 → 用户管理 →「重置密码」，单个或批量，`POST /admin/user/reset-password`，`systemuser.Default().ResetPassword` | 不复核操作人，不通知本人 |
 | 重置密码：平台给租户管理员生成临时密码，同时清除对方的二次验证，可选清空租户 IP 白名单 | 租户管理 → 租户列表 →「重置租户管理员密码」，`POST /admin/platform/tenant/admin-password/reset`，`tenant.ResetAdminPassword` | 不复核操作人，已有站内信，未通知邮件和短信 |
-| 修改邮箱、手机号：别人改 | 组织架构 → 用户管理 →「编辑」，`POST /admin/user/edit`，`systemuser.User().Edit` | 不复核，不通知旧地址（会清掉对应的验证状态） |
-| 修改邮箱、手机号：本人改 | 个人中心 → 基本设置，`POST /admin/user/profile`，`systemuser.User().UpdateCurrentProfile` | 不复核，不通知旧地址（会清掉对应的验证状态） |
+| 修改邮箱、手机号：别人改 | 组织架构 → 用户管理 →「编辑」，`POST /admin/user/update`，`systemuser.Default().Update` | 不复核，不通知旧地址（会清掉对应的验证状态） |
+| 修改邮箱、手机号：本人改 | 个人中心 → 基本设置，`POST /admin/user/profile`，`systemuser.Default().UpdateCurrentProfile` | 不复核，不通知旧地址（会清掉对应的验证状态） |
 | 降权：让管理员账号不再是管理员账号 | 见第 4.3 节的入口表 | 不复核，不通知本人 |
 
 不在范围内：
@@ -98,7 +98,7 @@
 - **R7 复核**（已由动态码复核方案替换）
   - 别人改（`Edit`）：操作人按 R2 复核。
   - 本人改（`UpdateCurrentProfile`）：本人按 R2 输入自己验证器上的动态码。企业身份源账号的资料由目录管理、改不了，不会走到这里。
-  - `UserEditReq` 和个人资料的请求结构增加 `operatorCode`，处理方式同 R4。
+  - `user/v1.UpdateReq` 和个人资料的请求结构增加 `operatorCode`，处理方式同 R4。
 - **R8 通知旧地址**：改动立即生效，提交后马上通知旧地址。
   - 邮箱和手机号只要有一个变了，就**同时**给旧邮箱和旧手机号发通知，让本人从他还能收到的任一渠道知道。旧值为空的渠道不发。
   - 通知内容：哪一项改了、改成了什么（脱敏，规则同 `securityevent.Mask`）、时间、操作人（本人改时写「你本人」）。
@@ -126,15 +126,15 @@
 
   | 入口 | 接口 | 服务函数 | 已有租户授权锁 |
   | --- | --- | --- | --- |
-  | 编辑用户（改角色） | `POST /admin/user/edit` | `systemuser.User().Edit` | 是 |
-  | 角色成员：移出 | `POST /admin/role/members/remove` | `systemrole.Role().updateMembers(add=false)` | 是 |
-  | 角色：保存资料及权限 | `POST /admin/role/permissions` | `systemrole.Role().Edit` | 是 |
-  | 角色：停用 | `POST /admin/role/status` | `systemrole.Role().SetStatus` | 是 |
-  | 角色：删除 | `POST /admin/role/delete` | `systemrole.Role().Delete` | 是 |
-  | 身份源：保存（含角色映射） | `POST /admin/identity-source/save` | `identity.IdentitySource().Save` | 是 |
-  | 身份源：手动停用 | `POST /admin/identity-source/status` | `identity.IdentitySource().SetStatus` | 停用时加锁 |
-  | 身份源：撤销身份绑定 | `POST /admin/identity-source/revoke` | `identity.IdentitySource().Revoke` | 撤销时加锁 |
-  | 菜单：编辑、停用、删除 | `POST /admin/menu/edit`、`/status`、`/delete` | `menu.Edit`、`SetStatus`、`Delete` | **否，要加上** |
+  | 编辑用户（改角色） | `POST /admin/user/update` | `systemuser.Default().Update` | 是 |
+  | 角色成员：移出 | `POST /admin/role/members/remove` | `systemrole.New().updateMembers(add=false)` | 是 |
+  | 角色：保存资料及权限 | `POST /admin/role/permissions/create`、`POST /admin/role/permissions/update` | `systemrole.New().Create`、`systemrole.New().Update` | 是 |
+  | 角色：停用 | `POST /admin/role/status` | `systemrole.New().SetStatus` | 是 |
+  | 角色：删除 | `POST /admin/role/delete` | `systemrole.New().Delete` | 是 |
+  | 身份源：保存（含角色映射） | `POST /admin/identity-source/create`、`POST /admin/identity-source/update` | `identity.New().Create`、`identity.New().Update` | 是 |
+  | 身份源：手动停用 | `POST /admin/identity-source/status` | `identity.New().SetStatus` | 停用时加锁 |
+  | 身份源：撤销身份绑定 | `POST /admin/identity-source/revoke` | `identity.New().Revoke` | 撤销时加锁 |
+  | 菜单：编辑、停用、删除 | `POST /admin/menu/update`、`/status`、`/delete` | `menu.Update`、`SetStatus`、`Delete` | **否，要加上** |
 
   这些请求结构都增加 `operatorCode`，前端对应的弹窗按 R4 处理 30010 和 30011。只有 `lost` 不为空时才会要求复核，日常的角色编辑不受影响。
 - **R13 降权通知**：`lost` 里的每个账号都发站内信、邮件和短信，告知「你的账号已被移除管理权限」，附操作人和时间。

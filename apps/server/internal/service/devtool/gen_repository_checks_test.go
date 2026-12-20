@@ -9,10 +9,7 @@ import (
 	"testing"
 )
 
-// 生成的模块放进仓库后，按源码目录检查的仓库规则照样通过：后台接口的输入上限和参数名（api/admin 的测试），控制器和接口的
-// 目录约定（repocheck，带生成标记的文件按例外放行）。这些测试运行时读工作目录下的源码，overlay 换不进去，所以把真实的
-// api 目录和 controller/admin 根目录抄进临时目录、放进生成的接口和控制器，在那里运行编好的测试程序；再放进不带标记的
-// 手写文件，确认手写文件的目录规则没有放松。
+// 在真实目录副本里验证手写和生成模块使用同一套 API、控制器目录与字段规则。
 func TestGeneratedModulePassesRepositoryChecks(t *testing.T) {
 	if testing.Short() {
 		t.Skip("building the repository check binaries runs go test -c")
@@ -24,27 +21,13 @@ func TestGeneratedModulePassesRepositoryChecks(t *testing.T) {
 	serverRoot := generatorServerRoot()
 	root := t.TempDir()
 	copyGoSources(t, filepath.Join(serverRoot, "api"), filepath.Join(root, "api"))
-	controllerDir := filepath.Join(serverRoot, "internal", "controller", "admin")
-	entries, err := os.ReadDir(controllerDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mustMkdir(t, filepath.Join(root, "internal", "controller", "admin"))
-	for _, entry := range entries {
-		target := filepath.Join(root, "internal", "controller", "admin", entry.Name())
-		if entry.IsDir() {
-			// repocheck 只看每个接口模块有没有同名的控制器目录，建空目录就够。
-			mustMkdir(t, target)
-			continue
-		}
-		copyFile(t, filepath.Join(controllerDir, entry.Name()), target)
-	}
+	copyGoSources(t, filepath.Join(serverRoot, "internal", "controller"), filepath.Join(root, "internal", "controller"))
 	mustMkdir(t, filepath.Join(root, "internal", "test", "repocheck"))
 	samples := append(renderQuerySampleSpecs(t, true), renderArrayAttachmentSample(t)...)
 	samples = append(samples, renderControlsSample(t)...)
 	samples = append(samples, renderTreeSample(t)...)
 	for _, artifact := range samples {
-		if artifact.spec.Name != "api.go" && artifact.spec.Name != "controller.go" {
+		if !strings.HasPrefix(artifact.spec.Name, "api_") && !strings.HasPrefix(artifact.spec.Name, "controller") && artifact.spec.Name != "api.go" && artifact.spec.Name != "interface.go" {
 			continue
 		}
 		target := filepath.Join(root, mustRel(t, serverRoot, artifact.spec.OutputPath))
@@ -57,7 +40,7 @@ func TestGeneratedModulePassesRepositoryChecks(t *testing.T) {
 	apiChecks := buildTestBinary(t, goTool, root, "./api/admin")
 	repoChecks := buildTestBinary(t, goTool, root, "./internal/test/repocheck")
 	const apiTests = "^(TestRequestFieldsDeclareInputBounds|TestRequestFieldNamesMatchTheirJSONNames)$"
-	const layoutTests = "^(TestMigratedControllersUseModuleDirectories|TestAdminApiModulesHaveControllerDirectories)$"
+	const layoutTests = "^TestControllerLayout$"
 	if output, err := runTestBinary(apiChecks, filepath.Join(root, "api", "admin"), apiTests); err != nil {
 		t.Fatalf("the generated API fails the api/admin source checks: %v\n%s", err, output)
 	}
@@ -136,5 +119,64 @@ func mustMkdir(t *testing.T, dir string) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// 用 CLI 本身检查接口文件的签名、顺序和目录，连新生成的未跟踪文件也计入差异。
+func TestGeneratedControlsMatchGoFrame(t *testing.T) {
+	gf, err := exec.LookPath("gf")
+	if err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal(err)
+		}
+		t.Skip("gf is not on PATH")
+	}
+	root := t.TempDir()
+	for _, name := range []string{"go.mod", "go.sum"} {
+		copyFile(t, filepath.Join(generatorServerRoot(), name), filepath.Join(root, name))
+	}
+	want := map[string]string{}
+	for _, a := range renderControlsSample(t) {
+		path := mustRel(t, generatorServerRoot(), a.spec.OutputPath)
+		if !strings.HasPrefix(filepath.ToSlash(path), "api/") && !strings.HasPrefix(filepath.ToSlash(path), "internal/controller/") {
+			continue
+		}
+		dest := filepath.Join(root, path)
+		mustMkdir(t, filepath.Dir(dest))
+		if err := os.WriteFile(dest, a.content, 0600); err != nil {
+			t.Fatal(err)
+		}
+		want[dest] = string(a.content)
+	}
+	if len(want) == 0 {
+		t.Fatal("missing generated Go APIs and controllers")
+	}
+	cmd := exec.Command(gf, "gen", "ctrl")
+	cmd.Dir = root
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("gf gen ctrl: %v\n%s", err, output)
+	}
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || filepath.Ext(path) != ".go" {
+			return nil
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if expected, ok := want[path]; !ok || string(b) != expected {
+			t.Errorf("gf gen ctrl changed %s:\n%s\nwant:\n%s", path, b, expected)
+		}
+		delete(want, path)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path := range want {
+		t.Errorf("gf gen ctrl removed %s", path)
 	}
 }

@@ -34,7 +34,7 @@ func TestTriggerAPIReportsDeletedJobPostgres(t *testing.T) {
 		}
 		access := model.OpenAPIAccess{TenantId: consts.DefaultTenantId, Code: systemopenapi.OpenAPIJobTrigger, Key: publicKey.String(), RegistrationId: fixture.registration, Public: true}
 		identity := jobmodel.TriggerIdentity{TenantId: consts.DefaultTenantId, JobId: fixture.httpOwn, Status: jobmodel.StatusEnabled, ManagedAccess: &access}
-		_, err = JobCenter().TriggerAPI(ctx, identity, "deleted-job", nil)
+		_, err = Default().TriggerAPI(ctx, identity, "deleted-job", nil)
 		return bizfixture.ExpectClientError(err, "openapi.not_open")
 	})
 }

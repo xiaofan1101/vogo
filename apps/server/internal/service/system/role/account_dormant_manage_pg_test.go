@@ -78,7 +78,7 @@ func runManageActions(t *testing.T, actions []manageAction, check func(manageAct
 }
 
 func resetDormantAccountPassword(ctx context.Context, _ gdb.TX, _ dormantManageFixture, target int64) error {
-	return systemuser.User().ResetPassword(ctx, []int64{target}, "Dormant-Manage-8462!", "")
+	return systemuser.Default().ResetPassword(ctx, []int64{target}, "Dormant-Manage-8462!", "")
 }
 
 // 账号持有上级授予的、已停用或已过期的宽角色时，别人以后重新启用或延长它，账号就拿到它的全部字段。受限操作人管理这个账号
@@ -94,10 +94,10 @@ func TestManagingAnAccountHoldingADormantWideRoleIsRejectedPostgres(t *testing.T
 			return replaceAccountRoles(ctx, tx, target, mf.wide, mf.restriction)
 		}},
 		{"remove the restriction member", wideBehindRestriction, func(ctx context.Context, _ gdb.TX, mf dormantManageFixture, target int64) error {
-			return Role().RemoveMembers(ctx, mf.restriction, []int64{target})
+			return New().RemoveMembers(ctx, mf.restriction, []int64{target})
 		}},
 		{"remove the dormant wide role", wideBehindRestriction, func(ctx context.Context, _ gdb.TX, mf dormantManageFixture, target int64) error {
-			return Role().RemoveMembers(ctx, mf.wide, []int64{target})
+			return New().RemoveMembers(ctx, mf.wide, []int64{target})
 		}},
 	}
 	runManageActions(t, actions, func(tc manageAction, dormancy string, err error) error {
@@ -118,7 +118,7 @@ func TestManagingAnAccountHoldingDormantRolesWithinTheOperatorIsAllowedPostgres(
 			return replaceAccountRoles(ctx, tx, target, mf.within, mf.restriction)
 		}},
 		{"remove the restriction member", withinAndRestriction, func(ctx context.Context, _ gdb.TX, mf dormantManageFixture, target int64) error {
-			return Role().RemoveMembers(ctx, mf.restriction, []int64{target})
+			return New().RemoveMembers(ctx, mf.restriction, []int64{target})
 		}},
 	}
 	runManageActions(t, actions, func(tc manageAction, dormancy string, err error) error {

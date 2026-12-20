@@ -29,14 +29,18 @@ type CmsCategoryItem struct {
 	Remark string `json:"remark"`
 }
 
-type CmsCategoryEditInput struct {
-	Id     int64
+type CmsCategoryCreateInput struct {
 	Pid    int64
 	Name   string
 	Slug   string
 	Status int
 	Sort   *int
 	Remark string
+}
+
+type CmsCategoryUpdateInput struct {
+	Id int64
+	CmsCategoryCreateInput
 }
 
 type CmsArticleListInput struct {
@@ -76,8 +80,7 @@ type CmsArticleItem struct {
 	PublishedAt    *gtime.Time `json:"published_at"`
 }
 
-type CmsArticleEditInput struct {
-	Id             int64
+type CmsArticleCreateInput struct {
 	CategoryId     int64
 	Title          string
 	Slug           string
@@ -89,6 +92,11 @@ type CmsArticleEditInput struct {
 	SeoTitle       string
 	SeoKeywords    string
 	SeoDescription string
+}
+
+type CmsArticleUpdateInput struct {
+	Id int64
+	CmsArticleCreateInput
 }
 
 // CmsBlockItem 是官网首页的一个板块，按板块编码存在租户的系统配置里。
@@ -196,8 +204,7 @@ type MemberItem struct {
 	LegalAcceptedAt    *gtime.Time `json:"legal_accepted_at"`
 }
 
-type MemberEditInput struct {
-	Id                 int64
+type MemberCreateInput struct {
 	Username           string
 	Phone              string
 	Email              string
@@ -211,6 +218,11 @@ type MemberEditInput struct {
 	GroupId            int64
 	Status             int
 	Remark             string
+}
+
+type MemberUpdateInput struct {
+	Id int64
+	MemberCreateInput
 }
 
 type MemberLevelListInput struct {
@@ -240,14 +252,18 @@ type MemberLevelItem struct {
 	Remark    string  `json:"remark"`
 }
 
-type MemberLevelEditInput struct {
-	Id        int64
+type MemberLevelCreateInput struct {
 	Name      string
 	Code      string
 	PointsMin int64
 	Discount  float64
 	Status    int
 	Remark    string
+}
+
+type MemberLevelUpdateInput struct {
+	Id int64
+	MemberLevelCreateInput
 }
 
 type MemberPointsAdjustInput struct {

@@ -102,10 +102,10 @@ func TestGeneratedCodeKeepsIntegerColumnsNumeric(t *testing.T) {
 		contents[artifact.spec.Name] = string(artifact.content)
 	}
 
-	if goType, tag := goStructField(t, contents["api.go"], "AdminSampleItem", "Status"); goType != "int" || tag != `json:"status"` {
+	if goType, tag := goStructField(t, contents["api.go"], "Item", "Status"); goType != "int" || tag != `json:"status"` {
 		t.Errorf("integer status must be a plain Go int in the list item, got %s `%s`", goType, tag)
 	}
-	if goType, tag := goStructField(t, contents["api.go"], "AdminSampleItem", "Id"); goType != "int64" || tag != `json:"id,string"` {
+	if goType, tag := goStructField(t, contents["api.go"], "Item", "Id"); goType != "int64" || tag != `json:"id,string"` {
 		t.Errorf("bigint id must stay int64 and be written as a JSON string, got %s `%s`", goType, tag)
 	}
 	item := tsInterfaceBody(t, contents["api.ts"], "Item")

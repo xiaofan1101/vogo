@@ -14,13 +14,14 @@ import { IconifyIcon } from '@vben/icons';
 import { message } from 'ant-design-vue';
 
 import {
-  editGenCodesApi,
+  createGenCodesApi,
   executeGenCodeApi,
   getGenColumnListApi,
   getGenDetailApi,
   getGenSelectsApi,
   getGenTableListApi,
   previewGenCodeApi,
+  updateGenCodesApi,
 } from '#/api/dev/gen';
 import { getMenuListApi } from '#/api/system/menu';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -426,7 +427,7 @@ async function saveConfig() {
     message.warning(error.message);
     return '';
   }
-  const result = await editGenCodesApi({
+  const { id: recordId, ...writeFields } = {
     businessName: formData.businessName,
     dbName: historyDetail?.dbName,
     genTemplate: historyDetail?.genTemplate,
@@ -438,7 +439,10 @@ async function saveConfig() {
     schemaName: formData.schemaName,
     tableComment: formData.tableComment,
     tableName: formData.tableName,
-  });
+  };
+  const result = recordId
+    ? await updateGenCodesApi({ ...writeFields, id: recordId })
+    : await createGenCodesApi(writeFields);
   // 预览前创建配置就已占用该表，即使后续预览失败也只能继续编辑已有配置。
   if (!formData.id) {
     tableRequest++;

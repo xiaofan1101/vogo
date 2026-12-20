@@ -28,7 +28,6 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
-	systemconfig "vogo/internal/service/system/config"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/snowflake"
 )
@@ -64,10 +63,10 @@ const (
 
 // enqueueTenantProvision 校验新增租户的输入并排进后台创建，返回只显示这一次的管理员初始密码。新增的租户号由系统生成，
 // 不用请求里的；租户号和域名在租户表和创建中的租户里都不能已被占用：创建中的先占住，提交后到建好之前别人不能再用。
-// reprovision 表示用数据已清除的租户的原租户号（req.Id）重新开通（调用方已核对过），租户表里那一行旧的不算占用，
+// reprovision 表示用数据已清除的租户的原租户号（tenantId）重新开通（调用方已核对过），租户表里那一行旧的不算占用，
 // 后台建租户时删掉它再从零建。
-func (s *sTenant) enqueueTenantProvision(ctx context.Context, req *model.TenantEditInput, expireAt *gtime.Time, userId int64, reprovision bool) (*model.TenantEditOutput, error) {
-	tenantId := req.Id
+func (s *TenantService) enqueueTenantProvision(ctx context.Context, req *model.TenantCreateInput, expireAt *gtime.Time, userId int64, tenantId string) (*model.TenantWriteOutput, error) {
+	reprovision := tenantId != ""
 	if !reprovision {
 		var err error
 		if tenantId, err = s.allocateTenantId(ctx); err != nil {
@@ -109,7 +108,7 @@ func (s *sTenant) enqueueTenantProvision(ctx context.Context, req *model.TenantE
 		GraceDays: req.GraceDays, Status: req.Status, Remark: req.Remark, QuotaOverrides: gjson.New(quotaOverrides),
 		Reprovision: reprovision,
 		AdminUserId: snowflake.GenID(), AdminPasswordHash: string(hash),
-		AdminMustChangePassword: systemconfig.Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", false),
+		AdminMustChangePassword: s.configSvc.RuntimeBool(ctx, "security.password.forceChangeOnReset", false),
 		CreatedBy:               userId, State: tenantProvisionPending,
 	}).Insert()
 	if err = tenantProvisionConflict(ctx, err, reprovision); err != nil {
@@ -121,11 +120,11 @@ func (s *sTenant) enqueueTenantProvision(ctx context.Context, req *model.TenantE
 	}
 	operlog.Record(ctx, "tenant", action, tenantId, nil, req)
 	tenancy.AfterCommit(ctx, func(context.Context) { wakeTenantProvisioner() })
-	return &model.TenantEditOutput{Id: tenantId, AdminPassword: adminPassword, Provisioning: true}, nil
+	return &model.TenantWriteOutput{Id: tenantId, AdminPassword: adminPassword, Provisioning: true}, nil
 }
 
 // tenantCreateQuotaOverrides 校验新增时一起设置的配额覆盖值，返回填了值的配额项（没填值的用默认值）。校验同配额接口
-// （QuotaEdit）：配额项有效、取值在范围内；填了值时要有配额接口的权限码，字段权限要能改配额覆盖值。
+// （QuotaUpdate）：配额项有效、取值在范围内；填了值时要有配额接口的权限码，字段权限要能改配额覆盖值。
 func tenantCreateQuotaOverrides(ctx context.Context, quotas []model.TenantQuotaParam) (map[string]int64, error) {
 	overrides := map[string]int64{}
 	for _, quota := range quotas {
@@ -177,7 +176,7 @@ func generateTenantId() (string, error) {
 // allocateTenantId 生成一个没被租户和创建中的租户占用的租户号，撞上了重新生成，最多 tenantIdAttempts 次；
 // 次次都撞上说明生成或去重出了问题，记 Error 日志、提示管理员联系研发。两个人同时生成到同一个租户号时，开头的检查
 // 都查不到，后排队的一方在插入时撞上主键（tenantProvisionConflict）。
-func (s *sTenant) allocateTenantId(ctx context.Context) (string, error) {
+func (s *TenantService) allocateTenantId(ctx context.Context) (string, error) {
 	generate := s.newTenantId
 	if generate == nil {
 		generate = generateTenantId
@@ -274,7 +273,7 @@ func tenantProvisionConflict(ctx context.Context, err error, reprovision bool) e
 }
 
 // ListPurged 列出数据已清除的租户（按删除前归档完成的时间倒序）：它们只能导出备份，可以用原租户号重新开通。Keyword 按租户号或名称搜。
-func (s *sTenant) ListPurged(ctx context.Context, req *model.TenantPurgedListInput) (*model.TenantPurgedListOutput, error) {
+func (s *TenantService) ListPurged(ctx context.Context, req *model.TenantPurgedListInput) (*model.TenantPurgedListOutput, error) {
 	columns := dao.Tenant.Columns()
 	buildModel := func() *gdb.Model {
 		query := pgmodel.Public(ctx, dao.Tenant).Unscoped().
@@ -298,7 +297,7 @@ func (s *sTenant) ListPurged(ctx context.Context, req *model.TenantPurgedListInp
 }
 
 // ListProvisions 列出创建中和创建失败的租户，按提交时间排；失败原因按查看人的语言显示。
-func (s *sTenant) ListProvisions(ctx context.Context) (*model.TenantProvisionListOutput, error) {
+func (s *TenantService) ListProvisions(ctx context.Context) (*model.TenantProvisionListOutput, error) {
 	columns := dao.TenantProvision.Columns()
 	var rows []entity.TenantProvision
 	if err := pgmodel.Public(ctx, dao.TenantProvision).
@@ -330,7 +329,7 @@ func tenantProvisionErrorText(ctx context.Context, row entity.TenantProvision) s
 }
 
 // RetryProvision 把创建失败的租户重新排队：尝试次数和失败原因清空，唤醒后台任务。
-func (s *sTenant) RetryProvision(ctx context.Context, tenantId string) error {
+func (s *TenantService) RetryProvision(ctx context.Context, tenantId string) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
@@ -355,7 +354,7 @@ func (s *sTenant) RetryProvision(ctx context.Context, tenantId string) error {
 
 // CancelProvision 取消一个排队或创建失败的租户，删掉这一行，租户号和域名随之放开。正在创建的不能取消：后台任务
 // 可能马上就建好。
-func (s *sTenant) CancelProvision(ctx context.Context, tenantId string) error {
+func (s *TenantService) CancelProvision(ctx context.Context, tenantId string) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}

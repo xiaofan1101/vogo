@@ -12,6 +12,21 @@ import (
 
 func init() {
 	registerCases(map[string]caseFunc{
+		// 测试租户四种发布编码均已登记，平台租户尚未登记原始配置读取。
+		"POST /admin/open-api/apis/create": func(c *caseCtx, req *request) {
+			req.as = &c.env().platform
+			req.body = map[string]any{"code": "openapi:config:raw", "name": "巡检读取原始配置", "authMode": "token", "status": 1}
+		},
+		"POST /admin/open-api/apis/delete": func(c *caseCtx, req *request) {
+			req.as = &c.env().platform
+			rows, _ := dataMap(c.call("GET /admin/open-api/apis", *req.as, request{}).Data)["items"].([]any)
+			for _, item := range rows {
+				if row := dataMap(item); dataString(row, "code") == "openapi:config:raw" {
+					req.body = map[string]any{"ids": []any{row["id"]}}
+					return
+				}
+			}
+		},
 		"GET /configs/{appId}/{cluster}/{namespace}":              caseClientConfig,
 		"GET /configfiles/{format}/{appId}/{cluster}/{namespace}": caseClientRawConfig,
 		"GET /notifications/v2":                                   caseClientNotifications,
@@ -80,7 +95,7 @@ func openAPIRole(c *caseCtx) string {
 	e := c.env()
 	workspace := dataMap(c.call("GET /admin/role/workspace", e.tenant, request{query: map[string]any{"id": 0}}).Data)
 	code := newPortalUsername("openapi_role")
-	c.call("POST /admin/role/permissions", e.tenant, request{body: map[string]any{
+	c.call("POST /admin/role/permissions/create", e.tenant, request{body: map[string]any{
 		"catalogVersion": dataString(workspace, "catalogVersion"), "name": "接口巡检-开放接口", "code": code, "dataScope": 1,
 		"status": 1, "menuIds": []any{}, "deptIds": []any{}, "fieldPermissions": []any{}, "apiPermissions": portalOpenAPICodes}})
 	return c.value("SELECT id FROM shared.admin_role WHERE tenant_id = $1 AND code = $2", testTenant, code)
@@ -94,16 +109,18 @@ func registerOpenAPITokenMode(c *caseCtx, code string) {
 	for _, item := range apis {
 		if row := dataMap(item); dataString(row, "code") == code && dataString(row, "id") != "0" {
 			body["id"] = dataString(row, "id")
+			c.call("POST /admin/open-api/apis/update", e.tenant, request{body: body})
+			return
 		}
 	}
-	c.call("POST /admin/open-api/apis/save", e.tenant, request{body: body})
+	c.call("POST /admin/open-api/apis/create", e.tenant, request{body: body})
 }
 
 // saveOpenAPIToken 签发一个启用的 Token，返回只在创建时给出一次的明文。
 func saveOpenAPIToken(c *caseCtx, scope map[string]any) string {
 	scope["name"] = newPortalUsername("openapi_token")
 	scope["status"] = 1
-	res := c.call("POST /admin/open-api/tokens/save", c.env().tenant, request{body: scope})
+	res := c.call("POST /admin/open-api/tokens/create", c.env().tenant, request{body: scope})
 	return dataString(dataMap(res.Data), "token")
 }
 

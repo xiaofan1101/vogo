@@ -27,7 +27,7 @@ var memberPointsRequestID = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
 
 // AdjustPoints commits the balance and its durable replay result together.
 // The request key is tenant-wide, including requests targeting different members.
-func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjustInput) (*model.MemberPointsAdjustOutput, error) {
+func (s *MemberService) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjustInput) (*model.MemberPointsAdjustOutput, error) {
 	if req == nil || !memberPointsRequestID.MatchString(req.RequestID) || req.MemberId <= 0 || req.Points == 0 || strings.TrimSpace(req.Reason) == "" || utf8.RuneCountInString(req.Reason) > 255 {
 		return nil, membermenu.MemberOperationInputError("member.points_adjust_invalid")
 	}
@@ -104,7 +104,7 @@ func memberAdjustPointsUpdateSQL() string {
 	   AND points + $1 >= 0`
 }
 
-func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogListInput) (*model.MemberPointsLogListOutput, error) {
+func (s *MemberService) PointsLogList(ctx context.Context, req *model.MemberPointsLogListInput) (*model.MemberPointsLogListOutput, error) {
 	// 页面列表：总数只数到上限，只能翻看前面这些。
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {

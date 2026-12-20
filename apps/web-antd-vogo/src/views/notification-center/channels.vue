@@ -14,9 +14,9 @@ import { message } from 'ant-design-vue';
 
 import {
   getNotificationChannelsApi,
-  saveNotificationChannelApi,
   simulateNotificationApi,
   smsProviders,
+  updateNotificationChannelApi,
 } from '#/api/notification-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
@@ -154,7 +154,7 @@ async function save() {
   if (!form.value) return;
   saving.value = true;
   try {
-    await saveNotificationChannelApi(form.value);
+    await updateNotificationChannelApi(form.value);
     message.success(t('saved'));
     open.value = false;
     form.value = undefined;

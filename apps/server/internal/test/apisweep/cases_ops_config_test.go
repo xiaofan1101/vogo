@@ -47,9 +47,7 @@ func opsCfgFixtureOf(c *caseCtx) *opsCfgFixture {
 
 // opsCfgCreateApp 新建一个应用，再按列表接口读出自动建好的环境、集群、命名空间编号。
 func opsCfgCreateApp(c *caseCtx) opsCfgApp {
-	code := opsUnique("apisweep-app-")
-	res := opsTenant(c, "POST /admin/config-center/apps/save", nil,
-		map[string]any{"appId": code, "name": "接口巡检-" + code, "status": opsCfgStatusEnabled})
+	res := opsTenant(c, "POST /admin/config-center/apps/create", nil, opsCfgAppBody())
 	app := opsCfgApp{id: opsID(res), envs: map[string]string{}, clusters: map[string]string{}, namespaces: map[string]string{}}
 	for _, env := range opsCfgEnvironments(c, app.id) {
 		envCode := opsText(env["code"])
@@ -58,6 +56,11 @@ func opsCfgCreateApp(c *caseCtx) opsCfgApp {
 		app.namespaces[envCode] = opsFind(opsCfgNamespaces(c, app.clusters[envCode]), "name", opsCfgDefaultNamespace)
 	}
 	return app
+}
+
+func opsCfgAppBody() map[string]any {
+	code := opsUnique("apisweep-app-")
+	return map[string]any{"appId": code, "name": "接口巡检-" + code, "status": opsCfgStatusEnabled}
 }
 
 func opsCfgEnvironments(c *caseCtx, appID string) []map[string]any {
@@ -74,14 +77,14 @@ func opsCfgNamespaces(c *caseCtx, clusterID string) []map[string]any {
 
 // opsCfgNewNamespace 在集群里新建一个命名空间；public 为 true 时是公共命名空间（启用状态，别的应用可以关联）。
 func opsCfgNewNamespace(c *caseCtx, clusterID string, public bool) string {
-	return opsID(opsTenant(c, "POST /admin/config-center/namespaces/save", nil, map[string]any{
+	return opsID(opsTenant(c, "POST /admin/config-center/namespaces/create", nil, map[string]any{
 		"clusterId": clusterID, "name": opsUnique("sweep.ns"), "format": opsCfgFormat, "isPublic": public, "status": opsCfgStatusEnabled,
 	}))
 }
 
 // opsCfgSaveItem 在命名空间里新建一个启用的字符串配置项，返回编号。
 func opsCfgSaveItem(c *caseCtx, namespaceID, key, value string) string {
-	return opsID(opsTenant(c, "POST /admin/config-center/items/save", nil, map[string]any{
+	return opsID(opsTenant(c, "POST /admin/config-center/items/create", nil, map[string]any{
 		"namespaceId": namespaceID, "key": key, "value": value, "valueType": opsCfgValueType, "status": opsCfgStatusEnabled,
 	}))
 }
@@ -145,6 +148,9 @@ func opsCfgLinkBody(c *caseCtx) map[string]any {
 
 func init() {
 	registerCases(map[string]caseFunc{
+		"POST /admin/config-center/apps/create": func(_ *caseCtx, req *request) {
+			req.body = opsCfgAppBody()
+		},
 		"GET /admin/config-center/items/sync-targets": func(c *caseCtx, req *request) {
 			req.query["sourceNamespaceId"] = opsCfgFixtureOf(c).a.namespaces[opsCfgEnvDev]
 		},
@@ -152,19 +158,14 @@ func init() {
 		"GET /admin/config-center/public-namespaces": func(c *caseCtx, req *request) {
 			req.query["targetClusterId"] = opsCfgFixtureOf(c).b.clusters[opsCfgEnvDev]
 		},
-		"POST /admin/config-center/environments/save": opsCfgEnvironmentSave,
-		"POST /admin/config-center/clusters/save":     opsCfgClusterSave,
-		"POST /admin/config-center/namespaces/save":   opsCfgNamespaceSave,
-		"POST /admin/config-center/namespace-links/save": func(c *caseCtx, req *request) {
-			req.body = opsCfgLinkBody(c)
-			if c.variant == variantUpdate {
-				// 编辑巡检刚建的关联：只改状态（目标集群、源命名空间、别名不能改）。
-				created := opsCfgLinkBody(c)
-				req.body = maps.Clone(created)
-				req.body["id"] = opsID(opsTenant(c, "POST /admin/config-center/namespace-links/save", nil, created))
-				req.body["status"] = opsCfgStatusDisabled
-			}
-		},
+		"POST /admin/config-center/environments/create":    opsCfgEnvironmentSave,
+		"POST /admin/config-center/environments/update":    opsCfgEnvironmentSave,
+		"POST /admin/config-center/clusters/create":        opsCfgClusterSave,
+		"POST /admin/config-center/clusters/update":        opsCfgClusterSave,
+		"POST /admin/config-center/namespaces/create":      opsCfgNamespaceSave,
+		"POST /admin/config-center/namespaces/update":      opsCfgNamespaceSave,
+		"POST /admin/config-center/namespace-links/create": writeConfigcenterNamespacelinkCase,
+		"POST /admin/config-center/namespace-links/update": writeConfigcenterNamespacelinkCase,
 		"POST /admin/config-center/items/import": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"namespaceId": opsCfgFixtureOf(c).a.namespaces[opsCfgEnvDev], "replace": true,
 				"items": []any{map[string]any{"key": "sweep.import", "value": "1", "valueType": opsCfgValueType, "remark": "接口巡检导入"}}}
@@ -205,6 +206,12 @@ func init() {
 			}
 		},
 		// 删除巡检刚在主应用 DEV 的 application 命名空间里新建的配置项。
+		"POST /admin/config-center/items/update": func(c *caseCtx, req *request) {
+			namespaceID := opsCfgFixtureOf(c).a.namespaces[opsCfgEnvDev]
+			key := opsUnique("sweep.update")
+			id := opsCfgSaveItem(c, namespaceID, key, "v1")
+			req.body = map[string]any{"id": id, "namespaceId": namespaceID, "key": key, "value": "v2", "valueType": opsCfgValueType, "status": opsCfgStatusEnabled}
+		},
 		"POST /admin/config-center/items/delete": func(c *caseCtx, req *request) {
 			namespaceID := opsCfgFixtureOf(c).a.namespaces[opsCfgEnvDev]
 			id := opsCfgSaveItem(c, namespaceID, opsUnique("sweep.delete"), "v1")
@@ -214,17 +221,17 @@ func init() {
 			req.body = map[string]any{"id": opsCfgNewNamespace(c, opsCfgFixtureOf(c).a.clusters[opsCfgEnvDev], false)}
 		},
 		"POST /admin/config-center/namespace-links/delete": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": opsID(opsTenant(c, "POST /admin/config-center/namespace-links/save", nil, opsCfgLinkBody(c)))}
+			req.body = map[string]any{"id": opsID(opsTenant(c, "POST /admin/config-center/namespace-links/create", nil, opsCfgLinkBody(c)))}
 		},
 		// 新建集群会带一个 application 命名空间，先删掉它。
 		"POST /admin/config-center/clusters/delete": func(c *caseCtx, req *request) {
-			id := opsID(opsTenant(c, "POST /admin/config-center/clusters/save", nil, opsCfgClusterBody(opsCfgFixtureOf(c).a.envs[opsCfgEnvDev])))
+			id := opsID(opsTenant(c, "POST /admin/config-center/clusters/create", nil, opsCfgClusterBody(opsCfgFixtureOf(c).a.envs[opsCfgEnvDev])))
 			opsCfgDeleteNamespacesIn(c, id)
 			req.body = map[string]any{"id": id}
 		},
 		// 新建环境会带 default 集群和 application 命名空间，先删掉它们。
 		"POST /admin/config-center/environments/delete": func(c *caseCtx, req *request) {
-			id := opsID(opsTenant(c, "POST /admin/config-center/environments/save", nil, opsCfgEnvironmentBody(opsCfgFixtureOf(c).a.id)))
+			id := opsID(opsTenant(c, "POST /admin/config-center/environments/create", nil, opsCfgEnvironmentBody(opsCfgFixtureOf(c).a.id)))
 			opsCfgDeleteClustersIn(c, id)
 			req.body = map[string]any{"id": id}
 		},
@@ -273,5 +280,16 @@ func opsCfgNamespaceSave(c *caseCtx, req *request) {
 	if c.variant == variantUpdate {
 		req.body = map[string]any{"id": fx.a.namespaces[opsCfgEnvDev], "clusterId": fx.a.clusters[opsCfgEnvDev], "name": opsCfgDefaultNamespace,
 			"format": opsCfgFormat, "isPublic": false, "status": opsCfgStatusEnabled, "remark": "接口巡检"}
+	}
+}
+
+func writeConfigcenterNamespacelinkCase(c *caseCtx, req *request) {
+	req.body = opsCfgLinkBody(c)
+	if c.variant == variantUpdate {
+		// 编辑巡检刚建的关联：只改状态（目标集群、源命名空间、别名不能改）。
+		created := opsCfgLinkBody(c)
+		req.body = maps.Clone(created)
+		req.body["id"] = opsID(opsTenant(c, "POST /admin/config-center/namespace-links/create", nil, created))
+		req.body["status"] = opsCfgStatusDisabled
 	}
 }

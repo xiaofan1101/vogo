@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { getFlowDelegationApi, saveFlowDelegationApi } from '#/api/flow-center';
+import { getFlowDelegationApi, updateFlowDelegationApi } from '#/api/flow-center';
 import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
 import { interfaceNow } from '#/utils/interface-time';
 
@@ -43,7 +43,7 @@ async function save() {
   if (!range.value) return;
   saving.value = true;
   try {
-    await saveFlowDelegationApi({
+    await updateFlowDelegationApi({
       ...form.value,
       startsAt: range.value[0],
       endsAt: range.value[1],

@@ -108,7 +108,7 @@ func TestChunkUploadOperationLogRecordsWhyTheUploadEndedPostgres(t *testing.T) {
 	tenantId, userId := chunkTestTenant(t)
 	ctx := chunkTestContext(tenantId, userId)
 	content := chunkTestFile()
-	start := func(service *sAttachment, name string) (int64, int64) {
+	start := func(service *Service, name string) (int64, int64) {
 		t.Helper()
 		beginCtx, _, logId := auditedChunkRequest(t, tenantId, userId)
 		state, err := service.StartChunkUpload(beginCtx, chunkStartInput(name, content))

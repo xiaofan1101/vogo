@@ -113,7 +113,7 @@ func TestRoleWorkspaceAndAuditLabelsRespectSourceFields(t *testing.T) {
 	if p.CanView("cms:article", "createdByName") || p.CanView("system:user", "updatedByName") {
 		t.Fatal("audit display names disclosed a hidden source")
 	}
-	if Catalog.Routes["POST /admin/role/permissions"].Inputs["name"] != "system:role.name" {
+	if Catalog.Routes["POST /admin/role/permissions/update"].Inputs["name"] != "system:role.name" {
 		t.Fatal("workspace write bypassed ordinary role fields")
 	}
 }

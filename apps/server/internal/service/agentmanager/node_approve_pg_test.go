@@ -33,7 +33,7 @@ func TestNodeApproveActivatesThePendingNodeCredentialPostgres(t *testing.T) {
 		t.Fatalf("setup: an anonymous enrollment must wait for approval, got %s", status)
 	}
 	ctx := context.Background()
-	if _, err = jobcenter.JobCenter().AuthenticateAgent(ctx, result.BearerToken); bizfixture.ExpectClientError(err, "job.agent_credential_invalid") != nil {
+	if _, err = jobcenter.Default().AuthenticateAgent(ctx, result.BearerToken); bizfixture.ExpectClientError(err, "job.agent_credential_invalid") != nil {
 		t.Fatalf("a pending node's credential must not authenticate, got %v", err)
 	}
 	if err = f.service.NodeApprove(platformAdmin(), agentmodel.NodeApproveInput{Id: id}); err != nil {
@@ -45,7 +45,7 @@ func TestNodeApproveActivatesThePendingNodeCredentialPostgres(t *testing.T) {
 	if locator := f.locatorStatus(t, id); locator != "active" {
 		t.Fatalf("approval must activate the node's credential locator, got %s", locator)
 	}
-	identity, err := jobcenter.JobCenter().AuthenticateAgent(ctx, result.BearerToken)
+	identity, err := jobcenter.Default().AuthenticateAgent(ctx, result.BearerToken)
 	if err != nil || identity.AgentRecordId != id {
 		t.Fatalf("the approved node's credential must authenticate as node %d, got %d err=%v", id, identity.AgentRecordId, err)
 	}

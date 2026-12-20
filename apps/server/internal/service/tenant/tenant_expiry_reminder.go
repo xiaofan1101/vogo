@@ -89,7 +89,7 @@ var (
 		return notification.SendEmailWithConfig(ctx, config, receiver, subject, content)
 	}
 	sendExpiryReminderSMS = func(ctx context.Context, input *model.SmsSendInput, channel *model.NotificationChannelInput) (*model.SmsSendOutput, error) {
-		return smsservice.SMS().SendForNotification(ctx, input, channel)
+		return smsSvc.SendForNotification(ctx, input, channel)
 	}
 )
 
@@ -206,3 +206,5 @@ func sendExpiryReminderSMSTo(ctx context.Context, tenantId string, channel model
 		g.Log().Warningf(ctx, "租户到期提醒: 短信发送结果为 %s，请在短信发送记录中核对 tenant=%s user=%d", result.Status, tenantId, contact.Id)
 	}
 }
+
+var smsSvc = smsservice.New()

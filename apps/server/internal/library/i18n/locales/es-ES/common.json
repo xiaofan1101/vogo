@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "No envíes el ID al crear un registro",
   "common.batch_id_invalid": "El lote contiene un ID no válido.",
   "common.batch_ids_required": "Seleccione al menos un elemento.",
   "common.batch_limit": "Una operación por lotes admite como máximo 100 elementos.",

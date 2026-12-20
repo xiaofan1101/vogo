@@ -202,7 +202,7 @@ describe('aPI registrations', () => {
     expect(errors).toEqual([]);
     expect(mocks.post).toHaveBeenCalledTimes(1);
     const [url, payload] = mocks.post.mock.calls[0]!;
-    expect(url).toBe('/admin/open-api/apis/save');
+    expect(url).toBe('/admin/open-api/apis/update');
     expect(payload).toMatchObject({ id: registration.id, code: registration.code, status: 1 });
     expect(payload).not.toHaveProperty('groupId');
   });

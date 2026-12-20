@@ -4,10 +4,9 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"vogo-agent-scriptspec"
 
 	"github.com/gogf/gf/v2/frame/g"
-
-	"vogo-agent-scriptspec"
 
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/service/jobcenter"
@@ -21,7 +20,7 @@ func TestRegisterStoresTheReportedBuiltInScriptsPostgres(t *testing.T) {
 		{Type: "python", Name: "example_echo", Digest: strings.Repeat("b", 64), Params: []scriptspec.Param{{Name: "message", Type: "string", Required: true}}},
 		{Type: "go", Name: "example_echo"},
 	}
-	if _, err := jobcenter.JobCenter().AgentRegister(context.Background(), agent.identity, jobmodel.AgentRegisterInput{
+	if _, err := jobcenter.Default().AgentRegister(context.Background(), agent.identity, jobmodel.AgentRegisterInput{
 		AgentId: agent.identity.AgentId, Environment: agent.identity.EnvironmentCode, Hostname: "script-host", Version: "1.2.3",
 		Os: "linux", Arch: "amd64", Capabilities: []string{"python", "go"}, Scripts: scripts, TotalSlots: 1,
 	}); err != nil {

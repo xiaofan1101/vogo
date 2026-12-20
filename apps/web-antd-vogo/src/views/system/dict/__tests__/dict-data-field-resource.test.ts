@@ -13,7 +13,8 @@ vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: mocks.tok
 vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: mocks.fieldAccess }));
 vi.mock('#/api/system/dict-data', () => ({
   deleteDictDataApi: vi.fn(),
-  editDictDataApi: vi.fn(),
+  createDictDataApi: vi.fn(),
+  updateDictDataApi: vi.fn(),
   getDictDataListApi: mocks.list,
   setDictDataStatusApi: vi.fn(),
 }));

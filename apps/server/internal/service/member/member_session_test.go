@@ -68,7 +68,7 @@ func TestPortalMemberSessionRejectsStaleDatabaseVersionEvenWhenRedisEntryRemains
 }
 
 func TestPortalProfileRequiresServerSideMemberSession(t *testing.T) {
-	if _, err := Member().PortalProfile(context.Background(), nil); gerror.Code(err).Code() != consts.CodeNotLoggedIn {
+	if _, err := NewMemberService().PortalProfile(context.Background(), nil); gerror.Code(err).Code() != consts.CodeNotLoggedIn {
 		t.Fatalf("expected missing member session to be rejected, got %v", err)
 	}
 }

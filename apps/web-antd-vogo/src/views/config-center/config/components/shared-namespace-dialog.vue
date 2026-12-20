@@ -4,9 +4,9 @@ import type { ConfigCenterApi } from '#/api/config-center';
 import { reactive, ref, watch } from 'vue';
 
 import {
+  createNamespaceLinkApi,
   deleteNamespaceLinkApi,
   getPublicNamespacesApi,
-  saveNamespaceLinkApi,
 } from '#/api/config-center';
 import { $t } from '#/locales';
 
@@ -34,7 +34,7 @@ watch(sharedOpen, async (value) => {
 
 async function saveShared() {
   await withSave(
-    () => saveNamespaceLinkApi({ ...sharedForm, status: 1, targetClusterId: props.clusterId }),
+    () => createNamespaceLinkApi({ ...sharedForm, status: 1, targetClusterId: props.clusterId }),
     () => (sharedOpen.value = false),
     props.reload,
   );

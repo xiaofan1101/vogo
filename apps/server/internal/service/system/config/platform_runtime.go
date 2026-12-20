@@ -168,13 +168,13 @@ func platformRuntimeValue(key string) string {
 }
 
 // PlatformRuntimeInt 返回数字参数的当前值；存着的值不在定义的范围里（例如从旧备份恢复）时用默认值。
-func (s *sConfig) PlatformRuntimeInt(key string) int {
+func (s *Service) PlatformRuntimeInt(key string) int {
 	return runtimeInt(key, platformRuntimeValue(key))
 }
 
 // PlatformRuntimeInts 从同一份快照读几个数字参数，给要求彼此一致的参数用（例如心跳间隔必须小于读超时）：
 // 分开读可能正好赶上快照更新，拿到新旧混合的值。
-func (s *sConfig) PlatformRuntimeInts(keys ...string) []int {
+func (s *Service) PlatformRuntimeInts(keys ...string) []int {
 	platformRuntime.RLock()
 	raw := make([]string, len(keys))
 	for i, key := range keys {
@@ -198,17 +198,17 @@ func runtimeInt(key, raw string) int {
 }
 
 // PlatformRuntimeString 返回文本参数的当前值（去掉首尾空白）。
-func (s *sConfig) PlatformRuntimeString(key string) string {
+func (s *Service) PlatformRuntimeString(key string) string {
 	return strings.TrimSpace(platformRuntimeValue(key))
 }
 
 // PlatformRuntimeLines 返回多行参数（每行一项）的当前值，去掉空行。
-func (s *sConfig) PlatformRuntimeLines(key string) []string {
+func (s *Service) PlatformRuntimeLines(key string) []string {
 	return ConfigLines(platformRuntimeValue(key))
 }
 
 // PlatformRuntimeSecret 解密密钥参数的当前值；没有设置时返回空。
-func (s *sConfig) PlatformRuntimeSecret(ctx context.Context, key string) (string, error) {
+func (s *Service) PlatformRuntimeSecret(ctx context.Context, key string) (string, error) {
 	platformRuntime.RLock()
 	cipher := platformRuntime.values[key]
 	platformRuntime.RUnlock()
@@ -220,7 +220,7 @@ func (s *sConfig) PlatformRuntimeSecret(ctx context.Context, key string) (string
 
 // OnPlatformRuntimeChange 登记 keys 中任意一项的值变化后要执行的 fn，登记时先按当前值执行一次；返回的函数取消登记。
 // 给需要把参数交给下层组件（库、监听器）的地方用；直接读当前值的地方用 PlatformRuntimeInt 等即可。
-func (s *sConfig) OnPlatformRuntimeChange(ctx context.Context, keys []string, fn func(ctx context.Context)) (cancel func()) {
+func (s *Service) OnPlatformRuntimeChange(ctx context.Context, keys []string, fn func(ctx context.Context)) (cancel func()) {
 	platformRuntime.Lock()
 	platformRuntime.nextListenerID++
 	id := platformRuntime.nextListenerID
@@ -235,7 +235,7 @@ func (s *sConfig) OnPlatformRuntimeChange(ctx context.Context, keys []string, fn
 }
 
 // refreshPlatformRuntime 重新读取快照，值有变化的监听者重新应用；读取失败时沿用当前快照。
-func (s *sConfig) refreshPlatformRuntime(ctx context.Context) error {
+func (s *Service) refreshPlatformRuntime(ctx context.Context) error {
 	values, err := s.platformValues(ctx, platformRuntimeKeys)
 	if err != nil {
 		return err
@@ -267,7 +267,7 @@ func effectiveValue(values map[string]string, key string) string {
 }
 
 // checkPlatformRuntimeSettings 按保存后的整体取值检查几项之间的关系（单项范围由定义检查），并防止改可信代理把自己锁在后台外面。
-func (s *sConfig) checkPlatformRuntimeSettings(ctx context.Context, tenant string, in model.ConfigSaveInput) error {
+func (s *Service) checkPlatformRuntimeSettings(ctx context.Context, tenant string, in model.ConfigUpdateInput) error {
 	submitted := append(slices.Collect(maps.Keys(in.Values)), in.Reset...)
 	if tenant != consts.DefaultTenantId || !slices.ContainsFunc(submitted, isPlatformRuntimeKey) {
 		return nil
@@ -317,7 +317,7 @@ func checkSMTPSettings(values map[string]string) error {
 
 // checkTrustedProxyLockout 改可信代理后，保存人这次请求的 IP 会按新代理重新识别；识别出的 IP 不在平台的后台登录 IP 白名单里、
 // 或在全局 IP 黑名单里时拒绝保存，否则保存后自己马上就进不了后台。调用方没提供重新识别的办法（不是 HTTP 请求）时不检查。
-func checkTrustedProxyLockout(in model.ConfigSaveInput, values map[string]string) error {
+func checkTrustedProxyLockout(in model.ConfigUpdateInput, values map[string]string) error {
 	_, changed := in.Values[TrustedProxyCIDRsKey]
 	if (!changed && !slices.Contains(in.Reset, TrustedProxyCIDRsKey)) || in.ResolveClientIPWithProxies == nil {
 		return nil

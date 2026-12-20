@@ -50,7 +50,7 @@ func newPasswordResetSmsTenant(t *testing.T) (context.Context, string) {
 	tenantID := pgtest.NewTenant(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	enableTenantSmsChannel(t, ctx, tenantID)
-	if _, err := SMS().TemplateSave(ctx, &model.SmsTemplateSaveInput{Code: PasswordResetTemplateCode, Name: "找回密码",
+	if _, err := New().TemplateCreate(ctx, &model.SmsTemplateCreateInput{Code: PasswordResetTemplateCode, Name: "找回密码",
 		Content: "您的验证码是 {{code}}，10 分钟内有效。", Signature: "测试", Status: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestNoticeUsesFixedTenantTemplateAndRecipientLocalePostgres(t *testing.T) {
 	const code = "admin_password_reset_notice"
 	save := func(key, content string) {
 		t.Helper()
-		if _, err := SMS().TemplateSave(ctx, &model.SmsTemplateSaveInput{Code: key, Name: key, Content: content, Signature: "测试", Status: 1}); err != nil {
+		if _, err := New().TemplateCreate(ctx, &model.SmsTemplateCreateInput{Code: key, Name: key, Content: content, Signature: "测试", Status: 1}); err != nil {
 			t.Fatal(err)
 		}
 	}

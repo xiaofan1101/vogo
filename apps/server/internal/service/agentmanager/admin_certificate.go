@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -80,7 +81,7 @@ func (s *Service) CertificateAuthorityList(ctx context.Context, input agentmodel
 	return &agentmodel.CertificateAuthorityListOutput{Items: items, Total: total}, nil
 }
 
-func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel.CertificateAuthoritySaveInput) (int64, error) {
+func (s *Service) CertificateAuthorityCreate(ctx context.Context, input agentmodel.CertificateAuthorityCreateInput) (int64, error) {
 	if err := requireAllDataScope(ctx); err != nil {
 		return 0, err
 	}
@@ -107,12 +108,72 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 	if input.Enabled {
 		status = "enabled"
 	}
-	if input.Id == 0 {
-		if signer == nil {
-			return 0, adminInputError("agent.ca_private_key_required")
-		}
-		input.Id = snowflake.GenID()
+
+	if signer == nil {
+		return 0, adminInputError("agent.ca_private_key_required")
 	}
+	recordID := snowflake.GenID()
+
+	var encrypted *gjson.Json
+	if signer != nil {
+		encrypted, err = sealCAPrivateKey(ctx, tenantID, recordID, []byte(strings.TrimSpace(input.PrivateKeyPem)))
+		if err != nil {
+			return 0, err
+		}
+	}
+	err = s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		var environment entity.AgentRuntimeEnvironment
+		if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
+			Where(do.AgentRuntimeEnvironment{Id: input.RuntimeEnvironmentId, TenantId: tenantID}).LockUpdate().Scan(&environment)); err != nil {
+			return err
+		}
+		if environment.Id == 0 {
+			return adminBusinessError("agent.environment_not_found")
+		}
+
+		_, err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).Data(do.AgentCertificateAuthority{
+			Id: recordID, TenantId: tenantID, RuntimeEnvironmentId: input.RuntimeEnvironmentId,
+			Name: strings.TrimSpace(input.Name), CertificatePem: certificatePEM, PrivateKeyCiphertext: encrypted,
+			Fingerprint: x509Fingerprint(certificate), SerialNumber: certificate.SerialNumber.String(),
+			NotBefore: gtime.New(certificate.NotBefore), NotAfter: gtime.New(certificate.NotAfter), Status: status,
+			CreatedBy: userID, UpdatedBy: userID,
+		}).Insert()
+		return err
+	})
+	return recordID, err
+}
+
+func (s *Service) CertificateAuthorityUpdate(ctx context.Context, input agentmodel.CertificateAuthorityUpdateInput) (int64, error) {
+	if input.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	if err := requireAllDataScope(ctx); err != nil {
+		return 0, err
+	}
+	if input.RuntimeEnvironmentId <= 0 || strings.TrimSpace(input.Name) == "" || len([]rune(strings.TrimSpace(input.Name))) > 128 {
+		return 0, adminInputError("agent.ca_environment_or_name_invalid")
+	}
+	certificate, certificatePEM, err := parseCACertificate(input.CertificatePem)
+	if err != nil {
+		return 0, err
+	}
+	var signer crypto.Signer
+	if strings.TrimSpace(input.PrivateKeyPem) != "" {
+		signer, err = parsePrivateKey(input.PrivateKeyPem)
+		if err != nil {
+			return 0, err
+		}
+		if !publicKeysEqual(certificate.PublicKey, signer.Public()) {
+			return 0, adminInputError("agent.ca_private_key_mismatch")
+		}
+	}
+	tenantID := tenantIDFromContext(ctx)
+	userID := userIDFromContext(ctx)
+	status := "disabled"
+	if input.Enabled {
+		status = "enabled"
+	}
+
 	var encrypted *gjson.Json
 	if signer != nil {
 		encrypted, err = sealCAPrivateKey(ctx, tenantID, input.Id, []byte(strings.TrimSpace(input.PrivateKeyPem)))
@@ -135,15 +196,9 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 			return err
 		}
 		if existing.Id == 0 {
-			_, err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).Data(do.AgentCertificateAuthority{
-				Id: input.Id, TenantId: tenantID, RuntimeEnvironmentId: input.RuntimeEnvironmentId,
-				Name: strings.TrimSpace(input.Name), CertificatePem: certificatePEM, PrivateKeyCiphertext: encrypted,
-				Fingerprint: x509Fingerprint(certificate), SerialNumber: certificate.SerialNumber.String(),
-				NotBefore: gtime.New(certificate.NotBefore), NotAfter: gtime.New(certificate.NotAfter), Status: status,
-				CreatedBy: userID, UpdatedBy: userID,
-			}).Insert()
-			return err
+			return adminBusinessError("agent.ca_not_found")
 		}
+
 		if existing.RuntimeEnvironmentId != input.RuntimeEnvironmentId {
 			return adminBusinessError("agent.ca_environment_immutable")
 		}

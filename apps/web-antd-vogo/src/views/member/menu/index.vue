@@ -9,11 +9,12 @@ import { useAccess } from '@vben/access';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createMemberMenuApi,
   deleteMemberMenuApi,
   getMemberMenuListApi,
-  saveMemberMenuApi,
   setMemberMenuStatusApi,
   sortMemberMenuApi,
+  updateMemberMenuApi,
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
@@ -147,7 +148,10 @@ async function save() {
   }
   saving.value = true;
   try {
-    await saveMemberMenuApi(form);
+    const { id: recordId, ...writeFields } = form;
+    await (recordId
+      ? updateMemberMenuApi({ ...writeFields, id: recordId })
+      : createMemberMenuApi(writeFields));
     message.success($t('operations.common.operationSuccess'));
     open.value = false;
     await loadData();

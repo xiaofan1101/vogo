@@ -19,7 +19,7 @@ func TestCronListShowsTheLatestRunPostgres(t *testing.T) {
 	var output *model.CronListOutput
 	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		output, err = Cron().List(ctx, &model.CronListInput{Page: 1, PageSize: 10})
+		output, err = NewCronService().List(ctx, &model.CronListInput{Page: 1, PageSize: 10})
 		return err
 	})
 	if len(output.Items) != 1 {
@@ -74,16 +74,15 @@ func cronLogStatus(t *testing.T, ctx context.Context, tenant string, id int64) i
 func TestCronEditOnlyCancelsRunsWhenTheScheduleChangesPostgres(t *testing.T) {
 	ctx, tenant, taskID, handler := newCronQueueFixture(t)
 	queued := insertCronLogFixture(t, ctx, tenant, taskID, handler, cronQueued)
-	edit := &model.CronEditInput{Id: taskID, Name: "改名", GroupName: "其他", InvokeTarget: handler, CronExpression: "* * * * * *",
-		MisfirePolicy: 1, Concurrent: false, Status: 1, Remark: "只改备注"}
-	if err := Cron().Edit(ctx, edit); err != nil {
+	edit := &model.CronUpdateInput{Id: taskID, CronCreateInput: model.CronCreateInput{Name: "改名", GroupName: "其他", InvokeTarget: handler, CronExpression: "* * * * * *", MisfirePolicy: 1, Concurrent: false, Status: 1, Remark: "只改备注"}}
+	if err := NewCronService().Update(ctx, edit); err != nil {
 		t.Fatal(err)
 	}
 	if status := cronLogStatus(t, ctx, tenant, queued); status != cronQueued {
 		t.Fatalf("a display-only edit must keep queued runs, got status %d", status)
 	}
 	edit.CronExpression = "0 * * * * *"
-	if err := Cron().Edit(ctx, edit); err != nil {
+	if err := NewCronService().Update(ctx, edit); err != nil {
 		t.Fatal(err)
 	}
 	if status := cronLogStatus(t, ctx, tenant, queued); status != cronCancelled {

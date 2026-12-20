@@ -30,17 +30,17 @@ func TestPlatformRuntimeSnapshotAndListeners(t *testing.T) {
 		platformRuntime.Unlock()
 	})
 	setPlatformRuntime(ctx, map[string]string{})
-	if got := Config().PlatformRuntimeInt(JobSchedulerIntervalMsKey); got != 1000 {
+	if got := New().PlatformRuntimeInt(JobSchedulerIntervalMsKey); got != 1000 {
 		t.Fatalf("default scheduler interval = %d", got)
 	}
 	calls := 0
-	cancel := Config().OnPlatformRuntimeChange(ctx, []string{JobSchedulerIntervalMsKey}, func(context.Context) { calls++ })
+	cancel := New().OnPlatformRuntimeChange(ctx, []string{JobSchedulerIntervalMsKey}, func(context.Context) { calls++ })
 	if calls != 1 {
 		t.Fatalf("a listener must run once when registered, got %d", calls)
 	}
 	setPlatformRuntime(ctx, map[string]string{JobSchedulerIntervalMsKey: "500", JobLeaseSecondsKey: "90"})
-	if calls != 2 || Config().PlatformRuntimeInt(JobSchedulerIntervalMsKey) != 500 {
-		t.Fatalf("changed value must reach the listener: calls=%d value=%d", calls, Config().PlatformRuntimeInt(JobSchedulerIntervalMsKey))
+	if calls != 2 || New().PlatformRuntimeInt(JobSchedulerIntervalMsKey) != 500 {
+		t.Fatalf("changed value must reach the listener: calls=%d value=%d", calls, New().PlatformRuntimeInt(JobSchedulerIntervalMsKey))
 	}
 	setPlatformRuntime(ctx, map[string]string{JobSchedulerIntervalMsKey: "500", JobLeaseSecondsKey: "120"})
 	if calls != 2 {
@@ -51,14 +51,14 @@ func TestPlatformRuntimeSnapshotAndListeners(t *testing.T) {
 	if calls != 2 {
 		t.Fatalf("a cancelled listener must not run again, got %d calls", calls)
 	}
-	if got := Config().PlatformRuntimeInt(JobSchedulerIntervalMsKey); got != 1000 {
+	if got := New().PlatformRuntimeInt(JobSchedulerIntervalMsKey); got != 1000 {
 		t.Fatalf("an out-of-range stored value must fall back to the default, got %d", got)
 	}
-	if got := Config().PlatformRuntimeInts(AgentReadTimeoutSecondsKey, AgentPingIntervalSecondsKey); got[0] != 90 || got[1] != 25 {
+	if got := New().PlatformRuntimeInts(AgentReadTimeoutSecondsKey, AgentPingIntervalSecondsKey); got[0] != 90 || got[1] != 25 {
 		t.Fatalf("PlatformRuntimeInts = %v", got)
 	}
 	setPlatformRuntime(ctx, map[string]string{CORSAllowedOriginsKey: " https://a.example.com \n\n https://b.example.com "})
-	if got := Config().PlatformRuntimeLines(CORSAllowedOriginsKey); len(got) != 2 || got[1] != "https://b.example.com" {
+	if got := New().PlatformRuntimeLines(CORSAllowedOriginsKey); len(got) != 2 || got[1] != "https://b.example.com" {
 		t.Fatalf("lines = %q", got)
 	}
 }

@@ -77,7 +77,7 @@ var SiteTemplateConfig = UpsertRuntimeValueInput{
 }
 
 // UpsertForTenantTx 在租户事务内按 (tenant_id, key) 写入运行配置。
-func (s *sConfig) UpsertForTenantTx(ctx context.Context, tx gdb.TX, in UpsertRuntimeValueInput) error {
+func (s *Service) UpsertForTenantTx(ctx context.Context, tx gdb.TX, in UpsertRuntimeValueInput) error {
 	if err := ValidateRuntimeValue(in.Key, in.Value); err != nil {
 		return err
 	}

@@ -127,7 +127,7 @@ func backupStorageFingerprint(config systemattachment.StorageConfig) string {
 // 选存放位置的保存事务也锁这一行再核对，两边谁后执行谁看到对方已提交的结果。
 // key 是拒绝时的提示编码（停用、删除各一条）。
 func rejectBackupStorageInUseTx(ctx context.Context, tx gdb.TX, id int64, key string) error {
-	selected, err := systemconfig.Config().TenantBackupStorageConfigIdTx(ctx, tx)
+	selected, err := configSvc.TenantBackupStorageConfigIdTx(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -136,3 +136,5 @@ func rejectBackupStorageInUseTx(ctx context.Context, tx gdb.TX, id int64, key st
 	}
 	return nil
 }
+
+var configSvc = systemconfig.New()

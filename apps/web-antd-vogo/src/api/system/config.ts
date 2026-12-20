@@ -117,7 +117,7 @@ export async function getConfigSettingsApi() {
 }
 
 /** 保存系统配置；任一项无效时整页都不保存 */
-export async function saveConfigSettingsApi(data: ConfigApi.SaveParams) {
+export async function updateConfigSettingsApi(data: ConfigApi.SaveParams) {
   return requestClient.post('/admin/config/settings', data);
 }
 

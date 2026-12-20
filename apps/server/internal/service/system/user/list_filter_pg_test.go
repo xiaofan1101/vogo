@@ -28,7 +28,7 @@ func TestUserListCombinedFiltersPostgres(t *testing.T) {
 			return err
 		}
 		input := model.UserListInput{Page: 1, PageSize: 1, Username: f.Username, Phone: "456", Email: "EXAMPLE", RoleId: f.Role, Status: 1, CreatedFrom: "2026-09-06T00:00:00Z", CreatedTo: "2026-09-07T00:00:00Z"}
-		result, err := User().listTx(ctx, tx, consts.DefaultTenantId, &input)
+		result, err := Default().listTx(ctx, tx, consts.DefaultTenantId, &input)
 		if err != nil {
 			return err
 		}
@@ -36,7 +36,7 @@ func TestUserListCombinedFiltersPostgres(t *testing.T) {
 			return fmt.Errorf("combined filters: total=%d items=%d", result.Total, len(result.Items))
 		}
 		input.Page = 2
-		result, err = User().listTx(ctx, tx, consts.DefaultTenantId, &input)
+		result, err = Default().listTx(ctx, tx, consts.DefaultTenantId, &input)
 		if err != nil {
 			return err
 		}
@@ -45,7 +45,7 @@ func TestUserListCombinedFiltersPostgres(t *testing.T) {
 		}
 		input.Page = 1
 		input.CreatedTo = "2026-09-06T23:59:59Z"
-		result, err = User().listTx(ctx, tx, consts.DefaultTenantId, &input)
+		result, err = Default().listTx(ctx, tx, consts.DefaultTenantId, &input)
 		if err != nil {
 			return err
 		}
@@ -57,7 +57,7 @@ func TestUserListCombinedFiltersPostgres(t *testing.T) {
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{UserId: f.User, RoleId: f.Role}).Delete(); err != nil {
 			return err
 		}
-		result, err = User().listTx(ctx, tx, consts.DefaultTenantId, &input)
+		result, err = Default().listTx(ctx, tx, consts.DefaultTenantId, &input)
 		if err != nil {
 			return err
 		}
@@ -94,7 +94,7 @@ func TestUserListFiltersRetainTenantIsolationPostgres(t *testing.T) {
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.User, RoleId: foreignRole}).Insert(); err != nil {
 			return err
 		}
-		result, err := User().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 10, RoleId: foreignRole})
+		result, err := Default().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 10, RoleId: foreignRole})
 		if err != nil {
 			return err
 		}
@@ -104,7 +104,7 @@ func TestUserListFiltersRetainTenantIsolationPostgres(t *testing.T) {
 		if _, err := tx.Exec("SET LOCAL ROLE vogo_app"); err != nil {
 			return err
 		}
-		result, err = User().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 10, Phone: phone})
+		result, err = Default().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 10, Phone: phone})
 		if err != nil {
 			return err
 		}
@@ -114,7 +114,7 @@ func TestUserListFiltersRetainTenantIsolationPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where("id", f.User).Delete(); err != nil {
 			return err
 		}
-		result, err = User().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 10, Phone: phone})
+		result, err = Default().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 10, Phone: phone})
 		if err != nil {
 			return err
 		}
@@ -128,14 +128,14 @@ func TestUserListFiltersRetainTenantIsolationPostgres(t *testing.T) {
 func TestUserListFiltersRespectDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
-		result, err := User().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 100, Username: "deleted_fixture_"})
+		result, err := Default().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 100, Username: "deleted_fixture_"})
 		if err != nil {
 			return err
 		}
 		if result.Total != 1 || result.Items[0].Id != f.User {
 			return fmt.Errorf("search must retain self data scope")
 		}
-		_, err = User().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 100, Phone: "123"})
+		_, err = Default().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 100, Phone: "123"})
 		if err == nil {
 			return fmt.Errorf("hidden phone filter was accepted")
 		}
@@ -160,7 +160,7 @@ func TestUserListSecondPrecisionPostgres(t *testing.T) {
 				Data(do.AdminUser{CreatedAt: gtime.New(sample.timestamp)}).Update(); err != nil {
 				return err
 			}
-			result, err := User().listTx(ctx, tx, consts.DefaultTenantId, &input)
+			result, err := Default().listTx(ctx, tx, consts.DefaultTenantId, &input)
 			if err != nil {
 				return err
 			}

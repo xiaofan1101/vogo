@@ -27,7 +27,7 @@ import (
 	"github.com/gogf/gf/v2/util/guid"
 
 	"vogo/internal/consts"
-	smsController "vogo/internal/controller/admin/sms"
+	smsctrl "vogo/internal/controller/admin/sms/sms"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/envelope"
@@ -292,7 +292,7 @@ func TestSMSSendCommitsIntentBeforeHTTPAndPreservesOutcomePostgres(t *testing.T)
 					r.SetCtxVar(consts.CtxKeyTenantId, tenant)
 					r.Middleware.Next()
 				}, TenantResolver)
-				group.Bind(smsController.SMS.Send)
+				group.Bind(smsctrl.NewV1().Send)
 			})
 			if err := server.Start(); err != nil {
 				t.Fatal(err)
@@ -301,7 +301,7 @@ func TestSMSSendCommitsIntentBeforeHTTPAndPreservesOutcomePostgres(t *testing.T)
 			input := model.SmsSendInput{TemplateId: templateID, RequestId: requestID, Phone: "+8613800000000", Variables: map[string]string{}}
 			if test.failure == "ambient" {
 				err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, _ gdb.TX) error {
-					_, err := smsservice.SMS().Send(ctx, &input)
+					_, err := smsservice.New().Send(ctx, &input)
 					if err == nil || !strings.Contains(err.Error(), "cannot run inside a transaction") {
 						return fmt.Errorf("ambient transaction not rejected by guard: %v", err)
 					}

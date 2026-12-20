@@ -3,6 +3,7 @@ package configcenter
 import (
 	"context"
 	"strings"
+	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -112,7 +113,7 @@ func (s *Service) AppList(ctx context.Context, in model.ConfigCenterAppListInput
 	return &model.ConfigCenterAppListOutput{Items: items, Total: total}, nil
 }
 
-func (s *Service) AppSave(ctx context.Context, in model.ConfigCenterAppSaveInput) (int64, error) {
+func (s *Service) AppCreate(ctx context.Context, in model.ConfigCenterAppCreateInput) (int64, error) {
 	var (
 		tenantID = tenantIDFromContext(ctx)
 		userID   = userIDFromContext(ctx)
@@ -130,34 +131,6 @@ func (s *Service) AppSave(ctx context.Context, in model.ConfigCenterAppSaveInput
 	}
 	if in.Status == 0 {
 		in.Status = 1
-	}
-
-	if in.Id > 0 {
-		var current struct {
-			AppId string `json:"app_id"`
-		}
-		if err := dao.ConfigApp.Ctx(ctx).
-			Fields("app_id").
-			Where(do.ConfigApp{Id: in.Id, TenantId: tenantID}).
-			Scan(&current); err != nil && !isConfigCenterNoRows(err) {
-			return 0, err
-		}
-		if current.AppId == "" {
-			return 0, configCenterError("config_center.app_not_found")
-		}
-		if current.AppId != appCode {
-			return 0, configCenterError("config_center.app_code_immutable")
-		}
-		_, err := dao.ConfigApp.Ctx(ctx).
-			Where(do.ConfigApp{Id: in.Id, TenantId: tenantID}).
-			Data(do.ConfigApp{
-				Name:        name,
-				Owner:       strings.TrimSpace(in.Owner),
-				Description: strings.TrimSpace(in.Description),
-				Status:      in.Status,
-				UpdatedBy:   userID,
-			}).Update()
-		return in.Id, err
 	}
 
 	appID := snowflake.GenID()
@@ -218,6 +191,56 @@ func (s *Service) AppSave(ctx context.Context, in model.ConfigCenterAppSaveInput
 	return appID, err
 }
 
+func (s *Service) AppUpdate(ctx context.Context, in model.ConfigCenterAppUpdateInput) (int64, error) {
+	if in.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	var (
+		tenantID = tenantIDFromContext(ctx)
+		userID   = userIDFromContext(ctx)
+		appCode  = strings.TrimSpace(in.AppId)
+		name     = strings.TrimSpace(in.Name)
+	)
+	if tenantID == "" {
+		return 0, configCenterError("config_center.tenant_context_required")
+	}
+	if !appCodePattern.MatchString(appCode) {
+		return 0, configCenterError("config_center.app_code_invalid")
+	}
+	if name == "" {
+		return 0, configCenterError("config_center.app_name_required")
+	}
+	if in.Status == 0 {
+		in.Status = 1
+	}
+
+	var current struct {
+		AppId string `json:"app_id"`
+	}
+	if err := dao.ConfigApp.Ctx(ctx).
+		Fields("app_id").
+		Where(do.ConfigApp{Id: in.Id, TenantId: tenantID}).
+		Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		return 0, err
+	}
+	if current.AppId == "" {
+		return 0, configCenterError("config_center.app_not_found")
+	}
+	if current.AppId != appCode {
+		return 0, configCenterError("config_center.app_code_immutable")
+	}
+	_, err := dao.ConfigApp.Ctx(ctx).
+		Where(do.ConfigApp{Id: in.Id, TenantId: tenantID}).
+		Data(do.ConfigApp{
+			Name:        name,
+			Owner:       strings.TrimSpace(in.Owner),
+			Description: strings.TrimSpace(in.Description),
+			Status:      in.Status,
+			UpdatedBy:   userID,
+		}).Update()
+	return in.Id, err
+}
+
 func (s *Service) AppDelete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -272,20 +295,36 @@ func (s *Service) EnvironmentList(ctx context.Context, appID int64) ([]model.Con
 	return items, err
 }
 
-func (s *Service) EnvironmentSave(ctx context.Context, in model.ConfigCenterEnvironmentSaveInput) (int64, error) {
+func (s *Service) EnvironmentCreate(ctx context.Context, in model.ConfigCenterEnvironmentCreateInput) (int64, error) {
 	var id int64
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockConfigParentTx(ctx, tx, dao.ConfigApp.Ctx(ctx), in.AppId); err != nil {
 			return err
 		}
 		var saveErr error
-		id, saveErr = s.environmentSaveLocked(ctx, tx, in)
+		id, saveErr = s.environmentCreateLocked(ctx, tx, in)
 		return saveErr
 	})
 	return id, err
 }
 
-func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterEnvironmentSaveInput) (int64, error) {
+func (s *Service) EnvironmentUpdate(ctx context.Context, in model.ConfigCenterEnvironmentUpdateInput) (int64, error) {
+	if in.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	var id int64
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigApp.Ctx(ctx), in.AppId); err != nil {
+			return err
+		}
+		var saveErr error
+		id, saveErr = s.environmentUpdateLocked(ctx, tx, in)
+		return saveErr
+	})
+	return id, err
+}
+
+func (s *Service) environmentCreateLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterEnvironmentCreateInput) (int64, error) {
 	var (
 		tenantID = tenantIDFromContext(ctx)
 		userID   = userIDFromContext(ctx)
@@ -306,39 +345,6 @@ func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model
 	}
 	if in.Status == 0 {
 		in.Status = 1
-	}
-	if in.Id > 0 {
-		var current struct {
-			AppId           int64  `json:"app_id"`
-			Code            string `json:"code"`
-			RequireApproval bool   `json:"require_approval"`
-		}
-		if err = dao.ConfigEnvironment.Ctx(ctx).TX(tx).Fields("app_id,code,require_approval").Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).LockUpdate().Scan(&current); err != nil && !isConfigCenterNoRows(err) {
-			return 0, err
-		}
-		if current.AppId == 0 {
-			return 0, configCenterError("config_center.environment_not_found")
-		}
-		if current.AppId != in.AppId || current.Code != code {
-			return 0, configCenterError("config_center.environment_immutable")
-		}
-		// 关闭审批后发布直接生效：有发布权限的人能先关掉审批、发布、再打开，绕过双人审批，因此关闭审批要求审批权限。
-		if current.RequireApproval && !in.RequireApproval {
-			allowed, accessErr := systemaccess.HasAnyAccessCode(ctx, userID, []string{configReleaseReviewPermission})
-			if accessErr != nil {
-				return 0, accessErr
-			}
-			if !allowed {
-				return 0, configCenterPermissionError("config_center.environment_approval_disable_denied")
-			}
-		}
-		_, err = dao.ConfigEnvironment.Ctx(ctx).TX(tx).
-			Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).
-			Data(do.ConfigEnvironment{Code: code, Name: strings.TrimSpace(in.Name), RequireApproval: in.RequireApproval, Status: in.Status, Sort: in.Sort, UpdatedBy: userID}).Update()
-		if isUniqueViolation(err) {
-			return 0, configCenterError("config_center.environment_code_exists")
-		}
-		return in.Id, err
 	}
 
 	environmentID := snowflake.GenID()
@@ -364,6 +370,62 @@ func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model
 		return insertDefaultConfigNamespaceTx(tx, tenantID, in.AppId, clusterID, userID)
 	})
 	return environmentID, err
+}
+
+func (s *Service) environmentUpdateLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterEnvironmentUpdateInput) (int64, error) {
+	var (
+		tenantID = tenantIDFromContext(ctx)
+		userID   = userIDFromContext(ctx)
+		code     = strings.ToUpper(strings.TrimSpace(in.Code))
+	)
+	if !environmentPattern.MatchString(code) {
+		return 0, configCenterError("config_center.environment_code_invalid")
+	}
+	if strings.TrimSpace(in.Name) == "" {
+		return 0, configCenterError("config_center.environment_name_required")
+	}
+	appCount, err := dao.ConfigApp.Ctx(ctx).TX(tx).Where(do.ConfigApp{TenantId: tenantID, Id: in.AppId}).Count()
+	if err != nil {
+		return 0, err
+	}
+	if appCount == 0 {
+		return 0, configCenterError("config_center.app_not_found")
+	}
+	if in.Status == 0 {
+		in.Status = 1
+	}
+
+	var current struct {
+		AppId           int64  `json:"app_id"`
+		Code            string `json:"code"`
+		RequireApproval bool   `json:"require_approval"`
+	}
+	if err = dao.ConfigEnvironment.Ctx(ctx).TX(tx).Fields("app_id,code,require_approval").Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).LockUpdate().Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		return 0, err
+	}
+	if current.AppId == 0 {
+		return 0, configCenterError("config_center.environment_not_found")
+	}
+	if current.AppId != in.AppId || current.Code != code {
+		return 0, configCenterError("config_center.environment_immutable")
+	}
+	// 关闭审批后发布直接生效：有发布权限的人能先关掉审批、发布、再打开，绕过双人审批，因此关闭审批要求审批权限。
+	if current.RequireApproval && !in.RequireApproval {
+		allowed, accessErr := systemaccess.HasAnyAccessCode(ctx, userID, []string{configReleaseReviewPermission})
+		if accessErr != nil {
+			return 0, accessErr
+		}
+		if !allowed {
+			return 0, configCenterPermissionError("config_center.environment_approval_disable_denied")
+		}
+	}
+	_, err = dao.ConfigEnvironment.Ctx(ctx).TX(tx).
+		Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).
+		Data(do.ConfigEnvironment{Code: code, Name: strings.TrimSpace(in.Name), RequireApproval: in.RequireApproval, Status: in.Status, Sort: in.Sort, UpdatedBy: userID}).Update()
+	if isUniqueViolation(err) {
+		return 0, configCenterError("config_center.environment_code_exists")
+	}
+	return in.Id, err
 }
 
 func (s *Service) EnvironmentDelete(ctx context.Context, id int64) error {
@@ -400,20 +462,36 @@ func (s *Service) ClusterList(ctx context.Context, environmentID int64) ([]model
 	return items, err
 }
 
-func (s *Service) ClusterSave(ctx context.Context, in model.ConfigCenterClusterSaveInput) (int64, error) {
+func (s *Service) ClusterCreate(ctx context.Context, in model.ConfigCenterClusterCreateInput) (int64, error) {
 	var id int64
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockConfigParentTx(ctx, tx, dao.ConfigEnvironment.Ctx(ctx), in.EnvironmentId); err != nil {
 			return err
 		}
 		var saveErr error
-		id, saveErr = s.clusterSaveLocked(ctx, tx, in)
+		id, saveErr = s.clusterCreateLocked(ctx, tx, in)
 		return saveErr
 	})
 	return id, err
 }
 
-func (s *Service) clusterSaveLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterClusterSaveInput) (int64, error) {
+func (s *Service) ClusterUpdate(ctx context.Context, in model.ConfigCenterClusterUpdateInput) (int64, error) {
+	if in.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	var id int64
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigEnvironment.Ctx(ctx), in.EnvironmentId); err != nil {
+			return err
+		}
+		var saveErr error
+		id, saveErr = s.clusterUpdateLocked(ctx, tx, in)
+		return saveErr
+	})
+	return id, err
+}
+
+func (s *Service) clusterCreateLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterClusterCreateInput) (int64, error) {
 	var (
 		tenantID = tenantIDFromContext(ctx)
 		userID   = userIDFromContext(ctx)
@@ -449,27 +527,7 @@ func (s *Service) clusterSaveLocked(ctx context.Context, tx gdb.TX, in model.Con
 		Sort:          in.Sort,
 		UpdatedBy:     userID,
 	}
-	if in.Id > 0 {
-		var current struct {
-			EnvironmentId int64  `json:"environment_id"`
-			Code          string `json:"code"`
-			DataCenter    string `json:"data_center"`
-		}
-		if err := dao.ConfigCluster.Ctx(ctx).TX(tx).Fields("environment_id,code,data_center").Where(do.ConfigCluster{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
-			return 0, err
-		}
-		if current.EnvironmentId == 0 {
-			return 0, configCenterError("config_center.environment_cluster_not_found")
-		}
-		if current.EnvironmentId != in.EnvironmentId || current.Code != code || current.DataCenter != strings.TrimSpace(in.DataCenter) {
-			return 0, configCenterError("config_center.cluster_immutable")
-		}
-		_, err := dao.ConfigCluster.Ctx(ctx).TX(tx).Where(do.ConfigCluster{TenantId: tenantID, Id: in.Id}).Data(data).Update()
-		if isUniqueViolation(err) {
-			return 0, configCenterError("config_center.cluster_code_exists")
-		}
-		return in.Id, err
-	}
+
 	id := snowflake.GenID()
 	data.Id = id
 	data.TenantId = tenantID
@@ -484,6 +542,64 @@ func (s *Service) clusterSaveLocked(ctx context.Context, tx gdb.TX, in model.Con
 		return 0, configCenterError("config_center.cluster_code_exists")
 	}
 	return id, err
+}
+
+func (s *Service) clusterUpdateLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterClusterUpdateInput) (int64, error) {
+	var (
+		tenantID = tenantIDFromContext(ctx)
+		userID   = userIDFromContext(ctx)
+		code     = strings.TrimSpace(in.Code)
+	)
+	if !clusterPattern.MatchString(code) {
+		return 0, configCenterError("config_center.cluster_code_invalid")
+	}
+	if strings.TrimSpace(in.Name) == "" {
+		return 0, configCenterError("config_center.cluster_name_required")
+	}
+	var environment struct {
+		AppId int64 `json:"app_id"`
+	}
+	if err := dao.ConfigEnvironment.Ctx(ctx).TX(tx).
+		Fields("app_id").
+		Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.EnvironmentId}).
+		Scan(&environment); err != nil && !isConfigCenterNoRows(err) {
+		return 0, err
+	}
+	if environment.AppId == 0 {
+		return 0, configCenterError("config_center.environment_not_found")
+	}
+	if in.Status == 0 {
+		in.Status = 1
+	}
+	data := do.ConfigCluster{
+		EnvironmentId: in.EnvironmentId,
+		Code:          code,
+		Name:          strings.TrimSpace(in.Name),
+		DataCenter:    strings.TrimSpace(in.DataCenter),
+		Status:        in.Status,
+		Sort:          in.Sort,
+		UpdatedBy:     userID,
+	}
+
+	var current struct {
+		EnvironmentId int64  `json:"environment_id"`
+		Code          string `json:"code"`
+		DataCenter    string `json:"data_center"`
+	}
+	if err := dao.ConfigCluster.Ctx(ctx).TX(tx).Fields("environment_id,code,data_center").Where(do.ConfigCluster{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		return 0, err
+	}
+	if current.EnvironmentId == 0 {
+		return 0, configCenterError("config_center.environment_cluster_not_found")
+	}
+	if current.EnvironmentId != in.EnvironmentId || current.Code != code || current.DataCenter != strings.TrimSpace(in.DataCenter) {
+		return 0, configCenterError("config_center.cluster_immutable")
+	}
+	_, err := dao.ConfigCluster.Ctx(ctx).TX(tx).Where(do.ConfigCluster{TenantId: tenantID, Id: in.Id}).Data(data).Update()
+	if isUniqueViolation(err) {
+		return 0, configCenterError("config_center.cluster_code_exists")
+	}
+	return in.Id, err
 }
 
 func (s *Service) ClusterDelete(ctx context.Context, id int64) error {

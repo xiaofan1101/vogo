@@ -93,7 +93,7 @@ func portalAccessTx(ctx context.Context, tx gdb.TX, a model.MemberPortalAuthenti
 }
 
 // AccessRequirements 每个受保护请求都重新读会话和策略。只有本请求下游能复用成功结果。
-func (s *sMember) AccessRequirements(ctx context.Context, a model.MemberPortalAuthenticatedInput, path string) (context.Context, bool, bool, error) {
+func (s *MemberService) AccessRequirements(ctx context.Context, a model.MemberPortalAuthenticatedInput, path string) (context.Context, bool, bool, error) {
 	if a.TenantId == "" || a.MemberId <= 0 || a.Username == "" || a.SessionId == "" || a.SessionVersion <= 0 {
 		return ctx, false, false, memberSessionExpiredError()
 	}

@@ -60,9 +60,9 @@ func TestMissingDeletesAreIdempotentPostgres(t *testing.T) {
 		name string
 		run  func(context.Context) error
 	}{
-		{"member level", func(ctx context.Context) error { return Member().LevelDelete(ctx, []int64{missingID}) }},
-		{"member group", func(ctx context.Context) error { return Member().GroupDelete(ctx, []int64{missingID}) }},
-		{"member menu", func(ctx context.Context) error { return Member().MenuDelete(ctx, []int64{missingID}) }},
+		{"member level", func(ctx context.Context) error { return NewMemberService().LevelDelete(ctx, []int64{missingID}) }},
+		{"member group", func(ctx context.Context) error { return NewMemberService().GroupDelete(ctx, []int64{missingID}) }},
+		{"member menu", func(ctx context.Context) error { return NewMemberService().MenuDelete(ctx, []int64{missingID}) }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error { return test.run(ctx) })

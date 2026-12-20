@@ -66,11 +66,11 @@ func randomDeptIds(count int) []int64 {
 func TestRoleDeptIdsAreCappedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tooMany := randomDeptIds(systemaccess.MaxRoleDeptIds + 1)
-		err := Role().Edit(ctx, &model.RoleEditInput{Name: "部门上限", Code: fmt.Sprintf("dept_cap_%d", snowflake.GenID()), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: tooMany})
+		err := New().Create(ctx, &model.RoleCreateInput{Name: "部门上限", Code: fmt.Sprintf("dept_cap_%d", snowflake.GenID()), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: tooMany})
 		if err == nil || !strings.Contains(err.Error(), "最多") {
 			return fmt.Errorf("saving a role with more than %d departments must be rejected, got %v", systemaccess.MaxRoleDeptIds, err)
 		}
-		if _, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeDept, DeptIds: tooMany}); err == nil || !strings.Contains(err.Error(), "最多") {
+		if _, err := New().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeDept, DeptIds: tooMany}); err == nil || !strings.Contains(err.Error(), "最多") {
 			return fmt.Errorf("previewing more than %d departments must be rejected, got %v", systemaccess.MaxRoleDeptIds, err)
 		}
 		return nil
@@ -87,7 +87,7 @@ func TestRoleSaveRejectsUnknownDeptsBeforeExpandingPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		err = Role().Edit(ctx, &model.RoleEditInput{Name: "未知部门", Code: fmt.Sprintf("dept_unknown_%d", snowflake.GenID()), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: randomDeptIds(300)})
+		err = New().Create(ctx, &model.RoleCreateInput{Name: "未知部门", Code: fmt.Sprintf("dept_unknown_%d", snowflake.GenID()), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: randomDeptIds(300)})
 		if err == nil || !strings.Contains(err.Error(), "无部门数据权限") {
 			return fmt.Errorf("departments outside the tenant must be rejected, got %v", err)
 		}
@@ -130,7 +130,7 @@ func TestDeptExpansionUsesOneQueryAndKeepsSemanticsPostgres(t *testing.T) {
 		}
 
 		before = after
-		preview, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeDept, DeptIds: roots})
+		preview, err := New().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeDept, DeptIds: roots})
 		if err != nil {
 			return err
 		}

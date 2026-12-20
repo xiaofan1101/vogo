@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -39,8 +40,16 @@ export function getCmsDocumentCategoryListApi(params: ListOrder & Record<string,
   );
 }
 
-export function saveCmsDocumentCategoryApi(data: Partial<CmsDocumentApi.CategoryItem>) {
-  return requestClient.post('/admin/cms/doc/category/save', data);
+export function createCmsDocumentCategoryApi(
+  data: CreatePayload<Partial<CmsDocumentApi.CategoryItem>>,
+) {
+  return requestClient.post('/admin/cms/doc/category/create', data);
+}
+
+export function updateCmsDocumentCategoryApi(
+  data: UpdatePayload<Partial<CmsDocumentApi.CategoryItem>>,
+) {
+  return requestClient.post('/admin/cms/doc/category/update', data);
 }
 
 export function deleteCmsDocumentCategoryApi(ids: string[]) {
@@ -59,8 +68,12 @@ export function getCmsDocumentListApi(params: Record<string, any>, options?: Lis
   }>('/admin/cms/doc/list', { params, ...options });
 }
 
-export function saveCmsDocumentApi(data: Partial<CmsDocumentApi.DocumentItem>) {
-  return requestClient.post('/admin/cms/doc/save', data);
+export function createCmsDocumentApi(data: CreatePayload<Partial<CmsDocumentApi.DocumentItem>>) {
+  return requestClient.post('/admin/cms/doc/create', data);
+}
+
+export function updateCmsDocumentApi(data: UpdatePayload<Partial<CmsDocumentApi.DocumentItem>>) {
+  return requestClient.post('/admin/cms/doc/update', data);
 }
 
 export function deleteCmsDocumentApi(ids: string[]) {

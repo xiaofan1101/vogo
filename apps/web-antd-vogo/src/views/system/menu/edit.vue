@@ -9,7 +9,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { editMenuApi, getMenuListApi } from '#/api/system/menu';
+import { createMenuApi, getMenuListApi, updateMenuApi } from '#/api/system/menu';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
@@ -167,7 +167,8 @@ async function handleOk() {
   if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
-    await editMenuApi(menuEditPayload(formState.value, pageMode.value));
+    const { id: recordId, ...writeFields } = menuEditPayload(formState.value, pageMode.value);
+    await (recordId ? updateMenuApi({ ...writeFields, id: recordId }) : createMenuApi(writeFields));
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');

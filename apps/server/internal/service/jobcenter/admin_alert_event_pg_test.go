@@ -39,7 +39,7 @@ func insertJobWithInboxRuleTx(ctx context.Context, tx gdb.TX, environmentID, dep
 	if err != nil {
 		return alertRuleTarget{}, err
 	}
-	ruleID, err := JobCenter().AlertRuleSave(ctx, jobmodel.AlertRuleSaveInput{Name: "alert event admin", JobId: jobID,
+	ruleID, err := Default().AlertRuleCreate(ctx, jobmodel.AlertRuleCreateInput{Name: "alert event admin", JobId: jobID,
 		EventTypes: []string{"failed"}, Channel: alertChannelInbox, Receivers: []string{fmt.Sprint(receiver)},
 		CooldownSeconds: minAlertCooldownSeconds, Enabled: true})
 	return alertRuleTarget{jobID: jobID, ruleID: ruleID, receiver: receiver}, err
@@ -170,7 +170,7 @@ func TestAlertEventListOnlyReturnsEventsInDataScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		list, err := JobCenter().AlertEventList(ctx, jobmodel.AlertEventListInput{
+		list, err := Default().AlertEventList(ctx, jobmodel.AlertEventListInput{
 			PageInput: jobmodel.PageInput{Page: 1, PageSize: 20}, RuleId: fixture.rule.ruleID})
 		if err != nil {
 			return err
@@ -212,14 +212,14 @@ func TestAlertEventRetryRequiresDataScopePostgres(t *testing.T) {
 			name string
 			id   int64
 		}{{"another department's execution", fixture.failedOutOfScope}, {"a rule moved to another department", fixture.failedRuleOutOfScope}} {
-			if err = expectPermissionDenied(JobCenter().AlertEventRetry(ctx, refused.id)); err != nil {
+			if err = expectPermissionDenied(Default().AlertEventRetry(ctx, refused.id)); err != nil {
 				return fmt.Errorf("retrying the event of %s: %w", refused.name, err)
 			}
 			if err = expectAlertEventStateTx(ctx, tx, refused.id, alertStatusFailed, failedAlertRetryCount, failedAlertReason); err != nil {
 				return fmt.Errorf("a refused retry changed the event of %s: %w", refused.name, err)
 			}
 		}
-		if err = JobCenter().AlertEventRetry(ctx, fixture.failedInScope); err != nil {
+		if err = Default().AlertEventRetry(ctx, fixture.failedInScope); err != nil {
 			return fmt.Errorf("an in-scope failed event must be retryable: %w", err)
 		}
 		return expectAlertEventStateTx(ctx, tx, fixture.failedInScope, alertStatusQueued, 0, "")
@@ -233,13 +233,13 @@ func TestAlertEventCancelRequiresDataScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = expectPermissionDenied(JobCenter().AlertEventCancel(ctx, []int64{fixture.queuedOutOfScope}, false)); err != nil {
+		if err = expectPermissionDenied(Default().AlertEventCancel(ctx, []int64{fixture.queuedOutOfScope}, false)); err != nil {
 			return fmt.Errorf("cancelling the event of another department's execution: %w", err)
 		}
 		if err = expectAlertEventStateTx(ctx, tx, fixture.queuedOutOfScope, alertStatusQueued, 0, ""); err != nil {
 			return fmt.Errorf("a refused cancel changed the event: %w", err)
 		}
-		if err = JobCenter().AlertEventCancel(ctx, []int64{fixture.queuedInScope}, false); err != nil {
+		if err = Default().AlertEventCancel(ctx, []int64{fixture.queuedInScope}, false); err != nil {
 			return fmt.Errorf("an in-scope queued event must be cancellable: %w", err)
 		}
 		return expectAlertEventStateTx(ctx, tx, fixture.queuedInScope, alertStatusCancelled, 0, alertReasonCancelledByAdmin)
@@ -270,13 +270,13 @@ func TestRetryingAFailedAlertEventRequeuesItFromScratchPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = JobCenter().AlertEventRetry(ctx, sent); err == nil {
+		if err = Default().AlertEventRetry(ctx, sent); err == nil {
 			return errors.New("a sent event must not be retried")
 		}
 		if err = expectAlertEventStateTx(ctx, tx, sent, alertStatusSent, 0, ""); err != nil {
 			return fmt.Errorf("a refused retry changed the sent event: %w", err)
 		}
-		if err = JobCenter().AlertEventRetry(ctx, failed); err != nil {
+		if err = Default().AlertEventRetry(ctx, failed); err != nil {
 			return fmt.Errorf("retrying a failed event: %w", err)
 		}
 		return expectAlertEventStateTx(ctx, tx, failed, alertStatusQueued, 0, "")
@@ -314,7 +314,7 @@ func TestAlertEventListPagesNewestFirstWithJoinedNamesPostgres(t *testing.T) {
 		}
 		var listed []int64
 		for page := 1; page <= 2; page++ {
-			list, err := JobCenter().AlertEventList(ctx, jobmodel.AlertEventListInput{
+			list, err := Default().AlertEventList(ctx, jobmodel.AlertEventListInput{
 				PageInput: jobmodel.PageInput{Page: page, PageSize: 3}, RuleId: target.ruleID})
 			if err != nil {
 				return err
@@ -332,7 +332,7 @@ func TestAlertEventListPagesNewestFirstWithJoinedNamesPostgres(t *testing.T) {
 		if want := []int64{events[3], events[1], events[2], events[0]}; !slices.Equal(listed, want) {
 			return fmt.Errorf("listed %v, want %v (newest first, same time by id descending)", listed, want)
 		}
-		_, err = JobCenter().AlertEventList(ctx, jobmodel.AlertEventListInput{PageInput: jobmodel.PageInput{Page: 1001, PageSize: 10}})
+		_, err = Default().AlertEventList(ctx, jobmodel.AlertEventListInput{PageInput: jobmodel.PageInput{Page: 1001, PageSize: 10}})
 		return bizfixture.ExpectClientError(err, "common.list_page_beyond_cap")
 	})
 }
@@ -347,12 +347,12 @@ func TestBatchAlertEventCancelRejectsSendingPostgres(t *testing.T) {
 		if _, err = dao.JobAlertEvent.Ctx(ctx).TX(tx).Where(do.JobAlertEvent{Id: id, TenantId: consts.DefaultTenantId}).Data(do.JobAlertEvent{Status: alertStatusSending}).Update(); err != nil {
 			return err
 		}
-		if JobCenter().AlertEventCancel(ctx, []int64{id}, true) == nil || JobCenter().AlertEventCancel(ctx, []int64{fixture.queuedInScope, id}, false) == nil {
+		if Default().AlertEventCancel(ctx, []int64{id}, true) == nil || Default().AlertEventCancel(ctx, []int64{fixture.queuedInScope, id}, false) == nil {
 			return fmt.Errorf("bulk cancellation touched a delivery already sending")
 		}
 		if err := expectAlertEventStateTx(ctx, tx, fixture.queuedInScope, alertStatusQueued, 0, ""); err != nil {
 			return err
 		}
-		return JobCenter().AlertEventCancel(ctx, []int64{id}, false)
+		return Default().AlertEventCancel(ctx, []int64{id}, false)
 	})
 }

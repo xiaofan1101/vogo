@@ -12,7 +12,7 @@ vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => fal
 vi.mock('#/api/system/dept', () => ({ getDeptListApi: vi.fn() }));
 vi.mock('#/api/system/post', () => ({ getPostListApi: vi.fn() }));
 vi.mock('#/api/system/role', () => ({ getRoleListApi: vi.fn() }));
-vi.mock('#/api/system/user', () => ({ editUserApi: api.edit }));
+vi.mock('#/api/system/user', () => ({ createUserApi: api.edit, updateUserApi: api.edit }));
 vi.mock('#/api/system/dict-data', () => ({
   getDictOptionsApi: vi.fn().mockResolvedValue({ items: {} }),
 }));

@@ -86,7 +86,7 @@ func TestOrphanGeneratedExportFilesAreCleanedPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := ExportTask().cleanupExpiredForTenant(ctx, tenantID); err == nil || !strings.Contains(err.Error(), strconv.FormatInt(broken, 10)) {
+	if err := New().cleanupExpiredForTenant(ctx, tenantID); err == nil || !strings.Contains(err.Error(), strconv.FormatInt(broken, 10)) {
 		t.Fatalf("the broken orphan file must be reported, got %v", err)
 	}
 

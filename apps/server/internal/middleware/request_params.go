@@ -46,9 +46,15 @@ func ambiguousRequestParams(r *ghttp.Request) error {
 	if err := ambiguousFormKeys(r.PostForm); err != nil {
 		return err
 	}
+	// GoFrame 默认忽略未声明字段。新增接口明确拒绝顶层主键，包括空值和别名。
+	handler := r.GetServeHandler()
+	rejectID := handler != nil && handler.GetMetaTag("rejectId") == "true"
 	seen := make(map[string]string, len(merged))
 	for key := range merged {
 		canonical := fieldpolicy.CanonicalParamKey(key)
+		if rejectID && canonical == fieldpolicy.CanonicalParamKey("id") {
+			return inputerror.Invalid("common.create_id_forbidden")
+		}
 		if other, exists := seen[canonical]; exists {
 			return inputerror.Invalid("validation.param_duplicate", i18n.Params{"first": other, "second": key})
 		}

@@ -23,11 +23,11 @@ import (
 
 func TestRoleMembersAddAndRemoveUsersPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := Role().AddMembers(ctx, f.Role, []int64{f.User}); err != nil {
+		if err := New().AddMembers(ctx, f.Role, []int64{f.User}); err != nil {
 			return err
 		}
 		// 已经是成员时再次加入不报错，也不产生重复关系。
-		if err := Role().AddMembers(ctx, f.Role, []int64{f.User}); err != nil {
+		if err := New().AddMembers(ctx, f.Role, []int64{f.User}); err != nil {
 			return err
 		}
 		roles, err := systemguard.LoadUserRoleIds(ctx, consts.DefaultTenantId, f.User)
@@ -38,7 +38,7 @@ func TestRoleMembersAddAndRemoveUsersPostgres(t *testing.T) {
 			t.Fatalf("user must hold the role exactly once, got %v", roles)
 		}
 
-		if err := Role().RemoveMembers(ctx, f.Role, []int64{f.User}); err != nil {
+		if err := New().RemoveMembers(ctx, f.Role, []int64{f.User}); err != nil {
 			return err
 		}
 		if roles, err = systemguard.LoadUserRoleIds(ctx, consts.DefaultTenantId, f.User); err != nil {
@@ -48,11 +48,11 @@ func TestRoleMembersAddAndRemoveUsersPostgres(t *testing.T) {
 			t.Fatalf("removed member still holds the role: %v", roles)
 		}
 
-		err = Role().AddMembers(ctx, snowflake.GenID(), []int64{f.User})
+		err = New().AddMembers(ctx, snowflake.GenID(), []int64{f.User})
 		if err == nil || !strings.Contains(err.Error(), "不可分配的角色") {
 			t.Fatalf("a role outside the tenant must be rejected, got %v", err)
 		}
-		err = Role().AddMembers(ctx, f.Role, []int64{snowflake.GenID()})
+		err = New().AddMembers(ctx, f.Role, []int64{snowflake.GenID()})
 		if err == nil || !strings.Contains(err.Error(), "用户不存在") {
 			t.Fatalf("a user outside the tenant must be rejected, got %v", err)
 		}
@@ -105,7 +105,7 @@ func TestRoleMembersRejectRemovingDirectoryGrantedRolePostgres(t *testing.T) {
 				return err
 			}
 		}
-		err := Role().RemoveMembers(ctx, roleID, []int64{f.User})
+		err := New().RemoveMembers(ctx, roleID, []int64{f.User})
 		if err == nil || !strings.Contains(err.Error(), "身份源") {
 			t.Fatalf("removing a role granted by an identity source must say where to change it, got %v", err)
 		}

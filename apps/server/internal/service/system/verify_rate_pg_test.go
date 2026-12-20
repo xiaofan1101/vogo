@@ -26,7 +26,7 @@ func TestOnlyFailedVerificationsCountTowardTheLimitPostgres(t *testing.T) {
 			t.Fatalf("successful verification %d must not be throttled, got %v", attempt, err)
 		}
 	}
-	if err := systemauth.Auth().UnlockScreen(ctx, password); err != nil {
+	if err := systemauth.New().UnlockScreen(ctx, password); err != nil {
 		t.Fatalf("a successful unlock must not be throttled either, got %v", err)
 	}
 	for attempt := 0; attempt < systemcredential.CurrentPasswordAccountLimit; attempt++ {
@@ -45,16 +45,16 @@ func TestOnlyWrongCodesCountTowardTheAccountMfaLimitPostgres(t *testing.T) {
 	account := newMfaTestAccount(t, "Mfa-Rate-Pass-7731!")
 	account.session = bizctx.WithValues(account.session, bizctx.Values{ClientIP: fmt.Sprintf("203.0.113.%d", snowflake.GenID()%250)})
 	secret, _, step := enableAccountMfa(t, account)
-	if _, err := systemuser.AccountMfa().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step+1)); err != nil {
+	if _, err := systemuser.NewAccountMfaService().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step+1)); err != nil {
 		t.Fatalf("regenerating recovery codes with a fresh code must work, got %v", err)
 	}
 
 	for attempt := 0; attempt < systemcredential.CurrentPasswordAccountLimit; attempt++ {
-		if _, err := systemuser.AccountMfa().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step-5)); err == nil || !strings.Contains(err.Error(), "动态码不正确") {
+		if _, err := systemuser.NewAccountMfaService().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step-5)); err == nil || !strings.Contains(err.Error(), "动态码不正确") {
 			t.Fatalf("wrong code %d must fail as a wrong code (successful codes must not use up the limit), got %v", attempt, err)
 		}
 	}
-	if _, err := systemuser.AccountMfa().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step+2)); err == nil || !strings.Contains(err.Error(), "验证尝试过于频繁") {
+	if _, err := systemuser.NewAccountMfaService().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step+2)); err == nil || !strings.Contains(err.Error(), "验证尝试过于频繁") {
 		t.Fatalf("after the limit of wrong codes the next attempt must be throttled, got %v", err)
 	}
 }

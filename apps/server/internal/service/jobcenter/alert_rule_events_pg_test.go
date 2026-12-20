@@ -20,21 +20,21 @@ import (
 )
 
 // inboxRuleWithEventsTx 建一条关联任务的站内信规则（接收人为 fixture 的两个用户），让任务失败一次产生两条待投递事件。
-func inboxRuleWithEventsTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (jobmodel.AlertRuleSaveInput, []entity.JobAlertEvent, error) {
+func inboxRuleWithEventsTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (jobmodel.AlertRuleUpdateInput, []entity.JobAlertEvent, error) {
 	environment, err := insertTaskEnvironmentTx(ctx, tx)
 	if err != nil {
-		return jobmodel.AlertRuleSaveInput{}, nil, err
+		return jobmodel.AlertRuleUpdateInput{}, nil, err
 	}
 	job, err := insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, HandlerType: "http"})
 	if err != nil {
-		return jobmodel.AlertRuleSaveInput{}, nil, err
+		return jobmodel.AlertRuleUpdateInput{}, nil, err
 	}
-	input := jobmodel.AlertRuleSaveInput{Name: "r18 rule", JobId: job, EventTypes: []string{"failed"}, Channel: alertChannelInbox,
-		Receivers: []string{fmt.Sprint(f.User), fmt.Sprint(f.Actor)}, CooldownSeconds: minAlertCooldownSeconds, Enabled: true}
-	if input.Id, err = JobCenter().AlertRuleSave(ctx, input); err != nil {
+	input := jobmodel.AlertRuleUpdateInput{AlertRuleCreateInput: jobmodel.AlertRuleCreateInput{Name: "r18 rule", JobId: job, EventTypes: []string{"failed"}, Channel: alertChannelInbox,
+		Receivers: []string{fmt.Sprint(f.User), fmt.Sprint(f.Actor)}, CooldownSeconds: minAlertCooldownSeconds, Enabled: true}}
+	if input.Id, err = Default().AlertRuleCreate(ctx, input.AlertRuleCreateInput); err != nil {
 		return input, nil, err
 	}
-	output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+	output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 	if err != nil {
 		return input, nil, err
 	}
@@ -77,7 +77,7 @@ func TestDeletingAnAlertRuleCancelsItsPendingEventsPostgres(t *testing.T) {
 		if err = setAlertEventStatusTx(ctx, tx, events[1].Id, alertStatusFailed); err != nil {
 			return err
 		}
-		if err = JobCenter().AlertRuleDelete(ctx, []int64{rule.Id}); err != nil {
+		if err = Default().AlertRuleDelete(ctx, []int64{rule.Id}); err != nil {
 			return err
 		}
 		for _, event := range events {
@@ -109,7 +109,7 @@ func TestRetryRequiresAnEnabledRuleThatStillHasTheReceiverPostgres(t *testing.T)
 			return err
 		}
 		rule.Receivers = []string{fmt.Sprint(f.User)}
-		if _, err = JobCenter().AlertRuleSave(ctx, rule); err != nil {
+		if _, err = Default().AlertRuleUpdate(ctx, rule); err != nil {
 			return err
 		}
 		current, err := alertEventStatusTx(ctx, tx, removed)
@@ -122,16 +122,16 @@ func TestRetryRequiresAnEnabledRuleThatStillHasTheReceiverPostgres(t *testing.T)
 		if err = setAlertEventStatusTx(ctx, tx, removed, alertStatusFailed); err != nil {
 			return err
 		}
-		if err = JobCenter().AlertEventRetry(ctx, removed); err == nil {
+		if err = Default().AlertEventRetry(ctx, removed); err == nil {
 			return fmt.Errorf("an event for a receiver removed from the rule must not be retried")
 		}
 		if err = setAlertEventStatusTx(ctx, tx, kept, alertStatusFailed); err != nil {
 			return err
 		}
-		if err = JobCenter().AlertEventRetry(ctx, kept); err != nil {
+		if err = Default().AlertEventRetry(ctx, kept); err != nil {
 			return fmt.Errorf("a failed event of an enabled rule must still be retryable: %w", err)
 		}
-		if err = JobCenter().AlertRuleStatus(ctx, []int64{rule.Id}, false); err != nil {
+		if err = Default().AlertRuleStatus(ctx, []int64{rule.Id}, false); err != nil {
 			return err
 		}
 		if current, err = alertEventStatusTx(ctx, tx, kept); err != nil {
@@ -143,7 +143,7 @@ func TestRetryRequiresAnEnabledRuleThatStillHasTheReceiverPostgres(t *testing.T)
 		if err = setAlertEventStatusTx(ctx, tx, kept, alertStatusFailed); err != nil {
 			return err
 		}
-		if err = JobCenter().AlertEventRetry(ctx, kept); err == nil {
+		if err = Default().AlertEventRetry(ctx, kept); err == nil {
 			return fmt.Errorf("an event of a disabled rule must not be retried")
 		}
 		return nil
@@ -173,7 +173,7 @@ func TestWebhookReceiversAreMaskedAndKeptOnSavePostgres(t *testing.T) {
 			CooldownSeconds: minAlertCooldownSeconds, Status: jobmodel.StatusEnabled}).Insert(); err != nil {
 			return err
 		}
-		list, err := JobCenter().AlertRuleList(ctx, jobmodel.AlertRuleListInput{PageInput: jobmodel.PageInput{Page: 1, PageSize: 20}, JobId: job})
+		list, err := Default().AlertRuleList(ctx, jobmodel.AlertRuleListInput{PageInput: jobmodel.PageInput{Page: 1, PageSize: 20}, JobId: job})
 		if err != nil {
 			return err
 		}
@@ -184,8 +184,7 @@ func TestWebhookReceiversAreMaskedAndKeptOnSavePostgres(t *testing.T) {
 		if strings.Contains(masked, "secret-token") || !strings.HasPrefix(masked, "https://1.1.1.1/***") {
 			return fmt.Errorf("even a manager must only see the masked webhook, got %q", masked)
 		}
-		if _, err = JobCenter().AlertRuleSave(ctx, jobmodel.AlertRuleSaveInput{Id: ruleID, Name: "renamed", JobId: job, EventTypes: []string{"failed"},
-			Channel: alertChannelWebhook, Receivers: []string{masked}, CooldownSeconds: minAlertCooldownSeconds, Enabled: true}); err != nil {
+		if _, err = Default().AlertRuleUpdate(ctx, jobmodel.AlertRuleUpdateInput{Id: ruleID, AlertRuleCreateInput: jobmodel.AlertRuleCreateInput{Name: "renamed", JobId: job, EventTypes: []string{"failed"}, Channel: alertChannelWebhook, Receivers: []string{masked}, CooldownSeconds: minAlertCooldownSeconds, Enabled: true}}); err != nil {
 			return fmt.Errorf("saving the unchanged masked receiver must keep it: %w", err)
 		}
 		var stored entity.JobAlertRule

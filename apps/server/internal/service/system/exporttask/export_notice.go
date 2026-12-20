@@ -90,7 +90,9 @@ func exportNoticeText(task entity.SysExportTask, outcome exportOutcome) notifica
 
 // notifyExportFinished 给提交人发站内信；通知失败只记日志，不影响导出结果。
 func notifyExportFinished(ctx context.Context, task entity.SysExportTask, outcome exportOutcome) {
-	if err := notificationservice.Notice().RecordSystemInbox(ctx, task.TenantId, "task", exportNoticeKey(task), task.CreatedBy, exportNoticeText(task, outcome)); err != nil {
+	if err := noticeSvc.RecordSystemInbox(ctx, task.TenantId, "task", exportNoticeKey(task), task.CreatedBy, exportNoticeText(task, outcome)); err != nil {
 		g.Log().Warningf(ctx, "发送导出完成通知失败 task=%d error=%s", task.Id, safelog.DiagnosticError(err))
 	}
 }
+
+var noticeSvc = notificationservice.NewNoticeService()

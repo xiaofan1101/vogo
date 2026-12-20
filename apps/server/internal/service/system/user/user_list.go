@@ -29,7 +29,7 @@ import (
 )
 
 // List 获取用户分页列表
-func (s *sUser) List(ctx context.Context, req *model.UserListInput) (*model.UserListOutput, error) {
+func (s *UserService) List(ctx context.Context, req *model.UserListInput) (*model.UserListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 	var result *model.UserListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -40,7 +40,7 @@ func (s *sUser) List(ctx context.Context, req *model.UserListInput) (*model.User
 	return result, err
 }
 
-func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.UserListInput) (*model.UserListOutput, error) {
+func (s *UserService) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.UserListInput) (*model.UserListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -303,7 +303,7 @@ func formatOptionalGTime(value *gtime.Time) string {
 	return value.Time.Format("2006-01-02 15:04:05")
 }
 
-func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (*systemcsvio.CSVDownload, int64, error) {
+func (s *UserService) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (*systemcsvio.CSVDownload, int64, error) {
 	return systemaccess.PrepareFieldCSVDownload(ctx, "system:user", func(writer *systemcsvio.CsvDownloadWriter) error {
 		if err := writer.Write(systemaccess.ExportFieldColumns["user"]); err != nil {
 			return err
@@ -346,7 +346,7 @@ func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (
 	})
 }
 
-func (s *sUser) ExportCSVPage(ctx context.Context, input model.UserCSVExportInput, page int) (*model.UserListOutput, error) {
+func (s *UserService) ExportCSVPage(ctx context.Context, input model.UserCSVExportInput, page int) (*model.UserListOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result *model.UserListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {

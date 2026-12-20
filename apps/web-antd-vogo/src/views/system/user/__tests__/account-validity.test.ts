@@ -29,7 +29,8 @@ vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
 vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { roles: [], userId: '1' } }) }));
 vi.mock('#/api/system/user', () => ({
   deleteUserApi: vi.fn(),
-  editUserApi: api.edit,
+  createUserApi: api.edit,
+  updateUserApi: api.edit,
   getUserListApi: api.list,
   importUsersApi: vi.fn(),
   lockUserApi: vi.fn(),

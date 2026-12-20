@@ -5,7 +5,7 @@ import { reactive, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { saveConfigNamespaceApi } from '#/api/config-center';
+import { createConfigNamespaceApi, updateConfigNamespaceApi } from '#/api/config-center';
 import { $t } from '#/locales';
 
 import { useConfigSave } from '../use-config-save';
@@ -48,11 +48,15 @@ async function saveNamespace() {
     return;
   }
   await withSave(
-    () =>
-      saveConfigNamespaceApi({
+    () => {
+      const { id: recordId, ...writeFields } = {
         ...namespaceForm,
         clusterId,
-      }),
+      };
+      return recordId
+        ? updateConfigNamespaceApi({ ...writeFields, id: recordId })
+        : createConfigNamespaceApi(writeFields);
+    },
     () => (namespaceOpen.value = false),
     props.reload,
   );

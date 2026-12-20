@@ -17,7 +17,7 @@ func TestGenerationNamesRejectPathTraversal(t *testing.T) {
 			t.Errorf("module name %q was accepted", module)
 		}
 	}
-	for _, table := range []string{"../admin_user", "admin-user", "Admin", "a b", ""} {
+	for _, table := range []string{"../admin_user", "admin-user", "Admin", "a b", "", "system_123", "system_func", "system_main", "system_order_test"} {
 		if err := validateGenNames("system", table); err == nil {
 			t.Errorf("table name %q was accepted", table)
 		}
@@ -94,6 +94,12 @@ func TestRenderedArtifactsAreMarkedBoundedAndContained(t *testing.T) {
 	contents := map[string]string{}
 	for _, artifact := range artifacts {
 		contents[artifact.spec.Name] = string(artifact.content)
+		if artifact.spec.Name == "interface.go" {
+			if !strings.HasPrefix(string(artifact.content), goFrameInterfaceHeader) {
+				t.Error("GoFrame interface header missing")
+			}
+			continue
+		}
 		if !artifact.spec.merged() && !strings.Contains(string(artifact.content), "vogo:generated") {
 			t.Errorf("%s does not carry the generator marker", artifact.spec.Name)
 		}
@@ -106,7 +112,7 @@ func TestRenderedArtifactsAreMarkedBoundedAndContained(t *testing.T) {
 	if err := validateArtifactPaths(generationArtifacts(escaped)); err == nil {
 		t.Fatal("artifacts outside the generation roots were accepted")
 	}
-	if !strings.Contains(contents["api.go"], `v:"required|max-length:100`) || !strings.Contains(contents["api.go"], `max-length:64`) {
+	if !strings.Contains(contents["api_delete.go"], `v:"required|max-length:100`) || !strings.Contains(contents["api.go"], `max-length:64`) {
 		t.Fatalf("generated API must bound batch ids and string lengths:\n%s", contents["api.go"])
 	}
 	if !strings.Contains(contents["service.go"], "batchids.NormalizeInt64") {

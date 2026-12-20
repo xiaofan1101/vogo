@@ -5,7 +5,10 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { getLockScreenPreferencesApi, saveLockScreenPreferencesApi } from '#/api/core/lock-screen';
+import {
+  getLockScreenPreferencesApi,
+  updateLockScreenPreferencesApi,
+} from '#/api/core/lock-screen';
 import LockScreenImagePicker from '#/components/lock-screen-image-picker.vue';
 import {
   allowedAutoLockMinutes,
@@ -79,7 +82,7 @@ async function save() {
   saving.value = true;
   try {
     const minutes = autoLockChoice.value === FOLLOW_TENANT ? null : autoLockChoice.value;
-    await saveLockScreenPreferencesApi({
+    await updateLockScreenPreferencesApi({
       autoLockMinutes: minutes,
       settings: allowed.value && custom.value ? { ...settings } : null,
     });

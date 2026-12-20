@@ -153,7 +153,7 @@ type CommercePaymentProviderConfigItem struct {
 	PlatformPublicKeyConfigured  bool
 }
 
-type CommercePaymentConfigSaveInput struct {
+type CommercePaymentConfigUpdateInput struct {
 	Code               string
 	Name               string
 	Enabled            bool
@@ -173,7 +173,7 @@ type CommercePaymentConfigSaveInput struct {
 	CallbackSecret     string
 }
 
-type CommercePaymentConfigSaveOutput struct{}
+type CommercePaymentConfigUpdateOutput struct{}
 
 type CommerceRefundListInput struct {
 	Page     int
@@ -298,14 +298,18 @@ type CommerceContractItem struct {
 	CreatedAt     string `json:"created_at"`
 }
 
-type CommerceContractSaveInput struct {
-	Id            string
+type CommerceContractCreateInput struct {
 	OrderId       string
 	Name          string
 	AttachmentId  string
 	AttachmentUrl string
 	Status        string
 	Remark        string
+}
+
+type CommerceContractUpdateInput struct {
+	Id string
+	CommerceContractCreateInput
 }
 
 type CommerceContractSaveOutput struct {

@@ -26,7 +26,11 @@ import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { attachmentPreviews, generatedFieldRule, parseJsonField } from '#/utils/generated-form';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
-import { editGenControlMatrixApi, getGenControlMatrixDetailApi } from './api';
+import {
+  createGenControlMatrixApi,
+  getGenControlMatrixDetailApi,
+  updateGenControlMatrixApi,
+} from './api';
 
 defineOptions({ name: 'GenControlMatrixEdit' });
 
@@ -124,10 +128,13 @@ async function handleSubmit() {
       uploading.value.size > 0
     )
       return;
-    await editGenControlMatrixApi({
+    const { id: recordId, ...fields } = {
       ...formData.value,
       payload: parseJsonField(formData.value.payload),
-    });
+    };
+    await (recordId
+      ? updateGenControlMatrixApi({ ...fields, id: recordId })
+      : createGenControlMatrixApi(fields));
     message.success($t('ui.actionMessage.operationSuccess'));
     if (opened === openCount) open.value = false;
     emit('success');

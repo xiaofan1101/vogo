@@ -34,7 +34,7 @@ func TestDeletingParentAndChildMenusTogetherPostgres(t *testing.T) {
 				return err
 			}
 		}
-		if err := systemmenu.Menu().Delete(ctx, []int64{parent, child}); err != nil {
+		if err := systemmenu.New().Delete(ctx, []int64{parent, child}); err != nil {
 			return fmt.Errorf("deleting a parent menu together with its child: %w", err)
 		}
 		active, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId}).WhereIn("id", []int64{parent, child}).Count()
@@ -61,7 +61,7 @@ func TestDeletingUserWithOnlyHistoricalReferencesPostgres(t *testing.T) {
 		if _, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Data(do.AdminNoticeRecipient{Id: receiptID, TenantId: consts.DefaultTenantId, NoticeId: noticeID, UserId: f.User}).Insert(); err != nil {
 			return err
 		}
-		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.Default().Delete(ctx, []int64{f.User}); err != nil {
 			return fmt.Errorf("a user with only historical references must be deleted: %w", err)
 		}
 		active, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Count()

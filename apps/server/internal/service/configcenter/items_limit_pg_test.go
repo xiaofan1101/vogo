@@ -31,19 +31,19 @@ func TestConfigItemWritesRespectNamespaceLimitPostgres(t *testing.T) {
 			return err
 		}
 
-		if _, err := ConfigCenter().ItemSave(ctx, model.ConfigCenterItemSaveInput{NamespaceId: fx.sourceNamespace, Key: "brand.new", Value: "1", ValueType: "string"}); !isNamespaceItemLimitError(err) {
+		if _, err := New().ItemCreate(ctx, model.ConfigCenterItemCreateInput{NamespaceId: fx.sourceNamespace, Key: "brand.new", Value: "1", ValueType: "string"}); !isNamespaceItemLimitError(err) {
 			t.Errorf("adding an item to a full namespace must be rejected, got %v", err)
 		}
-		if _, err := ConfigCenter().ItemSave(ctx, model.ConfigCenterItemSaveInput{Id: fx.sourcePlainItem, NamespaceId: fx.sourceNamespace, Key: "timeout", Value: "5000", ValueType: "number"}); err != nil {
+		if _, err := New().ItemUpdate(ctx, model.ConfigCenterItemUpdateInput{Id: fx.sourcePlainItem, ConfigCenterItemCreateInput: model.ConfigCenterItemCreateInput{NamespaceId: fx.sourceNamespace, Key: "timeout", Value: "5000", ValueType: "number"}}); err != nil {
 			t.Errorf("updating an existing item of a full namespace must be allowed: %v", err)
 		}
 
-		if _, err := ConfigCenter().ItemImport(ctx, fx.sourceNamespace, "cover", []model.ConfigCenterImportItem{
+		if _, err := New().ItemImport(ctx, fx.sourceNamespace, "cover", []model.ConfigCenterImportItem{
 			{Key: "timeout", Value: "6000", ValueType: "number"}, {Key: "brand.new", Value: "1", ValueType: "string"},
 		}); !isNamespaceItemLimitError(err) {
 			t.Errorf("importing a new key into a full namespace must be rejected, got %v", err)
 		}
-		if changed, err := ConfigCenter().ItemImport(ctx, fx.sourceNamespace, "cover", []model.ConfigCenterImportItem{{Key: "timeout", Value: "6000", ValueType: "number"}}); err != nil || changed != 1 {
+		if changed, err := New().ItemImport(ctx, fx.sourceNamespace, "cover", []model.ConfigCenterImportItem{{Key: "timeout", Value: "6000", ValueType: "number"}}); err != nil || changed != 1 {
 			t.Errorf("importing only existing keys into a full namespace must be allowed, changed=%d err=%v", changed, err)
 		}
 
@@ -61,7 +61,7 @@ func TestConfigItemWritesRespectNamespaceLimitPostgres(t *testing.T) {
 			return err
 		}
 		sync := func(itemIDs ...int64) error {
-			_, err := ConfigCenter().ItemSync(ctx, model.ConfigCenterItemSyncInput{SourceNamespaceId: fx.sourceNamespace, TargetClusterIds: []int64{fx.targetCluster}, ItemIds: itemIDs, Strategy: "cover"})
+			_, err := New().ItemSync(ctx, model.ConfigCenterItemSyncInput{SourceNamespaceId: fx.sourceNamespace, TargetClusterIds: []int64{fx.targetCluster}, ItemIds: itemIDs, Strategy: "cover"})
 			return err
 		}
 		if err := sync(); !isNamespaceItemLimitError(err) {
@@ -78,13 +78,13 @@ func TestConfigItemWritesRespectNamespaceLimitPostgres(t *testing.T) {
 		if err := prepareConfigRestorationTx(ctx, fx.tx, "config_item", restored); !isNamespaceItemLimitError(err) {
 			t.Errorf("restoring an item into a full namespace must be rejected, got %v", err)
 		}
-		if err := ConfigCenter().ItemDelete(ctx, fx.sourceNamespace, []int64{fx.sourcePlainItem}); err != nil {
+		if err := New().ItemDelete(ctx, fx.sourceNamespace, []int64{fx.sourcePlainItem}); err != nil {
 			return err
 		}
 		if err := prepareConfigRestorationTx(ctx, fx.tx, "config_item", restored); err != nil {
 			t.Errorf("restoring an item once the namespace has room must be allowed: %v", err)
 		}
-		if _, err := ConfigCenter().ItemSave(ctx, model.ConfigCenterItemSaveInput{NamespaceId: fx.sourceNamespace, Key: "brand.new", Value: "1", ValueType: "string"}); err != nil {
+		if _, err := New().ItemCreate(ctx, model.ConfigCenterItemCreateInput{NamespaceId: fx.sourceNamespace, Key: "brand.new", Value: "1", ValueType: "string"}); err != nil {
 			t.Errorf("adding an item once the namespace has room must be allowed: %v", err)
 		}
 		return nil

@@ -83,14 +83,14 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 		}
 	})
 
-	maxAttempts := systemconfig.Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 5)
+	maxAttempts := systemconfig.New().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 5)
 	if maxAttempts < 2 || maxAttempts+3 > systemcredential.LocalLoginAccountLimit {
 		t.Fatalf("integration test requires 2 <= security.login.maxFailedAttempts <= %d, got %d", systemcredential.LocalLoginAccountLimit-3, maxAttempts)
 	}
 	attacker := bizfixture.LoginContextFromIP(tenantID)
 	owner := bizfixture.LoginContextFromIP(tenantID)
 	login := func(ctx context.Context, password string) error {
-		_, err := systemauth.Auth().Login(ctx, model.LoginInput{Username: username, Password: password, TenantID: tenantID})
+		_, err := systemauth.New().Login(ctx, model.LoginInput{Username: username, Password: password, TenantID: tenantID})
 		return err
 	}
 
@@ -110,7 +110,7 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	}
 
 	manualLockUntil := gtime.Now().Add(time.Hour)
-	if err := systemuser.User().Lock(ctx, userID, manualLockUntil); err != nil {
+	if err := systemuser.Default().Lock(ctx, userID, manualLockUntil); err != nil {
 		t.Fatal(err)
 	}
 	if version := loadAdminSessionVersion(t, ctx, tenantID, userID); version < 2 {
@@ -119,7 +119,7 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	if err := login(owner, password); err == nil || !strings.Contains(err.Error(), "账号已被锁定") {
 		t.Fatalf("a manual lock must stop every IP, got %v", err)
 	}
-	if err := systemuser.User().Unlock(ctx, userID); err != nil {
+	if err := systemuser.Default().Unlock(ctx, userID); err != nil {
 		t.Fatal(err)
 	}
 	if err := login(attacker, password); err != nil {
@@ -141,13 +141,13 @@ func TestLoginFailureLockTreatsUnknownUsernamesTheSamePostgres(t *testing.T) {
 		}
 	})
 	ctx := bizfixture.LoginContextFromIP(tenantID)
-	maxAttempts := systemconfig.Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 5)
+	maxAttempts := systemconfig.New().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 5)
 	for range maxAttempts {
-		if _, err := systemauth.Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: tenantID}); err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
+		if _, err := systemauth.New().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: tenantID}); err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
 			t.Fatalf("an unknown username must fail as a wrong password, got %v", err)
 		}
 	}
-	if _, err := systemauth.Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: tenantID}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
+	if _, err := systemauth.New().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: tenantID}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 		t.Fatalf("an unknown username must be paused like an existing one, got %v", err)
 	}
 }

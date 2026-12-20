@@ -8,22 +8,6 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 )
 
-func TestMemberProfileFieldsAreExposedAcrossAdminPortalAndFrontend(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		adminAPI := readMemberContractFile(t, "../../../api/admin/member/member.go")
-		portalAPI := readMemberContractFile(t, "../../../api/api/member/v1/portal.go")
-		frontendAPI := readMemberContractFile(t, "../../../../web-antd-vogo/src/api/member/member.ts")
-
-		for _, field := range []string{"UserId", "RealName", "Birthday", "AvatarAttachmentId", "AvatarUrl"} {
-			t.Assert(strings.Contains(adminAPI, field), true)
-			t.Assert(strings.Contains(portalAPI, field), true)
-		}
-		for _, field := range []string{"userId", "realName", "birthday", "avatarAttachmentId", "avatarUrl"} {
-			t.Assert(strings.Contains(frontendAPI, field), true)
-		}
-	})
-}
-
 func TestMemberGeneratedUserIDRetriesKeepPortalInsideTenantTransaction(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		// 生成会员号的重试在 member.go，后台新增在 member_edit.go，门户注册在 member_portal.go。

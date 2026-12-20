@@ -143,7 +143,7 @@ func TestMemberPasswordResetSendDoesNotRevealMembersPostgres(t *testing.T) {
 				in.Phone, in.Username = memberResetPhone(), fmt.Sprintf("missing_%d", snowflake.GenID())
 			}
 			before := len(*deliveries)
-			out, err := Member().SendPasswordResetCode(ctx, in)
+			out, err := NewMemberService().SendPasswordResetCode(ctx, in)
 			if err != nil {
 				return fmt.Errorf("%s: send must answer like every other member, got %w", tc.name, err)
 			}
@@ -174,7 +174,7 @@ func TestMemberPasswordResetSendRequiresCaptchaPostgres(t *testing.T) {
 			return err
 		}
 		in := model.MemberPasswordResetSendInput{TenantID: consts.DefaultTenantId, Channel: passwordreset.ChannelSMS, Phone: phone}
-		if _, err := Member().SendPasswordResetCode(ctx, in); gerror.Code(err).Code() != consts.CodeCaptchaRequired {
+		if _, err := NewMemberService().SendPasswordResetCode(ctx, in); gerror.Code(err).Code() != consts.CodeCaptchaRequired {
 			return fmt.Errorf("missing captcha: want code %d, got %v", consts.CodeCaptchaRequired, err)
 		}
 		challenge, err := captcha.Issue(ctx)
@@ -183,14 +183,14 @@ func TestMemberPasswordResetSendRequiresCaptchaPostgres(t *testing.T) {
 		}
 		// 答案只由验证码字母表里的字符组成，"!!!!!" 不可能答对。
 		in.CaptchaID, in.CaptchaAnswer = challenge.ID, "!!!!!"
-		if _, err := Member().SendPasswordResetCode(ctx, in); gerror.Code(err).Code() != consts.CodeCaptchaInvalid {
+		if _, err := NewMemberService().SendPasswordResetCode(ctx, in); gerror.Code(err).Code() != consts.CodeCaptchaInvalid {
 			return fmt.Errorf("wrong captcha: want code %d, got %v", consts.CodeCaptchaInvalid, err)
 		}
 		if len(*deliveries) != 0 {
 			return fmt.Errorf("no code may be sent without a passed captcha, got %d deliveries", len(*deliveries))
 		}
 		skipMemberPasswordResetCaptcha(t)
-		if _, err := Member().SendPasswordResetCode(ctx, in); err != nil {
+		if _, err := NewMemberService().SendPasswordResetCode(ctx, in); err != nil {
 			return fmt.Errorf("failed captchas must not use up the send interval: %w", err)
 		}
 		if len(*deliveries) != 1 || (*deliveries)[0].Receiver != phone {
@@ -217,7 +217,7 @@ func TestMemberPasswordResetByCodePostgres(t *testing.T) {
 				return err
 			}
 			before := len(*deliveries)
-			if _, err := Member().SendPasswordResetCode(ctx, model.MemberPasswordResetSendInput{TenantID: consts.DefaultTenantId, Channel: channel, Phone: phone, Username: username}); err != nil {
+			if _, err := NewMemberService().SendPasswordResetCode(ctx, model.MemberPasswordResetSendInput{TenantID: consts.DefaultTenantId, Channel: channel, Phone: phone, Username: username}); err != nil {
 				return err
 			}
 			if len(*deliveries) != before+1 {
@@ -230,11 +230,11 @@ func TestMemberPasswordResetByCodePostgres(t *testing.T) {
 			}
 			const newPassword = "Member-New-Pass-7395!"
 			reset := model.MemberPasswordResetInput{TenantID: consts.DefaultTenantId, Channel: channel, Phone: phone, Username: username, Code: wrong, NewPassword: newPassword}
-			if err := Member().ResetPasswordByCode(ctx, reset); err == nil || !hasErrorKey(err, "member_auth.password_reset_code_invalid") {
+			if err := NewMemberService().ResetPasswordByCode(ctx, reset); err == nil || !hasErrorKey(err, "member_auth.password_reset_code_invalid") {
 				return fmt.Errorf("%s: a wrong code must be rejected, got %v", channel, err)
 			}
 			reset.Code = code
-			if err := Member().ResetPasswordByCode(ctx, reset); err != nil {
+			if err := NewMemberService().ResetPasswordByCode(ctx, reset); err != nil {
 				return fmt.Errorf("%s: the right code must reset the password: %w", channel, err)
 			}
 			stored, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Id: memberID}).Value("password")
@@ -250,7 +250,7 @@ func TestMemberPasswordResetByCodePostgres(t *testing.T) {
 				return fmt.Errorf("%s: reset must be audited once, got %d (%v)", channel, events, err)
 			}
 			reset.NewPassword = "Member-Another-Pass-4826!"
-			if err := Member().ResetPasswordByCode(ctx, reset); err == nil || !hasErrorKey(err, "member_auth.password_reset_code_invalid") {
+			if err := NewMemberService().ResetPasswordByCode(ctx, reset); err == nil || !hasErrorKey(err, "member_auth.password_reset_code_invalid") {
 				return fmt.Errorf("%s: a used code must not reset again, got %v", channel, err)
 			}
 		}

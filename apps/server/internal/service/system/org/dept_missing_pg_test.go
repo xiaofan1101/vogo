@@ -19,7 +19,7 @@ import (
 // 修复前检查是否同步部门的查询把数据库的「没有行」原样返回，接口报 500「系统内部错误」。
 func TestDeptStatusReportsMissingDeptPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture) error {
-		err := Dept().SetStatus(ctx, []int64{snowflake.GenID()}, consts.StatusDisabled)
+		err := NewDeptService().SetStatus(ctx, []int64{snowflake.GenID()}, consts.StatusDisabled)
 		return bizfixture.ExpectClientError(err, "dept.not_found")
 	})
 }
@@ -27,7 +27,7 @@ func TestDeptStatusReportsMissingDeptPostgres(t *testing.T) {
 // 删除不存在的部门同样提示「部门不存在」，不报 500。
 func TestDeptDeleteReportsMissingDeptPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture) error {
-		err := Dept().Delete(ctx, []int64{snowflake.GenID()})
+		err := NewDeptService().Delete(ctx, []int64{snowflake.GenID()})
 		return bizfixture.ExpectClientError(err, "dept.not_found")
 	})
 }
@@ -51,10 +51,10 @@ func TestBatchDeptDeleteOnlyEmptyLeavesPostgres(t *testing.T) {
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: child, TenantId: consts.DefaultTenantId}).Data(do.AdminDept{Pid: parent, TreePath: fmt.Sprintf("0/%d/", parent)}).Update(); err != nil {
 			return err
 		}
-		if err := Dept().Delete(ctx, []int64{parent, child}); err == nil {
+		if err := NewDeptService().Delete(ctx, []int64{parent, child}); err == nil {
 			return fmt.Errorf("cannot delete a parent and its child together")
 		}
-		if err := Dept().Delete(ctx, []int64{second, child}); err != nil {
+		if err := NewDeptService().Delete(ctx, []int64{second, child}); err != nil {
 			return err
 		}
 		count, err := dao.AdminDept.Ctx(ctx).TX(tx).WhereIn("id", []int64{child, second, parent}).Count()

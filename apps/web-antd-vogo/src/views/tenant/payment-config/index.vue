@@ -5,7 +5,10 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { getCommercePaymentConfigApi, saveCommercePaymentConfigApi } from '#/api/platform/commerce';
+import {
+  getCommercePaymentConfigApi,
+  updateCommercePaymentConfigApi,
+} from '#/api/platform/commerce';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
@@ -65,7 +68,7 @@ async function handleSave() {
   const form = currentForm.value || emptyForm(activeCode.value);
   saving.value = true;
   try {
-    await saveCommercePaymentConfigApi(form);
+    await updateCommercePaymentConfigApi(form);
     message.success($t('tenant.paymentConfig.saveSuccess'));
     await loadData();
   } finally {

@@ -1,33 +1,13 @@
 package job
 
 import (
-	"context"
 	"strings"
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/api/job/v1"
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
-	jobcenterService "vogo/internal/service/jobcenter"
 )
-
-var Job = cJob{}
-
-type cJob struct{}
-
-func (c *cJob) Trigger(ctx context.Context, req *v1.TriggerReq) (*v1.TriggerRes, error) {
-	service := jobcenterService.JobCenter()
-	identity, err := service.ManagedTrigger(ctx)
-	if err != nil {
-		return nil, err
-	}
-	data, err := service.TriggerAPI(ctx, identity, req.RequestId, req.Params)
-	if err != nil {
-		return nil, err
-	}
-	return &v1.TriggerRes{ExecutionId: data.ExecutionId, Accepted: true}, nil
-}
 
 func bearerToken(r *ghttp.Request) string {
 	if r == nil {

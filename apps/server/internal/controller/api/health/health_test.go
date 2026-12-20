@@ -16,7 +16,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
 
-	v1 "vogo/api/api/health/v1"
+	healthv1 "vogo/api/api/health/v1"
 	"vogo/internal/middleware"
 	"vogo/internal/test/pgtest"
 )
@@ -37,12 +37,12 @@ func TestReadinessReportsEachDependency(t *testing.T) {
 	for _, tc := range []struct {
 		name            string
 		database, redis probe
-		want            v1.HealthRes
+		want            healthv1.HealthRes
 	}{
-		{"all ok", okProbe, okProbe, v1.HealthRes{Status: "ok", Checks: v1.HealthChecks{Database: "ok", Redis: "ok", MasterKey: "ok"}}},
-		{"database down", failProbe, okProbe, v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "fail", Redis: "ok", MasterKey: "ok"}}},
-		{"redis down", okProbe, failProbe, v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "ok", Redis: "fail", MasterKey: "ok"}}},
-		{"both down", failProbe, failProbe, v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "fail", Redis: "fail", MasterKey: "ok"}}},
+		{"all ok", okProbe, okProbe, healthv1.HealthRes{Status: "ok", Checks: healthv1.HealthChecks{Database: "ok", Redis: "ok", MasterKey: "ok"}}},
+		{"database down", failProbe, okProbe, healthv1.HealthRes{Status: "unavailable", Checks: healthv1.HealthChecks{Database: "fail", Redis: "ok", MasterKey: "ok"}}},
+		{"redis down", okProbe, failProbe, healthv1.HealthRes{Status: "unavailable", Checks: healthv1.HealthChecks{Database: "ok", Redis: "fail", MasterKey: "ok"}}},
+		{"both down", failProbe, failProbe, healthv1.HealthRes{Status: "unavailable", Checks: healthv1.HealthChecks{Database: "fail", Redis: "fail", MasterKey: "ok"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := newTestReadiness(tc.database, tc.redis).check(context.Background()); got != tc.want {
@@ -56,7 +56,7 @@ func TestReadinessReportsEachDependency(t *testing.T) {
 func TestReadinessFailsWhenThisNodeLacksTheCurrentMasterKey(t *testing.T) {
 	r := newTestReadiness(okProbe, okProbe)
 	r.masterKey = failProbe
-	want := v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "ok", Redis: "ok", MasterKey: "fail"}}
+	want := healthv1.HealthRes{Status: "unavailable", Checks: healthv1.HealthChecks{Database: "ok", Redis: "ok", MasterKey: "fail"}}
 	if got := r.check(context.Background()); got != want {
 		t.Fatalf("check() = %#v, want %#v", got, want)
 	}
@@ -75,7 +75,7 @@ func TestReadinessFailsSlowOrPanickingProbes(t *testing.T) {
 	if elapsed := time.Since(started); elapsed > time.Second {
 		t.Fatalf("a hanging probe must be cut off at the timeout, took %s", elapsed)
 	}
-	want := v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "fail", Redis: "fail", MasterKey: "ok"}}
+	want := healthv1.HealthRes{Status: "unavailable", Checks: healthv1.HealthChecks{Database: "fail", Redis: "fail", MasterKey: "ok"}}
 	if got != want {
 		t.Fatalf("check() = %#v, want %#v", got, want)
 	}
@@ -107,7 +107,7 @@ func TestReadinessAgainstRealDependencies(t *testing.T) {
 		t.Skip("set VOGO_RUN_DB_TESTS=1 to probe the integration PostgreSQL and Redis")
 	}
 	got := newTestReadiness(pingDatabase, pingRedis).check(context.Background())
-	want := v1.HealthRes{Status: statusOK, Checks: v1.HealthChecks{Database: checkOK, Redis: checkOK, MasterKey: checkOK}}
+	want := healthv1.HealthRes{Status: statusOK, Checks: healthv1.HealthChecks{Database: checkOK, Redis: checkOK, MasterKey: checkOK}}
 	if got != want {
 		t.Fatalf("check() = %#v, want %#v", got, want)
 	}
@@ -115,9 +115,9 @@ func TestReadinessAgainstRealDependencies(t *testing.T) {
 
 // 经过统一响应中间件后，正文仍是 {status, checks}：200 和 503 结构相同，不套统一信封，不带错误详情。
 func TestHealthEndpointsWriteRawStatusBodies(t *testing.T) {
-	previous := Health.readiness
-	t.Cleanup(func() { Health.readiness = previous })
-	base := startHealthServer(t)
+	health := NewV1().(*ControllerV1)
+
+	base := startHealthServer(t, health)
 
 	for _, tc := range []struct {
 		name       string
@@ -131,7 +131,7 @@ func TestHealthEndpointsWriteRawStatusBodies(t *testing.T) {
 		{"live while dependencies are down", failProbe, "/api/v1/health/live", http.StatusOK, `{"status":"ok"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			Health.readiness = newTestReadiness(tc.database, okProbe)
+			health.readiness = newTestReadiness(tc.database, okProbe)
 			response, err := http.Get(base + tc.path)
 			if err != nil {
 				t.Fatal(err)
@@ -151,7 +151,7 @@ func TestHealthEndpointsWriteRawStatusBodies(t *testing.T) {
 	}
 }
 
-func startHealthServer(t *testing.T) string {
+func startHealthServer(t *testing.T, health *ControllerV1) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -164,8 +164,8 @@ func startHealthServer(t *testing.T) string {
 	}
 	server.Use(middleware.ResponseHandler)
 	server.Group("/api/v1", func(group *ghttp.RouterGroup) {
-		group.Bind(Health.Check)
-		group.Bind(Health.Live)
+		group.Bind(health.Health)
+		group.Bind(health.Live)
 	})
 	if err := server.Start(); err != nil {
 		t.Fatal(err)

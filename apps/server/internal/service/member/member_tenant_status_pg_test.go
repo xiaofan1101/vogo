@@ -34,11 +34,11 @@ func TestMemberPortalRequiresAnEnabledUnexpiredTenantPostgres(t *testing.T) {
 	})
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID(), ClientIP: fmt.Sprintf("198.19.%d.%d", snowflake.GenID()%250, snowflake.GenID()/7%250)})
 	username, password := fmt.Sprintf("tenant_state_%d", snowflake.GenID()), "Tenant-State-9274!"
-	if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
+	if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
 		t.Fatal(err)
 	}
 	login := func() (*model.MemberPortalLoginOutput, error) {
-		return Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenantID, Username: username, Password: password})
+		return NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenantID, Username: username, Password: password})
 	}
 	session, err := login()
 	if err != nil {
@@ -53,17 +53,17 @@ func TestMemberPortalRequiresAnEnabledUnexpiredTenantPostgres(t *testing.T) {
 	})
 	auth := model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username, SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
 	profile := func() error {
-		_, err := Member().PortalProfile(ctx, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId, Username: auth.Username, SessionId: auth.SessionId, SessionVersion: auth.SessionVersion})
+		_, err := NewMemberService().PortalProfile(ctx, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId, Username: auth.Username, SessionId: auth.SessionId, SessionVersion: auth.SessionVersion})
 		return err
 	}
 	updateProfile := func() error {
-		return Member().PortalUpdateProfile(ctx, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth, Nickname: "租户状态"})
+		return NewMemberService().PortalUpdateProfile(ctx, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth, Nickname: "租户状态"})
 	}
 	if err := profile(); err != nil {
 		t.Fatalf("reading the profile while the tenant is enabled must succeed: %v", err)
 	}
 	register := func() error {
-		return Member().PortalRegister(ctx, &model.MemberPortalRegisterInput{TenantId: tenantID, Username: fmt.Sprintf("tenant_state_new_%d", snowflake.GenID()), Password: password})
+		return NewMemberService().PortalRegister(ctx, &model.MemberPortalRegisterInput{TenantId: tenantID, Username: fmt.Sprintf("tenant_state_new_%d", snowflake.GenID()), Password: password})
 	}
 	setTenant := func(status int, expireAt *gtime.Time) {
 		if _, err := g.DB().Exec(ctx, "UPDATE public.tenant SET status=$2, expire_at=$3 WHERE id=$1", tenantID, status, expireAt); err != nil {

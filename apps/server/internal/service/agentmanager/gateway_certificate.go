@@ -306,7 +306,7 @@ func storeGatewayCertificateRecord(ctx context.Context, record gatewayCertificat
 	})
 }
 
-func (s *Service) PlatformGatewayCertificateSave(ctx context.Context, certificatePEM, privateKeyPEM string) (*agentmodel.GatewayCertificateStatus, error) {
+func (s *Service) PlatformGatewayCertificateUpdate(ctx context.Context, certificatePEM, privateKeyPEM string) (*agentmodel.GatewayCertificateStatus, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}

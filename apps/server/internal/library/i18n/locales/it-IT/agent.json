@@ -49,6 +49,7 @@
   "agent.collected_from_invalid": "Il formato dell'ora di inizio della raccolta non è valido.",
   "agent.collected_to_invalid": "Il formato dell'ora di fine della raccolta non è valido.",
   "agent.configuration_ca_missing": "Selezionare prima una CA per i certificati client nella configurazione Agent.",
+  "agent.configuration_already_exists": "Esiste già una configurazione agente per questo ambiente",
   "agent.configuration_id_invalid": "L'ID della configurazione Agent non è valido.",
   "agent.configuration_id_required": "L'ID della configurazione Agent è obbligatorio.",
   "agent.configuration_or_environment_unavailable": "La configurazione Agent o l'ambiente di runtime non esiste o non è abilitato.",

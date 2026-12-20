@@ -53,17 +53,17 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 	map[string]string{},
 	// ---- api/admin/common ----
 	map[string]string{
-		"api/admin/common.TableExportFileReq.Rows": "标签 max-length:5001 限制行数；服务层 tablefile.Validate（utility/tablefile/tablefile.go，控制器 TableExport.File 调用）" +
+		"api/admin/common/tableexport/v1.FileReq.Rows": "标签 max-length:5001 限制行数；服务层 tablefile.Validate（utility/tablefile/tablefile.go，控制器 TableExport.File 调用）" +
 			"要求有表头，限制每行最多 200 列、每格最多 32767 个字符",
 	},
 	// ---- api/admin/configcenter ----
 	map[string]string{
-		"api/admin/configcenter.GrayRule.Labels": "服务层 normalizeGrayRule（service/configcenter/release.go，发布时调用）拒绝空标签名，" +
+		"api/admin/configcenter/release/v1.GrayRule.Labels": "服务层 normalizeGrayRule（service/configcenter/release.go，发布时调用）拒绝空标签名，" +
 			"去空白、去重后要求整个灰度规则 JSON 不超过 4 KiB（configGrayRuleMaxBytes），条数和键值长度都受这个字节上限约束",
 	},
 	// ---- api/admin/content ----
 	map[string]string{
-		"api/admin/content.CmsSiteSectionReq.Extra": "标签 max-length:20 限制顶层键数；服务层 NormalizeSiteSection（service/content/site_sections.go）按板块白名单只读取已知键、" +
+		"api/admin/content/site/v1.SectionReq.Extra": "标签 max-length:20 限制顶层键数；服务层 NormalizeSiteSection（service/content/site_sections.go）按板块白名单只读取已知键、" +
 			"丢弃未知键，并限制每个列表的条数（如功能项不超过 12 个）和每个字符串的字符数（标题 80、链接 512），保存的 extra 因此有界",
 	},
 	// ---- api/admin/dashboard ----
@@ -72,20 +72,20 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 	map[string]string{},
 	// ---- api/admin/flowcenter ----
 	map[string]string{
-		"api/admin/flowcenter.ActionInput.FormData": "标签 max-length:50 限制键数；服务层 Act（service/flowcenter/actions.go）先用 formDataTooLarge 要求 JSON 序列化后" +
+		"api/admin/flowcenter/instances/v1.ActionInput.FormData": "标签 max-length:50 限制键数；服务层 Act（service/flowcenter/actions.go）先用 formDataTooLarge 要求 JSON 序列化后" +
 			"不超过 128 KiB（maxFormDataBytes），resubmit 时 validateForm 再要求键都是已定义字段、文本值不超过 4000 个字符",
-		"api/admin/flowcenter.StartInput.FormData": "标签 max-length:50 限制键数；服务层 StartInstance（service/flowcenter/engine.go）调用 validateForm，要求 JSON 序列化后" +
+		"api/admin/flowcenter/instances/v1.StartInput.FormData": "标签 max-length:50 限制键数；服务层 StartInstance（service/flowcenter/engine.go）调用 validateForm，要求 JSON 序列化后" +
 			"不超过 128 KiB（maxFormDataBytes），键都是流程版本已定义的字段，文本值不超过 4000 个字符",
 	},
 	// ---- api/admin/jobcenter ----
 	map[string]string{
-		"api/admin/jobcenter.JobSaveReq.AgentSelector": "标签 max-length:20 限制键值对条数；服务层 validateJobAgentSelector（service/jobcenter/validation.go）" +
+		"api/admin/jobcenter/job/v1.Fields.AgentSelector": "标签 max-length:20 限制键值对条数；服务层 validateJobAgentSelector（service/jobcenter/validation.go）" +
 			"再限制最多 20 对（maxJobAgentSelectorPairs）、键非空且不超过 128 字节、值不超过 512 字节",
-		"api/admin/jobcenter.JobSaveReq.HandlerParams": "服务层 validateHandlerParams（service/jobcenter/validation.go）要求 JSON 序列化后不超过 256 KiB（maxHandlerParamsBytes），" +
+		"api/admin/jobcenter/job/v1.Fields.HandlerParams": "服务层 validateHandlerParams（service/jobcenter/validation.go）要求 JSON 序列化后不超过 256 KiB（maxHandlerParamsBytes），" +
 			"并按处理器类型限制 URL、命令、脚本、请求头、参数和环境变量",
-		"api/admin/jobcenter.JobTriggerReq.Params": "服务层 Trigger 调用 validateTriggerParams（service/jobcenter/validation.go），" +
+		"api/admin/jobcenter/job/v1.TriggerReq.Params": "服务层 Trigger 调用 validateTriggerParams（service/jobcenter/validation.go），" +
 			"要求 JSON 序列化后不超过 256 KiB（maxTriggerParamsBytes）",
-		"api/admin/jobcenter.TaskAgentConfigurationSaveReq.Settings": "服务层 validateTaskAgentConfiguration（service/jobcenter/admin_configuration.go）只接受 5 个顶层键、" +
+		"api/admin/jobcenter/agentconfigurations/v1.UpdateReq.Settings": "服务层 validateTaskAgentConfiguration（service/jobcenter/admin_configuration.go）只接受 5 个顶层键、" +
 			"JSON 序列化后不超过 64 KiB，validateTaskAgentHotSettings 再逐项校验子键和取值",
 	},
 	// ---- api/admin/member ----
@@ -96,24 +96,24 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 	map[string]string{},
 	// ---- api/admin/sms ----
 	map[string]string{
-		"api/admin/sms.PreviewReq.Variables": "标签 max-length:20 限制键数；服务层 Preview（service/sms/sms.go）调用 RenderSmsTemplate，要求键都是模板里出现的变量编码" +
+		"api/admin/sms/sms/v1.PreviewReq.Variables": "标签 max-length:20 限制键数；服务层 Preview（service/sms/sms.go）调用 RenderSmsTemplate，要求键都是模板里出现的变量编码" +
 			"（smsTemplateTokenRegex 限定不超过 64 个字符）、值不超过 512 字节、渲染结果不超过 1000 个字符",
-		"api/admin/sms.SendReq.Variables": "标签 max-length:20 限制键数；服务层 SendForNotification（service/sms/sms.go）写发送日志前调用 RenderSmsTemplate，" +
+		"api/admin/sms/sms/v1.SendReq.Variables": "标签 max-length:20 限制键数；服务层 SendForNotification（service/sms/sms.go）写发送日志前调用 RenderSmsTemplate，" +
 			"要求键都是模板变量编码（不超过 64 个字符）、值不超过 512 字节、渲染结果不超过 1000 个字符",
 	},
 	// ---- api/admin/system ----
 	map[string]string{
-		"api/admin/system.ConfigSaveReq.Values": "标签 max-length:100 限制条数；服务层 SaveSettings（service/system/config/settings.go）经 writableDefinition 只接受已定义的配置键，" +
+		"api/admin/system/config/v1.UpdateReq.Values": "标签 max-length:100 限制条数；服务层 UpdateSettings（service/system/config/settings.go）经 writableDefinition 只接受已定义的配置键，" +
 			"Definition.Validate 按类型限制值：字符串 255、多行文本 2000、Markdown 30000、图片地址 512 个字符，布尔、数字、选项、颜色只接受固定格式",
-		"api/admin/system.ExportTaskPreviewReq.Query": "标签 max-length:256 限制键数。Preview 调用 normalizeExportTaskQuery，按导出类型校验字段和参数。生成列表每项文本最长 8192 字节，多选最多 100 项，选中 ID 最多 1000 项",
-		"api/admin/system.ExportTaskCreateReq.Query":  "标签 max-length:256 限制键数。Create 调用 normalizeExportTaskQuery，使用与预览相同的按类型白名单和单项限制，只保存规范化结果",
-		"api/admin/system.IdentityConnectionConfig.DepartmentValues": "标签 max-length:2000 限制条数；服务层 Save（service/system/identity/identity_source.go）调用 directory.Config.Validate" +
+		"api/admin/system/exporttask/v1.PreviewReq.Query": "标签 max-length:256 限制键数。Preview 调用 normalizeExportTaskQuery，按导出类型校验字段和参数。生成列表每项文本最长 8192 字节，多选最多 100 项，选中 ID 最多 1000 项",
+		"api/admin/system/exporttask/v1.CreateReq.Query":  "标签 max-length:256 限制键数。Create 调用 normalizeExportTaskQuery，使用与预览相同的按类型白名单和单项限制，只保存规范化结果",
+		"api/admin/system/identitysource/v1.ConnectionConfig.DepartmentValues": "标签 max-length:2000 限制条数；服务层 Save（service/system/identity/identity_source.go）调用 directory.Config.Validate" +
 			"（security/directory/directory.go），要求最多 2000 条、键非空且不超过 450 字节、部门 ID 非空且不超过 512 字节",
-		"api/admin/system.NoticeDeliverySettingsInput.SMSVariables": "标签 max-length:20 限制条数；服务层 Edit（service/notification/notice.go）调用 normalizeNoticeSMSSettings，" +
+		"api/admin/system/notice/v1.DeliverySettingsInput.SMSVariables": "标签 max-length:20 限制条数；服务层 Edit（service/notification/notice.go）调用 normalizeNoticeSMSSettings，" +
 			"未选短信渠道时丢弃，选了短信时最多 20 个变量、变量名不超过 64 个字符、变量值不超过 512 个字符",
-		"api/admin/system.NotificationTemplatePreviewReq.Variables": "标签 max-length:30 限制条数；服务层 PreviewTemplate（service/notification/notification_message_templates.go）调用 " +
+		"api/admin/system/templates/v1.PreviewReq.Variables": "标签 max-length:30 限制条数；服务层 PreviewTemplate（service/notification/notification_message_templates.go）调用 " +
 			"renderNotificationTemplate，要求键与模板里的 ${变量名} 一一对应（变量名不超过 64 个字符、最多 30 个），值不超过 2000 个字符",
-		"api/admin/system.UserPreferencesSaveReq.Preferences": "服务层 SavePreferences（service/system/user/user_preferences.go）把整份偏好设置序列化成 JSON 后" +
+		"api/admin/system/preferences/v1.UpdateReq.Preferences": "服务层 UpdatePreferences（service/system/user/user_preferences.go）把整份偏好设置序列化成 JSON 后" +
 			"要求不超过 UserPreferencesMaxBytes（16 KiB），条数、键和值的长度都受这个字节上限约束",
 	},
 	// ---- api/admin/tenant ----

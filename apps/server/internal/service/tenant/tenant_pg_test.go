@@ -67,7 +67,7 @@ func softDeleteTenant(t *testing.T, tenantID string) {
 func TestTenantListReturnsPackageOfLiveTenantsPostgres(t *testing.T) {
 	tenantID, packageID := newListedTenant(t)
 	ctx := platformAdminContext()
-	list, err := Tenant().List(ctx, &model.TenantListInput{Page: 1, PageSize: 10, Id: tenantID})
+	list, err := Default().List(ctx, &model.TenantListInput{Page: 1, PageSize: 10, Id: tenantID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestTenantListReturnsPackageOfLiveTenantsPostgres(t *testing.T) {
 	}
 
 	softDeleteTenant(t, tenantID)
-	list, err = Tenant().List(ctx, &model.TenantListInput{Page: 1, PageSize: 10, Id: tenantID})
+	list, err = Default().List(ctx, &model.TenantListInput{Page: 1, PageSize: 10, Id: tenantID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestTenantListReturnsPackageOfLiveTenantsPostgres(t *testing.T) {
 func TestTenantDetailReturnsLiveTenantsWithTheirPackagePostgres(t *testing.T) {
 	tenantID, packageID := newListedTenant(t)
 	ctx := platformAdminContext()
-	detail, err := Tenant().Detail(ctx, tenantID)
+	detail, err := Default().Detail(ctx, tenantID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestTenantDetailReturnsLiveTenantsWithTheirPackagePostgres(t *testing.T) {
 	}
 
 	softDeleteTenant(t, tenantID)
-	if _, err := Tenant().Detail(ctx, tenantID); func() string { message, _ := inputerror.Message(err); return message.Key }() != "tenant.not_found" {
+	if _, err := Default().Detail(ctx, tenantID); func() string { message, _ := inputerror.Message(err); return message.Key }() != "tenant.not_found" {
 		t.Errorf("a deleted tenant's detail must be tenant.not_found, got %v", err)
 	}
 }

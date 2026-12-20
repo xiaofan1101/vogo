@@ -6,7 +6,7 @@ import (
 
 	"github.com/gogf/gf/v2/os/gtime"
 
-	commonApi "vogo/api/admin/common"
+	commonapi "vogo/api/admin/common"
 	"vogo/internal/model"
 )
 
@@ -18,7 +18,7 @@ func TestMapAuditInfoFormatsUTCRFC3339(t *testing.T) {
 		CreatedBy: 1, CreatedByName: "Alice", CreatedAt: gtime.NewFromTime(time.Date(2026, 12, 9, 11, 30, 47, 0, session)),
 		UpdatedBy: 2, UpdatedByName: "Bob", UpdatedAt: gtime.NewFromTime(time.Date(2026, 12, 10, 0, 5, 0, 0, session)),
 	})
-	want := commonApi.AuditInfo{
+	want := commonapi.AuditInfo{
 		CreatedBy: 1, CreatedByName: "Alice", CreatedAt: "2026-12-09T03:30:47Z",
 		UpdatedBy: 2, UpdatedByName: "Bob", UpdatedAt: "2026-12-09T16:05:00Z",
 	}

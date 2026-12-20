@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "Không gửi ID khi tạo bản ghi",
   "common.batch_id_invalid": "Thao tác hàng loạt chứa ID không hợp lệ.",
   "common.batch_ids_required": "Vui lòng chọn ít nhất một mục dữ liệu.",
   "common.batch_limit": "Mỗi lần thao tác hàng loạt chỉ hỗ trợ tối đa 100 mục.",

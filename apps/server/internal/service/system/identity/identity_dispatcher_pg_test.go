@@ -81,7 +81,7 @@ func TestIdentityAdmissionAcrossWorkersPostgres(t *testing.T) {
 		return directory.Snapshot{}, nil
 	}
 	for _, i := range []int{0, 1} {
-		go func(id int64) { done <- IdentitySource().processIdentitySyncWithReader(ctx, id, read) }(ids[i])
+		go func(id int64) { done <- New().processIdentitySyncWithReader(ctx, id, read) }(ids[i])
 		select {
 		case <-started:
 		case err := <-done:
@@ -96,7 +96,7 @@ func TestIdentityAdmissionAcrossWorkersPostgres(t *testing.T) {
 		return directory.Snapshot{}, nil
 	}
 	for _, i := range []int{0, 2} {
-		if err := IdentitySource().processIdentitySyncWithReader(ctx, ids[i], blocked); err != nil {
+		if err := New().processIdentitySyncWithReader(ctx, ids[i], blocked); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -104,7 +104,7 @@ func TestIdentityAdmissionAcrossWorkersPostgres(t *testing.T) {
 		t.Fatal("tenant/source concurrency limit bypassed")
 	}
 	otherCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: other})
-	if err := IdentitySource().processIdentitySyncWithReader(otherCtx, ids[3], blocked); err != nil {
+	if err := New().processIdentitySyncWithReader(otherCtx, ids[3], blocked); err != nil {
 		t.Fatal(err)
 	}
 	if unexpected.Load() != 1 {

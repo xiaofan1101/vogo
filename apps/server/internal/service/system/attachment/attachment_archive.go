@@ -66,7 +66,7 @@ func attachmentArchiveOwner(tenantId string, userId int64) string {
 }
 
 // Rename 修改文件名（下载时使用的名称）；后缀必须不变，存储里的对象不动。
-func (s *sAttachment) Rename(ctx context.Context, id int64, name string) error {
+func (s *Service) Rename(ctx context.Context, id int64, name string) error {
 	name = strings.TrimSpace(name)
 	if err := validateAttachmentName(name); err != nil {
 		return err
@@ -108,7 +108,7 @@ func validateAttachmentName(name string) error {
 // DownloadArchive 把选中的文件打成 zip 写出。先检查每个文件的数据范围、数量与总大小，
 // 再在临时文件里完整打包；全部文件读取成功后才调用 open（调用方此时按 deadline 设置写出截止时间、
 // 写响应头）输出，中途读不到文件时整个下载失败，不会发出残缺的 zip。open 返回错误时不写出任何内容。
-func (s *sAttachment) DownloadArchive(ctx context.Context, ids []int64, open func(size int64, deadline time.Time) (io.Writer, error)) error {
+func (s *Service) DownloadArchive(ctx context.Context, ids []int64, open func(size int64, deadline time.Time) (io.Writer, error)) error {
 	if len(ids) > attachmentArchiveMaxFiles {
 		return inputerror.Invalid("attachment.archive_too_many_files", i18n.Params{"max": attachmentArchiveMaxFiles})
 	}

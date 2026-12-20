@@ -2,10 +2,9 @@ package jobcenter
 
 import (
 	"encoding/json"
+	"vogo-agent-scriptspec"
 
 	"github.com/gogf/gf/v2/os/gtime"
-
-	"vogo-agent-scriptspec"
 
 	"vogo/internal/model"
 )
@@ -48,7 +47,7 @@ type TaskAgentConfigurationListOutput struct {
 	Total int
 }
 
-type TaskAgentConfigurationSaveInput struct {
+type TaskAgentConfigurationUpdateInput struct {
 	Id             int64
 	RouteStrategy  string
 	BlockStrategy  string
@@ -112,8 +111,7 @@ type JobDependencyInput struct {
 	Condition string
 }
 
-type JobSaveInput struct {
-	Id                   int64
+type JobCreateInput struct {
 	EnvironmentId        int64
 	AgentSelector        map[string]string
 	DeptId               int64
@@ -140,6 +138,11 @@ type JobSaveInput struct {
 	Enabled              bool
 }
 
+type JobUpdateInput struct {
+	Id int64
+	JobCreateInput
+}
+
 // JobSecretParamInput 是一个勾选了加密的参数；Value 为 nil 表示沿用已保存的值。
 type JobSecretParamInput struct {
 	Name  string
@@ -147,7 +150,7 @@ type JobSecretParamInput struct {
 }
 
 type JobDetailOutput struct {
-	JobSaveInput
+	JobUpdateInput
 	// SavedSecretParams 是已保存值的加密参数名，值不返回。
 	SavedSecretParams []string
 	Status            string
@@ -312,8 +315,7 @@ type AlertRuleListOutput struct {
 	Total int
 }
 
-type AlertRuleSaveInput struct {
-	Id              int64
+type AlertRuleCreateInput struct {
 	Name            string
 	JobId           int64
 	EventTypes      []string
@@ -321,6 +323,11 @@ type AlertRuleSaveInput struct {
 	Receivers       []string
 	CooldownSeconds int
 	Enabled         bool
+}
+
+type AlertRuleUpdateInput struct {
+	Id int64
+	AlertRuleCreateInput
 }
 
 type AlertEventListInput struct {

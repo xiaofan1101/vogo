@@ -9,7 +9,7 @@ import (
 )
 
 func TestTaskAgentConfigurationValidationAndManagedSettingIsolation(t *testing.T) {
-	valid := jobmodel.TaskAgentConfigurationSaveInput{
+	valid := jobmodel.TaskAgentConfigurationUpdateInput{
 		Id: 1, RouteStrategy: "round_robin", BlockStrategy: "serial", MaxConcurrency: 100,
 		Settings: map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30},
 	}
@@ -44,7 +44,7 @@ func TestTaskAgentConfigurationValidationAndManagedSettingIsolation(t *testing.T
 }
 
 func TestTaskAgentRemoteSettingsMatchAgentHotConfigurationContract(t *testing.T) {
-	base := jobmodel.TaskAgentConfigurationSaveInput{
+	base := jobmodel.TaskAgentConfigurationUpdateInput{
 		Id: 1, RouteStrategy: "round_robin", BlockStrategy: "serial", MaxConcurrency: 4,
 		Settings: map[string]any{
 			"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30,

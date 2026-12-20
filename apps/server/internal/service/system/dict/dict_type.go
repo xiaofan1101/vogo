@@ -24,16 +24,12 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sDictType struct{}
+type DictTypeService struct{}
 
-var dictTypeService = &sDictType{}
-
-func DictType() *sDictType {
-	return dictTypeService
-}
+func NewDictTypeService() *DictTypeService { return &DictTypeService{} }
 
 // List 获取字典类型分页列表
-func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*model.DictTypeListOutput, error) {
+func (s *DictTypeService) List(ctx context.Context, req *model.DictTypeListInput) (*model.DictTypeListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -134,55 +130,35 @@ func tenantDictTypesWithPlatformTx(
 	return merged, nil
 }
 
-// Edit 创建或更新字典类型
-func (s *sDictType) Edit(ctx context.Context, req *model.DictTypeEditInput) error {
+// Create 新增字典类型
+func (s *DictTypeService) Create(ctx context.Context, req *model.DictTypeCreateInput) error {
 	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
-		return editDictTypeTx(ctx, tx, req)
+		return createDictTypeTx(ctx, tx, req)
 	}))
 }
 
-// editDictTypeTx 在调用方事务里新建或修改字典类型；调用方负责提交后清字典缓存。
-func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput) error {
+// Update 修改字典类型
+func (s *DictTypeService) Update(ctx context.Context, req *model.DictTypeUpdateInput) error {
+	if req.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+		return updateDictTypeTx(ctx, tx, req)
+	}))
+}
+
+// createDictTypeTx 在调用方事务里新建字典类型；调用方负责提交后清字典缓存。
+func createDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeCreateInput) error {
 	if err := ensureDictTypeCodeAllowed(bizctx.TenantIDOrDefault(ctx), req.Type); err != nil {
 		return err
 	}
 	duplicate, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Type: req.Type}).
-		WhereNot("id", req.Id).Count()
+		WhereNot("id", int64(0)).Count()
 	if err != nil {
 		return err
 	}
 	if duplicate > 0 {
 		return inputerror.Invalid("dict.type_code_exists")
-	}
-	if req.Id > 0 {
-		row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type,is_builtin,name,remark").LockUpdate().One()
-		if err != nil {
-			return err
-		}
-		if row.IsEmpty() {
-			return inputerror.Invalid("dict.type_not_found")
-		}
-		if row["is_builtin"].Bool() && (row["type"].String() != req.Type || req.Status != consts.StatusEnabled) {
-			return inputerror.Invalid("dict.builtin_code_locked")
-		}
-		if row["type"].String() != req.Type {
-			if err := relations.ValidateNaturalKeyReferences(ctx, tx, "sys_dict_type", req.Id); err != nil {
-				return err
-			}
-		}
-
-		_, err = dao.SysDictType.Ctx(ctx).TX(tx).
-			Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx)}).
-			Where("id", req.Id).
-			Data(do.SysDictType{
-				Name:      i18n.KeepSeedKey(row["name"].String(), req.Name),
-				Type:      req.Type,
-				Status:    req.Status,
-				Remark:    i18n.KeepSeedKey(row["remark"].String(), req.Remark),
-				UpdatedBy: bizctx.UserID(ctx),
-			}).
-			Update()
-		return err
 	}
 
 	_, err = dao.SysDictType.Ctx(ctx).TX(tx).Data(do.SysDictType{
@@ -197,8 +173,52 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 	return err
 }
 
+// updateDictTypeTx 在调用方事务里修改字典类型；调用方负责提交后清字典缓存。
+func updateDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeUpdateInput) error {
+	if err := ensureDictTypeCodeAllowed(bizctx.TenantIDOrDefault(ctx), req.Type); err != nil {
+		return err
+	}
+	duplicate, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Type: req.Type}).
+		WhereNot("id", req.Id).Count()
+	if err != nil {
+		return err
+	}
+	if duplicate > 0 {
+		return inputerror.Invalid("dict.type_code_exists")
+	}
+
+	row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type,is_builtin,name,remark").LockUpdate().One()
+	if err != nil {
+		return err
+	}
+	if row.IsEmpty() {
+		return inputerror.Invalid("dict.type_not_found")
+	}
+	if row["is_builtin"].Bool() && (row["type"].String() != req.Type || req.Status != consts.StatusEnabled) {
+		return inputerror.Invalid("dict.builtin_code_locked")
+	}
+	if row["type"].String() != req.Type {
+		if err := relations.ValidateNaturalKeyReferences(ctx, tx, "sys_dict_type", req.Id); err != nil {
+			return err
+		}
+	}
+
+	_, err = dao.SysDictType.Ctx(ctx).TX(tx).
+		Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx)}).
+		Where("id", req.Id).
+		Data(do.SysDictType{
+			Name:      i18n.KeepSeedKey(row["name"].String(), req.Name),
+			Type:      req.Type,
+			Status:    req.Status,
+			Remark:    i18n.KeepSeedKey(row["remark"].String(), req.Remark),
+			UpdatedBy: bizctx.UserID(ctx),
+		}).
+		Update()
+	return err
+}
+
 // Delete 删除字典类型
-func (s *sDictType) Delete(ctx context.Context, ids []int64) error {
+func (s *DictTypeService) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -231,7 +251,7 @@ func (s *sDictType) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SetStatus 修改字典类型状态
-func (s *sDictType) SetStatus(ctx context.Context, ids []int64, status int) error {
+func (s *DictTypeService) SetStatus(ctx context.Context, ids []int64, status int) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err

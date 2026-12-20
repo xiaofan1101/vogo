@@ -1,0 +1,27 @@
+package v1
+
+import (
+	"github.com/gogf/gf/v2/frame/g"
+)
+
+type PortalMemberLoginReq struct {
+	g.Meta   `path:"/member/login" method:"post" tags:"官网会员" summary:"官网会员登录"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Username string `json:"username" v:"required|max-length:100#member.account_required|member.account_too_long"`
+	Password string `json:"password" v:"required|max-length:128#auth.password_empty|auth.password_input_too_long"`
+	// 同一账号或同一 IP 失败较多后必须提交图形验证码，否则返回 captcha_required。
+	CaptchaId     string `json:"captchaId" v:"max-length:64#captcha.id_invalid" dc:"图形验证码 ID（GET /api/v1/captcha 返回）"`
+	CaptchaAnswer string `json:"captchaAnswer" v:"max-length:16#captcha.answer_too_long" dc:"图形验证码答案，不区分大小写"`
+}
+
+type PortalMemberLoginRes struct {
+	AccessToken string `json:"accessToken"`
+	TenantId    string `json:"tenantId"`
+	MemberId    int64  `json:"memberId,string"`
+	UserId      string `json:"userId"`
+	Username    string `json:"username"`
+	Nickname    string `json:"nickname"`
+	Restored    bool   `json:"restored" dc:"这次登录恢复了本人注销的账号"`
+	MfaRequired bool   `json:"mfaRequired" dc:"密码正确但会员开启了二次验证：没有签发令牌，凭 mfaTicket 和动态码调用 /member/mfa/verify 完成登录"`
+	MfaTicket   string `json:"mfaTicket,omitempty" dc:"二次验证票据，5 分钟内有效"`
+}

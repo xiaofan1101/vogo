@@ -24,13 +24,18 @@ import (
 // expiringWithin 是「即将到期」的提前量，与到期提醒任务的 7 天一致。
 const expiringWithin = 7 * 24 * time.Hour
 
-type sTenantSubscription struct{}
+type TenantSubscriptionService struct {
+	commerceSvc      *commerceservice.Service
+	configSvc        *systemconfig.Service
+	tenantRuntimeSvc *tenantruntime.Service
+}
 
-var tenantSubscriptionService = &sTenantSubscription{}
-
-// TenantSubscription 返回「我的套餐」服务：只给普通租户查看本租户的套餐、到期、配额和续费申请。
-func TenantSubscription() *sTenantSubscription {
-	return tenantSubscriptionService
+func NewTenantSubscriptionService() *TenantSubscriptionService {
+	return &TenantSubscriptionService{
+		commerceSvc:      commerceservice.New(),
+		configSvc:        systemconfig.New(),
+		tenantRuntimeSvc: tenantruntime.New(),
+	}
 }
 
 type subscriptionTenantRow struct {
@@ -49,7 +54,7 @@ type subscriptionPackageRow struct {
 }
 
 // Overview 返回当前租户的套餐概要；租户 ID 取登录上下文，平台租户没有套餐，明确拒绝。
-func (s *sTenantSubscription) Overview(ctx context.Context) (*model.TenantSubscriptionOverview, error) {
+func (s *TenantSubscriptionService) Overview(ctx context.Context) (*model.TenantSubscriptionOverview, error) {
 	tenantId := bizctx.TenantID(ctx)
 	if tenantId == "" {
 		return nil, inputerror.Invalid("tenant.context_missing")
@@ -77,15 +82,15 @@ func (s *sTenantSubscription) Overview(ctx context.Context) (*model.TenantSubscr
 	if err != nil {
 		return nil, err
 	}
-	quotas, err := tenantruntime.Service().GetQuotas(ctx, tenantId, pkg.Id)
+	quotas, err := s.tenantRuntimeSvc.GetQuotas(ctx, tenantId, pkg.Id)
 	if err != nil {
 		return nil, err
 	}
-	pending, err := commerceservice.Commerce().TenantPendingRenewal(ctx, tenantId)
+	pending, err := s.commerceSvc.TenantPendingRenewal(ctx, tenantId)
 	if err != nil {
 		return nil, err
 	}
-	instruction, err := systemconfig.Config().RuntimeStringStrict(ctx, systemconfig.OfflinePaymentInstructionKey, "")
+	instruction, err := s.configSvc.RuntimeStringStrict(ctx, systemconfig.OfflinePaymentInstructionKey, "")
 	if err != nil {
 		return nil, err
 	}

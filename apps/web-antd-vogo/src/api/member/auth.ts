@@ -1,3 +1,5 @@
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
+
 import { requestClient } from '#/api/request';
 
 export interface MemberProviderConfig {
@@ -44,9 +46,21 @@ export const getMemberProvidersApi = (platform = false) =>
   requestClient.get<{ items: MemberProviderConfig[] }>(
     platform ? '/admin/member/oauth/platform/apps' : '/admin/member/oauth/providers',
   );
-export const saveMemberProviderApi = (data: MemberProviderSave, platform = false) =>
+export const createMemberProviderApi = (
+  data: CreatePayload<MemberProviderSave>,
+  platform = false,
+) =>
   requestClient.post<{ id: string }>(
-    platform ? '/admin/member/oauth/platform/apps/save' : '/admin/member/oauth/providers/save',
+    platform ? '/admin/member/oauth/platform/apps/create' : '/admin/member/oauth/providers/create',
+    data,
+  );
+
+export const updateMemberProviderApi = (
+  data: UpdatePayload<MemberProviderSave>,
+  platform = false,
+) =>
+  requestClient.post<{ id: string }>(
+    platform ? '/admin/member/oauth/platform/apps/update' : '/admin/member/oauth/providers/update',
     data,
   );
 export const getMemberAvailableAppsApi = () =>
@@ -55,8 +69,8 @@ export const grantMemberAppApi = (data: { appId: string; enabled: boolean; tenan
   requestClient.post('/admin/member/oauth/platform/grant', data);
 export const getMemberSMSConfigApi = () =>
   requestClient.get<MemberSMSConfig>('/admin/member/sms-login/config');
-export const saveMemberSMSConfigApi = (data: MemberSMSConfig) =>
-  requestClient.post('/admin/member/sms-login/config/save', data);
+export const updateMemberSMSConfigApi = (data: MemberSMSConfig) =>
+  requestClient.post('/admin/member/sms-login/config/update', data);
 
 export interface MemberAuthHealth {
   failedRevocations: { attempts: number; error: string; errorCode: string; id: string }[];

@@ -24,11 +24,9 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sNotificationCenter struct{}
+type NotificationCenterService struct{}
 
-var notificationCenterService = &sNotificationCenter{}
-
-func NotificationCenter() *sNotificationCenter { return notificationCenterService }
+func NewNotificationCenterService() *NotificationCenterService { return &NotificationCenterService{} }
 
 func requireNotificationPermission(ctx context.Context, code string) error {
 	ok, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
@@ -41,7 +39,7 @@ func requireNotificationPermission(ctx context.Context, code string) error {
 	return nil
 }
 
-func (s *sNotificationCenter) Channels(ctx context.Context) ([]model.NotificationChannelItem, error) {
+func (s *NotificationCenterService) Channels(ctx context.Context) ([]model.NotificationChannelItem, error) {
 	if err := requireNotificationPermission(ctx, "notification:channel:list"); err != nil {
 		return nil, err
 	}
@@ -78,7 +76,7 @@ func (s *sNotificationCenter) Channels(ctx context.Context) ([]model.Notificatio
 	})
 	return result, err
 }
-func (s *sNotificationCenter) SaveChannel(ctx context.Context, input model.NotificationChannelInput) error {
+func (s *NotificationCenterService) UpdateChannel(ctx context.Context, input model.NotificationChannelInput) error {
 	if err := requireNotificationPermission(ctx, "notification:channel:manage"); err != nil {
 		return err
 	}
@@ -129,7 +127,7 @@ func (s *sNotificationCenter) SaveChannel(ctx context.Context, input model.Notif
 	})
 }
 
-func (s *sNotificationCenter) Templates(ctx context.Context, keyword string) ([]model.NotificationTemplateItem, error) {
+func (s *NotificationCenterService) Templates(ctx context.Context, keyword string) ([]model.NotificationTemplateItem, error) {
 	if err := requireNotificationPermission(ctx, "notification:send"); err != nil {
 		return nil, err
 	}
@@ -147,7 +145,7 @@ func (s *sNotificationCenter) Templates(ctx context.Context, keyword string) ([]
 	return items, nil
 }
 
-func (s *sNotificationCenter) ChannelOptions(ctx context.Context) ([]model.NotificationChannelOption, error) {
+func (s *NotificationCenterService) ChannelOptions(ctx context.Context) ([]model.NotificationChannelOption, error) {
 	if err := requireNotificationPermission(ctx, "notification:send"); err != nil {
 		return nil, err
 	}

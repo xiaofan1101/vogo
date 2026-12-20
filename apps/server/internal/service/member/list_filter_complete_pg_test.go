@@ -29,7 +29,7 @@ func TestMemberListCompleteFiltersPermissionsPostgres(t *testing.T) {
 			return err
 		}
 		input := &model.MemberListInput{Page: 1, PageSize: 10, Status: -1, Filters: fmt.Sprintf(`{"id":"%d","gender":0,"points":{"min":"0","max":"0"},"balance":{"min":"0","max":"0"}}`, memberID)}
-		result, err := Member().listTx(ctx, tx, consts.DefaultTenantId, input, memberListOptions{withTotal: true})
+		result, err := NewMemberService().listTx(ctx, tx, consts.DefaultTenantId, input, memberListOptions{withTotal: true})
 		if err != nil {
 			return err
 		}
@@ -40,12 +40,12 @@ func TestMemberListCompleteFiltersPermissionsPostgres(t *testing.T) {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
-		if _, err := Member().listTx(ctx, tx, consts.DefaultTenantId, input, memberListOptions{withTotal: true}); err == nil {
+		if _, err := NewMemberService().listTx(ctx, tx, consts.DefaultTenantId, input, memberListOptions{withTotal: true}); err == nil {
 			return fmt.Errorf("hidden member points filter accepted")
 		}
 		input.Filters = ""
 		input.Keyword = username + "@private.test"
-		result, err = Member().listTx(ctx, tx, consts.DefaultTenantId, input, memberListOptions{withTotal: true})
+		result, err = NewMemberService().listTx(ctx, tx, consts.DefaultTenantId, input, memberListOptions{withTotal: true})
 		if err != nil {
 			return err
 		}
@@ -53,7 +53,7 @@ func TestMemberListCompleteFiltersPermissionsPostgres(t *testing.T) {
 			return fmt.Errorf("keyword searched a hidden member email")
 		}
 		input.Keyword = username
-		result, err = Member().listTx(ctx, tx, consts.DefaultTenantId, input, memberListOptions{withTotal: true})
+		result, err = NewMemberService().listTx(ctx, tx, consts.DefaultTenantId, input, memberListOptions{withTotal: true})
 		if err != nil {
 			return err
 		}

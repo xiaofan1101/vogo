@@ -31,7 +31,6 @@ type operation struct {
 	RequestBody *requestBody       `json:"requestBody"`
 	Security    []map[string][]any `json:"security"`
 	Permission  string             `json:"x-permission"`
-	RequestType string             `json:"x-request-type"`
 	schemas     map[string]*schema // 引用解析用
 	bodyKind    string             // json、multipart 或 form
 	bodySchema  *schema            // 解析过引用的请求体

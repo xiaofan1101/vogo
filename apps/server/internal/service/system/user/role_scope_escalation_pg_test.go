@@ -37,12 +37,11 @@ func TestRoleAssignmentCannotExceedTheOperatorsDataScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		err = User().Edit(ctx, &model.UserEditInput{Id: f.Actor, Username: self["username"].String(), RealName: self["real_name"].String(),
-			Status: self["status"].Int(), RoleIds: []int64{actorRole.Int64(), wide}})
+		err = Default().Update(ctx, &model.UserUpdateInput{Id: f.Actor, UserCreateInput: model.UserCreateInput{Username: self["username"].String(), RealName: self["real_name"].String(), Status: self["status"].Int(), RoleIds: []int64{actorRole.Int64(), wide}}})
 		if err == nil || !strings.Contains(err.Error(), "全部数据") {
 			return fmt.Errorf("a self-scoped operator must not grant themselves an all-data role, got %v", err)
 		}
-		if err := systemrole.Role().AddMembers(ctx, wide, []int64{f.Actor}); err == nil || !strings.Contains(err.Error(), "全部数据") {
+		if err := systemrole.New().AddMembers(ctx, wide, []int64{f.Actor}); err == nil || !strings.Contains(err.Error(), "全部数据") {
 			return fmt.Errorf("adding role members must apply the same limit, got %v", err)
 		}
 		return nil

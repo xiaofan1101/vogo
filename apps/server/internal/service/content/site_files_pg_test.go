@@ -137,7 +137,7 @@ func TestPortalSitemapListsOnlyPublishedContentOfTheHostTenantPostgres(t *testin
 		sitemapContent{Type: article, Slug: "b-news", Status: consts.StatusEnabled, UpdatedAt: base.Add(3 * time.Hour)},
 	)
 
-	outputA, err := Cms().PortalSitemap(context.Background(), strings.ToUpper(hostA)+":8443")
+	outputA, err := New().PortalSitemap(context.Background(), strings.ToUpper(hostA)+":8443")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestPortalSitemapListsOnlyPublishedContentOfTheHostTenantPostgres(t *testin
 		t.Fatalf("home must omit lastmod and legal pages must carry their version: %+v", outputA.Entries)
 	}
 
-	outputB, err := Cms().PortalSitemap(context.Background(), hostB)
+	outputB, err := New().PortalSitemap(context.Background(), hostB)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestPortalSitemapKeepsTheNewestContentWithinTheLimitPostgres(t *testing.T) 
 	}
 	insertSitemapContents(t, tenantID, items...)
 
-	output, err := Cms().portalSitemap(context.Background(), host, 6)
+	output, err := New().portalSitemap(context.Background(), host, 6)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,10 +196,10 @@ func TestPortalSiteFilesRejectDisabledTenantsPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant SET status=$1 WHERE id=$2", consts.TenantStatusDisabled, tenantID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Cms().PortalSiteForHost(context.Background(), host); gerror.Code(err).Code() != gcode.CodeNotFound.Code() {
+	if _, err := New().PortalSiteForHost(context.Background(), host); gerror.Code(err).Code() != gcode.CodeNotFound.Code() {
 		t.Fatalf("disabled tenant robots lookup error = %v, want not found", err)
 	}
-	if output, err := Cms().PortalSitemap(context.Background(), host); gerror.Code(err).Code() != gcode.CodeNotFound.Code() {
+	if output, err := New().PortalSitemap(context.Background(), host); gerror.Code(err).Code() != gcode.CodeNotFound.Code() {
 		t.Fatalf("disabled tenant sitemap = %+v, error = %v, want not found", output, err)
 	}
 }

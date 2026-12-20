@@ -43,7 +43,7 @@ func TestQueueListFiltersByKeywordPostgres(t *testing.T) {
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
 	for keyword, want := range map[string]int{"222": 1, "disk": 0, "": 2, "nothing": 0} {
-		list, err := QueueOps().List(ctx, &model.QueueListInput{Queue: QueueAttachment, Page: 1, PageSize: 10, Keyword: keyword})
+		list, err := New().List(ctx, &model.QueueListInput{Queue: QueueAttachment, Page: 1, PageSize: 10, Keyword: keyword})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,13 +62,13 @@ func TestQueueBatchRetryIsAllOrNothingPostgres(t *testing.T) {
 	finished := insertAttachmentQueueItem(t, tenantID, 4, "done", "")
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
-	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{first, second}, 1); err != nil {
+	if err := New().Retry(ctx, QueueAttachment, []int64{first, second}, 1); err != nil {
 		t.Fatal(err)
 	}
 	if attachmentQueueStatus(t, first) != "pending" || attachmentQueueStatus(t, second) != "pending" {
 		t.Fatal("every selected failed item must be queued again")
 	}
-	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{third, finished}, 1); err == nil {
+	if err := New().Retry(ctx, QueueAttachment, []int64{third, finished}, 1); err == nil {
 		t.Fatal("a selection with an item that is no longer failed must be rejected")
 	}
 	if attachmentQueueStatus(t, third) != "failed" {
@@ -84,7 +84,7 @@ func TestQueueRetryClearsTheLastProcessedTimePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
-	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{id}, 1); err != nil {
+	if err := New().Retry(ctx, QueueAttachment, []int64{id}, 1); err != nil {
 		t.Fatal(err)
 	}
 	processed, err := g.DB().GetValue(context.Background(), "SELECT processed_at FROM shared.sys_attachment_delete_queue WHERE id=$1", id)

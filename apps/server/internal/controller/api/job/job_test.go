@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	v1 "vogo/api/api/job/v1"
+	jobv1 "vogo/api/api/job/v1"
 )
 
 func TestParseBearerTokenRejectsMissingAndMalformedHeaders(t *testing.T) {
@@ -24,7 +24,7 @@ func TestParseBearerTokenRejectsMissingAndMalformedHeaders(t *testing.T) {
 }
 
 func TestTriggerExecutionIDUsesJSONStringEncoding(t *testing.T) {
-	encoded, err := json.Marshal(v1.TriggerRes{ExecutionId: math.MaxInt64, Accepted: true})
+	encoded, err := json.Marshal(jobv1.TriggerRes{ExecutionId: math.MaxInt64, Accepted: true})
 	if err != nil {
 		t.Fatal(err)
 	}

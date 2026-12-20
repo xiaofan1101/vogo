@@ -56,7 +56,7 @@ func TestSelfScopedEmployeeListHidesMembershipsOutsideTheScopePostgres(t *testin
 			return err
 		}
 
-		items, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{DeptId: org["inside"], PageSize: 100})
+		items, _, _, err := systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{DeptId: org["inside"], PageSize: 100})
 		if err != nil {
 			return err
 		}

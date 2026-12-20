@@ -26,8 +26,8 @@ func TestGeneratedCodeIgnoresEditableId(t *testing.T) {
 		contents[artifact.spec.Name] = string(artifact.content)
 	}
 	for _, check := range []struct{ file, typeName string }{
-		{"api.go", "AdminPostEditReq"}, {"api.go", "AdminPostDetailRes"},
-		{"model.go", "AdminPostEditInput"}, {"model.go", "AdminPostDetailOutput"},
+		{"api_update.go", "UpdateReq"}, {"api_get_one.go", "GetOneRes"},
+		{"model.go", "AdminPostUpdateInput"}, {"model.go", "AdminPostDetailOutput"},
 	} {
 		count := 0
 		for _, field := range goStructFields(t, contents[check.file], check.typeName) {

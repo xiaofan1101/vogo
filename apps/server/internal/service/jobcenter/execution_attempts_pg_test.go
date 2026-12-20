@@ -85,7 +85,7 @@ func TestExecutionDetailReturnsRecentAttemptsPerShardPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		detail, err := JobCenter().ExecutionDetail(ctx, fixture.ExecutionId)
+		detail, err := Default().ExecutionDetail(ctx, fixture.ExecutionId)
 		if err != nil {
 			return err
 		}
@@ -111,7 +111,7 @@ func TestExecutionDetailReturnsRecentAttemptsPerShardPostgres(t *testing.T) {
 }
 
 func shardAttemptsPage(ctx context.Context, executionID, shardID int64, page, pageSize int) (*jobmodel.ExecutionShardAttemptsOutput, error) {
-	return JobCenter().ExecutionShardAttempts(ctx, jobmodel.ExecutionShardAttemptsInput{
+	return Default().ExecutionShardAttempts(ctx, jobmodel.ExecutionShardAttemptsInput{
 		PageInput: jobmodel.PageInput{Page: page, PageSize: pageSize}, ExecutionId: executionID, ShardId: shardID,
 	})
 }

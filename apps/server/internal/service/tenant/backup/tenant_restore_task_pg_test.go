@@ -93,18 +93,18 @@ func TestTenantTasksNeedMaintenanceAndAreMutuallyExclusivePostgres(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := TenantBackup().SetManualMaintenance(ctx, tenantID, false); err != nil {
+	if err := Default().SetManualMaintenance(ctx, tenantID, false); err != nil {
 		t.Fatal(err)
 	}
-	_, err = TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
+	_, err = Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
 	if e := bizfixture.ExpectClientError(err, tenantRequiresMaintenanceKey); e != nil {
 		t.Fatalf("a restore without maintenance: %v", e)
 	}
-	if err := TenantBackup().SetManualMaintenance(ctx, tenantID, true); err != nil {
+	if err := Default().SetManualMaintenance(ctx, tenantID, true); err != nil {
 		t.Fatal(err)
 	}
 
-	restore, err := TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
+	restore, err := Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,25 +113,25 @@ func TestTenantTasksNeedMaintenanceAndAreMutuallyExclusivePostgres(t *testing.T)
 	}
 	attempts := map[string]func() error{
 		"a second restore": func() error {
-			_, err := TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
+			_, err := Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
 			return err
 		},
 		"a member profile restore": func() error {
-			_, err := TenantBackup().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged})
+			_, err := Default().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged})
 			return err
 		},
 		"a manual backup": func() error {
-			_, err := TenantBackup().Export(ctx, &model.TenantBackupExportInput{TenantId: tenantID})
+			_, err := Default().Export(ctx, &model.TenantBackupExportInput{TenantId: tenantID})
 			return err
 		},
-		"leaving maintenance": func() error { return TenantBackup().SetManualMaintenance(ctx, tenantID, false) },
+		"leaving maintenance": func() error { return Default().SetManualMaintenance(ctx, tenantID, false) },
 	}
 	for name, attempt := range attempts {
 		if e := bizfixture.ExpectClientError(attempt(), tenantTaskInProgressKey); e != nil {
 			t.Fatalf("%s while a restore is queued: %v", name, e)
 		}
 	}
-	if _, err := TenantBackup().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: otherBackup.Id, Scope: memberRestoreScopeChanged}); err != nil {
+	if _, err := Default().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: otherBackup.Id, Scope: memberRestoreScopeChanged}); err != nil {
 		t.Fatalf("another tenant must not be affected: %v", err)
 	}
 }
@@ -152,7 +152,7 @@ func TestFailedTenantRestoreKeepsTheManualMaintenancePostgres(t *testing.T) {
 	}
 
 	// 备份文件读不出来（换成同名目录，读的时候系统报错）：不是文件内容的问题，不是给人看的报错，重试。
-	restore, err := TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
+	restore, err := Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestFailedTenantRestoreKeepsTheManualMaintenancePostgres(t *testing.T) {
 		_ = os.RemoveAll(path)
 		_ = os.WriteFile(path, raw, 0o600)
 	})
-	if err := TenantBackup().ProcessRestores(context.Background()); err == nil {
+	if err := Default().ProcessRestores(context.Background()); err == nil {
 		t.Fatal("a broken backup file must fail the attempt")
 	}
 	status, attempts, reason, maintenance := restoreTaskState(t, restore.Id, tenantID)
@@ -177,7 +177,7 @@ func TestFailedTenantRestoreKeepsTheManualMaintenancePostgres(t *testing.T) {
 		if _, err := g.DB().Exec(ctx, "UPDATE public.tenant_restore SET next_attempt_at=NOW() WHERE id=$1", restore.Id); err != nil {
 			t.Fatal(err)
 		}
-		_ = TenantBackup().ProcessRestores(context.Background())
+		_ = Default().ProcessRestores(context.Background())
 	}
 	status, attempts, _, maintenance = restoreTaskState(t, restore.Id, tenantID)
 	if status != tenantRestoreFailed || attempts != tenantRestoreMaxAttempts || maintenance != "manual" {
@@ -191,14 +191,14 @@ func TestFailedTenantRestoreKeepsTheManualMaintenancePostgres(t *testing.T) {
 	if err := os.WriteFile(path, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	restore, err = TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
+	restore, err = Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	err = TenantBackup().ProcessRestores(context.Background())
+	err = Default().ProcessRestores(context.Background())
 	if e := bizfixture.ExpectClientError(err, "backup.file_not_found"); e != nil {
 		t.Fatal(e)
 	}
@@ -206,7 +206,7 @@ func TestFailedTenantRestoreKeepsTheManualMaintenancePostgres(t *testing.T) {
 	if status != tenantRestoreFailed || attempts != 1 || reason != "backup.file_not_found" || maintenance != "manual" {
 		t.Fatalf("a missing backup file must fail at once and keep the maintenance, got status=%s attempts=%d reason=%q maintenance=%q", status, attempts, reason, maintenance)
 	}
-	list, err := TenantBackup().ListRestores(memberRestoreContext(), &model.TenantRestoreListInput{BackupId: backup.Id, Page: 1, PageSize: 10})
+	list, err := Default().ListRestores(memberRestoreContext(), &model.TenantRestoreListInput{BackupId: backup.Id, Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func TestInterruptedTenantRestoreFailsAfterTheLastAttemptPostgres(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	restore, err := TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
+	restore, err := Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestInterruptedTenantRestoreFailsAfterTheLastAttemptPostgres(t *testing.T) 
 		lease_until=NOW() - INTERVAL '1 second' WHERE id=$1`, restore.Id, tenantRestoreMaxAttempts); err != nil {
 		t.Fatal(err)
 	}
-	if err := TenantBackup().ProcessRestores(context.Background()); err != nil {
+	if err := Default().ProcessRestores(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	status, attempts, reason, maintenance := restoreTaskState(t, restore.Id, tenantID)
@@ -251,7 +251,7 @@ func TestMemberProfileRestoreKeepsTheManualMaintenancePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	execMemberSQL(t, tenantID, `UPDATE tenant_member SET nickname='错的昵称' WHERE tenant_id=$1 AND id=$2`, tenantID, memberID)
-	if _, err := TenantBackup().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged}); err != nil {
+	if _, err := Default().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged}); err != nil {
 		t.Fatal(err)
 	}
 	var during bool

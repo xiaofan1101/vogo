@@ -20,7 +20,7 @@ import (
 
 // MarkRestoreRenameHandled 把一个账号恢复时的自动改名标记为已处理：清掉标记，账号名不变。和解除锁定一样要能管理这个账号
 // （数据范围、平台超级管理员只能由平台超级管理员处理）；账号没有标记时照样成功，重复点不报错。
-func (s *sUser) MarkRestoreRenameHandled(ctx context.Context, id int64) error {
+func (s *UserService) MarkRestoreRenameHandled(ctx context.Context, id int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {

@@ -43,11 +43,12 @@ vi.mock('#/components/business-data-view.vue', () => ({
 }));
 vi.mock('#/api/member/auth', () => ({
   getMemberSMSConfigApi: api.config,
-  saveMemberSMSConfigApi: api.save,
+  updateMemberSMSConfigApi: api.save,
   getMemberAuthHealthApi: vi.fn(),
   retryMemberRevokeApi: vi.fn(),
   getMemberProvidersApi: vi.fn(),
-  saveMemberProviderApi: vi.fn(),
+  createMemberProviderApi: vi.fn(),
+  updateMemberProviderApi: vi.fn(),
   getMemberAvailableAppsApi: vi.fn(),
   grantMemberAppApi: vi.fn(),
 }));

@@ -52,11 +52,11 @@ func prepareServer(ctx context.Context) (*ghttp.Server, error) {
 	}
 	// 加密主密钥在后台配置；先注册读取函数，后面的模块启动时就能加解密。没配置时只打警告，不阻止启动。
 	encryptionservice.Start(ctx)
-	if err := systemconfig.Config().ApplyRuntime(ctx); err != nil {
+	if err := configSvc.ApplyRuntime(ctx); err != nil {
 		g.Log().Warningf(ctx, "应用系统运行配置失败 error=%s", safelog.DiagnosticError(err))
 	}
 	// 上传病毒扫描只记录状态不阻止启动：clamd 不可用时上传会直接被拒绝。
-	antivirusConfig, antivirusErr := systemconfig.Config().AntivirusConfig(ctx)
+	antivirusConfig, antivirusErr := configSvc.AntivirusConfig(ctx)
 	antivirus.CheckAtStartup(ctx, antivirusConfig, antivirusErr, runmode.IsProduct(gmode.Mode()))
 
 	router.Bind(s)
@@ -98,7 +98,7 @@ func run(ctx context.Context) error {
 	s.Run()
 	// 管理后台的 HTTP 服务已按停止信号关闭。进程退出前停止 Agent 网关：先停止接受新连接，再分批断开已有连接，
 	// 这些 Agent 陆续重连到其他 Server 节点（见 docs/vogo/design/2026-12-12-agent-gateway-multi-node.md 第 5.7 节）。
-	agentmanagerService.AgentManager().Shutdown()
+	agentmanagerService.Default().Shutdown()
 	// 最后让本节点的租约立即过期，节点管理页马上显示离线（见 docs/vogo/design/2026-12-12-server-center.md 第三节）。
 	releaseSnowflakeNodeLease(context.WithoutCancel(ctx))
 	return nil
@@ -107,29 +107,41 @@ func run(ctx context.Context) error {
 // startBackgroundServices 启动后台任务：运行配置刷新、监控、身份源同步、通知投递、会员身份 worker、退款对账、备份、
 // 建租户、流程、日志外发、定时任务引擎、任务中心和 Agent Manager。正式启动和测试入口 StartBackgroundForTest 共用。
 func startBackgroundServices(ctx context.Context) error {
-	systemconfig.Config().StartRuntimeRefresh(ctx)
-	monitorservice.MonitorTelemetry().Start(ctx)
-	systemidentity.IdentitySource().Start(ctx)
-	notificationservice.NotificationCenter().Start(ctx)
-	memberservice.MemberAuth().StartWorker(ctx)
-	commerceservice.Commerce().StartRefundReconciler(ctx)
-	tenantbackup.TenantBackup().Start(ctx)
-	tenantservice.Tenant().StartProvisioner(ctx)
-	flowService.FlowCenter().Start(ctx)
+	configSvc.StartRuntimeRefresh(ctx)
+	monitorservice.DefaultTelemetry().Start(ctx)
+	identitySourceSvc.Start(ctx)
+	notificationCenterSvc.Start(ctx)
+	memberAuthSvc.StartWorker(ctx)
+	commerceSvc.StartRefundReconciler(ctx)
+	tenantbackup.Default().Start(ctx)
+	tenantservice.Default().StartProvisioner(ctx)
+	flowCenterSvc.Start(ctx)
 	logforwardservice.Start(ctx)
 
 	// 启动定时任务引擎
-	if err := cronservice.CronEngine().Start(ctx); err != nil {
+	if err := cronservice.Default().Start(ctx); err != nil {
 		g.Log().Warningf(ctx, "启动定时任务引擎失败 error=%s", safelog.DiagnosticError(err))
 	}
-	jobcenterService.JobCenter().Start(ctx)
-	if err := agentmanagerService.AgentManager().RegisterProvider(agentmanagerService.NewTaskProvider(jobcenterService.JobCenter())); err != nil {
+	jobcenterService.Default().Start(ctx)
+	if err := agentmanagerService.Default().RegisterProvider(agentmanagerService.NewTaskProvider(jobcenterService.Default())); err != nil {
 		g.Log().Errorf(ctx, "注册 Task Agent Provider 失败 error=%s", safelog.DiagnosticError(err))
 		return err
 	}
-	if err := agentmanagerService.AgentManager().Start(ctx); err != nil {
+	if err := agentmanagerService.Default().Start(ctx); err != nil {
 		g.Log().Errorf(ctx, "启动 Agent Manager 失败 error=%s", safelog.DiagnosticError(err))
 		return err
 	}
 	return nil
 }
+
+var configSvc = systemconfig.New()
+
+var identitySourceSvc = systemidentity.New()
+
+var notificationCenterSvc = notificationservice.NewNotificationCenterService()
+
+var memberAuthSvc = memberservice.NewMemberAuthService()
+
+var commerceSvc = commerceservice.New()
+
+var flowCenterSvc = flowService.New()

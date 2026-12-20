@@ -31,7 +31,7 @@ func createBatchUsers(ctx context.Context, f bizfixture.Fixture, count int) ([]i
 	ids := make([]int64, 0, count)
 	for index := range count {
 		name := fmt.Sprintf("batch_user_%d_%d", snowflake.GenID(), index)
-		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "BatchUser-9274!", RealName: "批量", Status: 1, RoleIds: []int64{f.Role}}); err != nil {
+		if err := Default().Create(ctx, &model.UserCreateInput{Username: name, Password: "BatchUser-9274!", RealName: "批量", Status: 1, RoleIds: []int64{f.Role}}); err != nil {
 			return nil, err
 		}
 		id, err := dao.AdminUser.Ctx(ctx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Username: name}).Fields("id").Value()
@@ -54,7 +54,7 @@ func TestBatchDeptChangeFollowsUserEditRulesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := User().SetDept(ctx, ids, 2); err != nil {
+		if err := Default().SetDept(ctx, ids, 2); err != nil {
 			return err
 		}
 		for _, id := range ids {
@@ -84,7 +84,7 @@ func TestBatchDeptChangeFollowsUserEditRulesPostgres(t *testing.T) {
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: role.Int64()}).Data(do.AdminRole{FieldPermissions: gjson.New([]string{"system:user.deptId:readonly"})}).Update(); err != nil {
 			return err
 		}
-		if err := User().SetDept(ctx, ids, 3); err == nil || !strings.Contains(err.Error(), "deptId") {
+		if err := Default().SetDept(ctx, ids, 3); err == nil || !strings.Contains(err.Error(), "deptId") {
 			return fmt.Errorf("a manager who cannot edit the department must not move accounts in bulk, got %v", err)
 		}
 		return nil
@@ -95,7 +95,7 @@ func TestBatchDeptChangeFollowsUserEditRulesPostgres(t *testing.T) {
 func TestBatchPasswordResetPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		// 「重置后强制改密」默认关闭（新装系统偏宽松），这里打开，验证重置后必须修改。
-		if err := systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: "security.password.forceChangeOnReset", Value: "true", Name: "重置后强制改密", Group: "security", Type: "boolean"}); err != nil {
+		if err := systemconfig.New().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: "security.password.forceChangeOnReset", Value: "true", Name: "重置后强制改密", Group: "security", Type: "boolean"}); err != nil {
 			return err
 		}
 		ids, err := createBatchUsers(ctx, f, 2)
@@ -106,7 +106,7 @@ func TestBatchPasswordResetPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := User().ResetPassword(ctx, ids, "BatchReset-8642!", ""); err != nil {
+		if err := Default().ResetPassword(ctx, ids, "BatchReset-8642!", ""); err != nil {
 			return err
 		}
 		rows, err := dao.AdminUser.Ctx(ctx).TX(tx).WhereIn("id", ids).Fields("password,must_change_password").All()
@@ -118,7 +118,7 @@ func TestBatchPasswordResetPostgres(t *testing.T) {
 				return fmt.Errorf("every selected account must get the new password and change it at next sign-in, got %v", row)
 			}
 		}
-		if err := User().ResetPassword(ctx, ids, "short", ""); err == nil {
+		if err := Default().ResetPassword(ctx, ids, "short", ""); err == nil {
 			return fmt.Errorf("the password policy must still apply")
 		}
 		return nil
@@ -223,7 +223,7 @@ func TestBatchDeptChangeQueuesBehindTheSuperAdminRoleBeforeLockingAccountsPostgr
 	account := committedPlatformAccount(t)
 
 	queued, setDeptErr, err := holdSuperAdminRoleThenLockAccount(ctx, account, func() error {
-		return User().SetDept(ctx, []int64{account}, seededTechnologyDeptId)
+		return Default().SetDept(ctx, []int64{account}, seededTechnologyDeptId)
 	})
 	if err != nil {
 		t.Errorf("the account must still be free while the batch dept change waits for the super admin role, got %v", err)
@@ -251,13 +251,13 @@ func TestUserEditCannotChangeAnExistingPasswordPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		edit := &model.UserEditInput{Id: ids[0], Username: "", Password: "Changed-Pass-8642!", RealName: "批量", Status: 1, RoleIds: []int64{f.Role}}
+		edit := &model.UserUpdateInput{Id: ids[0], UserCreateInput: model.UserCreateInput{Username: "", Password: "Changed-Pass-8642!", RealName: "批量", Status: 1, RoleIds: []int64{f.Role}}}
 		name, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: ids[0]}).Fields("username").Value()
 		if err != nil {
 			return err
 		}
 		edit.Username = name.String()
-		if err := User().Edit(ctx, edit); err == nil || !strings.Contains(err.Error(), "重置密码") {
+		if err := Default().Update(ctx, edit); err == nil || !strings.Contains(err.Error(), "重置密码") {
 			return fmt.Errorf("editing an account must not change its password, got %v", err)
 		}
 		after, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: ids[0]}).Fields("password").Value()

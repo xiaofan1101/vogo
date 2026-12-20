@@ -25,7 +25,7 @@ const (
 
 // Handlers 返回可以作为调用目标的已注册处理器，按名称排序。
 // Handlers 列出租户可以选用的调用目标；平台级函数只对平台租户列出，其他租户选了也无法保存。
-func (s *sCronEngine) Handlers(tenantId string) []string {
+func (s *CronEngineService) Handlers(tenantId string) []string {
 	names := make(map[string]struct{})
 	for name := range builtInCronFuncs() {
 		names[name] = struct{}{}
@@ -47,7 +47,7 @@ func (s *sCronEngine) Handlers(tenantId string) []string {
 
 // Preview 返回 Cron 表达式接下来的几次触发时间，供编辑时核对；
 // 编辑中途的表达式常常不完整，无效时只返回 valid=false，不作为请求错误。
-func (s *sCron) Preview(expression string) (times []string, valid bool) {
+func (s *CronService) Preview(expression string) (times []string, valid bool) {
 	times, err := previewCronSchedule(expression, time.Now(), cronPreviewCount)
 	if err != nil {
 		return []string{}, false
@@ -76,7 +76,7 @@ func previewCronSchedule(expression string, now time.Time, count int) ([]string,
 }
 
 // ConfirmLog 人工确认结果未知的执行；确认失败后可以重试，确认成功后不再重试。
-func (s *sCron) ConfirmLog(ctx context.Context, id int64, succeeded bool, remark string) error {
+func (s *CronService) ConfirmLog(ctx context.Context, id int64, succeeded bool, remark string) error {
 	remark = strings.TrimSpace(remark)
 	if remark == "" || len([]rune(remark)) > maxCronConfirmRemarkCh {
 		return inputerror.Invalid("cron.confirm_remark_invalid")
@@ -107,6 +107,6 @@ func (s *sCron) ConfirmLog(ctx context.Context, id int64, succeeded bool, remark
 	})
 }
 
-func (s *sCron) BatchConfirmLog(ctx context.Context, ids []int64, succeeded bool, remark string) error {
+func (s *CronService) BatchConfirmLog(ctx context.Context, ids []int64, succeeded bool, remark string) error {
 	return tenancy.Service().Batch(ctx, ids, func(ctx context.Context, id int64) error { return s.ConfirmLog(ctx, id, succeeded, remark) })
 }

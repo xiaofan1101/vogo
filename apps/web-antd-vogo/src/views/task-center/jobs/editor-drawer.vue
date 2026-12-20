@@ -9,7 +9,7 @@ import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
-import { getJobDetailApi, saveJobApi } from '#/api/job-center';
+import { createJobApi, getJobDetailApi, updateJobApi } from '#/api/job-center';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
@@ -296,14 +296,15 @@ async function submit() {
     }
 
     saving.value = true;
-    await saveJobApi({
+    const { id: recordId, ...writeFields } = {
       ...formState.value,
       agentSelector,
       dependencies: dependencies.value.map((dependency) => ({ ...dependency })),
       handlerParams: handler.handlerParams,
       id: props.job?.id,
       secretParams: handler.secretParams,
-    });
+    };
+    await (recordId ? updateJobApi({ ...writeFields, id: recordId }) : createJobApi(writeFields));
     message.success($t('task-center.editor.saved'));
     open.value = false;
     emit('success');

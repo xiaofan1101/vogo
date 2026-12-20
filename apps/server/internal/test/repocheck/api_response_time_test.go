@@ -2,7 +2,7 @@ package repocheck
 
 import (
 	"encoding/json"
-	"path/filepath"
+
 	"sort"
 	"strings"
 	"testing"
@@ -10,18 +10,14 @@ import (
 	"vogo/hack/contract"
 )
 
-// gtimeSchemaFormat 是接口契约给 gtime.Time 字段生成的 OpenAPI 格式（hack/contract 的 schemaForExpr）。
+// gtimeSchemaFormat 是接口契约给 gtime.Time 字段生成的 OpenAPI 格式。
 const gtimeSchemaFormat = "date-time"
 
 // 接口返回给前端显示的时间统一是 UTC 的 RFC 3339 字符串（utility/viewtime 的 Format）：*gtime.Time 序列化成不带时区的
 // "2006-01-02 15:04:05"，时区随值本身，浏览器只能按本地时间理解。请求结构仍用 *gtime.Time 解析带偏移的时间，不在检查范围内。
 // 哪些结构是响应与接口契约相同：路由绑定的控制器方法的第一个返回值，及其引用到的结构。
 func TestAPIResponsesHaveNoGTimeFields(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	spec, err := contract.Generate(root)
+	spec, err := contract.Generate()
 	if err != nil {
 		t.Fatalf("generate API contract: %v", err)
 	}

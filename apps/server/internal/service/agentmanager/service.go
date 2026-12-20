@@ -27,6 +27,7 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/safelog"
 	agentmodel "vogo/internal/model/agentmanager"
+	jobcenterservice "vogo/internal/service/jobcenter"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/snowflake"
 )
@@ -34,6 +35,8 @@ import (
 const websocketPathPrefix = "/api/v1/agent/ws/"
 
 type Service struct {
+	jobCenterSvc *jobcenterservice.Service
+
 	mu                              sync.RWMutex
 	gatewaySaveMu                   sync.Mutex
 	providers                       map[string]Provider
@@ -60,13 +63,12 @@ type Service struct {
 
 var agentManager = New()
 
-func AgentManager() *Service {
-	return agentManager
-}
+func Default() *Service { return agentManager }
 
 func New() *Service {
 	service := &Service{
-		providers: make(map[string]Provider), registry: NewRegistry(serverNodeName()),
+		jobCenterSvc: jobcenterservice.Default(),
+		providers:    make(map[string]Provider), registry: NewRegistry(serverNodeName()),
 		gatewayListen: net.Listen,
 	}
 	service.gatewayTLSLoader = service.loadManagedMutualTLSConfig

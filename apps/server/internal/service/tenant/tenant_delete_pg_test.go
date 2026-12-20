@@ -24,7 +24,7 @@ func listedTenant(t *testing.T, ctx context.Context, tenantID string) (model.Ten
 	var list *model.TenantListOutput
 	if err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, _ gdb.TX) error {
 		var err error
-		list, err = Tenant().List(ctx, &model.TenantListInput{Id: tenantID, Page: 1, PageSize: 10})
+		list, err = Default().List(ctx, &model.TenantListInput{Id: tenantID, Page: 1, PageSize: 10})
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -64,47 +64,47 @@ func TestTenantDeleteNeedsMaintenanceAndAFreshArchivePostgres(t *testing.T) {
 	cleanupRestoreTasks(t, tenantID)
 	cleanupTenantBackups(t, tenantID)
 
-	_, err := Tenant().Archive(ctx, tenantID)
+	_, err := Default().Archive(ctx, tenantID)
 	if e := bizfixture.ExpectClientError(err, "tenant.delete_requires_maintenance"); e != nil {
 		t.Fatalf("archive without maintenance: %v", e)
 	}
-	err = Tenant().Delete(ctx, []string{tenantID})
+	err = Default().Delete(ctx, []string{tenantID})
 	if e := bizfixture.ExpectClientError(err, "tenant.delete_requires_maintenance"); e != nil {
 		t.Fatalf("delete without maintenance: %v", e)
 	}
-	if err := Tenant().SetMaintenance(ctx, tenantID, true); err != nil {
+	if err := Default().SetMaintenance(ctx, tenantID, true); err != nil {
 		t.Fatal(err)
 	}
-	err = Tenant().Delete(ctx, []string{tenantID})
+	err = Default().Delete(ctx, []string{tenantID})
 	if e := bizfixture.ExpectClientError(err, "tenant.delete_requires_archive"); e != nil {
 		t.Fatalf("delete without an archive: %v", e)
 	}
-	if _, err := Tenant().Archive(ctx, tenantID); err != nil {
+	if _, err := Default().Archive(ctx, tenantID); err != nil {
 		t.Fatal(err)
 	}
 	if item, _ := listedTenant(t, ctx, tenantID); !item.Maintenance || item.MaintenanceStartedByName != "admin" || item.ArchiveState != "archiving" || !item.TaskRunning {
 		t.Fatalf("the list must show the maintenance and the queued archive, got %+v", item)
 	}
 	for name, attempt := range map[string]func() error{
-		"leave maintenance": func() error { return Tenant().SetMaintenance(ctx, tenantID, false) },
+		"leave maintenance": func() error { return Default().SetMaintenance(ctx, tenantID, false) },
 		"archive again": func() error {
-			_, err := Tenant().Archive(ctx, tenantID)
+			_, err := Default().Archive(ctx, tenantID)
 			return err
 		},
-		"delete": func() error { return Tenant().Delete(ctx, []string{tenantID}) },
+		"delete": func() error { return Default().Delete(ctx, []string{tenantID}) },
 	} {
 		if e := bizfixture.ExpectClientError(attempt(), "backup.tenant_task_in_progress"); e != nil {
 			t.Fatalf("%s while the archive is queued: %v", name, e)
 		}
 	}
 
-	if err := tenantbackup.TenantBackup().ProcessExports(context.Background()); err != nil {
+	if err := tenantbackup.Default().ProcessExports(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if item, _ := listedTenant(t, ctx, tenantID); item.ArchiveState != "ready" || item.TaskRunning || tenantDeleted(t, tenantID) {
 		t.Fatalf("a finished archive only makes the tenant deletable, got %+v", item)
 	}
-	if err := Tenant().Delete(ctx, []string{tenantID}); err != nil {
+	if err := Default().Delete(ctx, []string{tenantID}); err != nil {
 		t.Fatal(err)
 	}
 	tenant, err := g.DB().GetOne(ctx, "SELECT archive_status, deleted_at, deleted_by, archived_at, purge_after FROM public.tenant WHERE id=$1", tenantID)
@@ -137,25 +137,25 @@ func TestTenantDeleteRejectsAnArchiveFromAnEarlierMaintenancePostgres(t *testing
 	ctx := platformAdminContext()
 	cleanupRestoreTasks(t, tenantID)
 	cleanupTenantBackups(t, tenantID)
-	if err := Tenant().SetMaintenance(ctx, tenantID, true); err != nil {
+	if err := Default().SetMaintenance(ctx, tenantID, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Tenant().Archive(ctx, tenantID); err != nil {
+	if _, err := Default().Archive(ctx, tenantID); err != nil {
 		t.Fatal(err)
 	}
-	if err := tenantbackup.TenantBackup().ProcessExports(context.Background()); err != nil {
+	if err := tenantbackup.Default().ProcessExports(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := Tenant().SetMaintenance(ctx, tenantID, false); err != nil {
+	if err := Default().SetMaintenance(ctx, tenantID, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := Tenant().SetMaintenance(ctx, tenantID, true); err != nil {
+	if err := Default().SetMaintenance(ctx, tenantID, true); err != nil {
 		t.Fatal(err)
 	}
 	if item, _ := listedTenant(t, ctx, tenantID); item.ArchiveState != "" {
 		t.Fatalf("an archive from an earlier maintenance must not show, got %+v", item)
 	}
-	err := Tenant().Delete(ctx, []string{tenantID})
+	err := Default().Delete(ctx, []string{tenantID})
 	if e := bizfixture.ExpectClientError(err, "tenant.delete_requires_archive"); e != nil {
 		t.Fatal(e)
 	}
@@ -168,13 +168,13 @@ func TestTenantDeleteStopsAtAPendingOrderPostgres(t *testing.T) {
 	ctx := platformAdminContext()
 	cleanupRestoreTasks(t, tenantID)
 	cleanupTenantBackups(t, tenantID)
-	if err := Tenant().SetMaintenance(ctx, tenantID, true); err != nil {
+	if err := Default().SetMaintenance(ctx, tenantID, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Tenant().Archive(ctx, tenantID); err != nil {
+	if _, err := Default().Archive(ctx, tenantID); err != nil {
 		t.Fatal(err)
 	}
-	if err := tenantbackup.TenantBackup().ProcessExports(context.Background()); err != nil {
+	if err := tenantbackup.Default().ProcessExports(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	pkg, order := fmt.Sprint(snowflake.GenID()), fmt.Sprint(snowflake.GenID())
@@ -188,7 +188,7 @@ func TestTenantDeleteStopsAtAPendingOrderPostgres(t *testing.T) {
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_order WHERE id=$1", order)
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_package WHERE id=$1", pkg)
 	})
-	err := Tenant().Delete(ctx, []string{tenantID})
+	err := Default().Delete(ctx, []string{tenantID})
 	if e := bizfixture.ExpectClientError(err, "tenant.pending_orders_block_delete"); e != nil {
 		t.Fatal(e)
 	}
@@ -202,7 +202,7 @@ func TestTenantDeleteStopsAtAPendingOrderPostgres(t *testing.T) {
 func TestMaintenanceAllowsRestoreAndStaysAfterItPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	ctx := platformAdminContext()
-	err := Tenant().SetMaintenance(ctx, consts.DefaultTenantId, true)
+	err := Default().SetMaintenance(ctx, consts.DefaultTenantId, true)
 	if e := bizfixture.ExpectClientError(err, "tenant.platform_tenant_cannot_maintain"); e != nil {
 		t.Fatal(e)
 	}
@@ -214,21 +214,21 @@ func TestMaintenanceAllowsRestoreAndStaysAfterItPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := Tenant().SetMaintenance(ctx, tenantID, true); err != nil {
+		if err := Default().SetMaintenance(ctx, tenantID, true); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := tenantbackup.TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id}); err != nil {
+	if _, err := tenantbackup.Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id}); err != nil {
 		t.Fatalf("a tenant under maintenance must be restorable: %v", err)
 	}
-	if err := tenantbackup.TenantBackup().ProcessRestores(context.Background()); err != nil {
+	if err := tenantbackup.Default().ProcessRestores(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if item, _ := listedTenant(t, ctx, tenantID); !item.Maintenance {
 		t.Fatalf("the maintenance must stay after the restore, got %+v", item)
 	}
 	for range 2 {
-		if err := Tenant().SetMaintenance(ctx, tenantID, false); err != nil {
+		if err := Default().SetMaintenance(ctx, tenantID, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -237,24 +237,24 @@ func TestMaintenanceAllowsRestoreAndStaysAfterItPostgres(t *testing.T) {
 	}
 
 	// 平台整体维护：租户没有单独设维护也能恢复；恢复排队时不能解除平台整体维护。
-	if err := Tenant().SetPlatformMaintenance(ctx, true); err != nil {
+	if err := Default().SetPlatformMaintenance(ctx, true); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = g.DB().Exec(context.Background(), "DELETE FROM public.platform_maintenance") })
 	if _, platform := listedTenant(t, ctx, tenantID); platform == nil || platform.StartedByName != "admin" {
 		t.Fatalf("the list must show the platform maintenance, got %+v", platform)
 	}
-	if _, err := tenantbackup.TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id}); err != nil {
+	if _, err := tenantbackup.Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id}); err != nil {
 		t.Fatalf("a tenant under platform maintenance must be restorable: %v", err)
 	}
-	err = Tenant().SetPlatformMaintenance(ctx, false)
+	err = Default().SetPlatformMaintenance(ctx, false)
 	if e := bizfixture.ExpectClientError(err, "backup.platform_maintenance_tasks_running"); e != nil {
 		t.Fatal(e)
 	}
-	if err := tenantbackup.TenantBackup().ProcessRestores(context.Background()); err != nil {
+	if err := tenantbackup.Default().ProcessRestores(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := Tenant().SetPlatformMaintenance(ctx, false); err != nil {
+	if err := Default().SetPlatformMaintenance(ctx, false); err != nil {
 		t.Fatal(err)
 	}
 }

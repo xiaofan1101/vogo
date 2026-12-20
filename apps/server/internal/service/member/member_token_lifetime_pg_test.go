@@ -26,7 +26,7 @@ func TestMemberAccessTokenLifetimeFollowsSystemConfigPostgres(t *testing.T) {
 		t.Fatalf("the default member login lifetime must be 120 minutes, got %d seconds", got)
 	}
 	tenantCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
-	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.MemberAccessTokenExpireMinutesKey: "30"}}); err != nil {
+	if err := systemconfig.New().UpdateSettings(tenantCtx, model.ConfigUpdateInput{Values: map[string]string{systemconfig.MemberAccessTokenExpireMinutesKey: "30"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := memberAccessTokenMaxAgeSeconds(ctx, tenantID); got != 1800 {

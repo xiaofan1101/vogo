@@ -16,7 +16,7 @@ func platformBackupStorageContext(t *testing.T) context.Context {
 	pgtest.RequireDB(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() {
-		if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{TenantBackupStorageKey}}); err != nil {
+		if err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Reset: []string{TenantBackupStorageKey}}); err != nil {
 			t.Errorf("reset backup storage setting: %v", err)
 		}
 	})
@@ -27,7 +27,7 @@ func platformBackupStorageContext(t *testing.T) context.Context {
 func TestBackupStorageDefaultsToTheLocalDirectoryPostgres(t *testing.T) {
 	ctx := platformBackupStorageContext(t)
 
-	id, err := Config().TenantBackupStorageConfigId(ctx)
+	id, err := New().TenantBackupStorageConfigId(ctx)
 
 	if err != nil || id != 0 {
 		t.Fatalf("TenantBackupStorageConfigId() = %d, %v; want 0 (local)", id, err)
@@ -37,7 +37,7 @@ func TestBackupStorageDefaultsToTheLocalDirectoryPostgres(t *testing.T) {
 func TestTenantsCannotChooseTheBackupStoragePostgres(t *testing.T) {
 	ctx, _ := tenantConfigContext(t)
 
-	settings, err := Config().Settings(ctx)
+	settings, err := New().Settings(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -27,7 +27,7 @@ func float64CollidingID() int64 {
 func newPackagedTenant(t *testing.T, ctx context.Context, prefix string) string {
 	t.Helper()
 	code := fmt.Sprintf("%s_%d", prefix, snowflake.GenID())
-	if err := TenantPackage().Edit(ctx, &model.TenantPackageEditInput{Name: code, Code: code, MenuIds: []int64{restoreTestMenuID}, Status: 1}); err != nil {
+	if err := NewTenantPackageService().Create(ctx, &model.TenantPackageCreateInput{Name: code, Code: code, MenuIds: []int64{restoreTestMenuID}, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
 	packageID, err := g.DB().GetValue(ctx, "SELECT id FROM public.tenant_package WHERE code=$1", code)
@@ -35,24 +35,23 @@ func newPackagedTenant(t *testing.T, ctx context.Context, prefix string) string 
 		t.Fatal(err)
 	}
 	tenantID := fmt.Sprintf("%s_%d", prefix, snowflake.GenID()%1_000_000_000)
-	createTenantNow(t, ctx, &model.TenantEditInput{Id: tenantID, Name: prefix, ContactName: "联系人", PackageId: packageID.String(),
-		ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: 1})
+	createTenantNow(t, ctx, &model.TenantUpdateInput{Id: tenantID, TenantCreateInput: model.TenantCreateInput{Name: prefix, ContactName: "联系人", PackageId: packageID.String(), ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: 1}})
 	return tenantID
 }
 
 // deleteTenantNow 经正常的删除流程删除租户：设为维护、归档并把归档做完（测试不起后台任务）、删除。
 func deleteTenantNow(t *testing.T, ctx context.Context, tenantID string) {
 	t.Helper()
-	if err := Tenant().SetMaintenance(ctx, tenantID, true); err != nil {
+	if err := Default().SetMaintenance(ctx, tenantID, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Tenant().Archive(ctx, tenantID); err != nil {
+	if _, err := Default().Archive(ctx, tenantID); err != nil {
 		t.Fatal(err)
 	}
-	if err := tenantbackup.TenantBackup().ProcessExports(context.Background()); err != nil {
+	if err := tenantbackup.Default().ProcessExports(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := Tenant().Delete(ctx, []string{tenantID}); err != nil {
+	if err := Default().Delete(ctx, []string{tenantID}); err != nil {
 		t.Fatal(err)
 	}
 }

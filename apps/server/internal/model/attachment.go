@@ -143,9 +143,8 @@ type StorageMigrationItem struct {
 	FinishedAt     string
 }
 
-// StorageConfigEditInput 新建或修改存储配置；SecretKey 留空时保留已保存的密钥。
-type StorageConfigEditInput struct {
-	Id            int64
+// StorageConfigCreateInput 新建或修改存储配置；SecretKey 留空时保留已保存的密钥。
+type StorageConfigCreateInput struct {
 	Name          string
 	Driver        string
 	LocalPath     string
@@ -157,4 +156,9 @@ type StorageConfigEditInput struct {
 	SecretKey     string
 	Status        int
 	Remark        string
+}
+
+type StorageConfigUpdateInput struct {
+	Id int64
+	StorageConfigCreateInput
 }

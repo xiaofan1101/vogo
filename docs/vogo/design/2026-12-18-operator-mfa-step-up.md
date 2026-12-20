@@ -65,7 +65,7 @@
 - **S8 绑定**：可以在个人中心绑定、关闭验证器，重新生成恢复码。
   - 去掉 `ensureAccountMfaManageable` 里「企业身份源账号不能绑定」的限制。
   - 状态接口的 `Available` 不再看是否本地账号，而是看系统是否支持二次验证（S4）。
-- **S9 登录**：企业身份源登录回调最后调用 `systemauth.Auth().Login(ctx, LoginInput{ExternalIdentityID: ...})`。改造前这里写着「企业身份源登录由身份源负责认证强度，不要求本系统的二次验证」（`auth.go` 里 `in.ExternalIdentityID == 0 && user.MfaEnabledAt != nil` 的条件）。
+- **S9 登录**：企业身份源登录回调最后调用 `systemauth.New().Login(ctx, LoginInput{ExternalIdentityID: ...})`。改造前这里写着「企业身份源登录由身份源负责认证强度，不要求本系统的二次验证」（`auth.go` 里 `in.ExternalIdentityID == 0 && user.MfaEnabledAt != nil` 的条件）。
   - 改为：只要账号开启了二次验证就进入第二步，返回 `MfaRequired` 和票据，和本地登录相同（票据 5 分钟有效、最多试 5 次，沿用 `LoginMfaTicketTTL` 和现有次数）。
   - 第二步接受动态码，也接受恢复码，和本地登录一致。
   - 前端登录页处理企业身份源回调结果时，遇到 `MfaRequired` 要进入动态码输入步骤，和本地登录一致。
@@ -193,7 +193,7 @@
 | `store/auth.ts`、`views/_core/authentication/` | LDAP 密码登录与 SSO 回调共用 `login-mfa-step.vue`，支持动态码、恢复码和票据失效后重新登录。 |
 | `service/system/user/user.go`、`middleware/account_guard.go` | 登录结果、个人资料和在线请求采用一致的绑定要求，企业账号不能通过已有会话绕过强制绑定。 |
 | `service/accountsecurity/manage.go`、`components/account-security/index.vue` | 租户要求、个人要求与取消、重新绑定均适用于企业账号。需要复核的操作在打开输入框前先读取操作人本人的验证器状态，提交时服务端仍逐次核验。 |
-| `service/system/user/account_mfa_reset.go`、`controller/admin/system/user_mfa.go`、`views/system/user/index.vue` | 核查重置入口，允许重置企业账号的二次验证，保留权限、本人及平台超管等原有限制。用户和会员重置均校验操作人的动态码。 |
+| `service/system/user/account_mfa_reset.go`、`controller/admin/system/user/user_v1_mfa_reset.go`、`views/system/user/index.vue` | 核查重置入口，允许重置企业账号的二次验证，保留权限、本人及平台超管等原有限制。用户和会员重置均校验操作人的动态码。 |
 | `service/system/protection/protection.go`、`service/accountsecurity/delivery.go` | 企业操作人不再免复核。本人确认联系方式和锁屏继续校验本地密码。找回密码、邀请、强制改密等本地密码操作的适用范围保持不变。 |
 
 ### 验证范围

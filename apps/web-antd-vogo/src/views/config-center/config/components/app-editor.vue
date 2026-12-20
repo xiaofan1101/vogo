@@ -5,7 +5,7 @@ import { reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { saveConfigAppApi } from '#/api/config-center';
+import { createConfigAppApi, updateConfigAppApi } from '#/api/config-center';
 import { $t } from '#/locales';
 defineOptions({ name: 'ConfigAppEditor' });
 const props = defineProps<{
@@ -34,7 +34,10 @@ async function saveApp() {
   const creating = !appForm.id;
   saving.value = true;
   try {
-    const result = await saveConfigAppApi(appForm);
+    const { id: recordId, ...writeFields } = appForm;
+    const result = recordId
+      ? await updateConfigAppApi({ ...writeFields, id: recordId })
+      : await createConfigAppApi(writeFields);
     message.success($t('config-center.common.saveSuccess'));
     appOpen.value = false;
     await props.onSaved(result.id, creating);

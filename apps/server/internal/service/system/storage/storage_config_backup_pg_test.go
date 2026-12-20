@@ -25,7 +25,7 @@ func backupStorageTestContext(t *testing.T) context.Context {
 	pgtest.RequireDB(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() {
-		if err := systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{systemconfig.TenantBackupStorageKey}}); err != nil {
+		if err := systemconfig.New().UpdateSettings(ctx, model.ConfigUpdateInput{Reset: []string{systemconfig.TenantBackupStorageKey}}); err != nil {
 			t.Errorf("reset backup storage: %v", err)
 		}
 	})
@@ -42,13 +42,13 @@ func fakeBackupProbe(t *testing.T, probe func(ctx context.Context, config system
 
 func createTestStorage(t *testing.T, ctx context.Context, name, driver string, status int) int64 {
 	t.Helper()
-	input := model.StorageConfigEditInput{Name: name, Driver: driver, Status: status}
+	input := model.StorageConfigCreateInput{Name: name, Driver: driver, Status: status}
 	if driver == "local" {
 		input.LocalPath = uploadTestDir(t)
 	} else {
 		input.Endpoint, input.Bucket, input.Region, input.AccessKey, input.SecretKey = "https://s3.example.com", "backups", "us-east-1", "AK", "SK"
 	}
-	id, err := StorageConfig().Edit(ctx, input)
+	id, err := New().Create(ctx, input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func createTestStorage(t *testing.T, ctx context.Context, name, driver string, s
 }
 
 func chooseBackupStorage(ctx context.Context, id int64) error {
-	return systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{systemconfig.TenantBackupStorageKey: strconv.FormatInt(id, 10)}})
+	return systemconfig.New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{systemconfig.TenantBackupStorageKey: strconv.FormatInt(id, 10)}})
 }
 
 // 备份存放位置只能选存在、启用、通过连通性测试的对象存储；本地目录用「本地目录」选项，不选本地类型的存储配置。
@@ -93,7 +93,7 @@ func TestChoosingBackupStorageRequiresAnEnabledObjectStorageThatPassesTheProbePo
 			t.Fatalf("%s: SaveSettings() = %v, want an error mentioning %q", name, err, tc.want)
 		}
 	}
-	if err := systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{systemconfig.TenantBackupStorageKey: "abc"}}); err == nil || !strings.Contains(err.Error(), "存储配置") {
+	if err := systemconfig.New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{systemconfig.TenantBackupStorageKey: "abc"}}); err == nil || !strings.Contains(err.Error(), "存储配置") {
 		t.Fatalf("不是数字 SaveSettings() = %v", err)
 	}
 
@@ -104,7 +104,7 @@ func TestChoosingBackupStorageRequiresAnEnabledObjectStorageThatPassesTheProbePo
 	if probed != before+1 {
 		t.Fatal("保存前必须测试连通性")
 	}
-	if id, err := systemconfig.Config().TenantBackupStorageConfigId(ctx); err != nil || id != good {
+	if id, err := systemconfig.New().TenantBackupStorageConfigId(ctx); err != nil || id != good {
 		t.Fatalf("TenantBackupStorageConfigId() = %d, %v; want %d", id, err, good)
 	}
 }
@@ -114,10 +114,7 @@ func TestBackupStorageChangedDuringTheProbeIsRejectedPostgres(t *testing.T) {
 	ctx := backupStorageTestContext(t)
 	id := createTestStorage(t, ctx, "备份可用", "s3", consts.StatusEnabled)
 	fakeBackupProbe(t, func(ctx context.Context, config systemattachment.StorageConfig) error {
-		_, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{
-			Id: config.Id, Name: config.Name, Driver: config.Driver, Endpoint: config.Endpoint, Bucket: "other-bucket",
-			Region: config.Region, AccessKey: config.AccessKey, Status: consts.StatusEnabled,
-		})
+		_, err := New().Update(ctx, model.StorageConfigUpdateInput{Id: config.Id, StorageConfigCreateInput: model.StorageConfigCreateInput{Name: config.Name, Driver: config.Driver, Endpoint: config.Endpoint, Bucket: "other-bucket", Region: config.Region, AccessKey: config.AccessKey, Status: consts.StatusEnabled}})
 		return err
 	})
 
@@ -126,7 +123,7 @@ func TestBackupStorageChangedDuringTheProbeIsRejectedPostgres(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "测试期间") {
 		t.Fatalf("SaveSettings() = %v, want a changed-during-probe error", err)
 	}
-	if selected, err := systemconfig.Config().TenantBackupStorageConfigId(ctx); err != nil || selected != 0 {
+	if selected, err := systemconfig.New().TenantBackupStorageConfigId(ctx); err != nil || selected != 0 {
 		t.Fatalf("没有保存时仍是本地目录, got %d, %v", selected, err)
 	}
 }
@@ -170,7 +167,7 @@ func TestChoosingBackupStorageWaitsForAConcurrentDisablePostgres(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("选存放位置一直没有返回")
 	}
-	if selected, err := systemconfig.Config().TenantBackupStorageConfigId(ctx); err != nil || selected != 0 {
+	if selected, err := systemconfig.New().TenantBackupStorageConfigId(ctx); err != nil || selected != 0 {
 		t.Fatalf("不能选中已停用的存储, got %d, %v", selected, err)
 	}
 }
@@ -184,18 +181,18 @@ func TestStorageChosenForBackupsCannotBeDisabledOrDeletedPostgres(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	input := model.StorageConfigEditInput{Id: id, Name: "备份 S3", Driver: "s3", Endpoint: "https://s3.example.com", Bucket: "backups", Region: "us-east-1", AccessKey: "AK", Status: 2}
-	if _, err := StorageConfig().Edit(ctx, input); err == nil || !strings.Contains(err.Error(), "备份") {
+	input := model.StorageConfigUpdateInput{Id: id, StorageConfigCreateInput: model.StorageConfigCreateInput{Name: "备份 S3", Driver: "s3", Endpoint: "https://s3.example.com", Bucket: "backups", Region: "us-east-1", AccessKey: "AK", Status: 2}}
+	if _, err := New().Update(ctx, input); err == nil || !strings.Contains(err.Error(), "备份") {
 		t.Fatalf("停用备份存放位置 Edit() = %v, want a backup error", err)
 	}
-	if err := StorageConfig().Delete(ctx, id); err == nil || !strings.Contains(err.Error(), "备份") {
+	if err := New().Delete(ctx, id); err == nil || !strings.Contains(err.Error(), "备份") {
 		t.Fatalf("删除备份存放位置 Delete() = %v, want a backup error", err)
 	}
 
-	if err := systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{systemconfig.TenantBackupStorageKey}}); err != nil {
+	if err := systemconfig.New().UpdateSettings(ctx, model.ConfigUpdateInput{Reset: []string{systemconfig.TenantBackupStorageKey}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := StorageConfig().Edit(ctx, input); err != nil {
+	if _, err := New().Update(ctx, input); err != nil {
 		t.Fatalf("改选本地目录后应当能停用: %v", err)
 	}
 }

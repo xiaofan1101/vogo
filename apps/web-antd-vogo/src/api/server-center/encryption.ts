@@ -153,8 +153,8 @@ export async function getEncryptionStatusApi() {
 }
 
 /** 保存加密主密钥和数值设置 */
-export async function saveEncryptionApi(data: EncryptionApi.SaveParams) {
-  return requestClient.post('/admin/server-center/encryption/save', data);
+export async function updateEncryptionApi(data: EncryptionApi.SaveParams) {
+  return requestClient.post('/admin/server-center/encryption/update', data);
 }
 
 /** 生成一把本地主密钥：写进处理本次请求的 Server 节点，别的节点在「Server中心 → 节点管理」同步 */

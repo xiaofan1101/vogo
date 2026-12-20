@@ -12,7 +12,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	tenantruntime "vogo/internal/service/tenant/runtime"
 )
 
 // 门户文档中心（匿名接口）：目录按层取分类，分类下的文档按页取，都不一次返回整个租户的内容。
@@ -48,11 +47,11 @@ func clampPublicPage(page, pageSize, defaultSize, maxSize int) (int, int) {
 
 // PublicDocumentTree 按页取门户文档目录的一层：上级分类 Pid（0 为顶层）下有效状态为启用的文档分类（上级本身不公开时这一层
 // 为空），按排序号、编号排列，每个分类带上直接挂着的已发布文档数和有没有公开的子分类。这是匿名的页面列表：总数只数到 pgmodel.ListTotalCap 个、只能翻看前面这些。
-func (s *sCms) PublicDocumentTree(ctx context.Context, input *model.CmsDocumentTreeInput) (*model.CmsDocumentTreeOutput, error) {
+func (s *Service) PublicDocumentTree(ctx context.Context, input *model.CmsDocumentTreeInput) (*model.CmsDocumentTreeOutput, error) {
 	if input.Pid < 0 {
 		return nil, cmsDocumentParamError("docs.parent_invalid")
 	}
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
+	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
@@ -90,11 +89,11 @@ func (s *sCms) PublicDocumentTree(ctx context.Context, input *model.CmsDocumentT
 
 // PublicDocumentList 按页取门户文档目录里一个分类下已发布的文档，顺序是排序号、发布时间倒序、编号倒序；分类不是本租户公开的
 // 文档分类（不存在、自己或上级停用）时返回空列表。这是匿名的页面列表：总数只数到 pgmodel.ListTotalCap 条、只能翻看前面这些，不提供精确总数。
-func (s *sCms) PublicDocumentList(ctx context.Context, input *model.CmsDocumentListInput) (*model.CmsArticleListOutput, error) {
+func (s *Service) PublicDocumentList(ctx context.Context, input *model.CmsDocumentListInput) (*model.CmsArticleListOutput, error) {
 	if input.CategoryId <= 0 {
 		return nil, cmsDocumentParamError("content.category_required")
 	}
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
+	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}

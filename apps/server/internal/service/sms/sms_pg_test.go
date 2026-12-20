@@ -59,7 +59,7 @@ func (fx smsSecurityFixture) notify(requestID string) (*model.SmsSendOutput, err
 func (fx smsSecurityFixture) notifyWith(requestID, phone, name string) (*model.SmsSendOutput, error) {
 	channel := model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http",
 		Endpoint: "https://sms.example.test/send", Token: "fixture-token"}
-	return SMS().SendForNotification(fx.ctx, &model.SmsSendInput{TemplateId: fx.templateID, RequestId: requestID,
+	return New().SendForNotification(fx.ctx, &model.SmsSendInput{TemplateId: fx.templateID, RequestId: requestID,
 		Phone: phone, Variables: map[string]string{"name": name}}, &channel)
 }
 

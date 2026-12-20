@@ -44,7 +44,7 @@ func TestUserCSVExportCanBeImportedBackPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		download, _, err := User().ExportCSV(ctx, model.UserCSVExportInput{Username: f.Username, ActorUserId: f.Actor, ActorSessionVersion: version})
+		download, _, err := Default().ExportCSV(ctx, model.UserCSVExportInput{Username: f.Username, ActorUserId: f.Actor, ActorSessionVersion: version})
 		if err != nil {
 			return err
 		}
@@ -76,7 +76,7 @@ func TestUserCSVExportCanBeImportedBackPostgres(t *testing.T) {
 		if err := writer.WriteAll([][]string{header, copied}); err != nil {
 			return err
 		}
-		result, err := User().ImportCSV(ctx, &buffer)
+		result, err := Default().ImportCSV(ctx, &buffer)
 		if err != nil {
 			return err
 		}

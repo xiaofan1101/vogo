@@ -84,7 +84,7 @@ func TestTenantExpiryRespectsGraceAndPlatformPostgres(t *testing.T) {
 		}
 		// 同一轮应处理零宽限期，下一轮不应提前停用仍在宽限期内的租户。
 		for round := 1; round <= 2; round++ {
-			if err := TenantCron().CheckExpire(ctx); err != nil {
+			if err := NewTenantCronService().CheckExpire(ctx); err != nil {
 				return err
 			}
 			for id, status := range want {
@@ -110,12 +110,11 @@ func TestPlatformTenantCannotBeBoundToAPackagePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		_, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: consts.DefaultTenantId, Name: "平台", ContactName: "平台",
-			PackageId: pkg, ExpireAt: "2020-01-01T00:00:00Z", GraceDays: 0, Status: consts.TenantStatusDisabled})
+		_, err = Default().Update(ctx, &model.TenantUpdateInput{Id: consts.DefaultTenantId, TenantCreateInput: model.TenantCreateInput{Name: "平台", ContactName: "平台", PackageId: pkg, ExpireAt: "2020-01-01T00:00:00Z", GraceDays: 0, Status: consts.TenantStatusDisabled}})
 		if err == nil {
 			return errors.New("binding the platform tenant to a package must be rejected")
 		}
-		if _, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: consts.DefaultTenantId, Name: "平台改名", ContactName: "平台", GraceDays: 7}); err != nil {
+		if _, err = Default().Update(ctx, &model.TenantUpdateInput{Id: consts.DefaultTenantId, TenantCreateInput: model.TenantCreateInput{Name: "平台改名", ContactName: "平台", GraceDays: 7}}); err != nil {
 			return fmt.Errorf("editing the platform tenant's name must still work: %w", err)
 		}
 		row, err := platformTenantRow(ctx, tx)
@@ -154,8 +153,7 @@ func TestTenantEditDoesNotWriteExpiryOrStatusPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: tenant, Name: "改名", ContactName: "联系人", PackageId: pkg,
-			ExpireAt: "2020-01-01T00:00:00Z", GraceDays: 7, Status: consts.TenantStatusDisabled}); err != nil {
+		if _, err = Default().Update(ctx, &model.TenantUpdateInput{Id: tenant, TenantCreateInput: model.TenantCreateInput{Name: "改名", ContactName: "联系人", PackageId: pkg, ExpireAt: "2020-01-01T00:00:00Z", GraceDays: 7, Status: consts.TenantStatusDisabled}}); err != nil {
 			return err
 		}
 		row, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("name,expire_at,status").Where(do.Tenant{Id: tenant}).One()
@@ -183,7 +181,7 @@ func TestTenantEditValidatesPackageAndGraceDaysPostgres(t *testing.T) {
 			return err
 		}
 		edit := func(packageID string, graceDays int) error {
-			_, err := Tenant().Edit(ctx, &model.TenantEditInput{Id: tenant, Name: "租户", ContactName: "联系人", PackageId: packageID, GraceDays: graceDays})
+			_, err := Default().Update(ctx, &model.TenantUpdateInput{Id: tenant, TenantCreateInput: model.TenantCreateInput{Name: "租户", ContactName: "联系人", PackageId: packageID, GraceDays: graceDays}})
 			return err
 		}
 		if err = edit("missing-package", 7); err == nil || !strings.Contains(err.Error(), "套餐") {
@@ -210,16 +208,16 @@ func TestMissingPackageQuotaFailsClosedPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = TenantPackage().Delete(ctx, []string{pkg}); err == nil {
+		if err = NewTenantPackageService().Delete(ctx, []string{pkg}); err == nil {
 			return errors.New("a package still used by an expired tenant must not be deleted")
 		}
 		if _, err = pgmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: pkg}).Data(g.Map{"deleted_at": gtime.Now()}).Update(); err != nil {
 			return err
 		}
-		if err = tenantruntime.Service().EnsureQuotaAvailable(ctx, tenant, "max_users", 1); err == nil {
+		if err = tenantruntime.New().EnsureQuotaAvailable(ctx, tenant, "max_users", 1); err == nil {
 			return errors.New("a tenant whose package is gone must not get unlimited users")
 		}
-		if err = tenantruntime.Service().EnsureQuotaAvailable(ctx, consts.DefaultTenantId, "max_users", 1); err != nil {
+		if err = tenantruntime.New().EnsureQuotaAvailable(ctx, consts.DefaultTenantId, "max_users", 1); err != nil {
 			return fmt.Errorf("the platform tenant has no package and must stay unlimited: %w", err)
 		}
 		return nil
@@ -246,7 +244,7 @@ func TestRenewChecksTheLockedExpiryPostgres(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := Tenant().Renew(ctx, &model.TenantRenewInput{Id: tenant, ExpireAt: target.Format(time.RFC3339)})
+		_, err := Default().Renew(ctx, &model.TenantRenewInput{Id: tenant, ExpireAt: target.Format(time.RFC3339)})
 		done <- err
 	}()
 	time.Sleep(300 * time.Millisecond)
@@ -290,7 +288,7 @@ func TestRenewRecordsShowSourceAndOperatorPostgres(t *testing.T) {
 	ctx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1}))
 	tenant := renewableTenant(t, time.Now().UTC().Add(24*time.Hour).Truncate(time.Second))
 	target := time.Now().UTC().AddDate(0, 2, 0).Truncate(time.Second)
-	if _, err := Tenant().Renew(ctx, &model.TenantRenewInput{Id: tenant, ExpireAt: target.Format(time.RFC3339), Remark: "manual"}); err != nil {
+	if _, err := Default().Renew(ctx, &model.TenantRenewInput{Id: tenant, ExpireAt: target.Format(time.RFC3339), Remark: "manual"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant_renewal_record (id, tenant_id, source, order_no, new_expire_at, created_at)
@@ -298,7 +296,7 @@ func TestRenewRecordsShowSourceAndOperatorPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	output, err := Tenant().RenewRecords(ctx, &model.TenantRenewRecordListInput{TenantId: tenant, Page: 1, PageSize: 10})
+	output, err := Default().RenewRecords(ctx, &model.TenantRenewRecordListInput{TenantId: tenant, Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +318,7 @@ func TestPackageMenusExcludePlatformSubtreesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
 		save := func(menuIds []int64) error {
-			return TenantPackage().Edit(ctx, &model.TenantPackageEditInput{Name: fmt.Sprintf("平台菜单%d", snowflake.GenID()), Code: fmt.Sprintf("pm_%d", snowflake.GenID()), MenuIds: menuIds, Status: 1})
+			return NewTenantPackageService().Create(ctx, &model.TenantPackageCreateInput{Name: fmt.Sprintf("平台菜单%d", snowflake.GenID()), Code: fmt.Sprintf("pm_%d", snowflake.GenID()), MenuIds: menuIds, Status: 1})
 		}
 		if err := save([]int64{4027}); err == nil {
 			return errors.New("the platform renew button must not be assignable to a package")
@@ -347,7 +345,7 @@ func TestPackageUsedByAnArchivedTenantCannotBeDeletedPostgres(t *testing.T) {
 		if _, err = tx.ExecContext(ctx, `UPDATE public.tenant SET deleted_at=NOW(), archive_status='archived', archived_at=NOW(), purge_after=NOW()+INTERVAL '30 days' WHERE id=$1`, tenant); err != nil {
 			return err
 		}
-		if err = TenantPackage().Delete(ctx, []string{pkg}); err == nil {
+		if err = NewTenantPackageService().Delete(ctx, []string{pkg}); err == nil {
 			return errors.New("a package used by an archived tenant must not be deleted")
 		}
 		return nil
@@ -379,7 +377,7 @@ func TestPackageDeleteWaitsForAnInFlightOrderPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- TenantPackage().Delete(ctx, []string{pkg}) }()
+	go func() { done <- NewTenantPackageService().Delete(ctx, []string{pkg}) }()
 	select {
 	case err = <-done:
 		_ = order.Rollback()
@@ -409,20 +407,20 @@ func TestTenantBatchStatusIsAtomicPostgres(t *testing.T) {
 			return err
 		}
 		for _, id := range []string{consts.DefaultTenantId, "missing_tenant"} {
-			if err := Tenant().BatchStatus(ctx, []string{a, id}, 2); err == nil {
+			if err := Default().BatchStatus(ctx, []string{a, id}, 2); err == nil {
 				return fmt.Errorf("invalid tenant %s was accepted", id)
 			}
 		}
-		if err := Tenant().BatchStatus(ctx, []string{b, a, a}, 2); err != nil {
+		if err := Default().BatchStatus(ctx, []string{b, a, a}, 2); err != nil {
 			return err
 		}
-		if err := Tenant().BatchStatus(ctx, []string{a}, 2); err == nil {
+		if err := Default().BatchStatus(ctx, []string{a}, 2); err == nil {
 			return fmt.Errorf("stale selection accepted")
 		}
 		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: b}).Data(do.Tenant{ExpireAt: gtime.New(time.Now().Add(-time.Hour))}).Update(); err != nil {
 			return err
 		}
-		if err := Tenant().BatchStatus(ctx, []string{a, b}, 1); err == nil {
+		if err := Default().BatchStatus(ctx, []string{a, b}, 1); err == nil {
 			return fmt.Errorf("expired tenant was accepted")
 		}
 		n, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).WhereIn("id", []string{a, b}).Where(do.Tenant{Status: 2}).Count()

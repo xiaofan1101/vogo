@@ -52,7 +52,7 @@ const server = vi.hoisted(() => ({
 }));
 vi.mock('#/api/system/config', () => ({
   getConfigSettingsApi: async () => server.response(await api.settings()),
-  saveConfigSettingsApi: api.save,
+  updateConfigSettingsApi: api.save,
 }));
 const storageApi = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('#/api/system/storage-config', () => ({ getStorageConfigListApi: storageApi.list }));

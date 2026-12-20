@@ -58,7 +58,7 @@ func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) 
 		}
 		identity := model.ConfigCenterClientIdentity{TenantId: consts.DefaultTenantId, AppId: app, AppCode: code, EnvironmentId: environment, KeyId: code, Scopes: []string{"*"}, ManagedAccess: &model.OpenAPIAccess{TenantId: consts.DefaultTenantId, TokenId: key, Key: code, Code: systemopenapi.OpenAPIConfigRead}}
 		input := model.ConfigCenterClientConfigInput{AppCode: code, Namespace: "application"}
-		result, err := ConfigCenter().ClientConfig(ctx, identity, input)
+		result, err := New().ClientConfig(ctx, identity, input)
 		if err != nil {
 			return err
 		}
@@ -66,17 +66,17 @@ func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) 
 			return errors.New("authorized read failed")
 		}
 		input.PermissionCode = systemopenapi.OpenAPIConfigRaw
-		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
+		if _, err := New().ClientConfig(ctx, identity, input); err == nil {
 			return errors.New("read permission granted raw API")
 		}
-		if _, _, err := ConfigCenter().ClientNotifications(ctx, identity, code, "default", "", []model.ConfigCenterClientNotification{{NamespaceName: "application", NotificationId: -1}}); err == nil {
+		if _, _, err := New().ClientNotifications(ctx, identity, code, "default", "", []model.ConfigCenterClientNotification{{NamespaceName: "application", NotificationId: -1}}); err == nil {
 			return errors.New("read permission granted subscriptions")
 		}
 		input.PermissionCode = ""
 		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where("id", key).Data(do.OpenApiToken{NamespaceScopes: gjson.New([]string{"another"})}).Update(); err != nil {
 			return err
 		}
-		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
+		if _, err := New().ClientConfig(ctx, identity, input); err == nil {
 			return errors.New("cached namespace scope bypassed current credential")
 		}
 		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where("id", key).Data(do.OpenApiToken{NamespaceScopes: gjson.New([]string{"application"})}).Update(); err != nil {
@@ -85,13 +85,13 @@ func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) 
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where("id", role).Data(do.AdminRole{ApiPermissions: gjson.New([]string{})}).Update(); err != nil {
 			return err
 		}
-		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
+		if _, err := New().ClientConfig(ctx, identity, input); err == nil {
 			return errors.New("cached identity survived role revocation")
 		}
 		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where("id", key).Data(do.OpenApiToken{Status: 2}).Update(); err != nil {
 			return err
 		}
-		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
+		if _, err := New().ClientConfig(ctx, identity, input); err == nil {
 			return errors.New("revoked unified token still works")
 		}
 		return rollback
@@ -103,7 +103,7 @@ func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) 
 
 func TestConfigClientRejectsUnmanagedIdentity(t *testing.T) {
 	identity := model.ConfigCenterClientIdentity{TenantId: consts.DefaultTenantId, KeyId: "retired-key", AppId: 1, EnvironmentId: 2}
-	if _, err := ConfigCenter().refreshClientPermissionTx(context.Background(), nil, identity, systemopenapi.OpenAPIConfigRead); err == nil {
+	if _, err := New().refreshClientPermissionTx(context.Background(), nil, identity, systemopenapi.OpenAPIConfigRead); err == nil {
 		t.Fatal("unmanaged identity bypassed API registration")
 	}
 }

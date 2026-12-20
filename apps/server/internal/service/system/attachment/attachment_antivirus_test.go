@@ -45,8 +45,8 @@ func (f *fakeUploadScanner) Scan(_ context.Context, reader io.Reader, _ int64) (
 	return f.verdict, f.err
 }
 
-func attachmentServiceWithScanner(scanner antivirus.Scanner, factoryErr error) *sAttachment {
-	return &sAttachment{
+func attachmentServiceWithScanner(scanner antivirus.Scanner, factoryErr error) *Service {
+	return &Service{tenantRuntimeSvc: Default().tenantRuntimeSvc, configSvc: Default().configSvc,
 		checkCreatorAccess: systemaccess.CheckCreatorDataScopeAccessTx,
 		uploadScanner: func(context.Context) (antivirus.Scanner, error) {
 			return scanner, factoryErr

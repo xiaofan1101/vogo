@@ -23,21 +23,21 @@ func TestExpiredLeaseIsRetriedOnAnotherAgentPostgres(t *testing.T) {
 			return err
 		}
 		stuck, standby := run.agents[0], run.agents[1]
-		if _, err = JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: run.job, OperatorId: f.Actor}); err != nil {
+		if _, err = Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: run.job, OperatorId: f.Actor}); err != nil {
 			return err
 		}
 		first, err := run.claimTx(ctx, tx, stuck)
 		if err != nil {
 			return err
 		}
-		if err = JobCenter().AgentStart(ctx, stuck, agentStartInput(stuck, first)); err != nil {
+		if err = Default().AgentStart(ctx, stuck, agentStartInput(stuck, first)); err != nil {
 			return err
 		}
 		if _, err = tx.ExecContext(ctx, "UPDATE job_execution_attempt SET lease_expires_at=NOW()-INTERVAL '1 second' WHERE tenant_id=$1 AND id=$2",
 			consts.DefaultTenantId, first.AttemptId); err != nil {
 			return err
 		}
-		if err = JobCenter().recoverExpiredAttemptsTx(ctx, tx, consts.DefaultTenantId, time.Now()); err != nil {
+		if err = Default().recoverExpiredAttemptsTx(ctx, tx, consts.DefaultTenantId, time.Now()); err != nil {
 			return err
 		}
 		attempts, err := readAttemptsTx(ctx, tx, first.ExecutionId)
@@ -73,7 +73,7 @@ func TestExpiredLeaseIsRetriedOnAnotherAgentPostgres(t *testing.T) {
 				execution.Status, execution.TimeoutAt, execution.ErrorMessage)
 		}
 
-		late := JobCenter().AgentComplete(ctx, stuck, agentCompleteInput(stuck, first, jobmodel.ExecutionStatusSucceeded, false, ""))
+		late := Default().AgentComplete(ctx, stuck, agentCompleteInput(stuck, first, jobmodel.ExecutionStatusSucceeded, false, ""))
 		if err = bizfixture.ExpectClientError(late, "job.already_completed"); err != nil {
 			return fmt.Errorf("a late completion from the agent that lost its lease: %w", err)
 		}

@@ -29,14 +29,18 @@ type MemberGroupListOutput struct {
 	Total int
 }
 
-type MemberGroupSaveInput struct {
-	Id      int64
+type MemberGroupCreateInput struct {
 	Name    string
 	Code    string
 	Status  int
 	Sort    *int
 	Remark  string
 	MenuIds []int64
+}
+
+type MemberGroupUpdateInput struct {
+	Id int64
+	MemberGroupCreateInput
 }
 
 type MemberMenuItem struct {
@@ -53,8 +57,7 @@ type MemberMenuItem struct {
 	Remark   string
 }
 
-type MemberMenuSaveInput struct {
-	Id       int64
+type MemberMenuCreateInput struct {
 	Pid      int64
 	Name     string
 	Path     string
@@ -63,6 +66,11 @@ type MemberMenuSaveInput struct {
 	External bool
 	Status   int
 	Remark   string
+}
+
+type MemberMenuUpdateInput struct {
+	Id int64
+	MemberMenuCreateInput
 }
 
 type MemberBalanceAdjustInput struct {
@@ -143,14 +151,18 @@ type MemberNoticeListInput struct {
 	TargetType string
 }
 
-type MemberNoticeSaveInput struct {
-	Id         int64
+type MemberNoticeCreateInput struct {
 	Title      string
 	Content    string
 	TargetType string
 	TargetIds  []int64
 	Status     int
 	Remark     string
+}
+
+type MemberNoticeUpdateInput struct {
+	Id int64
+	MemberNoticeCreateInput
 }
 
 type MemberNoticeItem struct {

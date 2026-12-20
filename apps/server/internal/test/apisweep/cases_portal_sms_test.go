@@ -50,12 +50,12 @@ var portalSMSReady perSweep[portalSMS]
 func ensureSMSLogin(c *caseCtx) {
 	portalSMSReady.get(c, func() *portalSMS {
 		e := c.env()
-		c.call("POST /admin/notification-center/channels/save", e.tenant, request{body: map[string]any{"channel": "sms", "status": 1,
+		c.call("POST /admin/notification-center/channels/update", e.tenant, request{body: map[string]any{"channel": "sms", "status": 1,
 			"provider": "http", "endpoint": portalSMSEndpoint, "token": portalSMSToken}})
-		template := c.call("POST /admin/sms/template/save", e.tenant, request{body: map[string]any{"code": newPortalUsername("sms_tpl"),
+		template := c.call("POST /admin/sms/template/create", e.tenant, request{body: map[string]any{"code": newPortalUsername("sms_tpl"),
 			"name": "接口巡检-会员验证码", "content": portalSMSTemplate, "status": 1}})
 		current := dataMap(c.call("GET /admin/member/sms-login/config", e.tenant, request{}).Data)
-		c.call("POST /admin/member/sms-login/config/save", e.tenant, request{body: map[string]any{"enabled": true, "allowRegistration": true,
+		c.call("POST /admin/member/sms-login/config/update", e.tenant, request{body: map[string]any{"enabled": true, "allowRegistration": true,
 			"templateId": dataString(dataMap(template.Data), "id"), "version": current["version"], "allowedPrefixes": []any{portalSMSPrefix},
 			"hourLimit": portalSMSHourLimit, "dayLimit": portalSMSDayLimit, "tenantDayLimit": portalSMSTenantDayLimit,
 			"codeExpireMinutes": portalSMSExpireMinutes, "maxAttempts": portalSMSMaxAttempts, "resendIntervalSeconds": portalSMSResendInterval}})

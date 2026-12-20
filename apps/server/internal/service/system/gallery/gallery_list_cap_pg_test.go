@@ -26,7 +26,7 @@ func TestGalleryListTotalStopsAtTheListCapPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	list, err := Gallery().List(ctx, &model.GalleryListInput{Page: 1, PageSize: 10})
+	list, err := NewGalleryService().List(ctx, &model.GalleryListInput{Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,14 +34,14 @@ func TestGalleryListTotalStopsAtTheListCapPostgres(t *testing.T) {
 		t.Fatalf("the total must stop at the list cap %d, got total=%d capped=%v items=%d", pgmodel.ListTotalCap, list.Total, list.TotalCapped, len(list.Items))
 	}
 	// 页面带 exactTotal 再请求一次：在图库的读事务里数全，事务照常提交。
-	exact, err := Gallery().List(pgmodel.WithExactListTotal(ctx, true), &model.GalleryListInput{Page: 1, PageSize: 10})
+	exact, err := NewGalleryService().List(pgmodel.WithExactListTotal(ctx, true), &model.GalleryListInput{Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if exact.Total != pgmodel.ListTotalCap+1 || exact.TotalCapped || len(exact.Items) != 10 {
 		t.Fatalf("an exact total must count every image, got total=%d capped=%v items=%d", exact.Total, exact.TotalCapped, len(exact.Items))
 	}
-	if _, err := Gallery().List(ctx, &model.GalleryListInput{Page: pgmodel.ListTotalCap/10 + 1, PageSize: 10}); err == nil {
+	if _, err := NewGalleryService().List(ctx, &model.GalleryListInput{Page: pgmodel.ListTotalCap/10 + 1, PageSize: 10}); err == nil {
 		t.Fatal("a page beyond the list cap must be rejected")
 	}
 }

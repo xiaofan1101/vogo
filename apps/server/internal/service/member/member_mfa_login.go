@@ -142,7 +142,7 @@ func finishMemberLogin(ctx context.Context, tenant string, member entity.TenantM
 
 // VerifyMfaLogin 是会员登录第二步：凭第一步的票据和 6 位动态码或一个恢复码签发会话。票据最多尝试 5 次、成功即作废；
 // 第一步之后会员被停用、删除，或会话版本变了（改了密码、关了二次验证等）都按票据失效处理。动态码错误写入登录日志并计入失败锁定。
-func (s *sMemberAuth) VerifyMfaLogin(ctx context.Context, in model.MemberMfaVerifyInput) (*model.MemberAuthResult, error) {
+func (s *MemberAuthService) VerifyMfaLogin(ctx context.Context, in model.MemberMfaVerifyInput) (*model.MemberAuthResult, error) {
 	if err := memberAuthIPRate(ctx, "global", "mfa-verify-ip", memberMfaVerifyIPLimit, memberMfaVerifyIPWindowSec); err != nil {
 		return nil, err
 	}

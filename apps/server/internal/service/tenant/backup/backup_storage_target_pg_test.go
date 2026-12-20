@@ -81,7 +81,7 @@ func useLoopbackObjectStorageClient(t *testing.T) {
 
 func createBackupS3Config(t *testing.T, ctx context.Context, name, endpoint string) int64 {
 	t.Helper()
-	id, err := systemstorage.StorageConfig().Edit(ctx, model.StorageConfigEditInput{
+	id, err := systemstorage.New().Create(ctx, model.StorageConfigCreateInput{
 		Name: name, Driver: "s3", Endpoint: endpoint, Bucket: "backups", Region: "us-east-1", AccessKey: "AK", SecretKey: "SK", Status: consts.StatusEnabled,
 	})
 	if err != nil {
@@ -100,14 +100,14 @@ func createBackupS3Config(t *testing.T, ctx context.Context, name, endpoint stri
 func chooseBackupStorage(t *testing.T, ctx context.Context, id int64) {
 	t.Helper()
 	if id == 0 {
-		if err := systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{systemconfig.TenantBackupStorageKey}}); err != nil {
+		if err := systemconfig.New().UpdateSettings(ctx, model.ConfigUpdateInput{Reset: []string{systemconfig.TenantBackupStorageKey}}); err != nil {
 			t.Fatal(err)
 		}
 		return
 	}
 	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		def, _ := systemconfig.DefinitionFor(systemconfig.TenantBackupStorageKey)
-		return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
+		return systemconfig.New().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
 			TenantId: consts.DefaultTenantId, Key: def.Key, Value: strconv.FormatInt(id, 10), Name: i18n.Text(i18n.Default, systemconfig.NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind),
 		})
 	})
@@ -146,7 +146,7 @@ func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 	tenantId := fmt.Sprintf("bkst_%d", snowflake.GenID()%1_000_000_000)
 
 	chooseBackupStorage(t, ctx, firstId)
-	job, err := TenantBackup().createExportJob(ctx, tenantBackupExportOptions{tenantId: tenantId, backupType: "manual"})
+	job, err := Default().createExportJob(ctx, tenantBackupExportOptions{tenantId: tenantId, backupType: "manual"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 	if record.StorageConfigId != firstId || record.Driver != "s3" {
 		t.Fatalf("备份要记下创建时的存放位置, got storage=%d driver=%s", record.StorageConfigId, record.Driver)
 	}
-	if err := systemstorage.StorageConfig().Delete(ctx, firstId); err == nil {
+	if err := systemstorage.New().Delete(ctx, firstId); err == nil {
 		t.Fatal("已被备份引用的存储配置不能删除")
 	}
 
@@ -187,7 +187,7 @@ func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	chooseBackupStorage(t, ctx, 0)
-	localJob, err := TenantBackup().createExportJob(ctx, tenantBackupExportOptions{tenantId: tenantId, backupType: "manual"})
+	localJob, err := Default().createExportJob(ctx, tenantBackupExportOptions{tenantId: tenantId, backupType: "manual"})
 	if err != nil {
 		t.Fatal(err)
 	}

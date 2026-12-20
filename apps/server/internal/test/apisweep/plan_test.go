@@ -68,9 +68,9 @@ func variantsFor(op *operation) []string {
 		return []string{variantRequired}
 	}
 	switch op.verb() {
-	case "edit", "save", "update":
+	case "update":
 		if op.bodySchema != nil && op.bodySchema.Properties["id"] != nil {
-			return []string{variantUpdate, variantCreate}
+			return []string{variantUpdate}
 		}
 	case "create", "add":
 		return []string{variantCreate}

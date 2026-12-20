@@ -20,7 +20,7 @@ func TestInboxStreamSessionIsRevalidatedPostgres(t *testing.T) {
 		const sessionID = "inbox-stream-session"
 		tenant := consts.DefaultTenantId
 		t.Cleanup(func() {
-			_ = systemsession.Online().RemoveStaleSession(context.Background(), tenant, f.Actor, sessionID)
+			_ = systemsession.New().RemoveStaleSession(context.Background(), tenant, f.Actor, sessionID)
 		})
 		if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, f.Actor); err != nil {
 			return err
@@ -30,21 +30,21 @@ func TestInboxStreamSessionIsRevalidatedPostgres(t *testing.T) {
 			return err
 		}
 		login := func() error {
-			return systemsession.Online().SaveSession(ctx, tenant, f.Actor, sessionID, f.Username, "", "127.0.0.1", "test", 600, false)
+			return systemsession.New().SaveSession(ctx, tenant, f.Actor, sessionID, f.Username, "", "127.0.0.1", "test", 600, false)
 		}
 		if err := login(); err != nil {
 			return err
 		}
-		if err := Notice().ValidateInboxStream(ctx, sessionID, version); err != nil {
+		if err := NewNoticeService().ValidateInboxStream(ctx, sessionID, version); err != nil {
 			return fmt.Errorf("a live session must keep the stream open, got %v", err)
 		}
-		if err := Notice().ValidateInboxStream(ctx, sessionID, version-1); err == nil {
+		if err := NewNoticeService().ValidateInboxStream(ctx, sessionID, version-1); err == nil {
 			return fmt.Errorf("a stream opened with an outdated session version must be closed")
 		}
-		if err := systemsession.Online().RemoveStaleSession(ctx, tenant, f.Actor, sessionID); err != nil {
+		if err := systemsession.New().RemoveStaleSession(ctx, tenant, f.Actor, sessionID); err != nil {
 			return err
 		}
-		if err := Notice().ValidateInboxStream(ctx, sessionID, version); err == nil {
+		if err := NewNoticeService().ValidateInboxStream(ctx, sessionID, version); err == nil {
 			return fmt.Errorf("a stream must be closed after logout or kick-out")
 		}
 		if err := login(); err != nil {
@@ -53,7 +53,7 @@ func TestInboxStreamSessionIsRevalidatedPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor, TenantId: tenant}).Data(do.AdminUser{Status: 2}).Update(); err != nil {
 			return err
 		}
-		if err := Notice().ValidateInboxStream(ctx, sessionID, version); err == nil {
+		if err := NewNoticeService().ValidateInboxStream(ctx, sessionID, version); err == nil {
 			return fmt.Errorf("a stream must be closed after the account is disabled")
 		}
 		return nil

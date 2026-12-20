@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { requestClient } from '#/api/request';
 import { stepUpPost } from '#/api/step-up';
@@ -190,9 +191,14 @@ export async function getTenantDetailApi(id: string) {
   });
 }
 
-/** 编辑租户 */
-export async function editTenantApi(data: TenantApi.EditParams) {
-  return requestClient.post<TenantApi.EditResult>('/admin/platform/tenant/edit', data);
+/** 新增租户 */
+export async function createTenantApi(data: CreatePayload<TenantApi.EditParams>) {
+  return requestClient.post<TenantApi.EditResult>('/admin/platform/tenant/create', data);
+}
+
+/** 修改租户 */
+export async function updateTenantApi(data: UpdatePayload<TenantApi.EditParams>) {
+  return requestClient.post<TenantApi.EditResult>('/admin/platform/tenant/update', data);
 }
 
 /** 获取创建中和创建失败的租户（不分页，按提交时间排） */
@@ -261,7 +267,7 @@ export const TENANT_RATE_LIMIT_SCALE = {
 } as const;
 
 /** 更新租户配额覆盖 */
-export async function editTenantQuotaApi(tenantId: string, quotas: TenantApi.QuotaParam[]) {
+export async function updateTenantQuotaApi(tenantId: string, quotas: TenantApi.QuotaParam[]) {
   return requestClient.post('/admin/platform/tenant/quota', { tenantId, quotas });
 }
 

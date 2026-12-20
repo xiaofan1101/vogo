@@ -40,10 +40,10 @@ func TestAdminPasswordExpiresAfterTheConfiguredDaysPostgres(t *testing.T) {
 			return err
 		}
 		setMaxAge := func(days string) error {
-			return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: systemconfig.PasswordMaxAgeDaysKey, Value: days, Name: "密码有效天数", Group: "security", Type: "number"})
+			return systemconfig.New().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: systemconfig.PasswordMaxAgeDaysKey, Value: days, Name: "密码有效天数", Group: "security", Type: "number"})
 		}
 		login := func() (*model.LoginOutput, error) {
-			return systemauth.Auth().Login(ctx, model.LoginInput{TenantID: consts.DefaultTenantId, Username: username.String(), Password: password})
+			return systemauth.New().Login(ctx, model.LoginInput{TenantID: consts.DefaultTenantId, Username: username.String(), Password: password})
 		}
 		if err := setMaxAge("0"); err != nil {
 			return err
@@ -65,7 +65,7 @@ func TestAdminPasswordExpiresAfterTheConfiguredDaysPostgres(t *testing.T) {
 		if !res.MustChangePassword || !res.PasswordExpired || res.AccessToken == "" {
 			return fmt.Errorf("a password set 100 days ago must expire after 90 days, got must=%v expired=%v", res.MustChangePassword, res.PasswordExpired)
 		}
-		info, err := User().GetUserInfo(ctx, f.Actor)
+		info, err := Default().GetUserInfo(ctx, f.Actor)
 		if err != nil {
 			return err
 		}

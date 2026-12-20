@@ -23,9 +23,9 @@ func TestRateLimitScaleQuotaIsValidatedAndAppliedImmediatelyPostgres(t *testing.
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
 		tenantID := consts.DefaultTenantId
 		edit := func(key string, value *int64) error {
-			return Tenant().QuotaEdit(ctx, &model.TenantQuotaEditInput{TenantId: tenantID, Quotas: []model.TenantQuotaParam{{Key: key, Value: value}}})
+			return Default().QuotaUpdate(ctx, &model.TenantQuotaUpdateInput{TenantId: tenantID, Quotas: []model.TenantQuotaParam{{Key: key, Value: value}}})
 		}
-		scale := func() int { return tenantruntime.Service().RateLimitScale(ctx, tenantID) }
+		scale := func() int { return tenantruntime.New().RateLimitScale(ctx, tenantID) }
 		if got := scale(); got != ratelimit.DefaultTenantScale {
 			return fmt.Errorf("a tenant without an override must use the default scale, got %d", got)
 		}
@@ -52,7 +52,7 @@ func TestRateLimitScaleQuotaIsValidatedAndAppliedImmediatelyPostgres(t *testing.
 		if got := scale(); got != int(large) {
 			return fmt.Errorf("a saved scale must take effect in this process immediately, got %d", got)
 		}
-		quotas, err := tenantruntime.Service().GetQuotas(ctx, tenantID, "")
+		quotas, err := tenantruntime.New().GetQuotas(ctx, tenantID, "")
 		if err != nil {
 			return err
 		}

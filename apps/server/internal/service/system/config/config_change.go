@@ -21,7 +21,7 @@ import (
 )
 
 // recordConfigChangesTx 在保存前记录实际发生变化的配置；值没变的保存不留记录。
-func recordConfigChangesTx(ctx context.Context, tx gdb.TX, tenant string, in model.ConfigSaveInput) error {
+func recordConfigChangesTx(ctx context.Context, tx gdb.TX, tenant string, in model.ConfigUpdateInput) error {
 	keys := append(slices.Collect(maps.Keys(in.Values)), in.Reset...)
 	previous, err := configValuesTx(ctx, tx, tenant, keys)
 	if err != nil {
@@ -73,7 +73,7 @@ func insertConfigChangeTx(ctx context.Context, tx gdb.TX, tenant, key string, ch
 }
 
 // Changes 返回当前租户的配置变更记录，最新的在前。
-func (s *sConfig) Changes(ctx context.Context, in model.ConfigChangeListInput) (*model.ConfigChangeListOutput, error) {
+func (s *Service) Changes(ctx context.Context, in model.ConfigChangeListInput) (*model.ConfigChangeListOutput, error) {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	output := &model.ConfigChangeListOutput{Items: []model.ConfigChangeItem{}}
 	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {

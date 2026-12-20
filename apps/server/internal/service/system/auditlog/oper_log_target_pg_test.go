@@ -49,7 +49,7 @@ func TestOperationLogTargetFilterPostgres(t *testing.T) {
 			return err
 		}
 
-		list, err := OperLog().ListTx(ctx, tx, consts.DefaultTenantId, &model.OperLogListInput{Page: 1, PageSize: 20, Target: target, Username: username})
+		list, err := NewOperLogService().ListTx(ctx, tx, consts.DefaultTenantId, &model.OperLogListInput{Page: 1, PageSize: 20, Target: target, Username: username})
 		if err != nil {
 			return err
 		}

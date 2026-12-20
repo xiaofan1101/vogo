@@ -62,11 +62,12 @@ vi.mock('#/api/notification-center/notice', () => ({
 }));
 vi.mock('#/api/notification-center', () => ({
   getNotificationChannelsApi: api.channels,
-  saveNotificationChannelApi: api.save,
+  updateNotificationChannelApi: api.save,
   simulateNotificationApi: api.simulate,
   getMessageTemplatesApi: api.templates,
   previewMessageTemplateApi: api.preview,
-  saveMessageTemplateApi: vi.fn(),
+  createMessageTemplateApi: vi.fn(),
+  updateMessageTemplateApi: vi.fn(),
   notificationChannels: [
     'inbox',
     'email',

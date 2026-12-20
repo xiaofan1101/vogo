@@ -81,7 +81,7 @@ func AccountGuard(r *ghttp.Request) {
 	}
 	if !systemsession.SessionVersionsMatch(row.SessionVersion, r.GetCtxVar(consts.CtxKeySessionVersion).Int64()) {
 		// 只清理这个过期会话自己的标记；版本更新后重新登录的会话仍然有效。
-		if cleanupErr := systemsession.Online().RemoveStaleSession(r.GetCtx(), tenantId, userId, r.GetCtxVar(consts.CtxKeySessionId).String()); cleanupErr != nil {
+		if cleanupErr := onlineSvc.RemoveStaleSession(r.GetCtx(), tenantId, userId, r.GetCtxVar(consts.CtxKeySessionId).String()); cleanupErr != nil {
 			g.Log().Warningf(r.GetCtx(), "清理过期账号会话失败 error=%s", safelog.DiagnosticError(cleanupErr))
 		}
 		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "auth.session_expired"))
@@ -89,7 +89,7 @@ func AccountGuard(r *ghttp.Request) {
 	}
 	accountStatus := systemaccess.AccountEffectiveStatusAt(time.Now(), row.Status, row.ValidFrom, row.ValidUntil)
 	if accountStatus != systemaccess.AccountEffectiveStatusActive {
-		if removeErr := systemsession.Online().CleanupSession(r.GetCtx(), tenantId, userId); removeErr != nil {
+		if removeErr := onlineSvc.CleanupSession(r.GetCtx(), tenantId, userId); removeErr != nil {
 			g.Log().Warningf(r.GetCtx(), "清理失效账号会话失败 error=%s", safelog.DiagnosticError(removeErr))
 		}
 		r.SetError(inputerror.New(consts.CodeNotLoggedIn, systemaccess.AccountEffectiveStatusKey(accountStatus)))
@@ -156,3 +156,5 @@ func isForcePasswordChangeExemptRoute(method, path string) bool {
 		return false
 	}
 }
+
+var onlineSvc = systemsession.New()

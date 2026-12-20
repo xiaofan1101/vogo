@@ -32,13 +32,13 @@ func TestJobSaveReplacesTheWholeDependencySetPostgres(t *testing.T) {
 		}
 		parentA, parentB, child := jobs[0], jobs[1], jobs[2]
 		save := func(dependencies []jobmodel.JobDependencyInput) error {
-			detail, err := JobCenter().JobDetail(ctx, child)
+			detail, err := Default().JobDetail(ctx, child)
 			if err != nil {
 				return err
 			}
-			input := detail.JobSaveInput
+			input := detail.JobUpdateInput
 			input.Dependencies = dependencies
-			_, err = JobCenter().JobSave(ctx, input)
+			_, err = Default().JobUpdate(ctx, input)
 			return err
 		}
 		expectDependencies := func(want []jobmodel.JobDependencyInput) error {
@@ -57,7 +57,7 @@ func TestJobSaveReplacesTheWholeDependencySetPostgres(t *testing.T) {
 			if !slices.Equal(got, want) {
 				return fmt.Errorf("stored dependencies = %+v, want %+v", got, want)
 			}
-			detail, err := JobCenter().JobDetail(ctx, child)
+			detail, err := Default().JobDetail(ctx, child)
 			if err != nil {
 				return err
 			}

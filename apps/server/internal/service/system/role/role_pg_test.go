@@ -76,7 +76,7 @@ func TestRestoredRoleGetsItsMenuAndDeptBindingsBackPostgres(t *testing.T) {
 		wantDepts := []int64{parent, child}
 		slices.Sort(wantDepts)
 
-		if err := systemrole.Role().Delete(ctx, []int64{roleID}); err != nil {
+		if err := systemrole.New().Delete(ctx, []int64{roleID}); err != nil {
 			return err
 		}
 		menus, depts, err := activeRoleBindings(ctx, tx, roleID)
@@ -87,7 +87,7 @@ func TestRestoredRoleGetsItsMenuAndDeptBindingsBackPostgres(t *testing.T) {
 			return fmt.Errorf("a deleted role's bindings must stop taking effect, got menus=%v depts=%v", menus, depts)
 		}
 
-		if err := recycle.DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{roleID}}); err != nil {
+		if err := recycle.New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{roleID}}); err != nil {
 			return fmt.Errorf("restore the deleted role: %w", err)
 		}
 		if menus, depts, err = activeRoleBindings(ctx, tx, roleID); err != nil {
@@ -118,8 +118,7 @@ func TestRoleSaveReplacesItsExtraDepartmentsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := systemrole.Role().Edit(ctx, &model.RoleEditInput{Id: roleID, Name: "范围角色", Code: fmt.Sprintf("scope_role_%d", roleID),
-			DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: []int64{kept, added}}); err != nil {
+		if err := systemrole.New().Update(ctx, &model.RoleUpdateInput{Id: roleID, RoleCreateInput: model.RoleCreateInput{Name: "范围角色", Code: fmt.Sprintf("scope_role_%d", roleID), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: []int64{kept, added}}}); err != nil {
 			return err
 		}
 		_, depts, err := activeRoleBindings(ctx, tx, roleID)
@@ -159,13 +158,13 @@ func TestDeletingAMenuRevokesAGrantSavedMeanwhilePostgres(t *testing.T) {
 		return err
 	})
 	ctx := ct.ActorContext()
-	grant := &model.RoleEditInput{Name: "并发授权", Code: fmt.Sprintf("grant_race_%d", menuID), DataScope: systemaccess.DataScopeSelf,
+	grant := &model.RoleCreateInput{Name: "并发授权", Code: fmt.Sprintf("grant_race_%d", menuID), DataScope: systemaccess.DataScopeSelf,
 		Status: consts.StatusEnabled, MenuIds: []int64{menuID}}
 
 	deleteErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, _ gdb.TX) error {
-		return systemrole.Role().Edit(txCtx, grant)
+		return systemrole.New().Create(txCtx, grant)
 	}, func() error {
-		return systemmenu.Menu().Delete(ctx, []int64{menuID})
+		return systemmenu.New().Delete(ctx, []int64{menuID})
 	})
 	if err != nil {
 		t.Fatalf("save a role granting the menu: %v", err)

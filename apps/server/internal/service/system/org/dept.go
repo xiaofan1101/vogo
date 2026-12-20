@@ -25,13 +25,9 @@ import (
 	"vogo/utility/tree"
 )
 
-type sDept struct{}
+type DeptService struct{}
 
-var deptService = &sDept{}
-
-func Dept() *sDept {
-	return deptService
-}
+func NewDeptService() *DeptService { return &DeptService{} }
 
 // 字段守卫比对字段前调用的服务层数据范围检查（见 fieldpolicy.RecordAccess），由拥有资源的包登记。
 func init() {
@@ -41,7 +37,7 @@ func init() {
 }
 
 // List 获取部门树
-func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
+func (s *DeptService) List(ctx context.Context) (model.DeptListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 	query := dao.AdminDept.Ctx(ctx).As("d").Where("d.tenant_id", tenantId)
 	dataScope, err := systemaccess.CurrentDataScope(ctx)
@@ -185,8 +181,8 @@ func ensureDeptSubtreeManageable(ctx context.Context, deptId int64) error {
 	return systemaccess.EnsureDeptTreesInScope(ctx, scope, []int64{deptId})
 }
 
-// Edit 创建或更新部门
-func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
+// Create 新增部门
+func (s *DeptService) Create(ctx context.Context, req *model.DeptCreateInput) error {
 	// 只有 0 表示顶级；负数会同时跳过顶级部门和上级部门的权限检查。
 	if req.Pid < 0 {
 		return inputerror.Invalid("dept.parent_invalid")
@@ -200,28 +196,115 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		tenantId := requestContext.TenantID
 		userId := requestContext.UserID
 
-		if req.Id > 0 {
-			if err := EnsureManualDeptTx(ctx, tx, tenantId, req.Id); err != nil {
-				return err
-			}
-		}
 		if req.Pid > 0 {
 			if err := EnsureManualDeptTx(ctx, tx, tenantId, req.Pid); err != nil {
 				return err
 			}
 		}
-		if req.Id > 0 && req.Id == req.Pid {
+
+		// 上级没变时只是修改部门信息，不需要上级部门的数据权限。
+		moved := true
+
+		position, positionErr := pgmodel.ManualOrder(dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantId, Pid: req.Pid}), nil, moved, 0)
+		if positionErr != nil {
+			return positionErr
+		}
+		if req.Pid == 0 {
+			if err := ensureTopLevelDeptManageableTx(ctx, tx, tenantId, int64(0)); err != nil {
+				return err
+			}
+		}
+		if err := ensureDeptLeaderTx(ctx, tx, tenantId, int64(0), req.LeaderUserId); err != nil {
+			return err
+		}
+		// 计算 level 和 tree_path
+		level := 1
+		treePath := "0/"
+		if req.Pid > 0 {
+			if moved {
+				if err := systemaccess.CheckDeptDataScopeAccess(ctx, req.Pid); err != nil {
+					return err
+				}
+			}
+			var parent struct {
+				Level    int    `json:"level"`
+				TreePath string `json:"tree_path"`
+			}
+			if err := dao.AdminDept.Ctx(ctx).TX(tx).
+				Fields("level, tree_path").LockUpdate().
+				Where(do.AdminDept{Id: req.Pid, TenantId: tenantId}).
+				Scan(&parent); err != nil {
+				if pgmodel.IsNoRows(err) {
+					return inputerror.New(consts.CodeParamInvalid, "dept.parent_not_found")
+				}
+				return err
+			}
+
+			level = parent.Level + 1
+			treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
+		}
+
+		// 创建
+		id := snowflake.GenID()
+		_, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{
+			Id:           id,
+			TenantId:     tenantId,
+			Pid:          req.Pid,
+			Level:        level,
+			TreePath:     treePath,
+			Name:         req.Name,
+			LeaderUserId: req.LeaderUserId,
+			Status:       req.Status,
+			Sort:         position,
+			Remark:       req.Remark,
+			CreatedBy:    userId,
+		}).Insert()
+		if err != nil {
+			return err
+		}
+		return EnsureDeptCapacityTx(ctx, tx, tenantId)
+	})
+}
+
+// Update 修改部门
+func (s *DeptService) Update(ctx context.Context, req *model.DeptUpdateInput) error {
+	if req.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	// 只有 0 表示顶级；负数会同时跳过顶级部门和上级部门的权限检查。
+	if req.Pid < 0 {
+		return inputerror.Invalid("dept.parent_invalid")
+	}
+	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "admin_dept"); lockErr != nil {
+			return lockErr
+		}
+
+		requestContext := bizctx.Current(ctx)
+		tenantId := requestContext.TenantID
+		userId := requestContext.UserID
+
+		if err := EnsureManualDeptTx(ctx, tx, tenantId, req.Id); err != nil {
+			return err
+		}
+
+		if req.Pid > 0 {
+			if err := EnsureManualDeptTx(ctx, tx, tenantId, req.Pid); err != nil {
+				return err
+			}
+		}
+		if req.Id == req.Pid {
 			return inputerror.Invalid("dept.move_into_self")
 		}
 		// 上级没变时只是修改部门信息，不需要上级部门的数据权限。
 		moved := true
-		if req.Id > 0 {
-			currentPid, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).Fields("pid").Value()
-			if err != nil {
-				return err
-			}
-			moved = currentPid.Int64() != req.Pid
+
+		currentPid, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).Fields("pid").Value()
+		if err != nil {
+			return err
 		}
+		moved = currentPid.Int64() != req.Pid
+
 		position, positionErr := pgmodel.ManualOrder(dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantId, Pid: req.Pid}), nil, moved, 0)
 		if positionErr != nil {
 			return positionErr
@@ -256,73 +339,51 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 				}
 				return err
 			}
-			if req.Id > 0 && strings.Contains(parent.TreePath, fmt.Sprintf("/%d/", req.Id)) {
+			if strings.Contains(parent.TreePath, fmt.Sprintf("/%d/", req.Id)) {
 				return inputerror.Invalid("dept.move_into_self")
 			}
 			level = parent.Level + 1
 			treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
 		}
 
-		if req.Id > 0 {
-			if err := systemaccess.CheckDeptDataScopeAccess(ctx, req.Id); err != nil {
-				return err
-			}
-			if moved {
-				if err := ensureDeptSubtreeManageable(ctx, req.Id); err != nil {
-					return err
-				}
-			}
-			var before struct {
-				TreePath string `json:"tree_path"`
-				Level    int    `json:"level"`
-				Name     string `json:"name"`
-			}
-			if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).Fields("tree_path,level,name").LockUpdate().Scan(&before); err != nil {
-				return err
-			}
-			oldPrefix := fmt.Sprintf("%s%d/", before.TreePath, req.Id)
-			newPrefix := fmt.Sprintf("%s%d/", treePath, req.Id)
-			if oldPrefix != newPrefix {
-				if _, err := tx.ExecContext(ctx, `UPDATE admin_dept SET tree_path=$1 || substring(tree_path from $2),level=level+$3,updated_by=$4,updated_at=NOW() WHERE tenant_id=$5 AND tree_path LIKE $6 AND deleted_at IS NULL`, newPrefix, len(oldPrefix)+1, level-before.Level, userId, tenantId, oldPrefix+"%"); err != nil {
-					return err
-				}
-			}
-			_, err := dao.AdminDept.Ctx(ctx).TX(tx).
-				Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).
-				Data(do.AdminDept{
-					Pid:          req.Pid,
-					Level:        level,
-					TreePath:     treePath,
-					Name:         i18n.KeepSeedKey(before.Name, req.Name),
-					LeaderUserId: req.LeaderUserId,
-					Status:       req.Status,
-					Sort:         position,
-					Remark:       req.Remark,
-					UpdatedBy:    userId,
-				}).
-				Update()
+		if err := systemaccess.CheckDeptDataScopeAccess(ctx, req.Id); err != nil {
 			return err
 		}
-
-		// 创建
-		id := snowflake.GenID()
-		_, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{
-			Id:           id,
-			TenantId:     tenantId,
-			Pid:          req.Pid,
-			Level:        level,
-			TreePath:     treePath,
-			Name:         req.Name,
-			LeaderUserId: req.LeaderUserId,
-			Status:       req.Status,
-			Sort:         position,
-			Remark:       req.Remark,
-			CreatedBy:    userId,
-		}).Insert()
-		if err != nil {
+		if moved {
+			if err := ensureDeptSubtreeManageable(ctx, req.Id); err != nil {
+				return err
+			}
+		}
+		var before struct {
+			TreePath string `json:"tree_path"`
+			Level    int    `json:"level"`
+			Name     string `json:"name"`
+		}
+		if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).Fields("tree_path,level,name").LockUpdate().Scan(&before); err != nil {
 			return err
 		}
-		return EnsureDeptCapacityTx(ctx, tx, tenantId)
+		oldPrefix := fmt.Sprintf("%s%d/", before.TreePath, req.Id)
+		newPrefix := fmt.Sprintf("%s%d/", treePath, req.Id)
+		if oldPrefix != newPrefix {
+			if _, err := tx.ExecContext(ctx, `UPDATE admin_dept SET tree_path=$1 || substring(tree_path from $2),level=level+$3,updated_by=$4,updated_at=NOW() WHERE tenant_id=$5 AND tree_path LIKE $6 AND deleted_at IS NULL`, newPrefix, len(oldPrefix)+1, level-before.Level, userId, tenantId, oldPrefix+"%"); err != nil {
+				return err
+			}
+		}
+		_, err = dao.AdminDept.Ctx(ctx).TX(tx).
+			Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).
+			Data(do.AdminDept{
+				Pid:          req.Pid,
+				Level:        level,
+				TreePath:     treePath,
+				Name:         i18n.KeepSeedKey(before.Name, req.Name),
+				LeaderUserId: req.LeaderUserId,
+				Status:       req.Status,
+				Sort:         position,
+				Remark:       req.Remark,
+				UpdatedBy:    userId,
+			}).
+			Update()
+		return err
 	})
 }
 
@@ -365,7 +426,7 @@ func EnsureNotDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, user
 }
 
 // Delete 删除部门
-func (s *sDept) Delete(ctx context.Context, ids []int64) error {
+func (s *DeptService) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -435,7 +496,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SetStatus 修改部门状态
-func (s *sDept) SetStatus(ctx context.Context, ids []int64, status int) error {
+func (s *DeptService) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return inputerror.New(consts.CodeParamInvalid, "dept.status_invalid")
 	}
@@ -501,7 +562,7 @@ func EnsureManualDeptTx(ctx context.Context, tx gdb.TX, tenant string, id int64)
 }
 
 // Sort 只允许完整、可编辑的同级记录重排。
-func (s *sDept) Sort(ctx context.Context, pid int64, original, ids []int64) error {
+func (s *DeptService) Sort(ctx context.Context, pid int64, original, ids []int64) error {
 	if !fieldpolicy.CanEdit(ctx, "system:dept", "sort") {
 		return fieldpolicy.Denied()
 	}

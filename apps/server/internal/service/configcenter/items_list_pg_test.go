@@ -10,13 +10,13 @@ import (
 func TestItemListPagesAndMarksChangesPostgres(t *testing.T) {
 	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
 		ctx := fx.keeper
-		if _, _, err := ConfigCenter().Publish(ctx, model.ConfigCenterPublishInput{NamespaceId: fx.sourceNamespace, Title: "v1"}); err != nil {
+		if _, _, err := New().Publish(ctx, model.ConfigCenterPublishInput{NamespaceId: fx.sourceNamespace, Title: "v1"}); err != nil {
 			return err
 		}
-		if _, err := ConfigCenter().ItemSave(ctx, model.ConfigCenterItemSaveInput{Id: fx.sourcePlainItem, NamespaceId: fx.sourceNamespace, Key: "timeout", Value: "5000", ValueType: "string"}); err != nil {
+		if _, err := New().ItemUpdate(ctx, model.ConfigCenterItemUpdateInput{Id: fx.sourcePlainItem, ConfigCenterItemCreateInput: model.ConfigCenterItemCreateInput{NamespaceId: fx.sourceNamespace, Key: "timeout", Value: "5000", ValueType: "string"}}); err != nil {
 			return err
 		}
-		if _, err := ConfigCenter().ItemSave(ctx, model.ConfigCenterItemSaveInput{NamespaceId: fx.sourceNamespace, Key: "added.key", Value: "1", ValueType: "string"}); err != nil {
+		if _, err := New().ItemCreate(ctx, model.ConfigCenterItemCreateInput{NamespaceId: fx.sourceNamespace, Key: "added.key", Value: "1", ValueType: "string"}); err != nil {
 			return err
 		}
 
@@ -26,7 +26,7 @@ func TestItemListPagesAndMarksChangesPostgres(t *testing.T) {
 			{{"timeout", "modified", "5000"}},
 		}
 		for index, want := range pages {
-			items, total, err := ConfigCenter().ItemList(ctx, fx.sourceNamespace, model.ConfigCenterPageInput{Page: index + 1, PageSize: 2})
+			items, total, err := New().ItemList(ctx, fx.sourceNamespace, model.ConfigCenterPageInput{Page: index + 1, PageSize: 2})
 			if err != nil {
 				return err
 			}

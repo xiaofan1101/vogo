@@ -62,7 +62,7 @@ func paymentConfigReplacedSecrets(values map[string]string) []string {
 	return replaced
 }
 
-func (s *sCommerce) PaymentConfig(ctx context.Context, req *model.CommercePaymentConfigInput) (*model.CommercePaymentConfigOutput, error) {
+func (s *Service) PaymentConfig(ctx context.Context, req *model.CommercePaymentConfigInput) (*model.CommercePaymentConfigOutput, error) {
 	codes := make([]string, 0, len(paymentProviderDefinitions))
 	for code := range paymentProviderDefinitions {
 		codes = append(codes, code)
@@ -80,7 +80,7 @@ func (s *sCommerce) PaymentConfig(ctx context.Context, req *model.CommercePaymen
 	return &model.CommercePaymentConfigOutput{Items: items}, nil
 }
 
-func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *model.CommercePaymentConfigSaveInput) (*model.CommercePaymentConfigSaveOutput, error) {
+func (s *Service) PaymentConfigUpdate(ctx context.Context, req *model.CommercePaymentConfigUpdateInput) (*model.CommercePaymentConfigUpdateOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -125,7 +125,7 @@ func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *model.CommercePa
 	afterAudit := paymentConfigAuditFields(after)
 	afterAudit["replacedFields"] = paymentConfigReplacedSecrets(values)
 	operlog.Record(ctx, "commerce_payment_config", "save", code, paymentConfigAuditFields(before), afterAudit)
-	return &model.CommercePaymentConfigSaveOutput{}, nil
+	return &model.CommercePaymentConfigUpdateOutput{}, nil
 }
 
 func buildPaymentProviderConfigItem(cfg paymentProviderConfig) model.CommercePaymentProviderConfigItem {
@@ -150,7 +150,7 @@ func buildPaymentProviderConfigItem(cfg paymentProviderConfig) model.CommercePay
 	}
 }
 
-func paymentProviderConfigSaveValues(req *model.CommercePaymentConfigSaveInput) map[string]string {
+func paymentProviderConfigSaveValues(req *model.CommercePaymentConfigUpdateInput) map[string]string {
 	return map[string]string{
 		"alipayPublicKey":    req.AlipayPublicKey,
 		"apiV3Key":           req.ApiV3Key,

@@ -1,5 +1,7 @@
 package agentmanager
 
-import commonApi "vogo/api/admin/common"
+import (
+	commonapi "vogo/api/admin/common"
+)
 
-type AuditInfo = commonApi.AuditInfo
+type AuditInfo = commonapi.AuditInfo

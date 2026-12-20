@@ -32,12 +32,12 @@ import (
 
 func TestRoleWorkspaceRejectsRetiredFieldGrantsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		workspace, err := Role().PermissionWorkspace(ctx, f.Role)
+		workspace, err := New().PermissionWorkspace(ctx, f.Role)
 		if err != nil {
 			return err
 		}
-		input := &model.RoleEditInput{Id: f.Role, Name: workspace.Snapshot.Role.Name, Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, FieldPermissions: []string{"system:dept..leader:hidden"}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
-		if Role().Edit(ctx, input) == nil {
+		input := &model.RoleUpdateInput{Id: f.Role, RoleCreateInput: model.RoleCreateInput{Name: workspace.Snapshot.Role.Name, Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, FieldPermissions: []string{"system:dept..leader:hidden"}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}}
+		if New().Update(ctx, input) == nil {
 			return errors.New("retired grant accepted")
 		}
 		stored, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: f.Role, TenantId: consts.DefaultTenantId}).Fields("field_permissions").Value()
@@ -57,18 +57,25 @@ func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err := systemopenapi.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: systemopenapi.OpenAPIConfigRead, Name: "Workspace test", AuthMode: "token", Status: 1}); err != nil {
-			return err
+		fields := model.OpenAPIRegistrationCreateInput{Code: systemopenapi.OpenAPIConfigRead, Name: "Workspace test", AuthMode: "token", Status: 1}
+		registration := existing.Int64()
+		if registration == 0 {
+			_, err = systemopenapi.New().CreateAPI(ctx, fields)
+		} else {
+			_, err = systemopenapi.New().UpdateAPI(ctx, model.OpenAPIRegistrationUpdateInput{Id: registration, OpenAPIRegistrationCreateInput: fields})
 		}
-		workspace, err := Role().PermissionWorkspace(ctx, f.Role)
 		if err != nil {
 			return err
 		}
-		input := &model.RoleEditInput{Id: f.Role, Name: "权限回归", Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: []string{"system:user.realName:readonly"}, APIPermissions: []string{systemopenapi.OpenAPIConfigRead}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
-		if err := Role().Edit(ctx, input); err != nil {
+		workspace, err := New().PermissionWorkspace(ctx, f.Role)
+		if err != nil {
 			return err
 		}
-		latest, err := Role().PermissionWorkspace(ctx, f.Role)
+		input := &model.RoleUpdateInput{Id: f.Role, RoleCreateInput: model.RoleCreateInput{Name: "权限回归", Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: []string{"system:user.realName:readonly"}, APIPermissions: []string{systemopenapi.OpenAPIConfigRead}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}}
+		if err := New().Update(ctx, input); err != nil {
+			return err
+		}
+		latest, err := New().PermissionWorkspace(ctx, f.Role)
 		if err != nil {
 			return err
 		}
@@ -76,7 +83,7 @@ func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 			return errors.New("permissions did not commit together")
 		}
 		input.Name = "must not overwrite"
-		if err := Role().Edit(ctx, input); gerror.Code(err).Code() != consts.CodePermissionConflict {
+		if err := New().Update(ctx, input); gerror.Code(err).Code() != consts.CodePermissionConflict {
 			return fmt.Errorf("want conflict, got %v", err)
 		}
 		row, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: f.Role, TenantId: consts.DefaultTenantId}).Fields("name").One()
@@ -88,7 +95,7 @@ func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 		}
 		input.Version = latest.Snapshot.Version
 		input.CatalogVersion = "stale catalog"
-		if err := Role().Edit(ctx, input); gerror.Code(err).Code() != consts.CodePermissionConflict {
+		if err := New().Update(ctx, input); gerror.Code(err).Code() != consts.CodePermissionConflict {
 			return errors.New("stale catalog accepted")
 		}
 		return nil
@@ -99,18 +106,18 @@ func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 // 不经过中间件的调用在动手前就拒绝，权限保持原样。
 func TestRolePermissionSaveHandsTheChangeToTheRequestLogPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		workspace, err := Role().PermissionWorkspace(ctx, f.Role)
+		workspace, err := New().PermissionWorkspace(ctx, f.Role)
 		if err != nil {
 			return err
 		}
 		granted := []string{"system:user.realName:readonly"}
-		input := &model.RoleEditInput{Id: f.Role, Name: workspace.Snapshot.Role.Name, Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: granted, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
+		input := &model.RoleUpdateInput{Id: f.Role, RoleCreateInput: model.RoleCreateInput{Name: workspace.Snapshot.Role.Name, Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: granted, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}}
 		outsideRequest := bizctx.WithValues(context.Background(), bizctx.Current(ctx))
-		if err := Role().Edit(outsideRequest, input); gerror.Code(err).Message() != "access.audit_unavailable" {
+		if err := New().Update(outsideRequest, input); gerror.Code(err).Message() != "access.audit_unavailable" {
 			return fmt.Errorf("saving outside an audited request = %v, want access.audit_unavailable", err)
 		}
 
-		if err := Role().Edit(ctx, input); err != nil {
+		if err := New().Update(ctx, input); err != nil {
 			return err
 		}
 		changes := f.OperationLog.Changes()
@@ -132,7 +139,7 @@ func TestFieldWritePreservesOmittedAndRejectsTamperedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		policy := fieldpolicy.New([]string{"system:user.realName:readonly"})
 		restricted := fieldpolicy.With(ctx, policy, "system:user")
-		route := fieldpolicy.Catalog.Routes["POST /admin/user/edit"]
+		route := fieldpolicy.Catalog.Routes["POST /admin/user/update"]
 		restored, err := systemaccess.PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.User), "username": f.Username})
 		if err != nil {
 			return err

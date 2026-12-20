@@ -103,7 +103,7 @@ func memberPasswordResetError(err error) error {
 
 // memberPasswordResetSite 与会员登录一致：按请求的租户 ID 和域名解析租户，并确认会员服务可用。
 func memberPasswordResetSite(ctx context.Context, tenantID, host string) (string, error) {
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: tenantID, Host: host})
+	site, err := tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: tenantID, Host: host})
 	if err != nil {
 		return "", err
 	}
@@ -182,7 +182,7 @@ func findMemberPasswordResetAccount(ctx context.Context, target memberPasswordRe
 }
 
 // PasswordResetOptions 返回会员可用的找回方式，只反映通道是否配置好。
-func (s *sMember) PasswordResetOptions(ctx context.Context, tenantID, host string) (*model.PasswordResetOptionsOutput, error) {
+func (s *MemberService) PasswordResetOptions(ctx context.Context, tenantID, host string) (*model.PasswordResetOptionsOutput, error) {
 	tenant, err := memberPasswordResetSite(ctx, tenantID, host)
 	if err != nil {
 		return nil, err
@@ -197,7 +197,7 @@ var verifyMemberPasswordResetCaptcha = captcha.Verify
 
 // SendPasswordResetCode 是会员找回密码第一步。无论会员是否存在、是否停用、是否绑定邮箱、邮箱是否已验证，返回都相同；
 // 只有会员可以找回且绑定了该方式（邮件要求邮箱已验证）时才真正签发并投递验证码。
-func (s *sMember) SendPasswordResetCode(ctx context.Context, in model.MemberPasswordResetSendInput) (*model.PasswordResetSendOutput, error) {
+func (s *MemberService) SendPasswordResetCode(ctx context.Context, in model.MemberPasswordResetSendInput) (*model.PasswordResetSendOutput, error) {
 	tenant, err := memberPasswordResetSite(ctx, in.TenantID, in.Host)
 	if err != nil {
 		return nil, err
@@ -234,7 +234,7 @@ func (s *sMember) SendPasswordResetCode(ctx context.Context, in model.MemberPass
 }
 
 // ResetPasswordByCode 是会员找回密码第二步：核对验证码后设置新密码，并让该会员已有的全部会话失效。
-func (s *sMember) ResetPasswordByCode(ctx context.Context, in model.MemberPasswordResetInput) error {
+func (s *MemberService) ResetPasswordByCode(ctx context.Context, in model.MemberPasswordResetInput) error {
 	tenant, err := memberPasswordResetSite(ctx, in.TenantID, in.Host)
 	if err != nil {
 		return err
@@ -317,3 +317,5 @@ func applyMemberPasswordResetTx(ctx context.Context, tx gdb.TX, target memberPas
 	}
 	return memberAuthAuditTx(ctx, tx, target.tenant, account.Id, account.IdentityId, target.channel, "password_reset", "success")
 }
+
+var tenantRuntimeSvc = tenantruntime.New()

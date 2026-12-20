@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "新規作成時は ID を指定できません",
   "common.batch_id_invalid": "一括操作に無効な ID が含まれています",
   "common.batch_ids_required": "データを 1 件以上選択してください",
   "common.batch_limit": "一度の一括操作は最大 100 件までです",

@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -88,9 +89,14 @@ export async function getCronListApi(params: CronApi.ListParams) {
   });
 }
 
-/** 编辑定时任务 */
-export async function editCronApi(data: CronApi.EditParams) {
-  return requestClient.post('/admin/cron/edit', data);
+/** 新增定时任务 */
+export async function createCronApi(data: CreatePayload<CronApi.EditParams>) {
+  return requestClient.post('/admin/cron/create', data);
+}
+
+/** 修改定时任务 */
+export async function updateCronApi(data: UpdatePayload<CronApi.EditParams>) {
+  return requestClient.post('/admin/cron/update', data);
 }
 
 /** 删除定时任务 */

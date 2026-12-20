@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -31,9 +32,7 @@ import (
 
 type Service struct{}
 
-var singleton = &Service{}
-
-func FlowCenter() *Service { return singleton }
+func New() *Service { return &Service{} }
 func optional(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
@@ -280,7 +279,51 @@ func validateReferences(ctx context.Context, tx gdb.TX, c fm.Config, grants []in
 	}
 	return nil
 }
-func (s *Service) SaveDefinition(ctx context.Context, in fm.DefinitionInput) (id int64, err error) {
+func (s *Service) CreateDefinition(ctx context.Context, in fm.DefinitionCreateInput) (id int64, err error) {
+	if err = require(ctx, "flow:definition:manage"); err != nil {
+		return
+	}
+	if !keyPattern.MatchString(in.Code) || strings.TrimSpace(in.Name) == "" || len([]rune(in.Name)) > 128 || len([]rune(in.Description)) > 1000 || len([]rune(in.Category)) > 80 {
+		return 0, invalid("flow.definition_invalid")
+	}
+	raw := gjson.New(in.Config)
+	if len(raw.MustToJson()) > 128*1024 || len(in.Config.Fields) > 50 || len(in.Config.Steps) > 50 {
+		return 0, invalid("flow.draft_too_large")
+	}
+	roles, e := positiveIDs(in.RoleIDs)
+	if e != nil {
+		return 0, e
+	}
+	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenant := bizctx.TenantID(ctx)
+
+		if e := validateReferences(ctx, tx, in.Config, roles); e != nil {
+			return e
+		}
+		data := do.FlowDefinition{Code: in.Code, Name: strings.TrimSpace(in.Name), Category: in.Category, Description: in.Description, Enabled: in.Enabled, Draft: raw, UpdatedBy: bizctx.UserID(ctx)}
+
+		id = snowflake.GenID()
+		data.Id = id
+		data.TenantId = tenant
+		data.CreatedBy = bizctx.UserID(ctx)
+		if _, e := dao.FlowDefinition.Ctx(ctx).TX(tx).Data(data).Insert(); e != nil {
+			return e
+		}
+
+		for _, r := range roles {
+			if _, e := dao.FlowDefinitionRole.Ctx(ctx).TX(tx).Data(do.FlowDefinitionRole{Id: snowflake.GenID(), TenantId: tenant, DefinitionId: id, RoleId: r}).Insert(); e != nil {
+				return e
+			}
+		}
+		return nil
+	})
+	return
+}
+
+func (s *Service) UpdateDefinition(ctx context.Context, in fm.DefinitionUpdateInput) (id int64, err error) {
+	if in.ID <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
 	if err = require(ctx, "flow:definition:manage"); err != nil {
 		return
 	}
@@ -298,36 +341,28 @@ func (s *Service) SaveDefinition(ctx context.Context, in fm.DefinitionInput) (id
 	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
 		id = in.ID
-		if id > 0 {
-			var d entity.FlowDefinition
-			if e := optional(dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant, Id: id}).Fields("id,revision").LockUpdate().Scan(&d)); e != nil {
-				return e
-			}
-			if d.Id == 0 {
-				return forbidden()
-			}
-			if d.Revision != in.Revision {
-				return conflict()
-			}
+
+		var d entity.FlowDefinition
+		if e := optional(dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant, Id: id}).Fields("id,revision").LockUpdate().Scan(&d)); e != nil {
+			return e
 		}
+		if d.Id == 0 {
+			return forbidden()
+		}
+		if d.Revision != in.Revision {
+			return conflict()
+		}
+
 		if e := validateReferences(ctx, tx, in.Config, roles); e != nil {
 			return e
 		}
 		data := do.FlowDefinition{Code: in.Code, Name: strings.TrimSpace(in.Name), Category: in.Category, Description: in.Description, Enabled: in.Enabled, Draft: raw, UpdatedBy: bizctx.UserID(ctx)}
-		if id == 0 {
-			id = snowflake.GenID()
-			data.Id = id
-			data.TenantId = tenant
-			data.CreatedBy = bizctx.UserID(ctx)
-			if _, e := dao.FlowDefinition.Ctx(ctx).TX(tx).Data(data).Insert(); e != nil {
-				return e
-			}
-		} else {
-			data.Revision = in.Revision + 1
-			if e := one(dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant, Id: id, Revision: in.Revision}).Data(data).Update()); e != nil {
-				return e
-			}
+
+		data.Revision = in.Revision + 1
+		if e := one(dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant, Id: id, Revision: in.Revision}).Data(data).Update()); e != nil {
+			return e
 		}
+
 		if _, e := dao.FlowDefinitionRole.Ctx(ctx).TX(tx).Where(do.FlowDefinitionRole{TenantId: tenant, DefinitionId: id}).Delete(); e != nil {
 			return e
 		}
@@ -429,7 +464,7 @@ func (s *Service) Options(ctx context.Context, kind, keyword string) (items []fm
 
 // configTx 在流程事务里读本租户的流程运行参数（系统配置「流程中心」分组）；没有设置的用配置定义里的默认值。
 func configTx(ctx context.Context, tx gdb.TX) (fm.Runtime, error) {
-	tenant, config := bizctx.TenantID(ctx), systemconfig.Config()
+	tenant, config := bizctx.TenantID(ctx), configSvc
 	number := func(key string) int {
 		def, _ := systemconfig.DefinitionFor(key)
 		return config.RuntimeIntForTenantTx(ctx, tx, tenant, key, gconv.Int(def.Default))
@@ -475,8 +510,12 @@ func notifyTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, user int64,
 	if e != nil || count == 0 {
 		return e
 	}
-	return notificationservice.Notice().RecordSystemInbox(ctx, i.TenantId, "system", "flow:"+strconv.FormatInt(i.Id, 10)+":"+fingerprint(key)+":"+strconv.FormatInt(user, 10), user, text)
+	return noticeSvc.RecordSystemInbox(ctx, i.TenantId, "system", "flow:"+strconv.FormatInt(i.Id, 10)+":"+fingerprint(key)+":"+strconv.FormatInt(user, 10), user, text)
 }
 func instanceOutput(r entity.FlowInstance) fm.Instance {
 	return fm.Instance{ID: r.Id, DefinitionID: r.DefinitionId, Version: r.Version, FlowName: r.FlowName, Number: r.Number, Title: r.Title, InitiatorID: r.InitiatorId, InitiatorName: r.InitiatorName, DeptID: r.DeptId, BusinessKey: r.BusinessKey, Priority: r.Priority, Status: r.Status, StepIndex: r.StepIndex, Round: r.Round, Revision: r.Revision, CreatedAt: viewtime.Format(r.CreatedAt), EndedAt: viewtime.Format(r.EndedAt)}
 }
+
+var configSvc = systemconfig.New()
+
+var noticeSvc = notificationservice.NewNoticeService()

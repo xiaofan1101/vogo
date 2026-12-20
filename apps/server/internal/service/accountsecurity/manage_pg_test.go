@@ -244,7 +244,7 @@ func TestMemberPolicyAndVerifiedDeliveryPostgres(t *testing.T) {
 func TestIndividualDeviceDoesNotExposeSessionOrSignOutOtherDevicesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		online := systemsession.Online()
+		online := systemsession.New()
 		defer online.CleanupSession(ctx, tenant, f.User)
 		for _, sid := range []string{"alpha-session", "beta-session"} {
 			if err := online.SaveSession(ctx, tenant, f.User, sid, f.Username, "", "127.0.0.1", "Browser", 300, false); err != nil {

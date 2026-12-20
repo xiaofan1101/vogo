@@ -58,7 +58,7 @@ func TestInterruptedBackupResumesFromItsCheckpointPostgres(t *testing.T) {
 	rows := 2*backupBatchRows + 1
 	execMemberSQL(t, tenantID, `INSERT INTO admin_notice (id, tenant_id, title)
 		SELECT $2::bigint + g, $1, 'notice ' || g FROM generate_series(1, $3::int) g`, tenantID, snowflake.GenID(), rows)
-	if err := TenantBackup().SetManualMaintenance(ctx, tenantID, true); err != nil {
+	if err := Default().SetManualMaintenance(ctx, tenantID, true); err != nil {
 		t.Fatal(err)
 	}
 	var checkpoints []int64 // admin_notice 每次记断点时的行数
@@ -73,11 +73,11 @@ func TestInterruptedBackupResumesFromItsCheckpointPostgres(t *testing.T) {
 		return nil
 	}
 	t.Cleanup(func() { backupCheckpointHook = nil })
-	backup, err := TenantBackup().Export(ctx, &model.TenantBackupExportInput{TenantId: tenantID, Remark: "断点续做"})
+	backup, err := Default().Export(ctx, &model.TenantBackupExportInput{TenantId: tenantID, Remark: "断点续做"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = TenantBackup().ProcessExports(context.Background())
+	_ = Default().ProcessExports(context.Background())
 	status, attempts, _, checkpoint := backupRecordState(t, backup.Id)
 	notice := slices.IndexFunc(checkpoint.Tables, func(table backupTableCheckpoint) bool { return table.Name == "admin_notice" })
 	if status != "queued" || attempts != 1 || notice < 0 || checkpoint.Tables[notice].Rows != backupBatchRows || checkpoint.Tables[notice].Done {
@@ -90,7 +90,7 @@ func TestInterruptedBackupResumesFromItsCheckpointPostgres(t *testing.T) {
 	}
 
 	retryBackupNow(t, backup.Id)
-	if err := TenantBackup().ProcessExports(context.Background()); err != nil {
+	if err := Default().ProcessExports(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if want := []int64{backupBatchRows, 2 * backupBatchRows, int64(rows)}; !slices.Equal(checkpoints, want) {
@@ -121,24 +121,24 @@ func TestInterruptedBackupResumesFromItsCheckpointPostgres(t *testing.T) {
 func TestBackupStopsWhenTheDiskIsAlmostFullPostgres(t *testing.T) {
 	tenantID := newMemberRestoreTenant(t)
 	ctx := memberRestoreContext()
-	if err := TenantBackup().SetManualMaintenance(ctx, tenantID, true); err != nil {
+	if err := Default().SetManualMaintenance(ctx, tenantID, true); err != nil {
 		t.Fatal(err)
 	}
 	previous := resourceguard.DiskMinFreeBytes
 	resourceguard.DiskMinFreeBytes = math.MaxUint64
 	t.Cleanup(func() { resourceguard.DiskMinFreeBytes = previous })
-	backup, err := TenantBackup().Export(ctx, &model.TenantBackupExportInput{TenantId: tenantID, Remark: "磁盘不足"})
+	backup, err := Default().Export(ctx, &model.TenantBackupExportInput{TenantId: tenantID, Remark: "磁盘不足"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = TenantBackup().ProcessExports(context.Background())
+	_ = Default().ProcessExports(context.Background())
 	if status, attempts, reason, _ := backupRecordState(t, backup.Id); status != "queued" || attempts != 1 || reason != "backup.disk_space_low" {
 		t.Fatalf("a backup must stop when the disk is almost full, got status=%s attempts=%d reason=%q", status, attempts, reason)
 	}
 
 	resourceguard.DiskMinFreeBytes = previous
 	retryBackupNow(t, backup.Id)
-	if err := TenantBackup().ProcessExports(context.Background()); err != nil {
+	if err := Default().ProcessExports(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if status, _, _, _ := backupRecordState(t, backup.Id); status != "success" {

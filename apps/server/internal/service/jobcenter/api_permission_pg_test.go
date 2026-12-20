@@ -23,7 +23,7 @@ func TestTriggerRechecksRoleAfterCredentialAuthenticationPostgres(t *testing.T) 
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("requires PostgreSQL integration database")
 	}
-	s := JobCenter()
+	s := Default()
 	rollback := errors.New("rollback trigger permission fixtures")
 	err := s.withTenant(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		role, job, env, registration, token := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
@@ -82,7 +82,7 @@ func TestTriggerRechecksRoleAfterCredentialAuthenticationPostgres(t *testing.T) 
 
 func TestTriggerRejectsUnmanagedIdentity(t *testing.T) {
 	identity := jobmodel.TriggerIdentity{TenantId: consts.DefaultTenantId, JobId: 1, Status: "enabled"}
-	if _, err := JobCenter().TriggerAPI(context.Background(), identity, "unmanaged", nil); err == nil {
+	if _, err := Default().TriggerAPI(context.Background(), identity, "unmanaged", nil); err == nil {
 		t.Fatal("unmanaged identity bypassed API registration")
 	}
 }

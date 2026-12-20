@@ -18,7 +18,7 @@ import { message, TreeSelect } from 'ant-design-vue';
 import { getDeptListApi } from '#/api/system/dept';
 import { getPostListApi } from '#/api/system/post';
 import { getRoleListApi } from '#/api/system/role';
-import { editUserApi } from '#/api/system/user';
+import { createUserApi, updateUserApi } from '#/api/system/user';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
@@ -279,7 +279,8 @@ async function handleOk() {
       return;
     }
     confirmLoading.value = true;
-    await editUserApi(formState.value);
+    const { id: recordId, ...writeFields } = formState.value;
+    await (recordId ? updateUserApi({ ...writeFields, id: recordId }) : createUserApi(writeFields));
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');

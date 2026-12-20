@@ -20,29 +20,29 @@ import (
 // 测试替换成能连本机假对象存储的客户端。
 var ObjectStorageHTTPClient = AttachmentOutboundHTTPClient
 
-// storageCredentials 是存储配置里保存的 AccessKey 和 SecretKey；S3、MinIO 都为空时由 SDK 按默认凭证链取。
-type storageCredentials struct {
+// StorageCredentials 是存储配置里保存的 AccessKey 和 SecretKey；S3、MinIO 都为空时由 SDK 按默认凭证链取。
+type StorageCredentials struct {
 	AccessKey string
 	SecretKey string
 }
 
 // CredentialsForStorage 返回存储配置的凭据：OSS、COS、US3 必须填写；S3、MinIO 可以不填。
-func CredentialsForStorage(config StorageConfig) (storageCredentials, error) {
+func CredentialsForStorage(config StorageConfig) (StorageCredentials, error) {
 	if objectstore.Rules(config.Driver).KeysRequired && (config.AccessKey == "" || config.SecretKey == "") {
-		return storageCredentials{}, inputerror.New(consts.CodeParamMissing, "storage.credentials_incomplete", i18n.Params{"driver": strings.ToUpper(config.Driver)})
+		return StorageCredentials{}, inputerror.New(consts.CodeParamMissing, "storage.credentials_incomplete", i18n.Params{"driver": strings.ToUpper(config.Driver)})
 	}
-	return storageCredentials{AccessKey: config.AccessKey, SecretKey: config.SecretKey}, nil
+	return StorageCredentials{AccessKey: config.AccessKey, SecretKey: config.SecretKey}, nil
 }
 
 // ResolveStorageCredentials 按附件定位快照记录的存储配置取凭据。
-func ResolveStorageCredentials(ctx context.Context, locator AttachmentObjectLocator) (storageCredentials, error) {
+func ResolveStorageCredentials(ctx context.Context, locator AttachmentObjectLocator) (StorageCredentials, error) {
 	id, ok := storageConfigIdFromRef(locator.CredentialRef)
 	if !ok {
-		return storageCredentials{}, inputerror.New(consts.CodeParamInvalid, "attachment.storage_config_invalid")
+		return StorageCredentials{}, inputerror.New(consts.CodeParamInvalid, "attachment.storage_config_invalid")
 	}
 	config, err := LoadStorageConfig(ctx, id)
 	if err != nil {
-		return storageCredentials{}, err
+		return StorageCredentials{}, err
 	}
 	return CredentialsForStorage(config)
 }
@@ -67,13 +67,13 @@ func openLocatorObjectStore(ctx context.Context, locator AttachmentObjectLocator
 	return openLocatorObjectStoreWith(ctx, locator, creds)
 }
 
-func openLocatorObjectStoreWith(ctx context.Context, locator AttachmentObjectLocator, creds storageCredentials) (objectstore.Store, error) {
+func openLocatorObjectStoreWith(ctx context.Context, locator AttachmentObjectLocator, creds StorageCredentials) (objectstore.Store, error) {
 	return OpenObjectStoreWith(ctx, objectstore.Config{
 		Driver: locator.Driver, Endpoint: locator.Endpoint, Bucket: locator.Bucket, Region: locator.Region,
 	}, creds)
 }
 
-func OpenObjectStoreWith(ctx context.Context, config objectstore.Config, creds storageCredentials) (objectstore.Store, error) {
+func OpenObjectStoreWith(ctx context.Context, config objectstore.Config, creds StorageCredentials) (objectstore.Store, error) {
 	if strings.TrimSpace(config.Endpoint) == "" || strings.TrimSpace(config.Bucket) == "" {
 		return nil, inputerror.New(consts.CodeParamMissing, "storage.object_config_incomplete")
 	}

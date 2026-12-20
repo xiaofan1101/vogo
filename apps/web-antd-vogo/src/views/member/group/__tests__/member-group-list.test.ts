@@ -20,7 +20,8 @@ vi.mock('#/api/member/member', () => ({
   deleteMemberGroupApi: vi.fn(),
   getMemberGroupListApi: api.list,
   getMemberMenuListApi: vi.fn(async () => ({ items: [] })),
-  saveMemberGroupApi: vi.fn(),
+  createMemberGroupApi: vi.fn(),
+  updateMemberGroupApi: vi.fn(),
   setMemberGroupStatusApi: vi.fn(),
 }));
 // 声明事件，免得 @change 落到根元素上，被表格勾选框冒泡上来的原生 change 事件触发。

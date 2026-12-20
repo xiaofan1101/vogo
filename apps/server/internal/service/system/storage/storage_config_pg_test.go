@@ -63,8 +63,8 @@ const plainStorageSecret = "plain storage secret"
 
 func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		input := model.StorageConfigEditInput{Name: "测试 S3", Driver: "s3", Endpoint: "https://s3.example.com", Bucket: "files", Region: "us-east-1", AccessKey: "AK", SecretKey: plainStorageSecret, Status: 1}
-		id, err := StorageConfig().Edit(ctx, input)
+		input := model.StorageConfigCreateInput{Name: "测试 S3", Driver: "s3", Endpoint: "https://s3.example.com", Bucket: "files", Region: "us-east-1", AccessKey: "AK", SecretKey: plainStorageSecret, Status: 1}
+		id, err := New().Create(ctx, input)
 		if err != nil {
 			return err
 		}
@@ -75,7 +75,7 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 		if stored.String() == "" || strings.Contains(stored.String(), plainStorageSecret) {
 			t.Fatalf("secret must be stored encrypted, got %q", stored.String())
 		}
-		items, err := StorageConfig().List(ctx)
+		items, err := New().List(ctx)
 		if err != nil {
 			return err
 		}
@@ -84,8 +84,9 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 		}
 
 		// 不填密钥保存时保留原密钥。
-		input.Id, input.SecretKey, input.Name = id, "", "测试 S3（改名）"
-		if _, err := StorageConfig().Edit(ctx, input); err != nil {
+		input.SecretKey, input.Name = "", "测试 S3（改名）"
+		update := model.StorageConfigUpdateInput{Id: id, StorageConfigCreateInput: input}
+		if _, err := New().Update(ctx, update); err != nil {
 			return err
 		}
 		config, err := loadStorageConfigTx(ctx, tx, id)
@@ -97,38 +98,38 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 		}
 
 		// 设为默认要先通过连通性测试，这里用本地临时目录代替无法访问的 S3。
-		local, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "本地默认", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
+		local, err := New().Create(ctx, model.StorageConfigCreateInput{Name: "本地默认", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
 		if err != nil {
 			return err
 		}
-		if err := StorageConfig().SetDefault(ctx, local); err != nil {
+		if err := New().SetDefault(ctx, local); err != nil {
 			return err
 		}
 		current, err := systemattachment.DefaultStorageConfig(ctx)
 		if err != nil || current.Id != local {
 			t.Fatalf("new uploads must use the chosen default, got %+v %v", current, err)
 		}
-		if err := StorageConfig().Delete(ctx, local); err == nil || !strings.Contains(err.Error(), "默认") {
+		if err := New().Delete(ctx, local); err == nil || !strings.Contains(err.Error(), "默认") {
 			t.Fatalf("the default config cannot be deleted, got %v", err)
 		}
 
 		if err := systemattachment.MarkStorageConfigInUseTx(ctx, tx, config); err != nil {
 			return err
 		}
-		if err := StorageConfig().Delete(ctx, id); err == nil || !strings.Contains(err.Error(), "已有附件") {
+		if err := New().Delete(ctx, id); err == nil || !strings.Contains(err.Error(), "已有附件") {
 			t.Fatalf("a config used by attachments cannot be deleted, got %v", err)
 		}
-		input.Bucket = "other"
-		if _, err := StorageConfig().Edit(ctx, input); err == nil || !strings.Contains(err.Error(), "存储位置") {
+		update.Bucket = "other"
+		if _, err := New().Update(ctx, update); err == nil || !strings.Contains(err.Error(), "存储位置") {
 			t.Fatalf("a used config cannot move its storage location, got %v", err)
 		}
 
-		for _, invalid := range []model.StorageConfigEditInput{
+		for _, invalid := range []model.StorageConfigCreateInput{
 			{Name: "OSS", Driver: "oss", Endpoint: "https://oss.example.com", Bucket: "b", Status: 1},
 			{Name: "S3", Driver: "s3", Endpoint: "ftp://s3.example.com", Bucket: "b", Status: 1},
 			{Name: "本地", Driver: "local", Status: 1},
 		} {
-			if _, err := StorageConfig().Edit(ctx, invalid); err == nil {
+			if _, err := New().Create(ctx, invalid); err == nil {
 				t.Fatalf("invalid storage config must be rejected: %+v", invalid)
 			}
 		}
@@ -140,18 +141,18 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 // UCloud US3 必须填 AccessKey、SecretKey，Region 不填时用默认值。两种存储都按填写的内容保存。
 func TestStorageConfigCloudVendorRulesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		cos := model.StorageConfigEditInput{Name: "腾讯云", Driver: "cos", Endpoint: "https://cos.ap-guangzhou.myqcloud.com",
+		cos := model.StorageConfigCreateInput{Name: "腾讯云", Driver: "cos", Endpoint: "https://cos.ap-guangzhou.myqcloud.com",
 			Bucket: "files-1250000000", Region: "ap-guangzhou", AccessKey: "AK", SecretKey: "SK", Status: 1}
-		us3 := model.StorageConfigEditInput{Name: "UCloud", Driver: "us3", Endpoint: "https://s3-cn-bj.ufileos.com",
+		us3 := model.StorageConfigCreateInput{Name: "UCloud", Driver: "us3", Endpoint: "https://s3-cn-bj.ufileos.com",
 			Bucket: "files", AccessKey: "AK", SecretKey: "SK", Status: 1}
 		noRegion, noCOSKeys, noUS3Keys := cos, cos, us3
 		noRegion.Region = ""
-		ossNoRegion := model.StorageConfigEditInput{Name: "阿里云", Driver: "oss", Endpoint: "https://oss-cn-hangzhou.aliyuncs.com",
+		ossNoRegion := model.StorageConfigCreateInput{Name: "阿里云", Driver: "oss", Endpoint: "https://oss-cn-hangzhou.aliyuncs.com",
 			Bucket: "files", AccessKey: "AK", SecretKey: "SK", Status: 1}
 		noCOSKeys.SecretKey = ""
 		noUS3Keys.AccessKey = ""
 		for _, test := range []struct {
-			input model.StorageConfigEditInput
+			input model.StorageConfigCreateInput
 			key   string
 		}{
 			{noRegion, "storage.region_required"},
@@ -159,17 +160,17 @@ func TestStorageConfigCloudVendorRulesPostgres(t *testing.T) {
 			{noCOSKeys, "storage.keys_required"},
 			{noUS3Keys, "storage.keys_required"},
 		} {
-			_, err := StorageConfig().Edit(ctx, test.input)
+			_, err := New().Create(ctx, test.input)
 			if message, ok := inputerror.Message(err); !ok || message.Key != test.key {
 				t.Fatalf("%s %+v must be rejected with %s, got %v", test.input.Driver, test.input, test.key, err)
 			}
 		}
-		for _, input := range []model.StorageConfigEditInput{cos, us3} {
-			id, err := StorageConfig().Edit(ctx, input)
+		for _, input := range []model.StorageConfigCreateInput{cos, us3} {
+			id, err := New().Create(ctx, input)
 			if err != nil {
 				t.Fatalf("%s must be saved, got %v", input.Driver, err)
 			}
-			list, err := StorageConfig().List(ctx)
+			list, err := New().List(ctx)
 			if err != nil {
 				return err
 			}
@@ -186,11 +187,11 @@ func TestStorageConfigCloudVendorRulesPostgres(t *testing.T) {
 func TestStorageConfigConnectivityForLocalDirectoryPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		rel, root := newUploadTestDir(t)
-		id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "临时目录", Driver: "local", LocalPath: rel, Status: 1})
+		id, err := New().Create(ctx, model.StorageConfigCreateInput{Name: "临时目录", Driver: "local", LocalPath: rel, Status: 1})
 		if err != nil {
 			return err
 		}
-		if err := StorageConfig().Test(ctx, id); err != nil {
+		if err := New().Test(ctx, id); err != nil {
 			t.Fatalf("a writable directory must pass the connectivity test: %v", err)
 		}
 		entries, err := os.ReadDir(root)
@@ -211,11 +212,11 @@ func TestStorageConfigConnectivityForLocalDirectoryPostgres(t *testing.T) {
 		if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
 			return err
 		}
-		broken, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "坏目录", Driver: "local", LocalPath: filepath.Join(rel, "not-a-dir"), Status: 1})
+		broken, err := New().Create(ctx, model.StorageConfigCreateInput{Name: "坏目录", Driver: "local", LocalPath: filepath.Join(rel, "not-a-dir"), Status: 1})
 		if err != nil {
 			return err
 		}
-		if err := StorageConfig().Test(ctx, broken); err == nil {
+		if err := New().Test(ctx, broken); err == nil {
 			t.Fatal("a path that is not a directory must fail the connectivity test")
 		}
 		return nil
@@ -244,7 +245,7 @@ func TestAttachmentsUseTheirRecordedStorageConfigPostgres(t *testing.T) {
 			t.Fatalf("local upload must be planned inside its storage config, got %+v %+v", locator, object)
 		}
 
-		id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "OSS", Driver: "oss", Endpoint: "https://oss.example.com", Bucket: "files", Region: "cn-hangzhou", AccessKey: "OSS-AK", SecretKey: "OSS-SK", Status: 1})
+		id, err := New().Create(ctx, model.StorageConfigCreateInput{Name: "OSS", Driver: "oss", Endpoint: "https://oss.example.com", Bucket: "files", Region: "cn-hangzhou", AccessKey: "OSS-AK", SecretKey: "OSS-SK", Status: 1})
 		if err != nil {
 			return err
 		}
@@ -265,7 +266,7 @@ func TestAttachmentsUseTheirRecordedStorageConfigPostgres(t *testing.T) {
 // 上传先写文件、后记录配置已被使用；这期间配置被改位置或删除，这次上传必须失败，由补偿队列清理已写入的文件。
 func TestMarkingStorageInUseRejectsConfigChangedDuringUploadPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "上传中", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
+		id, err := New().Create(ctx, model.StorageConfigCreateInput{Name: "上传中", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
 		if err != nil {
 			return err
 		}
@@ -273,7 +274,7 @@ func TestMarkingStorageInUseRejectsConfigChangedDuringUploadPostgres(t *testing.
 		if err != nil {
 			return err
 		}
-		if _, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Id: id, Name: "上传中", Driver: "local", LocalPath: uploadTestDir(t), Status: 1}); err != nil {
+		if _, err := New().Update(ctx, model.StorageConfigUpdateInput{Id: id, StorageConfigCreateInput: model.StorageConfigCreateInput{Name: "上传中", Driver: "local", LocalPath: uploadTestDir(t), Status: 1}}); err != nil {
 			return err
 		}
 		if err := systemattachment.MarkStorageConfigInUseTx(ctx, tx, snapshot); err == nil {
@@ -287,7 +288,7 @@ func TestMarkingStorageInUseRejectsConfigChangedDuringUploadPostgres(t *testing.
 			return err
 		}
 
-		removed, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "将删除", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
+		removed, err := New().Create(ctx, model.StorageConfigCreateInput{Name: "将删除", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
 		if err != nil {
 			return err
 		}
@@ -295,7 +296,7 @@ func TestMarkingStorageInUseRejectsConfigChangedDuringUploadPostgres(t *testing.
 		if err != nil {
 			return err
 		}
-		if err := StorageConfig().Delete(ctx, removed); err != nil {
+		if err := New().Delete(ctx, removed); err != nil {
 			return err
 		}
 		if err := systemattachment.MarkStorageConfigInUseTx(ctx, tx, removedSnapshot); err == nil {
@@ -308,7 +309,7 @@ func TestMarkingStorageInUseRejectsConfigChangedDuringUploadPostgres(t *testing.
 // committedLocalStorageConfig 建一套已提交的本地存储配置，测试结束删除；并发的另一方只看得到已提交的数据。
 func committedLocalStorageConfig(t *testing.T, ctx context.Context) int64 {
 	t.Helper()
-	id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "并发回归", Driver: "local", LocalPath: uploadTestDir(t), Status: consts.StatusEnabled})
+	id, err := New().Create(ctx, model.StorageConfigCreateInput{Name: "并发回归", Driver: "local", LocalPath: uploadTestDir(t), Status: consts.StatusEnabled})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +340,7 @@ func TestStorageConfigDeleteWaitsForAnUploadMarkingItInUsePostgres(t *testing.T)
 	deleteErr, err := pgtest.ContendWithHeldLocks(ctx, func(ctx context.Context, tx gdb.TX) error {
 		return systemattachment.MarkStorageConfigInUseTx(ctx, tx, snapshot)
 	}, func() error {
-		return StorageConfig().Delete(ctx, id)
+		return New().Delete(ctx, id)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -365,7 +366,7 @@ func TestUploadMarkingWaitsForAStorageLocationChangePostgres(t *testing.T) {
 	moved := uploadTestDir(t)
 
 	markErr, err := pgtest.ContendWithHeldLocks(ctx, func(ctx context.Context, tx gdb.TX) error {
-		_, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Id: id, Name: "并发回归", Driver: "local", LocalPath: moved, Status: consts.StatusEnabled})
+		_, err := New().Update(ctx, model.StorageConfigUpdateInput{Id: id, StorageConfigCreateInput: model.StorageConfigCreateInput{Name: "并发回归", Driver: "local", LocalPath: moved, Status: consts.StatusEnabled}})
 		return err
 	}, func() error {
 		return tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -395,25 +396,25 @@ func TestDefaultStorageMustPassConnectivityPostgres(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dirAbs, "file"), []byte("x"), 0o600); err != nil {
 			return err
 		}
-		broken, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "坏目录", Driver: "local", LocalPath: notADir, Status: 1})
+		broken, err := New().Create(ctx, model.StorageConfigCreateInput{Name: "坏目录", Driver: "local", LocalPath: notADir, Status: 1})
 		if err != nil {
 			return err
 		}
-		if err := StorageConfig().SetDefault(ctx, broken); err == nil || !strings.Contains(err.Error(), "连通性") {
+		if err := New().SetDefault(ctx, broken); err == nil || !strings.Contains(err.Error(), "连通性") {
 			return fmt.Errorf("a config that fails the connectivity test must not become the default, got %v", err)
 		}
 		if current, err := systemattachment.DefaultStorageConfig(ctx); err != nil || current.Id != before.Id {
 			return fmt.Errorf("the default must stay unchanged, got %+v %v", current, err)
 		}
 
-		good, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "好目录", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
+		good, err := New().Create(ctx, model.StorageConfigCreateInput{Name: "好目录", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
 		if err != nil {
 			return err
 		}
-		if err := StorageConfig().SetDefault(ctx, good); err != nil {
+		if err := New().SetDefault(ctx, good); err != nil {
 			return err
 		}
-		_, err = StorageConfig().Edit(ctx, model.StorageConfigEditInput{Id: good, Name: "好目录", Driver: "local", LocalPath: notADir, Status: 1})
+		_, err = New().Update(ctx, model.StorageConfigUpdateInput{Id: good, StorageConfigCreateInput: model.StorageConfigCreateInput{Name: "好目录", Driver: "local", LocalPath: notADir, Status: 1}})
 		if err == nil || !strings.Contains(err.Error(), "连通性") {
 			return fmt.Errorf("the default config must not be changed to settings that fail the connectivity test, got %v", err)
 		}

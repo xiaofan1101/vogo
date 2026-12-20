@@ -1,4 +1,5 @@
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { requestClient } from '#/api/request';
 
@@ -221,8 +222,8 @@ export async function getCommercePaymentConfigApi() {
   );
 }
 
-export async function saveCommercePaymentConfigApi(data: CommerceApi.PaymentConfigSaveParams) {
-  return requestClient.post('/admin/platform/commerce/payment/config/save', data);
+export async function updateCommercePaymentConfigApi(data: CommerceApi.PaymentConfigSaveParams) {
+  return requestClient.post('/admin/platform/commerce/payment/config/update', data);
 }
 
 export async function getCommercePaymentListApi(params: ListOrder & Record<string, any>) {
@@ -268,8 +269,12 @@ export async function getCommerceContractListApi(params: ListOrder & Record<stri
   );
 }
 
-export async function saveCommerceContractApi(data: Record<string, any>) {
-  return requestClient.post('/admin/platform/commerce/contract/save', data);
+export async function createCommerceContractApi(data: CreatePayload<Record<string, any>>) {
+  return requestClient.post('/admin/platform/commerce/contract/create', data);
+}
+
+export async function updateCommerceContractApi(data: UpdatePayload<Record<string, any>>) {
+  return requestClient.post('/admin/platform/commerce/contract/update', data);
 }
 
 export async function updateCommerceContractStatusApi(data: Record<string, any>) {

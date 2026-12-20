@@ -21,7 +21,7 @@ import (
 // 启停和移动还会让菜单生效或失效，生效状态变化的菜单必须是操作人真正拥有的（见 menu_effective.go）。
 
 // menuSubtreeIdsTx 返回菜单及其全部下级：上级停用后下级按钮不再生效，启停一个菜单同时改变整棵子树。
-func menuSubtreeIdsTx(ctx context.Context, tx gdb.TX, tenantId string, menu menuMutationState) ([]int64, error) {
+func menuSubtreeIdsTx(ctx context.Context, tx gdb.TX, tenantId string, menu MenuMutationState) ([]int64, error) {
 	values, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId}).
 		Where("tree_path LIKE ?", fmt.Sprintf("%s%d/%%", menu.TreePath, menu.Id)).Fields("id").Array()
 	if err != nil {
@@ -33,7 +33,7 @@ func menuSubtreeIdsTx(ctx context.Context, tx gdb.TX, tenantId string, menu menu
 // ensureMenuMutationOwnedTx 改类型、改标识、启停或移动已有菜单时，菜单要在操作人的授予上限内；启停和移动还涉及全部下级：
 // 菜单只在所有上级都启用时生效，挪到停用的目录下（或从停用的目录下挪出）等于停用（或启用）整棵子树。
 // 启停和移动返回写入前记下的生效状态，调用方写入后用它检查生效状态变化的菜单；其他改动返回 nil。
-func ensureMenuMutationOwnedTx(ctx context.Context, tx gdb.TX, tenantId string, current menuMutationState, pid int64, menuType int, authCode string, status int) (*menuEffectSnapshot, error) {
+func ensureMenuMutationOwnedTx(ctx context.Context, tx gdb.TX, tenantId string, current MenuMutationState, pid int64, menuType int, authCode string, status int) (*menuEffectSnapshot, error) {
 	if pid == current.Pid && menuType == current.Type && authCode == current.AuthCode && status == current.Status {
 		return nil, nil
 	}
@@ -102,7 +102,7 @@ func (s *menuEffectSnapshot) ensureChangesOwnedTx(ctx context.Context, tx gdb.TX
 }
 
 // menuEditGrantsAuthCode 编辑后菜单的标识是否作为新的权限授给持有者：改了标识，或者改成了按钮（只有按钮的标识参与鉴权）。
-func menuEditGrantsAuthCode(current menuMutationState, menuType int, authCode string) bool {
+func menuEditGrantsAuthCode(current MenuMutationState, menuType int, authCode string) bool {
 	if authCode == "" {
 		return false
 	}

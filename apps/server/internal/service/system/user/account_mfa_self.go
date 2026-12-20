@@ -23,17 +23,18 @@ import (
 // defaultMfaIssuer 是租户没有系统名称时验证器里显示的发行方。
 const defaultMfaIssuer = "Vogo"
 
-type sAccountMfa struct{}
+type AccountMfaService struct {
+	configSvc *systemconfig.Service
+}
 
-var accountMfaService = &sAccountMfa{}
-
-// AccountMfa 是当前登录账号自己的二次验证管理：查看状态、绑定、关闭、重新生成恢复码。
-func AccountMfa() *sAccountMfa {
-	return accountMfaService
+func NewAccountMfaService() *AccountMfaService {
+	return &AccountMfaService{
+		configSvc: systemconfig.New(),
+	}
 }
 
 // Status 返回当前账号的二次验证状态。
-func (s *sAccountMfa) Status(ctx context.Context) (*model.AccountMfaStatus, error) {
+func (s *AccountMfaService) Status(ctx context.Context) (*model.AccountMfaStatus, error) {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
 	var out model.AccountMfaStatus
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -58,7 +59,7 @@ func (s *sAccountMfa) Status(ctx context.Context) (*model.AccountMfaStatus, erro
 
 // Setup 生成新的 TOTP 密钥并保存为待确认的绑定，返回验证器扫码用的 otpauth 链接和可手动输入的密钥。
 // 确认一次动态码（Enable）后才真正开启；已开启时要先关闭才能换绑。
-func (s *sAccountMfa) Setup(ctx context.Context) (*model.AccountMfaSetup, error) {
+func (s *AccountMfaService) Setup(ctx context.Context) (*model.AccountMfaSetup, error) {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
 	var out model.AccountMfaSetup
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -81,7 +82,7 @@ func (s *sAccountMfa) Setup(ctx context.Context) (*model.AccountMfaSetup, error)
 		if err := systemcredential.UpdateAccountMfaTx(ctx, tx, state, data); err != nil {
 			return err
 		}
-		issuer := strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantId, systemconfig.BrandSystemNameKey, defaultMfaIssuer))
+		issuer := strings.TrimSpace(s.configSvc.RuntimeStringForTenantTx(ctx, tx, tenantId, systemconfig.BrandSystemNameKey, defaultMfaIssuer))
 		if issuer == "" {
 			issuer = defaultMfaIssuer
 		}
@@ -101,7 +102,7 @@ func (s *sAccountMfa) Setup(ctx context.Context) (*model.AccountMfaSetup, error)
 }
 
 // Enable 用一次动态码确认待绑定的密钥并开启二次验证，返回 10 个恢复码（只显示这一次，服务端只存哈希）。
-func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error) {
+func (s *AccountMfaService) Enable(ctx context.Context, code string) ([]string, error) {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
 	attempt, err := systemcredential.AccountMfaRate(ctx, tenantId, userId)
 	if err != nil {
@@ -152,7 +153,7 @@ func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error)
 }
 
 // Disable 关闭二次验证：需要动态码或一个恢复码，本地账号还需核对当前密码。租户要求开启时，关闭后下次操作会要求重新绑定。
-func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInput) error {
+func (s *AccountMfaService) Disable(ctx context.Context, in model.AccountMfaDisableInput) error {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
 	// 与修改密码共用核对当前密码的限流和校验名额；只有密码、动态码或恢复码输错才占次数。
 	attempt, err := systemcredential.CurrentPasswordRate(ctx, tenantId, userId)
@@ -201,7 +202,7 @@ func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInp
 }
 
 // RegenerateRecoveryCodes 用动态码确认后作废全部旧恢复码，返回新的 10 个（只显示这一次）。
-func (s *sAccountMfa) RegenerateRecoveryCodes(ctx context.Context, code string) ([]string, error) {
+func (s *AccountMfaService) RegenerateRecoveryCodes(ctx context.Context, code string) ([]string, error) {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
 	attempt, err := systemcredential.AccountMfaRate(ctx, tenantId, userId)
 	if err != nil {

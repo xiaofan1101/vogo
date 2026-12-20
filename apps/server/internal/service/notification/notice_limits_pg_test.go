@@ -36,28 +36,28 @@ func TestNoticeEditRejectsOversizedRecipientsAndSMSVariablesPostgres(t *testing.
 			return &model.NoticeDeliverySettings{Channels: []string{"inbox", "sms"}, SMSTemplateId: 1, SMSVariables: variables}
 		}
 		cases := map[string]struct {
-			input *model.NoticeEditInput
+			input *model.NoticeCreateInput
 			want  string
 		}{
 			"too many recipients": {
-				input: &model.NoticeEditInput{Title: "超限", Content: "内容", Type: 1, Status: 2, TargetType: "users", TargetIds: tooManyUsers},
+				input: &model.NoticeCreateInput{Title: "超限", Content: "内容", Type: 1, Status: 2, TargetType: "users", TargetIds: tooManyUsers},
 				want:  fmt.Sprintf("最多 %d 人", noticeMaxTargetUsers),
 			},
 			"too many sms variables": {
-				input: &model.NoticeEditInput{Title: "超限", Content: "内容", Type: 1, Status: 2, TargetType: "all", DeliverySettings: sms(smsVariables(noticeSMSVariablesMaxKeys+1, 2, 1))},
+				input: &model.NoticeCreateInput{Title: "超限", Content: "内容", Type: 1, Status: 2, TargetType: "all", DeliverySettings: sms(smsVariables(noticeSMSVariablesMaxKeys+1, 2, 1))},
 				want:  fmt.Sprintf("最多 %d 个", noticeSMSVariablesMaxKeys),
 			},
 			"sms variable name too long": {
-				input: &model.NoticeEditInput{Title: "超限", Content: "内容", Type: 1, Status: 2, TargetType: "all", DeliverySettings: sms(smsVariables(1, noticeSMSVariableKeyMaxLength+1, 1))},
+				input: &model.NoticeCreateInput{Title: "超限", Content: "内容", Type: 1, Status: 2, TargetType: "all", DeliverySettings: sms(smsVariables(1, noticeSMSVariableKeyMaxLength+1, 1))},
 				want:  "短信变量名",
 			},
 			"sms variable value too long": {
-				input: &model.NoticeEditInput{Title: "超限", Content: "内容", Type: 1, Status: 2, TargetType: "all", DeliverySettings: sms(smsVariables(1, 2, noticeSMSVariableValueMaxLength+1))},
+				input: &model.NoticeCreateInput{Title: "超限", Content: "内容", Type: 1, Status: 2, TargetType: "all", DeliverySettings: sms(smsVariables(1, 2, noticeSMSVariableValueMaxLength+1))},
 				want:  "短信变量值",
 			},
 		}
 		for name, tc := range cases {
-			if err := Notice().Edit(ctx, tc.input); err == nil || !strings.Contains(err.Error(), tc.want) {
+			if err := NewNoticeService().Create(ctx, tc.input); err == nil || !strings.Contains(err.Error(), tc.want) {
 				return fmt.Errorf("%s must be rejected with %q, got %v", name, tc.want, err)
 			}
 		}
@@ -69,7 +69,7 @@ func TestNoticeEditRejectsOversizedRecipientsAndSMSVariablesPostgres(t *testing.
 func TestNoticeEditKeepsOnlySettingsThatApplyPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		title := fmt.Sprintf("全员草稿-%d", f.User)
-		if err := Notice().Edit(ctx, &model.NoticeEditInput{
+		if err := NewNoticeService().Create(ctx, &model.NoticeCreateInput{
 			Title: title, Content: "内容", Type: 1, Status: 2, TargetType: "all", TargetIds: []int64{f.User, f.Actor},
 			DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"inbox"}, SMSTemplateId: 42, SMSVariables: map[string]string{"code": "123456"}},
 		}); err != nil {

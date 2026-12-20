@@ -19,7 +19,7 @@ import (
 func TestMemberLoginAlertsOnNewDeviceOrLocationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		username := fmt.Sprintf("alert_member_%d", f.Actor)
-		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Alert-3!", Status: consts.StatusEnabled}); err != nil {
+		if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: username, Password: "Member-Alert-3!", Status: consts.StatusEnabled}); err != nil {
 			return err
 		}
 		memberID, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Username: username}).Value("id")

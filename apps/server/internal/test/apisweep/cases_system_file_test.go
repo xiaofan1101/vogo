@@ -54,7 +54,7 @@ func sysStorageMigrateCase(c *caseCtx, req *request) {
 
 // sysCreateStorage 新建一个本地存储配置（存储目录不同于默认配置），返回编号。
 func sysCreateStorage(c *caseCtx) any {
-	created := c.call("POST /admin/storage-config/edit", c.env().platform, request{body: map[string]any{
+	created := c.call("POST /admin/storage-config/create", c.env().platform, request{body: map[string]any{
 		"name": sysUnique("接口巡检存储"), "driver": "local", "localPath": sysUnique("apisweep-storage"), "status": sysStatusEnabled}})
 	return sysData(created)["id"]
 }

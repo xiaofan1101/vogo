@@ -37,7 +37,7 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 		if err := f.register(ctx); err != nil {
 			return err
 		}
-		if _, err := OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Code: OpenAPIConfigRaw, Name: "Raw", AuthMode: "token", Status: 1}); err != nil {
+		if _, err := New().CreateAPI(ctx, model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRaw, Name: "Raw", AuthMode: "token", Status: 1}); err != nil {
 			return err
 		}
 		if err := f.issue(ctx); err != nil {
@@ -47,22 +47,22 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 			return err
 		}
 
-		if _, _, err := OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "New", RoleId: f.role, Status: 1, OpenAPIScope: f.scope}); !isGrantCeilingError(err) {
+		if _, _, err := New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "New", RoleId: f.role, Status: 1, OpenAPIScope: f.scope}); !isGrantCeilingError(err) {
 			return fmt.Errorf("issuing a token beyond the operator must be rejected, got %v", err)
 		}
-		if _, err := OpenAPIManagement().RotateToken(ctx, f.token); !isGrantCeilingError(err) {
+		if _, err := New().RotateToken(ctx, f.token); !isGrantCeilingError(err) {
 			return fmt.Errorf("rotating a token beyond the operator must be rejected, got %v", err)
 		}
-		edit := model.OpenAPITokenInput{Id: f.token, Name: "Renamed", RoleId: f.role, Status: 1, OpenAPIScope: f.scope}
-		if _, _, err := OpenAPIManagement().SaveToken(ctx, edit); !isGrantCeilingError(err) {
+		edit := model.OpenAPITokenUpdateInput{Id: f.token, OpenAPITokenCreateInput: model.OpenAPITokenCreateInput{Name: "Renamed", RoleId: f.role, Status: 1, OpenAPIScope: f.scope}}
+		if _, _, err := New().UpdateToken(ctx, edit); !isGrantCeilingError(err) {
 			return fmt.Errorf("keeping a token beyond the operator enabled must be rejected, got %v", err)
 		}
 		edit.Status = 2
-		if _, _, err := OpenAPIManagement().SaveToken(ctx, edit); err != nil {
+		if _, _, err := New().UpdateToken(ctx, edit); err != nil {
 			return fmt.Errorf("disabling a token must always be allowed, got %v", err)
 		}
 		edit.Status = 1
-		if _, _, err := OpenAPIManagement().SaveToken(ctx, edit); !isGrantCeilingError(err) {
+		if _, _, err := New().UpdateToken(ctx, edit); !isGrantCeilingError(err) {
 			return fmt.Errorf("re-enabling a token beyond the operator must be rejected, got %v", err)
 		}
 
@@ -76,17 +76,17 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 			return fmt.Errorf("keeping an existing open API grant must be allowed, got %v", err)
 		}
 
-		publish := model.OpenAPIRegistrationInput{Id: f.registration, Code: OpenAPIConfigRead, Name: "Read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}
-		if _, err := OpenAPIManagement().SaveAPI(ctx, publish); err != nil {
+		publish := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRead, Name: "Read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
+		if _, err := New().UpdateAPI(ctx, publish); err != nil {
 			return fmt.Errorf("a public endpoint never returns encrypted items, publishing it only needs the release view permission, got %v", err)
 		}
 		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:release:list"); err != nil {
 			return err
 		}
-		if _, err := OpenAPIManagement().SaveAPI(ctx, publish); !isGrantCeilingError(err) {
+		if _, err := New().UpdateAPI(ctx, publish); !isGrantCeilingError(err) {
 			return fmt.Errorf("publishing an open API the operator cannot use must be rejected, got %v", err)
 		}
-		if err := OpenAPIManagement().DeleteToken(ctx, []int64{f.token}); err != nil {
+		if err := New().DeleteToken(ctx, []int64{f.token}); err != nil {
 			return fmt.Errorf("deleting a token must always be allowed, got %v", err)
 		}
 		return nil
@@ -97,11 +97,11 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 func TestOpenAPITokenExpiryMustBeInTheFuturePostgres(t *testing.T) {
 	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
 		past := time.Now().Add(-time.Hour).Format(time.RFC3339)
-		if _, _, err := OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Past", RoleId: f.role, Status: 1, ExpiresAt: past, OpenAPIScope: f.scope}); err == nil || !strings.Contains(err.Error(), "晚于当前时间") {
+		if _, _, err := New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Past", RoleId: f.role, Status: 1, ExpiresAt: past, OpenAPIScope: f.scope}); err == nil || !strings.Contains(err.Error(), "晚于当前时间") {
 			return fmt.Errorf("a token must not be issued already expired, got %v", err)
 		}
 		future := time.Now().Add(24 * time.Hour).Format(time.RFC3339)
-		id, _, err := OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Future", RoleId: f.role, Status: 1, ExpiresAt: future, OpenAPIScope: f.scope})
+		id, _, err := New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Future", RoleId: f.role, Status: 1, ExpiresAt: future, OpenAPIScope: f.scope})
 		if err != nil {
 			return err
 		}
@@ -112,11 +112,11 @@ func TestOpenAPITokenExpiryMustBeInTheFuturePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		disable := model.OpenAPITokenInput{Id: id, Name: "Future", RoleId: f.role, Status: 2, ExpiresAt: stored.GTime().Format("Y-m-d\\TH:i:sP"), OpenAPIScope: f.scope}
-		if _, _, err := OpenAPIManagement().SaveToken(ctx, disable); err != nil {
+		disable := model.OpenAPITokenUpdateInput{Id: id, OpenAPITokenCreateInput: model.OpenAPITokenCreateInput{Name: "Future", RoleId: f.role, Status: 2, ExpiresAt: stored.GTime().Format("Y-m-d\\TH:i:sP"), OpenAPIScope: f.scope}}
+		if _, _, err := New().UpdateToken(ctx, disable); err != nil {
 			return fmt.Errorf("an expired token must still be editable without moving its expiry, got %v", err)
 		}
-		if _, _, err := OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Forever", RoleId: f.role, Status: 1, OpenAPIScope: f.scope}); err != nil {
+		if _, _, err := New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Forever", RoleId: f.role, Status: 1, OpenAPIScope: f.scope}); err != nil {
 			return fmt.Errorf("a token without expiry must be allowed, got %v", err)
 		}
 		return nil
@@ -137,11 +137,11 @@ func TestDisabledTokenIssuanceStillRequiresTheBusinessPermissionPostgres(t *test
 		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:secret:read"); err != nil {
 			return err
 		}
-		if _, plain, err := OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Dormant", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}); !isGrantCeilingError(err) {
+		if _, plain, err := New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Dormant", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}); !isGrantCeilingError(err) {
 			return fmt.Errorf("a disabled token's plaintext must not be issued beyond the operator, got plain=%t err=%v", plain != "", err)
 		}
-		rename := model.OpenAPITokenInput{Id: f.token, Name: "Renamed while disabled", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}
-		if _, _, err := OpenAPIManagement().SaveToken(ctx, rename); err != nil {
+		rename := model.OpenAPITokenUpdateInput{Id: f.token, OpenAPITokenCreateInput: model.OpenAPITokenCreateInput{Name: "Renamed while disabled", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}}
+		if _, _, err := New().UpdateToken(ctx, rename); err != nil {
 			return fmt.Errorf("disabling or renaming without changing the grant must stay allowed, got %v", err)
 		}
 		return nil

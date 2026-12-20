@@ -27,7 +27,7 @@ func TestUserImportLimitsConcurrentImports(t *testing.T) {
 		}
 		releases = append(releases, release)
 	}
-	_, err := User().ImportCSV(context.Background(), strings.NewReader("username,password\nslot_user,Passw0rd!x\n"))
+	_, err := Default().ImportCSV(context.Background(), strings.NewReader("username,password\nslot_user,Passw0rd!x\n"))
 	if err == nil || !strings.Contains(err.Error(), "全站导入任务较多，请稍后再试") {
 		t.Fatalf("an import beyond the limit must be rejected immediately, got %v", err)
 	}
@@ -58,7 +58,7 @@ func TestUserImportAllowsOneImportPerTenant(t *testing.T) {
 	release := make(chan struct{})
 	done := make(chan error, 1)
 	go func() {
-		_, err := User().ImportCSV(tenantCtx, blockingUserImportReader{reading: reading, release: release})
+		_, err := Default().ImportCSV(tenantCtx, blockingUserImportReader{reading: reading, release: release})
 		done <- err
 	}()
 	select {
@@ -67,7 +67,7 @@ func TestUserImportAllowsOneImportPerTenant(t *testing.T) {
 		close(release)
 		t.Fatal("the first import must start reading its file")
 	}
-	_, err := User().ImportCSV(tenantCtx, strings.NewReader("username,password\n,\n"))
+	_, err := Default().ImportCSV(tenantCtx, strings.NewReader("username,password\n,\n"))
 	otherRelease, otherErr := acquireUserImportSlot("import_tenant_b")
 	if otherRelease != nil {
 		otherRelease()

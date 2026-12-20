@@ -20,7 +20,6 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
-	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -29,7 +28,7 @@ func cmsDocumentParamError(key string) error {
 	return inputerror.Invalid(key)
 }
 
-func (s *sCms) DocumentCategoryList(ctx context.Context, input *model.CmsCategoryListInput) (*model.CmsCategoryListOutput, error) {
+func (s *Service) DocumentCategoryList(ctx context.Context, input *model.CmsCategoryListInput) (*model.CmsCategoryListOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output model.CmsCategoryListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
@@ -67,7 +66,7 @@ func (s *sCms) DocumentCategoryList(ctx context.Context, input *model.CmsCategor
 	return &output, nil
 }
 
-func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategoryEditInput) error {
+func (s *Service) DocumentCategoryCreate(ctx context.Context, input *model.CmsCategoryCreateInput) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
 	slug := cmsSlugOrTitle(input.Slug, input.Name)
@@ -78,11 +77,50 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 		if err := lockDocumentCategoryTreeTx(ctx, tx, tenantID); err != nil {
 			return err
 		}
-		if input.Id > 0 {
-			if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.Id, true); err != nil {
+
+		if input.Pid > 0 {
+			if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.Pid, true); err != nil {
 				return err
 			}
+
 		}
+		pathStatus, err := documentCategoryPathStatusTx(ctx, tx, tenantID, input.Pid, input.Status)
+		if err != nil {
+			return err
+		}
+		position, orderErr := pgmodel.ManualOrder(dao.CmsCategory.Ctx(ctx).TX(tx).Where(do.CmsCategory{TenantId: tenantID, Type: consts.CmsDocumentType}), input.Sort, true, 0)
+		if orderErr != nil {
+			return orderErr
+		}
+		data := do.CmsCategory{Pid: input.Pid, Name: strings.TrimSpace(input.Name), Slug: slug,
+			Status: input.Status, Sort: position, Remark: input.Remark}
+
+		data.Id, data.TenantId, data.Type, data.CreatedBy = snowflake.GenID(), tenantID, consts.CmsDocumentType, userID
+		data.PathStatus = pathStatus
+		_, err = dao.CmsCategory.Ctx(ctx).TX(tx).Data(data).Insert()
+		return err
+	})
+}
+
+func (s *Service) DocumentCategoryUpdate(ctx context.Context, input *model.CmsCategoryUpdateInput) error {
+	if input.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	userID := bizctx.UserID(ctx)
+	slug := cmsSlugOrTitle(input.Slug, input.Name)
+	if slug == "" {
+		return cmsDocumentParamError("content.category_slug_required")
+	}
+	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockDocumentCategoryTreeTx(ctx, tx, tenantID); err != nil {
+			return err
+		}
+
+		if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.Id, true); err != nil {
+			return err
+		}
+
 		if input.Pid > 0 {
 			if input.Pid == input.Id {
 				return cmsDocumentParamError("content.category_self_parent")
@@ -90,34 +128,29 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 			if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.Pid, true); err != nil {
 				return err
 			}
-			if input.Id > 0 {
-				cyclic, err := documentCategoryCreatesCycleTx(ctx, tx, tenantID, input.Id, input.Pid)
-				if err != nil {
-					return err
-				}
-				if cyclic {
-					return cmsDocumentParamError("content.category_move_to_descendant")
-				}
+
+			cyclic, err := documentCategoryCreatesCycleTx(ctx, tx, tenantID, input.Id, input.Pid)
+			if err != nil {
+				return err
 			}
+			if cyclic {
+				return cmsDocumentParamError("content.category_move_to_descendant")
+			}
+
 		}
 		pathStatus, err := documentCategoryPathStatusTx(ctx, tx, tenantID, input.Pid, input.Status)
 		if err != nil {
 			return err
 		}
-		position, orderErr := pgmodel.ManualOrder(dao.CmsCategory.Ctx(ctx).TX(tx).Where(do.CmsCategory{TenantId: tenantID, Type: consts.CmsDocumentType}), input.Sort, input.Id == 0, 0)
+		position, orderErr := pgmodel.ManualOrder(dao.CmsCategory.Ctx(ctx).TX(tx).Where(do.CmsCategory{TenantId: tenantID, Type: consts.CmsDocumentType}), input.Sort, false, 0)
 		if orderErr != nil {
 			return orderErr
 		}
 		data := do.CmsCategory{Pid: input.Pid, Name: strings.TrimSpace(input.Name), Slug: slug,
 			Status: input.Status, Sort: position, Remark: input.Remark}
-		if input.Id > 0 {
-			data.UpdatedBy = userID
-			return updateDocumentCategoryTx(ctx, tx, tenantID, input.Id, data, pathStatus)
-		}
-		data.Id, data.TenantId, data.Type, data.CreatedBy = snowflake.GenID(), tenantID, consts.CmsDocumentType, userID
-		data.PathStatus = pathStatus
-		_, err = dao.CmsCategory.Ctx(ctx).TX(tx).Data(data).Insert()
-		return err
+
+		data.UpdatedBy = userID
+		return updateDocumentCategoryTx(ctx, tx, tenantID, input.Id, data, pathStatus)
 	})
 }
 
@@ -149,7 +182,7 @@ func updateDocumentCategoryTx(ctx context.Context, tx gdb.TX, tenantID string, i
 	return refreshDocumentCategoryDescendantsTx(ctx, tx, tenantID, id)
 }
 
-func (s *sCms) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
+func (s *Service) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -198,7 +231,7 @@ func (s *sCms) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sCms) DocumentCategoryStatus(ctx context.Context, ids []int64, status int) error {
+func (s *Service) DocumentCategoryStatus(ctx context.Context, ids []int64, status int) error {
 	if err := validateCmsStatus(status, consts.StatusEnabled, consts.StatusDisabled); err != nil {
 		return err
 	}
@@ -252,7 +285,7 @@ func setDocumentCategoryStatusTx(ctx context.Context, tx gdb.TX, tenantID string
 	return refreshDocumentCategoryDescendantsTx(ctx, tx, tenantID, id)
 }
 
-func (s *sCms) DocumentList(ctx context.Context, input *model.CmsArticleListInput) (*model.CmsArticleListOutput, error) {
+func (s *Service) DocumentList(ctx context.Context, input *model.CmsArticleListInput) (*model.CmsArticleListOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output *model.CmsArticleListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
@@ -267,7 +300,7 @@ func (s *sCms) DocumentList(ctx context.Context, input *model.CmsArticleListInpu
 	return output, nil
 }
 
-func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInput) error {
+func (s *Service) DocumentCreate(ctx context.Context, input *model.CmsArticleCreateInput) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
 	slug := cmsSlugOrTitle(input.Slug, input.Title)
@@ -278,11 +311,53 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 		if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.CategoryId, true); err != nil {
 			return err
 		}
-		if input.Id > 0 {
-			if err := validateDocumentArticleTx(ctx, tx, tenantID, input.Id); err != nil {
+
+		// 新建时仅草稿无需发布权限。
+		if input.Status != 0 {
+			if err := systemaccess.RequireAccessCode(ctx, documentPublishPermission, "content.document_publish_forbidden"); err != nil {
 				return err
 			}
 		}
+		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantID, Type: consts.CmsDocumentType}), input.Sort, true, 0)
+		if orderErr != nil {
+			return orderErr
+		}
+		data := do.CmsArticle{
+			CategoryId: input.CategoryId, Title: strings.TrimSpace(input.Title), Slug: slug,
+			Summary: input.Summary, Content: input.Content, Type: consts.CmsDocumentType, Status: input.Status, Sort: position,
+			SeoTitle: input.SeoTitle, SeoKeywords: input.SeoKeywords, SeoDescription: input.SeoDescription,
+		}
+
+		data.Id = snowflake.GenID()
+		data.TenantId = tenantID
+		data.CreatedBy = userID
+		if input.Status == consts.StatusEnabled {
+			data.PublishedAt = gtime.Now()
+		}
+		_, err := dao.CmsArticle.Ctx(ctx).TX(tx).Data(data).Insert()
+		return slugConflictError(err, "content.document_slug_taken")
+	})
+}
+
+func (s *Service) DocumentUpdate(ctx context.Context, input *model.CmsArticleUpdateInput) error {
+	if input.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	userID := bizctx.UserID(ctx)
+	slug := cmsSlugOrTitle(input.Slug, input.Title)
+	if slug == "" {
+		return cmsDocumentParamError("content.document_slug_required")
+	}
+	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.CategoryId, true); err != nil {
+			return err
+		}
+
+		if err := validateDocumentArticleTx(ctx, tx, tenantID, input.Id); err != nil {
+			return err
+		}
+
 		current, err := currentDocumentStateTx(ctx, tx, tenantID, input.Id)
 		if err != nil {
 			return err
@@ -294,7 +369,7 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 				return err
 			}
 		}
-		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantID, Type: consts.CmsDocumentType}), input.Sort, input.Id == 0, 0)
+		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantID, Type: consts.CmsDocumentType}), input.Sort, false, 0)
 		if orderErr != nil {
 			return orderErr
 		}
@@ -303,34 +378,25 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 			Summary: input.Summary, Content: input.Content, Type: consts.CmsDocumentType, Status: input.Status, Sort: position,
 			SeoTitle: input.SeoTitle, SeoKeywords: input.SeoKeywords, SeoDescription: input.SeoDescription,
 		}
-		if input.Id > 0 {
-			data.UpdatedBy = userID
-			if input.Status == consts.StatusEnabled && current.PublishedAt == nil {
-				data.PublishedAt = gtime.Now()
-			}
-			result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-				Where(do.CmsArticle{Id: input.Id, TenantId: tenantID, Type: consts.CmsDocumentType}).Data(data).Update()
-			if err != nil {
-				return slugConflictError(err, "content.document_slug_taken")
-			}
-			affected, _ := result.RowsAffected()
-			if affected != 1 {
-				return cmsDocumentParamError("content.document_not_found")
-			}
-			return nil
-		}
-		data.Id = snowflake.GenID()
-		data.TenantId = tenantID
-		data.CreatedBy = userID
-		if input.Status == consts.StatusEnabled {
+
+		data.UpdatedBy = userID
+		if input.Status == consts.StatusEnabled && current.PublishedAt == nil {
 			data.PublishedAt = gtime.Now()
 		}
-		_, err = dao.CmsArticle.Ctx(ctx).TX(tx).Data(data).Insert()
-		return slugConflictError(err, "content.document_slug_taken")
+		result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
+			Where(do.CmsArticle{Id: input.Id, TenantId: tenantID, Type: consts.CmsDocumentType}).Data(data).Update()
+		if err != nil {
+			return slugConflictError(err, "content.document_slug_taken")
+		}
+		affected, _ := result.RowsAffected()
+		if affected != 1 {
+			return cmsDocumentParamError("content.document_not_found")
+		}
+		return nil
 	})
 }
 
-func (s *sCms) DocumentDelete(ctx context.Context, ids []int64) error {
+func (s *Service) DocumentDelete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -359,12 +425,12 @@ func (s *sCms) DocumentDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sCms) DocumentStatus(ctx context.Context, ids []int64, status int) error {
+func (s *Service) DocumentStatus(ctx context.Context, ids []int64, status int) error {
 	return setPublicationStatus(ctx, ids, status, consts.CmsDocumentType)
 }
 
-func (s *sCms) PublicDocumentSearch(ctx context.Context, input *model.CmsDocumentSearchInput) (*model.CmsArticleListOutput, error) {
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
+func (s *Service) PublicDocumentSearch(ctx context.Context, input *model.CmsDocumentSearchInput) (*model.CmsArticleListOutput, error) {
+	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
@@ -410,8 +476,8 @@ func (s *sCms) PublicDocumentSearch(ctx context.Context, input *model.CmsDocumen
 
 // PublicDocumentDetail 返回门户能看到的一篇文档和它所在分类的分类链（门户按分类链逐层展开目录）。草稿、已下线的文档和
 // 所在分类自己或上级停用的文档都按文档不存在返回。
-func (s *sCms) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumentDetailInput) (*model.CmsDocumentDetailOutput, error) {
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
+func (s *Service) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumentDetailInput) (*model.CmsDocumentDetailOutput, error) {
+	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
@@ -444,7 +510,7 @@ func (s *sCms) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumen
 	return &output, nil
 }
 
-func (s *sCms) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, keyword string, status int, dataScope systemaccess.DataScopeContext, publicOnly bool) *gdb.Model {
+func (s *Service) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, keyword string, status int, dataScope systemaccess.DataScopeContext, publicOnly bool) *gdb.Model {
 	query := dao.CmsCategory.Ctx(ctx).TX(tx).As("cat").Where("cat.tenant_id", tenantID).Where("cat.type", consts.CmsDocumentType)
 	if publicOnly {
 		query = query.Where("cat.path_status", consts.StatusEnabled)

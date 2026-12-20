@@ -11,14 +11,16 @@ import { SafeMarkdownBody } from '@vben/common-ui';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createCmsDocumentApi,
+  createCmsDocumentCategoryApi,
   deleteCmsDocumentApi,
   deleteCmsDocumentCategoryApi,
   getCmsDocumentCategoryListApi,
   getCmsDocumentListApi,
-  saveCmsDocumentApi,
-  saveCmsDocumentCategoryApi,
   setCmsDocumentCategoryStatusApi,
   setCmsDocumentStatusApi,
+  updateCmsDocumentApi,
+  updateCmsDocumentCategoryApi,
 } from '#/api/cms/document';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
@@ -208,7 +210,10 @@ async function saveCategory() {
   }
   saving.value = true;
   try {
-    await saveCmsDocumentCategoryApi(categoryForm);
+    const { id: recordId, ...writeFields } = categoryForm;
+    await (recordId
+      ? updateCmsDocumentCategoryApi({ ...writeFields, id: recordId })
+      : createCmsDocumentCategoryApi(writeFields));
     categoryOpen.value = false;
     clearCategoryBatchSelection();
     await loadData();
@@ -263,7 +268,10 @@ async function saveDocument() {
   }
   saving.value = true;
   try {
-    await saveCmsDocumentApi(documentForm);
+    const { id: recordId, ...writeFields } = documentForm;
+    await (recordId
+      ? updateCmsDocumentApi({ ...writeFields, id: recordId })
+      : createCmsDocumentApi(writeFields));
     message.success($t('operations.common.operationSuccess'));
     documentOpen.value = false;
     await refresh();

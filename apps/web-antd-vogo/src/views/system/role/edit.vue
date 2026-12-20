@@ -22,7 +22,11 @@ import { IconifyIcon } from '@vben/icons';
 import { message, Modal, Spin, theme } from 'ant-design-vue';
 import dayjs from 'dayjs';
 
-import { getRoleWorkspaceApi, saveRolePermissionsApi } from '#/api/system/role';
+import {
+  createRolePermissionsApi,
+  getRoleWorkspaceApi,
+  updateRolePermissionsApi,
+} from '#/api/system/role';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
 import ManualOrderInput from '#/components/manual-order-input.vue';
@@ -242,12 +246,15 @@ async function save() {
   saving.value = true;
   conflict.value = false;
   try {
-    await saveRolePermissionsApi({
+    const { id: recordId, ...writeFields } = {
       ...clone(draft.value),
       id: props.record?.id,
       version: workspace.value.version,
       catalogVersion: workspace.value.catalogVersion,
-    });
+    };
+    await (recordId
+      ? updateRolePermissionsApi({ ...writeFields, id: recordId })
+      : createRolePermissionsApi(writeFields));
     baseline.value = clone(draft.value);
     history.value = [];
     previewOpen.value = false;

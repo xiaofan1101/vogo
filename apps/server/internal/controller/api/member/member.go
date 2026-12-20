@@ -1,25 +1,214 @@
 package member
 
 import (
+	"bytes"
 	"context"
+	"embed"
+	"html/template"
+	"net/http"
 	"strings"
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/api/api/member/v1"
+	memberv1 "vogo/api/api/member/v1"
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/memberoauth"
 	"vogo/internal/library/token"
 	"vogo/internal/model"
-	memberservice "vogo/internal/service/member"
 	"vogo/utility/viewtime"
 )
 
-var Member = cMember{}
+const memberBrowserCookie = "__Host-vogo-member-browser"
 
-type cMember struct{}
+func (c *ControllerV1) memberBoundary(ctx context.Context, central, write, authenticated bool) (context.Context, model.MemberPortalAuthenticatedInput, error) {
+	var auth model.MemberPortalAuthenticatedInput
+	r := ghttp.RequestFromCtx(ctx)
+	r.Response.Header().Set("Cache-Control", "no-store")
+	r.Response.Header().Set("Referrer-Policy", "no-referrer")
+	r.Response.Header().Set("X-Content-Type-Options", "nosniff")
+	if err := c.memberAuthSvc.ValidateHTTPBoundary(ctx, memberOrigin(ctx), central, write); err != nil {
+		return ctx, auth, err
+	}
+	if authenticated || r.GetHeader("Authorization") != "" {
+		var err error
+		ctx, auth, err = c.memberAuthInput(ctx)
+		if err != nil {
+			if !authenticated {
+				return ctx, model.MemberPortalAuthenticatedInput{}, nil
+			}
+			return ctx, auth, err
+		}
+		if !central {
+			err = c.memberAuthSvc.ValidateMemberSite(ctx, auth.TenantId)
+		}
+		return ctx, auth, err
+	}
+	return ctx, auth, nil
+}
 
-func memberAuthInput(ctx context.Context) (context.Context, model.MemberPortalAuthenticatedInput, error) {
+func memberOrigin(ctx context.Context) string { return ghttp.RequestFromCtx(ctx).GetHeader("Origin") }
+
+func memberBrowser(ctx context.Context) string {
+	return ghttp.RequestFromCtx(ctx).Cookie.Get(memberBrowserCookie).String()
+}
+
+func memberSetBrowser(ctx context.Context, value string) {
+	http.SetCookie(ghttp.RequestFromCtx(ctx).Response.Writer, &http.Cookie{Name: memberBrowserCookie, Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 300})
+}
+
+func memberRedirect(ctx context.Context, location string) {
+	r := ghttp.RequestFromCtx(ctx)
+	r.Response.Header().Set("Location", location)
+	r.Response.WriteStatus(http.StatusSeeOther)
+}
+
+func mapAuthOptions(out *model.MemberAuthOptions, err error) (*memberv1.AuthOptionsRes, error) {
+	if err != nil || out == nil {
+		return nil, err
+	}
+	res := &memberv1.AuthOptionsRes{
+		SMS:             out.SMS,
+		SMSRegistration: out.SMSRegistration,
+		AllowedPrefixes: out.AllowedPrefixes,
+	}
+	if out.Providers != nil {
+		res.Providers = make([]memberv1.AuthProvider, 0, len(out.Providers))
+		for _, item := range out.Providers {
+			res.Providers = append(res.Providers, memberv1.AuthProvider{
+				ID:                item.ID,
+				Provider:          item.Provider,
+				Mode:              item.Mode,
+				Scenes:            item.Scenes,
+				AllowRegistration: item.AllowRegistration,
+				MigrationUntil:    item.MigrationUntil,
+			})
+		}
+	}
+	return res, nil
+}
+
+func mapAuthStart(out *model.MemberAuthStartOutput, err error) (*memberv1.AuthStartRes, error) {
+	if err != nil || out == nil {
+		return nil, err
+	}
+	res := &memberv1.AuthStartRes{
+		EntryURL:  out.EntryURL,
+		FlowID:    out.FlowID,
+		ExpiresIn: out.ExpiresIn,
+	}
+	return res, nil
+}
+
+func mapAuthResult(out *model.MemberAuthResult, err error) (*memberv1.AuthCompleteRes, error) {
+	if err != nil || out == nil {
+		return nil, err
+	}
+	res := &memberv1.AuthCompleteRes{
+		Status:      out.Status,
+		AccessToken: out.AccessToken,
+		TenantID:    out.TenantID,
+		MemberID:    out.MemberID,
+		Username:    out.Username,
+		Nickname:    out.Nickname,
+		Grant:       out.Grant,
+		FlowID:      out.FlowID,
+		Restored:    out.Restored,
+		MfaTicket:   out.MfaTicket,
+	}
+	return res, nil
+}
+
+func mapAuthSecurity(out *model.MemberSecurityInfo, err error) (*memberv1.AuthSecurityRes, error) {
+	if err != nil || out == nil {
+		return nil, err
+	}
+	res := &memberv1.AuthSecurityRes{
+		HasLocalPassword: out.HasLocalPassword,
+		PhoneID:          out.PhoneID,
+		Phone:            out.Phone,
+	}
+	if out.Identities != nil {
+		res.Identities = make([]memberv1.AuthIdentity, 0, len(out.Identities))
+		for _, item := range out.Identities {
+			res.Identities = append(res.Identities, memberv1.AuthIdentity{
+				ID:         item.ID,
+				Provider:   item.Provider,
+				Name:       item.Name,
+				Status:     item.Status,
+				ProviderID: item.ProviderID,
+				Available:  item.Available,
+			})
+		}
+	}
+	return res, nil
+}
+
+func mapSMSSend(out *model.MemberSMSSendOutput, err error) (*memberv1.SMSSendRes, error) {
+	if err != nil || out == nil {
+		return nil, err
+	}
+	res := &memberv1.SMSSendRes{
+		ChallengeID:    out.ChallengeID,
+		DeliveryStatus: out.DeliveryStatus,
+		RetryAfter:     out.RetryAfter,
+		ExpiresIn:      out.ExpiresIn,
+	}
+	return res, nil
+}
+
+func mapQR(out *model.MemberQROutput, err error) (*memberv1.QRRes, error) {
+	if err != nil || out == nil {
+		return nil, err
+	}
+	res := &memberv1.QRRes{
+		ID:          out.ID,
+		ScanURL:     out.ScanURL,
+		DisplayCode: out.DisplayCode,
+		Status:      out.Status,
+		Origin:      out.Origin,
+		DeviceHint:  out.DeviceHint,
+		ExpiresIn:   out.ExpiresIn,
+	}
+	return res, nil
+}
+
+//go:embed pages/*.html
+var memberPages embed.FS
+
+var memberPage = template.Must(template.ParseFS(memberPages, "pages/auth.html"))
+
+type memberPageData struct{ Mode, Ticket, AppID, Origin, Device, DisplayCode, Nonce, Message string }
+
+func memberRender(ctx context.Context, data memberPageData) {
+	r := ghttp.RequestFromCtx(ctx)
+	nonce, err := memberoauth.Random()
+	if err != nil {
+		r.Response.WriteStatus(http.StatusServiceUnavailable)
+		return
+	}
+	data.Nonce = nonce
+	var buffer bytes.Buffer
+	if err = memberPage.Execute(&buffer, data); err != nil {
+		r.Response.WriteStatus(http.StatusServiceUnavailable)
+		return
+	}
+	r.Response.Header().Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self'; script-src 'nonce-"+nonce+"' https://gw.alipayobjects.com; style-src 'nonce-"+nonce+"'")
+	r.Response.Header().Set("Content-Type", "text/html; charset=utf-8")
+	r.Response.Header().Set("Cache-Control", "no-store")
+	r.Response.Header().Set("Referrer-Policy", "no-referrer")
+	r.Response.Write(buffer.String())
+}
+
+func memberPageError(ctx context.Context, err error) bool {
+	if err == nil {
+		return false
+	}
+	memberRender(ctx, memberPageData{Mode: "error", Message: "授权未完成或已过期，请回到原网站重新发起登录。 / Authorization could not be completed. Return to the original site and try again."})
+	return true
+}
+
+func (c *ControllerV1) memberAuthInput(ctx context.Context) (context.Context, model.MemberPortalAuthenticatedInput, error) {
 	r := ghttp.RequestFromCtx(ctx)
 	if r == nil {
 		return ctx, model.MemberPortalAuthenticatedInput{}, memberAuthError()
@@ -34,7 +223,7 @@ func memberAuthInput(ctx context.Context) (context.Context, model.MemberPortalAu
 	}
 	auth := model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username,
 		SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
-	ctx, auth.MustChangePassword, auth.MfaSetupRequired, err = memberservice.Member().AccessRequirements(ctx, auth, r.URL.Path)
+	ctx, auth.MustChangePassword, auth.MfaSetupRequired, err = c.memberSvc.AccessRequirements(ctx, auth, r.URL.Path)
 	return ctx, auth, err
 }
 
@@ -42,123 +231,34 @@ func memberAuthError() error {
 	return inputerror.New(consts.CodeNotLoggedIn, "auth.not_logged_in")
 }
 
-func (c *cMember) UpdateProfile(ctx context.Context, req *v1.UpdateProfileReq) (*v1.UpdateProfileRes, error) {
-	ctx, auth, err := memberAuthInput(ctx)
-	if err != nil {
-		return nil, err
+func mapPortalMemberRegisterInput(req *memberv1.PortalMemberRegisterReq, host string) *model.MemberPortalRegisterInput {
+	return &model.MemberPortalRegisterInput{
+		TenantId: req.TenantId, Host: host, Username: req.Username, Password: req.Password,
+		Nickname: req.Nickname, RealName: req.RealName, Birthday: req.Birthday,
+		Agreed: req.Agreed, TermsVersion: req.TermsVersion, PrivacyVersion: req.PrivacyVersion,
 	}
-	err = memberservice.Member().PortalUpdateProfile(ctx, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth,
-		Nickname: req.Nickname, RealName: req.RealName,
-		AvatarAttachmentId: req.AvatarAttachmentId, Gender: req.Gender, Birthday: req.Birthday})
-	return &v1.UpdateProfileRes{}, err
 }
 
-func (c *cMember) ChangePassword(ctx context.Context, req *v1.ChangePasswordReq) (*v1.ChangePasswordRes, error) {
-	ctx, auth, err := memberAuthInput(ctx)
-	if err != nil {
-		return nil, err
-	}
-	err = memberservice.Member().PortalChangePassword(ctx, &model.MemberPortalChangePasswordInput{MemberPortalAuthenticatedInput: auth,
-		OldPassword: req.OldPassword, NewPassword: req.NewPassword})
-	return &v1.ChangePasswordRes{}, err
+func mapPortalMemberLoginInput(req *memberv1.PortalMemberLoginReq, host string) *model.MemberPortalLoginInput {
+	return &model.MemberPortalLoginInput{TenantId: req.TenantId, Host: host, Username: req.Username, Password: req.Password, CaptchaId: req.CaptchaId, CaptchaAnswer: req.CaptchaAnswer}
 }
 
-func (c *cMember) Checkin(ctx context.Context, req *v1.CheckinReq) (*v1.CheckinRes, error) {
-	ctx, auth, err := memberAuthInput(ctx)
-	if err != nil {
-		return nil, err
+func mapPortalMemberLoginOutput(output *model.MemberPortalLoginOutput) *memberv1.PortalMemberLoginRes {
+	return &memberv1.PortalMemberLoginRes{
+		AccessToken: output.AccessToken, TenantId: output.TenantId, MemberId: output.MemberId,
+		UserId: output.UserId, Username: output.Username, Nickname: output.Nickname, Restored: output.Restored,
+		MfaRequired: output.MfaRequired, MfaTicket: output.MfaTicket,
 	}
-	output, err := memberservice.Member().PortalCheckin(ctx, auth)
-	if err != nil {
-		return nil, err
-	}
-	return &v1.CheckinRes{CheckedIn: output.CheckedIn, CheckinDate: output.CheckinDate, RewardPoints: output.RewardPoints, Points: output.Points}, nil
 }
 
-func (c *cMember) CheckinStatus(ctx context.Context, req *v1.CheckinStatusReq) (*v1.CheckinStatusRes, error) {
-	ctx, auth, err := memberAuthInput(ctx)
-	if err != nil {
-		return nil, err
+func mapPortalMemberProfileOutput(output *model.MemberPortalProfileOutput) *memberv1.PortalMemberProfileRes {
+	return &memberv1.PortalMemberProfileRes{
+		Id: output.Id, TenantId: output.TenantId, UserId: output.UserId, Username: output.Username,
+		Phone: output.Phone, Email: output.Email, EmailVerified: output.EmailVerified, EmailChangeAvailable: output.EmailChangeAvailable,
+		Nickname: output.Nickname, RealName: output.RealName,
+		AvatarAttachmentId: output.AvatarAttachmentId, AvatarUrl: output.AvatarUrl,
+		Gender: output.Gender, Birthday: output.Birthday, LevelId: output.LevelId, GroupId: output.GroupId,
+		Points: output.Points, Balance: output.Balance, Status: output.Status, RegisterAt: viewtime.Format(output.RegisterAt), RegisterIp: output.RegisterIp,
+		DeletedRetentionYears: output.DeletedRetentionYears, TenantInMaintenance: output.TenantInMaintenance,
 	}
-	output, err := memberservice.Member().PortalCheckinStatus(ctx, auth)
-	if err != nil {
-		return nil, err
-	}
-	return &v1.CheckinStatusRes{CheckedIn: output.CheckedIn, CheckinDate: output.CheckinDate, RewardPoints: output.RewardPoints, Points: output.Points}, nil
-}
-
-func (c *cMember) PointsLogs(ctx context.Context, req *v1.PointsLogsReq) (*v1.PointsLogsRes, error) {
-	ctx, auth, err := memberAuthInput(ctx)
-	if err != nil {
-		return nil, err
-	}
-	output, err := memberservice.Member().PortalPointsLogs(ctx, auth, req.Page, req.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]v1.PointsLogItem, 0, len(output.Items))
-	for _, item := range output.Items {
-		items = append(items, v1.PointsLogItem{Id: item.Id, ChangeType: item.ChangeType, Points: item.Points,
-			Balance: item.Balance, Reason: item.Reason, CreatedAt: viewtime.Format(item.CreatedAt)})
-	}
-	return &v1.PointsLogsRes{Items: items, Total: output.Total}, nil
-}
-
-func (c *cMember) BalanceLogs(ctx context.Context, req *v1.BalanceLogsReq) (*v1.BalanceLogsRes, error) {
-	ctx, auth, err := memberAuthInput(ctx)
-	if err != nil {
-		return nil, err
-	}
-	output, err := memberservice.Member().PortalBalanceLogs(ctx, auth, req.Page, req.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]v1.BalanceLogItem, 0, len(output.Items))
-	for _, item := range output.Items {
-		items = append(items, v1.BalanceLogItem{Id: item.Id, ChangeType: item.ChangeType, Amount: item.Amount,
-			BeforeBalance: item.BeforeBalance, AfterBalance: item.AfterBalance, BizNo: item.BizNo, Reason: item.Reason, CreatedAt: viewtime.Format(item.CreatedAt)})
-	}
-	return &v1.BalanceLogsRes{Balance: output.Balance, Items: items, Total: output.Total}, nil
-}
-
-func (c *cMember) Notices(ctx context.Context, req *v1.NoticesReq) (*v1.NoticesRes, error) {
-	ctx, auth, err := memberAuthInput(ctx)
-	if err != nil {
-		return nil, err
-	}
-	output, err := memberservice.Member().PortalNotices(ctx, auth, req.Page, req.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]v1.NoticeItem, 0, len(output.Items))
-	for _, item := range output.Items {
-		items = append(items, v1.NoticeItem{Id: item.Id, Title: item.Title, Content: item.Content, IsRead: item.IsRead,
-			ReadAt: viewtime.Format(item.ReadAt), PublishedAt: viewtime.Format(item.PublishedAt)})
-	}
-	return &v1.NoticesRes{Items: items, Total: output.Total}, nil
-}
-
-func (c *cMember) NoticeRead(ctx context.Context, req *v1.NoticeReadReq) (*v1.NoticeReadRes, error) {
-	ctx, auth, err := memberAuthInput(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return &v1.NoticeReadRes{}, memberservice.Member().PortalNoticeRead(ctx, auth, req.Ids)
-}
-
-func (c *cMember) Menus(ctx context.Context, req *v1.MenusReq) (*v1.MenusRes, error) {
-	ctx, auth, err := memberAuthInput(ctx)
-	if err != nil {
-		return nil, err
-	}
-	output, err := memberservice.Member().PortalMenus(ctx, auth)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]v1.MenuItem, 0, len(output))
-	for _, item := range output {
-		items = append(items, v1.MenuItem{Id: item.Id, Pid: item.Pid, Name: item.Name, Path: item.Path, Icon: item.Icon,
-			MenuType: item.MenuType, External: item.External, Sort: item.Sort})
-	}
-	return &v1.MenusRes{Items: items}, nil
 }

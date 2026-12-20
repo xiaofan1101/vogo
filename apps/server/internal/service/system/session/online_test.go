@@ -415,17 +415,17 @@ func TestOnlineCountAndListUseIndexesWithoutScanningRedis(t *testing.T) {
 	onlineRedisStore = func() onlineRedis { return recorder }
 	t.Cleanup(func() { onlineRedisStore = previous })
 
-	if got := Online().OnlineCount(ctx, f.tenant); got != 2 {
+	if got := New().OnlineCount(ctx, f.tenant); got != 2 {
 		t.Fatalf("online count = %d, want 2", got)
 	}
 	sessions, err := listOnlineSessionsWithStore(ctx, recorder, f.tenant, time.Now())
 	if err != nil || len(sessions) != 2 {
 		t.Fatalf("online list = %+v err=%v, want two sessions", sessions, err)
 	}
-	if err := Online().CleanupSession(ctx, f.tenant, 1001); err != nil {
+	if err := New().CleanupSession(ctx, f.tenant, 1001); err != nil {
 		t.Fatal(err)
 	}
-	if got := Online().OnlineCount(ctx, f.tenant); got != 1 {
+	if got := New().OnlineCount(ctx, f.tenant); got != 1 {
 		t.Fatalf("online count after cleanup = %d, want 1", got)
 	}
 	for _, command := range recorder.commands {
@@ -535,15 +535,15 @@ func TestOnlineSessionOperationsNeverScanRedis(t *testing.T) {
 	f.save(t, 1001, "single", true, start.Add(time.Second))
 	f.save(t, 2002, "stale", false, start)
 	f.save(t, 2002, "current", false, start.Add(time.Millisecond))
-	Online().MatchSession(ctx, f.tenant, 1001, "single")
-	if err := Online().RemoveStaleSession(ctx, f.tenant, 2002, "stale"); err != nil {
+	New().MatchSession(ctx, f.tenant, 1001, "single")
+	if err := New().RemoveStaleSession(ctx, f.tenant, 2002, "stale"); err != nil {
 		t.Fatal(err)
 	}
-	Online().OnlineCount(ctx, f.tenant)
+	New().OnlineCount(ctx, f.tenant)
 	if _, err := listOnlineSessionsWithStore(ctx, onlineRedisStore(), f.tenant, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := Online().CleanupSession(ctx, f.tenant, 1001); err != nil {
+	if err := New().CleanupSession(ctx, f.tenant, 1001); err != nil {
 		t.Fatal(err)
 	}
 

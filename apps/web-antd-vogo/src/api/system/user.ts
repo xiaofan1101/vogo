@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { requestClient } from '#/api/request';
 import { stepUpPost } from '#/api/step-up';
@@ -128,9 +129,14 @@ export async function getUserListApi(params: UserApi.ListParams) {
   );
 }
 
-/** 编辑用户 */
-export async function editUserApi(data: UserApi.EditParams) {
-  return stepUpPost('/admin/user/edit', data);
+/** 新增用户 */
+export async function createUserApi(data: CreatePayload<UserApi.EditParams>) {
+  return stepUpPost('/admin/user/create', data);
+}
+
+/** 修改用户 */
+export async function updateUserApi(data: UpdatePayload<UserApi.EditParams>) {
+  return stepUpPost('/admin/user/update', data);
 }
 
 /** 删除用户 */

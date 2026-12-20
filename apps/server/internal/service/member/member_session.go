@@ -91,7 +91,7 @@ func readPortalMemberSession(ctx context.Context, tenantId string, memberId int6
 	return decodeMemberSession(value.String(), sessionId)
 }
 
-func (s *sMember) matchPortalMemberSession(ctx context.Context, tenantId string, memberId int64, sessionId string, version int64) bool {
+func (s *MemberService) matchPortalMemberSession(ctx context.Context, tenantId string, memberId int64, sessionId string, version int64) bool {
 	if tenantId == "" || memberId <= 0 || sessionId == "" {
 		return false
 	}
@@ -184,8 +184,8 @@ func issueMemberSession(ctx context.Context, tenant string, member entity.Tenant
 	return &model.MemberAuthResult{Status: "authenticated", AccessToken: accessToken, TenantID: tenant, MemberID: member.Id, Username: member.Username, Nickname: member.Nickname, Restored: restored}, nil
 }
 
-func (s *sMemberAuth) Logout(ctx context.Context, auth model.MemberPortalAuthenticatedInput) error {
-	if !Member().matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
+func (s *MemberAuthService) Logout(ctx context.Context, auth model.MemberPortalAuthenticatedInput) error {
+	if !s.memberSvc.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	if err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -199,5 +199,5 @@ func (s *sMemberAuth) Logout(ctx context.Context, auth model.MemberPortalAuthent
 
 // memberAccessTokenMaxAgeSeconds 返回会员登录令牌和服务端会话共用的有效期，来自租户的系统参数。
 func memberAccessTokenMaxAgeSeconds(ctx context.Context, tenantId string) int {
-	return systemconfig.Config().RuntimeIntForTenant(ctx, tenantId, systemconfig.MemberAccessTokenExpireMinutesKey, 120) * 60
+	return configSvc.RuntimeIntForTenant(ctx, tenantId, systemconfig.MemberAccessTokenExpireMinutesKey, 120) * 60
 }

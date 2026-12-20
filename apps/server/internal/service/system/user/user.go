@@ -20,22 +20,30 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	attachmentservice "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/service/system/protection"
+	runtimeservice "vogo/internal/service/tenant/runtime"
 	phonevalidation "vogo/utility/phone"
 )
 
-type sUser struct {
+type UserService struct {
+	attachmentSvc    *attachmentservice.Service
+	configSvc        *systemconfig.Service
+	tenantRuntimeSvc *runtimeservice.Service
+
 	hashManagedPassword func(context.Context, string, string) (string, error)
 }
 
-var userService = &sUser{hashManagedPassword: systemcredential.HashManagedPassword}
+var userService = &UserService{
+	attachmentSvc:       attachmentservice.Default(),
+	configSvc:           systemconfig.New(),
+	tenantRuntimeSvc:    runtimeservice.New(),
+	hashManagedPassword: systemcredential.HashManagedPassword}
 
-func User() *sUser {
-	return userService
-}
+func Default() *UserService { return userService }
 
 // 字段守卫比对字段前调用的服务层数据范围检查（见 fieldpolicy.RecordAccess），由拥有资源的包登记。
 func init() {
@@ -43,7 +51,7 @@ func init() {
 }
 
 // GetCurrentProfile 返回个人中心显示的当前账号资料，含所属部门、岗位、角色和登录时间。
-func (s *sUser) GetCurrentProfile(ctx context.Context) (*model.CurrentUserProfile, error) {
+func (s *UserService) GetCurrentProfile(ctx context.Context) (*model.CurrentUserProfile, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var row struct {
 		model.CurrentUserProfile
@@ -101,7 +109,7 @@ func invalidateContactsTx(ctx context.Context, tx gdb.TX, tenant string, id int6
 	return pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(where).Data(update).Update())
 }
 
-func (s *sUser) UpdateCurrentProfile(ctx context.Context, input model.UpdateCurrentUserProfileInput) error {
+func (s *UserService) UpdateCurrentProfile(ctx context.Context, input model.UpdateCurrentUserProfileInput) error {
 	if err := phonevalidation.ValidateOptionalPhone(input.Phone); err != nil {
 		return err
 	}
@@ -129,7 +137,7 @@ func (s *sUser) UpdateCurrentProfile(ctx context.Context, input model.UpdateCurr
 	})
 }
 
-func (s *sUser) GetNotificationPreferences(ctx context.Context) (model.NotificationPreferences, error) {
+func (s *UserService) GetNotificationPreferences(ctx context.Context) (model.NotificationPreferences, error) {
 	preferences := model.NotificationPreferences{
 		AccountSecurity: true,
 		SystemMessage:   true,
@@ -155,7 +163,7 @@ func (s *sUser) GetNotificationPreferences(ctx context.Context) (model.Notificat
 	return preferences, nil
 }
 
-func (s *sUser) UpdateNotificationPreferences(ctx context.Context, preferences model.NotificationPreferences) error {
+func (s *UserService) UpdateNotificationPreferences(ctx context.Context, preferences model.NotificationPreferences) error {
 	_, err := dao.AdminUser.Ctx(ctx).
 		Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: bizctx.TenantIDOrDefault(ctx)}).
 		Data(do.AdminUser{
@@ -167,7 +175,7 @@ func (s *sUser) UpdateNotificationPreferences(ctx context.Context, preferences m
 }
 
 // GetUserInfo 获取当前用户信息
-func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserInfoOutput, err error) {
+func (s *UserService) GetUserInfo(ctx context.Context, userId int64) (res *model.UserInfoOutput, err error) {
 	tenantId := bizctx.TenantID(ctx)
 
 	var user struct {
@@ -224,7 +232,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 	}
 	avatar, avatarExpiresAt := signUserAvatar(ctx, tenantId, user.AvatarAttachmentId)
 	passwordExpired := systemcredential.AdminPasswordExpired(user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId,
-		systemconfig.Config().RuntimeIntForTenant(ctx, tenantId, systemconfig.PasswordMaxAgeDaysKey, 0), time.Now())
+		s.configSvc.RuntimeIntForTenant(ctx, tenantId, systemconfig.PasswordMaxAgeDaysKey, 0), time.Now())
 	requested := bizctx.Current(ctx).RequiresPasswordChange(user.PasswordChangeRequestID)
 	return &model.UserInfoOutput{
 		UserId:                         user.Id,
@@ -234,13 +242,13 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		Avatar:                         avatar,
 		AvatarExpiresAt:                avatarExpiresAt,
 		Roles:                          roleCodes,
-		HomePath:                       systemconfig.Config().RuntimeString(ctx, "tenant.defaultHomePath", "/analytics"),
+		HomePath:                       s.configSvc.RuntimeString(ctx, "tenant.defaultHomePath", "/analytics"),
 		Desc:                           "",
 		MustChangePassword:             user.MustChangePassword || requested || passwordExpired,
 		SessionPasswordChangeRequested: requested,
 		PasswordExpired:                passwordExpired,
 		MfaSetupRequired: systemcredential.AccountMfaSetupRequired(user.MfaEnabledAt, func() bool {
-			return user.MfaRequired || systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
+			return user.MfaRequired || s.configSvc.RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
 		}),
 		LocalPassword:              systemcredential.HasLocalPassword(user.IdentitySourceId, user.LocalLoginEnabled),
 		TenantMaintenance:          maintenanceScope(maintenance),

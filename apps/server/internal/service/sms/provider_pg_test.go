@@ -15,7 +15,7 @@ func TestNotificationSmsChecksProviderTemplateBeforeLoggingPostgres(t *testing.T
 	channel := model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "aliyun", AccessKeyId: "LTAIfixtureAccessKey",
 		AccessKeySecret: "fixture-secret", ApiHost: "dysmsapi.aliyuncs.com"}
 	requestID := SystemSmsRequestID("notification", 42, 1)
-	result, err := SMS().SendForNotification(fx.ctx, &model.SmsSendInput{TemplateId: fx.templateID, RequestId: requestID,
+	result, err := New().SendForNotification(fx.ctx, &model.SmsSendInput{TemplateId: fx.templateID, RequestId: requestID,
 		Phone: smsTestPhone, Variables: map[string]string{"name": "张三"}}, &channel)
 	if err == nil || !strings.Contains(err.Error(), "模板 CODE") {
 		t.Fatalf("send with a template lacking the provider template code = %v, want the template error", err)
@@ -29,7 +29,7 @@ func TestNotificationSmsChecksProviderTemplateBeforeLoggingPostgres(t *testing.T
 	}
 
 	// 手动请求标识不能冒充系统发送，系统请求标识也不能用于后台手动发送。
-	if _, err := SMS().SendForNotification(fx.ctx, &model.SmsSendInput{TemplateId: fx.templateID, RequestId: "manual-request-0001",
+	if _, err := New().SendForNotification(fx.ctx, &model.SmsSendInput{TemplateId: fx.templateID, RequestId: "manual-request-0001",
 		Phone: smsTestPhone, Variables: map[string]string{"name": "张三"}}, &channel); err == nil || !strings.Contains(err.Error(), "幂等键格式无效") {
 		t.Fatalf("notification send with a manual request id = %v, want rejection", err)
 	}

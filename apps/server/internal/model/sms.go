@@ -30,8 +30,7 @@ type SmsTemplateListOutput struct {
 	Total int
 }
 
-type SmsTemplateSaveInput struct {
-	Id                 int64
+type SmsTemplateCreateInput struct {
 	Code               string
 	Name               string
 	Content            string
@@ -39,6 +38,11 @@ type SmsTemplateSaveInput struct {
 	Signature          string
 	Status             int
 	Remark             string
+}
+
+type SmsTemplateUpdateInput struct {
+	Id int64
+	SmsTemplateCreateInput
 }
 
 type SmsPreviewInput struct {

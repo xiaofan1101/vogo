@@ -14,8 +14,8 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 )
 
-func boundedJobSaveInput() jobmodel.JobSaveInput {
-	return jobmodel.JobSaveInput{
+func boundedJobSaveInput() jobmodel.JobCreateInput {
+	return jobmodel.JobCreateInput{
 		EnvironmentId: 1, Code: "daily-report", Name: "daily report",
 		ScheduleType: "none", Timezone: "Asia/Shanghai", MisfirePolicy: "ignore",
 		HandlerType: "http", HandlerParams: map[string]any{"url": "https://example.com/job"},
@@ -42,7 +42,7 @@ func dependenciesWithCount(count int) []jobmodel.JobDependencyInput {
 // 修复前描述、Agent 标签选择器、依赖、HTTP URL、命令和固定间隔任务的时区都不限长度，
 // 这些字段会原样复制进每次执行的快照或撑大保存事务。
 func TestValidateJobSaveBoundsEveryTextAndCollectionField(t *testing.T) {
-	if err := validateJobSave(boundedJobSaveInput()); err != nil {
+	if err := validateJobInput(boundedJobSaveInput()); err != nil {
 		t.Fatalf("baseline job rejected: %v", err)
 	}
 	atLimit := boundedJobSaveInput()
@@ -53,36 +53,38 @@ func TestValidateJobSaveBoundsEveryTextAndCollectionField(t *testing.T) {
 	atLimit.AgentSelector[strings.Repeat("k", maxAgentLabelKeyBytes)] = strings.Repeat("v", maxAgentLabelValueBytes)
 	delete(atLimit.AgentSelector, "label-0")
 	atLimit.Dependencies = dependenciesWithCount(maxJobDependencies)
-	if err := validateJobSave(atLimit); err != nil {
+	if err := validateJobInput(atLimit); err != nil {
 		t.Fatalf("job exactly at every limit rejected: %v", err)
 	}
 	// 合法的 Cron 表达式可以用多个空格分隔字段，长度只受列宽约束。
 	paddedCron := "0" + strings.Repeat(" ", maxJobCronExpressionRunes) + "0 0 * * *"
-	tests := map[string]func(*jobmodel.JobSaveInput){
-		"code": func(input *jobmodel.JobSaveInput) { input.Code = strings.Repeat("c", maxJobCodeRunes+1) },
-		"name": func(input *jobmodel.JobSaveInput) { input.Name = strings.Repeat("名", maxJobNameRunes+1) },
-		"description": func(input *jobmodel.JobSaveInput) {
+	tests := map[string]func(*jobmodel.JobCreateInput){
+		"code": func(input *jobmodel.JobCreateInput) { input.Code = strings.Repeat("c", maxJobCodeRunes+1) },
+		"name": func(input *jobmodel.JobCreateInput) { input.Name = strings.Repeat("名", maxJobNameRunes+1) },
+		"description": func(input *jobmodel.JobCreateInput) {
 			input.Description = strings.Repeat("述", maxJobDescriptionRunes+1)
 		},
-		"selector pairs": func(input *jobmodel.JobSaveInput) {
+		"selector pairs": func(input *jobmodel.JobCreateInput) {
 			input.AgentSelector = selectorWithPairs(maxJobAgentSelectorPairs + 1)
 		},
-		"selector key": func(input *jobmodel.JobSaveInput) {
+		"selector key": func(input *jobmodel.JobCreateInput) {
 			input.AgentSelector = map[string]string{strings.Repeat("k", maxAgentLabelKeyBytes+1): "v"}
 		},
-		"selector value": func(input *jobmodel.JobSaveInput) {
+		"selector value": func(input *jobmodel.JobCreateInput) {
 			input.AgentSelector = map[string]string{"region": strings.Repeat("v", maxAgentLabelValueBytes+1)}
 		},
-		"selector blank": func(input *jobmodel.JobSaveInput) { input.AgentSelector = map[string]string{" ": "v"} },
-		"dependencies":   func(input *jobmodel.JobSaveInput) { input.Dependencies = dependenciesWithCount(maxJobDependencies + 1) },
-		"http url": func(input *jobmodel.JobSaveInput) {
+		"selector blank": func(input *jobmodel.JobCreateInput) { input.AgentSelector = map[string]string{" ": "v"} },
+		"dependencies": func(input *jobmodel.JobCreateInput) {
+			input.Dependencies = dependenciesWithCount(maxJobDependencies + 1)
+		},
+		"http url": func(input *jobmodel.JobCreateInput) {
 			input.HandlerParams = map[string]any{"url": "https://example.com/" + strings.Repeat("p", maxHTTPURLBytes)}
 		},
-		"secret params": func(input *jobmodel.JobSaveInput) {
+		"secret params": func(input *jobmodel.JobCreateInput) {
 			input.SecretParams = make([]jobmodel.JobSecretParamInput, maxSecretParams+1)
 		},
-		"cron expression": func(input *jobmodel.JobSaveInput) { input.ScheduleType, input.CronExpression = "cron", paddedCron },
-		"interval timezone": func(input *jobmodel.JobSaveInput) {
+		"cron expression": func(input *jobmodel.JobCreateInput) { input.ScheduleType, input.CronExpression = "cron", paddedCron },
+		"interval timezone": func(input *jobmodel.JobCreateInput) {
 			input.ScheduleType, input.IntervalSeconds, input.Timezone = "fixed_interval", 60, strings.Repeat("z", maxJobTimezoneRunes+1)
 		},
 	}
@@ -90,7 +92,7 @@ func TestValidateJobSaveBoundsEveryTextAndCollectionField(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			input := boundedJobSaveInput()
 			mutate(&input)
-			if err := validateJobSave(input); err == nil {
+			if err := validateJobInput(input); err == nil {
 				t.Fatalf("oversized %s was accepted", name)
 			}
 		})
@@ -133,7 +135,7 @@ func TestTriggerRequestIdFitsTriggerKeyColumn(t *testing.T) {
 	identity := jobmodel.TriggerIdentity{
 		ManagedAccess: &model.OpenAPIAccess{}, TenantId: "default", JobId: 1, Status: jobmodel.StatusEnabled,
 	}
-	_, err := JobCenter().TriggerAPI(context.Background(), identity, strings.Repeat("r", maxTriggerRequestIdRunes+1), nil)
+	_, err := Default().TriggerAPI(context.Background(), identity, strings.Repeat("r", maxTriggerRequestIdRunes+1), nil)
 	if err == nil || !strings.Contains(err.Error(), "请求幂等键不能超过") {
 		t.Fatalf("API trigger must reject an oversized request id before opening a transaction, got %v", err)
 	}

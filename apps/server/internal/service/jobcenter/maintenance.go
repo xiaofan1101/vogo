@@ -54,7 +54,7 @@ func (r jobRetention) executionCleanupDays() int {
 // 读取失败时返回错误，这一轮跳过该租户，不能按默认天数误删租户想多保留的数据。
 func jobRetentionForTenantTx(ctx context.Context, tx gdb.TX, tenantID string) (jobRetention, error) {
 	read := func(key string) (int, error) {
-		value, ok, err := systemconfig.Config().RuntimeValueForTenantTx(ctx, tx, tenantID, key)
+		value, ok, err := configSvc.RuntimeValueForTenantTx(ctx, tx, tenantID, key)
 		if err != nil {
 			return 0, err
 		}

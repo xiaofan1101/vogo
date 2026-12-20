@@ -30,11 +30,17 @@ import (
 	"vogo/utility/viewtime"
 )
 
-type sMemberAuth struct{}
+type MemberAuthService struct {
+	configSvc *systemconfig.Service
+	memberSvc *MemberService
+}
 
-var memberAuthService = &sMemberAuth{}
-
-func MemberAuth() *sMemberAuth { return memberAuthService }
+func NewMemberAuthService() *MemberAuthService {
+	return &MemberAuthService{
+		configSvc: systemconfig.New(),
+		memberSvc: NewMemberService(),
+	}
+}
 
 // memberAuthError 创建会员认证流程的报错；key 是翻译表里的编码（member_auth.*），官网按返回的 reason 分支处理。
 func memberAuthError(key string) error {
@@ -124,7 +130,7 @@ func memberValidateOrigin(ctx context.Context, origin, tenant string) error {
 
 // memberLoginOrigin 读平台系统配置里的会员登录站点地址（系统配置 → 会员 → 会员登录站点地址）。
 func memberLoginOrigin(ctx context.Context) (string, error) {
-	values, err := systemconfig.Config().PlatformValues(ctx, []string{systemconfig.MemberLoginOriginKey})
+	values, err := configSvc.PlatformValues(ctx, []string{systemconfig.MemberLoginOriginKey})
 	if err != nil {
 		return "", memberAuthError("member_auth.member_auth_unavailable")
 	}
@@ -229,7 +235,7 @@ func memberProviderTx(ctx context.Context, tx gdb.TX, tenant string, id int64, a
 	return out, nil
 }
 
-func (s *sMemberAuth) Options(ctx context.Context) (*model.MemberAuthOptions, error) {
+func (s *MemberAuthService) Options(ctx context.Context) (*model.MemberAuthOptions, error) {
 	tenant, err := memberPublicTenant(ctx)
 	if err != nil {
 		return nil, err
@@ -279,7 +285,7 @@ func memberIdentityNamespace(cfg memberoauth.Config) string {
 	return memberoauth.Hash(scope)
 }
 
-func memberConfigInput(in model.MemberAuthConfigInput, old memberoauth.Config) memberoauth.Config {
+func memberConfigInput(in model.MemberAuthConfigCreateInput, old memberoauth.Config) memberoauth.Config {
 	cfg := memberoauth.Config{PrimaryAppID: strings.TrimSpace(in.PrimaryAppID), Provider: in.Provider, ClientID: strings.TrimSpace(in.ClientID), TeamID: strings.TrimSpace(in.TeamID), KeyID: strings.TrimSpace(in.KeyID), SubjectType: in.SubjectType, ClientSecret: in.ClientSecret, PrivateKey: in.PrivateKey, PublicKey: in.PublicKey}
 	if cfg.ClientSecret == "" {
 		cfg.ClientSecret = old.ClientSecret
@@ -332,3 +338,5 @@ func memberAuthLockTx(ctx context.Context, tx gdb.TX, tenant string) error {
 	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", "member-auth:"+tenant)
 	return err
 }
+
+var configSvc = systemconfig.New()

@@ -53,7 +53,7 @@ func TestBackupRejectsThePlatformTenantPostgres(t *testing.T) {
 	pgtest.NewTenant(t)
 	useLocalBackupDirectory(t)
 	ctx := platformAdminContext()
-	if _, err := tenantbackup.TenantBackup().Export(ctx, &model.TenantBackupExportInput{TenantId: consts.DefaultTenantId}); err == nil {
+	if _, err := tenantbackup.Default().Export(ctx, &model.TenantBackupExportInput{TenantId: consts.DefaultTenantId}); err == nil {
 		t.Fatal("exporting the platform tenant must be rejected")
 	}
 	id := fmt.Sprint(snowflake.GenID())
@@ -64,7 +64,7 @@ func TestBackupRejectsThePlatformTenantPostgres(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_backup_record WHERE id=$1", id)
 	})
-	_, err := tenantbackup.TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: id})
+	_, err := tenantbackup.Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: id})
 	if e := bizfixture.ExpectClientError(err, "tenant.platform_tenant_cannot_restore_backup"); e != nil {
 		t.Fatal(e)
 	}
@@ -80,7 +80,7 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 	full, reduced := "full_"+suffix, "reduced_"+suffix
 	const userList, roleList = 2010, 2020
 	for id, menus := range map[string][]int64{full: {userList, roleList}, reduced: {userList}} {
-		if err := TenantPackage().Edit(ctx, &model.TenantPackageEditInput{Name: id, Code: id, MenuIds: menus, Status: 1}); err != nil {
+		if err := NewTenantPackageService().Create(ctx, &model.TenantPackageCreateInput{Name: id, Code: id, MenuIds: menus, Status: 1}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -93,8 +93,7 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 	}
 	fullID, reducedID := packageID(full), packageID(reduced)
 	tenantID := fmt.Sprintf("restore_%d", snowflake.GenID()%1_000_000_000)
-	createTenantNow(t, ctx, &model.TenantEditInput{Id: tenantID, Name: "恢复租户", ContactName: "联系人", PackageId: fullID,
-		ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: 1})
+	createTenantNow(t, ctx, &model.TenantUpdateInput{Id: tenantID, TenantCreateInput: model.TenantCreateInput{Name: "恢复租户", ContactName: "联系人", PackageId: fullID, ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: 1}})
 	backup, err := exportTenantBackupNow(ctx, tenantID, "恢复前")
 	if err != nil {
 		t.Fatal(err)
@@ -105,14 +104,14 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 	// 备份之后才保存的会员短信登录配置：恢复不回滚认证状态，这一行要保留。
 	smsLogin := `{"enabled":false,"configVersion":3}`
 	if err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: tenantID, Key: systemconfig.MemberSMSLoginKey, Value: smsLogin, Name: "会员短信登录", Group: "member", Type: "json"})
+		return systemconfig.New().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: tenantID, Key: systemconfig.MemberSMSLoginKey, Value: smsLogin, Name: "会员短信登录", Group: "member", Type: "json"})
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: tenantID, Name: "恢复租户", ContactName: "联系人", PackageId: reducedID, GraceDays: 7}); err != nil {
+	if _, err = Default().Update(ctx, &model.TenantUpdateInput{Id: tenantID, TenantCreateInput: model.TenantCreateInput{Name: "恢复租户", ContactName: "联系人", PackageId: reducedID, GraceDays: 7}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = TenantPackage().Sync(ctx, &model.TenantPackageSyncInput{Id: reducedID, RemoveMissing: true}); err != nil {
+	if _, err = NewTenantPackageService().Sync(ctx, &model.TenantPackageSyncInput{Id: reducedID, RemoveMissing: true}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = restoreBackupAndWait(ctx, backup.Id); err != nil {
@@ -127,7 +126,7 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 	}
 	var kept string
 	if err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		kept = systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantID, systemconfig.MemberSMSLoginKey, "")
+		kept = systemconfig.New().RuntimeStringForTenantTx(ctx, tx, tenantID, systemconfig.MemberSMSLoginKey, "")
 		return nil
 	}); err != nil || kept != smsLogin {
 		t.Fatalf("restoring a backup must keep the current SMS login setting, got %q (%v)", kept, err)

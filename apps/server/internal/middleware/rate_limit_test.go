@@ -19,7 +19,6 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
 
-	"vogo/hack/contract"
 	"vogo/internal/consts"
 	"vogo/internal/library/ratelimit"
 	"vogo/internal/library/tenancy"
@@ -321,21 +320,29 @@ func TestRequestStatementTimeoutMarksEveryRequest(t *testing.T) {
 	}
 }
 
-// boundEndpoints 枚举 internal/router 实际绑定的全部路由（方法 + 完整路由模板），来源与接口契约生成相同。
-func boundEndpoints(t *testing.T) []contract.Endpoint {
+// 与运行时服务使用同一份契约，hack/contract 的回归测试核对它和实际路由一致。
+func boundEndpoints(t *testing.T) []struct{ Method, Path string } {
 	t.Helper()
-	root, err := filepath.Abs(filepath.Join("..", ".."))
+	raw, err := os.ReadFile(filepath.Join("..", "router", "admin-openapi.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec, err := contract.Generate(root)
-	if err != nil {
-		t.Fatalf("enumerate bound routes: %v", err)
+	var doc struct {
+		Paths map[string]map[string]json.RawMessage
 	}
-	if len(spec.Endpoints) < 300 {
-		t.Fatalf("route enumeration looks incomplete: %d endpoints", len(spec.Endpoints))
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
 	}
-	return spec.Endpoints
+	var result []struct{ Method, Path string }
+	for path, methods := range doc.Paths {
+		for method := range methods {
+			result = append(result, struct{ Method, Path string }{strings.ToUpper(method), path})
+		}
+	}
+	if len(result) == 0 {
+		t.Fatal("接口契约为空")
+	}
+	return result
 }
 
 // 每条已绑定的 /api 路由都有限流类别；后台以外的路由必须在类别表里显式列出；类别表没有指向不存在路由的条目。

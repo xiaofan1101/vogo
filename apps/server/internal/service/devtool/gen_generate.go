@@ -62,7 +62,7 @@ type renderedGenerationArtifact struct {
 	content []byte
 }
 
-func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, generator.TplData, error) {
+func (s *Service) loadGenerationData(ctx context.Context, id int64) (genConfigRow, generator.TplData, error) {
 	var cfg genConfigRow
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -215,13 +215,32 @@ func generationArtifacts(data generator.TplData) []generationArtifact {
 	frontendBase := filepath.Join(serverRoot, "..", "web-antd-vogo", "src")
 	frontendDisplay := filepath.Join("apps", "web-antd-vogo", "src")
 	artifacts := []generationArtifact{
-		{Name: "api.go", Template: filepath.Join(tplBase, "go", "api.tpl"), DisplayPath: filepath.Join("apps", "server", "api", "admin", data.ModulePath, data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "api", "admin", data.ModulePath, data.ShortTable+".go")},
+
 		{Name: "model.go", Template: filepath.Join(tplBase, "go", "model.tpl"), DisplayPath: filepath.Join("apps", "server", "internal", "model", "generated_"+data.ModulePath+"_"+data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "internal", "model", "generated_"+data.ModulePath+"_"+data.ShortTable+".go")},
 		{Name: "service.go", Template: filepath.Join(tplBase, "go", "service.tpl"), DisplayPath: filepath.Join("apps", "server", "internal", "service", data.ModulePath, "generated_"+data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "internal", "service", data.ModulePath, "generated_"+data.ShortTable+".go")},
-		{Name: "controller.go", Template: filepath.Join(tplBase, "go", "controller.tpl"), DisplayPath: filepath.Join("apps", "server", "internal", "controller", "admin", "generated_"+data.ModulePath+"_"+data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "internal", "controller", "admin", "generated_"+data.ModulePath+"_"+data.ShortTable+".go")},
+
 		{Name: "api.ts", Template: filepath.Join(tplBase, "frontend", "api.ts.tpl"), DisplayPath: filepath.Join(frontendDisplay, "api", data.ModulePath, data.ShortTable+".ts"), OutputPath: filepath.Join(frontendBase, "api", data.ModulePath, data.ShortTable+".ts")},
 		{Name: "index.vue", Template: filepath.Join(tplBase, "frontend", "index.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "index.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "index.vue")},
 		{Name: "edit.vue", Template: filepath.Join(tplBase, "frontend", "edit.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "edit.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "edit.vue")},
+	}
+
+	apiDir := filepath.Join("api", "admin", data.ModulePath, data.ShortTable)
+	ctrlDir := filepath.Join("internal", "controller", "admin", data.ModulePath, data.ShortTable)
+	add := func(template, dir, file string) {
+		rel := filepath.Join(dir, file+".go")
+		artifacts = append(artifacts, generationArtifact{Name: template + ".go", Template: filepath.Join(tplBase, "go", template+".tpl"), DisplayPath: filepath.Join("apps", "server", rel), OutputPath: filepath.Join(serverRoot, rel)})
+	}
+	add("interface", apiDir, data.ShortTable)
+	add("controller_new", ctrlDir, data.ShortTable+"_new")
+	add("controller", ctrlDir, data.ShortTable)
+	v1 := filepath.Join(apiDir, "v1")
+	add("api", v1, data.ShortTable)
+	for _, method := range []string{"create", "delete", "get_list", "get_one", "status", "update"} {
+		if method == "status" && !data.HasStatus {
+			continue
+		}
+		add("api_"+method, v1, data.ShortTable+"_"+method)
+		add("controller_"+method, ctrlDir, data.ShortTable+"_v1_"+method)
 	}
 	// 生成的接口校验提示写编码，文案登记在模块的翻译表（领域名即模块名）；生成的页面用 $t，表名和字段名登记在模块的
 	// 前端语言包（命名空间即模块名）。
@@ -292,6 +311,9 @@ func renderGenerationArtifacts(data generator.TplData) ([]renderedGenerationArti
 
 // mergeGeneratedCatalog 返回合并了这张表内容的翻译表、前端语言包或共用登记表；文件不存在且没有要登记的内容时返回 nil。
 func mergeGeneratedCatalog(spec generationArtifact, data generator.TplData) ([]byte, error) {
+	if spec.Registry == routerRegistry {
+		return renderGeneratedRoutes(spec.OutputPath, data)
+	}
 	if spec.Registry != "" {
 		return mergeGeneratedRegistry(spec, data)
 	}
@@ -301,7 +323,7 @@ func mergeGeneratedCatalog(spec generationArtifact, data generator.TplData) ([]b
 	return mergeGeneratedTexts(spec.OutputPath, generator.TextKeyPrefix(data.ModulePath, data.ShortTable), generator.FieldTexts(data)[spec.Language])
 }
 
-func (s *sGen) Preview(ctx context.Context, id int64) (*model.GenPreviewOutput, error) {
+func (s *Service) Preview(ctx context.Context, id int64) (*model.GenPreviewOutput, error) {
 	_, data, err := s.loadGenerationData(ctx, id)
 	if err != nil {
 		return nil, err
@@ -321,7 +343,7 @@ func (s *sGen) Preview(ctx context.Context, id int64) (*model.GenPreviewOutput, 
 	return &model.GenPreviewOutput{Files: files}, nil
 }
 
-func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, error) {
+func (s *Service) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, error) {
 	cfg, data, err := s.loadGenerationData(ctx, id)
 	if err != nil {
 		return nil, err
@@ -344,7 +366,18 @@ func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, 
 			if !forcedCover {
 				return nil, newGenParamError("devtool.target_exists", i18n.Params{"path": artifact.spec.DisplayPath})
 			}
-			if err := ensureGeneratedFileOverwritable(artifact.spec.OutputPath, artifact.spec.DisplayPath); err != nil {
+			// GoFrame 接口文件必须逐字匹配 CLI，使用同目录下的生成标记确认归属。
+			marker := artifact.spec.OutputPath
+			if artifact.spec.Name == "interface.go" {
+				marker = filepath.Join(filepath.Dir(marker), "v1", data.ShortTable+".go")
+				if err := ensureGeneratedFileOverwritable(artifact.spec.OutputPath, artifact.spec.DisplayPath); err != nil {
+					content, readErr := os.ReadFile(artifact.spec.OutputPath)
+					if readErr != nil || !strings.HasPrefix(string(content), goFrameInterfaceHeader) {
+						return nil, err
+					}
+				}
+			}
+			if err := ensureGeneratedFileOverwritable(marker, artifact.spec.DisplayPath); err != nil {
 				return nil, err
 			}
 		} else if !os.IsNotExist(err) {
@@ -383,7 +416,7 @@ func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, 
 	return &model.GenExecuteOutput{Files: generatedFiles}, nil
 }
 
-func (s *sGen) finalizeGenerationInNewTenantTransaction(ctx context.Context, id, menuId int64, data generator.TplData) error {
+func (s *Service) finalizeGenerationInNewTenantTransaction(ctx context.Context, id, menuId int64, data generator.TplData) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
 	return tenancy.Service().WithNewTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {

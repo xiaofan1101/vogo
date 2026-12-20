@@ -49,6 +49,10 @@ func validateGenNames(moduleName, tableName string) error {
 	if !genModulePattern.MatchString(moduleName) || token.Lookup(moduleName).IsKeyword() || moduleName == "main" {
 		return newGenParamError("devtool.module_name_invalid")
 	}
+	sub := strings.TrimPrefix(tableName, moduleName+"_")
+	if !genColumnPattern.MatchString(sub) || token.Lookup(sub).IsKeyword() || sub == "main" || strings.HasSuffix(sub, "_test") {
+		return newGenParamError("devtool.table_name_rule")
+	}
 	return validateGenTableName(tableName)
 }
 
@@ -310,11 +314,11 @@ func (fields genFields) add(goName, tsName, source string) error {
 }
 
 // ListReq 与 ListInput 共用查询字段，ListParams 与 searchForm 使用它们的 JSON 名。
-// EditReq 与 DetailRes 使用相同的业务字段，额外的 g.Meta 只占用请求的 Go 字段名。
+// Fields 与 GetOneRes 使用相同的业务字段，额外的 g.Meta 只占用请求的 Go 字段名。
 func validateGenIdentifiers(data generator.TplData) error {
 	list, item, edit := newGenFields(), newGenFields(), newGenFields()
 	list.goNames["Meta"] = "ListReq.g.Meta"
-	edit.goNames["Meta"] = "EditReq.g.Meta"
+	edit.goNames["Meta"] = "CreateReq.g.Meta"
 	for _, key := range []string{"Page", "PageSize", "SortBy", "SortDirection", "Filters", "CreatedFrom", "CreatedTo"} {
 		if err := list.add(key, generator.PascalToCamel(key), "ListReq."+key); err != nil {
 			return err
@@ -373,7 +377,7 @@ func validateGenIdentifiers(data generator.TplData) error {
 			}
 		}
 	}
-	if err := edit.add("Id", "id", "EditReq.Id"); err != nil {
+	if err := edit.add("Id", "id", "UpdateReq.Id"); err != nil {
 		return err
 	}
 	for _, c := range data.EditColumns {
@@ -437,6 +441,7 @@ func validateArtifactPaths(artifacts []generationArtifact) error {
 	}
 	// 共用登记表只允许指定的文件本身，不放开它们所在的目录。
 	registries := map[string]bool{
+		generatedRouterPath(serverRoot):                      true,
 		filepath.Clean(listFilterCatalogPath(serverRoot)):    true,
 		filepath.Clean(fieldCatalogRegistryPath(serverRoot)): true,
 		filepath.Clean(exportPermissionPath(serverRoot)):     true,

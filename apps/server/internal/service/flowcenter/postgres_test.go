@@ -63,18 +63,18 @@ func makeDefinition(ctx context.Context, f fixture, mode string) (int64, error) 
 	c.Steps[0].Mode = mode
 	c.Steps[0].AssigneeType = "users"
 	c.Steps[0].UserIDs = []string{fmt.Sprint(f.reviewer), fmt.Sprint(f.second)}
-	id, e := FlowCenter().SaveDefinition(ctx, fm.DefinitionInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: "测试流程", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
+	id, e := New().CreateDefinition(ctx, fm.DefinitionCreateInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: "测试流程", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
 	if e != nil {
 		return 0, e
 	}
-	return id, FlowCenter().Publish(ctx, id, 1)
+	return id, New().Publish(ctx, id, 1)
 }
 func startFixture(ctx context.Context, id int64) (int64, error) {
-	return FlowCenter().StartInstance(ctx, fm.StartInput{DefinitionID: id, Title: "申请测试", RequestKey: fmt.Sprintf("request_%d", snowflake.GenID()), Priority: "normal", FormData: map[string]any{"amount": 10000}})
+	return New().StartInstance(ctx, fm.StartInput{DefinitionID: id, Title: "申请测试", RequestKey: fmt.Sprintf("request_%d", snowflake.GenID()), Priority: "normal", FormData: map[string]any{"amount": 10000}})
 }
 func actAs(ctx context.Context, id, user int64, action string) (fm.ActionInput, error) {
 	ctx = bizctx.WithValues(ctx, bizctx.Values{UserID: user})
-	d, e := FlowCenter().Detail(ctx, id)
+	d, e := New().Detail(ctx, id)
 	if e != nil {
 		return fm.ActionInput{}, e
 	}
@@ -85,7 +85,7 @@ func actAs(ctx context.Context, id, user int64, action string) (fm.ActionInput, 
 			break
 		}
 	}
-	return in, FlowCenter().Act(ctx, in)
+	return in, New().Act(ctx, in)
 }
 func TestFlowVotingSnapshotIdempotencyPostgres(t *testing.T) {
 	for _, mode := range []string{"all", "any"} {
@@ -96,26 +96,26 @@ func TestFlowVotingSnapshotIdempotencyPostgres(t *testing.T) {
 					return e
 				}
 				in := fm.StartInput{DefinitionID: id, Title: "申请", RequestKey: fmt.Sprintf("start_%d", id), Priority: "normal", FormData: map[string]any{"amount": 10000}}
-				first, e := FlowCenter().StartInstance(ctx, in)
+				first, e := New().StartInstance(ctx, in)
 				if e != nil {
 					return e
 				}
-				second, e := FlowCenter().StartInstance(ctx, in)
+				second, e := New().StartInstance(ctx, in)
 				if e != nil {
 					return e
 				}
 				if first != second {
 					return errors.New("start was not idempotent")
 				}
-				d, _, e := FlowCenter().Definition(ctx, id, false)
+				d, _, e := New().Definition(ctx, id, false)
 				if e != nil {
 					return e
 				}
 				d.Config.Fields[0].Label = "新草稿字段"
-				if _, e = FlowCenter().SaveDefinition(ctx, fm.DefinitionInput{ID: id, Revision: d.Revision, Code: d.Code, Name: d.Name, Enabled: true, Config: d.Config, RoleIDs: d.RoleIDs}); e != nil {
+				if _, e = New().UpdateDefinition(ctx, fm.DefinitionUpdateInput{ID: id, DefinitionCreateInput: fm.DefinitionCreateInput{Revision: d.Revision, Code: d.Code, Name: d.Name, Enabled: true, Config: d.Config, RoleIDs: d.RoleIDs}}); e != nil {
 					return e
 				}
-				detail, e := FlowCenter().Detail(ctx, first)
+				detail, e := New().Detail(ctx, first)
 				if e != nil {
 					return e
 				}
@@ -126,10 +126,10 @@ func TestFlowVotingSnapshotIdempotencyPostgres(t *testing.T) {
 				if e != nil {
 					return e
 				}
-				if e = FlowCenter().Act(bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer}), req); e != nil {
+				if e = New().Act(bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer}), req); e != nil {
 					return e
 				}
-				detail, e = FlowCenter().Detail(ctx, first)
+				detail, e = New().Detail(ctx, first)
 				if e != nil {
 					return e
 				}
@@ -144,7 +144,7 @@ func TestFlowVotingSnapshotIdempotencyPostgres(t *testing.T) {
 					if _, e = actAs(ctx, first, f.second, "approve"); e != nil {
 						return e
 					}
-					detail, e = FlowCenter().Detail(ctx, first)
+					detail, e = New().Detail(ctx, first)
 					if e != nil {
 						return e
 					}
@@ -153,10 +153,10 @@ func TestFlowVotingSnapshotIdempotencyPostgres(t *testing.T) {
 					}
 				}
 				outside := bizctx.WithValues(ctx, bizctx.Values{UserID: f.outsider})
-				if _, e = FlowCenter().Detail(outside, first); e == nil {
+				if _, e = New().Detail(outside, first); e == nil {
 					return errors.New("unauthorized detail allowed")
 				}
-				records, total, _, e := FlowCenter().Instances(ctx, fm.Query{View: "mine", Keyword: "申请", Page: 1, PageSize: 20})
+				records, total, _, e := New().Instances(ctx, fm.Query{View: "mine", Keyword: "申请", Page: 1, PageSize: 20})
 				if e != nil {
 					return e
 				}
@@ -175,22 +175,22 @@ func TestFlowReturnResubmitDelegateAndConditionPostgres(t *testing.T) {
 		c.Steps[0].UserIDs = []string{fmt.Sprint(f.reviewer)}
 		c.Steps = append(c.Steps, fm.Step{Key: "extra", Name: "大额会签", Kind: "approval", Mode: "all", AssigneeType: "users", UserIDs: []string{fmt.Sprint(f.reviewer)}, Condition: &fm.Condition{Field: "amount", Operator: "gt", Value: "20000"}})
 		c.Steps = append(c.Steps, fm.Step{Key: "copy", Name: "抄送", Kind: "cc", Mode: "all", AssigneeType: "initiator"})
-		id, e := FlowCenter().SaveDefinition(ctx, fm.DefinitionInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: "条件流程", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
+		id, e := New().CreateDefinition(ctx, fm.DefinitionCreateInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: "条件流程", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
 		if e != nil {
 			return e
 		}
-		if e = FlowCenter().Publish(ctx, id, 1); e != nil {
+		if e = New().Publish(ctx, id, 1); e != nil {
 			return e
 		}
 		dc := bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer})
-		if e = FlowCenter().SaveDelegation(dc, fm.Delegation{DelegateID: f.second, StartsAt: time.Now().Add(-time.Hour).Format(time.RFC3339), EndsAt: time.Now().Add(time.Hour).Format(time.RFC3339), Enabled: true}); e != nil {
+		if e = New().UpdateDelegation(dc, fm.Delegation{DelegateID: f.second, StartsAt: time.Now().Add(-time.Hour).Format(time.RFC3339), EndsAt: time.Now().Add(time.Hour).Format(time.RFC3339), Enabled: true}); e != nil {
 			return e
 		}
 		instance, e := startFixture(ctx, id)
 		if e != nil {
 			return e
 		}
-		d, e := FlowCenter().Detail(ctx, instance)
+		d, e := New().Detail(ctx, instance)
 		if e != nil {
 			return e
 		}
@@ -200,20 +200,20 @@ func TestFlowReturnResubmitDelegateAndConditionPostgres(t *testing.T) {
 		if _, e = actAs(ctx, instance, f.second, "return"); e != nil {
 			return e
 		}
-		d, e = FlowCenter().Detail(ctx, instance)
+		d, e = New().Detail(ctx, instance)
 		if e != nil {
 			return e
 		}
 		if d.Instance.Status != "returned" {
 			return errors.New("return failed")
 		}
-		if e = FlowCenter().Act(ctx, fm.ActionInput{ID: instance, Revision: d.Instance.Revision, Action: "resubmit", FormData: map[string]any{"amount": 12000}, RequestKey: fmt.Sprintf("resubmit_%d", instance)}); e != nil {
+		if e = New().Act(ctx, fm.ActionInput{ID: instance, Revision: d.Instance.Revision, Action: "resubmit", FormData: map[string]any{"amount": 12000}, RequestKey: fmt.Sprintf("resubmit_%d", instance)}); e != nil {
 			return e
 		}
 		if _, e = actAs(ctx, instance, f.second, "approve"); e != nil {
 			return e
 		}
-		d, e = FlowCenter().Detail(ctx, instance)
+		d, e = New().Detail(ctx, instance)
 		if e != nil {
 			return e
 		}
@@ -226,7 +226,7 @@ func TestFlowReturnResubmitDelegateAndConditionPostgres(t *testing.T) {
 		if _, e = dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: "default", Id: f.second}).Data(do.AdminUser{Status: 2}).Update(); e != nil {
 			return e
 		}
-		if e = FlowCenter().SaveDelegation(dc, fm.Delegation{Enabled: false, Revision: 1}); e != nil {
+		if e = New().UpdateDelegation(dc, fm.Delegation{Enabled: false, Revision: 1}); e != nil {
 			return fmt.Errorf("cannot revoke delegation to inactive account: %w", e)
 		}
 		return nil
@@ -239,7 +239,7 @@ func TestFlowPermissionRevocationMissingAssigneeAndLimitsPostgres(t *testing.T) 
 			return e
 		}
 		// 流程运行参数在系统配置「流程中心」分组里按租户设置，流程引擎在流程事务里读取。
-		if e = systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{
+		if e = systemconfig.New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{
 			systemconfig.FlowMaxActiveKey: "1", systemconfig.FlowDefaultDueHoursKey: "1", systemconfig.FlowReminderMinutesKey: "5", systemconfig.FlowHistoryDaysKey: "180",
 		}}); e != nil {
 			return e
@@ -251,7 +251,7 @@ func TestFlowPermissionRevocationMissingAssigneeAndLimitsPostgres(t *testing.T) 
 		if e != nil {
 			return e
 		}
-		d, e := FlowCenter().Detail(ctx, instance)
+		d, e := New().Detail(ctx, instance)
 		if e != nil {
 			return e
 		}
@@ -264,14 +264,14 @@ func TestFlowPermissionRevocationMissingAssigneeAndLimitsPostgres(t *testing.T) 
 		if _, e = dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: "default", Id: f.reviewer}).Data(do.AdminUser{Status: 1}).Update(); e != nil {
 			return e
 		}
-		if e = FlowCenter().Act(ctx, fm.ActionInput{ID: instance, Revision: d.Instance.Revision, Action: "retry", RequestKey: fmt.Sprintf("retry_%d", instance)}); e != nil {
+		if e = New().Act(ctx, fm.ActionInput{ID: instance, Revision: d.Instance.Revision, Action: "retry", RequestKey: fmt.Sprintf("retry_%d", instance)}); e != nil {
 			return e
 		}
-		d, e = FlowCenter().Detail(ctx, instance)
+		d, e = New().Detail(ctx, instance)
 		if e != nil {
 			return e
 		}
-		if e = FlowCenter().Act(ctx, fm.ActionInput{ID: instance, Revision: d.Instance.Revision, TaskID: d.Tasks[0].ID, Action: "approve", RequestKey: fmt.Sprintf("steal_%d", instance)}); e == nil {
+		if e = New().Act(ctx, fm.ActionInput{ID: instance, Revision: d.Instance.Revision, TaskID: d.Tasks[0].ID, Action: "approve", RequestKey: fmt.Sprintf("steal_%d", instance)}); e == nil {
 			return errors.New("administrator approved another user's task")
 		}
 		if _, e = dao.FlowDefinitionRole.Ctx(ctx).TX(tx).Where(do.FlowDefinitionRole{TenantId: "default", DefinitionId: id}).Delete(); e != nil {
@@ -493,27 +493,27 @@ func TestFlowConcurrentStartAndVotesPostgres(t *testing.T) {
 	}
 	results := make(chan result, 2)
 	for range 2 {
-		go func() { id, e := FlowCenter().StartInstance(ctx, input); results <- result{id, e} }()
+		go func() { id, e := New().StartInstance(ctx, input); results <- result{id, e} }()
 	}
 	a, b := <-results, <-results
 	if a.err != nil || b.err != nil || a.id != b.id {
 		t.Fatalf("concurrent start failed: %v %v", a.err, b.err)
 	}
-	detail, e := FlowCenter().Detail(ctx, a.id)
+	detail, e := New().Detail(ctx, a.id)
 	if e != nil {
 		t.Fatal(e)
 	}
 	votes := make(chan error, 2)
 	for _, task := range detail.Tasks {
 		go func(task fm.Task) {
-			votes <- FlowCenter().Act(bizctx.WithValues(root, bizctx.Values{TenantID: "default", UserID: task.AssigneeID}), fm.ActionInput{ID: a.id, TaskID: task.ID, Revision: detail.Instance.Revision, Action: "approve", RequestKey: fmt.Sprintf("vote_%d", task.ID)})
+			votes <- New().Act(bizctx.WithValues(root, bizctx.Values{TenantID: "default", UserID: task.AssigneeID}), fm.ActionInput{ID: a.id, TaskID: task.ID, Revision: detail.Instance.Revision, Action: "approve", RequestKey: fmt.Sprintf("vote_%d", task.ID)})
 		}(task)
 	}
 	first, second := <-votes, <-votes
 	if (first == nil) == (second == nil) {
 		t.Fatalf("expected one vote and one revision conflict: %v %v", first, second)
 	}
-	detail, e = FlowCenter().Detail(ctx, a.id)
+	detail, e = New().Detail(ctx, a.id)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -524,7 +524,7 @@ func TestFlowConcurrentStartAndVotesPostgres(t *testing.T) {
 			}
 		}
 	}
-	detail, e = FlowCenter().Detail(ctx, a.id)
+	detail, e = New().Detail(ctx, a.id)
 	if e != nil || detail.Instance.Status != "approved" {
 		t.Fatal("retry did not finish exactly once")
 	}
@@ -568,23 +568,23 @@ func TestFlowManagementScopeAndHistoryPaginationPostgres(t *testing.T) {
 			return e
 		}
 		viewer := bizctx.WithValues(ctx, bizctx.Values{UserID: f.outsider})
-		detail, e := FlowCenter().Detail(viewer, id)
+		detail, e := New().Detail(viewer, id)
 		if e != nil {
 			return e
 		}
 		if !detail.CanManage {
 			return errors.New("department manager denied")
 		}
-		if e = FlowCenter().Act(viewer, fm.ActionInput{ID: id, TaskID: detail.Tasks[0].ID, Action: "approve", Revision: detail.Instance.Revision, RequestKey: fmt.Sprint("impersonate_", id)}); e == nil {
+		if e = New().Act(viewer, fm.ActionInput{ID: id, TaskID: detail.Tasks[0].ID, Action: "approve", Revision: detail.Instance.Revision, RequestKey: fmt.Sprint("impersonate_", id)}); e == nil {
 			return errors.New("manager impersonated approver")
 		}
 		if _, e = dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: "default", Id: f.outsider}).Data(do.AdminUser{DeptId: otherDept}).Update(); e != nil {
 			return e
 		}
-		if _, e = FlowCenter().Detail(viewer, id); e == nil {
+		if _, e = New().Detail(viewer, id); e == nil {
 			return errors.New("cross-department detail exposed")
 		}
-		_, total, _, e := FlowCenter().Instances(viewer, fm.Query{View: "manage", DefinitionID: definition})
+		_, total, _, e := New().Instances(viewer, fm.Query{View: "manage", DefinitionID: definition})
 		if e != nil {
 			return e
 		}
@@ -597,7 +597,7 @@ func TestFlowManagementScopeAndHistoryPaginationPostgres(t *testing.T) {
 		if _, e = dao.AdminRoleDept.Ctx(ctx).TX(tx).Data(do.AdminRoleDept{Id: snowflake.GenID(), TenantId: "default", RoleId: role, DeptId: dept}).Insert(); e != nil {
 			return e
 		}
-		if _, e = FlowCenter().Detail(viewer, id); e != nil {
+		if _, e = New().Detail(viewer, id); e != nil {
 			return fmt.Errorf("explicit extra-department grant: %w", e)
 		}
 		for n := 0; n < 55; n++ {
@@ -605,18 +605,18 @@ func TestFlowManagementScopeAndHistoryPaginationPostgres(t *testing.T) {
 				return e
 			}
 		}
-		first, e := FlowCenter().Detail(viewer, id)
+		first, e := New().Detail(viewer, id)
 		if e != nil {
 			return e
 		}
-		second, e := FlowCenter().Detail(viewer, id, fm.DetailPages{TaskPage: 1, EventPage: 2})
+		second, e := New().Detail(viewer, id, fm.DetailPages{TaskPage: 1, EventPage: 2})
 		if e != nil {
 			return e
 		}
 		if len(first.Events) != 50 || len(second.Events) != first.EventTotal-50 || first.Events[49].ID == second.Events[0].ID {
 			return errors.New("history pagination lost or duplicated records")
 		}
-		reviewer, e := FlowCenter().Detail(bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer}), id, fm.DetailPages{TaskPage: 100, EventPage: 1})
+		reviewer, e := New().Detail(bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer}), id, fm.DetailPages{TaskPage: 100, EventPage: 1})
 		if e != nil {
 			return e
 		}
@@ -633,7 +633,7 @@ func TestFlowTransferRejectWithdrawAndRevisionPostgres(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		if e = FlowCenter().Publish(ctx, definition, 1); e == nil {
+		if e = New().Publish(ctx, definition, 1); e == nil {
 			return errors.New("stale publish revision accepted")
 		}
 		id, e := startFixture(ctx, definition)
@@ -641,7 +641,7 @@ func TestFlowTransferRejectWithdrawAndRevisionPostgres(t *testing.T) {
 			return e
 		}
 		reviewer := bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer})
-		detail, e := FlowCenter().Detail(reviewer, id)
+		detail, e := New().Detail(reviewer, id)
 		if e != nil {
 			return e
 		}
@@ -651,7 +651,7 @@ func TestFlowTransferRejectWithdrawAndRevisionPostgres(t *testing.T) {
 			return e
 		}
 		req := fm.ActionInput{ID: id, TaskID: task.ID, Revision: detail.Instance.Revision, Action: "transfer", Comment: "转交测试", TargetUserID: f.outsider, RequestKey: fmt.Sprint("transfer_", id)}
-		if e = FlowCenter().Act(reviewer, req); e != nil {
+		if e = New().Act(reviewer, req); e != nil {
 			return e
 		}
 		if _, e = actAs(ctx, id, f.reviewer, "approve"); e == nil {
@@ -660,7 +660,7 @@ func TestFlowTransferRejectWithdrawAndRevisionPostgres(t *testing.T) {
 		if _, e = actAs(ctx, id, f.outsider, "reject"); e != nil {
 			return e
 		}
-		detail, e = FlowCenter().Detail(ctx, id)
+		detail, e = New().Detail(ctx, id)
 		if e != nil {
 			return e
 		}
@@ -674,7 +674,7 @@ func TestFlowTransferRejectWithdrawAndRevisionPostgres(t *testing.T) {
 		if _, e = actAs(ctx, id, f.actor, "cancel"); e != nil {
 			return e
 		}
-		detail, e = FlowCenter().Detail(ctx, id)
+		detail, e = New().Detail(ctx, id)
 		if e != nil {
 			return e
 		}
@@ -711,7 +711,7 @@ func TestFlowVersionRetentionPreservesRunningSnapshotPostgres(t *testing.T) {
 		if _, e = dao.FlowVersion.Ctx(ctx).TX(tx).Data(rows).Insert(); e != nil {
 			return e
 		}
-		if e = FlowCenter().Publish(ctx, definition, 2); e != nil {
+		if e = New().Publish(ctx, definition, 2); e != nil {
 			return e
 		}
 		count, e := dao.FlowVersion.Ctx(ctx).TX(tx).Where(do.FlowVersion{TenantId: "default", DefinitionId: definition}).Count()
@@ -721,7 +721,7 @@ func TestFlowVersionRetentionPreservesRunningSnapshotPostgres(t *testing.T) {
 		if count != 100 {
 			return fmt.Errorf("version retention count %d", count)
 		}
-		d, e := FlowCenter().Detail(ctx, instance)
+		d, e := New().Detail(ctx, instance)
 		if e != nil {
 			return e
 		}
@@ -731,7 +731,7 @@ func TestFlowVersionRetentionPreservesRunningSnapshotPostgres(t *testing.T) {
 		if _, e = actAs(ctx, instance, f.reviewer, "approve"); e != nil {
 			return e
 		}
-		d, e = FlowCenter().Detail(ctx, instance)
+		d, e = New().Detail(ctx, instance)
 		if e != nil {
 			return e
 		}
@@ -754,7 +754,7 @@ func TestFlowActionRejectsOversizedFormDataPostgres(t *testing.T) {
 			return e
 		}
 		reviewer := bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer})
-		d, e := FlowCenter().Detail(reviewer, instance)
+		d, e := New().Detail(reviewer, instance)
 		if e != nil {
 			return e
 		}
@@ -765,7 +765,7 @@ func TestFlowActionRejectsOversizedFormDataPostgres(t *testing.T) {
 				in.TaskID = task.ID
 			}
 		}
-		if e = FlowCenter().Act(reviewer, in); e == nil || !strings.Contains(e.Error(), "表单内容过长") {
+		if e = New().Act(reviewer, in); e == nil || !strings.Contains(e.Error(), "表单内容过长") {
 			return fmt.Errorf("oversized form data on approve: %v", e)
 		}
 		return nil
@@ -785,21 +785,21 @@ func TestFlowDelegationEditUsesTheRevisionPostgres(t *testing.T) {
 			return time.Now().Add(-time.Hour).Format(time.RFC3339), time.Now().Add(time.Duration(hours) * time.Hour).Format(time.RFC3339)
 		}
 		starts, ends := window(1)
-		if e = FlowCenter().SaveDelegation(dc, fm.Delegation{DelegateID: f.second, StartsAt: starts, EndsAt: ends, Enabled: true}); e != nil {
+		if e = New().UpdateDelegation(dc, fm.Delegation{DelegateID: f.second, StartsAt: starts, EndsAt: ends, Enabled: true}); e != nil {
 			return e
 		}
 		starts, ends = window(48)
-		if e = FlowCenter().SaveDelegation(dc, fm.Delegation{DelegateID: f.outsider, StartsAt: starts, EndsAt: ends, Enabled: true, Revision: 1}); e != nil {
+		if e = New().UpdateDelegation(dc, fm.Delegation{DelegateID: f.outsider, StartsAt: starts, EndsAt: ends, Enabled: true, Revision: 1}); e != nil {
 			return fmt.Errorf("editing the delegation: %w", e)
 		}
-		current, e := FlowCenter().Delegation(dc)
+		current, e := New().Delegation(dc)
 		if e != nil {
 			return e
 		}
 		if current.Revision != 2 || current.DelegateID != f.outsider || !current.Enabled {
 			return fmt.Errorf("the edited delegation = %+v, want revision 2 delegating to %d", current, f.outsider)
 		}
-		stale := FlowCenter().SaveDelegation(dc, fm.Delegation{DelegateID: f.second, StartsAt: starts, EndsAt: ends, Enabled: true, Revision: 1})
+		stale := New().UpdateDelegation(dc, fm.Delegation{DelegateID: f.second, StartsAt: starts, EndsAt: ends, Enabled: true, Revision: 1})
 		if message, ok := inputerror.Message(stale); !ok || message.Key != "flow.changed" {
 			return fmt.Errorf("saving with a stale revision must report flow.changed, got %v", stale)
 		}
@@ -807,7 +807,7 @@ func TestFlowDelegationEditUsesTheRevisionPostgres(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		d, e := FlowCenter().Detail(ctx, instance)
+		d, e := New().Detail(ctx, instance)
 		if e != nil {
 			return e
 		}

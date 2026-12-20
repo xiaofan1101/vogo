@@ -25,7 +25,7 @@ var identitySourceSyncedData = []struct{ table, column string }{
 // Delete 删除停用且从未同步或绑定过数据、也没有同步记录的身份源，连同其角色映射和登录票据。
 // 已同步过账号或部门的身份源只能停用，避免目录账号和来源部门失去归属；同步记录按日志对待，谁都删不掉，
 // 有同步记录的身份源要等同步记录过了保留期（30 天）被清理后才能删除。
-func (s *sIdentitySource) Delete(ctx context.Context, id int64) error {
+func (s *Service) Delete(ctx context.Context, id int64) error {
 	if err := identityPermission(ctx, "manage"); err != nil {
 		return err
 	}

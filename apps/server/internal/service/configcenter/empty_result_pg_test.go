@@ -75,14 +75,14 @@ func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
 		})
 		for _, name := range []string{"application", "linked"} {
 			t.Run("read "+name+" without the other source", func(t *testing.T) {
-				result, err := ConfigCenter().clientConfigInTenant(ctx, tx, identity, model.ConfigCenterClientConfigInput{AppCode: identity.AppCode, Namespace: name})
+				result, err := New().clientConfigInTenant(ctx, tx, identity, model.ConfigCenterClientConfigInput{AppCode: identity.AppCode, Namespace: name})
 				if err != nil || result == nil || result.Configurations["key"] != "value" {
 					t.Errorf("config read: result=%+v err=%v", result, err)
 				}
 			})
 		}
 		t.Run("missing namespace", func(t *testing.T) {
-			_, err := ConfigCenter().clientConfigInTenant(ctx, tx, identity, model.ConfigCenterClientConfigInput{AppCode: identity.AppCode, Namespace: "missing"})
+			_, err := New().clientConfigInTenant(ctx, tx, identity, model.ConfigCenterClientConfigInput{AppCode: identity.AppCode, Namespace: "missing"})
 			if err == nil || isConfigCenterNoRows(err) || !strings.Contains(err.Error(), "命名空间不存在") {
 				t.Errorf("missing namespace: %v", err)
 			}
@@ -90,7 +90,7 @@ func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
 		t.Run("first import and repeat import", func(t *testing.T) {
 			items := []model.ConfigCenterImportItem{{Key: "new.key", Value: "value", ValueType: "string"}}
 			for _, want := range []int{1, 0} {
-				changed, err := ConfigCenter().ItemImport(ctx, namespaceID, "ignore", items)
+				changed, err := New().ItemImport(ctx, namespaceID, "ignore", items)
 				if err != nil || changed != want {
 					t.Errorf("import: changed=%d want=%d err=%v", changed, want, err)
 					break

@@ -21,7 +21,7 @@ import (
 const UserPreferencesMaxBytes = 16 * 1024
 
 // GetPreferences 返回当前用户保存的偏好设置；没有保存过时返回 nil，前端使用默认值。
-func (s *sUser) GetPreferences(ctx context.Context) (map[string]any, error) {
+func (s *UserService) GetPreferences(ctx context.Context) (map[string]any, error) {
 	var row struct {
 		Preferences *gjson.Json `json:"preferences"`
 	}
@@ -43,9 +43,9 @@ func (s *sUser) GetPreferences(ctx context.Context) (map[string]any, error) {
 	return row.Preferences.Map(), nil
 }
 
-// SavePreferences 保存当前用户的偏好设置，内容由前端定义，后端只限制长度；为空时写入 NULL，表示全部使用默认值。
+// UpdatePreferences 保存当前用户的偏好设置，内容由前端定义，后端只限制长度；为空时写入 NULL，表示全部使用默认值。
 // 偏好设置随界面操作频繁保存，不更新用户记录的修改时间和修改人，免得用户列表里的修改时间失去意义。
-func (s *sUser) SavePreferences(ctx context.Context, preferences map[string]any) error {
+func (s *UserService) UpdatePreferences(ctx context.Context, preferences map[string]any) error {
 	var value any
 	if len(preferences) > 0 {
 		encoded, err := json.Marshal(preferences)

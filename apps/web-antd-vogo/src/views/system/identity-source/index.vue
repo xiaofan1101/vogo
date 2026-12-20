@@ -16,6 +16,7 @@ import { useAccess } from '@vben/access';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createIdentitySourceApi,
   deleteIdentitySourceApi,
   getIdentityAccountsApi,
   getIdentityMetadataApi,
@@ -24,8 +25,8 @@ import {
   getIdentitySourcesApi,
   previewIdentitySourceApi,
   revokeIdentityAccountApi,
-  saveIdentitySourceApi,
   setIdentitySourceStatusApi,
+  updateIdentitySourceApi,
 } from '#/api/system/identity-source';
 import { getRoleListApi } from '#/api/system/role';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -183,7 +184,10 @@ async function save() {
   // 新建草稿的 id 都是 0，只锁定和回填发起保存的表单。
   const isCurrent = () => drawer.value && form.value === source;
   try {
-    const data = await saveIdentitySourceApi(source);
+    const { id: recordId, ...writeFields } = source;
+    const data = recordId
+      ? await updateIdentitySourceApi({ ...writeFields, id: recordId })
+      : await createIdentitySourceApi(writeFields);
     message.success(t('saved'));
     if (isCurrent()) {
       try {

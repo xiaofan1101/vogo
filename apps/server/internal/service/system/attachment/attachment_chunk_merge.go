@@ -26,7 +26,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/snowflake"
 )
 
@@ -38,7 +37,7 @@ var errChunkPartsLost = inputerror.Invalid("upload.chunk_parts_lost")
 
 // CompleteChunkUpload 在分片收齐后开始合并（后台执行），立即返回合并中的状态，浏览器随后轮询状态。
 // 已在合并、已完成或已失败时直接返回当前状态，重复请求没有副作用；合并心跳已过期时由本服务器接手重新合并。
-func (s *sAttachment) CompleteChunkUpload(ctx context.Context, uploadId int64) (*model.AttachmentChunkState, error) {
+func (s *Service) CompleteChunkUpload(ctx context.Context, uploadId int64) (*model.AttachmentChunkState, error) {
 	current := bizctx.Current(ctx)
 	row, err := loadOwnChunkUpload(ctx, current.TenantID, current.UserID, uploadId)
 	if err != nil {
@@ -120,7 +119,7 @@ func chunkMergeStale(row entity.SysAttachmentChunkUpload, now time.Time) bool {
 }
 
 // launchChunkMerge 在请求之外合并：新上下文只带业务上下文（租户、用户、语言、trace），浏览器断开或请求结束都不会中断合并。
-func (s *sAttachment) launchChunkMerge(ctx context.Context, tenantId string, uploadId, token int64) {
+func (s *Service) launchChunkMerge(ctx context.Context, tenantId string, uploadId, token int64) {
 	mergeCtx := bizctx.WithValues(context.Background(), bizctx.Current(ctx))
 	run := s.runChunkMerge
 	if run == nil {
@@ -139,7 +138,7 @@ func (s *sAttachment) launchChunkMerge(ctx context.Context, tenantId string, upl
 // errChunkMergeCrashed 是合并过程意外中止（panic）时记下的原因；分片保留，可以重试合并。
 var errChunkMergeCrashed = inputerror.Internal("upload.chunk_merge_crashed")
 
-func (s *sAttachment) mergeChunkUpload(ctx context.Context, tenantId string, uploadId, token int64) {
+func (s *Service) mergeChunkUpload(ctx context.Context, tenantId string, uploadId, token int64) {
 	err := func() (err error) {
 		stop := keepChunkMergeAlive(ctx, tenantId, uploadId, token)
 		defer stop()
@@ -156,7 +155,7 @@ func (s *sAttachment) mergeChunkUpload(ctx context.Context, tenantId string, upl
 		s.failChunkMerge(ctx, tenantId, uploadId, token, err)
 		return
 	}
-	if err := tenantruntime.Service().NotifyQuotaThreshold(ctx, tenantId, "max_storage"); err != nil {
+	if err := s.tenantRuntimeSvc.NotifyQuotaThreshold(ctx, tenantId, "max_storage"); err != nil {
 		g.Log().Warningf(ctx, "生成存储配额通知失败 error=%s", safelog.DiagnosticError(err))
 	}
 }
@@ -191,7 +190,7 @@ func keepChunkMergeAlive(ctx context.Context, tenantId string, uploadId, token i
 // mergeChunkUploadOnce 合并并登记附件。按合并时的配置再查一次大小上限、后缀、扫描上限和配额（上传途中管理员可能改过），
 // 合并、扫描（最终文件写进存储前登记上传补偿记录，中途失败或服务器重启时由补偿流程删除可能已写成的文件），最后在一个事务里
 // 登记附件、把记录改成已完成并删除分片登记。重试时沿用同一条补偿记录，对象存储已拼好的对象不再重复拼。
-func (s *sAttachment) mergeChunkUploadOnce(ctx context.Context, tenantId string, uploadId, token int64) error {
+func (s *Service) mergeChunkUploadOnce(ctx context.Context, tenantId string, uploadId, token int64) error {
 	row, parts, err := loadChunkMergeInput(ctx, tenantId, uploadId, token)
 	if err != nil {
 		return err
@@ -237,7 +236,7 @@ func (s *sAttachment) mergeChunkUploadOnce(ctx context.Context, tenantId string,
 	return nil
 }
 
-func (s *sAttachment) recheckChunkUpload(ctx context.Context, tenantId string, source AttachmentUploadSource) error {
+func (s *Service) recheckChunkUpload(ctx context.Context, tenantId string, source AttachmentUploadSource) error {
 	if err := checkPlannedUploadSize(ctx, source); err != nil {
 		return err
 	}
@@ -251,7 +250,7 @@ func (s *sAttachment) recheckChunkUpload(ctx context.Context, tenantId string, s
 	if err := s.ensureUploadScannable(ctx, source.Size); err != nil {
 		return err
 	}
-	return tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(source.Size))
+	return s.tenantRuntimeSvc.EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(source.Size))
 }
 
 func loadChunkMergeInput(ctx context.Context, tenantId string, uploadId, token int64) (entity.SysAttachmentChunkUpload, []entity.SysAttachmentChunkPart, error) {
@@ -321,7 +320,7 @@ func ensureChunkMergeQueue(ctx context.Context, row entity.SysAttachmentChunkUpl
 
 // mergeLocalChunks 先扫描按序拼接的分片，通过后再登记上传补偿记录、写成最终文件（先写临时文件再改名）：检出病毒的文件
 // 不留下任何记录。上次合并已写成最终文件时直接登记：文件只在扫描通过后才写，改名保证存在的文件是完整的。
-func (s *sAttachment) mergeLocalChunks(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, source AttachmentUploadSource) (int64, error) {
+func (s *Service) mergeLocalChunks(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, source AttachmentUploadSource) (int64, error) {
 	if info, err := os.Stat(locator.Path); err == nil && info.Mode().IsRegular() && info.Size() == row.FileSize {
 		return ensureChunkMergeQueue(ctx, row, locator)
 	}
@@ -356,7 +355,7 @@ func (s *sAttachment) mergeLocalChunks(ctx context.Context, row entity.SysAttach
 
 // mergeRemoteChunks 先登记上传补偿记录（拼好的对象在扫描前就在桶里，中途失败由补偿流程删除），再让对象存储按序拼成
 // 最终对象并读回扫描。完成请求重试时对象存储里已没有这次上传，确认最终对象存在且大小正确后继续。
-func (s *sAttachment) mergeRemoteChunks(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, parts []entity.SysAttachmentChunkPart, source AttachmentUploadSource) (int64, error) {
+func (s *Service) mergeRemoteChunks(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, parts []entity.SysAttachmentChunkPart, source AttachmentUploadSource) (int64, error) {
 	if row.RemoteUploadId == "" {
 		return 0, errChunkPartsLost
 	}
@@ -439,7 +438,7 @@ func finalizeChunkMerge(ctx context.Context, row entity.SysAttachmentChunkUpload
 // failChunkMerge 记下失败原因。文件或配置不合格（病毒、超限、类型、配额、上传超时被回收、分片丢失）时记录改成失败并清理分片和
 // 可能已写成的文件；其余（存储或网络暂时不可用、扫描服务不可用）改回上传中、保留分片，浏览器可以重试合并。
 // 续传记录已不在合并中，或合并已被别的服务器接手（编号不符）时不做任何事。
-func (s *sAttachment) failChunkMerge(ctx context.Context, tenantId string, uploadId, token int64, cause error) {
+func (s *Service) failChunkMerge(ctx context.Context, tenantId string, uploadId, token int64, cause error) {
 	g.Log().Warningf(ctx, "大文件合并失败 uploadId=%d error=%s", uploadId, safelog.DiagnosticError(cause))
 	reason := safelog.PublicMessage(cause, chunkFailureReasonMaxRunes)
 	permanent := chunkMergeFailurePermanent(cause)

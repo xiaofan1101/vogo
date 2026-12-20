@@ -11,7 +11,6 @@ import (
 	"vogo/internal/service/configcenter"
 	"vogo/internal/service/content"
 	"vogo/internal/service/jobcenter"
-	"vogo/internal/service/member"
 	"vogo/internal/service/monitor"
 	"vogo/internal/service/monitor/cron/logquery"
 	"vogo/internal/service/notification"
@@ -37,7 +36,7 @@ var listSources = map[string]listSource{
 				Status:      gconv.Int(q["status"]),
 				ContactName: gconv.String(q["contactName"]),
 			}
-			result, err := tenant.Tenant().List(ctx, input)
+			result, err := tenant.Default().List(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -56,7 +55,7 @@ var listSources = map[string]listSource{
 				Code:   gconv.String(q["code"]),
 				Status: gconv.Int(q["status"]),
 			}
-			result, err := tenant.TenantPackage().List(ctx, input)
+			result, err := tenantPackageSvc.List(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -75,7 +74,7 @@ var listSources = map[string]listSource{
 				Status:   gconv.Int(q["status"]),
 				OrderNo:  gconv.String(q["orderNo"]),
 			}
-			result, err := commerce.Commerce().OrderList(ctx, input)
+			result, err := commerceSvc.OrderList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -94,7 +93,7 @@ var listSources = map[string]listSource{
 				OrderId:  gconv.String(q["orderId"]),
 				Provider: gconv.String(q["provider"]),
 			}
-			result, err := commerce.Commerce().PaymentList(ctx, input)
+			result, err := commerceSvc.PaymentList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -113,7 +112,7 @@ var listSources = map[string]listSource{
 				OrderId:  gconv.String(q["orderId"]),
 				Status:   gconv.String(q["status"]),
 			}
-			result, err := commerce.Commerce().RefundList(ctx, input)
+			result, err := commerceSvc.RefundList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -131,7 +130,7 @@ var listSources = map[string]listSource{
 				TenantId: gconv.String(q["tenantId"]),
 				Status:   gconv.String(q["status"]),
 			}
-			result, err := commerce.Commerce().InvoiceList(ctx, input)
+			result, err := commerceSvc.InvoiceList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -149,7 +148,7 @@ var listSources = map[string]listSource{
 				TenantId: gconv.String(q["tenantId"]),
 				Status:   gconv.String(q["status"]),
 			}
-			result, err := commerce.Commerce().ContractList(ctx, input)
+			result, err := commerceSvc.ContractList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -172,7 +171,7 @@ var listSources = map[string]listSource{
 				MemberId:    gconv.Int64(q["memberId"]),
 				ChangeType:  gconv.String(q["changeType"]),
 			}
-			result, err := member.Member().BalanceLogList(ctx, input)
+			result, err := memberSvc.BalanceLogList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -195,7 +194,7 @@ var listSources = map[string]listSource{
 				CreatedTo:   gconv.String(q["createdTo"]),
 				MemberId:    gconv.Int64(q["memberId"]),
 			}
-			result, err := member.Member().PointsLogList(ctx, input)
+			result, err := memberSvc.PointsLogList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -217,7 +216,7 @@ var listSources = map[string]listSource{
 				BeginDate:   gconv.String(q["beginDate"]),
 				EndDate:     gconv.String(q["endDate"]),
 			}
-			result, err := member.Member().CheckinList(ctx, input)
+			result, err := memberSvc.CheckinList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -239,7 +238,7 @@ var listSources = map[string]listSource{
 				Keyword:     gconv.String(q["keyword"]),
 				Success:     gconv.String(q["success"]),
 			}
-			result, err := member.Member().LoginLogList(ctx, input)
+			result, err := memberSvc.LoginLogList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -260,7 +259,7 @@ var listSources = map[string]listSource{
 				Keyword:     gconv.String(q["keyword"]),
 				Status:      statusOrAll(q),
 			}
-			result, err := member.Member().GroupList(ctx, input)
+			result, err := memberSvc.GroupList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -279,7 +278,7 @@ var listSources = map[string]listSource{
 				Keyword:     gconv.String(q["keyword"]),
 				Status:      statusOrAll(q),
 			}
-			result, err := member.Member().LevelList(ctx, input)
+			result, err := memberSvc.LevelList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -301,7 +300,7 @@ var listSources = map[string]listSource{
 				Status:      statusOrAll(q),
 				TargetType:  gconv.String(q["targetType"]),
 			}
-			result, err := member.Member().NoticeList(ctx, input)
+			result, err := memberSvc.NoticeList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -324,7 +323,7 @@ var listSources = map[string]listSource{
 				Status:       gconv.String(q["status"]),
 				Phone:        gconv.String(q["phone"]),
 			}
-			result, err := sms.SMS().LogList(ctx, input)
+			result, err := smsSvc.LogList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -363,7 +362,7 @@ var listSources = map[string]listSource{
 				Metric: gconv.String(q["metric"]),
 				RuleId: gconv.Int64(q["ruleId"]),
 			}
-			result, err := monitor.Monitor().AlertIncidentList(ctx, input)
+			result, err := monitor.Default().AlertIncidentList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -386,7 +385,7 @@ var listSources = map[string]listSource{
 				Name:        gconv.String(q["name"]),
 				Status:      gconv.Int(q["status"]),
 			}
-			result, err := role.Role().List(ctx, input)
+			result, err := roleSvc.List(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -408,7 +407,7 @@ var listSources = map[string]listSource{
 				Name:        gconv.String(q["name"]),
 				Status:      gconv.Int(q["status"]),
 			}
-			result, err := org.Post().List(ctx, input)
+			result, err := postSvc.List(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -428,7 +427,7 @@ var listSources = map[string]listSource{
 				Type:        gconv.String(q["type"]),
 				Status:      gconv.Int(q["status"]),
 			}
-			result, err := dict.DictType().List(ctx, input)
+			result, err := dictTypeSvc.List(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -451,7 +450,7 @@ var listSources = map[string]listSource{
 				Label:       gconv.String(q["label"]),
 				Status:      gconv.Int(q["status"]),
 			}
-			result, err := dict.DictData().List(ctx, input)
+			result, err := dictDataSvc.List(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -473,7 +472,7 @@ var listSources = map[string]listSource{
 				CategoryId:  gconv.Int64(q["categoryId"]),
 				Status:      statusOrAll(q),
 			}
-			result, err := content.Cms().ArticleList(ctx, input)
+			result, err := cmsSvc.ArticleList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -495,7 +494,7 @@ var listSources = map[string]listSource{
 				CategoryId:  gconv.Int64(q["categoryId"]),
 				Status:      statusOrAll(q),
 			}
-			result, err := content.Cms().DocumentList(ctx, input)
+			result, err := cmsSvc.DocumentList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -518,7 +517,7 @@ var listSources = map[string]listSource{
 				Type:        gconv.Int(q["type"]),
 				Status:      gconv.Int(q["status"]),
 			}
-			result, err := notification.Notice().List(ctx, input)
+			result, err := noticeSvc.List(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -538,7 +537,7 @@ var listSources = map[string]listSource{
 				CreatedFrom: gconv.String(q["createdFrom"]),
 				CreatedTo:   gconv.String(q["createdTo"]),
 			}
-			result, err := attachment.Attachment().List(ctx, input)
+			result, err := attachment.Default().List(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -559,7 +558,7 @@ var listSources = map[string]listSource{
 				Status:                gconv.String(q["status"]),
 				ReleaseType:           gconv.String(q["releaseType"]),
 			}
-			result, err := configcenter.ConfigCenter().ReleaseList(ctx, input)
+			result, err := configCenterSvc.ReleaseList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -580,7 +579,7 @@ var listSources = map[string]listSource{
 				Status:        gconv.String(q["status"]),
 				ScheduleType:  gconv.String(q["scheduleType"]),
 			}
-			result, err := jobcenter.JobCenter().JobList(ctx, input)
+			result, err := jobcenter.Default().JobList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -601,7 +600,7 @@ var listSources = map[string]listSource{
 				StartedFrom: gconv.String(q["startedFrom"]),
 				StartedTo:   gconv.String(q["startedTo"]),
 			}
-			result, err := jobcenter.JobCenter().ExecutionList(ctx, input)
+			result, err := jobcenter.Default().ExecutionList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -622,7 +621,7 @@ var listSources = map[string]listSource{
 				Channel:     gconv.String(q["channel"]),
 				Status:      gconv.String(q["status"]),
 			}
-			result, err := jobcenter.JobCenter().AlertEventList(ctx, input)
+			result, err := jobcenter.Default().AlertEventList(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -644,7 +643,7 @@ var listSources = map[string]listSource{
 				CreatedTo:   gconv.String(q["createdTo"]),
 				NoticeId:    gconv.Int64(q["noticeId"]),
 			}
-			rows, total, _, err := notification.NotificationCenter().Deliveries(ctx, input)
+			rows, total, _, err := notificationCenterSvc.Deliveries(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -666,7 +665,7 @@ var listSources = map[string]listSource{
 				SourceId:   gconv.Int64(q["sourceId"]),
 				Status:     gconv.String(q["status"]),
 			}
-			rows, total, _, err := org.Employee().List(ctx, input)
+			rows, total, _, err := employeeSvc.List(ctx, input)
 			if err != nil {
 				return listPage{}, err
 			}
@@ -676,3 +675,25 @@ var listSources = map[string]listSource{
 		},
 	},
 }
+
+var tenantPackageSvc = tenant.NewTenantPackageService()
+
+var commerceSvc = commerce.New()
+
+var smsSvc = sms.New()
+
+var roleSvc = role.New()
+
+var postSvc = org.NewPostService()
+
+var dictTypeSvc = dict.NewDictTypeService()
+
+var dictDataSvc = dict.NewDictDataService()
+
+var cmsSvc = content.New()
+
+var configCenterSvc = configcenter.New()
+
+var notificationCenterSvc = notification.NewNotificationCenterService()
+
+var employeeSvc = org.NewEmployeeService()

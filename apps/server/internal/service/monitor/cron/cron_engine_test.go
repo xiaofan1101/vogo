@@ -12,7 +12,7 @@ import (
 )
 
 func TestValidateCronTaskRejectsInvalidScheduleAndUnknownHandler(t *testing.T) {
-	engine := &sCronEngine{registry: make(map[string]CronFunc)}
+	engine := &CronEngineService{registry: make(map[string]CronFunc)}
 	engine.Register("known", func(context.Context) error { return nil })
 	// 这两类都是使用者能改正的输入问题，要返回明确提示，不能变成“系统内部错误”。
 	for _, attempt := range []struct{ target, expression string }{{"known", "not-a-cron"}, {"known", "0 0 0 30 2 *"}, {"unknown", "0 * * * * *"}} {

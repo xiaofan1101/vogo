@@ -281,7 +281,7 @@ func (s *Service) Delegation(ctx context.Context) (out fm.Delegation, err error)
 	})
 	return
 }
-func (s *Service) SaveDelegation(ctx context.Context, in fm.Delegation) error {
+func (s *Service) UpdateDelegation(ctx context.Context, in fm.Delegation) error {
 	if e := require(ctx, "flow:task:handle"); e != nil {
 		return e
 	}

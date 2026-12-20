@@ -9,10 +9,10 @@ import (
 	"vogo/internal/library/safelog"
 )
 
-// verifyAttempt 是已登录账号核验自己的密码或动态码时的一次计数（修改密码、锁屏解锁、开关两步验证、敏感操作前的再次核验）。
+// VerifyAttempt 是已登录账号核验自己的密码或动态码时的一次计数（修改密码、锁屏解锁、开关两步验证、敏感操作前的再次核验）。
 // 先计数再核验，同时发很多请求也绕不过上限；核验没有输错（成功，或者因为与密码、动态码无关的原因失败）时，
 // settle 退还这次计数：只有输错才占次数。
-type verifyAttempt struct {
+type VerifyAttempt struct {
 	ctx     context.Context
 	entries []rateEntry
 	failed  bool
@@ -20,27 +20,27 @@ type verifyAttempt struct {
 
 // startVerifyAttempt 为一次核验计数；同一账号 5 分钟内输错满 CurrentPasswordAccountLimit 次（或同一 IP 每分钟超过
 // currentPasswordIPLimit 次）后拒绝，提示「验证尝试过于频繁」。
-func startVerifyAttempt(ctx context.Context, tenant, kind string, userId int64) (*verifyAttempt, error) {
+func startVerifyAttempt(ctx context.Context, tenant, kind string, userId int64) (*VerifyAttempt, error) {
 	entries := rateEntries(ctx, tenant, kind, strconv.FormatInt(userId, 10), currentPasswordIPLimit, CurrentPasswordAccountLimit)
 	if err := countAttempt(ctx, entries, "auth.verify_too_frequent"); err != nil {
 		return nil, err
 	}
-	return &verifyAttempt{ctx: context.WithoutCancel(ctx), entries: entries}, nil
+	return &VerifyAttempt{ctx: context.WithoutCancel(ctx), entries: entries}, nil
 }
 
 // CurrentPasswordRate 核对当前登录密码的各处（修改密码、锁屏解锁、关闭两步验证、加密管理的再次核验）共用一份计数，
 // 持有会话的人不能借此爆破原密码。只有登录后才能触发，按账号计数不会被匿名请求利用，换 IP 也绕不过去。
-func CurrentPasswordRate(ctx context.Context, tenant string, userId int64) (*verifyAttempt, error) {
+func CurrentPasswordRate(ctx context.Context, tenant string, userId int64) (*VerifyAttempt, error) {
 	return startVerifyAttempt(ctx, tenant, "current-password", userId)
 }
 
 // fail 记下这次输错了密码或动态码，计数保留。
-func (a *verifyAttempt) Fail() {
+func (a *VerifyAttempt) Fail() {
 	a.failed = true
 }
 
 // settle 在核验结束时调用：没有输错就把这次计数退还；计数已经过期的不处理，不会减成负数。
-func (a *verifyAttempt) Settle() {
+func (a *VerifyAttempt) Settle() {
 	if a.failed {
 		return
 	}

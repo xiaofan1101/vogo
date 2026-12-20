@@ -41,7 +41,7 @@ type pendingBackupStorage struct {
 }
 
 // TenantBackupStorageConfigId 返回当前选中的备份存放位置；0 表示只存本地备份目录。
-func (s *sConfig) TenantBackupStorageConfigId(ctx context.Context) (int64, error) {
+func (s *Service) TenantBackupStorageConfigId(ctx context.Context) (int64, error) {
 	values, err := s.platformValues(ctx, []string{TenantBackupStorageKey})
 	if err != nil {
 		return 0, err
@@ -50,7 +50,7 @@ func (s *sConfig) TenantBackupStorageConfigId(ctx context.Context) (int64, error
 }
 
 // TenantBackupStorageConfigIdTx 在调用方的平台事务里读取当前选中的备份存放位置。
-func (s *sConfig) TenantBackupStorageConfigIdTx(ctx context.Context, tx gdb.TX) (int64, error) {
+func (s *Service) TenantBackupStorageConfigIdTx(ctx context.Context, tx gdb.TX) (int64, error) {
 	value, err := dao.SysConfig.Ctx(ctx).TX(tx).Where(do.SysConfig{TenantId: consts.DefaultTenantId, Key: TenantBackupStorageKey, Status: 1}).Value("value")
 	if err != nil {
 		return 0, err
@@ -71,7 +71,7 @@ func parseBackupStorageId(value string) (int64, error) {
 }
 
 // prepareBackupStorageSetting 本次保存选了存储配置时，在事务外先做连通性测试；选本地目录或没有改这一项时返回 nil。
-func (s *sConfig) prepareBackupStorageSetting(ctx context.Context, tenant string, in model.ConfigSaveInput) (*pendingBackupStorage, error) {
+func (s *Service) prepareBackupStorageSetting(ctx context.Context, tenant string, in model.ConfigUpdateInput) (*pendingBackupStorage, error) {
 	value, submitted := in.Values[TenantBackupStorageKey]
 	if tenant != consts.DefaultTenantId || !submitted || value == "" {
 		return nil, nil

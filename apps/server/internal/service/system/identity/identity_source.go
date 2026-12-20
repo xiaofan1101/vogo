@@ -26,6 +26,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
+	auditlogservice "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemguard "vogo/internal/service/system/guard"
 	systemorg "vogo/internal/service/system/org"
@@ -35,11 +36,15 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sIdentitySource struct{}
+type Service struct {
+	loginLogSvc *auditlogservice.LoginLogService
+}
 
-var identitySourceService = &sIdentitySource{}
-
-func IdentitySource() *sIdentitySource { return identitySourceService }
+func New() *Service {
+	return &Service{
+		loginLogSvc: auditlogservice.NewLoginLogService(),
+	}
+}
 
 const IdentityConfigPurpose = "identity_source.settings"
 const IdentitySnapshotPurpose = "identity_source.snapshot"
@@ -107,7 +112,7 @@ func sourceConfig(ctx context.Context, s entity.AdminIdentitySource) (directory.
 // identityNetwork 读平台系统配置里身份源允许访问的内网地址：LDAP 服务器和内网 HTTP 地址。
 func identityNetwork(ctx context.Context) (directory.Network, error) {
 	keys := []string{systemconfig.IdentityLDAPAllowedAddrsKey, systemconfig.IdentityHTTPAllowedOriginsKey}
-	values, err := systemconfig.Config().PlatformValues(ctx, keys)
+	values, err := configSvc.PlatformValues(ctx, keys)
 	if err != nil {
 		return directory.Network{}, err
 	}
@@ -264,7 +269,7 @@ func sourceMappingsTx(ctx context.Context, tx gdb.TX, id int64) ([]model.Identit
 	}
 	return out, err
 }
-func (s *sIdentitySource) List(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySourceItem, int, error) {
+func (s *Service) List(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySourceItem, int, error) {
 	if err := identityPermission(ctx, "list"); err != nil {
 		return nil, 0, err
 	}
@@ -295,9 +300,9 @@ func (s *sIdentitySource) List(ctx context.Context, q model.IdentityQuery) ([]mo
 
 // identitySourceItem 组装身份源列表、详情的一项。最近错误（last_error）存的是编码，按查看人的语言渲染。
 func identitySourceItem(ctx context.Context, r entity.AdminIdentitySource) model.IdentitySourceItem {
-	return model.IdentitySourceItem{IdentitySourceInput: model.IdentitySourceInput{Id: r.Id, Version: r.Version, Name: r.Name, Kind: r.Kind, Status: r.Status, AutoCreate: r.AutoCreate, SyncInterval: r.SyncInterval, StaleSeconds: r.StaleSeconds, MaxRevokePercent: r.MaxRevokePercent}, RootDeptId: r.RootDeptId, LastSyncAt: r.LastSyncAt, LastError: i18n.T(ctx, r.LastError, nil)}
+	return model.IdentitySourceItem{IdentitySourceUpdateInput: model.IdentitySourceUpdateInput{Id: r.Id, IdentitySourceCreateInput: model.IdentitySourceCreateInput{Version: r.Version, Name: r.Name, Kind: r.Kind, Status: r.Status, AutoCreate: r.AutoCreate, SyncInterval: r.SyncInterval, StaleSeconds: r.StaleSeconds, MaxRevokePercent: r.MaxRevokePercent}}, RootDeptId: r.RootDeptId, LastSyncAt: r.LastSyncAt, LastError: i18n.T(ctx, r.LastError, nil)}
 }
-func (s *sIdentitySource) Detail(ctx context.Context, id int64) (model.IdentitySourceItem, error) {
+func (s *Service) Detail(ctx context.Context, id int64) (model.IdentitySourceItem, error) {
 	var out model.IdentitySourceItem
 	if err := identityPermission(ctx, "list"); err != nil {
 		return out, err
@@ -326,7 +331,7 @@ func (s *sIdentitySource) Detail(ctx context.Context, id int64) (model.IdentityS
 	})
 	return out, err
 }
-func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput) (int64, error) {
+func (s *Service) Create(ctx context.Context, in model.IdentitySourceCreateInput) (int64, error) {
 	// Preparation may generate SP certificate material. Keep failed saves from
 	// mutating the caller's nested configuration without its matching private key.
 	if in.Config.Federation != nil {
@@ -349,67 +354,19 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		return 0, inputerror.Invalid("identity.sync_settings_invalid")
 	}
 	tenant := bizctx.TenantID(ctx)
-	id := in.Id
-	err := protection.GrantChange(ctx, tenant, id > 0, func(ctx context.Context, tx gdb.TX) error {
+	id := int64(0)
+	err := protection.GrantChange(ctx, tenant, false, func(ctx context.Context, tx gdb.TX) error {
 		// 增删映射会改变成员经映射得到的角色，与移出成员、停用角色一样先取租户级授权锁，再读成员字段做放宽检查。
-		if id == 0 {
-			if err := systemguard.LockTenantGrantTx(ctx, tx, tenant); err != nil {
-				return err
-			}
+
+		if err := systemguard.LockTenantGrantTx(ctx, tx, tenant); err != nil {
+			return err
 		}
+
 		var previous entity.AdminIdentitySource
 		var previousOrganization *directory.OrganizationConfig
-		if id > 0 {
-			var err error
-			previous, err = sourceTx(ctx, tx, id, true)
-			if err != nil {
-				return err
-			}
-			if previous.Version != in.Version || previous.Kind != in.Kind {
-				return inputerror.Invalid("identity.kind_change_conflict")
-			}
-			old, err := sourceConfig(ctx, previous)
-			if err != nil {
-				return err
-			}
-			previousOrganization = old.Organization
-			if in.Kind == "saml" && in.Config.Federation != nil && old.Federation != nil {
-				if in.Config.AppID == "" {
-					in.Config.AppID = old.AppID
-				}
-				if in.Config.Federation.SAML.Certificate == "" {
-					in.Config.Federation.SAML.Certificate = old.Federation.SAML.Certificate
-				}
-			}
-			in.Config, err = inheritIdentitySecrets(in.Kind, old, in.Config)
-			if err != nil {
-				return err
-			}
-			// Application or directory authority cannot be silently swapped underneath stable identity bindings.
-			authorityChanged := old.AppID != in.Config.AppID || old.CorpID != in.Config.CorpID || old.LDAPURL != in.Config.LDAPURL || old.IDAttr != in.Config.IDAttr || old.IssuerURL != in.Config.IssuerURL || federationAuthorityChanged(old, in.Config)
-			if authorityChanged || samlSigningCertChanged(old, in.Config) {
-				n, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: id}).Count()
-				if err != nil {
-					return err
-				}
-				if n > 0 && authorityChanged {
-					return inputerror.Invalid("identity.bound_change_requires_new_source")
-				}
-				// IdP 证书是 SAML 断言的信任根：换成自己的证书就能伪造任意已绑定账号的登录。
-				// 证书到期轮换是正常运维，已有绑定时只允许内置管理员更换。
-				if n > 0 {
-					admin, err := systemguard.ActorIsBuiltinAdminTx(ctx, tx, tenant)
-					if err != nil {
-						return err
-					}
-					if !admin {
-						return inputerror.New(consts.CodeNoPermission, "identity.idp_cert_change_forbidden")
-					}
-				}
-			}
-		} else {
-			id = snowflake.GenID()
-		}
+
+		id = snowflake.GenID()
+
 		in.Config.Kind = in.Kind
 		if !sameOrganizationConfig(previousOrganization, in.Config.Organization) {
 			if err := requireOrganizationManager(ctx, tx); err != nil {
@@ -471,7 +428,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		if err := ensureMappedSourceSaveScopeTx(ctx, tx, in.Mappings, in.Status); err != nil {
 			return err
 		}
-		regrantsAll := id > 0 && (previous.Status != consts.StatusEnabled && in.Status == consts.StatusEnabled || in.AutoCreate && !previous.AutoCreate)
+		regrantsAll := false
 		if err := EnsureIdentityMappingRolesGrantableTx(ctx, tx, tenant, id, in.Mappings, regrantsAll); err != nil {
 			return err
 		}
@@ -486,14 +443,185 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		if in.Config.LoginOnly() {
 			values.NextSyncAt = nil
 		}
-		if in.Id == 0 {
-			values.Id = id
-			values.TenantId = tenant
-			values.CreatedBy = bizctx.UserID(ctx)
-			err = pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(values).Insert())
-		} else {
-			err = pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: id, Version: in.Version}).Data(values).Update())
+
+		values.Id = id
+		values.TenantId = tenant
+		values.CreatedBy = bizctx.UserID(ctx)
+		err = pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(values).Insert())
+
+		if err != nil {
+			return err
 		}
+		for _, m := range in.Mappings {
+			if err = pgmodel.RequireOne(dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: tenant, SourceId: id, ExternalGroup: m.ExternalGroup, RoleId: m.RoleId}).Insert()); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return id, err
+}
+
+func (s *Service) Update(ctx context.Context, in model.IdentitySourceUpdateInput) (int64, error) {
+	if in.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	// Preparation may generate SP certificate material. Keep failed saves from
+	// mutating the caller's nested configuration without its matching private key.
+	if in.Config.Federation != nil {
+		federation := *in.Config.Federation
+		in.Config.Federation = &federation
+	}
+	if err := identityPermission(ctx, "manage"); err != nil {
+		return 0, err
+	}
+	if err := identityPermission(ctx, "mapping"); err != nil {
+		return 0, err
+	}
+	if strings.TrimSpace(in.Name) == "" || len([]rune(in.Name)) > 64 || len(in.Mappings) > 2000 {
+		return 0, inputerror.Invalid("identity.name_or_mappings_invalid")
+	}
+	if in.Status != 1 && in.Status != 2 {
+		return 0, inputerror.Invalid("identity.source_status_invalid")
+	}
+	if in.SyncInterval < 300 || in.SyncInterval > 86400 || in.StaleSeconds < 60 || in.StaleSeconds > 3600 || in.MaxRevokePercent < 0 || in.MaxRevokePercent > 100 {
+		return 0, inputerror.Invalid("identity.sync_settings_invalid")
+	}
+	tenant := bizctx.TenantID(ctx)
+	id := in.Id
+	err := protection.GrantChange(ctx, tenant, true, func(ctx context.Context, tx gdb.TX) error {
+		// 增删映射会改变成员经映射得到的角色，与移出成员、停用角色一样先取租户级授权锁，再读成员字段做放宽检查。
+
+		var previous entity.AdminIdentitySource
+		var previousOrganization *directory.OrganizationConfig
+
+		var err error
+		previous, err = sourceTx(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if previous.Version != in.Version || previous.Kind != in.Kind {
+			return inputerror.Invalid("identity.kind_change_conflict")
+		}
+		old, err := sourceConfig(ctx, previous)
+		if err != nil {
+			return err
+		}
+		previousOrganization = old.Organization
+		if in.Kind == "saml" && in.Config.Federation != nil && old.Federation != nil {
+			if in.Config.AppID == "" {
+				in.Config.AppID = old.AppID
+			}
+			if in.Config.Federation.SAML.Certificate == "" {
+				in.Config.Federation.SAML.Certificate = old.Federation.SAML.Certificate
+			}
+		}
+		in.Config, err = inheritIdentitySecrets(in.Kind, old, in.Config)
+		if err != nil {
+			return err
+		}
+		// Application or directory authority cannot be silently swapped underneath stable identity bindings.
+		authorityChanged := old.AppID != in.Config.AppID || old.CorpID != in.Config.CorpID || old.LDAPURL != in.Config.LDAPURL || old.IDAttr != in.Config.IDAttr || old.IssuerURL != in.Config.IssuerURL || federationAuthorityChanged(old, in.Config)
+		if authorityChanged || samlSigningCertChanged(old, in.Config) {
+			n, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: id}).Count()
+			if err != nil {
+				return err
+			}
+			if n > 0 && authorityChanged {
+				return inputerror.Invalid("identity.bound_change_requires_new_source")
+			}
+			// IdP 证书是 SAML 断言的信任根：换成自己的证书就能伪造任意已绑定账号的登录。
+			// 证书到期轮换是正常运维，已有绑定时只允许内置管理员更换。
+			if n > 0 {
+				admin, err := systemguard.ActorIsBuiltinAdminTx(ctx, tx, tenant)
+				if err != nil {
+					return err
+				}
+				if !admin {
+					return inputerror.New(consts.CodeNoPermission, "identity.idp_cert_change_forbidden")
+				}
+			}
+		}
+
+		in.Config.Kind = in.Kind
+		if !sameOrganizationConfig(previousOrganization, in.Config.Organization) {
+			if err := requireOrganizationManager(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if err := validateOrganizationTx(ctx, tx, id, in.Config); err != nil {
+			return err
+		}
+		if in.Kind == "saml" && in.Config.AppID == "" {
+			in.Config.AppID = "urn:vogo:saml:" + tenant + ":" + strconv.FormatInt(id, 10)
+		}
+		// 目录包的配置校验返回按编码创建的报错，原样返回，按请求语言渲染。
+		if err := directory.PrepareSAML(&in.Config); err != nil {
+			return err
+		}
+		if err := in.Config.Validate(); err != nil {
+			return err
+		}
+		// 保存、发起登录、SAML 跳转共用同一份回调列表（identitySourceCallbacks），三处的校验口径不会分叉。
+		for _, target := range identitySourceCallbacks(in.Config) {
+			if err := identityCallbackTrustedTx(ctx, tx, tenant, target); err != nil {
+				return err
+			}
+		}
+		if in.AutoCreate && (len(in.Config.AllowedGroups) == 0 || len(in.Mappings) == 0) {
+			return inputerror.Invalid("identity.auto_create_requires_scope")
+		}
+		if in.Config.DataOnly() && (in.AutoCreate || len(in.Mappings) > 0 || len(in.Config.AllowedGroups) > 0) {
+			return inputerror.Invalid("identity.hr_source_no_accounts")
+		}
+		roles := []int64{}
+		seen := map[string]bool{}
+		for _, mapping := range in.Mappings {
+			key := mapping.ExternalGroup + ":" + strconv.FormatInt(mapping.RoleId, 10)
+			if mapping.ExternalGroup == "" || mapping.RoleId <= 0 || seen[key] {
+				return inputerror.Invalid("identity.role_mappings_invalid")
+			}
+			seen[key] = true
+			roles = append(roles, mapping.RoleId)
+		}
+		if len(roles) > 0 {
+			// 已保存的映射可能指向之后被删除的角色，修改其他设置时不能因此保存失败；只校验这次新增的映射。
+			added, err := addedIdentityMappingRolesTx(ctx, tx, id, in.Mappings)
+			if err != nil {
+				return err
+			}
+			if err := systemguard.EnsureTenantRoleIdsAssignable(ctx, tenant, added); err != nil {
+				return err
+			}
+			protected, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenant}).WhereIn("id", roles).Where("is_builtin", true).Count()
+			if err != nil {
+				return err
+			}
+			if protected > 0 {
+				return inputerror.Invalid("identity.builtin_admin_role_forbidden")
+			}
+		}
+		if err := ensureMappedSourceSaveScopeTx(ctx, tx, in.Mappings, in.Status); err != nil {
+			return err
+		}
+		regrantsAll := (previous.Status != consts.StatusEnabled && in.Status == consts.StatusEnabled || in.AutoCreate && !previous.AutoCreate)
+		if err := EnsureIdentityMappingRolesGrantableTx(ctx, tx, tenant, id, in.Mappings, regrantsAll); err != nil {
+			return err
+		}
+		if err := EnsureIdentityMappingRemovalWithinActorTx(ctx, tx, tenant, id, in.Mappings); err != nil {
+			return err
+		}
+		encrypted, err := identityJSON(ctx, tenant, id, IdentityConfigPurpose, in.Config)
+		if err != nil {
+			return err
+		}
+		values := do.AdminIdentitySource{Name: strings.TrimSpace(in.Name), Kind: in.Kind, Status: in.Status, Version: previous.Version + 1, Settings: encrypted, AutoCreate: in.AutoCreate, SyncInterval: in.SyncInterval, StaleSeconds: in.StaleSeconds, MaxRevokePercent: in.MaxRevokePercent, UpdatedBy: bizctx.UserID(ctx), NextSyncAt: gtime.Now()}
+		if in.Config.LoginOnly() {
+			values.NextSyncAt = nil
+		}
+
+		err = pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: id, Version: in.Version}).Data(values).Update())
+
 		if err != nil {
 			return err
 		}
@@ -533,7 +661,7 @@ func revokeSourceSessionsAndGrantsTx(ctx context.Context, tx gdb.TX, tenant stri
 }
 
 // SetStatus 在列表上启用或停用身份源，按版本拒绝过期修改；与保存配置一样换新版本并收回会话和授权。
-func (s *sIdentitySource) SetStatus(ctx context.Context, id, version int64, status int) error {
+func (s *Service) SetStatus(ctx context.Context, id, version int64, status int) error {
 	if err := identityPermission(ctx, "manage"); err != nil {
 		return err
 	}
@@ -569,7 +697,7 @@ func (s *sIdentitySource) SetStatus(ctx context.Context, id, version int64, stat
 	})
 }
 
-func (s *sIdentitySource) Test(ctx context.Context, id int64, username, password string) (string, error) {
+func (s *Service) Test(ctx context.Context, id int64, username, password string) (string, error) {
 	if err := identityPermission(ctx, "test"); err != nil {
 		return "", err
 	}
@@ -626,3 +754,5 @@ func identityTestAuthenticate(ctx context.Context, source entity.AdminIdentitySo
 	}
 	return err
 }
+
+var configSvc = systemconfig.New()

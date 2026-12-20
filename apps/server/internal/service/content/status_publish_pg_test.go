@@ -43,8 +43,8 @@ func TestPublishingKeepsTheFirstPublishTimePostgres(t *testing.T) {
 			return err
 		}
 		for id, setStatus := range map[int64]func(int) error{
-			article:  func(status int) error { return Cms().ArticleStatus(ctx, []int64{article}, status) },
-			document: func(status int) error { return Cms().DocumentStatus(ctx, []int64{document}, status) },
+			article:  func(status int) error { return New().ArticleStatus(ctx, []int64{article}, status) },
+			document: func(status int) error { return New().DocumentStatus(ctx, []int64{document}, status) },
 		} {
 			state := func() (int, string, error) {
 				row, err := dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: consts.DefaultTenantId, Id: id}).Fields("status, published_at::text AS published_at").One()
@@ -91,26 +91,26 @@ func TestBatchPublicationValidatesTypeAndStatePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if Cms().ArticleStatus(ctx, []int64{a, d}, 1) == nil || Cms().DocumentStatus(ctx, []int64{d, a}, 1) == nil {
+		if New().ArticleStatus(ctx, []int64{a, d}, 1) == nil || New().DocumentStatus(ctx, []int64{d, a}, 1) == nil {
 			return fmt.Errorf("article and document ids were accepted together")
 		}
-		if Cms().ArticleStatus(ctx, []int64{a, b}, 2) == nil {
+		if New().ArticleStatus(ctx, []int64{a, b}, 2) == nil {
 			return fmt.Errorf("drafts cannot be taken offline")
 		}
-		if err := Cms().ArticleStatus(ctx, []int64{a}, 1); err != nil {
+		if err := New().ArticleStatus(ctx, []int64{a}, 1); err != nil {
 			return err
 		}
-		if err := Cms().ArticleStatus(ctx, []int64{a}, 2); err != nil {
+		if err := New().ArticleStatus(ctx, []int64{a}, 2); err != nil {
 			return err
 		}
 		// 一次操作中包含重新上线的文章和第一次发布的草稿。
-		if err := Cms().ArticleStatus(ctx, []int64{b, a, a}, 1); err != nil {
+		if err := New().ArticleStatus(ctx, []int64{b, a, a}, 1); err != nil {
 			return err
 		}
 		count, err := dao.CmsArticle.Ctx(ctx).TX(tx).WhereIn("id", []int64{a, b, d}).Where("status", 1).WhereNotNull("published_at").Count()
 		if err != nil || count != 2 {
 			return fmt.Errorf("expected two published articles: %d, %v", count, err)
 		}
-		return Cms().ArticleStatus(ctx, []int64{a, b}, 2)
+		return New().ArticleStatus(ctx, []int64{a, b}, 2)
 	})
 }

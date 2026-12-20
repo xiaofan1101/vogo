@@ -19,9 +19,11 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 	"github.com/gogf/gf/v2/util/guid"
 
-	commonAPI "vogo/api/admin/common"
-	configCenterAPI "vogo/api/admin/configcenter"
-	systemAPI "vogo/api/admin/system"
+	attachmentv1 "vogo/api/admin/common/attachment/v1"
+	itemv1 "vogo/api/admin/configcenter/item/v1"
+	inboxv1 "vogo/api/admin/system/inbox/v1"
+	rolev1 "vogo/api/admin/system/role/v1"
+	userv1 "vogo/api/admin/system/user/v1"
 	"vogo/internal/consts"
 	"vogo/internal/library/fieldpolicy"
 	systemaccess "vogo/internal/service/system/access"
@@ -34,14 +36,14 @@ var guardBindingRoutes = []struct {
 	key string
 	req any
 }{
-	{"POST /admin/user/status", systemAPI.UserStatusReq{}},
-	{"POST /admin/role/status", systemAPI.RoleStatusReq{}},
-	{"POST /admin/user/dept", systemAPI.UserDeptReq{}},
-	{"POST /admin/user/edit", systemAPI.UserEditReq{}},
-	{"POST /admin/role/permissions", systemAPI.RolePermissionSaveReq{}},
-	{"POST /admin/config-center/items/save", configCenterAPI.ItemSaveReq{}},
-	{"GET /admin/notice/inbox", systemAPI.NoticeInboxListReq{}},
-	{"GET /admin/attachment/download", commonAPI.AttachmentDownloadReq{}},
+	{"POST /admin/user/status", userv1.StatusReq{}},
+	{"POST /admin/role/status", rolev1.StatusReq{}},
+	{"POST /admin/user/dept", userv1.DeptReq{}},
+	{"POST /admin/user/create", userv1.CreateReq{Fields: userv1.Fields{}}},
+	{"POST /admin/role/permissions/create", rolev1.CreateReq{Fields: rolev1.Fields{}}},
+	{"POST /admin/config-center/items/create", itemv1.CreateReq{Fields: itemv1.Fields{}}},
+	{"GET /admin/notice/inbox", inboxv1.GetListReq{}},
+	{"GET /admin/attachment/download", attachmentv1.DownloadReq{}},
 }
 
 const guardViewCtxKey = "fieldGuardView"

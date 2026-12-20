@@ -31,23 +31,23 @@ func TestCronConfirmUnknownResultPostgres(t *testing.T) {
 	unknown := insertCronLogFixture(t, ctx, tenant, taskID, handler, cronUnknown)
 	failed := insertCronLogFixture(t, ctx, tenant, taskID, handler, cronFailed)
 
-	if err := Cron().ConfirmLog(ctx, unknown, false, " "); err == nil {
+	if err := NewCronService().ConfirmLog(ctx, unknown, false, " "); err == nil {
 		t.Fatal("confirming an unknown result requires a note")
 	}
-	if err := Cron().ConfirmLog(ctx, unknown, false, "外部系统核对未生效"); err != nil {
+	if err := NewCronService().ConfirmLog(ctx, unknown, false, "外部系统核对未生效"); err != nil {
 		t.Fatal(err)
 	}
 	// 请求链路里日志详情运行在租户事务内。
 	var item *model.CronLogItem
 	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		item, err = Cron().LogDetail(ctx, unknown)
+		item, err = NewCronService().LogDetail(ctx, unknown)
 		return err
 	})
 	if item.Status != cronFailed || item.ConfirmRemark != "外部系统核对未生效" || item.ConfirmedBy != actor || item.ConfirmedAt == nil {
 		t.Fatalf("confirmed result must be recorded with who and why, got %+v", item)
 	}
-	if err := Cron().ConfirmLog(ctx, failed, true, "误报"); err == nil || !strings.Contains(err.Error(), "结果未知") {
+	if err := NewCronService().ConfirmLog(ctx, failed, true, "误报"); err == nil || !strings.Contains(err.Error(), "结果未知") {
 		t.Fatalf("only unknown results can be confirmed, got %v", err)
 	}
 }

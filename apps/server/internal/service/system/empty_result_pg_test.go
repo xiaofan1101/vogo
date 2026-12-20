@@ -31,7 +31,7 @@ import (
 
 func TestEmptyAttachmentDeleteQueuePostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	item, found, claimed, err := systemattachment.Attachment().ClaimAttachmentDeleteQueueItem(context.Background(), tenantID)
+	item, found, claimed, err := systemattachment.Default().ClaimAttachmentDeleteQueueItem(context.Background(), tenantID)
 	if err != nil || found || claimed || item.Id != 0 {
 		t.Fatalf("empty queue: id=%d found=%v claimed=%v err=%v", item.Id, found, claimed, err)
 	}
@@ -70,7 +70,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 			return err
 		}},
 		{"current profile", "用户不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := systemuser.User().GetCurrentProfile(ctx)
+			_, err := systemuser.Default().GetCurrentProfile(ctx)
 			return err
 		}},
 		{"export actor", "会话已过期", func(ctx context.Context, tx gdb.TX) error {
@@ -106,14 +106,14 @@ func TestAttachmentQueueClaimBoundariesPostgres(t *testing.T) {
 		queueID, taskTenantID, attachmentID, path, locator); err != nil {
 		t.Fatal(err)
 	}
-	if _, found, claimed, err := systemattachment.Attachment().ClaimAttachmentDeleteQueueItem(ctx, emptyTenantID); err != nil || found || claimed {
+	if _, found, claimed, err := systemattachment.Default().ClaimAttachmentDeleteQueueItem(ctx, emptyTenantID); err != nil || found || claimed {
 		t.Fatalf("another tenant's task must not be claimed: found=%v claimed=%v err=%v", found, claimed, err)
 	}
 	err = tenancy.Service().WithTenantContext(ctx, taskTenantID, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.QueryContext(ctx, "SELECT id FROM sys_attachment_delete_queue WHERE tenant_id=$1 AND id=$2 FOR UPDATE", taskTenantID, queueID); err != nil {
 			return err
 		}
-		if _, found, claimed, err := systemattachment.Attachment().ClaimAttachmentDeleteQueueItem(context.Background(), taskTenantID); err != nil || found || claimed {
+		if _, found, claimed, err := systemattachment.Default().ClaimAttachmentDeleteQueueItem(context.Background(), taskTenantID); err != nil || found || claimed {
 			t.Errorf("a locked task must be skipped: found=%v claimed=%v err=%v", found, claimed, err)
 		}
 		return nil
@@ -121,11 +121,11 @@ func TestAttachmentQueueClaimBoundariesPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, found, claimed, err := systemattachment.Attachment().ClaimAttachmentDeleteQueueItem(ctx, taskTenantID)
+	item, found, claimed, err := systemattachment.Default().ClaimAttachmentDeleteQueueItem(ctx, taskTenantID)
 	if err != nil || !found || !claimed || item.Id != queueID || item.LeaseAt == nil {
 		t.Fatalf("claim after empty tenant: item=%+v found=%v claimed=%v err=%v", item, found, claimed, err)
 	}
-	if _, found, claimed, err := systemattachment.Attachment().ClaimAttachmentDeleteQueueItem(ctx, taskTenantID); err != nil || found || claimed {
+	if _, found, claimed, err := systemattachment.Default().ClaimAttachmentDeleteQueueItem(ctx, taskTenantID); err != nil || found || claimed {
 		t.Fatalf("an active lease must not be claimed twice: found=%v claimed=%v err=%v", found, claimed, err)
 	}
 }
@@ -139,7 +139,7 @@ func TestSingleRecordQueriesPreserveDatabaseErrorsPostgres(t *testing.T) {
 	}{
 
 		{"user info", func(ctx context.Context, tx gdb.TX) error {
-			_, err := systemuser.User().GetUserInfo(ctx, bizctx.UserID(ctx))
+			_, err := systemuser.Default().GetUserInfo(ctx, bizctx.UserID(ctx))
 			return err
 		}},
 	} {

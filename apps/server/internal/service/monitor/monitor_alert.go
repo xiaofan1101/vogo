@@ -151,7 +151,7 @@ func parseMonitorAlertTime(value string) (*gtime.Time, error) {
 	return gtime.NewFromTime(parsed), nil
 }
 
-func (s *sMonitor) AlertRuleList(ctx context.Context, input *model.MonitorAlertRuleListInput) (*model.MonitorAlertRuleListOutput, error) {
+func (s *MonitorService) AlertRuleList(ctx context.Context, input *model.MonitorAlertRuleListInput) (*model.MonitorAlertRuleListOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorAlertRuleListOutput{Items: []model.MonitorAlertRuleItem{}}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -191,81 +191,102 @@ func (s *sMonitor) AlertRuleList(ctx context.Context, input *model.MonitorAlertR
 	return output, err
 }
 
-func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertRuleSaveInput) (int64, error) {
+func prepareMonitorAlertRule(ctx context.Context, tenantId string, ruleId int64, input *model.MonitorAlertRuleCreateInput) (do.MonitorAlertRule, []string, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.Metric = strings.TrimSpace(input.Metric)
 	input.Comparator = strings.TrimSpace(input.Comparator)
 	if input.Name == "" {
-		return 0, monitorAlertInputError("monitor.rule_name_required")
+		return do.MonitorAlertRule{}, nil, monitorAlertInputError("monitor.rule_name_required")
 	}
 	if _, ok := monitorAlertMetrics[input.Metric]; !ok {
-		return 0, monitorAlertInputError("monitor.metric_unsupported")
+		return do.MonitorAlertRule{}, nil, monitorAlertInputError("monitor.metric_unsupported")
 	}
 	if _, ok := monitorAlertComparators[input.Comparator]; !ok {
-		return 0, monitorAlertInputError("monitor.comparator_unsupported")
+		return do.MonitorAlertRule{}, nil, monitorAlertInputError("monitor.comparator_unsupported")
 	}
 	if input.WindowMinutes < 1 || input.WindowMinutes > 1440 || input.ConsecutiveHits < 1 || input.ConsecutiveHits > 60 ||
 		input.CooldownSeconds < minMonitorAlertCooldownSeconds || input.CooldownSeconds > 604800 {
-		return 0, monitorAlertInputError("monitor.rule_range_invalid")
+		return do.MonitorAlertRule{}, nil, monitorAlertInputError("monitor.rule_range_invalid")
 	}
 	channels, receivers, err := normalizeMonitorAlertTargets(input.Channels, input.Receivers)
 	if err != nil {
-		return 0, err
+		return do.MonitorAlertRule{}, nil, err
 	}
 	silencedUntil, err := parseMonitorAlertTime(input.SilencedUntil)
 	if err != nil {
-		return 0, err
+		return do.MonitorAlertRule{}, nil, err
 	}
 	if input.Status != 1 && input.Status != 2 {
-		return 0, monitorAlertInputError("monitor.rule_status_invalid")
+		return do.MonitorAlertRule{}, nil, monitorAlertInputError("monitor.rule_status_invalid")
 	}
 
-	tenantId := bizctx.TenantIDOrDefault(ctx)
-	userId := bizctx.UserID(ctx)
-	// 与权限中间件的约定一致：id 不大于 0 一律按新建处理，由服务端生成 ID。
-	ruleId := input.Id
-	if ruleId <= 0 {
-		ruleId = snowflake.GenID()
-	}
 	encrypted, err := envelope.EncryptJSONObject(ctx, tenantId, ruleId, PurposeMonitorAlertRuleReceiver, map[string]any{"values": receivers})
+	if err != nil {
+		return do.MonitorAlertRule{}, nil, err
+	}
+	data := do.MonitorAlertRule{Name: input.Name, Metric: input.Metric, Comparator: input.Comparator,
+		Threshold: input.Threshold, WindowMinutes: input.WindowMinutes, ConsecutiveHits: input.ConsecutiveHits,
+		CooldownSeconds: input.CooldownSeconds, Channels: gjson.New(channels), Receivers: gjson.New(encrypted),
+		SilencedUntil: silencedUntil, Status: input.Status, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
+	return data, receivers, nil
+}
+
+func (s *MonitorService) AlertRuleCreate(ctx context.Context, input *model.MonitorAlertRuleCreateInput) (int64, error) {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	ruleId := snowflake.GenID()
+	data, receivers, err := prepareMonitorAlertRule(ctx, tenantId, ruleId, input)
 	if err != nil {
 		return 0, err
 	}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		data := do.MonitorAlertRule{Name: input.Name, Metric: input.Metric, Comparator: input.Comparator,
-			Threshold: input.Threshold, WindowMinutes: input.WindowMinutes, ConsecutiveHits: input.ConsecutiveHits,
-			CooldownSeconds: input.CooldownSeconds, Channels: gjson.New(channels), Receivers: gjson.New(encrypted),
-			SilencedUntil: silencedUntil, Status: input.Status, Remark: input.Remark, UpdatedBy: userId}
 		if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, monitorEmailReceivers(receivers)); err != nil {
 			return err
 		}
-		if input.Id > 0 {
-			result, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: input.Id, TenantId: tenantId}).Data(data).Update()
-			if err != nil {
-				return err
-			}
-			affected, _ := result.RowsAffected()
-			if affected == 0 {
-				return monitorAlertInputError("monitor.rule_not_found")
-			}
-			if input.Status != 1 {
-				return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, []int64{input.Id}, monitorDeliveryRuleDisabledKey)
-			}
-			return nil
-		}
+
 		if err := ensureMonitorAlertRuleCapacityTx(ctx, tx, tenantId); err != nil {
 			return err
 		}
 		data.Id = ruleId
 		data.TenantId = tenantId
-		data.CreatedBy = userId
+		data.CreatedBy = bizctx.UserID(ctx)
 		_, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Data(data).Insert()
 		return err
 	})
 	return ruleId, err
 }
 
-func (s *sMonitor) AlertRuleDelete(ctx context.Context, ids []int64) error {
+func (s *MonitorService) AlertRuleUpdate(ctx context.Context, input *model.MonitorAlertRuleUpdateInput) (int64, error) {
+	if input.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	ruleId := input.Id
+	data, receivers, err := prepareMonitorAlertRule(ctx, tenantId, ruleId, &input.MonitorAlertRuleCreateInput)
+	if err != nil {
+		return 0, err
+	}
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, monitorEmailReceivers(receivers)); err != nil {
+			return err
+		}
+
+		result, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: input.Id, TenantId: tenantId}).Data(data).Update()
+		if err != nil {
+			return err
+		}
+		affected, _ := result.RowsAffected()
+		if affected == 0 {
+			return monitorAlertInputError("monitor.rule_not_found")
+		}
+		if input.Status != 1 {
+			return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, []int64{input.Id}, monitorDeliveryRuleDisabledKey)
+		}
+		return nil
+	})
+	return ruleId, err
+}
+
+func (s *MonitorService) AlertRuleDelete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -302,7 +323,7 @@ func (s *sMonitor) AlertRuleDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sMonitor) AlertRuleStatus(ctx context.Context, ids []int64, status int) error {
+func (s *MonitorService) AlertRuleStatus(ctx context.Context, ids []int64, status int) error {
 	if status != 1 && status != 2 {
 		return monitorAlertInputError("monitor.rule_status_invalid")
 	}
@@ -328,7 +349,7 @@ func (s *sMonitor) AlertRuleStatus(ctx context.Context, ids []int64, status int)
 	})
 }
 
-func (s *sMonitor) AlertRuleSilence(ctx context.Context, ids []int64, until string) error {
+func (s *MonitorService) AlertRuleSilence(ctx context.Context, ids []int64, until string) error {
 	silencedUntil, err := parseMonitorAlertTime(until)
 	if err != nil {
 		return err
@@ -359,7 +380,7 @@ func (s *sMonitor) AlertRuleSilence(ctx context.Context, ids []int64, until stri
 	})
 }
 
-func (s *sMonitor) AlertChannelTest(ctx context.Context, channel, receiver string) (string, error) {
+func (s *MonitorService) AlertChannelTest(ctx context.Context, channel, receiver string) (string, error) {
 	channels, receivers, err := normalizeMonitorAlertTargets([]string{channel}, []string{receiver})
 	if err != nil {
 		return "", err

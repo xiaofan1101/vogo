@@ -41,7 +41,7 @@ func insertSyncOrgUnit(ctx context.Context, tx gdb.TX, sourceID int64, externalI
 }
 
 func listedSyncItems(ctx context.Context, runID int64) (string, int, error) {
-	items, total, err := IdentitySource().Items(ctx, model.IdentityQuery{RunId: runID})
+	items, total, err := New().Items(ctx, model.IdentityQuery{RunId: runID})
 	if err != nil {
 		return "", 0, err
 	}
@@ -110,7 +110,7 @@ func TestIdentitySyncDetailsFollowDataScopePostgres(t *testing.T) {
 		if listed, total, err := listedSyncItems(ctx, loginRun); err != nil || total != 2 || listed != "user:bound-inside,user:unbound" {
 			return fmt.Errorf("login sync details must follow the account list rules, got total=%d listed=%s err=%v", total, listed, err)
 		}
-		units, err := IdentitySource().OrganizationUnits(ctx, hrSource)
+		units, err := New().OrganizationUnits(ctx, hrSource)
 		if err != nil {
 			return err
 		}
@@ -124,7 +124,7 @@ func TestIdentitySyncDetailsFollowDataScopePostgres(t *testing.T) {
 		if _, total, err := listedSyncItems(ctx, hrRun); err != nil || total != 6 {
 			return fmt.Errorf("the all-data scope must see every sync detail, got total=%d err=%v", total, err)
 		}
-		if units, err := IdentitySource().OrganizationUnits(ctx, hrSource); err != nil || len(units) != 2 {
+		if units, err := New().OrganizationUnits(ctx, hrSource); err != nil || len(units) != 2 {
 			return fmt.Errorf("the all-data scope must see every organization unit, got %d (%v)", len(units), err)
 		}
 		return nil
@@ -152,7 +152,7 @@ func TestIdentitySyncDetailsHidePersonNamesTheOperatorCannotViewPostgres(t *test
 		if err != nil {
 			return err
 		}
-		items, _, err := IdentitySource().Items(ctx, model.IdentityQuery{RunId: runID})
+		items, _, err := New().Items(ctx, model.IdentityQuery{RunId: runID})
 		if err != nil {
 			return err
 		}

@@ -26,7 +26,7 @@ vi.mock('@vben/access', () => ({
 vi.mock('#/api/system/dept', () => ({ getDeptListApi: api.dept }));
 vi.mock('#/api/system/post', () => ({ getPostListApi: api.post }));
 vi.mock('#/api/system/role', () => ({ getRoleListApi: api.role }));
-vi.mock('#/api/system/user', () => ({ editUserApi: api.edit }));
+vi.mock('#/api/system/user', () => ({ createUserApi: api.edit, updateUserApi: api.edit }));
 vi.mock('#/api/system/dict-data', () => ({
   getDictOptionsApi: vi.fn().mockResolvedValue({ items: {} }),
 }));

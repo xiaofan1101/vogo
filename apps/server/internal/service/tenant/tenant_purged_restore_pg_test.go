@@ -47,7 +47,7 @@ func TestAPurgedTenantsArchiveCanBeDownloadedButNotRestoredPostgres(t *testing.T
 	archiveID := deleteTenantAndFindArchive(t, ctx, tenantID)
 	purgeTenantNow(t, ctx, tenantID)
 
-	_, err := tenantbackup.TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: archiveID})
+	_, err := tenantbackup.Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: archiveID})
 	if e := bizfixture.ExpectClientError(err, "backup.tenant_purged_cannot_restore"); e != nil {
 		t.Fatal(e)
 	}
@@ -59,14 +59,14 @@ func TestAPurgedTenantsArchiveCanBeDownloadedButNotRestoredPostgres(t *testing.T
 		t.Errorf("the purged tenant must stay deleted and purged, got %v", state.Map())
 	}
 
-	list, err := tenantbackup.TenantBackup().List(ctx, &model.TenantBackupListInput{Page: 1, PageSize: 10, TenantId: tenantID})
+	list, err := tenantbackup.Default().List(ctx, &model.TenantBackupListInput{Page: 1, PageSize: 10, TenantId: tenantID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(list.Items) != 1 || list.Items[0].Id != archiveID || list.Items[0].Restorable {
 		t.Fatalf("the backup list must show the purged tenant's archive as download-only, got %+v", list.Items)
 	}
-	download, err := tenantbackup.TenantBackup().Download(ctx, archiveID)
+	download, err := tenantbackup.Default().Download(ctx, archiveID)
 	if err != nil {
 		t.Fatalf("the purged tenant's archive must stay downloadable: %v", err)
 	}
@@ -85,7 +85,7 @@ func TestRestoringATenantWhilePurgingIsRejectedPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := tenantbackup.TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: archiveID})
+	_, err := tenantbackup.Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: archiveID})
 	if e := bizfixture.ExpectClientError(err, "backup.tenant_purging"); e != nil {
 		t.Fatal(e)
 	}
@@ -96,7 +96,7 @@ func TestRestoringATenantWhilePurgingIsRejectedPostgres(t *testing.T) {
 	if !state["deleted"].Bool() || state["archive_status"].String() != "purging" {
 		t.Errorf("the tenant being purged must stay deleted and purging, got %v", state.Map())
 	}
-	list, err := tenantbackup.TenantBackup().List(ctx, &model.TenantBackupListInput{Page: 1, PageSize: 10, TenantId: tenantID})
+	list, err := tenantbackup.Default().List(ctx, &model.TenantBackupListInput{Page: 1, PageSize: 10, TenantId: tenantID})
 	if err != nil {
 		t.Fatal(err)
 	}

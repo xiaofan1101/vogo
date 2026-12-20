@@ -20,29 +20,32 @@ func TestNoticeEditRequiresStatusPermissionToChangeStatusPostgres(t *testing.T) 
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:notice:add", "system:notice:edit"}); err != nil {
 			return err
 		}
-		edit := func(id int64, status int) error {
-			return Notice().Edit(ctx, &model.NoticeEditInput{Id: id, Title: "公告", Content: "内容", Type: 1, TargetType: "all", Status: status})
+		create := func(status int) error {
+			return NewNoticeService().Create(ctx, &model.NoticeCreateInput{Title: "公告", Content: "内容", Type: 1, TargetType: "all", Status: status})
 		}
-		if err := edit(0, 1); err == nil {
+		update := func(id int64, status int) error {
+			return NewNoticeService().Update(ctx, &model.NoticeUpdateInput{Id: id, NoticeCreateInput: model.NoticeCreateInput{Title: "公告", Content: "内容", Type: 1, TargetType: "all", Status: status}})
+		}
+		if err := create(1); err == nil {
 			return fmt.Errorf("creating an active notice without system:notice:status succeeded")
 		}
-		if err := edit(0, 2); err != nil {
+		if err := create(2); err != nil {
 			return fmt.Errorf("creating a disabled notice must stay allowed: %w", err)
 		}
 		id, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{CreatedBy: f.Actor}).OrderDesc("id").Value("id")
 		if err != nil || id.Int64() == 0 {
 			return fmt.Errorf("the disabled notice was not saved (err=%v)", err)
 		}
-		if err := edit(id.Int64(), 1); err == nil {
+		if err := update(id.Int64(), 1); err == nil {
 			return fmt.Errorf("activating a notice through edit without system:notice:status succeeded")
 		}
-		if err := edit(id.Int64(), 2); err != nil {
+		if err := update(id.Int64(), 2); err != nil {
 			return fmt.Errorf("editing a disabled notice must stay allowed: %w", err)
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:notice:edit", "system:notice:status"}); err != nil {
 			return err
 		}
-		if err := edit(id.Int64(), 1); err != nil {
+		if err := update(id.Int64(), 1); err != nil {
 			return fmt.Errorf("an editor with system:notice:status must be able to save and activate: %w", err)
 		}
 		return nil
@@ -55,7 +58,7 @@ func TestActiveNoticeEditsRequireStatusPermissionPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:notice:add", "system:notice:status"}); err != nil {
 			return err
 		}
-		if err := Notice().Edit(ctx, &model.NoticeEditInput{Title: "已启用", Content: "内容", Type: 1, TargetType: "all", Status: 1}); err != nil {
+		if err := NewNoticeService().Create(ctx, &model.NoticeCreateInput{Title: "已启用", Content: "内容", Type: 1, TargetType: "all", Status: 1}); err != nil {
 			return err
 		}
 		id, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{CreatedBy: f.Actor}).OrderDesc("id").Value("id")
@@ -65,7 +68,7 @@ func TestActiveNoticeEditsRequireStatusPermissionPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:notice:edit"}); err != nil {
 			return err
 		}
-		if err := Notice().Edit(ctx, &model.NoticeEditInput{Id: id.Int64(), Title: "编辑员改写", Content: "改写", Type: 1, TargetType: "all", Status: 1}); err == nil {
+		if err := NewNoticeService().Update(ctx, &model.NoticeUpdateInput{Id: id.Int64(), NoticeCreateInput: model.NoticeCreateInput{Title: "编辑员改写", Content: "改写", Type: 1, TargetType: "all", Status: 1}}); err == nil {
 			return fmt.Errorf("an editor without system:notice:status rewrote an active notice")
 		}
 		title, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{Id: id.Int64()}).Value("title")

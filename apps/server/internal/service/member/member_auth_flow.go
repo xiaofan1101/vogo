@@ -122,7 +122,7 @@ func memberCheckFlowProvider(f entity.TenantMemberOauthFlow, p memberResolvedPro
 	return nil
 }
 
-func (s *sMemberAuth) Start(ctx context.Context, in model.MemberAuthStartInput) (*model.MemberAuthStartOutput, error) {
+func (s *MemberAuthService) Start(ctx context.Context, in model.MemberAuthStartInput) (*model.MemberAuthStartOutput, error) {
 	tenant, err := memberPublicTenant(ctx)
 	if err != nil {
 		return nil, err
@@ -137,7 +137,7 @@ func (s *sMemberAuth) Start(ctx context.Context, in model.MemberAuthStartInput) 
 		return nil, err
 	}
 	if in.Purpose == "bind" || in.Purpose == "reauth" {
-		if in.Auth.TenantId != tenant || !Member().matchPortalMemberSession(ctx, tenant, in.Auth.MemberId, in.Auth.SessionId, in.Auth.SessionVersion) {
+		if in.Auth.TenantId != tenant || !s.memberSvc.matchPortalMemberSession(ctx, tenant, in.Auth.MemberId, in.Auth.SessionId, in.Auth.SessionVersion) {
 			return nil, memberSessionExpiredError()
 		}
 	}
@@ -146,7 +146,7 @@ func (s *sMemberAuth) Start(ctx context.Context, in model.MemberAuthStartInput) 
 	}
 	return s.startFlow(ctx, tenant, in)
 }
-func (s *sMemberAuth) startFlow(ctx context.Context, tenant string, in model.MemberAuthStartInput) (*model.MemberAuthStartOutput, error) {
+func (s *MemberAuthService) startFlow(ctx context.Context, tenant string, in model.MemberAuthStartInput) (*model.MemberAuthStartOutput, error) {
 	id := snowflake.GenID()
 	entry, err := memberoauth.Random()
 	if err != nil {
@@ -211,7 +211,7 @@ func (s *sMemberAuth) startFlow(ctx context.Context, tenant string, in model.Mem
 }
 
 // Entry runs on the central login origin. The cookie is created there, never on the tenant's behalf.
-func (s *sMemberAuth) Entry(ctx context.Context, ticket, browser string) (string, string, error) {
+func (s *MemberAuthService) Entry(ctx context.Context, ticket, browser string) (string, string, error) {
 	loc, err := memberGetRoute(ctx, "entry", ticket)
 	if err != nil {
 		return "", "", err
@@ -256,7 +256,7 @@ func (s *sMemberAuth) Entry(ctx context.Context, ticket, browser string) (string
 }
 
 // Apple POST receipts cannot use a Lax cookie. Resume consumes the receipt only after a top-level GET restores it.
-func (s *sMemberAuth) AppleReceive(ctx context.Context, state, code string, appID int64) (string, error) {
+func (s *MemberAuthService) AppleReceive(ctx context.Context, state, code string, appID int64) (string, error) {
 	loc, err := memberGetRoute(ctx, "state", state)
 	if err != nil {
 		return "", err
@@ -313,21 +313,21 @@ func memberAppRef(p memberResolvedProvider) int64 {
 	return p.Row.Id
 }
 
-func (s *sMemberAuth) Callback(ctx context.Context, provider string, appID int64, state, code, browser string) (string, error) {
+func (s *MemberAuthService) Callback(ctx context.Context, provider string, appID int64, state, code, browser string) (string, error) {
 	loc, err := memberGetRoute(ctx, "state", state)
 	if err != nil {
 		return "", err
 	}
 	return s.exchangeFlow(ctx, loc, provider, appID, "started", state, code, browser)
 }
-func (s *sMemberAuth) Resume(ctx context.Context, ticket, browser string) (string, error) {
+func (s *MemberAuthService) Resume(ctx context.Context, ticket, browser string) (string, error) {
 	loc, err := memberGetRoute(ctx, "resume", ticket)
 	if err != nil {
 		return "", err
 	}
 	return s.exchangeFlow(ctx, loc, "apple", 0, "callback_received", ticket, "", browser)
 }
-func (s *sMemberAuth) exchangeFlow(ctx context.Context, loc memberFlowLocator, provider string, appID int64, expected, proof, code, browser string) (string, error) {
+func (s *MemberAuthService) exchangeFlow(ctx context.Context, loc memberFlowLocator, provider string, appID int64, expected, proof, code, browser string) (string, error) {
 	if !memberoauth.ValidChallenge(browser) {
 		return "", memberAuthError("member_auth.browser_mismatch")
 	}

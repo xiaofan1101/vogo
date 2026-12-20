@@ -460,7 +460,7 @@ func (s *Service) resolveEnrollmentAuth(ctx context.Context, token, tenantID, en
 		result.Ticket = &claims
 		return result, nil
 	}
-	identity, err := jobcenter.JobCenter().AuthenticateAgent(ctx, token)
+	identity, err := s.jobCenterSvc.AuthenticateAgent(ctx, token)
 	if err != nil {
 		return enrollmentAuth{}, err
 	}

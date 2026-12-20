@@ -20,7 +20,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/service/system/protection"
 	systemsession "vogo/internal/service/system/session"
@@ -87,7 +86,7 @@ func tenantAdminCandidatesTx(ctx context.Context, tx gdb.TX, tenantID string) ([
 }
 
 // AdminCandidates 列出平台可以为其重置密码的租户用户。
-func (s *sTenant) AdminCandidates(ctx context.Context, tenantID string) (*model.TenantAdminCandidatesOutput, error) {
+func (s *TenantService) AdminCandidates(ctx context.Context, tenantID string) (*model.TenantAdminCandidatesOutput, error) {
 	if err := ensureTenantAdminPasswordPermission(ctx); err != nil {
 		return nil, err
 	}
@@ -118,7 +117,7 @@ func (s *sTenant) AdminCandidates(ctx context.Context, tenantID string) (*model.
 // 并给该用户发站内信。临时密码只在返回值里出现一次，不写日志和审计。
 // 一并清除二次验证：来找平台重置密码的管理员常常连验证器也丢了，只换密码仍然登录不了；平台本来就能接管租户，
 // 清除不扩大平台的权限。账号原来开启了二次验证时，返回值和站内信都会说明，提醒本人登录后重新开启。
-func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userID int64, clearIPAllowlist bool, operatorCode string) (*model.TenantAdminPasswordResetOutput, error) {
+func (s *TenantService) ResetAdminPassword(ctx context.Context, tenantID string, userID int64, clearIPAllowlist bool, operatorCode string) (*model.TenantAdminPasswordResetOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -177,7 +176,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 			return err
 		}
 		if clearIPAllowlist {
-			if ipAllowlistCleared, err = systemconfig.Config().ClearAdminIPAllowlistTx(ctx, tx, tenantID); err != nil {
+			if ipAllowlistCleared, err = s.configSvc.ClearAdminIPAllowlistTx(ctx, tx, tenantID); err != nil {
 				return err
 			}
 		}

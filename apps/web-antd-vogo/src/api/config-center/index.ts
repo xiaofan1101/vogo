@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -205,8 +206,12 @@ export function getConfigAppsApi(params: ListOrder & Record<string, any> = {}) {
   });
 }
 
-export function saveConfigAppApi(data: Record<string, any>) {
-  return requestClient.post<{ id: string }>(`${base}/apps/save`, data);
+export function createConfigAppApi(data: CreatePayload<Record<string, any>>) {
+  return requestClient.post<{ id: string }>(`${base}/apps/create`, data);
+}
+
+export function updateConfigAppApi(data: UpdatePayload<Record<string, any>>) {
+  return requestClient.post<{ id: string }>(`${base}/apps/update`, data);
 }
 
 export function deleteConfigAppApi(ids: string[]) {
@@ -223,8 +228,12 @@ export function getConfigEnvironmentsApi(appId: string) {
   });
 }
 
-export function saveConfigEnvironmentApi(data: Record<string, any>) {
-  return requestClient.post<{ id: string }>(`${base}/environments/save`, data);
+export function createConfigEnvironmentApi(data: CreatePayload<Record<string, any>>) {
+  return requestClient.post<{ id: string }>(`${base}/environments/create`, data);
+}
+
+export function updateConfigEnvironmentApi(data: UpdatePayload<Record<string, any>>) {
+  return requestClient.post<{ id: string }>(`${base}/environments/update`, data);
 }
 
 export function deleteConfigEnvironmentApi(id: string) {
@@ -237,8 +246,12 @@ export function getConfigClustersApi(environmentId: string) {
   });
 }
 
-export function saveConfigClusterApi(data: Record<string, any>) {
-  return requestClient.post<{ id: string }>(`${base}/clusters/save`, data);
+export function createConfigClusterApi(data: CreatePayload<Record<string, any>>) {
+  return requestClient.post<{ id: string }>(`${base}/clusters/create`, data);
+}
+
+export function updateConfigClusterApi(data: UpdatePayload<Record<string, any>>) {
+  return requestClient.post<{ id: string }>(`${base}/clusters/update`, data);
 }
 
 export function deleteConfigClusterApi(id: string) {
@@ -251,8 +264,12 @@ export function getConfigNamespacesApi(clusterId: string) {
   });
 }
 
-export function saveConfigNamespaceApi(data: ConfigCenterApi.NamespaceSaveInput) {
-  return requestClient.post<{ id: string }>(`${base}/namespaces/save`, data);
+export function createConfigNamespaceApi(data: CreatePayload<ConfigCenterApi.NamespaceSaveInput>) {
+  return requestClient.post<{ id: string }>(`${base}/namespaces/create`, data);
+}
+
+export function updateConfigNamespaceApi(data: UpdatePayload<ConfigCenterApi.NamespaceSaveInput>) {
+  return requestClient.post<{ id: string }>(`${base}/namespaces/update`, data);
 }
 
 export function deleteConfigNamespaceApi(id: string) {
@@ -272,8 +289,12 @@ export function getPublicNamespacesApi(targetClusterId: string) {
   );
 }
 
-export function saveNamespaceLinkApi(data: Record<string, any>) {
-  return requestClient.post<{ id: string }>(`${base}/namespace-links/save`, data);
+export function createNamespaceLinkApi(data: CreatePayload<Record<string, any>>) {
+  return requestClient.post<{ id: string }>(`${base}/namespace-links/create`, data);
+}
+
+export function updateNamespaceLinkApi(data: UpdatePayload<Record<string, any>>) {
+  return requestClient.post<{ id: string }>(`${base}/namespace-links/update`, data);
 }
 
 export function deleteNamespaceLinkApi(id: string) {
@@ -289,8 +310,12 @@ export function getConfigItemsApi(
   });
 }
 
-export function saveConfigItemApi(data: Record<string, any>) {
-  return requestClient.post<{ id: string }>(`${base}/items/save`, data);
+export function createConfigItemApi(data: CreatePayload<Record<string, any>>) {
+  return requestClient.post<{ id: string }>(`${base}/items/create`, data);
+}
+
+export function updateConfigItemApi(data: UpdatePayload<Record<string, any>>) {
+  return requestClient.post<{ id: string }>(`${base}/items/update`, data);
 }
 
 export function deleteConfigItemsApi(namespaceId: string, ids: string[]) {

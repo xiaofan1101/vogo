@@ -21,7 +21,6 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/objectstore"
 	"vogo/internal/model"
-	systemconfig "vogo/internal/service/system/config"
 )
 
 type AttachmentStorageDriver interface {
@@ -82,7 +81,7 @@ func AttachmentDriverFor(config StorageConfig) (AttachmentStorageDriver, error) 
 }
 
 func attachmentConfigStringTx(ctx context.Context, tx gdb.TX, tenantId, key, fallback string) (string, error) {
-	if value, ok, err := systemconfig.Config().RuntimeValueForTenantTx(ctx, tx, tenantId, key); err != nil {
+	if value, ok, err := configSvc.RuntimeValueForTenantTx(ctx, tx, tenantId, key); err != nil {
 		return "", err
 	} else if ok {
 		return value, nil
@@ -103,7 +102,7 @@ func attachmentConfigInt64Tx(ctx context.Context, tx gdb.TX, tenantId, key strin
 }
 
 func attachmentRuntimeInt64Strict(ctx context.Context, key string, fallback int64) (int64, error) {
-	value, err := systemconfig.Config().RuntimeStringStrict(ctx, key, strconv.FormatInt(fallback, 10))
+	value, err := configSvc.RuntimeStringStrict(ctx, key, strconv.FormatInt(fallback, 10))
 	if err != nil {
 		return 0, err
 	}
@@ -265,7 +264,7 @@ func (s objectAttachmentStorage) Plan(ctx context.Context, tenantId string, atta
 // 对象登记的类型只对可预览的安全类型保留原类型，其余一律存为 application/octet-stream：桶公开读或有人直接访问对象地址时，
 // 也不会被浏览器当网页打开。
 func (s objectAttachmentStorage) Save(ctx context.Context, object *StoredAttachmentObject, locator AttachmentObjectLocator, source AttachmentUploadSource) error {
-	store, err := openLocatorObjectStoreWith(ctx, locator, storageCredentials{AccessKey: s.config.AccessKey, SecretKey: s.config.SecretKey})
+	store, err := openLocatorObjectStoreWith(ctx, locator, StorageCredentials{AccessKey: s.config.AccessKey, SecretKey: s.config.SecretKey})
 	if err != nil {
 		return err
 	}

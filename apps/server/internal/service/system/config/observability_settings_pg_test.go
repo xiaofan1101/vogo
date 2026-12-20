@@ -37,7 +37,7 @@ func platformObservabilityContext(t *testing.T) (context.Context, *[]observabili
 		return nil
 	}
 	t.Cleanup(func() {
-		if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: observabilityKeys}); err != nil {
+		if err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Reset: observabilityKeys}); err != nil {
 			t.Errorf("reset observability settings: %v", err)
 		}
 		applyObservabilitySettings = previous
@@ -63,7 +63,7 @@ func storedPlatformValue(t *testing.T, ctx context.Context, key string) string {
 func TestObservabilitySettingsDefaultToTheCodeDefaultsPostgres(t *testing.T) {
 	ctx, _ := platformObservabilityContext(t)
 
-	settings, err := Config().ObservabilitySettings(ctx)
+	settings, err := New().ObservabilitySettings(ctx)
 
 	if err != nil || settings != observability.DefaultSettings() {
 		t.Fatalf("ObservabilitySettings() = %+v, %v; want the defaults %+v", settings, err, observability.DefaultSettings())
@@ -75,34 +75,34 @@ func TestMetricsTokenIsEncryptedAndNeverShownPostgres(t *testing.T) {
 	ctx, applied := platformObservabilityContext(t)
 	token := strings.Repeat("t", 24) + strconv.FormatInt(snowflake.GenID(), 36)
 
-	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{MetricsTokenKey: token}}); err != nil {
+	if err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{MetricsTokenKey: token}}); err != nil {
 		t.Fatal(err)
 	}
 
 	if stored := storedPlatformValue(t, ctx, MetricsTokenKey); stored == "" || strings.Contains(stored, token) {
 		t.Fatalf("令牌必须加密保存，库里的值 %q", stored)
 	}
-	settings, err := Config().Settings(ctx)
+	settings, err := New().Settings(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if setting, ok := settingByKey(t, settings, MetricsTokenKey); !ok || setting.Value != "" || !setting.SecretSet || setting.Kind != string(KindSecret) {
 		t.Fatalf("页面只能看到已设置，看不到令牌: %+v", setting)
 	}
-	if loaded, err := Config().ObservabilitySettings(ctx); err != nil || loaded.Metrics.Token != token {
+	if loaded, err := New().ObservabilitySettings(ctx); err != nil || loaded.Metrics.Token != token {
 		t.Fatalf("指标端点必须拿到明文令牌, err=%v", err)
 	}
 	if len(*applied) == 0 || (*applied)[len(*applied)-1].Metrics.Token != token {
 		t.Fatal("保存后必须立即把新令牌下发给指标端点")
 	}
 
-	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{MetricsTokenKey}}); err != nil {
+	if err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Reset: []string{MetricsTokenKey}}); err != nil {
 		t.Fatal(err)
 	}
-	if loaded, err := Config().ObservabilitySettings(ctx); err != nil || loaded.Metrics.Token != "" {
+	if loaded, err := New().ObservabilitySettings(ctx); err != nil || loaded.Metrics.Token != "" {
 		t.Fatalf("恢复默认后令牌必须清除, err=%v", err)
 	}
-	changes, err := Config().Changes(ctx, model.ConfigChangeListInput{Key: MetricsTokenKey, Page: 1, PageSize: 10})
+	changes, err := New().Changes(ctx, model.ConfigChangeListInput{Key: MetricsTokenKey, Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestMetricsTokenIsEncryptedAndNeverShownPostgres(t *testing.T) {
 func TestSecretSettingRejectsAnEmptyValuePostgres(t *testing.T) {
 	ctx, _ := platformObservabilityContext(t)
 
-	err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{MetricsTokenKey: ""}})
+	err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{MetricsTokenKey: ""}})
 
 	if err == nil || !strings.Contains(err.Error(), "「清除」") {
 		t.Fatalf("SaveSettings() = %v, want a hint to clear it instead", err)
@@ -141,25 +141,25 @@ func TestMetricsAddressBeyondLoopbackNeedsATokenPostgres(t *testing.T) {
 	ctx, applied := platformObservabilityContext(t)
 	token := strings.Repeat("k", 32)
 
-	err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{MetricsAddressKey: "10.0.0.8:9464"}})
+	err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{MetricsAddressKey: "10.0.0.8:9464"}})
 	if err == nil || !strings.Contains(err.Error(), "访问令牌") {
 		t.Fatalf("没有令牌时 SaveSettings() = %v, want a token error", err)
 	}
-	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{MetricsAddressKey: "10.0.0.8:9464", MetricsTokenKey: token}}); err != nil {
+	if err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{MetricsAddressKey: "10.0.0.8:9464", MetricsTokenKey: token}}); err != nil {
 		t.Fatalf("同时提交地址和令牌应当成功: %v", err)
 	}
 	if last := (*applied)[len(*applied)-1]; last.Metrics.Address != "10.0.0.8:9464" || last.Metrics.Token != token {
 		t.Fatalf("保存后下发的设置 = %v", last)
 	}
-	err = Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{MetricsTokenKey}})
+	err = New().UpdateSettings(ctx, model.ConfigUpdateInput{Reset: []string{MetricsTokenKey}})
 	if err == nil || !strings.Contains(err.Error(), "访问令牌") {
 		t.Fatalf("监听内网地址时清除令牌 SaveSettings() = %v, want a token error", err)
 	}
-	err = Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{MetricsTokenKey: "short"}})
+	err = New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{MetricsTokenKey: "short"}})
 	if err == nil || !strings.Contains(err.Error(), "至少 32 个字符") {
 		t.Fatalf("令牌太短 SaveSettings() = %v", err)
 	}
-	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{MetricsEnabledKey: "false"}, Reset: []string{MetricsTokenKey}}); err != nil {
+	if err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{MetricsEnabledKey: "false"}, Reset: []string{MetricsTokenKey}}); err != nil {
 		t.Fatalf("关闭指标端点时可以清除令牌: %v", err)
 	}
 }
@@ -172,10 +172,10 @@ func TestObservabilitySettingsReadEverySavedValuePostgres(t *testing.T) {
 		TracingSamplePercentKey: "100", TracingServiceNameKey: "vogo-staging",
 	}
 
-	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: values}); err != nil {
+	if err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: values}); err != nil {
 		t.Fatal(err)
 	}
-	settings, err := Config().ObservabilitySettings(ctx)
+	settings, err := New().ObservabilitySettings(ctx)
 
 	want := observability.Settings{
 		Metrics: observability.MetricsSettings{Address: "127.0.0.1:19464"},
@@ -190,7 +190,7 @@ func TestObservabilitySettingsReadEverySavedValuePostgres(t *testing.T) {
 func TestTenantsCannotSeeOrChangeObservabilitySettingsPostgres(t *testing.T) {
 	ctx, _ := tenantConfigContext(t)
 
-	settings, err := Config().Settings(ctx)
+	settings, err := New().Settings(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestTenantsCannotSeeOrChangeObservabilitySettingsPostgres(t *testing.T) {
 			t.Fatalf("租户不应看到 %s", key)
 		}
 	}
-	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{MetricsTokenKey: strings.Repeat("x", 32)}}); err == nil {
+	if err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{MetricsTokenKey: strings.Repeat("x", 32)}}); err == nil {
 		t.Fatal("租户不能修改平台的指标令牌")
 	}
 }

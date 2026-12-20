@@ -18,7 +18,7 @@ import (
 func TestMemberImportRejectsExistingUsernamesBeforeHashingPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		existing := fmt.Sprintf("import_member_%d", snowflake.GenID())
-		if err := Member().Edit(ctx, &model.MemberEditInput{Username: existing, Password: "Member-Pass-9274!", Status: 1}); err != nil {
+		if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: existing, Password: "Member-Pass-9274!", Status: 1}); err != nil {
 			return err
 		}
 		fresh := fmt.Sprintf("import_member_fresh_%d", snowflake.GenID())
@@ -27,7 +27,7 @@ func TestMemberImportRejectsExistingUsernamesBeforeHashingPostgres(t *testing.T)
 			strings.ToUpper(existing) + ",weak",
 			fresh + ",Member-Pass-9274!",
 		}, "\n")
-		result, err := Member().ImportCSV(ctx, strings.NewReader(csv))
+		result, err := NewMemberService().ImportCSV(ctx, strings.NewReader(csv))
 		if err != nil {
 			return err
 		}

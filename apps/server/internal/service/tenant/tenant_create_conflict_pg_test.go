@@ -37,8 +37,7 @@ func TestTenantEditWithUnknownOrDeletedIdIsRejectedPostgres(t *testing.T) {
 						return err
 					}
 				}
-				_, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: tenantID, Name: "自定义租户号", ContactName: "联系人", PackageId: pkg,
-					ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: consts.TenantStatusEnabled})
+				_, err = Default().Update(ctx, &model.TenantUpdateInput{Id: tenantID, TenantCreateInput: model.TenantCreateInput{Name: "自定义租户号", ContactName: "联系人", PackageId: pkg, ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: consts.TenantStatusEnabled}})
 				if reason, _, ok := inputerror.ClientText(ctx, err); !ok || reason != "tenant.not_found" {
 					return fmt.Errorf("editing with an unknown or deleted tenant id must return tenant.not_found, got %v", err)
 				}
@@ -71,14 +70,17 @@ func TestTenantDomainUsedByAnotherTenantIsRejectedPostgres(t *testing.T) {
 				if _, err = tx.ExecContext(ctx, "UPDATE public.tenant SET domain=$2 WHERE id=$1", owner, domain); err != nil {
 					return err
 				}
-				input := &model.TenantEditInput{Name: "域名冲突", ContactName: "联系人", PackageId: pkg, Domain: strings.ToUpper(domain),
+				input := &model.TenantCreateInput{Name: "域名冲突", ContactName: "联系人", PackageId: pkg, Domain: strings.ToUpper(domain),
 					ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: consts.TenantStatusEnabled}
 				if !isCreate {
-					if input.Id, err = insertGuardTenantTx(ctx, tx, pkg, consts.TenantStatusEnabled); err != nil {
-						return err
+					tenantID, insertErr := insertGuardTenantTx(ctx, tx, pkg, consts.TenantStatusEnabled)
+					if insertErr != nil {
+						return insertErr
 					}
+					_, err = Default().Update(ctx, &model.TenantUpdateInput{Id: tenantID, TenantCreateInput: *input})
+				} else {
+					_, err = Default().Create(ctx, input)
 				}
-				_, err = Tenant().Edit(ctx, input)
 				if reason, _, ok := inputerror.ClientText(ctx, err); !ok || reason != "tenant.domain_taken" {
 					return fmt.Errorf("a domain used by another tenant must return tenant.domain_taken, got %v", err)
 				}

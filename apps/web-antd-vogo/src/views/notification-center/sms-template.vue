@@ -9,12 +9,13 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createSmsTemplateApi,
   deleteSmsTemplateApi,
   getSmsTemplateListApi,
   previewSmsApi,
-  saveSmsTemplateApi,
   sendSmsApi,
   setSmsTemplateStatusApi,
+  updateSmsTemplateApi,
 } from '#/api/notification-center/sms';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
@@ -150,7 +151,10 @@ async function save() {
   }
   saving.value = true;
   try {
-    await saveSmsTemplateApi(form);
+    const { id: recordId, ...writeFields } = form;
+    await (recordId
+      ? updateSmsTemplateApi({ ...writeFields, id: recordId })
+      : createSmsTemplateApi(writeFields));
     message.success($t('operations.common.operationSuccess'));
     open.value = false;
     await loadData();

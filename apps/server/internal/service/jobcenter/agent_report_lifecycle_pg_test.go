@@ -79,7 +79,7 @@ func (r agentRun) pollTx(ctx context.Context, tx gdb.TX, agent jobmodel.AgentIde
 		AND a.tenant_id=$1 AND e.job_id=$2 AND a.status='queued' AND a.available_at>NOW()`, consts.DefaultTenantId, r.job); err != nil {
 		return nil, err
 	}
-	output, err := JobCenter().AgentPoll(ctx, agent, jobmodel.AgentPollInput{
+	output, err := Default().AgentPoll(ctx, agent, jobmodel.AgentPollInput{
 		AgentId: agent.AgentId, Environment: agent.EnvironmentCode, AvailableSlots: 1, Capabilities: []string{"http"},
 	})
 	if err != nil || len(output.Assignments) == 0 {
@@ -117,10 +117,10 @@ func agentCompleteInput(agent jobmodel.AgentIdentity, assignment jobmodel.AgentA
 
 // runAttemptTx 让 agent 上报开始，再按 status 上报完成。
 func runAttemptTx(ctx context.Context, agent jobmodel.AgentIdentity, assignment jobmodel.AgentAssignment, status string, retryable bool, message string) error {
-	if err := JobCenter().AgentStart(ctx, agent, agentStartInput(agent, assignment)); err != nil {
+	if err := Default().AgentStart(ctx, agent, agentStartInput(agent, assignment)); err != nil {
 		return err
 	}
-	return JobCenter().AgentComplete(ctx, agent, agentCompleteInput(agent, assignment, status, retryable, message))
+	return Default().AgentComplete(ctx, agent, agentCompleteInput(agent, assignment, status, retryable, message))
 }
 
 func readAttemptsTx(ctx context.Context, tx gdb.TX, executionID int64) ([]entity.JobExecutionAttempt, error) {
@@ -157,7 +157,7 @@ func TestAgentStartAndRenewKeepTheAttemptRunningPostgres(t *testing.T) {
 			return err
 		}
 		agent := run.agents[0]
-		if _, err = JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: run.job, OperatorId: f.Actor}); err != nil {
+		if _, err = Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: run.job, OperatorId: f.Actor}); err != nil {
 			return err
 		}
 		assignment, err := run.claimTx(ctx, tx, agent)
@@ -166,16 +166,16 @@ func TestAgentStartAndRenewKeepTheAttemptRunningPostgres(t *testing.T) {
 		}
 		stale := agentStartInput(agent, assignment)
 		stale.LeaseToken++
-		if err = bizfixture.ExpectClientError(JobCenter().AgentStart(ctx, agent, stale), "job.lease_invalid"); err != nil {
+		if err = bizfixture.ExpectClientError(Default().AgentStart(ctx, agent, stale), "job.lease_invalid"); err != nil {
 			return fmt.Errorf("a start report carrying another lease token must be rejected: %w", err)
 		}
 		startedFrom := time.Now()
-		if err = JobCenter().AgentStart(ctx, agent, agentStartInput(agent, assignment)); err != nil {
+		if err = Default().AgentStart(ctx, agent, agentStartInput(agent, assignment)); err != nil {
 			return err
 		}
 		startedTo := time.Now()
 		// Agent 断线重连后会重发开始上报：重复的上报直接接受，不改已写的开始时间和截止时间。
-		if err = JobCenter().AgentStart(ctx, agent, agentStartInput(agent, assignment)); err != nil {
+		if err = Default().AgentStart(ctx, agent, agentStartInput(agent, assignment)); err != nil {
 			return fmt.Errorf("a repeated start report must be accepted: %w", err)
 		}
 		attempts, err := readAttemptsTx(ctx, tx, assignment.ExecutionId)
@@ -212,7 +212,7 @@ func TestAgentStartAndRenewKeepTheAttemptRunningPostgres(t *testing.T) {
 			return err
 		}
 		renew := func(leaseToken int64) (*jobmodel.AgentRenewOutput, error) {
-			return JobCenter().AgentRenew(ctx, agent, jobmodel.AgentRenewInput{AgentId: agent.AgentId,
+			return Default().AgentRenew(ctx, agent, jobmodel.AgentRenewInput{AgentId: agent.AgentId,
 				Items: []jobmodel.AgentLeaseRef{{AttemptId: assignment.AttemptId, LeaseToken: leaseToken}}})
 		}
 		renewedFrom := time.Now()
@@ -224,7 +224,7 @@ func TestAgentStartAndRenewKeepTheAttemptRunningPostgres(t *testing.T) {
 		if len(renewed.Items) != 1 || !renewed.Items[0].Accepted {
 			return fmt.Errorf("the lease holder's renewal must be accepted, got %+v", renewed.Items)
 		}
-		lease := time.Duration(JobCenter().runtimeConfig().LeaseSeconds) * time.Second
+		lease := time.Duration(Default().runtimeConfig().LeaseSeconds) * time.Second
 		if attempts, err = readAttemptsTx(ctx, tx, assignment.ExecutionId); err != nil {
 			return err
 		}
@@ -267,7 +267,7 @@ func TestAgentFailureRetriesOnAnotherAgentUnderFailoverPostgres(t *testing.T) {
 			return err
 		}
 		failing, standby := run.agents[0], run.agents[1]
-		if _, err = JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: run.job, OperatorId: f.Actor}); err != nil {
+		if _, err = Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: run.job, OperatorId: f.Actor}); err != nil {
 			return err
 		}
 		first, err := run.claimTx(ctx, tx, failing)
@@ -345,21 +345,21 @@ func TestShardedExecutionFinishesOnlyAfterTheLastShardPostgres(t *testing.T) {
 			return err
 		}
 		agent := run.agents[0]
-		if _, err = JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: run.job, OperatorId: f.Actor}); err != nil {
+		if _, err = Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: run.job, OperatorId: f.Actor}); err != nil {
 			return err
 		}
 		first, err := run.claimTx(ctx, tx, agent)
 		if err != nil {
 			return err
 		}
-		if err = JobCenter().AgentStart(ctx, agent, agentStartInput(agent, first)); err != nil {
+		if err = Default().AgentStart(ctx, agent, agentStartInput(agent, first)); err != nil {
 			return err
 		}
 		// 环境配置是串行策略，同一任务同时只跑一个尝试：第一片没结束，第二片领不到。
 		if early, err := run.pollTx(ctx, tx, agent); err != nil || early != nil {
 			return fmt.Errorf("a serial job must not dispatch its second shard while the first runs: claimed=%v err=%v", early, err)
 		}
-		if err = JobCenter().AgentComplete(ctx, agent, agentCompleteInput(agent, first, jobmodel.ExecutionStatusSucceeded, false, "")); err != nil {
+		if err = Default().AgentComplete(ctx, agent, agentCompleteInput(agent, first, jobmodel.ExecutionStatusSucceeded, false, "")); err != nil {
 			return err
 		}
 		execution, err := readExecutionTx(ctx, tx, first.ExecutionId)

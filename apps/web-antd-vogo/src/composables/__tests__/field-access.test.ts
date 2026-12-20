@@ -28,7 +28,7 @@ const contract: FieldAccess = {
     'job-center:execution': { successShards: 'hidden' },
   },
   routes: {
-    'POST /admin/user/edit': {
+    'POST /admin/user/update': {
       resource: 'system:user',
       inputs: {
         phone: 'system:user.phone',
@@ -158,7 +158,7 @@ describe('effective field permissions', () => {
       profile: { note: 'readonly', city: 'A' },
       contacts: [{ phone: 'hidden', name: 'Contact' }],
     };
-    expect(fieldAwarePayload('post', '/admin/user/edit', draft)).toEqual({
+    expect(fieldAwarePayload('post', '/admin/user/update', draft)).toEqual({
       id: draft.id,
       gender: 0,
       profile: { city: 'A' },
@@ -167,7 +167,7 @@ describe('effective field permissions', () => {
     expect(draft.phone).toBe('private');
     expect(draft.profile.note).toBe('readonly');
     expect(draft.contacts[0]?.phone).toBe('hidden');
-    expect(fieldAwarePayload('post', '/admin/member/edit', draft)).toBe(draft);
+    expect(fieldAwarePayload('post', '/admin/member/update', draft)).toBe(draft);
   });
 
   it('uses resource-specific visibility and distinguishes readonly from hidden controls', async () => {
@@ -205,6 +205,6 @@ describe('effective field permissions', () => {
     await refreshFieldAccess();
     finishOld({ modes: {}, routes: {} });
     await old;
-    expect(fieldAwarePayload('post', '/admin/user/edit', { phone: 'private' })).toEqual({});
+    expect(fieldAwarePayload('post', '/admin/user/update', { phone: 'private' })).toEqual({});
   });
 });

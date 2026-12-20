@@ -20,7 +20,6 @@ import (
 	"vogo/internal/model/entity"
 	membermenu "vogo/internal/service/member/menuaccess"
 	membersessions "vogo/internal/service/member/sessioncache"
-	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/utility/batchids"
@@ -63,7 +62,7 @@ func memberSessionExpiredError() error {
 	return inputerror.New(consts.CodeNotLoggedIn, "member.session_expired")
 }
 
-func (s *sMember) PortalUpdateProfile(ctx context.Context, input *model.MemberPortalUpdateProfileInput) error {
+func (s *MemberService) PortalUpdateProfile(ctx context.Context, input *model.MemberPortalUpdateProfileInput) error {
 	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId, input.SessionVersion) {
 		return memberSessionExpiredError()
 	}
@@ -100,7 +99,7 @@ const (
 	portalChangePasswordWindowSeconds = 300
 )
 
-func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberPortalChangePasswordInput) error {
+func (s *MemberService) PortalChangePassword(ctx context.Context, input *model.MemberPortalChangePasswordInput) error {
 	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId, input.SessionVersion) {
 		return memberSessionExpiredError()
 	}
@@ -144,7 +143,7 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 }
 
 func memberTenantLocation(ctx context.Context, tenantId string) *time.Location {
-	name := strings.TrimSpace(systemconfig.Config().RuntimeStringForTenant(ctx, tenantId, "system.timezone", ""))
+	name := strings.TrimSpace(configSvc.RuntimeStringForTenant(ctx, tenantId, "system.timezone", ""))
 	if name != "" {
 		if location, err := time.LoadLocation(name); err == nil {
 			return location
@@ -153,14 +152,14 @@ func memberTenantLocation(ctx context.Context, tenantId string) *time.Location {
 	return time.Local
 }
 
-func (s *sMember) PortalCheckin(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberPortalCheckinOutput, error) {
+func (s *MemberService) PortalCheckin(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberPortalCheckinOutput, error) {
 	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
 	location := memberTenantLocation(ctx, auth.TenantId)
 	now := time.Now().In(location)
 	date := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
-	reward := int64(systemconfig.Config().RuntimeIntForTenant(ctx, auth.TenantId, "member.checkinPoints", 1))
+	reward := int64(s.configSvc.RuntimeIntForTenant(ctx, auth.TenantId, "member.checkinPoints", 1))
 	if reward < 0 {
 		reward = 0
 	}
@@ -197,7 +196,7 @@ func (s *sMember) PortalCheckin(ctx context.Context, auth model.MemberPortalAuth
 	return output, err
 }
 
-func (s *sMember) PortalCheckinStatus(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberPortalCheckinStatusOutput, error) {
+func (s *MemberService) PortalCheckinStatus(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberPortalCheckinStatusOutput, error) {
 	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
@@ -223,7 +222,7 @@ func (s *sMember) PortalCheckinStatus(ctx context.Context, auth model.MemberPort
 	return output, err
 }
 
-func (s *sMember) PortalPointsLogs(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalPointsLogOutput, error) {
+func (s *MemberService) PortalPointsLogs(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalPointsLogOutput, error) {
 	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
@@ -249,7 +248,7 @@ func (s *sMember) PortalPointsLogs(ctx context.Context, auth model.MemberPortalA
 	return output, err
 }
 
-func (s *sMember) PortalBalanceLogs(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalBalanceLogOutput, error) {
+func (s *MemberService) PortalBalanceLogs(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalBalanceLogOutput, error) {
 	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
@@ -272,7 +271,7 @@ func (s *sMember) PortalBalanceLogs(ctx context.Context, auth model.MemberPortal
 	return output, err
 }
 
-func (s *sMember) PortalNotices(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalNoticeOutput, error) {
+func (s *MemberService) PortalNotices(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalNoticeOutput, error) {
 	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}
@@ -308,7 +307,7 @@ func (s *sMember) PortalNotices(ctx context.Context, auth model.MemberPortalAuth
 	return output, err
 }
 
-func (s *sMember) PortalNoticeRead(ctx context.Context, auth model.MemberPortalAuthenticatedInput, ids []int64) error {
+func (s *MemberService) PortalNoticeRead(ctx context.Context, auth model.MemberPortalAuthenticatedInput, ids []int64) error {
 	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return memberSessionExpiredError()
 	}
@@ -326,7 +325,7 @@ func (s *sMember) PortalNoticeRead(ctx context.Context, auth model.MemberPortalA
 	})
 }
 
-func (s *sMember) PortalMenus(ctx context.Context, auth model.MemberPortalAuthenticatedInput) ([]model.MemberMenuItem, error) {
+func (s *MemberService) PortalMenus(ctx context.Context, auth model.MemberPortalAuthenticatedInput) ([]model.MemberMenuItem, error) {
 	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
 		return nil, memberSessionExpiredError()
 	}

@@ -19,7 +19,7 @@ import (
 // UnlockScreen 锁屏解锁、本人确认联系方式时由服务端核对当前账号的登录密码，浏览器不保存锁屏密码。
 // 与修改密码一样先限流（两者共用一份计数）再领取密码校验名额，持有会话的人不能借锁屏接口爆破密码；
 // 企业身份源账号没有本地密码，只能回登录页重新登录。
-func (s *sAuth) UnlockScreen(ctx context.Context, password string) error {
+func (s *Service) UnlockScreen(ctx context.Context, password string) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId, userId := requestContext.TenantID, requestContext.UserID
 	attempt, err := systemcredential.CurrentPasswordRate(ctx, tenantId, userId)

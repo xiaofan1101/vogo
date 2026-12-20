@@ -35,7 +35,7 @@ func triggerClaimTestJobTx(ctx context.Context, tx gdb.TX, actor, environmentID 
 	if err != nil {
 		return 0, err
 	}
-	output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: actor})
+	output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: actor})
 	if err != nil {
 		return 0, err
 	}
@@ -77,7 +77,7 @@ func TestClaimTakesOldestFirstAndStopsAtEnvironmentConcurrencyPostgres(t *testin
 		if _, err = triggerClaimTestJobTx(ctx, tx, f.Actor, other, 1, time.Minute); err != nil {
 			return err
 		}
-		if assignments, err := JobCenter().claimAgentAssignments(ctx, tx, claimTestIdentity(otherAgent, other), []string{"http"}, 1); err != nil || len(assignments) != 1 {
+		if assignments, err := Default().claimAgentAssignments(ctx, tx, claimTestIdentity(otherAgent, other), []string{"http"}, 1); err != nil || len(assignments) != 1 {
 			return fmt.Errorf("the other environment must claim its own attempt: assignments=%d err=%v", len(assignments), err)
 		}
 
@@ -97,14 +97,14 @@ func TestClaimTakesOldestFirstAndStopsAtEnvironmentConcurrencyPostgres(t *testin
 		if err != nil {
 			return err
 		}
-		assignments, err := JobCenter().claimAgentAssignments(ctx, tx, claimTestIdentity(agent, limited), []string{"http"}, 3)
+		assignments, err := Default().claimAgentAssignments(ctx, tx, claimTestIdentity(agent, limited), []string{"http"}, 3)
 		if err != nil {
 			return err
 		}
 		if got := claimedExecutionIDs(assignments); len(got) != 2 || got[0] != oldest || got[1] != middle {
 			return fmt.Errorf("claim must take the oldest available attempts and stop at max_concurrency=2: got %v, want [%d %d]", got, oldest, middle)
 		}
-		if assignments, err = JobCenter().claimAgentAssignments(ctx, tx, claimTestIdentity(agent, limited), []string{"http"}, 3); err != nil || len(assignments) != 0 {
+		if assignments, err = Default().claimAgentAssignments(ctx, tx, claimTestIdentity(agent, limited), []string{"http"}, 3); err != nil || len(assignments) != 0 {
 			return fmt.Errorf("a full environment must not hand out more attempts: assignments=%d err=%v", len(assignments), err)
 		}
 		// 在途的一条结束后空出一个并发，剩下的那条才能领到。
@@ -112,7 +112,7 @@ func TestClaimTakesOldestFirstAndStopsAtEnvironmentConcurrencyPostgres(t *testin
 			consts.DefaultTenantId, oldest); err != nil {
 			return err
 		}
-		if assignments, err = JobCenter().claimAgentAssignments(ctx, tx, claimTestIdentity(agent, limited), []string{"http"}, 3); err != nil {
+		if assignments, err = Default().claimAgentAssignments(ctx, tx, claimTestIdentity(agent, limited), []string{"http"}, 3); err != nil {
 			return err
 		}
 		if got := claimedExecutionIDs(assignments); len(got) != 1 || got[0] != newest {
@@ -137,7 +137,7 @@ func TestClaimRunsShardsOfASerialJobOneAtATimePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		assignments, err := JobCenter().claimAgentAssignments(ctx, tx, claimTestIdentity(agent, environment), []string{"http"}, 2)
+		assignments, err := Default().claimAgentAssignments(ctx, tx, claimTestIdentity(agent, environment), []string{"http"}, 2)
 		if err != nil {
 			return err
 		}
@@ -149,7 +149,7 @@ func TestClaimRunsShardsOfASerialJobOneAtATimePostgres(t *testing.T) {
 			consts.DefaultTenantId, assignments[0].AttemptId); err != nil {
 			return err
 		}
-		if assignments, err = JobCenter().claimAgentAssignments(ctx, tx, claimTestIdentity(agent, environment), []string{"http"}, 2); err != nil {
+		if assignments, err = Default().claimAgentAssignments(ctx, tx, claimTestIdentity(agent, environment), []string{"http"}, 2); err != nil {
 			return err
 		}
 		if len(assignments) != 1 || assignments[0].ExecutionId != execution || assignments[0].ShardIndex == first {

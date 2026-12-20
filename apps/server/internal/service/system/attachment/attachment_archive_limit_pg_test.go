@@ -27,7 +27,7 @@ func TestAttachmentArchiveAllowsOneDownloadPerAccountPostgres(t *testing.T) {
 		}
 		entered, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 		go func() {
-			done <- Attachment().DownloadArchive(ctx, []int64{id}, func(int64, time.Time) (io.Writer, error) {
+			done <- Default().DownloadArchive(ctx, []int64{id}, func(int64, time.Time) (io.Writer, error) {
 				close(entered)
 				<-release
 				return io.Discard, nil
@@ -41,7 +41,7 @@ func TestAttachmentArchiveAllowsOneDownloadPerAccountPostgres(t *testing.T) {
 			close(release)
 			return fmt.Errorf("the first archive did not reach the write step")
 		}
-		second := Attachment().DownloadArchive(ctx, []int64{id}, discardArchive)
+		second := Default().DownloadArchive(ctx, []int64{id}, discardArchive)
 		close(release)
 		if err := <-done; err != nil {
 			return fmt.Errorf("the first archive must finish, got %v", err)
@@ -49,7 +49,7 @@ func TestAttachmentArchiveAllowsOneDownloadPerAccountPostgres(t *testing.T) {
 		if second == nil || !strings.Contains(second.Error(), "已有打包下载") {
 			return fmt.Errorf("a second archive by the same account must be rejected while the first is running, got %v", second)
 		}
-		if err := Attachment().DownloadArchive(ctx, []int64{id}, discardArchive); err != nil {
+		if err := Default().DownloadArchive(ctx, []int64{id}, discardArchive); err != nil {
 			return fmt.Errorf("the account can archive again after the first one finished, got %v", err)
 		}
 		return nil
@@ -70,7 +70,7 @@ func TestAttachmentArchiveWriteHasADeadlineAndReleasesTheSlotPostgres(t *testing
 		}
 		started := time.Now()
 		var got time.Time
-		err = Attachment().DownloadArchive(ctx, []int64{id}, func(_ int64, deadline time.Time) (io.Writer, error) {
+		err = Default().DownloadArchive(ctx, []int64{id}, func(_ int64, deadline time.Time) (io.Writer, error) {
 			got = deadline
 			return deadlineExceededWriter{}, nil
 		})
@@ -81,10 +81,10 @@ func TestAttachmentArchiveWriteHasADeadlineAndReleasesTheSlotPostgres(t *testing
 			return fmt.Errorf("the write deadline must be %v after taking the slot, got %v (started %v)", attachmentArchiveTimeLimit, got, started)
 		}
 		refused := errors.New("deadline not supported")
-		if err := Attachment().DownloadArchive(ctx, []int64{id}, func(int64, time.Time) (io.Writer, error) { return nil, refused }); !errors.Is(err, refused) {
+		if err := Default().DownloadArchive(ctx, []int64{id}, func(int64, time.Time) (io.Writer, error) { return nil, refused }); !errors.Is(err, refused) {
 			return fmt.Errorf("a writer that cannot take the deadline must stop the download, got %v", err)
 		}
-		if err := Attachment().DownloadArchive(ctx, []int64{id}, discardArchive); err != nil {
+		if err := Default().DownloadArchive(ctx, []int64{id}, discardArchive); err != nil {
 			return fmt.Errorf("the slot must be released after a timed-out or refused write, got %v", err)
 		}
 		return nil

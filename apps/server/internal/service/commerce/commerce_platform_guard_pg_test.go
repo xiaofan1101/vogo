@@ -59,7 +59,7 @@ func TestOrdersCannotTargetThePlatformTenantPostgres(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_order WHERE tenant_id='default' AND package_id=$1", pkg)
 	})
-	if _, err := Commerce().OrderCreate(ctx, &model.CommerceOrderCreateInput{TenantId: consts.DefaultTenantId, PackageId: pkg, Months: 1}); err == nil || !strings.Contains(err.Error(), "平台租户") {
+	if _, err := New().OrderCreate(ctx, &model.CommerceOrderCreateInput{TenantId: consts.DefaultTenantId, PackageId: pkg, Months: 1}); err == nil || !strings.Contains(err.Error(), "平台租户") {
 		t.Fatalf("an order for the platform tenant must be rejected, got %v", err)
 	}
 }
@@ -68,18 +68,18 @@ func TestOrdersCannotTargetThePlatformTenantPostgres(t *testing.T) {
 func TestCommerceDocumentLinksMustBeWebAddressesPostgres(t *testing.T) {
 	ctx, _, _, order := commercePaidOrderFixture(t)
 	for _, address := range []string{"javascript:alert(document.domain)", "data:text/html,x", "//evil.example.com/x"} {
-		if _, err := Commerce().ContractSave(ctx, &model.CommerceContractSaveInput{OrderId: order, Name: "合同", AttachmentUrl: address}); err == nil {
+		if _, err := New().ContractCreate(ctx, &model.CommerceContractCreateInput{OrderId: order, Name: "合同", AttachmentUrl: address}); err == nil {
 			t.Fatalf("contract link %q must be rejected", address)
 		}
 	}
-	if _, err := Commerce().ContractSave(ctx, &model.CommerceContractSaveInput{OrderId: order, Name: "合同", AttachmentUrl: "https://files.example.com/contract.pdf"}); err != nil {
+	if _, err := New().ContractCreate(ctx, &model.CommerceContractCreateInput{OrderId: order, Name: "合同", AttachmentUrl: "https://files.example.com/contract.pdf"}); err != nil {
 		t.Fatalf("an https contract link must be accepted: %v", err)
 	}
-	invoice, err := Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
+	invoice, err := New().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = Commerce().InvoiceStatus(ctx, &model.CommerceInvoiceStatusInput{Id: invoice.Id, Status: "issued", InvoiceNo: "INV-1", FileUrl: "javascript:alert(1)"}); err == nil {
+	if _, err = New().InvoiceStatus(ctx, &model.CommerceInvoiceStatusInput{Id: invoice.Id, Status: "issued", InvoiceNo: "INV-1", FileUrl: "javascript:alert(1)"}); err == nil {
 		t.Fatal("an invoice file link with javascript: must be rejected")
 	}
 }
@@ -87,27 +87,27 @@ func TestCommerceDocumentLinksMustBeWebAddressesPostgres(t *testing.T) {
 // 修复前一张订单可以开多张发票，全额退款后仍能开票；已开的发票再提交一次“已开票”，号码和附件会被改写。
 func TestInvoicesAreCappedByTheOrderAndImmutableOnceIssuedPostgres(t *testing.T) {
 	ctx, tenant, _, order := commercePaidOrderFixture(t)
-	first, err := Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
+	first, err := New().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"}); err == nil {
+	if _, err = New().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"}); err == nil {
 		t.Fatal("a second invoice for a fully invoiced order must be rejected")
 	}
-	if _, err = Commerce().InvoiceStatus(ctx, &model.CommerceInvoiceStatusInput{Id: first.Id, Status: "issued", InvoiceNo: "INV-1"}); err != nil {
+	if _, err = New().InvoiceStatus(ctx, &model.CommerceInvoiceStatusInput{Id: first.Id, Status: "issued", InvoiceNo: "INV-1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = Commerce().InvoiceStatus(ctx, &model.CommerceInvoiceStatusInput{Id: first.Id, Status: "issued", InvoiceNo: "INV-2"}); err == nil {
+	if _, err = New().InvoiceStatus(ctx, &model.CommerceInvoiceStatusInput{Id: first.Id, Status: "issued", InvoiceNo: "INV-2"}); err == nil {
 		t.Fatal("an issued invoice must not be rewritten")
 	}
-	if _, err = Commerce().InvoiceStatus(ctx, &model.CommerceInvoiceStatusInput{Id: first.Id, Status: "voided"}); err != nil {
+	if _, err = New().InvoiceStatus(ctx, &model.CommerceInvoiceStatusInput{Id: first.Id, Status: "voided"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = g.DB().Exec(ctx, `INSERT INTO public.tenant_refund (id,tenant_id,order_id,amount_cents,status,refunded_at) VALUES ($1,$2,$3,1000,'success',NOW())`,
 		fmt.Sprintf("r%d", time.Now().UnixNano()), tenant, order); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"}); err == nil {
+	if _, err = New().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"}); err == nil {
 		t.Fatal("a fully refunded order must not be invoiced")
 	}
 }
@@ -150,7 +150,7 @@ func orderStatus(t *testing.T, order string) int {
 func TestClosingAnOrderClosesItAfterTheChannelPostgres(t *testing.T) {
 	ctx, _, order := pendingOrderFixture(t)
 	cfg, calls := wechatCloseTestChannel(t, http.StatusNoContent, http.StatusOK, `{"out_trade_no":"`+order+`","trade_state":"CLOSED","amount":{"total":500}}`)
-	result, err := (&sCommerce{}).closeOrder(ctx, order, []paymentProviderConfig{cfg, {Code: "alipay"}})
+	result, err := (New()).closeOrder(ctx, order, []paymentProviderConfig{cfg, {Code: "alipay"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestClosingAnOrderClosesItAfterTheChannelPostgres(t *testing.T) {
 func TestClosingAnOrderPaidAtTheChannelFulfilsItPostgres(t *testing.T) {
 	ctx, _, order := pendingOrderFixture(t)
 	cfg, _ := wechatCloseTestChannel(t, http.StatusBadRequest, http.StatusOK, `{"out_trade_no":"`+order+`","transaction_id":"wx-`+order+`","trade_state":"SUCCESS","amount":{"total":500}}`)
-	result, err := (&sCommerce{}).closeOrder(ctx, order, []paymentProviderConfig{cfg})
+	result, err := (New()).closeOrder(ctx, order, []paymentProviderConfig{cfg})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestClosingAnOrderPaidAtTheChannelFulfilsItPostgres(t *testing.T) {
 func TestClosingAnOrderKeepsItPendingWhenTheChannelFailsPostgres(t *testing.T) {
 	ctx, _, order := pendingOrderFixture(t)
 	cfg, _ := wechatCloseTestChannel(t, http.StatusServiceUnavailable, http.StatusOK, `{}`)
-	if _, err := (&sCommerce{}).closeOrder(ctx, order, []paymentProviderConfig{cfg}); err == nil {
+	if _, err := (New()).closeOrder(ctx, order, []paymentProviderConfig{cfg}); err == nil {
 		t.Fatal("the order must stay pending while the channel trade cannot be closed")
 	}
 	if orderStatus(t, order) != commerceOrderStatusPending {
@@ -193,7 +193,7 @@ func TestClosingAnOrderPaidConcurrentlyReportsItAsPaidPostgres(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	result, err := (&sCommerce{}).closeOrder(ctx, order, []paymentProviderConfig{cfg})
+	result, err := (New()).closeOrder(ctx, order, []paymentProviderConfig{cfg})
 	if err != nil {
 		t.Fatal(err)
 	}

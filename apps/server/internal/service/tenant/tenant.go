@@ -34,23 +34,30 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/menuseed"
+	backupservice "vogo/internal/service/tenant/backup"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
 
-// sTenant 的 newTenantId 是新增租户时生成租户号的函数，为空时用 generateTenantId。对外的 Tenant() 不设它；本包测试
+// TenantService 的 newTenantId 是新增租户时生成租户号的函数，为空时用 generateTenantId。对外的 Default() 不设它；本包测试
 // 另建一个设了它的实例，用自己指定的租户号新增租户（tenant_provision_pg_test.go 的 createAs）。
-type sTenant struct {
+type TenantService struct {
+	configSvc        *systemconfig.Service
+	tenantBackupSvc  *backupservice.TenantBackupService
+	tenantRuntimeSvc *tenantruntime.Service
+
 	newTenantId func() (string, error)
 }
 
-var tenantService = &sTenant{}
-
-func Tenant() *sTenant {
-	return tenantService
+var tenantService = &TenantService{
+	configSvc:        systemconfig.New(),
+	tenantBackupSvc:  backupservice.Default(),
+	tenantRuntimeSvc: tenantruntime.New(),
 }
+
+func Default() *TenantService { return tenantService }
 
 // tenantWithPackageModel 查未删除的租户并连上套餐（套餐已删除时名称为空）。两张表都有 deleted_at，GoFrame 自动加的
 // 软删除条件不带表别名会报列名歧义，所以关掉自动条件，显式按 t.deleted_at 过滤。
@@ -71,7 +78,7 @@ const tenantTaskRunningSQL = `(EXISTS (SELECT 1 FROM public.tenant_backup_record
 	OR EXISTS (SELECT 1 FROM public.tenant_member_restore x WHERE x.tenant_id = t.id AND x.status IN ('queued','running')))`
 
 // List 获取租户分页列表
-func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.TenantListOutput, error) {
+func (s *TenantService) List(ctx context.Context, req *model.TenantListInput) (*model.TenantListOutput, error) {
 	buildModel := func() *gdb.Model {
 		// 维护状态一个租户最多一条，连上它不改变行数。
 		query := tenantWithPackageModel(ctx).LeftJoin("public."+dao.TenantMaintenance.Table()+" tm", "tm.tenant_id=t.id")
@@ -140,7 +147,7 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 }
 
 // Detail 获取租户详情
-func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOutput, error) {
+func (s *TenantService) Detail(ctx context.Context, id string) (*model.TenantDetailOutput, error) {
 	var result model.TenantDetailOutput
 	err := tenantWithPackageModel(ctx).
 		Fields(`t.id,t.name,t.package_id,COALESCE(tp.name,'') AS package_name,
@@ -156,7 +163,7 @@ func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOut
 	}
 
 	// 查询配额信息
-	result.Quotas, err = tenantruntime.Service().GetQuotas(ctx, id, result.PackageId)
+	result.Quotas, err = s.tenantRuntimeSvc.GetQuotas(ctx, id, result.PackageId)
 	if err != nil {
 		return nil, err
 	}
@@ -237,9 +244,8 @@ func tenantArchivePurgeAfter(now time.Time) time.Time {
 	return now.AddDate(0, 0, 30)
 }
 
-// Edit 编辑租户，或新增租户。新增只校验输入并排进后台创建（enqueueTenantProvision），租户由后台任务建好后才出现在
-// 租户表里。Reprovision 时用数据已清除的租户的原租户号重新开通一个全新的租户，其余同新增。
-func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.TenantEditOutput, error) {
+// Create 校验资料后排入租户开通任务。
+func (s *TenantService) Create(ctx context.Context, req *model.TenantCreateInput) (*model.TenantWriteOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -253,33 +259,49 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		return nil, err
 	}
 
-	// 不带 Id 是新增，租户号由系统生成；带 Id 是编辑这个没删除的租户，或「重新开通」这个数据已清除的租户。
-	// 新增不能自己指定租户号：带了不存在的 Id 报租户不存在，不会用它新建。
-	isUpdate := false
-	currentPackageId := ""
-	purged := false
-	if req.Id != "" {
-		// 删除租户是软删除，彻底清除后这一行也保留：已删除的租户不能编辑；数据已清除的租户只能用「重新开通」
-		// 以原租户号开通一个全新的租户。
-		current, err := pgmodel.Public(ctx, dao.Tenant).Unscoped().Fields("id,package_id,deleted_at,archive_status").Where(do.Tenant{Id: req.Id}).One()
-		if err != nil {
-			return nil, err
-		}
-		deleted := !current.IsEmpty() && !current["deleted_at"].IsNil()
-		purged = deleted && current["archive_status"].String() == tenantArchivePurged
-		switch {
-		case req.Reprovision && !purged:
-			return nil, inputerror.Invalid("tenant.reprovision_not_purged")
-		case !req.Reprovision && (current.IsEmpty() || deleted):
-			return nil, inputerror.Invalid("tenant.not_found")
-		}
-		isUpdate = !req.Reprovision
-		currentPackageId = current["package_id"].String()
-	} else if req.Reprovision {
+	if req.Reprovision {
 		return nil, inputerror.Invalid("tenant.reprovision_not_purged")
 	}
 
-	if isUpdate {
+	return s.enqueueTenantProvision(ctx, req, expireAt, userId, "")
+}
+
+// Update 修改租户资料，已清除的租户可用原租户号重新开通。
+func (s *TenantService) Update(ctx context.Context, req *model.TenantUpdateInput) (*model.TenantWriteOutput, error) {
+	if req.Id == "" {
+		return nil, inputerror.Invalid("common.id_required")
+	}
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
+	userId := bizctx.UserID(ctx)
+	expireAt, err := parseTenantGTime(req.ExpireAt)
+	if err != nil {
+		return nil, inputerror.Invalid("tenant.expire_at_format_invalid")
+	}
+
+	if err := tenantvalidation.ValidateGraceDays(req.GraceDays); err != nil {
+		return nil, err
+	}
+
+	// 删除租户是软删除，彻底清除后这一行也保留：已删除的租户不能编辑；数据已清除的租户只能用「重新开通」
+	// 以原租户号开通一个全新的租户。
+	current, err := pgmodel.Public(ctx, dao.Tenant).Unscoped().Fields("id,package_id,deleted_at,archive_status").Where(do.Tenant{Id: req.Id}).One()
+	if err != nil {
+		return nil, err
+	}
+	deleted := !current.IsEmpty() && !current["deleted_at"].IsNil()
+	purged := deleted && current["archive_status"].String() == tenantArchivePurged
+	switch {
+	case req.Reprovision && !purged:
+		return nil, inputerror.Invalid("tenant.reprovision_not_purged")
+	case !req.Reprovision && (current.IsEmpty() || deleted):
+		return nil, inputerror.Invalid("tenant.not_found")
+	}
+
+	currentPackageId := current["package_id"].String()
+
+	if !req.Reprovision {
 		// 编辑只改资料、套餐和宽限天数：到期时间走续费，状态走改状态接口，各有自己的权限码和并发控制。
 		// 平台租户没有套餐。
 		data := do.Tenant{
@@ -312,11 +334,11 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		}
 		operlog.Record(ctx, "tenant", "update", req.Id, nil, req)
 		// 套餐可能变了，能否自定义品牌随之变化；提交后再清缓存，避免并发读取把旧值写回。
-		tenancy.AfterCommit(ctx, func(ctx context.Context) { systemconfig.Config().InvalidatePublicProfile(ctx, req.Id) })
-		return &model.TenantEditOutput{}, nil
+		tenancy.AfterCommit(ctx, func(ctx context.Context) { s.configSvc.InvalidatePublicProfile(ctx, req.Id) })
+		return &model.TenantWriteOutput{}, nil
 	}
 
-	return s.enqueueTenantProvision(ctx, req, expireAt, userId, purged)
+	return s.enqueueTenantProvision(ctx, &req.TenantCreateInput, expireAt, userId, req.Id)
 }
 
 // isTenantIdConflict 判断后台建租户插入租户行时是否撞上编号主键。建租户只走排队、排队表按租户号唯一，正常不会撞上；
@@ -326,7 +348,7 @@ func isTenantIdConflict(err error) bool {
 	return errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Constraint == "tenant_pkey"
 }
 
-func (s *sTenant) initTenantAgentRuntime(
+func (s *TenantService) initTenantAgentRuntime(
 	ctx context.Context,
 	tx gdb.TX,
 	tenantId string,
@@ -352,7 +374,7 @@ func (s *sTenant) initTenantAgentRuntime(
 	return nil
 }
 
-func (s *sTenant) getPackageMenuIds(ctx context.Context, packageId string) ([]int64, error) {
+func (s *TenantService) getPackageMenuIds(ctx context.Context, packageId string) ([]int64, error) {
 	if packageId == "" {
 		return []int64{}, nil
 	}
@@ -374,7 +396,7 @@ func (s *sTenant) getPackageMenuIds(ctx context.Context, packageId string) ([]in
 
 // getDefaultMenuSeedRows 读平台租户的菜单作为新租户菜单的模板。在平台租户的租户事务里查：事务外 search_path 找不到
 // admin_menu，GoFrame 取不到表结构，会把结构体条件（租户）和软删除条件悄悄丢掉，新进程里第一次建租户就读到全部租户的菜单。
-func (s *sTenant) getDefaultMenuSeedRows(ctx context.Context) ([]menuseed.TenantMenuSeedRow, error) {
+func (s *TenantService) getDefaultMenuSeedRows(ctx context.Context) ([]menuseed.TenantMenuSeedRow, error) {
 	var rows []menuseed.TenantMenuSeedRow
 	columns := dao.AdminMenu.Columns()
 	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -402,7 +424,7 @@ var tenantAdminFieldPermissions = []string{"system:user.email:editable", "system
 
 // initTenantAccess 创建新租户的内置管理员角色并授予套餐菜单。角色名称和备注存内置数据编码（role.seed.*），
 // 接口按查看人的语言返回；租户改过之后是数据，原样显示。
-func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId string, packageMenuIds []int64, defaultMenus []menuseed.TenantMenuSeedRow, adminUserId, actorUserId int64) error {
+func (s *TenantService) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId string, packageMenuIds []int64, defaultMenus []menuseed.TenantMenuSeedRow, adminUserId, actorUserId int64) error {
 	roleId := snowflake.GenID()
 	if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{
 		Id: roleId, TenantId: tenantId, Name: "role.seed.tenant_admin", Code: consts.RoleCodeTenantAdmin,
@@ -468,7 +490,7 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 }
 
 // SetStatus 修改租户状态
-func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
+func (s *TenantService) SetStatus(ctx context.Context, id string, status int) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
@@ -492,7 +514,7 @@ func canBatchSetStatus(row entity.Tenant, status int, now time.Time) bool {
 }
 
 // BatchStatus 同一事务按租户号顺序加锁，与续费、过期处理串行。确认后状态发生变化时整批取消。
-func (s *sTenant) BatchStatus(ctx context.Context, ids []string, status int) error {
+func (s *TenantService) BatchStatus(ctx context.Context, ids []string, status int) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
@@ -533,7 +555,7 @@ func (s *sTenant) BatchStatus(ctx context.Context, ids []string, status int) err
 // Renew 租户续费到指定的到期时间，并把已过期/停用租户恢复为启用。当前到期时间在事务内加行锁读取后再核对，
 // 与支付续期（同样加锁）串行：对方刚续上的时长已晚于这次的目标时，按「不能缩短」拒绝，不会用旧值覆盖。
 // 租户的套餐必须仍然存在，否则配额无法计算。
-func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*model.TenantRenewOutput, error) {
+func (s *TenantService) Renew(ctx context.Context, req *model.TenantRenewInput) (*model.TenantRenewOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -606,7 +628,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 }
 
 // RenewRecords 获取租户续费记录。
-func (s *sTenant) RenewRecords(ctx context.Context, req *model.TenantRenewRecordListInput) (*model.TenantRenewRecordListOutput, error) {
+func (s *TenantService) RenewRecords(ctx context.Context, req *model.TenantRenewRecordListInput) (*model.TenantRenewRecordListOutput, error) {
 	query := pgmodel.Public(ctx, dao.TenantRenewalRecord).
 		Where(do.TenantRenewalRecord{TenantId: req.TenantId}).
 		Order("created_at DESC, id DESC")
@@ -642,8 +664,8 @@ func (s *sTenant) RenewRecords(ctx context.Context, req *model.TenantRenewRecord
 	return &model.TenantRenewRecordListOutput{Items: items, Total: total}, nil
 }
 
-// QuotaEdit 更新租户配额覆盖
-func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput) error {
+// QuotaUpdate 更新租户配额覆盖
+func (s *TenantService) QuotaUpdate(ctx context.Context, req *model.TenantQuotaUpdateInput) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
@@ -693,6 +715,6 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput
 		return err
 	}
 	// 后台限流倍率在每个进程缓存：提交后再清本进程的缓存，避免并发读取把旧值写回；其他实例最多晚一个缓存周期生效。
-	tenancy.AfterCommit(ctx, func(context.Context) { tenantruntime.Service().InvalidateRateLimitScale(req.TenantId) })
+	tenancy.AfterCommit(ctx, func(context.Context) { s.tenantRuntimeSvc.InvalidateRateLimitScale(req.TenantId) })
 	return nil
 }

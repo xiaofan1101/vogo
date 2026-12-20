@@ -64,6 +64,7 @@ func TestAuthMappingJSONContract(t *testing.T) {
 		t.Fatalf("unexpected credential fields: %s", raw)
 	}
 }
+
 func checkKeys(t *testing.T, object map[string]any, keys string) {
 	t.Helper()
 	want := map[string]bool{}
@@ -78,6 +79,7 @@ func checkKeys(t *testing.T, object map[string]any, keys string) {
 		t.Errorf("JSON keys: got %v, want %v", got, want)
 	}
 }
+
 func TestAuthMappingNeverReturnsDataWithError(t *testing.T) {
 	failure := errors.New("service failure")
 	out, err := mapAuthResult(&model.MemberAuthResult{AccessToken: "must-not-escape"}, failure)

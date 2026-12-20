@@ -13,7 +13,7 @@ import ManualOrderInput from '#/components/manual-order-input.vue';
 import { $t } from '#/locales';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
-import { editAdminRoleApi, getAdminRoleDetailApi } from './api';
+import { createAdminRoleApi, getAdminRoleDetailApi, updateAdminRoleApi } from './api';
 
 defineOptions({ name: 'AdminRoleEdit' });
 
@@ -81,7 +81,8 @@ async function handleSubmit() {
   loading.value = true;
   try {
     if (!(await validateEditorForm(formRef.value)) || opened !== openCount) return;
-    await editAdminRoleApi(formData.value);
+    const { id: recordId, ...fields } = formData.value;
+    await (recordId ? updateAdminRoleApi({ ...fields, id: recordId }) : createAdminRoleApi(fields));
     message.success($t('ui.actionMessage.operationSuccess'));
     if (opened === openCount) open.value = false;
     emit('success');

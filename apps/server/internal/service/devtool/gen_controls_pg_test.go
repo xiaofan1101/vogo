@@ -28,7 +28,7 @@ func TestGeneratedControlMatrixPostgres(t *testing.T) {
 		in.Columns = append(in.Columns, model.GenCreateTableColumn{Name: col.Name, SqlType: col.SqlType, Comment: col.Dc, Nullable: !col.Required, IsMultiValue: col.IsArray()})
 	}
 	in.Columns = append(in.Columns, standard[6:]...)
-	if _, err := Gen().CreateTable(ctx, in); err != nil {
+	if _, err := New().CreateTable(ctx, in); err != nil {
 		t.Fatal(err)
 	}
 	dropTestTable(t, matrixTable)

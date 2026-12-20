@@ -41,7 +41,7 @@ func TestUserImportResolvesDepartmentRoleAndPostByNamePostgres(t *testing.T) {
 			fmt.Sprintf("%s_c,Passw0rd!x,导入用户,,no_such_role,", username),
 		}, "\n")
 
-		result, err := User().ImportCSV(ctx, strings.NewReader(csv))
+		result, err := Default().ImportCSV(ctx, strings.NewReader(csv))
 		if err != nil {
 			return err
 		}
@@ -89,7 +89,7 @@ func TestUserImportHidesInternalErrorsAndRejectsAmbiguousDepartmentsPostgres(t *
 			fmt.Sprintf("%s_b,Passw0rd!x,导入用户,not-an-email,", username),
 			fmt.Sprintf("%s_c,Passw0rd!x,%s,c@example.com,", username, strings.Repeat("长", 80)),
 		}, "\n")
-		result, err := User().ImportCSV(ctx, strings.NewReader(csv))
+		result, err := Default().ImportCSV(ctx, strings.NewReader(csv))
 		if err != nil {
 			return err
 		}
@@ -120,7 +120,7 @@ func TestUserImportRejectsExistingUsernamesBeforeHashingPostgres(t *testing.T) {
 			f.Username + ",weak",
 			fresh + ",Passw0rd!x",
 		}, "\n")
-		result, err := User().ImportCSV(ctx, strings.NewReader(csv))
+		result, err := Default().ImportCSV(ctx, strings.NewReader(csv))
 		if err != nil {
 			return err
 		}
@@ -166,7 +166,7 @@ func TestUserImportTreatsInvisibleDepartmentsAsMissingPostgres(t *testing.T) {
 			fmt.Sprintf("%s_b,Passw0rd!x,导入用户,%s", username, missing),
 			fmt.Sprintf("%s_c,Passw0rd!x,导入用户,%s", username, nameOf[inside]),
 		}, "\n")
-		result, err := User().ImportCSV(ctx, strings.NewReader(csv))
+		result, err := Default().ImportCSV(ctx, strings.NewReader(csv))
 		if err != nil {
 			return err
 		}

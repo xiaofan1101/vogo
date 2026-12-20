@@ -45,7 +45,8 @@ vi.mock('#/api/system/identity-source', () => ({
   getIdentityRunsApi: api.runs,
   getIdentitySourceApi: api.detail,
   getIdentitySourcesApi: api.list,
-  saveIdentitySourceApi: api.save,
+  createIdentitySourceApi: api.save,
+  updateIdentitySourceApi: api.save,
   testIdentitySourceApi: api.test,
 }));
 vi.mock('../../dept/employees.vue', () => ({ default: () => null }));

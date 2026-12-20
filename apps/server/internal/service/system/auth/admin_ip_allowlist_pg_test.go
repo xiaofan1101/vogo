@@ -38,10 +38,10 @@ func TestAdminIPAllowlistGuardsLoginAndSavingPostgres(t *testing.T) {
 			return err
 		}
 		save := func(ip, list string) error {
-			return systemconfig.Config().SaveSettings(at(ip), model.ConfigSaveInput{Values: map[string]string{systemconfig.AdminIPAllowlistKey: list}})
+			return systemconfig.New().UpdateSettings(at(ip), model.ConfigUpdateInput{Values: map[string]string{systemconfig.AdminIPAllowlistKey: list}})
 		}
 		login := func(ip, password string) error {
-			_, err := Auth().Login(at(ip), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username.String(), Password: password})
+			_, err := New().Login(at(ip), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username.String(), Password: password})
 			return err
 		}
 		if err := save(elsewhere, "203.0.113.0/24"); err == nil || !strings.Contains(err.Error(), "没有你当前的 IP") {

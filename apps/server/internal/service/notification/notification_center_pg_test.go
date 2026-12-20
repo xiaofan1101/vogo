@@ -32,10 +32,10 @@ import (
 func TestNotificationPublicationIsolationAndCancellationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		config := model.NotificationChannelInput{Channel: "email", Status: 1, Host: "smtp.example.invalid", Port: 587, From: "notice@example.invalid", TLSMode: "starttls", Username: "fixture", Password: "fixture-secret-never-return"}
-		if err := NotificationCenter().SaveChannel(ctx, config); err != nil {
+		if err := NewNotificationCenterService().UpdateChannel(ctx, config); err != nil {
 			return err
 		}
-		channels, err := NotificationCenter().Channels(ctx)
+		channels, err := NewNotificationCenterService().Channels(ctx)
 		if err != nil {
 			return err
 		}
@@ -54,26 +54,26 @@ func TestNotificationPublicationIsolationAndCancellationPostgres(t *testing.T) {
 			return err
 		}
 		title := fmt.Sprintf("Notification-%d", f.User)
-		input := &model.NoticeEditInput{Title: title, Content: "精确搜索回归内容", Type: 2, Status: 1, TargetType: "users", TargetIds: []int64{f.User}, DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"inbox", "email"}}}
-		if err := Notice().Edit(ctx, input); err != nil {
+		input := &model.NoticeCreateInput{Title: title, Content: "精确搜索回归内容", Type: 2, Status: 1, TargetType: "users", TargetIds: []int64{f.User}, DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"inbox", "email"}}}
+		if err := NewNoticeService().Create(ctx, input); err != nil {
 			return err
 		}
 		notice, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: consts.DefaultTenantId, Title: title}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		input.Id = notice.Int64()
-		deliveries, total, _, err := NotificationCenter().Deliveries(ctx, model.NotificationDeliveryInput{Page: 1, PageSize: 20, NoticeId: input.Id})
+		updated := &model.NoticeUpdateInput{Id: notice.Int64(), NoticeCreateInput: *input}
+		deliveries, total, _, err := NewNotificationCenterService().Deliveries(ctx, model.NotificationDeliveryInput{Page: 1, PageSize: 20, NoticeId: updated.Id})
 		if err != nil {
 			return err
 		}
 		if total != 1 || deliveries[0].Status != "queued" {
 			return errors.New("first publication did not enqueue exactly once")
 		}
-		if err := Notice().Edit(ctx, input); err != nil {
+		if err := NewNoticeService().Update(ctx, updated); err != nil {
 			return err
 		}
-		count, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, NoticeId: input.Id}).Count()
+		count, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, NoticeId: updated.Id}).Count()
 		if err != nil {
 			return err
 		}
@@ -81,45 +81,45 @@ func TestNotificationPublicationIsolationAndCancellationPostgres(t *testing.T) {
 			return errors.New("editing resent the announcement")
 		}
 		recipientCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
-		inbox, err := Notice().InboxList(recipientCtx, model.NoticeInboxListInput{Page: 1, PageSize: 20, Keyword: "精确搜索回归", Category: "announcement"})
+		inbox, err := NewNoticeService().InboxList(recipientCtx, model.NoticeInboxListInput{Page: 1, PageSize: 20, Keyword: "精确搜索回归", Category: "announcement"})
 		if err != nil {
 			return err
 		}
-		if inbox.Total != 1 || inbox.Items[0].NoticeId != input.Id {
+		if inbox.Total != 1 || inbox.Items[0].NoticeId != updated.Id {
 			return errors.New("recipient/category/content search failed")
 		}
 		recipientID := inbox.Items[0].Id
-		if _, err := Notice().InboxDetail(ctx, recipientID); err == nil {
+		if _, err := NewNoticeService().InboxDetail(ctx, recipientID); err == nil {
 			return errors.New("another account read private notification")
 		}
-		if err := Notice().MarkInboxReadBatch(ctx, []int64{recipientID}); err == nil {
+		if err := NewNoticeService().MarkInboxReadBatch(ctx, []int64{recipientID}); err == nil {
 			return errors.New("another account marked notification read")
 		}
-		if err := Notice().MarkInboxReadBatch(recipientCtx, []int64{recipientID}); err != nil {
+		if err := NewNoticeService().MarkInboxReadBatch(recipientCtx, []int64{recipientID}); err != nil {
 			return err
 		}
-		detail, err := Notice().InboxDetail(recipientCtx, recipientID)
+		detail, err := NewNoticeService().InboxDetail(recipientCtx, recipientID)
 		if err != nil || !detail.IsRead {
 			return errors.New("batch read did not persist")
 		}
-		list, err := Notice().List(ctx, &model.NoticeListInput{Page: 1, PageSize: 20, Title: title})
+		list, err := NewNoticeService().List(ctx, &model.NoticeListInput{Page: 1, PageSize: 20, Title: title})
 		if err != nil {
 			return err
 		}
 		if len(list.Items) != 1 || len(list.Items[0].DeliverySettings.Channels) != 2 {
 			return errors.New("delivery settings did not round trip")
 		}
-		if err := Notice().SetStatus(ctx, []int64{input.Id}, 2); err != nil {
+		if err := NewNoticeService().SetStatus(ctx, []int64{updated.Id}, 2); err != nil {
 			return err
 		}
-		status, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, NoticeId: input.Id}).Fields("status").Value()
+		status, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, NoticeId: updated.Id}).Fields("status").Value()
 		if err != nil {
 			return err
 		}
 		if status.String() != "cancelled" {
 			return errors.New("unpublished message still queued")
 		}
-		if err := NotificationCenter().Retry(ctx, deliveries[0].Id); err == nil {
+		if err := NewNotificationCenterService().Retry(ctx, deliveries[0].Id); err == nil {
 			return errors.New("cancelled message could be resent")
 		}
 		return nil
@@ -130,7 +130,7 @@ func TestNotificationTaskSourceDedupeAndPermissionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		key := fmt.Sprintf("task-fixture:%d", f.User)
 		for range 2 {
-			if err := Notice().RecordSystemInbox(ctx, consts.DefaultTenantId, "task", key, f.User, notificationinbox.SystemText{TitleKey: "inbox.password_reset_title", ContentKey: "inbox.password_reset_content"}); err != nil {
+			if err := NewNoticeService().RecordSystemInbox(ctx, consts.DefaultTenantId, "task", key, f.User, notificationinbox.SystemText{TitleKey: "inbox.password_reset_title", ContentKey: "inbox.password_reset_content"}); err != nil {
 				return err
 			}
 		}
@@ -143,10 +143,10 @@ func TestNotificationTaskSourceDedupeAndPermissionPostgres(t *testing.T) {
 			return errors.New("task retry duplicated notification")
 		}
 		userCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
-		if _, err := NotificationCenter().Channels(userCtx); err == nil {
+		if _, err := NewNotificationCenterService().Channels(userCtx); err == nil {
 			return errors.New("unprivileged user accessed channel configuration")
 		}
-		if _, _, _, err := NotificationCenter().Deliveries(userCtx, model.NotificationDeliveryInput{}); err == nil {
+		if _, _, _, err := NewNotificationCenterService().Deliveries(userCtx, model.NotificationDeliveryInput{}); err == nil {
 			return errors.New("unprivileged user accessed tenant delivery history")
 		}
 		return nil
@@ -155,11 +155,11 @@ func TestNotificationTaskSourceDedupeAndPermissionPostgres(t *testing.T) {
 
 func TestNotificationMissingAddressRetryAndUnknownOutcomePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "email", Status: 1, Host: "smtp.example.invalid", Port: 587, From: "notice@example.invalid", TLSMode: "starttls"}); err != nil {
+		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "email", Status: 1, Host: "smtp.example.invalid", Port: 587, From: "notice@example.invalid", TLSMode: "starttls"}); err != nil {
 			return err
 		}
-		input := &model.NoticeEditInput{Title: fmt.Sprintf("Missing-%d", f.User), Content: "回归", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.User}, DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"email"}}}
-		if err := Notice().Edit(ctx, input); err != nil {
+		input := &model.NoticeCreateInput{Title: fmt.Sprintf("Missing-%d", f.User), Content: "回归", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.User}, DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"email"}}}
+		if err := NewNoticeService().Create(ctx, input); err != nil {
 			return err
 		}
 		var row entity.NotificationDelivery
@@ -172,7 +172,7 @@ func TestNotificationMissingAddressRetryAndUnknownOutcomePostgres(t *testing.T) 
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: f.User}).Data(do.AdminUser{Email: "fixed@example.invalid"}).Update(); err != nil {
 			return err
 		}
-		if err := NotificationCenter().Retry(ctx, row.Id); err != nil {
+		if err := NewNotificationCenterService().Retry(ctx, row.Id); err != nil {
 			return err
 		}
 		claimed, err := claimNotificationDeliveryTx(ctx, tx, consts.DefaultTenantId)
@@ -185,7 +185,7 @@ func TestNotificationMissingAddressRetryAndUnknownOutcomePostgres(t *testing.T) 
 		if _, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, Id: row.Id}).Data(do.NotificationDelivery{Status: "unknown"}).Update(); err != nil {
 			return err
 		}
-		if err := NotificationCenter().Retry(ctx, row.Id); err == nil {
+		if err := NewNotificationCenterService().Retry(ctx, row.Id); err == nil {
 			return errors.New("unknown outcome was blindly retried")
 		}
 		return nil
@@ -303,7 +303,7 @@ func TestNotificationQueueRLSAndConcurrentClaimPostgres(t *testing.T) {
 func TestNotificationWorkerRejectsAmbientTransactionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		called := false
-		_, err := NotificationCenter().processOne(ctx, consts.DefaultTenantId, func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error) {
+		_, err := NewNotificationCenterService().processOne(ctx, consts.DefaultTenantId, func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error) {
 			called = true
 			return "sent", nil
 		})
@@ -316,13 +316,13 @@ func TestNotificationWorkerRejectsAmbientTransactionPostgres(t *testing.T) {
 
 func TestNotificationPublicationRollbackPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "email", Status: 1, Host: "smtp.example.invalid", Port: 587, From: "notice@example.invalid", TLSMode: "starttls"}); err != nil {
+		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "email", Status: 1, Host: "smtp.example.invalid", Port: 587, From: "notice@example.invalid", TLSMode: "starttls"}); err != nil {
 			return err
 		}
 		sentinel := errors.New("rollback notification publication")
 		title := fmt.Sprintf("Atomic-%d", f.User)
 		err := tx.Transaction(ctx, func(ctx context.Context, _ gdb.TX) error {
-			if err := Notice().Edit(ctx, &model.NoticeEditInput{Title: title, Content: "事务原子性", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.User}, DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"email"}}}); err != nil {
+			if err := NewNoticeService().Create(ctx, &model.NoticeCreateInput{Title: title, Content: "事务原子性", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.User}, DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"email"}}}); err != nil {
 				return err
 			}
 			return sentinel

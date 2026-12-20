@@ -101,7 +101,7 @@ func caseAccountDelete(c *caseCtx, req *request) {
 // 最后用密码再验证拿解除邮箱的许可。
 func caseEmailUnbind(c *caseCtx, req *request) {
 	m := newPortalMember(c, "email")
-	c.call("POST /admin/member/edit", c.env().tenant, request{body: map[string]any{"id": m.id, "username": m.username,
+	c.call("POST /admin/member/update", c.env().tenant, request{body: map[string]any{"id": m.id, "username": m.username,
 		"email": m.username + "@example.com", "nickname": "接口巡检会员", "status": 1}})
 	m = loginPortalMember(c, m.username)
 	req.body = map[string]any{"grant": reauthGrant(c, m, "unbind_email")}

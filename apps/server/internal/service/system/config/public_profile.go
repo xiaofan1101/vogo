@@ -51,7 +51,7 @@ type PublicProfile struct {
 // PublicProfileForTenant 返回租户生效的品牌与页脚信息，按租户缓存，保存相关设置时清除。
 // 品牌：套餐允许时取租户自己的值，没有设置的项继承平台，不允许时整套使用平台品牌。
 // 页脚：租户自己的值优先，备案号以外的项继承平台。存储的值不合法时按默认值处理。
-func (s *sConfig) PublicProfileForTenant(ctx context.Context, tenantId string) (PublicProfile, error) {
+func (s *Service) PublicProfileForTenant(ctx context.Context, tenantId string) (PublicProfile, error) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
 	cacheKey, cacheable := publicProfileCacheKey(ctx, tenantId)
 	if cacheable {
@@ -92,7 +92,7 @@ func (s *sConfig) PublicProfileForTenant(ctx context.Context, tenantId string) (
 
 // InvalidatePublicProfile 让租户的品牌与页脚缓存失效：加大版本号，旧版本的缓存不再被读取、到期后自然清除。
 // 平台的版本号在所有租户的缓存键里，平台的变化影响所有租户。
-func (s *sConfig) InvalidatePublicProfile(ctx context.Context, tenantId string) {
+func (s *Service) InvalidatePublicProfile(ctx context.Context, tenantId string) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
 	if _, err := g.Redis().Incr(ctx, publicProfileVersionPrefix+tenantId); err != nil {
 		g.Log().Warningf(ctx, "清除品牌与页脚缓存失败 tenant=%s error=%s", tenantId, safelog.DiagnosticError(err))
@@ -121,7 +121,7 @@ func publicProfileCacheKey(ctx context.Context, tenantId string) (string, bool) 
 // effectiveValuesForTenant 一次读出一个分组的生效值和平台的值（平台、租户各查询一次）：
 // useOwn 为 true 时租户自己的值优先，可继承的项没有自己的值时用平台的值，都没有或不合法时用默认值。
 // 平台租户自己的值就是平台的值。
-func (s *sConfig) effectiveValuesForTenant(ctx context.Context, tenantId, group string, useOwn bool) (map[string]string, map[string]string, error) {
+func (s *Service) effectiveValuesForTenant(ctx context.Context, tenantId, group string, useOwn bool) (map[string]string, map[string]string, error) {
 	defs := make([]Definition, 0, len(definitions))
 	keys := make([]string, 0, len(definitions))
 	for _, def := range definitions {

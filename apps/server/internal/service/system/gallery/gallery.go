@@ -43,18 +43,19 @@ var galleryImageTypes = map[string]string{
 	".gif":  "image/gif",
 }
 
-type sGallery struct{}
+type GalleryService struct {
+	attachmentSvc *systemattachment.Service
+}
 
 // signGalleryAttachments 为图片生成临时访问地址；测试可替换，避免依赖真实存储。
 var signGalleryAttachments = func(ctx context.Context, tenant string, ids []int64) (map[int64]*model.AttachmentSignURLOutput, error) {
-	return systemattachment.Attachment().SignURLsForTenant(ctx, tenant, ids)
+	return systemattachment.Default().SignURLsForTenant(ctx, tenant, ids)
 }
 
-var galleryService = &sGallery{}
-
-// Gallery 图库：租户自建图片可增删改，平台租户的图片作为平台内置图片供所有租户只读使用。
-func Gallery() *sGallery {
-	return galleryService
+func NewGalleryService() *GalleryService {
+	return &GalleryService{
+		attachmentSvc: systemattachment.Default(),
+	}
 }
 
 type galleryRow struct {
@@ -84,7 +85,7 @@ func withGalleryReadScope(ctx context.Context, owner string, read func(ctx conte
 }
 
 // List 列出本租户图片，或只读的平台内置图片（平台租户自己的图片就是平台内置图片）。
-func (s *sGallery) List(ctx context.Context, in *model.GalleryListInput) (*model.GalleryListOutput, error) {
+func (s *GalleryService) List(ctx context.Context, in *model.GalleryListInput) (*model.GalleryListOutput, error) {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	owner, source := tenant, model.GallerySourceTenant
 	if in.Source == model.GallerySourcePlatform || tenant == consts.DefaultTenantId {
@@ -185,7 +186,7 @@ func validateGalleryImageFile(file *multipart.FileHeader) error {
 }
 
 // Create 上传图片到本租户的文件存储并加入图库；上传沿用租户的上传大小、后缀与存储配额限制。
-func (s *sGallery) Create(ctx context.Context, in *model.GalleryCreateInput) (int64, error) {
+func (s *GalleryService) Create(ctx context.Context, in *model.GalleryCreateInput) (int64, error) {
 	if err := validateGalleryImageFile(in.File); err != nil {
 		return 0, err
 	}
@@ -199,7 +200,7 @@ func (s *sGallery) Create(ctx context.Context, in *model.GalleryCreateInput) (in
 	}); err != nil {
 		return 0, err
 	}
-	attachmentID, err := systemattachment.Attachment().Upload(ctx, &model.AttachmentUploadInput{File: in.File})
+	attachmentID, err := s.attachmentSvc.Upload(ctx, &model.AttachmentUploadInput{File: in.File})
 	if err != nil {
 		return 0, err
 	}
@@ -215,7 +216,7 @@ func (s *sGallery) Create(ctx context.Context, in *model.GalleryCreateInput) (in
 }
 
 // Update 修改本租户图片的名称、排序和状态；平台内置图片只能由平台修改。
-func (s *sGallery) Update(ctx context.Context, in *model.GalleryUpdateInput) error {
+func (s *GalleryService) Update(ctx context.Context, in *model.GalleryUpdateInput) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		position, orderErr := pgmodel.ManualOrder(dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: tenant}), in.Sort, false, 9999)
@@ -231,7 +232,7 @@ func (s *sGallery) Update(ctx context.Context, in *model.GalleryUpdateInput) err
 }
 
 // Delete 从图库移除本租户的图片；图片文件仍保留在文件管理中，不再被引用后可在那里删除。
-func (s *sGallery) Delete(ctx context.Context, ids []int64) error {
+func (s *GalleryService) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -247,7 +248,7 @@ func (s *sGallery) Delete(ctx context.Context, ids []int64) error {
 const lockScreenImageLimit = 50
 
 // enabledImages 返回当前租户可用于锁屏的启用图片：先本租户的，再平台内置的，各自按排序。
-func (s *sGallery) enabledImages(ctx context.Context) ([]model.LockScreenImage, error) {
+func (s *GalleryService) enabledImages(ctx context.Context) ([]model.LockScreenImage, error) {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	owners := []string{tenant}
 	if tenant != consts.DefaultTenantId {

@@ -24,7 +24,7 @@ import (
 // 标记已归档和 30 天后的清除时间、解除维护。
 
 // Archive 为删除租户排一条删除前归档，后台备份任务完成后才能删除。租户要单独设了维护、没有别的备份、归档或恢复。
-func (s *sTenant) Archive(ctx context.Context, id string) (string, error) {
+func (s *TenantService) Archive(ctx context.Context, id string) (string, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return "", err
 	}
@@ -34,7 +34,7 @@ func (s *sTenant) Archive(ctx context.Context, id string) (string, error) {
 	if err := ensureTenantNotDeleted(ctx, id); err != nil {
 		return "", err
 	}
-	backupId, err := tenantbackup.TenantBackup().QueueArchive(ctx, id)
+	backupId, err := s.tenantBackupSvc.QueueArchive(ctx, id)
 	if err != nil {
 		return "", err
 	}
@@ -44,7 +44,7 @@ func (s *sTenant) Archive(ctx context.Context, id string) (string, error) {
 
 // Delete 删除租户：先整体检查（批量里有平台租户、不存在或已删除的租户时一个都不删），再逐个在短事务里核对并删除。
 // 某个租户核对不过（没设维护、没有可用的归档、有待支付订单等）时返回原因，排在它前面的已经删除。
-func (s *sTenant) Delete(ctx context.Context, ids []string) error {
+func (s *TenantService) Delete(ctx context.Context, ids []string) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 // deleteTenantTx 在一个事务里核对并删除一个租户，返回用到的删除前归档。先核对、后写入：核对不过时还没写任何东西；
 // 写入没改到一行时返回内部报错，整个事务回滚，不留下删了一半的租户。
 func deleteTenantTx(ctx context.Context, tx gdb.TX, tenantId string) (string, error) {
-	backupId, err := tenantbackup.TenantBackup().PrepareTenantDeleteTx(ctx, tx, tenantId)
+	backupId, err := tenantbackup.Default().PrepareTenantDeleteTx(ctx, tx, tenantId)
 	if err != nil {
 		return "", err
 	}
@@ -115,11 +115,11 @@ func changedOneRow(result sql.Result, err error) error {
 }
 
 // SetMaintenance 把租户设为维护或解除维护（维护期间租户只能看、不能改）。
-func (s *sTenant) SetMaintenance(ctx context.Context, id string, enabled bool) error {
+func (s *TenantService) SetMaintenance(ctx context.Context, id string, enabled bool) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
-	if err := tenantbackup.TenantBackup().SetManualMaintenance(ctx, id, enabled); err != nil {
+	if err := s.tenantBackupSvc.SetManualMaintenance(ctx, id, enabled); err != nil {
 		return err
 	}
 	operlog.Record(ctx, "tenant", "maintenance", id, nil, map[string]interface{}{"enabled": enabled})
@@ -127,11 +127,11 @@ func (s *sTenant) SetMaintenance(ctx context.Context, id string, enabled bool) e
 }
 
 // SetPlatformMaintenance 让平台整体进入维护或解除：平台租户以外的全部租户只能看、不能改。
-func (s *sTenant) SetPlatformMaintenance(ctx context.Context, enabled bool) error {
+func (s *TenantService) SetPlatformMaintenance(ctx context.Context, enabled bool) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
-	if err := tenantbackup.TenantBackup().SetPlatformMaintenance(ctx, enabled); err != nil {
+	if err := s.tenantBackupSvc.SetPlatformMaintenance(ctx, enabled); err != nil {
 		return err
 	}
 	operlog.Record(ctx, "tenant", "platform_maintenance", "", nil, map[string]interface{}{"enabled": enabled})

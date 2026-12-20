@@ -7,12 +7,12 @@ import (
 )
 
 func TestCronHandlersListRegisteredTargets(t *testing.T) {
-	handlers := CronEngine().Handlers("default")
+	handlers := Default().Handlers("default")
 	if !slices.IsSorted(handlers) || !slices.Contains(handlers, "cleanExpiredLogs") || !slices.Contains(handlers, "export_task_process") {
 		t.Fatalf("handlers must list every registered target in order, got %v", handlers)
 	}
 	// 租户不能执行平台级函数，可选列表里也不列出，避免选了也保存不了。
-	for _, name := range CronEngine().Handlers("tenant_a") {
+	for _, name := range Default().Handlers("tenant_a") {
 		if isGlobalCronFunc(name) {
 			t.Fatalf("tenants must not be offered the platform handler %s", name)
 		}
@@ -36,10 +36,10 @@ func TestCronPreviewListsUpcomingTriggers(t *testing.T) {
 
 // 编辑时输入到一半的表达式不是错误，只是还不能预览。
 func TestCronPreviewReportsInvalidExpressionsWithoutFailing(t *testing.T) {
-	if times, valid := Cron().Preview("0 */15"); valid || len(times) != 0 {
+	if times, valid := NewCronService().Preview("0 */15"); valid || len(times) != 0 {
 		t.Fatalf("an incomplete expression must be reported as invalid, got %v %v", times, valid)
 	}
-	if times, valid := Cron().Preview("0 0 * * * *"); !valid || len(times) == 0 {
+	if times, valid := NewCronService().Preview("0 0 * * * *"); !valid || len(times) == 0 {
 		t.Fatalf("a valid expression must list upcoming triggers, got %v %v", times, valid)
 	}
 }

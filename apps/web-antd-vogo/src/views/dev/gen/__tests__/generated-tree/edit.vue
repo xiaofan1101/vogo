@@ -13,7 +13,12 @@ import ParentTreeSelect from '#/components/parent-tree-select.vue';
 import { $t } from '#/locales';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
-import { editAdminDeptApi, getAdminDeptDetailApi, getAdminDeptListApi } from './api';
+import {
+  createAdminDeptApi,
+  getAdminDeptDetailApi,
+  getAdminDeptListApi,
+  updateAdminDeptApi,
+} from './api';
 
 defineOptions({ name: 'AdminDeptEdit' });
 
@@ -75,7 +80,8 @@ async function handleSubmit() {
   loading.value = true;
   try {
     if (!(await validateEditorForm(formRef.value)) || opened !== openCount) return;
-    await editAdminDeptApi(formData.value);
+    const { id: recordId, ...fields } = formData.value;
+    await (recordId ? updateAdminDeptApi({ ...fields, id: recordId }) : createAdminDeptApi(fields));
     message.success($t('ui.actionMessage.operationSuccess'));
     if (opened === openCount) open.value = false;
     emit('success');

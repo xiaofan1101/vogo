@@ -3,6 +3,7 @@ package devtool
 import (
 	"context"
 	"encoding/json"
+	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -24,7 +25,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sGen struct{}
+type Service struct{}
 
 type genTreeOptions struct {
 	TitleColumn *string `json:"titleColumn"`
@@ -41,14 +42,10 @@ type genPresetStepOptions struct {
 	FormGridCols *int `json:"formGridCols"`
 }
 
-var genService = &sGen{}
-
-func Gen() *sGen {
-	return genService
-}
+func New() *Service { return &Service{} }
 
 // GetTableList 获取数据库中未导入的表列表
-func (s *sGen) GetTableList(ctx context.Context, in model.GenTableListInput) ([]model.GenTableItem, error) {
+func (s *Service) GetTableList(ctx context.Context, in model.GenTableListInput) ([]model.GenTableItem, error) {
 	tenantId := bizctx.TenantID(ctx)
 
 	// 查询所有数据库表
@@ -106,7 +103,7 @@ func (s *sGen) GetTableList(ctx context.Context, in model.GenTableListInput) ([]
 }
 
 // GetColumnList 获取表的列信息
-func (s *sGen) GetColumnList(ctx context.Context, in model.GenColumnListInput) ([]model.GenColumnItem, error) {
+func (s *Service) GetColumnList(ctx context.Context, in model.GenColumnListInput) ([]model.GenColumnItem, error) {
 	tableInfo, err := genTableColumns(ctx, in.Schema, in.TableName)
 	if err != nil {
 		return nil, err
@@ -137,7 +134,7 @@ func (s *sGen) GetColumnList(ctx context.Context, in model.GenColumnListInput) (
 }
 
 // List 获取生成配置分页列表
-func (s *sGen) List(ctx context.Context, in model.GenCodesListInput) (*model.GenCodesListOutput, error) {
+func (s *Service) List(ctx context.Context, in model.GenCodesListInput) (*model.GenCodesListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 
 	buildModel := func() *gdb.Model {
@@ -176,7 +173,7 @@ func (s *sGen) List(ctx context.Context, in model.GenCodesListInput) (*model.Gen
 }
 
 // Detail 获取生成配置详情
-func (s *sGen) Detail(ctx context.Context, id int64) (*model.GenDetailOutput, error) {
+func (s *Service) Detail(ctx context.Context, id int64) (*model.GenDetailOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 
 	var result model.GenDetailOutput
@@ -199,8 +196,8 @@ func (s *sGen) Detail(ctx context.Context, id int64) (*model.GenDetailOutput, er
 	return &result, nil
 }
 
-// Edit 创建或更新生成配置
-func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.GenCodesEditOutput, error) {
+// Create 新增生成配置
+func (s *Service) Create(ctx context.Context, in model.GenCodesCreateInput) (*model.GenCodesWriteOutput, error) {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
@@ -232,7 +229,7 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	if err != nil {
 		return nil, err
 	}
-	if in.Id == 0 && len(columns) == 0 {
+	if len(columns) == 0 {
 		inferred, err := json.Marshal(InferColumns(in.TableName, tableInfo.Columns, in.GenType))
 		if err != nil {
 			return nil, err
@@ -267,31 +264,6 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 		return nil, err
 	}
 
-	if in.Id > 0 {
-		result, err := dao.GenCodes.Ctx(ctx).
-			Where(do.GenCodes{Id: in.Id, TenantId: tenantId}).
-			Data(do.GenCodes{
-				GenType:       in.GenType,
-				GenTemplate:   in.GenTemplate,
-				VarName:       entityName,
-				DbName:        in.DbName,
-				TableName:     in.TableName,
-				TableComment:  in.TableComment,
-				ModuleName:    in.ModuleName,
-				BusinessName:  in.BusinessName,
-				SchemaName:    in.SchemaName,
-				Options:       options,
-				MasterColumns: gjson.New(in.MasterColumns),
-				Remark:        in.Remark,
-				UpdatedBy:     userId,
-			}).
-			Update()
-		if err = pgmodel.RequireAffected(result, err, 1, "devtool.config_not_found"); err != nil {
-			return nil, err
-		}
-		return &model.GenCodesEditOutput{Id: in.Id}, nil
-	}
-
 	id := snowflake.GenID()
 	_, err = dao.GenCodes.Ctx(ctx).Data(do.GenCodes{
 		Id:            id,
@@ -313,11 +285,95 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	if err != nil {
 		return nil, err
 	}
-	return &model.GenCodesEditOutput{Id: id}, nil
+	return &model.GenCodesWriteOutput{Id: id}, nil
+}
+
+// Update 修改生成配置
+func (s *Service) Update(ctx context.Context, in model.GenCodesUpdateInput) (*model.GenCodesWriteOutput, error) {
+	if in.Id <= 0 {
+		return nil, inputerror.Invalid("common.id_required")
+	}
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
+
+	if err := validateGenNames(in.ModuleName, in.TableName); err != nil {
+		return nil, err
+	}
+	if err := validateGenDisplayText("devtool.label_table_comment", in.TableComment); err != nil {
+		return nil, err
+	}
+	// GoFrame DAO 的实体名由物理表名唯一确定。
+	entityName := generator.SnakeToPascal(in.TableName)
+	options, err := parseGenOptions(in.Options)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateGenOptionsText(options); err != nil {
+		return nil, err
+	}
+	// 保存与生成使用同一份列约束，字段库和控件设置都不能改变已有表的物理结构。
+	tableInfo, err := genTableColumns(ctx, in.SchemaName, in.TableName)
+	if err != nil {
+		return nil, err
+	}
+	if err = validateGenStructure(in.TableName, tableInfo.Columns); err != nil {
+		return nil, err
+	}
+	columns, err := parseGenColumns(in.MasterColumns)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(columns) == 0 {
+		return nil, newGenParamError("devtool.columns_required")
+	}
+	if columns, err = prepareGenColumns(in.TableName, in.GenType, options, columns, tableInfo.Columns); err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(columns)
+	if err != nil {
+		return nil, err
+	}
+	in.MasterColumns = string(raw)
+	// 生成的菜单和按钮要写进 admin_menu：名称由表名拼成，标题是菜单名称（没填时是表注释）加按钮文字，保存时就按请求语言检查长度。
+	menuData, err := generator.BuildTplData(in.TableName, in.ModuleName, in.TableComment, in.SchemaName, in.GenType, options.String(), in.MasterColumns)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateGeneratedMenu(ctx, menuData); err != nil {
+		return nil, err
+	}
+	if err := validateGenTemplate(menuData); err != nil {
+		return nil, err
+	}
+
+	result, err := dao.GenCodes.Ctx(ctx).
+		Where(do.GenCodes{Id: in.Id, TenantId: tenantId}).
+		Data(do.GenCodes{
+			GenType:       in.GenType,
+			GenTemplate:   in.GenTemplate,
+			VarName:       entityName,
+			DbName:        in.DbName,
+			TableName:     in.TableName,
+			TableComment:  in.TableComment,
+			ModuleName:    in.ModuleName,
+			BusinessName:  in.BusinessName,
+			SchemaName:    in.SchemaName,
+			Options:       options,
+			MasterColumns: gjson.New(in.MasterColumns),
+			Remark:        in.Remark,
+			UpdatedBy:     userId,
+		}).
+		Update()
+	if err = pgmodel.RequireAffected(result, err, 1, "devtool.config_not_found"); err != nil {
+		return nil, err
+	}
+	return &model.GenCodesWriteOutput{Id: in.Id}, nil
 }
 
 // Delete 删除生成配置
-func (s *sGen) Delete(ctx context.Context, ids []int64) error {
+func (s *Service) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -343,7 +399,7 @@ func (s *sGen) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SyncColumns 同步表字段
-func (s *sGen) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput) error {
+func (s *Service) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput) error {
 	tenantId := bizctx.TenantID(ctx)
 
 	// 查询配置记录
@@ -439,7 +495,7 @@ func syncVisualFields(options *gjson.Json, columns []map[string]any, reset bool)
 }
 
 // Selects 获取选项数据
-func (s *sGen) Selects(ctx context.Context) (*model.GenSelectsOutput, error) {
+func (s *Service) Selects(ctx context.Context) (*model.GenSelectsOutput, error) {
 	res := &model.GenSelectsOutput{}
 
 	// 生成类型

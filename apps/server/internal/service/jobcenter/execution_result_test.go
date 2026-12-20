@@ -64,7 +64,7 @@ func prepareLargeShardOutputsTx(ctx context.Context, tx gdb.TX, operator int64) 
 	if err != nil {
 		return 0, err
 	}
-	output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: operator})
+	output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: operator})
 	if err != nil {
 		return 0, err
 	}
@@ -136,7 +136,7 @@ func TestExecutionSummaryReadsOnlyExcerptsAndShardResultKeepsFullOutputPostgres(
 			return err
 		}
 		shardID = value.Int64()
-		full, err := JobCenter().ExecutionShardResult(ctx, executionID, shardID)
+		full, err := Default().ExecutionShardResult(ctx, executionID, shardID)
 		if err != nil {
 			return err
 		}
@@ -144,7 +144,7 @@ func TestExecutionSummaryReadsOnlyExcerptsAndShardResultKeepsFullOutputPostgres(
 		if full.ShardIndex != 7 || len(result.Get("output").String()) != largeResultOutputBytes {
 			return fmt.Errorf("shard result = index %d output %d bytes", full.ShardIndex, len(result.Get("output").String()))
 		}
-		if _, err = JobCenter().ExecutionShardResult(ctx, executionID+1, shardID); err == nil {
+		if _, err = Default().ExecutionShardResult(ctx, executionID+1, shardID); err == nil {
 			return errors.New("a shard must not be readable through another execution")
 		}
 		return nil

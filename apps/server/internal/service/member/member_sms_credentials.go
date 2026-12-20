@@ -81,7 +81,7 @@ func memberAttachPhoneTx(ctx context.Context, tx gdb.TX, tenant string, memberID
 	return row, err
 }
 
-func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirmInput) (*model.MemberAuthResult, error) {
+func (s *MemberAuthService) SMSRegister(ctx context.Context, in model.MemberSMSConfirmInput) (*model.MemberAuthResult, error) {
 	tenant, err := memberPublicTenant(ctx)
 	if err != nil {
 		return nil, err
@@ -158,9 +158,9 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 	return beginMemberLogin(ctx, tenant, member, version, source, restored)
 }
 
-func (s *sMemberAuth) PhoneChange(ctx context.Context, in model.MemberCredentialInput) error {
+func (s *MemberAuthService) PhoneChange(ctx context.Context, in model.MemberCredentialInput) error {
 	a := in.Auth
-	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
+	if !s.memberSvc.matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 		return memberSessionExpiredError()
 	}
 	if in.Action != "bind_phone" && in.Action != "change_phone" && in.Action != "unbind_phone" {

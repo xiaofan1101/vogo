@@ -17,7 +17,7 @@ import (
 func TestKeepingTheSecretRequiresTheSameDestination(t *testing.T) {
 	before := &entity.LogForwardTarget{Id: 9, Kind: "http", SecretCiphertext: "sealed",
 		Settings: gjson.New(forward.Settings{URL: "https://logs.example.com/in", HeaderName: "Authorization"})}
-	cases := map[string]model.LogForwardTargetSaveInput{
+	cases := map[string]model.LogForwardTargetCreateInput{
 		"kind":   {Kind: "splunk", Settings: forward.Settings{URL: "https://logs.example.com/in"}},
 		"url":    {Kind: "http", Settings: forward.Settings{URL: "https://attacker.example.net/in", HeaderName: "Authorization"}},
 		"header": {Kind: "http", Settings: forward.Settings{URL: "https://logs.example.com/in", HeaderName: "X-Token"}},
@@ -36,17 +36,17 @@ func TestDestinationChangedComparesOnlyWhereTheSecretGoes(t *testing.T) {
 	before := entity.LogForwardTarget{Kind: "kafka", Settings: gjson.New(kafka)}
 	same := kafka
 	same.Topic, same.Username, same.TLS = "other", "v", false
-	if destinationChanged(before, model.LogForwardTargetSaveInput{Kind: "kafka", Settings: same}) {
+	if destinationChanged(before, model.LogForwardTargetCreateInput{Kind: "kafka", Settings: same}) {
 		t.Fatal("changing topic, username or TLS must keep the saved secret")
 	}
 	moved := kafka
 	moved.Brokers = []string{"a:9092", "evil:9092"}
-	if !destinationChanged(before, model.LogForwardTargetSaveInput{Kind: "kafka", Settings: moved}) {
+	if !destinationChanged(before, model.LogForwardTargetCreateInput{Kind: "kafka", Settings: moved}) {
 		t.Fatal("changing brokers must require the secret again")
 	}
 	mechanism := kafka
 	mechanism.SASLMechanism = "SCRAM-SHA-512"
-	if !destinationChanged(before, model.LogForwardTargetSaveInput{Kind: "kafka", Settings: mechanism}) {
+	if !destinationChanged(before, model.LogForwardTargetCreateInput{Kind: "kafka", Settings: mechanism}) {
 		t.Fatal("changing the SASL mechanism must require the secret again")
 	}
 }

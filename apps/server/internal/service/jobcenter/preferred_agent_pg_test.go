@@ -35,7 +35,7 @@ func TestPreferredAgentOnlyHoldsAShardForTheClaimWindowPostgres(t *testing.T) {
 		if _, err = tx.ExecContext(ctx, "UPDATE agent_node SET available_slots=1 WHERE tenant_id=$1 AND runtime_environment_id=$2", consts.DefaultTenantId, environment); err != nil {
 			return err
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -51,7 +51,7 @@ func TestPreferredAgentOnlyHoldsAShardForTheClaimWindowPostgres(t *testing.T) {
 			}
 			identity := jobmodel.AgentIdentity{TenantId: consts.DefaultTenantId, AgentRecordId: other, AgentId: fmt.Sprintf("r8j-agent-%d", other),
 				RuntimeEnvironmentId: environment, EnvironmentCode: fmt.Sprintf("r7e-env-%d", environment), Status: "online"}
-			assignments, err := JobCenter().claimAgentAssignments(ctx, tx, identity, []string{"http"}, 1)
+			assignments, err := Default().claimAgentAssignments(ctx, tx, identity, []string{"http"}, 1)
 			return len(assignments), err
 		}
 		if claimed, err := claim(preferredAgentClaimWindow / 2); err != nil || claimed != 0 {

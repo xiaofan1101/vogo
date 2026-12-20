@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "Не передавайте ID при создании записи",
   "common.batch_id_invalid": "Пакет содержит недопустимый ID.",
   "common.batch_ids_required": "Выберите хотя бы один элемент.",
   "common.batch_limit": "Одна пакетная операция поддерживает не более 100 элементов.",

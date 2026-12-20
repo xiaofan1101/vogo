@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/entity"
 )
 
-func (s *sMemberAuth) Health(ctx context.Context) (*model.MemberAuthHealth, error) {
+func (s *MemberAuthService) Health(ctx context.Context) (*model.MemberAuthHealth, error) {
 	if err := memberAuthPermission(ctx, "member:oauth-provider:list", false); err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (s *sMemberAuth) Health(ctx context.Context) (*model.MemberAuthHealth, erro
 	})
 	return out, err
 }
-func (s *sMemberAuth) RetryRevoke(ctx context.Context, id int64) error {
+func (s *MemberAuthService) RetryRevoke(ctx context.Context, id int64) error {
 	if err := memberAuthPermission(ctx, "member:oauth-provider:manage", false); err != nil {
 		return err
 	}

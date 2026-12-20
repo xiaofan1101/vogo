@@ -7,7 +7,7 @@ import { useUserStore } from '@vben/stores';
 
 import { message } from 'ant-design-vue';
 
-import { editDictTypeApi } from '#/api/system/dict-type';
+import { createDictTypeApi, updateDictTypeApi } from '#/api/system/dict-type';
 import DictSelect from '#/components/dict-select.vue';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
@@ -107,7 +107,10 @@ async function handleOk() {
   if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
-    await editDictTypeApi(formState.value);
+    const { id: recordId, ...writeFields } = formState.value;
+    await (recordId
+      ? updateDictTypeApi({ ...writeFields, id: recordId })
+      : createDictTypeApi(writeFields));
     invalidateDictOptions();
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;

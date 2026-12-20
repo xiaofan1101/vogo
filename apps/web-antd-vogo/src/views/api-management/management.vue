@@ -12,14 +12,16 @@ import { formatDateTime } from '@vben/utils';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createAPITokenApi,
+  createManagedAPIApi,
   deleteAPITokenApi,
   deleteManagedAPIApi,
   getAPIBindingOptionsApi,
   getAPITokensApi,
   getManagedAPIsApi,
   rotateAPITokenApi,
-  saveAPITokenApi,
-  saveManagedAPIApi,
+  updateAPITokenApi,
+  updateManagedAPIApi,
 } from '#/api/open-api';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictTag from '#/components/dict-tag.vue';
@@ -260,12 +262,20 @@ async function save() {
 async function performSave() {
   saving.value = true;
   try {
-    if (mode.value === 'apis') await saveManagedAPIApi(apiForm);
-    else {
-      const result = await saveAPITokenApi({
+    if (mode.value === 'apis') {
+      const { id: recordId, ...writeFields } = apiForm;
+      await (recordId && recordId !== '0'
+        ? updateManagedAPIApi({ ...writeFields, id: recordId })
+        : createManagedAPIApi(writeFields));
+    } else {
+      const { id: recordId, ...writeFields } = {
         ...tokenForm,
         expiresAt: expiryMode.value === 'at' ? (expiry.value?.toISOString() ?? '') : '',
-      });
+      };
+      const result =
+        recordId && recordId !== '0'
+          ? await updateAPITokenApi({ ...writeFields, id: recordId })
+          : await createAPITokenApi(writeFields);
       secret.value = result.token ?? '';
     }
     open.value = false;

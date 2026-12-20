@@ -293,28 +293,28 @@ func TestSignUrlSignsOnlyTheActorsTenantAttachmentsPostgres(t *testing.T) {
 	}
 
 	before := time.Now().Unix()
-	signed, err := Attachment().SignUrl(ctx, own, attachmentDispositionInline)
+	signed, err := Default().SignUrl(ctx, own, attachmentDispositionInline)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if signed.ExpiresAt <= before || signed.ExpiresAt > time.Now().Unix()+300 {
 		t.Fatalf("the link must expire within the default 300 seconds, expires at %d (now %d)", signed.ExpiresAt, before)
 	}
-	download, err := Attachment().ResolveLocalDownload(ctx, downloadToken(t, signed.URL))
+	download, err := Default().ResolveLocalDownload(ctx, downloadToken(t, signed.URL))
 	if err != nil || download.Path != ownPath || !strings.HasPrefix(download.Disposition, attachmentDispositionInline) {
 		t.Fatalf("the signed link must open the own file inline, got %+v (%v)", download, err)
 	}
 
-	_, err = Attachment().SignUrl(ctx, colleague, "")
+	_, err = Default().SignUrl(ctx, colleague, "")
 	assertErrorKey(t, err, "data_scope.denied")
 	for name, id := range map[string]int64{"another tenant's file": foreign, "a generated export file": generated} {
-		if denied, err := Attachment().SignUrl(ctx, id, ""); err == nil {
+		if denied, err := Default().SignUrl(ctx, id, ""); err == nil {
 			t.Fatalf("%s must not be signed, got %+v", name, denied)
 		}
 	}
-	_, err = Attachment().ResolveLocalDownload(ctx, retargetDownloadToken(t, downloadToken(t, signed.URL), colleague))
+	_, err = Default().ResolveLocalDownload(ctx, retargetDownloadToken(t, downloadToken(t, signed.URL), colleague))
 	assertErrorKey(t, err, "attachment.download_token_expired")
-	_, err = Attachment().SignUrl(bizctx.WithValues(context.Background(), bizctx.Values{UserID: actor}), own, "")
+	_, err = Default().SignUrl(bizctx.WithValues(context.Background(), bizctx.Values{UserID: actor}), own, "")
 	assertErrorKey(t, err, "attachment.tenant_context_required")
 }
 
@@ -348,7 +348,7 @@ func TestSignURLsForTenantSignsOnlyThatTenantsAttachmentsPostgres(t *testing.T) 
 	if firstName == "" || first == "" || first != single || len(all) != 2 || first != all[0] || all[1] == "" || all[0] == all[1] {
 		t.Fatal("attachment signatures were not filled in selection order")
 	}
-	signed, err := Attachment().SignURLsForTenant(ctx, tenantID, ids)
+	signed, err := Default().SignURLsForTenant(ctx, tenantID, ids)
 	if err != nil || len(signed) != len(paths) {
 		t.Fatalf("only the tenant's own attachments must be signed, got %d links (%v)", len(signed), err)
 	}
@@ -357,15 +357,15 @@ func TestSignURLsForTenantSignsOnlyThatTenantsAttachmentsPostgres(t *testing.T) 
 		if output == nil {
 			t.Fatalf("attachment %d must be signed", id)
 		}
-		download, err := Attachment().ResolveLocalDownload(ctx, downloadToken(t, output.URL))
+		download, err := Default().ResolveLocalDownload(ctx, downloadToken(t, output.URL))
 		if err != nil || download.Path != path {
 			t.Fatalf("the link for %d must open %s, got %+v (%v)", id, path, download, err)
 		}
 	}
-	if only, err := Attachment().SignURLsForTenant(ctx, tenantID, []int64{foreign}); err != nil || len(only) != 0 {
+	if only, err := Default().SignURLsForTenant(ctx, tenantID, []int64{foreign}); err != nil || len(only) != 0 {
 		t.Fatalf("another tenant's attachment must not be signed, got %v (%v)", only, err)
 	}
-	_, err = Attachment().SignURLsForTenant(ctx, " ", ids)
+	_, err = Default().SignURLsForTenant(ctx, " ", ids)
 	assertErrorKey(t, err, "attachment.tenant_context_required")
 }
 
@@ -399,7 +399,7 @@ func TestProcessDeleteQueueRemovesFilesAndSettlesRecordsPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Attachment().ProcessDeleteQueue(context.Background()); err != nil {
+	if err := Default().ProcessDeleteQueue(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -434,7 +434,7 @@ func TestStoreGeneratedCSVStoresTheExportFilePostgres(t *testing.T) {
 	writeTestFile(t, source, content)
 	download := &systemcsvio.CSVDownload{Path: source}
 
-	id, err := Attachment().StoreGeneratedCSV(ctx, download, int64(len(content)), "用户导出.csv")
+	id, err := Default().StoreGeneratedCSV(ctx, download, int64(len(content)), "用户导出.csv")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -458,7 +458,7 @@ func TestStoreGeneratedCSVStoresTheExportFilePostgres(t *testing.T) {
 		size     int64
 		name     string
 	}{{nil, 1, "a.csv"}, {download, -1, "a.csv"}, {download, 1, "  "}} {
-		_, err := Attachment().StoreGeneratedCSV(ctx, bad.download, bad.size, bad.name)
+		_, err := Default().StoreGeneratedCSV(ctx, bad.download, bad.size, bad.name)
 		assertErrorKey(t, err, "export.file_invalid")
 	}
 	if files := filesUnder(t, root); len(files) != 1 {
@@ -474,7 +474,7 @@ func TestUploadStoresTheFileAndRecordsItPostgres(t *testing.T) {
 	user := snowflake.GenID()
 	content := "upload success content"
 
-	id, err := Attachment().Upload(uploadContext(tenantID, user), &model.AttachmentUploadInput{File: uploadFile(t, "会议纪要.txt", content)})
+	id, err := Default().Upload(uploadContext(tenantID, user), &model.AttachmentUploadInput{File: uploadFile(t, "会议纪要.txt", content)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,7 +504,7 @@ func TestUploadRejectsFilesBeyondTheStorageQuotaPostgres(t *testing.T) {
 	ctx := uploadContext(tenantID, snowflake.GenID())
 	content := "quota content"
 
-	_, err := Attachment().Upload(ctx, &model.AttachmentUploadInput{File: uploadFile(t, "over-quota.txt", content)})
+	_, err := Default().Upload(ctx, &model.AttachmentUploadInput{File: uploadFile(t, "over-quota.txt", content)})
 	assertErrorKey(t, err, "tenant.quota_exceeded")
 	if files := filesUnder(t, root); len(files) != 0 {
 		t.Fatalf("an upload beyond the quota must not be written, found %v", files)
@@ -518,7 +518,7 @@ func TestUploadRejectsFilesBeyondTheStorageQuotaPostgres(t *testing.T) {
 	}
 
 	execTestSQL(t, "DELETE FROM shared.sys_attachment WHERE id=$1", used)
-	id, err := Attachment().Upload(ctx, &model.AttachmentUploadInput{File: uploadFile(t, "within-quota.txt", content)})
+	id, err := Default().Upload(ctx, &model.AttachmentUploadInput{File: uploadFile(t, "within-quota.txt", content)})
 	if err != nil {
 		t.Fatalf("an upload that fills the quota exactly must be accepted: %v", err)
 	}
@@ -531,7 +531,7 @@ const testPNGContent = "\x89PNG\r\n\x1a\nfake image body"
 // assertInlinePreviewOf 核对预览链接能被下载接口解析到 path 指向的文件，并按预览打开。
 func assertInlinePreviewOf(t *testing.T, ctx context.Context, previewURL, path string) {
 	t.Helper()
-	download, err := Attachment().ResolveLocalDownload(ctx, downloadToken(t, previewURL))
+	download, err := Default().ResolveLocalDownload(ctx, downloadToken(t, previewURL))
 	if err != nil || download.Path != path || !strings.HasPrefix(download.Disposition, attachmentDispositionInline) {
 		t.Fatalf("the preview link must open %s inline, got %+v (%v)", path, download, err)
 	}
@@ -550,7 +550,7 @@ func TestAttachmentListShowsOnlyTheActorsFilesWithImagePreviewsPostgres(t *testi
 	insertLocalAttachment(t, otherTenant, actor, root, filepath.Join(root, otherTenant, "foreign.png"), testPNGContent)
 	ctx := uploadContext(tenantID, actor)
 
-	list, err := Attachment().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20})
+	list, err := Default().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -576,16 +576,16 @@ func TestSignedLinksExpireByTheTenantsSettingPostgres(t *testing.T) {
 	id := insertLocalAttachment(t, tenantID, actor, root, filepath.Join(root, tenantID, "report.txt"), "report body")
 	ctx := uploadContext(tenantID, actor)
 	const tenantExpirySeconds = 60
-	if err := systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"upload.signUrlExpireSeconds": fmt.Sprint(tenantExpirySeconds)}}); err != nil {
+	if err := systemconfig.New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{"upload.signUrlExpireSeconds": fmt.Sprint(tenantExpirySeconds)}}); err != nil {
 		t.Fatal(err)
 	}
 
 	before := time.Now().Unix()
-	signed, err := Attachment().SignUrl(ctx, id, "")
+	signed, err := Default().SignUrl(ctx, id, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	batch, err := Attachment().SignURLsForTenant(context.Background(), tenantID, []int64{id})
+	batch, err := Default().SignURLsForTenant(context.Background(), tenantID, []int64{id})
 	if err != nil || batch[id] == nil {
 		t.Fatalf("the batch must sign the attachment, got %v (%v)", batch, err)
 	}
@@ -607,10 +607,10 @@ func TestDeletedGeneratedFileIsPurgedFromItsUploadLocationPostgres(t *testing.T)
 	execTestSQL(t, "UPDATE shared.sys_attachment SET deleted_by=$2 WHERE id=$1", id, SystemAttachmentDeleterID)
 	ctx := context.Background()
 
-	if err := Attachment().DeleteGeneratedForTenant(ctx, tenantID, []int64{id}); err != nil {
+	if err := Default().DeleteGeneratedForTenant(ctx, tenantID, []int64{id}); err != nil {
 		t.Fatal(err)
 	}
-	if err := Attachment().ProcessDeleteQueue(ctx); err != nil {
+	if err := Default().ProcessDeleteQueue(ctx); err != nil {
 		t.Fatal(err)
 	}
 
@@ -746,7 +746,7 @@ func TestProcessDeleteQueueHoldsNoTransactionDuringRemoteDeletePostgres(t *testi
 	key, queueID := insertRemoteCompensationRecord(t, tenantID, insertS3StorageConfig(t, endpoint), endpoint)
 
 	done := make(chan error, 1)
-	go func() { done <- Attachment().ProcessDeleteQueue(context.Background()) }()
+	go func() { done <- Default().ProcessDeleteQueue(context.Background()) }()
 	select {
 	case path := <-storage.deletes:
 		if !strings.HasSuffix(path, "/"+key) {

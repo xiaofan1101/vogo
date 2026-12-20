@@ -144,7 +144,7 @@ async function saveWorkspace() {
     .find((button) => button.textContent?.trim() === 'role-permissions.save')!
     .click();
   await flush();
-  return mocks.post.mock.calls.find(([url]) => url === '/admin/role/permissions')?.[1];
+  return mocks.post.mock.calls.find(([url]) => url === '/admin/role/permissions/update')?.[1];
 }
 
 function rowOf(name: string) {
@@ -191,10 +191,12 @@ describe('role validity', () => {
     await flush();
 
     expect(mocks.post).toHaveBeenCalledWith(
-      '/admin/role/permissions',
+      '/admin/role/permissions/update',
       expect.objectContaining({ code: 'operator', id: '3' }),
     );
-    const [, saved] = mocks.post.mock.calls.find(([url]) => url === '/admin/role/permissions')!;
+    const [, saved] = mocks.post.mock.calls.find(
+      ([url]) => url === '/admin/role/permissions/update',
+    )!;
     expect(saved.validFrom).toBeUndefined();
     expect(saved.validUntil).toBeUndefined();
   });

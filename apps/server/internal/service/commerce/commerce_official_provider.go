@@ -379,7 +379,7 @@ func refundPaymentProvider(ctx context.Context, cfg paymentProviderConfig, req p
 	}
 }
 
-func (s *sCommerce) AlipayCallback(ctx context.Context, form map[string]string) error {
+func (s *Service) AlipayCallback(ctx context.Context, form map[string]string) error {
 	cfg, err := paymentProviderConfigFromCtx(ctx, "alipay")
 	if err != nil {
 		return err
@@ -411,7 +411,7 @@ func (s *sCommerce) AlipayCallback(ctx context.Context, form map[string]string) 
 	return err
 }
 
-func (s *sCommerce) WechatPayCallback(ctx context.Context, header http.Header, body []byte) error {
+func (s *Service) WechatPayCallback(ctx context.Context, header http.Header, body []byte) error {
 	cfg, err := paymentProviderConfigFromCtx(ctx, "wechat_pay")
 	if err != nil {
 		return err

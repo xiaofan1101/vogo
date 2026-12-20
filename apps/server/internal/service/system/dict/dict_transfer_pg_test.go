@@ -23,11 +23,11 @@ import (
 func TestDictionariesExportAndImportPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		code := fmt.Sprintf("transfer_%d", snowflake.GenID())
-		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "导出", Type: code, Status: 1}); err != nil {
+		if err := NewDictTypeService().Create(ctx, &model.DictTypeCreateInput{Name: "导出", Type: code, Status: 1}); err != nil {
 			return err
 		}
 		for _, value := range []string{"a", "b"} {
-			if err := DictData().Edit(ctx, &model.DictDataEditInput{DictType: code, Label: "标签" + value, Value: value, Status: 1}); err != nil {
+			if err := NewDictDataService().Create(ctx, &model.DictDataCreateInput{DictType: code, Label: "标签" + value, Value: value, Status: 1}); err != nil {
 				return err
 			}
 		}
@@ -35,7 +35,7 @@ func TestDictionariesExportAndImportPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		exported, err := DictType().Export(ctx, []int64{typeID.Int64()})
+		exported, err := NewDictTypeService().Export(ctx, []int64{typeID.Int64()})
 		if err != nil {
 			return err
 		}
@@ -48,7 +48,7 @@ func TestDictionariesExportAndImportPostgres(t *testing.T) {
 		changed.Items = []model.DictTransferItem{{Label: "新标签", Value: "a", Status: 1}, {Label: "新增", Value: "c", Status: 1}}
 		copied := exported.Dictionaries[0]
 		copied.Type = code + "_copy"
-		result, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{changed, copied}})
+		result, err := NewDictTypeService().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{changed, copied}})
 		if err != nil {
 			return err
 		}
@@ -75,10 +75,10 @@ func TestDictionariesExportAndImportPostgres(t *testing.T) {
 		invalid := model.DictTransferType{Type: "sys_user_gender", Name: "性别", Status: consts.StatusDisabled}
 		renamed := copied
 		renamed.Type = code + "_never"
-		if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{renamed, invalid}}); err == nil || !strings.Contains(err.Error(), "内置") {
+		if _, err := NewDictTypeService().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{renamed, invalid}}); err == nil || !strings.Contains(err.Error(), "内置") {
 			return fmt.Errorf("built-in dictionaries keep their protection on import, got %v", err)
 		}
-		if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{{Type: "Bad-Code", Name: "x", Status: 1}}}); err == nil {
+		if _, err := NewDictTypeService().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{{Type: "Bad-Code", Name: "x", Status: 1}}}); err == nil {
 			return fmt.Errorf("dictionary codes must follow the same rules as the edit form")
 		}
 		return nil
@@ -92,7 +92,7 @@ func TestDictionaryImportInvalidatesTheCacheOnceAfterCommitPostgres(t *testing.T
 	ctx := ct.ActorContext()
 
 	before := version()
-	if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{cacheTestDictionary("cache_once_a"), cacheTestDictionary("cache_once_b")}}); err != nil {
+	if _, err := NewDictTypeService().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{cacheTestDictionary("cache_once_a"), cacheTestDictionary("cache_once_b")}}); err != nil {
 		t.Fatal(err)
 	}
 	if changes := version() - before; changes != 1 {
@@ -101,7 +101,7 @@ func TestDictionaryImportInvalidatesTheCacheOnceAfterCommitPostgres(t *testing.T
 
 	// 第二个字典用平台保留的前缀，在事务里写完第一个字典之后才被拒绝，整个文件回滚。
 	before = version()
-	if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{cacheTestDictionary("cache_rollback"), cacheTestDictionary("sys_reserved")}}); err == nil {
+	if _, err := NewDictTypeService().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{cacheTestDictionary("cache_rollback"), cacheTestDictionary("sys_reserved")}}); err == nil {
 		t.Fatal("a dictionary with the platform prefix must fail the whole import")
 	}
 	if changes := version() - before; changes != 0 {
@@ -116,7 +116,7 @@ func TestDictionaryCacheIsInvalidatedOnlyAfterTheRequestCommitsPostgres(t *testi
 	ctx, runAfterCommit := tenancy.WithAfterCommitHooks(ct.ActorContext())
 
 	before := version()
-	if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{cacheTestDictionary("cache_after_commit")}}); err != nil {
+	if _, err := NewDictTypeService().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{cacheTestDictionary("cache_after_commit")}}); err != nil {
 		t.Fatal(err)
 	}
 	if changes := version() - before; changes != 0 {
@@ -165,10 +165,10 @@ func cacheTestDictionary(code string) model.DictTransferType {
 func TestDictionaryImportNeedsEditPermissionToUpdateExistingRowsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		code := fmt.Sprintf("import_perm_%d", snowflake.GenID())
-		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "原名称", Type: code, Status: 1}); err != nil {
+		if err := NewDictTypeService().Create(ctx, &model.DictTypeCreateInput{Name: "原名称", Type: code, Status: 1}); err != nil {
 			return err
 		}
-		if err := DictData().Edit(ctx, &model.DictDataEditInput{DictType: code, Label: "原标签", Value: "a", Status: 1}); err != nil {
+		if err := NewDictDataService().Create(ctx, &model.DictDataCreateInput{DictType: code, Label: "原标签", Value: "a", Status: 1}); err != nil {
 			return err
 		}
 		fresh := model.DictTransferType{Type: code + "_new", Name: "新字典", Status: 1, Items: []model.DictTransferItem{{Label: "新项", Value: "x", Status: 1}}}
@@ -176,7 +176,7 @@ func TestDictionaryImportNeedsEditPermissionToUpdateExistingRowsPostgres(t *test
 		// 导入失败时整批随事务回滚；夹具已经开着事务，这里用保存点还原这一边界。
 		importFile := func(dictionaries ...model.DictTransferType) error {
 			return tx.Transaction(ctx, func(ctx context.Context, _ gdb.TX) error {
-				_, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: dictionaries})
+				_, err := NewDictTypeService().Import(ctx, &model.DictTransfer{Dictionaries: dictionaries})
 				return err
 			})
 		}

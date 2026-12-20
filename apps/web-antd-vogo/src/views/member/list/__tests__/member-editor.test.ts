@@ -17,7 +17,8 @@ const state = vi.hoisted(() => ({
 
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/member/member', () => ({
-  editMemberApi: state.edit,
+  createMemberApi: state.edit,
+  updateMemberApi: state.edit,
   uploadMemberAvatarApi: state.upload,
 }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: () => h('i') }));

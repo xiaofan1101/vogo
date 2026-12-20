@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -318,14 +319,7 @@ func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailO
 			return nil, err
 		}
 	}
-	output := &jobmodel.JobDetailOutput{JobSaveInput: jobmodel.JobSaveInput{
-		Id: row.Id, EnvironmentId: row.RuntimeEnvironmentId, AgentSelector: selector, DeptId: row.DeptId, Code: row.Code, Name: row.Name, Description: row.Description,
-		ScheduleType: row.ScheduleType, CronExpression: row.CronExpression, Timezone: row.Timezone, IntervalSeconds: row.IntervalSeconds,
-		MisfirePolicy: row.MisfirePolicy, HandlerType: row.HandlerType, HandlerParams: params,
-		RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount,
-		RetryIntervalSeconds: row.RetryIntervalSeconds, ShardCount: row.ShardCount, MaxConcurrency: row.MaxConcurrency,
-		ApiTriggerEnabled: row.ApiTriggerEnabled, Enabled: row.Status == jobmodel.StatusEnabled,
-	}, SavedSecretParams: secretNames, Status: row.Status, CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)}
+	output := &jobmodel.JobDetailOutput{JobUpdateInput: jobmodel.JobUpdateInput{Id: row.Id, JobCreateInput: jobmodel.JobCreateInput{EnvironmentId: row.RuntimeEnvironmentId, AgentSelector: selector, DeptId: row.DeptId, Code: row.Code, Name: row.Name, Description: row.Description, ScheduleType: row.ScheduleType, CronExpression: row.CronExpression, Timezone: row.Timezone, IntervalSeconds: row.IntervalSeconds, MisfirePolicy: row.MisfirePolicy, HandlerType: row.HandlerType, HandlerParams: params, RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount, RetryIntervalSeconds: row.RetryIntervalSeconds, ShardCount: row.ShardCount, MaxConcurrency: row.MaxConcurrency, ApiTriggerEnabled: row.ApiTriggerEnabled, Enabled: row.Status == jobmodel.StatusEnabled}}, SavedSecretParams: secretNames, Status: row.Status, CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)}
 	var dependencies []struct {
 		JobId     int64  `json:"job_id"`
 		Condition string `json:"condition"`
@@ -339,7 +333,7 @@ func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailO
 	return output, nil
 }
 
-func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int64, error) {
+func (s *Service) JobCreate(ctx context.Context, input jobmodel.JobCreateInput) (int64, error) {
 	if input.HandlerParams == nil {
 		input.HandlerParams = map[string]any{}
 	}
@@ -355,11 +349,11 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 	if input.BlockStrategy == "" {
 		input.BlockStrategy = "inherit"
 	}
-	if err := validateJobSave(input); err != nil {
+	if err := validateJobInput(input); err != nil {
 		return 0, err
 	}
 	tenantId, userId := tenantIdFromContext(ctx), userIdFromContext(ctx)
-	creating := input.Id == 0
+
 	resolvedDeptId, err := resolveJobDeptWriteAccess(ctx, tenantId, input.DeptId)
 	if err != nil {
 		return 0, err
@@ -367,38 +361,16 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 	input.DeptId = resolvedDeptId
 	storedSecrets := map[string]string{}
 	secretsReusable := true
-	if input.Id > 0 {
-		existing, err := ensureJobAccess(ctx, tenantId, input.Id)
-		if err != nil {
-			return 0, err
-		}
-		if storedSecrets, err = decryptJobSecrets(ctx, tenantId, existing.Id, existing.SecretParams); err != nil {
-			return 0, err
-		}
-		existingParams := map[string]any{}
-		if existing.HandlerParams != nil {
-			existingParams = existing.HandlerParams.Map()
-		}
-		existingSelector := map[string]string{}
-		if existing.AgentSelector != nil {
-			if err = existing.AgentSelector.Scan(&existingSelector); err != nil {
-				return 0, err
-			}
-		}
-		secretsReusable = secretDestination(existing.HandlerType, existing.RuntimeEnvironmentId, existingSelector, existingParams) ==
-			secretDestination(input.HandlerType, input.EnvironmentId, input.AgentSelector, input.HandlerParams)
-	}
+
 	for _, dependency := range input.Dependencies {
-		if dependency.JobId == input.Id && input.Id > 0 {
-			return 0, inputError("job.dependency_self")
-		}
+
 		if _, err := ensureJobAccess(ctx, tenantId, dependency.JobId); err != nil {
 			return 0, permissionError("job.dependency_job_not_found_or_forbidden")
 		}
 	}
-	if input.Id == 0 {
-		input.Id = snowflake.GenID()
-	}
+
+	recordID := snowflake.GenID()
+
 	secrets, err := resolveSecretValues(input.SecretParams, storedSecrets, secretsReusable)
 	if err != nil {
 		return 0, err
@@ -406,27 +378,21 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 	if err = validateJobConfiguration(ctx, tenantId, input, secrets); err != nil {
 		return 0, err
 	}
-	encryptedSecrets, err := encryptJobSecrets(ctx, tenantId, input.Id, secrets)
+	encryptedSecrets, err := encryptJobSecrets(ctx, tenantId, recordID, secrets)
 	if err != nil {
 		return 0, err
 	}
 	handlerParams := storedHandlerParams(input.HandlerType, input.HandlerParams, secretParamNames(input.SecretParams))
-	return input.Id, s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+	return recordID, s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
 		parentIDs := make([]int64, 0, len(input.Dependencies))
 		for _, dependency := range input.Dependencies {
 			parentIDs = append(parentIDs, dependency.JobId)
 		}
 		if err := authorizeJobDependenciesTx(txCtx, tx, tenantId,
-			jobDependencyChild{Id: input.Id, HandlerType: input.HandlerType, Persisted: !creating}, parentIDs); err != nil {
+			jobDependencyChild{Id: recordID, HandlerType: input.HandlerType, Persisted: false}, parentIDs); err != nil {
 			return err
 		}
-		if !creating {
-			next := jobScheduleState{Active: input.Enabled && input.ScheduleType != "none", Type: input.ScheduleType,
-				Cron: strings.TrimSpace(input.CronExpression), Timezone: input.Timezone, Interval: input.IntervalSeconds}
-			if err := ensureScheduleChangeAllowedTx(txCtx, tx, tenantId, userId, input.Id, next); err != nil {
-				return err
-			}
-		}
+
 		// 脚本任务权限已由 authorizeJobDependenciesTx 检查，这里只确认运行环境有启用的 Task Agent 配置。
 		if _, err := loadTaskConfigurationTx(txCtx, tx, tenantId, input.EnvironmentId, true); err != nil {
 			return err
@@ -449,16 +415,140 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 			ShardCount: input.ShardCount, MaxConcurrency: input.MaxConcurrency, ApiTriggerEnabled: input.ApiTriggerEnabled,
 			Status: normalizeStatus(input.Enabled), UpdatedBy: userId,
 		}
-		if !creating {
-			if _, err = tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: input.Id, TenantId: tenantId}).Data(data).Update(); err != nil {
-				return err
-			}
-		} else {
-			data.Id, data.CreatedBy = input.Id, userId
-			if _, err = tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Data(data).Insert(); err != nil {
+
+		data.Id, data.CreatedBy = recordID, userId
+		if _, err = tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Data(data).Insert(); err != nil {
+			return err
+		}
+
+		for index, dependency := range input.Dependencies {
+			if _, err = tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Data(do.JobDependency{
+				Id: snowflake.GenID(), TenantId: tenantId, ParentJobId: dependency.JobId, ChildJobId: recordID,
+				Condition: dependency.Condition, Sort: index, Status: jobmodel.StatusEnabled, CreatedBy: userId, UpdatedBy: userId,
+			}).Insert(); err != nil {
 				return err
 			}
 		}
+		return nil
+	})
+}
+
+func (s *Service) JobUpdate(ctx context.Context, input jobmodel.JobUpdateInput) (int64, error) {
+	if input.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	if input.HandlerParams == nil {
+		input.HandlerParams = map[string]any{}
+	}
+	if input.Timezone == "" {
+		input.Timezone = "Asia/Shanghai"
+	}
+	if input.MisfirePolicy == "" {
+		input.MisfirePolicy = "ignore"
+	}
+	if input.RouteStrategy == "" {
+		input.RouteStrategy = "inherit"
+	}
+	if input.BlockStrategy == "" {
+		input.BlockStrategy = "inherit"
+	}
+	if err := validateJobInput(input.JobCreateInput); err != nil {
+		return 0, err
+	}
+	tenantId, userId := tenantIdFromContext(ctx), userIdFromContext(ctx)
+
+	resolvedDeptId, err := resolveJobDeptWriteAccess(ctx, tenantId, input.DeptId)
+	if err != nil {
+		return 0, err
+	}
+	input.DeptId = resolvedDeptId
+	var storedSecrets map[string]string
+	secretsReusable := true
+
+	existing, err := ensureJobAccess(ctx, tenantId, input.Id)
+	if err != nil {
+		return 0, err
+	}
+	if storedSecrets, err = decryptJobSecrets(ctx, tenantId, existing.Id, existing.SecretParams); err != nil {
+		return 0, err
+	}
+	existingParams := map[string]any{}
+	if existing.HandlerParams != nil {
+		existingParams = existing.HandlerParams.Map()
+	}
+	existingSelector := map[string]string{}
+	if existing.AgentSelector != nil {
+		if err = existing.AgentSelector.Scan(&existingSelector); err != nil {
+			return 0, err
+		}
+	}
+	secretsReusable = secretDestination(existing.HandlerType, existing.RuntimeEnvironmentId, existingSelector, existingParams) ==
+		secretDestination(input.HandlerType, input.EnvironmentId, input.AgentSelector, input.HandlerParams)
+
+	for _, dependency := range input.Dependencies {
+		if dependency.JobId == input.Id {
+			return 0, inputError("job.dependency_self")
+		}
+		if _, err := ensureJobAccess(ctx, tenantId, dependency.JobId); err != nil {
+			return 0, permissionError("job.dependency_job_not_found_or_forbidden")
+		}
+	}
+
+	secrets, err := resolveSecretValues(input.SecretParams, storedSecrets, secretsReusable)
+	if err != nil {
+		return 0, err
+	}
+	if err = validateJobConfiguration(ctx, tenantId, input.JobCreateInput, secrets); err != nil {
+		return 0, err
+	}
+	encryptedSecrets, err := encryptJobSecrets(ctx, tenantId, input.Id, secrets)
+	if err != nil {
+		return 0, err
+	}
+	handlerParams := storedHandlerParams(input.HandlerType, input.HandlerParams, secretParamNames(input.SecretParams))
+	return input.Id, s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		parentIDs := make([]int64, 0, len(input.Dependencies))
+		for _, dependency := range input.Dependencies {
+			parentIDs = append(parentIDs, dependency.JobId)
+		}
+		if err := authorizeJobDependenciesTx(txCtx, tx, tenantId,
+			jobDependencyChild{Id: input.Id, HandlerType: input.HandlerType, Persisted: true}, parentIDs); err != nil {
+			return err
+		}
+
+		next := jobScheduleState{Active: input.Enabled && input.ScheduleType != "none", Type: input.ScheduleType,
+			Cron: strings.TrimSpace(input.CronExpression), Timezone: input.Timezone, Interval: input.IntervalSeconds}
+		if err := ensureScheduleChangeAllowedTx(txCtx, tx, tenantId, userId, input.Id, next); err != nil {
+			return err
+		}
+
+		// 脚本任务权限已由 authorizeJobDependenciesTx 检查，这里只确认运行环境有启用的 Task Agent 配置。
+		if _, err := loadTaskConfigurationTx(txCtx, tx, tenantId, input.EnvironmentId, true); err != nil {
+			return err
+		}
+		var nextTriggerAt *gtime.Time
+		if input.Enabled && input.ScheduleType != "none" {
+			next, err := NextScheduledAt(ScheduleSpec{Type: input.ScheduleType, CronExpression: input.CronExpression, IntervalSeconds: int64(input.IntervalSeconds), Timezone: input.Timezone}, time.Now())
+			if err != nil {
+				return err
+			}
+			nextTriggerAt = gtime.NewFromTime(next)
+		}
+		data := do.JobDefinition{
+			TenantId: tenantId, RuntimeEnvironmentId: input.EnvironmentId, AgentSelector: gjson.New(input.AgentSelector), DeptId: input.DeptId, Code: strings.TrimSpace(input.Code), Name: strings.TrimSpace(input.Name), Description: input.Description,
+			ScheduleType: input.ScheduleType, CronExpression: strings.TrimSpace(input.CronExpression), Timezone: input.Timezone, IntervalSeconds: input.IntervalSeconds,
+			NextTriggerAt: nextTriggerAt, MisfirePolicy: input.MisfirePolicy, HandlerType: input.HandlerType,
+			HandlerParams: gjson.New(handlerParams), SecretParams: gjson.New(encryptedSecrets),
+			RouteStrategy: input.RouteStrategy, BlockStrategy: input.BlockStrategy,
+			TimeoutSeconds: input.TimeoutSeconds, RetryCount: input.RetryCount, RetryIntervalSeconds: input.RetryIntervalSeconds,
+			ShardCount: input.ShardCount, MaxConcurrency: input.MaxConcurrency, ApiTriggerEnabled: input.ApiTriggerEnabled,
+			Status: normalizeStatus(input.Enabled), UpdatedBy: userId,
+		}
+
+		if _, err = tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: input.Id, TenantId: tenantId}).Data(data).Update(); err != nil {
+			return err
+		}
+
 		// 保存时整体替换这个任务的依赖：替换掉的依赖要先确认没有别的数据以强关系引用它们。
 		dependencyIDs, err := tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Where(do.JobDependency{TenantId: tenantId, ChildJobId: input.Id}).Fields("id").Array()
 		if err != nil {

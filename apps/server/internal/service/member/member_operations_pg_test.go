@@ -69,7 +69,7 @@ func TestSetGroupRejectsUnavailableGroupsPostgres(t *testing.T) {
 		}
 
 		for _, group := range []int64{disabled, snowflake.GenID()} {
-			if err := Member().SetGroup(ctx, []int64{member}, group); !hasErrorKey(err, "member.group_unavailable") {
+			if err := NewMemberService().SetGroup(ctx, []int64{member}, group); !hasErrorKey(err, "member.group_unavailable") {
 				return fmt.Errorf("moving a member to unavailable group %d got %v, want member.group_unavailable", group, err)
 			}
 		}
@@ -92,9 +92,9 @@ func TestGroupDeleteWaitsForInFlightGroupAssignmentPostgres(t *testing.T) {
 	member := f.insertMember(t, 0)
 
 	deleteErr, err := pgtest.ContendWithHeldLocks(f.ctx, func(txCtx context.Context, _ gdb.TX) error {
-		return Member().SetGroup(txCtx, []int64{member}, group)
+		return NewMemberService().SetGroup(txCtx, []int64{member}, group)
 	}, func() error {
-		return Member().GroupDelete(f.ctx, []int64{group})
+		return NewMemberService().GroupDelete(f.ctx, []int64{group})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -115,11 +115,10 @@ func TestMenuDeleteWaitsForInFlightGroupGrantPostgres(t *testing.T) {
 	group := f.insertGroup(t)
 
 	deleteErr, err := pgtest.ContendWithHeldLocks(f.ctx, func(txCtx context.Context, _ gdb.TX) error {
-		_, err := Member().GroupSave(txCtx, &model.MemberGroupSaveInput{Id: group, Name: "并发分组", Code: lockTestGroupCode(group),
-			Status: consts.StatusEnabled, MenuIds: []int64{menu}})
+		_, err := NewMemberService().GroupUpdate(txCtx, &model.MemberGroupUpdateInput{Id: group, MemberGroupCreateInput: model.MemberGroupCreateInput{Name: "并发分组", Code: lockTestGroupCode(group), Status: consts.StatusEnabled, MenuIds: []int64{menu}}})
 		return err
 	}, func() error {
-		return Member().MenuDelete(f.ctx, []int64{menu})
+		return NewMemberService().MenuDelete(f.ctx, []int64{menu})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -139,11 +138,11 @@ func TestMenuDeleteWaitsForInFlightChildMenuPostgres(t *testing.T) {
 	parent := f.insertMenu(t, 0)
 
 	deleteErr, err := pgtest.ContendWithHeldLocks(f.ctx, func(txCtx context.Context, _ gdb.TX) error {
-		_, err := Member().MenuSave(txCtx, &model.MemberMenuSaveInput{Pid: parent, Name: "子菜单", Path: "/lock/child",
+		_, err := NewMemberService().MenuCreate(txCtx, &model.MemberMenuCreateInput{Pid: parent, Name: "子菜单", Path: "/lock/child",
 			MenuType: "menu", Status: consts.StatusEnabled})
 		return err
 	}, func() error {
-		return Member().MenuDelete(f.ctx, []int64{parent})
+		return NewMemberService().MenuDelete(f.ctx, []int64{parent})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +161,7 @@ func TestAdjustBalanceWaitsForInFlightAdjustmentPostgres(t *testing.T) {
 	f := newCommittedMemberTenant(t)
 	member := f.insertMember(t, 0)
 	adjust := func(ctx context.Context, amount int64) error {
-		return Member().AdjustBalance(ctx, &model.MemberBalanceAdjustInput{MemberId: member, Amount: amount,
+		return NewMemberService().AdjustBalance(ctx, &model.MemberBalanceAdjustInput{MemberId: member, Amount: amount,
 			BizNo: fmt.Sprintf("lock-%d", snowflake.GenID()), Reason: "并发调整"})
 	}
 
@@ -220,10 +219,9 @@ func noticeRecipientsTx(ctx context.Context, tx gdb.TX, noticeID int64) (map[int
 	return byMember, nil
 }
 
-// publishNoticeToTx 保存并发布一条只发给 members 的会员通知。id 为 0 时新建。
-func publishNoticeToTx(ctx context.Context, id int64, title string, members ...int64) (int64, error) {
-	return Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: id, Title: title, Content: "通知正文", TargetType: "members",
-		TargetIds: members, Status: memberNoticePublished})
+// publishNoticeToTx 新增并发布一条只发给 members 的会员通知。
+func publishNoticeToTx(ctx context.Context, title string, members ...int64) (int64, error) {
+	return NewMemberService().NoticeCreate(ctx, &model.MemberNoticeCreateInput{Title: title, Content: "通知正文", TargetType: "members", TargetIds: members, Status: memberNoticePublished})
 }
 
 func TestMemberNoticeKeywordPostgres(t *testing.T) {
@@ -288,7 +286,7 @@ func TestMemberNoticeRepublishKeepsReadHistoryPostgres(t *testing.T) {
 		}
 		kept, removed, added := members[0], members[1], members[2]
 		title := fmt.Sprintf("收件同步_%d", f.User)
-		noticeID, err := publishNoticeToTx(ctx, 0, title, kept, removed)
+		noticeID, err := publishNoticeToTx(ctx, title, kept, removed)
 		if err != nil {
 			return err
 		}
@@ -302,7 +300,7 @@ func TestMemberNoticeRepublishKeepsReadHistoryPostgres(t *testing.T) {
 			return err
 		}
 
-		if _, err := publishNoticeToTx(ctx, noticeID, title, kept, added); err != nil {
+		if _, err := NewMemberService().NoticeUpdate(ctx, &model.MemberNoticeUpdateInput{Id: noticeID, MemberNoticeCreateInput: model.MemberNoticeCreateInput{Title: title, Content: "通知正文", TargetType: "members", TargetIds: []int64{kept, added}, Status: memberNoticePublished}}); err != nil {
 			return err
 		}
 		after, err := noticeRecipientsTx(ctx, tx, noticeID)
@@ -319,7 +317,7 @@ func TestMemberNoticeRepublishKeepsReadHistoryPostgres(t *testing.T) {
 			t.Errorf("a new recipient must get one unread record, got %+v", rows)
 		}
 
-		list, err := Member().NoticeList(ctx, &model.MemberNoticeListInput{Page: 1, PageSize: 10, Keyword: title, Status: -1})
+		list, err := NewMemberService().NoticeList(ctx, &model.MemberNoticeListInput{Page: 1, PageSize: 10, Keyword: title, Status: -1})
 		if err != nil {
 			return err
 		}
@@ -344,12 +342,12 @@ func TestMemberNoticeDeleteRecordsTheActorPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		noticeID, err := publishNoticeToTx(ctx, 0, fmt.Sprintf("删除通知_%d", f.User), members...)
+		noticeID, err := publishNoticeToTx(ctx, fmt.Sprintf("删除通知_%d", f.User), members...)
 		if err != nil {
 			return err
 		}
 
-		if err := Member().NoticeDelete(ctx, []int64{noticeID}); err != nil {
+		if err := NewMemberService().NoticeDelete(ctx, []int64{noticeID}); err != nil {
 			return err
 		}
 		var notice entity.TenantMemberNotice
@@ -384,16 +382,16 @@ func TestBatchMemberNoticeWithdrawPostgres(t *testing.T) {
 		}
 		var ids []int64
 		for i := 0; i < 2; i++ {
-			id, err := publishNoticeToTx(ctx, 0, fmt.Sprintf("撤回会员通知_%d_%d", f.User, i), members...)
+			id, err := publishNoticeToTx(ctx, fmt.Sprintf("撤回会员通知_%d_%d", f.User, i), members...)
 			if err != nil {
 				return err
 			}
 			ids = append(ids, id)
 		}
-		if err := Member().NoticeStatus(ctx, ids, 2); err != nil {
+		if err := NewMemberService().NoticeStatus(ctx, ids, 2); err != nil {
 			return err
 		}
-		if err := Member().NoticeStatus(ctx, ids, 1); err == nil {
+		if err := NewMemberService().NoticeStatus(ctx, ids, 1); err == nil {
 			return fmt.Errorf("cannot bulk publish member notices")
 		}
 		count, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).WhereIn("id", ids).Where("status", 2).Count()

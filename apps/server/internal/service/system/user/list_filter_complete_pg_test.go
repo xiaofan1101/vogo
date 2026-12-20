@@ -27,7 +27,7 @@ func TestUserListCompleteFiltersPostgres(t *testing.T) {
 		values := map[string]any{"id": fmt.Sprint(f.User), "gender": "0", "postId": "12", "remark": "100%_", "updatedByName": f.Username + "_actor", "updatedAt": map[string]string{"from": "2026-09-07T10:15:32+08:00", "to": "2026-09-07T10:15:33+08:00"}, "validityState": "expired", "isPlatformSuperAdmin": false}
 		query := func(page int) (*model.UserListOutput, error) {
 			raw, _ := json.Marshal(values)
-			return User().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: page, PageSize: 1, Filters: string(raw)})
+			return Default().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: page, PageSize: 1, Filters: string(raw)})
 		}
 		result, err := query(1)
 		if err != nil {
@@ -72,11 +72,11 @@ func TestUserListCompleteFiltersPermissionsPostgres(t *testing.T) {
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
 		for _, raw := range []string{`{"validityState":"expired"}`, `{"validUntil":{"from":"2020-01-01T00:00:00Z"}}`} {
-			if _, err := User().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 10, Filters: raw}); err == nil {
+			if _, err := Default().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 10, Filters: raw}); err == nil {
 				return fmt.Errorf("hidden validity filter accepted")
 			}
 		}
-		result, err := User().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 10, Filters: fmt.Sprintf(`{"id":"%d"}`, f.Actor)})
+		result, err := Default().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 10, Filters: fmt.Sprintf(`{"id":"%d"}`, f.Actor)})
 		if err != nil {
 			return err
 		}

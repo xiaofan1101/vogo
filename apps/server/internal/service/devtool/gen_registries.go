@@ -15,6 +15,7 @@ import (
 type generationRegistry string
 
 const (
+	routerRegistry generationRegistry = "router"
 	// listFilterRegistry 是列表「更多筛选」的字段目录 internal/library/listfilter/catalog.json：后端 listfilter 嵌入它校验
 	// filters 参数，前端 utils/complete-list-filter-fields.ts 直接 import 它。生成的模块登记一项，键是资源码。
 	listFilterRegistry generationRegistry = "listfilter"
@@ -42,6 +43,7 @@ func exportPermissionPath(serverRoot string) string {
 // registryArtifacts 返回生成模块要合并写入的共用登记表。
 func registryArtifacts(serverRoot string) []generationArtifact {
 	return []generationArtifact{
+		{Name: "router/generated.go", DisplayPath: filepath.Join("apps", "server", "internal", "router", "admin", "generated.go"), OutputPath: generatedRouterPath(serverRoot), Registry: routerRegistry},
 		{
 			Name:        "listfilter/catalog.json",
 			DisplayPath: filepath.Join("apps", "server", "internal", "library", "listfilter", "catalog.json"),

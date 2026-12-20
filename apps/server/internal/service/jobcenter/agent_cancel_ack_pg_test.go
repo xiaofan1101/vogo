@@ -21,21 +21,21 @@ func TestCancelCommandAckIsAcceptedOnlyFromTheAttemptHolderPostgres(t *testing.T
 			return err
 		}
 		holder, other := run.agents[0], run.agents[1]
-		if _, err = JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: run.job, OperatorId: f.Actor}); err != nil {
+		if _, err = Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: run.job, OperatorId: f.Actor}); err != nil {
 			return err
 		}
 		assignment, err := run.claimTx(ctx, tx, holder)
 		if err != nil {
 			return err
 		}
-		if err = JobCenter().AgentStart(ctx, holder, agentStartInput(holder, assignment)); err != nil {
+		if err = Default().AgentStart(ctx, holder, agentStartInput(holder, assignment)); err != nil {
 			return err
 		}
-		if err = JobCenter().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: assignment.ExecutionId, Reason: "人工停止", OperatorId: f.Actor}); err != nil {
+		if err = Default().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: assignment.ExecutionId, Reason: "人工停止", OperatorId: f.Actor}); err != nil {
 			return err
 		}
 		cancelCommand := func(agent jobmodel.AgentIdentity) (*jobmodel.AgentCommand, error) {
-			commands, err := JobCenter().AgentCommands(ctx, agent)
+			commands, err := Default().AgentCommands(ctx, agent)
 			if err != nil {
 				return nil, err
 			}
@@ -57,7 +57,7 @@ func TestCancelCommandAckIsAcceptedOnlyFromTheAttemptHolderPostgres(t *testing.T
 			return fmt.Errorf("another agent must not receive the holder's cancel command: command=%+v err=%v", leaked, err)
 		}
 		ack := func(agent jobmodel.AgentIdentity, commandID string) error {
-			return JobCenter().AgentCommandAck(ctx, agent, jobmodel.AgentCommandAckInput{AgentId: agent.AgentId, CommandId: commandID, Status: "accepted"})
+			return Default().AgentCommandAck(ctx, agent, jobmodel.AgentCommandAckInput{AgentId: agent.AgentId, CommandId: commandID, Status: "accepted"})
 		}
 		if err = ack(holder, command.Id); err != nil {
 			return fmt.Errorf("the holder's acknowledgement must be accepted: %w", err)
@@ -69,7 +69,7 @@ func TestCancelCommandAckIsAcceptedOnlyFromTheAttemptHolderPostgres(t *testing.T
 			return fmt.Errorf("an acknowledgement under another lease: %w", err)
 		}
 
-		renewed, err := JobCenter().AgentRenew(ctx, holder, jobmodel.AgentRenewInput{AgentId: holder.AgentId,
+		renewed, err := Default().AgentRenew(ctx, holder, jobmodel.AgentRenewInput{AgentId: holder.AgentId,
 			Items: []jobmodel.AgentLeaseRef{{AttemptId: assignment.AttemptId, LeaseToken: assignment.LeaseToken}}})
 		if err != nil {
 			return err
@@ -78,7 +78,7 @@ func TestCancelCommandAckIsAcceptedOnlyFromTheAttemptHolderPostgres(t *testing.T
 			return fmt.Errorf("a cancelling attempt must not renew its lease, got %+v", renewed.Items)
 		}
 
-		if err = JobCenter().AgentComplete(ctx, holder, agentCompleteInput(holder, assignment, jobmodel.ExecutionStatusCancelled, true, "stopped")); err != nil {
+		if err = Default().AgentComplete(ctx, holder, agentCompleteInput(holder, assignment, jobmodel.ExecutionStatusCancelled, true, "stopped")); err != nil {
 			return err
 		}
 		attempts, err := readAttemptsTx(ctx, tx, assignment.ExecutionId)

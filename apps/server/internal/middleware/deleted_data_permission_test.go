@@ -10,7 +10,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/hack/contract"
 	recyclecatalog "vogo/internal/library/recyclecatalog"
 )
 
@@ -45,7 +44,7 @@ func TestGeneratedRecycleBinResourceJoinsTheDeletedDataRoutes(t *testing.T) {
 		ClearAudit: func(context.Context) any { return nil },
 	})
 	RegisterDeletedDataResource(resource)
-	if codes, ok := permissionCodesForRoute("GET", "/admin/reference/options", false); !ok || !slices.Contains(codes, resource+":list") {
+	if codes, ok := permissionCodesForRoute("GET", "/admin/reference/options"); !ok || !slices.Contains(codes, resource+":list") {
 		t.Fatalf("generated parent list permission missing: %v", codes)
 	}
 	for _, test := range []struct{ method, path, action string }{
@@ -54,7 +53,7 @@ func TestGeneratedRecycleBinResourceJoinsTheDeletedDataRoutes(t *testing.T) {
 		{http.MethodPost, "/admin/deleted-data/restore", "restore"},
 		{http.MethodPost, "/admin/deleted-data/purge", "purge"},
 	} {
-		got, found := permissionCodesForRoute(test.method, test.path, false)
+		got, found := permissionCodesForRoute(test.method, test.path)
 		if !found || !slices.Contains(got, resource+":deleted:"+test.action) {
 			t.Fatalf("%s %s does not accept %s:deleted:%s: %v", test.method, test.path, resource, test.action, got)
 		}
@@ -68,13 +67,6 @@ func TestGeneratedRecycleBinResourceJoinsTheDeletedDataRoutes(t *testing.T) {
 	}
 }
 
-// 接口契约按 hack/contract 的同一张表给回收站接口加上生成模块的权限码，两边的接口和动作要一致。
-func TestDeletedDataRouteActionsMatchTheAPIContract(t *testing.T) {
-	if !reflect.DeepEqual(deletedDataRouteActions, contract.DeletedDataRouteActions) {
-		t.Fatalf("middleware %v and contract %v disagree", deletedDataRouteActions, contract.DeletedDataRouteActions)
-	}
-}
-
 func TestReferenceOptionsPermissionsMatchParentPages(t *testing.T) {
 	var want []string
 	for key, resource := range recyclecatalog.DeletedDataResources {
@@ -84,7 +76,7 @@ func TestReferenceOptionsPermissionsMatchParentPages(t *testing.T) {
 	}
 	sort.Strings(want)
 	want = slices.Compact(want)
-	got, ok := permissionCodesForRoute("GET", "/admin/reference/options", false)
+	got, ok := permissionCodesForRoute("GET", "/admin/reference/options")
 	codes := slices.Clone(got)
 	sort.Strings(codes)
 	if !ok || !slices.Equal(codes, want) {

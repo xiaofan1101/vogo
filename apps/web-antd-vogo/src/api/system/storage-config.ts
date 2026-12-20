@@ -1,3 +1,5 @@
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
+
 import { requestClient } from '#/api/request';
 
 export namespace StorageConfigApi {
@@ -67,9 +69,14 @@ export async function getStorageConfigListApi() {
   return requestClient.get<{ items: StorageConfigApi.Item[] }>('/admin/storage-config/list');
 }
 
-/** 新建或修改存储配置 */
-export async function editStorageConfigApi(data: StorageConfigApi.EditParams) {
-  return requestClient.post<{ id: string }>('/admin/storage-config/edit', data);
+/** 新增存储配置 */
+export async function createStorageConfigApi(data: CreatePayload<StorageConfigApi.EditParams>) {
+  return requestClient.post<{ id: string }>('/admin/storage-config/create', data);
+}
+
+/** 修改存储配置 */
+export async function updateStorageConfigApi(data: UpdatePayload<StorageConfigApi.EditParams>) {
+  return requestClient.post<{ id: string }>('/admin/storage-config/update', data);
 }
 
 /** 设为新上传使用的默认配置 */

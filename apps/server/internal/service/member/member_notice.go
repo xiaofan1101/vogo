@@ -27,7 +27,7 @@ import (
 	"vogo/utility/viewtime"
 )
 
-func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListInput) (*model.MemberNoticeListOutput, error) {
+func (s *MemberService) NoticeList(ctx context.Context, input *model.MemberNoticeListInput) (*model.MemberNoticeListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -158,11 +158,55 @@ func normalizeMemberNoticeTarget(targetType string, targetIds []int64) (string, 
 	}
 }
 
-func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveInput) (int64, error) {
-	// 新建只认 id=0：负数会走到新建分支直接插入，之后删除和启停都因 ID 无效被拒绝，记录无法清理。
-	if input.Id < 0 {
+func (s *MemberService) NoticeCreate(ctx context.Context, input *model.MemberNoticeCreateInput) (int64, error) {
+
+	input.Title = strings.TrimSpace(input.Title)
+	if input.Title == "" || strings.TrimSpace(input.Content) == "" {
+		return 0, membermenu.MemberOperationInputError("member.notice_title_content_required")
+	}
+	targetType, targetIds, err := normalizeMemberNoticeTarget(input.TargetType, input.TargetIds)
+	if err != nil {
+		return 0, err
+	}
+	if input.Status != 1 && input.Status != 2 {
+		return 0, membermenu.MemberOperationInputError("member.notice_status_invalid")
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	noticeId := snowflake.GenID()
+
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := validateMemberNoticeTargetsTx(ctx, tx, tenantId, targetType, targetIds); err != nil {
+			return err
+		}
+		if err := ensureMemberNoticeStatusChangeAllowedTx(ctx, tx, tenantId, int64(0), input.Status); err != nil {
+			return err
+		}
+		data := do.TenantMemberNotice{Title: input.Title, Content: input.Content, TargetType: targetType, TargetIds: gjson.New(targetIds),
+			Status: input.Status, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
+
+		data.Id, data.TenantId, data.CreatedBy = noticeId, tenantId, bizctx.UserID(ctx)
+		if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
+			return err
+		}
+
+		if input.Status == 1 {
+			if err := syncMemberNoticeRecipientsTx(ctx, tx, tenantId, noticeId, targetType, targetIds); err != nil {
+				return err
+			}
+			_, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: noticeId, TenantId: tenantId}).
+				Data(do.TenantMemberNotice{PublishedAt: gtime.Now()}).Update()
+			return err
+		}
+		return nil
+	})
+	return noticeId, err
+}
+
+func (s *MemberService) NoticeUpdate(ctx context.Context, input *model.MemberNoticeUpdateInput) (int64, error) {
+	if input.Id <= 0 {
 		return 0, membermenu.MemberOperationInputError("member.notice_id_invalid")
 	}
+
 	input.Title = strings.TrimSpace(input.Title)
 	if input.Title == "" || strings.TrimSpace(input.Content) == "" {
 		return 0, membermenu.MemberOperationInputError("member.notice_title_content_required")
@@ -176,9 +220,7 @@ func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveI
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	noticeId := input.Id
-	if noticeId == 0 {
-		noticeId = snowflake.GenID()
-	}
+
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := validateMemberNoticeTargetsTx(ctx, tx, tenantId, targetType, targetIds); err != nil {
 			return err
@@ -188,21 +230,16 @@ func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveI
 		}
 		data := do.TenantMemberNotice{Title: input.Title, Content: input.Content, TargetType: targetType, TargetIds: gjson.New(targetIds),
 			Status: input.Status, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
-		if input.Id > 0 {
-			result, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: input.Id, TenantId: tenantId}).Data(data).Update()
-			if err != nil {
-				return err
-			}
-			affected, _ := result.RowsAffected()
-			if affected == 0 {
-				return membermenu.MemberOperationInputError("member.notice_not_found")
-			}
-		} else {
-			data.Id, data.TenantId, data.CreatedBy = noticeId, tenantId, bizctx.UserID(ctx)
-			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
-				return err
-			}
+
+		result, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: input.Id, TenantId: tenantId}).Data(data).Update()
+		if err != nil {
+			return err
 		}
+		affected, _ := result.RowsAffected()
+		if affected == 0 {
+			return membermenu.MemberOperationInputError("member.notice_not_found")
+		}
+
 		if input.Status == 1 {
 			if err := syncMemberNoticeRecipientsTx(ctx, tx, tenantId, noticeId, targetType, targetIds); err != nil {
 				return err
@@ -297,7 +334,7 @@ func syncMemberNoticeRecipientsTx(ctx context.Context, tx gdb.TX, tenantId strin
 	return nil
 }
 
-func (s *sMember) NoticeDelete(ctx context.Context, ids []int64) error {
+func (s *MemberService) NoticeDelete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -332,7 +369,7 @@ func (s *sMember) NoticeDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sMember) NoticeStatus(ctx context.Context, ids []int64, status int) error {
+func (s *MemberService) NoticeStatus(ctx context.Context, ids []int64, status int) error {
 	if status != 1 && status != 2 {
 		return membermenu.MemberOperationInputError("member.notice_status_invalid")
 	}
@@ -376,7 +413,7 @@ func (s *sMember) NoticeStatus(ctx context.Context, ids []int64, status int) err
 	})
 }
 
-func (s *sMember) NoticeRecipientList(ctx context.Context, input *model.MemberNoticeRecipientInput) (*model.MemberNoticeRecipientOutput, error) {
+func (s *MemberService) NoticeRecipientList(ctx context.Context, input *model.MemberNoticeRecipientInput) (*model.MemberNoticeRecipientOutput, error) {
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
 		return nil, err

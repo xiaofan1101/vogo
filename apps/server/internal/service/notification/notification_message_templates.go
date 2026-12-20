@@ -104,7 +104,7 @@ func requireMessageTemplateRead(ctx context.Context) error {
 	return nil
 }
 
-func (s *sNotificationCenter) MessageTemplates(ctx context.Context, keyword string, status, page, pageSize int) ([]model.NotificationMessageTemplate, int, error) {
+func (s *NotificationCenterService) MessageTemplates(ctx context.Context, keyword string, status, page, pageSize int) ([]model.NotificationMessageTemplate, int, error) {
 	if err := requireMessageTemplateRead(ctx); err != nil {
 		return nil, 0, err
 	}
@@ -145,7 +145,7 @@ func (s *sNotificationCenter) MessageTemplates(ctx context.Context, keyword stri
 	return items, total, err
 }
 
-func (s *sNotificationCenter) SaveMessageTemplate(ctx context.Context, in model.NotificationMessageTemplate) error {
+func (s *NotificationCenterService) CreateMessageTemplate(ctx context.Context, in model.NotificationMessageTemplateCreateInput) error {
 	if err := requireNotificationPermission(ctx, "notification:template:manage"); err != nil {
 		return err
 	}
@@ -164,16 +164,8 @@ func (s *sNotificationCenter) SaveMessageTemplate(ctx context.Context, in model.
 		if err := lockNotificationTenantTx(ctx, tx, tenant); err != nil {
 			return err
 		}
-		if in.Id > 0 {
-			count, err := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Id: in.Id}).Count()
-			if err != nil {
-				return err
-			}
-			if count == 0 {
-				return inputerror.Invalid("notification.template_not_found")
-			}
-		}
-		count, err := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Code: in.Code}).WhereNot("id", in.Id).Count()
+
+		count, err := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Code: in.Code}).WhereNot("id", int64(0)).Count()
 		if err != nil {
 			return err
 		}
@@ -181,25 +173,69 @@ func (s *sNotificationCenter) SaveMessageTemplate(ctx context.Context, in model.
 			return inputerror.Invalid("notification.template_code_exists")
 		}
 		data := do.NotificationMessageTemplate{TenantId: tenant, Code: in.Code, Name: in.Name, Title: in.Title, Content: in.Content, Channels: gjson.New(channels), Status: in.Status, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
-		if in.Id > 0 {
-			_, err = dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Id: in.Id}).Data(data).Update()
-		} else {
-			data.Id = snowflake.GenID()
-			data.CreatedBy = bizctx.UserID(ctx)
-			_, err = dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Data(data).Insert()
-		}
+
+		data.Id = snowflake.GenID()
+		data.CreatedBy = bizctx.UserID(ctx)
+		_, err = dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Data(data).Insert()
+
 		return err
 	})
 }
 
-func (s *sNotificationCenter) PreviewTemplate(ctx context.Context, title, content string, values map[string]string) (string, string, error) {
+func (s *NotificationCenterService) UpdateMessageTemplate(ctx context.Context, in model.NotificationMessageTemplateUpdateInput) error {
+	if in.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	if err := requireNotificationPermission(ctx, "notification:template:manage"); err != nil {
+		return err
+	}
+	if !notificationTemplateCodePattern.MatchString(in.Code) || strings.TrimSpace(in.Name) == "" || strings.TrimSpace(in.Title) == "" || strings.TrimSpace(in.Content) == "" || utf8.RuneCountInString(in.Name) > 100 || utf8.RuneCountInString(in.Title) > notificationTitleMaxRunes || utf8.RuneCountInString(in.Content) > notificationContentMaxRunes || utf8.RuneCountInString(in.Remark) > 500 || (in.Status != 1 && in.Status != 2) {
+		return inputerror.Invalid("notification.template_input_invalid")
+	}
+	channels, err := normalizeNotificationChannels(in.Channels)
+	if err != nil {
+		return err
+	}
+	if _, err = notificationTemplateVariables(in.Title, in.Content); err != nil {
+		return err
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockNotificationTenantTx(ctx, tx, tenant); err != nil {
+			return err
+		}
+
+		count, err := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Id: in.Id}).Count()
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return inputerror.Invalid("notification.template_not_found")
+		}
+
+		count, err = dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Code: in.Code}).WhereNot("id", in.Id).Count()
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return inputerror.Invalid("notification.template_code_exists")
+		}
+		data := do.NotificationMessageTemplate{TenantId: tenant, Code: in.Code, Name: in.Name, Title: in.Title, Content: in.Content, Channels: gjson.New(channels), Status: in.Status, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
+
+		_, err = dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Id: in.Id}).Data(data).Update()
+
+		return err
+	})
+}
+
+func (s *NotificationCenterService) PreviewTemplate(ctx context.Context, title, content string, values map[string]string) (string, string, error) {
 	if err := requireMessageTemplateRead(ctx); err != nil {
 		return "", "", err
 	}
 	return renderNotificationTemplate(title, content, values)
 }
 
-func (s *sNotificationCenter) TemplateStatus(ctx context.Context, ids []int64, status int) error {
+func (s *NotificationCenterService) TemplateStatus(ctx context.Context, ids []int64, status int) error {
 	if err := requireNotificationPermission(ctx, "notification:template:manage"); err != nil {
 		return err
 	}

@@ -38,7 +38,7 @@ func TestConfigItemImportAndSyncDenyHiddenValuesWhateverTheGuessPostgres(t *test
 
 		// 源命名空间里 timeout 的值是 3000。
 		for _, guess := range []string{"3000", "4000"} {
-			_, err := ConfigCenter().ItemImport(ctx, fx.sourceNamespace, "cover", []model.ConfigCenterImportItem{{Key: "timeout", Value: guess, ValueType: "string"}})
+			_, err := New().ItemImport(ctx, fx.sourceNamespace, "cover", []model.ConfigCenterImportItem{{Key: "timeout", Value: guess, ValueType: "string"}})
 			expectDenied("import guessing "+guess, err)
 		}
 
@@ -58,7 +58,7 @@ func TestConfigItemImportAndSyncDenyHiddenValuesWhateverTheGuessPostgres(t *test
 			if _, err := dao.ConfigItem.Ctx(ctx).TX(fx.tx).Where(do.ConfigItem{TenantId: fx.tenantID, Id: targetItem}).Data(do.ConfigItem{Value: targetValue}).Update(); err != nil {
 				return err
 			}
-			_, err := ConfigCenter().ItemSync(ctx, model.ConfigCenterItemSyncInput{SourceNamespaceId: fx.sourceNamespace, TargetClusterIds: []int64{fx.targetCluster}, ItemIds: []int64{fx.sourcePlainItem}, Strategy: "cover"})
+			_, err := New().ItemSync(ctx, model.ConfigCenterItemSyncInput{SourceNamespaceId: fx.sourceNamespace, TargetClusterIds: []int64{fx.targetCluster}, ItemIds: []int64{fx.sourcePlainItem}, Strategy: "cover"})
 			expectDenied("sync onto target value "+targetValue, err)
 		}
 		if len(failures) > 0 {

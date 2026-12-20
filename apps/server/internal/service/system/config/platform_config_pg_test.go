@@ -29,13 +29,13 @@ func tenantConfigContext(t *testing.T) (context.Context, string) {
 func TestTenantReadsPlatformConfigPostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 
-	value, err := Config().RuntimeStringStrict(ctx, "system.timezone", "tenant-fallback")
+	value, err := New().RuntimeStringStrict(ctx, "system.timezone", "tenant-fallback")
 	if err != nil || value != "Asia/Shanghai" {
 		t.Fatalf("tenant must read the platform timezone, got %q err=%v", value, err)
 	}
 
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		value, ok, err := Config().RuntimeValueForTenantTx(ctx, tx, tenantID, "system.timezone")
+		value, ok, err := New().RuntimeValueForTenantTx(ctx, tx, tenantID, "system.timezone")
 		if err != nil {
 			return err
 		}
@@ -60,11 +60,11 @@ func TestTenantReadsPlatformConfigPostgres(t *testing.T) {
 func TestUnsavedConfigReadsDefinitionDefaultPostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 
-	value, err := Config().RuntimeStringForTenantStrict(ctx, tenantID, "tenant.defaultHomePath", "caller-fallback")
+	value, err := New().RuntimeStringForTenantStrict(ctx, tenantID, "tenant.defaultHomePath", "caller-fallback")
 	if err != nil || value != "/analytics" {
 		t.Fatalf("an unsaved setting must read its definition default, got %q err=%v", value, err)
 	}
-	value, err = Config().RuntimeStringForTenantStrict(ctx, tenantID, "no.such.key", "caller-fallback")
+	value, err = New().RuntimeStringForTenantStrict(ctx, tenantID, "no.such.key", "caller-fallback")
 	if err != nil || value != "caller-fallback" {
 		t.Fatalf("an undefined key must keep the caller fallback, got %q err=%v", value, err)
 	}
@@ -73,7 +73,7 @@ func TestUnsavedConfigReadsDefinitionDefaultPostgres(t *testing.T) {
 func TestTenantCannotWritePlatformConfigPostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 
-	err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"system.timezone": "UTC"}})
+	err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{"system.timezone": "UTC"}})
 	if err == nil || !strings.Contains(err.Error(), "平台级配置") {
 		t.Fatalf("tenant must not change the platform timezone, got %v", err)
 	}
@@ -88,10 +88,10 @@ func TestTenantCannotWritePlatformConfigPostgres(t *testing.T) {
 
 func TestTenantWritesOwnConfigPostgres(t *testing.T) {
 	ctx, _ := tenantConfigContext(t)
-	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"upload.maxSizeMb": "20"}}); err != nil {
+	if err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{"upload.maxSizeMb": "20"}}); err != nil {
 		t.Fatalf("tenant must keep maintaining its own config: %v", err)
 	}
-	value, err := Config().RuntimeStringStrict(ctx, "upload.maxSizeMb", "100")
+	value, err := New().RuntimeStringStrict(ctx, "upload.maxSizeMb", "100")
 	if err != nil || value != "20" {
 		t.Fatalf("tenant config must be read back, got %q err=%v", value, err)
 	}

@@ -165,7 +165,7 @@ func normalizeExtensions(value string) []string {
 }
 
 // limitedTenantValue 租户自己的值按平台约束生效，平台收紧后对已保存的租户值立即生效。
-func (s *sConfig) limitedTenantValue(ctx context.Context, tenantId, key, value string) (string, bool, error) {
+func (s *Service) limitedTenantValue(ctx context.Context, tenantId, key, value string) (string, bool, error) {
 	def, ok := DefinitionFor(key)
 	if !ok || def.TenantLimit == "" || tenantId == consts.DefaultTenantId {
 		return value, true, nil
@@ -181,7 +181,7 @@ func (s *sConfig) limitedTenantValue(ctx context.Context, tenantId, key, value s
 }
 
 // checkTenantLimits 租户保存的值不能比平台宽松，按配置键顺序报告第一处；平台自己的值不受约束。
-func (s *sConfig) checkTenantLimits(ctx context.Context, tenant string, values map[string]string) error {
+func (s *Service) checkTenantLimits(ctx context.Context, tenant string, values map[string]string) error {
 	if tenant == consts.DefaultTenantId {
 		return nil
 	}

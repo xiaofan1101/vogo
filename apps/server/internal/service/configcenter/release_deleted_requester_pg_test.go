@@ -24,7 +24,7 @@ func TestReleaseStaysVisibleAfterTheRequesterIsDeletedPostgres(t *testing.T) {
 			return err
 		}
 
-		detail, err := ConfigCenter().ReleaseDetail(fx.keeper, id)
+		detail, err := New().ReleaseDetail(fx.keeper, id)
 
 		if err != nil {
 			return fmt.Errorf("发起人删除后发布详情应该照样能看：%w", err)

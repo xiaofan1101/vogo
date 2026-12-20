@@ -69,13 +69,13 @@ var (
 )
 
 // StartProvisioner 启动后台建租户：每 2 秒检查一次排队，新增、重试后立即检查。多台 Server 同时跑时一行只被一台领到。
-func (s *sTenant) StartProvisioner(ctx context.Context) {
+func (s *TenantService) StartProvisioner(ctx context.Context) {
 	tenantProvisionStart.Do(func() {
 		go s.runProvisioner(ctx)
 	})
 }
 
-func (s *sTenant) runProvisioner(ctx context.Context) {
+func (s *TenantService) runProvisioner(ctx context.Context) {
 	ticker := time.NewTicker(tenantProvisionInterval)
 	defer ticker.Stop()
 	for {
@@ -101,7 +101,7 @@ func wakeTenantProvisioner() {
 
 // ProcessProvisions 把现在能领到的排队建租户逐个处理完再返回：后台任务每轮调用它；不起后台任务的测试和接口巡检在新增
 // 租户后调用它，等租户真正建好再用。临时失败的推后重试，不在这一轮里再领；返回这一轮各次失败的原因（已写进表）。
-func (s *sTenant) ProcessProvisions(ctx context.Context) error {
+func (s *TenantService) ProcessProvisions(ctx context.Context) error {
 	if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
 		return errors.New("后台建租户必须在事务之外执行")
 	}
@@ -161,7 +161,7 @@ func claimTenantProvision(ctx context.Context) (job entity.TenantProvision, ok b
 }
 
 // runTenantProvision 建好领到的租户；失败时按原因决定排队重试还是标为创建失败。
-func (s *sTenant) runTenantProvision(ctx context.Context, job entity.TenantProvision) error {
+func (s *TenantService) runTenantProvision(ctx context.Context, job entity.TenantProvision) error {
 	// 写进租户数据的创建人是提交新增的平台用户，和在请求里建时一样。
 	buildCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: job.CreatedBy})
 	err := s.provisionTenant(buildCtx, job)
@@ -184,7 +184,7 @@ func (s *sTenant) runTenantProvision(ctx context.Context, job entity.TenantProvi
 
 // provisionTenant 在一个事务里建好租户：重新开通时先删掉已清除的旧租户行；租户行（含新增时填的配额覆盖值）、每张租户业务表的分区、默认运行环境、管理员、员工、角色菜单，并删掉
 // 排队的这一行。事务开头锁住这一行并核对租约还是自己的（尝试次数对得上），别的处理者接手后不会重复建。
-func (s *sTenant) provisionTenant(ctx context.Context, job entity.TenantProvision) error {
+func (s *TenantService) provisionTenant(ctx context.Context, job entity.TenantProvision) error {
 	packageMenuIds, err := s.getPackageMenuIds(ctx, job.PackageId)
 	if err != nil {
 		return err
@@ -273,7 +273,7 @@ func insertProvisionedTenantTx(ctx context.Context, tx gdb.TX, job entity.Tenant
 	return err
 }
 
-// applyProvisionedQuotasTx 把新增时填的配额覆盖值写进刚插入的租户行，写法同配额接口（QuotaEdit）：逐项校验，按配额项写
+// applyProvisionedQuotasTx 把新增时填的配额覆盖值写进刚插入的租户行，写法同配额接口（QuotaUpdate）：逐项校验，按配额项写
 // 对应的 quota_* 列。没填的项列保持为空，用套餐的值或默认倍率。
 func applyProvisionedQuotasTx(ctx context.Context, tx gdb.TX, job entity.TenantProvision) error {
 	if job.QuotaOverrides == nil {

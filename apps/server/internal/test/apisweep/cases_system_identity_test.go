@@ -44,7 +44,7 @@ func sysIdentitySource(c *caseCtx, purpose string) *sysSourceRef {
 	default:
 		body = sysOAuth2SourceBody()
 	}
-	res := c.call("POST /admin/identity-source/save", c.env().tenant, request{body: body})
+	res := c.call("POST /admin/identity-source/create", c.env().tenant, request{body: body})
 	src := &sysSourceRef{id: sysStr(sysData(res)["id"])}
 	if purpose == "saml" {
 		config, _ := sysIdentityDetail(c, src.id)["config"].(map[string]any)
@@ -178,16 +178,8 @@ func systemIdentityCases() map[string]caseFunc {
 			sysSAMLAccount(c)
 			req.query["sourceId"] = sysIdentitySource(c, "saml").id
 		},
-		"POST /admin/identity-source/save": func(c *caseCtx, req *request) {
-			body := sysOAuth2SourceBody()
-			if c.variant == variantUpdate {
-				src := sysIdentitySource(c, "oauth2")
-				// 密钥留空表示沿用已保存的；版本号要和当前一致。
-				body["id"], body["version"] = src.id, sysIdentityDetail(c, src.id)["version"]
-				body["config"].(map[string]any)["secret"] = ""
-			}
-			req.body = body
-		},
+		"POST /admin/identity-source/create": writeSystemIdentitysourceCase,
+		"POST /admin/identity-source/update": writeSystemIdentitysourceCase,
 		"POST /admin/identity-source/test": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"id": sysIdentitySource(c, "oauth2").id}
 		},
@@ -235,4 +227,15 @@ func systemIdentityCases() map[string]caseFunc {
 			req.body = map[string]any{"id": sysIdentitySource(c, "ldap").id, "username": "apisweep", "password": sweepPassword}
 		},
 	}
+}
+
+func writeSystemIdentitysourceCase(c *caseCtx, req *request) {
+	body := sysOAuth2SourceBody()
+	if c.variant == variantUpdate {
+		src := sysIdentitySource(c, "oauth2")
+		// 密钥留空表示沿用已保存的；版本号要和当前一致。
+		body["id"], body["version"] = src.id, sysIdentityDetail(c, src.id)["version"]
+		body["config"].(map[string]any)["secret"] = ""
+	}
+	req.body = body
 }

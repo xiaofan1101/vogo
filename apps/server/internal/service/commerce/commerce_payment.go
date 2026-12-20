@@ -67,7 +67,7 @@ func verifyPaymentCallbackSignature(secret string, payload paymentCallbackSignPa
 	return subtle.ConstantTimeCompare([]byte(expected), []byte(signature)) == 1
 }
 
-func (s *sCommerce) PaymentChannelList(ctx context.Context, req *model.CommercePaymentChannelListInput) (*model.CommercePaymentChannelListOutput, error) {
+func (s *Service) PaymentChannelList(ctx context.Context, req *model.CommercePaymentChannelListInput) (*model.CommercePaymentChannelListOutput, error) {
 	providers := enabledPaymentProviderConfigs(ctx)
 	items := make([]model.CommercePaymentChannelItem, 0, len(providers))
 	for _, provider := range providers {
@@ -80,7 +80,7 @@ func (s *sCommerce) PaymentChannelList(ctx context.Context, req *model.CommerceP
 	return &model.CommercePaymentChannelListOutput{Items: items}, nil
 }
 
-func (s *sCommerce) PaymentList(ctx context.Context, req *model.CommercePaymentListInput) (*model.CommercePaymentListOutput, error) {
+func (s *Service) PaymentList(ctx context.Context, req *model.CommercePaymentListInput) (*model.CommercePaymentListOutput, error) {
 	query := pgmodel.Public(ctx, dao.TenantPayment).As("p")
 	if req.TenantId != "" {
 		query = query.Where("p.tenant_id", req.TenantId)
@@ -115,7 +115,7 @@ func (s *sCommerce) PaymentList(ctx context.Context, req *model.CommercePaymentL
 	return &model.CommercePaymentListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaymentCallbackInput) (*model.CommercePaymentCallbackOutput, error) {
+func (s *Service) PaymentCallback(ctx context.Context, req *model.CommercePaymentCallbackInput) (*model.CommercePaymentCallbackOutput, error) {
 	providerCfg, err := paymentProviderConfigFromCtx(ctx, req.Provider)
 	if err != nil {
 		return nil, err

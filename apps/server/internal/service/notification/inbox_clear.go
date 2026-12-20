@@ -21,7 +21,7 @@ import (
 
 // ClearInbox 清空当前账号的收件箱：把账号的清空时间记成现在，不改收件记录。清空时间只往后挪：已有的更晚（几台实例的时钟有偏差）时
 // 不改。Unscoped 免得自动刷新修改时间，清空收件箱不算修改账号。
-func (s *sNotice) ClearInbox(ctx context.Context) error {
+func (s *NoticeService) ClearInbox(ctx context.Context) error {
 	columns := dao.AdminUser.Columns()
 	now := gtime.Now()
 	_, err := dao.AdminUser.Ctx(ctx).Unscoped().

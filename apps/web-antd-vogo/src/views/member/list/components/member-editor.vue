@@ -9,7 +9,7 @@ import { formatDateTime } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
-import { editMemberApi, uploadMemberAvatarApi } from '#/api/member/member';
+import { createMemberApi, updateMemberApi, uploadMemberAvatarApi } from '#/api/member/member';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
@@ -192,7 +192,10 @@ async function handleSave() {
       clearPendingAvatarFile();
       avatarPreviewUrl.value = uploaded.url;
     }
-    await editMemberApi(form);
+    const { id: recordId, ...writeFields } = form;
+    await (recordId
+      ? updateMemberApi({ ...writeFields, id: recordId })
+      : createMemberApi(writeFields));
     message.success($t('member.common.operationSuccess'));
     editOpen.value = false;
     await props.reload();

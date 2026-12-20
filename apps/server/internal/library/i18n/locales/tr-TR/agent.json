@@ -49,6 +49,7 @@
   "agent.collected_from_invalid": "Toplama başlangıç zamanı biçimi geçersiz.",
   "agent.collected_to_invalid": "Toplama bitiş zamanı biçimi geçersiz.",
   "agent.configuration_ca_missing": "Önce Agent yapılandırması için bir istemci sertifikası CA'sı seçin.",
+  "agent.configuration_already_exists": "Bu ortam için zaten bir aracı yapılandırması var",
   "agent.configuration_id_invalid": "Agent yapılandırması kimliği geçersiz.",
   "agent.configuration_id_required": "Agent yapılandırması kimliği gereklidir.",
   "agent.configuration_or_environment_unavailable": "Agent yapılandırması veya çalışma ortamı mevcut değil ya da etkin değil.",

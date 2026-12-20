@@ -100,7 +100,7 @@ func validateScriptJobPermission(handlerType string, hasScriptPermission bool) e
 	return nil
 }
 
-func validateJobSave(input jobmodel.JobSaveInput) error {
+func validateJobInput(input jobmodel.JobCreateInput) error {
 	if input.EnvironmentId <= 0 || strings.TrimSpace(input.Code) == "" || strings.TrimSpace(input.Name) == "" {
 		return inputError("job.job_basic_fields_required")
 	}
@@ -158,7 +158,7 @@ func validateJobSave(input jobmodel.JobSaveInput) error {
 }
 
 // validateJobDefinitionText 按字符数校验任务定义的文本字段，与 api 层 length/max-length 规则一致；服务内部调用方也经过这里。
-func validateJobDefinitionText(input jobmodel.JobSaveInput) error {
+func validateJobDefinitionText(input jobmodel.JobCreateInput) error {
 	// 提示编码与 api 层校验标签共用，文案里的上限与这里的常量一致。
 	for _, field := range []struct {
 		key      string

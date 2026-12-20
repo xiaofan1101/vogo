@@ -31,14 +31,14 @@ const memberDeletedCleanupBatch = 20
 
 // memberSoftDeleteAvatar 清除个人数据提交后把没有其他引用的头像附件软删除进回收站；测试替换。
 var memberSoftDeleteAvatar = func(ctx context.Context, tenantId string, attachmentID int64) error {
-	return systemattachment.Attachment().SoftDeleteUnreferencedForTenant(ctx, tenantId, attachmentID)
+	return systemattachment.Default().SoftDeleteUnreferencedForTenant(ctx, tenantId, attachmentID)
 }
 
 // memberDeletedRetentionYears 读平台配置的删除会员保留年数。读不到或不在取值范围内时返回错误、本轮不清理：
 // 宁可晚清，也不能因为读错配置提前清掉还能恢复的会员。
 func memberDeletedRetentionYears(ctx context.Context) (int, error) {
 	def, _ := systemconfig.DefinitionFor(systemconfig.MemberDeletedRetentionYearsKey)
-	value, err := systemconfig.Config().RuntimeStringForTenantStrict(ctx, consts.DefaultTenantId, def.Key, def.Default)
+	value, err := configSvc.RuntimeStringForTenantStrict(ctx, consts.DefaultTenantId, def.Key, def.Default)
 	if err != nil {
 		return 0, err
 	}
@@ -51,7 +51,7 @@ func memberDeletedRetentionYears(ctx context.Context) (int, error) {
 
 // cleanupExpiredDeletedMembers 清除删除满保留年数的会员的个人数据。每个会员单独一个事务，一个失败不影响其他会员；
 // 返回第一个错误由后台任务记日志，失败的会员下一轮重试。
-func (s *sMemberAuth) cleanupExpiredDeletedMembers(ctx context.Context, tenant string) error {
+func (s *MemberAuthService) cleanupExpiredDeletedMembers(ctx context.Context, tenant string) error {
 	years, err := memberDeletedRetentionYears(ctx)
 	if err != nil {
 		return err
@@ -83,7 +83,7 @@ func (s *sMemberAuth) cleanupExpiredDeletedMembers(ctx context.Context, tenant s
 
 // anonymizeExpiredMember 在一个事务里清除一个过期删除会员的个人数据，提交后把头像附件软删除进回收站。
 // 事务里锁住会员行再复核：期间被恢复或已经清除过的会员跳过。
-func (s *sMemberAuth) anonymizeExpiredMember(ctx context.Context, tenant string, memberID int64, cutoff *gtime.Time) error {
+func (s *MemberAuthService) anonymizeExpiredMember(ctx context.Context, tenant string, memberID int64, cutoff *gtime.Time) error {
 	var avatarID int64
 	err := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var member entity.TenantMember

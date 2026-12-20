@@ -99,10 +99,10 @@ func TestAppleCallbackStoresCodeForResumePostgres(t *testing.T) {
 		if err = memberPutRoute(ctx, "state", fx.state, "default", fx.id, 300); err != nil {
 			return err
 		}
-		if _, err = MemberAuth().AppleReceive(ctx, fx.state, "apple-code", other.Row.Id); !hasErrorKey(err, "member_auth.authorization_failed") {
+		if _, err = NewMemberAuthService().AppleReceive(ctx, fx.state, "apple-code", other.Row.Id); !hasErrorKey(err, "member_auth.authorization_failed") {
 			t.Fatalf("a callback for another Apple application was accepted: %v", err)
 		}
-		location, err := MemberAuth().AppleReceive(ctx, fx.state, "apple-code", p.Row.Id)
+		location, err := NewMemberAuthService().AppleReceive(ctx, fx.state, "apple-code", p.Row.Id)
 		if err != nil {
 			return err
 		}
@@ -130,7 +130,7 @@ func TestAppleCallbackStoresCodeForResumePostgres(t *testing.T) {
 		if err != nil || loc.ID != fx.id {
 			t.Fatalf("resume ticket must lead back to the flow: %+v %v", loc, err)
 		}
-		if _, err = MemberAuth().AppleReceive(ctx, fx.state, "replayed-code", p.Row.Id); !hasErrorKey(err, "member_auth.authorization_expired") {
+		if _, err = NewMemberAuthService().AppleReceive(ctx, fx.state, "replayed-code", p.Row.Id); !hasErrorKey(err, "member_auth.authorization_expired") {
 			t.Fatalf("a replayed Apple callback was accepted: %v", err)
 		}
 		return nil
@@ -204,7 +204,7 @@ func TestGitHubCallbackExchangesCodeAndVerifiesFlowPostgres(t *testing.T) {
 		if err = memberPutRoute(ctx, "state", fx.state, "default", fx.id, 300); err != nil {
 			return err
 		}
-		location, err := MemberAuth().Callback(ctx, "github", p.Row.Id, fx.state, "github-code", fx.browser)
+		location, err := NewMemberAuthService().Callback(ctx, "github", p.Row.Id, fx.state, "github-code", fx.browser)
 		if err != nil {
 			return err
 		}
@@ -234,7 +234,7 @@ func TestGitHubCallbackExchangesCodeAndVerifiesFlowPostgres(t *testing.T) {
 		if private.Identity.Subject != "424242" || private.Identity.Nickname != "Octo Member" || private.PKCE != "" || private.Nonce != "" {
 			t.Fatalf("verified flow must keep only the exchanged identity, got %+v", private)
 		}
-		if _, err = MemberAuth().Callback(ctx, "github", p.Row.Id, fx.state, "github-code", fx.browser); !hasErrorKey(err, "member_auth.authorization_expired") {
+		if _, err = NewMemberAuthService().Callback(ctx, "github", p.Row.Id, fx.state, "github-code", fx.browser); !hasErrorKey(err, "member_auth.authorization_expired") {
 			t.Fatalf("a replayed GitHub callback was accepted: %v", err)
 		}
 		if len(github.forms()) != 1 {
@@ -282,16 +282,16 @@ func TestQRCompleteSignsInApprovedComputerOncePostgres(t *testing.T) {
 		if err = memberPutRoute(ctx, "result", ticket, "default", fx.id, 60); err != nil {
 			return err
 		}
-		if _, err = MemberAuth().QRConfirmation(ctx, ticket, fx.browser, fx.verifier, true); err != nil {
+		if _, err = NewMemberAuthService().QRConfirmation(ctx, ticket, fx.browser, fx.verifier, true); err != nil {
 			return err
 		}
 		complete := model.MemberAuthCompleteInput{Verifier: computer, Origin: memberTestOrigin}
 		wrong := complete
 		wrong.Verifier = poll
-		if _, err = MemberAuth().QRComplete(ctx, qrID, wrong); !hasErrorKey(err, "member_auth.qr_already_used") {
+		if _, err = NewMemberAuthService().QRComplete(ctx, qrID, wrong); !hasErrorKey(err, "member_auth.qr_already_used") {
 			t.Fatalf("another computer's proof completed the QR login: %v", err)
 		}
-		result, err := MemberAuth().QRComplete(ctx, qrID, complete)
+		result, err := NewMemberAuthService().QRComplete(ctx, qrID, complete)
 		if err != nil {
 			return err
 		}
@@ -299,7 +299,7 @@ func TestQRCompleteSignsInApprovedComputerOncePostgres(t *testing.T) {
 			t.Fatalf("approved QR login must sign the bound member in, got %+v", result)
 		}
 		auth := portalSessionFromToken(t, ctx, result.AccessToken)
-		defer func() { _ = MemberAuth().Logout(ctx, auth) }()
+		defer func() { _ = NewMemberAuthService().Logout(ctx, auth) }()
 		qr, err := dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Where(do.TenantMemberQrSession{TenantId: "default", Id: qrID}).Fields("status,consumed_at").One()
 		if err != nil {
 			return err
@@ -311,7 +311,7 @@ func TestQRCompleteSignsInApprovedComputerOncePostgres(t *testing.T) {
 		if qr["status"].String() != "completed" || qr["consumed_at"].IsNil() || flow.Status != "completed" {
 			t.Fatalf("finished QR login: qr=%s consumed=%v flow=%s", qr["status"].String(), !qr["consumed_at"].IsNil(), flow.Status)
 		}
-		if _, err = MemberAuth().QRComplete(ctx, qrID, complete); !hasErrorKey(err, "member_auth.qr_already_used") {
+		if _, err = NewMemberAuthService().QRComplete(ctx, qrID, complete); !hasErrorKey(err, "member_auth.qr_already_used") {
 			t.Fatalf("a completed QR login was taken twice: %v", err)
 		}
 		return nil

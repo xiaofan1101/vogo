@@ -135,7 +135,7 @@ func TestAppleAccountDeletedBlocksIdentitiesAndRevokesSharedGrantPostgres(t *tes
 		}
 
 		event := memberUpstreamEvent{ID: fmt.Sprintf("apple-event-%d", f.Actor), Subject: deleted, Kind: "account-deleted", At: time.Now()}
-		if err = MemberAuth().applyUpstreamEvent(ctx, first.Config, "default", event); err != nil {
+		if err = NewMemberAuthService().applyUpstreamEvent(ctx, first.Config, "default", event); err != nil {
 			return err
 		}
 
@@ -199,7 +199,7 @@ func TestRevokeWorkerDropsTaskWhoseSharedGrantIsStillInUsePostgres(t *testing.T)
 			age += time.Hour
 		}
 		for range tasks {
-			if _, err = MemberAuth().processRevoke(ctx, "default", func(context.Context, memberoauth.Config, string) error {
+			if _, err = NewMemberAuthService().processRevoke(ctx, "default", func(context.Context, memberoauth.Config, string) error {
 				t.Fatal("an obsolete revocation reached Apple")
 				return nil
 			}); err != nil {

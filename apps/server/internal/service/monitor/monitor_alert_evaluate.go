@@ -22,7 +22,7 @@ import (
 
 // EvaluateAlerts 评估启用租户的告警规则，再投递告警。停用、过期和宽限期的租户不评估也不投递，
 // 与任务中心只处理启用租户一致；它们排队中的投递在租户重新启用后继续。
-func (s *sMonitor) EvaluateAlerts(ctx context.Context) error {
+func (s *MonitorService) EvaluateAlerts(ctx context.Context) error {
 	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, true)
 	if err != nil {
 		return err
@@ -214,7 +214,7 @@ func monitorAlertMetricValueTx(ctx context.Context, tx gdb.TX, rule entity.Monit
 		}
 		return 0, true, nil
 	case "telemetry.dropped":
-		return float64(MonitorTelemetry().Dropped()), true, nil
+		return float64(DefaultTelemetry().Dropped()), true, nil
 	case "cron.failed_count":
 		// 窗口内确认失败和结果未知的系统任务执行都需要人工处理。
 		value, err := tx.Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_cron_log WHERE tenant_id=$1 AND status IN (2,5) AND finished_at >= $2`, rule.TenantId, since).Value()
@@ -255,5 +255,5 @@ func histogramCount(values []int64) int64 {
 }
 
 func EvaluateMonitorAlertsCron(ctx context.Context) error {
-	return Monitor().EvaluateAlerts(ctx)
+	return Default().EvaluateAlerts(ctx)
 }

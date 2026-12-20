@@ -19,7 +19,8 @@ vi.mock('@vben/access', () => ({
 }));
 vi.mock('#/api/system/post', () => ({
   deletePostApi: vi.fn(),
-  editPostApi: vi.fn(),
+  createPostApi: vi.fn(),
+  updatePostApi: vi.fn(),
   getPostListApi: mocks.posts,
   setPostStatusApi: vi.fn(),
 }));

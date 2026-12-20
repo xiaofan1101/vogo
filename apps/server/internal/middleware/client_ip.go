@@ -23,14 +23,14 @@ var (
 // 多次调用只登记一次。
 func ConfigureClientIP(ctx context.Context) {
 	configureClientIPOnce.Do(func() {
-		systemconfig.Config().OnPlatformRuntimeChange(ctx, []string{systemconfig.TrustedProxyCIDRsKey}, applyTrustedProxies)
+		configSvc.OnPlatformRuntimeChange(ctx, []string{systemconfig.TrustedProxyCIDRsKey}, applyTrustedProxies)
 	})
 }
 
 // applyTrustedProxies 按可信代理的当前值重建解析器。值保存时已校验；库里的值仍无效时（例如从旧备份恢复）沿用当前解析器
 // 并记警告，不让服务因此停下。
 func applyTrustedProxies(ctx context.Context) {
-	resolver, err := clientip.New(systemconfig.Config().PlatformRuntimeLines(systemconfig.TrustedProxyCIDRsKey))
+	resolver, err := clientip.New(configSvc.PlatformRuntimeLines(systemconfig.TrustedProxyCIDRsKey))
 	if err != nil {
 		g.Log().Warningf(ctx, "后台配置的可信代理无效，沿用当前设置 error=%s", safelog.DiagnosticError(err))
 		return
@@ -43,3 +43,5 @@ func applyTrustedProxies(ctx context.Context) {
 func RequestScheme(request *http.Request) string {
 	return clientIPResolver.Load().Scheme(request)
 }
+
+var configSvc = systemconfig.New()

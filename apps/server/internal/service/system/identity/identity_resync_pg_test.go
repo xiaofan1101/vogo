@@ -219,14 +219,14 @@ func TestEmployeeLeavingTheDirectoryReleasesTheManualPrimaryDepartmentPostgres(t
 		if err = dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: source.TenantId, SourceId: source.Id}).Scan(&identity); err != nil {
 			return err
 		}
-		items, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
+		items, _, _, err := systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{SourceId: source.Id})
 		if err != nil {
 			return err
 		}
 		if len(items) != 1 {
 			return fmt.Errorf("the directory has %d employees, want 1", len(items))
 		}
-		if err = systemorg.Employee().SetPrimary(ctx, identity.EmployeeId, items[0].Version, org["b"]); err != nil {
+		if err = systemorg.NewEmployeeService().SetPrimary(ctx, identity.EmployeeId, items[0].Version, org["b"]); err != nil {
 			return err
 		}
 		mode, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: source.TenantId, Id: identity.EmployeeId}).Fields("primary_mode").Value()

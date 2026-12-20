@@ -171,7 +171,7 @@ type memberCompletion struct {
 	Restored bool
 }
 
-func (s *sMemberAuth) Complete(ctx context.Context, in model.MemberAuthCompleteInput) (*model.MemberAuthResult, error) {
+func (s *MemberAuthService) Complete(ctx context.Context, in model.MemberAuthCompleteInput) (*model.MemberAuthResult, error) {
 	loc, err := memberGetRoute(ctx, "result", in.Ticket)
 	if err != nil {
 		return nil, err
@@ -209,7 +209,7 @@ func (s *sMemberAuth) Complete(ctx context.Context, in model.MemberAuthCompleteI
 	return beginMemberLogin(ctx, tenant, output.Member, output.Version, output.Source, output.Restored)
 }
 
-func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow, in model.MemberAuthCompleteInput) (memberCompletion, error) {
+func (s *MemberAuthService) completeExternalTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow, in model.MemberAuthCompleteInput) (memberCompletion, error) {
 	var out memberCompletion
 	if f.Status != "verified" && f.Status != "awaiting_registration_confirmation" {
 		return out, memberAuthError("member_auth.authorization_expired")
@@ -318,6 +318,6 @@ func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entit
 	}
 	return out, s.finishFlowTx(ctx, tx, f)
 }
-func (s *sMemberAuth) finishFlowTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow) error {
+func (s *MemberAuthService) finishFlowTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow) error {
 	return pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: f.TenantId, Id: f.Id, Status: f.Status}).Data(do.TenantMemberOauthFlow{Status: "completed", PrivateCipher: "", ResultHash: ""}).Update())
 }

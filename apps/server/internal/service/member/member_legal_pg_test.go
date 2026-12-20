@@ -23,7 +23,7 @@ import (
 // agreedPortalRegisterInput 返回勾选了同意、并带上租户当前协议版本的注册输入，供只关心注册其他规则的测试使用。
 func agreedPortalRegisterInput(t *testing.T, ctx context.Context, in model.MemberPortalRegisterInput) *model.MemberPortalRegisterInput {
 	t.Helper()
-	docs, err := systemconfig.Config().LegalDocumentsForTenant(ctx, in.TenantId)
+	docs, err := systemconfig.New().LegalDocumentsForTenant(ctx, in.TenantId)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,11 +68,11 @@ func TestPortalRegisterRequiresAndRecordsTheCurrentLegalVersionsPostgres(t *test
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: id, ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
 	const password = "Legal-Consent-9274!"
 	register := func(username string, agreed bool, terms, privacy string) error {
-		return Member().PortalRegister(ctx, &model.MemberPortalRegisterInput{
+		return NewMemberService().PortalRegister(ctx, &model.MemberPortalRegisterInput{
 			TenantId: tenantID, Username: username, Password: password, Agreed: agreed, TermsVersion: terms, PrivacyVersion: privacy,
 		})
 	}
-	docs, err := systemconfig.Config().LegalDocumentsForTenant(ctx, tenantID)
+	docs, err := systemconfig.New().LegalDocumentsForTenant(ctx, tenantID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,10 +110,10 @@ func TestPortalRegisterRequiresAndRecordsTheCurrentLegalVersionsPostgres(t *test
 	}
 
 	// 租户修改用户协议：用户协议换成新版本，隐私政策不变；旧版本的同意被拒绝。
-	if err = systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{systemconfig.LegalUserAgreementKey: "## 租户新用户协议"}}); err != nil {
+	if err = systemconfig.New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{systemconfig.LegalUserAgreementKey: "## 租户新用户协议"}}); err != nil {
 		t.Fatal(err)
 	}
-	if docs, err = systemconfig.Config().LegalDocumentsForTenant(ctx, tenantID); err != nil {
+	if docs, err = systemconfig.New().LegalDocumentsForTenant(ctx, tenantID); err != nil {
 		t.Fatal(err)
 	}
 	if docs.UserAgreement.Version == terms || docs.PrivacyPolicy.Version != privacy {
@@ -134,7 +134,7 @@ func TestPortalRegisterRequiresAndRecordsTheCurrentLegalVersionsPostgres(t *test
 	if member, _ = portalMemberLegalRow(t, ctx, tenantID, first); member.TermsVersion != terms {
 		t.Fatalf("an existing member's agreed version must not change, got %+v", member)
 	}
-	if _, err = Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenantID, Username: first, Password: password}); err != nil {
+	if _, err = NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenantID, Username: first, Password: password}); err != nil {
 		t.Fatalf("an existing member must log in without agreeing again: %v", err)
 	}
 }

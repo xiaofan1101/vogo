@@ -147,16 +147,16 @@ func TestIdentityFederationSettingsAndProvisioningPostgres(t *testing.T) {
 					}
 					cfg.Federation.SAML = directory.SAMLConfig{ACSURL: "http://localhost:8888" + directory.SAMLACSPath, SSOURL: "https://id.example/sso", IDPCert: idp.Federation.SAML.Certificate}
 				}
-				in := model.IdentitySourceInput{Name: "Generic login", Kind: kind, Status: 1, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: cfg, AutoCreate: true}
-				if _, err := IdentitySource().Save(ctx, in); err == nil {
+				in := model.IdentitySourceCreateInput{Name: "Generic login", Kind: kind, Status: 1, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: cfg, AutoCreate: true}
+				if _, err := New().Create(ctx, in); err == nil {
 					return fmt.Errorf("automatic creation without role mapping allowed")
 				}
 				in.Mappings = []model.IdentityMapping{{ExternalGroup: "staff", RoleId: f.Role}}
-				id, err := IdentitySource().Save(ctx, in)
+				id, err := New().Create(ctx, in)
 				if err != nil {
 					return err
 				}
-				out, err := IdentitySource().Detail(ctx, id)
+				out, err := New().Detail(ctx, id)
 				if err != nil {
 					return err
 				}
@@ -164,7 +164,7 @@ func TestIdentityFederationSettingsAndProvisioningPostgres(t *testing.T) {
 					return fmt.Errorf("config secrets or federation DTO invalid")
 				}
 				if kind == "saml" {
-					xml, err := IdentitySource().Metadata(ctx, id)
+					xml, err := New().Metadata(ctx, id)
 					if err != nil {
 						return err
 					}
@@ -175,7 +175,7 @@ func TestIdentityFederationSettingsAndProvisioningPostgres(t *testing.T) {
 						return fmt.Errorf("SP identity/certificate not generated")
 					}
 				}
-				if _, err = IdentitySource().Save(ctx, out.IdentitySourceInput); err != nil {
+				if _, err = New().Update(ctx, out.IdentitySourceUpdateInput); err != nil {
 					return err
 				}
 				source, err := sourceTx(ctx, tx, id, false)
@@ -211,7 +211,7 @@ func TestIdentityFederationSettingsAndProvisioningPostgres(t *testing.T) {
 				}
 				out.Version = source.Version
 				out.Config.Federation.Fields.Subject = "different-subject"
-				if _, err = IdentitySource().Save(ctx, out.IdentitySourceInput); err == nil {
+				if _, err = New().Update(ctx, out.IdentitySourceUpdateInput); err == nil {
 					return fmt.Errorf("subject remapping could take over existing binding")
 				}
 				return nil

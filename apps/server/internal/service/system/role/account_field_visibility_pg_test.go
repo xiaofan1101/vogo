@@ -44,7 +44,7 @@ func TestEmployeeListHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 		if _, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: consts.DefaultTenantId, UserId: f.User}).Data(do.AdminEmployee{PrimaryDeptId: parent, PrimaryMode: "manual"}).Update(); err != nil {
 			return err
 		}
-		items, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{DeptId: parent})
+		items, _, _, err := systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{DeptId: parent})
 		if err != nil {
 			return err
 		}
@@ -61,7 +61,7 @@ func TestEmployeeListHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 		if !listed {
 			return fmt.Errorf("the member must still be listed, got %+v", items)
 		}
-		items, _, _, err = systemorg.Employee().List(ctx, model.EmployeeQuery{DeptId: parent, Keyword: f.Username})
+		items, _, _, err = systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{DeptId: parent, Keyword: f.Username})
 		if err != nil {
 			return err
 		}
@@ -80,7 +80,7 @@ func TestScopePreviewHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 		if err := hideActorUsername(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		preview, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: f.User, DataScope: systemaccess.DataScopeSelf})
+		preview, err := New().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: f.User, DataScope: systemaccess.DataScopeSelf})
 		if err != nil {
 			return err
 		}
@@ -94,7 +94,7 @@ func TestScopePreviewHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, role.Int64()); err != nil {
 			return err
 		}
-		preview, err = Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: f.User, DataScope: systemaccess.DataScopeSelf})
+		preview, err = New().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: f.User, DataScope: systemaccess.DataScopeSelf})
 		if err != nil {
 			return err
 		}

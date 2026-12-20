@@ -23,9 +23,9 @@ func Bind(s *ghttp.Server) {
 	s.Use(middleware.ResponseHandler)
 	// 全局 IP 黑名单：接口在统一响应之后（拒绝时按统一格式返回 403）、限流和认证之前拦截；
 	// 页面和静态文件不经过中间件，在服务器最外层拦截。
-	s.Use(middleware.IPBlocklist(systemconfig.Config().IPBlocklist))
-	s.SetHandler(middleware.BlockListedPages(s.ServeHTTP, systemconfig.Config().IPBlocklist))
-	s.Use(middleware.RequestBodyLimit(systemconfig.Config().RequestBodyLimits))
+	s.Use(middleware.IPBlocklist(configSvc.IPBlocklist))
+	s.SetHandler(middleware.BlockListedPages(s.ServeHTTP, configSvc.IPBlocklist))
+	s.Use(middleware.RequestBodyLimit(configSvc.RequestBodyLimits))
 	s.Use(middleware.RequestStatementTimeout)
 	s.Use(middleware.PublicRateLimit)
 	s.Use(middleware.OpenAPIGuard)
@@ -37,3 +37,5 @@ func Bind(s *ghttp.Server) {
 		admin.Bind(group)
 	})
 }
+
+var configSvc = systemconfig.New()

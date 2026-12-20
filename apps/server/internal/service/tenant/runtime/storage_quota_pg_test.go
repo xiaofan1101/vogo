@@ -23,14 +23,14 @@ func TestStorageQuotaCountsFilesInTheRecycleBinPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	usage, err := Service().getQuotaUsage(ctx, tenantID, "max_storage")
+	usage, err := New().getQuotaUsage(ctx, tenantID, "max_storage")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if usage != 6 {
 		t.Fatalf("storage usage = %d MB, want 6 MB including the recycle bin", usage)
 	}
-	stats, err := Service().Stats(ctx, tenantID)
+	stats, err := New().Stats(ctx, tenantID)
 	if err != nil {
 		t.Fatal(err)
 	}

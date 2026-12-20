@@ -109,7 +109,7 @@ func recordMemberSecurityNoticeTx(ctx context.Context, tx gdb.TX, tenantId strin
 // memberNoticeSourceSystem 标明会员消息是系统发出的安全提醒，不是商家发布的通知（announcement）。
 const memberNoticeSourceSystem = "system"
 
-func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogListInput) (*model.MemberLoginLogListOutput, error) {
+func (s *MemberService) LoginLogList(ctx context.Context, req *model.MemberLoginLogListInput) (*model.MemberLoginLogListOutput, error) {
 	// 页面列表：总数只数到上限，只能翻看前面这些。
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {

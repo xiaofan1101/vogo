@@ -34,7 +34,7 @@ describe('agent manager architecture contract', () => {
     expect(api).toContain("const platformPrefix = '/admin/platform/agent-manager'");
     expect(api).toContain('getPlatformTenantOptionsApi');
     expect(api).toContain('getPlatformRuntimeEnvironmentsApi');
-    expect(api).toContain('savePlatformRuntimeEnvironmentApi');
+    expect(api).toContain('updatePlatformRuntimeEnvironmentApi');
     expect(environments).toContain("userStore.userInfo?.tenantId === 'default'");
     expect(environments).toContain('v-if="isPlatformTenant"');
     expect(environments).toContain('getPlatformTenantOptionsApi');
@@ -116,9 +116,9 @@ describe('agent manager architecture contract', () => {
 
     expect(api).toContain('PlatformGatewayCertificateStatus');
     expect(api).toContain('getPlatformGatewayCertificateApi');
-    expect(api).toContain('savePlatformGatewayCertificateApi');
+    expect(api).toContain('updatePlatformGatewayCertificateApi');
     expect(api).toContain(`\`\${platformPrefix}/gateway-certificate\``);
-    expect(api).toContain(`\`\${platformPrefix}/gateway-certificate/save\``);
+    expect(api).toContain(`\`\${platformPrefix}/gateway-certificate/update\``);
     expect(configuration).toContain("userStore.userInfo?.tenantId === 'default'");
     expect(configuration).toContain('canManageGatewayCertificate');
     expect(configuration).toContain('agent-manager.gatewayCertificate.fullchainRequirement');

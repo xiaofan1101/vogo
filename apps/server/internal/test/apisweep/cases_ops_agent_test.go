@@ -9,6 +9,8 @@ import (
 	"encoding/pem"
 	"math/big"
 	"time"
+
+	"vogo/utility/snowflake"
 )
 
 // Agent 管理（租户侧 CA、配置、节点、性能剖析）和平台侧运行环境、网关证书的用例。
@@ -85,7 +87,7 @@ func opsAgentFixtureOf(c *caseCtx) *opsAgentFixture {
 		return st.am
 	}
 	fx := &opsAgentFixture{}
-	fx.envID = opsID(opsTenant(c, "POST /admin/agent-manager/environments/save", nil,
+	fx.envID = opsID(opsTenant(c, "POST /admin/agent-manager/environments/create", nil,
 		map[string]any{"code": opsUnique("apisweep-agent-"), "name": "接口巡检运行环境", "enabled": true}))
 	configs := opsItems(opsTenant(c, "GET /admin/agent-manager/configurations", map[string]any{"environmentId": fx.envID}, nil))
 	if len(configs) > 0 {
@@ -99,7 +101,7 @@ func opsAgentFixtureOf(c *caseCtx) *opsAgentFixture {
 // opsAgentCreateCA 在运行环境下导入一个新生成的 CA（新建时必须带私钥），返回 CA 编号和证书。
 func opsAgentCreateCA(c *caseCtx, envID string, enabled bool) (id, certPEM string) {
 	ca := opsAgentNewCert("apisweep-ca", nil)
-	res := opsTenant(c, "POST /admin/agent-manager/certificate-authorities/save", nil, opsAgentCABody(envID, ca, enabled))
+	res := opsTenant(c, "POST /admin/agent-manager/certificate-authorities/create", nil, opsAgentCABody(envID, ca, enabled))
 	return opsID(res), ca.certPEM
 }
 
@@ -124,7 +126,7 @@ func opsAgentCollectBody(c *caseCtx) map[string]any {
 
 // opsAgentPlatformEnvironment 用平台接口给测试租户建一个运行环境，返回编号。
 func opsAgentPlatformEnvironment(c *caseCtx, enabled bool) string {
-	return opsID(opsPlatform(c, "POST /admin/platform/agent-manager/environments/save", nil, map[string]any{
+	return opsID(opsPlatform(c, "POST /admin/platform/agent-manager/environments/create", nil, map[string]any{
 		"tenantId": testTenant, "code": opsUnique("apisweep-platform-"), "name": "接口巡检平台运行环境", "enabled": enabled,
 	}))
 }
@@ -139,14 +141,8 @@ func init() {
 	})
 	registerCases(map[string]caseFunc{
 		// 编辑巡检的 CA（证书不变时不用再传私钥），另导入一个新 CA。
-		"POST /admin/agent-manager/certificate-authorities/save": func(c *caseCtx, req *request) {
-			fx := opsAgentFixtureOf(c)
-			req.body = opsAgentCABody(fx.envID, opsAgentNewCert("apisweep-ca", nil), false)
-			if c.variant == variantUpdate {
-				req.body = map[string]any{"id": fx.caID, "environmentId": fx.envID, "name": opsUnique("接口巡检 CA "),
-					"certificatePem": fx.caPEM, "enabled": true}
-			}
-		},
+		"POST /admin/agent-manager/certificate-authorities/create": writeAgentmanagerCertificateauthorityCase,
+		"POST /admin/agent-manager/certificate-authorities/update": writeAgentmanagerCertificateauthorityCase,
 		"POST /admin/agent-manager/certificate-authorities/status": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"ids": []any{opsAgentFixtureOf(c).caID}, "enabled": true}
 		},
@@ -155,19 +151,13 @@ func init() {
 			id, _ := opsAgentCreateCA(c, opsAgentFixtureOf(c).envID, false)
 			req.body = map[string]any{"ids": []any{id}}
 		},
-		// 巡检运行环境的 Task Agent 配置绑定巡检的 CA；不带 id 时按运行环境和类型找到同一份配置更新。
-		"POST /admin/agent-manager/configurations/save": func(c *caseCtx, req *request) {
-			fx := opsAgentFixtureOf(c)
-			req.body = map[string]any{"environmentId": fx.envID, "agentType": opsAgentTypeTask, "certificateAuthorityId": fx.caID,
-				"certificateValidityDays": opsAgentValidityDays, "enabled": true}
-			if c.variant == variantUpdate {
-				req.body["id"] = fx.configID
-			}
-		},
+		// 巡检运行环境的 Task Agent 配置绑定巡检的 CA。新增用例单独准备没有配置的运行环境。
+		"POST /admin/agent-manager/configurations/create": writeAgentmanagerConfigurationCase,
+		"POST /admin/agent-manager/configurations/update": writeAgentmanagerConfigurationCase,
 		// 下载安装包前要求配置选好客户端证书 CA：先让巡检运行环境的配置绑定巡检的 CA（保存接口按编号更新）。
 		"POST /admin/agent-manager/configurations/package": func(c *caseCtx, req *request) {
 			fx := opsAgentFixtureOf(c)
-			opsTenant(c, "POST /admin/agent-manager/configurations/save", nil, map[string]any{"id": fx.configID,
+			opsTenant(c, "POST /admin/agent-manager/configurations/update", nil, map[string]any{"id": fx.configID,
 				"environmentId": fx.envID, "agentType": opsAgentTypeTask, "certificateAuthorityId": fx.caID,
 				"certificateValidityDays": opsAgentValidityDays, "enabled": true})
 			req.body = map[string]any{"id": fx.configID, "os": "linux", "arch": "amd64"}
@@ -197,10 +187,34 @@ func init() {
 			req.body = map[string]any{"tenantId": testTenant, "ids": []any{opsAgentPlatformEnvironment(c, false)}}
 		},
 		// 网关证书要完整证书链：巡检 CA 签发的服务端证书（serverAuth）在前，CA 在后。
-		"POST /admin/platform/agent-manager/gateway-certificate/save": func(_ *caseCtx, req *request) {
+		"POST /admin/platform/agent-manager/gateway-certificate/update": func(_ *caseCtx, req *request) {
 			ca := opsAgentNewCert("apisweep-gateway-ca", nil)
 			leaf := opsAgentNewCert(opsAgentGatewayHost, &ca)
 			req.body = map[string]any{"certificatePem": leaf.certPEM + ca.certPEM, "privateKeyPem": leaf.keyPEM}
 		},
 	})
+}
+
+func writeAgentmanagerCertificateauthorityCase(c *caseCtx, req *request) {
+	fx := opsAgentFixtureOf(c)
+	req.body = opsAgentCABody(fx.envID, opsAgentNewCert("apisweep-ca", nil), false)
+	if c.variant == variantUpdate {
+		req.body = map[string]any{"id": fx.caID, "environmentId": fx.envID, "name": opsUnique("接口巡检 CA "),
+			"certificatePem": fx.caPEM, "enabled": true}
+	}
+}
+
+func writeAgentmanagerConfigurationCase(c *caseCtx, req *request) {
+	fx := opsAgentFixtureOf(c)
+	req.body = map[string]any{"environmentId": fx.envID, "agentType": opsAgentTypeTask, "certificateAuthorityId": fx.caID,
+		"certificateValidityDays": opsAgentValidityDays, "enabled": true}
+	if c.variant == variantUpdate {
+		req.body["id"] = fx.configID
+	} else {
+		// 正常创建环境时会自动建立 Task 配置，这里单独准备尚未配置的环境。
+		id := snowflake.GenID()
+		envID := c.value("INSERT INTO shared.agent_runtime_environment (id,tenant_id,code,name) VALUES ($1,$2,$3,$4) RETURNING id", id, testTenant, opsUnique("apisweep-config-"), "巡检新增配置")
+		caID, _ := opsAgentCreateCA(c, envID, true)
+		req.body["environmentId"], req.body["certificateAuthorityId"] = envID, caID
+	}
 }

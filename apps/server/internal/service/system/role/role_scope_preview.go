@@ -20,7 +20,7 @@ import (
 // ScopePreview evaluates real department membership without returning records
 // outside the operator's data scope. Proposed is the current role only; Current
 // is the subject's effective merged role/user policy, calculated independently.
-func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewInput) (*model.RoleScopePreview, error) {
+func (s *Service) ScopePreview(ctx context.Context, input model.RoleScopePreviewInput) (*model.RoleScopePreview, error) {
 	if input.UserId == 0 {
 		input.UserId = bizctx.UserID(ctx)
 	}

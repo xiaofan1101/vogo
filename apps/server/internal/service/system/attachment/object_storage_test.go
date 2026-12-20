@@ -19,7 +19,7 @@ func TestObjectStorageRequestsToPrivateAddressesAreBlocked(t *testing.T) {
 	ctx := context.Background()
 
 	store, err := OpenObjectStoreWith(ctx, objectstore.Config{Driver: "s3", Endpoint: server.URL, Bucket: "attachments", Region: "us-east-1"},
-		storageCredentials{AccessKey: "AK", SecretKey: "SK"})
+		StorageCredentials{AccessKey: "AK", SecretKey: "SK"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -25,7 +25,7 @@ import (
 	"vogo/utility/viewtime"
 )
 
-type sOnline struct{}
+type Service struct{}
 
 // onlineRedis 是在线会话索引使用的 Redis 命令入口；索引的读写都用固定的 Lua 脚本，不使用 SCAN/KEYS。
 type onlineRedis interface {
@@ -46,11 +46,7 @@ type adminSessionLogoutAuthority interface {
 	cleanupAllAdminSessions(ctx context.Context, tenantId string, userId int64)
 }
 
-var onlineService = &sOnline{}
-
-func Online() *sOnline {
-	return onlineService
-}
+func New() *Service { return &Service{} }
 
 const (
 	// onlineMaxSessionsPerUser 单个账号同时保留的会话数。多端登录通常不超过几个，超过时淘汰最早登录的会话并让它立即失效，
@@ -168,7 +164,7 @@ func onlineTenantMemberPrefix(userId int64) string {
 }
 
 // SaveSession 保存在线会话到 Redis
-func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64, sessionId, username, realName, ip, userAgent string, ttl int, singleSessionOnly bool) error {
+func (s *Service) SaveSession(ctx context.Context, tenantId string, userId int64, sessionId, username, realName, ip, userAgent string, ttl int, singleSessionOnly bool) error {
 	session := onlineSession{
 		UserId:    userId,
 		SessionId: sessionId,
@@ -229,7 +225,7 @@ func saveOnlineSessionWithStore(
 
 // LogoutSession 仅允许仍匹配 Redis 标记和数据库权威版本的当前会话递增账号会话版本。
 // 旧会话重复登出只清理自己的 Redis 标记，不能撤销同账号的新会话。
-func (s *sOnline) LogoutSession(ctx context.Context, tenantId string, userId int64, sessionId string, sessionVersion int64) error {
+func (s *Service) LogoutSession(ctx context.Context, tenantId string, userId int64, sessionId string, sessionVersion int64) error {
 	return logoutAdminSessionWithAuthority(ctx, s, tenantId, userId, sessionId, sessionVersion)
 }
 
@@ -264,36 +260,36 @@ func logoutAdminSessionWithAuthority(
 	return nil
 }
 
-func (s *sOnline) adminSessionMatches(ctx context.Context, tenantId string, userId int64, sessionId string) (bool, error) {
+func (s *Service) adminSessionMatches(ctx context.Context, tenantId string, userId int64, sessionId string) (bool, error) {
 	return matchOnlineSessionWithStore(ctx, g.Redis(), tenantId, userId, sessionId)
 }
 
-func (s *sOnline) advanceAdminSessionVersionIfCurrent(ctx context.Context, tenantId string, userId, expectedVersion int64) (bool, error) {
+func (s *Service) advanceAdminSessionVersionIfCurrent(ctx context.Context, tenantId string, userId, expectedVersion int64) (bool, error) {
 	return advanceAdminSessionVersionIfCurrent(ctx, tenantId, userId, expectedVersion)
 }
 
-func (s *sOnline) cleanupAdminSessionMarker(ctx context.Context, tenantId string, userId int64, sessionId string) {
+func (s *Service) cleanupAdminSessionMarker(ctx context.Context, tenantId string, userId int64, sessionId string) {
 	if err := removeOnlineSessionMarkerWithStore(ctx, onlineRedisStore(), tenantId, userId, sessionId); err != nil {
 		g.Log().Warningf(ctx, "清理后台在线会话标记失败 tenantId=%s userId=%d error=%s", tenantId, userId, safelog.DiagnosticError(err))
 	}
 }
 
-func (s *sOnline) cleanupAllAdminSessions(ctx context.Context, tenantId string, userId int64) {
+func (s *Service) cleanupAllAdminSessions(ctx context.Context, tenantId string, userId int64) {
 	CleanupAdminSessionCache(ctx, tenantId, userId)
 }
 
 // RemoveStaleSession 会话版本已过期的请求只删除它自己的在线标记，同账号重新登录的会话不受影响。
-func (s *sOnline) RemoveStaleSession(ctx context.Context, tenantId string, userId int64, sessionId string) error {
+func (s *Service) RemoveStaleSession(ctx context.Context, tenantId string, userId int64, sessionId string) error {
 	return removeOnlineSessionMarkerWithStore(ctx, onlineRedisStore(), tenantId, userId, sessionId)
 }
 
 // CleanupSession 只清理 Redis 缓存，不承担安全撤销；调用前必须已在数据库提交会话版本递增。
-func (s *sOnline) CleanupSession(ctx context.Context, tenantId string, userId int64) error {
+func (s *Service) CleanupSession(ctx context.Context, tenantId string, userId int64) error {
 	return removeOnlineSessionsWithStore(ctx, onlineRedisStore(), tenantId, userId)
 }
 
 func CleanupAdminSessionCache(ctx context.Context, tenantId string, userId int64) {
-	if err := Online().CleanupSession(ctx, tenantId, userId); err != nil {
+	if err := onlineSvc.CleanupSession(ctx, tenantId, userId); err != nil {
 		g.Log().Warningf(ctx, "清理后台在线会话缓存失败 tenantId=%s userId=%d error=%s", tenantId, userId, safelog.DiagnosticError(err))
 	}
 }
@@ -361,7 +357,7 @@ func onlineSessionValueMatches(value string, sessionId string) bool {
 }
 
 // MatchSession 校验 Redis 在线会话标记；数据库权威版本由后续 AccountGuard 在现有账号事务中校验。
-func (s *sOnline) MatchSession(ctx context.Context, tenantId string, userId int64, sessionId string) bool {
+func (s *Service) MatchSession(ctx context.Context, tenantId string, userId int64, sessionId string) bool {
 	if sessionId == "" {
 		return false
 	}
@@ -377,7 +373,7 @@ func (s *sOnline) MatchSession(ctx context.Context, tenantId string, userId int6
 }
 
 // List 获取在线用户列表
-func (s *sOnline) List(ctx context.Context) (*model.OnlineListOutput, error) {
+func (s *Service) List(ctx context.Context) (*model.OnlineListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 	sessions, err := listOnlineSessionsWithStore(ctx, onlineRedisStore(), tenantId, time.Now())
 	if err != nil {
@@ -494,7 +490,7 @@ func filterOnlineItems(items []model.OnlineItem, visibleUserIds []int64, showUse
 
 // Kick 踢出在线用户；与锁定账号一样检查账号存在、数据范围和内置管理员保护。
 // Kick 让一批账号的所有会话下线。逐个复核账号存在、数据范围和可管理性，任一个不符合时整批不变。
-func (s *sOnline) Kick(ctx context.Context, userIds []int64) error {
+func (s *Service) Kick(ctx context.Context, userIds []int64) error {
 	userIds, err := batchids.NormalizeInt64(userIds)
 	if err != nil {
 		return err
@@ -538,7 +534,7 @@ func (s *sOnline) Kick(ctx context.Context, userIds []int64) error {
 }
 
 // OnlineCount 获取当前租户的在线会话数：按租户索引清理到期成员后计数，不扫描 Redis。
-func (s *sOnline) OnlineCount(ctx context.Context, tenantId string) int {
+func (s *Service) OnlineCount(ctx context.Context, tenantId string) int {
 	count, err := countOnlineSessionsWithStore(ctx, onlineRedisStore(), tenantId, time.Now())
 	if err != nil {
 		g.Log().Warningf(ctx, "统计在线会话失败 tenantId=%s error=%s", tenantId, safelog.DiagnosticError(err))

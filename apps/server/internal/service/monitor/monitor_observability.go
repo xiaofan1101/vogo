@@ -19,7 +19,6 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemsession "vogo/internal/service/system/session"
 	"vogo/utility/viewtime"
 )
 
@@ -63,7 +62,7 @@ func resolveMonitorRange(value string, now time.Time) monitorRangeSpec {
 	return spec
 }
 
-func (s *sMonitor) Overview(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorOverviewOutput, error) {
+func (s *MonitorService) Overview(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorOverviewOutput, error) {
 	spec := resolveMonitorRange(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorOverviewOutput{
@@ -139,12 +138,12 @@ func (s *sMonitor) Overview(ctx context.Context, input *model.MonitorRangeInput)
 	}); err != nil {
 		return nil, err
 	}
-	output.Summary.OnlineAdminCount = systemsession.Online().OnlineCount(ctx, tenantId)
-	output.Summary.TelemetryDropped = MonitorTelemetry().Dropped()
+	output.Summary.OnlineAdminCount = s.onlineSvc.OnlineCount(ctx, tenantId)
+	output.Summary.TelemetryDropped = s.monitorTelemetrySvc.Dropped()
 	return output, nil
 }
 
-func (s *sMonitor) RequestTrend(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorRequestTrendOutput, error) {
+func (s *MonitorService) RequestTrend(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorRequestTrendOutput, error) {
 	spec := resolveMonitorRange(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorRequestTrendOutput{Range: spec.Name, Items: []model.MonitorRequestTrendItem{}}
@@ -195,7 +194,7 @@ func (s *sMonitor) RequestTrend(ctx context.Context, input *model.MonitorRangeIn
 	return output, nil
 }
 
-func (s *sMonitor) RequestModules(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorModuleOutput, error) {
+func (s *MonitorService) RequestModules(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorModuleOutput, error) {
 	spec := resolveMonitorRange(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorModuleOutput{Items: []model.MonitorModuleItem{}}
@@ -232,7 +231,7 @@ func (s *sMonitor) RequestModules(ctx context.Context, input *model.MonitorRange
 	return output, nil
 }
 
-func (s *sMonitor) SlowRoutes(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorSlowRouteOutput, error) {
+func (s *MonitorService) SlowRoutes(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorSlowRouteOutput, error) {
 	spec := resolveMonitorRange(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorSlowRouteOutput{Items: []model.MonitorSlowRouteItem{}}
@@ -284,7 +283,7 @@ func (s *sMonitor) SlowRoutes(ctx context.Context, input *model.MonitorRangeInpu
 	return output, nil
 }
 
-func (s *sMonitor) HostTrend(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorHostTrendOutput, error) {
+func (s *MonitorService) HostTrend(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorHostTrendOutput, error) {
 	spec := resolveMonitorRange(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorHostTrendOutput{Range: spec.Name, Items: []model.MonitorHostTrendItem{}}

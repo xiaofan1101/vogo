@@ -26,21 +26,21 @@ func TestIdentitySourceSavesAfterAMappedRoleIsDeletedPostgres(t *testing.T) {
 			return err
 		}
 		cfg := directory.Config{Kind: "oidc", AppID: "app", Secret: "secret", IssuerURL: "https://id.example", RedirectURL: "http://localhost:8888/admin/auth/identity-callback", AllowedGroups: []string{"staff"}, Federation: &directory.FederationConfig{AuthorizationURL: "https://id.example/authorize", TokenURL: "https://id.example/token", UserInfoURL: "https://id.example/me", Fields: directory.ClaimMapping{Subject: "/sub", Groups: "/groups"}}}
-		in := model.IdentitySourceInput{Name: "Generic login", Kind: "oidc", Status: 1, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: cfg, AutoCreate: true,
+		in := model.IdentitySourceCreateInput{Name: "Generic login", Kind: "oidc", Status: 1, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: cfg, AutoCreate: true,
 			Mappings: []model.IdentityMapping{{ExternalGroup: "staff", RoleId: role}}}
-		id, err := IdentitySource().Save(ctx, in)
+		id, err := New().Create(ctx, in)
 		if err != nil {
 			return err
 		}
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: bizctx.TenantID(ctx), Id: role}).Delete(); err != nil {
 			return err
 		}
-		out, err := IdentitySource().Detail(ctx, id)
+		out, err := New().Detail(ctx, id)
 		if err != nil {
 			return err
 		}
-		out.IdentitySourceInput.SyncInterval = 600
-		_, err = IdentitySource().Save(ctx, out.IdentitySourceInput)
+		out.IdentitySourceUpdateInput.SyncInterval = 600
+		_, err = New().Update(ctx, out.IdentitySourceUpdateInput)
 		return err
 	})
 }

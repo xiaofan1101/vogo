@@ -52,7 +52,7 @@ func TestFiringAlertRuleCreatesDeliversAndRepeatsPostgres(t *testing.T) {
 	input := monitorAlertRuleInput("一定命中", "inbox", fmt.Sprint(tenant.user))
 	// 窗口内失败的系统任务数 >= 0：总能取到值，并且一定成立。
 	input.Comparator, input.Threshold = ">=", 0
-	ruleID, err := Monitor().AlertRuleSave(tenant.ctx, input)
+	ruleID, err := Default().AlertRuleCreate(tenant.ctx, input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestFiringAlertRuleCreatesDeliversAndRepeatsPostgres(t *testing.T) {
 		t.Fatalf("the receiver has %d alert messages in the inbox, want 1", received.Int())
 	}
 
-	if err = Monitor().AlertIncidentAcknowledge(tenant.ctx, incidentID); err != nil {
+	if err = Default().AlertIncidentAcknowledge(tenant.ctx, incidentID); err != nil {
 		t.Fatal(err)
 	}
 	evaluateRuleOnce(t, tenant.id, ruleID)

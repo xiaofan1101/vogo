@@ -20,7 +20,6 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemauditlog "vogo/internal/service/system/auditlog"
-	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
 	systemorg "vogo/internal/service/system/org"
@@ -31,7 +30,7 @@ import (
 )
 
 // Delete 删除用户
-func (s *sUser) Delete(ctx context.Context, ids []int64) error {
+func (s *UserService) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -117,7 +116,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SetStatus 修改用户状态
-func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
+func (s *UserService) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return inputerror.New(consts.CodeParamInvalid, "user.status_invalid")
 	}
@@ -199,7 +198,7 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 
 // RequirePasswordChange 只改变手动要求。已登录的会话没有新编号，不需要下线或刷新会话版本。
 // 先按编号依次锁定和校验全部目标，再一次写入，重复设置不更新已有编号。
-func (s *sUser) RequirePasswordChange(ctx context.Context, ids []int64, required bool) error {
+func (s *UserService) RequirePasswordChange(ctx context.Context, ids []int64, required bool) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -268,7 +267,7 @@ const resetPasswordMaxTargets = 20
 // ResetPassword 为选中的账号设置同一个新密码；每个账号都按单个重置的规则校验，全部成功才生效。
 // 不能重置自己的密码：自己的密码要核对原密码，走修改密码。先在短事务里检查全部目标，通过后才在本租户的管理名额内
 // 做 bcrypt（名额只包住哈希，不在事务里）；哈希期间目标可能被修改，写入事务里重新检查后再写。
-func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password, operatorCode string) error {
+func (s *UserService) ResetPassword(ctx context.Context, ids []int64, password, operatorCode string) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -336,7 +335,7 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password, operat
 				return err
 			}
 		}
-		mustChange := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false)
+		mustChange := s.configSvc.RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false)
 		for _, id := range ids {
 			if err := resetUserPasswordTx(ctx, tx, tenantId, userId, id, hash, mustChange); err != nil {
 				return err
@@ -395,7 +394,7 @@ func ensureAccountDeptAssignableTx(ctx context.Context, tx gdb.TX, tenantId stri
 }
 
 // SetDept 批量调整账号部门，校验与逐个编辑部门一致，并同步本地人员的主部门。
-func (s *sUser) SetDept(ctx context.Context, ids []int64, deptId int64) error {
+func (s *UserService) SetDept(ctx context.Context, ids []int64, deptId int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -491,7 +490,7 @@ func ensureLockNotShortenedTx(ctx context.Context, tx gdb.TX, tenantId string, a
 }
 
 // Lock 手动锁定用户，并立即撤销目标用户现有会话。锁定只能延长，缩短需要解除锁定权限；不影响登录失败计数。
-func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) error {
+func (s *UserService) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
@@ -548,7 +547,7 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 
 // Unlock 解除管理员手动锁定，并写入失败计数重置点：解锁前各 IP 的登录失败不再计入。
 // 重置点只由这里和账号安全的「清除失败次数」写入，后者保留手动锁定。
-func (s *sUser) Unlock(ctx context.Context, id int64) error {
+func (s *UserService) Unlock(ctx context.Context, id int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
@@ -584,7 +583,7 @@ func (s *sUser) Unlock(ctx context.Context, id int64) error {
 }
 
 // ChangePassword 修改当前用户密码。
-func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword string) error {
+func (s *UserService) ChangePassword(ctx context.Context, oldPassword, newPassword string) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID

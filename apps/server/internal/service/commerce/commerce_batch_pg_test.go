@@ -15,7 +15,7 @@ func TestOrderBatchCloseSeparatesResultsAndAuditsEachOrderPostgres(t *testing.T)
 	_, other, otherPkg, _ := commercePaidOrderFixture(t)
 	a, b := insertPendingOrder(t, tenant, pkg), insertPendingOrder(t, other, otherPkg)
 	ctx, log := operlog.WithRecorder(ctx, 0)
-	items, err := Commerce().OrderBatchClose(ctx, []string{a, paid, "missing", b, a})
+	items, err := New().OrderBatchClose(ctx, []string{a, paid, "missing", b, a})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestOrderBatchCloseSeparatesResultsAndAuditsEachOrderPostgres(t *testing.T)
 	if countRows(t, "SELECT count(*) FROM public.tenant_renewal_record WHERE tenant_id=$1", tenant) != 0 {
 		t.Fatal("must not fulfil an already paid order twice")
 	}
-	retry, err := Commerce().OrderBatchClose(ctx, []string{a})
+	retry, err := New().OrderBatchClose(ctx, []string{a})
 	if err != nil || len(retry) != 1 || retry[0].Status != commerceOrderStatusClosed {
 		t.Fatalf("retry got %+v, %v", retry, err)
 	}
@@ -45,13 +45,13 @@ func TestOrderBatchCloseSeparatesResultsAndAuditsEachOrderPostgres(t *testing.T)
 func TestOrderBatchCloseVerifiesRemotePaymentPostgres(t *testing.T) {
 	ctx, _, id := pendingOrderFixture(t)
 	cfg, calls := wechatCloseTestChannel(t, http.StatusBadRequest, http.StatusOK, `{"out_trade_no":"`+id+`","transaction_id":"wx-`+id+`","trade_state":"SUCCESS","amount":{"total":500}}`)
-	items := Commerce().closeBatchOrders(ctx, []string{id}, []paymentProviderConfig{cfg})
+	items := New().closeBatchOrders(ctx, []string{id}, []paymentProviderConfig{cfg})
 	if len(*calls) != 2 || items[0].Status != commerceOrderStatusPaid || orderStatus(t, id) != commerceOrderStatusPaid {
 		t.Fatalf("verified payment must be fulfilled: %+v", items)
 	}
 	ctx, _, id = pendingOrderFixture(t)
 	cfg, _ = wechatCloseTestChannel(t, http.StatusServiceUnavailable, http.StatusOK, `{}`)
-	items = Commerce().closeBatchOrders(ctx, []string{id}, []paymentProviderConfig{cfg})
+	items = New().closeBatchOrders(ctx, []string{id}, []paymentProviderConfig{cfg})
 	if items[0].Status != 0 || items[0].Reason == "" || orderStatus(t, id) != commerceOrderStatusPending {
 		t.Fatalf("failed verification must not close the order: %+v", items)
 	}
@@ -62,7 +62,7 @@ func TestOrderBatchCloseSkipsRemainingOrdersOnCancellationPostgres(t *testing.T)
 	ctx, log := operlog.WithRecorder(ctx, 0)
 	ctx, cancel := context.WithCancel(ctx)
 	cancel()
-	items := Commerce().closeBatchOrders(ctx, []string{id}, nil)
+	items := New().closeBatchOrders(ctx, []string{id}, nil)
 	if len(items) != 1 || items[0].Status != 0 || items[0].Reason == "" || len(log.Changes()) != 1 || orderStatus(t, id) != commerceOrderStatusPending {
 		t.Fatalf("cancelled batch must report an unprocessed order and leave it pending: %+v", items)
 	}
@@ -72,7 +72,7 @@ func TestContractBatchReviewIsAtomicPostgres(t *testing.T) {
 	ctx, _, _, order := commercePaidOrderFixture(t)
 	save := func(url string) string {
 		t.Helper()
-		result, err := Commerce().ContractSave(ctx, &model.CommerceContractSaveInput{OrderId: order, Name: "合同", AttachmentUrl: url, Remark: "原始备注"})
+		result, err := New().ContractCreate(ctx, &model.CommerceContractCreateInput{OrderId: order, Name: "合同", AttachmentUrl: url, Remark: "原始备注"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -81,27 +81,27 @@ func TestContractBatchReviewIsAtomicPostgres(t *testing.T) {
 	const file = "https://files.example.com/contract.pdf"
 	draft, rejected, empty := save(file), save(file), save("")
 	for _, status := range []string{"reviewing", "rejected"} {
-		if _, err := Commerce().ContractStatus(ctx, &model.CommerceContractStatusInput{Id: rejected, Status: status, Remark: "驳回原因"}); err != nil {
+		if _, err := New().ContractStatus(ctx, &model.CommerceContractStatusInput{Id: rejected, Status: status, Remark: "驳回原因"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	ctx, log := operlog.WithRecorder(ctx, 0)
 	for id, key := range map[string]string{empty: "commerce.contract_attachment_required", "missing": "commerce.contract_not_found"} {
-		if err := Commerce().ContractBatchReview(ctx, []string{draft, id}); commerceErrorKey(err) != key {
+		if err := New().ContractBatchReview(ctx, []string{draft, id}); commerceErrorKey(err) != key {
 			t.Fatalf("want %s, got %v", key, err)
 		}
 	}
 	if len(log.Changes()) != 0 || countRows(t, "SELECT count(*) FROM public.tenant_contract WHERE id=$1 AND status='draft'", draft) != 1 {
 		t.Fatal("failed batch must leave other contracts unchanged")
 	}
-	if err := Commerce().ContractBatchReview(ctx, []string{draft, rejected, draft}); err != nil {
+	if err := New().ContractBatchReview(ctx, []string{draft, rejected, draft}); err != nil {
 		t.Fatal(err)
 	}
 	if len(log.Changes()) != 2 || countRows(t, "SELECT count(*) FROM public.tenant_contract WHERE status='reviewing' AND ((id=$1 AND remark='原始备注') OR (id=$2 AND remark='驳回原因'))", draft, rejected) != 2 {
 		t.Fatal("review must preserve remarks and record one change per contract")
 	}
 	other := save(file)
-	if err := Commerce().ContractBatchReview(ctx, []string{draft, other}); commerceErrorKey(err) != "commerce.contract_transition_invalid" || countRows(t, "SELECT count(*) FROM public.tenant_contract WHERE id=$1 AND status='draft'", other) != 1 {
+	if err := New().ContractBatchReview(ctx, []string{draft, other}); commerceErrorKey(err) != "commerce.contract_transition_invalid" || countRows(t, "SELECT count(*) FROM public.tenant_contract WHERE id=$1 AND status='draft'", other) != 1 {
 		t.Fatalf("stale selection should be rejected: %v", err)
 	}
 }
@@ -117,11 +117,11 @@ func TestCommerceBatchRequiresPlatformAndBoundedSelection(t *testing.T) {
 		{"default", make([]string, 101), "common.batch_limit"},
 	} {
 		ctx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tc.tenant, UserID: 1}))
-		_, err := Commerce().OrderBatchClose(ctx, tc.ids)
+		_, err := New().OrderBatchClose(ctx, tc.ids)
 		if commerceErrorKey(err) != tc.key {
 			t.Fatalf("order guard: want %s got %v", tc.key, err)
 		}
-		if err = Commerce().ContractBatchReview(ctx, tc.ids); commerceErrorKey(err) != tc.key {
+		if err = New().ContractBatchReview(ctx, tc.ids); commerceErrorKey(err) != tc.key {
 			t.Fatalf("contract guard: want %s got %v", tc.key, err)
 		}
 	}

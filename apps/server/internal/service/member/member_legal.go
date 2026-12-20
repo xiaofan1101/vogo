@@ -45,7 +45,7 @@ func memberLegalAcceptanceTx(ctx context.Context, tx gdb.TX, tenant string, cons
 	if !consent.given() {
 		return memberLegalAcceptance{}, memberAuthError("member_auth.legal_consent_required")
 	}
-	docs, err := systemconfig.Config().LegalDocumentsForTenantTx(ctx, tx, tenant)
+	docs, err := configSvc.LegalDocumentsForTenantTx(ctx, tx, tenant)
 	if err != nil {
 		return memberLegalAcceptance{}, err
 	}
@@ -57,7 +57,7 @@ func memberLegalAcceptanceFor(ctx context.Context, tenant string, consent member
 	if !consent.given() {
 		return memberLegalAcceptance{}, memberAuthError("member_auth.legal_consent_required")
 	}
-	docs, err := systemconfig.Config().LegalDocumentsForTenant(ctx, tenant)
+	docs, err := configSvc.LegalDocumentsForTenant(ctx, tenant)
 	if err != nil {
 		return memberLegalAcceptance{}, err
 	}

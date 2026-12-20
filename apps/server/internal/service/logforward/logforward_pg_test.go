@@ -55,9 +55,9 @@ func TestTargetSaveEncryptsTheSecretAndTracksRevisionsPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	ctx := platformRequest()
 	name := fmt.Sprintf("目标%d", snowflake.GenID())
-	input := model.LogForwardTargetSaveInput{Name: name, Kind: "http", LogTypes: []string{"operation"}, TenantScope: ScopeInclude,
+	input := model.LogForwardTargetCreateInput{Name: name, Kind: "http", LogTypes: []string{"operation"}, TenantScope: ScopeInclude,
 		ScopeTenantIds: []string{tenant}, IncludeBodies: true, Settings: forward.Settings{URL: "http://127.0.0.1:9/ingest", HeaderName: "X-Token"}, Secret: "s3cret-value"}
-	id, err := Service().Save(ctx, input)
+	id, err := New().Create(ctx, input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestTargetSaveEncryptsTheSecretAndTracksRevisionsPostgres(t *testing.T) {
 	if cipher == "" || strings.Contains(cipher, "s3cret-value") || row["revision"].Int() != 1 {
 		t.Fatalf("stored target = %v, want an encrypted secret and revision 1", row.Map())
 	}
-	list, err := Service().List(ctx)
+	list, err := New().List(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,9 +86,9 @@ func TestTargetSaveEncryptsTheSecretAndTracksRevisionsPostgres(t *testing.T) {
 		t.Fatal("the list must show the target with its secret marked as set")
 	}
 
-	input.Id, input.Secret, input.KeepSecret = id, "", true
+	input.Secret, input.KeepSecret = "", true
 	input.LogTypes = []string{"operation", "admin_login"}
-	if _, err := Service().Save(ctx, input); err != nil {
+	if _, err := New().Update(ctx, model.LogForwardTargetUpdateInput{Id: id, LogForwardTargetCreateInput: input}); err != nil {
 		t.Fatal(err)
 	}
 	row, _ = g.DB().GetOne(ctx, "SELECT secret_ciphertext, revision FROM shared.log_forward_target WHERE id=$1", id)
@@ -97,7 +97,7 @@ func TestTargetSaveEncryptsTheSecretAndTracksRevisionsPostgres(t *testing.T) {
 	}
 
 	tenantCtx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: 1}), 0)
-	_, err = Service().Save(tenantCtx, model.LogForwardTargetSaveInput{Name: "运行日志", Kind: "http", LogTypes: []string{"runtime"},
+	_, err = New().Create(tenantCtx, model.LogForwardTargetCreateInput{Name: "运行日志", Kind: "http", LogTypes: []string{"runtime"},
 		Settings: forward.Settings{URL: "https://logs.example.com"}})
 	if message, ok := inputerror.Message(err); !ok || message.Key != "logforward.runtime_platform_only" {
 		t.Fatalf("a tenant target with runtime logs = %v, want logforward.runtime_platform_only", err)
@@ -227,7 +227,7 @@ func TestResendRewindsOnlyTheChosenTypesPostgres(t *testing.T) {
 	configureDB(t)
 	tenant := pgtest.NewTenant(t)
 	ctx := platformRequest()
-	id, err := Service().Save(ctx, model.LogForwardTargetSaveInput{Name: fmt.Sprintf("重发%d", snowflake.GenID()), Kind: "http", Enabled: true,
+	id, err := New().Create(ctx, model.LogForwardTargetCreateInput{Name: fmt.Sprintf("重发%d", snowflake.GenID()), Kind: "http", Enabled: true,
 		LogTypes: []string{"operation", "admin_login"}, TenantScope: ScopeInclude, ScopeTenantIds: []string{tenant},
 		Settings: forward.Settings{URL: "http://127.0.0.1:9/ingest"}})
 	if err != nil {
@@ -259,7 +259,7 @@ func TestResendRewindsOnlyTheChosenTypesPostgres(t *testing.T) {
 	}
 
 	from := time.Now().Add(-time.Hour).Truncate(time.Second)
-	if err := Service().Resend(ctx, model.LogForwardResendInput{Id: id, From: from.Format(time.RFC3339), LogTypes: []string{"operation"}}); err != nil {
+	if err := New().Resend(ctx, model.LogForwardResendInput{Id: id, From: from.Format(time.RFC3339), LogTypes: []string{"operation"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := cursor("operation"); !got.Equal(from) {
@@ -274,7 +274,7 @@ func TestResendRewindsOnlyTheChosenTypesPostgres(t *testing.T) {
 
 	// 进度已经比所选时间早：保持不动，免得跳过中间还没发出的日志。
 	later := time.Now().Add(-30 * time.Minute).Truncate(time.Second)
-	if err := Service().Resend(ctx, model.LogForwardResendInput{Id: id, From: later.Format(time.RFC3339)}); err != nil {
+	if err := New().Resend(ctx, model.LogForwardResendInput{Id: id, From: later.Format(time.RFC3339)}); err != nil {
 		t.Fatal(err)
 	}
 	if got := cursor("operation"); !got.Equal(from) {
@@ -313,7 +313,7 @@ func TestDisablingAPlatformTargetNotifiesForwardingTenantsPostgres(t *testing.T)
 	forwarding, idle := pgtest.NewTenant(t), pgtest.NewTenant(t)
 	admins := map[string]int64{forwarding: insertTenantAdmin(t, forwarding), idle: insertTenantAdmin(t, idle)}
 	ctx := platformRequest()
-	id, err := Service().Save(ctx, model.LogForwardTargetSaveInput{Name: fmt.Sprintf("停用通知%d", snowflake.GenID()), Kind: "http", Enabled: true,
+	id, err := New().Create(ctx, model.LogForwardTargetCreateInput{Name: fmt.Sprintf("停用通知%d", snowflake.GenID()), Kind: "http", Enabled: true,
 		LogTypes: []string{"operation"}, TenantScope: ScopeInclude, ScopeTenantIds: []string{forwarding, idle},
 		Settings: forward.Settings{URL: "http://127.0.0.1:9/ingest"}})
 	if err != nil {
@@ -355,7 +355,7 @@ func TestDisablingAPlatformTargetNotifiesForwardingTenantsPostgres(t *testing.T)
 	insertCursor()
 	_, revision, _ := state()
 	for range 2 {
-		if err := Service().BatchSetEnabled(ctx, []int64{id}, false); err != nil {
+		if err := New().BatchSetEnabled(ctx, []int64{id}, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -366,7 +366,7 @@ func TestDisablingAPlatformTargetNotifiesForwardingTenantsPostgres(t *testing.T)
 		t.Fatalf("disable notices = %v, want only the forwarding tenant %s", got, forwarding)
 	}
 
-	if err := Service().BatchSetEnabled(ctx, []int64{id}, true); err != nil {
+	if err := New().BatchSetEnabled(ctx, []int64{id}, true); err != nil {
 		t.Fatal(err)
 	}
 	if enabled, got, cursors := state(); !enabled || got != revision+2 || cursors != 0 {
@@ -374,7 +374,7 @@ func TestDisablingAPlatformTargetNotifiesForwardingTenantsPostgres(t *testing.T)
 	}
 
 	insertCursor()
-	if err := Service().Delete(ctx, id); err != nil {
+	if err := New().Delete(ctx, id); err != nil {
 		t.Fatal(err)
 	}
 	if got := notified("deleted"); !got[forwarding] || got[idle] {

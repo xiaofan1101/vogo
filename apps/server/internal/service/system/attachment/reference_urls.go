@@ -85,7 +85,7 @@ func (urls ReferenceURLs) Sign(ctx context.Context, tenantID string) {
 	for id := range urls {
 		ids = append(ids, id)
 	}
-	signed, err := Attachment().SignURLsForTenant(ctx, tenantID, ids)
+	signed, err := Default().SignURLsForTenant(ctx, tenantID, ids)
 	if err != nil {
 		g.Log().Warningf(ctx, "批量生成附件访问地址失败 error=%s", safelog.DiagnosticError(err))
 	}

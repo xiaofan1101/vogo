@@ -27,7 +27,7 @@ func TestDocumentCategoryCannotMoveUnderItsDescendantPostgres(t *testing.T) {
 			}
 		}
 		move := func(id, pid int64) error {
-			return Cms().DocumentCategorySave(ctx, &model.CmsCategoryEditInput{Id: id, Pid: pid, Name: fmt.Sprintf("移动分类%d", id), Slug: fmt.Sprintf("move-%d", id), Status: consts.StatusEnabled})
+			return New().DocumentCategoryUpdate(ctx, &model.CmsCategoryUpdateInput{Id: id, CmsCategoryCreateInput: model.CmsCategoryCreateInput{Pid: pid, Name: fmt.Sprintf("移动分类%d", id), Slug: fmt.Sprintf("move-%d", id), Status: consts.StatusEnabled}})
 		}
 		for _, pid := range []int64{child, grandchild} {
 			if err := bizfixture.ExpectClientError(move(root, pid), "content.category_move_to_descendant"); err != nil {

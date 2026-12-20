@@ -49,6 +49,7 @@
   "agent.collected_from_invalid": "Waktu mulai pengumpulan tidak valid.",
   "agent.collected_to_invalid": "Waktu akhir pengumpulan tidak valid.",
   "agent.configuration_ca_missing": "Pilih CA sertifikat klien untuk konfigurasi Agent terlebih dahulu.",
+  "agent.configuration_already_exists": "Konfigurasi agen untuk lingkungan ini sudah ada",
   "agent.configuration_id_invalid": "ID konfigurasi Agent tidak valid.",
   "agent.configuration_id_required": "ID konfigurasi Agent wajib diisi.",
   "agent.configuration_or_environment_unavailable": "Konfigurasi Agent atau lingkungan runtime tidak ada atau dinonaktifkan.",

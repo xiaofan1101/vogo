@@ -46,7 +46,7 @@ const (
 
 // CreateMemberRestore 发起从备份恢复会员资料：核对备份和租户后排一个后台任务，由后台任务分批改回（见 executeMemberRestore）。
 // 备份要成功完成；租户在用或已删除、数据还没清除，数据已清除或正在清除时拒绝；租户号重新开通过时以前的备份不能用。
-func (s *sTenantBackup) CreateMemberRestore(ctx context.Context, in *model.TenantMemberRestoreCreateInput) (*model.TenantMemberRestoreCreateOutput, error) {
+func (s *TenantBackupService) CreateMemberRestore(ctx context.Context, in *model.TenantMemberRestoreCreateInput) (*model.TenantMemberRestoreCreateOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -130,7 +130,7 @@ const memberRestoreListFields = `id, tenant_id, backup_id, scope, status, jsonb_
 	restored_count, skipped_count, attempts, error, created_by, created_by_name, created_at, started_at, finished_at`
 
 // ListMemberRestores 列出一份备份的会员资料恢复任务，新的在前。
-func (s *sTenantBackup) ListMemberRestores(ctx context.Context, in *model.TenantMemberRestoreListInput) (*model.TenantMemberRestoreListOutput, error) {
+func (s *TenantBackupService) ListMemberRestores(ctx context.Context, in *model.TenantMemberRestoreListInput) (*model.TenantMemberRestoreListOutput, error) {
 	base := func() *gdb.Model {
 		return pgmodel.Public(ctx, dao.TenantMemberRestore).Where(do.TenantMemberRestore{BackupId: in.BackupId})
 	}
@@ -152,7 +152,7 @@ func (s *sTenantBackup) ListMemberRestores(ctx context.Context, in *model.Tenant
 }
 
 // MemberRestoreDetail 返回一个会员资料恢复任务的进度、指定的会员和跳过明细（原因按查看人的语言显示）。
-func (s *sTenantBackup) MemberRestoreDetail(ctx context.Context, id string) (*model.TenantMemberRestoreDetailOutput, error) {
+func (s *TenantBackupService) MemberRestoreDetail(ctx context.Context, id string) (*model.TenantMemberRestoreDetailOutput, error) {
 	var row struct {
 		model.TenantMemberRestoreItem
 		MemberIds string `json:"member_ids"`

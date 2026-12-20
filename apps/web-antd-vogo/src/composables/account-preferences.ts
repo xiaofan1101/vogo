@@ -3,7 +3,7 @@ import { watch } from 'vue';
 import { changeLocale } from '@vben/locales';
 import { preferences, preferencesManager, updatePreferences } from '@vben/preferences';
 
-import { getAccountPreferencesApi, saveAccountPreferencesApi } from '#/api/core/preferences';
+import { getAccountPreferencesApi, updateAccountPreferencesApi } from '#/api/core/preferences';
 
 import { loadTenantBrand, tenantBrand, tenantDefaultAppearance } from './use-tenant-brand';
 
@@ -129,7 +129,7 @@ async function applyAccountPreferences(base: PreferenceTree, saved: PreferenceTr
 async function persist(json: string) {
   if (json === lastSaved) return;
   try {
-    await saveAccountPreferencesApi(JSON.parse(json) as PreferenceTree);
+    await updateAccountPreferencesApi(JSON.parse(json) as PreferenceTree);
     lastSaved = json;
   } catch {
     // 请求层已经提示了失败原因；lastSaved 不变，下次改动时连同这次的改动一起保存。

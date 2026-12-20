@@ -81,7 +81,7 @@ func TestDependencyCascadeStopsAtTheTriggerBudgetPostgres(t *testing.T) {
 				}
 			}
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: parent, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: parent, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -112,7 +113,7 @@ func (s *Service) ItemList(ctx context.Context, namespaceID int64, in model.Conf
 	return items, total, nil
 }
 
-func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInput) (int64, error) {
+func (s *Service) ItemCreate(ctx context.Context, in model.ConfigCenterItemCreateInput) (int64, error) {
 	var (
 		tenantID  = tenantIDFromContext(ctx)
 		userID    = userIDFromContext(ctx)
@@ -131,7 +132,79 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 	if in.KeepSecret && value == "" && !in.IsSecret {
 		return 0, configCenterError("config_center.keep_secret_unmark")
 	}
-	keepExistingSecret := in.IsSecret && in.KeepSecret && in.Id > 0 && value == ""
+	if err = validateItemForNamespace(format, key, valueType, value, in.IsSecret, false); err != nil {
+		return 0, err
+	}
+	if err = validateConfigCenterTextLength("config_center.item_remark_too_long", strings.TrimSpace(in.Remark), configItemRemarkMaxChars); err != nil {
+		return 0, err
+	}
+	if in.Status == 0 {
+		in.Status = 1
+	}
+	if in.IsSecret {
+		value, err = encryptConfigCenterValue(ctx, tenantID, key, value)
+		if err != nil {
+			return 0, err
+		}
+	}
+
+	id := int64(0)
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigNamespace.Ctx(ctx), in.NamespaceId); err != nil {
+			return err
+		}
+		data := do.ConfigItem{
+			Key: key, ValueType: valueType, IsSecret: in.IsSecret,
+			Status: in.Status, Remark: strings.TrimSpace(in.Remark), UpdatedBy: userID,
+		}
+		data.Value = value
+
+		if err := ensureNamespaceItemCapacityTx(ctx, tx, tenantID, in.NamespaceId, 1); err != nil {
+			return err
+		}
+		id = snowflake.GenID()
+		data.Id = id
+		data.TenantId = tenantID
+		data.NamespaceId = in.NamespaceId
+		data.CreatedBy = userID
+		if _, insertErr := tx.Model(dao.ConfigItem.Table()).Data(data).Insert(); insertErr != nil {
+			if isUniqueViolation(insertErr) {
+				return configCenterError("config_center.item_key_exists")
+			}
+			return insertErr
+		}
+
+		if err := ensureNamespaceItemBytesTx(ctx, tx, tenantID, in.NamespaceId, 0); err != nil {
+			return err
+		}
+		return bumpNamespaceDraftVersion(tx, tenantID, in.NamespaceId, userID)
+	})
+	return id, err
+}
+
+func (s *Service) ItemUpdate(ctx context.Context, in model.ConfigCenterItemUpdateInput) (int64, error) {
+	if in.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	var (
+		tenantID  = tenantIDFromContext(ctx)
+		userID    = userIDFromContext(ctx)
+		key       = strings.TrimSpace(in.Key)
+		value     = in.Value
+		valueType = strings.ToLower(strings.TrimSpace(in.ValueType))
+	)
+	if valueType == "" {
+		valueType = "string"
+	}
+	format, err := s.namespaceFormat(ctx, tenantID, in.NamespaceId)
+	if err != nil {
+		return 0, err
+	}
+	// 配置值只读时字段守卫把请求改成“保留原密文、值为空”；此时取消敏感标记会把密文覆盖成明文空值，等于改了只读的配置值。
+	if in.KeepSecret && value == "" && !in.IsSecret {
+		return 0, configCenterError("config_center.keep_secret_unmark")
+	}
+	keepExistingSecret := in.IsSecret && in.KeepSecret && value == ""
 	if keepExistingSecret {
 		var current entity.ConfigItem
 		if err = dao.ConfigItem.Ctx(ctx).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: in.NamespaceId, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
@@ -176,35 +249,20 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 		if !keepExistingSecret {
 			data.Value = value
 		}
-		if id > 0 {
-			result, updateErr := tx.Model(dao.ConfigItem.Table()).
-				Where(do.ConfigItem{TenantId: tenantID, NamespaceId: in.NamespaceId, Id: id}).
-				Data(data).Update()
-			if updateErr != nil {
-				if isUniqueViolation(updateErr) {
-					return configCenterError("config_center.item_key_exists")
-				}
-				return updateErr
+
+		result, updateErr := tx.Model(dao.ConfigItem.Table()).
+			Where(do.ConfigItem{TenantId: tenantID, NamespaceId: in.NamespaceId, Id: id}).
+			Data(data).Update()
+		if updateErr != nil {
+			if isUniqueViolation(updateErr) {
+				return configCenterError("config_center.item_key_exists")
 			}
-			if affected, _ := result.RowsAffected(); affected == 0 {
-				return configCenterError("config_center.item_not_found")
-			}
-		} else {
-			if err := ensureNamespaceItemCapacityTx(ctx, tx, tenantID, in.NamespaceId, 1); err != nil {
-				return err
-			}
-			id = snowflake.GenID()
-			data.Id = id
-			data.TenantId = tenantID
-			data.NamespaceId = in.NamespaceId
-			data.CreatedBy = userID
-			if _, insertErr := tx.Model(dao.ConfigItem.Table()).Data(data).Insert(); insertErr != nil {
-				if isUniqueViolation(insertErr) {
-					return configCenterError("config_center.item_key_exists")
-				}
-				return insertErr
-			}
+			return updateErr
 		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return configCenterError("config_center.item_not_found")
+		}
+
 		if err := ensureNamespaceItemBytesTx(ctx, tx, tenantID, in.NamespaceId, 0); err != nil {
 			return err
 		}

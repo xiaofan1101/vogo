@@ -40,11 +40,9 @@ import (
 	"vogo/utility/viewtime"
 )
 
-type sDeletedData struct{}
+type Service struct{}
 
-var deletedDataService = &sDeletedData{}
-
-func DeletedData() *sDeletedData { return deletedDataService }
+func New() *Service { return &Service{} }
 
 func authorizeDeletedData(ctx context.Context, key, action string) (recyclecatalog.DeletedDataResource, error) {
 	resource, ok := recyclecatalog.DeletedDataResources[key]
@@ -180,7 +178,7 @@ func resourceValues(ctx context.Context, row gdb.Record, resource recyclecatalog
 	return values
 }
 
-func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInput) (*model.DeletedDataListOutput, error) {
+func (s *Service) List(ctx context.Context, input *model.DeletedDataListInput) (*model.DeletedDataListOutput, error) {
 	if input == nil || input.Page < 1 || input.PageSize < 1 || input.PageSize > 100 || len([]rune(input.Keyword)) > 200 {
 		return nil, inputerror.Invalid("recycle.query_invalid")
 	}
@@ -277,11 +275,11 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 
 var errDeletedDataPreview = errors.New("rollback lifecycle preview")
 
-func (s *sDeletedData) Preview(ctx context.Context, input *model.DeletedDataMutationInput, action string) (*model.DeletedDataPreviewOutput, error) {
+func (s *Service) Preview(ctx context.Context, input *model.DeletedDataMutationInput, action string) (*model.DeletedDataPreviewOutput, error) {
 	return s.mutate(ctx, input, action, true)
 }
 
-func (s *sDeletedData) Restore(ctx context.Context, input *model.DeletedDataMutationInput) error {
+func (s *Service) Restore(ctx context.Context, input *model.DeletedDataMutationInput) error {
 	_, err := s.mutate(ctx, input, "restore", false)
 	// 恢复的字典重新生效，清除字典选项缓存。
 	if err == nil && (input.Resource == "system:dict-type" || input.Resource == "system:dict-data") {
@@ -290,12 +288,12 @@ func (s *sDeletedData) Restore(ctx context.Context, input *model.DeletedDataMuta
 	return err
 }
 
-func (s *sDeletedData) Purge(ctx context.Context, input *model.DeletedDataMutationInput) error {
+func (s *Service) Purge(ctx context.Context, input *model.DeletedDataMutationInput) error {
 	_, err := s.mutate(ctx, input, "purge", false)
 	return err
 }
 
-func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutationInput, action string, preview bool) (*model.DeletedDataPreviewOutput, error) {
+func (s *Service) mutate(ctx context.Context, input *model.DeletedDataMutationInput, action string, preview bool) (*model.DeletedDataPreviewOutput, error) {
 	if input == nil || len(input.Ids)+len(input.Keys) > 100 || (action != "restore" && action != "purge") {
 		return nil, inputerror.Invalid("recycle.params_invalid")
 	}

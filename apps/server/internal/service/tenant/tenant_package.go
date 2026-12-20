@@ -29,12 +29,16 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sTenantPackage struct{}
+type TenantPackageService struct {
+	configSvc *systemconfig.Service
+	tenantSvc *TenantService
+}
 
-var tenantPackageService = &sTenantPackage{}
-
-func TenantPackage() *sTenantPackage {
-	return tenantPackageService
+func NewTenantPackageService() *TenantPackageService {
+	return &TenantPackageService{
+		configSvc: systemconfig.New(),
+		tenantSvc: Default(),
+	}
 }
 
 func tenantPackageMenuDelta(oldMenuIds, newMenuIds []int64) ([]int64, []int64) {
@@ -65,7 +69,7 @@ func tenantPackageMenuDelta(oldMenuIds, newMenuIds []int64) ([]int64, []int64) {
 }
 
 // List 获取套餐分页列表
-func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListInput) (*model.TenantPackageListOutput, error) {
+func (s *TenantPackageService) List(ctx context.Context, req *model.TenantPackageListInput) (*model.TenantPackageListOutput, error) {
 	buildModel := func() *gdb.Model {
 		model := pgmodel.Public(ctx, dao.TenantPackage).
 			As("tp").
@@ -112,7 +116,7 @@ func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListI
 }
 
 // Detail 获取套餐详情
-func (s *sTenantPackage) Detail(ctx context.Context, id string) (*model.TenantPackageDetailOutput, error) {
+func (s *TenantPackageService) Detail(ctx context.Context, id string) (*model.TenantPackageDetailOutput, error) {
 	var result model.TenantPackageDetailOutput
 	err := pgmodel.Public(ctx, dao.TenantPackage).
 		Fields(`id, name, code, COALESCE(version, 1) AS version,
@@ -133,8 +137,8 @@ func (s *sTenantPackage) Detail(ctx context.Context, id string) (*model.TenantPa
 	return &result, nil
 }
 
-// Edit 创建或更新套餐
-func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditInput) error {
+// Create 新增套餐
+func (s *TenantPackageService) Create(ctx context.Context, req *model.TenantPackageCreateInput) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
@@ -144,36 +148,9 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 		return err
 	}
 
-	position, orderErr := pgmodel.ManualOrder(pgmodel.Public(ctx, dao.TenantPackage), req.Sort, req.Id == "", 0)
+	position, orderErr := pgmodel.ManualOrder(pgmodel.Public(ctx, dao.TenantPackage), req.Sort, true, 0)
 	if orderErr != nil {
 		return orderErr
-	}
-	if req.Id != "" {
-		_, err := pgmodel.Public(ctx, dao.TenantPackage).
-			Where(do.TenantPackage{Id: req.Id}).
-			Data(do.TenantPackage{
-				Name:              req.Name,
-				Code:              req.Code,
-				MaxUsers:          req.MaxUsers,
-				MaxStorage:        req.MaxStorage,
-				MonthlyPriceCents: req.MonthlyPriceCents,
-				AllowCustomBrand:  req.AllowCustomBrand,
-				MenuIds:           gjson.New(req.MenuIds),
-				Status:            req.Status,
-				Sort:              position,
-				Remark:            req.Remark,
-				UpdatedBy:         userId,
-				Version:           gdb.Raw("COALESCE(version, 1) + 1"),
-			}).
-			Update()
-		if err == nil {
-			operlog.Record(ctx, "tenant_package", "update", req.Id, nil, req)
-			// 「允许自定义品牌」可能变了，使用这个套餐的租户都要重新读取品牌；提交后再清缓存。
-			tenancy.AfterCommit(ctx, func(ctx context.Context) {
-				systemconfig.Config().InvalidatePublicProfile(ctx, consts.DefaultTenantId)
-			})
-		}
-		return err
 	}
 
 	// 创建
@@ -198,8 +175,55 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 	return err
 }
 
+// Update 修改套餐
+func (s *TenantPackageService) Update(ctx context.Context, req *model.TenantPackageUpdateInput) error {
+	if req.Id == "" {
+		return inputerror.Invalid("common.id_required")
+	}
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
+	userId := bizctx.UserID(ctx)
+
+	if err := systemaccess.EnsurePackageMenuIdsAssignable(ctx, req.MenuIds); err != nil {
+		return err
+	}
+
+	position, orderErr := pgmodel.ManualOrder(pgmodel.Public(ctx, dao.TenantPackage), req.Sort, false, 0)
+	if orderErr != nil {
+		return orderErr
+	}
+
+	result, err := pgmodel.Public(ctx, dao.TenantPackage).
+		Where(do.TenantPackage{Id: req.Id}).
+		Data(do.TenantPackage{
+			Name:              req.Name,
+			Code:              req.Code,
+			MaxUsers:          req.MaxUsers,
+			MaxStorage:        req.MaxStorage,
+			MonthlyPriceCents: req.MonthlyPriceCents,
+			AllowCustomBrand:  req.AllowCustomBrand,
+			MenuIds:           gjson.New(req.MenuIds),
+			Status:            req.Status,
+			Sort:              position,
+			Remark:            req.Remark,
+			UpdatedBy:         userId,
+			Version:           gdb.Raw("COALESCE(version, 1) + 1"),
+		}).
+		Update()
+	err = pgmodel.RequireAffected(result, err, 1, "tenant.package_not_found")
+	if err == nil {
+		operlog.Record(ctx, "tenant_package", "update", req.Id, nil, req)
+		// 「允许自定义品牌」可能变了，使用这个套餐的租户都要重新读取品牌；提交后再清缓存。
+		tenancy.AfterCommit(ctx, func(ctx context.Context) {
+			s.configSvc.InvalidatePublicProfile(ctx, consts.DefaultTenantId)
+		})
+	}
+	return err
+}
+
 // Delete 删除套餐
-func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
+func (s *TenantPackageService) Delete(ctx context.Context, ids []string) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
@@ -262,7 +286,7 @@ func deleteTenantPackage(ctx context.Context, id string, userId int64) error {
 }
 
 // SetStatus 修改套餐状态
-func (s *sTenantPackage) SetStatus(ctx context.Context, ids []string, status int) error {
+func (s *TenantPackageService) SetStatus(ctx context.Context, ids []string, status int) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
@@ -305,7 +329,7 @@ func (s *sTenantPackage) SetStatus(ctx context.Context, ids []string, status int
 }
 
 // SyncPreview 预览套餐菜单同步影响。
-func (s *sTenantPackage) SyncPreview(ctx context.Context, id string) (*model.TenantPackageSyncPreviewOutput, error) {
+func (s *TenantPackageService) SyncPreview(ctx context.Context, id string) (*model.TenantPackageSyncPreviewOutput, error) {
 	detail, err := s.Detail(ctx, id)
 	if err != nil {
 		return nil, err
@@ -324,7 +348,7 @@ func (s *sTenantPackage) SyncPreview(ctx context.Context, id string) (*model.Ten
 }
 
 // Sync 将套餐菜单同步到已关联租户，默认只新增缺失菜单。
-func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncInput) (*model.TenantPackageSyncOutput, error) {
+func (s *TenantPackageService) Sync(ctx context.Context, req *model.TenantPackageSyncInput) (*model.TenantPackageSyncOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -334,7 +358,7 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncI
 	if err != nil {
 		return nil, err
 	}
-	defaultMenus, err := Tenant().getDefaultMenuSeedRows(ctx)
+	defaultMenus, err := s.tenantSvc.getDefaultMenuSeedRows(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -366,7 +390,7 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncI
 	return &model.TenantPackageSyncOutput{TenantCount: len(tenants)}, nil
 }
 
-func (s *sTenantPackage) syncTenantMenus(ctx context.Context, scope tenancy.ScopeInfo, packageMenuIds []int64, defaultMenus []menuseed.TenantMenuSeedRow, removeMissing bool, actorUserId int64) error {
+func (s *TenantPackageService) syncTenantMenus(ctx context.Context, scope tenancy.ScopeInfo, packageMenuIds []int64, defaultMenus []menuseed.TenantMenuSeedRow, removeMissing bool, actorUserId int64) error {
 	allowed := menuseed.BuildTenantSeedMenuAllowSet(defaultMenus, packageMenuIds)
 
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -377,7 +401,7 @@ func (s *sTenantPackage) syncTenantMenus(ctx context.Context, scope tenancy.Scop
 	})
 }
 
-func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenantId string, allowed map[int64]bool, defaultMenus []menuseed.TenantMenuSeedRow, removeMissing bool, actorUserId int64) error {
+func (s *TenantPackageService) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenantId string, allowed map[int64]bool, defaultMenus []menuseed.TenantMenuSeedRow, removeMissing bool, actorUserId int64) error {
 	type existingMenuRow struct {
 		Id       int64  `json:"id"`
 		Name     string `json:"name"`

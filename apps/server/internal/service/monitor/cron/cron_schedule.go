@@ -153,7 +153,7 @@ func insertCronExecutionTx(ctx context.Context, tx gdb.TX, tenant string, task c
 	return nil
 }
 
-func (s *sCronEngine) scheduleDueCronTx(ctx context.Context, tx gdb.TX, tenant string, now time.Time) error {
+func (s *CronEngineService) scheduleDueCronTx(ctx context.Context, tx gdb.TX, tenant string, now time.Time) error {
 	var tasks []cronDefinition
 	if err := tx.Ctx(ctx).Raw("SELECT "+cronDefinitionFields+` FROM sys_cron
 		WHERE tenant_id=$1 AND status=1 AND deleted_at IS NULL AND (next_trigger_at IS NULL OR next_trigger_at<=NOW())
@@ -269,7 +269,7 @@ func cancelCronExecutionsTx(ctx context.Context, tx gdb.TX, tenant string, taskI
 // invalidCronTaskRetryDelay 是配置无效的任务再次检查前的等待时间。
 const invalidCronTaskRetryDelay = time.Hour
 
-func (s *sCronEngine) validateDueCronTask(ctx context.Context, tenant string, task cronDefinition) error {
+func (s *CronEngineService) validateDueCronTask(ctx context.Context, tenant string, task cronDefinition) error {
 	if err := validateCronInvocationScope(tenant, task.InvokeTarget); err != nil {
 		return err
 	}

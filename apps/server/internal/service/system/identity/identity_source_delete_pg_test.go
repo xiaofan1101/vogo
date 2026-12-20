@@ -30,7 +30,7 @@ func TestIdentitySourceDeleteOnlyRemovesUnusedDisabledSourcesPostgres(t *testing
 		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: tenant, SourceId: unused, ExternalGroup: "ops", RoleId: f.Role}).Insert(); err != nil {
 			return err
 		}
-		if err := IdentitySource().Delete(ctx, unused); err != nil {
+		if err := New().Delete(ctx, unused); err != nil {
 			return err
 		}
 		for table, column := range map[string]string{"admin_identity_source": "id", "admin_identity_mapping": "source_id"} {
@@ -52,7 +52,7 @@ func TestIdentitySourceDeleteOnlyRemovesUnusedDisabledSourcesPostgres(t *testing
 		if _, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: runId, TenantId: tenant, SourceId: previewed, SourceVersion: 1, Mode: "preview", Status: "failed"}).Insert(); err != nil {
 			return err
 		}
-		if err := IdentitySource().Delete(ctx, previewed); err == nil || !strings.Contains(err.Error(), "同步记录") {
+		if err := New().Delete(ctx, previewed); err == nil || !strings.Contains(err.Error(), "同步记录") {
 			t.Fatalf("a source with sync records must be kept, got %v", err)
 		}
 		if count, err := tx.Model("admin_identity_sync_run").Where("tenant_id", tenant).Where("id", runId).Count(); err != nil || count != 1 {
@@ -63,7 +63,7 @@ func TestIdentitySourceDeleteOnlyRemovesUnusedDisabledSourcesPostgres(t *testing
 		if err != nil {
 			return err
 		}
-		if err := IdentitySource().Delete(ctx, enabled); err == nil || !strings.Contains(err.Error(), "请先停用") {
+		if err := New().Delete(ctx, enabled); err == nil || !strings.Contains(err.Error(), "请先停用") {
 			t.Fatalf("an enabled source must be disabled before deletion, got %v", err)
 		}
 
@@ -74,10 +74,10 @@ func TestIdentitySourceDeleteOnlyRemovesUnusedDisabledSourcesPostgres(t *testing
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: snowflake.GenID(), TenantId: tenant, IdentitySourceId: synced, Name: "同步部门", Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if err := IdentitySource().Delete(ctx, synced); err == nil || !strings.Contains(err.Error(), "不能删除") {
+		if err := New().Delete(ctx, synced); err == nil || !strings.Contains(err.Error(), "不能删除") {
 			t.Fatalf("a source that synced data must be kept, got %v", err)
 		}
-		if err := IdentitySource().Delete(ctx, snowflake.GenID()); err == nil || !strings.Contains(err.Error(), "身份源不存在") {
+		if err := New().Delete(ctx, snowflake.GenID()); err == nil || !strings.Contains(err.Error(), "身份源不存在") {
 			t.Fatalf("a missing source must be reported, got %v", err)
 		}
 		return nil

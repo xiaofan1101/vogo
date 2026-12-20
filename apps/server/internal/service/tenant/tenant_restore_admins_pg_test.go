@@ -74,7 +74,7 @@ func TestRestoreKeepsAdminCredentialsAndSignsAdminsOutPostgres(t *testing.T) {
 	execTenantSQL(t, ctx, tenantID, `UPDATE admin_role SET name='备份后的角色' WHERE tenant_id=$1 AND id=$2`, tenantID, roleID)
 	versionBefore := adminSessionVersion(t, ctx, tenantID, adminID)
 	sessionID := fmt.Sprintf("before-restore-%d", snowflake.GenID())
-	if err := systemsession.Online().SaveSession(ctx, tenantID, adminID, sessionID, "admin", "", "", "", 600, false); err != nil {
+	if err := systemsession.New().SaveSession(ctx, tenantID, adminID, sessionID, "admin", "", "", "", 600, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -102,7 +102,7 @@ func TestRestoreKeepsAdminCredentialsAndSignsAdminsOutPostgres(t *testing.T) {
 	if versionAfter := adminSessionVersion(t, ctx, tenantID, adminID); versionAfter <= versionBefore {
 		t.Errorf("the restore must renew the administrator's session version, before=%d after=%d", versionBefore, versionAfter)
 	}
-	if systemsession.Online().MatchSession(ctx, tenantID, adminID, sessionID) {
+	if systemsession.New().MatchSession(ctx, tenantID, adminID, sessionID) {
 		t.Error("an administrator signed in before the restore must sign in again")
 	}
 	removed, err := g.DB().GetOne(ctx, "SELECT password, must_change_password FROM shared.admin_user WHERE tenant_id=$1 AND id=$2", tenantID, removedID)
@@ -178,7 +178,7 @@ func TestRestoreKeepsAdminUsernamesAndRenamesCollidingAdminsPostgres(t *testing.
 
 	loginCtx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
 	login := func(username, password string) (*model.LoginOutput, error) {
-		return systemauth.Auth().Login(loginCtx, model.LoginInput{TenantID: tenantID, Username: username, Password: password})
+		return systemauth.New().Login(loginCtx, model.LoginInput{TenantID: tenantID, Username: username, Password: password})
 	}
 	admin, err := login("ops", adminNewPassword)
 	if err != nil || admin.UserID != adminID || admin.MustChangePassword {
@@ -219,7 +219,7 @@ func TestRestoreKeepsAdminUsernamesAndRenamesCollidingAdminsPostgres(t *testing.
 	// 用户列表按「恢复时自动改名」筛得出写回的管理员，带着原账号名；没改名的管理员不在里面。标记为已处理后不再筛出来。
 	adminCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: adminID, Username: "ops"})
 	renamedUsers := func() []model.UserItem {
-		out, err := systemuser.User().List(adminCtx, &model.UserListInput{Page: 1, PageSize: 20, Filters: `{"restoreRenamed":"true"}`})
+		out, err := systemuser.Default().List(adminCtx, &model.UserListInput{Page: 1, PageSize: 20, Filters: `{"restoreRenamed":"true"}`})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -229,7 +229,7 @@ func TestRestoreKeepsAdminUsernamesAndRenamesCollidingAdminsPostgres(t *testing.
 		items[0].RestoreRenamedFrom != "ops" || items[0].RestoreRenamedAt == nil {
 		t.Fatalf("the user list must filter the administrator renamed by the restore with its original username, got %+v", items)
 	}
-	if err := systemuser.User().MarkRestoreRenameHandled(adminCtx, leaverID); err != nil {
+	if err := systemuser.Default().MarkRestoreRenameHandled(adminCtx, leaverID); err != nil {
 		t.Fatal(err)
 	}
 	if items := renamedUsers(); len(items) != 0 {

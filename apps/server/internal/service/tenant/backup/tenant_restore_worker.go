@@ -26,7 +26,6 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemauditlog "vogo/internal/service/system/auditlog"
-	systemconfig "vogo/internal/service/system/config"
 	systemdict "vogo/internal/service/system/dict"
 	"vogo/utility/snowflake"
 )
@@ -71,7 +70,7 @@ type tenantRestoreRun struct {
 }
 
 // tenantRestoreWorker 随备份的后台任务启动：每 2 秒检查一次排队，发起恢复时立即检查。
-func (s *sTenantBackup) tenantRestoreWorker(ctx context.Context) {
+func (s *TenantBackupService) tenantRestoreWorker(ctx context.Context) {
 	ticker := time.NewTicker(tenantRestorePollInterval)
 	defer ticker.Stop()
 	for {
@@ -97,7 +96,7 @@ func wakeTenantRestoreWorker() {
 
 // ProcessRestores 把现在能领到的恢复任务逐个执行完再返回：后台任务每轮调用它；不起后台任务的测试和接口巡检在发起恢复后
 // 调用它，等恢复真正做完再检查。失败推后重试的任务不在这一轮里再领；返回这一轮各次失败的原因（已写进表）。
-func (s *sTenantBackup) ProcessRestores(ctx context.Context) error {
+func (s *TenantBackupService) ProcessRestores(ctx context.Context) error {
 	if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
 		return errors.New("恢复回原租户必须在事务之外执行")
 	}
@@ -173,7 +172,7 @@ func failInterruptedTenantRestoreTx(_ context.Context, tx gdb.TX, row entity.Ten
 }
 
 // runTenantRestore 执行领到的恢复；失败时按原因决定推后重试还是标为失败。写进租户数据的操作人是发起恢复的平台用户，和在请求里做时一样。
-func (s *sTenantBackup) runTenantRestore(ctx context.Context, run tenantRestoreRun) error {
+func (s *TenantBackupService) runTenantRestore(ctx context.Context, run tenantRestoreRun) error {
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: run.createdBy, Username: run.createdByName})
 	renamed, err := s.executeTenantRestore(ctx, run)
 	switch {
@@ -195,7 +194,7 @@ func (s *sTenantBackup) runTenantRestore(ctx context.Context, run tenantRestoreR
 }
 
 // executeTenantRestore 核对备份后写回数据，执行期间续租约；写回事务提交前核对租约、记下成功（finishTenantRestoreTx）。
-func (s *sTenantBackup) executeTenantRestore(ctx context.Context, run tenantRestoreRun) ([]adminRename, error) {
+func (s *TenantBackupService) executeTenantRestore(ctx context.Context, run tenantRestoreRun) ([]adminRename, error) {
 	record, err := loadTenantBackupRecordInShortTransaction(ctx, run.backupId)
 	if err != nil {
 		return nil, err
@@ -296,7 +295,7 @@ func finishTenantRestoreTx(ctx context.Context, tx gdb.TX, run tenantRestoreRun,
 // afterTenantRestored 是恢复提交后的收尾：恢复覆盖了租户的系统参数和字典，相关缓存要重新读取；在平台租户的操作日志里记一条
 // 恢复完成，带上换了账号名的管理员，操作人按它通知这些管理员用新账号名登录。收尾失败只记日志，恢复已经完成。
 func afterTenantRestored(ctx context.Context, run tenantRestoreRun, renamed []adminRename) {
-	systemconfig.Config().InvalidatePublicProfile(ctx, run.tenantId)
+	configSvc.InvalidatePublicProfile(ctx, run.tenantId)
 	systemdict.InvalidateDictOptions(ctx, run.tenantId)
 	if err := recordTenantRestoreLog(ctx, run, renamed); err != nil {
 		g.Log().Errorf(ctx, "写入恢复完成的操作日志失败 restoreId=%s tenant=%s error=%s", run.id, run.tenantId, safelog.DiagnosticError(err))

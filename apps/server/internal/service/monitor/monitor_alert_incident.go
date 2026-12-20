@@ -18,7 +18,7 @@ import (
 	"vogo/utility/viewtime"
 )
 
-func (s *sMonitor) AlertIncidentList(ctx context.Context, input *model.MonitorAlertIncidentListInput) (*model.MonitorAlertIncidentListOutput, error) {
+func (s *MonitorService) AlertIncidentList(ctx context.Context, input *model.MonitorAlertIncidentListInput) (*model.MonitorAlertIncidentListOutput, error) {
 	// 页面列表：总数只数到 pgmodel.ListTotalCap 条，只能翻看前面这些（告警事件只增不减，一个租户能有几百万条）。
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
@@ -59,7 +59,7 @@ func (s *sMonitor) AlertIncidentList(ctx context.Context, input *model.MonitorAl
 	return output, err
 }
 
-func (s *sMonitor) AlertIncidentDetail(ctx context.Context, id int64) (*model.MonitorAlertIncidentItem, error) {
+func (s *MonitorService) AlertIncidentDetail(ctx context.Context, id int64) (*model.MonitorAlertIncidentItem, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var item model.MonitorAlertIncidentItem
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -101,15 +101,15 @@ func monitorIncidentItem(ctx context.Context, row entity.MonitorAlertIncident, r
 		Deliveries: []model.MonitorAlertDeliveryItem{}}
 }
 
-func (s *sMonitor) AlertIncidentAcknowledge(ctx context.Context, id int64) error {
+func (s *MonitorService) AlertIncidentAcknowledge(ctx context.Context, id int64) error {
 	return s.updateAlertIncidentStatus(ctx, id, "acknowledged")
 }
 
-func (s *sMonitor) AlertIncidentResolve(ctx context.Context, id int64) error {
+func (s *MonitorService) AlertIncidentResolve(ctx context.Context, id int64) error {
 	return s.updateAlertIncidentStatus(ctx, id, "resolved")
 }
 
-func (s *sMonitor) updateAlertIncidentStatus(ctx context.Context, id int64, status string) error {
+func (s *MonitorService) updateAlertIncidentStatus(ctx context.Context, id int64, status string) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		states := []string{"firing"}
@@ -135,6 +135,6 @@ func (s *sMonitor) updateAlertIncidentStatus(ctx context.Context, id int64, stat
 	})
 }
 
-func (s *sMonitor) BatchAlertIncidentAcknowledge(ctx context.Context, ids []int64) error {
+func (s *MonitorService) BatchAlertIncidentAcknowledge(ctx context.Context, ids []int64) error {
 	return tenancy.Service().Batch(ctx, ids, s.AlertIncidentAcknowledge)
 }

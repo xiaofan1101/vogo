@@ -42,11 +42,11 @@ func TestAdminLoginCaptchaModePostgres(t *testing.T) {
 		}
 		login := func(ip, password, captchaID, answer string) error {
 			at := bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip})
-			_, err := systemauth.Auth().Login(at, model.LoginInput{TenantID: consts.DefaultTenantId, Username: username.String(), Password: password, CaptchaID: captchaID, CaptchaAnswer: answer})
+			_, err := systemauth.New().Login(at, model.LoginInput{TenantID: consts.DefaultTenantId, Username: username.String(), Password: password, CaptchaID: captchaID, CaptchaAnswer: answer})
 			return err
 		}
 		setMode := func(mode string) error {
-			return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: systemconfig.AdminLoginCaptchaKey, Value: mode, Name: "后台登录图形验证码", Group: "security", Type: "select"})
+			return systemconfig.New().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: systemconfig.AdminLoginCaptchaKey, Value: mode, Name: "后台登录图形验证码", Group: "security", Type: "select"})
 		}
 
 		if systemauth.AdminLoginCaptchaAlwaysTx(ctx, tx, consts.DefaultTenantId) {

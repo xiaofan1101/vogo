@@ -26,7 +26,7 @@ func TestRestoreRenamedAccountsAreFilteredUntilHandledPostgres(t *testing.T) {
 			return err
 		}
 		filtered := func(renamed string) ([]model.UserItem, error) {
-			out, err := User().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 20,
+			out, err := Default().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 20,
 				Filters: fmt.Sprintf(`{"id":"%d","restoreRenamed":"%s"}`, f.User, renamed)})
 			if err != nil {
 				return nil, err
@@ -62,14 +62,14 @@ func TestRestoreRenamedAccountsAreFilteredUntilHandledPostgres(t *testing.T) {
 			return fmt.Errorf("the renamed account must be listed with its original username, got %+v", items)
 		}
 
-		if err := User().MarkRestoreRenameHandled(ctx, f.User); err != nil {
+		if err := Default().MarkRestoreRenameHandled(ctx, f.User); err != nil {
 			return err
 		}
 		if err := expectFiltered("after marking it handled", false); err != nil {
 			return err
 		}
 		// 没有标记时再点一次照样成功。
-		if err := User().MarkRestoreRenameHandled(ctx, f.User); err != nil {
+		if err := Default().MarkRestoreRenameHandled(ctx, f.User); err != nil {
 			return fmt.Errorf("marking an account without a restore rename must succeed, got %w", err)
 		}
 
@@ -80,15 +80,15 @@ func TestRestoreRenamedAccountsAreFilteredUntilHandledPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		edit := model.UserEditInput{Id: f.User, Username: f.Username, RealName: "只改姓名", Status: consts.StatusEnabled, RoleIds: roles}
-		if err := User().Edit(ctx, &edit); err != nil {
+		edit := model.UserUpdateInput{Id: f.User, UserCreateInput: model.UserCreateInput{Username: f.Username, RealName: "只改姓名", Status: consts.StatusEnabled, RoleIds: roles}}
+		if err := Default().Update(ctx, &edit); err != nil {
 			return err
 		}
 		if err := expectFiltered("after editing other profile fields", true); err != nil {
 			return err
 		}
 		edit.Username = f.Username + "_renamed"
-		if err := User().Edit(ctx, &edit); err != nil {
+		if err := Default().Update(ctx, &edit); err != nil {
 			return err
 		}
 		return expectFiltered("after giving the account a new username", false)

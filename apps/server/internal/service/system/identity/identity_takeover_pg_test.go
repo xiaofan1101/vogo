@@ -40,7 +40,7 @@ func TestIdentityBindCannotTakeOverAccountsAboveTheOperatorPostgres(t *testing.T
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:identity-source:bind"}); err != nil {
 			return err
 		}
-		if err := IdentitySource().Bind(ctx, identityID, target); err == nil || !strings.Contains(err.Error(), "超出") {
+		if err := New().Bind(ctx, identityID, target); err == nil || !strings.Contains(err.Error(), "超出") {
 			return fmt.Errorf("binding an identity to an account above the operator must be rejected, got %v", err)
 		}
 		bound, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{Id: identityID}).Fields("user_id").Value()
@@ -69,7 +69,7 @@ func TestIdentitySourceReenableChecksExistingMappingsPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:identity-source:manage"}); err != nil {
 			return err
 		}
-		if err := IdentitySource().SetStatus(ctx, sourceID, 1, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "全部数据") {
+		if err := New().SetStatus(ctx, sourceID, 1, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "全部数据") {
 			return fmt.Errorf("re-enabling a source whose mappings exceed the operator must be rejected, got %v", err)
 		}
 		return nil

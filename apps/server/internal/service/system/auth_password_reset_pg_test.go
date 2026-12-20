@@ -140,7 +140,7 @@ func TestAdminPasswordResetSendDoesNotRevealAccountsPostgres(t *testing.T) {
 			createPasswordResetTestUser(t, tenant, username, *tc.row)
 		}
 		before := len(*deliveries)
-		out, err := systemauth.Auth().SendPasswordResetCode(ctx, model.AdminPasswordResetSendInput{TenantID: tenant, Username: username, Channel: tc.channel})
+		out, err := systemauth.New().SendPasswordResetCode(ctx, model.AdminPasswordResetSendInput{TenantID: tenant, Username: username, Channel: tc.channel})
 		if err != nil {
 			t.Fatalf("%s: send must answer like every other account, got %v", tc.name, err)
 		}
@@ -170,10 +170,10 @@ func TestAdminPasswordResetSendIsThrottledPerAccountPostgres(t *testing.T) {
 			createPasswordResetTestUser(t, consts.DefaultTenantId, username, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true, Email: "throttle@example.com"})
 		}
 		in := model.AdminPasswordResetSendInput{TenantID: consts.DefaultTenantId, Username: username, Channel: passwordreset.ChannelEmail}
-		if _, err := systemauth.Auth().SendPasswordResetCode(ctx, in); err != nil {
+		if _, err := systemauth.New().SendPasswordResetCode(ctx, in); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := systemauth.Auth().SendPasswordResetCode(ctx, in); err == nil || !strings.Contains(err.Error(), "操作过于频繁") {
+		if _, err := systemauth.New().SendPasswordResetCode(ctx, in); err == nil || !strings.Contains(err.Error(), "操作过于频繁") {
 			t.Fatalf("exists=%v: a second send inside 60 seconds must be throttled, got %v", exists, err)
 		}
 	}
@@ -189,7 +189,7 @@ func TestAdminPasswordResetSendRequiresCaptchaPostgres(t *testing.T) {
 	createPasswordResetTestUser(t, consts.DefaultTenantId, username, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true, Email: "captcha@example.com"})
 	in := model.AdminPasswordResetSendInput{TenantID: consts.DefaultTenantId, Username: username, Channel: passwordreset.ChannelEmail}
 
-	_, err := systemauth.Auth().SendPasswordResetCode(ctx, in)
+	_, err := systemauth.New().SendPasswordResetCode(ctx, in)
 	requireCaptchaCode(t, err, consts.CodeCaptchaRequired, "missing captcha")
 	challenge, err := captcha.Issue(ctx)
 	if err != nil {
@@ -197,14 +197,14 @@ func TestAdminPasswordResetSendRequiresCaptchaPostgres(t *testing.T) {
 	}
 	// 答案只由验证码字母表里的字符组成，"!!!!!" 不可能答对。
 	in.CaptchaID, in.CaptchaAnswer = challenge.ID, "!!!!!"
-	_, err = systemauth.Auth().SendPasswordResetCode(ctx, in)
+	_, err = systemauth.New().SendPasswordResetCode(ctx, in)
 	requireCaptchaCode(t, err, consts.CodeCaptchaInvalid, "wrong captcha")
 	if len(*deliveries) != 0 {
 		t.Fatalf("no code may be sent without a passed captcha, got %d deliveries", len(*deliveries))
 	}
 
 	skipPasswordResetCaptcha(t)
-	if _, err := systemauth.Auth().SendPasswordResetCode(ctx, in); err != nil {
+	if _, err := systemauth.New().SendPasswordResetCode(ctx, in); err != nil {
 		t.Fatalf("failed captchas must not use up the send interval: %v", err)
 	}
 	if len(*deliveries) != 1 {
@@ -228,7 +228,7 @@ func TestAdminPasswordResetByCodePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	versionBefore := adminSessionVersionForTest(t, tenant, userID)
-	if _, err := systemauth.Auth().SendPasswordResetCode(ctx, model.AdminPasswordResetSendInput{TenantID: tenant, Username: username, Channel: passwordreset.ChannelEmail}); err != nil {
+	if _, err := systemauth.New().SendPasswordResetCode(ctx, model.AdminPasswordResetSendInput{TenantID: tenant, Username: username, Channel: passwordreset.ChannelEmail}); err != nil {
 		t.Fatal(err)
 	}
 	if len(*deliveries) != 1 {
@@ -241,20 +241,20 @@ func TestAdminPasswordResetByCodePostgres(t *testing.T) {
 	}
 	const newPassword = "Reset-New-Pass-7395!"
 	reset := model.AdminPasswordResetInput{TenantID: tenant, Username: username, Code: wrong, NewPassword: newPassword}
-	if err := systemauth.Auth().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "验证码错误或已过期") {
+	if err := systemauth.New().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "验证码错误或已过期") {
 		t.Fatalf("a wrong code must be rejected, got %v", err)
 	}
 	reset.Code = code
 	reset.NewPassword = "weak"
-	if err := systemauth.Auth().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "密码") {
+	if err := systemauth.New().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "密码") {
 		t.Fatalf("a weak password must be rejected by the policy, got %v", err)
 	}
 	reset.NewPassword = resetTestOldPassword
-	if err := systemauth.Auth().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "新密码不能与旧密码相同") {
+	if err := systemauth.New().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "新密码不能与旧密码相同") {
 		t.Fatalf("the old password must be rejected, got %v", err)
 	}
 	reset.NewPassword = newPassword
-	if err := systemauth.Auth().ResetPasswordByCode(ctx, reset); err != nil {
+	if err := systemauth.New().ResetPasswordByCode(ctx, reset); err != nil {
 		t.Fatalf("the right code must reset the password: %v", err)
 	}
 	var user struct {
@@ -291,7 +291,7 @@ func TestAdminPasswordResetByCodePostgres(t *testing.T) {
 		t.Fatalf("reset must send one inbox message, got %v (%v)", notices, err)
 	}
 	reset.NewPassword = "Reset-Another-Pass-4826!"
-	if err := systemauth.Auth().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "验证码错误或已过期") {
+	if err := systemauth.New().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "验证码错误或已过期") {
 		t.Fatalf("a used code must not reset again, got %v", err)
 	}
 }
@@ -302,7 +302,7 @@ func TestAdminPasswordResetCodeLocksAfterWrongAttemptsPostgres(t *testing.T) {
 	deliveries := captureAdminPasswordResetDeliveries(t)
 	username := uniqueResetUsername("pwreset_guess")
 	createPasswordResetTestUser(t, consts.DefaultTenantId, username, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true, Email: "guess@example.com"})
-	if _, err := systemauth.Auth().SendPasswordResetCode(ctx, model.AdminPasswordResetSendInput{TenantID: consts.DefaultTenantId, Username: username, Channel: passwordreset.ChannelEmail}); err != nil {
+	if _, err := systemauth.New().SendPasswordResetCode(ctx, model.AdminPasswordResetSendInput{TenantID: consts.DefaultTenantId, Username: username, Channel: passwordreset.ChannelEmail}); err != nil {
 		t.Fatal(err)
 	}
 	code := (*deliveries)[0].Code
@@ -312,12 +312,12 @@ func TestAdminPasswordResetCodeLocksAfterWrongAttemptsPostgres(t *testing.T) {
 	}
 	reset := model.AdminPasswordResetInput{TenantID: consts.DefaultTenantId, Username: username, Code: wrong, NewPassword: "Reset-Guess-Pass-5173!"}
 	for attempt := 1; attempt <= passwordreset.MaxAttempts; attempt++ {
-		if err := systemauth.Auth().ResetPasswordByCode(ctx, reset); err == nil {
+		if err := systemauth.New().ResetPasswordByCode(ctx, reset); err == nil {
 			t.Fatalf("wrong attempt %d must fail", attempt)
 		}
 	}
 	reset.Code = code
-	if err := systemauth.Auth().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "验证码错误或已过期") {
+	if err := systemauth.New().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "验证码错误或已过期") {
 		t.Fatalf("the right code must be rejected after %d wrong attempts, got %v", passwordreset.MaxAttempts, err)
 	}
 }
@@ -330,11 +330,11 @@ func TestAdminPasswordResetCodeIsTenantScopedPostgres(t *testing.T) {
 	username := uniqueResetUsername("pwreset_tenant")
 	createPasswordResetTestUser(t, consts.DefaultTenantId, username, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true, Email: "tenant-a@example.com"})
 	otherID := createPasswordResetTestUser(t, other, username, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true, Email: "tenant-b@example.com"})
-	if _, err := systemauth.Auth().SendPasswordResetCode(ctx, model.AdminPasswordResetSendInput{TenantID: consts.DefaultTenantId, Username: username, Channel: passwordreset.ChannelEmail}); err != nil {
+	if _, err := systemauth.New().SendPasswordResetCode(ctx, model.AdminPasswordResetSendInput{TenantID: consts.DefaultTenantId, Username: username, Channel: passwordreset.ChannelEmail}); err != nil {
 		t.Fatal(err)
 	}
 	code := (*deliveries)[0].Code
-	err := systemauth.Auth().ResetPasswordByCode(ctx, model.AdminPasswordResetInput{TenantID: other, Username: username, Code: code, NewPassword: "Reset-Cross-Pass-6284!"})
+	err := systemauth.New().ResetPasswordByCode(ctx, model.AdminPasswordResetInput{TenantID: other, Username: username, Code: code, NewPassword: "Reset-Cross-Pass-6284!"})
 	if err == nil || !strings.Contains(err.Error(), "验证码错误或已过期") {
 		t.Fatalf("a code from another tenant must be rejected, got %v", err)
 	}
@@ -363,14 +363,14 @@ func TestAdminInvitationRequiresSameContactAndFirstLoginPostgres(t *testing.T) {
 			return code
 		}
 		in := model.AdminPasswordResetInput{TenantID: tenant, Username: username, Invitation: true, NewPassword: "Initial-Update-743!", Code: issue("different@example.com")}
-		if systemauth.Auth().ResetPasswordByCode(ctx, in) == nil {
+		if systemauth.New().ResetPasswordByCode(ctx, in) == nil {
 			t.Fatal("accepted an invitation to a different address")
 		}
 		in.Code = issue(email)
-		if err := systemauth.Auth().ResetPasswordByCode(ctx, in); (err == nil) == signedIn {
+		if err := systemauth.New().ResetPasswordByCode(ctx, in); (err == nil) == signedIn {
 			t.Fatalf("activation after previous login=%v, error=%v", signedIn, err)
 		}
-		if systemauth.Auth().ResetPasswordByCode(ctx, in) == nil {
+		if systemauth.New().ResetPasswordByCode(ctx, in) == nil {
 			t.Fatal("invitation reused")
 		}
 	}

@@ -70,11 +70,11 @@ func TestGeneratedListCSVPostgres(t *testing.T) {
 		}
 		req.ExportType = kind
 		req.Query = map[string]any{"name": name, "code": "hidden" + selected, "status": []any{1, 2}, "sortFrom": 0, "selectedIds": []any{selected}}
-		if _, _, err := ExportTask().Preview(ctx, req); !isFieldDenied(err) {
+		if _, _, err := New().Preview(ctx, req); !isFieldDenied(err) {
 			return fmt.Errorf("hidden query accepted: %v", err)
 		}
 		delete(req.Query, "code")
-		envelope, err := ExportTask().prepare(ctx, req)
+		envelope, err := New().prepare(ctx, req)
 		if err != nil {
 			return err
 		}

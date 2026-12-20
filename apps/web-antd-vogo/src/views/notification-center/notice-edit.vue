@@ -18,7 +18,7 @@ import {
   getNotificationChannelOptionsApi,
   getNotificationTemplatesApi,
 } from '#/api/notification-center';
-import { editNoticeApi } from '#/api/notification-center/notice';
+import { createNoticeApi, updateNoticeApi } from '#/api/notification-center/notice';
 import { getUserListApi } from '#/api/system/user';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
@@ -154,7 +154,10 @@ async function handleOk() {
     confirmLoading.value = true;
     const payload = { ...formState.value };
     if (!canSendExternal.value) delete payload.deliverySettings;
-    await editNoticeApi(payload);
+    const { id: recordId, ...writeFields } = payload;
+    await (recordId
+      ? updateNoticeApi({ ...writeFields, id: recordId })
+      : createNoticeApi(writeFields));
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');

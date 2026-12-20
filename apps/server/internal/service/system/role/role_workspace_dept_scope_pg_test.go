@@ -39,7 +39,7 @@ func TestRoleWorkspaceListsOnlyDepartmentsInTheOperatorsScopePostgres(t *testing
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		workspace, err := Role().PermissionWorkspace(ctx, 0)
+		workspace, err := New().PermissionWorkspace(ctx, 0)
 		if err != nil {
 			return err
 		}
@@ -58,7 +58,7 @@ func TestRoleWorkspaceListsOnlyDepartmentsInTheOperatorsScopePostgres(t *testing
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		workspace, err = Role().PermissionWorkspace(ctx, 0)
+		workspace, err = New().PermissionWorkspace(ctx, 0)
 		if err != nil {
 			return err
 		}

@@ -19,15 +19,11 @@ import (
 	"vogo/internal/model/do"
 )
 
-type sConfig struct{}
+type Service struct{}
 
-var configService = &sConfig{}
+func New() *Service { return &Service{} }
 
-func Config() *sConfig {
-	return configService
-}
-
-func (s *sConfig) runtimeValueForTenant(ctx context.Context, tenantId, key string) (string, bool, error) {
+func (s *Service) runtimeValueForTenant(ctx context.Context, tenantId, key string) (string, bool, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {
 		return "", false, nil
@@ -47,7 +43,7 @@ func (s *sConfig) runtimeValueForTenant(ctx context.Context, tenantId, key strin
 	return value, ok, err
 }
 
-func (s *sConfig) RuntimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key string) (string, bool, error) {
+func (s *Service) RuntimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key string) (string, bool, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {
 		return "", false, nil
@@ -97,7 +93,7 @@ func (s *sConfig) RuntimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenant
 }
 
 // platformRuntimeValue 在独立的平台事务中读取平台级配置，不改变调用方事务的租户上下文。
-func (s *sConfig) platformRuntimeValue(ctx context.Context, key string) (string, bool, error) {
+func (s *Service) platformRuntimeValue(ctx context.Context, key string) (string, bool, error) {
 	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
 	if err != nil {
 		return "", false, err
@@ -112,11 +108,11 @@ func (s *sConfig) platformRuntimeValue(ctx context.Context, key string) (string,
 	return value, ok, err
 }
 
-func (s *sConfig) RuntimeString(ctx context.Context, key, fallback string) string {
+func (s *Service) RuntimeString(ctx context.Context, key, fallback string) string {
 	return s.RuntimeStringForTenant(ctx, bizctx.TenantIDOrDefault(ctx), key, fallback)
 }
 
-func (s *sConfig) RuntimeStringForTenant(ctx context.Context, tenantId, key, fallback string) string {
+func (s *Service) RuntimeStringForTenant(ctx context.Context, tenantId, key, fallback string) string {
 	value, err := s.RuntimeStringForTenantStrict(ctx, tenantId, key, fallback)
 	if err == nil {
 		return value
@@ -127,11 +123,11 @@ func (s *sConfig) RuntimeStringForTenant(ctx context.Context, tenantId, key, fal
 	return fallback
 }
 
-func (s *sConfig) RuntimeStringStrict(ctx context.Context, key, fallback string) (string, error) {
+func (s *Service) RuntimeStringStrict(ctx context.Context, key, fallback string) (string, error) {
 	return s.RuntimeStringForTenantStrict(ctx, bizctx.TenantIDOrDefault(ctx), key, fallback)
 }
 
-func (s *sConfig) RuntimeStringForTenantStrict(ctx context.Context, tenantId, key, fallback string) (string, error) {
+func (s *Service) RuntimeStringForTenantStrict(ctx context.Context, tenantId, key, fallback string) (string, error) {
 	if value, ok, err := s.runtimeValueForTenant(ctx, tenantId, key); err != nil {
 		return "", err
 	} else if ok {
@@ -140,7 +136,7 @@ func (s *sConfig) RuntimeStringForTenantStrict(ctx context.Context, tenantId, ke
 	return fallback, nil
 }
 
-func (s *sConfig) RuntimeStringForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key, fallback string) string {
+func (s *Service) RuntimeStringForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key, fallback string) string {
 	if value, ok, err := s.RuntimeValueForTenantTx(ctx, tx, tenantId, key); err == nil && ok {
 		return value
 	} else if err != nil {
@@ -149,15 +145,15 @@ func (s *sConfig) RuntimeStringForTenantTx(ctx context.Context, tx gdb.TX, tenan
 	return fallback
 }
 
-func (s *sConfig) RuntimeBool(ctx context.Context, key string, fallback bool) bool {
+func (s *Service) RuntimeBool(ctx context.Context, key string, fallback bool) bool {
 	return s.RuntimeBoolForTenant(ctx, bizctx.TenantIDOrDefault(ctx), key, fallback)
 }
 
-func (s *sConfig) RuntimeBoolForTenant(ctx context.Context, tenantId, key string, fallback bool) bool {
+func (s *Service) RuntimeBoolForTenant(ctx context.Context, tenantId, key string, fallback bool) bool {
 	return ParseRuntimeBool(s.RuntimeStringForTenant(ctx, tenantId, key, strconv.FormatBool(fallback)), fallback)
 }
 
-func (s *sConfig) RuntimeBoolStrict(ctx context.Context, key string, fallback bool) (bool, error) {
+func (s *Service) RuntimeBoolStrict(ctx context.Context, key string, fallback bool) (bool, error) {
 	value, err := s.RuntimeStringStrict(ctx, key, strconv.FormatBool(fallback))
 	if err != nil {
 		return false, err
@@ -178,15 +174,15 @@ func ParseRuntimeBool(value string, fallback bool) bool {
 	}
 }
 
-func (s *sConfig) RuntimeBoolForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallback bool) bool {
+func (s *Service) RuntimeBoolForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallback bool) bool {
 	return ParseRuntimeBool(s.RuntimeStringForTenantTx(ctx, tx, tenantId, key, strconv.FormatBool(fallback)), fallback)
 }
 
-func (s *sConfig) RuntimeInt(ctx context.Context, key string, fallback int) int {
+func (s *Service) RuntimeInt(ctx context.Context, key string, fallback int) int {
 	return s.RuntimeIntForTenant(ctx, bizctx.TenantIDOrDefault(ctx), key, fallback)
 }
 
-func (s *sConfig) RuntimeIntForTenant(ctx context.Context, tenantId, key string, fallback int) int {
+func (s *Service) RuntimeIntForTenant(ctx context.Context, tenantId, key string, fallback int) int {
 	value := strings.TrimSpace(s.RuntimeStringForTenant(ctx, tenantId, key, strconv.Itoa(fallback)))
 	if parsed, err := strconv.Atoi(value); err == nil {
 		return parsed
@@ -194,7 +190,7 @@ func (s *sConfig) RuntimeIntForTenant(ctx context.Context, tenantId, key string,
 	return fallback
 }
 
-func (s *sConfig) RuntimeIntForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallback int) int {
+func (s *Service) RuntimeIntForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallback int) int {
 	value := strings.TrimSpace(s.RuntimeStringForTenantTx(ctx, tx, tenantId, key, strconv.Itoa(fallback)))
 	if parsed, err := strconv.Atoi(value); err == nil {
 		return parsed
@@ -202,11 +198,11 @@ func (s *sConfig) RuntimeIntForTenantTx(ctx context.Context, tx gdb.TX, tenantId
 	return fallback
 }
 
-func (s *sConfig) RuntimeInt64(ctx context.Context, key string, fallback int64) int64 {
+func (s *Service) RuntimeInt64(ctx context.Context, key string, fallback int64) int64 {
 	return s.RuntimeInt64ForTenant(ctx, bizctx.TenantIDOrDefault(ctx), key, fallback)
 }
 
-func (s *sConfig) RuntimeInt64ForTenant(ctx context.Context, tenantId, key string, fallback int64) int64 {
+func (s *Service) RuntimeInt64ForTenant(ctx context.Context, tenantId, key string, fallback int64) int64 {
 	value := strings.TrimSpace(s.RuntimeStringForTenant(ctx, tenantId, key, strconv.FormatInt(fallback, 10)))
 	if parsed, err := strconv.ParseInt(value, 10, 64); err == nil {
 		return parsed
@@ -218,7 +214,7 @@ func (s *sConfig) RuntimeInt64ForTenant(ctx context.Context, tenantId, key strin
 const runtimeRefreshInterval = time.Minute
 
 // StartRuntimeRefresh 在当前节点后台周期性重新应用进程级配置，ctx 结束时停止。
-func (s *sConfig) StartRuntimeRefresh(ctx context.Context) {
+func (s *Service) StartRuntimeRefresh(ctx context.Context) {
 	go func() {
 		ticker := time.NewTicker(runtimeRefreshInterval)
 		defer ticker.Stop()
@@ -237,11 +233,11 @@ func (s *sConfig) StartRuntimeRefresh(ctx context.Context) {
 
 // ApplyRuntime 应用进程级配置：系统时区、指标端点和链路追踪，以及平台运行参数快照（见 platform_runtime.go）。
 // 启动时和每次定时刷新时调用。
-func (s *sConfig) ApplyRuntime(ctx context.Context) error {
+func (s *Service) ApplyRuntime(ctx context.Context) error {
 	return errors.Join(s.applySystemTimezone(ctx), s.applyObservability(ctx), s.refreshPlatformRuntime(ctx))
 }
 
-func (s *sConfig) applySystemTimezone(ctx context.Context) error {
+func (s *Service) applySystemTimezone(ctx context.Context) error {
 	name := strings.TrimSpace(s.RuntimeString(ctx, "system.timezone", "Asia/Shanghai"))
 	if name == "" {
 		return nil
@@ -254,7 +250,7 @@ func (s *sConfig) applySystemTimezone(ctx context.Context) error {
 	return nil
 }
 
-func (s *sConfig) ApplyRuntimeChange(ctx context.Context, key string) error {
+func (s *Service) ApplyRuntimeChange(ctx context.Context, key string) error {
 	switch key {
 	case "system.timezone":
 		return s.applySystemTimezone(ctx)

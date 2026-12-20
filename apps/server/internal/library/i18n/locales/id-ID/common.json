@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "Jangan sertakan ID saat membuat data",
   "common.batch_id_invalid": "Batch berisi ID yang tidak valid.",
   "common.batch_ids_required": "Pilih minimal satu item.",
   "common.batch_limit": "Satu operasi batch mendukung paling banyak 100 item.",

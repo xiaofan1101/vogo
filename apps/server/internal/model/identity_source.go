@@ -10,8 +10,7 @@ type IdentityMapping struct {
 	ExternalGroup string `json:"externalGroup"`
 	RoleId        int64  `json:"roleId,string"`
 }
-type IdentitySourceInput struct {
-	Id               int64             `json:"id,string"`
+type IdentitySourceCreateInput struct {
 	Version          int64             `json:"version"`
 	Name             string            `json:"name"`
 	Kind             string            `json:"kind"`
@@ -23,8 +22,13 @@ type IdentitySourceInput struct {
 	MaxRevokePercent int               `json:"maxRevokePercent"`
 	Mappings         []IdentityMapping `json:"mappings"`
 }
+
+type IdentitySourceUpdateInput struct {
+	Id int64 `json:"id,string"`
+	IdentitySourceCreateInput
+}
 type IdentitySourceItem struct {
-	IdentitySourceInput
+	IdentitySourceUpdateInput
 	HasSecret          bool        `json:"hasSecret"`
 	HasDirectorySecret bool        `json:"hasDirectorySecret"`
 	RootDeptId         int64       `json:"rootDeptId,string"`

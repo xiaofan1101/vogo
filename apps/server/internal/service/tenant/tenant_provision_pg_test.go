@@ -29,13 +29,13 @@ import (
 )
 
 // createTenantNow 走新增租户的逻辑把租户排进后台创建，再把排队的建租户处理完：测试不起后台任务，处理完租户才建好。
-func createTenantNow(t *testing.T, ctx context.Context, input *model.TenantEditInput) *model.TenantEditOutput {
+func createTenantNow(t *testing.T, ctx context.Context, input *model.TenantUpdateInput) *model.TenantWriteOutput {
 	t.Helper()
 	output, err := createAs(ctx, input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = Tenant().ProcessProvisions(ctx); err != nil {
+	if err = Default().ProcessProvisions(ctx); err != nil {
 		t.Fatal(err)
 	}
 	// 备份、恢复要先设维护，做完不自动解除：测试结束时解除，不留下维护中的租户（重新加密、存储迁移会一直等它解除）。
@@ -47,33 +47,35 @@ func createTenantNow(t *testing.T, ctx context.Context, input *model.TenantEditI
 	return output
 }
 
-// createAs 用 input.Id 当作系统生成的租户号新增租户，只给本包测试用：对外的 Tenant() 总是自己生成租户号，请求里带的
-// Id 只用来编辑和重新开通（重新开通照旧交给 Tenant()）。这里另建一个设了生成函数的服务实例，不改 Tenant() 的。
-func createAs(ctx context.Context, input *model.TenantEditInput) (*model.TenantEditOutput, error) {
-	if input.Reprovision || input.Id == "" {
-		return Tenant().Edit(ctx, input)
+// createAs 用 input.Id 当作系统生成的租户号新增租户，只给本包测试用：对外的 Default() 总是自己生成租户号，请求里带的
+// Id 只用来编辑和重新开通（重新开通照旧交给 Default()）。这里另建一个设了生成函数的服务实例，不改 Default() 的。
+func createAs(ctx context.Context, input *model.TenantUpdateInput) (*model.TenantWriteOutput, error) {
+	if input.Reprovision {
+		return Default().Update(ctx, input)
+	}
+	if input.Id == "" {
+		return Default().Create(ctx, &input.TenantCreateInput)
 	}
 	return createWithGeneratedIds(ctx, input, input.Id)
 }
 
 // createWithGeneratedIds 新增租户，生成租户号时依次给出 ids（用完重复最后一个）。
-func createWithGeneratedIds(ctx context.Context, input *model.TenantEditInput, ids ...string) (*model.TenantEditOutput, error) {
-	req := *input
-	req.Id = ""
+func createWithGeneratedIds(ctx context.Context, input *model.TenantUpdateInput, ids ...string) (*model.TenantWriteOutput, error) {
+	req := input.TenantCreateInput
 	next := 0
-	service := &sTenant{newTenantId: func() (string, error) {
+	service := &TenantService{tenantRuntimeSvc: Default().tenantRuntimeSvc, configSvc: Default().configSvc, tenantBackupSvc: Default().tenantBackupSvc, newTenantId: func() (string, error) {
 		id := ids[min(next, len(ids)-1)]
 		next++
 		return id, nil
 	}}
-	return service.Edit(ctx, &req)
+	return service.Create(ctx, &req)
 }
 
 // newProvisionPackage 建一个带「用户管理列表」菜单的启用套餐，返回编号。
 func newProvisionPackage(t *testing.T, ctx context.Context) string {
 	t.Helper()
 	code := fmt.Sprintf("prov_%d", snowflake.GenID())
-	if err := TenantPackage().Edit(ctx, &model.TenantPackageEditInput{Name: code, Code: code, MenuIds: []int64{restoreTestMenuID}, Status: 1}); err != nil {
+	if err := NewTenantPackageService().Create(ctx, &model.TenantPackageCreateInput{Name: code, Code: code, MenuIds: []int64{restoreTestMenuID}, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
 	id, err := g.DB().GetValue(ctx, "SELECT id FROM public.tenant_package WHERE code=$1", code)
@@ -87,13 +89,12 @@ func newProvisionTenantID(prefix string) string {
 	return fmt.Sprintf("%s_%d", prefix, snowflake.GenID()%1_000_000_000)
 }
 
-func provisionInput(tenantID, packageID string) *model.TenantEditInput {
-	return &model.TenantEditInput{Id: tenantID, Name: "后台建租户", ContactName: "联系人", PackageId: packageID,
-		ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: consts.TenantStatusEnabled}
+func provisionInput(tenantID, packageID string) *model.TenantUpdateInput {
+	return &model.TenantUpdateInput{Id: tenantID, TenantCreateInput: model.TenantCreateInput{Name: "后台建租户", ContactName: "联系人", PackageId: packageID, ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: consts.TenantStatusEnabled}}
 }
 
 // queueProvision 把一个租户排进后台创建但不处理，测试结束时删掉还在排队的行。
-func queueProvision(t *testing.T, ctx context.Context, input *model.TenantEditInput) *model.TenantEditOutput {
+func queueProvision(t *testing.T, ctx context.Context, input *model.TenantUpdateInput) *model.TenantWriteOutput {
 	t.Helper()
 	output, err := createAs(ctx, input)
 	if err != nil {
@@ -166,7 +167,7 @@ func TestTenantCreateQueuesAndTheProvisionerBuildsTheWholeTenantPostgres(t *test
 		t.Fatal("the tenant must not exist before the provisioner builds it")
 	}
 
-	if err := Tenant().ProcessProvisions(ctx); err != nil {
+	if err := Default().ProcessProvisions(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if row := readProvision(t, tenantID); row != nil {
@@ -227,15 +228,14 @@ func TestTenantCreateRejectsIdsAndDomainsHeldByQueuedTenantsPostgres(t *testing.
 		if _, err = createAs(ctx, sameDomain); !hasReason(err, "tenant.domain_taken") {
 			return fmt.Errorf("a domain held by a queued tenant must be rejected, got %v", err)
 		}
-		if err = TenantPackage().Delete(ctx, []string{pkg}); !hasReason(err, "tenant.package_has_tenants") {
+		if err = NewTenantPackageService().Delete(ctx, []string{pkg}); !hasReason(err, "tenant.package_has_tenants") {
 			return fmt.Errorf("a package used by a queued tenant must not be deleted, got %v", err)
 		}
 		existing, err := insertGuardTenantTx(ctx, tx, pkg, consts.TenantStatusEnabled)
 		if err != nil {
 			return err
 		}
-		if _, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: existing, Name: "改域名", ContactName: "联系人", PackageId: pkg,
-			Domain: queued.Domain, GraceDays: 7}); !hasReason(err, "tenant.domain_taken") {
+		if _, err = Default().Update(ctx, &model.TenantUpdateInput{Id: existing, TenantCreateInput: model.TenantCreateInput{Name: "改域名", ContactName: "联系人", PackageId: pkg, Domain: queued.Domain, GraceDays: 7}}); !hasReason(err, "tenant.domain_taken") {
 			return fmt.Errorf("editing a tenant onto a queued tenant's domain must be rejected, got %v", err)
 		}
 		return nil
@@ -322,7 +322,7 @@ func TestTenantProvisionFailsOnConflictsFoundWhileBuildingPostgres(t *testing.T)
 		t.Fatal(err)
 	}
 
-	if err := Tenant().ProcessProvisions(ctx); err == nil {
+	if err := Default().ProcessProvisions(ctx); err == nil {
 		t.Fatal("conflicting provisions must report their failures")
 	}
 	for tenantID, reason := range map[string]string{idTaken: "tenant.id_generation_failed", domainTaken: "tenant.domain_taken"} {
@@ -334,7 +334,7 @@ func TestTenantProvisionFailsOnConflictsFoundWhileBuildingPostgres(t *testing.T)
 		t.Fatal("a failed provision must not write any tenant data")
 	}
 	english := bizctx.WithValues(ctx, bizctx.Values{Language: "en-US"})
-	list, err := Tenant().ListProvisions(english)
+	list, err := Default().ListProvisions(english)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +376,7 @@ func TestTenantProvisionRetriesTransientFailuresThenGivesUpPostgres(t *testing.T
 		_ = holder.Rollback()
 		t.Fatal(err)
 	}
-	err = Tenant().ProcessProvisions(ctx)
+	err = Default().ProcessProvisions(ctx)
 	_ = holder.Rollback()
 	requireReasonIn(t, err, "tenant.partition_busy")
 	if row := readProvision(t, tenantID); row == nil || row.State != tenantProvisionPending || row.Attempts != 1 ||
@@ -389,7 +389,7 @@ func TestTenantProvisionRetriesTransientFailuresThenGivesUpPostgres(t *testing.T
 		t.Fatal(err)
 	}
 	readyNow()
-	if err = Tenant().ProcessProvisions(ctx); err == nil {
+	if err = Default().ProcessProvisions(ctx); err == nil {
 		t.Fatal("the second attempt must fail")
 	}
 	if row := readProvision(t, tenantID); row == nil || row.State != tenantProvisionPending || row.Attempts != 2 ||
@@ -397,31 +397,31 @@ func TestTenantProvisionRetriesTransientFailuresThenGivesUpPostgres(t *testing.T
 		t.Fatalf("the second failure must wait 30 seconds, got %+v", row)
 	}
 	readyNow()
-	if err = Tenant().ProcessProvisions(ctx); err == nil {
+	if err = Default().ProcessProvisions(ctx); err == nil {
 		t.Fatal("the third attempt must fail")
 	}
 	if row := readProvision(t, tenantID); row == nil || row.State != tenantProvisionFailed || row.Attempts != 3 || row.Error == "" {
 		t.Fatalf("the third failure must give up, got %+v", row)
 	}
 
-	requireReason(t, Tenant().CancelProvision(ctx, "missing_"+tenantID), "tenant.provision_not_found")
-	if err = Tenant().RetryProvision(ctx, tenantID); err != nil {
+	requireReason(t, Default().CancelProvision(ctx, "missing_"+tenantID), "tenant.provision_not_found")
+	if err = Default().RetryProvision(ctx, tenantID); err != nil {
 		t.Fatal(err)
 	}
 	if row := readProvision(t, tenantID); row == nil || row.State != tenantProvisionPending || row.Attempts != 0 || row.Error != "" {
 		t.Fatalf("retrying must queue the tenant again from scratch, got %+v", row)
 	}
-	requireReason(t, Tenant().RetryProvision(ctx, tenantID), "tenant.provision_not_failed")
+	requireReason(t, Default().RetryProvision(ctx, tenantID), "tenant.provision_not_failed")
 	if _, err = g.DB().Exec(ctx, "UPDATE public.tenant_package SET menu_ids=$2::jsonb WHERE id=$1", pkg, fmt.Sprintf("[%d]", restoreTestMenuID)); err != nil {
 		t.Fatal(err)
 	}
-	if err = Tenant().ProcessProvisions(ctx); err != nil {
+	if err = Default().ProcessProvisions(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if n := provisionCount(t, "SELECT count(*) FROM public.tenant WHERE id=$1", tenantID); n != 1 {
 		t.Fatal("the retried tenant must be built")
 	}
-	requireReason(t, Tenant().RetryProvision(ctx, tenantID), "tenant.provision_not_found")
+	requireReason(t, Default().RetryProvision(ctx, tenantID), "tenant.provision_not_found")
 }
 
 // requireReasonIn 要求汇总的报错里有一条是这个编码。
@@ -458,7 +458,7 @@ func TestTenantProvisionCancelAndListFollowTheStatePostgres(t *testing.T) {
 				return err
 			}
 		}
-		list, err := Tenant().ListProvisions(ctx)
+		list, err := Default().ListProvisions(ctx)
 		if err != nil {
 			return err
 		}
@@ -473,14 +473,14 @@ func TestTenantProvisionCancelAndListFollowTheStatePostgres(t *testing.T) {
 		if strings.Join(order, ",") != "pending,running,failed" {
 			return fmt.Errorf("the list must be in submission order, got %v", order)
 		}
-		if err = Tenant().CancelProvision(ctx, ids[tenantProvisionRunning]); !hasReason(err, "tenant.provision_running") {
+		if err = Default().CancelProvision(ctx, ids[tenantProvisionRunning]); !hasReason(err, "tenant.provision_running") {
 			return fmt.Errorf("a tenant being built must not be cancelled, got %v", err)
 		}
-		if err = Tenant().RetryProvision(ctx, ids[tenantProvisionRunning]); !hasReason(err, "tenant.provision_running") {
+		if err = Default().RetryProvision(ctx, ids[tenantProvisionRunning]); !hasReason(err, "tenant.provision_running") {
 			return fmt.Errorf("a tenant being built must not be retried, got %v", err)
 		}
 		for _, state := range []string{tenantProvisionPending, tenantProvisionFailed} {
-			if err = Tenant().CancelProvision(ctx, ids[state]); err != nil {
+			if err = Default().CancelProvision(ctx, ids[state]); err != nil {
 				return err
 			}
 		}
@@ -521,13 +521,13 @@ func TestTenantProvisionLeaseExpiryHandsTheTenantToAnotherProcessorPostgres(t *t
 	if second.Attempts != 2 {
 		t.Fatalf("an expired lease must be claimed again as attempt 2, got %d", second.Attempts)
 	}
-	if err := Tenant().provisionTenant(ctx, first); !errors.Is(err, errTenantProvisionLeaseLost) {
+	if err := Default().provisionTenant(ctx, first); !errors.Is(err, errTenantProvisionLeaseLost) {
 		t.Fatalf("the processor whose lease expired must give up, got %v", err)
 	}
 	if n := provisionCount(t, "SELECT count(*) FROM public.tenant WHERE id=$1", tenantID); n != 0 {
 		t.Fatal("the processor whose lease expired must not build the tenant")
 	}
-	if err := Tenant().runTenantProvision(ctx, second); err != nil {
+	if err := Default().runTenantProvision(ctx, second); err != nil {
 		t.Fatal(err)
 	}
 	if n := provisionCount(t, "SELECT count(*) FROM public.tenant WHERE id=$1", tenantID); n != 1 || readProvision(t, tenantID) != nil {
@@ -539,7 +539,7 @@ func TestTenantProvisionLeaseExpiryHandsTheTenantToAnotherProcessorPostgres(t *t
 		lease_until=NOW() - INTERVAL '1 second' WHERE tenant_id=$1`, interrupted); err != nil {
 		t.Fatal(err)
 	}
-	if err := Tenant().ProcessProvisions(ctx); err != nil {
+	if err := Default().ProcessProvisions(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if row := readProvision(t, interrupted); row == nil || row.State != tenantProvisionFailed || row.Error != "tenant.provision_interrupted" {
@@ -586,7 +586,7 @@ func TestTwoProcessorsBuildAQueuedTenantOncePostgres(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			errs[i] = Tenant().ProcessProvisions(ctx)
+			errs[i] = Default().ProcessProvisions(ctx)
 		}()
 	}
 	close(start)
@@ -615,7 +615,7 @@ func TestTenantCreateCarriesQuotaOverridesIntoTheTenantPostgres(t *testing.T) {
 	withQuotasID := queueProvision(t, ctx, withQuotas).Id
 	withoutQuotasID := queueProvision(t, ctx, provisionInput(newProvisionTenantID("quota"), pkg)).Id
 
-	if err := Tenant().ProcessProvisions(ctx); err != nil {
+	if err := Default().ProcessProvisions(ctx); err != nil {
 		t.Fatal(err)
 	}
 	quotas := func(tenantID string) string {
@@ -689,7 +689,7 @@ func purgeDeletedTenant(t *testing.T, ctx context.Context, tenantID string) {
 
 func purgedListed(t *testing.T, ctx context.Context, tenantID string) bool {
 	t.Helper()
-	list, err := Tenant().ListPurged(ctx, &model.TenantPurgedListInput{Page: 1, PageSize: 100, Keyword: tenantID})
+	list, err := Default().ListPurged(ctx, &model.TenantPurgedListInput{Page: 1, PageSize: 100, Keyword: tenantID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -763,9 +763,9 @@ func TestReprovisioningAPurgedTenantStartsFromScratchPostgres(t *testing.T) {
 		t.Fatalf("the reactivated tenant must get every partition again: %d of %d", partitions, parents)
 	}
 
-	_, err = tenantbackup.TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: archive.String()})
+	_, err = tenantbackup.Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: archive.String()})
 	requireReason(t, err, "tenant.backup_before_reprovision")
-	if _, err = tenantbackup.TenantBackup().Download(ctx, archive.String()); err != nil {
+	if _, err = tenantbackup.Default().Download(ctx, archive.String()); err != nil {
 		t.Fatalf("an old backup must still be downloadable: %v", err)
 	}
 }
@@ -782,32 +782,32 @@ func TestReprovisionOnlyAppliesToPurgedTenantsPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	reprovision := func(id string) *model.TenantEditInput {
+	reprovision := func(id string) *model.TenantUpdateInput {
 		input := provisionInput(id, pkg)
 		input.Reprovision = true
 		return input
 	}
-	_, err := Tenant().Edit(ctx, reprovision(newProvisionTenantID("missing")))
+	_, err := Default().Update(ctx, reprovision(newProvisionTenantID("missing")))
 	requireReason(t, err, "tenant.reprovision_not_purged")
 	archived := newProvisionTenantID("archived")
 	insertPurged(archived)
 	if _, err = g.DB().Exec(ctx, "UPDATE public.tenant SET archive_status='archived' WHERE id=$1", archived); err != nil {
 		t.Fatal(err)
 	}
-	_, err = Tenant().Edit(ctx, reprovision(archived))
+	_, err = Default().Update(ctx, reprovision(archived))
 	requireReason(t, err, "tenant.reprovision_not_purged")
 
 	changed := newProvisionTenantID("changed")
 	insertPurged(changed)
 	queueProvision(t, ctx, reprovision(changed))
 	// 同一个已清除的租户已在重新开通中：管理员选的是这个原租户号，报「已被占用」。
-	_, err = Tenant().Edit(ctx, reprovision(changed))
+	_, err = Default().Update(ctx, reprovision(changed))
 	requireReason(t, err, "tenant.id_taken")
 	if _, err = g.DB().Exec(ctx, `UPDATE public.tenant SET deleted_at=NULL, archive_status='active', archived_at=NULL, purge_after=NULL
 		WHERE id=$1`, changed); err != nil {
 		t.Fatal(err)
 	}
-	if err = Tenant().ProcessProvisions(ctx); err == nil {
+	if err = Default().ProcessProvisions(ctx); err == nil {
 		t.Fatal("reactivating a tenant that is no longer purged must fail")
 	}
 	if row := readProvision(t, changed); row == nil || row.State != tenantProvisionFailed || row.Error != "tenant.reprovision_not_purged" {

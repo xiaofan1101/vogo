@@ -36,10 +36,10 @@ func TestRejectedReleaseNeverTakesEffectPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.ExpectClientError(ConfigCenter().Review(fx.keeper, model.ConfigCenterReviewInput{ReleaseId: request, Approve: false}), "config_center.release_self_review"); err != nil {
+		if err := bizfixture.ExpectClientError(New().Review(fx.keeper, model.ConfigCenterReviewInput{ReleaseId: request, Approve: false}), "config_center.release_self_review"); err != nil {
 			return fmt.Errorf("the requester reviewing its own release: %w", err)
 		}
-		if err := ConfigCenter().Review(fx.plain, model.ConfigCenterReviewInput{ReleaseId: request, Approve: false, Comment: " 超时时间不对 "}); err != nil {
+		if err := New().Review(fx.plain, model.ConfigCenterReviewInput{ReleaseId: request, Approve: false, Comment: " 超时时间不对 "}); err != nil {
 			return fmt.Errorf("another user rejecting the release: %w", err)
 		}
 		release, err := dao.ConfigRelease.Ctx(ctx).TX(fx.tx).Where(do.ConfigRelease{TenantId: fx.tenantID, Id: request}).Fields("status,reviewed_by,review_comment,reviewed_at").One()
@@ -53,7 +53,7 @@ func TestRejectedReleaseNeverTakesEffectPostgres(t *testing.T) {
 		if after, err := currentRelease(); err != nil || after != before {
 			return fmt.Errorf("rejecting moved the namespace's current release from %d to %d (err=%v)", before, after, err)
 		}
-		if err := bizfixture.ExpectClientError(ConfigCenter().Review(fx.plain, model.ConfigCenterReviewInput{ReleaseId: request, Approve: true}), "config_center.release_already_reviewed"); err != nil {
+		if err := bizfixture.ExpectClientError(New().Review(fx.plain, model.ConfigCenterReviewInput{ReleaseId: request, Approve: true}), "config_center.release_already_reviewed"); err != nil {
 			return fmt.Errorf("approving a rejected release: %w", err)
 		}
 		if _, err := publishFixtureNamespace(fx, "normal"); err != nil {

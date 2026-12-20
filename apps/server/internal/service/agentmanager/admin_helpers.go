@@ -106,7 +106,7 @@ func requireAllDataScope(ctx context.Context) error {
 	tenantID := tenantIDFromContext(ctx)
 	userID := userIDFromContext(ctx)
 	hasAllDataScope := false
-	err := AgentManager().withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	err := Default().withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		count, err := tx.Model(dao.AdminRole.Table()).Ctx(txCtx).As("r").
 			Unscoped().InnerJoin(consts.EffectiveUserRolesSQL+" ur", "ur.role_id=r.id AND ur.tenant_id=r.tenant_id").
 			Where("ur.user_id", userID).

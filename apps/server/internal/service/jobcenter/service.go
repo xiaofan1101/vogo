@@ -20,6 +20,7 @@ import (
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
+	configservice "vogo/internal/service/system/config"
 )
 
 const (
@@ -28,16 +29,18 @@ const (
 )
 
 type Service struct {
+	configSvc *configservice.Service
+
 	startOnce  sync.Once
 	started    chan struct{}
 	logStreams executionLogHub
 }
 
-var jobCenter = &Service{started: make(chan struct{})}
+var jobCenter = &Service{
+	configSvc: configservice.New(),
+	started:   make(chan struct{})}
 
-func JobCenter() *Service {
-	return jobCenter
-}
+func Default() *Service { return jobCenter }
 
 func tenantIdFromContext(ctx context.Context) string {
 	if tenantId := bizctx.TenantID(ctx); tenantId != "" {

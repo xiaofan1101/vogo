@@ -86,13 +86,13 @@ func TestRuntimeConfigReadsTheTenantsEnabledKeyInTheCallerTransactionPostgres(t 
 		}
 	}
 
-	if value, ok, err := Config().RuntimeValueForTenantTx(ctx, tx, tenant, enabledKey); err != nil || !ok || value != "enabled-value" {
+	if value, ok, err := New().RuntimeValueForTenantTx(ctx, tx, tenant, enabledKey); err != nil || !ok || value != "enabled-value" {
 		t.Errorf("the tenant's enabled config saved in the caller's transaction must be read, got %q ok=%v err=%v", value, ok, err)
 	}
-	if value, ok, err := Config().RuntimeValueForTenantTx(ctx, tx, tenant, otherTenantKey); err != nil || ok {
+	if value, ok, err := New().RuntimeValueForTenantTx(ctx, tx, tenant, otherTenantKey); err != nil || ok {
 		t.Errorf("another tenant's config must not be read for this tenant, got %q ok=%v err=%v", value, ok, err)
 	}
-	if value, ok, err := Config().RuntimeValueForTenantTx(ctx, tx, tenant, disabledKey); err != nil || ok {
+	if value, ok, err := New().RuntimeValueForTenantTx(ctx, tx, tenant, disabledKey); err != nil || ok {
 		t.Errorf("a disabled config must not take effect, got %q ok=%v err=%v", value, ok, err)
 	}
 }
@@ -106,7 +106,7 @@ func TestSystemTimezoneFollowsThePlatformRuntimeConfigPostgres(t *testing.T) {
 	t.Cleanup(func() { time.Local = original })
 
 	time.Local = time.UTC
-	if err := Config().ApplyRuntimeChange(ctx, "system.timezone"); err != nil {
+	if err := New().ApplyRuntimeChange(ctx, "system.timezone"); err != nil {
 		t.Fatal(err)
 	}
 	if got := time.Local.String(); got != "Asia/Shanghai" {
@@ -114,7 +114,7 @@ func TestSystemTimezoneFollowsThePlatformRuntimeConfigPostgres(t *testing.T) {
 	}
 
 	commitPlatformTimezone(t, "Europe/Berlin")
-	if err := Config().ApplyRuntimeChange(ctx, "system.timezone"); err != nil {
+	if err := New().ApplyRuntimeChange(ctx, "system.timezone"); err != nil {
 		t.Fatal(err)
 	}
 	if got := time.Local.String(); got != "Europe/Berlin" {
@@ -141,7 +141,7 @@ func TestRuntimeRefreshReappliesProcessConfigEveryIntervalPostgres(t *testing.T)
 
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
-		Config().StartRuntimeRefresh(ctx)
+		New().StartRuntimeRefresh(ctx)
 		time.Sleep(runtimeRefreshInterval - time.Second)
 		synctest.Wait()
 		if got := time.Local.String(); got != "UTC" || observabilityApplied.Load() != 0 {

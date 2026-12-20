@@ -46,7 +46,7 @@ func TestDeliveryOrderingAcrossCappedMatchesPostgres(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rows, total, capped, err := NotificationCenter().Deliveries(ordered, model.NotificationDeliveryInput{
+		rows, total, capped, err := NewNotificationCenterService().Deliveries(ordered, model.NotificationDeliveryInput{
 			Page: 1, PageSize: 10, Keyword: keyword, Channel: "email", Status: "failed",
 		})
 		if err != nil {
@@ -96,7 +96,7 @@ func TestNotificationDeliveryListFiltersOrdersAndPagesPostgres(t *testing.T) {
 		}
 
 		filter := model.NotificationDeliveryInput{Page: 1, PageSize: 20, Keyword: marker + " alpha", Channel: "email", Status: "failed"}
-		items, total, capped, err := NotificationCenter().Deliveries(ctx, filter)
+		items, total, capped, err := NewNotificationCenterService().Deliveries(ctx, filter)
 		if err != nil {
 			return err
 		}
@@ -104,7 +104,7 @@ func TestNotificationDeliveryListFiltersOrdersAndPagesPostgres(t *testing.T) {
 			return fmt.Errorf("filtered deliveries = %q (total %d, capped %v), want alpha 5,alpha 1", titles(items), total, capped)
 		}
 		filter.PageSize, filter.Page = 1, 2
-		if items, total, _, err = NotificationCenter().Deliveries(ctx, filter); err != nil {
+		if items, total, _, err = NewNotificationCenterService().Deliveries(ctx, filter); err != nil {
 			return err
 		}
 		if total != 2 || titles(items) != "alpha 1" {
@@ -112,7 +112,7 @@ func TestNotificationDeliveryListFiltersOrdersAndPagesPostgres(t *testing.T) {
 		}
 
 		all := model.NotificationDeliveryInput{Page: 1, PageSize: 20, Keyword: marker}
-		if items, total, _, err = NotificationCenter().Deliveries(ctx, all); err != nil {
+		if items, total, _, err = NewNotificationCenterService().Deliveries(ctx, all); err != nil {
 			return err
 		}
 		if total != 5 || titles(items) != "alpha 5,beta 4,alpha 3,alpha 2,alpha 1" {
@@ -120,7 +120,7 @@ func TestNotificationDeliveryListFiltersOrdersAndPagesPostgres(t *testing.T) {
 		}
 
 		none := model.NotificationDeliveryInput{Page: 1, PageSize: 20, Keyword: marker + " beta", Channel: "sms"}
-		if items, total, _, err = NotificationCenter().Deliveries(ctx, none); err != nil {
+		if items, total, _, err = NewNotificationCenterService().Deliveries(ctx, none); err != nil {
 			return err
 		}
 		if total != 0 || len(items) != 0 {

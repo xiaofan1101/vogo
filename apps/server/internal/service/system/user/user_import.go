@@ -296,7 +296,7 @@ func (l *userImportLookup) posts(value string) (string, error) {
 }
 
 // ImportCSV 按导入模板创建用户：部门填名称路径，角色和岗位填编码，所有失败行都会返回。
-func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
+func (s *UserService) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
 	release, err := acquireUserImportSlot(bizctx.TenantIDOrDefault(ctx))
 	if err != nil {
 		return model.CSVImportResult{}, err
@@ -352,7 +352,7 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 			continue
 		}
 
-		err = s.Edit(ctx, &model.UserEditInput{
+		err = s.Create(ctx, &model.UserCreateInput{
 			Username: username, Password: password, RealName: record["real_name"],
 			Email: record["email"], Phone: record["phone"], Gender: gender, DeptId: deptId,
 			PostIds: postIds, RoleIds: roleIds, ValidFrom: validFrom, ValidUntil: validUntil,

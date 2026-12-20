@@ -27,7 +27,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 	}{
 
 		{"sms template", "短信模板不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := SMS().Preview(ctx, &model.SmsPreviewInput{TemplateId: missingID})
+			_, err := New().Preview(ctx, &model.SmsPreviewInput{TemplateId: missingID})
 			return err
 		}},
 	} {

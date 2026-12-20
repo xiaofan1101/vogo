@@ -49,7 +49,7 @@ func TestGeneratedStatusSwitchFollowsColumnType(t *testing.T) {
 			if !strings.Contains(contents["api.ts"], "export async function setAdminSampleStatusApi(ids: string[], status: "+tc.tsType+")") {
 				t.Errorf("the status API must send the status as %s:\n%s", tc.tsType, contents["api.ts"])
 			}
-			if goType, _ := goStructField(t, contents["api.go"], "AdminSampleStatusReq", "Status"); goType != tc.goType {
+			if goType, _ := goStructField(t, contents["api_status.go"], "StatusReq", "Status"); goType != tc.goType {
 				t.Errorf("the status request must bind the status as %s like the column, got %s", tc.goType, goType)
 			}
 			if goType := goMethodParamType(t, contents["service.go"], "SetStatus", "status"); goType != tc.goType {
@@ -63,7 +63,7 @@ func TestGeneratedStatusSwitchFollowsColumnType(t *testing.T) {
 		for name, marker := range map[string]string{
 			"index.vue":     "handleStatusChange",
 			"api.ts":        "StatusApi",
-			"api.go":        "StatusReq",
+			"api_status.go": "StatusReq",
 			"controller.go": "/status",
 			"service.go":    "SetStatus",
 		} {

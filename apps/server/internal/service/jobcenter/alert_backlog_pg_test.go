@@ -33,7 +33,7 @@ func TestAlertEventGenerationStopsAtTheTenantPendingCapPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err = JobCenter().AlertRuleSave(ctx, jobmodel.AlertRuleSaveInput{
+		if _, err = Default().AlertRuleCreate(ctx, jobmodel.AlertRuleCreateInput{
 			Name: "r18 backlog", JobId: job, EventTypes: []string{"failed"}, Channel: alertChannelInbox,
 			Receivers: []string{fmt.Sprint(f.User), fmt.Sprint(f.Actor)}, CooldownSeconds: minAlertCooldownSeconds, Enabled: true,
 		}); err != nil {
@@ -50,7 +50,7 @@ func TestAlertEventGenerationStopsAtTheTenantPendingCapPostgres(t *testing.T) {
 			FROM generate_series(1,$2::int) g`, snowflake.GenID()+1<<40, maxTenantPendingAlertEvents-1-pending); err != nil {
 			return err
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}

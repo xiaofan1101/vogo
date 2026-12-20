@@ -66,7 +66,7 @@ func alipayProvider(c *caseCtx) *portalAlipay {
 // 巡检因此能替支付宝给通知签名。
 func saveAlipayProvider(c *caseCtx) *portalAlipay {
 	key := newRSAKey()
-	res := c.call("POST /admin/member/oauth/providers/save", c.env().tenant, request{body: map[string]any{
+	res := c.call("POST /admin/member/oauth/providers/create", c.env().tenant, request{body: map[string]any{
 		"provider": "alipay", "mode": "custom", "name": "接口巡检-支付宝", "clientId": portalAlipayAppID,
 		"privateKey": privatePEM(key), "publicKey": publicPEM(key), "subjectType": "open_id", "status": 1, "allowRegistration": true}})
 	return &portalAlipay{providerID: dataString(dataMap(res.Data), "id"), key: key}

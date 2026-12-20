@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { requestClient } from '#/api/request';
 
@@ -81,9 +82,14 @@ export async function getTenantPackageDetailApi(id: string) {
   });
 }
 
-/** 编辑套餐 */
-export async function editTenantPackageApi(data: TenantPackageApi.EditParams) {
-  return requestClient.post('/admin/platform/package/edit', data);
+/** 新增套餐 */
+export async function createTenantPackageApi(data: CreatePayload<TenantPackageApi.EditParams>) {
+  return requestClient.post('/admin/platform/package/create', data);
+}
+
+/** 修改套餐 */
+export async function updateTenantPackageApi(data: UpdatePayload<TenantPackageApi.EditParams>) {
+  return requestClient.post('/admin/platform/package/update', data);
 }
 
 /** 删除套餐 */

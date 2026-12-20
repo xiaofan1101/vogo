@@ -25,7 +25,7 @@ func TestDrainAcknowledgementDoesNotOverrideADisabledNodePostgres(t *testing.T) 
 		}
 		identity := jobmodel.AgentIdentity{TenantId: consts.DefaultTenantId, AgentRecordId: node, MachineId: "drain-machine", AgentId: agentID,
 			RuntimeEnvironmentId: environment, EnvironmentCode: "drain-env", Status: "disabled"}
-		if err := JobCenter().AgentCommandAck(ctx, identity, jobmodel.AgentCommandAckInput{AgentId: agentID, CommandId: drainCommandID(node), Status: "accepted"}); err != nil {
+		if err := Default().AgentCommandAck(ctx, identity, jobmodel.AgentCommandAckInput{AgentId: agentID, CommandId: drainCommandID(node), Status: "accepted"}); err != nil {
 			return err
 		}
 		status, err := tx.GetValue("SELECT status FROM agent_node WHERE id=$1", node)

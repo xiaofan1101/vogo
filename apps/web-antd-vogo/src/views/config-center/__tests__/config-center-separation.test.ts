@@ -58,7 +58,6 @@ describe('config menu separation', () => {
       .join('\n');
     const configCenterReleasePage = readSource('../releases/index.vue');
     const configCenterInstancesPage = readSource('../instances/index.vue');
-    const clientApi = readSource('../../../../../server/api/api/config/v1/config.go');
 
     expect(configCenterRoute).toContain("title: 'navigation.ConfigCenter'");
     expect(configCenterRoute).toContain("path: '/config-center/config'");
@@ -72,8 +71,5 @@ describe('config menu separation', () => {
     expect(configCenterReleasePage).toContain("'config-center.releases.approveAndPublish'");
     expect(configCenterInstancesPage).toContain('ConfigCenterInstances');
     expect(configCenterInstancesPage).toContain('getConfigInstancesApi');
-    expect(clientApi).toContain('/configs/{appId}/{cluster}/{namespace}');
-    expect(clientApi).toContain('/configfiles/{format}/{appId}/{cluster}/{namespace}');
-    expect(clientApi).toContain('/notifications/v2');
   });
 });

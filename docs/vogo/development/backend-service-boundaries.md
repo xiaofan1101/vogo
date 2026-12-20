@@ -2,6 +2,12 @@
 
 对应架构审查 F08。`internal/service/` 根目录只承载业务子目录，不再存在根 Go 包、旧入口转发或兼容别名。Controller、中间件、启动器和已有业务模块都直接引用具体能力。
 
+## 服务实例
+
+- 服务用导出类型，无状态服务用 `New()`。同包多个服务按职责区分名称，如 `org.NewPostService()`。控制器在 `NewV1()` 中初始化私有字段，各方法复用该字段。服务之间直接调用具体包的构造函数。
+- 持有锁、缓存、调度器、连接或工作队列的服务由包内保留唯一实例，用 `Default()` 取用。监控遥测用 `monitor.DefaultTelemetry()`。共享范围见[并发实例测试](../../../apps/server/internal/test/repocheck/service_instances_test.go)。
+- 对外函数返回导出类型。新增和修改分用独立输入与方法，新增不接收记录主键，修改必须命中现有记录。事务、权限和唯一冲突处理见[后端开发规范](backend.md#34-service)。
+
 ## 业务归属
 
 | 包 | 职责 |

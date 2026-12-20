@@ -1,4 +1,5 @@
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -66,7 +67,7 @@ export async function getNotificationChannelsApi() {
     '/admin/notification-center/channels',
   );
 }
-export async function saveNotificationChannelApi(
+export async function updateNotificationChannelApi(
   data: Omit<ChannelConfiguration, 'hasSecret'> & {
     accessKeySecret?: string;
     clearSecret?: boolean;
@@ -75,7 +76,7 @@ export async function saveNotificationChannelApi(
     token?: string;
   },
 ) {
-  return requestClient.post('/admin/notification-center/channels/save', data);
+  return requestClient.post('/admin/notification-center/channels/update', data);
 }
 export async function getNotificationDeliveriesApi(
   params: {
@@ -137,8 +138,12 @@ export function setMessageTemplateStatusApi(ids: string[], status: 1 | 2) {
   return requestClient.post('/admin/notification-center/templates/status', { ids, status });
 }
 
-export async function saveMessageTemplateApi(data: MessageTemplate) {
-  return requestClient.post('/admin/notification-center/templates/save', data);
+export async function createMessageTemplateApi(data: CreatePayload<MessageTemplate>) {
+  return requestClient.post('/admin/notification-center/templates/create', data);
+}
+
+export async function updateMessageTemplateApi(data: UpdatePayload<MessageTemplate>) {
+  return requestClient.post('/admin/notification-center/templates/update', data);
 }
 export async function previewMessageTemplateApi(data: {
   content: string;

@@ -49,6 +49,7 @@
   "agent.collected_from_invalid": "収集開始日時の形式が無効です",
   "agent.collected_to_invalid": "収集終了日時の形式が無効です",
   "agent.configuration_ca_missing": "先に Agent 設定のクライアント証明書 CA を選択してください",
+  "agent.configuration_already_exists": "この環境にはすでにエージェント構成が存在します",
   "agent.configuration_id_invalid": "Agent 設定 ID が無効です",
   "agent.configuration_id_required": "Agent 設定 ID は必須です",
   "agent.configuration_or_environment_unavailable": "Agent 設定または実行環境が存在しないか、有効になっていません",

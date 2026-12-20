@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { SiblingOrder } from '#/api/core/sibling-order';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { requestClient } from '#/api/request';
 
@@ -33,9 +34,14 @@ export async function getDeptListApi() {
   return requestClient.get<DeptApi.Item[]>('/admin/dept/list');
 }
 
-/** 编辑部门 */
-export async function editDeptApi(data: DeptApi.EditParams) {
-  return requestClient.post('/admin/dept/edit', data);
+/** 新增部门 */
+export async function createDeptApi(data: CreatePayload<DeptApi.EditParams>) {
+  return requestClient.post('/admin/dept/create', data);
+}
+
+/** 修改部门 */
+export async function updateDeptApi(data: UpdatePayload<DeptApi.EditParams>) {
+  return requestClient.post('/admin/dept/update', data);
 }
 
 /** 删除部门 */

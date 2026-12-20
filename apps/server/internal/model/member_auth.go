@@ -14,9 +14,8 @@ type MemberAuthOptions struct {
 	SMSRegistration bool                 `json:"smsRegistration"`
 	AllowedPrefixes []string             `json:"allowedPrefixes"`
 }
-type MemberAuthConfigInput struct {
+type MemberAuthConfigCreateInput struct {
 	PrimaryAppID      string
-	ID                int64
 	Provider          string
 	Name              string
 	Mode              string
@@ -32,6 +31,11 @@ type MemberAuthConfigInput struct {
 	AllowRegistration bool
 	MigrationDays     int
 	Version           int64
+}
+
+type MemberAuthConfigUpdateInput struct {
+	ID int64
+	MemberAuthConfigCreateInput
 }
 type MemberAuthConfigItem struct {
 	EventURL          string   `json:"eventUrl"`

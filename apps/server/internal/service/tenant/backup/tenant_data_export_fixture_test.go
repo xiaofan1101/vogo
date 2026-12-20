@@ -128,14 +128,14 @@ func (f *dataExportFixture) attachment(t *testing.T, name string, content []byte
 // runQueuedExport 领取并执行一个排队的数据导出，返回执行后的记录。
 func (f *dataExportFixture) runQueuedExport(t *testing.T, id string) tenantBackupExportJob {
 	t.Helper()
-	job, err := (&sTenantBackup{}).claimDataExportJob(f.ctx)
+	job, err := (&TenantBackupService{}).claimDataExportJob(f.ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if job.id != id {
 		t.Fatalf("claimed %q, want %q", job.id, id)
 	}
-	if _, err := (&sTenantBackup{}).executeExportJob(f.ctx, job); err != nil {
+	if _, err := (&TenantBackupService{}).executeExportJob(f.ctx, job); err != nil {
 		t.Fatal(err)
 	}
 	return job

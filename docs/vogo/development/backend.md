@@ -17,14 +17,14 @@
 
 ```text
 apps/server/
-├── api/admin/<模块>/            后台接口的 Req/Res、g.Meta、校验标签，不分版本
+├── api/admin/<模块>/<资源>/v1/  后台请求与响应，每个接口一个文件，资源目录放生成的 Go 接口
 ├── api/api/<模块>/v1/           开放接口（/api/v1），按版本分目录
 ├── internal/
 │   ├── cmd/                    命令定义和启动编排（启动检查、节点号租约、按顺序启动后台任务）
 │   ├── router/                 routes.go 放全局中间件和入口；api/ 放开放接口路由；
 │   │                           admin/ 放后台路由：admin.go 是认证与中间件链，<模块>.go 是各模块路由
 │   ├── middleware/             trace、租户事务、认证、权限表 permission.go、字段权限、操作日志、统一响应
-│   ├── controller/admin/<模块>/ 后台控制器；controller/admin 根包只放代码生成的路由登记和生成的控制器
+│   ├── controller/admin/<模块>/<资源>/ 后台控制器，按资源整体绑定
 │   ├── controller/api/<模块>/   开放接口控制器
 │   ├── service/<模块>/          业务逻辑；service/system 按子域分子包
 │   ├── model/                  service 的 Input/Output 和内部业务模型（大模块用子包，如 model/jobcenter）
@@ -49,8 +49,8 @@ apps/server/
 | `service` | 复杂逻辑、事务、多表写入、状态流转、权限风控、跨模块复用 | 不以 `api` 的 `Req/Res` 为入参或返回值，不引用 HTTP 请求对象 |
 | `dao/do/entity` | 数据访问与表结构 | 只由 `gf gen dao` 生成 |
 
-- 后台接口放 `api/admin/<模块>`，不用 `v1/v2`；开放接口放 `api/api/<模块>/v1`、`v2` 等版本目录。`controller/admin/<模块>`、`service/<模块>` 与 `api/admin/<模块>` 一一对应；开放接口也按模块及版本对应拆分。
-- 路由：`routes.go` 只放全局中间件和入口；`/api/v1` 下的公开接口放 `internal/router/api`；后台接口放 `internal/router/admin`，各模块路由放与 `controller/admin/<模块>` 同名的文件，新模块新建文件并在 `Bind` 里调用。路由直接引用 `controller/<admin|api>/<模块>` 包里的控制器，不经过别名聚合。依赖方向只能是 `cmd → router → router/api、router/admin`，其他包不引用它们。
+- 后台接口放在 `api/admin/<模块>/<资源>/v1`，开放接口放在 `api/api/<模块>/v1`。资源包内按操作命名请求和响应，如 `GetListReq`、`GetListRes`、`GetOneReq`、`CreateReq`、`UpdateReq`。同一资源共用的字段放在版本目录的独立文件，多资源共用的类型可放在模块包。模块包不声明请求。
+- `internal/router/routes.go` 负责入口和全局中间件。`internal/router/admin/<模块>.go` 和 `internal/router/api/api.go` 在各自路径和中间件分组内用 `group.Bind(资源包.NewV1())` 绑定整个控制器。中间件顺序或分组不同的操作要拆到不同资源包。依赖方向保持 `cmd → router → router/api、router/admin`。
 - `service/system` 按子域分成子包（清单见[服务包边界](backend-service-boundaries.md)），子包间只能按层单向依赖；根目录只放跨子包的契约测试和集成测试。新功能放进对应子包，找不到合适的子包时先提出新建子包，不放根目录。
 - `model` 只放内部公共 `Input/Output`、业务模型和复用结构。
 - 分层以外的代码按用途放，不在 `internal` 根目录新建目录：
@@ -71,9 +71,9 @@ apps/server/
 
 | 层 | 参考文件 |
 | --- | --- |
-| API | `api/admin/system/post.go` |
-| Controller | `internal/controller/admin/system/post.go`，转换函数在同包 `mapping.go` |
-| Input/Output | `internal/model/admin_operations.go` 的 `PostListInput`、`PostItem`、`PostListOutput`、`PostEditInput` |
+| API | [岗位定义](../../../apps/server/api/admin/system/post/v1/)和 [IPostV1](../../../apps/server/api/admin/system/post/post.go) |
+| Controller | [岗位控制器](../../../apps/server/internal/controller/admin/system/post/)，构造函数在 `post_new.go`，转换函数在 `post.go` |
+| Input/Output | `internal/model/admin_operations.go` 的 `PostListInput`、`PostItem`、`PostListOutput`、`PostCreateInput`、`PostUpdateInput` |
 | Service | `internal/service/system/org/post.go` |
 | 路由 | `internal/router/admin/system.go` 的 `/post` 分组 |
 | 权限 | `internal/middleware/permission.go` 的 `permissionRules` |
@@ -85,8 +85,9 @@ apps/server/
 | --- | --- | --- | --- |
 | `/<资源>/list` | GET | `page`（`d:"1"`）、`pageSize`（`d:"10"`，最大 100）、搜索栏字段、`filters`、`createdFrom`/`createdTo` | `<领域>:<资源>:list` |
 | `/<资源>/detail` | GET | `id`；只在列表项不含全部可编辑字段时提供，给编辑表单作初值 | `<领域>:<资源>:edit` |
-| `/<资源>/edit` | POST | `id` 为 0 新增，大于 0 编辑 | 新增 `:add`，编辑 `:edit`（`createCode`/`updateCode`） |
-| `/<资源>/delete` | POST | `ids []int64`，`required | max-length:100` | `:delete` |
+| `/<资源>/create` | POST | 新增字段，不接受顶层 `id` | `:add` |
+| `/<资源>/update` | POST | 修改字段和必填的 `id` | `:edit` |
+| `/<资源>/delete` | POST | `ids []int64`，`required\|max-length:100` | `:delete` |
 | `/<资源>/status` | POST | `ids []int64` + `status`（`in:1,2`） | `:edit` |
 
 - 权限码格式 `<领域>:<资源>:<动作>`，全小写，多词用连字符（`system:dict-type:list`）。
@@ -96,25 +97,7 @@ apps/server/
 
 ### 3.2 API
 
-```go
-// PostEditReq 岗位编辑请求（创建/更新）
-type PostEditReq struct {
-	g.Meta `path:"/edit" method:"post" tags:"岗位管理" summary:"创建或更新岗位"`
-	Id     int64  `json:"id"`
-	Name   string `json:"name" v:"required|max-length:64#post.name_required|post.name_too_long"`
-	Code   string `json:"code" v:"required|max-length:64#post.code_required|post.code_too_long"`
-	Status int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
-	Sort   *int   `json:"sort"`
-	Remark string `json:"remark" v:"max-length:500#common.remark_too_long"`
-}
-
-// PostStatusReq 岗位状态修改请求
-type PostStatusReq struct {
-	g.Meta `path:"/status" method:"post" tags:"岗位管理" summary:"修改岗位状态"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#post.ids_required|common.batch_limit"`
-	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
-}
-```
+[新增岗位](../../../apps/server/api/admin/system/post/v1/post_create.go)和[修改岗位](../../../apps/server/api/admin/system/post/v1/post_update.go)各有一个文件，共用 [Fields](../../../apps/server/api/admin/system/post/v1/post.go)。新增请求在 `g.Meta` 声明 `rejectId:"true"`，由 `RejectAmbiguousParams` 拒绝客户端额外提交的顶层主键，包括零值和空值。修改请求显式声明主键并校验必填和取值范围。只有一个配置、无需新增记录的资源只提供修改接口。
 
 - 列表响应是 `Items` + `Total`（`json:"items"`、`json:"total"`），不用 `list`、`rows`。
 - 响应里的 `int64` ID 写 `json:"id,string"`，请求里的 ID 用普通 `json:"id"`（`api/admin/id_precision_test.go`）。
@@ -124,42 +107,18 @@ type PostStatusReq struct {
 
 ### 3.3 Controller
 
+在 `apps/server` 运行 `make ctrl`。保留 GoFrame 生成的接口签名，在 `NewV1` 里初始化服务字段。一个操作一个方法文件，例如 [post_v1_create.go](../../../apps/server/internal/controller/admin/system/post/post_v1_create.go)。
+
 ```go
-var Post = cPost{}
-
-type cPost struct{}
-
-// List 获取岗位列表
-func (c *cPost) List(ctx context.Context, req *v1.PostListReq) (res *v1.PostListRes, err error) {
-	output, err := systemorg.Post().List(ctx, mapPostListInput(req))
-	if err != nil {
-		return nil, err
-	}
-	return mapPostListOutput(output), nil
-}
-
-// Edit 创建或更新岗位
-func (c *cPost) Edit(ctx context.Context, req *v1.PostEditReq) (res *v1.PostEditRes, err error) {
-	err = systemorg.Post().Edit(ctx, mapPostEditInput(req))
-	return &v1.PostEditRes{}, err
+func (c *ControllerV1) Create(ctx context.Context, req *v1.CreateReq) (*v1.CreateRes, error) {
+    err := c.postSvc.Create(ctx, mapPostCreateInput(req))
+    return &v1.CreateRes{}, err
 }
 ```
-
-`Req` 与 Input、Output 与 `Res` 的转换函数放同包 `mapping.go`，审计信息用 `commonController.MapAuditInfo` 转换。controller 一律返回 `(res, err)`，由统一响应中间件包装（第 10 节）。
 
 ### 3.4 Service
 
-取实例写「未导出结构体 + 包级单例 + 导出的取实例函数」，不写接口加注册：
-
-```go
-type sPost struct{}
-
-var postService = &sPost{}
-
-func Post() *sPost {
-	return postService
-}
-```
+服务使用导出类型。无状态服务由 `New()` 构造，包内有多个服务时显式区分，如 `systemorg.NewPostService()`。持有进程状态的服务通过 `Default()` 等固定入口取得共享实例。具体约定见[服务包边界](backend-service-boundaries.md#服务实例)。
 
 Input、Output 放 `internal/model`，按指针传入。
 
@@ -175,34 +134,7 @@ Input、Output 放 `internal/model`，按指针传入。
 - 用 `audituser.Fill` 补创建人、修改人姓名；在租户事务里用 `audituser.FillTx`。
 - 关键字搜索写 `fieldpolicy.KeywordSQL`，存编码的列用 `fieldpolicy.TranslatedKeywordSQL`（第 5 节）。
 
-写入（`Edit`、`Delete`、`SetStatus`）：
-
-```go
-err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-	if req.Id > 0 {
-		result, err := dao.AdminPost.Ctx(ctx).TX(tx).
-			Where(do.AdminPost{Id: req.Id, TenantId: tenantID}).
-			Data(do.AdminPost{Name: req.Name, Code: req.Code, Status: req.Status, Sort: req.Sort, Remark: req.Remark, UpdatedBy: userID}).
-			Update()
-		if err != nil {
-			return err
-		}
-		if affected, _ := result.RowsAffected(); affected != 1 {
-			return inputerror.Invalid("post.not_found")
-		}
-		return nil
-	}
-	_, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{
-		Id: snowflake.GenID(), TenantId: tenantID, Name: req.Name, Code: req.Code,
-		Status: req.Status, Sort: req.Sort, Remark: req.Remark, CreatedBy: userID,
-	}).Insert()
-	return err
-})
-if isPostCodeConflict(err) {
-	return inputerror.Invalid("post.code_exists")
-}
-return err
-```
+新增、修改分别实现 `Create` 和 `Update`。新增输入不含主键，修改输入携带主键，缺失记录返回业务错误。两者可共用字段转换、校验和事务辅助函数。禁止根据主键的零值选择写入方式。详见[岗位服务](../../../apps/server/internal/service/system/org/post.go)。
 
 - 写操作放进 `tenancy.Service().WithTenantContext`，事务里每个查询都 `.TX(tx)`，条件都带 `TenantId`。
 - 新记录的 ID 用 `snowflake.GenID()`；写入用 `do` 对象，填 `CreatedBy`/`UpdatedBy`，不填 `CreatedAt`/`UpdatedAt`/`DeletedAt`。
@@ -292,7 +224,7 @@ return err
 
 | 事项 | 生成后的状态 |
 | --- | --- |
-| 路由、权限规则 | 生成的控制器在 `init` 里调用 `RegisterGeneratedRoute`、`middleware.RegisterPermissionRule`，路由前缀和规则路径写成字面量；接口契约和权限矩阵（`hack/contract`）从生成的控制器读出接口、权限和回收站权限码 |
+| 路由、权限规则 | 生成器按模块和表名排序重写 `internal/router/admin/generated.go`，各资源用 `NewV1()` 整体绑定。控制器包在 `init` 中登记权限、回收站权限和导出任务。契约工具从正式路由及权限注册表读取结果 |
 | 租户表、软删除表 | 生成的 service 在 `init` 里调用 `tenancy.RegisterGeneratedTable`（租户备份、恢复、数据导出和租户数据清理按这份白名单逐表处理，不登记就漏掉这张表的数据）和 `relations.RegisterGeneratedSoftDeleteTable`（引用这张表的强关系要求父记录有效）；已登记的表不变 |
 | 引用列 | 生成配置里引用候选列的「引用的表」：生成的 service 在 `init` 里调用 `relations.RegisterGeneratedReference` 登记（强关系，不改已有登记），保存前调用 `relations.LockReferenceParentsTx` 检查父记录，见下文 |
 | 菜单、按钮、超管 | 执行生成时写进当前租户的 `admin_menu`、`admin_role_menu`：页面，查看、新增、编辑、删除按钮，以及回收站的 `<资源码>:deleted:list`、`:deleted:restore`、`:deleted:purge` 三个按钮；按钮标题按生成人的请求语言写 |
@@ -373,7 +305,7 @@ return err
 
 [前端样例](../../../apps/web-antd-vogo/src/views/dev/gen/__tests__/)覆盖普通列表、全控件和树形页面。挂载测试验证筛选、分页、表单回填和提交行为。样例使用本地 API 文件和测试专用的筛选字段目录，类型检查覆盖这些文件，路由排除 `__tests__`。改动前端模板后在 `apps/server` 运行 `VOGO_UPDATE_GOLDEN=1 go test ./internal/service/devtool -run TestGeneratedListPageGoldenIsCurrent -count=1` 重建样例。格式化后去掉环境变量重跑，核对生成结果与样例一致。
 
-目录约定的例外：开头带 `vogo:generated` 标记的生成文件不按手写模块的目录约定放。生成的控制器在 `controller/admin` 根目录（`generated_<模块>_<表>.go`），后台接口在 `api/admin/<模块>`，不另建 controller 目录，模块名也不进业务域白名单；`repocheck/controller_structure_test.go` 的两条目录检查只对带标记的文件、全是生成文件的接口模块放行，手写文件的规则不变（`devtool` 的 `TestGeneratedModulePassesRepositoryChecks` 把生成的模块放进仓库副本核对这一点）。
+生成模块与手写模块使用同一套接口和控制器目录。生成器同时输出定义、Go 接口、构造函数和逐操作方法，执行生成后再运行 `gf gen ctrl` 应无变化。生成标记用于保护手写文件，Go 接口文件保留 GoFrame 的文件头。
 
 ## 5. 租户、事务与权限
 
@@ -503,7 +435,7 @@ return err
 
 ## 12. 公共组件与工具
 
-新代码先用下面已有的包，不重复造轮子。
+资源控制器共用的转换函数放在该资源包。模块内多个资源共用的转换函数可放在上级模块包，避免反向导入子包。服务实例由构造函数注入，后台任务和其他服务使用对应的 `New` 或 `Default` 入口。
 
 | 包 | 用途 |
 | --- | --- |
@@ -545,7 +477,7 @@ return err
 - ORM `Scan` 不扫进标量；`Raw(...).Value()` 不执行带 `RETURNING` 的语句（需要返回值用 `Scan` 或 `Query`）。
 - `Raw(...)` 取单行（`Scan` 进结构体、`One`、`Value`）时 GoFrame 会在末尾再补一个 `LIMIT 1`，SQL 自己也写了 `LIMIT` 就叠成语法错误。这类语句用 `tx.GetValue`、`tx.GetOne` 原样执行（见 `service/monitor/monitor_alert_evaluate.go` 的 `monitorAlertMetricValueTx`）。
 - 事务里所有 ORM 和 Raw SQL 绑定同一个 `tx`，不混用 `g.DB()`。
-- 接口定义变化后按现有模式手写 controller 并在 `internal/router` 绑定。不运行 `gf gen ctrl`：它按 GoFrame 默认目录生成，和本项目按模块分包的控制器结构不符，会生成几百个无用文件。
+- 修改接口定义后在 `apps/server` 运行 `make ctrl`（GoFrame CLI v2.10.7 的 `gf gen ctrl` 默认模式），补齐生成的占位实现。删除或改名时手动移除失效的方法文件。再运行一次应无新增文件和内容变化。
 - `gf gen dao` 只在表结构变化后运行，流程见[数据库开发规范](database.md)。升级 GoFrame 用 `make up`（`gf up -a`，同时升级命令行工具并自动修复代码）；Agent 的 task 模块在 `apps/agent/task` 下运行 `gf up -f`。
 
 ## 14. 接口变化后要同步的内容
@@ -553,7 +485,7 @@ return err
 - 动手前先查看同类模块和关键行为测试；局部逻辑、注释、文档修改不自动触发改表或代码生成。
 - 表结构变化：按[数据库开发规范](database.md)同步 `manifest/sql/` 初始化 SQL、约束、索引、字段注释和测试，应用到一次性库并确认结构一致后再运行 `gf gen dao`。
 - 路由、权限或前端接口变化：同步路由注册、权限表、菜单 SQL、角色菜单、接口文档、前端 API、类型和页面调用。
-- 改了 `api` 或路由后，在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract`，更新 `docs/vogo/generated/admin-api-contract.md` 和 `internal/router/admin-openapi.json`（`/api.json` 内嵌的就是这一份，仓库里只此一份 OpenAPI）。
+- 改了 `api` 或路由后，在 `apps/server` 运行 `make ctrl`，完成控制器实现后运行 `go run ./hack/tools/gen-api-contract`，更新 `docs/vogo/generated/admin-api-contract.md` 和 `internal/router/admin-openapi.json`（`/api.json` 内嵌的就是这一份，仓库里只此一份 OpenAPI）。 契约工具在本机随机端口启动正式路由，使用 GoFrame 内置 OpenAPI 并补齐权限、参数约束和响应外壳。
 - 新增或改了接口后跑接口巡检（`internal/test/apisweep`，连库全量测试的最后一个包）：它按 `admin-openapi.json` 逐个调用全部接口，每个接口至少要调通一次；接口调完后按正式启动的方式启动后台任务，把每个定时任务立即执行一次并等它们跑完。自动填的参数调不通时，在该目录按模块的 `cases_<模块>_test.go` 里补用例（可以先调别的接口造数据、拿凭证）；只有必须连外部服务或第三方签名、测试里造不出的，才用 `registerExpected` 登记并写明原因；调了会改源码目录的接口（执行代码生成、可视化建表）用 `registerNotCalled` 登记，巡检不调用。巡检会改平台级设置，只在一次性测试库上跑，同一个库再跑前先重建。
 - 改了权限表后同样运行 `go run ./hack/tools/gen-api-contract`：接口契约的 Permission 列就是每个接口的权限码；`permission.go` 里有规则却没有对应接口时，生成直接报错。
 - 改了 `Res` 结构体后重新生成字段权限目录：在仓库根目录运行 `python3 apps/server/hack/tools/field-catalog/field_catalog.py`，再 `pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json`，否则会有上千行纯格式差异。提交前看目录的差异：
@@ -608,10 +540,10 @@ return err
 
 1. `shared.sql`：建表（标准列见数据库规范，写成按 `tenant_id` 分区的父表）、索引、唯一约束、RLS、`COMMENT`，并在种子之前给平台租户建分区；租户表加进 `tenantScopedTables`。线上新增表后由建表账号执行 `CALL public.vogo_sync_tenant_partitions();` 给已有租户补分区（见数据库规范「租户分区」）。
 2. 用一次性库运行 `gf gen dao`。
-3. `api/admin/<模块>/<资源>.go`：Req/Res、校验标签写编码、上限。
+3. `api/admin/<模块>/<资源>/v1/<资源>_<操作>.go` 每个接口各写一份 Req/Res，校验标签写编码和上限。
 4. `internal/model`：Input/Output。
 5. `internal/service/<模块>/<资源>.go`：按第 3.4 节写。
-6. `internal/controller/admin/<模块>/<资源>.go` 和 `mapping.go`。
+6. `make ctrl` 生成 `internal/controller/admin/<模块>/<资源>/`，在 `NewV1` 初始化服务字段，补齐实现和类型转换。
 7. `internal/router/admin/<模块>.go` 路由分组；`middleware/permission.go` 权限规则。
 8. 菜单、按钮、超管授权、套餐、回收站、数据引用、操作日志、列表筛选（第 4 节）。
 9. i18n 各语言文案。
@@ -622,7 +554,7 @@ return err
 ## 18. 禁止清单
 
 - 禁止新增 `internal/logic`，禁止在 `internal` 根目录新建目录。
-- 禁止手改 `dao/do/entity`，禁止运行 `gf gen ctrl`。
+- 禁止手改 `dao/do/entity` 和 GoFrame 生成的接口文件。
 - 禁止 service 引用 `api` 的 Req/Res 或 HTTP 请求对象；禁止 `library` 依赖 `service`。
 - 禁止租户业务表只按主键查询、更新或删除；禁止事务里混用 `tx` 和 `g.DB()`；禁止事务里调外部服务。
 - 禁止给调用方的报错写死中文（`gerror.New("…")`、`fmt.Errorf`）；禁止把 `err.Error()` 当编码；禁止用 `fmt.Errorf` 新建或包装只有一个原因的报错。

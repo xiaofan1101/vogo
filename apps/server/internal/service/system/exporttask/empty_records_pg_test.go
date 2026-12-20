@@ -26,11 +26,11 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 	}{
 
 		{"export detail", "导出任务不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := ExportTask().Detail(ctx, missingID)
+			_, err := New().Detail(ctx, missingID)
 			return err
 		}},
 		{"export download", "导出文件不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := ExportTask().Download(ctx, missingID)
+			_, err := New().Download(ctx, missingID)
 			return err
 		}},
 	} {

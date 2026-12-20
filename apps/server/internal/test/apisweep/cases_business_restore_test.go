@@ -11,14 +11,14 @@ import (
 func init() {
 	registerAfterSuccess(map[string]func() error{
 		"POST /admin/platform/backup/restore": func() error {
-			if err := tenantbackup.TenantBackup().ProcessRestores(context.Background()); err != nil {
+			if err := tenantbackup.Default().ProcessRestores(context.Background()); err != nil {
 				return err
 			}
 			return bizEndSweepMaintenance()
 		},
 		"POST /admin/platform/backup/member-restore/create": func() error {
 			for {
-				processed, err := tenantbackup.TenantBackup().ProcessMemberRestore(context.Background())
+				processed, err := tenantbackup.Default().ProcessMemberRestore(context.Background())
 				if err != nil {
 					return err
 				}

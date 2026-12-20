@@ -121,8 +121,7 @@ type MonitorAlertRuleListInput struct {
 	Name     string
 }
 
-type MonitorAlertRuleSaveInput struct {
-	Id              int64
+type MonitorAlertRuleCreateInput struct {
 	Name            string
 	Metric          string
 	Comparator      string
@@ -135,6 +134,11 @@ type MonitorAlertRuleSaveInput struct {
 	SilencedUntil   string
 	Status          int
 	Remark          string
+}
+
+type MonitorAlertRuleUpdateInput struct {
+	Id int64
+	MonitorAlertRuleCreateInput
 }
 
 type MonitorAlertRuleItem struct {

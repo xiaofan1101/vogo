@@ -13,7 +13,6 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
-	memberservice "vogo/internal/service/member"
 	systemaccess "vogo/internal/service/system/access"
 	systemuser "vogo/internal/service/system/user"
 )
@@ -50,7 +49,7 @@ func canExportResource(ctx context.Context, actor int64, permissions []string) (
 	return true, nil
 }
 
-func (s *sExportTask) Preview(ctx context.Context, input *model.ExportTaskCreateInput) (int, bool, error) {
+func (s *Service) Preview(ctx context.Context, input *model.ExportTaskCreateInput) (int, bool, error) {
 	envelope, err := s.prepare(ctx, input)
 	if err != nil {
 		return 0, false, err
@@ -86,13 +85,13 @@ func countExportRows(ctx context.Context, kind string, e exportTaskEnvelope) (in
 	}
 	switch kind {
 	case "user":
-		r, err := systemuser.User().ExportCSVPage(ctx, userExportInput(e), 1)
+		r, err := systemuser.Default().ExportCSVPage(ctx, userExportInput(e), 1)
 		if err != nil {
 			return 0, err
 		}
 		return r.Total, nil
 	case "member":
-		r, err := memberservice.Member().ExportCSVPage(ctx, memberExportInput(e), 1)
+		r, err := memberSvc.ExportCSVPage(ctx, memberExportInput(e), 1)
 		if err != nil {
 			return 0, err
 		}

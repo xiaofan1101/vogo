@@ -30,7 +30,7 @@ func TestReadonlyQuotaCannotBeChangedOrClearedPostgres(t *testing.T) {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
 		changed := int64(18)
 		for _, value := range []*int64{&changed, nil} {
-			if err := Tenant().QuotaEdit(ctx, &model.TenantQuotaEditInput{TenantId: consts.DefaultTenantId, Quotas: []model.TenantQuotaParam{{Key: key, Value: value}}}); err == nil {
+			if err := Default().QuotaUpdate(ctx, &model.TenantQuotaUpdateInput{TenantId: consts.DefaultTenantId, Quotas: []model.TenantQuotaParam{{Key: key, Value: value}}}); err == nil {
 				return errors.New("readonly quota changed")
 			}
 		}

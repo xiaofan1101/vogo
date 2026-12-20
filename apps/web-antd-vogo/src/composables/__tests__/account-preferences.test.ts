@@ -19,7 +19,7 @@ vi.mock('@vben/locales', async (importOriginal) => ({
 }));
 vi.mock('#/api/core/preferences', () => ({
   getAccountPreferencesApi: mocks.get,
-  saveAccountPreferencesApi: mocks.save,
+  updateAccountPreferencesApi: mocks.save,
 }));
 vi.mock('../use-tenant-brand', () => ({
   loadTenantBrand: mocks.loadBrand,

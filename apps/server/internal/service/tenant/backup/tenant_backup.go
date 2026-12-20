@@ -35,7 +35,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sTenantBackup struct{ start sync.Once }
+type TenantBackupService struct{ start sync.Once }
 
 // tenantBackupStorageResult 是备份同步到存储后的定位；对象存储里的备份是私有对象，下载时临时签名，不保存公开地址。
 type tenantBackupStorageResult struct {
@@ -78,11 +78,9 @@ type tenantBackupExportJob struct {
 	progress string
 }
 
-var tenantBackupService = &sTenantBackup{}
+var tenantBackupService = &TenantBackupService{}
 
-func TenantBackup() *sTenantBackup {
-	return tenantBackupService
-}
+func Default() *TenantBackupService { return tenantBackupService }
 
 var tenantBackupPublicArrayTables = []string{
 	"tenant_renewal_record",
@@ -151,7 +149,7 @@ const tenantBackupDownloadURLSeconds = 300
 
 // currentBackupStorage 返回新备份和数据导出的存放位置：系统配置没有选存储配置时只存本地备份目录（返回 nil）。
 func currentBackupStorage(ctx context.Context) (*systemstorage.BackupStorageTarget, error) {
-	id, err := systemconfig.Config().TenantBackupStorageConfigId(ctx)
+	id, err := configSvc.TenantBackupStorageConfigId(ctx)
 	if err != nil || id == 0 {
 		return nil, err
 	}
@@ -191,7 +189,7 @@ func storageConfigIdValue(id int64) any {
 	return id
 }
 
-func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInput) (*model.TenantBackupListOutput, error) {
+func (s *TenantBackupService) List(ctx context.Context, req *model.TenantBackupListInput) (*model.TenantBackupListOutput, error) {
 	filters, err := listfilter.Prepare(ctx, nil, bizctx.TenantIDOrDefault(ctx), "tenantBackup", req.Filters, nil)
 	if err != nil {
 		return nil, err
@@ -253,7 +251,7 @@ func localizeTenantBackupItem(ctx context.Context, item *model.TenantBackupItem)
 	}
 }
 
-func (s *sTenantBackup) Export(ctx context.Context, req *model.TenantBackupExportInput) (*model.TenantBackupExportOutput, error) {
+func (s *TenantBackupService) Export(ctx context.Context, req *model.TenantBackupExportInput) (*model.TenantBackupExportOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -278,7 +276,7 @@ func (s *sTenantBackup) Export(ctx context.Context, req *model.TenantBackupExpor
 
 // QueueArchive 为删除租户排一条删除前归档（type=archive），返回归档编号，不等归档完成。租户要单独设了维护、没有别的备份、归档或恢复
 // （lockTenantArchiveTx）。后台备份任务领取执行；归档成功后才能删除租户（PrepareTenantDeleteTx）。
-func (s *sTenantBackup) QueueArchive(ctx context.Context, tenantId string) (string, error) {
+func (s *TenantBackupService) QueueArchive(ctx context.Context, tenantId string) (string, error) {
 	if err := ensureBackupOutsideTransaction(ctx); err != nil {
 		return "", err
 	}
@@ -292,7 +290,7 @@ func (s *sTenantBackup) QueueArchive(ctx context.Context, tenantId string) (stri
 
 // PrepareTenantDeleteTx 在删除租户的事务里拿租户的任务锁并核对能删除：单独设了维护、没有别的任务，并且有这次维护开始之后完成的
 // 删除前归档（维护期间租户只读，这份归档就是现在的完整数据），返回这份归档的编号。中间解除过维护又重新设的，要重新归档。
-func (s *sTenantBackup) PrepareTenantDeleteTx(ctx context.Context, tx gdb.TX, tenantId string) (string, error) {
+func (s *TenantBackupService) PrepareTenantDeleteTx(ctx context.Context, tx gdb.TX, tenantId string) (string, error) {
 	if err := lockTenantArchiveTx(ctx, tx, tenantId); err != nil {
 		return "", err
 	}
@@ -309,7 +307,7 @@ func (s *sTenantBackup) PrepareTenantDeleteTx(ctx context.Context, tx gdb.TX, te
 	return archive.String(), nil
 }
 
-func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBackupExportOptions) (tenantBackupExportJob, error) {
+func (s *TenantBackupService) createExportJob(ctx context.Context, options tenantBackupExportOptions) (tenantBackupExportJob, error) {
 	if err := tenantvalidation.ValidateTenantId(options.tenantId); err != nil {
 		return tenantBackupExportJob{}, err
 	}
@@ -343,7 +341,7 @@ func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBacku
 	return job, err
 }
 
-func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRestoreInput) (*model.TenantBackupRestoreOutput, error) {
+func (s *TenantBackupService) Restore(ctx context.Context, req *model.TenantBackupRestoreInput) (*model.TenantBackupRestoreOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -382,7 +380,7 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRest
 	return &model.TenantBackupRestoreOutput{Id: id, TenantId: tenantId, Status: tenantRestoreQueued}, nil
 }
 
-func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBackupDownloadOutput, error) {
+func (s *TenantBackupService) Download(ctx context.Context, id string) (model.TenantBackupDownloadOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return model.TenantBackupDownloadOutput{}, err
 	}
@@ -510,7 +508,7 @@ const tenantBackupContentType = "application/zip"
 // restoreFromPath 把备份恢复回它所属的租户（在用，或已删除、数据还没清除）：租户自己的业务数据回到备份时的样子，
 // 日志、会员数据、平台维护的订单等记录保持恢复前的现状。返回账号名撞上、换了名字的管理员。finishTx 在恢复事务提交前执行
 // （后台任务在这里核对租约、记下成功并解除维护），和写回的数据一起提交。
-func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, tenantId string, finishTx func(context.Context, gdb.TX, tenantRestoreResult) error) ([]adminRename, error) {
+func (s *TenantBackupService) restoreFromPath(ctx context.Context, path, tenantId string, finishTx func(context.Context, gdb.TX, tenantRestoreResult) error) ([]adminRename, error) {
 	// 读备份文件之前先看租户的状态：数据已清除、正在清除时不用读文件就能拒绝。
 	target, err := loadTenantRestoreTarget(ctx, tenantId)
 	if err != nil {
@@ -608,3 +606,5 @@ func queryJSON(tx gdb.TX, sql string, args ...interface{}) (string, error) {
 	}
 	return val.String(), nil
 }
+
+var configSvc = systemconfig.New()

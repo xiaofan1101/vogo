@@ -10,7 +10,7 @@ import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
-import { editDeptApi, getDeptListApi } from '#/api/system/dept';
+import { createDeptApi, getDeptListApi, updateDeptApi } from '#/api/system/dept';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
@@ -138,7 +138,8 @@ async function handleOk() {
   if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
-    await editDeptApi(formState.value);
+    const { id: recordId, ...writeFields } = formState.value;
+    await (recordId ? updateDeptApi({ ...writeFields, id: recordId }) : createDeptApi(writeFields));
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');

@@ -51,24 +51,24 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 			}
 			return nil
 		}
-		if err := expectScopeError(User().ResetPassword(ctx, []int64{target}, "Takeover-9274!", ""), "resetting the password"); err != nil {
+		if err := expectScopeError(Default().ResetPassword(ctx, []int64{target}, "Takeover-9274!", ""), "resetting the password"); err != nil {
 			return err
 		}
-		if err := expectScopeError(User().Lock(ctx, target, gtime.Now().Add(time.Hour)), "locking"); err != nil {
+		if err := expectScopeError(Default().Lock(ctx, target, gtime.Now().Add(time.Hour)), "locking"); err != nil {
 			return err
 		}
-		if err := expectScopeError(User().Delete(ctx, []int64{target}), "deleting"); err != nil {
+		if err := expectScopeError(Default().Delete(ctx, []int64{target}), "deleting"); err != nil {
 			return err
 		}
-		if err := expectScopeError(systemsession.Online().Kick(ctx, []int64{target}), "kicking offline"); err != nil {
+		if err := expectScopeError(systemsession.New().Kick(ctx, []int64{target}), "kicking offline"); err != nil {
 			return err
 		}
 		row, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: target}).Fields("username,real_name,status").One()
 		if err != nil {
 			return err
 		}
-		edit := &model.UserEditInput{Id: target, Username: row["username"].String(), RealName: "改名", Status: row["status"].Int(), RoleIds: []int64{broader}}
-		if err := expectScopeError(User().Edit(ctx, edit), "editing"); err != nil {
+		edit := &model.UserUpdateInput{Id: target, UserCreateInput: model.UserCreateInput{Username: row["username"].String(), RealName: "改名", Status: row["status"].Int(), RoleIds: []int64{broader}}}
+		if err := expectScopeError(Default().Update(ctx, edit), "editing"); err != nil {
 			return err
 		}
 
@@ -82,7 +82,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: target, RoleId: within}).Insert(); err != nil {
 			return err
 		}
-		return User().ResetPassword(ctx, []int64{target}, "Within-9274-Scope!", "")
+		return Default().ResetPassword(ctx, []int64{target}, "Within-9274-Scope!", "")
 	})
 }
 
@@ -100,7 +100,7 @@ func TestIdentityRevokeRequiresDataScopePostgres(t *testing.T) {
 		if err := pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identityID, TenantId: tenant, SourceId: sourceID, ExternalId: "outside", Username: "outside", UserId: f.User, Status: "active"}).Insert()); err != nil {
 			return err
 		}
-		if err := systemidentity.IdentitySource().Revoke(ctx, identityID); err == nil {
+		if err := systemidentity.New().Revoke(ctx, identityID); err == nil {
 			return fmt.Errorf("revoking the binding of an account outside the data scope must be rejected")
 		}
 		status, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Fields("status").Value()

@@ -37,7 +37,7 @@ func AdminDevices(ctx context.Context, tenant string, id int64, remove string) (
 			continue
 		}
 		if remove != "" {
-			return nil, Online().RemoveStaleSession(ctx, tenant, id, sid)
+			return nil, onlineSvc.RemoveStaleSession(ctx, tenant, id, sid)
 		}
 		out = append(out, model.SecurityDevice{Key: key, IP: item.Ip, Agent: item.UserAgent, LoginTime: item.LoginTime})
 	}

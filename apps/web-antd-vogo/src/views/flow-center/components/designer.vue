@@ -14,9 +14,10 @@ import { useAccess } from '@vben/access';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createFlowDefinitionApi,
   getFlowDefinitionApi,
   publishFlowDefinitionApi,
-  saveFlowDefinitionApi,
+  updateFlowDefinitionApi,
 } from '#/api/flow-center';
 
 import { requestKey, t, timeText } from '../helpers';
@@ -93,7 +94,11 @@ function close() {
 async function save() {
   saving.value = true;
   try {
-    const { id } = await saveFlowDefinitionApi(draft.value);
+    const { id: recordId, ...writeFields } = draft.value;
+    const { id } =
+      recordId && recordId !== '0'
+        ? await updateFlowDefinitionApi({ ...writeFields, id: recordId })
+        : await createFlowDefinitionApi(writeFields);
     draft.value.id = id;
     const data = await getFlowDefinitionApi(id);
     draft.value = data.definition;

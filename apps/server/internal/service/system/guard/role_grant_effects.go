@@ -412,7 +412,7 @@ func mergeMemberRoleFields(tenantId string, roles []memberRoleFields) systemacce
 }
 
 // RoleEditMayLoosenMembers 这次编辑是否可能放宽成员的字段权限：角色字段放宽，或角色从生效变为不生效。
-func RoleEditMayLoosenMembers(before *model.RolePermissionSnapshot, req *model.RoleEditInput) bool {
+func RoleEditMayLoosenMembers(before *model.RolePermissionSnapshot, req *model.RoleUpdateInput) bool {
 	if before == nil {
 		return false
 	}
@@ -438,8 +438,8 @@ func FieldModesLoosened(before, after []string) bool {
 }
 
 // RoleGrantsAfterEdit 编辑保存后角色授出的内容：请求里没有提交的部分保持原样。MenuIds 需要是补齐上级目录后的结果。
-func RoleGrantsAfterEdit(before *model.RolePermissionSnapshot, req *model.RoleEditInput) roleGrants {
-	grants := roleGrants{
+func RoleGrantsAfterEdit(before *model.RolePermissionSnapshot, req *model.RoleUpdateInput) RoleGrants {
+	grants := RoleGrants{
 		MenuIds:          gconv.Int64s(before.MenuIds),
 		DataScope:        req.DataScope,
 		DeptIds:          gconv.Int64s(before.Role.DeptIds),

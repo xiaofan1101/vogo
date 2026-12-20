@@ -50,7 +50,7 @@ func validateRefundRequestID(requestID string) error {
 	return nil
 }
 
-func (s *sCommerce) RefundList(ctx context.Context, req *model.CommerceRefundListInput) (*model.CommerceRefundListOutput, error) {
+func (s *Service) RefundList(ctx context.Context, req *model.CommerceRefundListInput) (*model.CommerceRefundListOutput, error) {
 	query := pgmodel.Public(ctx, dao.TenantRefund).As("r")
 	if req.TenantId != "" {
 		query = query.Where("r.tenant_id", req.TenantId)
@@ -92,7 +92,7 @@ func (p commerceRefundPlan) providerRequest() paymentProviderRefundRequest {
 	return paymentProviderRefundRequest{RefundNo: p.Id, OrderNo: p.OrderNo, ProviderTradeNo: p.ProviderTradeNo, AmountCents: p.AmountCents, OrderAmountCents: p.OrderAmountCents, Currency: p.Currency, Reason: p.Reason}
 }
 
-func (s *sCommerce) RefundCreate(ctx context.Context, req *model.CommerceRefundCreateInput) (*model.CommerceRefundCreateOutput, error) {
+func (s *Service) RefundCreate(ctx context.Context, req *model.CommerceRefundCreateInput) (*model.CommerceRefundCreateOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}

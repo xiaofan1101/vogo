@@ -76,7 +76,7 @@ type connectionTimeouts struct {
 
 func currentConnectionTimeouts() connectionTimeouts {
 	// 三个值从同一份快照读：心跳间隔必须小于读超时，分开读可能赶上快照更新拿到新旧混合的值。
-	seconds := systemconfig.Config().PlatformRuntimeInts(systemconfig.AgentReadTimeoutSecondsKey,
+	seconds := configSvc.PlatformRuntimeInts(systemconfig.AgentReadTimeoutSecondsKey,
 		systemconfig.AgentWriteTimeoutSecondsKey, systemconfig.AgentPingIntervalSecondsKey)
 	return connectionTimeouts{
 		read:  time.Duration(seconds[0]) * time.Second,
@@ -105,25 +105,27 @@ func connectionDrainPeriod() time.Duration {
 // connectionRatePerMinute 是每个来源每分钟允许的长连接握手次数。一个任务 Agent 有 6 个通道，各占一条长连接；
 // 默认 600 允许同一出口地址后约 100 个 Agent 在一分钟内全部重连，更多 Agent 共用出口时按部署规模调大。
 func connectionRatePerMinute() int {
-	return systemconfig.Config().PlatformRuntimeInt(systemconfig.AgentConnectionRatePerMinuteKey)
+	return configSvc.PlatformRuntimeInt(systemconfig.AgentConnectionRatePerMinuteKey)
 }
 
 // maxConnections 是网关同时保持的 TCP 连接数上限（含 TLS 握手中的连接），默认 10000 约是 1600 个 Agent 的长连接；
 // 超出时新连接在内核队列里等待，不再占用文件描述符，避免拖垮同进程的管理接口。
 func maxConnections() int {
-	return systemconfig.Config().PlatformRuntimeInt(systemconfig.AgentMaxConnectionsKey)
+	return configSvc.PlatformRuntimeInt(systemconfig.AgentMaxConnectionsKey)
 }
 
 // enrollmentRatePerMinute 是每个来源每分钟允许的接入请求（首次接入、带票据接入、证书续期）次数。
 func enrollmentRatePerMinute() int {
-	return systemconfig.Config().PlatformRuntimeInt(systemconfig.AgentEnrollmentRatePerMinuteKey)
+	return configSvc.PlatformRuntimeInt(systemconfig.AgentEnrollmentRatePerMinuteKey)
 }
 
 // pendingEnrollmentLimit 是每个租户最多保留的待审批节点数。
 func pendingEnrollmentLimit() int {
-	return systemconfig.Config().PlatformRuntimeInt(systemconfig.AgentPendingLimitPerTenantKey)
+	return configSvc.PlatformRuntimeInt(systemconfig.AgentPendingLimitPerTenantKey)
 }
 
 func platformSeconds(key string) time.Duration {
-	return time.Duration(systemconfig.Config().PlatformRuntimeInt(key)) * time.Second
+	return time.Duration(configSvc.PlatformRuntimeInt(key)) * time.Second
 }
+
+var configSvc = systemconfig.New()

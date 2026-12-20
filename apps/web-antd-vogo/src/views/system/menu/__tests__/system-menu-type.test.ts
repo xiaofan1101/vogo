@@ -9,7 +9,11 @@ import MenuEdit from '../edit.vue';
 
 const api = vi.hoisted(() => ({ edit: vi.fn(), list: vi.fn() }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
-vi.mock('#/api/system/menu', () => ({ editMenuApi: api.edit, getMenuListApi: api.list }));
+vi.mock('#/api/system/menu', () => ({
+  createMenuApi: api.edit,
+  updateMenuApi: api.edit,
+  getMenuListApi: api.list,
+}));
 
 const cleanup: (() => void)[] = [];
 

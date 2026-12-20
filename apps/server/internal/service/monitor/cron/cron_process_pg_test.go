@@ -24,7 +24,7 @@ func TestCronProcessKillPreservesQueueAndDoesNotReplayUnknownPostgres(t *testing
 	dir := t.TempDir()
 	const first = "process-crash-request-0001"
 	const second = "process-queued-request-0002"
-	if err := Cron().RunNow(ctx, id, first); err != nil {
+	if err := NewCronService().RunNow(ctx, id, first); err != nil {
 		t.Fatal(err)
 	}
 	env := map[string]string{"VOGO_CRON_PROCESS_TENANT": tenant, "VOGO_CRON_PROCESS_HANDLER": handler, "VOGO_CRON_PROCESS_DIR": dir, "VOGO_CRON_PROCESS_MODE": "hold"}
@@ -32,7 +32,7 @@ func TestCronProcessKillPreservesQueueAndDoesNotReplayUnknownPostgres(t *testing
 	processcheck.WaitFile(t, filepath.Join(dir, "entered"))
 	crashed.Kill(t)
 	killedAt := time.Now()
-	if err := Cron().RunNow(ctx, id, second); err != nil {
+	if err := NewCronService().RunNow(ctx, id, second); err != nil {
 		t.Fatal(err)
 	}
 	env["VOGO_CRON_PROCESS_MODE"] = "complete"
@@ -75,7 +75,7 @@ func TestCronProcessWorker(t *testing.T) {
 	tenant, dir := os.Getenv("VOGO_CRON_PROCESS_TENANT"), os.Getenv("VOGO_CRON_PROCESS_DIR")
 	ctx, cancel := context.WithTimeout(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant}), 90*time.Second)
 	defer cancel()
-	engine := &sCronEngine{registry: map[string]CronFunc{}, slots: make(chan struct{}, cronWorkerLimit)}
+	engine := &CronEngineService{registry: map[string]CronFunc{}, slots: make(chan struct{}, cronWorkerLimit)}
 	engine.Register(os.Getenv("VOGO_CRON_PROCESS_HANDLER"), func(ctx context.Context) error {
 		file, err := os.OpenFile(filepath.Join(dir, "effects"), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 		if err != nil {

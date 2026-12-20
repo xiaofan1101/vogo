@@ -27,7 +27,7 @@ import (
 )
 
 // GetQuotas 获取租户配额信息（含套餐默认值、覆盖值、当前用量）
-func (s *sTenantRuntime) GetQuotas(ctx context.Context, tenantId, packageId string) ([]model.TenantQuotaInfo, error) {
+func (s *Service) GetQuotas(ctx context.Context, tenantId, packageId string) ([]model.TenantQuotaInfo, error) {
 	// 查询套餐默认值
 	var pkg struct {
 		MaxUsers   int64 `json:"maxUsers"`
@@ -204,11 +204,11 @@ func normalizeTenantHost(host string) string {
 }
 
 // QuotaLimit 返回租户配额上限（租户覆盖值优先，否则取套餐值），0 表示不限。
-func (s *sTenantRuntime) QuotaLimit(ctx context.Context, tenantId, key string) (int64, error) {
+func (s *Service) QuotaLimit(ctx context.Context, tenantId, key string) (int64, error) {
 	return s.getEffectiveQuotaLimit(ctx, tenantId, key)
 }
 
-func (s *sTenantRuntime) getEffectiveQuotaLimit(ctx context.Context, tenantId, key string) (int64, error) {
+func (s *Service) getEffectiveQuotaLimit(ctx context.Context, tenantId, key string) (int64, error) {
 	if _, err := QuotaColumn(key); err != nil {
 		return 0, err
 	}
@@ -246,7 +246,7 @@ func (s *sTenantRuntime) getEffectiveQuotaLimit(ctx context.Context, tenantId, k
 	return row.Limit, nil
 }
 
-func (s *sTenantRuntime) getQuotaUsage(ctx context.Context, tenantId, key string) (int64, error) {
+func (s *Service) getQuotaUsage(ctx context.Context, tenantId, key string) (int64, error) {
 	switch key {
 	case "max_users":
 		table, err := tenancy.Service().QualifiedTable(ctx, tenantId, "admin_user")
@@ -281,16 +281,16 @@ func (s *sTenantRuntime) getQuotaUsage(ctx context.Context, tenantId, key string
 }
 
 // EnsureQuotaAvailable 校验租户配额，delta 使用配额单位：用户/应用为数量，存储为 MB。
-func (s *sTenantRuntime) EnsureQuotaAvailable(ctx context.Context, tenantId, key string, delta int64) error {
+func (s *Service) EnsureQuotaAvailable(ctx context.Context, tenantId, key string, delta int64) error {
 	if delta <= 0 {
 		return nil
 	}
 
-	limit, err := Service().getEffectiveQuotaLimit(ctx, tenantId, key)
+	limit, err := s.getEffectiveQuotaLimit(ctx, tenantId, key)
 	if err != nil {
 		return err
 	}
-	usage, err := Service().getQuotaUsage(ctx, tenantId, key)
+	usage, err := s.getQuotaUsage(ctx, tenantId, key)
 	if err != nil {
 		return err
 	}
@@ -301,7 +301,7 @@ func (s *sTenantRuntime) EnsureQuotaAvailable(ctx context.Context, tenantId, key
 }
 
 // PublicConfig 获取登录页可公开读取的租户品牌配置。
-func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPublicConfigInput) (*model.TenantPublicConfigOutput, error) {
+func (s *Service) PublicConfig(ctx context.Context, req *model.TenantPublicConfigInput) (*model.TenantPublicConfigOutput, error) {
 	host := normalizeTenantHost(req.Host)
 	if host == "" {
 		host = normalizeTenantHost(bizctx.Host(ctx))
@@ -340,21 +340,21 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 	if row.Status == consts.TenantStatusDisabled && result.TenantId != consts.DefaultTenantId {
 		return nil, inputerror.Invalid("tenant.disabled")
 	}
-	if err := Service().applyPublicSystemConfig(ctx, &result); err != nil {
+	if err := s.applyPublicSystemConfig(ctx, &result); err != nil {
 		g.Log().Warningf(ctx, "加载租户公开系统配置失败 error=%s", safelog.DiagnosticError(err))
 	}
 	applyPublicProfile(ctx, &result)
 	return &result, nil
 }
 
-func (s *sTenantRuntime) applyPublicSystemConfig(ctx context.Context, result *model.TenantPublicConfigOutput) error {
+func (s *Service) applyPublicSystemConfig(ctx context.Context, result *model.TenantPublicConfigOutput) error {
 	return tenancy.Service().WithTenantContext(ctx, result.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		result.AdminEntryEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", true)
-		result.DefaultHomePath = systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "/analytics")
-		result.RememberAccountEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", true)
+		result.AdminEntryEnabled = s.configSvc.RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", true)
+		result.DefaultHomePath = s.configSvc.RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "/analytics")
+		result.RememberAccountEnabled = s.configSvc.RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", true)
 		result.LoginCaptchaRequired = systemconfig.AdminLoginCaptchaModeTx(ctx, tx, result.TenantId) == systemconfig.LoginCaptchaAlways
 		// 备份恢复等路径可能绕过写入校验，读取时把非法模板回退为默认模板。
-		result.Template = systemconfig.NormalizeSiteTemplate(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate))
+		result.Template = systemconfig.NormalizeSiteTemplate(s.configSvc.RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate))
 		return nil
 	})
 }
@@ -362,7 +362,7 @@ func (s *sTenantRuntime) applyPublicSystemConfig(ctx context.Context, result *mo
 // applyPublicProfile 写入租户生效的品牌与页脚信息。备案号跟着域名走：没有绑定自有域名的租户在平台域名下访问，
 // 未填写时使用平台的备案号。版权所有方为空时使用系统名称；读取失败时只保留默认的系统名称。
 func applyPublicProfile(ctx context.Context, result *model.TenantPublicConfigOutput) {
-	profile, err := systemconfig.Config().PublicProfileForTenant(ctx, result.TenantId)
+	profile, err := configSvc.PublicProfileForTenant(ctx, result.TenantId)
 	if err != nil {
 		g.Log().Warningf(ctx, "加载租户品牌与页脚失败 error=%s", safelog.DiagnosticError(err))
 		systemName, _ := systemconfig.DefinitionFor(systemconfig.BrandSystemNameKey)
@@ -395,12 +395,12 @@ func buildTenantPublicConfigQuery(where string) string {
 }
 
 // NotifyQuotaThreshold 在租户达到 80/90/100 配额阈值时生成一次通知。
-func (s *sTenantRuntime) NotifyQuotaThreshold(ctx context.Context, tenantId, key string) error {
-	limit, err := Service().getEffectiveQuotaLimit(ctx, tenantId, key)
+func (s *Service) NotifyQuotaThreshold(ctx context.Context, tenantId, key string) error {
+	limit, err := s.getEffectiveQuotaLimit(ctx, tenantId, key)
 	if err != nil {
 		return err
 	}
-	usage, err := Service().getQuotaUsage(ctx, tenantId, key)
+	usage, err := s.getQuotaUsage(ctx, tenantId, key)
 	if err != nil {
 		return err
 	}
@@ -456,12 +456,18 @@ func quotaDisplayName(key string) any {
 	}
 }
 
-type sTenantRuntime struct{}
+type Service struct {
+	configSvc *systemconfig.Service
+}
 
-func Service() *sTenantRuntime { return &sTenantRuntime{} }
+func New() *Service {
+	return &Service{
+		configSvc: systemconfig.New(),
+	}
+}
 
 // Stats 获取租户统计
-func (s *sTenantRuntime) Stats(ctx context.Context, tenantId string) (*model.TenantStatsOutput, error) {
+func (s *Service) Stats(ctx context.Context, tenantId string) (*model.TenantStatsOutput, error) {
 	var result model.TenantStatsOutput
 
 	// 用户数
@@ -492,3 +498,5 @@ func (s *sTenantRuntime) Stats(ctx context.Context, tenantId string) (*model.Ten
 
 	return &result, nil
 }
+
+var configSvc = systemconfig.New()

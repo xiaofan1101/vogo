@@ -102,8 +102,8 @@ func GetStatus(ctx context.Context) (Status, error) {
 		NodeProbes: nodeProbes(ref, nodes), OnlineNodes: online, MasterKeys: holdings, LocalKeys: localKeys, LocalKeyDir: envelope.LocalKeyDir()}, nil
 }
 
-// SaveInput 是保存加密配置的输入；Password、Code 是当前账号的密码和两步验证码（开了两步验证才需要）。
-type SaveInput struct {
+// UpdateInput 是保存加密配置的输入；Password、Code 是当前账号的密码和两步验证码（开了两步验证才需要）。
+type UpdateInput struct {
 	Master              envelope.MasterKeyConfig
 	ReuseSeconds        int64
 	MaxUses             int64
@@ -117,9 +117,9 @@ type SaveInput struct {
 	Code            string
 }
 
-// Save 校验、自检后保存加密配置。主密钥变了：旧的进历史主密钥（继续用来解开旧信封），签名密钥改用新主密钥加密；
+// Update 校验、自检后保存加密配置。主密钥变了：旧的进历史主密钥（继续用来解开旧信封），签名密钥改用新主密钥加密；
 // 第一次配置时生成签名密钥。保存后给全部平台管理员发站内信。
-func Save(ctx context.Context, in SaveInput) error {
+func Update(ctx context.Context, in UpdateInput) error {
 	if err := operlog.Require(ctx); err != nil {
 		return err
 	}
@@ -217,7 +217,7 @@ func normalizeMaster(ctx context.Context, in envelope.MasterKeyConfig) (envelope
 	}
 }
 
-func checkNumbers(in SaveInput) error {
+func checkNumbers(in UpdateInput) error {
 	checks := []struct {
 		name          string
 		value, lo, hi int64

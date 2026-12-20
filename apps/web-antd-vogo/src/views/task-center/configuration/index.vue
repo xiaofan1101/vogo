@@ -9,8 +9,8 @@ import { message } from 'ant-design-vue';
 import {
   getTaskAgentConfigurationsApi,
   getTaskEnvironmentOptionsApi,
-  saveTaskAgentConfigurationApi,
   setTaskAgentConfigurationStatusApi,
+  updateTaskAgentConfigurationApi,
 } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import FormDrawer from '#/components/form-drawer.vue';
@@ -173,7 +173,7 @@ async function saveConfiguration() {
   }
   saving.value = true;
   try {
-    await saveTaskAgentConfigurationApi({ ...form, settings });
+    await updateTaskAgentConfigurationApi({ ...form, settings });
     message.success($t('task-center.configuration.saved'));
     editorOpen.value = false;
     await Promise.all([loadConfigurations(), loadEnvironments()]);

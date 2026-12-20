@@ -100,7 +100,7 @@ func clientConditionalConfigReader(ctx context.Context, tx gdb.TX, identity mode
 		sqls, err := gdb.CatchSQL(ctx, func(ctx context.Context) error {
 			return tx.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 				var readErr error
-				output, readErr = ConfigCenter().clientConfigInTenant(ctx, tx, identity, model.ConfigCenterClientConfigInput{
+				output, readErr = New().clientConfigInTenant(ctx, tx, identity, model.ConfigCenterClientConfigInput{
 					AppCode: identity.AppCode, Namespace: "application", ClientIp: ip, ReleaseKey: releaseKey, IfNoneMatch: ifNoneMatch,
 				})
 				return readErr
@@ -164,7 +164,7 @@ func TestClientConfigWithCurrentReleaseKeySkipsSnapshotPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err = ConfigCenter().clientConfigInTenant(ctx, tx, restarted, model.ConfigCenterClientConfigInput{
+		if _, err = New().clientConfigInTenant(ctx, tx, restarted, model.ConfigCenterClientConfigInput{
 			AppCode: identity.AppCode, Namespace: "application", ClientIp: "10.0.0.2", ReleaseKey: current.ReleaseKey,
 		}); err != nil {
 			return err

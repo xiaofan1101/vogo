@@ -97,14 +97,18 @@ type DeptItem struct {
 
 type DeptListOutput []DeptItem
 
-type DeptEditInput struct {
-	Id   int64
+type DeptCreateInput struct {
 	Pid  int64
 	Name string
 	// LeaderUserId 为 0 表示不指定负责人。
 	LeaderUserId int64
 	Status       int
 	Remark       string
+}
+
+type DeptUpdateInput struct {
+	Id int64
+	DeptCreateInput
 }
 
 type PostListInput struct {
@@ -133,13 +137,17 @@ type PostListOutput struct {
 	Total int
 }
 
-type PostEditInput struct {
-	Id     int64
+type PostCreateInput struct {
 	Name   string
 	Code   string
 	Status int
 	Sort   *int
 	Remark string
+}
+
+type PostUpdateInput struct {
+	Id int64
+	PostCreateInput
 }
 
 type DictDataListInput struct {
@@ -185,8 +193,7 @@ type DictDataListOutput struct {
 	Inherited bool
 }
 
-type DictDataEditInput struct {
-	Id        int64
+type DictDataCreateInput struct {
 	DictType  string
 	Label     string
 	Value     string
@@ -196,6 +203,11 @@ type DictDataEditInput struct {
 	Status    int
 	Sort      *int
 	Remark    string
+}
+
+type DictDataUpdateInput struct {
+	Id int64
+	DictDataCreateInput
 }
 
 type DictTypeListInput struct {
@@ -226,12 +238,16 @@ type DictTypeListOutput struct {
 	Total int
 }
 
-type DictTypeEditInput struct {
-	Id     int64
+type DictTypeCreateInput struct {
 	Name   string
 	Type   string
 	Status int
 	Remark string
+}
+
+type DictTypeUpdateInput struct {
+	Id int64
+	DictTypeCreateInput
 }
 
 // 配置值来源：租户自己设置、继承平台、使用默认值。
@@ -276,8 +292,8 @@ type ConfigGroup struct {
 	Title string
 }
 
-// ConfigSaveInput 一次保存整页配置；Reset 中的配置删除租户自己的值，恢复继承或默认值。
-type ConfigSaveInput struct {
+// ConfigUpdateInput 一次保存整页配置；Reset 中的配置删除租户自己的值，恢复继承或默认值。
+type ConfigUpdateInput struct {
 	Values map[string]string
 	Reset  []string
 	// ResolveClientIPWithProxies 按给定的可信代理重新识别这次保存请求的客户端 IP，改可信代理时用来防止保存人把自己锁在
@@ -346,8 +362,7 @@ type CronListOutput struct {
 	Total int
 }
 
-type CronEditInput struct {
-	Id             int64
+type CronCreateInput struct {
 	Name           string
 	GroupName      string
 	InvokeTarget   string
@@ -356,6 +371,11 @@ type CronEditInput struct {
 	Concurrent     bool
 	Status         int
 	Remark         string
+}
+
+type CronUpdateInput struct {
+	Id int64
+	CronCreateInput
 }
 
 type NoticeListInput struct {
@@ -389,9 +409,8 @@ type NoticeListOutput struct {
 	Total int
 }
 
-type NoticeEditInput struct {
+type NoticeCreateInput struct {
 	DeliverySettings *NoticeDeliverySettings
-	Id               int64
 	Title            string
 	Content          string
 	Type             int
@@ -399,6 +418,11 @@ type NoticeEditInput struct {
 	TargetIds        []int64
 	Status           int
 	Remark           string
+}
+
+type NoticeUpdateInput struct {
+	Id int64
+	NoticeCreateInput
 }
 
 type DashboardStatsOutput struct {

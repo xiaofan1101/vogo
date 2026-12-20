@@ -26,9 +26,15 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemattachment "vogo/internal/service/system/attachment"
+	configservice "vogo/internal/service/system/config"
+	runtimeservice "vogo/internal/service/tenant/runtime"
 )
 
-type sMember struct{}
+type MemberService struct {
+	attachmentSvc    *systemattachment.Service
+	configSvc        *configservice.Service
+	tenantRuntimeSvc *runtimeservice.Service
+}
 
 const (
 	memberAvatarMaxBytes          int64 = 2 * 1024 * 1024
@@ -47,10 +53,12 @@ var memberAvatarMIMEByExtension = map[string]string{
 	".webp": "image/webp",
 }
 
-var memberService = &sMember{}
-
-func Member() *sMember {
-	return memberService
+func NewMemberService() *MemberService {
+	return &MemberService{
+		attachmentSvc:    systemattachment.Default(),
+		configSvc:        configservice.New(),
+		tenantRuntimeSvc: runtimeservice.New(),
+	}
 }
 
 func normalizeMemberIdentity(identity string) string {
@@ -230,7 +238,7 @@ func memberAvatarURL(ctx context.Context, tenantId string, attachmentId int64) s
 	if attachmentId <= 0 {
 		return ""
 	}
-	result, err := systemattachment.Attachment().SignUrlForTenant(ctx, tenantId, attachmentId)
+	result, err := systemattachment.Default().SignUrlForTenant(ctx, tenantId, attachmentId)
 	if err != nil {
 		g.Log().Warningf(ctx, "生成会员头像访问地址失败: attachment_id=%d error=%s", attachmentId, safelog.DiagnosticError(err))
 		return ""
@@ -238,7 +246,7 @@ func memberAvatarURL(ctx context.Context, tenantId string, attachmentId int64) s
 	return result.URL
 }
 
-func (s *sMember) UploadAvatar(ctx context.Context, input *model.MemberAvatarUploadInput) (*model.MemberAvatarUploadOutput, error) {
+func (s *MemberService) UploadAvatar(ctx context.Context, input *model.MemberAvatarUploadInput) (*model.MemberAvatarUploadOutput, error) {
 	var file *multipart.FileHeader
 	if input != nil {
 		file = input.File
@@ -246,11 +254,11 @@ func (s *sMember) UploadAvatar(ctx context.Context, input *model.MemberAvatarUpl
 	if err := validateMemberAvatarUpload(file); err != nil {
 		return nil, err
 	}
-	attachmentId, err := systemattachment.Attachment().Upload(ctx, &model.AttachmentUploadInput{File: file})
+	attachmentId, err := s.attachmentSvc.Upload(ctx, &model.AttachmentUploadInput{File: file})
 	if err != nil {
 		return nil, err
 	}
-	signed, err := systemattachment.Attachment().SignUrlForTenant(ctx, bizctx.TenantIDOrDefault(ctx), attachmentId)
+	signed, err := s.attachmentSvc.SignUrlForTenant(ctx, bizctx.TenantIDOrDefault(ctx), attachmentId)
 	if err != nil {
 		g.Log().Warningf(ctx, "生成会员头像访问地址失败: attachment_id=%d error=%s", attachmentId, safelog.DiagnosticError(err))
 		return &model.MemberAvatarUploadOutput{AttachmentId: attachmentId}, nil

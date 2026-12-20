@@ -7,7 +7,7 @@ import ProfileLockScreenSetting from '../lock-screen-setting.vue';
 
 const api = vi.hoisted(() => ({
   getLockScreenPreferencesApi: vi.fn(),
-  saveLockScreenPreferencesApi: vi.fn(async () => undefined),
+  updateLockScreenPreferencesApi: vi.fn(async () => undefined),
 }));
 
 vi.mock('#/locales', () => ({
@@ -79,7 +79,7 @@ describe('profile lock screen setting', () => {
     host.querySelector<HTMLButtonElement>('button.ant-btn-primary')!.click();
     await settle();
 
-    expect(api.saveLockScreenPreferencesApi).toHaveBeenCalledWith({
+    expect(api.updateLockScreenPreferencesApi).toHaveBeenCalledWith({
       autoLockMinutes: null,
       settings: expect.objectContaining({ color: '#0f766e', mode: 'color' }),
     });
@@ -89,7 +89,7 @@ describe('profile lock screen setting', () => {
     host.querySelector<HTMLButtonElement>('button.ant-btn-primary')!.click();
     await settle();
 
-    expect(api.saveLockScreenPreferencesApi).toHaveBeenLastCalledWith({
+    expect(api.updateLockScreenPreferencesApi).toHaveBeenLastCalledWith({
       autoLockMinutes: null,
       settings: null,
     });
@@ -124,7 +124,7 @@ describe('profile lock screen setting', () => {
     host.querySelector<HTMLButtonElement>('button.ant-btn-primary')!.click();
     await settle();
 
-    expect(api.saveLockScreenPreferencesApi).toHaveBeenCalledWith({
+    expect(api.updateLockScreenPreferencesApi).toHaveBeenCalledWith({
       autoLockMinutes: 5,
       settings: null,
     });

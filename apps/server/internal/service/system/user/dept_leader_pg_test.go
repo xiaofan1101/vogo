@@ -23,10 +23,10 @@ import (
 func TestDeptLeaderLinksTenantUserPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		name := fmt.Sprintf("负责人部门_%d", snowflake.GenID())
-		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Name: name, LeaderUserId: f.User, Status: 1}); err != nil {
+		if err := systemorg.NewDeptService().Create(ctx, &model.DeptCreateInput{Name: name, LeaderUserId: f.User, Status: 1}); err != nil {
 			return err
 		}
-		tree, err := systemorg.Dept().List(ctx)
+		tree, err := systemorg.NewDeptService().List(ctx)
 		if err != nil {
 			return err
 		}
@@ -35,11 +35,11 @@ func TestDeptLeaderLinksTenantUserPostgres(t *testing.T) {
 			t.Fatalf("department must show its leader user, got %#v", dept)
 		}
 
-		err = systemorg.Dept().Edit(ctx, &model.DeptEditInput{Name: name + "_x", LeaderUserId: snowflake.GenID(), Status: 1})
+		err = systemorg.NewDeptService().Create(ctx, &model.DeptCreateInput{Name: name + "_x", LeaderUserId: snowflake.GenID(), Status: 1})
 		if err == nil || !strings.Contains(err.Error(), "负责人不存在") {
 			t.Fatalf("a leader outside the tenant must be rejected, got %v", err)
 		}
-		err = User().Delete(ctx, []int64{f.User})
+		err = Default().Delete(ctx, []int64{f.User})
 		if err == nil || !strings.Contains(err.Error(), "部门负责人") {
 			t.Fatalf("deleting a department leader must ask to change the leader first, got %v", err)
 		}
@@ -79,9 +79,9 @@ func TestUserDeleteWaitsForAnUncommittedDeptLeaderPostgres(t *testing.T) {
 	leader := committedTenantAccount(t, ct)
 
 	deleteErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, _ gdb.TX) error {
-		return systemorg.Dept().Edit(txCtx, &model.DeptEditInput{Name: "并发负责人部门", LeaderUserId: leader, Status: consts.StatusEnabled})
+		return systemorg.NewDeptService().Create(txCtx, &model.DeptCreateInput{Name: "并发负责人部门", LeaderUserId: leader, Status: consts.StatusEnabled})
 	}, func() error {
-		return User().Delete(ctx, []int64{leader})
+		return Default().Delete(ctx, []int64{leader})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -103,9 +103,9 @@ func TestDeptLeaderWaitsForAnUncommittedUserDeletePostgres(t *testing.T) {
 	leader := committedTenantAccount(t, ct)
 
 	editErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, _ gdb.TX) error {
-		return User().Delete(txCtx, []int64{leader})
+		return Default().Delete(txCtx, []int64{leader})
 	}, func() error {
-		return systemorg.Dept().Edit(ctx, &model.DeptEditInput{Name: "并发负责人部门", LeaderUserId: leader, Status: consts.StatusEnabled})
+		return systemorg.NewDeptService().Create(ctx, &model.DeptCreateInput{Name: "并发负责人部门", LeaderUserId: leader, Status: consts.StatusEnabled})
 	})
 	if err != nil {
 		t.Fatal(err)

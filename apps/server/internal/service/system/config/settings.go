@@ -22,7 +22,7 @@ import (
 
 // Settings 返回当前租户在系统配置页可维护的配置及其生效值。
 // 平台级配置只对平台租户可见；租户没有设置的可继承配置显示平台值。
-func (s *sConfig) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
+func (s *Service) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	defs := visibleDefinitions(tenant)
 	keys := make([]string, 0, len(defs))
@@ -115,8 +115,8 @@ func CheckMfaRequirement(ctx context.Context) error {
 	return nil
 }
 
-// SaveSettings 在一个事务里保存整页配置，任一项无效时全部不写入；保存后应用进程级配置。
-func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) error {
+// UpdateSettings 在一个事务里保存整页配置，任一项无效时全部不写入；保存后应用进程级配置。
+func (s *Service) UpdateSettings(ctx context.Context, in model.ConfigUpdateInput) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	changed := make([]string, 0, len(in.Values)+len(in.Reset))
 	for key, value := range in.Values {
@@ -284,7 +284,7 @@ func definitionSort(key string) int {
 	return 0
 }
 
-func (s *sConfig) tenantValues(ctx context.Context, tenant string, keys []string) (map[string]string, error) {
+func (s *Service) tenantValues(ctx context.Context, tenant string, keys []string) (map[string]string, error) {
 	values := map[string]string{}
 	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
@@ -295,12 +295,12 @@ func (s *sConfig) tenantValues(ctx context.Context, tenant string, keys []string
 }
 
 // PlatformValues 在独立的平台事务中批量读取平台配置（不套默认值，库里没有的键不在结果里），调用方在租户事务里也能用。
-func (s *sConfig) PlatformValues(ctx context.Context, keys []string) (map[string]string, error) {
+func (s *Service) PlatformValues(ctx context.Context, keys []string) (map[string]string, error) {
 	return s.platformValues(ctx, keys)
 }
 
 // platformValues 在独立的平台事务中批量读取平台配置，不改变调用方事务的租户上下文。
-func (s *sConfig) platformValues(ctx context.Context, keys []string) (map[string]string, error) {
+func (s *Service) platformValues(ctx context.Context, keys []string) (map[string]string, error) {
 	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
 	if err != nil {
 		return nil, err
@@ -336,7 +336,7 @@ func localizedOptions(ctx context.Context, def Definition) []model.ConfigOption 
 }
 
 // Groups 返回出现在这些配置里的分组，按配置页的分组顺序，标题按请求语言翻译。
-func (s *sConfig) Groups(ctx context.Context, settings []model.ConfigSetting) []model.ConfigGroup {
+func (s *Service) Groups(ctx context.Context, settings []model.ConfigSetting) []model.ConfigGroup {
 	present := make(map[string]bool, len(ConfigGroups))
 	for _, setting := range settings {
 		present[setting.Group] = true

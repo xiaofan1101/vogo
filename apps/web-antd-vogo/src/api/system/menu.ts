@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { SiblingOrder } from '#/api/core/sibling-order';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { requestClient } from '#/api/request';
 import { stepUpPost } from '#/api/step-up';
@@ -60,9 +61,14 @@ export async function getMenuListApi() {
   return requestClient.get<MenuApi.Item[]>('/admin/menu/list');
 }
 
-/** 编辑菜单 */
-export async function editMenuApi(data: MenuApi.EditParams) {
-  return stepUpPost('/admin/menu/edit', data);
+/** 新增菜单 */
+export async function createMenuApi(data: CreatePayload<MenuApi.EditParams>) {
+  return stepUpPost('/admin/menu/create', data);
+}
+
+/** 修改菜单 */
+export async function updateMenuApi(data: UpdatePayload<MenuApi.EditParams>) {
+  return stepUpPost('/admin/menu/update', data);
 }
 
 /** 删除菜单 */

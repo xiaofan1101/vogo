@@ -7,7 +7,11 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { getMenuListApi } from '#/api/system/menu';
-import { editTenantPackageApi, getTenantPackageDetailApi } from '#/api/tenant/package';
+import {
+  createTenantPackageApi,
+  getTenantPackageDetailApi,
+  updateTenantPackageApi,
+} from '#/api/tenant/package';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
@@ -141,10 +145,13 @@ async function handleOk() {
   if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
-    await editTenantPackageApi({
+    const { id: recordId, ...writeFields } = {
       ...formState.value,
       menuIds: getAllCheckedKeys(checkedKeys.value, halfCheckedKeys.value),
-    });
+    };
+    await (recordId
+      ? updateTenantPackageApi({ ...writeFields, id: recordId })
+      : createTenantPackageApi(writeFields));
     message.success($t('tenant.common.operationSuccess'));
     open.value = false;
     emit('success');

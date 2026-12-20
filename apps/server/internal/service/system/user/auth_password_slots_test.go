@@ -75,7 +75,7 @@ func TestResetPasswordRejectsTooManyTargets(t *testing.T) {
 		ids[i] = int64(i + 1)
 	}
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 999999})
-	if err := User().ResetPassword(ctx, ids, "Too-Many-9274!", ""); err == nil || !strings.Contains(err.Error(), "一次最多重置") {
+	if err := Default().ResetPassword(ctx, ids, "Too-Many-9274!", ""); err == nil || !strings.Contains(err.Error(), "一次最多重置") {
 		t.Fatalf("resetting more than %d accounts at once must be rejected, got %v", resetPasswordMaxTargets, err)
 	}
 }
@@ -96,14 +96,14 @@ func TestLocalLoginAndPasswordChangeWaitForAPasswordSlotPostgres(t *testing.T) {
 	t.Cleanup(func() { systemcredential.LoginPasswordSlots = previous })
 
 	username := fmt.Sprintf("slot_login_%d", snowflake.GenID())
-	_, err = systemauth.Auth().Login(bizfixture.LoginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: "Slot-Check-9274!"})
+	_, err = systemauth.New().Login(bizfixture.LoginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: "Slot-Check-9274!"})
 	if err == nil || !strings.Contains(err.Error(), "请求较多") {
 		t.Fatalf("a local login must wait for a password slot, got %v", err)
 	}
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		id := snowflake.GenID()
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
-		if err := User().ChangePassword(ctx, "Old-Slot-9274!", "New-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "请求较多") {
+		if err := Default().ChangePassword(ctx, "Old-Slot-9274!", "New-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "请求较多") {
 			return fmt.Errorf("changing the password must wait for a password slot, got %v", err)
 		}
 		return nil

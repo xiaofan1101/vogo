@@ -43,22 +43,22 @@ func loginCallbackRejected(err error) bool {
 	return err != nil && err.Error() == i18n.Text(i18n.Default, identityCallbackUntrustedKey, nil)
 }
 
-func callbackOIDCSource(name, redirect string) model.IdentitySourceInput {
+func callbackOIDCSource(name, redirect string) model.IdentitySourceCreateInput {
 	cfg := directory.Config{Kind: "oidc", AppID: "app", Secret: "secret", IssuerURL: "https://id.example", RedirectURL: redirect,
 		Federation: &directory.FederationConfig{AuthorizationURL: "https://id.example/authorize", TokenURL: "https://id.example/token", UserInfoURL: "https://id.example/me", Fields: directory.ClaimMapping{Subject: "/sub"}}}
-	return model.IdentitySourceInput{Name: name, Kind: "oidc", Status: 2, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: cfg}
+	return model.IdentitySourceCreateInput{Name: name, Kind: "oidc", Status: 2, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: cfg}
 }
 
-func callbackSAMLSource(name, redirect, acs string) (model.IdentitySourceInput, error) {
+func callbackSAMLSource(name, redirect, acs string) (model.IdentitySourceCreateInput, error) {
 	idp := directory.Config{Kind: "saml", Federation: &directory.FederationConfig{}}
 	if err := directory.PrepareSAML(&idp); err != nil {
-		return model.IdentitySourceInput{}, err
+		return model.IdentitySourceCreateInput{}, err
 	}
 	cfg := directory.Config{Kind: "saml", IssuerURL: "https://id.example", RedirectURL: redirect, Federation: &directory.FederationConfig{
 		Fields: directory.ClaimMapping{Groups: "groups"},
 		SAML:   directory.SAMLConfig{ACSURL: acs, SSOURL: "https://id.example/sso", IDPCert: idp.Federation.SAML.Certificate},
 	}}
-	return model.IdentitySourceInput{Name: name, Kind: "saml", Status: 2, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: cfg}, nil
+	return model.IdentitySourceCreateInput{Name: name, Kind: "saml", Status: 2, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: cfg}, nil
 }
 
 // useAllowedOrigins 把后台配置的跨域白名单（平台的前端地址）换成 origins，测试结束恢复。
@@ -76,39 +76,39 @@ func TestIdentityCallbackIgnoresForgedHostPostgres(t *testing.T) {
 	useAllowedOrigins(t, callbackPlatformOrigin, "https://"+callbackOtherDomain)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "evil.example"})
-		if _, err := IdentitySource().Save(ctx, callbackOIDCSource("forged oidc", "https://evil.example/auth/identity-callback")); !callbackRejected(err) {
+		if _, err := New().Create(ctx, callbackOIDCSource("forged oidc", "https://evil.example/auth/identity-callback")); !callbackRejected(err) {
 			return fmt.Errorf("a forged Host let an external OIDC callback through: %v", err)
 		}
 		forgedACS, err := callbackSAMLSource("forged saml", callbackPlatformOrigin+"/auth/identity-callback", "https://evil.example"+directory.SAMLACSPath)
 		if err != nil {
 			return err
 		}
-		if _, err := IdentitySource().Save(ctx, forgedACS); !callbackRejected(err) {
+		if _, err := New().Create(ctx, forgedACS); !callbackRejected(err) {
 			return fmt.Errorf("a forged Host let an external SAML ACS through: %v", err)
 		}
 		// 平台配置的前端地址属于平台租户，与本次请求的 Host 无关。
-		if _, err := IdentitySource().Save(ctx, callbackOIDCSource("platform oidc", callbackPlatformOrigin+"/auth/identity-callback")); err != nil {
+		if _, err := New().Create(ctx, callbackOIDCSource("platform oidc", callbackPlatformOrigin+"/auth/identity-callback")); err != nil {
 			return fmt.Errorf("the configured platform origin was rejected: %w", err)
 		}
 		platformSAML, err := callbackSAMLSource("platform saml", callbackPlatformOrigin+"/auth/identity-callback", callbackPlatformOrigin+directory.SAMLACSPath)
 		if err != nil {
 			return err
 		}
-		if _, err := IdentitySource().Save(ctx, platformSAML); err != nil {
+		if _, err := New().Create(ctx, platformSAML); err != nil {
 			return fmt.Errorf("the configured platform SAML ACS was rejected: %w", err)
 		}
 		// 平台租户在租户表登记了域名时，该域名下的回调可用。
 		if _, err := tx.Exec("UPDATE public.tenant SET domain = 'sso.platform.example' WHERE id = 'default'"); err != nil {
 			return err
 		}
-		if _, err := IdentitySource().Save(ctx, callbackOIDCSource("registered oidc", "https://sso.platform.example:8443/auth/identity-callback")); err != nil {
+		if _, err := New().Create(ctx, callbackOIDCSource("registered oidc", "https://sso.platform.example:8443/auth/identity-callback")); err != nil {
 			return fmt.Errorf("the platform tenant's registered domain was rejected: %w", err)
 		}
 		// 其他租户登记的域名即使出现在平台的前端地址配置里，也不属于平台租户。
 		if _, err := tx.Exec("INSERT INTO public.tenant (id, name, domain) VALUES ($1, '回调归属测试', $2)", callbackOtherTenantID, callbackOtherDomain); err != nil {
 			return err
 		}
-		if _, err := IdentitySource().Save(ctx, callbackOIDCSource("other tenant oidc", "https://"+callbackOtherDomain+"/auth/identity-callback")); !callbackRejected(err) {
+		if _, err := New().Create(ctx, callbackOIDCSource("other tenant oidc", "https://"+callbackOtherDomain+"/auth/identity-callback")); !callbackRejected(err) {
 			return fmt.Errorf("another tenant's domain was accepted as a platform callback: %v", err)
 		}
 		return nil
@@ -189,7 +189,7 @@ func callbackLoginContext(ctx context.Context) context.Context {
 }
 
 // callbackOAuthLogin 已启用的 OAuth 2.0 身份源：授权地址在本地拼接，发起登录不访问 IdP，结果不受网络影响。
-func callbackOAuthLogin(name, redirect string) model.IdentitySourceInput {
+func callbackOAuthLogin(name, redirect string) model.IdentitySourceCreateInput {
 	in := callbackOIDCSource(name, redirect)
 	in.Kind, in.Config.Kind, in.Status = "oauth2", "oauth2", 1
 	in.Config.Federation.Fields.Subject = "/id"
@@ -197,7 +197,7 @@ func callbackOAuthLogin(name, redirect string) model.IdentitySourceInput {
 }
 
 // callbackSAMLLogin 已启用的 SAML 身份源：AuthnRequest 在本地签名，发起登录不访问 IdP。
-func callbackSAMLLogin(name, redirect, acs string) (model.IdentitySourceInput, error) {
+func callbackSAMLLogin(name, redirect, acs string) (model.IdentitySourceCreateInput, error) {
 	in, err := callbackSAMLSource(name, redirect, acs)
 	in.Status = 1
 	return in, err
@@ -210,7 +210,7 @@ func registerCallbackDomain(tx gdb.TX, tenant, domain string) error {
 
 // authorizeRejectedByCallback 发起企业登录必须被回调归属校验拒绝（通用的配置失效提示，不是凭据错误），且不留下登录票据。
 func authorizeRejectedByCallback(ctx context.Context, tx gdb.TX, id int64) error {
-	location, browser, err := IdentitySource().Authorize(ctx, id)
+	location, browser, err := New().Authorize(ctx, id)
 	if !loginCallbackRejected(err) {
 		return fmt.Errorf("login started although the saved callback no longer belongs to the tenant: location=%q err=%v", location, err)
 	}
@@ -280,7 +280,7 @@ func TestIdentityAuthorizeRechecksSavedCallbacksPostgres(t *testing.T) {
 						return err
 					}
 				}
-				id, err := IdentitySource().Save(ctx, in)
+				id, err := New().Create(ctx, in)
 				if err != nil {
 					return fmt.Errorf("callbacks owned by the tenant were rejected when saving: %w", err)
 				}
@@ -302,7 +302,7 @@ func TestIdentityAuthorizeKeepsTrustedCallbacksPostgres(t *testing.T) {
 			return err
 		}
 		redirect := "https://" + callbackPlatformDomain + "/auth/identity-callback"
-		oauthID, err := IdentitySource().Save(ctx, callbackOAuthLogin("trusted oauth", redirect))
+		oauthID, err := New().Create(ctx, callbackOAuthLogin("trusted oauth", redirect))
 		if err != nil {
 			return err
 		}
@@ -310,12 +310,12 @@ func TestIdentityAuthorizeKeepsTrustedCallbacksPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		samlID, err := IdentitySource().Save(ctx, samlIn)
+		samlID, err := New().Create(ctx, samlIn)
 		if err != nil {
 			return err
 		}
 		for _, id := range []int64{oauthID, samlID} {
-			location, browser, err := IdentitySource().Authorize(ctx, id)
+			location, browser, err := New().Authorize(ctx, id)
 			if err != nil {
 				return fmt.Errorf("source %d: login with callbacks still owned by the tenant failed: %w", id, err)
 			}
@@ -354,7 +354,7 @@ func TestIdentitySAMLACSRechecksCallbacksBeforeRedirectPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		id, err := IdentitySource().Save(ctx, in)
+		id, err := New().Create(ctx, in)
 		if err != nil {
 			return err
 		}
@@ -417,7 +417,7 @@ func TestIdentityCallbackRechecksCallbacksBeforeExchangePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		id, err := IdentitySource().Save(ctx, in)
+		id, err := New().Create(ctx, in)
 		if err != nil {
 			return err
 		}
@@ -447,7 +447,7 @@ func TestIdentityCallbackRechecksCallbacksBeforeExchangePostgres(t *testing.T) {
 		if err := registerCallbackDomain(tx, consts.DefaultTenantId, ""); err != nil {
 			return err
 		}
-		if out, err := IdentitySource().Callback(ctx, state, "saml", browser); !loginCallbackRejected(err) {
+		if out, err := New().Callback(ctx, state, "saml", browser); !loginCallbackRejected(err) {
 			return fmt.Errorf("a staged login was exchanged after its return page left the tenant: out=%v err=%v", out, err)
 		}
 		if n, err := dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: source.TenantId, Id: ticketID}).Count(); err != nil || n != 0 {
@@ -460,7 +460,7 @@ func TestIdentityCallbackRechecksCallbacksBeforeExchangePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err := IdentitySource().Callback(ctx, state, "saml", browser); loginCallbackRejected(err) {
+		if _, err := New().Callback(ctx, state, "saml", browser); loginCallbackRejected(err) {
 			return fmt.Errorf("a login whose callbacks still belong to the tenant was rejected: %w", err)
 		}
 		return nil

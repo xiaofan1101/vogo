@@ -10,7 +10,8 @@ import ConfigurationEditor from '../components/configuration-editor.vue';
 const api = vi.hoisted(() => ({ authorities: vi.fn(), save: vi.fn() }));
 vi.mock('#/api/agent-manager', () => ({
   getCertificateAuthoritiesApi: api.authorities,
-  saveAgentConfigurationApi: api.save,
+  createAgentConfigurationApi: api.save,
+  updateAgentConfigurationApi: api.save,
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 

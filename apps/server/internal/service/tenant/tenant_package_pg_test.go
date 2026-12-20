@@ -38,7 +38,7 @@ func TestDisablingAPackageInUseByAnEnabledTenantIsRefusedPostgres(t *testing.T) 
 			return value.Int(), err
 		}
 
-		if err := bizfixture.ExpectClientError(TenantPackage().SetStatus(ctx, []string{busy, idle}, consts.StatusDisabled), "tenant.package_has_enabled_tenants"); err != nil {
+		if err := bizfixture.ExpectClientError(NewTenantPackageService().SetStatus(ctx, []string{busy, idle}, consts.StatusDisabled), "tenant.package_has_enabled_tenants"); err != nil {
 			return fmt.Errorf("disabling a batch that includes a package in use: %w", err)
 		}
 		for _, id := range []string{busy, idle} {
@@ -46,13 +46,13 @@ func TestDisablingAPackageInUseByAnEnabledTenantIsRefusedPostgres(t *testing.T) 
 				return fmt.Errorf("a refused batch changed package %s to status %d (err=%v)", id, status, err)
 			}
 		}
-		if err := TenantPackage().SetStatus(ctx, []string{idle}, consts.StatusDisabled); err != nil {
+		if err := NewTenantPackageService().SetStatus(ctx, []string{idle}, consts.StatusDisabled); err != nil {
 			return fmt.Errorf("a package used only by a disabled tenant must be disabled: %w", err)
 		}
 		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenants[busy]}).Data(do.Tenant{Status: consts.TenantStatusDisabled}).Update(); err != nil {
 			return err
 		}
-		if err := TenantPackage().SetStatus(ctx, []string{busy}, consts.StatusDisabled); err != nil {
+		if err := NewTenantPackageService().SetStatus(ctx, []string{busy}, consts.StatusDisabled); err != nil {
 			return fmt.Errorf("the package must be disabled once its tenant is disabled: %w", err)
 		}
 		for _, id := range []string{busy, idle} {
@@ -90,12 +90,11 @@ func TestPackageSyncAddsNewMenusToTenantsAndTheirAdminsPostgres(t *testing.T) {
 	if menus, _ := roleMenus(); menus != 0 {
 		t.Fatalf("the tenant already has the role list before the package grows: %d", menus)
 	}
-	if err := TenantPackage().Edit(ctx, &model.TenantPackageEditInput{Id: pkg["id"].String(), Name: pkg["name"].String(), Code: pkg["code"].String(),
-		MenuIds: []int64{restoreTestMenuID, roleList}, Status: 1}); err != nil {
+	if err := NewTenantPackageService().Update(ctx, &model.TenantPackageUpdateInput{Id: pkg["id"].String(), TenantPackageCreateInput: model.TenantPackageCreateInput{Name: pkg["name"].String(), Code: pkg["code"].String(), MenuIds: []int64{restoreTestMenuID, roleList}, Status: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if _, err := TenantPackage().Sync(ctx, &model.TenantPackageSyncInput{Id: pkg["id"].String()}); err != nil {
+		if _, err := NewTenantPackageService().Sync(ctx, &model.TenantPackageSyncInput{Id: pkg["id"].String()}); err != nil {
 			t.Fatal(err)
 		}
 		if menus, granted := roleMenus(); menus != 1 || granted != 1 {

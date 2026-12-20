@@ -221,15 +221,12 @@ func emptyNewField(submitted, stored any, create bool) bool {
 
 // ValidateFieldServiceInput is also called by imports and the bounded user/member
 // write transaction. It does not rely on response middleware to protect writes.
-func ValidateFieldServiceInput(ctx context.Context, resource string, input any) error {
+func ValidateFieldServiceInput(ctx context.Context, routeKey string, input any) error {
 	policy, err := CurrentFieldPolicy(ctx)
 	if err != nil {
 		return err
 	}
-	route, ok := fieldpolicy.Catalog.Routes["POST /admin/"+strings.TrimPrefix(resource, "system:")+"/edit"]
-	if resource == "member:tenant-member" {
-		route, ok = fieldpolicy.Catalog.Routes["POST /admin/member/edit"]
-	}
+	route, ok := fieldpolicy.Catalog.Routes[routeKey]
 	if !ok {
 		return fieldpolicy.Denied()
 	}
@@ -237,6 +234,6 @@ func ValidateFieldServiceInput(ctx context.Context, resource string, input any) 
 	for key, value := range gconv.Map(input) {
 		params[strings.ToLower(key[:1])+key[1:]] = value
 	}
-	_, err = prepareFieldParams(fieldpolicy.With(ctx, policy, resource), route, params, false)
+	_, err = prepareFieldParams(fieldpolicy.With(ctx, policy, route.Resource), route, params, false)
 	return err
 }

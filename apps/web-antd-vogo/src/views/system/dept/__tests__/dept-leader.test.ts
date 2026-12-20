@@ -19,7 +19,11 @@ vi.mock('@vben/access', () => ({
     hasAccessByCodes: (codes: string[]) => codes.some((code) => api.codes.includes(code)),
   }),
 }));
-vi.mock('#/api/system/dept', () => ({ editDeptApi: api.edit, getDeptListApi: api.deptList }));
+vi.mock('#/api/system/dept', () => ({
+  createDeptApi: api.edit,
+  updateDeptApi: api.edit,
+  getDeptListApi: api.deptList,
+}));
 vi.mock('#/api/system/user', () => ({ getUserListApi: api.userList }));
 
 const cleanup: (() => void)[] = [];

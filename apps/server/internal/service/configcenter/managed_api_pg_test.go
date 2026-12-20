@@ -70,12 +70,18 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		if err != nil {
 			return err
 		}
-		registration, err := systemopenapi.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: systemopenapi.OpenAPIConfigRead, Name: "Read test", Status: 1, AuthMode: "token"})
+		fields := model.OpenAPIRegistrationCreateInput{Code: systemopenapi.OpenAPIConfigRead, Name: "Read test", Status: 1, AuthMode: "token"}
+		registration := existing.Int64()
+		if registration == 0 {
+			registration, err = systemopenapi.New().CreateAPI(ctx, fields)
+		} else {
+			_, err = systemopenapi.New().UpdateAPI(ctx, model.OpenAPIRegistrationUpdateInput{Id: registration, OpenAPIRegistrationCreateInput: fields})
+		}
 		if err != nil {
 			return err
 		}
 		scope := model.OpenAPIScope{ConfigAppId: app, ConfigEnvironmentId: environment, NamespaceScopes: []string{"application"}}
-		_, token, err := systemopenapi.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Read test", RoleId: role, Status: 1, OpenAPIScope: scope})
+		_, token, err := systemopenapi.New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Read test", RoleId: role, Status: 1, OpenAPIScope: scope})
 		if err != nil {
 			return err
 		}
@@ -83,12 +89,12 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		if err != nil {
 			return err
 		}
-		identity, err := ConfigCenter().ManagedClient(systemopenapi.WithOpenAPIAccess(ctx, access))
+		identity, err := New().ManagedClient(systemopenapi.WithOpenAPIAccess(ctx, access))
 		if err != nil {
 			return err
 		}
 		input := model.ConfigCenterClientConfigInput{AppCode: code, Namespace: "application"}
-		result, err := ConfigCenter().ClientConfig(ctx, identity, input)
+		result, err := New().ClientConfig(ctx, identity, input)
 		if err != nil {
 			return err
 		}
@@ -98,10 +104,10 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		if result.Configurations["db.password"] != "s3cret-value" {
 			return errors.New("a managed token must receive the decrypted value of an encrypted item")
 		}
-		if _, err := systemopenapi.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: registration, Code: systemopenapi.OpenAPIConfigRead, Name: "Public test", Status: 1, AuthMode: "public", OpenAPIScope: scope}); err != nil {
+		if _, err := systemopenapi.New().UpdateAPI(ctx, model.OpenAPIRegistrationUpdateInput{Id: registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: systemopenapi.OpenAPIConfigRead, Name: "Public test", Status: 1, AuthMode: "public", OpenAPIScope: scope}}); err != nil {
 			return err
 		}
-		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
+		if _, err := New().ClientConfig(ctx, identity, input); err == nil {
 			return errors.New("old private identity survived publication policy change")
 		}
 		key, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Id: registration}).Fields("public_key").Value()
@@ -112,11 +118,11 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		if err != nil {
 			return err
 		}
-		publicClient, err := ConfigCenter().ManagedClient(systemopenapi.WithOpenAPIAccess(ctx, publicAccess))
+		publicClient, err := New().ManagedClient(systemopenapi.WithOpenAPIAccess(ctx, publicAccess))
 		if err != nil {
 			return err
 		}
-		result, err = ConfigCenter().ClientConfig(ctx, publicClient, input)
+		result, err = New().ClientConfig(ctx, publicClient, input)
 		if err != nil || result == nil || result.Configurations["key"] != "value" {
 			return fmt.Errorf("public config read failed: %w", err)
 		}
@@ -124,14 +130,14 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 			return errors.New("a public endpoint must not return encrypted items")
 		}
 		input.AppCode = "outside-public-scope"
-		if _, err := ConfigCenter().ClientConfig(ctx, publicClient, input); err == nil {
+		if _, err := New().ClientConfig(ctx, publicClient, input); err == nil {
 			return errors.New("public client could choose another application")
 		}
 		input.AppCode = code
 		if _, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Id: registration}).Data(do.OpenApiRegistration{Status: 2}).Update(); err != nil {
 			return err
 		}
-		if _, err := ConfigCenter().ClientConfig(ctx, publicClient, input); err == nil {
+		if _, err := New().ClientConfig(ctx, publicClient, input); err == nil {
 			return errors.New("public config read ignored registration suspension")
 		}
 		return rollback

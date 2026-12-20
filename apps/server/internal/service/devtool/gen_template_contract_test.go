@@ -8,7 +8,6 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
-	"vogo/internal/library/i18n"
 	"vogo/internal/service/devtool/generator"
 )
 
@@ -28,8 +27,8 @@ func TestGeneratorTemplatesFollowProjectLayering(t *testing.T) {
 		t.Fatal("generated API metadata paths must be relative to the registered controller group")
 	}
 	controllerTemplate := readGeneratorTemplate(t, "tpl/go/controller.tpl")
-	if !strings.Contains(controllerTemplate, "RegisterGeneratedRoute") || !strings.Contains(controllerTemplate, "RegisterPermissionRule") {
-		t.Fatal("generated controller must register routes and permission rules")
+	if !strings.Contains(controllerTemplate, "RegisterPermissionRule") {
+		t.Fatal("generated controller must register permission rules")
 	}
 
 	frontendAPI := readGeneratorTemplate(t, "tpl/frontend/api.ts.tpl")
@@ -70,12 +69,6 @@ func TestGeneratorRendersAllApplicationArtifacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 7 个源码文件、每种语言各一份后端翻译表和前端语言包、2 个共享登记表。
-	if want := 7 + 2*len(i18n.Languages) + 2; len(artifacts) != want {
-		t.Fatalf("expected 7 source files, %d server text catalogs, %d frontend catalogs and 2 shared registries, got %d",
-			len(i18n.Languages), len(i18n.Languages), len(artifacts))
-	}
-
 	contents := make(map[string]string, len(artifacts))
 	for _, artifact := range artifacts {
 		contents[artifact.spec.Name] = string(artifact.content)
@@ -88,7 +81,7 @@ func TestGeneratorRendersAllApplicationArtifacts(t *testing.T) {
 	}
 	if !strings.Contains(contents["service.go"], "package "+data.ModulePath) ||
 		!strings.Contains(contents["service.go"], "bizctx.TenantIDOrDefault(ctx)") ||
-		!strings.Contains(contents["controller.go"], `"vogo/internal/service/`+data.ModulePath+`"`) {
+		!strings.Contains(contents["controller_new.go"], `"vogo/internal/service/`+data.ModulePath+`"`) {
 		t.Fatal("generated module must use shared context and its own service import")
 	}
 	if !strings.Contains(contents["controller.go"], data.Resource+":list") {

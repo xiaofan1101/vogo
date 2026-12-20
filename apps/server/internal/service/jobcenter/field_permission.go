@@ -2,10 +2,12 @@ package jobcenter
 
 import (
 	"context"
-	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/util/gconv"
 	"strconv"
 	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/util/gconv"
+
 	"vogo/internal/library/fieldpolicy"
 )
 
@@ -15,12 +17,12 @@ func init() {
 		if err != nil {
 			return nil, fieldpolicy.Denied()
 		}
-		output, err := JobCenter().JobDetail(ctx, value)
+		output, err := Default().JobDetail(ctx, value)
 		if err != nil {
 			return nil, err
 		}
 		result := map[string]any{}
-		for key, value := range gconv.Map(output.JobSaveInput) {
+		for key, value := range gconv.Map(output.JobUpdateInput) {
 			if key != "" {
 				result[strings.ToLower(key[:1])+key[1:]] = value
 			}
@@ -34,7 +36,7 @@ func init() {
 		return err
 	}))
 	fieldpolicy.RegisterRecordAccess("job-center:execution", fieldpolicy.Int64RecordAccess(func(ctx context.Context, _ gdb.TX, id int64) error {
-		_, err := JobCenter().executionWithAccess(ctx, id)
+		_, err := Default().executionWithAccess(ctx, id)
 		return err
 	}))
 	fieldpolicy.RegisterRecordAccess("job-center:alert", fieldpolicy.Int64RecordAccess(func(ctx context.Context, _ gdb.TX, id int64) error {

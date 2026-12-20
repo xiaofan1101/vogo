@@ -49,6 +49,7 @@
   "agent.collected_from_invalid": "Недопустимое время начала сбора.",
   "agent.collected_to_invalid": "Недопустимое время окончания сбора.",
   "agent.configuration_ca_missing": "Сначала выберите CA клиентских сертификатов для конфигурации Agent.",
+  "agent.configuration_already_exists": "Конфигурация агента для этой среды уже существует",
   "agent.configuration_id_invalid": "Недопустимый ID конфигурации Agent.",
   "agent.configuration_id_required": "Укажите ID конфигурации Agent.",
   "agent.configuration_or_environment_unavailable": "Конфигурация Agent или среда выполнения не существует или отключена.",

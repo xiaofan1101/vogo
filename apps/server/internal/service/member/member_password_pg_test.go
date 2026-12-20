@@ -20,14 +20,14 @@ import (
 func TestMemberEditCannotChangeAnExistingPasswordPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		username := fmt.Sprintf("pw_member_%d", snowflake.GenID())
-		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Pass-9274!", Status: 1}); err != nil {
+		if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: username, Password: "Member-Pass-9274!", Status: 1}); err != nil {
 			return err
 		}
 		row, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Username: username}).Fields("id,password").One()
 		if err != nil {
 			return err
 		}
-		err = Member().Edit(ctx, &model.MemberEditInput{Id: row["id"].Int64(), Username: username, Password: "Changed-Pass-8642!", Status: 1})
+		err = NewMemberService().Update(ctx, &model.MemberUpdateInput{Id: row["id"].Int64(), MemberCreateInput: model.MemberCreateInput{Username: username, Password: "Changed-Pass-8642!", Status: 1}})
 		if err == nil || !strings.Contains(err.Error(), "重置密码") {
 			return fmt.Errorf("editing a member must not change its password, got %v", err)
 		}
@@ -43,7 +43,7 @@ func TestMemberEditCannotChangeAnExistingPasswordPostgres(t *testing.T) {
 func TestMemberEditRejectsNegativeIDPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		username := fmt.Sprintf("neg_member_%d", snowflake.GenID())
-		if err := Member().Edit(ctx, &model.MemberEditInput{Id: -1, Username: username, Status: 1}); err == nil {
+		if err := NewMemberService().Update(ctx, &model.MemberUpdateInput{Id: -1, MemberCreateInput: model.MemberCreateInput{Username: username, Status: 1}}); err == nil {
 			return fmt.Errorf("a negative member id must be rejected")
 		}
 		n, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Username: username}).Count()
@@ -58,13 +58,13 @@ func TestMemberEditRejectsNegativeIDPostgres(t *testing.T) {
 // 之后删除和启停都因 ID 无效被拒绝，能植入删不掉的外链菜单或公告。
 func TestMemberOperationSavesRejectNegativeIDsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if _, err := Member().GroupSave(ctx, &model.MemberGroupSaveInput{Id: -7, Name: "neg", Code: "neg_group", Status: 1}); err == nil {
+		if _, err := NewMemberService().GroupUpdate(ctx, &model.MemberGroupUpdateInput{Id: -7, MemberGroupCreateInput: model.MemberGroupCreateInput{Name: "neg", Code: "neg_group", Status: 1}}); err == nil {
 			return fmt.Errorf("a group save with a negative id must be rejected")
 		}
-		if _, err := Member().MenuSave(ctx, &model.MemberMenuSaveInput{Id: -7, Name: "neg", Path: "https://evil.example/", MenuType: "link", External: true, Status: 1}); err == nil {
+		if _, err := NewMemberService().MenuUpdate(ctx, &model.MemberMenuUpdateInput{Id: -7, MemberMenuCreateInput: model.MemberMenuCreateInput{Name: "neg", Path: "https://evil.example/", MenuType: "link", External: true, Status: 1}}); err == nil {
 			return fmt.Errorf("a menu save with a negative id must be rejected")
 		}
-		if _, err := Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: -7, Title: "neg", Content: "neg", TargetType: "all", Status: 2}); err == nil {
+		if _, err := NewMemberService().NoticeUpdate(ctx, &model.MemberNoticeUpdateInput{Id: -7, MemberNoticeCreateInput: model.MemberNoticeCreateInput{Title: "neg", Content: "neg", TargetType: "all", Status: 2}}); err == nil {
 			return fmt.Errorf("a notice save with a negative id must be rejected")
 		}
 		return nil

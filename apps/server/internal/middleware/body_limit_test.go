@@ -38,15 +38,15 @@ func TestRequestBodyLimitFollowsSystemConfig(t *testing.T) {
 		allowed bool
 		message string
 	}{
-		{name: "small json", path: "/api/v1/admin/user/edit", size: 512, allowed: true},
-		{name: "json over the request limit", path: "/api/v1/admin/user/edit", size: 2048, message: "请求内容超过"},
+		{name: "small json", path: "/api/v1/admin/user/create", size: 512, allowed: true},
+		{name: "json over the request limit", path: "/api/v1/admin/user/create", size: 2048, message: "请求内容超过"},
 		{name: "upload over the request limit but within the upload limit", path: "/api/v1/admin/attachment/upload", size: 2048, upload: true, allowed: true},
 		{name: "upload of exactly the upload limit", path: "/api/v1/admin/attachment/upload", size: 1 << 20, upload: true, allowed: true},
 		{name: "upload over the upload limit", path: "/api/v1/admin/attachment/upload", size: 2<<20 + 64<<10, upload: true, message: uploadLimitMessage},
-		{name: "multipart to a non-upload route uses the request limit", path: "/api/v1/admin/user/edit", size: 2048, upload: true, message: "请求内容超过"},
+		{name: "multipart to a non-upload route uses the request limit", path: "/api/v1/admin/user/create", size: 2048, upload: true, message: "请求内容超过"},
 		{name: "chunked upload of exactly the upload limit", path: "/api/v1/admin/attachment/upload", size: 1 << 20, upload: true, chunked: true, allowed: true},
 		{name: "chunked upload over the upload limit", path: "/api/v1/admin/attachment/upload", size: 2<<20 + 64<<10, upload: true, chunked: true, message: uploadLimitMessage},
-		{name: "chunked json over the request limit", path: "/api/v1/admin/user/edit", size: 2048, chunked: true, message: "请求内容超过"},
+		{name: "chunked json over the request limit", path: "/api/v1/admin/user/create", size: 2048, chunked: true, message: "请求内容超过"},
 		// 大文件的分片接口按一片（8 MB）限制，不跟随更小的上传大小上限。
 		{name: "a full chunk above the upload limit", path: "/api/v1/admin/attachment/chunk/upload", size: 8 << 20, upload: true, allowed: true},
 		{name: "a chunk over one chunk", path: "/api/v1/admin/attachment/chunk/upload", size: 9<<20 + 64<<10, upload: true, message: "请求内容超过 8 MB 上限"},
@@ -130,7 +130,7 @@ func serveBodyLimit(t *testing.T, limits func(context.Context) systemconfig.Body
 		}
 		r.Response.Write("read ", len(data))
 	}
-	server.BindHandler("POST:/api/v1/admin/user/edit", handler)
+	server.BindHandler("POST:/api/v1/admin/user/create", handler)
 	server.BindHandler("POST:/api/v1/admin/attachment/upload", handler)
 	server.BindHandler("POST:/api/v1/admin/attachment/chunk/upload", handler)
 	if err = server.Start(); err != nil {

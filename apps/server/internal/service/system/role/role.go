@@ -31,13 +31,9 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sRole struct{}
+type Service struct{}
 
-var roleService = &sRole{}
-
-func Role() *sRole {
-	return roleService
-}
+func New() *Service { return &Service{} }
 
 type RoleProtectionState struct {
 	Id         int64       `json:"id"`
@@ -118,7 +114,7 @@ func LoadRoleProtectionStateTx(ctx context.Context, tx gdb.TX, tenantId string, 
 }
 
 // List 获取角色分页列表
-func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.RoleListOutput, error) {
+func (s *Service) List(ctx context.Context, req *model.RoleListInput) (*model.RoleListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -184,8 +180,8 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 	return &model.RoleListOutput{Items: result, Total: total}, nil
 }
 
-// Edit 创建或更新角色
-func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
+// Create 新增角色
+func (s *Service) Create(ctx context.Context, req *model.RoleCreateInput) error {
 	if req.CatalogVersion != "" {
 		if err := operlog.Require(ctx); err != nil {
 			return err
@@ -216,30 +212,174 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		return err
 	}
 
-	if req.Id <= 0 {
-		if err := ValidateRoleCreate(req.Code); err != nil {
-			return err
-		}
-		if systemaccess.HasFieldPermissionWildcard(req.FieldPermissions) {
-			return systemaccess.FieldPermissionInputError("role.wildcard_field_super_admin_only")
-		}
+	if err := ValidateRoleCreate(req.Code); err != nil {
+		return err
+	}
+	if systemaccess.HasFieldPermissionWildcard(req.FieldPermissions) {
+		return systemaccess.FieldPermissionInputError("role.wildcard_field_super_admin_only")
 	}
 
-	return protection.GrantChange(ctx, tenantId, req.Id > 0, func(ctx context.Context, tx gdb.TX) error {
-		var before *model.RolePermissionSnapshot
-		if req.Id > 0 {
+	return protection.GrantChange(ctx, tenantId, false, func(ctx context.Context, tx gdb.TX) error {
+
+		// 先用一条查询确认部门都属于本租户，再按操作人范围展开下级检查。
+		if req.DeptIds != nil {
+			if err := systemaccess.EnsureTenantDeptIdsAssignableTx(ctx, tx, tenantId, req.DeptIds); err != nil {
+				return err
+			}
+		}
+		if err := systemguard.EnsureRoleDataScopeChangeAssignable(ctx, nil, req.DataScope, req.DeptIds); err != nil {
+			return err
+		}
+		duplicate, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId, Code: req.Code}).Count()
+		if err != nil {
+			return err
+		}
+		if duplicate > 0 {
+			return inputerror.Invalid("role.code_exists")
+		}
+		if req.APIPermissions != nil {
+			if err := systemopenapi.ValidateNewManagedAPIGrants(ctx, tx, nil, req.APIPermissions); err != nil {
+				return err
+			}
+		}
+		if req.MenuIds != nil {
 			var err error
-			before, err = LoadRolePermissionSnapshotTx(ctx, tx, tenantId, req.Id, true)
+			req.MenuIds, err = normalizeRoleMenuIdsTx(ctx, tx, tenantId, req.MenuIds)
 			if err != nil {
 				return err
 			}
-			if req.Version != "" && req.Version != before.Version {
-				return permissionConflict()
-			}
-			if err := systemguard.EnsureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, []int64{req.Id}); err != nil {
+
+			if err = systemguard.EnsureMenusGrantableTx(ctx, tx, tenantId, systemguard.AddedInt64s(req.MenuIds, nil)); err != nil {
 				return err
 			}
 		}
+		if req.CatalogVersion != "" || req.FieldPermissions != nil || req.APIPermissions != nil || req.MenuIds != nil {
+			catalog, err := rolePermissionCatalogTx(ctx, tx, tenantId)
+			if err != nil {
+				return err
+			}
+			if req.CatalogVersion != "" && catalog.CatalogVersion != req.CatalogVersion {
+				return permissionConflict()
+			}
+			if err := validateWorkspaceGrants(catalog, nil, req); err != nil {
+				return err
+			}
+		}
+
+		// 新建角色没写规则的字段按字段默认模式授出，每个字段都不能宽于操作人。
+		if err := systemguard.EnsureRoleFieldsWithinActorTx(ctx, tx, tenantId, req.FieldPermissions); err != nil {
+			return err
+		}
+
+		if req.MenuIds != nil {
+			if err := systemaccess.EnsureTenantMenuIdsAssignableTx(ctx, tx, tenantId, req.MenuIds); err != nil {
+				return err
+			}
+		}
+
+		position, orderErr := pgmodel.ManualOrder(dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId}), req.Sort, true, 0)
+		if orderErr != nil {
+			return orderErr
+		}
+		roleId := snowflake.GenID()
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{
+			Id:               roleId,
+			TenantId:         tenantId,
+			Name:             req.Name,
+			Code:             req.Code,
+			DataScope:        req.DataScope,
+			FieldPermissions: optionalPermissionJSON(req.FieldPermissions),
+			ApiPermissions:   optionalPermissionJSON(req.APIPermissions),
+			ValidFrom:        req.ValidFrom,
+			ValidUntil:       req.ValidUntil,
+			Status:           req.Status,
+			Sort:             position,
+			Remark:           req.Remark,
+			CreatedBy:        userId,
+		}).Insert(); err != nil {
+			return err
+		}
+
+		if req.MenuIds != nil {
+			for _, menuId := range batchids.UniqueInt64s(req.MenuIds) {
+				if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
+					Id:       snowflake.GenID(),
+					TenantId: tenantId,
+					RoleId:   roleId,
+					MenuId:   menuId,
+				}).Insert(); err != nil {
+					return err
+				}
+			}
+		}
+		if req.DeptIds != nil {
+			if err := systemaccess.ReplaceRoleDeptIdsTx(ctx, tx, tenantId, roleId, req.DeptIds, userId); err != nil {
+				return err
+			}
+		}
+		if req.CatalogVersion != "" {
+			after, err := LoadRolePermissionSnapshotTx(ctx, tx, tenantId, roleId, false)
+			if err != nil {
+				return err
+			}
+			// 请求成功后将完整权限快照写入操作日志。
+			operlog.Record(ctx, "role", "create", strconv.FormatInt(roleId, 10), nil, after)
+			return nil
+		}
+		return nil
+	})
+}
+
+// Update 修改角色
+func (s *Service) Update(ctx context.Context, req *model.RoleUpdateInput) error {
+	if req.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	if req.CatalogVersion != "" {
+		if err := operlog.Require(ctx); err != nil {
+			return err
+		}
+	}
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
+	var validFrom, validUntil *time.Time
+	if req.ValidFrom != nil {
+		value := req.ValidFrom.Time
+		validFrom = &value
+	}
+	if req.ValidUntil != nil {
+		value := req.ValidUntil.Time
+		validUntil = &value
+	}
+	if err := systemaccess.ValidateRoleValidityWindow(validFrom, validUntil); err != nil {
+		return err
+	}
+	if err := systemopenapi.ValidateOpenAPIPermissions(req.APIPermissions); err != nil {
+		return err
+	}
+	if err := systemaccess.ValidateFieldPermissionCodes(req.FieldPermissions); err != nil {
+		return err
+	}
+	if err := systemaccess.EnsureRoleDeptIdsWithinLimit(req.DeptIds); err != nil {
+		return err
+	}
+
+	return protection.GrantChange(ctx, tenantId, true, func(ctx context.Context, tx gdb.TX) error {
+		var before *model.RolePermissionSnapshot
+
+		var err error
+		before, err = LoadRolePermissionSnapshotTx(ctx, tx, tenantId, req.Id, true)
+		if err != nil {
+			return err
+		}
+		if req.Version != "" && req.Version != before.Version {
+			return permissionConflict()
+		}
+		if err := systemguard.EnsureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, []int64{req.Id}); err != nil {
+			return err
+		}
+
 		// 先用一条查询确认部门都属于本租户，再按操作人范围展开下级检查。
 		if req.DeptIds != nil {
 			if err := systemaccess.EnsureTenantDeptIdsAssignableTx(ctx, tx, tenantId, req.DeptIds); err != nil {
@@ -267,15 +407,12 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			if err != nil {
 				return err
 			}
-			currentMenuIds := []int64{}
-			if before != nil {
-				currentMenuIds = gconv.Int64s(before.MenuIds)
-			}
+			currentMenuIds := gconv.Int64s(before.MenuIds)
 			if err = systemguard.EnsureMenusGrantableTx(ctx, tx, tenantId, systemguard.AddedInt64s(req.MenuIds, currentMenuIds)); err != nil {
 				return err
 			}
 			// 租户管理员角色的菜单随套餐同步；移除后租户里没人能再加回来。
-			if before != nil && before.Role.IsBuiltin && before.Role.Code == consts.RoleCodeTenantAdmin && len(systemguard.AddedInt64s(currentMenuIds, req.MenuIds)) > 0 {
+			if before.Role.IsBuiltin && before.Role.Code == consts.RoleCodeTenantAdmin && len(systemguard.AddedInt64s(currentMenuIds, req.MenuIds)) > 0 {
 				return inputerror.New(consts.CodeNoPermission, "role.tenant_admin_menus_fixed")
 			}
 		}
@@ -287,16 +424,11 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			if req.CatalogVersion != "" && catalog.CatalogVersion != req.CatalogVersion {
 				return permissionConflict()
 			}
-			if err := validateWorkspaceGrants(catalog, before, req); err != nil {
+			if err := validateWorkspaceGrants(catalog, before, &req.RoleCreateInput); err != nil {
 				return err
 			}
 		}
-		if before == nil {
-			// 新建角色没写规则的字段按字段默认模式授出，每个字段都不能宽于操作人。
-			if err := systemguard.EnsureRoleFieldsWithinActorTx(ctx, tx, tenantId, req.FieldPermissions); err != nil {
-				return err
-			}
-		} else if req.FieldPermissions != nil {
+		if req.FieldPermissions != nil {
 			if err := systemguard.EnsureRoleFieldEditWithinActorTx(ctx, tx, tenantId, before.Role.FieldPermissions, req.FieldPermissions); err != nil {
 				return err
 			}
@@ -318,18 +450,16 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				return err
 			}
 		}
-		if before != nil {
-			// 重新启用、延长有效期或提前生效等于重新授出这个角色，按授予角色的规则检查保存后的内容。
-			if systemguard.RoleGainsEffectiveTime(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil) {
-				if err := systemguard.EnsureRoleGrantsWithinActorTx(ctx, tx, tenantId, systemguard.RoleGrantsAfterEdit(before, req)); err != nil {
-					return err
-				}
+		// 重新启用、延长有效期或提前生效等于重新授出这个角色，按授予角色的规则检查保存后的内容。
+		if systemguard.RoleGainsEffectiveTime(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil) {
+			if err := systemguard.EnsureRoleGrantsWithinActorTx(ctx, tx, tenantId, systemguard.RoleGrantsAfterEdit(before, req)); err != nil {
+				return err
 			}
-			// 停用、缩短有效期或推迟生效会让角色在将来某时刻失效，按停用检查成员放宽的字段。
-			if systemguard.RoleLosesEffectiveTime(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil) {
-				if err := systemguard.EnsureRolesRetirementWithinActorTx(ctx, tx, tenantId, []int64{req.Id}); err != nil {
-					return err
-				}
+		}
+		// 停用、缩短有效期或推迟生效会让角色在将来某时刻失效，按停用检查成员放宽的字段。
+		if systemguard.RoleLosesEffectiveTime(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil) {
+			if err := systemguard.EnsureRolesRetirementWithinActorTx(ctx, tx, tenantId, []int64{req.Id}); err != nil {
+				return err
 			}
 		}
 		var memberFields *systemguard.MemberFieldSnapshot
@@ -339,88 +469,68 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			}
 		}
 
-		position, orderErr := pgmodel.ManualOrder(dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId}), req.Sort, req.Id == 0, 0)
+		position, orderErr := pgmodel.ManualOrder(dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId}), req.Sort, false, 0)
 		if orderErr != nil {
 			return orderErr
 		}
 		roleId := req.Id
-		if req.Id > 0 {
-			current, err := LoadRoleProtectionStateTx(ctx, tx, tenantId, req.Id)
+
+		current, err := LoadRoleProtectionStateTx(ctx, tx, tenantId, req.Id)
+		if err != nil {
+			return err
+		}
+		if current.TenantId == consts.DefaultTenantId && current.Code == consts.RoleCodePlatformSuperAdmin {
+			ids, err := systemaccess.RoleIdsForUserTx(ctx, tx, tenantId, userId)
 			if err != nil {
 				return err
 			}
-			if current.TenantId == consts.DefaultTenantId && current.Code == consts.RoleCodePlatformSuperAdmin {
-				ids, err := systemaccess.RoleIdsForUserTx(ctx, tx, tenantId, userId)
-				if err != nil {
-					return err
-				}
-				codes, err := systemaccess.RoleCodesForIdsTx(ctx, tx, tenantId, ids)
-				if err != nil {
-					return err
-				}
-				if !systemaccess.HasPlatformSuperRoleCode(tenantId, codes) {
-					return systemaccess.FieldPermissionInputError("role.super_admin_configure_only")
-				}
-			}
-			if err = ValidateRoleUpdate(current, req.Code, req.DataScope, req.Status, req.ValidFrom, req.ValidUntil); err != nil {
-				return err
-			}
-			if systemaccess.HasFieldPermissionWildcard(req.FieldPermissions) &&
-				!(current.TenantId == consts.DefaultTenantId && current.Code == consts.RoleCodePlatformSuperAdmin) {
-				return systemaccess.FieldPermissionInputError("role.wildcard_field_super_admin_only")
-			}
-			// 任何改动都可能是先剥权再接管的第一步：改动前的角色和成员都要在操作人范围内。
-			if err = systemguard.EnsureRoleManageableTx(ctx, tx, tenantId, req.Id, actorScope); err != nil {
-				return err
-			}
-			result, err := dao.AdminRole.Ctx(ctx).TX(tx).
-				Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
-				Data(do.AdminRole{
-					Name:             i18n.KeepSeedKey(current.Name, req.Name),
-					Code:             req.Code,
-					DataScope:        req.DataScope,
-					FieldPermissions: optionalPermissionJSON(req.FieldPermissions),
-					ApiPermissions:   optionalPermissionJSON(req.APIPermissions),
-					Status:           req.Status,
-					Sort:             position,
-					Remark:           i18n.KeepSeedKey(current.Remark, req.Remark),
-					UpdatedBy:        userId,
-				}).
-				Update()
+			codes, err := systemaccess.RoleCodesForIdsTx(ctx, tx, tenantId, ids)
 			if err != nil {
 				return err
 			}
-			if affected, _ := result.RowsAffected(); affected != 1 {
-				return inputerror.Invalid("role.changed")
+			if !systemaccess.HasPlatformSuperRoleCode(tenantId, codes) {
+				return systemaccess.FieldPermissionInputError("role.super_admin_configure_only")
 			}
-			if _, err = dao.AdminRole.Ctx(ctx).TX(tx).
-				Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
-				Data(struct {
-					ValidFrom  any `orm:"valid_from"`
-					ValidUntil any `orm:"valid_until"`
-				}{ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil}).
-				Update(); err != nil {
-				return err
-			}
-		} else {
-			roleId = snowflake.GenID()
-			if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{
-				Id:               roleId,
-				TenantId:         tenantId,
-				Name:             req.Name,
+		}
+		if err = ValidateRoleUpdate(current, req.Code, req.DataScope, req.Status, req.ValidFrom, req.ValidUntil); err != nil {
+			return err
+		}
+		if systemaccess.HasFieldPermissionWildcard(req.FieldPermissions) &&
+			!(current.TenantId == consts.DefaultTenantId && current.Code == consts.RoleCodePlatformSuperAdmin) {
+			return systemaccess.FieldPermissionInputError("role.wildcard_field_super_admin_only")
+		}
+		// 任何改动都可能是先剥权再接管的第一步：改动前的角色和成员都要在操作人范围内。
+		if err = systemguard.EnsureRoleManageableTx(ctx, tx, tenantId, req.Id, actorScope); err != nil {
+			return err
+		}
+		result, err := dao.AdminRole.Ctx(ctx).TX(tx).
+			Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
+			Data(do.AdminRole{
+				Name:             i18n.KeepSeedKey(current.Name, req.Name),
 				Code:             req.Code,
 				DataScope:        req.DataScope,
 				FieldPermissions: optionalPermissionJSON(req.FieldPermissions),
 				ApiPermissions:   optionalPermissionJSON(req.APIPermissions),
-				ValidFrom:        req.ValidFrom,
-				ValidUntil:       req.ValidUntil,
 				Status:           req.Status,
 				Sort:             position,
-				Remark:           req.Remark,
-				CreatedBy:        userId,
-			}).Insert(); err != nil {
-				return err
-			}
+				Remark:           i18n.KeepSeedKey(current.Remark, req.Remark),
+				UpdatedBy:        userId,
+			}).
+			Update()
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected != 1 {
+			return inputerror.Invalid("role.changed")
+		}
+		if _, err = dao.AdminRole.Ctx(ctx).TX(tx).
+			Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
+			Data(struct {
+				ValidFrom  any `orm:"valid_from"`
+				ValidUntil any `orm:"valid_until"`
+			}{ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil}).
+			Update(); err != nil {
+			return err
 		}
 
 		if req.MenuIds != nil {
@@ -453,12 +563,8 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			if err != nil {
 				return err
 			}
-			// 改前、改后的完整权限交给本次请求的操作日志，请求成功时写入；新建角色时动作记为「新增」。
-			action := "permissions"
-			if req.Id == 0 {
-				action = "create"
-			}
-			operlog.Record(ctx, "role", action, strconv.FormatInt(roleId, 10), before, after)
+			// 请求成功后将完整权限快照写入操作日志。
+			operlog.Record(ctx, "role", "permissions", strconv.FormatInt(roleId, 10), before, after)
 			return nil
 		}
 		return nil
@@ -466,7 +572,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 }
 
 // Delete 删除角色
-func (s *sRole) Delete(ctx context.Context, ids []int64) error {
+func (s *Service) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -531,7 +637,7 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SetStatus 修改角色状态
-func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
+func (s *Service) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return inputerror.New(consts.CodeParamInvalid, "role.status_invalid")
 	}

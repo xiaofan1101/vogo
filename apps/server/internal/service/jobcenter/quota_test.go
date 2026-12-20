@@ -8,8 +8,8 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 )
 
-func scheduledJobInput(scheduleType, cron string, interval, shards int) jobmodel.JobSaveInput {
-	return jobmodel.JobSaveInput{
+func scheduledJobInput(scheduleType, cron string, interval, shards int) jobmodel.JobCreateInput {
+	return jobmodel.JobCreateInput{
 		EnvironmentId: 1, Code: "quota", Name: "quota", ScheduleType: scheduleType, CronExpression: cron,
 		IntervalSeconds: interval, Timezone: "Asia/Shanghai", MisfirePolicy: "ignore",
 		HandlerType: "http", HandlerParams: map[string]any{"url": "https://example.com/job"},
@@ -17,15 +17,15 @@ func scheduledJobInput(scheduleType, cron string, interval, shards int) jobmodel
 	}
 }
 
-// 修复前 validateJobSave 只要求 shardCount >= 1，接口允许 10000 片，秒级 Cron 与 1 秒间隔都能保存。
+// 修复前 validateJobInput 只要求 shardCount >= 1，接口允许 10000 片，秒级 Cron 与 1 秒间隔都能保存。
 func TestValidateJobSaveCapsShardsAndScheduleFrequency(t *testing.T) {
-	if err := validateJobSave(scheduledJobInput("none", "", 0, maxJobShardCount)); err != nil {
+	if err := validateJobInput(scheduledJobInput("none", "", 0, maxJobShardCount)); err != nil {
 		t.Fatalf("%d shards must be accepted: %v", maxJobShardCount, err)
 	}
-	if err := validateJobSave(scheduledJobInput("none", "", 0, maxJobShardCount+1)); err == nil {
+	if err := validateJobInput(scheduledJobInput("none", "", 0, maxJobShardCount+1)); err == nil {
 		t.Fatalf("%d shards must be rejected", maxJobShardCount+1)
 	}
-	rejected := []jobmodel.JobSaveInput{
+	rejected := []jobmodel.JobCreateInput{
 		scheduledJobInput("cron", "* * * * * *", 0, 1),
 		scheduledJobInput("cron", "*/5 * * * * *", 0, 1),
 		scheduledJobInput("cron", "0,5 * * * * *", 0, 1),
@@ -35,11 +35,11 @@ func TestValidateJobSaveCapsShardsAndScheduleFrequency(t *testing.T) {
 		scheduledJobInput("fixed_delay", "", 1, 1),
 	}
 	for _, input := range rejected {
-		if err := validateJobSave(input); err == nil {
+		if err := validateJobInput(input); err == nil {
 			t.Fatalf("schedule %s %q/%d below the minimum interval was accepted", input.ScheduleType, input.CronExpression, input.IntervalSeconds)
 		}
 	}
-	accepted := []jobmodel.JobSaveInput{
+	accepted := []jobmodel.JobCreateInput{
 		scheduledJobInput("cron", "*/10 * * * * *", 0, 1),
 		scheduledJobInput("cron", "0 */5 * * * *", 0, 1),
 		scheduledJobInput("cron", "0 * * * * *", 0, 1),
@@ -49,7 +49,7 @@ func TestValidateJobSaveCapsShardsAndScheduleFrequency(t *testing.T) {
 		scheduledJobInput("fixed_delay", "", 60, 1),
 	}
 	for _, input := range accepted {
-		if err := validateJobSave(input); err != nil {
+		if err := validateJobInput(input); err != nil {
 			t.Fatalf("schedule %s %q/%d must be accepted: %v", input.ScheduleType, input.CronExpression, input.IntervalSeconds, err)
 		}
 	}

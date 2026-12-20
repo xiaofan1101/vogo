@@ -83,10 +83,10 @@ func memberSMSSendResult(challenge entity.TenantMemberSmsChallenge, status strin
 	return &model.MemberSMSSendOutput{ChallengeID: challenge.Id, DeliveryStatus: status, RetryAfter: retryAfter, ExpiresIn: memberSMSExpiry(challenge.ExpiresAt)}
 }
 
-func (s *sMemberAuth) SMSSend(ctx context.Context, in model.MemberSMSSendInput) (*model.MemberSMSSendOutput, error) {
+func (s *MemberAuthService) SMSSend(ctx context.Context, in model.MemberSMSSendInput) (*model.MemberSMSSendOutput, error) {
 	return s.smsSend(ctx, in, smsservice.SendSMSWithChannel)
 }
-func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, send memberSMSSender) (*model.MemberSMSSendOutput, error) {
+func (s *MemberAuthService) smsSend(ctx context.Context, in model.MemberSMSSendInput, send memberSMSSender) (*model.MemberSMSSendOutput, error) {
 	tenant, err := memberPublicTenant(ctx)
 	if err != nil {
 		return nil, err
@@ -101,7 +101,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 	if in.Purpose != "login" && in.Purpose != "bind_phone" && in.Purpose != "change_phone" && in.Purpose != "reauth" {
 		return nil, memberAuthError("member_auth.invalid_auth_request")
 	}
-	if in.Purpose != "login" && (in.Auth.TenantId != tenant || !Member().matchPortalMemberSession(ctx, tenant, in.Auth.MemberId, in.Auth.SessionId, in.Auth.SessionVersion)) {
+	if in.Purpose != "login" && (in.Auth.TenantId != tenant || !s.memberSvc.matchPortalMemberSession(ctx, tenant, in.Auth.MemberId, in.Auth.SessionId, in.Auth.SessionVersion)) {
 		return nil, memberSessionExpiredError()
 	}
 	if in.Purpose == "reauth" && !memberOperationAction(in.Action) {
@@ -304,7 +304,7 @@ func memberSMSChallengeTx(ctx context.Context, tx gdb.TX, tenant string, id int6
 	return c, nil
 }
 
-func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInput) (*model.MemberAuthResult, error) {
+func (s *MemberAuthService) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInput) (*model.MemberAuthResult, error) {
 	tenant, err := memberPublicTenant(ctx)
 	if err != nil {
 		return nil, err
@@ -341,7 +341,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 			return memberAuthError("member_auth.sms_code_invalid_or_expired")
 		}
 		if c.Purpose != "login" {
-			if !Member().matchPortalMemberSession(ctx, tenant, in.Auth.MemberId, in.Auth.SessionId, in.Auth.SessionVersion) {
+			if !s.memberSvc.matchPortalMemberSession(ctx, tenant, in.Auth.MemberId, in.Auth.SessionId, in.Auth.SessionVersion) {
 				return memberSessionExpiredError()
 			}
 			if in.Auth.TenantId != tenant || in.Auth.MemberId != c.MemberId || in.Auth.SessionVersion != c.SessionVersion || !memberoauth.Equal(c.SessionHash, memberoauth.Hash(in.Auth.SessionId)) {

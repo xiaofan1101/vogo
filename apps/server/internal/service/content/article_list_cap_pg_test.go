@@ -44,7 +44,7 @@ func TestArticleListSkipsDeletedArticlesAndCapsTheTotalPostgres(t *testing.T) {
 		if _, err := insert("-deleted", 0, true); err != nil {
 			return err
 		}
-		list, err := Cms().ArticleList(ctx, &model.CmsArticleListInput{Page: 1, PageSize: 10, Status: -1, Keyword: prefix})
+		list, err := New().ArticleList(ctx, &model.CmsArticleListInput{Page: 1, PageSize: 10, Status: -1, Keyword: prefix})
 		if err != nil {
 			return err
 		}
@@ -57,14 +57,14 @@ func TestArticleListSkipsDeletedArticlesAndCapsTheTotalPostgres(t *testing.T) {
 			snowflake.GenID(), consts.DefaultTenantId, prefix+"-bulk", consts.CmsArticleType, f.Actor, pgmodel.ListTotalCap+1); err != nil {
 			return err
 		}
-		list, err = Cms().ArticleList(ctx, &model.CmsArticleListInput{Page: 1, PageSize: 10, Status: -1})
+		list, err = New().ArticleList(ctx, &model.CmsArticleListInput{Page: 1, PageSize: 10, Status: -1})
 		if err != nil {
 			return err
 		}
 		if list.Total != pgmodel.ListTotalCap || len(list.Items) != 10 {
 			return fmt.Errorf("the total must stop at the list cap %d, got total=%d items=%d", pgmodel.ListTotalCap, list.Total, len(list.Items))
 		}
-		if _, err := Cms().ArticleList(ctx, &model.CmsArticleListInput{Page: pgmodel.ListTotalCap/10 + 1, PageSize: 10, Status: -1}); err == nil {
+		if _, err := New().ArticleList(ctx, &model.CmsArticleListInput{Page: pgmodel.ListTotalCap/10 + 1, PageSize: 10, Status: -1}); err == nil {
 			return fmt.Errorf("a page beyond the list cap must be rejected")
 		}
 		return nil

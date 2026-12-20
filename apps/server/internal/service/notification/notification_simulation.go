@@ -10,7 +10,7 @@ import (
 	"vogo/internal/library/notification"
 )
 
-func (s *sNotificationCenter) Simulate(ctx context.Context, channel, title, content, outcome string) (string, string, error) {
+func (s *NotificationCenterService) Simulate(ctx context.Context, channel, title, content, outcome string) (string, string, error) {
 	if err := requireNotificationPermission(ctx, "notification:channel:manage"); err != nil {
 		return "", "", err
 	}

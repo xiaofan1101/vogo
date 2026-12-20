@@ -1,4 +1,4 @@
-package system
+package system_test
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/util/gvalid"
+
+	exporttaskv1 "vogo/api/admin/system/exporttask/v1"
 )
 
 func TestExportTaskGeneratedRangeFilters(t *testing.T) {
@@ -21,8 +23,8 @@ func TestExportTaskGeneratedRangeFilters(t *testing.T) {
 	check := func(wantOK bool) {
 		t.Helper()
 		for _, req := range []any{
-			ExportTaskPreviewReq{ExportType: "gen_control_matrix", Query: query},
-			ExportTaskCreateReq{ExportType: "gen_control_matrix", Query: query},
+			exporttaskv1.PreviewReq{ExportType: "gen_control_matrix", Query: query},
+			exporttaskv1.CreateReq{ExportType: "gen_control_matrix", Query: query},
 		} {
 			if err := gvalid.New().Data(req).Run(context.Background()); (err == nil) != wantOK {
 				t.Errorf("%T with %d query keys: %v", req, len(query), err)

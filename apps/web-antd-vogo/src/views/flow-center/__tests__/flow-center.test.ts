@@ -53,7 +53,7 @@ vi.mock('#/api/flow-center', () => ({
   getFlowDetailApi: api.detail,
   getFlowOptionsApi: vi.fn(async () => ({ items: [] })),
   getFlowDelegationApi: api.delegation,
-  saveFlowDelegationApi: api.saveDelegation,
+  updateFlowDelegationApi: api.saveDelegation,
   actFlowApi: vi.fn(),
 }));
 const RFC3339_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/;

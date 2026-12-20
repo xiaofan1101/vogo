@@ -5,18 +5,45 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	agentmanagercertificateauthorityv1 "vogo/api/admin/agentmanager/certificateauthority/v1"
+	agentmanagerconfigurationv1 "vogo/api/admin/agentmanager/configuration/v1"
+	agentmanagerenvironmentv1 "vogo/api/admin/agentmanager/environment/v1"
+	agentmanagernodev1 "vogo/api/admin/agentmanager/node/v1"
+	agentmanagerplatformenvironmentv1 "vogo/api/admin/agentmanager/platformenvironment/v1"
+	configcenterappv1 "vogo/api/admin/configcenter/app/v1"
+	configcenteritemv1 "vogo/api/admin/configcenter/item/v1"
+	contentarticlev1 "vogo/api/admin/content/article/v1"
+	contentcategoryv1 "vogo/api/admin/content/category/v1"
+	contentdocv1 "vogo/api/admin/content/doc/v1"
+	jobcenteragentconfigurationsv1 "vogo/api/admin/jobcenter/agentconfigurations/v1"
+	jobcenteralerteventv1 "vogo/api/admin/jobcenter/alertevent/v1"
+	jobcenteralertrulev1 "vogo/api/admin/jobcenter/alertrule/v1"
+	jobcenterjobv1 "vogo/api/admin/jobcenter/job/v1"
+	membergroupv1 "vogo/api/admin/member/group/v1"
+	memberlevelv1 "vogo/api/admin/member/level/v1"
+	membermemberv1 "vogo/api/admin/member/member/v1"
+	membermenuv1 "vogo/api/admin/member/menu/v1"
+	membernoticev1 "vogo/api/admin/member/notice/v1"
+	monitoralertrulev1 "vogo/api/admin/monitor/alertrule/v1"
+	monitorcronv1 "vogo/api/admin/monitor/cron/v1"
+	monitoronlinev1 "vogo/api/admin/monitor/online/v1"
+	smstemplatev1 "vogo/api/admin/sms/template/v1"
+	systemdeptv1 "vogo/api/admin/system/dept/v1"
+	systemdictdatav1 "vogo/api/admin/system/dictdata/v1"
+	systemdicttypev1 "vogo/api/admin/system/dicttype/v1"
+	systemexporttaskv1 "vogo/api/admin/system/exporttask/v1"
+	systeminboxv1 "vogo/api/admin/system/inbox/v1"
+	systemmenuv1 "vogo/api/admin/system/menu/v1"
+	systemnoticev1 "vogo/api/admin/system/notice/v1"
+	systemopenapiv1 "vogo/api/admin/system/openapi/v1"
+	systempostv1 "vogo/api/admin/system/post/v1"
+	systemqueuev1 "vogo/api/admin/system/queue/v1"
+	systemrolev1 "vogo/api/admin/system/role/v1"
+	systemtokensv1 "vogo/api/admin/system/tokens/v1"
+	systemuserv1 "vogo/api/admin/system/user/v1"
+	tenantpackagesv1 "vogo/api/admin/tenant/packages/v1"
 
 	"github.com/gogf/gf/v2/frame/g"
-
-	"vogo/api/admin/agentmanager"
-	"vogo/api/admin/configcenter"
-	"vogo/api/admin/content"
-	"vogo/api/admin/jobcenter"
-	"vogo/api/admin/member"
-	"vogo/api/admin/monitor"
-	"vogo/api/admin/sms"
-	"vogo/api/admin/system"
-	"vogo/api/admin/tenant"
 )
 
 func TestEditableBinaryStatusesHaveDedicatedAPIs(t *testing.T) {
@@ -24,16 +51,16 @@ func TestEditableBinaryStatusesHaveDedicatedAPIs(t *testing.T) {
 		req  any
 		path string
 	}{
-		{system.DeptStatusReq{}, "/status"},
-		{system.MenuStatusReq{}, "/status"},
-		{content.CmsDocumentCategoryStatusReq{}, "/doc/category/status"},
-		{member.TenantMemberLevelStatusReq{}, "/level/status"},
-		{member.TenantMemberGroupStatusReq{}, "/group/status"},
-		{member.TenantMemberMenuStatusReq{}, "/menu/status"},
-		{configcenter.AppStatusReq{}, "/apps/status"},
-		{configcenter.ItemStatusReq{}, "/items/status"},
-		{agentmanager.ConfigurationStatusReq{}, "/configurations/status"},
-		{jobcenter.TaskAgentConfigurationStatusReq{}, "/agent-configurations/status"},
+		{systemdeptv1.StatusReq{}, "/status"},
+		{systemmenuv1.StatusReq{}, "/status"},
+		{contentcategoryv1.StatusReq{}, "/doc/category/status"},
+		{memberlevelv1.StatusReq{}, "/level/status"},
+		{membergroupv1.StatusReq{}, "/group/status"},
+		{membermenuv1.StatusReq{}, "/menu/status"},
+		{configcenterappv1.StatusReq{}, "/apps/status"},
+		{configcenteritemv1.StatusReq{}, "/items/status"},
+		{agentmanagerconfigurationv1.StatusReq{}, "/configurations/status"},
+		{jobcenteragentconfigurationsv1.StatusReq{}, "/agent-configurations/status"},
 	}
 
 	for _, test := range tests {
@@ -52,32 +79,32 @@ func TestEditableBinaryStatusesHaveDedicatedAPIs(t *testing.T) {
 
 func TestEditableBinaryStatusRequestsAreBatchNative(t *testing.T) {
 	tests := []any{
-		agentmanager.ConfigurationStatusReq{},
-		agentmanager.CertificateAuthorityStatusReq{},
-		agentmanager.NodeStatusReq{},
-		agentmanager.RuntimeEnvironmentStatusReq{},
-		agentmanager.PlatformRuntimeEnvironmentStatusReq{},
-		configcenter.AppStatusReq{},
-		configcenter.ItemStatusReq{},
-		content.CmsDocumentCategoryStatusReq{},
-		jobcenter.AlertRuleStatusReq{},
-		jobcenter.JobStatusReq{},
-		jobcenter.TaskAgentConfigurationStatusReq{},
-		member.TenantMemberGroupStatusReq{},
-		member.TenantMemberLevelStatusReq{},
-		member.TenantMemberMenuStatusReq{},
-		member.TenantMemberStatusReq{},
-		monitor.AlertRuleStatusReq{},
-		monitor.CronStatusReq{},
-		sms.TemplateStatusReq{},
-		system.DeptStatusReq{},
-		system.DictDataStatusReq{},
-		system.DictTypeStatusReq{},
-		system.MenuStatusReq{},
-		system.PostStatusReq{},
-		system.RoleStatusReq{},
-		system.UserStatusReq{},
-		tenant.TenantPackageStatusReq{},
+		agentmanagerconfigurationv1.StatusReq{},
+		agentmanagercertificateauthorityv1.StatusReq{},
+		agentmanagernodev1.StatusReq{},
+		agentmanagerenvironmentv1.StatusReq{},
+		agentmanagerplatformenvironmentv1.StatusReq{},
+		configcenterappv1.StatusReq{},
+		configcenteritemv1.StatusReq{},
+		contentcategoryv1.StatusReq{},
+		jobcenteralertrulev1.StatusReq{},
+		jobcenterjobv1.StatusReq{},
+		jobcenteragentconfigurationsv1.StatusReq{},
+		membergroupv1.StatusReq{},
+		memberlevelv1.StatusReq{},
+		membermenuv1.StatusReq{},
+		membermemberv1.StatusReq{},
+		monitoralertrulev1.StatusReq{},
+		monitorcronv1.StatusReq{},
+		smstemplatev1.StatusReq{},
+		systemdeptv1.StatusReq{},
+		systemdictdatav1.StatusReq{},
+		systemdicttypev1.StatusReq{},
+		systemmenuv1.StatusReq{},
+		systempostv1.StatusReq{},
+		systemrolev1.StatusReq{},
+		systemuserv1.StatusReq{},
+		tenantpackagesv1.StatusReq{},
 	}
 
 	for _, req := range tests {
@@ -99,16 +126,16 @@ func TestEditableBinaryStatusRequestsAreBatchNative(t *testing.T) {
 
 func TestTableDeleteRequestsAreBatchNative(t *testing.T) {
 	tests := []any{
-		agentmanager.CertificateAuthorityDeleteReq{},
-		agentmanager.NodeDeleteReq{},
-		agentmanager.RuntimeEnvironmentDeleteReq{},
-		agentmanager.PlatformRuntimeEnvironmentDeleteReq{},
-		configcenter.AppDeleteReq{},
-		jobcenter.AlertRuleDeleteReq{},
-		jobcenter.JobDeleteReq{},
-		monitor.AlertRuleDeleteReq{},
-		system.OpenAPIDeleteReq{},
-		system.OpenAPITokenDeleteReq{},
+		agentmanagercertificateauthorityv1.DeleteReq{},
+		agentmanagernodev1.DeleteReq{},
+		agentmanagerenvironmentv1.DeleteReq{},
+		agentmanagerplatformenvironmentv1.DeleteReq{},
+		configcenterappv1.DeleteReq{},
+		jobcenteralertrulev1.DeleteReq{},
+		jobcenterjobv1.DeleteReq{},
+		monitoralertrulev1.DeleteReq{},
+		systemopenapiv1.DeleteReq{},
+		systemtokensv1.DeleteReq{},
 	}
 
 	for _, req := range tests {
@@ -137,19 +164,19 @@ func TestBatchActionSelectionLimits(t *testing.T) {
 	for _, size := range []int{0, 1, 100, 101} {
 		ids := all[:size]
 		for _, req := range []any{
-			content.CmsArticleStatusReq{Ids: ids, Status: 1},
-			content.CmsDocumentStatusReq{Ids: ids, Status: 2},
-			system.NoticeInboxDismissReq{Ids: ids},
-			system.NoticeStatusReq{Ids: ids, Status: 2},
-			member.TenantMemberNoticeStatusReq{Ids: ids, Status: 2},
-			monitor.AlertRuleSilenceReq{Ids: ids},
-			jobcenter.AlertEventCancelReq{Ids: ids, PendingOnly: true},
-			system.QueueCancelReq{Queue: "export_task", Ids: ids, PendingOnly: true},
-			system.DeptDeleteReq{Ids: ids},
-			system.ExportTaskCancelReq{Ids: ids, PendingOnly: true},
-			system.OpenAPIDeleteReq{Ids: ids},
-			system.OpenAPITokenDeleteReq{Ids: ids},
-			monitor.OnlineKickReq{UserIds: ids},
+			contentarticlev1.StatusReq{Ids: ids, Status: 1},
+			contentdocv1.StatusReq{Ids: ids, Status: 2},
+			systeminboxv1.DismissReq{Ids: ids},
+			systemnoticev1.StatusReq{Ids: ids, Status: 2},
+			membernoticev1.StatusReq{Ids: ids, Status: 2},
+			monitoralertrulev1.SilenceReq{Ids: ids},
+			jobcenteralerteventv1.CancelReq{Ids: ids, PendingOnly: true},
+			systemqueuev1.CancelReq{Queue: "export_task", Ids: ids, PendingOnly: true},
+			systemdeptv1.DeleteReq{Ids: ids},
+			systemexporttaskv1.CancelReq{Ids: ids, PendingOnly: true},
+			systemopenapiv1.DeleteReq{Ids: ids},
+			systemtokensv1.DeleteReq{Ids: ids},
+			monitoronlinev1.KickReq{UserIds: ids},
 		} {
 			err := g.Validator().Data(req).Run(ctx)
 			if (err == nil) != (size >= 1 && size <= 100) {

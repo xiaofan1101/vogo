@@ -68,13 +68,13 @@ func TestExpiredParentExecutionWaitsForItsChildrenPostgres(t *testing.T) {
 		}
 	}
 
-	if err := (&Service{}).cleanupTenantJobData(ctx, "default", batchSize, 5, now); err != nil {
+	if err := (&Service{configSvc: Default().configSvc}).cleanupTenantJobData(ctx, "default", batchSize, 5, now); err != nil {
 		t.Fatal(err)
 	}
 	// 第一轮里 parentOfExpired 可能在子执行删除后的下一批里一起删掉（租户里过期执行多于一批时），不检查它。
 	remaining("first run", map[int64]bool{parentOfFresh: true, freshChild: true, expiredChild: false})
 
-	if err := (&Service{}).cleanupTenantJobData(ctx, "default", batchSize, 5, now); err != nil {
+	if err := (&Service{configSvc: Default().configSvc}).cleanupTenantJobData(ctx, "default", batchSize, 5, now); err != nil {
 		t.Fatal(err)
 	}
 	remaining("second run", map[int64]bool{parentOfFresh: true, freshChild: true, parentOfExpired: false, expiredChild: false})

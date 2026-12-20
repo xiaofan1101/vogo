@@ -45,7 +45,7 @@ func triggerParentWithOverQuotaChildTx(ctx context.Context, tx gdb.TX, f bizfixt
 	if err = insertJobDependencyTx(ctx, tx, parent, child, condition); err != nil {
 		return 0, 0, err
 	}
-	output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: parent, OperatorId: f.Actor})
+	output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: parent, OperatorId: f.Actor})
 	if err != nil {
 		return 0, 0, err
 	}
@@ -88,7 +88,7 @@ func TestParentCompletionSkipsOverQuotaDependentJobPostgres(t *testing.T) {
 				return err
 			}
 		}
-		status, _, err := JobCenter().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, parentExecution, "", time.Now().UTC())
+		status, _, err := Default().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, parentExecution, "", time.Now().UTC())
 		if err != nil {
 			return fmt.Errorf("parent completion must not fail when the dependent job is over quota: %w", err)
 		}
@@ -121,7 +121,7 @@ func TestExpiredParentLeaseSkipsOverQuotaDependentJobPostgres(t *testing.T) {
 				return err
 			}
 		}
-		if err = JobCenter().recoverExpiredAttemptsTx(ctx, tx, consts.DefaultTenantId, time.Now().UTC()); err != nil {
+		if err = Default().recoverExpiredAttemptsTx(ctx, tx, consts.DefaultTenantId, time.Now().UTC()); err != nil {
 			return fmt.Errorf("lease recovery must not fail when the dependent job is over quota: %w", err)
 		}
 		status, err := executionStatusTx(ctx, tx, parentExecution)
@@ -142,7 +142,7 @@ func TestCancellingParentSkipsOverQuotaDependentJobPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = JobCenter().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: parentExecution, OperatorId: f.Actor, Reason: "r8j cancel"}); err != nil {
+		if err = Default().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: parentExecution, OperatorId: f.Actor, Reason: "r8j cancel"}); err != nil {
 			return fmt.Errorf("cancelling the parent must not fail when the dependent job is over quota: %w", err)
 		}
 		status, err := executionStatusTx(ctx, tx, parentExecution)
@@ -179,7 +179,7 @@ func TestCoverEarlyScheduledTriggerIgnoresOverQuotaDependentJobPostgres(t *testi
 			Data(do.JobDefinition{BlockStrategy: "cover_early"}).Update(); err != nil {
 			return err
 		}
-		covered, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: parent, OperatorId: f.Actor})
+		covered, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: parent, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -192,7 +192,7 @@ func TestCoverEarlyScheduledTriggerIgnoresOverQuotaDependentJobPostgres(t *testi
 			Data(do.JobDefinition{NextTriggerAt: gtime.New(now.Add(-3 * time.Minute))}).Update(); err != nil {
 			return err
 		}
-		if err = JobCenter().scheduleDueJobsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
+		if err = Default().scheduleDueJobsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
 			return err
 		}
 		var executions []entity.JobExecution

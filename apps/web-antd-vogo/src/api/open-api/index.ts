@@ -1,3 +1,4 @@
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { RoleApi } from '#/api/system/role';
 
 import { requestClient } from '#/api/request';
@@ -37,8 +38,12 @@ const base = '/admin/open-api';
 export function getManagedAPIsApi() {
   return requestClient.get<{ items: APIRegistration[] }>(`${base}/apis`);
 }
-export function saveManagedAPIApi(data: Partial<APIRegistration>) {
-  return requestClient.post<{ id: string }>(`${base}/apis/save`, data);
+export function createManagedAPIApi(data: CreatePayload<Partial<APIRegistration>>) {
+  return requestClient.post<{ id: string }>(`${base}/apis/create`, data);
+}
+
+export function updateManagedAPIApi(data: UpdatePayload<Partial<APIRegistration>>) {
+  return requestClient.post<{ id: string }>(`${base}/apis/update`, data);
 }
 export function deleteManagedAPIApi(ids: string[]) {
   return requestClient.post(`${base}/apis/delete`, { ids });
@@ -46,8 +51,12 @@ export function deleteManagedAPIApi(ids: string[]) {
 export function getAPITokensApi(params: { keyword: string; page: number; pageSize: number }) {
   return requestClient.get<{ items: APIToken[]; total: number }>(`${base}/tokens`, { params });
 }
-export function saveAPITokenApi(data: Partial<APIToken>) {
-  return requestClient.post<{ id: string; token?: string }>(`${base}/tokens/save`, data);
+export function createAPITokenApi(data: CreatePayload<Partial<APIToken>>) {
+  return requestClient.post<{ id: string; token?: string }>(`${base}/tokens/create`, data);
+}
+
+export function updateAPITokenApi(data: UpdatePayload<Partial<APIToken>>) {
+  return requestClient.post<{ id: string; token?: string }>(`${base}/tokens/update`, data);
 }
 export function rotateAPITokenApi(id: string) {
   return requestClient.post<{ token: string }>(`${base}/tokens/rotate`, { id });

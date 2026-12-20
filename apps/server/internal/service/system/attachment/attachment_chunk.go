@@ -30,7 +30,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	systemconfig "vogo/internal/service/system/config"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/snowflake"
 )
@@ -77,7 +76,7 @@ var chunkHeadSHA256Pattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // 否则按当前配置检查大小上限、后缀、病毒扫描上限和存储配额（计入本租户其他未完成的大文件），再建续传记录。
 // 一次上传只有开始这次请求的一条操作日志：新建续传记录时记下日志编号并让日志保持「结果待确认」，上传结束时写入结果；
 // 继续上传的请求另记一条「继续上传」。
-func (s *sAttachment) StartChunkUpload(ctx context.Context, input model.AttachmentChunkStartInput) (*model.AttachmentChunkState, error) {
+func (s *Service) StartChunkUpload(ctx context.Context, input model.AttachmentChunkStartInput) (*model.AttachmentChunkState, error) {
 	current := bizctx.Current(ctx)
 	tenantId, userId := current.TenantID, current.UserID
 	if strings.TrimSpace(tenantId) == "" || userId == 0 {
@@ -163,7 +162,7 @@ func (s *sAttachment) StartChunkUpload(ctx context.Context, input model.Attachme
 }
 
 // resumeChunkUpload 找同一用户同一文件未完成的续传记录；上传中的记录重新开始计时。
-func (s *sAttachment) resumeChunkUpload(ctx context.Context, tenantId string, key do.SysAttachmentChunkUpload) (*model.AttachmentChunkState, bool, error) {
+func (s *Service) resumeChunkUpload(ctx context.Context, tenantId string, key do.SysAttachmentChunkUpload) (*model.AttachmentChunkState, bool, error) {
 	var state *model.AttachmentChunkState
 	err := WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		var row entity.SysAttachmentChunkUpload
@@ -217,12 +216,12 @@ func ensureChunkUploadCapacityTx(ctx context.Context, tx gdb.TX, tenantId string
 	if active >= attachmentChunkMaxActivePerUser {
 		return inputerror.Invalid("upload.chunk_too_many_active", i18n.Params{"max": attachmentChunkMaxActivePerUser})
 	}
-	return tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(int64(pending)+size))
+	return tenantRuntimeSvc.EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(int64(pending)+size))
 }
 
 // ensureUploadScannable 在开始上传时拒绝超过病毒扫描上限的文件，不必传完才失败；扫描配置无效时同扫描一样拒绝。
-func (s *sAttachment) ensureUploadScannable(ctx context.Context, size int64) error {
-	config, err := systemconfig.Config().AntivirusConfig(ctx)
+func (s *Service) ensureUploadScannable(ctx context.Context, size int64) error {
+	config, err := s.configSvc.AntivirusConfig(ctx)
 	if err != nil {
 		g.Log().Errorf(ctx, "上传文件病毒扫描配置无效，已拒绝上传 error=%s", safelog.DiagnosticError(err))
 		return errUploadScanUnavailable
@@ -240,7 +239,7 @@ func isChunkUploadDuplicate(err error) bool {
 
 // UploadChunk 收下一片：核对续传记录属于本人且还在上传、序号和大小正确；第 0 片还核对哈希并识别文件类型。
 // 分片写进存储后再登记为已收到，重复上传同一片时覆盖。
-func (s *sAttachment) UploadChunk(ctx context.Context, input model.AttachmentChunkInput) error {
+func (s *Service) UploadChunk(ctx context.Context, input model.AttachmentChunkInput) error {
 	current := bizctx.Current(ctx)
 	tenantId, userId := current.TenantID, current.UserID
 	if input.File == nil {
@@ -303,7 +302,7 @@ type storedChunk struct {
 }
 
 // storeChunk 把一片写进存储：对象存储直接上传这一片，本地存储先写临时文件。
-func (s *sAttachment) storeChunk(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, index int, chunk receivedChunk, mimeType string) (storedChunk, error) {
+func (s *Service) storeChunk(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, index int, chunk receivedChunk, mimeType string) (storedChunk, error) {
 	if _, err := chunk.file.Seek(0, io.SeekStart); err != nil {
 		return storedChunk{}, inputerror.Wrap(err, "attachment.upload_open_failed")
 	}
@@ -350,7 +349,7 @@ func (s *sAttachment) storeChunk(ctx context.Context, row entity.SysAttachmentCh
 
 // startRemoteChunkUpload 收到第 0 片时按识别出的类型在对象存储开始分片上传。开始请求在事务外发出，
 // 再以「还没有 UploadId」为条件登记；两个请求同时开始时，晚登记的一方放弃自己开始的上传，改用已登记的那个。
-func (s *sAttachment) startRemoteChunkUpload(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, mimeType string) (string, error) {
+func (s *Service) startRemoteChunkUpload(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, mimeType string) (string, error) {
 	store, err := s.objectStore(ctx, locator)
 	if err != nil {
 		return "", err
@@ -427,7 +426,7 @@ func recordChunkPart(ctx context.Context, tenantId string, uploadId int64, index
 }
 
 // ChunkUploadStatus 返回续传记录的状态；合并中但心跳已过期时由本服务器接手重新合并。
-func (s *sAttachment) ChunkUploadStatus(ctx context.Context, uploadId int64) (*model.AttachmentChunkState, error) {
+func (s *Service) ChunkUploadStatus(ctx context.Context, uploadId int64) (*model.AttachmentChunkState, error) {
 	current := bizctx.Current(ctx)
 	row, err := loadOwnChunkUpload(ctx, current.TenantID, current.UserID, uploadId)
 	if err != nil {
@@ -447,7 +446,7 @@ func (s *sAttachment) ChunkUploadStatus(ctx context.Context, uploadId int64) (*m
 
 // CancelChunkUpload 取消上传：放弃对象存储里的分片上传或删除本地分片，再删除续传记录。合并中不能取消；
 // 已完成的记录只删记录，附件保留。
-func (s *sAttachment) CancelChunkUpload(ctx context.Context, uploadId int64) error {
+func (s *Service) CancelChunkUpload(ctx context.Context, uploadId int64) error {
 	current := bizctx.Current(ctx)
 	row, err := loadOwnChunkUpload(ctx, current.TenantID, current.UserID, uploadId)
 	if err != nil {
@@ -469,7 +468,7 @@ func (s *sAttachment) CancelChunkUpload(ctx context.Context, uploadId int64) err
 // removeChunkUpload 先以「状态（及 idleBefore 时最后活动时间）没变」为条件把记录标为失败，阻止并发的上传和合并，
 // 再清理存储里的分片，最后删除记录和分片登记。存储清理失败时保留失败的记录，由清理任务过期后重试。
 // 条件不满足（记录刚被继续、合并或删除）时返回 false。
-func (s *sAttachment) removeChunkUpload(ctx context.Context, row entity.SysAttachmentChunkUpload, reason i18n.Message, idleBefore *gtime.Time) (bool, error) {
+func (s *Service) removeChunkUpload(ctx context.Context, row entity.SysAttachmentChunkUpload, reason i18n.Message, idleBefore *gtime.Time) (bool, error) {
 	if row.Status != chunkUploadStatusDone {
 		where := do.SysAttachmentChunkUpload{TenantId: row.TenantId, Id: row.Id, Status: row.Status}
 		claimed := false
@@ -532,7 +531,7 @@ func finishChunkUploadLogTx(ctx context.Context, tx gdb.TX, row entity.SysAttach
 
 // discardChunkUploadStorage 清理一条没有登记成附件的续传记录占用的存储，可重复调用：删除本地分片目录或放弃对象存储的分片上传；
 // 合并时登记过上传补偿记录的，交给补偿流程删除可能已写成的最终文件（只处理仍是上传中的补偿记录，不会删到已登记的附件）。
-func (s *sAttachment) discardChunkUploadStorage(ctx context.Context, row entity.SysAttachmentChunkUpload) error {
+func (s *Service) discardChunkUploadStorage(ctx context.Context, row entity.SysAttachmentChunkUpload) error {
 	locator, err := chunkUploadLocator(row)
 	if err != nil {
 		return err
@@ -729,3 +728,5 @@ func writeLocalChunk(locator AttachmentObjectLocator, tenantId string, uploadId 
 	}
 	return tempPath, localChunkPath(dir, index), nil
 }
+
+var tenantRuntimeSvc = tenantruntime.New()

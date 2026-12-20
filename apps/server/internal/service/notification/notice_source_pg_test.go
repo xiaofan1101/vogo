@@ -29,7 +29,7 @@ func TestNoticeManagementOnlyTouchesAnnouncementsPostgres(t *testing.T) {
 		}}
 		title := text.TitleKey
 		key := fmt.Sprintf("notice-source-%d", f.User)
-		if err := Notice().RecordSystemInbox(ctx, consts.DefaultTenantId, "system", key, f.User, text); err != nil {
+		if err := NewNoticeService().RecordSystemInbox(ctx, consts.DefaultTenantId, "system", key, f.User, text); err != nil {
 			return err
 		}
 		value, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: consts.DefaultTenantId, SourceKind: "system", SourceKey: key}).Fields("id").Value()
@@ -41,7 +41,7 @@ func TestNoticeManagementOnlyTouchesAnnouncementsPostgres(t *testing.T) {
 			return fmt.Errorf("system message fixture was not recorded")
 		}
 
-		list, err := Notice().List(ctx, &model.NoticeListInput{Page: 1, PageSize: 20, Title: title})
+		list, err := NewNoticeService().List(ctx, &model.NoticeListInput{Page: 1, PageSize: 20, Title: title})
 		if err != nil {
 			return err
 		}
@@ -50,10 +50,10 @@ func TestNoticeManagementOnlyTouchesAnnouncementsPostgres(t *testing.T) {
 		}
 		for name, run := range map[string]func() error{
 			"edit": func() error {
-				return Notice().Edit(ctx, &model.NoticeEditInput{Id: systemID, Title: "篡改后的标题", Content: "篡改", Type: 1, Status: 2, TargetType: "users", TargetIds: []int64{f.Actor}})
+				return NewNoticeService().Update(ctx, &model.NoticeUpdateInput{Id: systemID, NoticeCreateInput: model.NoticeCreateInput{Title: "篡改后的标题", Content: "篡改", Type: 1, Status: 2, TargetType: "users", TargetIds: []int64{f.Actor}}})
 			},
-			"status": func() error { return Notice().SetStatus(ctx, []int64{systemID}, 2) },
-			"delete": func() error { return Notice().Delete(ctx, []int64{systemID}) },
+			"status": func() error { return NewNoticeService().SetStatus(ctx, []int64{systemID}, 2) },
+			"delete": func() error { return NewNoticeService().Delete(ctx, []int64{systemID}) },
 		} {
 			if err := run(); err == nil || !strings.Contains(err.Error(), "公告不存在") {
 				return fmt.Errorf("%s on a system message must answer 公告不存在, got %v", name, err)
@@ -69,7 +69,7 @@ func TestNoticeManagementOnlyTouchesAnnouncementsPostgres(t *testing.T) {
 		}
 
 		recipientCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
-		inbox, err := Notice().InboxList(recipientCtx, model.NoticeInboxListInput{Page: 1, PageSize: 20, Keyword: ip})
+		inbox, err := NewNoticeService().InboxList(recipientCtx, model.NoticeInboxListInput{Page: 1, PageSize: 20, Keyword: ip})
 		if err != nil {
 			return err
 		}
@@ -80,31 +80,31 @@ func TestNoticeManagementOnlyTouchesAnnouncementsPostgres(t *testing.T) {
 			return fmt.Errorf("system message must render in Chinese by default: %q / %q", inbox.Items[0].Title, inbox.Items[0].Content)
 		}
 		englishCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User, Language: string(i18n.EnUS)})
-		english, err := Notice().InboxList(englishCtx, model.NoticeInboxListInput{Page: 1, PageSize: 20, Keyword: "new device"})
+		english, err := NewNoticeService().InboxList(englishCtx, model.NoticeInboxListInput{Page: 1, PageSize: 20, Keyword: "new device"})
 		if err != nil {
 			return err
 		}
 		if english.Total != 1 || english.Items[0].Title != "New sign-in from a new device" || !strings.Contains(english.Items[0].Content, "location Unknown") {
 			return fmt.Errorf("system message must render and search in English for an English viewer: %+v", english.Items)
 		}
-		if err := Notice().MarkInboxRead(recipientCtx, inbox.Items[0].Id); err != nil {
+		if err := NewNoticeService().MarkInboxRead(recipientCtx, inbox.Items[0].Id); err != nil {
 			return err
 		}
-		if err := Notice().DismissInboxItem(ctx, []int64{inbox.Items[0].Id}); err == nil {
+		if err := NewNoticeService().DismissInboxItem(ctx, []int64{inbox.Items[0].Id}); err == nil {
 			return fmt.Errorf("cannot dismiss a different user's message")
 		}
-		if err := Notice().DismissInboxItem(recipientCtx, []int64{inbox.Items[0].Id, systemID}); err == nil {
+		if err := NewNoticeService().DismissInboxItem(recipientCtx, []int64{inbox.Items[0].Id, systemID}); err == nil {
 			return fmt.Errorf("invalid recipient id accepted")
 		}
-		if err := Notice().DismissInboxItem(recipientCtx, []int64{inbox.Items[0].Id}); err != nil {
+		if err := NewNoticeService().DismissInboxItem(recipientCtx, []int64{inbox.Items[0].Id}); err != nil {
 			return err
 		}
 
 		announcement := fmt.Sprintf("公告-%d", f.User)
-		if err := Notice().Edit(ctx, &model.NoticeEditInput{Title: announcement, Content: "公告正文", Type: 2, Status: 2, TargetType: "users", TargetIds: []int64{f.User}}); err != nil {
+		if err := NewNoticeService().Create(ctx, &model.NoticeCreateInput{Title: announcement, Content: "公告正文", Type: 2, Status: 2, TargetType: "users", TargetIds: []int64{f.User}}); err != nil {
 			return err
 		}
-		announcements, err := Notice().List(ctx, &model.NoticeListInput{Page: 1, PageSize: 20, Title: announcement})
+		announcements, err := NewNoticeService().List(ctx, &model.NoticeListInput{Page: 1, PageSize: 20, Title: announcement})
 		if err != nil {
 			return err
 		}
@@ -112,13 +112,13 @@ func TestNoticeManagementOnlyTouchesAnnouncementsPostgres(t *testing.T) {
 			return fmt.Errorf("announcements must stay manageable, total=%d", announcements.Total)
 		}
 		announcementID := announcements.Items[0].Id
-		if err := Notice().SetStatus(ctx, []int64{announcementID, systemID}, 1); err == nil {
+		if err := NewNoticeService().SetStatus(ctx, []int64{announcementID, systemID}, 1); err == nil {
 			return fmt.Errorf("cannot bulk publish notices")
 		}
-		if err := Notice().SetStatus(ctx, []int64{announcementID}, 1); err != nil {
+		if err := NewNoticeService().SetStatus(ctx, []int64{announcementID}, 1); err != nil {
 			return err
 		}
-		return Notice().Delete(ctx, []int64{announcementID})
+		return NewNoticeService().Delete(ctx, []int64{announcementID})
 	})
 }
 
@@ -126,37 +126,37 @@ func TestBatchNoticeDisableAndDismissPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		title := fmt.Sprintf("批量通知_%d", f.User)
 		for i := 0; i < 2; i++ {
-			if err := Notice().Edit(ctx, &model.NoticeEditInput{Title: fmt.Sprintf("%s_%d", title, i), Content: "公告正文", Type: 2, Status: 2, TargetType: "users", TargetIds: []int64{f.User}}); err != nil {
+			if err := NewNoticeService().Create(ctx, &model.NoticeCreateInput{Title: fmt.Sprintf("%s_%d", title, i), Content: "公告正文", Type: 2, Status: 2, TargetType: "users", TargetIds: []int64{f.User}}); err != nil {
 				return err
 			}
 		}
-		list, err := Notice().List(ctx, &model.NoticeListInput{Page: 1, PageSize: 20, Title: title})
+		list, err := NewNoticeService().List(ctx, &model.NoticeListInput{Page: 1, PageSize: 20, Title: title})
 		if err != nil || len(list.Items) != 2 {
 			return fmt.Errorf("expected two notices: %v", err)
 		}
 		ids := []int64{list.Items[0].Id, list.Items[1].Id}
-		if Notice().SetStatus(ctx, ids, 1) == nil {
+		if NewNoticeService().SetStatus(ctx, ids, 1) == nil {
 			return fmt.Errorf("multiple announcements published together")
 		}
 		for _, id := range ids {
-			if err := Notice().SetStatus(ctx, []int64{id}, 1); err != nil {
+			if err := NewNoticeService().SetStatus(ctx, []int64{id}, 1); err != nil {
 				return err
 			}
 		}
 		recipient := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
 		filter := model.NoticeInboxListInput{Page: 1, PageSize: 20, Keyword: title}
-		inbox, err := Notice().InboxList(recipient, filter)
+		inbox, err := NewNoticeService().InboxList(recipient, filter)
 		if err != nil || len(inbox.Items) != 2 {
 			return fmt.Errorf("expected two inbox items: %v", err)
 		}
-		if err := Notice().DismissInboxItem(recipient, []int64{inbox.Items[0].Id, inbox.Items[1].Id}); err != nil {
+		if err := NewNoticeService().DismissInboxItem(recipient, []int64{inbox.Items[0].Id, inbox.Items[1].Id}); err != nil {
 			return err
 		}
-		inbox, err = Notice().InboxList(recipient, filter)
+		inbox, err = NewNoticeService().InboxList(recipient, filter)
 		if err != nil || inbox.Total != 0 {
 			return fmt.Errorf("dismissed notices are still visible: %v", err)
 		}
-		if err := Notice().SetStatus(ctx, ids, 2); err != nil {
+		if err := NewNoticeService().SetStatus(ctx, ids, 2); err != nil {
 			return err
 		}
 		count, err := dao.AdminNotice.Ctx(ctx).TX(tx).WhereIn("id", ids).Where("status", 2).Count()

@@ -6,10 +6,11 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createAlertRuleApi,
   deleteAlertRuleApi,
   getAlertRulesApi,
-  saveAlertRuleApi,
   setAlertRuleStatusApi,
+  updateAlertRuleApi,
 } from '#/api/job-center';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
@@ -190,7 +191,10 @@ async function submit() {
   if (!(await validateEditorForm(formRef.value))) return;
   saving.value = true;
   try {
-    await saveAlertRuleApi(formState.value);
+    const { id: recordId, ...writeFields } = formState.value;
+    await (recordId
+      ? updateAlertRuleApi({ ...writeFields, id: recordId })
+      : createAlertRuleApi(writeFields));
     message.success($t('task-center.alertRules.saved'));
     editorOpen.value = false;
     await loadData();

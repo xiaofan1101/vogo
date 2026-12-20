@@ -17,11 +17,11 @@ import (
 func TestRoleCodeDuplicatesAreReportedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		code := fmt.Sprintf("deleted_fixture_%d", f.Role)
-		err := Role().Edit(ctx, &model.RoleEditInput{Name: "重复编码", Code: code, DataScope: systemaccess.DataScopeSelf, Status: 1})
+		err := New().Create(ctx, &model.RoleCreateInput{Name: "重复编码", Code: code, DataScope: systemaccess.DataScopeSelf, Status: 1})
 		if err == nil || !strings.Contains(err.Error(), "角色编码已存在") {
 			return fmt.Errorf("a duplicate role code must be reported, got %v", err)
 		}
-		err = Role().Edit(ctx, &model.RoleEditInput{Id: f.OldRole, Name: "改成重复编码", Code: code, DataScope: systemaccess.DataScopeSelf, Status: 1})
+		err = New().Update(ctx, &model.RoleUpdateInput{Id: f.OldRole, RoleCreateInput: model.RoleCreateInput{Name: "改成重复编码", Code: code, DataScope: systemaccess.DataScopeSelf, Status: 1}})
 		if err == nil || !strings.Contains(err.Error(), "角色编码已存在") {
 			return fmt.Errorf("renaming a role to an existing code must be reported, got %v", err)
 		}

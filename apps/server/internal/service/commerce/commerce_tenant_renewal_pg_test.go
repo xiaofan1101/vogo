@@ -92,10 +92,10 @@ func renewalOrder(t *testing.T, orderId string) renewalOrderRow {
 // 金额由服务端按套餐单月价格乘月数计算；续费申请是线下收款的待支付订单，订单类型为 renewal；不在可选范围内的时长被拒绝。
 func TestTenantRenewalAmountIsComputedByServerPostgres(t *testing.T) {
 	ctx, tenant, pkg, _ := renewalTenantFixture(t)
-	if _, err := Commerce().TenantRenewalCreate(ctx, 2); err == nil {
+	if _, err := New().TenantRenewalCreate(ctx, 2); err == nil {
 		t.Fatal("a duration outside the offered options must be rejected")
 	}
-	result, err := Commerce().TenantRenewalCreate(ctx, 3)
+	result, err := New().TenantRenewalCreate(ctx, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,32 +117,32 @@ func TestTenantRenewalAmountIsComputedByServerPostgres(t *testing.T) {
 // 同一租户同时只能有一笔待支付的续费申请：再次申请得到明确提示；绕过检查直接写库也被唯一索引挡住；取消后可以重新申请。
 func TestTenantRenewalAllowsOnlyOnePendingRequestPostgres(t *testing.T) {
 	ctx, tenant, pkg, _ := renewalTenantFixture(t)
-	first, err := Commerce().TenantRenewalCreate(ctx, 1)
+	first, err := New().TenantRenewalCreate(ctx, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Commerce().TenantRenewalCreate(ctx, 6); err == nil || !strings.Contains(err.Error(), "已有一笔待支付的续费申请") || !strings.Contains(err.Error(), first.OrderNo) {
+	if _, err := New().TenantRenewalCreate(ctx, 6); err == nil || !strings.Contains(err.Error(), "已有一笔待支付的续费申请") || !strings.Contains(err.Error(), first.OrderNo) {
 		t.Fatalf("a second pending renewal must be rejected with the pending order number, got %v", err)
 	}
 	_, err = g.DB().Exec(context.Background(), "INSERT INTO public.tenant_order (id,tenant_id,package_id,order_no,amount_cents,currency,months,status,order_type) VALUES ($1,$2,$3,$1,100,'CNY',1,1,'renewal')", fmt.Sprintf("rd%d", snowflake.GenID()), tenant, pkg)
 	if !isPendingRenewalConflict(err) {
 		t.Fatalf("the unique index must reject a concurrent second pending renewal, got %v", err)
 	}
-	pending, err := Commerce().TenantPendingRenewal(ctx, tenant)
+	pending, err := New().TenantPendingRenewal(ctx, tenant)
 	if err != nil || pending == nil || pending.OrderId != first.OrderId {
 		t.Fatalf("the pending renewal must be the first request, got %+v err=%v", pending, err)
 	}
-	cancelled, err := Commerce().TenantRenewalCancel(ctx, first.OrderId)
+	cancelled, err := New().TenantRenewalCancel(ctx, first.OrderId)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cancelled.Status != consts.TenantOrderStatusClosed || orderStatus(t, first.OrderId) != consts.TenantOrderStatusClosed {
 		t.Fatalf("the cancelled renewal must be closed, got %+v", cancelled)
 	}
-	if _, err := Commerce().TenantRenewalCancel(ctx, first.OrderId); err == nil {
+	if _, err := New().TenantRenewalCancel(ctx, first.OrderId); err == nil {
 		t.Fatal("a closed renewal cannot be cancelled again")
 	}
-	if _, err := Commerce().TenantRenewalCreate(ctx, 1); err != nil {
+	if _, err := New().TenantRenewalCreate(ctx, 1); err != nil {
 		t.Fatalf("a new renewal must be allowed after cancelling, got %v", err)
 	}
 }
@@ -151,7 +151,7 @@ func TestTenantRenewalAllowsOnlyOnePendingRequestPostgres(t *testing.T) {
 func TestTenantRenewalOrdersAreIsolatedPostgres(t *testing.T) {
 	ctxA, tenantA, pkgA, _ := renewalTenantFixture(t)
 	ctxB, tenantB, _, _ := renewalTenantFixture(t)
-	orderA, err := Commerce().TenantRenewalCreate(ctxA, 1)
+	orderA, err := New().TenantRenewalCreate(ctxA, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,14 +160,14 @@ func TestTenantRenewalOrdersAreIsolatedPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	listB, err := Commerce().TenantOrderList(ctxB, &model.TenantOwnOrderListInput{Page: 1, PageSize: 100})
+	listB, err := New().TenantOrderList(ctxB, &model.TenantOwnOrderListInput{Page: 1, PageSize: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if listB.Total != 0 || len(listB.Items) != 0 {
 		t.Fatalf("tenant %s must not see other tenants' orders, got %+v", tenantB, listB.Items)
 	}
-	listA, err := Commerce().TenantOrderList(ctxA, &model.TenantOwnOrderListInput{Page: 1, PageSize: 100})
+	listA, err := New().TenantOrderList(ctxA, &model.TenantOwnOrderListInput{Page: 1, PageSize: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +181,7 @@ func TestTenantRenewalOrdersAreIsolatedPostgres(t *testing.T) {
 	}
 	// 平台订单列表同样能查询（修复前关联租户表、套餐表后软删除条件列名歧义），并能区分订单类型。
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1})
-	platformList, err := Commerce().OrderList(platformCtx, &model.CommerceOrderListInput{Page: 1, PageSize: 100, TenantId: tenantA})
+	platformList, err := New().OrderList(platformCtx, &model.CommerceOrderListInput{Page: 1, PageSize: 100, TenantId: tenantA})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,13 +193,13 @@ func TestTenantRenewalOrdersAreIsolatedPostgres(t *testing.T) {
 		t.Fatalf("the platform order list must show order types, got %v", types)
 	}
 
-	if _, err := Commerce().TenantRenewalCancel(ctxB, orderA.OrderId); err == nil || !strings.Contains(err.Error(), "续费订单不存在") {
+	if _, err := New().TenantRenewalCancel(ctxB, orderA.OrderId); err == nil || !strings.Contains(err.Error(), "续费订单不存在") {
 		t.Fatalf("tenant B must not cancel tenant A's renewal, got %v", err)
 	}
 	if orderStatus(t, orderA.OrderId) != consts.TenantOrderStatusPending {
 		t.Fatal("tenant A's renewal must stay pending")
 	}
-	if _, err := Commerce().TenantRenewalCancel(ctxA, platformOrder); err == nil || !strings.Contains(err.Error(), "续费订单不存在") {
+	if _, err := New().TenantRenewalCancel(ctxA, platformOrder); err == nil || !strings.Contains(err.Error(), "续费订单不存在") {
 		t.Fatalf("a tenant must not close a platform-created order, got %v", err)
 	}
 	if orderStatus(t, platformOrder) != consts.TenantOrderStatusPending {
@@ -211,13 +211,13 @@ func TestTenantRenewalOrdersAreIsolatedPostgres(t *testing.T) {
 func TestTenantRenewalRejectsThePlatformTenantPostgres(t *testing.T) {
 	pgtest.NewTenant(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1})
-	if _, err := Commerce().TenantOrderList(ctx, &model.TenantOwnOrderListInput{Page: 1, PageSize: 10}); err == nil || !strings.Contains(err.Error(), "平台租户") {
+	if _, err := New().TenantOrderList(ctx, &model.TenantOwnOrderListInput{Page: 1, PageSize: 10}); err == nil || !strings.Contains(err.Error(), "平台租户") {
 		t.Fatalf("the platform tenant must be rejected from the tenant order list, got %v", err)
 	}
-	if _, err := Commerce().TenantRenewalCreate(ctx, 1); err == nil || !strings.Contains(err.Error(), "平台租户") {
+	if _, err := New().TenantRenewalCreate(ctx, 1); err == nil || !strings.Contains(err.Error(), "平台租户") {
 		t.Fatalf("the platform tenant must not request a renewal, got %v", err)
 	}
-	if _, err := Commerce().TenantRenewalCancel(ctx, "any"); err == nil || !strings.Contains(err.Error(), "平台租户") {
+	if _, err := New().TenantRenewalCancel(ctx, "any"); err == nil || !strings.Contains(err.Error(), "平台租户") {
 		t.Fatalf("the platform tenant must not cancel a renewal, got %v", err)
 	}
 }
@@ -225,7 +225,7 @@ func TestTenantRenewalRejectsThePlatformTenantPostgres(t *testing.T) {
 // 平台确认收款后走现有流程：订单已支付，租户到期时间在原到期时间上延长申请的月数；平台管理员收到续费申请站内信。
 func TestTenantRenewalPaymentExtendsExpiryPostgres(t *testing.T) {
 	ctx, tenant, _, oldExpireAt := renewalTenantFixture(t)
-	order, err := Commerce().TenantRenewalCreate(ctx, 3)
+	order, err := New().TenantRenewalCreate(ctx, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestTenantRenewalPaymentExtendsExpiryPostgres(t *testing.T) {
 	}
 
 	platformCtx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "finance"}))
-	result, err := Commerce().OrderPay(platformCtx, &model.CommerceOrderPayInput{OrderId: order.OrderId, VoucherNo: "BANK-" + order.OrderId})
+	result, err := New().OrderPay(platformCtx, &model.CommerceOrderPayInput{OrderId: order.OrderId, VoucherNo: "BANK-" + order.OrderId})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,11 +252,11 @@ func TestTenantRenewalPaymentExtendsExpiryPostgres(t *testing.T) {
 	if want := oldExpireAt.AddDate(0, 3, 0); !expireAt.Time().UTC().Equal(want) {
 		t.Fatalf("expiry must be extended by 3 months from %s to %s, got %s", oldExpireAt, want, expireAt.Time().UTC())
 	}
-	pending, err := Commerce().TenantPendingRenewal(ctx, tenant)
+	pending, err := New().TenantPendingRenewal(ctx, tenant)
 	if err != nil || pending != nil {
 		t.Fatalf("a paid renewal must no longer be pending, got %+v err=%v", pending, err)
 	}
-	if _, err := Commerce().TenantRenewalCancel(ctx, order.OrderId); err == nil {
+	if _, err := New().TenantRenewalCancel(ctx, order.OrderId); err == nil {
 		t.Fatal("a paid renewal cannot be cancelled")
 	}
 }

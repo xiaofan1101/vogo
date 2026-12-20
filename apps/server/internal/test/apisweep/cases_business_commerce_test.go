@@ -55,7 +55,7 @@ func bizPendingRenewalID(c *caseCtx) string {
 // bizNewTempTenant 新建一个临时租户（带管理员账号），返回租户编号：重置管理员密码、删除前归档都在它身上做，
 // 不动巡检自己登录的两个租户。
 func bizNewTempTenant(c *caseCtx) string {
-	res := c.call("POST /admin/platform/tenant/edit", c.env().platform, request{body: map[string]any{
+	res := c.call("POST /admin/platform/tenant/create", c.env().platform, request{body: map[string]any{
 		"name": fmt.Sprintf("接口巡检临时租户%d", bizSeq()), "contactName": "接口巡检", "packageId": bizTestPackageID(c),
 		"expireAt": time.Now().AddDate(1, 0, 0).UTC().Format(time.RFC3339), "graceDays": bizTenantGraceDays,
 		"status": bizStatusEnabled,
@@ -85,7 +85,7 @@ func bizUnusedPackage(c *caseCtx) string {
 // bizNewTenantAdmin 在测试租户里新建一个带管理员角色的员工，返回编号（从测试库读，理由见 bizNewUserWithoutEmail）。
 func bizNewTenantAdmin(c *caseCtx) string {
 	username := fmt.Sprintf("apisweep_a%d", bizSeq())
-	c.call("POST /admin/user/edit", c.env().tenant, request{body: map[string]any{
+	c.call("POST /admin/user/create", c.env().tenant, request{body: map[string]any{
 		"username": username, "password": sweepPassword, "realName": "接口巡检管理员", "status": bizStatusEnabled,
 		"roleIds": []any{bizTenantAdminRoleID(c)},
 	}})
@@ -108,7 +108,7 @@ func bizMaintainedTempTenant(c *caseCtx) string {
 // 它们的失败不是这次归档的；归档没做完时，用到它的删除、下载用例会记为没调通。
 func bizArchiveTenant(c *caseCtx, tenantID string) {
 	c.call("POST /admin/platform/tenant/archive", c.env().platform, request{body: map[string]any{"id": tenantID}})
-	_ = tenantbackup.TenantBackup().ProcessExports(context.Background())
+	_ = tenantbackup.Default().ProcessExports(context.Background())
 }
 
 // bizDeleteTargets 是删除用例准备删除的临时租户：归档做完后不解除维护（删除要在这次维护开始后归档做完，删除时维护随租户删掉）。
@@ -127,7 +127,7 @@ func bizEndSweepMaintenance() error {
 		if _, deleting := bizDeleteTargets.Load(tenantID.String()); deleting {
 			continue
 		}
-		if err := tenantbackup.TenantBackup().SetManualMaintenance(ctx, tenantID.String(), false); err != nil && !bizTaskInProgress(err) {
+		if err := tenantbackup.Default().SetManualMaintenance(ctx, tenantID.String(), false); err != nil && !bizTaskInProgress(err) {
 			return err
 		}
 	}
@@ -155,28 +155,24 @@ func bizArchivedBackupID(c *caseCtx) string {
 
 func init() {
 	registerAfterSuccess(map[string]func() error{
-		"POST /admin/platform/tenant/edit": func() error {
-			return tenantservice.Tenant().ProcessProvisions(context.Background())
+		"POST /admin/platform/tenant/create": func() error {
+			return tenantservice.Default().ProcessProvisions(context.Background())
 		},
 		// 归档、人工备份只排后台任务：调通后做完，再解除巡检设的维护。不看这一轮的报错（理由见 bizArchiveTenant）。
 		"POST /admin/platform/tenant/archive": func() error {
-			_ = tenantbackup.TenantBackup().ProcessExports(context.Background())
+			_ = tenantbackup.Default().ProcessExports(context.Background())
 			return bizEndSweepMaintenance()
 		},
 		"POST /admin/platform/backup/export": func() error {
-			_ = tenantbackup.TenantBackup().ProcessExports(context.Background())
+			_ = tenantbackup.Default().ProcessExports(context.Background())
 			return bizEndSweepMaintenance()
 		},
 	})
 	registerCases(map[string]caseFunc{
 		// 自动填法给新增租户的配额填了不存在的配额项：换成一项有效的配额覆盖值，后面的续费、改状态用的就是这个新租户。
 		// 套餐用测试租户的：自动填法会填巡检刚新建的套餐，新租户用上它以后，后面的删除套餐就删不掉了。
-		"POST /admin/platform/tenant/edit": func(c *caseCtx, req *request) {
-			if c.variant == variantCreate {
-				req.body["quotas"] = []any{map[string]any{"key": "max_users", "value": bizTenantQuotaUsers}}
-				req.body["packageId"] = bizTestPackageID(c)
-			}
-		},
+		"POST /admin/platform/tenant/create": writeTenantTenantCase,
+		"POST /admin/platform/tenant/update": writeTenantTenantCase,
 		// 续费要晚于租户当前的到期时间（已过期的晚于现在）：自动填法填的是现在，读出到期时间再往后续一个月。
 		"POST /admin/platform/tenant/renew": func(c *caseCtx, req *request) {
 			res := c.call("GET /admin/platform/tenant/detail", c.env().platform, request{query: map[string]any{"id": bizText(req.body["id"])}})
@@ -216,6 +212,9 @@ func init() {
 			req.body = map[string]any{"id": bizText(bizDataOf(res)["id"]), "status": "issued",
 				"invoiceNo": fmt.Sprintf("INV%d", bizSeq()), "remark": "接口巡检开票"}
 		},
+		"POST /admin/platform/commerce/contract/create": func(c *caseCtx, req *request) {
+			req.body = bizDraftContractBody(c)
+		},
 		// 合同从草稿提交审核时要有附件或附件地址：先存一份带附件地址的草稿。
 		"POST /admin/platform/commerce/contract/status": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"id": bizDraftContract(c), "status": "reviewing", "remark": "接口巡检提交审核"}
@@ -225,7 +224,7 @@ func init() {
 		},
 		// 自动填法会把读到的某个渠道原样存回去，可能把线下收款停掉；这里明确保存成启用、允许手工确认，
 		// 后面的收款、退款用例照常可用。
-		"POST /admin/platform/commerce/payment/config/save": func(_ *caseCtx, req *request) {
+		"POST /admin/platform/commerce/payment/config/update": func(_ *caseCtx, req *request) {
 			req.body = map[string]any{"code": "offline", "name": "线下收款确认", "enabled": true, "manualConfirm": true}
 		},
 		// 同一租户只能有一笔待支付的续费申请：测试数据里已有一笔，先取消再申请。
@@ -349,7 +348,7 @@ func bizMemberRestoreID(c *caseCtx) string {
 			"backupId": jobs.backupID, "scope": "changed"}})
 		bizMemberRestore.id = bizText(bizDataOf(res)["id"])
 		for {
-			processed, err := tenantbackup.TenantBackup().ProcessMemberRestore(context.Background())
+			processed, err := tenantbackup.Default().ProcessMemberRestore(context.Background())
 			if err != nil || !processed {
 				break
 			}
@@ -364,7 +363,7 @@ func bizMemberRestoreID(c *caseCtx) string {
 func bizRunBackupWorkers(c *caseCtx, ids ...string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	tenantbackup.TenantBackup().Start(ctx)
+	tenantbackup.Default().Start(ctx)
 	bizWaitUntil(func() bool {
 		for _, id := range ids {
 			status := c.value("SELECT status FROM public.tenant_backup_record WHERE id = $1", id)
@@ -423,10 +422,21 @@ func init() {
 	})
 }
 
-func bizDraftContract(c *caseCtx) string {
-	res := c.call("POST /admin/platform/commerce/contract/save", c.env().platform, request{body: map[string]any{
+func bizDraftContractBody(c *caseCtx) map[string]any {
+	return map[string]any{
 		"orderId": bizNewPlatformOrder(c), "name": fmt.Sprintf("接口巡检合同%d", bizSeq()),
 		"attachmentUrl": "https://example.com/apisweep-contract.pdf", "status": "draft",
-	}})
+	}
+}
+
+func bizDraftContract(c *caseCtx) string {
+	res := c.call("POST /admin/platform/commerce/contract/create", c.env().platform, request{body: bizDraftContractBody(c)})
 	return bizText(bizDataOf(res)["id"])
+}
+
+func writeTenantTenantCase(c *caseCtx, req *request) {
+	if c.variant == variantCreate {
+		req.body["quotas"] = []any{map[string]any{"key": "max_users", "value": bizTenantQuotaUsers}}
+		req.body["packageId"] = bizTestPackageID(c)
+	}
 }

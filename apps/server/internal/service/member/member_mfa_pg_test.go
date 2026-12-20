@@ -46,14 +46,14 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 	const password = "Member-Mfa-Pass-1!"
 	auth := registerPortalMemberForTest(t, ctx, password)
 
-	setup, err := MemberAuth().MfaSetup(ctx, auth)
+	setup, err := NewMemberAuthService().MfaSetup(ctx, auth)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := MemberAuth().MfaEnable(ctx, auth, "000000"); err == nil || !hasErrorKey(err, "member_auth.mfa_code_invalid") {
+	if _, err := NewMemberAuthService().MfaEnable(ctx, auth, "000000"); err == nil || !hasErrorKey(err, "member_auth.mfa_code_invalid") {
 		t.Fatalf("a wrong code must not turn the second factor on, got %v", err)
 	}
-	recovery, err := MemberAuth().MfaEnable(ctx, auth, memberTotpAt(t, setup.Secret, 0))
+	recovery, err := NewMemberAuthService().MfaEnable(ctx, auth, memberTotpAt(t, setup.Secret, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 		t.Fatalf("enabling must return 10 recovery codes, got %d", len(recovery))
 	}
 	login := func() (*model.MemberPortalLoginOutput, error) {
-		return Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: auth.Username, Password: password})
+		return NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: auth.Username, Password: password})
 	}
 	first, err := login()
 	if err != nil {
@@ -71,7 +71,7 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 		t.Fatalf("a member with the second factor on must get a ticket instead of a token, got %+v", first)
 	}
 	verify := func(ticket, code string) (*model.MemberAuthResult, error) {
-		return MemberAuth().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: ticket, Code: code})
+		return NewMemberAuthService().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: ticket, Code: code})
 	}
 	if _, err := verify(first.MfaTicket, "123456"); err == nil || !hasErrorKey(err, "member_auth.mfa_code_invalid") {
 		t.Fatalf("a wrong code must not complete the login, got %v", err)
@@ -94,7 +94,7 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 		t.Fatalf("a used recovery code must not work twice, got %v", err)
 	}
 	session := portalSessionFromToken(t, ctx, done.AccessToken)
-	if err := MemberAuth().MfaDisable(ctx, session, memberTotpAt(t, setup.Secret, 1)); err != nil {
+	if err := NewMemberAuthService().MfaDisable(ctx, session, memberTotpAt(t, setup.Secret, 1)); err != nil {
 		t.Fatal(err)
 	}
 	third, err := login()
@@ -121,7 +121,7 @@ func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
 	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
 		username := fmt.Sprintf("mfa_sms_%d", snowflake.GenID())
-		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Mfa-Sms-2!", Status: consts.StatusEnabled}); err != nil {
+		if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: username, Password: "Member-Mfa-Sms-2!", Status: consts.StatusEnabled}); err != nil {
 			return err
 		}
 		var member entity.TenantMember
@@ -146,14 +146,14 @@ func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
 			return fmt.Errorf("an SMS login must stop at the second factor, got %+v", pending)
 		}
 		available(false)
-		if err := Member().ResetMfa(ctx, member.Id, f.OperatorCode); err == nil {
+		if err := NewMemberService().ResetMfa(ctx, member.Id, f.OperatorCode); err == nil {
 			return fmt.Errorf("unavailable master key allowed member MFA reset")
 		}
 		if pending, err := begin(); err != nil || pending.Status != "mfa_required" {
 			return fmt.Errorf("failed reset lost factor: %v", err)
 		}
 		available(true)
-		if err := Member().ResetMfa(ctx, member.Id, f.OperatorCode); err != nil {
+		if err := NewMemberService().ResetMfa(ctx, member.Id, f.OperatorCode); err != nil {
 			return err
 		}
 		direct, err := begin()

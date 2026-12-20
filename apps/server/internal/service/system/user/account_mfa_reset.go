@@ -42,7 +42,7 @@ func RegisterAccountSecurityNotifier(notifier AccountSecurityNotifier) {
 var AccountMfaResetNotice = inbox.SystemText{TitleKey: "inbox.account_mfa_reset_title", ContentKey: "inbox.account_mfa_reset_content"}
 
 // ResetMfa 是用户管理里的「重置二次验证」：与重置密码相同的租户、数据范围和可管理检查，不能重置自己的。
-func (s *sUser) ResetMfa(ctx context.Context, id int64, operatorCode string) error {
+func (s *UserService) ResetMfa(ctx context.Context, id int64, operatorCode string) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId, actorId := requestContext.TenantID, requestContext.UserID
 	if id == actorId {

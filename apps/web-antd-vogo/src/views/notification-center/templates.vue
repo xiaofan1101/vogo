@@ -10,10 +10,11 @@ import { useAccess } from '@vben/access';
 import { message } from 'ant-design-vue';
 
 import {
+  createMessageTemplateApi,
   getMessageTemplatesApi,
   notificationChannels,
-  saveMessageTemplateApi,
   setMessageTemplateStatusApi,
+  updateMessageTemplateApi,
 } from '#/api/notification-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
@@ -124,7 +125,10 @@ async function save() {
   if (!form.value) return;
   saving.value = true;
   try {
-    await saveMessageTemplateApi(form.value);
+    const { id: recordId, ...writeFields } = form.value;
+    await (recordId
+      ? updateMessageTemplateApi({ ...writeFields, id: recordId })
+      : createMessageTemplateApi(writeFields));
     message.success(t('saved'));
     open.value = false;
     await refresh();

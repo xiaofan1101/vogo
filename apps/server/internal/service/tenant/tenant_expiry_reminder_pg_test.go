@@ -87,7 +87,7 @@ func systemInboxTotal(t *testing.T, ctx context.Context, tenant string, user int
 	t.Helper()
 	total := 0
 	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		inbox, err := notificationservice.Notice().InboxList(bizctx.WithValues(ctx, bizctx.Values{UserID: user}), model.NoticeInboxListInput{Page: 1, PageSize: 10, Category: "system"})
+		inbox, err := notificationservice.NewNoticeService().InboxList(bizctx.WithValues(ctx, bizctx.Values{UserID: user}), model.NoticeInboxListInput{Page: 1, PageSize: 10, Category: "system"})
 		total = inbox.Total
 		return err
 	}); err != nil {
@@ -111,7 +111,7 @@ func TestTenantExpiryReminderSendsEmailAndSMSOncePostgres(t *testing.T) {
 	snapshot := expiringTenantSnapshot(t, ctx, tenant)
 
 	for range 2 {
-		if _, err := TenantCron().notifyExpiringTenant(context.Background(), snapshot, time.Now(), time.Now().AddDate(0, 0, 7)); err != nil {
+		if _, err := NewTenantCronService().notifyExpiringTenant(context.Background(), snapshot, time.Now(), time.Now().AddDate(0, 0, 7)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -144,7 +144,7 @@ func TestTenantExpiryReminderKeepsInboxWithoutChannelsPostgres(t *testing.T) {
 
 	sender := &fakeExpiryReminderSender{}
 	installFakeExpiryReminder(t, expiryReminderChannels{}, sender)
-	if err := TenantCron().NotifyExpiring(context.Background()); err != nil {
+	if err := NewTenantCronService().NotifyExpiring(context.Background()); err != nil {
 		t.Fatalf("missing channels must not fail the reminder job: %v", err)
 	}
 	if got := systemInboxTotal(t, ctx, tenant, users[0]); got != 1 {
@@ -169,7 +169,7 @@ func TestTenantExpiryReminderEmailFailureKeepsInboxPostgres(t *testing.T) {
 	setExpiryContacts(t, ctx, tenant, users[:1], []expiryReminderContact{{Email: "admin0@example.com"}})
 	sender := &fakeExpiryReminderSender{emailErr: errors.New("smtp unavailable")}
 	installFakeExpiryReminder(t, expiryReminderChannels{Email: &model.NotificationChannelInput{Channel: "email"}}, sender)
-	if _, err := TenantCron().notifyExpiringTenant(context.Background(), expiringTenantSnapshot(t, ctx, tenant), time.Now(), time.Now().AddDate(0, 0, 7)); err != nil {
+	if _, err := NewTenantCronService().notifyExpiringTenant(context.Background(), expiringTenantSnapshot(t, ctx, tenant), time.Now(), time.Now().AddDate(0, 0, 7)); err != nil {
 		t.Fatalf("an email failure must not fail the reminder: %v", err)
 	}
 	if got := systemInboxTotal(t, ctx, tenant, users[0]); got != 1 {
@@ -186,7 +186,7 @@ func TestTenantExpiryReminderEmailFailureKeepsInboxPostgres(t *testing.T) {
 func TestTenantExpiryReminderSMSNeedsTheChannelAndTemplatePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		channel := model.NotificationChannelInput{Channel: "sms", Status: consts.StatusEnabled, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}
-		if err := notificationservice.NotificationCenter().SaveChannel(ctx, channel); err != nil {
+		if err := notificationservice.NewNotificationCenterService().UpdateChannel(ctx, channel); err != nil {
 			return err
 		}
 		channels, err := loadExpiryReminderChannels(ctx)
@@ -211,7 +211,7 @@ func TestTenantExpiryReminderSMSNeedsTheChannelAndTemplatePostgres(t *testing.T)
 			return fmt.Errorf("the SMS reminder with an enabled channel and template = %+v, want template %d", channels, template.Int64())
 		}
 		channel.Status = consts.StatusDisabled
-		if err := notificationservice.NotificationCenter().SaveChannel(ctx, channel); err != nil {
+		if err := notificationservice.NewNotificationCenterService().UpdateChannel(ctx, channel); err != nil {
 			return err
 		}
 		if channels, err = loadExpiryReminderChannels(ctx); err != nil || channels.SMS != nil {

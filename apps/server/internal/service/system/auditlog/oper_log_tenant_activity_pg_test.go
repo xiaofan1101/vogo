@@ -58,7 +58,7 @@ func TestTenantActivitiesListsLatestOperationsOnTheTenantPostgres(t *testing.T) 
 			}
 		}
 
-		items, err := OperLog().TenantActivities(ctx, tenantId)
+		items, err := NewOperLogService().TenantActivities(ctx, tenantId)
 		if err != nil {
 			return err
 		}

@@ -28,14 +28,14 @@ func TestRegisteredPhoneSMSLoginAndReauthenticationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		// 每次用不同的来源和号码：按来源、按号码的计数在 Redis 里，不随测试事务回滚。
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("sms-login-%d", snowflake.GenID())})
-		if err := notificationservice.NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
+		if err := notificationservice.NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
 			return err
 		}
 		templateID := snowflake.GenID()
 		if err := pgmodel.RequireOne(dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: "default", Name: "OTP login test", Code: fmt.Sprint(templateID), Content: "验证码 {{code}}", Status: 1}).Insert()); err != nil {
 			return err
 		}
-		if err := MemberAuth().SMSSave(ctx, model.MemberSMSConfig{Enabled: true, AllowRegistration: true, TemplateID: templateID, AllowedPrefixes: []string{"+86"}, HourLimit: 5, DayLimit: 10, TenantDayLimit: 100, CodeExpireMinutes: 5, MaxAttempts: 5, ResendIntervalSeconds: 60}); err != nil {
+		if err := NewMemberAuthService().SMSUpdate(ctx, model.MemberSMSConfig{Enabled: true, AllowRegistration: true, TemplateID: templateID, AllowedPrefixes: []string{"+86"}, HourLimit: 5, DayLimit: 10, TenantDayLimit: 100, CodeExpireMinutes: 5, MaxAttempts: 5, ResendIntervalSeconds: 60}); err != nil {
 			return err
 		}
 		m, auth, err := createMemberAccountFixture(t, ctx, tx, memberAccountFixture{})
@@ -59,11 +59,11 @@ func TestRegisteredPhoneSMSLoginAndReauthenticationPostgres(t *testing.T) {
 			verifier, _ := memberoauth.Random()
 			input.RequestID, _ = memberoauth.Random()
 			input.Challenge = memberoauth.Hash(verifier)
-			sent, err := MemberAuth().smsSend(ctx, input, send)
+			sent, err := NewMemberAuthService().smsSend(ctx, input, send)
 			if err != nil {
 				return 0, nil, err
 			}
-			result, err := MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: sent.ChallengeID, Code: code, Verifier: verifier, Auth: verifyAuth})
+			result, err := NewMemberAuthService().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: sent.ChallengeID, Code: code, Verifier: verifier, Auth: verifyAuth})
 			return sent.ChallengeID, result, err
 		}
 		assertCompleted := func(challengeID int64) error {
@@ -86,7 +86,7 @@ func TestRegisteredPhoneSMSLoginAndReauthenticationPostgres(t *testing.T) {
 		if login.Status != "authenticated" || login.AccessToken == "" || login.MemberID != m.Id {
 			t.Fatalf("a registered phone must sign its member in directly, got %+v", login)
 		}
-		if err = MemberAuth().Logout(ctx, portalSessionFromToken(t, ctx, login.AccessToken)); err != nil {
+		if err = NewMemberAuthService().Logout(ctx, portalSessionFromToken(t, ctx, login.AccessToken)); err != nil {
 			return err
 		}
 		lastLogin, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: "default", Id: m.Id}).Value("last_login_at")

@@ -104,7 +104,7 @@ func TestExportDownloadRequiresTheDataScopeItWasBuiltWithPostgres(t *testing.T) 
 		// 夹具里没有真实文件：通过数据范围复核的下载会在打开文件时失败，这里只看是否被数据范围拦下。
 		expect := func(scope string, allowed map[string]bool) error {
 			for name, id := range ids {
-				_, err := ExportTask().Download(ctx, id)
+				_, err := New().Download(ctx, id)
 				if isDataScopeChanged(err) == allowed[name] {
 					return fmt.Errorf("with %s scope, downloading the %q export: allowed=%v, got %v", scope, name, allowed[name], err)
 				}

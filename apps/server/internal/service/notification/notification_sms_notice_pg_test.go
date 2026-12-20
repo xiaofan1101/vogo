@@ -22,7 +22,7 @@ const noticeSMSPhone = "13800138000"
 
 // enableNoticeSMSChannel 经后台保存渠道的接口启用一条 HTTP 网关短信渠道；网关地址只用来通过配置校验，测试不会真的发送。
 func enableNoticeSMSChannel(ctx context.Context) error {
-	return NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http",
+	return NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http",
 		Endpoint: "https://sms.example.test/send", Token: "fixture-token"})
 }
 
@@ -34,8 +34,8 @@ func TestNoticeWithSMSChannelChecksTheTemplateAndQueuesByPhonePostgres(t *testin
 		if err := enableNoticeSMSChannel(ctx); err != nil {
 			return err
 		}
-		template := &model.SmsTemplateSaveInput{Code: fmt.Sprintf("notice_%d", f.User), Name: "公告短信", Content: "{{name}} 您好，有一条新公告", Signature: "测试", Status: 2}
-		templateID, err := smsservice.SMS().TemplateSave(ctx, template)
+		template := &model.SmsTemplateCreateInput{Code: fmt.Sprintf("notice_%d", f.User), Name: "公告短信", Content: "{{name}} 您好，有一条新公告", Signature: "测试", Status: 2}
+		templateID, err := smsservice.New().TemplateCreate(ctx, template)
 		if err != nil {
 			return err
 		}
@@ -43,17 +43,17 @@ func TestNoticeWithSMSChannelChecksTheTemplateAndQueuesByPhonePostgres(t *testin
 			return err
 		}
 		title := fmt.Sprintf("sms-notice-%d", f.User)
-		notice := &model.NoticeEditInput{Title: title, Content: "通知正文", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.Actor, f.User},
+		notice := &model.NoticeCreateInput{Title: title, Content: "通知正文", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.Actor, f.User},
 			DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"inbox", "sms"}, SMSTemplateId: templateID, SMSVariables: map[string]string{"name": "张三"}}}
 
-		if message, _ := inputerror.Message(Notice().Edit(ctx, notice)); message.Key != "notification.sms_template_required" {
+		if message, _ := inputerror.Message(NewNoticeService().Create(ctx, notice)); message.Key != "notification.sms_template_required" {
 			return fmt.Errorf("publishing with a disabled SMS template got %q, want notification.sms_template_required", message.Key)
 		}
-		template.Id, template.Status = templateID, 1
-		if _, err = smsservice.SMS().TemplateSave(ctx, template); err != nil {
+		template.Status = 1
+		if _, err = smsservice.New().TemplateUpdate(ctx, &model.SmsTemplateUpdateInput{Id: templateID, SmsTemplateCreateInput: *template}); err != nil {
 			return err
 		}
-		if err = Notice().Edit(ctx, notice); err != nil {
+		if err = NewNoticeService().Create(ctx, notice); err != nil {
 			return err
 		}
 

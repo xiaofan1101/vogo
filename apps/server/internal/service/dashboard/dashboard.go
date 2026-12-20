@@ -17,16 +17,18 @@ import (
 	systemsession "vogo/internal/service/system/session"
 )
 
-type sDashboard struct{}
+type Service struct {
+	onlineSvc *systemsession.Service
+}
 
-var dashboardService = &sDashboard{}
-
-func Dashboard() *sDashboard {
-	return dashboardService
+func New() *Service {
+	return &Service{
+		onlineSvc: systemsession.New(),
+	}
 }
 
 // GetStats 获取 Dashboard 统计数据
-func (s *sDashboard) GetStats(ctx context.Context) (*model.DashboardStatsOutput, error) {
+func (s *Service) GetStats(ctx context.Context) (*model.DashboardStatsOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 	today := time.Now().Format("2006-01-02")
 
@@ -76,7 +78,7 @@ func (s *sDashboard) GetStats(ctx context.Context) (*model.DashboardStatsOutput,
 	}
 
 	// Redis 在线会话扫描必须在短数据库事务提交后执行。
-	onlineCount := systemsession.Online().OnlineCount(ctx, tenantId)
+	onlineCount := s.onlineSvc.OnlineCount(ctx, tenantId)
 	overview := buildDashboardOverview(tenantId, tenantTotal, userTotal, onlineCount, todayLoginCount)
 
 	return &model.DashboardStatsOutput{
@@ -100,7 +102,7 @@ func buildDashboardOverview(tenantId string, tenantTotal int, userTotal int, onl
 	return overview
 }
 
-func (s *sDashboard) getTrendTx(ctx context.Context, tx gdb.TX, tenantId, table string, days int) ([]model.DashboardTrend, error) {
+func (s *Service) getTrendTx(ctx context.Context, tx gdb.TX, tenantId, table string, days int) ([]model.DashboardTrend, error) {
 	startDate := time.Now().AddDate(0, 0, -days).Format("2006-01-02")
 
 	if table != "sys_login_log" {
@@ -133,7 +135,7 @@ func (s *sDashboard) getTrendTx(ctx context.Context, tx gdb.TX, tenantId, table 
 }
 
 // getRegisterTrend 获取近 30 天注册趋势
-func (s *sDashboard) getRegisterTrendTx(ctx context.Context, tx gdb.TX, tenantId string) ([]model.DashboardTrend, error) {
+func (s *Service) getRegisterTrendTx(ctx context.Context, tx gdb.TX, tenantId string) ([]model.DashboardTrend, error) {
 	startDate := time.Now().AddDate(0, 0, -29).Format("2006-01-02")
 
 	var result []model.DashboardTrend

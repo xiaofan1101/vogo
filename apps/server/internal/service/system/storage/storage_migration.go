@@ -77,7 +77,7 @@ type migratableAttachment struct {
 }
 
 // Usage 统计每个存储配置在全部租户下保存的文件数和大小，回收站里的文件同样占用存储。
-func (s *sStorageConfig) Usage(ctx context.Context) ([]model.StorageConfigUsage, error) {
+func (s *Service) Usage(ctx context.Context) ([]model.StorageConfigUsage, error) {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func addTenantStorageUsage(ctx context.Context, tenantId string, totals map[int6
 
 // StartMigration 把源配置下的全部文件迁到目标配置，由定时任务分批复制。
 // 源配置不能是默认配置（新上传仍会写入），目标配置必须启用并通过连通性测试。
-func (s *sStorageConfig) StartMigration(ctx context.Context, sourceId, targetId int64) (int64, error) {
+func (s *Service) StartMigration(ctx context.Context, sourceId, targetId int64) (int64, error) {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return 0, err
 	}
@@ -227,7 +227,7 @@ func sameObjectStore(a, b systemattachment.StorageConfig) bool {
 }
 
 // Migrations 返回最近的存储迁移及其进度；进度说明存的是编码和参数，按查看人的语言渲染。
-func (s *sStorageConfig) Migrations(ctx context.Context) ([]model.StorageMigrationItem, error) {
+func (s *Service) Migrations(ctx context.Context) ([]model.StorageMigrationItem, error) {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return nil, err
 	}
@@ -248,7 +248,7 @@ func (s *sStorageConfig) Migrations(ctx context.Context) ([]model.StorageMigrati
 }
 
 // StopMigration 停止进行中的迁移；已迁移的文件保持在目标存储，未迁移的仍在源存储。
-func (s *sStorageConfig) StopMigration(ctx context.Context, id int64) error {
+func (s *Service) StopMigration(ctx context.Context, id int64) error {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return err
 	}
@@ -466,7 +466,7 @@ func relocateAttachment(ctx context.Context, tenantId string, sourceId int64, ta
 	source := systemattachment.AttachmentUploadSource{
 		Name: row.Name, Size: row.Size, MimeType: row.MimeType, GeneratedByServer: true, Relocating: true,
 		Open: func() (io.ReadCloser, error) {
-			stream, err := systemattachment.Attachment().OpenAttachmentTarget(ctx, tenantId, current)
+			stream, err := systemattachment.Default().OpenAttachmentTarget(ctx, tenantId, current)
 			if err != nil {
 				return nil, storageMigrationSourceError{err: err}
 			}

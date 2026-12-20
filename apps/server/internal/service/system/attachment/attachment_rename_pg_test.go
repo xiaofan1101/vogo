@@ -29,7 +29,7 @@ func TestAttachmentRenameKeepsTheExtensionPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Attachment().Rename(ctx, id, "  季度报告.PNG "); err != nil {
+		if err := Default().Rename(ctx, id, "  季度报告.PNG "); err != nil {
 			return err
 		}
 		name, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{Id: id}).Fields("name").Value()
@@ -37,7 +37,7 @@ func TestAttachmentRenameKeepsTheExtensionPostgres(t *testing.T) {
 			return fmt.Errorf("the new name must be saved trimmed, got %v %v", name, err)
 		}
 		for _, invalid := range []string{"", "report.jpg", "report", "dir/report.png", `dir\report.png`, "..png\x00"} {
-			if err := Attachment().Rename(ctx, id, invalid); err == nil {
+			if err := Default().Rename(ctx, id, invalid); err == nil {
 				return fmt.Errorf("name %q must be rejected", invalid)
 			}
 		}
@@ -84,7 +84,7 @@ func TestAttachmentArchiveLimitsPostgres(t *testing.T) {
 			return err
 		}
 		var buffer bytes.Buffer
-		if err := Attachment().DownloadArchive(ctx, []int64{first, second}, func(int64, time.Time) (io.Writer, error) { return &buffer, nil }); err != nil {
+		if err := Default().DownloadArchive(ctx, []int64{first, second}, func(int64, time.Time) (io.Writer, error) { return &buffer, nil }); err != nil {
 			return err
 		}
 		archive, err := zip.NewReader(bytes.NewReader(buffer.Bytes()), int64(buffer.Len()))
@@ -100,7 +100,7 @@ func TestAttachmentArchiveLimitsPostgres(t *testing.T) {
 			return err
 		}
 		opened := false
-		err = Attachment().DownloadArchive(ctx, []int64{id}, func(int64, time.Time) (io.Writer, error) { opened = true; return io.Discard, nil })
+		err = Default().DownloadArchive(ctx, []int64{id}, func(int64, time.Time) (io.Writer, error) { opened = true; return io.Discard, nil })
 		if err == nil || opened {
 			return fmt.Errorf("an archive over the size limit must be refused before writing, got %v opened=%v", err, opened)
 		}
@@ -108,7 +108,7 @@ func TestAttachmentArchiveLimitsPostgres(t *testing.T) {
 		for index := range tooMany {
 			tooMany[index] = int64(index + 1)
 		}
-		if err := Attachment().DownloadArchive(ctx, tooMany, func(int64, time.Time) (io.Writer, error) { return io.Discard, nil }); err == nil {
+		if err := Default().DownloadArchive(ctx, tooMany, func(int64, time.Time) (io.Writer, error) { return io.Discard, nil }); err == nil {
 			return fmt.Errorf("too many files must be refused")
 		}
 		return nil
@@ -135,7 +135,7 @@ func TestAttachmentArchiveFailsBeforeSendingWhenAFileIsMissingPostgres(t *testin
 			return err
 		}
 		opened := false
-		err = Attachment().DownloadArchive(ctx, []int64{present, missing}, func(int64, time.Time) (io.Writer, error) { opened = true; return io.Discard, nil })
+		err = Default().DownloadArchive(ctx, []int64{present, missing}, func(int64, time.Time) (io.Writer, error) { opened = true; return io.Discard, nil })
 		if err == nil || opened {
 			return fmt.Errorf("a missing file must fail the download before anything is sent, got err=%v opened=%v", err, opened)
 		}
@@ -172,7 +172,7 @@ func TestGeneratedFilesArePurgedNotLeftInTheRecycleBinPostgres(t *testing.T) {
 		if _, err := tx.ExecContext(ctx, `UPDATE sys_attachment_delete_queue SET queued_at=NOW()-INTERVAL '10 days' WHERE attachment_id=$1`, id); err != nil {
 			return err
 		}
-		if err := Attachment().DeleteGeneratedForTenant(ctx, consts.DefaultTenantId, []int64{id}); err != nil {
+		if err := Default().DeleteGeneratedForTenant(ctx, consts.DefaultTenantId, []int64{id}); err != nil {
 			return err
 		}
 		row, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{AttachmentId: id}).
@@ -196,7 +196,7 @@ func TestRenamingAMissingFileIsReportedPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:attachment:rename"}); err != nil {
 			return err
 		}
-		if err := Attachment().Rename(ctx, snowflake.GenID(), "report"); err == nil || !strings.Contains(err.Error(), "不存在") {
+		if err := Default().Rename(ctx, snowflake.GenID(), "report"); err == nil || !strings.Contains(err.Error(), "不存在") {
 			return fmt.Errorf("renaming a missing file must be reported, got %v", err)
 		}
 		return nil

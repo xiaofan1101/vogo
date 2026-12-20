@@ -91,6 +91,15 @@ jobs:
           go-version-file: apps/server/go.mod
           cache-dependency-path: apps/server/go.sum
 
+      - name: Check GoFrame controllers
+        working-directory: apps/server
+        run: |
+          go install github.com/gogf/gf/cmd/gf/v2@v2.10.7
+          gf gen ctrl
+          git diff --exit-code -- api internal/controller
+          test -z "$(git ls-files --others --exclude-standard -- api internal/controller)"
+          go test ./internal/service/devtool -run '^TestGeneratedControlsMatchGoFrame$' -count=1
+
       - name: Vet server
         working-directory: apps/server
         run: go vet ./...

@@ -3,6 +3,7 @@ package configcenter
 import (
 	"context"
 	"strings"
+	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -25,7 +26,7 @@ func (s *Service) NamespaceList(ctx context.Context, clusterID int64) ([]model.C
 	return items, err
 }
 
-func (s *Service) NamespaceSave(ctx context.Context, in model.ConfigCenterNamespaceSaveInput) (int64, error) {
+func (s *Service) NamespaceCreate(ctx context.Context, in model.ConfigCenterNamespaceCreateInput) (int64, error) {
 	var id int64
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockConfigParentTx(ctx, tx, dao.ConfigCluster.Ctx(ctx), in.ClusterId); err != nil {
@@ -39,13 +40,36 @@ func (s *Service) NamespaceSave(ctx context.Context, in model.ConfigCenterNamesp
 			return configCenterError("config_center.shared_namespace_name_exists")
 		}
 		var saveErr error
-		id, saveErr = s.namespaceSaveLocked(ctx, tx, in)
+		id, saveErr = s.namespaceCreateLocked(ctx, tx, in)
 		return saveErr
 	})
 	return id, err
 }
 
-func (s *Service) namespaceSaveLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterNamespaceSaveInput) (int64, error) {
+func (s *Service) NamespaceUpdate(ctx context.Context, in model.ConfigCenterNamespaceUpdateInput) (int64, error) {
+	if in.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	var id int64
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigCluster.Ctx(ctx), in.ClusterId); err != nil {
+			return err
+		}
+		found, err := dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Where(do.ConfigNamespaceLink{TenantId: tenantIDFromContext(ctx), TargetClusterId: in.ClusterId, NamespaceName: strings.TrimSpace(in.Name)}).Fields("id").Limit(1).One()
+		if err != nil {
+			return err
+		}
+		if !found.IsEmpty() {
+			return configCenterError("config_center.shared_namespace_name_exists")
+		}
+		var saveErr error
+		id, saveErr = s.namespaceUpdateLocked(ctx, tx, in)
+		return saveErr
+	})
+	return id, err
+}
+
+func (s *Service) namespaceCreateLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterNamespaceCreateInput) (int64, error) {
 	var (
 		tenantID = tenantIDFromContext(ctx)
 		userID   = userIDFromContext(ctx)
@@ -71,34 +95,7 @@ func (s *Service) namespaceSaveLocked(ctx context.Context, tx gdb.TX, in model.C
 		AppId: clusterScope.AppId, ClusterId: in.ClusterId, Name: name, Format: format,
 		IsPublic: in.IsPublic, Status: in.Status, Remark: strings.TrimSpace(in.Remark), UpdatedBy: userID,
 	}
-	if in.Id > 0 {
-		var current struct {
-			AppId     int64  `json:"app_id"`
-			ClusterId int64  `json:"cluster_id"`
-			Name      string `json:"name"`
-			Format    string `json:"format"`
-			IsPublic  bool   `json:"is_public"`
-			Status    int    `json:"status"`
-		}
-		if err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Fields("app_id,cluster_id,name,format,is_public,status").Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
-			return 0, err
-		}
-		if current.AppId == 0 {
-			return 0, configCenterError("config_center.namespace_not_found")
-		}
-		if current.AppId != clusterScope.AppId || current.ClusterId != in.ClusterId || current.Name != name || current.Format != format {
-			return 0, configCenterError("config_center.namespace_immutable")
-		}
-		if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.Id, namespaceSharedVisible(current.IsPublic, current.Status),
-			namespaceSharedVisible(in.IsPublic, in.Status), publishSecretDeniedKey); err != nil {
-			return 0, err
-		}
-		_, err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Data(data).Update()
-		if isUniqueViolation(err) {
-			return 0, configCenterError("config_center.namespace_exists")
-		}
-		return in.Id, err
-	}
+
 	id := snowflake.GenID()
 	data.Id = id
 	data.TenantId = tenantID
@@ -109,6 +106,61 @@ func (s *Service) namespaceSaveLocked(ctx context.Context, tx gdb.TX, in model.C
 		return 0, configCenterError("config_center.namespace_exists")
 	}
 	return id, err
+}
+
+func (s *Service) namespaceUpdateLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterNamespaceUpdateInput) (int64, error) {
+	var (
+		tenantID = tenantIDFromContext(ctx)
+		userID   = userIDFromContext(ctx)
+		name     = strings.TrimSpace(in.Name)
+		format   = strings.ToLower(strings.TrimSpace(in.Format))
+	)
+	if !namespaceNamePattern.MatchString(name) {
+		return 0, configCenterError("config_center.namespace_name_invalid")
+	}
+	switch format {
+	case "properties", "json", "yaml", "yml", "text":
+	default:
+		return 0, configCenterError("config_center.namespace_format_unsupported")
+	}
+	clusterScope, err := loadConfigCenterClusterScope(ctx, tenantID, in.ClusterId)
+	if err != nil {
+		return 0, err
+	}
+	if in.Status == 0 {
+		in.Status = 1
+	}
+	data := do.ConfigNamespace{
+		AppId: clusterScope.AppId, ClusterId: in.ClusterId, Name: name, Format: format,
+		IsPublic: in.IsPublic, Status: in.Status, Remark: strings.TrimSpace(in.Remark), UpdatedBy: userID,
+	}
+
+	var current struct {
+		AppId     int64  `json:"app_id"`
+		ClusterId int64  `json:"cluster_id"`
+		Name      string `json:"name"`
+		Format    string `json:"format"`
+		IsPublic  bool   `json:"is_public"`
+		Status    int    `json:"status"`
+	}
+	if err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Fields("app_id,cluster_id,name,format,is_public,status").Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		return 0, err
+	}
+	if current.AppId == 0 {
+		return 0, configCenterError("config_center.namespace_not_found")
+	}
+	if current.AppId != clusterScope.AppId || current.ClusterId != in.ClusterId || current.Name != name || current.Format != format {
+		return 0, configCenterError("config_center.namespace_immutable")
+	}
+	if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.Id, namespaceSharedVisible(current.IsPublic, current.Status),
+		namespaceSharedVisible(in.IsPublic, in.Status), publishSecretDeniedKey); err != nil {
+		return 0, err
+	}
+	_, err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Data(data).Update()
+	if isUniqueViolation(err) {
+		return 0, configCenterError("config_center.namespace_exists")
+	}
+	return in.Id, err
 }
 
 func (s *Service) NamespaceDelete(ctx context.Context, id int64) error {
@@ -171,7 +223,7 @@ func (s *Service) PublicNamespaceList(ctx context.Context, targetClusterID int64
 	return items, err
 }
 
-func (s *Service) NamespaceLinkSave(ctx context.Context, in model.ConfigCenterNamespaceLinkSaveInput) (int64, error) {
+func (s *Service) NamespaceLinkCreate(ctx context.Context, in model.ConfigCenterNamespaceLinkCreateInput) (int64, error) {
 	var id int64
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockConfigParentTx(ctx, tx, dao.ConfigNamespace.Ctx(ctx), in.SourceNamespaceId); err != nil {
@@ -188,13 +240,39 @@ func (s *Service) NamespaceLinkSave(ctx context.Context, in model.ConfigCenterNa
 			return configCenterError("config_center.namespace_name_exists")
 		}
 		var saveErr error
-		id, saveErr = s.namespaceLinkSaveLocked(ctx, tx, in)
+		id, saveErr = s.namespaceLinkCreateLocked(ctx, tx, in)
 		return saveErr
 	})
 	return id, err
 }
 
-func (s *Service) namespaceLinkSaveLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterNamespaceLinkSaveInput) (int64, error) {
+func (s *Service) NamespaceLinkUpdate(ctx context.Context, in model.ConfigCenterNamespaceLinkUpdateInput) (int64, error) {
+	if in.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	var id int64
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigNamespace.Ctx(ctx), in.SourceNamespaceId); err != nil {
+			return err
+		}
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigCluster.Ctx(ctx), in.TargetClusterId); err != nil {
+			return err
+		}
+		found, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: tenantIDFromContext(ctx), ClusterId: in.TargetClusterId, Name: strings.TrimSpace(in.NamespaceName)}).Fields("id").Limit(1).One()
+		if err != nil {
+			return err
+		}
+		if !found.IsEmpty() {
+			return configCenterError("config_center.namespace_name_exists")
+		}
+		var saveErr error
+		id, saveErr = s.namespaceLinkUpdateLocked(ctx, tx, in)
+		return saveErr
+	})
+	return id, err
+}
+
+func (s *Service) namespaceLinkCreateLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterNamespaceLinkCreateInput) (int64, error) {
 	var (
 		tenantID = tenantIDFromContext(ctx)
 		userID   = userIDFromContext(ctx)
@@ -237,31 +315,7 @@ func (s *Service) namespaceLinkSaveLocked(ctx context.Context, tx gdb.TX, in mod
 		TargetClusterId: in.TargetClusterId, SourceNamespaceId: in.SourceNamespaceId,
 		NamespaceName: alias, Status: in.Status, UpdatedBy: userID,
 	}
-	if in.Id > 0 {
-		var current struct {
-			TargetClusterId   int64  `json:"target_cluster_id"`
-			SourceNamespaceId int64  `json:"source_namespace_id"`
-			NamespaceName     string `json:"namespace_name"`
-			Status            int    `json:"status"`
-		}
-		if err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Fields("target_cluster_id,source_namespace_id,namespace_name,status").Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
-			return 0, err
-		}
-		if current.TargetClusterId == 0 {
-			return 0, configCenterError("config_center.link_not_found")
-		}
-		if current.TargetClusterId != in.TargetClusterId || current.SourceNamespaceId != in.SourceNamespaceId || current.NamespaceName != alias {
-			return 0, configCenterError("config_center.link_immutable")
-		}
-		if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.SourceNamespaceId, current.Status == 1, in.Status == 1, linkSecretDeniedKey); err != nil {
-			return 0, err
-		}
-		_, err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Data(data).Update()
-		if isUniqueViolation(err) {
-			return 0, configCenterError("config_center.link_name_exists")
-		}
-		return in.Id, err
-	}
+
 	if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.SourceNamespaceId, false, in.Status == 1, linkSecretDeniedKey); err != nil {
 		return 0, err
 	}
@@ -274,6 +328,75 @@ func (s *Service) namespaceLinkSaveLocked(ctx context.Context, tx gdb.TX, in mod
 		return 0, configCenterError("config_center.link_name_exists")
 	}
 	return id, err
+}
+
+func (s *Service) namespaceLinkUpdateLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterNamespaceLinkUpdateInput) (int64, error) {
+	var (
+		tenantID = tenantIDFromContext(ctx)
+		userID   = userIDFromContext(ctx)
+		alias    = strings.TrimSpace(in.NamespaceName)
+	)
+	if !namespaceNamePattern.MatchString(alias) {
+		return 0, configCenterError("config_center.namespace_alias_invalid")
+	}
+	target, err := loadConfigCenterClusterScope(ctx, tenantID, in.TargetClusterId)
+	if err != nil {
+		return 0, err
+	}
+	var source struct {
+		AppId           int64  `json:"app_id"`
+		EnvironmentCode string `json:"environment_code"`
+		ClusterCode     string `json:"cluster_code"`
+		DataCenter      string `json:"data_center"`
+	}
+	err = dao.ConfigNamespace.Ctx(ctx).TX(tx).As("n").
+		InnerJoin("config_cluster c", "c.id=n.cluster_id AND c.tenant_id=n.tenant_id AND c.deleted_at IS NULL").
+		InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=n.tenant_id AND e.deleted_at IS NULL").
+		Where("n.tenant_id", tenantID).Where("n.id", in.SourceNamespaceId).Where("n.is_public", true).Where("n.status", 1).
+		Fields("n.app_id,e.code AS environment_code,c.code AS cluster_code,c.data_center").Scan(&source)
+	if err != nil && !isConfigCenterNoRows(err) {
+		return 0, err
+	}
+	if source.AppId == 0 {
+		return 0, configCenterError("config_center.shared_namespace_unavailable")
+	}
+	if source.AppId == target.AppId {
+		return 0, configCenterError("config_center.link_own_namespace")
+	}
+	if source.EnvironmentCode != target.EnvironmentCode || source.ClusterCode != target.ClusterCode || source.DataCenter != target.DataCenter {
+		return 0, configCenterError("config_center.link_scope_mismatch")
+	}
+	if in.Status == 0 {
+		in.Status = 1
+	}
+	data := do.ConfigNamespaceLink{
+		TargetClusterId: in.TargetClusterId, SourceNamespaceId: in.SourceNamespaceId,
+		NamespaceName: alias, Status: in.Status, UpdatedBy: userID,
+	}
+
+	var current struct {
+		TargetClusterId   int64  `json:"target_cluster_id"`
+		SourceNamespaceId int64  `json:"source_namespace_id"`
+		NamespaceName     string `json:"namespace_name"`
+		Status            int    `json:"status"`
+	}
+	if err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Fields("target_cluster_id,source_namespace_id,namespace_name,status").Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		return 0, err
+	}
+	if current.TargetClusterId == 0 {
+		return 0, configCenterError("config_center.link_not_found")
+	}
+	if current.TargetClusterId != in.TargetClusterId || current.SourceNamespaceId != in.SourceNamespaceId || current.NamespaceName != alias {
+		return 0, configCenterError("config_center.link_immutable")
+	}
+	if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.SourceNamespaceId, current.Status == 1, in.Status == 1, linkSecretDeniedKey); err != nil {
+		return 0, err
+	}
+	_, err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Data(data).Update()
+	if isUniqueViolation(err) {
+		return 0, configCenterError("config_center.link_name_exists")
+	}
+	return in.Id, err
 }
 
 type configCenterClusterScope struct {

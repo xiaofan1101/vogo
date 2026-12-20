@@ -20,14 +20,12 @@ import (
 	"vogo/internal/library/safelog"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemconfig "vogo/internal/service/system/config"
 	systemcsvio "vogo/internal/service/system/csvio"
-	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/snowflake"
 )
 
 // Upload 上传附件（保存元数据）
-func (s *sAttachment) Upload(ctx context.Context, input *model.AttachmentUploadInput) (int64, error) {
+func (s *Service) Upload(ctx context.Context, input *model.AttachmentUploadInput) (int64, error) {
 	if err := validateAttachmentUploadRequest(input); err != nil {
 		return 0, err
 	}
@@ -35,7 +33,7 @@ func (s *sAttachment) Upload(ctx context.Context, input *model.AttachmentUploadI
 }
 
 // StoreGeneratedCSV 将服务端生成的 CSV 保存到统一附件存储，避免把大文件写进业务表。
-func (s *sAttachment) StoreGeneratedCSV(ctx context.Context, download *systemcsvio.CSVDownload, size int64, fileName string) (int64, error) {
+func (s *Service) StoreGeneratedCSV(ctx context.Context, download *systemcsvio.CSVDownload, size int64, fileName string) (int64, error) {
 	if download == nil || size < 0 || strings.TrimSpace(fileName) == "" {
 		return 0, inputerror.New(consts.CodeParamInvalid, "export.file_invalid")
 	}
@@ -48,14 +46,14 @@ func (s *sAttachment) StoreGeneratedCSV(ctx context.Context, download *systemcsv
 	return s.storeAttachmentSource(ctx, source)
 }
 
-func (s *sAttachment) storeAttachmentSource(ctx context.Context, source AttachmentUploadSource) (int64, error) {
+func (s *Service) storeAttachmentSource(ctx context.Context, source AttachmentUploadSource) (int64, error) {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 	if strings.TrimSpace(tenantId) == "" || source.Open == nil || source.Size < 0 {
 		return 0, inputerror.New(consts.CodeParamInvalid, "attachment.storage_params_invalid")
 	}
-	if err := tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(source.Size)); err != nil {
+	if err := s.tenantRuntimeSvc.EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(source.Size)); err != nil {
 		return 0, err
 	}
 	if !source.GeneratedByServer {
@@ -110,7 +108,7 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source Attachme
 		}
 		return 0, err
 	}
-	if err := tenantruntime.Service().NotifyQuotaThreshold(ctx, tenantId, "max_storage"); err != nil {
+	if err := s.tenantRuntimeSvc.NotifyQuotaThreshold(ctx, tenantId, "max_storage"); err != nil {
 		g.Log().Warningf(ctx, "生成存储配额通知失败 error=%s", safelog.DiagnosticError(err))
 	}
 	return id, nil
@@ -217,7 +215,7 @@ func validateAttachmentUploadRequest(input *model.AttachmentUploadInput) error {
 }
 
 func uploadAllowedExtensionsStrict(ctx context.Context) ([]string, error) {
-	configured, err := systemconfig.Config().RuntimeStringStrict(ctx, "upload.allowedExt", ".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip")
+	configured, err := configSvc.RuntimeStringStrict(ctx, "upload.allowedExt", ".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip")
 	if err != nil {
 		return nil, err
 	}

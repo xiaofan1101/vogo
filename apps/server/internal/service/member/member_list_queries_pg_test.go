@@ -51,7 +51,7 @@ func TestMemberKeywordDeepPageAndTotalsPostgres(t *testing.T) {
 		ctx = pgmodel.WithCappedListTotal(ctx)
 		req := &model.MemberListInput{Keyword: strings.ToLower(keyword), Status: 1, Page: 999, PageSize: 10}
 		for _, exact := range []bool{false, true} {
-			result, err := Member().listTx(pgmodel.WithExactListTotal(ctx, exact), tx, consts.DefaultTenantId, req, memberListOptions{withTotal: true})
+			result, err := NewMemberService().listTx(pgmodel.WithExactListTotal(ctx, exact), tx, consts.DefaultTenantId, req, memberListOptions{withTotal: true})
 			if err != nil {
 				return err
 			}
@@ -94,7 +94,7 @@ func TestMemberKeywordTimeBoundaryPostgres(t *testing.T) {
 		ctx = pgmodel.WithCappedListTotal(ctx)
 		for _, page := range []int{1, 2, 3, 103, 104} {
 			req := &model.MemberListInput{Keyword: key, Status: -1, Page: page, PageSize: 10}
-			result, err := Member().listTx(ctx, tx, consts.DefaultTenantId, req, memberListOptions{withTotal: true})
+			result, err := NewMemberService().listTx(ctx, tx, consts.DefaultTenantId, req, memberListOptions{withTotal: true})
 			if err != nil {
 				return err
 			}
@@ -141,7 +141,7 @@ func TestMemberKeywordLiteralAndFieldBoundariesPostgres(t *testing.T) {
 			{key + "昵称", 0}, {key + "\x1f文字", 1}, {"qx00012345", 1},
 		} {
 			req := &model.MemberListInput{Keyword: tc.keyword, Status: -1, Page: 1, PageSize: 10}
-			result, err := Member().listTx(ctx, tx, consts.DefaultTenantId, req, memberListOptions{withTotal: true})
+			result, err := NewMemberService().listTx(ctx, tx, consts.DefaultTenantId, req, memberListOptions{withTotal: true})
 			if err != nil {
 				return err
 			}
@@ -154,7 +154,7 @@ func TestMemberKeywordLiteralAndFieldBoundariesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		download, _, err := Member().ExportCSV(ctx, model.MemberCSVExportInput{
+		download, _, err := NewMemberService().ExportCSV(ctx, model.MemberCSVExportInput{
 			Keyword: "QX00012345", Status: -1, ActorUserId: f.Actor, ActorSessionVersion: version,
 		})
 		if err != nil {
@@ -196,7 +196,7 @@ func TestUsernameCursorDoesNotTruncateMatchesPostgres(t *testing.T) {
 			return err
 		}
 		expected := 1000
-		out, err := Member().listTx(ctx, tx, consts.DefaultTenantId, &model.MemberListInput{
+		out, err := NewMemberService().listTx(ctx, tx, consts.DefaultTenantId, &model.MemberListInput{
 			Keyword: prefix, Status: -1, Page: 1, PageSize: memberCSVExportPageSize,
 		}, memberListOptions{expectedTotal: &expected})
 		if err != nil {
@@ -259,7 +259,7 @@ func TestMemberListShowsOnlyLiveMembersAndLiveNamesPostgres(t *testing.T) {
 			return err
 		}
 
-		list, err := Member().List(ctx, &model.MemberListInput{Page: 1, PageSize: 20, Status: -1, Keyword: prefix})
+		list, err := NewMemberService().List(ctx, &model.MemberListInput{Page: 1, PageSize: 20, Status: -1, Keyword: prefix})
 		if err != nil {
 			return err
 		}
@@ -306,7 +306,7 @@ func TestMemberCSVExportReadsEveryPageWithoutRecountingPostgres(t *testing.T) {
 		export := func() ([]string, []string, error) {
 			var content []byte
 			statements, err := gdb.CatchSQL(ctx, func(ctx context.Context) error {
-				download, _, err := Member().ExportCSV(ctx, model.MemberCSVExportInput{Keyword: prefix, Status: -1, ActorUserId: f.Actor, ActorSessionVersion: version})
+				download, _, err := NewMemberService().ExportCSV(ctx, model.MemberCSVExportInput{Keyword: prefix, Status: -1, ActorUserId: f.Actor, ActorSessionVersion: version})
 				if err != nil {
 					return err
 				}
@@ -387,11 +387,11 @@ func TestMemberPortalNoticeReadKeepsTheFirstReadTimePostgres(t *testing.T) {
 			return err
 		}
 		member := members[0]
-		readBefore, err := publishNoticeToTx(ctx, 0, fmt.Sprintf("已读过的通知_%d", member), member)
+		readBefore, err := publishNoticeToTx(ctx, fmt.Sprintf("已读过的通知_%d", member), member)
 		if err != nil {
 			return err
 		}
-		unread, err := publishNoticeToTx(ctx, 0, fmt.Sprintf("还没读的通知_%d", member), member)
+		unread, err := publishNoticeToTx(ctx, fmt.Sprintf("还没读的通知_%d", member), member)
 		if err != nil {
 			return err
 		}
@@ -416,7 +416,7 @@ func TestMemberPortalNoticeReadKeepsTheFirstReadTimePostgres(t *testing.T) {
 		defer func() { _, _ = g.Redis().Del(context.Background(), key) }()
 		auth := model.MemberPortalAuthenticatedInput{TenantId: consts.DefaultTenantId, MemberId: member, Username: fmt.Sprintf("notice_member_%d", member),
 			SessionId: sessionID, SessionVersion: version}
-		if err := Member().PortalNoticeRead(ctx, auth, nil); err != nil {
+		if err := NewMemberService().PortalNoticeRead(ctx, auth, nil); err != nil {
 			return err
 		}
 

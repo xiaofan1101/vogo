@@ -24,11 +24,11 @@ func TestPublicConfigResolvesTenantByHostPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Service().PublicConfig(ctx, &model.TenantPublicConfigInput{Host: strings.ToUpper(domain) + ":5666"})
+	got, err := New().PublicConfig(ctx, &model.TenantPublicConfigInput{Host: strings.ToUpper(domain) + ":5666"})
 	if err != nil || got.TenantId != tenantID {
 		t.Fatalf("PublicConfig(bound host) = %+v, %v; want tenant %q", got, err, tenantID)
 	}
-	got, err = Service().PublicConfig(ctx, &model.TenantPublicConfigInput{Host: "other-" + domain})
+	got, err = New().PublicConfig(ctx, &model.TenantPublicConfigInput{Host: "other-" + domain})
 	if err != nil || got.TenantId != consts.DefaultTenantId {
 		t.Fatalf("PublicConfig(unbound host) = %+v, %v; want tenant %q", got, err, consts.DefaultTenantId)
 	}

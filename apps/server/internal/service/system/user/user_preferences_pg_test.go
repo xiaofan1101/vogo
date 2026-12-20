@@ -24,17 +24,17 @@ func TestUserPreferencesFollowTheAccountPostgres(t *testing.T) {
 		return value.String()
 	}
 
-	saved, err := User().GetPreferences(ctx)
+	saved, err := Default().GetPreferences(ctx)
 	if err != nil || saved != nil {
 		t.Fatalf("an account that never saved preferences must report none, got %v, %v", saved, err)
 	}
 
 	before := updatedAt()
 	want := map[string]any{"theme": map[string]any{"mode": "dark"}, "app": map[string]any{"layout": "header-nav"}}
-	if err := User().SavePreferences(ctx, want); err != nil {
+	if err := Default().UpdatePreferences(ctx, want); err != nil {
 		t.Fatal(err)
 	}
-	if saved, err = User().GetPreferences(ctx); err != nil {
+	if saved, err = Default().GetPreferences(ctx); err != nil {
 		t.Fatal(err)
 	}
 	theme, _ := saved["theme"].(map[string]any)
@@ -46,10 +46,10 @@ func TestUserPreferencesFollowTheAccountPostgres(t *testing.T) {
 		t.Fatalf("saving preferences must not touch the user's modification time: %s -> %s", before, after)
 	}
 
-	if err := User().SavePreferences(ctx, map[string]any{}); err != nil {
+	if err := Default().UpdatePreferences(ctx, map[string]any{}); err != nil {
 		t.Fatal(err)
 	}
-	if saved, err = User().GetPreferences(ctx); err != nil || saved != nil {
+	if saved, err = Default().GetPreferences(ctx); err != nil || saved != nil {
 		t.Fatalf("saving nothing must restore the defaults, got %v, %v", saved, err)
 	}
 }

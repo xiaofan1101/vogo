@@ -34,13 +34,13 @@ func opsJobFixtureOf(c *caseCtx) *opsJobFixture {
 	}
 	fx := &opsJobFixture{jobCode: opsUnique("apisweep_job_")}
 	// 新建运行环境时自动带一份启用的 Task Agent 配置。
-	fx.envID = opsID(opsTenant(c, "POST /admin/agent-manager/environments/save", nil,
+	fx.envID = opsID(opsTenant(c, "POST /admin/agent-manager/environments/create", nil,
 		map[string]any{"code": opsUnique("apisweep-job-"), "name": "接口巡检任务运行环境", "enabled": true}))
 	configs := opsItems(opsTenant(c, "GET /admin/job-center/agent-configurations", map[string]any{"environmentId": fx.envID}, nil))
 	if len(configs) > 0 {
 		fx.configID = opsText(configs[0]["id"])
 	}
-	fx.jobID = opsID(opsTenant(c, "POST /admin/job-center/jobs/save", nil, opsJobBody(fx, "")))
+	fx.jobID = opsID(opsTenant(c, "POST /admin/job-center/jobs/create", nil, opsJobBody(fx, "")))
 	st.jc = fx
 	fx.executionID = opsJobTrigger(c, fx)
 	detail := opsData(opsTenant(c, "GET /admin/job-center/executions/detail", map[string]any{"id": fx.executionID}, nil))
@@ -137,16 +137,8 @@ func init() {
 			req.query["executionId"], req.query["shardId"] = fx.executionID, fx.shard
 		},
 		// 编辑巡检任务（编码不变），另建一个新编码的任务。
-		"POST /admin/job-center/jobs/save": func(c *caseCtx, req *request) {
-			fx := opsJobFixtureOf(c)
-			if c.variant == variantUpdate {
-				req.body = opsJobBody(fx, fx.jobID)
-				return
-			}
-			created := *fx
-			created.jobCode = opsUnique("apisweep_job_")
-			req.body = opsJobBody(&created, "")
-		},
+		"POST /admin/job-center/jobs/create": writeJobcenterJobCase,
+		"POST /admin/job-center/jobs/update": writeJobcenterJobCase,
 		"POST /admin/job-center/jobs/trigger": func(c *caseCtx, req *request) {
 			fx := opsJobFixtureOf(c)
 			opsJobRunnable(c, fx)
@@ -172,14 +164,28 @@ func init() {
 			req.body = map[string]any{"id": queued[0], "reason": opsJobReason}
 		},
 		// 编辑巡检刚建的告警规则，另建一条。
-		"POST /admin/job-center/alert-rules/save": func(c *caseCtx, req *request) {
-			fx := opsJobFixtureOf(c)
-			req.body = opsJobAlertRuleBody(fx)
-			if c.variant == variantUpdate {
-				created := opsJobAlertRuleBody(fx)
-				req.body = maps.Clone(created)
-				req.body["id"] = opsID(opsTenant(c, "POST /admin/job-center/alert-rules/save", nil, created))
-			}
-		},
+		"POST /admin/job-center/alert-rules/create": writeJobcenterAlertruleCase,
+		"POST /admin/job-center/alert-rules/update": writeJobcenterAlertruleCase,
 	})
+}
+
+func writeJobcenterAlertruleCase(c *caseCtx, req *request) {
+	fx := opsJobFixtureOf(c)
+	req.body = opsJobAlertRuleBody(fx)
+	if c.variant == variantUpdate {
+		created := opsJobAlertRuleBody(fx)
+		req.body = maps.Clone(created)
+		req.body["id"] = opsID(opsTenant(c, "POST /admin/job-center/alert-rules/create", nil, created))
+	}
+}
+
+func writeJobcenterJobCase(c *caseCtx, req *request) {
+	fx := opsJobFixtureOf(c)
+	if c.variant == variantUpdate {
+		req.body = opsJobBody(fx, fx.jobID)
+		return
+	}
+	created := *fx
+	created.jobCode = opsUnique("apisweep_job_")
+	req.body = opsJobBody(&created, "")
 }

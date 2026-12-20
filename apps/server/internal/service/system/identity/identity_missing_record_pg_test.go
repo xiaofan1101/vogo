@@ -14,7 +14,7 @@ import (
 // 修复前查询预览把数据库的「没有行」原样返回，接口报 500「系统内部错误」。
 func TestIdentityApplyReportsMissingPreviewPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture) error {
-		err := IdentitySource().Apply(ctx, snowflake.GenID())
+		err := New().Apply(ctx, snowflake.GenID())
 		return bizfixture.ExpectClientError(err, "identity.preview_not_found")
 	})
 }
@@ -22,7 +22,7 @@ func TestIdentityApplyReportsMissingPreviewPostgres(t *testing.T) {
 // 撤销不存在的身份绑定同样提示「身份记录不存在」，不报 500。
 func TestIdentityRevokeReportsMissingIdentityPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture) error {
-		err := IdentitySource().Revoke(ctx, snowflake.GenID())
+		err := New().Revoke(ctx, snowflake.GenID())
 		return bizfixture.ExpectClientError(err, "identity.record_not_found")
 	})
 }

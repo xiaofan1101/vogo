@@ -19,7 +19,7 @@ import (
 )
 
 func deletedDataIDs(ctx context.Context, resource string) (map[string]bool, error) {
-	list, err := recycleservice.DeletedData().List(ctx, &model.DeletedDataListInput{Resource: resource, Page: 1, PageSize: 100})
+	list, err := recycleservice.New().List(ctx, &model.DeletedDataListInput{Resource: resource, Page: 1, PageSize: 100})
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func TestDeletedJobDataFollowsOnlineJobScopePostgres(t *testing.T) {
 			}
 			jobs[item.name] = id
 		}
-		if err = JobCenter().JobDelete(ctx, []int64{jobs["unassigned"], jobs["foreign"], jobs["owned"], jobs["ownedPurge"]}); err != nil {
+		if err = Default().JobDelete(ctx, []int64{jobs["unassigned"], jobs["foreign"], jobs["owned"], jobs["ownedPurge"]}); err != nil {
 			return err
 		}
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{
@@ -74,17 +74,17 @@ func TestDeletedJobDataFollowsOnlineJobScopePostgres(t *testing.T) {
 		}
 		for _, name := range []string{"unassigned", "foreign"} {
 			input := &model.DeletedDataMutationInput{Resource: "job-center:job", Ids: []int64{jobs[name]}}
-			if err = recycleservice.DeletedData().Restore(ctx, input); err == nil {
+			if err = recycleservice.New().Restore(ctx, input); err == nil {
 				return fmt.Errorf("a department-scoped user restored the %s deleted job", name)
 			}
-			if err = recycleservice.DeletedData().Purge(ctx, input); err == nil {
+			if err = recycleservice.New().Purge(ctx, input); err == nil {
 				return fmt.Errorf("a department-scoped user purged the %s deleted job", name)
 			}
 		}
-		if err = recycleservice.DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "job-center:job", Ids: []int64{jobs["owned"]}}); err != nil {
+		if err = recycleservice.New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "job-center:job", Ids: []int64{jobs["owned"]}}); err != nil {
 			return fmt.Errorf("own department deleted job must stay restorable: %w", err)
 		}
-		if err = recycleservice.DeletedData().Purge(ctx, &model.DeletedDataMutationInput{Resource: "job-center:job", Ids: []int64{jobs["ownedPurge"]}}); err != nil {
+		if err = recycleservice.New().Purge(ctx, &model.DeletedDataMutationInput{Resource: "job-center:job", Ids: []int64{jobs["ownedPurge"]}}); err != nil {
 			return fmt.Errorf("own department deleted job must stay purgeable: %w", err)
 		}
 		return nil
@@ -131,13 +131,13 @@ func TestDeletedDependencyRestoreRequiresChildScriptPermissionPostgres(t *testin
 			return err
 		}
 		input := &model.DeletedDataMutationInput{Resource: "job-center:dependency", Ids: []int64{dependency}}
-		if err = recycleservice.DeletedData().Restore(ctx, input); err == nil {
+		if err = recycleservice.New().Restore(ctx, input); err == nil {
 			return errors.New("a user without script permission restored a dependency that triggers a script job")
 		}
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, append(codes, "job-center:job:script")); err != nil {
 			return err
 		}
-		if err = recycleservice.DeletedData().Restore(ctx, input); err != nil {
+		if err = recycleservice.New().Restore(ctx, input); err != nil {
 			return fmt.Errorf("a user with script permission must be able to restore the dependency: %w", err)
 		}
 		return nil

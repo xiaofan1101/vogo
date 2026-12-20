@@ -161,7 +161,7 @@ func TestSwitchingLocalKeyRequiresEveryOnlineNodePostgres(t *testing.T) {
 	onlineServerNode(t, 1020, "node-lacking-the-key")
 	save := func() error {
 		defaults := envelope.DefaultSettings()
-		return Save(ctx, SaveInput{Master: envelope.MasterKeyConfig{Mode: envelope.ModeLocal, Fingerprint: fingerprint},
+		return Update(ctx, UpdateInput{Master: envelope.MasterKeyConfig{Mode: envelope.ModeLocal, Fingerprint: fingerprint},
 			ReuseSeconds: defaults.ReuseSeconds, MaxUses: defaults.MaxUses, CacheInitialSeconds: defaults.CacheInitialSeconds,
 			CacheExtendSeconds: defaults.CacheExtendSeconds, CacheMaxAgeSeconds: defaults.CacheMaxAgeSeconds, CacheMaxEntries: defaults.CacheMaxEntries})
 	}

@@ -10,10 +10,11 @@ import { message, Modal } from 'ant-design-vue';
 
 import { getTenantPackageDetailApi, getTenantPackageListApi } from '#/api/tenant/package';
 import {
-  editTenantApi,
-  editTenantQuotaApi,
+  createTenantApi,
   getTenantDetailApi,
   TENANT_RATE_LIMIT_SCALE,
+  updateTenantApi,
+  updateTenantQuotaApi,
 } from '#/api/tenant/tenant';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
@@ -231,7 +232,7 @@ function quotaParams(): TenantApi.QuotaParam[] {
  */
 async function saveQuotas(tenantId: string) {
   try {
-    await editTenantQuotaApi(tenantId, quotaParams());
+    await updateTenantQuotaApi(tenantId, quotaParams());
   } catch {
     message.warning($t('tenant.list.quotaSaveFailed'));
   }
@@ -303,7 +304,7 @@ async function handleOk() {
     return;
   try {
     confirmLoading.value = true;
-    const result = await editTenantApi({
+    const { id: recordId, ...writeFields } = {
       ...formState.value,
       // 编辑不改到期时间（走续费），不回传列表里只用于显示的到期时间。
       expireAt: isEditing.value ? '' : formState.value.expireAt,
@@ -313,7 +314,10 @@ async function handleOk() {
           ? quotaParams().filter((quota) => quota.value !== null)
           : undefined,
       reprovision: isReprovisioning.value || undefined,
-    });
+    };
+    const result = recordId
+      ? await updateTenantApi({ ...writeFields, id: recordId })
+      : await createTenantApi(writeFields);
     if (props.record && canEditQuota.value && !quotaLoadFailed.value) {
       await saveQuotas(props.record.id);
     }

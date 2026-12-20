@@ -36,7 +36,7 @@ func TestNotificationTemplatesQueryCurrentSchemaAndPermissionsPostgres(t *testin
 				return err
 			}
 		}
-		items, err := NotificationCenter().Templates(ctx, prefix)
+		items, err := NewNotificationCenterService().Templates(ctx, prefix)
 		if err != nil {
 			return err
 		}
@@ -44,7 +44,7 @@ func TestNotificationTemplatesQueryCurrentSchemaAndPermissionsPostgres(t *testin
 			return fmt.Errorf("template lookup must return only matching active records: %+v", items)
 		}
 		otherCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
-		if _, err := NotificationCenter().Templates(otherCtx, prefix); err == nil {
+		if _, err := NewNotificationCenterService().Templates(otherCtx, prefix); err == nil {
 			return fmt.Errorf("template lookup bypassed notification send permission")
 		}
 		return nil

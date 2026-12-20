@@ -61,8 +61,16 @@ export async function getAdminRoleDetailApi(id: string) {
   });
 }
 
-export async function editAdminRoleApi(data: AdminRoleApi.EditParams) {
-  return requestClient.post('/admin/gencheck/admin_role/edit', data);
+export async function createAdminRoleApi(
+  data: Omit<AdminRoleApi.EditParams, 'id'> & { id?: never },
+) {
+  return requestClient.post('/admin/gencheck/admin_role/create', data);
+}
+
+export async function updateAdminRoleApi(
+  data: Omit<AdminRoleApi.EditParams, 'id'> & { id: string },
+) {
+  return requestClient.post('/admin/gencheck/admin_role/update', data);
 }
 
 export async function deleteAdminRoleApi(ids: string[]) {

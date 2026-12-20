@@ -1,7 +1,6 @@
 package config
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -10,12 +9,10 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	configv1 "vogo/api/api/config/v1"
-	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	configService "vogo/internal/service/configcenter"
-	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 // 公开客户端接口的输入上限：长轮询订阅数决定每轮查询的参数规模，labels 会持久化到实例登记。
@@ -25,86 +22,6 @@ const (
 	maxClientLabelKeyLength   = 64
 	maxClientLabelValueLength = 256
 )
-
-var Config = cConfig{}
-
-type cConfig struct{}
-
-func (c *cConfig) Get(ctx context.Context, req *configv1.ConfigReq) (*configv1.ConfigRes, error) {
-	r := ghttp.RequestFromCtx(ctx)
-	identity, err := configService.ConfigCenter().ManagedClient(ctx)
-	if err != nil {
-		return nil, err
-	}
-	labels, err := parseClientLabels(req.Labels)
-	if err != nil {
-		return nil, err
-	}
-	data, err := configService.ConfigCenter().ClientConfig(ctx, identity, model.ConfigCenterClientConfigInput{
-		AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
-		DataCenter: req.DataCenter, ClientIp: bizctx.ClientIP(ctx), Labels: labels,
-		ReleaseKey: req.ReleaseKey, IfNoneMatch: parseIfNoneMatch(r.GetHeader("If-None-Match")),
-	})
-	if err != nil {
-		return nil, err
-	}
-	writeClientConfig(r, data)
-	return nil, nil
-}
-
-func (c *cConfig) Raw(ctx context.Context, req *configv1.RawConfigReq) (*configv1.RawConfigRes, error) {
-	r := ghttp.RequestFromCtx(ctx)
-	// 原始配置内容由租户编写，所有响应都禁止浏览器按内容猜测类型。
-	r.Response.Header().Set("X-Content-Type-Options", "nosniff")
-	identity, err := configService.ConfigCenter().ManagedClient(ctx)
-	if err != nil {
-		return nil, err
-	}
-	labels, err := parseClientLabels(req.Labels)
-	if err != nil {
-		return nil, err
-	}
-	data, err := configService.ConfigCenter().ClientConfig(ctx, identity, model.ConfigCenterClientConfigInput{
-		PermissionCode: systemopenapi.OpenAPIConfigRaw, AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
-		DataCenter: req.DataCenter, ClientIp: bizctx.ClientIP(ctx), Labels: labels,
-		ReleaseKey: req.ReleaseKey, IfNoneMatch: parseIfNoneMatch(r.GetHeader("If-None-Match")),
-	})
-	if err != nil {
-		return nil, err
-	}
-	return nil, writeClientRawConfig(r, data, req.Format)
-}
-
-func (c *cConfig) Notifications(ctx context.Context, req *configv1.NotificationsReq) (*configv1.NotificationsRes, error) {
-	r := ghttp.RequestFromCtx(ctx)
-	identity, err := configService.ConfigCenter().ManagedClient(ctx)
-	if err != nil {
-		return nil, err
-	}
-	input, err := parseClientNotifications(req.Notifications)
-	if err != nil {
-		return nil, err
-	}
-	notifications := make([]model.ConfigCenterClientNotification, 0, len(input))
-	for _, item := range input {
-		notifications = append(notifications, model.ConfigCenterClientNotification{NamespaceName: item.NamespaceName, NotificationId: item.NotificationId})
-	}
-	changed, hasChange, err := configService.ConfigCenter().ClientNotifications(ctx, identity, req.AppId, req.Cluster, req.DataCenter, notifications)
-	if err != nil {
-		return nil, err
-	}
-	if !hasChange {
-		r.Response.Status = http.StatusNotModified
-		return nil, nil
-	}
-	response := make(configv1.NotificationsRes, 0, len(changed))
-	for _, item := range changed {
-		response = append(response, configv1.ClientNotification{NamespaceName: item.NamespaceName, NotificationId: item.NotificationId})
-	}
-	r.Response.Header().Set("Cache-Control", "no-store")
-	r.Response.WriteJson(response)
-	return nil, nil
-}
 
 func parseClientLabels(value string) (map[string]string, error) {
 	labels := make(map[string]string)

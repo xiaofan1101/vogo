@@ -53,7 +53,7 @@
 | `service/online.go`           | 重写：SaveSession / List（SCAN） / Kick（DEL） / RemoveSession |
 | `service/auth.go`             | Login 成功后调用 SaveSession，Logout 调用 RemoveSession        |
 | `middleware/auth.go`          | Token 解析后校验 Redis 中是否存在会话 key，不存在则拒绝        |
-| `api/admin/monitor/online.go` | OnlineItem 增加 `userAgent` 字段                               |
+| `api/admin/monitor/online/v1/online.go` | Item 增加 `userAgent` 字段                               |
 
 ### 逻辑流程
 
@@ -103,7 +103,8 @@ ALTER TABLE shared.sys_log RENAME COLUMN resp_body TO response_body;
 | URL 后缀  | title                     |
 | --------- | ------------------------- |
 | `/list`   | 查询列表                  |
-| `/edit`   | 新增/编辑                 |
+| `/create` | 新增 |
+| `/update` | 编辑 |
 | `/delete` | 删除                      |
 | `/status` | 状态变更                  |
 | `/clean`  | 清空                      |
@@ -127,7 +128,7 @@ ALTER TABLE shared.sys_log RENAME COLUMN resp_body TO response_body;
 | 文件 | 改动 |
 | --- | --- |
 | `service/oper_log.go` | 表名 `sys_oper_log` → `sys_log`，字段 `req_body`/`resp_body` → `request_body`/`response_body` |
-| `api/admin/monitor/oper_log.go` | 结构体字段 `ReqBody`/`RespBody` → `RequestBody`/`ResponseBody`，JSON tag 同步 |
+| `api/admin/monitor/operlog/v1/operlog.go` | 结构体字段 `ReqBody`/`RespBody` → `RequestBody`/`ResponseBody`，JSON tag 同步 |
 | 前端 `api/system/oper-log.ts` | Item 接口字段名更新 |
 | 前端 `views/system/oper-log/index.vue` | 表格列 dataIndex 更新 |
 
@@ -240,8 +241,8 @@ VALUES
 
 ### 新增文件
 
-- `api/admin/dashboard/dashboard.go` — API 定义（DashboardStatsReq/Res）
-- `internal/controller/admin/dashboard/dashboard.go` — 控制器（var Dashboard = cDashboard{}）
+- `api/admin/dashboard/dashboard/v1/dashboard_stats.go` — API 定义（StatsReq/StatsRes）
+- `internal/controller/admin/dashboard/dashboard/dashboard_v1_stats.go` — 控制器（ControllerV1.Stats）
 - `internal/service/dashboard/dashboard.go` — 业务逻辑
 - `apps/web-antd-vogo/src/api/system/dashboard.ts` — 前端 API
 

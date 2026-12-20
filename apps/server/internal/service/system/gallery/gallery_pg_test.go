@@ -77,7 +77,7 @@ func TestGalleryTenantManagesOwnImagesAndOnlyViewsPlatformImagesPostgres(t *test
 	platformEnabled := insertGalleryImage(t, consts.DefaultTenantId, "平台图片", 1, -1)
 	platformDisabled := insertGalleryImage(t, consts.DefaultTenantId, "平台停用图片", 2, -1)
 
-	mine, err := Gallery().List(ctx, &model.GalleryListInput{Page: 1, PageSize: 100})
+	mine, err := NewGalleryService().List(ctx, &model.GalleryListInput{Page: 1, PageSize: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestGalleryTenantManagesOwnImagesAndOnlyViewsPlatformImagesPostgres(t *test
 		t.Fatalf("own images must be signed for the tenant, got %s", mine.Items[0].Url)
 	}
 
-	platform, err := Gallery().List(ctx, &model.GalleryListInput{Source: model.GallerySourcePlatform, Page: 1, PageSize: 100})
+	platform, err := NewGalleryService().List(ctx, &model.GalleryListInput{Source: model.GallerySourcePlatform, Page: 1, PageSize: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,16 +102,16 @@ func TestGalleryTenantManagesOwnImagesAndOnlyViewsPlatformImagesPostgres(t *test
 		}
 	}
 
-	if err := Gallery().Update(ctx, &model.GalleryUpdateInput{Id: platformEnabled, Name: "改名", Status: 2}); err == nil {
+	if err := NewGalleryService().Update(ctx, &model.GalleryUpdateInput{Id: platformEnabled, Name: "改名", Status: 2}); err == nil {
 		t.Fatal("a tenant must not edit a built-in image")
 	}
-	if err := Gallery().Delete(ctx, []int64{platformEnabled}); err == nil {
+	if err := NewGalleryService().Delete(ctx, []int64{platformEnabled}); err == nil {
 		t.Fatal("a tenant must not delete a built-in image")
 	}
-	if err := Gallery().Update(ctx, &model.GalleryUpdateInput{Id: own, Name: "新名字", Sort: new(3), Status: 2}); err != nil {
+	if err := NewGalleryService().Update(ctx, &model.GalleryUpdateInput{Id: own, Name: "新名字", Sort: new(3), Status: 2}); err != nil {
 		t.Fatal(err)
 	}
-	if err := Gallery().Delete(ctx, []int64{own}); err != nil {
+	if err := NewGalleryService().Delete(ctx, []int64{own}); err != nil {
 		t.Fatal(err)
 	}
 	left, err := g.DB().GetValue(context.Background(), "SELECT count(*) FROM shared.sys_gallery_image WHERE id IN ($1,$2)", own, platformEnabled)
@@ -148,7 +148,7 @@ func TestLockScreenBackgroundResolvesGalleryImagesPostgres(t *testing.T) {
 		systemconfig.LockScreenPlayModeKey:       systemconfig.LockScreenPlayFixed,
 		systemconfig.LockScreenImageIDKey:        fmt.Sprint(disabled),
 	})
-	background, err := LockScreen().Background(ctx)
+	background, err := NewLockScreenService().Background(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestLockScreenBackgroundResolvesGalleryImagesPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_config SET value=$1 WHERE tenant_id=$2 AND key=$3", fmt.Sprint(platform), tenant, systemconfig.LockScreenImageIDKey); err != nil {
 		t.Fatal(err)
 	}
-	background, err = LockScreen().Background(ctx)
+	background, err = NewLockScreenService().Background(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestLockScreenUserPreferencesFollowTenantPermissionPostgres(t *testing.T) {
 	mine := model.LockScreenSettings{Mode: systemconfig.LockScreenModeGallery, PlayMode: systemconfig.LockScreenPlayFixed, ImageId: image, IntervalSeconds: 30}
 
 	setTenantLockScreenConfig(t, tenant, map[string]string{systemconfig.LockScreenAllowUserOverrideKey: "false"})
-	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &mine}); err == nil || !strings.Contains(err.Error(), "没有开启") {
+	if err := NewLockScreenService().UpdatePreferences(ctx, model.LockScreenPreferencesInput{Background: &mine}); err == nil || !strings.Contains(err.Error(), "没有开启") {
 		t.Fatalf("saving must be refused while the administrator controls the lock screen, got %v", err)
 	}
 
@@ -191,18 +191,18 @@ func TestLockScreenUserPreferencesFollowTenantPermissionPostgres(t *testing.T) {
 	}
 	missing := mine
 	missing.ImageId = snowflake.GenID()
-	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &missing}); err == nil || !strings.Contains(err.Error(), "不存在或已停用") {
+	if err := NewLockScreenService().UpdatePreferences(ctx, model.LockScreenPreferencesInput{Background: &missing}); err == nil || !strings.Contains(err.Error(), "不存在或已停用") {
 		t.Fatalf("a fixed image the user cannot see must be rejected, got %v", err)
 	}
 	invalid := mine
 	invalid.IntervalSeconds = 15
-	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &invalid}); err == nil {
+	if err := NewLockScreenService().UpdatePreferences(ctx, model.LockScreenPreferencesInput{Background: &invalid}); err == nil {
 		t.Fatal("an interval outside the allowed options must be rejected")
 	}
-	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &mine}); err != nil {
+	if err := NewLockScreenService().UpdatePreferences(ctx, model.LockScreenPreferencesInput{Background: &mine}); err != nil {
 		t.Fatal(err)
 	}
-	background, err := LockScreen().Background(ctx)
+	background, err := NewLockScreenService().Background(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestLockScreenUserPreferencesFollowTenantPermissionPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_config SET value='false' WHERE tenant_id=$1 AND key=$2", tenant, systemconfig.LockScreenAllowUserOverrideKey); err != nil {
 		t.Fatal(err)
 	}
-	if background, err = LockScreen().Background(ctx); err != nil {
+	if background, err = NewLockScreenService().Background(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if background.Source != "tenant" {
@@ -223,10 +223,10 @@ func TestLockScreenUserPreferencesFollowTenantPermissionPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_config SET value='true' WHERE tenant_id=$1 AND key=$2", tenant, systemconfig.LockScreenAllowUserOverrideKey); err != nil {
 		t.Fatal(err)
 	}
-	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{}); err != nil {
+	if err := NewLockScreenService().UpdatePreferences(ctx, model.LockScreenPreferencesInput{}); err != nil {
 		t.Fatal(err)
 	}
-	preferences, err := LockScreen().Preferences(ctx)
+	preferences, err := NewLockScreenService().Preferences(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,15 +248,15 @@ func TestLockScreenAutoLockStaysWithinTenantLimitPostgres(t *testing.T) {
 		systemconfig.LockScreenAutoLockMinutesKey:   "15",
 	})
 	color := model.LockScreenSettings{Mode: systemconfig.LockScreenModeColor, Color: "#1d4ed8", PlayMode: systemconfig.LockScreenPlaySequential, IntervalSeconds: 30}
-	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &color, AutoLockMinutes: minutes(10)}); err != nil {
+	if err := NewLockScreenService().UpdatePreferences(ctx, model.LockScreenPreferencesInput{Background: &color, AutoLockMinutes: minutes(10)}); err != nil {
 		t.Fatal(err)
 	}
 	for _, value := range []int{30, 0, 7} {
-		if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{AutoLockMinutes: minutes(value)}); err == nil {
+		if err := NewLockScreenService().UpdatePreferences(ctx, model.LockScreenPreferencesInput{AutoLockMinutes: minutes(value)}); err == nil {
 			t.Fatalf("%d minutes must be rejected while the tenant locks after 15 minutes", value)
 		}
 	}
-	preferences, err := LockScreen().Preferences(ctx)
+	preferences, err := NewLockScreenService().Preferences(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,17 +267,17 @@ func TestLockScreenAutoLockStaysWithinTenantLimitPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_config SET value='false' WHERE tenant_id=$1 AND key=$2", tenant, systemconfig.LockScreenAllowUserOverrideKey); err != nil {
 		t.Fatal(err)
 	}
-	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &color, AutoLockMinutes: minutes(5)}); err == nil || !strings.Contains(err.Error(), "没有开启") {
+	if err := NewLockScreenService().UpdatePreferences(ctx, model.LockScreenPreferencesInput{Background: &color, AutoLockMinutes: minutes(5)}); err == nil || !strings.Contains(err.Error(), "没有开启") {
 		t.Fatalf("a background must be refused while the administrator controls it, got %v", err)
 	}
-	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{AutoLockMinutes: minutes(10)}); err != nil {
+	if err := NewLockScreenService().UpdatePreferences(ctx, model.LockScreenPreferencesInput{AutoLockMinutes: minutes(10)}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_config SET value=CASE key WHEN $2 THEN 'true' ELSE '5' END WHERE tenant_id=$1 AND key IN ($2, $3)",
 		tenant, systemconfig.LockScreenAllowUserOverrideKey, systemconfig.LockScreenAutoLockMinutesKey); err != nil {
 		t.Fatal(err)
 	}
-	if preferences, err = LockScreen().Preferences(ctx); err != nil {
+	if preferences, err = NewLockScreenService().Preferences(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if preferences.User == nil || preferences.User.Color != color.Color {
@@ -291,7 +291,7 @@ func TestLockScreenAutoLockStaysWithinTenantLimitPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_config SET value='3' WHERE tenant_id=$1 AND key=$2", tenant, systemconfig.LockScreenAutoLockMinutesKey); err != nil {
 		t.Fatal(err)
 	}
-	if preferences, err = LockScreen().Preferences(ctx); err != nil {
+	if preferences, err = NewLockScreenService().Preferences(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if preferences.AutoLock.TenantMinutes != 0 || preferences.AutoLock.Minutes != 10 {

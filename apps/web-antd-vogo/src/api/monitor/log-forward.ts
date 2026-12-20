@@ -1,3 +1,5 @@
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
+
 import { requestClient } from '#/api/request';
 
 export namespace LogForwardApi {
@@ -102,9 +104,14 @@ export async function getLogForwardListApi() {
   return requestClient.get<{ items: LogForwardApi.Target[] }>('/admin/log-forward/list');
 }
 
-/** 新建或修改外发目标 */
-export async function saveLogForwardApi(data: LogForwardApi.SaveParams) {
-  return requestClient.post<{ id: string }>('/admin/log-forward/save', data);
+/** 新增外发目标 */
+export async function createLogForwardApi(data: CreatePayload<LogForwardApi.SaveParams>) {
+  return requestClient.post<{ id: string }>('/admin/log-forward/create', data);
+}
+
+/** 修改外发目标 */
+export async function updateLogForwardApi(data: UpdatePayload<LogForwardApi.SaveParams>) {
+  return requestClient.post<{ id: string }>('/admin/log-forward/update', data);
 }
 
 /** 启用或停用外发目标 */

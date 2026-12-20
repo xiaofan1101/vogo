@@ -81,8 +81,8 @@ func restoreJobDefinitionTx(ctx context.Context, tx gdb.TX, record gdb.Record) e
 	for _, name := range secretNames {
 		secretInputs = append(secretInputs, jobmodel.JobSecretParamInput{Name: name})
 	}
-	input := jobmodel.JobSaveInput{Id: row.Id, EnvironmentId: row.RuntimeEnvironmentId, DeptId: row.DeptId, Code: row.Code, Name: row.Name, ScheduleType: row.ScheduleType, CronExpression: row.CronExpression, Timezone: row.Timezone, IntervalSeconds: row.IntervalSeconds, MisfirePolicy: row.MisfirePolicy, HandlerType: row.HandlerType, HandlerParams: params, SecretParams: secretInputs, RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount, RetryIntervalSeconds: row.RetryIntervalSeconds, ShardCount: row.ShardCount, MaxConcurrency: row.MaxConcurrency, Enabled: false}
-	if err := validateJobSave(input); err != nil {
+	input := jobmodel.JobUpdateInput{Id: row.Id, JobCreateInput: jobmodel.JobCreateInput{EnvironmentId: row.RuntimeEnvironmentId, DeptId: row.DeptId, Code: row.Code, Name: row.Name, ScheduleType: row.ScheduleType, CronExpression: row.CronExpression, Timezone: row.Timezone, IntervalSeconds: row.IntervalSeconds, MisfirePolicy: row.MisfirePolicy, HandlerType: row.HandlerType, HandlerParams: params, SecretParams: secretInputs, RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount, RetryIntervalSeconds: row.RetryIntervalSeconds, ShardCount: row.ShardCount, MaxConcurrency: row.MaxConcurrency, Enabled: false}}
+	if err := validateJobInput(input.JobCreateInput); err != nil {
 		return err
 	}
 	if _, err := loadTaskConfigurationTx(ctx, tx, tenantIdFromContext(ctx), row.RuntimeEnvironmentId, true); err != nil {

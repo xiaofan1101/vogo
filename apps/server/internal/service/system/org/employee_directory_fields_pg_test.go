@@ -45,7 +45,7 @@ func TestDirectoryEmployeeNamesFollowAccountFieldPermissionsPostgres(t *testing.
 			return err
 		}
 		for _, keyword := range []string{username, displayName} {
-			_, total, _, err := Employee().List(ctx, model.EmployeeQuery{Keyword: keyword})
+			_, total, _, err := NewEmployeeService().List(ctx, model.EmployeeQuery{Keyword: keyword})
 			if err != nil {
 				return err
 			}
@@ -53,7 +53,7 @@ func TestDirectoryEmployeeNamesFollowAccountFieldPermissionsPostgres(t *testing.
 				return fmt.Errorf("hidden directory names must not be searchable, %q matched %d people", keyword, total)
 			}
 		}
-		items, _, _, err := Employee().List(ctx, model.EmployeeQuery{SourceId: sourceID})
+		items, _, _, err := NewEmployeeService().List(ctx, model.EmployeeQuery{SourceId: sourceID})
 		if err != nil {
 			return err
 		}
@@ -67,7 +67,7 @@ func TestDirectoryEmployeeNamesFollowAccountFieldPermissionsPostgres(t *testing.
 		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 			return err
 		}
-		items, total, _, err := Employee().List(ctx, model.EmployeeQuery{Keyword: username})
+		items, total, _, err := NewEmployeeService().List(ctx, model.EmployeeQuery{Keyword: username})
 		if err != nil {
 			return err
 		}

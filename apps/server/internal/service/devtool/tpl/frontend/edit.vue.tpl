@@ -15,9 +15,10 @@ import { VbenTiptap } from '@vben/plugins/tiptap';{{end}}
 import { message } from 'ant-design-vue';
 
 import {
-  edit{{.EntityName}}Api,
+  create{{.EntityName}}Api,
   get{{.EntityName}}DetailApi,{{if .HasEditor "PidTreeSelect"}}
   get{{.EntityName}}ListApi,{{end}}
+  update{{.EntityName}}Api,
 } from '#/api/{{.ModulePath}}/{{.ShortTable}}';{{if .HasEditAttachment}}
 import AttachmentUpload from '#/components/attachment-upload.vue';{{end}}{{if .HasEditor "Color"}}
 import ColorInput from '#/components/color-input.vue';{{end}}{{if .HasEditor "Checkbox"}}
@@ -105,10 +106,11 @@ async function handleSubmit() {
   loading.value = true;
   try {
     if (!(await validateEditorForm(formRef.value)) || opened !== openCount{{if .HasEditAttachment}} || uploading.value.size > 0{{end}}) return;
-    await edit{{.EntityName}}Api({{if $json}}{
+    const { id: recordId, ...fields } = {{if $json}}{
       ...formData.value,{{range .EditColumns}}{{if eq .FormMode "Json"}}
       {{.TsName}}: parseJsonField(formData.value.{{.TsName}}),{{end}}{{end}}
-    }{{else}}formData.value{{end}});
+    }{{else}}formData.value{{end}};
+    await (recordId ? update{{.EntityName}}Api({ ...fields, id: recordId }) : create{{.EntityName}}Api(fields));
     message.success($t('ui.actionMessage.operationSuccess'));
     if (opened === openCount) open.value = false;
     emit('success');

@@ -27,7 +27,7 @@ func TestUserListShowsRoleAndPostNamesPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User}).Data(do.AdminUser{PostIds: strconv.FormatInt(postID, 10)}).Update(); err != nil {
 			return err
 		}
-		out, err := User().List(ctx, &model.UserListInput{Page: 1, PageSize: 20, Username: f.Username})
+		out, err := Default().List(ctx, &model.UserListInput{Page: 1, PageSize: 20, Username: f.Username})
 		if err != nil {
 			return err
 		}
@@ -60,7 +60,7 @@ func TestUserListDepartmentVisibilityPostgres(t *testing.T) {
 		}
 		const byName = `{"deptName":"列表部门"}`
 		check := func(filters string, want int, name string) error {
-			list, err := User().List(ctx, &model.UserListInput{Page: 1, PageSize: 1, DeptId: deptID, Filters: filters})
+			list, err := Default().List(ctx, &model.UserListInput{Page: 1, PageSize: 1, DeptId: deptID, Filters: filters})
 			if err != nil {
 				return err
 			}

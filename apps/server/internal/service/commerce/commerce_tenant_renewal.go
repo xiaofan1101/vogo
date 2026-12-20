@@ -67,7 +67,7 @@ func currentRenewalTenant(ctx context.Context, platformKey string) (string, erro
 }
 
 // TenantOrderList 返回当前租户自己的订单。
-func (s *sCommerce) TenantOrderList(ctx context.Context, req *model.TenantOwnOrderListInput) (*model.CommerceOrderListOutput, error) {
+func (s *Service) TenantOrderList(ctx context.Context, req *model.TenantOwnOrderListInput) (*model.CommerceOrderListOutput, error) {
 	tenantId, err := currentRenewalTenant(ctx, "tenant.platform_tenant_cannot_view_orders")
 	if err != nil {
 		return nil, err
@@ -76,7 +76,7 @@ func (s *sCommerce) TenantOrderList(ctx context.Context, req *model.TenantOwnOrd
 }
 
 // TenantPendingRenewal 返回租户当前待支付的续费申请，没有时返回 nil。
-func (s *sCommerce) TenantPendingRenewal(ctx context.Context, tenantId string) (*model.TenantPendingRenewal, error) {
+func (s *Service) TenantPendingRenewal(ctx context.Context, tenantId string) (*model.TenantPendingRenewal, error) {
 	var pending model.TenantPendingRenewal
 	if err := pgmodel.Public(ctx, dao.TenantOrder).
 		Fields(`id, order_no, amount_cents, currency, months,
@@ -93,7 +93,7 @@ func (s *sCommerce) TenantPendingRenewal(ctx context.Context, tenantId string) (
 }
 
 // TenantRenewalCreate 为当前租户创建待支付的续费申请，金额按当前套餐单月价格乘月数计算。
-func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model.TenantRenewalCreateOutput, error) {
+func (s *Service) TenantRenewalCreate(ctx context.Context, months int) (*model.TenantRenewalCreateOutput, error) {
 	tenantId, err := currentRenewalTenant(ctx, "tenant.platform_tenant_cannot_request_renewal")
 	if err != nil {
 		return nil, err
@@ -173,7 +173,7 @@ func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model
 }
 
 // TenantRenewalCancel 取消当前租户自己待支付的续费申请；其他租户的订单和平台建的订单一律按不存在处理。
-func (s *sCommerce) TenantRenewalCancel(ctx context.Context, orderId string) (*model.CommerceOrderPayOutput, error) {
+func (s *Service) TenantRenewalCancel(ctx context.Context, orderId string) (*model.CommerceOrderPayOutput, error) {
 	tenantId, err := currentRenewalTenant(ctx, "tenant.platform_tenant_cannot_cancel_renewal")
 	if err != nil {
 		return nil, err
@@ -233,7 +233,7 @@ func notifyPlatformRenewalRequested(ctx context.Context, tenantId, tenantName st
 		}
 		for _, user := range users {
 			key := fmt.Sprintf("tenant-renewal-order:%s:%d", order.OrderId, user.Int64())
-			if err := notificationservice.Notice().RecordSystemInbox(ctx, consts.DefaultTenantId, "system", key, user.Int64(), text); err != nil {
+			if err := noticeSvc.RecordSystemInbox(ctx, consts.DefaultTenantId, "system", key, user.Int64(), text); err != nil {
 				return err
 			}
 		}
@@ -254,3 +254,5 @@ func renewalRequestedNotice(tenantId, tenantName string, order model.TenantRenew
 func formatCentsAsYuan(cents int64) string {
 	return fmt.Sprintf("%d.%02d", cents/100, cents%100)
 }
+
+var noticeSvc = notificationservice.NewNoticeService()

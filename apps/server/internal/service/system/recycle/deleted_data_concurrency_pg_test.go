@@ -90,7 +90,7 @@ func TestDeletedDataConcurrentRestoreAndPurgePostgres(t *testing.T) {
 	input := func(id int64) *model.DeletedDataMutationInput {
 		return &model.DeletedDataMutationInput{Resource: "system:post", Ids: []int64{id}}
 	}
-	race(func() error { return DeletedData().Restore(ctx, input(ids[0])) }, func() error { return DeletedData().Restore(ctx, input(ids[1])) })
+	race(func() error { return New().Restore(ctx, input(ids[0])) }, func() error { return New().Restore(ctx, input(ids[1])) })
 	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		count, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{TenantId: consts.DefaultTenantId}).WhereIn("id", ids[:2]).Count()
 		if err != nil {
@@ -104,7 +104,7 @@ func TestDeletedDataConcurrentRestoreAndPurgePostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	race(func() error { return DeletedData().Restore(ctx, input(ids[2])) }, func() error { return DeletedData().Purge(ctx, input(ids[2])) })
+	race(func() error { return New().Restore(ctx, input(ids[2])) }, func() error { return New().Purge(ctx, input(ids[2])) })
 	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		row, err := dao.AdminPost.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminPost{TenantId: consts.DefaultTenantId, Id: ids[2]}).Fields("id,deleted_at").One()
 		if err != nil {

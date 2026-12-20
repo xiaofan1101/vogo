@@ -18,7 +18,7 @@ func reclaimUploadRecord(t *testing.T, queueID int64) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_attachment_delete_queue SET created_at=NOW()-INTERVAL '7 hours' WHERE id=$1", queueID); err != nil {
 		t.Fatal(err)
 	}
-	if err := systemattachment.Attachment().ProcessDeleteQueue(context.Background()); err != nil {
+	if err := systemattachment.Default().ProcessDeleteQueue(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -60,7 +60,7 @@ func assertReclaimedUploadCleanedUp(t *testing.T, tenantID, path string, result 
 	}
 	assertNoTenantOrphans(t, tenantID, "requeued")
 
-	if err := systemattachment.Attachment().ProcessDeleteQueue(context.Background()); err != nil {
+	if err := systemattachment.Default().ProcessDeleteQueue(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if fileExists(path) {

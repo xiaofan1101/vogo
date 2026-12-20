@@ -82,7 +82,7 @@ func TestMemberChildListsHideDeletedMembersAcrossPagesPostgres(t *testing.T) {
 			}
 		}
 		// 按用户名筛选时第一步仍连会员表：只剩这个未删除会员的记录。
-		byName, err := Member().BalanceLogList(ctx, &model.MemberBalanceLogListInput{Page: 1, PageSize: 10, Username: childListUsername(live),
+		byName, err := NewMemberService().BalanceLogList(ctx, &model.MemberBalanceLogListInput{Page: 1, PageSize: 10, Username: childListUsername(live),
 			CreatedFrom: childListFrom, CreatedTo: childListTo})
 		if err != nil {
 			return err
@@ -140,7 +140,7 @@ const (
 )
 
 func pointsLogPage(ctx context.Context, page, pageSize int) ([]childListRow, int, error) {
-	out, err := Member().PointsLogList(ctx, &model.MemberPointsLogListInput{Page: page, PageSize: pageSize, CreatedFrom: childListFrom, CreatedTo: childListTo})
+	out, err := NewMemberService().PointsLogList(ctx, &model.MemberPointsLogListInput{Page: page, PageSize: pageSize, CreatedFrom: childListFrom, CreatedTo: childListTo})
 	if err != nil {
 		return nil, 0, err
 	}
@@ -152,7 +152,7 @@ func pointsLogPage(ctx context.Context, page, pageSize int) ([]childListRow, int
 }
 
 func balanceLogPage(ctx context.Context, page, pageSize int) ([]childListRow, int, error) {
-	out, err := Member().BalanceLogList(ctx, &model.MemberBalanceLogListInput{Page: page, PageSize: pageSize, CreatedFrom: childListFrom, CreatedTo: childListTo})
+	out, err := NewMemberService().BalanceLogList(ctx, &model.MemberBalanceLogListInput{Page: page, PageSize: pageSize, CreatedFrom: childListFrom, CreatedTo: childListTo})
 	if err != nil {
 		return nil, 0, err
 	}
@@ -164,7 +164,7 @@ func balanceLogPage(ctx context.Context, page, pageSize int) ([]childListRow, in
 }
 
 func checkinPage(ctx context.Context, page, pageSize int) ([]childListRow, int, error) {
-	out, err := Member().CheckinList(ctx, &model.MemberCheckinListInput{Page: page, PageSize: pageSize, BeginDate: "2001-01-01", EndDate: "2001-01-31"})
+	out, err := NewMemberService().CheckinList(ctx, &model.MemberCheckinListInput{Page: page, PageSize: pageSize, BeginDate: "2001-01-01", EndDate: "2001-01-31"})
 	if err != nil {
 		return nil, 0, err
 	}

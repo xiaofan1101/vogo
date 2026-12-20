@@ -15,9 +15,9 @@ func TestStalePublicProfileWritesAreIgnoredAfterInvalidationPostgres(t *testing.
 	if !ok {
 		t.Fatal("the cache key must be available with Redis")
 	}
-	Config().InvalidatePublicProfile(ctx, tenantID)
+	New().InvalidatePublicProfile(ctx, tenantID)
 	cachePublicProfile(ctx, key, PublicProfile{Brand: Brand{SystemName: "保存前读到的旧名称"}})
-	profile, err := Config().PublicProfileForTenant(ctx, tenantID)
+	profile, err := New().PublicProfileForTenant(ctx, tenantID)
 	if err != nil {
 		t.Fatal(err)
 	}

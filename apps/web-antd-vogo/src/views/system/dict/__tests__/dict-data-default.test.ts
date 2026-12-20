@@ -14,7 +14,8 @@ vi.mock('#/composables/use-field-access', () => ({
 }));
 vi.mock('#/api/system/dict-data', () => ({
   deleteDictDataApi: vi.fn(),
-  editDictDataApi: api.edit,
+  createDictDataApi: api.edit,
+  updateDictDataApi: api.edit,
   getDictDataListApi: api.list,
   setDictDataStatusApi: vi.fn(),
 }));

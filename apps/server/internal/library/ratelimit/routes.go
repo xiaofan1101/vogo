@@ -84,7 +84,8 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/config-center/items/sync":     ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/package/sync":        ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/tenant/batch-status": ClassAdminCostlyWrite,
-	"POST /api/v1/admin/platform/tenant/edit":         ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/tenant/create":       ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/tenant/update":       ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/tenant/delete":       ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/tenant/archive":      ClassAdminCostlyWrite,
 	"POST /api/v1/admin/identity-source/apply":        ClassAdminCostlyWrite,
@@ -112,7 +113,7 @@ var routeClasses = map[string]Class{
 	// 测试日志外发目标会连外部的 Kafka、ES、Splunk 或 HTTP 地址。
 	"POST /api/v1/admin/log-forward/test":                ClassAdminCostlyWrite,
 	"POST /api/v1/admin/storage-config/test":             ClassAdminCostlyWrite,
-	"POST /api/v1/admin/server-center/encryption/save":   ClassAdminCostlyWrite,
+	"POST /api/v1/admin/server-center/encryption/update": ClassAdminCostlyWrite,
 	"POST /api/v1/admin/server-center/encryption/rewrap": ClassAdminCostlyWrite,
 	// 同步本地主密钥：核对密码，按每个目标节点做一次 ML-KEM 封装，最多等 10 秒回报。
 	"POST /api/v1/admin/server-center/nodes/sync-master-keys": ClassAdminCostlyWrite,

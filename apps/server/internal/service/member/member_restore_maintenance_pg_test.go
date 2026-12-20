@@ -40,10 +40,10 @@ func TestMemberPortalIsReadOnlyWhileTheTenantIsInMaintenancePostgres(t *testing.
 	for _, tenant := range []string{tenantID, otherTenant} {
 		username := fmt.Sprintf("restoring_%d", snowflake.GenID())
 		admin := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: snowflake.GenID()})
-		if err := Member().Edit(admin, &model.MemberEditInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
+		if err := NewMemberService().Create(admin, &model.MemberCreateInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
 			t.Fatal(err)
 		}
-		session, err := Member().PortalLogin(read, &model.MemberPortalLoginInput{TenantId: tenant, Username: username, Password: password})
+		session, err := NewMemberService().PortalLogin(read, &model.MemberPortalLoginInput{TenantId: tenant, Username: username, Password: password})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,23 +67,23 @@ func TestMemberPortalIsReadOnlyWhileTheTenantIsInMaintenancePostgres(t *testing.
 		}
 	}
 	auth := sessions[tenantID]
-	expectRestoring("updating the profile", Member().PortalUpdateProfile(write, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth, Nickname: "恢复中"}))
-	expectRestoring("registering", Member().PortalRegister(write, agreedPortalRegisterInput(t, read, model.MemberPortalRegisterInput{TenantId: tenantID,
+	expectRestoring("updating the profile", NewMemberService().PortalUpdateProfile(write, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth, Nickname: "恢复中"}))
+	expectRestoring("registering", NewMemberService().PortalRegister(write, agreedPortalRegisterInput(t, read, model.MemberPortalRegisterInput{TenantId: tenantID,
 		Username: fmt.Sprintf("restoring_new_%d", snowflake.GenID()), Password: password})))
 	expectRestoring("a registration finished by a third-party or QR login", tenancy.Service().WithTenantContext(read, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, err := memberCreatePasswordlessTx(ctx, tx, tenantID, "第三方注册", "", memberLegalAcceptance{})
 		return err
 	}))
-	profile, err := Member().PortalProfile(read, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId, Username: auth.Username,
+	profile, err := NewMemberService().PortalProfile(read, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId, Username: auth.Username,
 		SessionId: auth.SessionId, SessionVersion: auth.SessionVersion})
 	if err != nil || !profile.TenantInMaintenance {
 		t.Fatalf("a logged-in member must still read the profile and see the maintenance, got %+v err=%v", profile, err)
 	}
-	if _, err := Member().PortalLogin(read, &model.MemberPortalLoginInput{TenantId: tenantID, Username: auth.Username, Password: password}); err != nil {
+	if _, err := NewMemberService().PortalLogin(read, &model.MemberPortalLoginInput{TenantId: tenantID, Username: auth.Username, Password: password}); err != nil {
 		t.Fatalf("logging in must go on while the tenant is in maintenance: %v", err)
 	}
 	other := sessions[otherTenant]
-	if err := Member().PortalUpdateProfile(write, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: other, Nickname: "别的租户"}); err != nil {
+	if err := NewMemberService().PortalUpdateProfile(write, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: other, Nickname: "别的租户"}); err != nil {
 		t.Fatalf("another tenant's members must not be affected: %v", err)
 	}
 }

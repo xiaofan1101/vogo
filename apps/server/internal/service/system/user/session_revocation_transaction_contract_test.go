@@ -16,15 +16,15 @@ func TestSecurityMutationsAdvanceAuthoritativeSessionVersionInsideTenantTransact
 	}{
 		{
 			dir:         ".",
-			receiver:    "sUser",
-			methods:     []string{"Edit", "Delete", "SetStatus", "ResetPassword", "Lock", "ChangePassword"},
+			receiver:    "UserService",
+			methods:     []string{"Update", "Delete", "SetStatus", "ResetPassword", "Lock", "ChangePassword"},
 			versionCall: "BumpAdminSessionVersionTx",
 			cleanupCall: "CleanupAdminSessionCache",
 		},
 		{
 			dir:         "../../member",
-			receiver:    "sMember",
-			methods:     []string{"Edit", "Delete", "SetStatus", "ResetPassword"},
+			receiver:    "MemberService",
+			methods:     []string{"Update", "Delete", "SetStatus", "ResetPassword"},
 			versionCall: "BumpMemberSessionVersionTx",
 			cleanupCall: "Cleanup",
 		},
@@ -60,25 +60,25 @@ func TestUserAndMemberListsOwnShortTenantSnapshots(t *testing.T) {
 		dir      string
 		receiver string
 	}{
-		{dir: ".", receiver: "sUser"},
-		{dir: "../../member", receiver: "sMember"},
+		{dir: ".", receiver: "UserService"},
+		{dir: "../../member", receiver: "MemberService"},
 	} {
 		parsed := sourcecheck.ParsePackage(t, target.dir, 0)
 		function := findSecurityMutationMethod(t, parsed, target.receiver, "List")
 		transactionFunction := function
-		if target.receiver == "sMember" {
+		if target.receiver == "MemberService" {
 			transactionFunction = findSecurityMutationMethod(t, parsed, target.receiver, "listSnapshot")
 		}
 		callback := findTenantTransactionCallback(transactionFunction.Body)
 		if callback == nil || !callbackUsesExplicitTX(callback) {
 			t.Errorf("%s.List must read its database snapshot through a short explicit tenant transaction", target.receiver)
 		}
-		if target.receiver == "sMember" {
+		if target.receiver == "MemberService" {
 			if callback != nil && blockCallsMethod(callback.Body, "SignURLsForTenant") {
-				t.Error("sMember.List must sign avatar URLs after the tenant snapshot commits")
+				t.Error("MemberService.List must sign avatar URLs after the tenant snapshot commits")
 			}
 			if !blockCallsMethod(function.Body, "SignURLsForTenant") {
-				t.Error("sMember.List must sign avatar URLs outside the tenant database transaction")
+				t.Error("MemberService.List must sign avatar URLs outside the tenant database transaction")
 			}
 		}
 	}

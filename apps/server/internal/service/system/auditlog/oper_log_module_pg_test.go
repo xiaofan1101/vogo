@@ -51,7 +51,7 @@ func TestOperationLogListFiltersByModulePostgres(t *testing.T) {
 			return err
 		}
 
-		list, err := OperLog().ListTx(ctx, tx, consts.DefaultTenantId, &model.OperLogListInput{Page: 1, PageSize: 20, Module: "role", Username: username})
+		list, err := NewOperLogService().ListTx(ctx, tx, consts.DefaultTenantId, &model.OperLogListInput{Page: 1, PageSize: 20, Module: "role", Username: username})
 		if err != nil {
 			return err
 		}
@@ -95,7 +95,7 @@ func TestOperationLogModuleUsernamePagesPostgres(t *testing.T) {
 		}
 		keyword := prefix
 		check := func(ctx context.Context, page, total int, want ...int64) error {
-			list, err := OperLog().ListTx(ctx, tx, consts.DefaultTenantId, &model.OperLogListInput{
+			list, err := NewOperLogService().ListTx(ctx, tx, consts.DefaultTenantId, &model.OperLogListInput{
 				Module: "role", Username: keyword, Page: page, PageSize: 2,
 			})
 			if err != nil {

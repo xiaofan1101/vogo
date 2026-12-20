@@ -13,7 +13,8 @@ vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/job-center', () => ({
   deleteAlertRuleApi: vi.fn(),
   getAlertRulesApi: api.rules,
-  saveAlertRuleApi: api.save,
+  createAlertRuleApi: api.save,
+  updateAlertRuleApi: api.save,
   setAlertRuleStatusApi: vi.fn(),
 }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));

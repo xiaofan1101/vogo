@@ -15,7 +15,8 @@ describe('flow API contract', () => {
     await Promise.all([
       api.getFlowDefinitionsApi({}),
       api.getFlowDefinitionApi('1'),
-      api.saveFlowDefinitionApi({}),
+      api.createFlowDefinitionApi({}),
+      api.updateFlowDefinitionApi({ id: '1' }),
       api.publishFlowDefinitionApi('1', 1),
       api.getFlowOptionsApi('users'),
       api.getFlowInstancesApi({}),
@@ -30,7 +31,7 @@ describe('flow API contract', () => {
       }),
       api.actFlowApi({ id: '1', revision: 1, action: 'approve', requestKey: 'action_test' }),
       api.getFlowDelegationApi(),
-      api.saveFlowDelegationApi({
+      api.updateFlowDelegationApi({
         enabled: false,
         revision: 1,
         delegateId: '2',
@@ -50,7 +51,7 @@ describe('flow API contract', () => {
         expect(endpoint['x-permission']).toContain('flow:');
       }
     }
-    expect(new Set(routes).size).toBe(12);
+    expect(new Set(routes).size).toBe(13);
     expect(client.get).toHaveBeenCalledWith('/admin/flow-center/instances/detail', {
       params: { id: '1', taskPage: 2, eventPage: 3 },
     });

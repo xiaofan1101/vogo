@@ -17,7 +17,6 @@ import (
 	"vogo/internal/model/do"
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemaccess "vogo/internal/service/system/access"
-	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
@@ -26,12 +25,9 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// Edit 创建或更新租户会员。
-func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
-	// 新建只认 id=0：负数会走到新建分支，却跳过只对 id=0 做的字段权限和密码必填检查。
-	if req.Id < 0 {
-		return inputerror.New(consts.CodeParamInvalid, "member.id_invalid")
-	}
+// Create 新增租户会员。
+func (s *MemberService) Create(ctx context.Context, req *model.MemberCreateInput) error {
+
 	if err := systemuser.ValidateAccountRemark(req.Remark); err != nil {
 		return err
 	}
@@ -39,22 +35,22 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	if err != nil {
 		return err
 	}
-	if req.Id == 0 {
-		for _, check := range []struct {
-			field   string
-			changed bool
-		}{
-			{field: "phone", changed: strings.TrimSpace(req.Phone) != ""},
-			{field: "email", changed: strings.TrimSpace(req.Email) != ""},
-			{field: "realName", changed: strings.TrimSpace(req.RealName) != ""},
-			{field: "birthday", changed: strings.TrimSpace(req.Birthday) != ""},
-			{field: "remark", changed: strings.TrimSpace(req.Remark) != ""},
-		} {
-			if err := systemaccess.EnsureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
-				return err
-			}
+
+	for _, check := range []struct {
+		field   string
+		changed bool
+	}{
+		{field: "phone", changed: strings.TrimSpace(req.Phone) != ""},
+		{field: "email", changed: strings.TrimSpace(req.Email) != ""},
+		{field: "realName", changed: strings.TrimSpace(req.RealName) != ""},
+		{field: "birthday", changed: strings.TrimSpace(req.Birthday) != ""},
+		{field: "remark", changed: strings.TrimSpace(req.Remark) != ""},
+	} {
+		if err := systemaccess.EnsureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
+			return err
 		}
 	}
+
 	if !isValidMemberIdentity(req.Username) {
 		return inputerror.New(consts.CodeParamInvalid, "member.username_required")
 	}
@@ -76,117 +72,25 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 		email    = normalizeMemberIdentity(req.Email)
 		phone    = strings.TrimSpace(req.Phone)
 	)
-	if req.Id == 0 && req.Password == "" {
+	if req.Password == "" {
 		return inputerror.New(consts.CodeParamMissing, "member.password_required_on_create")
 	}
 	// 修改已有会员的密码有单独的「重置密码」权限，编辑接口不处理。
-	if req.Id > 0 && req.Password != "" {
-		return inputerror.New(consts.CodeParamInvalid, "member.password_change_use_reset")
-	}
+
 	// 新建会员的密码在开事务之前、在本租户的管理名额内哈希（与后台管理员为他人设密码共用按租户计数的池，不占登录的名额）：
 	// 名额只包住 bcrypt，各项检查和写入不占名额，也不在事务里做 bcrypt。
 	var passwordHash string
-	if req.Id == 0 {
-		if err := systemcredential.ValidatePassword(ctx, req.Password); err != nil {
-			return err
-		}
-		if passwordHash, err = hashManagedMemberPassword(ctx, tenantId, req.Password); err != nil {
-			return err
-		}
+
+	if err := systemcredential.ValidatePassword(ctx, req.Password); err != nil {
+		return err
+	}
+	if passwordHash, err = hashManagedMemberPassword(ctx, tenantId, req.Password); err != nil {
+		return err
 	}
 
-	invalidateSessions := false
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := systemaccess.ValidateFieldServiceInput(ctx, "member:tenant-member", req); err != nil {
+		if err := systemaccess.ValidateFieldServiceInput(ctx, "POST /admin/member/create", req); err != nil {
 			return err
-		}
-
-		if req.Id > 0 {
-			if err := checkMemberDataScopeTx(ctx, tx, req.Id); err != nil {
-				return err
-			}
-			var current struct {
-				LevelId            int64  `json:"level_id"`
-				AvatarAttachmentId int64  `json:"avatar_attachment_id"`
-				Status             int    `json:"status"`
-				Username           string `json:"username"`
-				Phone              string `json:"phone"`
-				Email              string `json:"email"`
-				RealName           string `json:"real_name"`
-				Birthday           string `json:"birthday"`
-				Remark             string `json:"remark"`
-			}
-			if err := dao.TenantMember.Ctx(ctx).TX(tx).
-				Fields("COALESCE(level_id, 0) AS level_id, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, status, username, phone, email, real_name, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, remark").
-				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
-				Scan(&current); err != nil {
-				if pgmodel.IsNoRows(err) {
-					return inputerror.New(consts.CodeUserNotFound, "member.not_found")
-				}
-				return err
-			}
-			if err := validateMemberAvatarAttachment(ctx, tx, tenantId, req.AvatarAttachmentId, userId, current.AvatarAttachmentId); err != nil {
-				return err
-			}
-			for _, check := range []struct {
-				field   string
-				changed bool
-			}{
-				{field: "phone", changed: current.Phone != phone},
-				{field: "email", changed: current.Email != email},
-				{field: "realName", changed: current.RealName != strings.TrimSpace(req.RealName)},
-				{field: "birthday", changed: current.Birthday != strings.TrimSpace(req.Birthday)},
-				{field: "remark", changed: current.Remark != req.Remark},
-			} {
-				if err := systemaccess.EnsureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
-					return err
-				}
-			}
-			if err := validateMemberLevel(ctx, tx, tenantId, req.LevelId, current.LevelId); err != nil {
-				return err
-			}
-			if err := validateMemberGroup(ctx, tx, tenantId, req.GroupId); err != nil {
-				return err
-			}
-			// 后台改了邮箱（包括清空），原来的验证不再代表新地址：先清除验证时间再写新邮箱，满足「已验证的邮箱不能为空」约束。
-			if current.Email != email {
-				if err := clearMemberEmailVerificationTx(ctx, tx, tenantId, req.Id); err != nil {
-					return err
-				}
-			}
-			data := do.TenantMember{
-				Username:           username,
-				Phone:              phone,
-				Email:              email,
-				Nickname:           req.Nickname,
-				RealName:           strings.TrimSpace(req.RealName),
-				AvatarAttachmentId: nilMemberAvatarAttachmentId(req.AvatarAttachmentId),
-				Gender:             req.Gender,
-				LevelId:            nilMemberLevelId(req.LevelId),
-				GroupId:            nilMemberGroupId(req.GroupId),
-				Status:             req.Status,
-				Remark:             req.Remark,
-				UpdatedBy:          userId,
-			}
-			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
-				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
-				Data(data).
-				Update(); err != nil {
-				return err
-			}
-			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
-				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
-				Data(struct {
-					Birthday any `orm:"birthday"`
-				}{Birthday: birthday}).
-				Update(); err != nil {
-				return err
-			}
-			invalidateSessions = req.Status != current.Status || username != current.Username
-			if invalidateSessions {
-				return systemsession.BumpMemberSessionVersionTx(ctx, tx, tenantId, req.Id)
-			}
-			return nil
 		}
 
 		if err := validateMemberAvatarAttachment(ctx, tx, tenantId, req.AvatarAttachmentId, userId, 0); err != nil {
@@ -208,7 +112,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 				Phone:              phone,
 				Email:              email,
 				Password:           passwordHash,
-				MustChangePassword: systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false),
+				MustChangePassword: s.configSvc.RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false),
 				Nickname:           req.Nickname,
 				RealName:           strings.TrimSpace(req.RealName),
 				AvatarAttachmentId: nilMemberAvatarAttachmentId(req.AvatarAttachmentId),
@@ -224,6 +128,147 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 			})
 		})
 		return err
+	})
+	if err != nil {
+		return memberUniqueConflictError(err, true)
+	}
+	return nil
+}
+
+// Update 修改租户会员。
+func (s *MemberService) Update(ctx context.Context, req *model.MemberUpdateInput) error {
+	if req.Id <= 0 {
+		return inputerror.Invalid("member.id_invalid")
+	}
+
+	if err := systemuser.ValidateAccountRemark(req.Remark); err != nil {
+		return err
+	}
+	fieldPermissions, err := systemaccess.CurrentFieldPermissions(ctx)
+	if err != nil {
+		return err
+	}
+
+	if !isValidMemberIdentity(req.Username) {
+		return inputerror.New(consts.CodeParamInvalid, "member.username_required")
+	}
+	if err := validateMemberStoredValues(req.Gender, req.Status); err != nil {
+		return err
+	}
+	if err := phonevalidation.ValidateOptionalPhone(req.Phone); err != nil {
+		return err
+	}
+	birthday, err := parseMemberBirthday(req.Birthday)
+	if err != nil {
+		return err
+	}
+
+	var (
+		tenantId = bizctx.TenantIDOrDefault(ctx)
+		userId   = bizctx.UserID(ctx)
+		username = normalizeMemberIdentity(req.Username)
+		email    = normalizeMemberIdentity(req.Email)
+		phone    = strings.TrimSpace(req.Phone)
+	)
+
+	// 修改已有会员的密码有单独的「重置密码」权限，编辑接口不处理。
+	if req.Password != "" {
+		return inputerror.New(consts.CodeParamInvalid, "member.password_change_use_reset")
+	}
+	// 新建会员的密码在开事务之前、在本租户的管理名额内哈希（与后台管理员为他人设密码共用按租户计数的池，不占登录的名额）：
+	// 名额只包住 bcrypt，各项检查和写入不占名额，也不在事务里做 bcrypt。
+
+	invalidateSessions := false
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := systemaccess.ValidateFieldServiceInput(ctx, "POST /admin/member/update", req); err != nil {
+			return err
+		}
+
+		if err := checkMemberDataScopeTx(ctx, tx, req.Id); err != nil {
+			return err
+		}
+		var current struct {
+			LevelId            int64  `json:"level_id"`
+			AvatarAttachmentId int64  `json:"avatar_attachment_id"`
+			Status             int    `json:"status"`
+			Username           string `json:"username"`
+			Phone              string `json:"phone"`
+			Email              string `json:"email"`
+			RealName           string `json:"real_name"`
+			Birthday           string `json:"birthday"`
+			Remark             string `json:"remark"`
+		}
+		if err := dao.TenantMember.Ctx(ctx).TX(tx).
+			Fields("COALESCE(level_id, 0) AS level_id, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, status, username, phone, email, real_name, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, remark").
+			Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
+			Scan(&current); err != nil {
+			if pgmodel.IsNoRows(err) {
+				return inputerror.New(consts.CodeUserNotFound, "member.not_found")
+			}
+			return err
+		}
+		if err := validateMemberAvatarAttachment(ctx, tx, tenantId, req.AvatarAttachmentId, userId, current.AvatarAttachmentId); err != nil {
+			return err
+		}
+		for _, check := range []struct {
+			field   string
+			changed bool
+		}{
+			{field: "phone", changed: current.Phone != phone},
+			{field: "email", changed: current.Email != email},
+			{field: "realName", changed: current.RealName != strings.TrimSpace(req.RealName)},
+			{field: "birthday", changed: current.Birthday != strings.TrimSpace(req.Birthday)},
+			{field: "remark", changed: current.Remark != req.Remark},
+		} {
+			if err := systemaccess.EnsureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
+				return err
+			}
+		}
+		if err := validateMemberLevel(ctx, tx, tenantId, req.LevelId, current.LevelId); err != nil {
+			return err
+		}
+		if err := validateMemberGroup(ctx, tx, tenantId, req.GroupId); err != nil {
+			return err
+		}
+		// 后台改了邮箱（包括清空），原来的验证不再代表新地址：先清除验证时间再写新邮箱，满足「已验证的邮箱不能为空」约束。
+		if current.Email != email {
+			if err := clearMemberEmailVerificationTx(ctx, tx, tenantId, req.Id); err != nil {
+				return err
+			}
+		}
+		data := do.TenantMember{
+			Username:           username,
+			Phone:              phone,
+			Email:              email,
+			Nickname:           req.Nickname,
+			RealName:           strings.TrimSpace(req.RealName),
+			AvatarAttachmentId: nilMemberAvatarAttachmentId(req.AvatarAttachmentId),
+			Gender:             req.Gender,
+			LevelId:            nilMemberLevelId(req.LevelId),
+			GroupId:            nilMemberGroupId(req.GroupId),
+			Status:             req.Status,
+			Remark:             req.Remark,
+			UpdatedBy:          userId,
+		}
+		if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
+			Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
+			Data(data).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
+			Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
+			Data(struct {
+				Birthday any `orm:"birthday"`
+			}{Birthday: birthday}).
+			Update(); err != nil {
+			return err
+		}
+		invalidateSessions = req.Status != current.Status || username != current.Username
+		if invalidateSessions {
+			return systemsession.BumpMemberSessionVersionTx(ctx, tx, tenantId, req.Id)
+		}
+		return nil
 	})
 	if err != nil {
 		return memberUniqueConflictError(err, true)
@@ -294,7 +339,7 @@ func nilMemberAvatarAttachmentId(attachmentId int64) interface{} {
 	return attachmentId
 }
 
-func (s *sMember) Delete(ctx context.Context, ids []int64) error {
+func (s *MemberService) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -328,7 +373,7 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 	return nil
 }
 
-func (s *sMember) SetStatus(ctx context.Context, ids []int64, status int) error {
+func (s *MemberService) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return inputerror.New(consts.CodeParamInvalid, "member.status_invalid")
 	}
@@ -379,7 +424,7 @@ func hashManagedMemberPassword(ctx context.Context, tenantId, password string) (
 
 // ResetPassword 管理员重置会员密码：先在短事务里做数据范围和目标检查，通过后才在本租户的管理名额内哈希新密码
 // （名额只包住 bcrypt，不在事务里，不占登录的名额）；哈希期间会员可能被移出范围或删除，写入事务里重新检查。
-func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) error {
+func (s *MemberService) ResetPassword(ctx context.Context, id int64, password string) error {
 	if err := systemcredential.ValidatePassword(ctx, password); err != nil {
 		return err
 	}
@@ -409,7 +454,7 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 			return err
 		}
 		if err := setMemberPasswordTx(ctx, tx, tenantId, do.TenantMember{Id: id, TenantId: tenantId}, "", hash, false,
-			do.TenantMember{MustChangePassword: systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false), LoginFailureResetAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}); err != nil {
+			do.TenantMember{MustChangePassword: s.configSvc.RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false), LoginFailureResetAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}); err != nil {
 			return err
 		}
 		return systemsession.BumpMemberSessionVersionTx(ctx, tx, tenantId, id)

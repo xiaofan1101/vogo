@@ -46,7 +46,7 @@ type tenantBackupAttemptResult struct {
 // Start resumes persisted manual jobs and tenant data exports, including
 // attempts interrupted by a process restart. The database lease arbitrates
 // ownership across replicas.
-func (s *sTenantBackup) Start(ctx context.Context) {
+func (s *TenantBackupService) Start(ctx context.Context) {
 	s.start.Do(func() {
 		for i := 0; i < tenantBackupWorkers; i++ {
 			go s.exportWorker(ctx)
@@ -60,7 +60,7 @@ func (s *sTenantBackup) Start(ctx context.Context) {
 }
 
 // exportWorker 每 2 秒处理一轮人工备份和删除前归档（ProcessExports）。
-func (s *sTenantBackup) exportWorker(ctx context.Context) {
+func (s *TenantBackupService) exportWorker(ctx context.Context) {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -77,7 +77,7 @@ func (s *sTenantBackup) exportWorker(ctx context.Context) {
 
 // ProcessExports 把现在能领到的人工备份和删除前归档逐个执行完再返回：后台任务每轮调用它；不起后台任务的测试和接口巡检在发起备份、
 // 删除租户后调用它。一次尝试失败时记录已按重试规则改好（等退避时间到了再领），接着做下一个，最后一起返回这一轮的失败。
-func (s *sTenantBackup) ProcessExports(ctx context.Context) error {
+func (s *TenantBackupService) ProcessExports(ctx context.Context) error {
 	var failures []error
 	for ctx.Err() == nil {
 		if !heavyTaskAllowed(ctx) {
@@ -97,7 +97,7 @@ func (s *sTenantBackup) ProcessExports(ctx context.Context) error {
 	return joinTaskFailures(failures)
 }
 
-func (s *sTenantBackup) runExportWorker(ctx context.Context, claim func(context.Context) (tenantBackupExportJob, error)) {
+func (s *TenantBackupService) runExportWorker(ctx context.Context, claim func(context.Context) (tenantBackupExportJob, error)) {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -136,7 +136,7 @@ func ensureBackupOutsideTransaction(ctx context.Context) error {
 }
 
 // claimExportJob 领取一条排队到期或租约过期的人工备份或删除前归档；没有时返回空任务。
-func (s *sTenantBackup) claimExportJob(ctx context.Context) (job tenantBackupExportJob, err error) {
+func (s *TenantBackupService) claimExportJob(ctx context.Context) (job tenantBackupExportJob, err error) {
 	if err = ensureBackupOutsideTransaction(ctx); err != nil {
 		return job, err
 	}
@@ -241,7 +241,7 @@ func tenantBackupChangedOne(result sql.Result, err error) error {
 	return nil
 }
 
-func (s *sTenantBackup) renewExportLease(ctx context.Context, job tenantBackupExportJob) error {
+func (s *TenantBackupService) renewExportLease(ctx context.Context, job tenantBackupExportJob) error {
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		return tenantBackupChangedOne(tx.Exec(`UPDATE public.tenant_backup_record
 			SET lease_until=NOW() + ? * INTERVAL '1 second', updated_at=NOW()
@@ -250,7 +250,7 @@ func (s *sTenantBackup) renewExportLease(ctx context.Context, job tenantBackupEx
 	})
 }
 
-func (s *sTenantBackup) executeExportJob(ctx context.Context, job tenantBackupExportJob) (int64, error) {
+func (s *TenantBackupService) executeExportJob(ctx context.Context, job tenantBackupExportJob) (int64, error) {
 	if err := ensureBackupOutsideTransaction(ctx); err != nil {
 		return 0, err
 	}
@@ -299,14 +299,14 @@ func joinTenantBackupErrors(first, second error) error {
 // writeExportArtifact 按记录类型生成本次尝试的文件：人工备份和删除前归档是可恢复的 zip（manifest 加每张表一个文件，按批断点续做），
 // 数据导出是剔除密钥后的 zip（同一个快照里一次做完）。
 // 每次尝试写自己的文件（O_EXCL），只经带租约条件的更新发布。
-func (s *sTenantBackup) writeExportArtifact(ctx context.Context, job tenantBackupExportJob, now time.Time) (int64, error) {
+func (s *TenantBackupService) writeExportArtifact(ctx context.Context, job tenantBackupExportJob, now time.Time) (int64, error) {
 	if job.kind == tenantDataExportType {
 		return writeTenantDataExport(ctx, job.tenantId, job.path, now, job.language)
 	}
 	return s.writeTenantBackupResumable(ctx, job, now)
 }
 
-func (s *sTenantBackup) finishExportJob(ctx context.Context, job tenantBackupExportJob, output tenantBackupAttemptResult, workErr error) error {
+func (s *TenantBackupService) finishExportJob(ctx context.Context, job tenantBackupExportJob, output tenantBackupAttemptResult, workErr error) error {
 	status, text := exportJobOutcome(job, workErr)
 	// 数据导出成功时从完成时间起重新计算保留期；失败的记录沿用创建时的到期时间，由清理任务删除残留文件。
 	retentionDays := 0

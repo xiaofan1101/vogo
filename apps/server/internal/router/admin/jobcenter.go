@@ -3,40 +3,27 @@ package admin
 import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/controller/admin/jobcenter"
+	jobcenteragentconfigurations "vogo/internal/controller/admin/jobcenter/agentconfigurations"
+	jobcenteralertevent "vogo/internal/controller/admin/jobcenter/alertevent"
+	jobcenteralertrule "vogo/internal/controller/admin/jobcenter/alertrule"
+	jobcenterenvironment "vogo/internal/controller/admin/jobcenter/environment"
+	jobcenterexecution "vogo/internal/controller/admin/jobcenter/execution"
+	jobcenterjob "vogo/internal/controller/admin/jobcenter/job"
+	jobcenterjobscript "vogo/internal/controller/admin/jobcenter/jobscript"
+	jobcenteroverview "vogo/internal/controller/admin/jobcenter/overview"
 )
 
 // jobCenterRoutes 注册分布式任务中心（controller/admin/jobcenter）的接口。
 func jobCenterRoutes(group *ghttp.RouterGroup) {
 	// 分布式任务中心
 	group.Group("/job-center", func(group *ghttp.RouterGroup) {
-		group.Bind(jobcenter.JobCenter.Overview)
-		group.Bind(jobcenter.JobCenter.TaskEnvironmentOptions)
-		group.Bind(jobcenter.JobCenter.JobScriptList)
-		group.Bind(jobcenter.JobCenter.TaskAgentConfigurationList)
-		group.Bind(jobcenter.JobCenter.TaskAgentConfigurationSave)
-		group.Bind(jobcenter.JobCenter.TaskAgentConfigurationStatus)
-		group.Bind(jobcenter.JobCenter.JobList)
-		group.Bind(jobcenter.JobCenter.JobOptions)
-		group.Bind(jobcenter.JobCenter.JobDetail)
-		group.Bind(jobcenter.JobCenter.JobSave)
-		group.Bind(jobcenter.JobCenter.JobDelete)
-		group.Bind(jobcenter.JobCenter.JobStatus)
-		group.Bind(jobcenter.JobCenter.JobTrigger)
-		group.Bind(jobcenter.JobCenter.ExecutionList)
-		group.Bind(jobcenter.JobCenter.ExecutionDetail)
-		group.Bind(jobcenter.JobCenter.ExecutionShardAttempts)
-		group.Bind(jobcenter.JobCenter.ExecutionShardResult)
-		group.Bind(jobcenter.JobCenter.ExecutionCancel)
-		group.Bind(jobcenter.JobCenter.ExecutionRetry)
-		group.Bind(jobcenter.JobCenter.ExecutionLogs)
-		group.Bind(jobcenter.JobCenter.ExecutionLogStream)
-		group.Bind(jobcenter.JobCenter.AlertRuleList)
-		group.Bind(jobcenter.JobCenter.AlertRuleSave)
-		group.Bind(jobcenter.JobCenter.AlertRuleDelete)
-		group.Bind(jobcenter.JobCenter.AlertRuleStatus)
-		group.Bind(jobcenter.JobCenter.AlertEventList)
-		group.Bind(jobcenter.JobCenter.AlertEventRetry)
-		group.Bind(jobcenter.JobCenter.AlertEventCancel)
+		group.Bind(jobcenteroverview.NewV1())
+		group.Bind(jobcenterenvironment.NewV1())
+		group.Bind(jobcenterjobscript.NewV1())
+		group.Bind(jobcenteragentconfigurations.NewV1())
+		group.Bind(jobcenterjob.NewV1())
+		group.Bind(jobcenterexecution.NewV1())
+		group.Bind(jobcenteralertrule.NewV1())
+		group.Bind(jobcenteralertevent.NewV1())
 	})
 }

@@ -24,7 +24,7 @@ type memberUpstreamEvent struct {
 	At                time.Time
 }
 
-func (s *sMemberAuth) eventConfig(ctx context.Context, provider string, appID int64, scope string) (memberoauth.Config, error) {
+func (s *MemberAuthService) eventConfig(ctx context.Context, provider string, appID int64, scope string) (memberoauth.Config, error) {
 	var cfg memberoauth.Config
 	if scope == "platform" {
 		var app entity.PlatformMemberOauthApp
@@ -51,7 +51,7 @@ func (s *sMemberAuth) eventConfig(ctx context.Context, provider string, appID in
 	return cfg, err
 }
 
-func (s *sMemberAuth) AppleNotification(ctx context.Context, appID int64, scope, payload string) error {
+func (s *MemberAuthService) AppleNotification(ctx context.Context, appID int64, scope, payload string) error {
 	cfg, err := s.eventConfig(ctx, "apple", appID, scope)
 	if err != nil {
 		return err
@@ -91,7 +91,7 @@ func (s *sMemberAuth) AppleNotification(ctx context.Context, appID int64, scope,
 	}
 	return s.applyUpstreamEvent(ctx, cfg, scope, memberUpstreamEvent{ID: id, Subject: event.Sub, Kind: event.Type, At: time.Unix(event.Time, 0)})
 }
-func (s *sMemberAuth) AlipayNotification(ctx context.Context, appID int64, scope string, values url.Values) error {
+func (s *MemberAuthService) AlipayNotification(ctx context.Context, appID int64, scope string, values url.Values) error {
 	cfg, err := s.eventConfig(ctx, "alipay", appID, scope)
 	if err != nil {
 		return err
@@ -141,7 +141,7 @@ func memberEventMatches(cfg, other memberoauth.Config) bool {
 // applyUpstreamEvent 把已验签的提供方通知应用到使用同一上游授权域的身份。平台公共应用收到的通知（scope 为 platform）
 // 分发到所有租户；租户自有配置收到的通知只作用于该租户：自有配置的验签密钥由租户自己填写，不能代表别的租户的应用。
 // 每个租户在确认前提交自己的事件回执，重试可以安全地从中断处继续。
-func (s *sMemberAuth) applyUpstreamEvent(ctx context.Context, cfg memberoauth.Config, scope string, event memberUpstreamEvent) error {
+func (s *MemberAuthService) applyUpstreamEvent(ctx context.Context, cfg memberoauth.Config, scope string, event memberUpstreamEvent) error {
 	cursor := ""
 	for {
 		var tenants []entity.Tenant

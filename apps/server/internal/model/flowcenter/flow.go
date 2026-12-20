@@ -28,8 +28,7 @@ type Step struct {
 	DueHours     int        `json:"dueHours"`
 	Condition    *Condition `json:"condition,omitempty"`
 }
-type DefinitionInput struct {
-	ID          int64    `json:"id"`
+type DefinitionCreateInput struct {
 	Revision    int      `json:"revision"`
 	Code        string   `json:"code"`
 	Name        string   `json:"name"`
@@ -38,6 +37,11 @@ type DefinitionInput struct {
 	Enabled     bool     `json:"enabled"`
 	Config      Config   `json:"config"`
 	RoleIDs     []string `json:"roleIds"`
+}
+
+type DefinitionUpdateInput struct {
+	ID int64 `json:"id"`
+	DefinitionCreateInput
 }
 type Definition struct {
 	ID                 int64    `json:"id,string"`

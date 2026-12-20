@@ -12,13 +12,14 @@ import { IconPicker } from '@vben/common-ui';
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  editGenCodesApi,
+  createGenCodesApi,
   executeGenCodeApi,
   getGenColumnListApi,
   getGenDetailApi,
   getGenSelectsApi,
   previewGenCodeApi,
   syncGenColumnsApi,
+  updateGenCodesApi,
 } from '#/api/dev/gen';
 import { getMenuListApi } from '#/api/system/menu';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -261,7 +262,7 @@ async function handleSave(action: 'generate' | 'preview' | 'save') {
   }
   loading.value = true;
   try {
-    const result = await editGenCodesApi({
+    const { id: recordId, ...writeFields } = {
       id: detail.id || undefined,
       genType: formData.value.genType,
       genTemplate: formData.value.genTemplate,
@@ -273,7 +274,10 @@ async function handleSave(action: 'generate' | 'preview' | 'save') {
       schemaName: formData.value.schemaName,
       options: JSON.stringify(formData.value.options),
       masterColumns: JSON.stringify(formData.value.masterColumns),
-    });
+    };
+    const result = recordId
+      ? await updateGenCodesApi({ ...writeFields, id: recordId })
+      : await createGenCodesApi(writeFields);
     if (!detail.id) {
       detail.id = result.id;
       await router.replace(`/dev/gen/config/${result.id}`);

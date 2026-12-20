@@ -20,7 +20,7 @@ func TestJobCenterTenantTransactionAppliesRequestStatementTimeoutPostgres(t *tes
 	show := func(ctx context.Context) string {
 		t.Helper()
 		var timeout string
-		err := (&Service{}).withTenant(ctx, consts.DefaultTenantId, func(txCtx context.Context, tx gdb.TX) error {
+		err := (&Service{configSvc: Default().configSvc}).withTenant(ctx, consts.DefaultTenantId, func(txCtx context.Context, tx gdb.TX) error {
 			value, err := tx.GetValue("SHOW statement_timeout")
 			timeout = value.String()
 			return err

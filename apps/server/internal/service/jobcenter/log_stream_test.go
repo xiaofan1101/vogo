@@ -9,7 +9,7 @@ import (
 )
 
 func TestExecutionLogSubscribersAreIsolatedAndUnsubscribed(t *testing.T) {
-	service := &Service{}
+	service := &Service{configSvc: Default().configSvc}
 	events, unsubscribe, err := service.subscribeExecutionLogs("tenant-a", 1, 101)
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestExecutionLogStreamsAreLimitedPerAccountTenantAndProcess(t *testing.T) {
 
 // 其他 Server 节点收到 Agent 日志时发来的通知，转给本节点看这次执行的推送连接；格式不对的通知忽略。
 func TestExecutionLogEventsFromOtherNodesReachLocalSubscribers(t *testing.T) {
-	service := &Service{}
+	service := &Service{configSvc: Default().configSvc}
 	events, unsubscribe, err := service.subscribeExecutionLogs("tenant-a", 1, 202)
 	if err != nil {
 		t.Fatal(err)

@@ -3,7 +3,7 @@ import type { ConfigCenterApi } from '#/api/config-center';
 
 import { reactive, watch } from 'vue';
 
-import { saveConfigItemApi } from '#/api/config-center';
+import { createConfigItemApi, updateConfigItemApi } from '#/api/config-center';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
@@ -47,12 +47,16 @@ watch(itemOpen, (value) => {
 
 async function saveItem() {
   await withSave(
-    () =>
-      saveConfigItemApi({
+    () => {
+      const { id: recordId, ...writeFields } = {
         ...itemForm,
         keepSecret: itemForm.keepSecret && !itemForm.value,
         namespaceId: props.namespace?.id,
-      }),
+      };
+      return recordId
+        ? updateConfigItemApi({ ...writeFields, id: recordId })
+        : createConfigItemApi(writeFields);
+    },
     () => (itemOpen.value = false),
     props.reload,
   );

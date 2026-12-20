@@ -25,7 +25,7 @@ func TestDeletedDeptRestoreRespectsTheTenantDeptCapPostgres(t *testing.T) {
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("恢复上限%d", id), Level: 1, TreePath: "0/", CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
-		if err := systemorg.Dept().Delete(ctx, []int64{id}); err != nil {
+		if err := systemorg.NewDeptService().Delete(ctx, []int64{id}); err != nil {
 			return err
 		}
 		current, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: consts.DefaultTenantId}).Count()
@@ -37,7 +37,7 @@ func TestDeletedDeptRestoreRespectsTheTenantDeptCapPostgres(t *testing.T) {
 			snowflake.GenID(), systemorg.MaxTenantDepts-current); err != nil {
 			return err
 		}
-		err = DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dept", Ids: []int64{id}})
+		err = New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dept", Ids: []int64{id}})
 		if err == nil || gerror.Code(err).Code() != consts.CodeParamInvalid || !strings.Contains(err.Error(), "部门数已达上限") {
 			return fmt.Errorf("restoring a department over the cap must be rejected, got %v", err)
 		}

@@ -54,19 +54,19 @@ func TestOrderPaymentRefreshesTheTenantBrandPostgres(t *testing.T) {
 	// 租户此前保存过的 Logo；当前没有套餐，不生效。
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		def, _ := systemconfig.DefinitionFor(systemconfig.BrandLogoKey)
-		return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: tenantID, Key: def.Key, Value: tenantLogo, Name: i18n.Text(i18n.Default, systemconfig.NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind)})
+		return systemconfig.New().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: tenantID, Key: def.Key, Value: tenantLogo, Name: i18n.Text(i18n.Default, systemconfig.NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind)})
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if profile, err := systemconfig.Config().PublicProfileForTenant(ctx, tenantID); err != nil || profile.Brand.Logo == tenantLogo {
+	if profile, err := systemconfig.New().PublicProfileForTenant(ctx, tenantID); err != nil || profile.Brand.Logo == tenantLogo {
 		t.Fatalf("setup: logo = %q err=%v", profile.Brand.Logo, err)
 	}
 
-	if _, err := (&sCommerce{}).completeOrderPayment(ctx, orderID, "manual", "TN"+suffix, nil); err != nil {
+	if _, err := (New()).completeOrderPayment(ctx, orderID, "manual", "TN"+suffix, nil); err != nil {
 		t.Fatal(err)
 	}
-	profile, err := systemconfig.Config().PublicProfileForTenant(ctx, tenantID)
+	profile, err := systemconfig.New().PublicProfileForTenant(ctx, tenantID)
 	if err != nil {
 		t.Fatal(err)
 	}

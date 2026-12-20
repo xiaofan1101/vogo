@@ -405,11 +405,11 @@ func (a target) notifyTx(ctx context.Context, tx gdb.TX, action string) error {
 func (a target) adminSharedTx(ctx context.Context, action string, until *gtime.Time) (bool, error) {
 	switch action {
 	case "lock":
-		return true, systemuser.User().Lock(ctx, a.id, until)
+		return true, systemuser.Default().Lock(ctx, a.id, until)
 	case "unlock":
-		return true, systemuser.User().Unlock(ctx, a.id)
+		return true, systemuser.Default().Unlock(ctx, a.id)
 	case "kick":
-		return true, systemsession.Online().Kick(ctx, []int64{a.id})
+		return true, onlineSvc.Kick(ctx, []int64{a.id})
 	}
 	return false, nil
 }
@@ -515,3 +515,5 @@ func (a target) changeTx(ctx context.Context, tx gdb.TX, c model.SecurityCommand
 	}
 	return nil
 }
+
+var onlineSvc = systemsession.New()

@@ -44,14 +44,14 @@ func siteSection(t *testing.T, output *model.CmsSiteOutput, code string) model.C
 // 首页板块存在本租户的系统配置里，每个板块一个键。
 func TestSiteSectionSaveStoresTheSectionInSystemConfigPostgres(t *testing.T) {
 	tenantID, ctx := newSiteTestTenant(t)
-	if err := Cms().SiteSectionSave(ctx, validSiteSection("features")); err != nil {
+	if err := New().SiteSectionSave(ctx, validSiteSection("features")); err != nil {
 		t.Fatal(err)
 	}
 	count, err := g.DB().GetCount(ctx, "SELECT 1 FROM shared.sys_config WHERE tenant_id=$1 AND key='site.section.features' AND deleted_at IS NULL", tenantID)
 	if err != nil || count != 1 {
 		t.Fatalf("features config rows = %d, err = %v", count, err)
 	}
-	output, err := Cms().SiteGet(ctx)
+	output, err := New().SiteGet(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestSiteSectionSaveUpsertsByCodePostgres(t *testing.T) {
 	second := validSiteSection("hero")
 	second.Title = "第二次"
 	for _, in := range []*model.CmsSiteSectionInput{first, second} {
-		if err := Cms().SiteSectionSave(ctx, in); err != nil {
+		if err := New().SiteSectionSave(ctx, in); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -75,7 +75,7 @@ func TestSiteSectionSaveUpsertsByCodePostgres(t *testing.T) {
 	if err != nil || count != 1 {
 		t.Fatalf("hero rows = %d, err = %v", count, err)
 	}
-	output, err := Cms().SiteGet(ctx)
+	output, err := New().SiteGet(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,13 +87,13 @@ func TestSiteSectionSaveUpsertsByCodePostgres(t *testing.T) {
 func TestSiteIsolatedBetweenTenantsPostgres(t *testing.T) {
 	_, ctxA := newSiteTestTenant(t)
 	_, ctxB := newSiteTestTenant(t)
-	if err := Cms().SiteSectionSave(ctxA, validSiteSection("hero")); err != nil {
+	if err := New().SiteSectionSave(ctxA, validSiteSection("hero")); err != nil {
 		t.Fatal(err)
 	}
-	if err := Cms().SiteAppearanceSave(ctxA, &model.CmsSiteAppearanceInput{Template: "midnight"}); err != nil {
+	if err := New().SiteAppearanceSave(ctxA, &model.CmsSiteAppearanceInput{Template: "midnight"}); err != nil {
 		t.Fatal(err)
 	}
-	output, err := Cms().SiteGet(ctxB)
+	output, err := New().SiteGet(ctxB)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,17 +104,17 @@ func TestSiteIsolatedBetweenTenantsPostgres(t *testing.T) {
 
 func TestSiteAppearanceRejectsInvalidTemplatePostgres(t *testing.T) {
 	tenantID, ctx := newSiteTestTenant(t)
-	if err := Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: "dark"}); err == nil {
+	if err := New().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: "dark"}); err == nil {
 		t.Fatal("invalid template accepted")
 	}
 	count, err := g.DB().GetCount(ctx, "SELECT 1 FROM shared.sys_config WHERE tenant_id=$1 AND key='site.template'", tenantID)
 	if err != nil || count != 0 {
 		t.Fatalf("invalid template stored: count=%d err=%v", count, err)
 	}
-	if err := Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: "gradient"}); err != nil {
+	if err := New().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: "gradient"}); err != nil {
 		t.Fatal(err)
 	}
-	output, err := Cms().SiteGet(ctx)
+	output, err := New().SiteGet(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestSiteAppearanceRejectsInvalidTemplatePostgres(t *testing.T) {
 
 func TestSiteGetListsAllSectionsInOrderPostgres(t *testing.T) {
 	_, ctx := newSiteTestTenant(t)
-	output, err := Cms().SiteGet(ctx)
+	output, err := New().SiteGet(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,10 +141,10 @@ func TestSiteGetListsAllSectionsInOrderPostgres(t *testing.T) {
 
 func TestSiteSeoSaveUpdatesHomePagePostgres(t *testing.T) {
 	_, ctx := newSiteTestTenant(t)
-	if err := Cms().SiteSeoSave(ctx, &model.CmsSiteSeoInput{SeoTitle: "Nova 教育", SeoDescription: "官网"}); err != nil {
+	if err := New().SiteSeoSave(ctx, &model.CmsSiteSeoInput{SeoTitle: "Nova 教育", SeoDescription: "官网"}); err != nil {
 		t.Fatal(err)
 	}
-	output, err := Cms().SiteGet(ctx)
+	output, err := New().SiteGet(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,21 +167,21 @@ func TestPortalArticlesExcludeDocumentsPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	list, err := Cms().PortalArticleList(ctx, &model.CmsPortalArticleListInput{TenantId: tenantID, Page: 1, PageSize: 10})
+	list, err := New().PortalArticleList(ctx, &model.CmsPortalArticleListInput{TenantId: tenantID, Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(list.Items) != 1 || list.Items[0].Slug != "news" {
 		t.Fatalf("public articles = %+v", list.Items)
 	}
-	home, err := Cms().PortalHome(ctx, &model.CmsPortalHomeInput{TenantId: tenantID})
+	home, err := New().PortalHome(ctx, &model.CmsPortalHomeInput{TenantId: tenantID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(home.Articles) != 1 || home.Articles[0].Slug != "news" {
 		t.Fatalf("portal home articles = %+v, want the article without the document", home.Articles)
 	}
-	if _, err := Cms().PortalArticleDetail(ctx, &model.CmsPortalArticleDetailInput{TenantId: tenantID, Slug: "guide"}); err == nil {
+	if _, err := New().PortalArticleDetail(ctx, &model.CmsPortalArticleDetailInput{TenantId: tenantID, Slug: "guide"}); err == nil {
 		t.Fatal("document must not be readable through the article detail API")
 	}
 }
@@ -199,11 +199,11 @@ func TestPortalArticleListsOmitContentPostgres(t *testing.T) {
 		VALUES ($1, $2, 'news', 'news', '摘要', '正文', 'article', 1, NOW())`, snowflake.GenID(), tenantID); err != nil {
 		t.Fatal(err)
 	}
-	list, err := Cms().PortalArticleList(ctx, &model.CmsPortalArticleListInput{TenantId: tenantID, Page: 1, PageSize: 10})
+	list, err := New().PortalArticleList(ctx, &model.CmsPortalArticleListInput{TenantId: tenantID, Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	home, err := Cms().PortalHome(ctx, &model.CmsPortalHomeInput{TenantId: tenantID})
+	home, err := New().PortalHome(ctx, &model.CmsPortalHomeInput{TenantId: tenantID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestPortalArticleListsOmitContentPostgres(t *testing.T) {
 			t.Fatalf("public %s articles = %+v, want the summary without content", name, items)
 		}
 	}
-	detail, err := Cms().PortalArticleDetail(ctx, &model.CmsPortalArticleDetailInput{TenantId: tenantID, Slug: "news"})
+	detail, err := New().PortalArticleDetail(ctx, &model.CmsPortalArticleDetailInput{TenantId: tenantID, Slug: "news"})
 	if err != nil || detail.Content != "正文" {
 		t.Fatalf("article detail = %+v, err = %v, want the content", detail, err)
 	}
@@ -222,7 +222,7 @@ func TestPortalArticleListsOmitContentPostgres(t *testing.T) {
 func TestSiteAppearanceSaveKeepsTheTemplateConfigMetadataPostgres(t *testing.T) {
 	tenantID, ctx := newSiteTestTenant(t)
 	for _, template := range []string{"gradient", "midnight"} {
-		if err := Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: template}); err != nil {
+		if err := New().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: template}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -252,7 +252,7 @@ func blockCodes(blocks []model.CmsBlockItem) []string {
 // 停用的、没有内容的和没配置过的板块都不返回。
 func TestPortalHomeReturnsSavedSeoAndVisibleBlocksInOrderPostgres(t *testing.T) {
 	tenantID, ctx := newSiteTestTenant(t)
-	if err := Cms().SiteSeoSave(ctx, &model.CmsSiteSeoInput{SeoTitle: " Nova 官网 ", SeoKeywords: "教育,培训", SeoDescription: "首页描述"}); err != nil {
+	if err := New().SiteSeoSave(ctx, &model.CmsSiteSeoInput{SeoTitle: " Nova 官网 ", SeoKeywords: "教育,培训", SeoDescription: "首页描述"}); err != nil {
 		t.Fatal(err)
 	}
 	hero := validSiteSection("hero")
@@ -263,11 +263,11 @@ func TestPortalHomeReturnsSavedSeoAndVisibleBlocksInOrderPostgres(t *testing.T) 
 	untitledAnnouncement.Title = ""
 	// 故意不按板块顺序保存，返回顺序必须是板块的固定顺序。
 	for _, section := range []*model.CmsSiteSectionInput{validSiteSection("footer"), disabledCta, validSiteSection("features"), untitledAnnouncement, hero} {
-		if err := Cms().SiteSectionSave(ctx, section); err != nil {
+		if err := New().SiteSectionSave(ctx, section); err != nil {
 			t.Fatal(err)
 		}
 	}
-	home, err := Cms().PortalHome(ctx, &model.CmsPortalHomeInput{TenantId: tenantID})
+	home, err := New().PortalHome(ctx, &model.CmsPortalHomeInput{TenantId: tenantID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,13 +305,13 @@ func saveSite(t *testing.T, ctx context.Context, title, template string) {
 	t.Helper()
 	hero := validSiteSection("hero")
 	hero.Title = title
-	if err := Cms().SiteSectionSave(ctx, hero); err != nil {
+	if err := New().SiteSectionSave(ctx, hero); err != nil {
 		t.Errorf("save the hero section as user %d: %v", bizctx.UserID(ctx), err)
 	}
-	if err := Cms().SiteSeoSave(ctx, &model.CmsSiteSeoInput{SeoTitle: title}); err != nil {
+	if err := New().SiteSeoSave(ctx, &model.CmsSiteSeoInput{SeoTitle: title}); err != nil {
 		t.Errorf("save the SEO as user %d: %v", bizctx.UserID(ctx), err)
 	}
-	if err := Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: template}); err != nil {
+	if err := New().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: template}); err != nil {
 		t.Errorf("save the template as user %d: %v", bizctx.UserID(ctx), err)
 	}
 }
@@ -319,7 +319,7 @@ func saveSite(t *testing.T, ctx context.Context, title, template string) {
 // assertSite 以 ctx 的操作人读官网设置，断言首页主视觉板块标题、SEO 标题和模板。
 func assertSite(t *testing.T, ctx context.Context, title, template string) {
 	t.Helper()
-	output, err := Cms().SiteGet(ctx)
+	output, err := New().SiteGet(ctx)
 	if err != nil {
 		t.Errorf("read the site as user %d: %v", bizctx.UserID(ctx), err)
 		return

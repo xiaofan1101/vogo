@@ -37,7 +37,7 @@ func TestMemberPointsReplayPostgres(t *testing.T) {
 			return err
 		}
 		for range 2 {
-			if _, err := Member().AdjustPoints(ctx, &in); err != nil {
+			if _, err := NewMemberService().AdjustPoints(ctx, &in); err != nil {
 				return err
 			}
 		}
@@ -111,7 +111,11 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 	results := make(chan response, 12)
 	start := make(chan struct{})
 	for range 12 {
-		go func() { <-start; out, err := Member().AdjustPoints(ctx, &input); results <- response{out, err} }()
+		go func() {
+			<-start
+			out, err := NewMemberService().AdjustPoints(ctx, &input)
+			results <- response{out, err}
+		}()
 	}
 	close(start)
 	var first *model.MemberPointsAdjustOutput
@@ -130,17 +134,17 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 	for _, change := range []func(*model.MemberPointsAdjustInput){func(in *model.MemberPointsAdjustInput) { in.Points = 11 }, func(in *model.MemberPointsAdjustInput) { in.Reason = "changed" }, func(in *model.MemberPointsAdjustInput) { in.MemberId = otherMember }} {
 		changed := input
 		change(&changed)
-		if _, err := Member().AdjustPoints(ctx, &changed); err == nil {
+		if _, err := NewMemberService().AdjustPoints(ctx, &changed); err == nil {
 			t.Fatal("same key accepted different parameters")
 		}
 	}
-	if _, err := Member().AdjustPoints(bizctx.WithValues(ctx, bizctx.Values{UserID: otherActor}), &input); err == nil {
+	if _, err := NewMemberService().AdjustPoints(bizctx.WithValues(ctx, bizctx.Values{UserID: otherActor}), &input); err == nil {
 		t.Fatal("same key accepted another actor")
 	}
 	debit := input
 	debit.RequestID += "-debit"
 	debit.Points = -11
-	if _, err := Member().AdjustPoints(ctx, &debit); err == nil {
+	if _, err := NewMemberService().AdjustPoints(ctx, &debit); err == nil {
 		t.Fatal("overdraft accepted")
 	}
 	// Concurrent distinct requests still serialize the shared balance row.
@@ -148,7 +152,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 		next := input
 		next.RequestID += fmt.Sprint(i)
 		next.Points = i
-		go func() { out, err := Member().AdjustPoints(ctx, &next); results <- response{out, err} }()
+		go func() { out, err := NewMemberService().AdjustPoints(ctx, &next); results <- response{out, err} }()
 	}
 	for range 2 {
 		if result := <-results; result.err != nil {
@@ -175,7 +179,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Persisted result stays the original value even after later adjustments.
-	replay, err := Member().AdjustPoints(ctx, &input)
+	replay, err := NewMemberService().AdjustPoints(ctx, &input)
 	if err != nil || *replay != *first {
 		t.Fatalf("historical result changed: %+v %v", replay, err)
 	}
@@ -201,7 +205,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 	rolledBack.Points = 2
 	rollback := errors.New("rollback points fixture")
 	err = tenancy.Service().WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
-		if _, err := Member().AdjustPoints(ctx, &rolledBack); err != nil {
+		if _, err := NewMemberService().AdjustPoints(ctx, &rolledBack); err != nil {
 			return err
 		}
 		return rollback
@@ -209,7 +213,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 	if !errors.Is(err, rollback) {
 		t.Fatal(err)
 	}
-	replayed, err := Member().AdjustPoints(ctx, &rolledBack)
+	replayed, err := NewMemberService().AdjustPoints(ctx, &rolledBack)
 	if err != nil || replayed.Balance != 15 {
 		t.Fatalf("rolled-back key was consumed: %+v %v", replayed, err)
 	}

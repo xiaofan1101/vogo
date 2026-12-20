@@ -15,6 +15,6 @@ export async function getAccountPreferencesApi() {
 }
 
 /** 保存当前账号的偏好设置；只传与默认值不同的项 */
-export async function saveAccountPreferencesApi(preferences: AccountPreferencesApi.Diff) {
+export async function updateAccountPreferencesApi(preferences: AccountPreferencesApi.Diff) {
   return requestClient.post('/admin/user/preferences', { preferences });
 }

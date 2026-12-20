@@ -24,6 +24,7 @@ import (
 var memberWorkerOnce sync.Once
 
 func init() {
+	memberAuthService := NewMemberAuthService()
 	cleanupcatalog.Register("member:auth-history", func(ctx context.Context) error {
 		var tenants []entity.Tenant
 		if err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Order("id").Scan(&tenants); err != nil && !pgmodel.IsNoRows(err) {
@@ -38,7 +39,7 @@ func init() {
 }
 
 // cleanupTenantAuth 清理一个租户过期的认证过程记录和审计，再清除删除满保留年数的会员的个人数据。
-func (s *sMemberAuth) cleanupTenantAuth(ctx context.Context, tenant string) error {
+func (s *MemberAuthService) cleanupTenantAuth(ctx context.Context, tenant string) error {
 	if err := s.cleanupAuth(ctx, tenant); err != nil {
 		return err
 	}
@@ -48,7 +49,7 @@ func (s *sMemberAuth) cleanupTenantAuth(ctx context.Context, tenant string) erro
 // StartWorker 每 10 秒取 20 个租户轮流处理（cleanupTenantAuth 加一个到期的 Apple 撤销任务）。删过期历史和清除删除会员的
 // 个人数据也在这一轮：没有另外的每天清理（清理目录 cleanupcatalog 只登记、不调度），而删历史每批是按过期时间索引的范围查询加
 // LIMIT，没有可删的时候只读索引开头几行。
-func (s *sMemberAuth) StartWorker(ctx context.Context) {
+func (s *MemberAuthService) StartWorker(ctx context.Context) {
 	memberWorkerOnce.Do(func() {
 		go func() {
 			ticker := time.NewTicker(10 * time.Second)
@@ -90,7 +91,7 @@ func (s *sMemberAuth) StartWorker(ctx context.Context) {
 
 type memberRevokeSender func(context.Context, memberoauth.Config, string) error
 
-func (s *sMemberAuth) processRevoke(ctx context.Context, tenant string, send memberRevokeSender) (bool, error) {
+func (s *MemberAuthService) processRevoke(ctx context.Context, tenant string, send memberRevokeSender) (bool, error) {
 	var row entity.TenantMemberOauthRevokeTask
 	var payload memberRevokePayload
 	var invalidCredentials bool
@@ -153,7 +154,7 @@ func (s *sMemberAuth) processRevoke(ctx context.Context, tenant string, send mem
 	return true, err
 }
 
-func (s *sMemberAuth) cleanupAuth(ctx context.Context, tenant string) error {
+func (s *MemberAuthService) cleanupAuth(ctx context.Context, tenant string) error {
 	return withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		now := gtime.Now()
 		flows, err := dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: tenant}).WhereLT("expires_at", now).WhereNotIn("status", []string{"completed", "expired", "failed"}).Fields("id").Order("expires_at,id").Limit(100).Array()

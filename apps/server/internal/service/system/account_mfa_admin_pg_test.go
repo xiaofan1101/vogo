@@ -75,7 +75,7 @@ func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
 		if systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, gtime.Now(), false) {
 			return errors.New("an account with MFA enabled must not be asked again")
 		}
-		out, err := systemauth.Auth().Login(fixtureClientIP(ctx), model.LoginInput{TenantID: tenant, Username: f.Username, Password: password})
+		out, err := systemauth.New().Login(fixtureClientIP(ctx), model.LoginInput{TenantID: tenant, Username: f.Username, Password: password})
 		if err != nil {
 			return err
 		}
@@ -83,14 +83,14 @@ func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
 			return fmt.Errorf("an unbound account must get a token flagged for MFA setup, got %+v", out)
 		}
 		self := bizctx.WithValues(ctx, bizctx.Values{UserID: f.User, Username: f.Username})
-		info, err := systemuser.User().GetUserInfo(self, f.User)
+		info, err := systemuser.Default().GetUserInfo(self, f.User)
 		if err != nil {
 			return err
 		}
 		if !info.MfaSetupRequired {
 			return errors.New("user info must carry the MFA setup flag for the frontend redirect")
 		}
-		status, err := systemuser.AccountMfa().Status(self)
+		status, err := systemuser.NewAccountMfaService().Status(self)
 		if err != nil {
 			return err
 		}
@@ -124,11 +124,11 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := systemuser.User().ResetMfa(ctx, f.Actor, f.OperatorCode); err == nil {
+		if err := systemuser.Default().ResetMfa(ctx, f.Actor, f.OperatorCode); err == nil {
 			return errors.New("an administrator must not reset their own MFA from the user list")
 		}
 		available(false)
-		if err := systemuser.User().ResetMfa(ctx, f.User, f.OperatorCode); err == nil {
+		if err := systemuser.Default().ResetMfa(ctx, f.User, f.OperatorCode); err == nil {
 			return errors.New("unavailable master key allowed MFA reset")
 		}
 		if state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenant, f.User); err != nil || !state.Enabled() || len(notices) != 0 {
@@ -139,7 +139,7 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if err != nil {
 			return fmt.Errorf("outage consumed the operator code: %w", err)
 		}
-		if err := systemuser.User().ResetMfa(verified, f.User, ""); err != nil {
+		if err := systemuser.Default().ResetMfa(verified, f.User, ""); err != nil {
 			return fmt.Errorf("reset MFA: %w", err)
 		}
 		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenant, f.User)
@@ -159,7 +159,7 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if len(notices) != 1 || notices[0] != f.User {
 			return fmt.Errorf("reset must notify the account owner once, got %v", notices)
 		}
-		err = systemuser.User().ResetMfa(verified, f.User, "")
+		err = systemuser.Default().ResetMfa(verified, f.User, "")
 		if msg, ok := inputerror.Message(err); !ok || msg.Key != "auth.mfa_reset_not_enabled" || len(notices) != 1 {
 			return fmt.Errorf("resetting an account without MFA must be reported, got %v", err)
 		}
@@ -170,7 +170,7 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:user:resetMfa"}); err != nil {
 			return err
 		}
-		if err := systemuser.User().ResetMfa(ctx, f.User, f.OperatorCode); err == nil {
+		if err := systemuser.Default().ResetMfa(ctx, f.User, f.OperatorCode); err == nil {
 			return errors.New("an administrator limited to their own data must not reset another account")
 		}
 		if state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenant, f.User); err != nil || !state.Enabled() {
@@ -197,7 +197,7 @@ func TestResetUserMfaCannotCrossTenantsPostgres(t *testing.T) {
 		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
-		if err := systemuser.User().ResetMfa(ctx, outsider, f.OperatorCode); err == nil {
+		if err := systemuser.Default().ResetMfa(ctx, outsider, f.OperatorCode); err == nil {
 			return errors.New("an administrator must not reset an account in another tenant")
 		}
 		if err := tenancy.SetTenantScopeTx(ctx, tx, other); err != nil {
@@ -237,7 +237,7 @@ func TestExternalIdentityLoginMfaPostgres(t *testing.T) {
 		}
 		client := fixtureClientIP(ctx)
 		login := func() (*model.LoginOutput, error) {
-			return systemauth.Auth().Login(client, model.LoginInput{TenantID: tenant, Username: f.Username, ExternalIdentityID: identityID})
+			return systemauth.New().Login(client, model.LoginInput{TenantID: tenant, Username: f.Username, ExternalIdentityID: identityID})
 		}
 		out, err := login()
 		if err != nil {
@@ -247,27 +247,27 @@ func TestExternalIdentityLoginMfaPostgres(t *testing.T) {
 			return errors.New("external login did not require MFA setup")
 		}
 		self := bizctx.WithValues(client, bizctx.Values{UserID: f.User, Username: f.Username})
-		info, err := systemuser.User().GetUserInfo(self, f.User)
+		info, err := systemuser.Default().GetUserInfo(self, f.User)
 		if err != nil {
 			return err
 		}
 		if !info.MfaSetupRequired || info.LocalPassword {
 			return errors.New("external account profile skipped MFA setup or exposed a local password")
 		}
-		status, err := systemuser.AccountMfa().Status(self)
+		status, err := systemuser.NewAccountMfaService().Status(self)
 		if err != nil {
 			return err
 		}
 		if !status.Available || !status.Required || status.Enabled {
 			return errors.New("external account cannot enroll")
 		}
-		setup, err := systemuser.AccountMfa().Setup(self)
+		setup, err := systemuser.NewAccountMfaService().Setup(self)
 		if err != nil {
 			return err
 		}
 		secret := decodeMfaSecret(t, setup.Secret)
 		step := accountmfa.StepAt(time.Now())
-		recovery, err := systemuser.AccountMfa().Enable(self, accountmfa.CodeAt(secret, step))
+		recovery, err := systemuser.NewAccountMfaService().Enable(self, accountmfa.CodeAt(secret, step))
 		if err != nil {
 			return err
 		}
@@ -284,7 +284,7 @@ func TestExternalIdentityLoginMfaPostgres(t *testing.T) {
 					return err
 				}
 			}
-			result, err := systemauth.Auth().VerifyLoginMfa(client, model.LoginMfaInput{Ticket: first.MfaTicket, Code: code})
+			result, err := systemauth.New().VerifyLoginMfa(client, model.LoginMfaInput{Ticket: first.MfaTicket, Code: code})
 			if i == 2 {
 				if err == nil || result != nil {
 					return errors.New("disabled source accepted in second step")
@@ -298,10 +298,10 @@ func TestExternalIdentityLoginMfaPostgres(t *testing.T) {
 				return errors.New("second step failed to issue token")
 			}
 		}
-		if err = systemuser.User().ResetMfa(ctx, f.User, f.OperatorCode); err != nil {
+		if err = systemuser.Default().ResetMfa(ctx, f.User, f.OperatorCode); err != nil {
 			return err
 		}
-		status, err = systemuser.AccountMfa().Status(self)
+		status, err = systemuser.NewAccountMfaService().Status(self)
 		if err != nil {
 			return err
 		}
@@ -320,7 +320,7 @@ func TestExternalAccountMfaSelfServicePostgres(t *testing.T) {
 			return err
 		}
 		self := bizctx.WithValues(fixtureClientIP(ctx), bizctx.Values{UserID: f.User, Username: f.Username})
-		mfa := systemuser.AccountMfa()
+		mfa := systemuser.NewAccountMfaService()
 		setup, err := mfa.Setup(self)
 		if err != nil {
 			return err

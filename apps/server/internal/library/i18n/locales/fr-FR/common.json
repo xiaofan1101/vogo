@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "Ne fournissez pas d’identifiant lors de la création",
   "common.batch_id_invalid": "L'opération par lot contient un ID invalide.",
   "common.batch_ids_required": "Sélectionnez au moins un élément.",
   "common.batch_limit": "Une opération par lot peut porter sur 100 éléments au maximum.",

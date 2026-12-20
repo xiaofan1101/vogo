@@ -18,7 +18,7 @@ import (
 // 账号再也改不了。服务层必须与接口同一上限，导入时就拒绝。
 func TestUserEditRejectsOverlongRemarkPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		err := User().Edit(ctx, &model.UserEditInput{
+		err := Default().Create(ctx, &model.UserCreateInput{
 			Username: fmt.Sprintf("remark_%d", f.Actor%1_000_000), Password: "Remark-Test-2026!x", Status: consts.StatusEnabled,
 			Remark: strings.Repeat("备", AccountRemarkMaxRunes+1),
 		})

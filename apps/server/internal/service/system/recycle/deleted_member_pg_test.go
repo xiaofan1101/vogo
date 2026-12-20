@@ -32,7 +32,7 @@ func TestDeletedMemberGroupCannotMakeRestrictedMenuPublicPostgres(t *testing.T) 
 		if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Data(do.TenantMemberGroupMenu{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, GroupId: groupID, MenuId: menuID}).Insert(); err != nil {
 			return err
 		}
-		if err := memberservice.Member().GroupDelete(ctx, []int64{groupID}); err == nil || !strings.Contains(err.Error(), "菜单") {
+		if err := memberservice.NewMemberService().GroupDelete(ctx, []int64{groupID}); err == nil || !strings.Contains(err.Error(), "菜单") {
 			return fmt.Errorf("deleting a group with menu grants must be blocked: %v", err)
 		}
 		count, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: consts.DefaultTenantId, MenuId: menuID}).Count()
@@ -42,24 +42,24 @@ func TestDeletedMemberGroupCannotMakeRestrictedMenuPublicPostgres(t *testing.T) 
 		if count != 1 {
 			return errors.New("group deletion removed the menu's visibility restriction")
 		}
-		if err := memberservice.Member().MenuDelete(ctx, []int64{menuID}); err != nil {
+		if err := memberservice.NewMemberService().MenuDelete(ctx, []int64{menuID}); err != nil {
 			return err
 		}
-		if err := memberservice.Member().GroupDelete(ctx, []int64{groupID}); err != nil {
+		if err := memberservice.NewMemberService().GroupDelete(ctx, []int64{groupID}); err != nil {
 			return err
 		}
 		groupInput := &model.DeletedDataMutationInput{Resource: "member:group", Ids: []int64{groupID}}
 		menuInput := &model.DeletedDataMutationInput{Resource: "member:menu", Ids: []int64{menuID}}
-		if err := core.DeletedData().Purge(ctx, groupInput); err == nil {
+		if err := core.New().Purge(ctx, groupInput); err == nil {
 			return errors.New("purge erased the deleted menu's pending visibility restriction")
 		}
-		if err := core.DeletedData().Restore(ctx, menuInput); err == nil {
+		if err := core.New().Restore(ctx, menuInput); err == nil {
 			return errors.New("restored a restricted menu without its group")
 		}
-		if err := core.DeletedData().Restore(ctx, groupInput); err != nil {
+		if err := core.New().Restore(ctx, groupInput); err != nil {
 			return err
 		}
-		if err := core.DeletedData().Restore(ctx, menuInput); err != nil {
+		if err := core.New().Restore(ctx, menuInput); err != nil {
 			return err
 		}
 		count, err = dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: consts.DefaultTenantId, MenuId: menuID, GroupId: groupID}).Count()
@@ -93,17 +93,17 @@ func TestDeletedMemberRecycleRestorePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := core.DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "member:tenant-member", Ids: []int64{cleared}}); err == nil || !strings.Contains(err.Error(), "不能恢复") {
+		if err := core.New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "member:tenant-member", Ids: []int64{cleared}}); err == nil || !strings.Contains(err.Error(), "不能恢复") {
 			return fmt.Errorf("a member whose personal data was cleared must not be restored, got %v", err)
 		}
 		kept, err := insertDeletedMember(ctx, tx, false)
 		if err != nil {
 			return err
 		}
-		if err := core.DeletedData().Purge(ctx, &model.DeletedDataMutationInput{Resource: "member:tenant-member", Ids: []int64{kept}}); err == nil {
+		if err := core.New().Purge(ctx, &model.DeletedDataMutationInput{Resource: "member:tenant-member", Ids: []int64{kept}}); err == nil {
 			return errors.New("members must never be purged: their user_id is kept for good")
 		}
-		if err := core.DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "member:tenant-member", Ids: []int64{kept}}); err != nil {
+		if err := core.New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "member:tenant-member", Ids: []int64{kept}}); err != nil {
 			return fmt.Errorf("a member within the retention must be restorable: %w", err)
 		}
 		if live, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Id: kept}).Count(); err != nil || live != 1 {

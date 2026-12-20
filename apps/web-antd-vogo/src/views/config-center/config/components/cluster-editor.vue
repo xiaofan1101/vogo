@@ -3,7 +3,7 @@ import type { ConfigCenterApi } from '#/api/config-center';
 
 import { reactive, watch } from 'vue';
 
-import { saveConfigClusterApi } from '#/api/config-center';
+import { createConfigClusterApi, updateConfigClusterApi } from '#/api/config-center';
 import { $t } from '#/locales';
 
 import { useConfigSave } from '../use-config-save';
@@ -33,7 +33,15 @@ watch(clusterOpen, (value) => {
 
 async function saveCluster() {
   await withSave(
-    () => saveConfigClusterApi({ ...clusterForm, environmentId: props.environmentId }),
+    () => {
+      const { id: recordId, ...writeFields } = {
+        ...clusterForm,
+        environmentId: props.environmentId,
+      };
+      return recordId
+        ? updateConfigClusterApi({ ...writeFields, id: recordId })
+        : createConfigClusterApi(writeFields);
+    },
     () => (clusterOpen.value = false),
     props.reload,
   );

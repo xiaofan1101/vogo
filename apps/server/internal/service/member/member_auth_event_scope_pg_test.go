@@ -125,7 +125,7 @@ func TestTenantAlipayNotificationCannotRevokeAnotherTenantsIdentityPostgres(t *t
 		if err != nil {
 			return err
 		}
-		if err = MemberAuth().AlipayNotification(ctx, attackerProvider, attacker, values); err != nil {
+		if err = NewMemberAuthService().AlipayNotification(ctx, attackerProvider, attacker, values); err != nil {
 			return fmt.Errorf("setup: the attacker's own notification should be accepted for its own tenant: %w", err)
 		}
 		if err = tenancy.SetTenantScopeTx(ctx, tx, "default"); err != nil {
@@ -160,7 +160,7 @@ func TestTenantCustomProviderCannotReusePlatformAppClientIDPostgres(t *testing.T
 		if err != nil {
 			return err
 		}
-		_, err = MemberAuth().ConfigSave(ctx, model.MemberAuthConfigInput{Provider: "alipay", Name: "own", Mode: "custom", ClientID: clientID, SubjectType: "open_id",
+		_, err = NewMemberAuthService().ConfigCreate(ctx, model.MemberAuthConfigCreateInput{Provider: "alipay", Name: "own", Mode: "custom", ClientID: clientID, SubjectType: "open_id",
 			PrivateKey: string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})),
 			PublicKey:  string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: public})), Status: 2}, false)
 		if err == nil {

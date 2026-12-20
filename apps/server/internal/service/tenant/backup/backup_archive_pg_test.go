@@ -126,7 +126,7 @@ func TestBackupStreamsALargeTenantAndRestoresItPostgres(t *testing.T) {
 	for i, id := range members {
 		ids[i] = fmt.Sprint(id)
 	}
-	if _, err := TenantBackup().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeMembers, MemberIds: ids}); err != nil {
+	if _, err := Default().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeMembers, MemberIds: ids}); err != nil {
 		t.Fatal(err)
 	}
 	runMemberRestores(t, ctx)
@@ -142,11 +142,11 @@ func TestBackupStreamsALargeTenantAndRestoresItPostgres(t *testing.T) {
 		return func(context.Context, gdb.TX) error { return nil }, nil
 	}
 	t.Cleanup(func() { restoredMenuSync = previousMenuSync })
-	restore, err := TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
+	restore, err := Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = TenantBackup().ProcessRestores(context.Background())
+	err = Default().ProcessRestores(context.Background())
 	if e := bizfixture.ExpectClientError(err, "backup.table_corrupted"); e != nil {
 		t.Fatal(e)
 	}
@@ -160,10 +160,10 @@ func TestBackupStreamsALargeTenantAndRestoresItPostgres(t *testing.T) {
 	if err := os.WriteFile(path, original, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id}); err != nil {
+	if _, err := Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id}); err != nil {
 		t.Fatal(err)
 	}
-	if err := TenantBackup().ProcessRestores(context.Background()); err != nil {
+	if err := Default().ProcessRestores(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := tenantTableDigest(t, tenantID, "admin_notice"); got != before {

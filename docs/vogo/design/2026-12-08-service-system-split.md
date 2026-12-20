@@ -1,5 +1,7 @@
 # `service/system` 拆包方案
 
+> 本文保留拆包前的接收者、备选方案和当时的验证命令，便于复核决策。当前服务实例使用 [New 和 Default](../development/backend-service-boundaries.md#服务实例)，对应角色、菜单、认证、附件的类型为各包的 `Service`，用户为 `user.UserService`。当前控制器按资源调用 `NewV1()`，路由见 [router/admin](../../../apps/server/internal/router/admin/)。
+
 日期：2026-12-08 状态：方案待定，代码未改 基线：`feat/goframe` 的 `da449660f`
 
 > 2026-12-10 补记：已实施，现状见 [设计方案索引](README.md)。
@@ -487,7 +489,7 @@ graph BT
 
 | 文件 | 行数 | 处理 |
 | --- | --: | --- |
-| `account_mfa_reset.go` | 126 | sUser.ResetMfa 随 sUser 留在 user |
+| `account_mfa_reset.go` | 126 | UserService.ResetMfa 随 sUser 留在 user |
 | `account_mfa_self.go` | 245 | 整文件搬入 |
 | `account_remark.go` | 19 | 整文件搬入 |
 | `id_string.go` | 13 | 拆出到 batchids（包外）：stringifyInt64Slice<br>文件删除 |
@@ -526,7 +528,7 @@ graph BT
 | `Role().CurrentDataScope(ctx)` | `access.CurrentDataScope(ctx)` | agentmanager、content、diagnostic、flowcenter、jobcenter、member、exporttask |
 | `Role().CurrentDataScopeTx(ctx, tx)` | `access.CurrentDataScopeTx(ctx, tx)` | content、member、monitor、recycle |
 | `Role().ExtraDeptScopeIds(...)` | `access.ExtraDeptScopeIds(...)` | recycle |
-| `Role().CurrentFieldPolicy(ctx)` | `access.CurrentFieldPolicy(ctx)` | middleware、`controller/admin/system/field_access.go`、agentmanager、configcenter、tenant、tenant/backup、recycle |
+| `Role().CurrentFieldPolicy(ctx)` | `access.CurrentFieldPolicy(ctx)` | middleware、`controller/admin/common/session/session_v1_field_access.go`、agentmanager、configcenter、tenant、tenant/backup、recycle |
 | `Role().CurrentFieldPermissions(ctx)` | `access.CurrentFieldPermissions(ctx)` | member |
 | `Role().FieldPermissionCatalog()` | `access.FieldPermissionCatalog()` | 只在根包内 |
 | `sRole.currentDataScope`、`deptAndChildrenIds`、`expandDeptIdsWithChildren` | `access` 包内的未导出函数 | 只在根包内 |
@@ -614,15 +616,15 @@ graph BT
 
 | 文件 | 改为导入 |
 | --- | --- |
-| `controller/admin/common/attachment.go` | `attachment` |
-| `controller/admin/common/auth.go` | `auth`、`session` |
-| `controller/admin/common/auth_password_reset.go` | `auth` |
-| `controller/admin/common/identity_login.go` | `identity` |
-| `controller/admin/monitor/login_log.go`、`oper_log.go` | `auditlog` |
-| `controller/admin/monitor/online.go` | `session` |
-| `controller/admin/jobcenter/jobcenter.go` | `session` |
-| `controller/api/attachment/attachment.go` | `attachment`（该 controller 包自己也叫 `attachment`，必须用别名，见 4.8） |
-| `controller/api/config/config.go` | `openapi` |
+| `controller/admin/common/attachment/` | `attachment` |
+| `controller/admin/common/auth/` | `auth`、`session` |
+| `controller/admin/common/auth/auth_v1_password_reset.go` | `auth` |
+| `controller/admin/common/auth/auth_v1_identity_callback.go` | `identity` |
+| `controller/admin/monitor/loginlog/`、`controller/admin/monitor/operlog/` | `auditlog` |
+| `controller/admin/monitor/online/` | `session` |
+| `controller/admin/jobcenter/` | `session` |
+| `controller/api/attachment/attachment_v1_download.go` | `attachment`（该 controller 包自己也叫 `attachment`，必须用别名，见 4.8） |
+| `controller/api/config/` | `openapi` |
 
 ### 4.3 `api/admin/system`
 
@@ -630,7 +632,7 @@ graph BT
 
 ### 4.4 路由注册
 
-`internal/controller/admin/admin.go` 当时只聚合 controller（2026-12-09 已去掉这层聚合，路由直接引用各模块的控制器包），路由路径、中间件挂载都不变。`internal/cmd/boot.go` 里启动身份源同步工作器的一处 `systemservice.IdentitySource().Start(ctx)` 改为导入 `identity`。
+`internal/controller/admin/admin.go` 当时只聚合 controller（2026-12-09 已去掉这层聚合，路由直接引用各模块的控制器包），路由路径、中间件挂载都不变。`internal/cmd/boot.go` 里启动身份源同步工作器的一处 `identity.New().Start(ctx)` 改为导入 `identity`。
 
 ### 4.5 中间件和其他服务
 
@@ -824,7 +826,7 @@ git diff --check
 
 ### 8.2 三处合并
 
-**a）部门、岗位、员工合成 `org`。** 部门 `dept*.go` 509 行、岗位 `post.go` 172 行、员工 `employee*.go` 469 行。员工依赖部门；部门的 controller（`controller/admin/system/dept.go`）现在就同时调用部门服务和员工服务。分成三个包也没有环（依赖是 `employee → dept`），只是多两个很小的包。我建议合成一个 `org`。
+**a）部门、岗位、员工合成 `org`。** 部门 `dept*.go` 509 行、岗位 `post.go` 172 行、员工 `employee*.go` 469 行。员工依赖部门；部门的 controller（`controller/admin/system/dept/`）现在就同时调用部门服务和员工服务。分成三个包也没有环（依赖是 `employee → dept`），只是多两个很小的包。我建议合成一个 `org`。
 
 **b）登录日志、操作日志合成 `auditlog`。** 两者加起来约 857 行，都只依赖 `access`，前端都在「监控」菜单下。分开的话操作日志不能叫 `operlog`（`internal/library/operlog` 已存在，是业务写操作日志用的入口），要另起名。我建议合成。
 

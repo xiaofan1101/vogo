@@ -10,7 +10,7 @@ import PaymentConfig from '../index.vue';
 const api = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('#/api/platform/commerce', () => ({
   getCommercePaymentConfigApi: api.list,
-  saveCommercePaymentConfigApi: vi.fn(),
+  updateCommercePaymentConfigApi: vi.fn(),
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/components/business-data-view.vue', () => ({

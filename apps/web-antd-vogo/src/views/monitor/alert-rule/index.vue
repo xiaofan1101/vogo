@@ -10,12 +10,13 @@ import { useAccess } from '@vben/access';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createAlertRuleApi,
   deleteAlertRuleApi,
   getAlertRuleListApi,
-  saveAlertRuleApi,
   setAlertRuleStatusApi,
   silenceAlertRuleApi,
   testAlertChannelApi,
+  updateAlertRuleApi,
 } from '#/api/monitor/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
@@ -202,7 +203,10 @@ async function saveRule() {
   }
   saving.value = true;
   try {
-    await saveAlertRuleApi({ ...form, receivers });
+    const { id: recordId, ...writeFields } = { ...form, receivers };
+    await (recordId
+      ? updateAlertRuleApi({ ...writeFields, id: recordId })
+      : createAlertRuleApi(writeFields));
     message.success($t('operations.common.operationSuccess'));
     editOpen.value = false;
     await refresh();

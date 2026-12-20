@@ -35,11 +35,11 @@ func TestRoleAssignedStepUsesTheRolesCurrentMembersPostgres(t *testing.T) {
 		c := validConfig()
 		c.Steps[0].AssigneeType = "roles"
 		c.Steps[0].RoleIDs = []string{fmt.Sprint(role)}
-		id, e := FlowCenter().SaveDefinition(ctx, fm.DefinitionInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: "角色审批", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
+		id, e := New().CreateDefinition(ctx, fm.DefinitionCreateInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: "角色审批", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
 		if e != nil {
 			return e
 		}
-		if e = FlowCenter().Publish(ctx, id, 1); e != nil {
+		if e = New().Publish(ctx, id, 1); e != nil {
 			return e
 		}
 
@@ -47,7 +47,7 @@ func TestRoleAssignedStepUsesTheRolesCurrentMembersPostgres(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		d, e := FlowCenter().Detail(ctx, instance)
+		d, e := New().Detail(ctx, instance)
 		if e != nil {
 			return e
 		}
@@ -71,7 +71,7 @@ func TestRoleAssignedStepUsesTheRolesCurrentMembersPostgres(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		d, e = FlowCenter().Detail(ctx, expired)
+		d, e = New().Detail(ctx, expired)
 		if e != nil {
 			return e
 		}

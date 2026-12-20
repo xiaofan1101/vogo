@@ -29,11 +29,11 @@ func TestPortalLoginLocksTheSourceAfterRepeatedFailuresPostgres(t *testing.T) {
 		}
 		attacker := clientFor()
 		username, password := fmt.Sprintf("lock_member_%d", snowflake.GenID()), "Lock-Member-5148!"
-		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
+		if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
 			return err
 		}
 		login := func(ctx context.Context, password string) error {
-			_, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: username, Password: password})
+			_, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: username, Password: password})
 			return err
 		}
 		locked := func(err error) bool { return err != nil && strings.Contains(err.Error(), "登录失败次数过多") }
@@ -54,7 +54,7 @@ func TestPortalLoginLocksTheSourceAfterRepeatedFailuresPostgres(t *testing.T) {
 			return err
 		}
 		newPassword := "Lock-Member-Reset-7261!"
-		if err := Member().ResetPassword(ctx, memberID.Int64(), newPassword); err != nil {
+		if err := NewMemberService().ResetPassword(ctx, memberID.Int64(), newPassword); err != nil {
 			return err
 		}
 		if err := login(attacker, newPassword); err != nil {

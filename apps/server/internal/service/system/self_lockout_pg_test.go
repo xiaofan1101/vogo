@@ -27,8 +27,10 @@ import (
 func TestAdministratorCannotDeleteOrDisableTheirOwnAccountPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		for name, attempt := range map[string]func() error{
-			"delete":  func() error { return systemuser.User().Delete(ctx, []int64{f.Actor, f.User}) },
-			"disable": func() error { return systemuser.User().SetStatus(ctx, []int64{f.User, f.Actor}, consts.StatusDisabled) },
+			"delete": func() error { return systemuser.Default().Delete(ctx, []int64{f.Actor, f.User}) },
+			"disable": func() error {
+				return systemuser.Default().SetStatus(ctx, []int64{f.User, f.Actor}, consts.StatusDisabled)
+			},
 			"edit": func() error {
 				var actor struct {
 					Username string `json:"username"`
@@ -37,7 +39,7 @@ func TestAdministratorCannotDeleteOrDisableTheirOwnAccountPostgres(t *testing.T)
 				if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor}).Fields("username,real_name").Scan(&actor); err != nil {
 					return err
 				}
-				return systemuser.User().Edit(ctx, &model.UserEditInput{Id: f.Actor, Username: actor.Username, RealName: actor.RealName, Status: consts.StatusDisabled})
+				return systemuser.Default().Update(ctx, &model.UserUpdateInput{Id: f.Actor, UserCreateInput: model.UserCreateInput{Username: actor.Username, RealName: actor.RealName, Status: consts.StatusDisabled}})
 			},
 		} {
 			if err := attempt(); err == nil || !strings.Contains(err.Error(), "当前登录账号") {
@@ -74,11 +76,11 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		edit := model.UserEditInput{Id: f.Actor, Username: self["username"].String(), RealName: self["real_name"].String(), Status: self["status"].Int(), RoleIds: []int64{ownRole.Int64()}}
-		if err := systemuser.User().Edit(ctx, &edit); err == nil || !strings.Contains(err.Error(), "自己的管理员角色") {
+		edit := model.UserUpdateInput{Id: f.Actor, UserCreateInput: model.UserCreateInput{Username: self["username"].String(), RealName: self["real_name"].String(), Status: self["status"].Int(), RoleIds: []int64{ownRole.Int64()}}}
+		if err := systemuser.Default().Update(ctx, &edit); err == nil || !strings.Contains(err.Error(), "自己的管理员角色") {
 			return fmt.Errorf("dropping your last administrator role must be rejected, got %v", err)
 		}
-		if err := systemrole.Role().RemoveMembers(ctx, adminRole, []int64{f.Actor}); err == nil || !strings.Contains(err.Error(), "自己的管理员角色") {
+		if err := systemrole.New().RemoveMembers(ctx, adminRole, []int64{f.Actor}); err == nil || !strings.Contains(err.Error(), "自己的管理员角色") {
 			return fmt.Errorf("leaving your last administrator role must be rejected, got %v", err)
 		}
 
@@ -95,7 +97,7 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: ownRole.Int64(), TenantId: consts.DefaultTenantId}).Data(do.AdminRole{DataScope: systemaccess.DataScopeDeptAndChildren}).Update(); err != nil {
 			return err
 		}
-		if err := systemuser.User().SetDept(ctx, []int64{f.Actor}, child); err == nil || !strings.Contains(err.Error(), "自己的部门") {
+		if err := systemuser.Default().SetDept(ctx, []int64{f.Actor}, child); err == nil || !strings.Contains(err.Error(), "自己的部门") {
 			return fmt.Errorf("a scoped operator moving their own department must be rejected, got %v", err)
 		}
 
@@ -123,12 +125,12 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: tenant, RoleId: tenantAdmin, MenuId: menu}).Insert(); err != nil {
 			return err
 		}
-		role := model.RoleEditInput{Id: tenantAdmin, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, DataScope: systemaccess.DataScopeSelf, Status: 1}
-		if err := systemrole.Role().Edit(ctx, &role); err == nil || !strings.Contains(err.Error(), "租户管理员角色") {
+		role := model.RoleUpdateInput{Id: tenantAdmin, RoleCreateInput: model.RoleCreateInput{Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, DataScope: systemaccess.DataScopeSelf, Status: 1}}
+		if err := systemrole.New().Update(ctx, &role); err == nil || !strings.Contains(err.Error(), "租户管理员角色") {
 			return fmt.Errorf("narrowing the tenant administrator's data scope must be rejected, got %v", err)
 		}
 		role.DataScope, role.MenuIds = systemaccess.DataScopeAll, []int64{}
-		if err := systemrole.Role().Edit(ctx, &role); err == nil || !strings.Contains(err.Error(), "租户管理员角色") {
+		if err := systemrole.New().Update(ctx, &role); err == nil || !strings.Contains(err.Error(), "租户管理员角色") {
 			return fmt.Errorf("removing the tenant administrator's menus must be rejected, got %v", err)
 		}
 		return nil

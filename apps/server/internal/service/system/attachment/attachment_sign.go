@@ -20,7 +20,7 @@ import (
 )
 
 // SignUrl 生成文件管理页使用的临时链接；disposition 为 inline 时预览安全类型，空值、未知值都按下载处理并保留原文件名。
-func (s *sAttachment) SignUrl(ctx context.Context, id int64, disposition string) (*model.AttachmentSignURLOutput, error) {
+func (s *Service) SignUrl(ctx context.Context, id int64, disposition string) (*model.AttachmentSignURLOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 	if tenantId == "" {
 		return nil, inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
@@ -38,7 +38,7 @@ func (s *sAttachment) SignUrl(ctx context.Context, id int64, disposition string)
 }
 
 // SignUrlForTenant 获取指定租户附件的临时访问地址，供已完成租户校验的内部服务使用。
-func (s *sAttachment) SignUrlForTenant(ctx context.Context, tenantId string, id int64) (*model.AttachmentSignURLOutput, error) {
+func (s *Service) SignUrlForTenant(ctx context.Context, tenantId string, id int64) (*model.AttachmentSignURLOutput, error) {
 	if strings.TrimSpace(tenantId) == "" {
 		return nil, inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
 	}
@@ -54,7 +54,7 @@ func (s *sAttachment) SignUrlForTenant(ctx context.Context, tenantId string, id 
 }
 
 // OpenForTenant 打开指定租户附件内容，供已完成业务授权校验的内部下载接口流式返回。
-func (s *sAttachment) OpenForTenant(ctx context.Context, tenantId string, id int64) (*attachmentReadStream, error) {
+func (s *Service) OpenForTenant(ctx context.Context, tenantId string, id int64) (*attachmentReadStream, error) {
 	if strings.TrimSpace(tenantId) == "" || id <= 0 {
 		return nil, inputerror.New(consts.CodeParamInvalid, "attachment.params_invalid")
 	}
@@ -70,7 +70,7 @@ func (s *sAttachment) OpenForTenant(ctx context.Context, tenantId string, id int
 }
 
 // OpenAttachmentTarget 打开已加载并完成授权的附件对象；调用方负责关闭返回的流。
-func (s *sAttachment) OpenAttachmentTarget(ctx context.Context, tenantId string, target AttachmentSignTarget) (*attachmentReadStream, error) {
+func (s *Service) OpenAttachmentTarget(ctx context.Context, tenantId string, target AttachmentSignTarget) (*attachmentReadStream, error) {
 	if strings.EqualFold(target.Driver, "local") {
 		path, err := ResolveLocalAttachmentDownloadPath(target.Locator.Path, target.Locator.LocalRoot, tenantId)
 		if err != nil {
@@ -110,7 +110,7 @@ func (s *sAttachment) OpenAttachmentTarget(ctx context.Context, tenantId string,
 
 // SignURLsForTenant 批量生成指定租户附件的临时访问地址。
 // 附件与 locator 在同一个短事务内加载，云凭据在事务提交后按驱动解析一次。
-func (s *sAttachment) SignURLsForTenant(ctx context.Context, tenantId string, ids []int64) (map[int64]*model.AttachmentSignURLOutput, error) {
+func (s *Service) SignURLsForTenant(ctx context.Context, tenantId string, ids []int64) (map[int64]*model.AttachmentSignURLOutput, error) {
 	if strings.TrimSpace(tenantId) == "" {
 		return nil, inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
 	}
@@ -129,7 +129,7 @@ func (s *sAttachment) SignURLsForTenant(ctx context.Context, tenantId string, id
 	return signAttachmentSignTargets(ctx, tenantId, targets, ResolveStorageCredentials)
 }
 
-func (s *sAttachment) loadAuthorizedAttachmentSignTargetTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (AttachmentSignTarget, error) {
+func (s *Service) loadAuthorizedAttachmentSignTargetTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (AttachmentSignTarget, error) {
 	if err := s.authorizeAttachmentTx(ctx, tx, tenantId, id); err != nil {
 		return AttachmentSignTarget{}, err
 	}
@@ -137,7 +137,7 @@ func (s *sAttachment) loadAuthorizedAttachmentSignTargetTx(ctx context.Context, 
 }
 
 // authorizeAttachmentTx 文件管理只能操作数据范围内上传人的文件；系统生成的导出文件从登记起就只能在导出任务里下载。
-func (s *sAttachment) authorizeAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) error {
+func (s *Service) authorizeAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) error {
 	checkCreatorAccess := s.checkCreatorAccess
 	if checkCreatorAccess == nil {
 		checkCreatorAccess = systemaccess.CheckCreatorDataScopeAccessTx
@@ -151,7 +151,7 @@ func (s *sAttachment) authorizeAttachmentTx(ctx context.Context, tx gdb.TX, tena
 	return denySystemGeneratedAttachmentTx(ctx, tx, tenantId, id)
 }
 
-func (s *sAttachment) loadAttachmentSignTargetTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (AttachmentSignTarget, error) {
+func (s *Service) loadAttachmentSignTargetTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (AttachmentSignTarget, error) {
 	targets, err := s.loadAttachmentSignTargetsTx(ctx, tx, tenantId, []int64{id})
 	if err != nil {
 		return AttachmentSignTarget{}, err
@@ -162,7 +162,7 @@ func (s *sAttachment) loadAttachmentSignTargetTx(ctx context.Context, tx gdb.TX,
 	return targets[0], nil
 }
 
-func (s *sAttachment) loadAttachmentSignTargetsTx(ctx context.Context, tx gdb.TX, tenantId string, ids []int64) ([]AttachmentSignTarget, error) {
+func (s *Service) loadAttachmentSignTargetsTx(ctx context.Context, tx gdb.TX, tenantId string, ids []int64) ([]AttachmentSignTarget, error) {
 	var attachments []struct {
 		Id       int64  `json:"id"`
 		Name     string `json:"name"`
@@ -226,7 +226,7 @@ func AttachmentLocatorSnapshotsTx(ctx context.Context, tx gdb.TX, tenantId strin
 	return locatorByAttachment, nil
 }
 
-func (s *sAttachment) signAttachmentSignTarget(ctx context.Context, tenantId string, target AttachmentSignTarget) (*model.AttachmentSignURLOutput, error) {
+func (s *Service) signAttachmentSignTarget(ctx context.Context, tenantId string, target AttachmentSignTarget) (*model.AttachmentSignURLOutput, error) {
 	outputs, err := signAttachmentSignTargets(ctx, tenantId, []AttachmentSignTarget{target}, ResolveStorageCredentials)
 	if output := outputs[target.ID]; output != nil {
 		return output, err
@@ -235,7 +235,7 @@ func (s *sAttachment) signAttachmentSignTarget(ctx context.Context, tenantId str
 }
 
 // presignAttachmentTarget 按附件上传时的存储位置生成限时地址，要求存储按附件的下载方式和内容类型响应。
-func presignAttachmentTarget(ctx context.Context, target AttachmentSignTarget, creds storageCredentials, expires int64) (string, error) {
+func presignAttachmentTarget(ctx context.Context, target AttachmentSignTarget, creds StorageCredentials, expires int64) (string, error) {
 	if err := validateAttachmentObjectLocator(target.Locator); err != nil {
 		return "", err
 	}
@@ -248,7 +248,7 @@ func presignAttachmentTarget(ctx context.Context, target AttachmentSignTarget, c
 }
 
 // objectStore 按附件定位快照建立对象存储客户端；测试替换成模拟存储。
-func (s *sAttachment) objectStore(ctx context.Context, locator AttachmentObjectLocator) (objectstore.Store, error) {
+func (s *Service) objectStore(ctx context.Context, locator AttachmentObjectLocator) (objectstore.Store, error) {
 	if s.newObjectStore != nil {
 		return s.newObjectStore(ctx, locator)
 	}
@@ -256,10 +256,10 @@ func (s *sAttachment) objectStore(ctx context.Context, locator AttachmentObjectL
 }
 
 // attachmentCredentialResolver 按附件定位快照记录的存储配置取凭据。
-type attachmentCredentialResolver func(context.Context, AttachmentObjectLocator) (storageCredentials, error)
+type attachmentCredentialResolver func(context.Context, AttachmentObjectLocator) (StorageCredentials, error)
 
 type attachmentCredentialResolution struct {
-	Credentials storageCredentials
+	Credentials StorageCredentials
 	Err         error
 }
 

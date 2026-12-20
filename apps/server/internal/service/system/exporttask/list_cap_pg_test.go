@@ -42,7 +42,7 @@ func TestExportTaskListTotalStopsAtTheListCapPostgres(t *testing.T) {
 		}
 
 		for _, all := range []bool{false, true} {
-			list, err := ExportTask().List(ctx, &model.ExportTaskListInput{Page: 1, PageSize: 100, All: all})
+			list, err := New().List(ctx, &model.ExportTaskListInput{Page: 1, PageSize: 100, All: all})
 			if err != nil {
 				return err
 			}
@@ -53,10 +53,10 @@ func TestExportTaskListTotalStopsAtTheListCapPostgres(t *testing.T) {
 				t.Fatalf("all=%v: a task of a deleted user must stay hidden", all)
 			}
 		}
-		if _, err := ExportTask().Detail(ctx, hidden); errorKey(err) != "export.task_not_found" {
+		if _, err := New().Detail(ctx, hidden); errorKey(err) != "export.task_not_found" {
 			t.Fatalf("a task of a deleted user must not be found, got %v", err)
 		}
-		if _, err := ExportTask().List(ctx, &model.ExportTaskListInput{Page: pgmodel.ListTotalCap/100 + 1, PageSize: 100, All: true}); err == nil {
+		if _, err := New().List(ctx, &model.ExportTaskListInput{Page: pgmodel.ListTotalCap/100 + 1, PageSize: 100, All: true}); err == nil {
 			t.Fatal("a page beyond the list cap must be rejected")
 		}
 		return nil

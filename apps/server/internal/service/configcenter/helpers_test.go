@@ -136,7 +136,7 @@ func TestClientDataCenterCandidatesPreferRequestedThenDefault(t *testing.T) {
 
 func TestClientAppBindingIsCheckedBeforeConfigurationLookup(t *testing.T) {
 	identity := model.ConfigCenterClientIdentity{AppCode: "order-service"}
-	_, err := serviceInstance.clientConfigInTenant(context.Background(), nil, identity, model.ConfigCenterClientConfigInput{AppCode: "billing-service"})
+	_, err := New().clientConfigInTenant(context.Background(), nil, identity, model.ConfigCenterClientConfigInput{AppCode: "billing-service"})
 	if err == nil {
 		t.Fatal("mismatched app id must be rejected")
 	}
@@ -171,7 +171,7 @@ func TestRenderClientRawConfig(t *testing.T) {
 
 // 命名空间不支持 XML 格式：原始配置以同源 XML 文档返回时可执行脚本。
 func TestNamespaceSaveRejectsXMLFormat(t *testing.T) {
-	_, err := ConfigCenter().namespaceSaveLocked(context.Background(), nil, model.ConfigCenterNamespaceSaveInput{ClusterId: 1, Name: "application", Format: "xml"})
+	_, err := New().namespaceCreateLocked(context.Background(), nil, model.ConfigCenterNamespaceCreateInput{ClusterId: 1, Name: "application", Format: "xml"})
 	if err == nil || !strings.Contains(err.Error(), "命名空间格式仅支持") {
 		t.Fatalf("xml namespace format must be rejected, got %v", err)
 	}

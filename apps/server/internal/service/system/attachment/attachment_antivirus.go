@@ -26,7 +26,7 @@ var (
 
 // configuredUploadScanner 按系统配置里的病毒扫描设置（平台级）创建 clamd 扫描器；每次上传时读取，改了立即生效。
 func configuredUploadScanner(ctx context.Context) (antivirus.Scanner, error) {
-	config, err := systemconfig.Config().AntivirusConfig(ctx)
+	config, err := configSvc.AntivirusConfig(ctx)
 	if err != nil || !config.Enabled {
 		return nil, err
 	}
@@ -39,7 +39,7 @@ func configuredUploadScanner(ctx context.Context) (antivirus.Scanner, error) {
 
 // scanUploadedSource 在写入存储之前扫描用户上传的文件。系统生成的文件（导出）和迁移复制的已有附件不扫描。
 // 扫描器不可用、超时或文件超过扫描上限时拒绝上传（fail-closed）；返回的错误是给用户看的提示，原因记在服务端日志。
-func (s *sAttachment) scanUploadedSource(ctx context.Context, source AttachmentUploadSource) error {
+func (s *Service) scanUploadedSource(ctx context.Context, source AttachmentUploadSource) error {
 	if source.GeneratedByServer || source.Relocating {
 		return nil
 	}
@@ -77,3 +77,5 @@ func scanAttachmentSource(ctx context.Context, scanner antivirus.Scanner, source
 	defer reader.Close()
 	return scanner.Scan(ctx, reader, source.Size)
 }
+
+var configSvc = systemconfig.New()

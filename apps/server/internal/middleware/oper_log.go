@@ -445,7 +445,7 @@ func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
 		return true
 	}
 	def, _ := systemconfig.DefinitionFor("sys.log.module")
-	value := systemconfig.Config().RuntimeString(ctx, "sys.log.module", def.Default)
+	value := configSvc.RuntimeString(ctx, "sys.log.module", def.Default)
 	for _, item := range strings.Split(value, ",") {
 		if strings.TrimSpace(item) == module {
 			return true
@@ -461,7 +461,7 @@ func sanitizeOperationBody(path, body string) string {
 		return safelog.RedactedPayloadValue
 	}
 	// Custom bot URLs embed the credential in a path or query, not a secret key.
-	if normalizedPath == "/admin/notification-center/channels/save" {
+	if normalizedPath == "/admin/notification-center/channels/update" {
 		if fields, ok := data.(map[string]any); ok {
 			for key := range fields {
 				if safelog.NormalizeKey(key) == "endpoint" {

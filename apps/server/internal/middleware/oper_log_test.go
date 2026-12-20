@@ -13,7 +13,7 @@ import (
 func TestNotificationChannelAuditRedactsCredentialURLs(t *testing.T) {
 	for _, key := range []string{"endpoint", "Endpoint", "ENDPOINT", "end_point"} {
 		body := strings.ReplaceAll(`{"channel":"lark","$KEY":"https://open.feishu.cn/open-apis/bot/v2/hook/private-hook","token":"private-token","secret":"private-sign","targetName":"Operations"}`, "$KEY", key)
-		got := sanitizeOperationBody("/api/v1/admin/notification-center/channels/save", body)
+		got := sanitizeOperationBody("/api/v1/admin/notification-center/channels/update", body)
 		if strings.Contains(got, "private-") || !strings.Contains(got, "Operations") {
 			t.Fatalf("notification audit leaked credentials or lost safe metadata: %s", got)
 		}
@@ -36,7 +36,7 @@ func TestDefaultAuditModulesMatchAdminRoutes(t *testing.T) {
 			t.Fatalf("default audit modules must include %s", required)
 		}
 	}
-	// 登录相关、锁屏图片和偏好的路由免权限（isPermissionExemptRoute），不在权限表里。
+	// 登录相关、锁屏图片和偏好的路由免权限（IsPermissionExemptRoute），不在权限表里。
 	routes := map[string]bool{"auth": true, "lock-screen": true}
 	for route := range permissionRules {
 		path := strings.TrimPrefix(strings.SplitN(route, " ", 2)[1], "/admin/")
@@ -82,7 +82,7 @@ func TestSanitizeOperationBodyRedactsAgentManagerPrivateKeysAndSettings(t *testi
 		"settings":{"endpoint":"https://example.test","accessKey":"agent-setting-secret"},
 		"secretSettings":[{"key":"runtime.token","provider":"gcp","value":"runtime-secret","ciphertext":"safe-kms-ciphertext","authConfig":{"credentialsJson":"cloud-credential-json","accessKeyId":"cloud-access-id"}}]
 	}`
-	got := sanitizeOperationBody("/api/v1/admin/agent-manager/certificate-authorities/save", body)
+	got := sanitizeOperationBody("/api/v1/admin/agent-manager/certificate-authorities/create", body)
 	for _, secret := range []string{"BEGIN PRIVATE KEY", "agent-setting-secret", "runtime-secret", "cloud-credential-json", "cloud-access-id"} {
 		if strings.Contains(got, secret) {
 			t.Fatalf("Agent Manager operation log leaked %q: %s", secret, got)
@@ -106,7 +106,7 @@ func TestOperationLogStoredBodyRedactsPlatformPrivateKeysRecursively(t *testing.
 	}{
 		{
 			name: "agent gateway certificate",
-			path: "/api/v1/admin/platform/agent-manager/gateway-certificate/save",
+			path: "/api/v1/admin/platform/agent-manager/gateway-certificate/update",
 			body: `{
 				"certificatePem":"public-server-certificate",
 				"privateKeyPem":"gateway-private-key",
@@ -118,7 +118,7 @@ func TestOperationLogStoredBodyRedactsPlatformPrivateKeysRecursively(t *testing.
 		},
 		{
 			name: "payment provider",
-			path: "/api/v1/admin/platform/commerce/payment/config/save",
+			path: "/api/v1/admin/platform/commerce/payment/config/update",
 			body: `{
 				"code":"wechat",
 				"privateKey":"provider-private-key",
@@ -149,7 +149,7 @@ func TestOperationLogStoredBodyRedactsPlatformPrivateKeysRecursively(t *testing.
 
 func TestSanitizeOperationBodyFailsClosedForMalformedAgentManagerPayload(t *testing.T) {
 	body := `{"privateKeyPem":"-----BEGIN PRIVATE KEY----- secret"`
-	if got := sanitizeOperationBody("/api/v1/admin/agent-manager/certificate-authorities/save", body); got != "***" {
+	if got := sanitizeOperationBody("/api/v1/admin/agent-manager/certificate-authorities/create", body); got != "***" {
 		t.Fatalf("malformed Agent Manager body must fail closed, got %q", got)
 	}
 }
@@ -204,14 +204,14 @@ func TestSanitizeOperationBodyRedactsJobCenterExecutableAndResultPayloads(t *tes
 
 func TestSanitizeOperationBodyDoesNotLogMalformedJobCenterPayload(t *testing.T) {
 	body := `{"handlerParams":{"Authorization":"Bearer secret"}`
-	if got := sanitizeOperationBody("/api/v1/admin/job-center/jobs/save", body); got != "***" {
+	if got := sanitizeOperationBody("/api/v1/admin/job-center/jobs/create", body); got != "***" {
 		t.Fatalf("malformed job-center body must fail closed, got %q", got)
 	}
 }
 
 func TestSanitizeOperationBodyFailsClosedForEveryMalformedJSONPayload(t *testing.T) {
 	body := `{"password":"must-not-enter-log"`
-	if got := sanitizeOperationBody("/api/v1/admin/user/edit", body); got != "***" {
+	if got := sanitizeOperationBody("/api/v1/admin/user/create", body); got != "***" {
 		t.Fatalf("malformed JSON must fail closed, got %q", got)
 	}
 }
@@ -222,7 +222,7 @@ func TestOperationLogParamsAreShortenedPerValue(t *testing.T) {
 	for index := range 300 {
 		ids = append(ids, index)
 	}
-	got := operationLogParamsBody("/api/v1/admin/user/edit", map[string]any{
+	got := operationLogParamsBody("/api/v1/admin/user/create", map[string]any{
 		"aaa": strings.Repeat("x", 3*operationLogReadLimitBytes), "ids": ids, "password": "must-not-enter-log", "username": "kept",
 	})
 	if len(got) > operationLogStoreLimitBytes || strings.Contains(got, "must-not-enter-log") {
@@ -277,9 +277,9 @@ func TestSanitizeOperationBodyRedactsWebhookReceiversOnEveryPath(t *testing.T) {
 		path string
 		body string
 	}{
-		{"/api/v1/admin/monitor/alert-rules/save", `{"name":"CPU","channels":["webhook","email"],"receivers":["https://hooks.example.com/services/private-path","ops@example.com"]}`},
+		{"/api/v1/admin/monitor/alert-rules/create", `{"name":"CPU","channels":["webhook","email"],"receivers":["https://hooks.example.com/services/private-path","ops@example.com"]}`},
 		{"/api/v1/admin/monitor/alert-rules/test-channel", `{"channel":"webhook","receiver":"https://hooks.example.com/services/private-path"}`},
-		{"/api/v1/admin/job-center/alert-rules/save", `{"name":"CPU","channel":"webhook","receivers":["https://hooks.example.com/services/private-path"]}`},
+		{"/api/v1/admin/job-center/alert-rules/create", `{"name":"CPU","channel":"webhook","receivers":["https://hooks.example.com/services/private-path"]}`},
 		{"/api/v1/admin/example/save", `{"name":"CPU","channel":"webhook","webhookUrl":"https://hooks.example.com/services/private-path","nested":{"Webhook_Endpoint":"https://hooks.example.com/services/private-path"}}`},
 	}
 	for _, tt := range tests {
@@ -349,7 +349,7 @@ func TestSecurityContactAuditNeverStoresCodeOrPassword(t *testing.T) {
 }
 
 func TestOperatorCodeNeverAppearsInOperationBody(t *testing.T) {
-	for _, path := range []string{"/admin/user/edit", "/admin/role/permissions", "/admin/menu/status", "/admin/identity-source/status", "/admin/identity-source/revoke", "/admin/platform/tenant/admin-password/reset"} {
+	for _, path := range []string{"/admin/user/create", "/admin/role/permissions/create", "/admin/menu/status", "/admin/identity-source/status", "/admin/identity-source/revoke", "/admin/platform/tenant/admin-password/reset"} {
 		got := sanitizeOperationBody(path, `{"operatorCode":"private-confirmation","id":"42","nested":{"operator_code":"nested-confirmation"}}`)
 		if strings.Contains(got, "confirmation") || !strings.Contains(got, "42") {
 			t.Fatalf("password not redacted on %s", path)

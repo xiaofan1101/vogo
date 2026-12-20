@@ -99,7 +99,7 @@ func lockTenantArchiveTx(ctx context.Context, tx gdb.TX, tenantId string) error 
 
 // SetManualMaintenance 把租户设为维护（enabled）或解除维护。已经是要的状态时不变；有排队或进行中的备份、归档、恢复时不能解除。
 // 平台租户不能设为维护：平台管理员的写操作都在平台租户上。
-func (s *sTenantBackup) SetManualMaintenance(ctx context.Context, tenantId string, enabled bool) error {
+func (s *TenantBackupService) SetManualMaintenance(ctx context.Context, tenantId string, enabled bool) error {
 	if err := tenantvalidation.RejectPlatformTenant(tenantId, "tenant.platform_tenant_cannot_maintain"); err != nil {
 		return err
 	}
@@ -131,7 +131,7 @@ func (s *sTenantBackup) SetManualMaintenance(ctx context.Context, tenantId strin
 
 // SetPlatformMaintenance 让平台整体进入维护（enabled）或解除：平台租户以外的全部租户只能看、不能改。解除时如果有租户靠平台整体维护
 // 在做备份或恢复（这个租户没有单独设维护），拒绝解除，免得任务做到一半租户又能写了。
-func (s *sTenantBackup) SetPlatformMaintenance(ctx context.Context, enabled bool) error {
+func (s *TenantBackupService) SetPlatformMaintenance(ctx context.Context, enabled bool) error {
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, platformMaintenanceLock); err != nil {
 			return err

@@ -21,19 +21,19 @@ func TestHasPlatformSuperRoleCode(t *testing.T) {
 }
 
 func TestMenuButtonRequiresPermissionCode(t *testing.T) {
-	if err := validateMenuEditInput(&model.MenuEditInput{Type: systemaccess.MenuTypeButton, AuthCode: "  "}); err == nil {
+	if err := validateMenuEditInput(&model.MenuCreateInput{Type: systemaccess.MenuTypeButton, AuthCode: "  "}); err == nil {
 		t.Fatal("a permission button without a permission code grants nothing and must be rejected")
 	}
-	if err := validateMenuEditInput(&model.MenuEditInput{Type: systemaccess.MenuTypeButton, AuthCode: "system:user:add"}); err != nil {
+	if err := validateMenuEditInput(&model.MenuCreateInput{Type: systemaccess.MenuTypeButton, AuthCode: "system:user:add"}); err != nil {
 		t.Fatalf("button with a permission code must be accepted: %v", err)
 	}
-	if err := validateMenuEditInput(&model.MenuEditInput{Type: menuTypeMenu}); err != nil {
+	if err := validateMenuEditInput(&model.MenuCreateInput{Type: menuTypeMenu}); err != nil {
 		t.Fatalf("pages do not need a permission code: %v", err)
 	}
 }
 
 func TestMenuExternalAddressesAcceptOnlyWebPages(t *testing.T) {
-	invalid := []model.MenuEditInput{
+	invalid := []model.MenuCreateInput{
 		{Type: menuTypeMenu, Link: "javascript:alert(1)"},
 		{Type: menuTypeMenu, IframeSrc: "ftp://example.com/report"},
 		{Type: menuTypeMenu, Link: "https://example.com", IframeSrc: "https://example.com/embed"},
@@ -45,7 +45,7 @@ func TestMenuExternalAddressesAcceptOnlyWebPages(t *testing.T) {
 			t.Fatalf("menu address must be rejected: %+v", input)
 		}
 	}
-	for _, input := range []model.MenuEditInput{
+	for _, input := range []model.MenuCreateInput{
 		{Type: menuTypeMenu, Link: "https://example.com/docs"},
 		{Type: menuTypeMenu, IframeSrc: "http://grafana.internal/d/1"},
 	} {

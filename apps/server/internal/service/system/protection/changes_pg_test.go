@@ -64,7 +64,9 @@ func TestResetPasswordProtectionPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		reset := func(code string, ids ...int64) error { return user.User().ResetPassword(ctx, ids, newPassword, code) }
+		reset := func(code string, ids ...int64) error {
+			return user.Default().ResetPassword(ctx, ids, newPassword, code)
+		}
 		if err = reset("", f.User); err != nil {
 			return err
 		}
@@ -128,7 +130,7 @@ func TestLossOfLastPrivilegeRequiresConfirmationPostgres(t *testing.T) {
 					return err
 				}
 				edit := func(ctx context.Context, menus ...int64) error {
-					return role.Role().Edit(ctx, &model.RoleEditInput{Id: rid, Name: "权限回归", Code: code.String(), Status: 1, DataScope: 1, MenuIds: menus})
+					return role.New().Update(ctx, &model.RoleUpdateInput{Id: rid, RoleCreateInput: model.RoleCreateInput{Name: "权限回归", Code: code.String(), Status: 1, DataScope: 1, MenuIds: menus}})
 				}
 				if op == "permission" {
 					if err = edit(ctx, mid.Int64()); err != nil {
@@ -139,26 +141,26 @@ func TestLossOfLastPrivilegeRequiresConfirmationPostgres(t *testing.T) {
 					return tx.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 						switch op {
 						case "remove":
-							return role.Role().RemoveMembers(ctx, rid, []int64{id, other})
+							return role.New().RemoveMembers(ctx, rid, []int64{id, other})
 						case "permission":
 							return edit(ctx, []int64{}...)
 						case "disable":
-							return role.Role().SetStatus(ctx, []int64{rid}, consts.StatusDisabled)
+							return role.New().SetStatus(ctx, []int64{rid}, consts.StatusDisabled)
 						case "delete":
-							return role.Role().Delete(ctx, []int64{rid})
+							return role.New().Delete(ctx, []int64{rid})
 						case "user":
-							return user.User().Edit(ctx, &model.UserEditInput{Id: id, Username: fmt.Sprintf("grant_effect_%d", id), RealName: "授权影响", RoleIds: []int64{}, Status: 1})
+							return user.Default().Update(ctx, &model.UserUpdateInput{Id: id, UserCreateInput: model.UserCreateInput{Username: fmt.Sprintf("grant_effect_%d", id), RealName: "授权影响", RoleIds: []int64{}, Status: 1}})
 						case "menu-delete":
-							return menu.Menu().Delete(ctx, []int64{mid.Int64()})
+							return menu.New().Delete(ctx, []int64{mid.Int64()})
 						case "menu-edit":
-							var button model.MenuEditInput
+							var button model.MenuCreateInput
 							if err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Id: mid.Int64()}).Scan(&button); err != nil {
 								return err
 							}
 							button.AuthCode = "system:user:testRead"
-							return menu.Menu().Edit(ctx, &button)
+							return menu.New().Update(ctx, &model.MenuUpdateInput{Id: mid.Int64(), MenuCreateInput: button})
 						case "menu":
-							return menu.Menu().SetStatus(ctx, []int64{mid.Int64()}, consts.StatusDisabled)
+							return menu.New().SetStatus(ctx, []int64{mid.Int64()}, consts.StatusDisabled)
 						default:
 							panic(op)
 						}
@@ -187,7 +189,7 @@ func TestLossOfLastPrivilegeRequiresConfirmationPostgres(t *testing.T) {
 					return err
 				}
 				if op == "remove" {
-					if err = user.User().ResetPassword(ctx, []int64{id}, newPassword, ""); err != nil {
+					if err = user.Default().ResetPassword(ctx, []int64{id}, newPassword, ""); err != nil {
 						return fmt.Errorf("ordinary after removal: %w", err)
 					}
 				}
@@ -208,17 +210,17 @@ func TestProfileContactsRequireConfirmationPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(target).Data(g.Map{"email": profile.Email, "phone": profile.Phone, "email_verified_at": gtime.Now(), "phone_verified_at": gtime.Now()}).Update(); err != nil {
 			return err
 		}
-		if err := user.User().UpdateCurrentProfile(ctx, profile); err != nil {
+		if err := user.Default().UpdateCurrentProfile(ctx, profile); err != nil {
 			return err
 		}
 		if err := checkInbox(ctx, tx, f.Actor, 0); err != nil {
 			return err
 		}
 		profile.Email = "New@example.org"
-		if err := user.User().UpdateCurrentProfile(ctx, profile); gerror.Code(err).Code() != consts.CodeStepUpRequired {
+		if err := user.Default().UpdateCurrentProfile(ctx, profile); gerror.Code(err).Code() != consts.CodeStepUpRequired {
 			return fmt.Errorf("profile must challenge: %v", err)
 		}
-		if err = user.User().UpdateCurrentProfile(verified, profile); err != nil {
+		if err = user.Default().UpdateCurrentProfile(verified, profile); err != nil {
 			return err
 		}
 		row, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(target).Fields("email,email_verified_at,phone_verified_at").One()
@@ -231,7 +233,7 @@ func TestProfileContactsRequireConfirmationPostgres(t *testing.T) {
 		if err = checkInbox(ctx, tx, f.Actor, 1); err != nil {
 			return err
 		}
-		if err = user.User().Edit(ctx, &model.UserEditInput{Id: f.User, Username: f.Username, RealName: "普通", Status: 1, Email: "new-ordinary@example.org"}); err != nil {
+		if err = user.Default().Update(ctx, &model.UserUpdateInput{Id: f.User, UserCreateInput: model.UserCreateInput{Username: f.Username, RealName: "普通", Status: 1, Email: "new-ordinary@example.org"}}); err != nil {
 			return err
 		}
 		return checkInbox(ctx, tx, f.User, 0)
@@ -247,8 +249,8 @@ func TestRemovingIdentityMappingRequiresConfirmationPostgres(t *testing.T) {
 			return err
 		}
 		cfg := directory.Config{Kind: "oidc", AppID: "app", Secret: "secret", IssuerURL: "https://id.example", RedirectURL: "http://localhost:8888/admin/auth/identity-callback", AllowedGroups: []string{"staff"}, Federation: &directory.FederationConfig{AuthorizationURL: "https://id.example/authorize", TokenURL: "https://id.example/token", UserInfoURL: "https://id.example/me", Fields: directory.ClaimMapping{Subject: "/sub", Groups: "/groups"}}}
-		source := identity.IdentitySource()
-		id, err := source.Save(ctx, model.IdentitySourceInput{Name: "Permission mapping", Kind: "oidc", Status: 1, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: cfg,
+		source := identity.New()
+		id, err := source.Create(ctx, model.IdentitySourceCreateInput{Name: "Permission mapping", Kind: "oidc", Status: 1, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: cfg,
 			Mappings: []model.IdentityMapping{{ExternalGroup: "staff", RoleId: rid}}})
 		if err != nil {
 			return err
@@ -257,7 +259,7 @@ func TestRemovingIdentityMappingRequiresConfirmationPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		input := out.IdentitySourceInput
+		input := out.IdentitySourceUpdateInput
 		mapping, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Where(do.AdminIdentityMapping{TenantId: tenant, SourceId: id}).Fields("id").Value()
 		if err != nil {
 			return err
@@ -274,7 +276,7 @@ func TestRemovingIdentityMappingRequiresConfirmationPostgres(t *testing.T) {
 		}
 		input.Mappings = nil
 		save := func(ctx context.Context) error {
-			return tx.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error { _, err := source.Save(ctx, input); return err })
+			return tx.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error { _, err := source.Update(ctx, input); return err })
 		}
 		if err = save(ctx); gerror.Code(err).Code() != consts.CodeStepUpRequired {
 			return fmt.Errorf("removing mapping must challenge: %v", err)
@@ -319,7 +321,7 @@ func TestLargeRoleLossNotifiesEveryMemberPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = role.Role().SetStatus(verified, []int64{rid}, consts.StatusDisabled); err != nil {
+		if err = role.New().SetStatus(verified, []int64{rid}, consts.StatusDisabled); err != nil {
 			return err
 		}
 		n, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant}).WhereIn("user_id", ids).Fields("DISTINCT user_id").Array()
@@ -343,12 +345,12 @@ func TestEditingAdministratorContactsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		data := model.UserEditInput{Id: id, Username: fmt.Sprintf("grant_effect_%d", id), RealName: "新姓名", Status: 1}
-		if err = user.User().Edit(ctx, &data); err != nil {
+		data := model.UserUpdateInput{Id: id, UserCreateInput: model.UserCreateInput{Username: fmt.Sprintf("grant_effect_%d", id), RealName: "新姓名", Status: 1}}
+		if err = user.Default().Update(ctx, &data); err != nil {
 			return err
 		}
 		data.Phone = "13900000002"
-		if err = user.User().Edit(ctx, &data); gerror.Code(err).Code() != consts.CodeStepUpRequired {
+		if err = user.Default().Update(ctx, &data); gerror.Code(err).Code() != consts.CodeStepUpRequired {
 			return fmt.Errorf("editing a protected phone must challenge: %v", err)
 		}
 		if err = checkInbox(ctx, tx, id, 0); err != nil {
@@ -358,7 +360,7 @@ func TestEditingAdministratorContactsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = user.User().Edit(verified, &data); err != nil {
+		if err = user.Default().Update(verified, &data); err != nil {
 			return err
 		}
 		return checkInbox(ctx, tx, id, 1)

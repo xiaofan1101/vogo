@@ -28,11 +28,11 @@ func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
 		for _, channel := range []string{"telegram", "lark", "wecom", "dingtalk", "webhook"} {
 			config := model.NotificationChannelInput{Channel: channel, Status: 1, TargetName: "运维组", Token: "123456:fixture_token", ChatID: "-100123", Secret: "signing-secret"}
 			config.Endpoint = map[string]string{"lark": "https://open.feishu.cn/open-apis/bot/v2/hook/fixture-key", "wecom": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=fixture-key", "dingtalk": "https://oapi.dingtalk.com/robot/send?access_token=fixture-key", "webhook": "https://example.invalid/fixture-key"}[channel]
-			if err := NotificationCenter().SaveChannel(ctx, config); err != nil {
+			if err := NewNotificationCenterService().UpdateChannel(ctx, config); err != nil {
 				return err
 			}
 		}
-		items, err := NotificationCenter().Channels(ctx)
+		items, err := NewNotificationCenterService().Channels(ctx)
 		if err != nil {
 			return err
 		}
@@ -46,17 +46,17 @@ func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
 			}
 		}
 		title := fmt.Sprintf("shared-destination-%d", f.User)
-		in := &model.NoticeEditInput{Title: title, Content: "通知正文", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.Actor, f.User}, DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"inbox", "telegram", "lark", "wecom", "dingtalk", "webhook"}}}
-		if err := Notice().Edit(ctx, in); err != nil {
+		in := &model.NoticeCreateInput{Title: title, Content: "通知正文", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.Actor, f.User}, DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"inbox", "telegram", "lark", "wecom", "dingtalk", "webhook"}}}
+		if err := NewNoticeService().Create(ctx, in); err != nil {
 			return err
 		}
 		id, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: consts.DefaultTenantId, Title: title}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		in.Id = id.Int64()
+		updated := &model.NoticeUpdateInput{Id: id.Int64(), NoticeCreateInput: *in}
 		var rows []entity.NotificationDelivery
-		q := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, NoticeId: in.Id})
+		q := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, NoticeId: updated.Id})
 		if err := q.Scan(&rows); err != nil {
 			return err
 		}
@@ -71,7 +71,7 @@ func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
 				return err
 			}
 		}
-		if err := Notice().Edit(ctx, in); err != nil {
+		if err := NewNoticeService().Update(ctx, updated); err != nil {
 			return err
 		}
 		n, err := q.Clone().Count()
@@ -82,7 +82,7 @@ func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
 			return fmt.Errorf("edit republished group notification")
 		}
 		// Changing configuration never redirects already queued payloads.
-		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "new group", ChatID: "-999"}); err != nil {
+		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "new group", ChatID: "-999"}); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -102,12 +102,12 @@ func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
 			}
 		}
 		other := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
-		if _, _, err := NotificationCenter().Simulate(other, "telegram", "title", "body", "accepted"); err == nil {
+		if _, _, err := NewNotificationCenterService().Simulate(other, "telegram", "title", "body", "accepted"); err == nil {
 			return fmt.Errorf("unauthorized simulation allowed")
 		}
 		for _, channel := range []string{"inbox", "email", "sms", "telegram", "lark", "wecom", "dingtalk", "webhook"} {
 			for _, scenario := range []struct{ outcome, status string }{{"accepted", "sent"}, {"rejected", "failed"}, {"timeout", "unknown"}} {
-				status, request, err := NotificationCenter().Simulate(ctx, channel, "测试", "内容", scenario.outcome)
+				status, request, err := NewNotificationCenterService().Simulate(ctx, channel, "测试", "内容", scenario.outcome)
 				if err != nil {
 					return err
 				}
@@ -116,7 +116,7 @@ func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
 				}
 			}
 		}
-		if err := Notice().SetStatus(ctx, []int64{in.Id}, 2); err != nil {
+		if err := NewNoticeService().SetStatus(ctx, []int64{updated.Id}, 2); err != nil {
 			return err
 		}
 		n, err = q.Clone().Where("status", "cancelled").Count()
@@ -132,26 +132,26 @@ func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
 
 func TestNotificationMessageTemplatePermissionsAndPersistencePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		in := model.NotificationMessageTemplate{Code: fmt.Sprintf("fixture_%d", f.User), Name: "多渠道通知", Title: "你好 ${name}", Content: "${message}", Channels: []string{"inbox", "lark"}, Status: 1}
-		if err := NotificationCenter().SaveMessageTemplate(ctx, in); err != nil {
+		in := model.NotificationMessageTemplateCreateInput{Code: fmt.Sprintf("fixture_%d", f.User), Name: "多渠道通知", Title: "你好 ${name}", Content: "${message}", Channels: []string{"inbox", "lark"}, Status: 1}
+		if err := NewNotificationCenterService().CreateMessageTemplate(ctx, in); err != nil {
 			return err
 		}
-		items, total, err := NotificationCenter().MessageTemplates(ctx, in.Code, 1, 1, 20)
+		items, total, err := NewNotificationCenterService().MessageTemplates(ctx, in.Code, 1, 1, 20)
 		if err != nil {
 			return err
 		}
 		if total != 1 || len(items[0].Variables) != 2 || len(items[0].Channels) != 2 {
 			return fmt.Errorf("template did not roundtrip")
 		}
-		if err := NotificationCenter().SaveMessageTemplate(ctx, in); err == nil {
+		if err := NewNotificationCenterService().CreateMessageTemplate(ctx, in); err == nil {
 			return fmt.Errorf("duplicate code accepted")
 		}
-		in.Id = items[0].Id
-		in.Status = 2
-		if err := NotificationCenter().SaveMessageTemplate(ctx, in); err != nil {
+		updated := model.NotificationMessageTemplateUpdateInput{Id: items[0].Id, NotificationMessageTemplateCreateInput: in}
+		updated.Status = 2
+		if err := NewNotificationCenterService().UpdateMessageTemplate(ctx, updated); err != nil {
 			return err
 		}
-		_, total, err = NotificationCenter().MessageTemplates(ctx, in.Code, 1, 1, 20)
+		_, total, err = NewNotificationCenterService().MessageTemplates(ctx, updated.Code, 1, 1, 20)
 		if err != nil {
 			return err
 		}
@@ -159,10 +159,10 @@ func TestNotificationMessageTemplatePermissionsAndPersistencePostgres(t *testing
 			return fmt.Errorf("disabled template returned as active")
 		}
 		other := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
-		if err := NotificationCenter().SaveMessageTemplate(other, in); err == nil {
+		if err := NewNotificationCenterService().UpdateMessageTemplate(other, updated); err == nil {
 			return fmt.Errorf("template permission bypass")
 		}
-		if _, _, err := NotificationCenter().MessageTemplates(other, "", 0, 1, 20); err == nil {
+		if _, _, err := NewNotificationCenterService().MessageTemplates(other, "", 0, 1, 20); err == nil {
 			return fmt.Errorf("template read permission bypass")
 		}
 
@@ -198,11 +198,11 @@ func TestNotificationMessageTemplatePermissionsAndPersistencePostgres(t *testing
 // 发布之后改了渠道配置也不能让重试改投到新地址，否则已经排队的保密通知会被改道。
 func TestRetryingAFailedSharedChannelDeliveryKeepsItsDestinationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "运维组", Token: "123456:fixture_token", ChatID: "-100123"}); err != nil {
+		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "运维组", Token: "123456:fixture_token", ChatID: "-100123"}); err != nil {
 			return err
 		}
 		title := fmt.Sprintf("shared-retry-%d", f.User)
-		if err := Notice().Edit(ctx, &model.NoticeEditInput{Title: title, Content: "通知正文", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.User},
+		if err := NewNoticeService().Create(ctx, &model.NoticeCreateInput{Title: title, Content: "通知正文", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.User},
 			DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"inbox", "telegram"}}}); err != nil {
 			return err
 		}
@@ -210,7 +210,7 @@ func TestRetryingAFailedSharedChannelDeliveryKeepsItsDestinationPostgres(t *test
 		if err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, Title: title, Channel: "telegram"}).Scan(&row); err != nil {
 			return err
 		}
-		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "新群", Token: "123456:fixture_token", ChatID: "-999"}); err != nil {
+		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "新群", Token: "123456:fixture_token", ChatID: "-999"}); err != nil {
 			return err
 		}
 		if _, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, Id: row.Id}).
@@ -218,7 +218,7 @@ func TestRetryingAFailedSharedChannelDeliveryKeepsItsDestinationPostgres(t *test
 			return err
 		}
 
-		if err := NotificationCenter().Retry(ctx, row.Id); err != nil {
+		if err := NewNotificationCenterService().Retry(ctx, row.Id); err != nil {
 			return err
 		}
 

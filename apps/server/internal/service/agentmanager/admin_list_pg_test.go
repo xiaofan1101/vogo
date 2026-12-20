@@ -90,7 +90,7 @@ func TestDiagnosticListHidesDeletedOwnersAndPagesNewestFirstPostgres(t *testing.
 
 		var listed []int64
 		for page := 1; page <= 2; page++ {
-			list, err := AgentManager().DiagnosticList(ctx, agentmodel.DiagnosticListInput{PageInput: agentmodel.PageInput{Page: page, PageSize: 2}, RuntimeEnvironmentId: environment})
+			list, err := Default().DiagnosticList(ctx, agentmodel.DiagnosticListInput{PageInput: agentmodel.PageInput{Page: page, PageSize: 2}, RuntimeEnvironmentId: environment})
 			if err != nil {
 				return err
 			}
@@ -107,14 +107,14 @@ func TestDiagnosticListHidesDeletedOwnersAndPagesNewestFirstPostgres(t *testing.
 		if want := []int64{newest, newer, oldest}; !slices.Equal(listed, want) {
 			return fmt.Errorf("listed %v, want %v (newest first, same time by id descending)", listed, want)
 		}
-		hidden, err := AgentManager().DiagnosticList(ctx, agentmodel.DiagnosticListInput{PageInput: agentmodel.PageInput{Page: 1, PageSize: 10}, RuntimeEnvironmentId: deletedEnvironment})
+		hidden, err := Default().DiagnosticList(ctx, agentmodel.DiagnosticListInput{PageInput: agentmodel.PageInput{Page: 1, PageSize: 10}, RuntimeEnvironmentId: deletedEnvironment})
 		if err != nil {
 			return err
 		}
 		if hidden.Total != 0 || len(hidden.Items) != 0 {
 			return fmt.Errorf("samples of a deleted environment were listed: total=%d items=%d", hidden.Total, len(hidden.Items))
 		}
-		_, err = AgentManager().DiagnosticList(ctx, agentmodel.DiagnosticListInput{PageInput: agentmodel.PageInput{Page: 1001, PageSize: 10}})
+		_, err = Default().DiagnosticList(ctx, agentmodel.DiagnosticListInput{PageInput: agentmodel.PageInput{Page: 1001, PageSize: 10}})
 		return bizfixture.ExpectClientError(err, "common.list_page_beyond_cap")
 	})
 }
@@ -193,7 +193,7 @@ func TestNodeListShowsLiveNodesNewestFirstPostgres(t *testing.T) {
 			return err
 		}
 
-		list, err := AgentManager().NodeList(ctx, agentmodel.NodeListInput{PageInput: agentmodel.PageInput{Page: 1, PageSize: 10}, RuntimeEnvironmentId: environment})
+		list, err := Default().NodeList(ctx, agentmodel.NodeListInput{PageInput: agentmodel.PageInput{Page: 1, PageSize: 10}, RuntimeEnvironmentId: environment})
 		if err != nil {
 			return err
 		}
@@ -207,7 +207,7 @@ func TestNodeListShowsLiveNodesNewestFirstPostgres(t *testing.T) {
 		if want := []int64{newer, older}; list.Total != 2 || !slices.Equal(listed, want) {
 			return fmt.Errorf("listed %v (total %d), want %v", listed, list.Total, want)
 		}
-		orphans, err := AgentManager().NodeList(ctx, agentmodel.NodeListInput{PageInput: agentmodel.PageInput{Page: 1, PageSize: 10}, RuntimeEnvironmentId: deletedEnvironment})
+		orphans, err := Default().NodeList(ctx, agentmodel.NodeListInput{PageInput: agentmodel.PageInput{Page: 1, PageSize: 10}, RuntimeEnvironmentId: deletedEnvironment})
 		if err != nil {
 			return err
 		}

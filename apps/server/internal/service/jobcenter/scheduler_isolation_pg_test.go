@@ -38,7 +38,7 @@ func TestOneBrokenScheduledJobDoesNotStopTheTenantSchedulerPostgres(t *testing.T
 			return err
 		}
 		now := time.Now()
-		if err = JobCenter().scheduleDueJobsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
+		if err = Default().scheduleDueJobsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
 			return fmt.Errorf("one broken job must not fail the tenant's scheduling: %w", err)
 		}
 		if err = expectExecutionCountTx(ctx, tx, healthy, 1, "the healthy job must still be scheduled"); err != nil {

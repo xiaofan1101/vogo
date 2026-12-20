@@ -42,7 +42,7 @@ func TestExportTaskCreateLimitsUnfinishedTasksPostgres(t *testing.T) {
 			return err
 		}
 		create := func() (int64, error) {
-			return ExportTask().Create(ctx, &model.ExportTaskCreateInput{ExportType: "user", Query: map[string]any{}, ActorUserId: f.Actor, ActorSessionVersion: version})
+			return New().Create(ctx, &model.ExportTaskCreateInput{ExportType: "user", Query: map[string]any{}, ActorUserId: f.Actor, ActorSessionVersion: version})
 		}
 		const tooMany = "进行中的导出任务过多，请等待完成后再试"
 
@@ -63,7 +63,7 @@ func TestExportTaskCreateLimitsUnfinishedTasksPostgres(t *testing.T) {
 			Query: gjson.New(envelope), Status: "failed", CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
-		if err := ExportTask().Retry(ctx, failed, version); err == nil || !strings.Contains(err.Error(), tooMany) {
+		if err := New().Retry(ctx, failed, version); err == nil || !strings.Contains(err.Error(), tooMany) {
 			return fmt.Errorf("retrying must not queue beyond the user limit, got %v", err)
 		}
 		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: consts.DefaultTenantId, Id: ids[0]}).

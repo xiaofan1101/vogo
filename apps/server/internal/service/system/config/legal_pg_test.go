@@ -25,11 +25,11 @@ func legalVersionWithin(t *testing.T, version string, from, to time.Time) {
 func TestLegalDocumentsInheritPlatformAndVersionByUpdateTimePostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
-	platformDocs, err := Config().LegalDocumentsForTenant(platformCtx, consts.DefaultTenantId)
+	platformDocs, err := New().LegalDocumentsForTenant(platformCtx, consts.DefaultTenantId)
 	if err != nil {
 		t.Fatal(err)
 	}
-	docs, err := Config().LegalDocumentsForTenant(ctx, tenantID)
+	docs, err := New().LegalDocumentsForTenant(ctx, tenantID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,15 +39,15 @@ func TestLegalDocumentsInheritPlatformAndVersionByUpdateTimePostgres(t *testing.
 
 	// 平台修改隐私政策：未设置的租户读到平台的正文，版本是平台保存的时间。
 	before := time.Now()
-	if err = Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{LegalPrivacyPolicyKey: "## 平台隐私政策\n{{systemName}} 处理会员信息。"}}); err != nil {
+	if err = New().UpdateSettings(platformCtx, model.ConfigUpdateInput{Values: map[string]string{LegalPrivacyPolicyKey: "## 平台隐私政策\n{{systemName}} 处理会员信息。"}}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := Config().SaveSettings(platformCtx, model.ConfigSaveInput{Reset: []string{LegalPrivacyPolicyKey}}); err != nil {
+		if err := New().UpdateSettings(platformCtx, model.ConfigUpdateInput{Reset: []string{LegalPrivacyPolicyKey}}); err != nil {
 			t.Errorf("reset platform privacy policy: %v", err)
 		}
 	})
-	if docs, err = Config().LegalDocumentsForTenant(ctx, tenantID); err != nil {
+	if docs, err = New().LegalDocumentsForTenant(ctx, tenantID); err != nil {
 		t.Fatal(err)
 	}
 	if docs.PrivacyPolicy.Content != "## 平台隐私政策\n{{systemName}} 处理会员信息。" || docs.UserAgreement != platformDocs.UserAgreement {
@@ -58,17 +58,17 @@ func TestLegalDocumentsInheritPlatformAndVersionByUpdateTimePostgres(t *testing.
 
 	// 租户自定义用户协议：版本是租户保存的时间，隐私政策仍然继承平台。
 	before = time.Now()
-	if err = Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{LegalUserAgreementKey: "## 租户用户协议"}}); err != nil {
+	if err = New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{LegalUserAgreementKey: "## 租户用户协议"}}); err != nil {
 		t.Fatal(err)
 	}
-	if docs, err = Config().LegalDocumentsForTenant(ctx, tenantID); err != nil {
+	if docs, err = New().LegalDocumentsForTenant(ctx, tenantID); err != nil {
 		t.Fatal(err)
 	}
 	if docs.UserAgreement.Content != "## 租户用户协议" || docs.UserAgreement.Version == platformDocs.UserAgreement.Version || docs.PrivacyPolicy != platformPrivacy {
 		t.Fatalf("the tenant's own agreement must replace the inherited one with a new version, got %+v", docs)
 	}
 	legalVersionWithin(t, docs.UserAgreement.Version, before, time.Now())
-	settings, err := Config().Settings(ctx)
+	settings, err := New().Settings(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,10 +80,10 @@ func TestLegalDocumentsInheritPlatformAndVersionByUpdateTimePostgres(t *testing.
 	}
 
 	// 恢复默认后重新使用平台的用户协议和版本。
-	if err = Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{LegalUserAgreementKey}}); err != nil {
+	if err = New().UpdateSettings(ctx, model.ConfigUpdateInput{Reset: []string{LegalUserAgreementKey}}); err != nil {
 		t.Fatal(err)
 	}
-	if docs, err = Config().LegalDocumentsForTenant(ctx, tenantID); err != nil {
+	if docs, err = New().LegalDocumentsForTenant(ctx, tenantID); err != nil {
 		t.Fatal(err)
 	}
 	if docs.UserAgreement != platformDocs.UserAgreement {

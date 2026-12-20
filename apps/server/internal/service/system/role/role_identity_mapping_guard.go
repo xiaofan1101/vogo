@@ -51,7 +51,7 @@ func EnsureMappedRolesExpandableTx(ctx context.Context, tx gdb.TX, roleIds []int
 
 // roleEditExpandsGrants 这次编辑是否扩大角色授出的内容：新增菜单、数据范围改宽或新增自定义部门、新增开放 API、
 // 放宽字段，或让角色在以后某段时间重新生效（重新启用、延长有效期、提前生效）。MenuIds 需要是补齐上级目录后的结果。
-func roleEditExpandsGrants(before *model.RolePermissionSnapshot, req *model.RoleEditInput) bool {
+func roleEditExpandsGrants(before *model.RolePermissionSnapshot, req *model.RoleUpdateInput) bool {
 	if before == nil {
 		return false
 	}

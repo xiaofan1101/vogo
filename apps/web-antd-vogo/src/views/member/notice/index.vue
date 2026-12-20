@@ -12,13 +12,14 @@ import { SafeMarkdownBody } from '@vben/common-ui';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createMemberNoticeApi,
   deleteMemberNoticeApi,
   getMemberGroupListApi,
   getMemberListApi,
   getMemberNoticeListApi,
   getMemberNoticeRecipientsApi,
-  saveMemberNoticeApi,
   setMemberNoticeStatusApi,
+  updateMemberNoticeApi,
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import FormDrawer from '#/components/form-drawer.vue';
@@ -240,10 +241,13 @@ async function save() {
   }
   saving.value = true;
   try {
-    await saveMemberNoticeApi({
+    const { id: recordId, ...writeFields } = {
       ...form,
       targetIds: form.targetType === 'all' ? [] : form.targetIds,
-    });
+    };
+    await (recordId
+      ? updateMemberNoticeApi({ ...writeFields, id: recordId })
+      : createMemberNoticeApi(writeFields));
     message.success($t('operations.common.operationSuccess'));
     open.value = false;
     await refresh();

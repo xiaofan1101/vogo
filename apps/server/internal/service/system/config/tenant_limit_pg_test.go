@@ -23,11 +23,11 @@ func requirePlatformPasswordRules(t *testing.T) {
 	pgtest.RequireDB(t)
 	platform := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	keys := []string{"security.password.minLength", "security.password.requireUppercase"}
-	if err := Config().SaveSettings(platform, model.ConfigSaveInput{Values: map[string]string{keys[0]: "10", keys[1]: "true"}}); err != nil {
+	if err := New().UpdateSettings(platform, model.ConfigUpdateInput{Values: map[string]string{keys[0]: "10", keys[1]: "true"}}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := Config().SaveSettings(platform, model.ConfigSaveInput{Reset: keys}); err != nil {
+		if err := New().UpdateSettings(platform, model.ConfigUpdateInput{Reset: keys}); err != nil {
 			t.Errorf("restore platform password rules: %v", err)
 		}
 	})
@@ -44,7 +44,7 @@ func TestTenantSettingsCannotLoosenPlatformLimitsPostgres(t *testing.T) {
 		"upload.maxSizeMb":                   "500",
 		"upload.allowedExt":                  ".jpg,.exe",
 	} {
-		err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{key: value}})
+		err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{key: value}})
 		if err == nil || !strings.Contains(err.Error(), "平台") {
 			t.Fatalf("%s=%q is looser than the platform and must be rejected, got %v", key, value, err)
 		}
@@ -54,10 +54,10 @@ func TestTenantSettingsCannotLoosenPlatformLimitsPostgres(t *testing.T) {
 		t.Fatalf("rejected settings must not be stored, count=%d err=%v", count, err)
 	}
 
-	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"security.password.minLength": "12", "upload.maxSizeMb": "20"}}); err != nil {
+	if err := New().UpdateSettings(ctx, model.ConfigUpdateInput{Values: map[string]string{"security.password.minLength": "12", "upload.maxSizeMb": "20"}}); err != nil {
 		t.Fatalf("stricter settings must be accepted: %v", err)
 	}
-	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.password.minLength", 0); got != 12 {
+	if got := New().RuntimeIntForTenant(ctx, tenantID, "security.password.minLength", 0); got != 12 {
 		t.Fatalf("a stricter password length must take effect, got %d", got)
 	}
 }
@@ -69,7 +69,7 @@ func TestPlatformLimitsApplyToSavedTenantValuesPostgres(t *testing.T) {
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for key, value := range map[string]string{"upload.maxSizeMb": "500", "security.password.requireUppercase": "false"} {
 			def, _ := DefinitionFor(key)
-			if err := Config().UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{
+			if err := New().UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{
 				TenantId: tenantID, Key: key, Value: value, Name: i18n.Text(i18n.Default, NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind),
 			}); err != nil {
 				return err
@@ -80,14 +80,14 @@ func TestPlatformLimitsApplyToSavedTenantValuesPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := Config().RuntimeIntForTenant(ctx, tenantID, "upload.maxSizeMb", 0); got != 100 {
+	if got := New().RuntimeIntForTenant(ctx, tenantID, "upload.maxSizeMb", 0); got != 100 {
 		t.Fatalf("an upload limit above the platform must fall back to the platform's 100, got %d", got)
 	}
-	if !Config().RuntimeBoolForTenant(ctx, tenantID, "security.password.requireUppercase", false) {
+	if !New().RuntimeBoolForTenant(ctx, tenantID, "security.password.requireUppercase", false) {
 		t.Fatal("a tenant must not turn off a password rule the platform requires")
 	}
 
-	settings, err := Config().Settings(ctx)
+	settings, err := New().Settings(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

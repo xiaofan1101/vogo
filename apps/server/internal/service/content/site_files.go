@@ -14,7 +14,6 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
-	tenantruntime "vogo/internal/service/tenant/runtime"
 )
 
 // PortalSitemapMaxEntries 是一份 sitemap.xml 最多收录的地址数，即 sitemaps.org 协议对单个文件的上限。
@@ -38,8 +37,8 @@ type portalSitemapRow struct {
 
 // PortalSiteForHost 按请求域名解析门户租户，规则与官网公开接口相同（PublicConfig：域名匹配不到时回退平台租户）。
 // 解析不到租户或租户已停用时返回 gcode.CodeNotFound，robots.txt 和 sitemap.xml 据此返回 404；数据库等内部错误原样返回。
-func (s *sCms) PortalSiteForHost(ctx context.Context, host string) (*model.TenantPublicConfigOutput, error) {
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{Host: host})
+func (s *Service) PortalSiteForHost(ctx context.Context, host string) (*model.TenantPublicConfigOutput, error) {
+	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{Host: host})
 	if err == nil {
 		return site, nil
 	}
@@ -52,19 +51,19 @@ func (s *sCms) PortalSiteForHost(ctx context.Context, host string) (*model.Tenan
 // PortalSitemap 返回请求域名对应租户的门户应收录的页面：首页、有内容时的文章列表和文档中心、两份协议，
 // 然后是已发布的文章和公开文档（文档所在分类和它的全部上级都须启用，与文档中心接口一致）。内容在租户事务里查询，RLS 和显式的
 // tenant_id 条件都只放行当前租户；总数超过 PortalSitemapMaxEntries 时只保留更新时间最新的内容。
-func (s *sCms) PortalSitemap(ctx context.Context, host string) (*model.PortalSitemapOutput, error) {
+func (s *Service) PortalSitemap(ctx context.Context, host string) (*model.PortalSitemapOutput, error) {
 	return s.portalSitemap(ctx, host, PortalSitemapMaxEntries)
 }
 
 // portalSitemap 按 maxEntries 截断，测试用较小的上限验证截断规则。
-func (s *sCms) portalSitemap(ctx context.Context, host string, maxEntries int) (*model.PortalSitemapOutput, error) {
+func (s *Service) portalSitemap(ctx context.Context, host string, maxEntries int) (*model.PortalSitemapOutput, error) {
 	site, err := s.PortalSiteForHost(ctx, host)
 	if err != nil {
 		return nil, err
 	}
 	var entries []model.PortalSitemapEntry
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		legal, err := systemconfig.Config().LegalDocumentsForTenantTx(ctx, tx, site.TenantId)
+		legal, err := s.configSvc.LegalDocumentsForTenantTx(ctx, tx, site.TenantId)
 		if err != nil {
 			return err
 		}

@@ -45,13 +45,13 @@ func TestMemberNoticeToGroupsReachesOnlyTheTargetGroupPostgres(t *testing.T) {
 				return err
 			}
 		}
-		notice := &model.MemberNoticeSaveInput{Title: fmt.Sprintf("分组通知_%d", f.User), Content: "通知正文", TargetType: "groups",
+		notice := &model.MemberNoticeCreateInput{Title: fmt.Sprintf("分组通知_%d", f.User), Content: "通知正文", TargetType: "groups",
 			TargetIds: []int64{groups["target"], groups["disabled"]}, Status: memberNoticePublished}
-		if _, err := Member().NoticeSave(ctx, notice); !hasErrorKey(err, "member.notice_targets_unavailable") {
+		if _, err := NewMemberService().NoticeCreate(ctx, notice); !hasErrorKey(err, "member.notice_targets_unavailable") {
 			t.Fatalf("a notice to a disabled group was accepted: %v", err)
 		}
 		notice.TargetIds = []int64{groups["target"]}
-		noticeID, err := Member().NoticeSave(ctx, notice)
+		noticeID, err := NewMemberService().NoticeCreate(ctx, notice)
 		if err != nil {
 			return err
 		}

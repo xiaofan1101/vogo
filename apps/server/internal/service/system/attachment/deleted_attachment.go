@@ -12,7 +12,6 @@ import (
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/relations"
 	"vogo/internal/model/do"
-	tenantruntime "vogo/internal/service/tenant/runtime"
 )
 
 func EnsureAttachmentQuotaAvailableTx(ctx context.Context, tx gdb.TX, tenantID string, size int64) error {
@@ -23,7 +22,7 @@ func EnsureAttachmentQuotaAvailableTx(ctx context.Context, tx gdb.TX, tenantID s
 	if tenant.IsEmpty() {
 		return inputerror.Invalid("attachment.tenant_unavailable")
 	}
-	return tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantID, "max_storage", bytesToMegabytes(size))
+	return tenantRuntimeSvc.EnsureQuotaAvailable(ctx, tenantID, "max_storage", bytesToMegabytes(size))
 }
 
 func softDeleteAttachmentsRetainingObjectsTx(ctx context.Context, tx gdb.TX, ids []int64) error {

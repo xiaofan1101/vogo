@@ -47,13 +47,13 @@ func identityNonce() (string, error) {
 
 // The caller never chooses an enterprise tenant. Resolve it from the trusted HTTP host.
 func identityPublicContext(ctx context.Context) (context.Context, error) {
-	config, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{Host: bizctx.Host(ctx)})
+	config, err := tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{Host: bizctx.Host(ctx)})
 	if err != nil {
 		return ctx, err
 	}
 	return bizctx.WithValues(ctx, bizctx.Values{TenantID: config.TenantId}), nil
 }
-func (s *sIdentitySource) Providers(ctx context.Context) ([]model.IdentityPublicProvider, error) {
+func (s *Service) Providers(ctx context.Context) ([]model.IdentityPublicProvider, error) {
 	ctx, err := identityPublicContext(ctx)
 	if err != nil {
 		return nil, err
@@ -85,7 +85,7 @@ func publicIdentitySource(ctx context.Context, id int64) (context.Context, entit
 	})
 	return ctx, source, cfg, err
 }
-func (s *sIdentitySource) Authorize(ctx context.Context, id int64) (string, string, error) {
+func (s *Service) Authorize(ctx context.Context, id int64) (string, string, error) {
 	ctx, source, cfg, err := publicIdentitySource(ctx, id)
 	if err != nil {
 		return "", "", directory.ErrCredentials
@@ -123,7 +123,7 @@ func (s *sIdentitySource) Authorize(ctx context.Context, id int64) (string, stri
 	})
 	return location, browser, err
 }
-func (s *sIdentitySource) Callback(ctx context.Context, state, code, browser string) (*model.LoginOutput, error) {
+func (s *Service) Callback(ctx context.Context, state, code, browser string) (*model.LoginOutput, error) {
 	if len(state) != 64 || len(browser) != 64 || code == "" || len(code) > 4096 {
 		return nil, directory.ErrCredentials
 	}
@@ -186,7 +186,7 @@ func consumeIdentityTicketTx(ctx context.Context, tx gdb.TX, state, browser stri
 	err := pgmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), Id: ticket.Id}).Delete())
 	return ticket, err
 }
-func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username, password string) (out *model.LoginOutput, err error) {
+func (s *Service) PasswordLogin(ctx context.Context, id int64, username, password string) (out *model.LoginOutput, err error) {
 	ctx, source, cfg, err := publicIdentitySource(ctx, id)
 	if err != nil || cfg.Kind != "ldap" {
 		return nil, directory.ErrCredentials
@@ -200,7 +200,7 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	if errors.As(err, &unavailable) {
 		// 目录不可用、超时只留记录，不计入失败锁定，不能让输对密码的人被锁。
 		g.Log().Warningf(ctx, "企业目录密码登录时目录不可用 source=%d error=%s", id, safelog.DiagnosticError(unavailable.cause))
-		if recordErr := systemauditlog.LoginLog().Record(ctx, source.TenantId, systemauditlog.UnresolvedLoginUserId, name, false, identityUnavailableKey); recordErr != nil {
+		if recordErr := s.loginLogSvc.Record(ctx, source.TenantId, systemauditlog.UnresolvedLoginUserId, name, false, identityUnavailableKey); recordErr != nil {
 			g.Log().Warningf(ctx, "写入登录日志失败 source=%d error=%s", id, safelog.DiagnosticError(recordErr))
 		}
 		return nil, directory.ErrUnavailable
@@ -250,7 +250,7 @@ func identityPasswordAuthenticate(ctx context.Context, source entity.AdminIdenti
 	if !errors.Is(err, directory.ErrCredentials) {
 		return directory.User{}, recordName, &identityDirectoryUnavailableError{cause: err}
 	}
-	if recordErr := systemauditlog.LoginLog().Record(ctx, source.TenantId, systemauditlog.UnresolvedLoginUserId, recordName, false, systemauditlog.IdentityLoginFailureKey); recordErr != nil {
+	if recordErr := loginLogSvc.Record(ctx, source.TenantId, systemauditlog.UnresolvedLoginUserId, recordName, false, systemauditlog.IdentityLoginFailureKey); recordErr != nil {
 		return directory.User{}, recordName, gerror.Wrap(recordErr, "记录登录失败失败")
 	}
 	return directory.User{}, recordName, directory.ErrCredentials
@@ -351,10 +351,10 @@ func completeIdentityLogin(ctx context.Context, source entity.AdminIdentitySourc
 	if err != nil || externalID == 0 {
 		return nil, directory.ErrCredentials
 	}
-	return systemauth.Auth().Login(ctx, model.LoginInput{Username: username, TenantID: source.TenantId, ExternalIdentityID: externalID})
+	return authSvc.Login(ctx, model.LoginInput{Username: username, TenantID: source.TenantId, ExternalIdentityID: externalID})
 }
 
-func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) ([]model.IdentityAccount, int, error) {
+func (s *Service) Accounts(ctx context.Context, q model.IdentityQuery) ([]model.IdentityAccount, int, error) {
 	if err := identityPermission(ctx, "list"); err != nil {
 		return nil, 0, err
 	}
@@ -407,7 +407,7 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 	})
 	return items, total, err
 }
-func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) error {
+func (s *Service) Bind(ctx context.Context, identityID, userID int64) error {
 	if err := identityPermission(ctx, "bind"); err != nil {
 		return err
 	}
@@ -482,7 +482,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 		return systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, userID)
 	})
 }
-func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
+func (s *Service) Revoke(ctx context.Context, id int64) error {
 	if err := identityPermission(ctx, "bind"); err != nil {
 		return err
 	}
@@ -519,7 +519,7 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 		return revokeIdentityTx(ctx, tx, tenant, row, "revoked", "identity.reason_revoked_by_admin")
 	})
 }
-func (s *sIdentitySource) Runs(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySyncRun, int, error) {
+func (s *Service) Runs(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySyncRun, int, error) {
 	if err := identityPermission(ctx, "list"); err != nil {
 		return nil, 0, err
 	}
@@ -546,7 +546,7 @@ func (s *sIdentitySource) Runs(ctx context.Context, q model.IdentityQuery) ([]mo
 }
 
 // Items 返回同步批次的逐项明细，按操作人的数据范围过滤（见 identitySyncItemsInScope）。
-func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySyncItem, int, error) {
+func (s *Service) Items(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySyncItem, int, error) {
 	if err := identityPermission(ctx, "list"); err != nil {
 		return nil, 0, err
 	}
@@ -614,3 +614,9 @@ func identityLoginRate(ctx context.Context, source int64, username string) error
 func identityRedirectRate(ctx context.Context) error {
 	return systemcredential.LoginRate(ctx, bizctx.TenantID(ctx), "identity-redirect", "", identityLoginIPLimit, 0)
 }
+
+var tenantRuntimeSvc = tenantruntime.New()
+
+var loginLogSvc = systemauditlog.NewLoginLogService()
+
+var authSvc = systemauth.New()

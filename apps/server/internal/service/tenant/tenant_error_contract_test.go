@@ -23,13 +23,13 @@ func TestTenantUserFacingValidationErrorsKeepBusinessCode(t *testing.T) {
 	}{
 		{name: "invalid tenant id", err: func() error { return tenantvalidation.ValidateTenantId("bad-tenant") }},
 		{name: "delete default tenant", err: func() error {
-			return Tenant().Delete(request, []string{"default"})
+			return Default().Delete(request, []string{"default"})
 		}},
 		{name: "change default tenant status", err: func() error {
-			return Tenant().SetStatus(request, "default", consts.TenantStatusEnabled)
+			return Default().SetStatus(request, "default", consts.TenantStatusEnabled)
 		}},
 		{name: "renew default tenant", err: func() error {
-			_, err := Tenant().Renew(request, &model.TenantRenewInput{Id: "default", ExpireAt: time.Now().AddDate(0, 1, 0).Format(time.RFC3339)})
+			_, err := Default().Renew(request, &model.TenantRenewInput{Id: "default", ExpireAt: time.Now().AddDate(0, 1, 0).Format(time.RFC3339)})
 			return err
 		}},
 		{name: "invalid renew months", err: func() error {
@@ -37,7 +37,7 @@ func TestTenantUserFacingValidationErrorsKeepBusinessCode(t *testing.T) {
 			return err
 		}},
 		{name: "invalid tenant expiry", err: func() error {
-			_, err := Tenant().Edit(request, &model.TenantEditInput{ExpireAt: "not-a-time"})
+			_, err := Default().Create(request, &model.TenantCreateInput{ExpireAt: "not-a-time"})
 			return err
 		}},
 	}

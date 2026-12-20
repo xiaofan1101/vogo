@@ -68,7 +68,7 @@ func containsSpaceOrControl(value string) bool {
 }
 
 // customBrandAllowed 判断租户的套餐是否允许自定义品牌；平台租户始终允许。在独立的平台事务里查询，不改变调用方事务。
-func (s *sConfig) customBrandAllowed(ctx context.Context, tenantId string) (bool, error) {
+func (s *Service) customBrandAllowed(ctx context.Context, tenantId string) (bool, error) {
 	if tenantId == consts.DefaultTenantId {
 		return true, nil
 	}
@@ -88,13 +88,13 @@ func (s *sConfig) customBrandAllowed(ctx context.Context, tenantId string) (bool
 }
 
 // brandLocked 判断租户的品牌设置是否被套餐锁定；平台租户不锁定。
-func (s *sConfig) brandLocked(ctx context.Context, tenant string) (bool, error) {
+func (s *Service) brandLocked(ctx context.Context, tenant string) (bool, error) {
 	allowed, err := s.customBrandAllowed(ctx, tenant)
 	return !allowed, err
 }
 
 // checkCustomBrandAllowed 套餐不允许自定义品牌时拒绝保存品牌设置；恢复默认不受限制。
-func (s *sConfig) checkCustomBrandAllowed(ctx context.Context, tenant string, values map[string]string) error {
+func (s *Service) checkCustomBrandAllowed(ctx context.Context, tenant string, values map[string]string) error {
 	for key := range values {
 		if def, _ := DefinitionFor(key); def.Group != BrandGroup {
 			continue

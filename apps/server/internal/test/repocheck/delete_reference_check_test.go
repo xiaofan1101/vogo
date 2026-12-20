@@ -51,7 +51,7 @@ type deleteReferenceCheckExemption struct {
 // deleteReferenceCheckExemptions 是全部豁免，键是函数（internal 下的目录.接收者.函数名）。名单只给这个检查读，业务代码
 // 里没有对应的调用：豁免的函数整段都不要求检查。用不到的条目（函数已不存在、已改为做检查、不再删这些表）检查会失败。
 var deleteReferenceCheckExemptions = map[string]deleteReferenceCheckExemption{
-	"service/tenant.sTenantPackage.syncTenantMenusTx": {
+	"service/tenant.TenantPackageService.syncTenantMenusTx": {
 		tables: []string{"admin_menu"},
 		reason: "平台变更套餐时收回套餐外的内置菜单：套餐变更不能因租户里的数据失败；同一批里的上下级菜单一起删除，角色的菜单授权先物理删除",
 	},
@@ -60,7 +60,7 @@ var deleteReferenceCheckExemptions = map[string]deleteReferenceCheckExemption{
 		reason: "系统生成的导出文件（deleted_by 为 0）：不属于文件管理、不进回收站，导出任务到期、失败或成为孤儿时直接申请永久删除；" +
 			"引用它的只有导出任务自己（sys_export_task.attachment_id），到期清理在同一事务里清掉（exporttask 的 clearExpiredExportArtifact）",
 	},
-	"service/devtool.sGen.Delete": {
+	"service/devtool.Service.Delete": {
 		tables:       []string{"gen_codes"},
 		reason:       "平台专用的代码生成配置：代码生成器不允许引用平台专用资源（devtool 的 genReferenceParents），也没有手写的引用",
 		unreferenced: true,
@@ -75,7 +75,7 @@ var deleteReferenceCheckExemptions = map[string]deleteReferenceCheckExemption{
 		reason: "回收站永久删除附件分两步：申请时已按永久删除做过引用检查（ValidateDeletedDataReferences(..., false)），对象存储删完后再删记录；" +
 			"这期间附件一直是已删除状态，强关系引用要求附件有效，不会新增引用；删除队列里这个附件的其他定位记录同时清掉附件编号",
 	},
-	"service/system/attachment.sAttachment.removeChunkUpload": {
+	"service/system/attachment.Service.removeChunkUpload": {
 		tables: []string{"sys_attachment_chunk_upload"},
 		reason: "分片上传的临时记录：同一事务里先删它的分片（唯一的强关系子表），再删上传记录",
 	},
@@ -98,7 +98,7 @@ var deleteReferenceCheckExemptions = map[string]deleteReferenceCheckExemption{
 		reason: "删除没用过的身份源时一并删除角色映射：同步或绑定过数据（含目录授权）、有同步记录的身份源不让删（identitySourceSyncedData、" +
 			"identity.source_has_sync_records），角色映射没有被引用。身份源本身照常检查",
 	},
-	"service/system/identity.sIdentitySource.Save": {
+	"service/system/identity.Service.Update": {
 		tables: []string{"admin_identity_mapping"},
 		reason: "保存身份源时整体替换角色映射：同一事务里先收回这个身份源的全部目录授权（引用映射的唯一子表），下次同步按新映射重新授予",
 	},

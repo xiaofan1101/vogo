@@ -38,13 +38,13 @@ func memberAuthTestEnvironment(t *testing.T) {
 	t.Helper()
 	pgtest.RequireDB(t)
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
-	save := func(in model.ConfigSaveInput) {
-		if err := systemconfig.Config().SaveSettings(platformCtx, in); err != nil {
+	save := func(in model.ConfigUpdateInput) {
+		if err := systemconfig.New().UpdateSettings(platformCtx, in); err != nil {
 			t.Fatalf("save member login origin: %v", err)
 		}
 	}
-	save(model.ConfigSaveInput{Values: map[string]string{systemconfig.MemberLoginOriginKey: "https://login.member-test.invalid"}})
-	t.Cleanup(func() { save(model.ConfigSaveInput{Reset: []string{systemconfig.MemberLoginOriginKey}}) })
+	save(model.ConfigUpdateInput{Values: map[string]string{systemconfig.MemberLoginOriginKey: "https://login.member-test.invalid"}})
+	t.Cleanup(func() { save(model.ConfigUpdateInput{Reset: []string{systemconfig.MemberLoginOriginKey}}) })
 }
 func memberAuthTestProvider(ctx context.Context, tx gdb.TX, provider string) (memberResolvedProvider, error) {
 	id := snowflake.GenID()
@@ -63,15 +63,15 @@ func memberAuthTestProvider(ctx context.Context, tx gdb.TX, provider string) (me
 func TestMemberAuthDraftMigrationAndPublicConfigPostgres(t *testing.T) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		old := model.MemberAuthConfigInput{Provider: "github", Mode: "custom", Status: 1, ClientID: fmt.Sprintf("old-%d", f.Actor), ClientSecret: "must-not-leak", MigrationDays: 7}
-		id, err := MemberAuth().ConfigSave(ctx, old, false)
+		old := model.MemberAuthConfigCreateInput{Provider: "github", Mode: "custom", Status: 1, ClientID: fmt.Sprintf("old-%d", f.Actor), ClientSecret: "must-not-leak", MigrationDays: 7}
+		id, err := NewMemberAuthService().ConfigCreate(ctx, old, false)
 		if err != nil {
 			return err
 		}
 		draft := old
 		draft.ClientID = fmt.Sprintf("draft-%d", f.Actor)
 		draft.Status = 2
-		next, err := MemberAuth().ConfigSave(ctx, draft, false)
+		next, err := NewMemberAuthService().ConfigCreate(ctx, draft, false)
 		if err != nil {
 			return err
 		}
@@ -82,10 +82,10 @@ func TestMemberAuthDraftMigrationAndPublicConfigPostgres(t *testing.T) {
 		if !p.Row.IsPrimary {
 			t.Fatal("saving a draft replaced the live provider")
 		}
-		draft.ID = next
-		draft.Version = 1
-		draft.Status = 1
-		if _, err = MemberAuth().ConfigSave(ctx, draft, false); err != nil {
+		updated := model.MemberAuthConfigUpdateInput{ID: next, MemberAuthConfigCreateInput: draft}
+		updated.Version = 1
+		updated.Status = 1
+		if _, err = NewMemberAuthService().ConfigUpdate(ctx, updated, false); err != nil {
 			return err
 		}
 		p, err = memberProviderTx(ctx, tx, "default", id, true, false)
@@ -95,7 +95,7 @@ func TestMemberAuthDraftMigrationAndPublicConfigPostgres(t *testing.T) {
 		if p.Row.IsPrimary || p.Row.AllowRegistration || p.Row.MigrationUntil == nil {
 			t.Fatal("old application did not enter a login-only migration window")
 		}
-		items, err := MemberAuth().ConfigList(ctx, false)
+		items, err := NewMemberAuthService().ConfigList(ctx, false)
 		if err != nil {
 			return err
 		}
@@ -103,9 +103,9 @@ func TestMemberAuthDraftMigrationAndPublicConfigPostgres(t *testing.T) {
 		if strings.Contains(string(raw), "must-not-leak") || strings.Contains(string(raw), "credentialsCipher") {
 			t.Fatal("configuration secrets leaked")
 		}
-		draft.Version = 2
-		draft.ClientID = "replacement-client"
-		if _, err = MemberAuth().ConfigSave(ctx, draft, false); err == nil {
+		updated.Version = 2
+		updated.ClientID = "replacement-client"
+		if _, err = NewMemberAuthService().ConfigUpdate(ctx, updated, false); err == nil {
 			t.Fatal("changing the identity namespace was accepted")
 		}
 		if err = memberAuthPermission(bizctx.WithValues(ctx, bizctx.Values{TenantID: "another-tenant"}), "platform:member-oauth-app:manage", true); err == nil {
@@ -131,7 +131,7 @@ func TestMemberAuthRegistrationIsExplicitPasswordlessAndOneTimePostgres(t *testi
 		if err = pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthFlow{Id: id, TenantId: "default", ProviderId: p.Row.Id, ConfigVersion: 1, Status: f.Status, Purpose: f.Purpose, Scene: f.Scene, PrivateCipher: sealed, Origin: f.Origin, StateHash: fmt.Sprint(id), CompletionChallenge: strings.Repeat("x", 43), EntryHash: fmt.Sprint(id), ExpiresAt: f.ExpiresAt}).Insert()); err != nil {
 			return err
 		}
-		out, err := MemberAuth().completeExternalTx(ctx, tx, f, model.MemberAuthCompleteInput{})
+		out, err := NewMemberAuthService().completeExternalTx(ctx, tx, f, model.MemberAuthCompleteInput{})
 		if err != nil {
 			return err
 		}
@@ -142,7 +142,7 @@ func TestMemberAuthRegistrationIsExplicitPasswordlessAndOneTimePostgres(t *testi
 		if err != nil {
 			return err
 		}
-		docs, err := systemconfig.Config().LegalDocumentsForTenantTx(ctx, tx, "default")
+		docs, err := systemconfig.New().LegalDocumentsForTenantTx(ctx, tx, "default")
 		if err != nil {
 			return err
 		}
@@ -151,11 +151,11 @@ func TestMemberAuthRegistrationIsExplicitPasswordlessAndOneTimePostgres(t *testi
 			"member_auth.legal_consent_required": {Confirm: true, TermsVersion: current.TermsVersion},
 			"member_auth.legal_version_outdated": {Confirm: true, TermsVersion: current.TermsVersion, PrivacyVersion: "2000-01-01T00:00:00Z"},
 		} {
-			if _, err = MemberAuth().completeExternalTx(ctx, tx, f, in); !hasErrorKey(err, code) {
+			if _, err = NewMemberAuthService().completeExternalTx(ctx, tx, f, in); !hasErrorKey(err, code) {
 				t.Fatalf("registration without the current agreement and policy was not rejected with %s: %v", code, err)
 			}
 		}
-		out, err = MemberAuth().completeExternalTx(ctx, tx, f, current)
+		out, err = NewMemberAuthService().completeExternalTx(ctx, tx, f, current)
 		if err != nil {
 			return err
 		}
@@ -173,7 +173,7 @@ func TestMemberAuthRegistrationIsExplicitPasswordlessAndOneTimePostgres(t *testi
 		if err != nil {
 			return err
 		}
-		if _, err = MemberAuth().completeExternalTx(ctx, tx, f, current); err == nil {
+		if _, err = NewMemberAuthService().completeExternalTx(ctx, tx, f, current); err == nil {
 			t.Fatal("completed flow replay succeeded")
 		}
 		// 运行账号换到别的租户后看不到这条身份：经 shared 父表的查询受行级安全约束（分区不启用行级安全，运行账号只经
@@ -231,7 +231,7 @@ func TestMemberSMSFailedAttemptsCommitAndReplayFailsPostgres(t *testing.T) {
 			return err
 		}
 		for i := 1; i <= 5; i++ {
-			if _, err = MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: id, Code: "000000", Verifier: verifier}); err == nil {
+			if _, err = NewMemberAuthService().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: id, Code: "000000", Verifier: verifier}); err == nil {
 				t.Fatal("wrong OTP accepted")
 			}
 			r, readErr := memberSMSChallengeTx(ctx, tx, "default", id)
@@ -242,7 +242,7 @@ func TestMemberSMSFailedAttemptsCommitAndReplayFailsPostgres(t *testing.T) {
 				t.Fatalf("wrong-code counter rolled back: got %d want %d", r.Attempts, i)
 			}
 		}
-		if _, err = MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: id, Code: "123456", Verifier: verifier}); err == nil {
+		if _, err = NewMemberAuthService().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: id, Code: "123456", Verifier: verifier}); err == nil {
 			t.Fatal("locked OTP was reused")
 		}
 		row, err := memberSMSChallengeTx(ctx, tx, "default", id)
@@ -310,14 +310,14 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("sms-send-%d", f.Actor)})
-		if err := notificationservice.NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
+		if err := notificationservice.NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
 			return err
 		}
 		templateID := snowflake.GenID()
 		if err := pgmodel.RequireOne(dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: "default", Name: "OTP test", Code: fmt.Sprint(templateID), Content: "验证码 {{code}}", Status: 1}).Insert()); err != nil {
 			return err
 		}
-		if err := MemberAuth().SMSSave(ctx, model.MemberSMSConfig{Enabled: true, AllowRegistration: true, TemplateID: templateID, AllowedPrefixes: []string{"+86"}, HourLimit: 5, DayLimit: 10, TenantDayLimit: 100, CodeExpireMinutes: 5, MaxAttempts: 5, ResendIntervalSeconds: 60}); err != nil {
+		if err := NewMemberAuthService().SMSUpdate(ctx, model.MemberSMSConfig{Enabled: true, AllowRegistration: true, TemplateID: templateID, AllowedPrefixes: []string{"+86"}, HourLimit: 5, DayLimit: 10, TenantDayLimit: 100, CodeExpireMinutes: 5, MaxAttempts: 5, ResendIntervalSeconds: 60}); err != nil {
 			return err
 		}
 		verifier, _ := memberoauth.Random()
@@ -333,11 +333,11 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 			return "test-message", nil
 		}
 		input := model.MemberSMSSendInput{Phone: "+86 13800006789", Purpose: "login", RequestID: requestID, Challenge: memberoauth.Hash(verifier)}
-		result, err := MemberAuth().smsSend(ctx, input, send)
+		result, err := NewMemberAuthService().smsSend(ctx, input, send)
 		if err != nil {
 			return err
 		}
-		repeat, err := MemberAuth().smsSend(ctx, input, send)
+		repeat, err := NewMemberAuthService().smsSend(ctx, input, send)
 		if err != nil {
 			return err
 		}
@@ -356,26 +356,26 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 		if strings.Contains(string(raw), code) || strings.Contains(string(raw), "13800006789") {
 			t.Fatal("OTP or full phone leaked into send logs")
 		}
-		verified, err := MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: challenge.Id, Verifier: verifier, Code: code})
+		verified, err := NewMemberAuthService().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: challenge.Id, Verifier: verifier, Code: code})
 		if err != nil {
 			return err
 		}
 		if verified.Status != "registration_required" {
 			t.Fatal("phone registration was not explicit")
 		}
-		if _, err = MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: challenge.Id, Verifier: verifier, Code: code}); err == nil {
+		if _, err = NewMemberAuthService().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: challenge.Id, Verifier: verifier, Code: code}); err == nil {
 			t.Fatal("valid code was accepted twice")
 		}
-		docs, err := systemconfig.Config().LegalDocumentsForTenantTx(ctx, tx, "default")
+		docs, err := systemconfig.New().LegalDocumentsForTenantTx(ctx, tx, "default")
 		if err != nil {
 			return err
 		}
 		smsRegister := model.MemberSMSConfirmInput{ChallengeID: challenge.Id, Grant: verified.Grant, Verifier: verifier, Confirm: true, TermsVersion: docs.UserAgreement.Version}
-		if _, err = MemberAuth().SMSRegister(ctx, smsRegister); err == nil || !hasErrorKey(err, "member_auth.legal_consent_required") {
+		if _, err = NewMemberAuthService().SMSRegister(ctx, smsRegister); err == nil || !hasErrorKey(err, "member_auth.legal_consent_required") {
 			t.Fatalf("SMS registration without the privacy policy version was accepted: %v", err)
 		}
 		smsRegister.PrivacyVersion = docs.PrivacyPolicy.Version
-		authenticated, err := MemberAuth().SMSRegister(ctx, smsRegister)
+		authenticated, err := NewMemberAuthService().SMSRegister(ctx, smsRegister)
 		if err != nil {
 			return err
 		}
@@ -387,24 +387,24 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 			return err
 		}
 		auth := model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username, SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
-		if !Member().matchPortalMemberSession(ctx, "default", auth.MemberId, auth.SessionId, auth.SessionVersion) {
+		if !NewMemberService().matchPortalMemberSession(ctx, "default", auth.MemberId, auth.SessionId, auth.SessionVersion) {
 			t.Fatal("new SMS session was rejected")
 		}
-		return MemberAuth().Logout(ctx, auth)
+		return NewMemberAuthService().Logout(ctx, auth)
 	})
 }
 
 func TestMemberAuthSourceDisableCannotReviveOldSessionsPostgres(t *testing.T) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		appID, err := MemberAuth().ConfigSave(ctx, model.MemberAuthConfigInput{Provider: "github", Name: "shared fixture", ClientID: fmt.Sprintf("shared-%d", f.Actor), ClientSecret: "fixture-secret", Status: 1}, true)
+		appID, err := NewMemberAuthService().ConfigCreate(ctx, model.MemberAuthConfigCreateInput{Provider: "github", Name: "shared fixture", ClientID: fmt.Sprintf("shared-%d", f.Actor), ClientSecret: "fixture-secret", Status: 1}, true)
 		if err != nil {
 			return err
 		}
-		if err = MemberAuth().GrantApp(ctx, appID, "default", true); err != nil {
+		if err = NewMemberAuthService().GrantApp(ctx, appID, "default", true); err != nil {
 			return err
 		}
-		id, err := MemberAuth().ConfigSave(ctx, model.MemberAuthConfigInput{Provider: "github", Mode: "platform", PlatformAppID: appID, Status: 1, MigrationDays: 7}, false)
+		id, err := NewMemberAuthService().ConfigCreate(ctx, model.MemberAuthConfigCreateInput{Provider: "github", Mode: "platform", PlatformAppID: appID, Status: 1, MigrationDays: 7}, false)
 		if err != nil {
 			return err
 		}
@@ -424,10 +424,10 @@ func TestMemberAuthSourceDisableCannotReviveOldSessionsPostgres(t *testing.T) {
 		if err = validateMemberSourceTx(ctx, tx, "default", m.Id, source); err != nil {
 			return err
 		}
-		if err = MemberAuth().GrantApp(ctx, appID, "default", false); err != nil {
+		if err = NewMemberAuthService().GrantApp(ctx, appID, "default", false); err != nil {
 			return err
 		}
-		if err = MemberAuth().GrantApp(ctx, appID, "default", true); err != nil {
+		if err = NewMemberAuthService().GrantApp(ctx, appID, "default", true); err != nil {
 			return err
 		}
 		if err = validateMemberSourceTx(ctx, tx, "default", m.Id, source); err == nil {
@@ -507,7 +507,7 @@ func TestMemberAuthQRConcurrentConfirmationHasOneWinnerPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err = MemberAuth().QRConfirmation(ctx, tickets[0], browser, strings.Repeat("a", 43), true); err == nil {
+	if _, err = NewMemberAuthService().QRConfirmation(ctx, tickets[0], browser, strings.Repeat("a", 43), true); err == nil {
 		t.Fatal("wrong phone proof accepted")
 	}
 	var wg sync.WaitGroup
@@ -518,7 +518,7 @@ func TestMemberAuthQRConcurrentConfirmationHasOneWinnerPostgres(t *testing.T) {
 		go func(ticket string) {
 			defer wg.Done()
 			<-start
-			_, err := MemberAuth().QRConfirmation(ctx, ticket, browser, verifier, true)
+			_, err := NewMemberAuthService().QRConfirmation(ctx, ticket, browser, verifier, true)
 			results <- err
 		}(ticket)
 	}
@@ -534,14 +534,14 @@ func TestMemberAuthQRConcurrentConfirmationHasOneWinnerPostgres(t *testing.T) {
 	if success != 1 {
 		t.Fatalf("concurrent QR approval winners: %d", success)
 	}
-	if _, err = MemberAuth().QRStatus(ctx, qrID, strings.Repeat("b", 43), false); err == nil {
+	if _, err = NewMemberAuthService().QRStatus(ctx, qrID, strings.Repeat("b", 43), false); err == nil {
 		t.Fatal("wrong computer proof accepted")
 	}
-	if out, err := MemberAuth().QRStatus(ctx, qrID, poll, false); err != nil || out.Status != "approved" {
+	if out, err := NewMemberAuthService().QRStatus(ctx, qrID, poll, false); err != nil || out.Status != "approved" {
 		t.Fatal("approved state missing")
 	}
 	for _, ticket := range tickets {
-		if _, err = MemberAuth().QRConfirmation(ctx, ticket, browser, verifier, true); err == nil {
+		if _, err = NewMemberAuthService().QRConfirmation(ctx, ticket, browser, verifier, true); err == nil {
 			t.Fatal("QR approval replay accepted")
 		}
 	}
@@ -586,7 +586,7 @@ func TestMemberAuthAppleSharedReferenceAndRevocationWorkerPostgres(t *testing.T)
 		if err := pgmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthRevokeTask{Id: badID, TenantId: "default", ProviderId: badID, IdempotencyKey: fmt.Sprint(badID), CredentialCipher: "invalid-fixture-cipher", Status: "pending", NextAttemptAt: gtime.New(time.Now().Add(-time.Hour))}).Insert()); err != nil {
 			return err
 		}
-		if handled, err := MemberAuth().processRevoke(ctx, "default", func(context.Context, memberoauth.Config, string) error {
+		if handled, err := NewMemberAuthService().processRevoke(ctx, "default", func(context.Context, memberoauth.Config, string) error {
 			t.Fatal("invalid task reached upstream sender")
 			return nil
 		}); err != nil || !handled {
@@ -636,7 +636,7 @@ func TestMemberAuthAppleSharedReferenceAndRevocationWorkerPostgres(t *testing.T)
 			return err
 		}
 		calls := 0
-		processed, err := MemberAuth().processRevoke(ctx, "default", func(ctx context.Context, cfg memberoauth.Config, token string) error {
+		processed, err := NewMemberAuthService().processRevoke(ctx, "default", func(ctx context.Context, cfg memberoauth.Config, token string) error {
 			calls++
 			if token != "fixture-token" || cfg.ClientID != providers[1].Config.ClientID {
 				t.Fatal("revocation token and client mismatched")
@@ -649,7 +649,7 @@ func TestMemberAuthAppleSharedReferenceAndRevocationWorkerPostgres(t *testing.T)
 		if !processed || calls != 1 {
 			t.Fatal("last reference did not trigger revocation")
 		}
-		processed, err = MemberAuth().processRevoke(ctx, "default", func(context.Context, memberoauth.Config, string) error {
+		processed, err = NewMemberAuthService().processRevoke(ctx, "default", func(context.Context, memberoauth.Config, string) error {
 			t.Fatal("completed revocation retried")
 			return nil
 		})
@@ -685,7 +685,7 @@ func TestMemberAuthHealthAndRetryAreTenantScopedPostgres(t *testing.T) {
 		if err = pgmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthRevokeTask{Id: id, TenantId: "default", ProviderId: p.Row.Id, IdempotencyKey: fmt.Sprint(id), CredentialCipher: "fixture-cipher-not-output", Status: "failed", Attempts: 8}).Insert()); err != nil {
 			return err
 		}
-		out, err := MemberAuth().Health(ctx)
+		out, err := NewMemberAuthService().Health(ctx)
 		if err != nil {
 			return err
 		}
@@ -696,13 +696,13 @@ func TestMemberAuthHealthAndRetryAreTenantScopedPostgres(t *testing.T) {
 		if len(out.FailedRevocations) == 0 {
 			t.Fatal("failed task not visible")
 		}
-		if err = MemberAuth().RetryRevoke(ctx, id); err != nil {
+		if err = NewMemberAuthService().RetryRevoke(ctx, id); err != nil {
 			return err
 		}
-		if err = MemberAuth().RetryRevoke(ctx, id); err == nil {
+		if err = NewMemberAuthService().RetryRevoke(ctx, id); err == nil {
 			t.Fatal("retry bypassed task state")
 		}
-		if _, err = MemberAuth().Health(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "default"})); err == nil {
+		if _, err = NewMemberAuthService().Health(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "default"})); err == nil {
 			t.Fatal("anonymous health access")
 		}
 		return nil

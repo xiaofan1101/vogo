@@ -63,7 +63,8 @@ vi.mock('#/api/platform/commerce', () => ({
   getCommercePaymentListApi: api.payments,
   getCommerceRefundListApi: api.refunds,
   payCommerceOrderApi: api.pay,
-  saveCommerceContractApi: api.saveContract,
+  createCommerceContractApi: api.saveContract,
+  updateCommerceContractApi: api.saveContract,
   updateCommerceContractStatusApi: vi.fn(),
   updateCommerceInvoiceStatusApi: api.updateInvoice,
 }));

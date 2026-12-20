@@ -24,7 +24,7 @@ const (
 
 // claimDataExportJob 领取一个排队或租约已过期的数据导出。全平台执行中（租约有效）的导出已达上限时不领取，
 // 其余导出继续排队。
-func (s *sTenantBackup) claimDataExportJob(ctx context.Context) (job tenantBackupExportJob, err error) {
+func (s *TenantBackupService) claimDataExportJob(ctx context.Context) (job tenantBackupExportJob, err error) {
 	if err = ensureBackupOutsideTransaction(ctx); err != nil {
 		return job, err
 	}

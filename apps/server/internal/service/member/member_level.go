@@ -22,7 +22,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput) (*model.MemberLevelListOutput, error) {
+func (s *MemberService) LevelList(ctx context.Context, req *model.MemberLevelListInput) (*model.MemberLevelListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -69,28 +69,14 @@ func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput
 	return &model.MemberLevelListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sMember) LevelEdit(ctx context.Context, req *model.MemberLevelEditInput) error {
+func (s *MemberService) LevelCreate(ctx context.Context, req *model.MemberLevelCreateInput) error {
 	if err := validateMemberLevelValues(req.PointsMin, req.Discount, req.Status); err != nil {
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
 	code := normalizeMemberIdentity(req.Code)
-	if req.Id > 0 {
-		_, err := dao.TenantMemberLevel.Ctx(ctx).
-			Where(do.TenantMemberLevel{Id: req.Id, TenantId: tenantId}).
-			Data(do.TenantMemberLevel{
-				Name:      req.Name,
-				Code:      code,
-				PointsMin: req.PointsMin,
-				Discount:  req.Discount,
-				Status:    req.Status,
-				Remark:    req.Remark,
-				UpdatedBy: userId,
-			}).
-			Update()
-		return err
-	}
+
 	_, err := dao.TenantMemberLevel.Ctx(ctx).Data(do.TenantMemberLevel{
 		Id:        snowflake.GenID(),
 		TenantId:  tenantId,
@@ -105,7 +91,33 @@ func (s *sMember) LevelEdit(ctx context.Context, req *model.MemberLevelEditInput
 	return err
 }
 
-func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
+func (s *MemberService) LevelUpdate(ctx context.Context, req *model.MemberLevelUpdateInput) error {
+	if req.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	if err := validateMemberLevelValues(req.PointsMin, req.Discount, req.Status); err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	userId := bizctx.UserID(ctx)
+	code := normalizeMemberIdentity(req.Code)
+
+	result, err := dao.TenantMemberLevel.Ctx(ctx).
+		Where(do.TenantMemberLevel{Id: req.Id, TenantId: tenantId}).
+		Data(do.TenantMemberLevel{
+			Name:      req.Name,
+			Code:      code,
+			PointsMin: req.PointsMin,
+			Discount:  req.Discount,
+			Status:    req.Status,
+			Remark:    req.Remark,
+			UpdatedBy: userId,
+		}).
+		Update()
+	return pgmodel.RequireAffected(result, err, 1, "data.changed")
+}
+
+func (s *MemberService) LevelDelete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -157,7 +169,7 @@ func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sMember) LevelStatus(ctx context.Context, ids []int64, status int) error {
+func (s *MemberService) LevelStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return inputerror.New(consts.CodeParamInvalid, "member.level_status_invalid")
 	}

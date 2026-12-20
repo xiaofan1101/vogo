@@ -61,30 +61,30 @@ func TestGeneratedExportFileStaysOutOfFileManagementPostgres(t *testing.T) {
 		}
 		tenantId := consts.DefaultTenantId
 
-		if _, err := Attachment().loadAuthorizedAttachmentSignTargetTx(ctx, tx, tenantId, generated); err == nil {
+		if _, err := Default().loadAuthorizedAttachmentSignTargetTx(ctx, tx, tenantId, generated); err == nil {
 			return fmt.Errorf("a generated export file must not be signed through file management before it is linked to its export task")
 		}
-		if _, err := Attachment().loadAuthorizedAttachmentSignTargetTx(ctx, tx, tenantId, uploaded); err != nil {
+		if _, err := Default().loadAuthorizedAttachmentSignTargetTx(ctx, tx, tenantId, uploaded); err != nil {
 			return fmt.Errorf("an uploaded file stays signable: %w", err)
 		}
-		list, err := Attachment().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20, Name: prefix})
+		list, err := Default().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20, Name: prefix})
 		if err != nil {
 			return err
 		}
 		if list.Total != 1 || len(list.Items) != 1 || list.Items[0].Id != uploaded {
 			return fmt.Errorf("the file list must hide generated export files, got total=%d items=%+v", list.Total, list.Items)
 		}
-		if err := Attachment().Rename(ctx, generated, prefix+"-renamed.csv"); err == nil {
+		if err := Default().Rename(ctx, generated, prefix+"-renamed.csv"); err == nil {
 			return fmt.Errorf("a generated export file must not be renamed")
 		}
 		opened := false
-		if err := Attachment().DownloadArchive(ctx, []int64{generated}, func(int64, time.Time) (io.Writer, error) { opened = true; return io.Discard, nil }); err == nil || opened {
+		if err := Default().DownloadArchive(ctx, []int64{generated}, func(int64, time.Time) (io.Writer, error) { opened = true; return io.Discard, nil }); err == nil || opened {
 			return fmt.Errorf("a generated export file must not be packed into an archive, err=%v opened=%v", err, opened)
 		}
-		if _, err := Attachment().References(ctx, generated); err == nil {
+		if _, err := Default().References(ctx, generated); err == nil {
 			return fmt.Errorf("a generated export file must not be inspected through file management")
 		}
-		if err := Attachment().Delete(ctx, []int64{generated}); err == nil {
+		if err := Default().Delete(ctx, []int64{generated}); err == nil {
 			return fmt.Errorf("a generated export file must not be deleted through file management")
 		}
 		live, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{Id: generated}).Count()
@@ -92,7 +92,7 @@ func TestGeneratedExportFileStaysOutOfFileManagementPostgres(t *testing.T) {
 			return fmt.Errorf("the generated export file must stay in place, count=%d err=%v", live, err)
 		}
 		// 导出任务下载在复核导出权限后按租户直接加载文件，不经过文件管理的授权。
-		if target, err := Attachment().loadAttachmentSignTargetTx(ctx, tx, tenantId, generated); err != nil || target.ID != generated {
+		if target, err := Default().loadAttachmentSignTargetTx(ctx, tx, tenantId, generated); err != nil || target.ID != generated {
 			return fmt.Errorf("the export task download must still load the generated file, got %+v %v", target, err)
 		}
 		return nil

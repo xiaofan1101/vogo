@@ -31,7 +31,7 @@ func TestPortalLoginWaitsForAPasswordSlotPostgres(t *testing.T) {
 	releaseAll := exhaustPasswordSlots(t, systemcredential.AcquireMemberPortalPasswordSlot)
 	short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 	defer cancel()
-	_, err := Member().PortalLogin(short, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("slot_login_%d", id), Password: "wrong"})
+	_, err := NewMemberService().PortalLogin(short, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("slot_login_%d", id), Password: "wrong"})
 	releaseAll()
 	if err == nil || !strings.Contains(err.Error(), "请求较多") {
 		t.Fatalf("a portal password login must wait for a member password slot, got %v", err)
@@ -50,7 +50,7 @@ func TestPortalLoginIPLimitCountsAnIPv6SubnetAsOneSourcePostgres(t *testing.T) {
 	subnet := fmt.Sprintf("2001:db8:%x:%x", id%0xffff, id/0xffff%0xffff)
 	attempt := func(n int) error {
 		ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("%s::%x", subnet, n+1)})
-		_, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("subnet_%d_%d", id, n), Password: "wrong"})
+		_, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("subnet_%d_%d", id, n), Password: "wrong"})
 		return err
 	}
 	for n := 0; n < portalLoginIPLimit; n++ {

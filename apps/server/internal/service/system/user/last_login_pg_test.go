@@ -27,7 +27,7 @@ func TestSuccessfulLoginRecordsLastLoginTimePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		name := fmt.Sprintf("login_time_%d", snowflake.GenID())
 		password := "LoginTime-9274!"
-		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: password, RealName: "登录时间", Status: 1, RoleIds: []int64{f.Role}}); err != nil {
+		if err := Default().Create(ctx, &model.UserCreateInput{Username: name, Password: password, RealName: "登录时间", Status: 1, RoleIds: []int64{f.Role}}); err != nil {
 			return err
 		}
 		var before struct {
@@ -37,10 +37,10 @@ func TestSuccessfulLoginRecordsLastLoginTimePostgres(t *testing.T) {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Username: name}).Fields("id,updated_at").Scan(&before); err != nil {
 			return err
 		}
-		if _, err := systemauth.Auth().Login(ctx, model.LoginInput{Username: name, Password: password, TenantID: consts.DefaultTenantId}); err != nil {
+		if _, err := systemauth.New().Login(ctx, model.LoginInput{Username: name, Password: password, TenantID: consts.DefaultTenantId}); err != nil {
 			return err
 		}
-		out, err := User().List(ctx, &model.UserListInput{Page: 1, PageSize: 20, Username: name})
+		out, err := Default().List(ctx, &model.UserListInput{Page: 1, PageSize: 20, Username: name})
 		if err != nil {
 			return err
 		}
@@ -68,7 +68,7 @@ func TestLocalPasswordLoginIsRateLimitedPerAccountAndIPPostgres(t *testing.T) {
 		}
 	})
 	login := func(ctx context.Context) error {
-		_, err := systemauth.Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: consts.DefaultTenantId})
+		_, err := systemauth.New().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: consts.DefaultTenantId})
 		return err
 	}
 	attacker := bizfixture.LoginContextFromIP(consts.DefaultTenantId)

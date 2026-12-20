@@ -98,8 +98,7 @@ type GenDetailOutput struct {
 	CreatedAt     *gtime.Time
 }
 
-type GenCodesEditInput struct {
-	Id            int64
+type GenCodesCreateInput struct {
 	GenType       int
 	GenTemplate   int
 	DbName        string
@@ -113,7 +112,12 @@ type GenCodesEditInput struct {
 	Remark        string
 }
 
-type GenCodesEditOutput struct {
+type GenCodesUpdateInput struct {
+	Id int64
+	GenCodesCreateInput
+}
+
+type GenCodesWriteOutput struct {
 	Id int64
 }
 

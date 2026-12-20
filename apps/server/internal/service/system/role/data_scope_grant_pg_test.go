@@ -32,7 +32,7 @@ func TestRelativeRoleScopesCannotExceedTheOperatorsScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Role().AddMembers(ctx, deptRole, []int64{f.Actor}); err == nil || !strings.Contains(err.Error(), "超出自己范围") {
+		if err := New().AddMembers(ctx, deptRole, []int64{f.Actor}); err == nil || !strings.Contains(err.Error(), "超出自己范围") {
 			return fmt.Errorf("a self-scoped operator must not join a department-scoped role, got %v", err)
 		}
 		selfRole, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
@@ -119,10 +119,10 @@ func TestReenablingARoleCannotReleaseGrantsBeyondTheOperatorPostgres(t *testing.
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: wide}).Data(do.AdminRole{Status: consts.StatusDisabled}).Update(); err != nil {
 			return err
 		}
-		if err := Role().SetStatus(ctx, []int64{wide}, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "全部数据") {
+		if err := New().SetStatus(ctx, []int64{wide}, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "全部数据") {
 			return fmt.Errorf("re-enabling an all-data role must be rejected for a self-scoped operator, got %v", err)
 		}
-		if err := Role().SetStatus(ctx, []int64{wide}, consts.StatusDisabled); err != nil {
+		if err := New().SetStatus(ctx, []int64{wide}, consts.StatusDisabled); err != nil {
 			return fmt.Errorf("disabling must stay allowed, got %v", err)
 		}
 
@@ -140,7 +140,7 @@ func TestReenablingARoleCannotReleaseGrantsBeyondTheOperatorPostgres(t *testing.
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: narrow}).Data(do.AdminRole{Status: consts.StatusDisabled}).Update(); err != nil {
 			return err
 		}
-		if err := Role().SetStatus(ctx, []int64{narrow}, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "自己没有的菜单") {
+		if err := New().SetStatus(ctx, []int64{narrow}, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "自己没有的菜单") {
 			return fmt.Errorf("re-enabling a role with menus the operator lacks must be rejected, got %v", err)
 		}
 		return nil
@@ -160,13 +160,13 @@ func TestScopedOperatorsCannotCreateOrMoveTopLevelDepartmentsPostgres(t *testing
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:add", "system:dept:edit"}); err != nil {
 			return err
 		}
-		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Name: fmt.Sprintf("新顶级%d", snowflake.GenID()), Status: 1}); err == nil {
+		if err := systemorg.NewDeptService().Create(ctx, &model.DeptCreateInput{Name: fmt.Sprintf("新顶级%d", snowflake.GenID()), Status: 1}); err == nil {
 			return fmt.Errorf("a scoped operator must not create a top-level department")
 		}
-		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Id: child, Name: "下级移到顶级", Status: 1}); err == nil {
+		if err := systemorg.NewDeptService().Update(ctx, &model.DeptUpdateInput{Id: child, DeptCreateInput: model.DeptCreateInput{Name: "下级移到顶级", Status: 1}}); err == nil {
 			return fmt.Errorf("a scoped operator must not move a department to the top level")
 		}
-		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Id: parent, Name: fmt.Sprintf("顶级改名%d", parent), Status: 1}); err != nil {
+		if err := systemorg.NewDeptService().Update(ctx, &model.DeptUpdateInput{Id: parent, DeptCreateInput: model.DeptCreateInput{Name: fmt.Sprintf("顶级改名%d", parent), Status: 1}}); err != nil {
 			return fmt.Errorf("editing an existing top-level department in scope must be allowed, got %v", err)
 		}
 		return nil
@@ -184,14 +184,13 @@ func TestUsersCannotExpireTheirOwnAccountPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		input := &model.UserEditInput{Id: f.Actor, Username: self["username"].String(), RealName: self["real_name"].String(),
-			Status: self["status"].Int(), RoleIds: roles, ValidUntil: gtime.New(time.Now().Add(-time.Hour))}
-		if err := systemuser.User().Edit(ctx, input); err == nil || !strings.Contains(err.Error(), "不能停用当前登录账号") {
+		input := &model.UserUpdateInput{Id: f.Actor, UserCreateInput: model.UserCreateInput{Username: self["username"].String(), RealName: self["real_name"].String(), Status: self["status"].Int(), RoleIds: roles, ValidUntil: gtime.New(time.Now().Add(-time.Hour))}}
+		if err := systemuser.Default().Update(ctx, input); err == nil || !strings.Contains(err.Error(), "不能停用当前登录账号") {
 			return fmt.Errorf("expiring the current account must be rejected, got %v", err)
 		}
 		input.ValidUntil = nil
 		input.ValidFrom = gtime.New(time.Now().Add(time.Hour))
-		if err := systemuser.User().Edit(ctx, input); err == nil || !strings.Contains(err.Error(), "不能停用当前登录账号") {
+		if err := systemuser.Default().Update(ctx, input); err == nil || !strings.Contains(err.Error(), "不能停用当前登录账号") {
 			return fmt.Errorf("delaying the current account must be rejected, got %v", err)
 		}
 		return nil
@@ -219,7 +218,7 @@ func TestDepartmentMovesFollowTheWholeSubtreePostgres(t *testing.T) {
 		if err := systemuser.ReplaceUserDeptScopeIdsTx(ctx, tx, consts.DefaultTenantId, f.Actor, []int64{extra}, f.Actor); err != nil {
 			return err
 		}
-		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Id: own, Pid: extra, Name: fmt.Sprintf("带下级移动%d", own), Status: 1}); err == nil || !strings.Contains(err.Error(), "无部门数据权限") {
+		if err := systemorg.NewDeptService().Update(ctx, &model.DeptUpdateInput{Id: own, DeptCreateInput: model.DeptCreateInput{Pid: extra, Name: fmt.Sprintf("带下级移动%d", own), Status: 1}}); err == nil || !strings.Contains(err.Error(), "无部门数据权限") {
 			return fmt.Errorf("moving a department whose children are outside the scope must be rejected, got %v", err)
 		}
 
@@ -229,7 +228,7 @@ func TestDepartmentMovesFollowTheWholeSubtreePostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:edit"}); err != nil {
 			return err
 		}
-		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Id: ownChild, Pid: own, Name: fmt.Sprintf("范围根改名%d", ownChild), Status: 1}); err != nil {
+		if err := systemorg.NewDeptService().Update(ctx, &model.DeptUpdateInput{Id: ownChild, DeptCreateInput: model.DeptCreateInput{Pid: own, Name: fmt.Sprintf("范围根改名%d", ownChild), Status: 1}}); err != nil {
 			return fmt.Errorf("renaming the root of the operator's scope without moving it must be allowed, got %v", err)
 		}
 		return nil

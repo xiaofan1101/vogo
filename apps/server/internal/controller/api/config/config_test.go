@@ -129,7 +129,7 @@ func TestRawConfigResponsesDisableContentSniffing(t *testing.T) {
 		t.Fatal(err)
 	}
 	server.BindHandler("/raw", func(r *ghttp.Request) {
-		if _, err := Config.Raw(r.Context(), &configv1.RawConfigReq{Format: "json"}); err == nil {
+		if _, err := NewV1().RawConfig(r.Context(), &configv1.RawConfigReq{Format: "json"}); err == nil {
 			r.Response.WriteStatus(http.StatusInternalServerError, "request without credential must fail")
 		}
 	})

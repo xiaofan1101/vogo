@@ -21,7 +21,7 @@ import (
 func TestSMSCloudProviderChannelSecretsAreWriteOnlyPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
 		const aliyunSecret = "fixture-aliyun-secret-never-return"
-		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "aliyun",
+		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "aliyun",
 			AccessKeyId: "LTAIfixtureAccessKey", AccessKeySecret: aliyunSecret}); err != nil {
 			return err
 		}
@@ -37,7 +37,7 @@ func TestSMSCloudProviderChannelSecretsAreWriteOnlyPostgres(t *testing.T) {
 		}
 
 		// 只改状态、不填密钥时沿用已保存的密钥。
-		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 2, Provider: "aliyun",
+		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 2, Provider: "aliyun",
 			AccessKeyId: "LTAIfixtureAccessKey"}); err != nil {
 			return err
 		}
@@ -47,12 +47,12 @@ func TestSMSCloudProviderChannelSecretsAreWriteOnlyPostgres(t *testing.T) {
 
 		// 切换到腾讯云不沿用阿里云的密钥：启用时未填 SecretKey 被拒绝。
 		tencent := model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "tencent", AccessKeyId: "AKIDfixtureSecretId", SdkAppId: "1400006666"}
-		if err := NotificationCenter().SaveChannel(ctx, tencent); err == nil || !strings.Contains(err.Error(), "认证信息不完整") {
+		if err := NewNotificationCenterService().UpdateChannel(ctx, tencent); err == nil || !strings.Contains(err.Error(), "认证信息不完整") {
 			return fmt.Errorf("switching provider without a secret = %v, want rejection", err)
 		}
 		const tencentSecret = "fixture-tencent-secret-never-return"
 		tencent.AccessKeySecret = tencentSecret
-		if err := NotificationCenter().SaveChannel(ctx, tencent); err != nil {
+		if err := NewNotificationCenterService().UpdateChannel(ctx, tencent); err != nil {
 			return err
 		}
 		if sms, err = smsChannelItem(ctx); err != nil {
@@ -66,7 +66,7 @@ func TestSMSCloudProviderChannelSecretsAreWriteOnlyPostgres(t *testing.T) {
 }
 
 func smsChannelItem(ctx context.Context) (model.NotificationChannelItem, error) {
-	items, err := NotificationCenter().Channels(ctx)
+	items, err := NewNotificationCenterService().Channels(ctx)
 	if err != nil {
 		return model.NotificationChannelItem{}, err
 	}
@@ -80,7 +80,7 @@ func smsChannelItem(ctx context.Context) (model.NotificationChannelItem, error) 
 
 // assertSecretNotDisclosed 确认密钥既不出现在渠道列表里，也没有明文存进数据库。
 func assertSecretNotDisclosed(ctx context.Context, tx gdb.TX, secret string) error {
-	items, err := NotificationCenter().Channels(ctx)
+	items, err := NewNotificationCenterService().Channels(ctx)
 	if err != nil {
 		return err
 	}

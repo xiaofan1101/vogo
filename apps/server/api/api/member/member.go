@@ -1,0 +1,71 @@
+// =================================================================================
+// Code generated and maintained by GoFrame CLI tool. DO NOT EDIT.
+// =================================================================================
+
+package member
+
+import (
+	"context"
+
+	"vogo/api/api/member/v1"
+)
+
+type IMemberV1 interface {
+	AccountDelete(ctx context.Context, req *v1.AccountDeleteReq) (res *v1.AccountDeleteRes, err error)
+	AlipayNotification(ctx context.Context, req *v1.AlipayNotificationReq) (res *v1.AlipayNotificationRes, err error)
+	AppleNotification(ctx context.Context, req *v1.AppleNotificationReq) (res *v1.AppleNotificationRes, err error)
+	AuthAppleCallback(ctx context.Context, req *v1.AuthAppleCallbackReq) (res *v1.AuthAppleCallbackRes, err error)
+	AuthBind(ctx context.Context, req *v1.AuthBindReq) (res *v1.AuthBindRes, err error)
+	AuthCallback(ctx context.Context, req *v1.AuthCallbackReq) (res *v1.AuthCallbackRes, err error)
+	AuthComplete(ctx context.Context, req *v1.AuthCompleteReq) (res *v1.AuthCompleteRes, err error)
+	AuthEntry(ctx context.Context, req *v1.AuthEntryReq) (res *v1.AuthEntryRes, err error)
+	AuthJSAPI(ctx context.Context, req *v1.AuthJSAPIReq) (res *v1.AuthJSAPIRes, err error)
+	AuthLogout(ctx context.Context, req *v1.AuthLogoutReq) (res *v1.AuthLogoutRes, err error)
+	AuthOptions(ctx context.Context, req *v1.AuthOptionsReq) (res *v1.AuthOptionsRes, err error)
+	AuthReauth(ctx context.Context, req *v1.AuthReauthReq) (res *v1.AuthReauthRes, err error)
+	AuthRegister(ctx context.Context, req *v1.AuthRegisterReq) (res *v1.AuthRegisterRes, err error)
+	AuthResume(ctx context.Context, req *v1.AuthResumeReq) (res *v1.AuthResumeRes, err error)
+	AuthSecurity(ctx context.Context, req *v1.AuthSecurityReq) (res *v1.AuthSecurityRes, err error)
+	AuthSetPassword(ctx context.Context, req *v1.AuthSetPasswordReq) (res *v1.AuthSetPasswordRes, err error)
+	AuthStart(ctx context.Context, req *v1.AuthStartReq) (res *v1.AuthStartRes, err error)
+	AuthUnbind(ctx context.Context, req *v1.AuthUnbindReq) (res *v1.AuthUnbindRes, err error)
+	BalanceLogs(ctx context.Context, req *v1.BalanceLogsReq) (res *v1.BalanceLogsRes, err error)
+	ChangePassword(ctx context.Context, req *v1.ChangePasswordReq) (res *v1.ChangePasswordRes, err error)
+	Checkin(ctx context.Context, req *v1.CheckinReq) (res *v1.CheckinRes, err error)
+	CheckinStatus(ctx context.Context, req *v1.CheckinStatusReq) (res *v1.CheckinStatusRes, err error)
+	EmailChange(ctx context.Context, req *v1.EmailChangeReq) (res *v1.EmailChangeRes, err error)
+	EmailCode(ctx context.Context, req *v1.EmailCodeReq) (res *v1.EmailCodeRes, err error)
+	EmailUnbind(ctx context.Context, req *v1.EmailUnbindReq) (res *v1.EmailUnbindRes, err error)
+	Menus(ctx context.Context, req *v1.MenusReq) (res *v1.MenusRes, err error)
+	MfaDisable(ctx context.Context, req *v1.MfaDisableReq) (res *v1.MfaDisableRes, err error)
+	MfaEnable(ctx context.Context, req *v1.MfaEnableReq) (res *v1.MfaEnableRes, err error)
+	MfaRecoveryCodes(ctx context.Context, req *v1.MfaRecoveryCodesReq) (res *v1.MfaRecoveryCodesRes, err error)
+	MfaSetup(ctx context.Context, req *v1.MfaSetupReq) (res *v1.MfaSetupRes, err error)
+	MfaStatus(ctx context.Context, req *v1.MfaStatusReq) (res *v1.MfaStatusRes, err error)
+	MfaVerify(ctx context.Context, req *v1.MfaVerifyReq) (res *v1.MfaVerifyRes, err error)
+	NoticeRead(ctx context.Context, req *v1.NoticeReadReq) (res *v1.NoticeReadRes, err error)
+	Notices(ctx context.Context, req *v1.NoticesReq) (res *v1.NoticesRes, err error)
+	PasswordForgotOptions(ctx context.Context, req *v1.PasswordForgotOptionsReq) (res *v1.PasswordForgotOptionsRes, err error)
+	PasswordForgotReset(ctx context.Context, req *v1.PasswordForgotResetReq) (res *v1.PasswordForgotResetRes, err error)
+	PasswordForgotSend(ctx context.Context, req *v1.PasswordForgotSendReq) (res *v1.PasswordForgotSendRes, err error)
+	PhoneBind(ctx context.Context, req *v1.PhoneBindReq) (res *v1.PhoneBindRes, err error)
+	PhoneChange(ctx context.Context, req *v1.PhoneChangeReq) (res *v1.PhoneChangeRes, err error)
+	PhoneUnbind(ctx context.Context, req *v1.PhoneUnbindReq) (res *v1.PhoneUnbindRes, err error)
+	PointsLogs(ctx context.Context, req *v1.PointsLogsReq) (res *v1.PointsLogsRes, err error)
+	PortalMemberLogin(ctx context.Context, req *v1.PortalMemberLoginReq) (res *v1.PortalMemberLoginRes, err error)
+	PortalMemberProfile(ctx context.Context, req *v1.PortalMemberProfileReq) (res *v1.PortalMemberProfileRes, err error)
+	PortalMemberRegister(ctx context.Context, req *v1.PortalMemberRegisterReq) (res *v1.PortalMemberRegisterRes, err error)
+	QRApprove(ctx context.Context, req *v1.QRApproveReq) (res *v1.QRApproveRes, err error)
+	QRCancel(ctx context.Context, req *v1.QRCancelReq) (res *v1.QRCancelRes, err error)
+	QRComplete(ctx context.Context, req *v1.QRCompleteReq) (res *v1.QRCompleteRes, err error)
+	QRConfirm(ctx context.Context, req *v1.QRConfirmReq) (res *v1.QRConfirmRes, err error)
+	QRMobileStart(ctx context.Context, req *v1.QRMobileStartReq) (res *v1.QRMobileStartRes, err error)
+	QRRegister(ctx context.Context, req *v1.QRRegisterReq) (res *v1.QRRegisterRes, err error)
+	QRScan(ctx context.Context, req *v1.QRScanReq) (res *v1.QRScanRes, err error)
+	QRStart(ctx context.Context, req *v1.QRStartReq) (res *v1.QRStartRes, err error)
+	QRStatus(ctx context.Context, req *v1.QRStatusReq) (res *v1.QRStatusRes, err error)
+	SMSRegister(ctx context.Context, req *v1.SMSRegisterReq) (res *v1.SMSRegisterRes, err error)
+	SMSSend(ctx context.Context, req *v1.SMSSendReq) (res *v1.SMSSendRes, err error)
+	SMSVerify(ctx context.Context, req *v1.SMSVerifyReq) (res *v1.SMSVerifyRes, err error)
+	UpdateProfile(ctx context.Context, req *v1.UpdateProfileReq) (res *v1.UpdateProfileRes, err error)
+}

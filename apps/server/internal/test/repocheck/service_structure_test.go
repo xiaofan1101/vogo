@@ -206,3 +206,70 @@ func TestUtilityHoldsOnlyGeneralTools(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// 检查包内声明的类型，内置类型和外部包的限定类型不受影响。
+func TestExportedServiceFunctionsExposeNamedResults(t *testing.T) {
+	root := currentTestDir(t)
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() {
+			return nil
+		}
+		if d.Name() == "testdata" {
+			return filepath.SkipDir
+		}
+		files, err := os.ReadDir(path)
+		if err != nil {
+			return err
+		}
+		names := map[string]bool{}
+		type result struct{ fun, name string }
+		var results []result
+		for _, entry := range files {
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
+				continue
+			}
+			f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(path, entry.Name()), nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+			for _, decl := range f.Decls {
+				switch node := decl.(type) {
+				case *ast.GenDecl:
+					if node.Tok == token.TYPE {
+						for _, spec := range node.Specs {
+							n := spec.(*ast.TypeSpec).Name
+							if !n.IsExported() {
+								names[n.Name] = true
+							}
+						}
+					}
+				case *ast.FuncDecl:
+					if node.Recv != nil || !node.Name.IsExported() || node.Type.Results == nil {
+						continue
+					}
+					for _, field := range node.Type.Results.List {
+						typ := field.Type
+						if ptr, ok := typ.(*ast.StarExpr); ok {
+							typ = ptr.X
+						}
+						if id, ok := typ.(*ast.Ident); ok {
+							results = append(results, result{node.Name.Name, id.Name})
+						}
+					}
+				}
+			}
+		}
+		for _, r := range results {
+			if names[r.name] {
+				t.Errorf("%s.%s 返回未导出类型 %s", path, r.fun, r.name)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

@@ -49,13 +49,13 @@ var notificationTenantBudget = 30 * time.Second
 // 只占住它自己的名额，其他租户照常投递。
 var notificationDispatcher = tenantdispatch.New("notification delivery", notificationDispatchConcurrency)
 
-func (s *sNotificationCenter) Start(ctx context.Context) {
+func (s *NotificationCenterService) Start(ctx context.Context) {
 	notificationStart.Do(func() {
 		go s.run(ctx)
 	})
 }
 
-func (s *sNotificationCenter) run(ctx context.Context) {
+func (s *NotificationCenterService) run(ctx context.Context) {
 	ticker := time.NewTicker(notificationDispatchInterval)
 	defer ticker.Stop()
 	for {
@@ -91,7 +91,7 @@ func activeNotificationTenants(ctx context.Context) ([]string, error) {
 }
 
 // drainTenantDeliveries 串行投递一个租户的待发消息，到达批量上限或时间预算后返回，剩余的由下一轮继续。
-func (s *sNotificationCenter) drainTenantDeliveries(ctx context.Context, tenant string, sender notificationDeliverySender) error {
+func (s *NotificationCenterService) drainTenantDeliveries(ctx context.Context, tenant string, sender notificationDeliverySender) error {
 	deadline := time.Now().Add(notificationTenantBudget)
 	for range notificationTenantBatch {
 		if !time.Now().Before(deadline) {
@@ -156,7 +156,7 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 	}
 	return row, pgmodel.RequireSingleRow(result, "notification.claim_changed")
 }
-func (s *sNotificationCenter) processOne(ctx context.Context, tenant string, sender notificationDeliverySender) (bool, error) {
+func (s *NotificationCenterService) processOne(ctx context.Context, tenant string, sender notificationDeliverySender) (bool, error) {
 	if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
 		return false, gerror.New("notification delivery cannot run inside a transaction")
 	}
@@ -233,7 +233,7 @@ func sendNotificationDelivery(ctx context.Context, row entity.NotificationDelive
 		return "failed", err
 	}
 	input := model.SmsSendInput{TemplateId: gconv.Int64(payload["smsTemplateId"]), RequestId: smsservice.SystemSmsRequestID("notification", row.Id, int64(row.Attempts)), Phone: receiver, Variables: gconv.MapStrStr(payload["smsVariables"])}
-	result, err := smsservice.SMS().SendForNotification(ctx, &input, &config)
+	result, err := smsSvc.SendForNotification(ctx, &input, &config)
 	if result != nil {
 		switch result.Status {
 		case "sent", "failed", "unknown":
@@ -255,3 +255,5 @@ func nextNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) (
 	}
 	return row, err
 }
+
+var smsSvc = smsservice.New()

@@ -28,7 +28,8 @@ vi.mock('#/components/business-data-view.vue', () => ({
 }));
 vi.mock('#/api/system/storage-config', () => ({
   deleteStorageConfigApi: api.delete,
-  editStorageConfigApi: api.edit,
+  createStorageConfigApi: api.edit,
+  updateStorageConfigApi: api.edit,
   getStorageConfigListApi: api.list,
   getStorageConfigUsageApi: api.usage,
   getStorageMigrationsApi: api.migrations,

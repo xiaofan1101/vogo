@@ -18,7 +18,8 @@ vi.mock('#/composables/use-field-access', () => ({
 }));
 vi.mock('#/api/system/menu', () => ({
   deleteMenuApi: vi.fn(),
-  editMenuApi: vi.fn(),
+  createMenuApi: vi.fn(),
+  updateMenuApi: vi.fn(),
   getMenuListApi: api.list,
   setMenuStatusApi: vi.fn(),
   sortMenuApi: vi.fn(),

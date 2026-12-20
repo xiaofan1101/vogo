@@ -53,7 +53,7 @@ func TestCertificateAuthorityReplacementIsBlockedByActiveNodeCertificatesPostgre
 	ctx := platformAdmin()
 	firstCertificate, firstKey := testCertificateAuthority(t)
 	certificatePEM, keyPEM := certificateAuthorityPEM(t, firstCertificate, firstKey)
-	unused, err := f.service.CertificateAuthoritySave(ctx, agentmodel.CertificateAuthoritySaveInput{
+	unused, err := f.service.CertificateAuthorityCreate(ctx, agentmodel.CertificateAuthorityCreateInput{
 		RuntimeEnvironmentId: f.environmentID, Name: "rotating CA", CertificatePem: certificatePEM, PrivateKeyPem: keyPEM, Enabled: true,
 	})
 	if err != nil {
@@ -61,9 +61,7 @@ func TestCertificateAuthorityReplacementIsBlockedByActiveNodeCertificatesPostgre
 	}
 	replacement, replacementKey := testCertificateAuthority(t)
 	certificatePEM, keyPEM = certificateAuthorityPEM(t, replacement, replacementKey)
-	if _, err = f.service.CertificateAuthoritySave(ctx, agentmodel.CertificateAuthoritySaveInput{
-		Id: unused, RuntimeEnvironmentId: f.environmentID, Name: "rotating CA", CertificatePem: certificatePEM, PrivateKeyPem: keyPEM, Enabled: true,
-	}); err != nil {
+	if _, err = f.service.CertificateAuthorityUpdate(ctx, agentmodel.CertificateAuthorityUpdateInput{Id: unused, CertificateAuthorityCreateInput: agentmodel.CertificateAuthorityCreateInput{RuntimeEnvironmentId: f.environmentID, Name: "rotating CA", CertificatePem: certificatePEM, PrivateKeyPem: keyPEM, Enabled: true}}); err != nil {
 		t.Fatalf("a CA that never signed a node certificate must be replaceable: %v", err)
 	}
 	if got := f.certificateAuthorityFingerprint(t, unused); got != x509Fingerprint(replacement) {
@@ -77,9 +75,7 @@ func TestCertificateAuthorityReplacementIsBlockedByActiveNodeCertificatesPostgre
 	before := f.certificateAuthorityFingerprint(t, inUse)
 	other, otherKey := testCertificateAuthority(t)
 	certificatePEM, keyPEM = certificateAuthorityPEM(t, other, otherKey)
-	_, err = f.service.CertificateAuthoritySave(ctx, agentmodel.CertificateAuthoritySaveInput{
-		Id: inUse, RuntimeEnvironmentId: f.environmentID, Name: "hardening CA", CertificatePem: certificatePEM, PrivateKeyPem: keyPEM, Enabled: true,
-	})
+	_, err = f.service.CertificateAuthorityUpdate(ctx, agentmodel.CertificateAuthorityUpdateInput{Id: inUse, CertificateAuthorityCreateInput: agentmodel.CertificateAuthorityCreateInput{RuntimeEnvironmentId: f.environmentID, Name: "hardening CA", CertificatePem: certificatePEM, PrivateKeyPem: keyPEM, Enabled: true}})
 	if err = bizfixture.ExpectClientError(err, "agent.ca_has_active_certificates"); err != nil {
 		t.Fatalf("replacing a CA with an enabled node certificate: %v", err)
 	}
@@ -97,7 +93,7 @@ func TestConfigurationSaveCreatesTheMissingEnvironmentConfigurationPostgres(t *t
 		t.Fatal(err)
 	}
 	const validityDays = 30
-	id, err := f.service.ConfigurationSave(platformAdmin(), agentmodel.ConfigurationSaveInput{
+	id, err := f.service.ConfigurationCreate(platformAdmin(), agentmodel.ConfigurationCreateInput{
 		RuntimeEnvironmentId: f.environmentID, AgentType: agentmodel.AgentTypeTask,
 		CertificateAuthorityId: authority, CertificateValidityDays: validityDays, Enabled: true,
 	})

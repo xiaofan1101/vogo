@@ -30,13 +30,12 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemauditlog "vogo/internal/service/system/auditlog"
-	systemconfig "vogo/internal/service/system/config"
 	systemcsvio "vogo/internal/service/system/csvio"
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
 )
 
-func (s *sExportTask) ProcessQueued(ctx context.Context) error {
+func (s *Service) ProcessQueued(ctx context.Context) error {
 	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
@@ -60,7 +59,7 @@ func (s *sExportTask) ProcessQueued(ctx context.Context) error {
 	return nil
 }
 
-func (s *sExportTask) claimNext(ctx context.Context, tenantID string) (entity.SysExportTask, bool, error) {
+func (s *Service) claimNext(ctx context.Context, tenantID string) (entity.SysExportTask, bool, error) {
 	var task entity.SysExportTask
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantID, Status: "running"}).
@@ -86,7 +85,7 @@ func (s *sExportTask) claimNext(ctx context.Context, tenantID string) (entity.Sy
 	return task, task.Id > 0, err
 }
 
-func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportTask) error {
+func (s *Service) processClaimed(ctx context.Context, task entity.SysExportTask) error {
 	envelope, err := decodeExportTaskEnvelope(task.Query)
 	if err != nil {
 		return err
@@ -115,7 +114,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 	if err != nil {
 		return err
 	}
-	attachmentID, storeErr := systemattachment.Attachment().StoreGeneratedCSV(workerCtx, artifact.Download, artifact.Size, artifact.FileName)
+	attachmentID, storeErr := s.attachmentSvc.StoreGeneratedCSV(workerCtx, artifact.Download, artifact.Size, artifact.FileName)
 	closeErr := artifact.Download.Close()
 	if err = errors.Join(storeErr, closeErr); err != nil {
 		if attachmentID > 0 {
@@ -128,7 +127,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		envelope.FieldRefs = append(envelope.FieldRefs, fieldpolicy.ExportResources[task.ExportType]+"."+envelope.SortBy)
 	}
 	envelope.DataScope = &dataScope
-	retentionDays := systemconfig.Config().RuntimeIntForTenant(workerCtx, task.TenantId, "export.retentionDays", 7)
+	retentionDays := s.configSvc.RuntimeIntForTenant(workerCtx, task.TenantId, "export.retentionDays", 7)
 	if retentionDays < 1 {
 		retentionDays = 1
 	}
@@ -173,10 +172,10 @@ const unlinkedExportFileCleanupTimeout = 10 * time.Second
 func deleteUnlinkedExportFile(ctx context.Context, tenantID string, attachmentID int64) error {
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unlinkedExportFileCleanupTimeout)
 	defer cancel()
-	return systemattachment.Attachment().DeleteGeneratedForTenant(cleanupCtx, tenantID, []int64{attachmentID})
+	return systemattachment.Default().DeleteGeneratedForTenant(cleanupCtx, tenantID, []int64{attachmentID})
 }
 
-func (s *sExportTask) failClaimed(ctx context.Context, task entity.SysExportTask, cause error) error {
+func (s *Service) failClaimed(ctx context.Context, task entity.SysExportTask, cause error) error {
 	reason := exportFailureReason(ctx, task, cause)
 	var failed bool
 	err := tenancy.Service().WithTenantContext(ctx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -279,7 +278,7 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 	switch exportType {
 	case "user":
 		input := userExportInput(envelope)
-		first, err := systemuser.User().ExportCSVPage(ctx, input, 1)
+		first, err := systemuser.Default().ExportCSVPage(ctx, input, 1)
 		if err != nil {
 			return nil, err
 		}
@@ -287,11 +286,11 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 			return nil, exportTaskInputError("export.too_many_rows")
 		}
 		input.ExpectedTotal = &first.Total
-		download, size, err := systemuser.User().ExportCSV(ctx, input)
+		download, size, err := systemuser.Default().ExportCSV(ctx, input)
 		return preparedExportTaskArtifact(download, size, err, first.Total, "users.csv")
 	case "member":
 		input := memberExportInput(envelope)
-		first, err := memberservice.Member().ExportCSVPage(ctx, input, 1)
+		first, err := memberSvc.ExportCSVPage(ctx, input, 1)
 		if err != nil {
 			return nil, err
 		}
@@ -299,7 +298,7 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 			return nil, exportTaskInputError("export.too_many_rows")
 		}
 		input.ExpectedTotal = &first.Total
-		download, size, err := memberservice.Member().ExportCSV(ctx, input)
+		download, size, err := memberSvc.ExportCSV(ctx, input)
 		return preparedExportTaskArtifact(download, size, err, first.Total, "members.csv")
 	case "oper_log", "login_log":
 		return buildLogExportTaskFile(ctx, exportType, envelope)
@@ -430,7 +429,7 @@ func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsho
 			return err
 		}
 		var err error
-		output, err = systemauditlog.OperLog().ListTx(ctx, tx, tenantID, &bounded)
+		output, err = operLogSvc.ListTx(ctx, tx, tenantID, &bounded)
 		if err != nil {
 			return err
 		}
@@ -457,7 +456,7 @@ func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsh
 			return err
 		}
 		var err error
-		output, err = systemauditlog.LoginLog().ListTx(ctx, tx, tenantID, &bounded)
+		output, err = loginLogSvc.ListTx(ctx, tx, tenantID, &bounded)
 		if err != nil {
 			return err
 		}
@@ -467,5 +466,11 @@ func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsh
 }
 
 func ProcessExportTasksCron(ctx context.Context) error {
-	return ExportTask().ProcessQueued(ctx)
+	return exportTaskSvc.ProcessQueued(ctx)
 }
+
+var memberSvc = memberservice.NewMemberService()
+
+var operLogSvc = systemauditlog.NewOperLogService()
+
+var loginLogSvc = systemauditlog.NewLoginLogService()

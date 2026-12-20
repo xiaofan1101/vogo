@@ -42,7 +42,8 @@ vi.mock('#/api/monitor/log-forward', () => ({
   getLogForwardListApi: mocks.list,
   getLogForwardNoticesApi: mocks.notices,
   resendLogForwardApi: mocks.resend,
-  saveLogForwardApi: mocks.save,
+  createLogForwardApi: mocks.save,
+  updateLogForwardApi: mocks.save,
   setLogForwardStatusApi: mocks.status,
   testLogForwardApi: mocks.test,
 }));

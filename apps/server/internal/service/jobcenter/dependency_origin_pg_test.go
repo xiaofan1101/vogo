@@ -51,7 +51,7 @@ func finishExecutionTx(ctx context.Context, tx gdb.TX, executionID int64) error 
 			return err
 		}
 	}
-	_, _, err := JobCenter().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, executionID, "", time.Now().UTC())
+	_, _, err := Default().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, executionID, "", time.Now().UTC())
 	return err
 }
 
@@ -76,7 +76,7 @@ func TestManualTriggerWithoutScriptPermissionSkipsScriptChildrenPostgres(t *test
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"job-center:job:trigger"}); err != nil {
 			return err
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: chain.parent, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: chain.parent, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -100,7 +100,7 @@ func TestManualTriggerWithScriptPermissionStartsScriptChildrenPostgres(t *testin
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"job-center:job:trigger", "job-center:job:script"}); err != nil {
 			return err
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: chain.parent, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: chain.parent, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -118,7 +118,7 @@ func TestOpenAPITriggerNeverStartsScriptDescendantsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		output, err := JobCenter().triggerJobTx(ctx, tx, consts.DefaultTenantId, chain.parent, "api", "open-api-call", nil, 0, 0, nil, true)
+		output, err := Default().triggerJobTx(ctx, tx, consts.DefaultTenantId, chain.parent, "api", "open-api-call", nil, 0, 0, nil, true)
 		if err != nil {
 			return err
 		}
@@ -162,13 +162,13 @@ func TestSchedulingAJobWithScriptDescendantsRequiresScriptPermissionPostgres(t *
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"job-center:job:edit"}); err != nil {
 			return err
 		}
-		detail, err := JobCenter().JobDetail(ctx, chain.parent)
+		detail, err := Default().JobDetail(ctx, chain.parent)
 		if err != nil {
 			return err
 		}
-		input := detail.JobSaveInput
+		input := detail.JobUpdateInput
 		input.ScheduleType, input.IntervalSeconds, input.Enabled = jobmodel.ScheduleTypeFixedInterval, 60, true
-		if _, err = JobCenter().JobSave(ctx, input); err == nil {
+		if _, err = Default().JobUpdate(ctx, input); err == nil {
 			return fmt.Errorf("adding a schedule to a job with script descendants must require script permission")
 		}
 		// 已有调度、被停用的任务重新启用，同样相当于恢复定期触发。
@@ -176,13 +176,13 @@ func TestSchedulingAJobWithScriptDescendantsRequiresScriptPermissionPostgres(t *
 			consts.DefaultTenantId, chain.parent); err != nil {
 			return err
 		}
-		if err = JobCenter().JobStatus(ctx, []int64{chain.parent}, true); err == nil {
+		if err = Default().JobStatus(ctx, []int64{chain.parent}, true); err == nil {
 			return fmt.Errorf("enabling a scheduled job with script descendants must require script permission")
 		}
 		// 不改调度的普通编辑不受影响。
 		input.ScheduleType, input.IntervalSeconds, input.Enabled = jobmodel.ScheduleTypeFixedInterval, 60, false
 		input.Name = "renamed"
-		if _, err = JobCenter().JobSave(ctx, input); err != nil {
+		if _, err = Default().JobUpdate(ctx, input); err != nil {
 			return fmt.Errorf("an edit that keeps the schedule must still be allowed: %w", err)
 		}
 		return nil

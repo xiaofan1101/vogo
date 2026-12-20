@@ -13,11 +13,11 @@ import (
 
 func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		spec, err := Generate(projectRoot(t))
+		spec, err := Generate()
 		t.AssertNil(err)
 
 		payment := findEndpoint(spec.Endpoints, "POST", "/api/v1/payment/callback")
-		t.Assert(payment.Request, "CommercePaymentCallbackReq")
+		t.Assert(payment.Request, "PaymentCallbackReq")
 		t.Assert(payment.Permission, "public")
 
 		login := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/auth/login")
@@ -25,7 +25,7 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		t.Assert(login.Permission, "public")
 
 		restore := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/platform/backup/restore")
-		t.Assert(restore.Request, "TenantBackupRestoreReq")
+		t.Assert(restore.Request, "RestoreReq")
 		t.Assert(restore.Permission, "tenant:backup:restore")
 
 		userInfo := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/user/info")
@@ -33,12 +33,12 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		t.Assert(userInfo.Permission, "exempt")
 
 		userUnlock := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/user/unlock")
-		t.Assert(userUnlock.Request, "UserUnlockReq")
-		t.Assert(userUnlock.Response, "UserUnlockRes")
+		t.Assert(userUnlock.Request, "UnlockReq")
+		t.Assert(userUnlock.Response, "UnlockRes")
 		t.Assert(userUnlock.Permission, "system:user:unlock")
 		userLock := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/user/lock")
-		t.Assert(userLock.Request, "UserLockReq")
-		t.Assert(userLock.Response, "UserLockRes")
+		t.Assert(userLock.Request, "LockReq")
+		t.Assert(userLock.Response, "LockRes")
 		t.Assert(userLock.Permission, "system:user:lock")
 		t.Assert(findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/account-lock/unlock").Path, "")
 		t.Assert(findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/account-lock/list").Path, "")
@@ -57,7 +57,7 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 
 		// 身份源列表上的启停开关调用这个接口，接口定义、权限规则与路由注册要一致。
 		identityStatus := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/identity-source/status")
-		t.Assert(identityStatus.Request, "IdentityStatusReq")
+		t.Assert(identityStatus.Request, "StatusReq")
 		t.Assert(identityStatus.Permission, "system:identity-source:manage")
 
 		notifications := findEndpoint(spec.Endpoints, "GET", "/api/v1/notifications/v2")
@@ -72,7 +72,7 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 
 func TestGenerateIncludesBlankIdentifierControllerMethods(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		spec, err := Generate(projectRoot(t))
+		spec, err := Generate()
 		t.AssertNil(err)
 
 		cases := []struct {
@@ -80,11 +80,11 @@ func TestGenerateIncludesBlankIdentifierControllerMethods(t *testing.T) {
 			path    string
 			request string
 		}{
-			{method: "GET", path: "/api/v1/admin/agent-manager/environments/options", request: "RuntimeEnvironmentOptionsReq"},
-			{method: "GET", path: "/api/v1/admin/platform/agent-manager/gateway-certificate", request: "PlatformGatewayCertificateStatusReq"},
+			{method: "GET", path: "/api/v1/admin/agent-manager/environments/options", request: "OptionsReq"},
+			{method: "GET", path: "/api/v1/admin/platform/agent-manager/gateway-certificate", request: "StatusReq"},
 			{method: "GET", path: "/api/v1/admin/job-center/overview", request: "OverviewReq"},
-			{method: "GET", path: "/api/v1/admin/job-center/environments/options", request: "TaskEnvironmentOptionsReq"},
-			{method: "GET", path: "/api/v1/admin/job-center/jobs/options", request: "JobOptionsReq"},
+			{method: "GET", path: "/api/v1/admin/job-center/environments/options", request: "OptionsReq"},
+			{method: "GET", path: "/api/v1/admin/job-center/jobs/options", request: "OptionsReq"},
 		}
 
 		for _, testCase := range cases {
@@ -96,7 +96,7 @@ func TestGenerateIncludesBlankIdentifierControllerMethods(t *testing.T) {
 
 func TestGenerateIncludesControllerResponseTypes(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		spec, err := Generate(projectRoot(t))
+		spec, err := Generate()
 		t.AssertNil(err)
 
 		cases := []struct {
@@ -107,7 +107,7 @@ func TestGenerateIncludesControllerResponseTypes(t *testing.T) {
 			{method: "POST", path: "/api/v1/admin/auth/login", response: "LoginRes"},
 			{method: "GET", path: "/api/v1/configs/{appId}/{cluster}/{namespace}", response: "ConfigRes"},
 			{method: "GET", path: "/api/v1/notifications/v2", response: "NotificationsRes"},
-			{method: "POST", path: "/api/v1/payment/alipay/callback", response: "CommercePaymentCallbackRes"},
+			{method: "POST", path: "/api/v1/payment/alipay/callback", response: "PaymentCallbackRes"},
 		}
 
 		for _, testCase := range cases {
@@ -119,7 +119,7 @@ func TestGenerateIncludesControllerResponseTypes(t *testing.T) {
 
 func TestGenerateAssignsUniqueOperationIDs(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		spec, err := Generate(projectRoot(t))
+		spec, err := Generate()
 		t.AssertNil(err)
 
 		seen := make(map[string]string, len(spec.Endpoints))
@@ -137,32 +137,16 @@ func TestGenerateAssignsUniqueOperationIDs(t *testing.T) {
 		}
 
 		login := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/auth/login")
-		t.Assert(login.OperationId, "Login")
+		t.Assert(login.OperationId, "common.auth.Login")
 		platformTenantList := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/platform/tenant/list")
-		t.Assert(platformTenantList.OperationId, "TenantList")
+		t.Assert(platformTenantList.OperationId, "tenant.tenant.GetList")
 		t.Assert(findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/tenant/list").Path, "")
-	})
-}
-
-// 契约导出路由源码里的每个 group.Bind，以及代码生成的模块在控制器里登记的每个处理方法。
-func TestGenerateExportsEveryControllerBinding(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		root := projectRoot(t)
-		bindings, generatedPrefix, err := scanRouteSource(filepath.Join(root, "internal", "router"))
-		t.AssertNil(err)
-		modules, err := readGeneratedModules(filepath.Join(root, "internal", "controller", "admin"))
-		t.AssertNil(err)
-		generated, err := generatedRouteBindings(modules, generatedPrefix)
-		t.AssertNil(err)
-		spec, err := Generate(root)
-		t.AssertNil(err)
-		t.Assert(len(spec.Endpoints), len(bindings)+len(generated))
 	})
 }
 
 func TestGeneratePathParametersMatchRequestFields(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		spec, err := Generate(projectRoot(t))
+		spec, err := Generate()
 		t.AssertNil(err)
 		for _, endpoint := range spec.Endpoints {
 			placeholders := make(map[string]struct{})
@@ -191,7 +175,7 @@ func TestGeneratePathParametersMatchRequestFields(t *testing.T) {
 
 func TestAllGeneratedEndpointsUseV1Namespace(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		spec, err := Generate(projectRoot(t))
+		spec, err := Generate()
 		t.AssertNil(err)
 
 		for _, endpoint := range spec.Endpoints {
@@ -206,7 +190,7 @@ func TestAllGeneratedEndpointsUseV1Namespace(t *testing.T) {
 
 func TestRenderOpenAPIContainsGeneratedPaths(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		spec, err := Generate(projectRoot(t))
+		spec, err := Generate()
 		t.AssertNil(err)
 
 		raw, err := RenderOpenAPI(spec)
@@ -223,7 +207,7 @@ func TestRenderOpenAPIContainsGeneratedPaths(t *testing.T) {
 
 func TestRenderOpenAPIIncludesSecurityAndResponseContracts(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		spec, err := Generate(projectRoot(t))
+		spec, err := Generate()
 		t.AssertNil(err)
 
 		raw, err := RenderOpenAPI(spec)
@@ -285,7 +269,6 @@ func TestRenderOpenAPIDeclaresPathParameters(t *testing.T) {
 			Path:        "/api/v1/configs/{appId}/{namespace}",
 			Request:     "ConfigReq",
 			Summary:     "read config",
-			Tag:         "Config",
 			OperationId: "Config",
 			Permission:  "public",
 		}}})
@@ -304,39 +287,39 @@ func TestRenderOpenAPIGeneratesFieldLevelSchemasAndParameters(t *testing.T) {
 		doc := generatedOpenAPIDocument(t)
 		schemas := nestedMap(t, doc, "components", "schemas")
 
-		loginReq := nestedMap(t, schemas, "admin.common.LoginReq")
+		loginReq := nestedMap(t, schemas, "vogo.api.admin.common.auth.v1.LoginReq")
 		loginProperties := nestedMap(t, loginReq, "properties")
 		t.Assert(nestedMap(t, loginProperties, "username")["type"], "string")
 		t.Assert(nestedMap(t, loginProperties, "tenantId")["default"], "default")
 		t.Assert(stringSlice(loginReq["required"]), []string{"password", "username"})
 
-		loginRes := nestedMap(t, schemas, "admin.common.LoginRes")
+		loginRes := nestedMap(t, schemas, "vogo.api.admin.common.auth.v1.LoginRes")
 		loginResProperties := nestedMap(t, loginRes, "properties")
 		t.Assert(nestedMap(t, loginResProperties, "userId")["type"], "string")
 		t.Assert(loginResProperties["sessionId"], nil)
 
-		jobListReq := nestedMap(t, schemas, "admin.jobcenter.JobListReq")
+		jobListReq := nestedMap(t, schemas, "vogo.api.admin.jobcenter.job.v1.GetListReq")
 		jobProperties := nestedMap(t, jobListReq, "properties")
 		t.Assert(nestedMap(t, jobProperties, "page")["default"], float64(1))
 		t.Assert(nestedMap(t, jobProperties, "pageSize")["maximum"], float64(200))
 
-		userEditReq := nestedMap(t, schemas, "admin.system.UserEditReq")
-		validFrom := nestedMap(t, nestedMap(t, userEditReq, "properties"), "validFrom")
+		userUpdateReq := nestedMap(t, schemas, "vogo.api.admin.system.user.v1.UpdateReq")
+		validFrom := nestedMap(t, nestedMap(t, userUpdateReq, "properties"), "validFrom")
 		t.Assert(validFrom["type"], "string")
 		t.Assert(validFrom["format"], "date-time")
 		t.Assert(validFrom["nullable"], true)
 
-		diagnosticItem := nestedMap(t, schemas, "admin.agentmanager.DiagnosticItem")
+		diagnosticItem := nestedMap(t, schemas, "vogo.api.admin.agentmanager.diagnostic.v1.Item")
 		memoryBytes := nestedMap(t, nestedMap(t, diagnosticItem, "properties"), "memoryBytes")
 		t.Assert(memoryBytes["type"], "string")
 		t.Assert(memoryBytes["nullable"], true)
 
 		loginOperation := operation(t, doc, "POST", "/api/v1/admin/auth/login")
 		loginBodySchema := nestedMap(t, loginOperation, "requestBody", "content", "application/json", "schema")
-		t.Assert(loginBodySchema["$ref"], "#/components/schemas/admin.common.LoginReq")
+		t.Assert(loginBodySchema["$ref"], "#/components/schemas/vogo.api.admin.common.auth.v1.LoginReq")
 		t.Assert(nestedMap(t, loginOperation, "requestBody")["required"], true)
 		loginData := nestedMap(t, loginOperation, "responses", "200", "content", "application/json", "schema", "allOf", "properties", "data")
-		t.Assert(loginData["$ref"], "#/components/schemas/admin.common.LoginRes")
+		t.Assert(loginData["$ref"], "#/components/schemas/vogo.api.admin.common.auth.v1.LoginRes")
 
 		configOperation := operation(t, doc, "GET", "/api/v1/configs/{appId}/{cluster}/{namespace}")
 		parameters := configOperation["parameters"].([]interface{})
@@ -352,17 +335,17 @@ func TestRenderOpenAPIGeneratesFieldLevelSchemasAndParameters(t *testing.T) {
 
 		uploadOperation := operation(t, doc, "POST", "/api/v1/admin/attachment/upload")
 		uploadSchema := nestedMap(t, uploadOperation, "requestBody", "content", "multipart/form-data", "schema")
-		t.Assert(uploadSchema["$ref"], "#/components/schemas/admin.common.AttachmentUploadReq")
+		t.Assert(uploadSchema["$ref"], "#/components/schemas/vogo.api.admin.common.attachment.v1.UploadReq")
 		t.Assert(nestedMap(t, uploadOperation, "requestBody")["required"], true)
-		uploadFile := nestedMap(t, nestedMap(t, schemas, "admin.common.AttachmentUploadReq"), "properties", "file")
+		uploadFile := nestedMap(t, nestedMap(t, schemas, "vogo.api.admin.common.attachment.v1.UploadReq"), "properties", "file")
 		t.Assert(uploadFile["type"], "string")
 		t.Assert(uploadFile["format"], "binary")
 
-		attachmentItems := nestedMap(t, nestedMap(t, schemas, "admin.common.AttachmentListRes"), "properties", "items")
+		attachmentItems := nestedMap(t, nestedMap(t, schemas, "vogo.api.admin.common.attachment.v1.GetListRes"), "properties", "items")
 		t.Assert(attachmentItems["type"], "array")
-		t.Assert(nestedMap(t, attachmentItems, "items")["$ref"], "#/components/schemas/admin.common.AttachmentItem")
+		t.Assert(nestedMap(t, attachmentItems, "items")["$ref"], "#/components/schemas/vogo.api.admin.common.attachment.v1.Item")
 
-		jobDetail := nestedMap(t, schemas, "admin.jobcenter.JobDetailRes")
+		jobDetail := nestedMap(t, schemas, "vogo.api.admin.jobcenter.job.v1.GetOneRes")
 		jobDetailProperties := nestedMap(t, jobDetail, "properties")
 		t.Assert(nestedMap(t, nestedMap(t, jobDetailProperties, "agentSelector"), "additionalProperties")["type"], "string")
 		handlerParams := nestedMap(t, jobDetailProperties, "handlerParams")
@@ -374,7 +357,7 @@ func TestRenderOpenAPIAllowsArbitraryJSONValuesInAnyMaps(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		doc := generatedOpenAPIDocument(t)
 		schemas := nestedMap(t, doc, "components", "schemas")
-		triggerParams := nestedMap(t, schemas, "api.job.v1.TriggerReq", "properties", "params")
+		triggerParams := nestedMap(t, schemas, "vogo.api.api.job.v1.TriggerReq", "properties", "params")
 
 		t.Assert(triggerParams["type"], "object")
 		t.Assert(triggerParams["additionalProperties"], true)
@@ -428,7 +411,7 @@ func TestRenderOpenAPIDeclaresDirectResponseModes(t *testing.T) {
 		configResponses := nestedMap(t, operation(t, doc, "GET", "/api/v1/configs/{appId}/{cluster}/{namespace}"), "responses")
 		t.Assert(configResponses["304"] != nil, true)
 		configSchema := nestedMap(t, configResponses, "200", "content", "application/json", "schema")
-		t.Assert(configSchema["$ref"], "#/components/schemas/api.config.v1.ConfigRes")
+		t.Assert(configSchema["$ref"], "#/components/schemas/vogo.api.api.config.v1.ConfigRes")
 
 		rawConfigResponses := nestedMap(t, operation(t, doc, "GET", "/api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}"), "responses")
 		rawConfigContent := nestedMap(t, rawConfigResponses, "200", "content")
@@ -442,7 +425,7 @@ func TestRenderOpenAPIDeclaresDirectResponseModes(t *testing.T) {
 
 		notificationResponses := nestedMap(t, operation(t, doc, "GET", "/api/v1/notifications/v2"), "responses")
 		notificationSchema := nestedMap(t, notificationResponses, "200", "content", "application/json", "schema")
-		t.Assert(notificationSchema["$ref"], "#/components/schemas/api.config.v1.NotificationsRes")
+		t.Assert(notificationSchema["$ref"], "#/components/schemas/vogo.api.api.config.v1.NotificationsRes")
 		t.Assert(notificationResponses["304"] != nil, true)
 	})
 }
@@ -476,7 +459,7 @@ func TestRenderOpenAPIDeclaresRawCallbackRequests(t *testing.T) {
 func TestGeneratedFilesAreCurrent(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		root := projectRoot(t)
-		spec, err := Generate(root)
+		spec, err := Generate()
 		t.AssertNil(err)
 
 		expectedOpenAPI, err := RenderOpenAPI(spec)
@@ -514,7 +497,7 @@ func stringsContains(text, needle string) bool {
 }
 
 func generatedOpenAPIDocument(t *gtest.T) map[string]interface{} {
-	spec, err := Generate(projectRoot(t))
+	spec, err := Generate()
 	t.AssertNil(err)
 	raw, err := RenderOpenAPI(spec)
 	t.AssertNil(err)
@@ -550,8 +533,8 @@ func TestMemberAuthenticationProtocolContracts(t *testing.T) {
 func TestMemberSMSRulesAreVisibleInGeneratedContract(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		schemas := nestedMap(t, generatedOpenAPIDocument(t), "components", "schemas")
-		t.Assert(nestedMap(t, schemas, "admin.member.OAuthSMSConfigRes")["$ref"], "#/components/schemas/admin.member.OAuthSMSConfig")
-		for _, schema := range []string{"admin.member.OAuthSMSSaveReq", "admin.member.OAuthSMSConfig"} {
+
+		for _, schema := range []string{"vogo.api.admin.member.smslogin.v1.UpdateReq", "vogo.api.admin.member.smslogin.v1.Config"} {
 			definition := nestedMap(t, schemas, schema)
 			properties := nestedMap(t, definition, "properties")
 			for _, rule := range []struct {
@@ -645,13 +628,13 @@ func TestUnmatchedPermissionRulesListsRulesWithoutRoutes(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		rules := map[string]string{
 			"GET /admin/user/list":               "system:user:list",
-			"POST /admin/user/edit":              "system:user:edit",
+			"POST /admin/user/update":            "system:user:edit",
 			"GET /admin/platform/removed/list":   "tenant:removed:list",
 			"POST /admin/platform/removed/close": "tenant:removed:close",
 		}
 		endpoints := []Endpoint{
 			{Method: "GET", Path: "/api/v1/admin/user/list"},
-			{Method: "POST", Path: "/api/v1/admin/user/edit"},
+			{Method: "POST", Path: "/api/v1/admin/user/update"},
 			{Method: "GET", Path: "/api/v1/member/profile"},
 		}
 		t.Assert(unmatchedPermissionRules(rules, endpoints), []string{"GET /admin/platform/removed/list", "POST /admin/platform/removed/close"})

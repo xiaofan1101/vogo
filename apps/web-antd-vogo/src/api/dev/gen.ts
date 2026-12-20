@@ -1,4 +1,5 @@
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { requestClient } from '#/api/request';
 
@@ -216,9 +217,14 @@ export async function getGenDetailApi(id: string) {
   });
 }
 
-/** 保存配置 */
-export async function editGenCodesApi(data: GenApi.EditParams) {
-  return requestClient.post<{ id: string }>('/admin/platform/gen/edit', data);
+/** 新增配置 */
+export async function createGenCodesApi(data: CreatePayload<GenApi.EditParams>) {
+  return requestClient.post<{ id: string }>('/admin/platform/gen/create', data);
+}
+
+/** 修改配置 */
+export async function updateGenCodesApi(data: UpdatePayload<GenApi.EditParams>) {
+  return requestClient.post<{ id: string }>('/admin/platform/gen/update', data);
 }
 
 /** 删除配置 */

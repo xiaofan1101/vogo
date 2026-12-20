@@ -52,7 +52,7 @@ func newAdminAccount(t *testing.T) adminAccount {
 	ct := bizfixture.NewCommittedTenant(t)
 	t.Cleanup(func() {
 		ctx := context.Background()
-		if err := systemsession.Online().CleanupSession(ctx, ct.ID, ct.Actor); err != nil {
+		if err := systemsession.New().CleanupSession(ctx, ct.ID, ct.Actor); err != nil {
 			t.Errorf("cleanup online sessions: %v", err)
 		}
 		if _, err := g.DB().Exec(ctx, "DELETE FROM shared.auth_session_version WHERE tenant_id = $1", ct.ID); err != nil {
@@ -95,7 +95,7 @@ func (a adminAccount) loginWithRequest(t *testing.T, version, requestID int64) a
 	t.Helper()
 	ctx := context.Background()
 	session := adminSession{id: guid.S()}
-	if err := systemsession.Online().SaveSession(ctx, a.tenant.ID, a.tenant.Actor, session.id, a.username, "租户管理员",
+	if err := systemsession.New().SaveSession(ctx, a.tenant.ID, a.tenant.Actor, session.id, a.username, "租户管理员",
 		"127.0.0.1", "middleware-test", adminSessionTTLSeconds, false); err != nil {
 		t.Fatal(err)
 	}

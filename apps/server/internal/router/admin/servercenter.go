@@ -3,7 +3,8 @@ package admin
 import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/controller/admin/servercenter"
+	servercenterencryption "vogo/internal/controller/admin/servercenter/encryption"
+	servercenternodes "vogo/internal/controller/admin/servercenter/nodes"
 	"vogo/internal/middleware"
 )
 
@@ -11,12 +12,7 @@ import (
 func serverCenterRoutes(group *ghttp.RouterGroup) {
 	group.Group("/server-center", func(group *ghttp.RouterGroup) {
 		group.Middleware(middleware.PlatformOnly)
-		group.Bind(servercenter.ServerCenter.ServerNodeList)
-		group.Bind(servercenter.ServerCenter.ServerNodeSyncMasterKeys)
-		group.Bind(servercenter.Encryption.Status)
-		group.Bind(servercenter.Encryption.Save)
-		group.Bind(servercenter.Encryption.GenerateLocalKey)
-		group.Bind(servercenter.Encryption.Rewrap)
-		group.Bind(servercenter.Encryption.HistoryRemove)
+		group.Bind(servercenternodes.NewV1())
+		group.Bind(servercenterencryption.NewV1())
 	})
 }

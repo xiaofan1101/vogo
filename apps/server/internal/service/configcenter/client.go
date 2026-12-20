@@ -87,7 +87,7 @@ func (s *Service) ClientNotifications(ctx context.Context, identity model.Config
 
 // clientLongPollTimeout 是一次配置长轮询最多挂起多久，由平台在后台「系统配置」里设置，每次请求读当前值。
 func clientLongPollTimeout() time.Duration {
-	return time.Duration(systemconfig.Config().PlatformRuntimeInt(systemconfig.ConfigLongPollTimeoutSecondsKey)) * time.Second
+	return time.Duration(configSvc.PlatformRuntimeInt(systemconfig.ConfigLongPollTimeoutSecondsKey)) * time.Second
 }
 
 // awaitClientNotifications 等待期间不再逐连接查库：租户的变更观察者统一查询最新发布通知并广播，
@@ -539,3 +539,5 @@ func escapeProperty(value string) string {
 	replacer := strings.NewReplacer("\\", "\\\\", "\n", "\\n", "\r", "\\r", "=", "\\=", ":", "\\:")
 	return replacer.Replace(value)
 }
+
+var configSvc = systemconfig.New()

@@ -24,8 +24,7 @@ func editRoleValidity(ctx context.Context, tx gdb.TX, roleId int64, validFrom, v
 	if err != nil {
 		return err
 	}
-	return systemrole.Role().Edit(ctx, &model.RoleEditInput{Id: roleId, Name: role["name"].String(), Code: role["code"].String(),
-		DataScope: role["data_scope"].Int(), Status: 1, ValidFrom: validFrom, ValidUntil: validUntil})
+	return systemrole.New().Update(ctx, &model.RoleUpdateInput{Id: roleId, RoleCreateInput: model.RoleCreateInput{Name: role["name"].String(), Code: role["code"].String(), DataScope: role["data_scope"].Int(), Status: 1, ValidFrom: validFrom, ValidUntil: validUntil}})
 }
 
 // 缩短有效期、推迟生效会让角色在将来某时刻失效，到时成员的字段权限放宽，按停用处理。
@@ -148,8 +147,7 @@ func TestOperatorsCannotChangeTheirOwnAccountValidityPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		err = systemuser.User().Edit(ctx, &model.UserEditInput{Id: f.Actor, Username: self["username"].String(), RealName: self["real_name"].String(),
-			Status: self["status"].Int(), ValidUntil: bizfixture.HoursFromNow(24 * 30)})
+		err = systemuser.Default().Update(ctx, &model.UserUpdateInput{Id: f.Actor, UserCreateInput: model.UserCreateInput{Username: self["username"].String(), RealName: self["real_name"].String(), Status: self["status"].Int(), ValidUntil: bizfixture.HoursFromNow(24 * 30)}})
 		if err == nil || !strings.Contains(err.Error(), "有效期") {
 			return fmt.Errorf("changing one's own account validity must be rejected, got %v", err)
 		}

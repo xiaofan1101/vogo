@@ -75,7 +75,7 @@ func TestIdentityPreviewRunRecordsPlannedChangesWithoutApplyingPostgres(t *testi
 		t.Fatal(err)
 	}
 
-	if err = IdentitySource().processIdentitySyncWithReader(ctx, source, readWorkerDirectory); err != nil {
+	if err = New().processIdentitySyncWithReader(ctx, source, readWorkerDirectory); err != nil {
 		t.Fatal(err)
 	}
 
@@ -111,7 +111,7 @@ func TestIdentityPreviewRunRecordsPlannedChangesWithoutApplyingPostgres(t *testi
 func TestScheduledIdentitySyncIsNotAutoAppliedBeforeAConfirmedApplyPostgres(t *testing.T) {
 	ctx, tenant, source := newWorkerIdentitySource(t, nil)
 
-	if err := IdentitySource().processIdentitySyncWithReader(ctx, source, readWorkerDirectory); err != nil {
+	if err := New().processIdentitySyncWithReader(ctx, source, readWorkerDirectory); err != nil {
 		t.Fatal(err)
 	}
 

@@ -52,7 +52,7 @@ type genProbe struct {
 
 func newGenProbe(t *testing.T) genProbe {
 	t.Helper()
-	probe := genProbe{tenant: pgtest.NewTenant(t), table: fmt.Sprintf("genprobe_%d", snowflake.GenID())}
+	probe := genProbe{tenant: pgtest.NewTenant(t), table: fmt.Sprintf("genprobe_item_%d", snowflake.GenID())}
 	probe.ctx = bizctx.WithValues(context.Background(), bizctx.Values{TenantID: probe.tenant, UserID: snowflake.GenID()})
 	t.Cleanup(func() {
 		for _, query := range []string{
@@ -66,7 +66,7 @@ func newGenProbe(t *testing.T) genProbe {
 	})
 	createStandardTenantTable(t, probe.table)
 	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
-		output, err := Gen().Edit(ctx, model.GenCodesEditInput{GenType: consts.GenTypeCrud, TableName: probe.table, TableComment: "生成探针",
+		output, err := New().Create(ctx, model.GenCodesCreateInput{GenType: consts.GenTypeCrud, TableName: probe.table, TableComment: "生成探针",
 			ModuleName: "genprobe", BusinessName: "genprobe", SchemaName: "shared", Options: probeGenOptions})
 		if err == nil {
 			probe.id = output.Id
@@ -82,8 +82,8 @@ func newGenProbe(t *testing.T) genProbe {
 func TestSaveChecksActualColumnsBeforePersistingPostgres(t *testing.T) {
 	probe := newGenProbe(t)
 	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
-		in := model.GenCodesEditInput{Id: probe.id, GenType: consts.GenTypeCrud, TableName: probe.table, SchemaName: "shared", ModuleName: "genprobe", BusinessName: "genprobe", Options: probeGenOptions}
-		before, err := Gen().Detail(ctx, probe.id)
+		in := model.GenCodesUpdateInput{Id: probe.id, GenCodesCreateInput: model.GenCodesCreateInput{GenType: consts.GenTypeCrud, TableName: probe.table, SchemaName: "shared", ModuleName: "genprobe", BusinessName: "genprobe", Options: probeGenOptions}}
+		before, err := New().Detail(ctx, probe.id)
 		if err != nil {
 			return err
 		}
@@ -96,12 +96,12 @@ func TestSaveChecksActualColumnsBeforePersistingPostgres(t *testing.T) {
 			`[{"name":"name","formMode":"Input","goType":"int","isQuery":true,"queryWhere":">"}]`: "devtool.query_mode_unsupported",
 		} {
 			in.MasterColumns = raw
-			_, err = Gen().Edit(ctx, in)
+			_, err = New().Update(ctx, in)
 			if msg, ok := inputerror.Message(err); !ok || msg.Key != key {
 				t.Errorf("save %s: want %s, got %v", raw, key, err)
 			}
 		}
-		after, err := Gen().Detail(ctx, probe.id)
+		after, err := New().Detail(ctx, probe.id)
 		if err != nil {
 			return err
 		}
@@ -117,14 +117,14 @@ func TestSaveChecksActualColumnsBeforePersistingPostgres(t *testing.T) {
 
 func TestSaveChecksActualPrimaryKeyOrderAndTemplateNamesPostgres(t *testing.T) {
 	probe := newGenProbe(t)
-	in := model.GenCodesEditInput{Id: probe.id, GenType: consts.GenTypeCrud, TableName: probe.table, SchemaName: "shared", ModuleName: "genprobe", BusinessName: "genprobe", Options: probeGenOptions, MasterColumns: `[{"name":"page_size","formMode":"Input","isQuery":true}]`}
+	in := model.GenCodesUpdateInput{Id: probe.id, GenCodesCreateInput: model.GenCodesCreateInput{GenType: consts.GenTypeCrud, TableName: probe.table, SchemaName: "shared", ModuleName: "genprobe", BusinessName: "genprobe", Options: probeGenOptions, MasterColumns: `[{"name":"page_size","formMode":"Input","isQuery":true}]`}}
 	check := func(ddl, want string) {
 		t.Helper()
 		if _, err := g.DB().Exec(probe.ctx, "ALTER TABLE shared."+probe.table+" "+ddl); err != nil {
 			t.Fatal(err)
 		}
 		err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
-			_, err := Gen().Edit(ctx, in)
+			_, err := New().Update(ctx, in)
 			return err
 		})
 		if got := genParamErrorKey(err); got != want {
@@ -138,13 +138,9 @@ func TestSaveChecksActualPrimaryKeyOrderAndTemplateNamesPostgres(t *testing.T) {
 
 func TestSyncAndResetVisualFieldsPostgres(t *testing.T) {
 	probe := newGenProbe(t)
-	in := model.GenCodesEditInput{
-		Id: probe.id, GenType: consts.GenTypeCrud, TableName: probe.table, SchemaName: "shared",
-		ModuleName: "genprobe", BusinessName: "genprobe", TableComment: "生成探针",
-		Options: strings.TrimSuffix(probeGenOptions, "}") + `,"visualFields":["removed","name"]}`,
-	}
+	in := model.GenCodesUpdateInput{Id: probe.id, GenCodesCreateInput: model.GenCodesCreateInput{GenType: consts.GenTypeCrud, TableName: probe.table, SchemaName: "shared", ModuleName: "genprobe", BusinessName: "genprobe", TableComment: "生成探针", Options: strings.TrimSuffix(probeGenOptions, "}") + `,"visualFields":["removed","name"]}`}}
 	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
-		detail, err := Gen().Detail(ctx, probe.id)
+		detail, err := New().Detail(ctx, probe.id)
 		if err != nil {
 			return err
 		}
@@ -152,14 +148,14 @@ func TestSyncAndResetVisualFieldsPostgres(t *testing.T) {
 			return err
 		}
 		in.MasterColumns = detail.MasterColumns.String()
-		if _, err = Gen().Edit(ctx, in); err != nil {
+		if _, err = New().Update(ctx, in); err != nil {
 			return err
 		}
 		for _, reset := range []bool{false, true} {
-			if err = Gen().SyncColumns(ctx, model.GenSyncColumnsInput{Id: probe.id, Reset: reset}); err != nil {
+			if err = New().SyncColumns(ctx, model.GenSyncColumnsInput{Id: probe.id, Reset: reset}); err != nil {
 				return err
 			}
-			detail, err = Gen().Detail(ctx, probe.id)
+			detail, err = New().Detail(ctx, probe.id)
 			if err != nil {
 				return err
 			}
@@ -175,10 +171,10 @@ func TestSyncAndResetVisualFieldsPostgres(t *testing.T) {
 				t.Error("sync must keep only overrides for surviving columns")
 			}
 		}
-		if err = Gen().Delete(ctx, []int64{probe.id}); err != nil {
+		if err = New().Delete(ctx, []int64{probe.id}); err != nil {
 			return err
 		}
-		if _, err = Gen().Edit(ctx, in); err == nil {
+		if _, err = New().Update(ctx, in); err == nil {
 			t.Error("edit reported success for a deleted configuration")
 		}
 		return nil
@@ -269,7 +265,7 @@ func TestGeneratorRunsGfGenDaoOutsideDatabaseTransactionsPostgres(t *testing.T) 
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := Gen().Execute(probe.ctx, probe.id)
+		_, err := New().Execute(probe.ctx, probe.id)
 		done <- err
 	}()
 	if err := waitForFakeGf(started, done); err != nil {
@@ -299,7 +295,7 @@ func TestGenerationFinalizationCommitsIndependentlyOfTheCallerPostgres(t *testin
 	rollback := errors.New("roll back the caller's transaction")
 
 	err := g.DB().Transaction(probe.ctx, func(ctx context.Context, _ gdb.TX) error {
-		if err := Gen().finalizeGenerationInNewTenantTransaction(ctx, probe.id, 0, data); err != nil {
+		if err := New().finalizeGenerationInNewTenantTransaction(ctx, probe.id, 0, data); err != nil {
 			return err
 		}
 		return rollback

@@ -67,7 +67,7 @@ func TestMonitorObservabilitySummarizesRequestBucketsPostgres(t *testing.T) {
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant})
 	rangeInput := &model.MonitorRangeInput{Range: "24h"}
 
-	overview, err := Monitor().Overview(ctx, rangeInput)
+	overview, err := Default().Overview(ctx, rangeInput)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestMonitorObservabilitySummarizesRequestBucketsPostgres(t *testing.T) {
 		t.Fatalf("overview summary = %+v, want 25 requests, 10 slow, 40%% errors, p95 2500", summary)
 	}
 
-	trend, err := Monitor().RequestTrend(ctx, rangeInput)
+	trend, err := Default().RequestTrend(ctx, rangeInput)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestMonitorObservabilitySummarizesRequestBucketsPostgres(t *testing.T) {
 		t.Fatalf("recent point = %+v, want 20 requests at %s with 10 errors and p95 2500", second, recent.Truncate(time.Hour).Format(time.RFC3339))
 	}
 
-	modules, err := Monitor().RequestModules(ctx, rangeInput)
+	modules, err := Default().RequestModules(ctx, rangeInput)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestMonitorObservabilitySummarizesRequestBucketsPostgres(t *testing.T) {
 		t.Fatalf("modules = %+v, want a (15 requests, p95 25) before b (10 requests, all errors, p95 2500)", modules.Items)
 	}
 
-	routes, err := Monitor().SlowRoutes(ctx, rangeInput)
+	routes, err := Default().SlowRoutes(ctx, rangeInput)
 	if err != nil {
 		t.Fatal(err)
 	}

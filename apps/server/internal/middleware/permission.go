@@ -1,81 +1,92 @@
 package middleware
 
 import (
-	"net/http"
 	"strings"
 	"sync"
 
 	"github.com/gogf/gf/v2/net/ghttp"
-	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/consts"
-	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/recyclecatalog"
 	systemaccess "vogo/internal/service/system/access"
 )
 
 type permissionRule struct {
-	codes      []string
-	createCode string
-	updateCode string
+	codes []string
 }
 
 var permissionRules = map[string]permissionRule{
-	"GET /admin/member/oauth/health":              {codes: []string{"member:oauth-provider:list"}},
-	"POST /admin/member/oauth/revoke/retry":       {codes: []string{"member:oauth-provider:manage"}},
-	"GET /admin/member/oauth/providers":           {codes: []string{"member:oauth-provider:list"}},
-	"POST /admin/member/oauth/providers/save":     {codes: []string{"member:oauth-provider:manage"}},
-	"GET /admin/member/oauth/platform/apps":       {codes: []string{"platform:member-oauth-app:list"}},
-	"POST /admin/member/oauth/platform/apps/save": {codes: []string{"platform:member-oauth-app:manage"}},
-	"POST /admin/member/oauth/platform/grant":     {codes: []string{"platform:member-oauth-app:grant"}},
-	"GET /admin/member/oauth/platform/available":  {codes: []string{"member:oauth-provider:list"}},
-	"GET /admin/member/sms-login/config":          {codes: []string{"member:sms-login:view"}},
-	"POST /admin/member/sms-login/config/save":    {codes: []string{"member:sms-login:manage"}},
+	"GET /admin/member/oauth/health":        {codes: []string{"member:oauth-provider:list"}},
+	"POST /admin/member/oauth/revoke/retry": {codes: []string{"member:oauth-provider:manage"}},
+	"GET /admin/member/oauth/providers":     {codes: []string{"member:oauth-provider:list"}},
 
-	"GET /admin/reference/options":                                {codes: []string{"agent-manager:configuration:list", "agent-manager:environment:list", "agent-manager:node:list", "cms:article:list", "cms:doc:list", "config-center:app:list", "config-center:item:list", "job-center:alert:list", "job-center:job:list", "member:group:list", "member:level:list", "member:menu:list", "member:notice:list", "member:tenant-member:list", "monitor:alert-rule:list", "sms:template:list", "system:attachment:list", "system:cron:list", "system:dept:list", "system:dict-data:list", "system:dict-type:list", "system:menu:list", "system:notice:list", "system:post:list", "system:role:list", "system:user:list"}},
-	"GET /admin/deleted-data/list":                                {codes: []string{"agent-manager:ca:deleted:list", "agent-manager:certificate:deleted:list", "agent-manager:configuration:deleted:list", "agent-manager:enrollment:deleted:list", "agent-manager:environment:deleted:list", "agent-manager:node:deleted:list", "cms:article:deleted:list", "cms:doc:deleted:list", "cms:doc-category:deleted:list", "config-center:app:deleted:list", "config-center:cluster:deleted:list", "config-center:environment:deleted:list", "config-center:item:deleted:list", "config-center:link:deleted:list", "config-center:namespace:deleted:list", "dev:gen:deleted:list", "job-center:alert:deleted:list", "job-center:dependency:deleted:list", "job-center:job:deleted:list", "member:group:deleted:list", "member:level:deleted:list", "member:menu:deleted:list", "member:notice:deleted:list", "member:tenant-member:deleted:list", "monitor:alert-rule:deleted:list", "sms:template:deleted:list", "system:attachment:deleted:list", "system:cron:deleted:list", "system:dept:deleted:list", "system:dict-data:deleted:list", "system:dict-type:deleted:list", "system:menu:deleted:list", "system:notice:deleted:list", "system:post:deleted:list", "system:role:deleted:list", "system:user:deleted:list", "tenant:deleted:list", "tenant:contract:deleted:list", "tenant:invoice:deleted:list", "tenant:order:deleted:list", "tenant:package:deleted:list"}},
-	"POST /admin/deleted-data/preview":                            {codes: []string{"agent-manager:ca:deleted:list", "agent-manager:certificate:deleted:list", "agent-manager:configuration:deleted:list", "agent-manager:enrollment:deleted:list", "agent-manager:environment:deleted:list", "agent-manager:node:deleted:list", "cms:article:deleted:list", "cms:doc:deleted:list", "cms:doc-category:deleted:list", "config-center:app:deleted:list", "config-center:cluster:deleted:list", "config-center:environment:deleted:list", "config-center:item:deleted:list", "config-center:link:deleted:list", "config-center:namespace:deleted:list", "dev:gen:deleted:list", "job-center:alert:deleted:list", "job-center:dependency:deleted:list", "job-center:job:deleted:list", "member:group:deleted:list", "member:level:deleted:list", "member:menu:deleted:list", "member:notice:deleted:list", "member:tenant-member:deleted:list", "monitor:alert-rule:deleted:list", "sms:template:deleted:list", "system:attachment:deleted:list", "system:cron:deleted:list", "system:dept:deleted:list", "system:dict-data:deleted:list", "system:dict-type:deleted:list", "system:menu:deleted:list", "system:notice:deleted:list", "system:post:deleted:list", "system:role:deleted:list", "system:user:deleted:list", "tenant:deleted:list", "tenant:contract:deleted:list", "tenant:invoice:deleted:list", "tenant:order:deleted:list", "tenant:package:deleted:list"}},
-	"POST /admin/deleted-data/restore":                            {codes: []string{"agent-manager:ca:deleted:restore", "agent-manager:certificate:deleted:restore", "agent-manager:configuration:deleted:restore", "agent-manager:enrollment:deleted:restore", "agent-manager:environment:deleted:restore", "agent-manager:node:deleted:restore", "cms:article:deleted:restore", "cms:doc:deleted:restore", "cms:doc-category:deleted:restore", "config-center:app:deleted:restore", "config-center:cluster:deleted:restore", "config-center:environment:deleted:restore", "config-center:item:deleted:restore", "config-center:link:deleted:restore", "config-center:namespace:deleted:restore", "dev:gen:deleted:restore", "job-center:alert:deleted:restore", "job-center:dependency:deleted:restore", "job-center:job:deleted:restore", "member:group:deleted:restore", "member:level:deleted:restore", "member:menu:deleted:restore", "member:notice:deleted:restore", "member:tenant-member:deleted:restore", "monitor:alert-rule:deleted:restore", "sms:template:deleted:restore", "system:attachment:deleted:restore", "system:cron:deleted:restore", "system:dept:deleted:restore", "system:dict-data:deleted:restore", "system:dict-type:deleted:restore", "system:menu:deleted:restore", "system:notice:deleted:restore", "system:post:deleted:restore", "system:role:deleted:restore", "system:user:deleted:restore", "tenant:deleted:restore", "tenant:contract:deleted:restore", "tenant:invoice:deleted:restore", "tenant:order:deleted:restore", "tenant:package:deleted:restore"}},
-	"POST /admin/deleted-data/purge":                              {codes: []string{"agent-manager:ca:deleted:purge", "agent-manager:certificate:deleted:purge", "agent-manager:configuration:deleted:purge", "agent-manager:enrollment:deleted:purge", "agent-manager:environment:deleted:purge", "agent-manager:node:deleted:purge", "cms:article:deleted:purge", "cms:doc:deleted:purge", "cms:doc-category:deleted:purge", "config-center:app:deleted:purge", "config-center:cluster:deleted:purge", "config-center:environment:deleted:purge", "config-center:item:deleted:purge", "config-center:link:deleted:purge", "config-center:namespace:deleted:purge", "dev:gen:deleted:purge", "job-center:alert:deleted:purge", "job-center:dependency:deleted:purge", "job-center:job:deleted:purge", "member:group:deleted:purge", "member:level:deleted:purge", "member:menu:deleted:purge", "member:notice:deleted:purge", "member:tenant-member:deleted:purge", "monitor:alert-rule:deleted:purge", "sms:template:deleted:purge", "system:attachment:deleted:purge", "system:cron:deleted:purge", "system:dept:deleted:purge", "system:dict-data:deleted:purge", "system:dict-type:deleted:purge", "system:menu:deleted:purge", "system:notice:deleted:purge", "system:post:deleted:purge", "system:role:deleted:purge", "system:user:deleted:purge", "tenant:deleted:purge", "tenant:contract:deleted:purge", "tenant:invoice:deleted:purge", "tenant:order:deleted:purge", "tenant:package:deleted:purge"}},
-	"GET /admin/dashboard/stats":                                  {codes: []string{"dashboard:stats:view"}},
-	"GET /admin/agent-manager/environments":                       {codes: []string{"agent-manager:environment:list"}},
-	"GET /admin/agent-manager/environments/options":               {codes: []string{"agent-manager:environment:list", "agent-manager:node:list", "agent-manager:configuration:list", "agent-manager:configuration:manage", "agent-manager:configuration:package", "agent-manager:ca:manage", "agent-manager:diagnostic:list"}},
-	"POST /admin/agent-manager/environments/save":                 {codes: []string{"agent-manager:environment:manage"}},
-	"POST /admin/agent-manager/environments/status":               {codes: []string{"agent-manager:environment:manage"}},
-	"POST /admin/agent-manager/environments/delete":               {codes: []string{"agent-manager:environment:manage"}},
-	"GET /admin/agent-manager/nodes":                              {codes: []string{"agent-manager:node:list", "agent-manager:diagnostic:list"}},
-	"POST /admin/agent-manager/nodes/approve":                     {codes: []string{"agent-manager:node:approve"}},
-	"POST /admin/agent-manager/nodes/status":                      {codes: []string{"agent-manager:node:status"}},
-	"POST /admin/agent-manager/nodes/drain":                       {codes: []string{"agent-manager:node:drain"}},
-	"POST /admin/agent-manager/nodes/delete":                      {codes: []string{"agent-manager:node:delete"}},
-	"GET /admin/agent-manager/configurations":                     {codes: []string{"agent-manager:configuration:list", "agent-manager:configuration:manage", "agent-manager:configuration:package"}},
-	"POST /admin/agent-manager/configurations/save":               {codes: []string{"agent-manager:configuration:manage"}},
-	"POST /admin/agent-manager/configurations/status":             {codes: []string{"agent-manager:configuration:manage"}},
-	"POST /admin/agent-manager/configurations/package":            {codes: []string{"agent-manager:configuration:package"}},
-	"GET /admin/agent-manager/configurations/package-readiness":   {codes: []string{"agent-manager:configuration:package"}},
-	"GET /admin/agent-manager/certificate-authorities":            {codes: []string{"agent-manager:configuration:list", "agent-manager:configuration:manage", "agent-manager:ca:manage"}},
-	"POST /admin/agent-manager/certificate-authorities/save":      {codes: []string{"agent-manager:ca:manage"}},
-	"POST /admin/agent-manager/certificate-authorities/status":    {codes: []string{"agent-manager:ca:manage"}},
-	"POST /admin/agent-manager/certificate-authorities/delete":    {codes: []string{"agent-manager:ca:manage"}},
-	"GET /admin/agent-manager/diagnostics":                        {codes: []string{"agent-manager:diagnostic:list"}},
-	"GET /admin/agent-manager/profiling/targets":                  {codes: []string{"agent-manager:profiling:collect"}},
-	"GET /admin/agent-manager/profiling/list":                     {codes: []string{"agent-manager:profiling:list"}},
-	"GET /admin/agent-manager/profiling/analysis":                 {codes: []string{"agent-manager:profiling:list"}},
-	"GET /admin/agent-manager/profiling/download":                 {codes: []string{"agent-manager:profiling:list"}},
-	"POST /admin/agent-manager/profiling/collect":                 {codes: []string{"agent-manager:profiling:collect"}},
-	"POST /admin/agent-manager/profiling/delete":                  {codes: []string{"agent-manager:profiling:delete"}},
-	"GET /admin/agent-manager/connections":                        {codes: []string{"agent-manager:connection:list"}},
-	"GET /admin/platform/agent-manager/tenants/options":           {codes: []string{"agent-manager:environment:list", "agent-manager:environment:manage"}},
-	"GET /admin/platform/agent-manager/environments":              {codes: []string{"agent-manager:environment:list"}},
-	"POST /admin/platform/agent-manager/environments/save":        {codes: []string{"agent-manager:environment:manage"}},
-	"POST /admin/platform/agent-manager/environments/status":      {codes: []string{"agent-manager:environment:manage"}},
-	"POST /admin/platform/agent-manager/environments/delete":      {codes: []string{"agent-manager:environment:manage"}},
-	"GET /admin/platform/agent-manager/gateway-certificate":       {codes: []string{"agent-manager:configuration:manage"}},
-	"POST /admin/platform/agent-manager/gateway-certificate/save": {codes: []string{"agent-manager:configuration:manage"}},
+	"POST /admin/member/oauth/providers/create": {codes: []string{"member:oauth-provider:manage"}},
+	"POST /admin/member/oauth/providers/update": {codes: []string{"member:oauth-provider:manage"}},
+	"GET /admin/member/oauth/platform/apps":     {codes: []string{"platform:member-oauth-app:list"}},
 
-	"GET /admin/user/list":                     {codes: []string{"system:user:list"}},
-	"POST /admin/user/edit":                    {createCode: "system:user:add", updateCode: "system:user:edit"},
+	"POST /admin/member/oauth/platform/apps/create": {codes: []string{"platform:member-oauth-app:manage"}},
+	"POST /admin/member/oauth/platform/apps/update": {codes: []string{"platform:member-oauth-app:manage"}},
+	"POST /admin/member/oauth/platform/grant":       {codes: []string{"platform:member-oauth-app:grant"}},
+	"GET /admin/member/oauth/platform/available":    {codes: []string{"member:oauth-provider:list"}},
+	"GET /admin/member/sms-login/config":            {codes: []string{"member:sms-login:view"}},
+
+	"POST /admin/member/sms-login/config/update": {codes: []string{"member:sms-login:manage"}},
+
+	"GET /admin/reference/options":                  {codes: []string{"agent-manager:configuration:list", "agent-manager:environment:list", "agent-manager:node:list", "cms:article:list", "cms:doc:list", "config-center:app:list", "config-center:item:list", "job-center:alert:list", "job-center:job:list", "member:group:list", "member:level:list", "member:menu:list", "member:notice:list", "member:tenant-member:list", "monitor:alert-rule:list", "sms:template:list", "system:attachment:list", "system:cron:list", "system:dept:list", "system:dict-data:list", "system:dict-type:list", "system:menu:list", "system:notice:list", "system:post:list", "system:role:list", "system:user:list"}},
+	"GET /admin/deleted-data/list":                  {codes: []string{"agent-manager:ca:deleted:list", "agent-manager:certificate:deleted:list", "agent-manager:configuration:deleted:list", "agent-manager:enrollment:deleted:list", "agent-manager:environment:deleted:list", "agent-manager:node:deleted:list", "cms:article:deleted:list", "cms:doc:deleted:list", "cms:doc-category:deleted:list", "config-center:app:deleted:list", "config-center:cluster:deleted:list", "config-center:environment:deleted:list", "config-center:item:deleted:list", "config-center:link:deleted:list", "config-center:namespace:deleted:list", "dev:gen:deleted:list", "job-center:alert:deleted:list", "job-center:dependency:deleted:list", "job-center:job:deleted:list", "member:group:deleted:list", "member:level:deleted:list", "member:menu:deleted:list", "member:notice:deleted:list", "member:tenant-member:deleted:list", "monitor:alert-rule:deleted:list", "sms:template:deleted:list", "system:attachment:deleted:list", "system:cron:deleted:list", "system:dept:deleted:list", "system:dict-data:deleted:list", "system:dict-type:deleted:list", "system:menu:deleted:list", "system:notice:deleted:list", "system:post:deleted:list", "system:role:deleted:list", "system:user:deleted:list", "tenant:deleted:list", "tenant:contract:deleted:list", "tenant:invoice:deleted:list", "tenant:order:deleted:list", "tenant:package:deleted:list"}},
+	"POST /admin/deleted-data/preview":              {codes: []string{"agent-manager:ca:deleted:list", "agent-manager:certificate:deleted:list", "agent-manager:configuration:deleted:list", "agent-manager:enrollment:deleted:list", "agent-manager:environment:deleted:list", "agent-manager:node:deleted:list", "cms:article:deleted:list", "cms:doc:deleted:list", "cms:doc-category:deleted:list", "config-center:app:deleted:list", "config-center:cluster:deleted:list", "config-center:environment:deleted:list", "config-center:item:deleted:list", "config-center:link:deleted:list", "config-center:namespace:deleted:list", "dev:gen:deleted:list", "job-center:alert:deleted:list", "job-center:dependency:deleted:list", "job-center:job:deleted:list", "member:group:deleted:list", "member:level:deleted:list", "member:menu:deleted:list", "member:notice:deleted:list", "member:tenant-member:deleted:list", "monitor:alert-rule:deleted:list", "sms:template:deleted:list", "system:attachment:deleted:list", "system:cron:deleted:list", "system:dept:deleted:list", "system:dict-data:deleted:list", "system:dict-type:deleted:list", "system:menu:deleted:list", "system:notice:deleted:list", "system:post:deleted:list", "system:role:deleted:list", "system:user:deleted:list", "tenant:deleted:list", "tenant:contract:deleted:list", "tenant:invoice:deleted:list", "tenant:order:deleted:list", "tenant:package:deleted:list"}},
+	"POST /admin/deleted-data/restore":              {codes: []string{"agent-manager:ca:deleted:restore", "agent-manager:certificate:deleted:restore", "agent-manager:configuration:deleted:restore", "agent-manager:enrollment:deleted:restore", "agent-manager:environment:deleted:restore", "agent-manager:node:deleted:restore", "cms:article:deleted:restore", "cms:doc:deleted:restore", "cms:doc-category:deleted:restore", "config-center:app:deleted:restore", "config-center:cluster:deleted:restore", "config-center:environment:deleted:restore", "config-center:item:deleted:restore", "config-center:link:deleted:restore", "config-center:namespace:deleted:restore", "dev:gen:deleted:restore", "job-center:alert:deleted:restore", "job-center:dependency:deleted:restore", "job-center:job:deleted:restore", "member:group:deleted:restore", "member:level:deleted:restore", "member:menu:deleted:restore", "member:notice:deleted:restore", "member:tenant-member:deleted:restore", "monitor:alert-rule:deleted:restore", "sms:template:deleted:restore", "system:attachment:deleted:restore", "system:cron:deleted:restore", "system:dept:deleted:restore", "system:dict-data:deleted:restore", "system:dict-type:deleted:restore", "system:menu:deleted:restore", "system:notice:deleted:restore", "system:post:deleted:restore", "system:role:deleted:restore", "system:user:deleted:restore", "tenant:deleted:restore", "tenant:contract:deleted:restore", "tenant:invoice:deleted:restore", "tenant:order:deleted:restore", "tenant:package:deleted:restore"}},
+	"POST /admin/deleted-data/purge":                {codes: []string{"agent-manager:ca:deleted:purge", "agent-manager:certificate:deleted:purge", "agent-manager:configuration:deleted:purge", "agent-manager:enrollment:deleted:purge", "agent-manager:environment:deleted:purge", "agent-manager:node:deleted:purge", "cms:article:deleted:purge", "cms:doc:deleted:purge", "cms:doc-category:deleted:purge", "config-center:app:deleted:purge", "config-center:cluster:deleted:purge", "config-center:environment:deleted:purge", "config-center:item:deleted:purge", "config-center:link:deleted:purge", "config-center:namespace:deleted:purge", "dev:gen:deleted:purge", "job-center:alert:deleted:purge", "job-center:dependency:deleted:purge", "job-center:job:deleted:purge", "member:group:deleted:purge", "member:level:deleted:purge", "member:menu:deleted:purge", "member:notice:deleted:purge", "member:tenant-member:deleted:purge", "monitor:alert-rule:deleted:purge", "sms:template:deleted:purge", "system:attachment:deleted:purge", "system:cron:deleted:purge", "system:dept:deleted:purge", "system:dict-data:deleted:purge", "system:dict-type:deleted:purge", "system:menu:deleted:purge", "system:notice:deleted:purge", "system:post:deleted:purge", "system:role:deleted:purge", "system:user:deleted:purge", "tenant:deleted:purge", "tenant:contract:deleted:purge", "tenant:invoice:deleted:purge", "tenant:order:deleted:purge", "tenant:package:deleted:purge"}},
+	"GET /admin/dashboard/stats":                    {codes: []string{"dashboard:stats:view"}},
+	"GET /admin/agent-manager/environments":         {codes: []string{"agent-manager:environment:list"}},
+	"GET /admin/agent-manager/environments/options": {codes: []string{"agent-manager:environment:list", "agent-manager:node:list", "agent-manager:configuration:list", "agent-manager:configuration:manage", "agent-manager:configuration:package", "agent-manager:ca:manage", "agent-manager:diagnostic:list"}},
+
+	"POST /admin/agent-manager/environments/create": {codes: []string{"agent-manager:environment:manage"}},
+	"POST /admin/agent-manager/environments/update": {codes: []string{"agent-manager:environment:manage"}},
+	"POST /admin/agent-manager/environments/status": {codes: []string{"agent-manager:environment:manage"}},
+	"POST /admin/agent-manager/environments/delete": {codes: []string{"agent-manager:environment:manage"}},
+	"GET /admin/agent-manager/nodes":                {codes: []string{"agent-manager:node:list", "agent-manager:diagnostic:list"}},
+	"POST /admin/agent-manager/nodes/approve":       {codes: []string{"agent-manager:node:approve"}},
+	"POST /admin/agent-manager/nodes/status":        {codes: []string{"agent-manager:node:status"}},
+	"POST /admin/agent-manager/nodes/drain":         {codes: []string{"agent-manager:node:drain"}},
+	"POST /admin/agent-manager/nodes/delete":        {codes: []string{"agent-manager:node:delete"}},
+	"GET /admin/agent-manager/configurations":       {codes: []string{"agent-manager:configuration:list", "agent-manager:configuration:manage", "agent-manager:configuration:package"}},
+
+	"POST /admin/agent-manager/configurations/create":           {codes: []string{"agent-manager:configuration:manage"}},
+	"POST /admin/agent-manager/configurations/update":           {codes: []string{"agent-manager:configuration:manage"}},
+	"POST /admin/agent-manager/configurations/status":           {codes: []string{"agent-manager:configuration:manage"}},
+	"POST /admin/agent-manager/configurations/package":          {codes: []string{"agent-manager:configuration:package"}},
+	"GET /admin/agent-manager/configurations/package-readiness": {codes: []string{"agent-manager:configuration:package"}},
+	"GET /admin/agent-manager/certificate-authorities":          {codes: []string{"agent-manager:configuration:list", "agent-manager:configuration:manage", "agent-manager:ca:manage"}},
+
+	"POST /admin/agent-manager/certificate-authorities/create": {codes: []string{"agent-manager:ca:manage"}},
+	"POST /admin/agent-manager/certificate-authorities/update": {codes: []string{"agent-manager:ca:manage"}},
+	"POST /admin/agent-manager/certificate-authorities/status": {codes: []string{"agent-manager:ca:manage"}},
+	"POST /admin/agent-manager/certificate-authorities/delete": {codes: []string{"agent-manager:ca:manage"}},
+	"GET /admin/agent-manager/diagnostics":                     {codes: []string{"agent-manager:diagnostic:list"}},
+	"GET /admin/agent-manager/profiling/targets":               {codes: []string{"agent-manager:profiling:collect"}},
+	"GET /admin/agent-manager/profiling/list":                  {codes: []string{"agent-manager:profiling:list"}},
+	"GET /admin/agent-manager/profiling/analysis":              {codes: []string{"agent-manager:profiling:list"}},
+	"GET /admin/agent-manager/profiling/download":              {codes: []string{"agent-manager:profiling:list"}},
+	"POST /admin/agent-manager/profiling/collect":              {codes: []string{"agent-manager:profiling:collect"}},
+	"POST /admin/agent-manager/profiling/delete":               {codes: []string{"agent-manager:profiling:delete"}},
+	"GET /admin/agent-manager/connections":                     {codes: []string{"agent-manager:connection:list"}},
+	"GET /admin/platform/agent-manager/tenants/options":        {codes: []string{"agent-manager:environment:list", "agent-manager:environment:manage"}},
+	"GET /admin/platform/agent-manager/environments":           {codes: []string{"agent-manager:environment:list"}},
+
+	"POST /admin/platform/agent-manager/environments/create": {codes: []string{"agent-manager:environment:manage"}},
+	"POST /admin/platform/agent-manager/environments/update": {codes: []string{"agent-manager:environment:manage"}},
+	"POST /admin/platform/agent-manager/environments/status": {codes: []string{"agent-manager:environment:manage"}},
+	"POST /admin/platform/agent-manager/environments/delete": {codes: []string{"agent-manager:environment:manage"}},
+	"GET /admin/platform/agent-manager/gateway-certificate":  {codes: []string{"agent-manager:configuration:manage"}},
+
+	"POST /admin/platform/agent-manager/gateway-certificate/update": {codes: []string{"agent-manager:configuration:manage"}},
+
+	"GET /admin/user/list": {codes: []string{"system:user:list"}},
+
+	"POST /admin/user/create":                  {codes: []string{"system:user:add"}},
+	"POST /admin/user/update":                  {codes: []string{"system:user:edit"}},
 	"POST /admin/user/delete":                  {codes: []string{"system:user:delete"}},
 	"POST /admin/user/status":                  {codes: []string{"system:user:edit"}},
 	"POST /admin/user/dept":                    {codes: []string{"system:user:edit"}},
@@ -90,73 +101,91 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/user/mfa/reset":              {codes: []string{"system:user:resetMfa"}},
 	"POST /admin/user/import":                 {codes: []string{"system:user:import"}},
 
-	"POST /admin/role/scope-preview":                    {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
-	"GET /admin/flow-center/definitions":                {codes: []string{"flow:definition:list", "flow:start"}},
-	"GET /admin/flow-center/definitions/detail":         {codes: []string{"flow:definition:list", "flow:start"}},
-	"POST /admin/flow-center/definitions/save":          {codes: []string{"flow:definition:manage"}},
-	"POST /admin/flow-center/definitions/publish":       {codes: []string{"flow:definition:publish"}},
-	"GET /admin/flow-center/options":                    {codes: []string{"flow:definition:list", "flow:definition:manage", "flow:task:handle", "flow:instance:manage"}},
-	"GET /admin/flow-center/instances":                  {codes: []string{"flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"}},
-	"GET /admin/flow-center/instances/detail":           {codes: []string{"flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"}},
-	"POST /admin/flow-center/instances/start":           {codes: []string{"flow:start"}},
-	"POST /admin/flow-center/instances/action":          {codes: []string{"flow:task:handle", "flow:start", "flow:instance:manage"}},
-	"GET /admin/flow-center/delegation":                 {codes: []string{"flow:task:handle"}},
-	"POST /admin/flow-center/delegation/save":           {codes: []string{"flow:task:handle"}},
+	"POST /admin/role/scope-preview":            {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
+	"GET /admin/flow-center/definitions":        {codes: []string{"flow:definition:list", "flow:start"}},
+	"GET /admin/flow-center/definitions/detail": {codes: []string{"flow:definition:list", "flow:start"}},
+
+	"POST /admin/flow-center/definitions/create":  {codes: []string{"flow:definition:manage"}},
+	"POST /admin/flow-center/definitions/update":  {codes: []string{"flow:definition:manage"}},
+	"POST /admin/flow-center/definitions/publish": {codes: []string{"flow:definition:publish"}},
+	"GET /admin/flow-center/options":              {codes: []string{"flow:definition:list", "flow:definition:manage", "flow:task:handle", "flow:instance:manage"}},
+	"GET /admin/flow-center/instances":            {codes: []string{"flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"}},
+	"GET /admin/flow-center/instances/detail":     {codes: []string{"flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"}},
+	"POST /admin/flow-center/instances/start":     {codes: []string{"flow:start"}},
+	"POST /admin/flow-center/instances/action":    {codes: []string{"flow:task:handle", "flow:start", "flow:instance:manage"}},
+	"GET /admin/flow-center/delegation":           {codes: []string{"flow:task:handle"}},
+
+	"POST /admin/flow-center/delegation/update":         {codes: []string{"flow:task:handle"}},
 	"GET /admin/flow-center/health":                     {codes: []string{"flow:health"}},
 	"POST /admin/notification-center/channels/simulate": {codes: []string{"notification:channel:manage"}},
 	"GET /admin/notification-center/templates":          {codes: []string{"notification:template:list", "notification:send"}},
 	"POST /admin/notification-center/templates/status":  {codes: []string{"notification:template:manage"}},
-	"POST /admin/notification-center/templates/save":    {codes: []string{"notification:template:manage"}},
+
+	"POST /admin/notification-center/templates/create":  {codes: []string{"notification:template:manage"}},
+	"POST /admin/notification-center/templates/update":  {codes: []string{"notification:template:manage"}},
 	"POST /admin/notification-center/templates/preview": {codes: []string{"notification:template:list", "notification:send"}},
 	"GET /admin/notification-center/channel-options":    {codes: []string{"notification:send"}},
 	"GET /admin/notification-center/channels":           {codes: []string{"notification:channel:list"}},
-	"POST /admin/notification-center/channels/save":     {codes: []string{"notification:channel:manage"}},
-	"GET /admin/notification-center/deliveries":         {codes: []string{"notification:delivery:list"}},
-	"POST /admin/notification-center/deliveries/retry":  {codes: []string{"notification:delivery:retry"}},
-	"GET /admin/notification-center/sms-templates":      {codes: []string{"notification:send"}},
-	"GET /admin/identity-source/list":                   {codes: []string{"system:identity-source:list"}},
-	"GET /admin/identity-source/metadata":               {codes: []string{"system:identity-source:list"}},
-	"GET /admin/identity-source/detail":                 {codes: []string{"system:identity-source:list"}},
-	"POST /admin/identity-source/save":                  {codes: []string{"system:identity-source:manage"}},
-	"POST /admin/identity-source/delete":                {codes: []string{"system:identity-source:manage"}},
-	"POST /admin/identity-source/status":                {codes: []string{"system:identity-source:manage"}},
-	"POST /admin/identity-source/test":                  {codes: []string{"system:identity-source:test"}},
-	"POST /admin/identity-source/preview":               {codes: []string{"system:identity-source:sync"}},
-	"POST /admin/identity-source/apply":                 {codes: []string{"system:identity-source:sync"}},
-	"GET /admin/dept/members":                           {codes: []string{"system:dept:members"}},
-	"GET /admin/identity-source/organization-units":     {codes: []string{"system:identity-source:list"}},
-	"POST /admin/dept/member-primary":                   {codes: []string{"system:dept:member-edit"}},
-	"POST /admin/dept/member-associate":                 {codes: []string{"system:dept:member-edit"}},
-	"GET /admin/identity-source/accounts":               {codes: []string{"system:identity-source:list"}},
-	"POST /admin/identity-source/bind":                  {codes: []string{"system:identity-source:bind"}},
-	"POST /admin/identity-source/revoke":                {codes: []string{"system:identity-source:bind"}},
-	"GET /admin/identity-source/runs":                   {codes: []string{"system:identity-source:list"}},
-	"GET /admin/identity-source/items":                  {codes: []string{"system:identity-source:list"}},
-	"GET /admin/open-api/apis":                          {codes: []string{"open-api:api:list"}},
-	"GET /admin/open-api/options":                       {codes: []string{"open-api:api:manage", "open-api:token:manage"}},
-	"POST /admin/open-api/apis/save":                    {codes: []string{"open-api:api:manage"}},
-	"POST /admin/open-api/apis/delete":                  {codes: []string{"open-api:api:manage"}},
-	"GET /admin/open-api/tokens":                        {codes: []string{"open-api:token:list"}},
-	"POST /admin/open-api/tokens/save":                  {codes: []string{"open-api:token:manage"}},
-	"POST /admin/open-api/tokens/rotate":                {codes: []string{"open-api:token:manage"}},
-	"POST /admin/open-api/tokens/delete":                {codes: []string{"open-api:token:manage"}},
-	"GET /admin/role/workspace":                         {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
-	"POST /admin/role/permissions":                      {createCode: "system:role:add", updateCode: "system:role:edit"},
-	"GET /admin/role/list":                              {codes: []string{"system:role:list"}},
-	"POST /admin/role/delete":                           {codes: []string{"system:role:delete"}},
-	"POST /admin/role/status":                           {codes: []string{"system:role:edit"}},
-	"POST /admin/role/members/add":                      {codes: []string{"system:role:edit"}},
-	"POST /admin/role/members/remove":                   {codes: []string{"system:role:edit"}},
 
-	"GET /admin/menu/list":    {codes: []string{"system:menu:list"}},
-	"POST /admin/menu/edit":   {createCode: "system:menu:add", updateCode: "system:menu:edit"},
+	"POST /admin/notification-center/channels/update":  {codes: []string{"notification:channel:manage"}},
+	"GET /admin/notification-center/deliveries":        {codes: []string{"notification:delivery:list"}},
+	"POST /admin/notification-center/deliveries/retry": {codes: []string{"notification:delivery:retry"}},
+	"GET /admin/notification-center/sms-templates":     {codes: []string{"notification:send"}},
+	"GET /admin/identity-source/list":                  {codes: []string{"system:identity-source:list"}},
+	"GET /admin/identity-source/metadata":              {codes: []string{"system:identity-source:list"}},
+	"GET /admin/identity-source/detail":                {codes: []string{"system:identity-source:list"}},
+
+	"POST /admin/identity-source/create":            {codes: []string{"system:identity-source:manage"}},
+	"POST /admin/identity-source/update":            {codes: []string{"system:identity-source:manage"}},
+	"POST /admin/identity-source/delete":            {codes: []string{"system:identity-source:manage"}},
+	"POST /admin/identity-source/status":            {codes: []string{"system:identity-source:manage"}},
+	"POST /admin/identity-source/test":              {codes: []string{"system:identity-source:test"}},
+	"POST /admin/identity-source/preview":           {codes: []string{"system:identity-source:sync"}},
+	"POST /admin/identity-source/apply":             {codes: []string{"system:identity-source:sync"}},
+	"GET /admin/dept/members":                       {codes: []string{"system:dept:members"}},
+	"GET /admin/identity-source/organization-units": {codes: []string{"system:identity-source:list"}},
+	"POST /admin/dept/member-primary":               {codes: []string{"system:dept:member-edit"}},
+	"POST /admin/dept/member-associate":             {codes: []string{"system:dept:member-edit"}},
+	"GET /admin/identity-source/accounts":           {codes: []string{"system:identity-source:list"}},
+	"POST /admin/identity-source/bind":              {codes: []string{"system:identity-source:bind"}},
+	"POST /admin/identity-source/revoke":            {codes: []string{"system:identity-source:bind"}},
+	"GET /admin/identity-source/runs":               {codes: []string{"system:identity-source:list"}},
+	"GET /admin/identity-source/items":              {codes: []string{"system:identity-source:list"}},
+	"GET /admin/open-api/apis":                      {codes: []string{"open-api:api:list"}},
+	"GET /admin/open-api/options":                   {codes: []string{"open-api:api:manage", "open-api:token:manage"}},
+
+	"POST /admin/open-api/apis/create": {codes: []string{"open-api:api:manage"}},
+	"POST /admin/open-api/apis/update": {codes: []string{"open-api:api:manage"}},
+	"POST /admin/open-api/apis/delete": {codes: []string{"open-api:api:manage"}},
+	"GET /admin/open-api/tokens":       {codes: []string{"open-api:token:list"}},
+
+	"POST /admin/open-api/tokens/create": {codes: []string{"open-api:token:manage"}},
+	"POST /admin/open-api/tokens/update": {codes: []string{"open-api:token:manage"}},
+	"POST /admin/open-api/tokens/rotate": {codes: []string{"open-api:token:manage"}},
+	"POST /admin/open-api/tokens/delete": {codes: []string{"open-api:token:manage"}},
+	"GET /admin/role/workspace":          {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
+
+	"POST /admin/role/permissions/create": {codes: []string{"system:role:add"}},
+	"POST /admin/role/permissions/update": {codes: []string{"system:role:edit"}},
+	"GET /admin/role/list":                {codes: []string{"system:role:list"}},
+	"POST /admin/role/delete":             {codes: []string{"system:role:delete"}},
+	"POST /admin/role/status":             {codes: []string{"system:role:edit"}},
+	"POST /admin/role/members/add":        {codes: []string{"system:role:edit"}},
+	"POST /admin/role/members/remove":     {codes: []string{"system:role:edit"}},
+
+	"GET /admin/menu/list": {codes: []string{"system:menu:list"}},
+
+	"POST /admin/menu/create": {codes: []string{"system:menu:add"}},
+	"POST /admin/menu/update": {codes: []string{"system:menu:edit"}},
 	"POST /admin/menu/delete": {codes: []string{"system:menu:delete"}},
 	"POST /admin/menu/status": {codes: []string{"system:menu:edit"}},
 	"POST /admin/menu/sort":   {codes: []string{"system:menu:edit"}},
 
-	"GET /admin/dept/list":    {codes: []string{"system:dept:list"}},
-	"POST /admin/dept/sort":   {codes: []string{"system:dept:edit"}},
-	"POST /admin/dept/edit":   {createCode: "system:dept:add", updateCode: "system:dept:edit"},
+	"GET /admin/dept/list":  {codes: []string{"system:dept:list"}},
+	"POST /admin/dept/sort": {codes: []string{"system:dept:edit"}},
+
+	"POST /admin/dept/create": {codes: []string{"system:dept:add"}},
+	"POST /admin/dept/update": {codes: []string{"system:dept:edit"}},
 	"POST /admin/dept/delete": {codes: []string{"system:dept:delete"}},
 	"POST /admin/dept/status": {codes: []string{"system:dept:edit"}},
 
@@ -165,20 +194,26 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/gallery/update": {codes: []string{"system:gallery:edit"}},
 	"POST /admin/gallery/delete": {codes: []string{"system:gallery:delete"}},
 
-	"GET /admin/post/list":    {codes: []string{"system:post:list"}},
-	"POST /admin/post/edit":   {createCode: "system:post:add", updateCode: "system:post:edit"},
+	"GET /admin/post/list": {codes: []string{"system:post:list"}},
+
+	"POST /admin/post/create": {codes: []string{"system:post:add"}},
+	"POST /admin/post/update": {codes: []string{"system:post:edit"}},
 	"POST /admin/post/delete": {codes: []string{"system:post:delete"}},
 	"POST /admin/post/status": {codes: []string{"system:post:edit"}},
 
-	"GET /admin/dict-type/list":    {codes: []string{"system:dict-type:list"}},
-	"POST /admin/dict-type/edit":   {createCode: "system:dict-type:add", updateCode: "system:dict-type:edit"},
+	"GET /admin/dict-type/list": {codes: []string{"system:dict-type:list"}},
+
+	"POST /admin/dict-type/create": {codes: []string{"system:dict-type:add"}},
+	"POST /admin/dict-type/update": {codes: []string{"system:dict-type:edit"}},
 	"POST /admin/dict-type/delete": {codes: []string{"system:dict-type:delete"}},
 	"POST /admin/dict-type/status": {codes: []string{"system:dict-type:edit"}},
 	"POST /admin/dict-type/export": {codes: []string{"system:dict-type:export"}},
 	"POST /admin/dict-type/import": {codes: []string{"system:dict-type:import"}},
 
-	"GET /admin/dict-data/list":    {codes: []string{"system:dict-data:list"}},
-	"POST /admin/dict-data/edit":   {createCode: "system:dict-data:add", updateCode: "system:dict-data:edit"},
+	"GET /admin/dict-data/list": {codes: []string{"system:dict-data:list"}},
+
+	"POST /admin/dict-data/create": {codes: []string{"system:dict-data:add"}},
+	"POST /admin/dict-data/update": {codes: []string{"system:dict-data:edit"}},
 	"POST /admin/dict-data/delete": {codes: []string{"system:dict-data:delete"}},
 	"POST /admin/dict-data/status": {codes: []string{"system:dict-data:edit"}},
 
@@ -190,164 +225,205 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/data-export/create":        {codes: []string{"system:data-export:create"}},
 	"GET /admin/data-export/download":       {codes: []string{"system:data-export:download"}},
 	"GET /admin/config/settings":            {codes: []string{"system:config:list"}},
-	"POST /admin/config/settings":           {codes: []string{"system:config:edit"}},
-	"GET /admin/config/changes":             {codes: []string{"system:config:list"}},
 
-	"GET /admin/config-center/apps":                    {codes: []string{"config-center:app:list"}},
-	"POST /admin/config-center/apps/save":              {codes: []string{"config-center:app:manage"}},
-	"POST /admin/config-center/apps/delete":            {codes: []string{"config-center:app:manage"}},
-	"POST /admin/config-center/apps/status":            {codes: []string{"config-center:app:manage"}},
-	"GET /admin/config-center/environments":            {codes: []string{"config-center:app:list"}},
-	"POST /admin/config-center/environments/save":      {codes: []string{"config-center:namespace:manage"}},
-	"POST /admin/config-center/environments/delete":    {codes: []string{"config-center:namespace:manage"}},
-	"GET /admin/config-center/clusters":                {codes: []string{"config-center:app:list"}},
-	"POST /admin/config-center/clusters/save":          {codes: []string{"config-center:namespace:manage"}},
-	"POST /admin/config-center/clusters/delete":        {codes: []string{"config-center:namespace:manage"}},
-	"GET /admin/config-center/namespaces":              {codes: []string{"config-center:item:list"}},
-	"POST /admin/config-center/namespaces/save":        {codes: []string{"config-center:namespace:manage"}},
-	"POST /admin/config-center/namespaces/delete":      {codes: []string{"config-center:namespace:manage"}},
-	"GET /admin/config-center/namespace-links":         {codes: []string{"config-center:shared:manage"}},
-	"GET /admin/config-center/public-namespaces":       {codes: []string{"config-center:shared:manage"}},
-	"POST /admin/config-center/namespace-links/save":   {codes: []string{"config-center:shared:manage"}},
+	"POST /admin/config/settings": {codes: []string{"system:config:edit"}},
+	"GET /admin/config/changes":   {codes: []string{"system:config:list"}},
+
+	"GET /admin/config-center/apps": {codes: []string{"config-center:app:list"}},
+
+	"POST /admin/config-center/apps/create": {codes: []string{"config-center:app:manage"}},
+	"POST /admin/config-center/apps/update": {codes: []string{"config-center:app:manage"}},
+	"POST /admin/config-center/apps/delete": {codes: []string{"config-center:app:manage"}},
+	"POST /admin/config-center/apps/status": {codes: []string{"config-center:app:manage"}},
+	"GET /admin/config-center/environments": {codes: []string{"config-center:app:list"}},
+
+	"POST /admin/config-center/environments/create": {codes: []string{"config-center:namespace:manage"}},
+	"POST /admin/config-center/environments/update": {codes: []string{"config-center:namespace:manage"}},
+	"POST /admin/config-center/environments/delete": {codes: []string{"config-center:namespace:manage"}},
+	"GET /admin/config-center/clusters":             {codes: []string{"config-center:app:list"}},
+
+	"POST /admin/config-center/clusters/create": {codes: []string{"config-center:namespace:manage"}},
+	"POST /admin/config-center/clusters/update": {codes: []string{"config-center:namespace:manage"}},
+	"POST /admin/config-center/clusters/delete": {codes: []string{"config-center:namespace:manage"}},
+	"GET /admin/config-center/namespaces":       {codes: []string{"config-center:item:list"}},
+
+	"POST /admin/config-center/namespaces/create": {codes: []string{"config-center:namespace:manage"}},
+	"POST /admin/config-center/namespaces/update": {codes: []string{"config-center:namespace:manage"}},
+	"POST /admin/config-center/namespaces/delete": {codes: []string{"config-center:namespace:manage"}},
+	"GET /admin/config-center/namespace-links":    {codes: []string{"config-center:shared:manage"}},
+	"GET /admin/config-center/public-namespaces":  {codes: []string{"config-center:shared:manage"}},
+
+	"POST /admin/config-center/namespace-links/create": {codes: []string{"config-center:shared:manage"}},
+	"POST /admin/config-center/namespace-links/update": {codes: []string{"config-center:shared:manage"}},
 	"POST /admin/config-center/namespace-links/delete": {codes: []string{"config-center:shared:manage"}},
 	"GET /admin/config-center/items":                   {codes: []string{"config-center:item:list"}},
-	"POST /admin/config-center/items/save":             {codes: []string{"config-center:item:edit"}},
-	"POST /admin/config-center/items/delete":           {codes: []string{"config-center:item:edit"}},
-	"POST /admin/config-center/items/status":           {codes: []string{"config-center:item:edit"}},
-	"GET /admin/config-center/items/sync-targets":      {codes: []string{"config-center:item:edit"}},
-	"POST /admin/config-center/items/sync":             {codes: []string{"config-center:item:edit"}},
-	"POST /admin/config-center/items/import":           {codes: []string{"config-center:item:import-export"}},
-	"GET /admin/config-center/items/export":            {codes: []string{"config-center:item:import-export"}},
-	"GET /admin/config-center/search":                  {codes: []string{"config-center:search"}},
-	"GET /admin/config-center/releases":                {codes: []string{"config-center:release:list"}},
-	"GET /admin/config-center/releases/detail":         {codes: []string{"config-center:release:list"}},
-	"POST /admin/config-center/releases/publish":       {codes: []string{"config-center:release:publish"}},
-	"POST /admin/config-center/releases/review":        {codes: []string{"config-center:release:review"}},
-	"POST /admin/config-center/releases/rollback":      {codes: []string{"config-center:release:rollback"}},
-	"POST /admin/config-center/releases/gray/stop":     {codes: []string{"config-center:release:gray"}},
-	"GET /admin/config-center/instances":               {codes: []string{"config-center:instance:list"}},
 
-	"GET /admin/job-center/overview":                     {codes: []string{"job-center:overview:view"}},
-	"GET /admin/job-center/environments/options":         {codes: []string{"job-center:configuration:list", "job-center:job:list", "job-center:job:add", "job-center:job:edit"}},
-	"GET /admin/job-center/environments/scripts":         {codes: []string{"job-center:job:add", "job-center:job:edit"}},
-	"GET /admin/job-center/agent-configurations":         {codes: []string{"job-center:configuration:list"}},
-	"POST /admin/job-center/agent-configurations/save":   {codes: []string{"job-center:configuration:manage"}},
+	"POST /admin/config-center/items/create":       {codes: []string{"config-center:item:edit"}},
+	"POST /admin/config-center/items/update":       {codes: []string{"config-center:item:edit"}},
+	"POST /admin/config-center/items/delete":       {codes: []string{"config-center:item:edit"}},
+	"POST /admin/config-center/items/status":       {codes: []string{"config-center:item:edit"}},
+	"GET /admin/config-center/items/sync-targets":  {codes: []string{"config-center:item:edit"}},
+	"POST /admin/config-center/items/sync":         {codes: []string{"config-center:item:edit"}},
+	"POST /admin/config-center/items/import":       {codes: []string{"config-center:item:import-export"}},
+	"GET /admin/config-center/items/export":        {codes: []string{"config-center:item:import-export"}},
+	"GET /admin/config-center/search":              {codes: []string{"config-center:search"}},
+	"GET /admin/config-center/releases":            {codes: []string{"config-center:release:list"}},
+	"GET /admin/config-center/releases/detail":     {codes: []string{"config-center:release:list"}},
+	"POST /admin/config-center/releases/publish":   {codes: []string{"config-center:release:publish"}},
+	"POST /admin/config-center/releases/review":    {codes: []string{"config-center:release:review"}},
+	"POST /admin/config-center/releases/rollback":  {codes: []string{"config-center:release:rollback"}},
+	"POST /admin/config-center/releases/gray/stop": {codes: []string{"config-center:release:gray"}},
+	"GET /admin/config-center/instances":           {codes: []string{"config-center:instance:list"}},
+
+	"GET /admin/job-center/overview":             {codes: []string{"job-center:overview:view"}},
+	"GET /admin/job-center/environments/options": {codes: []string{"job-center:configuration:list", "job-center:job:list", "job-center:job:add", "job-center:job:edit"}},
+	"GET /admin/job-center/environments/scripts": {codes: []string{"job-center:job:add", "job-center:job:edit"}},
+	"GET /admin/job-center/agent-configurations": {codes: []string{"job-center:configuration:list"}},
+
+	"POST /admin/job-center/agent-configurations/update": {codes: []string{"job-center:configuration:manage"}},
 	"POST /admin/job-center/agent-configurations/status": {codes: []string{"job-center:configuration:manage"}},
 	"GET /admin/job-center/jobs":                         {codes: []string{"job-center:job:list"}},
 	"GET /admin/job-center/jobs/options":                 {codes: []string{"job-center:job:list", "job-center:execution:list", "job-center:alert:list"}},
 	"GET /admin/job-center/jobs/detail":                  {codes: []string{"job-center:job:edit"}},
-	"POST /admin/job-center/jobs/save":                   {createCode: "job-center:job:add", updateCode: "job-center:job:edit"},
-	"POST /admin/job-center/jobs/delete":                 {codes: []string{"job-center:job:delete"}},
-	"POST /admin/job-center/jobs/status":                 {codes: []string{"job-center:job:edit"}},
-	"POST /admin/job-center/jobs/trigger":                {codes: []string{"job-center:job:trigger"}},
-	"GET /admin/job-center/executions":                   {codes: []string{"job-center:execution:list"}},
-	"GET /admin/job-center/executions/detail":            {codes: []string{"job-center:execution:list"}},
-	"GET /admin/job-center/executions/shard-attempts":    {codes: []string{"job-center:execution:list"}},
-	"GET /admin/job-center/executions/shard-result":      {codes: []string{"job-center:execution:list"}},
-	"GET /admin/job-center/executions/logs":              {codes: []string{"job-center:execution:list"}},
-	"POST /admin/job-center/executions/cancel":           {codes: []string{"job-center:execution:cancel"}},
-	"POST /admin/job-center/executions/retry":            {codes: []string{"job-center:execution:retry"}},
-	"GET /admin/job-center/alert-rules":                  {codes: []string{"job-center:alert:list"}},
-	"POST /admin/job-center/alert-rules/save":            {codes: []string{"job-center:alert:manage"}},
-	"POST /admin/job-center/alert-rules/delete":          {codes: []string{"job-center:alert:manage"}},
-	"POST /admin/job-center/alert-rules/status":          {codes: []string{"job-center:alert:manage"}},
-	"GET /admin/job-center/alert-events":                 {codes: []string{"job-center:alert:list"}},
-	"POST /admin/job-center/alert-events/retry":          {codes: []string{"job-center:alert:manage"}},
-	"POST /admin/job-center/alert-events/cancel":         {codes: []string{"job-center:alert:manage"}},
 
-	"GET /admin/attachment/list":                          {codes: []string{"system:attachment:list"}},
-	"GET /admin/attachment/usage":                         {codes: []string{"system:attachment:list"}},
-	"GET /admin/attachment/sign-url":                      {codes: []string{"system:attachment:list"}},
-	"GET /admin/attachment/references":                    {codes: []string{"system:attachment:list"}},
-	"GET /admin/attachment/download":                      {codes: []string{"system:attachment:list"}},
-	"GET /admin/server-center/nodes":                      {codes: []string{"server-center:node:list"}},
-	"POST /admin/server-center/nodes/sync-master-keys":    {codes: []string{"server-center:node:sync-master-key"}},
-	"GET /admin/server-center/encryption/status":          {codes: []string{"server-center:encryption:list"}},
-	"POST /admin/server-center/encryption/save":           {codes: []string{"server-center:encryption:manage"}},
+	"POST /admin/job-center/jobs/create":              {codes: []string{"job-center:job:add"}},
+	"POST /admin/job-center/jobs/update":              {codes: []string{"job-center:job:edit"}},
+	"POST /admin/job-center/jobs/delete":              {codes: []string{"job-center:job:delete"}},
+	"POST /admin/job-center/jobs/status":              {codes: []string{"job-center:job:edit"}},
+	"POST /admin/job-center/jobs/trigger":             {codes: []string{"job-center:job:trigger"}},
+	"GET /admin/job-center/executions":                {codes: []string{"job-center:execution:list"}},
+	"GET /admin/job-center/executions/detail":         {codes: []string{"job-center:execution:list"}},
+	"GET /admin/job-center/executions/shard-attempts": {codes: []string{"job-center:execution:list"}},
+	"GET /admin/job-center/executions/shard-result":   {codes: []string{"job-center:execution:list"}},
+	"GET /admin/job-center/executions/logs":           {codes: []string{"job-center:execution:list"}},
+	"POST /admin/job-center/executions/cancel":        {codes: []string{"job-center:execution:cancel"}},
+	"POST /admin/job-center/executions/retry":         {codes: []string{"job-center:execution:retry"}},
+	"GET /admin/job-center/alert-rules":               {codes: []string{"job-center:alert:list"}},
+
+	"POST /admin/job-center/alert-rules/create":  {codes: []string{"job-center:alert:manage"}},
+	"POST /admin/job-center/alert-rules/update":  {codes: []string{"job-center:alert:manage"}},
+	"POST /admin/job-center/alert-rules/delete":  {codes: []string{"job-center:alert:manage"}},
+	"POST /admin/job-center/alert-rules/status":  {codes: []string{"job-center:alert:manage"}},
+	"GET /admin/job-center/alert-events":         {codes: []string{"job-center:alert:list"}},
+	"POST /admin/job-center/alert-events/retry":  {codes: []string{"job-center:alert:manage"}},
+	"POST /admin/job-center/alert-events/cancel": {codes: []string{"job-center:alert:manage"}},
+
+	"GET /admin/attachment/list":                       {codes: []string{"system:attachment:list"}},
+	"GET /admin/attachment/usage":                      {codes: []string{"system:attachment:list"}},
+	"GET /admin/attachment/sign-url":                   {codes: []string{"system:attachment:list"}},
+	"GET /admin/attachment/references":                 {codes: []string{"system:attachment:list"}},
+	"GET /admin/attachment/download":                   {codes: []string{"system:attachment:list"}},
+	"GET /admin/server-center/nodes":                   {codes: []string{"server-center:node:list"}},
+	"POST /admin/server-center/nodes/sync-master-keys": {codes: []string{"server-center:node:sync-master-key"}},
+	"GET /admin/server-center/encryption/status":       {codes: []string{"server-center:encryption:list"}},
+
+	"POST /admin/server-center/encryption/update":         {codes: []string{"server-center:encryption:manage"}},
 	"POST /admin/server-center/encryption/local-key":      {codes: []string{"server-center:encryption:manage"}},
 	"POST /admin/server-center/encryption/rewrap":         {codes: []string{"server-center:encryption:manage"}},
 	"POST /admin/server-center/encryption/history-remove": {codes: []string{"server-center:encryption:manage"}},
 	"GET /admin/storage-config/list":                      {codes: []string{"system:storage-config:list"}},
-	"POST /admin/storage-config/edit":                     {codes: []string{"system:storage-config:edit"}},
-	"POST /admin/storage-config/default":                  {codes: []string{"system:storage-config:edit"}},
-	"POST /admin/storage-config/delete":                   {codes: []string{"system:storage-config:delete"}},
-	"POST /admin/storage-config/test":                     {codes: []string{"system:storage-config:test"}},
-	"GET /admin/storage-config/usage":                     {codes: []string{"system:storage-config:list"}},
-	"GET /admin/storage-config/migrations":                {codes: []string{"system:storage-config:list"}},
-	"POST /admin/storage-config/migrate":                  {codes: []string{"system:storage-config:migrate"}},
-	"POST /admin/storage-config/migrations/stop":          {codes: []string{"system:storage-config:migrate"}},
-	"POST /admin/attachment/upload":                       {codes: []string{"system:attachment:upload"}},
-	"POST /admin/attachment/chunk/begin":                  {codes: []string{"system:attachment:upload"}},
-	"POST /admin/attachment/chunk/upload":                 {codes: []string{"system:attachment:upload"}},
-	"POST /admin/attachment/chunk/merge":                  {codes: []string{"system:attachment:upload"}},
-	"GET /admin/attachment/chunk/progress":                {codes: []string{"system:attachment:upload"}},
-	"POST /admin/attachment/chunk/cancel":                 {codes: []string{"system:attachment:upload"}},
-	"POST /admin/attachment/delete":                       {codes: []string{"system:attachment:delete"}},
-	"POST /admin/attachment/rename":                       {codes: []string{"system:attachment:rename"}},
 
-	"GET /admin/cron/list":    {codes: []string{"system:cron:list"}},
-	"POST /admin/cron/edit":   {createCode: "system:cron:add", updateCode: "system:cron:edit"},
+	"POST /admin/storage-config/create":          {codes: []string{"system:storage-config:edit"}},
+	"POST /admin/storage-config/update":          {codes: []string{"system:storage-config:edit"}},
+	"POST /admin/storage-config/default":         {codes: []string{"system:storage-config:edit"}},
+	"POST /admin/storage-config/delete":          {codes: []string{"system:storage-config:delete"}},
+	"POST /admin/storage-config/test":            {codes: []string{"system:storage-config:test"}},
+	"GET /admin/storage-config/usage":            {codes: []string{"system:storage-config:list"}},
+	"GET /admin/storage-config/migrations":       {codes: []string{"system:storage-config:list"}},
+	"POST /admin/storage-config/migrate":         {codes: []string{"system:storage-config:migrate"}},
+	"POST /admin/storage-config/migrations/stop": {codes: []string{"system:storage-config:migrate"}},
+	"POST /admin/attachment/upload":              {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/chunk/begin":         {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/chunk/upload":        {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/chunk/merge":         {codes: []string{"system:attachment:upload"}},
+	"GET /admin/attachment/chunk/progress":       {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/chunk/cancel":        {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/delete":              {codes: []string{"system:attachment:delete"}},
+	"POST /admin/attachment/rename":              {codes: []string{"system:attachment:rename"}},
+
+	"GET /admin/cron/list": {codes: []string{"system:cron:list"}},
+
+	"POST /admin/cron/create": {codes: []string{"system:cron:add"}},
+	"POST /admin/cron/update": {codes: []string{"system:cron:edit"}},
 	"POST /admin/cron/delete": {codes: []string{"system:cron:delete"}},
 	"POST /admin/cron/status": {codes: []string{"system:cron:edit"}},
 	"POST /admin/cron/run":    {codes: []string{"system:cron:run"}},
 
-	"GET /admin/notice/list":    {codes: []string{"system:notice:list"}},
-	"POST /admin/notice/edit":   {createCode: "system:notice:add", updateCode: "system:notice:edit"},
+	"GET /admin/notice/list": {codes: []string{"system:notice:list"}},
+
+	"POST /admin/notice/create": {codes: []string{"system:notice:add"}},
+	"POST /admin/notice/update": {codes: []string{"system:notice:edit"}},
 	"POST /admin/notice/delete": {codes: []string{"system:notice:delete"}},
 	"POST /admin/notice/status": {codes: []string{"system:notice:status"}},
 
-	"GET /admin/member/list":               {codes: []string{"member:tenant-member:list"}},
-	"POST /admin/member/edit":              {createCode: "member:tenant-member:add", updateCode: "member:tenant-member:edit"},
-	"POST /admin/member/avatar/upload":     {codes: []string{"member:tenant-member:add", "member:tenant-member:edit"}},
-	"POST /admin/member/delete":            {codes: []string{"member:tenant-member:delete"}},
-	"POST /admin/member/status":            {codes: []string{"member:tenant-member:edit"}},
-	"POST /admin/member/reset-password":    {codes: []string{"member:tenant-member:reset-password"}},
-	"GET /admin/member/security":           {codes: []string{"member:tenant-member:security"}},
-	"POST /admin/member/security":          {codes: []string{"member:tenant-member:policy", "member:tenant-member:device", "member:tenant-member:delivery", "member:tenant-member:lock", "member:tenant-member:unlock", "member:tenant-member:reset-mfa", "member:tenant-member:force-password-change", "member:tenant-member:kick"}},
-	"POST /admin/member/reset-mfa":         {codes: []string{"member:tenant-member:reset-mfa"}},
-	"POST /admin/member/import":            {codes: []string{"member:tenant-member:import"}},
-	"POST /admin/member/points/adjust":     {codes: []string{"member:tenant-member:points"}},
-	"GET /admin/member/level/list":         {codes: []string{"member:level:list", "member:tenant-member:list", "member:tenant-member:add", "member:tenant-member:edit"}},
-	"POST /admin/member/level/edit":        {createCode: "member:level:add", updateCode: "member:level:edit"},
+	"GET /admin/member/list": {codes: []string{"member:tenant-member:list"}},
+
+	"POST /admin/member/create":         {codes: []string{"member:tenant-member:add"}},
+	"POST /admin/member/update":         {codes: []string{"member:tenant-member:edit"}},
+	"POST /admin/member/avatar/upload":  {codes: []string{"member:tenant-member:add", "member:tenant-member:edit"}},
+	"POST /admin/member/delete":         {codes: []string{"member:tenant-member:delete"}},
+	"POST /admin/member/status":         {codes: []string{"member:tenant-member:edit"}},
+	"POST /admin/member/reset-password": {codes: []string{"member:tenant-member:reset-password"}},
+	"GET /admin/member/security":        {codes: []string{"member:tenant-member:security"}},
+	"POST /admin/member/security":       {codes: []string{"member:tenant-member:policy", "member:tenant-member:device", "member:tenant-member:delivery", "member:tenant-member:lock", "member:tenant-member:unlock", "member:tenant-member:reset-mfa", "member:tenant-member:force-password-change", "member:tenant-member:kick"}},
+	"POST /admin/member/reset-mfa":      {codes: []string{"member:tenant-member:reset-mfa"}},
+	"POST /admin/member/import":         {codes: []string{"member:tenant-member:import"}},
+	"POST /admin/member/points/adjust":  {codes: []string{"member:tenant-member:points"}},
+	"GET /admin/member/level/list":      {codes: []string{"member:level:list", "member:tenant-member:list", "member:tenant-member:add", "member:tenant-member:edit"}},
+
+	"POST /admin/member/level/create":      {codes: []string{"member:level:add"}},
+	"POST /admin/member/level/update":      {codes: []string{"member:level:edit"}},
 	"POST /admin/member/level/delete":      {codes: []string{"member:level:delete"}},
 	"POST /admin/member/level/status":      {codes: []string{"member:level:edit"}},
 	"GET /admin/member/points-log/list":    {codes: []string{"member:points-log:list"}},
 	"GET /admin/member/login-log/list":     {codes: []string{"member:login-log:list"}},
 	"POST /admin/member/group/set-members": {codes: []string{"member:group:edit"}},
 	"GET /admin/member/group/list":         {codes: []string{"member:group:list"}},
-	"POST /admin/member/group/save":        {createCode: "member:group:add", updateCode: "member:group:edit"},
-	"POST /admin/member/group/delete":      {codes: []string{"member:group:delete"}},
-	"POST /admin/member/group/status":      {codes: []string{"member:group:edit"}},
-	"GET /admin/member/menu/list":          {codes: []string{"member:menu:list"}},
-	"POST /admin/member/menu/sort":         {codes: []string{"member:menu:manage"}},
-	"POST /admin/member/menu/save":         {codes: []string{"member:menu:manage"}},
-	"POST /admin/member/menu/delete":       {codes: []string{"member:menu:manage"}},
-	"POST /admin/member/menu/status":       {codes: []string{"member:menu:manage"}},
-	"POST /admin/member/balance/adjust":    {codes: []string{"member:balance:adjust"}},
-	"GET /admin/member/balance-log/list":   {codes: []string{"member:balance:list"}},
-	"GET /admin/member/checkin/list":       {codes: []string{"member:checkin:list"}},
-	"GET /admin/member/notice/list":        {codes: []string{"member:notice:list"}},
-	"POST /admin/member/notice/save":       {createCode: "member:notice:add", updateCode: "member:notice:edit"},
-	"POST /admin/member/notice/delete":     {codes: []string{"member:notice:delete"}},
-	"POST /admin/member/notice/status":     {codes: []string{"member:notice:publish"}},
-	"GET /admin/member/notice/recipients":  {codes: []string{"member:notice:list"}},
 
-	"GET /admin/cms/article/list":         {codes: []string{"cms:article:list"}},
-	"POST /admin/cms/article/edit":        {createCode: "cms:article:add", updateCode: "cms:article:edit"},
-	"POST /admin/cms/article/delete":      {codes: []string{"cms:article:delete"}},
-	"POST /admin/cms/article/status":      {codes: []string{"cms:article:edit"}},
-	"GET /admin/cms/site":                 {codes: []string{"cms:site:view"}},
-	"POST /admin/cms/site/appearance":     {codes: []string{"cms:site:edit"}},
-	"POST /admin/cms/site/seo":            {codes: []string{"cms:site:edit"}},
-	"POST /admin/cms/site/section":        {codes: []string{"cms:site:edit"}},
-	"GET /admin/cms/doc/category/list":    {codes: []string{"cms:doc:list"}},
-	"POST /admin/cms/doc/category/save":   {createCode: "cms:doc:add", updateCode: "cms:doc:edit"},
+	"POST /admin/member/group/create": {codes: []string{"member:group:add"}},
+	"POST /admin/member/group/update": {codes: []string{"member:group:edit"}},
+	"POST /admin/member/group/delete": {codes: []string{"member:group:delete"}},
+	"POST /admin/member/group/status": {codes: []string{"member:group:edit"}},
+	"GET /admin/member/menu/list":     {codes: []string{"member:menu:list"}},
+	"POST /admin/member/menu/sort":    {codes: []string{"member:menu:manage"}},
+
+	"POST /admin/member/menu/create":     {codes: []string{"member:menu:manage"}},
+	"POST /admin/member/menu/update":     {codes: []string{"member:menu:manage"}},
+	"POST /admin/member/menu/delete":     {codes: []string{"member:menu:manage"}},
+	"POST /admin/member/menu/status":     {codes: []string{"member:menu:manage"}},
+	"POST /admin/member/balance/adjust":  {codes: []string{"member:balance:adjust"}},
+	"GET /admin/member/balance-log/list": {codes: []string{"member:balance:list"}},
+	"GET /admin/member/checkin/list":     {codes: []string{"member:checkin:list"}},
+	"GET /admin/member/notice/list":      {codes: []string{"member:notice:list"}},
+
+	"POST /admin/member/notice/create":    {codes: []string{"member:notice:add"}},
+	"POST /admin/member/notice/update":    {codes: []string{"member:notice:edit"}},
+	"POST /admin/member/notice/delete":    {codes: []string{"member:notice:delete"}},
+	"POST /admin/member/notice/status":    {codes: []string{"member:notice:publish"}},
+	"GET /admin/member/notice/recipients": {codes: []string{"member:notice:list"}},
+
+	"GET /admin/cms/article/list": {codes: []string{"cms:article:list"}},
+
+	"POST /admin/cms/article/create":   {codes: []string{"cms:article:add"}},
+	"POST /admin/cms/article/update":   {codes: []string{"cms:article:edit"}},
+	"POST /admin/cms/article/delete":   {codes: []string{"cms:article:delete"}},
+	"POST /admin/cms/article/status":   {codes: []string{"cms:article:edit"}},
+	"GET /admin/cms/site":              {codes: []string{"cms:site:view"}},
+	"POST /admin/cms/site/appearance":  {codes: []string{"cms:site:edit"}},
+	"POST /admin/cms/site/seo":         {codes: []string{"cms:site:edit"}},
+	"POST /admin/cms/site/section":     {codes: []string{"cms:site:edit"}},
+	"GET /admin/cms/doc/category/list": {codes: []string{"cms:doc:list"}},
+
+	"POST /admin/cms/doc/category/create": {codes: []string{"cms:doc:add"}},
+	"POST /admin/cms/doc/category/update": {codes: []string{"cms:doc:edit"}},
 	"POST /admin/cms/doc/category/delete": {codes: []string{"cms:doc:delete"}},
 	"POST /admin/cms/doc/category/status": {codes: []string{"cms:doc:edit"}},
 	"GET /admin/cms/doc/list":             {codes: []string{"cms:doc:list"}},
-	"POST /admin/cms/doc/save":            {createCode: "cms:doc:add", updateCode: "cms:doc:edit"},
-	"POST /admin/cms/doc/delete":          {codes: []string{"cms:doc:delete"}},
-	"POST /admin/cms/doc/status":          {codes: []string{"cms:doc:publish"}},
+
+	"POST /admin/cms/doc/create": {codes: []string{"cms:doc:add"}},
+	"POST /admin/cms/doc/update": {codes: []string{"cms:doc:edit"}},
+	"POST /admin/cms/doc/delete": {codes: []string{"cms:doc:delete"}},
+	"POST /admin/cms/doc/status": {codes: []string{"cms:doc:publish"}},
 
 	"GET /admin/cron/log/list":     {codes: []string{"system:cron:log-list"}},
 	"GET /admin/cron/log/detail":   {codes: []string{"system:cron:log-list"}},
@@ -359,32 +435,36 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/oper-log/list":    {codes: []string{"monitor:oper-log:list"}},
 	"GET /admin/oper-log/modules": {codes: []string{"monitor:oper-log:list"}},
 	// 租户详情的「最近操作」是操作日志里操作对象含这个租户的记录。
-	"GET /admin/oper-log/tenant-activities":           {codes: []string{"monitor:oper-log:list"}},
-	"GET /admin/log-forward/list":                     {codes: []string{"monitor:log-forward:list"}},
-	"GET /admin/profiling/targets":                    {codes: []string{"monitor:profiling:collect"}},
-	"GET /admin/profiling/list":                       {codes: []string{"monitor:profiling:list"}},
-	"GET /admin/profiling/analysis":                   {codes: []string{"monitor:profiling:list"}},
-	"GET /admin/profiling/download":                   {codes: []string{"monitor:profiling:list"}},
-	"POST /admin/profiling/collect":                   {codes: []string{"monitor:profiling:collect"}},
-	"POST /admin/profiling/delete":                    {codes: []string{"monitor:profiling:delete"}},
-	"GET /admin/log-forward/backlog":                  {codes: []string{"monitor:log-forward:list"}},
-	"GET /admin/log-forward/notices":                  {codes: []string{"monitor:log-forward:list"}},
-	"POST /admin/log-forward/save":                    {codes: []string{"monitor:log-forward:manage"}},
-	"POST /admin/log-forward/status":                  {codes: []string{"monitor:log-forward:manage"}},
-	"POST /admin/log-forward/delete":                  {codes: []string{"monitor:log-forward:manage"}},
-	"POST /admin/log-forward/test":                    {codes: []string{"monitor:log-forward:manage"}},
-	"POST /admin/log-forward/resend":                  {codes: []string{"monitor:log-forward:manage"}},
-	"GET /admin/login-log/list":                       {codes: []string{"monitor:login-log:list"}},
-	"GET /admin/online/list":                          {codes: []string{"monitor:online:list"}},
-	"POST /admin/online/kick":                         {codes: []string{"monitor:online:kick"}},
-	"GET /admin/monitor/info":                         {codes: []string{"monitor:server:view"}},
-	"GET /admin/monitor/overview":                     {codes: []string{"monitor:overview:view"}},
-	"GET /admin/monitor/requests/trend":               {codes: []string{"monitor:request:view"}},
-	"GET /admin/monitor/requests/modules":             {codes: []string{"monitor:request:view"}},
-	"GET /admin/monitor/requests/slow":                {codes: []string{"monitor:request:view"}},
-	"GET /admin/monitor/hosts/trend":                  {codes: []string{"monitor:overview:view"}},
-	"GET /admin/monitor/alert-rules/list":             {codes: []string{"monitor:alert-rule:list"}},
-	"POST /admin/monitor/alert-rules/save":            {codes: []string{"monitor:alert-rule:manage"}},
+	"GET /admin/oper-log/tenant-activities": {codes: []string{"monitor:oper-log:list"}},
+	"GET /admin/log-forward/list":           {codes: []string{"monitor:log-forward:list"}},
+	"GET /admin/profiling/targets":          {codes: []string{"monitor:profiling:collect"}},
+	"GET /admin/profiling/list":             {codes: []string{"monitor:profiling:list"}},
+	"GET /admin/profiling/analysis":         {codes: []string{"monitor:profiling:list"}},
+	"GET /admin/profiling/download":         {codes: []string{"monitor:profiling:list"}},
+	"POST /admin/profiling/collect":         {codes: []string{"monitor:profiling:collect"}},
+	"POST /admin/profiling/delete":          {codes: []string{"monitor:profiling:delete"}},
+	"GET /admin/log-forward/backlog":        {codes: []string{"monitor:log-forward:list"}},
+	"GET /admin/log-forward/notices":        {codes: []string{"monitor:log-forward:list"}},
+
+	"POST /admin/log-forward/create":      {codes: []string{"monitor:log-forward:manage"}},
+	"POST /admin/log-forward/update":      {codes: []string{"monitor:log-forward:manage"}},
+	"POST /admin/log-forward/status":      {codes: []string{"monitor:log-forward:manage"}},
+	"POST /admin/log-forward/delete":      {codes: []string{"monitor:log-forward:manage"}},
+	"POST /admin/log-forward/test":        {codes: []string{"monitor:log-forward:manage"}},
+	"POST /admin/log-forward/resend":      {codes: []string{"monitor:log-forward:manage"}},
+	"GET /admin/login-log/list":           {codes: []string{"monitor:login-log:list"}},
+	"GET /admin/online/list":              {codes: []string{"monitor:online:list"}},
+	"POST /admin/online/kick":             {codes: []string{"monitor:online:kick"}},
+	"GET /admin/monitor/info":             {codes: []string{"monitor:server:view"}},
+	"GET /admin/monitor/overview":         {codes: []string{"monitor:overview:view"}},
+	"GET /admin/monitor/requests/trend":   {codes: []string{"monitor:request:view"}},
+	"GET /admin/monitor/requests/modules": {codes: []string{"monitor:request:view"}},
+	"GET /admin/monitor/requests/slow":    {codes: []string{"monitor:request:view"}},
+	"GET /admin/monitor/hosts/trend":      {codes: []string{"monitor:overview:view"}},
+	"GET /admin/monitor/alert-rules/list": {codes: []string{"monitor:alert-rule:list"}},
+
+	"POST /admin/monitor/alert-rules/create":          {codes: []string{"monitor:alert-rule:manage"}},
+	"POST /admin/monitor/alert-rules/update":          {codes: []string{"monitor:alert-rule:manage"}},
 	"POST /admin/monitor/alert-rules/delete":          {codes: []string{"monitor:alert-rule:manage"}},
 	"POST /admin/monitor/alert-rules/status":          {codes: []string{"monitor:alert-rule:manage"}},
 	"POST /admin/monitor/alert-rules/silence":         {codes: []string{"monitor:alert:silence"}},
@@ -394,8 +474,10 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/monitor/alert-incidents/acknowledge": {codes: []string{"monitor:alert:acknowledge"}},
 	"POST /admin/monitor/alert-incidents/resolve":     {codes: []string{"monitor:alert:resolve"}},
 
-	"GET /admin/sms/template/list":    {codes: []string{"sms:template:list"}},
-	"POST /admin/sms/template/save":   {codes: []string{"sms:template:manage"}},
+	"GET /admin/sms/template/list": {codes: []string{"sms:template:list"}},
+
+	"POST /admin/sms/template/create": {codes: []string{"sms:template:manage"}},
+	"POST /admin/sms/template/update": {codes: []string{"sms:template:manage"}},
 	"POST /admin/sms/template/delete": {codes: []string{"sms:template:manage"}},
 	"POST /admin/sms/template/status": {codes: []string{"sms:template:manage"}},
 	"POST /admin/sms/preview":         {codes: []string{"sms:template:list", "sms:send"}},
@@ -414,13 +496,15 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/queue/retry":         {codes: []string{"system:queue:retry"}},
 	"POST /admin/queue/cancel":        {codes: []string{"system:queue:cancel"}},
 
-	"GET /admin/platform/gen/table/list":    {codes: []string{"dev:gen:list"}},
-	"GET /admin/platform/gen/column/list":   {codes: []string{"dev:gen:list"}},
-	"GET /admin/platform/gen/list":          {codes: []string{"dev:gen:list"}},
-	"GET /admin/platform/gen/detail":        {codes: []string{"dev:gen:detail"}},
-	"GET /admin/platform/gen/preview":       {codes: []string{"dev:gen:preview"}},
-	"GET /admin/platform/gen/selects":       {codes: []string{"dev:gen:list"}},
-	"POST /admin/platform/gen/edit":         {codes: []string{"dev:gen:edit"}},
+	"GET /admin/platform/gen/table/list":  {codes: []string{"dev:gen:list"}},
+	"GET /admin/platform/gen/column/list": {codes: []string{"dev:gen:list"}},
+	"GET /admin/platform/gen/list":        {codes: []string{"dev:gen:list"}},
+	"GET /admin/platform/gen/detail":      {codes: []string{"dev:gen:detail"}},
+	"GET /admin/platform/gen/preview":     {codes: []string{"dev:gen:preview"}},
+	"GET /admin/platform/gen/selects":     {codes: []string{"dev:gen:list"}},
+
+	"POST /admin/platform/gen/create":       {codes: []string{"dev:gen:edit"}},
+	"POST /admin/platform/gen/update":       {codes: []string{"dev:gen:edit"}},
 	"POST /admin/platform/gen/delete":       {codes: []string{"dev:gen:delete"}},
 	"POST /admin/platform/gen/sync-columns": {codes: []string{"dev:gen:sync"}},
 	"POST /admin/platform/gen/execute":      {codes: []string{"dev:gen:execute"}},
@@ -429,22 +513,27 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/platform/package/list":         {codes: []string{"tenant:package:list"}},
 	"GET /admin/platform/package/detail":       {codes: []string{"tenant:package:detail"}},
 	"GET /admin/platform/package/sync-preview": {codes: []string{"tenant:package:sync-preview"}},
-	"POST /admin/platform/package/edit":        {codes: []string{"tenant:package:edit"}},
-	"POST /admin/platform/package/delete":      {codes: []string{"tenant:package:delete"}},
-	"POST /admin/platform/package/status":      {codes: []string{"tenant:package:edit"}},
-	"POST /admin/platform/package/sync":        {codes: []string{"tenant:package:sync"}},
 
-	"GET /admin/platform/tenant/list":                  {codes: []string{"tenant:list"}},
-	"GET /admin/platform/tenant/detail":                {codes: []string{"tenant:detail"}},
-	"GET /admin/platform/tenant/stats":                 {codes: []string{"tenant:stats"}},
-	"GET /admin/platform/tenant/renew-records":         {codes: []string{"tenant:renew-record:list"}},
-	"POST /admin/platform/tenant/edit":                 {codes: []string{"tenant:edit"}},
+	"POST /admin/platform/package/create": {codes: []string{"tenant:package:edit"}},
+	"POST /admin/platform/package/update": {codes: []string{"tenant:package:edit"}},
+	"POST /admin/platform/package/delete": {codes: []string{"tenant:package:delete"}},
+	"POST /admin/platform/package/status": {codes: []string{"tenant:package:edit"}},
+	"POST /admin/platform/package/sync":   {codes: []string{"tenant:package:sync"}},
+
+	"GET /admin/platform/tenant/list":          {codes: []string{"tenant:list"}},
+	"GET /admin/platform/tenant/detail":        {codes: []string{"tenant:detail"}},
+	"GET /admin/platform/tenant/stats":         {codes: []string{"tenant:stats"}},
+	"GET /admin/platform/tenant/renew-records": {codes: []string{"tenant:renew-record:list"}},
+
+	"POST /admin/platform/tenant/create":               {codes: []string{"tenant:edit"}},
+	"POST /admin/platform/tenant/update":               {codes: []string{"tenant:edit"}},
 	"POST /admin/platform/tenant/delete":               {codes: []string{"tenant:delete"}},
 	"POST /admin/platform/tenant/batch-status":         {codes: []string{"tenant:batch-status"}},
 	"POST /admin/platform/tenant/status":               {codes: []string{"tenant:status"}},
 	"POST /admin/platform/tenant/maintenance":          {codes: []string{"tenant:status"}},
 	"POST /admin/platform/tenant/platform-maintenance": {codes: []string{"tenant:status"}},
 	"POST /admin/platform/tenant/archive":              {codes: []string{"tenant:delete"}},
+
 	"POST /admin/platform/tenant/quota":                {codes: []string{"tenant:quota"}},
 	"POST /admin/platform/tenant/renew":                {codes: []string{"tenant:renew"}},
 	"GET /admin/platform/tenant/admins":                {codes: []string{"tenant:admin-password:reset"}},
@@ -465,15 +554,18 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/platform/commerce/payment/list":           {codes: []string{"tenant:commerce:list"}},
 	"GET /admin/platform/commerce/payment/channel-list":   {codes: []string{"tenant:commerce:pay"}},
 	"GET /admin/platform/commerce/payment/config":         {codes: []string{"tenant:commerce:config"}},
-	"POST /admin/platform/commerce/payment/config/save":   {codes: []string{"tenant:commerce:config"}},
+
+	"POST /admin/platform/commerce/payment/config/update": {codes: []string{"tenant:commerce:config"}},
 	"GET /admin/platform/commerce/refund/list":            {codes: []string{"tenant:commerce:pay"}},
 	"POST /admin/platform/commerce/refund/create":         {codes: []string{"tenant:commerce:pay"}},
 	"GET /admin/platform/commerce/invoice/list":           {codes: []string{"tenant:commerce:invoice"}},
 	"POST /admin/platform/commerce/invoice/apply":         {codes: []string{"tenant:commerce:invoice"}},
 	"POST /admin/platform/commerce/invoice/status":        {codes: []string{"tenant:commerce:invoice"}},
 	"GET /admin/platform/commerce/contract/list":          {codes: []string{"tenant:commerce:contract"}},
-	"POST /admin/platform/commerce/contract/save":         {codes: []string{"tenant:commerce:contract"}},
-	"POST /admin/platform/commerce/contract/status":       {codes: []string{"tenant:commerce:contract"}},
+
+	"POST /admin/platform/commerce/contract/create": {codes: []string{"tenant:commerce:contract"}},
+	"POST /admin/platform/commerce/contract/update": {codes: []string{"tenant:commerce:contract"}},
+	"POST /admin/platform/commerce/contract/status": {codes: []string{"tenant:commerce:contract"}},
 
 	"GET /admin/platform/backup/list":         {codes: []string{"tenant:backup:list"}},
 	"POST /admin/platform/backup/export":      {codes: []string{"tenant:backup:export"}},
@@ -495,11 +587,9 @@ func registerPermissionRule(method, path string, rule permissionRule) {
 }
 
 // RegisterPermissionRule allows generated controllers to register their route permissions.
-func RegisterPermissionRule(method, path string, codes []string, createCode, updateCode string) {
+func RegisterPermissionRule(method, path string, codes []string) {
 	registerPermissionRule(method, path, permissionRule{
-		codes:      append([]string(nil), codes...),
-		createCode: createCode,
-		updateCode: updateCode,
+		codes: append([]string(nil), codes...),
 	})
 }
 
@@ -537,12 +627,12 @@ func Permission(r *ghttp.Request) {
 		return
 	}
 
-	if isPermissionExemptRoute(r.Method, r.URL.Path) {
+	if IsPermissionExemptRoute(r.Method, r.URL.Path) {
 		r.Middleware.Next()
 		return
 	}
 
-	codes, ok := permissionCodesForRoute(r.Method, r.URL.Path, isUpdatePermissionRequest(r))
+	codes, ok := permissionCodesForRoute(r.Method, r.URL.Path)
 	if !ok {
 		r.SetError(inputerror.New(consts.CodeNoPermission, "access.route_permission_missing"))
 		return
@@ -562,7 +652,7 @@ func Permission(r *ghttp.Request) {
 	r.Middleware.Next()
 }
 
-func isPermissionExemptRoute(method, path string) bool {
+func IsPermissionExemptRoute(method, path string) bool {
 	key := strings.ToUpper(method) + " " + normalizePermissionPath(path)
 	switch key {
 	case "POST /admin/auth/logout",
@@ -608,23 +698,16 @@ func isPermissionExemptRoute(method, path string) bool {
 }
 
 func requiresPermissionRule(method, path string) bool {
-	return !isPermissionExemptRoute(method, path)
+	return !IsPermissionExemptRoute(method, path)
 }
 
-func permissionCodesForRoute(method, path string, isUpdate bool) ([]string, bool) {
+func permissionCodesForRoute(method, path string) ([]string, bool) {
 	key := strings.ToUpper(method) + " " + normalizePermissionPath(path)
 	permissionRulesMu.RLock()
 	rule, ok := permissionRules[key]
 	permissionRulesMu.RUnlock()
 	if !ok {
 		return nil, false
-	}
-
-	if rule.createCode != "" || rule.updateCode != "" {
-		if isUpdate {
-			return []string{rule.updateCode}, true
-		}
-		return []string{rule.createCode}, true
 	}
 
 	return rule.codes, len(rule.codes) > 0
@@ -646,32 +729,6 @@ func normalizePermissionPath(path string) string {
 	return path
 }
 
-func isUpdatePermissionRequest(r *ghttp.Request) bool {
-	if r.Method != http.MethodPost {
-		return false
-	}
-	return requestCarriesRecordID(r.GetRequestMap())
-}
-
-var recordIDCanonicalKey = fieldpolicy.CanonicalParamKey("id")
-
-// requestCarriesRecordID 判断请求是否指向已有记录。GoFrame 绑定参数时按 Unicode 折叠比较大小写并忽略
-// ASCII 符号，这里用同一个规范键名函数识别 id，避免把参数写成 Id、i_d 时按「新增」放行后却修改了已有数据。
-// 值直接用绑定 int64 字段时的同一个转换（gconv.Int64 作用于原始值，不先转字符串）：JSON true
-// 绑定后是 1、1.5 绑定后是 1，必须按编辑要求权限；"00"、负数、非数字和数组绑定后不大于 0，
-// 服务会新建，权限也按新增要求。同时出现多种写法时任一大于 0 即按编辑处理。
-func requestCarriesRecordID(params map[string]any) bool {
-	for key, value := range params {
-		if fieldpolicy.CanonicalParamKey(key) != recordIDCanonicalKey {
-			continue
-		}
-		if gconv.Int64(value) > 0 {
-			return true
-		}
-	}
-	return false
-}
-
 func isPlatformControlPath(path string) bool {
 	path = normalizePermissionPath(path)
 	return path == "/admin/platform" ||
@@ -680,4 +737,15 @@ func isPlatformControlPath(path string) bool {
 
 func canAccessPlatformControlPath(tenantId, path string) bool {
 	return !isPlatformControlPath(path) || tenantId == "default"
+}
+
+// PermissionRules 返回运行时的权限快照，包含生成模块注册的规则。
+func PermissionRules() map[string]string {
+	permissionRulesMu.RLock()
+	defer permissionRulesMu.RUnlock()
+	rules := make(map[string]string, len(permissionRules))
+	for key, rule := range permissionRules {
+		rules[key] = strings.Join(rule.codes, ",")
+	}
+	return rules
 }

@@ -131,13 +131,13 @@ func (fx clientSubscriptionFixture) subscriptions(notificationID int64) []model.
 func TestClientNotificationsIdleWaitDoesNotPollDatabasePostgres(t *testing.T) {
 	fx := newClientSubscriptionFixture(t)
 	// 先跑一次立即返回的请求，预热表结构缓存，同时得到一次完整检查的语句数。
-	if _, _, err := ConfigCenter().ClientNotifications(fx.ctx, fx.identity, "poll-test", "", "", fx.subscriptions(-1)); err != nil {
+	if _, _, err := New().ClientNotifications(fx.ctx, fx.identity, "poll-test", "", "", fx.subscriptions(-1)); err != nil {
 		t.Fatal(err)
 	}
 	var changed []model.ConfigCenterClientNotification
 	immediate, err := gdb.CatchSQL(fx.ctx, func(ctx context.Context) error {
 		var pollErr error
-		changed, _, pollErr = ConfigCenter().ClientNotifications(ctx, fx.identity, "poll-test", "", "", fx.subscriptions(-1))
+		changed, _, pollErr = New().ClientNotifications(ctx, fx.identity, "poll-test", "", "", fx.subscriptions(-1))
 		return pollErr
 	})
 	if err != nil {
@@ -151,7 +151,7 @@ func TestClientNotificationsIdleWaitDoesNotPollDatabasePostgres(t *testing.T) {
 	idle, err := gdb.CatchSQL(fx.ctx, func(ctx context.Context) error {
 		waitCtx, cancel := context.WithTimeout(ctx, idleWait)
 		defer cancel()
-		_, _, pollErr := ConfigCenter().ClientNotifications(waitCtx, fx.identity, "poll-test", "", "", fx.subscriptions(fx.latest))
+		_, _, pollErr := New().ClientNotifications(waitCtx, fx.identity, "poll-test", "", "", fx.subscriptions(fx.latest))
 		return pollErr
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
@@ -199,7 +199,7 @@ type clientPollResult struct {
 func startClientPoll(ctx context.Context, fx clientSubscriptionFixture, notifications []model.ConfigCenterClientNotification) <-chan clientPollResult {
 	result := make(chan clientPollResult, 1)
 	go func() {
-		changed, hasChange, err := ConfigCenter().ClientNotifications(ctx, fx.identity, "poll-test", "", "", notifications)
+		changed, hasChange, err := New().ClientNotifications(ctx, fx.identity, "poll-test", "", "", notifications)
 		result <- clientPollResult{changed, hasChange, err}
 	}()
 	return result
@@ -268,7 +268,7 @@ func TestClientNotificationsRejectExcessPollsAndReturnSlotsPostgres(t *testing.T
 	}
 
 	started := time.Now()
-	_, _, err := ConfigCenter().ClientNotifications(fx.ctx, fx.identity, "poll-test", "", "", fx.subscriptions(fx.latest))
+	_, _, err := New().ClientNotifications(fx.ctx, fx.identity, "poll-test", "", "", fx.subscriptions(fx.latest))
 	if !isTooManyLongPolls(err) {
 		t.Errorf("a third long poll on the same credential must be rejected, got %v", err)
 	}
@@ -282,11 +282,11 @@ func TestClientNotificationsRejectExcessPollsAndReturnSlotsPostgres(t *testing.T
 	}
 	shortCtx, cancelShort := context.WithTimeout(fx.ctx, 200*time.Millisecond)
 	defer cancelShort()
-	if _, _, err := ConfigCenter().ClientNotifications(shortCtx, fx.identity, "poll-test", "", "", fx.subscriptions(fx.latest)); !errors.Is(err, context.DeadlineExceeded) {
+	if _, _, err := New().ClientNotifications(shortCtx, fx.identity, "poll-test", "", "", fx.subscriptions(fx.latest)); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("a released slot must admit a new long poll until its deadline, got %v", err)
 	}
 	missing := []model.ConfigCenterClientNotification{{NamespaceName: "missing", NotificationId: -1}}
-	if _, _, err := ConfigCenter().ClientNotifications(fx.ctx, fx.identity, "poll-test", "", "", missing); err == nil || !strings.Contains(err.Error(), "令牌无权订阅") {
+	if _, _, err := New().ClientNotifications(fx.ctx, fx.identity, "poll-test", "", "", missing); err == nil || !strings.Contains(err.Error(), "令牌无权订阅") {
 		t.Errorf("namespace outside the token scope must fail, got %v", err)
 	}
 	if total, _, _ := clientLongPollCounts(hub); total != 1 {

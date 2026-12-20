@@ -9,7 +9,7 @@ import { computed, reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { generateLocalMasterKeyApi, saveEncryptionApi } from '#/api/server-center/encryption';
+import { generateLocalMasterKeyApi, updateEncryptionApi } from '#/api/server-center/encryption';
 
 import {
   describeLocalKeys,
@@ -203,7 +203,7 @@ async function save() {
     allowSigningKeyReset: props.status.signingKeyState === 'unreadable',
     notice: t('saveNotice'),
     submit: async (verification) => {
-      await saveEncryptionApi(buildParams(verification));
+      await updateEncryptionApi(buildParams(verification));
       message.success(t('saved'));
       emit('saved');
     },

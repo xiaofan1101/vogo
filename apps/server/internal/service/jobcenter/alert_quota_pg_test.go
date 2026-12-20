@@ -31,7 +31,7 @@ func failExecutionTx(ctx context.Context, tx gdb.TX, executionID int64) error {
 			return err
 		}
 	}
-	_, _, err := JobCenter().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, executionID, "", time.Now().UTC())
+	_, _, err := Default().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, executionID, "", time.Now().UTC())
 	return err
 }
 
@@ -73,14 +73,14 @@ func TestGlobalAlertRuleMatchesEveryJobPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		rule, err := JobCenter().AlertRuleSave(ctx, jobmodel.AlertRuleSaveInput{
+		rule, err := Default().AlertRuleCreate(ctx, jobmodel.AlertRuleCreateInput{
 			Name: "r9b global", EventTypes: []string{"failed"}, Channel: alertChannelInbox,
 			Receivers: []string{fmt.Sprint(f.User)}, CooldownSeconds: minAlertCooldownSeconds, Enabled: true,
 		})
 		if err != nil {
 			return err
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -114,7 +114,7 @@ func TestAlertRuleCountIsCappedPerTenantPostgres(t *testing.T) {
 			return err
 		}
 		save := func(name string) (int64, error) {
-			return JobCenter().AlertRuleSave(ctx, jobmodel.AlertRuleSaveInput{
+			return Default().AlertRuleCreate(ctx, jobmodel.AlertRuleCreateInput{
 				Name: name, EventTypes: []string{"failed"}, Channel: alertChannelInbox,
 				Receivers: []string{fmt.Sprint(f.User)}, CooldownSeconds: minAlertCooldownSeconds, Enabled: true,
 			})
@@ -126,13 +126,13 @@ func TestAlertRuleCountIsCappedPerTenantPostgres(t *testing.T) {
 		if _, err = save("r9b over"); err == nil {
 			return fmt.Errorf("a tenant created more than %d alert rules", maxTenantAlertRules)
 		}
-		if err = JobCenter().AlertRuleDelete(ctx, []int64{last}); err != nil {
+		if err = Default().AlertRuleDelete(ctx, []int64{last}); err != nil {
 			return err
 		}
 		if _, err = save("r9b replacement"); err != nil {
 			return fmt.Errorf("deleting a rule must free one slot: %w", err)
 		}
-		if err = recycleservice.DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "job-center:alert", Ids: []int64{last}}); err == nil {
+		if err = recycleservice.New().Restore(ctx, &model.DeletedDataMutationInput{Resource: "job-center:alert", Ids: []int64{last}}); err == nil {
 			return errors.New("restoring a deleted alert rule bypassed the tenant rule cap")
 		}
 		return nil
@@ -175,7 +175,7 @@ func TestAlertEmailsAreCappedPerTenantPerHourPostgres(t *testing.T) {
 			delivered[event.Id] = true
 			return nil
 		}
-		if err = JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, currentAlertRuntimeConfig(), time.Now, deliverer); err != nil {
+		if err = Default().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, currentAlertRuntimeConfig(), time.Now, deliverer); err != nil {
 			return err
 		}
 		if delivered[overBudget] {
@@ -215,7 +215,7 @@ func TestAlertEmailDispatchSkipsReceiversNoLongerTenantUsersPostgres(t *testing.
 			delivered[event.Id] = true
 			return nil
 		}
-		if err = JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, currentAlertRuntimeConfig(), time.Now, deliverer); err != nil {
+		if err = Default().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, currentAlertRuntimeConfig(), time.Now, deliverer); err != nil {
 			return err
 		}
 		if delivered[stale] || !delivered[kept] {
@@ -260,7 +260,7 @@ func TestAlertEmailBudgetIsSharedWithMonitorAlertsPostgres(t *testing.T) {
 			}
 			return nil
 		}
-		if err = JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, currentAlertRuntimeConfig(), time.Now, deliverer); err != nil {
+		if err = Default().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, currentAlertRuntimeConfig(), time.Now, deliverer); err != nil {
 			return err
 		}
 		event, err := alertEventStatusTx(ctx, tx, overBudget)

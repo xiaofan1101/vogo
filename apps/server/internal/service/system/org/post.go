@@ -24,16 +24,12 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sPost struct{}
+type PostService struct{}
 
-var postService = &sPost{}
-
-func Post() *sPost {
-	return postService
-}
+func NewPostService() *PostService { return &PostService{} }
 
 // List 获取岗位分页列表
-func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.PostListOutput, error) {
+func (s *PostService) List(ctx context.Context, req *model.PostListInput) (*model.PostListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -91,46 +87,70 @@ func isPostCodeConflict(err error) bool {
 	return errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Constraint == "uk_admin_post_code"
 }
 
-// Edit 创建或更新岗位；编码重复与岗位不存在都返回业务提示。
-func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
-	tenantID := bizctx.TenantIDOrDefault(ctx)
-	userID := bizctx.UserID(ctx)
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		position, orderErr := pgmodel.ManualOrder(dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{TenantId: tenantID}), req.Sort, req.Id == 0, 0)
-		if orderErr != nil {
-			return orderErr
-		}
-		if req.Id > 0 {
-			current, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: req.Id, TenantId: tenantID}).Fields("name").One()
-			if err != nil {
-				return err
-			}
-			result, err := dao.AdminPost.Ctx(ctx).TX(tx).
-				Where(do.AdminPost{Id: req.Id, TenantId: tenantID}).
-				Data(do.AdminPost{Name: i18n.KeepSeedKey(current["name"].String(), req.Name), Code: req.Code, Status: req.Status, Sort: position, Remark: req.Remark, UpdatedBy: userID}).
-				Update()
-			if err != nil {
-				return err
-			}
-			if affected, _ := result.RowsAffected(); affected != 1 {
-				return inputerror.Invalid("post.not_found")
-			}
-			return nil
-		}
-		_, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{
-			Id: snowflake.GenID(), TenantId: tenantID, Name: req.Name, Code: req.Code,
-			Status: req.Status, Sort: position, Remark: req.Remark, CreatedBy: userID,
-		}).Insert()
-		return err
-	})
+func postWriteError(err error) error {
 	if isPostCodeConflict(err) {
 		return inputerror.Invalid("post.code_exists")
 	}
 	return err
 }
 
+func postPosition(ctx context.Context, tx gdb.TX, tenantID string, sort *int, create bool) (any, error) {
+	return pgmodel.ManualOrder(dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{TenantId: tenantID}), sort, create, 0)
+}
+
+// Create 新增岗位，编码由租户内唯一索引约束。
+func (s *PostService) Create(ctx context.Context, req *model.PostCreateInput) error {
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	userID := bizctx.UserID(ctx)
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		position, orderErr := postPosition(ctx, tx, tenantID, req.Sort, true)
+		if orderErr != nil {
+			return orderErr
+		}
+
+		_, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{
+			Id: snowflake.GenID(), TenantId: tenantID, Name: req.Name, Code: req.Code,
+			Status: req.Status, Sort: position, Remark: req.Remark, CreatedBy: userID,
+		}).Insert()
+		return err
+	})
+	return postWriteError(err)
+}
+
+// Update 修改岗位；编码重复与岗位不存在都返回业务提示。
+func (s *PostService) Update(ctx context.Context, req *model.PostUpdateInput) error {
+	if req.Id <= 0 {
+		return inputerror.Invalid("common.id_required")
+	}
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	userID := bizctx.UserID(ctx)
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		position, orderErr := postPosition(ctx, tx, tenantID, req.Sort, false)
+		if orderErr != nil {
+			return orderErr
+		}
+
+		current, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: req.Id, TenantId: tenantID}).Fields("name").One()
+		if err != nil {
+			return err
+		}
+		result, err := dao.AdminPost.Ctx(ctx).TX(tx).
+			Where(do.AdminPost{Id: req.Id, TenantId: tenantID}).
+			Data(do.AdminPost{Name: i18n.KeepSeedKey(current["name"].String(), req.Name), Code: req.Code, Status: req.Status, Sort: position, Remark: req.Remark, UpdatedBy: userID}).
+			Update()
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected != 1 {
+			return inputerror.Invalid("post.not_found")
+		}
+		return nil
+	})
+	return postWriteError(err)
+}
+
 // Delete 删除岗位
-func (s *sPost) Delete(ctx context.Context, ids []int64) error {
+func (s *PostService) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -160,7 +180,7 @@ func (s *sPost) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SetStatus 修改岗位状态
-func (s *sPost) SetStatus(ctx context.Context, ids []int64, status int) error {
+func (s *PostService) SetStatus(ctx context.Context, ids []int64, status int) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err

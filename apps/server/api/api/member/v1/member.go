@@ -1,56 +1,65 @@
 package v1
 
-import "github.com/gogf/gf/v2/frame/g"
-
-type UpdateProfileReq struct {
-	g.Meta             `path:"/member/profile/update" method:"post" tags:"会员中心" summary:"更新会员资料（邮箱在账号安全里用验证码更换）"`
-	Nickname           string `json:"nickname" v:"max-length:100#member.nickname_too_long"`
-	RealName           string `json:"realName" v:"max-length:100#member.name_too_long"`
-	AvatarAttachmentId int64  `json:"avatarAttachmentId"`
-	Gender             int    `json:"gender" v:"in:0,1,2#member.gender_value_invalid"`
-	Birthday           string `json:"birthday" v:"length:0,10#member.birthday_invalid"`
+type AuthCompleteBody struct {
+	Ticket         string `json:"ticket" v:"required|length:43,43#member_auth.invalid_auth_request|member_auth.invalid_auth_request"`
+	Verifier       string `json:"verifier" v:"required|length:43,43#member_auth.invalid_auth_request|member_auth.invalid_auth_request"`
+	Confirm        bool   `json:"confirm" dc:"确认首次注册时为 true，表示已勾选同意《用户协议》《隐私政策》"`
+	TermsVersion   string `json:"termsVersion" v:"max-length:32#member.terms_version_too_long" dc:"确认注册时必填：页面展示的用户协议版本"`
+	PrivacyVersion string `json:"privacyVersion" v:"max-length:32#member.privacy_version_too_long" dc:"确认注册时必填：页面展示的隐私政策版本"`
 }
 
-type UpdateProfileRes struct{}
-
-type ChangePasswordReq struct {
-	g.Meta      `path:"/member/password/change" method:"post" tags:"会员中心" summary:"修改会员密码"`
-	OldPassword string `json:"oldPassword" v:"required|max-length:128#member.old_password_required|member.old_password_too_long"`
-	NewPassword string `json:"newPassword" v:"required|max-length:128#member.new_password_required|member.new_password_too_long"`
+type AuthGrantRes struct {
+	Grant string `json:"grant"`
 }
 
-type ChangePasswordRes struct{}
+type AuthEmptyRes struct{}
 
-type CheckinReq struct {
-	g.Meta `path:"/member/checkin" method:"post" tags:"会员中心" summary:"会员签到"`
+type PhoneChangeBody struct {
+	Grant       string `json:"grant" v:"required|length:43,43#member_auth.reauthentication_required|member_auth.reauthentication_required"`
+	NewGrant    string `json:"newGrant" v:"max-length:43#member_auth.reauthentication_required"`
+	ChallengeID int64  `json:"challengeId"`
 }
 
-type CheckinRes struct {
-	CheckedIn    bool   `json:"checkedIn"`
-	CheckinDate  string `json:"checkinDate"`
-	RewardPoints int64  `json:"rewardPoints"`
-	Points       int64  `json:"points"`
+type QRRes struct {
+	ID          int64  `json:"id,string"`
+	ScanURL     string `json:"scanUrl,omitempty"`
+	DisplayCode string `json:"displayCode,omitempty"`
+	Status      string `json:"status"`
+	Origin      string `json:"origin,omitempty"`
+	DeviceHint  string `json:"deviceHint,omitempty"`
+	ExpiresIn   int    `json:"expiresIn"`
 }
 
-type CheckinStatusReq struct {
-	g.Meta `path:"/member/checkin/status" method:"get" tags:"会员中心" summary:"获取签到状态"`
+type QRCompleteBody struct {
+	ID             int64  `json:"id" v:"required|min:1#member_auth.invalid_auth_request|member_auth.invalid_auth_request"`
+	Verifier       string `json:"verifier" v:"required|length:43,43#member_auth.invalid_auth_request|member_auth.invalid_auth_request"`
+	Ticket         string `json:"ticket" v:"max-length:43#member_auth.invalid_auth_request"`
+	Confirm        bool   `json:"confirm" dc:"确认首次注册时为 true，表示已勾选同意《用户协议》《隐私政策》"`
+	TermsVersion   string `json:"termsVersion" v:"max-length:32#member.terms_version_too_long" dc:"确认注册时必填：页面展示的用户协议版本"`
+	PrivacyVersion string `json:"privacyVersion" v:"max-length:32#member.privacy_version_too_long" dc:"确认注册时必填：页面展示的隐私政策版本"`
 }
 
-type CheckinStatusRes = CheckinRes
+type AuthProvider struct {
+	ID                int64    `json:"id,string"`
+	Provider          string   `json:"provider"`
+	Mode              string   `json:"mode"`
+	Scenes            []string `json:"scenes"`
+	AllowRegistration bool     `json:"allowRegistration"`
+	MigrationUntil    string   `json:"migrationUntil,omitempty"`
+}
 
-type PageReq struct {
+type AuthIdentity struct {
+	ID         int64  `json:"id,string"`
+	Provider   string `json:"provider"`
+	Name       string `json:"name"`
+	Status     string `json:"status"`
+	ProviderID int64  `json:"providerId,string"`
+	Available  bool   `json:"available"`
+}
+
+type PageParams struct {
 	Page     int `json:"page" d:"1" v:"min:1#common.page_invalid"`
 	PageSize int `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-}
-
-type PointsLogsReq struct {
-	g.Meta `path:"/member/points/logs" method:"get" tags:"会员中心" summary:"获取积分流水"`
-	PageReq
-}
-
-type PointsLogsRes struct {
-	Items []PointsLogItem `json:"items"`
-	Total int             `json:"total"`
 }
 
 type PointsLogItem struct {
@@ -60,17 +69,6 @@ type PointsLogItem struct {
 	Balance    int64  `json:"balance"`
 	Reason     string `json:"reason"`
 	CreatedAt  string `json:"createdAt"`
-}
-
-type BalanceLogsReq struct {
-	g.Meta `path:"/member/balance/logs" method:"get" tags:"会员中心" summary:"获取资金流水"`
-	PageReq
-}
-
-type BalanceLogsRes struct {
-	Balance int64            `json:"balance"`
-	Items   []BalanceLogItem `json:"items"`
-	Total   int              `json:"total"`
 }
 
 type BalanceLogItem struct {
@@ -84,16 +82,6 @@ type BalanceLogItem struct {
 	CreatedAt     string `json:"createdAt"`
 }
 
-type NoticesReq struct {
-	g.Meta `path:"/member/notices" method:"get" tags:"会员中心" summary:"获取会员通知"`
-	PageReq
-}
-
-type NoticesRes struct {
-	Items []NoticeItem `json:"items"`
-	Total int          `json:"total"`
-}
-
 type NoticeItem struct {
 	Id          int64  `json:"id,string"`
 	Title       string `json:"title"`
@@ -101,21 +89,6 @@ type NoticeItem struct {
 	IsRead      bool   `json:"isRead"`
 	ReadAt      string `json:"readAt"`
 	PublishedAt string `json:"publishedAt"`
-}
-
-type NoticeReadReq struct {
-	g.Meta `path:"/member/notices/read" method:"post" tags:"会员中心" summary:"标记会员通知已读"`
-	Ids    []int64 `json:"ids" v:"max-length:100#member.notice_mark_limit" dc:"为空表示全部标记已读"`
-}
-
-type NoticeReadRes struct{}
-
-type MenusReq struct {
-	g.Meta `path:"/member/menus" method:"get" tags:"会员中心" summary:"获取会员菜单"`
-}
-
-type MenusRes struct {
-	Items []MenuItem `json:"items"`
 }
 
 type MenuItem struct {

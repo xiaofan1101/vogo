@@ -52,8 +52,16 @@ export async function getAdminDeptDetailApi(id: string) {
   });
 }
 
-export async function editAdminDeptApi(data: AdminDeptApi.EditParams) {
-  return requestClient.post('/admin/gencheck/admin_dept/edit', data);
+export async function createAdminDeptApi(
+  data: Omit<AdminDeptApi.EditParams, 'id'> & { id?: never },
+) {
+  return requestClient.post('/admin/gencheck/admin_dept/create', data);
+}
+
+export async function updateAdminDeptApi(
+  data: Omit<AdminDeptApi.EditParams, 'id'> & { id: string },
+) {
+  return requestClient.post('/admin/gencheck/admin_dept/update', data);
 }
 
 export async function deleteAdminDeptApi(ids: string[]) {

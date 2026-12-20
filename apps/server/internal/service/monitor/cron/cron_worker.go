@@ -18,7 +18,7 @@ import (
 	"vogo/internal/library/tenancy"
 )
 
-func (s *sCronEngine) schedulerLoop(ctx context.Context) {
+func (s *CronEngineService) schedulerLoop(ctx context.Context) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
@@ -32,13 +32,13 @@ func (s *sCronEngine) schedulerLoop(ctx context.Context) {
 }
 
 // 定时任务处理器都是平台级的，租户没有定时任务入口（租户调度用任务中心），所以只调度平台租户。
-func (s *sCronEngine) schedulerTick(ctx context.Context) {
+func (s *CronEngineService) schedulerTick(ctx context.Context) {
 	if err := s.tickTenant(ctx, consts.DefaultTenantId); err != nil {
 		g.Log().Errorf(ctx, "定时任务调度失败 error=%s", safelog.DiagnosticError(err))
 	}
 }
 
-func (s *sCronEngine) tickTenant(parent context.Context, tenant string) error {
+func (s *CronEngineService) tickTenant(parent context.Context, tenant string) error {
 	ctx, cancel := context.WithTimeout(bizctx.WithValues(parent, bizctx.Values{TenantID: tenant}), 10*time.Second)
 	defer cancel()
 	// Recovery locks executions only. Commit it before acquiring definitions so
@@ -135,7 +135,7 @@ func renewCronExecution(ctx context.Context, run cronExecution) error {
 	})
 }
 
-func (s *sCronEngine) executeCronRun(parent context.Context, run cronExecution) {
+func (s *CronEngineService) executeCronRun(parent context.Context, run cronExecution) {
 	ctx, cancel := context.WithDeadline(parent, run.TimeoutAt.Time)
 	defer cancel()
 	started := time.Now()

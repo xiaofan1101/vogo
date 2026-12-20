@@ -11,7 +11,8 @@ vi.mock('#/locales', () => ({
     params ? [key, ...Object.values(params)].join(' ') : key,
 }));
 vi.mock('#/api/system/cron', () => ({
-  editCronApi: api.edit,
+  createCronApi: api.edit,
+  updateCronApi: api.edit,
   getCronHandlersApi: api.handlers,
   previewCronApi: api.preview,
 }));

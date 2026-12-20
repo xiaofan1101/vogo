@@ -23,7 +23,7 @@ const defaultMenuChildEnv = "VOGO_TEST_DEFAULT_MENU_CHILD"
 func TestDefaultMenuSeedRowsReadOnlyThePlatformTenantInAFreshProcessPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	if os.Getenv(defaultMenuChildEnv) == "1" {
-		rows, err := Tenant().getDefaultMenuSeedRows(context.Background())
+		rows, err := Default().getDefaultMenuSeedRows(context.Background())
 		fmt.Printf("default menu rows: %d err=%v\n", len(rows), err)
 		return
 	}

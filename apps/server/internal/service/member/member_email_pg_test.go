@@ -115,7 +115,7 @@ func TestMemberEmailCodeRequiresGrantAndMailPostgres(t *testing.T) {
 			return err
 		}
 		input := model.MemberEmailCodeInput{Auth: auth, Grant: grant, Email: "New.Address@Example.com"}
-		if _, err := MemberAuth().SendEmailCode(ctx, input); err == nil || !strings.Contains(err.Error(), "邮件服务") {
+		if _, err := NewMemberAuthService().SendEmailCode(ctx, input); err == nil || !strings.Contains(err.Error(), "邮件服务") {
 			return fmt.Errorf("sending must be refused while platform email is not ready, got %v", err)
 		}
 		if len(*deliveries) != 0 {
@@ -123,23 +123,23 @@ func TestMemberEmailCodeRequiresGrantAndMailPostgres(t *testing.T) {
 		}
 		deliveries = captureMemberEmailCodes(t, true)
 		missing, _ := memberoauth.Random()
-		if _, err := MemberAuth().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: missing, Email: "new.address@example.com"}); err == nil || !hasErrorKey(err, "member_auth.reauthentication_required") {
+		if _, err := NewMemberAuthService().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: missing, Email: "new.address@example.com"}); err == nil || !hasErrorKey(err, "member_auth.reauthentication_required") {
 			return fmt.Errorf("sending without a re-authentication grant must be refused, got %v", err)
 		}
 		other, err := memberIssueOperationTx(ctx, tx, auth, "change_phone", "password", 0, "")
 		if err != nil {
 			return err
 		}
-		if _, err := MemberAuth().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: other, Email: "new.address@example.com"}); err == nil || !hasErrorKey(err, "member_auth.reauthentication_required") {
+		if _, err := NewMemberAuthService().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: other, Email: "new.address@example.com"}); err == nil || !hasErrorKey(err, "member_auth.reauthentication_required") {
 			return fmt.Errorf("a grant for another action must not send email codes, got %v", err)
 		}
-		if _, err := MemberAuth().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: grant, Email: "not-an-email"}); err == nil {
+		if _, err := NewMemberAuthService().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: grant, Email: "not-an-email"}); err == nil {
 			return fmt.Errorf("an invalid address must be refused")
 		}
 		if len(*deliveries) != 0 {
 			return fmt.Errorf("refused requests must not send codes, got %d", len(*deliveries))
 		}
-		out, err := MemberAuth().SendEmailCode(ctx, input)
+		out, err := NewMemberAuthService().SendEmailCode(ctx, input)
 		if err != nil {
 			return fmt.Errorf("a valid grant with ready email must send a code: %w", err)
 		}
@@ -153,7 +153,7 @@ func TestMemberEmailCodeRequiresGrantAndMailPostgres(t *testing.T) {
 		if sent.Realm != passwordreset.RealmMemberEmail || sent.Channel != passwordreset.ChannelEmail || sent.Receiver != "new.address@example.com" || sent.TenantID != consts.DefaultTenantId || len(sent.Code) != 6 {
 			return fmt.Errorf("the code must go to the new address as an email verification, got realm=%s channel=%s", sent.Realm, sent.Channel)
 		}
-		if _, err := MemberAuth().SendEmailCode(ctx, input); err == nil || !hasErrorKey(err, "member_auth.auth_rate_limited") {
+		if _, err := NewMemberAuthService().SendEmailCode(ctx, input); err == nil || !hasErrorKey(err, "member_auth.auth_rate_limited") {
 			return fmt.Errorf("a second code inside the resend gap must be refused, got %v", err)
 		}
 		// 发送验证码只核对许可，提交验证码时才消费。
@@ -182,35 +182,35 @@ func TestMemberEmailChangeVerifiesCodeAndConsumesGrantPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err := MemberAuth().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: grant, Email: "fresh@example.com"}); err != nil {
+		if _, err := NewMemberAuthService().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: grant, Email: "fresh@example.com"}); err != nil {
 			return err
 		}
 		code := (*deliveries)[len(*deliveries)-1].Code
 		change := model.MemberEmailChangeInput{Auth: auth, Grant: grant, Email: "fresh@example.com", Code: wrongMemberEmailCode(code)}
-		if err := MemberAuth().ChangeEmail(ctx, change); err == nil || !hasErrorKey(err, "member_auth.email_code_invalid") {
+		if err := NewMemberAuthService().ChangeEmail(ctx, change); err == nil || !hasErrorKey(err, "member_auth.email_code_invalid") {
 			return fmt.Errorf("a wrong code must be rejected, got %v", err)
 		}
 		change.Code, change.Email = code, "someone-else@example.com"
-		if err := MemberAuth().ChangeEmail(ctx, change); err == nil || !hasErrorKey(err, "member_auth.email_code_invalid") {
+		if err := NewMemberAuthService().ChangeEmail(ctx, change); err == nil || !hasErrorKey(err, "member_auth.email_code_invalid") {
 			return fmt.Errorf("a code issued for another address must be rejected, got %v", err)
 		}
 		if email, verified, err := memberEmailState(ctx, tx, member.Id); err != nil || email != "old@example.com" || verified {
 			return fmt.Errorf("failed attempts must not change the email (%q, %v, %v)", email, verified, err)
 		}
 		change.Email = "Fresh@Example.com"
-		if err := MemberAuth().ChangeEmail(ctx, change); err != nil {
+		if err := NewMemberAuthService().ChangeEmail(ctx, change); err != nil {
 			return fmt.Errorf("the right code must change the email: %w", err)
 		}
 		if email, verified, err := memberEmailState(ctx, tx, member.Id); err != nil || email != "fresh@example.com" || !verified {
 			return fmt.Errorf("the new email must be stored and verified (%q, %v, %v)", email, verified, err)
 		}
-		if err := MemberAuth().ChangeEmail(ctx, change); err == nil {
+		if err := NewMemberAuthService().ChangeEmail(ctx, change); err == nil {
 			return fmt.Errorf("the consumed grant and code must not change the email again")
 		}
 		if _, err := memberConsumeOperationTx(ctx, tx, auth, grant, "change_email"); err == nil {
 			return fmt.Errorf("changing the email must consume the grant")
 		}
-		profile, err := Member().PortalProfile(ctx, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId, Username: auth.Username, SessionId: auth.SessionId, SessionVersion: auth.SessionVersion})
+		profile, err := NewMemberService().PortalProfile(ctx, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId, Username: auth.Username, SessionId: auth.SessionId, SessionVersion: auth.SessionVersion})
 		if err != nil {
 			return err
 		}
@@ -223,7 +223,7 @@ func TestMemberEmailChangeVerifiesCodeAndConsumesGrantPostgres(t *testing.T) {
 			return err
 		}
 		before := len(*deliveries)
-		if _, err := MemberAuth().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: again, Email: " FRESH@example.com "}); err == nil || !strings.Contains(err.Error(), "相同") {
+		if _, err := NewMemberAuthService().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: again, Email: " FRESH@example.com "}); err == nil || !strings.Contains(err.Error(), "相同") {
 			return fmt.Errorf("the current verified address must be rejected, got %v", err)
 		}
 		if len(*deliveries) != before {
@@ -251,18 +251,18 @@ func TestMemberEmailCodeIsInvalidatedAfterFiveWrongAttemptsPostgres(t *testing.T
 		if err != nil {
 			return err
 		}
-		if _, err := MemberAuth().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: grant, Email: "typed-by-admin@example.com"}); err != nil {
+		if _, err := NewMemberAuthService().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: auth, Grant: grant, Email: "typed-by-admin@example.com"}); err != nil {
 			return fmt.Errorf("an unverified current address may be verified: %w", err)
 		}
 		code := (*deliveries)[len(*deliveries)-1].Code
 		change := model.MemberEmailChangeInput{Auth: auth, Grant: grant, Email: "typed-by-admin@example.com", Code: wrongMemberEmailCode(code)}
 		for attempt := 1; attempt <= passwordreset.MaxAttempts; attempt++ {
-			if err := MemberAuth().ChangeEmail(ctx, change); err == nil || !hasErrorKey(err, "member_auth.email_code_invalid") {
+			if err := NewMemberAuthService().ChangeEmail(ctx, change); err == nil || !hasErrorKey(err, "member_auth.email_code_invalid") {
 				return fmt.Errorf("wrong attempt %d must fail, got %v", attempt, err)
 			}
 		}
 		change.Code = code
-		if err := MemberAuth().ChangeEmail(ctx, change); err == nil || !hasErrorKey(err, "member_auth.email_code_invalid") {
+		if err := NewMemberAuthService().ChangeEmail(ctx, change); err == nil || !hasErrorKey(err, "member_auth.email_code_invalid") {
 			return fmt.Errorf("the right code must be rejected after %d wrong attempts, got %v", passwordreset.MaxAttempts, err)
 		}
 		if _, verified, err := memberEmailState(ctx, tx, member.Id); err != nil || verified {
@@ -290,37 +290,37 @@ func TestMemberEmailUnbindAndSharedAddressPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err := MemberAuth().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: otherAuth, Grant: otherGrant, Email: "shared@example.com"}); err != nil {
+		if _, err := NewMemberAuthService().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: otherAuth, Grant: otherGrant, Email: "shared@example.com"}); err != nil {
 			return err
 		}
-		if err := MemberAuth().ChangeEmail(ctx, model.MemberEmailChangeInput{Auth: otherAuth, Grant: otherGrant, Email: "shared@example.com", Code: (*deliveries)[len(*deliveries)-1].Code}); err != nil {
+		if err := NewMemberAuthService().ChangeEmail(ctx, model.MemberEmailChangeInput{Auth: otherAuth, Grant: otherGrant, Email: "shared@example.com", Code: (*deliveries)[len(*deliveries)-1].Code}); err != nil {
 			return fmt.Errorf("another member may verify the same address: %w", err)
 		}
 		wrongAction, err := memberIssueOperationTx(ctx, tx, auth, "change_email", "password", 0, "")
 		if err != nil {
 			return err
 		}
-		if err := MemberAuth().UnbindEmail(ctx, model.MemberCredentialInput{Auth: auth, Grant: wrongAction}); err == nil || !hasErrorKey(err, "member_auth.reauthentication_required") {
+		if err := NewMemberAuthService().UnbindEmail(ctx, model.MemberCredentialInput{Auth: auth, Grant: wrongAction}); err == nil || !hasErrorKey(err, "member_auth.reauthentication_required") {
 			return fmt.Errorf("unbinding needs its own grant, got %v", err)
 		}
 		grant, err := memberIssueOperationTx(ctx, tx, auth, "unbind_email", "password", 0, "")
 		if err != nil {
 			return err
 		}
-		if err := MemberAuth().UnbindEmail(ctx, model.MemberCredentialInput{Auth: auth, Grant: grant}); err != nil {
+		if err := NewMemberAuthService().UnbindEmail(ctx, model.MemberCredentialInput{Auth: auth, Grant: grant}); err != nil {
 			return err
 		}
 		if email, verified, err := memberEmailState(ctx, tx, member.Id); err != nil || email != "" || verified {
 			return fmt.Errorf("unbinding must clear the email and its verification (%q, %v, %v)", email, verified, err)
 		}
-		if err := MemberAuth().UnbindEmail(ctx, model.MemberCredentialInput{Auth: auth, Grant: grant}); err == nil {
+		if err := NewMemberAuthService().UnbindEmail(ctx, model.MemberCredentialInput{Auth: auth, Grant: grant}); err == nil {
 			return fmt.Errorf("the consumed grant must not be reused")
 		}
 		again, err := memberIssueOperationTx(ctx, tx, auth, "unbind_email", "password", 0, "")
 		if err != nil {
 			return err
 		}
-		if err := MemberAuth().UnbindEmail(ctx, model.MemberCredentialInput{Auth: auth, Grant: again}); err == nil || !strings.Contains(err.Error(), "未绑定邮箱") {
+		if err := NewMemberAuthService().UnbindEmail(ctx, model.MemberCredentialInput{Auth: auth, Grant: again}); err == nil || !strings.Contains(err.Error(), "未绑定邮箱") {
 			return fmt.Errorf("unbinding without an email must be refused, got %v", err)
 		}
 		return nil
@@ -335,7 +335,7 @@ func TestMemberPortalProfileUpdateKeepsEmailPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Member().PortalUpdateProfile(ctx, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth, Nickname: "新昵称", RealName: "张三"}); err != nil {
+		if err := NewMemberService().PortalUpdateProfile(ctx, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth, Nickname: "新昵称", RealName: "张三"}); err != nil {
 			return err
 		}
 		if email, verified, err := memberEmailState(ctx, tx, member.Id); err != nil || email != "kept@example.com" || !verified {
@@ -353,14 +353,14 @@ func TestMemberAdminEditResetsEmailVerificationPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		edit := &model.MemberEditInput{Id: member.Id, Username: member.Username, Email: "Admin-Kept@example.com", Nickname: "后台改昵称", Status: consts.StatusEnabled}
-		if err := Member().Edit(ctx, edit); err != nil {
+		edit := &model.MemberUpdateInput{Id: member.Id, MemberCreateInput: model.MemberCreateInput{Username: member.Username, Email: "Admin-Kept@example.com", Nickname: "后台改昵称", Status: consts.StatusEnabled}}
+		if err := NewMemberService().Update(ctx, edit); err != nil {
 			return err
 		}
 		if email, verified, err := memberEmailState(ctx, tx, member.Id); err != nil || email != "admin-kept@example.com" || !verified {
 			return fmt.Errorf("an unchanged email must stay verified (%q, %v, %v)", email, verified, err)
 		}
-		list, err := Member().List(ctx, &model.MemberListInput{Keyword: member.Username, Page: 1, PageSize: 10, Status: -1})
+		list, err := NewMemberService().List(ctx, &model.MemberListInput{Keyword: member.Username, Page: 1, PageSize: 10, Status: -1})
 		if err != nil {
 			return err
 		}
@@ -368,7 +368,7 @@ func TestMemberAdminEditResetsEmailVerificationPostgres(t *testing.T) {
 			return fmt.Errorf("the admin list must show the email as verified, got %+v", list.Items)
 		}
 		edit.Email = "admin-new@example.com"
-		if err := Member().Edit(ctx, edit); err != nil {
+		if err := NewMemberService().Update(ctx, edit); err != nil {
 			return err
 		}
 		if email, verified, err := memberEmailState(ctx, tx, member.Id); err != nil || email != "admin-new@example.com" || verified {
@@ -378,7 +378,7 @@ func TestMemberAdminEditResetsEmailVerificationPostgres(t *testing.T) {
 			return err
 		}
 		edit.Email = ""
-		if err := Member().Edit(ctx, edit); err != nil {
+		if err := NewMemberService().Update(ctx, edit); err != nil {
 			return fmt.Errorf("clearing a verified email must succeed: %w", err)
 		}
 		if email, verified, err := memberEmailState(ctx, tx, member.Id); err != nil || email != "" || verified {

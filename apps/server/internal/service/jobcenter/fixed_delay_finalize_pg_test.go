@@ -34,7 +34,7 @@ func TestFixedDelayJobIsRescheduledFromTheCompletionTimePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = JobCenter().scheduleDueJobsTx(ctx, tx, consts.DefaultTenantId, dbNow.Time()); err != nil {
+		if err = Default().scheduleDueJobsTx(ctx, tx, consts.DefaultTenantId, dbNow.Time()); err != nil {
 			return err
 		}
 		readJob := func() (entity.JobDefinition, error) {
@@ -60,11 +60,11 @@ func TestFixedDelayJobIsRescheduledFromTheCompletionTimePostgres(t *testing.T) {
 		if execution.TriggerType != jobmodel.ScheduleTypeFixedDelay {
 			return fmt.Errorf("the scheduler must trigger the run as fixed_delay, got %s", execution.TriggerType)
 		}
-		if err = JobCenter().AgentStart(ctx, agent, agentStartInput(agent, assignment)); err != nil {
+		if err = Default().AgentStart(ctx, agent, agentStartInput(agent, assignment)); err != nil {
 			return err
 		}
 		finishedFrom := time.Now()
-		if err = JobCenter().AgentComplete(ctx, agent, agentCompleteInput(agent, assignment, jobmodel.ExecutionStatusSucceeded, false, "")); err != nil {
+		if err = Default().AgentComplete(ctx, agent, agentCompleteInput(agent, assignment, jobmodel.ExecutionStatusSucceeded, false, "")); err != nil {
 			return err
 		}
 		finishedTo := time.Now()

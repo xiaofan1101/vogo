@@ -1,4 +1,4 @@
-package system
+package system_test
 
 import (
 	"context"
@@ -7,6 +7,10 @@ import (
 
 	"github.com/gogf/gf/v2/util/gvalid"
 
+	dictdatav1 "vogo/api/admin/system/dictdata/v1"
+	dicttypev1 "vogo/api/admin/system/dicttype/v1"
+	menuv1 "vogo/api/admin/system/menu/v1"
+	rolev1 "vogo/api/admin/system/role/v1"
 	"vogo/internal/library/fieldpolicy"
 )
 
@@ -15,23 +19,23 @@ func TestEditRequestsRejectValuesLongerThanTheColumns(t *testing.T) {
 	ctx := context.Background()
 	long := func(n int) string { return strings.Repeat("字", n) }
 	for name, req := range map[string]any{
-		"dict type name":  DictTypeEditReq{Name: long(65), Type: "demo", Status: 1},
-		"dict data label": DictDataEditReq{DictType: "demo", Label: long(129), Value: "v", Status: 1},
-		"dict data value": DictDataEditReq{DictType: "demo", Label: "l", Value: long(129), Status: 1},
-		"dict data class": DictDataEditReq{DictType: "demo", Label: "l", Value: "v", CssClass: long(129), Status: 1},
-		"menu name":       MenuEditReq{Name: long(65), Title: "t", Type: 1, Status: 1},
-		"menu title":      MenuEditReq{Name: "n", Title: long(65), Type: 1, Status: 1},
-		"menu path":       MenuEditReq{Name: "n", Title: "t", Path: long(256), Type: 1, Status: 1},
-		"menu auth code":  MenuEditReq{Name: "n", Title: "t", AuthCode: long(129), Type: 1, Status: 1},
+		"dict type name":  dicttypev1.CreateReq{Fields: dicttypev1.Fields{Name: long(65), Type: "demo", Status: 1}},
+		"dict data label": dictdatav1.CreateReq{Fields: dictdatav1.Fields{DictType: "demo", Label: long(129), Value: "v", Status: 1}},
+		"dict data value": dictdatav1.CreateReq{Fields: dictdatav1.Fields{DictType: "demo", Label: "l", Value: long(129), Status: 1}},
+		"dict data class": dictdatav1.CreateReq{Fields: dictdatav1.Fields{DictType: "demo", Label: "l", Value: "v", CssClass: long(129), Status: 1}},
+		"menu name":       menuv1.CreateReq{Fields: menuv1.Fields{Name: long(65), Title: "t", Type: 1, Status: 1}},
+		"menu title":      menuv1.CreateReq{Fields: menuv1.Fields{Name: "n", Title: long(65), Type: 1, Status: 1}},
+		"menu path":       menuv1.CreateReq{Fields: menuv1.Fields{Name: "n", Title: "t", Path: long(256), Type: 1, Status: 1}},
+		"menu auth code":  menuv1.CreateReq{Fields: menuv1.Fields{Name: "n", Title: "t", AuthCode: long(129), Type: 1, Status: 1}},
 	} {
 		if err := gvalid.New().Data(req).Run(ctx); err == nil {
 			t.Errorf("%s longer than its column must be rejected", name)
 		}
 	}
 	for name, req := range map[string]any{
-		"dict type": DictTypeEditReq{Name: long(64), Type: "demo", Status: 1},
-		"dict data": DictDataEditReq{DictType: "demo", Label: long(128), Value: long(128), Status: 1},
-		"menu":      MenuEditReq{Name: long(64), Title: long(64), Path: long(255), AuthCode: long(128), Type: 1, Status: 1},
+		"dict type": dicttypev1.CreateReq{Fields: dicttypev1.Fields{Name: long(64), Type: "demo", Status: 1}},
+		"dict data": dictdatav1.CreateReq{Fields: dictdatav1.Fields{DictType: "demo", Label: long(128), Value: long(128), Status: 1}},
+		"menu":      menuv1.CreateReq{Fields: menuv1.Fields{Name: long(64), Title: long(64), Path: long(255), AuthCode: long(128), Type: 1, Status: 1}},
 	} {
 		if err := gvalid.New().Data(req).Run(ctx); err != nil {
 			t.Errorf("%s at the column limit must be accepted, got %v", name, err)
@@ -42,17 +46,17 @@ func TestEditRequestsRejectValuesLongerThanTheColumns(t *testing.T) {
 // 角色的数据范围和状态只有固定几种取值，其他值在入口就要拒绝，不能存进库里变成无法识别的范围。
 func TestRoleSaveRejectsUnknownDataScopeAndStatus(t *testing.T) {
 	ctx := context.Background()
-	valid := RoleProfile{Name: "角色", Code: "role", DataScope: 3, Status: 1}
-	if err := gvalid.New().Data(RolePermissionSaveReq{RoleProfile: valid}).Run(ctx); err != nil {
+	valid := rolev1.Fields{Name: "角色", Code: "role", DataScope: 3, Status: 1}
+	if err := gvalid.New().Data(rolev1.CreateReq{Fields: valid}).Run(ctx); err != nil {
 		t.Fatalf("a valid role must be accepted, got %v", err)
 	}
-	for name, profile := range map[string]RoleProfile{
+	for name, profile := range map[string]rolev1.Fields{
 		"data scope 0": {Name: "角色", Code: "role", DataScope: 0, Status: 1},
 		"data scope 9": {Name: "角色", Code: "role", DataScope: 9, Status: 1},
 		"status 0":     {Name: "角色", Code: "role", DataScope: 3, Status: 0},
 		"status 9":     {Name: "角色", Code: "role", DataScope: 3, Status: 9},
 	} {
-		if err := gvalid.New().Data(RolePermissionSaveReq{RoleProfile: profile}).Run(ctx); err == nil {
+		if err := gvalid.New().Data(rolev1.CreateReq{Fields: profile}).Run(ctx); err == nil {
 			t.Errorf("%s must be rejected", name)
 		}
 	}
@@ -69,8 +73,8 @@ func TestRoleDeptIdsAreCappedAtTheEntry(t *testing.T) {
 		return values
 	}
 	for _, count := range []int{1000, 1001} {
-		save := RolePermissionSaveReq{RoleProfile: RoleProfile{Name: "角色", Code: "role", DataScope: 3, Status: 1, DeptIds: ids(count)}}
-		preview := RoleScopePreviewReq{DataScope: 2, DeptIds: ids(count)}
+		save := rolev1.CreateReq{Fields: rolev1.Fields{Name: "角色", Code: "role", DataScope: 3, Status: 1, DeptIds: ids(count)}}
+		preview := rolev1.ScopePreviewReq{DataScope: 2, DeptIds: ids(count)}
 		for kind, req := range map[string]any{"save": save, "preview": preview} {
 			if err := gvalid.New().Data(req).Run(ctx); (err != nil) != (count > 1000) {
 				t.Errorf("%s with %d departments: got %v", kind, count, err)
@@ -93,7 +97,7 @@ func TestRoleFieldPermissionsFitTheWholeCatalog(t *testing.T) {
 			codes = append(codes, resource.Code+"."+field.Code+":"+mode)
 		}
 	}
-	req := RolePermissionSaveReq{RoleProfile: RoleProfile{Name: "角色", Code: "role", DataScope: 3, Status: 1, FieldPermissions: codes}}
+	req := rolev1.CreateReq{Fields: rolev1.Fields{Name: "角色", Code: "role", DataScope: 3, Status: 1, FieldPermissions: codes}}
 	if err := gvalid.New().Data(req).Run(context.Background()); err != nil {
 		t.Fatalf("a role granting every catalog field (%d codes) must pass entry validation: %v", len(codes), err)
 	}

@@ -59,44 +59,44 @@ func TestGeneratedArrayAttachmentPostgres(t *testing.T) {
 			return err
 		}
 		ids := []string{strconv.FormatInt(b, 10), strconv.FormatInt(a, 10)}
-		service := gencheck.AdminNotice()
+		service := gencheck.NewAdminNoticeService()
 		title := fmt.Sprintf("garray_%d", f.User)
-		input := model.AdminNoticeEditInput{Title: title}
+		input := model.AdminNoticeCreateInput{Title: title}
 		for _, bad := range [][]string{{"01"}, {"0"}, {ids[0], "1", "2"}, {ids[0], "9223372036854775807"}} {
 			input.TargetIds = bad
-			if err = service.Edit(ctx, input); err == nil {
+			if err = service.Create(ctx, input); err == nil {
 				return fmt.Errorf("saved invalid array %v", bad)
 			}
 		}
 		input.TargetIds = []string{ids[0], "", ids[1], ids[0]}
-		if err = service.Edit(ctx, input); err != nil {
+		if err = service.Create(ctx, input); err != nil {
 			return fmt.Errorf("save attachments: %w", err)
 		}
 		out, err := service.List(ctx, model.AdminNoticeListInput{Title: title, Page: 1, PageSize: 10})
 		if err != nil || len(out.Items) != 1 || !slices.Equal(out.Items[0].TargetIds, ids) {
 			return fmt.Errorf("list %+v: %v", out, err)
 		}
-		input.Id = out.Items[0].Id
-		detail, err := service.Detail(ctx, input.Id)
+		update := model.AdminNoticeUpdateInput{Id:out.Items[0].Id,AdminNoticeCreateInput:input}
+		detail, err := service.Detail(ctx, update.Id)
 		if err != nil || !slices.Equal(detail.TargetIds, ids) || len(detail.TargetIdsUrls) != 2 {
 			return fmt.Errorf("detail %+v: %v", detail, err)
 		}
 		if err = bizfixture.ExpectClientError(relations.RestrictDeletedDataChildrenTx(ctx, tx, "sys_attachment", a), "relations.dependents_exist"); err != nil {
 			return err
 		}
-		input.TargetIds = nil
-		if err = service.Edit(ctx, input); err != nil {
+		update.TargetIds = nil
+		if err = service.Update(ctx, update); err != nil {
 			return err
 		}
-		value, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{Id: input.Id, TenantId: consts.DefaultTenantId}).Value("target_ids")
+		value, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{Id: update.Id, TenantId: consts.DefaultTenantId}).Value("target_ids")
 		if err != nil || value.String() != "[]" {
 			return fmt.Errorf("cleared array: %v %v", value, err)
 		}
 		if _, err = dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{Id: a, TenantId: consts.DefaultTenantId}).Data(do.SysAttachment{DeletedBy: int64(0)}).Update(); err != nil {
 			return err
 		}
-		input.TargetIds = ids
-		if err = service.Edit(ctx, input); err == nil {
+		update.TargetIds = ids
+		if err = service.Update(ctx, update); err == nil {
 			return fmt.Errorf("system export attachment was accepted")
 		}
 		return nil

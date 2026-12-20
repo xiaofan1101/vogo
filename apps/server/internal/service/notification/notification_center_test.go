@@ -14,7 +14,7 @@ func TestNotificationReadBatchRetainsItemCountLimit(t *testing.T) {
 	for i := range ids {
 		ids[i] = int64(i + 1)
 	}
-	err := Notice().MarkInboxReadBatch(context.Background(), ids)
+	err := NewNoticeService().MarkInboxReadBatch(context.Background(), ids)
 	if err == nil || !strings.Contains(err.Error(), "100") {
 		t.Fatalf("expected the item-count limit before any database mutation, got %v", err)
 	}

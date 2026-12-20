@@ -44,7 +44,7 @@ func TestPlatformSuperAdminRoutesIncludeEveryEnabledMenuPostgres(t *testing.T) {
 			}
 		}
 
-		routes, err := Menu().GetAllMenus(ctx, f.Actor)
+		routes, err := New().GetAllMenus(ctx, f.Actor)
 		if err != nil {
 			return err
 		}
@@ -59,7 +59,7 @@ func TestPlatformSuperAdminRoutesIncludeEveryEnabledMenuPostgres(t *testing.T) {
 			return fmt.Errorf("the disabled menu became a route")
 		}
 
-		userRoutes, err := Menu().GetAllMenus(ctx, f.User)
+		userRoutes, err := New().GetAllMenus(ctx, f.User)
 		if err != nil {
 			return err
 		}

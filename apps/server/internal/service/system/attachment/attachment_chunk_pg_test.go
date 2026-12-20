@@ -115,7 +115,7 @@ func chunkTestTenant(t *testing.T) (string, int64) {
 	return tenantId, userId
 }
 
-func chunkTestService(scanner antivirus.Scanner, scannerErr error) *sAttachment {
+func chunkTestService(scanner antivirus.Scanner, scannerErr error) *Service {
 	service := attachmentServiceWithScanner(scanner, scannerErr)
 	service.runChunkMerge = func(merge func()) { merge() }
 	return service
@@ -128,7 +128,7 @@ func chunkTestContext(tenantId string, userId int64) context.Context {
 	return ctx
 }
 
-func uploadChunks(t *testing.T, ctx context.Context, service *sAttachment, uploadId int64, content []byte, indexes ...int) {
+func uploadChunks(t *testing.T, ctx context.Context, service *Service, uploadId int64, content []byte, indexes ...int) {
 	t.Helper()
 	for _, index := range indexes {
 		if err := service.UploadChunk(ctx, model.AttachmentChunkInput{UploadID: uploadId, Index: index, File: chunkFileHeader(t, chunkOf(content, index))}); err != nil {

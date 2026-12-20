@@ -14,14 +14,15 @@ import { useAccess } from '@vben/access';
 import { message } from 'ant-design-vue';
 
 import {
+  createMemberProviderApi,
   getMemberAuthHealthApi,
   getMemberAvailableAppsApi,
   getMemberProvidersApi,
   getMemberSMSConfigApi,
   grantMemberAppApi,
   retryMemberRevokeApi,
-  saveMemberProviderApi,
-  saveMemberSMSConfigApi,
+  updateMemberProviderApi,
+  updateMemberSMSConfigApi,
 } from '#/api/member/auth';
 import { getSmsTemplateListApi } from '#/api/notification-center/sms';
 import { getTenantListApi } from '#/api/tenant/tenant';
@@ -155,7 +156,10 @@ function edit(row?: MemberProviderConfig) {
 async function save() {
   busy.value = true;
   try {
-    await saveMemberProviderApi(form.value, platform.value);
+    const { id: recordId, ...writeFields } = form.value;
+    await (recordId
+      ? updateMemberProviderApi({ ...writeFields, id: recordId }, platform.value)
+      : createMemberProviderApi(writeFields, platform.value));
     form.value = {};
     open.value = false;
     message.success(t('saved'));
@@ -173,7 +177,7 @@ async function saveSMS() {
   if (!sms.value) return;
   busy.value = true;
   try {
-    await saveMemberSMSConfigApi({
+    await updateMemberSMSConfigApi({
       ...sms.value,
       allowedPrefixes: prefixes.value.split(/[,\s]+/).filter(Boolean),
     });

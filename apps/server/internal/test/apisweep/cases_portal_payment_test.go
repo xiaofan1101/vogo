@@ -57,7 +57,7 @@ func newPortalOrder(c *caseCtx) portalOrder {
 // savePaymentConfig 由平台保存支付渠道配置并启用。
 func savePaymentConfig(c *caseCtx, config map[string]any) {
 	config["enabled"] = true
-	c.call("POST /admin/platform/commerce/payment/config/save", c.env().platform, request{body: config})
+	c.call("POST /admin/platform/commerce/payment/config/update", c.env().platform, request{body: config})
 }
 
 // caseGenericPaymentCallback 通用 HMAC 支付：签名是回调密钥对约定原文做 HMAC-SHA256（十六进制）。

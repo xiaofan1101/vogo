@@ -45,11 +45,11 @@ func TestMemberLoginEnforcesSecurityRequirementsPostgres(t *testing.T) {
 		}
 	}
 	login := func() (*model.MemberPortalLoginOutput, error) {
-		return Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: first.TenantId, Username: first.Username, Password: password})
+		return NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: first.TenantId, Username: first.Username, Password: password})
 	}
 	set(do.TenantMember{PasswordChangeRequestId: snowflake.GenID()})
 	const page = "/api/v1/member/checkin"
-	if _, _, _, err := Member().AccessRequirements(ctx, first, page); err != nil {
+	if _, _, _, err := NewMemberService().AccessRequirements(ctx, first, page); err != nil {
 		t.Fatalf("earlier session affected: %v", err)
 	}
 	result, err := login()
@@ -59,7 +59,7 @@ func TestMemberLoginEnforcesSecurityRequirementsPostgres(t *testing.T) {
 	next := portalSessionFromToken(t, ctx, result.AccessToken)
 	check := func(a model.MemberPortalAuthenticatedInput, path string, pw, mfa, ok bool) {
 		t.Helper()
-		_, p, m, e := Member().AccessRequirements(ctx, a, path)
+		_, p, m, e := NewMemberService().AccessRequirements(ctx, a, path)
 		if (e == nil) != ok || p != pw || m != mfa {
 			t.Fatalf("path %s password=%v mfa=%v error=%v", path, p, m, e)
 		}
@@ -84,7 +84,7 @@ func TestMemberLoginEnforcesSecurityRequirementsPostgres(t *testing.T) {
 	valid := 0
 	var remaining model.MemberPortalAuthenticatedInput
 	for _, a := range []model.MemberPortalAuthenticatedInput{first, next} {
-		if _, _, _, err = Member().AccessRequirements(ctx, a, page); err == nil {
+		if _, _, _, err = NewMemberService().AccessRequirements(ctx, a, page); err == nil {
 			valid++
 			remaining = a
 		}
@@ -92,7 +92,7 @@ func TestMemberLoginEnforcesSecurityRequirementsPostgres(t *testing.T) {
 	if valid != 1 {
 		t.Fatalf("%d sessions after ending one device", valid)
 	}
-	if err := MemberAuth().Logout(ctx, remaining); err != nil {
+	if err := NewMemberAuthService().Logout(ctx, remaining); err != nil {
 		t.Fatal(err)
 	}
 	if count, err := g.Redis().Do(ctx, "ZCARD", membersessions.DeviceIndex(first.TenantId, first.MemberId)); err != nil || count.Int() != 0 {
@@ -133,14 +133,14 @@ func TestMemberActivationUsesInvitationOncePostgres(t *testing.T) {
 			return err
 		}
 		in := model.MemberPasswordResetInput{TenantID: tenant, Channel: "email", Username: name, Code: code, NewPassword: "Member-Invited-Pass-821!"}
-		if Member().ResetPasswordByCode(ctx, in) == nil {
+		if NewMemberService().ResetPasswordByCode(ctx, in) == nil {
 			t.Fatal("invitation used for ordinary recovery")
 		}
 		in.Invitation = true
-		if err = Member().ResetPasswordByCode(ctx, in); err != nil {
+		if err = NewMemberService().ResetPasswordByCode(ctx, in); err != nil {
 			return err
 		}
-		if Member().ResetPasswordByCode(ctx, in) == nil {
+		if NewMemberService().ResetPasswordByCode(ctx, in) == nil {
 			t.Fatal("invitation reused")
 		}
 		verified, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant, Id: id}).Fields("email_verified_at").Value()
@@ -158,11 +158,11 @@ func TestAccessRequirementsLogsSessionReadFailurePostgres(t *testing.T) {
 	logs := captureLogs(t)
 	checkExpired := func() {
 		t.Helper()
-		checked, _, _, err := Member().AccessRequirements(ctx, a, "/api/v1/member/profile")
+		checked, _, _, err := NewMemberService().AccessRequirements(ctx, a, "/api/v1/member/profile")
 		if !hasErrorKey(err, "member.session_expired") || checked.Value(portalSessionKey{}) != nil {
 			t.Fatalf("expected an expired session without a cached check, got %v", err)
 		}
-		if Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
+		if NewMemberService().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 			t.Fatal("session match accepted an unreadable session")
 		}
 	}
@@ -199,23 +199,23 @@ func TestRequestSessionReusePostgres(t *testing.T) {
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("203.0.113.%d", snowflake.GenID()%240)})
 	a := registerPortalMemberForTest(t, ctx, "Member-Reuse-123!")
 	const path = "/api/v1/member/profile"
-	req, _, _, err := Member().AccessRequirements(ctx, a, path)
+	req, _, _, err := NewMemberService().AccessRequirements(ctx, a, path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := membersessions.Remove(ctx, a.TenantId, a.MemberId, a.SessionId); err != nil {
 		t.Fatal(err)
 	}
-	if !Member().matchPortalMemberSession(req, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
+	if !NewMemberService().matchPortalMemberSession(req, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion) {
 		t.Fatal("same request did not reuse the validated session")
 	}
-	if Member().matchPortalMemberSession(req, a.TenantId, a.MemberId, a.SessionId+"x", a.SessionVersion) ||
-		Member().matchPortalMemberSession(req, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion+1) ||
-		Member().matchPortalMemberSession(req, a.TenantId, a.MemberId+1, a.SessionId, a.SessionVersion) ||
-		Member().matchPortalMemberSession(req, "other", a.MemberId, a.SessionId, a.SessionVersion) {
+	if NewMemberService().matchPortalMemberSession(req, a.TenantId, a.MemberId, a.SessionId+"x", a.SessionVersion) ||
+		NewMemberService().matchPortalMemberSession(req, a.TenantId, a.MemberId, a.SessionId, a.SessionVersion+1) ||
+		NewMemberService().matchPortalMemberSession(req, a.TenantId, a.MemberId+1, a.SessionId, a.SessionVersion) ||
+		NewMemberService().matchPortalMemberSession(req, "other", a.MemberId, a.SessionId, a.SessionVersion) {
 		t.Fatal("reused a different session")
 	}
-	if _, _, _, err = Member().AccessRequirements(ctx, a, path); err == nil {
+	if _, _, _, err = NewMemberService().AccessRequirements(ctx, a, path); err == nil {
 		t.Fatal("revoked session accepted on next request")
 	}
 	b := registerPortalMemberForTest(t, ctx, "Member-Reuse-123!")
@@ -224,7 +224,7 @@ func TestRequestSessionReusePostgres(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	denied, _, _, err := Member().AccessRequirements(ctx, b, path)
+	denied, _, _, err := NewMemberService().AccessRequirements(ctx, b, path)
 	if err == nil || denied.Value(portalSessionKey{}) != nil {
 		t.Fatal("revoked session version was accepted or cached")
 	}
@@ -256,7 +256,7 @@ func TestAccessPolicyMatchesRuntimeConfigPostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			value, _, err := systemconfig.Config().RuntimeValueForTenantTx(ctx, tx, tenant, key)
+			value, _, err := systemconfig.New().RuntimeValueForTenantTx(ctx, tx, tenant, key)
 			if err != nil {
 				return err
 			}

@@ -7,18 +7,27 @@ type OpenAPIScope struct {
 	JobId               int64    `json:"jobId,string"`
 }
 
-type OpenAPIRegistrationInput struct {
-	Id                                   int64
+type OpenAPIRegistrationCreateInput struct {
 	Code, Name, NameEn, AuthMode, Remark string
 	Status                               int
 	OpenAPIScope
 }
 
-type OpenAPITokenInput struct {
-	Id, RoleId              int64
+type OpenAPIRegistrationUpdateInput struct {
+	Id int64
+	OpenAPIRegistrationCreateInput
+}
+
+type OpenAPITokenCreateInput struct {
+	RoleId                  int64
 	Name, ExpiresAt, Remark string
 	Status                  int
 	OpenAPIScope
+}
+
+type OpenAPITokenUpdateInput struct {
+	Id int64
+	OpenAPITokenCreateInput
 }
 
 type OpenAPIRegistrationItem struct {

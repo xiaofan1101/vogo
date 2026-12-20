@@ -23,7 +23,7 @@ import (
 func TestAdminChangePasswordRejectsRecentlyUsedPasswordsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", snowflake.GenID()%250)})
-		if err := systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: systemconfig.PasswordHistoryCountKey, Value: "4", Name: "历史密码检查个数", Group: "security", Type: "number"}); err != nil {
+		if err := systemconfig.New().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: systemconfig.PasswordHistoryCountKey, Value: "4", Name: "历史密码检查个数", Group: "security", Type: "number"}); err != nil {
 			return err
 		}
 		first := "History-Pass-1!"
@@ -34,16 +34,16 @@ func TestAdminChangePasswordRejectsRecentlyUsedPasswordsPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: f.Actor}).Data(do.AdminUser{Password: hash}).Update(); err != nil {
 			return err
 		}
-		if err := User().ChangePassword(ctx, first, "History-Pass-2!"); err != nil {
+		if err := Default().ChangePassword(ctx, first, "History-Pass-2!"); err != nil {
 			return err
 		}
-		if err := User().ChangePassword(ctx, "History-Pass-2!", "History-Pass-3!"); err != nil {
+		if err := Default().ChangePassword(ctx, "History-Pass-2!", "History-Pass-3!"); err != nil {
 			return err
 		}
-		if err := User().ChangePassword(ctx, "History-Pass-3!", first); err == nil || !strings.Contains(err.Error(), "最近 4 次") {
+		if err := Default().ChangePassword(ctx, "History-Pass-3!", first); err == nil || !strings.Contains(err.Error(), "最近 4 次") {
 			return fmt.Errorf("a password used 3 changes ago must be rejected, got %v", err)
 		}
-		if err := User().ChangePassword(ctx, "History-Pass-3!", "History-Pass-4!"); err != nil {
+		if err := Default().ChangePassword(ctx, "History-Pass-3!", "History-Pass-4!"); err != nil {
 			return err
 		}
 		var user entity.AdminUser

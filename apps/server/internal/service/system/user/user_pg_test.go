@@ -30,7 +30,7 @@ var errRollbackExportCase = errors.New("rollback export case")
 
 // exportUsersAs 以 actor 的会话导出用户名为 username 的用户，返回去掉 BOM 的文件内容。
 func exportUsersAs(ctx context.Context, actor, version int64, username string) (string, error) {
-	download, _, err := User().ExportCSV(ctx, model.UserCSVExportInput{Username: username, ActorUserId: actor, ActorSessionVersion: version})
+	download, _, err := Default().ExportCSV(ctx, model.UserCSVExportInput{Username: username, ActorUserId: actor, ActorSessionVersion: version})
 	if err != nil {
 		return "", err
 	}
@@ -138,7 +138,7 @@ func TestUserCSVExportPageRevalidatesTheActorAfterReadingPostgres(t *testing.T) 
 		return err
 	})
 	input := model.UserCSVExportInput{ActorUserId: ct.Actor, ActorSessionVersion: version}
-	if _, err := User().ExportCSVPage(ctx, input, 1); err != nil {
+	if _, err := Default().ExportCSVPage(ctx, input, 1); err != nil {
 		t.Fatalf("the actor's current session must read the page, got %v", err)
 	}
 
@@ -153,7 +153,7 @@ func TestUserCSVExportPageRevalidatesTheActorAfterReadingPostgres(t *testing.T) 
 		_, err := tx.Exec("LOCK TABLE shared.admin_dept IN ACCESS EXCLUSIVE MODE")
 		return err
 	}, func() error {
-		_, err := User().ExportCSVPage(ctx, input, 1)
+		_, err := Default().ExportCSVPage(ctx, input, 1)
 		return err
 	})
 	if err != nil {

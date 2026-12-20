@@ -34,7 +34,7 @@ func runningAttemptTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (ent
 	if err != nil {
 		return attempt, 0, err
 	}
-	output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+	output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 	if err != nil {
 		return attempt, 0, err
 	}
@@ -67,14 +67,14 @@ func TestUserCancelSuppressesTheTimeoutRetryPostgres(t *testing.T) {
 		if _, err = tx.ExecContext(ctx, "UPDATE job_execution SET timeout_at=NOW()-INTERVAL '1 second' WHERE tenant_id=$1 AND id=$2", consts.DefaultTenantId, attempt.ExecutionId); err != nil {
 			return err
 		}
-		if err = JobCenter().markTimedOutExecutionsTx(ctx, tx, consts.DefaultTenantId); err != nil {
+		if err = Default().markTimedOutExecutionsTx(ctx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
-		if err = JobCenter().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: attempt.ExecutionId, Reason: "人工停止", OperatorId: f.Actor}); err != nil {
+		if err = Default().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: attempt.ExecutionId, Reason: "人工停止", OperatorId: f.Actor}); err != nil {
 			return err
 		}
 		identity := jobmodel.AgentIdentity{TenantId: consts.DefaultTenantId, AgentRecordId: attempt.AgentId, RuntimeEnvironmentId: mustJobEnvironmentTx(ctx, tx, job)}
-		if err = JobCenter().completeAgentAttempt(ctx, tx, identity, jobmodel.AgentCompleteInput{
+		if err = Default().completeAgentAttempt(ctx, tx, identity, jobmodel.AgentCompleteInput{
 			ExecutionId: attempt.ExecutionId, JobId: job, ShardId: attempt.ShardId, AttemptId: attempt.Id, LeaseToken: attempt.LeaseToken,
 			Status: jobmodel.ExecutionStatusCancelled, Retryable: true,
 		}, time.Now().UTC()); err != nil {
@@ -115,7 +115,7 @@ func TestCancelRequestedExecutionsAreNotClaimedPostgres(t *testing.T) {
 		environment := mustJobEnvironmentTx(ctx, tx, job)
 		identity := jobmodel.AgentIdentity{TenantId: consts.DefaultTenantId, AgentRecordId: attempt.AgentId, AgentId: fmt.Sprintf("r8j-agent-%d", attempt.AgentId),
 			RuntimeEnvironmentId: environment, EnvironmentCode: fmt.Sprintf("r7e-env-%d", environment), Status: "online"}
-		assignments, err := JobCenter().claimAgentAssignments(ctx, tx, identity, []string{"http"}, 1)
+		assignments, err := Default().claimAgentAssignments(ctx, tx, identity, []string{"http"}, 1)
 		if err != nil {
 			return err
 		}

@@ -67,15 +67,14 @@ func setupMenuOwnershipFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 }
 
 // editOwnershipMenu 编辑菜单，未改动的部分按原样提交。
-func editOwnershipMenu(ctx context.Context, tx gdb.TX, id int64, change func(*model.MenuEditInput)) error {
+func editOwnershipMenu(ctx context.Context, tx gdb.TX, id int64, change func(*model.MenuCreateInput)) error {
 	menu, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Id: id}).Fields("pid,name,title,path,type,auth_code,status").One()
 	if err != nil {
 		return err
 	}
-	req := &model.MenuEditInput{Id: id, Pid: menu["pid"].Int64(), Name: menu["name"].String(), Title: menu["title"].String(), Path: menu["path"].String(),
-		Type: menu["type"].Int(), AuthCode: menu["auth_code"].String(), Status: menu["status"].Int()}
-	change(req)
-	return Menu().Edit(ctx, req)
+	req := &model.MenuUpdateInput{Id: id, MenuCreateInput: model.MenuCreateInput{Pid: menu["pid"].Int64(), Name: menu["name"].String(), Title: menu["title"].String(), Path: menu["path"].String(), Type: menu["type"].Int(), AuthCode: menu["auth_code"].String(), Status: menu["status"].Int()}}
+	change(&req.MenuCreateInput)
+	return New().Update(ctx, req)
 }
 
 // 菜单是所有持有它的角色共享的：删除、停用、改类型会让持有者失去权限，原来超出操作人的账号就变成「可管理」，
@@ -88,10 +87,10 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 		action func(context.Context, gdb.TX, bizfixture.Fixture, menuOwnershipFixture) error
 	}{
 		{"delete a menu the operator lacks", "自己没有的菜单", func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
-			return Menu().Delete(ctx, []int64{mf.victim})
+			return New().Delete(ctx, []int64{mf.victim})
 		}},
 		{"disable a menu the operator lacks", "自己没有的菜单", func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
-			return Menu().SetStatus(ctx, []int64{mf.victim}, consts.StatusDisabled)
+			return New().SetStatus(ctx, []int64{mf.victim}, consts.StatusDisabled)
 		}},
 		{"disable an owned page whose button the operator lacks", "自己没有的菜单", func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, mf menuOwnershipFixture) error {
 			page, err := insertOwnershipMenu(ctx, tx, 0, menuTypeMenu, "", mf.actorRole, f.Role)
@@ -101,10 +100,10 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 			if _, err := insertOwnershipMenu(ctx, tx, page, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-child:%d", snowflake.GenID()), f.Role); err != nil {
 				return err
 			}
-			return editOwnershipMenu(ctx, tx, page, func(req *model.MenuEditInput) { req.Status = consts.StatusDisabled })
+			return editOwnershipMenu(ctx, tx, page, func(req *model.MenuCreateInput) { req.Status = consts.StatusDisabled })
 		}},
 		{"change the type of a menu the operator lacks", "自己没有的菜单", func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
-			return editOwnershipMenu(ctx, tx, mf.victim, func(req *model.MenuEditInput) {
+			return editOwnershipMenu(ctx, tx, mf.victim, func(req *model.MenuCreateInput) {
 				req.Type = menuTypeMenu
 				req.Path = fmt.Sprintf("/ownership-page-%d", snowflake.GenID())
 			})
@@ -114,7 +113,7 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return editOwnershipMenu(ctx, tx, page, func(req *model.MenuEditInput) {
+			return editOwnershipMenu(ctx, tx, page, func(req *model.MenuCreateInput) {
 				req.Type = systemaccess.MenuTypeButton
 				req.Path = ""
 			})
@@ -124,7 +123,7 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 			if _, err := insertOwnershipMenu(ctx, tx, 0, menuTypeMenu, code, mf.actorRole); err != nil {
 				return err
 			}
-			return editOwnershipMenu(ctx, tx, mf.own, func(req *model.MenuEditInput) { req.AuthCode = code })
+			return editOwnershipMenu(ctx, tx, mf.own, func(req *model.MenuCreateInput) { req.AuthCode = code })
 		}},
 		{"take a code the operator holds only on a disabled button", "自己没有的权限", func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
 			code := fmt.Sprintf("test:menu-disabled:%d", snowflake.GenID())
@@ -136,13 +135,13 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 				return err
 			}
 			// 按钮标识在按钮之间唯一：先把停用的按钮改成页面，再把自己的按钮改成这个标识。
-			if err := editOwnershipMenu(ctx, tx, disabled, func(req *model.MenuEditInput) {
+			if err := editOwnershipMenu(ctx, tx, disabled, func(req *model.MenuCreateInput) {
 				req.Type = menuTypeMenu
 				req.Path = fmt.Sprintf("/ownership-page-%d", snowflake.GenID())
 			}); err != nil {
 				return err
 			}
-			return editOwnershipMenu(ctx, tx, mf.own, func(req *model.MenuEditInput) { req.AuthCode = code })
+			return editOwnershipMenu(ctx, tx, mf.own, func(req *model.MenuCreateInput) { req.AuthCode = code })
 		}},
 		// 菜单只在所有上级都启用时生效：把别人的菜单挪到一个停用的目录下，等于停用它。
 		{"move a menu the operator lacks under a disabled directory", "自己没有的菜单", func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
@@ -153,7 +152,7 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Id: directory}).Data(do.AdminMenu{Status: consts.StatusDisabled}).Update(); err != nil {
 				return err
 			}
-			return editOwnershipMenu(ctx, tx, mf.victim, func(req *model.MenuEditInput) { req.Pid = directory })
+			return editOwnershipMenu(ctx, tx, mf.victim, func(req *model.MenuCreateInput) { req.Pid = directory })
 		}},
 	}
 	for _, tc := range cases {
@@ -176,10 +175,10 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Menu().SetStatus(ctx, []int64{mf.own}, consts.StatusDisabled); err != nil {
+		if err := New().SetStatus(ctx, []int64{mf.own}, consts.StatusDisabled); err != nil {
 			return fmt.Errorf("disabling an owned button must be allowed, got %v", err)
 		}
-		if err := Menu().Delete(ctx, []int64{mf.own}); err != nil {
+		if err := New().Delete(ctx, []int64{mf.own}); err != nil {
 			return fmt.Errorf("deleting an owned button must be allowed, got %v", err)
 		}
 		super, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformSuperAdmin}).Fields("id").Value()
@@ -189,7 +188,7 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: super.Int64()}).Insert(); err != nil {
 			return err
 		}
-		if err := Menu().Delete(ctx, []int64{mf.victim}); err != nil {
+		if err := New().Delete(ctx, []int64{mf.victim}); err != nil {
 			return fmt.Errorf("the platform super administrator must delete any menu, got %v", err)
 		}
 		return nil
@@ -218,7 +217,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 			if err := setOwnershipMenuStatus(ctx, tx, button, consts.StatusDisabled); err != nil {
 				return err
 			}
-			return Menu().SetStatus(ctx, []int64{button}, consts.StatusEnabled)
+			return New().SetStatus(ctx, []int64{button}, consts.StatusEnabled)
 		}},
 		{"enable a disabled directory together with its disabled button", func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, mf menuOwnershipFixture) error {
 			directory, err := insertOwnershipMenu(ctx, tx, 0, MenuTypeDirectory, "", mf.actorRole, f.Role)
@@ -234,7 +233,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 					return err
 				}
 			}
-			return Menu().SetStatus(ctx, []int64{directory, button}, consts.StatusEnabled)
+			return New().SetStatus(ctx, []int64{directory, button}, consts.StatusEnabled)
 		}},
 		{"move an owned button out of a disabled directory", func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, mf menuOwnershipFixture) error {
 			directory, err := insertOwnershipMenu(ctx, tx, 0, MenuTypeDirectory, "", mf.actorRole, f.Role)
@@ -248,7 +247,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return editOwnershipMenu(ctx, tx, button, func(req *model.MenuEditInput) { req.Pid = 0 })
+			return editOwnershipMenu(ctx, tx, button, func(req *model.MenuCreateInput) { req.Pid = 0 })
 		}},
 		{"take a code held on a button under a disabled page", func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
 			page, err := insertOwnershipMenu(ctx, tx, 0, menuTypeMenu, "", mf.actorRole)
@@ -298,13 +297,13 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := editOwnershipMenu(ctx, tx, button, func(req *model.MenuEditInput) { req.Pid = directory }); err != nil {
+		if err := editOwnershipMenu(ctx, tx, button, func(req *model.MenuCreateInput) { req.Pid = directory }); err != nil {
 			return fmt.Errorf("moving an owned button between enabled parents must be allowed, got %v", err)
 		}
-		if err := Menu().SetStatus(ctx, []int64{directory}, consts.StatusDisabled); err != nil {
+		if err := New().SetStatus(ctx, []int64{directory}, consts.StatusDisabled); err != nil {
 			return fmt.Errorf("disabling an owned directory must be allowed, got %v", err)
 		}
-		if err := Menu().SetStatus(ctx, []int64{page}, consts.StatusDisabled); err != nil {
+		if err := New().SetStatus(ctx, []int64{page}, consts.StatusDisabled); err != nil {
 			return fmt.Errorf("disabling an owned page must be allowed, got %v", err)
 		}
 		return nil
@@ -325,7 +324,7 @@ func TestOperatorsManageTheMenusTheyCreatedPostgres(t *testing.T) {
 		}
 		code := fmt.Sprintf("test:menu-created:%d", snowflake.GenID())
 		name := fmt.Sprintf("Created%d", snowflake.GenID())
-		if err := Menu().Edit(ctx, &model.MenuEditInput{Pid: page, Name: name, Title: "新建按钮", Type: systemaccess.MenuTypeButton, AuthCode: code, Status: consts.StatusEnabled}); err != nil {
+		if err := New().Create(ctx, &model.MenuCreateInput{Pid: page, Name: name, Title: "新建按钮", Type: systemaccess.MenuTypeButton, AuthCode: code, Status: consts.StatusEnabled}); err != nil {
 			return err
 		}
 		created, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Name: name}).Fields("id").Value()
@@ -337,16 +336,16 @@ func TestOperatorsManageTheMenusTheyCreatedPostgres(t *testing.T) {
 			name string
 			run  func() error
 		}{
-			{"disable the created button", func() error { return Menu().SetStatus(ctx, []int64{button}, consts.StatusDisabled) }},
-			{"enable the created button", func() error { return Menu().SetStatus(ctx, []int64{button}, consts.StatusEnabled) }},
-			{"disable the owned page above the created button", func() error { return Menu().SetStatus(ctx, []int64{page}, consts.StatusDisabled) }},
+			{"disable the created button", func() error { return New().SetStatus(ctx, []int64{button}, consts.StatusDisabled) }},
+			{"enable the created button", func() error { return New().SetStatus(ctx, []int64{button}, consts.StatusEnabled) }},
+			{"disable the owned page above the created button", func() error { return New().SetStatus(ctx, []int64{page}, consts.StatusDisabled) }},
 			{"move the created button to the top level", func() error {
-				return editOwnershipMenu(ctx, tx, button, func(req *model.MenuEditInput) { req.Pid = 0 })
+				return editOwnershipMenu(ctx, tx, button, func(req *model.MenuCreateInput) { req.Pid = 0 })
 			}},
 			{"retitle the created button", func() error {
-				return editOwnershipMenu(ctx, tx, button, func(req *model.MenuEditInput) { req.Title = "改名后的按钮" })
+				return editOwnershipMenu(ctx, tx, button, func(req *model.MenuCreateInput) { req.Title = "改名后的按钮" })
 			}},
-			{"delete the created button", func() error { return Menu().Delete(ctx, []int64{button}) }},
+			{"delete the created button", func() error { return New().Delete(ctx, []int64{button}) }},
 		}
 		for _, step := range steps {
 			if err := step.run(); err != nil {
@@ -358,10 +357,10 @@ func TestOperatorsManageTheMenusTheyCreatedPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Menu().SetStatus(ctx, []int64{builtin}, consts.StatusDisabled); err == nil || !strings.Contains(err.Error(), "自己没有的菜单") {
+		if err := New().SetStatus(ctx, []int64{builtin}, consts.StatusDisabled); err == nil || !strings.Contains(err.Error(), "自己没有的菜单") {
 			return fmt.Errorf("an unheld menu created by someone else must stay protected, got %v", err)
 		}
-		if err := Menu().Delete(ctx, []int64{mf.victim}); err == nil || !strings.Contains(err.Error(), "自己没有的菜单") {
+		if err := New().Delete(ctx, []int64{mf.victim}); err == nil || !strings.Contains(err.Error(), "自己没有的菜单") {
 			return fmt.Errorf("a menu held by another role must stay protected, got %v", err)
 		}
 		return nil
@@ -396,7 +395,7 @@ func TestBuiltinAdminsReEnableHeldMenusPostgres(t *testing.T) {
 				return err
 			}
 		}
-		if err := Menu().SetStatus(ctx, []int64{directory, button}, consts.StatusEnabled); err != nil {
+		if err := New().SetStatus(ctx, []int64{directory, button}, consts.StatusEnabled); err != nil {
 			return fmt.Errorf("a builtin admin must be able to re-enable held menus, got %v", err)
 		}
 		return nil

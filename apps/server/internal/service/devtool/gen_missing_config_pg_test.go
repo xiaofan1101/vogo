@@ -16,11 +16,11 @@ import (
 func TestGenerationWithAMissingConfigIsAClientErrorPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture) error {
 		missing := snowflake.GenID()
-		_, err := Gen().Preview(ctx, missing)
+		_, err := New().Preview(ctx, missing)
 		if e := bizfixture.ExpectClientError(err, "devtool.config_not_found"); e != nil {
 			return fmt.Errorf("preview: %w", e)
 		}
-		_, _, err = Gen().loadGenerationData(ctx, missing)
+		_, _, err = New().loadGenerationData(ctx, missing)
 		if e := bizfixture.ExpectClientError(err, "devtool.config_not_found"); e != nil {
 			return fmt.Errorf("execute: %w", e)
 		}

@@ -35,7 +35,7 @@ func newSmsSecurityFixture(t *testing.T) smsSecurityFixture {
 		}
 	})
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
-	templateID, err := SMS().TemplateSave(ctx, &model.SmsTemplateSaveInput{Code: "notice", Name: "通知", Content: "您好 {{name}}", Signature: "测试", Status: 1})
+	templateID, err := New().TemplateCreate(ctx, &model.SmsTemplateCreateInput{Code: "notice", Name: "通知", Content: "您好 {{name}}", Signature: "测试", Status: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func (fx smsSecurityFixture) insertSendLogs(t *testing.T, count int, requestPref
 }
 
 func (fx smsSecurityFixture) send(requestID string) error {
-	_, err := SMS().Send(fx.ctx, &model.SmsSendInput{TemplateId: fx.templateID, RequestId: requestID, Phone: smsTestPhone, Variables: map[string]string{"name": "张三"}})
+	_, err := New().Send(fx.ctx, &model.SmsSendInput{TemplateId: fx.templateID, RequestId: requestID, Phone: smsTestPhone, Variables: map[string]string{"name": "张三"}})
 	return err
 }
 
@@ -104,7 +104,7 @@ func TestSmsLogPhoneFilterMatchesTheMaskedNumberPostgres(t *testing.T) {
 		VALUES ($1, $2, 'second-phone-key-0', $3, 'notice', $4, $5, '{}'::jsonb, 'sent')`, snowflake.GenID(), fx.tenantID, fx.templateID, MaskSMSPhone(sameMask), sameMaskHash); err != nil {
 		t.Fatal(err)
 	}
-	list, err := SMS().LogList(fx.ctx, &model.SmsLogListInput{Page: 1, PageSize: 10, Phone: smsTestPhone})
+	list, err := New().LogList(fx.ctx, &model.SmsLogListInput{Page: 1, PageSize: 10, Phone: smsTestPhone})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestSmsLogPhoneFilterMatchesTheMaskedNumberPostgres(t *testing.T) {
 // 模板的 ID 只能由服务端生成：负数 ID 新建的记录之后任何接口都改不了、停不了、删不了。
 func TestSmsSaveRejectsNegativeIDsPostgres(t *testing.T) {
 	fx := newSmsSecurityFixture(t)
-	if _, err := SMS().TemplateSave(fx.ctx, &model.SmsTemplateSaveInput{Id: -1, Code: "negative", Name: "负数", Content: "固定内容", Signature: "测试", Status: 1}); err == nil {
+	if _, err := New().TemplateUpdate(fx.ctx, &model.SmsTemplateUpdateInput{Id: -1, SmsTemplateCreateInput: model.SmsTemplateCreateInput{Code: "negative", Name: "负数", Content: "固定内容", Signature: "测试", Status: 1}}); err == nil {
 		t.Fatal("a template was created with a negative id")
 	}
 }

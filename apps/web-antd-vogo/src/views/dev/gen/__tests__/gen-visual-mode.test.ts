@@ -67,7 +67,8 @@ vi.mock('#/components/business-data-view.vue', () => ({
 vi.mock('#/api/dev/gen', () => ({
   createGenTableApi: api.createTable,
   deleteGenCodesApi: api.remove,
-  editGenCodesApi: api.edit,
+  createGenCodesApi: api.edit,
+  updateGenCodesApi: api.edit,
   executeGenCodeApi: api.execute,
   getGenCodesListApi: api.list,
   getGenColumnListApi: api.columns,
@@ -1149,7 +1150,6 @@ describe('visual code generator mode', () => {
     await click(buttonIn(footer, 'dev.texts.next'));
     await click(buttonIn(footer, 'dev.texts.previewCode'));
     expect(savedConfig()).toMatchObject({
-      id: undefined,
       tableName: 'shop_store',
       options: {
         autoOps: ['runDao'],

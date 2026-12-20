@@ -14,7 +14,7 @@ func TestServerStartupStartsTheRuntimeConfigRefresher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(source), "systemconfig.Config().StartRuntimeRefresh(ctx)") {
+	if !strings.Contains(string(source), "configSvc.StartRuntimeRefresh(ctx)") {
 		t.Fatal("server startup must start the runtime config refresher")
 	}
 }

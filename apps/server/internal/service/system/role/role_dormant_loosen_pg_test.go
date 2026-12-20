@@ -46,7 +46,7 @@ func setupDormantLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 		return df, err
 	}
 	for _, roleId := range []int64{df.restriction, df.wide} {
-		if err := Role().AddMembers(ctx, roleId, []int64{df.target}); err != nil {
+		if err := New().AddMembers(ctx, roleId, []int64{df.target}); err != nil {
 			return df, fmt.Errorf("granting the wide role behind a lasting restriction must be allowed, got %w", err)
 		}
 	}
@@ -99,16 +99,16 @@ func TestLooseningAnAccountBehindADormantWideRoleIsRejectedPostgres(t *testing.T
 		action func(context.Context, gdb.TX, dormantLoosenFixture) error
 	}{
 		{"disable the restriction", func(ctx context.Context, _ gdb.TX, df dormantLoosenFixture) error {
-			return Role().SetStatus(ctx, []int64{df.restriction}, consts.StatusDisabled)
+			return New().SetStatus(ctx, []int64{df.restriction}, consts.StatusDisabled)
 		}},
 		{"delete the restriction", func(ctx context.Context, _ gdb.TX, df dormantLoosenFixture) error {
-			return Role().Delete(ctx, []int64{df.restriction})
+			return New().Delete(ctx, []int64{df.restriction})
 		}},
 		{"disable the lasting restriction behind an expiring one", func(ctx context.Context, tx gdb.TX, df dormantLoosenFixture) error {
 			if _, err := addRestriction(ctx, tx, df.target, 24); err != nil {
 				return err
 			}
-			return Role().SetStatus(ctx, []int64{df.restriction}, consts.StatusDisabled)
+			return New().SetStatus(ctx, []int64{df.restriction}, consts.StatusDisabled)
 		}},
 	}
 	for _, dormancy := range dormantRoleStates {
@@ -145,10 +145,10 @@ func TestLooseningAnAccountWithDormantRolesWithinTheOperatorIsAllowedPostgres(t 
 			if _, err := addRestriction(ctx, tx, df.target, 0); err != nil {
 				return err
 			}
-			return Role().SetStatus(ctx, []int64{df.restriction}, consts.StatusDisabled)
+			return New().SetStatus(ctx, []int64{df.restriction}, consts.StatusDisabled)
 		}},
 		{"the dormant role is within the operator", func(ctx context.Context, tx gdb.TX, df dormantLoosenFixture) error {
-			if err := Role().RemoveMembers(ctx, df.wide, []int64{df.target}); err != nil {
+			if err := New().RemoveMembers(ctx, df.wide, []int64{df.target}); err != nil {
 				return err
 			}
 			dormant, err := addRestriction(ctx, tx, df.target, 0)
@@ -158,7 +158,7 @@ func TestLooseningAnAccountWithDormantRolesWithinTheOperatorIsAllowedPostgres(t 
 			if err := disableRoleDirectly(ctx, tx, dormant); err != nil {
 				return err
 			}
-			return Role().RemoveMembers(ctx, df.restriction, []int64{df.target})
+			return New().RemoveMembers(ctx, df.restriction, []int64{df.target})
 		}},
 	}
 	for _, tc := range cases {

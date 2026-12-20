@@ -19,13 +19,16 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 )
 
-type sLockScreen struct{}
+type LockScreenService struct {
+	configSvc  *systemconfig.Service
+	gallerySvc *GalleryService
+}
 
-var lockScreenService = &sLockScreen{}
-
-// LockScreen 锁屏背景：租户管理员在系统配置里统一设定；允许用户自行设置时，用户自己的设置优先。
-func LockScreen() *sLockScreen {
-	return lockScreenService
+func NewLockScreenService() *LockScreenService {
+	return &LockScreenService{
+		configSvc:  systemconfig.New(),
+		gallerySvc: NewGalleryService(),
+	}
 }
 
 func lockScreenSettingsFromConfig(settings systemconfig.LockScreenSettings) model.LockScreenSettings {
@@ -49,7 +52,7 @@ type lockScreenStored struct {
 }
 
 // storedPreferences 读取当前用户保存的锁屏设置；保存后规则收紧或数据被改坏时，不合法的锁屏背景按没有保存处理。
-func (s *sLockScreen) storedPreferences(ctx context.Context) (lockScreenStored, error) {
+func (s *LockScreenService) storedPreferences(ctx context.Context) (lockScreenStored, error) {
 	var row struct {
 		Preferences *gjson.Json `json:"lock_screen_preferences"`
 	}
@@ -90,8 +93,8 @@ func autoLockFor(tenantMinutes int, userMinutes *int) model.LockScreenAutoLock {
 
 // Background 返回当前用户锁屏时使用的背景。图库模式下附带可播放图片的临时地址：
 // 固定图片已停用或删除时改为按顺序播放，图库里没有可用图片时改为跟随主题色。
-func (s *sLockScreen) Background(ctx context.Context) (*model.LockScreenBackgroundOutput, error) {
-	tenantSettings, err := systemconfig.Config().LockScreenSettingsForTenant(ctx, bizctx.TenantIDOrDefault(ctx))
+func (s *LockScreenService) Background(ctx context.Context) (*model.LockScreenBackgroundOutput, error) {
+	tenantSettings, err := s.configSvc.LockScreenSettingsForTenant(ctx, bizctx.TenantIDOrDefault(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +115,7 @@ func (s *sLockScreen) Background(ctx context.Context) (*model.LockScreenBackgrou
 	if out.Mode != systemconfig.LockScreenModeGallery {
 		return out, nil
 	}
-	images, err := Gallery().enabledImages(ctx)
+	images, err := s.gallerySvc.enabledImages(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -131,13 +134,13 @@ func (s *sLockScreen) Background(ctx context.Context) (*model.LockScreenBackgrou
 }
 
 // Images 返回当前用户可选作锁屏背景的图片（本租户与平台内置的启用图片）。
-func (s *sLockScreen) Images(ctx context.Context) ([]model.LockScreenImage, error) {
-	return Gallery().enabledImages(ctx)
+func (s *LockScreenService) Images(ctx context.Context) ([]model.LockScreenImage, error) {
+	return s.gallerySvc.enabledImages(ctx)
 }
 
 // Preferences 返回租户的锁屏设置、是否允许用户自行设置背景、用户自己保存的背景，以及自动锁屏时间。
-func (s *sLockScreen) Preferences(ctx context.Context) (*model.LockScreenPreferencesOutput, error) {
-	tenantSettings, err := systemconfig.Config().LockScreenSettingsForTenant(ctx, bizctx.TenantIDOrDefault(ctx))
+func (s *LockScreenService) Preferences(ctx context.Context) (*model.LockScreenPreferencesOutput, error) {
+	tenantSettings, err := s.configSvc.LockScreenSettingsForTenant(ctx, bizctx.TenantIDOrDefault(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -156,11 +159,11 @@ func (s *sLockScreen) Preferences(ctx context.Context) (*model.LockScreenPrefere
 	return out, nil
 }
 
-// SavePreferences 保存用户自己的锁屏设置，字段为 nil 的项恢复沿用租户设置。
+// UpdatePreferences 保存用户自己的锁屏设置，字段为 nil 的项恢复沿用租户设置。
 // 锁屏背景：租户未允许用户自行设置时不能提交，已保存的背景原样保留；固定图片必须是当前可用的图库图片。
 // 自动锁屏：租户设了时间时只能选不超过它的时间。
-func (s *sLockScreen) SavePreferences(ctx context.Context, input model.LockScreenPreferencesInput) error {
-	tenantSettings, err := systemconfig.Config().LockScreenSettingsForTenant(ctx, bizctx.TenantIDOrDefault(ctx))
+func (s *LockScreenService) UpdatePreferences(ctx context.Context, input model.LockScreenPreferencesInput) error {
+	tenantSettings, err := s.configSvc.LockScreenSettingsForTenant(ctx, bizctx.TenantIDOrDefault(ctx))
 	if err != nil {
 		return err
 	}
@@ -198,7 +201,7 @@ func (s *sLockScreen) SavePreferences(ctx context.Context, input model.LockScree
 }
 
 // validateBackground 校验用户提交的锁屏背景；background 为 nil 表示沿用租户设置，总是允许。
-func (s *sLockScreen) validateBackground(ctx context.Context, allowed bool, background *model.LockScreenSettings) error {
+func (s *LockScreenService) validateBackground(ctx context.Context, allowed bool, background *model.LockScreenSettings) error {
 	if background == nil {
 		return nil
 	}
@@ -211,7 +214,7 @@ func (s *sLockScreen) validateBackground(ctx context.Context, allowed bool, back
 	if background.ImageId == 0 {
 		return nil
 	}
-	images, err := Gallery().enabledImages(ctx)
+	images, err := s.gallerySvc.enabledImages(ctx)
 	if err != nil {
 		return err
 	}

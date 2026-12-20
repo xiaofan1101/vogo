@@ -47,7 +47,7 @@ func sysTenantAccount(c *caseCtx, purpose string) *sysAccount {
 		return a
 	}
 	username := sysUnique("apisweep_" + purpose)
-	c.call("POST /admin/user/edit", c.env().tenant, request{body: sysUserBody(username)})
+	c.call("POST /admin/user/create", c.env().tenant, request{body: sysUserBody(username)})
 	list := c.call("GET /admin/user/list", c.env().tenant, request{query: sysPage(map[string]any{"username": username})})
 	a := &sysAccount{id: sysStr(sysFindRow(list.Data, "username", username)["id"]), username: username}
 	st.accounts[purpose] = a
@@ -177,20 +177,22 @@ func systemAccountCases() map[string]caseFunc {
 			code, _ := sysResetCodes.Load(strings.ToLower(a.username + "@example.com"))
 			req.body = map[string]any{"tenantId": testTenant, "username": a.username, "code": sysStr(code), "newPassword": sysNewPassword}
 		},
-		"POST /admin/user/edit": sysEditUserCase,
-		"POST /admin/user/lock": sysLockUserCase,
+		"POST /admin/user/create": sysEditUserCase,
+		"POST /admin/user/update": sysEditUserCase,
+		"POST /admin/user/lock":   sysLockUserCase,
 		"POST /admin/user/password-change-request": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"ids": []any{sysTenantAccount(c, "lock").id}, "action": "require"}
 		},
 		"POST /admin/user/reset-password": sysResetPasswordCase,
 		// 修改当前用户密码会让这个账号的其他会话失效，用巡检自己的账号，不用巡检的登录账号。
 		"POST /admin/user/change-password": func(c *caseCtx, req *request) {
+			// 其他用例可能撤销了已有会话，修改密码前用专用账号重新登录。
+			sysTenantAccount(c, "password").who = identity{}
 			a := sysLoggedIn(c, "password")
 			req.as, req.body = &a.who, map[string]any{"oldPassword": sweepPassword, "newPassword": sysNewPassword}
 		},
-		"POST /admin/role/permissions": func(c *caseCtx, req *request) {
-			req.body = sysRoleBody(c, sysUnique("apisweep_role"))
-		},
+		"POST /admin/role/permissions/create": writeSystemRoleCase,
+		"POST /admin/role/permissions/update": writeSystemRoleCase,
 		"POST /admin/role/status": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"ids": []any{sysCreateRole(c, "status")}, "status": sysStatusDisabled}
 		},
@@ -208,9 +210,9 @@ func systemAccountCases() map[string]caseFunc {
 
 // sysEditUserCase：编辑改巡检自己的账号（不带密码，改密码要走重置密码）；新建用唯一的用户名、邮箱、手机号。
 //
-// 修改当前用户密码在收尾阶段调，那时巡检的租户管理员已经退出登录、建不了账号，它用的账号在这里先建好并登录。
+// 修改当前用户密码在收尾阶段调，那时巡检的租户管理员已经退出登录、建不了账号，它用的账号在这里先建好。
 func sysEditUserCase(c *caseCtx, req *request) {
-	sysLoggedIn(c, "password")
+	sysTenantAccount(c, "password")
 	if c.variant == variantCreate {
 		req.body = sysUserBody(sysUnique("apisweep_new"))
 		return
@@ -240,7 +242,7 @@ func sysRoleBody(c *caseCtx, code string) map[string]any {
 // sysCreateRole 新建一个巡检角色，按编码从列表里找回它的编号（保存接口不返回编号）。
 func sysCreateRole(c *caseCtx, purpose string) string {
 	code := sysUnique("apisweep_" + purpose)
-	c.call("POST /admin/role/permissions", c.env().tenant, request{body: sysRoleBody(c, code)})
+	c.call("POST /admin/role/permissions/create", c.env().tenant, request{body: sysRoleBody(c, code)})
 	list := c.call("GET /admin/role/list", c.env().tenant, request{query: sysPage(map[string]any{"code": code})})
 	return sysStr(sysFindRow(list.Data, "code", code)["id"])
 }
@@ -253,7 +255,7 @@ func sysCreateDept(c *caseCtx) string {
 		parent = sysStr(items[0]["id"])
 	}
 	name := sysUnique("接口巡检部门")
-	c.call("POST /admin/dept/edit", c.env().tenant, request{body: map[string]any{"pid": parent, "name": name, "status": sysStatusEnabled}})
+	c.call("POST /admin/dept/create", c.env().tenant, request{body: map[string]any{"pid": parent, "name": name, "status": sysStatusEnabled}})
 	tree = c.call("GET /admin/dept/list", c.env().tenant, request{})
 	return sysStr(sysFindRow(tree.Data, "name", name)["id"])
 }
@@ -266,4 +268,16 @@ func init() {
 			req.body = map[string]any{"userIds": []any{sysLoggedIn(c, "kick").id}}
 		},
 	})
+}
+
+func writeSystemRoleCase(c *caseCtx, req *request) {
+	code := sysUnique("apisweep_role")
+	req.body = sysRoleBody(c, code)
+	if c.variant == variantUpdate {
+		c.call("POST /admin/role/permissions/create", c.env().tenant, request{body: req.body})
+		id := c.value("SELECT id FROM shared.admin_role WHERE tenant_id=$1 AND code=$2", testTenant, code)
+		workspace := sysData(c.call("GET /admin/role/workspace", c.env().tenant, request{query: map[string]any{"id": id}}))
+		req.body["id"], req.body["version"], req.body["catalogVersion"] = id, workspace["version"], workspace["catalogVersion"]
+		req.body["name"] = "已修改的巡检角色"
+	}
 }

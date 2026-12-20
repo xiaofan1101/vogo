@@ -35,12 +35,12 @@ var rateLimitScales = newRateLimitScaleCache(loadRateLimitScale, rateLimitScaleC
 
 // RateLimitScale 返回租户的后台限流倍率：租户配额覆盖值优先，没有配置时为 ratelimit.DefaultTenantScale。查询失败时同样按默认倍率，
 // 不放行也不报错。结果在本进程缓存 rateLimitScaleCacheTTL。
-func (s *sTenantRuntime) RateLimitScale(ctx context.Context, tenantID string) int {
+func (s *Service) RateLimitScale(ctx context.Context, tenantID string) int {
 	return rateLimitScales.get(ctx, tenantID)
 }
 
 // InvalidateRateLimitScale 清掉本进程缓存的租户倍率，保存配额并提交后调用；其他实例最多晚 rateLimitScaleCacheTTL 生效。
-func (s *sTenantRuntime) InvalidateRateLimitScale(tenantID string) {
+func (s *Service) InvalidateRateLimitScale(tenantID string) {
 	rateLimitScales.invalidate(tenantID)
 }
 

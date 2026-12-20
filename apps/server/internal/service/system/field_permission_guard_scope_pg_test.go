@@ -11,7 +11,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	systemAPI "vogo/api/admin/system"
+	noticev1 "vogo/api/admin/system/notice/v1"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/fieldpolicy"
@@ -26,7 +26,7 @@ import (
 // 重复的 smsVariables 只看到最后一次。两种写法都必须以参数错误拒绝，绑定结果不能越过只读限制。
 func TestFieldGuardExpandsNestedJSONStringsOnEditPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		route := fieldpolicy.Catalog.Routes["POST /admin/notice/edit"]
+		route := fieldpolicy.Catalog.Routes["POST /admin/notice/update"]
 		restricted := fieldpolicy.With(ctx, fieldpolicy.New([]string{
 			"system:notice.deliverySettings.channels:readonly",
 			"system:notice.deliverySettings.smsVariables:readonly",
@@ -60,7 +60,7 @@ func TestFieldGuardExpandsNestedJSONStringsOnEditPostgres(t *testing.T) {
 			for key, value := range restored {
 				bound[key] = value
 			}
-			var req systemAPI.NoticeEditReq
+			var req noticev1.UpdateReq
 			_ = gconv.Struct(bound, &req)
 			failures = append(failures, fmt.Sprintf("%s: want a parameter error, got err=%v and GoFrame binds %+v over stored %v", tc.name, err, req.DeliverySettings, tc.stored))
 		}
@@ -105,15 +105,15 @@ func TestFieldGuardAnswersOutOfScopeRecordsLikeTheServicePostgres(t *testing.T) 
 			right, wrong        map[string]any
 			service             error
 		}{
-			{"user edit", "system:user.realName:readonly", "POST /admin/user/edit",
+			{"user edit", "system:user.realName:readonly", "POST /admin/user/update",
 				map[string]any{"id": user, "realName": "删除回归用户"}, map[string]any{"id": user, "realName": "猜错的姓名"}, userScopeErr},
 			{"user status", "system:user.status:readonly", "POST /admin/user/status",
 				map[string]any{"ids": []any{user}, "status": 1}, map[string]any{"ids": []any{user}, "status": 2}, userScopeErr},
 			{"user dept", "system:user.deptId:readonly", "POST /admin/user/dept",
 				map[string]any{"ids": []any{user}, "deptId": 0}, map[string]any{"ids": []any{user}, "deptId": outsideDept}, userScopeErr},
-			{"dept edit", "system:dept.name:readonly", "POST /admin/dept/edit",
+			{"dept edit", "system:dept.name:readonly", "POST /admin/dept/update",
 				map[string]any{"id": outsideDept, "name": "范围外部门"}, map[string]any{"id": outsideDept, "name": "猜错的部门"}, deptScopeErr},
-			{"member edit", "member:tenant-member.nickname:readonly", "POST /admin/member/edit",
+			{"member edit", "member:tenant-member.nickname:readonly", "POST /admin/member/update",
 				map[string]any{"id": outsideMember, "nickname": "范围外会员"}, map[string]any{"id": outsideMember, "nickname": "猜错的昵称"}, memberScopeErr},
 		} {
 			route := fieldpolicy.Catalog.Routes[tc.route]
@@ -131,7 +131,7 @@ func TestFieldGuardAnswersOutOfScopeRecordsLikeTheServicePostgres(t *testing.T) 
 			return fmt.Errorf("%s", strings.Join(failures, "; "))
 		}
 		// 范围内的记录照常比对：操作人自己的只读姓名猜错仍被拒绝，原值通过。
-		route := fieldpolicy.Catalog.Routes["POST /admin/user/edit"]
+		route := fieldpolicy.Catalog.Routes["POST /admin/user/update"]
 		restricted := fieldpolicy.With(ctx, fieldpolicy.New([]string{"system:user.realName:readonly"}), route.Resource)
 		if _, err := systemaccess.PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.Actor), "realName": "改掉的姓名"}); gerror.Code(err).Code() != consts.CodeNoPermission {
 			return fmt.Errorf("changing an in-scope read-only field must still be denied, got %v", err)
@@ -147,7 +147,7 @@ func TestFieldGuardAnswersOutOfScopeRecordsLikeTheServicePostgres(t *testing.T) 
 // 读不到时若不比对就放行，受限的平台运维就能改写、清空其他租户记录上的只读字段。读不到的记录必须按无权拒绝。
 func TestFieldGuardDeniesRecordsItCannotReadPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		route := fieldpolicy.Catalog.Routes["POST /admin/platform/agent-manager/environments/save"]
+		route := fieldpolicy.Catalog.Routes["POST /admin/platform/agent-manager/environments/update"]
 		if route.Resource == "" {
 			return fmt.Errorf("platform runtime environment save route is missing from the field catalog")
 		}

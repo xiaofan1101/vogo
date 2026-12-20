@@ -6,13 +6,14 @@ import { computed, onMounted, ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createStorageConfigApi,
   deleteStorageConfigApi,
-  editStorageConfigApi,
   getStorageConfigListApi,
   getStorageConfigUsageApi,
   migrateStorageConfigApi,
   setDefaultStorageConfigApi,
   testStorageConfigApi,
+  updateStorageConfigApi,
 } from '#/api/system/storage-config';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictTag from '#/components/dict-tag.vue';
@@ -169,7 +170,10 @@ async function handleSave() {
   if (!(await validateEditorForm(formRef.value))) return;
   saving.value = true;
   try {
-    await editStorageConfigApi(form.value);
+    const { id: recordId, ...writeFields } = form.value;
+    await (recordId
+      ? updateStorageConfigApi({ ...writeFields, id: recordId })
+      : createStorageConfigApi(writeFields));
     message.success($t('system.texts.operationSuccessful'));
     editOpen.value = false;
     await loadData();

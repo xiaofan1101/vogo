@@ -28,7 +28,7 @@ func TestIPBlocklistSavingRefusesTheSaversOwnAddress(t *testing.T) {
 	at := func(ip string) context.Context {
 		return bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: ip})
 	}
-	input := model.ConfigSaveInput{Values: map[string]string{IPBlocklistKey: "203.0.113.0/24"}}
+	input := model.ConfigUpdateInput{Values: map[string]string{IPBlocklistKey: "203.0.113.0/24"}}
 	err := checkIPBlocklistSetting(at("203.0.113.25"), input)
 	if message, ok := inputerror.Message(err); !ok || message.Key != "config.ip_blocklist_contains_current" || message.Params["ip"] != "203.0.113.25" {
 		t.Fatalf("a list containing the saver's IP must be refused, got %v", err)
@@ -38,7 +38,7 @@ func TestIPBlocklistSavingRefusesTheSaversOwnAddress(t *testing.T) {
 			t.Fatalf("saving from %q must be allowed, got %v", ip, err)
 		}
 	}
-	if err := checkIPBlocklistSetting(at("203.0.113.25"), model.ConfigSaveInput{Values: map[string]string{"other.key": "x"}}); err != nil {
+	if err := checkIPBlocklistSetting(at("203.0.113.25"), model.ConfigUpdateInput{Values: map[string]string{"other.key": "x"}}); err != nil {
 		t.Fatalf("saving other settings must not check the blocklist, got %v", err)
 	}
 }

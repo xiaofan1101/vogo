@@ -69,13 +69,12 @@ func TestRoleWritesQueueOnTheTenantGrantLockPostgres(t *testing.T) {
 		name string
 		run  func() error
 	}{
-		{"remove member", func() error { return systemrole.Role().RemoveMembers(actor, roles[0], []int64{seed.second}) }},
-		{"add member", func() error { return systemrole.Role().AddMembers(actor, roles[addRole], []int64{seed.second}) }},
-		{"disable role", func() error { return systemrole.Role().SetStatus(actor, []int64{roles[2]}, consts.StatusDisabled) }},
-		{"delete role", func() error { return systemrole.Role().Delete(actor, []int64{roles[3]}) }},
+		{"remove member", func() error { return systemrole.New().RemoveMembers(actor, roles[0], []int64{seed.second}) }},
+		{"add member", func() error { return systemrole.New().AddMembers(actor, roles[addRole], []int64{seed.second}) }},
+		{"disable role", func() error { return systemrole.New().SetStatus(actor, []int64{roles[2]}, consts.StatusDisabled) }},
+		{"delete role", func() error { return systemrole.New().Delete(actor, []int64{roles[3]}) }},
 		{"edit role validity", func() error {
-			return systemrole.Role().Edit(actor, &model.RoleEditInput{Id: roles[4], Name: "授权锁角色4", Code: fmt.Sprintf("grant_lock_%d", roles[4]), DataScope: systemaccess.DataScopeSelf,
-				Status: consts.StatusEnabled, ValidUntil: bizfixture.HoursFromNow(24)})
+			return systemrole.New().Update(actor, &model.RoleUpdateInput{Id: roles[4], RoleCreateInput: model.RoleCreateInput{Name: "授权锁角色4", Code: fmt.Sprintf("grant_lock_%d", roles[4]), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, ValidUntil: bizfixture.HoursFromNow(24)}})
 		}},
 	}
 	results := make(chan error, len(writes))
@@ -135,8 +134,7 @@ func TestIdentitySourceSaveQueuesOnTheTenantGrantLockPostgres(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := systemidentity.IdentitySource().Save(seed.as(seed.first), model.IdentitySourceInput{Id: snowflake.GenID(), Name: "授权锁身份源", Status: 2,
-			SyncInterval: 300, StaleSeconds: 60})
+		_, err := systemidentity.New().Update(seed.as(seed.first), model.IdentitySourceUpdateInput{Id: snowflake.GenID(), IdentitySourceCreateInput: model.IdentitySourceCreateInput{Name: "授权锁身份源", Status: 2, SyncInterval: 300, StaleSeconds: 60}})
 		done <- err
 	}()
 	queued := waitForAdvisoryLockWaiters(1)

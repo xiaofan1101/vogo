@@ -12,7 +12,8 @@ const api = vi.hoisted(() => ({ menus: vi.fn() }));
 vi.mock('#/locales', () => ({ $t: (key: string) => `translated:${key}` }));
 vi.mock('#/api/system/menu', () => ({ getMenuListApi: api.menus }));
 vi.mock('#/api/tenant/package', () => ({
-  editTenantPackageApi: vi.fn(),
+  createTenantPackageApi: vi.fn(),
+  updateTenantPackageApi: vi.fn(),
   getTenantPackageDetailApi: vi.fn(),
 }));
 

@@ -8,15 +8,17 @@ import { useUserStore } from '@vben/stores';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  createPlatformRuntimeEnvironmentApi,
+  createRuntimeEnvironmentApi,
   deletePlatformRuntimeEnvironmentApi,
   deleteRuntimeEnvironmentApi,
   getPlatformRuntimeEnvironmentsApi,
   getPlatformTenantOptionsApi,
   getRuntimeEnvironmentsApi,
-  savePlatformRuntimeEnvironmentApi,
-  saveRuntimeEnvironmentApi,
   setPlatformRuntimeEnvironmentStatusApi,
   setRuntimeEnvironmentStatusApi,
+  updatePlatformRuntimeEnvironmentApi,
+  updateRuntimeEnvironmentApi,
 } from '#/api/agent-manager';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
@@ -201,10 +203,16 @@ async function save() {
     if (isPlatformTenant.value) {
       const tenantId = formState.tenantId;
       if (!tenantId) return;
-      await savePlatformRuntimeEnvironmentApi({ ...payload, tenantId });
+      const { id: recordId, ...writeFields } = { ...payload, tenantId };
+      await (recordId
+        ? updatePlatformRuntimeEnvironmentApi({ ...writeFields, id: recordId })
+        : createPlatformRuntimeEnvironmentApi(writeFields));
       selectedTenantId.value = tenantId;
     } else {
-      await saveRuntimeEnvironmentApi(payload);
+      const { id: recordId, ...writeFields } = payload;
+      await (recordId
+        ? updateRuntimeEnvironmentApi({ ...writeFields, id: recordId })
+        : createRuntimeEnvironmentApi(writeFields));
     }
     message.success($t('agent-manager.common.saved'));
     editorOpen.value = false;

@@ -29,17 +29,16 @@ var sysMenuFields = []string{"id", "pid", "name", "title", "path", "component", 
 
 func systemCatalogCases() map[string]caseFunc {
 	return map[string]caseFunc{
-		"POST /admin/menu/edit":        sysEditMenuCase,
+		"POST /admin/menu/create":      sysEditMenuCase,
+		"POST /admin/menu/update":      sysEditMenuCase,
 		"POST /admin/menu/sort":        sysSortMenuCase,
 		"POST /admin/dept/sort":        sysSortDeptCase,
 		"POST /admin/member/menu/sort": sysSortMemberMenuCase,
-		"POST /admin/dict-type/edit": func(c *caseCtx, req *request) {
-			if c.variant == variantCreate {
-				req.body = map[string]any{"name": "接口巡检字典", "type": sysUnique("apisweep_dict"), "status": sysStatusEnabled}
-				return
-			}
-			id, code := sysCreateDict(c, c.env().tenant)
-			req.body = map[string]any{"id": id, "name": "接口巡检字典改名", "type": code, "status": sysStatusEnabled}
+		"POST /admin/dict-type/create": writeSystemDicttypeCase,
+		"POST /admin/dict-type/update": writeSystemDicttypeCase,
+		"POST /admin/dict-data/create": func(c *caseCtx, req *request) {
+			_, code := sysCreateDict(c, c.env().tenant)
+			req.body = map[string]any{"dictType": code, "label": "巡检字典值", "value": sysUnique("sweep"), "status": sysStatusEnabled}
 		},
 		"POST /admin/dict-type/status": func(c *caseCtx, req *request) {
 			id, _ := sysCreateDict(c, c.env().tenant)
@@ -124,7 +123,7 @@ func sysSortMenuCase(c *caseCtx, req *request) {
 // sysCreateDict 用 who 的身份新建一个巡检字典（租户的编码不能用 sys_ 开头，那是平台字典），按编码从列表里找回编号。
 func sysCreateDict(c *caseCtx, who identity) (string, string) {
 	code := sysUnique("apisweep_dict")
-	c.call("POST /admin/dict-type/edit", who, request{body: map[string]any{"name": "接口巡检字典", "type": code,
+	c.call("POST /admin/dict-type/create", who, request{body: map[string]any{"name": "接口巡检字典", "type": code,
 		"status": sysStatusEnabled}})
 	list := c.call("GET /admin/dict-type/list", who, request{query: sysPage(map[string]any{"type": code})})
 	return sysStr(sysFindRow(list.Data, "type", code)["id"]), code
@@ -222,7 +221,7 @@ func sysSortDeptCase(c *caseCtx, req *request) {
 	sysAsPlatform(c, req)
 	create := func(pid string) string {
 		name := sysUnique("排序巡检")
-		c.call("POST /admin/dept/edit", c.env().platform, request{body: map[string]any{"name": name, "pid": pid, "status": sysStatusEnabled}})
+		c.call("POST /admin/dept/create", c.env().platform, request{body: map[string]any{"name": name, "pid": pid, "status": sysStatusEnabled}})
 		tree := c.call("GET /admin/dept/list", c.env().platform, request{})
 		return sysStr(sysFindRow(tree.Data, "name", name)["id"])
 	}
@@ -234,7 +233,7 @@ func sysSortDeptCase(c *caseCtx, req *request) {
 func sysSortMemberMenuCase(c *caseCtx, req *request) {
 	create := func(pid string) string {
 		name := sysUnique("order")
-		result := c.call("POST /admin/member/menu/save", c.env().tenant, request{body: map[string]any{"name": name, "path": "/" + name, "menuType": "menu", "pid": pid, "status": sysStatusEnabled}})
+		result := c.call("POST /admin/member/menu/create", c.env().tenant, request{body: map[string]any{"name": name, "path": "/" + name, "menuType": "menu", "pid": pid, "status": sysStatusEnabled}})
 		return bizText(bizDataOf(result)["id"])
 	}
 	who := c.env().tenant
@@ -256,4 +255,13 @@ func (s *sweep) checkReferenceOptions(t *testing.T) {
 	if len(items) != 2 || sysFindRow(items, "id", first) == nil || sysFindRow(items, "id", second) == nil {
 		t.Errorf("reference lookup failed to return exactly the two selected dictionaries, code=%d size=%d", choices.Code, len(items))
 	}
+}
+
+func writeSystemDicttypeCase(c *caseCtx, req *request) {
+	if c.variant == variantCreate {
+		req.body = map[string]any{"name": "接口巡检字典", "type": sysUnique("apisweep_dict"), "status": sysStatusEnabled}
+		return
+	}
+	id, code := sysCreateDict(c, c.env().tenant)
+	req.body = map[string]any{"id": id, "name": "接口巡检字典改名", "type": code, "status": sysStatusEnabled}
 }

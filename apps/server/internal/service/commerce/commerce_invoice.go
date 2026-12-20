@@ -71,7 +71,7 @@ func normalizeCommerceInvoiceFile(attachmentIDValue string, fileURL string) (int
 	return attachmentId, fileURL, nil
 }
 
-func (s *sCommerce) InvoiceList(ctx context.Context, req *model.CommerceInvoiceListInput) (*model.CommerceInvoiceListOutput, error) {
+func (s *Service) InvoiceList(ctx context.Context, req *model.CommerceInvoiceListInput) (*model.CommerceInvoiceListOutput, error) {
 	query := pgmodel.Public(ctx, dao.TenantInvoice).As("i").WhereNull("i.deleted_at")
 	if req.TenantId != "" {
 		query = query.Where("i.tenant_id", req.TenantId)
@@ -103,7 +103,7 @@ func (s *sCommerce) InvoiceList(ctx context.Context, req *model.CommerceInvoiceL
 	return &model.CommerceInvoiceListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoiceApplyInput) (*model.CommerceInvoiceApplyOutput, error) {
+func (s *Service) InvoiceApply(ctx context.Context, req *model.CommerceInvoiceApplyInput) (*model.CommerceInvoiceApplyOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
@@ -151,7 +151,7 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoice
 	return &model.CommerceInvoiceApplyOutput{Id: id}, nil
 }
 
-func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoiceStatusInput) (*model.CommerceInvoiceStatusOutput, error) {
+func (s *Service) InvoiceStatus(ctx context.Context, req *model.CommerceInvoiceStatusInput) (*model.CommerceInvoiceStatusOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}

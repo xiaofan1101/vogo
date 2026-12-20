@@ -28,13 +28,17 @@ type ConfigCenterAppListOutput struct {
 	Total int
 }
 
-type ConfigCenterAppSaveInput struct {
-	Id          int64
+type ConfigCenterAppCreateInput struct {
 	AppId       string
 	Name        string
 	Owner       string
 	Description string
 	Status      int
+}
+
+type ConfigCenterAppUpdateInput struct {
+	Id int64
+	ConfigCenterAppCreateInput
 }
 
 type ConfigCenterEnvironmentItem struct {
@@ -47,14 +51,18 @@ type ConfigCenterEnvironmentItem struct {
 	Sort            int
 }
 
-type ConfigCenterEnvironmentSaveInput struct {
-	Id              int64
+type ConfigCenterEnvironmentCreateInput struct {
 	AppId           int64
 	Code            string
 	Name            string
 	RequireApproval bool
 	Status          int
 	Sort            int
+}
+
+type ConfigCenterEnvironmentUpdateInput struct {
+	Id int64
+	ConfigCenterEnvironmentCreateInput
 }
 
 type ConfigCenterClusterItem struct {
@@ -67,14 +75,18 @@ type ConfigCenterClusterItem struct {
 	Sort          int
 }
 
-type ConfigCenterClusterSaveInput struct {
-	Id            int64
+type ConfigCenterClusterCreateInput struct {
 	EnvironmentId int64
 	Code          string
 	Name          string
 	DataCenter    string
 	Status        int
 	Sort          int
+}
+
+type ConfigCenterClusterUpdateInput struct {
+	Id int64
+	ConfigCenterClusterCreateInput
 }
 
 type ConfigCenterNamespaceItem struct {
@@ -94,14 +106,18 @@ type ConfigCenterNamespaceItem struct {
 	UpdatedAt            *gtime.Time
 }
 
-type ConfigCenterNamespaceSaveInput struct {
-	Id        int64
+type ConfigCenterNamespaceCreateInput struct {
 	ClusterId int64
 	Name      string
 	Format    string
 	IsPublic  bool
 	Status    int
 	Remark    string
+}
+
+type ConfigCenterNamespaceUpdateInput struct {
+	Id int64
+	ConfigCenterNamespaceCreateInput
 }
 
 type ConfigCenterNamespaceLinkItem struct {
@@ -115,12 +131,16 @@ type ConfigCenterNamespaceLinkItem struct {
 	Status              int
 }
 
-type ConfigCenterNamespaceLinkSaveInput struct {
-	Id                int64
+type ConfigCenterNamespaceLinkCreateInput struct {
 	TargetClusterId   int64
 	SourceNamespaceId int64
 	NamespaceName     string
 	Status            int
+}
+
+type ConfigCenterNamespaceLinkUpdateInput struct {
+	Id int64
+	ConfigCenterNamespaceLinkCreateInput
 }
 
 type ConfigCenterItem struct {
@@ -136,8 +156,7 @@ type ConfigCenterItem struct {
 	ChangeType string
 }
 
-type ConfigCenterItemSaveInput struct {
-	Id          int64
+type ConfigCenterItemCreateInput struct {
 	NamespaceId int64
 	Key         string
 	Value       string
@@ -146,6 +165,11 @@ type ConfigCenterItemSaveInput struct {
 	KeepSecret  bool
 	Status      int
 	Remark      string
+}
+
+type ConfigCenterItemUpdateInput struct {
+	Id int64
+	ConfigCenterItemCreateInput
 }
 
 type ConfigCenterItemSyncTarget struct {

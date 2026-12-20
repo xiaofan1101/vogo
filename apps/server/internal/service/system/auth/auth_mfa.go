@@ -110,7 +110,7 @@ func claimLoginMfaTicket(ctx context.Context, ticket string) (loginMfaClaim, err
 
 // VerifyLoginMfa 是登录第二步：凭第一步的票据和 6 位动态码或一个恢复码签发令牌。
 // 票据最多尝试 LoginMfaMaxAttempts 次、成功即作废；动态码错误写入登录日志并计入账号 + IP 的登录失败锁定。
-func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res *model.LoginOutput, err error) {
+func (s *Service) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res *model.LoginOutput, err error) {
 	if err = systemcredential.LoginRate(ctx, "", "mfa", "", systemcredential.LocalLoginIPLimit, 0); err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 		} else if usedRecovery {
 			msg = LoginMfaRecoveryKey
 		}
-		if logErr := systemauditlog.LoginLog().Record(ctx, claim.tenantId, claim.userId, claim.username, err == nil, msg); logErr != nil {
+		if logErr := s.loginLogSvc.Record(ctx, claim.tenantId, claim.userId, claim.username, err == nil, msg); logErr != nil {
 			g.Log().Warningf(ctx, "写入登录日志失败 error=%s", safelog.DiagnosticError(logErr))
 		}
 	}()
@@ -191,7 +191,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 // 这张票据的次数用完时立即作废，前端回到登录入口。
 func recordLoginMfaFailure(ctx context.Context, claim loginMfaClaim) error {
 	g.Log().Warningf(ctx, "后台登录二次验证失败 tenant=%s user=%d ip=%s attempt=%d", claim.tenantId, claim.userId, bizctx.ClientIP(ctx), claim.attempts)
-	if err := systemauditlog.LoginLog().Record(ctx, claim.tenantId, claim.userId, claim.username, false, systemauditlog.LoginMfaFailureKey); err != nil {
+	if err := loginLogSvc.Record(ctx, claim.tenantId, claim.userId, claim.username, false, systemauditlog.LoginMfaFailureKey); err != nil {
 		return gerror.Wrap(err, "记录登录失败失败")
 	}
 	if claim.attempts < LoginMfaMaxAttempts {
@@ -223,3 +223,5 @@ func loadLoginMfaAccountTx(ctx context.Context, tx gdb.TX, claim loginMfaClaim) 
 	}
 	return user, state, nil
 }
+
+var loginLogSvc = systemauditlog.NewLoginLogService()

@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListDateParams } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -53,8 +54,12 @@ export async function getCmsArticleListApi(
   );
 }
 
-export async function editCmsArticleApi(data: CmsApi.ArticleEditParams) {
-  return requestClient.post('/admin/cms/article/edit', data);
+export async function createCmsArticleApi(data: CreatePayload<CmsApi.ArticleEditParams>) {
+  return requestClient.post('/admin/cms/article/create', data);
+}
+
+export async function updateCmsArticleApi(data: UpdatePayload<CmsApi.ArticleEditParams>) {
+  return requestClient.post('/admin/cms/article/update', data);
 }
 
 export async function deleteCmsArticleApi(ids: string[]) {

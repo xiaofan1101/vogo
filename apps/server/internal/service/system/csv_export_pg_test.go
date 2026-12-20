@@ -18,7 +18,7 @@ import (
 	"github.com/gogf/gf/v2/util/guid"
 
 	"vogo/internal/consts"
-	controllersystem "vogo/internal/controller/admin/system"
+	exporttaskctrl "vogo/internal/controller/admin/system/exporttask"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
@@ -51,7 +51,7 @@ func insertExportMember(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, ni
 
 // exportMembersAs 以 actor 的会话导出账号含 keyword 的会员，返回去掉 BOM 的文件内容。
 func exportMembersAs(ctx context.Context, actor, version int64, keyword string) (string, error) {
-	download, _, err := memberservice.Member().ExportCSV(ctx, model.MemberCSVExportInput{Keyword: keyword, Status: -1, ActorUserId: actor, ActorSessionVersion: version})
+	download, _, err := memberservice.NewMemberService().ExportCSV(ctx, model.MemberCSVExportInput{Keyword: keyword, Status: -1, ActorUserId: actor, ActorSessionVersion: version})
 	if err != nil {
 		return "", err
 	}
@@ -163,12 +163,12 @@ func TestMemberExportTaskStagesTheMembersAsTheActorPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		id, err := exporttask.ExportTask().Create(ctx, &model.ExportTaskCreateInput{ExportType: "member", Query: map[string]any{"keyword": username},
+		id, err := exporttask.New().Create(ctx, &model.ExportTaskCreateInput{ExportType: "member", Query: map[string]any{"keyword": username},
 			ActorUserId: f.Actor, ActorSessionVersion: version})
 		if err != nil {
 			return err
 		}
-		if err := exporttask.ExportTask().ProcessQueued(ctx); err != nil {
+		if err := exporttask.New().ProcessQueued(ctx); err != nil {
 			return err
 		}
 		// ProcessQueued 逐个租户进入它的数据范围，并进了这个测试事务，跑完停在最后一个租户上；回到平台租户再读任务。
@@ -182,7 +182,7 @@ func TestMemberExportTaskStagesTheMembersAsTheActorPostgres(t *testing.T) {
 		if task.Status != "succeeded" || task.RowCount != 1 {
 			return fmt.Errorf("the member export task must succeed with the member, got status=%s rows=%d error=%s", task.Status, task.RowCount, task.Error)
 		}
-		output, err := exporttask.ExportTask().Download(ctx, id)
+		output, err := exporttask.New().Download(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -252,7 +252,7 @@ func serveExportTasksAs(t *testing.T, actor, version int64) string {
 			r.SetCtxVar(consts.CtxKeySessionVersion, version)
 			r.Middleware.Next()
 		})
-		group.Bind(controllersystem.ExportTask)
+		group.Bind(exporttaskctrl.NewV1())
 	})
 	if err := server.Start(); err != nil {
 		t.Fatal(err)
@@ -300,7 +300,7 @@ func TestMemberCSVExportPageRevalidatesTheActorAfterReadingPostgres(t *testing.T
 		return err
 	})
 	input := model.MemberCSVExportInput{Status: -1, ActorUserId: ct.Actor, ActorSessionVersion: version}
-	if _, err := memberservice.Member().ExportCSVPage(ctx, input, 1); err != nil {
+	if _, err := memberservice.NewMemberService().ExportCSVPage(ctx, input, 1); err != nil {
 		t.Fatalf("the actor's current session must read the page, got %v", err)
 	}
 
@@ -314,7 +314,7 @@ func TestMemberCSVExportPageRevalidatesTheActorAfterReadingPostgres(t *testing.T
 		_, err := tx.Exec("LOCK TABLE shared.tenant_member IN ACCESS EXCLUSIVE MODE")
 		return err
 	}, func() error {
-		_, err := memberservice.Member().ExportCSVPage(ctx, input, 1)
+		_, err := memberservice.NewMemberService().ExportCSVPage(ctx, input, 1)
 		return err
 	})
 	if err != nil {

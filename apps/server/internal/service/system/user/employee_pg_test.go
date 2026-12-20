@@ -34,17 +34,17 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		name := fmt.Sprintf("local_person_%d", snowflake.GenID())
-		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
+		if err := Default().Create(ctx, &model.UserCreateInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
 			return err
 		}
-		items, total, canManage, err := systemorg.Employee().List(ctx, model.EmployeeQuery{Keyword: name})
+		items, total, canManage, err := systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{Keyword: name})
 		if err != nil || total != 1 || len(items) != 1 || !canManage {
 			return fmt.Errorf("new local account missing from department members: total=%d error=%v", total, err)
 		}
 		if items[0].PrimaryDeptId != 2 || items[0].PrimaryMode != "manual" || items[0].PrimaryIdentityId != 0 || !items[0].Local {
 			return fmt.Errorf("a new local account must belong to the department chosen in user management, got %+v", items[0])
 		}
-		_, unassigned, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{Keyword: name, Unassigned: true})
+		_, unassigned, _, err := systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{Keyword: name, Unassigned: true})
 		if err != nil || unassigned != 0 {
 			return fmt.Errorf("a local account with a department must not be unassigned: %v", err)
 		}
@@ -55,7 +55,7 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = systemorg.Employee().SetPrimary(ctx, items[0].Id, items[0].Version, 1); err != nil {
+		if err = systemorg.NewEmployeeService().SetPrimary(ctx, items[0].Id, items[0].Version, 1); err != nil {
 			return err
 		}
 		dept, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("dept_id").Value()
@@ -66,16 +66,16 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 		if err != nil || after == version {
 			return fmt.Errorf("moving the account must invalidate its sessions: %v", err)
 		}
-		if err = systemorg.Employee().SetPrimary(ctx, items[0].Id, items[0].Version, 0); err == nil {
+		if err = systemorg.NewEmployeeService().SetPrimary(ctx, items[0].Id, items[0].Version, 0); err == nil {
 			return fmt.Errorf("stale assignment accepted")
 		}
 
 		// 用户管理里改部门或清空部门，部门管理同步。
 		for _, deptID := range []int64{3, 0} {
-			if err := User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: deptID}); err != nil {
+			if err := Default().Update(ctx, &model.UserUpdateInput{Id: userID, UserCreateInput: model.UserCreateInput{Username: name, RealName: "本地人员", Status: 1, DeptId: deptID}}); err != nil {
 				return err
 			}
-			members, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{Keyword: name})
+			members, _, _, err := systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{Keyword: name})
 			if err != nil {
 				return err
 			}
@@ -84,11 +84,11 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 				return fmt.Errorf("changing the account department to %d must move the person too, got %+v", deptID, members[0])
 			}
 		}
-		_, unassigned, _, err = systemorg.Employee().List(ctx, model.EmployeeQuery{Keyword: name, Unassigned: true})
+		_, unassigned, _, err = systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{Keyword: name, Unassigned: true})
 		if err != nil || unassigned != 1 {
 			return fmt.Errorf("an account without a department must be unassigned: %v", err)
 		}
-		if err := User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: 1}); err != nil {
+		if err := Default().Update(ctx, &model.UserUpdateInput{Id: userID, UserCreateInput: model.UserCreateInput{Username: name, RealName: "本地人员", Status: 1, DeptId: 1}}); err != nil {
 			return err
 		}
 		// 本地账号与部门管理同一规则：只能选启用的本地部门。
@@ -96,11 +96,11 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: disabled, TenantId: tenant, Pid: 1, Level: 2, TreePath: "0/1/", Name: fmt.Sprintf("停用部门%d", disabled), Status: 2}).Insert(); err != nil {
 			return err
 		}
-		err = User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: disabled})
+		err = Default().Update(ctx, &model.UserUpdateInput{Id: userID, UserCreateInput: model.UserCreateInput{Username: name, RealName: "本地人员", Status: 1, DeptId: disabled}})
 		if err == nil || !strings.Contains(err.Error(), "本地部门") {
 			return fmt.Errorf("a local account must not move into a disabled department, got %v", err)
 		}
-		if err = systemorg.Dept().Delete(ctx, []int64{1}); err == nil {
+		if err = systemorg.NewDeptService().Delete(ctx, []int64{1}); err == nil {
 			return fmt.Errorf("department with local personnel was deleted")
 		}
 		return nil
@@ -146,7 +146,7 @@ func TestEmployeeDirectoryBindingRequiresPersonnelAuthorityPostgres(t *testing.T
 			if err := bizfixture.SetActorPermissions(ctx, tx, f, scope, codes); err != nil {
 				return err
 			}
-			if err := systemidentity.IdentitySource().Bind(ctx, identityID, f.User); err == nil {
+			if err := systemidentity.New().Bind(ctx, identityID, f.User); err == nil {
 				return fmt.Errorf("binding merged personnel without all-department personnel authority")
 			}
 			var person entity.AdminEmployee
@@ -160,7 +160,7 @@ func TestEmployeeDirectoryBindingRequiresPersonnelAuthorityPostgres(t *testing.T
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:identity-source:bind", "system:dept:member-edit"}); err != nil {
 			return err
 		}
-		if err := systemidentity.IdentitySource().Bind(ctx, identityID, f.User); err != nil {
+		if err := systemidentity.New().Bind(ctx, identityID, f.User); err != nil {
 			return err
 		}
 		var person entity.AdminEmployee
@@ -201,18 +201,18 @@ func TestEmployeeRejectsForeignPeopleAndDepartmentsPostgres(t *testing.T) {
 		if err := tenancy.SetTenantScopeTx(ctx, tx, tenant); err != nil {
 			return err
 		}
-		people, total, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{Keyword: name})
+		people, total, _, err := systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{Keyword: name})
 		if err != nil || total != 0 || len(people) != 0 {
 			return fmt.Errorf("personnel search leaked another tenant: %v", err)
 		}
-		if err = systemorg.Employee().SetPrimary(ctx, other.Id, other.Version, 1); err == nil {
+		if err = systemorg.NewEmployeeService().SetPrimary(ctx, other.Id, other.Version, 1); err == nil {
 			return fmt.Errorf("assigned another tenant's person")
 		}
 		var person entity.AdminEmployee
 		if err = dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, UserId: f.User}).Scan(&person); err != nil {
 			return err
 		}
-		if err = systemorg.Employee().SetPrimary(ctx, person.Id, person.Version, deptID); err == nil {
+		if err = systemorg.NewEmployeeService().SetPrimary(ctx, person.Id, person.Version, deptID); err == nil {
 			return fmt.Errorf("assigned local person to another tenant's department")
 		}
 		return nil
@@ -224,17 +224,17 @@ func TestSettingLocalPrimaryDeptFollowsAccountEditAuthorizationPostgres(t *testi
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		name := fmt.Sprintf("guarded_person_%d", snowflake.GenID())
-		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
+		if err := Default().Create(ctx, &model.UserCreateInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {
 			return err
 		}
-		person, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{Keyword: name})
+		person, _, _, err := systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{Keyword: name})
 		if err != nil || len(person) != 1 {
 			return fmt.Errorf("local person missing: %v", err)
 		}
-		admin, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{Keyword: "admin"})
+		admin, _, _, err := systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{Keyword: "admin"})
 		if err != nil {
 			return err
 		}
@@ -247,7 +247,7 @@ func TestSettingLocalPrimaryDeptFollowsAccountEditAuthorizationPostgres(t *testi
 		if seedAdmin == nil {
 			return fmt.Errorf("seed admin missing from department members")
 		}
-		if err := systemorg.Employee().SetPrimary(ctx, seedAdmin.Id, seedAdmin.Version, 3); err == nil {
+		if err := systemorg.NewEmployeeService().SetPrimary(ctx, seedAdmin.Id, seedAdmin.Version, 3); err == nil {
 			return fmt.Errorf("a manager who is not a platform super administrator moved the super administrator")
 		}
 
@@ -258,7 +258,7 @@ func TestSettingLocalPrimaryDeptFollowsAccountEditAuthorizationPostgres(t *testi
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenant, Id: role.Int64()}).Data(do.AdminRole{FieldPermissions: gjson.New([]string{"system:user.deptId:readonly"})}).Update(); err != nil {
 			return err
 		}
-		err = systemorg.Employee().SetPrimary(ctx, person[0].Id, person[0].Version, 3)
+		err = systemorg.NewEmployeeService().SetPrimary(ctx, person[0].Id, person[0].Version, 3)
 		if err == nil || !strings.Contains(err.Error(), "deptId") {
 			return fmt.Errorf("a manager who cannot edit the account department must not change it here, got %v", err)
 		}

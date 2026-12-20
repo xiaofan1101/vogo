@@ -42,11 +42,11 @@ func TestExportTaskAcceptsTheRowLimitAndRejectsOneMorePostgres(t *testing.T) {
 		}
 
 		input := &model.ExportTaskCreateInput{ExportType: "login_log", Query: envelope.Filters, ActorUserId: f.Actor, ActorSessionVersion: version}
-		n, confirm, err := ExportTask().Preview(ctx, input)
+		n, confirm, err := New().Preview(ctx, input)
 		if err != nil || n != maxExportTaskRows || !confirm {
 			return fmt.Errorf("preview total=%d confirm=%v: %v", n, confirm, err)
 		}
-		if id, err := ExportTask().Create(ctx, input); err == nil || id != 0 {
+		if id, err := New().Create(ctx, input); err == nil || id != 0 {
 			return fmt.Errorf("missing large export confirmation accepted")
 		}
 		artifact, err := buildExportTaskFile(ctx, "login_log", envelope)
@@ -61,7 +61,7 @@ func TestExportTaskAcceptsTheRowLimitAndRejectsOneMorePostgres(t *testing.T) {
 			return err
 		}
 		input.Confirmed = true
-		if id, err := ExportTask().Create(ctx, input); err == nil || id != 0 {
+		if id, err := New().Create(ctx, input); err == nil || id != 0 {
 			return fmt.Errorf("an oversized task must never reach the queue")
 		}
 		_, err = buildExportTaskFile(ctx, "login_log", envelope)

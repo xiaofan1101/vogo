@@ -81,7 +81,7 @@ func newMfaTestAccount(t *testing.T, password string) mfaTestAccount {
 
 func (a mfaTestAccount) login(t *testing.T, client context.Context) *model.LoginOutput {
 	t.Helper()
-	out, err := systemauth.Auth().Login(client, model.LoginInput{TenantID: a.tenantID, Username: a.username, Password: a.password})
+	out, err := systemauth.New().Login(client, model.LoginInput{TenantID: a.tenantID, Username: a.username, Password: a.password})
 	if err != nil {
 		t.Fatalf("password step: %v", err)
 	}
@@ -113,13 +113,13 @@ func decodeMfaSecret(t *testing.T, encoded string) []byte {
 // enableAccountMfa 走个人中心的绑定流程开启二次验证，返回密钥、恢复码和确认时用掉的时间步。
 func enableAccountMfa(t *testing.T, account mfaTestAccount) ([]byte, []string, int64) {
 	t.Helper()
-	setup, err := systemuser.AccountMfa().Setup(account.session)
+	setup, err := systemuser.NewAccountMfaService().Setup(account.session)
 	if err != nil {
 		t.Fatal(err)
 	}
 	secret := decodeMfaSecret(t, setup.Secret)
 	step := accountmfa.StepAt(time.Now())
-	codes, err := systemuser.AccountMfa().Enable(account.session, accountmfa.CodeAt(secret, step))
+	codes, err := systemuser.NewAccountMfaService().Enable(account.session, accountmfa.CodeAt(secret, step))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,12 +143,12 @@ func loginLogCount(t *testing.T, tenantID, username, msg string) int {
 func TestAccountMfaEnableRequiresConfirmedCodePostgres(t *testing.T) {
 	requirePostgres(t)
 	account := newMfaTestAccount(t, "Mfa-Enable-5821!")
-	status, err := systemuser.AccountMfa().Status(account.session)
+	status, err := systemuser.NewAccountMfaService().Status(account.session)
 	if err != nil || status.Enabled || !status.Available {
 		t.Fatalf("a new local account must be able to bind MFA, status=%+v err=%v", status, err)
 	}
 
-	setup, err := systemuser.AccountMfa().Setup(account.session)
+	setup, err := systemuser.NewAccountMfaService().Setup(account.session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,13 +166,13 @@ func TestAccountMfaEnableRequiresConfirmedCodePostgres(t *testing.T) {
 	}
 
 	step := accountmfa.StepAt(time.Now())
-	if _, err := systemuser.AccountMfa().Enable(account.session, accountmfa.CodeAt(secret, step-5)); err == nil {
+	if _, err := systemuser.NewAccountMfaService().Enable(account.session, accountmfa.CodeAt(secret, step-5)); err == nil {
 		t.Fatal("a code outside the time window must not enable MFA")
 	}
 	if account.state(t).Enabled() {
 		t.Fatal("a rejected code must leave MFA off")
 	}
-	codes, err := systemuser.AccountMfa().Enable(account.session, accountmfa.CodeAt(secret, step))
+	codes, err := systemuser.NewAccountMfaService().Enable(account.session, accountmfa.CodeAt(secret, step))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,28 +190,28 @@ func TestAccountMfaEnableRequiresConfirmedCodePostgres(t *testing.T) {
 			}
 		}
 	}
-	status, err = systemuser.AccountMfa().Status(account.session)
+	status, err = systemuser.NewAccountMfaService().Status(account.session)
 	if err != nil || !status.Enabled || status.EnabledAt == nil || status.RecoveryCodesRemaining != len(codes) {
 		t.Fatalf("status after enabling: %+v err=%v", status, err)
 	}
-	if _, err := systemuser.AccountMfa().Setup(account.session); err == nil {
+	if _, err := systemuser.NewAccountMfaService().Setup(account.session); err == nil {
 		t.Fatal("an enabled account must disable MFA before binding a new authenticator")
 	}
 
-	if _, err := systemuser.AccountMfa().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step)); err == nil {
+	if _, err := systemuser.NewAccountMfaService().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step)); err == nil {
 		t.Fatal("the code already used to enable MFA must not be accepted again")
 	}
-	renewed, err := systemuser.AccountMfa().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step+1))
+	renewed, err := systemuser.NewAccountMfaService().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step+1))
 	if err != nil || len(renewed) != accountmfa.RecoveryCodeCount {
 		t.Fatalf("regenerate recovery codes: %d codes, err=%v", len(renewed), err)
 	}
-	if err := systemuser.AccountMfa().Disable(account.session, model.AccountMfaDisableInput{Password: "Wrong-Password-1!", Code: renewed[0]}); err == nil {
+	if err := systemuser.NewAccountMfaService().Disable(account.session, model.AccountMfaDisableInput{Password: "Wrong-Password-1!", Code: renewed[0]}); err == nil {
 		t.Fatal("disabling MFA must require the current password")
 	}
-	if err := systemuser.AccountMfa().Disable(account.session, model.AccountMfaDisableInput{Password: account.password, Code: codes[0]}); err == nil {
+	if err := systemuser.NewAccountMfaService().Disable(account.session, model.AccountMfaDisableInput{Password: account.password, Code: codes[0]}); err == nil {
 		t.Fatal("recovery codes replaced by regeneration must stop working")
 	}
-	if err := systemuser.AccountMfa().Disable(account.session, model.AccountMfaDisableInput{Password: account.password, Code: renewed[0]}); err != nil {
+	if err := systemuser.NewAccountMfaService().Disable(account.session, model.AccountMfaDisableInput{Password: account.password, Code: renewed[0]}); err != nil {
 		t.Fatalf("password plus a recovery code must disable MFA, got %v", err)
 	}
 	if cleared := account.state(t); cleared.MfaSecret != "" || cleared.MfaEnabledAt != nil || cleared.MfaLastUsedStep != 0 || len(cleared.RecoveryHashes()) != 0 {
@@ -246,7 +246,7 @@ func TestAdminLoginWithMfaTwoStepsPostgres(t *testing.T) {
 	}
 
 	verify := func(ctx context.Context, ticket, code string) (*model.LoginOutput, error) {
-		return systemauth.Auth().VerifyLoginMfa(ctx, model.LoginMfaInput{Ticket: ticket, Code: code})
+		return systemauth.New().VerifyLoginMfa(ctx, model.LoginMfaInput{Ticket: ticket, Code: code})
 	}
 	_, err = verify(client, "", accountmfa.CodeAt(secret, step+1))
 	requireErrorCode(t, err, consts.CodeMfaTicketInvalid, "missing ticket")
@@ -302,33 +302,33 @@ func TestAdminLoginMfaTicketExpiresAndLimitsAttemptsPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(20 * time.Millisecond)
-	_, err := systemauth.Auth().VerifyLoginMfa(bizfixture.LoginContextFromIP(account.tenantID), model.LoginMfaInput{Ticket: expiring.MfaTicket, Code: good})
+	_, err := systemauth.New().VerifyLoginMfa(bizfixture.LoginContextFromIP(account.tenantID), model.LoginMfaInput{Ticket: expiring.MfaTicket, Code: good})
 	requireErrorCode(t, err, consts.CodeMfaTicketInvalid, "expired ticket")
 
-	maxFailures := systemconfig.Config().RuntimeIntForTenant(context.Background(), account.tenantID, "security.login.maxFailedAttempts", 5)
+	maxFailures := systemconfig.New().RuntimeIntForTenant(context.Background(), account.tenantID, "security.login.maxFailedAttempts", 5)
 	if maxFailures < 1 || maxFailures > systemauth.LoginMfaMaxAttempts {
 		t.Fatalf("test requires 1 <= security.login.maxFailedAttempts <= %d, got %d", systemauth.LoginMfaMaxAttempts, maxFailures)
 	}
 	attacker := bizfixture.LoginContextFromIP(account.tenantID)
 	ticket := account.login(t, attacker).MfaTicket
 	for attempt := 1; attempt < systemauth.LoginMfaMaxAttempts; attempt++ {
-		_, err := systemauth.Auth().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: wrong})
+		_, err := systemauth.New().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: wrong})
 		if attempt < maxFailures {
 			requireErrorCode(t, err, consts.CodePasswordWrong, fmt.Sprintf("wrong code %d", attempt))
 		} else if err == nil {
 			t.Fatalf("wrong code %d must be rejected", attempt)
 		}
 	}
-	_, err = systemauth.Auth().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: wrong})
+	_, err = systemauth.New().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: wrong})
 	if err == nil {
 		t.Fatal("the last attempt with a wrong code must be rejected")
 	}
-	_, err = systemauth.Auth().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: good})
+	_, err = systemauth.New().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: good})
 	requireErrorCode(t, err, consts.CodeMfaTicketInvalid, "ticket after the attempt limit")
 	if count := loginLogCount(t, account.tenantID, account.username, systemauditlog.LoginMfaFailureKey); count < maxFailures {
 		t.Fatalf("every wrong code must be logged as a failure, got %d", count)
 	}
-	if _, err := systemauth.Auth().Login(attacker, model.LoginInput{TenantID: account.tenantID, Username: account.username, Password: account.password}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
+	if _, err := systemauth.New().Login(attacker, model.LoginInput{TenantID: account.tenantID, Username: account.username, Password: account.password}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 		t.Fatalf("wrong second-step codes must count toward the account + IP lock, got %v", err)
 	}
 	if out := account.login(t, bizfixture.LoginContextFromIP(account.tenantID)); !out.MfaRequired {
@@ -354,7 +354,7 @@ func seedAccountMfaTx(ctx context.Context, tx gdb.TX, tenantID string, userID in
 }
 
 func requireAdminMfaTx(ctx context.Context, tx gdb.TX, tenantID string) error {
-	return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
+	return systemconfig.New().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
 		TenantId: tenantID, Key: systemconfig.AdminMfaRequiredKey, Value: "true", Name: "要求后台账号开启二次验证", Group: "security", Type: "boolean",
 	})
 }

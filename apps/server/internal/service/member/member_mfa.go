@@ -61,11 +61,11 @@ func withPortalMemberMfa(ctx context.Context, auth model.MemberPortalAuthenticat
 
 // TenantMfaRequiredTx 即使已有单账号要求，也要单独返回租户策略，避免把租户策略误显示成个人开关。
 func TenantMfaRequiredTx(ctx context.Context, tx gdb.TX, tenant string) bool {
-	return systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenant, systemconfig.MemberMfaRequiredKey, false)
+	return configSvc.RuntimeBoolForTenantTx(ctx, tx, tenant, systemconfig.MemberMfaRequiredKey, false)
 }
 
 // MfaStatus 返回当前会员的二次验证状态和剩余恢复码个数。
-func (s *sMemberAuth) MfaStatus(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberMfaStatus, error) {
+func (s *MemberAuthService) MfaStatus(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberMfaStatus, error) {
 	var out model.MemberMfaStatus
 	err := withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 		subject := memberMfaSubject(member)
@@ -77,7 +77,7 @@ func (s *sMemberAuth) MfaStatus(ctx context.Context, auth model.MemberPortalAuth
 
 // MfaSetup 生成新的 TOTP 密钥并保存为待确认的绑定，返回验证器扫码用的链接和可手动输入的密钥。
 // 用一次动态码确认（MfaEnable）后才真正开启；已开启时要先关闭才能换绑。
-func (s *sMemberAuth) MfaSetup(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberMfaSetup, error) {
+func (s *MemberAuthService) MfaSetup(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberMfaSetup, error) {
 	var out model.MemberMfaSetup
 	err := withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 		if memberMfaSubject(member).Enabled() {
@@ -92,7 +92,7 @@ func (s *sMemberAuth) MfaSetup(ctx context.Context, auth model.MemberPortalAuthe
 		if err := updateMemberMfaTx(ctx, tx, member.TenantId, member.Id, data); err != nil {
 			return err
 		}
-		issuer := strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, member.TenantId, systemconfig.BrandSystemNameKey, "Vogo"))
+		issuer := strings.TrimSpace(s.configSvc.RuntimeStringForTenantTx(ctx, tx, member.TenantId, systemconfig.BrandSystemNameKey, "Vogo"))
 		if issuer == "" {
 			issuer = "Vogo"
 		}
@@ -107,7 +107,7 @@ func (s *sMemberAuth) MfaSetup(ctx context.Context, auth model.MemberPortalAuthe
 }
 
 // MfaEnable 用一次动态码确认待绑定的密钥并开启二次验证，返回 10 个恢复码（只显示这一次，服务端只存哈希）。
-func (s *sMemberAuth) MfaEnable(ctx context.Context, auth model.MemberPortalAuthenticatedInput, code string) ([]string, error) {
+func (s *MemberAuthService) MfaEnable(ctx context.Context, auth model.MemberPortalAuthenticatedInput, code string) ([]string, error) {
 	if err := memberAuthRate(ctx, auth.TenantId, "mfa-manage", strconv.FormatInt(auth.MemberId, 10), memberMfaManageLimit, memberMfaManageWindowSeconds); err != nil {
 		return nil, err
 	}
@@ -144,7 +144,7 @@ func (s *sMemberAuth) MfaEnable(ctx context.Context, auth model.MemberPortalAuth
 }
 
 // MfaDisable 关闭二次验证：要提交一个动态码或恢复码，证明验证器（或恢复码）还在本人手里。关闭后让其他会话失效。
-func (s *sMemberAuth) MfaDisable(ctx context.Context, auth model.MemberPortalAuthenticatedInput, code string) error {
+func (s *MemberAuthService) MfaDisable(ctx context.Context, auth model.MemberPortalAuthenticatedInput, code string) error {
 	if err := memberAuthRate(ctx, auth.TenantId, "mfa-manage", strconv.FormatInt(auth.MemberId, 10), memberMfaManageLimit, memberMfaManageWindowSeconds); err != nil {
 		return err
 	}
@@ -178,7 +178,7 @@ func (s *sMemberAuth) MfaDisable(ctx context.Context, auth model.MemberPortalAut
 }
 
 // MfaRegenerateRecoveryCodes 用动态码确认后作废全部旧恢复码，返回新的 10 个（只显示这一次）。
-func (s *sMemberAuth) MfaRegenerateRecoveryCodes(ctx context.Context, auth model.MemberPortalAuthenticatedInput, code string) ([]string, error) {
+func (s *MemberAuthService) MfaRegenerateRecoveryCodes(ctx context.Context, auth model.MemberPortalAuthenticatedInput, code string) ([]string, error) {
 	if err := memberAuthRate(ctx, auth.TenantId, "mfa-manage", strconv.FormatInt(auth.MemberId, 10), memberMfaManageLimit, memberMfaManageWindowSeconds); err != nil {
 		return nil, err
 	}
@@ -211,7 +211,7 @@ func (s *sMemberAuth) MfaRegenerateRecoveryCodes(ctx context.Context, auth model
 
 // ResetMfa 是商家后台「会员管理」的「重置二次验证」：会员丢了验证器又没有恢复码时使用。与重置会员密码相同的数据范围检查；
 // 清空后让该会员的全部会话失效，并给会员发一条站内消息。会员没有二次验证时什么也不做。
-func (s *sMember) ResetMfa(ctx context.Context, id int64, operatorCode string) error {
+func (s *MemberService) ResetMfa(ctx context.Context, id int64, operatorCode string) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	if id <= 0 {
 		return inputerror.Invalid("member.member_required")

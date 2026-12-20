@@ -38,7 +38,7 @@ func TestManualTriggerRejectsWhenTenantActiveExecutionQuotaIsFullPostgres(t *tes
 		if err = insertActiveExecutionsTx(ctx, tx, snowflake.GenID(), environment, maxTenantActiveExecutions, 0); err != nil {
 			return err
 		}
-		if _, err = JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor}); err == nil {
+		if _, err = Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor}); err == nil {
 			return errors.New("manual trigger created an execution beyond the tenant active execution quota")
 		} else if !strings.Contains(err.Error(), "上限") {
 			return fmt.Errorf("quota rejection must explain the limit, got %v", err)
@@ -73,10 +73,10 @@ func TestManualTriggerRejectsWhenTenantActiveShardQuotaWouldOverflowPostgres(t *
 		if err != nil {
 			return err
 		}
-		if _, err = JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: tooLarge, OperatorId: f.Actor}); err == nil {
+		if _, err = Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: tooLarge, OperatorId: f.Actor}); err == nil {
 			return errors.New("trigger overflowed the tenant active shard quota")
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: fits, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: fits, OperatorId: f.Actor})
 		if err != nil {
 			return fmt.Errorf("a trigger that exactly fills the shard quota must succeed: %w", err)
 		}
@@ -114,7 +114,7 @@ func TestScheduledCatchUpSkipsWhenTenantQuotaIsFullPostgres(t *testing.T) {
 		if err = insertActiveExecutionsTx(ctx, tx, snowflake.GenID(), environment, maxTenantActiveExecutions, 0); err != nil {
 			return err
 		}
-		if err = JobCenter().scheduleDueJobsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
+		if err = Default().scheduleDueJobsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
 			return fmt.Errorf("an over-quota tenant must not fail the scheduler tick: %w", err)
 		}
 		count, err := countJobExecutionsTx(ctx, tx, job)
@@ -146,7 +146,7 @@ func TestStaleQueuedAttemptsExpireAndBecomeRetainablePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -155,7 +155,7 @@ func TestStaleQueuedAttemptsExpireAndBecomeRetainablePostgres(t *testing.T) {
 			Data(do.JobExecutionAttempt{AvailableAt: gtime.New(now.Add(-queuedAttemptExpiry - time.Minute))}).Update(); err != nil {
 			return err
 		}
-		if err = JobCenter().expireStaleQueuedAttemptsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
+		if err = Default().expireStaleQueuedAttemptsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
 			return err
 		}
 		var execution entity.JobExecution

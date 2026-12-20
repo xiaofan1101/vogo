@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "لا ترسل معرّفًا عند إنشاء سجل",
   "common.batch_id_invalid": "تحتوي العملية المجمّعة على معرّف غير صالح",
   "common.batch_ids_required": "يرجى اختيار عنصر واحد على الأقل",
   "common.batch_limit": "تدعم العملية المجمّعة الواحدة 100 عنصر كحد أقصى",

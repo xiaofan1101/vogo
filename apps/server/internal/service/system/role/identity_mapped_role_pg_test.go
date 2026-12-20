@@ -49,14 +49,14 @@ func setupMappedRoleFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture
 }
 
 // editMappedRole 编辑角色，未改动的部分按原样提交。
-func editMappedRole(ctx context.Context, mf mappedRoleFixture, change func(*model.RoleEditInput)) error {
+func editMappedRole(ctx context.Context, mf mappedRoleFixture, change func(*model.RoleUpdateInput)) error {
 	role, err := dao.AdminRole.Ctx(ctx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Id: mf.role}).Fields("name,code,data_scope,status").One()
 	if err != nil {
 		return err
 	}
-	req := &model.RoleEditInput{Id: mf.role, Name: role["name"].String(), Code: role["code"].String(), DataScope: role["data_scope"].Int(), Status: role["status"].Int()}
+	req := &model.RoleUpdateInput{Id: mf.role, RoleCreateInput: model.RoleCreateInput{Name: role["name"].String(), Code: role["code"].String(), DataScope: role["data_scope"].Int(), Status: role["status"].Int()}}
 	change(req)
-	return Role().Edit(ctx, req)
+	return New().Update(ctx, req)
 }
 
 // 映射会把角色授给身份源所有匹配的账号，包括此刻不是成员、已过期或以后才匹配的账号，成员范围检查数不到它们。
@@ -67,19 +67,19 @@ func TestExpandingAMappedRoleRequiresAllDataScopePostgres(t *testing.T) {
 		action func(context.Context, gdb.TX, mappedRoleFixture) error
 	}{
 		{"add a menu", func(ctx context.Context, _ gdb.TX, mf mappedRoleFixture) error {
-			return editMappedRole(ctx, mf, func(req *model.RoleEditInput) { req.MenuIds = []int64{mf.menu} })
+			return editMappedRole(ctx, mf, func(req *model.RoleUpdateInput) { req.MenuIds = []int64{mf.menu} })
 		}},
 		{"widen the data scope", func(ctx context.Context, _ gdb.TX, mf mappedRoleFixture) error {
-			return editMappedRole(ctx, mf, func(req *model.RoleEditInput) { req.DataScope = systemaccess.DataScopeDept })
+			return editMappedRole(ctx, mf, func(req *model.RoleUpdateInput) { req.DataScope = systemaccess.DataScopeDept })
 		}},
 		{"loosen a field", func(ctx context.Context, _ gdb.TX, mf mappedRoleFixture) error {
-			return editMappedRole(ctx, mf, func(req *model.RoleEditInput) { req.FieldPermissions = []string{} })
+			return editMappedRole(ctx, mf, func(req *model.RoleUpdateInput) { req.FieldPermissions = []string{} })
 		}},
 		{"re-enable it", func(ctx context.Context, tx gdb.TX, mf mappedRoleFixture) error {
 			if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Id: mf.role}).Data(do.AdminRole{Status: consts.StatusDisabled}).Update(); err != nil {
 				return err
 			}
-			return Role().SetStatus(ctx, []int64{mf.role}, consts.StatusEnabled)
+			return New().SetStatus(ctx, []int64{mf.role}, consts.StatusEnabled)
 		}},
 	}
 	for _, tc := range cases {
@@ -113,7 +113,7 @@ func TestExpandingAMappedRoleRequiresAllDataScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := editMappedRole(ctx, mf, func(req *model.RoleEditInput) {
+		if err := editMappedRole(ctx, mf, func(req *model.RoleUpdateInput) {
 			req.FieldPermissions = []string{"system:user.realName:hidden", "system:user.username:hidden"}
 		}); err != nil {
 			return fmt.Errorf("narrowing a mapped role must stay allowed, got %v", err)

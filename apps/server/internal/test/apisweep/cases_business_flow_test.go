@@ -25,18 +25,22 @@ func bizTenantAdminRoleID(c *caseCtx) string {
 		ORDER BY role_id LIMIT 1`, testTenant, tenantAdminID)
 }
 
-// bizSaveFlowDefinition 保存一个能发布的流程草稿：一个必填字段、一个指定用户审批的节点，发起角色是管理员的角色。
-func bizSaveFlowDefinition(c *caseCtx) string {
+// bizFlowDefinitionBody 构造可发布的流程草稿，发起角色是管理员的角色。
+func bizFlowDefinitionBody(c *caseCtx) map[string]any {
 	n := bizSeq()
 	config := map[string]any{
 		"fields": []any{map[string]any{"key": "reason", "label": "原因", "type": "text", "required": true}},
 		"steps": []any{map[string]any{"key": "approve", "name": "审批", "kind": "approval", "mode": "any",
 			"assigneeType": "users", "userIds": []any{bizFlowAssignee(c)}, "roleIds": []any{}, "dueHours": 24}},
 	}
-	res := c.call("POST /admin/flow-center/definitions/save", c.env().tenant, request{body: map[string]any{
+	return map[string]any{
 		"code": fmt.Sprintf("apisweep_flow_%d", n), "name": fmt.Sprintf("接口巡检流程%d", n), "category": "巡检",
 		"description": "接口巡检新建的流程", "enabled": true, "config": config, "roleIds": []any{bizTenantAdminRoleID(c)},
-	}})
+	}
+}
+
+func bizSaveFlowDefinition(c *caseCtx) string {
+	res := c.call("POST /admin/flow-center/definitions/create", c.env().tenant, request{body: bizFlowDefinitionBody(c)})
 	return bizText(bizDataOf(res)["id"])
 }
 
@@ -64,6 +68,9 @@ func bizStartedFlow(c *caseCtx) string {
 
 func init() {
 	registerCases(map[string]caseFunc{
+		"POST /admin/flow-center/definitions/create": func(c *caseCtx, req *request) {
+			req.body = bizFlowDefinitionBody(c)
+		},
 		"POST /admin/flow-center/definitions/publish": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"id": bizSaveFlowDefinition(c), "revision": bizFlowRevisionNew}
 		},
@@ -83,7 +90,7 @@ func init() {
 				"revision": instance["revision"]}
 		},
 		// 委托要有起止时间（一年以内）和当前版本号。
-		"POST /admin/flow-center/delegation/save": func(c *caseCtx, req *request) {
+		"POST /admin/flow-center/delegation/update": func(c *caseCtx, req *request) {
 			current := bizDataOf(c.call("GET /admin/flow-center/delegation", c.env().tenant, request{}))
 			now := time.Now().UTC()
 			req.body = map[string]any{"delegateId": bizFlowAssignee(c), "startsAt": now.Format(time.RFC3339),
@@ -94,14 +101,14 @@ func init() {
 
 // ---- 会员 ----
 
-// bizNewMember 新建一个会员并按用户名查出编号：重置密码只在巡检自己建的会员上做。
-func bizNewMember(c *caseCtx) string {
+// bizNewMember 新建一个会员并按用户名查出编号。修改、重置密码只在巡检自己建的会员上做。
+func bizNewMember(c *caseCtx) portalMember {
 	username := fmt.Sprintf("apisweep_m%d", bizSeq())
-	c.call("POST /admin/member/edit", c.env().tenant, request{body: map[string]any{
+	c.call("POST /admin/member/create", c.env().tenant, request{body: map[string]any{
 		"username": username, "password": sweepPassword, "nickname": "接口巡检会员", "status": bizStatusEnabled,
 	}})
 	res := c.call("GET /admin/member/list", c.env().tenant, request{query: bizPageQuery(map[string]any{"keyword": username})})
-	return bizFirstField(res, "id")
+	return portalMember{id: bizFirstField(res, "id"), username: username}
 }
 
 // bizPlatformOAuthAppBody 是平台第三方登录应用（GitHub）：客户端编号每次不同，身份命名空间不会和已有应用冲突。
@@ -112,7 +119,7 @@ func bizPlatformOAuthAppBody() map[string]any {
 }
 
 func bizNewPlatformOAuthApp(c *caseCtx) string {
-	res := c.call("POST /admin/member/oauth/platform/apps/save", c.env().platform, request{body: bizPlatformOAuthAppBody()})
+	res := c.call("POST /admin/member/oauth/platform/apps/create", c.env().platform, request{body: bizPlatformOAuthAppBody()})
 	return bizText(bizDataOf(res)["id"])
 }
 
@@ -128,17 +135,21 @@ const bizOauthNewVersion = 1
 
 func init() {
 	registerCases(map[string]caseFunc{
+		"POST /admin/member/update": func(c *caseCtx, req *request) {
+			member := bizNewMember(c)
+			req.body = map[string]any{"id": member.id, "username": member.username, "nickname": "接口巡检修改会员", "status": bizStatusEnabled}
+		},
 		// 有菜单授权的分组不能删：删一个巡检新建、没有菜单的分组。
 		"POST /admin/member/group/delete": func(c *caseCtx, req *request) {
 			n := bizSeq()
-			res := c.call("POST /admin/member/group/save", c.env().tenant, request{body: map[string]any{
+			res := c.call("POST /admin/member/group/create", c.env().tenant, request{body: map[string]any{
 				"name": fmt.Sprintf("接口巡检分组%d", n), "code": fmt.Sprintf("apisweep_group_%d", n), "status": bizStatusEnabled,
 			}})
 			req.body = map[string]any{"ids": []any{bizText(bizDataOf(res)["id"])}}
 		},
 		// 发布一条巡检新建的草稿通知（发给全部会员），状态只接受 1、2。
 		"POST /admin/member/notice/status": func(c *caseCtx, req *request) {
-			res := c.call("POST /admin/member/notice/save", c.env().tenant, request{body: map[string]any{
+			res := c.call("POST /admin/member/notice/create", c.env().tenant, request{body: map[string]any{
 				"title": fmt.Sprintf("接口巡检会员通知%d", bizSeq()), "content": "接口巡检发布的会员通知", "targetType": "all",
 				"status": bizStatusDisabled,
 			}})
@@ -147,48 +158,32 @@ func init() {
 		"POST /admin/member/points/adjust": func(_ *caseCtx, req *request) {
 			req.body["requestId"] = bizRequestKey()
 		},
-		"GET /admin/member/security": func(c *caseCtx, req *request) { req.query = map[string]any{"id": bizNewMember(c)} },
+		"GET /admin/member/security": func(c *caseCtx, req *request) { req.query = map[string]any{"id": bizNewMember(c).id} },
 		"POST /admin/member/security": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"ids": []any{bizNewMember(c)}, "action": "require"}
+			req.body = map[string]any{"ids": []any{bizNewMember(c).id}, "action": "require"}
 		},
 		"POST /admin/member/reset-mfa": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": bizNewMember(c)}
+			req.body = map[string]any{"id": bizNewMember(c).id}
 			sysStepUp(c, req, c.env().tenant)
 		},
 		"POST /admin/member/reset-password": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": bizNewMember(c), "password": sweepPassword}
+			req.body = map[string]any{"id": bizNewMember(c).id, "password": sweepPassword}
 		},
 		// 原样存回当前配置（保持停用，不需要短信渠道和模板）：版本号要和读到的一致。
-		"POST /admin/member/sms-login/config/save": func(c *caseCtx, req *request) {
+		"POST /admin/member/sms-login/config/update": func(c *caseCtx, req *request) {
 			config := bizDataOf(c.call("GET /admin/member/sms-login/config", c.env().tenant, request{}))
 			config["enabled"] = false
 			req.body = config
 		},
 		// 平台应用只能由平台管理员维护：编辑填法改一个刚建的应用（带版本号），新建填法建一个新的。
-		"POST /admin/member/oauth/platform/apps/save": func(c *caseCtx, req *request) {
-			req.as = &c.env().platform
-			body := bizPlatformOAuthAppBody()
-			if c.variant == variantUpdate {
-				body["id"], body["version"] = bizNewPlatformOAuthApp(c), bizOauthNewVersion
-				body["name"] = "接口巡检 GitHub 应用（已编辑）"
-			}
-			req.body = body
-		},
+		"POST /admin/member/oauth/platform/apps/create": writeMemberPlatformappsCase,
+		"POST /admin/member/oauth/platform/apps/update": writeMemberPlatformappsCase,
 		"POST /admin/member/oauth/platform/grant": func(c *caseCtx, req *request) {
 			req.as = &c.env().platform
 			req.body = map[string]any{"appId": bizNewPlatformOAuthApp(c), "tenantId": testTenant, "enabled": true}
 		},
-		"POST /admin/member/oauth/providers/save": func(c *caseCtx, req *request) {
-			body := bizTenantOAuthProviderBody()
-			if c.variant == variantUpdate {
-				created := bizTenantOAuthProviderBody()
-				res := c.call("POST /admin/member/oauth/providers/save", c.env().tenant, request{body: created})
-				body = created
-				body["id"], body["version"] = bizText(bizDataOf(res)["id"]), bizOauthNewVersion
-				body["clientSecret"] = ""
-			}
-			req.body = body
-		},
+		"POST /admin/member/oauth/providers/create": writeMemberProvidersCase,
+		"POST /admin/member/oauth/providers/update": writeMemberProvidersCase,
 	})
 }
 
@@ -208,7 +203,7 @@ func bizAlertRuleBody() map[string]any {
 }
 
 func bizNewAlertRule(c *caseCtx) string {
-	res := c.call("POST /admin/monitor/alert-rules/save", c.env().tenant, request{body: bizAlertRuleBody()})
+	res := c.call("POST /admin/monitor/alert-rules/create", c.env().tenant, request{body: bizAlertRuleBody()})
 	return bizText(bizDataOf(res)["id"])
 }
 
@@ -220,13 +215,8 @@ func bizAlertIncidentWith(c *caseCtx, status string) string {
 
 func init() {
 	registerCases(map[string]caseFunc{
-		"POST /admin/monitor/alert-rules/save": func(c *caseCtx, req *request) {
-			body := bizAlertRuleBody()
-			if c.variant == variantUpdate {
-				body["id"] = bizNewAlertRule(c)
-			}
-			req.body = body
-		},
+		"POST /admin/monitor/alert-rules/create": writeMonitorAlertruleCase,
+		"POST /admin/monitor/alert-rules/update": writeMonitorAlertruleCase,
 		"POST /admin/monitor/alert-rules/status": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"ids": []any{bizNewAlertRule(c)}, "status": bizStatusDisabled}
 		},
@@ -247,4 +237,35 @@ func init() {
 			req.body = map[string]any{"id": bizAlertIncidentWith(c, "acknowledged")}
 		},
 	})
+}
+
+func writeMemberPlatformappsCase(c *caseCtx, req *request) {
+	req.as = &c.env().platform
+	body := bizPlatformOAuthAppBody()
+	if c.variant == variantUpdate {
+		created := c.call("POST /admin/member/oauth/platform/apps/create", c.env().platform, request{body: body})
+		body["id"], body["version"] = bizText(bizDataOf(created)["id"]), bizOauthNewVersion
+		body["name"] = "接口巡检 GitHub 应用（已编辑）"
+	}
+	req.body = body
+}
+
+func writeMemberProvidersCase(c *caseCtx, req *request) {
+	body := bizTenantOAuthProviderBody()
+	if c.variant == variantUpdate {
+		created := bizTenantOAuthProviderBody()
+		res := c.call("POST /admin/member/oauth/providers/create", c.env().tenant, request{body: created})
+		body = created
+		body["id"], body["version"] = bizText(bizDataOf(res)["id"]), bizOauthNewVersion
+		body["clientSecret"] = ""
+	}
+	req.body = body
+}
+
+func writeMonitorAlertruleCase(c *caseCtx, req *request) {
+	body := bizAlertRuleBody()
+	if c.variant == variantUpdate {
+		body["id"] = bizNewAlertRule(c)
+	}
+	req.body = body
 }

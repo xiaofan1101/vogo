@@ -52,7 +52,7 @@ func samlSigningCertChanged(old, next directory.Config) bool {
 	return strings.TrimSpace(old.Federation.SAML.IDPCert) != strings.TrimSpace(next.Federation.SAML.IDPCert)
 }
 
-func (s *sIdentitySource) Metadata(ctx context.Context, id int64) (string, error) {
+func (s *Service) Metadata(ctx context.Context, id int64) (string, error) {
 	if err := identityPermission(ctx, "list"); err != nil {
 		return "", err
 	}
@@ -74,7 +74,7 @@ func (s *sIdentitySource) Metadata(ctx context.Context, id int64) (string, error
 // ACS accepts the IdP's cross-site form, but does not create a login session.
 // The validated identity is sealed to a pending ticket; its browser cookie must
 // subsequently be presented on our same-origin callback endpoint.
-func (s *sIdentitySource) SAMLACS(ctx context.Context, state, response string) (string, error) {
+func (s *Service) SAMLACS(ctx context.Context, state, response string) (string, error) {
 	if len(state) != 64 || len(response) == 0 || len(response) > directory.MaxSAMLResponse {
 		return "", directory.ErrCredentials
 	}

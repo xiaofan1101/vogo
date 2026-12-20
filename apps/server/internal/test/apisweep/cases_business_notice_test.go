@@ -24,7 +24,7 @@ func bizNoticeIDByTitle(c *caseCtx, title string) string {
 func bizNewNotice(c *caseCtx, status int) string {
 	body := bizNoticeBody()
 	body["status"] = status
-	c.call("POST /admin/notice/edit", c.env().tenant, request{body: body})
+	c.call("POST /admin/notice/create", c.env().tenant, request{body: body})
 	return bizNoticeIDByTitle(c, bizText(body["title"]))
 }
 
@@ -39,7 +39,7 @@ func bizEmailChannelBody() map[string]any {
 // 别的模块（角色成员、用户状态）的自动填法会取到这个员工。
 func bizNewUserWithoutEmail(c *caseCtx) (string, string) {
 	username := fmt.Sprintf("apisweep_u%d", bizSeq())
-	c.call("POST /admin/user/edit", c.env().tenant, request{body: map[string]any{
+	c.call("POST /admin/user/create", c.env().tenant, request{body: map[string]any{
 		"username": username, "password": sweepPassword, "realName": "接口巡检通知", "status": bizStatusEnabled,
 	}})
 	return c.value("SELECT id FROM shared.admin_user WHERE tenant_id = $1 AND username = $2", testTenant, username), username
@@ -48,13 +48,13 @@ func bizNewUserWithoutEmail(c *caseCtx) (string, string) {
 // bizFailedEmailDelivery 造一条「明确失败」的邮件投递再让它可以重试：给没有邮箱的员工发邮件通知，投递在发布时就记为
 // 失败（缺少地址）；再给他补上邮箱，重试时用新地址重新排队。投递 worker 不用启动。
 func bizFailedEmailDelivery(c *caseCtx) string {
-	c.call("POST /admin/notification-center/channels/save", c.env().tenant, request{body: bizEmailChannelBody()})
+	c.call("POST /admin/notification-center/channels/update", c.env().tenant, request{body: bizEmailChannelBody()})
 	userID, username := bizNewUserWithoutEmail(c)
 	notice := bizNoticeBody()
 	notice["targetType"], notice["targetIds"] = "users", []any{userID}
 	notice["deliverySettings"] = map[string]any{"channels": []any{"inbox", "email"}, "smsVariables": map[string]any{}}
-	c.call("POST /admin/notice/edit", c.env().tenant, request{body: notice})
-	c.call("POST /admin/user/edit", c.env().tenant, request{body: map[string]any{
+	c.call("POST /admin/notice/create", c.env().tenant, request{body: notice})
+	c.call("POST /admin/user/update", c.env().tenant, request{body: map[string]any{
 		"id": userID, "username": username, "realName": "接口巡检通知", "email": username + "@example.com", "status": bizStatusEnabled,
 	}})
 	res := c.call("GET /admin/notification-center/deliveries", c.env().tenant, request{
@@ -65,13 +65,8 @@ func bizFailedEmailDelivery(c *caseCtx) string {
 func init() {
 	registerCases(map[string]caseFunc{
 		// 编辑填法先建一条再改它（列表里的第一行可能是收件箱里的消息，不是通知）。
-		"POST /admin/notice/edit": func(c *caseCtx, req *request) {
-			body := bizNoticeBody()
-			if c.variant == variantUpdate {
-				body["id"], body["content"] = bizNewNotice(c, bizStatusDisabled), "接口巡检编辑过的通知"
-			}
-			req.body = body
-		},
+		"POST /admin/notice/create": writeSystemNoticeCase,
+		"POST /admin/notice/update": writeSystemNoticeCase,
 		"POST /admin/notice/status": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"ids": []any{bizNewNotice(c, bizStatusDisabled)}, "status": bizStatusEnabled}
 		},
@@ -86,8 +81,11 @@ func init() {
 			}
 			req.body = map[string]any{"ids": ids}
 		},
-		"POST /admin/notification-center/channels/save": func(_ *caseCtx, req *request) {
+		"POST /admin/notification-center/channels/update": func(_ *caseCtx, req *request) {
 			req.body = bizEmailChannelBody()
+		},
+		"POST /admin/notification-center/templates/create": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"code": sysUnique("sweep"), "name": "巡检模板", "title": "巡检", "content": "创建通知模板", "channels": []any{"inbox"}, "status": bizStatusEnabled}
 		},
 		"POST /admin/notification-center/templates/status": func(c *caseCtx, req *request) {
 			res := c.call("GET /admin/notification-center/templates", c.env().tenant, request{query: bizPageQuery(map[string]any{})})
@@ -115,14 +113,8 @@ const bizLogForwardTargetURL = "https://log-forward.example.com/apisweep"
 
 func init() {
 	registerCases(map[string]caseFunc{
-		"POST /admin/log-forward/save": func(_ *caseCtx, req *request) {
-			settings, _ := req.body["settings"].(map[string]any)
-			if settings == nil {
-				settings = map[string]any{}
-			}
-			settings["url"], settings["tls"] = bizLogForwardTargetURL, true
-			req.body["settings"] = settings
-		},
+		"POST /admin/log-forward/create": writeMonitorLogforwardCase,
+		"POST /admin/log-forward/update": writeMonitorLogforwardCase,
 		// 「已通知的租户」只有平台管理员能看（按目标编号查各租户收到的站内信，编号不存在时返回空列表）。
 		// 不在这里查平台的目标列表：查到的平台目标编号会被收集，租户的「重发」接口会取到它。
 		"GET /admin/log-forward/notices": func(c *caseCtx, req *request) {
@@ -184,19 +176,8 @@ func init() {
 			req.query["id"] = id
 		},
 		// 示例配置的字段初始为空。编辑前先按真实表结构同步，再把详情原样存回去。
-		"POST /admin/platform/gen/edit": func(c *caseCtx, req *request) {
-			query := map[string]any{"id": bizGenConfigID(c, bizGenSampleTable)}
-			if c.variant != variantCreate {
-				c.call("POST /admin/platform/gen/sync-columns", c.env().platform, request{body: query})
-			}
-			body := bizGenEditBody(bizDataOf(c.call("GET /admin/platform/gen/detail", c.env().platform, request{query: query})))
-			if c.variant == variantCreate {
-				delete(body, "id")
-				body["tableName"], body["masterColumns"] = bizGenNewTable, ""
-				body["moduleName"], body["businessName"], body["tableComment"] = "apisweep", "adminPost", "接口巡检生成配置"
-			}
-			req.body = body
-		},
+		"POST /admin/platform/gen/create": writeDevtoolGenCase,
+		"POST /admin/platform/gen/update": writeDevtoolGenCase,
 	})
 	registerNotCalled(map[string]string{
 		"POST /admin/platform/gen/execute": "执行代码生成会把 Go 和前端文件写进源码目录（generatorServerRoot 按编译时的源码路径定位到仓库），" +
@@ -204,4 +185,35 @@ func init() {
 		"POST /admin/platform/gen/create-table": "可视化建表会把建表语句追加进源码目录里的初始化 SQL（manifest/sql/shared.sql），" +
 			"并要用 ddl 连接组（vogo_ddl 账号）执行受控建表函数；巡检不能改源码，不调用",
 	})
+}
+
+func writeMonitorLogforwardCase(_ *caseCtx, req *request) {
+	settings, _ := req.body["settings"].(map[string]any)
+	if settings == nil {
+		settings = map[string]any{}
+	}
+	settings["url"], settings["tls"] = bizLogForwardTargetURL, true
+	req.body["settings"] = settings
+}
+
+func writeSystemNoticeCase(c *caseCtx, req *request) {
+	body := bizNoticeBody()
+	if c.variant == variantUpdate {
+		body["id"], body["content"] = bizNewNotice(c, bizStatusDisabled), "接口巡检编辑过的通知"
+	}
+	req.body = body
+}
+
+func writeDevtoolGenCase(c *caseCtx, req *request) {
+	query := map[string]any{"id": bizGenConfigID(c, bizGenSampleTable)}
+	if c.variant != variantCreate {
+		c.call("POST /admin/platform/gen/sync-columns", c.env().platform, request{body: query})
+	}
+	body := bizGenEditBody(bizDataOf(c.call("GET /admin/platform/gen/detail", c.env().platform, request{query: query})))
+	if c.variant == variantCreate {
+		delete(body, "id")
+		body["tableName"], body["masterColumns"] = bizGenNewTable, ""
+		body["moduleName"], body["businessName"], body["tableComment"] = "apisweep", "adminPost", "接口巡检生成配置"
+	}
+	req.body = body
 }

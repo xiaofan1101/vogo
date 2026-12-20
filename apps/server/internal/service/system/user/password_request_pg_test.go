@@ -23,11 +23,11 @@ func TestPasswordChangeRequestAffectsNewLoginsOnlyPostgres(t *testing.T) {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
 		const current = "NextLogin-5012!"
 		ids := []int64{f.User}
-		if err := User().ResetPassword(ctx, ids, current, ""); err != nil {
+		if err := Default().ResetPassword(ctx, ids, current, ""); err != nil {
 			return err
 		}
 		login := func(required bool) (context.Context, error) {
-			res, err := systemauth.Auth().Login(ctx, model.LoginInput{TenantID: consts.DefaultTenantId, Username: f.Username, Password: current})
+			res, err := systemauth.New().Login(ctx, model.LoginInput{TenantID: consts.DefaultTenantId, Username: f.Username, Password: current})
 			if err != nil {
 				return nil, err
 			}
@@ -41,7 +41,7 @@ func TestPasswordChangeRequestAffectsNewLoginsOnlyPostgres(t *testing.T) {
 			return bizctx.WithValues(ctx, bizctx.Values{UserID: f.User, PasswordChangeRequestID: claims.PasswordChangeRequestID}), nil
 		}
 		check := func(session context.Context, want bool) error {
-			info, err := User().GetUserInfo(session, f.User)
+			info, err := Default().GetUserInfo(session, f.User)
 			if err != nil {
 				return err
 			}
@@ -54,10 +54,10 @@ func TestPasswordChangeRequestAffectsNewLoginsOnlyPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = User().RequirePasswordChange(ctx, ids, true); err != nil {
+		if err = Default().RequirePasswordChange(ctx, ids, true); err != nil {
 			return err
 		}
-		list, err := User().List(ctx, &model.UserListInput{Username: f.Username, Page: 1, PageSize: 10})
+		list, err := Default().List(ctx, &model.UserListInput{Username: f.Username, Page: 1, PageSize: 10})
 		if err != nil {
 			return err
 		}
@@ -76,7 +76,7 @@ func TestPasswordChangeRequestAffectsNewLoginsOnlyPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = User().RequirePasswordChange(ctx, ids, true); err != nil {
+		if err = Default().RequirePasswordChange(ctx, ids, true); err != nil {
 			return err
 		}
 		if changes := f.OperationLog.Changes(); len(changes) != 1 || changes[0].Action != "password-change-request" || changes[0].Id != fmt.Sprint(f.User) {
@@ -88,7 +88,7 @@ func TestPasswordChangeRequestAffectsNewLoginsOnlyPostgres(t *testing.T) {
 		if err = check(first, true); err != nil {
 			return err
 		}
-		if err = User().RequirePasswordChange(ctx, ids, false); err != nil {
+		if err = Default().RequirePasswordChange(ctx, ids, false); err != nil {
 			return err
 		}
 		if f.OperationLog.Action() != "cancel-password-change-request" || len(f.OperationLog.Changes()) != 2 {
@@ -97,7 +97,7 @@ func TestPasswordChangeRequestAffectsNewLoginsOnlyPostgres(t *testing.T) {
 		if err = check(first, false); err != nil {
 			return err
 		}
-		if err = User().RequirePasswordChange(ctx, ids, true); err != nil {
+		if err = Default().RequirePasswordChange(ctx, ids, true); err != nil {
 			return err
 		}
 		if err = check(first, false); err != nil {
@@ -110,7 +110,7 @@ func TestPasswordChangeRequestAffectsNewLoginsOnlyPostgres(t *testing.T) {
 		if err = check(next, true); err != nil {
 			return err
 		}
-		if err = User().ChangePassword(next, current, "NextLogin-5013!"); err != nil {
+		if err = Default().ChangePassword(next, current, "NextLogin-5013!"); err != nil {
 			return err
 		}
 		return check(next, false)
@@ -128,7 +128,7 @@ func TestPasswordChangeRequestChecksWholeBatchPostgres(t *testing.T) {
 			return err
 		}
 		for _, bad := range [][]int64{{ids[0], f.Actor}, {ids[0], snowflake.GenID()}, ids} {
-			if err = User().RequirePasswordChange(ctx, bad, true); err == nil {
+			if err = Default().RequirePasswordChange(ctx, bad, true); err == nil {
 				return fmt.Errorf("accepted unmanageable account")
 			}
 		}
@@ -148,19 +148,19 @@ func TestPasswordChangeRequestChecksWholeBatchPostgres(t *testing.T) {
 		if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Where(target).Data(do.AdminUser{LocalLoginEnabled: true, IdentitySourceId: 0, MustChangePassword: true}).Update(); err != nil {
 			return err
 		}
-		if err = User().RequirePasswordChange(ctx, []int64{ids[1], ids[0], ids[1]}, true); err != nil {
+		if err = Default().RequirePasswordChange(ctx, []int64{ids[1], ids[0], ids[1]}, true); err != nil {
 			return err
 		}
 		if err = count(2); err != nil {
 			return err
 		}
-		if err = User().RequirePasswordChange(ctx, ids, false); err != nil {
+		if err = Default().RequirePasswordChange(ctx, ids, false); err != nil {
 			return err
 		}
 		if err = count(0); err != nil {
 			return err
 		}
-		info, err := User().GetUserInfo(ctx, ids[1])
+		info, err := Default().GetUserInfo(ctx, ids[1])
 		if err != nil {
 			return err
 		}

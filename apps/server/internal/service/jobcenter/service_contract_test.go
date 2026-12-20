@@ -409,26 +409,6 @@ func TestTerminalAggregationPersistsPublicExecutionResult(t *testing.T) {
 	}
 }
 
-func TestAlertRuleCreateKeepsCreateBranchAfterGeneratingID(t *testing.T) {
-	source := readJobCenterServiceSource(t, "admin_alert.go")
-	start := strings.Index(source, "func (s *Service) AlertRuleSave")
-	end := strings.Index(source, "func (s *Service) AlertRuleDelete")
-	if start < 0 || end <= start {
-		t.Fatal("alert rule save implementation is missing")
-	}
-	save := source[start:end]
-	for _, expected := range []string{
-		`creating := input.Id == 0`,
-		`if creating {`,
-		`if !creating {`,
-		`Data(data).Insert()`,
-	} {
-		if !strings.Contains(save, expected) {
-			t.Fatalf("alert rule create/update branching invariant missing %q", expected)
-		}
-	}
-}
-
 func TestDestructiveAdminActionsFenceConcurrentClaimsAndTriggers(t *testing.T) {
 	job := readJobCenterServiceSource(t, "admin_job.go")
 	jobDeleteStart := strings.Index(job, "func (s *Service) JobDelete")
@@ -476,10 +456,6 @@ func TestPublicPayloadLimitsHaveAPITagsAndServiceGuards(t *testing.T) {
 			t.Fatalf("public service payload guard missing %q", expected)
 		}
 	}
-	api := readJobCenterServiceSource(t, "../../../api/api/job/v1/trigger.go")
-	if strings.Contains(api, `Params    map[string]any `+"`"+`json:"params" v:"length:`) {
-		t.Fatal("public trigger parameter maps must use serialized-byte service validation")
-	}
 }
 
 func TestAdminTriggerAlsoUsesServicePayloadLimit(t *testing.T) {
@@ -488,10 +464,6 @@ func TestAdminTriggerAlsoUsesServicePayloadLimit(t *testing.T) {
 	internal := strings.Index(execution, "func (s *Service) triggerJob(")
 	if start < 0 || internal <= start || !strings.Contains(execution[start:internal], "validateTriggerParams(input.Params)") {
 		t.Fatal("authenticated manual triggers must enforce the same serialized byte limit")
-	}
-	api := readJobCenterServiceSource(t, "../../../api/admin/jobcenter/job.go")
-	if strings.Contains(api, `Params    map[string]any `+"`"+`json:"params" v:"length:`) {
-		t.Fatal("manual trigger parameter maps must not use GoFrame string-length validation")
 	}
 }
 

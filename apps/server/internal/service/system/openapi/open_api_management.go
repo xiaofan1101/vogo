@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -25,11 +26,9 @@ import (
 	"vogo/utility/viewtime"
 )
 
-type sOpenAPIManagement struct{}
+type Service struct{}
 
-var openAPIManagement = &sOpenAPIManagement{}
-
-func OpenAPIManagement() *sOpenAPIManagement { return openAPIManagement }
+func New() *Service { return &Service{} }
 
 func requireManagedAPIPermission(ctx context.Context, code string) error {
 	allowed, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
@@ -104,7 +103,7 @@ func registeredAPIsTx(ctx context.Context, tx gdb.TX, tenant string) ([]model.Op
 	}
 	return out, nil
 }
-func (s *sOpenAPIManagement) APIs(ctx context.Context) ([]model.OpenAPIRegistrationItem, error) {
+func (s *Service) APIs(ctx context.Context) ([]model.OpenAPIRegistrationItem, error) {
 	var out []model.OpenAPIRegistrationItem
 	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var err error
@@ -114,7 +113,73 @@ func (s *sOpenAPIManagement) APIs(ctx context.Context) ([]model.OpenAPIRegistrat
 	return out, err
 }
 
-func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegistrationInput) (int64, error) {
+func (s *Service) CreateAPI(ctx context.Context, in model.OpenAPIRegistrationCreateInput) (int64, error) {
+	if err := requireManagedAPIPermission(ctx, "open-api:api:manage"); err != nil {
+		return 0, err
+	}
+	if err := ValidateOpenAPIPermissions([]string{in.Code}); err != nil {
+		return 0, err
+	}
+	if in.AuthMode != "token" && in.AuthMode != "public" {
+		return 0, managedAPIInvalid("openapi.auth_mode_invalid")
+	}
+	if in.Status != 1 && in.Status != 2 || strings.TrimSpace(in.Name) == "" {
+		return 0, managedAPIInvalid("openapi.name_or_status_invalid")
+	}
+	if in.AuthMode == "public" {
+		if err := requireManagedAPIPermission(ctx, "open-api:api:publish"); err != nil {
+			return 0, err
+		}
+		// 启用的公开接口任何人都能调用，等同于交出这项业务能力；停用不受限。
+		if in.Status == 1 {
+			if err := ensurePublicOpenAPIGrantable(ctx, in.Code); err != nil {
+				return 0, err
+			}
+		}
+	}
+	id := int64(0)
+	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenant := bizctx.TenantID(ctx)
+
+		scope := model.OpenAPIScope{NamespaceScopes: []string{}}
+		if in.AuthMode == "public" {
+			scope = in.OpenAPIScope
+
+			if err := validateAPIScopeTx(ctx, tx, tenant, scope, in.Code, true, true); err != nil {
+				return err
+			}
+			// 启用的公开接口任何人都能调用：发布人必须能触发该任务，且脚本或命令任务不能公开；停用不受限。
+			if in.Status == 1 {
+				if err := authorizeOpenAPIJobScopeTx(ctx, tx, tenant, scope, true); err != nil {
+					return err
+				}
+			}
+		}
+		data := do.OpenApiRegistration{Name: strings.TrimSpace(in.Name), NameEn: strings.TrimSpace(in.NameEn), Status: in.Status, AuthMode: in.AuthMode, ConfigAppId: scope.ConfigAppId, ConfigEnvironmentId: scope.ConfigEnvironmentId, NamespaceScopes: gjson.New(scope.NamespaceScopes), JobId: scope.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
+
+		key, err := NewManagedAPIPublicKey(ctx)
+		if err != nil {
+			return err
+		}
+		id = snowflake.GenID()
+		data.Id = id
+		data.TenantId = tenant
+		data.Code = in.Code
+		data.PublicKey = key
+		data.CreatedBy = bizctx.UserID(ctx)
+		if _, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
+			return err
+		}
+		_, err = ManagedAPILocatorTX(ctx, tx).Data(do.OpenApiAccessLocator{KeyId: key, Kind: "public", TenantId: tenant, RecordId: id}).Insert()
+		return err
+	})
+	return id, err
+}
+
+func (s *Service) UpdateAPI(ctx context.Context, in model.OpenAPIRegistrationUpdateInput) (int64, error) {
+	if in.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
 	if err := requireManagedAPIPermission(ctx, "open-api:api:manage"); err != nil {
 		return 0, err
 	}
@@ -142,25 +207,25 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
 		var existing entity.OpenApiRegistration
-		if id > 0 {
-			if err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Fields(apiRegistrationFields).Where(do.OpenApiRegistration{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
+
+		if err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Fields(apiRegistrationFields).Where(do.OpenApiRegistration{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
+			return err
+		}
+		if existing.Id == 0 || existing.Code != in.Code {
+			return managedAPIInvalid("openapi.registration_changed")
+		}
+		// Editing an existing public publication also requires the publication permission.
+		if existing.AuthMode == "public" {
+			if err := requireManagedAPIPermission(ctx, "open-api:api:publish"); err != nil {
 				return err
 			}
-			if existing.Id == 0 || existing.Code != in.Code {
-				return managedAPIInvalid("openapi.registration_changed")
-			}
-			// Editing an existing public publication also requires the publication permission.
-			if existing.AuthMode == "public" {
-				if err := requireManagedAPIPermission(ctx, "open-api:api:publish"); err != nil {
-					return err
-				}
-			}
 		}
+
 		scope := model.OpenAPIScope{NamespaceScopes: []string{}}
 		if in.AuthMode == "public" {
 			scope = in.OpenAPIScope
 			// Existing publications can still be suspended after their scope is revoked.
-			if !(id > 0 && in.Status == 2 && sameAPIScope(scope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))) {
+			if !(in.Status == 2 && sameAPIScope(scope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))) {
 				if err := validateAPIScopeTx(ctx, tx, tenant, scope, in.Code, true, true); err != nil {
 					return err
 				}
@@ -173,30 +238,14 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 			}
 		}
 		data := do.OpenApiRegistration{Name: strings.TrimSpace(in.Name), NameEn: strings.TrimSpace(in.NameEn), Status: in.Status, AuthMode: in.AuthMode, ConfigAppId: scope.ConfigAppId, ConfigEnvironmentId: scope.ConfigEnvironmentId, NamespaceScopes: gjson.New(scope.NamespaceScopes), JobId: scope.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
-		if id > 0 {
-			return apiAffected(dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: tenant, Id: id}).Data(data).Update())
-		}
-		key, err := NewManagedAPIPublicKey(ctx)
-		if err != nil {
-			return err
-		}
-		id = snowflake.GenID()
-		data.Id = id
-		data.TenantId = tenant
-		data.Code = in.Code
-		data.PublicKey = key
-		data.CreatedBy = bizctx.UserID(ctx)
-		if _, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
-			return err
-		}
-		_, err = ManagedAPILocatorTX(ctx, tx).Data(do.OpenApiAccessLocator{KeyId: key, Kind: "public", TenantId: tenant, RecordId: id}).Insert()
-		return err
+
+		return apiAffected(dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: tenant, Id: id}).Data(data).Update())
 	})
 	return id, err
 }
 
 // DeleteAPI 注销一批接口并撤销公开地址，任一条已不存在时整批不变。
-func (s *sOpenAPIManagement) DeleteAPI(ctx context.Context, ids []int64) error {
+func (s *Service) DeleteAPI(ctx context.Context, ids []int64) error {
 	if err := requireManagedAPIPermission(ctx, "open-api:api:manage"); err != nil {
 		return err
 	}
@@ -226,7 +275,7 @@ func (s *sOpenAPIManagement) DeleteAPI(ctx context.Context, ids []int64) error {
 
 const apiTokenFields = "id,tenant_id,name,token_key,role_id,status,expires_at,last_used_at,config_app_id,config_environment_id,namespace_scopes,job_id,remark,created_at"
 
-func (s *sOpenAPIManagement) Tokens(ctx context.Context, page, size int, keyword string) ([]model.OpenAPITokenItem, int, error) {
+func (s *Service) Tokens(ctx context.Context, page, size int, keyword string) ([]model.OpenAPITokenItem, int, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -289,7 +338,7 @@ func sameTokenExpiry(stored, submitted *gtime.Time) bool {
 	return stored != nil && submitted != nil && stored.Time.Truncate(time.Second).Equal(submitted.Time.Truncate(time.Second))
 }
 
-func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPITokenInput) (int64, string, error) {
+func (s *Service) CreateToken(ctx context.Context, in model.OpenAPITokenCreateInput) (int64, string, error) {
 	if in.NamespaceScopes == nil {
 		in.NamespaceScopes = []string{}
 	}
@@ -303,23 +352,15 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 	if err != nil {
 		return 0, "", err
 	}
-	id := in.Id
+	id := int64(0)
 	plain := ""
 	err = ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
-		var existing entity.OpenApiToken
-		if id > 0 {
-			if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(apiTokenFields).Where(do.OpenApiToken{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
-				return err
-			}
-			if existing.Id == 0 {
-				return managedAPIInvalid("openapi.token_not_found")
-			}
-		}
-		if expiry != nil && !expiry.After(gtime.Now()) && (id == 0 || !sameTokenExpiry(existing.ExpiresAt, expiry)) {
+
+		if expiry != nil && !expiry.After(gtime.Now()) && (true) {
 			return managedAPIInvalid("openapi.expires_at_past")
 		}
-		unchangedRevocation := id > 0 && in.Status == 2 && in.RoleId == existing.RoleId && sameAPIScope(in.OpenAPIScope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))
+		unchangedRevocation := false
 		var role openAPIRoleState
 		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: in.RoleId}).LockUpdate().Scan(&role); err != nil && !pgmodel.IsNoRows(err) {
 			return err
@@ -329,8 +370,7 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 		}
 		// 需要按操作人的业务权限检查的情形：保存后仍启用（等同于交出 Token 的能力）；新建（明文会交给操作人，
 		// 别人启用后就能用）；改了角色或范围（启用的人看到的是改过的授权）。只停用或改名称、备注不检查，权限不够的人也能撤销。
-		grantChanged := id == 0 || in.RoleId != existing.RoleId ||
-			!sameAPIScope(in.OpenAPIScope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))
+		grantChanged := true
 		checkGrant := in.Status == 1 || grantChanged
 		if !unchangedRevocation {
 			if err := validateAPIScopeTx(ctx, tx, tenant, in.OpenAPIScope, "", false, true); err != nil {
@@ -349,18 +389,7 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 			}
 		}
 		data := do.OpenApiToken{Name: strings.TrimSpace(in.Name), RoleId: in.RoleId, Status: in.Status, ExpiresAt: expiry, ConfigAppId: in.ConfigAppId, ConfigEnvironmentId: in.ConfigEnvironmentId, NamespaceScopes: gjson.New(in.NamespaceScopes), JobId: in.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
-		if id > 0 {
-			if err := apiAffected(dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant, Id: id}).Data(data).Update()); err != nil {
-				return err
-			}
-			if expiry == nil {
-				_, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant, Id: id}).Data(struct {
-					ExpiresAt any `orm:"expires_at"`
-				}{gdb.Raw("NULL")}).Update()
-				return err
-			}
-			return nil
-		}
+
 		token, key, hash, err := NewManagedAPIToken(ctx)
 		if err != nil {
 			return err
@@ -385,7 +414,88 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 	}
 	return id, plain, nil
 }
-func (s *sOpenAPIManagement) RotateToken(ctx context.Context, id int64) (string, error) {
+
+func (s *Service) UpdateToken(ctx context.Context, in model.OpenAPITokenUpdateInput) (int64, string, error) {
+	if in.Id <= 0 {
+		return 0, "", inputerror.Invalid("common.id_required")
+	}
+	if in.NamespaceScopes == nil {
+		in.NamespaceScopes = []string{}
+	}
+	if err := requireManagedAPIPermission(ctx, "open-api:token:manage"); err != nil {
+		return 0, "", err
+	}
+	if strings.TrimSpace(in.Name) == "" || in.RoleId <= 0 || (in.Status != 1 && in.Status != 2) {
+		return 0, "", managedAPIInvalid("openapi.token_fields_invalid")
+	}
+	expiry, err := apiTokenExpiry(in.ExpiresAt)
+	if err != nil {
+		return 0, "", err
+	}
+	id := in.Id
+	plain := ""
+	err = ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenant := bizctx.TenantID(ctx)
+		var existing entity.OpenApiToken
+
+		if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(apiTokenFields).Where(do.OpenApiToken{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
+			return err
+		}
+		if existing.Id == 0 {
+			return managedAPIInvalid("openapi.token_not_found")
+		}
+
+		if expiry != nil && !expiry.After(gtime.Now()) && (!sameTokenExpiry(existing.ExpiresAt, expiry)) {
+			return managedAPIInvalid("openapi.expires_at_past")
+		}
+		unchangedRevocation := in.Status == 2 && in.RoleId == existing.RoleId && sameAPIScope(in.OpenAPIScope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))
+		var role openAPIRoleState
+		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: in.RoleId}).LockUpdate().Scan(&role); err != nil && !pgmodel.IsNoRows(err) {
+			return err
+		}
+		if !unchangedRevocation && (role.Id == 0 || systemaccess.RoleEffectiveStatusAt(time.Now(), role.Status, role.ValidFrom, role.ValidUntil) != systemaccess.AccountEffectiveStatusActive) {
+			return managedAPIInvalid("openapi.role_required")
+		}
+		// 需要按操作人的业务权限检查的情形：保存后仍启用（等同于交出 Token 的能力）；新建（明文会交给操作人，
+		// 别人启用后就能用）；改了角色或范围（启用的人看到的是改过的授权）。只停用或改名称、备注不检查，权限不够的人也能撤销。
+		grantChanged := in.RoleId != existing.RoleId ||
+			!sameAPIScope(in.OpenAPIScope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))
+		checkGrant := in.Status == 1 || grantChanged
+		if !unchangedRevocation {
+			if err := validateAPIScopeTx(ctx, tx, tenant, in.OpenAPIScope, "", false, true); err != nil {
+				return err
+			}
+			// 绑定任务的 Token 等同于交出触发该任务的能力，按后台触发同一套规则检查。
+			if checkGrant {
+				if err := authorizeOpenAPIJobScopeTx(ctx, tx, tenant, in.OpenAPIScope, false); err != nil {
+					return err
+				}
+			}
+		}
+		if checkGrant {
+			if err := ensureOpenAPITokenGrantable(ctx, role, in.OpenAPIScope); err != nil {
+				return err
+			}
+		}
+		data := do.OpenApiToken{Name: strings.TrimSpace(in.Name), RoleId: in.RoleId, Status: in.Status, ExpiresAt: expiry, ConfigAppId: in.ConfigAppId, ConfigEnvironmentId: in.ConfigEnvironmentId, NamespaceScopes: gjson.New(in.NamespaceScopes), JobId: in.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
+
+		if err := apiAffected(dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant, Id: id}).Data(data).Update()); err != nil {
+			return err
+		}
+		if expiry == nil {
+			_, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant, Id: id}).Data(struct {
+				ExpiresAt any `orm:"expires_at"`
+			}{gdb.Raw("NULL")}).Update()
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, "", err
+	}
+	return id, plain, nil
+}
+func (s *Service) RotateToken(ctx context.Context, id int64) (string, error) {
 	if err := requireManagedAPIPermission(ctx, "open-api:token:manage"); err != nil {
 		return "", err
 	}
@@ -432,7 +542,7 @@ func (s *sOpenAPIManagement) RotateToken(ctx context.Context, id int64) (string,
 }
 
 // DeleteToken 撤销并删除一批 Token，任一条已不存在时整批不变。
-func (s *sOpenAPIManagement) DeleteToken(ctx context.Context, ids []int64) error {
+func (s *Service) DeleteToken(ctx context.Context, ids []int64) error {
 	if err := requireManagedAPIPermission(ctx, "open-api:token:manage"); err != nil {
 		return err
 	}
@@ -461,7 +571,7 @@ func (s *sOpenAPIManagement) DeleteToken(ctx context.Context, ids []int64) error
 }
 
 // Options are bounded and tenant-scoped; a caller cannot supply a table name.
-func (s *sOpenAPIManagement) Options(ctx context.Context, kind, keyword string, parent int64) ([]model.OpenAPIOption, error) {
+func (s *Service) Options(ctx context.Context, kind, keyword string, parent int64) ([]model.OpenAPIOption, error) {
 	out := []model.OpenAPIOption{}
 	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)

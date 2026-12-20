@@ -43,16 +43,25 @@ type RuntimeEnvironmentOption struct {
 	IsDefault bool
 }
 
-type RuntimeEnvironmentSaveInput struct {
-	Id          int64
+type RuntimeEnvironmentCreateInput struct {
 	Code        string
 	Name        string
 	Description string
 	Enabled     bool
 }
 
-type PlatformRuntimeEnvironmentSaveInput struct {
-	RuntimeEnvironmentSaveInput
+type RuntimeEnvironmentUpdateInput struct {
+	Id int64
+	RuntimeEnvironmentCreateInput
+}
+
+type PlatformRuntimeEnvironmentCreateInput struct {
+	RuntimeEnvironmentCreateInput
+	TenantId string
+}
+
+type PlatformRuntimeEnvironmentUpdateInput struct {
+	RuntimeEnvironmentUpdateInput
 	TenantId string
 }
 
@@ -97,13 +106,17 @@ type ConfigurationListOutput struct {
 	Total int
 }
 
-type ConfigurationSaveInput struct {
-	Id                      int64
+type ConfigurationCreateInput struct {
 	RuntimeEnvironmentId    int64
 	AgentType               string
 	CertificateAuthorityId  int64
 	CertificateValidityDays int
 	Enabled                 bool
+}
+
+type ConfigurationUpdateInput struct {
+	Id int64
+	ConfigurationCreateInput
 }
 
 type EnrollmentTicketOutput struct {
@@ -244,13 +257,17 @@ type CertificateAuthorityListOutput struct {
 	Total int
 }
 
-type CertificateAuthoritySaveInput struct {
-	Id                   int64
+type CertificateAuthorityCreateInput struct {
 	RuntimeEnvironmentId int64
 	Name                 string
 	CertificatePem       string
 	PrivateKeyPem        string
 	Enabled              bool
+}
+
+type CertificateAuthorityUpdateInput struct {
+	Id int64
+	CertificateAuthorityCreateInput
 }
 
 type CertificateAuthorityStatusInput struct {

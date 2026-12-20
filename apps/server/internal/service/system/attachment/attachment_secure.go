@@ -142,7 +142,7 @@ func buildLocalAttachmentDownloadURL(ctx context.Context, tenantID string, attac
 
 // ResolveLocalDownload validates the opaque short-lived token, then performs a
 // tenant-scoped lookup before returning a canonical local file path.
-func (s *sAttachment) ResolveLocalDownload(ctx context.Context, downloadToken string) (*model.AttachmentDownloadOutput, error) {
+func (s *Service) ResolveLocalDownload(ctx context.Context, downloadToken string) (*model.AttachmentDownloadOutput, error) {
 	key, err := token.AttachmentDownloadSigningKey(ctx)
 	if err != nil {
 		return nil, err
@@ -175,7 +175,7 @@ type localAttachmentDownloadTarget struct {
 	MimeType  string
 }
 
-func (s *sAttachment) loadLocalAttachmentDownloadTargetTx(ctx context.Context, tx gdb.TX, tenantID string, attachmentID int64) (localAttachmentDownloadTarget, error) {
+func (s *Service) loadLocalAttachmentDownloadTargetTx(ctx context.Context, tx gdb.TX, tenantID string, attachmentID int64) (localAttachmentDownloadTarget, error) {
 	var attachment struct {
 		ID       int64  `json:"id"`
 		Driver   string `json:"driver"`
@@ -404,7 +404,7 @@ func resolveLocalAttachmentDownloadPathForDelete(path, uploadRoot, tenantID stri
 // AttachmentOutboundHTTPClient 返回访问对象存储的 HTTP 客户端：内网地址只放行后台配置的部署允许访问的内网地址和网段，
 // 响应头超时按后台配置的外连超时。两者都在平台「系统配置」里改，下一次创建客户端时生效。
 func AttachmentOutboundHTTPClient(_ context.Context) (*http.Client, error) {
-	timeout := time.Duration(systemconfig.Config().PlatformRuntimeInt(systemconfig.OutboundTimeoutSecondsKey)) * time.Second
+	timeout := time.Duration(configSvc.PlatformRuntimeInt(systemconfig.OutboundTimeoutSecondsKey)) * time.Second
 	// 对象存储要传完整个文件：响应头按配置的超时返回，整个传输允许持续到上传记录的有效期。
 	return outboundhttp.NewTransferClient(outboundhttp.DeploymentPolicy(), timeout, attachmentProvisioningStaleAfter), nil
 }

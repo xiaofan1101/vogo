@@ -184,6 +184,8 @@ const {
 | 需要对照预览、多个配置页签或独立工作流 | 使用加宽抽屉或独立页。多步骤发布、权限工作区保留专用操作栏 | [任务](../../../apps/web-antd-vogo/src/views/task-center/jobs/editor-drawer.vue)、[角色](../../../apps/web-antd-vogo/src/views/system/role/edit.vue) |
 | 删除、停用及其他需确认的操作 | 用简短确认框，说明对象及后果，保留权限与已有二次验证 | `Modal.confirm` |
 
+新增和修改共用表单时，分别调用 `createXxxApi`、`updateXxxApi`。新增请求移除顶层 `id`，修改请求必须传入记录 ID。请求类型可复用 [CreatePayload 和 UpdatePayload](../../../apps/web-antd-vogo/src/api/core/write.ts)。
+
 按同一操作可能出现的可编辑字段判断，新增和编辑共用一种容器。详情、历史记录、裁剪和只读预览根据内容选择，列表筛选不计入表单字段。代码生成器的 [edit.vue.tpl](../../../apps/server/internal/service/devtool/tpl/frontend/edit.vue.tpl) 以 `EditColumns` 数量选择容器，新生成的业务页如有动态内容，再按用途分组。
 
 ### 布局和交互
@@ -212,7 +214,8 @@ async function handleOk() {
   if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
-    await editPostApi(formState.value);
+    const { id, ...fields } = formState.value;
+    await (id ? updatePostApi({ ...fields, id }) : createPostApi(fields));
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');

@@ -1,12 +1,12 @@
 # 公开门户接口归属
 
-公开内容契约位于 `apps/server/api/api/content/v1`，控制器位于 `internal/controller/api/content/v1`。站点配置、首页、文章列表和详情的 DTO 在公开 API 内明确定义，不再使用后台 CMS 类型或后台租户配置别名。
+公开内容契约位于 `apps/server/api/api/content/v1`，控制器位于 `internal/controller/api/content`。站点配置、首页、文章列表和详情的 DTO 在公开 API 内明确定义，不再使用后台 CMS 类型或后台租户配置别名。
 
-会员注册、密码登录和个人资料契约位于 `api/api/member/v1/portal.go`，由现有 `controller/api/member` 处理，与该模块中的第三方认证、短信认证及会员自助能力一致。个人资料入口复用现有会员令牌解析，后续仍由会员服务验证会话、租户和账号状态。
+会员注册、密码登录和个人资料契约位于 `api/api/member/v1/`，由现有 `controller/api/member` 处理，与该模块中的第三方认证、短信认证及会员自助能力一致。个人资料入口复用现有会员令牌解析，后续仍由会员服务验证会话、租户和账号状态。
 
 每个受保护的门户请求都重新检查 Redis 会话及数据库中的会话版本、账号状态、租户和安全要求。仅当这些检查通过后，同一次请求内的下游调用才可以复用租户、会员、会话号和版本均匹配的检查结果。写业务数据仍在事务内加锁复查，短信和第三方登录仍单独校验来源。撤销会话后，下一个请求会被拒绝。详见[会员门户访问检查与实测结果](../../design/2026-12-18-member-portal-access-check-cost.md)。
 
-删除原 `api/admin/content/portal.go`、后台 Portal 控制器及聚合入口，同步路由绑定和生成 OpenAPI。源码归属变更不改变现有 `/api/v1/site/config`、`/cms/*`、`/member/register`、`/member/login`、`/member/profile` 的 HTTP 路径、参数或 JSON 字段。后台内容编辑仍由原后台模块负责。
+公开定义现位于 `api/api/content/v1/`。删除原 `api/admin/content/portal.go`、后台 Portal 控制器及聚合入口，同步路由绑定和生成 OpenAPI。源码归属变更不改变现有 `/api/v1/site/config`、`/cms/*`、`/member/register`、`/member/login`、`/member/profile` 的 HTTP 路径、参数或 JSON 字段。后台内容编辑仍由原后台模块负责。
 
 验证：展开新旧 OpenAPI 的全部引用后，七个入口的请求与响应契约逐项一致；公开内容响应类型归属、嵌套内容映射、会员字符串 ID、未登录拒绝访问、全量 Go 测试及字段权限目录检查通过。前端 UI、共享类型、SQL 和 i18n 不受影响；服务包进一步拆分仍属于 F08。没有额外主动逻辑。
 
@@ -86,7 +86,7 @@
 
 ## robots.txt 与 sitemap.xml
 
-`GET`、`HEAD` 的 `/robots.txt` 和 `/sitemap.xml` 由 Server 按请求的 Host 动态生成（`internal/controller/api/content/v1/site_files.go`，服务在 `internal/service/content/site_files.go`），不需要登录：
+`GET`、`HEAD` 的 `/robots.txt` 和 `/sitemap.xml` 由 Server 按请求的 Host 动态生成（`internal/controller/api/content/content.go`，服务在 `internal/service/content/site_files.go`），不需要登录：
 
 - 租户解析与官网公开接口相同（`PublicConfig`，域名忽略大小写和端口，匹配不到时回退平台租户）；租户不存在或已停用时返回 404（`text/plain`，`Cache-Control: no-store`）。
 - 地址前缀是 `<scheme>://<Host>`。TLS 直连是 `https`；直连地址属于可信代理（后台「系统配置 → 安全策略 → 可信反向代理」）时按 `X-Forwarded-Proto` 的最后一跳取值；其余一律 `http`，客户端伪造的转发头不生效。

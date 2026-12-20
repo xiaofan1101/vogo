@@ -21,7 +21,7 @@ import (
 func TestNoticeDeliveryReportsInactiveRecipientPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		email := model.NotificationChannelInput{Channel: "email", Status: consts.StatusEnabled, Host: "smtp.example.invalid", Port: 587, From: "notice@example.invalid", TLSMode: "starttls", Username: "fixture", Password: "fixture-secret"}
-		if err := NotificationCenter().SaveChannel(ctx, email); err != nil {
+		if err := NewNotificationCenterService().UpdateChannel(ctx, email); err != nil {
 			return err
 		}
 		noticeID := snowflake.GenID()

@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "Yeni kayıt oluştururken kimlik göndermeyin",
   "common.batch_id_invalid": "Toplu işlem geçersiz bir kimlik içeriyor.",
   "common.batch_ids_required": "En az bir öğe seçin.",
   "common.batch_limit": "Tek bir toplu işlem en fazla 100 öğeyi destekler.",

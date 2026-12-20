@@ -20,8 +20,10 @@ const api = vi.hoisted(() => ({
   sync: vi.fn(),
 }));
 vi.mock('#/api/config-center', () => ({
-  saveConfigItemApi: api.item,
-  saveConfigNamespaceApi: api.namespace,
+  createConfigItemApi: api.item,
+  updateConfigItemApi: api.item,
+  createConfigNamespaceApi: api.namespace,
+  updateConfigNamespaceApi: api.namespace,
   publishConfigApi: api.publish,
   getConfigItemSyncTargetsApi: api.targets,
   syncConfigItemsApi: api.sync,

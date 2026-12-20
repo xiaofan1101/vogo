@@ -5,7 +5,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { editDictDataApi } from '#/api/system/dict-data';
+import { createDictDataApi, updateDictDataApi } from '#/api/system/dict-data';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
@@ -82,7 +82,10 @@ async function handleOk() {
   if (!(await validateEditorForm(formRef.value))) return;
   try {
     confirmLoading.value = true;
-    await editDictDataApi(formState.value);
+    const { id: recordId, ...writeFields } = formState.value;
+    await (recordId
+      ? updateDictDataApi({ ...writeFields, id: recordId })
+      : createDictDataApi(writeFields));
     invalidateDictOptions();
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;

@@ -191,7 +191,7 @@ function logItem(overrides: Record<string, unknown>) {
     responseBody: '{"code":0}',
     status: 1,
     title: '角色管理 - 权限变更',
-    url: '/api/v1/admin/role/permissions',
+    url: '/api/v1/admin/role/permissions/update',
     userAgent: 'Mozilla/5.0',
     userId: '1',
     username: 'admin',

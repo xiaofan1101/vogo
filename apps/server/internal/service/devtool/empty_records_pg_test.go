@@ -26,7 +26,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 	}{
 
 		{"generation config", "生成配置不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := Gen().Detail(ctx, missingID)
+			_, err := New().Detail(ctx, missingID)
 			return err
 		}},
 	} {

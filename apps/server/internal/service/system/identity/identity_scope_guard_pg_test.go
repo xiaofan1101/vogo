@@ -50,7 +50,7 @@ func TestIdentitySourceCredentialTestUsesTheLoginGatePostgres(t *testing.T) {
 		}
 		username := fmt.Sprintf("ldap_probe_%d", id)
 		for attempt := 0; attempt < 5; attempt++ {
-			if _, err := IdentitySource().Test(ctx, sourceID, strings.ToUpper(username), ""); err == nil || !strings.Contains(err.Error(), "企业账号验证失败") {
+			if _, err := New().Test(ctx, sourceID, strings.ToUpper(username), ""); err == nil || !strings.Contains(err.Error(), "企业账号验证失败") {
 				return fmt.Errorf("attempt %d must fail as a credential error, got %v", attempt, err)
 			}
 		}
@@ -61,7 +61,7 @@ func TestIdentitySourceCredentialTestUsesTheLoginGatePostgres(t *testing.T) {
 		if failures != 5 {
 			return fmt.Errorf("credential failures in a connection test must be logged for the failure lock, got %d", failures)
 		}
-		if _, err := IdentitySource().Test(ctx, sourceID, username, "Guess-9274!"); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
+		if _, err := New().Test(ctx, sourceID, username, "Guess-9274!"); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 			return fmt.Errorf("a locked account must be rejected before the directory is asked, got %v", err)
 		}
 		return nil
@@ -96,7 +96,7 @@ func TestIdentityMappingGrantsRequireAllDataScopePostgres(t *testing.T) {
 		if err := EnsureIdentityMappingRolesGrantableTx(ctx, tx, tenant, sourceID, mappings, false); err != nil {
 			return fmt.Errorf("keeping existing mappings grants nothing new and must stay allowed, got %v", err)
 		}
-		if err := IdentitySource().SetStatus(ctx, sourceID, 1, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "全部数据范围") {
+		if err := New().SetStatus(ctx, sourceID, 1, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "全部数据范围") {
 			return fmt.Errorf("re-enabling a source with mappings without the all-data scope must be rejected, got %v", err)
 		}
 		// 准入、组织等配置决定谁命中已有映射，保存启用中的带映射身份源同样要求全部数据范围；保存为停用或没有映射时不受限。
@@ -135,7 +135,7 @@ func TestIdentityRevokeRequiresAManageableAccountPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:identity-source:bind"}); err != nil {
 			return err
 		}
-		if err := IdentitySource().Revoke(ctx, identityID); err == nil || !strings.Contains(err.Error(), "超出") {
+		if err := New().Revoke(ctx, identityID); err == nil || !strings.Contains(err.Error(), "超出") {
 			return fmt.Errorf("revoking the binding of an account above the operator must be rejected, got %v", err)
 		}
 		status, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Fields("status").Value()
@@ -211,7 +211,7 @@ func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T
 		if err := insertGuardHREmployee(ctx, tx, hrSource, guardHREmployee{externalID: "hr-outside", email: "outside@example.invalid", phone: "13800000002", primaryDept: outside, departments: map[string]int64{"ext-outside": outside}}); err != nil {
 			return err
 		}
-		items, total, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: hrSource})
+		items, total, err := New().Accounts(ctx, model.IdentityQuery{SourceId: hrSource})
 		if err != nil {
 			return err
 		}
@@ -235,7 +235,7 @@ func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T
 				return err
 			}
 		}
-		items, total, err = IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: loginSource})
+		items, total, err = New().Accounts(ctx, model.IdentityQuery{SourceId: loginSource})
 		if err != nil {
 			return err
 		}
@@ -266,11 +266,11 @@ func TestIdentityPasswordLoginCountsOnlyCredentialFailuresPostgres(t *testing.T)
 		}
 		username := fmt.Sprintf("ldap_lock_%d", id)
 		for attempt := 0; attempt < 5; attempt++ {
-			if _, err := IdentitySource().PasswordLogin(ctx, sourceID, username, ""); err == nil || !strings.Contains(err.Error(), "企业账号验证失败") {
+			if _, err := New().PasswordLogin(ctx, sourceID, username, ""); err == nil || !strings.Contains(err.Error(), "企业账号验证失败") {
 				return fmt.Errorf("attempt %d must fail as a credential error, got %v", attempt, err)
 			}
 		}
-		if _, err := IdentitySource().PasswordLogin(ctx, sourceID, username, ""); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
+		if _, err := New().PasswordLogin(ctx, sourceID, username, ""); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 			return fmt.Errorf("the sixth attempt must be rejected by the failure lock, got %v", err)
 		}
 		if failures, err := countLogs(username, systemauditlog.IdentityLoginFailureKey); err != nil || failures != 5 {
@@ -278,7 +278,7 @@ func TestIdentityPasswordLoginCountsOnlyCredentialFailuresPostgres(t *testing.T)
 		}
 
 		unreachable := fmt.Sprintf("ldap_down_%d", id)
-		if _, err := IdentitySource().PasswordLogin(ctx, sourceID, unreachable, "Correct-9274!"); err == nil || !strings.Contains(err.Error(), "暂时不可用") {
+		if _, err := New().PasswordLogin(ctx, sourceID, unreachable, "Correct-9274!"); err == nil || !strings.Contains(err.Error(), "暂时不可用") {
 			return fmt.Errorf("an unreachable directory must be reported as unavailable, got %v", err)
 		}
 		if failures, err := countLogs(unreachable, systemauditlog.IdentityLoginFailureKey); err != nil || failures != 0 {
@@ -323,17 +323,17 @@ func TestIdentityAccountNamesFollowFieldPermissionsPostgres(t *testing.T) {
 			id       int64
 			username string
 		}{{hrSource, "hr.visible"}, {loginSource, "login.visible"}} {
-			items, _, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: source.id})
+			items, _, err := New().Accounts(ctx, model.IdentityQuery{SourceId: source.id})
 			if err != nil {
 				return err
 			}
 			if len(items) != 1 || items[0].DisplayName != "" || items[0].Username != source.username {
 				return fmt.Errorf("a hidden real name must be blanked while the visible username stays, got %+v", items)
 			}
-			if _, total, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: source.id, Keyword: "人事"}); err != nil || total != 0 {
+			if _, total, err := New().Accounts(ctx, model.IdentityQuery{SourceId: source.id, Keyword: "人事"}); err != nil || total != 0 {
 				return fmt.Errorf("searching by a hidden real name must match nothing, got total=%d err=%v", total, err)
 			}
-			if _, total, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: source.id, Keyword: source.username}); err != nil || total != 1 {
+			if _, total, err := New().Accounts(ctx, model.IdentityQuery{SourceId: source.id, Keyword: source.username}); err != nil || total != 1 {
 				return fmt.Errorf("searching by a visible username must still work, got total=%d err=%v", total, err)
 			}
 		}
@@ -341,14 +341,14 @@ func TestIdentityAccountNamesFollowFieldPermissionsPostgres(t *testing.T) {
 		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden", "system:user.username:hidden"); err != nil {
 			return err
 		}
-		items, _, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: loginSource})
+		items, _, err := New().Accounts(ctx, model.IdentityQuery{SourceId: loginSource})
 		if err != nil {
 			return err
 		}
 		if len(items) != 1 || items[0].Username != "" || items[0].DisplayName != "" {
 			return fmt.Errorf("a hidden username must be blanked, got %+v", items)
 		}
-		if _, total, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: loginSource, Keyword: "login"}); err != nil || total != 0 {
+		if _, total, err := New().Accounts(ctx, model.IdentityQuery{SourceId: loginSource, Keyword: "login"}); err != nil || total != 0 {
 			return fmt.Errorf("searching by a hidden username must match nothing, got total=%d err=%v", total, err)
 		}
 		return nil

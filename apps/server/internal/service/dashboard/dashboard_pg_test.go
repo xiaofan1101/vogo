@@ -64,7 +64,7 @@ func TestDashboardCountsOnlyTheTenantsOwnUsersAndLoginsPostgres(t *testing.T) {
 	insertDashboardActivity(t, tenant, 2, 3)
 	insertDashboardActivity(t, other, 4, 5)
 
-	stats, err := Dashboard().GetStats(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant}))
+	stats, err := New().GetStats(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestDashboardCountsOnlineSessionsAfterTheDatabaseTransactionPostgres(t *tes
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := Dashboard().GetStats(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant}))
+		_, err := New().GetStats(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant}))
 		done <- err
 	}()
 	select {
@@ -150,7 +150,7 @@ func TestDashboardActivityTrendCountsLoginsPerDayPostgres(t *testing.T) {
 		}
 	}
 
-	stats, err := Dashboard().GetStats(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}))
+	stats, err := New().GetStats(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestDashboardActivityTrendCountsLoginsPerDayPostgres(t *testing.T) {
 func TestPlatformDashboardCountsEnabledTenantsPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "default"})
-	before, err := Dashboard().GetStats(ctx)
+	before, err := New().GetStats(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestPlatformDashboardCountsEnabledTenantsPostgres(t *testing.T) {
 			t.Errorf("cleanup disabled tenant: %v", err)
 		}
 	})
-	after, err := Dashboard().GetStats(ctx)
+	after, err := New().GetStats(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

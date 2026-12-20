@@ -171,19 +171,19 @@ func TestItemSyncRequiresSecretReadForEncryptedItemsPostgres(t *testing.T) {
 				Where("i.tenant_id", fx.tenantID).Where("n.cluster_id", fx.targetCluster).Where("i.is_secret", true).Count()
 		}
 
-		if _, err := ConfigCenter().ItemSync(fx.plain, syncInput()); !isConfigPermissionDenied(err) {
+		if _, err := New().ItemSync(fx.plain, syncInput()); !isConfigPermissionDenied(err) {
 			return fmt.Errorf("syncing all items including an encrypted one without secret:read must be denied, got %v", err)
 		}
-		if _, err := ConfigCenter().ItemSync(fx.plain, syncInput(fx.sourceSecretItem)); !isConfigPermissionDenied(err) {
+		if _, err := New().ItemSync(fx.plain, syncInput(fx.sourceSecretItem)); !isConfigPermissionDenied(err) {
 			return fmt.Errorf("syncing a selected encrypted item without secret:read must be denied, got %v", err)
 		}
 		if count, err := targetSecrets(); err != nil || count != 0 {
 			return fmt.Errorf("denied sync wrote %d encrypted items to the target (err=%v)", count, err)
 		}
-		if _, err := ConfigCenter().ItemSync(fx.plain, syncInput(fx.sourcePlainItem)); err != nil {
+		if _, err := New().ItemSync(fx.plain, syncInput(fx.sourcePlainItem)); err != nil {
 			return fmt.Errorf("syncing plain items must not require secret:read: %w", err)
 		}
-		if _, err := ConfigCenter().ItemSync(fx.keeper, syncInput()); err != nil {
+		if _, err := New().ItemSync(fx.keeper, syncInput()); err != nil {
 			return fmt.Errorf("an operator with secret:read must be able to sync encrypted items: %w", err)
 		}
 		if count, err := targetSecrets(); err != nil || count != 1 {
@@ -205,7 +205,7 @@ func TestNamespacePublishRequiresSecretReadWhenNamespaceHoldsSecretsPostgres(t *
 			if err != nil {
 				return err
 			}
-			_, err = ConfigCenter().NamespaceSave(ctx, model.ConfigCenterNamespaceSaveInput{Id: id, ClusterId: cluster, Name: name, Format: "properties", IsPublic: public, Status: 1, Remark: remark})
+			_, err = New().NamespaceUpdate(ctx, model.ConfigCenterNamespaceUpdateInput{Id: id, ConfigCenterNamespaceCreateInput: model.ConfigCenterNamespaceCreateInput{ClusterId: cluster, Name: name, Format: "properties", IsPublic: public, Status: 1, Remark: remark}})
 			return err
 		}
 		for _, namespace := range []struct {
@@ -239,23 +239,26 @@ func TestNamespaceLinkRequiresSecretReadWhenSourceHoldsSecretsPostgres(t *testin
 		if _, err := fx.tx.Model(dao.ConfigNamespace.Table()).Ctx(fx.plain).Where(do.ConfigNamespace{TenantId: fx.tenantID}).WhereIn("id", []int64{fx.sharedSecret, fx.sharedPlain}).Data(do.ConfigNamespace{IsPublic: true}).Update(); err != nil {
 			return err
 		}
-		link := func(ctx context.Context, id, source int64, alias string, status int) (int64, error) {
-			return ConfigCenter().NamespaceLinkSave(ctx, model.ConfigCenterNamespaceLinkSaveInput{Id: id, TargetClusterId: fx.targetCluster, SourceNamespaceId: source, NamespaceName: alias, Status: status})
+		createLink := func(ctx context.Context, source int64, alias string, status int) (int64, error) {
+			return New().NamespaceLinkCreate(ctx, model.ConfigCenterNamespaceLinkCreateInput{TargetClusterId: fx.targetCluster, SourceNamespaceId: source, NamespaceName: alias, Status: status})
 		}
-		if _, err := link(fx.plain, 0, fx.sharedSecret, "common-secret", 1); !isConfigPermissionDenied(err) {
+		updateLink := func(ctx context.Context, id, source int64, alias string, status int) (int64, error) {
+			return New().NamespaceLinkUpdate(ctx, model.ConfigCenterNamespaceLinkUpdateInput{Id: id, ConfigCenterNamespaceLinkCreateInput: model.ConfigCenterNamespaceLinkCreateInput{TargetClusterId: fx.targetCluster, SourceNamespaceId: source, NamespaceName: alias, Status: status}})
+		}
+		if _, err := createLink(fx.plain, fx.sharedSecret, "common-secret", 1); !isConfigPermissionDenied(err) {
 			return fmt.Errorf("linking a namespace with encrypted items without secret:read must be denied, got %v", err)
 		}
-		if _, err := link(fx.plain, 0, fx.sharedPlain, "common-plain", 1); err != nil {
+		if _, err := createLink(fx.plain, fx.sharedPlain, "common-plain", 1); err != nil {
 			return fmt.Errorf("linking a namespace without encrypted items must not require secret:read: %w", err)
 		}
-		linkID, err := link(fx.keeper, 0, fx.sharedSecret, "common-secret", 1)
+		linkID, err := createLink(fx.keeper, fx.sharedSecret, "common-secret", 1)
 		if err != nil {
 			return fmt.Errorf("an operator with secret:read must be able to link encrypted items: %w", err)
 		}
-		if _, err := link(fx.plain, linkID, fx.sharedSecret, "common-secret", 2); err != nil {
+		if _, err := updateLink(fx.plain, linkID, fx.sharedSecret, "common-secret", 2); err != nil {
 			return fmt.Errorf("disabling a link must not require secret:read: %w", err)
 		}
-		if _, err := link(fx.plain, linkID, fx.sharedSecret, "common-secret", 1); !isConfigPermissionDenied(err) {
+		if _, err := updateLink(fx.plain, linkID, fx.sharedSecret, "common-secret", 1); !isConfigPermissionDenied(err) {
 			return fmt.Errorf("re-enabling a link to encrypted items without secret:read must be denied, got %v", err)
 		}
 		// 从回收站恢复关联与新建关联等价。
@@ -276,10 +279,7 @@ func TestNamespaceLinkRequiresSecretReadWhenSourceHoldsSecretsPostgres(t *testin
 // 字段守卫在配置值只读时把请求改成“保留原密文”；只取消敏感标记不能借此把密文清空成明文空值。
 func TestKeepingTheSecretCannotClearTheSensitiveFlagPostgres(t *testing.T) {
 	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
-		_, err := ConfigCenter().ItemSave(fx.keeper, model.ConfigCenterItemSaveInput{
-			Id: fx.sourceSecretItem, NamespaceId: fx.sourceNamespace, Key: "db.password", ValueType: "string",
-			IsSecret: false, KeepSecret: true, Value: "", Status: 1,
-		})
+		_, err := New().ItemUpdate(fx.keeper, model.ConfigCenterItemUpdateInput{Id: fx.sourceSecretItem, ConfigCenterItemCreateInput: model.ConfigCenterItemCreateInput{NamespaceId: fx.sourceNamespace, Key: "db.password", ValueType: "string", IsSecret: false, KeepSecret: true, Value: "", Status: 1}})
 		if err == nil {
 			return errors.New("turning a kept secret into a plain item succeeded")
 		}
@@ -307,9 +307,7 @@ func TestKeepingTheSecretPreservesTheCiphertextOnlyForTheSameKeyPostgres(t *test
 			return err
 		}
 		keep := func(id int64, key, valueType, remark string) error {
-			_, err := ConfigCenter().ItemSave(fx.keeper, model.ConfigCenterItemSaveInput{
-				Id: id, NamespaceId: fx.sourceNamespace, Key: key, ValueType: valueType, IsSecret: true, KeepSecret: true, Value: "", Status: 1, Remark: remark,
-			})
+			_, err := New().ItemUpdate(fx.keeper, model.ConfigCenterItemUpdateInput{Id: id, ConfigCenterItemCreateInput: model.ConfigCenterItemCreateInput{NamespaceId: fx.sourceNamespace, Key: key, ValueType: valueType, IsSecret: true, KeepSecret: true, Value: "", Status: 1, Remark: remark}})
 			return err
 		}
 		if err := keep(fx.sourceSecretItem, "db.password", "string", "只改备注"); err != nil {

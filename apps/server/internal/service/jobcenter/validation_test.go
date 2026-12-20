@@ -149,7 +149,7 @@ func TestScriptParamsAreCheckedAgainstTheReportedDescription(t *testing.T) {
 }
 
 func TestValidateJobSaveRejectsDuplicateDependencies(t *testing.T) {
-	input := jobmodel.JobSaveInput{
+	input := jobmodel.JobCreateInput{
 		EnvironmentId: 1, Code: "daily-report", Name: "daily report",
 		ScheduleType: "none", Timezone: "Asia/Shanghai", MisfirePolicy: "ignore",
 		HandlerType: "http", HandlerParams: map[string]any{"url": "https://example.com/job"},
@@ -159,7 +159,7 @@ func TestValidateJobSaveRejectsDuplicateDependencies(t *testing.T) {
 			{JobId: 42, Condition: "completed"},
 		},
 	}
-	if err := validateJobSave(input); err == nil || !strings.Contains(err.Error(), "不能重复") {
+	if err := validateJobInput(input); err == nil || !strings.Contains(err.Error(), "不能重复") {
 		t.Fatalf("duplicate dependency must be rejected, got %v", err)
 	}
 }

@@ -112,7 +112,7 @@ func (p *TaskProvider) configuration(ctx context.Context, identity agentmodel.Id
 	if err := decodePayload(message.Payload, &request); err != nil {
 		return nil, err
 	}
-	response, err := AgentManager().AgentConfiguration(ctx, identity, request)
+	response, err := Default().AgentConfiguration(ctx, identity, request)
 	return response, err
 }
 
@@ -121,7 +121,7 @@ func (p *TaskProvider) diagnostic(ctx context.Context, identity agentmodel.Ident
 	if err := decodePayload(message.Payload, &report); err != nil {
 		return nil, err
 	}
-	if err := AgentManager().AgentDiagnostic(ctx, identity, report); err != nil {
+	if err := Default().AgentDiagnostic(ctx, identity, report); err != nil {
 		return nil, err
 	}
 	return agentmodel.EmptyResponse{}, nil

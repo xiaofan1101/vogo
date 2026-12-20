@@ -18,11 +18,9 @@ import (
 	systemsession "vogo/internal/service/system/session"
 )
 
-type sEmployee struct{}
+type EmployeeService struct{}
 
-var employeeService = &sEmployee{}
-
-func Employee() *sEmployee { return employeeService }
+func NewEmployeeService() *EmployeeService { return &EmployeeService{} }
 
 func employeePermission(ctx context.Context, action string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
@@ -76,7 +74,7 @@ func EmployeeVisibleDepts(scope systemaccess.DataScopeContext) ([]int64, bool) {
 	return ScopedVisibleDeptIds(scope), true
 }
 
-func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.EmployeeItem, int, bool, error) {
+func (s *EmployeeService) List(ctx context.Context, q model.EmployeeQuery) ([]model.EmployeeItem, int, bool, error) {
 	if err := employeePermission(ctx, "members"); err != nil {
 		return nil, 0, false, err
 	}
@@ -176,7 +174,7 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 	return out, total, canManage, err
 }
 
-func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) error {
+func (s *EmployeeService) SetPrimary(ctx context.Context, id, version, deptID int64) error {
 	if id <= 0 || version <= 0 || deptID < 0 {
 		return inputerror.Invalid("employee.params_invalid")
 	}
@@ -237,7 +235,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 	return err
 }
 
-func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVersion int64) error {
+func (s *EmployeeService) Associate(ctx context.Context, from, to, fromVersion, toVersion int64) error {
 	if from == to || from <= 0 || to <= 0 {
 		return inputerror.Invalid("employee.link_same_record")
 	}

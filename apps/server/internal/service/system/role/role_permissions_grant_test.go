@@ -11,11 +11,11 @@ func TestWorkspaceGrantsKeepExistingFieldRulesOutsideTheCatalog(t *testing.T) {
 	catalog := &model.RolePermissionWorkspace{}
 	before := &model.RolePermissionSnapshot{Role: model.RoleItem{FieldPermissions: []string{"member:tenant-member.phone:hidden"}}}
 
-	kept := &model.RoleEditInput{FieldPermissions: []string{"member:tenant-member.phone:hidden"}}
+	kept := &model.RoleCreateInput{FieldPermissions: []string{"member:tenant-member.phone:hidden"}}
 	if err := validateWorkspaceGrants(catalog, before, kept); err != nil {
 		t.Fatalf("existing field rules must be kept, got %v", err)
 	}
-	added := &model.RoleEditInput{FieldPermissions: []string{"member:tenant-member.phone:hidden", "member:tenant-member.email:hidden"}}
+	added := &model.RoleCreateInput{FieldPermissions: []string{"member:tenant-member.phone:hidden", "member:tenant-member.email:hidden"}}
 	if err := validateWorkspaceGrants(catalog, before, added); err == nil {
 		t.Fatal("a new field rule outside the catalog must still be rejected")
 	}

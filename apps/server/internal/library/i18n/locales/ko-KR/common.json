@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "새 레코드를 만들 때 ID를 보내지 마세요",
   "common.batch_id_invalid": "일괄 작업에 유효하지 않은 ID가 포함되어 있습니다.",
   "common.batch_ids_required": "데이터를 하나 이상 선택하세요.",
   "common.batch_limit": "한 번의 일괄 작업은 최대 100개 항목까지 지원합니다.",

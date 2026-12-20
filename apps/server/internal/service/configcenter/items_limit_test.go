@@ -15,7 +15,7 @@ func TestItemImportRejectsOversizedBatchBeforeTouchingTheDatabase(t *testing.T) 
 	for i := range items {
 		items[i] = model.ConfigCenterImportItem{Key: fmt.Sprintf("k%d", i), Value: "v", ValueType: "string"}
 	}
-	_, err := ConfigCenter().ItemImport(context.Background(), 1, "cover", items)
+	_, err := New().ItemImport(context.Background(), 1, "cover", items)
 	if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("单次最多导入 %d 个配置项", configItemImportLimit)) {
 		t.Fatalf("an import of %d items must be rejected, got %v", len(items), err)
 	}

@@ -54,8 +54,12 @@ export async function get{{.EntityName}}DetailApi(id: string) {
   return requestClient.get<{{.EntityName}}Api.{{if .HasEditAttachment}}Detail{{else}}EditParams{{end}}>('/admin/{{.ModulePath}}/{{.ShortTable}}/detail', { params: { id } });
 }
 
-export async function edit{{.EntityName}}Api(data: {{.EntityName}}Api.EditParams) {
-  return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/edit', data);
+export async function create{{.EntityName}}Api(data: Omit<{{.EntityName}}Api.EditParams, 'id'> & { id?: never }) {
+  return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/create', data);
+}
+
+export async function update{{.EntityName}}Api(data: Omit<{{.EntityName}}Api.EditParams, 'id'> & { id: string }) {
+  return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/update', data);
 }
 
 export async function delete{{.EntityName}}Api(ids: string[]) {

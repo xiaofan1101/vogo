@@ -110,47 +110,55 @@
     "POST /admin/deleted-data/restore": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/dept/member-associate": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/dept/member-primary": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/flow-center/definitions/create": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/flow-center/definitions/publish": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/flow-center/definitions/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/flow-center/delegation/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/flow-center/definitions/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/flow-center/delegation/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/flow-center/instances/action": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/flow-center/instances/start": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/apply": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/bind": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/identity-source/create": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/revoke": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/identity-source/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/status": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/identity-source/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/lock-screen/preferences": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/log-forward/create": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/log-forward/delete": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/log-forward/resend": "dedicated infrastructure or aggregate endpoint",
-    "POST /admin/log-forward/save": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/log-forward/status": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/log-forward/test": "dedicated infrastructure or aggregate endpoint",
-    "POST /admin/member/oauth/platform/apps/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/log-forward/update": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/member/oauth/platform/apps/create": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/member/oauth/platform/apps/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/member/oauth/platform/grant": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/member/oauth/providers/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/member/oauth/providers/create": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/member/oauth/providers/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/member/oauth/revoke/retry": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/member/sms-login/config/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/member/sms-login/config/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/monitor/alert-rules/test-channel": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/notification-center/channels/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/channels/simulate": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/notification-center/channels/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/deliveries/retry": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/notification-center/templates/create": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/templates/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/notification-center/templates/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/templates/status": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/notification-center/templates/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/online/kick": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/open-api/apis/create": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/apis/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/open-api/apis/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/open-api/apis/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/open-api/tokens/create": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/tokens/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/tokens/rotate": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/open-api/tokens/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/platform/agent-manager/gateway-certificate/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/open-api/tokens/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/platform/agent-manager/gateway-certificate/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/platform/backup/export": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/platform/backup/restore": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/platform/commerce/payment/config/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/platform/commerce/payment/config/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/platform/tenant/admin-password/reset": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/platform/tenant/provision/cancel": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/platform/tenant/provision/retry": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -164,15 +172,16 @@
     "POST /admin/server-center/encryption/history-remove": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/server-center/encryption/local-key": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/server-center/encryption/rewrap": "dedicated infrastructure or aggregate endpoint",
-    "POST /admin/server-center/encryption/save": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/server-center/encryption/update": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/server-center/nodes/sync-master-keys": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/sms/send": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/storage-config/create": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/storage-config/default": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/storage-config/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/storage-config/edit": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/storage-config/migrate": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/storage-config/migrations/stop": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/storage-config/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/storage-config/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/subscription/order/cancel": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/subscription/renew": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/table-export/file": "dedicated infrastructure or aggregate endpoint",
@@ -30180,7 +30189,7 @@
   "routes": {
     "GET /admin/agent-manager/certificate-authorities": {
       "inputs": {},
-      "operation": "CertificateAuthorityList",
+      "operation": "agentmanager.certificateauthority.GetList",
       "outputs": {
         "items[].certificatePem": "agent-manager:ca.certificatePem",
         "items[].createdAt": "agent-manager:ca.createdAt",
@@ -30209,7 +30218,7 @@
     },
     "GET /admin/agent-manager/configurations": {
       "inputs": {},
-      "operation": "ConfigurationList",
+      "operation": "agentmanager.configuration.GetList",
       "outputs": {
         "items[].agentType": "agent-manager:configuration.agentType",
         "items[].certificateAuthorityId": "agent-manager:configuration.certificateAuthorityId",
@@ -30235,7 +30244,7 @@
     },
     "GET /admin/agent-manager/configurations/package-readiness": {
       "inputs": {},
-      "operation": "ConfigurationPackageReadiness",
+      "operation": "agentmanager.configuration.PackageReadiness",
       "outputs": {
         "ready": "agent-manager:configuration.ready",
         "reasons": "agent-manager:configuration.reasons",
@@ -30250,7 +30259,7 @@
     },
     "GET /admin/agent-manager/connections": {
       "inputs": {},
-      "operation": "ConnectionList",
+      "operation": "agentmanager.connection.GetList",
       "outputs": {
         "items[].agentId": "agent-manager:node.agentId",
         "items[].agentType": "agent-manager:node.agentType",
@@ -30272,7 +30281,7 @@
     },
     "GET /admin/agent-manager/diagnostics": {
       "inputs": {},
-      "operation": "DiagnosticList",
+      "operation": "agentmanager.diagnostic.GetList",
       "outputs": {
         "items[].agentId": "agent-manager:diagnostic.agentId",
         "items[].agentName": "agent-manager:diagnostic.agentName",
@@ -30311,7 +30320,7 @@
     },
     "GET /admin/agent-manager/environments": {
       "inputs": {},
-      "operation": "RuntimeEnvironmentList",
+      "operation": "agentmanager.environment.GetList",
       "outputs": {
         "items[].code": "agent-manager:environment.code",
         "items[].createdAt": "agent-manager:environment.createdAt",
@@ -30335,7 +30344,7 @@
     },
     "GET /admin/agent-manager/environments/options": {
       "inputs": {},
-      "operation": "RuntimeEnvironmentOptions",
+      "operation": "agentmanager.environment.Options",
       "outputs": {
         "items[].code": "agent-manager:environment.code",
         "items[].isDefault": "agent-manager:environment.isDefault",
@@ -30347,7 +30356,7 @@
     },
     "GET /admin/agent-manager/nodes": {
       "inputs": {},
-      "operation": "NodeList",
+      "operation": "agentmanager.node.GetList",
       "outputs": {
         "items[].agentId": "agent-manager:node.agentId",
         "items[].agentType": "agent-manager:node.agentType",
@@ -30386,7 +30395,7 @@
     },
     "GET /admin/attachment/download": {
       "inputs": {},
-      "operation": "AttachmentDownload",
+      "operation": "common.attachment.Download",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -30394,7 +30403,7 @@
     },
     "GET /admin/attachment/list": {
       "inputs": {},
-      "operation": "AttachmentList",
+      "operation": "common.attachment.GetList",
       "outputs": {
         "items[].createdAt": "system:attachment.createdAt",
         "items[].createdBy": "system:attachment.createdBy",
@@ -30422,7 +30431,7 @@
     },
     "GET /admin/attachment/sign-url": {
       "inputs": {},
-      "operation": "AttachmentSignUrl",
+      "operation": "common.attachment.SignUrl",
       "outputs": {
         "expiresAt": "system:attachment.expiresAt",
         "url": "system:attachment.url"
@@ -30435,7 +30444,7 @@
     },
     "GET /admin/cms/article/list": {
       "inputs": {},
-      "operation": "CmsArticleList",
+      "operation": "content.article.GetList",
       "outputs": {
         "items[].content": "cms:article.content",
         "items[].cover": "cms:article.cover",
@@ -30467,7 +30476,7 @@
     },
     "GET /admin/cms/doc/category/list": {
       "inputs": {},
-      "operation": "CmsDocumentCategoryList",
+      "operation": "content.category.GetList",
       "outputs": {
         "items[].createdAt": "cms:doc-category.createdAt",
         "items[].createdBy": "cms:doc-category.createdBy",
@@ -30489,7 +30498,7 @@
     },
     "GET /admin/cms/doc/list": {
       "inputs": {},
-      "operation": "CmsDocumentList",
+      "operation": "content.doc.GetList",
       "outputs": {
         "items[].categoryId": "cms:doc.categoryId",
         "items[].categoryName": "cms:doc.categoryName",
@@ -30522,7 +30531,7 @@
     },
     "GET /admin/config-center/apps": {
       "inputs": {},
-      "operation": "AppList",
+      "operation": "configcenter.app.GetList",
       "outputs": {
         "items[].appId": "config-center:app.appId",
         "items[].createdAt": "config-center:app.createdAt",
@@ -30544,7 +30553,7 @@
     },
     "GET /admin/config-center/clusters": {
       "inputs": {},
-      "operation": "ClusterList",
+      "operation": "configcenter.cluster.GetList",
       "outputs": {
         "items[].code": "config-center:cluster.code",
         "items[].dataCenter": "config-center:cluster.dataCenter",
@@ -30561,7 +30570,7 @@
     },
     "GET /admin/config-center/environments": {
       "inputs": {},
-      "operation": "EnvironmentList",
+      "operation": "configcenter.environment.GetList",
       "outputs": {
         "items[].appId": "config-center:environment.appId",
         "items[].code": "config-center:environment.code",
@@ -30578,7 +30587,7 @@
     },
     "GET /admin/config-center/instances": {
       "inputs": {},
-      "operation": "InstanceList",
+      "operation": "configcenter.instance.GetList",
       "outputs": {
         "items[].appCode": "config-center:instance.appCode",
         "items[].appId": "config-center:instance.appId",
@@ -30602,7 +30611,7 @@
     },
     "GET /admin/config-center/items": {
       "inputs": {},
-      "operation": "ItemList",
+      "operation": "configcenter.item.GetList",
       "outputs": {
         "items[].changeType": "config-center:item.changeType",
         "items[].createdAt": "config-center:item.createdAt",
@@ -30627,7 +30636,7 @@
     },
     "GET /admin/config-center/items/export": {
       "inputs": {},
-      "operation": "ItemExport",
+      "operation": "configcenter.item.Export",
       "outputs": {
         "items[].isSecret": "config-center:item.isSecret",
         "items[].key": "config-center:item.key",
@@ -30643,7 +30652,7 @@
     },
     "GET /admin/config-center/items/sync-targets": {
       "inputs": {},
-      "operation": "ItemSyncTargetList",
+      "operation": "configcenter.itemsynctarget.GetList",
       "outputs": {
         "items[].available": "config-center:item.available",
         "items[].clusterCode": "config-center:item.clusterCode",
@@ -30663,7 +30672,7 @@
     },
     "GET /admin/config-center/namespace-links": {
       "inputs": {},
-      "operation": "NamespaceLinkList",
+      "operation": "configcenter.namespacelink.GetList",
       "outputs": {
         "items[].namespaceName": "config-center:link.namespaceName",
         "items[].sourceAppId": "config-center:link.sourceAppId",
@@ -30680,7 +30689,7 @@
     },
     "GET /admin/config-center/namespaces": {
       "inputs": {},
-      "operation": "NamespaceList",
+      "operation": "configcenter.namespace.GetList",
       "outputs": {
         "items[].appId": "config-center:namespace.appId",
         "items[].clusterId": "config-center:namespace.clusterId",
@@ -30702,7 +30711,7 @@
     },
     "GET /admin/config-center/public-namespaces": {
       "inputs": {},
-      "operation": "PublicNamespaceList",
+      "operation": "configcenter.publicnamespace.GetList",
       "outputs": {
         "items[].namespaceName": "config-center:namespace.namespaceName",
         "items[].sourceAppId": "config-center:namespace.sourceAppId",
@@ -30719,7 +30728,7 @@
     },
     "GET /admin/config-center/releases": {
       "inputs": {},
-      "operation": "ReleaseList",
+      "operation": "configcenter.release.GetList",
       "outputs": {
         "items[].appId": "config-center:release.appId",
         "items[].appName": "config-center:release.appName",
@@ -30755,7 +30764,7 @@
     },
     "GET /admin/config-center/releases/detail": {
       "inputs": {},
-      "operation": "ReleaseDetail",
+      "operation": "configcenter.release.GetOne",
       "outputs": {
         "diff[].change": "config-center:release.diff.change",
         "diff[].isSecret": "config-center:release.diff.isSecret",
@@ -30791,7 +30800,7 @@
     },
     "GET /admin/config-center/search": {
       "inputs": {},
-      "operation": "Search_GET_api_v1_admin_config_center_search",
+      "operation": "configcenter.configcenter.Search",
       "outputs": {
         "items[].appId": "config-center:item.appId",
         "items[].appName": "config-center:item.appName",
@@ -30813,7 +30822,7 @@
     },
     "GET /admin/cron/list": {
       "inputs": {},
-      "operation": "CronList",
+      "operation": "monitor.cron.GetList",
       "outputs": {
         "items[].concurrent": "system:cron.concurrent",
         "items[].createdAt": "system:cron.createdAt",
@@ -30847,7 +30856,7 @@
     },
     "GET /admin/cron/log/detail": {
       "inputs": {},
-      "operation": "CronLogDetail",
+      "operation": "monitor.cronlog.GetOne",
       "outputs": {
         "item.confirmRemark": "system:cron-log.confirmRemark",
         "item.confirmedAt": "system:cron-log.confirmedAt",
@@ -30870,7 +30879,7 @@
     },
     "GET /admin/cron/log/list": {
       "inputs": {},
-      "operation": "CronLogList",
+      "operation": "monitor.cronlog.GetList",
       "outputs": {
         "items[].confirmRemark": "system:cron-log.confirmRemark",
         "items[].confirmedAt": "system:cron-log.confirmedAt",
@@ -30911,7 +30920,7 @@
     },
     "GET /admin/dept/list": {
       "inputs": {},
-      "operation": "DeptList",
+      "operation": "system.dept.GetList",
       "outputs": {
         "[].createdAt": "system:dept.createdAt",
         "[].createdBy": "system:dept.createdBy",
@@ -30933,7 +30942,7 @@
     },
     "GET /admin/dict-data/list": {
       "inputs": {},
-      "operation": "DictDataList",
+      "operation": "system.dictdata.GetList",
       "outputs": {
         "builtin": "system:dict-data.builtin",
         "inherited": "system:dict-data.inherited",
@@ -30966,7 +30975,7 @@
     },
     "GET /admin/dict-type/list": {
       "inputs": {},
-      "operation": "DictTypeList",
+      "operation": "system.dicttype.GetList",
       "outputs": {
         "items[].createdAt": "system:dict-type.createdAt",
         "items[].createdBy": "system:dict-type.createdBy",
@@ -30992,7 +31001,7 @@
     },
     "GET /admin/export-task/detail": {
       "inputs": {},
-      "operation": "ExportTaskDetail",
+      "operation": "system.exporttask.GetOne",
       "outputs": {
         "item.createdAt": "system:export-task.createdAt",
         "item.createdBy": "system:export-task.createdBy",
@@ -31015,7 +31024,7 @@
     },
     "GET /admin/export-task/download": {
       "inputs": {},
-      "operation": "ExportTaskDownload",
+      "operation": "system.exporttask.Download",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -31023,7 +31032,7 @@
     },
     "GET /admin/export-task/list": {
       "inputs": {},
-      "operation": "ExportTaskList",
+      "operation": "system.exporttask.GetList",
       "outputs": {
         "items[].createdAt": "system:export-task.createdAt",
         "items[].createdBy": "system:export-task.createdBy",
@@ -31051,7 +31060,7 @@
     },
     "GET /admin/gallery/list": {
       "inputs": {},
-      "operation": "GalleryList",
+      "operation": "system.gallery.GetList",
       "outputs": {
         "items[].createdAt": "system:gallery.createdAt",
         "items[].createdBy": "system:gallery.createdBy",
@@ -31077,7 +31086,7 @@
     },
     "GET /admin/job-center/agent-configurations": {
       "inputs": {},
-      "operation": "TaskAgentConfigurationList",
+      "operation": "jobcenter.agentconfigurations.GetList",
       "outputs": {
         "items[].blockStrategy": "agent-manager:configuration.blockStrategy",
         "items[].createdAt": "agent-manager:configuration.createdAt",
@@ -31103,7 +31112,7 @@
     },
     "GET /admin/job-center/alert-events": {
       "inputs": {},
-      "operation": "AlertEventList",
+      "operation": "jobcenter.alertevent.GetList",
       "outputs": {
         "items[].channel": "job-center:alert-event.channel",
         "items[].createdAt": "job-center:alert-event.createdAt",
@@ -31134,7 +31143,7 @@
     },
     "GET /admin/job-center/alert-rules": {
       "inputs": {},
-      "operation": "AlertRuleList_GET_api_v1_admin_job_center_alert_rules",
+      "operation": "jobcenter.alertrule.GetList",
       "outputs": {
         "items[].channel": "job-center:alert.channel",
         "items[].cooldownSeconds": "job-center:alert.cooldownSeconds",
@@ -31160,7 +31169,7 @@
     },
     "GET /admin/job-center/environments/options": {
       "inputs": {},
-      "operation": "TaskEnvironmentOptions",
+      "operation": "jobcenter.environment.Options",
       "outputs": {
         "items[].code": "agent-manager:environment.code",
         "items[].isDefault": "agent-manager:environment.isDefault",
@@ -31172,7 +31181,7 @@
     },
     "GET /admin/job-center/environments/scripts": {
       "inputs": {},
-      "operation": "JobScriptList",
+      "operation": "jobcenter.jobscript.GetList",
       "outputs": {
         "items[].agentCount": "job-center:job.agentCount",
         "items[].description": "job-center:job.description",
@@ -31198,7 +31207,7 @@
     },
     "GET /admin/job-center/executions": {
       "inputs": {},
-      "operation": "ExecutionList",
+      "operation": "jobcenter.execution.GetList",
       "outputs": {
         "items[].durationMs": "job-center:execution.durationMs",
         "items[].error": "job-center:execution.error",
@@ -31229,7 +31238,7 @@
     },
     "GET /admin/job-center/executions/detail": {
       "inputs": {},
-      "operation": "ExecutionDetail",
+      "operation": "jobcenter.execution.GetOne",
       "outputs": {
         "attempts[].agentId": "job-center:execution.attempts.agentId",
         "attempts[].attemptNo": "job-center:execution.attempts.attemptNo",
@@ -31276,7 +31285,7 @@
     },
     "GET /admin/job-center/executions/logs": {
       "inputs": {},
-      "operation": "ExecutionLogs",
+      "operation": "jobcenter.execution.Logs",
       "outputs": {
         "hasMore": "job-center:log.hasMore",
         "items[].attemptNo": "job-center:log.attemptNo",
@@ -31296,7 +31305,7 @@
     },
     "GET /admin/job-center/executions/logs/stream": {
       "inputs": {},
-      "operation": "ExecutionLogStream",
+      "operation": "jobcenter.execution.LogStream",
       "outputs": {},
       "queries": {
         "executionId": "job-center:log.executionId"
@@ -31306,7 +31315,7 @@
     },
     "GET /admin/job-center/executions/shard-attempts": {
       "inputs": {},
-      "operation": "ExecutionShardAttempts",
+      "operation": "jobcenter.execution.ShardAttempts",
       "outputs": {
         "items[].agentId": "job-center:execution.attempts.agentId",
         "items[].attemptNo": "job-center:execution.attempts.attemptNo",
@@ -31328,7 +31337,7 @@
     },
     "GET /admin/job-center/executions/shard-result": {
       "inputs": {},
-      "operation": "ExecutionShardResult",
+      "operation": "jobcenter.execution.ShardResult",
       "outputs": {
         "result": "job-center:execution.result",
         "shardId": "job-center:execution.shardId",
@@ -31344,7 +31353,7 @@
     },
     "GET /admin/job-center/jobs": {
       "inputs": {},
-      "operation": "JobList",
+      "operation": "jobcenter.job.GetList",
       "outputs": {
         "items[].apiTriggerEnabled": "job-center:job.apiTriggerEnabled",
         "items[].blockStrategy": "job-center:job.blockStrategy",
@@ -31378,7 +31387,7 @@
     },
     "GET /admin/job-center/jobs/detail": {
       "inputs": {},
-      "operation": "JobDetail",
+      "operation": "jobcenter.job.GetOne",
       "outputs": {
         "agentSelector": "job-center:job.agentSelector",
         "apiTriggerEnabled": "job-center:job.apiTriggerEnabled",
@@ -31414,7 +31423,7 @@
     },
     "GET /admin/job-center/jobs/options": {
       "inputs": {},
-      "operation": "JobOptions",
+      "operation": "jobcenter.job.Options",
       "outputs": {
         "items[].code": "job-center:job.code",
         "items[].name": "job-center:job.name"
@@ -31440,7 +31449,7 @@
     },
     "GET /admin/login-log/list": {
       "inputs": {},
-      "operation": "LoginLogList",
+      "operation": "monitor.loginlog.GetList",
       "outputs": {
         "items[].browser": "monitor:login-log.browser",
         "items[].ip": "monitor:login-log.ip",
@@ -31463,7 +31472,7 @@
     },
     "GET /admin/member/balance-log/list": {
       "inputs": {},
-      "operation": "TenantMemberBalanceLogList",
+      "operation": "member.balancelog.GetList",
       "outputs": {
         "items[].afterBalance": "member:balance-log.afterBalance",
         "items[].amount": "member:balance-log.amount",
@@ -31490,7 +31499,7 @@
     },
     "GET /admin/member/checkin/list": {
       "inputs": {},
-      "operation": "TenantMemberCheckinList",
+      "operation": "member.checkin.GetList",
       "outputs": {
         "items[].checkinDate": "member:checkin.checkinDate",
         "items[].createdAt": "member:checkin.createdAt",
@@ -31511,7 +31520,7 @@
     },
     "GET /admin/member/group/list": {
       "inputs": {},
-      "operation": "TenantMemberGroupList",
+      "operation": "member.group.GetList",
       "outputs": {
         "items[].code": "member:group.code",
         "items[].createdAt": "member:group.createdAt",
@@ -31536,7 +31545,7 @@
     },
     "GET /admin/member/level/list": {
       "inputs": {},
-      "operation": "TenantMemberLevelList",
+      "operation": "member.level.GetList",
       "outputs": {
         "items[].code": "member:level.code",
         "items[].createdAt": "member:level.createdAt",
@@ -31561,7 +31570,7 @@
     },
     "GET /admin/member/list": {
       "inputs": {},
-      "operation": "TenantMemberList",
+      "operation": "member.member.GetList",
       "outputs": {
         "items[].avatarAttachmentId": "member:tenant-member.avatarAttachmentId",
         "items[].avatarUrl": "member:tenant-member.avatarUrl",
@@ -31613,7 +31622,7 @@
     },
     "GET /admin/member/login-log/list": {
       "inputs": {},
-      "operation": "TenantMemberLoginLogList",
+      "operation": "member.loginlog.GetList",
       "outputs": {
         "items[].createdAt": "member:login-log.createdAt",
         "items[].ip": "member:login-log.ip",
@@ -31632,7 +31641,7 @@
     },
     "GET /admin/member/menu/list": {
       "inputs": {},
-      "operation": "TenantMemberMenuList",
+      "operation": "member.menu.GetList",
       "outputs": {
         "items[].createdAt": "member:menu.createdAt",
         "items[].createdBy": "member:menu.createdBy",
@@ -31655,7 +31664,7 @@
     },
     "GET /admin/member/notice/list": {
       "inputs": {},
-      "operation": "TenantMemberNoticeList",
+      "operation": "member.notice.GetList",
       "outputs": {
         "items[].content": "member:notice.content",
         "items[].createdAt": "member:notice.createdAt",
@@ -31684,7 +31693,7 @@
     },
     "GET /admin/member/notice/recipients": {
       "inputs": {},
-      "operation": "TenantMemberNoticeRecipientList",
+      "operation": "member.notice.RecipientList",
       "outputs": {
         "items[].createdAt": "member:notice.createdAt",
         "items[].isRead": "member:notice.isRead",
@@ -31702,7 +31711,7 @@
     },
     "GET /admin/member/points-log/list": {
       "inputs": {},
-      "operation": "TenantMemberPointsLogList",
+      "operation": "member.pointslog.GetList",
       "outputs": {
         "items[].balance": "member:points-log.balance",
         "items[].changeType": "member:points-log.changeType",
@@ -31726,7 +31735,7 @@
     },
     "GET /admin/member/security": {
       "inputs": {},
-      "operation": "TenantMemberSecurity",
+      "operation": "member.member.Security",
       "outputs": {
         "active": "member:tenant-member.active",
         "bindings[].boundAt": "member:tenant-member.bindings.boundAt",
@@ -31769,7 +31778,7 @@
     },
     "GET /admin/menu/list": {
       "inputs": {},
-      "operation": "MenuList",
+      "operation": "system.menu.GetList",
       "outputs": {
         "[].affixTab": "system:menu.affixTab",
         "[].authCode": "system:menu.authCode",
@@ -31801,7 +31810,7 @@
     },
     "GET /admin/monitor/alert-incidents/detail": {
       "inputs": {},
-      "operation": "AlertIncidentDetail",
+      "operation": "monitor.alertincident.GetOne",
       "outputs": {
         "item.acknowledgedAt": "monitor:alert-incident.acknowledgedAt",
         "item.acknowledgedBy": "monitor:alert-incident.acknowledgedBy",
@@ -31833,7 +31842,7 @@
     },
     "GET /admin/monitor/alert-incidents/list": {
       "inputs": {},
-      "operation": "AlertIncidentList",
+      "operation": "monitor.alertincident.GetList",
       "outputs": {
         "items[].acknowledgedAt": "monitor:alert-incident.acknowledgedAt",
         "items[].acknowledgedBy": "monitor:alert-incident.acknowledgedBy",
@@ -31870,7 +31879,7 @@
     },
     "GET /admin/monitor/alert-rules/list": {
       "inputs": {},
-      "operation": "AlertRuleList_GET_api_v1_admin_monitor_alert_rules_list",
+      "operation": "monitor.alertrule.GetList",
       "outputs": {
         "items[].channels": "monitor:alert-rule.channels",
         "items[].comparator": "monitor:alert-rule.comparator",
@@ -31901,7 +31910,7 @@
     },
     "GET /admin/monitor/hosts/trend": {
       "inputs": {},
-      "operation": "HostTrend",
+      "operation": "monitor.monitor.HostTrend",
       "outputs": {
         "items[].at": "monitor:server.at",
         "items[].available": "monitor:server.available",
@@ -31923,7 +31932,7 @@
     },
     "GET /admin/monitor/info": {
       "inputs": {},
-      "operation": "ServerInfo",
+      "operation": "monitor.monitor.ServerInfo",
       "outputs": {
         "cpu.available": "monitor:server.cpu.available",
         "cpu.systemSeconds": "monitor:server.cpu.systemSeconds",
@@ -32005,7 +32014,7 @@
     },
     "GET /admin/monitor/requests/modules": {
       "inputs": {},
-      "operation": "RequestModules",
+      "operation": "monitor.requests.Modules",
       "outputs": {
         "items[].averageMs": "monitor:request.averageMs",
         "items[].errorCount": "monitor:request.errorCount",
@@ -32022,7 +32031,7 @@
     },
     "GET /admin/monitor/requests/slow": {
       "inputs": {},
-      "operation": "SlowRoutes",
+      "operation": "monitor.requests.SlowRoutes",
       "outputs": {
         "items[].averageMs": "monitor:request.averageMs",
         "items[].maximumMs": "monitor:request.maximumMs",
@@ -32040,7 +32049,7 @@
     },
     "GET /admin/monitor/requests/trend": {
       "inputs": {},
-      "operation": "RequestTrend",
+      "operation": "monitor.requests.Trend",
       "outputs": {
         "items[].at": "monitor:request.at",
         "items[].averageMs": "monitor:request.averageMs",
@@ -32058,7 +32067,7 @@
     },
     "GET /admin/notice/inbox": {
       "inputs": {},
-      "operation": "NoticeInboxList",
+      "operation": "system.inbox.GetList",
       "outputs": {
         "items[].content": "system:notice.content",
         "items[].createdAt": "system:notice.createdAt",
@@ -32080,7 +32089,7 @@
     },
     "GET /admin/notice/inbox/detail": {
       "inputs": {},
-      "operation": "NoticeInboxDetail",
+      "operation": "system.inbox.GetOne",
       "outputs": {
         "item.content": "system:notice.content",
         "item.createdAt": "system:notice.createdAt",
@@ -32096,7 +32105,7 @@
     },
     "GET /admin/notice/inbox/stream": {
       "inputs": {},
-      "operation": "NoticeInboxStream",
+      "operation": "system.inbox.Stream",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -32104,7 +32113,7 @@
     },
     "GET /admin/notice/list": {
       "inputs": {},
-      "operation": "NoticeList",
+      "operation": "system.notice.GetList",
       "outputs": {
         "items[].content": "system:notice.content",
         "items[].createdAt": "system:notice.createdAt",
@@ -32149,7 +32158,7 @@
     },
     "GET /admin/oper-log/list": {
       "inputs": {},
-      "operation": "OperLogList",
+      "operation": "monitor.operlog.GetList",
       "outputs": {
         "items[].changeDetail": "monitor:oper-log.changeDetail",
         "items[].createdAt": "monitor:oper-log.createdAt",
@@ -32182,7 +32191,7 @@
     },
     "GET /admin/oper-log/tenant-activities": {
       "inputs": {},
-      "operation": "OperLogTenantActivities",
+      "operation": "monitor.operlog.TenantActivities",
       "outputs": {
         "items[].action": "monitor:oper-log.changeDetail",
         "items[].createdAt": "monitor:oper-log.createdAt",
@@ -32195,7 +32204,7 @@
     },
     "GET /admin/platform/agent-manager/environments": {
       "inputs": {},
-      "operation": "PlatformRuntimeEnvironmentList",
+      "operation": "agentmanager.platformenvironment.GetList",
       "outputs": {
         "items[].code": "agent-manager:environment.code",
         "items[].createdAt": "agent-manager:environment.createdAt",
@@ -32219,7 +32228,7 @@
     },
     "GET /admin/platform/agent-manager/tenants/options": {
       "inputs": {},
-      "operation": "PlatformTenantOptions",
+      "operation": "agentmanager.platformtenant.Options",
       "outputs": {
         "items[].name": "tenant.name",
         "items[].status": "tenant.status"
@@ -32230,7 +32239,7 @@
     },
     "GET /admin/platform/backup/list": {
       "inputs": {},
-      "operation": "TenantBackupList",
+      "operation": "tenant.backup.GetList",
       "outputs": {
         "items[].attempts": "tenant:backup.attempts",
         "items[].createdAt": "tenant:backup.createdAt",
@@ -32256,7 +32265,7 @@
     },
     "GET /admin/platform/backup/member-restore/detail": {
       "inputs": {},
-      "operation": "TenantMemberRestoreDetail",
+      "operation": "tenant.memberrestore.GetOne",
       "outputs": {
         "attempts": "tenant:backup.attempts",
         "backupId": "tenant:backup.backupId",
@@ -32284,7 +32293,7 @@
     },
     "GET /admin/platform/backup/member-restore/list": {
       "inputs": {},
-      "operation": "TenantMemberRestoreList",
+      "operation": "tenant.memberrestore.GetList",
       "outputs": {
         "items[].attempts": "tenant:backup.attempts",
         "items[].backupId": "tenant:backup.backupId",
@@ -32310,7 +32319,7 @@
     },
     "GET /admin/platform/commerce/contract/list": {
       "inputs": {},
-      "operation": "CommerceContractList",
+      "operation": "commerce.contract.GetList",
       "outputs": {
         "items[].archivedAt": "tenant:contract.archivedAt",
         "items[].attachmentId": "tenant:contract.attachmentId",
@@ -32332,7 +32341,7 @@
     },
     "GET /admin/platform/commerce/invoice/list": {
       "inputs": {},
-      "operation": "CommerceInvoiceList",
+      "operation": "commerce.invoice.GetList",
       "outputs": {
         "items[].amountCents": "tenant:invoice.amountCents",
         "items[].attachmentId": "tenant:invoice.attachmentId",
@@ -32356,7 +32365,7 @@
     },
     "GET /admin/platform/commerce/order/list": {
       "inputs": {},
-      "operation": "CommerceOrderList",
+      "operation": "commerce.order.GetList",
       "outputs": {
         "items[].amountCents": "tenant:order.amountCents",
         "items[].createdAt": "tenant:order.createdAt",
@@ -32382,7 +32391,7 @@
     },
     "GET /admin/platform/commerce/payment/list": {
       "inputs": {},
-      "operation": "CommercePaymentList",
+      "operation": "commerce.payment.GetList",
       "outputs": {
         "items[].amountCents": "tenant:payment.amountCents",
         "items[].confirmedAt": "tenant:payment.confirmedAt",
@@ -32406,7 +32415,7 @@
     },
     "GET /admin/platform/commerce/refund/list": {
       "inputs": {},
-      "operation": "CommerceRefundList",
+      "operation": "commerce.refund.GetList",
       "outputs": {
         "items[].amountCents": "tenant:refund.amountCents",
         "items[].createdAt": "tenant:refund.createdAt",
@@ -32430,7 +32439,7 @@
     },
     "GET /admin/platform/gen/column/list": {
       "inputs": {},
-      "operation": "GenColumnList",
+      "operation": "devtool.columns.GetList",
       "outputs": {
         "[].comment": "dev:gen.comment",
         "[].goType": "dev:gen.goType",
@@ -32454,7 +32463,7 @@
     },
     "GET /admin/platform/gen/detail": {
       "inputs": {},
-      "operation": "GenDetail",
+      "operation": "devtool.gen.GetOne",
       "outputs": {
         "businessName": "dev:gen.businessName",
         "createdAt": "dev:gen.createdAt",
@@ -32476,7 +32485,7 @@
     },
     "GET /admin/platform/gen/list": {
       "inputs": {},
-      "operation": "GenCodesList",
+      "operation": "devtool.gen.GetList",
       "outputs": {
         "items[].businessName": "dev:gen.businessName",
         "items[].createdAt": "dev:gen.createdAt",
@@ -32499,7 +32508,7 @@
     },
     "GET /admin/platform/gen/preview": {
       "inputs": {},
-      "operation": "GenPreview",
+      "operation": "devtool.gen.Preview",
       "outputs": {
         "files[].content": "dev:gen.files.content",
         "files[].name": "dev:gen.files.name",
@@ -32511,7 +32520,7 @@
     },
     "GET /admin/platform/gen/selects": {
       "inputs": {},
-      "operation": "GenSelects",
+      "operation": "devtool.gen.Selects",
       "outputs": {
         "dictTypes[].label": "dev:gen.dictTypes.label",
         "dictTypes[].value": "dev:gen.dictTypes.value",
@@ -32535,7 +32544,7 @@
     },
     "GET /admin/platform/gen/table/list": {
       "inputs": {},
-      "operation": "GenTableList",
+      "operation": "devtool.tables.GetList",
       "outputs": {
         "[].tableComment": "dev:gen.tableComment",
         "[].tableName": "dev:gen.tableName"
@@ -32548,7 +32557,7 @@
     },
     "GET /admin/platform/package/detail": {
       "inputs": {},
-      "operation": "TenantPackageDetail",
+      "operation": "tenant.packages.GetOne",
       "outputs": {
         "allowCustomBrand": "tenant:package.allowCustomBrand",
         "code": "tenant:package.code",
@@ -32568,7 +32577,7 @@
     },
     "GET /admin/platform/package/list": {
       "inputs": {},
-      "operation": "TenantPackageList",
+      "operation": "tenant.packages.GetList",
       "outputs": {
         "items[].allowCustomBrand": "tenant:package.allowCustomBrand",
         "items[].code": "tenant:package.code",
@@ -32597,7 +32606,7 @@
     },
     "GET /admin/platform/package/sync-preview": {
       "inputs": {},
-      "operation": "TenantPackageSyncPreview",
+      "operation": "tenant.packages.SyncPreview",
       "outputs": {
         "menuCount": "tenant:package.menuCount",
         "menuIds": "tenant:package.menuIds",
@@ -32611,7 +32620,7 @@
     },
     "GET /admin/platform/tenant/detail": {
       "inputs": {},
-      "operation": "TenantDetail",
+      "operation": "tenant.tenant.GetOne",
       "outputs": {
         "contactEmail": "tenant.contactEmail",
         "contactName": "tenant.contactName",
@@ -32639,7 +32648,7 @@
     },
     "GET /admin/platform/tenant/list": {
       "inputs": {},
-      "operation": "TenantList",
+      "operation": "tenant.tenant.GetList",
       "outputs": {
         "items[].archiveError": "tenant.archiveError",
         "items[].archiveState": "tenant.archiveState",
@@ -32676,7 +32685,7 @@
     },
     "GET /admin/platform/tenant/renew-records": {
       "inputs": {},
-      "operation": "TenantRenewRecordList",
+      "operation": "tenant.renewrecords.GetList",
       "outputs": {
         "items[].createdAt": "tenant:renew-record.createdAt",
         "items[].newExpireAt": "tenant:renew-record.newExpireAt",
@@ -32693,7 +32702,7 @@
     },
     "GET /admin/platform/tenant/stats": {
       "inputs": {},
-      "operation": "TenantStats",
+      "operation": "tenant.tenant.Stats",
       "outputs": {
         "storageUsage": "tenant.storageUsage",
         "userCount": "tenant.userCount"
@@ -32704,7 +32713,7 @@
     },
     "GET /admin/post/list": {
       "inputs": {},
-      "operation": "PostList",
+      "operation": "system.post.GetList",
       "outputs": {
         "items[].code": "system:post.code",
         "items[].createdAt": "system:post.createdAt",
@@ -32730,7 +32739,7 @@
     },
     "GET /admin/role/list": {
       "inputs": {},
-      "operation": "RoleList",
+      "operation": "system.role.GetList",
       "outputs": {
         "items[].apiPermissions": "system:role.apiPermissions",
         "items[].code": "system:role.code",
@@ -32789,7 +32798,7 @@
     },
     "GET /admin/sms/log/list": {
       "inputs": {},
-      "operation": "LogList",
+      "operation": "sms.log.GetList",
       "outputs": {
         "items[].createdAt": "sms:log.createdAt",
         "items[].error": "sms:log.error",
@@ -32816,7 +32825,7 @@
     },
     "GET /admin/sms/template/list": {
       "inputs": {},
-      "operation": "TemplateList",
+      "operation": "sms.template.GetList",
       "outputs": {
         "items[].code": "sms:template.code",
         "items[].content": "sms:template.content",
@@ -32844,7 +32853,7 @@
     },
     "GET /admin/user/list": {
       "inputs": {},
-      "operation": "UserList",
+      "operation": "system.user.GetList",
       "outputs": {
         "items[].avatar": "system:user.avatar",
         "items[].avatarAttachmentId": "system:user.avatarAttachmentId",
@@ -32897,7 +32906,7 @@
     },
     "GET /admin/user/security": {
       "inputs": {},
-      "operation": "UserSecurity",
+      "operation": "system.user.Security",
       "outputs": {
         "active": "system:user.active",
         "bindings[].boundAt": "system:user.bindings.boundAt",
@@ -32938,15 +32947,7 @@
       "recordKey": "id",
       "resource": "system:user"
     },
-    "POST /admin/agent-manager/certificate-authorities/delete": {
-      "inputs": {},
-      "operation": "CertificateAuthorityDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "agent-manager:ca"
-    },
-    "POST /admin/agent-manager/certificate-authorities/save": {
+    "POST /admin/agent-manager/certificate-authorities/create": {
       "inputs": {
         "certificatePem": "agent-manager:ca.certificatePem",
         "enabled": "agent-manager:ca.enabled",
@@ -32954,31 +32955,45 @@
         "name": "agent-manager:ca.name",
         "privateKeyPem": "agent-manager:ca.privateKeyPem"
       },
-      "operation": "CertificateAuthoritySave",
+      "operation": "agentmanager.certificateauthority.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "agent-manager:ca"
+    },
+    "POST /admin/agent-manager/certificate-authorities/delete": {
+      "inputs": {},
+      "operation": "agentmanager.certificateauthority.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "agent-manager:ca"
     },
     "POST /admin/agent-manager/certificate-authorities/status": {
       "inputs": {
         "enabled": "agent-manager:ca.enabled"
       },
-      "operation": "CertificateAuthorityStatus",
+      "operation": "agentmanager.certificateauthority.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "agent-manager:ca"
     },
-    "POST /admin/agent-manager/configurations/package": {
-      "inputs": {},
-      "operation": "ConfigurationPackage",
+    "POST /admin/agent-manager/certificate-authorities/update": {
+      "inputs": {
+        "certificatePem": "agent-manager:ca.certificatePem",
+        "enabled": "agent-manager:ca.enabled",
+        "environmentId": "agent-manager:ca.environmentId",
+        "name": "agent-manager:ca.name",
+        "privateKeyPem": "agent-manager:ca.privateKeyPem"
+      },
+      "operation": "agentmanager.certificateauthority.Update",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
-      "resource": "agent-manager:configuration"
+      "resource": "agent-manager:ca"
     },
-    "POST /admin/agent-manager/configurations/save": {
+    "POST /admin/agent-manager/configurations/create": {
       "inputs": {
         "agentType": "agent-manager:configuration.agentType",
         "certificateAuthorityId": "agent-manager:configuration.certificateAuthorityId",
@@ -32986,7 +33001,15 @@
         "enabled": "agent-manager:configuration.enabled",
         "environmentId": "agent-manager:configuration.environmentId"
       },
-      "operation": "ConfigurationSave",
+      "operation": "agentmanager.configuration.Create",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "",
+      "resource": "agent-manager:configuration"
+    },
+    "POST /admin/agent-manager/configurations/package": {
+      "inputs": {},
+      "operation": "agentmanager.configuration.Package",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -32996,46 +33019,73 @@
       "inputs": {
         "enabled": "agent-manager:configuration.enabled"
       },
-      "operation": "ConfigurationStatus",
+      "operation": "agentmanager.configuration.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "agent-manager:configuration"
     },
-    "POST /admin/agent-manager/environments/delete": {
-      "inputs": {},
-      "operation": "RuntimeEnvironmentDelete",
+    "POST /admin/agent-manager/configurations/update": {
+      "inputs": {
+        "agentType": "agent-manager:configuration.agentType",
+        "certificateAuthorityId": "agent-manager:configuration.certificateAuthorityId",
+        "certificateValidityDays": "agent-manager:configuration.certificateValidityDays",
+        "enabled": "agent-manager:configuration.enabled",
+        "environmentId": "agent-manager:configuration.environmentId"
+      },
+      "operation": "agentmanager.configuration.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "agent-manager:environment"
+      "recordKey": "id",
+      "resource": "agent-manager:configuration"
     },
-    "POST /admin/agent-manager/environments/save": {
+    "POST /admin/agent-manager/environments/create": {
       "inputs": {
         "code": "agent-manager:environment.code",
         "description": "agent-manager:environment.description",
         "enabled": "agent-manager:environment.enabled",
         "name": "agent-manager:environment.name"
       },
-      "operation": "RuntimeEnvironmentSave",
+      "operation": "agentmanager.environment.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "agent-manager:environment"
+    },
+    "POST /admin/agent-manager/environments/delete": {
+      "inputs": {},
+      "operation": "agentmanager.environment.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "agent-manager:environment"
     },
     "POST /admin/agent-manager/environments/status": {
       "inputs": {
         "enabled": "agent-manager:environment.enabled"
       },
-      "operation": "RuntimeEnvironmentStatus",
+      "operation": "agentmanager.environment.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "agent-manager:environment"
     },
+    "POST /admin/agent-manager/environments/update": {
+      "inputs": {
+        "code": "agent-manager:environment.code",
+        "description": "agent-manager:environment.description",
+        "enabled": "agent-manager:environment.enabled",
+        "name": "agent-manager:environment.name"
+      },
+      "operation": "agentmanager.environment.Update",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "agent-manager:environment"
+    },
     "POST /admin/agent-manager/nodes/approve": {
       "inputs": {},
-      "operation": "NodeApprove",
+      "operation": "agentmanager.node.Approve",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -33043,7 +33093,7 @@
     },
     "POST /admin/agent-manager/nodes/delete": {
       "inputs": {},
-      "operation": "NodeDelete",
+      "operation": "agentmanager.node.Delete",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -33053,7 +33103,7 @@
       "inputs": {
         "draining": "agent-manager:node.draining"
       },
-      "operation": "NodeDrain",
+      "operation": "agentmanager.node.Drain",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -33063,7 +33113,7 @@
       "inputs": {
         "enabled": "agent-manager:node.enabled"
       },
-      "operation": "NodeStatus",
+      "operation": "agentmanager.node.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -33071,7 +33121,7 @@
     },
     "POST /admin/attachment/delete": {
       "inputs": {},
-      "operation": "AttachmentDelete",
+      "operation": "common.attachment.Delete",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -33081,7 +33131,7 @@
       "inputs": {
         "name": "system:attachment.name"
       },
-      "operation": "AttachmentRename",
+      "operation": "common.attachment.Rename",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -33089,21 +33139,13 @@
     },
     "POST /admin/attachment/upload": {
       "inputs": {},
-      "operation": "AttachmentUpload",
+      "operation": "common.attachment.Upload",
       "outputs": {},
       "queries": {},
       "recordKey": "",
       "resource": "system:attachment"
     },
-    "POST /admin/cms/article/delete": {
-      "inputs": {},
-      "operation": "CmsArticleDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "cms:article"
-    },
-    "POST /admin/cms/article/edit": {
+    "POST /admin/cms/article/create": {
       "inputs": {
         "content": "cms:article.content",
         "cover": "cms:article.cover",
@@ -33116,31 +33158,50 @@
         "summary": "cms:article.summary",
         "title": "cms:article.title"
       },
-      "operation": "CmsArticleEdit",
+      "operation": "content.article.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "cms:article"
+    },
+    "POST /admin/cms/article/delete": {
+      "inputs": {},
+      "operation": "content.article.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "cms:article"
     },
     "POST /admin/cms/article/status": {
       "inputs": {
         "status": "cms:article.status"
       },
-      "operation": "CmsArticleStatus",
+      "operation": "content.article.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "cms:article"
     },
-    "POST /admin/cms/doc/category/delete": {
-      "inputs": {},
-      "operation": "CmsDocumentCategoryDelete",
+    "POST /admin/cms/article/update": {
+      "inputs": {
+        "content": "cms:article.content",
+        "cover": "cms:article.cover",
+        "seoDescription": "cms:article.seoDescription",
+        "seoKeywords": "cms:article.seoKeywords",
+        "seoTitle": "cms:article.seoTitle",
+        "slug": "cms:article.slug",
+        "sort": "cms:article.sort",
+        "status": "cms:article.status",
+        "summary": "cms:article.summary",
+        "title": "cms:article.title"
+      },
+      "operation": "content.article.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "cms:doc-category"
+      "recordKey": "id",
+      "resource": "cms:article"
     },
-    "POST /admin/cms/doc/category/save": {
+    "POST /admin/cms/doc/category/create": {
       "inputs": {
         "name": "cms:doc-category.name",
         "remark": "cms:doc-category.remark",
@@ -33148,31 +33209,45 @@
         "sort": "cms:doc-category.sort",
         "status": "cms:doc-category.status"
       },
-      "operation": "CmsDocumentCategorySave",
+      "operation": "content.category.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "cms:doc-category"
+    },
+    "POST /admin/cms/doc/category/delete": {
+      "inputs": {},
+      "operation": "content.category.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "cms:doc-category"
     },
     "POST /admin/cms/doc/category/status": {
       "inputs": {
         "status": "cms:doc-category.status"
       },
-      "operation": "CmsDocumentCategoryStatus",
+      "operation": "content.category.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "cms:doc-category"
     },
-    "POST /admin/cms/doc/delete": {
-      "inputs": {},
-      "operation": "CmsDocumentDelete",
+    "POST /admin/cms/doc/category/update": {
+      "inputs": {
+        "name": "cms:doc-category.name",
+        "remark": "cms:doc-category.remark",
+        "slug": "cms:doc-category.slug",
+        "sort": "cms:doc-category.sort",
+        "status": "cms:doc-category.status"
+      },
+      "operation": "content.category.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "cms:doc"
+      "recordKey": "id",
+      "resource": "cms:doc-category"
     },
-    "POST /admin/cms/doc/save": {
+    "POST /admin/cms/doc/create": {
       "inputs": {
         "categoryId": "cms:doc.categoryId",
         "content": "cms:doc.content",
@@ -33185,31 +33260,50 @@
         "summary": "cms:doc.summary",
         "title": "cms:doc.title"
       },
-      "operation": "CmsDocumentSave",
+      "operation": "content.doc.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "cms:doc"
+    },
+    "POST /admin/cms/doc/delete": {
+      "inputs": {},
+      "operation": "content.doc.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "cms:doc"
     },
     "POST /admin/cms/doc/status": {
       "inputs": {
         "status": "cms:doc.status"
       },
-      "operation": "CmsDocumentStatus",
+      "operation": "content.doc.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "cms:doc"
     },
-    "POST /admin/config-center/apps/delete": {
-      "inputs": {},
-      "operation": "AppDelete",
+    "POST /admin/cms/doc/update": {
+      "inputs": {
+        "categoryId": "cms:doc.categoryId",
+        "content": "cms:doc.content",
+        "seoDescription": "cms:doc.seoDescription",
+        "seoKeywords": "cms:doc.seoKeywords",
+        "seoTitle": "cms:doc.seoTitle",
+        "slug": "cms:doc.slug",
+        "sort": "cms:doc.sort",
+        "status": "cms:doc.status",
+        "summary": "cms:doc.summary",
+        "title": "cms:doc.title"
+      },
+      "operation": "content.doc.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "config-center:app"
+      "recordKey": "id",
+      "resource": "cms:doc"
     },
-    "POST /admin/config-center/apps/save": {
+    "POST /admin/config-center/apps/create": {
       "inputs": {
         "appId": "config-center:app.appId",
         "description": "config-center:app.description",
@@ -33217,31 +33311,45 @@
         "owner": "config-center:app.owner",
         "status": "config-center:app.status"
       },
-      "operation": "AppSave",
+      "operation": "configcenter.app.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "config-center:app"
+    },
+    "POST /admin/config-center/apps/delete": {
+      "inputs": {},
+      "operation": "configcenter.app.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "config-center:app"
     },
     "POST /admin/config-center/apps/status": {
       "inputs": {
         "status": "config-center:app.status"
       },
-      "operation": "AppStatus",
+      "operation": "configcenter.app.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "config-center:app"
     },
-    "POST /admin/config-center/clusters/delete": {
-      "inputs": {},
-      "operation": "ClusterDelete",
+    "POST /admin/config-center/apps/update": {
+      "inputs": {
+        "appId": "config-center:app.appId",
+        "description": "config-center:app.description",
+        "name": "config-center:app.name",
+        "owner": "config-center:app.owner",
+        "status": "config-center:app.status"
+      },
+      "operation": "configcenter.app.Update",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
-      "resource": "config-center:cluster"
+      "resource": "config-center:app"
     },
-    "POST /admin/config-center/clusters/save": {
+    "POST /admin/config-center/clusters/create": {
       "inputs": {
         "code": "config-center:cluster.code",
         "dataCenter": "config-center:cluster.dataCenter",
@@ -33250,21 +33358,36 @@
         "sort": "config-center:cluster.sort",
         "status": "config-center:cluster.status"
       },
-      "operation": "ClusterSave",
+      "operation": "configcenter.cluster.Create",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "",
+      "resource": "config-center:cluster"
+    },
+    "POST /admin/config-center/clusters/delete": {
+      "inputs": {},
+      "operation": "configcenter.cluster.Delete",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
       "resource": "config-center:cluster"
     },
-    "POST /admin/config-center/environments/delete": {
-      "inputs": {},
-      "operation": "EnvironmentDelete",
+    "POST /admin/config-center/clusters/update": {
+      "inputs": {
+        "code": "config-center:cluster.code",
+        "dataCenter": "config-center:cluster.dataCenter",
+        "environmentId": "config-center:cluster.environmentId",
+        "name": "config-center:cluster.name",
+        "sort": "config-center:cluster.sort",
+        "status": "config-center:cluster.status"
+      },
+      "operation": "configcenter.cluster.Update",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
-      "resource": "config-center:environment"
+      "resource": "config-center:cluster"
     },
-    "POST /admin/config-center/environments/save": {
+    "POST /admin/config-center/environments/create": {
       "inputs": {
         "appId": "config-center:environment.appId",
         "code": "config-center:environment.code",
@@ -33273,35 +33396,36 @@
         "sort": "config-center:environment.sort",
         "status": "config-center:environment.status"
       },
-      "operation": "EnvironmentSave",
+      "operation": "configcenter.environment.Create",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "",
+      "resource": "config-center:environment"
+    },
+    "POST /admin/config-center/environments/delete": {
+      "inputs": {},
+      "operation": "configcenter.environment.Delete",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
       "resource": "config-center:environment"
     },
-    "POST /admin/config-center/items/delete": {
+    "POST /admin/config-center/environments/update": {
       "inputs": {
-        "namespaceId": "config-center:item.namespaceId"
+        "appId": "config-center:environment.appId",
+        "code": "config-center:environment.code",
+        "name": "config-center:environment.name",
+        "requireApproval": "config-center:environment.requireApproval",
+        "sort": "config-center:environment.sort",
+        "status": "config-center:environment.status"
       },
-      "operation": "ItemDelete",
+      "operation": "configcenter.environment.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "config-center:item"
+      "recordKey": "id",
+      "resource": "config-center:environment"
     },
-    "POST /admin/config-center/items/import": {
-      "inputs": {
-        "namespaceId": "config-center:item.namespaceId"
-      },
-      "operation": "ItemImport",
-      "outputs": {
-        "count": "config-center:item.count"
-      },
-      "queries": {},
-      "recordKey": "",
-      "resource": "config-center:item"
-    },
-    "POST /admin/config-center/items/save": {
+    "POST /admin/config-center/items/create": {
       "inputs": {
         "isSecret": "config-center:item.isSecret",
         "key": "config-center:item.key",
@@ -33311,17 +33435,39 @@
         "value": "config-center:item.value",
         "valueType": "config-center:item.valueType"
       },
-      "operation": "ItemSave",
+      "operation": "configcenter.item.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "config-center:item"
+    },
+    "POST /admin/config-center/items/delete": {
+      "inputs": {
+        "namespaceId": "config-center:item.namespaceId"
+      },
+      "operation": "configcenter.item.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
+      "resource": "config-center:item"
+    },
+    "POST /admin/config-center/items/import": {
+      "inputs": {
+        "namespaceId": "config-center:item.namespaceId"
+      },
+      "operation": "configcenter.item.Import",
+      "outputs": {
+        "count": "config-center:item.count"
+      },
+      "queries": {},
+      "recordKey": "",
       "resource": "config-center:item"
     },
     "POST /admin/config-center/items/status": {
       "inputs": {
         "status": "config-center:item.status"
       },
-      "operation": "ItemStatus",
+      "operation": "configcenter.item.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -33332,7 +33478,7 @@
         "itemIds": "config-center:item.itemIds",
         "targetClusterIds": "config-center:item.targetClusterIds"
       },
-      "operation": "ItemSync",
+      "operation": "configcenter.item.Sync",
       "outputs": {
         "changedCount": "config-center:item.changedCount",
         "targetCount": "config-center:item.targetCount"
@@ -33341,35 +33487,55 @@
       "recordKey": "",
       "resource": "config-center:item"
     },
-    "POST /admin/config-center/namespace-links/delete": {
-      "inputs": {},
-      "operation": "NamespaceLinkDelete",
+    "POST /admin/config-center/items/update": {
+      "inputs": {
+        "isSecret": "config-center:item.isSecret",
+        "key": "config-center:item.key",
+        "namespaceId": "config-center:item.namespaceId",
+        "remark": "config-center:item.remark",
+        "status": "config-center:item.status",
+        "value": "config-center:item.value",
+        "valueType": "config-center:item.valueType"
+      },
+      "operation": "configcenter.item.Update",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
-      "resource": "config-center:link"
+      "resource": "config-center:item"
     },
-    "POST /admin/config-center/namespace-links/save": {
+    "POST /admin/config-center/namespace-links/create": {
       "inputs": {
         "namespaceName": "config-center:link.namespaceName",
         "status": "config-center:link.status",
         "targetClusterId": "config-center:link.targetClusterId"
       },
-      "operation": "NamespaceLinkSave",
+      "operation": "configcenter.namespacelink.Create",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "",
+      "resource": "config-center:link"
+    },
+    "POST /admin/config-center/namespace-links/delete": {
+      "inputs": {},
+      "operation": "configcenter.namespacelink.Delete",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
       "resource": "config-center:link"
     },
-    "POST /admin/config-center/namespaces/delete": {
-      "inputs": {},
-      "operation": "NamespaceDelete",
+    "POST /admin/config-center/namespace-links/update": {
+      "inputs": {
+        "namespaceName": "config-center:link.namespaceName",
+        "status": "config-center:link.status",
+        "targetClusterId": "config-center:link.targetClusterId"
+      },
+      "operation": "configcenter.namespacelink.Update",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
-      "resource": "config-center:namespace"
+      "resource": "config-center:link"
     },
-    "POST /admin/config-center/namespaces/save": {
+    "POST /admin/config-center/namespaces/create": {
       "inputs": {
         "clusterId": "config-center:namespace.clusterId",
         "isPublic": "config-center:namespace.isPublic",
@@ -33377,7 +33543,29 @@
         "remark": "config-center:namespace.remark",
         "status": "config-center:namespace.status"
       },
-      "operation": "NamespaceSave",
+      "operation": "configcenter.namespace.Create",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "",
+      "resource": "config-center:namespace"
+    },
+    "POST /admin/config-center/namespaces/delete": {
+      "inputs": {},
+      "operation": "configcenter.namespace.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "config-center:namespace"
+    },
+    "POST /admin/config-center/namespaces/update": {
+      "inputs": {
+        "clusterId": "config-center:namespace.clusterId",
+        "isPublic": "config-center:namespace.isPublic",
+        "name": "config-center:namespace.name",
+        "remark": "config-center:namespace.remark",
+        "status": "config-center:namespace.status"
+      },
+      "operation": "configcenter.namespace.Update",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -33387,7 +33575,7 @@
       "inputs": {
         "releaseId": "config-center:release.releaseId"
       },
-      "operation": "StopGray",
+      "operation": "configcenter.release.StopGray",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -33402,7 +33590,7 @@
         "releaseType": "config-center:release.releaseType",
         "title": "config-center:release.title"
       },
-      "operation": "Publish",
+      "operation": "configcenter.release.Publish",
       "outputs": {
         "status": "config-center:release.status"
       },
@@ -33416,7 +33604,7 @@
         "comment": "config-center:release.comment",
         "releaseId": "config-center:release.releaseId"
       },
-      "operation": "Review",
+      "operation": "configcenter.release.Review",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -33428,7 +33616,7 @@
         "releaseId": "config-center:release.releaseId",
         "title": "config-center:release.title"
       },
-      "operation": "Rollback",
+      "operation": "configcenter.release.Rollback",
       "outputs": {
         "status": "config-center:release.status"
       },
@@ -33436,15 +33624,7 @@
       "recordKey": "",
       "resource": "config-center:release"
     },
-    "POST /admin/cron/delete": {
-      "inputs": {},
-      "operation": "CronDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "system:cron"
-    },
-    "POST /admin/cron/edit": {
+    "POST /admin/cron/create": {
       "inputs": {
         "concurrent": "system:cron.concurrent",
         "cronExpression": "system:cron.cronExpression",
@@ -33455,15 +33635,23 @@
         "remark": "system:cron.remark",
         "status": "system:cron.status"
       },
-      "operation": "CronEdit",
+      "operation": "monitor.cron.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "system:cron"
+    },
+    "POST /admin/cron/delete": {
+      "inputs": {},
+      "operation": "monitor.cron.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "system:cron"
     },
     "POST /admin/cron/log/retry": {
       "inputs": {},
-      "operation": "CronLogRetry",
+      "operation": "monitor.cronlog.Retry",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -33471,7 +33659,7 @@
     },
     "POST /admin/cron/run": {
       "inputs": {},
-      "operation": "CronRun",
+      "operation": "monitor.cron.Run",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -33481,36 +33669,53 @@
       "inputs": {
         "status": "system:cron.status"
       },
-      "operation": "CronStatus",
+      "operation": "monitor.cron.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "system:cron"
     },
-    "POST /admin/dept/delete": {
-      "inputs": {},
-      "operation": "DeptDelete",
+    "POST /admin/cron/update": {
+      "inputs": {
+        "concurrent": "system:cron.concurrent",
+        "cronExpression": "system:cron.cronExpression",
+        "groupName": "system:cron.groupName",
+        "invokeTarget": "system:cron.invokeTarget",
+        "misfirePolicy": "system:cron.misfirePolicy",
+        "name": "system:cron.name",
+        "remark": "system:cron.remark",
+        "status": "system:cron.status"
+      },
+      "operation": "monitor.cron.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "system:dept"
+      "recordKey": "id",
+      "resource": "system:cron"
     },
-    "POST /admin/dept/edit": {
+    "POST /admin/dept/create": {
       "inputs": {
         "leaderUserId": "system:dept.leaderUserId",
         "name": "system:dept.name",
         "remark": "system:dept.remark",
         "status": "system:dept.status"
       },
-      "operation": "DeptEdit",
+      "operation": "system.dept.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "system:dept"
+    },
+    "POST /admin/dept/delete": {
+      "inputs": {},
+      "operation": "system.dept.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "system:dept"
     },
     "POST /admin/dept/sort": {
       "inputs": {},
-      "operation": "DeptSort",
+      "operation": "system.dept.Sort",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -33520,21 +33725,26 @@
       "inputs": {
         "status": "system:dept.status"
       },
-      "operation": "DeptStatus",
+      "operation": "system.dept.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "system:dept"
     },
-    "POST /admin/dict-data/delete": {
-      "inputs": {},
-      "operation": "DictDataDelete",
+    "POST /admin/dept/update": {
+      "inputs": {
+        "leaderUserId": "system:dept.leaderUserId",
+        "name": "system:dept.name",
+        "remark": "system:dept.remark",
+        "status": "system:dept.status"
+      },
+      "operation": "system.dept.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "system:dict-data"
+      "recordKey": "id",
+      "resource": "system:dept"
     },
-    "POST /admin/dict-data/edit": {
+    "POST /admin/dict-data/create": {
       "inputs": {
         "cssClass": "system:dict-data.cssClass",
         "dictType": "system:dict-data.dictType",
@@ -33546,46 +33756,72 @@
         "status": "system:dict-data.status",
         "value": "system:dict-data.value"
       },
-      "operation": "DictDataEdit",
+      "operation": "system.dictdata.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "system:dict-data"
+    },
+    "POST /admin/dict-data/delete": {
+      "inputs": {},
+      "operation": "system.dictdata.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "system:dict-data"
     },
     "POST /admin/dict-data/status": {
       "inputs": {
         "status": "system:dict-data.status"
       },
-      "operation": "DictDataStatus",
+      "operation": "system.dictdata.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "system:dict-data"
     },
-    "POST /admin/dict-type/delete": {
-      "inputs": {},
-      "operation": "DictTypeDelete",
+    "POST /admin/dict-data/update": {
+      "inputs": {
+        "cssClass": "system:dict-data.cssClass",
+        "dictType": "system:dict-data.dictType",
+        "isDefault": "system:dict-data.isDefault",
+        "label": "system:dict-data.label",
+        "listClass": "system:dict-data.listClass",
+        "remark": "system:dict-data.remark",
+        "sort": "system:dict-data.sort",
+        "status": "system:dict-data.status",
+        "value": "system:dict-data.value"
+      },
+      "operation": "system.dictdata.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "system:dict-type"
+      "recordKey": "id",
+      "resource": "system:dict-data"
     },
-    "POST /admin/dict-type/edit": {
+    "POST /admin/dict-type/create": {
       "inputs": {
         "name": "system:dict-type.name",
         "remark": "system:dict-type.remark",
         "status": "system:dict-type.status",
         "type": "system:dict-type.type"
       },
-      "operation": "DictTypeEdit",
+      "operation": "system.dicttype.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "system:dict-type"
+    },
+    "POST /admin/dict-type/delete": {
+      "inputs": {},
+      "operation": "system.dicttype.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "system:dict-type"
     },
     "POST /admin/dict-type/export": {
       "inputs": {},
-      "operation": "DictTypeExport",
+      "operation": "system.dicttype.Export",
       "outputs": {
         "dictionaries[].items[].cssClass": "system:dict-type.dictionaries.cssClass",
         "dictionaries[].items[].isDefault": "system:dict-type.dictionaries.isDefault",
@@ -33608,7 +33844,7 @@
       "inputs": {
         "dictionaries": "system:dict-type.dictionaries"
       },
-      "operation": "DictTypeImport",
+      "operation": "system.dicttype.Import",
       "outputs": {
         "types": "system:dict-type.types"
       },
@@ -33620,15 +33856,28 @@
       "inputs": {
         "status": "system:dict-type.status"
       },
-      "operation": "DictTypeStatus",
+      "operation": "system.dicttype.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "system:dict-type"
     },
+    "POST /admin/dict-type/update": {
+      "inputs": {
+        "name": "system:dict-type.name",
+        "remark": "system:dict-type.remark",
+        "status": "system:dict-type.status",
+        "type": "system:dict-type.type"
+      },
+      "operation": "system.dicttype.Update",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "system:dict-type"
+    },
     "POST /admin/export-task/cancel": {
       "inputs": {},
-      "operation": "ExportTaskCancel",
+      "operation": "system.exporttask.Cancel",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -33638,7 +33887,7 @@
       "inputs": {
         "exportType": "system:export-task.exportType"
       },
-      "operation": "ExportTaskCreate",
+      "operation": "system.exporttask.Create",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -33648,7 +33897,7 @@
       "inputs": {
         "exportType": "system:export-task.exportType"
       },
-      "operation": "ExportTaskPreview",
+      "operation": "system.exporttask.Preview",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -33656,7 +33905,7 @@
     },
     "POST /admin/export-task/retry": {
       "inputs": {},
-      "operation": "ExportTaskRetry",
+      "operation": "system.exporttask.Retry",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -33664,7 +33913,7 @@
     },
     "POST /admin/gallery/create": {
       "inputs": {},
-      "operation": "GalleryCreate",
+      "operation": "system.gallery.Create",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -33672,7 +33921,7 @@
     },
     "POST /admin/gallery/delete": {
       "inputs": {},
-      "operation": "GalleryDelete",
+      "operation": "system.gallery.Delete",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -33684,38 +33933,38 @@
         "sort": "system:gallery.sort",
         "status": "system:gallery.status"
       },
-      "operation": "GalleryUpdate",
+      "operation": "system.gallery.Update",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
       "resource": "system:gallery"
     },
-    "POST /admin/job-center/agent-configurations/save": {
+    "POST /admin/job-center/agent-configurations/status": {
+      "inputs": {
+        "enabled": "agent-manager:configuration.enabled"
+      },
+      "operation": "jobcenter.agentconfigurations.Status",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
+      "resource": "agent-manager:configuration"
+    },
+    "POST /admin/job-center/agent-configurations/update": {
       "inputs": {
         "blockStrategy": "agent-manager:configuration.blockStrategy",
         "maxConcurrency": "agent-manager:configuration.maxConcurrency",
         "routeStrategy": "agent-manager:configuration.routeStrategy",
         "settings": "agent-manager:configuration.settings"
       },
-      "operation": "TaskAgentConfigurationSave",
+      "operation": "jobcenter.agentconfigurations.Update",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
       "resource": "agent-manager:configuration"
     },
-    "POST /admin/job-center/agent-configurations/status": {
-      "inputs": {
-        "enabled": "agent-manager:configuration.enabled"
-      },
-      "operation": "TaskAgentConfigurationStatus",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "agent-manager:configuration"
-    },
     "POST /admin/job-center/alert-events/cancel": {
       "inputs": {},
-      "operation": "AlertEventCancel",
+      "operation": "jobcenter.alertevent.Cancel",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -33723,21 +33972,13 @@
     },
     "POST /admin/job-center/alert-events/retry": {
       "inputs": {},
-      "operation": "AlertEventRetry",
+      "operation": "jobcenter.alertevent.Retry",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "job-center:alert-event"
     },
-    "POST /admin/job-center/alert-rules/delete": {
-      "inputs": {},
-      "operation": "AlertRuleDelete_POST_api_v1_admin_job_center_alert_rules_delete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "job-center:alert"
-    },
-    "POST /admin/job-center/alert-rules/save": {
+    "POST /admin/job-center/alert-rules/create": {
       "inputs": {
         "channel": "job-center:alert.channel",
         "cooldownSeconds": "job-center:alert.cooldownSeconds",
@@ -33747,27 +33988,51 @@
         "name": "job-center:alert.name",
         "receivers": "job-center:alert.receivers"
       },
-      "operation": "AlertRuleSave_POST_api_v1_admin_job_center_alert_rules_save",
+      "operation": "jobcenter.alertrule.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "job-center:alert"
+    },
+    "POST /admin/job-center/alert-rules/delete": {
+      "inputs": {},
+      "operation": "jobcenter.alertrule.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "job-center:alert"
     },
     "POST /admin/job-center/alert-rules/status": {
       "inputs": {
         "enabled": "job-center:alert.enabled"
       },
-      "operation": "AlertRuleStatus_POST_api_v1_admin_job_center_alert_rules_status",
+      "operation": "jobcenter.alertrule.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
+      "resource": "job-center:alert"
+    },
+    "POST /admin/job-center/alert-rules/update": {
+      "inputs": {
+        "channel": "job-center:alert.channel",
+        "cooldownSeconds": "job-center:alert.cooldownSeconds",
+        "enabled": "job-center:alert.enabled",
+        "eventTypes": "job-center:alert.eventTypes",
+        "jobId": "job-center:alert.jobId",
+        "name": "job-center:alert.name",
+        "receivers": "job-center:alert.receivers"
+      },
+      "operation": "jobcenter.alertrule.Update",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
       "resource": "job-center:alert"
     },
     "POST /admin/job-center/executions/cancel": {
       "inputs": {
         "reason": "job-center:execution.reason"
       },
-      "operation": "ExecutionCancel",
+      "operation": "jobcenter.execution.Cancel",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -33777,7 +34042,7 @@
       "inputs": {
         "reason": "job-center:execution.reason"
       },
-      "operation": "ExecutionRetry",
+      "operation": "jobcenter.execution.Retry",
       "outputs": {
         "executionId": "job-center:execution.executionId"
       },
@@ -33785,15 +34050,7 @@
       "recordKey": "id",
       "resource": "job-center:execution"
     },
-    "POST /admin/job-center/jobs/delete": {
-      "inputs": {},
-      "operation": "JobDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "job-center:job"
-    },
-    "POST /admin/job-center/jobs/save": {
+    "POST /admin/job-center/jobs/create": {
       "inputs": {
         "agentSelector": "job-center:job.agentSelector",
         "apiTriggerEnabled": "job-center:job.apiTriggerEnabled",
@@ -33820,17 +34077,25 @@
         "timezone": "job-center:job.timezone",
         "triggerType": "job-center:job.triggerType"
       },
-      "operation": "JobSave",
+      "operation": "jobcenter.job.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "job-center:job"
+    },
+    "POST /admin/job-center/jobs/delete": {
+      "inputs": {},
+      "operation": "jobcenter.job.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "job-center:job"
     },
     "POST /admin/job-center/jobs/status": {
       "inputs": {
         "enabled": "job-center:job.enabled"
       },
-      "operation": "JobStatus",
+      "operation": "jobcenter.job.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -33840,7 +34105,7 @@
       "inputs": {
         "params": "job-center:job.params"
       },
-      "operation": "JobTrigger",
+      "operation": "jobcenter.job.Trigger",
       "outputs": {
         "executionId": "job-center:job.executionId"
       },
@@ -33848,9 +34113,42 @@
       "recordKey": "id",
       "resource": "job-center:job"
     },
+    "POST /admin/job-center/jobs/update": {
+      "inputs": {
+        "agentSelector": "job-center:job.agentSelector",
+        "apiTriggerEnabled": "job-center:job.apiTriggerEnabled",
+        "blockStrategy": "job-center:job.blockStrategy",
+        "code": "job-center:job.code",
+        "cronExpression": "job-center:job.cronExpression",
+        "dependencies": "job-center:job.dependencies",
+        "deptId": "job-center:job.deptId",
+        "description": "job-center:job.description",
+        "enabled": "job-center:job.enabled",
+        "environmentId": "job-center:job.environmentId",
+        "handlerParams": "job-center:job.handlerParams",
+        "handlerType": "job-center:job.handlerType",
+        "intervalSeconds": "job-center:job.intervalSeconds",
+        "maxConcurrency": "job-center:job.maxConcurrency",
+        "misfirePolicy": "job-center:job.misfirePolicy",
+        "name": "job-center:job.name",
+        "retryCount": "job-center:job.retryCount",
+        "retryIntervalSeconds": "job-center:job.retryIntervalSeconds",
+        "routeStrategy": "job-center:job.routeStrategy",
+        "secretParams": "job-center:job.secretParams",
+        "shardCount": "job-center:job.shardCount",
+        "timeoutSeconds": "job-center:job.timeoutSeconds",
+        "timezone": "job-center:job.timezone",
+        "triggerType": "job-center:job.triggerType"
+      },
+      "operation": "jobcenter.job.Update",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "job-center:job"
+    },
     "POST /admin/member/avatar/upload": {
       "inputs": {},
-      "operation": "TenantMemberAvatarUpload",
+      "operation": "member.member.AvatarUpload",
       "outputs": {
         "attachmentId": "member:tenant-member.attachmentId",
         "url": "member:tenant-member.url"
@@ -33866,21 +34164,13 @@
         "memberId": "member:tenant-member.memberId",
         "reason": "member:tenant-member.reason"
       },
-      "operation": "TenantMemberBalanceAdjust",
+      "operation": "member.balance.Adjust",
       "outputs": {},
       "queries": {},
       "recordKey": "",
       "resource": "member:tenant-member"
     },
-    "POST /admin/member/delete": {
-      "inputs": {},
-      "operation": "TenantMemberDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "member:tenant-member"
-    },
-    "POST /admin/member/edit": {
+    "POST /admin/member/create": {
       "inputs": {
         "avatarAttachmentId": "member:tenant-member.avatarAttachmentId",
         "birthday": "member:tenant-member.birthday",
@@ -33896,21 +34186,21 @@
         "status": "member:tenant-member.status",
         "username": "member:tenant-member.username"
       },
-      "operation": "TenantMemberEdit",
+      "operation": "member.member.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
       "resource": "member:tenant-member"
     },
-    "POST /admin/member/group/delete": {
+    "POST /admin/member/delete": {
       "inputs": {},
-      "operation": "TenantMemberGroupDelete",
+      "operation": "member.member.Delete",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
-      "resource": "member:group"
+      "resource": "member:tenant-member"
     },
-    "POST /admin/member/group/save": {
+    "POST /admin/member/group/create": {
       "inputs": {
         "code": "member:group.code",
         "menuIds": "member:group.menuIds",
@@ -33919,10 +34209,18 @@
         "sort": "member:group.sort",
         "status": "member:group.status"
       },
-      "operation": "TenantMemberGroupSave",
+      "operation": "member.group.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "member:group"
+    },
+    "POST /admin/member/group/delete": {
+      "inputs": {},
+      "operation": "member.group.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "member:group"
     },
     "POST /admin/member/group/set-members": {
@@ -33930,7 +34228,7 @@
         "groupId": "member:group.groupId",
         "memberIds": "member:group.memberIds"
       },
-      "operation": "TenantMemberSetGroup",
+      "operation": "member.group.SetMembers",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -33940,15 +34238,30 @@
       "inputs": {
         "status": "member:group.status"
       },
-      "operation": "TenantMemberGroupStatus",
+      "operation": "member.group.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "member:group"
     },
+    "POST /admin/member/group/update": {
+      "inputs": {
+        "code": "member:group.code",
+        "menuIds": "member:group.menuIds",
+        "name": "member:group.name",
+        "remark": "member:group.remark",
+        "sort": "member:group.sort",
+        "status": "member:group.status"
+      },
+      "operation": "member.group.Update",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "member:group"
+    },
     "POST /admin/member/import": {
       "inputs": {},
-      "operation": "TenantMemberCSVImport",
+      "operation": "member.member.CSVImport",
       "outputs": {
         "errors": "member:tenant-member.errors",
         "failed": "member:tenant-member.failed",
@@ -33958,15 +34271,7 @@
       "recordKey": "",
       "resource": "member:tenant-member"
     },
-    "POST /admin/member/level/delete": {
-      "inputs": {},
-      "operation": "TenantMemberLevelDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "member:level"
-    },
-    "POST /admin/member/level/edit": {
+    "POST /admin/member/level/create": {
       "inputs": {
         "code": "member:level.code",
         "discount": "member:level.discount",
@@ -33975,31 +34280,46 @@
         "remark": "member:level.remark",
         "status": "member:level.status"
       },
-      "operation": "TenantMemberLevelEdit",
+      "operation": "member.level.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "member:level"
+    },
+    "POST /admin/member/level/delete": {
+      "inputs": {},
+      "operation": "member.level.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "member:level"
     },
     "POST /admin/member/level/status": {
       "inputs": {
         "status": "member:level.status"
       },
-      "operation": "TenantMemberLevelStatus",
+      "operation": "member.level.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "member:level"
     },
-    "POST /admin/member/menu/delete": {
-      "inputs": {},
-      "operation": "TenantMemberMenuDelete",
+    "POST /admin/member/level/update": {
+      "inputs": {
+        "code": "member:level.code",
+        "discount": "member:level.discount",
+        "name": "member:level.name",
+        "pointsMin": "member:level.pointsMin",
+        "remark": "member:level.remark",
+        "status": "member:level.status"
+      },
+      "operation": "member.level.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "member:menu"
+      "recordKey": "id",
+      "resource": "member:level"
     },
-    "POST /admin/member/menu/save": {
+    "POST /admin/member/menu/create": {
       "inputs": {
         "external": "member:menu.external",
         "icon": "member:menu.icon",
@@ -34009,15 +34329,23 @@
         "remark": "member:menu.remark",
         "status": "member:menu.status"
       },
-      "operation": "TenantMemberMenuSave",
+      "operation": "member.menu.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "member:menu"
+    },
+    "POST /admin/member/menu/delete": {
+      "inputs": {},
+      "operation": "member.menu.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "member:menu"
     },
     "POST /admin/member/menu/sort": {
       "inputs": {},
-      "operation": "TenantMemberMenuSort",
+      "operation": "member.menu.Sort",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34027,21 +34355,29 @@
       "inputs": {
         "status": "member:menu.status"
       },
-      "operation": "TenantMemberMenuStatus",
+      "operation": "member.menu.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "member:menu"
     },
-    "POST /admin/member/notice/delete": {
-      "inputs": {},
-      "operation": "TenantMemberNoticeDelete",
+    "POST /admin/member/menu/update": {
+      "inputs": {
+        "external": "member:menu.external",
+        "icon": "member:menu.icon",
+        "menuType": "member:menu.menuType",
+        "name": "member:menu.name",
+        "path": "member:menu.path",
+        "remark": "member:menu.remark",
+        "status": "member:menu.status"
+      },
+      "operation": "member.menu.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "member:notice"
+      "recordKey": "id",
+      "resource": "member:menu"
     },
-    "POST /admin/member/notice/save": {
+    "POST /admin/member/notice/create": {
       "inputs": {
         "content": "member:notice.content",
         "remark": "member:notice.remark",
@@ -34050,20 +34386,43 @@
         "targetType": "member:notice.targetType",
         "title": "member:notice.title"
       },
-      "operation": "TenantMemberNoticeSave",
+      "operation": "member.notice.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "member:notice"
+    },
+    "POST /admin/member/notice/delete": {
+      "inputs": {},
+      "operation": "member.notice.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "member:notice"
     },
     "POST /admin/member/notice/status": {
       "inputs": {
         "status": "member:notice.status"
       },
-      "operation": "TenantMemberNoticeStatus",
+      "operation": "member.notice.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
+      "resource": "member:notice"
+    },
+    "POST /admin/member/notice/update": {
+      "inputs": {
+        "content": "member:notice.content",
+        "remark": "member:notice.remark",
+        "status": "member:notice.status",
+        "targetIds": "member:notice.targetIds",
+        "targetType": "member:notice.targetType",
+        "title": "member:notice.title"
+      },
+      "operation": "member.notice.Update",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
       "resource": "member:notice"
     },
     "POST /admin/member/points/adjust": {
@@ -34072,7 +34431,7 @@
         "points": "member:tenant-member.points",
         "reason": "member:tenant-member.reason"
       },
-      "operation": "TenantMemberPointsAdjust",
+      "operation": "member.points.Adjust",
       "outputs": {
         "balance": "member:tenant-member.points"
       },
@@ -34082,7 +34441,7 @@
     },
     "POST /admin/member/reset-mfa": {
       "inputs": {},
-      "operation": "TenantMemberResetMfa",
+      "operation": "member.member.ResetMfa",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -34092,7 +34451,7 @@
       "inputs": {
         "password": "member:tenant-member.password"
       },
-      "operation": "TenantMemberResetPassword",
+      "operation": "member.member.ResetPassword",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -34104,7 +34463,7 @@
         "from": "member:tenant-member.from",
         "until": "member:tenant-member.until"
       },
-      "operation": "TenantMemberManageSecurity",
+      "operation": "member.member.ManageSecurity",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34114,21 +34473,35 @@
       "inputs": {
         "status": "member:tenant-member.status"
       },
-      "operation": "TenantMemberStatus",
+      "operation": "member.member.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "member:tenant-member"
     },
-    "POST /admin/menu/delete": {
-      "inputs": {},
-      "operation": "MenuDelete",
+    "POST /admin/member/update": {
+      "inputs": {
+        "avatarAttachmentId": "member:tenant-member.avatarAttachmentId",
+        "birthday": "member:tenant-member.birthday",
+        "email": "member:tenant-member.email",
+        "gender": "member:tenant-member.gender",
+        "groupId": "member:tenant-member.groupId",
+        "levelId": "member:tenant-member.levelId",
+        "nickname": "member:tenant-member.nickname",
+        "password": "member:tenant-member.password",
+        "phone": "member:tenant-member.phone",
+        "realName": "member:tenant-member.realName",
+        "remark": "member:tenant-member.remark",
+        "status": "member:tenant-member.status",
+        "username": "member:tenant-member.username"
+      },
+      "operation": "member.member.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "system:menu"
+      "recordKey": "id",
+      "resource": "member:tenant-member"
     },
-    "POST /admin/menu/edit": {
+    "POST /admin/menu/create": {
       "inputs": {
         "affixTab": "system:menu.affixTab",
         "authCode": "system:menu.authCode",
@@ -34146,15 +34519,23 @@
         "title": "system:menu.title",
         "type": "system:menu.type"
       },
-      "operation": "MenuEdit",
+      "operation": "system.menu.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "system:menu"
+    },
+    "POST /admin/menu/delete": {
+      "inputs": {},
+      "operation": "system.menu.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "system:menu"
     },
     "POST /admin/menu/sort": {
       "inputs": {},
-      "operation": "MenuSort",
+      "operation": "system.menu.Sort",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34164,15 +34545,39 @@
       "inputs": {
         "status": "system:menu.status"
       },
-      "operation": "MenuStatus",
+      "operation": "system.menu.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "system:menu"
     },
+    "POST /admin/menu/update": {
+      "inputs": {
+        "affixTab": "system:menu.affixTab",
+        "authCode": "system:menu.authCode",
+        "component": "system:menu.component",
+        "hideInMenu": "system:menu.hideInMenu",
+        "icon": "system:menu.icon",
+        "iframeSrc": "system:menu.iframeSrc",
+        "keepAlive": "system:menu.keepAlive",
+        "link": "system:menu.link",
+        "name": "system:menu.name",
+        "path": "system:menu.path",
+        "redirect": "system:menu.redirect",
+        "remark": "system:menu.remark",
+        "status": "system:menu.status",
+        "title": "system:menu.title",
+        "type": "system:menu.type"
+      },
+      "operation": "system.menu.Update",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "system:menu"
+    },
     "POST /admin/monitor/alert-incidents/acknowledge": {
       "inputs": {},
-      "operation": "AlertIncidentAcknowledge",
+      "operation": "monitor.alertincident.Acknowledge",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34180,21 +34585,13 @@
     },
     "POST /admin/monitor/alert-incidents/resolve": {
       "inputs": {},
-      "operation": "AlertIncidentResolve",
+      "operation": "monitor.alertincident.Resolve",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
       "resource": "monitor:alert-incident"
     },
-    "POST /admin/monitor/alert-rules/delete": {
-      "inputs": {},
-      "operation": "AlertRuleDelete_POST_api_v1_admin_monitor_alert_rules_delete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "monitor:alert-rule"
-    },
-    "POST /admin/monitor/alert-rules/save": {
+    "POST /admin/monitor/alert-rules/create": {
       "inputs": {
         "channels": "monitor:alert-rule.channels",
         "comparator": "monitor:alert-rule.comparator",
@@ -34209,17 +34606,25 @@
         "threshold": "monitor:alert-rule.threshold",
         "windowMinutes": "monitor:alert-rule.windowMinutes"
       },
-      "operation": "AlertRuleSave_POST_api_v1_admin_monitor_alert_rules_save",
+      "operation": "monitor.alertrule.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "monitor:alert-rule"
+    },
+    "POST /admin/monitor/alert-rules/delete": {
+      "inputs": {},
+      "operation": "monitor.alertrule.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "monitor:alert-rule"
     },
     "POST /admin/monitor/alert-rules/silence": {
       "inputs": {
         "until": "monitor:alert-rule.until"
       },
-      "operation": "AlertRuleSilence",
+      "operation": "monitor.alertrule.Silence",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34229,21 +34634,34 @@
       "inputs": {
         "status": "monitor:alert-rule.status"
       },
-      "operation": "AlertRuleStatus_POST_api_v1_admin_monitor_alert_rules_status",
+      "operation": "monitor.alertrule.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "monitor:alert-rule"
     },
-    "POST /admin/notice/delete": {
-      "inputs": {},
-      "operation": "NoticeDelete",
+    "POST /admin/monitor/alert-rules/update": {
+      "inputs": {
+        "channels": "monitor:alert-rule.channels",
+        "comparator": "monitor:alert-rule.comparator",
+        "consecutiveHits": "monitor:alert-rule.consecutiveHits",
+        "cooldownSeconds": "monitor:alert-rule.cooldownSeconds",
+        "metric": "monitor:alert-rule.metric",
+        "name": "monitor:alert-rule.name",
+        "receivers": "monitor:alert-rule.receivers",
+        "remark": "monitor:alert-rule.remark",
+        "silencedUntil": "monitor:alert-rule.silencedUntil",
+        "status": "monitor:alert-rule.status",
+        "threshold": "monitor:alert-rule.threshold",
+        "windowMinutes": "monitor:alert-rule.windowMinutes"
+      },
+      "operation": "monitor.alertrule.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "system:notice"
+      "recordKey": "id",
+      "resource": "monitor:alert-rule"
     },
-    "POST /admin/notice/edit": {
+    "POST /admin/notice/create": {
       "inputs": {
         "content": "system:notice.content",
         "deliverySettings.channels": "system:notice.deliverySettings.channels",
@@ -34256,15 +34674,23 @@
         "title": "system:notice.title",
         "type": "system:notice.type"
       },
-      "operation": "NoticeEdit",
+      "operation": "system.notice.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "system:notice"
+    },
+    "POST /admin/notice/delete": {
+      "inputs": {},
+      "operation": "system.notice.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "system:notice"
     },
     "POST /admin/notice/inbox/clear": {
       "inputs": {},
-      "operation": "NoticeInboxClear",
+      "operation": "system.inbox.Clear",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -34272,7 +34698,7 @@
     },
     "POST /admin/notice/inbox/dismiss": {
       "inputs": {},
-      "operation": "NoticeInboxDismiss",
+      "operation": "system.inbox.Dismiss",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34280,7 +34706,7 @@
     },
     "POST /admin/notice/inbox/read": {
       "inputs": {},
-      "operation": "NoticeInboxRead",
+      "operation": "system.inbox.Read",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -34288,7 +34714,7 @@
     },
     "POST /admin/notice/inbox/read-all": {
       "inputs": {},
-      "operation": "NoticeInboxReadAll",
+      "operation": "system.inbox.ReadAll",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -34296,7 +34722,7 @@
     },
     "POST /admin/notice/inbox/read-batch": {
       "inputs": {},
-      "operation": "NoticeInboxReadBatch",
+      "operation": "system.inbox.ReadBatch",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34306,41 +34732,73 @@
       "inputs": {
         "status": "system:notice.status"
       },
-      "operation": "NoticeStatus",
+      "operation": "system.notice.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "system:notice"
     },
-    "POST /admin/platform/agent-manager/environments/delete": {
-      "inputs": {},
-      "operation": "PlatformRuntimeEnvironmentDelete",
+    "POST /admin/notice/update": {
+      "inputs": {
+        "content": "system:notice.content",
+        "deliverySettings.channels": "system:notice.deliverySettings.channels",
+        "deliverySettings.smsTemplateId": "system:notice.deliverySettings.smsTemplateId",
+        "deliverySettings.smsVariables": "system:notice.deliverySettings.smsVariables",
+        "remark": "system:notice.remark",
+        "status": "system:notice.status",
+        "targetIds": "system:notice.targetIds",
+        "targetType": "system:notice.targetType",
+        "title": "system:notice.title",
+        "type": "system:notice.type"
+      },
+      "operation": "system.notice.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "agent-manager:environment"
+      "recordKey": "id",
+      "resource": "system:notice"
     },
-    "POST /admin/platform/agent-manager/environments/save": {
+    "POST /admin/platform/agent-manager/environments/create": {
       "inputs": {
         "code": "agent-manager:environment.code",
         "description": "agent-manager:environment.description",
         "enabled": "agent-manager:environment.enabled",
         "name": "agent-manager:environment.name"
       },
-      "operation": "PlatformRuntimeEnvironmentSave",
+      "operation": "agentmanager.platformenvironment.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "agent-manager:environment"
+    },
+    "POST /admin/platform/agent-manager/environments/delete": {
+      "inputs": {},
+      "operation": "agentmanager.platformenvironment.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "agent-manager:environment"
     },
     "POST /admin/platform/agent-manager/environments/status": {
       "inputs": {
         "enabled": "agent-manager:environment.enabled"
       },
-      "operation": "PlatformRuntimeEnvironmentStatus",
+      "operation": "agentmanager.platformenvironment.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
+      "resource": "agent-manager:environment"
+    },
+    "POST /admin/platform/agent-manager/environments/update": {
+      "inputs": {
+        "code": "agent-manager:environment.code",
+        "description": "agent-manager:environment.description",
+        "enabled": "agent-manager:environment.enabled",
+        "name": "agent-manager:environment.name"
+      },
+      "operation": "agentmanager.platformenvironment.Update",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
       "resource": "agent-manager:environment"
     },
     "POST /admin/platform/backup/member-restore/create": {
@@ -34349,7 +34807,7 @@
         "memberIds": "tenant:backup.memberIds",
         "scope": "tenant:backup.scope"
       },
-      "operation": "TenantMemberRestoreCreate",
+      "operation": "tenant.memberrestore.Create",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -34357,13 +34815,13 @@
     },
     "POST /admin/platform/commerce/contract/batch-review": {
       "inputs": {},
-      "operation": "CommerceContractBatchReview",
+      "operation": "commerce.contract.BatchReview",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "tenant:contract"
     },
-    "POST /admin/platform/commerce/contract/save": {
+    "POST /admin/platform/commerce/contract/create": {
       "inputs": {
         "attachmentId": "tenant:contract.attachmentId",
         "attachmentUrl": "tenant:contract.attachmentUrl",
@@ -34372,10 +34830,10 @@
         "remark": "tenant:contract.remark",
         "status": "tenant:contract.status"
       },
-      "operation": "CommerceContractSave",
+      "operation": "commerce.contract.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
       "resource": "tenant:contract"
     },
     "POST /admin/platform/commerce/contract/status": {
@@ -34383,10 +34841,25 @@
         "remark": "tenant:contract.remark",
         "status": "tenant:contract.status"
       },
-      "operation": "CommerceContractStatus",
+      "operation": "commerce.contract.Status",
       "outputs": {
         "status": "tenant:contract.status"
       },
+      "queries": {},
+      "recordKey": "id",
+      "resource": "tenant:contract"
+    },
+    "POST /admin/platform/commerce/contract/update": {
+      "inputs": {
+        "attachmentId": "tenant:contract.attachmentId",
+        "attachmentUrl": "tenant:contract.attachmentUrl",
+        "name": "tenant:contract.name",
+        "orderId": "tenant:contract.orderId",
+        "remark": "tenant:contract.remark",
+        "status": "tenant:contract.status"
+      },
+      "operation": "commerce.contract.Update",
+      "outputs": {},
       "queries": {},
       "recordKey": "id",
       "resource": "tenant:contract"
@@ -34398,7 +34871,7 @@
         "taxNo": "tenant:invoice.taxNo",
         "title": "tenant:invoice.title"
       },
-      "operation": "CommerceInvoiceApply",
+      "operation": "commerce.invoice.Apply",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -34412,7 +34885,7 @@
         "remark": "tenant:invoice.remark",
         "status": "tenant:invoice.status"
       },
-      "operation": "CommerceInvoiceStatus",
+      "operation": "commerce.invoice.Status",
       "outputs": {
         "status": "tenant:invoice.status"
       },
@@ -34422,7 +34895,7 @@
     },
     "POST /admin/platform/commerce/order/batch-close": {
       "inputs": {},
-      "operation": "CommerceOrderBatchClose",
+      "operation": "commerce.order.BatchClose",
       "outputs": {
         "items[].orderId": "tenant:order.orderId",
         "items[].reason": "tenant:order.reason",
@@ -34436,7 +34909,7 @@
       "inputs": {
         "orderId": "tenant:order.orderId"
       },
-      "operation": "CommerceOrderClose",
+      "operation": "commerce.order.Close",
       "outputs": {
         "expireAt": "tenant:order.expireAt",
         "orderId": "tenant:order.orderId",
@@ -34454,7 +34927,7 @@
         "subject": "tenant:order.subject",
         "unitAmountCents": "tenant:order.unitAmountCents"
       },
-      "operation": "CommerceOrderCreate",
+      "operation": "commerce.order.Create",
       "outputs": {
         "amountCents": "tenant:order.amountCents",
         "orderNo": "tenant:order.orderNo"
@@ -34470,7 +34943,7 @@
         "remark": "tenant:order.remark",
         "voucherNo": "tenant:order.voucherNo"
       },
-      "operation": "CommerceOrderPay",
+      "operation": "commerce.order.Pay",
       "outputs": {
         "expireAt": "tenant:order.expireAt",
         "orderId": "tenant:order.orderId",
@@ -34486,7 +34959,7 @@
         "orderId": "tenant:refund.orderId",
         "reason": "tenant:refund.reason"
       },
-      "operation": "CommerceRefundCreate",
+      "operation": "commerce.refund.Create",
       "outputs": {
         "status": "tenant:refund.status"
       },
@@ -34494,29 +34967,7 @@
       "recordKey": "",
       "resource": "tenant:refund"
     },
-    "POST /admin/platform/gen/create-table": {
-      "inputs": {
-        "columns": "dev:gen.columns",
-        "tableComment": "dev:gen.tableComment",
-        "tableName": "dev:gen.tableName"
-      },
-      "operation": "GenCreateTable",
-      "outputs": {
-        "tableName": "dev:gen.tableName"
-      },
-      "queries": {},
-      "recordKey": "",
-      "resource": "dev:gen"
-    },
-    "POST /admin/platform/gen/delete": {
-      "inputs": {},
-      "operation": "GenCodesDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "dev:gen"
-    },
-    "POST /admin/platform/gen/edit": {
+    "POST /admin/platform/gen/create": {
       "inputs": {
         "businessName": "dev:gen.businessName",
         "dbName": "dev:gen.dbName",
@@ -34530,15 +34981,37 @@
         "tableComment": "dev:gen.tableComment",
         "tableName": "dev:gen.tableName"
       },
-      "operation": "GenCodesEdit",
+      "operation": "devtool.gen.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "dev:gen"
+    },
+    "POST /admin/platform/gen/create-table": {
+      "inputs": {
+        "columns": "dev:gen.columns",
+        "tableComment": "dev:gen.tableComment",
+        "tableName": "dev:gen.tableName"
+      },
+      "operation": "devtool.gen.CreateTable",
+      "outputs": {
+        "tableName": "dev:gen.tableName"
+      },
+      "queries": {},
+      "recordKey": "",
+      "resource": "dev:gen"
+    },
+    "POST /admin/platform/gen/delete": {
+      "inputs": {},
+      "operation": "devtool.gen.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "dev:gen"
     },
     "POST /admin/platform/gen/execute": {
       "inputs": {},
-      "operation": "GenExecute",
+      "operation": "devtool.gen.Execute",
       "outputs": {
         "files": "dev:gen.files"
       },
@@ -34548,21 +35021,33 @@
     },
     "POST /admin/platform/gen/sync-columns": {
       "inputs": {},
-      "operation": "GenSyncColumns",
+      "operation": "devtool.gen.SyncColumns",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
       "resource": "dev:gen"
     },
-    "POST /admin/platform/package/delete": {
-      "inputs": {},
-      "operation": "TenantPackageDelete",
+    "POST /admin/platform/gen/update": {
+      "inputs": {
+        "businessName": "dev:gen.businessName",
+        "dbName": "dev:gen.dbName",
+        "genTemplate": "dev:gen.genTemplate",
+        "genType": "dev:gen.genType",
+        "masterColumns": "dev:gen.masterColumns",
+        "moduleName": "dev:gen.moduleName",
+        "options": "dev:gen.options",
+        "remark": "dev:gen.remark",
+        "schemaName": "dev:gen.schemaName",
+        "tableComment": "dev:gen.tableComment",
+        "tableName": "dev:gen.tableName"
+      },
+      "operation": "devtool.gen.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "tenant:package"
+      "recordKey": "id",
+      "resource": "dev:gen"
     },
-    "POST /admin/platform/package/edit": {
+    "POST /admin/platform/package/create": {
       "inputs": {
         "allowCustomBrand": "tenant:package.allowCustomBrand",
         "code": "tenant:package.code",
@@ -34575,17 +35060,25 @@
         "sort": "tenant:package.sort",
         "status": "tenant:package.status"
       },
-      "operation": "TenantPackageEdit",
+      "operation": "tenant.packages.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "tenant:package"
+    },
+    "POST /admin/platform/package/delete": {
+      "inputs": {},
+      "operation": "tenant.packages.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "tenant:package"
     },
     "POST /admin/platform/package/status": {
       "inputs": {
         "status": "tenant:package.status"
       },
-      "operation": "TenantPackageStatus",
+      "operation": "tenant.packages.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34593,7 +35086,7 @@
     },
     "POST /admin/platform/package/sync": {
       "inputs": {},
-      "operation": "TenantPackageSync",
+      "operation": "tenant.packages.Sync",
       "outputs": {
         "tenantCount": "tenant:package.tenantCount"
       },
@@ -34601,9 +35094,28 @@
       "recordKey": "id",
       "resource": "tenant:package"
     },
+    "POST /admin/platform/package/update": {
+      "inputs": {
+        "allowCustomBrand": "tenant:package.allowCustomBrand",
+        "code": "tenant:package.code",
+        "maxStorage": "tenant:package.maxStorage",
+        "maxUsers": "tenant:package.maxUsers",
+        "menuIds": "tenant:package.menuIds",
+        "monthlyPriceCents": "tenant:package.monthlyPriceCents",
+        "name": "tenant:package.name",
+        "remark": "tenant:package.remark",
+        "sort": "tenant:package.sort",
+        "status": "tenant:package.status"
+      },
+      "operation": "tenant.packages.Update",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "tenant:package"
+    },
     "POST /admin/platform/tenant/archive": {
       "inputs": {},
-      "operation": "TenantArchive",
+      "operation": "tenant.tenant.Archive",
       "outputs": {
         "backupId": "tenant.backupId"
       },
@@ -34615,21 +35127,13 @@
       "inputs": {
         "status": "tenant.status"
       },
-      "operation": "TenantBatchStatus",
+      "operation": "tenant.tenant.BatchStatus",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "tenant"
     },
-    "POST /admin/platform/tenant/delete": {
-      "inputs": {},
-      "operation": "TenantDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "tenant"
-    },
-    "POST /admin/platform/tenant/edit": {
+    "POST /admin/platform/tenant/create": {
       "inputs": {
         "contactEmail": "tenant.contactEmail",
         "contactName": "tenant.contactName",
@@ -34643,20 +35147,28 @@
         "remark": "tenant.remark",
         "status": "tenant.status"
       },
-      "operation": "TenantEdit",
+      "operation": "tenant.tenant.Create",
       "outputs": {
         "adminPassword": "tenant.adminPassword",
         "provisioning": "tenant.provisioning"
       },
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "tenant"
+    },
+    "POST /admin/platform/tenant/delete": {
+      "inputs": {},
+      "operation": "tenant.tenant.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "tenant"
     },
     "POST /admin/platform/tenant/maintenance": {
       "inputs": {
         "maintenance": "tenant.maintenance"
       },
-      "operation": "TenantMaintenance",
+      "operation": "tenant.tenant.Maintenance",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -34666,7 +35178,7 @@
       "inputs": {
         "maintenance": "tenant.maintenance"
       },
-      "operation": "TenantPlatformMaintenance",
+      "operation": "tenant.tenant.PlatformMaintenance",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -34676,7 +35188,7 @@
       "inputs": {
         "quotas": "tenant.quotas"
       },
-      "operation": "TenantQuotaEdit",
+      "operation": "tenant.quota.Update",
       "outputs": {},
       "queries": {},
       "recordKey": "",
@@ -34687,7 +35199,7 @@
         "expireAt": "tenant.expireAt",
         "remark": "tenant.remark"
       },
-      "operation": "TenantRenew",
+      "operation": "tenant.tenant.Renew",
       "outputs": {
         "expireAt": "tenant.expireAt"
       },
@@ -34699,21 +35211,36 @@
       "inputs": {
         "status": "tenant.status"
       },
-      "operation": "TenantStatus",
+      "operation": "tenant.tenant.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
       "resource": "tenant"
     },
-    "POST /admin/post/delete": {
-      "inputs": {},
-      "operation": "PostDelete",
-      "outputs": {},
+    "POST /admin/platform/tenant/update": {
+      "inputs": {
+        "contactEmail": "tenant.contactEmail",
+        "contactName": "tenant.contactName",
+        "contactPhone": "tenant.contactPhone",
+        "domain": "tenant.domain",
+        "expireAt": "tenant.expireAt",
+        "graceDays": "tenant.graceDays",
+        "name": "tenant.name",
+        "packageId": "tenant.packageId",
+        "quotas": "tenant.quotas",
+        "remark": "tenant.remark",
+        "status": "tenant.status"
+      },
+      "operation": "tenant.tenant.Update",
+      "outputs": {
+        "adminPassword": "tenant.adminPassword",
+        "provisioning": "tenant.provisioning"
+      },
       "queries": {},
-      "recordKey": "ids",
-      "resource": "system:post"
+      "recordKey": "id",
+      "resource": "tenant"
     },
-    "POST /admin/post/edit": {
+    "POST /admin/post/create": {
       "inputs": {
         "code": "system:post.code",
         "name": "system:post.name",
@@ -34721,31 +35248,53 @@
         "sort": "system:post.sort",
         "status": "system:post.status"
       },
-      "operation": "PostEdit",
+      "operation": "system.post.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "system:post"
+    },
+    "POST /admin/post/delete": {
+      "inputs": {},
+      "operation": "system.post.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "system:post"
     },
     "POST /admin/post/status": {
       "inputs": {
         "status": "system:post.status"
       },
-      "operation": "PostStatus",
+      "operation": "system.post.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "system:post"
     },
+    "POST /admin/post/update": {
+      "inputs": {
+        "code": "system:post.code",
+        "name": "system:post.name",
+        "remark": "system:post.remark",
+        "sort": "system:post.sort",
+        "status": "system:post.status"
+      },
+      "operation": "system.post.Update",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "system:post"
+    },
     "POST /admin/role/delete": {
       "inputs": {},
-      "operation": "RoleDelete",
+      "operation": "system.role.Delete",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "system:role"
     },
-    "POST /admin/role/permissions": {
+    "POST /admin/role/permissions/create": {
       "inputs": {
         "apiPermissions": "system:role.apiPermissions",
         "code": "system:role.code",
@@ -34760,7 +35309,28 @@
         "validFrom": "system:role.validFrom",
         "validUntil": "system:role.validUntil"
       },
-      "operation": "role-permissions-save",
+      "operation": "system.role.Create",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "",
+      "resource": "system:role"
+    },
+    "POST /admin/role/permissions/update": {
+      "inputs": {
+        "apiPermissions": "system:role.apiPermissions",
+        "code": "system:role.code",
+        "dataScope": "system:role.dataScope",
+        "deptIds": "system:role.deptIds",
+        "fieldPermissions": "system:role.fieldPermissions",
+        "menuIds": "system:role.menuIds",
+        "name": "system:role.name",
+        "remark": "system:role.remark",
+        "sort": "system:role.sort",
+        "status": "system:role.status",
+        "validFrom": "system:role.validFrom",
+        "validUntil": "system:role.validUntil"
+      },
+      "operation": "system.role.Update",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -34770,7 +35340,7 @@
       "inputs": {
         "status": "system:role.status"
       },
-      "operation": "RoleStatus",
+      "operation": "system.role.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34781,7 +35351,7 @@
         "templateId": "sms:template.templateId",
         "variables": "sms:template.variables"
       },
-      "operation": "Preview",
+      "operation": "sms.sms.Preview",
       "outputs": {
         "content": "sms:template.content",
         "variables": "sms:template.variables"
@@ -34790,15 +35360,7 @@
       "recordKey": "",
       "resource": "sms:template"
     },
-    "POST /admin/sms/template/delete": {
-      "inputs": {},
-      "operation": "TemplateDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "sms:template"
-    },
-    "POST /admin/sms/template/save": {
+    "POST /admin/sms/template/create": {
       "inputs": {
         "code": "sms:template.code",
         "content": "sms:template.content",
@@ -34808,41 +35370,47 @@
         "signature": "sms:template.signature",
         "status": "sms:template.status"
       },
-      "operation": "TemplateSave",
+      "operation": "sms.template.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "sms:template"
+    },
+    "POST /admin/sms/template/delete": {
+      "inputs": {},
+      "operation": "sms.template.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "sms:template"
     },
     "POST /admin/sms/template/status": {
       "inputs": {
         "status": "sms:template.status"
       },
-      "operation": "TemplateStatus",
+      "operation": "sms.template.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
       "resource": "sms:template"
     },
-    "POST /admin/user/delete": {
-      "inputs": {},
-      "operation": "UserDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "system:user"
-    },
-    "POST /admin/user/dept": {
+    "POST /admin/sms/template/update": {
       "inputs": {
-        "deptId": "system:user.deptId"
+        "code": "sms:template.code",
+        "content": "sms:template.content",
+        "name": "sms:template.name",
+        "providerTemplateId": "sms:template.providerTemplateId",
+        "remark": "sms:template.remark",
+        "signature": "sms:template.signature",
+        "status": "sms:template.status"
       },
-      "operation": "UserDept",
+      "operation": "sms.template.Update",
       "outputs": {},
       "queries": {},
-      "recordKey": "ids",
-      "resource": "system:user"
+      "recordKey": "id",
+      "resource": "sms:template"
     },
-    "POST /admin/user/edit": {
+    "POST /admin/user/create": {
       "inputs": {
         "avatarAttachmentId": "system:user.avatarAttachmentId",
         "deptId": "system:user.deptId",
@@ -34860,15 +35428,33 @@
         "validFrom": "system:user.validFrom",
         "validUntil": "system:user.validUntil"
       },
-      "operation": "UserEdit",
+      "operation": "system.user.Create",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "",
+      "resource": "system:user"
+    },
+    "POST /admin/user/delete": {
+      "inputs": {},
+      "operation": "system.user.Delete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
+      "resource": "system:user"
+    },
+    "POST /admin/user/dept": {
+      "inputs": {
+        "deptId": "system:user.deptId"
+      },
+      "operation": "system.user.Dept",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "system:user"
     },
     "POST /admin/user/import": {
       "inputs": {},
-      "operation": "UserCSVImport",
+      "operation": "system.user.CSVImport",
       "outputs": {
         "errors": "system:user.errors",
         "failed": "system:user.failed",
@@ -34882,7 +35468,7 @@
       "inputs": {
         "lockedUntil": "system:user.lockedUntil"
       },
-      "operation": "UserLock",
+      "operation": "system.user.Lock",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -34890,7 +35476,7 @@
     },
     "POST /admin/user/mfa/reset": {
       "inputs": {},
-      "operation": "UserMfaReset",
+      "operation": "system.user.MfaReset",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -34898,7 +35484,7 @@
     },
     "POST /admin/user/password-change-request": {
       "inputs": {},
-      "operation": "UserPasswordChangeRequest",
+      "operation": "system.user.PasswordChangeRequest",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34908,7 +35494,7 @@
       "inputs": {
         "password": "system:user.password"
       },
-      "operation": "UserResetPassword",
+      "operation": "system.user.ResetPassword",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34916,7 +35502,7 @@
     },
     "POST /admin/user/restore-rename-handled": {
       "inputs": {},
-      "operation": "UserRestoreRenameHandled",
+      "operation": "system.user.RestoreRenameHandled",
       "outputs": {},
       "queries": {},
       "recordKey": "id",
@@ -34928,7 +35514,7 @@
         "from": "system:user.from",
         "until": "system:user.until"
       },
-      "operation": "UserManageSecurity",
+      "operation": "system.user.ManageSecurity",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34938,7 +35524,7 @@
       "inputs": {
         "status": "system:user.status"
       },
-      "operation": "UserStatus",
+      "operation": "system.user.Status",
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
@@ -34946,7 +35532,31 @@
     },
     "POST /admin/user/unlock": {
       "inputs": {},
-      "operation": "UserUnlock",
+      "operation": "system.user.Unlock",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "system:user"
+    },
+    "POST /admin/user/update": {
+      "inputs": {
+        "avatarAttachmentId": "system:user.avatarAttachmentId",
+        "deptId": "system:user.deptId",
+        "deptScopeIds": "system:user.deptScopeIds",
+        "email": "system:user.email",
+        "gender": "system:user.gender",
+        "password": "system:user.password",
+        "phone": "system:user.phone",
+        "postIds": "system:user.postIds",
+        "realName": "system:user.realName",
+        "remark": "system:user.remark",
+        "roleIds": "system:user.roleIds",
+        "status": "system:user.status",
+        "username": "system:user.username",
+        "validFrom": "system:user.validFrom",
+        "validUntil": "system:user.validUntil"
+      },
+      "operation": "system.user.Update",
       "outputs": {},
       "queries": {},
       "recordKey": "id",

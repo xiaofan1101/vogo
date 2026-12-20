@@ -48,7 +48,7 @@ func cleanupIdentityRound(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-func (s *sIdentitySource) Start(ctx context.Context) {
+func (s *Service) Start(ctx context.Context) {
 	identityStart.Do(func() {
 		go func() {
 			cursor := ""
@@ -56,7 +56,7 @@ func (s *sIdentitySource) Start(ctx context.Context) {
 		}()
 	})
 }
-func (s *sIdentitySource) processIdentitySync(ctx context.Context, sourceID int64) error {
+func (s *Service) processIdentitySync(ctx context.Context, sourceID int64) error {
 	return s.processIdentitySyncWithReader(ctx, sourceID, func(ctx context.Context, cfg directory.Config) (directory.Snapshot, error) {
 		p, err := directory.New(cfg)
 		if err != nil {
@@ -66,7 +66,7 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context, sourceID int6
 	})
 }
 
-func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sourceID int64, read func(context.Context, directory.Config) (directory.Snapshot, error)) error {
+func (s *Service) processIdentitySyncWithReader(ctx context.Context, sourceID int64, read func(context.Context, directory.Config) (directory.Snapshot, error)) error {
 	tenant := bizctx.TenantID(ctx)
 	var run entity.AdminIdentitySyncRun
 	var source entity.AdminIdentitySource

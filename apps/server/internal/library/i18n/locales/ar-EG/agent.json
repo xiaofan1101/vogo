@@ -49,6 +49,7 @@
   "agent.collected_from_invalid": "تنسيق وقت بدء الجمع غير صالح",
   "agent.collected_to_invalid": "تنسيق وقت انتهاء الجمع غير صالح",
   "agent.configuration_ca_missing": "يرجى أولًا اختيار CA لشهادة العميل في إعدادات Agent",
+  "agent.configuration_already_exists": "يوجد إعداد للوكيل في هذه البيئة بالفعل",
   "agent.configuration_id_invalid": "معرّف إعدادات Agent غير صالح",
   "agent.configuration_id_required": "معرّف إعدادات Agent مطلوب",
   "agent.configuration_or_environment_unavailable": "إعدادات Agent أو بيئة التشغيل غير موجودة أو غير مفعّلة",

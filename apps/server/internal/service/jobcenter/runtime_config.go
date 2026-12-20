@@ -23,7 +23,7 @@ type runtimeConfig struct {
 }
 
 func (s *Service) runtimeConfig() runtimeConfig {
-	value := systemconfig.Config().PlatformRuntimeInt
+	value := s.configSvc.PlatformRuntimeInt
 	return runtimeConfig{
 		MisfireGrace:           time.Duration(value(systemconfig.JobMisfireGraceMsKey)) * time.Millisecond,
 		SchedulerBatchSize:     value(systemconfig.JobSchedulerBatchSizeKey),
@@ -48,7 +48,7 @@ type alertRuntimeConfig struct {
 }
 
 func currentAlertRuntimeConfig() alertRuntimeConfig {
-	value := systemconfig.Config().PlatformRuntimeInt
+	value := configSvc.PlatformRuntimeInt
 	return alertRuntimeConfig{
 		BatchSize:        value(systemconfig.JobAlertBatchSizeKey),
 		MaxAttempts:      value(systemconfig.JobAlertMaxAttemptsKey),
@@ -62,7 +62,7 @@ func currentAlertRuntimeConfig() alertRuntimeConfig {
 
 // cleanupBatchSize 是历史数据清理每批删除的行数；保留天数在系统参数里按租户维护（见 jobRetentionForTenantTx）。
 func cleanupBatchSize() int {
-	return systemconfig.Config().PlatformRuntimeInt(systemconfig.JobCleanupBatchSizeKey)
+	return configSvc.PlatformRuntimeInt(systemconfig.JobCleanupBatchSizeKey)
 }
 
 // runPeriodically 先执行一次 run，之后每隔一个间隔再执行，直到 ctx 取消。间隔是后台配置项 intervalKey 的当前值乘以 unit，
@@ -70,7 +70,7 @@ func cleanupBatchSize() int {
 func runPeriodically(ctx context.Context, intervalKey string, unit time.Duration, run func()) {
 	// 登记时会先通知一次，之后值变化时再通知；多出来的通知只让等待按当前值重算一遍。
 	changed := make(chan struct{}, 1)
-	stop := systemconfig.Config().OnPlatformRuntimeChange(ctx, []string{intervalKey}, func(context.Context) {
+	stop := configSvc.OnPlatformRuntimeChange(ctx, []string{intervalKey}, func(context.Context) {
 		select {
 		case changed <- struct{}{}:
 		default:
@@ -89,7 +89,7 @@ func runPeriodically(ctx context.Context, intervalKey string, unit time.Duration
 // waitNextRound 等到 startedAt 之后一个间隔；收到 changed 时按当前间隔重新计算。ctx 取消时返回 false。
 func waitNextRound(ctx context.Context, startedAt time.Time, intervalKey string, unit time.Duration, changed <-chan struct{}) bool {
 	for {
-		interval := time.Duration(systemconfig.Config().PlatformRuntimeInt(intervalKey)) * unit
+		interval := time.Duration(configSvc.PlatformRuntimeInt(intervalKey)) * unit
 		timer := time.NewTimer(time.Until(startedAt.Add(interval)))
 		select {
 		case <-ctx.Done():

@@ -53,7 +53,7 @@ func assertMemberSMSRules(t *testing.T, config model.MemberSMSConfig, minutes, a
 func TestMemberSMSRulesConfigurationPostgres(t *testing.T) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		config, err := MemberAuth().SMSConfig(ctx)
+		config, err := NewMemberAuthService().SMSConfig(ctx)
 		if err != nil {
 			return err
 		}
@@ -61,26 +61,26 @@ func TestMemberSMSRulesConfigurationPostgres(t *testing.T) {
 			return err
 		}
 		for _, limits := range [][3]int{{0, 5, 60}, {31, 5, 60}, {5, 0, 60}, {5, 11, 60}, {5, 5, 29}, {5, 5, 301}} {
-			if err = MemberAuth().SMSSave(ctx, memberSMSRulesInput(t, limits[0], limits[1], limits[2])); err == nil || !hasErrorKey(err, "member_auth.invalid_sms_config") {
+			if err = NewMemberAuthService().SMSUpdate(ctx, memberSMSRulesInput(t, limits[0], limits[1], limits[2])); err == nil || !hasErrorKey(err, "member_auth.invalid_sms_config") {
 				return fmt.Errorf("out-of-range SMS rules accepted: %v, %v", limits, err)
 			}
 		}
 		input := memberSMSRulesInput(t, 2, 7, 90)
-		if err = MemberAuth().SMSSave(ctx, input); err != nil {
+		if err = NewMemberAuthService().SMSUpdate(ctx, input); err != nil {
 			return err
 		}
-		config, err = MemberAuth().SMSConfig(ctx)
+		config, err = NewMemberAuthService().SMSConfig(ctx)
 		if err != nil {
 			return err
 		}
 		if err = assertMemberSMSRules(t, config, 2, 7, 90); err != nil {
 			return err
 		}
-		if err = MemberAuth().SMSSave(ctx, input); err == nil || !hasErrorKey(err, "member_auth.config_changed") {
+		if err = NewMemberAuthService().SMSUpdate(ctx, input); err == nil || !hasErrorKey(err, "member_auth.config_changed") {
 			return fmt.Errorf("stale configuration overwrote the saved SMS rules")
 		}
 		input.Version = config.Version
-		if err = MemberAuth().SMSSave(bizctx.WithValues(ctx, bizctx.Values{UserID: f.User}), input); err == nil {
+		if err = NewMemberAuthService().SMSUpdate(bizctx.WithValues(ctx, bizctx.Values{UserID: f.User}), input); err == nil {
 			return fmt.Errorf("user without SMS manage permission changed the rules")
 		}
 		other, err := memberSMSConfigTx(ctx, tx, "other-tenant")
@@ -93,10 +93,10 @@ func TestMemberSMSRulesConfigurationPostgres(t *testing.T) {
 		for _, limits := range [][3]int{{1, 1, 30}, {30, 10, 300}} {
 			input = memberSMSRulesInput(t, limits[0], limits[1], limits[2])
 			input.Version = config.Version
-			if err = MemberAuth().SMSSave(ctx, input); err != nil {
+			if err = NewMemberAuthService().SMSUpdate(ctx, input); err != nil {
 				return err
 			}
-			config, err = MemberAuth().SMSConfig(ctx)
+			config, err = NewMemberAuthService().SMSConfig(ctx)
 			if err != nil {
 				return err
 			}
@@ -112,7 +112,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("sms-rules-%d", f.Actor)})
-		if err := notificationservice.NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
+		if err := notificationservice.NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
 			return err
 		}
 		templateID := snowflake.GenID()
@@ -121,7 +121,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 		}
 		config := memberSMSRulesInput(t, 2, 7, 90)
 		config.Enabled, config.AllowRegistration, config.TemplateID = true, true, templateID
-		if err := MemberAuth().SMSSave(ctx, config); err != nil {
+		if err := NewMemberAuthService().SMSUpdate(ctx, config); err != nil {
 			return err
 		}
 		code, calls := "", 0
@@ -134,7 +134,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 		// 每次用不同的号码：同一号码每小时输错次数的计数在 Redis 里，不随测试事务回滚，反复运行会累计到上限。
 		phone := fmt.Sprintf("+86138%08d", snowflake.GenID()%100000000)
 		input := model.MemberSMSSendInput{Phone: phone, Purpose: "login", RequestID: requestID, Challenge: memberoauth.Hash(verifier)}
-		result, err := MemberAuth().smsSend(ctx, input, send)
+		result, err := NewMemberAuthService().smsSend(ctx, input, send)
 		if err != nil {
 			return err
 		}
@@ -146,7 +146,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 			wrong = "111111"
 		}
 		for attempt := 1; attempt <= 7; attempt++ {
-			if _, err = MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: result.ChallengeID, Code: wrong, Verifier: verifier}); err == nil {
+			if _, err = NewMemberAuthService().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: result.ChallengeID, Code: wrong, Verifier: verifier}); err == nil {
 				return fmt.Errorf("wrong OTP accepted")
 			}
 			challenge, err := memberSMSChallengeTx(ctx, tx, "default", result.ChallengeID)
@@ -157,7 +157,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 				return fmt.Errorf("configured attempt limit not enforced at attempt %d", attempt)
 			}
 		}
-		if _, err = MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: result.ChallengeID, Code: code, Verifier: verifier}); err == nil {
+		if _, err = NewMemberAuthService().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: result.ChallengeID, Code: code, Verifier: verifier}); err == nil {
 			return fmt.Errorf("locked OTP accepted after configured limit")
 		}
 		age := func(id int64, seconds int) error {
@@ -166,7 +166,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 		if err = age(result.ChallengeID, 70); err != nil {
 			return err
 		}
-		repeat, err := MemberAuth().smsSend(ctx, input, send)
+		repeat, err := NewMemberAuthService().smsSend(ctx, input, send)
 		if err != nil {
 			return err
 		}
@@ -174,29 +174,29 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 			return fmt.Errorf("idempotent send did not keep the remaining configured cooldown")
 		}
 		input.RequestID, _ = memberoauth.Random()
-		if _, err = MemberAuth().smsSend(ctx, input, send); err == nil || !hasErrorKey(err, "member_auth.sms_rate_limited") {
+		if _, err = NewMemberAuthService().smsSend(ctx, input, send); err == nil || !hasErrorKey(err, "member_auth.sms_rate_limited") {
 			return fmt.Errorf("configured 90-second cooldown allowed a send after 70 seconds")
 		}
 		if err = age(result.ChallengeID, 95); err != nil {
 			return err
 		}
-		second, err := MemberAuth().smsSend(ctx, input, send)
+		second, err := NewMemberAuthService().smsSend(ctx, input, send)
 		if err != nil {
 			return err
 		}
 		changed := memberSMSRulesInput(t, 1, 3, 30)
 		changed.Enabled, changed.AllowRegistration, changed.TemplateID, changed.Version = true, true, templateID, 1
-		if err = MemberAuth().SMSSave(ctx, changed); err != nil {
+		if err = NewMemberAuthService().SMSUpdate(ctx, changed); err != nil {
 			return err
 		}
-		if _, err = MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: second.ChallengeID, Code: code, Verifier: verifier}); err == nil {
+		if _, err = NewMemberAuthService().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: second.ChallengeID, Code: code, Verifier: verifier}); err == nil {
 			return fmt.Errorf("code from a previous configuration version remained valid")
 		}
 		if err = age(second.ChallengeID, 45); err != nil {
 			return err
 		}
 		input.RequestID, _ = memberoauth.Random()
-		third, err := MemberAuth().smsSend(ctx, input, send)
+		third, err := NewMemberAuthService().smsSend(ctx, input, send)
 		if err != nil {
 			return err
 		}
@@ -206,7 +206,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 		if err = pgmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: "default", Id: third.ChallengeID}).Data(do.TenantMemberSmsChallenge{ExpiresAt: gtime.New(time.Now().Add(-time.Second))}).Update()); err != nil {
 			return err
 		}
-		if _, err = MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: third.ChallengeID, Code: code, Verifier: verifier}); err == nil {
+		if _, err = NewMemberAuthService().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: third.ChallengeID, Code: code, Verifier: verifier}); err == nil {
 			return fmt.Errorf("expired code accepted")
 		}
 		return nil

@@ -66,7 +66,7 @@ func TestEmployeeDeptFilterListsPrimaryLocalsAndActiveMembersPostgres(t *testing
 			return err
 		}
 
-		items, total, _, err := Employee().List(ctx, model.EmployeeQuery{DeptId: dept, PageSize: 100})
+		items, total, _, err := NewEmployeeService().List(ctx, model.EmployeeQuery{DeptId: dept, PageSize: 100})
 		if err != nil {
 			return err
 		}

@@ -24,7 +24,7 @@ func TestAlertIncidentListTotalStopsAtTheCapAndCountsAllOnRequestPostgres(t *tes
 		t.Fatal(err)
 	}
 
-	list, err := Monitor().AlertIncidentList(tenant.ctx, &model.MonitorAlertIncidentListInput{Page: 1, PageSize: 20})
+	list, err := Default().AlertIncidentList(tenant.ctx, &model.MonitorAlertIncidentListInput{Page: 1, PageSize: 20})
 
 	if err != nil {
 		t.Fatal(err)
@@ -32,10 +32,10 @@ func TestAlertIncidentListTotalStopsAtTheCapAndCountsAllOnRequestPostgres(t *tes
 	if list.Total != pgmodel.ListTotalCap || !list.TotalCapped || len(list.Items) != 20 {
 		t.Fatalf("the total must stop at the cap %d, got total=%d capped=%v items=%d", pgmodel.ListTotalCap, list.Total, list.TotalCapped, len(list.Items))
 	}
-	if _, err = Monitor().AlertIncidentList(tenant.ctx, &model.MonitorAlertIncidentListInput{Page: pgmodel.ListTotalCap/20 + 1, PageSize: 20}); err == nil {
+	if _, err = Default().AlertIncidentList(tenant.ctx, &model.MonitorAlertIncidentListInput{Page: pgmodel.ListTotalCap/20 + 1, PageSize: 20}); err == nil {
 		t.Fatal("a page beyond the cap must be rejected")
 	}
-	exact, err := Monitor().AlertIncidentList(pgmodel.WithExactListTotal(tenant.ctx, true), &model.MonitorAlertIncidentListInput{Page: 1, PageSize: 20})
+	exact, err := Default().AlertIncidentList(pgmodel.WithExactListTotal(tenant.ctx, true), &model.MonitorAlertIncidentListInput{Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatal(err)
 	}

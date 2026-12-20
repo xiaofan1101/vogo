@@ -104,9 +104,7 @@ type TenantPublicConfigOutput struct {
 	ServiceEmail         string
 }
 
-type TenantEditInput struct {
-	// Id 为空是新增（租户号由系统生成）；不为空是编辑这个租户，或和 Reprovision 一起重新开通这个数据已清除的租户。
-	Id           string `json:"id"`
+type TenantCreateInput struct {
 	Name         string `json:"name"`
 	PackageId    string `json:"packageId"`
 	ContactName  string `json:"contactName"`
@@ -117,15 +115,21 @@ type TenantEditInput struct {
 	GraceDays    int    `json:"graceDays"`
 	Status       int    `json:"status"`
 	Remark       string `json:"remark"`
-	// Quotas 是新增时一起设置的配额覆盖值（只在新增时使用，编辑时配额走 QuotaEdit）；Value 为空表示用默认值。
+	// Quotas 是新增时一起设置的配额覆盖值（只在新增时使用，编辑时配额走 QuotaUpdate）；Value 为空表示用默认值。
 	Quotas []TenantQuotaParam `json:"quotas"`
 	// Reprovision 用数据已清除的租户的原租户号重新开通一个全新的租户。
 	Reprovision bool `json:"reprovision"`
 }
 
-// TenantEditOutput 是新增或编辑租户的结果。新增只把租户排进后台创建（Provisioning 为 true），管理员初始密码
+type TenantUpdateInput struct {
+	// Id 指定要修改的租户，重新开通时使用已清除租户的原租户号。
+	Id string `json:"id"`
+	TenantCreateInput
+}
+
+// TenantWriteOutput 是新增或编辑租户的结果。新增只把租户排进后台创建（Provisioning 为 true），管理员初始密码
 // 只在这里返回一次；编辑时三项都为空。
-type TenantEditOutput struct {
+type TenantWriteOutput struct {
 	Id            string
 	AdminPassword string
 	Provisioning  bool
@@ -164,7 +168,7 @@ type TenantPurgedListOutput struct {
 	Total int
 }
 
-type TenantQuotaEditInput struct {
+type TenantQuotaUpdateInput struct {
 	TenantId string             `json:"tenantId"`
 	Quotas   []TenantQuotaParam `json:"quotas"`
 }
@@ -257,8 +261,7 @@ type TenantPackageDetailOutput struct {
 	CreatedAt         *gtime.Time `json:"created_at"`
 }
 
-type TenantPackageEditInput struct {
-	Id                string  `json:"id"`
+type TenantPackageCreateInput struct {
 	Name              string  `json:"name"`
 	Code              string  `json:"code"`
 	MaxUsers          int     `json:"maxUsers"`
@@ -269,6 +272,11 @@ type TenantPackageEditInput struct {
 	Status            int     `json:"status"`
 	Sort              *int    `json:"sort"`
 	Remark            string  `json:"remark"`
+}
+
+type TenantPackageUpdateInput struct {
+	Id string `json:"id"`
+	TenantPackageCreateInput
 }
 
 type TenantPackageSyncPreviewOutput struct {

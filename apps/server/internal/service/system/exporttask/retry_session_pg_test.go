@@ -44,7 +44,7 @@ func TestExportRetryUsesTheCurrentSessionPostgres(t *testing.T) {
 			Query: gjson.New(stale), Status: "failed", Error: "export.login_expired", StartedAt: gtime.Now(), FinishedAt: gtime.Now(), CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
-		if err := ExportTask().Retry(ctx, id, version); err != nil {
+		if err := New().Retry(ctx, id, version); err != nil {
 			return err
 		}
 		var task entity.SysExportTask
@@ -75,11 +75,11 @@ func TestExportFailureReasonIsSafeForUsersPostgres(t *testing.T) {
 			}
 		}
 		task := entity.SysExportTask{Id: internal, TenantId: consts.DefaultTenantId, CreatedBy: f.Actor, ExportType: "user"}
-		if err := ExportTask().failClaimed(ctx, task, errors.New("pq: syntax error at SELECT secret FROM admin_user")); err != nil {
+		if err := New().failClaimed(ctx, task, errors.New("pq: syntax error at SELECT secret FROM admin_user")); err != nil {
 			return err
 		}
 		task.Id = long
-		if err := ExportTask().failClaimed(ctx, task, exportTaskInputError(strings.Repeat("导", 600))); err != nil {
+		if err := New().failClaimed(ctx, task, exportTaskInputError(strings.Repeat("导", 600))); err != nil {
 			return err
 		}
 		reasons, err := dao.SysExportTask.Ctx(ctx).TX(tx).WhereIn("id", []int64{internal, long}).Fields("id,error,text_params::text AS text_params").All()

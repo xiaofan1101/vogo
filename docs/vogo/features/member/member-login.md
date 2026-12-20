@@ -43,8 +43,8 @@
 | 账号安全 | `GET /member/security`；`POST /member/security/reauth/password`、`/identities/bind/confirm`、`/identities/unbind`、`/phone/bind`、`/phone/change`、`/phone/unbind`、`/password/set`、`/logout` |
 | 支付宝二维码 | `POST /member/qr/start`、`/qr/mobile/start`、`/qr/approve`、`/qr/complete`、`/qr/register/confirm`、`/qr/cancel`；`GET /member/qr/scan`、`/qr/confirm`、`/qr/status`。查询证明使用 `X-Member-QR-Proof` 请求头 |
 | 供应商通知 | `POST /member/oauth/events/{apple或alipay}/{appRef}/{scope}`；scope 为 `platform` 或对应租户 ID；管理配置返回准确通知 URL |
-| 租户配置 | `GET /admin/member/oauth/providers`、`/oauth/platform/available`、`/sms-login/config`、`/oauth/health`；`POST /admin/member/oauth/providers/save`、`/sms-login/config/save`、`/oauth/revoke/retry` |
-| 平台配置 | `GET /admin/member/oauth/platform/apps`；`POST /admin/member/oauth/platform/apps/save`、`/oauth/platform/grant` |
+| 租户配置 | `GET /admin/member/oauth/providers`、`/oauth/platform/available`、`/sms-login/config`、`/oauth/health`；`POST /admin/member/oauth/providers/create`、`/oauth/providers/update`、`/sms-login/config/update`、`/oauth/revoke/retry` |
+| 平台配置 | `GET /admin/member/oauth/platform/apps`；`POST /admin/member/oauth/platform/apps/create`、`/oauth/platform/apps/update`、`/oauth/platform/grant` |
 
 以上路径表中逗号后的短路径与所在接口组保持同一个前缀。会员敏感操作要求会员 Token 与原站 Origin；HTML 回调和签名通知使用各自协议校验，不是普通公开 CRUD。首次注册须勾选同意用户协议和隐私政策，提交 `confirm=true` 与 `/api/v1/site/legal/versions` 返回的 `termsVersion`、`privacyVersion`，版本不是当前生效版本时拒绝（见 `docs/vogo/features/member/public-portal.md`）；绑定第三方还需原会话的操作许可和发起浏览器 verifier。
 

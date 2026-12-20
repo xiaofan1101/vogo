@@ -37,7 +37,7 @@ func TestSelfScopedEmployeeListIncludesExtraDepartmentsPostgres(t *testing.T) {
 		if _, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: consts.DefaultTenantId, UserId: f.User}).Data(do.AdminEmployee{PrimaryDeptId: parent, PrimaryMode: "manual"}).Update(); err != nil {
 			return err
 		}
-		items, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{DeptId: parent, Keyword: f.Username})
+		items, _, _, err := systemorg.NewEmployeeService().List(ctx, model.EmployeeQuery{DeptId: parent, Keyword: f.Username})
 		if err != nil {
 			return err
 		}
@@ -57,7 +57,7 @@ func TestRenamingAUserToAnExistingUsernameIsReportedPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		err = User().Edit(ctx, &model.UserEditInput{Id: f.User, Username: f.Username + "_actor", RealName: "改名", Status: consts.StatusEnabled, RoleIds: roles})
+		err = Default().Update(ctx, &model.UserUpdateInput{Id: f.User, UserCreateInput: model.UserCreateInput{Username: f.Username + "_actor", RealName: "改名", Status: consts.StatusEnabled, RoleIds: roles}})
 		if err == nil || !strings.Contains(err.Error(), "用户名已存在") {
 			return fmt.Errorf("renaming to an existing username must be reported, got %v", err)
 		}

@@ -45,7 +45,7 @@ func TestAlertEmailEventsSkipReceiversThatAreNoLongerEnabledTenantUsersPostgres(
 		if err != nil {
 			return err
 		}
-		if _, err = JobCenter().AlertRuleSave(ctx, jobmodel.AlertRuleSaveInput{
+		if _, err = Default().AlertRuleCreate(ctx, jobmodel.AlertRuleCreateInput{
 			Name: "r8j email", JobId: job, EventTypes: []string{"failed"}, Channel: alertChannelEmail,
 			Receivers:       []string{emails[f.User], emails[f.Actor], strings.ToUpper(emails[kept])},
 			CooldownSeconds: minAlertCooldownSeconds, Enabled: true,
@@ -60,7 +60,7 @@ func TestAlertEmailEventsSkipReceiversThatAreNoLongerEnabledTenantUsersPostgres(
 			Data(do.AdminUser{Email: fmt.Sprintf("r8j-changed-%d@example.com", f.Actor)}).Update(); err != nil {
 			return err
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -70,7 +70,7 @@ func TestAlertEmailEventsSkipReceiversThatAreNoLongerEnabledTenantUsersPostgres(
 				return err
 			}
 		}
-		if _, _, err = JobCenter().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, output.ExecutionId, "", time.Now().UTC()); err != nil {
+		if _, _, err = Default().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, output.ExecutionId, "", time.Now().UTC()); err != nil {
 			return err
 		}
 		var events []entity.JobAlertEvent

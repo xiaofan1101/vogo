@@ -84,11 +84,11 @@ func TestLocalLoginRevealsAccountStateOnlyAfterThePasswordPostgres(t *testing.T)
 	}
 	for _, tc := range cases {
 		username := createLoginTestUser(t, password, tc.row)
-		_, err := systemauth.Auth().Login(bizfixture.LoginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: "Wrong-Password-1!"})
+		_, err := systemauth.New().Login(bizfixture.LoginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: "Wrong-Password-1!"})
 		if err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
 			t.Fatalf("%s: a wrong password must get the generic message, got %v", tc.name, err)
 		}
-		_, err = systemauth.Auth().Login(bizfixture.LoginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: password})
+		_, err = systemauth.New().Login(bizfixture.LoginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: password})
 		if err == nil || !strings.Contains(err.Error(), tc.state) {
 			t.Fatalf("%s: the correct password must explain the account state, got %v", tc.name, err)
 		}

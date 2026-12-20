@@ -24,14 +24,14 @@ func TestGeneratedListItemAlwaysCarriesId(t *testing.T) {
 		{Name: "status", Dc: "状态", IsEdit: true, IsList: true, FormMode: consts.FormModeSwitch},
 	})
 
-	if goType, tag := goStructField(t, contents["api.go"], "AdminSampleItem", "Id"); goType != "int64" || tag != `json:"id,string"` {
+	if goType, tag := goStructField(t, contents["api.go"], "Item", "Id"); goType != "int64" || tag != `json:"id,string"` {
 		t.Errorf("the list item must carry the id as int64 written as a JSON string, got %s `%s`", goType, tag)
 	}
 	if goType, tag := goStructField(t, contents["model.go"], "AdminSampleItem", "Id"); goType != "int64" || tag != `json:"id"` {
 		t.Errorf("the service list item must scan the id column, got %s `%s`", goType, tag)
 	}
-	if !regexp.MustCompile(`v1\.AdminSampleItem\{[^}]*\n\s*Id:\s+item\.Id,`).MatchString(contents["controller.go"]) {
-		t.Errorf("the controller must copy the id into the list item:\n%s", contents["controller.go"])
+	if !regexp.MustCompile(`v1\.Item\{[^}]*\n\s*Id:\s+item\.Id,`).MatchString(contents["controller_get_list.go"]) {
+		t.Errorf("the controller must copy the id into the list item:\n%s", contents["controller_get_list.go"])
 	}
 	if item := tsInterfaceBody(t, contents["api.ts"], "Item"); !strings.Contains(item, "id: string;") {
 		t.Errorf("the frontend list item must carry the id as a string:\n%s", item)

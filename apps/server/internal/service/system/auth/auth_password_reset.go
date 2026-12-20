@@ -126,7 +126,7 @@ func findAdminPasswordResetAccount(ctx context.Context, tenant, username string)
 }
 
 // PasswordResetOptions 返回租户可用的找回方式，只反映通道是否配置好；租户不存在时都不可用。
-func (s *sAuth) PasswordResetOptions(ctx context.Context, tenantID string) model.PasswordResetOptionsOutput {
+func (s *Service) PasswordResetOptions(ctx context.Context, tenantID string) model.PasswordResetOptionsOutput {
 	tenant := bizctx.NormalizeTenantID(tenantID)
 	if _, err := tenancy.Service().GetTenantScope(ctx, tenant); err != nil {
 		return model.PasswordResetOptionsOutput{}
@@ -141,7 +141,7 @@ var VerifyPasswordResetCaptcha = captcha.Verify
 
 // SendPasswordResetCode 是找回密码第一步。无论账号是否存在、是否停用、是否绑定该方式，返回都相同；
 // 只有账号可以找回且绑定了该方式时才真正签发并投递验证码。
-func (s *sAuth) SendPasswordResetCode(ctx context.Context, in model.AdminPasswordResetSendInput) (*model.PasswordResetSendOutput, error) {
+func (s *Service) SendPasswordResetCode(ctx context.Context, in model.AdminPasswordResetSendInput) (*model.PasswordResetSendOutput, error) {
 	tenant := bizctx.NormalizeTenantID(in.TenantID)
 	username := strings.TrimSpace(in.Username)
 	if username == "" {
@@ -178,7 +178,7 @@ func (s *sAuth) SendPasswordResetCode(ctx context.Context, in model.AdminPasswor
 }
 
 // ResetPasswordByCode 是找回密码第二步：核对验证码后设置新密码，解除登录锁定，并让该用户已有的全部会话失效。
-func (s *sAuth) ResetPasswordByCode(ctx context.Context, in model.AdminPasswordResetInput) error {
+func (s *Service) ResetPasswordByCode(ctx context.Context, in model.AdminPasswordResetInput) error {
 	tenant := bizctx.NormalizeTenantID(in.TenantID)
 	username := strings.TrimSpace(in.Username)
 	if username == "" || !passwordResetCodePattern.MatchString(in.Code) {

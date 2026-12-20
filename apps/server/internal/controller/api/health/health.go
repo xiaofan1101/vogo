@@ -1,12 +1,7 @@
-// Package health 提供不需要登录的存活检查和就绪检查，供容器、systemd 探活脚本和负载均衡使用。
-//
-// 两个接口的正文都不经统一信封包装，直接是 v1.HealthRes / v1.LiveRes：探活方只看 HTTP 状态码，
-// 也能直接读 status 字段。响应不带错误详情、连接信息和版本号，失败原因只写服务端日志。
 package health
 
 import (
 	"context"
-	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -15,9 +10,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/api/health/v1"
+	healthv1 "vogo/api/api/health/v1"
 	"vogo/internal/library/safelog"
-	encryptionservice "vogo/internal/service/encryption"
 )
 
 const (
@@ -47,29 +41,7 @@ type readiness struct {
 
 	mu        sync.Mutex
 	checkedAt time.Time
-	result    v1.HealthRes
-}
-
-var Health = cHealth{readiness: &readiness{database: pingDatabase, redis: pingRedis, masterKey: encryptionservice.MasterKeyReadiness,
-	timeout: probeTimeout, now: time.Now}}
-
-type cHealth struct{ readiness *readiness }
-
-// Check 检查数据库、Redis 和主密钥就绪状态。本机主密钥尚未确认可用且有健康节点可接管时，返回 503。
-func (c *cHealth) Check(ctx context.Context, _ *v1.HealthReq) (*v1.HealthRes, error) {
-	result := c.readiness.check(ctx)
-	status := http.StatusOK
-	if result.Status != statusOK {
-		status = http.StatusServiceUnavailable
-	}
-	writeRaw(ctx, status, result)
-	return nil, nil
-}
-
-// Live 是存活检查：只要进程能处理请求就返回 200，不访问任何依赖，依赖故障时不会让编排工具重启进程。
-func (c *cHealth) Live(ctx context.Context, _ *v1.LiveReq) (*v1.LiveRes, error) {
-	writeRaw(ctx, http.StatusOK, v1.LiveRes{Status: statusOK})
-	return nil, nil
+	result    healthv1.HealthRes
 }
 
 // writeRaw 直接写出 JSON 正文：统一响应中间件看到已有正文就不再包装，503 也保留同样的正文结构。
@@ -80,7 +52,7 @@ func writeRaw(ctx context.Context, status int, body any) {
 	r.Response.WriteJson(body)
 }
 
-func (r *readiness) check(ctx context.Context) v1.HealthRes {
+func (r *readiness) check(ctx context.Context) healthv1.HealthRes {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if !r.checkedAt.IsZero() && r.now().Sub(r.checkedAt) < resultReuseWindow {
@@ -98,9 +70,9 @@ func (r *readiness) check(ctx context.Context) v1.HealthRes {
 	go func() { defer wg.Done(); masterKeyErr = runProbe(ctx, r.timeout, r.masterKey) }()
 	wg.Wait()
 
-	result := v1.HealthRes{
+	result := healthv1.HealthRes{
 		Status: statusOK,
-		Checks: v1.HealthChecks{Database: checkResult(ctx, "database", databaseErr), Redis: checkResult(ctx, "redis", redisErr),
+		Checks: healthv1.HealthChecks{Database: checkResult(ctx, "database", databaseErr), Redis: checkResult(ctx, "redis", redisErr),
 			MasterKey: checkResult(ctx, "masterKey", masterKeyErr)},
 	}
 	if databaseErr != nil || redisErr != nil || masterKeyErr != nil {

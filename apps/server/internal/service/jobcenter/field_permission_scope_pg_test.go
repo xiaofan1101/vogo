@@ -28,7 +28,7 @@ func TestFieldGuardAnswersOutOfScopeJobsAndAlertRulesLikeTheServicePostgres(t *t
 		if err != nil {
 			return err
 		}
-		rule, err := JobCenter().AlertRuleSave(ctx, jobmodel.AlertRuleSaveInput{
+		rule, err := Default().AlertRuleCreate(ctx, jobmodel.AlertRuleCreateInput{
 			Name: "scope alert", JobId: job, EventTypes: []string{"failed"}, Channel: alertChannelInbox,
 			Receivers: []string{fmt.Sprint(f.Actor)}, CooldownSeconds: minAlertCooldownSeconds, Enabled: true,
 		})

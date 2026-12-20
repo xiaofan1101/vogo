@@ -15,11 +15,11 @@ import (
 
 // restoreBackupAndWait 发起恢复回原租户，再把排队的恢复做完（测试不起后台任务）：返回发起时或执行时的报错。
 func restoreBackupAndWait(ctx context.Context, backupID string) (*model.TenantBackupRestoreOutput, error) {
-	output, err := tenantbackup.TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backupID})
+	output, err := tenantbackup.Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backupID})
 	if err != nil {
 		return nil, err
 	}
-	return output, tenantbackup.TenantBackup().ProcessRestores(context.Background())
+	return output, tenantbackup.Default().ProcessRestores(context.Background())
 }
 
 // cleanupRestoreTasks 测试结束删掉租户的恢复任务和维护状态。
@@ -45,7 +45,7 @@ func TestTenantRestoreRunsInTheBackgroundAndKeepsTheMaintenancePostgres(t *testi
 		t.Fatal(err)
 	}
 
-	queued, err := tenantbackup.TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
+	queued, err := tenantbackup.Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestTenantRestoreRunsInTheBackgroundAndKeepsTheMaintenancePostgres(t *testi
 		t.Fatalf("the tenant list must show the maintenance and the running task, got %+v", item)
 	}
 
-	if err := tenantbackup.TenantBackup().ProcessRestores(context.Background()); err != nil {
+	if err := tenantbackup.Default().ProcessRestores(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	status, err := g.DB().GetOne(ctx, "SELECT status, attempts, renamed_admins::text AS renamed FROM public.tenant_restore WHERE id=$1", queued.Id)
@@ -89,7 +89,7 @@ func TestInterruptedTenantRestoreIsTakenOverPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	queued, err := tenantbackup.TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
+	queued, err := tenantbackup.Default().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestInterruptedTenantRestoreIsTakenOverPostgres(t *testing.T) {
 	if yes, err := tenancy.InMaintenance(ctx, tenantID); err != nil || !yes {
 		t.Fatalf("the tenant must stay in maintenance while the interrupted restore waits to be taken over, got %v err=%v", yes, err)
 	}
-	if err := tenantbackup.TenantBackup().ProcessRestores(context.Background()); err != nil {
+	if err := tenantbackup.Default().ProcessRestores(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	row, err := g.DB().GetOne(ctx, "SELECT status, attempts, lease_token FROM public.tenant_restore WHERE id=$1", queued.Id)

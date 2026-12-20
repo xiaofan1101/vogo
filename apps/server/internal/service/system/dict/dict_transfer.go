@@ -38,7 +38,7 @@ type dictImportEditAccess struct {
 }
 
 // Export 导出本租户的字典及其全部字典项；继承的平台字典不在本租户，不会导出。
-func (s *sDictType) Export(ctx context.Context, ids []int64) (*model.DictTransfer, error) {
+func (s *DictTypeService) Export(ctx context.Context, ids []int64) (*model.DictTransfer, error) {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return nil, err
@@ -84,7 +84,7 @@ func (s *sDictType) Export(ctx context.Context, ids []int64) (*model.DictTransfe
 // Import 按编码新建或更新字典、按值新建或更新字典项，沿用逐条编辑的全部校验；
 // 文件里没有的字典项保持不变。更新已有字典或字典项时还要求对应的编辑权限，只新建时只需要导入权限。
 // 任一条不通过时整个文件都不生效，提交后清一次字典缓存。
-func (s *sDictType) Import(ctx context.Context, data *model.DictTransfer) (model.DictImportResult, error) {
+func (s *DictTypeService) Import(ctx context.Context, data *model.DictTransfer) (model.DictImportResult, error) {
 	var result model.DictImportResult
 	if err := validateDictTransfer(ctx, data); err != nil {
 		return result, err
@@ -185,10 +185,13 @@ func importDictTypeTx(ctx context.Context, tx gdb.TX, dictionary model.DictTrans
 	if typeID.Int64() > 0 && !access.canEditTypes {
 		return dictImportNoPermission("dict.import_type_edit_forbidden", i18n.Params{"type": dictionary.Type})
 	}
-	if err := editDictTypeTx(ctx, tx, &model.DictTypeEditInput{
-		Id: typeID.Int64(), Name: dictionary.Name, Type: dictionary.Type,
-		Status: dictionary.Status, Remark: dictionary.Remark,
-	}); err != nil {
+	typeFields := model.DictTypeCreateInput{Name: dictionary.Name, Type: dictionary.Type, Status: dictionary.Status, Remark: dictionary.Remark}
+	if typeID.Int64() > 0 {
+		err = updateDictTypeTx(ctx, tx, &model.DictTypeUpdateInput{Id: typeID.Int64(), DictTypeCreateInput: typeFields})
+	} else {
+		err = createDictTypeTx(ctx, tx, &typeFields)
+	}
+	if err != nil {
 		return err
 	}
 	for _, item := range dictionary.Items {
@@ -199,11 +202,13 @@ func importDictTypeTx(ctx context.Context, tx gdb.TX, dictionary model.DictTrans
 		if itemID.Int64() > 0 && !access.canEditItems {
 			return dictImportNoPermission("dict.import_item_edit_forbidden", i18n.Params{"type": dictionary.Type, "value": item.Value})
 		}
-		if err := editDictDataTx(ctx, tx, &model.DictDataEditInput{
-			Id: itemID.Int64(), DictType: dictionary.Type, Label: item.Label, Value: item.Value,
-			CssClass: item.CssClass, ListClass: item.ListClass, IsDefault: item.IsDefault,
-			Status: item.Status, Sort: &item.Sort, Remark: item.Remark,
-		}); err != nil {
+		dataFields := model.DictDataCreateInput{DictType: dictionary.Type, Label: item.Label, Value: item.Value, CssClass: item.CssClass, ListClass: item.ListClass, IsDefault: item.IsDefault, Status: item.Status, Sort: &item.Sort, Remark: item.Remark}
+		if itemID.Int64() > 0 {
+			err = updateDictDataTx(ctx, tx, &model.DictDataUpdateInput{Id: itemID.Int64(), DictDataCreateInput: dataFields})
+		} else {
+			err = createDictDataTx(ctx, tx, &dataFields)
+		}
+		if err != nil {
 			return err
 		}
 	}

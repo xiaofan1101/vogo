@@ -126,7 +126,7 @@ func asPlatform(e *env) identity { return e.platform }
 //   - 平台系统配置里设会员登录站点：会员第三方登录、扫码登录的接口要它。
 var setupSteps = []setupStep{
 	{op: "POST /admin/server-center/encryption/local-key", who: asPlatform, body: func(*harvest) map[string]any { return map[string]any{} }},
-	{op: "POST /admin/server-center/encryption/save", who: asPlatform, body: func(h *harvest) map[string]any {
+	{op: "POST /admin/server-center/encryption/update", who: asPlatform, body: func(h *harvest) map[string]any {
 		key := h.objectFor(apiPrefix + "/admin/server-center/encryption/local-key")
 		d := envelope.DefaultSettings()
 		return map[string]any{"mode": "local", "password": sweepPassword, "fingerprint": key["fingerprint"],

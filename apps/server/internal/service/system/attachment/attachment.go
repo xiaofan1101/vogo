@@ -20,12 +20,16 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	configservice "vogo/internal/service/system/config"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 )
 
 type attachmentCreatorAccessChecker func(ctx context.Context, tx gdb.TX, tableName, recordAlias string, id int64) error
 
-type sAttachment struct {
+type Service struct {
+	configSvc        *configservice.Service
+	tenantRuntimeSvc *tenantruntime.Service
+
 	checkCreatorAccess attachmentCreatorAccessChecker
 	uploadScanner      attachmentUploadScannerFactory
 	// newObjectStore、runChunkMerge 为空时用对象存储的 SDK 客户端、在新协程里合并；测试替换成模拟存储和同步执行。
@@ -62,21 +66,22 @@ type attachmentReadStream struct {
 	Reader   io.ReadCloser
 }
 
-var attachmentService = &sAttachment{checkCreatorAccess: systemaccess.CheckCreatorDataScopeAccessTx, uploadScanner: configuredUploadScanner}
+var attachmentService = &Service{
+	configSvc:          configservice.New(),
+	tenantRuntimeSvc:   tenantruntime.New(),
+	checkCreatorAccess: systemaccess.CheckCreatorDataScopeAccessTx, uploadScanner: configuredUploadScanner}
 
-func Attachment() *sAttachment {
-	return attachmentService
-}
+func Default() *Service { return attachmentService }
 
 // 字段守卫比对字段前调用的服务层数据范围检查（见 fieldpolicy.RecordAccess），由拥有资源的包登记。
 func init() {
 	fieldpolicy.RegisterRecordAccess("system:attachment", fieldpolicy.Int64RecordAccess(func(ctx context.Context, tx gdb.TX, id int64) error {
-		return Attachment().authorizeAttachmentTx(ctx, tx, bizctx.TenantID(ctx), id)
+		return Default().authorizeAttachmentTx(ctx, tx, bizctx.TenantID(ctx), id)
 	}))
 }
 
 // Usage 统计当前租户未删除的附件数量、占用空间和套餐存储配额；占用空间含回收站里的文件，与配额计算一致。
-func (s *sAttachment) Usage(ctx context.Context) (*model.AttachmentUsageOutput, error) {
+func (s *Service) Usage(ctx context.Context) (*model.AttachmentUsageOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var usage struct {
 		FileCount int64 `json:"file_count"`
@@ -90,7 +95,7 @@ func (s *sAttachment) Usage(ctx context.Context) (*model.AttachmentUsageOutput, 
 	}); err != nil {
 		return nil, err
 	}
-	quota, err := tenantruntime.Service().QuotaLimit(ctx, tenantId, "max_storage")
+	quota, err := s.tenantRuntimeSvc.QuotaLimit(ctx, tenantId, "max_storage")
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +115,7 @@ func (s *sAttachment) Usage(ctx context.Context) (*model.AttachmentUsageOutput, 
 
 // List 获取附件分页列表；后缀筛选不区分大小写、可带点，图片附带短期预览链接。
 // 列表在短事务内读出，预览签名可能访问云凭据服务，放在事务结束后进行。
-func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput) (*model.AttachmentListOutput, error) {
+func (s *Service) List(ctx context.Context, input *model.AttachmentListInput) (*model.AttachmentListOutput, error) {
 	// 页面列表：总数只数到上限，只能翻看前面这些。
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
@@ -143,7 +148,7 @@ func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput
 	return &model.AttachmentListOutput{Items: result, Total: total, TotalCapped: totalCapped}, nil
 }
 
-func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, input *model.AttachmentListInput) ([]model.AttachmentItem, int, bool, error) {
+func (s *Service) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, input *model.AttachmentListInput) ([]model.AttachmentItem, int, bool, error) {
 	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, 0, false, err
@@ -205,7 +210,7 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 }
 
 // signAttachmentPreviews 为列表中的图片生成预览链接；签名失败只影响缩略图，不影响列表。
-func (s *sAttachment) signAttachmentPreviews(ctx context.Context, tenantId string, ids []int64) map[int64]string {
+func (s *Service) signAttachmentPreviews(ctx context.Context, tenantId string, ids []int64) map[int64]string {
 	if len(ids) == 0 {
 		return nil
 	}

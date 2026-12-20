@@ -232,7 +232,7 @@ func cancelNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, ids
 }
 
 // 返回投递记录、总数和总数是否到了上限（页面列表只数到 pgmodel.ListTotalCap 条）。
-func (s *sNotificationCenter) Deliveries(ctx context.Context, input model.NotificationDeliveryInput) ([]model.NotificationDeliveryItem, int, bool, error) {
+func (s *NotificationCenterService) Deliveries(ctx context.Context, input model.NotificationDeliveryInput) ([]model.NotificationDeliveryItem, int, bool, error) {
 	if err := requireNotificationPermission(ctx, "notification:delivery:list"); err != nil {
 		return nil, 0, false, err
 	}
@@ -299,7 +299,7 @@ func deliveryPageModel(ctx context.Context, tx gdb.TX, q *gdb.Model, total int, 
 	return tx.Model("(?) AS matched", matched).Ctx(ctx).Unscoped().Fields(deliveryListFields)
 }
 
-func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
+func (s *NotificationCenterService) Retry(ctx context.Context, id int64) error {
 	if err := requireNotificationPermission(ctx, "notification:delivery:retry"); err != nil {
 		return err
 	}
@@ -418,6 +418,6 @@ func cleanupNotificationDeliveriesTx(ctx context.Context, tx gdb.TX, tenant stri
 	return err
 }
 
-func (s *sNotificationCenter) BatchRetry(ctx context.Context, ids []int64) error {
+func (s *NotificationCenterService) BatchRetry(ctx context.Context, ids []int64) error {
 	return tenancy.Service().Batch(ctx, ids, s.Retry)
 }

@@ -86,7 +86,7 @@ func TestMaintenanceDeletesOnlyExpiredTerminalData(t *testing.T) {
 		}
 	}
 
-	if err := (&Service{}).cleanupTenantJobData(ctx, "default", 100, 5, now); err != nil {
+	if err := (&Service{configSvc: Default().configSvc}).cleanupTenantJobData(ctx, "default", 100, 5, now); err != nil {
 		t.Fatal(err)
 	}
 	assertCount := func(query string, id int64, want int) {
@@ -135,7 +135,7 @@ func TestStaleUndeliveredAlertEventsAreCancelledByMaintenance(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := (&Service{}).cleanupTenantJobData(ctx, "default", 100, 5, now); err != nil {
+	if err := (&Service{configSvc: Default().configSvc}).cleanupTenantJobData(ctx, "default", 100, 5, now); err != nil {
 		t.Fatal(err)
 	}
 	for id, want := range map[int64]string{staleQueued: "cancelled", staleRetrying: "cancelled", freshQueued: "queued"} {

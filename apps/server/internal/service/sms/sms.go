@@ -56,13 +56,9 @@ var (
 	smsSystemRequestIDPattern = regexp.MustCompile(`^sys:[a-z]+(:[0-9]+)+$`)
 )
 
-type sSMS struct{}
+type Service struct{}
 
-var smsService = &sSMS{}
-
-func SMS() *sSMS {
-	return smsService
-}
+func New() *Service { return &Service{} }
 
 // smsInputError 创建短信模块的输入报错；key 是翻译表里的编码（sms.*）。
 func smsInputError(key string, params ...i18n.Params) error {
@@ -94,7 +90,7 @@ func ValidateSmsRequestID(requestID string) error {
 	return nil
 }
 
-func (s *sSMS) TemplateList(ctx context.Context, input *model.SmsTemplateListInput) (*model.SmsTemplateListOutput, error) {
+func (s *Service) TemplateList(ctx context.Context, input *model.SmsTemplateListInput) (*model.SmsTemplateListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -137,40 +133,30 @@ func (s *sSMS) TemplateList(ctx context.Context, input *model.SmsTemplateListInp
 	return output, err
 }
 
-func (s *sSMS) TemplateSave(ctx context.Context, input *model.SmsTemplateSaveInput) (int64, error) {
+func prepareSmsTemplate(ctx context.Context, input *model.SmsTemplateCreateInput) (do.SmsTemplate, error) {
 	input.Code = strings.ToLower(strings.TrimSpace(input.Code))
 	input.Name = strings.TrimSpace(input.Name)
 	input.Content = strings.TrimSpace(input.Content)
 	if !smsCodePattern.MatchString(input.Code) || input.Name == "" || input.Content == "" {
-		return 0, smsInputError("sms.template_input_invalid")
+		return do.SmsTemplate{}, smsInputError("sms.template_input_invalid")
 	}
-	// 新建只认 id=0：负数会走新建分支、用客户端给的主键入库，之后启停、删除都因 ID 无效被拒，记录无法清理。
-	if input.Id < 0 {
-		return 0, smsInputError("sms.template_id_invalid")
-	}
+
 	if input.Status != consts.StatusEnabled && input.Status != consts.StatusDisabled {
-		return 0, smsInputError("sms.template_status_invalid")
+		return do.SmsTemplate{}, smsInputError("sms.template_status_invalid")
 	}
+	return do.SmsTemplate{Code: input.Code, Name: input.Name, Content: input.Content,
+		ProviderTemplateId: strings.TrimSpace(input.ProviderTemplateId), Signature: strings.TrimSpace(input.Signature),
+		Status: input.Status, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}, nil
+}
+
+func (s *Service) TemplateCreate(ctx context.Context, input *model.SmsTemplateCreateInput) (int64, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
-	templateID := input.Id
-	if templateID == 0 {
-		templateID = snowflake.GenID()
+	data, err := prepareSmsTemplate(ctx, input)
+	if err != nil {
+		return 0, err
 	}
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		data := do.SmsTemplate{Code: input.Code, Name: input.Name, Content: input.Content,
-			ProviderTemplateId: strings.TrimSpace(input.ProviderTemplateId), Signature: strings.TrimSpace(input.Signature),
-			Status: input.Status, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
-		if input.Id > 0 {
-			result, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: input.Id, TenantId: tenantID}).Data(data).Update()
-			if err != nil {
-				return err
-			}
-			affected, _ := result.RowsAffected()
-			if affected == 0 {
-				return smsInputError("sms.template_not_found")
-			}
-			return nil
-		}
+	templateID := snowflake.GenID()
+	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		data.Id, data.TenantId, data.CreatedBy = templateID, tenantID, bizctx.UserID(ctx)
 		_, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Data(data).Insert()
 		return err
@@ -178,7 +164,31 @@ func (s *sSMS) TemplateSave(ctx context.Context, input *model.SmsTemplateSaveInp
 	return templateID, err
 }
 
-func (s *sSMS) TemplateDelete(ctx context.Context, ids []int64) error {
+func (s *Service) TemplateUpdate(ctx context.Context, input *model.SmsTemplateUpdateInput) (int64, error) {
+	if input.Id <= 0 {
+		return 0, smsInputError("sms.template_id_invalid")
+	}
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	data, err := prepareSmsTemplate(ctx, &input.SmsTemplateCreateInput)
+	if err != nil {
+		return 0, err
+	}
+	templateID := input.Id
+	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		result, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: input.Id, TenantId: tenantID}).Data(data).Update()
+		if err != nil {
+			return err
+		}
+		affected, _ := result.RowsAffected()
+		if affected == 0 {
+			return smsInputError("sms.template_not_found")
+		}
+		return nil
+	})
+	return templateID, err
+}
+
+func (s *Service) TemplateDelete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -209,7 +219,7 @@ func (s *sSMS) TemplateDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sSMS) TemplateStatus(ctx context.Context, ids []int64, status int) error {
+func (s *Service) TemplateStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return smsInputError("sms.template_status_invalid")
 	}
@@ -308,7 +318,7 @@ func RenderSmsTemplate(content string, values map[string]string) (string, []stri
 	return rendered, variables, nil
 }
 
-func (s *sSMS) Preview(ctx context.Context, input *model.SmsPreviewInput) (*model.SmsPreviewOutput, error) {
+func (s *Service) Preview(ctx context.Context, input *model.SmsPreviewInput) (*model.SmsPreviewOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	output := &model.SmsPreviewOutput{}
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
@@ -351,10 +361,10 @@ type SmsPreparedSend struct {
 	SkipProvider  bool
 }
 
-func (s *sSMS) Send(ctx context.Context, input *model.SmsSendInput) (*model.SmsSendOutput, error) {
+func (s *Service) Send(ctx context.Context, input *model.SmsSendInput) (*model.SmsSendOutput, error) {
 	return s.SendForNotification(ctx, input, nil)
 }
-func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInput, channel *model.NotificationChannelInput) (*model.SmsSendOutput, error) {
+func (s *Service) SendForNotification(ctx context.Context, input *model.SmsSendInput, channel *model.NotificationChannelInput) (*model.SmsSendOutput, error) {
 	// A caller-owned transaction would delay the sending intent commit until
 	// after the provider call, and roll it back on an unknown delivery outcome.
 	if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
@@ -579,7 +589,7 @@ func smsSendPayloadMatches(existing *entity.SmsSendLog, templateID int64, phoneH
 	return true
 }
 
-func (s *sSMS) LogList(ctx context.Context, input *model.SmsLogListInput) (*model.SmsLogListOutput, error) {
+func (s *Service) LogList(ctx context.Context, input *model.SmsLogListInput) (*model.SmsLogListOutput, error) {
 	// 页面列表：总数只数到上限，只能翻看前面这些。
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {

@@ -21,7 +21,7 @@ func TestPaymentConfigSaveValidatesAddressesAndAuditsChangesPostgres(t *testing.
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
 		save := func(gateway string) error {
-			_, err := Commerce().PaymentConfigSave(ctx, &model.CommercePaymentConfigSaveInput{Code: "alipay", AppId: "app-audit",
+			_, err := New().PaymentConfigUpdate(ctx, &model.CommercePaymentConfigUpdateInput{Code: "alipay", AppId: "app-audit",
 				GatewayUrl: gateway, CallbackSecret: "callback-secret-value"})
 			return err
 		}

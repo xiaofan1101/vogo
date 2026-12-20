@@ -9,10 +9,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"vogo-agent-scriptspec"
 
 	"github.com/gogf/gf/v2/encoding/gjson"
-
-	"vogo-agent-scriptspec"
 
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
@@ -405,7 +404,7 @@ func decryptJobSecrets(ctx context.Context, tenantID string, jobID int64, stored
 
 // validateJobConfiguration 校验要依赖当前数据的部分：HTTP 任务的加密请求头值；python、go 任务的脚本必须是运行环境里
 // Agent 报过的内置脚本，参数和加密参数的值按它的脚本说明校验。
-func validateJobConfiguration(ctx context.Context, tenantID string, input jobmodel.JobSaveInput, secrets map[string]string) error {
+func validateJobConfiguration(ctx context.Context, tenantID string, input jobmodel.JobCreateInput, secrets map[string]string) error {
 	if !isScriptHandler(input.HandlerType) {
 		return validateSecretHTTPValues(secrets)
 	}

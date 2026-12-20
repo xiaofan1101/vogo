@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/url"
 	"strings"
+	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -219,7 +220,7 @@ func ensureAlertRuleWritableTx(ctx context.Context, tx gdb.TX, tenantID string, 
 	return ensureTenantAlertRuleCapacityTx(ctx, tx, tenantID)
 }
 
-func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSaveInput) (int64, error) {
+func (s *Service) AlertRuleCreate(ctx context.Context, input jobmodel.AlertRuleCreateInput) (int64, error) {
 	if strings.TrimSpace(input.Name) == "" || len(input.EventTypes) == 0 || strings.TrimSpace(input.Channel) == "" || len(input.Receivers) == 0 {
 		return 0, inputError("job.alert_rule_incomplete")
 	}
@@ -230,15 +231,7 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 	if err != nil {
 		return 0, err
 	}
-	if input.Id > 0 {
-		existing, accessErr := ensureAlertRuleAccess(ctx, input.Id)
-		if accessErr != nil {
-			return 0, accessErr
-		}
-		if input.Receivers, err = restoreMaskedWebhookReceivers(ctx, *existing, input.Channel, input.Receivers); err != nil {
-			return 0, err
-		}
-	}
+
 	channel, receivers, err := normalizeAlertTargets(input.Channel, input.Receivers)
 	if err != nil {
 		return 0, err
@@ -254,15 +247,87 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 	} else if err = requireAllDataScope(ctx); err != nil {
 		return 0, err
 	}
-	creating := input.Id == 0
-	if !creating {
-		if _, err = ensureAlertRuleAccess(ctx, input.Id); err != nil {
+
+	recordID := snowflake.GenID()
+
+	encryptedReceivers := make([]string, 0, len(receivers))
+	for _, receiver := range receivers {
+		encrypted, encryptErr := envelope.EncryptText(ctx, tenantId, recordID, PurposeAlertRuleReceiver, receiver)
+		if encryptErr != nil {
+			return 0, encryptErr
+		}
+		encryptedReceivers = append(encryptedReceivers, encrypted)
+	}
+	data := do.JobAlertRule{TenantId: tenantId, JobId: input.JobId, Name: strings.TrimSpace(input.Name), EventTypes: gjson.New(eventTypes), Channel: channel, Receivers: gjson.New(encryptedReceivers), CooldownSeconds: input.CooldownSeconds, Status: normalizeStatus(input.Enabled), UpdatedBy: userId}
+	return recordID, s.transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if channel == alertChannelInbox {
+			ids := gconv.Int64s(receivers)
+			rows, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantId, Status: 1}).WhereIn("id", ids).Fields("id").Order("id").LockUpdate().Array()
+			if err != nil {
+				return err
+			}
+			if len(rows) != len(ids) {
+				return inputError("job.alert_receiver_user_unavailable")
+			}
+		}
+		if channel == alertChannelEmail {
+			if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, receivers); err != nil {
+				return err
+			}
+		}
+		if err := ensureAlertRuleWritableTx(ctx, tx, tenantId, input.JobId, true); err != nil {
+			return err
+		}
+
+		data.Id, data.CreatedBy = recordID, userId
+		_, err := dao.JobAlertRule.Ctx(ctx).TX(tx).Data(data).Insert()
+		return err
+	})
+}
+
+func (s *Service) AlertRuleUpdate(ctx context.Context, input jobmodel.AlertRuleUpdateInput) (int64, error) {
+	if input.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+	if strings.TrimSpace(input.Name) == "" || len(input.EventTypes) == 0 || strings.TrimSpace(input.Channel) == "" || len(input.Receivers) == 0 {
+		return 0, inputError("job.alert_rule_incomplete")
+	}
+	if input.CooldownSeconds < minAlertCooldownSeconds {
+		return 0, inputError("job.alert_cooldown_too_short")
+	}
+	eventTypes, err := normalizeAlertEventTypes(input.EventTypes)
+	if err != nil {
+		return 0, err
+	}
+
+	existing, accessErr := ensureAlertRuleAccess(ctx, input.Id)
+	if accessErr != nil {
+		return 0, accessErr
+	}
+	if input.Receivers, err = restoreMaskedWebhookReceivers(ctx, *existing, input.Channel, input.Receivers); err != nil {
+		return 0, err
+	}
+
+	channel, receivers, err := normalizeAlertTargets(input.Channel, input.Receivers)
+	if err != nil {
+		return 0, err
+	}
+	if err = validateAlertTargetsNetwork(ctx, channel, receivers, net.DefaultResolver); err != nil {
+		return 0, err
+	}
+	tenantId, userId := tenantIdFromContext(ctx), userIdFromContext(ctx)
+	if input.JobId > 0 {
+		if _, err = ensureJobAccess(ctx, tenantId, input.JobId); err != nil {
 			return 0, err
 		}
+	} else if err = requireAllDataScope(ctx); err != nil {
+		return 0, err
 	}
-	if creating {
-		input.Id = snowflake.GenID()
+
+	if _, err = ensureAlertRuleAccess(ctx, input.Id); err != nil {
+		return 0, err
 	}
+
 	encryptedReceivers := make([]string, 0, len(receivers))
 	for _, receiver := range receivers {
 		encrypted, encryptErr := envelope.EncryptText(ctx, tenantId, input.Id, PurposeAlertRuleReceiver, receiver)
@@ -288,36 +353,32 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 				return err
 			}
 		}
-		if err := ensureAlertRuleWritableTx(ctx, tx, tenantId, input.JobId, creating); err != nil {
+		if err := ensureAlertRuleWritableTx(ctx, tx, tenantId, input.JobId, false); err != nil {
 			return err
 		}
-		if !creating {
-			if _, err := ensureAlertRuleAccess(ctx, input.Id); err != nil {
-				return err
-			}
-			result, err := dao.JobAlertRule.Ctx(ctx).TX(tx).Where(do.JobAlertRule{Id: input.Id, TenantId: tenantId}).Data(data).Update()
+
+		if _, err := ensureAlertRuleAccess(ctx, input.Id); err != nil {
+			return err
+		}
+		result, err := dao.JobAlertRule.Ctx(ctx).TX(tx).Where(do.JobAlertRule{Id: input.Id, TenantId: tenantId}).Data(data).Update()
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return businessError("job.alert_rule_not_found")
+		}
+		if !input.Enabled {
+			return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, nil, alertReasonRuleDisabled)
+		}
+		keep := &alertEventTargets{Channel: channel, Fingerprints: make([]string, 0, len(receivers))}
+		for _, receiver := range receivers {
+			fingerprint, err := AlertReceiverFingerprint(ctx, tenantId, input.Id, channel, receiver)
 			if err != nil {
 				return err
 			}
-			if affected, _ := result.RowsAffected(); affected == 0 {
-				return businessError("job.alert_rule_not_found")
-			}
-			if !input.Enabled {
-				return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, nil, alertReasonRuleDisabled)
-			}
-			keep := &alertEventTargets{Channel: channel, Fingerprints: make([]string, 0, len(receivers))}
-			for _, receiver := range receivers {
-				fingerprint, err := AlertReceiverFingerprint(ctx, tenantId, input.Id, channel, receiver)
-				if err != nil {
-					return err
-				}
-				keep.Fingerprints = append(keep.Fingerprints, fingerprint)
-			}
-			return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, keep, alertReasonReceiverRemoved)
+			keep.Fingerprints = append(keep.Fingerprints, fingerprint)
 		}
-		data.Id, data.CreatedBy = input.Id, userId
-		_, err := dao.JobAlertRule.Ctx(ctx).TX(tx).Data(data).Insert()
-		return err
+		return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, keep, alertReasonReceiverRemoved)
 	})
 }
 

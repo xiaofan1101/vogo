@@ -37,7 +37,7 @@ func TestCorruptDeleteQueueLocatorsAreMarkedFailedPostgres(t *testing.T) {
 		}
 	}
 	for _, want := range []int64{corrupt, mismatched} {
-		item, found, claimed, err := Attachment().ClaimAttachmentDeleteQueueItem(ctx, tenantID)
+		item, found, claimed, err := Default().ClaimAttachmentDeleteQueueItem(ctx, tenantID)
 		if err != nil || !found || claimed {
 			t.Fatalf("claiming the row with a bad locator: item=%+v found=%v claimed=%v err=%v, want found but not claimed", item, found, claimed, err)
 		}
@@ -49,7 +49,7 @@ func TestCorruptDeleteQueueLocatorsAreMarkedFailedPostgres(t *testing.T) {
 			t.Fatalf("queue row %d = %v, want failed with a reason", want, row.Map())
 		}
 	}
-	if _, found, claimed, err := Attachment().ClaimAttachmentDeleteQueueItem(ctx, tenantID); err != nil || found || claimed {
+	if _, found, claimed, err := Default().ClaimAttachmentDeleteQueueItem(ctx, tenantID); err != nil || found || claimed {
 		t.Fatalf("failed rows must not be claimed again: found=%v claimed=%v err=%v", found, claimed, err)
 	}
 }

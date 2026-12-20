@@ -60,7 +60,7 @@ func TestStaleSendingAlertDeliveriesAreRequeuedPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := Monitor().ProcessAlertDeliveries(ctx); err != nil {
+	if err := Default().ProcessAlertDeliveries(ctx); err != nil {
 		t.Fatal(err)
 	}
 	monitorAlertDispatcher.Wait()
@@ -89,7 +89,7 @@ func TestOneFailingAlertRuleDoesNotStopTheOthersPostgres(t *testing.T) {
 		delivery, tenant, time.Now().Add(-time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	if err := Monitor().EvaluateAlerts(ctx); err == nil {
+	if err := Default().EvaluateAlerts(ctx); err == nil {
 		t.Fatal("the broken rule must still be reported")
 	}
 	monitorAlertDispatcher.Wait()

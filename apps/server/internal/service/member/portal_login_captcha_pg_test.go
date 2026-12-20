@@ -53,11 +53,11 @@ func TestPortalLoginRequiresCaptchaAfterThreeFailuresPostgres(t *testing.T) {
 	}
 	attacker := clientFor()
 	username, password := fmt.Sprintf("captcha_member_%d", snowflake.GenID()), "Captcha-Member-5148!"
-	if err := Member().Edit(attacker, &model.MemberEditInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
+	if err := NewMemberService().Create(attacker, &model.MemberCreateInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
 		t.Fatal(err)
 	}
 	login := func(ctx context.Context, password, captchaID, answer string) error {
-		_, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenantID, Username: username, Password: password, CaptchaId: captchaID, CaptchaAnswer: answer})
+		_, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenantID, Username: username, Password: password, CaptchaId: captchaID, CaptchaAnswer: answer})
 		return err
 	}
 	code := func(err error) int { return gerror.Code(err).Code() }

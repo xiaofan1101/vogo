@@ -34,7 +34,7 @@ func insertRecentFinishedExecutionsTx(ctx context.Context, tx gdb.TX, jobID, env
 }
 
 func triggerJobForTest(ctx context.Context, jobID, operatorID int64) (int64, error) {
-	output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: jobID, OperatorId: operatorID})
+	output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: jobID, OperatorId: operatorID})
 	if err != nil {
 		return 0, err
 	}
@@ -63,7 +63,7 @@ func TestExecutionActionsRejectOversizedReasonPostgres(t *testing.T) {
 			return err
 		}
 		oversized := strings.Repeat("因", 501)
-		if err = JobCenter().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: executionID, Reason: oversized, OperatorId: f.Actor}); err == nil {
+		if err = Default().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: executionID, Reason: oversized, OperatorId: f.Actor}); err == nil {
 			return errors.New("cancel accepted an oversized reason")
 		}
 		var execution entity.JobExecution
@@ -73,10 +73,10 @@ func TestExecutionActionsRejectOversizedReasonPostgres(t *testing.T) {
 		if execution.Status != jobmodel.ExecutionStatusQueued || execution.ErrorMessage != "" {
 			return fmt.Errorf("rejected cancel changed the execution: status %s error %d runes", execution.Status, utf8.RuneCountInString(execution.ErrorMessage))
 		}
-		if err = JobCenter().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: executionID, Reason: "stop", OperatorId: f.Actor}); err != nil {
+		if err = Default().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: executionID, Reason: "stop", OperatorId: f.Actor}); err != nil {
 			return fmt.Errorf("cancel with a short reason failed: %w", err)
 		}
-		if _, err = JobCenter().ExecutionRetry(ctx, jobmodel.ExecutionActionInput{Id: executionID, Reason: oversized, OperatorId: f.Actor}); err == nil {
+		if _, err = Default().ExecutionRetry(ctx, jobmodel.ExecutionActionInput{Id: executionID, Reason: oversized, OperatorId: f.Actor}); err == nil {
 			return errors.New("retry accepted an oversized reason")
 		}
 		count, err := countJobExecutionsTx(ctx, tx, job)
@@ -122,7 +122,7 @@ func TestExecutionListAndDetailTruncateErrorTextPostgres(t *testing.T) {
 			}
 			return nil
 		}
-		list, err := JobCenter().ExecutionList(ctx, jobmodel.ExecutionListInput{PageInput: jobmodel.PageInput{Page: 1, PageSize: 20}, JobId: job})
+		list, err := Default().ExecutionList(ctx, jobmodel.ExecutionListInput{PageInput: jobmodel.PageInput{Page: 1, PageSize: 20}, JobId: job})
 		if err != nil {
 			return err
 		}
@@ -132,7 +132,7 @@ func TestExecutionListAndDetailTruncateErrorTextPostgres(t *testing.T) {
 		if err = check("list", list.Items[0].Error); err != nil {
 			return err
 		}
-		detail, err := JobCenter().ExecutionDetail(ctx, executionID)
+		detail, err := Default().ExecutionDetail(ctx, executionID)
 		if err != nil {
 			return err
 		}
@@ -267,7 +267,7 @@ func TestExecutionLogsPageIsBoundedByBytesPostgres(t *testing.T) {
 		seen := make(map[int64]struct{}, chunks)
 		cursor := ""
 		for page := 0; page < chunks; page++ {
-			output, logsErr := JobCenter().ExecutionLogs(ctx, jobmodel.ExecutionLogsInput{ExecutionId: executionID, Cursor: cursor, Limit: 1000})
+			output, logsErr := Default().ExecutionLogs(ctx, jobmodel.ExecutionLogsInput{ExecutionId: executionID, Cursor: cursor, Limit: 1000})
 			if logsErr != nil {
 				return logsErr
 			}
@@ -317,7 +317,7 @@ func TestMaintenanceDrainsExpiredExecutionsBeyondOneBatchPostgres(t *testing.T) 
 		FROM generate_series(1,$3::int) g`, jobID, old, expired); err != nil {
 		t.Fatal(err)
 	}
-	if err := (&Service{}).cleanupJobData(ctx, time.Now().UTC()); err != nil {
+	if err := (&Service{configSvc: Default().configSvc}).cleanupJobData(ctx, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	remaining, err := g.DB().GetCount(ctx, "SELECT COUNT(*) FROM shared.job_execution WHERE tenant_id='default' AND job_id=$1", jobID)

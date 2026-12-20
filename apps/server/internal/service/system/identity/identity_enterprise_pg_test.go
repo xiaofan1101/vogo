@@ -67,7 +67,7 @@ func TestIdentityHREmployeesCannotAlterBackendAccountsPostgres(t *testing.T) {
 				if employee.UserId != 0 || strings.Contains(employee.Snapshot.String(), snap.Users[0].Email) {
 					return fmt.Errorf("HR binding or plaintext profile persisted")
 				}
-				items, total, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: source.Id})
+				items, total, err := New().Accounts(ctx, model.IdentityQuery{SourceId: source.Id})
 				if err != nil || total != 1 || len(items) != 1 || items[0].Email != snap.Users[0].Email || len(items[0].DepartmentIDs) != 1 {
 					return fmt.Errorf("HR profile unreadable: %v", err)
 				}
@@ -75,10 +75,10 @@ func TestIdentityHREmployeesCannotAlterBackendAccountsPostgres(t *testing.T) {
 				if employeeFields(otherCtx, employee, &model.IdentityAccount{}) == nil {
 					return fmt.Errorf("cross-tenant profile decryption allowed")
 				}
-				if IdentitySource().Bind(ctx, employee.Id, f.User) == nil {
+				if New().Bind(ctx, employee.Id, f.User) == nil {
 					return fmt.Errorf("HR account bind allowed")
 				}
-				if IdentitySource().Revoke(ctx, employee.Id) == nil {
+				if New().Revoke(ctx, employee.Id) == nil {
 					return fmt.Errorf("HR login revoke allowed")
 				}
 				snap.Users[0].Active = false
@@ -150,13 +150,13 @@ func TestIdentityAutoCreationRequiresMatchedRolePostgres(t *testing.T) {
 func TestIdentityHRSourceSettingsAndPublicLoginPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:8888"})
-		in := model.IdentitySourceInput{Name: "北森", Kind: "beisen", Status: 1, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: directory.Config{AppID: "app-key", Secret: "secret-value", DirectorySecret: "second-secret", RootIDs: []string{"100"}}}
+		in := model.IdentitySourceCreateInput{Name: "北森", Kind: "beisen", Status: 1, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: directory.Config{AppID: "app-key", Secret: "secret-value", DirectorySecret: "second-secret", RootIDs: []string{"100"}}}
 		in.Config.Organization = &directory.OrganizationConfig{Mode: "independent", Mappings: []directory.OrganizationMapping{}}
-		id, err := IdentitySource().Save(ctx, in)
+		id, err := New().Create(ctx, in)
 		if err != nil {
 			return err
 		}
-		out, err := IdentitySource().Detail(ctx, id)
+		out, err := New().Detail(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -164,7 +164,7 @@ func TestIdentityHRSourceSettingsAndPublicLoginPostgres(t *testing.T) {
 			return fmt.Errorf("identity secrets disclosed")
 		}
 		out.Name = "北森更新"
-		if _, err = IdentitySource().Save(ctx, out.IdentitySourceInput); err != nil {
+		if _, err = New().Update(ctx, out.IdentitySourceUpdateInput); err != nil {
 			return err
 		}
 		source, err := sourceTx(ctx, tx, id, false)
@@ -178,7 +178,7 @@ func TestIdentityHRSourceSettingsAndPublicLoginPostgres(t *testing.T) {
 		if cfg.Secret != "secret-value" || cfg.DirectorySecret != "second-secret" {
 			return fmt.Errorf("blank edit cleared secrets")
 		}
-		providers, err := IdentitySource().Providers(ctx)
+		providers, err := New().Providers(ctx)
 		if err != nil {
 			return err
 		}
@@ -194,7 +194,7 @@ func TestIdentityHRSourceSettingsAndPublicLoginPostgres(t *testing.T) {
 		out.AutoCreate = true
 		out.Config.AllowedGroups = []string{"staff"}
 		out.Mappings = []model.IdentityMapping{{ExternalGroup: "staff", RoleId: f.Role}}
-		if _, err = IdentitySource().Save(ctx, out.IdentitySourceInput); err == nil {
+		if _, err = New().Update(ctx, out.IdentitySourceUpdateInput); err == nil {
 			return fmt.Errorf("HR privilege settings accepted")
 		}
 		// Failed configuration must leave the source version and original settings intact.
@@ -218,7 +218,7 @@ func TestIdentityHRSourceSettingsAndPublicLoginPostgres(t *testing.T) {
 		out.Config.AllowedGroups = nil
 		out.Mappings = nil
 		out.Config.AppID = "other-company"
-		if _, err = IdentitySource().Save(ctx, out.IdentitySourceInput); err == nil {
+		if _, err = New().Update(ctx, out.IdentitySourceUpdateInput); err == nil {
 			return fmt.Errorf("HR directory authority replaced under existing records")
 		}
 		// Existing rows remain meaningful history even when removed from the next complete import.

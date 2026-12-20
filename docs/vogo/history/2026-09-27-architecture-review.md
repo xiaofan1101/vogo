@@ -107,7 +107,7 @@ Worker 与 HTTP 同进程本身不构成错误；[boot.go](../../../apps/server/
 **依据：**
 
 - [TenantResolver](../../../apps/server/internal/middleware/tenant.go#L112) 用数据库事务包住请求处理，回调返回 `r.GetError()`；路径例外列表没有实际接口 `POST /api/v1/admin/sms/send`。
-- [短信控制器](../../../apps/server/internal/controller/admin/sms/sms.go#L80) 原样传递上下文与 Service 错误。
+- [短信控制器](../../../apps/server/internal/controller/admin/sms/sms/sms_v1_send.go) 原样传递上下文与 Service 错误。
 - [WithTenantContext](../../../apps/server/internal/library/tenancy/tenant_scope.go#L232) 使用 `PropagationRequired`。已核对安装的 GoFrame v2.10.0：存在事务时复用当前事务，内层回调退出不会独立提交。
 - [sms.go](../../../apps/server/internal/service/sms/sms.go#L505) 先准备发送记录，在 [607 行](../../../apps/server/internal/service/sms/sms.go#L607) 调网关，再更新状态；[633 行](../../../apps/server/internal/service/sms/sms.go#L633) 在失败或结果未知时返回 error。
 
@@ -209,17 +209,17 @@ XFF="198.51.100.8, 192.0.2.10" -> 198.51.100.8
 
 ### F09 · P2 · API 响应直接绑定内部 Model，公共契约边界较弱
 
-**依据：**[会员认证 API](../../../apps/server/api/api/member/v1/auth.go#L11) 多处使用 `type XxxRes = model.Xxx`；[后台会员认证配置](../../../apps/server/api/admin/member/auth.go#L28) 也直接使用内部模型。Service 没有反向依赖 API 是正确的，但 API 直接别名内部类型，仍会把内部变化自动带到外部。
+**依据：**[会员认证 API](../../../apps/server/api/api/member/v1/member_auth_register.go) 多处使用 `type XxxRes = model.Xxx`；[后台会员认证配置](../../../apps/server/api/admin/member/providers/v1/providers_create.go) 也直接使用内部模型。Service 没有反向依赖 API 是正确的，但 API 直接别名内部类型，仍会把内部变化自动带到外部。
 
 **后果：**内部 Output 添加字段或调整 JSON 标签时，公开返回结构可能随之变化，不再经过显式接口审查。这里确认的是契约耦合，未证明当前已经泄露密钥。
 
-**建议：**对外 Req/Res 明确归属于 API，Controller 负责映射，Service 使用内部 Input/Output。已有 [system/mapping.go](../../../apps/server/internal/controller/admin/system/mapping.go#L10) 可参考。对认证、配置、权限类响应增加 JSON 契约验证，保护字段范围。
+**建议：**对外 Req/Res 明确归属于 API，Controller 负责映射，Service 使用内部 Input/Output。已有 [system/user/user.go](../../../apps/server/internal/controller/admin/system/user/user.go) 可参考。对认证、配置、权限类响应增加 JSON 契约验证，保护字段范围。
 
 这也符合 GoFrame 对 API 与内部模型职责分离的建议。[GoFrame 工程目录设计](https://goframe.org/docs/vogo/design/project-structure)。
 
 ### F10 · P2 · 积分调整有事务原子性，但没有业务请求幂等
 
-**依据：**[积分调整请求](../../../apps/server/api/admin/member/member.go#L207) 没有请求唯一标识；[AdjustPoints](../../../apps/server/internal/service/member/member_points.go#L30) 每次增加/扣减积分并生成新的流水。
+**依据：**[积分调整请求](../../../apps/server/api/admin/member/points/v1/points_adjust.go) 没有请求唯一标识；[AdjustPoints](../../../apps/server/internal/service/member/member_points.go#L30) 每次增加/扣减积分并生成新的流水。
 
 **后果：**数据库已经提交，但浏览器未收到响应或请求被重复提交时，同一笔业务可能重复调整积分。事务只能保证单次调整与流水一起成功，不能识别两次请求是否是同一笔业务。
 
@@ -322,7 +322,7 @@ apps/server/
 4. 租户访问能力应有清楚、可测试的事务 API；不能抽取成一个会悄悄吞掉外层事务语义的“通用工具”。
 5. 外部平台适配与本地业务状态分离：适配器返回渠道结果，业务决定本地状态、重试和幂等。
 
-另一个归属问题是：基线公开门户契约 `api/admin/content/portal.go` 放在 `api/admin/content/`，但实际注册到公开路由；第三方会员认证又位于 `api/api/member/v1/`。这不自动构成鉴权漏洞，但会误导维护者理解“admin”。应根据实际受众重新归位，并同步 Controller、文档和调用方，不能保留旧入口转发。（已落实：公开站点契约在 `api/api/content/v1/portal.go`，官网会员契约在 `api/api/member/v1/portal.go`。）
+另一个归属问题是：基线公开门户契约 `api/admin/content/portal.go`（现为 `api/api/content/v1/`）放在 `api/admin/content/`，但实际注册到公开路由；第三方会员认证又位于 `api/api/member/v1/`。这不自动构成鉴权漏洞，但会误导维护者理解“admin”。应根据实际受众重新归位，并同步 Controller、文档和调用方，不能保留旧入口转发。（已落实：公开站点契约在 `api/api/content/v1/`，官网会员契约在 `api/api/member/v1/`。）
 
 ### 4.3 前端与目录边界的关联
 

@@ -45,7 +45,7 @@ func TestSelfScopedLoginLogsFollowTheAccountNotTheUsernamePostgres(t *testing.T)
 			return err
 		}
 		background := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
-		list, err := LoginLog().ListTx(background, tx, consts.DefaultTenantId, &model.LoginLogListInput{Page: 1, PageSize: 20})
+		list, err := NewLoginLogService().ListTx(background, tx, consts.DefaultTenantId, &model.LoginLogListInput{Page: 1, PageSize: 20})
 		if err != nil {
 			return err
 		}

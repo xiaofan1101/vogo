@@ -1,4 +1,5 @@
 import type { ListOrder } from '#/api/core/list';
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -121,8 +122,11 @@ export const getFlowDefinitionApi = (id: string, launch = false) =>
     `${base}/definitions/detail`,
     { params: { id, launch } },
   );
-export const saveFlowDefinitionApi = (data: Partial<FlowDefinition>) =>
-  requestClient.post<{ id: string }>(`${base}/definitions/save`, data);
+export const createFlowDefinitionApi = (data: CreatePayload<Partial<FlowDefinition>>) =>
+  requestClient.post<{ id: string }>(`${base}/definitions/create`, data);
+
+export const updateFlowDefinitionApi = (data: UpdatePayload<Partial<FlowDefinition>>) =>
+  requestClient.post<{ id: string }>(`${base}/definitions/update`, data);
 export const publishFlowDefinitionApi = (id: string, revision: number) =>
   requestClient.post(`${base}/definitions/publish`, { id, revision });
 export const getFlowOptionsApi = (kind: string, keyword = '') =>
@@ -153,7 +157,7 @@ export const actFlowApi = (data: {
   taskId?: string;
 }) => requestClient.post(`${base}/instances/action`, data);
 export const getFlowDelegationApi = () => requestClient.get<FlowDelegation>(`${base}/delegation`);
-export const saveFlowDelegationApi = (data: FlowDelegation) =>
-  requestClient.post(`${base}/delegation/save`, data);
+export const updateFlowDelegationApi = (data: FlowDelegation) =>
+  requestClient.post(`${base}/delegation/update`, data);
 export const getFlowHealthApi = (params: FlowQuery) =>
   requestClient.get<{ items: FlowIssue[]; total: number }>(`${base}/health`, { params });

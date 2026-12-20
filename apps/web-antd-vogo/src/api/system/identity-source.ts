@@ -1,3 +1,5 @@
+import type { CreatePayload, UpdatePayload } from '#/api/core/write';
+
 import { requestClient } from '#/api/request';
 import { stepUpPost } from '#/api/step-up';
 export type IdentityKind =
@@ -147,8 +149,11 @@ export const getIdentitySourcesApi = (params: Record<string, unknown>) =>
   requestClient.get<Page<IdentitySource>>(`${base}/list`, { params });
 export const getIdentitySourceApi = (id: string) =>
   requestClient.get<IdentitySource>(`${base}/detail`, { params: { id } });
-export const saveIdentitySourceApi = (data: IdentitySource) =>
-  stepUpPost<{ id: string }>(`${base}/save`, data);
+export const createIdentitySourceApi = (data: CreatePayload<IdentitySource>) =>
+  stepUpPost<{ id: string }>(`${base}/create`, data);
+
+export const updateIdentitySourceApi = (data: UpdatePayload<IdentitySource>) =>
+  stepUpPost<{ id: string }>(`${base}/update`, data);
 /** 删除停用且从未同步或绑定过数据的身份源。 */
 export const deleteIdentitySourceApi = (id: string) => requestClient.post(`${base}/delete`, { id });
 export const setIdentitySourceStatusApi = (id: string, version: number, status: number) =>

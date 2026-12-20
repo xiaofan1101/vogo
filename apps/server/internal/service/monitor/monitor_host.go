@@ -59,7 +59,7 @@ func monitorAvailability(ctx context.Context, issues i18n.List) (bool, string) {
 
 func collectMonitorHostSnapshot(ctx context.Context, includeDependencies bool) monitorHostSnapshot {
 	hostname, _ := os.Hostname()
-	instanceId := strings.TrimSpace(systemconfig.Config().RuntimeStringForTenant(ctx, "default", "monitor.instanceId", hostname))
+	instanceId := strings.TrimSpace(configSvc.RuntimeStringForTenant(ctx, "default", "monitor.instanceId", hostname))
 	if instanceId == "" {
 		instanceId = "vogo"
 	}
@@ -137,7 +137,7 @@ func collectMonitorHostSnapshot(ctx context.Context, includeDependencies bool) m
 }
 
 // CollectHostSamples collects and stores one global sample for this Server instance.
-func (s *sMonitor) CollectHostSamples(ctx context.Context) error {
+func (s *MonitorService) CollectHostSamples(ctx context.Context) error {
 	// 样本里的说明存编码和参数，趋势接口按查看人的语言渲染。
 	snapshot := collectMonitorHostSnapshot(ctx, true)
 	message, params := monitorIssues(append(append(i18n.List{}, snapshot.HostIssues...), snapshot.ProcessIssues...))
@@ -167,9 +167,11 @@ func (s *sMonitor) CollectHostSamples(ctx context.Context) error {
 }
 
 func CollectHostSamplesCron(ctx context.Context) error {
-	if err := Monitor().CollectHostSamples(ctx); err != nil {
+	if err := Default().CollectHostSamples(ctx); err != nil {
 		g.Log().Errorf(ctx, "采集主机监控样本失败 error=%s", safelog.DiagnosticError(err))
 		return err
 	}
 	return nil
 }
+
+var configSvc = systemconfig.New()

@@ -78,18 +78,18 @@ func (s *PasswordVerifySlots) Acquire(ctx context.Context) (func(), error) {
 	return nil, passwordSlotsBusyError()
 }
 
-// tenantPasswordSlots 按租户和全站两级限制同时进行的 bcrypt。
-type tenantPasswordSlots struct {
+// TenantPasswordSlots 按租户和全站两级限制同时进行的 bcrypt。
+type TenantPasswordSlots struct {
 	limiter *tenantslots.Limiter
 	wait    time.Duration
 }
 
-func NewTenantPasswordSlots(total, perTenant int, wait time.Duration) *tenantPasswordSlots {
-	return &tenantPasswordSlots{limiter: tenantslots.New(total, perTenant), wait: wait}
+func NewTenantPasswordSlots(total, perTenant int, wait time.Duration) *TenantPasswordSlots {
+	return &TenantPasswordSlots{limiter: tenantslots.New(total, perTenant), wait: wait}
 }
 
 // acquire 为租户领取一个名额；本租户或全站名额用完时按间隔重试，等待超时或请求取消时提示稍后再试。
-func (s *tenantPasswordSlots) Acquire(ctx context.Context, tenantId string) (func(), error) {
+func (s *TenantPasswordSlots) Acquire(ctx context.Context, tenantId string) (func(), error) {
 	deadline := time.NewTimer(s.wait)
 	defer deadline.Stop()
 	for {

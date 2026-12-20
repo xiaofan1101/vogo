@@ -42,11 +42,11 @@ func TestIdentityPasswordLoginLockCoversEquivalentSpellingsPostgres(t *testing.T
 		}
 		username := fmt.Sprintf("ldap_variant_%d", id)
 		for attempt := 0; attempt < 5; attempt++ {
-			if _, err := IdentitySource().PasswordLogin(ctx, sourceID, username, ""); err == nil || !strings.Contains(err.Error(), "企业账号验证失败") {
+			if _, err := New().PasswordLogin(ctx, sourceID, username, ""); err == nil || !strings.Contains(err.Error(), "企业账号验证失败") {
 				return fmt.Errorf("attempt %d must fail as a credential error, got %v", attempt, err)
 			}
 		}
-		if _, err := IdentitySource().PasswordLogin(ctx, sourceID, toFullwidth(strings.ToUpper(username)), ""); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
+		if _, err := New().PasswordLogin(ctx, sourceID, toFullwidth(strings.ToUpper(username)), ""); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 			return fmt.Errorf("a fullwidth spelling of a locked account must be rejected by the same lock, got %v", err)
 		}
 		return nil
@@ -65,7 +65,7 @@ func TestIdentityPasswordLoginRejectsInvisibleCharactersPostgres(t *testing.T) {
 		}
 		for _, username := range []string{fmt.Sprintf("ldap\u200b_%d", id), fmt.Sprintf("ldap\x01_%d", id), fmt.Sprintf("ldap\u202e_%d", id)} {
 			// 目录地址不可达：交给目录就会提示“暂时不可用”，在本地拒绝时提示凭据错误。
-			if _, err := IdentitySource().PasswordLogin(ctx, sourceID, username, "Guess-9274!"); err == nil || !strings.Contains(err.Error(), "企业账号验证失败") {
+			if _, err := New().PasswordLogin(ctx, sourceID, username, "Guess-9274!"); err == nil || !strings.Contains(err.Error(), "企业账号验证失败") {
 				return fmt.Errorf("username %q must be rejected before asking the directory, got %v", username, err)
 			}
 		}
@@ -89,7 +89,7 @@ func TestIdentityPasswordLoginFailsWhenTheFailureCannotBeRecordedPostgres(t *tes
 		}
 		// 登录日志的 ip 列最长 64 个字符，超长的来源地址让失败记录写入失败。
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: strings.Repeat("9", 80)})
-		_, err = IdentitySource().PasswordLogin(ctx, sourceID, fmt.Sprintf("ldap_record_%d", snowflake.GenID()), "")
+		_, err = New().PasswordLogin(ctx, sourceID, fmt.Sprintf("ldap_record_%d", snowflake.GenID()), "")
 		if err == nil || strings.Contains(err.Error(), "企业账号验证失败") {
 			return fmt.Errorf("a failure that cannot be recorded must not look like an ordinary credential error, got %v", err)
 		}

@@ -70,7 +70,7 @@ func TestResolveLocalDownloadAcceptsOnlyLiveFilesOfTheTokenTenantPostgres(t *tes
 	ctx := context.Background()
 	future := time.Now().Add(time.Minute)
 
-	download, err := Attachment().ResolveLocalDownload(ctx, mintDownloadToken(t, tenantID, valid, future))
+	download, err := Default().ResolveLocalDownload(ctx, mintDownloadToken(t, tenantID, valid, future))
 	if err != nil || download.Path != validPath || download.Disposition != "attachment; filename=report.txt" || download.ContentType != AttachmentDownloadContentType {
 		t.Fatalf("a valid token must resolve to the tenant's file as a download, got %+v (%v)", download, err)
 	}
@@ -84,7 +84,7 @@ func TestResolveLocalDownloadAcceptsOnlyLiveFilesOfTheTokenTenantPostgres(t *tes
 		"attachment not stored locally":     mintDownloadToken(t, tenantID, remote, future),
 		"malformed":                         "not-a-token",
 	} {
-		denied, err := Attachment().ResolveLocalDownload(ctx, downloadToken)
+		denied, err := Default().ResolveLocalDownload(ctx, downloadToken)
 		if message, ok := inputerror.Message(err); denied != nil || !ok || message.Key != "attachment.download_token_expired" {
 			t.Fatalf("%s: the download must be refused as an invalid link, got %+v (%v)", name, denied, err)
 		}

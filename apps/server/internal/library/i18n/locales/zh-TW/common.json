@@ -1,4 +1,5 @@
 {
+  "common.create_id_forbidden": "新增時不能傳入 ID",
   "common.batch_id_invalid": "批次操作包含無效 ID",
   "common.batch_ids_required": "請選擇至少一項資料",
   "common.batch_limit": "單次批次操作最多支援 100 項",

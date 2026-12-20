@@ -25,7 +25,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/test/gtest"
 
-	commonv1 "vogo/api/admin/common"
+	attachmentv1 "vogo/api/admin/common/attachment/v1"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
@@ -197,7 +197,7 @@ func TestAttachmentRemoteSignUsesUploadTimeLocatorAfterConfigurationChanges(t *t
 	currentLocator.Bucket = "new-bucket"
 
 	signedURL, err := presignAttachmentTarget(context.Background(), AttachmentSignTarget{ID: 1, Name: "invoice.pdf", Driver: "s3", Locator: uploadTimeLocator},
-		storageCredentials{AccessKey: "AK", SecretKey: "SK"}, 300)
+		StorageCredentials{AccessKey: "AK", SecretKey: "SK"}, 300)
 	if err != nil {
 		t.Fatalf("sign historical attachment: %v", err)
 	}
@@ -355,7 +355,7 @@ func TestAttachmentUploadRequiresServerManagedFile(t *testing.T) {
 		upload := uploadtest.File(t, "report.txt", []byte("content"))
 		t.AssertNil(validateAttachmentUploadRequest(&model.AttachmentUploadInput{File: upload}))
 
-		typeOfRequest := reflect.TypeOf(commonv1.AttachmentUploadReq{})
+		typeOfRequest := reflect.TypeOf(attachmentv1.UploadReq{})
 		for _, forbidden := range []string{"Name", "Url", "Size", "Ext", "MimeType", "Driver", "Path"} {
 			_, exposed := typeOfRequest.FieldByName(forbidden)
 			t.Assert(exposed, false)
@@ -546,7 +546,7 @@ func TestDeleteLocalAttachmentObjectRejectsSymlinkEscape(t *testing.T) {
 func TestAttachmentSignURLRejectsSameTenantRecordOutsideDataScope(t *testing.T) {
 	denied := errors.New("same tenant, different department")
 	called := false
-	service := &sAttachment{
+	service := &Service{tenantRuntimeSvc: Default().tenantRuntimeSvc, configSvc: Default().configSvc,
 		checkCreatorAccess: func(_ context.Context, _ gdb.TX, tableName, alias string, id int64) error {
 			called = true
 			if tableName != "sys_attachment" || alias != "a" || id != 42 {

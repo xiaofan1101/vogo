@@ -37,7 +37,7 @@ var bodyLimitsCache struct {
 // RequestBodyLimits 返回当前的请求体上限。每台服务最多每 30 秒读一次平台配置，本机保存相关配置时立即刷新。
 // 只有一个请求负责重新读取，读取在锁外进行，其他请求继续使用当前值，数据库变慢时不会让所有请求排队；
 // 读取失败时沿用上一次的值，从未读到时用定义的默认值。
-func (s *sConfig) RequestBodyLimits(ctx context.Context) BodyLimits {
+func (s *Service) RequestBodyLimits(ctx context.Context) BodyLimits {
 	bodyLimitsCache.Lock()
 	if bodyLimitsCache.limits == (BodyLimits{}) {
 		bodyLimitsCache.limits = bodyLimitsFrom(map[string]string{})

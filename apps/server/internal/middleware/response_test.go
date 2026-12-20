@@ -173,8 +173,8 @@ func TestCodedClientErrorCannotInjectLogsOrUnboundedResponse(t *testing.T) {
 func TestGlobalErrorPolicyHidesInternalErrorsOnEveryRoute(t *testing.T) {
 	for _, path := range []string{
 		"/api/v1/admin/user/list",
-		"/api/v1/admin/platform/agent-manager/gateway-certificate/save",
-		"/api/v1/admin/agent-manager/configurations/save",
+		"/api/v1/admin/platform/agent-manager/gateway-certificate/update",
+		"/api/v1/admin/agent-manager/configurations/create",
 	} {
 		code, _, message, status := secureErrorResponse(context.Background(), errors.New("database password=secret SQLSTATE 23505"))
 		if code != consts.CodeError || message != internalErrorMessage || status != http.StatusInternalServerError {

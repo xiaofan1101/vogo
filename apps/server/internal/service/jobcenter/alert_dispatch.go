@@ -242,7 +242,7 @@ func deliverAlertEvent(ctx context.Context, event entity.JobAlertEvent, config a
 	switch event.Channel {
 	case alertChannelInbox:
 		userID, _ := strconv.ParseInt(event.Receiver, 10, 64)
-		return notificationservice.Notice().RecordSystemInbox(ctx, event.TenantId, "task", "job-alert:"+strconv.FormatInt(event.Id, 10), userID, alertMessageFromEvent(event).inboxText())
+		return noticeSvc.RecordSystemInbox(ctx, event.TenantId, "task", "job-alert:"+strconv.FormatInt(event.Id, 10), userID, alertMessageFromEvent(event).inboxText())
 	case alertChannelEmail:
 		return sendSMTPAlert(ctx, event, config)
 	case alertChannelWebhook:
@@ -272,3 +272,5 @@ func (s *Service) updateAlertDeliveryState(ctx context.Context, tenantID string,
 		return nil
 	})
 }
+
+var noticeSvc = notificationservice.NewNoticeService()

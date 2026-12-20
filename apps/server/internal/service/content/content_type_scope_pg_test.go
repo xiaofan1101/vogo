@@ -38,20 +38,20 @@ func TestArticleEndpointsCannotTouchDocumentsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		list, err := Cms().ArticleList(ctx, &model.CmsArticleListInput{Page: 1, PageSize: 100, Status: -1, Keyword: fmt.Sprintf("草稿文档%d", documentID)})
+		list, err := New().ArticleList(ctx, &model.CmsArticleListInput{Page: 1, PageSize: 100, Status: -1, Keyword: fmt.Sprintf("草稿文档%d", documentID)})
 		if err != nil {
 			return err
 		}
 		if len(list.Items) != 0 {
 			return fmt.Errorf("the article list returned %d documents", len(list.Items))
 		}
-		if err := Cms().ArticleStatus(ctx, []int64{documentID}, consts.StatusEnabled); err == nil {
+		if err := New().ArticleStatus(ctx, []int64{documentID}, consts.StatusEnabled); err == nil {
 			return fmt.Errorf("publishing a document through the article status endpoint succeeded")
 		}
-		if err := Cms().ArticleEdit(ctx, &model.CmsArticleEditInput{Id: documentID, Title: "改写", Content: "改写", Status: consts.StatusEnabled}); err == nil {
+		if err := New().ArticleUpdate(ctx, &model.CmsArticleUpdateInput{Id: documentID, CmsArticleCreateInput: model.CmsArticleCreateInput{Title: "改写", Content: "改写", Status: consts.StatusEnabled}}); err == nil {
 			return fmt.Errorf("editing a document through the article endpoint succeeded")
 		}
-		if err := Cms().ArticleDelete(ctx, []int64{documentID}); err == nil {
+		if err := New().ArticleDelete(ctx, []int64{documentID}); err == nil {
 			return fmt.Errorf("deleting a document through the article endpoint succeeded")
 		}
 		stored, err := dao.CmsArticle.Ctx(ctx).TX(tx).Unscoped().Where(do.CmsArticle{Id: documentID}).Fields("title,type,status,deleted_at").One()

@@ -34,7 +34,7 @@ var dictTypeCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 
 // Options 返回各字典类型的启用选项。租户没有建立的类型继承平台字典；租户停用的类型返回空列表。
 // 只缓存租户或平台已建立的类型，不存在的类型每次查库，避免任意编码填满缓存。
-func (s *sDictData) Options(ctx context.Context, types []string) (map[string][]model.DictOption, error) {
+func (s *DictDataService) Options(ctx context.Context, types []string) (map[string][]model.DictOption, error) {
 	types, err := normalizeDictTypes(types)
 	if err != nil {
 		return nil, err

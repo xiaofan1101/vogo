@@ -17,7 +17,7 @@ func publishFixtureNamespace(fx configSecretScopeFixture, releaseType string) (i
 	if err != nil {
 		return 0, err
 	}
-	id, _, err := ConfigCenter().Publish(fx.keeper, model.ConfigCenterPublishInput{NamespaceId: fx.sourceNamespace, ExpectedDraftVersion: draft.Int64(), Title: releaseType, ReleaseType: releaseType})
+	id, _, err := New().Publish(fx.keeper, model.ConfigCenterPublishInput{NamespaceId: fx.sourceNamespace, ExpectedDraftVersion: draft.Int64(), Title: releaseType, ReleaseType: releaseType})
 	return id, err
 }
 
@@ -26,7 +26,7 @@ func editFixtureTimeout(fx configSecretScopeFixture, value string) error {
 	if err != nil {
 		return err
 	}
-	_, err = ConfigCenter().ItemSave(fx.keeper, model.ConfigCenterItemSaveInput{Id: id.Int64(), NamespaceId: fx.sourceNamespace, Key: "timeout", Value: value, ValueType: "string"})
+	_, err = New().ItemUpdate(fx.keeper, model.ConfigCenterItemUpdateInput{Id: id.Int64(), ConfigCenterItemCreateInput: model.ConfigCenterItemCreateInput{NamespaceId: fx.sourceNamespace, Key: "timeout", Value: value, ValueType: "string"}})
 	return err
 }
 
@@ -79,7 +79,7 @@ func TestRollbackUpdatesTheDraftInPlacePostgres(t *testing.T) {
 			return err
 		}
 		for _, target := range []int64{first, second, first} {
-			if _, _, err = ConfigCenter().Rollback(fx.keeper, model.ConfigCenterRollbackInput{ReleaseId: target}); err != nil {
+			if _, _, err = New().Rollback(fx.keeper, model.ConfigCenterRollbackInput{ReleaseId: target}); err != nil {
 				return err
 			}
 		}
@@ -114,7 +114,7 @@ func TestReleaseDetailDiffsAgainstTheBaseReleasePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		detail, err := ConfigCenter().ReleaseDetail(fx.keeper, second)
+		detail, err := New().ReleaseDetail(fx.keeper, second)
 		if err != nil {
 			return err
 		}
@@ -144,13 +144,13 @@ func TestRollbackRestoresKeysDeletedSinceTheTargetReleasePostgres(t *testing.T) 
 		if err != nil {
 			return err
 		}
-		if err = ConfigCenter().ItemDelete(fx.keeper, fx.sourceNamespace, []int64{timeout.Int64()}); err != nil {
+		if err = New().ItemDelete(fx.keeper, fx.sourceNamespace, []int64{timeout.Int64()}); err != nil {
 			return err
 		}
 		if _, err = publishFixtureNamespace(fx, "normal"); err != nil {
 			return err
 		}
-		if _, _, err = ConfigCenter().Rollback(fx.keeper, model.ConfigCenterRollbackInput{ReleaseId: first}); err != nil {
+		if _, _, err = New().Rollback(fx.keeper, model.ConfigCenterRollbackInput{ReleaseId: first}); err != nil {
 			return err
 		}
 		restored, err := dao.ConfigItem.Ctx(fx.keeper).TX(fx.tx).Where(do.ConfigItem{TenantId: fx.tenantID, NamespaceId: fx.sourceNamespace, Key: "timeout"}).Fields("id,value,value_type,is_secret,status").All()

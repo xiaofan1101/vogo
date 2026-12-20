@@ -85,7 +85,7 @@ func TestStorageUsageCountsFilesPerConfigPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), `UPDATE shared.sys_attachment SET deleted_at=NOW() WHERE id=$1`, deleted); err != nil {
 		t.Fatal(err)
 	}
-	usage, err := StorageConfig().Usage(platformContext())
+	usage, err := New().Usage(platformContext())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,17 +110,17 @@ func TestStorageMigrationCopiesFilesAndRepointsAttachmentsPostgres(t *testing.T)
 	insertCommittedAttachment(t, tenant, source, sourceRoot, "lost.txt", "", 4)
 	ctx := platformContext()
 
-	if _, err := StorageConfig().StartMigration(ctx, 1, target); err == nil {
+	if _, err := New().StartMigration(ctx, 1, target); err == nil {
 		t.Fatal("files of the default config must not be migrated while new uploads still land there")
 	}
-	if _, err := StorageConfig().StartMigration(ctx, source, source); err == nil {
+	if _, err := New().StartMigration(ctx, source, source); err == nil {
 		t.Fatal("a config cannot be migrated onto itself")
 	}
-	id, err := StorageConfig().StartMigration(ctx, source, target)
+	id, err := New().StartMigration(ctx, source, target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := StorageConfig().StartMigration(ctx, source, target); err == nil {
+	if _, err := New().StartMigration(ctx, source, target); err == nil {
 		t.Fatal("only one migration may run at a time")
 	}
 	finished := false
@@ -128,7 +128,7 @@ func TestStorageMigrationCopiesFilesAndRepointsAttachmentsPostgres(t *testing.T)
 		if err := ProcessStorageMigrationsCron(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		items, err := StorageConfig().Migrations(ctx)
+		items, err := New().Migrations(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -157,7 +157,7 @@ func TestStorageMigrationCopiesFilesAndRepointsAttachmentsPostgres(t *testing.T)
 	if row.StorageConfigId != target || !strings.HasPrefix(row.Path, canonicalTarget) {
 		t.Fatalf("the attachment must point at the target storage, got %+v", row)
 	}
-	stream, err := systemattachment.Attachment().OpenForTenant(context.Background(), tenant, moved)
+	stream, err := systemattachment.Default().OpenForTenant(context.Background(), tenant, moved)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,11 +203,11 @@ func TestStorageMigrationSkipsFilesOwnedByTheDeleteQueuePostgres(t *testing.T) {
 		VALUES ($1, $2, $3, 'local', 'p', 'u', 'failed')`, snowflake.GenID(), tenant, busy); err != nil {
 		t.Fatal(err)
 	}
-	id, err := StorageConfig().StartMigration(platformContext(), source, target)
+	id, err := New().StartMigration(platformContext(), source, target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	items, err := StorageConfig().Migrations(platformContext())
+	items, err := New().Migrations(platformContext())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestStorageMigrationSkipsFilesOwnedByTheDeleteQueuePostgres(t *testing.T) {
 	if err != nil || !inUse.Bool() {
 		t.Fatalf("starting a migration must lock the target location against deletion, got %v %v", inUse, err)
 	}
-	if err := StorageConfig().SetDefault(platformContext(), source); err == nil || !strings.Contains(err.Error(), "迁出") {
+	if err := New().SetDefault(platformContext(), source); err == nil || !strings.Contains(err.Error(), "迁出") {
 		t.Fatalf("the source of a running migration must not become the default again, got %v", err)
 	}
 
@@ -241,7 +241,7 @@ func TestStorageMigrationRejectsTheSameLocationPostgres(t *testing.T) {
 	source := insertLocalStorageConfig(t, root)
 	target := insertLocalStorageConfig(t, root)
 	insertCommittedAttachment(t, tenant, source, root, "a.txt", "a", 1)
-	if _, err := StorageConfig().StartMigration(platformContext(), source, target); err == nil {
+	if _, err := New().StartMigration(platformContext(), source, target); err == nil {
 		t.Fatal("a target that stores files in the same place as the source must be rejected")
 	}
 }
@@ -253,7 +253,7 @@ func TestStorageMigrationStopsWhenTheTargetIsDisabledPostgres(t *testing.T) {
 	source := insertLocalStorageConfig(t, sourceRoot)
 	target := insertLocalStorageConfig(t, targetRoot)
 	insertCommittedAttachment(t, tenant, source, sourceRoot, "a.txt", "a", 1)
-	id, err := StorageConfig().StartMigration(platformContext(), source, target)
+	id, err := New().StartMigration(platformContext(), source, target)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,17 +275,17 @@ func TestStorageMigrationCanBeStoppedPostgres(t *testing.T) {
 	source := insertLocalStorageConfig(t, sourceRoot)
 	target := insertLocalStorageConfig(t, targetRoot)
 	insertCommittedAttachment(t, tenant, source, sourceRoot, "a.txt", "a", 1)
-	id, err := StorageConfig().StartMigration(platformContext(), source, target)
+	id, err := New().StartMigration(platformContext(), source, target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := StorageConfig().StopMigration(platformContext(), id); err != nil {
+	if err := New().StopMigration(platformContext(), id); err != nil {
 		t.Fatal(err)
 	}
 	if status, lastError := migrationStatus(t, id); status != "stopped" || !strings.Contains(lastError, "管理员") {
 		t.Fatalf("a stopped migration must say who stopped it, got %s %q", status, lastError)
 	}
-	if err := StorageConfig().StopMigration(platformContext(), id); err == nil {
+	if err := New().StopMigration(platformContext(), id); err == nil {
 		t.Fatal("a migration that is no longer running cannot be stopped again")
 	}
 }
@@ -298,7 +298,7 @@ func TestStoppingAMigrationStopsTheBatchInFlightPostgres(t *testing.T) {
 	target := insertLocalStorageConfig(t, targetRoot)
 	first := insertCommittedAttachment(t, tenant, source, sourceRoot, "a.txt", "a", 1)
 	insertCommittedAttachment(t, tenant, source, sourceRoot, "b.txt", "b", 1)
-	id, err := StorageConfig().StartMigration(platformContext(), source, target)
+	id, err := New().StartMigration(platformContext(), source, target)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func TestStoppingAMigrationStopsTheBatchInFlightPostgres(t *testing.T) {
 	if err := pgmodel.Public(context.Background(), dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id}).Scan(&inFlight); err != nil {
 		t.Fatal(err)
 	}
-	if err := StorageConfig().StopMigration(platformContext(), id); err != nil {
+	if err := New().StopMigration(platformContext(), id); err != nil {
 		t.Fatal(err)
 	}
 	if err := processStorageMigration(context.Background(), inFlight); err != nil {
@@ -332,7 +332,7 @@ func TestStorageMigrationRetriesWhenTheTargetCannotBeWrittenPostgres(t *testing.
 	source := insertLocalStorageConfig(t, sourceRoot)
 	target := insertLocalStorageConfig(t, targetRoot)
 	insertCommittedAttachment(t, tenant, source, sourceRoot, "a.txt", "a", 1)
-	id, err := StorageConfig().StartMigration(platformContext(), source, target)
+	id, err := New().StartMigration(platformContext(), source, target)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +344,7 @@ func TestStorageMigrationRetriesWhenTheTargetCannotBeWrittenPostgres(t *testing.
 	if err := ProcessStorageMigrationsCron(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	items, err := StorageConfig().Migrations(platformContext())
+	items, err := New().Migrations(platformContext())
 	if err != nil {
 		t.Fatal(err)
 	}

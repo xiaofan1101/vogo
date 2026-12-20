@@ -18,13 +18,12 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
-	systemattachment "vogo/internal/service/system/attachment"
 	systemcsvio "vogo/internal/service/system/csvio"
 	systemsession "vogo/internal/service/system/session"
 )
 
 // List 获取租户会员列表。
-func (s *sMember) List(ctx context.Context, req *model.MemberListInput) (*model.MemberListOutput, error) {
+func (s *MemberService) List(ctx context.Context, req *model.MemberListInput) (*model.MemberListOutput, error) {
 	// 页面列表：总数只数到上限，只能翻看前面这些（导出复用 listTx，不带这个标记）。
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
@@ -41,7 +40,7 @@ func (s *sMember) List(ctx context.Context, req *model.MemberListInput) (*model.
 			attachmentIDs = append(attachmentIDs, item.AvatarAttachmentId)
 		}
 	}
-	signedURLs, signErr := systemattachment.Attachment().SignURLsForTenant(ctx, tenantId, attachmentIDs)
+	signedURLs, signErr := s.attachmentSvc.SignURLsForTenant(ctx, tenantId, attachmentIDs)
 	if signErr != nil {
 		g.Log().Warningf(ctx, "批量生成会员头像访问地址失败 error=%s", safelog.DiagnosticError(signErr))
 	}
@@ -53,7 +52,7 @@ func (s *sMember) List(ctx context.Context, req *model.MemberListInput) (*model.
 	return result, nil
 }
 
-func (s *sMember) listSnapshot(ctx context.Context, req *model.MemberListInput) (*model.MemberListOutput, error) {
+func (s *MemberService) listSnapshot(ctx context.Context, req *model.MemberListInput) (*model.MemberListOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result *model.MemberListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -85,7 +84,7 @@ type memberListCursor struct {
 	id        int64
 }
 
-func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.MemberListInput, opts memberListOptions) (*model.MemberListOutput, error) {
+func (s *MemberService) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.MemberListInput, opts memberListOptions) (*model.MemberListOutput, error) {
 	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -240,7 +239,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 	return &model.MemberListOutput{Items: items, Total: total, TotalCapped: totalCapped, SearchableFields: searchable}, nil
 }
 
-func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) (*systemcsvio.CSVDownload, int64, error) {
+func (s *MemberService) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) (*systemcsvio.CSVDownload, int64, error) {
 	return systemaccess.PrepareFieldCSVDownload(ctx, "member:tenant-member", func(writer *systemcsvio.CsvDownloadWriter) error {
 		if err := writer.Write([]string{
 			"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id",
@@ -292,11 +291,11 @@ func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInpu
 const memberCSVExportPageSize = 100
 
 // ExportCSVPage 读导出的一页会员，带符合条件的会员总数（导出任务按它判断是否超过行数上限）。
-func (s *sMember) ExportCSVPage(ctx context.Context, input model.MemberCSVExportInput, page int) (*model.MemberListOutput, error) {
+func (s *MemberService) ExportCSVPage(ctx context.Context, input model.MemberCSVExportInput, page int) (*model.MemberListOutput, error) {
 	return s.exportCSVPage(ctx, input, page, memberListOptions{withTotal: true})
 }
 
-func (s *sMember) exportCSVPage(ctx context.Context, input model.MemberCSVExportInput, page int, opts memberListOptions) (*model.MemberListOutput, error) {
+func (s *MemberService) exportCSVPage(ctx context.Context, input model.MemberCSVExportInput, page int, opts memberListOptions) (*model.MemberListOutput, error) {
 	opts.expectedTotal = input.ExpectedTotal
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result *model.MemberListOutput

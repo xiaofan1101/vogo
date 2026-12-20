@@ -51,8 +51,8 @@ func (s adminTenantSeed) username(userId int64) string {
 }
 
 // dropRolesInput 编辑账号时只把角色清空，其余资料保持不变。
-func (s adminTenantSeed) dropRolesInput(userId int64) *model.UserEditInput {
-	return &model.UserEditInput{Id: userId, Username: s.username(userId), RealName: tenantAdminRealName, Status: consts.StatusEnabled, RoleIds: []int64{}}
+func (s adminTenantSeed) dropRolesInput(userId int64) *model.UserUpdateInput {
+	return &model.UserUpdateInput{Id: userId, UserCreateInput: model.UserCreateInput{Username: s.username(userId), RealName: tenantAdminRealName, Status: consts.StatusEnabled, RoleIds: []int64{}}}
 }
 
 func seedTwoTenantAdmins(t *testing.T) adminTenantSeed {
@@ -170,9 +170,9 @@ func TestConcurrentAdminRemovalsQueueOnTheTenantAdminLockPostgres(t *testing.T) 
 	}
 	firstCtx, secondCtx := verified(seed.first), verified(seed.second)
 	results := make(chan error, 2)
-	go func() { results <- systemuser.User().Edit(firstCtx, seed.dropRolesInput(seed.second)) }()
+	go func() { results <- systemuser.Default().Update(firstCtx, seed.dropRolesInput(seed.second)) }()
 	go func() {
-		results <- systemrole.Role().RemoveMembers(secondCtx, seed.role, []int64{seed.first})
+		results <- systemrole.New().RemoveMembers(secondCtx, seed.role, []int64{seed.first})
 	}()
 	queued := waitForAdvisoryLockWaiters(2)
 	if err := hold.Rollback(); err != nil {
@@ -193,7 +193,7 @@ func TestConcurrentAdminRemovalsQueueOnTheTenantAdminLockPostgres(t *testing.T) 
 // 已被停用的管理员仍在处理中的请求依然持有管理员角色：它移除最后一个有效管理员的每条路径都要在锁内重新数过并回滚。
 func TestTheLastEffectiveTenantAdminCannotBeRemovedPostgres(t *testing.T) {
 	seed := seedTwoTenantAdmins(t)
-	if err := systemuser.User().SetStatus(seed.as(seed.first), []int64{seed.second}, consts.StatusDisabled); err != nil {
+	if err := systemuser.Default().SetStatus(seed.as(seed.first), []int64{seed.second}, consts.StatusDisabled); err != nil {
 		t.Fatalf("disabling another administrator while one remains must be allowed, got %v", err)
 	}
 	stale := seed.as(seed.second)
@@ -201,11 +201,13 @@ func TestTheLastEffectiveTenantAdminCannotBeRemovedPostgres(t *testing.T) {
 		name string
 		run  func() error
 	}{
-		{name: "remove role member", run: func() error { return systemrole.Role().RemoveMembers(stale, seed.role, []int64{seed.first}) }},
-		{name: "edit roles", run: func() error { return systemuser.User().Edit(stale, seed.dropRolesInput(seed.first)) }},
-		{name: "disable", run: func() error { return systemuser.User().SetStatus(stale, []int64{seed.first}, consts.StatusDisabled) }},
-		{name: "lock", run: func() error { return systemuser.User().Lock(stale, seed.first, gtime.New(time.Now().Add(time.Hour))) }},
-		{name: "delete", run: func() error { return systemuser.User().Delete(stale, []int64{seed.first}) }},
+		{name: "remove role member", run: func() error { return systemrole.New().RemoveMembers(stale, seed.role, []int64{seed.first}) }},
+		{name: "edit roles", run: func() error { return systemuser.Default().Update(stale, seed.dropRolesInput(seed.first)) }},
+		{name: "disable", run: func() error { return systemuser.Default().SetStatus(stale, []int64{seed.first}, consts.StatusDisabled) }},
+		{name: "lock", run: func() error {
+			return systemuser.Default().Lock(stale, seed.first, gtime.New(time.Now().Add(time.Hour)))
+		}},
+		{name: "delete", run: func() error { return systemuser.Default().Delete(stale, []int64{seed.first}) }},
 	}
 	for _, attempt := range attempts {
 		if err := attempt.run(); err == nil || !strings.Contains(err.Error(), "至少保留一个") {
@@ -220,14 +222,13 @@ func TestTheLastEffectiveTenantAdminCannotBeRemovedPostgres(t *testing.T) {
 // 管理员此刻有效、但有效期已设成稍后到期，到期后租户同样没有管理员：最后一个长期有效的管理员不能被设成会到期。
 func TestTheLastLastingTenantAdminCannotBeGivenAnExpiryPostgres(t *testing.T) {
 	seed := seedTwoTenantAdmins(t)
-	expiring := func(userId int64) *model.UserEditInput {
-		return &model.UserEditInput{Id: userId, Username: seed.username(userId), RealName: tenantAdminRealName, Status: consts.StatusEnabled,
-			RoleIds: []int64{seed.role}, ValidUntil: gtime.New(time.Now().Add(time.Hour))}
+	expiring := func(userId int64) *model.UserUpdateInput {
+		return &model.UserUpdateInput{Id: userId, UserCreateInput: model.UserCreateInput{Username: seed.username(userId), RealName: tenantAdminRealName, Status: consts.StatusEnabled, RoleIds: []int64{seed.role}, ValidUntil: gtime.New(time.Now().Add(time.Hour))}}
 	}
-	if err := systemuser.User().Edit(seed.as(seed.first), expiring(seed.second)); err != nil {
+	if err := systemuser.Default().Update(seed.as(seed.first), expiring(seed.second)); err != nil {
 		t.Fatalf("giving another administrator an expiry while a lasting one remains must be allowed, got %v", err)
 	}
-	if err := systemuser.User().Edit(seed.as(seed.second), expiring(seed.first)); err == nil || !strings.Contains(err.Error(), "至少保留一个") {
+	if err := systemuser.Default().Update(seed.as(seed.second), expiring(seed.first)); err == nil || !strings.Contains(err.Error(), "至少保留一个") {
 		t.Fatalf("the last lasting administrator must not be given an expiry, got %v", err)
 	}
 }

@@ -54,19 +54,19 @@ func TestTurningOffEnvironmentApprovalRequiresReviewPermissionPostgres(t *testin
 		if _, err = fx.tx.ExecContext(ctx, "UPDATE config_environment SET require_approval=true WHERE tenant_id=$1 AND id=$2", fx.tenantID, prodID.Int64()); err != nil {
 			return err
 		}
-		disable := model.ConfigCenterEnvironmentSaveInput{Id: prodID.Int64(), AppId: appID.Int64(), Code: "PROD", Name: "prod", RequireApproval: false, Status: 1}
-		if _, err = ConfigCenter().EnvironmentSave(ctx, disable); err == nil {
+		disable := model.ConfigCenterEnvironmentUpdateInput{Id: prodID.Int64(), ConfigCenterEnvironmentCreateInput: model.ConfigCenterEnvironmentCreateInput{AppId: appID.Int64(), Code: "PROD", Name: "prod", RequireApproval: false, Status: 1}}
+		if _, err = New().EnvironmentUpdate(ctx, disable); err == nil {
 			return fmt.Errorf("turning off production approval without the review permission must be rejected")
 		}
 		keep := disable
 		keep.RequireApproval, keep.Name = true, "production"
-		if _, err = ConfigCenter().EnvironmentSave(ctx, keep); err != nil {
+		if _, err = New().EnvironmentUpdate(ctx, keep); err != nil {
 			return fmt.Errorf("editing an environment without turning off approval must stay allowed: %w", err)
 		}
 		if err = grantConfigCodeTx(ctx, fx.tx, fx.tenantID, userIDFromContext(ctx), "config-center:release:review"); err != nil {
 			return err
 		}
-		if _, err = ConfigCenter().EnvironmentSave(ctx, disable); err != nil {
+		if _, err = New().EnvironmentUpdate(ctx, disable); err != nil {
 			return fmt.Errorf("a reviewer may turn off approval: %w", err)
 		}
 		return nil

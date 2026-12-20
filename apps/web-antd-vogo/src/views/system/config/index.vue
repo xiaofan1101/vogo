@@ -7,7 +7,7 @@ import { onBeforeRouteLeave } from 'vue-router';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { getConfigSettingsApi, saveConfigSettingsApi } from '#/api/system/config';
+import { getConfigSettingsApi, updateConfigSettingsApi } from '#/api/system/config';
 import { getStorageConfigListApi } from '#/api/system/storage-config';
 import BusinessDataView from '#/components/business-data-view.vue';
 import LockScreenImagePicker from '#/components/lock-screen-image-picker.vue';
@@ -178,7 +178,7 @@ async function loadData() {
 async function saveChanges() {
   savingAll.value = true;
   try {
-    await saveConfigSettingsApi({ reset: [], values: changedValues.value });
+    await updateConfigSettingsApi({ reset: [], values: changedValues.value });
     message.success($t('system.texts.savedSuccessfully'));
     await loadData();
   } finally {
@@ -218,7 +218,7 @@ function restoreSetting(item: ConfigApi.Setting) {
       const pending = Object.fromEntries(
         Object.entries(changedValues.value).filter(([key]) => key !== item.key),
       );
-      await saveConfigSettingsApi({ reset: [item.key], values: {} });
+      await updateConfigSettingsApi({ reset: [item.key], values: {} });
       message.success($t('system.texts.savedSuccessfully'));
       await loadData();
       Object.assign(formState, pending);

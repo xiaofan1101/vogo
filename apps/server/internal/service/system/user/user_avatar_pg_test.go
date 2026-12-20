@@ -41,16 +41,16 @@ func TestUserAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 		}
 		const rejected = "头像附件不存在或格式无效"
 
-		if err := User().SetCurrentAvatar(ctx, othersImage); err == nil || !strings.Contains(err.Error(), rejected) {
+		if err := Default().SetCurrentAvatar(ctx, othersImage); err == nil || !strings.Contains(err.Error(), rejected) {
 			return fmt.Errorf("another user's image must not become my avatar, got %v", err)
 		}
-		if err := User().SetCurrentAvatar(ctx, ownImage); err != nil {
+		if err := Default().SetCurrentAvatar(ctx, ownImage); err != nil {
 			return fmt.Errorf("the image I uploaded may become my avatar: %w", err)
 		}
 		if got, err := avatarOf(f.Actor); err != nil || got != ownImage {
 			return fmt.Errorf("my avatar = %d, %v; want %d", got, err, ownImage)
 		}
-		if err := User().SetCurrentAvatar(ctx, 0); err != nil {
+		if err := Default().SetCurrentAvatar(ctx, 0); err != nil {
 			return err
 		}
 		if got, err := avatarOf(f.Actor); err != nil || got != 0 {
@@ -58,12 +58,12 @@ func TestUserAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 		}
 
 		username := fmt.Sprintf("avatar_user_%d", snowflake.GenID())
-		create := &model.UserEditInput{Username: username, Password: "Avatar-User-9274!", Status: consts.StatusEnabled, AvatarAttachmentId: othersImage}
-		if err := User().Edit(ctx, create); err == nil || !strings.Contains(err.Error(), rejected) {
+		create := &model.UserCreateInput{Username: username, Password: "Avatar-User-9274!", Status: consts.StatusEnabled, AvatarAttachmentId: othersImage}
+		if err := Default().Create(ctx, create); err == nil || !strings.Contains(err.Error(), rejected) {
 			return fmt.Errorf("an operator must not give a new account another user's image, got %v", err)
 		}
 		create.AvatarAttachmentId = ownImage
-		if err := User().Edit(ctx, create); err != nil {
+		if err := Default().Create(ctx, create); err != nil {
 			return fmt.Errorf("an operator may give a new account the image they uploaded: %w", err)
 		}
 		created, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Username: username}).Fields("id").Value()
@@ -75,12 +75,12 @@ func TestUserAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 			Data(do.AdminUser{AvatarAttachmentId: othersImage}).Update(); err != nil {
 			return err
 		}
-		keep := &model.UserEditInput{Id: created.Int64(), Username: username, RealName: "保持头像", Status: consts.StatusEnabled, AvatarAttachmentId: othersImage}
-		if err := User().Edit(ctx, keep); err != nil {
+		keep := &model.UserUpdateInput{Id: created.Int64(), UserCreateInput: model.UserCreateInput{Username: username, RealName: "保持头像", Status: consts.StatusEnabled, AvatarAttachmentId: othersImage}}
+		if err := Default().Update(ctx, keep); err != nil {
 			return fmt.Errorf("keeping an account's current avatar must stay allowed: %w", err)
 		}
 		keep.AvatarAttachmentId = 0
-		if err := User().Edit(ctx, keep); err != nil {
+		if err := Default().Update(ctx, keep); err != nil {
 			return err
 		}
 		if got, err := avatarOf(created.Int64()); err != nil || got != 0 {
@@ -93,7 +93,7 @@ func TestUserAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 // 个人中心显示本人的部门、角色和登录时间，只读，不受用户管理的字段权限影响。
 func TestCurrentProfileShowsDepartmentRolesAndLoginTimePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		profile, err := User().GetCurrentProfile(ctx)
+		profile, err := Default().GetCurrentProfile(ctx)
 		if err != nil {
 			return err
 		}

@@ -42,7 +42,7 @@ func TestRoundRobinRoutingContinuesAfterTheLastPreferredAgentPostgres(t *testing
 			if err != nil {
 				return nil, err
 			}
-			output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+			output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 			if err != nil {
 				return nil, err
 			}

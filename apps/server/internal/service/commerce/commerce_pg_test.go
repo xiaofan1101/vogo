@@ -19,7 +19,7 @@ import (
 func TestClosedOrderCannotBePaidPostgres(t *testing.T) {
 	ctx, tenant, pkg, _ := commercePaidOrderFixture(t)
 	closed, next := insertPendingOrder(t, tenant, pkg), insertPendingOrder(t, tenant, pkg)
-	if _, err := Commerce().OrderClose(ctx, &model.CommerceOrderCloseInput{OrderId: closed}); err != nil {
+	if _, err := New().OrderClose(ctx, &model.CommerceOrderCloseInput{OrderId: closed}); err != nil {
 		t.Fatal(err)
 	}
 	if status := orderStatus(t, closed); status != commerceOrderStatusClosed {
@@ -28,7 +28,7 @@ func TestClosedOrderCannotBePaidPostgres(t *testing.T) {
 	subscription := tenantSubscription(t, tenant)
 	voucher := "BANK-" + closed
 
-	if _, err := Commerce().OrderPay(ctx, &model.CommerceOrderPayInput{OrderId: closed, VoucherNo: voucher}); err == nil {
+	if _, err := New().OrderPay(ctx, &model.CommerceOrderPayInput{OrderId: closed, VoucherNo: voucher}); err == nil {
 		t.Fatal("a closed order must not be paid")
 	}
 	if status := orderStatus(t, closed); status != commerceOrderStatusClosed {
@@ -43,7 +43,7 @@ func TestClosedOrderCannotBePaidPostgres(t *testing.T) {
 	if got := tenantSubscription(t, tenant); got != subscription {
 		t.Fatalf("paying a closed order must not change the tenant's package or expiry: %q -> %q", subscription, got)
 	}
-	if _, err := Commerce().OrderPay(ctx, &model.CommerceOrderPayInput{OrderId: next, VoucherNo: voucher}); err != nil {
+	if _, err := New().OrderPay(ctx, &model.CommerceOrderPayInput{OrderId: next, VoucherNo: voucher}); err != nil {
 		t.Fatalf("the rejected voucher must stay free for a pending order: %v", err)
 	}
 }
@@ -60,7 +60,7 @@ func TestInvoiceWaitsForInFlightRefundReservationPostgres(t *testing.T) {
 		_, err := prepareCommerceRefund(txCtx, &refund)
 		return err
 	}, func() error {
-		_, err := Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
+		_, err := New().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
 		return err
 	})
 	if err != nil {
@@ -123,7 +123,7 @@ func orderInvoicedAndRefundedCents(t *testing.T, order string) (amount, invoiced
 func TestRefundCannotExceedTheUninvoicedAmountPostgres(t *testing.T) {
 	ctx, tenant, _, order := commercePaidOrderFixture(t)
 	insertSuccessfulPayment(t, tenant, order)
-	invoice, err := Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
+	invoice, err := New().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,14 +136,14 @@ func TestRefundCannotExceedTheUninvoicedAmountPostgres(t *testing.T) {
 	}
 
 	for _, status := range []model.CommerceInvoiceStatusInput{{Id: invoice.Id, Status: "issued", InvoiceNo: "INV-" + order}, {Id: invoice.Id, Status: "voided"}} {
-		if _, err := Commerce().InvoiceStatus(ctx, &status); err != nil {
+		if _, err := New().InvoiceStatus(ctx, &status); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if _, err := prepareCommerceRefund(ctx, &refund); err != nil {
 		t.Fatalf("after the invoice is voided the refund must be reserved: %v", err)
 	}
-	reissued, err := Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
+	reissued, err := New().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
 	if err != nil {
 		t.Fatal(err)
 	}

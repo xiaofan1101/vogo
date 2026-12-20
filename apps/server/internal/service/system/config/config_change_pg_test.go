@@ -23,17 +23,17 @@ func TestConfigChangesRecordOldAndNewValuesPostgres(t *testing.T) {
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_config_change WHERE tenant_id=$1", tenantID)
 	})
 	const key = "security.login.maxFailedAttempts"
-	for _, input := range []model.ConfigSaveInput{
+	for _, input := range []model.ConfigUpdateInput{
 		{Values: map[string]string{key: "3"}},
 		{Values: map[string]string{key: "3"}},
 		{Values: map[string]string{key: "4"}},
 		{Reset: []string{key}},
 	} {
-		if err := Config().SaveSettings(ctx, input); err != nil {
+		if err := New().UpdateSettings(ctx, input); err != nil {
 			t.Fatal(err)
 		}
 	}
-	output, err := Config().Changes(ctx, model.ConfigChangeListInput{Key: key, Page: 1, PageSize: 10})
+	output, err := New().Changes(ctx, model.ConfigChangeListInput{Key: key, Page: 1, PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}

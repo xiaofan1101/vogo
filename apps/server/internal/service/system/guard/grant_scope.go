@@ -223,8 +223,8 @@ func RoleLosesEffectiveTime(beforeStatus int, beforeFrom, beforeUntil *gtime.Tim
 	return !roleWindowFrom(now, status, validFrom, validUntil).covers(roleWindowFrom(now, beforeStatus, beforeFrom, beforeUntil))
 }
 
-// roleGrants 角色生效时授出的全部内容。
-type roleGrants struct {
+// RoleGrants 角色生效时授出的全部内容。
+type RoleGrants struct {
 	MenuIds          []int64
 	DataScope        int
 	DeptIds          []int64
@@ -251,12 +251,12 @@ func ensureRoleCurrentGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenant
 	if err != nil {
 		return err
 	}
-	return EnsureRoleGrantsWithinActorTx(ctx, tx, tenantId, roleGrants{MenuIds: menuIds, DataScope: role.DataScope, DeptIds: gconv.Int64s(depts), FieldPermissions: role.FieldPermissions, APIPermissions: role.APIPermissions})
+	return EnsureRoleGrantsWithinActorTx(ctx, tx, tenantId, RoleGrants{MenuIds: menuIds, DataScope: role.DataScope, DeptIds: gconv.Int64s(depts), FieldPermissions: role.FieldPermissions, APIPermissions: role.APIPermissions})
 }
 
 // EnsureRoleGrantsWithinActorTx 角色授出的菜单、字段、开放 API 和数据范围都不能超出操作人。
 // 必须在写入前调用：操作人自己也可能是这个角色的成员，写入后读到的是已包含这个角色的权限。
-func EnsureRoleGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, grants roleGrants) error {
+func EnsureRoleGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, grants RoleGrants) error {
 	if err := EnsureMenusGrantableTx(ctx, tx, tenantId, grants.MenuIds); err != nil {
 		return err
 	}

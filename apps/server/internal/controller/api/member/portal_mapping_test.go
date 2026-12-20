@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	v1 "vogo/api/api/member/v1"
+	memberv1 "vogo/api/api/member/v1"
 	"vogo/internal/model"
 )
 
@@ -27,7 +27,7 @@ func TestPortalMemberResponsesKeepStringIDs(t *testing.T) {
 }
 
 func TestPortalMemberProfileRejectsMissingAuthentication(t *testing.T) {
-	result, err := Member.MemberProfile(context.Background(), &v1.PortalMemberProfileReq{})
+	result, err := NewV1().PortalMemberProfile(context.Background(), &memberv1.PortalMemberProfileReq{})
 	if err == nil || result != nil {
 		t.Fatalf("profile accepted unauthenticated request: %#v %v", result, err)
 	}

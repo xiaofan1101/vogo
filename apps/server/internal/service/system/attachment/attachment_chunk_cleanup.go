@@ -20,10 +20,10 @@ import (
 // CleanupExpiredChunkUploadsCron 删除超过 24 小时没有新分片的续传记录：放弃对象存储里的分片上传或删除本地分片，再删除记录；
 // 已完成、已失败的记录保留 24 小时供浏览器查看结果后删除。由每小时的运维清理任务调用。
 func CleanupExpiredChunkUploadsCron(ctx context.Context) error {
-	return Attachment().cleanupExpiredChunkUploads(ctx, time.Now())
+	return Default().cleanupExpiredChunkUploads(ctx, time.Now())
 }
 
-func (s *sAttachment) cleanupExpiredChunkUploads(ctx context.Context, now time.Time) error {
+func (s *Service) cleanupExpiredChunkUploads(ctx context.Context, now time.Time) error {
 	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err

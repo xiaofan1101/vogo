@@ -9,7 +9,7 @@ import { message } from 'ant-design-vue';
 
 import {
   getPlatformGatewayCertificateApi,
-  savePlatformGatewayCertificateApi,
+  updatePlatformGatewayCertificateApi,
 } from '#/api/agent-manager';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
@@ -99,7 +99,7 @@ async function saveGatewayCertificate() {
   if (!(await validateEditorForm(gatewayCertificateFormRef.value))) return;
   gatewayCertificateSaving.value = true;
   try {
-    const saved = await savePlatformGatewayCertificateApi({
+    const saved = await updatePlatformGatewayCertificateApi({
       ...gatewayCertificateForm,
     });
     gatewayCertificate.value = saved;

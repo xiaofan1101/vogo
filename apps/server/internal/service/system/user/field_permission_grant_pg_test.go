@@ -23,7 +23,7 @@ func editRoleFields(ctx context.Context, tx gdb.TX, roleId int64, codes []string
 	if err != nil {
 		return err
 	}
-	return systemrole.Role().Edit(ctx, &model.RoleEditInput{Id: roleId, Name: role["name"].String(), Code: role["code"].String(), DataScope: role["data_scope"].Int(), Status: 1, FieldPermissions: codes})
+	return systemrole.New().Update(ctx, &model.RoleUpdateInput{Id: roleId, RoleCreateInput: model.RoleCreateInput{Name: role["name"].String(), Code: role["code"].String(), DataScope: role["data_scope"].Int(), Status: 1, FieldPermissions: codes}})
 }
 
 // 字段权限和菜单、数据范围一样有授予上限：非内置管理员放宽角色的字段、授予字段更宽的角色时都不能超出自己的字段权限。
@@ -64,7 +64,7 @@ func TestFieldGrantsCannotExceedTheOperatorsFieldModesPostgres(t *testing.T) {
 			return err
 		}
 		// 账号按所有生效角色合并后比较：只持有这个角色的新账号字段比操作人宽，不能创建。
-		if err := User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("field_grant_%d", wide), Password: "Field-Grant-8261!", Status: 1, RoleIds: []int64{wide}}); err == nil || !strings.Contains(err.Error(), "超出自己的字段权限") {
+		if err := Default().Create(ctx, &model.UserCreateInput{Username: fmt.Sprintf("field_grant_%d", wide), Password: "Field-Grant-8261!", Status: 1, RoleIds: []int64{wide}}); err == nil || !strings.Contains(err.Error(), "超出自己的字段权限") {
 			return fmt.Errorf("granting a role with wider fields must be rejected, got %v", err)
 		}
 
@@ -120,17 +120,17 @@ func TestDefaultFieldModesCannotExceedTheOperatorPostgres(t *testing.T) {
 	}{
 		{"create a role without field rules", func(ctx context.Context, _ gdb.TX, _ fieldCeilingFixture) error {
 			code := fmt.Sprintf("ceiling_role_%d", snowflake.GenID())
-			return systemrole.Role().Edit(ctx, &model.RoleEditInput{Name: "默认字段角色", Code: code, DataScope: systemaccess.DataScopeSelf, Status: 1})
+			return systemrole.New().Create(ctx, &model.RoleCreateInput{Name: "默认字段角色", Code: code, DataScope: systemaccess.DataScopeSelf, Status: 1})
 		}, "超出自己的字段权限"},
 		{"create an account with an ordinary role", func(ctx context.Context, _ gdb.TX, fc fieldCeilingFixture) error {
-			return User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("ceiling_user_%d", snowflake.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.ordinary}})
+			return Default().Create(ctx, &model.UserCreateInput{Username: fmt.Sprintf("ceiling_user_%d", snowflake.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.ordinary}})
 		}, "超出自己的字段权限"},
 		{"reset the password of a colleague holding an ordinary role", func(ctx context.Context, tx gdb.TX, fc fieldCeilingFixture) error {
 			colleague, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, fc.ordinary)
 			if err != nil {
 				return err
 			}
-			return User().ResetPassword(ctx, []int64{colleague}, "Field-Ceiling-8261!", "")
+			return Default().ResetPassword(ctx, []int64{colleague}, "Field-Ceiling-8261!", "")
 		}, "超出你的权限范围"},
 	}
 	for _, tc := range cases {
@@ -156,7 +156,7 @@ func TestAccountFieldCeilingComparesTheMergedModesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("ceiling_user_%d", snowflake.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.restricted}}); err != nil {
+		if err := Default().Create(ctx, &model.UserCreateInput{Username: fmt.Sprintf("ceiling_user_%d", snowflake.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.restricted}}); err != nil {
 			return fmt.Errorf("creating an account whose fields stay within the operator must be allowed, got %v", err)
 		}
 		phoneReadonly, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
@@ -171,7 +171,7 @@ func TestAccountFieldCeilingComparesTheMergedModesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := User().ResetPassword(ctx, []int64{target}, "Field-Ceiling-8261!", ""); err != nil {
+		if err := Default().ResetPassword(ctx, []int64{target}, "Field-Ceiling-8261!", ""); err != nil {
 			return fmt.Errorf("an account whose merged fields stay within the operator must be manageable, got %v", err)
 		}
 		return nil

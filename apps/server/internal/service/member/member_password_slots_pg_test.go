@@ -49,7 +49,7 @@ func exhaustPasswordSlots(t *testing.T, acquire func(context.Context) (func(), e
 func TestMemberManagedPasswordHashingWaitsForASlotPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		username := fmt.Sprintf("slot_member_%d", snowflake.GenID())
-		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Slot-9274!", Status: consts.StatusEnabled}); err != nil {
+		if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: username, Password: "Member-Slot-9274!", Status: consts.StatusEnabled}); err != nil {
 			return fmt.Errorf("creating a member with free password slots must succeed, got %v", err)
 		}
 		memberId, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Username: username}).Value("id")
@@ -60,18 +60,18 @@ func TestMemberManagedPasswordHashingWaitsForASlotPostgres(t *testing.T) {
 			return systemcredential.AcquireManagedPasswordSlot(ctx, consts.DefaultTenantId)
 		})
 		defer releaseAll()
-		if err := Member().ResetPassword(ctx, snowflake.GenID(), "Member-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "会员不存在") {
+		if err := NewMemberService().ResetPassword(ctx, snowflake.GenID(), "Member-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "会员不存在") {
 			return fmt.Errorf("resetting a member that does not exist must be rejected before waiting for a slot, got %v", err)
 		}
 		short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 		defer cancel()
-		if err := Member().ResetPassword(short, memberId.Int64(), "Member-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "请求较多") {
+		if err := NewMemberService().ResetPassword(short, memberId.Int64(), "Member-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "请求较多") {
 			return fmt.Errorf("resetting a member password must wait for a managed password slot, got %v", err)
 		}
 		short, cancel = context.WithTimeout(ctx, 500*time.Millisecond)
 		defer cancel()
-		create := &model.MemberEditInput{Username: fmt.Sprintf("slot_member_%d", snowflake.GenID()), Password: "Member-Slot-9274!", Status: consts.StatusEnabled}
-		if err := Member().Edit(short, create); err == nil || !strings.Contains(err.Error(), "请求较多") {
+		create := &model.MemberCreateInput{Username: fmt.Sprintf("slot_member_%d", snowflake.GenID()), Password: "Member-Slot-9274!", Status: consts.StatusEnabled}
+		if err := NewMemberService().Create(short, create); err == nil || !strings.Contains(err.Error(), "请求较多") {
 			return fmt.Errorf("creating a member must wait for a managed password slot, got %v", err)
 		}
 		return nil
@@ -89,18 +89,18 @@ func TestPortalRegisterIsRateLimitedAndWaitsForASlotPostgres(t *testing.T) {
 	short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 	defer cancel()
 	register := agreedPortalRegisterInput(t, ctx, model.MemberPortalRegisterInput{TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("slot_portal_%d", id), Password: "Portal-Slot-9274!"})
-	err := Member().PortalRegister(short, register)
+	err := NewMemberService().PortalRegister(short, register)
 	releaseAll()
 	if err == nil || !strings.Contains(err.Error(), "请求较多") {
 		t.Fatalf("a portal registration must wait for a member password slot, got %v", err)
 	}
 	invalid := &model.MemberPortalRegisterInput{TenantId: consts.DefaultTenantId, Username: " ", Password: "Portal-Slot-9274!"}
 	for attempt := 2; attempt <= portalRegisterIPLimit; attempt++ {
-		if err := Member().PortalRegister(ctx, invalid); err == nil || strings.Contains(err.Error(), "auth_rate_limited") {
+		if err := NewMemberService().PortalRegister(ctx, invalid); err == nil || strings.Contains(err.Error(), "auth_rate_limited") {
 			t.Fatalf("attempt %d within the IP limit must reach input validation, got %v", attempt, err)
 		}
 	}
-	if err := Member().PortalRegister(ctx, invalid); err == nil || !hasErrorKey(err, "member_auth.auth_rate_limited") {
+	if err := NewMemberService().PortalRegister(ctx, invalid); err == nil || !hasErrorKey(err, "member_auth.auth_rate_limited") {
 		t.Fatalf("registrations beyond the IP limit must be throttled before hashing, got %v", err)
 	}
 }

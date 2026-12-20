@@ -3,7 +3,7 @@ import type { ConfigCenterApi } from '#/api/config-center';
 
 import { reactive, watch } from 'vue';
 
-import { saveConfigEnvironmentApi } from '#/api/config-center';
+import { createConfigEnvironmentApi, updateConfigEnvironmentApi } from '#/api/config-center';
 import { $t } from '#/locales';
 
 import { useConfigSave } from '../use-config-save';
@@ -40,7 +40,12 @@ watch(environmentOpen, (value) => {
 
 async function saveEnvironment() {
   await withSave(
-    () => saveConfigEnvironmentApi({ ...environmentForm, appId: props.appId }),
+    () => {
+      const { id: recordId, ...writeFields } = { ...environmentForm, appId: props.appId };
+      return recordId
+        ? updateConfigEnvironmentApi({ ...writeFields, id: recordId })
+        : createConfigEnvironmentApi(writeFields);
+    },
     () => (environmentOpen.value = false),
     props.reload,
   );

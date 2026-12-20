@@ -20,20 +20,23 @@ func TestMemberNoticeSaveRequiresPublishPermissionToChangeStatusPostgres(t *test
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"member:notice:add", "member:notice:edit"}); err != nil {
 			return err
 		}
-		save := func(id int64, status int) (int64, error) {
-			return Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: id, Title: "通知", Content: "内容", TargetType: "all", Status: status})
+		create := func(status int) (int64, error) {
+			return NewMemberService().NoticeCreate(ctx, &model.MemberNoticeCreateInput{Title: "通知", Content: "内容", TargetType: "all", Status: status})
 		}
-		if _, err := save(0, 1); err == nil {
+		update := func(id int64, status int) (int64, error) {
+			return NewMemberService().NoticeUpdate(ctx, &model.MemberNoticeUpdateInput{Id: id, MemberNoticeCreateInput: model.MemberNoticeCreateInput{Title: "通知", Content: "内容", TargetType: "all", Status: status}})
+		}
+		if _, err := create(1); err == nil {
 			return fmt.Errorf("creating a published member notice without member:notice:publish succeeded")
 		}
-		draftID, err := save(0, 2)
+		draftID, err := create(2)
 		if err != nil {
 			return fmt.Errorf("creating an unpublished member notice must stay allowed: %w", err)
 		}
-		if _, err := save(draftID, 1); err == nil {
+		if _, err := update(draftID, 1); err == nil {
 			return fmt.Errorf("publishing a member notice through save without member:notice:publish succeeded")
 		}
-		if _, err := save(draftID, 2); err != nil {
+		if _, err := update(draftID, 2); err != nil {
 			return fmt.Errorf("editing an unpublished member notice must stay allowed: %w", err)
 		}
 		status, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: draftID}).Value("status")
@@ -43,7 +46,7 @@ func TestMemberNoticeSaveRequiresPublishPermissionToChangeStatusPostgres(t *test
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"member:notice:edit", "member:notice:publish"}); err != nil {
 			return err
 		}
-		if _, err := save(draftID, 1); err != nil {
+		if _, err := update(draftID, 1); err != nil {
 			return fmt.Errorf("an editor with member:notice:publish must be able to save and publish: %w", err)
 		}
 		return nil
@@ -56,14 +59,14 @@ func TestPublishedMemberNoticeEditsRequirePublishPermissionPostgres(t *testing.T
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"member:notice:add", "member:notice:publish"}); err != nil {
 			return err
 		}
-		id, err := Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Title: "已发布", Content: "内容", TargetType: "all", Status: 1})
+		id, err := NewMemberService().NoticeCreate(ctx, &model.MemberNoticeCreateInput{Title: "已发布", Content: "内容", TargetType: "all", Status: 1})
 		if err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"member:notice:edit"}); err != nil {
 			return err
 		}
-		if _, err := Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: id, Title: "编辑员改写", Content: "改写", TargetType: "all", Status: 1}); err == nil {
+		if _, err := NewMemberService().NoticeUpdate(ctx, &model.MemberNoticeUpdateInput{Id: id, MemberNoticeCreateInput: model.MemberNoticeCreateInput{Title: "编辑员改写", Content: "改写", TargetType: "all", Status: 1}}); err == nil {
 			return fmt.Errorf("an editor without member:notice:publish rewrote a published member notice")
 		}
 		title, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id}).Value("title")

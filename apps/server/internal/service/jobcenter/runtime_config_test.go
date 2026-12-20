@@ -13,7 +13,7 @@ import (
 func TestRuntimeConfigFollowsBackendSettingsWithoutRestart(t *testing.T) {
 	ctx := context.Background()
 	t.Cleanup(systemconfig.SetPlatformRuntimeValuesForTest(ctx, map[string]string{}))
-	service := &Service{}
+	service := &Service{configSvc: Default().configSvc}
 	if got := service.runtimeConfig(); got.LeaseSeconds != 60 || got.MisfireGrace != 2*time.Second || got.SchedulerBatchSize != 50 {
 		t.Fatalf("unset settings must use the defaults: %#v", got)
 	}

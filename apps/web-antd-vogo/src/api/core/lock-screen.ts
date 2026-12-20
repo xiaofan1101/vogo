@@ -69,6 +69,6 @@ export function getLockScreenPreferencesApi() {
 }
 
 /** 保存个人锁屏设置；管理员没有允许个人设置背景时 settings 传 null，已保存的背景会保留 */
-export function saveLockScreenPreferencesApi(data: LockScreenApi.SavePreferences) {
+export function updateLockScreenPreferencesApi(data: LockScreenApi.SavePreferences) {
   return requestClient.post('/admin/lock-screen/preferences', data);
 }

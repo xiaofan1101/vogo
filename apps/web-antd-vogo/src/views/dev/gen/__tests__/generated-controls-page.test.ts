@@ -309,7 +309,7 @@ describe('generated control matrix', () => {
     expect(field('files').querySelectorAll('a')).toHaveLength(2);
     expect(JSON.parse(input('payload').value)).toEqual(edit.payload);
     await button(save);
-    expect(request.post).toHaveBeenCalledExactlyOnceWith(`${base}/edit`, edit);
+    expect(request.post).toHaveBeenCalledExactlyOnceWith(`${base}/update`, edit);
     expect(
       request.get.mock.calls.filter(([url]) => String(url).includes('attachment')),
     ).toHaveLength(0);
@@ -343,7 +343,7 @@ describe('generated control matrix', () => {
     field('files').querySelector('button')!.click();
     await flush();
     await button(save);
-    expect(request.post).toHaveBeenCalledExactlyOnceWith(`${base}/edit`, {
+    expect(request.post).toHaveBeenCalledExactlyOnceWith(`${base}/update`, {
       ...edit,
       phone: '13900000000',
       payload: [0, '1'],
@@ -379,7 +379,7 @@ describe('generated control matrix', () => {
     enter('name', 'new');
     await flush();
     await button(save);
-    expect(request.post).toHaveBeenCalledExactlyOnceWith(`${base}/edit`, {
+    expect(request.post).toHaveBeenCalledExactlyOnceWith(`${base}/create`, {
       name: 'new',
       active: 1,
       smallSwitch: 1,

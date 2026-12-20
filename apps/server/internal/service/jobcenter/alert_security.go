@@ -346,7 +346,7 @@ type smtpAlertConfig struct {
 // loadSMTPAlertConfig 读取后台「邮件发送」配置的当前值并解密密码。没有填 SMTP 服务器时发不了邮件，按投递失败处理；
 // 其余各项的取值和组合（填了服务器必须填发件人、账号和密码成对、只能 STARTTLS 或 TLS）在保存时已校验。
 func loadSMTPAlertConfig(ctx context.Context) (smtpAlertConfig, error) {
-	settings := systemconfig.Config()
+	settings := configSvc
 	host := settings.PlatformRuntimeString(systemconfig.MailSMTPHostKey)
 	if host == "" {
 		return smtpAlertConfig{}, internalError("job.alert_smtp_not_configured")
@@ -523,3 +523,5 @@ func buildAlertEmail(from string, event entity.JobAlertEvent) string {
 	return fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMessage-ID: <vogo-alert-%d@vogo.local>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s",
 		from, event.Receiver, subject, event.Id, body)
 }
+
+var configSvc = systemconfig.New()

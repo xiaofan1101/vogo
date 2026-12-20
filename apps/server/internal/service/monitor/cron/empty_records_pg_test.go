@@ -26,15 +26,15 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 	}{
 
 		{"cron log", "任务日志不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := Cron().LogDetail(ctx, missingID)
+			_, err := NewCronService().LogDetail(ctx, missingID)
 			return err
 		}},
 
 		{"run cron", "定时任务不存在", func(ctx context.Context, tx gdb.TX) error {
-			return Cron().RunNow(ctx, missingID, "missing-cron-request-12345")
+			return NewCronService().RunNow(ctx, missingID, "missing-cron-request-12345")
 		}},
 		{"enable cron", "定时任务不存在", func(ctx context.Context, tx gdb.TX) error {
-			return Cron().SetStatus(ctx, []int64{missingID}, 1)
+			return NewCronService().SetStatus(ctx, []int64{missingID}, 1)
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

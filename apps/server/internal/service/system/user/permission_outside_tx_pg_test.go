@@ -45,7 +45,7 @@ func TestUserEditWorksWithoutARequestTransactionPostgres(t *testing.T) {
 		}
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.admin_user WHERE id=$1", id.Int64())
 	})
-	if err := User().Edit(ctx, &model.UserEditInput{Username: username, Password: "NoTxUser-9274!", RealName: "无事务", Email: "no-tx@example.com", Status: 1}); err != nil {
+	if err := Default().Create(ctx, &model.UserCreateInput{Username: username, Password: "NoTxUser-9274!", RealName: "无事务", Email: "no-tx@example.com", Status: 1}); err != nil {
 		t.Fatalf("creating a user without a request transaction must succeed, got %v", err)
 	}
 }

@@ -19,7 +19,7 @@ import (
 var rateLimiter = ratelimit.Default()
 
 // rateLimitTenantScale 返回租户的后台额度倍率（进程内缓存；查询失败时按默认倍率，不放行也不报错），测试可替换。
-var rateLimitTenantScale = tenantruntime.Service().RateLimitScale
+var rateLimitTenantScale = tenantRuntimeSvc.RateLimitScale
 
 // PublicRateLimit 是全局中间件，位于开放接口门禁之前：在校验凭据、查库之前按路由类别计数。
 // 开放接口的凭据先在进程内验签，伪造或改动过的凭据只按 IP 计入“没有有效凭据”的额度，不计到任何凭据名下。
@@ -114,3 +114,5 @@ func openAPICredential(r *ghttp.Request) (ratelimit.CredentialKind, string) {
 		return ratelimit.CredentialToken, locator
 	}
 }
+
+var tenantRuntimeSvc = tenantruntime.New()

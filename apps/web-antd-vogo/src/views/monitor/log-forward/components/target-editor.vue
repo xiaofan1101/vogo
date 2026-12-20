@@ -9,7 +9,7 @@ import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
-import { saveLogForwardApi } from '#/api/monitor/log-forward';
+import { createLogForwardApi, updateLogForwardApi } from '#/api/monitor/log-forward';
 import { getTenantListApi } from '#/api/tenant/tenant';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
@@ -353,7 +353,10 @@ async function save() {
   if (!(await validateEditorForm(formRef.value))) return;
   saving.value = true;
   try {
-    await saveLogForwardApi(buildSaveParams());
+    const { id: recordId, ...writeFields } = buildSaveParams();
+    await (recordId
+      ? updateLogForwardApi({ ...writeFields, id: recordId })
+      : createLogForwardApi(writeFields));
     message.success($t('operations.common.operationSuccess'));
     visible.value = false;
     emit('saved');

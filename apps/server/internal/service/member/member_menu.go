@@ -3,6 +3,7 @@ package member
 import (
 	"context"
 	"strings"
+	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -22,7 +23,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-func (s *sMember) MenuList(ctx context.Context) ([]model.MemberMenuItem, error) {
+func (s *MemberService) MenuList(ctx context.Context) ([]model.MemberMenuItem, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	items := []model.MemberMenuItem{}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -48,9 +49,9 @@ func (s *sMember) MenuList(ctx context.Context) ([]model.MemberMenuItem, error) 
 	return items, err
 }
 
-func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput) (int64, error) {
-	// 新建只认 id=0：负数会走到新建分支直接插入，之后删除和启停都因 ID 无效被拒绝，记录无法清理。
-	if input.Id < 0 || input.Pid < 0 {
+func (s *MemberService) MenuCreate(ctx context.Context, input *model.MemberMenuCreateInput) (int64, error) {
+
+	if input.Pid < 0 {
 		return 0, membermenu.MemberOperationInputError("member.menu_id_invalid")
 	}
 	if strings.TrimSpace(input.Name) == "" || (input.MenuType != "menu" && input.MenuType != "link") {
@@ -63,32 +64,15 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 		return 0, membermenu.MemberOperationInputError("member.menu_status_invalid")
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	menuId := input.Id
-	if menuId == 0 {
-		menuId = snowflake.GenID()
-	}
+	menuId := snowflake.GenID()
+
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "tenant_member_menu"); lockErr != nil {
 			return lockErr
 		}
 
-		if input.Pid == input.Id && input.Id > 0 {
-			return membermenu.MemberOperationInputError("member.menu_self_parent")
-		}
-		moved := input.Id == 0
-		if input.Id > 0 {
-			var current struct {
-				Id, Pid int64
-			}
-			if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id,pid").
-				Where(do.TenantMemberMenu{Id: input.Id, TenantId: tenantId}).LockUpdate().Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
-				return err
-			}
-			moved = current.Pid != input.Pid
-			if current.Id == 0 {
-				return membermenu.MemberOperationInputError("member.menu_not_found")
-			}
-		}
+		moved := true
+
 		if input.Pid > 0 {
 			parentId := input.Pid
 			for range 64 {
@@ -103,7 +87,85 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 				if parent.Id == 0 {
 					return membermenu.MemberOperationInputError("member.menu_parent_not_found")
 				}
-				if parent.Id == input.Id && input.Id > 0 {
+
+				if parent.Pid == 0 {
+					break
+				}
+				parentId = parent.Pid
+			}
+		}
+		position, positionErr := pgmodel.ManualOrder(dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{TenantId: tenantId, Pid: input.Pid}), nil, moved, 0)
+		if positionErr != nil {
+			return positionErr
+		}
+		data := do.TenantMemberMenu{Pid: input.Pid, Name: strings.TrimSpace(input.Name), Path: strings.TrimSpace(input.Path),
+			Icon: strings.TrimSpace(input.Icon), MenuType: input.MenuType, External: input.External, Status: input.Status,
+			Sort: position, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
+
+		data.Id, data.TenantId, data.CreatedBy = menuId, tenantId, bizctx.UserID(ctx)
+		_, err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Data(data).Insert()
+		return err
+	})
+	return menuId, err
+}
+
+func (s *MemberService) MenuUpdate(ctx context.Context, input *model.MemberMenuUpdateInput) (int64, error) {
+	if input.Id <= 0 {
+		return 0, inputerror.Invalid("common.id_required")
+	}
+
+	if input.Pid < 0 {
+		return 0, membermenu.MemberOperationInputError("member.menu_id_invalid")
+	}
+	if strings.TrimSpace(input.Name) == "" || (input.MenuType != "menu" && input.MenuType != "link") {
+		return 0, membermenu.MemberOperationInputError("member.menu_name_or_type_invalid")
+	}
+	if err := membermenu.ValidateMemberMenuPath(input.Path, input.External); err != nil {
+		return 0, err
+	}
+	if input.Status != 1 && input.Status != 2 {
+		return 0, membermenu.MemberOperationInputError("member.menu_status_invalid")
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	menuId := input.Id
+
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if lockErr := pgmodel.LockTreeChange(ctx, tx, bizctx.TenantIDOrDefault(ctx), "tenant_member_menu"); lockErr != nil {
+			return lockErr
+		}
+
+		if input.Pid == input.Id {
+			return membermenu.MemberOperationInputError("member.menu_self_parent")
+		}
+		moved := false
+
+		var current struct {
+			Id, Pid int64
+		}
+		if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id,pid").
+			Where(do.TenantMemberMenu{Id: input.Id, TenantId: tenantId}).LockUpdate().Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
+			return err
+		}
+		moved = current.Pid != input.Pid
+		if current.Id == 0 {
+			return membermenu.MemberOperationInputError("member.menu_not_found")
+		}
+
+		if input.Pid > 0 {
+			parentId := input.Pid
+			for range 64 {
+				var parent struct {
+					Id  int64 `json:"id"`
+					Pid int64 `json:"pid"`
+				}
+				if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id,pid").Where(do.TenantMemberMenu{Id: parentId, TenantId: tenantId}).
+					LockUpdate().Scan(&parent); err != nil && !pgmodel.IsNoRows(err) {
+					return err
+				}
+				if parent.Id == 0 {
+					return membermenu.MemberOperationInputError("member.menu_parent_not_found")
+				}
+				if parent.Id == input.Id {
 					return membermenu.MemberOperationInputError("member.menu_cycle")
 				}
 				if parent.Pid == 0 {
@@ -119,25 +181,21 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 		data := do.TenantMemberMenu{Pid: input.Pid, Name: strings.TrimSpace(input.Name), Path: strings.TrimSpace(input.Path),
 			Icon: strings.TrimSpace(input.Icon), MenuType: input.MenuType, External: input.External, Status: input.Status,
 			Sort: position, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
-		if input.Id > 0 {
-			result, err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{Id: input.Id, TenantId: tenantId}).Data(data).Update()
-			if err != nil {
-				return err
-			}
-			affected, _ := result.RowsAffected()
-			if affected == 0 {
-				return membermenu.MemberOperationInputError("member.menu_not_found")
-			}
-			return nil
+
+		result, err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{Id: input.Id, TenantId: tenantId}).Data(data).Update()
+		if err != nil {
+			return err
 		}
-		data.Id, data.TenantId, data.CreatedBy = menuId, tenantId, bizctx.UserID(ctx)
-		_, err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Data(data).Insert()
-		return err
+		affected, _ := result.RowsAffected()
+		if affected == 0 {
+			return membermenu.MemberOperationInputError("member.menu_not_found")
+		}
+		return nil
 	})
 	return menuId, err
 }
 
-func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
+func (s *MemberService) MenuDelete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
@@ -186,7 +244,7 @@ func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sMember) MenuStatus(ctx context.Context, ids []int64, status int) error {
+func (s *MemberService) MenuStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return membermenu.MemberOperationInputError("member.member_menu_status_invalid")
 	}
@@ -208,7 +266,7 @@ func (s *sMember) MenuStatus(ctx context.Context, ids []int64, status int) error
 }
 
 // MenuSort 只允许完整、可编辑的同级记录重排。
-func (s *sMember) MenuSort(ctx context.Context, pid int64, original, ids []int64) error {
+func (s *MemberService) MenuSort(ctx context.Context, pid int64, original, ids []int64) error {
 	if !fieldpolicy.CanEdit(ctx, "member:menu", "sort") {
 		return fieldpolicy.Denied()
 	}

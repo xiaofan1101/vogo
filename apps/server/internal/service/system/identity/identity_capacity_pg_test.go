@@ -129,7 +129,7 @@ func runIdentityCapacity(t *testing.T, scenario identityCapacityScenario) {
 			mu.Unlock()
 			defer func() { mu.Lock(); active--; activeTenants[candidate.TenantID]--; mu.Unlock() }()
 			called := false
-			err := IdentitySource().processIdentitySyncWithReader(ctx, candidate.SourceID, func(ctx context.Context, _ directory.Config) (directory.Snapshot, error) {
+			err := New().processIdentitySyncWithReader(ctx, candidate.SourceID, func(ctx context.Context, _ directory.Config) (directory.Snapshot, error) {
 				called = true
 				mu.Lock()
 				reads[candidate.SourceID]++

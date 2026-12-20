@@ -23,7 +23,7 @@ func TestHostSamplesAreGlobalAndCollectedOncePerRunPostgres(t *testing.T) {
 		}
 	})
 
-	if err := Monitor().CollectHostSamples(context.Background()); err != nil {
+	if err := Default().CollectHostSamples(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	samples, err := g.DB().GetValue(context.Background(), "SELECT count(*) FROM public.monitor_host_sample WHERE sampled_at >= $1", since)

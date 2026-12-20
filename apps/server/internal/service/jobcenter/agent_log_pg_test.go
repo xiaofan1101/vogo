@@ -38,7 +38,7 @@ func newLeasedLogFixture(t *testing.T, shardCount int) leasedLogFixture {
 	ctx := context.Background()
 	base := time.Now().UnixNano() / 100
 	environmentID, configurationID, agentID, jobID := base+1, base+2, base+3, base+4
-	fixture := leasedLogFixture{Service: &Service{}, JobId: jobID}
+	fixture := leasedLogFixture{Service: &Service{configSvc: Default().configSvc}, JobId: jobID}
 	t.Cleanup(func() {
 		for _, statement := range []string{
 			"DELETE FROM shared.job_log_chunk WHERE tenant_id='default' AND execution_id=$1",

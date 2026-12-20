@@ -101,7 +101,7 @@ func TestAlertRuleSaveRequiresCooldownAndTenantUserEmailsPostgres(t *testing.T) 
 			return err
 		}
 		save := func(receiver string, cooldown int) error {
-			_, err := JobCenter().AlertRuleSave(ctx, jobmodel.AlertRuleSaveInput{
+			_, err := Default().AlertRuleCreate(ctx, jobmodel.AlertRuleCreateInput{
 				Name: "r7e alert", EventTypes: []string{"failed"}, Channel: alertChannelEmail,
 				Receivers: []string{receiver}, CooldownSeconds: cooldown, Enabled: true,
 			})
@@ -137,13 +137,13 @@ func TestAlertEventPayloadOmitsAgentReportedErrorPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err = JobCenter().AlertRuleSave(ctx, jobmodel.AlertRuleSaveInput{
+		if _, err = Default().AlertRuleCreate(ctx, jobmodel.AlertRuleCreateInput{
 			Name: "r7e inbox", JobId: job, EventTypes: []string{"failed"}, Channel: alertChannelInbox,
 			Receivers: []string{fmt.Sprint(f.User)}, CooldownSeconds: minAlertCooldownSeconds, Enabled: true,
 		}); err != nil {
 			return err
 		}
-		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+		output, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
 		if err != nil {
 			return err
 		}
@@ -154,7 +154,7 @@ func TestAlertEventPayloadOmitsAgentReportedErrorPostgres(t *testing.T) {
 				return err
 			}
 		}
-		if _, _, err = JobCenter().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, output.ExecutionId, agentText, time.Now().UTC()); err != nil {
+		if _, _, err = Default().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, output.ExecutionId, agentText, time.Now().UTC()); err != nil {
 			return err
 		}
 		var events []entity.JobAlertEvent
@@ -172,7 +172,7 @@ func TestAlertEventPayloadOmitsAgentReportedErrorPostgres(t *testing.T) {
 			return fmt.Errorf("alert payload must identify the job and time: %s", payload.MustToJsonString())
 		}
 		// 同一规则、同一接收人在冷却期内的第二次失败不再产生事件（冷却 SQL 修复前在 PostgreSQL 上直接报类型错误）。
-		second, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor, RequestId: "r7e-second"})
+		second, err := Default().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor, RequestId: "r7e-second"})
 		if err != nil {
 			return err
 		}
@@ -182,7 +182,7 @@ func TestAlertEventPayloadOmitsAgentReportedErrorPostgres(t *testing.T) {
 				return err
 			}
 		}
-		if _, _, err = JobCenter().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, second.ExecutionId, "", time.Now().UTC()); err != nil {
+		if _, _, err = Default().finalizeTerminalExecution(ctx, tx, consts.DefaultTenantId, second.ExecutionId, "", time.Now().UTC()); err != nil {
 			return err
 		}
 		repeated, err := dao.JobAlertEvent.Ctx(ctx).TX(tx).Where(do.JobAlertEvent{TenantId: consts.DefaultTenantId, ExecutionId: second.ExecutionId}).Count()
@@ -220,7 +220,7 @@ func TestAlertDispatchReleasesClaimedEventsAfterTenantBudgetPostgres(t *testing.
 			current = current.Add(alertTenantDispatchBudget)
 			return nil
 		}
-		if err := JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, config, now, slowDeliverer); err != nil {
+		if err := Default().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, config, now, slowDeliverer); err != nil {
 			return err
 		}
 		if delivered != 1 {

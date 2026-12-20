@@ -27,7 +27,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	systemconfig "vogo/internal/service/system/config"
 	"vogo/utility/snowflake"
 )
 
@@ -46,14 +45,9 @@ const (
 	tenantDataExportHiddenFieldKey   = "backup.data_export_hidden_fields"
 )
 
-type sTenantDataExport struct{}
+type TenantDataExportService struct{}
 
-var tenantDataExportService = &sTenantDataExport{}
-
-// TenantDataExport 返回租户自助全量数据导出服务：只处理当前登录租户自己的导出记录。
-func TenantDataExport() *sTenantDataExport {
-	return tenantDataExportService
-}
+func NewTenantDataExportService() *TenantDataExportService { return &TenantDataExportService{} }
 
 type tenantDataExportRecord struct {
 	Id        string `json:"id"`
@@ -70,7 +64,7 @@ type tenantDataExportRecord struct {
 
 // dataExportRetentionDays 读取租户的导出文件保留天数，与异步导出任务共用 export.retentionDays，收敛到 1～90 天。
 func dataExportRetentionDays(ctx context.Context, tenantId string) int {
-	days := systemconfig.Config().RuntimeIntForTenant(ctx, tenantId, tenantDataExportRetentionKey, tenantDataExportDefaultRetention)
+	days := configSvc.RuntimeIntForTenant(ctx, tenantId, tenantDataExportRetentionKey, tenantDataExportDefaultRetention)
 	return min(max(days, 1), tenantDataExportMaxRetention)
 }
 
@@ -120,7 +114,7 @@ func authorizeDataExport(ctx context.Context, code string, needAllFields bool) (
 	return tenantId, nil
 }
 
-func (s *sTenantDataExport) List(ctx context.Context, in *model.TenantDataExportListInput) (*model.TenantDataExportListOutput, error) {
+func (s *TenantDataExportService) List(ctx context.Context, in *model.TenantDataExportListInput) (*model.TenantDataExportListOutput, error) {
 	tenantId, err := authorizeDataExport(ctx, tenantDataExportListCode, false)
 	if err != nil {
 		return nil, err
@@ -190,7 +184,7 @@ func fillDataExportCreatorNames(ctx context.Context, tx gdb.TX, tenantId string,
 }
 
 // Create 为当前租户排队一个全量数据导出；每个租户同时只能有一个排队或执行中的导出。
-func (s *sTenantDataExport) Create(ctx context.Context) (*model.TenantDataExportCreateOutput, error) {
+func (s *TenantDataExportService) Create(ctx context.Context) (*model.TenantDataExportCreateOutput, error) {
 	if err := ensureBackupOutsideTransaction(ctx); err != nil {
 		return nil, err
 	}
@@ -224,7 +218,7 @@ func (s *sTenantDataExport) Create(ctx context.Context) (*model.TenantDataExport
 
 // insertDataExportRecord 在独立短事务里登记排队的导出。到期时间先按创建时间计算（导出失败时用它清理残留文件），
 // 成功时再从完成时间起重新计算。记下发起人的界面语言，后台生成导出包时说明文件按这个语言写。
-func (s *sTenantBackup) insertDataExportRecord(ctx context.Context, tenantId, exportId, path string, createdBy int64, retentionDays int) (tenantBackupExportJob, error) {
+func (s *TenantBackupService) insertDataExportRecord(ctx context.Context, tenantId, exportId, path string, createdBy int64, retentionDays int) (tenantBackupExportJob, error) {
 	language := string(i18n.FromContext(ctx))
 	return newExportJob(ctx, exportId, tenantId, path, tenantDataExportType, func(ctx context.Context, tx gdb.TX, job tenantBackupExportJob) error {
 		_, err := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Data(do.TenantBackupRecord{
@@ -242,7 +236,7 @@ func isDataExportUnfinishedConflict(err error) bool {
 }
 
 // Download 只允许下载本租户已成功且未过保留期的导出；本地文件走受控的文件下载，对象存储签 300 秒的临时地址。
-func (s *sTenantDataExport) Download(ctx context.Context, id string) (model.TenantBackupDownloadOutput, error) {
+func (s *TenantDataExportService) Download(ctx context.Context, id string) (model.TenantBackupDownloadOutput, error) {
 	if err := ensureBackupOutsideTransaction(ctx); err != nil {
 		return model.TenantBackupDownloadOutput{}, err
 	}

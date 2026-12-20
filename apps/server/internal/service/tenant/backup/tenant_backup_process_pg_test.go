@@ -107,7 +107,7 @@ func TestTenantBackupProcessWorker(t *testing.T) {
 	g.Cfg().SetAdapter(adapter)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	worker := &sTenantBackup{}
+	worker := &TenantBackupService{}
 	if mode == "controlled" {
 		job, err := worker.claimExportJob(ctx)
 		if err != nil || job.id == "" {

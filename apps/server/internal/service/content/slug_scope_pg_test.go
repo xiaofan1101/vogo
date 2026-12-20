@@ -32,13 +32,13 @@ func TestArticleAndDocumentSlugsAreUniquePerTypePostgres(t *testing.T) {
 					return err
 				}
 				slug := document["slug"].String()
-				if err := Cms().ArticleEdit(ctx, &model.CmsArticleEditInput{Title: "同名文章", Slug: slug, Content: "正文"}); err != nil {
+				if err := New().ArticleCreate(ctx, &model.CmsArticleCreateInput{Title: "同名文章", Slug: slug, Content: "正文"}); err != nil {
 					return fmt.Errorf("an article must be able to reuse a document slug: %w", err)
 				}
 				if duplicate == "article" {
-					err = Cms().ArticleEdit(ctx, &model.CmsArticleEditInput{Title: "重复文章", Slug: slug, Content: "正文"})
+					err = New().ArticleCreate(ctx, &model.CmsArticleCreateInput{Title: "重复文章", Slug: slug, Content: "正文"})
 				} else {
-					err = Cms().DocumentSave(ctx, &model.CmsArticleEditInput{CategoryId: document["category_id"].Int64(), Title: fmt.Sprintf("重复文档%d", snowflake.GenID()), Slug: slug, Content: "正文"})
+					err = New().DocumentCreate(ctx, &model.CmsArticleCreateInput{CategoryId: document["category_id"].Int64(), Title: fmt.Sprintf("重复文档%d", snowflake.GenID()), Slug: slug, Content: "正文"})
 				}
 				if err == nil || gerror.Code(err).Code() != consts.CodeParamInvalid {
 					return fmt.Errorf("a duplicate %s slug must be a parameter error, got %v", duplicate, err)

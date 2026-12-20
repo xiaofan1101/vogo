@@ -61,7 +61,7 @@ import (
 // createReference 用生成的模块新增一条引用 parentID 的记录，返回它的 ID。
 func createReference(ctx context.Context, tx gdb.TX, parentID int64) (int64, error) {
 	name := fmt.Sprintf("genref-%d", snowflake.GenID())
-	if err := gencheck.SysAttachment().Edit(ctx, model.SysAttachmentEditInput{Name: name, Url: "/genref/" + name, StorageConfigId: parentID}); err != nil {
+	if err := gencheck.NewSysAttachmentService().Create(ctx, model.SysAttachmentCreateInput{Name: name, Url: "/genref/" + name, StorageConfigId: parentID}); err != nil {
 		return 0, fmt.Errorf("create a generated record: %w", err)
 	}
 	id, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: consts.DefaultTenantId, Name: name}).Value("id")
@@ -78,7 +78,7 @@ func referencedBy(ctx context.Context, tx gdb.TX, parentID int64) (int64, error)
 	if err != nil {
 		return 0, err
 	}
-	return kept, gencheck.SysAttachment().Delete(ctx, []int64{deleted})
+	return kept, gencheck.NewSysAttachmentService().Delete(ctx, []int64{deleted})
 }
 
 func assertDependents(err error, key string, want map[i18n.Lang]string) error {
@@ -111,7 +111,7 @@ func blockedThenAllowed(ctx context.Context, tx gdb.TX, parentID int64, parent f
 	if count, err := parent(ctx).TX(tx).Where("tenant_id", consts.DefaultTenantId).Where("id", parentID).Count(); err != nil || count != 1 {
 		return fmt.Errorf("the referenced record must stay after a blocked deletion: count=%d err=%v", count, err)
 	}
-	if err := gencheck.SysAttachment().Delete(ctx, []int64{reference}); err != nil {
+	if err := gencheck.NewSysAttachmentService().Delete(ctx, []int64{reference}); err != nil {
 		return fmt.Errorf("delete the generated record: %w", err)
 	}
 	if err := remove(); err != nil {
@@ -129,14 +129,14 @@ func requireParent(t *testing.T, parent string) {
 func TestGeneratedReferenceToUserPostgres(t *testing.T) {
 	requireParent(t, "admin_user")
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		return blockedThenAllowed(ctx, tx, f.User, dao.AdminUser.Ctx, func() error { return systemuser.User().Delete(ctx, []int64{f.User}) })
+		return blockedThenAllowed(ctx, tx, f.User, dao.AdminUser.Ctx, func() error { return systemuser.Default().Delete(ctx, []int64{f.User}) })
 	})
 }
 
 func TestGeneratedReferenceToRolePostgres(t *testing.T) {
 	requireParent(t, "admin_role")
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		return blockedThenAllowed(ctx, tx, f.Role, dao.AdminRole.Ctx, func() error { return systemrole.Role().Delete(ctx, []int64{f.Role}) })
+		return blockedThenAllowed(ctx, tx, f.Role, dao.AdminRole.Ctx, func() error { return systemrole.New().Delete(ctx, []int64{f.Role}) })
 	})
 }
 
@@ -147,7 +147,7 @@ func TestGeneratedReferenceToMenuPostgres(t *testing.T) {
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: id, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("GenRef%d", id), Title: "引用检查", Type: 3, AuthCode: fmt.Sprintf("genref:menu:%d", id), Status: 1}).Insert(); err != nil {
 			return err
 		}
-		return blockedThenAllowed(ctx, tx, id, dao.AdminMenu.Ctx, func() error { return systemmenu.Menu().Delete(ctx, []int64{id}) })
+		return blockedThenAllowed(ctx, tx, id, dao.AdminMenu.Ctx, func() error { return systemmenu.New().Delete(ctx, []int64{id}) })
 	})
 }
 
@@ -158,7 +158,7 @@ func TestGeneratedReferenceToNoticePostgres(t *testing.T) {
 		if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{Id: id, TenantId: consts.DefaultTenantId, Title: "引用检查", Content: "content", Status: 1, CreatedBy: f.Actor, PublishedAt: gtime.Now()}).Insert(); err != nil {
 			return err
 		}
-		return blockedThenAllowed(ctx, tx, id, dao.AdminNotice.Ctx, func() error { return notification.Notice().Delete(ctx, []int64{id}) })
+		return blockedThenAllowed(ctx, tx, id, dao.AdminNotice.Ctx, func() error { return notification.NewNoticeService().Delete(ctx, []int64{id}) })
 	})
 }
 
@@ -174,7 +174,7 @@ func TestGeneratedReferenceToOwnedConfigurationPostgres(t *testing.T) {
 		if _, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Data(do.AgentConfiguration{Id: configurationID, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: environmentID, AgentType: "task", Status: "enabled"}).Insert(); err != nil {
 			return err
 		}
-		remove := func() error { return agentmanager.New().RuntimeEnvironmentDelete(ctx, []int64{environmentID}) }
+		remove := func() error { return agentmanager.Default().RuntimeEnvironmentDelete(ctx, []int64{environmentID}) }
 		if err := blockedThenAllowed(ctx, tx, configurationID, dao.AgentConfiguration.Ctx, remove); err != nil {
 			return err
 		}

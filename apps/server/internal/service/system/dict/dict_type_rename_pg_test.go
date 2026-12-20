@@ -19,27 +19,27 @@ import (
 func TestDictTypeCodeCanChangeAfterItsEntriesWereDeletedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		code := fmt.Sprintf("rename_dict_%d", snowflake.GenID())
-		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "改编码", Type: code, Status: 1}); err != nil {
+		if err := NewDictTypeService().Create(ctx, &model.DictTypeCreateInput{Name: "改编码", Type: code, Status: 1}); err != nil {
 			return err
 		}
 		typeId, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{Type: code}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		if err := DictData().Edit(ctx, &model.DictDataEditInput{DictType: code, Label: "一级", Value: "1", Status: 1}); err != nil {
+		if err := NewDictDataService().Create(ctx, &model.DictDataCreateInput{DictType: code, Label: "一级", Value: "1", Status: 1}); err != nil {
 			return err
 		}
-		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Id: typeId.Int64(), Name: "改编码", Type: code + "_x", Status: 1}); err == nil {
+		if err := NewDictTypeService().Update(ctx, &model.DictTypeUpdateInput{Id: typeId.Int64(), DictTypeCreateInput: model.DictTypeCreateInput{Name: "改编码", Type: code + "_x", Status: 1}}); err == nil {
 			return fmt.Errorf("a dictionary with active entries must keep its code")
 		}
 		dataId, err := dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{DictType: code}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		if err := DictData().Delete(ctx, []int64{dataId.Int64()}); err != nil {
+		if err := NewDictDataService().Delete(ctx, []int64{dataId.Int64()}); err != nil {
 			return err
 		}
-		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Id: typeId.Int64(), Name: "改编码", Type: code + "_x", Status: 1}); err != nil {
+		if err := NewDictTypeService().Update(ctx, &model.DictTypeUpdateInput{Id: typeId.Int64(), DictTypeCreateInput: model.DictTypeCreateInput{Name: "改编码", Type: code + "_x", Status: 1}}); err != nil {
 			return fmt.Errorf("deleted entries must not block changing the code, got %v", err)
 		}
 		return nil

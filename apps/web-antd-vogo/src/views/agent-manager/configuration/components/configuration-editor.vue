@@ -5,7 +5,11 @@ import { computed, reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { getCertificateAuthoritiesApi, saveAgentConfigurationApi } from '#/api/agent-manager';
+import {
+  createAgentConfigurationApi,
+  getCertificateAuthoritiesApi,
+  updateAgentConfigurationApi,
+} from '#/api/agent-manager';
 import { $t } from '#/locales';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
@@ -78,7 +82,10 @@ async function saveConfiguration() {
   if (!(await validateEditorForm(configurationFormRef.value))) return;
   saving.value = true;
   try {
-    await saveAgentConfigurationApi({ ...configurationForm });
+    const { id: recordId, ...writeFields } = { ...configurationForm };
+    await (recordId
+      ? updateAgentConfigurationApi({ ...writeFields, id: recordId })
+      : createAgentConfigurationApi(writeFields));
     message.success($t('agent-manager.common.saved'));
     configurationEditorOpen.value = false;
     await props.reload();

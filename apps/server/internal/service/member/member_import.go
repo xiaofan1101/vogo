@@ -71,7 +71,7 @@ func existingImportMemberUsernames(ctx context.Context, tenantId string, records
 }
 
 // ImportCSV 逐行新建会员。进程内和每个租户同时运行的导入数有上限；账号已存在的行在写库前直接记失败，不做密码哈希。
-func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
+func (s *MemberService) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
 	release, err := acquireMemberImportSlot(bizctx.TenantIDOrDefault(ctx))
 	if err != nil {
 		return model.CSVImportResult{}, err
@@ -116,7 +116,7 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 			continue
 		}
 
-		err = s.Edit(ctx, &model.MemberEditInput{
+		err = s.Create(ctx, &model.MemberCreateInput{
 			Username: username, Password: password, Phone: record["phone"], Email: record["email"],
 			Nickname: record["nickname"], RealName: record["real_name"], Birthday: record["birthday"],
 			Gender: gender, LevelId: levelId,

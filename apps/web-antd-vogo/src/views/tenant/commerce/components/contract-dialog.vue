@@ -5,7 +5,7 @@ import { reactive, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { saveCommerceContractApi } from '#/api/platform/commerce';
+import { createCommerceContractApi } from '#/api/platform/commerce';
 import { useModalSubmit } from '#/composables/use-modal-submit';
 import { $t } from '#/locales';
 
@@ -44,7 +44,7 @@ watch(open, (value) => {
 });
 
 async function handleContractSave(close: () => void) {
-  await saveCommerceContractApi({ ...contractForm });
+  await createCommerceContractApi({ ...contractForm });
   message.success($t('tenant.commerce.contractSaved'));
   close();
   emit('success');

@@ -49,6 +49,7 @@
   "agent.collected_from_invalid": "L'heure de début de la collecte est invalide.",
   "agent.collected_to_invalid": "L'heure de fin de la collecte est invalide.",
   "agent.configuration_ca_missing": "Sélectionnez d'abord une CA de certificat client pour la configuration de l'Agent.",
+  "agent.configuration_already_exists": "Une configuration d’agent existe déjà pour cet environnement",
   "agent.configuration_id_invalid": "L'ID de la configuration de l'Agent est invalide.",
   "agent.configuration_id_required": "L'ID de la configuration de l'Agent est obligatoire.",
   "agent.configuration_or_environment_unavailable": "La configuration de l'Agent ou l'environnement d'exécution n'existe pas ou est désactivé.",

@@ -13,7 +13,7 @@ import (
 //   - variantRequired：只填必填项，列表接口就是不带筛选的第一页；
 //   - variantFull：可填的都填上，列表接口带上全部筛选条件，覆盖拼条件的分支；
 //   - variantUpdate：编辑接口用列表里的一行当请求体，改回原值；
-//   - variantCreate：编辑接口去掉 id 新建一条，名称、编码这类要唯一的字段换成新值；
+//   - variantCreate：新增接口去掉 id 新建一条，名称、编码这类要唯一的字段换成新值；
 //   - variantRoundTrip：保存接口用同路径读接口返回的对象当请求体，配置原样存回去。
 const (
 	variantRequired  = "required"
@@ -82,9 +82,6 @@ func (b builder) seed() (map[string]any, bool) {
 	case variantUpdate, variantCreate:
 		row := b.h.rowFor(b.op.modulePrefix())
 		if row == nil {
-			if b.variant == variantUpdate {
-				return nil, false
-			}
 			row = map[string]any{}
 		}
 		if b.variant == variantCreate {

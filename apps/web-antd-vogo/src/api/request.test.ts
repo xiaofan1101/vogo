@@ -173,7 +173,7 @@ describe('resolveResponseErrorMessage', () => {
     const fromHeader = resolveResponseErrorMessage(
       'Request failed',
       {
-        config: { url: '/admin/agent-manager/environments/save' },
+        config: { url: '/admin/agent-manager/environments/update' },
         response: {
           data: { code: 30_005, message: 'The runtime environment does not exist.' },
           headers: { 'x-request-id': 'request-1' },
@@ -185,7 +185,7 @@ describe('resolveResponseErrorMessage', () => {
     const unsafe = resolveResponseErrorMessage(
       'Request failed',
       {
-        config: { url: '/admin/agent-manager/environments/save' },
+        config: { url: '/admin/agent-manager/environments/update' },
         response: {
           data: {
             code: 30_005,

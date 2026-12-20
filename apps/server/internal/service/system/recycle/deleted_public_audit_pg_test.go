@@ -24,13 +24,13 @@ func TestDeletedPublicResourceChangesAreHandedToTheOperationLogPostgres(t *testi
 			return err
 		}
 		input := &model.DeletedDataMutationInput{Resource: "tenant:package", Keys: []string{id}}
-		if err := DeletedData().Restore(ctx, input); err != nil {
+		if err := New().Restore(ctx, input); err != nil {
 			return err
 		}
 		if _, err := tx.Ctx(ctx).Exec(`UPDATE public.tenant_package SET deleted_at=now() WHERE id=$1`, id); err != nil {
 			return err
 		}
-		if err := DeletedData().Purge(ctx, input); err != nil {
+		if err := New().Purge(ctx, input); err != nil {
 			return err
 		}
 		changes := f.OperationLog.Changes()

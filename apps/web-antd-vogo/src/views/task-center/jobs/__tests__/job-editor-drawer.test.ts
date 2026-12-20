@@ -24,7 +24,8 @@ vi.mock('@vben/access', () => ({
 vi.mock('#/api/job-center', () => ({
   getJobDetailApi: api.detail,
   getTaskEnvironmentScriptsApi: api.scripts,
-  saveJobApi: api.save,
+  createJobApi: api.save,
+  updateJobApi: api.save,
 }));
 
 const environments: JobCenterApi.TaskEnvironmentOption[] = [

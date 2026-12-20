@@ -24,22 +24,22 @@ func TestJobRetentionFollowsSystemConfigPostgres(t *testing.T) {
 		}
 	})
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
-	if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{
+	if err := systemconfig.New().UpdateSettings(platformCtx, model.ConfigUpdateInput{Values: map[string]string{
 		systemconfig.JobExecutionRetentionDaysKey: "200", systemconfig.JobAlertRetentionDaysKey: "150",
 	}}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Reset: []string{systemconfig.JobExecutionRetentionDaysKey, systemconfig.JobAlertRetentionDaysKey}}); err != nil {
+		if err := systemconfig.New().UpdateSettings(platformCtx, model.ConfigUpdateInput{Reset: []string{systemconfig.JobExecutionRetentionDaysKey, systemconfig.JobAlertRetentionDaysKey}}); err != nil {
 			t.Errorf("reset platform job retention: %v", err)
 		}
 	})
 	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
-	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.JobExecutionRetentionDaysKey: "120"}}); err != nil {
+	if err := systemconfig.New().UpdateSettings(tenantCtx, model.ConfigUpdateInput{Values: map[string]string{systemconfig.JobExecutionRetentionDaysKey: "120"}}); err != nil {
 		t.Fatal(err)
 	}
 	var got jobRetention
-	err := (&Service{}).withTenant(tenantCtx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := (&Service{configSvc: Default().configSvc}).withTenant(tenantCtx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		got, err = jobRetentionForTenantTx(ctx, tx, tenantID)
 		return err

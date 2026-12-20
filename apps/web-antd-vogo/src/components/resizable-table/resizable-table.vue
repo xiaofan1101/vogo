@@ -63,6 +63,7 @@ const props = withDefaults(
     mainTable?: boolean;
     pagination?: TableProps['pagination'];
     scroll?: TableProps['scroll'];
+    size?: TableProps['size'];
     sorting?: ListSorting;
     sortResource?: SortResource;
     sortFields?: string[];
@@ -78,6 +79,7 @@ const props = withDefaults(
     dataSource: undefined,
     loading: false,
     scroll: undefined,
+    size: 'middle',
     // pagination 包含布尔类型，未传时显式启用表格默认分页，只有 false 才关闭。
     pagination: () => ({}),
   },
@@ -288,7 +290,7 @@ onBeforeUnmount(() => unregister?.());
 
 // 表格是 small、middle 尺寸时分页条是小号，按钮和它一样高。
 function paginationSize(): 'middle' | 'small' {
-  return attrs.size === 'small' || attrs.size === 'middle' ? 'small' : 'middle';
+  return props.size === 'small' || props.size === 'middle' ? 'small' : 'middle';
 }
 
 async function exportPage(selectedOnly: boolean) {
@@ -334,6 +336,7 @@ async function exportPage(selectedOnly: boolean) {
       :loading="loading"
       :pagination="pagination"
       :scroll="scroll"
+      :size="size"
       @resize-column="onResizeColumn"
     >
       <template v-for="(_, name) in $slots" #[name]="slotProps">

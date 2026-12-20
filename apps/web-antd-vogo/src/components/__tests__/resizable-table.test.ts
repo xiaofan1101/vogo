@@ -100,6 +100,20 @@ async function nextFrame() {
   await nextTick();
 }
 
+it('uses middle rows by default and restores them after leaving compact mode', async () => {
+  const props = reactive<Record<string, unknown>>({ columns: COLUMNS, pagination: false });
+  const host = await renderPage(props);
+  expect(host.querySelector('.ant-table-middle')).not.toBeNull();
+
+  props.size = 'small';
+  await nextTick();
+  expect(host.querySelector('.ant-table-small')).not.toBeNull();
+
+  props.size = undefined;
+  await nextTick();
+  expect(host.querySelector('.ant-table-middle')).not.toBeNull();
+});
+
 describe('fixed columns', () => {
   async function renderFixedTable(lang: string, start: 'left' | 'right', end: 'left' | 'right') {
     const host = document.createElement('div');
@@ -458,6 +472,7 @@ describe('pagination totals', () => {
     });
     await renderPage(props, {}, host);
     const footer = host.querySelector('.app-table__total');
+    expect(footer?.classList.contains('app-table__total--small')).toBe(true);
     expect(footer?.textContent).toBe('');
     props.loading = false;
     await nextTick();
@@ -467,6 +482,7 @@ describe('pagination totals', () => {
     await nextTick();
     expect(host.querySelectorAll('tbody .ant-table-row')).toHaveLength(2);
     expect(host.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(2);
+    expect(host.querySelector('.ant-pagination-mini')).not.toBeNull();
     expect(host.querySelector('.ant-pagination-total-text')?.textContent).toBe('共 2 条');
     expect(host.contains(footer)).toBe(false);
     const embedded = await renderPage({

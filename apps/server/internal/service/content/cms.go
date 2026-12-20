@@ -381,8 +381,8 @@ func (s *Service) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId 
 		}
 		// 文章和文档同表，调用方必须指明类型：文章接口只列文章，文档接口只列文档。
 		model = model.Where("a.type", articleType)
-		if categoryId > 0 {
-			model = model.Where("a.category_id", categoryId)
+		if !publicOnly && articleType == consts.CmsDocumentType && categoryId > 0 {
+			model = filterDocumentCategoryBranch(model, tenantId, categoryId)
 		}
 		if publicOnly {
 			model = model.Where("a.status", 1)

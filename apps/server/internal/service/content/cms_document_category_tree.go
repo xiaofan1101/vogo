@@ -63,6 +63,20 @@ func documentCategoryPathStatusTx(ctx context.Context, tx gdb.TX, tenantID strin
 	return documentCategoryPathStatus(status, parentPathStatus), nil
 }
 
+// 后台按分类筛选时包含本级和所有下级，停用的分类也能管理。UNION 按 ID 去重，遇到环时递归能终止。
+func filterDocumentCategoryBranch(query *gdb.Model, tenantID string, categoryID int64) *gdb.Model {
+	return query.Where(`a.category_id IN (
+		WITH RECURSIVE branch AS (
+			SELECT id FROM cms_category
+			WHERE tenant_id = ? AND type = ? AND id = ? AND deleted_at IS NULL
+			UNION
+			SELECT c.id FROM cms_category c JOIN branch ON c.pid = branch.id
+			WHERE c.tenant_id = ? AND c.type = ? AND c.deleted_at IS NULL
+		)
+		SELECT id FROM branch
+	)`, tenantID, consts.CmsDocumentType, categoryID, tenantID, consts.CmsDocumentType)
+}
+
 // documentCategoryDescendantsSQL 从分类 $2（它自己的有效状态已经写好）往下沿 pid 走完整枝，按「自己启用且上级有效」
 // 逐个算出下级的有效状态，只改算出来不一样的行。$3、$4 是启用、停用，$5 是文档分类的类型。UNION 去掉重复的行：
 // 数据里有环时走一圈就停。

@@ -57,6 +57,50 @@ func documentSlugs(items []model.CmsArticleItem) []string {
 	return slugs
 }
 
+func TestAdminDocumentListIncludesDescendantCategoriesPostgres(t *testing.T) {
+	ct := bizfixture.NewCommittedTenant(t)
+	root := insertPublicCategory(t, ct.ID, 0, consts.StatusEnabled, 1)
+	child := insertPublicCategory(t, ct.ID, root, consts.StatusEnabled, 1)
+	grandchild := insertPublicCategory(t, ct.ID, child, consts.StatusDisabled, 1)
+	sibling := insertPublicCategory(t, ct.ID, root, consts.StatusEnabled, 2)
+	other := insertPublicCategory(t, ct.ID, 0, consts.StatusEnabled, 2)
+	now := time.Now()
+	insertPublicDocument(t, ct.ID, root, "root", 1, 1, now)
+	insertPublicDocument(t, ct.ID, child, "child", 1, 2, now)
+	insertPublicDocument(t, ct.ID, grandchild, "match-grandchild", 1, 3, now)
+	insertPublicDocument(t, ct.ID, sibling, "match-draft", 0, 4, now)
+	insertPublicDocument(t, ct.ID, other, "match-other", 1, 5, now)
+
+	for _, tc := range []struct {
+		name       string
+		categoryID int64
+		page       int
+		keyword    string
+		status     int
+		total      int
+		slugs      []string
+	}{
+		{"first page", root, 1, "", -1, 4, []string{"root", "child"}},
+		{"second page", root, 2, "", -1, 4, []string{"match-grandchild", "match-draft"}},
+		{"child branch", child, 1, "", -1, 2, []string{"child", "match-grandchild"}},
+		{"disabled leaf", grandchild, 1, "", -1, 1, []string{"match-grandchild"}},
+		{"keyword and status", root, 1, "match", 1, 1, []string{"match-grandchild"}},
+		{"all categories", 0, 1, "match", 1, 2, []string{"match-grandchild", "match-other"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result, err := New().DocumentList(ct.ActorContext(), &model.CmsArticleListInput{
+				CategoryId: tc.categoryID, Page: tc.page, PageSize: 2, Keyword: tc.keyword, Status: tc.status,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := documentSlugs(result.Items); result.Total != tc.total || !slices.Equal(got, tc.slugs) {
+				t.Fatalf("documents = %v (total %d), want %v (total %d)", got, result.Total, tc.slugs, tc.total)
+			}
+		})
+	}
+}
+
 // 门户文档搜索只搜本租户已发布的文档：草稿、已下线的文档和别的租户的文档即使命中关键字也不返回，总数也不算它们。
 func TestPublicDocumentSearchFindsOnlyPublishedDocumentsOfTheTenantPostgres(t *testing.T) {
 	tenantID, _, _ := newPublicDocumentTenants(t)

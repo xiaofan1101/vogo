@@ -585,7 +585,9 @@
   },
   "docs": {
     "addCategory": "Thêm danh mục tài liệu",
+    "addChild": "Thêm danh mục con",
     "addDocument": "Thêm tài liệu",
+    "allDocuments": "Tất cả tài liệu",
     "categories": "Danh mục tài liệu",
     "category": "Danh mục",
     "categoryName": "Tên danh mục",

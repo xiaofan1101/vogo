@@ -585,7 +585,9 @@
   },
   "docs": {
     "addCategory": "문서 분류 추가",
+    "addChild": "하위 분류 추가",
     "addDocument": "문서 추가",
+    "allDocuments": "모든 문서",
     "categories": "문서 분류",
     "category": "분류",
     "categoryName": "분류 이름",

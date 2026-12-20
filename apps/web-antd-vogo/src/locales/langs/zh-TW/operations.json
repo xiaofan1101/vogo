@@ -585,7 +585,9 @@
   },
   "docs": {
     "addCategory": "新增文件分類",
+    "addChild": "新增子分類",
     "addDocument": "新增文件",
+    "allDocuments": "全部文件",
     "categories": "文件分類",
     "category": "分類",
     "categoryName": "分類名稱",

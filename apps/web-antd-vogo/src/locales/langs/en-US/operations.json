@@ -585,7 +585,9 @@
   },
   "docs": {
     "addCategory": "Add document category",
+    "addChild": "Add subcategory",
     "addDocument": "Add document",
+    "allDocuments": "All documents",
     "categories": "Document categories",
     "category": "Category",
     "categoryName": "Category name",

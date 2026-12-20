@@ -585,7 +585,9 @@
   },
   "docs": {
     "addCategory": "إضافة تصنيف مستندات",
+    "addChild": "إضافة تصنيف فرعي",
     "addDocument": "إضافة مستند",
+    "allDocuments": "كل المستندات",
     "categories": "تصنيفات المستندات",
     "category": "التصنيف",
     "categoryName": "اسم التصنيف",

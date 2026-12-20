@@ -233,7 +233,7 @@ describe('list display consistency', () => {
   it('shows manual order only on tables with numeric entry', () => {
     const expectedSortColumnCount: Record<string, number> = {
       'views/cms/article/index.vue': 1,
-      'views/cms/docs/index.vue': 2,
+      'views/cms/docs/document-list.vue': 1,
       'views/config-center/config/use-config-columns.ts': 0,
       'views/member/group/index.vue': 1,
       'views/member/level/index.vue': 0,
@@ -293,7 +293,7 @@ describe('list display consistency', () => {
       'views/agent-manager/environments/index.vue': ['columns'],
       'views/agent-manager/nodes/index.vue': ['columns'],
       'views/cms/article/index.vue': ['columns'],
-      'views/cms/docs/index.vue': ['categoryColumns', 'documentColumns'],
+      'views/cms/docs/document-list.vue': ['documentColumns'],
       'views/config-center/config/use-config-columns.ts': ['appColumns', 'itemColumns'],
       'views/member/group/index.vue': ['columns'],
       'views/member/level/index.vue': ['columns'],

@@ -585,7 +585,9 @@
   },
   "docs": {
     "addCategory": "Tambah kategori dokumen",
+    "addChild": "Tambah subkategori",
     "addDocument": "Tambah dokumen",
+    "allDocuments": "Semua dokumen",
     "categories": "Kategori dokumen",
     "category": "Kategori",
     "categoryName": "Nama kategori",

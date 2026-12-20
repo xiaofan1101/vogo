@@ -585,7 +585,9 @@
   },
   "docs": {
     "addCategory": "เพิ่มหมวดหมู่เอกสาร",
+    "addChild": "เพิ่มหมวดหมู่ย่อย",
     "addDocument": "เพิ่มเอกสาร",
+    "allDocuments": "เอกสารทั้งหมด",
     "categories": "หมวดหมู่เอกสาร",
     "category": "หมวดหมู่",
     "categoryName": "ชื่อหมวดหมู่",

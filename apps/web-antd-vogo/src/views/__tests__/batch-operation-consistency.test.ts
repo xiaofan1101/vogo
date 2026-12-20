@@ -77,7 +77,7 @@ describe('table batch operation consistency', () => {
       'views/agent-manager/environments/index.vue',
       'views/agent-manager/nodes/index.vue',
       'views/cms/article/index.vue',
-      'views/cms/docs/index.vue',
+      'views/cms/docs/document-list.vue',
       'views/config-center/config/index.vue',
       'views/dev/gen/index.vue',
       'views/dev/gen/modules/history-list.vue',

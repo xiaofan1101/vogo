@@ -585,7 +585,9 @@
   },
   "docs": {
     "addCategory": "ドキュメントカテゴリーを追加",
+    "addChild": "サブカテゴリーを追加",
     "addDocument": "ドキュメントを追加",
+    "allDocuments": "すべてのドキュメント",
     "categories": "ドキュメントカテゴリー",
     "category": "カテゴリー",
     "categoryName": "カテゴリー名",

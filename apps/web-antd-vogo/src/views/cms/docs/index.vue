@@ -1,73 +1,159 @@
 <script lang="ts" setup>
-import type { TablePaginationConfig } from 'ant-design-vue';
-
 import type { CmsDocumentApi } from '#/api/cms/document';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
-import { SafeMarkdownBody } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
+import { formatDateTime } from '@vben/utils';
 
+import { useElementSize } from '@vueuse/core';
 import { message, Modal } from 'ant-design-vue';
 
+import { antdDirection } from '#/adapter/antd-config';
 import {
-  createCmsDocumentApi,
   createCmsDocumentCategoryApi,
-  deleteCmsDocumentApi,
   deleteCmsDocumentCategoryApi,
   getCmsDocumentCategoryListApi,
-  getCmsDocumentListApi,
   setCmsDocumentCategoryStatusApi,
-  setCmsDocumentStatusApi,
-  updateCmsDocumentApi,
   updateCmsDocumentCategoryApi,
 } from '#/api/cms/document';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
+import DictTag from '#/components/dict-tag.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
-import ListCreateButton from '#/components/list-create-button.vue';
-import ListPageToolbar from '#/components/list-page-toolbar.vue';
-import ListSearchActions from '#/components/list-search-actions.vue';
 import ManualOrderInput from '#/components/manual-order-input.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
-import TableRowActions from '#/components/table-row-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
-import { useListExport } from '#/composables/use-list-export';
-import { useListQuery } from '#/composables/use-list-query';
 import { useListSorting } from '#/composables/use-list-sorting';
-import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
-import { createActionColumn } from '#/utils/action-column';
-import { createAuditColumns } from '#/utils/audit-columns';
-import { renderDateTimeCell } from '#/utils/date-time-cell';
-import { LIST_WIDTH } from '#/utils/list-column-width';
-import { createManualOrderColumn } from '#/utils/manual-order-column';
+import { formatAuditActor } from '#/utils/audit-columns';
+import { labelValue } from '#/utils/list-text';
 
-import { publicationActions } from '../publication-actions';
+import DocumentList from './document-list.vue';
 
 defineOptions({ name: 'CmsDocument' });
-const { listExport, setListExport } = useListExport();
+
+interface CategoryNode {
+  id: string;
+  name: string;
+  pid?: string;
+  children: CategoryNode[];
+  status?: number;
+  disableCheckbox?: boolean;
+}
+
+const ALL_DOCUMENTS = 'all-documents';
+const { hasAccessByCodes } = useAccess();
+const fields = useFieldAccess('cms:doc-category');
+const canSetStatus = computed(() => hasAccessByCodes(['cms:doc:edit']) && fields.canEdit('status'));
+const canFilter = computed(() => fields.canView('categoryId', 'cms:doc'));
+const canBatch = computed(() => canSetStatus.value || hasAccessByCodes(['cms:doc:delete']));
+const documentList = ref<InstanceType<typeof DocumentList>>();
 const loading = ref(false);
 const saving = ref(false);
 const categoryOpen = ref(false);
-const documentOpen = ref(false);
 const categories = ref<CmsDocumentApi.CategoryItem[]>([]);
-const documents = ref<CmsDocumentApi.DocumentItem[]>([]);
-const listTotal = useListTotal();
-const pagination = reactive({
-  current: 1,
-  pageSize: 10,
-  showTotal: listTotal.text,
-  total: 0,
+const selectedId = ref(ALL_DOCUMENTS);
+const selected = computed(() => categories.value.find((item) => item.id === selectedId.value));
+const expandedKeys = ref<string[]>([ALL_DOCUMENTS]);
+const treeViewport = ref<HTMLElement>();
+const { height: treeHeight } = useElementSize(treeViewport);
+
+function categoryName(item: CmsDocumentApi.CategoryItem) {
+  return fields.canView('name') && item.name ? item.name : $t('operations.docs.category');
+}
+
+// 先建立全部节点再挂到上级。父子可能分在两页，上级不在数据范围内的分类从树的第一层进入。
+const treeData = computed<[CategoryNode]>(() => {
+  const root: CategoryNode = {
+    id: ALL_DOCUMENTS,
+    name: $t('operations.docs.allDocuments'),
+    disableCheckbox: true,
+    children: [],
+  };
+  const nodes = new Map<string, CategoryNode>();
+  for (const item of categories.value) {
+    const { id, pid, status } = item;
+    nodes.set(id, { id, name: categoryName(item), pid, status, children: [] });
+  }
+  for (const node of nodes.values()) {
+    const parent = nodes.get(node.pid ?? '0') ?? root;
+    parent.children.push(node);
+  }
+  return [root];
 });
-const search = reactive({
-  categoryId: undefined as string | undefined,
-  keyword: '',
-  status: undefined as number | undefined,
+
+const {
+  clearSelection: clearCategoryBatchSelection,
+  handleBatchDelete: handleCategoryBatchDelete,
+  handleBatchStatus: handleCategoryBatchStatus,
+  loadingAction: categoryBatchLoadingAction,
+  selectedRowKeys,
+} = useTableBatchSelection<CmsDocumentApi.CategoryItem>({
+  deleteRequest: deleteCmsDocumentCategoryApi,
+  onSuccess: loadCategories,
+  statusRequest: (ids, enabled) => setCmsDocumentCategoryStatusApi(ids, enabled ? 1 : 2),
 });
+
+function checkCategories(value: string[] | { checked: string[] }) {
+  if (loading.value || categoryBatchLoadingAction.value) return;
+  selectedRowKeys.value = Array.isArray(value) ? value : value.checked;
+}
+
+function selectCategory(keys: string[]) {
+  if (keys[0]) selectedId.value = keys[0];
+}
+
+const sorting = useListSorting(loadCategories);
+const sortIcon = computed(() => {
+  if (sorting.params.sortDirection === 'asc') return 'lucide:arrow-up-a-z';
+  if (sorting.params.sortDirection === 'desc') return 'lucide:arrow-down-z-a';
+  return 'lucide:arrow-up-down';
+});
+function sortBySlug() {
+  const direction = sorting.params.sortDirection;
+  if (direction === 'asc') return sorting.change('slug', 'descend');
+  return sorting.change('slug', direction === 'desc' ? null : 'ascend');
+}
+
+const initialized = ref(false);
+async function loadCategories() {
+  const request = sorting.start();
+  loading.value = true;
+  try {
+    const items = new Map<string, CmsDocumentApi.CategoryItem>();
+    const pageSize = 100;
+    for (let page = 1; ; page++) {
+      const data = await getCmsDocumentCategoryListApi({
+        ...sorting.params,
+        page,
+        pageSize,
+        status: -1,
+      });
+      if (!request.current()) return;
+      for (const item of data.items) items.set(item.id, item);
+      if (page * pageSize >= data.total || data.items.length === 0) break;
+    }
+    if (!request.accept()) return;
+    categories.value = [...items.values()];
+    if (!initialized.value) {
+      expandedKeys.value = [
+        ALL_DOCUMENTS,
+        ...treeData.value[0].children.filter((item) => item.children.length).map((item) => item.id),
+      ];
+      initialized.value = true;
+    }
+    if (!selected.value) selectedId.value = ALL_DOCUMENTS;
+    selectedRowKeys.value = selectedRowKeys.value.filter((id) => items.has(String(id)));
+  } finally {
+    if (request.finish()) loading.value = false;
+  }
+}
+
 const categoryForm = reactive({
   id: undefined as string | undefined,
   name: '',
@@ -77,116 +163,8 @@ const categoryForm = reactive({
   sort: undefined as number | undefined,
   status: 1,
 });
-const documentForm = reactive({
-  categoryId: undefined as string | undefined,
-  content: '',
-  id: undefined as string | undefined,
-  seoDescription: '',
-  seoKeywords: '',
-  seoTitle: '',
-  slug: '',
-  sort: undefined as number | undefined,
-  status: 0,
-  summary: '',
-  title: '',
-});
-const { hasAccessByCodes } = useAccess();
-// 发布、下线和修改已发布的文档都要求“发布文档”权限：没有权限时状态不可改，已发布的文档不能编辑。
-const canPublish = computed(() => hasAccessByCodes(['cms:doc:publish']));
-const categoryColumns = computed(() => [
-  {
-    fixed: 'left' as const,
-    dataIndex: 'name',
-    ellipsis: true,
-    title: $t('operations.docs.categoryName'),
-    width: LIST_WIDTH.name,
-  },
-  { dataIndex: 'slug', ellipsis: true, title: $t('operations.docs.slug'), width: 180 },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
-  createManualOrderColumn(),
-  ...createAuditColumns(),
-  createActionColumn(2),
-]);
-const documentColumns = computed(() => [
-  {
-    fixed: 'left' as const,
-    dataIndex: 'title',
-    ellipsis: true,
-    title: $t('operations.docs.documentTitle'),
-    width: 260,
-  },
-  { dataIndex: 'categoryName', ellipsis: true, title: $t('operations.docs.category'), width: 180 },
-  { dataIndex: 'slug', ellipsis: true, title: $t('operations.docs.slug'), width: 180 },
-  {
-    customRender: renderDateTimeCell,
-    dataIndex: 'publishedAt',
-    title: $t('operations.docs.publishedAt'),
-    width: LIST_WIDTH.dateTime,
-  },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
-  createManualOrderColumn(),
-  ...createAuditColumns(),
-  createActionColumn(3),
-]);
-const {
-  clearSelection: clearCategoryBatchSelection,
-  handleBatchDelete: handleCategoryBatchDelete,
-  handleBatchStatus: handleCategoryBatchStatus,
-  loadingAction: categoryBatchLoadingAction,
-  rowSelection: categoryBatchRowSelection,
-  selectedRowKeys: categoryBatchSelectedRowKeys,
-} = useTableBatchSelection<CmsDocumentApi.CategoryItem>({
-  deleteRequest: deleteCmsDocumentCategoryApi,
-  onSuccess: loadData,
-  statusRequest: (ids, enabled) => setCmsDocumentCategoryStatusApi(ids, enabled ? 1 : 2),
-});
-const {
-  clearSelection: clearDocumentBatchSelection,
-  handleBatchAction,
-  allSelected,
-  handleBatchDelete: handleDocumentBatchDelete,
-  loadingAction: documentBatchLoadingAction,
-  rowSelection: documentBatchRowSelection,
-  selectedRowKeys: documentBatchSelectedRowKeys,
-} = useTableBatchSelection<CmsDocumentApi.DocumentItem>({
-  deleteRequest: deleteCmsDocumentApi,
-  onSuccess: loadData,
-});
-const batchActions = computed(() =>
-  publicationActions(canPublish.value, allSelected, (status) =>
-    handleBatchAction((ids) => setCmsDocumentStatusApi(ids, status)),
-  ),
-);
 
-const sorting = useListSorting(loadData);
-async function loadData() {
-  loading.value = true;
-  const sortRequest = sorting.start();
-  try {
-    const listParams = {
-      ...applied.value,
-      page: pagination.current,
-      pageSize: pagination.pageSize,
-    };
-    const [categoryData, documentData] = await Promise.all([
-      getCmsDocumentCategoryListApi({ ...sorting.params, page: 1, pageSize: 100, status: -1 }),
-      getCmsDocumentListApi(listParams),
-    ]);
-    if (!sortRequest.accept()) return;
-    setListExport('document', listParams, documentData);
-
-    categories.value = categoryData.items;
-    documents.value = documentData.items;
-    pagination.total = documentData.total;
-    listTotal.update(documentData, (options) =>
-      getCmsDocumentListApi({ ...listParams, exactTotal: true }, options),
-    );
-  } finally {
-    if (sortRequest.finish()) loading.value = false;
-  }
-}
-
-function editCategory(record?: CmsDocumentApi.CategoryItem) {
+function editCategory(record?: CmsDocumentApi.CategoryItem, pid = '0') {
   Object.assign(
     categoryForm,
     record
@@ -194,7 +172,7 @@ function editCategory(record?: CmsDocumentApi.CategoryItem) {
       : {
           id: undefined,
           name: '',
-          pid: '0',
+          pid,
           remark: '',
           slug: '',
           sort: undefined as number | undefined,
@@ -216,7 +194,11 @@ async function saveCategory() {
       : createCmsDocumentCategoryApi(writeFields));
     categoryOpen.value = false;
     clearCategoryBatchSelection();
-    await loadData();
+    await loadCategories();
+    const parent = writeFields.pid === '0' ? ALL_DOCUMENTS : writeFields.pid;
+    if (!expandedKeys.value.includes(parent)) expandedKeys.value = [...expandedKeys.value, parent];
+    // 改名后右侧的文档行也要显示新的分类名称。
+    if (recordId) await documentList.value?.refresh();
   } finally {
     saving.value = false;
   }
@@ -224,12 +206,12 @@ async function saveCategory() {
 function removeCategory(record: CmsDocumentApi.CategoryItem) {
   Modal.confirm({
     title: $t('operations.common.confirm'),
-    content: $t('operations.docs.deleteCategoryConfirm', { name: record.name }),
+    content: $t('operations.docs.deleteCategoryConfirm', { name: categoryName(record) }),
     async onOk() {
       await deleteCmsDocumentCategoryApi([record.id]);
       // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
       clearCategoryBatchSelection();
-      await loadData();
+      await loadCategories();
     },
   });
 }
@@ -240,306 +222,181 @@ async function changeCategoryStatus(record: CmsDocumentApi.CategoryItem, checked
   message.success($t('operations.common.operationSuccess'));
 }
 
-function editDocument(record?: CmsDocumentApi.DocumentItem) {
-  Object.assign(
-    documentForm,
-    record
-      ? { ...record }
-      : {
-          categoryId: undefined,
-          content: '',
-          id: undefined,
-          seoDescription: '',
-          seoKeywords: '',
-          seoTitle: '',
-          slug: '',
-          sort: undefined as number | undefined,
-          status: 0,
-          summary: '',
-          title: '',
-        },
-  );
-  documentOpen.value = true;
-}
-async function saveDocument() {
-  if (!documentForm.categoryId || !documentForm.title.trim()) {
-    message.warning($t('operations.common.completeRequired'));
-    return;
-  }
-  saving.value = true;
-  try {
-    const { id: recordId, ...writeFields } = documentForm;
-    await (recordId
-      ? updateCmsDocumentApi({ ...writeFields, id: recordId })
-      : createCmsDocumentApi(writeFields));
-    message.success($t('operations.common.operationSuccess'));
-    documentOpen.value = false;
-    await refresh();
-  } finally {
-    saving.value = false;
-  }
-}
-function removeDocument(record: CmsDocumentApi.DocumentItem) {
-  Modal.confirm({
-    title: $t('operations.common.confirm'),
-    content: $t('operations.docs.deleteDocumentConfirm', { title: record.title }),
-    async onOk() {
-      await deleteCmsDocumentApi([record.id]);
-      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
-      clearDocumentBatchSelection();
-      await loadData();
-    },
-  });
-}
-async function changeStatus(record: CmsDocumentApi.DocumentItem, status: number) {
-  await setCmsDocumentStatusApi([record.id], status);
-  await refresh();
-}
-function statusLabel(status: number) {
-  if (status === 1) return $t('operations.docs.published');
-  if (status === 2) return $t('operations.common.disabled');
-  return $t('operations.docs.draft');
-}
-
-const {
-  applied,
-  refresh,
-  search: handleDocumentSearch,
-} = useListQuery({
-  filters: () => search,
-  load: loadData,
-  pagination,
-  clearSelection: clearDocumentBatchSelection,
-});
-
-function handleDocumentReset() {
-  search.categoryId = undefined;
-  search.keyword = '';
-  search.status = undefined;
-  handleDocumentSearch();
-}
-
-onMounted(loadData);
-
 function clearBatchSelections() {
   clearCategoryBatchSelection();
-  clearDocumentBatchSelection();
+  documentList.value?.clearSelection();
 }
 
-useFieldAccess('cms:doc');
+function refreshAll() {
+  return Promise.all([loadCategories(), documentList.value?.refresh()]);
+}
+
+onMounted(loadCategories);
+// 使正在读取的分类页失效，卸载后不再继续请求下一页。
+onBeforeUnmount(() => sorting.reset());
 </script>
 
 <template>
   <BusinessDataView
-    :list-export="listExport"
+    fill
     :title="$t('operations.docs.title')"
     resource="cms:doc"
     :resources="['cms:doc', 'cms:doc-category']"
-    @restored="loadData"
+    @restored="refreshAll"
     @open-deleted="clearBatchSelections"
   >
-    <div v-access:code="'cms:doc:list'">
-      <div class="docs-layout">
-        <aside class="docs-categories">
-          <!-- 左栏窄，标题和新增放一行，批量操作单独一行，避免按钮折行后顺序错乱。 -->
-          <div class="mb-3 flex h-8 items-center justify-between gap-2">
-            <strong>{{ $t('operations.docs.categories') }}</strong>
-            <a-button v-access:code="'cms:doc:add'" type="primary" @click="editCategory()">
+    <div v-access:code="'cms:doc:list'" class="docs-layout list-page-split">
+      <aside class="docs-categories">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <strong>{{ $t('operations.docs.categories') }}</strong>
+          <div class="flex items-center gap-1">
+            <a-button
+              v-if="fields.canView('slug')"
+              type="text"
+              size="small"
+              :title="labelValue($t('operations.common.sort'), $t('operations.docs.slug'))"
+              :disabled="loading"
+              @click="sortBySlug"
+            >
+              <template #icon>
+                <IconifyIcon :icon="sortIcon" />
+              </template>
+            </a-button>
+            <a-button
+              v-access:code="'cms:doc:add'"
+              type="primary"
+              size="small"
+              @click="editCategory()"
+            >
               {{ $t('operations.common.add') }}
             </a-button>
           </div>
-          <div class="mb-4 flex flex-wrap items-center gap-2">
-            <TableBatchActions
-              allow-delete
-              allow-status
-              delete-access-code="cms:doc:delete"
-              :loading-action="categoryBatchLoadingAction"
-              :selected-count="categoryBatchSelectedRowKeys.length"
-              status-access-code="cms:doc:edit"
-              @clear="clearCategoryBatchSelection"
-              @delete="handleCategoryBatchDelete"
-              @disable="handleCategoryBatchStatus(false)"
-              @enable="handleCategoryBatchStatus(true)"
-            />
+        </div>
+        <a-config-provider v-if="canBatch" :direction="antdDirection" component-size="small">
+          <TableBatchActions
+            class="mb-3"
+            allow-delete
+            :allow-status="canSetStatus"
+            delete-access-code="cms:doc:delete"
+            :busy="loading"
+            :loading-action="categoryBatchLoadingAction"
+            :selected-count="selectedRowKeys.length"
+            status-access-code="cms:doc:edit"
+            @clear="clearCategoryBatchSelection"
+            @delete="handleCategoryBatchDelete"
+            @disable="handleCategoryBatchStatus(false)"
+            @enable="handleCategoryBatchStatus(true)"
+          />
+        </a-config-provider>
+        <div ref="treeViewport" class="docs-categories__body">
+          <a-spin :spinning="loading" wrapper-class-name="h-full">
+            <a-tree
+              v-if="initialized"
+              :height="treeHeight || undefined"
+              :item-height="36"
+              :checkable="canBatch"
+              check-strictly
+              :checked-keys="selectedRowKeys"
+              @check="checkCategories"
+              :selected-keys="[selectedId]"
+              @select="selectCategory"
+              v-model:expanded-keys="expandedKeys"
+              :tree-data="treeData"
+              :field-names="{ key: 'id', title: 'name', children: 'children' }"
+              block-node
+            >
+              <template #title="node">
+                <div class="flex min-h-8 min-w-0 items-center gap-1">
+                  <span
+                    class="truncate"
+                    :class="{
+                      'text-muted-foreground': fields.canView('status') && node.status === 2,
+                    }"
+                    :title="node.name"
+                    >{{ node.name }}</span
+                  >
+                  <a-button
+                    v-if="node.id !== ALL_DOCUMENTS"
+                    v-access:code="'cms:doc:add'"
+                    class="ms-auto"
+                    type="text"
+                    size="small"
+                    :aria-label="$t('operations.docs.addChild')"
+                    @click.stop="editCategory(undefined, node.id)"
+                    >+</a-button
+                  >
+                </div>
+              </template>
+            </a-tree>
+          </a-spin>
+        </div>
+      </aside>
+      <section class="docs-documents">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex min-w-0 flex-wrap items-center gap-3">
+            <h3 class="m-0 break-all text-base font-semibold">
+              {{ selected ? categoryName(selected) : $t('operations.docs.allDocuments') }}
+            </h3>
+            <span
+              v-if="selected && fields.canView('status')"
+              class="inline-flex items-center gap-2"
+            >
+              {{ $t('operations.common.status') }}
+              <TableStatusSwitch
+                v-if="canSetStatus"
+                :key="selected.id"
+                :checked="selected.status === 1"
+                :request="(checked: boolean) => changeCategoryStatus(selected!, checked)"
+              />
+              <DictTag v-else type="sys_common_status" :value="selected.status" />
+            </span>
           </div>
-          <a-table
-            :sorting="sorting"
-            sort-resource="docCategory"
-            :scroll="{ x: 'max-content' }"
-            :columns="categoryColumns"
-            :data-source="categories"
-            :loading="loading"
-            :pagination="false"
-            :row-selection="categoryBatchRowSelection"
-            row-key="id"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'status'">
-                <TableStatusSwitch
-                  v-access:code="'cms:doc:edit'"
-                  :checked="record.status === 1"
-                  :request="(checked: boolean) => changeCategoryStatus(record, checked)"
-                />
-              </template>
-              <TableRowActions
-                v-else-if="column.key === 'action'"
-                :items="[
-                  {
-                    key: 'editCategory',
-                    label: $t('operations.common.edit'),
-                    access: 'cms:doc:edit',
-                    run: () => editCategory(record),
-                  },
-                  {
-                    key: 'removeCategory',
-                    label: $t('operations.common.delete'),
-                    access: 'cms:doc:delete',
-                    danger: true,
-                    run: () => removeCategory(record),
-                  },
-                ]"
-              />
-            </template>
-          </a-table>
-        </aside>
-        <section class="docs-documents">
-          <ListPageToolbar class="mb-4">
-            <template #search>
-              <a-form layout="inline" @submit.prevent="handleDocumentSearch">
-                <a-form-item :label="$t('listFilter.keyword')">
-                  <a-input v-model:value="search.keyword" allow-clear />
-                </a-form-item>
-                <a-form-item :label="$t('operations.docs.category')">
-                  <a-select
-                    v-model:value="search.categoryId"
-                    allow-clear
-                    :placeholder="$t('listFilter.all')"
-                    style="width: 160px"
-                  >
-                    <a-select-option v-for="item in categories" :key="item.id" :value="item.id">
-                      {{ item.name }}
-                    </a-select-option>
-                  </a-select>
-                </a-form-item>
-                <a-form-item :label="$t('listFilter.status')">
-                  <a-select
-                    v-model:value="search.status"
-                    allow-clear
-                    :placeholder="$t('listFilter.all')"
-                    style="width: 130px"
-                  >
-                    <a-select-option :value="0">{{ $t('operations.docs.draft') }}</a-select-option>
-                    <a-select-option :value="1">
-                      {{ $t('operations.docs.published') }}
-                    </a-select-option>
-                    <a-select-option :value="2">
-                      {{ $t('operations.common.disabled') }}
-                    </a-select-option>
-                  </a-select>
-                </a-form-item>
-                <a-form-item>
-                  <ListSearchActions
-                    :loading="loading"
-                    @reset="handleDocumentReset"
-                    @refresh="refresh"
-                  />
-                </a-form-item>
-              </a-form>
-            </template>
-            <template #actions>
-              <ListCreateButton v-access:code="'cms:doc:add'" @click="editDocument()">
-                {{ $t('operations.docs.addDocument') }}
-              </ListCreateButton>
-            </template>
-            <template #batch>
-              <TableBatchActions
-                allow-delete
-                delete-access-code="cms:doc:delete"
-                :busy="loading"
-                :actions="batchActions"
-                :loading-action="documentBatchLoadingAction"
-                :selected-count="documentBatchSelectedRowKeys.length"
-                @clear="clearDocumentBatchSelection"
-                @delete="handleDocumentBatchDelete"
-              />
-            </template>
-          </ListPageToolbar>
-
-          <a-table
-            :scroll="{ x: 'max-content' }"
-            :columns="documentColumns"
-            :data-source="documents"
-            :loading="loading"
-            :pagination="pagination"
-            :row-selection="documentBatchRowSelection"
-            row-key="id"
-            @change="
-              (page: TablePaginationConfig) => {
-                pagination.current = page.current ?? 1;
-                pagination.pageSize = page.pageSize ?? pagination.pageSize;
-                loadData();
-              }
-            "
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'status'">
-                <a-tag :color="record.status === 1 ? 'green' : 'default'">
-                  {{ statusLabel(record.status) }}
-                </a-tag>
-              </template>
-              <template v-else-if="column.key === 'action'">
-                <TableRowActions>
-                  <a-button
-                    v-if="record.status !== 1 || canPublish"
-                    v-access:code="'cms:doc:edit'"
-                    size="small"
-                    type="link"
-                    @click="editDocument(record)"
-                  >
-                    {{ $t('operations.common.edit') }}
-                  </a-button>
-                  <a-dropdown v-access:code="'cms:doc:publish'">
-                    <a-button size="small" type="link">
-                      {{ $t('operations.docs.changeStatus') }}
-                    </a-button>
-                    <template #overlay>
-                      <a-menu>
-                        <a-menu-item
-                          :disabled="record.status === 0"
-                          @click="changeStatus(record, 0)"
-                        >
-                          {{ $t('operations.docs.draft') }}
-                        </a-menu-item>
-                        <a-menu-item
-                          :disabled="record.status === 1"
-                          @click="changeStatus(record, 1)"
-                        >
-                          {{ $t('operations.docs.published') }}
-                        </a-menu-item>
-                        <a-menu-item
-                          :disabled="record.status !== 1"
-                          @click="changeStatus(record, 2)"
-                        >
-                          {{ $t('operations.common.disabled') }}
-                        </a-menu-item>
-                      </a-menu>
-                    </template>
-                  </a-dropdown>
-                  <a-button
-                    v-access:code="'cms:doc:delete'"
-                    danger
-                    size="small"
-                    type="link"
-                    @click="removeDocument(record)"
-                  >
-                    {{ $t('operations.common.delete') }}
-                  </a-button>
-                </TableRowActions>
-              </template>
-            </template>
-          </a-table>
-        </section>
-      </div>
+          <a-space v-if="selected">
+            <a-button v-access:code="'cms:doc:edit'" @click="editCategory(selected)">
+              {{ $t('operations.common.edit') }}
+            </a-button>
+            <a-button v-access:code="'cms:doc:delete'" danger @click="removeCategory(selected)">
+              {{ $t('operations.common.delete') }}
+            </a-button>
+          </a-space>
+        </div>
+        <div
+          v-if="selected"
+          class="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground"
+        >
+          <span v-if="fields.canView('slug')" class="break-all">{{
+            labelValue($t('operations.docs.slug'), selected.slug)
+          }}</span>
+          <span v-if="fields.canView('sort')">{{
+            labelValue($t('operations.common.sort'), selected.sort)
+          }}</span>
+          <span v-if="fields.canView('createdByName')">{{
+            labelValue(
+              $t('operations.common.createdBy'),
+              formatAuditActor(selected.createdBy, selected.createdByName),
+            )
+          }}</span>
+          <span v-if="fields.canView('createdAt')">{{
+            labelValue($t('operations.common.createdAt'), formatDateTime(selected.createdAt))
+          }}</span>
+          <span v-if="fields.canView('updatedByName')">{{
+            labelValue(
+              $t('operations.common.updatedBy'),
+              formatAuditActor(selected.updatedBy, selected.updatedByName),
+            )
+          }}</span>
+          <span v-if="fields.canView('updatedAt')">{{
+            labelValue($t('operations.common.updatedAt'), formatDateTime(selected.updatedAt))
+          }}</span>
+        </div>
+        <h4 v-if="selected && !canFilter" class="mb-3">{{ $t('operations.docs.allDocuments') }}</h4>
+        <DocumentList
+          ref="documentList"
+          :categories="categories"
+          :category-id="canFilter ? selected?.id : undefined"
+          @refresh-categories="loadCategories"
+        />
+      </section>
       <FormDrawer
         v-model:open="categoryOpen"
         :confirm-loading="saving"
@@ -561,108 +418,32 @@ useFieldAccess('cms:doc');
                   :key="item.id"
                   :value="item.id"
                 >
-                  {{ item.name }}
+                  {{ categoryName(item) }}
                 </a-select-option>
               </a-select>
             </a-form-item>
-            <a-form-item :label="$t('operations.docs.categoryName')" required>
+            <a-form-item :label="$t('operations.docs.categoryName')" data-field="name" required>
               <a-input v-model:value="categoryForm.name" />
             </a-form-item>
-            <a-form-item :label="$t('operations.docs.slug')">
+            <a-form-item :label="$t('operations.docs.slug')" data-field="slug">
               <a-input v-model:value="categoryForm.slug" />
             </a-form-item>
             <ManualOrderInput v-model:value="categoryForm.sort" />
-            <a-form-item :label="$t('operations.common.status')">
+            <a-form-item :label="$t('operations.common.status')" data-field="status">
               <DictSelect
                 v-model:value="categoryForm.status"
                 type="sys_common_status"
                 value-type="number"
               />
             </a-form-item>
-            <a-form-item class="field-wide" :label="$t('operations.common.remark')">
+            <a-form-item
+              class="field-wide"
+              :label="$t('operations.common.remark')"
+              data-field="remark"
+            >
               <a-textarea v-model:value="categoryForm.remark" />
             </a-form-item>
           </FormSection>
-        </a-form>
-      </FormDrawer>
-      <FormDrawer
-        v-model:open="documentOpen"
-        :confirm-loading="saving"
-        :title="
-          documentForm.id ? $t('operations.docs.editDocument') : $t('operations.docs.addDocument')
-        "
-        @ok="saveDocument"
-        icon="lucide:book-open"
-        width="min(1100px, 100vw)"
-      >
-        <a-form layout="vertical">
-          <a-row :gutter="16">
-            <a-col :sm="12" :xs="24">
-              <a-form-item :label="$t('operations.docs.documentTitle')" required>
-                <a-input v-model:value="documentForm.title" />
-              </a-form-item>
-            </a-col>
-            <a-col :sm="6" :xs="12">
-              <a-form-item :label="$t('operations.docs.category')" required>
-                <a-select v-model:value="documentForm.categoryId">
-                  <a-select-option
-                    v-for="item in categories.filter((category) => category.status === 1)"
-                    :key="item.id"
-                    :value="item.id"
-                  >
-                    {{ item.name }}
-                  </a-select-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-            <a-col :sm="6" :xs="12">
-              <a-form-item :label="$t('operations.common.status')">
-                <a-select v-model:value="documentForm.status" :disabled="!canPublish">
-                  <a-select-option :value="0">{{ $t('operations.docs.draft') }}</a-select-option>
-                  <a-select-option :value="1">
-                    {{ $t('operations.docs.published') }}
-                  </a-select-option>
-                  <a-select-option :value="2">
-                    {{ $t('operations.common.disabled') }}
-                  </a-select-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-          </a-row>
-          <ManualOrderInput v-model:value="documentForm.sort" />
-          <a-form-item :label="$t('operations.docs.slug')">
-            <a-input v-model:value="documentForm.slug" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.docs.summary')">
-            <a-textarea v-model:value="documentForm.summary" :rows="2" />
-          </a-form-item>
-          <a-row :gutter="16">
-            <a-col :sm="12" :xs="24">
-              <a-form-item :label="$t('operations.docs.markdown')">
-                <a-textarea v-model:value="documentForm.content" :rows="20" />
-              </a-form-item>
-            </a-col>
-            <a-col :sm="12" :xs="24">
-              <a-form-item :label="$t('operations.common.preview')">
-                <article class="prose h-[480px] max-w-none overflow-auto rounded border p-4">
-                  <SafeMarkdownBody :content="documentForm.content" />
-                </article>
-              </a-form-item>
-            </a-col>
-          </a-row>
-          <a-collapse>
-            <a-collapse-panel key="seo" :header="$t('operations.docs.seo')">
-              <a-form-item :label="$t('operations.docs.seoTitle')">
-                <a-input v-model:value="documentForm.seoTitle" />
-              </a-form-item>
-              <a-form-item :label="$t('operations.docs.seoKeywords')">
-                <a-input v-model:value="documentForm.seoKeywords" />
-              </a-form-item>
-              <a-form-item :label="$t('operations.docs.seoDescription')">
-                <a-textarea v-model:value="documentForm.seoDescription" />
-              </a-form-item>
-            </a-collapse-panel>
-          </a-collapse>
         </a-form>
       </FormDrawer>
     </div>
@@ -672,30 +453,64 @@ useFieldAccess('cms:doc');
 <style scoped>
 .docs-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: clamp(260px, 21vw, 320px) minmax(0, 1fr);
   gap: 24px;
 }
 
-.docs-categories {
-  min-width: 0;
-  padding-inline-end: 24px;
-  border-inline-end: 1px solid var(--ant-color-border-secondary);
-}
-
+.docs-categories,
 .docs-documents {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.docs-categories {
+  padding-inline-end: 20px;
+  border-inline-end: 1px solid hsl(var(--border));
+}
+
+.docs-categories__body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.docs-categories :deep(.ant-tree-node-content-wrapper),
+.docs-categories :deep(.ant-tree-title) {
   min-width: 0;
 }
 
-@media (max-width: 1200px) {
+.docs-categories :deep(.ant-tree-title) {
+  display: block;
+}
+
+@media (width > 900px) {
+  .docs-layout {
+    flex: 1 0 var(--list-min-height);
+    grid-template-rows: minmax(0, 1fr);
+    height: 0;
+  }
+
+  .docs-documents {
+    --list-min-height: 144px;
+
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (width <= 900px) {
   .docs-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .docs-categories {
-    padding-inline-end: 0;
-    padding-bottom: 24px;
+    height: 280px;
+    padding-bottom: 16px;
     border-inline-end: 0;
-    border-bottom: 1px solid var(--ant-color-border-secondary);
+    border-bottom: 1px solid hsl(var(--border));
   }
 }
 </style>

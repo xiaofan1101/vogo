@@ -585,7 +585,9 @@
   },
   "docs": {
     "addCategory": "Belge kategorisi ekle",
+    "addChild": "Alt kategori ekle",
     "addDocument": "Belge ekle",
+    "allDocuments": "Tüm belgeler",
     "categories": "Belge kategorileri",
     "category": "Kategori",
     "categoryName": "Kategori adı",

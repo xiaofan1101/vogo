@@ -37,10 +37,12 @@ func TestNotificationsUseOldContactsOnlyAfterCommitPostgres(t *testing.T) {
 		orig := deliver
 		defer func() { deliver = orig }()
 		deliver = func(_ context.Context, d delivery) { sent <- d }
-		ctx, commit := tenancy.WithAfterCommitHooks(ctx)
 		rollback := errors.New("failure after notice")
-		apply := func(failure error) error {
-			return tx.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		// 每次调用模拟一个请求，和请求中间件一样各用一份提交后动作列表：列表执行过后就算已提交，再登记的动作会立即执行。
+		apply := func(failure error) (commit func(), err error) {
+			ctx, runAfterCommit := tenancy.WithAfterCommitHooks(ctx)
+			commit = func() { runAfterCommit(ctx) }
+			return commit, tx.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 				return Write(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 					if err := ProtectContactsTx(ctx, tx, tenant, f.Actor, oldMail, oldPhone, newMail, oldPhone); err != nil {
 						return err
@@ -52,22 +54,24 @@ func TestNotificationsUseOldContactsOnlyAfterCommitPostgres(t *testing.T) {
 				})
 			})
 		}
-		if err := apply(rollback); !errors.Is(err, rollback) {
+		// 写入回滚而请求照常提交：回滚的那次写入登记的通知不能发出去。
+		commit, err := apply(rollback)
+		if !errors.Is(err, rollback) {
 			return fmt.Errorf("rollback: %v", err)
 		}
 		if n, e := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: f.Actor}).Count(); e != nil || n != 0 {
 			return fmt.Errorf("rolled back notice: %d, %v", n, e)
 		}
-		commit(ctx)
-		if err := apply(nil); err != nil {
+		commit()
+		if commit, err = apply(nil); err != nil {
 			return err
 		}
 		select {
 		case <-sent:
-			return errors.New("delivery before commit")
+			return errors.New("delivery of a rolled back change or before commit")
 		default:
 		}
-		commit(ctx)
+		commit()
 		select {
 		case d := <-sent:
 			if d.kind != contactChanged || d.Email != oldMail || d.Phone != oldPhone || d.language() != i18n.EnUS {

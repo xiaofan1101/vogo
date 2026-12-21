@@ -16,7 +16,7 @@ type afterCommitHooks struct {
 }
 
 // WithAfterCommitHooks 给请求上下文挂上提交后动作列表，返回执行这些动作的函数，由请求事务在提交成功后调用；
-// 回滚时不调用，动作随之丢弃。
+// 回滚时不调用，动作随之丢弃。每个事务单独挂一份：执行过的列表算已提交，下一个事务再用它，登记的动作会在提交前就执行。
 func WithAfterCommitHooks(ctx context.Context) (context.Context, func(context.Context)) {
 	hooks := &afterCommitHooks{}
 	return context.WithValue(ctx, afterCommitKey{}, hooks), func(ctx context.Context) {

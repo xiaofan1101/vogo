@@ -16,8 +16,8 @@ import (
 func TestDefaultLegalTemplatesArePinnedToTheirVersion(t *testing.T) {
 	const pinnedVersion = "2026-12-04T00:00:00Z"
 	pinned := map[string]string{
-		"user-agreement": "080facc539aa41d1939f7a492063da0e815fff20148524ec8fc44f3f2d2f3ee3",
-		"privacy-policy": "a724306865b6ef75e3097a3fe71af378507b1c869dd8f98c7dbe3c566de4693c",
+		"user-agreement":      "080facc539aa41d1939f7a492063da0e815fff20148524ec8fc44f3f2d2f3ee3",
+		"privacy-policy":      "a724306865b6ef75e3097a3fe71af378507b1c869dd8f98c7dbe3c566de4693c",
 		"developer-agreement": "9c40503ac0e9bba0a2442aca24bd6283b0fc6eef0b9c573dd9ae6c5c0a2f8555",
 	}
 	for name, content := range map[string]string{"user-agreement": defaultUserAgreement, "privacy-policy": defaultPrivacyPolicy,

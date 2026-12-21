@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	openapiv1 "vogo/api/admin/system/openapi/v1"
 	appsv1 "vogo/api/admin/system/apps/v1"
 	apptokensv1 "vogo/api/admin/system/apptokens/v1"
+	openapiv1 "vogo/api/admin/system/openapi/v1"
 	"vogo/internal/model"
 )
 

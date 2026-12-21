@@ -41,6 +41,8 @@
   "cron.seed.cleanExpiredLogs_remark": "Membersihkan log admin, anggota, dan SMS secara bertahap sesuai pengaturan setiap tenant.",
   "cron.seed.export_task_process": "Pemrosesan ekspor asinkron",
   "cron.seed.export_task_process_remark": "Mengambil dan memproses tugas ekspor tenant yang tertunda.",
+  "cron.seed.member_deleted_release": "Lepaskan anggota yang dihapus setelah masa tenggang",
+  "cron.seed.member_deleted_release_remark": "Melepaskan nama akun, nomor telepon kontak, nomor ponsel masuk, dan akun pihak ketiga milik anggota yang dihapus 30 hari lalu atau lebih agar dapat dipakai untuk mendaftar lagi; catatan anggota tetap disimpan dan masih dapat dipulihkan dari tempat sampah jika nilai aslinya belum dipakai orang lain",
   "cron.seed.monitor_alert_evaluate": "Evaluasi peringatan sistem",
   "cron.seed.monitor_alert_evaluate_remark": "Mengevaluasi aturan telemetri dan host serta memajukan siklus hidup peringatan.",
   "cron.seed.monitor_collect": "Sampling pemantauan host",

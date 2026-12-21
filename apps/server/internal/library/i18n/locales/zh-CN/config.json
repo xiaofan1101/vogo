@@ -121,7 +121,7 @@
   "config.items.member.checkinPoints.name": "每日签到积分",
   "config.items.member.checkinPoints.remark": "会员每日首次签到奖励积分",
   "config.items.member.deletedRetentionYears.name": "删除会员保留年数",
-  "config.items.member.deletedRetentionYears.remark": "本人注销或后台删除的会员保留这么多年，期间资料完整，可以恢复（本人注销的用原来的登录方式重新登录即恢复）；满期后清除个人数据：资料匿名化、积分清零、释放登录手机号和第三方账号，不能再恢复",
+  "config.items.member.deletedRetentionYears.remark": "本人注销或后台删除的会员保留这么多年。删除后 30 天是冷静期：账号名、联系电话和登录方式仍被占用，本人注销的用原来的登录方式重新登录即恢复；满 30 天释放账号名、联系电话、登录手机号和第三方账号，可以重新注册，之后本人不能再登录恢复，商家可在回收站恢复（原值没被别人用上时）；满保留年数后清除个人数据：资料匿名化、积分清零，不能再恢复",
   "config.items.monitor.metricsAddress.name": "指标端点监听地址",
   "config.items.monitor.metricsAddress.remark": "host:port。只让本机 Prometheus 抓取时用 127.0.0.1；让其他机器抓取时填内网地址，并设置指标访问令牌",
   "config.items.monitor.metricsEnabled.name": "开启指标端点",

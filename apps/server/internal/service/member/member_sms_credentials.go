@@ -57,8 +57,8 @@ func memberContactConflictTx(ctx context.Context, tx gdb.TX, tenant, phone strin
 		aliases = append(aliases, strings.TrimPrefix(phone, "+86"))
 	}
 	var existing []entity.TenantMember
-	// 已删除、还没清除个人数据的会员也占用联系电话：保留期内可以恢复，不能让新会员拿走。
-	q := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant}).WhereNot("phone", "").WhereIn("regexp_replace(phone, '[^+0-9]', '', 'g')", aliases).Fields("id").Limit(2).LockUpdate()
+	// 删除不满 30 天的会员也占用联系电话：冷静期内可以恢复，不能让新会员拿走；满 30 天释放后不再占用（uk_tenant_member_phone 同口径）。
+	q := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant}).WhereNot("phone", "").WhereNull("released_at").WhereIn("regexp_replace(phone, '[^+0-9]', '', 'g')", aliases).Fields("id").Limit(2).LockUpdate()
 	if exclude > 0 {
 		q = q.WhereNot("id", exclude)
 	}
@@ -113,7 +113,7 @@ func (s *MemberAuthService) SMSRegister(ctx context.Context, in model.MemberSMSC
 			return memberAuthError("member_auth.sms_code_invalid_or_expired")
 		}
 		var identity entity.TenantMemberPhoneIdentity
-		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, PhoneHash: c.PhoneHash}).WhereNot("status", "unlinked").Fields("id,member_id,status,security_version").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
+		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, PhoneHash: c.PhoneHash}).WhereNot("status", "unlinked").WhereNull("released_at").Fields("id,member_id,status,security_version").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if identity.Id > 0 {

@@ -159,7 +159,7 @@
   "member.password_required_on_create": "创建会员时密码不能为空",
   "member.phone_required": "请输入手机号",
   "member.phone_taken": "联系电话已被其他会员使用",
-  "member.phone_taken_admin": "联系电话已被其他会员使用（含回收站里已删除的会员）",
+  "member.phone_taken_admin": "联系电话已被其他会员使用（含回收站里删除不满 {days} 天的会员）",
   "member.phone_too_long": "手机号不能超过32个字符",
   "member.points_adjust_invalid": "请填写有效的积分调整参数和请求标识",
   "member.points_adjust_out_of_range": "积分余额不足或超过允许范围",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "ID 无效",
   "member.reset_account_required": "请输入账号",
   "member.restore_anonymized": "这个会员删除已满保留年数，个人数据已清除，不能恢复",
+  "member.restore_identity_taken": "这个会员删除已满 {days} 天，原第三方登录账号已释放并被其他会员绑定，不能恢复",
+  "member.restore_login_phone_taken": "这个会员删除已满 {days} 天，原登录手机号已释放并被其他会员使用，不能恢复",
+  "member.restore_phone_taken": "这个会员删除已满 {days} 天，原联系电话已释放并被其他会员使用，不能恢复",
+  "member.restore_username_taken": "这个会员删除已满 {days} 天，原账号名已释放并被其他会员使用，不能恢复",
   "member.session_expired": "会员会话已失效，请重新登录",
   "member.sms_code_expire_invalid": "验证码有效期必须在1到30分钟之间",
   "member.sms_code_expire_required": "请填写验证码有效期",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "系统生成用户ID冲突，请重试",
   "member.username_required": "会员账号不能为空",
   "member.username_taken": "账号名已被占用",
-  "member.username_taken_admin": "账号名已被占用（含回收站里已删除的会员）",
+  "member.username_taken_admin": "账号名已被占用（含回收站里删除不满 {days} 天的会员）",
   "member.username_too_long": "会员账号不能超过100个字符"
 }

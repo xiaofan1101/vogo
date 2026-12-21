@@ -173,7 +173,8 @@ func clearMemberPointsForCleanupTx(ctx context.Context, tx gdb.TX, member entity
 }
 
 // clearMemberSmsLogPhonesTx 清除短信发送记录里这个会员的号码掩码和号码摘要，记录本身保留。发到会员联系电话、
-// 登录手机号（含换绑前的旧号）的记录按号码摘要匹配；会员短信验证发出的记录按验证记录里的发送记录编号匹配。
+// 登录手机号（含换绑前的旧号）的记录按号码摘要匹配，已释放的会员只匹配释放之前发出的；会员短信验证发出的记录按验证记录里的
+// 发送记录编号匹配。
 func clearMemberSmsLogPhonesTx(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 	hashes, err := memberSmsPhoneHashesTx(ctx, tx, member)
 	if err != nil {
@@ -187,7 +188,12 @@ func clearMemberSmsLogPhonesTx(ctx context.Context, tx gdb.TX, member entity.Ten
 	// 号码之外，正文快照和变量里也可能有会员的个人数据（姓名、验证码、地址等），一起清空。
 	cleared := do.SmsSendLog{PhoneMasked: "", PhoneHash: "", TemplateSnapshot: "", Variables: gjson.New(map[string]string{})}
 	if len(hashes) > 0 {
-		if _, err := dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: member.TenantId}).WhereIn("phone_hash", hashes).Data(cleared).Update(); err != nil {
+		byPhone := dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: member.TenantId}).WhereIn("phone_hash", hashes)
+		// 删除满 30 天释放后，这些号码可能已经给了新会员：释放之后发到这些号码的短信不是发给这个会员的，不清。
+		if member.ReleasedAt != nil {
+			byPhone = byPhone.WhereLTE("created_at", member.ReleasedAt)
+		}
+		if _, err := byPhone.Data(cleared).Update(); err != nil {
 			return err
 		}
 	}

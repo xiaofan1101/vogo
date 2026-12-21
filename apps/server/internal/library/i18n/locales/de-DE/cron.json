@@ -41,6 +41,8 @@
   "cron.seed.cleanExpiredLogs_remark": "Bereinigt Admin-, Mitglieder- und SMS-Protokolle stapelweise gemäß den Einstellungen des jeweiligen Mandanten.",
   "cron.seed.export_task_process": "Asynchrone Exportverarbeitung",
   "cron.seed.export_task_process_remark": "Übernimmt und verarbeitet ausstehende Exportaufgaben der Mandanten.",
+  "cron.seed.member_deleted_release": "Gelöschte Mitglieder nach der Bedenkzeit freigeben",
+  "cron.seed.member_deleted_release_remark": "Gibt Kontonamen, Kontakttelefonnummern, Anmelde-Mobilnummern und Drittanbieterkonten von Mitgliedern frei, die vor 30 oder mehr Tagen gelöscht wurden, damit sie für eine neue Registrierung genutzt werden können; die Mitgliedsdatensätze bleiben erhalten und können weiterhin aus dem Papierkorb wiederhergestellt werden, wenn die ursprünglichen Werte nicht vergeben sind",
   "cron.seed.monitor_alert_evaluate": "Auswertung der Systemalarme",
   "cron.seed.monitor_alert_evaluate_remark": "Wertet Telemetrie- und Host-Regeln aus und treibt den Lebenszyklus der Alarme voran.",
   "cron.seed.monitor_collect": "Host-Überwachung (Sampling)",

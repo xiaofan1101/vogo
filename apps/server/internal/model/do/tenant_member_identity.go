@@ -28,4 +28,5 @@ type TenantMemberIdentity struct {
 	LastAuthenticatedAt *gtime.Time //
 	CreatedAt           *gtime.Time //
 	UpdatedAt           *gtime.Time //
+	ReleasedAt          *gtime.Time // 会员删除满 30 天后释放这个第三方账号的时间：释放后不再占用，可以绑定给新会员，回收站恢复会员时没被别人绑定才能恢复；为空表示未释放
 }

@@ -15,6 +15,7 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
+	memberservice "vogo/internal/service/member"
 	monitorservice "vogo/internal/service/monitor"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
@@ -90,6 +91,7 @@ func builtInCronFuncs() map[string]CronFunc {
 		"tenant_archive_purge":      systemmaintenance.PurgeArchivedTenantsCron,
 		"orphan_integrity_scan":     systemmaintenance.ScanOrphanDataCron,
 		"storage_migration_process": systemstorage.ProcessStorageMigrationsCron,
+		"member_deleted_release":    memberservice.ReleaseDeletedMembersCron,
 	}
 }
 
@@ -117,7 +119,7 @@ func (s *CronEngineService) ValidateTask(_ context.Context, invokeTarget, expres
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_collect", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan", "storage_migration_process":
+	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_collect", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan", "storage_migration_process", "member_deleted_release":
 		return true
 	default:
 		return false

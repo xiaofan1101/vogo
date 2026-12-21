@@ -2305,7 +2305,8 @@
         "valid_until",
         "must_change_password",
         "password_change_request_id",
-        "password_changed_at"
+        "password_changed_at",
+        "released_at"
       ],
       "owner": "member:tenant-member",
       "table": "tenant_member"
@@ -9936,6 +9937,20 @@
           "group": "fixed",
           "name": "之前用过的密码的 bcrypt 哈希（JSON 数组",
           "nameEn": "Password history",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "releasedAt",
+          "column": "released_at",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "删除满 30 天后释放账号名、联系电话和登录方式的时间（每日任务写入）",
+          "nameEn": "Released at",
           "output": false,
           "sensitive": false,
           "writable": false

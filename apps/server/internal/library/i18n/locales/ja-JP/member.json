@@ -159,7 +159,7 @@
   "member.password_required_on_create": "会員作成時はパスワードが必須です",
   "member.phone_required": "携帯電話番号を入力してください",
   "member.phone_taken": "この連絡先電話番号は既に別の会員が使用しています",
-  "member.phone_taken_admin": "この連絡先電話番号は既に別の会員が使用しています（ごみ箱内の削除済み会員を含む）",
+  "member.phone_taken_admin": "この連絡先電話番号は既に別の会員が使用しています（ごみ箱内の削除後 {days} 日未満の会員を含む）",
   "member.phone_too_long": "携帯電話番号は32文字以内で入力してください",
   "member.points_adjust_invalid": "有効なポイント調整パラメーターとリクエスト識別子を入力してください",
   "member.points_adjust_out_of_range": "ポイント残高が不足しているか、許容範囲を超えています",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "ID が無効です",
   "member.reset_account_required": "アカウントを入力してください",
   "member.restore_anonymized": "この会員は削除後に保持年数を満了し、個人データが消去されているため、復元できません",
+  "member.restore_identity_taken": "この会員は削除から {days} 日以上経過しており、元の外部ログインアカウントは解放されて別の会員に連携されているため、復元できません",
+  "member.restore_login_phone_taken": "この会員は削除から {days} 日以上経過しており、元のログイン用携帯電話番号は解放されて別の会員が使用しているため、復元できません",
+  "member.restore_phone_taken": "この会員は削除から {days} 日以上経過しており、元の連絡先電話番号は解放されて別の会員が使用しているため、復元できません",
+  "member.restore_username_taken": "この会員は削除から {days} 日以上経過しており、元のアカウント名は解放されて別の会員が使用しているため、復元できません",
   "member.session_expired": "会員セッションの有効期限が切れました。もう一度ログインしてください",
   "member.sms_code_expire_invalid": "認証コードの有効期間は1～30分の範囲で指定してください",
   "member.sms_code_expire_required": "認証コードの有効期間を入力してください",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "システムが生成したユーザー ID が競合しました。もう一度お試しください",
   "member.username_required": "会員アカウントは必須です",
   "member.username_taken": "このアカウント名は既に使用されています",
-  "member.username_taken_admin": "このアカウント名は既に使用されています（ごみ箱内の削除済み会員を含む）",
+  "member.username_taken_admin": "このアカウント名は既に使用されています（ごみ箱内の削除後 {days} 日未満の会員を含む）",
   "member.username_too_long": "会員アカウントは100文字以内で入力してください"
 }

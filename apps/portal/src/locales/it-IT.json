@@ -166,7 +166,7 @@
     "emailChanged": "Email cambiata e verificata.",
     "emailRemoved": "Email rimossa.",
     "deleteTitle": "Chiudi account",
-    "deleteConsequences": "Dopo la chiusura l'account viene disattivato immediatamente e tutti gli accessi non sono più validi. L'account viene conservato per {years} anni con profilo, {points} punti e metodi di accesso invariati: in questo periodo è possibile ripristinarlo accedendo di nuovo con account e password, numero di cellulare o account di terze parti usati in precedenza. Trascorsi {years} anni i dati personali verranno cancellati, i punti azzerati e l'account non potrà più essere ripristinato.",
+    "deleteConsequences": "Dopo la chiusura l'account viene disattivato immediatamente e tutti gli accessi non sono più validi. Accedendo di nuovo entro {days} giorni con account e password, numero di cellulare o account di terze parti usati in precedenza, l'account viene ripristinato con profilo, {points} punti e metodi di accesso invariati. Dopo {days} giorni nome dell'account, numero di cellulare e account di terze parti vengono liberati e possono essere usati per una nuova registrazione, e non potrai più ripristinare l'account da solo. Il record dell'account viene conservato per {years} anni; trascorso questo periodo i dati personali verranno cancellati e i punti azzerati.",
     "deleteBlocked": "L'account ha ancora un saldo di {balance} e non può essere chiuso. Contattare il commerciante per saldare il conto prima di chiudere l'account.",
     "deleteConfirm": "Inserire il nome dell'account attuale {username} per confermare la chiusura",
     "deleteSubmit": "Conferma chiusura dell'account",

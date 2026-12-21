@@ -166,7 +166,7 @@
     "emailChanged": "Correo electrónico cambiado y verificado.",
     "emailRemoved": "Correo electrónico quitado.",
     "deleteTitle": "Eliminar cuenta",
-    "deleteConsequences": "La eliminación surte efecto de inmediato y cierra su sesión en todos los dispositivos. Su cuenta se conserva durante {years} años sin cambios en su perfil, sus {points} puntos y sus métodos de inicio de sesión; si vuelve a iniciar sesión de la misma forma durante ese tiempo, se restaura. Transcurridos {years} años, se borran sus datos personales, se ponen a cero sus puntos y la cuenta ya no se puede restaurar.",
+    "deleteConsequences": "La eliminación surte efecto de inmediato y cierra su sesión en todos los dispositivos. Si vuelve a iniciar sesión de la misma forma en un plazo de {days} días, su cuenta se restaura sin cambios en su perfil, sus {points} puntos y sus métodos de inicio de sesión. Pasados {days} días, su nombre de cuenta, su teléfono y sus cuentas de terceros se liberan y se pueden usar en un nuevo registro, y ya no podrá restaurar la cuenta usted mismo. El registro de la cuenta se conserva durante {years} años; después se borran sus datos personales y se ponen a cero sus puntos.",
     "deleteBlocked": "Su cuenta aún tiene un saldo de {balance}, por lo que no se puede eliminar. Póngase en contacto primero con el comercio para liquidar el saldo.",
     "deleteConfirm": "Introduzca el nombre de su cuenta {username} para confirmar",
     "deleteSubmit": "Eliminar mi cuenta",

@@ -159,7 +159,7 @@
   "member.password_required_on_create": "Masukkan kata sandi saat membuat anggota.",
   "member.phone_required": "Masukkan nomor ponsel Anda.",
   "member.phone_taken": "Nomor ponsel sudah digunakan oleh anggota lain.",
-  "member.phone_taken_admin": "Nomor ponsel sudah digunakan oleh anggota lain (anggota yang dihapus di tempat sampah juga dihitung).",
+  "member.phone_taken_admin": "Nomor ponsel sudah digunakan oleh anggota lain (anggota di tempat sampah yang dihapus kurang dari {days} hari lalu juga dihitung).",
   "member.phone_too_long": "Nomor ponsel tidak boleh lebih dari 32 karakter.",
   "member.points_adjust_invalid": "Masukkan detail penyesuaian poin yang valid dan ID permintaan.",
   "member.points_adjust_out_of_range": "Saldo poin tidak mencukupi atau akan melebihi rentang yang diizinkan.",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "ID tidak valid.",
   "member.reset_account_required": "Masukkan akun Anda.",
   "member.restore_anonymized": "Anggota ini dihapus melewati masa retensi dan data pribadinya telah dihapus, sehingga tidak dapat dipulihkan.",
+  "member.restore_identity_taken": "Anggota ini dihapus setidaknya {days} hari lalu; akun masuk pihak ketiga aslinya sudah dilepaskan dan kini tertaut ke anggota lain, sehingga tidak dapat dipulihkan.",
+  "member.restore_login_phone_taken": "Anggota ini dihapus setidaknya {days} hari lalu; nomor ponsel masuk aslinya sudah dilepaskan dan kini digunakan anggota lain, sehingga tidak dapat dipulihkan.",
+  "member.restore_phone_taken": "Anggota ini dihapus setidaknya {days} hari lalu; nomor telepon kontak aslinya sudah dilepaskan dan kini digunakan anggota lain, sehingga tidak dapat dipulihkan.",
+  "member.restore_username_taken": "Anggota ini dihapus setidaknya {days} hari lalu; nama akun aslinya sudah dilepaskan dan kini digunakan anggota lain, sehingga tidak dapat dipulihkan.",
   "member.session_expired": "Sesi anggota Anda telah kedaluwarsa. Silakan masuk kembali.",
   "member.sms_code_expire_invalid": "Masa berlaku kode harus antara 1 dan 30 menit.",
   "member.sms_code_expire_required": "Masukkan masa berlaku kode.",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "ID pengguna yang dibuat bentrok. Silakan coba lagi.",
   "member.username_required": "Masukkan akun anggota.",
   "member.username_taken": "Nama akun sudah digunakan.",
-  "member.username_taken_admin": "Nama akun sudah digunakan (anggota yang dihapus di tempat sampah juga dihitung).",
+  "member.username_taken_admin": "Nama akun sudah digunakan (anggota di tempat sampah yang dihapus kurang dari {days} hari lalu juga dihitung).",
   "member.username_too_long": "Akun anggota tidak boleh lebih dari 100 karakter."
 }

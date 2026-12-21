@@ -66,6 +66,7 @@ function memberProfile(overrides: Partial<MemberProfile> = {}): MemberProfile {
     avatarUrl: '',
     balance: 0,
     birthday: '',
+    deletedReleaseDays: 30,
     deletedRetentionYears: 10,
     email: '',
     emailChangeAvailable: true,
@@ -293,17 +294,18 @@ describe('member auth panel', () => {
     app.unmount();
   });
 
-  // 注销说明告诉会员账号保留几年、期间重新登录即可恢复；年数来自资料接口（系统配置）。
+  // 注销说明告诉会员几天内重新登录即可恢复、满期释放账号名和手机号、账号保留几年；天数和年数来自资料接口。
   it('shows how long a deleted account is kept and blocks deletion while a balance remains', async () => {
     const { app, host } = await mountPanel(
       true,
-      memberProfile({ balance: 500, deletedRetentionYears: 7, points: 30 }),
+      memberProfile({ balance: 500, deletedReleaseDays: 30, deletedRetentionYears: 7, points: 30 }),
     );
     const zone = host.querySelector('.account-section.danger-zone')!;
     expect(zone.textContent).toContain(
-      interpolate(authCopy.deleteConsequences, { points: 30, years: 7 }),
+      interpolate(authCopy.deleteConsequences, { days: 30, points: 30, years: 7 }),
     );
     expect(zone.textContent).not.toContain('{years}');
+    expect(zone.textContent).not.toContain('{days}');
     expect(zone.textContent).toContain(interpolate(authCopy.deleteBlocked, { balance: 500 }));
     expect(host.querySelector<HTMLOptionElement>('option[value="delete_account"]')!.disabled).toBe(
       true,

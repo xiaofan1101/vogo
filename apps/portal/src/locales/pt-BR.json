@@ -166,7 +166,7 @@
     "emailChanged": "E-mail alterado e verificado.",
     "emailRemoved": "E-mail removido.",
     "deleteTitle": "Excluir conta",
-    "deleteConsequences": "A exclusão entra em vigor imediatamente e encerra sua sessão em todos os dispositivos. Sua conta é mantida por {years} anos, com perfil, {points} pontos e métodos de login inalterados; entrar novamente da mesma forma nesse período a restaura. Após {years} anos, seus dados pessoais são apagados, seus pontos são zerados e a conta não pode mais ser restaurada.",
+    "deleteConsequences": "A exclusão entra em vigor imediatamente e encerra sua sessão em todos os dispositivos. Entrar novamente da mesma forma em até {days} dias restaura sua conta, com perfil, {points} pontos e métodos de login inalterados. Após {days} dias, seu nome de conta, telefone e contas de terceiros são liberados e podem ser usados em um novo cadastro, e você não poderá mais restaurar a conta por conta própria. O registro da conta é mantido por {years} anos; depois disso, seus dados pessoais são apagados e seus pontos são zerados.",
     "deleteBlocked": "Sua conta ainda tem saldo de {balance}, por isso não pode ser excluída. Entre em contato com o comerciante para quitar o saldo primeiro.",
     "deleteConfirm": "Digite o nome da sua conta {username} para confirmar",
     "deleteSubmit": "Excluir minha conta",

@@ -1008,6 +1008,7 @@ CREATE TABLE shared.tenant_member (
     must_change_password boolean NOT NULL DEFAULT false,
     password_change_request_id bigint DEFAULT 0 NOT NULL,
     password_changed_at timestamp with time zone NOT NULL DEFAULT now(),
+    released_at timestamp with time zone,
     CONSTRAINT tenant_member_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_tenant_member_user_id_format CHECK (user_id ~ '^[a-z0-9]{10}$' AND user_id ~ '[a-z]' AND user_id ~ '[0-9]'),
     CONSTRAINT chk_tenant_member_balance_nonnegative CHECK (balance >= 0),
@@ -1018,6 +1019,7 @@ CREATE TABLE shared.tenant_member (
     CONSTRAINT chk_tenant_member_local_credential CHECK(NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
     CONSTRAINT chk_tenant_member_email_verified CHECK (email_verified_at IS NULL OR email <> ''),
     CONSTRAINT chk_tenant_member_anonymized CHECK (anonymized_at IS NULL OR deleted_at IS NOT NULL),
+    CONSTRAINT chk_tenant_member_released CHECK (released_at IS NULL OR deleted_at IS NOT NULL),
     CONSTRAINT chk_tenant_member_password_history CHECK (jsonb_typeof(password_history) = 'array'),
     CONSTRAINT chk_tenant_member_mfa_enabled CHECK (mfa_enabled_at IS NULL OR mfa_secret IS NOT NULL),
     CONSTRAINT chk_tenant_member_mfa_last_used_step CHECK (mfa_last_used_step >= 0),
@@ -1970,9 +1972,9 @@ CREATE INDEX idx_sys_login_log_ip_trgm ON shared.sys_login_log USING gin (ip gin
 CREATE INDEX idx_tenant_member_group ON shared.tenant_member USING btree (tenant_id, group_id, created_at DESC, id DESC) WHERE (group_id IS NOT NULL);
 -- 按等级筛选翻页；不带 deleted_at 条件：删等级时要改回收站里的会员，永久删除前的引用检查也查已删除的会员。分组同理。
 CREATE INDEX idx_tenant_member_level ON shared.tenant_member USING btree (tenant_id, level_id, created_at DESC, id DESC) WHERE (level_id IS NOT NULL);
-CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE ((phone)::text <> ''::text);
+CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE (((phone)::text <> ''::text) AND (released_at IS NULL));
 CREATE UNIQUE INDEX uk_tenant_member_user_id ON shared.tenant_member USING btree (tenant_id, user_id);
-CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btree (tenant_id, lower((username)::text));
+CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btree (tenant_id, lower((username)::text)) WHERE (released_at IS NULL);
 -- 会员列表和 CSV 按用户名、ID 翻页时跳过已删除账号。全表唯一索引仍负责阻止重名。
 CREATE INDEX idx_tenant_member_username_active ON shared.tenant_member USING btree (tenant_id, lower(username), id) WHERE deleted_at IS NULL;
 -- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：会员关键字搜索按编号、账号、昵称、姓名、手机号、邮箱一起查（OR），每一列都要有，否则只能全扫；普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
@@ -1996,6 +1998,9 @@ CREATE INDEX idx_tenant_member_deleted_at ON shared.tenant_member USING btree (t
 -- 清除删除满保留年数的会员（cleanupExpiredDeletedMembers：deleted_at < 截止时间 AND anonymized_at IS NULL，按 deleted_at、id 取一批）：
 -- 只收还没清除的，已清除的会员越积越多也不用逐个跳过。
 CREATE INDEX idx_tenant_member_anonymize_pending ON shared.tenant_member USING btree (tenant_id, deleted_at, id) WHERE ((deleted_at IS NOT NULL) AND (anonymized_at IS NULL));
+-- 每天释放删除满 30 天的会员（releaseDeletedMembersBatch：deleted_at <= 截止时间 AND released_at IS NULL，按 deleted_at、id 取一批）：
+-- 只收还没释放的，已释放的会员越积越多也不用逐个跳过。
+CREATE INDEX idx_tenant_member_release_pending ON shared.tenant_member USING btree (tenant_id, deleted_at, id) WHERE ((deleted_at IS NOT NULL) AND (released_at IS NULL));
 -- 监控总览数活跃会员（last_login_at >= 范围起点）。
 CREATE INDEX idx_tenant_member_last_login ON shared.tenant_member USING btree (tenant_id, last_login_at) WHERE (deleted_at IS NULL);
 -- 按手机号找会员时去掉空格、横线等再比，表达式要和代码里的写法一字不差才用得上。
@@ -2531,11 +2536,12 @@ COMMENT ON COLUMN shared.tenant_member.valid_until IS '账号失效时间';
 COMMENT ON COLUMN shared.tenant_member.must_change_password IS '管理员设置的密码需要本人修改';
 COMMENT ON COLUMN shared.tenant_member.password_change_request_id IS '下次登录改密要求编号，0 表示无要求';
 COMMENT ON COLUMN shared.tenant_member.password_changed_at IS '本地密码最后设置时间';
+COMMENT ON COLUMN shared.tenant_member.released_at IS '删除满 30 天后释放账号名、联系电话和登录方式的时间（每日任务写入）；释放后这几项不再占用，可以给新会员用，记录里仍保留原值，本人登录不能再恢复，回收站恢复时原值没被别人占用才能恢复。为空表示未删除或还在 30 天冷静期内';
 COMMENT ON COLUMN shared.tenant_member.mfa_enabled_at IS '二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）';
 COMMENT ON COLUMN shared.tenant_member.mfa_last_used_step IS '最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）';
 COMMENT ON COLUMN shared.tenant_member.mfa_recovery_codes IS '尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文';
-COMMENT ON INDEX shared.uk_tenant_member_username IS '账号名在租户内唯一，已删除的会员也占用：删除后可以恢复，期间别人不能注册同名账号；保留期满清除个人数据时改为 deleted_用户ID 释放原名';
-COMMENT ON INDEX shared.uk_tenant_member_phone IS '联系电话在租户内唯一，已删除的会员也占用，保留期满清除个人数据时清空释放';
+COMMENT ON INDEX shared.uk_tenant_member_username IS '账号名在租户内唯一，删除不满 30 天的会员也占用（冷静期内可以恢复）；删除满 30 天释放（released_at 不为空）后不再占用，原账号名可以重新注册';
+COMMENT ON INDEX shared.uk_tenant_member_phone IS '联系电话在租户内唯一，删除不满 30 天的会员也占用；删除满 30 天释放（released_at 不为空）后不再占用';
 COMMENT ON TABLE shared.tenant_member_level IS '租户会员等级表';
 COMMENT ON TABLE shared.tenant_member_login_log IS '租户会员登录日志表';
 COMMENT ON COLUMN shared.tenant_member_login_log.location IS '按登录 IP 解析的归属地（国家、省、市），内网地址为“内网”，解析不到时为空';
@@ -3229,7 +3235,8 @@ VALUES
   (809, 'default', 'cron.seed.sms_send_recovery', 'system', 'sms_send_recovery', '0 */5 * * * *', 1, FALSE, 1, 'cron.seed.sms_send_recovery_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (810, 'default', 'cron.seed.tenant_archive_purge', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 1, FALSE, 1, 'cron.seed.tenant_archive_purge_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (811, 'default', 'cron.seed.orphan_integrity_scan', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 1, FALSE, 1, 'cron.seed.orphan_integrity_scan_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (812, 'default', 'cron.seed.storage_migration_process', 'system', 'storage_migration_process', '*/10 * * * * *', 1, FALSE, 1, 'cron.seed.storage_migration_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (812, 'default', 'cron.seed.storage_migration_process', 'system', 'storage_migration_process', '*/10 * * * * *', 1, FALSE, 1, 'cron.seed.storage_migration_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (813, 'default', 'cron.seed.member_deleted_release', 'member', 'member_deleted_release', '0 20 3 * * *', 1, FALSE, 1, 'cron.seed.member_deleted_release_remark', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -3608,9 +3615,11 @@ display_name varchar(100) NOT NULL DEFAULT '',
 credential_cipher text NOT NULL DEFAULT '',
 last_authenticated_at timestamptz,
 created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+released_at timestamptz,
 PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
 COMMENT ON TABLE shared.tenant_member_identity IS '外部身份到本租户会员的强关系；封禁与删除保留拒绝复用标记';
+COMMENT ON COLUMN shared.tenant_member_identity.released_at IS '会员删除满 30 天后释放这个第三方账号的时间：释放后不再占用，可以绑定给新会员，回收站恢复会员时没被别人绑定才能恢复；为空表示未释放';
 
 COMMENT ON COLUMN shared.tenant_member_identity.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
 ALTER TABLE shared.tenant_member_identity ENABLE ROW LEVEL SECURITY;
@@ -3702,9 +3711,11 @@ hash_key_version varchar(64) NOT NULL, phone_masked varchar(32) NOT NULL,
 status varchar(20) NOT NULL DEFAULT 'active' CHECK(status IN ('active','unlinked','blocked','member_deleted')),
 verified_at timestamptz NOT NULL, security_version bigint NOT NULL DEFAULT 1 CHECK(security_version>0),
 created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+released_at timestamptz,
 PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
 COMMENT ON TABLE shared.tenant_member_phone_identity IS '已验证登录手机号强关联；联系资料修改不能改变本表';
+COMMENT ON COLUMN shared.tenant_member_phone_identity.released_at IS '会员删除满 30 天后释放这个登录手机号的时间：释放后不再占用，可以给新会员注册或绑定，回收站恢复会员时没被别人用上才能恢复；为空表示未释放';
 
 COMMENT ON COLUMN shared.tenant_member_phone_identity.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
 ALTER TABLE shared.tenant_member_phone_identity ENABLE ROW LEVEL SECURITY;
@@ -3752,9 +3763,10 @@ ALTER TABLE shared.tenant_member_operation_grant FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_operation_grant ON shared.tenant_member_operation_grant USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_member_oauth_primary ON shared.tenant_member_oauth_provider(tenant_id,provider) WHERE is_primary;
-CREATE UNIQUE INDEX IF NOT EXISTS uk_member_identity_subject ON shared.tenant_member_identity(tenant_id,provider,identity_namespace,subject) WHERE status<>'unlinked';
+-- 删除满 30 天的会员的第三方账号和登录手机号释放（released_at 不为空）后不再占用，见 tenant_member.released_at。
+CREATE UNIQUE INDEX IF NOT EXISTS uk_member_identity_subject ON shared.tenant_member_identity(tenant_id,provider,identity_namespace,subject) WHERE status<>'unlinked' AND released_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_member_identity_account ON shared.tenant_member_identity(tenant_id,member_id,provider,identity_namespace) WHERE status='active';
-CREATE UNIQUE INDEX IF NOT EXISTS uk_member_phone_subject ON shared.tenant_member_phone_identity(tenant_id,phone_hash) WHERE status<>'unlinked';
+CREATE UNIQUE INDEX IF NOT EXISTS uk_member_phone_subject ON shared.tenant_member_phone_identity(tenant_id,phone_hash) WHERE status<>'unlinked' AND released_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_member_phone_account ON shared.tenant_member_phone_identity(tenant_id,member_id) WHERE status='active';
 CREATE INDEX IF NOT EXISTS idx_tenant_member_oauth_flow_expiry ON shared.tenant_member_oauth_flow(tenant_id,expires_at,id);
 CREATE INDEX IF NOT EXISTS idx_tenant_member_qr_session_expiry ON shared.tenant_member_qr_session(tenant_id,expires_at,id);

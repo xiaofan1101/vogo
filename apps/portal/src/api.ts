@@ -125,8 +125,10 @@ export interface MemberProfile {
   status: number;
   registerAt: string;
   registerIp: string;
-  /** 注销后账号保留的年数。 */
+  /** 注销后账号保留的年数，满期后清除个人数据。 */
   deletedRetentionYears: number;
+  /** 注销后的冷静期天数：期间重新登录即恢复，满期释放账号名、手机号和第三方账号。 */
+  deletedReleaseDays: number;
   /** 租户维护中（平台给这个租户设了维护，或平台整体维护）：只能查看、不能修改，页面顶部显示提示条。 */
   tenantInMaintenance: boolean;
 }

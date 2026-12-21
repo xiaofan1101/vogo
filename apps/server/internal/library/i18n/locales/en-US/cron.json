@@ -41,6 +41,8 @@
   "cron.seed.cleanExpiredLogs_remark": "Cleans up admin, member, and SMS logs in batches according to each tenant's settings.",
   "cron.seed.export_task_process": "Asynchronous export processing",
   "cron.seed.export_task_process_remark": "Claims and processes pending tenant export tasks.",
+  "cron.seed.member_deleted_release": "Release deleted members after the cooling-off period",
+  "cron.seed.member_deleted_release_remark": "Releases the account names, contact phone numbers, sign-in phone numbers and third-party accounts of members deleted 30 or more days ago so they can be used to register again; the member records are kept and can still be restored from the recycle bin if the original values have not been taken",
   "cron.seed.monitor_alert_evaluate": "System alert evaluation",
   "cron.seed.monitor_alert_evaluate_remark": "Evaluates telemetry and host rules and advances the alert lifecycle.",
   "cron.seed.monitor_collect": "Host monitoring sampling",

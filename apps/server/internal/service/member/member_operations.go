@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
@@ -471,18 +472,18 @@ func (s *MemberService) CheckinList(ctx context.Context, input *model.MemberChec
 	return output, err
 }
 
-// memberUniqueConflictError 把账号名、联系电话的唯一冲突换成提示。已删除的会员保留期内也占用账号名和联系电话；
+// memberUniqueConflictError 把账号名、联系电话的唯一冲突换成提示。删除不满 30 天的会员也占用账号名和联系电话；
 // 后台提示里说明这一点，方便到回收站查找，会员端只提示被占用。
 func memberUniqueConflictError(err error, admin bool) error {
 	switch {
 	case isUniqueConstraint(err, "uk_tenant_member_username"):
 		if admin {
-			return inputerror.Invalid("member.username_taken_admin")
+			return inputerror.Invalid("member.username_taken_admin", i18n.Params{"days": memberDeletedReleaseDays})
 		}
 		return inputerror.Invalid("member.username_taken")
 	case isUniqueConstraint(err, "uk_tenant_member_phone"):
 		if admin {
-			return inputerror.Invalid("member.phone_taken_admin")
+			return inputerror.Invalid("member.phone_taken_admin", i18n.Params{"days": memberDeletedReleaseDays})
 		}
 		return inputerror.Invalid("member.phone_taken")
 	}

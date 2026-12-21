@@ -41,6 +41,8 @@
   "cron.seed.cleanExpiredLogs_remark": "Limpa em lotes os logs do painel administrativo, de membros e de SMS conforme as configurações de cada locatário.",
   "cron.seed.export_task_process": "Processamento de exportações assíncronas",
   "cron.seed.export_task_process_remark": "Obtém e processa as tarefas de exportação de locatários pendentes.",
+  "cron.seed.member_deleted_release": "Liberar membros excluídos após o período de reflexão",
+  "cron.seed.member_deleted_release_remark": "Libera os nomes de conta, telefones de contato, celulares de login e contas de terceiros de membros excluídos há 30 dias ou mais para que possam ser usados em um novo cadastro; os registros dos membros são mantidos e ainda podem ser restaurados pela Lixeira se os valores originais não estiverem em uso",
   "cron.seed.monitor_alert_evaluate": "Avaliação de alertas do sistema",
   "cron.seed.monitor_alert_evaluate_remark": "Avalia as regras de telemetria e de host e avança o ciclo de vida dos alertas.",
   "cron.seed.monitor_collect": "Amostragem de monitoramento do host",

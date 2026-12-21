@@ -33,6 +33,7 @@ type TenantMemberPhoneIdentityColumns struct {
 	SecurityVersion string //
 	CreatedAt       string //
 	UpdatedAt       string //
+	ReleasedAt      string // 会员删除满 30 天后释放这个登录手机号的时间：释放后不再占用，可以给新会员注册或绑定，回收站恢复会员时没被别人用上才能恢复；为空表示未释放
 }
 
 // tenantMemberPhoneIdentityColumns holds the columns for the table tenant_member_phone_identity.
@@ -49,6 +50,7 @@ var tenantMemberPhoneIdentityColumns = TenantMemberPhoneIdentityColumns{
 	SecurityVersion: "security_version",
 	CreatedAt:       "created_at",
 	UpdatedAt:       "updated_at",
+	ReleasedAt:      "released_at",
 }
 
 // NewTenantMemberPhoneIdentityDao creates and returns a new DAO object for table data access.

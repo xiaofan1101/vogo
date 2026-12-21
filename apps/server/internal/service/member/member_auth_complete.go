@@ -33,13 +33,13 @@ func memberActiveTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (en
 	return m, nil
 }
 
-// memberLoginMemberTx 登录时锁住并取出会员：本人注销、还没清除个人数据的会员可以登录恢复，restore 为 true，
+// memberLoginMemberTx 登录时锁住并取出会员：本人注销、还在 30 天冷静期内的会员可以登录恢复，restore 为 true，
 // 这里还不去掉删除标记，等登录全部完成（开了二次验证的要过第二步）时由 beginMemberLogin、VerifyMfaLogin 恢复；
-// 后台删除的会员不能自己恢复，要商家在回收站恢复；不存在、已清除个人数据或已停用的会员不能登录。
+// 后台删除的会员不能自己恢复，要商家在回收站恢复；不存在、已释放、已清除个人数据或已停用的会员不能登录。
 func memberLoginMemberTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (entity.TenantMember, bool, error) {
 	var m entity.TenantMember
 	if err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant, Id: id}).
-		Fields(memberCredentialFields + ",deleted_at,deleted_by,anonymized_at").LockUpdate().Scan(&m); err != nil && !pgmodel.IsNoRows(err) {
+		Fields(memberCredentialFields + ",deleted_at,deleted_by,released_at,anonymized_at").LockUpdate().Scan(&m); err != nil && !pgmodel.IsNoRows(err) {
 		return m, false, err
 	}
 	if !memberAvailable(m, time.Now()) || (m.DeletedAt != nil && !memberSelfDeletedRestorable(m)) {
@@ -50,7 +50,8 @@ func memberLoginMemberTx(ctx context.Context, tx gdb.TX, tenant string, id int64
 
 func memberExternalIdentityTx(ctx context.Context, tx gdb.TX, tenant string, p memberResolvedProvider, subject string) (entity.TenantMemberIdentity, error) {
 	var identity entity.TenantMemberIdentity
-	err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: subject}).WhereNot("status", "unlinked").Fields(memberIdentityFields).Scan(&identity)
+	// 删除满 30 天的会员释放的第三方账号不再算数：同一个账号可以注册或绑定新会员（uk_member_identity_subject 同口径）。
+	err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: subject}).WhereNot("status", "unlinked").WhereNull("released_at").Fields(memberIdentityFields).Scan(&identity)
 	if err != nil && !pgmodel.IsNoRows(err) {
 		return identity, err
 	}

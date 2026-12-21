@@ -37,6 +37,7 @@ type TenantMemberIdentityColumns struct {
 	LastAuthenticatedAt string //
 	CreatedAt           string //
 	UpdatedAt           string //
+	ReleasedAt          string // 会员删除满 30 天后释放这个第三方账号的时间：释放后不再占用，可以绑定给新会员，回收站恢复会员时没被别人绑定才能恢复；为空表示未释放
 }
 
 // tenantMemberIdentityColumns holds the columns for the table tenant_member_identity.
@@ -57,6 +58,7 @@ var tenantMemberIdentityColumns = TenantMemberIdentityColumns{
 	LastAuthenticatedAt: "last_authenticated_at",
 	CreatedAt:           "created_at",
 	UpdatedAt:           "updated_at",
+	ReleasedAt:          "released_at",
 }
 
 // NewTenantMemberIdentityDao creates and returns a new DAO object for table data access.

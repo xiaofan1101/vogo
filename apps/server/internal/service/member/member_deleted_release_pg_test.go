@@ -369,3 +369,54 @@ func TestReleaseDeletedMembersCronBatchesAndSkipsTenantsInMaintenancePostgres(t 
 		return nil
 	})
 }
+
+// 已释放会员的 Apple 账号被新会员重新绑定后，满保留年数清除旧会员只给共享授权减一个引用：新会员还在用，不向 Apple 撤销，
+// 也不排撤销任务，新会员的身份照常可用。
+func TestClearingAReleasedMemberKeepsTheNewOwnersAppleAuthorizationPostgres(t *testing.T) {
+	memberAuthTestEnvironment(t)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
+		tenant := consts.DefaultTenantId
+		p, err := appleTestProviderTx(ctx, tx, fmt.Sprintf("TEAM%d", snowflake.GenID()%100000), "com.example.member.primary")
+		if err != nil {
+			return err
+		}
+		subject := fmt.Sprintf("apple-subject-%d", snowflake.GenID())
+		old, err := appleTestIdentityTx(ctx, tx, p, subject)
+		if err != nil {
+			return err
+		}
+		if err := NewMemberService().Delete(ctx, []int64{old.MemberId}); err != nil {
+			return err
+		}
+		if err := backdateMemberDeletion(ctx, tx, old.MemberId, 11); err != nil {
+			return err
+		}
+		if err := releaseDeletedMembers(ctx, tenant, memberDeletedReleaseCutoff()); err != nil {
+			return err
+		}
+		newcomer, err := appleTestIdentityTx(ctx, tx, p, subject)
+		if err != nil {
+			return fmt.Errorf("the released Apple account must be bindable to a new member: %w", err)
+		}
+		if newcomer.UpstreamGrantId != old.UpstreamGrantId {
+			return fmt.Errorf("both identities must share the Apple authorization, got %d and %d", old.UpstreamGrantId, newcomer.UpstreamGrantId)
+		}
+		if err := NewMemberAuthService().cleanupExpiredDeletedMembers(ctx, tenant); err != nil {
+			return err
+		}
+		if cleared, err := memberIdentityRowTx(ctx, tx, old.Id); err != nil || cleared.Status != "unlinked" || cleared.Subject != "" {
+			return fmt.Errorf("the old member's Apple identity must be unlinked and cleared, got %+v (%v)", cleared, err)
+		}
+		grant, err := appleGrantTx(ctx, tx, old.UpstreamGrantId)
+		if err != nil || grant.Status != "active" || grant.ActiveReferenceCount != 1 {
+			return fmt.Errorf("the shared authorization must stay active for the new member, got %+v (%v)", grant, err)
+		}
+		if tasks, err := dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, GrantId: old.UpstreamGrantId}).Count(); err != nil || tasks != 0 {
+			return fmt.Errorf("clearing the old member must not queue an Apple revocation, got %d (%v)", tasks, err)
+		}
+		if identity, err := memberExternalIdentityTx(ctx, tx, tenant, p, subject); err != nil || identity.Id != newcomer.Id || identity.Status != "active" {
+			return fmt.Errorf("the new member must keep signing in with Apple, got %+v (%v)", identity, err)
+		}
+		return nil
+	})
+}

@@ -14,6 +14,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/tenancy"
 	agentmodel "vogo/internal/model/agentmanager"
 )
 
@@ -88,18 +89,26 @@ func messageAllowed(channel agentmodel.Channel, messageType string) bool {
 }
 
 func safeWireError(err error) *agentmodel.WireError {
+	if tenancy.IsMaintenanceError(err) {
+		return &agentmodel.WireError{Code: agentmodel.WireCodeTenantMaintenance, Message: wireErrorMessage(err), Retryable: true}
+	}
 	code := gerror.Code(err).Code()
 	if safeClientCode(code) {
-		message := ""
-		if current := gerror.Current(err); current != nil {
-			message = strings.TrimSpace(current.Error())
-		}
-		if message == "" || len(message) > 512 || strings.ContainsAny(message, "\r\n\x00") {
-			message = "请求处理失败"
-		}
-		return &agentmodel.WireError{Code: code, Message: message, Retryable: false}
+		return &agentmodel.WireError{Code: code, Message: wireErrorMessage(err), Retryable: false}
 	}
 	return &agentmodel.WireError{Code: consts.CodeError, Message: internalWireErrorMessage, Retryable: true}
+}
+
+// wireErrorMessage 是给 Agent 看的报错文字（默认语言）：太长、带换行或空的换成通用提示。
+func wireErrorMessage(err error) string {
+	message := ""
+	if current := gerror.Current(err); current != nil {
+		message = strings.TrimSpace(current.Error())
+	}
+	if message == "" || len(message) > 512 || strings.ContainsAny(message, "\r\n\x00") {
+		message = "请求处理失败"
+	}
+	return message
 }
 
 func safeClientCode(code int) bool {

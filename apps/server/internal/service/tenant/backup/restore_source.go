@@ -16,11 +16,23 @@ import (
 //   - 日志和按日志对待的记录、流水（consts.LogTables）：日志谁都删不掉，恢复保留租户现有的，备份里的不再写一遍，可随备份查阅。
 //     恢复时系统新写的记录（取消流程的事件）由 restoreFlowRewrite 追加；
 //   - 进行中的大文件分片上传（attachmentChunkUploadTables）：指向存储里还没合并的分片；
-//   - 管理员登录安全表（adminSecurityRestoreTables）：会话版本、一次性的登录票据。
+//   - 管理员登录安全表（adminSecurityRestoreTables）：会话版本、一次性的登录票据；
+//   - 发送记录（sendStateRestoreTables）：日志外发进度和站内信，2026-12-21 维护人定。
 func restoreKeptTable(table string) bool {
 	return slices.Contains(consts.MemberTables, table) || slices.Contains(consts.LogTables, table) ||
-		slices.Contains(attachmentChunkUploadTables, table) || slices.Contains(adminSecurityRestoreTables, table)
+		slices.Contains(attachmentChunkUploadTables, table) || slices.Contains(adminSecurityRestoreTables, table) ||
+		slices.Contains(sendStateRestoreTables, table)
 }
+
+// sendStateRestoreTables 是恢复时整表保持现状的发送记录：回到备份时会把已经发出去的再发一遍。
+//   - log_forward_cursor：日志外发进度，回到备份时会把备份之后外发过的日志再外发一遍；
+//   - admin_notice、admin_notice_recipient：站内信和收件记录。系统站内信靠事件标识只写一次（inbox.RecordSystemOnceTx），
+//     到期提醒、日志外发通知和它们的邮件短信都靠它去重，回到备份时会重发；公告和它的投递记录（notification_delivery，日志表）
+//     在一起，跟着保持现状，回滚公告会让已发出的公告再发布、再投递一遍。
+//
+// 代价是备份之后收到的站内信、发布的公告恢复后仍在，用户已接受。目标、告警规则这些配置照常回滚，配置里记着「发到哪了」的列
+// 另外按恢复前的值改回（restore_send_state.go）。
+var sendStateRestoreTables = []string{"log_forward_cursor", "admin_notice", "admin_notice_recipient"}
 
 // attachmentChunkUploadTables 是进行中的大文件分片上传（续传记录和已收到的分片），恢复时保留租户当前的记录。
 var attachmentChunkUploadTables = []string{"sys_attachment_chunk_upload", "sys_attachment_chunk_part"}

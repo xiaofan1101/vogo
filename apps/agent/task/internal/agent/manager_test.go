@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	wsprotocol "vogo-agent-client/protocol"
 	"vogo-task-agent/internal/executor"
 	"vogo-task-agent/internal/protocol"
 )
@@ -260,7 +261,7 @@ func TestDiagnosticUsesRealQueueDepthOptionalMetricsAndHandlerOutcome(t *testing
 	manager.commandAcks <- protocol.CommandAckRequest{CommandID: "queued-ack"}
 	lifecycle, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	manager.startTask(lifecycle, protocol.TaskSpec{
+	manager.startTask(lifecycle, lifecycle, protocol.TaskSpec{
 		ExecutionID: "execution-a", JobID: "job-a", AttemptID: "attempt-a", LeaseToken: "lease-a",
 		HandlerName: "fake", LeaseExpiresAt: time.Now().Add(time.Minute),
 	})
@@ -323,7 +324,7 @@ func TestHandlerThirdPartyErrorUsesLoggerWithoutTaskPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	const payloadSecret = "payload-secret-must-not-be-logged"
-	manager.startTask(context.Background(), protocol.TaskSpec{
+	manager.startTask(context.Background(), context.Background(), protocol.TaskSpec{
 		ExecutionID: "execution-a", JobID: "job-a", AttemptID: "attempt-a", LeaseToken: "lease-a",
 		HandlerName: "failure", Payload: json.RawMessage(`{"secret":"` + payloadSecret + `"}`),
 		LeaseExpiresAt: time.Now().Add(time.Minute),
@@ -586,7 +587,7 @@ func TestManagerDoesNotRenewOrReportAttemptBeforeStartAck(t *testing.T) {
 		ExecutionID: "execution-a", JobID: "job-a", AttemptID: "attempt-a", LeaseToken: "lease-a",
 		HandlerName: "blocking", TimeoutSeconds: 3, LeaseExpiresAt: time.Now().Add(3 * time.Second),
 	}
-	go manager.startTask(lifecycle, spec)
+	go manager.startTask(lifecycle, lifecycle, spec)
 	select {
 	case <-api.startEntered:
 	case <-time.After(time.Second):
@@ -756,7 +757,7 @@ func TestCompletionDeliveryFailureDoesNotOccupyRunSlot(t *testing.T) {
 	}
 	lifecycle, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	manager.startTask(lifecycle, protocol.TaskSpec{
+	manager.startTask(lifecycle, lifecycle, protocol.TaskSpec{
 		ExecutionID: "execution-a", JobID: "job-a", AttemptID: "attempt-a", LeaseToken: "lease-a",
 		HandlerName: "fake", TimeoutSeconds: 3, LeaseExpiresAt: time.Now().Add(3 * time.Second),
 	})
@@ -1036,6 +1037,27 @@ type fakeAPI struct {
 	configResponse   protocol.ConfigGetResponse
 	lastDiagnostic   protocol.DiagnosticReport
 	transportStats   protocol.TransportStats
+	// registerErrors, startErrors and completeErrors are returned by the
+	// next calls, one each, before the calls succeed; renewErr by every renewal.
+	registerErrors []error
+	startErrors    []error
+	completeErrors []error
+	renewErr       error
+	startedAt      []time.Time
+}
+
+// popError returns and removes the first queued error; callers hold f.mu.
+func popError(errs *[]error) error {
+	if len(*errs) == 0 {
+		return nil
+	}
+	err := (*errs)[0]
+	*errs = (*errs)[1:]
+	return err
+}
+
+func tenantMaintenanceError() error {
+	return &wsprotocol.Error{Code: wsprotocol.CodeTenantMaintenance, Message: "租户维护中，只能查看、不能修改", Retryable: true}
 }
 
 func newFakeAPI(task protocol.TaskSpec) *fakeAPI {
@@ -1071,6 +1093,9 @@ func (f *fakeAPI) Register(context.Context, protocol.RegisterRequest) (protocol.
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.registerCalls++
+	if err := popError(&f.registerErrors); err != nil {
+		return protocol.RegisterResponse{}, err
+	}
 	return protocol.RegisterResponse{
 		Accepted: true, HeartbeatIntervalSeconds: 1, LeaseTTLSeconds: 30,
 		MaxLogChunkBytes: protocol.MaxLogChunkBytes,
@@ -1092,9 +1117,14 @@ func (f *fakeAPI) Pull(context.Context, protocol.PullRequest) (protocol.PullResp
 	f.pulled = true
 	return protocol.PullResponse{Assignments: []protocol.TaskSpec{f.task}}, nil
 }
-func (f *fakeAPI) StartTask(context.Context, protocol.StartRequest) error {
+func (f *fakeAPI) StartTask(_ context.Context, request protocol.StartRequest) error {
 	f.mu.Lock()
 	f.startCalls++
+	f.startedAt = append(f.startedAt, request.StartedAt)
+	if err := popError(&f.startErrors); err != nil {
+		f.mu.Unlock()
+		return err
+	}
 	entered, release := f.startEntered, f.startRelease
 	commands := append([]protocol.Command(nil), f.commands...)
 	f.commands = nil
@@ -1114,6 +1144,9 @@ func (f *fakeAPI) Renew(_ context.Context, req protocol.RenewRequest) (protocol.
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.renewCalls++
+	if f.renewErr != nil {
+		return protocol.RenewResponse{}, f.renewErr
+	}
 	if f.renewResponse != nil {
 		return *f.renewResponse, nil
 	}
@@ -1149,6 +1182,9 @@ func (f *fakeAPI) Complete(_ context.Context, req protocol.CompleteRequest) erro
 	defer f.mu.Unlock()
 	f.completeCalls++
 	f.lastComplete = req
+	if err := popError(&f.completeErrors); err != nil {
+		return err
+	}
 	if f.completeCalls <= f.completeFailures {
 		return errors.New("temporary completion failure")
 	}

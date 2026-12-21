@@ -98,11 +98,12 @@ func TestBackupStreamsALargeTenantAndRestoresItPostgres(t *testing.T) {
 	tenantID := newMemberRestoreTenant(t)
 	ctx := memberRestoreContext()
 	base := snowflake.GenID()
-	execMemberSQL(t, tenantID, `INSERT INTO admin_notice (id, tenant_id, title)
-		SELECT $2::bigint + g, $1, 'notice ' || g FROM generate_series(1, $3::int) g`, tenantID, base, bulkBackupRows)
+	// 岗位表照常回滚（站内信表恢复时保持现状，见 sendStateRestoreTables），拿它当要写回的大表。
+	execMemberSQL(t, tenantID, `INSERT INTO admin_post (id, tenant_id, name, code)
+		SELECT $2::bigint + g, $1, 'post ' || g, 'p' || g FROM generate_series(1, $3::int) g`, tenantID, base, bulkBackupRows)
 	execMemberSQL(t, tenantID, `INSERT INTO tenant_member (id, tenant_id, user_id, username, nickname, local_login_enabled)
 		SELECT $2::bigint + g, $1, 'r' || lpad(g::text, 9, '0'), 'bulk_' || g || '_' || $2::bigint, '备份时的昵称', false FROM generate_series(1, $3::int) g`, tenantID, base, bulkBackupRows)
-	before := tenantTableDigest(t, tenantID, "admin_notice")
+	before := tenantTableDigest(t, tenantID, "admin_post")
 
 	backup, err := exportBackupNow(ctx, tenantID, "大表测试")
 	if err != nil {
@@ -114,14 +115,14 @@ func TestBackupStreamsALargeTenantAndRestoresItPostgres(t *testing.T) {
 	}
 	assertManifestMatchesDatabase(t, path, tenantID)
 
-	execMemberSQL(t, tenantID, `DELETE FROM admin_notice WHERE tenant_id = $1 AND id % 2 = 0`, tenantID)
-	execMemberSQL(t, tenantID, `UPDATE admin_notice SET title = '改过的标题' WHERE tenant_id = $1`, tenantID)
-	changed := tenantTableDigest(t, tenantID, "admin_notice")
+	execMemberSQL(t, tenantID, `DELETE FROM admin_post WHERE tenant_id = $1 AND id % 2 = 0`, tenantID)
+	execMemberSQL(t, tenantID, `UPDATE admin_post SET name = '改过的名称' WHERE tenant_id = $1`, tenantID)
+	changed := tenantTableDigest(t, tenantID, "admin_post")
 	// 要改回的会员分在不同的读取批里：第一个、第二批的第一个、最后一个。
 	members := []int64{base + 1, base + backupBatchRows + 1, base + bulkBackupRows}
 	execMemberSQL(t, tenantID, `UPDATE tenant_member SET nickname = '错的昵称' WHERE tenant_id = $1 AND id = ANY($2::bigint[])`, tenantID, postgresBigintArray(members))
 
-	original := corruptBackupLine(t, path, "admin_notice", `"title":"notice 7"`, `"title":"notice X"`)
+	original := corruptBackupLine(t, path, "admin_post", `"name":"post 7"`, `"name":"post X"`)
 	ids := make([]string, len(members))
 	for i, id := range members {
 		ids[i] = fmt.Sprint(id)
@@ -153,7 +154,7 @@ func TestBackupStreamsALargeTenantAndRestoresItPostgres(t *testing.T) {
 	if status, _, reason, maintenance := restoreTaskState(t, restore.Id, tenantID); status != tenantRestoreFailed || reason != "backup.table_corrupted" || maintenance != "manual" {
 		t.Fatalf("a corrupted table must fail the restore at once, got status=%s reason=%q maintenance=%q", status, reason, maintenance)
 	}
-	if got := tenantTableDigest(t, tenantID, "admin_notice"); got != changed {
+	if got := tenantTableDigest(t, tenantID, "admin_post"); got != changed {
 		t.Fatalf("a failed restore must leave the data unchanged, got %s want %s", got, changed)
 	}
 
@@ -166,7 +167,7 @@ func TestBackupStreamsALargeTenantAndRestoresItPostgres(t *testing.T) {
 	if err := Default().ProcessRestores(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := tenantTableDigest(t, tenantID, "admin_notice"); got != before {
+	if got := tenantTableDigest(t, tenantID, "admin_post"); got != before {
 		t.Fatalf("the restore must bring the table back to the backup, got %s want %s", got, before)
 	}
 }

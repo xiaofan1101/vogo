@@ -262,13 +262,13 @@ func (s *Service) getQuotaUsage(ctx context.Context, tenantId, key string) (int6
 		}
 		return val.Int64(), nil
 	case "max_storage":
-		table, err := tenancy.QualifiedTable(ctx, tenantId, "sys_attachment")
+		table, err := tenancy.QualifiedTable(ctx, tenantId, "sys_attachment_usage")
 		if err != nil {
 			return 0, err
 		}
-		// 回收站里的文件仍占用存储，一起计入；永久删除后才释放。
+		// 读附件用量（attachment 的 sys_attachment_usage），不数附件表。回收站里的文件仍占用存储，一起计入；永久删除后才释放。
 		val, err := g.DB().Ctx(ctx).Raw(
-			fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1`, table),
+			fmt.Sprintf(`SELECT COALESCE(SUM(total_size), 0) / 1048576 FROM %s WHERE tenant_id = $1`, table),
 			tenantId,
 		).Value()
 		if err != nil {

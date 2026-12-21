@@ -1422,6 +1422,26 @@
     {
       "classification": "internal",
       "columns": [
+        "tenant_id",
+        "stat_date",
+        "method",
+        "route",
+        "status_class",
+        "request_count",
+        "error_count",
+        "slow_count",
+        "duration_sum_ms",
+        "duration_max_ms",
+        "duration_buckets",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "monitor_request_daily"
+    },
+    {
+      "classification": "internal",
+      "columns": [
         "id",
         "tenant_id",
         "channel",
@@ -1819,6 +1839,20 @@
     {
       "classification": "internal",
       "columns": [
+        "tenant_id",
+        "storage_config_id",
+        "file_count",
+        "live_count",
+        "total_size",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "sys_attachment_usage"
+    },
+    {
+      "classification": "internal",
+      "columns": [
         "id",
         "tenant_id",
         "group_name",
@@ -2025,6 +2059,12 @@
       ],
       "owner": "security:oper-log",
       "table": "sys_log"
+    },
+    {
+      "classification": "internal",
+      "columns": ["tenant_id", "stat_date", "login_count", "created_at", "updated_at"],
+      "owner": "",
+      "table": "sys_login_daily"
     },
     {
       "classification": "resource",

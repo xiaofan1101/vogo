@@ -44,6 +44,8 @@
   "cron.seed.export_task_process_remark": "Récupère et traite les tâches d'exportation des locataires en attente.",
   "cron.seed.member_deleted_release": "Libération des membres supprimés après le délai de réflexion",
   "cron.seed.member_deleted_release_remark": "Libère les noms de compte, téléphones de contact, numéros de mobile de connexion et comptes tiers des membres supprimés depuis au moins 30 jours afin qu'ils puissent servir à une nouvelle inscription ; les fiches des membres sont conservées et restent restaurables depuis la corbeille si les valeurs d'origine ne sont pas prises",
+  "cron.seed.stat_summary_refresh": "Actualiser les synthèses statistiques",
+  "cron.seed.stat_summary_refresh_remark": "Regroupe par jour les statistiques de requêtes et les connexions à l'administration des journées terminées (utilisées par l'analyse des requêtes sur 30 jours et la tendance d'activité du tableau de bord), puis vérifie et corrige l'utilisation des pièces jointes de chaque locataire d'après la table des pièces jointes",
   "cron.seed.monitor_alert_evaluate": "Évaluation des alertes système",
   "cron.seed.monitor_alert_evaluate_remark": "Évalue les règles de télémétrie et d'hôte, et fait progresser le cycle de vie des alertes.",
   "cron.seed.open_api_token_expiry_notify": "Rappel d'expiration des jetons d'API",

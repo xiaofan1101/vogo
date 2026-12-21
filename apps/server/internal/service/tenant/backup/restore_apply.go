@@ -12,6 +12,7 @@ import (
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
+	systemattachment "vogo/internal/service/system/attachment"
 )
 
 // 租户的归档状态（public.tenant.archive_status）里恢复要拒绝的两个。
@@ -105,6 +106,10 @@ func applyTenantRestoreTx(ctx context.Context, tx gdb.TX, write tenantRestoreWri
 		return tenantRestoreResult{}, err
 	}
 	if err := finishRestoredTablesTx(ctx, tx, write.tenantId, now); err != nil {
+		return tenantRestoreResult{}, err
+	}
+	// 附件回滚到备份时（会员头像保持现状），用量按写回后的附件表重算，不沿用备份里或恢复前的用量。
+	if _, err := systemattachment.ReconcileAttachmentUsageTx(ctx, tx, write.tenantId); err != nil {
 		return tenantRestoreResult{}, err
 	}
 	expired, err := expireAdminSessionsTx(ctx, tx, write.tenantId)

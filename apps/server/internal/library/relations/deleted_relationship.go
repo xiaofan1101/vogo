@@ -24,13 +24,15 @@ func SoftDeletePermissionRelationsTx(ctx context.Context, tx gdb.TX, tenantID, p
 		return gerror.New("不支持的权限关联主记录")
 	}
 	for _, relation := range owned {
-		query := relation.Query(ctx).TX(tx).Where("tenant_id", tenantID).Where(relation.Column, id)
-		if _, err := query.Data(relation.Stamp(actor, batch)).Update(); err != nil {
-			return err
-		}
-		if _, err := query.Delete(); err != nil {
+		// 删除时间、删除人和删除批次在同一条 UPDATE 里写：ORM 的 Delete 只写删除时间，先写批次再 Delete 每行要改两遍。
+		// 仍经 ORM：租户、外键列和未删除（deleted_at IS NULL）条件照常带上，有 updated_at 的表由 GoFrame 自动刷新。
+		if _, err := relation.Query(ctx).TX(tx).Where("tenant_id", tenantID).Where(relation.Column, id).
+			Data(softDeleteStamp, actor, batch).Update(); err != nil {
 			return err
 		}
 	}
 	return nil
 }
+
+// softDeleteStamp 是连带软删除写入的列。删除时间用数据库的 now()（本事务开始的时间），恢复只认删除批次，不比对删除时间。
+const softDeleteStamp = "deleted_at=now(),deleted_by=?,delete_batch_id=?"

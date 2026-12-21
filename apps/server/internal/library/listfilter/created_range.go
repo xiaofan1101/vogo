@@ -83,6 +83,11 @@ func (r ListCreatedRange) UTC() ListCreatedRange {
 	return r
 }
 
+// HasStart 表示有时间下限（只看某个时间之后的）。
+func (r ListCreatedRange) HasStart() bool {
+	return r.from != nil
+}
+
 func (r ListCreatedRange) Apply(query *gdb.Model, column string) *gdb.Model {
 	if r.from != nil {
 		query = query.WhereGTE(column, *r.from)

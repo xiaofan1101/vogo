@@ -513,6 +513,14 @@ func TestUploadRejectsFilesBeyondTheStorageQuotaPostgres(t *testing.T) {
 	used := snowflake.GenID()
 	execTestSQL(t, "INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size) VALUES ($1, $2, 'used.bin', 'used', $3)", used, tenantID, 1<<20)
 	ctx := uploadContext(tenantID, snowflake.GenID())
+	// 配额读附件用量：直接改附件表的数据由核对计入用量。
+	reconcile := func() {
+		t.Helper()
+		if _, err := ReconcileAttachmentUsage(ctx, tenantID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reconcile()
 	content := "quota content"
 
 	_, err := Default().Upload(ctx, &model.AttachmentUploadInput{File: uploadFile(t, "over-quota.txt", content)})
@@ -529,6 +537,7 @@ func TestUploadRejectsFilesBeyondTheStorageQuotaPostgres(t *testing.T) {
 	}
 
 	execTestSQL(t, "DELETE FROM shared.sys_attachment WHERE id=$1", used)
+	reconcile()
 	id, err := Default().Upload(ctx, &model.AttachmentUploadInput{File: uploadFile(t, "within-quota.txt", content)})
 	if err != nil {
 		t.Fatalf("an upload that fills the quota exactly must be accepted: %v", err)

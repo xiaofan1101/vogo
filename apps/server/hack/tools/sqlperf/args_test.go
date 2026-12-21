@@ -1,6 +1,12 @@
 package main
 
-import "testing"
+import (
+	"context"
+	"reflect"
+	"testing"
+
+	"vogo/internal/test/sqlrecord"
+)
 
 func testCatalog() map[string]*table {
 	return map[string]*table{
@@ -73,5 +79,37 @@ func TestPublishesPortMatchesWholeLines(t *testing.T) {
 	}
 	if publishesPort(output, "127.0.0.1:1543") {
 		t.Fatal("a port prefix must not match")
+	}
+}
+
+// 状态多是代码里写死的常量（领队列、取消告警事件）：换成大库里的常见值会把只碰少量行的语句测成扫一大片。
+func TestStatusArgumentsKeepTheCapturedValue(t *testing.T) {
+	catalog := map[string]*table{
+		"job_alert_event": {Name: "job_alert_event", Partitioned: true, Columns: []column{
+			{Name: "id", TypName: "int8"}, {Name: "tenant_id", TypName: "varchar"}, {Name: "rule_id", TypName: "int8"},
+			{Name: "status", TypName: "varchar"}, {Name: "channel", TypName: "varchar"}, {Name: "error_message", TypName: "text"},
+		}, Enums: map[string][]string{"status": {"queued", "sending", "sent", "failed", "cancelled"}, "channel": {"email", "sms"}}},
+		"sys_attachment_delete_queue": {Name: "sys_attachment_delete_queue", Partitioned: true, Columns: []column{
+			{Name: "id", TypName: "int8"}, {Name: "tenant_id", TypName: "varchar"}, {Name: "status", TypName: "varchar"},
+			{Name: "path", TypName: "varchar"},
+		}},
+	}
+	b := newBinder(nil, catalog, "big")
+	b.pools["job_alert_event.rule_id"] = []any{int64(7)}
+	b.pools["sys_attachment_delete_queue.path"] = []any{"a/b.png"}
+	shape := &sqlrecord.Shape{SQL: `UPDATE "job_alert_event" SET "status"=$1,"error_message"=$2 WHERE ("tenant_id"=$3) AND ("rule_id" IN ($4)) AND ("status" IN ($5,$6)) AND ("channel"=$7)`,
+		Samples: [][]sqlrecord.Arg{{{Kind: "str", Value: "cancelled"}, {Kind: "str", Value: ""}, {Kind: "str", Value: "t1"},
+			{Kind: "int", Value: "42"}, {Kind: "str", Value: "queued"}, {Kind: "str", Value: "failed"}, {Kind: "str", Value: "email"}}}}
+	_, args := b.prepare(context.Background(), shape).build("base", nil)
+	want := []any{"cancelled", "", "big", int64(7), "queued", "failed", "email"}
+	if !reflect.DeepEqual(args, want) {
+		t.Fatalf("status and enum values must stay as captured, got %v want %v", args, want)
+	}
+	// 没有 CHECK 约束的状态列按列名认；其余按业务键查的列照旧换成大库里的值
+	queue := &sqlrecord.Shape{SQL: `SELECT "id" FROM "sys_attachment_delete_queue" WHERE ("tenant_id"=$1) AND (status = $2) AND ("path"=$3)`,
+		Samples: [][]sqlrecord.Arg{{{Kind: "str", Value: "t1"}, {Kind: "str", Value: "pending"}, {Kind: "str", Value: "fixture.png"}}}}
+	_, args = b.prepare(context.Background(), queue).build("base", nil)
+	if want = []any{"big", "pending", "a/b.png"}; !reflect.DeepEqual(args, want) {
+		t.Fatalf("got %v want %v", args, want)
 	}
 }

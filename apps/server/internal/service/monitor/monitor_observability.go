@@ -62,6 +62,10 @@ func (s *MonitorService) Overview(ctx context.Context, input *model.MonitorRange
 		Until: spec.Until.Format(time.RFC3339),
 	}
 	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		source, err := loadMonitorRequestSourceTx(ctx, tx, tenantId, spec)
+		if err != nil {
+			return err
+		}
 		var aggregate monitorAggregateRow
 		if err := tx.Ctx(ctx).Raw(`
 			SELECT COALESCE(SUM(request_count), 0) AS request_count,
@@ -70,8 +74,7 @@ func (s *MonitorService) Overview(ctx context.Context, input *model.MonitorRange
 			       COALESCE(SUM(duration_sum_ms), 0) AS duration_sum,
 			       COALESCE(MAX(duration_max_ms), 0) AS duration_max,
 			       `+telemetryHistogramSQL("duration_buckets")+` AS histogram
-			  FROM monitor_request_bucket
-			 WHERE tenant_id = $1 AND bucket_at >= $2 AND bucket_at < $3`, tenantId, spec.Since, spec.Until).Scan(&aggregate); err != nil {
+			  FROM `+source.sql()+` AS src`, source.args(tenantId)...).Scan(&aggregate); err != nil {
 			return err
 		}
 		histogram, err := parseTelemetryHistogram(aggregate.Histogram)
@@ -146,7 +149,21 @@ func (s *MonitorService) RequestTrend(ctx context.Context, input *model.MonitorR
 			 ) s
 			 WHERE s.bucket_rows > 0
 			 ORDER BY p.at`, spec.Interval, telemetryHistogramSQL("duration_buckets"))
-		if err := tx.Ctx(ctx).Raw(query, tenantId, spec.Since, spec.Until).Scan(&rows); err != nil {
+		args := []any{tenantId, spec.Since, spec.Until}
+		source, err := loadMonitorRequestSourceTx(ctx, tx, tenantId, spec)
+		if err != nil {
+			return err
+		}
+		if source.summarized() {
+			// 30 天档一天一个点：汇总过的日子每天几百行，其余时段只有首尾和还没汇总的日子，按点分组不用担心排序写盘。
+			// 一天都没汇总时（刚上线、汇总任务停了）仍按上面逐点查一分钟聚合桶。
+			query = fmt.Sprintf(`SELECT date_bin(INTERVAL '%s', src.at, TIMESTAMPTZ '1970-01-01') AS at,
+				SUM(request_count) AS request_count, SUM(error_count) AS error_count, SUM(duration_sum_ms) AS duration_sum,
+				%s AS histogram
+				  FROM %s AS src GROUP BY 1 ORDER BY 1`, spec.Interval, telemetryHistogramSQL("duration_buckets"), source.sql())
+			args = source.args(tenantId)
+		}
+		if err := tx.Ctx(ctx).Raw(query, args...).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -181,11 +198,14 @@ func (s *MonitorService) RequestModules(ctx context.Context, input *model.Monito
 			Histogram    string `json:"histogram"`
 		}
 		// 模块是接口路径的第一段，只有几十个，耗时分布和请求数在同一次分组里算。
+		source, err := loadMonitorRequestSourceTx(ctx, tx, tenantId, spec)
+		if err != nil {
+			return err
+		}
 		query := fmt.Sprintf(`SELECT %s AS module, SUM(request_count) AS request_count, SUM(error_count) AS error_count,
-			SUM(duration_sum_ms) AS duration_sum, %s AS histogram FROM monitor_request_bucket
-			WHERE tenant_id=$1 AND bucket_at >= $2 AND bucket_at < $3 GROUP BY 1 ORDER BY request_count DESC LIMIT 20`,
-			moduleExpression, telemetryHistogramSQL("duration_buckets"))
-		if err := tx.Ctx(ctx).Raw(query, tenantId, spec.Since, spec.Until).Scan(&rows); err != nil {
+			SUM(duration_sum_ms) AS duration_sum, %s AS histogram FROM %s AS src GROUP BY 1 ORDER BY request_count DESC LIMIT 20`,
+			moduleExpression, telemetryHistogramSQL("duration_buckets"), source.sql())
+		if err := tx.Ctx(ctx).Raw(query, source.args(tenantId)...).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -218,13 +238,16 @@ func (s *MonitorService) SlowRoutes(ctx context.Context, input *model.MonitorRan
 			MaximumMs    int64  `json:"maximum_ms"`
 			Histogram    string `json:"histogram"`
 		}
+		source, err := loadMonitorRequestSourceTx(ctx, tx, tenantId, spec)
+		if err != nil {
+			return err
+		}
 		// 先按接口分组取慢请求最多的 50 个，耗时分布只给这 50 个接口算：接口多时不为用不上的接口逐个算分布。
 		if err := tx.Ctx(ctx).Raw(`
-			WITH top AS (
+			WITH src AS NOT MATERIALIZED `+source.sql()+`, top AS (
 				SELECT method, route, SUM(request_count) AS request_count, SUM(slow_count) AS slow_count,
 				       SUM(duration_sum_ms) AS duration_sum, MAX(duration_max_ms) AS maximum_ms
-				  FROM monitor_request_bucket
-				 WHERE tenant_id=$1 AND bucket_at >= $2 AND bucket_at < $3
+				  FROM src
 				 GROUP BY method, route
 				 ORDER BY slow_count DESC, maximum_ms DESC
 				 LIMIT 50
@@ -233,11 +256,11 @@ func (s *MonitorService) SlowRoutes(ctx context.Context, input *model.MonitorRan
 			  FROM top
 			  LEFT JOIN (
 				SELECT method, route, `+telemetryHistogramSQL("duration_buckets")+` AS histogram
-				  FROM monitor_request_bucket
-				 WHERE tenant_id=$1 AND bucket_at >= $2 AND bucket_at < $3 AND (method, route) IN (SELECT method, route FROM top)
+				  FROM src
+				 WHERE (method, route) IN (SELECT method, route FROM top)
 				 GROUP BY method, route
 			  ) h ON h.method = top.method AND h.route = top.route
-			 ORDER BY top.slow_count DESC, top.maximum_ms DESC`, tenantId, spec.Since, spec.Until).Scan(&rows); err != nil {
+			 ORDER BY top.slow_count DESC, top.maximum_ms DESC`, source.args(tenantId)...).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {

@@ -71,11 +71,19 @@ func WithListTotalLimit(ctx context.Context, limit int) context.Context {
 // 只读到第 ListTotalCap+1 条就停，不把这个租户的行全数一遍；带 WithListTotalLimit 时最多数到 limit+1 条（见它的说明）；
 // 都不带时数全。model 是列表的查询条件（不带排序和分页）。
 func ListTotal(ctx context.Context, model *gdb.Model) (int, bool, error) {
+	return ListTotalInOrder(ctx, model, "")
+}
+
+// ListTotalInOrder 和 ListTotal 一样，只是数到上限就停的计数（页面封顶、WithListTotalLimit）按 order 取前几条；数全时不排序。
+// 只给命中集中在 order 前头的筛选用，例如按上传时间倒序数「最近 7 天」的文件：不带顺序时数据库常选顺序扫描，从最旧的
+// 数据扫起，扫过几百万行才凑够 10001 条（1000 万档附件 7 天内常见词 1622 毫秒，按时间倒序 43 毫秒）。命中分散时
+// 按顺序走索引反而要把整个租户走一遍（同一列表不带时间范围、中频词从 38 毫秒变成 4 秒），所以不给所有列表默认加。
+func ListTotalInOrder(ctx context.Context, model *gdb.Model, order string) (int, bool, error) {
 	if listTotalCapped(ctx) && exactListTotalRequested(ctx) {
 		return exactListTotal(ctx, model)
 	}
 	if listTotalCapped(ctx) {
-		total, err := countUpTo(ctx, model, ListTotalCap+1)
+		total, err := countUpTo(ctx, model, ListTotalCap+1, order)
 		if err != nil {
 			return 0, false, err
 		}
@@ -85,19 +93,23 @@ func ListTotal(ctx context.Context, model *gdb.Model) (int, bool, error) {
 		return total, false, nil
 	}
 	if limit, ok := ctx.Value(listTotalLimitKey{}).(int); ok && limit >= 0 {
-		total, err := countUpTo(ctx, model, limit+1)
+		total, err := countUpTo(ctx, model, limit+1, order)
 		return total, err == nil && total > limit, err
 	}
 	total, err := model.Count()
 	return total, false, err
 }
 
-// countUpTo 数列表的行数，最多数到 n 条。子查询带上调用方的事务（ctx 里的事务）执行，和列表查询看到的是同一份数据。
-// 先复制一份再改字段和条数：GoFrame 的模型默认会被修改，调用方数完总数还要用同一个模型查这一页。外层要 Unscoped：
-// GoFrame 会从子查询文字里认出连表的别名，在外层再补一遍「未删除」条件，外层看不到这些表，语句就错了（子查询里自己的
-// 条件不受影响）。
-func countUpTo(ctx context.Context, model *gdb.Model, n int) (int, error) {
-	return g.DB().Ctx(ctx).Model("(?) AS capped_list", model.Clone().Fields(gdb.Raw("1")).Limit(n)).Unscoped().Count()
+// countUpTo 数列表的行数，最多数到 n 条，order 不为空时按它取前 n 条。子查询带上调用方的事务（ctx 里的事务）执行，
+// 和列表查询看到的是同一份数据。先复制一份再改字段和条数：GoFrame 的模型默认会被修改，调用方数完总数还要用同一个模型
+// 查这一页。外层要 Unscoped：GoFrame 会从子查询文字里认出连表的别名，在外层再补一遍「未删除」条件，外层看不到这些表，
+// 语句就错了（子查询里自己的条件不受影响）。
+func countUpTo(ctx context.Context, model *gdb.Model, n int, order string) (int, error) {
+	capped := model.Clone().Fields(gdb.Raw("1"))
+	if order != "" {
+		capped = capped.Order(order)
+	}
+	return g.DB().Ctx(ctx).Model("(?) AS capped_list", capped.Limit(n)).Unscoped().Count()
 }
 
 // exactListTotalSavePoint 是数真实总数前建的保存点：语句超时会让事务进入出错状态，回滚到这里事务就能接着用。

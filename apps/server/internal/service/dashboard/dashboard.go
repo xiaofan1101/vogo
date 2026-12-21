@@ -110,21 +110,23 @@ func (s *Service) getTrendTx(ctx context.Context, tx gdb.TX, tenantId, table str
 	}
 
 	var result []model.DashboardTrend
-	// 逐天按 login_time 的范围（数据库时区的当天零点到次日零点）数一次，没有登录的日子不返回。不对整段数据按
-	// DATE(login_time) 分组：分组键是表达式，数据库估不出有几组（按行数估），会把一个月的登录日志全部排序后再分组，
-	// 大租户排序写盘；天数固定，逐天按索引数不用排序。最后一天取到数据库的明天：应用和数据库时区不同、时钟有偏差时，
-	// 刚写进去的登录也落在范围里。
+	// 汇总过的日子读按天计数（sys_login_daily，见 RefreshLoginDailyTx），其余日子逐天按 login_time 的范围（数据库时区的
+	// 当天零点到次日零点）数一次，没有登录的日子不返回。不对整段数据按 DATE(login_time) 分组：分组键是表达式，数据库估不出
+	// 有几组（按行数估），会把一个月的登录日志全部排序后再分组，大租户排序写盘；天数固定，逐天按索引数不用排序。
+	// 最后一天取到数据库的明天：应用和数据库时区不同、时钟有偏差时，刚写进去的登录也落在范围里。
 	if err := tx.Ctx(ctx).Raw(`
 		WITH days AS (
 			SELECT day::date AS date, day::date::timestamptz AS lo, (day::date + 1)::timestamptz AS hi
 			  FROM generate_series($2::date, GREATEST($2::date, CURRENT_DATE) + 1, INTERVAL '1 day') AS day
 		)
-		SELECT d.date, c.count
+		SELECT d.date, COALESCE(s.login_count, c.count) AS count
 		  FROM days d
+		  LEFT JOIN sys_login_daily s ON s.tenant_id = $1 AND s.stat_date = d.date
 		 CROSS JOIN LATERAL (
-			SELECT COUNT(*) AS count FROM sys_login_log WHERE tenant_id = $1 AND login_time >= d.lo AND login_time < d.hi
+			SELECT COUNT(*) AS count FROM sys_login_log
+			 WHERE s.stat_date IS NULL AND tenant_id = $1 AND login_time >= d.lo AND login_time < d.hi
 		 ) c
-		 WHERE c.count > 0
+		 WHERE COALESCE(s.login_count, c.count) > 0
 		 ORDER BY d.date`, tenantId, startDate).Scan(&result); err != nil {
 		return []model.DashboardTrend{}, err
 	}

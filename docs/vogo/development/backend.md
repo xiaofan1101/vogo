@@ -332,6 +332,7 @@ Input、Output 放 `internal/model`，按指针传入。
 - **维护期间只读（维护中）**：租户在维护中时（平台单独给它设了维护，`public.tenant_maintenance` 有它的记录；或平台整体维护，`public.platform_maintenance` 有记录且不是平台租户，见[租户备份](../features/tenant/tenant-backup.md#维护期间租户只能看维护状态)），这个租户的写请求统一拒绝，提示 `tenancy.tenant_in_maintenance`，不在各接口里各写一遍：
   - 写请求按 HTTP 方法判断，全局中间件 `BusinessContext` 把结果标进业务上下文（`bizctx.WriteRequest`）：GET、HEAD 是读，其余都是写。例外登记在 `middleware/restore_guard.go`：登录、退出、登录过程中的验证和再验证、第三方平台推来的授权撤销通知、用 POST 提交的只读接口不按写对待（`restoreAllowedWrites`）；会写数据的 GET 按写对待（`restoreWriteGETRoutes`，现在只有查询分片上传进度，它会接手中断的合并）。新增这类接口要登记进去，`restore_guard_test.go` 检查登记的都是真实路由。
   - 拒绝放在每个请求本来就读租户信息的地方，维护状态用 `tenancy.MaintenanceColumn` 在同一条查询里带出，不另外查库：后台的请求事务在 `TenantResolver`；会员门户、开放接口和 `transaction:"service"` 的接口改数据前都要经 `WithTenantContext` 开租户事务，在 `GetTenantScope`（`tenancy.RejectMaintenanceWrite`）。平台租户发起的请求（平台管理员操作这个租户）不拒绝。新的写路径不绕开 `WithTenantContext` 直接 `SetTenantScopeTx`。
+  - 开启维护时先等进行中的写事务结束（最多 60 秒）：上面这些会被拒绝的写事务进入租户数据范围时（`tenancy.EnterTenantScopeTx`，`WithTenantContext` 和请求事务都经过它）拿这个租户和平台的写锁的共享锁，再查一次维护状态；开启维护拿排他锁。读请求、后台任务不拿。做法和取舍见 `library/tenancy/maintenance_write_lock.go` 和[租户备份](../features/tenant/tenant-backup.md#维护期间租户只能看维护状态)。写请求里另开的租户事务要在请求事务结束前提交，不要交给请求结束后还在跑的协程：它会被当成请求事务锁住的一部分，维护不会等它。
   - 登录照常，但登录过程中顺带建数据的地方另外拦：第三方、扫码登录完成时的注册（`memberCreatePasswordlessTx`）注册前查一次维护状态。
   - 读请求顺带写的记录（开放接口令牌的最近使用时间、配置中心的客户端实例）在维护期间不写：维护期间可能正在恢复，恢复事务锁着这些行，写要等恢复提交，读请求会跟着卡住。新增这类「读时顺带写」的逻辑照此跳过。
 

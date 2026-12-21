@@ -178,20 +178,33 @@ func TenantQualifiedTable(table string) (string, error) {
 	return sharedSchema + "." + table, nil
 }
 
-// SetTenantScopeTx 在事务内设置可信租户上下文：RLS 使用的 app.tenant_id、指向本租户分区的 search_path 和语句超时。
+// SetTenantScopeTx 同 EnterTenantScopeTx，不需要把记着写锁的上下文往下传时用。
 func SetTenantScopeTx(ctx context.Context, tx gdb.TX, tenantId string) error {
+	_, err := EnterTenantScopeTx(ctx, tx, tenantId)
+	return err
+}
+
+// EnterTenantScopeTx 在事务内设置可信租户上下文：RLS 使用的 app.tenant_id、指向本租户分区的 search_path 和语句超时。
+// 要等维护的写事务在这里拿写锁并重查维护状态（见 maintenance_write_lock.go），返回的上下文记着这个事务已经拿着锁，
+// 之后并入这个事务的租户事务不再重复加锁。等锁放在设语句超时之前：开启维护最多等 MaintenanceWriteWait，期间排在后面的
+// 写请求跟着等，等完要么被拒、要么照常继续，不按请求的语句超时报内部错误。
+func EnterTenantScopeTx(ctx context.Context, tx gdb.TX, tenantId string) (context.Context, error) {
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantId); err != nil {
-		return err
+		return ctx, err
 	}
 	if _, err := tx.ExecContext(ctx, tenantSearchPathSQL(tenantId)); err != nil {
-		return err
+		return ctx, err
 	}
-	return ApplyStatementTimeoutTx(ctx, tx)
+	ctx, err := lockMaintenanceWriteTx(ctx, tx, tenantId)
+	if err != nil {
+		return ctx, err
+	}
+	return ctx, ApplyStatementTimeoutTx(ctx, tx)
 }
 
 // GetTenantScope 读出租户（不存在、已删除的拒绝）。WithTenantContext 开租户事务前都经过这里，会员门户、开放接口和后台
 // 不走请求事务的接口改租户数据都要先开租户事务，所以租户在维护中时的写请求也在这里拒绝（见 rejectMaintenanceScope），
-// 是否在维护中和租户行在同一条查询里带出。
+// 是否在维护中和租户行在同一条查询里带出。这里查过之后才开始的维护，由开租户事务时的写锁和重查拒绝（EnterTenantScopeTx）。
 func GetTenantScope(ctx context.Context, tenantId string) (ScopeInfo, error) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
 	tenantColumns := dao.Tenant.Columns()
@@ -241,7 +254,8 @@ func WithTenantContext(ctx context.Context, tenantId string, fn func(ctx context
 		return err
 	}
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequired}, func(ctx context.Context, tx gdb.TX) error {
-		if err := SetTenantScopeTx(ctx, tx, scope.Id); err != nil {
+		ctx, err := EnterTenantScopeTx(ctx, tx, scope.Id)
+		if err != nil {
 			return err
 		}
 		return fn(ctx, tx)
@@ -255,7 +269,8 @@ func WithResolvedTenantContext(
 	fn func(ctx context.Context, tx gdb.TX) error,
 ) error {
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: propagation}, func(ctx context.Context, tx gdb.TX) error {
-		if err := SetTenantScopeTx(ctx, tx, scope.Id); err != nil {
+		ctx, err := EnterTenantScopeTx(ctx, tx, scope.Id)
+		if err != nil {
 			return err
 		}
 		return fn(ctx, tx)
@@ -269,7 +284,8 @@ func WithNewTenantContext(ctx context.Context, tenantId string, fn func(ctx cont
 		return err
 	}
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		if err := SetTenantScopeTx(ctx, tx, scope.Id); err != nil {
+		ctx, err := EnterTenantScopeTx(ctx, tx, scope.Id)
+		if err != nil {
 			return err
 		}
 		return fn(ctx, tx)

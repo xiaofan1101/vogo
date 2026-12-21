@@ -5,5 +5,7 @@
   "tenancy.tenant_expired": "Su inquilino ha caducado. Renuévelo antes de continuar.",
   "tenancy.tenant_id_invalid": "El ID del inquilino solo puede contener letras minúsculas, dígitos y guiones bajos, y debe tener entre 1 y 32 caracteres.",
   "tenancy.tenant_mismatch": "El identificador del inquilino no coincide con sus credenciales de inicio de sesión.",
-  "tenancy.tenant_in_maintenance": "Este inquilino está en mantenimiento: puedes ver los datos, pero no cambiarlos."
+  "tenancy.tenant_in_maintenance": "Este inquilino está en mantenimiento: puedes ver los datos, pero no cambiarlos.",
+  "tenancy.maintenance_writes_running": "El inquilino aún tiene cambios en curso que no terminaron en {seconds} segundos, así que no se inició el mantenimiento. Inténtalo de nuevo más tarde.",
+  "tenancy.platform_maintenance_writes_running": "Algunos inquilinos aún tienen cambios en curso que no terminaron en {seconds} segundos, así que no se inició el mantenimiento de la plataforma. Inténtalo de nuevo más tarde."
 }

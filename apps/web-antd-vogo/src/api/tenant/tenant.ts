@@ -236,14 +236,28 @@ export async function archiveTenantApi(id: string) {
   return requestClient.post<{ backupId: string }>('/admin/platform/tenant/archive', { id });
 }
 
+/**
+ * 进入维护时后端先等进行中的修改结束，最多 60 秒，等不到就报错、不进入维护。请求超时要比它长，
+ * 否则页面先报超时、断开连接，后端跟着放弃，管理员看不到「请稍后再试」的提示。
+ */
+const MAINTENANCE_REQUEST_TIMEOUT = 90_000;
+
 /** 平台整体进入维护或解除：平台租户以外的全部租户只能查看、不能修改 */
 export async function setPlatformMaintenanceApi(maintenance: boolean) {
-  return requestClient.post('/admin/platform/tenant/platform-maintenance', { maintenance });
+  return requestClient.post(
+    '/admin/platform/tenant/platform-maintenance',
+    { maintenance },
+    { timeout: MAINTENANCE_REQUEST_TIMEOUT },
+  );
 }
 
 /** 把租户设为维护（只能查看、不能修改）或解除维护 */
 export async function setTenantMaintenanceApi(id: string, maintenance: boolean) {
-  return requestClient.post('/admin/platform/tenant/maintenance', { id, maintenance });
+  return requestClient.post(
+    '/admin/platform/tenant/maintenance',
+    { id, maintenance },
+    { timeout: MAINTENANCE_REQUEST_TIMEOUT },
+  );
 }
 
 /** 设置租户状态 */

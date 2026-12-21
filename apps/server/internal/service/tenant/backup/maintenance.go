@@ -11,6 +11,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/tenancy"
 	tenantvalidation "vogo/internal/library/tenancy/validation"
 	"vogo/internal/model/do"
 )
@@ -33,6 +34,9 @@ const (
 	// platformMaintenanceLock 是平台整体维护的锁：发起任务时拿共享锁，解除平台整体维护时拿排他锁，两者不会交错。
 	platformMaintenanceLock = "platform-maintenance"
 )
+
+// maintenanceWriteWait 是开启维护时等进行中的写事务结束的上限，测试里调小。
+var maintenanceWriteWait = tenancy.MaintenanceWriteWait
 
 // tenantTaskState 是发起任务和改维护状态时要核对的租户现状。
 type tenantTaskState struct {
@@ -98,7 +102,8 @@ func lockTenantArchiveTx(ctx context.Context, tx gdb.TX, tenantId string) error 
 }
 
 // SetManualMaintenance 把租户设为维护（enabled）或解除维护。已经是要的状态时不变；有排队或进行中的备份、归档、恢复时不能解除。
-// 平台租户不能设为维护：平台管理员的写操作都在平台租户上。
+// 平台租户不能设为维护：平台管理员的写操作都在平台租户上。设为维护时先等这个租户进行中的写事务结束（最多 maintenanceWriteWait，
+// 等不到报错、不写维护记录），返回时维护已经开始、不会再有维护前进来的写入提交，可以马上备份。
 func (s *TenantBackupService) SetManualMaintenance(ctx context.Context, tenantId string, enabled bool) error {
 	if err := tenantvalidation.RejectPlatformTenant(tenantId, "tenant.platform_tenant_cannot_maintain"); err != nil {
 		return err
@@ -118,6 +123,9 @@ func (s *TenantBackupService) SetManualMaintenance(ctx context.Context, tenantId
 		case enabled == state.Maintained:
 			return nil
 		case enabled:
+			if err := tenancy.LockTenantWritesTx(ctx, tx, tenantId, maintenanceWriteWait); err != nil {
+				return err
+			}
 			_, err = tx.ExecContext(ctx, `INSERT INTO public.tenant_maintenance (tenant_id, started_by, started_by_name) VALUES ($1, $2, $3)`,
 				tenantId, bizctx.UserID(ctx), bizctx.Username(ctx))
 			return err
@@ -129,14 +137,18 @@ func (s *TenantBackupService) SetManualMaintenance(ctx context.Context, tenantId
 	})
 }
 
-// SetPlatformMaintenance 让平台整体进入维护（enabled）或解除：平台租户以外的全部租户只能看、不能改。解除时如果有租户靠平台整体维护
-// 在做备份或恢复（这个租户没有单独设维护），拒绝解除，免得任务做到一半租户又能写了。
+// SetPlatformMaintenance 让平台整体进入维护（enabled）或解除：平台租户以外的全部租户只能看、不能改。进入时先等全部租户进行中的
+// 写事务结束（同 SetManualMaintenance）。解除时如果有租户靠平台整体维护在做备份或恢复（这个租户没有单独设维护），拒绝解除，
+// 免得任务做到一半租户又能写了。
 func (s *TenantBackupService) SetPlatformMaintenance(ctx context.Context, enabled bool) error {
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, platformMaintenanceLock); err != nil {
 			return err
 		}
 		if enabled {
+			if err := tenancy.LockPlatformWritesTx(ctx, tx, maintenanceWriteWait); err != nil {
+				return err
+			}
 			_, err := tx.ExecContext(ctx, `INSERT INTO public.platform_maintenance (id, started_by, started_by_name) VALUES (true, $1, $2)
 				ON CONFLICT (id) DO NOTHING`, bizctx.UserID(ctx), bizctx.Username(ctx))
 			return err

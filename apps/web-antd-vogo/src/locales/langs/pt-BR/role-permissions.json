@@ -96,6 +96,7 @@
   "byBase": "Escopo base",
   "outside": "Excluído",
   "selfRecordsOnly": "Apenas os próprios registros; sem acesso a todo o departamento.",
+  "previewListLimit": "Exibindo os primeiros {count} de {total} departamentos",
   "currentAccountScope": "Escopo efetivo atual da conta",
   "currentNotDraft": "O rascunho acima é uma única função. O acesso efetivo da conta também inclui outras funções ativas e os departamentos adicionais da conta.",
   "noDepartment": "Sem departamento",

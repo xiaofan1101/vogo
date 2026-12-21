@@ -26,11 +26,11 @@ func TestDeptLeaderLinksTenantUserPostgres(t *testing.T) {
 		if err := systemorg.NewDeptService().Create(ctx, &model.DeptCreateInput{Name: name, LeaderUserId: f.User, Status: 1}); err != nil {
 			return err
 		}
-		tree, err := systemorg.NewDeptService().List(ctx)
+		tree, err := systemorg.NewDeptService().List(ctx, model.DeptListInput{Keyword: name})
 		if err != nil {
 			return err
 		}
-		dept := bizfixture.FindDeptByName(tree, name)
+		dept := bizfixture.FindDeptByName(tree.Items, name)
 		if dept == nil || dept.LeaderUserId != f.User || dept.LeaderUserName != "删除回归用户" {
 			t.Fatalf("department must show its leader user, got %#v", dept)
 		}

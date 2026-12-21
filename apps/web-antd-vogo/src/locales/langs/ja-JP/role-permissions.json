@@ -96,6 +96,7 @@
   "byBase": "基本範囲",
   "outside": "範囲外",
   "selfRecordsOnly": "本人のレコードのみで、部署全体には広げません",
+  "previewListLimit": "{total} 件中、先頭の {count} 件の部署のみ表示しています",
   "currentAccountScope": "アカウントの現在の最終範囲",
   "currentNotDraft": "上記はこのロールのみのプレビューです。アカウントの最終的な権限は、他の有効なロールやアカウントの追加部署にも左右されます。",
   "noDepartment": "部署未割り当て",

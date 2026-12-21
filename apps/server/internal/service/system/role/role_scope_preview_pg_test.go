@@ -3,7 +3,6 @@ package role
 import (
 	"context"
 	"fmt"
-	"slices"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -35,10 +34,8 @@ func TestScopePreviewWorksForRolesBroaderThanTheOperatorPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, id := range preview.ProposedDeptIds {
-			if id == fmt.Sprint(outside) {
-				return fmt.Errorf("the preview must not reveal departments outside the operator's scope")
-			}
+		if previewReason(preview, outside) != "" || preview.ProposedDeptTotal != 0 {
+			return fmt.Errorf("the preview must not reveal departments outside the operator's scope, got %+v", preview)
 		}
 		return nil
 	})
@@ -74,7 +71,7 @@ func TestScopePreviewHidesTheAccountDepartmentWhenTheFieldIsHiddenPostgres(t *te
 		if err != nil {
 			return err
 		}
-		if preview.DeptId != fmt.Sprint(dept) || !slices.Contains(preview.ProposedDeptIds, fmt.Sprint(dept)) || !slices.Contains(preview.CurrentDeptIds, fmt.Sprint(dept)) {
+		if preview.DeptId != fmt.Sprint(dept) || preview.DeptName == "" || previewReason(preview, dept) != "base" || previewReason(preview, extra) != "extra" {
 			return fmt.Errorf("a visible department must stay in the preview, got %+v", preview)
 		}
 		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.deptId:hidden"); err != nil {
@@ -83,12 +80,22 @@ func TestScopePreviewHidesTheAccountDepartmentWhenTheFieldIsHiddenPostgres(t *te
 		if preview, err = New().ScopePreview(ctx, input); err != nil {
 			return err
 		}
-		if preview.DeptId != "" || len(preview.CurrentDeptIds) != 0 || slices.Contains(preview.ProposedDeptIds, fmt.Sprint(dept)) {
+		if preview.DeptId != "" || preview.DeptName != "" || previewReason(preview, dept) != "" {
 			return fmt.Errorf("a hidden department must not appear in the preview, got %+v", preview)
 		}
-		if !slices.Contains(preview.ProposedDeptIds, fmt.Sprint(extra)) {
+		if previewReason(preview, extra) != "extra" {
 			return fmt.Errorf("the operator's own custom departments must stay in the preview, got %+v", preview)
 		}
 		return nil
 	})
+}
+
+// previewReason 返回部门在预览清单里的标记，不在清单里返回空串。
+func previewReason(preview *model.RoleScopePreview, id int64) string {
+	for _, dept := range preview.Departments {
+		if dept.Id == fmt.Sprint(id) {
+			return dept.Reason
+		}
+	}
+	return ""
 }

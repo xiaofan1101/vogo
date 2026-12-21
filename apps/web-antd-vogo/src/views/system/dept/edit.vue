@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import type { TreeSelectProps } from 'ant-design-vue';
-
 import type { DeptApi } from '#/api/system/dept';
 import type { UserOption } from '#/components/user-select.vue';
 
@@ -10,7 +8,8 @@ import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
-import { createDeptApi, getDeptListApi, updateDeptApi } from '#/api/system/dept';
+import { createDeptApi, updateDeptApi } from '#/api/system/dept';
+import DeptTreeSelect from '#/components/dept-tree-select.vue';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
@@ -36,7 +35,6 @@ const { hasAccessByCodes } = useAccess();
 const canSearchUsers = computed(() => hasAccessByCodes(['system:user:list']));
 
 const confirmLoading = ref(false);
-const deptItems = ref<DeptApi.Item[]>([]);
 const formRef = ref();
 const formState = ref<DeptApi.EditParams>({
   name: '',
@@ -72,47 +70,14 @@ const rules = computed(() => ({
   name: [{ message: $t('system.texts.enterADepartmentName'), required: true, trigger: 'blur' }],
 }));
 
-/** Build tree data. */
-function buildTreeData(list: DeptApi.Item[]): TreeSelectProps['treeData'] {
-  return list.map((item) => ({
-    children: item.children ? buildTreeData(item.children) : [],
-    disabled: Boolean(item.identitySourceId && item.identitySourceId !== '0'),
-    title: item.name,
-    value: item.id,
-  }));
-}
-
-function containsDept(list: DeptApi.Item[], id: string): boolean {
-  return list.some((item) => item.id === id || containsDept(item.children ?? [], id));
-}
-
-// 只能管理本部门及以下的管理员看不到自己范围根部门的上级：上级保持不变，显示说明而不是一串编号。
-const deptTree = computed<TreeSelectProps['treeData']>(() => {
-  const pid = props.record?.pid;
-  const outside =
-    pid && pid !== '0' && !containsDept(deptItems.value, pid)
-      ? [{ disabled: true, title: $t('system.texts.departmentOutsideDataScope'), value: pid }]
-      : [];
-  return [
-    {
-      children: buildTreeData(deptItems.value),
-      title: $t('system.texts.topLevelDepartment'),
-      value: '0',
-    },
-    ...outside,
-  ];
-});
+const topLevelOption = computed(() => [
+  { label: $t('system.texts.topLevelDepartment'), value: '0' },
+]);
+// 目录同步的部门由身份源维护，不能在下面手工建部门。
+const manualDept = (item: DeptApi.Item) => !item.identitySourceId || item.identitySourceId === '0';
 
 watch(open, (val) => {
-  if (val) {
-    resetForm();
-    // 部门树加载失败时请求拦截器已提示；表单已按当前记录重置，不会留着上一条记录。
-    void getDeptListApi()
-      .then((data) => {
-        deptItems.value = data;
-      })
-      .catch(() => {});
-  }
+  if (val) resetForm();
 });
 
 function resetForm() {
@@ -160,12 +125,14 @@ async function handleOk() {
     <a-form layout="vertical" ref="formRef" scroll-to-first-error :model="formState" :rules="rules">
       <FormSection>
         <a-form-item :label="$t('system.texts.parentDepartment')" name="pid">
-          <a-tree-select
+          <!-- 只能管理本部门及以下的管理员看不到自己范围根部门的上级：上级保持不变，显示说明而不是一串编号。 -->
+          <DeptTreeSelect
             v-model:value="formState.pid"
-            :tree-data="deptTree"
-            allow-clear
+            :exclude-id="record?.id"
+            :extra-options="topLevelOption"
+            :missing-label="$t('system.texts.departmentOutsideDataScope')"
             :placeholder="$t('system.texts.selectAParentDepartment')"
-            tree-default-expand-all
+            :selectable="manualDept"
           />
         </a-form-item>
         <a-form-item :label="$t('system.texts.departmentName')" name="name">

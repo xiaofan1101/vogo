@@ -262,7 +262,8 @@ func sysCreateRole(c *caseCtx, purpose string) string {
 func sysCreateDept(c *caseCtx) string {
 	name := sysUnique("接口巡检部门")
 	c.mustCall("POST /admin/dept/create", c.env().tenant, request{body: map[string]any{"pid": 0, "name": name, "status": sysStatusEnabled}})
-	tree := c.call("GET /admin/dept/list", c.env().tenant, request{})
+	// 部门列表按上级分批返回，按名称搜索找回新建的部门。
+	tree := c.call("GET /admin/dept/list", c.env().tenant, request{query: map[string]any{"keyword": name}})
 	id := sysStr(sysFindRow(tree.Data, "name", name)["id"])
 	if id == "" {
 		c.s.t.Fatalf("%s 未找到新建的巡检部门", c.op.key())

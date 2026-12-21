@@ -10,12 +10,12 @@ import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
-import { getDeptListApi } from '#/api/system/dept';
 import {
   associateEmployeeApi,
   getEmployeesApi,
   setEmployeePrimaryApi,
 } from '#/api/system/employee';
+import DeptTreeSelect from '#/components/dept-tree-select.vue';
 import { provideTableExport } from '#/components/resizable-table/table-export';
 import TableExportButton from '#/components/resizable-table/table-export-button.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -152,37 +152,21 @@ const primaryDept = ref('0');
 const primaryOpen = ref(false);
 const saving = ref(false);
 const selected = ref<Employee>();
-const localDepartments = ref<DeptApi.Item[]>([]);
-const primaryLoading = ref(false);
-function flattenDepartments(items: DeptApi.Item[]): DeptApi.Item[] {
-  return items.flatMap((item) => [item, ...flattenDepartments(item.children || [])]);
-}
+// 本地人员的部门从本地、启用的部门里选，部门很多时按上级分批加载；同步人员只能在来源给出的部门里选主部门。
+const localDeptSelectable = (dept: DeptApi.Item) =>
+  dept.status === 1 && (!dept.identitySourceId || dept.identitySourceId === '0');
+const unassignedOption = computed(() => [{ value: '0', label: t('unassigned') }]);
 const primaryOptions = computed(() => {
-  if (selected.value?.local)
-    return flattenDepartments(localDepartments.value)
-      .filter(
-        (dept) => dept.status === 1 && (!dept.identitySourceId || dept.identitySourceId === '0'),
-      )
-      .map((dept) => ({ value: dept.id, label: dept.name }));
-  if (!selected.value) return [];
+  if (!selected.value || selected.value.local) return [];
   return [...activeDepartments(selected.value).values()].map((d) => ({
     value: d.deptId,
     label: d.deptName,
   }));
 });
-async function editPrimary(item: Employee) {
+function editPrimary(item: Employee) {
   selected.value = item;
   primaryDept.value = item.primaryDeptId;
   primaryOpen.value = true;
-  localDepartments.value = [];
-  if (item.local) {
-    primaryLoading.value = true;
-    try {
-      localDepartments.value = await getDeptListApi();
-    } finally {
-      primaryLoading.value = false;
-    }
-  }
 }
 async function savePrimary() {
   if (!selected.value) return;
@@ -358,20 +342,23 @@ async function saveAssociation() {
       v-model:open="primaryOpen"
       :title="t(selected?.local ? 'setDepartment' : 'setPrimary')"
       :confirm-loading="saving"
-      :ok-button-props="{ disabled: primaryLoading }"
       @ok="savePrimary"
     >
       <p class="mb-4 text-muted-foreground">
         {{ t(selected?.local ? 'localDepartmentHelp' : 'primaryHelp') }}
       </p>
-      <a-select
+      <DeptTreeSelect
+        v-if="selected?.local"
         v-model:value="primaryDept"
         class="w-full"
-        :loading="primaryLoading"
-        :options="[
-          { value: '0', label: t(selected?.local ? 'unassigned' : 'modes.pending') },
-          ...primaryOptions,
-        ]"
+        :extra-options="unassignedOption"
+        :selectable="localDeptSelectable"
+      />
+      <a-select
+        v-else
+        v-model:value="primaryDept"
+        class="w-full"
+        :options="[{ value: '0', label: t('modes.pending') }, ...primaryOptions]"
       />
     </a-modal>
     <a-modal

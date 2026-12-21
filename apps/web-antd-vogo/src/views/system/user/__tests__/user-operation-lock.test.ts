@@ -43,7 +43,7 @@ vi.mock('#/api/system/user', () => ({
   unlockUserApi: vi.fn(),
 }));
 vi.mock('#/api/system/user-mfa', () => ({ resetUserMfaApi: vi.fn() }));
-vi.mock('#/api/system/dept', () => ({ getDeptListApi: vi.fn() }));
+vi.mock('#/api/system/dept', () => ({ DEPT_PAGE_SIZE: 100, getDeptListApi: vi.fn() }));
 vi.mock('#/api/system/post', () => ({ getPostListApi: vi.fn() }));
 vi.mock('#/api/system/role', () => ({ addRoleMembersApi: vi.fn(), getRoleListApi: vi.fn() }));
 vi.mock('#/api/system/operations', () => ({ createExportTaskApi: vi.fn() }));

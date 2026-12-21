@@ -230,7 +230,7 @@ func TestRootArrayFieldsUseCanonicalBusinessKeys(t *testing.T) {
 		}
 	}
 	route := Catalog.Routes["GET /admin/dept/list"]
-	if route.Outputs["[].leaderUserId"] != "system:dept.leaderUserId" {
+	if route.Outputs["items[].leaderUserId"] != "system:dept.leaderUserId" {
 		t.Fatalf("list and edit use different leader fields: %v", route.Outputs)
 	}
 	f, ok := FieldFor("system:dept.leaderUserId")

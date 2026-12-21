@@ -20,6 +20,7 @@ vi.mock('@vben/access', () => ({
   }),
 }));
 vi.mock('#/api/system/dept', () => ({
+  DEPT_PAGE_SIZE: 100,
   createDeptApi: api.edit,
   updateDeptApi: api.edit,
   getDeptListApi: api.deptList,
@@ -65,6 +66,7 @@ const record: DeptApi.Item = {
   id: '7',
   leaderUserId: '42',
   leaderUserName: '张三',
+  hasChildren: false,
   name: '研发部',
   pid: '0',
   remark: '',
@@ -85,7 +87,7 @@ afterEach(() => {
 describe('department leader', () => {
   it('keeps the linked leader user when saving', async () => {
     api.codes = ['system:user:list'];
-    api.deptList.mockResolvedValue([]);
+    api.deptList.mockResolvedValue({ items: [], total: 0 });
     api.edit.mockResolvedValue({});
     await mountEdit(record);
     const selections = [...document.querySelectorAll('.ant-select-selection-item')].map(
@@ -99,7 +101,7 @@ describe('department leader', () => {
   });
 
   it('shows the leader name without searching users when the user list is not allowed', async () => {
-    api.deptList.mockResolvedValue([]);
+    api.deptList.mockResolvedValue({ items: [], total: 0 });
     await mountEdit(record);
     expect(document.body.textContent).toContain('张三');
     expect(api.userList).not.toHaveBeenCalled();
@@ -118,8 +120,11 @@ describe('department edit modal', () => {
 
   // 只能管理本部门及以下的管理员看不到自己范围根部门的上级，选择框不能显示一串编号。
   it('names a parent outside the data scope instead of showing its ID', async () => {
-    api.deptList.mockResolvedValue([]);
+    api.codes = ['system:dept:list'];
+    api.deptList.mockResolvedValue({ items: [], total: 0 });
     await mountEdit({ ...record, pid: '99' });
+    // 上级按编号回显；查不到（不在数据范围内）时显示说明。
+    expect(api.deptList).toHaveBeenCalledWith({ ids: ['99'] });
     const selections = [...document.querySelectorAll('.ant-select-selection-item')].map((item) =>
       item.textContent?.trim(),
     );

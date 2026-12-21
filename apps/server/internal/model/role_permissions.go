@@ -26,12 +26,24 @@ type RolePermissionWorkspace struct {
 	CatalogVersion  string
 	Menus           []RolePermissionMenu
 	Fields          []FieldPermissionResource
-	Departments     []RolePermissionDept
 }
 
 type RolePermissionDept struct {
-	Id         string `json:"id"`
-	Pid        string `json:"pid"`
-	Name       string `json:"name"`
-	Assignable bool   `json:"assignable"`
+	Id          string                   `json:"id"`
+	Pid         string                   `json:"pid"`
+	Name        string                   `json:"name"`
+	Assignable  bool                     `json:"assignable"`
+	HasChildren bool                     `json:"hasChildren"`
+	TreePath    []RolePermissionDeptNode `json:"treePath,omitempty"`
+}
+
+type RolePermissionDeptNode struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// RolePermissionDeptOutput 是角色授权按上级分批取的一批部门。
+type RolePermissionDeptOutput struct {
+	Items []RolePermissionDept
+	Total int
 }

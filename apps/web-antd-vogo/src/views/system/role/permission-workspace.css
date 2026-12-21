@@ -837,6 +837,15 @@
   white-space: nowrap;
 }
 
+/* 部门树节点由 a-tree 缩进，行内只留上下间距。 */
+.department-tree .ant-tree {
+  padding: 4px;
+}
+
+.department-tree .department-row {
+  padding: 4px 0;
+}
+
 .department-row .ant-checkbox-wrapper > span:last-child {
   display: inline-flex;
   gap: 8px;

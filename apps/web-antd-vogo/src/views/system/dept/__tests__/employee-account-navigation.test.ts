@@ -25,7 +25,7 @@ vi.mock('@vben/access', () => ({
     hasAccessByCodes: (codes: string[]) => codes.every((code) => granted.value.includes(code)),
   }),
 }));
-vi.mock('#/api/system/dept', () => ({ getDeptListApi: api.departments }));
+vi.mock('#/api/system/dept', () => ({ DEPT_PAGE_SIZE: 100, getDeptListApi: api.departments }));
 vi.mock('#/api/system/operations', () => ({
   previewExportTaskApi: api.previewExport,
   createExportTaskApi: api.createExport,
@@ -441,17 +441,20 @@ describe('employee account navigation', () => {
   });
 
   it('shows local unassigned personnel and sends only the organization assignment', async () => {
-    granted.value = ['system:dept:members', 'system:user:list'];
+    granted.value = ['system:dept:list', 'system:dept:members', 'system:user:list'];
     const person = {
       ...employee('3', accountId),
       local: true,
       primaryIdentityId: '0',
       sourceName: '',
     };
-    api.departments.mockResolvedValue([
-      { id: '1', pid: '0', name: 'Head office', status: 1, identitySourceId: '0' },
-      { id: '9', pid: '0', name: 'Directory department', status: 1, identitySourceId: '8' },
-    ]);
+    api.departments.mockResolvedValue({
+      items: [
+        { id: '1', pid: '0', name: 'Head office', status: 1, identitySourceId: '0' },
+        { id: '9', pid: '0', name: 'Directory department', status: 1, identitySourceId: '8' },
+      ],
+      total: 2,
+    });
     api.primary.mockResolvedValue(undefined);
     const { root } = await mountEmployees([person], { canManage: true, unassigned: true });
     expect(api.list).toHaveBeenCalledWith(
@@ -464,21 +467,26 @@ describe('employee account navigation', () => {
       button.textContent?.includes('identity.employees.setDepartment'),
     );
     assign?.click();
-    await vi.waitFor(() => expect(api.departments).toHaveBeenCalledOnce());
     await nextTick();
+    // 部门在打开选择框时才取顶层一批；目录同步的部门显示但不能选。
+    expect(api.departments).not.toHaveBeenCalled();
     document
       .querySelector<HTMLElement>('.ant-modal .ant-select-selector')
       ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     await vi.waitFor(() =>
       expect(document.querySelector('.ant-select-dropdown')?.textContent).toContain('Head office'),
     );
-    expect(document.querySelector('.ant-select-dropdown')?.textContent).not.toContain(
-      'Directory department',
-    );
-    const department = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')].find(
-      (option) => option.textContent?.includes('Head office'),
-    );
-    department?.click();
+    expect(api.departments).toHaveBeenCalledWith({ page: 1, pageSize: 100 });
+    const nodes = [...document.querySelectorAll<HTMLElement>('.ant-select-tree-treenode')];
+    expect(
+      nodes
+        .find((node) => node.textContent?.includes('Directory department'))
+        ?.classList.contains('ant-select-tree-treenode-disabled'),
+    ).toBe(true);
+    nodes
+      .find((node) => node.textContent?.includes('Head office'))
+      ?.querySelector<HTMLElement>('.ant-select-tree-node-content-wrapper')
+      ?.click();
     await nextTick();
     document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')?.click();
     await vi.waitFor(() =>

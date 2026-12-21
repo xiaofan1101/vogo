@@ -9,7 +9,6 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
-	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 )
 
@@ -27,8 +26,10 @@ func (s *Service) OrganizationUnits(ctx context.Context, id int64) ([]model.Iden
 		if err != nil {
 			return err
 		}
-		query := dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: bizctx.TenantID(ctx), SourceId: id})
-		return identityOrgUnitsInScope(query, scope).Fields("external_id,parent_external_id,external_name,dept_id,status").Order("external_id").Limit(20000).Scan(&out)
+		// 连上本地部门带出名称，页面不用为了显示名称去读租户的全部部门。
+		query := dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).As("o").Where("o.tenant_id", bizctx.TenantID(ctx)).Where("o.source_id", id).
+			LeftJoin("admin_dept d", "d.tenant_id=o.tenant_id AND d.id=o.dept_id AND d.deleted_at IS NULL")
+		return identityOrgUnitsInScope(query, scope).Fields("o.external_id, o.parent_external_id, o.external_name, o.dept_id, COALESCE(d.name, '') AS dept_name, o.status").Order("o.external_id").Limit(20000).Scan(&out)
 	})
 	return out, err
 }

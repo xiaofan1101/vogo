@@ -686,32 +686,38 @@ func EnsureRoleDeptIdsWithinLimit(deptIds []int64) error {
 	return nil
 }
 
-// DeptTreesInScope 补充部门生效时包含全部下级，部门连同全部下级都在操作人范围内才能授出，与保存时的校验一致。
-// parents 是部门到上级的映射。
-func DeptTreesInScope(scope DataScopeContext, parents map[int64]int64) map[int64]bool {
-	children := make(map[int64][]int64, len(parents))
-	for id, pid := range parents {
-		children[pid] = append(children[pid], id)
-	}
-	result := make(map[int64]bool, len(parents))
-	var visit func(id int64) bool
-	visit = func(id int64) bool {
-		if inScope, ok := result[id]; ok {
-			return inScope
+// AssignableDeptTreesTx 补充部门生效时包含全部下级，部门连同全部下级都在操作人范围内才能授出，与保存时的校验一致。
+// 返回 deptIds 里能授出的部门；只查这一批部门有没有范围外的下级（按 tree_path 找下级），不读租户的全部部门。
+func AssignableDeptTreesTx(ctx context.Context, tx gdb.TX, tenantId string, scope DataScopeContext, deptIds []int64) (map[int64]bool, error) {
+	result := make(map[int64]bool, len(deptIds))
+	allowed := dataScopeDeptSet(scope)
+	candidates := make([]string, 0, len(deptIds))
+	for _, id := range batchids.UniqueInt64s(deptIds) {
+		if scope.Scope == DataScopeAll || allowed[id] {
+			result[id] = true
+			candidates = append(candidates, strconv.FormatInt(id, 10))
 		}
-		inScope := scope.Scope == DataScopeAll || DataScopeAllowsDept(scope, id)
-		for _, child := range children[id] {
-			if !visit(child) {
-				inScope = false
-			}
-		}
-		result[id] = inScope
-		return inScope
 	}
-	for id := range parents {
-		visit(id)
+	if scope.Scope == DataScopeAll || len(candidates) == 0 {
+		return result, nil
 	}
-	return result
+	inScope := make([]int64, 0, len(allowed))
+	for id := range allowed {
+		inScope = append(inScope, id)
+	}
+	// tree_path 形如 0/12/34/，按 / 切开就是全部上级：取出这一批候选部门里有范围外下级的那些。
+	values, err := tx.Raw(`SELECT DISTINCT a.id FROM admin_dept c
+		CROSS JOIN LATERAL unnest(string_to_array(c.tree_path, '/')) AS a(id)
+		WHERE c.tenant_id = ? AND c.deleted_at IS NULL AND string_to_array(c.tree_path, '/') && ?::text[]
+		AND a.id = ANY(?::text[]) AND NOT (c.id = ANY(?::bigint[]))`,
+		tenantId, "{"+strings.Join(candidates, ",")+"}", "{"+strings.Join(candidates, ",")+"}", pgmodel.Int64ArrayLiteral(inScope)).Ctx(ctx).Array()
+	if err != nil {
+		return nil, err
+	}
+	for _, value := range values {
+		delete(result, value.Int64())
+	}
+	return result, nil
 }
 
 func DataScopeAllowsDept(scope DataScopeContext, deptId int64) bool {

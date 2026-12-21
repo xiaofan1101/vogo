@@ -9,7 +9,18 @@ import (
 func mapDeptItems(items []model.DeptItem) []deptv1.Item {
 	result := make([]deptv1.Item, 0, len(items))
 	for _, item := range items {
-		result = append(result, deptv1.Item{CanReorder: item.CanReorder, IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, LeaderUserId: item.LeaderUserId, LeaderUserName: item.LeaderUserName, Status: item.Status, Sort: item.Sort, Remark: item.Remark, Children: mapDeptItems(item.Children)})
+		result = append(result, deptv1.Item{CanReorder: item.CanReorder, IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, LeaderUserId: item.LeaderUserId, LeaderUserName: item.LeaderUserName, Status: item.Status, Sort: item.Sort, Remark: item.Remark, HasChildren: item.HasChildren, TreePath: mapDeptPath(item.TreePath)})
+	}
+	return result
+}
+
+func mapDeptPath(nodes []model.DeptPathNode) []deptv1.PathNode {
+	if len(nodes) == 0 {
+		return nil
+	}
+	result := make([]deptv1.PathNode, len(nodes))
+	for i, node := range nodes {
+		result[i] = deptv1.PathNode{Id: node.Id, Name: node.Name}
 	}
 	return result
 }

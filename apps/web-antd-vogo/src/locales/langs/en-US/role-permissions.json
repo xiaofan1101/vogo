@@ -96,6 +96,7 @@
   "byBase": "Base scope",
   "outside": "Excluded",
   "selfRecordsOnly": "Own records only; no department-wide access.",
+  "previewListLimit": "Showing the first {count} of {total} departments",
   "currentAccountScope": "Account current effective scope",
   "currentNotDraft": "The draft above is one role. Effective account access also includes other active roles and account-level extra departments.",
   "noDepartment": "No department",

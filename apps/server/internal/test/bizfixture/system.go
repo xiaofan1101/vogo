@@ -165,14 +165,11 @@ func BuiltinPlatformAdminRoleID(ctx context.Context, tx gdb.TX) (int64, error) {
 	return value.Int64(), nil
 }
 
-// FindDeptByName 在部门树里按名称找部门，找不到返回 nil。
+// FindDeptByName 在一批部门里按名称找部门，找不到返回 nil。
 func FindDeptByName(items []model.DeptItem, name string) *model.DeptItem {
 	for i := range items {
 		if items[i].Name == name {
 			return &items[i]
-		}
-		if found := FindDeptByName(items[i].Children, name); found != nil {
-			return found
 		}
 	}
 	return nil

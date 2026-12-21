@@ -5,6 +5,7 @@ type OrgUnit struct {
 	ParentExternalId string `json:"parentExternalId"`
 	ExternalName     string `json:"externalName"`
 	DeptId           int64  `json:"deptId,string"`
+	DeptName         string `json:"deptName" dc:"映射到的本地部门名称"`
 	Status           string `json:"status"`
 }
 

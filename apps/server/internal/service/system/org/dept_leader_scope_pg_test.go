@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/test/bizfixture"
@@ -48,11 +49,14 @@ func TestDeptListHidesLeadersOutsideTheOperatorsScopePostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:list"}); err != nil {
 			return err
 		}
-		tree, err := NewDeptService().List(ctx)
+		tree, err := NewDeptService().List(ctx, model.DeptListInput{Ids: []int64{own, child, other}})
 		if err != nil {
 			return err
 		}
-		ownDept, childDept := bizfixture.FindDeptByName(tree, rows[0].Name.(string)), bizfixture.FindDeptByName(tree, rows[1].Name.(string))
+		ownDept, childDept := bizfixture.FindDeptByName(tree.Items, rows[0].Name.(string)), bizfixture.FindDeptByName(tree.Items, rows[1].Name.(string))
+		if bizfixture.FindDeptByName(tree.Items, rows[2].Name.(string)) != nil {
+			return fmt.Errorf("echoing ids must not return departments outside the scope, got %+v", tree.Items)
+		}
 		if ownDept == nil || childDept == nil {
 			return fmt.Errorf("both departments in scope must be listed, got %+v", tree)
 		}
@@ -61,6 +65,32 @@ func TestDeptListHidesLeadersOutsideTheOperatorsScopePostgres(t *testing.T) {
 		}
 		if childDept.LeaderUserId != insider || childDept.LeaderUserName == "" {
 			return fmt.Errorf("a leader inside the scope must show the name, got id=%d name=%q", childDept.LeaderUserId, childDept.LeaderUserName)
+		}
+
+		// 按负责人姓名搜索与显示一致：范围外负责人的姓名搜不出它负责的部门，关键字和「更多筛选」都一样。
+		outsiderName, insiderName := fmt.Sprintf("范围外负责人%d", outsider), fmt.Sprintf("范围内负责人%d", insider)
+		for id, name := range map[int64]string{outsider: outsiderName, insider: insiderName} {
+			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{RealName: name}).Update(); err != nil {
+				return err
+			}
+		}
+		for _, input := range []model.DeptListInput{{Keyword: outsiderName}, {Filters: fmt.Sprintf(`{"leaderUserName":%q}`, outsiderName)}} {
+			found, err := NewDeptService().List(ctx, input)
+			if err != nil {
+				return err
+			}
+			if len(found.Items) != 0 {
+				return fmt.Errorf("searching %+v by a leader outside the scope must find nothing, got %+v", input, found.Items)
+			}
+		}
+		for _, input := range []model.DeptListInput{{Keyword: insiderName}, {Filters: fmt.Sprintf(`{"leaderUserName":%q}`, insiderName)}} {
+			found, err := NewDeptService().List(ctx, input)
+			if err != nil {
+				return err
+			}
+			if len(found.Items) != 1 || found.Items[0].Id != child {
+				return fmt.Errorf("searching %+v by a leader inside the scope must find the department, got %+v", input, found.Items)
+			}
 		}
 		return nil
 	})

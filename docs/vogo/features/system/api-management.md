@@ -73,15 +73,15 @@ Token（`vogo_api_<Key ID>_<密钥>_<签名>`）和 `publicKey`（`pub_<随机�
 
 ## 权限与持久化
 
-| 权限码 | 能做什么 |
-| --- | --- |
-| `open-api:api:list` | 查看接口注册和接口文档 |
-| `open-api:api:manage` | 注册、修改、注销接口 |
-| `open-api:api:publish` | 把接口发布为公开模式 |
-| `open-api:app:list` | 查看应用、Token 和应用的用量 |
-| `open-api:app:manage` | 新建、修改、启停、删除自有应用；签发、轮换、吊销 Token |
-| `open-api:app:review` | 审批开发者申请 |
-| `open-api:log:list` | 查看调用日志和用量 |
+| 权限码                 | 能做什么                                               |
+| ---------------------- | ------------------------------------------------------ |
+| `open-api:api:list`    | 查看接口注册和接口文档                                 |
+| `open-api:api:manage`  | 注册、修改、注销接口                                   |
+| `open-api:api:publish` | 把接口发布为公开模式                                   |
+| `open-api:app:list`    | 查看应用、Token 和应用的用量                           |
+| `open-api:app:manage`  | 新建、修改、启停、删除自有应用；签发、轮换、吊销 Token |
+| `open-api:app:review`  | 审批开发者申请                                         |
+| `open-api:log:list`    | 查看调用日志和用量                                     |
 
 - 表：接口注册 `open_api_registration`、开发者 `open_api_developer`、应用 `open_api_app`、Token `open_api_token`、调用日志 `open_api_call_log`、每日用量 `open_api_usage_daily`，都是租户分区表，启用强制 RLS，服务代码也显式限定 `tenant_id`。公共定位表只存随机公开标识或 Token 标识到租户记录的映射，不存密钥，定位关系与主记录同事务创建和删除。
 - 应用引用的任务和开发者引用的会员是同租户的弱引用：失效时拒绝访问，不级联删除。会员被删除时开发者资料保留，应用的 Token 因会员状态失效而被拒。

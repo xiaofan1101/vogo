@@ -22,6 +22,8 @@ export interface SiteConfig {
   servicePhone: string;
   serviceEmail: string;
   template: string;
+  /** 租户开放了开发者中心：导航显示入口，第三方开发者可以看接口文档、申请应用。 */
+  developerPortal: boolean;
 }
 
 export interface BlockItem {
@@ -58,8 +60,8 @@ export interface ArticleDetail extends ArticleItem {
   seoDescription: string;
 }
 
-/** 官网展示的协议：terms 是用户协议，privacy 是隐私政策。 */
-export type LegalKind = 'privacy' | 'terms';
+/** 官网展示的协议：terms 是用户协议，privacy 是隐私政策，developer 是开发者协议。 */
+export type LegalKind = 'developer' | 'privacy' | 'terms';
 
 /** 一份协议：正文是占位符已替换的 Markdown，版本是正文的最后修改时间（UTC，RFC3339）。 */
 export interface LegalDocument {
@@ -269,7 +271,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   if (new URL(url, location.href).origin !== location.origin) {
     throw new ApiError(copy.requestFailed, 0);
   }
-  const memberRequest = path.startsWith('/member/');
+  const memberRequest = isMemberSessionPath(path);
   if (memberRequest && !memberBrowser.transportAllowed) {
     throw new ApiError(copy.cookieRequired, 0);
   }
@@ -358,6 +360,12 @@ async function readResponseBody(response: Response): Promise<ResponseBody | unde
   } catch {
     return undefined;
   }
+}
+
+/** 带会员会话（Cookie 和 CSRF）的接口：会员中心，以及开发者中心里除公开文档外的接口。 */
+function isMemberSessionPath(path: string): boolean {
+  if (path.startsWith('/member/')) return true;
+  return path.startsWith('/developer/') && !path.startsWith('/developer/docs');
 }
 
 function withTenantQuery(path: string, params: Record<string, string> = {}) {
@@ -562,4 +570,193 @@ export function searchDocumentsApi(keyword: string, page = 1, pageSize = 20) {
 
 export function getDocumentDetailApi(slug: string) {
   return request<DocumentDetail>(withTenantQuery('/docs/detail', { slug }));
+}
+
+/** 开发者资料：exists 为 false 时还不是开发者；协议版本不一致时要重新同意才能签发 Token。 */
+export interface DeveloperProfile {
+  exists: boolean;
+  displayName: string;
+  contactName: string;
+  website: string;
+  status: number;
+  agreementVersion: string;
+  currentAgreementVersion: string;
+  email: string;
+  emailVerified: boolean;
+  /** 开发者签发 Token 的最长有效天数。 */
+  maxTokenDays: number;
+}
+
+export type DeveloperAppStatus = 'active' | 'disabled' | 'pending' | 'rejected';
+
+export interface DeveloperApp {
+  id: string;
+  name: string;
+  description: string;
+  status: DeveloperAppStatus;
+  apiCodes: string[];
+  configAppName: string;
+  configEnvironmentName: string;
+  namespaceScopes: string[];
+  jobName: string;
+  ipAllowlist: string[];
+  ipAllowlistRequired: boolean;
+  rateLimitPerMinute: number;
+  dailyQuota: number;
+  pendingApiCodes: string[];
+  pendingReason: string;
+  pendingAt: string;
+  reviewRemark: string;
+  reviewedAt: string;
+  activeTokens: number;
+  lastUsedAt: string;
+  createdAt: string;
+}
+
+export type DeveloperTokenState = 'active' | 'disabled' | 'expired' | 'expiring';
+export type DeveloperTokenGrace = '1h' | '7d' | '24h' | '30d' | 'none';
+
+export interface DeveloperToken {
+  id: string;
+  appId: string;
+  name: string;
+  tokenKey: string;
+  state: DeveloperTokenState;
+  expiresAt: string;
+  lastUsedAt: string;
+  createdAt: string;
+  remark: string;
+}
+
+export interface DeveloperDoc {
+  code: string;
+  name: string;
+  serviceName: string;
+  method: string;
+  path: string;
+}
+
+export type DeveloperCallResult = 'denied' | 'error' | 'limited' | 'ok';
+
+export interface DeveloperCallLog {
+  id: string;
+  appId: string;
+  appName: string;
+  tokenKey: string;
+  apiCode: string;
+  method: string;
+  path: string;
+  clientIp: string;
+  httpStatus: number;
+  result: DeveloperCallResult;
+  reason: string;
+  durationMs: number;
+  traceId: string;
+  createdAt: string;
+}
+
+export interface DeveloperUsage {
+  statDate: string;
+  appId: string;
+  apiCode: string;
+  total: number;
+  ok: number;
+  denied: number;
+  limited: number;
+  error: number;
+  avgDurationMs: number;
+}
+
+function postJSON<T>(path: string, data: object) {
+  return request<T>(path, { body: JSON.stringify(data), method: 'POST' });
+}
+
+export function getDeveloperDocsApi() {
+  return request<{ items: DeveloperDoc[] }>(withTenantQuery('/developer/docs'));
+}
+export function getDeveloperDocApi(code: string) {
+  return request<{ markdown: string }>(withTenantQuery('/developer/docs/detail', { code }));
+}
+export function getDeveloperProfileApi() {
+  return request<DeveloperProfile>('/developer/profile');
+}
+export function saveDeveloperProfileApi(data: {
+  agreed: boolean;
+  agreementVersion: string;
+  contactName: string;
+  displayName: string;
+  website: string;
+}) {
+  return postJSON<unknown>('/developer/profile/save', data);
+}
+export function getDeveloperAppsApi() {
+  return request<{ items: DeveloperApp[] }>('/developer/apps');
+}
+export function getDeveloperAppApi(id: string) {
+  return request<DeveloperApp>(`/developer/apps/detail?${new URLSearchParams({ id })}`);
+}
+export function createDeveloperAppApi(data: {
+  apiCodes: string[];
+  description: string;
+  name: string;
+  reason: string;
+}) {
+  return postJSON<{ id: string }>('/developer/apps/create', data);
+}
+export function updateDeveloperAppApi(data: {
+  description: string;
+  id: string;
+  ipAllowlist: string[];
+  name: string;
+}) {
+  return postJSON<unknown>('/developer/apps/update', data);
+}
+export function requestDeveloperAppAPIsApi(data: {
+  apiCodes: string[];
+  id: string;
+  reason: string;
+}) {
+  return postJSON<unknown>('/developer/apps/request', data);
+}
+export function deleteDeveloperAppApi(id: string) {
+  return postJSON<unknown>('/developer/apps/delete', { id });
+}
+export function getDeveloperTokensApi(appId: string) {
+  return request<{ items: DeveloperToken[] }>(
+    `/developer/apps/tokens?${new URLSearchParams({ appId })}`,
+  );
+}
+export function createDeveloperTokenApi(data: {
+  appId: string;
+  expiresAt: string;
+  name: string;
+  remark: string;
+}) {
+  return postJSON<{ id: string; token: string }>('/developer/apps/tokens/create', data);
+}
+export function rotateDeveloperTokenApi(data: {
+  expiresAt: string;
+  grace: DeveloperTokenGrace;
+  id: string;
+}) {
+  return postJSON<{ token: string }>('/developer/apps/tokens/rotate', data);
+}
+export function deleteDeveloperTokenApi(id: string) {
+  return postJSON<unknown>('/developer/apps/tokens/delete', { id });
+}
+export function getDeveloperLogsApi(params: { appId: string; page: number; pageSize: number }) {
+  const query = new URLSearchParams({
+    appId: params.appId,
+    page: String(params.page),
+    pageSize: String(params.pageSize),
+  });
+  return request<{ items: DeveloperCallLog[]; total: number; totalCapped: boolean }>(
+    `/developer/apps/logs?${query}`,
+  );
+}
+/** from、to 是 UTC 日期（YYYY-MM-DD）。 */
+export function getDeveloperUsageApi(params: { appId: string; from: string; to: string }) {
+  return request<{ items: DeveloperUsage[] }>(
+    `/developer/apps/usage?${new URLSearchParams(params)}`,
+  );
 }

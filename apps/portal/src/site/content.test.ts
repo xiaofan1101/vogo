@@ -78,6 +78,7 @@ describe('site content fallbacks', () => {
   it('links only to sections and pages that have content', () => {
     const empty = navItems({
       adminEntry: false,
+      developerPortal: false,
       hasArticles: false,
       hasDocs: false,
       memberMenus: [],
@@ -87,6 +88,7 @@ describe('site content fallbacks', () => {
 
     const full = navItems({
       adminEntry: true,
+      developerPortal: true,
       hasArticles: true,
       hasDocs: true,
       memberMenus: [],
@@ -99,6 +101,7 @@ describe('site content fallbacks', () => {
       '/#cases',
       '/news',
       '/docs',
+      '/developers',
       '/member',
       '/admin/',
     ]);

@@ -175,7 +175,7 @@ func ReferenceOptions(ctx context.Context, input *model.ReferenceOptionsInput) (
 // 那是有权限的人选上的，修改只动别的字段时不能因此存不了。附件列另由 attachment.CheckReferenceAccessTx 按上传人范围检查。
 func CheckReferenceOptionsTx(ctx context.Context, tx gdb.TX, table string, recordID int64, values []relations.ReferenceValue) error {
 	for _, value := range values {
-		parent := relations.TenantRestoreReferenceColumns[table][value.Column]
+		parent := relations.TenantReferenceColumns[table][value.Column]
 		if parent == "" || parent == "sys_attachment" {
 			continue
 		}

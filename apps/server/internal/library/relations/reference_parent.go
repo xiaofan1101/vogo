@@ -4,7 +4,7 @@ package relations
 var generatedTreeParents = map[string]string{}
 
 func RegisterGeneratedTreeParent(table, column string) {
-	if (column != "pid" && column != "parent_id") || table == "" || TenantRestoreReferenceColumns[table][column] != table || IsArrayReference(table, column) {
+	if (column != "pid" && column != "parent_id") || table == "" || TenantReferenceColumns[table][column] != table || IsArrayReference(table, column) {
 		panic("invalid generated tree parent")
 	}
 	if previous := generatedTreeParents[table]; previous != "" && previous != column {
@@ -18,7 +18,7 @@ func ReferenceParentColumn(table string) string {
 	if column := generatedTreeParents[table]; column != "" {
 		return column
 	}
-	refs := TenantRestoreReferenceColumns[table]
+	refs := TenantReferenceColumns[table]
 	for _, column := range []string{"pid", "parent_id"} {
 		if table != "" && refs[column] == table && !IsArrayReference(table, column) {
 			return column

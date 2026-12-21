@@ -153,7 +153,12 @@ function setupAppLocales(): Promise<void> {
   return appLocalesReady;
 }
 
-describe('locale completeness', () => {
+/**
+ * 这组用例要读遍全部语言包和源码、编译每条文案，单独跑约 2 秒；和连库测试同时跑、机器忙时会超过默认的 5 秒。
+ */
+const LOCALE_SCAN_TIMEOUT_MS = 30_000;
+
+describe('locale completeness', { timeout: LOCALE_SCAN_TIMEOUT_MS }, () => {
   const knownKeys = catalogKeys();
 
   it('keeps every language catalog structurally identical to Chinese', () => {

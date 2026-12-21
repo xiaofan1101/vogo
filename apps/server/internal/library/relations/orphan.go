@@ -106,7 +106,7 @@ func TenantOrphanParentMustBeActive(childTable, childColumn, parentTable string)
 
 func TenantOrphanRelations() []TenantOrphanRelation {
 	relations := make([]TenantOrphanRelation, 0)
-	for childTable, columns := range TenantRestoreReferenceColumns {
+	for childTable, columns := range TenantReferenceColumns {
 		if !tenancy.IsTenantScopedTable(childTable) {
 			continue
 		}

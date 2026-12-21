@@ -18,13 +18,13 @@ import (
 )
 
 func TestRecycleArrayReferencesPostgres(t *testing.T) {
-	registered := relations.TenantRestoreReferenceColumns["admin_notice"]
+	registered := relations.TenantReferenceColumns["admin_notice"]
 	relations.RegisterGeneratedArrayReference("admin_notice", "target_ids", "sys_attachment")
 	t.Cleanup(func() {
 		if registered == nil {
-			delete(relations.TenantRestoreReferenceColumns, "admin_notice")
+			delete(relations.TenantReferenceColumns, "admin_notice")
 		} else {
-			relations.TenantRestoreReferenceColumns["admin_notice"] = registered
+			relations.TenantReferenceColumns["admin_notice"] = registered
 		}
 	})
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {

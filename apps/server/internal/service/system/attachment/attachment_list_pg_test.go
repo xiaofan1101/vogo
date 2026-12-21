@@ -108,7 +108,7 @@ func TestAttachmentListFiltersByUploaderAndTimeAndShowsStoragePostgres(t *testin
 // 让 sqlperf 能在常驻样本库复放真实的附件引用、删除探测 SQL。
 func TestAttachmentArrayReferencesPostgres(t *testing.T) {
 	relations.RegisterGeneratedArrayReference("sys_log", "target_ids", "sys_attachment")
-	t.Cleanup(func() { delete(relations.TenantRestoreReferenceColumns, "sys_log") })
+	t.Cleanup(func() { delete(relations.TenantReferenceColumns, "sys_log") })
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		used, err := bizfixture.InsertTestAttachment(ctx, tx, f.Actor, "array.png", "png")
 		if err != nil {

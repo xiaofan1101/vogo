@@ -289,7 +289,7 @@ func TestSignUrlSignsOnlyTheActorsTenantAttachmentsPostgres(t *testing.T) {
 	ctx := uploadContext(tenantID, actor)
 
 	relations.RegisterGeneratedArrayReference("sys_log", "target_ids", "sys_attachment")
-	t.Cleanup(func() { delete(relations.TenantRestoreReferenceColumns, "sys_log") })
+	t.Cleanup(func() { delete(relations.TenantReferenceColumns, "sys_log") })
 	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range []int64{own, colleague, foreign, generated} {
 			refs := []relations.ReferenceValue{{Column: "target_ids", Array: []string{strconv.FormatInt(id, 10)}, MissingKey: "attachment.not_found"}}
@@ -790,7 +790,7 @@ func TestReferenceAccessChecksOnlyNewlyBoundAttachmentsPostgres(t *testing.T) {
 	other := insertLocalAttachment(t, tenantID, snowflake.GenID(), root, filepath.Join(root, tenantID, "other.txt"), "other notes")
 	ctx := uploadContext(tenantID, actor)
 	relations.RegisterGeneratedArrayReference("sys_log", "target_ids", "sys_attachment")
-	t.Cleanup(func() { delete(relations.TenantRestoreReferenceColumns, "sys_log") })
+	t.Cleanup(func() { delete(relations.TenantReferenceColumns, "sys_log") })
 	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		recordID := snowflake.GenID()
 		if _, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: recordID, TenantId: tenantID, Title: "bound", Method: "POST", Url: "/bound", Status: 1,

@@ -112,6 +112,12 @@ func writeTenantLogs(t *testing.T, ctx context.Context, tenantID string, memberI
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// 任务执行和日志分片只为验证恢复不动日志，指向的任务、运行环境和执行记录都不存在。测试租户留在库里，
+	// 跑完要删掉这两行，否则同一个库接着跑维护包时孤儿巡检会把它们报成孤儿。
+	t.Cleanup(func() {
+		execTenantSQL(t, context.Background(), tenantID, `DELETE FROM job_log_chunk WHERE tenant_id=$1 AND id=$2`, tenantID, ids["job_log_chunk"])
+		execTenantSQL(t, context.Background(), tenantID, `DELETE FROM job_execution WHERE tenant_id=$1 AND id=$2`, tenantID, ids["job_execution"])
+	})
 	return ids
 }
 

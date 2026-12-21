@@ -21,7 +21,7 @@ import (
 var generatedIdentifierPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 
 // RegisterGeneratedReference 登记代码生成器生成的模块的表里引用别的表 ID 的一列（生成配置里的「引用的表」），由生成的 service
-// 在 init 里、登记租户表之后调用（之后只读，不加锁）。登记进 TenantRestoreReferenceColumns，与手写的引用一样：删除前的引用检查、
+// 在 init 里、登记租户表之后调用（之后只读，不加锁）。登记进 TenantReferenceColumns，与手写的引用一样：删除前的引用检查、
 // 回收站恢复前的父记录检查和孤儿数据巡检都按它。生成的引用是强关系（不进
 // tenantHistoricalReferences）：父表支持软删除时要求父记录有效。
 //
@@ -40,7 +40,7 @@ func RegisterGeneratedArrayReference(childTable, column, parentTable string) {
 }
 
 func IsArrayReference(table, column string) bool {
-	return TenantRestoreReferenceColumns[table][column] != "" && generatedArrayReferences[table+"."+column]
+	return TenantReferenceColumns[table][column] != "" && generatedArrayReferences[table+"."+column]
 }
 
 func registerGeneratedReference(childTable, column, parentTable string, array bool) {
@@ -50,7 +50,7 @@ func registerGeneratedReference(childTable, column, parentTable string, array bo
 	if !generatedIdentifierPattern.MatchString(column) || !generatedIdentifierPattern.MatchString(parentTable) {
 		panic("invalid generated reference " + childTable + "." + column + " -> " + parentTable)
 	}
-	registered := TenantRestoreReferenceColumns[childTable]
+	registered := TenantReferenceColumns[childTable]
 	if parent, ok := registered[column]; ok {
 		if parent != parentTable || array != IsArrayReference(childTable, column) {
 			panic("generated reference " + childTable + "." + column + " -> " + parentTable + " conflicts with the registered parent " + parent)
@@ -62,7 +62,7 @@ func registerGeneratedReference(childTable, column, parentTable string, array bo
 		columns[name] = parent
 	}
 	columns[column] = parentTable
-	TenantRestoreReferenceColumns[childTable] = columns
+	TenantReferenceColumns[childTable] = columns
 	generatedArrayReferences[childTable+"."+column] = array
 }
 
@@ -99,7 +99,7 @@ func (v ReferenceValue) IDs() ([]int64, error) {
 func LockReferenceParentsTx(ctx context.Context, tx gdb.TX, table string, values ...ReferenceValue) error {
 	tenantID := bizctx.TenantID(ctx)
 	for _, value := range values {
-		parent, ok := TenantRestoreReferenceColumns[table][value.Column]
+		parent, ok := TenantReferenceColumns[table][value.Column]
 		if !ok || value.MissingKey == "" {
 			return gerror.Newf("reference %s.%s is not registered", table, value.Column)
 		}
@@ -136,7 +136,7 @@ func LockReferenceParentsTx(ctx context.Context, tx gdb.TX, table string, values
 func BoundReferenceIDsTx(ctx context.Context, tx gdb.TX, table string, recordID int64, columns []string) (map[int64]bool, error) {
 	parts := make([]string, 0, len(columns))
 	for _, column := range columns {
-		if _, ok := TenantRestoreReferenceColumns[table][column]; !ok {
+		if _, ok := TenantReferenceColumns[table][column]; !ok {
 			return nil, gerror.Newf("reference %s.%s is not registered", table, column)
 		}
 		parts = append(parts, "to_jsonb("+pq.QuoteIdentifier(column)+")")

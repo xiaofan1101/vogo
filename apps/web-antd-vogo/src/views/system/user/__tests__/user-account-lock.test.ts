@@ -6,7 +6,7 @@ import { formatDateTime } from '@vben/utils';
 
 import Antd, { Modal } from 'ant-design-vue';
 import dayjs from 'dayjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import UserManagement from '../index.vue';
 
@@ -143,6 +143,12 @@ function listRequests() {
   return mocks.get.mock.calls.filter(([url]) => url === '/admin/user/list').length;
 }
 
+/**
+ * 锁定弹窗关闭后，ant-design-vue 的退出动画还要再走几帧（requestAnimationFrame / setTimeout）。最后一条用例结束后
+ * 测试环境立刻拆掉 window，机器忙时这几帧落在拆掉之后，报未处理的「window is not defined」。等这么久再拆。
+ */
+const MODAL_MOTION_SETTLE_MS = 1000;
+
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
@@ -150,6 +156,10 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
   mocks.codes = [];
+});
+
+afterAll(async () => {
+  await new Promise((resolve) => setTimeout(resolve, MODAL_MOTION_SETTLE_MS));
 });
 
 describe('administrator password change requests', () => {

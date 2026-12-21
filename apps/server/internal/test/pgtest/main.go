@@ -14,6 +14,7 @@ import (
 	_ "github.com/gogf/gf/contrib/nosql/redis/v2"
 	"github.com/gogf/gf/v2/database/gredis"
 
+	"vogo/internal/library/resourceguard"
 	"vogo/internal/library/sqlobserve"
 	"vogo/internal/test/sqlrecord"
 )
@@ -39,6 +40,9 @@ func Main(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "configure PostgreSQL integration database: %v\n", err)
 		os.Exit(1)
 	}
+	// 写备份前的磁盘剩余检查（不少于总量的 10% 和 5 GB）按本机磁盘算：开发机磁盘快满时，备份、导出、恢复的测试
+	// 和接口巡检都会失败，和代码无关。连库测试一律关掉这道检查；测剩余不足的测试自己把下限调高。
+	resourceguard.DiskMinFreeRatio, resourceguard.DiskMinFreeBytes = 0, 0
 	flushRecord := startSQLRecord()
 	code := m.Run()
 	if err = flushRecord(); err != nil {

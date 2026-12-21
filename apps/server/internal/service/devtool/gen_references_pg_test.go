@@ -53,7 +53,7 @@ func messageKey(err error) string {
 }
 
 func TestGeneratedReferencesPostgres(t *testing.T) {
-	if relations.TenantRestoreReferenceColumns["config_namespace"]["notification_id"] != "admin_notice" {
+	if relations.TenantReferenceColumns["config_namespace"]["notification_id"] != "admin_notice" {
 		t.Fatal("the generated module did not register notification_id")
 	}
 	strong := false

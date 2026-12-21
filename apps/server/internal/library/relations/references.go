@@ -23,7 +23,9 @@ var managedAPIRevocableReferences = map[string]bool{
 	"open_api_registration.job_id":                true,
 }
 
-var TenantRestoreReferenceColumns = map[string]map[string]string{
+// TenantReferenceColumns 登记租户表里「哪张表的哪一列指向哪张表」（项目禁止数据库外键）：子表 → 列 → 父表。
+// 删除前的引用检查、孤儿巡检、回收站和引用选项、附件引用、代码生成都按它查；代码生成的模块由生成的代码在 init 里登记进来。
+var TenantReferenceColumns = map[string]map[string]string{
 	"admin_identity_source":     {"root_dept_id": "admin_dept"},
 	"admin_external_identity":   {"source_id": "admin_identity_source", "user_id": "admin_user", "employee_id": "admin_employee"},
 	"admin_employee":            {"user_id": "admin_user", "primary_identity_id": "admin_external_identity", "primary_dept_id": "admin_dept", "merged_into_id": "admin_employee"},

@@ -26,7 +26,7 @@ func CheckReferenceAccessTx(ctx context.Context, tx gdb.TX, table string, record
 		columns []string
 	)
 	for _, value := range values {
-		if relations.TenantRestoreReferenceColumns[table][value.Column] != "sys_attachment" {
+		if relations.TenantReferenceColumns[table][value.Column] != "sys_attachment" {
 			continue
 		}
 		selected, err := value.IDs()

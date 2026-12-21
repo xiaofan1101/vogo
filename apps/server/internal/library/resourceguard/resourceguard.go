@@ -33,7 +33,8 @@ const (
 )
 
 var (
-	// DiskMinFreeRatio、DiskMinFreeBytes：磁盘剩余空间低于总量的这个比例或低于这个字节数（取大的）时不再写备份。测试里改小。
+	// DiskMinFreeRatio、DiskMinFreeBytes：磁盘剩余空间低于总量的这个比例或低于这个字节数（取大的）时不再写备份。
+	// 连库测试由 pgtest.Main 关掉（不随本机磁盘剩余失败），测剩余不足的测试自己调高。
 	DiskMinFreeRatio        = 0.10
 	DiskMinFreeBytes uint64 = 5 << 30
 	machineMemory    atomic.Int64

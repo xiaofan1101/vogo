@@ -46,7 +46,7 @@ func genReferenceParents() map[string]bool {
 //
 // 同前缀的表排在同名列登记之前：同一模块里的 category_id 更可能指本模块的分类表，而不是已有登记里的 CMS 分类。
 func inferGenReference(table, column string, parents map[string]bool) string {
-	if parent, ok := relations.TenantRestoreReferenceColumns[table][column]; ok {
+	if parent, ok := relations.TenantReferenceColumns[table][column]; ok {
 		return parent
 	}
 	if column == "pid" || column == "parent_id" {
@@ -64,7 +64,7 @@ func inferGenReference(table, column string, parents map[string]bool) string {
 		}
 	}
 	inferred := ""
-	for _, refs := range relations.TenantRestoreReferenceColumns {
+	for _, refs := range relations.TenantReferenceColumns {
 		parent, ok := refs[column]
 		if !ok || !allowed(parent) {
 			continue
@@ -102,7 +102,7 @@ func resolveGenReferences(table string, columns []generator.GenColumn, actual []
 		configured[col.Name] = true
 		if !generator.IsReferenceCandidate(col) {
 			if relations.IsArrayReference(table, col.Name) {
-				return nil, newGenParamError("devtool.reference_conflict", i18n.Params{"name": col.Name, "registered": relations.TenantRestoreReferenceColumns[table][col.Name]})
+				return nil, newGenParamError("devtool.reference_conflict", i18n.Params{"name": col.Name, "registered": relations.TenantReferenceColumns[table][col.Name]})
 			}
 			resolved = append(resolved, col)
 			continue
@@ -134,7 +134,7 @@ func resolveGenReferences(table string, columns []generator.GenColumn, actual []
 
 // validateGenReference 检查一个引用候选列指定的父表；没指定时不报错，由调用方汇总。
 func validateGenReference(table string, col generator.GenColumn, parents map[string]bool) error {
-	if registered, ok := relations.TenantRestoreReferenceColumns[table][col.Name]; ok {
+	if registered, ok := relations.TenantReferenceColumns[table][col.Name]; ok {
 		if (col.RefTable != "" && col.RefTable != registered) || col.IsArray() != relations.IsArrayReference(table, col.Name) {
 			return newGenParamError("devtool.reference_conflict", i18n.Params{"name": col.Name, "registered": registered})
 		}

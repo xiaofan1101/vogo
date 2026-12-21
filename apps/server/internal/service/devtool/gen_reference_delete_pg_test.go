@@ -121,7 +121,7 @@ func blockedThenAllowed(ctx context.Context, tx gdb.TX, parentID int64, parent f
 }
 
 func requireParent(t *testing.T, parent string) {
-	if got := relations.TenantRestoreReferenceColumns["sys_attachment"]["storage_config_id"]; got != parent {
+	if got := relations.TenantReferenceColumns["sys_attachment"]["storage_config_id"]; got != parent {
 		t.Fatalf("the generated module registered storage_config_id -> %q, want %s", got, parent)
 	}
 }

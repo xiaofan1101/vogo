@@ -117,7 +117,7 @@ func TestOwnedRecordReferencesBlockPurgingTheParentPostgres(t *testing.T) {
 // 删除运行环境会同时删除其 Agent 配置，指向配置的数组引用也要一起检查。
 func TestArrayReferenceBlocksOwnedRecordDeletionPostgres(t *testing.T) {
 	relations.RegisterGeneratedArrayReference("sys_log", "target_ids", "agent_configuration")
-	t.Cleanup(func() { delete(relations.TenantRestoreReferenceColumns, "sys_log") })
+	t.Cleanup(func() { delete(relations.TenantReferenceColumns, "sys_log") })
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		parent, err := insertRuntimeEnvironmentTx(ctx, tx)
 		if err != nil {

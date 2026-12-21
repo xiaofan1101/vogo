@@ -147,7 +147,7 @@ Input、Output 放 `internal/model`，按指针传入。
 
 ### 3.5 删除前的引用检查
 
-项目禁止数据库外键，「哪张表的哪一列指向哪张表」登记在 `internal/library/relations`（`TenantRestoreReferenceColumns`，代码生成的模块由生成的代码登记）。受保护的表（`relations.ReferenceProtectedTables`：回收站登记的租户资源，即 `recyclecatalog.DeletedDataResources` 里不带 `NoTenant` 的；以及被强关系引用的租户表，含代码生成的模块登记的）被删除时——软删除和物理删除都算——**必须**在删除事务里、删除之前调用引用检查：
+项目禁止数据库外键，「哪张表的哪一列指向哪张表」登记在 `internal/library/relations`（`TenantReferenceColumns`，代码生成的模块由生成的代码登记）。受保护的表（`relations.ReferenceProtectedTables`：回收站登记的租户资源，即 `recyclecatalog.DeletedDataResources` 里不带 `NoTenant` 的；以及被强关系引用的租户表，含代码生成的模块登记的）被删除时——软删除和物理删除都算——**必须**在删除事务里、删除之前调用引用检查：
 
 - 还没锁住记录时调用 `relations.RestrictDeletedDataChildrenTx(ctx, tx, "<表>", id)`：先锁住记录，不存在时报 `relations.record_missing`；
 - 已经锁住记录（模块要先报自己的「不存在」提示）时调用 `relations.ValidateDeletedDataReferences(ctx, tx, "<表>", id, true)`；物理删除（回收站永久删除、不支持软删除的表）传 `false`，强关系和历史引用、回收站里的子记录都算。
@@ -210,7 +210,7 @@ Input、Output 放 `internal/model`，按指针传入。
 | 文案 | `internal/library/i18n/locales/{zh-CN,en-US}/<领域>.json`；菜单标题在 `menu.json` | `library/i18n` 覆盖测试 |
 | 操作日志 | `operlog.json` 的 `operlog.modules.<路由第一段>`、`operlog.actions.<动作>`；要记录「查看」时加进 `service/system/config/list_settings.go` 的 `OperationLogModules` 和 `service/system/config/definitions.go` 里 `sys.log.module` 的默认值 | — |
 | 回收站 | `internal/library/recyclecatalog/deleted_data_catalog.go`；`shared.sql` 的回收站资源行；`permission.go` 的 deleted-data 权限码；`menu.seed.<前缀>_deleted_<动作>` 文案 | `TestSeededRecycleBinButtonsMatchTheCatalog` 等 |
-| 数据引用 | `internal/library/relations` 的 `tenantSoftDeleteTables`、`tenantHistoricalReferences`、`TenantRestoreReferenceColumns`、`referenceTableNames`（代码生成的模块由生成的代码登记，见下文）；删除前做引用检查（第 3.5 节） | `TestOrphanSoftDeleteMetadataMatchesSharedSchema` 等 |
+| 数据引用 | `internal/library/relations` 的 `tenantSoftDeleteTables`、`tenantHistoricalReferences`、`TenantReferenceColumns`、`referenceTableNames`（代码生成的模块由生成的代码登记，见下文）；删除前做引用检查（第 3.5 节） | `TestOrphanSoftDeleteMetadataMatchesSharedSchema` 等 |
 | 字段权限 | 重新生成 `internal/library/fieldpolicy/catalog.json`（第 14 节）；有行级范围的资源注册 `fieldpolicy.RegisterRecordAccess`，没有的在 `repocheck/field_record_scope_test.go` 写明理由 | CI `field_catalog.py --check` |
 | 列表筛选 | `internal/library/listfilter/catalog.json` 加资源（前端共用） | — |
 | 生成文档 | `go run ./hack/tools/gen-api-contract`（第 14 节） | CI 的 `TestGeneratedFilesAreCurrent` 比对 |

@@ -498,7 +498,7 @@ func deletedDataMutationFields(resource recyclecatalog.DeletedDataResource) []st
 	if resource.Batch {
 		fields = append(fields, "delete_batch_id")
 	}
-	for column := range relations.TenantRestoreReferenceColumns[resource.Table] {
+	for column := range relations.TenantReferenceColumns[resource.Table] {
 		fields = append(fields, column)
 	}
 	switch resource.Table {
@@ -612,7 +612,7 @@ func clearDeletedDataRow(ctx context.Context, tx gdb.TX, query func(context.Cont
 
 func validateDeletedDataParents(ctx context.Context, tx gdb.TX, table string, row gdb.Record) error {
 	columns := []string{}
-	for column := range relations.TenantRestoreReferenceColumns[table] {
+	for column := range relations.TenantReferenceColumns[table] {
 		columns = append(columns, column)
 	}
 	sort.Strings(columns)
@@ -634,7 +634,7 @@ func validateDeletedDataParents(ctx context.Context, tx gdb.TX, table string, ro
 		if id <= 0 {
 			continue
 		}
-		parent := relations.TenantRestoreReferenceColumns[table][column]
+		parent := relations.TenantReferenceColumns[table][column]
 		if !tenancy.IsTenantScopedTable(parent) {
 			return inputerror.Invalid("recycle.dependency_unconfigured")
 		}
@@ -740,7 +740,7 @@ func restoreDeletedPermissionRelations(ctx context.Context, tx gdb.TX, parent st
 	count := 0
 	for _, relation := range recyclecatalog.DeletedPermissionRelations(parent) {
 		fields := []string{"id"}
-		for column := range relations.TenantRestoreReferenceColumns[relation.Table] {
+		for column := range relations.TenantReferenceColumns[relation.Table] {
 			fields = append(fields, column)
 		}
 		rows, err := relation.Query(ctx).TX(tx).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).

@@ -34,7 +34,7 @@ type attachmentReferenceColumn struct {
 // attachmentReferenceColumns 从关系登记中找出引用附件的租户业务字段；删除队列是附件自身的清理记录，不算引用。
 func attachmentReferenceColumns() []attachmentReferenceColumn {
 	columns := make([]attachmentReferenceColumn, 0)
-	for table, refs := range relations.TenantRestoreReferenceColumns {
+	for table, refs := range relations.TenantReferenceColumns {
 		if table == "sys_attachment_delete_queue" {
 			continue
 		}

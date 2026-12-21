@@ -120,7 +120,7 @@ describe('table batch operation consistency', () => {
       'views/system/post/members.vue',
       'views/system/config/changes.vue',
       'views/config-center/releases/index.vue',
-      'views/api-management/logs/index.vue',
+      'views/api-management/call-logs/index.vue',
       'views/member/balance-log/index.vue',
       'views/member/checkin/index.vue',
       'views/member/login-log/index.vue',

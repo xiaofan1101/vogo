@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import labels from '../../../locales/langs/zh-CN/api-management.json';
 import APIRegistry from '../apis/index.vue';
 import APIApps from '../apps/index.vue';
-import APICallLogs from '../logs/index.vue';
+import APICallLogs from '../call-logs/index.vue';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),

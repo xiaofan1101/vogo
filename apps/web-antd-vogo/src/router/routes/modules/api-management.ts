@@ -20,7 +20,7 @@ const routes: RouteRecordRaw[] = [
       {
         name: 'APICallLogs',
         path: '/api-management/logs',
-        component: () => import('#/views/api-management/logs/index.vue'),
+        component: () => import('#/views/api-management/call-logs/index.vue'),
         meta: { title: 'navigation.APICallLogs', icon: 'lucide:scroll-text' },
       },
     ],

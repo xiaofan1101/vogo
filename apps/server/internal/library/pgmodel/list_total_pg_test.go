@@ -2,6 +2,7 @@ package pgmodel
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -71,6 +72,48 @@ func TestListTotalCountsUpToTheCapPostgres(t *testing.T) {
 }
 
 var errRollbackListTotal = inputerror.Internal("rollback")
+
+// 封顶计数可以按给定的顺序取前 ListTotalCap+1 条（带时间下限时按时间倒序，命中都在最新数据里的筛选很快就数够）：
+// 总数和不带顺序时一样。
+func TestListTotalInOrderCountsTheSameAndOrdersOnlyTheCappedCountPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := context.Background()
+	rows := ListTotalCap + 5
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := enterTenantWithLogsTx(tx, tenantID, rows); err != nil {
+			return err
+		}
+		all := func() *gdb.Model { return tx.Model("sys_log").Ctx(ctx).Where("tenant_id", tenantID) }
+		pageCtx := WithCappedListTotal(ctx)
+		var (
+			total  int
+			capped bool
+		)
+		statements, err := gdb.CatchSQL(pageCtx, func(ctx context.Context) error {
+			var countErr error
+			total, capped, countErr = ListTotalInOrder(ctx, all(), "created_at DESC")
+			return countErr
+		})
+		if err != nil || total != ListTotalCap || !capped {
+			t.Errorf("an ordered page count must stop at the cap, got %d capped=%v err=%v", total, capped, err)
+		}
+		if len(statements) != 1 || !strings.Contains(statements[0], `ORDER BY "created_at" DESC LIMIT 10001`) {
+			t.Errorf("the capped count must take the first rows in the given order, got %q", statements)
+		}
+		total, capped, err = ListTotalInOrder(pageCtx, all().Where("username", "needle"), "created_at DESC")
+		if err != nil || total != 5 || capped {
+			t.Errorf("an ordered page count under the cap must be exact, got %d capped=%v err=%v", total, capped, err)
+		}
+		total, capped, err = ListTotalInOrder(ctx, all(), "created_at DESC")
+		if err != nil || total != rows || capped {
+			t.Errorf("without the page flag the ordered total must be exact, got %d capped=%v err=%v", total, capped, err)
+		}
+		return errRollbackListTotal
+	})
+	if err != errRollbackListTotal {
+		t.Fatal(err)
+	}
+}
 
 func TestOrderedPageKeepsScopeAndBreaksTiesPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)

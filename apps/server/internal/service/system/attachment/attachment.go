@@ -188,7 +188,12 @@ func (s *Service) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId str
 		return systemaccess.ApplyDataScopeModelCondition(model, attachmentCreatorScope, dataScope)
 	}
 
-	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
+	// 带上传时间下限时按上传时间倒序数：命中都在最新的文件里，不带顺序时数据库常从最旧的文件顺序扫起（见 ListTotalInOrder）。
+	countOrder := ""
+	if createdRange.HasStart() {
+		countOrder = "a.created_at DESC"
+	}
+	total, totalCapped, err := pgmodel.ListTotalInOrder(ctx, buildModel(), countOrder)
 	if err != nil {
 		return nil, 0, false, err
 	}

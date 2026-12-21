@@ -118,8 +118,7 @@
     "route": "المسار",
     "slowCount": "عدد الطلبات البطيئة",
     "slowRoutes": "ترتيب الواجهات البطيئة",
-    "telemetryDropped": "عدد العينات المُسقَطة",
-    "unavailableServices": "التبعيات غير المتاحة"
+    "telemetryDropped": "عدد العينات المُسقَطة"
   },
   "alert": {
     "acknowledge": "تأكيد",

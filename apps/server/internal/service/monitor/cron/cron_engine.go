@@ -82,7 +82,6 @@ func builtInCronFuncs() map[string]CronFunc {
 		"tenant_expire_check":       tenantCronSvc.CheckExpire,
 		"tenant_expire_notify":      tenantCronSvc.NotifyExpiring,
 		"attachment_delete_queue":   systemattachment.Default().ProcessDeleteQueue,
-		"monitor_collect":           monitorservice.CollectHostSamplesCron,
 		"monitor_alert_evaluate":    monitorservice.EvaluateMonitorAlertsCron,
 		"export_task_process":       exporttask.ProcessExportTasksCron,
 		"ops_retention_cleanup":     cleanupOperationsRetention,
@@ -117,7 +116,7 @@ func (s *CronEngineService) ValidateTask(_ context.Context, invokeTarget, expres
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_collect", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan", "storage_migration_process":
+	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan", "storage_migration_process":
 		return true
 	default:
 		return false

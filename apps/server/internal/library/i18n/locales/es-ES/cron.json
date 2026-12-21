@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "Recoge y procesa las tareas de exportación de inquilinos pendientes.",
   "cron.seed.monitor_alert_evaluate": "Evaluación de alertas del sistema",
   "cron.seed.monitor_alert_evaluate_remark": "Evalúa las reglas de telemetría y de host, y hace avanzar el ciclo de vida de las alertas.",
-  "cron.seed.monitor_collect": "Muestreo de monitorización del host",
-  "cron.seed.monitor_collect_remark": "Guarda cada minuto, de forma global, muestras del estado del host y de las dependencias.",
   "cron.seed.ops_retention_cleanup": "Limpieza del historial de operaciones",
   "cron.seed.ops_retention_cleanup_remark": "Limpia la telemetría caducada, las muestras de monitorización, los elementos de cola finalizados, los registros de tareas del sistema, las instancias sin conexión, los archivos de exportación, las exportaciones de datos de inquilinos caducadas y los registros de publicación de configuración que superan el número de conservación.",
   "cron.seed.orphan_integrity_scan": "Análisis de integridad de datos",

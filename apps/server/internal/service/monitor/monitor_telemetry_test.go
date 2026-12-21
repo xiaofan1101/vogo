@@ -201,3 +201,20 @@ func TestTelemetryRetryKeepsABoundedNumberOfBuckets(t *testing.T) {
 		t.Fatalf("retry=%d dropped=%d, want 3 and 2", len(retry), dropped)
 	}
 }
+
+// 任一节点满足条件就算命中，报离阈值最远（最严重）的那个节点；都不满足时不命中。
+func TestPickMonitorAlertObservationMatchesAnyNode(t *testing.T) {
+	observations := []monitorAlertObservation{{"node-a", 40}, {"node-b", 95}, {"node-c", 97}}
+	if picked, matched := pickMonitorAlertObservation(observations, 90, ">"); !matched || picked.InstanceId != "node-c" || picked.Value != 97 {
+		t.Fatalf("pick = %+v matched=%v, want node-c at 97", picked, matched)
+	}
+	if picked, matched := pickMonitorAlertObservation(observations, 50, "<"); !matched || picked.InstanceId != "node-a" {
+		t.Fatalf("pick below threshold = %+v matched=%v, want node-a", picked, matched)
+	}
+	if _, matched := pickMonitorAlertObservation(observations, 98, ">"); matched {
+		t.Fatal("no node above the threshold must not match")
+	}
+	if _, matched := pickMonitorAlertObservation(nil, 0, ">="); matched {
+		t.Fatal("no values must not match")
+	}
+}

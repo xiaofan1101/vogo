@@ -73,15 +73,9 @@ export function buildTrendPoints(
   return result;
 }
 
-export function latestHostSamples(items: MonitorOperationsApi.HostTrendItem[]) {
-  const instances = new Map<string, MonitorOperationsApi.HostTrendItem>();
-  for (const item of items) {
-    if (!item.instanceId || !Number.isFinite(Date.parse(item.at))) continue;
-    const existing = instances.get(item.instanceId);
-    if (!existing || Date.parse(item.at) > Date.parse(existing.at))
-      instances.set(item.instanceId, item);
-  }
-  return [...instances.values()].toSorted((a, b) => a.instanceId.localeCompare(b.instanceId));
+/** Field permissions may hide a node's identity or sample time; such rows cannot be shown or judged. */
+export function listedHostSamples(items: MonitorOperationsApi.HostTrendItem[]) {
+  return items.filter((item) => item.instanceId && Number.isFinite(Date.parse(item.at)));
 }
 
 export function hostSampleState(

@@ -29,10 +29,12 @@ type MonitorService struct {
 	monitorTelemetrySvc *MonitorTelemetryService
 	onlineSvc           *sessionservice.Service
 
-	startTime   time.Time
-	cpuMu       sync.Mutex
-	lastCPUTime time.Duration
-	lastCPUWall time.Time
+	startTime time.Time
+	// samplingOnce 保证每个进程只启动一个主机采样循环。
+	samplingOnce sync.Once
+	cpuMu        sync.Mutex
+	lastCPUTime  time.Duration
+	lastCPUWall  time.Time
 }
 
 var monitorService = &MonitorService{

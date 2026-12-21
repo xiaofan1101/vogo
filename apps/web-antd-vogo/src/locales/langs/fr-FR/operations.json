@@ -118,8 +118,7 @@
     "route": "Route",
     "slowCount": "Requêtes lentes",
     "slowRoutes": "Classement des API lentes",
-    "telemetryDropped": "Échantillons rejetés",
-    "unavailableServices": "Dépendances indisponibles"
+    "telemetryDropped": "Échantillons rejetés"
   },
   "alert": {
     "acknowledge": "Acquitter",

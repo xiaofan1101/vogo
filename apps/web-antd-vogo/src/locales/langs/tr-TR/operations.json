@@ -118,8 +118,7 @@
     "route": "Rota",
     "slowCount": "Yavaş istek sayısı",
     "slowRoutes": "Yavaş uç nokta sıralaması",
-    "telemetryDropped": "Atılan örnek sayısı",
-    "unavailableServices": "Kullanılamayan bağımlılıklar"
+    "telemetryDropped": "Atılan örnek sayısı"
   },
   "alert": {
     "acknowledge": "Onayla",

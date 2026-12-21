@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "領取並處理待執行的租戶匯出任務",
   "cron.seed.monitor_alert_evaluate": "系統告警評估",
   "cron.seed.monitor_alert_evaluate_remark": "評估遙測與主機規則並推進告警生命週期",
-  "cron.seed.monitor_collect": "監控主機取樣",
-  "cron.seed.monitor_collect_remark": "全域儲存每分鐘的主機與相依服務健康樣本",
   "cron.seed.ops_retention_cleanup": "維運歷史資料清理",
   "cron.seed.ops_retention_cleanup_remark": "清理到期遙測、監控樣本、終態佇列、系統任務日誌、離線執行個體、匯出檔案、到期的租戶資料匯出檔案，以及超出保留數的設定發布紀錄",
   "cron.seed.orphan_integrity_scan": "資料完整性巡檢",

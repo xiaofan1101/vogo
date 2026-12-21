@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "Übernimmt und verarbeitet ausstehende Exportaufgaben der Mandanten.",
   "cron.seed.monitor_alert_evaluate": "Auswertung der Systemalarme",
   "cron.seed.monitor_alert_evaluate_remark": "Wertet Telemetrie- und Host-Regeln aus und treibt den Lebenszyklus der Alarme voran.",
-  "cron.seed.monitor_collect": "Host-Überwachung (Sampling)",
-  "cron.seed.monitor_collect_remark": "Speichert jede Minute global Integritätsstichproben des Hosts und der Abhängigkeiten.",
   "cron.seed.ops_retention_cleanup": "Bereinigung historischer Betriebsdaten",
   "cron.seed.ops_retention_cleanup_remark": "Bereinigt abgelaufene Telemetrie, Überwachungsstichproben, abgeschlossene Warteschlangeneinträge, System-Aufgabenprotokolle, Offline-Instanzen, Exportdateien, abgelaufene Datenexportdateien der Mandanten sowie Konfigurationsveröffentlichungen, die über die Aufbewahrungsanzahl hinausgehen.",
   "cron.seed.orphan_integrity_scan": "Datenintegritätsprüfung",

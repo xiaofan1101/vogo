@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "대기 중인 테넌트 내보내기 작업을 가져와 처리합니다.",
   "cron.seed.monitor_alert_evaluate": "시스템 경보 평가",
   "cron.seed.monitor_alert_evaluate_remark": "텔레메트리 및 호스트 규칙을 평가하고 경보 수명 주기를 진행합니다.",
-  "cron.seed.monitor_collect": "호스트 모니터링 샘플링",
-  "cron.seed.monitor_collect_remark": "1분마다 호스트 및 의존 서비스 상태 샘플을 전역으로 저장합니다.",
   "cron.seed.ops_retention_cleanup": "운영 이력 데이터 정리",
   "cron.seed.ops_retention_cleanup_remark": "만료된 텔레메트리, 모니터링 샘플, 최종 상태 큐 항목, 시스템 작업 로그, 오프라인 인스턴스, 내보내기 파일, 만료된 테넌트 데이터 내보내기 파일, 보존 개수를 초과한 구성 게시 기록을 정리합니다.",
   "cron.seed.orphan_integrity_scan": "데이터 무결성 점검",

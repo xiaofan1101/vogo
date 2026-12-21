@@ -428,7 +428,6 @@
       "tenant_expire_check": "테넌트 만료 확인",
       "tenant_expire_notify": "테넌트 만료 알림",
       "attachment_delete_queue": "첨부 파일 삭제 대기열 처리",
-      "monitor_collect": "호스트 지표 수집",
       "monitor_alert_evaluate": "시스템 경보 평가",
       "export_task_process": "내보내기 작업 처리",
       "ops_retention_cleanup": "운영 보존 데이터 정리",

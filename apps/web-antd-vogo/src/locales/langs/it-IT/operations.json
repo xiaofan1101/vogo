@@ -118,8 +118,7 @@
     "route": "Route",
     "slowCount": "Richieste lente",
     "slowRoutes": "Classifica delle route lente",
-    "telemetryDropped": "Campioni scartati",
-    "unavailableServices": "Dipendenze non disponibili"
+    "telemetryDropped": "Campioni scartati"
   },
   "alert": {
     "acknowledge": "Conferma",

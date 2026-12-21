@@ -428,7 +428,6 @@
       "tenant_expire_check": "Kiracı bitiş tarihlerini denetle",
       "tenant_expire_notify": "Kiracı bitiş hatırlatması",
       "attachment_delete_queue": "Ek silme kuyruğunu işle",
-      "monitor_collect": "Ana makine metriklerini topla",
       "monitor_alert_evaluate": "Sistem alarmlarını değerlendir",
       "export_task_process": "Dışa aktarma görevlerini işle",
       "ops_retention_cleanup": "Operasyon saklama verilerini temizle",

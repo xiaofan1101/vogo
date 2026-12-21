@@ -10,19 +10,20 @@ type MonitorOverviewOutput struct {
 	Since   string
 	Until   string
 	Summary MonitorOverviewSummary
+	// Hosts 是最近上报过样本的各节点最新的一条样本，按节点标识排序。
+	Hosts []MonitorHostTrendItem
 }
 
 type MonitorOverviewSummary struct {
-	RequestCount        int64
-	ErrorRate           float64
-	P95Ms               float64
-	SlowCount           int64
-	ActiveMemberCount   int64
-	OnlineAdminCount    int
-	PendingTaskCount    int64
-	UnavailableServices int
-	FiringAlertCount    int64
-	TelemetryDropped    uint64
+	RequestCount      int64
+	ErrorRate         float64
+	P95Ms             float64
+	SlowCount         int64
+	ActiveMemberCount int64
+	OnlineAdminCount  int
+	PendingTaskCount  int64
+	FiringAlertCount  int64
+	TelemetryDropped  uint64
 }
 
 type MonitorRequestTrendOutput struct {

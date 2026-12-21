@@ -8,7 +8,6 @@ import { useAccess } from '@vben/access';
 
 import {
   getAlertIncidentListApi,
-  getHostTrendApi,
   getMonitorOverviewApi,
   getRequestModulesApi,
   getRequestTrendApi,
@@ -36,8 +35,13 @@ export function useMonitorDashboard() {
   const overview = shallowRef(emptyPanel<MonitorOperationsApi.Overview>());
   const trend = shallowRef(emptyPanel<MonitorOperationsApi.RequestTrendItem[]>());
   const modules = shallowRef(emptyPanel<MonitorOperationsApi.ModuleItem[]>());
-  const hosts = shallowRef(emptyPanel<MonitorOperationsApi.HostTrendItem[]>());
   const alerts = shallowRef(emptyPanel<MonitorOperationsApi.AlertIncidentItem[]>());
+  // Every Server samples its own host; the overview returns each node's latest sample with the summary.
+  const hosts = computed<PanelState<MonitorOperationsApi.HostTrendItem[]>>(() => ({
+    data: overview.value.data?.hosts,
+    loading: overview.value.loading,
+    failed: overview.value.failed,
+  }));
   const refreshedAt = shallowRef<number>();
   let generation = 0;
   onScopeDispose(() => generation++);
@@ -78,15 +82,6 @@ export function useMonitorDashboard() {
           : undefined,
       ),
       panel(
-        hosts,
-        canView.value
-          ? async () => {
-              const response = await getHostTrendApi('1h');
-              return response.items;
-            }
-          : undefined,
-      ),
-      panel(
         alerts,
         canAlerts.value
           ? async () => {
@@ -104,7 +99,7 @@ export function useMonitorDashboard() {
   }
 
   const loading = computed(() =>
-    [overview, trend, modules, hosts, alerts].some((panel) => panel.value.loading),
+    [overview, trend, modules, alerts].some((panel) => panel.value.loading),
   );
   return {
     overview,

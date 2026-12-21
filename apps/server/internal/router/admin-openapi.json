@@ -15926,10 +15926,6 @@
           "telemetryDropped": {
             "format": "int64",
             "type": "integer"
-          },
-          "unavailableServices": {
-            "format": "int32",
-            "type": "integer"
           }
         },
         "type": "object"
@@ -15984,6 +15980,12 @@
       },
       "vogo.api.admin.monitor.monitor.v1.OverviewRes": {
         "properties": {
+          "hosts": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.monitor.monitor.v1.MonitorHostTrendItem"
+            },
+            "type": "array"
+          },
           "range": {
             "type": "string"
           },

@@ -118,8 +118,7 @@
     "route": "Route",
     "slowCount": "Langsame Anfragen",
     "slowRoutes": "Rangliste langsamer Schnittstellen",
-    "telemetryDropped": "Verworfene Stichproben",
-    "unavailableServices": "Nicht verfügbare Abhängigkeiten"
+    "telemetryDropped": "Verworfene Stichproben"
   },
   "alert": {
     "acknowledge": "Bestätigen",

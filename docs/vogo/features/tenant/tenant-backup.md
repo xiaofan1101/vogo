@@ -107,7 +107,7 @@
   | 定时任务 `tenant_expire_notify` | 选租户的条件排除维护中的；提醒窗口 7 天、每天 9 点跑，跳过的那天之后照常提醒，到期前最后一天正好在恢复就漏这一次 |
   | 定时任务 `tenant_archive_purge` | 选租户的条件排除维护中的（恢复事务锁着租户行并复核归档状态，本来也不会清除恢复中的租户） |
   | 定时任务 `storage_migration_process` | 遇到维护中的租户这一批停在它前面，游标不越过它，解除后从它接着迁移；跳过会把整个迁移误标成完成 |
-  | 定时任务 `tenant_expire_check`、`monitor_collect` | 只改平台的租户行状态、写平台的主机采样，照常 |
+  | 定时任务 `tenant_expire_check`；每台 Server 各自的主机采样 | 只改平台的租户行状态、写平台的主机采样，照常 |
   | 任务中心调度（触发、超时、租约回收）、告警投递、历史清理 | `activeTenantIds`、`maintenanceTenantIds` 排除维护中的租户 |
   | 通知投递 | `activeNotificationTenants` 排除 |
   | 会员认证后台任务（过期流程清理、授权撤销、注销满期匿名化） | 选租户的条件排除 |

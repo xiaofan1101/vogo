@@ -118,8 +118,7 @@
     "route": "路由",
     "slowCount": "慢速請求數",
     "slowRoutes": "慢速 API 排行",
-    "telemetryDropped": "捨棄的取樣數",
-    "unavailableServices": "無法使用的相依服務"
+    "telemetryDropped": "捨棄的取樣數"
   },
   "alert": {
     "acknowledge": "確認",

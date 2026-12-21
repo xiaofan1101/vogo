@@ -118,8 +118,7 @@
     "route": "路由",
     "slowCount": "慢请求数",
     "slowRoutes": "慢接口排行",
-    "telemetryDropped": "丢弃采样数",
-    "unavailableServices": "不可用依赖"
+    "telemetryDropped": "丢弃采样数"
   },
   "alert": {
     "acknowledge": "确认",

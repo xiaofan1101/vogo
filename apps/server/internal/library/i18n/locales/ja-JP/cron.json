@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "実行待ちのテナントのエクスポートタスクを取得して処理します",
   "cron.seed.monitor_alert_evaluate": "システムアラートの評価",
   "cron.seed.monitor_alert_evaluate_remark": "テレメトリとホストマシンのルールを評価し、アラートのライフサイクルを進めます",
-  "cron.seed.monitor_collect": "ホストマシン監視のサンプリング",
-  "cron.seed.monitor_collect_remark": "1 分ごとのホストマシンと依存サービスのヘルスサンプルをグローバルに保存します",
   "cron.seed.ops_retention_cleanup": "運用履歴データのクリーンアップ",
   "cron.seed.ops_retention_cleanup_remark": "期限切れのテレメトリ、監視サンプル、終了状態のキュー項目、システムタスクログ、オフラインのインスタンス、エクスポートファイル、期限切れのテナントデータエクスポートファイル、および保持数を超えた設定のリリース履歴をクリーンアップします",
   "cron.seed.orphan_integrity_scan": "データ整合性の点検",

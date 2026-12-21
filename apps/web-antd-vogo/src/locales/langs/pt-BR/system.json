@@ -428,7 +428,6 @@
       "tenant_expire_check": "Verificar expiração de locatários",
       "tenant_expire_notify": "Lembretes de expiração de locatários",
       "attachment_delete_queue": "Processar exclusões de anexos",
-      "monitor_collect": "Coletar métricas do host",
       "monitor_alert_evaluate": "Avaliar alertas do sistema",
       "export_task_process": "Processar tarefas de exportação",
       "ops_retention_cleanup": "Limpar dados de operação",

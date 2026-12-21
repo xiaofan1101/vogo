@@ -118,8 +118,7 @@
     "route": "Rute",
     "slowCount": "Jumlah permintaan lambat",
     "slowRoutes": "Peringkat endpoint lambat",
-    "telemetryDropped": "Jumlah sampel dibuang",
-    "unavailableServices": "Dependensi tidak tersedia"
+    "telemetryDropped": "Jumlah sampel dibuang"
   },
   "alert": {
     "acknowledge": "Konfirmasi",

@@ -73,9 +73,31 @@ func TestMonitorAlertMetricsCoverCronFailuresAndQueueBacklogPostgres(t *testing.
 	}
 }
 
-// 主机类指标取窗口内可用采样的最大值：采集不完整的样本（available=false）不可信，窗口外的是过去的峰值，都不能算进去，
-// 否则主机早已恢复，告警还按旧峰值响。数据库、Redis 可用性取最新一条采样，不管这条采样的主机指标是否采集完整。
-func TestMonitorAlertHostMetricsUseAvailableSamplesInTheWindowPostgres(t *testing.T) {
+// hostSample 是一条测试用的主机样本。
+type hostSample struct {
+	instance        string
+	at              time.Time
+	available       bool
+	cpu, memory     float64
+	disk            float64
+	database, redis bool
+}
+
+func insertHostSamples(ctx context.Context, t *testing.T, db gdb.TX, samples []hostSample) {
+	t.Helper()
+	for _, sample := range samples {
+		if _, err := db.ExecContext(ctx, `INSERT INTO public.monitor_host_sample (id,instance_id,sampled_at,available,cpu_percent,memory_percent,disk_percent,database_available,redis_available)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, snowflake.GenID(), sample.instance, sample.at, sample.available, sample.cpu, sample.memory, sample.disk,
+			sample.database, sample.redis); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// 每台 Server 各自写样本，主机类、依赖类指标按节点各取一个值：主机类取这个节点窗口内采集完整的样本里的最大值（采集不完整的
+// available=false 不可信，窗口外的是过去的峰值），依赖类取这个节点窗口内最新的一条。窗口不足两个采集间隔按两个间隔算。
+// 防的是把几台机器的样本混在一起算（只剩一个值，或只看全表最新一条），某台机器出了问题却被别的机器的正常样本盖住。
+func TestMonitorAlertHostMetricsAreTakenPerNodePostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	ctx := context.Background()
 	tx, err := g.DB().Begin(ctx)
@@ -85,29 +107,46 @@ func TestMonitorAlertHostMetricsUseAvailableSamplesInTheWindowPostgres(t *testin
 	defer func() { _ = tx.Rollback() }()
 	// 采样表全站共用：把「现在」放到远在库里所有采样之后，窗口里就只有这里写入的采样；事务最后回滚。
 	now := time.Date(2200, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, sample := range []struct {
-		at              time.Time
-		available       bool
-		cpu, memory     float64
-		database, redis bool
-	}{
-		{now.Add(-time.Minute), true, 97.5, 41, true, true},
-		{now.Add(-2 * time.Minute), false, 99.9, 99.9, true, true},
-		{now.Add(-10 * time.Minute), true, 99.5, 99.5, true, true},
-		{now, false, 0, 0, false, true},
-	} {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO public.monitor_host_sample (id,instance_id,sampled_at,available,cpu_percent,memory_percent,database_available,redis_available)
-			VALUES($1,'alert-metric-test',$2,$3,$4,$5,$6,$7)`, snowflake.GenID(), sample.at, sample.available, sample.cpu, sample.memory, sample.database, sample.redis); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for metric, want := range map[string]float64{"host.cpu_percent": 97.5, "host.memory_percent": 41, "database.available": 0, "redis.available": 1} {
-		value, available, err := monitorAlertMetricValueTx(ctx, tx, entity.MonitorAlertRule{Metric: metric, WindowMinutes: 5}, now)
+	insertHostSamples(ctx, t, tx, []hostSample{
+		{"node-a", now.Add(-time.Minute), true, 97.5, 41, 50, true, true},
+		{"node-a", now.Add(-2 * time.Minute), false, 99.9, 99.9, 99.9, true, true},
+		{"node-a", now.Add(-10 * time.Minute), true, 99.5, 99.5, 99.5, true, true},
+		{"node-a", now, false, 0, 0, 0, false, true},
+		{"node-b", now.Add(-time.Minute), true, 20, 88, 60, true, false},
+		{"node-b", now.Add(-3 * time.Minute), true, 10, 10, 10, false, true},
+	})
+	observe := func(metric string, window int) map[string]float64 {
+		t.Helper()
+		observations, err := monitorAlertObservationsTx(ctx, tx, entity.MonitorAlertRule{Metric: metric, WindowMinutes: window}, now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !available || value != want {
-			t.Errorf("%s = %v available=%v, want %v", metric, value, available, want)
+		values := map[string]float64{}
+		for _, observation := range observations {
+			values[observation.InstanceId] = observation.Value
 		}
+		return values
+	}
+	for metric, want := range map[string]map[string]float64{
+		"host.cpu_percent":    {"node-a": 97.5, "node-b": 20},
+		"host.memory_percent": {"node-a": 41, "node-b": 88},
+		"database.available":  {"node-a": 0, "node-b": 1},
+		"redis.available":     {"node-a": 1, "node-b": 0},
+	} {
+		if got := observe(metric, 5); fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("%s per node = %v, want %v", metric, got, want)
+		}
+	}
+	// 1 分钟的窗口按 2 分钟取：node-a 2 分钟前那条采集不完整，不算；node-b 3 分钟前那条在 2 分钟外。
+	if got := observe("host.cpu_percent", 1); fmt.Sprint(got) != fmt.Sprint(map[string]float64{"node-a": 97.5, "node-b": 20}) {
+		t.Errorf("a one-minute window must look back two sampling intervals, got %v", got)
+	}
+	// 窗口里没有样本时没有值，评估只记评估时间、不改命中次数。
+	empty, err := monitorAlertObservationsTx(ctx, tx, entity.MonitorAlertRule{Metric: "host.disk_percent", WindowMinutes: 5}, now.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(empty) != 0 {
+		t.Fatalf("no samples in the window must mean no data, got %v", empty)
 	}
 }

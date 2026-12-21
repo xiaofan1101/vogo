@@ -2169,16 +2169,16 @@ END;
 --      monitor_alert_incident 403: vogo_test 000001-000030，default 500001-500003；monitor_alert_delivery 404 同样分段
 --      sys_log 405 / sys_login_log 406: vogo_test 000001 起，default 500001 起
 --      log_forward_target 407: vogo_test 000001-000004，default 500001-500004
---      sys_cron 408: 500001 启用（数据完整性巡检）/ 500002 启用（主机采样）/ 500003 停用 / 500004 处理函数未注册（停用）/
+--      sys_cron 408: 500001 启用（年度数据完整性巡检）/ 500002 启用（月度数据完整性巡检）/ 500003 停用 / 500004 处理函数未注册（停用）/
 --                    500005 已删除 / 500006 名称满 128 字 / 500101-500125 批量（停用）
 --      sys_cron_log 409: 500001 起；gen_codes 410: 500001-500005、500101-500125
 --      sys_storage_config 009: 500001-500004；sys_storage_migration 010: 500001-500003
 --
 --    不会产生后台副作用的做法:
 --      * 定时任务：调度器只领取 status=1 且 next_trigger_at 已到期的任务。两个启用的测试任务用年度 / 月度表达式，
---        next_trigger_at 设为下一次自然触发时间（下一年 1 月 1 日 03:00、下月 1 日 04:30），处理函数是只读的
---        orphan_integrity_scan（只报告孤儿关系，不删数据）和 monitor_collect（多写一条主机样本）；其余测试任务全部停用，
---        也都用这两个处理函数（误点「执行一次」或重试也无害），处理函数未注册的任务停用，调度器不碰它。
+--        next_trigger_at 设为下一次自然触发时间（下一年 1 月 1 日 03:00、下月 1 日 04:30），处理函数都是只读的
+--        orphan_integrity_scan（只报告孤儿关系，不删数据）；其余测试任务全部停用，也都用这个处理函数
+--        （误点「执行一次」或重试也无害），处理函数未注册的任务停用，调度器不碰它。
 --        执行日志只造终态 1/2/4/5，不造 0（运行中）和 3（排队中），执行队列不会领取。
 --      * 告警：不造告警规则（见下方「没覆盖」），评估任务没有可评估的测试规则，不会产生新事件或投递；
 --        投递记录只造 sent、cancelled 和重试次数已满 5 次的 failed，投递任务只领取 queued 和未满 5 次的 failed。
@@ -2576,10 +2576,10 @@ VALUES
   (9000000000408500001, 'default', '平台测试-年度数据完整性巡检', 'vd_test', 'orphan_integrity_scan', '0 0 3 1 1 *', 1, false, 1,
    '启用；每年 1 月 1 日 03:00 执行一次只读巡检，可手动「执行一次」', 1, 1, NULL, NULL, 2,
    date_trunc('year', now()) + interval '1 year' + interval '3 hours'),
-  (9000000000408500002, 'default', '平台测试-月度主机采样', 'vd_test', 'monitor_collect', '0 30 4 1 * *', 0, true, 1,
-   '启用；每月 1 日 04:30 多采一次主机样本，允许并发', 1, 1, NULL, NULL, 1,
+  (9000000000408500002, 'default', '平台测试-月度数据完整性巡检', 'vd_test', 'orphan_integrity_scan', '0 30 4 1 * *', 0, true, 1,
+   '启用；每月 1 日 04:30 多跑一次只读巡检，允许并发', 1, 1, NULL, NULL, 1,
    date_trunc('month', now()) + interval '1 month' + interval '4 hours 30 minutes'),
-  (9000000000408500003, 'default', '平台测试-停用的任务', 'vd_test', 'monitor_collect', '0 */5 * * * *', 1, false, 2,
+  (9000000000408500003, 'default', '平台测试-停用的任务', 'vd_test', 'orphan_integrity_scan', '0 */5 * * * *', 1, false, 2,
    '停用；调度器不会触发', 1, 1, NULL, NULL, 3, NULL),
   (9000000000408500004, 'default', '平台测试-处理函数未注册', 'vd_test', 'vd_test_missing_handler', '0 0 * * * *', 1, false, 2,
    '停用；处理函数不存在，编辑保存和执行都会提示「未注册的任务函数」', 1, 1, NULL, NULL, 1, NULL),
@@ -2589,7 +2589,7 @@ VALUES
    NULL, 1, NULL, NULL, NULL, 1, NULL);
 INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, remark,
                              created_by, definition_version)
-SELECT 9000000000408500100 + g, 'default', '平台测试-批量任务' || lpad(g::text, 2, '0'), 'vd_test_bulk', 'monitor_collect',
+SELECT 9000000000408500100 + g, 'default', '平台测试-批量任务' || lpad(g::text, 2, '0'), 'vd_test_bulk', 'orphan_integrity_scan',
        '0 ' || (g % 60) || ' * * * *', g % 2, false, 2, '停用；翻页用', 1, 1
   FROM generate_series(1, 25) g;
 
@@ -2606,14 +2606,14 @@ VALUES
   (9000000000409500002, 'default', '平台测试-年度数据完整性巡检', 'orphan_integrity_scan', 1, '', '{}', 1250,
    now() - interval '2 days', now() - interval '2 days' + interval '1250 milliseconds', 9000000000409500001, 9000000000408500001, 2, 'retry',
    'retry:9000000000409500001', NULL, now() - interval '2 days', '', NULL, NULL, false, 0, NULL, ''),
-  (9000000000409500003, 'default', '平台测试-月度主机采样', 'monitor_collect', 5, 'cron.run_interrupted', '{}', 30000,
+  (9000000000409500003, 'default', '平台测试-月度数据完整性巡检', 'orphan_integrity_scan', 5, 'cron.run_interrupted', '{}', 30000,
    now() - interval '30 hours', now() - interval '30 hours' + interval '30 seconds', 0, 9000000000408500002, 1, 'manual',
    'manual:vd-test-run-0000000003', NULL, now() - interval '30 hours', '', NULL, NULL, false, 0, NULL, ''),
-  (9000000000409500004, 'default', '平台测试-月度主机采样', 'monitor_collect', 1, 'cron.result_unconfirmed', '{}', 29000,
+  (9000000000409500004, 'default', '平台测试-月度数据完整性巡检', 'orphan_integrity_scan', 1, 'cron.result_unconfirmed', '{}', 29000,
    now() - interval '40 hours', now() - interval '40 hours' + interval '29 seconds', 0, 9000000000408500002, 1, 'manual',
    'manual:vd-test-run-0000000004', NULL, now() - interval '40 hours', '', NULL, NULL, false, 1, now() - interval '39 hours',
-   '平台测试：已在服务器日志核对，本次采样已写入'),
-  (9000000000409500005, 'default', '平台测试-停用的任务', 'monitor_collect', 4, 'cron.run_cancelled_task_changed', '{}', 0,
+   '平台测试：已在服务器日志核对，本次巡检已完成'),
+  (9000000000409500005, 'default', '平台测试-停用的任务', 'orphan_integrity_scan', 4, 'cron.run_cancelled_task_changed', '{}', 0,
    NULL, now() - interval '20 hours', 0, 9000000000408500003, 2,
    'scheduled', 'scheduled:9000000000408500003:2:' || (extract(epoch FROM date_trunc('minute', now() - interval '20 hours')) * 1000000000)::bigint,
    date_trunc('minute', now() - interval '20 hours'), now() - interval '20 hours', '', NULL, NULL, true, 0, NULL, ''),
@@ -2621,14 +2621,14 @@ VALUES
    '{"target": "vd_test_missing_handler"}', 1,
    now() - interval '10 hours', now() - interval '10 hours' + interval '1 millisecond', 0, 9000000000408500004, 1, 'manual',
    'manual:vd-test-run-0000000006', NULL, now() - interval '10 hours', '', NULL, NULL, false, 0, NULL, ''),
-  (9000000000409500007, 'default', '平台测试-停用的任务', 'monitor_collect', 2, 'common.text',
-   ('{"text": "采样超时：' || repeat('长', 100) || '"}')::jsonb, 30000,
+  (9000000000409500007, 'default', '平台测试-停用的任务', 'orphan_integrity_scan', 2, 'common.text',
+   ('{"text": "巡检超时：' || repeat('长', 100) || '"}')::jsonb, 30000,
    now() - interval '8 hours', now() - interval '8 hours' + interval '30 seconds', 0, 9000000000408500003, 3, 'manual',
    'manual:vd-test-run-0000000007', NULL, now() - interval '8 hours', '', NULL, NULL, false, 0, NULL, '');
--- 批量成功日志：月度主机采样的定时触发，翻页用
+-- 批量成功日志：月度数据完整性巡检的定时触发，翻页用
 INSERT INTO shared.sys_cron_log (id, tenant_id, task_name, invoke_target, status, error, text_params, duration, started_at, finished_at,
                                  retry_of, task_id, definition_version, trigger_kind, request_id, scheduled_at, created_at)
-SELECT 9000000000409500100 + g, 'default', '平台测试-月度主机采样', 'monitor_collect', 1, '', '{}', 300 + g * 7,
+SELECT 9000000000409500100 + g, 'default', '平台测试-月度数据完整性巡检', 'orphan_integrity_scan', 1, '', '{}', 300 + g * 7,
        t.at + interval '1 second', t.at + interval '1 second' + (300 + g * 7) * interval '1 millisecond', 0, 9000000000408500002, 1, 'scheduled',
        'scheduled:9000000000408500002:1:' || (extract(epoch FROM t.at) * 1000000000)::bigint, t.at, t.at
   FROM generate_series(1, 33) g

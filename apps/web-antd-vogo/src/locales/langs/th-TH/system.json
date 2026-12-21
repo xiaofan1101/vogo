@@ -428,7 +428,6 @@
       "tenant_expire_check": "ตรวจสอบการหมดอายุของผู้เช่า",
       "tenant_expire_notify": "แจ้งเตือนการหมดอายุของผู้เช่า",
       "attachment_delete_queue": "ประมวลผลคิวการลบไฟล์แนบ",
-      "monitor_collect": "เก็บตัวชี้วัดของโฮสต์",
       "monitor_alert_evaluate": "ประเมินการแจ้งเตือนภัยของระบบ",
       "export_task_process": "ประมวลผลงานส่งออก",
       "ops_retention_cleanup": "ล้างข้อมูลการปฏิบัติการที่เก็บไว้",

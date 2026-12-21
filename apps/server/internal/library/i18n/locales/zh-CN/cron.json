@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "领取并处理待执行的租户导出任务",
   "cron.seed.monitor_alert_evaluate": "系统告警评估",
   "cron.seed.monitor_alert_evaluate_remark": "评估遥测与宿主机规则并推进告警生命周期",
-  "cron.seed.monitor_collect": "监控宿主机采样",
-  "cron.seed.monitor_collect_remark": "全局保存一分钟宿主机和依赖健康样本",
   "cron.seed.ops_retention_cleanup": "运维历史数据清理",
   "cron.seed.ops_retention_cleanup_remark": "清理到期遥测、监控样本、终态队列、系统任务日志、离线实例、导出文件、到期的租户数据导出文件，以及超出保留数的配置发布记录",
   "cron.seed.orphan_integrity_scan": "数据完整性巡检",

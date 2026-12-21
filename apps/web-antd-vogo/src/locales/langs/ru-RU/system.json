@@ -428,7 +428,6 @@
       "tenant_expire_check": "Проверка сроков арендаторов",
       "tenant_expire_notify": "Напоминания об истечении срока арендаторов",
       "attachment_delete_queue": "Обработка очереди удаления вложений",
-      "monitor_collect": "Сбор метрик хостов",
       "monitor_alert_evaluate": "Оценка системных оповещений",
       "export_task_process": "Обработка задач экспорта",
       "ops_retention_cleanup": "Очистка хранимых эксплуатационных данных",

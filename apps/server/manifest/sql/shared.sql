@@ -3221,7 +3221,6 @@ VALUES
   (801, 'default', 'cron.seed.tenant_expire_check', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 1, FALSE, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (802, 'default', 'cron.seed.tenant_expire_notify', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 1, FALSE, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (803, 'default', 'cron.seed.attachment_delete_queue', 'system', 'attachment_delete_queue', '0 */10 * * * *', 1, FALSE, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (804, 'default', 'cron.seed.monitor_collect', 'monitor', 'monitor_collect', '0 * * * * *', 1, FALSE, 1, 'cron.seed.monitor_collect_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (805, 'default', 'cron.seed.monitor_alert_evaluate', 'monitor', 'monitor_alert_evaluate', '5 * * * * *', 1, FALSE, 1, 'cron.seed.monitor_alert_evaluate_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (806, 'default', 'cron.seed.export_task_process', 'system', 'export_task_process', '*/5 * * * * *', 1, FALSE, 1, 'cron.seed.export_task_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (807, 'default', 'cron.seed.ops_retention_cleanup', 'system', 'ops_retention_cleanup', '0 15 * * * *', 1, FALSE, 1, 'cron.seed.ops_retention_cleanup_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),

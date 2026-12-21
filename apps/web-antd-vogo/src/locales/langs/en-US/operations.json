@@ -118,8 +118,7 @@
     "route": "Route",
     "slowCount": "Slow requests",
     "slowRoutes": "Slow route ranking",
-    "telemetryDropped": "Dropped samples",
-    "unavailableServices": "Unavailable dependencies"
+    "telemetryDropped": "Dropped samples"
   },
   "alert": {
     "acknowledge": "Acknowledge",

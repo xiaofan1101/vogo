@@ -15,7 +15,6 @@ export namespace MonitorOperationsApi {
     activeMemberCount: number;
     onlineAdminCount: number;
     pendingTaskCount: number;
-    unavailableServices: number;
     firingAlertCount: number;
     telemetryDropped: number;
   }
@@ -25,6 +24,8 @@ export namespace MonitorOperationsApi {
     since: string;
     until: string;
     summary: OverviewSummary;
+    /** Latest sample of each node that reported in the last hour, sorted by node. Every Server samples itself. */
+    hosts: HostTrendItem[];
   }
 
   export interface RequestTrendItem {

@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "Récupère et traite les tâches d'exportation des locataires en attente.",
   "cron.seed.monitor_alert_evaluate": "Évaluation des alertes système",
   "cron.seed.monitor_alert_evaluate_remark": "Évalue les règles de télémétrie et d'hôte, et fait progresser le cycle de vie des alertes.",
-  "cron.seed.monitor_collect": "Échantillonnage de la surveillance des hôtes",
-  "cron.seed.monitor_collect_remark": "Enregistre chaque minute des échantillons de santé de l'hôte et des dépendances.",
   "cron.seed.ops_retention_cleanup": "Nettoyage de l'historique d'exploitation",
   "cron.seed.ops_retention_cleanup_remark": "Nettoie la télémétrie expirée, les échantillons de surveillance, les éléments de file d'attente terminés, les journaux des tâches système, les instances hors ligne, les fichiers d'exportation, les exportations de données de locataire expirées et les publications de configuration au-delà du nombre conservé.",
   "cron.seed.orphan_integrity_scan": "Contrôle de l'intégrité des données",

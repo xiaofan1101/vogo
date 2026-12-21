@@ -428,7 +428,6 @@
       "tenant_expire_check": "التحقق من انتهاء صلاحية المستأجرين",
       "tenant_expire_notify": "تذكير بانتهاء صلاحية المستأجرين",
       "attachment_delete_queue": "معالجة قائمة انتظار حذف المرفقات",
-      "monitor_collect": "جمع مؤشرات المضيف",
       "monitor_alert_evaluate": "تقييم تنبيهات النظام",
       "export_task_process": "معالجة مهام التصدير",
       "ops_retention_cleanup": "تنظيف بيانات التشغيل المحتفظ بها",

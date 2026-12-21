@@ -428,7 +428,6 @@
       "tenant_expire_check": "Kiểm tra hạn của tenant",
       "tenant_expire_notify": "Nhắc hạn của tenant",
       "attachment_delete_queue": "Xử lý hàng đợi xóa tệp đính kèm",
-      "monitor_collect": "Thu thập chỉ số máy chủ",
       "monitor_alert_evaluate": "Đánh giá cảnh báo hệ thống",
       "export_task_process": "Xử lý tác vụ xuất",
       "ops_retention_cleanup": "Dọn dữ liệu vận hành được lưu giữ",

@@ -244,5 +244,9 @@
     "formats": "Hỗ trợ JPG, PNG, WEBP, tối đa 2 MB. Ảnh được lưu thành hình vuông sau khi cắt.",
     "sizeInvalid": "Ảnh đại diện không được vượt quá 2 MB.",
     "typeInvalid": "Ảnh đại diện chỉ hỗ trợ định dạng JPG, PNG, WEBP."
+  },
+  "secureContext": {
+    "title": "Hãy mở trang quản trị bằng HTTPS",
+    "description": "Trang này được mở bằng http://, khi đó trình duyệt không cung cấp chức năng mã hóa nên tải lên tệp lớn theo từng phần, điều chỉnh điểm thành viên và các chức năng khác sẽ thất bại. Hãy dùng địa chỉ https:// (trừ localhost)."
   }
 }

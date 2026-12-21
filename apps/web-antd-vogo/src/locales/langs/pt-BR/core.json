@@ -244,5 +244,9 @@
     "formats": "JPG, PNG ou WEBP, até 2 MB. A imagem é salva em formato quadrado após o recorte.",
     "sizeInvalid": "A imagem do avatar não pode exceder 2 MB.",
     "typeInvalid": "O avatar deve ser uma imagem JPG, PNG ou WEBP."
+  },
+  "secureContext": {
+    "title": "Abra a administração por HTTPS",
+    "description": "Esta página foi aberta por http://, em que o navegador não oferece funções criptográficas; o envio de arquivos grandes em partes, o ajuste de pontos de membros e outras funções vão falhar. Use um endereço https:// (exceto localhost)."
   }
 }

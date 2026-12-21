@@ -244,5 +244,9 @@
     "formats": "Mendukung format JPG, PNG, WEBP, maksimal 2MB, dan disimpan berbentuk persegi setelah dipangkas.",
     "sizeInvalid": "Gambar avatar tidak boleh melebihi 2MB",
     "typeInvalid": "Avatar hanya mendukung format JPG, PNG, WEBP"
+  },
+  "secureContext": {
+    "title": "Buka halaman admin melalui HTTPS",
+    "description": "Halaman ini dibuka melalui http://, sehingga browser tidak menyediakan fungsi kriptografi; unggah berkas besar per bagian, penyesuaian poin anggota, dan fitur lain akan gagal. Gunakan alamat https:// (kecuali localhost)."
   }
 }

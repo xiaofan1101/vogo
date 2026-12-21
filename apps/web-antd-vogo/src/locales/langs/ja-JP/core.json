@@ -244,5 +244,9 @@
     "formats": "JPG、PNG、WEBP 形式、2MB 以下に対応しています。トリミング後は正方形で保存されます。",
     "sizeInvalid": "アバター画像は 2MB 以下にしてください",
     "typeInvalid": "アバターは JPG、PNG、WEBP 形式のみ対応しています"
+  },
+  "secureContext": {
+    "title": "管理画面は HTTPS で開いてください",
+    "description": "現在のアドレスは http:// です。この場合ブラウザーは暗号計算を提供しないため、大きなファイルの分割アップロードや会員ポイントの調整などが失敗します。https:// のアドレスで開いてください（localhost は除く）。"
   }
 }

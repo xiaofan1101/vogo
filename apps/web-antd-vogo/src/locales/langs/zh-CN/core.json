@@ -244,5 +244,9 @@
     "formats": "支持 JPG、PNG、WEBP 格式，不超过 2MB，裁剪后保存为正方形。",
     "sizeInvalid": "头像图片不能超过 2MB",
     "typeInvalid": "头像仅支持 JPG、PNG、WEBP 格式"
+  },
+  "secureContext": {
+    "title": "请用 HTTPS 打开后台",
+    "description": "当前地址是 http://，浏览器在这种地址下不提供加密计算，大文件分片上传、会员积分调整等功能会失败。请改用 https:// 地址访问（本机 localhost 除外）。"
   }
 }

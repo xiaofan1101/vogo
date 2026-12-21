@@ -244,5 +244,9 @@
     "formats": "Unterstützt JPG, PNG und WEBP, höchstens 2 MB; nach dem Zuschneiden wird das Bild quadratisch gespeichert.",
     "sizeInvalid": "Das Avatarbild darf höchstens 2 MB groß sein",
     "typeInvalid": "Für Avatare werden nur JPG, PNG und WEBP unterstützt"
+  },
+  "secureContext": {
+    "title": "Öffnen Sie die Verwaltung über HTTPS",
+    "description": "Diese Seite wurde über http:// geöffnet. Dort stellt der Browser keine Kryptofunktionen bereit, daher schlagen das Hochladen großer Dateien in Teilen, Punktekorrekturen für Mitglieder und ähnliche Funktionen fehl. Verwenden Sie eine https://-Adresse (localhost ist ausgenommen)."
   }
 }

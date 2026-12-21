@@ -12,7 +12,6 @@ import { message } from 'ant-design-vue';
 import { createCommerceRefundApi } from '#/api/platform/commerce';
 import { useModalSubmit } from '#/composables/use-modal-submit';
 import { $t } from '#/locales';
-import { randomUUID } from '#/utils/random-uuid';
 
 defineOptions({ name: 'CommerceRefundDialog' });
 
@@ -39,7 +38,7 @@ const refundForm = ref({
 });
 
 function newRequestId() {
-  return randomUUID().replaceAll('-', '');
+  return crypto.randomUUID().replaceAll('-', '');
 }
 
 // 支付渠道可能已受理。按租户、操作人和订单保存本标签页内尚未得到明确结果的请求。

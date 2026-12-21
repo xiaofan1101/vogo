@@ -519,7 +519,9 @@ func activateReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, release 
 }
 
 // replaceWorkspaceSnapshotTx 把命名空间的草稿改成与快照一致：快照里的键按快照的值、类型、加密标记和备注更新或新增，
-// 并启用、按键名排序；快照里没有的键软删除。按差异原地更新：内容相同的配置项不动，回滚不再把整个命名空间软删除进回收站。
+// 并启用、按键名排序；快照里没有的启用键软删除。按差异原地更新：内容相同的配置项不动，回滚不再把整个命名空间软删除进回收站。
+// 快照里没有的停用键保留不动（2026-12-21 用户定）：快照只收启用项，停用项从不下发，留着它不影响客户端拿到的配置，
+// 删掉反而会丢掉还没上线的草稿（例如先停用、准备以后再开的配置）。
 func replaceWorkspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID, userID int64, snapshot configCenterSnapshot) error {
 	var existing []entity.ConfigItem
 	if err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).
@@ -529,6 +531,9 @@ func replaceWorkspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string,
 	byKey := make(map[string]entity.ConfigItem, len(existing))
 	for _, item := range existing {
 		if _, wanted := snapshot[item.Key]; !wanted {
+			if item.Status != 1 {
+				continue
+			}
 			if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "config_item", item.Id); err != nil {
 				return err
 			}

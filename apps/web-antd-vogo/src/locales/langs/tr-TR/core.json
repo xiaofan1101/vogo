@@ -244,5 +244,9 @@
     "formats": "JPG, PNG ve WEBP biçimleri desteklenir, en fazla 2MB; kırpıldıktan sonra kare olarak kaydedilir.",
     "sizeInvalid": "Avatar resmi 2MB'ı aşamaz",
     "typeInvalid": "Avatar yalnızca JPG, PNG ve WEBP biçimlerini destekler"
+  },
+  "secureContext": {
+    "title": "Yönetim panelini HTTPS ile açın",
+    "description": "Bu sayfa http:// ile açıldı; tarayıcı bu adreslerde şifreleme işlevleri sunmaz, bu yüzden büyük dosyaların parça parça yüklenmesi, üye puanı düzeltmesi gibi işlevler başarısız olur. Bunun yerine https:// adresi kullanın (localhost hariç)."
   }
 }

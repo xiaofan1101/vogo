@@ -389,6 +389,7 @@ async function handleOk() {
 - 行为回归：`pnpm exec vitest run --dom <相关测试文件>`；影响共享包或需要全量回归时用 `pnpm test:unit`。
 - 构建验证按需用 `pnpm build:antd-vogo`。`pnpm build:vogo <环境名>`、`pnpm package:vogo <环境名>` 只用于明确要求的整套发布构建与打包。
 - UI 调整后用浏览器或截图验证关键页面。
+- 部署要求（2026-12-21 定）：浏览器必须用 `https://` 打开后台，`localhost`、`127.0.0.1` 除外。浏览器只看地址栏的地址：nginx 对外用 HTTPS、转发给 Server 用 HTTP 不受影响。用 `http://` 打开时 `crypto.subtle`（分片上传和会员积分调整要算 SHA-256）和 `crypto.randomUUID`（请求编号）都不可用，启动时由 `utils/secure-context.ts` 常驻提示。不为 HTTP 访问做回退，直接用 `crypto.randomUUID()`。
 
 ## 19. 新增页面检查清单
 

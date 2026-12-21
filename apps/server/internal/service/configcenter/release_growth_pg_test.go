@@ -170,3 +170,43 @@ func TestRollbackRestoresKeysDeletedSinceTheTargetReleasePostgres(t *testing.T) 
 		return nil
 	})
 }
+
+// 回滚同步草稿时，快照里没有的启用项删进回收站（它是回滚目标之后的改动），快照里没有的停用项保留：停用项从不下发，
+// 留着它不改变客户端拿到的配置，删掉会丢掉还没上线的草稿。
+func TestRollbackKeepsDisabledDraftItemsPostgres(t *testing.T) {
+	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
+		first, err := publishFixtureNamespace(fx, "normal")
+		if err != nil {
+			return err
+		}
+		later, pending := snowflake.GenID(), snowflake.GenID()
+		for _, item := range []do.ConfigItem{
+			{Id: later, TenantId: fx.tenantID, NamespaceId: fx.sourceNamespace, Key: "feature.later", Value: "on", ValueType: "string", Status: 1},
+			{Id: pending, TenantId: fx.tenantID, NamespaceId: fx.sourceNamespace, Key: "feature.pending", Value: "off", ValueType: "string", Status: 2},
+		} {
+			if _, err = dao.ConfigItem.Ctx(fx.keeper).TX(fx.tx).Data(item).Insert(); err != nil {
+				return err
+			}
+		}
+		if err = bumpNamespaceDraftVersion(fx.tx, fx.tenantID, fx.sourceNamespace, 0); err != nil {
+			return err
+		}
+		if _, err = publishFixtureNamespace(fx, "normal"); err != nil {
+			return err
+		}
+		if _, _, err = New().Rollback(fx.keeper, model.ConfigCenterRollbackInput{ReleaseId: first}); err != nil {
+			return err
+		}
+		alive := func(id int64) (bool, error) {
+			count, err := dao.ConfigItem.Ctx(fx.keeper).TX(fx.tx).Where(do.ConfigItem{TenantId: fx.tenantID, Id: id}).Count()
+			return count == 1, err
+		}
+		if kept, err := alive(pending); err != nil || !kept {
+			return fmt.Errorf("the disabled draft item must survive the rollback (err=%v)", err)
+		}
+		if kept, err := alive(later); err != nil || kept {
+			return fmt.Errorf("the enabled item added after the target release must be rolled back (err=%v)", err)
+		}
+		return nil
+	})
+}

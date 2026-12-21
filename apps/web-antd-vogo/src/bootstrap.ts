@@ -22,6 +22,7 @@ import { setupAccountTimezone } from './composables/account-timezone';
 import { router } from './router';
 import { createMenuTitleSource } from './router/menu-titles';
 import { syncAccessAcrossTabs } from './store/cross-tab-session';
+import { warnInsecureContext } from './utils/secure-context';
 
 async function bootstrap(namespace: string) {
   // 初始化组件适配器
@@ -90,6 +91,8 @@ async function bootstrap(namespace: string) {
   });
 
   app.mount('#app');
+  // 后台要用 HTTPS 打开，用 http:// 打开时常驻提示（见 utils/secure-context.ts）。
+  warnInsecureContext();
 }
 
 export { bootstrap };

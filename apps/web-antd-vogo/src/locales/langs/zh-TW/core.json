@@ -244,5 +244,9 @@
     "formats": "支援 JPG、PNG、WEBP 格式，大小不超過 2MB，裁剪後儲存為正方形。",
     "sizeInvalid": "頭像圖片不能超過 2MB",
     "typeInvalid": "頭像僅支援 JPG、PNG、WEBP 格式"
+  },
+  "secureContext": {
+    "title": "請用 HTTPS 開啟後台",
+    "description": "目前位址是 http://，瀏覽器在這種位址下不提供加密運算，大檔案分片上傳、會員積分調整等功能會失敗。請改用 https:// 位址存取（本機 localhost 除外）。"
   }
 }

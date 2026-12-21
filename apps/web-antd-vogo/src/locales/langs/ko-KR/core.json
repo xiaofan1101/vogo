@@ -244,5 +244,9 @@
     "formats": "JPG, PNG, WEBP 형식을 지원하며 2MB 이하여야 합니다. 자른 후 정사각형으로 저장됩니다.",
     "sizeInvalid": "아바타 이미지는 2MB를 넘을 수 없습니다",
     "typeInvalid": "아바타는 JPG, PNG, WEBP 형식만 지원합니다"
+  },
+  "secureContext": {
+    "title": "관리자 화면은 HTTPS로 여세요",
+    "description": "현재 주소가 http://이므로 브라우저가 암호화 연산을 제공하지 않아 대용량 파일 분할 업로드, 회원 포인트 조정 등이 실패합니다. https:// 주소로 접속하세요(localhost 제외)."
   }
 }

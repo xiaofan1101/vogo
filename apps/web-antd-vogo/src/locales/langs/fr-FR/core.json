@@ -244,5 +244,9 @@
     "formats": "Formats JPG, PNG et WEBP pris en charge, 2 Mo maximum ; l'image est enregistrée au format carré après recadrage.",
     "sizeInvalid": "L'image de l'avatar ne doit pas dépasser 2 Mo",
     "typeInvalid": "L'avatar doit être au format JPG, PNG ou WEBP"
+  },
+  "secureContext": {
+    "title": "Ouvrez l’administration en HTTPS",
+    "description": "Cette page est ouverte en http://, où le navigateur ne fournit pas de fonctions cryptographiques : l’envoi de gros fichiers par morceaux, l’ajustement des points des membres et d’autres fonctions échoueront. Utilisez une adresse https:// (sauf localhost)."
   }
 }

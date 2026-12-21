@@ -244,5 +244,9 @@
     "formats": "JPG, PNG, or WEBP, up to 2 MB. The image is saved as a square after cropping.",
     "sizeInvalid": "The avatar image cannot exceed 2 MB.",
     "typeInvalid": "Avatars must be JPG, PNG, or WEBP images."
+  },
+  "secureContext": {
+    "title": "Open the admin over HTTPS",
+    "description": "This page was opened over http://, where the browser does not provide cryptographic functions, so chunked uploads of large files, member points adjustments and similar features will fail. Use an https:// address instead (localhost is fine)."
   }
 }

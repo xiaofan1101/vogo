@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "すべてのサービス",
-    "config": "設定サービス",
     "job": "タスクサービス"
   },
   "kinds": {
-    "read": "読み取り",
-    "subscribe": "購読",
     "execute": "実行"
   },
   "credentials": {
-    "config": "設定センターのアクセストークン（Bearer）",
     "job": "タスクトリガー用の認証情報（Bearer）",
     "api": "統合 API トークン"
   },
   "apiPurpose": {
-    "read": "認可された名前空間内のリリース済み設定を読み取ります。",
-    "raw": "アプリの要件に応じて、認可範囲内の元の形式のファイルを読み取ります。",
-    "subscribe": "設定変更の通知を購読します。読み取りには別途許可が必要です。",
     "trigger": "紐付けられたタスクを呼び出します。ステータス、冪等性、タスク範囲の制限に従います。"
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "システム管理",
     "member": "会員管理",
     "cms": "コンテンツ管理",
-    "config-center": "設定センター",
     "agent-manager": "Agent センター",
     "job-center": "タスクセンター",
     "monitor": "システム監視",
@@ -218,7 +210,6 @@
     "member": "会員管理",
     "cms": "コンテンツ管理",
     "tenant": "テナントと取引",
-    "config-center": "設定センター",
     "job-center": "タスクセンター",
     "agent-manager": "Agent センター",
     "monitor": "システム監視",

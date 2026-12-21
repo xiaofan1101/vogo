@@ -11,7 +11,6 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
-	"vogo/internal/service/configcenter"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
 	systemmaintenance "vogo/internal/service/system/maintenance"
@@ -97,7 +96,7 @@ func clearExpiredExportArtifact(ctx context.Context, tenantID string, artifact s
 	})
 }
 
-// CleanupOperationsRetentionCron 先清理过期导出文件，再按保留天数清理各租户的运维数据，并按保留数清理配置中心发布记录和发布通知。
+// CleanupOperationsRetentionCron 先清理过期导出文件，再按保留天数清理各租户的运维数据。
 // 任一步骤或租户失败都不影响其余步骤和租户，最后汇总报错。
 func CleanupOperationsRetentionCron(ctx context.Context) error {
 	errs := []error{exportTaskSvc.CleanupExpired(ctx)}
@@ -113,13 +112,11 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 			var (
 				telemetryRetentionDays = days("monitor.telemetryRetentionDays", 30)
 				queueRetentionDays     = days("audit.queue.retentionDays", 30)
-				instanceRetentionDays  = days("audit.configInstance.retentionDays", 7)
 				cronLogRetentionDays   = days("audit.cronLog.retentionDays", 180)
 			)
 			now := time.Now()
 			telemetryCutoff := now.Add(-time.Duration(telemetryRetentionDays) * 24 * time.Hour)
 			queueCutoff := now.Add(-time.Duration(queueRetentionDays) * 24 * time.Hour)
-			instanceCutoff := now.Add(-time.Duration(instanceRetentionDays) * 24 * time.Hour)
 			cronLogCutoff := now.Add(-time.Duration(cronLogRetentionDays) * 24 * time.Hour)
 			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_request_bucket", "bucket_at", scope.Id, telemetryCutoff); err != nil {
 				return err
@@ -135,16 +132,11 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 				return err
 			}
 			// 已结束且文件已清理的导出任务记录与终态队列同一保留期。
-			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_export_task", "updated_at", scope.Id, queueCutoff); err != nil {
-				return err
-			}
-			return systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "config_instance", "last_seen_at", scope.Id, instanceCutoff)
+			return systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_export_task", "updated_at", scope.Id, queueCutoff)
 		}); err != nil {
 			errs = append(errs, inputerror.Wrap(err, "export.cleanup_operations_failed", i18n.Params{"tenant": scope.Id}))
 		}
 	}
-	// 发布记录每条带完整快照，按批独立提交，不放进上面每个租户的单个事务。
-	errs = append(errs, configcenter.CleanupReleaseHistoryCron(ctx))
 	globalRetentionDays := configSvc.RuntimeIntForTenant(ctx, "default", "monitor.telemetryRetentionDays", 30)
 	if globalRetentionDays < 1 {
 		globalRetentionDays = 30

@@ -79,11 +79,6 @@ var deleteReferenceCheckExemptions = map[string]deleteReferenceCheckExemption{
 		tables: []string{"sys_attachment_chunk_upload"},
 		reason: "分片上传的临时记录：同一事务里先删它的分片（唯一的强关系子表），再删上传记录",
 	},
-	"service/configcenter.deleteExcessReleasesSQL": {
-		tables: []string{"config_release"},
-		reason: "按保留数清理发布记录（定时清理和写入发布记录后的修剪共用这条语句）：同一条语句保留命名空间当前的全量、灰度版本和保留记录的" +
-			"对比基线，并把仍保留的记录里指向被删记录的基线清成 0",
-	},
 	"service/flowcenter.maintenanceTx": {
 		tables: []string{"flow_instance"},
 		reason: "按保留期清理已结束的流程实例：同一事务里先删它们的任务和事件（实例的强关系子表），再删实例",

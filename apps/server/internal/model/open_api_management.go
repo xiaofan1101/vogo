@@ -1,10 +1,7 @@
 package model
 
 type OpenAPIScope struct {
-	ConfigAppId         int64    `json:"configAppId,string"`
-	ConfigEnvironmentId int64    `json:"configEnvironmentId,string"`
-	NamespaceScopes     []string `json:"namespaceScopes"`
-	JobId               int64    `json:"jobId,string"`
+	JobId int64 `json:"jobId,string"`
 }
 
 type OpenAPIRegistrationCreateInput struct {
@@ -67,7 +64,7 @@ type OpenAPIAccess struct {
 	TenantId, Code, Key     string
 	RegistrationId, TokenId int64
 	Public                  bool
-	// TenantInMaintenance 是租户在维护中：读请求照常，但不写令牌的最近使用时间、配置中心的客户端实例这些附带记录。
+	// TenantInMaintenance 是租户在维护中：请求照常，但不写令牌的最近使用时间。
 	TenantInMaintenance bool
 	OpenAPIScope
 }

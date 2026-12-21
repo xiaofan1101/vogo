@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "Tutti i servizi",
-    "config": "Servizio di configurazione",
     "job": "Servizio attività"
   },
   "kinds": {
-    "read": "Lettura",
-    "subscribe": "Sottoscrizione",
     "execute": "Esecuzione"
   },
   "credentials": {
-    "config": "Token di accesso al Centro di configurazione (Bearer)",
     "job": "Credenziale di avvio delle attività (Bearer)",
     "api": "Token API unificato"
   },
   "apiPurpose": {
-    "read": "Legge la configurazione pubblicata nei namespace autorizzati.",
-    "raw": "Legge, secondo le esigenze dell'applicazione, i file in formato originale entro l'ambito autorizzato.",
-    "subscribe": "Sottoscrive le notifiche di modifica della configurazione; la lettura richiede un'autorizzazione separata.",
     "trigger": "Avvia l'attività associata rispettando i vincoli di stato, idempotenza e ambito dell'attività."
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "Gestione di sistema",
     "member": "Gestione membri",
     "cms": "Gestione contenuti",
-    "config-center": "Centro di configurazione",
     "agent-manager": "Centro Agent",
     "job-center": "Centro attività",
     "monitor": "Monitoraggio di sistema",
@@ -218,7 +210,6 @@
     "member": "Gestione membri",
     "cms": "Gestione contenuti",
     "tenant": "Tenant e transazioni",
-    "config-center": "Centro di configurazione",
     "job-center": "Centro attività",
     "agent-manager": "Centro Agent",
     "monitor": "Monitoraggio di sistema",

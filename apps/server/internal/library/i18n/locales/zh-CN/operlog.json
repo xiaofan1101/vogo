@@ -190,7 +190,6 @@
   "operlog.modules.auth": "登录认证",
   "operlog.modules.cms": "内容管理",
   "operlog.modules.config": "系统配置",
-  "operlog.modules.config-center": "配置中心",
   "operlog.modules.cron": "定时任务",
   "operlog.modules.dashboard": "工作台",
   "operlog.modules.data-export": "数据导出",

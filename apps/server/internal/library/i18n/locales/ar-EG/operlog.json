@@ -190,7 +190,6 @@
   "operlog.modules.auth": "مصادقة تسجيل الدخول",
   "operlog.modules.cms": "إدارة المحتوى",
   "operlog.modules.config": "إعدادات النظام",
-  "operlog.modules.config-center": "مركز الإعدادات",
   "operlog.modules.cron": "المهام المجدولة",
   "operlog.modules.dashboard": "لوحة العمل",
   "operlog.modules.data-export": "تصدير البيانات",

@@ -190,7 +190,6 @@
   "operlog.modules.auth": "ログイン認証",
   "operlog.modules.cms": "コンテンツ管理",
   "operlog.modules.config": "システム設定",
-  "operlog.modules.config-center": "設定センター",
   "operlog.modules.cron": "定期タスク",
   "operlog.modules.dashboard": "ワークベンチ",
   "operlog.modules.data-export": "データエクスポート",

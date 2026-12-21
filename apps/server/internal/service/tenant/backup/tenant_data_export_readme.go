@@ -37,7 +37,7 @@ func renderDataExportReadme(summary dataExportSummary) string {
 	for _, line := range dataExportStrippedColumnLines(summary.Language) {
 		b.WriteString(line)
 	}
-	fmt.Fprintf(&b, "\n%s\n\n", text("backup.export_readme_secret_config"))
+	b.WriteString("\n")
 
 	attachments := summary.Attachments
 	fmt.Fprintf(&b, "## %s\n\n", text("backup.export_readme_attachments_title"))

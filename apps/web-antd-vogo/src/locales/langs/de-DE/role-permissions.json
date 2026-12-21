@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "Alle Dienste",
-    "config": "Konfigurationsdienst",
     "job": "Aufgabendienst"
   },
   "kinds": {
-    "read": "Lesen",
-    "subscribe": "Abonnieren",
     "execute": "Ausführen"
   },
   "credentials": {
-    "config": "Zugriffstoken des Konfigurationszentrums (Bearer)",
     "job": "Token zur Aufgabenauslösung (Bearer)",
     "api": "Einheitliches API-Token"
   },
   "apiPurpose": {
-    "read": "Veröffentlichte Konfigurationen in autorisierten Namespaces lesen.",
-    "raw": "Dateien im Originalformat innerhalb des autorisierten Bereichs gemäß Anwendungsanforderung lesen.",
-    "subscribe": "Benachrichtigungen über Konfigurationsänderungen abonnieren; zum Lesen ist eine separate Berechtigung nötig.",
     "trigger": "Die gebundene Aufgabe aufrufen; Status-, Idempotenz- und Aufgabenbereichsbeschränkungen gelten."
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "Systemverwaltung",
     "member": "Mitgliederverwaltung",
     "cms": "Inhaltsverwaltung",
-    "config-center": "Konfigurationszentrum",
     "agent-manager": "Agent-Center",
     "job-center": "Aufgabenzentrum",
     "monitor": "Systemüberwachung",
@@ -218,7 +210,6 @@
     "member": "Mitgliederverwaltung",
     "cms": "Inhaltsverwaltung",
     "tenant": "Mandanten und Handel",
-    "config-center": "Konfigurationszentrum",
     "job-center": "Aufgabenzentrum",
     "agent-manager": "Agent-Center",
     "monitor": "Systemüberwachung",

@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "전체 서비스",
-    "config": "구성 서비스",
     "job": "작업 서비스"
   },
   "kinds": {
-    "read": "읽기",
-    "subscribe": "구독",
     "execute": "실행"
   },
   "credentials": {
-    "config": "구성 센터 접속 토큰(Bearer)",
     "job": "작업 트리거 자격 증명(Bearer)",
     "api": "통합 API 토큰"
   },
   "apiPurpose": {
-    "read": "권한이 부여된 네임스페이스에서 배포된 구성을 읽습니다.",
-    "raw": "애플리케이션 요구에 따라 권한 범위 내의 원본 형식 파일을 읽습니다.",
-    "subscribe": "구성 변경 알림을 구독하며, 읽기에는 별도 권한이 필요합니다.",
     "trigger": "연결된 작업을 호출하며 상태, 멱등성, 작업 범위 제한을 따릅니다."
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "시스템 관리",
     "member": "회원 관리",
     "cms": "콘텐츠 관리",
-    "config-center": "구성 센터",
     "agent-manager": "Agent 센터",
     "job-center": "작업 센터",
     "monitor": "시스템 모니터링",
@@ -218,7 +210,6 @@
     "member": "회원 관리",
     "cms": "콘텐츠 관리",
     "tenant": "테넌트 및 거래",
-    "config-center": "구성 센터",
     "job-center": "작업 센터",
     "agent-manager": "Agent 센터",
     "monitor": "시스템 모니터링",

@@ -55,7 +55,6 @@ tables:
   tenant_member_qr_session: {class: log}
   tenant_member_oauth_revoke_task: {class: log}
   sys_config_change: {class: log}
-  config_instance: {class: log}
   sys_export_task: {class: log}
   sys_attachment_delete_queue: {class: log}
   sys_attachment_chunk_upload: {class: log}
@@ -103,8 +102,6 @@ tables:
     columns:
       # 64 位十六进制（chk_agent_enrollment_ticket_hash），租户内唯一
       token_hash: "encode(sha256(convert_to(g::text, 'UTF8')), 'hex')"
-  config_item: {class: org}
-  config_release: {class: org}
   gen_codes: {class: org}
   cms_category: {class: org}
   admin_notice: {class: org}
@@ -142,11 +139,6 @@ tables:
   sys_dict_type: {class: conf}
   sys_dict_data: {class: conf}
   sys_config: {class: conf}
-  config_app: {class: conf}
-  config_environment: {class: conf}
-  config_cluster: {class: conf}
-  config_namespace: {class: conf}
-  config_namespace_link: {class: conf}
   sys_cron: {class: conf}
   job_definition: {class: conf}
   job_dependency: {class: conf}

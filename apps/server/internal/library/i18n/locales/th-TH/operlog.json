@@ -190,7 +190,6 @@
   "operlog.modules.auth": "การเข้าสู่ระบบและยืนยันตัวตน",
   "operlog.modules.cms": "การจัดการเนื้อหา",
   "operlog.modules.config": "การตั้งค่าระบบ",
-  "operlog.modules.config-center": "ศูนย์การกำหนดค่า",
   "operlog.modules.cron": "งานตามกำหนดเวลา",
   "operlog.modules.dashboard": "พื้นที่ทำงาน",
   "operlog.modules.data-export": "การส่งออกข้อมูล",

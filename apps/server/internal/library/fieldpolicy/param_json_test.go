@@ -54,18 +54,18 @@ func TestExpandParamsRejectsRepeatedKeysInsideJSONStrings(t *testing.T) {
 
 // 隐藏字段与原值相同也不能放行：成功与否会告诉操作人猜得对不对。只读字段仍然只能保持原值。
 func TestValidateChangedDeniesHiddenFieldsWhateverTheValue(t *testing.T) {
-	hidden := New([]string{"config-center:item.value:hidden"})
-	if ValidateChanged(hidden, "config-center:item.value", "3000", "3000") == nil {
+	hidden := New([]string{"system:post.remark:hidden"})
+	if ValidateChanged(hidden, "system:post.remark", "值班", "值班") == nil {
 		t.Fatal("an unchanged hidden field must be denied")
 	}
-	readonly := New([]string{"config-center:item.value:readonly"})
-	if err := ValidateChanged(readonly, "config-center:item.value", "3000", "3000"); err != nil {
+	readonly := New([]string{"system:post.remark:readonly"})
+	if err := ValidateChanged(readonly, "system:post.remark", "值班", "值班"); err != nil {
 		t.Fatalf("an unchanged read-only field must pass: %v", err)
 	}
-	if ValidateChanged(readonly, "config-center:item.value", "4000", "3000") == nil {
+	if ValidateChanged(readonly, "system:post.remark", "轮岗", "值班") == nil {
 		t.Fatal("a changed read-only field must be denied")
 	}
-	if err := ValidateChanged(New(nil), "config-center:item.value", "4000", "3000"); err != nil {
+	if err := ValidateChanged(New(nil), "system:post.remark", "轮岗", "值班"); err != nil {
 		t.Fatalf("an editable field may change: %v", err)
 	}
 }

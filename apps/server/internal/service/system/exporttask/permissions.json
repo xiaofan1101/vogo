@@ -28,7 +28,6 @@
   "document": ["cms:doc:list"],
   "notice": ["system:notice:list"],
   "attachment": ["system:attachment:list"],
-  "release": ["config-center:release:list"],
   "job": ["job-center:job:list"],
   "execution": ["job-center:execution:list"],
   "alert_event": ["job-center:alert:list"],

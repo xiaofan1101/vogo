@@ -86,9 +86,9 @@ func TestUploadScanQuota(t *testing.T) {
 }
 
 // publicKey 任何人都拿得到：少数几个 IP 桶各自按单 IP 上限刷同一个公开凭据，不能占满这个凭据，
-// 同一凭据从其他 IP 桶来的正常客户端仍然放行（读取配置和长轮询都一样）。
+// 同一凭据从其他 IP 桶来的正常客户端仍然放行。
 func TestPublicCredentialCannotBeExhaustedFromAFewIPs(t *testing.T) {
-	for _, class := range []Class{ClassOpenAPI, ClassOpenStream} {
+	for _, class := range []Class{ClassOpenAPI} {
 		counters := newLocalCounters()
 		now := time.Unix(1_700_000_000, 0)
 		const credential = "pub_0123456789abcdef0123456789abcdef"

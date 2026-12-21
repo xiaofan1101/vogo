@@ -85,14 +85,14 @@ describe('empty API management pages', () => {
 describe('aPI registrations', () => {
   const registration = {
     id: '9007199254740993',
-    code: 'openapi:config:read',
-    service: 'config',
-    serviceName: '配置中心',
-    name: '读取配置',
-    nameZh: '读取配置',
-    nameEn: 'Read configuration',
+    code: 'openapi:example:read',
+    service: 'example',
+    serviceName: '示例服务',
+    name: '读取示例',
+    nameZh: '读取示例',
+    nameEn: 'Read example',
     method: 'GET',
-    path: '/openapi/config',
+    path: '/openapi/example',
     kind: 'read',
     credential: 'api',
     registered: true,
@@ -101,9 +101,6 @@ describe('aPI registrations', () => {
     authMode: 'token',
     publicKey: '',
     remark: '',
-    configAppId: '0',
-    configEnvironmentId: '0',
-    namespaceScopes: [],
     jobId: '0',
   };
 
@@ -143,15 +140,15 @@ describe('aPI registrations', () => {
   // 接口分类和接口名称由服务端按界面语言翻译或选好，页面原样显示。
   it('shows the service and name the server chose and loads only the registry', async () => {
     mocks.get.mockResolvedValue({
-      items: [{ ...registration, name: 'Read configuration', serviceName: 'Configuration center' }],
+      items: [{ ...registration, name: 'Read example', serviceName: 'Example service' }],
     });
     const { errors, host } = await mountPage('/api-management/apis');
     expect(errors).toEqual([]);
     expect(mocks.get.mock.calls.map(([url]) => url)).toEqual(['/admin/open-api/apis']);
     expect(host.querySelector('.ant-table-thead')?.textContent).toContain(labels.service);
     const row = host.querySelector('.ant-table-tbody .ant-table-row')?.textContent ?? '';
-    expect(row).toContain('Configuration center');
-    expect(row).toContain('Read configuration');
+    expect(row).toContain('Example service');
+    expect(row).toContain('Read example');
   });
 
   it('explains the token header and idempotent request body for the job trigger API', async () => {
@@ -175,7 +172,7 @@ describe('aPI registrations', () => {
       return document.querySelector('.ant-drawer-body')?.textContent ?? '';
     };
 
-    const readDetails = await openDetails('openapi:config:read');
+    const readDetails = await openDetails('openapi:example:read');
     expect(readDetails).toContain('Authorization: Bearer <API Token>');
     expect(readDetails).not.toContain(labels.requestBody);
     document.querySelector<HTMLButtonElement>('.ant-drawer-close')!.click();

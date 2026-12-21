@@ -21,7 +21,7 @@ func validSiteSection(code string) *model.CmsSiteSectionInput {
 		in.Extra = siteObject{"items": siteList{siteObject{"icon": "layers", "title": "多租户", "points": siteList{"隔离"}}}}
 	case "showcase":
 		in.Extra = siteObject{"items": siteList{siteObject{
-			"title": "配置中心", "description": "多环境发布", "image": "/site-assets/a.png",
+			"title": "任务中心", "description": "定时调度", "image": "/site-assets/a.png",
 			"points": siteList{siteObject{"title": "版本化", "text": "可回滚"}},
 			"link":   siteObject{"text": "了解", "url": "/docs"},
 		}}}

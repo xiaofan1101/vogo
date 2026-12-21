@@ -123,24 +123,6 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"dev:gen": {Platform: true, Table: "gen_codes", Fields: []string{"table_name", "module_name"}, Query: dao.GenCodes.Ctx, ClearAudit: func(ctx context.Context) any {
 		return do.GenCodes{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
-	"config-center:app": {Table: "config_app", Fields: []string{"app_id", "name"}, Query: dao.ConfigApp.Ctx, ClearAudit: func(ctx context.Context) any {
-		return do.ConfigApp{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: 2}
-	}},
-	"config-center:environment": {Table: "config_environment", Fields: []string{"code", "name"}, Query: dao.ConfigEnvironment.Ctx, seedCode: "config-center:app:list", ClearAudit: func(ctx context.Context) any {
-		return do.ConfigEnvironment{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: 2}
-	}},
-	"config-center:cluster": {Table: "config_cluster", Fields: []string{"code", "name"}, Query: dao.ConfigCluster.Ctx, seedCode: "config-center:app:list", ClearAudit: func(ctx context.Context) any {
-		return do.ConfigCluster{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: 2}
-	}},
-	"config-center:namespace": {Table: "config_namespace", Fields: []string{"name", "format"}, Query: dao.ConfigNamespace.Ctx, seedCode: "config-center:item:list", ClearAudit: func(ctx context.Context) any {
-		return do.ConfigNamespace{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: 2}
-	}},
-	"config-center:link": {Table: "config_namespace_link", Fields: []string{"namespace_name"}, Query: dao.ConfigNamespaceLink.Ctx, seedCode: "config-center:item:list", ClearAudit: func(ctx context.Context) any {
-		return do.ConfigNamespaceLink{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: 2}
-	}},
-	"config-center:item": {Table: "config_item", Fields: []string{"key", "value_type"}, Query: dao.ConfigItem.Ctx, MutationFields: []string{"value", "is_secret", "status"}, ClearAudit: func(ctx context.Context) any {
-		return do.ConfigItem{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
 	"agent-manager:environment": {Table: "agent_runtime_environment", Fields: []string{"code", "name"}, Query: dao.AgentRuntimeEnvironment.Ctx, Batch: true, AllScope: true, ClearAudit: func(ctx context.Context) any {
 		return do.AgentRuntimeEnvironment{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL"), Status: "disabled"}
 	}},

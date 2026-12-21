@@ -79,7 +79,7 @@
     "description": "Platformun veritabanındaki çeşitli anahtarları ve hassas bilgileri şifrelemek için kullandığı ana anahtar. Ana anahtar yalnızca veri anahtarlarını şifreler; iş verileri düzenli olarak değiştirilen veri anahtarlarıyla şifrelenir.",
     "save": "Yapılandırmayı kaydet",
     "notConfiguredTitle": "Şifreleme ana anahtarı yapılandırılmadı, ilgili işlevler kullanılamıyor",
-    "notConfiguredDescription": "Yapılandırılmadan önce şifreli kayıt gerektiren tüm işlevler hata verir: SMS, e-posta, bildirim kanalları, nesne depolama, ödeme, kimlik kaynakları, OAuth, günlük iletme vb. için anahtar kaydetme; yapılandırma merkezi ve sistem ayarlarındaki şifreli öğeler; Agent anahtarları; iki faktörlü kimlik doğrulamayı etkinleştirme; üyelerin telefon numarasıyla giriş ve kaydı; parola sıfırlama; parametreli görev yürütme.",
+    "notConfiguredDescription": "Yapılandırılmadan önce şifreli kayıt gerektiren tüm işlevler hata verir: SMS, e-posta, bildirim kanalları, nesne depolama, ödeme, kimlik kaynakları, OAuth, günlük iletme vb. için anahtar kaydetme; sistem ayarlarındaki şifreli öğeler; Agent anahtarları; iki faktörlü kimlik doğrulamayı etkinleştirme; üyelerin telefon numarasıyla giriş ve kaydı; parola sıfırlama; parametreli görev yürütme.",
     "notConfiguredNotice": "Şifreleme ana anahtarı yapılandırılmadı, ilgili işlevler kullanılamıyor",
     "goConfigure": "Yapılandır",
     "currentTitle": "Geçerli durum",

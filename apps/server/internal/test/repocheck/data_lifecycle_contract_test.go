@@ -30,12 +30,8 @@ func TestMaintenanceJobsCoverUnboundedOperationalHistory(t *testing.T) {
 	for _, expected := range []string{
 		`"sys_attachment_delete_queue"`,
 		`"monitor_alert_delivery"`,
-		`"config_instance"`,
 		"RuntimeIntForTenantTx",
 		`"audit.queue.retentionDays"`,
-		`"audit.configInstance.retentionDays"`,
-		// 配置中心发布记录和发布通知随每小时的运维清理按保留策略分批删除。
-		"configcenter.CleanupReleaseHistoryCron(ctx)",
 	} {
 		if !strings.Contains(operationsCleanup, expected) {
 			t.Fatalf("operations retention cleanup missing %s", expected)

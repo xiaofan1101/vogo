@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "Semua layanan",
-    "config": "Layanan konfigurasi",
     "job": "Layanan tugas"
   },
   "kinds": {
-    "read": "Baca",
-    "subscribe": "Langganan",
     "execute": "Jalankan"
   },
   "credentials": {
-    "config": "Token akses pusat konfigurasi (Bearer)",
     "job": "Kredensial pemicu tugas (Bearer)",
     "api": "Token API terpadu"
   },
   "apiPurpose": {
-    "read": "Membaca konfigurasi terbit dalam namespace yang diotorisasi.",
-    "raw": "Membaca file format asli dalam cakupan yang diotorisasi sesuai kebutuhan aplikasi.",
-    "subscribe": "Berlangganan notifikasi perubahan konfigurasi; membaca tetap memerlukan izin terpisah.",
     "trigger": "Memanggil tugas yang terikat, dengan mematuhi batasan status, idempotensi, dan cakupan tugas."
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "Manajemen sistem",
     "member": "Manajemen anggota",
     "cms": "Manajemen konten",
-    "config-center": "Pusat konfigurasi",
     "agent-manager": "Pusat Agent",
     "job-center": "Pusat tugas",
     "monitor": "Pemantauan sistem",
@@ -218,7 +210,6 @@
     "member": "Manajemen anggota",
     "cms": "Manajemen konten",
     "tenant": "Tenant dan transaksi",
-    "config-center": "Pusat konfigurasi",
     "job-center": "Pusat tugas",
     "agent-manager": "Pusat Agent",
     "monitor": "Pemantauan sistem",

@@ -3,9 +3,6 @@ import type { RoleApi } from '#/api/system/role';
 
 import { requestClient } from '#/api/request';
 export interface APIScope {
-  configAppId: string;
-  configEnvironmentId: string;
-  namespaceScopes: string[];
   jobId: string;
 }
 export interface APIRegistration extends APIScope, RoleApi.OpenAPI {
@@ -64,8 +61,8 @@ export function rotateAPITokenApi(id: string) {
 export function deleteAPITokenApi(ids: string[]) {
   return requestClient.post(`${base}/tokens/delete`, { ids });
 }
-export function getAPIBindingOptionsApi(kind: string, keyword = '', parentId = '0') {
+export function getAPIBindingOptionsApi(kind: 'job' | 'role', keyword = '') {
   return requestClient.get<{ items: APIOption[] }>(`${base}/options`, {
-    params: { kind, keyword, parentId },
+    params: { kind, keyword },
   });
 }

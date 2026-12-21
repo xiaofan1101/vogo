@@ -26,7 +26,7 @@ func TestRestoreReissuesManagedAPILocatorsDisabledPostgres(t *testing.T) {
 	}
 	registration, token := snowflake.GenID(), snowflake.GenID()
 	oldPublic, oldToken := fmt.Sprintf("oldpub%d", registration), fmt.Sprintf("oldtok%d", token)
-	execTenantSQL(t, ctx, tenantID, `INSERT INTO open_api_registration (id, tenant_id, code, name, status, auth_mode, public_key) VALUES ($1, $2, 'openapi:config:read', '读取配置', 1, 'public', $3)`,
+	execTenantSQL(t, ctx, tenantID, `INSERT INTO open_api_registration (id, tenant_id, code, name, status, auth_mode, public_key) VALUES ($1, $2, 'openapi:job:trigger', '触发任务', 1, 'public', $3)`,
 		registration, tenantID, oldPublic)
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO open_api_token (id, tenant_id, name, token_key, secret_hash, role_id, status) VALUES ($1, $2, '备份令牌', $3, $4, $5, 1)`,
 		token, tenantID, oldToken, strings.Repeat("a", 64), role.Int64())

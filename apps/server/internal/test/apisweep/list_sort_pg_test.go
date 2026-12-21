@@ -11,7 +11,6 @@ import (
 // 完整筛选和逐列排序使用同一份资源目录。
 func listSortFields(op *operation) []string {
 	resource := map[string]string{
-		"GET /admin/config-center/apps":                    "configApp",
 		"GET /admin/attachment/list":                       "attachment",
 		"GET /admin/agent-manager/certificate-authorities": "taskCA",
 		"GET /admin/cms/doc/category/list":                 "docCategory",
@@ -29,7 +28,6 @@ func listSortFields(op *operation) []string {
 		"GET /admin/export-task/list":                      "exportTask",
 		"GET /admin/flow-center/definitions":               "flowDefinition",
 		"GET /admin/platform/gen/list":                     "gen",
-		"GET /admin/config-center/items":                   "configItem",
 		"GET /admin/job-center/jobs":                       "job",
 		"GET /admin/sms/log/list":                          "smsLog",
 		"GET /admin/login-log/list":                        "loginLog",

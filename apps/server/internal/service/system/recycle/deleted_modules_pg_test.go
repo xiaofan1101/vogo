@@ -20,7 +20,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/agentmanager"
-	"vogo/internal/service/configcenter"
 	"vogo/internal/service/jobcenter"
 	core "vogo/internal/service/system/recycle"
 	"vogo/internal/test/bizfixture"
@@ -60,72 +59,6 @@ func withDeletedModuleFixture(t *testing.T, test func(context.Context, gdb.TX, i
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("module restoration fixture: %v", err)
 	}
-}
-
-func TestDeletedConfigRestorationKeepsReleaseAndUpdatesOnlyDraftPostgres(t *testing.T) {
-	withDeletedModuleFixture(t, func(ctx context.Context, tx gdb.TX, actor int64) error {
-		app, env, cluster, namespace, item, release := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
-		for _, fixture := range []struct {
-			table string
-			data  any
-		}{
-			{dao.ConfigApp.Table(), do.ConfigApp{Id: app, TenantId: consts.DefaultTenantId, AppId: fmt.Sprintf("deleted-config-%d", app), Name: "Restore config", CreatedBy: actor}},
-			{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: env, TenantId: consts.DefaultTenantId, AppId: app, Code: "DEV", Name: "DEV", CreatedBy: actor}},
-			{dao.ConfigCluster.Table(), do.ConfigCluster{Id: cluster, TenantId: consts.DefaultTenantId, EnvironmentId: env, Code: "default", Name: "default", CreatedBy: actor}},
-			{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: namespace, TenantId: consts.DefaultTenantId, AppId: app, ClusterId: cluster, Name: "application", Format: "properties", CurrentReleaseId: release, CreatedBy: actor}},
-			{dao.ConfigItem.Table(), do.ConfigItem{Id: item, TenantId: consts.DefaultTenantId, NamespaceId: namespace, Key: "setting", Value: "draft", ValueType: "string", CreatedBy: actor}},
-			{dao.ConfigRelease.Table(), do.ConfigRelease{Id: release, TenantId: consts.DefaultTenantId, NamespaceId: namespace, ReleaseKey: fmt.Sprintf("release-%d", release), Version: 1, Title: "Published", Snapshot: gjson.New(map[string]any{"setting": map[string]any{"value": "published", "valueType": "string"}}), Checksum: "original", Status: "published"}},
-		} {
-			if _, err := tx.Model(fixture.table).Ctx(ctx).Data(fixture.data).Insert(); err != nil {
-				return err
-			}
-		}
-		if err := configcenter.New().AppDelete(ctx, []int64{app}); err == nil {
-			return errors.New("application deletion ignored active environments")
-		}
-		if err := configcenter.New().NamespaceDelete(ctx, namespace); err == nil {
-			return errors.New("namespace deletion ignored active items")
-		}
-		if err := configcenter.New().ItemDelete(ctx, namespace, []int64{item}); err != nil {
-			return err
-		}
-		if err := configcenter.New().NamespaceDelete(ctx, namespace); err != nil {
-			return err
-		}
-		nsInput := &model.DeletedDataMutationInput{Resource: "config-center:namespace", Ids: []int64{namespace}}
-		if err := core.New().Restore(ctx, nsInput); err != nil {
-			return fmt.Errorf("namespace restoration: %w", err)
-		}
-		before, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: consts.DefaultTenantId, Id: namespace}).Fields("status,draft_version,current_release_id").One()
-		if err != nil {
-			return err
-		}
-		if before["status"].Int() != 2 || before["current_release_id"].Int64() != release {
-			return errors.New("restoration enabled or republished the namespace")
-		}
-		itemInput := &model.DeletedDataMutationInput{Resource: "config-center:item", Ids: []int64{item}}
-		if _, err := core.New().Preview(ctx, itemInput, "restore"); err != nil {
-			return err
-		}
-		if err := core.New().Restore(ctx, itemInput); err != nil {
-			return err
-		}
-		after, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: consts.DefaultTenantId, Id: namespace}).Fields("draft_version,current_release_id").One()
-		if err != nil {
-			return err
-		}
-		if after["draft_version"].Int64() != before["draft_version"].Int64()+1 || after["current_release_id"].Int64() != release {
-			return errors.New("preview changed draft state or restoration changed release")
-		}
-		published, err := dao.ConfigRelease.Ctx(ctx).TX(tx).Where(do.ConfigRelease{TenantId: consts.DefaultTenantId, Id: release}).Fields("checksum,status").One()
-		if err != nil {
-			return err
-		}
-		if published["checksum"].String() != "original" || published["status"].String() != "published" {
-			return errors.New("published snapshot changed")
-		}
-		return nil
-	})
 }
 
 func TestDeletedAgentEnvironmentRestoresOnlyOwnedBatchDisabledPostgres(t *testing.T) {

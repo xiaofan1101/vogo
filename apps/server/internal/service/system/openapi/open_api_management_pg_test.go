@@ -27,16 +27,16 @@ import (
 )
 
 type managedAPIFixture struct {
-	tenant                                     string
-	actor, role, app, env, registration, token int64
-	scope                                      model.OpenAPIScope
-	plain                                      string
+	tenant                                string
+	actor, role, job, registration, token int64
+	scope                                 model.OpenAPIScope
+	plain                                 string
 }
 
 func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *managedAPIFixture) error) {
 	t.Helper()
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
-		f := &managedAPIFixture{tenant: fmt.Sprintf("api_test_%d", snowflake.GenID()), actor: snowflake.GenID(), role: snowflake.GenID(), app: snowflake.GenID(), env: snowflake.GenID()}
+		f := &managedAPIFixture{tenant: fmt.Sprintf("api_test_%d", snowflake.GenID()), actor: snowflake.GenID(), role: snowflake.GenID(), job: snowflake.GenID()}
 		if err := pgtest.CreateTenantTx(ctx, tx, f.tenant); err != nil {
 			return err
 		}
@@ -48,18 +48,18 @@ func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *mana
 			table string
 			data  any
 		}{
-			{dao.AdminRole.Table(), do.AdminRole{Id: f.role, TenantId: f.tenant, Name: "API test role", Code: "api-test", Status: 1, DataScope: systemaccess.DataScopeAll, ApiPermissions: gjson.New([]string{OpenAPIConfigRead})}},
+			{dao.AdminRole.Table(), do.AdminRole{Id: f.role, TenantId: f.tenant, Name: "API test role", Code: "api-test", Status: 1, DataScope: systemaccess.DataScopeAll, ApiPermissions: gjson.New([]string{OpenAPIJobTrigger})}},
 			{dao.AdminUser.Table(), do.AdminUser{Id: f.actor, TenantId: f.tenant, Username: "api-test", Password: "unusable", Status: 1}},
 			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: snowflake.GenID(), TenantId: f.tenant, UserId: f.actor, RoleId: f.role}},
-			{dao.ConfigApp.Table(), do.ConfigApp{Id: f.app, TenantId: f.tenant, AppId: "api-test", Name: "API test", Status: 1}},
-			{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: f.env, TenantId: f.tenant, AppId: f.app, Code: "TEST", Name: "test", Status: 1}},
+			// 允许接口触发的任务；运行环境编号只占位，开放 API 管理只核对任务本身的状态。
+			{dao.JobDefinition.Table(), do.JobDefinition{Id: f.job, TenantId: f.tenant, RuntimeEnvironmentId: snowflake.GenID(), Code: "api-test", Name: "API test", HandlerType: "http", Status: "enabled", ApiTriggerEnabled: true}},
 		} {
 			if _, err := tx.Model(fixture.table).Ctx(ctx).Data(fixture.data).Insert(); err != nil {
 				return err
 			}
 		}
 		// 签发开放 API 访问能力要求操作人自己有对应的后台业务权限。
-		for _, code := range []string{"open-api:api:manage", "open-api:api:publish", "open-api:token:manage", "config-center:release:list", "config-center:secret:read", "job-center:job:trigger"} {
+		for _, code := range []string{"open-api:api:manage", "open-api:api:publish", "open-api:token:manage", "job-center:job:trigger"} {
 			id := snowflake.GenID()
 			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: id, TenantId: f.tenant, Name: code, Title: code, AuthCode: code, Type: 3, Status: 1, Pid: 0, Level: 1, TreePath: "0/"}).Insert(); err != nil {
 				return err
@@ -68,13 +68,13 @@ func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *mana
 				return err
 			}
 		}
-		f.scope = model.OpenAPIScope{ConfigAppId: f.app, ConfigEnvironmentId: f.env, NamespaceScopes: []string{"application"}}
+		f.scope = model.OpenAPIScope{JobId: f.job}
 		return run(ctx, tx, f)
 	})
 }
 func (f *managedAPIFixture) register(ctx context.Context) error {
 	var err error
-	f.registration, err = New().CreateAPI(ctx, model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRead, Name: "Read", AuthMode: "token", Status: 1})
+	f.registration, err = New().CreateAPI(ctx, model.OpenAPIRegistrationCreateInput{Code: OpenAPIJobTrigger, Name: "Trigger", AuthMode: "token", Status: 1})
 	return err
 }
 func (f *managedAPIFixture) issue(ctx context.Context) error {
@@ -87,23 +87,23 @@ func TestManagedAPITokenRegistrationRevocationAndIsolationPostgres(t *testing.T)
 		if err := f.issue(ctx); err != nil {
 			return fmt.Errorf("issue token: %w", err)
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); gerror.Code(err).Code() != consts.CodeNoPermission {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, ""); gerror.Code(err).Code() != consts.CodeNoPermission {
 			return fmt.Errorf("unregistered API must return permission denial: %w", err)
 		}
 		if err := f.register(ctx); err != nil {
 			return fmt.Errorf("register API: %w", err)
 		}
-		access, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, "")
+		access, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, "")
 		if err != nil {
 			return err
 		}
-		if access.TenantId != f.tenant || access.ConfigAppId != f.app {
+		if access.TenantId != f.tenant || access.JobId != f.job {
 			return errors.New("wrong tenant/resource")
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRaw, f.plain, ""); err == nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, "openapi:unknown:read", f.plain, ""); err == nil {
 			return errors.New("token escalated to another API")
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, "", ""); err == nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, "", ""); err == nil {
 			return errors.New("anonymous private API accepted")
 		}
 		// Rotation must invalidate a previously authenticated in-memory identity too.
@@ -111,30 +111,30 @@ func TestManagedAPITokenRegistrationRevocationAndIsolationPostgres(t *testing.T)
 		if err != nil {
 			return err
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); err == nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, ""); err == nil {
 			return errors.New("old token still valid")
 		}
-		if _, err := RefreshManagedOpenAPIAccessTx(ctx, tx, access, OpenAPIConfigRead); err == nil {
+		if _, err := RefreshManagedOpenAPIAccessTx(ctx, tx, access, OpenAPIJobTrigger); err == nil {
 			return errors.New("cached rotated token still valid")
 		}
 		f.plain = rotated
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); err != nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, ""); err != nil {
 			return err
 		}
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: f.tenant, Id: f.role}).Data(do.AdminRole{ApiPermissions: gjson.New([]string{})}).Update(); err != nil {
 			return err
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); err == nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, ""); err == nil {
 			return errors.New("role revocation ignored")
 		}
-		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: f.tenant, Id: f.role}).Data(do.AdminRole{ApiPermissions: gjson.New([]string{OpenAPIConfigRead})}).Update(); err != nil {
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: f.tenant, Id: f.role}).Data(do.AdminRole{ApiPermissions: gjson.New([]string{OpenAPIJobTrigger})}).Update(); err != nil {
 			return err
 		}
 		expired := gtime.NewFromTime(time.Now().Add(-time.Hour))
 		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: f.tenant, Id: f.token}).Data(do.OpenApiToken{ExpiresAt: expired}).Update(); err != nil {
 			return err
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); err == nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, ""); err == nil {
 			return errors.New("expired token accepted")
 		}
 		// Cross-tenant identifiers must fail without mutating foreign records.
@@ -143,9 +143,9 @@ func TestManagedAPITokenRegistrationRevocationAndIsolationPostgres(t *testing.T)
 			return errors.New("cross-tenant role bound")
 		}
 		in.RoleId = f.role
-		in.ConfigAppId = 1
+		in.JobId = 1
 		if _, _, err := New().CreateToken(ctx, in); err == nil {
-			return errors.New("cross-tenant app bound")
+			return errors.New("cross-tenant job bound")
 		}
 		items, _, err := New().Tokens(ctx, 1, 20, "")
 		if err != nil {
@@ -179,11 +179,11 @@ func TestManagedAPIPublicScopeAndSuspensionPostgres(t *testing.T) {
 		if err := f.register(ctx); err != nil {
 			return fmt.Errorf("register API: %w", err)
 		}
-		input := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRead, Name: "Public read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
-		wildcard := input
-		wildcard.NamespaceScopes = []string{"*"}
-		if _, err := New().UpdateAPI(ctx, wildcard); err == nil {
-			return errors.New("public wildcard scope accepted")
+		input := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIJobTrigger, Name: "Public trigger", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
+		unbound := input
+		unbound.OpenAPIScope = model.OpenAPIScope{}
+		if _, err := New().UpdateAPI(ctx, unbound); err == nil {
+			return errors.New("public API without a bound job accepted")
 		}
 		if _, err := New().UpdateAPI(ctx, input); err != nil {
 			return err
@@ -201,27 +201,24 @@ func TestManagedAPIPublicScopeAndSuspensionPostgres(t *testing.T) {
 		if !strings.HasPrefix(key, "pub_") {
 			return errors.New("missing public address")
 		}
-		access, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, "", key)
+		access, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, "", key)
 		if err != nil {
 			return err
 		}
-		if !access.Public || access.ConfigEnvironmentId != f.env || len(access.NamespaceScopes) != 1 {
+		if !access.Public || access.JobId != f.job {
 			return errors.New("public scope incorrect")
-		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRaw, "", key); err == nil {
-			return errors.New("public locator granted another API")
 		}
 		input.Status = 2
 		if _, err := New().UpdateAPI(ctx, input); err != nil {
 			return err
 		}
-		if _, err := RefreshManagedOpenAPIAccessTx(ctx, tx, access, OpenAPIConfigRead); err == nil {
+		if _, err := RefreshManagedOpenAPIAccessTx(ctx, tx, access, OpenAPIJobTrigger); err == nil {
 			return errors.New("public call survived registration suspension")
 		}
 		if err := New().DeleteAPI(ctx, []int64{f.registration}); err != nil {
 			return err
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, "", key); err == nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, "", key); err == nil {
 			return errors.New("unregistered public address accepted")
 		}
 		return nil
@@ -236,11 +233,11 @@ func TestManagedAPISuspensionStillWorksAfterBusinessScopeRevocationPostgres(t *t
 		if err := f.issue(ctx); err != nil {
 			return err
 		}
-		publication := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRead, Name: "Public", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
+		publication := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIJobTrigger, Name: "Public", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
 		if _, err := New().UpdateAPI(ctx, publication); err != nil {
 			return err
 		}
-		if _, err := dao.ConfigApp.Ctx(ctx).TX(tx).Where(do.ConfigApp{TenantId: f.tenant, Id: f.app}).Data(do.ConfigApp{Status: 2}).Update(); err != nil {
+		if _, err := dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: f.tenant, Id: f.job}).Data(do.JobDefinition{Status: "disabled"}).Update(); err != nil {
 			return err
 		}
 		token := model.OpenAPITokenUpdateInput{Id: f.token, OpenAPITokenCreateInput: model.OpenAPITokenCreateInput{Name: "Suspended", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}}
@@ -346,61 +343,8 @@ func TestManagedAPITenantStateRevokesTokenWithoutExpiryTimestampPostgres(t *test
 		if _, err := tx.ExecContext(ctx, "UPDATE public.tenant SET status=$1 WHERE id=$2", consts.TenantStatusExpired, f.tenant); err != nil {
 			return err
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); err == nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, ""); err == nil {
 			return errors.New("expired tenant status accepted without an expire_at timestamp")
-		}
-		return nil
-	})
-}
-
-// 签发配置读取令牌时，命名空间下拉框列出所选环境里各集群启用的命名空间：同名的只列一次（命名空间按名字授权），
-// 停用的、别的环境的、已删除集群里的都不列；关键字按名字过滤。防的是把别的环境或已删除集群的命名空间给出去选。
-func TestNamespaceOptionsListTheEnvironmentsEnabledNamespacesPostgres(t *testing.T) {
-	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
-		otherEnv := snowflake.GenID()
-		if _, err := dao.ConfigEnvironment.Ctx(ctx).TX(tx).Data(do.ConfigEnvironment{Id: otherEnv, TenantId: f.tenant, AppId: f.app, Code: "OTHER", Name: "other", Status: 1}).Insert(); err != nil {
-			return err
-		}
-		primary, secondary, deleted, other := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
-		for cluster, env := range map[int64]int64{primary: f.env, secondary: f.env, deleted: f.env, other: otherEnv} {
-			if _, err := dao.ConfigCluster.Ctx(ctx).TX(tx).Data(do.ConfigCluster{Id: cluster, TenantId: f.tenant, EnvironmentId: env, Code: fmt.Sprintf("c%d", cluster), Name: "cluster", Status: 1}).Insert(); err != nil {
-				return err
-			}
-		}
-		for _, ns := range []struct {
-			cluster int64
-			name    string
-			status  int
-		}{
-			{primary, "application", 1}, {secondary, "application", 1}, {primary, "shared.db", 1}, {primary, "paused", 2},
-			{deleted, "from-deleted-cluster", 1}, {other, "from-other-env", 1},
-		} {
-			if _, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Data(do.ConfigNamespace{Id: snowflake.GenID(), TenantId: f.tenant, AppId: f.app, ClusterId: ns.cluster, Name: ns.name, Status: ns.status}).Insert(); err != nil {
-				return err
-			}
-		}
-		if _, err := dao.ConfigCluster.Ctx(ctx).TX(tx).Where(do.ConfigCluster{TenantId: f.tenant, Id: deleted}).Delete(); err != nil {
-			return err
-		}
-		names := func(keyword string) (string, error) {
-			options, err := New().Options(ctx, "namespace", keyword, f.env)
-			if err != nil {
-				return "", err
-			}
-			list := make([]string, 0, len(options))
-			for _, option := range options {
-				if option.Id != option.Name {
-					return "", fmt.Errorf("namespace option %+v must use the name as its value", option)
-				}
-				list = append(list, option.Name)
-			}
-			return strings.Join(list, ","), nil
-		}
-		if got, err := names(""); err != nil || got != "application,shared.db" {
-			return fmt.Errorf("namespace options = %q (err=%v), want application,shared.db", got, err)
-		}
-		if got, err := names("shared"); err != nil || got != "shared.db" {
-			return fmt.Errorf("namespace options for keyword shared = %q (err=%v), want shared.db", got, err)
 		}
 		return nil
 	})

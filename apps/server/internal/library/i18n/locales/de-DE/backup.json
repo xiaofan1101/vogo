@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "Exportiert am: {time} (UTC)",
   "backup.export_readme_not_backup": "Dies ist ein Datenexport und keine Sicherung; er kann nicht zur Wiederherstellung verwendet werden: Beim Export wurden Anmeldedaten, Schlüssel und verschlüsselte Werte entfernt, und die Plattform bietet keine Importmöglichkeit. Wenn Sie Daten wiederherstellen müssen, wenden Sie sich an den Plattformadministrator.",
   "backup.export_readme_rows_title": "Zeilen pro Tabelle",
-  "backup.export_readme_secret_config": "Außerdem werden der `value` verschlüsselter Konfigurationseinträge im Konfigurationszentrum (Zeilen in `shared.config_item`, bei denen `is_secret` true ist) sowie der `value` verschlüsselter Konfigurationseinträge in Veröffentlichungs-Snapshots (`snapshot` in `shared.config_release`) als leere Zeichenfolgen exportiert.",
   "backup.export_readme_stripped_intro": "Die folgenden Felder enthalten Anmeldedaten, Schlüssel, verschlüsselte Werte oder Prüfwerte, die nur dem Schutz vor Fälschung und Wiederholungsangriffen dienen. Sie wurden beim Export als ganze Spalten entfernt:",
   "backup.export_readme_stripped_title": "Entfernte Felder",
   "backup.export_readme_structure_attachments": "`attachments/<Anhang-ID>_<Dateiname>`: Originaldateien nicht gelöschter Anhänge. Die Anhang-ID entspricht der `id` in `tables/shared.sys_attachment.jsonl`.",

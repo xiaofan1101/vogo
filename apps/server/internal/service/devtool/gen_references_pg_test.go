@@ -22,8 +22,8 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// generatedReferenceTest 用生成的 config_namespace 模块（renderReferenceSampleSpecs）在测试库里验证只由生成的模块登记的引用
-// notification_id → admin_notice：init 把它登记进与手写引用同一份元数据（强关系）；保存时父记录不存在或已删除就报字段的提示；
+// generatedReferenceTest 用生成的 admin_user 模块（renderReferenceSampleSpecs）在测试库里验证只由生成的模块登记的引用
+// password_change_request_id → admin_notice：init 把它登记进与手写引用同一份元数据（强关系）；保存时父记录不存在或已删除就报字段的提示；
 // 删除被引用的通知前的引用检查（模块删除用的 RestrictDeletedDataChildrenTx）拦下；引用它的记录删除后，删除通知不再被拦，
 // 永久删除前的检查仍算回收站里还能恢复的记录。
 const generatedReferenceTest = `package devtool_test
@@ -53,12 +53,12 @@ func messageKey(err error) string {
 }
 
 func TestGeneratedReferencesPostgres(t *testing.T) {
-	if relations.TenantReferenceColumns["config_namespace"]["notification_id"] != "admin_notice" {
-		t.Fatal("the generated module did not register notification_id")
+	if relations.TenantReferenceColumns["admin_user"]["password_change_request_id"] != "admin_notice" {
+		t.Fatal("the generated module did not register password_change_request_id")
 	}
 	strong := false
 	for _, relation := range relations.TenantOrphanRelations() {
-		if relation.ChildTable == "config_namespace" && relation.ChildColumn == "notification_id" {
+		if relation.ChildTable == "admin_user" && relation.ChildColumn == "password_change_request_id" {
 			strong = relation.ParentTable == "admin_notice" && relation.ParentMustBeActive && relation.ChildSoftDelete
 		}
 	}
@@ -67,14 +67,13 @@ func TestGeneratedReferencesPostgres(t *testing.T) {
 	}
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant, name := consts.DefaultTenantId, fmt.Sprintf("genref_%d", f.User)
-		appID, environmentID, clusterID, noticeID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
+		attachmentID, deptID, noticeID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		for _, insert := range []struct {
 			model *gdb.Model
 			data  any
 		}{
-			{dao.ConfigApp.Ctx(ctx), do.ConfigApp{Id: appID, TenantId: tenant, AppId: name, Name: name}},
-			{dao.ConfigEnvironment.Ctx(ctx), do.ConfigEnvironment{Id: environmentID, TenantId: tenant, AppId: appID, Code: name, Name: name}},
-			{dao.ConfigCluster.Ctx(ctx), do.ConfigCluster{Id: clusterID, TenantId: tenant, EnvironmentId: environmentID, Code: name, Name: name}},
+			{dao.SysAttachment.Ctx(ctx), do.SysAttachment{Id: attachmentID, TenantId: tenant, Name: name, Url: "/" + name}},
+			{dao.AdminDept.Ctx(ctx), do.AdminDept{Id: deptID, TenantId: tenant, Name: name}},
 			{dao.AdminNotice.Ctx(ctx), do.AdminNotice{Id: noticeID, TenantId: tenant, Title: name}},
 		} {
 			if _, err := insert.model.TX(tx).Data(insert.data).Insert(); err != nil {
@@ -82,16 +81,16 @@ func TestGeneratedReferencesPostgres(t *testing.T) {
 			}
 		}
 
-		missing := "gencheck.generated.config_namespace.notification_id_reference_missing"
-		input := model.ConfigNamespaceCreateInput{AppId: appID, ClusterId: clusterID, Name: name, NotificationId: noticeID + 1}
-		if err := gencheck.NewConfigNamespaceService().Create(ctx, input); messageKey(err) != missing {
+		missing := "gencheck.generated.admin_user.password_change_request_id_reference_missing"
+		input := model.AdminUserCreateInput{AvatarAttachmentId: attachmentID, DeptId: deptID, Username: name, LocalLoginEnabled: false, PasswordChangeRequestId: noticeID + 1}
+		if err := gencheck.NewAdminUserService().Create(ctx, input); messageKey(err) != missing {
 			return fmt.Errorf("a record referencing a missing notice was saved: %v", err)
 		}
-		input.NotificationId = noticeID
-		if err := gencheck.NewConfigNamespaceService().Create(ctx, input); err != nil {
+		input.PasswordChangeRequestId = noticeID
+		if err := gencheck.NewAdminUserService().Create(ctx, input); err != nil {
 			return fmt.Errorf("create: %w", err)
 		}
-		id, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: tenant, Name: name}).Value("id")
+		id, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Username: name}).Value("id")
 		if err != nil || id.Int64() == 0 {
 			return fmt.Errorf("the created record is missing: %v", err)
 		}
@@ -99,7 +98,7 @@ func TestGeneratedReferencesPostgres(t *testing.T) {
 		if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "admin_notice", noticeID); messageKey(err) != "relations.dependents_exist" {
 			return fmt.Errorf("deleting a notice referenced by the generated module was not blocked: %v", err)
 		}
-		if err := gencheck.NewConfigNamespaceService().Delete(ctx, []int64{id.Int64()}); err != nil {
+		if err := gencheck.NewAdminUserService().Delete(ctx, []int64{id.Int64()}); err != nil {
 			return fmt.Errorf("delete: %w", err)
 		}
 		if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "admin_notice", noticeID); err != nil {
@@ -112,8 +111,8 @@ func TestGeneratedReferencesPostgres(t *testing.T) {
 		if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{Id: noticeID, TenantId: tenant}).Delete(); err != nil {
 			return err
 		}
-		input.Name = name + "_b"
-		if err := gencheck.NewConfigNamespaceService().Create(ctx, input); messageKey(err) != missing {
+		input.Username = name + "_b"
+		if err := gencheck.NewAdminUserService().Create(ctx, input); messageKey(err) != missing {
 			return errors.New("a record referencing a deleted notice was saved")
 		}
 		return nil

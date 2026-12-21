@@ -190,7 +190,6 @@
   "operlog.modules.auth": "Sign-in",
   "operlog.modules.cms": "Content",
   "operlog.modules.config": "System settings",
-  "operlog.modules.config-center": "Config center",
   "operlog.modules.cron": "Scheduled tasks",
   "operlog.modules.dashboard": "Dashboard",
   "operlog.modules.data-export": "Data export",

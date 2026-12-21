@@ -334,11 +334,7 @@ func verifyExpiredLogs(f *orphanFixture) {
 	f.expectKept("cron:cleanExpiredLogs", "sms_template", map[string]bool{"logs.sms_template": true})
 }
 
-// configReleaseCount 比每个命名空间保留的已发布记录数（configcenter.ReleaseRetainedPerNamespace，100）多 5 条。
-const configReleaseCount = 105
-
-// 运维历史数据清理：过期导出的文件交给永久删除、任务去掉文件引用；配置发布记录超出保留数，最早保留的一条以被删记录为对比基线；
-// 过期的分片上传记录连同分片删除。
+// 运维历史数据清理：过期导出的文件交给永久删除、任务去掉文件引用；过期的分片上传记录连同分片删除。
 func seedOperationsRetention(f *orphanFixture) {
 	exportPath, exportLocator := f.localFile("export.csv")
 	file := f.id("ops.export_file")
@@ -348,20 +344,6 @@ func seedOperationsRetention(f *orphanFixture) {
 		VALUES($1,$2,$3,'local',$4,$5,'done',NOW())`, f.id("ops.export_locator"), f.tenant, file, exportPath, exportLocator)
 	f.exec(`INSERT INTO shared.sys_export_task (id,tenant_id,export_type,status,attachment_id,expires_at,created_by)
 		VALUES($1,$2,'user','succeeded',$3,NOW()-INTERVAL '1 hour',1)`, f.id("ops.export_task"), f.tenant, file)
-
-	app, environment, cluster, namespace := f.id("ops.config_app"), f.id("ops.config_environment"), f.id("ops.config_cluster"), f.id("ops.config_namespace")
-	f.exec(`INSERT INTO shared.config_app (id,tenant_id,app_id,name) VALUES($1,$2,'orphan-'||$1::bigint::text,'orphan check')`, app, f.tenant)
-	f.exec(`INSERT INTO shared.config_environment (id,tenant_id,app_id,code,name) VALUES($1,$2,$3,'dev','dev')`, environment, f.tenant, app)
-	f.exec(`INSERT INTO shared.config_cluster (id,tenant_id,environment_id,code,name) VALUES($1,$2,$3,'default','default')`, cluster, f.tenant, environment)
-	var previous any = 0
-	for version := 1; version <= configReleaseCount; version++ {
-		release := f.id(fmt.Sprintf("ops.release.%d", version))
-		f.exec(`INSERT INTO shared.config_release (id,tenant_id,namespace_id,release_key,version,title,checksum,status,base_release_id)
-			VALUES($1,$2,$3,'orphan-'||$1::bigint::text,$4,'orphan check','checksum','published',$5)`, release, f.tenant, namespace, version, previous)
-		previous = release
-	}
-	f.exec(`INSERT INTO shared.config_namespace (id,tenant_id,app_id,cluster_id,name,current_release_id) VALUES($1,$2,$3,$4,'application',$5)`,
-		namespace, f.tenant, app, cluster, previous)
 
 	for _, upload := range []struct {
 		name, status, ago string
@@ -380,15 +362,6 @@ func verifyOperationsRetention(f *orphanFixture) {
 		f.t.Error("cron:ops_retention_cleanup: the expired export must drop its file reference")
 	}
 	f.expectKept("cron:ops_retention_cleanup", "sys_attachment", map[string]bool{"ops.export_file": false})
-	releases := map[string]bool{}
-	for version := 1; version <= configReleaseCount; version++ {
-		// 保留最近 100 条（版本 6 到 105）和版本 6 的对比基线（版本 5）。
-		releases[fmt.Sprintf("ops.release.%d", version)] = version >= configReleaseCount-99-1
-	}
-	f.expectKept("cron:ops_retention_cleanup", "config_release", releases)
-	if f.count(`SELECT COUNT(*) FROM shared.config_release WHERE id=$1 AND base_release_id=0`, f.ids["ops.release.5"]) != 1 {
-		f.t.Error("cron:ops_retention_cleanup: the kept baseline must drop its reference to the deleted release")
-	}
 	f.expectKept("cron:ops_retention_cleanup", "sys_attachment_chunk_upload", map[string]bool{"ops.chunk_upload.expired": false, "ops.chunk_upload.fresh": true})
 	f.expectKept("cron:ops_retention_cleanup", "sys_attachment_chunk_part", map[string]bool{"ops.chunk_upload.expired.part": false, "ops.chunk_upload.fresh.part": true})
 }

@@ -187,7 +187,6 @@
   "reviewed_at": "审核时间",
   "key_id": "密钥标识",
   "secret_hash": "密钥摘要",
-  "namespace_scopes": "授权命名空间",
   "expires_at": "到期时间",
   "last_used_at": "最后使用时间",
   "cluster_name": "集群名称",

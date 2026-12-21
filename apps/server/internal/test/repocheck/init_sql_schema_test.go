@@ -291,7 +291,6 @@ func TestSharedInitSQLSeedsDatabaseMaintenanceCronJobs(t *testing.T) {
 			"audit.memberLoginLog.retentionDays",
 			"audit.smsSendLog.retentionDays",
 			"audit.queue.retentionDays",
-			"audit.configInstance.retentionDays",
 		} {
 			if def, ok := systemconfig.DefinitionFor(configKey); !ok || def.Default == "" {
 				t.Fatalf("maintenance config %s must have a definition with a default", configKey)

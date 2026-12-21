@@ -46,19 +46,6 @@ const resourceGroups = [
     ],
   ],
   [
-    'config-center',
-    [
-      'config-center:app',
-      'config-center:environment',
-      'config-center:cluster',
-      'config-center:namespace',
-      'config-center:link',
-      'config-center:item',
-      'config-center:release',
-      'config-center:instance',
-    ],
-  ],
-  [
     'job-center',
     [
       'job-center:job',

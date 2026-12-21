@@ -417,8 +417,6 @@ const (
 	directAttachment    directResponseMode = "attachment"
 	directDownload      directResponseMode = "download"
 	directSSE           directResponseMode = "sse"
-	directJSON          directResponseMode = "json"
-	directRawConfig     directResponseMode = "raw-config"
 	directPlainCallback directResponseMode = "plain-callback"
 	directJSONCallback  directResponseMode = "json-callback"
 	directMemberPage    directResponseMode = "member-page"
@@ -427,26 +425,23 @@ const (
 )
 
 var directResponseModes = map[string]directResponseMode{
-	"GET /api/v1/member/oauth/entry":                                 directMemberPage,
-	"GET /api/v1/member/oauth/callback/{provider}/{appRef}":          directMemberPage,
-	"POST /api/v1/member/oauth/callback/apple/{appRef}":              directMemberPage,
-	"GET /api/v1/member/oauth/resume":                                directMemberPage,
-	"GET /api/v1/member/qr/scan":                                     directMemberPage,
-	"GET /api/v1/member/qr/confirm":                                  directMemberPage,
-	"POST /api/v1/member/oauth/events/apple/{appRef}/{scope}":        directMemberEvent,
-	"POST /api/v1/member/oauth/events/alipay/{appRef}/{scope}":       directMemberEvent,
-	"POST /api/v1/admin/agent-manager/configurations/package":        directBinary,
-	"GET /api/v1/attachment/download":                                directAttachment,
-	"GET /api/v1/admin/platform/backup/download":                     directDownload,
-	"GET /api/v1/admin/job-center/executions/logs/stream":            directSSE,
-	"GET /api/v1/admin/notice/inbox/stream":                          directSSE,
-	"GET /api/v1/configs/{appId}/{cluster}/{namespace}":              directJSON,
-	"GET /api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}": directRawConfig,
-	"GET /api/v1/notifications/v2":                                   directJSON,
-	"POST /api/v1/payment/alipay/callback":                           directPlainCallback,
-	"POST /api/v1/payment/wechat-pay/callback":                       directJSONCallback,
-	"GET /api/v1/health":                                             directHealth,
-	"GET /api/v1/health/live":                                        directHealth,
+	"GET /api/v1/member/oauth/entry":                           directMemberPage,
+	"GET /api/v1/member/oauth/callback/{provider}/{appRef}":    directMemberPage,
+	"POST /api/v1/member/oauth/callback/apple/{appRef}":        directMemberPage,
+	"GET /api/v1/member/oauth/resume":                          directMemberPage,
+	"GET /api/v1/member/qr/scan":                               directMemberPage,
+	"GET /api/v1/member/qr/confirm":                            directMemberPage,
+	"POST /api/v1/member/oauth/events/apple/{appRef}/{scope}":  directMemberEvent,
+	"POST /api/v1/member/oauth/events/alipay/{appRef}/{scope}": directMemberEvent,
+	"POST /api/v1/admin/agent-manager/configurations/package":  directBinary,
+	"GET /api/v1/attachment/download":                          directAttachment,
+	"GET /api/v1/admin/platform/backup/download":               directDownload,
+	"GET /api/v1/admin/job-center/executions/logs/stream":      directSSE,
+	"GET /api/v1/admin/notice/inbox/stream":                    directSSE,
+	"POST /api/v1/payment/alipay/callback":                     directPlainCallback,
+	"POST /api/v1/payment/wechat-pay/callback":                 directJSONCallback,
+	"GET /api/v1/health":                                       directHealth,
+	"GET /api/v1/health/live":                                  directHealth,
 }
 
 func applyDirectRequestContract(operation map[string]interface{}, endpoint Endpoint) {
@@ -524,20 +519,6 @@ func directResponses(endpoint Endpoint, mode directResponseMode) map[string]inte
 		responses["200"] = openAPIRawResponse("Server-Sent Events 事件流", map[string]interface{}{
 			"text/event-stream": openAPIMediaSchema(map[string]interface{}{"type": "string"}),
 		})
-	case directJSON:
-		responses["200"] = openAPIRawResponse("请求成功", map[string]interface{}{
-			"application/json": openAPIMediaSchema(map[string]interface{}{"$ref": "#/components/schemas/" + endpoint.responseSchema}),
-		})
-		responses["304"] = map[string]interface{}{"description": "配置未变化"}
-	case directRawConfig:
-		content := map[string]interface{}{
-			"application/json": openAPIMediaSchema(map[string]interface{}{}),
-		}
-		for _, contentType := range []string{"text/plain", "application/yaml"} {
-			content[contentType] = openAPIMediaSchema(map[string]interface{}{"type": "string"})
-		}
-		responses["200"] = openAPIRawResponse("原始格式配置", content)
-		responses["304"] = map[string]interface{}{"description": "配置未变化"}
 	case directPlainCallback:
 		responses["200"] = openAPIRawResponse("回调处理成功", map[string]interface{}{
 			"text/plain": openAPIMediaSchema(map[string]interface{}{"type": "string", "enum": []string{"success"}}),

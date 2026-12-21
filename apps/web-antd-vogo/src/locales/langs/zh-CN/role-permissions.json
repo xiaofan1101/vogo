@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "全部服务",
-    "config": "配置服务",
     "job": "任务服务"
   },
   "kinds": {
-    "read": "读取",
-    "subscribe": "订阅",
     "execute": "执行"
   },
   "credentials": {
-    "config": "配置中心接入令牌（Bearer）",
     "job": "任务触发凭证（Bearer）",
     "api": "统一 API Token"
   },
   "apiPurpose": {
-    "read": "读取授权命名空间内的已发布配置。",
-    "raw": "按应用要求读取授权范围内的原始格式文件。",
-    "subscribe": "订阅配置变更通知，读取仍需独立许可。",
     "trigger": "调用绑定任务，并遵守状态、幂等和任务范围限制。"
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "系统管理",
     "member": "会员管理",
     "cms": "内容管理",
-    "config-center": "配置中心",
     "agent-manager": "Agent中心",
     "job-center": "任务中心",
     "monitor": "系统监控",
@@ -218,7 +210,6 @@
     "member": "会员管理",
     "cms": "内容管理",
     "tenant": "租户与交易",
-    "config-center": "配置中心",
     "job-center": "任务中心",
     "agent-manager": "Agent中心",
     "monitor": "系统监控",

@@ -9,7 +9,6 @@ import (
 	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
@@ -59,21 +58,11 @@ func apiAffected(result sql.Result, err error) error {
 	}
 	return nil
 }
-func apiJSONStrings(value *gjson.Json) []string {
-	out := []string{}
-	if value != nil {
-		_ = value.Scan(&out)
-	}
-	return out
-}
-func apiScope(app, env, job int64, scopes *gjson.Json) model.OpenAPIScope {
-	return model.OpenAPIScope{ConfigAppId: app, ConfigEnvironmentId: env, JobId: job, NamespaceScopes: apiJSONStrings(scopes)}
-}
-func sameAPIScope(a, b model.OpenAPIScope) bool {
-	return a.ConfigAppId == b.ConfigAppId && a.ConfigEnvironmentId == b.ConfigEnvironmentId && a.JobId == b.JobId && slices.Equal(a.NamespaceScopes, b.NamespaceScopes)
+func apiScope(job int64) model.OpenAPIScope {
+	return model.OpenAPIScope{JobId: job}
 }
 
-const apiRegistrationFields = "id,tenant_id,code,name,name_en,status,auth_mode,public_key,config_app_id,config_environment_id,namespace_scopes,job_id,remark"
+const apiRegistrationFields = "id,tenant_id,code,name,name_en,status,auth_mode,public_key,job_id,remark"
 
 func registeredAPIsTx(ctx context.Context, tx gdb.TX, tenant string) ([]model.OpenAPIRegistrationItem, error) {
 	rows := []entity.OpenApiRegistration{}
@@ -87,8 +76,8 @@ func registeredAPIsTx(ctx context.Context, tx gdb.TX, tenant string) ([]model.Op
 	out := make([]model.OpenAPIRegistrationItem, 0, len(openAPICatalog))
 	for _, spec := range openAPICatalog {
 		row := byCode[spec.Code]
-		// 接口按代码目录里的业务（配置中心、任务中心）分类。
-		item := model.OpenAPIRegistrationItem{OpenAPIPermission: spec, Id: row.Id, Status: row.Status, AuthMode: row.AuthMode, PublicKey: row.PublicKey, Remark: row.Remark, OpenAPIScope: apiScope(row.ConfigAppId, row.ConfigEnvironmentId, row.JobId, row.NamespaceScopes)}
+		// 接口按代码目录里的业务分类。
+		item := model.OpenAPIRegistrationItem{OpenAPIPermission: spec, Id: row.Id, Status: row.Status, AuthMode: row.AuthMode, PublicKey: row.PublicKey, Remark: row.Remark, OpenAPIScope: apiScope(row.JobId)}
 		item.Registered = row.Id > 0
 		item.Enabled = row.Status == 1
 		item.Credential = "api"
@@ -141,11 +130,11 @@ func (s *Service) CreateAPI(ctx context.Context, in model.OpenAPIRegistrationCre
 	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
 
-		scope := model.OpenAPIScope{NamespaceScopes: []string{}}
+		scope := model.OpenAPIScope{}
 		if in.AuthMode == "public" {
 			scope = in.OpenAPIScope
 
-			if err := validateAPIScopeTx(ctx, tx, tenant, scope, in.Code, true, true); err != nil {
+			if err := validateAPIScopeTx(ctx, tx, tenant, scope, in.Code, true); err != nil {
 				return err
 			}
 			// 启用的公开接口任何人都能调用：发布人必须能触发该任务，且脚本或命令任务不能公开；停用不受限。
@@ -155,7 +144,7 @@ func (s *Service) CreateAPI(ctx context.Context, in model.OpenAPIRegistrationCre
 				}
 			}
 		}
-		data := do.OpenApiRegistration{Name: strings.TrimSpace(in.Name), NameEn: strings.TrimSpace(in.NameEn), Status: in.Status, AuthMode: in.AuthMode, ConfigAppId: scope.ConfigAppId, ConfigEnvironmentId: scope.ConfigEnvironmentId, NamespaceScopes: gjson.New(scope.NamespaceScopes), JobId: scope.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
+		data := do.OpenApiRegistration{Name: strings.TrimSpace(in.Name), NameEn: strings.TrimSpace(in.NameEn), Status: in.Status, AuthMode: in.AuthMode, JobId: scope.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
 
 		key, err := NewManagedAPIPublicKey(ctx)
 		if err != nil {
@@ -221,12 +210,12 @@ func (s *Service) UpdateAPI(ctx context.Context, in model.OpenAPIRegistrationUpd
 			}
 		}
 
-		scope := model.OpenAPIScope{NamespaceScopes: []string{}}
+		scope := model.OpenAPIScope{}
 		if in.AuthMode == "public" {
 			scope = in.OpenAPIScope
 			// Existing publications can still be suspended after their scope is revoked.
-			if !(in.Status == 2 && sameAPIScope(scope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))) {
-				if err := validateAPIScopeTx(ctx, tx, tenant, scope, in.Code, true, true); err != nil {
+			if !(in.Status == 2 && scope == apiScope(existing.JobId)) {
+				if err := validateAPIScopeTx(ctx, tx, tenant, scope, in.Code, true); err != nil {
 					return err
 				}
 				// 启用的公开接口任何人都能调用：发布人必须能触发该任务，且脚本或命令任务不能公开；停用不受限。
@@ -237,7 +226,7 @@ func (s *Service) UpdateAPI(ctx context.Context, in model.OpenAPIRegistrationUpd
 				}
 			}
 		}
-		data := do.OpenApiRegistration{Name: strings.TrimSpace(in.Name), NameEn: strings.TrimSpace(in.NameEn), Status: in.Status, AuthMode: in.AuthMode, ConfigAppId: scope.ConfigAppId, ConfigEnvironmentId: scope.ConfigEnvironmentId, NamespaceScopes: gjson.New(scope.NamespaceScopes), JobId: scope.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
+		data := do.OpenApiRegistration{Name: strings.TrimSpace(in.Name), NameEn: strings.TrimSpace(in.NameEn), Status: in.Status, AuthMode: in.AuthMode, JobId: scope.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
 
 		return apiAffected(dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: tenant, Id: id}).Data(data).Update())
 	})
@@ -273,7 +262,7 @@ func (s *Service) DeleteAPI(ctx context.Context, ids []int64) error {
 	})
 }
 
-const apiTokenFields = "id,tenant_id,name,token_key,role_id,status,expires_at,last_used_at,config_app_id,config_environment_id,namespace_scopes,job_id,remark,created_at"
+const apiTokenFields = "id,tenant_id,name,token_key,role_id,status,expires_at,last_used_at,job_id,remark,created_at"
 
 func (s *Service) Tokens(ctx context.Context, page, size int, keyword string) ([]model.OpenAPITokenItem, int, error) {
 	if page < 1 {
@@ -316,7 +305,7 @@ func (s *Service) Tokens(ctx context.Context, page, size int, keyword string) ([
 			}
 		}
 		for _, r := range rows {
-			out = append(out, model.OpenAPITokenItem{Id: r.Id, Name: r.Name, TokenKey: r.TokenKey, RoleId: r.RoleId, RoleName: names[r.RoleId], Status: r.Status, ExpiresAt: viewtime.Format(r.ExpiresAt), LastUsedAt: viewtime.Format(r.LastUsedAt), CreatedAt: viewtime.Format(r.CreatedAt), Remark: r.Remark, OpenAPIScope: apiScope(r.ConfigAppId, r.ConfigEnvironmentId, r.JobId, r.NamespaceScopes)})
+			out = append(out, model.OpenAPITokenItem{Id: r.Id, Name: r.Name, TokenKey: r.TokenKey, RoleId: r.RoleId, RoleName: names[r.RoleId], Status: r.Status, ExpiresAt: viewtime.Format(r.ExpiresAt), LastUsedAt: viewtime.Format(r.LastUsedAt), CreatedAt: viewtime.Format(r.CreatedAt), Remark: r.Remark, OpenAPIScope: apiScope(r.JobId)})
 		}
 		return nil
 	})
@@ -339,9 +328,6 @@ func sameTokenExpiry(stored, submitted *gtime.Time) bool {
 }
 
 func (s *Service) CreateToken(ctx context.Context, in model.OpenAPITokenCreateInput) (int64, string, error) {
-	if in.NamespaceScopes == nil {
-		in.NamespaceScopes = []string{}
-	}
 	if err := requireManagedAPIPermission(ctx, "open-api:token:manage"); err != nil {
 		return 0, "", err
 	}
@@ -368,7 +354,7 @@ func (s *Service) CreateToken(ctx context.Context, in model.OpenAPITokenCreateIn
 			return managedAPIInvalid("openapi.role_required")
 		}
 		// 新建一律按操作人的业务权限检查：明文会交给操作人，别人启用后就能用（修改时的放宽见 UpdateToken）。
-		if err := validateAPIScopeTx(ctx, tx, tenant, in.OpenAPIScope, "", false, true); err != nil {
+		if err := validateAPIScopeTx(ctx, tx, tenant, in.OpenAPIScope, "", true); err != nil {
 			return err
 		}
 		// 绑定任务的 Token 等同于交出触发该任务的能力，按后台触发同一套规则检查。
@@ -378,7 +364,7 @@ func (s *Service) CreateToken(ctx context.Context, in model.OpenAPITokenCreateIn
 		if err := ensureOpenAPITokenGrantable(ctx, role, in.OpenAPIScope); err != nil {
 			return err
 		}
-		data := do.OpenApiToken{Name: strings.TrimSpace(in.Name), RoleId: in.RoleId, Status: in.Status, ExpiresAt: expiry, ConfigAppId: in.ConfigAppId, ConfigEnvironmentId: in.ConfigEnvironmentId, NamespaceScopes: gjson.New(in.NamespaceScopes), JobId: in.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
+		data := do.OpenApiToken{Name: strings.TrimSpace(in.Name), RoleId: in.RoleId, Status: in.Status, ExpiresAt: expiry, JobId: in.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
 
 		token, key, hash, err := NewManagedAPIToken(ctx)
 		if err != nil {
@@ -409,9 +395,6 @@ func (s *Service) UpdateToken(ctx context.Context, in model.OpenAPITokenUpdateIn
 	if in.Id <= 0 {
 		return 0, "", inputerror.Invalid("common.id_required")
 	}
-	if in.NamespaceScopes == nil {
-		in.NamespaceScopes = []string{}
-	}
 	if err := requireManagedAPIPermission(ctx, "open-api:token:manage"); err != nil {
 		return 0, "", err
 	}
@@ -438,7 +421,7 @@ func (s *Service) UpdateToken(ctx context.Context, in model.OpenAPITokenUpdateIn
 		if expiry != nil && !expiry.After(gtime.Now()) && (!sameTokenExpiry(existing.ExpiresAt, expiry)) {
 			return managedAPIInvalid("openapi.expires_at_past")
 		}
-		unchangedRevocation := in.Status == 2 && in.RoleId == existing.RoleId && sameAPIScope(in.OpenAPIScope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))
+		unchangedRevocation := in.Status == 2 && in.RoleId == existing.RoleId && in.OpenAPIScope == apiScope(existing.JobId)
 		var role openAPIRoleState
 		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: in.RoleId}).LockUpdate().Scan(&role); err != nil && !pgmodel.IsNoRows(err) {
 			return err
@@ -448,11 +431,10 @@ func (s *Service) UpdateToken(ctx context.Context, in model.OpenAPITokenUpdateIn
 		}
 		// 需要按操作人的业务权限检查的情形：保存后仍启用（等同于交出 Token 的能力）；新建（明文会交给操作人，
 		// 别人启用后就能用）；改了角色或范围（启用的人看到的是改过的授权）。只停用或改名称、备注不检查，权限不够的人也能撤销。
-		grantChanged := in.RoleId != existing.RoleId ||
-			!sameAPIScope(in.OpenAPIScope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))
+		grantChanged := in.RoleId != existing.RoleId || in.OpenAPIScope != apiScope(existing.JobId)
 		checkGrant := in.Status == 1 || grantChanged
 		if !unchangedRevocation {
-			if err := validateAPIScopeTx(ctx, tx, tenant, in.OpenAPIScope, "", false, true); err != nil {
+			if err := validateAPIScopeTx(ctx, tx, tenant, in.OpenAPIScope, "", true); err != nil {
 				return err
 			}
 			// 绑定任务的 Token 等同于交出触发该任务的能力，按后台触发同一套规则检查。
@@ -467,7 +449,7 @@ func (s *Service) UpdateToken(ctx context.Context, in model.OpenAPITokenUpdateIn
 				return err
 			}
 		}
-		data := do.OpenApiToken{Name: strings.TrimSpace(in.Name), RoleId: in.RoleId, Status: in.Status, ExpiresAt: expiry, ConfigAppId: in.ConfigAppId, ConfigEnvironmentId: in.ConfigEnvironmentId, NamespaceScopes: gjson.New(in.NamespaceScopes), JobId: in.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
+		data := do.OpenApiToken{Name: strings.TrimSpace(in.Name), RoleId: in.RoleId, Status: in.Status, ExpiresAt: expiry, JobId: in.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
 
 		if err := apiAffected(dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant, Id: id}).Data(data).Update()); err != nil {
 			return err
@@ -507,7 +489,7 @@ func (s *Service) RotateToken(ctx context.Context, id int64) (string, error) {
 		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: existing.RoleId}).Scan(&role); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
-		existingScope := apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes)
+		existingScope := apiScope(existing.JobId)
 		if err := ensureOpenAPITokenGrantable(ctx, role, existingScope); err != nil {
 			return err
 		}
@@ -561,7 +543,7 @@ func (s *Service) DeleteToken(ctx context.Context, ids []int64) error {
 }
 
 // Options are bounded and tenant-scoped; a caller cannot supply a table name.
-func (s *Service) Options(ctx context.Context, kind, keyword string, parent int64) ([]model.OpenAPIOption, error) {
+func (s *Service) Options(ctx context.Context, kind, keyword string) ([]model.OpenAPIOption, error) {
 	out := []model.OpenAPIOption{}
 	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
@@ -569,10 +551,6 @@ func (s *Service) Options(ctx context.Context, kind, keyword string, parent int6
 		switch kind {
 		case "role":
 			q = dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenant, Status: 1})
-		case "app":
-			q = dao.ConfigApp.Ctx(ctx).TX(tx).Where(do.ConfigApp{TenantId: tenant, Status: 1})
-		case "environment":
-			q = dao.ConfigEnvironment.Ctx(ctx).TX(tx).Where(do.ConfigEnvironment{TenantId: tenant, AppId: parent, Status: 1})
 		case "job":
 			// 只列出操作人能触发的任务，过滤规则由任务中心提供。
 			if openAPIJobAuthorizer == nil {
@@ -581,12 +559,6 @@ func (s *Service) Options(ctx context.Context, kind, keyword string, parent int6
 			var err error
 			out, err = openAPIJobAuthorizer.JobTriggerOptionsTx(ctx, tx, tenant, keyword, 100)
 			return err
-		case "namespace":
-			q = dao.ConfigNamespace.Ctx(ctx).TX(tx).As("n").InnerJoin("config_cluster c", "c.id=n.cluster_id AND c.tenant_id=n.tenant_id AND c.deleted_at IS NULL").Where("n.tenant_id", tenant).Where("c.environment_id", parent).Where("n.status", 1)
-			if keyword != "" {
-				q = q.WhereLike("n.name", pgmodel.LikeContains(keyword))
-			}
-			return q.Fields("n.name AS id,n.name").Group("n.name").Order("n.name").Limit(100).Scan(&out)
 		default:
 			return managedAPIInvalid("openapi.option_kind_invalid")
 		}
@@ -598,40 +570,9 @@ func (s *Service) Options(ctx context.Context, kind, keyword string, parent int6
 	return out, err
 }
 
-func validateAPIScopeTx(ctx context.Context, tx gdb.TX, tenant string, scope model.OpenAPIScope, code string, public, lock bool) error {
-	needConfig := strings.HasPrefix(code, "openapi:config:")
-	needJob := code == OpenAPIJobTrigger
-	if needConfig && scope.ConfigAppId <= 0 || needJob && scope.JobId <= 0 {
+func validateAPIScopeTx(ctx context.Context, tx gdb.TX, tenant string, scope model.OpenAPIScope, code string, lock bool) error {
+	if code == OpenAPIJobTrigger && scope.JobId <= 0 {
 		return managedAPIInvalid("openapi.scope_required")
-	}
-	if scope.ConfigAppId > 0 || scope.ConfigEnvironmentId > 0 {
-		if scope.ConfigAppId <= 0 || scope.ConfigEnvironmentId <= 0 || len(scope.NamespaceScopes) == 0 || len(scope.NamespaceScopes) > 100 {
-			return managedAPIInvalid("openapi.config_scope_incomplete")
-		}
-		var app, env struct{ Id int64 }
-		aq := dao.ConfigApp.Ctx(ctx).TX(tx).Fields("id").Where(do.ConfigApp{TenantId: tenant, Id: scope.ConfigAppId, Status: 1})
-		eq := dao.ConfigEnvironment.Ctx(ctx).TX(tx).Fields("id").Where(do.ConfigEnvironment{TenantId: tenant, Id: scope.ConfigEnvironmentId, AppId: scope.ConfigAppId, Status: 1})
-		if lock {
-			aq = aq.LockUpdate()
-			eq = eq.LockUpdate()
-		}
-		if err := aq.Scan(&app); err != nil && !pgmodel.IsNoRows(err) {
-			return err
-		}
-		if err := eq.Scan(&env); err != nil && !pgmodel.IsNoRows(err) {
-			return err
-		}
-		if app.Id == 0 || env.Id == 0 {
-			return managedAPIInvalid("openapi.config_scope_unavailable")
-		}
-		for _, name := range scope.NamespaceScopes {
-			if name == "" || len(name) > 128 || strings.TrimSpace(name) != name || public && name == "*" {
-				return managedAPIInvalid("openapi.namespace_scope_invalid")
-			}
-		}
-		// Existing namespace/link resolution enforces its state and ownership at call time.
-	} else if len(scope.NamespaceScopes) > 0 {
-		return managedAPIInvalid("openapi.namespace_needs_app")
 	}
 	if scope.JobId > 0 {
 		var job struct{ Id int64 }

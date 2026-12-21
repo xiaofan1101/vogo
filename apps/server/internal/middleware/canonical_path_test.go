@@ -64,7 +64,7 @@ func TestNonCanonicalPathsAreRejectedBeforeAnyPathCheck(t *testing.T) {
 		r.Middleware.Next()
 	}
 	server.BindMiddleware("/*", TraceID, RejectNonCanonicalPath, probe)
-	for _, route := range []string{"GET:/api/v1/configs/{appId}/{cluster}/{namespace}", "GET:/api/v1/admin/user/list"} {
+	for _, route := range []string{"GET:/api/v1/member/oauth/callback/{provider}/{appRef}", "GET:/api/v1/admin/user/list"} {
 		server.BindHandler(route, func(r *ghttp.Request) {
 			mu.Lock()
 			handled++
@@ -82,22 +82,22 @@ func TestNonCanonicalPathsAreRejectedBeforeAnyPathCheck(t *testing.T) {
 		path   string
 		status int
 	}{
-		{"//api/v1/configs/app/default/application", http.StatusBadRequest},
-		{"/api/v1//configs/app/default/application", http.StatusBadRequest},
-		{"/api/v1/./configs/app/default/application", http.StatusBadRequest},
-		{"/api/v1/admin/../configs/app/default/application", http.StatusBadRequest},
-		{"/api/v1/configs/%2e%2e/default/application", http.StatusBadRequest},
-		{"/api/v1/configs/app/default/application/..", http.StatusBadRequest},
-		{"/api%2Fv1/configs/app/default/application", http.StatusBadRequest},
-		{"/api/v1/configs/a%2fb/default/application", http.StatusBadRequest},
-		{"/api/v1/configs/a%5Cb/default/application", http.StatusBadRequest},
-		{"/api/v1/configs/app/default/application", http.StatusOK},
-		{"/api/v1/configs/%E4%B8%AD/default/application", http.StatusOK},
-		{"/api/v1/configs/app%2Dx/default/application", http.StatusOK},
+		{"//api/v1/member/oauth/callback/github/app", http.StatusBadRequest},
+		{"/api/v1//member/oauth/callback/github/app", http.StatusBadRequest},
+		{"/api/v1/./member/oauth/callback/github/app", http.StatusBadRequest},
+		{"/api/v1/admin/../member/oauth/callback/github/app", http.StatusBadRequest},
+		{"/api/v1/member/oauth/callback/%2e%2e/app", http.StatusBadRequest},
+		{"/api/v1/member/oauth/callback/github/app/..", http.StatusBadRequest},
+		{"/api%2Fv1/member/oauth/callback/github/app", http.StatusBadRequest},
+		{"/api/v1/member/oauth/callback/a%2fb/app", http.StatusBadRequest},
+		{"/api/v1/member/oauth/callback/a%5Cb/app", http.StatusBadRequest},
+		{"/api/v1/member/oauth/callback/github/app", http.StatusOK},
+		{"/api/v1/member/oauth/callback/%E4%B8%AD/app", http.StatusOK},
+		{"/api/v1/member/oauth/callback/github/app%2Dx", http.StatusOK},
 		{"/api/v1/admin/user/list", http.StatusOK},
 		// GoFrame 在进入中间件前去掉 r.URL.Path 末尾的斜杠，路由同样忽略末尾斜杠，两边一致。
 		{"/api/v1/admin/user/list/", http.StatusOK},
-		{"/api/v1/configs/app/default/application//", http.StatusOK},
+		{"/api/v1/member/oauth/callback/github/app//", http.StatusOK},
 	} {
 		mu.Lock()
 		before := handled

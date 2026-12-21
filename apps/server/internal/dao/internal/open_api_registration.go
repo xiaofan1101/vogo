@@ -21,44 +21,38 @@ type OpenApiRegistrationDao struct {
 
 // OpenApiRegistrationColumns defines and stores column names for the table open_api_registration.
 type OpenApiRegistrationColumns struct {
-	Id                  string //
-	TenantId            string //
-	Code                string //
-	Name                string //
-	NameEn              string //
-	Status              string //
-	AuthMode            string //
-	PublicKey           string // 公开地址选择器，不是凭证；仅公开并启用时允许使用
-	ConfigAppId         string // 同租户配置应用权限引用；0 表示未配置，失效或失联拒绝访问
-	ConfigEnvironmentId string // 同租户配置环境权限引用，必须属于配置应用；失效或失联拒绝访问
-	NamespaceScopes     string // 配置命名空间访问策略白名单；公开模式必须显式列出名称，不允许通配
-	JobId               string // 同租户任务权限引用；0 表示未配置，失效或失联拒绝执行
-	Remark              string //
-	CreatedBy           string // 操作人弱引用；允许系统值 0 或人员删除后失联
-	UpdatedBy           string // 最后操作人弱引用；允许系统值 0 或人员删除后失联
-	CreatedAt           string //
-	UpdatedAt           string //
+	Id        string //
+	TenantId  string //
+	Code      string //
+	Name      string //
+	NameEn    string //
+	Status    string //
+	AuthMode  string //
+	PublicKey string // 公开地址选择器，不是凭证；仅公开并启用时允许使用
+	JobId     string // 同租户任务权限引用；0 表示未配置，失效或失联拒绝执行
+	Remark    string //
+	CreatedBy string // 操作人弱引用；允许系统值 0 或人员删除后失联
+	UpdatedBy string // 最后操作人弱引用；允许系统值 0 或人员删除后失联
+	CreatedAt string //
+	UpdatedAt string //
 }
 
 // openApiRegistrationColumns holds the columns for the table open_api_registration.
 var openApiRegistrationColumns = OpenApiRegistrationColumns{
-	Id:                  "id",
-	TenantId:            "tenant_id",
-	Code:                "code",
-	Name:                "name",
-	NameEn:              "name_en",
-	Status:              "status",
-	AuthMode:            "auth_mode",
-	PublicKey:           "public_key",
-	ConfigAppId:         "config_app_id",
-	ConfigEnvironmentId: "config_environment_id",
-	NamespaceScopes:     "namespace_scopes",
-	JobId:               "job_id",
-	Remark:              "remark",
-	CreatedBy:           "created_by",
-	UpdatedBy:           "updated_by",
-	CreatedAt:           "created_at",
-	UpdatedAt:           "updated_at",
+	Id:        "id",
+	TenantId:  "tenant_id",
+	Code:      "code",
+	Name:      "name",
+	NameEn:    "name_en",
+	Status:    "status",
+	AuthMode:  "auth_mode",
+	PublicKey: "public_key",
+	JobId:     "job_id",
+	Remark:    "remark",
+	CreatedBy: "created_by",
+	UpdatedBy: "updated_by",
+	CreatedAt: "created_at",
+	UpdatedAt: "updated_at",
 }
 
 // NewOpenApiRegistrationDao creates and returns a new DAO object for table data access.

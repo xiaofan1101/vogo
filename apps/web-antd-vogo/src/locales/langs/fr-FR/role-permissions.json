@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "Tous les services",
-    "config": "Service de configuration",
     "job": "Service de tâches"
   },
   "kinds": {
-    "read": "Lecture",
-    "subscribe": "Abonnement",
     "execute": "Exécution"
   },
   "credentials": {
-    "config": "Jeton d'accès au centre de configuration (Bearer)",
     "job": "Identifiant de déclenchement de tâche (Bearer)",
     "api": "Jeton API unifié"
   },
   "apiPurpose": {
-    "read": "Lire la configuration publiée dans les espaces de noms autorisés.",
-    "raw": "Lire, selon les besoins de l'application, les fichiers au format brut dans le périmètre autorisé.",
-    "subscribe": "S'abonner aux notifications de modification de configuration ; la lecture nécessite une autorisation distincte.",
     "trigger": "Appeler la tâche associée, dans le respect des contrôles d'état, d'idempotence et de périmètre de la tâche."
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "Gestion du système",
     "member": "Gestion des membres",
     "cms": "Gestion du contenu",
-    "config-center": "Centre de configuration",
     "agent-manager": "Centre Agent",
     "job-center": "Centre des tâches",
     "monitor": "Supervision du système",
@@ -218,7 +210,6 @@
     "member": "Gestion des membres",
     "cms": "Gestion du contenu",
     "tenant": "Locataires et transactions",
-    "config-center": "Centre de configuration",
     "job-center": "Centre des tâches",
     "agent-manager": "Centre Agent",
     "monitor": "Supervision du système",

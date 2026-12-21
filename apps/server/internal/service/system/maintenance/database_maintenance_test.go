@@ -23,7 +23,6 @@ func TestTenantRetentionDeleteSQLIsBoundedAndTenantScoped(t *testing.T) {
 		{"sms_send_log", "created_at"},
 		{"sys_attachment_delete_queue", "processed_at"},
 		{"monitor_alert_delivery", "updated_at"},
-		{"config_instance", "last_seen_at"},
 	} {
 		sql, err := buildTenantRetentionDeleteSQL(target.table, target.timeColumn)
 		if err != nil {
@@ -201,7 +200,6 @@ func TestHistoricalReferencesAllowSoftDeletedParentsInOrphanScan(t *testing.T) {
 		"admin_notice_recipient.user_id":                 true,
 		"agent_diagnostic_sample.node_id":                true,
 		"agent_diagnostic_sample.runtime_environment_id": true,
-		"config_release.namespace_id":                    true,
 		"job_alert_event.execution_id":                   true,
 		"job_alert_event.job_id":                         true,
 		"job_alert_event.rule_id":                        true,

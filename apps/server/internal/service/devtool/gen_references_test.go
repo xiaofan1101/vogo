@@ -14,25 +14,28 @@ import (
 	"vogo/internal/service/devtool/parser"
 )
 
-// renderReferenceSampleSpecs 生成借用 config_namespace 表（有 dao）的示例模块：app_id、cluster_id 沿用手写模块的登记
-// （config_app、config_cluster），notification_id 在手写模块里是通知序号、没有登记引用，这里在生成配置里把它指向
-// admin_notice，演示只由生成的模块登记的引用；remark 是不引用别的表的普通列。
+// renderReferenceSampleSpecs 生成借用 admin_user 表（有 dao）的示例模块：avatar_attachment_id、dept_id 沿用手写模块的登记
+// （sys_attachment、admin_dept），password_change_request_id 在手写模块里是改密要求编号、没有登记引用，这里在生成配置里
+// 把它指向 admin_notice，演示只由生成的模块登记的引用；remark 是不引用别的表的普通列。表约束要求开启本地登录时必须有密码，
+// 样例带上 local_login_enabled，连库测试新建时关掉本地登录。
 func renderReferenceSampleSpecs(t *testing.T) []renderedGenerationArtifact {
 	t.Helper()
-	return renderSample(t, "config_namespace", "gencheck", [][]driver.Value{
+	return renderSample(t, "admin_user", "gencheck", [][]driver.Value{
 		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
 		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", true, "PRIMARY KEY"},
-		{"app_id", "bigint", int64(0), "bigint", "", false, "应用", false, ""},
-		{"cluster_id", "bigint", int64(0), "bigint", "", false, "集群", false, ""},
-		{"name", "character varying", int64(128), "varchar(128)", "", false, "名称", false, ""},
-		{"notification_id", "bigint", int64(0), "bigint", "0", false, "通知", false, ""},
-		{"remark", "text", int64(0), "text", "''::text", false, "备注", false, ""},
+		{"avatar_attachment_id", "bigint", int64(0), "bigint", "", false, "头像", false, ""},
+		{"dept_id", "bigint", int64(0), "bigint", "0", false, "部门", false, ""},
+		{"username", "character varying", int64(64), "varchar(64)", "", false, "用户名", false, ""},
+		{"local_login_enabled", "boolean", int64(0), "boolean", "true", false, "本地登录", false, ""},
+		{"password_change_request_id", "bigint", int64(0), "bigint", "", false, "通知", false, ""},
+		{"remark", "text", int64(0), "text", "", false, "备注", false, ""},
 	}, []generator.GenColumn{
 		{Name: "id", Dc: "ID", IsList: true, IsPrimary: true},
-		{Name: "app_id", Dc: "应用", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeReference, RefTable: "config_app"},
-		{Name: "cluster_id", Dc: "集群", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeReference, RefTable: "config_cluster"},
-		{Name: "name", Dc: "名称", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeInput},
-		{Name: "notification_id", Dc: "通知", IsEdit: true, IsList: true, FormMode: consts.FormModeReference, RefTable: "admin_notice"},
+		{Name: "avatar_attachment_id", Dc: "头像", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeReference, RefTable: "sys_attachment"},
+		{Name: "dept_id", Dc: "部门", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeReference, RefTable: "admin_dept"},
+		{Name: "username", Dc: "用户名", IsEdit: true, IsList: true, Required: true, FormMode: consts.FormModeInput},
+		{Name: "local_login_enabled", Dc: "本地登录", IsEdit: true, FormMode: consts.FormModeSwitch},
+		{Name: "password_change_request_id", Dc: "通知", IsEdit: true, IsList: true, FormMode: consts.FormModeReference, RefTable: "admin_notice"},
 		{Name: "remark", Dc: "备注", IsEdit: true, FormMode: consts.FormModeInputTextarea},
 	})
 }
@@ -212,17 +215,17 @@ func TestGeneratedServiceRegistersAndChecksReferences(t *testing.T) {
 	}
 	service := contents["service.go"]
 	for _, want := range []string{
-		`relations.RegisterGeneratedReference("config_namespace", "app_id", "config_app")`,
-		`relations.RegisterGeneratedReference("config_namespace", "cluster_id", "config_cluster")`,
-		`relations.RegisterGeneratedReference("config_namespace", "notification_id", "admin_notice")`,
-		`relations.ReferenceValue{Column: "notification_id", Value: input.NotificationId, MissingKey: "gencheck.generated.config_namespace.notification_id_reference_missing"}`,
-		`relations.RegisterGeneratedTableName("config_namespace", "gencheck.generated.config_namespace.table_name")`,
+		`relations.RegisterGeneratedReference("admin_user", "avatar_attachment_id", "sys_attachment")`,
+		`relations.RegisterGeneratedReference("admin_user", "dept_id", "admin_dept")`,
+		`relations.RegisterGeneratedReference("admin_user", "password_change_request_id", "admin_notice")`,
+		`relations.ReferenceValue{Column: "password_change_request_id", Value: input.PasswordChangeRequestId, MissingKey: "gencheck.generated.admin_user.password_change_request_id_reference_missing"}`,
+		`relations.RegisterGeneratedTableName("admin_user", "gencheck.generated.admin_user.table_name")`,
 	} {
 		if !strings.Contains(service, want) {
 			t.Errorf("the generated service must contain %s:\n%s", want, service)
 		}
 	}
-	if strings.Contains(service, `RegisterGeneratedReference("config_namespace", "remark"`) {
+	if strings.Contains(service, `RegisterGeneratedReference("admin_user", "remark"`) {
 		t.Error("a plain column must not be registered as a reference")
 	}
 	if strings.Index(service, "LockReferenceParentsTx") > strings.Index(service, "return persist(") {
@@ -232,7 +235,7 @@ func TestGeneratedServiceRegistersAndChecksReferences(t *testing.T) {
 	if err := json.Unmarshal([]byte(contents["server/"+string(i18n.ZhCN)+"/gencheck.json"]), &zh); err != nil {
 		t.Fatal(err)
 	}
-	if got := zh["gencheck.generated.config_namespace.notification_id_reference_missing"]; got != "通知：引用的记录不存在或已删除，请重新选择" {
+	if got := zh["gencheck.generated.admin_user.password_change_request_id_reference_missing"]; got != "通知：引用的记录不存在或已删除，请重新选择" {
 		t.Errorf("reference message = %q", got)
 	}
 

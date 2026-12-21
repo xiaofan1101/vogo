@@ -8,13 +8,12 @@ import (
 	"time"
 )
 
-// 运维类模块的用例：配置中心、任务中心、Agent 管理（含平台侧运行环境）、性能剖析、Server中心、业务队列。
-// 前置数据尽量用真实接口建出来（巡检自己的一套应用、任务、运行环境、CA），删除类接口删的也是巡检刚建的那条；
+// 运维类模块的用例：任务中心、Agent 管理（含平台侧运行环境）、性能剖析、Server中心、业务队列。
+// 前置数据尽量用真实接口建出来（巡检自己的一套任务、运行环境、CA），删除类接口删的也是巡检刚建的那条；
 // 各模块的用例分在 cases_ops_<模块>_test.go，这里放共用的取值、调用小函数和一轮巡检里建好的前置数据。
 
 // opsState 是一轮巡检里运维类用例建好的前置数据，按 sweep 分开，同一轮里各用例共用。
 type opsState struct {
-	cc      *opsCfgFixture
 	jc      *opsJobFixture
 	am      *opsAgentFixture
 	profile string // Server 性能剖析：巡检采集的一次堆内存快照编号

@@ -190,7 +190,6 @@
   "operlog.modules.auth": "Giriş ve kimlik doğrulama",
   "operlog.modules.cms": "İçerik yönetimi",
   "operlog.modules.config": "Sistem ayarları",
-  "operlog.modules.config-center": "Yapılandırma merkezi",
   "operlog.modules.cron": "Zamanlanmış görevler",
   "operlog.modules.dashboard": "Gösterge paneli",
   "operlog.modules.data-export": "Veri dışa aktarma",

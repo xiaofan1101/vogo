@@ -17,7 +17,6 @@ TABLES = {
  'system:user':'admin_user','system:role':'admin_role','system:menu':'admin_menu','system:dept':'admin_dept','system:post':'admin_post','system:notice':'admin_notice','system:dict-type':'sys_dict_type','system:dict-data':'sys_dict_data','system:attachment':'sys_attachment','system:gallery':'sys_gallery_image','system:export-task':'sys_export_task','system:cron':'sys_cron','system:cron-log':'sys_cron_log',
  'member:tenant-member':'tenant_member','member:group':'tenant_member_group','member:menu':'tenant_member_menu','member:level':'tenant_member_level','member:notice':'tenant_member_notice','member:login-log':'tenant_member_login_log','member:points-log':'tenant_member_points_log','member:balance-log':'tenant_member_balance_log','member:checkin':'tenant_member_checkin',
  'cms:article':'cms_article','cms:doc':'cms_article','cms:doc-category':'cms_category',
- 'config-center:app':'config_app','config-center:environment':'config_environment','config-center:cluster':'config_cluster','config-center:namespace':'config_namespace','config-center:link':'config_namespace_link','config-center:item':'config_item','config-center:release':'config_release','config-center:instance':'config_instance',
  'agent-manager:environment':'agent_runtime_environment','agent-manager:configuration':'agent_configuration','agent-manager:enrollment':'agent_enrollment_ticket','agent-manager:node':'agent_node','agent-manager:ca':'agent_certificate_authority','agent-manager:certificate':'agent_node_certificate','agent-manager:diagnostic':'agent_diagnostic_sample',
  'job-center:job':'job_definition','job-center:execution':'job_execution','job-center:shard':'job_execution_shard','job-center:attempt':'job_execution_attempt','job-center:log':'job_log_chunk','job-center:alert':'job_alert_rule','job-center:alert-event':'job_alert_event',
  'security:oper-log':'sys_log','security:login-log':'sys_login_log','monitor:server':'monitor_host_sample','monitor:request':'monitor_request_bucket','monitor:alert-rule':'monitor_alert_rule','monitor:alert-incident':'monitor_alert_incident','monitor:alert-delivery':'monitor_alert_delivery',
@@ -26,7 +25,7 @@ TABLES = {
 }
 ASSOCIATIONS = {'admin_role_menu':'system:role','admin_role_dept':'system:role','admin_user_role':'system:user','admin_user_data_scope':'system:user','tenant_member_group_menu':'member:group','job_dependency':'job-center:job','admin_notice_recipient':'system:notice','tenant_member_notice_recipient':'member:notice'}
 INTERNAL = {'log_forward_target','log_forward_cursor','sys_storage_config','sys_storage_migration','sys_config','sys_config_change','admin_employee','admin_employee_department','platform_member_oauth_app','platform_member_oauth_app_tenant','platform_member_oauth_grant','tenant_member_oauth_provider','tenant_member_identity','tenant_member_oauth_flow','tenant_member_identity_event','tenant_member_oauth_revoke_task','tenant_member_qr_session','tenant_member_phone_identity','tenant_member_sms_challenge','tenant_member_operation_grant','admin_identity_source','admin_external_identity','admin_identity_org_unit','admin_identity_mapping','admin_identity_role_grant','admin_identity_sync_run','admin_identity_sync_item','admin_identity_ticket','flow_definition','flow_version','flow_definition_role','flow_instance','flow_task','flow_event','flow_delegation','notification_channel','notification_message_template','notification_delivery','open_api_access_locator','open_api_registration','open_api_token','server_node','agent_identity_locator','auth_session_version','sys_attachment_delete_queue','sys_attachment_chunk_upload','sys_attachment_chunk_part','diagnostic_capture','diagnostic_capture_chunk','tenant_provision','tenant_member_restore','tenant_restore','tenant_maintenance','platform_maintenance'}
-READONLY_TABLES = {'sys_cron_log','sys_log','sys_login_log','monitor_host_sample','monitor_request_bucket','monitor_alert_delivery','tenant_member_login_log','tenant_member_points_log','tenant_member_balance_log','tenant_member_checkin','config_release','config_instance','agent_diagnostic_sample','job_execution','job_execution_shard','job_execution_attempt','job_log_chunk','job_alert_event','tenant_payment','sms_send_log','tenant_renewal_record'}
+READONLY_TABLES = {'sys_cron_log','sys_log','sys_login_log','monitor_host_sample','monitor_request_bucket','monitor_alert_delivery','tenant_member_login_log','tenant_member_points_log','tenant_member_balance_log','tenant_member_checkin','agent_diagnostic_sample','job_execution','job_execution_shard','job_execution_attempt','job_log_chunk','job_alert_event','tenant_payment','sms_send_log','tenant_renewal_record'}
 # Modules emitted by the code generator (internal/service/devtool) are registered by the generator itself:
 # resource code -> table and business-facing names. Their list-filter entry uses the resource code as its key.
 GENERATED_FILE=Path(__file__).resolve().parent/'generated-resources.json'
@@ -39,9 +38,8 @@ OVERRIDES = {
  '/admin/login-log/alerts':'security:login-log','/admin/member/login-log/alerts':'member:login-log',
  '/admin/agent-manager/nodes':'agent-manager:node','/admin/agent-manager/environments':'agent-manager:environment','/admin/agent-manager/certificate-authorities':'agent-manager:ca',
  '/admin/job-center/environments/options':'agent-manager:environment','/admin/job-center/jobs':'job-center:job','/admin/job-center/alert-events':'job-center:alert-event','/admin/member/level':'member:level','/admin/platform/agent-manager/tenants/options':'tenant',
- '/admin/agent-manager/connections':'agent-manager:node','/admin/config-center/search':'config-center:item','/admin/job-center/agent-configurations':'agent-manager:configuration','/admin/member/balance-log':'member:balance-log','/admin/monitor/alert-incidents':'monitor:alert-incident','/admin/monitor/hosts/trend':'monitor:server','/admin/monitor/alert-rules/silence':'monitor:alert-rule','/admin/notice/inbox':'system:notice','/admin/platform/backup/list':'tenant:backup',
+ '/admin/agent-manager/connections':'agent-manager:node','/admin/job-center/agent-configurations':'agent-manager:configuration','/admin/member/balance-log':'member:balance-log','/admin/monitor/alert-incidents':'monitor:alert-incident','/admin/monitor/hosts/trend':'monitor:server','/admin/monitor/alert-rules/silence':'monitor:alert-rule','/admin/notice/inbox':'system:notice','/admin/platform/backup/list':'tenant:backup',
  '/admin/cron/log':'system:cron-log','/admin/cron/log-list':'system:cron-log',
- '/admin/config-center/apps':'config-center:app','/admin/config-center/environments':'config-center:environment','/admin/config-center/clusters':'config-center:cluster','/admin/config-center/namespaces':'config-center:namespace','/admin/config-center/namespace-links':'config-center:link','/admin/config-center/public-namespaces':'config-center:namespace',
  '/admin/job-center/alerts/events':'job-center:alert-event','/admin/job-center/executions/logs':'job-center:log','/admin/job-center/configurations':'agent-manager:configuration',
  '/admin/member/balance/log':'member:balance-log', '/admin/member/balance/adjust':'member:tenant-member', '/admin/member/points/adjust':'member:tenant-member',
  '/admin/platform/commerce/order':'tenant:order','/admin/platform/commerce/payment':'tenant:payment','/admin/platform/commerce/refund':'tenant:refund','/admin/platform/commerce/invoice':'tenant:invoice','/admin/platform/commerce/contract':'tenant:contract',
@@ -50,13 +48,13 @@ OVERRIDES = {
 # These are dedicated authority/protocol tools, not ordinary data fields.
 EXCLUDED_PREFIXES = ['/admin/oper-log/modules','/admin/dept/members','/admin/dept/member-primary','/admin/dept/member-associate','/admin/role/members/','/admin/reference/options','/admin/dict-data/options','/admin/config/settings','/admin/attachment/usage','/admin/attachment/references','/admin/attachment/chunk/','/admin/storage-config/','/admin/cron/handlers','/admin/cron/preview','/admin/cron/log/confirm','/admin/member/oauth/','/admin/member/sms-login/','/admin/identity-source/','/admin/flow-center/','/admin/notification-center/','/admin/open-api/','/admin/role/workspace','/admin/role/scope-preview','/admin/platform/backup/download','/admin/platform/backup/export','/admin/platform/backup/restore','/admin/auth/','/admin/user/info','/admin/user/change-password','/admin/user/preferences','/admin/menu/all','/admin/deleted-data/','/admin/system/migration','/admin/migration/','/admin/queue/','/admin/storage/','/admin/monitor/overview','/admin/monitor/server','/admin/online/','/admin/dashboard/']
 EXCLUDED_PREFIXES += ['/admin/platform/tenant/admins','/admin/platform/tenant/admin-password/','/admin/platform/tenant/provision/','/admin/platform/tenant/purged/','/admin/lock-screen/','/admin/platform/agent-manager/gateway-certificate','/admin/platform/commerce/payment/config','/admin/platform/commerce/payment/channel-list','/admin/monitor/alert-rules/test-channel']
-STRUCTURAL = {'canReorder','id','ids','tenantId','page','pageSize','total','totalCapped','confirmRequired','confirmed','items','item','children','records','record','detail','data','success','message','resource','resources','targetTenantId','revision','version','catalogVersion','expectedVersion','expectedDraftVersion','draftVersion','keepSecret','keepReceivers','activation','arch','os','validityMinutes','replace','reset','removeMissing','deleteBatchId','deleteParentId','isBuiltin','isPlatformSuperAdmin','hasChildren','parentId','pid','treePath','level','enabledActions','searchableFields','effectiveStatus','validityState','retainedPerNamespace','editable','tenantBaseline'}
+STRUCTURAL = {'canReorder','id','ids','tenantId','page','pageSize','total','totalCapped','confirmRequired','confirmed','items','item','children','records','record','detail','data','success','message','resource','resources','targetTenantId','revision','version','catalogVersion','expectedVersion','keepSecret','keepReceivers','activation','arch','os','validityMinutes','replace','reset','removeMissing','deleteBatchId','deleteParentId','isBuiltin','isPlatformSuperAdmin','hasChildren','parentId','pid','treePath','level','enabledActions','searchableFields','effectiveStatus','validityState','editable','tenantBaseline'}
 AUTHORITY = {'identitySourceId','localLoginEnabled','fieldPermissions','apiPermissions','menuIds','roleIds','deptScopeIds','deptIds','dataScope','apiRoleId','apiRoleName','mustChangePassword','lockedUntil','isLocked','mfaEnabled'}
 SECRET = {'password','passwordHash','secretHash','token','accessToken','refreshToken','privateKey','privateKeyCiphertext','apiTokenHash','sessionVersion','clientSecret','secretKey','apiKey','secret','accessKeySecret','sealedPrivateKey','privateKeyPem','apiV3Key','appAuthToken','callbackSecret','alipayPublicKey','platformPublicKey','clientKey','clientCert'}
 AUDIT = {'createdAt','updatedAt','deletedAt','createdBy','updatedBy','deletedBy','createdByName','updatedByName','deletedByName'}
 # Transport parameters are not business field writes/queries.
 # Operator confirmation belongs to the request, never to an editable resource.
-CONTROL = {'originalIds','operatorCode','filters','keyword','query','search','sortBy','sortDirection','sortOrder','orderBy','order','limit','offset','cursor','format','strategy','force','action','mode','nameLike','targetEnvironmentId','sourceNamespaceId','file','confirm','requestId','operation','pendingOnly','waitSeconds','reprovision'}
+CONTROL = {'originalIds','operatorCode','filters','keyword','query','search','sortBy','sortDirection','sortOrder','orderBy','order','limit','offset','cursor','format','strategy','force','action','mode','nameLike','file','confirm','requestId','operation','pendingOnly','waitSeconds','reprovision'}
 COLUMN_ALIAS = {'emailVerified':'email_verified_at','enabled':'status','environmentId':'runtime_environment_id','avatarAttachmentId':'avatar_attachment_id','triggerType':'schedule_type','until':'silenced_until','draining':'drain_requested'}
 FIELD_DEFAULTS = {('system:user','email'):'hidden',('system:user','phone'):'hidden'}
 SENSITIVE = {'email','phone','realName','birthday','balance','points','address','registerIp','ip','clientIp','userAgent','requestBody','responseBody','content','payload','handlerParams','configurations','snapshot','diff','beforeData','afterData'}
@@ -124,14 +122,6 @@ RESOURCE_LABELS = {
  'cms:article': ('文章', 'Articles'), 'cms:doc': ('文档', 'Documents'),
  'cms:doc-category': ('文档分类', 'Document categories'),
 
- 'config-center:app': ('配置应用', 'Configuration applications'),
- 'config-center:environment': ('配置环境', 'Configuration environments'),
- 'config-center:cluster': ('配置集群', 'Configuration clusters'),
- 'config-center:namespace': ('命名空间', 'Namespaces'),
- 'config-center:link': ('共享命名空间关联', 'Shared namespace links'),
- 'config-center:item': ('配置项', 'Configuration items'),
- 'config-center:release': ('配置发布', 'Configuration releases'),
- 'config-center:instance': ('配置客户端', 'Configuration clients'),
  'agent-manager:environment': ('运行环境', 'Runtime environments'),
  'agent-manager:configuration': ('Agent 配置', 'Agent settings'),
  'agent-manager:enrollment': ('Agent 接入凭证', 'Agent enrollment credentials'),
@@ -295,7 +285,7 @@ FILTER_OWNERS = {
  'exportTask':'system:export-task','operLog':'security:oper-log','loginLog':'security:login-log','docCategory':'cms:doc-category',
  'user':'system:user','role':'system:role','menu':'system:menu','dept':'system:dept','post':'system:post','notice':'system:notice','dictType':'system:dict-type','dictData':'system:dict-data','attachment':'system:attachment','cron':'system:cron','cronLog':'system:cron-log',
  'member':'member:tenant-member','memberGroup':'member:group','memberMenu':'member:menu','memberLevel':'member:level','memberNotice':'member:notice','memberCheckin':'member:checkin','memberPointsLog':'member:points-log','memberBalanceLog':'member:balance-log','memberLoginLog':'member:login-log',
- 'cmsArticle':'cms:article','configApp':'config-center:app','configEnvironment':'config-center:environment','configCluster':'config-center:cluster','configNamespace':'config-center:namespace','configLink':'config-center:link','configItem':'config-center:item','configRelease':'config-center:release','configInstance':'config-center:instance',
+ 'cmsArticle':'cms:article',
  'taskEnvironment':'agent-manager:environment','taskConfiguration':'agent-manager:configuration','taskNode':'agent-manager:node','taskCA':'agent-manager:ca','taskEnrollment':'agent-manager:enrollment','taskCertificate':'agent-manager:certificate','taskDiagnostic':'agent-manager:diagnostic','job':'job-center:job','jobExecution':'job-center:execution','jobAlert':'job-center:alert','jobAlertEvent':'job-center:alert-event',
  'monitorAlert':'monitor:alert-rule','monitorIncident':'monitor:alert-incident','smsTemplate':'sms:template','smsLog':'sms:log','tenant':'tenant','tenantPackage':'tenant:package','tenantBackup':'tenant:backup','tenantOrder':'tenant:order','tenantPayment':'tenant:payment','tenantRefund':'tenant:refund','tenantInvoice':'tenant:invoice','tenantContract':'tenant:contract','gen':'dev:gen',
 }
@@ -360,22 +350,13 @@ for owner,info in RESOURCES.items():
   if '.' in key:
    root=key.split('.')[0]
    source_owner=owner
-   if owner.startswith('config-center:'):
-    source_owner={'app':'config-center:app','environment':'config-center:environment','cluster':'config-center:cluster','namespace':'config-center:namespace','release':'config-center:release','latestRelease':'config-center:release'}.get(root,owner)
    if owner.startswith('job-center:'):
     source_owner={'job':'job-center:job','execution':'job-center:execution','shards':'job-center:shard','attempts':'job-center:attempt'}.get(root,owner)
    if source_owner+'.'+leaf!=owner+'.'+key and any(f['code']==leaf for f in RESOURCES[source_owner]['fields']):sources.append(source_owner+'.'+leaf)
-  if key in {'hasValue','changeType'} and owner=='config-center:item':sources+=['config-center:item.value']
-  if key in {'snapshot','diff','configurations','configuration','itemsSnapshot','beforeData','afterData','contentSnapshot'}:
-   source_owner='config-center:item' if owner.startswith('config-center:') else 'job-center:job' if owner.startswith('job-center:') else owner
+  if key in {'snapshot','diff','configuration','itemsSnapshot','beforeData','afterData','contentSnapshot'}:
+   source_owner='job-center:job' if owner.startswith('job-center:') else owner
    sources += [source_owner+'.'+f['code'] for f in RESOURCES[source_owner]['fields'] if f['output'] and not f['fixedReason'] and f['code']!=key and f['code'] not in {'snapshot','diff','beforeData','afterData'}]
   if owner.startswith('job-center:') and key in {'handlerParams','params','payload'} and owner!='job-center:job':sources.append('job-center:job.handlerParams')
-  if owner=='config-center:item' and key in {'appName','environment','cluster','namespace'}:
-   source_owner,source_field={'appName':('config-center:app','name'),'environment':('config-center:environment','code'),'cluster':('config-center:cluster','code'),'namespace':('config-center:namespace','name')}[key]
-   sources.append(source_owner+'.'+source_field)
-  if owner=='config-center:release' and key.startswith('diff.'):
-   source_field={'oldValue':'value','newValue':'value','change':'value','key':'key','isSecret':'isSecret','valueType':'valueType'}.get(leaf)
-   if source_field:sources.append('config-center:item.'+source_field)
   if key in {'createdByName','updatedByName','deletedByName'}:sources += ['system:user.realName','system:user.username']
   if owner=='system:attachment' and key=='uploader':sources += ['system:user.realName','system:user.username']
   if key == 'deptName':sources.append('system:dept.name')
@@ -384,9 +365,7 @@ for owner,info in RESOURCES.items():
   if key == 'payMethodTypeName':sources.append(owner+'.payMethod')
   if key in {'jobName','jobCode'}:sources.append('job-center:job.'+('name' if key=='jobName' else 'code'))
   if key in {'environmentName','environmentCode'}:
-   source='config-center:environment' if owner.startswith('config-center:') else 'agent-manager:environment'
-   sources.append(source+'.'+('name' if key.endswith('Name') else 'code'))
-  if key in {'clusterName','clusterCode'} and owner.startswith('config-center:'):sources.append('config-center:cluster.'+('name' if key.endswith('Name') else 'code'))
+   sources.append('agent-manager:environment.'+('name' if key.endswith('Name') else 'code'))
   if owner=='tenant' and key.startswith('quotas.') and leaf in {'overrideVal','effectiveValue'}:sources.append('tenant.quotaOverrides')
   # 服务监控的慢请求明细读的是操作日志，操作日志里隐藏的用户名和访问地址在这里也要隐藏。
   if owner=='monitor:server' and key in {'slowRequests.username','slowRequests.url'}:sources.append('security:oper-log.'+leaf)

@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "내보낸 시간: {time}(UTC)",
   "backup.export_readme_not_backup": "이 파일은 데이터 내보내기이며 백업이 아니므로 복원에 사용할 수 없습니다. 내보낼 때 로그인 자격 증명, 키, 암호문이 제거되었으며 플랫폼은 가져오기 기능도 제공하지 않습니다. 데이터를 되찾으려면 플랫폼 관리자에게 문의하세요.",
   "backup.export_readme_rows_title": "테이블별 행 수",
-  "backup.export_readme_secret_config": "또한 구성 센터의 암호문 구성 항목(`shared.config_item`에서 `is_secret`이 true인 행)의 `value`와, 구성 게시 스냅샷(`shared.config_release`의 `snapshot`) 안에 있는 암호문 구성 항목의 `value`는 빈 문자열로 내보냅니다.",
   "backup.export_readme_stripped_intro": "다음 필드는 로그인 자격 증명, 키, 암호문 또는 위조·재전송 방지에만 쓰이는 검증 값이므로 내보낼 때 열 전체를 삭제했습니다:",
   "backup.export_readme_stripped_title": "제거된 필드",
   "backup.export_readme_structure_attachments": "`attachments/<첨부 파일 ID>_<파일 이름>`: 삭제되지 않은 첨부 파일의 원본 파일입니다. 첨부 파일 ID는 `tables/shared.sys_attachment.jsonl`의 `id`에 해당합니다.",

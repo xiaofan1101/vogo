@@ -52,7 +52,7 @@ var restoreAllowedWrites = map[string]string{
 
 // restoreWriteGETRoutes 是会改租户数据的 GET 接口，按写对待：查询分片上传进度时会接手中断的合并，合并完成写附件表。
 // 其余写数据的 GET 都是登录过程（会员第三方登录的 oauth/entry、oauth/callback、oauth/resume）或请求的附带记录
-// （操作日志、开放接口令牌的最近使用时间和配置中心客户端登记，维护期间不写，见 systemopenapi），照常。
+// （操作日志、开放接口令牌的最近使用时间，维护期间不写，见 systemopenapi），照常。
 var restoreWriteGETRoutes = map[string]string{
 	"GET /api/v1/admin/attachment/chunk/progress": "接手中断的分片合并，写附件表",
 }

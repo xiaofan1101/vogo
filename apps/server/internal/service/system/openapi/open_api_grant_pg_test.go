@@ -31,19 +31,20 @@ func isGrantCeilingError(err error) bool {
 
 // 签发开放 API 访问能力等同于授权：没有对应业务权限的人不能签发、轮换、启用这种 Token，
 // 不能给角色加这个开放 API 权限，也不能把它发布成公开接口；停用和删除永远可以。
-// Token 读配置能拿到加密配置的明文，要求“下发加密配置”权限；公开接口不返回加密配置，只要求查看发布的权限。
+// 触发任务对应任务中心的“触发任务”权限。
 func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *testing.T) {
 	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
 		if err := f.register(ctx); err != nil {
 			return err
 		}
-		if _, err := New().CreateAPI(ctx, model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRaw, Name: "Raw", AuthMode: "token", Status: 1}); err != nil {
-			return err
-		}
 		if err := f.issue(ctx); err != nil {
 			return fmt.Errorf("an operator with the business permission must issue the token: %w", err)
 		}
-		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:secret:read"); err != nil {
+		publish := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIJobTrigger, Name: "Trigger", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
+		if _, err := New().UpdateAPI(ctx, publish); err != nil {
+			return fmt.Errorf("an operator with the business permission must publish the endpoint, got %v", err)
+		}
+		if err := revokeFixtureBusinessCode(ctx, tx, f, "job-center:job:trigger"); err != nil {
 			return err
 		}
 
@@ -66,25 +67,22 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 			return fmt.Errorf("re-enabling a token beyond the operator must be rejected, got %v", err)
 		}
 
-		// 校验只看角色授权前已有的开放 API 权限；夹具角色建时带 OpenAPIConfigRead。
+		// 校验只看角色授权前已有的开放 API 权限：新加的要检查，原来就有的保留不检查。
 		snapshot := &model.RolePermissionSnapshot{}
-		snapshot.Role.APIPermissions = []string{OpenAPIConfigRead}
-		if err := ValidateNewManagedAPIGrants(ctx, tx, snapshot, []string{OpenAPIConfigRead, OpenAPIConfigRaw}); !isGrantCeilingError(err) {
+		if err := ValidateNewManagedAPIGrants(ctx, tx, snapshot, []string{OpenAPIJobTrigger}); !isGrantCeilingError(err) {
 			return fmt.Errorf("adding an open API the operator cannot use must be rejected, got %v", err)
 		}
-		if err := ValidateNewManagedAPIGrants(ctx, tx, snapshot, []string{OpenAPIConfigRead}); err != nil {
+		snapshot.Role.APIPermissions = []string{OpenAPIJobTrigger}
+		if err := ValidateNewManagedAPIGrants(ctx, tx, snapshot, []string{OpenAPIJobTrigger}); err != nil {
 			return fmt.Errorf("keeping an existing open API grant must be allowed, got %v", err)
 		}
 
-		publish := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRead, Name: "Read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
-		if _, err := New().UpdateAPI(ctx, publish); err != nil {
-			return fmt.Errorf("a public endpoint never returns encrypted items, publishing it only needs the release view permission, got %v", err)
-		}
-		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:release:list"); err != nil {
-			return err
-		}
 		if _, err := New().UpdateAPI(ctx, publish); !isGrantCeilingError(err) {
 			return fmt.Errorf("publishing an open API the operator cannot use must be rejected, got %v", err)
+		}
+		publish.Status = 2
+		if _, err := New().UpdateAPI(ctx, publish); err != nil {
+			return fmt.Errorf("suspending a public endpoint must always be allowed, got %v", err)
 		}
 		if err := New().DeleteToken(ctx, []int64{f.token}); err != nil {
 			return fmt.Errorf("deleting a token must always be allowed, got %v", err)
@@ -124,7 +122,7 @@ func TestOpenAPITokenExpiryMustBeInTheFuturePostgres(t *testing.T) {
 }
 
 // 修复前新建 Token 时状态选“停用”就不检查业务权限，明文却照样返回给操作人：等有权限的人启用后，
-// 没有“下发加密配置”权限的人就拿到了能读加密配置明文的 Token。改停用 Token 的角色或范围同理。
+// 没有“触发任务”权限的人就拿到了能触发任务的 Token。改停用 Token 的角色或范围同理。
 // 把明文交给操作人（新建、轮换）或改变授权内容（角色、范围），都要检查，与保存后的状态无关。
 func TestDisabledTokenIssuanceStillRequiresTheBusinessPermissionPostgres(t *testing.T) {
 	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
@@ -134,7 +132,7 @@ func TestDisabledTokenIssuanceStillRequiresTheBusinessPermissionPostgres(t *test
 		if err := f.issue(ctx); err != nil {
 			return err
 		}
-		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:secret:read"); err != nil {
+		if err := revokeFixtureBusinessCode(ctx, tx, f, "job-center:job:trigger"); err != nil {
 			return err
 		}
 		if _, plain, err := New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Dormant", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}); !isGrantCeilingError(err) {

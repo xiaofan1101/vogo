@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "Exportado em: {time} (UTC)",
   "backup.export_readme_not_backup": "Esta é uma exportação de dados, não um backup, e não pode ser usada para restauração: credenciais de login, chaves e valores criptografados foram removidos na exportação, e a plataforma não oferece forma de importá-la. Para recuperar dados, entre em contato com o administrador da plataforma.",
   "backup.export_readme_rows_title": "Linhas por tabela",
-  "backup.export_readme_secret_config": "Além disso, o `value` dos itens de configuração criptografados da Central de configuração (linhas de `shared.config_item` com `is_secret` igual a true), bem como o `value` dos itens de configuração criptografados nos snapshots de publicação (`snapshot` de `shared.config_release`), são exportados como strings vazias.",
   "backup.export_readme_stripped_intro": "Os campos abaixo contêm credenciais de login, chaves, valores criptografados ou valores de verificação usados apenas contra falsificação e repetição; as colunas inteiras foram removidas na exportação:",
   "backup.export_readme_stripped_title": "Campos removidos",
   "backup.export_readme_structure_attachments": "`attachments/<ID do anexo>_<nome do arquivo>`: arquivos originais dos anexos não excluídos; o ID do anexo corresponde ao `id` em `tables/shared.sys_attachment.jsonl`.",

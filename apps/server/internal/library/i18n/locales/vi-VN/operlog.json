@@ -190,7 +190,6 @@
   "operlog.modules.auth": "Xác thực đăng nhập",
   "operlog.modules.cms": "Quản lý nội dung",
   "operlog.modules.config": "Cấu hình hệ thống",
-  "operlog.modules.config-center": "Trung tâm cấu hình",
   "operlog.modules.cron": "Tác vụ định kỳ",
   "operlog.modules.dashboard": "Bàn làm việc",
   "operlog.modules.data-export": "Xuất dữ liệu",

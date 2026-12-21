@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "All services",
-    "config": "Configuration service",
     "job": "Job service"
   },
   "kinds": {
-    "read": "Read",
-    "subscribe": "Subscribe",
     "execute": "Execute"
   },
   "credentials": {
-    "config": "Configuration access token (Bearer)",
     "job": "Job trigger token (Bearer)",
     "api": "Unified API token"
   },
   "apiPurpose": {
-    "read": "Read published values within authorized namespaces.",
-    "raw": "Read raw configuration files within the authorized scope.",
-    "subscribe": "Subscribe to changes. Reading requires a separate permission.",
     "trigger": "Trigger the bound job with existing state, idempotency and scope checks."
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "System",
     "member": "Members",
     "cms": "Content",
-    "config-center": "Configuration",
     "agent-manager": "Agents",
     "job-center": "Jobs",
     "monitor": "Monitoring",
@@ -218,7 +210,6 @@
     "member": "Members",
     "cms": "Content",
     "tenant": "Tenants & commerce",
-    "config-center": "Configuration",
     "job-center": "Jobs",
     "agent-manager": "Agents",
     "monitor": "Monitoring",

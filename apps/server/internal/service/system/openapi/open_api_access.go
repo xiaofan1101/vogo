@@ -88,7 +88,7 @@ func AuthorizeManagedOpenAPI(ctx context.Context, code, token, publicKey string)
 			return err
 		}
 		identity = current
-		// 租户维护期间不写令牌的最近使用时间：维护期间可能正在恢复，恢复事务锁着令牌表的行，写它要等恢复提交，读配置的请求也跟着卡住。
+		// 租户维护期间不写令牌的最近使用时间：维护期间可能正在恢复，恢复事务锁着令牌表的行，写它要等恢复提交，调用开放接口的请求也跟着卡住。
 		if !identity.Public && !identity.TenantInMaintenance {
 			_, err = dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: key}).Data(do.OpenApiToken{LastUsedAt: gtime.Now()}).Update()
 		}
@@ -124,7 +124,7 @@ func RefreshManagedOpenAPIAccessTx(ctx context.Context, tx gdb.TX, identity mode
 		if registration.AuthMode != "public" || registration.PublicKey != identity.Key {
 			return identity, managedAPIDenied()
 		}
-		identity.OpenAPIScope = apiScope(registration.ConfigAppId, registration.ConfigEnvironmentId, registration.JobId, registration.NamespaceScopes)
+		identity.OpenAPIScope = apiScope(registration.JobId)
 	} else {
 		// Token callers use Token policy; a public publication never broadens their scope.
 		if registration.AuthMode != "token" {
@@ -146,12 +146,12 @@ func RefreshManagedOpenAPIAccessTx(ctx context.Context, tx gdb.TX, identity mode
 			}
 			gate.RoleAllowed = openAPIRoleAllows(role, code, time.Now())
 		}
-		identity.OpenAPIScope = apiScope(token.ConfigAppId, token.ConfigEnvironmentId, token.JobId, token.NamespaceScopes)
+		identity.OpenAPIScope = apiScope(token.JobId)
 	}
 	if !gate.allows(time.Now()) {
 		return identity, managedAPIDenied()
 	}
-	if err := validateAPIScopeTx(ctx, tx, identity.TenantId, identity.OpenAPIScope, code, identity.Public, false); err != nil {
+	if err := validateAPIScopeTx(ctx, tx, identity.TenantId, identity.OpenAPIScope, code, false); err != nil {
 		return identity, managedAPIDenied()
 	}
 	identity.RegistrationId = registration.Id

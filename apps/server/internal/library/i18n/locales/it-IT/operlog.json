@@ -190,7 +190,6 @@
   "operlog.modules.auth": "Autenticazione di accesso",
   "operlog.modules.cms": "Gestione contenuti",
   "operlog.modules.config": "Impostazioni di sistema",
-  "operlog.modules.config-center": "Centro di configurazione",
   "operlog.modules.cron": "Attività pianificate",
   "operlog.modules.dashboard": "Dashboard",
   "operlog.modules.data-export": "Esportazione dati",

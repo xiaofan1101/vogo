@@ -205,7 +205,7 @@ const {
 ### 数据与提交
 
 - 打开状态用 `const open = defineModel<boolean>('open', { default: false })`，父页面写 `<PostEdit v-model:open="editOpen" :record="editRecord" @success="loadData" />`；不用 `defineExpose({ open })` 再由父页面调方法。组件在 `watch(open)` 里按 `props.record` 填表单、取数据。
-- 打开前要检查的条件（如没选集群不能新建命名空间）放在父页面的打开函数里，不满足就不把 `open` 设成 `true`；不在组件里打开后再关掉，否则弹窗会闪一下。
+- 打开前要检查的条件（如必须先选的上级记录还没选）放在父页面的打开函数里，不满足就不把 `open` 设成 `true`；不在组件里打开后再关掉，否则弹窗会闪一下。
 - 初值：列表项包含全部可编辑字段时直接用列表行；不包含时按 id 调后端的 `detail` 接口，并丢弃表单已换成别的记录后才回来的结果（见代码生成器模板 `edit.vue.tpl` 的 `openCount`）。取不到数据就关闭表单，不能拿空表单提交。
 - 校验规则写成 `computed`，提示文字来自本模块语言包。
 - 底栏提交用 `validateEditorForm(formRef.value)`，校验失败时定位首个错误并停止保存。分标签页时可传入显示错误字段所在页签的回调。单独校验某个字段时要捕获校验失败。

@@ -79,7 +79,7 @@
     "description": "A chave mestra que a plataforma usa para criptografar segredos e dados sensíveis armazenados no banco de dados. Ela só criptografa chaves de dados; os dados de negócio são criptografados com chaves de dados que são rotacionadas regularmente.",
     "save": "Salvar",
     "notConfiguredTitle": "Nenhuma chave mestra de criptografia está configurada, portanto os recursos relacionados estão indisponíveis",
-    "notConfiguredDescription": "Até que ela seja configurada, todo recurso que armazena dados criptografados falha: salvar segredos de SMS, e-mail, canais de notificação, armazenamento de objetos, pagamento, fontes de identidade, OAuth e encaminhamento de logs; itens criptografados na central de configuração e nas configurações do sistema; segredos do Agent; ativar a autenticação de dois fatores; login e cadastro de membros por telefone; recuperação de senha; execução de tarefas com parâmetros.",
+    "notConfiguredDescription": "Até que ela seja configurada, todo recurso que armazena dados criptografados falha: salvar segredos de SMS, e-mail, canais de notificação, armazenamento de objetos, pagamento, fontes de identidade, OAuth e encaminhamento de logs; itens criptografados nas configurações do sistema; segredos do Agent; ativar a autenticação de dois fatores; login e cadastro de membros por telefone; recuperação de senha; execução de tarefas com parâmetros.",
     "notConfiguredNotice": "Nenhuma chave mestra de criptografia está configurada, portanto os recursos relacionados estão indisponíveis",
     "goConfigure": "Configurar",
     "currentTitle": "Status atual",

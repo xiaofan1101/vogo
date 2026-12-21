@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "وقت التصدير: {time} (UTC)",
   "backup.export_readme_not_backup": "هذا تصدير للبيانات وليس نسخة احتياطية، ولا يمكن استخدامه للاستعادة: فقد حُذفت منه بيانات اعتماد تسجيل الدخول والمفاتيح والقيم المشفّرة عند التصدير، ولا توفر المنصة أي وسيلة لاستيراده. لاسترجاع البيانات يرجى التواصل مع مسؤول المنصة.",
   "backup.export_readme_rows_title": "عدد الصفوف في كل جدول",
-  "backup.export_readme_secret_config": "إضافةً إلى ذلك، تُصدَّر قيمة `value` لعناصر الإعدادات المشفّرة في مركز الإعدادات (الصفوف في `shared.config_item` التي تكون فيها `is_secret` بقيمة true)، وقيمة `value` لعناصر الإعدادات المشفّرة في لقطات النشر (`snapshot` في `shared.config_release`)، كسلاسل نصية فارغة.",
   "backup.export_readme_stripped_intro": "الحقول التالية تحتوي على بيانات اعتماد تسجيل الدخول أو مفاتيح أو قيم مشفّرة أو قيم تحقق تُستخدم فقط لمنع التزوير وإعادة الإرسال، وقد حُذفت أعمدتها بالكامل عند التصدير:",
   "backup.export_readme_stripped_title": "الحقول المحذوفة",
   "backup.export_readme_structure_attachments": "`attachments/<معرّف المرفق>_<اسم الملف>`: الملفات الأصلية للمرفقات غير المحذوفة؛ ويقابل معرّف المرفق قيمة `id` في `tables/shared.sys_attachment.jsonl`.",

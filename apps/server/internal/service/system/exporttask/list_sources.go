@@ -8,7 +8,6 @@ import (
 	"vogo/internal/model"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/service/commerce"
-	"vogo/internal/service/configcenter"
 	"vogo/internal/service/content"
 	"vogo/internal/service/jobcenter"
 	"vogo/internal/service/monitor"
@@ -546,27 +545,6 @@ var listSources = map[string]listSource{
 			}), nil
 		},
 	},
-	"release": {
-		filters: "appId:int64 environmentId:int64 namespaceId:int64 status releaseType",
-		columns: "id appName environment cluster namespace releaseKey version title releaseType status requestedAt reviewedAt publishedAt",
-		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
-			input := model.ConfigCenterReleaseListInput{
-				ConfigCenterPageInput: model.ConfigCenterPageInput{Page: page, PageSize: size},
-				AppId:                 gconv.Int64(q["appId"]),
-				EnvironmentId:         gconv.Int64(q["environmentId"]),
-				NamespaceId:           gconv.Int64(q["namespaceId"]),
-				Status:                gconv.String(q["status"]),
-				ReleaseType:           gconv.String(q["releaseType"]),
-			}
-			result, err := configCenterSvc.ReleaseList(ctx, input)
-			if err != nil {
-				return listPage{}, err
-			}
-			return exportRows(result.Items, result.Total, func(r model.ConfigCenterReleaseItem) []any {
-				return []any{r.Id, r.AppName, r.Environment, r.Cluster, r.Namespace, r.ReleaseKey, r.Version, r.Title, r.ReleaseType, r.Status, r.RequestedAt, r.ReviewedAt, r.PublishedAt}
-			}), nil
-		},
-	},
 	"job": {
 		// 列表接口和字段目录里调度类型都叫 triggerType：筛选键要和页面提交的一致，导出列也要用同一个名字才会按字段权限隐藏。
 		filters: "filters keyword environmentId:int64 status triggerType",
@@ -693,8 +671,6 @@ var dictTypeSvc = dict.NewDictTypeService()
 var dictDataSvc = dict.NewDictDataService()
 
 var cmsSvc = content.New()
-
-var configCenterSvc = configcenter.New()
 
 var notificationCenterSvc = notification.NewNotificationCenterService()
 

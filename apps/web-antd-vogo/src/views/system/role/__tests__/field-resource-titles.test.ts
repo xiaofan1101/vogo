@@ -83,7 +83,6 @@ describe('field resource menu titles', () => {
   it('keeps shared-page resources distinct and leaves resources without a page named', () => {
     expect(fieldResourceTitle(resource('system:dict-type'), menus)).toBe('字典管理 / 字典类型');
     expect(fieldResourceTitle(resource('system:dict-data'), menus)).toBe('字典管理 / 字典数据');
-    expect(fieldResourceTitle(resource('config-center:app'), menus)).toBe('配置管理 / 配置应用');
     expect(fieldResourceTitle(resource('tenant:order'), menus)).toBe('订阅订单 / 订单');
     expect(fieldResourceTitle(resource('tenant:contract'), menus)).toBe('订阅订单 / 合同');
     expect(fieldResourceTitle(resource('agent-manager:certificate'), menus)).toBe('节点证书');

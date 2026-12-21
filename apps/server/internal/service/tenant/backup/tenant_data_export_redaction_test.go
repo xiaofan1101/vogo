@@ -41,16 +41,6 @@ func TestDataExportRedactsSecretColumnsAndValues(t *testing.T) {
 			t.Errorf("%s must keep the login without private security fields", table)
 		}
 	}
-	secret := redactRow(t, "shared.config_item", `{"key":"db.password","value":"vogo:e1:cipher","is_secret":true}`)
-	plain := redactRow(t, "shared.config_item", `{"key":"name","value":"plain","is_secret":false}`)
-	if string(secret["value"]) != `""` || string(plain["value"]) != `"plain"` {
-		t.Fatalf("only secret config values are blanked, got %v %v", secret, plain)
-	}
-	release := redactRow(t, "shared.config_release", `{"id":1,"snapshot":{"db.password":{"value":"vogo:e1:cipher","valueType":"secret","secret":true},"name":{"value":"plain","valueType":"string","secret":false}}}`)
-	snapshot := string(release["snapshot"])
-	if strings.Contains(snapshot, "vogo:e1:") || !strings.Contains(snapshot, `"plain"`) {
-		t.Fatalf("secret values in release snapshots must be blanked, got %s", snapshot)
-	}
 	tenant := `{"id":"t1","name":"租户"}`
 	if redacted, err := redactDataExportRow("public.tenant", []byte(tenant)); err != nil || string(redacted) != tenant {
 		t.Fatalf("tables without redaction must be written unchanged, got %s %v", redacted, err)

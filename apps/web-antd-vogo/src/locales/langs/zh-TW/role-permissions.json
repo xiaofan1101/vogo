@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "全部服務",
-    "config": "設定服務",
     "job": "任務服務"
   },
   "kinds": {
-    "read": "讀取",
-    "subscribe": "訂閱",
     "execute": "執行"
   },
   "credentials": {
-    "config": "設定中心存取權杖（Bearer）",
     "job": "任務觸發憑據（Bearer）",
     "api": "統一 API Token"
   },
   "apiPurpose": {
-    "read": "讀取授權命名空間內已發布的設定。",
-    "raw": "依應用程式要求讀取授權範圍內的原始格式檔案。",
-    "subscribe": "訂閱設定變更通知，讀取仍需另行授權。",
     "trigger": "呼叫綁定的任務，並遵守狀態、冪等和任務範圍限制。"
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "系統管理",
     "member": "會員管理",
     "cms": "內容管理",
-    "config-center": "設定中心",
     "agent-manager": "Agent中心",
     "job-center": "任務中心",
     "monitor": "系統監控",
@@ -218,7 +210,6 @@
     "member": "會員管理",
     "cms": "內容管理",
     "tenant": "租戶與交易",
-    "config-center": "設定中心",
     "job-center": "任務中心",
     "agent-manager": "Agent中心",
     "monitor": "系統監控",

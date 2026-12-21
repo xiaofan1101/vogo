@@ -26,7 +26,7 @@ var OperationLogModules = []string{
 	"dict-type", "dict-data", "reference", "config", "attachment", "gallery", "storage-config", "lock-screen",
 	"export-task", "data-export", "queue", "cron", "identity-source", "subscription",
 	"monitor", "online", "login-log", "oper-log",
-	"platform", "config-center", "job-center", "member", "agent-manager", "server-center", "cms",
+	"platform", "job-center", "member", "agent-manager", "server-center", "cms",
 	"open-api", "notice", "sms", "flow-center", "log-forward", "profiling",
 }
 

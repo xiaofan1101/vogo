@@ -71,19 +71,6 @@ func TestRejectUnknownAndUnsupportedMode(t *testing.T) {
 	}
 }
 
-func TestReleaseHistoryCannotRevealHiddenConfiguration(t *testing.T) {
-	p := New([]string{"config-center:item.value:hidden"})
-	route := Catalog.Routes["GET /admin/config-center/releases/detail"]
-	result, err := Redact(p, route, map[string]any{"release": map[string]any{"id": "42", "title": "release"}, "diff": []any{map[string]any{"key": "public-key", "oldValue": "private-before", "newValue": "private-after"}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, _ := json.Marshal(result)
-	if strings.Contains(string(raw), "private-") || !strings.Contains(string(raw), "public-key") || !strings.Contains(string(raw), `"id":"42"`) {
-		t.Fatal(string(raw))
-	}
-}
-
 func TestAlternateBusinessViewsShareFieldRestrictions(t *testing.T) {
 	p := New([]string{"cms:article.title:hidden"})
 	if p.CanView("cms:doc", "title") {

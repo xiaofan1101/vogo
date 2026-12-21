@@ -28,8 +28,6 @@ var tenantSoftDeleteTables = map[string]bool{
 	"agent_certificate_authority": true, "agent_configuration": true,
 	"agent_enrollment_ticket": true, "agent_node": true, "agent_node_certificate": true,
 	"agent_runtime_environment": true, "cms_article": true, "cms_category": true,
-	"config_app": true, "config_cluster": true, "config_environment": true,
-	"config_item": true, "config_namespace": true, "config_namespace_link": true,
 	"gen_codes": true, "job_alert_rule": true, "job_definition": true, "job_dependency": true,
 	"monitor_alert_rule": true, "sms_template": true,
 	"sys_attachment": true, "sys_config": true, "sys_cron": true,
@@ -76,7 +74,6 @@ var tenantHistoricalReferences = map[string]bool{
 	// 节点重新接入时旧证书只改为「已撤销」并保留，记下的签发机构是历史；启用中的证书由删除证书颁发机构前的模块检查拦下
 	// （agent.ca_has_node_certificates）。
 	"agent_node_certificate.certificate_authority_id": true,
-	"config_release.namespace_id":                     true,
 	"job_alert_event.execution_id":                    true,
 	"job_alert_event.job_id":                          true,
 	"job_alert_event.rule_id":                         true,

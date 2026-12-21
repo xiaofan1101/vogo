@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "Thời gian xuất: {time} (UTC)",
   "backup.export_readme_not_backup": "Đây là bản xuất dữ liệu, không phải bản sao lưu, không thể dùng để khôi phục: khi xuất đã loại bỏ thông tin xác thực đăng nhập, khóa bí mật và bản mã, và nền tảng cũng không cung cấp chức năng nhập. Nếu cần lấy lại dữ liệu, vui lòng liên hệ quản trị viên nền tảng.",
   "backup.export_readme_rows_title": "Số dòng của từng bảng",
-  "backup.export_readme_secret_config": "Ngoài ra, `value` của các mục cấu hình bí mật trong trung tâm cấu hình (các dòng trong `shared.config_item` có `is_secret` là true), cũng như `value` của các mục cấu hình bí mật trong bản chụp phát hành cấu hình (`snapshot` của `shared.config_release`), được xuất thành chuỗi rỗng.",
   "backup.export_readme_stripped_intro": "Các trường sau là thông tin xác thực đăng nhập, khóa bí mật, bản mã hoặc giá trị kiểm tra chỉ dùng để chống giả mạo, chống phát lại; khi xuất, toàn bộ cột bị xóa:",
   "backup.export_readme_stripped_title": "Các trường đã loại bỏ",
   "backup.export_readme_structure_attachments": "`attachments/<ID tệp đính kèm>_<tên tệp>`: tệp gốc của các tệp đính kèm chưa bị xóa; ID tệp đính kèm tương ứng với `id` trong `tables/shared.sys_attachment.jsonl`.",

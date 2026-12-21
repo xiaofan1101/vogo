@@ -102,8 +102,6 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 			{"/admin/member/level/status", "member:level:edit"},
 			{"/admin/member/group/status", "member:group:edit"},
 			{"/admin/member/menu/status", "member:menu:manage"},
-			{"/admin/config-center/apps/status", "config-center:app:manage"},
-			{"/admin/config-center/items/status", "config-center:item:edit"},
 			{"/admin/agent-manager/configurations/status", "agent-manager:configuration:manage"},
 			{"/admin/job-center/agent-configurations/status", "job-center:configuration:manage"},
 		} {
@@ -338,20 +336,6 @@ func TestMfaSetupExemptRoutes(t *testing.T) {
 		t.Assert(isMfaSetupExemptRoute(http.MethodPost, "/admin/user/mfa/reset"), false)
 		t.Assert(isMfaSetupExemptRoute(http.MethodGet, "/admin/user/list"), false)
 	})
-}
-
-// 修复前环境和集群的增删改要求“管理配置应用”（config-center:app:manage），而菜单和权限目录把它们写在
-// “管理环境集群及命名空间”（config-center:namespace:manage）名下：管理员照着菜单授权会判断错谁能改环境审批策略。
-func TestConfigCenterEnvironmentAndClusterRoutesUseTheNamespaceManagePermission(t *testing.T) {
-	for _, route := range []string{
-		"/admin/config-center/environments/create", "/admin/config-center/environments/delete",
-		"/admin/config-center/clusters/create", "/admin/config-center/clusters/delete",
-	} {
-		codes, ok := permissionCodesForRoute("POST", route)
-		if !ok || len(codes) != 1 || codes[0] != "config-center:namespace:manage" {
-			t.Errorf("%s must require config-center:namespace:manage, got %v", route, codes)
-		}
-	}
 }
 
 // 强制改密页面要先读取个人资料判断是否由企业目录管理密码，这个只读接口不能被强制改密拦截。

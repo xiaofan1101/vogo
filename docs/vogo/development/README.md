@@ -11,7 +11,7 @@
 ## 细则
 
 - [服务包边界](backend-service-boundaries.md)：`internal/service` 各子包管什么，`internal/library` 放哪些通用能力，代码生成器的位置
-- [后台页面职责拆分](frontend-page-boundaries.md)：大页面怎么拆成页面和组件，附会员列表、Agent 配置、配置中心三个实例
+- [后台页面职责拆分](frontend-page-boundaries.md)：大页面怎么拆成页面和组件，附会员列表、Agent 配置两个实例
 - [字典约定](dictionaries.md)：平台字典与租户字典、编码规则、内置字典和代码里怎么引用
 
 ## 工程与维护

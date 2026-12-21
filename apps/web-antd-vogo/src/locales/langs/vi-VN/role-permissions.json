@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "Tất cả dịch vụ",
-    "config": "Dịch vụ cấu hình",
     "job": "Dịch vụ tác vụ"
   },
   "kinds": {
-    "read": "Đọc",
-    "subscribe": "Đăng ký theo dõi",
     "execute": "Thực thi"
   },
   "credentials": {
-    "config": "Token truy cập Trung tâm cấu hình (Bearer)",
     "job": "Thông tin xác thực kích hoạt tác vụ (Bearer)",
     "api": "Token API hợp nhất"
   },
   "apiPurpose": {
-    "read": "Đọc cấu hình đã phát hành trong các không gian tên được cấp quyền.",
-    "raw": "Đọc tệp định dạng gốc trong phạm vi được cấp quyền theo yêu cầu của ứng dụng.",
-    "subscribe": "Đăng ký nhận thông báo thay đổi cấu hình, việc đọc vẫn cần quyền riêng.",
     "trigger": "Gọi tác vụ được gắn, tuân theo các giới hạn về trạng thái, tính lũy đẳng và phạm vi tác vụ."
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "Quản lý hệ thống",
     "member": "Quản lý thành viên",
     "cms": "Quản lý nội dung",
-    "config-center": "Trung tâm cấu hình",
     "agent-manager": "Trung tâm Agent",
     "job-center": "Trung tâm tác vụ",
     "monitor": "Giám sát hệ thống",
@@ -218,7 +210,6 @@
     "member": "Quản lý thành viên",
     "cms": "Quản lý nội dung",
     "tenant": "Tenant và giao dịch",
-    "config-center": "Trung tâm cấu hình",
     "job-center": "Trung tâm tác vụ",
     "agent-manager": "Trung tâm Agent",
     "monitor": "Giám sát hệ thống",

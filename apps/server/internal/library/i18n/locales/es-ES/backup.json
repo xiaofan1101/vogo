@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "Fecha de exportación: {time} (UTC)",
   "backup.export_readme_not_backup": "Esto es una exportación de datos, no una copia de seguridad, y no se puede usar para restaurar: durante la exportación se eliminaron las credenciales de inicio de sesión, las claves y los valores cifrados, y la plataforma no ofrece ninguna forma de importarla. Para recuperar datos, póngase en contacto con el administrador de la plataforma.",
   "backup.export_readme_rows_title": "Filas por tabla",
-  "backup.export_readme_secret_config": "Además, el `value` de los elementos de configuración cifrados del centro de configuración (filas de `shared.config_item` en las que `is_secret` es true) y el `value` de los elementos de configuración cifrados de las instantáneas de publicación (`snapshot` de `shared.config_release`) se exportan como cadenas vacías.",
   "backup.export_readme_stripped_intro": "Los siguientes campos contienen credenciales de inicio de sesión, claves, valores cifrados o valores de comprobación que solo sirven para evitar falsificaciones y ataques de repetición. Sus columnas se eliminaron por completo de la exportación:",
   "backup.export_readme_stripped_title": "Campos eliminados",
   "backup.export_readme_structure_attachments": "`attachments/<ID del archivo adjunto>_<nombre del archivo>`: archivos originales de los archivos adjuntos que no se han eliminado. El ID del archivo adjunto corresponde a `id` en `tables/shared.sys_attachment.jsonl`.",

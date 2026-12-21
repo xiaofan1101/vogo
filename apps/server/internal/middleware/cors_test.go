@@ -153,7 +153,7 @@ func TestCORSEndsEveryOptionsRequestWithoutRunningTheHandler(t *testing.T) {
 	}
 	server.BindMiddleware("/*", TraceID, CORS)
 	var handled atomic.Int32
-	for _, route := range []string{"GET:/api/v1/admin/auth/identity/providers", "POST:/api/v1/admin/auth/login", "GET:/api/v1/configs/{appId}/{cluster}/{namespace}"} {
+	for _, route := range []string{"GET:/api/v1/admin/auth/identity/providers", "POST:/api/v1/admin/auth/login", "POST:/api/v1/job/trigger"} {
 		server.BindHandler(route, func(r *ghttp.Request) {
 			handled.Add(1)
 			r.Response.Write("handled")
@@ -172,7 +172,7 @@ func TestCORSEndsEveryOptionsRequestWithoutRunningTheHandler(t *testing.T) {
 		{"/api/v1/admin/auth/login", "", http.MethodPost, http.StatusNoContent},
 		{"/api/v1/admin/auth/login", "https://evil.example", http.MethodPost, http.StatusForbidden},
 		{"/api/v1/admin/auth/login", base, http.MethodPost, http.StatusOK},
-		{"/api/v1/configs/app/default/application", "https://client.example", http.MethodGet, http.StatusNoContent},
+		{"/api/v1/job/trigger", "https://client.example", http.MethodPost, http.StatusNoContent},
 	} {
 		before := handled.Load()
 		request, _ := http.NewRequest(http.MethodOptions, base+test.path, nil)

@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "匯出時間：{time}（UTC）",
   "backup.export_readme_not_backup": "這是資料匯出，不是備份，不能用於還原：匯出時剔除了登入憑證、金鑰和密文，平台也不提供匯入入口。需要找回資料請聯絡平台管理員。",
   "backup.export_readme_rows_title": "各資料表筆數",
-  "backup.export_readme_secret_config": "另外，設定中心的密文設定項目（`shared.config_item` 中 `is_secret` 為 true 的資料列）的 `value`，以及設定發布快照（`shared.config_release` 的 `snapshot`）裡密文設定項目的 `value`，匯出為空字串。",
   "backup.export_readme_stripped_intro": "下列欄位是登入憑證、金鑰、密文或只用於防偽造、防重放的驗證值，匯出時整欄刪除：",
   "backup.export_readme_stripped_title": "剔除的欄位",
   "backup.export_readme_structure_attachments": "`attachments/<附件ID>_<檔案名稱>`：未刪除附件的原檔案；附件 ID 對應 `tables/shared.sys_attachment.jsonl` 裡的 `id`。",

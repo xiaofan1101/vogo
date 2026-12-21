@@ -190,7 +190,6 @@
   "operlog.modules.auth": "로그인 인증",
   "operlog.modules.cms": "콘텐츠 관리",
   "operlog.modules.config": "시스템 설정",
-  "operlog.modules.config-center": "구성 센터",
   "operlog.modules.cron": "예약 작업",
   "operlog.modules.dashboard": "대시보드",
   "operlog.modules.data-export": "데이터 내보내기",

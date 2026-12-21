@@ -56,11 +56,6 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 		"api/admin/common/tableexport/v1.FileReq.Rows": "标签 max-length:5001 限制行数；服务层 tablefile.Validate（utility/tablefile/tablefile.go，控制器 TableExport.File 调用）" +
 			"要求有表头，限制每行最多 200 列、每格最多 32767 个字符",
 	},
-	// ---- api/admin/configcenter ----
-	map[string]string{
-		"api/admin/configcenter/release/v1.GrayRule.Labels": "服务层 normalizeGrayRule（service/configcenter/release.go，发布时调用）拒绝空标签名，" +
-			"去空白、去重后要求整个灰度规则 JSON 不超过 4 KiB（configGrayRuleMaxBytes），条数和键值长度都受这个字节上限约束",
-	},
 	// ---- api/admin/content ----
 	map[string]string{
 		"api/admin/content/site/v1.SectionReq.Extra": "标签 max-length:20 限制顶层键数；服务层 NormalizeSiteSection（service/content/site_sections.go）按板块白名单只读取已知键、" +

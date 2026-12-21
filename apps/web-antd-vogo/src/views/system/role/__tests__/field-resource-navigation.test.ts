@@ -110,7 +110,6 @@ describe('field resource navigation', () => {
       ['member', 9],
       ['cms', 3],
       ['tenant', 9],
-      ['config-center', 8],
       ['job-center', 7],
       ['agent-manager', 7],
       ['notification-center', 3],

@@ -31,12 +31,11 @@ var ExportResources = map[string]string{
 	"document":         "cms:doc",
 	"notice":           "system:notice",
 	"attachment":       "system:attachment",
-	"release":          "config-center:release",
 	"job":              "job-center:job",
 	"execution":        "job-center:execution",
 	"alert_event":      "job-center:alert-event",
 	"delivery":         "notification:delivery",
 	// 部门成员页面（/admin/dept/members）是部门管理的专用接口，不受字段权限裁剪（字段目录把它排除了）；
 	// 导出跟页面一致，挂一个目录里没有的资源名，不套用「用户管理」的字段权限。
-	"employee":         "system:dept-member",
+	"employee": "system:dept-member",
 }

@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "Diekspor pada: {time} (UTC)",
   "backup.export_readme_not_backup": "Ini adalah ekspor data, bukan cadangan, dan tidak dapat digunakan untuk pemulihan: kredensial masuk, secret, dan nilai terenkripsi telah dihapus, dan platform tidak menyediakan cara untuk mengimpornya. Untuk memulihkan data, hubungi administrator platform.",
   "backup.export_readme_rows_title": "Baris per tabel",
-  "backup.export_readme_secret_config": "Selain itu, `value` item konfigurasi rahasia di pusat konfigurasi (baris di `shared.config_item` dengan `is_secret` bernilai true) dan `value` item konfigurasi rahasia dalam snapshot rilis (`snapshot` di `shared.config_release`) diekspor sebagai string kosong.",
   "backup.export_readme_stripped_intro": "Kolom berikut menyimpan kredensial masuk, secret, nilai terenkripsi, atau nilai pemeriksaan yang hanya digunakan untuk mencegah pemalsuan dan replay. Kolom-kolom ini dihapus sepenuhnya dari ekspor:",
   "backup.export_readme_stripped_title": "Kolom yang dihapus",
   "backup.export_readme_structure_attachments": "`attachments/<ID lampiran>_<nama file>`: file asli lampiran yang belum dihapus. ID lampiran sesuai dengan `id` di `tables/shared.sys_attachment.jsonl`.",

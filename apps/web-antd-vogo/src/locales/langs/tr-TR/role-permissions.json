@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "Tüm hizmetler",
-    "config": "Yapılandırma hizmeti",
     "job": "Görev hizmeti"
   },
   "kinds": {
-    "read": "Oku",
-    "subscribe": "Abone ol",
     "execute": "Yürüt"
   },
   "credentials": {
-    "config": "Yapılandırma merkezi erişim belirteci (Bearer)",
     "job": "Görev tetikleme kimlik bilgisi (Bearer)",
     "api": "Birleşik API belirteci"
   },
   "apiPurpose": {
-    "read": "Yetki verilen ad alanlarındaki yayınlanmış yapılandırmaları okur.",
-    "raw": "Uygulamanın gereksinimine göre yetki kapsamındaki özgün biçimli dosyaları okur.",
-    "subscribe": "Yapılandırma değişikliği bildirimlerine abone olur; okumak için yine ayrı izin gerekir.",
     "trigger": "Bağlı görevi çağırır; durum, eş güçlülük ve görev kapsamı kısıtlamalarına uyar."
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "Sistem yönetimi",
     "member": "Üye yönetimi",
     "cms": "İçerik yönetimi",
-    "config-center": "Yapılandırma merkezi",
     "agent-manager": "Agent merkezi",
     "job-center": "Görev merkezi",
     "monitor": "Sistem izleme",
@@ -218,7 +210,6 @@
     "member": "Üye yönetimi",
     "cms": "İçerik yönetimi",
     "tenant": "Kiracılar ve ticaret",
-    "config-center": "Yapılandırma merkezi",
     "job-center": "Görev merkezi",
     "agent-manager": "Agent merkezi",
     "monitor": "Sistem izleme",

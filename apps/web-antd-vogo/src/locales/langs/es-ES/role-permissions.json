@@ -148,23 +148,16 @@
   },
   "services": {
     "all": "Todos los servicios",
-    "config": "Servicio de configuración",
     "job": "Servicio de tareas"
   },
   "kinds": {
-    "read": "Leer",
-    "subscribe": "Suscribirse",
     "execute": "Ejecutar"
   },
   "credentials": {
-    "config": "Token de acceso a la configuración (Bearer)",
     "job": "Token de activación de tareas (Bearer)",
     "api": "Token de API unificado"
   },
   "apiPurpose": {
-    "read": "Leer los valores publicados en los espacios de nombres autorizados.",
-    "raw": "Leer archivos de configuración sin procesar dentro del ámbito autorizado.",
-    "subscribe": "Suscribirse a los cambios. La lectura requiere un permiso aparte.",
     "trigger": "Activar la tarea vinculada con las comprobaciones existentes de estado, idempotencia y ámbito."
   },
   "set": {
@@ -199,7 +192,6 @@
     "system": "Sistema",
     "member": "Miembros",
     "cms": "Contenido",
-    "config-center": "Configuración",
     "agent-manager": "Agent",
     "job-center": "Tareas",
     "monitor": "Monitorización",
@@ -218,7 +210,6 @@
     "member": "Miembros",
     "cms": "Contenido",
     "tenant": "Inquilinos y comercio",
-    "config-center": "Configuración",
     "job-center": "Tareas",
     "agent-manager": "Agent",
     "monitor": "Monitorización",

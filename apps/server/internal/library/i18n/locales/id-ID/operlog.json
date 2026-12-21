@@ -190,7 +190,6 @@
   "operlog.modules.auth": "Masuk",
   "operlog.modules.cms": "Konten",
   "operlog.modules.config": "Pengaturan sistem",
-  "operlog.modules.config-center": "Pusat konfigurasi",
   "operlog.modules.cron": "Tugas terjadwal",
   "operlog.modules.dashboard": "Dasbor",
   "operlog.modules.data-export": "Ekspor data",

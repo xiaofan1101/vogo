@@ -64,12 +64,7 @@ const secret = ref('');
 const keyword = ref('');
 const statusFilter = ref<number>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0, showSizeChanger: true });
-const scopeDefaults = (): APIScope => ({
-  configAppId: '0',
-  configEnvironmentId: '0',
-  namespaceScopes: [],
-  jobId: '0',
-});
+const scopeDefaults = (): APIScope => ({ jobId: '0' });
 const apiForm = reactive<APIScope & Partial<APIRegistration>>({ ...scopeDefaults() });
 const tokenForm = reactive<APIScope & Partial<APIToken>>({ ...scopeDefaults() });
 const expiry = ref<Dayjs>();
@@ -533,7 +528,6 @@ onMounted(load);
             v-if="apiForm.authMode === 'public'"
             :value="apiForm"
             :kind="apiForm.code"
-            public-mode
             @change="Object.assign(apiForm, $event)"
           />
           <a-form-item :label="t('status')">

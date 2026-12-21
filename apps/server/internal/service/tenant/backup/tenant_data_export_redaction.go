@@ -1,7 +1,6 @@
 package backup
 
 import (
-	"bytes"
 	"encoding/json"
 	"regexp"
 
@@ -95,9 +94,6 @@ var tenantDataExportAllowedColumns = map[string]map[string]string{
 	"shared.tenant_member":                   {"mfa_required": "账号验证要求", "password_change_request_id": "下次登录改密要求编号", "must_change_password": "初始密码限制", "password_changed_at": "上次设置密码时间", "locked_until": "锁定截止时间", "mfa_enabled_at": "启用两步验证的时间", "mfa_last_used_step": "两步验证防重放计数"},
 	"shared.agent_node":                      {"token_id": "节点凭据的公开编号", "credential_expires_at": "节点凭据到期时间"},
 	"shared.cms_article":                     {"seo_keywords": "页面关键词"},
-	"shared.config_instance":                 {"key_id": "客户端访问凭据的公开编号", "release_key": "配置发布编号"},
-	"shared.config_item":                     {"key": "配置项名称（密文配置项的值另外置空）", "is_secret": "是否密文配置项的标志"},
-	"shared.config_release":                  {"release_key": "配置发布编号"},
 	"shared.diagnostic_capture":              {"error_key": "诊断采集失败原因的翻译编码"},
 	"shared.sys_attachment_chunk_upload":     {"merge_token": "大文件合并的服务器编号，不是凭据"},
 	"shared.flow_event":                      {"request_hash": "流程请求幂等摘要", "request_key": "流程请求幂等键"},
@@ -117,11 +113,11 @@ var tenantDataExportAllowedColumns = map[string]map[string]string{
 	"shared.tenant_member_sms_challenge":     {"key_version": "加密密钥版本号"},
 }
 
-// redactDataExportRow 剔除一行里的密钥列（tenantDataExportStrippedColumns），把密文配置项的值置空，返回写进导出文件的一行。
-// 两者都不涉及的表原样返回，不解析。
+// redactDataExportRow 剔除一行里的密钥列（tenantDataExportStrippedColumns），返回写进导出文件的一行。
+// 没有密钥列的表原样返回，不解析。
 func redactDataExportRow(qualified string, line []byte) ([]byte, error) {
 	stripped := tenantDataExportStrippedColumns[qualified]
-	if len(stripped) == 0 && !dataExportRedactsValues(qualified) {
+	if len(stripped) == 0 {
 		return line, nil
 	}
 	var row map[string]json.RawMessage
@@ -131,55 +127,5 @@ func redactDataExportRow(qualified string, line []byte) ([]byte, error) {
 	for column := range stripped {
 		delete(row, column)
 	}
-	if err := redactDataExportSecretValues(qualified, row); err != nil {
-		return nil, gerror.Wrapf(err, "处理 %s 失败", qualified)
-	}
 	return json.Marshal(row)
-}
-
-// dataExportRedactsValues 判断一张表有没有要置空的密文值（redactDataExportSecretValues）。
-func dataExportRedactsValues(qualified string) bool {
-	return qualified == "shared.config_item" || qualified == "shared.config_release"
-}
-
-var dataExportBlankValue = json.RawMessage(`""`)
-
-// redactDataExportSecretValues 处理按行判断的密文：配置中心的密文配置项保存的是密文值，发布快照里也带着这些密文。
-func redactDataExportSecretValues(qualified string, row map[string]json.RawMessage) error {
-	switch qualified {
-	case "shared.config_item":
-		if string(bytes.TrimSpace(row["is_secret"])) == "true" {
-			row["value"] = dataExportBlankValue
-		}
-	case "shared.config_release":
-		snapshot, ok := row["snapshot"]
-		if !ok || string(bytes.TrimSpace(snapshot)) == "null" {
-			return nil
-		}
-		redacted, err := redactConfigReleaseSnapshot(snapshot)
-		if err != nil {
-			return err
-		}
-		row["snapshot"] = redacted
-	}
-	return nil
-}
-
-func redactConfigReleaseSnapshot(raw json.RawMessage) (json.RawMessage, error) {
-	var items map[string]map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &items); err != nil {
-		return nil, err
-	}
-	for key, item := range items {
-		if string(bytes.TrimSpace(item["secret"])) != "true" {
-			continue
-		}
-		next := make(map[string]json.RawMessage, len(item))
-		for field, value := range item {
-			next[field] = value
-		}
-		next["value"] = dataExportBlankValue
-		items[key] = next
-	}
-	return json.Marshal(items)
 }

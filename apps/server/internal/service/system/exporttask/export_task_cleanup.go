@@ -12,6 +12,7 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/service/configcenter"
+	"vogo/internal/service/dashboard"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
 	systemmaintenance "vogo/internal/service/system/maintenance"
@@ -122,6 +123,14 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 			instanceCutoff := now.Add(-time.Duration(instanceRetentionDays) * 24 * time.Hour)
 			cronLogCutoff := now.Add(-time.Duration(cronLogRetentionDays) * 24 * time.Hour)
 			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_request_bucket", "bucket_at", scope.Id, telemetryCutoff); err != nil {
+				return err
+			}
+			// 请求统计的按天汇总和一分钟聚合桶同一保留期；工作台的登录计数只画最近 30 天。
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_request_daily", "stat_date", scope.Id, telemetryCutoff); err != nil {
+				return err
+			}
+			loginDailyCutoff := now.Add(-time.Duration(dashboard.LoginDailyRetentionDays) * 24 * time.Hour)
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_login_daily", "stat_date", scope.Id, loginDailyCutoff); err != nil {
 				return err
 			}
 			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_attachment_delete_queue", "processed_at", scope.Id, queueCutoff); err != nil {

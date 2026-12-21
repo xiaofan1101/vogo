@@ -43,6 +43,8 @@
   "cron.seed.export_task_process_remark": "Bekleyen kiracı dışa aktarma görevlerini alır ve işler.",
   "cron.seed.member_deleted_release": "Silinen üyeleri bekleme süresinden sonra serbest bırak",
   "cron.seed.member_deleted_release_remark": "30 gün veya daha önce silinmiş üyelerin hesap adlarını, iletişim telefonlarını, giriş telefon numaralarını ve üçüncü taraf hesaplarını serbest bırakır, böylece yeniden kayıt için kullanılabilirler; üye kayıtları korunur ve özgün değerler başkası tarafından alınmadıysa geri dönüşüm kutusundan yine geri yüklenebilir",
+  "cron.seed.stat_summary_refresh": "İstatistik özetlerini yenile",
+  "cron.seed.stat_summary_refresh_remark": "Biten günlerin istek istatistiklerini ve yönetici girişlerini günlük verilere özetler (30 günlük istek analizi ve panodaki etkinlik eğilimi bunu kullanır)",
   "cron.seed.monitor_alert_evaluate": "Sistem alarmı değerlendirme",
   "cron.seed.monitor_alert_evaluate_remark": "Telemetri ve ana makine kurallarını değerlendirir ve alarm yaşam döngüsünü ilerletir.",
   "cron.seed.ops_retention_cleanup": "Operasyon geçmişi temizleme",

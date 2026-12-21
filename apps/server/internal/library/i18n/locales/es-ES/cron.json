@@ -43,6 +43,8 @@
   "cron.seed.export_task_process_remark": "Recoge y procesa las tareas de exportación de inquilinos pendientes.",
   "cron.seed.member_deleted_release": "Liberar miembros eliminados tras el periodo de reflexión",
   "cron.seed.member_deleted_release_remark": "Libera los nombres de cuenta, teléfonos de contacto, teléfonos móviles de inicio de sesión y cuentas de terceros de los miembros eliminados hace 30 días o más para que se puedan usar en un nuevo registro; los registros de los miembros se conservan y aún se pueden restaurar desde la papelera si los valores originales no están en uso",
+  "cron.seed.stat_summary_refresh": "Actualizar resúmenes estadísticos",
+  "cron.seed.stat_summary_refresh_remark": "Resume por día las estadísticas de solicitudes y los inicios de sesión de administración de los días terminados (los usan el análisis de solicitudes de 30 días y la tendencia de actividad del panel)",
   "cron.seed.monitor_alert_evaluate": "Evaluación de alertas del sistema",
   "cron.seed.monitor_alert_evaluate_remark": "Evalúa las reglas de telemetría y de host, y hace avanzar el ciclo de vida de las alertas.",
   "cron.seed.ops_retention_cleanup": "Limpieza del historial de operaciones",

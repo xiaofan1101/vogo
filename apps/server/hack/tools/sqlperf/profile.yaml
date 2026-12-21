@@ -35,6 +35,21 @@ tables:
   job_log_chunk: {class: log}
   job_alert_event: {class: log}
   monitor_request_bucket: {class: log}
+  # 按天汇总表（下面一张同）：线上由「统计汇总刷新」任务从明细算出。这里只造满足主键的合成行；要测汇总读取时，
+  # 在大库上用汇总任务的 SQL 从明细算一遍（2026-12-21 起的做法），不按这里的规则造
+  monitor_request_daily:
+    class: conf
+    rows: 3000
+    columns:
+      stat_date: "(CURRENT_DATE - (g % 30)::int)"
+      method: "'GET'"
+      route: "'/admin/perf/' || g"
+      status_class: "'2xx'"
+  sys_login_daily:
+    class: conf
+    rows: 31
+    columns:
+      stat_date: "(CURRENT_DATE - g::int)"
   monitor_alert_incident: {class: log}
   monitor_alert_delivery: {class: log}
   agent_diagnostic_sample: {class: log}

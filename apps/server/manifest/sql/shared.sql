@@ -395,6 +395,7 @@ CREATE TABLE shared.sys_attachment (
     deleted_at timestamp with time zone,
     CONSTRAINT sys_attachment_pkey PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
+
 -- shared.sys_attachment_delete_queue
 CREATE TABLE shared.sys_attachment_delete_queue (
     id bigint NOT NULL,
@@ -859,6 +860,23 @@ CREATE TABLE shared.sys_login_log (
     CONSTRAINT sys_login_log_pkey PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
 
+-- shared.sys_login_daily
+CREATE TABLE shared.sys_login_daily (
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    stat_date date NOT NULL,
+    login_count bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT sys_login_daily_pkey PRIMARY KEY (tenant_id, stat_date),
+    CONSTRAINT chk_sys_login_daily_count CHECK (login_count >= 0)
+) PARTITION BY LIST (tenant_id);
+ALTER TABLE shared.sys_login_daily ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sys_login_daily ON shared.sys_login_daily USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.sys_login_daily FORCE ROW LEVEL SECURITY;
+COMMENT ON TABLE shared.sys_login_daily IS '后台登录日志按天计数：由「统计汇总刷新」任务把已结束超过 1 小时的一天（数据库时区）的登录日志数一遍，工作台的 30 天活跃趋势读它，没汇总的日子仍数登录日志；只留最近 31 天';
+COMMENT ON COLUMN shared.sys_login_daily.stat_date IS '统计日期（数据库时区的一天，和工作台的日界线一致）；没有登录的日子也有一行（0），用来认出这一天已经汇总';
+COMMENT ON COLUMN shared.sys_login_daily.login_count IS '这一天的登录日志条数（成功和失败都算）';
+
 -- shared.monitor_request_bucket
 CREATE TABLE shared.monitor_request_bucket (
     id bigint NOT NULL,
@@ -880,6 +898,37 @@ CREATE TABLE shared.monitor_request_bucket (
     CONSTRAINT chk_monitor_request_bucket_counts CHECK (request_count >= 0 AND error_count >= 0 AND slow_count >= 0 AND duration_sum_ms >= 0 AND duration_max_ms >= 0),
     CONSTRAINT chk_monitor_request_bucket_histogram CHECK (jsonb_typeof(duration_buckets) = 'array')
 ) PARTITION BY LIST (tenant_id);
+
+-- shared.monitor_request_daily
+CREATE TABLE shared.monitor_request_daily (
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    stat_date date NOT NULL,
+    method character varying(12) NOT NULL,
+    route character varying(255) NOT NULL,
+    status_class character varying(8) NOT NULL,
+    request_count bigint DEFAULT 0 NOT NULL,
+    error_count bigint DEFAULT 0 NOT NULL,
+    slow_count bigint DEFAULT 0 NOT NULL,
+    duration_sum_ms bigint DEFAULT 0 NOT NULL,
+    duration_max_ms bigint DEFAULT 0 NOT NULL,
+    duration_buckets jsonb DEFAULT '[]'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT monitor_request_daily_pkey PRIMARY KEY (tenant_id, stat_date, method, route, status_class),
+    CONSTRAINT chk_monitor_request_daily_status_class CHECK (status_class IN ('', '2xx', '3xx', '4xx', '5xx')),
+    CONSTRAINT chk_monitor_request_daily_total CHECK ((method = '' AND route = '' AND status_class = '') OR (method <> '' AND route <> '' AND status_class <> '')),
+    CONSTRAINT chk_monitor_request_daily_counts CHECK (request_count >= 0 AND error_count >= 0 AND slow_count >= 0 AND duration_sum_ms >= 0 AND duration_max_ms >= 0),
+    CONSTRAINT chk_monitor_request_daily_histogram CHECK (jsonb_typeof(duration_buckets) = 'array')
+) PARTITION BY LIST (tenant_id);
+ALTER TABLE shared.monitor_request_daily ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_monitor_request_daily ON shared.monitor_request_daily USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.monitor_request_daily FORCE ROW LEVEL SECURITY;
+COMMENT ON TABLE shared.monitor_request_daily IS '租户请求遥测按天汇总：由「统计汇总刷新」任务把已结束超过 1 小时的一天（UTC）的一分钟聚合桶汇总成一份，30 天档的请求分析读它，没汇总的时段仍读一分钟聚合桶；保留期同一分钟聚合桶（monitor.telemetryRetentionDays）';
+COMMENT ON COLUMN shared.monitor_request_daily.stat_date IS '统计日期（UTC 的一天）';
+COMMENT ON COLUMN shared.monitor_request_daily.method IS 'HTTP 方法；这一天的合计行为空';
+COMMENT ON COLUMN shared.monitor_request_daily.route IS '标准化路由；这一天的合计行为空。每个汇总过的日子都有一行合计（没有请求时各项为 0），用来认出这一天已经汇总';
+COMMENT ON COLUMN shared.monitor_request_daily.status_class IS '状态类别 2xx、3xx、4xx、5xx；这一天的合计行为空';
+COMMENT ON COLUMN shared.monitor_request_daily.duration_buckets IS '耗时分布，各档的请求数，档位同一分钟聚合桶';
 -- shared.monitor_alert_rule
 CREATE TABLE shared.monitor_alert_rule (
     id bigint NOT NULL,
@@ -3235,7 +3284,8 @@ VALUES
   (810, 'default', 'cron.seed.tenant_archive_purge', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 1, FALSE, 1, 'cron.seed.tenant_archive_purge_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (811, 'default', 'cron.seed.orphan_integrity_scan', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 1, FALSE, 1, 'cron.seed.orphan_integrity_scan_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (812, 'default', 'cron.seed.storage_migration_process', 'system', 'storage_migration_process', '*/10 * * * * *', 1, FALSE, 1, 'cron.seed.storage_migration_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (813, 'default', 'cron.seed.member_deleted_release', 'member', 'member_deleted_release', '0 20 3 * * *', 1, FALSE, 1, 'cron.seed.member_deleted_release_remark', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (813, 'default', 'cron.seed.member_deleted_release', 'member', 'member_deleted_release', '0 20 3 * * *', 1, FALSE, 1, 'cron.seed.member_deleted_release_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (814, 'default', 'cron.seed.stat_summary_refresh', 'monitor', 'stat_summary_refresh', '0 25 * * * *', 1, FALSE, 1, 'cron.seed.stat_summary_refresh_remark', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES

@@ -91,6 +91,7 @@ func builtInCronFuncs() map[string]CronFunc {
 		"orphan_integrity_scan":     systemmaintenance.ScanOrphanDataCron,
 		"storage_migration_process": systemstorage.ProcessStorageMigrationsCron,
 		"member_deleted_release":    memberservice.ReleaseDeletedMembersCron,
+		"stat_summary_refresh":      statSummaryRefresh,
 	}
 }
 
@@ -118,7 +119,7 @@ func (s *CronEngineService) ValidateTask(_ context.Context, invokeTarget, expres
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan", "storage_migration_process", "member_deleted_release":
+	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan", "storage_migration_process", "member_deleted_release", "stat_summary_refresh":
 		return true
 	default:
 		return false

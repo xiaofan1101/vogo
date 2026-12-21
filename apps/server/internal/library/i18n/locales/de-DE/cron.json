@@ -43,6 +43,8 @@
   "cron.seed.export_task_process_remark": "Übernimmt und verarbeitet ausstehende Exportaufgaben der Mandanten.",
   "cron.seed.member_deleted_release": "Gelöschte Mitglieder nach der Bedenkzeit freigeben",
   "cron.seed.member_deleted_release_remark": "Gibt Kontonamen, Kontakttelefonnummern, Anmelde-Mobilnummern und Drittanbieterkonten von Mitgliedern frei, die vor 30 oder mehr Tagen gelöscht wurden, damit sie für eine neue Registrierung genutzt werden können; die Mitgliedsdatensätze bleiben erhalten und können weiterhin aus dem Papierkorb wiederhergestellt werden, wenn die ursprünglichen Werte nicht vergeben sind",
+  "cron.seed.stat_summary_refresh": "Statistikzusammenfassungen aktualisieren",
+  "cron.seed.stat_summary_refresh_remark": "Fasst Anfragestatistiken und Admin-Anmeldungen abgeschlossener Tage zu Tagesdaten zusammen (genutzt von der 30-Tage-Anfrageanalyse und dem Aktivitätstrend im Dashboard)",
   "cron.seed.monitor_alert_evaluate": "Auswertung der Systemalarme",
   "cron.seed.monitor_alert_evaluate_remark": "Wertet Telemetrie- und Host-Regeln aus und treibt den Lebenszyklus der Alarme voran.",
   "cron.seed.ops_retention_cleanup": "Bereinigung historischer Betriebsdaten",

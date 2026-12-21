@@ -43,6 +43,8 @@
   "cron.seed.export_task_process_remark": "领取并处理待执行的租户导出任务",
   "cron.seed.member_deleted_release": "删除会员冷静期释放",
   "cron.seed.member_deleted_release_remark": "释放删除满 30 天的会员的账号名、联系电话、登录手机号和第三方账号，可以重新注册；会员记录保留，原值没被别人用上时仍可在回收站恢复",
+  "cron.seed.stat_summary_refresh": "统计汇总刷新",
+  "cron.seed.stat_summary_refresh_remark": "把已结束的日子的请求统计和后台登录次数汇总成按天的数据（30 天的请求分析和工作台活跃趋势读它）",
   "cron.seed.monitor_alert_evaluate": "系统告警评估",
   "cron.seed.monitor_alert_evaluate_remark": "评估遥测与宿主机规则并推进告警生命周期",
   "cron.seed.ops_retention_cleanup": "运维历史数据清理",

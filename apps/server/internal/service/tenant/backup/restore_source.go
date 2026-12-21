@@ -16,11 +16,16 @@ import (
 //   - 日志和按日志对待的记录、流水（consts.LogTables）：日志谁都删不掉，恢复保留租户现有的，备份里的不再写一遍，可随备份查阅。
 //     恢复时系统新写的记录（取消流程的事件）由 restoreFlowRewrite 追加；
 //   - 进行中的大文件分片上传（attachmentChunkUploadTables）：指向存储里还没合并的分片；
-//   - 管理员登录安全表（adminSecurityRestoreTables）：会话版本、一次性的登录票据。
+//   - 管理员登录安全表（adminSecurityRestoreTables）：会话版本、一次性的登录票据；
+//   - 从日志算出来的按天计数（logDerivedRestoreTables）：日志不回滚，计数跟着保持现状才对得上。
 func restoreKeptTable(table string) bool {
 	return slices.Contains(consts.MemberTables, table) || slices.Contains(consts.LogTables, table) ||
-		slices.Contains(attachmentChunkUploadTables, table) || slices.Contains(adminSecurityRestoreTables, table)
+		slices.Contains(attachmentChunkUploadTables, table) || slices.Contains(adminSecurityRestoreTables, table) ||
+		slices.Contains(logDerivedRestoreTables, table)
 }
+
+// logDerivedRestoreTables 是从日志表算出来的汇总：后台登录日志按天计数（工作台的活跃趋势）。
+var logDerivedRestoreTables = []string{"sys_login_daily"}
 
 // attachmentChunkUploadTables 是进行中的大文件分片上传（续传记录和已收到的分片），恢复时保留租户当前的记录。
 var attachmentChunkUploadTables = []string{"sys_attachment_chunk_upload", "sys_attachment_chunk_part"}

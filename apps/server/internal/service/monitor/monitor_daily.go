@@ -136,14 +136,34 @@ func loadMonitorRequestSourceTx(ctx context.Context, tx gdb.TX, tenantID string,
 	return source, nil
 }
 
-// args 是 monitorRequestSourceSQL 的参数（$1 到 $7）。
+func (s monitorRequestSource) summarized() bool {
+	return s.dayFrom < s.dayTo
+}
+
+// sql 是请求统计的数据来源（作 FROM 子查询或 CTE 用），列和一分钟聚合桶一样，at 是所在时段的开始。没有汇总过的日子时
+// 就是按时段读一分钟聚合桶（数据库把子查询展开，计划和直接查一分钟聚合桶一样）；有时汇总过的日子读按天汇总的明细行
+// （不含合计行），前后两段时段读一分钟聚合桶。两种写法用 args 配套的参数。
+func (s monitorRequestSource) sql() string {
+	if !s.summarized() {
+		return monitorMinuteSourceSQL
+	}
+	return monitorMixedSourceSQL
+}
+
 func (s monitorRequestSource) args(tenantID string) []any {
+	if !s.summarized() {
+		return []any{tenantID, s.lo1, s.hi1}
+	}
 	return []any{tenantID, s.dayFrom, s.dayTo, s.lo1, s.hi1, s.lo2, s.hi2}
 }
 
-// monitorRequestSourceSQL 是请求统计的数据来源（作 FROM 子查询或 CTE 用），列和一分钟聚合桶一样，at 是所在时段的开始：
-// 汇总过的日子读按天汇总的明细行（不含合计行），前后两段时段读一分钟聚合桶。
-var monitorRequestSourceSQL = fmt.Sprintf(`(
+var monitorMinuteSourceSQL = fmt.Sprintf(`(
+	SELECT bucket_at AS at, %[1]s
+	  FROM monitor_request_bucket
+	 WHERE tenant_id = $1 AND bucket_at >= $2 AND bucket_at < $3
+)`, monitorRequestSourceColumns)
+
+var monitorMixedSourceSQL = fmt.Sprintf(`(
 	SELECT d.stat_date::timestamp AT TIME ZONE 'UTC' AS at, %[1]s
 	  FROM monitor_request_daily d
 	 WHERE d.tenant_id = $1 AND d.stat_date >= $2::date AND d.stat_date < $3::date AND d.route <> ''

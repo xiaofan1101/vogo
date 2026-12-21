@@ -579,4 +579,23 @@ Claude 按本方案**一次开发完全部阶段**（用户 2026-12-21 定：不
 
 ### 检查结果
 
-（全量验证跑完后填写。）
+2026-12-22 在一次性库 `vogo_deleted_test_openapi_apps`（独立 PostgreSQL、Redis 容器）上按 CI 的必需检查跑：
+
+| 检查 | 结果 |
+| --- | --- |
+| `gf gen ctrl` 无差异、`TestGeneratedControlsMatchGoFrame` | 通过 |
+| `go vet ./...` | 通过 |
+| `go test ./...` | 通过（`utility/passwordcheck` 的耗时比较在全量并发时失败一次，单独重跑通过，与本次改动无关） |
+| staticcheck | 1 项：`internal/service/monitor/monitor_observability.go` 的 `timeFromGTime` 未使用。基线 `62377fbc1` 上就有，本次没碰这个文件，没改 |
+| 字段目录 `field_catalog.py --check` | 通过 |
+| 前端 oxlint、oxfmt、eslint、stylelint、两端类型检查、后台和官网构建 | 通过 |
+| `pnpm test:unit` | 通过（代码生成页一条测试在全量并发时超时，单独重跑通过，本次没改这个页面） |
+| 连库全量 `test-postgres.sh` | 除 1 项外全部通过：`protection` 包的 `TestNotificationsUseOldContactsOnlyAfterCommitPostgres` 在基线 `62377fbc1` 上用同一个库同样稳定失败，与本次改动无关，没改 |
+| 接口扫测（630 个接口） | 全部调通 |
+| 受限数据库角色测试 `test-postgres-role.sh` | 通过 |
+| 数据库调用点 `sqlperf callsites -strict` | 2019 个调用点全部被连库测试执行过 |
+| `git diff --check` | 通过 |
+
+没跑：`test-embedded-frontends.sh`（会把含开发库口令的 `apps/server/hack/config.yaml` 复制到临时目录；本次不改打包方式）。
+
+浏览器验证（新二进制跑 18888、一次性库装测试数据，不碰 8888 和开发库）：官网开发者中心首页、接口文档、成为开发者、新建应用申请（待审批时不能签发 Token）；后台「API管理 → 应用」显示待审批并完成审批授权；审批后官网应用显示已启用、授权范围、用量和最近调用；「API管理 → 调用日志」页。走查中发现并修了复选框尺寸和子导航高亮两处。测试租户 `vogo-test.localhost` 走 http 时会员登录按设计要求 HTTPS，浏览器验证改用平台租户 `localhost`。没在浏览器里签发 Token（要先配置加密主密钥），签发、轮换、吊销由连库测试和接口扫测覆盖。

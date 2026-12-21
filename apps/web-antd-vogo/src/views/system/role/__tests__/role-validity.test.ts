@@ -97,7 +97,9 @@ function workspaceOf(role: RoleApi.Item): RoleApi.Workspace {
 }
 
 async function mountWorkspace(role: RoleApi.Item) {
-  mocks.get.mockResolvedValue(workspaceOf(role));
+  mocks.get.mockImplementation(async (url: string) =>
+    url === '/admin/role/departments' ? { items: [], total: 0 } : workspaceOf(role),
+  );
   mount(() => h(RoleEdit, { open: true, record: role }));
   await flush();
 }

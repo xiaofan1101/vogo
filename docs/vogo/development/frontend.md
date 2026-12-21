@@ -244,6 +244,7 @@ async function handleOk() {
 - [生成页面挂载测试](../../../apps/web-antd-vogo/src/views/dev/gen/__tests__/generated-controls-page.test.ts) 使用全控件和树形样例。改模板后在 `apps/server` 运行 `VOGO_UPDATE_GOLDEN=1 go test ./internal/service/devtool -run TestGeneratedListPageGoldenIsCurrent`，格式化生成的前端样例并复查对应测试。
 
 - [ReferenceSelect](../../../apps/web-antd-vogo/src/components/reference-select.vue) 用 `table` 指定父表，`tree` 开启逐层加载。单选绑定字符串 ID，`mode="multiple"` 绑定字符串数组，组件负责搜索和回显。
+- 选部门一律用 [DeptTreeSelect](../../../apps/web-antd-vogo/src/components/dept-tree-select.vue)：打开时只取顶层一批，展开时取下一级，每批 100 个、超过时点「更多」；输入关键字后由后端平铺搜索并显示上级路径；已选部门按编号回显名称。`selectable` 让不能选的部门（目录同步的、停用的）显示为禁用，`excludeId` 排除自己和下级，`extraOptions` 放「顶级部门」「未分配部门」这类固定选项，`within` 只列某个部门和它的下级。没有部门查看权限时不请求部门。页面不要一次取全部部门再在本地建树或筛选；「更多筛选」里的部门字段用 `kind: 'dept'`。按上级分批加载的树用 [useLazyTree](../../../apps/web-antd-vogo/src/composables/use-lazy-tree.ts)。
 - [AttachmentUpload](../../../apps/web-antd-vogo/src/components/attachment-upload.vue) 只绑定附件 ID。用 `kind` 区分图片和文件，`multiple` 开启多选。列表用 [AttachmentCell](../../../apps/web-antd-vogo/src/components/attachment-cell.vue) 展示首项及总数。颜色使用 [ColorInput](../../../apps/web-antd-vogo/src/components/color-input.vue)，非空值格式为 `#RRGGBB`。
 
 ## 6. 列表约定（测试检查）

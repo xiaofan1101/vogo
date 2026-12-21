@@ -108,6 +108,7 @@
   "byBase": "Temel kapsam",
   "outside": "Kapsam dışı",
   "selfRecordsOnly": "Yalnızca kendi kayıtları; tüm departmana genişletilmez",
+  "previewListLimit": "{total} departmanın ilk {count} tanesi gösteriliyor",
   "currentAccountScope": "Hesabın geçerli nihai kapsamı",
   "currentNotDraft": "Yukarıda yalnızca bu rol önizlenir; hesabın nihai yetkileri diğer etkin rollere ve hesap düzeyindeki ek departmanlara da bağlıdır.",
   "noDepartment": "Departman atanmadı",

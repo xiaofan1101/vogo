@@ -72,7 +72,7 @@
 | 用户列表里的角色标签 | `r.sort ASC, r.id ASC` | [user_list.go:253](../../../apps/server/internal/service/system/user/user_list.go) | 随 `admin_role` 的决定 |
 | 角色列表（用户编辑页、身份源页的角色选项也取自这里） | `r.sort ASC, r.id ASC` | [role.go:163](../../../apps/server/internal/service/system/role/role.go) | 随 `admin_role` 的决定 |
 | 岗位列表（用户编辑页的岗位选项也取自这里） | `sort ASC, id ASC` | [post.go:71](../../../apps/server/internal/service/system/org/post.go) | 保留 |
-| 部门树、角色数据范围的部门树 | `sort, id` | [dept.go:77](../../../apps/server/internal/service/system/org/dept.go)、[role_permissions.go:264](../../../apps/server/internal/service/system/role/role_permissions.go) | 保留 |
+| 部门树、角色数据范围的部门树 | `sort, id`（按上级分批取，每批 100 个；搜索和回显按 `level, sort, id`） | [dept_list.go](../../../apps/server/internal/service/system/org/dept_list.go)（角色授权的部门共用同一查询） | 保留 |
 | 菜单、角色权限的菜单树、订阅页模块 | `sort, id` | [menu.go:169](../../../apps/server/internal/service/system/menu/menu.go)、[role_permissions.go:205](../../../apps/server/internal/service/system/role/role_permissions.go)、[tenant_subscription.go:151](../../../apps/server/internal/service/tenant/tenant_subscription.go) | 保留 |
 | 字典类型列表、字典导入导出 | `sort, id` | [dict_type.go:59](../../../apps/server/internal/service/system/dict/dict_type.go)、[dict_transfer.go:51](../../../apps/server/internal/service/system/dict/dict_transfer.go) | 随 `sys_dict_type` 的决定 |
 | 字典数据列表、下拉选项、字典导入导出 | `sort, id` | [dict_data.go:68](../../../apps/server/internal/service/system/dict/dict_data.go)、[dict_options.go:145](../../../apps/server/internal/service/system/dict/dict_options.go)、[dict_transfer.go:63](../../../apps/server/internal/service/system/dict/dict_transfer.go) | 保留 |

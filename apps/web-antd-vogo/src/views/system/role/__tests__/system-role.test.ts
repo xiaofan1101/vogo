@@ -48,31 +48,48 @@ const role: RoleApi.Item = {
 
 const preview = {
   account: 'alice',
-  currentDeptIds: [],
   currentScope: 4,
+  departmentTotal: 3,
+  departments: [
+    { id: '10', name: '研发部', reason: 'extra' },
+    { id: '11', name: '前端组', reason: 'extra' },
+    { id: '12', name: '市场部', reason: 'base' },
+  ],
   deptId: '12',
-  proposedDeptIds: ['10', '11', '12'],
+  deptName: '市场部',
+  proposedDeptTotal: 3,
   proposedScope: 2,
   selfIncluded: true,
   userId: '1',
 };
 
+const departments = [
+  { assignable: true, hasChildren: true, id: '10', name: '研发部', pid: '0' },
+  { assignable: true, hasChildren: false, id: '11', name: '前端组', pid: '10' },
+  { assignable: true, hasChildren: false, id: '12', name: '市场部', pid: '0' },
+];
+// 角色授权的部门按上级分批取，或按编号回显。
+function departmentPage(params: { ids?: string[]; pid?: string }) {
+  const items = params.ids
+    ? departments.filter((dept) => params.ids!.includes(dept.id))
+    : departments.filter((dept) => dept.pid === (params.pid ?? '0'));
+  return { items, total: items.length };
+}
+
 async function openDataTab(current: Partial<RoleApi.Item> = {}) {
-  mocks.get.mockResolvedValue({
+  const workspace = {
     apis: [],
     canGrantAllData: true,
     catalogVersion: 'catalog-v1',
-    departments: [
-      { assignable: true, id: '10', name: '研发部', pid: '0' },
-      { assignable: true, id: '11', name: '前端组', pid: '10' },
-      { assignable: true, id: '12', name: '市场部', pid: '0' },
-    ],
     fields: [],
     menuIds: [],
     menus: [],
     role: { ...role, ...current },
     version: 'role-v1',
-  });
+  };
+  mocks.get.mockImplementation(async (url: string, config?: { params: { ids?: string[] } }) =>
+    url === '/admin/role/departments' ? departmentPage(config?.params ?? {}) : workspace,
+  );
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({ render: () => h(RoleEdit, { open: true, record: role }) });
@@ -99,6 +116,14 @@ function department(name: string) {
   return [...document.querySelectorAll<HTMLElement>('.department-row')].find((row) =>
     row.textContent?.includes(name),
   )!;
+}
+
+async function expandDepartment(name: string) {
+  [...document.querySelectorAll<HTMLElement>('.department-tree .ant-tree-treenode')]
+    .find((node) => node.textContent?.includes(name))!
+    .querySelector<HTMLElement>('.ant-tree-switcher')!
+    .click();
+  await flush();
 }
 
 async function checkDepartment(name: string) {
@@ -140,6 +165,14 @@ describe('role data scope', () => {
 
     clickScope(2);
     await flush();
+    // 先只取顶层部门，展开时才取下级。
+    expect(department('研发部')).toBeDefined();
+    expect(department('前端组')).toBeUndefined();
+    await expandDepartment('研发部');
+    expect(mocks.get).toHaveBeenCalledWith('/admin/role/departments', {
+      params: { page: 1, pageSize: 100, pid: '10' },
+      paramsSerializer: 'brackets',
+    });
     // 先勾子部门再勾上级：上级已包含子部门，只保存上级。
     await checkDepartment('前端组');
     await checkDepartment('研发部');
@@ -152,6 +185,7 @@ describe('role data scope', () => {
       expect(previewRequests().at(-1)?.[1]).toEqual({
         dataScope: 2,
         deptIds: ['10'],
+        includeOutside: false,
         userId: undefined,
       }),
     );
@@ -159,6 +193,14 @@ describe('role data scope', () => {
       expect(document.querySelector('.preview-result strong')?.textContent).toBe('3'),
     );
     expect(document.body.textContent).toContain('role-permissions.currentNotDraft');
+    const rows = [...document.querySelectorAll('.scope-preview-rows > div')].map((row) =>
+      row.textContent?.trim(),
+    );
+    expect(rows).toEqual([
+      '研发部role-permissions.byExtra',
+      '前端组role-permissions.byExtra',
+      '市场部role-permissions.byBase',
+    ]);
 
     await save();
     expect(savedRole()).toEqual(

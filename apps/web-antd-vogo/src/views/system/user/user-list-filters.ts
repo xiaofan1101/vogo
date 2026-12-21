@@ -11,9 +11,8 @@ import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 
 type Options = Ref<{ label: string; value: string }[]>;
 
-/** 用户列表「更多筛选」的字段：部门、角色、岗位按查看权限出现，邮箱和手机号按字段权限出现。 */
+/** 用户列表「更多筛选」的字段：部门、角色、岗位按查看权限出现，邮箱和手机号按字段权限出现；部门用分批加载的部门选择框。 */
 export function useUserFilterFields(source: {
-  deptOptions: Options;
   postOptions: Options;
   roleOptions: Options;
   searchableFields: Ref<string[]>;
@@ -25,8 +24,7 @@ export function useUserFilterFields(source: {
         {
           key: 'deptId',
           label: $t('listFilter.department'),
-          kind: 'select',
-          options: source.deptOptions.value,
+          kind: 'dept',
         },
         {
           key: 'roleId',
@@ -71,7 +69,7 @@ export function useUserFilterFields(source: {
             options: source.postOptions.value,
           };
         if (field.key === 'filter.deptScopeId' && hasAccessByCodes(['system:dept:list']))
-          return { ...field, kind: 'select', options: source.deptOptions.value };
+          return { ...field, kind: 'dept' };
         return field;
       },
     ),

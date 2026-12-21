@@ -7,13 +7,13 @@ import { message } from 'ant-design-vue';
 
 import { addRoleMembersApi } from '#/api/system/role';
 import { resetUserPasswordApi, setUserDeptApi } from '#/api/system/user';
+import DeptTreeSelect from '#/components/dept-tree-select.vue';
 import { $t } from '#/locales';
 import { StepUpInterrupted } from '#/utils/response-error-code';
 
 defineOptions({ name: 'UserBatchActions' });
 
 const props = defineProps<{
-  deptOptions: SelectOption[];
   roleOptions: SelectOption[];
   selectedIds: string[];
 }>();
@@ -50,10 +50,7 @@ const title = computed(() => {
   if (action.value === 'role') return $t('system.texts.batchAssignRole');
   return $t('system.texts.batchResetPassword');
 });
-const deptChoices = computed(() => [
-  { label: $t('system.texts.unassignedDept'), value: '0' },
-  ...props.deptOptions,
-]);
+const unassignedOption = computed(() => [{ label: $t('system.texts.unassignedDept'), value: '0' }]);
 
 function start(next: BatchAction) {
   deptId.value = undefined;
@@ -125,12 +122,10 @@ async function handleSubmit() {
       </p>
       <a-form layout="vertical">
         <a-form-item v-if="action === 'dept'" :label="$t('system.texts.department')" required>
-          <a-select
+          <DeptTreeSelect
             v-model:value="deptId"
-            :options="deptChoices"
-            option-filter-prop="label"
+            :extra-options="unassignedOption"
             :placeholder="$t('system.texts.selectADepartment')"
-            show-search
           />
         </a-form-item>
         <a-form-item

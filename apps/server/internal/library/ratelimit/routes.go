@@ -158,10 +158,9 @@ var routeClasses = map[string]Class{
 	// 高成本只读：签名链接，文件管理和发票每次打开文件时签一次。
 	"GET /api/v1/admin/attachment/sign-url": ClassAdminCostlyRead,
 
-	// 大结果只读：不分页、一次返回上千行或整棵树。组织单元最多 2 万行；部门列表返回整棵部门树（每个租户最多 2 万个部门）；
-	// 角色权限工作台含全部菜单、部门和字段权限目录。
+	// 大结果只读：不分页、一次返回上千行或整棵树。组织单元最多 2 万行；角色权限工作台含全部菜单和字段权限目录。
+	// 部门列表和角色授权的部门按上级分批返回（每批最多 100 个），按普通只读计。
 	"GET /api/v1/admin/identity-source/organization-units": ClassAdminBulkRead,
-	"GET /api/v1/admin/dept/list":                          ClassAdminBulkRead,
 	"GET /api/v1/admin/role/workspace":                     ClassAdminBulkRead,
 	// 发布详情一次解码本次与上一版两份完整快照（各最多 8MiB）并计算差异。
 	"GET /api/v1/admin/config-center/releases/detail": ClassAdminBulkRead,

@@ -9,7 +9,8 @@ export type ListFilterValues = Record<string, ListFilterValue>;
 export interface ListFilterField {
   key: string;
   label: string;
-  kind?: 'calendar-range' | 'date-range' | 'number-range' | 'select' | 'text';
+  /** dept 用部门选择框按上级分批选部门，不预先读出全部部门。 */
+  kind?: 'calendar-range' | 'date-range' | 'dept' | 'number-range' | 'select' | 'text';
   group?: 'audit' | 'business';
   integer?: boolean;
   toKey?: string;

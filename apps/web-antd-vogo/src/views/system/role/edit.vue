@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import type { AsyncComponentLoader, Component } from 'vue';
 
-import type { PermissionChange, PermissionDraft, PermissionSection } from './permission-draft';
+import type {
+  DeptIndex,
+  PermissionChange,
+  PermissionDraft,
+  PermissionSection,
+} from './permission-draft';
 
 import type { RoleApi } from '#/api/system/role';
 
@@ -22,8 +27,10 @@ import { IconifyIcon } from '@vben/icons';
 import { message, Modal, Spin, theme } from 'ant-design-vue';
 import dayjs from 'dayjs';
 
+import { DEPT_PAGE_SIZE } from '#/api/system/dept';
 import {
   createRolePermissionsApi,
+  getRoleDepartmentsApi,
   getRoleWorkspaceApi,
   updateRolePermissionsApi,
 } from '#/api/system/role';
@@ -110,7 +117,7 @@ function clone<T>(value: T): T {
 }
 const changes = computed(() =>
   workspace.value && draft.value && baseline.value
-    ? permissionChanges(baseline.value, draft.value, workspace.value)
+    ? permissionChanges(baseline.value, draft.value, workspace.value, departments.value)
     : [],
 );
 const protectedRole = computed(() => workspace.value?.role.code === 'superadmin');
@@ -142,7 +149,40 @@ function discard() {
 }
 function revert(change: PermissionChange) {
   if (draft.value && baseline.value && workspace.value)
-    update(revertPermissionChange(draft.value, baseline.value, change, workspace.value));
+    update(
+      revertPermissionChange(
+        draft.value,
+        baseline.value,
+        change,
+        workspace.value,
+        departments.value,
+      ),
+    );
+}
+// 已见过的部门（名称和上级）：数据权限页按上级分批取部门，角色已选的部门打开时按编号回显，
+// 用于显示变更和去掉已被上级包含的部门。
+const departments = ref<DeptIndex>(new Map());
+function rememberDepartments(entries: DeptIndex) {
+  departments.value = new Map([...departments.value, ...entries]);
+}
+async function echoDepartments(ids: string[], current: number) {
+  for (let i = 0; i < ids.length; i += DEPT_PAGE_SIZE) {
+    try {
+      const data = await getRoleDepartmentsApi({ ids: ids.slice(i, i + DEPT_PAGE_SIZE) });
+      if (current !== sequence) return;
+      rememberDepartments(
+        new Map(
+          data.items.map((item) => [
+            item.id,
+            { ancestors: (item.treePath ?? []).map((node) => node.id), name: item.name },
+          ]),
+        ),
+      );
+    } catch {
+      // 请求层已提示；没取到名称的部门在变更里显示部门 ID。
+      if (current !== sequence) return;
+    }
+  }
 }
 let sequence = 0;
 async function load() {
@@ -161,6 +201,10 @@ async function load() {
     draft.value = source
       ? copyDraftFromWorkspace(source, $t('system.texts.copyNameSuffix'))
       : clone(baseline.value);
+    void echoDepartments(
+      [...new Set([...baseline.value.deptIds, ...draft.value.deptIds])],
+      current,
+    );
     history.value = [];
     conflict.value = false;
   } catch {
@@ -176,6 +220,7 @@ watch(
       tab.value = 'basic';
       previewOpen.value = false;
       workspace.value = undefined;
+      departments.value = new Map();
       baseline.value = undefined;
       draft.value = undefined;
       void load();
@@ -283,13 +328,19 @@ async function reloadAfterConflict() {
   const previousBaseline = clone(baseline.value);
   const previousWorkspace = workspace.value;
   const savedDraft = clone(draft.value);
-  const edits = permissionChanges(previousBaseline, savedDraft, previousWorkspace);
+  const edits = permissionChanges(
+    previousBaseline,
+    savedDraft,
+    previousWorkspace,
+    departments.value,
+  );
   const fresh = await getRoleWorkspaceApi(props.record?.id);
   workspace.value = fresh;
   baseline.value = draftFromWorkspace(fresh);
   // Reapply only individually changed values; unrelated newer permissions survive.
   let merged = clone(baseline.value);
-  for (const change of edits) merged = revertPermissionChange(merged, savedDraft, change, fresh);
+  for (const change of edits)
+    merged = revertPermissionChange(merged, savedDraft, change, fresh, departments.value);
   draft.value = merged;
   history.value = [];
   conflict.value = false;
@@ -467,12 +518,13 @@ function changeValue(change: PermissionChange, value: string) {
             />
             <DataPermissions
               v-else-if="tab === 'data'"
-              :departments="workspace.departments"
+              :departments="departments"
               :scope="draft.dataScope"
               :dept-ids="draft.deptIds"
               :can-grant-all="workspace.canGrantAllData"
               :disabled="protectedRole || saving"
               @change="(dataScope, deptIds) => update({ dataScope, deptIds })"
+              @departments="rememberDepartments"
             />
             <FieldPermissions
               v-else-if="tab === 'fields'"

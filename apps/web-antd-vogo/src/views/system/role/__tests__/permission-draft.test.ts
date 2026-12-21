@@ -37,11 +37,12 @@ describe('role permission drafts', () => {
   it('reduces redundant descendant department selections', () => {
     expect(
       normalizeDepartments(
-        ['2', '3'],
-        [
-          { id: '2', pid: '0', name: 'Parent', assignable: true },
-          { id: '3', pid: '2', name: 'Child', assignable: true },
-        ],
+        ['2', '3', '4'],
+        new Map([
+          ['2', { ancestors: [], name: 'Parent' }],
+          ['3', { ancestors: ['2'], name: 'Child' }],
+          ['4', { ancestors: ['2', '3'], name: 'Grandchild' }],
+        ]),
       ),
     ).toEqual(['2']);
   });

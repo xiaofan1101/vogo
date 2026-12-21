@@ -89,7 +89,6 @@ function workspaceOf(role: RoleApi.Item): RoleApi.Workspace {
     apis: [],
     canGrantAllData: true,
     catalogVersion: 'catalog-v1',
-    departments: [{ assignable: true, id: '10', name: '研发部', pid: '0' }],
     fields: [],
     menuIds: [],
     menus: [],

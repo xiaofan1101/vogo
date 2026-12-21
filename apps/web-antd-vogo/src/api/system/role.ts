@@ -80,11 +80,22 @@ export namespace RoleApi {
     reason: string;
     readOnly: boolean;
   }
+  /** 角色授权里可选的部门；assignable 表示部门连同全部下级都在操作人范围内，可以授出。 */
   export interface PermissionDept {
     id: string;
     pid: string;
     name: string;
     assignable: boolean;
+    hasChildren: boolean;
+    /** 搜索和按编号查询时返回：操作人能看到的各级上级，从顶层到直接上级。 */
+    treePath?: { id: string; name: string }[];
+  }
+  export interface DepartmentParams {
+    pid?: string;
+    ids?: string[];
+    keyword?: string;
+    page?: number;
+    pageSize?: number;
   }
   /** 开放 API；serviceName、name 由服务端按界面语言翻译或选好。 */
   export interface OpenAPI {
@@ -106,7 +117,6 @@ export namespace RoleApi {
     version: string;
     catalogVersion: string;
     menus: PermissionMenu[];
-    departments: PermissionDept[];
     fields: FieldPermissionResource[];
     apis: OpenAPI[];
   }
@@ -153,21 +163,45 @@ export async function updateRolePermissionsApi(data: UpdatePayload<RoleApi.EditP
   return stepUpPost('/admin/role/permissions/update', data);
 }
 
+/** 角色授权按上级分批查询可授权的部门 */
+export function getRoleDepartmentsApi(params: RoleApi.DepartmentParams) {
+  return requestClient.get<{ items: RoleApi.PermissionDept[]; total: number }>(
+    '/admin/role/departments',
+    { params, paramsSerializer: 'brackets' },
+  );
+}
+
+/** 预览里的部门：tenant 全部数据，base 按基础范围，extra 按补充部门，outside 不在范围内。 */
+export interface RoleScopePreviewDept {
+  id: string;
+  name: string;
+  reason: 'base' | 'extra' | 'outside' | 'tenant';
+}
+/** 只返回部门数和按排序的前 100 个部门，不返回部门的完整编号集合。 */
 export interface RoleScopePreview {
   userId: string;
   account: string;
   /** 账号所属部门；操作人看不到所属部门字段时为空串，"0" 表示未分配部门。 */
   deptId: string;
+  /** 账号所属部门的名称；部门不在操作人范围内时为空串。 */
+  deptName: string;
   currentScope: number;
-  currentDeptIds: string[];
   proposedScope: number;
-  proposedDeptIds: string[];
+  /** 角色生效后能看到的部门数，只算操作人范围内的。 */
+  proposedDeptTotal: number;
+  departments: RoleScopePreviewDept[];
+  /** departments 所属清单的总数。 */
+  departmentTotal: number;
   selfIncluded: boolean;
 }
-export function previewRoleScopeApi(dataScope: number, deptIds: string[], userId?: string) {
+export function previewRoleScopeApi(
+  dataScope: number,
+  deptIds: string[],
+  options: { includeOutside?: boolean; userId?: string } = {},
+) {
   return requestClient.post<RoleScopePreview>('/admin/role/scope-preview', {
     dataScope,
     deptIds,
-    userId,
+    ...options,
   });
 }

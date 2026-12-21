@@ -242,7 +242,8 @@ func sysSortDeptCase(c *caseCtx, req *request) {
 	create := func(pid string) string {
 		name := sysUnique("排序巡检")
 		c.call("POST /admin/dept/create", c.env().platform, request{body: map[string]any{"name": name, "pid": pid, "status": sysStatusEnabled}})
-		tree := c.call("GET /admin/dept/list", c.env().platform, request{})
+		// 部门列表按上级分批返回，下级不在顶层一批里，按名称搜索找回新建的部门。
+		tree := c.call("GET /admin/dept/list", c.env().platform, request{query: map[string]any{"keyword": name}})
 		return sysStr(sysFindRow(tree.Data, "name", name)["id"])
 	}
 	pid := create("0")

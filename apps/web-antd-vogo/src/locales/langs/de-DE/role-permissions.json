@@ -108,6 +108,7 @@
   "byBase": "Basisbereich",
   "outside": "Außerhalb des Bereichs",
   "selfRecordsOnly": "Nur eigene Datensätze, keine Ausweitung auf die gesamte Abteilung",
+  "previewListLimit": "Es werden die ersten {count} von {total} Abteilungen angezeigt",
   "currentAccountScope": "Aktueller effektiver Bereich des Kontos",
   "currentNotDraft": "Oben wird nur diese Rolle in der Vorschau gezeigt; die effektiven Berechtigungen des Kontos hängen zusätzlich von anderen gültigen Rollen und den ergänzten Abteilungen des Kontos ab.",
   "noDepartment": "Keine Abteilung zugewiesen",

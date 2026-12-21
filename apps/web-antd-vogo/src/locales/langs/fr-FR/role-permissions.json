@@ -108,6 +108,7 @@
   "byBase": "Périmètre de base",
   "outside": "Hors périmètre",
   "selfRecordsOnly": "Uniquement ses propres enregistrements, sans extension à tout le département",
+  "previewListLimit": "Affichage des {count} premiers services sur {total}",
   "currentAccountScope": "Périmètre effectif actuel du compte",
   "currentNotDraft": "Ce qui précède ne prévisualise que ce rôle ; les autorisations effectives du compte dépendent aussi de ses autres rôles actifs et des départements supplémentaires du compte.",
   "noDepartment": "Aucun département attribué",

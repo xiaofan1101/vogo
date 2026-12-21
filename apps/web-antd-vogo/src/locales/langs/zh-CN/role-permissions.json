@@ -108,6 +108,7 @@
   "byBase": "基础范围",
   "outside": "范围外",
   "selfRecordsOnly": "仅本人记录，不扩大到整个部门",
+  "previewListLimit": "只列出前 {count} 个部门，共 {total} 个",
   "currentAccountScope": "账号当前最终范围",
   "currentNotDraft": "上方只预览此角色；账号最终权限还取决于其他有效角色和账号补充部门。",
   "noDepartment": "未分配部门",

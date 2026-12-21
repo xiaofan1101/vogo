@@ -108,6 +108,7 @@
   "byBase": "기본 범위",
   "outside": "범위 밖",
   "selfRecordsOnly": "본인 레코드만, 부서 전체로 확대하지 않음",
+  "previewListLimit": "전체 {total}개 중 처음 {count}개 부서만 표시합니다",
   "currentAccountScope": "계정의 현재 최종 범위",
   "currentNotDraft": "위에서는 이 역할만 미리 봅니다. 계정의 최종 권한은 다른 유효 역할과 계정 추가 부서에도 따라 달라집니다.",
   "noDepartment": "부서 미배정",

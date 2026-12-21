@@ -73,6 +73,7 @@
     "GET /admin/queue/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/queue/overview": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/reference/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/role/departments": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/server-center/encryption/status": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/server-center/nodes": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/storage-config/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -31014,22 +31015,25 @@
       "inputs": {},
       "operation": "system.dept.GetList",
       "outputs": {
-        "[].createdAt": "system:dept.createdAt",
-        "[].createdBy": "system:dept.createdBy",
-        "[].createdByName": "system:dept.createdByName",
-        "[].identitySourceId": "system:dept.identitySourceId",
-        "[].leaderUserId": "system:dept.leaderUserId",
-        "[].leaderUserName": "system:dept.leaderUserName",
-        "[].name": "system:dept.name",
-        "[].remark": "system:dept.remark",
-        "[].sort": "system:dept.sort",
-        "[].status": "system:dept.status",
-        "[].updatedAt": "system:dept.updatedAt",
-        "[].updatedBy": "system:dept.updatedBy",
-        "[].updatedByName": "system:dept.updatedByName"
+        "items[].createdAt": "system:dept.createdAt",
+        "items[].createdBy": "system:dept.createdBy",
+        "items[].createdByName": "system:dept.createdByName",
+        "items[].identitySourceId": "system:dept.identitySourceId",
+        "items[].leaderUserId": "system:dept.leaderUserId",
+        "items[].leaderUserName": "system:dept.leaderUserName",
+        "items[].name": "system:dept.name",
+        "items[].remark": "system:dept.remark",
+        "items[].sort": "system:dept.sort",
+        "items[].status": "system:dept.status",
+        "items[].treePath[].name": "system:dept.name",
+        "items[].updatedAt": "system:dept.updatedAt",
+        "items[].updatedBy": "system:dept.updatedBy",
+        "items[].updatedByName": "system:dept.updatedByName"
       },
-      "queries": {},
-      "recordKey": "",
+      "queries": {
+        "status": "system:dept.status"
+      },
+      "recordKey": "ids",
       "resource": "system:dept"
     },
     "GET /admin/dict-data/list": {

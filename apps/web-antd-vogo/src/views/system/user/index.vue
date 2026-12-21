@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import type { TablePaginationConfig } from 'ant-design-vue';
 
-import type { DeptApi } from '#/api/system/dept';
 import type { UserApi } from '#/api/system/user';
 import type { ListFilterValues } from '#/utils/list-filters';
 
@@ -15,7 +14,6 @@ import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { getDeptListApi } from '#/api/system/dept';
 import { getPostListApi } from '#/api/system/post';
 import { getRoleListApi } from '#/api/system/role';
 import {
@@ -67,13 +65,11 @@ const { listExport, setListExport } = useListExport();
 const { hasAccessByCodes } = useAccess();
 // 导出任务要求同时具备创建导出任务和导出用户两个权限，与服务端校验一致。
 const { canView, ready: fieldsReady } = useFieldAccess('system:user');
-const deptOptions = ref<{ label: string; value: string }[]>([]);
 const postOptions = ref<{ label: string; value: string }[]>([]);
 const roleOptions = ref<{ label: string; value: string }[]>([]);
 const searchableFields = ref<string[]>([]);
 const extraFilters = reactive<ListFilterValues>({});
 const { completeFilterFields } = useUserFilterFields({
-  deptOptions,
   postOptions,
   roleOptions,
   searchableFields,
@@ -435,23 +431,8 @@ function loadRouteAccount() {
 watch(() => [route.name, route.query.userId, fieldsReady.value], loadRouteAccount);
 onMounted(loadRouteAccount);
 
-function flattenDepartments(
-  items: DeptApi.Item[],
-  prefix = '',
-): { label: string; value: string }[] {
-  return items.flatMap((item) => [
-    { label: `${prefix}${item.name}`, value: item.id },
-    ...flattenDepartments(item.children || [], `${prefix}${item.name} / `),
-  ]);
-}
 async function loadSearchOptions() {
   const requests: Promise<void>[] = [];
-  if (hasAccessByCodes(['system:dept:list']))
-    requests.push(
-      getDeptListApi().then((items) => {
-        deptOptions.value = flattenDepartments(items);
-      }),
-    );
   if (hasAccessByCodes(['system:role:list']))
     requests.push(
       getRoleListApi({ page: 1, pageSize: 1000 }).then((data) => {
@@ -678,7 +659,6 @@ function rowActions(record: UserApi.Item) {
         @success="handleBatchSuccess"
       />
       <UserBatchActions
-        :dept-options="deptOptions"
         :role-options="roleOptions"
         :selected-ids="batchSelectedIds"
         @success="handleBatchSuccess"

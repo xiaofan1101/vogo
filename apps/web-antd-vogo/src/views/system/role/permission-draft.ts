@@ -125,11 +125,24 @@ export function grantPages(
   return result;
 }
 
-export function normalizeDepartments(ids: string[], departments: RoleApi.PermissionDept[]) {
+/** 角色授权里见过的部门：名称和操作人能看到的各级上级（从顶层到直接上级）。部门按上级分批取，没取到的部门不在里面。 */
+export interface DeptInfo {
+  ancestors: string[];
+  name: string;
+}
+export type DeptIndex = ReadonlyMap<string, DeptInfo>;
+
+/** 补充部门包含全部下级：已经选了上级的部门不再单独保存。 */
+export function normalizeDepartments(ids: string[], departments: DeptIndex) {
   const selected = new Set(ids);
-  for (const id of ids)
-    for (const child of descendants(id, departments)) if (child !== id) selected.delete(child);
-  return [...selected].toSorted();
+  return [...selected]
+    .filter((id) => !departments.get(id)?.ancestors.some((ancestor) => selected.has(ancestor)))
+    .toSorted();
+}
+
+/** 部门的某个上级已被选为补充部门时，它随上级生效。 */
+export function inheritedDepartment(id: string, deptIds: string[], departments: DeptIndex) {
+  return !!departments.get(id)?.ancestors.some((ancestor) => deptIds.includes(ancestor));
 }
 
 function fieldMap(values: string[]) {
@@ -145,6 +158,7 @@ export function permissionChanges(
   before: PermissionDraft,
   after: PermissionDraft,
   workspace: RoleApi.Workspace,
+  departments: DeptIndex,
 ): PermissionChange[] {
   const changes: PermissionChange[] = [];
   const add = (section: PermissionSection, key: string, label: string, a: string, b: string) => {
@@ -171,13 +185,14 @@ export function permissionChanges(
     );
   }
   add('data', 'dataScope', 'dataScope', String(before.dataScope), String(after.dataScope));
-  for (const dept of workspace.departments) {
+  // 部门按上级分批取，只比较两边选过的部门；名称还没取到时先显示部门 ID。
+  for (const id of [...new Set([...before.deptIds, ...after.deptIds])].toSorted()) {
     add(
       'data',
-      dept.id,
-      dept.name,
-      String(before.deptIds.includes(dept.id)),
-      String(after.deptIds.includes(dept.id)),
+      id,
+      departments.get(id)?.name ?? id,
+      String(before.deptIds.includes(id)),
+      String(after.deptIds.includes(id)),
     );
   }
   const a = fieldMap(before.fieldPermissions);
@@ -210,6 +225,7 @@ export function revertPermissionChange(
   baseline: PermissionDraft,
   change: PermissionChange,
   workspace: RoleApi.Workspace,
+  departments: DeptIndex,
 ) {
   const result: PermissionDraft = JSON.parse(JSON.stringify(draft));
   const restore = (key: 'apiPermissions' | 'deptIds' | 'menuIds') => {
@@ -235,7 +251,7 @@ export function revertPermissionChange(
     if (change.key === 'dataScope') result.dataScope = baseline.dataScope;
     else {
       restore('deptIds');
-      result.deptIds = normalizeDepartments(result.deptIds, workspace.departments);
+      result.deptIds = normalizeDepartments(result.deptIds, departments);
     }
   } else Object.assign(result, { [change.key]: baseline[change.key as keyof PermissionDraft] });
   return result;

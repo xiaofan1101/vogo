@@ -46,12 +46,12 @@ func identitySyncItemsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, 
 	hr := (directory.Config{Kind: source.Kind}).DataOnly()
 	identities := identityAccountsInScope(ctx, tx, dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Fields("external_id").
 		Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: source.Id}), scope, hr)
-	units := identityOrgUnitsInScope(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Fields("external_id").
-		Where(do.AdminIdentityOrgUnit{TenantId: tenant, SourceId: source.Id}), scope)
+	units := identityOrgUnitsInScope(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).As("o").Fields("o.external_id").
+		Where("o.tenant_id", tenant).Where("o.source_id", source.Id), scope)
 	return query.Where("((object_type = 'user' AND external_id IN (?)) OR (object_type = 'department' AND external_id IN (?)))", identities, units)
 }
 
-// identityOrgUnitsInScope 组织单元只保留映射到操作人可见部门的，可见部门与部门列表一致：范围内的部门加上自己所在的部门。
+// identityOrgUnitsInScope 组织单元（别名 o）只保留映射到操作人可见部门的，可见部门与部门列表一致：范围内的部门加上自己所在的部门。
 func identityOrgUnitsInScope(query *gdb.Model, scope systemaccess.DataScopeContext) *gdb.Model {
 	if scope.Scope == systemaccess.DataScopeAll {
 		return query
@@ -60,7 +60,7 @@ func identityOrgUnitsInScope(query *gdb.Model, scope systemaccess.DataScopeConte
 	if len(depts) == 0 {
 		return query.Where("1 = 0")
 	}
-	return query.WhereIn("dept_id", depts)
+	return query.WhereIn("o.dept_id", depts)
 }
 
 // identityAccountNames 外部用户名、显示名就是账号的用户名、姓名，按操作人对这两个字段的权限输出；

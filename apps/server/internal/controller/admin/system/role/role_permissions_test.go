@@ -10,7 +10,7 @@ import (
 func TestRoleWorkspaceEmptyCatalogsSerializeAsArrays(t *testing.T) {
 	for _, output := range []*model.RolePermissionWorkspace{
 		{},
-		{Menus: []model.RolePermissionMenu{}, Fields: []model.FieldPermissionResource{}, APIs: []model.OpenAPIPermission{}, Departments: []model.RolePermissionDept{}},
+		{Menus: []model.RolePermissionMenu{}, Fields: []model.FieldPermissionResource{}, APIs: []model.OpenAPIPermission{}},
 	} {
 		res, err := RoleWorkspaceResponse(output)
 		if err != nil {
@@ -24,7 +24,7 @@ func TestRoleWorkspaceEmptyCatalogsSerializeAsArrays(t *testing.T) {
 		if err := json.Unmarshal(raw, &document); err != nil {
 			t.Fatal(err)
 		}
-		for _, key := range []string{"menuIds", "menus", "fields", "apis", "departments"} {
+		for _, key := range []string{"menuIds", "menus", "fields", "apis"} {
 			if string(document[key]) != "[]" {
 				t.Errorf("empty workspace %s must be [], got %s", key, document[key])
 			}

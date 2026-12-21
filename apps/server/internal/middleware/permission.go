@@ -164,6 +164,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/open-api/tokens/rotate": {codes: []string{"open-api:token:manage"}},
 	"POST /admin/open-api/tokens/delete": {codes: []string{"open-api:token:manage"}},
 	"GET /admin/role/workspace":          {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
+	"GET /admin/role/departments":        {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
 
 	"POST /admin/role/permissions/create": {codes: []string{"system:role:add"}},
 	"POST /admin/role/permissions/update": {codes: []string{"system:role:edit"}},
@@ -257,8 +258,8 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/config-center/namespaces/update": {codes: []string{"config-center:namespace:manage"}},
 	"POST /admin/config-center/namespaces/delete": {codes: []string{"config-center:namespace:manage"}},
 	// 配置工作台每次加载命名空间都要读本集群关联的共享命名空间，只有查看配置权限的角色也要能读。
-	"GET /admin/config-center/namespace-links":    {codes: []string{"config-center:shared:manage", "config-center:item:list"}},
-	"GET /admin/config-center/public-namespaces":  {codes: []string{"config-center:shared:manage"}},
+	"GET /admin/config-center/namespace-links":   {codes: []string{"config-center:shared:manage", "config-center:item:list"}},
+	"GET /admin/config-center/public-namespaces": {codes: []string{"config-center:shared:manage"}},
 
 	"POST /admin/config-center/namespace-links/create": {codes: []string{"config-center:shared:manage"}},
 	"POST /admin/config-center/namespace-links/update": {codes: []string{"config-center:shared:manage"}},

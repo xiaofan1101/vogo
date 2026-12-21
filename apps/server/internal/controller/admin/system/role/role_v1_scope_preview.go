@@ -10,7 +10,7 @@ import (
 )
 
 func (c *ControllerV1) ScopePreview(ctx context.Context, req *v1.ScopePreviewReq) (*v1.ScopePreviewRes, error) {
-	output, err := c.roleSvc.ScopePreview(ctx, model.RoleScopePreviewInput{UserId: req.UserId, DataScope: req.DataScope, DeptIds: req.DeptIds})
+	output, err := c.roleSvc.ScopePreview(ctx, model.RoleScopePreviewInput{UserId: req.UserId, DataScope: req.DataScope, DeptIds: req.DeptIds, IncludeOutside: req.IncludeOutside})
 	if err != nil {
 		return nil, err
 	}

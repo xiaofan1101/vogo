@@ -108,6 +108,7 @@
   "byBase": "基礎範圍",
   "outside": "範圍外",
   "selfRecordsOnly": "僅本人紀錄，不擴大到整個部門",
+  "previewListLimit": "只列出前 {count} 個部門，共 {total} 個",
   "currentAccountScope": "帳號目前的最終範圍",
   "currentNotDraft": "上方只預覽此角色；帳號的最終權限還取決於其他有效角色和帳號的額外部門。",
   "noDepartment": "未分配部門",

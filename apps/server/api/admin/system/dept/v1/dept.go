@@ -18,7 +18,14 @@ type Item struct {
 	Status         int    `json:"status"`
 	Sort           int    `json:"sort"`
 	Remark         string `json:"remark"`
-	Children       []Item `json:"children,omitempty"`
+	HasChildren    bool   `json:"hasChildren" dc:"操作人能看到它的下级"`
+	// TreePath 只在搜索和按编号查询时返回，列出操作人能看到的各级上级，从顶层到直接上级。
+	TreePath []PathNode `json:"treePath,omitempty" dc:"可见的各级上级"`
+}
+
+type PathNode struct {
+	Id   int64  `json:"id,string"`
+	Name string `json:"name"`
 }
 
 type Fields struct {

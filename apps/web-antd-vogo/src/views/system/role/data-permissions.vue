@@ -1,62 +1,126 @@
 <script setup lang="ts">
 import type { CheckboxChangeEvent } from 'ant-design-vue/es/checkbox/interface';
 
+import type { DeptIndex, DeptInfo } from './permission-draft';
+
 import type { RoleApi, RoleScopePreview } from '#/api/system/role';
 
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
 
-import { previewRoleScopeApi } from '#/api/system/role';
+import { DEPT_PAGE_SIZE } from '#/api/system/dept';
+import { getRoleDepartmentsApi, previewRoleScopeApi } from '#/api/system/role';
 import { getUserListApi } from '#/api/system/user';
+import { LAZY_TREE_ROOT, LAZY_TREE_SEARCH, useLazyTree } from '#/composables/use-lazy-tree';
 import { $t } from '#/locales';
 import { joinList, labelValue } from '#/utils/list-text';
 
-import { descendants, normalizeDepartments } from './permission-draft';
+import { inheritedDepartment, normalizeDepartments } from './permission-draft';
 defineOptions({ name: 'RoleDataPermissions' });
 const props = defineProps<{
   canGrantAll: boolean;
-  departments: RoleApi.PermissionDept[];
+  /** 已经见过的部门（名称和上级），由角色编辑页汇总。 */
+  departments: DeptIndex;
   deptIds: string[];
   disabled?: boolean;
   scope: number;
 }>();
-const emit = defineEmits<{ change: [scope: number, deptIds: string[]] }>();
+const emit = defineEmits<{
+  change: [scope: number, deptIds: string[]];
+  departments: [departments: DeptIndex];
+}>();
 const { hasAccessByCodes } = useAccess();
 const text = (key: string) => $t(`role-permissions.${key}`);
+const SEARCH_DELAY_MS = 300;
+const MORE_PREFIX = 'more-';
 const account = ref<string>();
 const failed = ref(false);
 const loading = ref(false);
 const preview = ref<RoleScopePreview>();
 const search = ref('');
+const keyword = ref('');
 const users = ref<{ label: string; value: string }[]>([]);
 const showOutside = ref(false);
+const expandedKeys = ref<string[]>([]);
 const scopeOptions = [
   { id: 4, icon: 'lucide:user-round' },
   { id: 2, icon: 'lucide:building-2' },
   { id: 3, icon: 'lucide:network' },
   { id: 1, icon: 'lucide:database' },
 ];
-const included = computed(
-  () => new Set(props.deptIds.flatMap((id) => descendants(id, props.departments))),
-);
-const depts = computed(() =>
-  props.departments.filter((dept) =>
-    dept.name.toLowerCase().includes(search.value.trim().toLowerCase()),
-  ),
-);
-function depth(id: string) {
-  let value = 0;
-  const visited = new Set<string>();
-  let dept = props.departments.find((item) => item.id === id);
-  while (dept && !visited.has(dept.id)) {
-    visited.add(dept.id);
-    dept = props.departments.find((item) => item.id === dept?.pid);
-    if (dept) value++;
-  }
-  return value;
+const reasonLabels: Record<RoleScopePreview['departments'][number]['reason'], string> = {
+  base: 'byBase',
+  extra: 'byExtra',
+  outside: 'outside',
+  tenant: 'byTenant',
+};
+
+// 部门按上级分批取；搜索时按部门名称在后端平铺查，结果带上级路径。
+const tree = useLazyTree<RoleApi.PermissionDept>(({ page, pageSize, pid }) => {
+  if (pid === LAZY_TREE_SEARCH)
+    return getRoleDepartmentsApi({ keyword: keyword.value, page, pageSize });
+  return getRoleDepartmentsApi({ page, pageSize, ...(pid === LAZY_TREE_ROOT ? {} : { pid }) });
+}, DEPT_PAGE_SIZE);
+const rootKey = computed(() => (keyword.value ? LAZY_TREE_SEARCH : LAZY_TREE_ROOT));
+
+// 每取到一批，记下部门的名称和上级：下级的上级就是展开它的部门，搜索结果的上级来自 treePath。
+watch(tree.groups, (groups) => {
+  const entries = new Map<string, DeptInfo>();
+  const ancestorsOf = (id: string) =>
+    entries.get(id)?.ancestors ?? props.departments.get(id)?.ancestors ?? [];
+  for (const [pid, group] of groups)
+    for (const item of group.items) {
+      const ancestors =
+        pid === LAZY_TREE_ROOT || pid === LAZY_TREE_SEARCH
+          ? (item.treePath ?? []).map((node) => node.id)
+          : [...ancestorsOf(pid), pid];
+      entries.set(item.id, { ancestors, name: item.name });
+    }
+  if (entries.size > 0) emit('departments', entries);
+});
+
+interface TreeNode extends Partial<RoleApi.PermissionDept> {
+  children?: TreeNode[];
+  id: string;
+  isLeaf: boolean;
+  more?: string;
+  name: string;
 }
+function nodesOf(pid: string): TreeNode[] {
+  const nodes: TreeNode[] = tree.children(pid).map((item) => ({
+    ...item,
+    isLeaf: pid === LAZY_TREE_SEARCH || !item.hasChildren,
+    children: tree.groups.value.has(item.id) ? nodesOf(item.id) : undefined,
+  }));
+  if (tree.hasMore(pid))
+    nodes.push({ id: `${MORE_PREFIX}${pid}`, isLeaf: true, more: pid, name: '' });
+  return nodes;
+}
+const treeNodes = computed(() => nodesOf(rootKey.value));
+const loadedKeys = computed(() => [...tree.groups.value.keys()]);
+function loadChildren(node: { dataRef?: TreeNode }) {
+  const id = node.dataRef?.id;
+  return id && !node.dataRef?.more ? tree.loadPage(id) : Promise.resolve();
+}
+function reload() {
+  tree.reset();
+  expandedKeys.value = [];
+  void tree.loadPage(rootKey.value);
+}
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(search, (value) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    keyword.value = [...value.trim()].slice(0, 64).join('');
+    reload();
+  }, SEARCH_DELAY_MS);
+});
+onMounted(reload);
+
+const inherited = (id: string) => inheritedDepartment(id, props.deptIds, props.departments);
+const pathText = (node: TreeNode) => node.treePath?.map((item) => item.name).join(' / ') ?? '';
 function toggle(id: string, checked: boolean) {
   emit(
     'change',
@@ -67,27 +131,21 @@ function toggle(id: string, checked: boolean) {
     ),
   );
 }
-const deptName = (id: string) =>
-  props.departments.find((dept) => dept.id === id)?.name || text('noDepartment');
-const previewDepts = computed(() =>
-  props.departments.filter(
-    (dept) =>
-      showOutside.value ||
-      preview.value?.proposedScope === 1 ||
-      preview.value?.proposedDeptIds.includes(dept.id),
-  ),
-);
+const deptName = (id: string) => props.departments.get(id)?.name ?? id;
 let sequence = 0;
 let userSequence = 0;
 watch(
-  () => [props.scope, props.deptIds, account.value],
+  () => [props.scope, props.deptIds, account.value, showOutside.value],
   async (_, __, onCleanup) => {
     const current = ++sequence;
     const timer = setTimeout(async () => {
       loading.value = true;
       failed.value = false;
       try {
-        const data = await previewRoleScopeApi(props.scope, props.deptIds, account.value);
+        const data = await previewRoleScopeApi(props.scope, props.deptIds, {
+          includeOutside: showOutside.value,
+          userId: account.value,
+        });
         if (current === sequence) preview.value = data;
       } catch {
         if (current === sequence) {
@@ -105,6 +163,7 @@ watch(
 onBeforeUnmount(() => {
   sequence++;
   userSequence++;
+  clearTimeout(searchTimer);
 });
 async function findAccounts(username = '') {
   if (!hasAccessByCodes(['system:user:list'])) return;
@@ -157,31 +216,48 @@ async function findAccounts(username = '') {
         <template #prefix><IconifyIcon icon="lucide:search" /></template>
       </a-input>
       <p class="muted my-3">{{ text('extraSelected') }} {{ deptIds.length }}</p>
-      <div class="department-tree">
-        <a-empty v-if="!depts.length" :description="text('noResults')" />
-        <div
-          v-for="dept in depts"
-          :key="dept.id"
-          class="department-row"
-          :style="{ paddingInlineStart: `${12 + depth(dept.id) * 20}px` }"
-        >
-          <a-checkbox
-            :checked="included.has(dept.id)"
-            :disabled="
-              disabled ||
-              scope === 1 ||
-              !dept.assignable ||
-              (included.has(dept.id) && !deptIds.includes(dept.id))
-            "
-            @change="(event: CheckboxChangeEvent) => toggle(dept.id, event.target.checked)"
+      <a-spin :spinning="tree.pending.value.has(rootKey)">
+        <div class="department-tree">
+          <a-empty
+            v-if="!treeNodes.length && !tree.pending.value.has(rootKey)"
+            :description="text('noResults')"
+          />
+          <a-tree
+            v-else
+            v-model:expanded-keys="expandedKeys"
+            block-node
+            :field-names="{ key: 'id', title: 'name', children: 'children' }"
+            :load-data="loadChildren"
+            :loaded-keys="loadedKeys"
+            :selectable="false"
+            :tree-data="treeNodes"
           >
-            <IconifyIcon icon="lucide:network" />{{ dept.name }} </a-checkbox
-          ><small v-if="included.has(dept.id) && !deptIds.includes(dept.id)">{{
-            text('inheritedDepartment')
-          }}</small
-          ><small v-else-if="!dept.assignable">{{ text('outsideGrantScope') }}</small>
+            <template #title="node">
+              <a-button
+                v-if="node.more"
+                size="small"
+                type="link"
+                :loading="tree.pending.value.has(node.more)"
+                @click.stop="tree.loadPage(node.more, true)"
+              >
+                {{ $t('common.more') }}
+              </a-button>
+              <div v-else class="department-row">
+                <a-checkbox
+                  :checked="deptIds.includes(node.id) || inherited(node.id)"
+                  :disabled="disabled || scope === 1 || !node.assignable || inherited(node.id)"
+                  @change="(event: CheckboxChangeEvent) => toggle(node.id, event.target.checked)"
+                >
+                  <IconifyIcon icon="lucide:network" />{{ node.name }}
+                  <small v-if="pathText(node)" class="muted">{{ pathText(node) }}</small>
+                </a-checkbox>
+                <small v-if="inherited(node.id)">{{ text('inheritedDepartment') }}</small>
+                <small v-else-if="!node.assignable">{{ text('outsideGrantScope') }}</small>
+              </div>
+            </template>
+          </a-tree>
         </div>
-      </div>
+      </a-spin>
     </section>
     <section class="scope-preview">
       <header>
@@ -220,7 +296,9 @@ async function findAccounts(username = '') {
             <div>
               <dt>{{ text('accountDepartment') }}</dt>
               <!-- 没有查看账号所属部门的字段权限时，后端不返回部门。 -->
-              <dd>{{ preview.deptId ? deptName(preview.deptId) : text('hidden') }}</dd>
+              <dd>
+                {{ preview.deptId ? preview.deptName || text('noDepartment') : text('hidden') }}
+              </dd>
             </div>
             <div>
               <dt>{{ text('extraDepartments') }}</dt>
@@ -228,7 +306,7 @@ async function findAccounts(username = '') {
             </div>
           </dl>
           <div class="preview-result">
-            <strong>{{ scope === 1 ? departments.length : preview.proposedDeptIds.length }}</strong
+            <strong>{{ preview.proposedDeptTotal }}</strong
             ><span>{{ text('visibleDepartments') }}</span
             ><a-tag v-if="preview.selfIncluded" color="blue">{{ text('selfRecords') }}</a-tag>
           </div>
@@ -236,25 +314,22 @@ async function findAccounts(username = '') {
             {{ text('showOutsideDepartments') }}
           </a-checkbox>
           <div class="scope-preview-rows">
-            <div v-for="dept in previewDepts" :key="dept.id">
+            <div v-for="dept in preview.departments" :key="dept.id">
               <span>{{ dept.name }}</span
-              ><span
-                :class="{ included: scope === 1 || preview.proposedDeptIds.includes(dept.id) }"
-                >{{
-                  text(
-                    scope === 1
-                      ? 'byTenant'
-                      : preview.proposedDeptIds.includes(dept.id)
-                        ? included.has(dept.id)
-                          ? 'byExtra'
-                          : 'byBase'
-                        : 'outside',
-                  )
-                }}</span
-              >
+              ><span :class="{ included: dept.reason !== 'outside' }">{{
+                text(reasonLabels[dept.reason])
+              }}</span>
             </div>
-            <a-empty v-if="!previewDepts.length" :description="text('selfRecordsOnly')" />
+            <a-empty v-if="!preview.departments.length" :description="text('selfRecordsOnly')" />
           </div>
+          <p v-if="preview.departmentTotal > preview.departments.length" class="muted mt-2">
+            {{
+              $t('role-permissions.previewListLimit', {
+                count: preview.departments.length,
+                total: preview.departmentTotal,
+              })
+            }}
+          </p>
           <a-divider />
           <p class="muted">
             {{ labelValue(text('currentAccountScope'), text(`scopes.${preview.currentScope}`)) }}

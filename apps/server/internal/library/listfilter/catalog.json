@@ -733,7 +733,7 @@
     ]
   },
   "dept": {
-    "alias": "",
+    "alias": "d",
     "audit": true,
     "fields": [
       {

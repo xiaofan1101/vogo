@@ -112,10 +112,34 @@ type DeptItem struct {
 	Status         int
 	Sort           int
 	Remark         string
-	Children       []DeptItem
+	// HasChildren 表示操作人能看到这个部门的下级，页面据此显示展开箭头。
+	HasChildren bool
+	// TreePath 是操作人能看到的各级上级（从顶层到直接上级），只在搜索和按编号查询时返回。
+	TreePath []DeptPathNode
 }
 
-type DeptListOutput []DeptItem
+type DeptPathNode struct {
+	Id   int64
+	Name string
+}
+
+// DeptListInput 部门按上级分批查询的条件。Ids 不为空时按编号回显；Keyword、Status、Filters 有值时
+// 在可见部门里平铺搜索；否则取 Pid 的直接下级（0 表示顶层）。Within 大于 0 时只查这个部门和它的下级。
+type DeptListInput struct {
+	Pid      int64
+	Ids      []int64
+	Keyword  string
+	Status   int
+	Filters  string
+	Within   int64
+	Page     int
+	PageSize int
+}
+
+type DeptListOutput struct {
+	Items []DeptItem
+	Total int
+}
 
 type DeptCreateInput struct {
 	Pid  int64

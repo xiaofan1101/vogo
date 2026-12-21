@@ -17,7 +17,28 @@ export namespace DeptApi {
     canReorder?: boolean;
     sort: number;
     remark: string;
-    children?: Item[];
+    /** 操作人能看到它的下级。 */
+    hasChildren: boolean;
+    /** 搜索和按编号查询时返回：操作人能看到的各级上级，从顶层到直接上级。 */
+    treePath?: PathNode[];
+  }
+  export interface PathNode {
+    id: string;
+    name: string;
+  }
+  /**
+   * 默认取 pid 的直接下级（不传或 '0' 为顶层）；带 keyword、status 或 filters 时在可见部门里平铺搜索；
+   * 带 ids 时按编号回显（最多 100 个）。within 限定只查这个部门和它的下级。
+   */
+  export interface ListParams {
+    pid?: string;
+    ids?: string[];
+    keyword?: string;
+    status?: number;
+    filters?: string;
+    within?: string;
+    page?: number;
+    pageSize?: number;
   }
   export interface EditParams {
     id?: string;
@@ -29,9 +50,15 @@ export namespace DeptApi {
   }
 }
 
-/** 获取部门列表 */
-export async function getDeptListApi() {
-  return requestClient.get<DeptApi.Item[]>('/admin/dept/list');
+/** 部门每批最多返回的条数，与后端 org.DeptPageSize 一致。 */
+export const DEPT_PAGE_SIZE = 100;
+
+/** 按上级分批查询部门 */
+export async function getDeptListApi(params: DeptApi.ListParams = {}) {
+  return requestClient.get<{ items: DeptApi.Item[]; total: number }>('/admin/dept/list', {
+    params,
+    paramsSerializer: 'brackets',
+  });
 }
 
 /** 新增部门 */

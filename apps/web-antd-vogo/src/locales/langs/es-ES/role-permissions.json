@@ -108,6 +108,7 @@
   "byBase": "Ámbito base",
   "outside": "Excluido",
   "selfRecordsOnly": "Solo registros propios; sin acceso a todo el departamento.",
+  "previewListLimit": "Se muestran los primeros {count} de {total} departamentos",
   "currentAccountScope": "Ámbito efectivo actual de la cuenta",
   "currentNotDraft": "El borrador anterior es un solo rol. El acceso efectivo de la cuenta también incluye otros roles activos y los departamentos adicionales de la propia cuenta.",
   "noDepartment": "Sin departamento",

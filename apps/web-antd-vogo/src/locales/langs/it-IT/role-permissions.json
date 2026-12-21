@@ -108,6 +108,7 @@
   "byBase": "Ambito di base",
   "outside": "Fuori ambito",
   "selfRecordsOnly": "Solo i propri record, senza estendere all'intero reparto",
+  "previewListLimit": "Vengono mostrati i primi {count} di {total} reparti",
   "currentAccountScope": "Ambito effettivo attuale dell'account",
   "currentNotDraft": "Qui sopra viene mostrata solo l'anteprima di questo ruolo; le autorizzazioni effettive dell'account dipendono anche dagli altri ruoli attivi e dai reparti aggiuntivi dell'account.",
   "noDepartment": "Nessun reparto assegnato",

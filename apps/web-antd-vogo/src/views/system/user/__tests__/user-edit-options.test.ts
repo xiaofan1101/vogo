@@ -23,7 +23,7 @@ vi.mock('@vben/access', () => ({
     hasAccessByCodes: (codes: string[]) => codes.some((code) => api.codes.includes(code)),
   }),
 }));
-vi.mock('#/api/system/dept', () => ({ getDeptListApi: api.dept }));
+vi.mock('#/api/system/dept', () => ({ DEPT_PAGE_SIZE: 100, getDeptListApi: api.dept }));
 vi.mock('#/api/system/post', () => ({ getPostListApi: api.post }));
 vi.mock('#/api/system/role', () => ({ getRoleListApi: api.role }));
 vi.mock('#/api/system/user', () => ({ createUserApi: api.edit, updateUserApi: api.edit }));
@@ -32,6 +32,30 @@ vi.mock('#/api/system/dict-data', () => ({
 }));
 
 const cleanup: (() => void)[] = [];
+
+interface Dept {
+  id: string;
+  identitySourceId?: string;
+  name: string;
+  pid?: string;
+  status?: number;
+}
+/** 按接口的分批规则返回部门：按编号回显，或取某个上级的直接下级。 */
+function serveDepts(depts: Dept[]) {
+  api.dept.mockImplementation(async (params: { ids?: string[]; pid?: string } = {}) => {
+    const rows = depts.map((dept) => ({
+      identitySourceId: '0',
+      pid: '0',
+      status: 1,
+      ...dept,
+      hasChildren: depts.some((child) => child.pid === dept.id),
+    }));
+    const items = params.ids
+      ? rows.filter((row) => params.ids!.includes(row.id))
+      : rows.filter((row) => row.pid === (params.pid ?? '0'));
+    return { items, total: items.length };
+  });
+}
 
 async function flush() {
   for (let n = 0; n < 6; n++) {
@@ -81,14 +105,14 @@ describe('user edit options', () => {
 
   it('ignores stale department names after closing and reopening the editor', async () => {
     api.codes = ['system:dept:list'];
-    let finishFirst!: (items: { id: string; name: string }[]) => void;
+    let finishFirst!: (data: { items: { id: string; name: string }[]; total: number }) => void;
     api.dept
       .mockReturnValueOnce(
         new Promise((resolve) => {
           finishFirst = resolve;
         }),
       )
-      .mockResolvedValueOnce([{ id: '2', name: 'Current', status: 1 }]);
+      .mockResolvedValueOnce({ items: [{ id: '2', name: 'Current', status: 1 }], total: 1 });
     const open = await mountEdit({ id: '5', username: 'alice', deptId: '2', status: 1 });
     document.querySelector<HTMLButtonElement>('.more-toggle')!.click();
     await flush();
@@ -98,7 +122,7 @@ describe('user edit options', () => {
     expect(open.value).toBe(false);
     open.value = true;
     await flush();
-    finishFirst([{ id: '2', name: 'Outdated' }]);
+    finishFirst({ items: [{ id: '2', name: 'Outdated' }], total: 1 });
     await flush();
     expect(document.querySelector('.more-toggle')!.getAttribute('aria-expanded')).toBe('false');
     expect(document.querySelector('.user-review')?.textContent).toContain('Current');
@@ -133,17 +157,10 @@ describe('user edit options', () => {
 
   it('lets a local account belong only to an enabled local department', async () => {
     api.codes = ['system:dept:list'];
-    api.dept.mockResolvedValue([
-      {
-        children: [
-          { id: '2', identitySourceId: '9', name: '同步部门', status: 1 },
-          { id: '3', identitySourceId: '0', name: '停用部门', status: 2 },
-        ],
-        id: '1',
-        identitySourceId: '0',
-        name: '总部',
-        status: 1,
-      },
+    serveDepts([
+      { id: '1', name: '总部' },
+      { id: '2', identitySourceId: '9', name: '同步部门' },
+      { id: '3', name: '停用部门', status: 2 },
     ]);
     await mountEdit();
     const disabledIn = async (selector: string) => {
@@ -159,49 +176,17 @@ describe('user edit options', () => {
     };
     expect(await disabledIn('[data-test="user-dept"]')).toEqual(['同步部门', '停用部门']);
     expect(await disabledIn('[data-test="user-dept-scope"]')).toEqual([]);
-  });
-  it('keeps a checked parent as the visible department instead of its children', async () => {
-    api.codes = ['system:dept:list'];
-    api.dept.mockResolvedValue([
-      {
-        children: [
-          { id: '2', identitySourceId: '0', name: '研发', status: 1 },
-          { id: '3', identitySourceId: '0', name: '市场', status: 1 },
-        ],
-        id: '1',
-        identitySourceId: '0',
-        name: '总部',
-        status: 1,
-      },
-    ]);
-    await mountEdit({
-      deptId: '0',
-      deptScopeIds: ['1'],
-      id: '5',
-      roleIds: [],
-      status: 1,
-      username: 'alice',
-    });
-    const selected = [
-      ...document.querySelectorAll('[data-test="user-dept-scope"] .ant-select-selection-item'),
-    ].map((item) => item.textContent?.trim());
-    expect(selected).toEqual(['总部']);
+    // 打开选择框只取顶层部门，不读出全部部门。
+    expect(api.dept).toHaveBeenCalledWith({ page: 1, pageSize: 100 });
   });
 
   it('saves the extra departments whose data the account may additionally view', async () => {
     api.codes = ['system:dept:list'];
-    api.dept.mockResolvedValue([
-      {
-        children: [
-          { id: '2', identitySourceId: '0', name: '研发', status: 1 },
-          { id: '4', identitySourceId: '0', name: '财务', status: 1 },
-        ],
-        id: '1',
-        identitySourceId: '0',
-        name: '总部',
-        status: 1,
-      },
-      { id: '3', identitySourceId: '0', name: '市场', status: 1 },
+    serveDepts([
+      { id: '1', name: '总部' },
+      { id: '2', name: '研发', pid: '1' },
+      { id: '4', name: '财务', pid: '1' },
+      { id: '3', name: '市场' },
     ]);
     api.edit.mockResolvedValue({});
     await mountEdit();

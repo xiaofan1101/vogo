@@ -20,5 +20,4 @@ type WorkspaceRes struct {
 	Menus           []PermissionMenu              `json:"menus"`
 	Fields          []FieldPermissionResource     `json:"fields"`
 	APIs            []systemapi.OpenAPIPermission `json:"apis"`
-	Departments     []PermissionDept              `json:"departments"`
 }

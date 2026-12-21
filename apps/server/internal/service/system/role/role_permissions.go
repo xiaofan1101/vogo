@@ -201,7 +201,7 @@ var roleReadActions = map[string]bool{
 }
 
 func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*model.RolePermissionWorkspace, error) {
-	output := &model.RolePermissionWorkspace{Menus: []model.RolePermissionMenu{}, Departments: []model.RolePermissionDept{}, Fields: systemaccess.LocalizeFieldResources(ctx, systemaccess.FieldPermissionCatalog().Resources), APIs: []model.OpenAPIPermission{}}
+	output := &model.RolePermissionWorkspace{Menus: []model.RolePermissionMenu{}, Fields: systemaccess.LocalizeFieldResources(ctx, systemaccess.FieldPermissionCatalog().Resources), APIs: []model.OpenAPIPermission{}}
 	apis, apiErr := systemopenapi.ManagedRoleAPIsTx(ctx, tx, tenantID)
 	if apiErr != nil {
 		return nil, apiErr
@@ -264,34 +264,46 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 		return nil, err
 	}
 	output.CanGrantAllData = scope.Scope == systemaccess.DataScopeAll
-	var depts []struct {
-		Id, Pid int64
-		Name    string
-	}
-	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantID}).Fields("id,pid,name").Order("sort,id").Limit(systemorg.MaxTenantDepts).Scan(&depts); err != nil {
-		return nil, err
-	}
-	parents := make(map[int64]int64, len(depts))
-	for _, dept := range depts {
-		parents[dept.Id] = dept.Pid
-	}
-	// 能否授出要看整棵下级树，所以用全部部门计算；返回时与部门列表一样只给受限操作人范围内的部门。
-	assignable := systemaccess.DeptTreesInScope(scope, parents)
-	visible := map[int64]bool{}
-	for _, id := range systemorg.ScopedVisibleDeptIds(scope) {
-		visible[id] = true
-	}
-	for _, dept := range depts {
-		if scope.Scope != systemaccess.DataScopeAll && !visible[dept.Id] {
-			continue
-		}
-		output.Departments = append(output.Departments, model.RolePermissionDept{Id: strconv.FormatInt(dept.Id, 10), Pid: strconv.FormatInt(dept.Pid, 10), Name: dept.Name, Assignable: assignable[dept.Id]})
-	}
 	output.CatalogVersion = permissionHash(output)
 	return output, nil
 }
 
 func isRegisteredReadAction(code string) bool { return roleReadActions[code] }
+
+// PermissionDepartments 角色授权按上级分批选部门：可见范围与部门管理相同（数据范围受限时上级不可见的部门当作顶层），
+// Assignable 表示部门连同全部下级都在操作人范围内、可以授出，与保存时的校验一致。
+func (s *Service) PermissionDepartments(ctx context.Context, input model.DeptListInput) (*model.RolePermissionDeptOutput, error) {
+	output := &model.RolePermissionDeptOutput{Items: []model.RolePermissionDept{}}
+	tenantID := bizctx.TenantID(ctx)
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		nodes, total, err := systemorg.DeptNodesTx(ctx, tx, tenantID, scope, input)
+		if err != nil {
+			return err
+		}
+		ids := make([]int64, len(nodes))
+		for i, node := range nodes {
+			ids[i] = node.Id
+		}
+		assignable, err := systemaccess.AssignableDeptTreesTx(ctx, tx, tenantID, scope, ids)
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		for _, node := range nodes {
+			item := model.RolePermissionDept{Id: strconv.FormatInt(node.Id, 10), Pid: strconv.FormatInt(node.Pid, 10), Name: node.Name, Assignable: assignable[node.Id], HasChildren: node.HasChildren}
+			for _, parent := range node.TreePath {
+				item.TreePath = append(item.TreePath, model.RolePermissionDeptNode{Id: strconv.FormatInt(parent.Id, 10), Name: parent.Name})
+			}
+			output.Items = append(output.Items, item)
+		}
+		return nil
+	})
+	return output, err
+}
 
 func (s *Service) PermissionWorkspace(ctx context.Context, id int64) (*model.RolePermissionWorkspace, error) {
 	var output *model.RolePermissionWorkspace

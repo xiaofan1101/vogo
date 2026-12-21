@@ -58,11 +58,20 @@ type PermissionMenu struct {
 	ReadOnly   bool   `json:"readOnly"`
 }
 
+// PermissionDept 是角色授权里可选的部门：Assignable 表示部门连同全部下级都在操作人范围内，可以授出。
 type PermissionDept struct {
-	Id         string `json:"id"`
-	Pid        string `json:"pid"`
-	Name       string `json:"name"`
-	Assignable bool   `json:"assignable"`
+	Id          string `json:"id"`
+	Pid         string `json:"pid"`
+	Name        string `json:"name"`
+	Assignable  bool   `json:"assignable"`
+	HasChildren bool   `json:"hasChildren"`
+	// TreePath 只在搜索和按编号查询时返回，列出操作人能看到的各级上级，从顶层到直接上级。
+	TreePath []PermissionDeptPathNode `json:"treePath,omitempty"`
+}
+
+type PermissionDeptPathNode struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
 }
 
 type Fields struct {

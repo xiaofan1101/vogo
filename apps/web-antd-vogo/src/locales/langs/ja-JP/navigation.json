@@ -95,8 +95,8 @@
   "ServerNodes": "ノード管理",
   "SecurityCenter": "セキュリティセンター",
   "LoginAlerts": "異常ログイン",
-  "LoginPolicy": "ログインポリシー",
-  "IpAccess": "IP アクセス制御",
+  "LoginPolicy": "セキュリティポリシー",
+  "IpAccess": "アクセス制御",
   "NetworkSecurity": "ネットワークセキュリティ",
   "ServerEncryption": "暗号化マスターキー"
 }

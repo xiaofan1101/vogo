@@ -95,8 +95,8 @@
   "ServerNodes": "Gestión de nodos",
   "SecurityCenter": "Centro de seguridad",
   "LoginAlerts": "Accesos inusuales",
-  "LoginPolicy": "Políticas de acceso",
-  "IpAccess": "Control de acceso IP",
+  "LoginPolicy": "Política de seguridad",
+  "IpAccess": "Control de acceso",
   "NetworkSecurity": "Seguridad de red",
   "ServerEncryption": "Clave maestra de cifrado"
 }

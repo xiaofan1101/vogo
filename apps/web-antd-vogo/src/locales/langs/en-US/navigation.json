@@ -95,8 +95,8 @@
   "ServerNodes": "Node Management",
   "SecurityCenter": "Security Center",
   "LoginAlerts": "Unusual sign-ins",
-  "LoginPolicy": "Sign-in policies",
-  "IpAccess": "IP access control",
+  "LoginPolicy": "Security policy",
+  "IpAccess": "Access control",
   "NetworkSecurity": "Network security",
   "ServerEncryption": "Encryption Master Key"
 }

@@ -95,8 +95,8 @@
   "ServerNodes": "Knotenverwaltung",
   "SecurityCenter": "Sicherheitscenter",
   "LoginAlerts": "Ungewöhnliche Anmeldungen",
-  "LoginPolicy": "Anmelderichtlinien",
-  "IpAccess": "IP-Zugriffskontrolle",
+  "LoginPolicy": "Sicherheitsrichtlinie",
+  "IpAccess": "Zugriffskontrolle",
   "NetworkSecurity": "Netzwerksicherheit",
   "ServerEncryption": "Verschlüsselungs-Hauptschlüssel"
 }

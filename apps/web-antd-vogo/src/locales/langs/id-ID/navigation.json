@@ -95,8 +95,8 @@
   "ServerNodes": "Manajemen node",
   "SecurityCenter": "Pusat keamanan",
   "LoginAlerts": "Login tidak biasa",
-  "LoginPolicy": "Kebijakan login",
-  "IpAccess": "Kontrol akses IP",
+  "LoginPolicy": "Kebijakan keamanan",
+  "IpAccess": "Kontrol akses",
   "NetworkSecurity": "Keamanan jaringan",
   "ServerEncryption": "Kunci master enkripsi"
 }

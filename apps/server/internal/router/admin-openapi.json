@@ -18234,7 +18234,7 @@
       "vogo.api.admin.system.config.v1.SecuritySettingsRes": {
         "properties": {
           "clientIp": {
-            "description": "IP 访问控制页使用服务端识别的客户端地址",
+            "description": "访问控制页使用服务端识别的客户端地址",
             "type": "string"
           },
           "items": {

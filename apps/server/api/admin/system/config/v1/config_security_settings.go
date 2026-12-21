@@ -13,5 +13,5 @@ type SecuritySettingsReq struct {
 // SecuritySettingsRes 安全配置
 type SecuritySettingsRes struct {
 	Items    []Setting `json:"items"`
-	ClientIP string    `json:"clientIp,omitempty" dc:"IP 访问控制页使用服务端识别的客户端地址"`
+	ClientIP string    `json:"clientIp,omitempty" dc:"访问控制页使用服务端识别的客户端地址"`
 }

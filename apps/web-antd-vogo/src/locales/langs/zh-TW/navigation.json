@@ -95,8 +95,8 @@
   "ServerNodes": "節點管理",
   "SecurityCenter": "安全中心",
   "LoginAlerts": "異常登入",
-  "LoginPolicy": "登入安全策略",
-  "IpAccess": "IP 存取控制",
+  "LoginPolicy": "安全策略",
+  "IpAccess": "存取控制",
   "NetworkSecurity": "網路安全",
   "ServerEncryption": "加密主金鑰"
 }

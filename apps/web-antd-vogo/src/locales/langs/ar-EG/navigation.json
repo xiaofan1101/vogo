@@ -95,8 +95,8 @@
   "ServerNodes": "إدارة العقد",
   "SecurityCenter": "مركز الأمان",
   "LoginAlerts": "تسجيلات دخول غير معتادة",
-  "LoginPolicy": "سياسات تسجيل الدخول",
-  "IpAccess": "التحكم في الوصول حسب IP",
+  "LoginPolicy": "سياسة الأمان",
+  "IpAccess": "التحكم في الوصول",
   "NetworkSecurity": "أمان الشبكة",
   "ServerEncryption": "المفتاح الرئيسي للتشفير"
 }

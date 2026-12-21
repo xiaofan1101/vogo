@@ -323,3 +323,34 @@ func TestLoginAlertCountRequiresAccountID(t *testing.T) {
 		}
 	}
 }
+
+// 监控大盘的 hosts[] 是各节点最新的主机样本，和主机趋势的 items[] 是同一种行：字段权限要一样，
+// 隐藏了主机字段的角色不能从大盘里看到。
+func TestMonitorOverviewHostsFollowTheHostTrendFieldRestrictions(t *testing.T) {
+	trend := Catalog.Routes["GET /admin/monitor/hosts/trend"].Outputs
+	overview := Catalog.Routes["GET /admin/monitor/overview"]
+	mapped := 0
+	for path, ref := range trend {
+		leaf, ok := strings.CutPrefix(path, "items[].")
+		if !ok {
+			continue
+		}
+		mapped++
+		if got := overview.Outputs["hosts[]."+leaf]; got != ref {
+			t.Errorf("overview hosts[].%s maps to %q, want %q like the host trend", leaf, got, ref)
+		}
+	}
+	if mapped == 0 {
+		t.Fatal("host trend route has no host sample fields in the field catalog")
+	}
+	data, err := Redact(New([]string{"monitor:server.diskPercent:hidden"}), overview, map[string]any{
+		"hosts": []any{map[string]any{"instanceId": "node-a", "diskPercent": 97.5, "cpuPercent": 12}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(data)
+	if result := string(raw); strings.Contains(result, "diskPercent") || !strings.Contains(result, "node-a") || !strings.Contains(result, "cpuPercent") {
+		t.Fatalf("overview hosts disclosed or over-filtered host fields: %s", result)
+	}
+}

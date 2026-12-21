@@ -13,6 +13,7 @@ import {
   buildTrendPoints,
   formatMetric,
   hostSampleState,
+  listedHostSamples,
   recentIncidents,
   sortModules,
   trendStatistics,
@@ -240,6 +241,14 @@ describe('monitoring data semantics', () => {
     });
     expect(result.find((item) => item.at === bucketAt)?.requests).toBe(10);
     expect(result.map((item) => item.requests)).toEqual([null, 10, null]);
+  });
+  it('drops host samples whose node or time is hidden by field permissions', () => {
+    const items = listedHostSamples([
+      hostSample('a', start),
+      { ...hostSample('b', start), instanceId: undefined as unknown as string },
+      { ...hostSample('c', start), at: undefined as unknown as string },
+    ]);
+    expect(items.map((item) => item.instanceId)).toEqual(['a']);
   });
   it('distinguishes stale, unavailable and unknown host samples', () => {
     expect(hostSampleState(hostSample('a', start), start + 6 * 60_000)).toBe('stale');

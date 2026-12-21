@@ -25,6 +25,7 @@ import {
   formatPercent,
   hostSampleState,
   isMetric,
+  listedHostSamples,
   sortModules,
   trendStatistics,
 } from './data';
@@ -62,7 +63,7 @@ const statistics = computed(() => trendStatistics(trend.value.data ?? []));
 const points = computed(() =>
   buildTrendPoints(trend.value.data ?? [], range.value, overview.value.data),
 );
-const instances = computed(() => hosts.value.data ?? []);
+const instances = computed(() => listedHostSamples(hosts.value.data ?? []));
 const host = computed(
   () =>
     instances.value.find((item) => item.instanceId === selectedInstance.value) ??

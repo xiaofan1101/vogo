@@ -428,6 +428,10 @@ for route,(owner,outputs) in AGGREGATES.items():
  # Resolve only reviewed source fields present in the registered contract.
  outputs={path:ref for path,ref in outputs.items() if any(r['code']+'.'+f['code']==ref for r in RESOURCES.values() for f in r['fields'])}
  ROUTES[route]={'resource':owner,'inputs':{},'queries':{},'outputs':outputs,'recordKey':'','operation':'aggregate'}
+# The overview's hosts[] are the same host sample rows as the host trend's items[]
+# (each node's latest sample), so they follow the host trend's field restrictions.
+host_trend_outputs = ROUTES['GET /admin/monitor/hosts/trend']['outputs']
+ROUTES['GET /admin/monitor/overview']['outputs'].update({'hosts[].' + path.removeprefix('items[].'): ref for path, ref in host_trend_outputs.items() if path.startswith('items[].')})
 # Authority catalogs remain available to authorized role managers, while the
 # role's ordinary business fields use the same rules as the list/editor.
 # Each role write saves the profile and its four permission kinds atomically.

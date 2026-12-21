@@ -73,6 +73,11 @@ export function buildTrendPoints(
   return result;
 }
 
+/** Field permissions may hide a node's identity or sample time; such rows cannot be shown or judged. */
+export function listedHostSamples(items: MonitorOperationsApi.HostTrendItem[]) {
+  return items.filter((item) => item.instanceId && Number.isFinite(Date.parse(item.at)));
+}
+
 export function hostSampleState(
   sample: MonitorOperationsApi.HostTrendItem | undefined,
   now: number,

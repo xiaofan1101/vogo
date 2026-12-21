@@ -98,6 +98,17 @@ function titleCells() {
   );
 }
 
+function clickButton(text: string) {
+  [...document.querySelectorAll<HTMLButtonElement>('button')]
+    .find((button) => button.textContent?.trim() === text)!
+    .click();
+}
+
+async function expandFirstRow() {
+  document.querySelector<HTMLButtonElement>('.ant-table-tbody .ant-table-row-expand-icon')!.click();
+  await flush();
+}
+
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
@@ -115,6 +126,7 @@ describe('menu titles from the server', () => {
       }),
     ]);
     await mountPage();
+    await expandFirstRow();
     expect(titleCells()).toEqual(['系统管理', '用户管理']);
 
     const userRow = [...document.querySelectorAll('.ant-table-tbody tr.ant-table-row')].find(
@@ -152,33 +164,32 @@ describe('menu tree', () => {
     ];
   }
 
-  it('shows every level of child menus once the list loads, without clicking expand', async () => {
+  it('starts with every menu collapsed', async () => {
     api.list.mockResolvedValue(menuTree());
     await mountPage();
-
-    expect(titleCells()).toEqual(['系统管理', '用户管理', '新增用户']);
-  });
-
-  it('expands the matching branches again after a search', async () => {
-    api.list.mockResolvedValue(menuTree());
-    await mountPage();
-    document
-      .querySelector<HTMLButtonElement>('.ant-table-tbody .ant-table-row-expand-icon')!
-      .click();
-    await flush();
     expect(titleCells()).toEqual(['系统管理']);
 
+    await expandFirstRow();
+
+    expect(titleCells()).toEqual(['系统管理', '用户管理']);
+  });
+
+  it('expands the matching branches on a keyword search and collapses them on reset', async () => {
+    api.list.mockResolvedValue(menuTree());
+    await mountPage();
     const keyword = document.querySelector<HTMLInputElement>(
       'input[placeholder="translated:listFilter.menuKeyword"]',
     )!;
     keyword.value = '新增';
     keyword.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
-    [...document.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.trim() === 'translated:common.search')!
-      .click();
-    await flush();
 
+    clickButton('translated:common.search');
+    await flush();
     expect(titleCells()).toEqual(['系统管理', '用户管理', '新增用户']);
+
+    clickButton('translated:common.reset');
+    await flush();
+    expect(titleCells()).toEqual(['系统管理']);
   });
 });

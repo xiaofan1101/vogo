@@ -91,8 +91,8 @@ const {
   statusRequest: (ids, enabled) => setMenuStatusApi(ids, enabled ? 1 : 2),
 });
 
-// 菜单在挂载后才加载，表格的 default-expand-all-rows 只在创建时生效，所以由页面控制展开：
-// 首次加载和每次筛选后展开全部，之后的重新加载保留用户的展开状态。
+// 菜单默认收起，重新加载保留用户的展开状态。带条件搜索时展开全部，让匹配的下级菜单直接可见；
+// 不带条件搜索或重置时收起。
 const expandedRowKeys = ref<string[]>([]);
 function menuIds(items: MenuApi.Item[]): string[] {
   return items.flatMap((item) => [item.id, ...menuIds(item.children ?? [])]);
@@ -102,7 +102,6 @@ async function loadData() {
   loading.value = true;
   try {
     dataSource.value = await getMenuListApi();
-    if (expandedRowKeys.value.length === 0) expandedRowKeys.value = menuIds(dataSource.value);
   } finally {
     loading.value = false;
   }
@@ -190,7 +189,7 @@ const filteredList = computed(() =>
 );
 function handleListSearch() {
   apply();
-  expandedRowKeys.value = menuIds(dataSource.value);
+  expandedRowKeys.value = hasOrderFilters(applied.value) ? menuIds(dataSource.value) : [];
 }
 function handleListReset() {
   resetListFilters(extraFilters);

@@ -467,7 +467,9 @@ func (s *Service) AgentComplete(ctx context.Context, identity jobmodel.AgentIden
 		return inputError("job.finish_time_invalid")
 	}
 	serverFinishedAt := time.Now().UTC()
-	if !protocolTimeWithinDeviation(finishedAt, serverFinishedAt, maxAgentClockDeviation) {
+	// 只拒绝比服务端时间晚太多的（Agent 时钟快了）：完成会在 Agent 本地排队很久才送到（租户维护期间被拒后稍后重报、断网），
+	// 早多少都正常。记下的完成时间用服务端时间，Agent 报的只用来核对时钟。
+	if finishedAt.After(serverFinishedAt.Add(maxAgentClockDeviation)) {
 		return inputError("job.finish_time_clock_skew")
 	}
 	return s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {

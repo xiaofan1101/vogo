@@ -11,7 +11,9 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
+	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/tenancy"
 	agentmodel "vogo/internal/model/agentmanager"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/service/jobcenter"
@@ -77,6 +79,10 @@ func (p *TaskProvider) Control(ctx context.Context, identity agentmodel.Identity
 }
 
 func (p *TaskProvider) Handle(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
+	ctx, err := agentReportContext(ctx, identity.TenantId)
+	if err != nil {
+		return nil, err
+	}
 	switch message.Type {
 	case agentmodel.MessageRegister:
 		return p.register(ctx, identity, message)
@@ -105,6 +111,22 @@ func (p *TaskProvider) Handle(ctx context.Context, identity agentmodel.Identity,
 	default:
 		return nil, publicInputError("agent.task_message_type_unsupported")
 	}
+}
+
+// agentReportContext 把 Task Agent 的每条消息都当作这个租户的写请求：心跳、领任务、开始、续租、日志、完成、命令回执、诊断上报都写
+// 租户数据，拉配置也记下节点用的配置版本。租户维护中（含备份、恢复期间）一律拒绝，网关回给 Agent 可重试的维护报错
+// （safeWireError），Agent 保留要报的内容稍后重报，维护结束后写入（2026-12-21 维护人定）。先查一次维护状态，维护中就不做后面的事；
+// 返回的上下文按写请求开租户事务，开事务时拿维护写锁、再查一次（tenancy.EnterTenantScopeTx）：查过之后才开始的维护也拦得住，
+// 开启维护时也会等进行中的上报写完。
+func agentReportContext(ctx context.Context, tenantID string) (context.Context, error) {
+	inMaintenance, err := tenancy.InMaintenance(ctx, tenantID)
+	if err != nil {
+		return ctx, err
+	}
+	if inMaintenance {
+		return ctx, tenancy.MaintenanceError()
+	}
+	return bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID, WriteRequest: true}), nil
 }
 
 func (p *TaskProvider) configuration(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {

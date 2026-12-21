@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	agentlogging "vogo-agent-client/logging"
+	wsprotocol "vogo-agent-client/protocol"
 	"vogo-task-agent/internal/completion"
 	"vogo-task-agent/internal/executor"
 	"vogo-task-agent/internal/profiling"
@@ -79,7 +80,10 @@ type Options struct {
 }
 
 type Manager struct {
-	options                             Options
+	options Options
+	// leaseTTL is the Server's lease duration from registration; while the
+	// tenant is in maintenance local leases are held this far ahead.
+	leaseTTL                            time.Duration
 	spool                               *spool.Store
 	completionOutbox                    *completion.Outbox
 	logger                              agentlogging.Logger
@@ -111,6 +115,13 @@ type handlerMetric struct {
 	totalDurationNanos atomic.Int64
 	maxDurationNanos   atomic.Int64
 }
+
+// maintenanceRetryDelay is how often a report refused because the tenant is in
+// maintenance (backup, restore) is retried. It does not back off like a failed
+// delivery, so reports reach the Server within seconds after maintenance ends;
+// the Server extends running attempts' leases by at least a minute when it
+// leaves maintenance. Tests shorten it.
+var maintenanceRetryDelay = 5 * time.Second
 
 type runningAttempt struct {
 	spec         protocol.TaskSpec
@@ -181,7 +192,7 @@ func (m *Manager) Run(ctx context.Context) error {
 		starter.Start(transportCtx)
 	}
 	hostname, _ := os.Hostname()
-	response, err := m.options.API.Register(ctx, protocol.RegisterRequest{
+	response, err := m.register(ctx, protocol.RegisterRequest{
 		AgentID:      m.options.AgentID,
 		Environment:  m.options.Environment,
 		Hostname:     hostname,
@@ -212,6 +223,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	}
 	m.options.HeartbeatInterval = heartbeatInterval
 	m.options.LeaseRenewInterval = leaseRenewInterval
+	m.leaseTTL = time.Duration(response.LeaseTTLSeconds) * time.Second
 	if _, required := m.options.API.(configurationAPI); required {
 		m.configurationRequired.Store(true)
 	}
@@ -246,6 +258,21 @@ func (m *Manager) Run(ctx context.Context) error {
 		return ctx.Err()
 	}
 	return pullErr
+}
+
+// register registers the Agent. While the tenant is in maintenance it retries
+// every maintenanceRetryDelay instead of failing the process start.
+func (m *Manager) register(ctx context.Context, request protocol.RegisterRequest) (protocol.RegisterResponse, error) {
+	for {
+		response, err := m.options.API.Register(ctx, request)
+		if !wsprotocol.IsTenantMaintenance(err) {
+			return response, err
+		}
+		m.logger.Warn("tenant in maintenance; agent registration deferred", "error", err)
+		if !waitForRetry(ctx, maintenanceRetryDelay) {
+			return response, err
+		}
+	}
 }
 
 func (m *Manager) pullLoop(parent, lifecycle context.Context) error {
@@ -294,7 +321,7 @@ func (m *Manager) pullLoop(parent, lifecycle context.Context) error {
 		}
 		backoff = 100 * time.Millisecond
 		for _, task := range response.Assignments {
-			m.startTask(lifecycle, task)
+			m.startTask(parent, lifecycle, task)
 		}
 		if len(response.Assignments) == 0 {
 			select {
@@ -306,7 +333,7 @@ func (m *Manager) pullLoop(parent, lifecycle context.Context) error {
 	}
 }
 
-func (m *Manager) startTask(lifecycle context.Context, spec protocol.TaskSpec) {
+func (m *Manager) startTask(parent, lifecycle context.Context, spec protocol.TaskSpec) {
 	if spec.AttemptID == "" || spec.ExecutionID == "" || spec.LeaseToken == "" || spec.HandlerName == "" || spec.LeaseExpiresAt.IsZero() {
 		m.logger.Warn("discard invalid assignment", "attemptId", spec.AttemptID)
 		return
@@ -315,7 +342,7 @@ func (m *Manager) startTask(lifecycle context.Context, spec protocol.TaskSpec) {
 	if !ok {
 		handler = unsupportedHandler{name: spec.HandlerName}
 	}
-	taskCtx, cancel := taskContext(lifecycle, spec)
+	attemptCtx, cancel := context.WithCancel(lifecycle)
 	running := &runningAttempt{spec: spec, startedAt: time.Now(), cancel: cancel, leaseExpires: spec.LeaseExpiresAt}
 	m.mu.Lock()
 	if m.draining || len(m.running) >= m.currentSlotLimit() {
@@ -331,23 +358,19 @@ func (m *Manager) startTask(lifecycle context.Context, spec protocol.TaskSpec) {
 	m.running[spec.AttemptID] = running
 	m.mu.Unlock()
 
-	startCtx, startCancel := context.WithTimeout(context.Background(), 10*time.Second)
-	err := m.options.API.StartTask(startCtx, protocol.StartRequest{
-		AgentID:     m.options.AgentID,
-		ExecutionID: spec.ExecutionID,
-		JobID:       spec.JobID,
-		ShardID:     spec.ShardID,
-		AttemptID:   spec.AttemptID,
-		LeaseToken:  spec.LeaseToken,
-		StartedAt:   running.startedAt,
-	})
-	startCancel()
+	deferred, err := m.acknowledgeStart(parent, attemptCtx, running)
 	if err != nil {
 		m.removeRunning(spec.AttemptID)
 		cancel()
 		m.logger.Warn("task start acknowledgement failed", "attemptId", spec.AttemptID, "error", err)
 		return
 	}
+	if deferred {
+		// The assignment's deadline counts from the claim; the Server counts
+		// the timeout from the start acknowledgement it just accepted.
+		spec.DeadlineAt = nil
+	}
+	taskCtx, cancelDeadline := taskContext(attemptCtx, spec)
 	m.mu.Lock()
 	if current := m.running[spec.AttemptID]; current == running {
 		current.active = true
@@ -357,6 +380,7 @@ func (m *Manager) startTask(lifecycle context.Context, spec protocol.TaskSpec) {
 	go func() {
 		defer m.workers.Done()
 		defer cancel()
+		defer cancelDeadline()
 		handlerStartedAt := time.Now()
 		logger := &attemptLogger{manager: m, running: running}
 		result := handler.Run(taskCtx, spec, logger)
@@ -397,6 +421,57 @@ func (m *Manager) startTask(lifecycle context.Context, spec protocol.TaskSpec) {
 		})
 		m.removeRunning(spec.AttemptID)
 	}()
+}
+
+// acknowledgeStart reports the start and returns once the Server accepts it;
+// the task does not run before that. While the tenant is in maintenance it
+// retries every maintenanceRetryDelay (deferred is true), keeping the slot,
+// reporting the time of each retry as the start time (the task has not run
+// yet) and holding the local lease. It gives up when the Agent stops or the
+// attempt is cancelled; the Server then reclaims the expired lease.
+func (m *Manager) acknowledgeStart(parent, attemptCtx context.Context, running *runningAttempt) (bool, error) {
+	waitCtx, stop := context.WithCancel(attemptCtx)
+	defer stop()
+	stopAfterParent := context.AfterFunc(parent, stop)
+	defer stopAfterParent()
+	spec := running.spec
+	for deferred := false; ; deferred = true {
+		m.mu.Lock()
+		startedAt := running.startedAt
+		m.mu.Unlock()
+		startCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		err := m.options.API.StartTask(startCtx, protocol.StartRequest{
+			AgentID:     m.options.AgentID,
+			ExecutionID: spec.ExecutionID,
+			JobID:       spec.JobID,
+			ShardID:     spec.ShardID,
+			AttemptID:   spec.AttemptID,
+			LeaseToken:  spec.LeaseToken,
+			StartedAt:   startedAt,
+		})
+		cancel()
+		if !wsprotocol.IsTenantMaintenance(err) {
+			return deferred, err
+		}
+		m.logger.Warn("tenant in maintenance; task start deferred", "attemptId", spec.AttemptID)
+		if !waitForRetry(waitCtx, maintenanceRetryDelay) {
+			return true, err
+		}
+		now := time.Now()
+		m.mu.Lock()
+		running.startedAt = now
+		m.holdLeaseLocked(running, now)
+		m.mu.Unlock()
+	}
+}
+
+// holdLeaseLocked keeps a lease from expiring locally while the tenant is in
+// maintenance: the Server refuses renewals then and extends the leases when
+// maintenance ends. Callers hold m.mu.
+func (m *Manager) holdLeaseLocked(running *runningAttempt, now time.Time) {
+	if held := now.Add(m.leaseTTL); running.leaseExpires.Before(held) {
+		running.leaseExpires = held
+	}
 }
 
 func normalizeCompletion(request protocol.CompleteRequest) protocol.CompleteRequest {
@@ -538,10 +613,21 @@ func (m *Manager) completeWithRetry(lifecycle context.Context, request protocol.
 		return
 	}
 	m.logger.Warn("task completion callback deferred", "attemptId", request.AttemptID, "error", err)
-	if failErr := m.completionOutbox.Fail(entryID, isPermanentDeliveryError(err), time.Now()); failErr != nil {
+	if failErr := m.deferCompletion(entryID, err); failErr != nil {
 		m.logger.Error("record task completion delivery failure", "attemptId", request.AttemptID, "error", failErr)
 	}
 	m.reportDurableQueueEvictions()
+}
+
+// deferCompletion records a refused completion delivery. A refusal because
+// the tenant is in maintenance is retried after maintenanceRetryDelay without
+// counting as a failure; other errors back off, and permanent ones move to the
+// dead-letter directory.
+func (m *Manager) deferCompletion(entryID string, err error) error {
+	if wsprotocol.IsTenantMaintenance(err) {
+		return m.completionOutbox.Postpone(entryID, time.Now().Add(maintenanceRetryDelay))
+	}
+	return m.completionOutbox.Fail(entryID, isPermanentDeliveryError(err), time.Now())
 }
 
 func (m *Manager) completionReplayLoop(ctx context.Context) {
@@ -570,7 +656,7 @@ func (m *Manager) replayCompletions(ctx context.Context) {
 		cancel()
 		if err != nil {
 			m.logger.Warn("replayed task completion deferred", "attemptId", entry.Request.AttemptID, "error", err)
-			if failErr := m.completionOutbox.Fail(entry.ID, isPermanentDeliveryError(err), time.Now()); failErr != nil {
+			if failErr := m.deferCompletion(entry.ID, err); failErr != nil {
 				m.logger.Error("record replayed completion delivery failure", "attemptId", entry.Request.AttemptID, "error", failErr)
 			}
 			m.reportDurableQueueEvictions()
@@ -1119,6 +1205,18 @@ func (m *Manager) renew(ctx context.Context) {
 	requestCtx, cancel := context.WithTimeout(ctx, minDuration(10*time.Second, m.options.LeaseRenewInterval))
 	response, err := m.options.API.Renew(requestCtx, protocol.RenewRequest{AgentID: m.options.AgentID, Items: items})
 	cancel()
+	if wsprotocol.IsTenantMaintenance(err) {
+		// The tenant is in maintenance: keep the tasks running instead of
+		// cancelling them when the local lease runs out.
+		now := time.Now()
+		m.mu.Lock()
+		for _, running := range m.running {
+			m.holdLeaseLocked(running, now)
+		}
+		m.mu.Unlock()
+		m.logger.Warn("tenant in maintenance; lease renewal deferred", "error", err)
+		return
+	}
 	if err != nil {
 		m.cancelExpiredLeases(time.Now())
 		m.logger.Warn("lease renewal failed", "error", err)

@@ -71,7 +71,8 @@ type tenantRestoreResult struct {
 }
 
 // applyTenantRestoreTx 在恢复事务里写回数据：租户行（清掉删除状态）、分区、暂存表上的核对和改写（管理员的凭据换成恢复前的等），
-// 租户业务表，写回后的收尾核对，全部管理员的会话版本换新，最后按套餐同步菜单。订单、支付等平台维护的记录不动。
+// 租户业务表（配置表里记着发送状态的列改回恢复前的值，见 restore_send_state.go），写回后的收尾核对，全部管理员的会话版本换新，
+// 最后按套餐同步菜单。订单、支付等平台维护的记录不动。
 func applyTenantRestoreTx(ctx context.Context, tx gdb.TX, write tenantRestoreWrite) (tenantRestoreResult, error) {
 	if err := restoreTenantMetadataTx(ctx, tx, write.tenantId); err != nil {
 		return tenantRestoreResult{}, err
@@ -93,10 +94,17 @@ func applyTenantRestoreTx(ctx context.Context, tx gdb.TX, write tenantRestoreWri
 	if err != nil {
 		return tenantRestoreResult{}, err
 	}
+	if err := snapshotSendStateTx(ctx, tx, write.tenantId); err != nil {
+		return tenantRestoreResult{}, err
+	}
 	if err := restoreTenantTablesTx(ctx, tx, write); err != nil {
 		return tenantRestoreResult{}, err
 	}
-	if err := finishRestoredTablesTx(ctx, tx, write.tenantId, time.Now()); err != nil {
+	now := time.Now()
+	if err := restoreSendStateTx(ctx, tx, write.tenantId, now); err != nil {
+		return tenantRestoreResult{}, err
+	}
+	if err := finishRestoredTablesTx(ctx, tx, write.tenantId, now); err != nil {
 		return tenantRestoreResult{}, err
 	}
 	expired, err := expireAdminSessionsTx(ctx, tx, write.tenantId)

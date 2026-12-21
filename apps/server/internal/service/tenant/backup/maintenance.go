@@ -14,6 +14,7 @@ import (
 	"vogo/internal/library/tenancy"
 	tenantvalidation "vogo/internal/library/tenancy/validation"
 	"vogo/internal/model/do"
+	"vogo/internal/service/jobcenter"
 )
 
 // 维护状态（2026-12-15、12-16 维护人定）：维护期间租户只能看、不能改，都由平台手动设、手动解除，不自动进入
@@ -102,6 +103,7 @@ func lockTenantArchiveTx(ctx context.Context, tx gdb.TX, tenantId string) error 
 }
 
 // SetManualMaintenance 把租户设为维护（enabled）或解除维护。已经是要的状态时不变；有排队或进行中的备份、归档、恢复时不能解除。
+// 解除后租户不再在维护中时，在同一个事务里顺延任务中心进行中的尝试的租约（jobcenter.ResumeLeasesAfterMaintenanceTx）。
 // 平台租户不能设为维护：平台管理员的写操作都在平台租户上。设为维护时先等这个租户进行中的写事务结束（最多 maintenanceWriteWait，
 // 等不到报错、不写维护记录），返回时维护已经开始、不会再有维护前进来的写入提交，可以马上备份。
 func (s *TenantBackupService) SetManualMaintenance(ctx context.Context, tenantId string, enabled bool) error {
@@ -132,14 +134,20 @@ func (s *TenantBackupService) SetManualMaintenance(ctx context.Context, tenantId
 		case state.Busy:
 			return inputerror.Invalid(tenantTaskInProgressKey)
 		}
-		_, err = pgmodel.PublicTX(ctx, tx, dao.TenantMaintenance).Where(do.TenantMaintenance{TenantId: tenantId}).Delete()
-		return err
+		if _, err = pgmodel.PublicTX(ctx, tx, dao.TenantMaintenance).Where(do.TenantMaintenance{TenantId: tenantId}).Delete(); err != nil {
+			return err
+		}
+		if state.Platform {
+			// 平台整体维护还没解除，租户仍在维护中，等平台整体维护解除时再顺延。
+			return nil
+		}
+		return jobcenter.Default().ResumeLeasesAfterMaintenanceTx(ctx, tx, tenantId)
 	})
 }
 
 // SetPlatformMaintenance 让平台整体进入维护（enabled）或解除：平台租户以外的全部租户只能看、不能改。进入时先等全部租户进行中的
 // 写事务结束（同 SetManualMaintenance）。解除时如果有租户靠平台整体维护在做备份或恢复（这个租户没有单独设维护），拒绝解除，
-// 免得任务做到一半租户又能写了。
+// 免得任务做到一半租户又能写了。解除时同样顺延这时不在维护中的租户的任务租约。
 func (s *TenantBackupService) SetPlatformMaintenance(ctx context.Context, enabled bool) error {
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, platformMaintenanceLock); err != nil {
@@ -164,7 +172,9 @@ func (s *TenantBackupService) SetPlatformMaintenance(ctx context.Context, enable
 		if running.Bool() {
 			return inputerror.Invalid("backup.platform_maintenance_tasks_running")
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM public.platform_maintenance`)
-		return err
+		if _, err = tx.ExecContext(ctx, `DELETE FROM public.platform_maintenance`); err != nil {
+			return err
+		}
+		return jobcenter.Default().ResumeLeasesAfterPlatformMaintenanceTx(ctx, tx)
 	})
 }

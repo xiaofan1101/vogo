@@ -51,6 +51,10 @@ type WireError struct {
 	Retryable bool   `json:"retryable"`
 }
 
+// WireCodeTenantMaintenance 是租户维护中（含备份、恢复期间）Agent 上报被拒时的报错码，Retryable 为 true：Agent 保留要上报的内容、
+// 不因此取消在跑的任务，稍后重报，维护结束后写入（2026-12-21 维护人定）。Agent 端 client/protocol 的 CodeTenantMaintenance 与它相同。
+const WireCodeTenantMaintenance = 50003
+
 type Identity struct {
 	TenantId               string
 	RuntimeEnvironmentId   int64

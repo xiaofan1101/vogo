@@ -26,6 +26,10 @@ vi.mock('vue-router', () => ({
   useRoute: () => api.route,
   useRouter: () => ({ push: vi.fn(), replace: api.replace }),
 }));
+vi.mock('@vben/stores', async (load) => ({
+  ...(await load<typeof import('@vben/stores')>()),
+  useTabbarStore: () => ({ $patch: vi.fn() }),
+}));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: api.access }) }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: () => h('i') }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));

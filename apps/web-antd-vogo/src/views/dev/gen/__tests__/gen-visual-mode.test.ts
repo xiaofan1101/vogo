@@ -5,11 +5,14 @@ import type { GenApi } from '#/api/dev/gen';
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { createApp, defineComponent, h, nextTick } from 'vue';
+import { createApp, defineComponent, h, KeepAlive, nextTick, ref } from 'vue';
+import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { i18n } from '@vben/locales';
+import { useTabbarStore } from '@vben/stores';
 
 import Antd, { Modal } from 'ant-design-vue';
+import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import GenList from '../index.vue';
@@ -32,9 +35,11 @@ function readSource(relativePath: string) {
 }
 
 const api = vi.hoisted(() => ({
-  route: { params: { id: 'new' }, path: '/dev/gen/config/new' },
-  openTabs: [] as { path: string; fullPath: string }[],
-  closeTab: vi.fn(),
+  route: {
+    params: { id: 'new' },
+    path: '/dev/gen/config/new',
+    query: {},
+  },
   replace: vi.fn(),
   sync: vi.fn(),
   columns: vi.fn(),
@@ -54,13 +59,14 @@ vi.mock('#/locales', async () => {
   const locales = await import('@vben/locales');
   return { $t: locales.$t };
 });
-vi.mock('vue-router', () => ({
+vi.mock('vue-router', async (load) => ({
+  ...(await load<typeof import('vue-router')>()),
   useRoute: () => api.route,
-  useRouter: () => ({ push: api.push, replace: api.replace }),
-}));
-vi.mock('@vben/stores', async (load) => ({
-  ...(await load<typeof import('@vben/stores')>()),
-  useTabbarStore: () => ({ getTabs: api.openTabs, closeTab: api.closeTab }),
+  useRouter: () => ({
+    push: api.push,
+    replace: api.replace,
+    resolve: configRouter.resolve.bind(configRouter),
+  }),
 }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
@@ -183,6 +189,55 @@ async function selectTable(host: HTMLElement, name = 'shop_order') {
   );
 }
 
+const configRouter = createRouter({
+  history: createMemoryHistory(),
+  routes: [{ component: VisualEditor, name: 'GenConfig', path: '/dev/gen/config/:id' }],
+});
+
+function openConfigTab(fullPath = '/dev/gen/config/new') {
+  const route = configRouter.resolve(fullPath);
+  return useTabbarStore().addTab({ ...route, name: route.name ?? undefined });
+}
+
+// 按地址切换当前路由，和标签页打开的地址一致。
+function visit(fullPath: string) {
+  const [path = '', search = ''] = fullPath.split('?');
+  api.route.path = path;
+  api.route.params.id = path.split('/').at(-1) ?? '';
+  api.route.query = Object.fromEntries(new URLSearchParams(search));
+}
+
+// 切到其他页面时，按缓存设置停用或卸载编辑器。
+async function mountSwitchableEditor(keepAlive: boolean) {
+  const active = ref(true);
+  const Other = defineComponent(() => () => h('div'));
+  const content = () => h(active.value ? VisualEditor : Other);
+  const host = await mount(
+    defineComponent(() => () => (keepAlive ? h(KeepAlive, null, content) : content())),
+  );
+  async function show(next: boolean) {
+    active.value = next;
+    await flush();
+  }
+  return { host, show };
+}
+
+async function leaveDuringFirstSave(keepAlive: boolean, action = 'saveConfigurationOnly') {
+  const save = Promise.withResolvers<{ id: string }>();
+  api.edit.mockReturnValueOnce(save.promise);
+  const tab = openConfigTab();
+  const { host, show } = await mountSwitchableEditor(keepAlive);
+  await selectTable(host);
+  const footer = host.querySelector('.visual-footer')!;
+  await click(buttonIn(footer, 'dev.texts.next'));
+  await click(buttonIn(footer, 'dev.texts.next'));
+  await click(buttonIn(footer, `dev.texts.${action}`));
+  expect(api.edit).toHaveBeenCalledTimes(1);
+  visit('/dev/gen');
+  await show(false);
+  return { host, save, show, tab };
+}
+
 function isShown(element: Element | null) {
   return !!element && (element as HTMLElement).style.display !== 'none';
 }
@@ -214,9 +269,8 @@ function savedConfig() {
 }
 
 beforeEach(() => {
-  api.openTabs.length = 0;
-  api.route.params.id = 'new';
-  api.route.path = '/dev/gen/config/new';
+  setActivePinia(createPinia());
+  visit('/dev/gen/config/new');
   api.selects.mockResolvedValue({
     dictTypes: [],
     formModes: [],
@@ -614,7 +668,7 @@ describe('visual code generator mode', () => {
     await click(buttonIn(host, 'dev.texts.generationConfiguration'));
     expect(api.push).toHaveBeenCalledWith('/dev/gen/config/gen-9');
     const fullPath = '/dev/gen/config/gen-9?pageKey=/dev/gen/config/new';
-    api.openTabs.push({ path: '/dev/gen/config/gen-9', fullPath });
+    openConfigTab(fullPath);
     await click(buttonIn(host, 'dev.texts.generationConfiguration'));
     expect(api.push).toHaveBeenLastCalledWith(fullPath);
     expect(api.edit).not.toHaveBeenCalled();
@@ -640,6 +694,130 @@ describe('visual code generator mode', () => {
     expect(savedConfig().id).toBe('gen-9');
     expect(api.preview).not.toHaveBeenCalled();
     expect(api.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { keepAlive: false, position: 'active' },
+    { keepAlive: false, position: 'background' },
+    { keepAlive: true, position: 'active' },
+    { keepAlive: true, position: 'background' },
+  ])(
+    'ignores the first save from a closed tab after reopening in the $position tab (keepAlive=$keepAlive)',
+    async ({ keepAlive, position }) => {
+      const { host, save, show, tab } = await leaveDuringFirstSave(keepAlive, 'previewCode');
+      const tabbar = useTabbarStore();
+      await tabbar.closeTab(tab, configRouter);
+      const fresh = openConfigTab();
+      visit(fresh.fullPath);
+      await show(true);
+      expect(isShown(host.querySelector('.visual-step-content--compact'))).toBe(true);
+      expect(buttonIn(host.querySelector('.visual-footer')!, 'dev.texts.next')?.disabled).toBe(
+        false,
+      );
+      if (position === 'background') {
+        visit('/system/user');
+        await show(false);
+      }
+
+      save.resolve({ id: 'old-91' });
+      await flush();
+      expect(api.replace).not.toHaveBeenCalled();
+      expect(tabbar.getTabs).toMatchObject([
+        {
+          fullPath: '/dev/gen/config/new',
+          params: { id: 'new' },
+          path: '/dev/gen/config/new',
+          query: {},
+        },
+      ]);
+      expect(api.preview).not.toHaveBeenCalled();
+      if (position === 'background') {
+        visit(openConfigTab().fullPath);
+        await show(true);
+      }
+      await selectTable(host);
+      const footer = host.querySelector('.visual-footer')!;
+      await click(buttonIn(footer, 'dev.texts.next'));
+      await click(buttonIn(footer, 'dev.texts.saveConfigurationOnly'));
+      expect(savedConfig()).not.toHaveProperty('id');
+      expect(api.replace).toHaveBeenCalledExactlyOnceWith({
+        path: '/dev/gen/config/gen-9',
+        query: { pageKey: fresh.key },
+      });
+    },
+  );
+
+  it('updates the still-open tab after the uncached editor unmounts', async () => {
+    const { save } = await leaveDuringFirstSave(false);
+    save.resolve({ id: 'gen-9' });
+    await flush();
+    expect(api.replace).not.toHaveBeenCalled();
+    expect(useTabbarStore().getTabs[0]).toMatchObject({
+      path: '/dev/gen/config/gen-9',
+      params: { id: 'gen-9' },
+      query: { pageKey: '/dev/gen/config/new' },
+    });
+  });
+
+  it('keeps the first save when returning to the same tab before the response', async () => {
+    const { save, show } = await leaveDuringFirstSave(true);
+    visit(openConfigTab().fullPath);
+    await show(true);
+    save.resolve({ id: 'gen-9' });
+    await flush();
+    expect(api.replace).toHaveBeenCalledExactlyOnceWith({
+      path: '/dev/gen/config/gen-9',
+      query: { pageKey: '/dev/gen/config/new' },
+    });
+  });
+
+  it('keeps a configuration first saved while another tab is open when its tab is reopened', async () => {
+    const { host, save, show } = await leaveDuringFirstSave(true);
+    save.resolve({ id: 'gen-9' });
+    await flush();
+    expect(api.replace).not.toHaveBeenCalled();
+    const [tab] = useTabbarStore().getTabs;
+    expect(tab).toMatchObject({
+      key: '/dev/gen/config/new',
+      params: { id: 'gen-9' },
+      path: '/dev/gen/config/gen-9',
+    });
+    visit(tab!.fullPath);
+    await show(true);
+    expect(host.querySelector('.visual-step-content--compact')).toBeNull();
+    expect(texts(host, '.ant-steps-item-title')).toEqual([
+      'dev.texts.basicConfiguration',
+      'dev.texts.fieldConfiguration',
+      'dev.texts.previewAndGenerate',
+    ]);
+    await click(buttonIn(host.querySelector('.visual-footer')!, 'dev.texts.saveConfigurationOnly'));
+    expect(savedConfig()).toMatchObject({ id: 'gen-9', tableName: 'shop_order' });
+  });
+
+  it('drops a late preview after the saved tab is reused for a new configuration', async () => {
+    const preview = Promise.withResolvers<{ files: GenApi.PreviewFile[] }>();
+    api.preview.mockReturnValueOnce(preview.promise);
+    const { host, show } = await mountSwitchableEditor(true);
+    const footer = () => host.querySelector('.visual-footer')!;
+    await selectTable(host);
+    await click(buttonIn(footer(), 'dev.texts.next'));
+    await click(buttonIn(footer(), 'dev.texts.next'));
+    await click(buttonIn(footer(), 'dev.texts.saveConfigurationOnly'));
+    visit('/dev/gen/config/gen-9?pageKey=/dev/gen/config/new');
+    await click(buttonIn(footer(), 'dev.texts.previewCode'));
+    expect(api.preview).toHaveBeenCalledExactlyOnceWith('gen-9');
+    visit('/dev/gen');
+    await show(false);
+    visit('/dev/gen/config/new');
+    await show(true);
+    expect(isShown(host.querySelector('.visual-step-content--compact'))).toBe(true);
+    preview.resolve({
+      files: [{ content: 'package order', name: 'order.go', path: 'internal/order.go' }],
+    });
+    await flush();
+    expect(isShown(host.querySelector('.visual-step-content--compact'))).toBe(true);
+    expect(host.querySelector('.preview-panel__path')).toBeNull();
+    expect(buttonIn(footer(), 'dev.texts.next')?.disabled).toBe(false);
   });
 
   it('walks from an existing table through basic and field configuration to generated code', async () => {
@@ -947,11 +1125,9 @@ describe('visual code generator mode', () => {
   });
 
   it('deletes the selected configuration records in one request and clears the selection', async () => {
-    const openOrder = {
-      path: '/dev/gen/config/gen-2',
-      fullPath: '/dev/gen/config/gen-2?pageKey=/dev/gen/config/new',
-    };
-    api.openTabs.push(openOrder, { path: '/dev/gen/config/new', fullPath: '/dev/gen/config/new' });
+    const closeTab = vi.spyOn(useTabbarStore(), 'closeTab').mockResolvedValue();
+    const openOrder = openConfigTab('/dev/gen/config/gen-2?pageKey=/dev/gen/config/new');
+    openConfigTab('/dev/gen/config/new?pageKey=other');
     api.list.mockResolvedValueOnce({
       items: [
         { id: 'gen-1', varName: 'Coupon' },
@@ -964,7 +1140,7 @@ describe('visual code generator mode', () => {
     await click(buttonIn(host, 'operations.common.batchDelete'));
     await click(document.querySelector('.ant-popover .ant-btn-primary'));
     expect(api.remove).toHaveBeenCalledExactlyOnceWith(['gen-1', 'gen-2']);
-    expect(api.closeTab).toHaveBeenCalledExactlyOnceWith(openOrder, expect.anything());
+    expect(closeTab).toHaveBeenCalledExactlyOnceWith(openOrder, expect.anything());
     expect(api.list).toHaveBeenCalledTimes(2);
     expect(buttonIn(host, 'operations.common.batchDelete')?.disabled).toBe(true);
   });
@@ -994,8 +1170,8 @@ describe('visual code generator mode', () => {
 
   it('reloads the last remaining history page after deleting the only entry on a later page', async () => {
     const item = { id: 'gen-1', varName: 'Coupon', tableName: 'shop_coupon' };
-    const openCoupon = { path: '/dev/gen/config/gen-1', fullPath: '/dev/gen/config/gen-1' };
-    api.openTabs.push(openCoupon);
+    const closeTab = vi.spyOn(useTabbarStore(), 'closeTab').mockResolvedValue();
+    const openCoupon = openConfigTab('/dev/gen/config/gen-1');
     api.list.mockImplementation(async ({ page }) => {
       const deleted = api.remove.mock.calls.length > 0;
       const lastPage = deleted ? [] : [item];
@@ -1008,11 +1184,11 @@ describe('visual code generator mode', () => {
       .spyOn(Modal, 'confirm')
       .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
     await click(buttonIn(history, 'dev.texts.delete'));
-    expect(api.closeTab).not.toHaveBeenCalled();
+    expect(closeTab).not.toHaveBeenCalled();
     await confirm.mock.calls[0]![0].onOk?.();
     await flush();
     expect(api.remove).toHaveBeenCalledWith(['gen-1']);
-    expect(api.closeTab).toHaveBeenCalledExactlyOnceWith(openCoupon, expect.anything());
+    expect(closeTab).toHaveBeenCalledExactlyOnceWith(openCoupon, expect.anything());
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
     expect(history.querySelector('.ant-table-tbody')?.textContent).toContain('Order');
   });

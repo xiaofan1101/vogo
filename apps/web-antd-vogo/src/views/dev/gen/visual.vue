@@ -5,12 +5,13 @@ import type { VisualField } from './modules/field-library';
 
 import type { GenApi } from '#/api/dev/gen';
 
-import { computed, onActivated, onMounted, reactive, ref } from 'vue';
+import { computed, onActivated, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 import { IconPicker } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
+import { getTabKey, useTabbarStore } from '@vben/stores';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -63,6 +64,7 @@ const canSync = computed(() => hasAccessByCodes(['dev:gen:sync']));
 const route = useRoute();
 
 const router = useRouter();
+const tabbar = useTabbarStore();
 
 const sourceOptions = computed(
   () =>
@@ -134,6 +136,9 @@ function setTableFields(next: VisualField[]) {
 let saved: GenApi.CodesDetail | undefined;
 // 同步已写入数据库时，即使详情回读失败，重试也只重新读取，不能再提交旧字段。
 let pendingSync: 'reset' | 'sync' | undefined;
+// 缓存的编辑器再次用于新增时加一，原配置迟到的请求结果不能写进新的草稿。
+let editorSession = 0;
+let closedDuringCreate = false;
 
 const selects = ref<GenApi.SelectsData>({
   dictTypes: [],
@@ -190,6 +195,7 @@ function setGrid(cols: number) {
 }
 
 async function loadData() {
+  const session = editorSession;
   loading.value = true;
   try {
     const id = formData.id || String(route.params.id);
@@ -198,6 +204,7 @@ async function loadData() {
       getMenuListApi(),
       id === 'new' ? refreshTables() : getGenDetailApi(id),
     ]);
+    if (session !== editorSession) return;
     selects.value = selectData;
     menuTree.value = buildMenuTreeData(menus);
     defaultMenuId = findFirstMenuId(menus);
@@ -208,9 +215,9 @@ async function loadData() {
     }
     loadFailed.value = false;
   } catch {
-    loadFailed.value = true;
+    if (session === editorSession) loadFailed.value = true;
   } finally {
-    loading.value = false;
+    if (session === editorSession) loading.value = false;
   }
 }
 
@@ -318,10 +325,12 @@ function loadDetail(detail: GenApi.CodesDetail) {
 
 async function syncColumns(reset: boolean) {
   if (working.value || currentStep.value !== 2 || !formData.tableName) return;
+  const session = editorSession;
   action.value = reset ? 'reset' : 'sync';
   try {
     if (formData.id) {
       await syncGenColumnsApi(formData.id, reset);
+      if (session !== editorSession) return;
       pendingSync = reset ? 'reset' : 'sync';
       await loadData();
     } else {
@@ -332,12 +341,12 @@ async function syncColumns(reset: boolean) {
       updateTree(next, options.tree, formData.genType, formData.tableName);
       setTableFields(next);
     }
-    if (!loadFailed.value)
+    if (session === editorSession && !loadFailed.value)
       message.success(
         reset ? $t('dev.texts.resetSuccessfully') : $t('dev.texts.fieldsSynchronizedSuccessfully'),
       );
   } finally {
-    action.value = undefined;
+    if (session === editorSession) action.value = undefined;
   }
 }
 
@@ -421,6 +430,17 @@ function buildOptions(): GenApi.GenOptions {
   };
 }
 
+// 重新新增会复用标签键，切回原标签又会更新标签对象。首次保存期间只追踪原标签是否曾被移除。
+function watchCreatingTab(tabKey: string) {
+  return watch(
+    () => tabbar.getTabs.some((tab) => tab.key === tabKey),
+    (open) => {
+      if (!open) closedDuringCreate = true;
+    },
+    { flush: 'sync', once: true },
+  );
+}
+
 async function saveConfig() {
   if (!validateBasicStep()) {
     currentStep.value = 1;
@@ -458,40 +478,63 @@ async function saveConfig() {
     tableComment: formData.tableComment,
     tableName: formData.tableName,
   };
-  const editorPath = route.path;
-  const result = recordId
-    ? await updateGenCodesApi({ ...writeFields, id: recordId })
-    : await createGenCodesApi(writeFields);
-  formData.id = result.id;
-  saved = draft();
-  if (!recordId && route.path === editorPath) {
-    // 沿用新增页的标签键，替换为已保存的地址时保留当前步骤和进行中的预览。
-    await router.replace({ path: `/dev/gen/config/${result.id}`, query: { pageKey: editorPath } });
+  const session = editorSession;
+  const tabKey = getTabKey(route);
+  const stopWatching = recordId ? undefined : watchCreatingTab(tabKey);
+  try {
+    const result = recordId
+      ? await updateGenCodesApi({ ...writeFields, id: recordId })
+      : await createGenCodesApi(writeFields);
+    if (session !== editorSession || closedDuringCreate) return '';
+    formData.id = result.id;
+    saved = draft();
+    if (!recordId) await openSavedLocation(tabKey, result.id);
+    return result.id;
+  } finally {
+    stopWatching?.();
   }
-  return result.id;
+}
+
+// 首次保存后标签改用已保存的地址，仍沿用新增页的标签键，保留当前步骤和进行中的预览。
+async function openSavedLocation(tabKey: string, id: string) {
+  const location = { path: `/dev/gen/config/${id}`, query: { pageKey: tabKey } };
+  if (getTabKey(route) === tabKey) {
+    await router.replace(location);
+    return;
+  }
+  // 保存期间已切到别的页面，只改这个标签的地址：切回时打开已保存的配置，不会当成新的新增页清空。
+  const { fullPath } = router.resolve(location);
+  tabbar.$patch((state) => {
+    const index = state.tabs.findIndex((tab) => tab.key === tabKey);
+    const tab = state.tabs[index];
+    if (tab) state.tabs.splice(index, 1, { ...tab, ...location, fullPath, params: { id } });
+  });
 }
 
 async function submit(operation: 'execute' | 'preview' | 'save') {
   if (working.value || !canEdit.value || currentStep.value === 0) return;
+  const session = editorSession;
   action.value = operation;
   try {
     const id = await saveConfig();
     if (!id) return;
     if (operation === 'preview') {
       const result = await previewGenCodeApi(id);
+      if (session !== editorSession) return;
       previewFiles.value = result.files;
       currentStep.value = 3;
     } else if (operation === 'execute') {
       const result = await executeGenCodeApi(id);
+      // 代码已写入项目，标签被重新用于新增时也要告知结果。
       Modal.success({
         title: $t('dev.texts.generatedSuccessfully'),
         content: $t('dev.texts.generatedArg0Files', { arg0: result.files.length }),
       });
-    } else {
+    } else if (session === editorSession) {
       message.success($t('dev.texts.savedSuccessfully'));
     }
   } finally {
-    action.value = undefined;
+    if (session === editorSession) action.value = undefined;
   }
 }
 
@@ -505,8 +548,11 @@ function confirmExecute() {
 
 onMounted(loadData);
 onActivated(() => {
-  // 开启页面缓存时，已保存的新增标签被再次用于新增，不能沿用原记录的 ID。
-  if (route.params.id === 'new' && formData.id) {
+  // 原标签可能在首次保存返回前就已关闭，复用缓存时也要清掉尚未拿到 ID 的草稿。
+  if (route.params.id === 'new' && (formData.id || closedDuringCreate)) {
+    editorSession++;
+    closedDuringCreate = false;
+    action.value = undefined;
     formData.id = '';
     saved = undefined;
     pendingSync = undefined;

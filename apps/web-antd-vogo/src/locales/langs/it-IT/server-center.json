@@ -79,7 +79,7 @@
     "description": "La chiave master con cui la piattaforma cifra le varie chiavi e le informazioni sensibili salvate nel database. La chiave master cifra solo le chiavi dati; i dati di business sono cifrati con chiavi dati sostituite periodicamente.",
     "save": "Salva configurazione",
     "notConfiguredTitle": "Chiave master di cifratura non configurata: le funzioni correlate non sono disponibili",
-    "notConfiguredDescription": "Finché non è configurata, tutte le funzioni che salvano dati cifrati restituiscono un errore: salvataggio delle chiavi di SMS, email, canali di notifica, object storage, pagamenti, origini di identità, OAuth, inoltro dei log ecc.; voci cifrate del Centro di configurazione e dei parametri di sistema; chiavi degli Agent; attivazione dell'autenticazione a due fattori; accesso e registrazione dei membri con numero di cellulare; recupero della password; esecuzione di attività con parametri.",
+    "notConfiguredDescription": "Finché non è configurata, tutte le funzioni che salvano dati cifrati restituiscono un errore: salvataggio delle chiavi di SMS, email, canali di notifica, object storage, pagamenti, origini di identità, OAuth, inoltro dei log ecc.; voci cifrate dei parametri di sistema; chiavi degli Agent; attivazione dell'autenticazione a due fattori; accesso e registrazione dei membri con numero di cellulare; recupero della password; esecuzione di attività con parametri.",
     "notConfiguredNotice": "Chiave master di cifratura non configurata: le funzioni correlate non sono disponibili",
     "goConfigure": "Vai alla configurazione",
     "currentTitle": "Stato attuale",

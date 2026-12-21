@@ -79,7 +79,7 @@
     "description": "Kunci master yang digunakan platform untuk mengenkripsi berbagai kunci dan informasi sensitif di basis data. Kunci master hanya digunakan untuk mengenkripsi kunci data, sedangkan data bisnis dienkripsi oleh kunci data yang diganti secara berkala.",
     "save": "Simpan konfigurasi",
     "notConfiguredTitle": "Kunci master enkripsi belum dikonfigurasi, fitur terkait tidak tersedia",
-    "notConfiguredDescription": "Sebelum dikonfigurasi, semua fitur yang perlu menyimpan data terenkripsi akan gagal: penyimpanan kunci untuk SMS, email, kanal notifikasi, penyimpanan objek, pembayaran, sumber identitas, OAuth, penerusan log, dan sebagainya; item terenkripsi di pusat konfigurasi dan konfigurasi sistem; kunci Agent; mengaktifkan verifikasi dua langkah; masuk dan pendaftaran anggota dengan nomor ponsel; pemulihan kata sandi; eksekusi tugas dengan parameter.",
+    "notConfiguredDescription": "Sebelum dikonfigurasi, semua fitur yang perlu menyimpan data terenkripsi akan gagal: penyimpanan kunci untuk SMS, email, kanal notifikasi, penyimpanan objek, pembayaran, sumber identitas, OAuth, penerusan log, dan sebagainya; item terenkripsi di konfigurasi sistem; kunci Agent; mengaktifkan verifikasi dua langkah; masuk dan pendaftaran anggota dengan nomor ponsel; pemulihan kata sandi; eksekusi tugas dengan parameter.",
     "notConfiguredNotice": "Kunci master enkripsi belum dikonfigurasi, fitur terkait tidak tersedia",
     "goConfigure": "Konfigurasikan",
     "currentTitle": "Status saat ini",

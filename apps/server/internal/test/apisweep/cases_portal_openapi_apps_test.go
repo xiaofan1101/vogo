@@ -10,7 +10,7 @@ import (
 // 测试租户开放了开发者中心）。会改状态、删数据或占 Token 名额的用例都现建自己的应用，不碰测试数据里的应用。
 
 const (
-	// sweepTenantApp 是测试数据里启用的自有应用（授权了配置读取）。
+	// sweepTenantApp 是测试数据里启用的自有应用（授权了触发任务）。
 	sweepTenantApp = "9000000000513000001"
 	// sweepDeveloperApp 是测试数据里开发者已启用的应用（要求来源 IP 白名单）。
 	sweepDeveloperApp = "9000000000513000005"
@@ -19,23 +19,23 @@ const (
 func init() {
 	registerCases(map[string]caseFunc{
 		"POST /admin/open-api/apps/create": func(c *caseCtx, req *request) {
-			registerOpenAPITokenMode(c, systemopenapi.OpenAPIConfigRead)
+			registerOpenAPITokenMode(c, systemopenapi.OpenAPIJobTrigger)
 			req.as = &c.env().tenant
-			req.body = openAPIAppBody([]any{systemopenapi.OpenAPIConfigRead}, configScope(c))
+			req.body = openAPIAppBody([]any{systemopenapi.OpenAPIJobTrigger}, jobScope(c))
 		},
 		"POST /admin/open-api/apps/update": func(c *caseCtx, req *request) {
-			registerOpenAPITokenMode(c, systemopenapi.OpenAPIConfigRead)
+			registerOpenAPITokenMode(c, systemopenapi.OpenAPIJobTrigger)
 			req.as = &c.env().tenant
-			req.body = openAPIAppBody([]any{systemopenapi.OpenAPIConfigRead}, configScope(c))
-			req.body["id"] = sweepConfigApp(c)
+			req.body = openAPIAppBody([]any{systemopenapi.OpenAPIJobTrigger}, jobScope(c))
+			req.body["id"] = sweepJobApp(c)
 		},
 		"POST /admin/open-api/apps/status": func(c *caseCtx, req *request) {
 			req.as = &c.env().tenant
-			req.body = map[string]any{"ids": []any{sweepConfigApp(c)}, "status": "disabled"}
+			req.body = map[string]any{"ids": []any{sweepJobApp(c)}, "status": "disabled"}
 		},
 		"POST /admin/open-api/apps/delete": func(c *caseCtx, req *request) {
 			req.as = &c.env().tenant
-			req.body = map[string]any{"ids": []any{sweepConfigApp(c)}}
+			req.body = map[string]any{"ids": []any{sweepJobApp(c)}}
 		},
 		"POST /admin/open-api/apps/review": func(c *caseCtx, req *request) {
 			req.as = &c.env().tenant
@@ -51,7 +51,7 @@ func init() {
 		},
 		"POST /admin/open-api/app-tokens/create": func(c *caseCtx, req *request) {
 			req.as = &c.env().tenant
-			req.body = map[string]any{"appId": sweepConfigApp(c), "name": newPortalUsername("openapi_token"), "expiresAt": "", "remark": ""}
+			req.body = map[string]any{"appId": sweepJobApp(c), "name": newPortalUsername("openapi_token"), "expiresAt": "", "remark": ""}
 		},
 		"POST /admin/open-api/app-tokens/rotate": func(c *caseCtx, req *request) {
 			req.as = &c.env().tenant
@@ -65,25 +65,25 @@ func init() {
 			req.as = &c.env().tenant
 			req.query = usageQuery(sweepTenantApp)
 		},
-		// 选项：只填必填项时列配置应用，填满时列某个配置应用下的环境。
+		// 选项：只填必填项时列任务，填满时按名称搜开发者。
 		"GET /admin/open-api/options": func(c *caseCtx, req *request) {
 			req.as = &c.env().tenant
-			req.query = map[string]any{"kind": "app"}
+			req.query = map[string]any{"kind": "job"}
 			if c.variant == variantFull {
-				req.query = map[string]any{"kind": "environment", "keyword": portalConfigEnv, "parentId": openAPIScope(c).appID}
+				req.query = map[string]any{"kind": "developer", "keyword": "合作方"}
 			}
 		},
 		"GET /admin/open-api/apis/doc": func(c *caseCtx, req *request) {
 			req.as = &c.env().tenant
-			req.query = map[string]any{"code": systemopenapi.OpenAPIConfigRead}
+			req.query = map[string]any{"code": systemopenapi.OpenAPIJobTrigger}
 		},
 
 		"GET /developer/docs": func(c *caseCtx, req *request) {
-			registerOpenAPITokenMode(c, systemopenapi.OpenAPIConfigRead)
+			registerOpenAPITokenMode(c, systemopenapi.OpenAPIJobTrigger)
 		},
 		"GET /developer/docs/detail": func(c *caseCtx, req *request) {
-			registerOpenAPITokenMode(c, systemopenapi.OpenAPIConfigRead)
-			req.query = map[string]any{"code": systemopenapi.OpenAPIConfigRead}
+			registerOpenAPITokenMode(c, systemopenapi.OpenAPIJobTrigger)
+			req.query = map[string]any{"code": systemopenapi.OpenAPIJobTrigger}
 		},
 		"POST /developer/profile/save": func(c *caseCtx, req *request) {
 			req.as = &c.env().member
@@ -94,7 +94,7 @@ func init() {
 			req.query = map[string]any{"id": sweepDeveloperApp}
 		},
 		"POST /developer/apps/create": func(c *caseCtx, req *request) {
-			registerOpenAPITokenMode(c, systemopenapi.OpenAPIConfigRead)
+			registerOpenAPITokenMode(c, systemopenapi.OpenAPIJobTrigger)
 			req.as = &c.env().member
 			req.body = developerAppBody()
 		},
@@ -104,10 +104,9 @@ func init() {
 				"ipAllowlist": []any{"203.0.113.0/24"}}
 		},
 		"POST /developer/apps/request": func(c *caseCtx, req *request) {
-			registerOpenAPITokenMode(c, systemopenapi.OpenAPIConfigSubscribe)
 			req.as = &c.env().member
-			req.body = map[string]any{"id": approvedDeveloperApp(c), "apiCodes": []any{systemopenapi.OpenAPIConfigSubscribe},
-				"reason": "接口巡检：订阅配置变更"}
+			req.body = map[string]any{"id": rejectedDeveloperApp(c), "apiCodes": []any{systemopenapi.OpenAPIJobTrigger},
+				"reason": "接口巡检：驳回后重新申请"}
 		},
 		"POST /developer/apps/delete": func(c *caseCtx, req *request) {
 			req.as = &c.env().member
@@ -149,16 +148,16 @@ func usageQuery(appID string) map[string]any {
 	return map[string]any{"appId": appID, "from": now.AddDate(0, 0, -29).Format(time.DateOnly), "to": now.Format(time.DateOnly)}
 }
 
-// sweepConfigApp 现建一个授权了配置读取的自有应用，给会改状态或删除的用例用。
-func sweepConfigApp(c *caseCtx) string {
-	registerOpenAPITokenMode(c, systemopenapi.OpenAPIConfigRead)
-	return createOpenAPIApp(c, []any{systemopenapi.OpenAPIConfigRead}, configScope(c))
+// sweepJobApp 现建一个授权了触发任务的自有应用，给会改状态或删除的用例用。
+func sweepJobApp(c *caseCtx) string {
+	registerOpenAPITokenMode(c, systemopenapi.OpenAPIJobTrigger)
+	return createOpenAPIApp(c, []any{systemopenapi.OpenAPIJobTrigger}, jobScope(c))
 }
 
 // sweepAppToken 给现建的自有应用签发一个 Token，返回 Token 编号。
 func sweepAppToken(c *caseCtx) string {
 	res := c.call("POST /admin/open-api/app-tokens/create", c.env().tenant, request{body: map[string]any{
-		"appId": sweepConfigApp(c), "name": newPortalUsername("openapi_token"), "expiresAt": "", "remark": ""}})
+		"appId": sweepJobApp(c), "name": newPortalUsername("openapi_token"), "expiresAt": "", "remark": ""}})
 	return dataString(dataMap(res.Data), "id")
 }
 
@@ -171,21 +170,21 @@ func developerProfileBody(c *caseCtx) map[string]any {
 
 func developerAppBody() map[string]any {
 	return map[string]any{"name": newPortalUsername("developer_app"), "description": "接口巡检",
-		"apiCodes": []any{systemopenapi.OpenAPIConfigRead}, "reason": "接口巡检：读取配置"}
+		"apiCodes": []any{systemopenapi.OpenAPIJobTrigger}, "reason": "接口巡检：触发任务"}
 }
 
 // pendingDeveloperApp 由开发者现建一个待审批的应用，返回应用编号。
 func pendingDeveloperApp(c *caseCtx) string {
-	registerOpenAPITokenMode(c, systemopenapi.OpenAPIConfigRead)
+	registerOpenAPITokenMode(c, systemopenapi.OpenAPIJobTrigger)
 	res := c.call("POST /developer/apps/create", c.env().member, request{body: developerAppBody()})
 	return dataString(dataMap(res.Data), "id")
 }
 
-// reviewBody 通过申请：授权配置读取，限定配置应用 DEV 环境的 application 命名空间。
+// reviewBody 通过申请：授权触发任务，绑定测试任务。
 func reviewBody(c *caseCtx, appID string) map[string]any {
-	body := map[string]any{"id": appID, "approve": true, "reviewRemark": "接口巡检通过", "apiCodes": []any{systemopenapi.OpenAPIConfigRead},
+	body := map[string]any{"id": appID, "approve": true, "reviewRemark": "接口巡检通过", "apiCodes": []any{systemopenapi.OpenAPIJobTrigger},
 		"ipAllowlist": []any{}, "ipAllowlistRequired": false, "rateLimitPerMinute": 6000, "dailyQuota": 0}
-	for key, value := range configScope(c) {
+	for key, value := range jobScope(c) {
 		body[key] = value
 	}
 	return body
@@ -195,6 +194,15 @@ func reviewBody(c *caseCtx, appID string) map[string]any {
 func approvedDeveloperApp(c *caseCtx) string {
 	appID := pendingDeveloperApp(c)
 	c.call("POST /admin/open-api/apps/review", c.env().tenant, request{body: reviewBody(c, appID)})
+	return appID
+}
+
+// rejectedDeveloperApp 由开发者现建应用、后台驳回，返回应用编号。
+func rejectedDeveloperApp(c *caseCtx) string {
+	appID := pendingDeveloperApp(c)
+	body := reviewBody(c, appID)
+	body["approve"], body["reviewRemark"] = false, "接口巡检驳回"
+	c.call("POST /admin/open-api/apps/review", c.env().tenant, request{body: body})
 	return appID
 }
 

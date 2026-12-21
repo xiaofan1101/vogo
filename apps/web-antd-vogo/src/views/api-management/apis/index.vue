@@ -46,12 +46,7 @@ const open = ref(false);
 const keyword = ref('');
 const statusFilter = ref<number>();
 const pagination = reactive({ current: 1, pageSize: 10 });
-const scopeDefaults = (): APIScope => ({
-  configAppId: '0',
-  configEnvironmentId: '0',
-  namespaceScopes: [],
-  jobId: '0',
-});
+const scopeDefaults = (): APIScope => ({ jobId: '0' });
 const form = reactive<APIScope & Partial<APIRegistration>>({ ...scopeDefaults() });
 const formRef = ref<FormInstance>();
 let loadVersion = 0;
@@ -138,8 +133,6 @@ function edit(record?: APIRegistration) {
     form,
     {
       ...scopeDefaults(),
-      configAppName: '',
-      configEnvironmentName: '',
       jobName: '',
       id: '0',
       code: undefined,
@@ -387,7 +380,6 @@ onMounted(load);
             :value="form"
             :names="form"
             :codes="form.code ? [form.code] : []"
-            public-mode
             @change="Object.assign(form, $event)"
           />
           <a-form-item :label="t('status')">

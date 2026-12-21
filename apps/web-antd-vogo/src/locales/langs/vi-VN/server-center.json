@@ -79,7 +79,7 @@
     "description": "Khóa chính mà nền tảng dùng để mã hóa các loại khóa và thông tin nhạy cảm lưu trong cơ sở dữ liệu. Khóa chính chỉ dùng để mã hóa khóa dữ liệu, dữ liệu nghiệp vụ được mã hóa bằng khóa dữ liệu thay đổi định kỳ.",
     "save": "Lưu cấu hình",
     "notConfiguredTitle": "Chưa cấu hình khóa chính mã hóa, các tính năng liên quan không khả dụng",
-    "notConfiguredDescription": "Trước khi cấu hình, mọi tính năng cần lưu trữ mã hóa đều sẽ báo lỗi: lưu khóa của SMS, email, kênh thông báo, lưu trữ đối tượng, thanh toán, nguồn danh tính, OAuth, chuyển tiếp nhật ký…; các mục mã hóa của Trung tâm cấu hình và tham số hệ thống; khóa Agent; bật xác thực hai yếu tố; đăng nhập và đăng ký thành viên bằng số điện thoại; đặt lại mật khẩu; thực thi tác vụ có tham số.",
+    "notConfiguredDescription": "Trước khi cấu hình, mọi tính năng cần lưu trữ mã hóa đều sẽ báo lỗi: lưu khóa của SMS, email, kênh thông báo, lưu trữ đối tượng, thanh toán, nguồn danh tính, OAuth, chuyển tiếp nhật ký…; các mục mã hóa của tham số hệ thống; khóa Agent; bật xác thực hai yếu tố; đăng nhập và đăng ký thành viên bằng số điện thoại; đặt lại mật khẩu; thực thi tác vụ có tham số.",
     "notConfiguredNotice": "Chưa cấu hình khóa chính mã hóa, các tính năng liên quan không khả dụng",
     "goConfigure": "Đi cấu hình",
     "currentTitle": "Trạng thái hiện tại",

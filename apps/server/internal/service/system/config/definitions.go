@@ -62,7 +62,7 @@ const (
 )
 
 // ConfigGroups 是系统配置页的分组顺序。
-var ConfigGroups = []string{"basic", "brand", "footer", LegalGroup, "auth", "security", "monitor", MailGroup, JobGroup, AgentGroup, ConfigCenterGroup, OpenAPIGroup, "member", FlowGroup, CommerceGroup, "export", "upload", LockScreenGroup, "audit"}
+var ConfigGroups = []string{"basic", "brand", "footer", LegalGroup, "auth", "security", "monitor", MailGroup, JobGroup, AgentGroup, OpenAPIGroup, "member", FlowGroup, CommerceGroup, "export", "upload", LockScreenGroup, "audit"}
 
 // Definition 描述系统配置页维护的一项配置。名称、说明、分组标题和选项名称登记在翻译表 config.json（见 NameKey 等），
 // 按请求语言返回，测试检查每项配置都有。
@@ -271,7 +271,7 @@ var definitions = slices.Concat([]Definition{
 	{Key: LockScreenIntervalSecondsKey, Group: LockScreenGroup, Kind: KindSelect, Default: "30", Options: []string{"10", "30", "60", "300"}, Inherit: true},
 	{Key: LockScreenAllowUserOverrideKey, Group: LockScreenGroup, Kind: KindBool, Default: "false", Inherit: true},
 
-	{Key: OperationLogModuleKey, Group: "audit", Kind: KindMultiSelect, Options: OperationLogModules, Default: "auth,user,role,menu,dept,post,dict-type,dict-data,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,online,login-log,platform,sms,export-task,queue,storage-config,identity-source", Platform: true},
+	{Key: OperationLogModuleKey, Group: "audit", Kind: KindMultiSelect, Options: OperationLogModules, Default: "auth,user,role,menu,dept,post,dict-type,dict-data,config,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,online,login-log,platform,sms,export-task,queue,storage-config,identity-source", Platform: true},
 	logRetention("audit.loginLog.retentionDays", 180),
 	logRetention("audit.operLog.retentionDays", 180),
 	logRetention("audit.cronLog.retentionDays", 180),
@@ -280,7 +280,6 @@ var definitions = slices.Concat([]Definition{
 	logRetention(OpenAPICallLogRetentionDaysKey, 30),
 	retention(OpenAPIUsageRetentionDaysKey, "400"),
 	logRetention("audit.queue.retentionDays", 30),
-	retention("audit.configInstance.retentionDays", "7"),
 	logRetention(JobLogRetentionDaysKey, 30),
 	logRetention(JobExecutionRetentionDaysKey, 90),
 	logRetention(JobAlertRetentionDaysKey, 90),

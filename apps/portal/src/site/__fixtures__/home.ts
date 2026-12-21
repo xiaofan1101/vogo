@@ -61,11 +61,11 @@ export const fullBlocks: BlockItem[] = [
     extra: {
       items: [
         {
-          description: '多环境发布',
-          kicker: '配置中心',
+          description: '失败自动重试',
+          kicker: '任务中心',
           link: { text: '了解', url: '/docs' },
-          points: [{ text: '可回滚', title: '版本化' }],
-          title: '多环境配置',
+          points: [{ text: '每次执行可追溯', title: '执行记录' }],
+          title: '任务交给 Agent',
         },
       ],
     },

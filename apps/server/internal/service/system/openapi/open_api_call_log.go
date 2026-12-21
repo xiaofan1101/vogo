@@ -43,8 +43,6 @@ type CallRecord struct {
 	TokenKey, ApiCode, Method, Path, ClientIP, UserAgent, Result, Reason, TraceId string
 	HTTPStatus, DurationMs                                                        int
 	At                                                                            time.Time
-	// UsageOnly 为 true 时只计入用量统计、不逐条记录：成功的配置订阅请求（长轮询正常返回）是调用的绝大多数，逐条记没有排障价值。
-	UsageOnly bool
 }
 
 // CallLogWriter 把调用记录攒成批，按租户分组写调用日志、累加用量统计；写入在后台协程里做，不拖慢调用。
@@ -183,13 +181,11 @@ func writeTenantCallsTx(ctx context.Context, tx gdb.TX, tenant string, records [
 	rows := make([]do.OpenApiCallLog, 0, len(records))
 	usage := map[usageKey]*usageCount{}
 	for _, rec := range records {
-		if !rec.UsageOnly {
-			rows = append(rows, do.OpenApiCallLog{
-				Id: snowflake.GenID(), TenantId: tenant, AppId: rec.AppId, TokenKey: rec.TokenKey, RegistrationId: rec.RegistrationId,
-				ApiCode: rec.ApiCode, Method: rec.Method, Path: clip(rec.Path, 512), ClientIp: clip(rec.ClientIP, 64), UserAgent: clip(rec.UserAgent, 512),
-				HttpStatus: rec.HTTPStatus, Result: rec.Result, Reason: rec.Reason, DurationMs: rec.DurationMs, TraceId: clip(rec.TraceId, 128),
-			})
-		}
+		rows = append(rows, do.OpenApiCallLog{
+			Id: snowflake.GenID(), TenantId: tenant, AppId: rec.AppId, TokenKey: rec.TokenKey, RegistrationId: rec.RegistrationId,
+			ApiCode: rec.ApiCode, Method: rec.Method, Path: clip(rec.Path, 512), ClientIp: clip(rec.ClientIP, 64), UserAgent: clip(rec.UserAgent, 512),
+			HttpStatus: rec.HTTPStatus, Result: rec.Result, Reason: rec.Reason, DurationMs: rec.DurationMs, TraceId: clip(rec.TraceId, 128),
+		})
 		key := usageKey{date: rec.At.UTC().Format(time.DateOnly), appID: rec.AppId, apiCode: rec.ApiCode}
 		count := usage[key]
 		if count == nil {

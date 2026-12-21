@@ -10,7 +10,7 @@ func TestOpenAPIPermissionsAreExplicitAndSeparateFromAdminPermissions(t *testing
 			t.Fatalf("accepted undeclared API permission %v", values)
 		}
 	}
-	if err := ValidateOpenAPIPermissions([]string{OpenAPIConfigRead, OpenAPIJobTrigger}); err != nil {
+	if err := ValidateOpenAPIPermissions([]string{OpenAPIJobTrigger}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -45,10 +45,10 @@ const (
 	appTextMaxLength   = 500
 )
 
-const appFields = "id,tenant_id,name,description,owner_type,developer_id,status,api_codes,config_app_id,config_environment_id,namespace_scopes,job_id,ip_allowlist,ip_allowlist_required,rate_limit_per_minute,daily_quota,pending_api_codes,pending_reason,pending_at,review_remark,reviewed_by,reviewed_at,contact_email,last_used_at,remark,created_by,updated_by,created_at,updated_at"
+const appFields = "id,tenant_id,name,description,owner_type,developer_id,status,api_codes,job_id,ip_allowlist,ip_allowlist_required,rate_limit_per_minute,daily_quota,pending_api_codes,pending_reason,pending_at,review_remark,reviewed_by,reviewed_at,contact_email,last_used_at,remark,created_by,updated_by,created_at,updated_at"
 
 func appScope(app entity.OpenApiApp) model.OpenAPIScope {
-	return apiScope(app.ConfigAppId, app.ConfigEnvironmentId, app.JobId, app.NamespaceScopes)
+	return apiScope(app.JobId)
 }
 
 func uniqueStrings(values []string) []string {
@@ -86,9 +86,6 @@ func normalizeAppGrant(in model.OpenAPIAppGrant) (model.OpenAPIAppGrant, error) 
 	if out.DailyQuota < 0 || out.DailyQuota > AppDailyQuotaMax {
 		return out, managedAPIInvalid("openapi.daily_quota_invalid")
 	}
-	if out.NamespaceScopes == nil {
-		out.NamespaceScopes = []string{}
-	}
 	return out, nil
 }
 
@@ -106,14 +103,12 @@ func normalizeIPAllowlist(entries []string) ([]string, error) {
 	return out, nil
 }
 
-// validateAppScopeTx 授权了配置接口就要有配置应用，授权了触发任务就要有任务；范围里的对象必须有效。
+// validateAppScopeTx 授权了触发任务就要有任务；范围里的任务必须有效。
 func validateAppScopeTx(ctx context.Context, tx gdb.TX, tenant string, codes []string, scope model.OpenAPIScope) error {
-	for _, code := range codes {
-		if strings.HasPrefix(code, "openapi:config:") && scope.ConfigAppId <= 0 || code == OpenAPIJobTrigger && scope.JobId <= 0 {
-			return managedAPIInvalid("openapi.scope_required")
-		}
+	if slices.Contains(codes, OpenAPIJobTrigger) && scope.JobId <= 0 {
+		return managedAPIInvalid("openapi.scope_required")
 	}
-	return validateAPIScopeTx(ctx, tx, tenant, scope, "", false, true)
+	return validateAPIScopeTx(ctx, tx, tenant, scope, "", true)
 }
 
 // authorizeAppGrantTx 给应用授权等同于交出这些业务能力：新加的接口必须已注册并启用，操作人自己要有对应的后台业务权限，
@@ -142,7 +137,7 @@ func appGrantChanged(app entity.OpenApiApp, codes []string, scope model.OpenAPIS
 	slices.Sort(before)
 	after := slices.Clone(codes)
 	slices.Sort(after)
-	return !slices.Equal(before, after) || !sameAPIScope(appScope(app), scope)
+	return !slices.Equal(before, after) || appScope(app) != scope
 }
 
 func lockAppTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (entity.OpenApiApp, error) {
@@ -170,8 +165,7 @@ func validateAppText(name, description, remark string) error {
 
 func appGrantData(grant model.OpenAPIAppGrant) do.OpenApiApp {
 	return do.OpenApiApp{
-		ApiCodes: gjson.New(grant.ApiCodes), ConfigAppId: grant.ConfigAppId, ConfigEnvironmentId: grant.ConfigEnvironmentId,
-		NamespaceScopes: gjson.New(grant.NamespaceScopes), JobId: grant.JobId, IpAllowlist: gjson.New(grant.IpAllowlist),
+		ApiCodes: gjson.New(grant.ApiCodes), JobId: grant.JobId, IpAllowlist: gjson.New(grant.IpAllowlist),
 		IpAllowlistRequired: grant.IpAllowlistRequired, RateLimitPerMinute: grant.RateLimitPerMinute, DailyQuota: grant.DailyQuota,
 	}
 }

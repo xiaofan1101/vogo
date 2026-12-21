@@ -78,7 +78,6 @@ describe('table batch operation consistency', () => {
       'views/agent-manager/nodes/index.vue',
       'views/cms/article/index.vue',
       'views/cms/docs/document-list.vue',
-      'views/config-center/config/index.vue',
       'views/dev/gen/index.vue',
       'views/member/group/index.vue',
       'views/member/level/index.vue',
@@ -115,11 +114,9 @@ describe('table batch operation consistency', () => {
   it('does not expose generic batch actions on trees, readonly, detail, or state-machine tables', () => {
     for (const path of [
       'views/agent-manager/diagnostics/index.vue',
-      'views/config-center/instances/index.vue',
       'views/system/subscription/index.vue',
       'views/system/post/members.vue',
       'views/system/config/changes.vue',
-      'views/config-center/releases/index.vue',
       'views/api-management/call-logs/index.vue',
       'views/member/balance-log/index.vue',
       'views/member/checkin/index.vue',

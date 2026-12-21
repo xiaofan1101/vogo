@@ -33,28 +33,25 @@ const (
 	JobGroup   = "job"
 	AgentGroup = "agent"
 	MailGroup  = "mail"
-	// ConfigCenterGroup 是配置中心（Apollo 等客户端拉取配置）的运行参数分组。
-	ConfigCenterGroup = "configCenter"
 
-	JobSchedulerIntervalMsKey       = "jobCenter.schedulerIntervalMs"
-	JobMisfireGraceMsKey            = "jobCenter.misfireGraceMs"
-	JobSchedulerBatchSizeKey        = "jobCenter.schedulerBatchSize"
-	JobLeaseSecondsKey              = "jobCenter.leaseSeconds"
-	JobHeartbeatTimeoutSecondsKey   = "jobCenter.heartbeatTimeoutSeconds"
-	JobLongPollTimeoutSecondsKey    = "jobCenter.longPollTimeoutSeconds"
-	JobMisfireCatchUpLimitKey       = "jobCenter.misfireCatchUpLimit"
-	JobLogChunkMaxBytesKey          = "jobCenter.logChunkMaxBytes"
-	JobTerminalLogGraceSecondsKey   = "jobCenter.terminalLogGraceSeconds"
-	JobCleanupIntervalMinutesKey    = "jobCenter.cleanup.intervalMinutes"
-	JobCleanupBatchSizeKey          = "jobCenter.cleanup.batchSize"
-	JobAlertBatchSizeKey            = "jobCenter.alert.batchSize"
-	JobAlertMaxAttemptsKey          = "jobCenter.alert.maxAttempts"
-	JobAlertBaseRetrySecondsKey     = "jobCenter.alert.baseRetrySeconds"
-	JobAlertMaxRetrySecondsKey      = "jobCenter.alert.maxRetrySeconds"
-	JobAlertTimeoutSecondsKey       = "jobCenter.alert.timeoutSeconds"
-	JobAlertResponseMaxBytesKey     = "jobCenter.alert.responseMaxBytes"
-	JobAlertMaxRedirectsKey         = "jobCenter.alert.maxRedirects"
-	ConfigLongPollTimeoutSecondsKey = "configCenter.longPollTimeoutSeconds"
+	JobSchedulerIntervalMsKey     = "jobCenter.schedulerIntervalMs"
+	JobMisfireGraceMsKey          = "jobCenter.misfireGraceMs"
+	JobSchedulerBatchSizeKey      = "jobCenter.schedulerBatchSize"
+	JobLeaseSecondsKey            = "jobCenter.leaseSeconds"
+	JobHeartbeatTimeoutSecondsKey = "jobCenter.heartbeatTimeoutSeconds"
+	JobLongPollTimeoutSecondsKey  = "jobCenter.longPollTimeoutSeconds"
+	JobMisfireCatchUpLimitKey     = "jobCenter.misfireCatchUpLimit"
+	JobLogChunkMaxBytesKey        = "jobCenter.logChunkMaxBytes"
+	JobTerminalLogGraceSecondsKey = "jobCenter.terminalLogGraceSeconds"
+	JobCleanupIntervalMinutesKey  = "jobCenter.cleanup.intervalMinutes"
+	JobCleanupBatchSizeKey        = "jobCenter.cleanup.batchSize"
+	JobAlertBatchSizeKey          = "jobCenter.alert.batchSize"
+	JobAlertMaxAttemptsKey        = "jobCenter.alert.maxAttempts"
+	JobAlertBaseRetrySecondsKey   = "jobCenter.alert.baseRetrySeconds"
+	JobAlertMaxRetrySecondsKey    = "jobCenter.alert.maxRetrySeconds"
+	JobAlertTimeoutSecondsKey     = "jobCenter.alert.timeoutSeconds"
+	JobAlertResponseMaxBytesKey   = "jobCenter.alert.responseMaxBytes"
+	JobAlertMaxRedirectsKey       = "jobCenter.alert.maxRedirects"
 
 	AgentReadTimeoutSecondsKey      = "agentManager.readTimeoutSeconds"
 	AgentWriteTimeoutSecondsKey     = "agentManager.writeTimeoutSeconds"
@@ -110,7 +107,6 @@ var platformRuntimeDefinitions = []Definition{
 	platformNumber(JobAlertResponseMaxBytesKey, JobGroup, 65536, 1024, 1048576),
 	platformNumber(JobAlertMaxRedirectsKey, JobGroup, 3, 1, 10),
 
-	platformNumber(ConfigLongPollTimeoutSecondsKey, ConfigCenterGroup, 30, 1, 60),
 	platformNumber(AgentReadTimeoutSecondsKey, AgentGroup, 75, 10, 600),
 	platformNumber(AgentWriteTimeoutSecondsKey, AgentGroup, 10, 1, 120),
 	platformNumber(AgentPingIntervalSecondsKey, AgentGroup, 25, 5, 300),

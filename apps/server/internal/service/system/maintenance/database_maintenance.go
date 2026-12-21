@@ -57,7 +57,6 @@ var tenantRetentionTargets = map[string]tenantRetentionTarget{
 	// 用尽重试次数（5 次）的失败投递不会再发送，和已发送、已取消的一样按保留期清理；排队中和发送中的保留。
 	"monitor_alert_delivery": {TimeColumn: "updated_at", Predicate: "status IN ('sent','cancelled') OR (status='failed' AND retry_count >= 5)"},
 	"sys_export_task":        {TimeColumn: "updated_at", Predicate: "status IN ('failed','cancelled','expired') AND attachment_id=0"},
-	"config_instance":        {TimeColumn: "last_seen_at"},
 }
 
 var globalRetentionTargets = map[string]string{

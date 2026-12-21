@@ -334,7 +334,7 @@ Input、Output 放 `internal/model`，按指针传入。
   - 拒绝放在每个请求本来就读租户信息的地方，维护状态用 `tenancy.MaintenanceColumn` 在同一条查询里带出，不另外查库：后台的请求事务在 `TenantResolver`；会员门户、开放接口和 `transaction:"service"` 的接口改数据前都要经 `WithTenantContext` 开租户事务，在 `GetTenantScope`（`tenancy.RejectMaintenanceWrite`）。平台租户发起的请求（平台管理员操作这个租户）不拒绝。新的写路径不绕开 `WithTenantContext` 直接 `SetTenantScopeTx`。
   - 开启维护时先等进行中的写事务结束（最多 60 秒）：上面这些会被拒绝的写事务进入租户数据范围时（`tenancy.EnterTenantScopeTx`，`WithTenantContext` 和请求事务都经过它）拿这个租户和平台的写锁的共享锁，再查一次维护状态；开启维护拿排他锁。读请求、后台任务不拿。做法和取舍见 `library/tenancy/maintenance_write_lock.go` 和[租户备份](../features/tenant/tenant-backup.md#维护期间租户只能看维护状态)。写请求里另开的租户事务要在请求事务结束前提交，不要交给请求结束后还在跑的协程：它会被当成请求事务锁住的一部分，维护不会等它。
   - 登录照常，但登录过程中顺带建数据的地方另外拦：第三方、扫码登录完成时的注册（`memberCreatePasswordlessTx`）注册前查一次维护状态。
-  - 读请求顺带写的记录（开放接口令牌的最近使用时间、配置中心的客户端实例）在维护期间不写：维护期间可能正在恢复，恢复事务锁着这些行，写要等恢复提交，读请求会跟着卡住。新增这类「读时顺带写」的逻辑照此跳过。
+  - 读请求顺带写的记录（开放接口令牌的最近使用时间）在维护期间不写：维护期间可能正在恢复，恢复事务锁着这些行，写要等恢复提交，读请求会跟着卡住。新增这类「读时顺带写」的逻辑照此跳过。
 
 ### 账号安全操作
 
@@ -472,7 +472,7 @@ Input、Output 放 `internal/model`，按指针传入。
 
 - `Where` 的键里有函数、括号或运算时写完整条件加占位符：`Where("LOWER(domain) = ?", host)`。写成 `Where("LOWER(domain)", host)` 会生成 `WHERE (LOWER(domain))` 并丢掉值，编译和单元测试都发现不了。
 - `pgmodel.Public` 的原始表名加 `As` 别名再连表时，GoFrame 自动加的软删除条件不带别名，两张表都有 `deleted_at` 就报列名歧义。写成 `.As("t").Unscoped()...WhereNull("t.deleted_at")`，被连接的表在 `ON` 里写 `x.deleted_at IS NULL`（见 `service/tenant/tenant.go` 的 `tenantWithPackageModel`），并补一个真正调用该查询的连库测试。
-- GoFrame 给连上的每张带 `deleted_at` 的表都在 `WHERE` 里补「未删除」，`LeftJoin` 也一样：只为显示名字连的表（发起人、审核人、执行分片的节点），那条记录删了，主表这一行就从列表里消失。这类查询写 `Unscoped()`，主表自己的「未删除」显式写在 `WHERE`，被连接的表要不要排除已删除写在 `ON` 里（见 `service/configcenter/release.go` 的 `releaseListModel`）。所属记录进回收站时子记录跟着隐藏（会员的流水、规则的告警事件）是有意的，写明在注释里。`ON` 里已有 `x.deleted_at IS NULL` 时补的条件不改结果，但会让规划器估错行数，大表的列表照样 `Unscoped()`。
+- GoFrame 给连上的每张带 `deleted_at` 的表都在 `WHERE` 里补「未删除」，`LeftJoin` 也一样：只为显示名字连的表（发起人、审核人、执行分片的节点），那条记录删了，主表这一行就从列表里消失。这类查询写 `Unscoped()`，主表自己的「未删除」显式写在 `WHERE`，被连接的表要不要排除已删除写在 `ON` 里（见 `service/system/user/user_list.go` 的用户列表查询）。所属记录进回收站时子记录跟着隐藏（会员的流水、规则的告警事件）是有意的，写明在注释里。`ON` 里已有 `x.deleted_at IS NULL` 时补的条件不改结果，但会让规划器估错行数，大表的列表照样 `Unscoped()`。
 - `OrderDesc`、`OrderAsc` 一次只传一列：`OrderDesc("a,b")` 拼出 `ORDER BY a,b DESC`，只有最后一列倒序。多列写 `OrderDesc("a").OrderDesc("b")`（`internal/test/repocheck/order_columns_test.go` 检查）。
 - `Data` 只传 `do` 对象，不传 `g.Map` 或 `map`；`do` 里不写 `CreatedAt`、`UpdatedAt`、`DeletedAt`。
 - ORM `Scan` 不扫进标量；`Raw(...).Value()` 不执行带 `RETURNING` 的语句（需要返回值用 `Scan` 或 `Query`）。

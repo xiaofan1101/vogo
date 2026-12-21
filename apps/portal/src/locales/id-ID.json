@@ -258,7 +258,7 @@
     "usage": "Penggunaan",
     "usageHelp": "Dihitung per tanggal UTC, termasuk panggilan yang ditolak dan dibatasi; disimpan 400 hari.",
     "usageTotal": "Panggilan",
-    "callLogHelp": "Secara bawaan menampilkan 24 jam terakhir. Langganan konfigurasi yang berhasil hanya dihitung dalam penggunaan dan tidak dicatat; log disimpan 30 hari.",
+    "callLogHelp": "Secara bawaan menampilkan 24 jam terakhir. Log disimpan 30 hari.",
     "calledAt": "Waktu panggilan",
     "callResult": "Hasil",
     "denyReason": "Alasan penolakan",

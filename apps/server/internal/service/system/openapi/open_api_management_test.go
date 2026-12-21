@@ -100,11 +100,11 @@ func TestAppAllowsIPMatchesAddressesAndNetworks(t *testing.T) {
 }
 
 func TestNormalizeAppGrantValidatesLimits(t *testing.T) {
-	grant, err := normalizeAppGrant(model.OpenAPIAppGrant{ApiCodes: []string{OpenAPIConfigRead, " ", OpenAPIConfigRead}, IpAllowlist: []string{"203.0.113.0/24", "203.0.113.0/24"}})
+	grant, err := normalizeAppGrant(model.OpenAPIAppGrant{ApiCodes: []string{OpenAPIJobTrigger, " ", OpenAPIJobTrigger}, IpAllowlist: []string{"203.0.113.0/24", "203.0.113.0/24"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(grant.ApiCodes) != 1 || len(grant.IpAllowlist) != 1 || grant.RateLimitPerMinute != AppRateLimitMax || grant.NamespaceScopes == nil {
+	if len(grant.ApiCodes) != 1 || len(grant.IpAllowlist) != 1 || grant.RateLimitPerMinute != AppRateLimitMax {
 		t.Fatalf("grant not normalized: %+v", grant)
 	}
 	for name, bad := range map[string]model.OpenAPIAppGrant{

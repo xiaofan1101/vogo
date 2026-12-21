@@ -15,21 +15,13 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 )
 
-const (
-	OpenAPIConfigRead      = "openapi:config:read"
-	OpenAPIConfigRaw       = "openapi:config:raw"
-	OpenAPIConfigSubscribe = "openapi:config:subscribe"
-	OpenAPIJobTrigger      = "openapi:job:trigger"
-)
+const OpenAPIJobTrigger = "openapi:job:trigger"
 
 var openAPICatalog = []model.OpenAPIPermission{
-	{Code: OpenAPIConfigRead, Service: "config", Method: "GET", Path: "/api/v1/configs/{appId}/{cluster}/{namespace}", Kind: "read", Credential: "config"},
-	{Code: OpenAPIConfigRaw, Service: "config", Method: "GET", Path: "/api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}", Kind: "read", Credential: "config"},
-	{Code: OpenAPIConfigSubscribe, Service: "config", Method: "GET", Path: "/api/v1/notifications/v2", Kind: "subscribe", Credential: "config"},
 	{Code: OpenAPIJobTrigger, Service: "job", Method: "POST", Path: "/api/v1/job/trigger", Kind: "execute", Credential: "job"},
 }
 
-// openAPIDefaultNameKey 是内置开放 API 默认名称的编码，如 openapi:config:read → openapi.apis.config_read。
+// openAPIDefaultNameKey 是内置开放 API 默认名称的编码，如 openapi:job:trigger → openapi.apis.job_trigger。
 func openAPIDefaultNameKey(code string) string {
 	return "openapi.apis." + strings.ReplaceAll(strings.TrimPrefix(code, "openapi:"), ":", "_")
 }
@@ -48,40 +40,18 @@ func ValidateOpenAPIPermissions(values []string) error {
 	return nil
 }
 
-// 配置中心的后台业务权限。后台对所有人都把加密配置显示为 ******，只有“下发加密配置”才能把明文交给客户端。
-const (
-	configReleaseListPermission = "config-center:release:list"
-	ConfigSecretReadPermission  = "config-center:secret:read"
-)
-
-// OpenAPIBusinessPermissions 是每个开放 API 对应的后台业务权限。给应用授权、启用应用，签发、轮换 Token，
-// 都等同于把这项业务能力交出去，操作人自己必须有。Token 读配置会拿到加密配置的明文，对应“下发加密配置”；
-// 订阅只返回发布版本号，对应查看发布的权限。
+// OpenAPIBusinessPermissions 是每个开放 API 对应的后台业务权限。给应用授权、启用应用，签发、轮换 Token，发布启用的公开接口，
+// 都等同于把这项业务能力交出去，操作人自己必须有。
 var OpenAPIBusinessPermissions = map[string]string{
-	OpenAPIConfigRead:      ConfigSecretReadPermission,
-	OpenAPIConfigRaw:       ConfigSecretReadPermission,
-	OpenAPIConfigSubscribe: configReleaseListPermission,
-	OpenAPIJobTrigger:      "job-center:job:trigger",
+	OpenAPIJobTrigger: "job-center:job:trigger",
 }
 
-// publicOpenAPIBusinessPermissions 发布公开接口所需的业务权限。公开接口不返回加密配置，读配置只要求查看发布的权限。
-var publicOpenAPIBusinessPermissions = map[string]string{
-	OpenAPIConfigRead:      configReleaseListPermission,
-	OpenAPIConfigRaw:       configReleaseListPermission,
-	OpenAPIConfigSubscribe: configReleaseListPermission,
-	OpenAPIJobTrigger:      "job-center:job:trigger",
-}
-
-// openAPIScopeCodes 返回业务范围能用到的开放 API：选了配置应用就能读配置，选了任务就能触发任务。
+// openAPIScopeCodes 返回业务范围能用到的开放 API：选了任务就能触发任务。
 func openAPIScopeCodes(scope model.OpenAPIScope) []string {
-	codes := []string{}
-	if scope.ConfigAppId > 0 {
-		codes = append(codes, OpenAPIConfigRead)
-	}
 	if scope.JobId > 0 {
-		codes = append(codes, OpenAPIJobTrigger)
+		return []string{OpenAPIJobTrigger}
 	}
-	return codes
+	return []string{}
 }
 
 // OpenAPIJobAuthorizer 由任务中心在包初始化时注册，把“能否触发这个任务”收敛到任务中心一处：
@@ -115,20 +85,16 @@ func authorizeOpenAPIJobScopeTx(ctx context.Context, tx gdb.TX, tenant string, s
 	return openAPIJobAuthorizer.AuthorizeJobBindingTx(ctx, tx, tenant, scope.JobId, public)
 }
 
-// EnsureOpenAPICodesGrantable 操作人必须有每个开放 API 对应的后台业务权限，不能交出自己没有的能力。
-func EnsureOpenAPICodesGrantable(ctx context.Context, codes []string) error {
-	return ensureOpenAPIBusinessPermissionsHeld(ctx, codes, OpenAPIBusinessPermissions)
-}
-
 // ensurePublicOpenAPIGrantable 启用的公开接口任何人都能调用，操作人必须有它对应的后台业务权限。
 func ensurePublicOpenAPIGrantable(ctx context.Context, code string) error {
-	return ensureOpenAPIBusinessPermissionsHeld(ctx, []string{code}, publicOpenAPIBusinessPermissions)
+	return EnsureOpenAPICodesGrantable(ctx, []string{code})
 }
 
-func ensureOpenAPIBusinessPermissionsHeld(ctx context.Context, codes []string, businessPermissions map[string]string) error {
+// EnsureOpenAPICodesGrantable 操作人必须有每个开放 API 对应的后台业务权限，不能交出自己没有的能力。
+func EnsureOpenAPICodesGrantable(ctx context.Context, codes []string) error {
 	required := []string{}
 	for _, code := range codes {
-		business, ok := businessPermissions[code]
+		business, ok := OpenAPIBusinessPermissions[code]
 		if !ok {
 			return inputerror.New(consts.CodeParamInvalid, "openapi.permission_unregistered")
 		}

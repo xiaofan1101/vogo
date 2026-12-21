@@ -258,7 +258,7 @@
     "usage": "Uso",
     "usageHelp": "Contado por data UTC, incluindo chamadas recusadas e limitadas; mantido por 400 dias.",
     "usageTotal": "Chamadas",
-    "callLogHelp": "Mostra por padrão as últimas 24 horas. Assinaturas de configuração bem-sucedidas só contam no uso e não são registradas; os logs ficam 30 dias.",
+    "callLogHelp": "Mostra por padrão as últimas 24 horas. Os logs ficam 30 dias.",
     "calledAt": "Chamado em",
     "callResult": "Resultado",
     "denyReason": "Motivo da recusa",

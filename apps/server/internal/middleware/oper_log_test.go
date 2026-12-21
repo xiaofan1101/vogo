@@ -31,7 +31,7 @@ func TestDefaultAuditModulesMatchAdminRoutes(t *testing.T) {
 		modules[strings.TrimSpace(module)] = true
 	}
 	// 平台管理（跨租户的租户资料、订单、支付）、登录日志和在线用户（登录 IP、设备）看到的是敏感数据，查看量小，默认也记查看。
-	for _, required := range []string{"config-center", "job-center", "agent-manager", "attachment", "dict-type", "dict-data", "export-task", "storage-config", "identity-source", "platform", "login-log", "online"} {
+	for _, required := range []string{"job-center", "agent-manager", "attachment", "dict-type", "dict-data", "export-task", "storage-config", "identity-source", "platform", "login-log", "online"} {
 		if !modules[required] {
 			t.Fatalf("default audit modules must include %s", required)
 		}
@@ -162,10 +162,10 @@ func TestSanitizeOperationBodyDoesNotLogPackagedAgentBinary(t *testing.T) {
 	}
 }
 
-func TestSanitizeOperationBodyRedactsNestedConfigValuesAndTokens(t *testing.T) {
-	body := `{"items":[{"key":"db.password","value":"plain-text"}],"token":"vcfg_secret","grayRule":{"labels":{"region":["sg"]}}}`
-	got := sanitizeOperationBody("/api/v1/admin/config-center/items/import", body)
-	if strings.Contains(got, "plain-text") || strings.Contains(got, "vcfg_secret") {
+func TestSanitizeOperationBodyRedactsNestedSecretsAndTokens(t *testing.T) {
+	body := `{"items":[{"name":"db","password":"plain-text"}],"token":"api_secret","rule":{"labels":{"region":["sg"]}}}`
+	got := sanitizeOperationBody("/api/v1/admin/example/import", body)
+	if strings.Contains(got, "plain-text") || strings.Contains(got, "api_secret") {
 		t.Fatalf("sensitive data leaked: %s", got)
 	}
 	if !strings.Contains(got, "region") {
@@ -173,7 +173,7 @@ func TestSanitizeOperationBodyRedactsNestedConfigValuesAndTokens(t *testing.T) {
 	}
 }
 
-func TestSanitizeOperationBodyKeepsOrdinaryValueFieldsOutsideConfigCenter(t *testing.T) {
+func TestSanitizeOperationBodyKeepsOrdinaryValueFields(t *testing.T) {
 	body := `{"value":"visible","password":"hidden"}`
 	got := sanitizeOperationBody("/api/v1/admin/example/edit", body)
 	if !strings.Contains(got, "visible") || strings.Contains(got, "hidden") {

@@ -45,11 +45,11 @@ func TestGeneratedValidationUsesRegisteredKeys(t *testing.T) {
 	}
 	// 引用列的父记录不在时，生成的保存报字段自己的提示。
 	zh, en = checkGeneratedValidationKeys(t, renderReferenceSampleSpecs(t))
-	if key := "gencheck.generated.config_namespace.notification_id_reference_missing"; zh[key] == "" || en[key] != "Notification id: the referenced record does not exist or has been deleted. Choose another one." {
+	if key := "gencheck.generated.admin_user.password_change_request_id_reference_missing"; zh[key] == "" || en[key] != "Password change request id: the referenced record does not exist or has been deleted. Choose another one." {
 		t.Errorf("reference columns must register their missing-parent message, got %q / %q", zh[key], en[key])
 	}
 	// 有引用列的表登记自己在删除被拦的提示里的名称（引用方），中英文都有。
-	if key := "gencheck.generated.config_namespace.table_name"; zh[key] == "" || en[key] == "" {
+	if key := "gencheck.generated.admin_user.table_name"; zh[key] == "" || en[key] == "" {
 		t.Errorf("a table with references must register its name for the dependents message, got %q / %q", zh[key], en[key])
 	}
 }

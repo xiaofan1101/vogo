@@ -258,7 +258,7 @@
     "usage": "用量",
     "usageHelp": "按 UTC 日期統計，被拒和超出額度的調用也計入；保留 400 天。",
     "usageTotal": "調用次數",
-    "callLogHelp": "預設顯示最近 24 小時。成功的設定訂閱只計入用量，不寫日誌；日誌保留 30 天。",
+    "callLogHelp": "預設顯示最近 24 小時。日誌保留 30 天。",
     "calledAt": "調用時間",
     "callResult": "結果",
     "denyReason": "被拒原因",

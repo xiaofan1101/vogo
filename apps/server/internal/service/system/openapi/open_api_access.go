@@ -88,7 +88,7 @@ func AuthorizeManagedOpenAPI(ctx context.Context, code, token, publicKey string)
 		if err != nil {
 			return err
 		}
-		// 租户维护期间不写最近使用时间：维护期间可能正在恢复，恢复事务锁着令牌表的行，写它要等恢复提交，读配置的请求也跟着卡住。
+		// 租户维护期间不写最近使用时间：维护期间可能正在恢复，恢复事务锁着令牌表的行，写它要等恢复提交，调用开放接口的请求也跟着卡住。
 		if identity.Public || identity.TenantInMaintenance {
 			return nil
 		}
@@ -133,8 +133,8 @@ func refreshPublicAccessTx(ctx context.Context, tx gdb.TX, identity model.OpenAP
 	if registration.PublicKey != identity.Key {
 		return identity, denied(ReasonCredentialNotFound)
 	}
-	identity.OpenAPIScope = apiScope(registration.ConfigAppId, registration.ConfigEnvironmentId, registration.JobId, registration.NamespaceScopes)
-	if err := validateAPIScopeTx(ctx, tx, identity.TenantId, identity.OpenAPIScope, code, true, false); err != nil {
+	identity.OpenAPIScope = apiScope(registration.JobId)
+	if err := validateAPIScopeTx(ctx, tx, identity.TenantId, identity.OpenAPIScope, code, false); err != nil {
 		return identity, denied(ReasonScopeUnavailable)
 	}
 	identity.RegistrationId = registration.Id
@@ -142,7 +142,7 @@ func refreshPublicAccessTx(ctx context.Context, tx gdb.TX, identity model.OpenAP
 }
 
 const tokenGateFields = "id,app_id,token_key,secret_hash,status,expires_at"
-const appGateFields = "id,owner_type,developer_id,status,api_codes,config_app_id,config_environment_id,namespace_scopes,job_id,ip_allowlist,rate_limit_per_minute,daily_quota"
+const appGateFields = "id,owner_type,developer_id,status,api_codes,job_id,ip_allowlist,rate_limit_per_minute,daily_quota"
 
 func refreshTokenAccessTx(ctx context.Context, tx gdb.TX, identity model.OpenAPIAccess, code, secret string) (model.OpenAPIAccess, error) {
 	var token entity.OpenApiToken
@@ -181,8 +181,8 @@ func refreshTokenAccessTx(ctx context.Context, tx gdb.TX, identity model.OpenAPI
 	if !slices.Contains(apiJSONStrings(app.ApiCodes), code) {
 		return identity, denied(ReasonAPINotGranted)
 	}
-	identity.OpenAPIScope = apiScope(app.ConfigAppId, app.ConfigEnvironmentId, app.JobId, app.NamespaceScopes)
-	if err := validateAPIScopeTx(ctx, tx, identity.TenantId, identity.OpenAPIScope, code, false, false); err != nil {
+	identity.OpenAPIScope = apiScope(app.JobId)
+	if err := validateAPIScopeTx(ctx, tx, identity.TenantId, identity.OpenAPIScope, code, false); err != nil {
 		return identity, denied(ReasonScopeUnavailable)
 	}
 	identity.RegistrationId = registration.Id

@@ -258,7 +258,7 @@
     "usage": "Nutzung",
     "usageHelp": "Gezählt nach UTC-Datum, einschließlich abgelehnter und begrenzter Aufrufe; 400 Tage aufbewahrt.",
     "usageTotal": "Aufrufe",
-    "callLogHelp": "Zeigt standardmäßig die letzten 24 Stunden. Erfolgreiche Konfigurationsabos zählen nur zur Nutzung und werden nicht protokolliert; Protokolle bleiben 30 Tage.",
+    "callLogHelp": "Zeigt standardmäßig die letzten 24 Stunden. Protokolle bleiben 30 Tage.",
     "calledAt": "Aufgerufen am",
     "callResult": "Ergebnis",
     "denyReason": "Ablehnungsgrund",

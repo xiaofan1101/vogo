@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "エクスポート日時：{time}（UTC）",
   "backup.export_readme_not_backup": "これはデータエクスポートであり、バックアップではないため、復元には使用できません。エクスポート時にログイン資格情報、キー、暗号文は除外されており、プラットフォームにもインポートの入口はありません。データを取り戻す必要がある場合は、プラットフォーム管理者に連絡してください。",
   "backup.export_readme_rows_title": "テーブルごとの行数",
-  "backup.export_readme_secret_config": "また、設定センターの暗号化設定項目（`shared.config_item` で `is_secret` が true の行）の `value`、および設定のリリーススナップショット（`shared.config_release` の `snapshot`）内の暗号化設定項目の `value` は、空文字列としてエクスポートされます。",
   "backup.export_readme_stripped_intro": "次のフィールドは、ログイン資格情報、キー、暗号文、または偽造防止・リプレイ防止のためだけに使われる検証値であるため、エクスポート時に列ごと削除されています：",
   "backup.export_readme_stripped_title": "除外されたフィールド",
   "backup.export_readme_structure_attachments": "`attachments/<添付ファイルID>_<ファイル名>`：削除されていない添付ファイルの元ファイル。添付ファイル ID は `tables/shared.sys_attachment.jsonl` の `id` に対応します。",

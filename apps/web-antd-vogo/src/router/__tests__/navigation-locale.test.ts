@@ -54,8 +54,6 @@ describe('navigation localization', () => {
     const files = [
       ...routeModules.map((name) => `../routes/modules/${name}.ts`),
       '../../views/notification-center/publish.vue',
-      '../../views/config-center/instances/index.vue',
-      '../../views/config-center/config/index.vue',
       '../../views/system/gallery/index.vue',
       '../../views/system/storage-config/index.vue',
       '../../views/system/config/index.vue',

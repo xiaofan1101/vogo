@@ -41,18 +41,6 @@ const unavailableCodes = computed(() => [
   ...(app.value?.pendingApiCodes ?? []),
 ]);
 const canIssue = computed(() => app.value?.status === 'active' && agreementCurrent.value);
-const scopeText = computed(() => {
-  const current = app.value;
-  if (!current) return '';
-  return [
-    current.configAppName,
-    current.configEnvironmentName,
-    current.namespaceScopes.join(', '),
-    current.jobName,
-  ]
-    .filter(Boolean)
-    .join(' / ');
-});
 
 usePageMeta(() => ({ name: app.value?.name || d.myApps }));
 
@@ -192,7 +180,7 @@ async function removeApp() {
             <dd>{{ app.pendingApiCodes.map(apiName).join(', ') }}</dd>
           </template>
           <dt>{{ d.scope }}</dt>
-          <dd>{{ scopeText || '—' }}</dd>
+          <dd>{{ app.jobName || '—' }}</dd>
           <dt>{{ d.ipAllowlist }}</dt>
           <dd dir="ltr">{{ app.ipAllowlist.join(', ') || d.anySource }}</dd>
           <dt>{{ d.rateLimit }}</dt>

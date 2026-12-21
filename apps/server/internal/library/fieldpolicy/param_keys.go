@@ -61,10 +61,6 @@ func routeKeyTree(route Route) keyTree {
 	for query := range route.Queries {
 		tree.add(strings.Split(query, "."))
 	}
-	// 配置项的值受限时，守卫还按名称读取 keepSecret 判断是否保留密文。
-	if route.Resource == "config-center:item" && route.Inputs["value"] != "" {
-		tree.add([]string{"keepSecret"})
-	}
 	return tree
 }
 

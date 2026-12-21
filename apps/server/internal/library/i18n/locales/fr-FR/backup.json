@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "Exporté le : {time} (UTC)",
   "backup.export_readme_not_backup": "Ceci est une exportation de données, et non une sauvegarde ; elle ne peut pas servir à une restauration : les informations de connexion, les secrets et les valeurs chiffrées ont été retirés lors de l'exportation, et la plateforme ne propose aucun moyen de l'importer. Pour récupérer des données, contactez l'administrateur de la plateforme.",
   "backup.export_readme_rows_title": "Lignes par table",
-  "backup.export_readme_secret_config": "En outre, la `value` des éléments de configuration chiffrés du centre de configuration (lignes de `shared.config_item` dont `is_secret` vaut true) ainsi que la `value` des éléments de configuration chiffrés dans les instantanés de publication (`snapshot` de `shared.config_release`) sont exportées sous forme de chaînes vides.",
   "backup.export_readme_stripped_intro": "Les champs suivants contiennent des informations de connexion, des secrets, des valeurs chiffrées ou des valeurs de contrôle servant uniquement à empêcher la falsification et le rejeu. Ils ont été entièrement retirés de l'exportation :",
   "backup.export_readme_stripped_title": "Champs retirés",
   "backup.export_readme_structure_attachments": "`attachments/<ID de la pièce jointe>_<nom du fichier>` : fichiers d'origine des pièces jointes non supprimées. L'ID de la pièce jointe correspond à `id` dans `tables/shared.sys_attachment.jsonl`.",

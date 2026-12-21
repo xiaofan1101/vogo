@@ -258,7 +258,7 @@
     "usage": "Uso",
     "usageHelp": "Contado por fecha UTC, incluidas las llamadas rechazadas y limitadas; se conserva 400 días.",
     "usageTotal": "Llamadas",
-    "callLogHelp": "Muestra por defecto las últimas 24 horas. Las suscripciones de configuración correctas solo cuentan en el uso y no se registran; los registros se conservan 30 días.",
+    "callLogHelp": "Muestra por defecto las últimas 24 horas. Los registros se conservan 30 días.",
     "calledAt": "Llamada el",
     "callResult": "Resultado",
     "denyReason": "Motivo del rechazo",

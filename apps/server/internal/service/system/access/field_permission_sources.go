@@ -66,22 +66,6 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 		query = dao.CmsArticle.Ctx(ctx).TX(tx).Where("type", consts.CmsDocumentType)
 	case "cms:doc-category":
 		query = dao.CmsCategory.Ctx(ctx).TX(tx)
-	case "config-center:app":
-		query = dao.ConfigApp.Ctx(ctx).TX(tx)
-	case "config-center:environment":
-		query = dao.ConfigEnvironment.Ctx(ctx).TX(tx)
-	case "config-center:cluster":
-		query = dao.ConfigCluster.Ctx(ctx).TX(tx)
-	case "config-center:namespace":
-		query = dao.ConfigNamespace.Ctx(ctx).TX(tx)
-	case "config-center:link":
-		query = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx)
-	case "config-center:item":
-		query = dao.ConfigItem.Ctx(ctx).TX(tx)
-	case "config-center:release":
-		query = dao.ConfigRelease.Ctx(ctx).TX(tx)
-	case "config-center:instance":
-		query = dao.ConfigInstance.Ctx(ctx).TX(tx)
 	case "agent-manager:environment":
 		query = dao.AgentRuntimeEnvironment.Ctx(ctx).TX(tx)
 	case "agent-manager:configuration":

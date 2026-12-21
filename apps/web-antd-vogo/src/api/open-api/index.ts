@@ -3,15 +3,10 @@ import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import { requestClient } from '#/api/request';
 
 export interface APIScope {
-  configAppId: string;
-  configEnvironmentId: string;
-  namespaceScopes: string[];
   jobId: string;
 }
-/** 业务范围里各对象的名称，回显已选项用；对象已删除时为空。 */
+/** 业务范围里任务的名称，回显已选项用；任务已删除时为空。 */
 export interface APIScopeNames {
-  configAppName?: string;
-  configEnvironmentName?: string;
   jobName?: string;
 }
 /** 代码目录里的一个开放接口；serviceName、name 由服务端按界面语言翻译或选好。 */
@@ -183,9 +178,9 @@ export function deleteAppTokensApi(ids: string[]) {
   return requestClient.post(`${base}/app-tokens/delete`, { ids });
 }
 
-export function getAPIBindingOptionsApi(kind: string, keyword = '', parentId = '0') {
+export function getAPIBindingOptionsApi(kind: 'developer' | 'job', keyword = '') {
   return requestClient.get<{ items: APIOption[] }>(`${base}/options`, {
-    params: { kind, keyword, parentId },
+    params: { kind, keyword },
   });
 }
 

@@ -234,7 +234,6 @@ describe('list display consistency', () => {
     const expectedSortColumnCount: Record<string, number> = {
       'views/cms/article/index.vue': 1,
       'views/cms/docs/document-list.vue': 1,
-      'views/config-center/config/use-config-columns.ts': 0,
       'views/member/group/index.vue': 1,
       'views/member/level/index.vue': 0,
       'views/member/menu/index.vue': 0,
@@ -294,7 +293,6 @@ describe('list display consistency', () => {
       'views/agent-manager/nodes/index.vue': ['columns'],
       'views/cms/article/index.vue': ['columns'],
       'views/cms/docs/document-list.vue': ['documentColumns'],
-      'views/config-center/config/use-config-columns.ts': ['appColumns', 'itemColumns'],
       'views/member/group/index.vue': ['columns'],
       'views/member/level/index.vue': ['columns'],
       'views/member/list/index.vue': ['columns'],

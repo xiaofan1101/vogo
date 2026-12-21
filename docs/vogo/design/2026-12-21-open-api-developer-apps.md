@@ -2,6 +2,8 @@
 
 状态：已实施，2026-12-22 合并到 `feat/goframe`（开发分支 `feat/open-api-apps` 合并后已删除），执行记录见文末。
 
+2026-12-22 补充：配置中心已删除，本文里的配置读取、原始配置、配置订阅三个接口和配置应用、环境、命名空间范围都不再存在，对外接口只剩触发任务；按应用授权、审批、Token 和调用日志的设计不变，现状见 [开放 API 管理](../features/system/api-management.md)。
+
 2026-12-21 用户说明：API 管理用来管理对外的 API，调用方除了租户自己的系统，也有第三方开发者；接入方式先做「模式一」，即租户把接口开放给自己的合作方（D1）。同日用户看过 D2–D9 和数字后定了三个数：每个应用的每分钟额度上限 6000 次（先说 100 万，同日改为 6000），开发者应用 Token 最长有效期 10 年，轮换过渡期最长 30 天；其余说「按我拟的」。
 
 为配合每分钟 6000 次，我（Claude）补了一处：外层固定额度从每分钟 3000 次放大到 6000 次，否则应用额度设到 6000 也用不上。这一处在第 6 节标为「配套」，用户没有单独表态，要改时以用户的为准。
@@ -449,10 +451,10 @@ Claude 按本方案**一次开发完全部阶段**（用户 2026-12-21 定：不
 - **文档**：
   - 重写 [api-management.md](../features/system/api-management.md)，同时删除其中自相矛盾的「分组」说法，现在代码里没有分组；
   - 更新 [role-permissions.md](../features/security/role-permissions.md)，权限从四类改成三类；
-  - 检查 [config-center.md](../features/system/config-center.md) 中对 Token 的描述；
+  - 检查 config-center.md 中对 Token 的描述；
   - 在 [features/README.md](../features/README.md) 和 [design/README.md](README.md) 登记。
   - 按 AGENTS.md，搬包、改名后全仓 Markdown 里的路径和名字一并改；历史文档记录本身不改。
-- **外层固定额度**：[policy.go](../../../apps/server/internal/library/ratelimit/policy.go) 里 `ClassOpenAPI` 的 Token 一档 `PerCredential`、`PerIP` 从 3000 改为 6000，起个常量名，注释写明来历（第 6 节）。流式类不变。同步改相关测试和 [config-center.md](../features/system/config-center.md) 等文档里写到 3000 的地方。
+- **外层固定额度**：[policy.go](../../../apps/server/internal/library/ratelimit/policy.go) 里 `ClassOpenAPI` 的 Token 一档 `PerCredential`、`PerIP` 从 3000 改为 6000，起个常量名，注释写明来历（第 6 节）。流式类不变。同步改相关测试和 config-center.md 等文档里写到 3000 的地方。
 - 不迁移现有 Token 数据：项目未上线，直接改初始化 SQL。
 
 ## 14. 正常、异常和边界情形

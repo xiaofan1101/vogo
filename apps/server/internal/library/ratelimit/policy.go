@@ -39,8 +39,6 @@ const (
 	// ClassOpenAPI 开放接口（Token 或 publicKey），按凭据和 IP 桶计数（publicKey 另按“凭据 + IP 桶”和“凭据 + 网络桶”计数）。
 	// 凭据先验签，伪造或改动过的凭据按 CredentialNone 单独计 IP 桶，不占有效凭据的 IP 桶额度。
 	ClassOpenAPI Class = "open.api"
-	// ClassOpenStream 开放接口的配置长轮询：每次建立长轮询计一次，等待期间不计数，并发由长轮询自己的上限控制。
-	ClassOpenStream Class = "open.stream"
 	// ClassPortal 官网和会员门户等第一方公开接口，按 IP 桶计数；登录、短信等另有各自更严格的限流。
 	ClassPortal Class = "portal"
 	// ClassCallback 支付渠道、第三方平台的服务端签名回调，按来源 IP 桶计数，阈值较高。
@@ -142,11 +140,10 @@ var anonymousLimits = map[Class]Limits{
 	ClassCallback: {PerIP: 3000},
 }
 
-// 开放接口按凭据和 IP 桶计数。Apollo 客户端每个实例保持一条约 30 秒的长轮询，配置变化时立即重新拉取；
-// 一个 Token 由同一服务的全部实例共用，长轮询并发上限是每凭据 500 条（每分钟约 1000 次重连），按 3 倍留出发布时的突发。
+// 开放接口按凭据和 IP 桶计数。一个 Token 通常由同一服务的全部实例共用，额度见 tokenCredentialPerMinute。
 // Token 是秘密凭据，只有持有者能用它计数，维持按凭据计数。
 //
-// publicKey 任何人都能拿到（租户网页里就有），只按凭据总数计数时，几个 IP 各按单 IP 上限刷同一个 publicKey 就能占满凭据额度，
+// publicKey 任何人都能拿到（公开接口的地址里就有），只按凭据总数计数时，几个 IP 各按单 IP 上限刷同一个 publicKey 就能占满凭据额度，
 // 让这个租户的全部公开客户端被 429。公开凭据因此按“凭据 + 来源 IP 桶”计数，每个来源最多占用 publicCredentialPerIP，
 // 被拒绝的请求不消耗凭据总额度；凭据总额度放宽到每个来源额度的 publicCredentialSources 倍，只作为单个公开凭据的总负载上限。
 // 攻击者要占满一个公开凭据，需要同时控制 publicCredentialSources 个 IP 桶（原来是 5 个）。
@@ -155,13 +152,11 @@ var anonymousLimits = map[Class]Limits{
 // 向上取整（13）个 /48。IPv4 的网络桶就是 IP 桶本身，行为不变。
 // 没有有效凭据的请求会被门禁直接拒绝，只给很小的额度。
 const (
-	// publicCredentialPerIP 同一出口 IP 桶读取同一份公开配置每秒 10 次，与公开凭据原来的单 IP 额度相同：办公室 NAT、
-	// 运营商 CGNAT、集群节点 SNAT 后面的大量客户端共用一个出口，不能比原来更紧。
+	// publicCredentialPerIP 同一出口 IP 桶调用同一个公开接口每秒 10 次：办公室 NAT、
+	// 运营商 CGNAT、集群节点 SNAT 后面的大量客户端共用一个出口。
 	publicCredentialPerIP = 600
-	// publicCredentialSources 公开凭据总额度能容纳的满额来源数：总额度每分钟 3 万次（每秒 500 次），远高于公开发布的正常读取量。
+	// publicCredentialSources 公开凭据总额度能容纳的满额来源数：总额度每分钟 3 万次（每秒 500 次），远高于公开接口的正常调用量。
 	publicCredentialSources = 50
-	// publicStreamCredentialPerIP 公开长轮询每个来源 IP 桶的连接额度，与长轮询的单 IP 额度一致（每分钟 300 次重连）。
-	publicStreamCredentialPerIP = 300
 )
 
 // tokenCredentialPerMinute 是开放接口每个 Token、每个来源 IP 的外层固定额度：等于按应用每分钟额度的上限 6000
@@ -174,15 +169,6 @@ var openLimits = map[Class]map[CredentialKind]Limits{
 		CredentialPublic: {
 			PerCredential: publicCredentialPerIP * publicCredentialSources, PerCredentialIP: publicCredentialPerIP,
 			PerCredentialNetwork: publicCredentialPerIP * clientip.NetworkBucketIPShares, PerIP: 600,
-		},
-		CredentialNone: {PerIP: 60},
-	},
-	ClassOpenStream: {
-		CredentialToken: {PerCredential: 3000, PerIP: 3000},
-		// 公开长轮询每个 IP 最多并发 50 条，每分钟约 100 次重连，发布时突发翻倍；同时受长轮询自己的并发上限约束。
-		CredentialPublic: {
-			PerCredential: publicStreamCredentialPerIP * publicCredentialSources, PerCredentialIP: publicStreamCredentialPerIP,
-			PerCredentialNetwork: publicStreamCredentialPerIP * clientip.NetworkBucketIPShares, PerIP: publicStreamCredentialPerIP,
 		},
 		CredentialNone: {PerIP: 60},
 	},

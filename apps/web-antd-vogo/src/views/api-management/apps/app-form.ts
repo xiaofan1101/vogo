@@ -4,13 +4,10 @@ import type { APIApp, APIAppGrant, APIScopeNames } from '#/api/open-api';
 export function emptyGrant(): APIAppGrant {
   return {
     apiCodes: [],
-    configAppId: '0',
-    configEnvironmentId: '0',
     dailyQuota: 0,
     ipAllowlist: [],
     ipAllowlistRequired: false,
     jobId: '0',
-    namespaceScopes: [],
     rateLimitPerMinute: 6000,
   };
 }
@@ -19,21 +16,14 @@ export function emptyGrant(): APIAppGrant {
 export function grantOf(app: APIApp): APIAppGrant {
   return {
     apiCodes: [...app.apiCodes],
-    configAppId: app.configAppId,
-    configEnvironmentId: app.configEnvironmentId,
     dailyQuota: app.dailyQuota,
     ipAllowlist: [...app.ipAllowlist],
     ipAllowlistRequired: app.ipAllowlistRequired,
     jobId: app.jobId,
-    namespaceScopes: [...app.namespaceScopes],
     rateLimitPerMinute: app.rateLimitPerMinute,
   };
 }
 
 export function namesOf(app?: APIApp): APIScopeNames {
-  return {
-    configAppName: app?.configAppName,
-    configEnvironmentName: app?.configEnvironmentName,
-    jobName: app?.jobName,
-  };
+  return { jobName: app?.jobName };
 }

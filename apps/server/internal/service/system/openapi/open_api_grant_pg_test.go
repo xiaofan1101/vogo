@@ -29,14 +29,17 @@ func isGrantCeilingError(err error) bool {
 }
 
 // 给应用授权、启用应用、签发和轮换 Token 等同于交出业务能力：没有对应业务权限的人不能做，也不能把它发布成公开接口；
-// 停用应用、只改名称和删除 Token 永远可以。Token 读配置能拿到加密配置的明文，要求“下发加密配置”权限；
-// 公开接口不返回加密配置，只要求查看发布的权限。
+// 停用应用、停用公开接口、只改名称和删除 Token 永远可以。触发任务对应任务中心的“触发任务”权限。
 func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *testing.T) {
 	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
 		if err := f.createClient(ctx); err != nil {
 			return fmt.Errorf("an operator with the business permission must create the app and token: %w", err)
 		}
-		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:secret:read"); err != nil {
+		publish := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIJobTrigger, Name: "Trigger", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
+		if _, err := New().UpdateAPI(ctx, publish); err != nil {
+			return fmt.Errorf("an operator with the business permission must publish the endpoint, got %v", err)
+		}
+		if err := revokeFixtureBusinessCode(ctx, tx, f, "job-center:job:trigger"); err != nil {
 			return err
 		}
 		if _, err := New().CreateApp(ctx, model.OpenAPIAppCreateInput{Name: "New", Status: AppStatusDisabled, OpenAPIAppGrant: f.grant()}); !isGrantCeilingError(err) {
@@ -57,15 +60,12 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 		if err := New().SetAppsStatus(ctx, []int64{f.client}, AppStatusActive); !isGrantCeilingError(err) {
 			return fmt.Errorf("re-enabling an app beyond the operator must be rejected, got %v", err)
 		}
-		publish := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRead, Name: "Read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
-		if _, err := New().UpdateAPI(ctx, publish); err != nil {
-			return fmt.Errorf("a public endpoint never returns encrypted items, publishing it only needs the release view permission, got %v", err)
-		}
-		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:release:list"); err != nil {
-			return err
-		}
 		if _, err := New().UpdateAPI(ctx, publish); !isGrantCeilingError(err) {
 			return fmt.Errorf("publishing an open API the operator cannot use must be rejected, got %v", err)
+		}
+		publish.Status = 2
+		if _, err := New().UpdateAPI(ctx, publish); err != nil {
+			return fmt.Errorf("suspending a public endpoint must always be allowed, got %v", err)
 		}
 		return nil
 	})
@@ -77,7 +77,7 @@ func TestOpenAPITokenRotationRequiresTheBusinessPermissionPostgres(t *testing.T)
 		if err := f.createClient(ctx); err != nil {
 			return err
 		}
-		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:secret:read"); err != nil {
+		if err := revokeFixtureBusinessCode(ctx, tx, f, "job-center:job:trigger"); err != nil {
 			return err
 		}
 		if _, err := New().RotateAppToken(ctx, model.OpenAPITokenRotateInput{Id: f.token, Grace: "none"}); !isGrantCeilingError(err) {

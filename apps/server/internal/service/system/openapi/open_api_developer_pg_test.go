@@ -97,11 +97,20 @@ func TestDeveloperPortalFlowPostgres(t *testing.T) {
 		if err := New().SaveDeveloperProfile(ctx, caller, save); err != nil {
 			return err
 		}
-		apply := model.OpenAPIDeveloperAppInput{Name: "Partner app", ApiCodes: []string{OpenAPIConfigRaw}, Reason: "need raw files"}
+		apply := model.OpenAPIDeveloperAppInput{Name: "Partner app", ApiCodes: []string{OpenAPIJobTrigger}, Reason: "trigger reconciliation"}
+		setVisible := func(visible bool) error {
+			_, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: f.tenant, Id: f.registration}).Data(do.OpenApiRegistration{DeveloperVisible: visible}).Update()
+			return err
+		}
+		if err := setVisible(false); err != nil {
+			return err
+		}
 		if _, err := New().CreateDeveloperApp(ctx, caller, apply); err == nil {
 			return errors.New("a developer applied for an API that is not open to developers")
 		}
-		apply.ApiCodes = []string{OpenAPIConfigRead}
+		if err := setVisible(true); err != nil {
+			return err
+		}
 		appID, err := New().CreateDeveloperApp(ctx, caller, apply)
 		if err != nil {
 			return err
@@ -119,7 +128,7 @@ func TestDeveloperPortalFlowPostgres(t *testing.T) {
 			return err
 		}
 		// 审批人按开发者名称筛应用时用的选项。
-		options, err := New().Options(ctx, "developer", "Partner", 0)
+		options, err := New().Options(ctx, "developer", "Partner")
 		if err != nil || len(options) != 1 || options[0].Name != "Partner" {
 			return fmt.Errorf("developer options = %+v (err=%v), want only Partner", options, err)
 		}
@@ -131,7 +140,7 @@ func TestDeveloperPortalFlowPostgres(t *testing.T) {
 		}
 		// 审批结果邮件在请求事务提交后才发。
 		reviewCtx, committed := tenancy.WithAfterCommitHooks(ctx)
-		if err := New().ReviewApp(reviewCtx, model.OpenAPIAppReviewInput{Id: appID, Approve: true, OpenAPIAppGrant: model.OpenAPIAppGrant{ApiCodes: []string{OpenAPIConfigRead}, OpenAPIScope: f.scope}}); err != nil {
+		if err := New().ReviewApp(reviewCtx, model.OpenAPIAppReviewInput{Id: appID, Approve: true, OpenAPIAppGrant: model.OpenAPIAppGrant{ApiCodes: []string{OpenAPIJobTrigger}, OpenAPIScope: f.scope}}); err != nil {
 			return err
 		}
 		if got := mails(); len(got) != 0 {
@@ -153,7 +162,7 @@ func TestDeveloperPortalFlowPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, plain, ""); err != nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, plain, ""); err != nil {
 			return fmt.Errorf("the developer's token was rejected: %w", err)
 		}
 		if _, err := New().RotateDeveloperToken(ctx, other, model.OpenAPITokenRotateInput{Id: tokenID, Grace: "none", ExpiresAt: future}); err == nil {
@@ -162,7 +171,7 @@ func TestDeveloperPortalFlowPostgres(t *testing.T) {
 		if _, err := New().RotateDeveloperToken(ctx, caller, model.OpenAPITokenRotateInput{Id: tokenID, Grace: "30d", ExpiresAt: future}); err != nil {
 			return err
 		}
-		if err := New().RequestDeveloperAppAPIs(ctx, caller, model.OpenAPIDeveloperRequestInput{Id: appID, ApiCodes: []string{OpenAPIConfigRead}}); err == nil {
+		if err := New().RequestDeveloperAppAPIs(ctx, caller, model.OpenAPIDeveloperRequestInput{Id: appID, ApiCodes: []string{OpenAPIJobTrigger}}); err == nil {
 			return errors.New("a request without a new API was accepted")
 		}
 		apps, err := New().DeveloperApps(ctx, caller)
@@ -188,7 +197,7 @@ func waitForMails(mails func() []string, want int) error {
 	return nil
 }
 
-// 调用日志写入器：按批写入、计入用量；成功的配置订阅只计入用量；缓冲满时丢弃并计数。
+// 调用日志写入器：按批写入、计入用量；缓冲满时丢弃并计数。
 func TestCallLogWriterRecordsLogsAndUsagePostgres(t *testing.T) {
 	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
 		if err := f.createClient(ctx); err != nil {
@@ -200,16 +209,15 @@ func TestCallLogWriterRecordsLogsAndUsagePostgres(t *testing.T) {
 		}
 		now := time.Now()
 		records := []CallRecord{
-			{TenantId: f.tenant, AppId: f.client, ApiCode: OpenAPIConfigRead, Result: CallResultOK, HTTPStatus: 200, DurationMs: 10, At: now, TraceId: "trace-ok"},
-			{TenantId: f.tenant, AppId: f.client, ApiCode: OpenAPIConfigRead, Result: CallResultDenied, Reason: string(ReasonIPNotAllowed), HTTPStatus: 403, DurationMs: 2, At: now},
-			{TenantId: f.tenant, AppId: f.client, ApiCode: OpenAPIConfigSubscribe, Result: CallResultOK, HTTPStatus: 304, At: now, UsageOnly: true},
+			{TenantId: f.tenant, AppId: f.client, ApiCode: OpenAPIJobTrigger, Result: CallResultOK, HTTPStatus: 200, DurationMs: 10, At: now, TraceId: "trace-ok"},
+			{TenantId: f.tenant, AppId: f.client, ApiCode: OpenAPIJobTrigger, Result: CallResultDenied, Reason: string(ReasonIPNotAllowed), HTTPStatus: 403, DurationMs: 2, At: now},
 		}
 		if err := writeTenantCallsTx(ctx, tx, f.tenant, records); err != nil {
 			return err
 		}
 		after, err := dao.OpenApiCallLog.Ctx(ctx).TX(tx).Where(do.OpenApiCallLog{TenantId: f.tenant}).Count()
 		if err != nil || after-before != 2 {
-			return fmt.Errorf("want 2 new call logs (the subscription only counts usage), got %d (err=%v)", after-before, err)
+			return fmt.Errorf("want 2 new call logs, got %d (err=%v)", after-before, err)
 		}
 		logs, err := callLogs(ctx, f.tenant, model.OpenAPICallLogListInput{Page: 1, PageSize: 20, Reason: string(ReasonIPNotAllowed)})
 		if err != nil || len(logs.Items) != 1 || logs.Items[0].AppName != "Test app" {
@@ -224,7 +232,7 @@ func TestCallLogWriterRecordsLogsAndUsagePostgres(t *testing.T) {
 		for _, row := range usageRows {
 			totals[row.ApiCode] += row.Total
 		}
-		if totals[OpenAPIConfigRead] != 2 || totals[OpenAPIConfigSubscribe] != 1 {
+		if totals[OpenAPIJobTrigger] != 2 {
 			return fmt.Errorf("usage totals = %v", totals)
 		}
 		// 同一天再写一批，用量累加。
@@ -236,22 +244,22 @@ func TestCallLogWriterRecordsLogsAndUsagePostgres(t *testing.T) {
 			return err
 		}
 		for _, row := range usageRows {
-			if row.ApiCode == OpenAPIConfigRead && (row.Total != 3 || row.Ok != 2 || row.Denied != 1) {
+			if row.ApiCode == OpenAPIJobTrigger && (row.Total != 3 || row.Ok != 2 || row.Denied != 1) {
 				return fmt.Errorf("usage was not accumulated: %+v", row)
 			}
 		}
 		return nil
 	})
 	writer := &CallLogWriter{queue: make(chan CallRecord, 1)}
-	if !writer.Record(CallRecord{TenantId: "t", ApiCode: OpenAPIConfigRead}) || writer.Record(CallRecord{TenantId: "t", ApiCode: OpenAPIConfigRead}) || writer.dropped.Load() != 1 {
+	if !writer.Record(CallRecord{TenantId: "t", ApiCode: OpenAPIJobTrigger}) || writer.Record(CallRecord{TenantId: "t", ApiCode: OpenAPIJobTrigger}) || writer.dropped.Load() != 1 {
 		t.Fatal("a full buffer must drop new records and count them")
 	}
-	if writer.Record(CallRecord{ApiCode: OpenAPIConfigRead}) {
+	if writer.Record(CallRecord{ApiCode: OpenAPIJobTrigger}) {
 		t.Fatal("a call without a tenant must not be recorded")
 	}
 }
 
-// 按应用的每分钟额度和每日配额：超出返回 429 和对应原因，被拒的请求不计数；配置订阅不计入每分钟额度。
+// 按应用的每分钟额度和每日配额：超出返回 429 和对应原因，被拒的请求不计数。
 func TestAppLimitsRejectBeyondTheMinuteRateAndDailyQuotaPostgres(t *testing.T) {
 	previous := appLimiter
 	appLimiter = ratelimit.NewLimiter(func() (ratelimit.Store, error) { return nil, errors.New("use local counters") })
@@ -263,23 +271,23 @@ func TestAppLimitsRejectBeyondTheMinuteRateAndDailyQuotaPostgres(t *testing.T) {
 		if err := updateApp(ctx, tx, f, do.OpenApiApp{RateLimitPerMinute: 1}); err != nil {
 			return err
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); err != nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, ""); err != nil {
 			return err
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); expectReason(err, ReasonRateLimited) != nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, ""); expectReason(err, ReasonRateLimited) != nil {
 			return fmt.Errorf("minute rate: %w", expectReason(err, ReasonRateLimited))
 		}
 		if err := updateApp(ctx, tx, f, do.OpenApiApp{RateLimitPerMinute: AppRateLimitMax, DailyQuota: 2}); err != nil {
 			return err
 		}
 		// 每分钟额度换成上限后放行；每日配额 2：前面放行过 1 次，再放行 1 次后用完。
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); err != nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, ""); err != nil {
 			return err
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); err != nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, ""); err != nil {
 			return err
 		}
-		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); expectReason(err, ReasonQuotaExceeded) != nil {
+		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIJobTrigger, f.plain, ""); expectReason(err, ReasonQuotaExceeded) != nil {
 			return fmt.Errorf("daily quota: %w", expectReason(err, ReasonQuotaExceeded))
 		}
 		return nil

@@ -20,10 +20,9 @@ const (
 var appLimiter = ratelimit.Default()
 
 // enforceAppLimits 按应用的每分钟额度和每日配额（UTC 自然日）计数，被拒的请求不计数。
-// 配置订阅是长轮询，受外层流式类额度和并发上限约束，不计入每分钟额度，但计入每日配额。
 func enforceAppLimits(ctx context.Context, identity model.OpenAPIAccess) error {
 	subject := identity.TenantId + ":" + strconv.FormatInt(identity.AppId, 10)
-	if identity.Code != OpenAPIConfigSubscribe && identity.RateLimitPerMinute > 0 {
+	if identity.RateLimitPerMinute > 0 {
 		if !appLimiter.AllowKey(ctx, appMinuteScope, subject, identity.RateLimitPerMinute, time.Minute).Allowed {
 			return limited(ReasonRateLimited)
 		}

@@ -63,11 +63,9 @@ func TestRulesCoverTheExpectedDimensions(t *testing.T) {
 		{ClassAdminCostlyWrite, Subject{TenantID: "t1", UserID: 7}, []Dimension{DimensionUser, DimensionTenant}},
 		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialToken, Credential: "k"}, []Dimension{DimensionCredential, DimensionIP}},
 		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionCredentialIP, DimensionCredential, DimensionIP}},
-		{ClassOpenStream, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionCredentialIP, DimensionCredential, DimensionIP}},
 		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionIP}},
 		{ClassOpenAPI, Subject{ClientIP: "2001:db8:1:2::1", CredentialKind: CredentialToken, Credential: "k"}, []Dimension{DimensionCredential, DimensionIP}},
 		{ClassOpenAPI, Subject{ClientIP: "2001:db8:1:2::1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionCredentialIP, DimensionCredentialNetwork, DimensionCredential, DimensionIP}},
-		{ClassOpenStream, Subject{ClientIP: "2001:db8:1:2::1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionCredentialIP, DimensionCredentialNetwork, DimensionCredential, DimensionIP}},
 		{ClassPortal, Subject{ClientIP: "2001:db8:1:2::1"}, []Dimension{DimensionIP}},
 		{ClassPortal, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionIP}},
 		{ClassAdminAuth, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionIP}},
@@ -375,9 +373,9 @@ func TestWindowScriptOnRedis(t *testing.T) {
 }
 
 // 拿到一个 /48 的攻击者能换出 65536 个 /64：同一 /48 内的 IP 桶合起来只能占公开凭据 clientip.NetworkBucketIPShares 个
-// IP 桶的份额，被拒绝的请求不消耗凭据总额度；其他 /48 和 IPv4 来源不受影响（读取配置和长轮询都一样）。
+// IP 桶的份额，被拒绝的请求不消耗凭据总额度；其他 /48 和 IPv4 来源不受影响。
 func TestPublicCredentialShareIsCappedPerIPv6Slash48(t *testing.T) {
-	for _, class := range []Class{ClassOpenAPI, ClassOpenStream} {
+	for _, class := range []Class{ClassOpenAPI} {
 		counters := newLocalCounters()
 		now := time.Unix(1_700_000_000, 0)
 		const credential = "pub_00112233445566778899aabbccddeeff"

@@ -79,7 +79,7 @@
     "description": "Der Hauptschlüssel, mit dem die Plattform Schlüssel und vertrauliche Informationen in der Datenbank verschlüsselt. Der Hauptschlüssel verschlüsselt nur Datenschlüssel; Geschäftsdaten werden mit regelmäßig gewechselten Datenschlüsseln verschlüsselt.",
     "save": "Konfiguration speichern",
     "notConfiguredTitle": "Kein Verschlüsselungs-Hauptschlüssel konfiguriert; abhängige Funktionen sind nicht verfügbar",
-    "notConfiguredDescription": "Bis zur Konfiguration schlagen alle Funktionen fehl, die verschlüsselt speichern müssen: das Speichern von Schlüsseln für SMS, E-Mail, Benachrichtigungskanäle, Objektspeicher, Zahlung, Identitätsquellen, OAuth, Protokollweiterleitung usw.; verschlüsselte Einträge in Konfigurationszentrum und Systemeinstellungen; Agent-Schlüssel; das Aktivieren der Zwei-Faktor-Authentifizierung; Anmeldung und Registrierung von Mitgliedern per Mobilnummer; das Zurücksetzen von Passwörtern; die Ausführung von Aufgaben mit Parametern.",
+    "notConfiguredDescription": "Bis zur Konfiguration schlagen alle Funktionen fehl, die verschlüsselt speichern müssen: das Speichern von Schlüsseln für SMS, E-Mail, Benachrichtigungskanäle, Objektspeicher, Zahlung, Identitätsquellen, OAuth, Protokollweiterleitung usw.; verschlüsselte Einträge in den Systemeinstellungen; Agent-Schlüssel; das Aktivieren der Zwei-Faktor-Authentifizierung; Anmeldung und Registrierung von Mitgliedern per Mobilnummer; das Zurücksetzen von Passwörtern; die Ausführung von Aufgaben mit Parametern.",
     "notConfiguredNotice": "Kein Verschlüsselungs-Hauptschlüssel konfiguriert; abhängige Funktionen sind nicht verfügbar",
     "goConfigure": "Jetzt konfigurieren",
     "currentTitle": "Aktueller Status",

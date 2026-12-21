@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setAgentConfigurationStatusApi } from '#/api/agent-manager';
 import { setCmsArticleStatusApi } from '#/api/cms/cms';
 import { setCmsDocumentCategoryStatusApi, setCmsDocumentStatusApi } from '#/api/cms/document';
-import { setConfigAppStatusApi, setConfigItemStatusApi } from '#/api/config-center';
 import { cancelAlertEventApi, setTaskAgentConfigurationStatusApi } from '#/api/job-center';
 import {
   setMemberGroupStatusApi,
@@ -60,18 +59,6 @@ describe('dedicated status APIs', () => {
       'document categories',
       () => setCmsDocumentCategoryStatusApi(ids, 2),
       '/admin/cms/doc/category/status',
-      { ids, status: 2 },
-    ],
-    [
-      'config apps',
-      () => setConfigAppStatusApi(ids, 1),
-      '/admin/config-center/apps/status',
-      { ids, status: 1 },
-    ],
-    [
-      'config items',
-      () => setConfigItemStatusApi(ids, 2),
-      '/admin/config-center/items/status',
       { ids, status: 2 },
     ],
     [

@@ -43,26 +43,14 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		t.Assert(findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/account-lock/unlock").Path, "")
 		t.Assert(findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/account-lock/list").Path, "")
 
-		configPublish := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/config-center/releases/publish")
-		t.Assert(configPublish.Request, "PublishReq")
-		t.Assert(configPublish.Permission, "config-center:release:publish")
-
-		configRead := findEndpoint(spec.Endpoints, "GET", "/api/v1/configs/{appId}/{cluster}/{namespace}")
-		t.Assert(configRead.Request, "ConfigReq")
-		t.Assert(configRead.Permission, "public")
-
-		rawConfigRead := findEndpoint(spec.Endpoints, "GET", "/api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}")
-		t.Assert(rawConfigRead.Request, "RawConfigReq")
-		t.Assert(rawConfigRead.Permission, "public")
+		jobTrigger := findEndpoint(spec.Endpoints, "POST", "/api/v1/job/trigger")
+		t.Assert(jobTrigger.Request, "TriggerReq")
+		t.Assert(jobTrigger.Permission, "public")
 
 		// 身份源列表上的启停开关调用这个接口，接口定义、权限规则与路由注册要一致。
 		identityStatus := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/identity-source/status")
 		t.Assert(identityStatus.Request, "StatusReq")
 		t.Assert(identityStatus.Permission, "system:identity-source:manage")
-
-		notifications := findEndpoint(spec.Endpoints, "GET", "/api/v1/notifications/v2")
-		t.Assert(notifications.Request, "NotificationsReq")
-		t.Assert(notifications.Permission, "public")
 
 		for _, endpoint := range spec.Endpoints {
 			t.AssertNE(endpoint.Permission, "missing")
@@ -105,8 +93,7 @@ func TestGenerateIncludesControllerResponseTypes(t *testing.T) {
 			response string
 		}{
 			{method: "POST", path: "/api/v1/admin/auth/login", response: "LoginRes"},
-			{method: "GET", path: "/api/v1/configs/{appId}/{cluster}/{namespace}", response: "ConfigRes"},
-			{method: "GET", path: "/api/v1/notifications/v2", response: "NotificationsRes"},
+			{method: "POST", path: "/api/v1/job/trigger", response: "TriggerRes"},
 			{method: "POST", path: "/api/v1/payment/alipay/callback", response: "PaymentCallbackRes"},
 		}
 
@@ -180,10 +167,8 @@ func TestAllGeneratedEndpointsUseV1Namespace(t *testing.T) {
 
 		for _, endpoint := range spec.Endpoints {
 			t.Assert(strings.HasPrefix(endpoint.Path, "/api/v1/"), true)
-			if endpoint.Path != "/api/v1/notifications/v2" {
-				t.Assert(strings.Contains(strings.TrimPrefix(endpoint.Path, "/api/v1/"), "/v1/"), false)
-				t.Assert(strings.Contains(strings.TrimPrefix(endpoint.Path, "/api/v1/"), "/v2"), false)
-			}
+			t.Assert(strings.Contains(strings.TrimPrefix(endpoint.Path, "/api/v1/"), "/v1/"), false)
+			t.Assert(strings.Contains(strings.TrimPrefix(endpoint.Path, "/api/v1/"), "/v2"), false)
 		}
 	})
 }
@@ -200,8 +185,7 @@ func TestRenderOpenAPIContainsGeneratedPaths(t *testing.T) {
 		t.Assert(stringsContains(text, `"/api/v1/admin/platform/backup/restore"`), true)
 		t.Assert(stringsContains(text, `"x-permission": "tenant:backup:restore"`), true)
 		t.Assert(stringsContains(text, `"/api/v1/payment/callback"`), true)
-		t.Assert(stringsContains(text, `"/api/v1/configs/{appId}/{cluster}/{namespace}"`), true)
-		t.Assert(stringsContains(text, `"/api/v1/notifications/v2"`), true)
+		t.Assert(stringsContains(text, `"/api/v1/job/trigger"`), true)
 	})
 }
 
@@ -245,7 +229,6 @@ func TestRenderOpenAPIIncludesSecurityAndResponseContracts(t *testing.T) {
 		t.Assert(stringsContains(userInfo, `"security"`), true)
 
 		for _, route := range []string{
-			`"/api/v1/configs/{appId}/{cluster}/{namespace}"`,
 			`"/api/v1/job/trigger"`,
 			`"/api/v1/member/profile"`,
 		} {
@@ -266,15 +249,15 @@ func TestRenderOpenAPIDeclaresPathParameters(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		raw, err := RenderOpenAPI(Spec{Endpoints: []Endpoint{{
 			Method:      "GET",
-			Path:        "/api/v1/configs/{appId}/{namespace}",
-			Request:     "ConfigReq",
-			Summary:     "read config",
-			OperationId: "Config",
+			Path:        "/api/v1/demo/{appId}/{itemId}",
+			Request:     "DemoReq",
+			Summary:     "read demo",
+			OperationId: "Demo",
 			Permission:  "public",
 		}}})
 		t.AssertNil(err)
 		text := string(raw)
-		for _, name := range []string{"appId", "namespace"} {
+		for _, name := range []string{"appId", "itemId"} {
 			t.Assert(stringsContains(text, `"name": "`+name+`"`), true)
 		}
 		t.Assert(stringsContains(text, `"in": "path"`), true)
@@ -321,12 +304,12 @@ func TestRenderOpenAPIGeneratesFieldLevelSchemasAndParameters(t *testing.T) {
 		loginData := nestedMap(t, loginOperation, "responses", "200", "content", "application/json", "schema", "allOf", "properties", "data")
 		t.Assert(loginData["$ref"], "#/components/schemas/vogo.api.admin.common.auth.v1.LoginRes")
 
-		configOperation := operation(t, doc, "GET", "/api/v1/configs/{appId}/{cluster}/{namespace}")
-		parameters := configOperation["parameters"].([]interface{})
-		t.Assert(len(parameters), 6)
-		t.Assert(parameter(t, parameters, "appId")["in"], "path")
-		t.Assert(parameter(t, parameters, "appId")["required"], true)
-		t.Assert(parameter(t, parameters, "releaseKey")["in"], "query")
+		callbackOperation := operation(t, doc, "GET", "/api/v1/member/oauth/callback/{provider}/{appRef}")
+		parameters := callbackOperation["parameters"].([]interface{})
+		t.Assert(len(parameters), 7)
+		t.Assert(parameter(t, parameters, "provider")["in"], "path")
+		t.Assert(parameter(t, parameters, "provider")["required"], true)
+		t.Assert(parameter(t, parameters, "state")["in"], "query")
 
 		diagnosticOperation := operation(t, doc, "GET", "/api/v1/admin/agent-manager/diagnostics")
 		diagnosticParameters := diagnosticOperation["parameters"].([]interface{})
@@ -377,12 +360,13 @@ func TestRenderOpenAPIDocumentsLogoutAsOptionalSession(t *testing.T) {
 		responses := nestedMap(t, logout, "responses")
 		t.Assert(responses["401"], nil)
 		t.AssertNE(responses["403"], nil)
-		for path, scheme := range map[string]string{
-			"/api/v1/admin/user/info":                       "adminSession",
-			"/api/v1/member/profile":                        "memberSession",
-			"/api/v1/configs/{appId}/{cluster}/{namespace}": "bearerAuth",
+		for route, scheme := range map[string]string{
+			"GET /api/v1/admin/user/info": "adminSession",
+			"GET /api/v1/member/profile":  "memberSession",
+			"POST /api/v1/job/trigger":    "bearerAuth",
 		} {
-			op := operation(t, doc, "GET", path)
+			method, path, _ := strings.Cut(route, " ")
+			op := operation(t, doc, method, path)
 			t.AssertNE(op["security"].([]interface{})[0].(map[string]interface{})[scheme], nil)
 		}
 		login := operation(t, doc, "POST", "/api/v1/admin/auth/login")
@@ -417,26 +401,6 @@ func TestRenderOpenAPIDeclaresDirectResponseModes(t *testing.T) {
 
 		downloadResponses := nestedMap(t, operation(t, doc, "GET", "/api/v1/admin/platform/backup/download"), "responses")
 		t.Assert(downloadResponses["302"] != nil, true)
-
-		configResponses := nestedMap(t, operation(t, doc, "GET", "/api/v1/configs/{appId}/{cluster}/{namespace}"), "responses")
-		t.Assert(configResponses["304"] != nil, true)
-		configSchema := nestedMap(t, configResponses, "200", "content", "application/json", "schema")
-		t.Assert(configSchema["$ref"], "#/components/schemas/vogo.api.api.config.v1.ConfigRes")
-
-		rawConfigResponses := nestedMap(t, operation(t, doc, "GET", "/api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}"), "responses")
-		rawConfigContent := nestedMap(t, rawConfigResponses, "200", "content")
-		for _, contentType := range []string{"application/json", "application/yaml", "text/plain"} {
-			t.Assert(rawConfigContent[contentType] != nil, true)
-		}
-		t.Assert(rawConfigContent["application/xml"], nil)
-		jsonConfigSchema := nestedMap(t, rawConfigContent, "application/json", "schema")
-		t.Assert(jsonConfigSchema["type"], nil)
-		t.Assert(rawConfigResponses["304"] != nil, true)
-
-		notificationResponses := nestedMap(t, operation(t, doc, "GET", "/api/v1/notifications/v2"), "responses")
-		notificationSchema := nestedMap(t, notificationResponses, "200", "content", "application/json", "schema")
-		t.Assert(notificationSchema["$ref"], "#/components/schemas/vogo.api.api.config.v1.NotificationsRes")
-		t.Assert(notificationResponses["304"] != nil, true)
 	})
 }
 

@@ -79,7 +79,7 @@
     "description": "La clave maestra que usa la plataforma para cifrar los secretos y los datos sensibles almacenados en la base de datos. Solo cifra las claves de datos; los datos de negocio se cifran con claves de datos que rotan periódicamente.",
     "save": "Guardar",
     "notConfiguredTitle": "No hay ninguna clave maestra de cifrado configurada, por lo que las funciones relacionadas no están disponibles",
-    "notConfiguredDescription": "Hasta que se configure, fallarán todas las funciones que almacenan datos cifrados: guardar secretos de SMS, correo electrónico, canales de notificación, almacenamiento de objetos, pagos, fuentes de identidad, OAuth y reenvío de registros; los elementos cifrados del centro de configuración y de la configuración del sistema; los secretos de Agent; activar la autenticación de dos factores; el inicio de sesión y el registro de miembros por teléfono; la recuperación de contraseñas; la ejecución de tareas con parámetros.",
+    "notConfiguredDescription": "Hasta que se configure, fallarán todas las funciones que almacenan datos cifrados: guardar secretos de SMS, correo electrónico, canales de notificación, almacenamiento de objetos, pagos, fuentes de identidad, OAuth y reenvío de registros; los elementos cifrados de la configuración del sistema; los secretos de Agent; activar la autenticación de dos factores; el inicio de sesión y el registro de miembros por teléfono; la recuperación de contraseñas; la ejecución de tareas con parámetros.",
     "notConfiguredNotice": "No hay ninguna clave maestra de cifrado configurada, por lo que las funciones relacionadas no están disponibles",
     "goConfigure": "Configurar",
     "currentTitle": "Estado actual",

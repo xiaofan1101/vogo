@@ -258,7 +258,7 @@
     "usage": "Utilizzo",
     "usageHelp": "Conteggiato per data UTC, incluse le chiamate rifiutate e limitate; conservato 400 giorni.",
     "usageTotal": "Chiamate",
-    "callLogHelp": "Mostra per impostazione predefinita le ultime 24 ore. Le sottoscrizioni di configurazione riuscite contano solo nell'utilizzo e non vengono registrate; i log restano 30 giorni.",
+    "callLogHelp": "Mostra per impostazione predefinita le ultime 24 ore. I log restano 30 giorni.",
     "calledAt": "Chiamata il",
     "callResult": "Esito",
     "denyReason": "Motivo del rifiuto",

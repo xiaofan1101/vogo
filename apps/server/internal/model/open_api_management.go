@@ -15,17 +15,12 @@ type OpenAPIPermission struct {
 }
 
 type OpenAPIScope struct {
-	ConfigAppId         int64    `json:"configAppId,string"`
-	ConfigEnvironmentId int64    `json:"configEnvironmentId,string"`
-	NamespaceScopes     []string `json:"namespaceScopes"`
-	JobId               int64    `json:"jobId,string"`
+	JobId int64 `json:"jobId,string"`
 }
 
 // OpenAPIScopeNames 是业务范围里各对象的名称，页面回显已选项用；对象已删除时为空。
 type OpenAPIScopeNames struct {
-	ConfigAppName         string `json:"configAppName"`
-	ConfigEnvironmentName string `json:"configEnvironmentName"`
-	JobName               string `json:"jobName"`
+	JobName string `json:"jobName"`
 }
 
 type OpenAPIRegistrationCreateInput struct {
@@ -173,7 +168,7 @@ type OpenAPIAccess struct {
 	Public                         bool
 	// ClientIP 是门禁识别到的来源 IP，业务事务里复核应用的 IP 白名单时用。
 	ClientIP string
-	// TenantInMaintenance 是租户在维护中：读请求照常，但不写令牌的最近使用时间、配置中心的客户端实例这些附带记录。
+	// TenantInMaintenance 是租户在维护中：请求照常，但不写令牌的最近使用时间。
 	TenantInMaintenance bool
 	// RateLimitPerMinute、DailyQuota 是应用的每分钟额度和每日配额，门禁判断限流时用。
 	RateLimitPerMinute int

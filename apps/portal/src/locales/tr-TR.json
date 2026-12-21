@@ -258,7 +258,7 @@
     "usage": "Kullanım",
     "usageHelp": "UTC tarihine göre sayılır, reddedilen ve limite takılan çağrılar dahil; 400 gün saklanır.",
     "usageTotal": "Çağrılar",
-    "callLogHelp": "Varsayılan olarak son 24 saati gösterir. Başarılı yapılandırma abonelikleri yalnızca kullanıma sayılır, günlüğe yazılmaz; günlükler 30 gün saklanır.",
+    "callLogHelp": "Varsayılan olarak son 24 saati gösterir. Günlükler 30 gün saklanır.",
     "calledAt": "Çağrı zamanı",
     "callResult": "Sonuç",
     "denyReason": "Ret nedeni",

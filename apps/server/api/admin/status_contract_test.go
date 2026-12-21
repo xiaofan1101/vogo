@@ -10,8 +10,6 @@ import (
 	agentmanagerenvironmentv1 "vogo/api/admin/agentmanager/environment/v1"
 	agentmanagernodev1 "vogo/api/admin/agentmanager/node/v1"
 	agentmanagerplatformenvironmentv1 "vogo/api/admin/agentmanager/platformenvironment/v1"
-	configcenterappv1 "vogo/api/admin/configcenter/app/v1"
-	configcenteritemv1 "vogo/api/admin/configcenter/item/v1"
 	contentarticlev1 "vogo/api/admin/content/article/v1"
 	contentcategoryv1 "vogo/api/admin/content/category/v1"
 	contentdocv1 "vogo/api/admin/content/doc/v1"
@@ -58,8 +56,6 @@ func TestEditableBinaryStatusesHaveDedicatedAPIs(t *testing.T) {
 		{memberlevelv1.StatusReq{}, "/level/status"},
 		{membergroupv1.StatusReq{}, "/group/status"},
 		{membermenuv1.StatusReq{}, "/menu/status"},
-		{configcenterappv1.StatusReq{}, "/apps/status"},
-		{configcenteritemv1.StatusReq{}, "/items/status"},
 		{agentmanagerconfigurationv1.StatusReq{}, "/configurations/status"},
 		{jobcenteragentconfigurationsv1.StatusReq{}, "/agent-configurations/status"},
 	}
@@ -85,8 +81,6 @@ func TestEditableBinaryStatusRequestsAreBatchNative(t *testing.T) {
 		agentmanagernodev1.StatusReq{},
 		agentmanagerenvironmentv1.StatusReq{},
 		agentmanagerplatformenvironmentv1.StatusReq{},
-		configcenterappv1.StatusReq{},
-		configcenteritemv1.StatusReq{},
 		contentcategoryv1.StatusReq{},
 		jobcenteralertrulev1.StatusReq{},
 		jobcenterjobv1.StatusReq{},
@@ -131,7 +125,6 @@ func TestTableDeleteRequestsAreBatchNative(t *testing.T) {
 		agentmanagernodev1.DeleteReq{},
 		agentmanagerenvironmentv1.DeleteReq{},
 		agentmanagerplatformenvironmentv1.DeleteReq{},
-		configcenterappv1.DeleteReq{},
 		jobcenteralertrulev1.DeleteReq{},
 		jobcenterjobv1.DeleteReq{},
 		monitoralertrulev1.DeleteReq{},

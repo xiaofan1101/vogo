@@ -2,27 +2,24 @@ package v1
 
 // AppItem 是开发者自己的一个应用。
 type AppItem struct {
-	Id                    int64    `json:"id,string"`
-	Name                  string   `json:"name"`
-	Description           string   `json:"description"`
-	Status                string   `json:"status"`
-	ApiCodes              []string `json:"apiCodes"`
-	ConfigAppName         string   `json:"configAppName"`
-	ConfigEnvironmentName string   `json:"configEnvironmentName"`
-	NamespaceScopes       []string `json:"namespaceScopes"`
-	JobName               string   `json:"jobName"`
-	IpAllowlist           []string `json:"ipAllowlist"`
-	IpAllowlistRequired   bool     `json:"ipAllowlistRequired"`
-	RateLimitPerMinute    int      `json:"rateLimitPerMinute"`
-	DailyQuota            int64    `json:"dailyQuota"`
-	PendingApiCodes       []string `json:"pendingApiCodes"`
-	PendingReason         string   `json:"pendingReason"`
-	PendingAt             string   `json:"pendingAt"`
-	ReviewRemark          string   `json:"reviewRemark"`
-	ReviewedAt            string   `json:"reviewedAt"`
-	ActiveTokens          int      `json:"activeTokens"`
-	LastUsedAt            string   `json:"lastUsedAt"`
-	CreatedAt             string   `json:"createdAt"`
+	Id                  int64    `json:"id,string"`
+	Name                string   `json:"name"`
+	Description         string   `json:"description"`
+	Status              string   `json:"status"`
+	ApiCodes            []string `json:"apiCodes"`
+	JobName             string   `json:"jobName"`
+	IpAllowlist         []string `json:"ipAllowlist"`
+	IpAllowlistRequired bool     `json:"ipAllowlistRequired"`
+	RateLimitPerMinute  int      `json:"rateLimitPerMinute"`
+	DailyQuota          int64    `json:"dailyQuota"`
+	PendingApiCodes     []string `json:"pendingApiCodes"`
+	PendingReason       string   `json:"pendingReason"`
+	PendingAt           string   `json:"pendingAt"`
+	ReviewRemark        string   `json:"reviewRemark"`
+	ReviewedAt          string   `json:"reviewedAt"`
+	ActiveTokens        int      `json:"activeTokens"`
+	LastUsedAt          string   `json:"lastUsedAt"`
+	CreatedAt           string   `json:"createdAt"`
 }
 
 type TokenItem struct {

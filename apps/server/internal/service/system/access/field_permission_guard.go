@@ -72,9 +72,6 @@ func prepareFieldParams(ctx context.Context, route fieldpolicy.Route, rawParams 
 		if field.Column != "" {
 			columns = append(columns, field.Column)
 		}
-		if route.Resource == "config-center:item" && field.Code == "value" {
-			columns = append(columns, "is_secret")
-		}
 	}
 	if len(restricted) == 0 {
 		return nil, nil
@@ -146,13 +143,6 @@ func prepareFieldParams(ctx context.Context, route fieldpolicy.Route, rawParams 
 				projected, projectedOK := fieldpolicy.GetPath(projection, strings.Split(input, "."))
 				if projectedOK {
 					stored = projected
-				}
-				if route.Resource == "config-center:item" && field.Code == "value" && row["is_secret"].Bool() {
-					if present && !(gconv.Bool(params["keepSecret"]) && gconv.String(submitted) == "") {
-						return fieldpolicy.Denied()
-					}
-					result["keepSecret"], result["value"] = true, ""
-					continue
 				}
 				if input == "enabled" && stored != nil && !projectedOK {
 					stored = gconv.String(stored) == "enabled" || gconv.String(stored) == "1"

@@ -52,7 +52,7 @@ func TestOpenAPIEmptyListsSerializeAsArrays(t *testing.T) {
 }
 
 func TestOpenAPIListConversionPreservesValuesAndStringIDs(t *testing.T) {
-	items, err := OpenAPIListItems[appsv1.Item]([]model.OpenAPIAppItem{{Id: 9007199254740999, Name: "验收应用", DeveloperName: "验收开发者", OpenAPIAppGrant: model.OpenAPIAppGrant{ApiCodes: []string{"openapi:config:read"}}}})
+	items, err := OpenAPIListItems[appsv1.Item]([]model.OpenAPIAppItem{{Id: 9007199254740999, Name: "验收应用", DeveloperName: "验收开发者", OpenAPIAppGrant: model.OpenAPIAppGrant{ApiCodes: []string{"openapi:job:trigger"}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

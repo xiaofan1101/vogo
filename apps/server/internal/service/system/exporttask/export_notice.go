@@ -40,7 +40,6 @@ var exportTypeNameKeys = map[string]string{
 	"document":         "menu.seed.CmsDocument",
 	"notice":           "menu.seed.NoticeManagement",
 	"attachment":       "menu.seed.AttachmentManagement",
-	"release":          "menu.seed.ConfigCenterRelease",
 	"job":              "menu.seed.JobCenterJobs",
 	"execution":        "menu.seed.JobCenterExecutions",
 	"alert_event":      "menu.seed.JobCenterAlerts",

@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "导出时间：{time}（UTC）",
   "backup.export_readme_not_backup": "这是数据导出，不是备份，不能用于恢复：导出时剔除了登录凭据、密钥和密文，平台也不提供导入入口。需要找回数据请联系平台管理员。",
   "backup.export_readme_rows_title": "各表行数",
-  "backup.export_readme_secret_config": "另外，配置中心的密文配置项（`shared.config_item` 中 `is_secret` 为 true 的行）的 `value`，以及配置发布快照（`shared.config_release` 的 `snapshot`）里密文配置项的 `value`，导出为空字符串。",
   "backup.export_readme_stripped_intro": "下列字段是登录凭据、密钥、密文或只用于防伪造、防重放的校验值，导出时整列删除：",
   "backup.export_readme_stripped_title": "剔除的字段",
   "backup.export_readme_structure_attachments": "`attachments/<附件ID>_<文件名>`：未删除附件的原文件；附件 ID 对应 `tables/shared.sys_attachment.jsonl` 里的 `id`。",

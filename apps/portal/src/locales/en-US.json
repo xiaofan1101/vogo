@@ -258,7 +258,7 @@
     "usage": "Usage",
     "usageHelp": "Counted by UTC date, including denied and limited calls; kept for 400 days.",
     "usageTotal": "Calls",
-    "callLogHelp": "Shows the last 24 hours by default. Successful configuration subscriptions only count toward usage and are not logged; logs are kept for 30 days.",
+    "callLogHelp": "Shows the last 24 hours by default. Logs are kept for 30 days.",
     "calledAt": "Called at",
     "callResult": "Result",
     "denyReason": "Denial reason",

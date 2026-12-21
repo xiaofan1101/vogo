@@ -258,7 +258,7 @@
     "usage": "Mức sử dụng",
     "usageHelp": "Tính theo ngày UTC, gồm cả lệnh gọi bị từ chối và vượt giới hạn; lưu 400 ngày.",
     "usageTotal": "Số lệnh gọi",
-    "callLogHelp": "Mặc định hiển thị 24 giờ gần nhất. Đăng ký cấu hình thành công chỉ tính vào mức sử dụng, không ghi nhật ký; nhật ký lưu 30 ngày.",
+    "callLogHelp": "Mặc định hiển thị 24 giờ gần nhất. Nhật ký lưu 30 ngày.",
     "calledAt": "Thời gian gọi",
     "callResult": "Kết quả",
     "denyReason": "Lý do từ chối",

@@ -72,7 +72,7 @@ type rateLimitAdminReq struct {
 	g.Meta `path:"/admin/user/list" method:"get"`
 }
 type rateLimitOpenReq struct {
-	g.Meta `path:"/configs/{appId}/{cluster}/{namespace}" method:"get"`
+	g.Meta `path:"/job/trigger" method:"post"`
 }
 type rateLimitHealthReq struct {
 	g.Meta `path:"/health" method:"get"`
@@ -147,9 +147,22 @@ func statementTimeoutMarked(ctx context.Context) bool {
 
 func rateLimitGet(t *testing.T, url string, header http.Header) (*http.Response, JsonResponse) {
 	t.Helper()
-	request, err := http.NewRequest(http.MethodGet, url, nil)
+	return rateLimitRequest(t, http.MethodGet, url, header)
+}
+
+// rateLimitRequest 按指定方法发请求；POST 带一个空 JSON 对象。
+func rateLimitRequest(t *testing.T, method, url string, header http.Header) (*http.Response, JsonResponse) {
+	t.Helper()
+	var body io.Reader
+	if method == http.MethodPost {
+		body = strings.NewReader("{}")
+	}
+	request, err := http.NewRequest(method, url, body)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
 	}
 	for key, values := range header {
 		request.Header[key] = values
@@ -181,10 +194,10 @@ func TestRateLimitRejectsWithTooManyRequests(t *testing.T) {
 	useRateStore(t, store)
 	base := startRateLimitServer(t)
 
-	for _, path := range []string{"/api/v1/admin/user/list", "/api/v1/configs/app/default/application"} {
-		response, envelope := rateLimitGet(t, base+path, nil)
+	for _, route := range []struct{ method, path string }{{http.MethodGet, "/api/v1/admin/user/list"}, {http.MethodPost, "/api/v1/job/trigger"}} {
+		response, envelope := rateLimitRequest(t, route.method, base+route.path, nil)
 		if response.StatusCode != http.StatusTooManyRequests || envelope.Code != consts.CodeTooManyRequests || response.Header.Get("Retry-After") != "3" || envelope.Data != nil {
-			t.Fatalf("%s: status=%d code=%d retry=%q data=%v", path, response.StatusCode, envelope.Code, response.Header.Get("Retry-After"), envelope.Data)
+			t.Fatalf("%s: status=%d code=%d retry=%q data=%v", route.path, response.StatusCode, envelope.Code, response.Header.Get("Retry-After"), envelope.Data)
 		}
 	}
 }
@@ -205,22 +218,24 @@ func TestRateLimitCountsTheExpectedSubjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	const trigger = "/api/v1/job/trigger"
 	for _, test := range []struct {
+		method string
 		path   string
 		header http.Header
 		keys   []int
 	}{
-		{"/api/v1/admin/user/list", nil, []int{2}},
-		{"/api/v1/configs/app/default/application", http.Header{"Authorization": {"Bearer " + token}}, []int{2}},
-		{"/api/v1/configs/app/default/application", http.Header{"Authorization": {"Bearer " + tamperToken(token)}}, []int{1}},
-		{"/api/v1/configs/app/default/application?publicKey=" + publicKey, nil, []int{3}},
-		{"/api/v1/configs/app/default/application?publicKey=" + tamperToken(publicKey), nil, []int{1}},
-		{"/api/v1/configs/app/default/application?publicKey=not-a-key", nil, []int{1}},
-		{"/api/v1/configs/app/default/application", http.Header{"Authorization": {"Basic abc"}}, []int{1}},
-		{"/api/v1/health", nil, nil},
+		{http.MethodGet, "/api/v1/admin/user/list", nil, []int{2}},
+		{http.MethodPost, trigger, http.Header{"Authorization": {"Bearer " + token}}, []int{2}},
+		{http.MethodPost, trigger, http.Header{"Authorization": {"Bearer " + tamperToken(token)}}, []int{1}},
+		{http.MethodPost, trigger + "?publicKey=" + publicKey, nil, []int{3}},
+		{http.MethodPost, trigger + "?publicKey=" + tamperToken(publicKey), nil, []int{1}},
+		{http.MethodPost, trigger + "?publicKey=not-a-key", nil, []int{1}},
+		{http.MethodPost, trigger, http.Header{"Authorization": {"Basic abc"}}, []int{1}},
+		{http.MethodGet, "/api/v1/health", nil, nil},
 	} {
 		before := len(store.calls())
-		response, _ := rateLimitGet(t, base+test.path, test.header)
+		response, _ := rateLimitRequest(t, test.method, base+test.path, test.header)
 		if response.StatusCode != http.StatusOK {
 			t.Fatalf("%s: status %d", test.path, response.StatusCode)
 		}
@@ -390,14 +405,12 @@ func TestHighCostAdminRoutesAreClassifiedByCostAndFrequency(t *testing.T) {
 	for class, keys := range map[ratelimit.Class][]string{
 		ratelimit.ClassAdminCostlyWrite: {
 			"POST /api/v1/admin/export-task/create",
-			"GET /api/v1/admin/config-center/items/export",
 			"POST /api/v1/admin/dict-type/export",
 			"POST /api/v1/admin/platform/backup/export",
 			"GET /api/v1/admin/platform/backup/download",
 			"POST /api/v1/admin/user/import",
 			"POST /api/v1/admin/member/import",
 			"POST /api/v1/admin/dict-type/import",
-			"POST /api/v1/admin/config-center/items/import",
 			"POST /api/v1/admin/platform/backup/restore",
 			"POST /api/v1/admin/user/reset-password",
 			"POST /api/v1/admin/member/reset-password",
@@ -561,7 +574,7 @@ func TestAdminRoutesThatLookCostlyAreExplicitlyClassified(t *testing.T) {
 	}
 }
 
-// 长连接只在建立时计一次：后台 SSE 归入长连接类；开放接口目录里的接口全部按凭据计数，订阅接口归入开放长轮询类。
+// 长连接只在建立时计一次：后台 SSE 归入长连接类；开放接口目录里的接口全部按凭据计数。
 func TestLongLivedAndOpenAPIRoutesUseTheirOwnClasses(t *testing.T) {
 	for _, endpoint := range boundEndpoints(t) {
 		class := ratelimit.ClassFor(endpoint.Method, endpoint.Path)
@@ -569,12 +582,9 @@ func TestLongLivedAndOpenAPIRoutesUseTheirOwnClasses(t *testing.T) {
 			t.Errorf("%s %s streams events and must be %s, got %s", endpoint.Method, endpoint.Path, ratelimit.ClassAdminStream, class)
 		}
 		code := systemopenapi.OpenAPICodeForRoute(endpoint.Method, endpoint.Path)
-		isOpen := class == ratelimit.ClassOpenAPI || class == ratelimit.ClassOpenStream
+		isOpen := class == ratelimit.ClassOpenAPI
 		if (code != "") != isOpen {
 			t.Errorf("%s %s: open API code %q does not match rate limit class %s", endpoint.Method, endpoint.Path, code, class)
-		}
-		if code == systemopenapi.OpenAPIConfigSubscribe && class != ratelimit.ClassOpenStream {
-			t.Errorf("%s %s is the configuration long poll and must be %s", endpoint.Method, endpoint.Path, ratelimit.ClassOpenStream)
 		}
 	}
 }

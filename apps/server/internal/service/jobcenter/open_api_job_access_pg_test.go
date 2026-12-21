@@ -69,7 +69,7 @@ func prepareOpenAPIJobFixtureTx(ctx context.Context, tx gdb.TX, f bizfixture.Fix
 }
 
 func publishJobTrigger(ctx context.Context, fixture *openAPIJobFixture, jobID int64) error {
-	fields := model.OpenAPIRegistrationCreateInput{Code: systemopenapi.OpenAPIJobTrigger, Name: "r7e public trigger", AuthMode: "public", Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: jobID, NamespaceScopes: []string{}}}
+	fields := model.OpenAPIRegistrationCreateInput{Code: systemopenapi.OpenAPIJobTrigger, Name: "r7e public trigger", AuthMode: "public", Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: jobID}}
 	var id int64
 	var err error
 	if fixture.registration == 0 {
@@ -86,7 +86,7 @@ func publishJobTrigger(ctx context.Context, fixture *openAPIJobFixture, jobID in
 // createJobTriggerApp 新建一个授权触发任务、业务范围是 jobID 的自有应用。
 func createJobTriggerApp(ctx context.Context, name string, jobID int64) error {
 	_, err := systemopenapi.New().CreateApp(ctx, model.OpenAPIAppCreateInput{Name: name, OpenAPIAppGrant: model.OpenAPIAppGrant{
-		ApiCodes: []string{systemopenapi.OpenAPIJobTrigger}, OpenAPIScope: model.OpenAPIScope{JobId: jobID, NamespaceScopes: []string{}},
+		ApiCodes: []string{systemopenapi.OpenAPIJobTrigger}, OpenAPIScope: model.OpenAPIScope{JobId: jobID},
 	}})
 	return err
 }
@@ -137,7 +137,7 @@ func TestOpenAPIJobBindingUsesJobTriggerAuthorizationPostgres(t *testing.T) {
 		if err = createJobTriggerApp(ctx, "r7e script", fixture.scriptOwn); err != nil {
 			return fmt.Errorf("a script-permitted operator must be able to bind an own script job to an app: %w", err)
 		}
-		options, err := systemopenapi.New().Options(ctx, "job", "", 0)
+		options, err := systemopenapi.New().Options(ctx, "job", "")
 		if err != nil {
 			return err
 		}
@@ -172,7 +172,7 @@ func TestOpenAPIJobBindingRequiresScriptPermissionPostgres(t *testing.T) {
 		if err = createJobTriggerApp(ctx, "r7e script", fixture.scriptOwn); err == nil {
 			return errors.New("an operator without script permission bound a script job to an app")
 		}
-		options, err := systemopenapi.New().Options(ctx, "job", "", 0)
+		options, err := systemopenapi.New().Options(ctx, "job", "")
 		if err != nil {
 			return err
 		}

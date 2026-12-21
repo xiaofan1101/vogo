@@ -152,7 +152,7 @@ func OpenAPIGuard(r *ghttp.Request) {
 }
 
 // recordOpenAPICall 把这次调用交给调用日志写入器：不知道租户的（验签、定位没过）和租户维护中的不记。
-// 业务层的拒绝没有原因编码时，按「请求超出业务范围」记；成功的配置订阅只计入用量统计（D6）。
+// 业务层的拒绝没有原因编码时，按「请求超出业务范围」记。
 func recordOpenAPICall(r *ghttp.Request, identity model.OpenAPIAccess, started time.Time, err error) {
 	if identity.TenantId == "" || identity.TenantInMaintenance {
 		return
@@ -175,7 +175,6 @@ func recordOpenAPICall(r *ghttp.Request, identity model.OpenAPIAccess, started t
 		ApiCode: identity.Code, Method: r.Method, Path: r.URL.Path, ClientIP: identity.ClientIP, UserAgent: r.UserAgent(),
 		Result: result, Reason: reason, TraceId: bizctx.TraceID(ctx), HTTPStatus: openAPICallStatus(r, err),
 		DurationMs: int(time.Since(started).Milliseconds()), At: started,
-		UsageOnly: result == systemopenapi.CallResultOK && identity.Code == systemopenapi.OpenAPIConfigSubscribe,
 	})
 }
 

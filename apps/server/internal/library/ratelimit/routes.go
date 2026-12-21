@@ -38,16 +38,15 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/admin/job-center/executions/logs/stream": ClassAdminStream,
 
 	// 高成本写：导出（创建任务或同步导出整份数据）、导出与备份下载。
-	"POST /api/v1/admin/export-task/preview":       ClassAdminCostlyRead,
-	"POST /api/v1/admin/export-task/create":        ClassAdminCostlyWrite,
-	"POST /api/v1/admin/export-task/retry":         ClassAdminCostlyWrite,
-	"GET /api/v1/admin/export-task/download":       ClassAdminCostlyWrite,
-	"GET /api/v1/admin/config-center/items/export": ClassAdminCostlyWrite,
-	"POST /api/v1/admin/dict-type/export":          ClassAdminCostlyWrite,
-	"POST /api/v1/admin/platform/backup/export":    ClassAdminCostlyWrite,
-	"GET /api/v1/admin/platform/backup/download":   ClassAdminCostlyWrite,
-	"POST /api/v1/admin/data-export/create":        ClassAdminCostlyWrite,
-	"GET /api/v1/admin/data-export/download":       ClassAdminCostlyWrite,
+	"POST /api/v1/admin/export-task/preview":     ClassAdminCostlyRead,
+	"POST /api/v1/admin/export-task/create":      ClassAdminCostlyWrite,
+	"POST /api/v1/admin/export-task/retry":       ClassAdminCostlyWrite,
+	"GET /api/v1/admin/export-task/download":     ClassAdminCostlyWrite,
+	"POST /api/v1/admin/dict-type/export":        ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/backup/export":  ClassAdminCostlyWrite,
+	"GET /api/v1/admin/platform/backup/download": ClassAdminCostlyWrite,
+	"POST /api/v1/admin/data-export/create":      ClassAdminCostlyWrite,
+	"GET /api/v1/admin/data-export/download":     ClassAdminCostlyWrite,
 	// 列表导出：把当前页或勾选的行生成 CSV、XLSX 文件。
 	"POST /api/v1/admin/table-export/file": ClassAdminCostlyWrite,
 	// 性能诊断：采集让目标进程做一次剖析，下载输出整份打包文件。
@@ -56,7 +55,6 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/agent-manager/profiling/collect": ClassAdminCostlyWrite,
 	"GET /api/v1/admin/agent-manager/profiling/download": ClassAdminCostlyWrite,
 	// 高成本写：导入、恢复与清除。
-	"POST /api/v1/admin/config-center/items/import":            ClassAdminCostlyWrite,
 	"POST /api/v1/admin/dict-type/import":                      ClassAdminCostlyWrite,
 	"POST /api/v1/admin/member/import":                         ClassAdminCostlyWrite,
 	"POST /api/v1/admin/user/import":                           ClassAdminCostlyWrite,
@@ -81,7 +79,6 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/member/group/set-members":     ClassAdminCostlyWrite,
 	"POST /api/v1/admin/role/members/add":             ClassAdminCostlyWrite,
 	"POST /api/v1/admin/role/members/remove":          ClassAdminCostlyWrite,
-	"POST /api/v1/admin/config-center/items/sync":     ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/package/sync":        ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/tenant/batch-status": ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/tenant/create":       ClassAdminCostlyWrite,
@@ -121,12 +118,6 @@ var routeClasses = map[string]Class{
 	// 高成本写：打包下载，读取并压缩整批文件。
 	"POST /api/v1/admin/agent-manager/configurations/package": ClassAdminCostlyWrite,
 	"GET /api/v1/admin/attachment/download":                   ClassAdminCostlyWrite,
-	// 高成本写：配置发布、审批、回滚和停止灰度，每次都在事务里复制整份命名空间快照（最多 8MiB）并解码比对。
-	"POST /api/v1/admin/config-center/releases/publish":   ClassAdminCostlyWrite,
-	"POST /api/v1/admin/config-center/releases/review":    ClassAdminCostlyWrite,
-	"POST /api/v1/admin/config-center/releases/rollback":  ClassAdminCostlyWrite,
-	"POST /api/v1/admin/config-center/releases/gray/stop": ClassAdminCostlyWrite,
-
 	// 高成本只读：模板、影响和范围预览（只读 POST 只渲染或计算，不写数据、不对外发送）。
 	"POST /api/v1/admin/notification-center/templates/preview": ClassAdminCostlyRead,
 	"POST /api/v1/admin/notification-center/channels/simulate": ClassAdminCostlyRead,
@@ -155,7 +146,6 @@ var routeClasses = map[string]Class{
 	// 我的套餐概要要统计本租户用户数和附件存储用量，与平台租户统计同类。
 	"GET /api/v1/admin/subscription/overview": ClassAdminCostlyRead,
 	"GET /api/v1/admin/flow-center/health":    ClassAdminCostlyRead,
-	"GET /api/v1/admin/config-center/search":  ClassAdminCostlyRead,
 	// 高成本只读：签名链接，文件管理和发票每次打开文件时签一次。
 	"GET /api/v1/admin/attachment/sign-url": ClassAdminCostlyRead,
 
@@ -164,9 +154,6 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/admin/identity-source/organization-units": ClassAdminBulkRead,
 	"GET /api/v1/admin/dept/list":                          ClassAdminBulkRead,
 	"GET /api/v1/admin/role/workspace":                     ClassAdminBulkRead,
-	// 发布详情一次解码本次与上一版两份完整快照（各最多 8MiB）并计算差异。
-	"GET /api/v1/admin/config-center/releases/detail": ClassAdminBulkRead,
-
 	// 整文件上传和合并共享扫描额度。CSV 导入同时扣扫描和高成本写额度。
 	"POST /api/v1/admin/attachment/upload":       ClassAdminUpload,
 	"POST /api/v1/admin/attachment/chunk/merge":  ClassAdminUpload,
@@ -188,7 +175,6 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/admin/platform/backup/member-restore/detail":          ClassAdminRead,
 	"GET /api/v1/admin/data-export/list":                               ClassAdminRead,
 	"POST /api/v1/admin/export-task/cancel":                            ClassAdminWrite,
-	"GET /api/v1/admin/config-center/items/sync-targets":               ClassAdminRead,
 	"GET /api/v1/admin/job-center/jobs/preview-cron":                   ClassAdminRead,
 	"GET /api/v1/admin/cron/preview":                                   ClassAdminRead,
 	"GET /api/v1/admin/member/oauth/health":                            ClassAdminRead,
@@ -200,10 +186,7 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/user/restore-rename-handled": ClassAdminWrite,
 
 	// 开放接口。
-	"GET /api/v1/configs/{appId}/{cluster}/{namespace}":              ClassOpenAPI,
-	"GET /api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}": ClassOpenAPI,
-	"POST /api/v1/job/trigger":                                       ClassOpenAPI,
-	"GET /api/v1/notifications/v2":                                   ClassOpenStream,
+	"POST /api/v1/job/trigger": ClassOpenAPI,
 
 	// 服务端签名回调。
 	"POST /api/v1/payment/callback":                            ClassCallback,

@@ -13,6 +13,6 @@ func mapGrant(in v1.GrantInput) model.OpenAPIAppGrant {
 	return model.OpenAPIAppGrant{
 		ApiCodes: in.ApiCodes, IpAllowlist: in.IpAllowlist, IpAllowlistRequired: in.IpAllowlistRequired,
 		RateLimitPerMinute: in.RateLimitPerMinute, DailyQuota: in.DailyQuota,
-		OpenAPIScope: model.OpenAPIScope{ConfigAppId: in.ConfigAppId, ConfigEnvironmentId: in.ConfigEnvironmentId, NamespaceScopes: in.NamespaceScopes, JobId: in.JobId},
+		OpenAPIScope: model.OpenAPIScope{JobId: in.JobId},
 	}
 }

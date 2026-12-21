@@ -63,8 +63,6 @@
 --   401 monitor_request_bucket  402 monitor_alert_rule      403 monitor_alert_incident  404 monitor_alert_delivery
 --   405 sys_log                 406 sys_login_log           407 log_forward_target      408 sys_cron
 --   409 sys_cron_log            410 gen_codes
---   501 config_app              502 config_environment      503 config_cluster          504 config_namespace
---   505 config_namespace_link   506 config_item             507 config_release          508 config_instance
 --   511 open_api_registration   512 open_api_token          513 open_api_app            514 open_api_developer
 --   521 flow_definition         522 flow_version            523 flow_definition_role    524 flow_instance
 --   525 flow_task               526 flow_event              527 flow_delegation
@@ -190,10 +188,7 @@ DECLARE
       ["system:notice","system:notice:list"],["member:notice","member:notice:list"],["member:level","member:level:list"],
       ["member:tenant-member","member:tenant-member:list"],["cms:article","cms:article:list"],["cms:doc-category","cms:doc:list"],
       ["cms:doc","cms:doc:list"],["sms:template","sms:template:list"],["system:cron","system:cron:list"],
-      ["monitor:alert-rule","monitor:alert-rule:list"],["dev:gen","dev:gen:list"],["config-center:app","config-center:app:list"],
-      ["config-center:environment","config-center:app:list"],["config-center:cluster","config-center:app:list"],
-      ["config-center:namespace","config-center:item:list"],["config-center:link","config-center:item:list"],
-      ["config-center:item","config-center:item:list"],["agent-manager:environment","agent-manager:environment:list"],
+      ["monitor:alert-rule","monitor:alert-rule:list"],["dev:gen","dev:gen:list"],["agent-manager:environment","agent-manager:environment:list"],
       ["agent-manager:configuration","agent-manager:configuration:list"],["agent-manager:node","agent-manager:node:list"],
       ["agent-manager:ca","agent-manager:configuration:list"],["agent-manager:certificate","agent-manager:configuration:list"],
       ["agent-manager:enrollment","agent-manager:configuration:list"],["job-center:job","job-center:job:list"],
@@ -2696,379 +2691,65 @@ VALUES
    now() - interval '1 day', now() - interval '1 day' + interval '1 minute', now() - interval '1 day' + interval '1 minute');
 
 -- ----------------------------------------------------------------------------
--- 8. 配置中心与 API 管理
---    页面：配置中心（配置管理 /config-center/config、发布记录 /config-center/releases、客户端实例 /config-center/instances）；
---          API 管理（接口注册 /api-management/apis、API Token /api-management/tokens）。
+-- 8. API 管理
+--    页面：API 管理（接口注册 /api-management/apis、应用管理 /api-management/apps、调用日志 /api-management/logs）。
 --
---    配置中心场景（测试租户 vogo_test）：
---      应用 501：000001 vt_order_service（主测试应用，结构完整）/ 000002 vt_user_service（关联共享命名空间）/
---               000003 停用应用 / 000004 已删除应用（应用、环境、集群、命名空间都在回收站）/ 000005 编码 64 字、名称 128 字、
---               负责人和描述留空 / 000101-000125 批量应用（翻页）。
---      每个应用按 AppCreate 的写法有 DEV、TEST、PROD 三个环境（PROD 发布需要审批），每个环境一个 default 集群和一个
---      application 命名空间。主测试应用另有：停用环境 UAT、已删除环境 STAGING、名称 64 字的环境；PROD 的上海集群
---      （数据中心 sh-dc1）、TEST 的停用集群、DEV 的已删除集群和编码 64 字的集群；DEV 的公开命名空间 vt.shared、
---      json 格式、yaml 格式（只有草稿、未发布）、停用和已删除的命名空间。
---      配置项：DEV application 32 个有效项（翻页），值类型 string/number/boolean/json/text 各有，空值、停用项、
---      已删除项（回收站）、键名 256 字 + 备注 500 字的边界项。
---      发布记录（状态 published/pending/rejected/stopped，类型 normal/gray/rollback 都有）：
---        DEV application：v1 全量 → v2 全量（当前）→ v3 灰度（生效中，按 IP 和标签），之后草稿又改了两处（显示「有未发布修改」）；
---        TEST application：v1 → v2 → v3 灰度（已停止）→ v4 回滚到 v1（当前，草稿已同步成 v1 的内容）；
---        PROD application（需要审批）：v1 审批通过 → v2 被驳回 → v3 待审批（申请人 vt_rd_lead，admin 可以审批）；
---        vt.shared、vt.json-config、vt_user_service 的 DEV、25 个批量应用的 DEV 各一个已发布版本（发布记录翻页）。
---        快照、校验和、release_key 按代码算：快照是 Go json.Marshal 的结果（键按字节序，字段 value/valueType/secret/remark，
---        remark 为空不输出），checksum 是这段文本的 SHA-256，release_key 是「发布编号-校验和前 12 位」；
---        命名空间的 current_release_id、current_gray_release_id、draft_version 与发布记录一致。
---      共享命名空间关联 505：vt_user_service DEV 关联 vt_order_service 的 vt.shared（启用）、一个停用别名、一个已删除别名。
---      客户端实例 508：30 个（灰度命中、全量、3 天没心跳的旧实例、PROD、TEST 回滚后的实例和 25 个批量实例），
---        key_id 是测试 Token 的 Key ID。
---    平台租户 default：vd_platform_service（三个环境，DEV 一个已发布版本和一个实例）、停用应用 vd_disabled_service。
---
---    API 管理场景：
---      接口注册 511（每个租户每个接口编码一条，接口编码只有代码目录里的 4 个）：
---        vogo_test：读取配置（Token 模式，启用）/ 读取配置文件（公开模式，启用，限定 vt_order_service DEV application）/
---                   订阅配置变更（Token 模式，停用，中英文名称取满 100/150 字）/ 触发任务（公开模式，停用，绑定任务中心的 vt_job_http_api）；
---        default：读取配置（Token 模式，启用）。
+--    场景：
+--      接口注册 511（每个租户每个接口编码一条，接口编码只有代码目录里的 1 个：触发任务）：
+--        vogo_test：触发任务（Token 模式，启用，开发者可申请）；default：不登记（接口巡检在平台租户新建一条再删掉）。
 --      开发者 514：vogo_test 1 个（VIP 会员，已同意开发者协议）。
---      应用 513：vogo_test 31 个（自有：配置读取、任务触发〔每分钟 600 次、每天 1 万次〕、停用、名称 100 字 + 说明和备注 500 字 +
---        命名空间 *；开发者：待审批、已启用〔IP 白名单 203.0.113.0/24、必填〕；25 个批量用于翻页）；default 2 个。
+--      应用 513：vogo_test 31 个（自有：启用、任务触发〔每分钟 600 次、每天 1 万次〕、停用、名称 100 字 + 说明和备注 500 字 +
+--        每分钟 1 次；开发者：待审批、已启用〔IP 白名单 203.0.113.0/24、必填〕；25 个批量用于翻页）；default 2 个。
 --      API Token 512：vogo_test 8 个（启用、停用、已过期、30 天后过期、所属应用已停用、名称 100 字 + 备注 500 字、可选项全空、
 --        开发者签发）；default 2 个（启用、停用）。
 --      publicKey、Key ID 按代码格式（pub_<32 位十六进制>_<24 位十六进制>、32 位十六进制），secret_hash 是一段占位文字的
 --      SHA-256：没人知道对应的 Token 明文，签名也对不上，这些凭据都不能真的调用开放接口。
 --      定位记录 public.open_api_access_locator：vogo_test 的注册和 Token 各一条（与代码新建时一致，孤儿巡检不报）；
---        default 的注册和 Token 不建定位记录——定位表主键是字符串 key_id、没有保留区间编号，清理 SQL 删不掉 default 的行。
+--        default 的 Token 不建定位记录——定位表主键是字符串 key_id、没有保留区间编号，清理 SQL 删不掉 default 的行。
 --        影响：default 的测试 Token 在后台「轮换」会提示记录已变化（轮换要求原定位记录恰好一条），删除、停用、编辑不受影响。
 --
---    没覆盖：加密配置项（is_secret=true 的值要用平台主密钥信封加密，SQL 造不出）；配置项导入导出、长轮询通知
---            （运行时行为，在后台操作即可）；open_api_registration 每个接口编码只能注册一条，接口注册页不需要翻页。
+--    没覆盖：公开模式的接口注册（每个接口编码只能注册一条，在后台把授权方式改成公开即可）；接口注册页不需要翻页。
 --    引用：任务编号 9000000000311000001（vogo_test vt_job_http_api）、9000000000311500001（default vd_job_http_api）
---          由任务中心一节提供；开放接口对任务和配置应用的引用是可撤销授权引用，孤儿巡检不检查。
---    快照文本由下面的会话临时函数 pg_temp.vt_cfg_snapshot_text 生成，会话结束自动消失。
+--          由任务中心一节提供；开放接口对任务的引用是可撤销授权引用，孤儿巡检不检查。
 -- ----------------------------------------------------------------------------
-
-CREATE OR REPLACE FUNCTION pg_temp.vt_cfg_snapshot_text(items jsonb) RETURNS text LANGUAGE sql IMMUTABLE AS $vt_cfg_fn$
-    -- items 是 [[键, 值, 值类型, 是否加密, 备注], ...]；输出与 configcenter.checksumConfigCenterSnapshot 里 json.Marshal 的结果逐字节相同
-    -- （测试数据的值里不含 <、>、&，Go 会把这三个字符转义而 PostgreSQL 不会）。
-    SELECT COALESCE('{' || string_agg(
-               to_json(i ->> 0)::text || ':{"value":' || to_json(i ->> 1)::text || ',"valueType":' || to_json(i ->> 2)::text
-               || ',"secret":' || CASE WHEN (i ->> 3)::boolean THEN 'true' ELSE 'false' END
-               || CASE WHEN COALESCE(i ->> 4, '') <> '' THEN ',"remark":' || to_json(i ->> 4)::text ELSE '' END || '}',
-               ',' ORDER BY (i ->> 0) COLLATE "C") || '}', '{}')
-      FROM jsonb_array_elements(items) AS i
-$vt_cfg_fn$;
 
 SET LOCAL app.tenant_id = 'vogo_test';
 
--- 8.1 应用（vogo_test）
-INSERT INTO shared.config_app (id, tenant_id, app_id, name, owner, description, status, created_by, updated_by, deleted_by, created_at, deleted_at)
+-- 8.1 接口注册（vogo_test）
+INSERT INTO shared.open_api_registration (id, tenant_id, code, name, name_en, status, auth_mode, public_key, job_id, remark,
+                                          created_by, updated_by, developer_visible)
 VALUES
-  (9000000000501000001, 'vogo_test', 'vt_order_service', '租户测试-订单服务', '租户测试-研发负责人', '主测试应用：多环境、多集群、灰度、回滚、审批都在这里', 1,
-   9000000000106000001, 9000000000106000001, NULL, now() - interval '30 days', NULL),
-  (9000000000501000002, 'vogo_test', 'vt_user_service', '租户测试-用户服务', '租户测试-前端工程师', '关联订单服务的共享命名空间 vt.shared', 1,
-   9000000000106000001, 9000000000106000001, NULL, now() - interval '29 days', NULL),
-  (9000000000501000003, 'vogo_test', 'vt_legacy_service', '租户测试-停用应用', '', '已停用的应用', 2,
-   9000000000106000001, 9000000000106000001, NULL, now() - interval '28 days', NULL),
-  (9000000000501000004, 'vogo_test', 'vt_deleted_service', '租户测试-已删除应用', '', '在回收站里；环境、集群、命名空间先删除', 1,
-   9000000000106000001, 9000000000106000001, 9000000000106000001, now() - interval '27 days', now() - interval '3 days'),
-  (9000000000501000005, 'vogo_test', 'vt_' || repeat('b', 61), '租户测试-' || repeat('界', 123), '', '', 1,
-   9000000000106000001, 9000000000106000001, NULL, now() - interval '26 days', NULL);
-INSERT INTO shared.config_app (id, tenant_id, app_id, name, owner, description, status, created_by, updated_by, created_at)
-SELECT 9000000000501000000 + g, 'vogo_test', 'vt_bulk_app_' || lpad((g - 100)::text, 2, '0'), '租户测试-批量应用' || lpad((g - 100)::text, 2, '0'),
-       '', '翻页用', CASE WHEN g % 5 = 0 THEN 2 ELSE 1 END, 9000000000106000001, 9000000000106000001, now() - interval '20 days' + (g - 100) * interval '1 hour'
-  FROM generate_series(101, 125) g;
+  (9000000000511000001, 'vogo_test', 'openapi:job:trigger', '租户测试-触发任务', 'VT trigger job', 1, 'token',
+   'pub_' || md5('vt_api_public_1') || '_' || left(md5('vt_api_public_tag_1'), 24), 0, 'Token 模式，启用，开发者可申请',
+   9000000000106000001, 9000000000106000001, true);
 
--- 8.2 每个应用的三个默认环境、default 集群、application 命名空间（AppCreate 的写法）。
---     编号：环境 = 应用序号*10 + (1 DEV/2 TEST/3 PROD)，集群 = 环境序号*10 + 1，命名空间 = 集群序号*10 + 1。
---     已删除应用（000004）的这些行也一起在回收站，删除时间早于应用（删除应用前要先删掉下级）。
-INSERT INTO shared.config_environment (id, tenant_id, app_id, code, name, require_approval, status, sort, created_by, updated_by, deleted_by, deleted_at)
-SELECT 9000000000502000000 + a.n * 10 + e.k, 'vogo_test', 9000000000501000000 + a.n, e.code, e.name, e.k = 3, 1, e.k,
-       9000000000106000001, 9000000000106000001,
-       CASE WHEN a.n = 4 THEN 9000000000106000001 END, CASE WHEN a.n = 4 THEN now() - interval '3 days' - interval '10 minutes' END
-  FROM (SELECT n FROM unnest(ARRAY[1, 2, 3, 4, 5]) n UNION ALL SELECT generate_series(101, 125)) a(n)
- CROSS JOIN (VALUES (1, 'DEV', '开发环境'), (2, 'TEST', '测试环境'), (3, 'PROD', '生产环境')) AS e(k, code, name);
-INSERT INTO shared.config_cluster (id, tenant_id, environment_id, code, name, data_center, status, sort, created_by, updated_by, deleted_by, deleted_at)
-SELECT 9000000000503000000 + (e.id - 9000000000502000000) * 10 + 1, 'vogo_test', e.id, 'default', '默认集群', '', 1, 1,
-       9000000000106000001, 9000000000106000001, e.deleted_by, e.deleted_at - interval '10 minutes'
-  FROM shared.config_environment e
- WHERE e.tenant_id = 'vogo_test' AND e.id BETWEEN 9000000000502000000 AND 9000000000502499999;
-INSERT INTO shared.config_namespace (id, tenant_id, app_id, cluster_id, name, format, is_public, draft_version, status, remark,
-                                     created_by, updated_by, deleted_by, deleted_at)
-SELECT 9000000000504000000 + (c.id - 9000000000503000000) * 10 + 1, 'vogo_test', e.app_id, c.id, 'application', 'properties', false, 0, 1, '',
-       9000000000106000001, 9000000000106000001, c.deleted_by, c.deleted_at - interval '10 minutes'
-  FROM shared.config_cluster c JOIN shared.config_environment e ON e.tenant_id = c.tenant_id AND e.id = c.environment_id
- WHERE c.tenant_id = 'vogo_test' AND c.id BETWEEN 9000000000503000000 AND 9000000000503499999;
-
--- 主测试应用 vt_order_service 的额外环境、集群、命名空间
-INSERT INTO shared.config_environment (id, tenant_id, app_id, code, name, require_approval, status, sort, created_by, updated_by, deleted_by, deleted_at)
-VALUES
-  (9000000000502000014, 'vogo_test', 9000000000501000001, 'UAT', '租户测试-验收环境（停用）', false, 2, 4, 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000502000015, 'vogo_test', 9000000000501000001, 'STAGING', '租户测试-预发环境（已删除）', true, 1, 5, 9000000000106000001, 9000000000106000001,
-   9000000000106000001, now() - interval '2 days'),
-  (9000000000502000016, 'vogo_test', 9000000000501000001, 'B' || repeat('X', 31), '租户测试-' || repeat('环', 59), false, 1, 6, 9000000000106000001, 9000000000106000001, NULL, NULL);
-INSERT INTO shared.config_cluster (id, tenant_id, environment_id, code, name, data_center, status, sort, created_by, updated_by, deleted_by, deleted_at)
-VALUES
-  (9000000000503000141, 'vogo_test', 9000000000502000014, 'default', '默认集群', '', 1, 1, 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000503000151, 'vogo_test', 9000000000502000015, 'default', '默认集群', '', 1, 1, 9000000000106000001, 9000000000106000001,
-   9000000000106000001, now() - interval '2 days' - interval '10 minutes'),
-  (9000000000503000161, 'vogo_test', 9000000000502000016, 'default', '默认集群', '', 1, 1, 9000000000106000001, 9000000000106000001, NULL, NULL),
-  -- DEV：已删除集群、编码 64 字和名称 128 字的集群
-  (9000000000503000114, 'vogo_test', 9000000000502000011, 'old-cluster', '租户测试-已删除集群', '', 1, 3, 9000000000106000001, 9000000000106000001,
-   9000000000106000001, now() - interval '1 day'),
-  (9000000000503000115, 'vogo_test', 9000000000502000011, 'c' || repeat('9', 63), '租户测试-' || repeat('群', 123), '', 1, 4, 9000000000106000001, 9000000000106000001, NULL, NULL),
-  -- TEST：停用集群；PROD：上海集群（数据中心 sh-dc1）
-  (9000000000503000123, 'vogo_test', 9000000000502000012, 'gray-cluster', '租户测试-停用集群', '', 2, 2, 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000503000132, 'vogo_test', 9000000000502000013, 'shanghai', '租户测试-上海集群', 'sh-dc1', 1, 2, 9000000000106000001, 9000000000106000001, NULL, NULL);
-INSERT INTO shared.config_namespace (id, tenant_id, app_id, cluster_id, name, format, is_public, draft_version, status, remark,
-                                     created_by, updated_by, deleted_by, deleted_at)
-VALUES
-  (9000000000504001411, 'vogo_test', 9000000000501000001, 9000000000503000141, 'application', 'properties', false, 0, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000504001511, 'vogo_test', 9000000000501000001, 9000000000503000151, 'application', 'properties', false, 0, 1, '', 9000000000106000001, 9000000000106000001,
-   9000000000106000001, now() - interval '2 days' - interval '20 minutes'),
-  (9000000000504001611, 'vogo_test', 9000000000501000001, 9000000000503000161, 'application', 'properties', false, 0, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000504001141, 'vogo_test', 9000000000501000001, 9000000000503000114, 'application', 'properties', false, 0, 1, '', 9000000000106000001, 9000000000106000001,
-   9000000000106000001, now() - interval '1 day' - interval '10 minutes'),
-  (9000000000504001151, 'vogo_test', 9000000000501000001, 9000000000503000115, 'application', 'properties', false, 0, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000504001231, 'vogo_test', 9000000000501000001, 9000000000503000123, 'application', 'properties', false, 0, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000504001321, 'vogo_test', 9000000000501000001, 9000000000503000132, 'application', 'properties', false, 0, 1, '上海集群，尚未发布', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  -- DEV default 集群下的其他命名空间：公开（可被其他应用关联）、json、yaml、停用、已删除、名称 128 字
-  (9000000000504001112, 'vogo_test', 9000000000501000001, 9000000000503000111, 'vt.shared', 'properties', true, 0, 1, '公开命名空间，vt_user_service 关联了它', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000504001113, 'vogo_test', 9000000000501000001, 9000000000503000111, 'vt.json-config', 'json', false, 0, 1, 'json 格式，只有一个 content 项', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000504001114, 'vogo_test', 9000000000501000001, 9000000000503000111, 'vt.yaml-config', 'yaml', false, 0, 1, 'yaml 格式，只有草稿，未发布', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000504001115, 'vogo_test', 9000000000501000001, 9000000000503000111, 'vt.disabled', 'properties', false, 0, 2, '停用的命名空间', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000504001116, 'vogo_test', 9000000000501000001, 9000000000503000111, 'vt.deleted', 'properties', false, 0, 1, '在回收站里', 9000000000106000001, 9000000000106000001,
-   9000000000106000001, now() - interval '1 day'),
-  (9000000000504001117, 'vogo_test', 9000000000501000001, 9000000000503000111, 'n' || repeat('s', 127), 'text', false, 0, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL);
-
--- 8.3 配置项（草稿）
--- 主测试应用 DEV application（命名空间 9000000000504001111）：32 个有效项 + 停用项 + 已删除项
-INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, remark, created_by, updated_by, deleted_by, deleted_at)
-VALUES
-  (9000000000506000001, 'vogo_test', 9000000000504001111, 'app.name', '订单服务', 'string', false, 1, '应用名称', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000002, 'vogo_test', 9000000000504001111, 'server.port', '8080', 'number', false, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000003, 'vogo_test', 9000000000504001111, 'feature.enabled', 'true', 'boolean', false, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000004, 'vogo_test', 9000000000504001111, 'db.pool', '{"max":10,"idle":2}', 'json', false, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000005, 'vogo_test', 9000000000504001111, 'vt.text', E'第一行\n第二行', 'text', false, 1, '多行文本', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000006, 'vogo_test', 9000000000504001111, 'vt.empty', '', 'string', false, 1, '', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000007, 'vogo_test', 9000000000504001111, 'vt.item.disabled', 'off', 'string', false, 2, '停用的配置项，不进发布快照', 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000506000008, 'vogo_test', 9000000000504001111, 'vt.item.deleted', 'gone', 'string', false, 1, '在回收站里', 9000000000106000001, 9000000000106000001,
-   9000000000106000001, now() - interval '1 day'),
-  (9000000000506000009, 'vogo_test', 9000000000504001111, 'vt.' || repeat('k', 253), 'boundary', 'string', false, 1, repeat('备', 500), 9000000000106000001, 9000000000106000001, NULL, NULL);
-INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, remark, created_by, updated_by)
-SELECT 9000000000506000009 + g, 'vogo_test', 9000000000504001111, 'vt.item.' || lpad(g::text, 2, '0'), 'value-' || lpad(g::text, 2, '0'),
-       'string', false, 1, '', 9000000000106000001, 9000000000106000001
-  FROM generate_series(1, 25) g;
--- 其他命名空间的配置项
-INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, remark, created_by, updated_by)
-VALUES
-  -- TEST application：回滚到 v1 后草稿已同步成 v1 的内容（按键名排序）
-  (9000000000506000101, 'vogo_test', 9000000000504001211, 'app.name', '订单服务', 'string', false, 1, '应用名称', 9000000000106000001, 9000000000106000001),
-  (9000000000506000102, 'vogo_test', 9000000000504001211, 'log.level', 'debug', 'string', false, 1, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000103, 'vogo_test', 9000000000504001211, 'server.port', '8080', 'number', false, 1, '', 9000000000106000001, 9000000000106000001),
-  -- PROD application：v3 待审批的内容就是当前草稿
-  (9000000000506000121, 'vogo_test', 9000000000504001311, 'app.name', '订单服务', 'string', false, 1, '应用名称', 9000000000106000001, 9000000000106000001),
-  (9000000000506000122, 'vogo_test', 9000000000504001311, 'feature.enabled', 'false', 'boolean', false, 1, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000123, 'vogo_test', 9000000000504001311, 'server.port', '80', 'number', false, 1, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000124, 'vogo_test', 9000000000504001311, 'pay.timeout', '30', 'number', false, 1, '新加的支付超时（秒）', 9000000000106000001, 9000000000106000001),
-  -- 公开命名空间 vt.shared
-  (9000000000506000141, 'vogo_test', 9000000000504001112, 'shared.timeout', '30', 'number', false, 1, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000142, 'vogo_test', 9000000000504001112, 'shared.retry', '3', 'number', false, 1, '', 9000000000106000001, 9000000000106000001),
-  -- json / yaml 命名空间只有 content 一项；名称 128 字的 text 命名空间也只有 content
-  (9000000000506000151, 'vogo_test', 9000000000504001113, 'content', '{"name":"vt","enabled":true}', 'json', false, 1, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000152, 'vogo_test', 9000000000504001114, 'content', E'name: vt\nport: 8080', 'text', false, 1, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000153, 'vogo_test', 9000000000504001117, 'content', '纯文本内容', 'text', false, 1, '', 9000000000106000001, 9000000000106000001),
-  -- vt_user_service DEV application
-  (9000000000506000161, 'vogo_test', 9000000000504002111, 'app.name', '用户服务', 'string', false, 1, '', 9000000000106000001, 9000000000106000001),
-  (9000000000506000162, 'vogo_test', 9000000000504002111, 'cache.ttl', '600', 'number', false, 1, '', 9000000000106000001, 9000000000106000001);
--- 批量应用 DEV application 各一项
-INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, remark, created_by, updated_by)
-SELECT 9000000000506001000 + g, 'vogo_test', 9000000000504000000 + ((g * 10 + 1) * 10 + 1) * 10 + 1, 'app.name', 'bulk-app-' || g, 'string', false, 1, '',
-       9000000000106000001, 9000000000106000001
-  FROM generate_series(101, 125) g;
-
--- 8.4 发布记录。快照文本先算好，snapshot 存它、checksum 是它的 SHA-256。
-CREATE TEMP TABLE IF NOT EXISTS vt_cfg_release_plan (
-    id bigint PRIMARY KEY, tenant_id varchar(32), namespace_id bigint, version bigint, source_draft_version bigint,
-    title varchar(128), comment text, release_type varchar(16), status varchar(16), base_release_id bigint,
-    requested_by bigint, reviewed_by bigint, review_comment text, requested_at timestamptz, reviewed_at timestamptz,
-    published_at timestamptz, gray_rule jsonb, snapshot_text text) ON COMMIT DROP;
-
--- 命名空间当前有效配置项（启用、未删除）组成的快照条目
-CREATE TEMP TABLE IF NOT EXISTS vt_cfg_ns_items (namespace_id bigint PRIMARY KEY, items jsonb) ON COMMIT DROP;
-INSERT INTO vt_cfg_ns_items
-SELECT namespace_id, jsonb_agg(jsonb_build_array(key, value, value_type, is_secret, remark) ORDER BY key)
-  FROM shared.config_item
- WHERE tenant_id = 'vogo_test' AND status = 1 AND deleted_at IS NULL
- GROUP BY namespace_id;
-
-INSERT INTO vt_cfg_release_plan
-VALUES
-  -- DEV application：v1 旧版本（只有两项，端口 8000）
-  (9000000000507000001, 'vogo_test', 9000000000504001111, 1, 2, '租户测试-首次发布', '上线前的初始配置', 'normal', 'published', 0,
-   9000000000106000001, NULL, '', now() - interval '20 days', NULL, now() - interval '20 days', '{"ips": [], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text('[["app.name","订单服务","string",false,"应用名称"],["server.port","8000","number",false,""]]')),
-  -- DEV application：v2 当前全量版本：当时还没有 vt.empty，端口是 8081（草稿后来改成 8080 并新增 vt.empty）
-  (9000000000507000002, 'vogo_test', 9000000000504001111, 2, 30, '租户测试-补全配置项', '补齐全部配置项', 'normal', 'published', 9000000000507000001,
-   9000000000106000001, NULL, '', now() - interval '10 days', NULL, now() - interval '10 days', '{"ips": [], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text((
-     SELECT jsonb_agg(CASE WHEN i ->> 0 = 'server.port' THEN jsonb_build_array('server.port', '8081', 'number', false, '') ELSE i END)
-       FROM vt_cfg_ns_items n CROSS JOIN jsonb_array_elements(n.items) i
-      WHERE n.namespace_id = 9000000000504001111 AND i ->> 0 <> 'vt.empty'))),
-  -- DEV application：v3 灰度（生效中）：命中 IP 10.0.0.8 或标签 zone=gray 的实例拿到 feature.enabled=false
-  (9000000000507000003, 'vogo_test', 9000000000504001111, 3, 31, '租户测试-灰度关闭新功能', '先对灰度实例关闭 feature.enabled', 'gray', 'published', 9000000000507000002,
-   9000000000106000001, NULL, '', now() - interval '2 days', NULL, now() - interval '2 days', '{"ips": ["10.0.0.8"], "labels": {"zone": ["gray"]}}',
-   pg_temp.vt_cfg_snapshot_text((
-     SELECT jsonb_agg(CASE WHEN i ->> 0 = 'server.port' THEN jsonb_build_array('server.port', '8081', 'number', false, '')
-                           WHEN i ->> 0 = 'feature.enabled' THEN jsonb_build_array('feature.enabled', 'false', 'boolean', false, '')
-                           ELSE i END)
-       FROM vt_cfg_ns_items n CROSS JOIN jsonb_array_elements(n.items) i
-      WHERE n.namespace_id = 9000000000504001111 AND i ->> 0 <> 'vt.empty'))),
-  -- TEST application：v1 → v2 → v3 灰度（已停止）→ v4 回滚到 v1
-  (9000000000507000011, 'vogo_test', 9000000000504001211, 1, 3, '租户测试-测试环境首发', '', 'normal', 'published', 0,
-   9000000000106000001, NULL, '', now() - interval '15 days', NULL, now() - interval '15 days', '{"ips": [], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text('[["app.name","订单服务","string",false,"应用名称"],["log.level","debug","string",false,""],["server.port","8080","number",false,""]]')),
-  (9000000000507000012, 'vogo_test', 9000000000504001211, 2, 5, '租户测试-调高日志级别', '', 'normal', 'published', 9000000000507000011,
-   9000000000106000001, NULL, '', now() - interval '12 days', NULL, now() - interval '12 days', '{"ips": [], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text('[["app.name","订单服务","string",false,"应用名称"],["log.level","warn","string",false,""],["server.port","8080","number",false,""]]')),
-  (9000000000507000013, 'vogo_test', 9000000000504001211, 3, 6, '租户测试-灰度 trace 日志', '已停止的灰度', 'gray', 'stopped', 9000000000507000012,
-   9000000000106000001, NULL, '', now() - interval '11 days', NULL, now() - interval '11 days', '{"ips": ["10.0.1.5"], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text('[["app.name","订单服务","string",false,"应用名称"],["log.level","trace","string",false,""],["server.port","8080","number",false,""]]')),
-  (9000000000507000014, 'vogo_test', 9000000000504001211, 4, 7, '回滚到版本 1', 'warn 级别日志太少，回到 debug', 'rollback', 'published', 9000000000507000012,
-   9000000000106000001, NULL, '', now() - interval '9 days', NULL, now() - interval '9 days', '{"ips": [], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text((SELECT items FROM vt_cfg_ns_items WHERE namespace_id = 9000000000504001211))),
-  -- PROD application（发布需要审批）：v1 审批通过、v2 驳回、v3 待审批（vt_rd_lead 申请，admin 可审批）
-  (9000000000507000021, 'vogo_test', 9000000000504001311, 1, 3, '租户测试-生产首发', '', 'normal', 'published', 0,
-   9000000000106000002, 9000000000106000001, '同意上线', now() - interval '8 days', now() - interval '8 days' + interval '1 hour', now() - interval '8 days' + interval '1 hour',
-   '{"ips": [], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text('[["app.name","订单服务","string",false,"应用名称"],["feature.enabled","false","boolean",false,""],["server.port","80","number",false,""]]')),
-  (9000000000507000022, 'vogo_test', 9000000000504001311, 2, 4, '租户测试-修改生产端口', '改成 8080', 'normal', 'rejected', 9000000000507000021,
-   9000000000106000002, 9000000000106000001, '生产端口不能改，驳回', now() - interval '5 days', now() - interval '5 days' + interval '2 hours', NULL,
-   '{"ips": [], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text('[["app.name","订单服务","string",false,"应用名称"],["feature.enabled","false","boolean",false,""],["server.port","8080","number",false,""]]')),
-  (9000000000507000023, 'vogo_test', 9000000000504001311, 3, 5, '租户测试-新增支付超时', '等待另一位管理员审批', 'normal', 'pending', 9000000000507000021,
-   9000000000106000002, NULL, '', now() - interval '3 hours', NULL, NULL, '{"ips": [], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text((SELECT items FROM vt_cfg_ns_items WHERE namespace_id = 9000000000504001311))),
-  -- 其他命名空间各一个已发布版本
-  (9000000000507000031, 'vogo_test', 9000000000504001112, 1, 2, '租户测试-共享配置', '', 'normal', 'published', 0,
-   9000000000106000001, NULL, '', now() - interval '7 days', NULL, now() - interval '7 days', '{"ips": [], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text((SELECT items FROM vt_cfg_ns_items WHERE namespace_id = 9000000000504001112))),
-  (9000000000507000032, 'vogo_test', 9000000000504001113, 1, 1, '租户测试-json 配置', '', 'normal', 'published', 0,
-   9000000000106000001, NULL, '', now() - interval '6 days', NULL, now() - interval '6 days', '{"ips": [], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text((SELECT items FROM vt_cfg_ns_items WHERE namespace_id = 9000000000504001113))),
-  (9000000000507000041, 'vogo_test', 9000000000504002111, 1, 2, '租户测试-用户服务首发', '', 'normal', 'published', 0,
-   9000000000106000001, NULL, '', now() - interval '6 days', NULL, now() - interval '6 days', '{"ips": [], "labels": {}}',
-   pg_temp.vt_cfg_snapshot_text((SELECT items FROM vt_cfg_ns_items WHERE namespace_id = 9000000000504002111)));
--- 批量应用 DEV application 各一个已发布版本（发布记录翻页）
-INSERT INTO vt_cfg_release_plan
-SELECT 9000000000507001000 + g, 'vogo_test', n.namespace_id, 1, 1, '租户测试-批量发布' || lpad((g - 100)::text, 2, '0'), '', 'normal', 'published', 0,
-       9000000000106000001, NULL, '', now() - interval '4 days' + (g - 100) * interval '1 hour', NULL, now() - interval '4 days' + (g - 100) * interval '1 hour',
-       '{"ips": [], "labels": {}}', pg_temp.vt_cfg_snapshot_text(n.items)
-  FROM generate_series(101, 125) g
-  JOIN vt_cfg_ns_items n ON n.namespace_id = 9000000000504000000 + ((g * 10 + 1) * 10 + 1) * 10 + 1;
-
-INSERT INTO shared.config_release (id, tenant_id, namespace_id, release_key, version, source_draft_version, title, comment, release_type,
-                                   snapshot, checksum, gray_rule, status, base_release_id, requested_by, reviewed_by, review_comment,
-                                   requested_at, reviewed_at, published_at, created_at, updated_at)
-SELECT p.id, p.tenant_id, p.namespace_id, p.id || '-' || left(p.checksum, 12), p.version, p.source_draft_version, p.title, p.comment, p.release_type,
-       p.snapshot_text::jsonb, p.checksum, p.gray_rule, p.status, p.base_release_id, p.requested_by, p.reviewed_by, p.review_comment,
-       p.requested_at, p.reviewed_at, p.published_at, p.requested_at, COALESCE(p.reviewed_at, p.requested_at)
-  FROM (SELECT r.*, encode(sha256(convert_to(r.snapshot_text, 'UTF8')), 'hex') AS checksum FROM vt_cfg_release_plan r WHERE r.tenant_id = 'vogo_test') p;
-
--- 命名空间的草稿版本、当前版本、当前灰度和发布通知编号与发布记录对齐
-UPDATE shared.config_namespace n
-   SET draft_version = v.draft_version, current_release_id = v.current_release_id, current_gray_release_id = v.current_gray_release_id,
-       notification_id = v.notification_id
-  FROM (VALUES
-          -- DEV application：v2 之后草稿又改了两次（端口、新增 vt.empty），显示有未发布修改；灰度 v3 生效中
-          (9000000000504001111, 32, 9000000000507000002, 9000000000507000003, 9000000000507900001),
-          (9000000000504001211, 7, 9000000000507000014, NULL::bigint, 9000000000507900002),
-          (9000000000504001311, 5, 9000000000507000021, NULL::bigint, 9000000000507900003),
-          (9000000000504001112, 2, 9000000000507000031, NULL::bigint, 9000000000507900004),
-          (9000000000504001113, 1, 9000000000507000032, NULL::bigint, 9000000000507900005),
-          (9000000000504001114, 1, NULL::bigint, NULL::bigint, 0),
-          (9000000000504001117, 1, NULL::bigint, NULL::bigint, 0),
-          (9000000000504002111, 2, 9000000000507000041, NULL::bigint, 9000000000507900006)
-       ) AS v(namespace_id, draft_version, current_release_id, current_gray_release_id, notification_id)
- WHERE n.tenant_id = 'vogo_test' AND n.id = v.namespace_id;
-UPDATE shared.config_namespace n
-   SET draft_version = 1, current_release_id = r.id, notification_id = 9000000000507910000 + (r.id - 9000000000507001000)
-  FROM shared.config_release r
- WHERE n.tenant_id = 'vogo_test' AND r.tenant_id = 'vogo_test' AND r.namespace_id = n.id
-   AND r.id BETWEEN 9000000000507001101 AND 9000000000507001125;
-
--- 8.5 共享命名空间关联：vt_user_service DEV default 集群关联 vt_order_service 的 vt.shared
-INSERT INTO shared.config_namespace_link (id, tenant_id, target_cluster_id, source_namespace_id, namespace_name, status, created_by, updated_by, deleted_by, deleted_at)
-VALUES
-  (9000000000505000001, 'vogo_test', 9000000000503000211, 9000000000504001112, 'vt.shared', 1, 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000505000002, 'vogo_test', 9000000000503000211, 9000000000504001112, 'vt.shared-alias', 2, 9000000000106000001, 9000000000106000001, NULL, NULL),
-  (9000000000505000003, 'vogo_test', 9000000000503000211, 9000000000504001112, 'vt.shared-old', 1, 9000000000106000001, 9000000000106000001,
-   9000000000106000001, now() - interval '1 day');
-
--- 8.6 客户端实例：key_id 是测试 Token 9000000000512000001 的 Key ID（md5('vt_api_token_1')）
-INSERT INTO shared.config_instance (id, tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip,
-                                    labels, release_key, last_seen_at, created_at, updated_at)
-SELECT 9000000000508000000 + v.n, 'vogo_test', v.app_id, v.environment_id, v.cluster_name, v.data_center, v.namespace_name, md5('vt_api_token_1'),
-       v.client_ip, v.labels::jsonb, COALESCE((SELECT r.release_key FROM shared.config_release r WHERE r.tenant_id = 'vogo_test' AND r.id = v.release_id), ''),
-       now() - v.seen_ago, now() - interval '5 days', now() - v.seen_ago
-  FROM (VALUES
-          (1, 9000000000501000001, 9000000000502000011, 'default', '', 'application', '10.0.0.8', '{"zone": "gray", "host": "vt-order-01"}', 9000000000507000003, interval '1 minute'),
-          (2, 9000000000501000001, 9000000000502000011, 'default', '', 'application', '10.0.0.9', '{"zone": "blue", "host": "vt-order-02"}', 9000000000507000002, interval '2 minutes'),
-          (3, 9000000000501000001, 9000000000502000011, 'default', '', 'application', '10.0.0.20', '{}', 9000000000507000001, interval '3 days'),
-          (4, 9000000000501000001, 9000000000502000011, 'default', '', 'vt.shared', '10.0.0.9', '{"zone": "blue"}', 9000000000507000031, interval '2 minutes'),
-          (5, 9000000000501000001, 9000000000502000013, 'default', '', 'application', '10.1.0.5', '{"idc": "bj"}', 9000000000507000021, interval '30 seconds'),
-          (6, 9000000000501000001, 9000000000502000012, 'default', '', 'application', '10.0.1.5', '{}', 9000000000507000014, interval '4 minutes')
-       ) AS v(n, app_id, environment_id, cluster_name, data_center, namespace_name, client_ip, labels, release_id, seen_ago);
-INSERT INTO shared.config_instance (id, tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip,
-                                    labels, release_key, last_seen_at, created_at, updated_at)
-SELECT 9000000000508000010 + g, 'vogo_test', 9000000000501000001, 9000000000502000011, 'default', '', 'application', md5('vt_api_token_1'),
-       '10.0.2.' || g, jsonb_build_object('host', 'vt-bulk-' || lpad(g::text, 2, '0')),
-       (SELECT r.release_key FROM shared.config_release r WHERE r.tenant_id = 'vogo_test' AND r.id = 9000000000507000002),
-       now() - g * interval '7 minutes', now() - interval '2 days', now() - g * interval '7 minutes'
-  FROM generate_series(1, 25) g;
-
--- 8.7 接口注册（vogo_test）
-INSERT INTO shared.open_api_registration (id, tenant_id, code, name, name_en, status, auth_mode, public_key, config_app_id, config_environment_id,
-                                          namespace_scopes, job_id, remark, created_by, updated_by, developer_visible)
-VALUES
-  (9000000000511000001, 'vogo_test', 'openapi:config:read', '租户测试-读取配置', 'VT read config', 1, 'token',
-   'pub_' || md5('vt_api_public_1') || '_' || left(md5('vt_api_public_tag_1'), 24), 0, 0, '[]', 0, 'Token 模式，启用，开发者可申请', 9000000000106000001, 9000000000106000001, true),
-  (9000000000511000002, 'vogo_test', 'openapi:config:raw', '租户测试-读取配置文件（公开）', 'VT raw config (public)', 1, 'public',
-   'pub_' || md5('vt_api_public_2') || '_' || left(md5('vt_api_public_tag_2'), 24), 9000000000501000001, 9000000000502000011, '["application"]', 0,
-   '公开模式，限定 vt_order_service DEV 的 application（publicKey 是占位值，签名对不上，不能真的调用）', 9000000000106000001, 9000000000106000001, false),
-  (9000000000511000003, 'vogo_test', 'openapi:config:subscribe', '租户测试-' || repeat('订', 95), repeat('S', 150), 2, 'token',
-   'pub_' || md5('vt_api_public_3') || '_' || left(md5('vt_api_public_tag_3'), 24), 0, 0, '[]', 0, '', 9000000000106000001, 9000000000106000001, false),
-  (9000000000511000004, 'vogo_test', 'openapi:job:trigger', '租户测试-触发任务（公开，停用）', 'VT trigger job (public, disabled)', 2, 'public',
-   'pub_' || md5('vt_api_public_4') || '_' || left(md5('vt_api_public_tag_4'), 24), 0, 0, '[]', 9000000000311000001,
-   '绑定任务中心的 vt_job_http_api', 9000000000106000001, 9000000000106000001, false);
-
--- 8.8 开发者、应用和 API Token（vogo_test）：Key ID 是 md5('vt_api_token_<序号>')，secret_hash 是占位文字的 SHA-256
+-- 8.2 开发者、应用和 API Token（vogo_test）：Key ID 是 md5('vt_api_token_<序号>')，secret_hash 是占位文字的 SHA-256
 INSERT INTO shared.open_api_developer (id, tenant_id, member_id, display_name, contact_name, website, agreement_version, agreement_accepted_at,
                                        status, remark)
 VALUES
   (9000000000514000001, 'vogo_test', 9000000000201000001, '租户测试-合作方科技', '张三', 'https://partner.example.com', '2026-12-04T00:00:00Z',
    now() - interval '20 days', 1, 'VIP 会员成为开发者');
-INSERT INTO shared.open_api_app (id, tenant_id, name, description, owner_type, developer_id, status, api_codes, config_app_id,
-                                 config_environment_id, namespace_scopes, job_id, ip_allowlist, ip_allowlist_required, rate_limit_per_minute,
-                                 daily_quota, pending_api_codes, pending_reason, pending_at, review_remark, contact_email, remark,
-                                 created_by, updated_by, created_at)
+INSERT INTO shared.open_api_app (id, tenant_id, name, description, owner_type, developer_id, status, api_codes, job_id, ip_allowlist,
+                                 ip_allowlist_required, rate_limit_per_minute, daily_quota, pending_api_codes, pending_reason, pending_at,
+                                 review_remark, contact_email, remark, created_by, updated_by, created_at)
 VALUES
-  (9000000000513000001, 'vogo_test', '租户测试-配置读取应用', '订单服务读取 DEV 配置', 'tenant', 0, 'active',
-   '["openapi:config:read", "openapi:config:raw", "openapi:config:subscribe"]', 9000000000501000001, 9000000000502000011,
-   '["application", "vt.shared"]', 0, '[]', false, 6000, 0, '[]', '', NULL, '', 'ops@example.com', '自有应用，启用',
+  (9000000000513000001, 'vogo_test', '租户测试-启用应用', '订单服务触发 vt_job_http_api', 'tenant', 0, 'active',
+   '["openapi:job:trigger"]', 9000000000311000001, '[]', false, 6000, 0, '[]', '', NULL, '', 'ops@example.com', '自有应用，启用',
    9000000000106000001, 9000000000106000001, now() - interval '15 days'),
   (9000000000513000002, 'vogo_test', '租户测试-任务触发应用', '触发 vt_job_http_api', 'tenant', 0, 'active',
-   '["openapi:job:trigger"]', 0, 0, '[]', 9000000000311000001, '[]', false, 600, 10000, '[]', '', NULL, '', '', '每分钟 600 次，每天 1 万次',
+   '["openapi:job:trigger"]', 9000000000311000001, '[]', false, 600, 10000, '[]', '', NULL, '', '', '每分钟 600 次，每天 1 万次',
    9000000000106000001, 9000000000106000001, now() - interval '14 days'),
   (9000000000513000003, 'vogo_test', '租户测试-停用应用', '', 'tenant', 0, 'disabled',
-   '["openapi:config:read"]', 9000000000501000001, 9000000000502000012, '["application"]', 0, '[]', false, 6000, 0, '[]', '', NULL, '', '',
+   '["openapi:job:trigger"]', 9000000000311000001, '[]', false, 6000, 0, '[]', '', NULL, '', '',
    '停用后调用直接拒绝', 9000000000106000001, 9000000000106000001, now() - interval '13 days'),
-  (9000000000513000004, 'vogo_test', '租户测试-开发者待审批应用', '合作方读取订单服务配置', 'developer', 9000000000514000001, 'pending',
-   '[]', 0, 0, '[]', 0, '[]', false, 6000, 0, '["openapi:config:read"]', '需要读取订单服务的配置', now() - interval '1 day', '', '', '',
+  (9000000000513000004, 'vogo_test', '租户测试-开发者待审批应用', '合作方触发对账任务', 'developer', 9000000000514000001, 'pending',
+   '[]', 0, '[]', false, 6000, 0, '["openapi:job:trigger"]', '订单完成后需要触发对账任务', now() - interval '1 day', '', '', '',
    0, 0, now() - interval '1 day'),
-  (9000000000513000005, 'vogo_test', '租户测试-开发者已启用应用', '合作方读取 DEV 配置', 'developer', 9000000000514000001, 'active',
-   '["openapi:config:read"]', 9000000000501000001, 9000000000502000011, '["application"]', 0, '["203.0.113.0/24"]', true, 6000, 0,
+  (9000000000513000005, 'vogo_test', '租户测试-开发者已启用应用', '合作方触发 vt_job_http_api', 'developer', 9000000000514000001, 'active',
+   '["openapi:job:trigger"]', 9000000000311000001, '["203.0.113.0/24"]', true, 6000, 0,
    '[]', '', NULL, '同意，限定合作方出口', '', '', 0, 9000000000106000001, now() - interval '10 days'),
   (9000000000513000006, 'vogo_test', '租户测试-' || repeat('应', 95), repeat('说', 500), 'tenant', 0, 'active',
-   '["openapi:config:read"]', 9000000000501000001, 9000000000502000012, '["*"]', 0, '[]', false, 1, 1, '[]', '', NULL, '', '',
+   '["openapi:job:trigger"]', 9000000000311000001, '[]', false, 1, 1, '[]', '', NULL, '', '',
    repeat('注', 500), 9000000000106000001, 9000000000106000001, now() - interval '9 days');
 INSERT INTO shared.open_api_app (id, tenant_id, name, owner_type, status, api_codes, created_by, updated_by, created_at)
 SELECT 9000000000513000000 + g, 'vogo_test', '租户测试-批量应用' || lpad((g - 100)::text, 2, '0'), 'tenant',
@@ -3082,7 +2763,7 @@ SELECT 9000000000512000000 + v.n, 'vogo_test', v.app_id, v.name, md5('vt_api_tok
        v.status, v.expires_at, v.last_used_at, v.remark, v.created_by, v.created_by_member, v.created_by,
        now() - interval '15 days' + v.n * interval '1 hour'
   FROM (VALUES
-          (1, 9000000000513000001, '租户测试-配置读取 Token', 1, NULL::timestamptz, now() - interval '10 minutes', '供配置客户端读取 vt_order_service DEV',
+          (1, 9000000000513000001, '租户测试-启用 Token', 1, NULL::timestamptz, now() - interval '10 minutes', '启用，10 分钟前调用过',
            9000000000106000001, 0::bigint),
           (2, 9000000000513000002, '租户测试-任务触发 Token', 1, now() + interval '30 days', NULL::timestamptz, '30 天后过期',
            9000000000106000001, 0::bigint),
@@ -3099,7 +2780,7 @@ SELECT 9000000000512000000 + v.n, 'vogo_test', v.app_id, v.name, md5('vt_api_tok
            0::bigint, 9000000000201000001)
        ) AS v(n, app_id, name, status, expires_at, last_used_at, remark, created_by, created_by_member);
 
--- 8.9 开放接口定位记录（public，没有 RLS）：与代码一样，每条注册记一条 public、每个 Token 记一条 token
+-- 8.3 开放接口定位记录（public，没有 RLS）：与代码一样，每条注册记一条 public、每个 Token 记一条 token
 INSERT INTO public.open_api_access_locator (key_id, kind, tenant_id, record_id, created_at)
 SELECT public_key, 'public', tenant_id, id, created_at FROM shared.open_api_registration
  WHERE tenant_id = 'vogo_test' AND id BETWEEN 9000000000511000001 AND 9000000000511499999;
@@ -3108,68 +2789,18 @@ SELECT token_key, 'token', tenant_id, id, created_at FROM shared.open_api_token
  WHERE tenant_id = 'vogo_test' AND id BETWEEN 9000000000512000001 AND 9000000000512499999;
 
 -- ----------------------------------------------------------------------------
--- 8.10 平台租户 default：一个完整应用、一个停用应用、一个已发布版本、一个实例；接口注册和 Token（不建定位记录，原因见本节开头）
+-- 8.4 平台租户 default：应用和 Token（不登记接口、不建定位记录，原因见本节开头）
 -- ----------------------------------------------------------------------------
 SET LOCAL app.tenant_id = 'default';
 
-INSERT INTO shared.config_app (id, tenant_id, app_id, name, owner, description, status, created_by, updated_by, created_at)
+INSERT INTO shared.open_api_app (id, tenant_id, name, owner_type, status, api_codes, job_id, remark, created_by, updated_by)
 VALUES
-  (9000000000501500001, 'default', 'vd_platform_service', '平台测试-平台服务', '平台测试-运维', '平台租户的测试应用（与测试租户的应用互不可见）', 1, 1, 1, now() - interval '10 days'),
-  (9000000000501500002, 'default', 'vd_disabled_service', '平台测试-停用应用', '', '', 2, 1, 1, now() - interval '9 days');
--- 编号：环境 = 500000 + (应用序号-500000)*10 + k，集群 = 500000 + (环境序号-500000)*10 + 1，命名空间 = 500000 + (集群序号-500000)*10 + 1
-INSERT INTO shared.config_environment (id, tenant_id, app_id, code, name, require_approval, status, sort, created_by, updated_by)
-SELECT 9000000000502500000 + a.n * 10 + e.k, 'default', 9000000000501500000 + a.n, e.code, e.name, e.k = 3, 1, e.k, 1, 1
-  FROM (VALUES (1), (2)) a(n)
- CROSS JOIN (VALUES (1, 'DEV', '开发环境'), (2, 'TEST', '测试环境'), (3, 'PROD', '生产环境')) AS e(k, code, name);
-INSERT INTO shared.config_cluster (id, tenant_id, environment_id, code, name, data_center, status, sort, created_by, updated_by)
-SELECT 9000000000503500000 + (e.id - 9000000000502500000) * 10 + 1, 'default', e.id, 'default', '默认集群', '', 1, 1, 1, 1
-  FROM shared.config_environment e
- WHERE e.tenant_id = 'default' AND e.id BETWEEN 9000000000502500000 AND 9000000000502999999;
-INSERT INTO shared.config_namespace (id, tenant_id, app_id, cluster_id, name, format, is_public, draft_version, status, remark, created_by, updated_by)
-SELECT 9000000000504500000 + (c.id - 9000000000503500000) * 10 + 1, 'default', e.app_id, c.id, 'application', 'properties', false, 0, 1, '', 1, 1
-  FROM shared.config_cluster c JOIN shared.config_environment e ON e.tenant_id = c.tenant_id AND e.id = c.environment_id
- WHERE c.tenant_id = 'default' AND c.id BETWEEN 9000000000503500000 AND 9000000000503999999;
-
--- vd_platform_service DEV application 的命名空间编号：环境 500011 → 集群 500111 → 命名空间 501111
-INSERT INTO shared.config_item (id, tenant_id, namespace_id, key, value, value_type, is_secret, status, remark, created_by, updated_by)
-VALUES
-  (9000000000506500001, 'default', 9000000000504501111, 'app.name', '平台服务', 'string', false, 1, '', 1, 1),
-  (9000000000506500002, 'default', 9000000000504501111, 'server.port', '9000', 'number', false, 1, '', 1, 1);
-
-INSERT INTO shared.config_release (id, tenant_id, namespace_id, release_key, version, source_draft_version, title, comment, release_type,
-                                   snapshot, checksum, gray_rule, status, base_release_id, requested_by, review_comment,
-                                   requested_at, published_at, created_at, updated_at)
-SELECT 9000000000507500001, 'default', 9000000000504501111, '9000000000507500001-' || left(s.checksum, 12), 1, 2, '平台测试-首次发布', '', 'normal',
-       s.txt::jsonb, s.checksum, '{"ips": [], "labels": {}}', 'published', 0, 1, '',
-       now() - interval '5 days', now() - interval '5 days', now() - interval '5 days', now() - interval '5 days'
-  FROM (SELECT t.txt, encode(sha256(convert_to(t.txt, 'UTF8')), 'hex') AS checksum
-          FROM (SELECT pg_temp.vt_cfg_snapshot_text(jsonb_agg(jsonb_build_array(key, value, value_type, is_secret, remark))) AS txt
-                  FROM shared.config_item WHERE tenant_id = 'default' AND namespace_id = 9000000000504501111 AND status = 1 AND deleted_at IS NULL) t) s;
-UPDATE shared.config_namespace
-   SET draft_version = 2, current_release_id = 9000000000507500001, notification_id = 9000000000507950001
- WHERE tenant_id = 'default' AND id = 9000000000504501111;
-
-INSERT INTO shared.config_instance (id, tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip,
-                                    labels, release_key, last_seen_at, created_at, updated_at)
-SELECT 9000000000508500001, 'default', 9000000000501500001, 9000000000502500011, 'default', '', 'application', md5('vd_api_token_500001'),
-       '10.9.0.1', '{"host": "vd-platform-01"}', r.release_key, now() - interval '1 minute', now() - interval '1 day', now() - interval '1 minute'
-  FROM shared.config_release r WHERE r.tenant_id = 'default' AND r.id = 9000000000507500001;
-
-INSERT INTO shared.open_api_registration (id, tenant_id, code, name, name_en, status, auth_mode, public_key, config_app_id, config_environment_id,
-                                          namespace_scopes, job_id, remark, created_by, updated_by)
-VALUES
-  (9000000000511500001, 'default', 'openapi:config:read', '平台测试-读取配置', 'VD read config', 1, 'token',
-   'pub_' || md5('vd_api_public_500001') || '_' || left(md5('vd_api_public_tag_500001'), 24), 0, 0, '[]', 0, '平台租户的注册（没有定位记录）', 1, 1);
-INSERT INTO shared.open_api_app (id, tenant_id, name, owner_type, status, api_codes, config_app_id, config_environment_id, namespace_scopes,
-                                 job_id, remark, created_by, updated_by)
-VALUES
-  (9000000000513500001, 'default', '平台测试-配置读取应用', 'tenant', 'active', '["openapi:config:read"]', 9000000000501500001,
-   9000000000502500011, '["application"]', 0, '平台租户的自有应用', 1, 1),
-  (9000000000513500002, 'default', '平台测试-任务触发应用', 'tenant', 'active', '["openapi:job:trigger"]', 0, 0, '[]',
+  (9000000000513500001, 'default', '平台测试-未授权应用', 'tenant', 'active', '[]', 0, '平台租户的自有应用，没有授权接口', 1, 1),
+  (9000000000513500002, 'default', '平台测试-任务触发应用', 'tenant', 'active', '["openapi:job:trigger"]',
    9000000000311500001, '绑定任务 vd_job_http_api', 1, 1);
 INSERT INTO shared.open_api_token (id, tenant_id, app_id, name, token_key, secret_hash, status, expires_at, remark, created_by, updated_by)
 VALUES
-  (9000000000512500001, 'default', 9000000000513500001, '平台测试-配置读取 Token', md5('vd_api_token_500001'),
+  (9000000000512500001, 'default', 9000000000513500001, '平台测试-启用 Token', md5('vd_api_token_500001'),
    encode(sha256(convert_to('vogo-testdata-placeholder-token-default-500001', 'UTF8')), 'hex'), 1, NULL,
    '平台租户的 Token（没有定位记录，轮换会报记录已变化）', 1, 1),
   (9000000000512500002, 'default', 9000000000513500002, '平台测试-停用 Token', md5('vd_api_token_500002'),

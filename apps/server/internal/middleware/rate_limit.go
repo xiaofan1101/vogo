@@ -52,7 +52,7 @@ func PublicRateLimit(r *ghttp.Request) {
 		return
 	}
 	subject := ratelimit.Subject{ClientIP: bizctx.ClientIP(r.GetCtx())}
-	if class == ratelimit.ClassOpenAPI || class == ratelimit.ClassOpenStream {
+	if class == ratelimit.ClassOpenAPI {
 		subject.CredentialKind, subject.Credential = openAPICredential(r)
 		if upload != "" && subject.Credential != "" {
 			limits, _ := ratelimit.LimitsFor(upload, ratelimit.CredentialNone)
@@ -118,7 +118,7 @@ func allowRateLimit(r *ghttp.Request, decision ratelimit.Decision) bool {
 	return false
 }
 
-// boundAPIRoute 返回本次请求匹配到的 /api 路由注册的方法和模板（如 GET /api/v1/configs/{appId}/{cluster}/{namespace}）。
+// boundAPIRoute 返回本次请求匹配到的 /api 路由注册的方法和模板（如 POST /api/v1/job/trigger）。
 // 方法取路由注册的方法而不是请求方法：GoFrame 为 OPTIONS 请求按 Access-Control-Request-Method 选路由；
 // 只有注册为任意方法（ALL）的路由才用请求方法。
 func boundAPIRoute(r *ghttp.Request) (method, route string, ok bool) {

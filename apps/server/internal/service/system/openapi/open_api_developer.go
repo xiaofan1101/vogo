@@ -246,7 +246,7 @@ func (s *Service) CreateDeveloperApp(ctx context.Context, caller model.OpenAPIDe
 		if _, err = dao.OpenApiApp.Ctx(ctx).TX(tx).Data(do.OpenApiApp{
 			Id: id, TenantId: caller.TenantId, Name: strings.TrimSpace(in.Name), Description: strings.TrimSpace(in.Description),
 			OwnerType: AppOwnerDeveloper, DeveloperId: developer.Id, Status: AppStatusPending, ApiCodes: gjson.New([]string{}),
-			NamespaceScopes: gjson.New([]string{}), IpAllowlist: gjson.New([]string{}), RateLimitPerMinute: AppRateLimitMax,
+			IpAllowlist: gjson.New([]string{}), RateLimitPerMinute: AppRateLimitMax,
 			PendingApiCodes: gjson.New(codes), PendingReason: strings.TrimSpace(in.Reason), PendingAt: now,
 		}).Insert(); err != nil {
 			return err

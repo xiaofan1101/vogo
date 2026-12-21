@@ -8,7 +8,7 @@ import (
 )
 
 func (c *ControllerV1) Options(ctx context.Context, req *v1.OptionsReq) (*v1.OptionsRes, error) {
-	items, err := c.openAPIManagementSvc.Options(ctx, req.Kind, req.Keyword, req.ParentId)
+	items, err := c.openAPIManagementSvc.Options(ctx, req.Kind, req.Keyword)
 	if err != nil {
 		return nil, err
 	}

@@ -85,7 +85,7 @@ func TestWriteRouteIDs(t *testing.T) {
 			}
 		})
 	}
-	if pairs < 44 {
-		t.Fatalf("expected at least 44 split routes, checked %d", pairs)
+	if pairs < 38 {
+		t.Fatalf("expected at least 38 split routes, checked %d", pairs)
 	}
 }

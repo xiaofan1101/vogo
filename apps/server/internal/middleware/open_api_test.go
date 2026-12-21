@@ -38,8 +38,8 @@ func TestManagedAPIBoundaryDeniesUndeclaredAndAnonymousRoutes(t *testing.T) {
 	}
 	server.Use(CORS, ResponseHandler, OpenAPIGuard)
 	called := false
-	for _, path := range []string{"/api/v1/unregistered", "/api/v2/new-api", "/api/v1/configs/{appId}/{cluster}/{namespace}"} {
-		server.BindHandler("GET:"+path, func(r *ghttp.Request) { called = true; r.Response.Write("must not execute") })
+	for _, route := range []string{"GET:/api/v1/unregistered", "GET:/api/v2/new-api", "POST:/api/v1/job/trigger"} {
+		server.BindHandler(route, func(r *ghttp.Request) { called = true; r.Response.Write("must not execute") })
 	}
 	server.BindHandler("GET:/api/v1/health", func(r *ghttp.Request) { r.Response.Write("healthy") })
 	if err := server.Start(); err != nil {
@@ -48,8 +48,9 @@ func TestManagedAPIBoundaryDeniesUndeclaredAndAnonymousRoutes(t *testing.T) {
 	t.Cleanup(func() { _ = server.Shutdown() })
 	base := "http://" + listener.Addr().String()
 	client := http.Client{Timeout: time.Second * 3}
-	for _, path := range []string{"/api/v1/unregistered", "/api/v2/new-api", "/api/v1/configs/test/default/application"} {
-		req, _ := http.NewRequest("GET", base+path, nil)
+	for _, route := range []struct{ method, path string }{{"GET", "/api/v1/unregistered"}, {"GET", "/api/v2/new-api"}, {"POST", "/api/v1/job/trigger"}} {
+		path := route.path
+		req, _ := http.NewRequest(route.method, base+path, nil)
 		req.Header.Set("Cookie", "admin_token=not-an-api-token")
 		res, err := client.Do(req)
 		if err != nil {
@@ -72,9 +73,9 @@ func TestManagedAPIBoundaryDeniesUndeclaredAndAnonymousRoutes(t *testing.T) {
 	if res.StatusCode != 200 {
 		t.Fatal("first-party health endpoint blocked")
 	}
-	req, _ := http.NewRequest("OPTIONS", base+"/api/v1/configs/test/default/application", nil)
+	req, _ := http.NewRequest("OPTIONS", base+"/api/v1/job/trigger", nil)
 	req.Header.Set("Origin", "https://external.example")
-	req.Header.Set("Access-Control-Request-Method", "GET")
+	req.Header.Set("Access-Control-Request-Method", "POST")
 	res, err = client.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -134,11 +135,11 @@ func TestForgedOpenAPICredentialsDoNotBlockValidCallersOnTheSameSource(t *testin
 		return model.OpenAPIAccess{}, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "API 未开放或当前调用未获授权")
 	}
 	base := startOpenAPIGateServer(t)
-	path := base + "/api/v1/configs/app/default/application"
+	path := base + "/api/v1/job/trigger"
 	bearer := func(token string) http.Header { return http.Header{"Authorization": {"Bearer " + token}} }
 	expectServed := func(step, token string) {
 		t.Helper()
-		response, envelope := rateLimitGet(t, path, bearer(token))
+		response, envelope := rateLimitRequest(t, http.MethodPost, path, bearer(token))
 		if response.StatusCode != http.StatusOK || envelope.Code != consts.CodeSuccess {
 			t.Fatalf("%s: status=%d code=%d, want the request served", step, response.StatusCode, envelope.Code)
 		}
@@ -146,7 +147,7 @@ func TestForgedOpenAPICredentialsDoNotBlockValidCallersOnTheSameSource(t *testin
 
 	expectServed("credential in use before the attack", inUse)
 	for i := range forgedOpenAPIRequests {
-		response, envelope := rateLimitGet(t, path, bearer(tamperToken(newToken())))
+		response, envelope := rateLimitRequest(t, http.MethodPost, path, bearer(tamperToken(newToken())))
 		if envelope.Code != consts.CodeNoPermission && envelope.Code != consts.CodeTooManyRequests {
 			t.Fatalf("forged credential %d must be denied or throttled, status=%d code=%d", i, response.StatusCode, envelope.Code)
 		}

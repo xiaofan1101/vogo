@@ -15,13 +15,9 @@ var FlowSnapshotReferences = map[string]bool{
 // Retaining a revoked binding is safe: every external call requires a live parent.
 // 开发者资料指向会员也是可撤销引用：会员停用或删除后开发者的应用一律拒绝调用，资料保留，不拦会员的删除。
 var managedAPIRevocableReferences = map[string]bool{
-	"open_api_app.config_app_id":                  true,
-	"open_api_app.config_environment_id":          true,
-	"open_api_app.job_id":                         true,
-	"open_api_developer.member_id":                true,
-	"open_api_registration.config_app_id":         true,
-	"open_api_registration.config_environment_id": true,
-	"open_api_registration.job_id":                true,
+	"open_api_app.job_id":          true,
+	"open_api_developer.member_id": true,
+	"open_api_registration.job_id": true,
 }
 
 // TenantReferenceColumns 登记租户表里「哪张表的哪一列指向哪张表」（项目禁止数据库外键）：子表 → 列 → 父表。
@@ -44,10 +40,10 @@ var TenantReferenceColumns = map[string]map[string]string{
 	"flow_task":                 {"instance_id": "flow_instance", "assignee_id": "admin_user", "original_user_id": "admin_user"},
 	"flow_event":                {"instance_id": "flow_instance", "task_id": "flow_task", "actor_id": "admin_user"},
 	"flow_delegation":           {"user_id": "admin_user", "delegate_id": "admin_user"},
-	"open_api_registration":     {"config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
+	"open_api_registration":     {"job_id": "job_definition"},
 	"notification_delivery":     {"notice_id": "admin_notice", "user_id": "admin_user"},
 	"open_api_token":            {"app_id": "open_api_app"},
-	"open_api_app":              {"developer_id": "open_api_developer", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
+	"open_api_app":              {"developer_id": "open_api_developer", "job_id": "job_definition"},
 	"open_api_developer":        {"member_id": "tenant_member"},
 	"sys_dict_data":             {"delete_parent_id": "sys_dict_type"},
 	"admin_user": {
@@ -140,33 +136,6 @@ var TenantReferenceColumns = map[string]map[string]string{
 	},
 	"sms_send_log": {
 		"template_id": "sms_template",
-	},
-	"config_environment": {
-		"app_id": "config_app",
-	},
-	"config_cluster": {
-		"environment_id": "config_environment",
-	},
-	"config_namespace": {
-		"app_id":                  "config_app",
-		"cluster_id":              "config_cluster",
-		"current_release_id":      "config_release",
-		"current_gray_release_id": "config_release",
-	},
-	"config_namespace_link": {
-		"target_cluster_id":   "config_cluster",
-		"source_namespace_id": "config_namespace",
-	},
-	"config_item": {
-		"namespace_id": "config_namespace",
-	},
-	"config_release": {
-		"namespace_id":    "config_namespace",
-		"base_release_id": "config_release",
-	},
-	"config_instance": {
-		"app_id":         "config_app",
-		"environment_id": "config_environment",
 	},
 	"tenant_payment": {
 		"order_id": "tenant_order",

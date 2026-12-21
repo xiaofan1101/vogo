@@ -7,7 +7,6 @@ import (
 	tenantpublicconfig "vogo/internal/controller/admin/tenant/publicconfig"
 	"vogo/internal/controller/api/attachment"
 	"vogo/internal/controller/api/captcha"
-	"vogo/internal/controller/api/config"
 	"vogo/internal/controller/api/content"
 	"vogo/internal/controller/api/developer"
 	"vogo/internal/controller/api/docs"
@@ -36,6 +35,5 @@ func Bind(group *ghttp.RouterGroup) {
 	})
 
 	group.Bind(docs.NewV1())
-	group.Bind(config.NewV1())
 	group.Bind(job.NewV1())
 }

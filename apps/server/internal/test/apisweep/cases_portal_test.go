@@ -8,8 +8,8 @@ import (
 	"vogo/internal/library/memberoauth"
 )
 
-// portal 组的用例：会员端（/member）、官网门户（/cms、/docs）、附件下载凭证、配置中心客户端（/configs、/configfiles、
-// /notifications）、开放接口（/job/trigger）和支付回调（/payment）。按主题分在 cases_portal_*_test.go 里，
+// portal 组的用例：会员端（/member）、官网门户（/cms、/docs）、附件下载凭证、开放接口（/job/trigger）
+// 和支付回调（/payment）。按主题分在 cases_portal_*_test.go 里，
 // 本文件放通用的取值工具、门户和附件的用例，以及共用的数据准备。
 //
 // 会员端的写接口大多要先拿一次性凭证：重新验证密码得到的 grant、发起流程时自己生成的 verifier/challenge。

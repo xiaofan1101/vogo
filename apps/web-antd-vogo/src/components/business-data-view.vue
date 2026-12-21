@@ -284,19 +284,10 @@ function changePage(page: { current: number; pageSize: number }) {
 function restoreNotice() {
   if (resource.value.startsWith('agent-manager:')) return $t('deleted-data.restoreAgentNotice');
   if (resource.value === 'job-center:job') return $t('deleted-data.restoreJobNotice');
-  if (resource.value === 'config-center:item') return $t('deleted-data.restoreDraftNotice');
   if (
-    [
-      'config-center:app',
-      'config-center:cluster',
-      'config-center:environment',
-      'config-center:link',
-      'config-center:namespace',
-      'job-center:alert',
-      'monitor:alert-rule',
-      'system:cron',
-      'tenant:package',
-    ].includes(resource.value)
+    ['job-center:alert', 'monitor:alert-rule', 'system:cron', 'tenant:package'].includes(
+      resource.value,
+    )
   ) {
     return $t('deleted-data.restoreDisabledNotice');
   }

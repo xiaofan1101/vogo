@@ -82,9 +82,9 @@
 | 后台公告收件箱 | `COALESCE(published_at, created_at) DESC, r.id DESC` | [notice.go:365](../../../apps/server/internal/service/notification/notice.go) | 不用 `sort` |
 | 告警规则列表 | `sort ASC, id DESC` | [monitor_alert.go:174](../../../apps/server/internal/service/monitor/monitor_alert.go) | 和下一行评估的 `id ASC` 方向不一致 |
 | 告警规则评估 | `sort ASC, id ASC` | [monitor_alert_evaluate.go:36](../../../apps/server/internal/service/monitor/monitor_alert_evaluate.go) | 逐条评估，错误汇总后返回 |
-| 配置项列表、导出、同步 | `sort, key, id`（导出为 `sort, key`） | [items.go:76、417](../../../apps/server/internal/service/configcenter/items.go)、[sync.go:232](../../../apps/server/internal/service/configcenter/sync.go) | 随 `config_item` 的决定 |
-| 配置发布快照 | `sort ASC, key ASC` | [release.go:444](../../../apps/server/internal/service/configcenter/release.go) | 读出后放进 map，顺序不进入发布内容 |
-| 配置中心环境、集群 | `sort ASC, id ASC` | [catalog.go:271、399](../../../apps/server/internal/service/configcenter/catalog.go)、[sync.go:62](../../../apps/server/internal/service/configcenter/sync.go) | 专用逻辑 |
+| 配置项列表、导出、同步（配置中心已于 2026-12-21 删除） | `sort, key, id`（导出为 `sort, key`） | `service/configcenter/items.go`、`service/configcenter/sync.go` | 随 `config_item` 的决定 |
+| 配置发布快照 | `sort ASC, key ASC` | `service/configcenter/release.go` | 读出后放进 map，顺序不进入发布内容 |
+| 配置中心环境、集群 | `sort ASC, id ASC` | `service/configcenter/catalog.go`、`service/configcenter/sync.go` | 专用逻辑 |
 | 会员分组（会员列表、会员通知页的分组选项也取自这里） | `sort ASC, id ASC` | [member_operations.go:89](../../../apps/server/internal/service/member/member_operations.go) | 保留 |
 | 会员等级（会员列表的等级选项也取自这里） | `sort ASC, id ASC` | [member_level.go:56](../../../apps/server/internal/service/member/member_level.go) | 随 `tenant_member_level` 的决定 |
 | 会员菜单 | `sort ASC, id ASC` | [member_menu.go:30](../../../apps/server/internal/service/member/member_menu.go)、[member_portal_account.go:347](../../../apps/server/internal/service/member/member_portal_account.go) | 保留 |
@@ -151,7 +151,7 @@
 | 表 | 原因 |
 | --- | --- |
 | `sys_config` | [配置定义](../../../apps/server/internal/service/system/config/settings.go)决定分组内的顺序 |
-| `config_environment`、`config_cluster` | [配置中心目录](../../../apps/server/internal/service/configcenter/catalog.go)和同步按环境、集群的层级排列 |
+| `config_environment`、`config_cluster` | 配置中心目录（`service/configcenter/catalog.go`）和同步按环境、集群的层级排列（配置中心已于 2026-12-21 删除） |
 | `job_dependency` | [任务依赖](../../../apps/server/internal/service/jobcenter/admin_job.go)按依赖项的顺序保存和读取，不接通用拖动 |
 
 会员列表、订单、登录日志、操作日志、积分和资金流水等不为表头排序增加 `sort`。新业务如果要表达执行优先级，用含义明确的字段，例如 `priority`。本提案不批量改字段名。

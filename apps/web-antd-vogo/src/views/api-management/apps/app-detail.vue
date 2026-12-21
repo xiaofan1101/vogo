@@ -160,15 +160,6 @@ function revoke(token: APIToken) {
             <a-descriptions-item v-if="app.pendingApiCodes.length" :label="t('requestedAPIs')">
               {{ app.pendingApiCodes.map(apiName).join(', ') }}
             </a-descriptions-item>
-            <a-descriptions-item :label="t('app')">{{
-              app.configAppName || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item :label="t('environment')">{{
-              app.configEnvironmentName || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item :label="t('namespaces')">{{
-              app.namespaceScopes.join(', ') || '—'
-            }}</a-descriptions-item>
             <a-descriptions-item :label="t('job')">{{ app.jobName || '—' }}</a-descriptions-item>
             <a-descriptions-item :label="t('ipAllowlist')">
               <span dir="ltr">{{ app.ipAllowlist.join(', ') || t('ipAllowlistEmpty') }}</span>

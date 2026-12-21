@@ -20,7 +20,6 @@ import (
 	"github.com/gogf/gf/v2/util/guid"
 
 	attachmentv1 "vogo/api/admin/common/attachment/v1"
-	itemv1 "vogo/api/admin/configcenter/item/v1"
 	inboxv1 "vogo/api/admin/system/inbox/v1"
 	rolev1 "vogo/api/admin/system/role/v1"
 	userv1 "vogo/api/admin/system/user/v1"
@@ -41,7 +40,6 @@ var guardBindingRoutes = []struct {
 	{"POST /admin/user/dept", userv1.DeptReq{}},
 	{"POST /admin/user/create", userv1.CreateReq{Fields: userv1.Fields{}}},
 	{"POST /admin/role/permissions/create", rolev1.CreateReq{Fields: rolev1.Fields{}}},
-	{"POST /admin/config-center/items/create", itemv1.CreateReq{Fields: itemv1.Fields{}}},
 	{"GET /admin/notice/inbox", inboxv1.GetListReq{}},
 	{"GET /admin/attachment/download", attachmentv1.DownloadReq{}},
 }
@@ -182,9 +180,6 @@ func declaredTopLevelKeys(route fieldpolicy.Route) []string {
 	}
 	for query := range route.Queries {
 		add(query)
-	}
-	if route.Resource == "config-center:item" && route.Inputs["value"] != "" {
-		add("keepSecret")
 	}
 	return keys
 }

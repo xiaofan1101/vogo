@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "Dışa aktarma zamanı: {time} (UTC)",
   "backup.export_readme_not_backup": "Bu bir veri dışa aktarmasıdır, yedek değildir ve geri yükleme için kullanılamaz: dışa aktarma sırasında giriş kimlik bilgileri, anahtarlar ve şifreli değerler çıkarıldı; platform da içe aktarma imkânı sunmaz. Verileri kurtarmanız gerekiyorsa platform yöneticisine başvurun.",
   "backup.export_readme_rows_title": "Tablo başına satır sayısı",
-  "backup.export_readme_secret_config": "Ayrıca yapılandırma merkezindeki gizli yapılandırma öğelerinin `value` değeri (`shared.config_item` içinde `is_secret` değeri true olan satırlar) ve yapılandırma yayın anlık görüntülerindeki (`shared.config_release` içindeki `snapshot`) gizli yapılandırma öğelerinin `value` değeri boş dize olarak dışa aktarılır.",
   "backup.export_readme_stripped_intro": "Aşağıdaki alanlar giriş kimlik bilgileri, anahtarlar, şifreli değerler veya yalnızca sahteciliği ve yeniden oynatmayı önlemek için kullanılan doğrulama değerleridir; dışa aktarma sırasında sütunun tamamı çıkarıldı:",
   "backup.export_readme_stripped_title": "Çıkarılan alanlar",
   "backup.export_readme_structure_attachments": "`attachments/<ek dosya kimliği>_<dosya adı>`: silinmemiş ek dosyaların orijinal dosyaları. Ek dosya kimliği, `tables/shared.sys_attachment.jsonl` içindeki `id` ile eşleşir.",

@@ -79,7 +79,7 @@
     "description": "La clé principale utilisée par la plateforme pour chiffrer les clés et informations sensibles stockées en base de données. Elle ne chiffre que les clés de données ; les données métier sont chiffrées par des clés de données renouvelées régulièrement.",
     "save": "Enregistrer la configuration",
     "notConfiguredTitle": "Aucune clé principale de chiffrement n'est configurée, les fonctions concernées sont indisponibles",
-    "notConfiguredDescription": "Tant qu'elle n'est pas configurée, toutes les fonctions nécessitant un stockage chiffré échouent : enregistrement des clés pour les SMS, e-mails, canaux de notification, stockage objet, paiement, sources d'identité, OAuth, transfert des journaux, etc. ; éléments chiffrés du centre de configuration et des paramètres système ; clés des Agents ; activation de l'authentification à deux facteurs ; connexion et inscription des membres par téléphone ; récupération du mot de passe ; exécution de tâches avec paramètres.",
+    "notConfiguredDescription": "Tant qu'elle n'est pas configurée, toutes les fonctions nécessitant un stockage chiffré échouent : enregistrement des clés pour les SMS, e-mails, canaux de notification, stockage objet, paiement, sources d'identité, OAuth, transfert des journaux, etc. ; éléments chiffrés des paramètres système ; clés des Agents ; activation de l'authentification à deux facteurs ; connexion et inscription des membres par téléphone ; récupération du mot de passe ; exécution de tâches avec paramètres.",
     "notConfiguredNotice": "Aucune clé principale de chiffrement n'est configurée, les fonctions concernées sont indisponibles",
     "goConfigure": "Configurer",
     "currentTitle": "État actuel",

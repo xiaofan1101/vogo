@@ -18,7 +18,6 @@ describe('status column consistency', () => {
       'views/agent-manager/environments/index.vue': 1,
       'views/agent-manager/nodes/index.vue': 1,
       'views/cms/docs/index.vue': 1,
-      'views/config-center/config/index.vue': 2,
       'views/member/group/index.vue': 1,
       'views/member/level/index.vue': 1,
       'views/member/list/index.vue': 1,
@@ -52,7 +51,6 @@ describe('status column consistency', () => {
     for (const path of [
       'views/agent-manager/diagnostics/index.vue',
       'views/cms/article/index.vue',
-      'views/config-center/releases/index.vue',
       'views/member/notice/index.vue',
       'views/monitor/alert-incident/index.vue',
       'views/monitor/server/index.vue',

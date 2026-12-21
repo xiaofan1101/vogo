@@ -79,7 +79,7 @@
     "description": "The master key the platform uses to encrypt secrets and sensitive data stored in the database. It only encrypts data keys; business data is encrypted with data keys that rotate regularly.",
     "save": "Save",
     "notConfiguredTitle": "No encryption master key is configured, so related features are unavailable",
-    "notConfiguredDescription": "Until it is configured, every feature that stores encrypted data fails: saving secrets for SMS, email, notification channels, object storage, payment, identity sources, OAuth and log forwarding; encrypted items in the config center and system settings; agent secrets; enabling two-factor verification; member phone sign-in and sign-up; password recovery; running tasks with parameters.",
+    "notConfiguredDescription": "Until it is configured, every feature that stores encrypted data fails: saving secrets for SMS, email, notification channels, object storage, payment, identity sources, OAuth and log forwarding; encrypted items in system settings; agent secrets; enabling two-factor verification; member phone sign-in and sign-up; password recovery; running tasks with parameters.",
     "notConfiguredNotice": "No encryption master key is configured, so related features are unavailable",
     "goConfigure": "Configure",
     "currentTitle": "Current status",

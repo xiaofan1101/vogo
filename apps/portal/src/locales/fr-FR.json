@@ -258,7 +258,7 @@
     "usage": "Utilisation",
     "usageHelp": "Compté par date UTC, appels refusés et limités compris ; conservé 400 jours.",
     "usageTotal": "Appels",
-    "callLogHelp": "Affiche par défaut les dernières 24 heures. Les abonnements de configuration réussis ne comptent que dans l'utilisation et ne sont pas journalisés ; journaux conservés 30 jours.",
+    "callLogHelp": "Affiche par défaut les dernières 24 heures. Journaux conservés 30 jours.",
     "calledAt": "Appelé le",
     "callResult": "Résultat",
     "denyReason": "Motif du refus",

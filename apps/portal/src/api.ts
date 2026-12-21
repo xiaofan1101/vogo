@@ -595,9 +595,6 @@ export interface DeveloperApp {
   description: string;
   status: DeveloperAppStatus;
   apiCodes: string[];
-  configAppName: string;
-  configEnvironmentName: string;
-  namespaceScopes: string[];
   jobName: string;
   ipAllowlist: string[];
   ipAllowlistRequired: boolean;

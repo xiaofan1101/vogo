@@ -35,7 +35,6 @@
 - [加密主密钥探测与故障恢复](system/encryption-master-key.md) 介绍备份、告警、只读诊断、故障处置和恢复验收。
 - [业务列表筛选](system/list-filters.md)：各列表「更多筛选」的条件、查询语义和时间范围快捷项
 - [开放 API 管理](system/api-management.md)：对外接口注册、自有应用和开发者应用的授权与 Token、开发者中心、调用日志和用量
-- [配置中心](system/config-center.md)：应用、环境、发布和客户端读取配置
 - [定时任务持久调度](system/cron-scheduler.md)：多实例下定时任务的调度、领取和中断恢复
 - [主机监控采样与告警](system/service-monitor.md)：每台 Server 各自采集主机样本，告警和监控大盘按节点工作
 - [流程中心](system/flow-center.md)：审批流程的定义、发起、办理和权限

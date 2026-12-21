@@ -19,9 +19,6 @@ type OpenApiApp struct {
 	DeveloperId         int64       `json:"developer_id"          orm:"developer_id"          description:"所属开发者，同租户强引用；自有应用为 0"`
 	Status              string      `json:"status"                orm:"status"                description:"pending 待审批、active 已启用、disabled 已停用、rejected 已驳回"`
 	ApiCodes            *gjson.Json `json:"api_codes"             orm:"api_codes"             description:"授权的接口代码数组"`
-	ConfigAppId         int64       `json:"config_app_id"         orm:"config_app_id"         description:"同租户配置应用权限引用；0 表示未配置，失效或失联拒绝访问"`
-	ConfigEnvironmentId int64       `json:"config_environment_id" orm:"config_environment_id" description:"同租户配置环境权限引用，必须属于配置应用；失效或失联拒绝访问"`
-	NamespaceScopes     *gjson.Json `json:"namespace_scopes"      orm:"namespace_scopes"      description:"配置命名空间访问策略白名单"`
 	JobId               int64       `json:"job_id"                orm:"job_id"                description:"同租户任务权限引用；0 表示未配置，失效或失联拒绝执行"`
 	IpAllowlist         *gjson.Json `json:"ip_allowlist"          orm:"ip_allowlist"          description:"来源 IP 白名单（地址或 CIDR），为空不限，最多 50 条"`
 	IpAllowlistRequired bool        `json:"ip_allowlist_required" orm:"ip_allowlist_required" description:"管理员要求必须设 IP 白名单"`

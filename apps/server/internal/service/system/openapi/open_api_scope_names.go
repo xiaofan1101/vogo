@@ -10,27 +10,13 @@ import (
 	"vogo/internal/model/do"
 )
 
-// scopeNamesTx 按编号批量查出业务范围里配置应用、环境和任务的名称，页面回显已选项用；已删除的对象查不到，名称为空。
+// scopeNamesTx 按编号批量查出业务范围里任务的名称，页面回显已选项用；已删除的任务查不到，名称为空。
 func scopeNamesTx(ctx context.Context, tx gdb.TX, tenant string, scopes []model.OpenAPIScope) ([]model.OpenAPIScopeNames, error) {
-	apps, envs, jobs := []int64{}, []int64{}, []int64{}
+	jobs := []int64{}
 	for _, scope := range scopes {
-		if scope.ConfigAppId > 0 {
-			apps = append(apps, scope.ConfigAppId)
-		}
-		if scope.ConfigEnvironmentId > 0 {
-			envs = append(envs, scope.ConfigEnvironmentId)
-		}
 		if scope.JobId > 0 {
 			jobs = append(jobs, scope.JobId)
 		}
-	}
-	appNames, err := namesByIDTx(ctx, dao.ConfigApp.Ctx(ctx).TX(tx).Where(do.ConfigApp{TenantId: tenant}), apps)
-	if err != nil {
-		return nil, err
-	}
-	envNames, err := namesByIDTx(ctx, dao.ConfigEnvironment.Ctx(ctx).TX(tx).Where(do.ConfigEnvironment{TenantId: tenant}), envs)
-	if err != nil {
-		return nil, err
 	}
 	jobNames, err := namesByIDTx(ctx, dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: tenant}), jobs)
 	if err != nil {
@@ -38,7 +24,7 @@ func scopeNamesTx(ctx context.Context, tx gdb.TX, tenant string, scopes []model.
 	}
 	out := make([]model.OpenAPIScopeNames, len(scopes))
 	for i, scope := range scopes {
-		out[i] = model.OpenAPIScopeNames{ConfigAppName: appNames[scope.ConfigAppId], ConfigEnvironmentName: envNames[scope.ConfigEnvironmentId], JobName: jobNames[scope.JobId]}
+		out[i] = model.OpenAPIScopeNames{JobName: jobNames[scope.JobId]}
 	}
 	return out, nil
 }

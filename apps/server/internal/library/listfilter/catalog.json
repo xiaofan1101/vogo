@@ -515,7 +515,6 @@
       }
     ]
   },
-
   "smsLog": {
     "sortable": ["createdAt"],
     "alias": "",
@@ -904,14 +903,6 @@
   },
   "tenantContract": {
     "sortable": ["reviewedAt"],
-    "fields": []
-  },
-  "configApp": {
-    "sortable": ["appId"],
-    "fields": []
-  },
-  "configItem": {
-    "sortable": ["key"],
     "fields": []
   },
   "taskNode": {

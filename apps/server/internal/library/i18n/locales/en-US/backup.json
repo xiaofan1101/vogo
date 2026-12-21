@@ -34,7 +34,6 @@
   "backup.export_readme_exported_at": "Exported at: {time} (UTC)",
   "backup.export_readme_not_backup": "This is a data export, not a backup, and it cannot be used for restoring: sign-in credentials, secrets and encrypted values were removed, and the platform provides no way to import it. To recover data, contact the platform administrator.",
   "backup.export_readme_rows_title": "Rows per table",
-  "backup.export_readme_secret_config": "In addition, the `value` of secret config items in the config center (rows in `shared.config_item` where `is_secret` is true) and the `value` of secret config items in release snapshots (`snapshot` in `shared.config_release`) are exported as empty strings.",
   "backup.export_readme_stripped_intro": "The following columns hold sign-in credentials, secrets, encrypted values, or check values used only to prevent forgery and replay. They were removed entirely from the export:",
   "backup.export_readme_stripped_title": "Removed columns",
   "backup.export_readme_structure_attachments": "`attachments/<attachment ID>_<file name>`: original files of attachments that have not been deleted. The attachment ID matches `id` in `tables/shared.sys_attachment.jsonl`.",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -68,6 +69,77 @@ func TestEnsureTenantPartitionsIsRepeatableAndRejectsATakenSchemaPostgres(t *tes
 	})
 	if message, ok := inputerror.Message(err); !ok || message.Key != "tenant.id_unavailable" {
 		t.Fatalf("a schema taken by another tenant must be reported as tenant.id_unavailable, got %v", err)
+	}
+}
+
+// 要挂分区的租户排队等前面的提交；分区已经齐全的（恢复租户平时就是这样）不排队，前面有人在建也直接往下走。
+func TestEnsureTenantPartitionsQueuesOnlyWhenAPartitionIsMissingPostgres(t *testing.T) {
+	complete, incomplete := pgtest.NewTenant(t), pgtest.NewTenant(t)
+	ctx := context.Background()
+	if _, err := g.DB().Exec(ctx, `DROP TABLE "`+TenantSchema(incomplete)+`".sys_log`); err != nil {
+		t.Fatal(err)
+	}
+	ensure := func(ctx context.Context, tenantID string) error {
+		return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+			return EnsureTenantPartitionsTx(ctx, tx, tenantID)
+		})
+	}
+
+	holder, err := g.DB().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Rollback() }()
+	if err = LockTenantPartitionsTx(ctx, holder); err != nil {
+		t.Fatal(err)
+	}
+
+	completeCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if err = ensure(completeCtx, complete); err != nil {
+		t.Fatalf("a tenant with all its partitions must not wait in line: %v", err)
+	}
+
+	done := make(chan error, 1)
+	go func() { done <- ensure(ctx, incomplete) }()
+	select {
+	case err = <-done:
+		t.Fatalf("a tenant with a missing partition must wait in line, got %v", err)
+	case <-time.After(time.Second):
+	}
+	if err = holder.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err = <-done; err != nil {
+		t.Fatal(err)
+	}
+	restored, err := g.DB().GetValue(ctx, `SELECT count(*) FROM pg_inherits
+		WHERE inhrelid = to_regclass($1) AND inhparent = 'shared.sys_log'::regclass`, `"`+TenantSchema(incomplete)+`".sys_log`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored.Int() != 1 {
+		t.Fatal("the missing partition must be created after the wait")
+	}
+}
+
+// 排队也有上限：前面的一直不结束，等满后报「请稍后重试」，后台任务按失败退避。
+func TestTenantPartitionQueueGivesUpAfterTheWaitPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
+	ctx := context.Background()
+	holder, err := g.DB().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Rollback() }()
+	if err = LockTenantPartitionsTx(ctx, holder); err != nil {
+		t.Fatal(err)
+	}
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		return lockTenantPartitionsTx(ctx, tx, 200*time.Millisecond)
+	})
+	if message, ok := inputerror.Message(err); !ok || message.Key != "tenant.partition_busy" {
+		t.Fatalf("waiting too long must be reported as tenant.partition_busy, got %v", err)
 	}
 }
 

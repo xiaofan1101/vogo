@@ -94,15 +94,20 @@ func LockPlatformWritesTx(ctx context.Context, tx gdb.TX, wait time.Duration) er
 	return lockWritesExclusiveTx(ctx, tx, platformWriteLock, wait, platformMaintenanceWritesRunningKey)
 }
 
-// lockWritesExclusiveTx 用事务内的 lock_timeout 限制等锁时间（之后的语句也按它，事务结束恢复连接原值）。
-// 不用 context 计时：lib/pq 取消查询后会把连接标成坏的。
 func lockWritesExclusiveTx(ctx context.Context, tx gdb.TX, lockName string, wait time.Duration, timeoutKey string) error {
+	err := lockExclusiveTx(ctx, tx, lockName, wait)
+	if hasSQLState(err, sqlStateLockNotAvailable) {
+		return inputerror.Invalid(timeoutKey, i18n.Params{"seconds": int(math.Ceil(wait.Seconds()))})
+	}
+	return err
+}
+
+// lockExclusiveTx 拿一把事务级 advisory lock 的排他锁，用事务内的 lock_timeout 限制等锁时间（之后的语句也按它，事务结束恢复
+// 连接原值）；等不到时返回数据库的 sqlStateLockNotAvailable。不用 context 计时：lib/pq 取消查询后会把连接标成坏的。
+func lockExclusiveTx(ctx context.Context, tx gdb.TX, lockName string, wait time.Duration) error {
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('lock_timeout', $1, true)", strconv.FormatInt(wait.Milliseconds(), 10)); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", lockName)
-	if hasSQLState(err, sqlStateLockNotAvailable) {
-		return inputerror.Invalid(timeoutKey, i18n.Params{"seconds": int(math.Ceil(wait.Seconds()))})
-	}
 	return err
 }

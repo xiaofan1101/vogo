@@ -122,13 +122,18 @@ func (s *TenantDataExportService) List(ctx context.Context, in *model.TenantData
 	output := &model.TenantDataExportListOutput{Items: []model.TenantDataExportItem{}, RetentionDays: dataExportRetentionDays(ctx, tenantId)}
 	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := func() *gdb.Model {
-			return pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Where(do.TenantBackupRecord{TenantId: tenantId, Type: tenantDataExportType})
+			return currentTenantDataExports(pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord), tenantId)
 		}
 		total, err := query().Count()
 		if err != nil {
 			return err
 		}
 		output.Total = total
+		unfinished, err := query().WhereIn("status", []string{"queued", "running"}).Count()
+		if err != nil {
+			return err
+		}
+		output.HasUnfinished = unfinished > 0
 		if err := query().Fields(`id, size, created_by,
 			CASE WHEN status = 'success' AND expires_at <= NOW() THEN 'expired' ELSE status END AS status,
 			status = 'success' AND expires_at > NOW() AS downloadable,
@@ -192,8 +197,7 @@ func (s *TenantDataExportService) Create(ctx context.Context) (*model.TenantData
 	if err != nil {
 		return nil, err
 	}
-	unfinished, err := pgmodel.Public(ctx, dao.TenantBackupRecord).
-		Where(do.TenantBackupRecord{TenantId: tenantId, Type: tenantDataExportType}).
+	unfinished, err := currentTenantDataExports(pgmodel.Public(ctx, dao.TenantBackupRecord), tenantId).
 		WhereIn("status", []string{"queued", "running"}).Count()
 	if err != nil {
 		return nil, err
@@ -263,15 +267,22 @@ func (s *TenantDataExportService) Download(ctx context.Context, id string) (mode
 	}, fmt.Sprintf("%s-data-export-%s.zip", tenantId, record.Id))
 }
 
+// currentTenantDataExports 只取这个租户号当前这一任租户的导出记录。删除、清除后用原租户号重新开通时，旧租户的数据都清掉了，
+// 但导出记录在平台表里、按租户号查会查到，旧租户的全量导出包（含会员资料）就落到了新租户手里；只认租户行创建之后的记录。
+func currentTenantDataExports(model *gdb.Model, tenantId string) *gdb.Model {
+	return model.Where(do.TenantBackupRecord{TenantId: tenantId, Type: tenantDataExportType}).
+		Where("tenant_backup_record.created_at >= (SELECT current_tenant.created_at FROM public.tenant current_tenant WHERE current_tenant.id = ?)", tenantId)
+}
+
 // loadTenantDataExportRecord 按 ID、当前租户和类型读取记录：服务层校验归属，不依赖调用方传入的租户。
 func loadTenantDataExportRecord(ctx context.Context, tenantId, id string) (record tenantDataExportRecord, err error) {
 	if id == "" {
 		return record, nil
 	}
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		err := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
+		err := currentTenantDataExports(pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord), tenantId).
 			Fields("id, tenant_id, status, driver, path, object_key, COALESCE(storage_config_id, 0) AS storage_config_id, expires_at, expires_at > NOW() AS downloadable").
-			Where(do.TenantBackupRecord{Id: id, TenantId: tenantId, Type: tenantDataExportType}).Scan(&record)
+			Where(do.TenantBackupRecord{Id: id}).Scan(&record)
 		if pgmodel.IsNoRows(err) {
 			return nil
 		}

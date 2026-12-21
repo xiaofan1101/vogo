@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "Der Inhalt der SMS-Vorlage darf höchstens 1000 Zeichen lang sein.",
   "sms.template_id_invalid": "Die SMS-Vorlagen-ID ist ungültig.",
   "sms.template_ids_required": "Bitte wählen Sie SMS-Vorlagen aus.",
+  "sms.template_in_use": "Diese SMS-Vorlage wird von „{feature}“ verwendet und kann nicht gelöscht oder deaktiviert werden. Stellen Sie dort zuerst eine andere Vorlage ein",
   "sms.template_input_invalid": "Code, Name oder Inhalt der SMS-Vorlage ist ungültig.",
   "sms.template_name_required": "Bitte geben Sie einen Namen für die SMS-Vorlage ein.",
   "sms.template_name_too_long": "Der Name der SMS-Vorlage darf höchstens 128 Zeichen lang sein.",

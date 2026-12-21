@@ -597,7 +597,6 @@
       "active": "Activo",
       "expiring": "Caduca pronto",
       "expired": "Caducado (solo lectura)",
-      "grace": "Periodo de gracia (solo lectura)",
       "disabled": "Desactivado"
     },
     "readOnlyHint": "Este inquilino está en modo de solo lectura. Puede consultar los datos, exportar todos los datos y solicitar una renovación; el acceso normal se restablece cuando la plataforma confirma el pago.",

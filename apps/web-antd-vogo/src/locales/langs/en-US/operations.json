@@ -175,7 +175,8 @@
       "telemetry_dropped": "Dropped samples",
       "cron_failed_count": "System task failures",
       "queue_backlog_seconds": "Queue backlog age (seconds)"
-    }
+    },
+    "receiverKeepHint": "Leave empty to keep the current receivers; to change them, enter all receivers again, one per line or separated by commas"
   },
   "logForward": {
     "title": "Log Forwarding",
@@ -581,7 +582,14 @@
     "templateTitle": "SMS templates",
     "variableName": "Variable name",
     "variableTitle": "SMS variables",
-    "variablesJson": "Variables JSON"
+    "variablesJson": "Variables JSON",
+    "statuses": {
+      "queued": "Queued",
+      "sending": "Sending",
+      "sent": "Sent",
+      "failed": "Failed",
+      "unknown": "Unknown result"
+    }
   },
   "docs": {
     "addCategory": "Add document category",

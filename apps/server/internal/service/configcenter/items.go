@@ -281,6 +281,10 @@ func (s *Service) ItemDelete(ctx context.Context, namespaceID int64, ids []int64
 		userID   = userIDFromContext(ctx)
 	)
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		// 和新建、修改、导入一样先锁命名空间、再锁配置项，并发时不会死锁。
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigNamespace.Ctx(ctx), namespaceID); err != nil {
+			return err
+		}
 		// 逐条锁住要删的配置项再检查引用；不在这个命名空间里的 ID 跳过，与下面按影响行数判断一致。
 		for _, id := range ids {
 			row, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Id: id}).Fields("id").LockUpdate().One()
@@ -325,6 +329,23 @@ func (s *Service) ItemStatus(ctx context.Context, ids []int64, status int) error
 		var current []struct {
 			Id          int64 `json:"id"`
 			NamespaceId int64 `json:"namespace_id"`
+		}
+		// 和新建、修改、导入一样先锁命名空间、再锁配置项，并发时不会死锁。配置项的命名空间不会变，
+		// 先不加锁读出所属命名空间，按编号从小到大锁住，再锁配置项。
+		ownerIDs, err := tx.Model(dao.ConfigItem.Table()).Ctx(ctx).Where(do.ConfigItem{TenantId: tenantID}).WhereIn("id", ids).
+			Fields("DISTINCT namespace_id").Array()
+		if err != nil {
+			return err
+		}
+		lockIDs := make([]int64, 0, len(ownerIDs))
+		for _, value := range ownerIDs {
+			lockIDs = append(lockIDs, value.Int64())
+		}
+		slices.Sort(lockIDs)
+		for _, namespaceID := range lockIDs {
+			if err := lockConfigParentTx(ctx, tx, dao.ConfigNamespace.Ctx(ctx), namespaceID); err != nil {
+				return err
+			}
 		}
 		if err := tx.Model(dao.ConfigItem.Table()).Ctx(ctx).Fields("id,namespace_id").
 			Where(do.ConfigItem{TenantId: tenantID}).WhereIn("id", ids).Order("id ASC").LockUpdate().Scan(&current); err != nil {

@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "Kênh SMS tạm thời không khả dụng. Vui lòng thử lại sau.",
   "member_auth.sms_code_invalid_or_expired": "Mã xác minh không đúng hoặc đã hết hạn. Vui lòng xác minh lại.",
   "member_auth.sms_login_disabled": "Website chưa bật đăng nhập bằng SMS.",
+  "member_auth.sms_login_feature": "đăng nhập thành viên bằng SMS",
   "member_auth.sms_rate_limited": "Nhập mã xác minh quá nhiều lần. Vui lòng thử lại sau.",
   "member_auth.sms_request_conflict": "Yêu cầu mã xác minh bị xung đột. Vui lòng lấy mã lại sau.",
   "member_auth.unknown_member_site": "Không thể nhận diện website hiện tại. Vui lòng kiểm tra địa chỉ truy cập."

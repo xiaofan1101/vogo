@@ -155,8 +155,8 @@ func TestSubscriptionLifecycleFollowsTenantStatus(t *testing.T) {
 		{"permanent", subscriptionTenantRow{Status: consts.TenantStatusEnabled}, model.TenantLifecycleActive, nil, false},
 		{"active", subscriptionTenantRow{Status: consts.TenantStatusEnabled, ExpireAt: at(30 * 24 * time.Hour)}, model.TenantLifecycleActive, intPtr(30), false},
 		{"expiring", subscriptionTenantRow{Status: consts.TenantStatusEnabled, ExpireAt: at(25 * time.Hour)}, model.TenantLifecycleExpiring, intPtr(2), false},
-		{"expired", subscriptionTenantRow{Status: consts.TenantStatusExpired, ExpireAt: at(-time.Hour)}, model.TenantLifecycleExpired, intPtr(0), false},
-		{"grace", subscriptionTenantRow{Status: consts.TenantStatusGrace, ExpireAt: at(-time.Hour), GraceDays: 7}, model.TenantLifecycleGrace, intPtr(0), true},
+		// 已过期就是宽限窗口：只读，显示宽限期结束时间（到期时间加宽限天数），过后由到期任务停用。
+		{"expired", subscriptionTenantRow{Status: consts.TenantStatusExpired, ExpireAt: at(-time.Hour), GraceDays: 7}, model.TenantLifecycleExpired, intPtr(0), true},
 		{"disabled", subscriptionTenantRow{Status: consts.TenantStatusDisabled, ExpireAt: at(time.Hour)}, model.TenantLifecycleDisabled, intPtr(1), false},
 	}
 	for _, tc := range cases {

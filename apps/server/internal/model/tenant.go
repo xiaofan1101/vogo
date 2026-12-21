@@ -313,6 +313,7 @@ type TenantBackupListOutput struct {
 type TenantBackupItem struct {
 	Id            string `json:"id"`
 	TenantId      string `json:"tenant_id"`
+	TenantName    string `json:"tenant_name"`
 	Type          string `json:"type"`
 	Status        string `json:"status"`
 	Driver        string `json:"driver"`

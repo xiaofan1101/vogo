@@ -29,6 +29,7 @@
   "notification.delivery_channel_failed": "Kênh gửi thất bại. Vui lòng kiểm tra cấu hình kênh hoặc địa chỉ nhận.",
   "notification.delivery_email_invalid": "Định dạng email nhận không hợp lệ.",
   "notification.delivery_notice_withdrawn": "Tin nhắn đã bị tắt hoặc bị xóa.",
+  "notification.delivery_payload_unreadable": "Không giải mã được cấu hình kênh hoặc nội dung gửi nên đã dừng gửi. Hãy kiểm tra khóa chính mã hóa và cấu hình kênh rồi thử lại",
   "notification.delivery_phone_invalid": "Định dạng số điện thoại nhận không hợp lệ.",
   "notification.delivery_sending_interrupted": "Tiến trình gửi bị gián đoạn hoặc kết quả quá thời gian chờ. Vui lòng đối chiếu với kênh rồi xử lý.",
   "notification.delivery_status_invalid": "Trạng thái gửi không hợp lệ.",

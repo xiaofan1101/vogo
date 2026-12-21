@@ -123,8 +123,8 @@
     "keyVersion": "Versão da chave",
     "keyVersionRequired": "Informe a versão da chave",
     "endpoint": "Endpoint dedicado ou privado",
-    "endpointHint": "Opcional: preencha ao usar o KMS dedicado do provedor ou um endpoint privado; deve começar com https://",
-    "kmsCredentialHint": "O acesso usa a função do servidor na nuvem (RAM role, IAM role etc.) ou as variáveis de ambiente padrão de cada SDK. As credenciais não são informadas aqui.",
+    "endpointHint": "Opcional: deixe em branco para usar o endereço oficial padrão. Escolha na lista um endereço oficial regional, de rede privada ou FIPS, ou informe o endereço de um KMS dedicado começando com https://",
+    "kmsCredentialHint": "As credenciais vêm apenas da função de instância do servidor em nuvem que executa o Server (função IAM da AWS, função RAM da Alibaba Cloud, identidade gerenciada do Azure etc.). Elas não são informadas aqui nem lidas de variáveis de ambiente.",
     "kmsDeletionProtectionHint": "Ative a proteção contra exclusão desta chave no seu provedor de nuvem: depois que a chave for desativada ou excluída, os dados criptografados com ela nunca mais poderão ser descriptografados.",
     "fingerprint": "Impressão digital da chave mestra local",
     "fingerprintPlaceholder": "Selecione uma chave mestra local",
@@ -231,6 +231,8 @@
       "missingNodes": "Nós sem a chave",
       "unregisteredHint": "Esta chave não foi gerada no console de administração e não pode ser sincronizada",
       "empty": "Ainda não há chaves mestras locais"
-    }
+    },
+    "endpointPlaceholder": "Em branco: endereço oficial padrão",
+    "endpointCustomWarning": "Este não é um endereço oficial do provedor de nuvem. O autoteste antes de salvar envia a ele as credenciais da função do servidor em nuvem; confirme que é um KMS dedicado ou de rede privada confiável"
   }
 }

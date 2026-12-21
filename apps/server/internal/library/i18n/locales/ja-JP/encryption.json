@@ -29,6 +29,7 @@
   "encryption.probe_unwrap": "キーのアンラップ",
   "encryption.probe_wrap": "キーのラップ",
   "encryption.self_test_failed": "マスターキーの自己テストに失敗しました（暗号化したデータを復号できません）：{reason}",
+  "encryption.settings_changed": "暗号化設定が他のユーザーによって変更されました。ページを更新してからもう一度操作してください",
   "encryption.signing_key_still_readable": "署名キーはまだ復号できるため、リセットは不要です。「署名キーをリセット」を外してから保存してください",
   "encryption.signing_key_unavailable": "署名キーを元のマスターキーで復号できません。元のマスターキーが失われたか、リクエストを処理したサーバーにマスターキーファイルがない可能性があります。元のマスターキーを取り戻せる場合は、先に元に戻して（ローカルマスターキーファイルは各サーバーに戻し、KMS はアクセス権限を回復して）から保存してください。二度と取り戻せないことが確実な場合は、「署名キーをリセット」を選択して保存してください",
   "encryption.local_key_missing_on_nodes": "次のオンライン Server ノードにフィンガープリント {fingerprint} のローカルマスターキーがありません：{nodes}。切り替える前に「Server センター → ノード管理」で同期してください",

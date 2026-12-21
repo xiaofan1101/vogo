@@ -103,7 +103,7 @@
   "devtool.permission_conflict": "The permission code {code} is already used by another menu.",
   "devtool.primary_key_missing": "Table {table} has no primary key. Code generation requires the primary key (tenant_id, id) with id as a bigint column, because the generated code uses snowflake IDs and a key that starts with the tenant only scans that tenant's rows.",
   "devtool.primary_key_not_tenant_and_id": "The primary key of table {table} is {primaryKey}. Code generation requires the primary key (tenant_id, id) with id as a bigint column, because the generated code uses snowflake IDs and a key that starts with the tenant only scans that tenant's rows.",
-  "devtool.production_disabled": "Code generation is not available in production. Generate code in a development environment and ship it with a release.",
+  "devtool.develop_only": "Code generation is available only in develop mode (system.mode: develop). Generate code in a development environment and ship it with a release.",
   "devtool.query_column_unsupported": "The type of field {name} (such as JSON) cannot be used as a query condition. Clear its Query option.",
   "devtool.query_mode_unsupported": "Field {name} cannot use the query mode {mode}. Supported modes for this field: {modes}.",
   "devtool.record_not_found": "The config record does not exist.",

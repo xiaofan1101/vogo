@@ -155,6 +155,7 @@ func TestTenantPurgeClearsThePublicTablesOfAPurgingTenantPostgres(t *testing.T) 
 			"DELETE FROM public.tenant_renewal_record WHERE tenant_id=$1",
 			"DELETE FROM public.open_api_access_locator WHERE tenant_id=$1",
 			"DELETE FROM public.tenant_backup_record WHERE tenant_id=$1",
+			"DELETE FROM public.platform_member_oauth_app_tenant WHERE tenant_id=$1",
 		} {
 			if _, err := g.DB().Exec(context.Background(), query, tenantID); err != nil {
 				t.Errorf("cleanup purge fixture: %v", err)
@@ -169,6 +170,7 @@ func TestTenantPurgeClearsThePublicTablesOfAPurgingTenantPostgres(t *testing.T) 
 		{`INSERT INTO public.tenant_backup_record (id,tenant_id,type,status) VALUES($1,$2,'archive','success')`, []any{fmt.Sprint(snowflake.GenID()), tenantID}},
 		{`INSERT INTO public.tenant_renewal_record (id,tenant_id,source,new_expire_at) VALUES($1,$2,'platform',NOW())`, []any{fmt.Sprint(snowflake.GenID()), tenantID}},
 		{`INSERT INTO public.open_api_access_locator (key_id,kind,tenant_id,record_id) VALUES($1,'token',$2,$3)`, []any{fmt.Sprint(snowflake.GenID()), tenantID, snowflake.GenID()}},
+		{`INSERT INTO public.platform_member_oauth_app_tenant (id,app_id,tenant_id) VALUES($1,$2,$3)`, []any{snowflake.GenID(), snowflake.GenID(), tenantID}},
 	} {
 		if _, err := g.DB().Exec(ctx, statement.sql, statement.args...); err != nil {
 			t.Fatal(err)
@@ -179,7 +181,7 @@ func TestTenantPurgeClearsThePublicTablesOfAPurgingTenantPostgres(t *testing.T) 
 	if err != nil || !completed {
 		t.Fatalf("purging the tenant must finish, completed=%v err=%v", completed, err)
 	}
-	for _, table := range []string{"tenant_renewal_record", "open_api_access_locator"} {
+	for _, table := range []string{"tenant_renewal_record", "open_api_access_locator", "platform_member_oauth_app_tenant"} {
 		left, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM public."+table+" WHERE tenant_id=$1", tenantID)
 		if err != nil {
 			t.Fatal(err)
@@ -375,4 +377,48 @@ func tenantPartitionCount(t *testing.T, tenantID string) int {
 		t.Fatal(err)
 	}
 	return count.Int()
+}
+
+// 清除前的兜底检查只认这一任租户的删除前归档：用原租户号重新开通过的，旧租户留下的归档不能让新租户被清除。
+func TestTenantPurgeRequiresAnArchiveOfTheCurrentTenantPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := context.Background()
+	archiveID := fmt.Sprint(snowflake.GenID())
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM public.tenant_backup_record WHERE tenant_id=$1", tenantID); err != nil {
+			t.Errorf("cleanup purge fixture: %v", err)
+		}
+	})
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO public.tenant_backup_record (id,tenant_id,type,status,created_at) VALUES($1,$2,'archive','success',NOW()-INTERVAL '1 day')`, []any{archiveID, tenantID}},
+		{`UPDATE public.tenant SET deleted_at=NOW(),archive_status='archived',archived_at=NOW(),purge_after=NOW()-INTERVAL '1 minute' WHERE id=$1`, []any{tenantID}},
+	} {
+		if _, err := g.DB().Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed := func() bool {
+		scopes, err := listTenantPurgeScopes(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, scope := range scopes {
+			if scope.Id == tenantID {
+				return true
+			}
+		}
+		return false
+	}
+	if listed() {
+		t.Fatal("an archive older than the tenant itself must not let the tenant be purged")
+	}
+	if _, err := g.DB().Exec(ctx, `UPDATE public.tenant_backup_record SET created_at=NOW() WHERE id=$1`, archiveID); err != nil {
+		t.Fatal(err)
+	}
+	if !listed() {
+		t.Fatal("an archive of the current tenant must let the tenant be purged")
+	}
 }

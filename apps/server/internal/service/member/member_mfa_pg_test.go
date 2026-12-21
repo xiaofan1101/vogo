@@ -2,13 +2,16 @@ package member
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base32"
 	"fmt"
 	"os"
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/container/gvar"
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -106,6 +109,53 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 	}
 }
 
+// 开了二次验证的会员本人注销后，只过第一步（密码）不能把账号恢复回来：第二步动态码错误时账号仍是注销状态，
+// 第二步通过后才恢复并签发会话。
+func TestSelfDeletedMemberWithMfaIsRestoredOnlyAfterTheSecondStepPostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL and Redis integration services")
+	}
+	skipPortalLoginCaptcha(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
+	const password = "Member-Mfa-Restore-1!"
+	auth := registerPortalMemberForTest(t, ctx, password)
+	setup, err := NewMemberAuthService().MfaSetup(ctx, auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewMemberAuthService().MfaEnable(ctx, auth, memberTotpAt(t, setup.Secret, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pgtestExec(ctx, "UPDATE shared.tenant_member SET deleted_at=NOW(), deleted_by=NULL WHERE tenant_id=$1 AND id=$2", consts.DefaultTenantId, auth.MemberId); err != nil {
+		t.Fatal(err)
+	}
+	deleted := func() bool {
+		t.Helper()
+		value, err := pgtestValue(ctx, "SELECT deleted_at IS NOT NULL FROM shared.tenant_member WHERE tenant_id=$1 AND id=$2", consts.DefaultTenantId, auth.MemberId)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value.Bool()
+	}
+	first, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: auth.Username, Password: password})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !first.MfaRequired || !deleted() {
+		t.Fatalf("the first step alone must not restore the account, got %+v deleted=%v", first, deleted())
+	}
+	if _, err := NewMemberAuthService().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: first.MfaTicket, Code: "123456"}); err == nil || !deleted() {
+		t.Fatalf("a wrong code must leave the account deleted, err=%v deleted=%v", err, deleted())
+	}
+	done, err := NewMemberAuthService().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: first.MfaTicket, Code: memberTotpAt(t, setup.Secret, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Status != "authenticated" || !done.Restored || deleted() {
+		t.Fatalf("passing the second step must restore the account, got %+v deleted=%v", done, deleted())
+	}
+}
+
 func portalSessionFromToken(t *testing.T, ctx context.Context, accessToken string) model.MemberPortalAuthenticatedInput {
 	t.Helper()
 	claims, err := token.ParseMemberAccessToken(ctx, accessToken)
@@ -169,4 +219,12 @@ func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+func pgtestExec(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	return g.DB().Exec(ctx, query, args...)
+}
+
+func pgtestValue(ctx context.Context, query string, args ...any) (*gvar.Var, error) {
+	return g.DB().GetValue(ctx, query, args...)
 }

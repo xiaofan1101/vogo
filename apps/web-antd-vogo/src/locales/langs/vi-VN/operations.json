@@ -175,7 +175,8 @@
       "telemetry_dropped": "Số mẫu bị loại bỏ",
       "cron_failed_count": "Số lần tác vụ hệ thống thất bại",
       "queue_backlog_seconds": "Thời gian tồn đọng hàng đợi (giây)"
-    }
+    },
+    "receiverKeepHint": "Để trống để giữ người nhận hiện tại; muốn đổi thì nhập lại toàn bộ người nhận, mỗi dòng một người hoặc cách nhau bằng dấu phẩy"
   },
   "logForward": {
     "title": "Chuyển tiếp nhật ký",
@@ -581,7 +582,14 @@
     "templateTitle": "Mẫu SMS",
     "variableName": "Tên biến",
     "variableTitle": "Biến SMS",
-    "variablesJson": "JSON biến"
+    "variablesJson": "JSON biến",
+    "statuses": {
+      "queued": "Đang chờ",
+      "sending": "Đang gửi",
+      "sent": "Đã gửi",
+      "failed": "Gửi thất bại",
+      "unknown": "Không rõ kết quả"
+    }
   },
   "docs": {
     "addCategory": "Thêm danh mục tài liệu",

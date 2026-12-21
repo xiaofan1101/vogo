@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "Định dạng người nhận cảnh báo không hợp lệ.",
   "monitor.receiver_required": "Vui lòng nhập người nhận cảnh báo.",
   "monitor.receiver_too_long": "Người nhận cảnh báo không được vượt quá 2048 ký tự.",
+  "monitor.receiver_user_unavailable": "Người dùng nhận không tồn tại hoặc đã bị tắt.",
   "monitor.receivers_too_many": "Mỗi quy tắc cảnh báo có tối đa 20 người nhận.",
   "monitor.redis_unavailable": "Kết nối Redis thất bại.",
   "monitor.rule_ids_required": "Vui lòng chọn quy tắc cảnh báo.",

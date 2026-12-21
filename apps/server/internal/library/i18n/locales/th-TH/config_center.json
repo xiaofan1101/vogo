@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "ID ของเป้าหมายการซิงค์หรือรายการกำหนดค่าไม่ถูกต้อง",
   "config_center.sync_item_limit": "ซิงค์ได้ครั้งละไม่เกิน 5000 รายการกำหนดค่า",
   "config_center.sync_items_partially_not_found": "ไม่พบรายการกำหนดค่าต้นทางบางรายการ",
+  "config_center.sync_namespace_create_forbidden": "สภาพแวดล้อมปลายทางไม่มีเนมสเปซนี้ การซิงค์ต้องสร้างขึ้นใหม่ แต่คุณไม่มีสิทธิ์จัดการเนมสเปซ",
   "config_center.sync_no_items": "เนมสเปซต้นทางไม่มีรายการกำหนดค่าที่ซิงค์ได้",
   "config_center.sync_secret_denied": "การกำหนดค่าที่เลือกมีการกำหนดค่าที่ละเอียดอ่อน การซิงค์ไปยังสภาพแวดล้อมอื่นต้องมีสิทธิ์ “ส่งการกำหนดค่าที่เข้ารหัส”",
   "config_center.sync_strategy_invalid": "กลยุทธ์การซิงค์รองรับเฉพาะ cover หรือ ignore",

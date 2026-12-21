@@ -103,7 +103,7 @@
   "devtool.permission_conflict": "权限码 {code} 已被其他菜单使用",
   "devtool.primary_key_missing": "表 {table} 没有主键，代码生成要求主键是 (tenant_id, id)、id 是 bigint 列（生成的代码用雪花 ID 作主键，主键以租户开头才只扫本租户的数据）",
   "devtool.primary_key_not_tenant_and_id": "表 {table} 的主键是 {primaryKey}，代码生成要求主键是 (tenant_id, id)、id 是 bigint 列（生成的代码用雪花 ID 作主键，主键以租户开头才只扫本租户的数据）",
-  "devtool.production_disabled": "生产环境不提供代码生成，请在开发环境生成代码后随版本发布",
+  "devtool.develop_only": "代码生成只在开发模式（system.mode 为 develop）可用。请在开发环境生成代码，随版本发布",
   "devtool.query_column_unsupported": "字段 {name} 的类型（如 JSON）不能作为查询条件，请取消它的「查询」",
   "devtool.query_mode_unsupported": "字段 {name} 不能用查询方式 {mode}，这个字段支持：{modes}",
   "devtool.record_not_found": "配置记录不存在",

@@ -29,6 +29,7 @@
   "encryption.probe_unwrap": "Pembukaan kunci",
   "encryption.probe_wrap": "Pembungkusan kunci",
   "encryption.self_test_failed": "Uji mandiri kunci master gagal (data terenkripsi tidak dapat didekripsi): {reason}",
+  "encryption.settings_changed": "Pengaturan enkripsi baru saja diubah oleh orang lain. Muat ulang halaman lalu coba lagi",
   "encryption.signing_key_still_readable": "Kunci penandatanganan masih dapat didekripsi dan tidak perlu diatur ulang. Hapus centang “Atur ulang kunci penandatanganan” lalu simpan lagi",
   "encryption.signing_key_unavailable": "Kunci penandatanganan tidak dapat didekripsi dengan kunci master sebelumnya: kunci tersebut mungkin hilang, atau server yang menangani permintaan ini tidak memiliki file kunci master. Jika kunci master sebelumnya dapat dipulihkan, pulihkan terlebih dahulu (letakkan kembali file kunci master lokal di setiap server, atau pulihkan akses KMS) lalu simpan lagi; jika tidak akan pernah dapat dipulihkan, pilih “Atur ulang kunci penandatanganan” lalu simpan",
   "encryption.local_key_missing_on_nodes": "Node Server online berikut tidak memiliki kunci master lokal dengan sidik jari {fingerprint}: {nodes}. Sinkronkan ke node tersebut di Pusat Server → Manajemen node sebelum beralih",

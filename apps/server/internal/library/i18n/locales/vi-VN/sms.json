@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "Nội dung mẫu SMS không được vượt quá 1000 ký tự.",
   "sms.template_id_invalid": "ID mẫu SMS không hợp lệ.",
   "sms.template_ids_required": "Vui lòng chọn mẫu SMS.",
+  "sms.template_in_use": "Mẫu SMS này đang được “{feature}” sử dụng nên không thể xóa hoặc tắt. Hãy đổi sang mẫu khác ở đó trước",
   "sms.template_input_invalid": "Mã, tên hoặc nội dung mẫu SMS không hợp lệ.",
   "sms.template_name_required": "Vui lòng nhập tên mẫu SMS.",
   "sms.template_name_too_long": "Tên mẫu SMS không được vượt quá 128 ký tự.",

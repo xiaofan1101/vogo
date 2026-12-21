@@ -175,7 +175,8 @@
       "telemetry_dropped": "丢弃采样数",
       "cron_failed_count": "系统任务失败次数",
       "queue_backlog_seconds": "队列积压时长（秒）"
-    }
+    },
+    "receiverKeepHint": "留空沿用现有接收人；要换的话按每行或逗号分隔重新填写全部接收人"
   },
   "logForward": {
     "title": "日志外发",
@@ -581,7 +582,14 @@
     "templateTitle": "短信模板",
     "variableName": "变量名称",
     "variableTitle": "短信变量",
-    "variablesJson": "变量 JSON"
+    "variablesJson": "变量 JSON",
+    "statuses": {
+      "queued": "排队中",
+      "sending": "发送中",
+      "sent": "已发送",
+      "failed": "发送失败",
+      "unknown": "结果未知"
+    }
   },
   "docs": {
     "addCategory": "新增文档分类",

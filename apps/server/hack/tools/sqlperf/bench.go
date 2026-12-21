@@ -153,7 +153,13 @@ func benchItems(ctx context.Context, opt options, limit int) ([]benchItem, error
 	b := newBinder(db, catalog, bigTenant)
 	items := make([]benchItem, 0, len(picked))
 	for _, r := range picked {
-		p := b.prepare(ctx, shapes[byKey[r.Key]])
+		index, ok := byKey[r.Key]
+		if !ok {
+			// 重跑了 record 但没重跑 check：这条语句在当前的语句形状里找不到，跳过，不拿第一种语句顶替去测。
+			logf("跳过 %s：第一层记录里没有这条语句，请先重跑 check", r.Key)
+			continue
+		}
+		p := b.prepare(ctx, shapes[index])
 		items = append(items, benchItem{p: p, result: &benchResult{Key: r.Key, SQL: r.SQL, Kind: r.Kind, Caller: r.Caller, Entry: r.Entry,
 			Variant: r.Variant, Tables: r.Tables}})
 	}
@@ -211,7 +217,8 @@ func runOnce(ctx context.Context, db *sql.DB, tenant, statement string, args []a
 	t0 := time.Now()
 	rows, err := tx.QueryContext(ctx, statement, args...)
 	if err != nil {
-		return 0, err
+		// 出错也返回耗时：等锁超时这类错误要按等了多久计入统计。
+		return time.Since(t0), err
 	}
 	for rows.Next() {
 	}

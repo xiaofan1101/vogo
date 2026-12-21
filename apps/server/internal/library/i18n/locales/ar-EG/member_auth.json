@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "قناة الرسائل النصية غير متاحة حاليًا، يرجى إعادة المحاولة لاحقًا.",
   "member_auth.sms_code_invalid_or_expired": "رمز التحقق غير صحيح أو منتهي الصلاحية، يرجى التحقق مجددًا.",
   "member_auth.sms_login_disabled": "لم يُفعّل الموقع تسجيل الدخول عبر الرسائل النصية.",
+  "member_auth.sms_login_feature": "تسجيل دخول الأعضاء عبر الرسائل القصيرة",
   "member_auth.sms_rate_limited": "محاولات رمز التحقق كثيرة جدًا، يرجى إعادة المحاولة لاحقًا.",
   "member_auth.sms_request_conflict": "طلب رمز التحقق متعارض، يرجى طلب رمز جديد لاحقًا.",
   "member_auth.unknown_member_site": "تعذّر التعرف على الموقع الحالي، يرجى التحقق من عنوان الوصول."

@@ -123,8 +123,8 @@
     "keyVersion": "Versión de la clave",
     "keyVersionRequired": "Introduzca la versión de la clave",
     "endpoint": "Endpoint dedicado o privado",
-    "endpointHint": "Opcional: rellénelo si usa el KMS dedicado del proveedor o un endpoint privado; debe empezar por https://",
-    "kmsCredentialHint": "El acceso usa el rol del servidor en la nube (rol RAM, rol IAM, etc.) o las variables de entorno estándar de cada SDK. Aquí no se introducen credenciales.",
+    "endpointHint": "Opcional: déjelo vacío para usar la dirección oficial predeterminada. Elija de la lista una dirección oficial regional, de red privada o FIPS, o escriba la dirección de un KMS dedicado que empiece por https://",
+    "kmsCredentialHint": "Las credenciales provienen solo del rol de instancia del servidor en la nube donde se ejecuta Server (rol IAM de AWS, rol RAM de Alibaba Cloud, identidad administrada de Azure, etc.). No se introducen aquí ni se leen de variables de entorno.",
     "kmsDeletionProtectionHint": "Active la protección contra eliminación de esta clave en su proveedor de nube: si la clave se desactiva o se elimina, los datos cifrados con ella no podrán descifrarse nunca.",
     "fingerprint": "Huella de la clave maestra local",
     "fingerprintPlaceholder": "Seleccione una clave maestra local",
@@ -231,6 +231,8 @@
       "missingNodes": "Nodos sin la clave",
       "unregisteredHint": "Esta clave no se generó en la consola de administración y no se puede sincronizar",
       "empty": "Todavía no hay claves maestras locales"
-    }
+    },
+    "endpointPlaceholder": "Vacío: dirección oficial predeterminada",
+    "endpointCustomWarning": "No es una dirección oficial del proveedor de nube. La autoprueba previa al guardado le envía las credenciales del rol del servidor en la nube; asegúrese de que sea un KMS dedicado o de red privada de confianza"
   }
 }

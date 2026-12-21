@@ -10,8 +10,7 @@ const (
 const (
 	TenantStatusEnabled  = 1 // 启用
 	TenantStatusDisabled = 2 // 停用
-	TenantStatusExpired  = 3 // 已过期
-	TenantStatusGrace    = 4 // 宽限期
+	TenantStatusExpired  = 3 // 已过期：只读，到期时间加宽限天数之后由到期任务改成停用
 )
 
 // 租户续费记录的来源

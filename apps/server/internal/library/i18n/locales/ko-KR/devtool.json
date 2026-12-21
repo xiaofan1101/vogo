@@ -103,7 +103,7 @@
   "devtool.permission_conflict": "권한 코드 {code}을(를) 이미 다른 메뉴에서 사용하고 있습니다.",
   "devtool.primary_key_missing": "테이블 {table}에 기본 키가 없습니다. 코드 생성에는 기본 키가 (tenant_id, id)이고 id가 bigint 열이어야 합니다(생성된 코드는 스노우플레이크 ID를 사용하며, 테넌트로 시작하는 키는 해당 테넌트의 행만 조회합니다).",
   "devtool.primary_key_not_tenant_and_id": "테이블 {table}의 기본 키는 {primaryKey}입니다. 코드 생성에는 기본 키가 (tenant_id, id)이고 id가 bigint 열이어야 합니다(생성된 코드는 스노우플레이크 ID를 사용하며, 테넌트로 시작하는 키는 해당 테넌트의 행만 조회합니다).",
-  "devtool.production_disabled": "운영 환경에서는 코드 생성을 제공하지 않습니다. 개발 환경에서 코드를 생성한 후 버전과 함께 배포하세요.",
+  "devtool.develop_only": "코드 생성은 개발 모드(system.mode가 develop)에서만 사용할 수 있습니다. 개발 환경에서 코드를 생성해 릴리스와 함께 배포하세요.",
   "devtool.query_column_unsupported": "필드 {name}의 유형(예: JSON)은 조회 조건으로 사용할 수 없습니다. 해당 필드의 '조회'를 해제하세요.",
   "devtool.query_mode_unsupported": "필드 {name}에는 조회 방식 {mode}을(를) 사용할 수 없습니다. 이 필드가 지원하는 방식: {modes}",
   "devtool.record_not_found": "설정 기록이 존재하지 않습니다.",

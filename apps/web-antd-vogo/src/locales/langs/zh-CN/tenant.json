@@ -22,8 +22,7 @@
     "unlimited": "不限"
   },
   "status": {
-    "expired": "已过期",
-    "grace": "宽限期"
+    "expired": "已过期"
   },
   "backup": {
     "attempts": "执行次数",
@@ -91,7 +90,11 @@
     "restoreRecords": "恢复记录",
     "restoreNoRecords": "这份备份还没有恢复过",
     "restoreRunning": "恢复中",
-    "restoreRenamed": "改了账号名的管理员"
+    "restoreRenamed": "改了账号名的管理员",
+    "types": {
+      "manual": "人工备份",
+      "archive": "删除前归档"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "上次提交结果未知，将按原请求重试。",
@@ -231,7 +234,10 @@
       "backupDownload": "下载备份",
       "update": "修改租户资料",
       "maintenance": "设为维护或解除维护",
-      "archive": "删除前归档"
+      "archive": "删除前归档",
+      "cancelProvision": "取消开通",
+      "retryProvision": "重试开通",
+      "memberProfileRestore": "恢复会员资料"
     },
     "contact": "联系人",
     "daysExpired": "已过期 {days} 天",
@@ -349,7 +355,8 @@
     "temporaryPassword": "临时密码",
     "temporaryPasswordOnce": "临时密码只显示这一次，关闭后无法再次查看。请立即复制，并通过安全渠道交给对方。",
     "copyPassword": "复制密码",
-    "copiedPassword": "临时密码已复制"
+    "copiedPassword": "临时密码已复制",
+    "editDetailLoadFailed": "租户资料没有读出来，为免覆盖联系邮箱、宽限天数和备注，暂时不能保存，请关闭后重新打开"
   },
   "package": {
     "code": "套餐编码",

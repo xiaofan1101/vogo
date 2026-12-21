@@ -170,6 +170,48 @@ func ReferenceOptions(ctx context.Context, input *model.ReferenceOptionsInput) (
 	return items, nil
 }
 
+// CheckReferenceOptionsTx 在生成模块保存引用列前检查：这次新选的值要在引用选项里，也就是选择框能给出的范围
+// （查看权限、数据范围、业务过滤，比如只列文档分类），直接调接口不能存进选择框里没有的记录。记录上原有的值不再检查：
+// 那是有权限的人选上的，修改只动别的字段时不能因此存不了。附件列另由 attachment.CheckReferenceAccessTx 按上传人范围检查。
+func CheckReferenceOptionsTx(ctx context.Context, tx gdb.TX, table string, recordID int64, values []relations.ReferenceValue) error {
+	for _, value := range values {
+		parent := relations.TenantRestoreReferenceColumns[table][value.Column]
+		if parent == "" || parent == "sys_attachment" {
+			continue
+		}
+		ids, err := value.IDs()
+		if err != nil {
+			return err
+		}
+		bound, err := relations.BoundReferenceIDsTx(ctx, tx, table, recordID, []string{value.Column})
+		if err != nil {
+			return err
+		}
+		chosen := make([]string, 0, len(ids))
+		for _, id := range ids {
+			if !bound[id] {
+				chosen = append(chosen, strconv.FormatInt(id, 10))
+			}
+		}
+		chosen = slices.Compact(slices.Sorted(slices.Values(chosen)))
+		for start := 0; start < len(chosen); start += referenceIDLimit {
+			chunk := chosen[start:min(start+referenceIDLimit, len(chosen))]
+			options, err := ReferenceOptions(ctx, &model.ReferenceOptionsInput{Table: parent, Ids: chunk})
+			if err != nil {
+				return err
+			}
+			found := map[string]bool{}
+			for _, option := range options {
+				found[option.Id] = true
+			}
+			if len(found) != len(chunk) {
+				return inputerror.Invalid(value.MissingKey)
+			}
+		}
+	}
+	return nil
+}
+
 // 每层合并查询一批父节点，复用相同的租户、业务、数据范围及字段过滤。
 // 任何一级不可见、有环或超过深度上限时，只保留已授权的叶子，不返回残缺路径或上级 ID。
 func referencePaths(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, scope systemaccess.DataScopeContext, fields []string, rows gdb.Result) ([]model.ReferenceOption, error) {

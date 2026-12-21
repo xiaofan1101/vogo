@@ -175,7 +175,8 @@
       "telemetry_dropped": "Campioni scartati",
       "cron_failed_count": "Errori delle attività di sistema",
       "queue_backlog_seconds": "Durata dell'arretrato in coda (secondi)"
-    }
+    },
+    "receiverKeepHint": "Lascia vuoto per mantenere i destinatari attuali; per cambiarli, reinserisci tutti i destinatari, uno per riga o separati da virgole"
   },
   "logForward": {
     "title": "Inoltro dei log",
@@ -581,7 +582,14 @@
     "templateTitle": "Modelli SMS",
     "variableName": "Nome della variabile",
     "variableTitle": "Variabili SMS",
-    "variablesJson": "JSON delle variabili"
+    "variablesJson": "JSON delle variabili",
+    "statuses": {
+      "queued": "In coda",
+      "sending": "In invio",
+      "sent": "Inviato",
+      "failed": "Non riuscito",
+      "unknown": "Esito sconosciuto"
+    }
   },
   "docs": {
     "addCategory": "Aggiungi categoria di documenti",

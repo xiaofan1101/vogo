@@ -382,3 +382,34 @@ func TestBatchAlertRuleSilencePostgres(t *testing.T) {
 		}
 	}
 }
+
+// 站内信接收人要是本租户启用的用户：填了不存在（或别的租户）的用户编号，规则保存不了，免得告警站内信悄悄发不出去。
+func TestMonitorAlertRuleRejectsUnknownInboxReceiversPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	if _, err := Default().AlertRuleCreate(tenant.ctx, monitorAlertRuleInput("不存在的接收人", "inbox", fmt.Sprint(snowflake.GenID()))); err == nil || !strings.Contains(err.Error(), "停用") {
+		t.Fatalf("an unknown inbox receiver must be rejected, got %v", err)
+	}
+	if _, err := Default().AlertRuleCreate(tenant.ctx, monitorAlertRuleInput("本租户用户", "inbox", fmt.Sprint(tenant.user))); err != nil {
+		t.Fatalf("a user of the tenant must be accepted: %v", err)
+	}
+}
+
+// 编辑规则时列表里只有打码后的接收人：勾选沿用（不填接收人）就保留原来的接收人，不用重填。
+func TestMonitorAlertRuleUpdateKeepsTheStoredReceiversPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	id, err := Default().AlertRuleCreate(tenant.ctx, monitorAlertRuleInput("沿用接收人", "inbox", fmt.Sprint(tenant.user)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := *monitorAlertRuleInput("沿用接收人（改名）", "inbox")
+	if _, err := Default().AlertRuleUpdate(tenant.ctx, &model.MonitorAlertRuleUpdateInput{Id: id, MonitorAlertRuleCreateInput: fields, KeepReceivers: true}); err != nil {
+		t.Fatalf("updating with the stored receivers: %v", err)
+	}
+	receivers, err := storedMonitorRuleReceivers(tenant.ctx, tenant.id, id)
+	if err != nil || len(receivers) != 1 || receivers[0] != fmt.Sprint(tenant.user) {
+		t.Fatalf("receivers after the update = %v (%v), want the stored one kept", receivers, err)
+	}
+	if _, err := Default().AlertRuleUpdate(tenant.ctx, &model.MonitorAlertRuleUpdateInput{Id: id, MonitorAlertRuleCreateInput: fields}); err == nil {
+		t.Fatal("an update without receivers and without keeping them must be rejected")
+	}
+}

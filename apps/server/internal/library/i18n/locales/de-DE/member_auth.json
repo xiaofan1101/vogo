@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "Der SMS-Kanal ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
   "member_auth.sms_code_invalid_or_expired": "Der Bestätigungscode ist falsch oder abgelaufen. Bitte verifizieren Sie sich erneut.",
   "member_auth.sms_login_disabled": "Die SMS-Anmeldung ist auf dieser Website nicht aktiviert.",
+  "member_auth.sms_login_feature": "Mitglieder-SMS-Anmeldung",
   "member_auth.sms_rate_limited": "Zu viele Verifizierungsversuche. Bitte versuchen Sie es später erneut.",
   "member_auth.sms_request_conflict": "Die Anfrage des Bestätigungscodes steht in Konflikt mit einer anderen. Bitte fordern Sie später einen neuen Code an.",
   "member_auth.unknown_member_site": "Diese Website konnte nicht erkannt werden. Bitte prüfen Sie die Adresse."

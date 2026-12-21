@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "ช่องทาง SMS ไม่พร้อมใช้งานในขณะนี้ กรุณาลองอีกครั้งในภายหลัง",
   "member_auth.sms_code_invalid_or_expired": "รหัสยืนยันไม่ถูกต้องหรือหมดอายุแล้ว กรุณายืนยันอีกครั้ง",
   "member_auth.sms_login_disabled": "เว็บไซต์ไม่ได้เปิดการเข้าสู่ระบบด้วย SMS",
+  "member_auth.sms_login_feature": "การเข้าสู่ระบบสมาชิกด้วย SMS",
   "member_auth.sms_rate_limited": "พยายามกรอกรหัสยืนยันหลายครั้งเกินไป กรุณาลองอีกครั้งในภายหลัง",
   "member_auth.sms_request_conflict": "คำขอรหัสยืนยันขัดแย้งกัน กรุณาขอรหัสใหม่ในภายหลัง",
   "member_auth.unknown_member_site": "ไม่สามารถระบุเว็บไซต์ปัจจุบันได้ กรุณาตรวจสอบ URL ที่เข้าถึง"

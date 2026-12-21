@@ -29,6 +29,7 @@
   "notification.delivery_channel_failed": "Le canal n'a pas pu envoyer le message. Vérifiez la configuration du canal ou l'adresse du destinataire.",
   "notification.delivery_email_invalid": "L'adresse e-mail du destinataire est invalide.",
   "notification.delivery_notice_withdrawn": "Le message a été désactivé ou supprimé.",
+  "notification.delivery_payload_unreadable": "Les paramètres du canal ou le contenu n’ont pas pu être déchiffrés ; l’envoi est arrêté. Vérifiez la clé maître de chiffrement et le canal, puis réessayez",
   "notification.delivery_phone_invalid": "Le numéro de téléphone du destinataire est invalide.",
   "notification.delivery_sending_interrupted": "L'envoi a été interrompu ou son résultat a expiré. Vérifiez auprès du canal avant d'agir.",
   "notification.delivery_status_invalid": "Le statut de l'envoi est invalide.",

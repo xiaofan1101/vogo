@@ -5,7 +5,7 @@ import type { MenuPageMode } from './menu-page-mode';
 
 import type { MenuApi } from '#/api/system/menu';
 
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -117,10 +117,10 @@ async function loadMenuTree() {
   menuList.value = await getMenuListApi();
 }
 
-watch(open, async (val) => {
+watch(open, (val) => {
   if (val) {
-    await loadMenuTree();
-    await nextTick();
+    // 先按当前记录重置表单再加载菜单树：菜单树加载失败（请求拦截器已提示）时不能留着上一条记录，
+    // 否则「新增」或编辑另一条会带着上一条的 id 保存，改掉上一条菜单。
     formState.value = props.record
       ? {
           affixTab: props.record.affixTab,
@@ -160,6 +160,7 @@ watch(open, async (val) => {
           type: MENU_TYPE.directory,
         };
     pageMode.value = menuPageMode(props.record);
+    void loadMenuTree().catch(() => {});
   }
 });
 

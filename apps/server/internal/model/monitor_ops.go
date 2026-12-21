@@ -139,6 +139,8 @@ type MonitorAlertRuleCreateInput struct {
 type MonitorAlertRuleUpdateInput struct {
 	Id int64
 	MonitorAlertRuleCreateInput
+	// KeepReceivers 为 true 时沿用规则现有的接收人，忽略 Receivers。
+	KeepReceivers bool
 }
 
 type MonitorAlertRuleItem struct {

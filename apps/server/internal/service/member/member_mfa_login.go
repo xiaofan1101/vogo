@@ -109,7 +109,9 @@ func claimMemberMfaTicket(ctx context.Context, ticket string) (string, memberMfa
 }
 
 // beginMemberLogin 是各种会员登录方式确认身份之后的收尾：会员开启了二次验证时只签发第二步票据（记一条「待二次验证」），
-// 否则直接签发会话并记录这次完成的登录（含新设备、新地点提醒）。
+// 否则直接签发会话并记录这次完成的登录（含新设备、新地点提醒）。restored 表示这是本人注销、可以登录恢复的账号：
+// 只过了第一步时不恢复，否则只知道密码（或收得到短信、拿得到第三方授权）的人不过二次验证就能把账号恢复回来；
+// 没开二次验证的在这里恢复，开了的在 VerifyMfaLogin 第二步通过后恢复。
 func beginMemberLogin(ctx context.Context, tenant string, member entity.TenantMember, version int64, source memberSessionSource, restored bool) (*model.MemberAuthResult, error) {
 	enabled, err := memberMfaEnabled(ctx, tenant, member.Id)
 	if err != nil {
@@ -124,6 +126,13 @@ func beginMemberLogin(ctx context.Context, tenant string, member entity.TenantMe
 			g.Log().Warningf(ctx, "写入会员登录日志失败: %s", safelog.DiagnosticError(err))
 		}
 		return &model.MemberAuthResult{Status: "mfa_required", TenantID: tenant, MfaTicket: ticket}, nil
+	}
+	if restored {
+		if err := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+			return restoreSelfDeletedMemberTx(ctx, tx, tenant, member.Id)
+		}); err != nil {
+			return nil, err
+		}
 	}
 	return finishMemberLogin(ctx, tenant, member, version, source, restored)
 }
@@ -153,10 +162,15 @@ func (s *MemberAuthService) VerifyMfaLogin(ctx context.Context, in model.MemberM
 	var member entity.TenantMember
 	codeFailed := false
 	err = withMemberAuthTenant(ctx, pending.Tenant, func(ctx context.Context, tx gdb.TX) error {
-		if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: pending.Tenant, Id: pending.MemberID}).LockUpdate().Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
+		query := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: pending.Tenant, Id: pending.MemberID})
+		if pending.Restored {
+			// 第一步登录的是本人注销的账号：第二步通过后才恢复，这里要读出还带删除标记的会员。
+			query = query.Unscoped()
+		}
+		if err := query.LockUpdate().Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
-		if !memberAvailable(member, time.Now()) {
+		if !memberAvailable(member, time.Now()) || (member.DeletedAt != nil && !memberSelfDeletedRestorable(member)) {
 			return memberAuthError("member_auth.mfa_ticket_invalid")
 		}
 		version, err := systemsession.CurrentSessionVersionTx(ctx, tx, pending.Tenant, systemsession.SessionPrincipalMember, member.Id)
@@ -184,6 +198,9 @@ func (s *MemberAuthService) VerifyMfaLogin(ctx context.Context, in model.MemberM
 		}
 		if deleted.Int() != 1 {
 			return memberAuthError("member_auth.mfa_ticket_invalid")
+		}
+		if member.DeletedAt != nil {
+			return restoreSelfDeletedMemberTx(ctx, tx, pending.Tenant, member.Id)
 		}
 		return nil
 	})

@@ -29,6 +29,7 @@
   "encryption.probe_unwrap": "Anahtar açma",
   "encryption.probe_wrap": "Anahtar sarma",
   "encryption.self_test_failed": "Ana anahtarın öz denetimi başarısız oldu (şifrelenen veri çözülemedi): {reason}",
+  "encryption.settings_changed": "Şifreleme ayarları az önce başka biri tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin",
   "encryption.signing_key_still_readable": "İmzalama anahtarı hâlâ çözülebiliyor, sıfırlanması gerekmiyor. “İmzalama anahtarını sıfırla” seçeneğini kaldırıp yeniden kaydedin.",
   "encryption.signing_key_unavailable": "İmzalama anahtarı önceki ana anahtarla çözülemiyor: önceki ana anahtar kaybolmuş olabilir veya isteği işleyen sunucuda ana anahtar dosyası eksik olabilir. Önceki ana anahtar kurtarılabiliyorsa önce onu geri koyun (yerel ana anahtar dosyasını her sunucuya geri koyun veya KMS erişimini geri getirin) ve yeniden kaydedin. Kesinlikle kurtarılamıyorsa “İmzalama anahtarını sıfırla” seçeneğini işaretleyip kaydedin.",
   "encryption.local_key_missing_on_nodes": "Şu çevrimiçi Server düğümlerinde {fingerprint} parmak izli yerel ana anahtar yok: {nodes}. Geçiş yapmadan önce Server Merkezi → Düğüm yönetimi bölümünden onlara eşitleyin",

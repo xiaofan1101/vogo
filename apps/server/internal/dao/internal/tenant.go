@@ -23,7 +23,7 @@ type TenantDao struct {
 type TenantColumns struct {
 	Id                  string //
 	Name                string //
-	Status              string // 状态: 1启用 2停用 3已过期 4宽限期
+	Status              string // 状态: 1启用 2停用 3已过期（只读，宽限天数过后停用）
 	Remark              string //
 	CreatedAt           string //
 	UpdatedAt           string //

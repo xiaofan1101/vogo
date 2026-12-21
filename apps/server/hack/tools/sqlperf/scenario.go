@@ -582,12 +582,22 @@ func (p *probe) finish(res *opResult) {
 			res.ProbeBlocked++
 		}
 	}
+	// 出错的探针写入（等锁超时报 57014 等）也算被挡住：只看成功的写入，被挡到超时的那些就从报告里消失了。
+	// 出错的写入耗时也记在 durations 里，超过 1 秒的已经数过一次，这里只补上不到 1 秒就出错的。
+	for _, d := range p.rec.failed["probe"] {
+		if d <= 1000 {
+			res.ProbeBlocked++
+		}
+	}
 }
 
 // recorder 按类别收集耗时。
 type recorder struct {
-	mu         sync.Mutex
+	mu sync.Mutex
+	// durations 是每一类所有尝试的耗时（成功和出错的都有），failed 只有出错的那些：出错的也要进耗时统计，
+	// 被挡住直到超时的语句才不会从报告里消失；某一类全部出错时这一类也照样列出。
 	durations  map[string][]float64
+	failed     map[string][]float64
 	errors     map[string]int
 	errorKinds map[string]map[string]int
 	started    time.Time
@@ -596,21 +606,21 @@ type recorder struct {
 const errorKindsShown = 3 // 每一类报告里列出的出错原因种数
 
 func newRecorder() *recorder {
-	return &recorder{durations: map[string][]float64{}, errors: map[string]int{}, errorKinds: map[string]map[string]int{}, started: time.Now()}
+	return &recorder{durations: map[string][]float64{}, failed: map[string][]float64{}, errors: map[string]int{}, errorKinds: map[string]map[string]int{}, started: time.Now()}
 }
 
 func (r *recorder) add(cat string, d time.Duration, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.durations[cat] = append(r.durations[cat], ms(d))
 	if err != nil {
 		r.errors[cat]++
+		r.failed[cat] = append(r.failed[cat], ms(d))
 		if r.errorKinds[cat] == nil {
 			r.errorKinds[cat] = map[string]int{}
 		}
 		r.errorKinds[cat][errorKind(err)]++
-		return
 	}
-	r.durations[cat] = append(r.durations[cat], ms(d))
 }
 
 func (r *recorder) stats(workers int) []catStats {
@@ -621,8 +631,9 @@ func (r *recorder) stats(workers int) []catStats {
 	for _, cat := range sortedKeys(r.durations) {
 		d := append([]float64(nil), r.durations[cat]...)
 		sort.Float64s(d)
+		succeeded := len(d) - r.errors[cat]
 		out = append(out, catStats{Category: cat, ErrorKinds: topKinds(r.errorKinds[cat], errorKindsShown), latency: latency{Workers: workers, Runs: len(d), Errors: r.errors[cat],
-			P50: percentile(d, 0.5), P95: percentile(d, 0.95), P99: percentile(d, 0.99), Max: d[len(d)-1], QPS: float64(len(d)) / elapsed}})
+			P50: percentile(d, 0.5), P95: percentile(d, 0.95), P99: percentile(d, 0.99), Max: d[len(d)-1], QPS: float64(succeeded) / elapsed}})
 	}
 	return out
 }

@@ -4,6 +4,8 @@ import type { JobCenterApi } from '#/api/job-center';
 
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 
+import { getCurrentTimezone } from '@vben/utils';
+
 import Antd, { message } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -369,7 +371,7 @@ describe('task job editor', () => {
     expect(api.save).not.toHaveBeenCalled();
   });
 
-  it('schedules a new job by cron in Asia/Shanghai without any manual or API trigger', async () => {
+  it('schedules a new job by cron in the interface time zone without any manual or API trigger', async () => {
     await openNewJobEditor();
     await fillRequiredBasics();
     await fillCronSchedule('0 */5 * * * *');
@@ -381,7 +383,7 @@ describe('task job editor', () => {
       apiTriggerEnabled: false,
       cronExpression: '0 */5 * * * *',
       dependencies: [],
-      timezone: 'Asia/Shanghai',
+      timezone: getCurrentTimezone(),
       triggerType: 'cron',
     });
   });

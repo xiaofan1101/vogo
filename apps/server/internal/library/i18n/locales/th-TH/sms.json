@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "เนื้อหาเทมเพลต SMS ต้องไม่เกิน 1000 อักขระ",
   "sms.template_id_invalid": "ID เทมเพลต SMS ไม่ถูกต้อง",
   "sms.template_ids_required": "กรุณาเลือกเทมเพลต SMS",
+  "sms.template_in_use": "เทมเพลต SMS นี้กำลังถูกใช้โดย \"{feature}\" จึงลบหรือปิดใช้งานไม่ได้ โปรดเปลี่ยนเป็นเทมเพลตอื่นที่นั่นก่อน",
   "sms.template_input_invalid": "รหัส ชื่อ หรือเนื้อหาของเทมเพลต SMS ไม่ถูกต้อง",
   "sms.template_name_required": "กรุณากรอกชื่อเทมเพลต SMS",
   "sms.template_name_too_long": "ชื่อเทมเพลต SMS ต้องไม่เกิน 128 อักขระ",

@@ -47,7 +47,8 @@ func tenantArchiveTables() ([]backupTableSource, error) {
 }
 
 // readTenantSnapshotTx 在一个只读的 REPEATABLE READ 事务里读租户的数据，备份和数据导出共用：事务里的每条查询看到的是同一个时刻的
-// 数据库，各表相互一致。租户不存在或已删除时报租户不存在。
+// 数据库，各表相互一致。租户不存在、或者数据已经在清除（purging、purged）时报租户不存在；已删除但还没清除的租户照常读：
+// 它的数据谁都不能再写，平台可以不设维护直接人工备份（lockTenantTaskStartTx）。
 //
 // 快照要一直开到最后一张表读完。期间数据库不能清理这个时刻之后被更新、删除的旧版本行（VACUUM 推迟），大租户备份
 // 要几十分钟时，写得多的表会暂时膨胀；备份结束、事务关闭后照常清理。
@@ -59,7 +60,8 @@ func readTenantSnapshotTx(ctx context.Context, tenantId string, read func(ctx co
 			Id string `json:"id"`
 		}
 		if err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields(dao.Tenant.Columns().Id).
-			Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").Scan(&scope); err != nil && !pgmodel.IsNoRows(err) {
+			Where(do.Tenant{Id: tenantId}).WhereNotIn(dao.Tenant.Columns().ArchiveStatus, []string{"purging", "purged"}).
+			Unscoped().Scan(&scope); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if scope.Id == "" {

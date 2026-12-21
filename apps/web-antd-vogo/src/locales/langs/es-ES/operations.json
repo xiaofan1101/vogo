@@ -175,7 +175,8 @@
       "telemetry_dropped": "Muestras descartadas",
       "cron_failed_count": "Fallos de tareas del sistema",
       "queue_backlog_seconds": "Antigüedad de la acumulación en cola (segundos)"
-    }
+    },
+    "receiverKeepHint": "Déjelo vacío para mantener los destinatarios actuales; para cambiarlos, escriba de nuevo todos, uno por línea o separados por comas"
   },
   "logForward": {
     "title": "Reenvío de registros",
@@ -581,7 +582,14 @@
     "templateTitle": "Plantillas de SMS",
     "variableName": "Nombre de la variable",
     "variableTitle": "Variables de SMS",
-    "variablesJson": "JSON de variables"
+    "variablesJson": "JSON de variables",
+    "statuses": {
+      "queued": "En cola",
+      "sending": "Enviando",
+      "sent": "Enviado",
+      "failed": "Falló",
+      "unknown": "Resultado desconocido"
+    }
   },
   "docs": {
     "addCategory": "Añadir categoría de documentación",

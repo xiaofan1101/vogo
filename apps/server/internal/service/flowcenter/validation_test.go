@@ -7,7 +7,7 @@ import (
 )
 
 func validConfig() fm.Config {
-	return fm.Config{Fields: []fm.Field{{Key: "amount", Label: "金额（分）", Type: "integer", Required: true}}, Steps: []fm.Step{{Key: "review", Name: "审核", Kind: "approval", Mode: "all", AssigneeType: "initiator", DueHours: 24}}}
+	return fm.Config{Fields: []fm.Field{{Key: "amount", Label: "金额（分）", Type: "integer", Required: true}}, Steps: []fm.Step{{Key: "review", Name: "审核", Kind: "approval", Mode: "all", AssigneeType: "users", UserIDs: []string{"1001"}, DueHours: 24}}}
 }
 func TestConfigRejectsInvalidOrUnboundedDefinitions(t *testing.T) {
 	c := validConfig()
@@ -18,7 +18,9 @@ func TestConfigRejectsInvalidOrUnboundedDefinitions(t *testing.T) {
 		func(c *fm.Config) { c.Steps = nil },
 		func(c *fm.Config) { c.Fields = append(c.Fields, c.Fields[0]) },
 		func(c *fm.Config) { c.Steps[0].Kind = "script" },
-		func(c *fm.Config) { c.Steps[0].AssigneeType = "users" },
+		func(c *fm.Config) { c.Steps[0].UserIDs = nil },
+		// 发起人不能审批自己的申请，「发起人」只能用在抄送节点。
+		func(c *fm.Config) { c.Steps[0].AssigneeType = "initiator" },
 		func(c *fm.Config) { c.Steps[0].Condition = &fm.Condition{Field: "missing", Operator: "eq", Value: "1"} },
 		func(c *fm.Config) { c.Steps[0].DueHours = -1 },
 	} {

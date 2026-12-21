@@ -33,6 +33,8 @@ export namespace DataExportApi {
     items: Item[];
     /** 导出文件保留天数（系统参数 export.retentionDays） */
     retentionDays: number;
+    /** 本租户有没有排队或执行中的导出（不只看这一页）。 */
+    hasUnfinished: boolean;
     total: number;
   }
 

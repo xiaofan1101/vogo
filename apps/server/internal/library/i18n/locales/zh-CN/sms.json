@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "短信模板内容不能超过1000个字符",
   "sms.template_id_invalid": "短信模板 ID 无效",
   "sms.template_ids_required": "请选择短信模板",
+  "sms.template_in_use": "这个短信模板正被「{feature}」使用，不能删除或停用，请先在那里换成别的模板",
   "sms.template_input_invalid": "短信模板编码、名称或内容无效",
   "sms.template_name_required": "短信模板名称不能为空",
   "sms.template_name_too_long": "短信模板名称不能超过128个字符",

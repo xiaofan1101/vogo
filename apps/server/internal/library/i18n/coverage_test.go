@@ -32,7 +32,7 @@ var keyFamilies = []string{
 	// 操作日志的操作对象类型：按业务交给操作日志的对象类型拼编码，由 service/system/auditlog 的测试检查每个都登记了。
 	"operlog.targets.",
 	// 日志外发的目标类型名、日志种类名和给租户管理员的通知：按类型、种类、事件拼编码，由 service/logforward 的测试检查每个都登记了。
-	"logforward.kinds.", "logforward.types.", "inbox.log_forward_", "encryption.fields.", "inbox.encryption_",
+	"logforward.kinds.", "logforward.types.", "logforward.events.", "inbox.log_forward_", "encryption.fields.", "inbox.encryption_",
 	// 探测步骤和失败原因按编码翻译，由 service/encryption 对照探测结果的取值检查。
 	"encryption.probe_",
 	// 内置开放 API 的默认名称和所属服务名：按接口编码、服务拼编码，由 service/system/openapi 的测试检查每个都登记了。

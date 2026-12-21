@@ -23,6 +23,11 @@ func TestNormalizeTelemetryRouteBoundsCardinalityAndExcludesSensitiveStreams(t *
 		{path: "/api/v1/admin/monitor/info", ok: false},
 		{path: "/api/v1/admin/notice/inbox/stream", ok: false},
 		{path: "/api/v1/health", ok: false},
+		// 所有下载接口和性能诊断页的定时刷新都不计入请求耗时。
+		{path: "/api/v1/admin/export-task/download", ok: false},
+		{path: "/api/v1/admin/attachment/download", ok: false},
+		{path: "/api/v1/admin/platform/backup/download", ok: false},
+		{path: "/api/v1/admin/profiling/list", ok: false},
 		{path: "/admin/user/list", want: "/admin/user/list", ok: true},
 	}
 	for _, test := range tests {

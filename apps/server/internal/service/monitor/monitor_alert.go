@@ -14,6 +14,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/envelope"
@@ -101,6 +102,9 @@ func normalizeMonitorAlertTargets(channels, receivers []string) ([]string, []str
 	}
 	if len(normalizedChannels) == 0 {
 		return nil, nil, monitorAlertInputError("monitor.channel_required")
+	}
+	if len(receivers) == 0 {
+		return nil, nil, monitorAlertInputError("monitor.receiver_required")
 	}
 
 	receiverSeen := map[string]struct{}{}
@@ -239,7 +243,7 @@ func (s *MonitorService) AlertRuleCreate(ctx context.Context, input *model.Monit
 		return 0, err
 	}
 	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, monitorEmailReceivers(receivers)); err != nil {
+		if err := ensureMonitorAlertReceiversTx(ctx, tx, tenantId, receivers); err != nil {
 			return err
 		}
 
@@ -261,12 +265,20 @@ func (s *MonitorService) AlertRuleUpdate(ctx context.Context, input *model.Monit
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	ruleId := input.Id
-	data, receivers, err := prepareMonitorAlertRule(ctx, tenantId, ruleId, &input.MonitorAlertRuleCreateInput)
+	fields := input.MonitorAlertRuleCreateInput
+	if input.KeepReceivers {
+		stored, err := storedMonitorRuleReceivers(ctx, tenantId, ruleId)
+		if err != nil {
+			return 0, err
+		}
+		fields.Receivers = stored
+	}
+	data, receivers, err := prepareMonitorAlertRule(ctx, tenantId, ruleId, &fields)
 	if err != nil {
 		return 0, err
 	}
 	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, monitorEmailReceivers(receivers)); err != nil {
+		if err := ensureMonitorAlertReceiversTx(ctx, tx, tenantId, receivers); err != nil {
 			return err
 		}
 
@@ -423,6 +435,32 @@ func (s *MonitorService) AlertChannelTest(ctx context.Context, channel, receiver
 	return notificationreceiver.MaskMonitorReceiver(receiver), nil
 }
 
+// ensureMonitorAlertReceiversTx 要求邮件接收人是本租户启用用户的邮箱，站内信接收人是本租户启用的用户（和任务中心的告警规则一样）：
+// 填了别的租户或已停用的用户编号，告警站内信就悄悄发不出去。
+func ensureMonitorAlertReceiversTx(ctx context.Context, tx gdb.TX, tenantId string, receivers []string) error {
+	if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, monitorEmailReceivers(receivers)); err != nil {
+		return err
+	}
+	var ids []int64
+	for _, receiver := range receivers {
+		if notificationreceiver.MonitorReceiverChannel(receiver) == "inbox" {
+			id, _ := strconv.ParseInt(receiver, 10, 64)
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantId, Status: consts.StatusEnabled}).WhereIn("id", ids).Fields("id").LockShared().Array()
+	if err != nil {
+		return err
+	}
+	if len(rows) != len(ids) {
+		return monitorAlertInputError("monitor.receiver_user_unavailable")
+	}
+	return nil
+}
+
 // monitorEmailReceivers 返回接收人中的邮箱。
 func monitorEmailReceivers(receivers []string) []string {
 	emails := make([]string, 0, len(receivers))
@@ -477,6 +515,21 @@ func monitorAlertRuleItem(ctx context.Context, row entity.MonitorAlertRule) (mod
 		Threshold: row.Threshold, WindowMinutes: row.WindowMinutes, ConsecutiveHits: row.ConsecutiveHits,
 		CooldownSeconds: row.CooldownSeconds, Channels: jsonStrings(row.Channels), Receivers: masked,
 		SilencedUntil: viewtime.Format(row.SilencedUntil), Status: row.Status, Remark: row.Remark}, nil
+}
+
+// storedMonitorRuleReceivers 读出规则现有的接收人（明文），编辑时沿用。
+func storedMonitorRuleReceivers(ctx context.Context, tenantId string, ruleId int64) ([]string, error) {
+	var row entity.MonitorAlertRule
+	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		return dao.MonitorAlertRule.Ctx(ctx).TX(tx).Fields("id,tenant_id,receivers").Where(do.MonitorAlertRule{Id: ruleId, TenantId: tenantId}).Scan(&row)
+	})
+	if err != nil && !pgmodel.IsNoRows(err) {
+		return nil, err
+	}
+	if row.Id == 0 {
+		return nil, monitorAlertInputError("monitor.rule_not_found")
+	}
+	return decryptMonitorRuleReceivers(ctx, row)
 }
 
 func decryptMonitorRuleReceivers(ctx context.Context, row entity.MonitorAlertRule) ([]string, error) {

@@ -91,17 +91,28 @@ func checkTarget(ctx context.Context, opt options, command string) error {
 		return nil
 	}
 	u, err := url.Parse(opt.dsnBase)
-	if err != nil || u.Scheme != "postgres" || u.Hostname() != "127.0.0.1" || u.User.Username() != "postgres" || (u.Path != "" && u.Path != "/") {
+	// 必须写端口：不写时驱动默认连 5432，那是开发用的数据库。
+	if err != nil || u.Scheme != "postgres" || u.Hostname() != "127.0.0.1" || u.Port() == "" || u.User.Username() != "postgres" || (u.Path != "" && u.Path != "/") {
 		return fmt.Errorf("-dsn-base 必须是 postgres://postgres@127.0.0.1:<端口>，不带库名")
 	}
 	out, err := exec.CommandContext(ctx, "docker", "port", opt.container, "5432/tcp").Output()
 	if err != nil {
 		return fmt.Errorf("查容器 %s 的端口：%w", opt.container, err)
 	}
-	if !strings.Contains(string(out), "127.0.0.1:"+u.Port()) {
+	if !publishesPort(string(out), "127.0.0.1:"+u.Port()) {
 		return fmt.Errorf("容器 %s 没有在 127.0.0.1:%s 上发布 PostgreSQL，拒绝连接", opt.container, u.Port())
 	}
 	return nil
+}
+
+// publishesPort 按行精确比对 docker port 的输出：子串匹配时 1543 也会被 15433 匹配上。
+func publishesPort(output, address string) bool {
+	for _, line := range strings.Split(output, "\n") {
+		if strings.TrimSpace(line) == address {
+			return true
+		}
+	}
+	return false
 }
 
 // initDatabase 按初始化顺序执行 SQL 文件，再装入手工测试数据（样本租户 vogo_test）。
@@ -118,13 +129,21 @@ func initDatabase(ctx context.Context, opt options, db *sql.DB) error {
 	return nil
 }
 
-// createTenant 建一个租户和它的全部分区，一个租户一个事务（一次建很多个会用光锁表）。
+// createTenant 在一个事务里建一个租户和它的全部分区（一次建很多个会用光锁表，所以一个租户一个事务）：
+// 中断时不会留下有租户行、没有分区的半成品，-resume 接着建时也就不会把它算作已建好。
 func createTenant(ctx context.Context, db *sql.DB, id string) error {
-	if _, err := db.ExecContext(ctx, `INSERT INTO public.tenant (id, name, status, archive_status) VALUES ($1, $1, 1, 'active')`, id); err != nil {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
 		return err
 	}
-	_, err := db.ExecContext(ctx, `SELECT public.vogo_create_tenant_partitions($1)`, id)
-	return err
+	defer tx.Rollback() //nolint:errcheck // 提交后再回滚是空操作
+	if _, err := tx.ExecContext(ctx, `INSERT INTO public.tenant (id, name, status, archive_status) VALUES ($1, $1, 1, 'active')`, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `SELECT public.vogo_create_tenant_partitions($1)`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // beginTenantTx 开一个和业务代码一样的租户事务：业务账号（受行级安全约束）、租户号、search_path 落到本租户分区。

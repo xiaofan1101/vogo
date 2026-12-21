@@ -21,6 +21,7 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
+import { useRemoteOptions } from '#/composables/use-remote-options';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
@@ -32,7 +33,6 @@ defineOptions({ name: 'ConfigCenterRelease' });
 const { listExport, setListExport } = useListExport();
 const loading = ref(false);
 const saving = ref(false);
-const apps = ref<ConfigCenterApi.App[]>([]);
 const environments = ref<ConfigCenterApi.Environment[]>([]);
 const releases = ref<ConfigCenterApi.Release[]>([]);
 const exportSelection = useTableExportSelection(() => releases.value.map((row) => row.id));
@@ -110,9 +110,15 @@ const typeMeta = computed<Record<string, { color: string; label: string }>>(() =
   rollback: { color: 'cyan', label: $t('config-center.releases.type.rollback') },
 }));
 
+// 应用下拉先列前 200 个，输入关键字再到后端搜：应用多于 200 个时后面的也能选到。
+const appSearch = useRemoteOptions(async (keyword) => {
+  const result = await getConfigAppsApi({ keyword: keyword || undefined, page: 1, pageSize: 200 });
+  return result.items.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }));
+});
+const appOptions = computed(() => appSearch.optionsWith(filters.appId ? [filters.appId] : []));
+
 async function loadApps() {
-  const result = await getConfigAppsApi({ page: 1, pageSize: 200 });
-  apps.value = result.items;
+  await appSearch.search();
 }
 
 async function loadEnvironments() {
@@ -301,9 +307,11 @@ onMounted(async () => {
             allow-clear
             :placeholder="$t('config-center.common.allApplications')"
             style="width: 230px"
-            :options="
-              apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))
-            "
+            :filter-option="false"
+            :loading="appSearch.loading.value"
+            :options="appOptions"
+            show-search
+            @search="appSearch.search"
           />
         </a-form-item>
         <a-form-item :label="$t('config-center.common.environment')">
@@ -385,12 +393,14 @@ onMounted(async () => {
             },
             {
               key: 'approve',
+              access: 'config-center:release:review',
               label: $t('config-center.releases.approve'),
               visible: Boolean(record.status === 'pending'),
               run: () => openReview(record, true),
             },
             {
               key: 'reject',
+              access: 'config-center:release:review',
               label: $t('config-center.releases.reject'),
               visible: Boolean(record.status === 'pending'),
               danger: true,
@@ -398,6 +408,7 @@ onMounted(async () => {
             },
             {
               key: 'stopGray',
+              access: 'config-center:release:gray',
               label: $t('config-center.releases.stopGray'),
               visible: Boolean(record.releaseType === 'gray' && record.status === 'published'),
               danger: true,
@@ -405,6 +416,7 @@ onMounted(async () => {
             },
             {
               key: 'rollback',
+              access: 'config-center:release:rollback',
               label: $t('config-center.releases.rollbackHere'),
               visible: Boolean(
                 record.releaseType !== 'gray' && ['published', 'stopped'].includes(record.status),

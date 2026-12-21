@@ -272,7 +272,7 @@ func (s *MemberAuthService) smsSend(ctx context.Context, in model.MemberSMSSendI
 		}
 	}
 	publicError := smsservice.SmsPublicMessage(sendErr)
-	finishErr := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	finishErr := withMemberAuthTenant(smsservice.ResultWriteContext(ctx), tenant, func(ctx context.Context, tx gdb.TX) error {
 		if err := pgmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant, Id: logID, Status: "sending"}).Data(do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params), FinishedAt: gtime.Now()}).Update()); err != nil {
 			return err
 		}

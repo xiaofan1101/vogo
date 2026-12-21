@@ -22,8 +22,7 @@
     "unlimited": "不限"
   },
   "status": {
-    "expired": "已過期",
-    "grace": "寬限期"
+    "expired": "已過期"
   },
   "backup": {
     "attempts": "執行次數",
@@ -91,7 +90,11 @@
     "restoreRecords": "還原記錄",
     "restoreNoRecords": "這份備份還沒有還原過",
     "restoreRunning": "還原中",
-    "restoreRenamed": "改了帳號名稱的管理員"
+    "restoreRenamed": "改了帳號名稱的管理員",
+    "types": {
+      "manual": "手動備份",
+      "archive": "刪除前封存"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "上次提交結果未知，將按原請求重試。",
@@ -231,7 +234,10 @@
       "backupDownload": "下載備份",
       "update": "修改租戶資料",
       "maintenance": "設為維護或解除維護",
-      "archive": "刪除前歸檔"
+      "archive": "刪除前歸檔",
+      "cancelProvision": "取消開通",
+      "retryProvision": "重試開通",
+      "memberProfileRestore": "還原會員資料"
     },
     "contact": "聯絡人",
     "daysExpired": "已過期 {days} 天",
@@ -349,7 +355,8 @@
     "temporaryPassword": "臨時密碼",
     "temporaryPasswordOnce": "臨時密碼只會顯示這一次，關閉後無法再次檢視。請立即複製，並透過安全管道交給對方。",
     "copyPassword": "複製密碼",
-    "copiedPassword": "臨時密碼已複製"
+    "copiedPassword": "臨時密碼已複製",
+    "editDetailLoadFailed": "租戶資料沒有讀出來，為免覆蓋聯絡信箱、寬限天數和備註，暫時不能儲存，請關閉後重新開啟"
   },
   "package": {
     "code": "方案代碼",

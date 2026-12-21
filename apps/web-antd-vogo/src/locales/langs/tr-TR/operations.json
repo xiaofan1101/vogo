@@ -175,7 +175,8 @@
       "telemetry_dropped": "Atılan örnek sayısı",
       "cron_failed_count": "Sistem görevi başarısızlık sayısı",
       "queue_backlog_seconds": "Kuyruk birikme süresi (saniye)"
-    }
+    },
+    "receiverKeepHint": "Mevcut alıcıları korumak için boş bırakın; değiştirmek için tüm alıcıları her satıra bir tane ya da virgülle ayırarak yeniden girin"
   },
   "logForward": {
     "title": "Günlük iletme",
@@ -581,7 +582,14 @@
     "templateTitle": "SMS şablonları",
     "variableName": "Değişken adı",
     "variableTitle": "SMS değişkenleri",
-    "variablesJson": "Değişkenler JSON"
+    "variablesJson": "Değişkenler JSON",
+    "statuses": {
+      "queued": "Sırada",
+      "sending": "Gönderiliyor",
+      "sent": "Gönderildi",
+      "failed": "Başarısız",
+      "unknown": "Sonuç bilinmiyor"
+    }
   },
   "docs": {
     "addCategory": "Belge kategorisi ekle",

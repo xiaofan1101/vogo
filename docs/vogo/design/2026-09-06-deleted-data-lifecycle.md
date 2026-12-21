@@ -71,12 +71,12 @@
 | 模块及表 | 处理边界 |
 | --- | --- |
 | `admin_user`、`admin_role`、`admin_menu`、`admin_dept`、`admin_post` | 主记录恢复；权限关联联动；层级、部门用户和岗位使用等独立引用限制删除；超管保护重新校验 |
-| `sys_dict_type`、`sys_dict_data`、`sys_config`、`app_config` | 字典项依赖类型；配置恢复保持当前校验和缓存失效；全局配置保持平台访问边界且不暴露敏感值 |
+| `sys_dict_type`、`sys_dict_data`、`sys_config` | 字典项依赖类型；配置恢复保持当前校验和缓存失效；全局配置保持平台访问边界且不暴露敏感值 |
 | `admin_notice`、`admin_notice_recipient` | 通知与其所属回执按批次处理；恢复不重新投递，不清空原已读状态 |
-| `cms_category`、`cms_article`、`cms_page`、`cms_block` | 分类有有效内容时限制删除；页面有有效区块时限制删除；区块独立软删除，原页面 ID 快照保证恢复归属；slug、父分类、页面归属必须有效 |
+| `cms_category`、`cms_article` | 分类有有效内容时限制删除；slug、父分类、文章所属分类必须有效 |
 | `tenant_member`、`tenant_member_level`、`tenant_member_group`、`tenant_member_menu` | 等级/分组/菜单引用先校验；恢复不修改余额积分、历史流水或旧会话；会员 user_id 永不复用 |
 | `tenant_member_notice`、`tenant_member_notice_recipient` | 通知及回执按删除批次处理；恢复不产生新投递、不复活之前已删除回执 |
-| `sms_template`、`sms_variable` | 校验模板变量与历史引用；恢复不发送短信；发送历史独立保留 |
+| `sms_template` | 校验模板变量与历史引用；恢复不发送短信；发送历史独立保留 |
 | `config_app`、`config_environment`、`config_cluster`、`config_namespace`、`config_namespace_link`、`config_item`、`config_access_key` | 按配置中心层级校验；独立下级默认限制删除；发布快照保持不可变；密钥恢复不得复活已撤销凭证 |
 | `sys_cron`、`monitor_alert_rule`、`monitor_alert_incident` | 定时任务和告警规则恢复为停用，定时任务移出调度器；不补发通知；事件按历史流程处理 |
 | `agent_runtime_environment`、`agent_configuration`、`agent_node` | 环境有有效节点、CA、任务或尚有效注册票据时限制删除；配置按批次联动，恢复后停用并撤销可信执行标记；节点身份走凭证生命周期 |
@@ -86,7 +86,7 @@
 | `sys_attachment`、`sys_export_task` | 外部文件、导出任务及引用检查；对象缺失不可宣称恢复成功；已过期导出需重新生成 |
 | `gen_codes` | 只恢复生成配置；不自动重建代码、菜单或覆盖工作区 |
 | `tenant` | 保留删除前归档、延期清理、完整恢复流程；清理开始后不能仅清空删除标记 |
-| `tenant_package`、`tenant_quota`、`tenant_subscription` | 重新校验租户、套餐、额度和有效期；不额外延长订阅或重算付款 |
+| `tenant_package` | 重新校验套餐；不额外延长租户有效期或重算付款 |
 | `tenant_order`、`tenant_contract`、`tenant_invoice` | 支付、开票、审核和归档状态优先；订单号保留，已进入历史流程的数据禁止通用物理删除 |
 
 没有独立业务页面的关联表不新增页面；从主记录的恢复影响说明中查看。历史表、凭证和专用状态机在原模块展示允许的操作及不允许的原因，不生成一个能操作任意表的接口。

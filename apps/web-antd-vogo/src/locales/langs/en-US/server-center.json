@@ -123,8 +123,8 @@
     "keyVersion": "Key version",
     "keyVersionRequired": "Enter the key version",
     "endpoint": "Dedicated or private endpoint",
-    "endpointHint": "Optional: fill in when using the provider's dedicated KMS or a private endpoint; must start with https://",
-    "kmsCredentialHint": "Access uses the cloud server's role (RAM role, IAM role, etc.) or each SDK's standard environment variables. Credentials are not entered here.",
+    "endpointHint": "Optional: leave empty to use the official default address. Pick an official regional, private-network or FIPS address from the list, or enter a dedicated KMS address starting with https://",
+    "kmsCredentialHint": "Credentials come only from the instance role of the cloud server running Server (AWS IAM role, Alibaba Cloud RAM role, Azure managed identity, and so on). They are not entered here and are not read from environment variables.",
     "kmsDeletionProtectionHint": "Turn on deletion protection for this key at your cloud provider: once the key is disabled or deleted, data encrypted with it can never be decrypted.",
     "fingerprint": "Local master key fingerprint",
     "fingerprintPlaceholder": "Select a local master key",
@@ -231,6 +231,8 @@
       "missingNodes": "Missing nodes",
       "unregisteredHint": "This key was not generated in the admin console and cannot be synced",
       "empty": "No local master keys yet"
-    }
+    },
+    "endpointPlaceholder": "Leave empty for the official default",
+    "endpointCustomWarning": "This is not an official address of the cloud provider. The pre-save self-test sends the cloud server role's credentials to it, so make sure it is a dedicated or private-network KMS you trust"
   }
 }

@@ -53,9 +53,26 @@ function findRegistration(
   return undefined;
 }
 
+const EDITABLE_TAGS = new Set(['INPUT', 'SELECT', 'TEXTAREA']);
+
+/**
+ * 焦点在输入框里、只按了 ⌥（Alt，可以加 Shift）、打出来的是一个字符时，这是在打字，不当快捷键：
+ * 德语等键盘布局在 Mac 上用 ⌥L 打「@」，按 event.code 算出来正好是锁屏的 Alt+KeyL。
+ */
+function isTypingCharacter(event: KeyboardEvent): boolean {
+  if (!event.altKey || event.ctrlKey || event.metaKey || event.key.length !== 1)
+    return false;
+  const target = event.target;
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || EDITABLE_TAGS.has(target.tagName))
+  );
+}
+
 function handleKeydown(event: KeyboardEvent): void {
   // 按住不放的重复事件和输入法组字时的按键不算快捷键；页面里别处已处理的按键也不再处理。
   if (event.repeat || event.isComposing || event.defaultPrevented) return;
+  if (isTypingCharacter(event)) return;
   const combo = comboFromEvent(event, isMacOs());
   if (!combo) return;
   const bindings = currentBindings();

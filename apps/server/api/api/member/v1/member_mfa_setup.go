@@ -6,7 +6,7 @@ import (
 
 // MfaSetupReq 开始绑定验证器：生成新的密钥，确认一次动态码后才开启。
 type MfaSetupReq struct {
-	g.Meta `path:"/member/mfa/setup" method:"post" tags:"会员认证" summary:"开始绑定二次验证"`
+	g.Meta `path:"/member/mfa/setup" method:"post" tags:"会员认证" summary:"开始绑定二次验证" auth:"bearer"`
 }
 
 type MfaSetupRes struct {

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 )
 
 func TestKMSProviderDispatchAndErrorWrapping(t *testing.T) {
@@ -66,21 +68,15 @@ func TestRegionalKMSDecryptorsHonorCanceledContext(t *testing.T) {
 	}{
 		"Alibaba Cloud": {
 			decryptor: decryptAlibaba,
-			config: Config{Region: "cn-hangzhou", AuthMethod: "access_key", Auth: map[string]string{
-				"accessKeyId": "id", "accessKeySecret": "secret",
-			}},
+			config:    Config{Region: "cn-hangzhou"},
 		},
 		"Tencent Cloud": {
 			decryptor: decryptTencent,
-			config: Config{Region: "ap-guangzhou", AuthMethod: "static", Auth: map[string]string{
-				"secretId": "id", "secretKey": "secret",
-			}},
+			config:    Config{Region: "ap-guangzhou"},
 		},
 		"Huawei Cloud": {
 			decryptor: decryptHuawei,
-			config: Config{Region: "ap-southeast-3", AuthMethod: "static", Auth: map[string]string{
-				"accessKey": "id", "secretKey": "secret",
-			}},
+			config:    Config{Region: "ap-southeast-3"},
 		},
 	}
 	for name, test := range tests {
@@ -163,98 +159,19 @@ func TestHuaweiAlgorithmWhitelist(t *testing.T) {
 	}
 }
 
-func TestKMSAuthenticationMethodMatrix(t *testing.T) {
-	valid := []Config{
-		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "static", Auth: map[string]string{"accessKeyId": "id", "secretAccessKey": "secret"}},
-		{Provider: "gcp", KeyID: "projects/p/locations/l/keyRings/r/cryptoKeys/k", AuthMethod: "credentials_json", Auth: map[string]string{"credentialsJson": testServiceAccountCredentialsJSON()}},
-		{Provider: "azure", VaultURL: "https://vault.vault.azure.net", KeyID: "key", AuthMethod: "client_secret", Auth: map[string]string{"tenantId": "tenant", "clientId": "client", "clientSecret": "secret"}},
-		{Provider: "azure", VaultURL: "https://vault.vault.azure.net", KeyID: "key", AuthMethod: "client_certificate", Auth: map[string]string{"tenantId": "tenant", "clientId": "client", "certificatePem": "pem"}},
-		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "access_key", Auth: map[string]string{"accessKeyId": "id", "accessKeySecret": "secret"}},
-		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "sts", Auth: map[string]string{"accessKeyId": "id", "accessKeySecret": "secret", "securityToken": "token"}},
-		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "ram_role_arn", Auth: map[string]string{"accessKeyId": "id", "accessKeySecret": "secret", "roleArn": "role"}},
-		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "static", Auth: map[string]string{"secretId": "id", "secretKey": "secret"}},
-		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "role_arn", Auth: map[string]string{"secretId": "id", "secretKey": "secret", "roleArn": "role"}},
-		{Provider: "huawei", Region: "ap-southeast-3", AuthMethod: "static", Auth: map[string]string{"accessKey": "id", "secretKey": "secret"}},
-	}
-	for _, config := range valid {
-		if err := ValidateTenantConfig(config); err != nil {
-			t.Errorf("valid %s/%s config rejected: %v", config.Provider, config.AuthMethod, err)
-		}
-	}
-	invalid := []Config{
-		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "static", Auth: map[string]string{"accessKeyId": "id"}},
-		{Provider: "gcp", KeyID: "key", AuthMethod: "credentials_json"},
-		{Provider: "azure", VaultURL: "http://insecure.test", KeyID: "key", AuthMethod: "default"},
-		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "unknown"},
-		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "role_arn", Auth: map[string]string{"roleArn": "role"}},
-		{Provider: "huawei", Region: "ap-southeast-3", AuthMethod: "static", Auth: map[string]string{"accessKey": "id"}},
-	}
-	for _, config := range invalid {
-		if err := ValidateTenantConfig(config); err == nil {
-			t.Errorf("invalid %s/%s config accepted", config.Provider, config.AuthMethod)
-		}
-	}
-}
-
-func TestTenantKMSRejectsAmbientServerCredentialsAndCustomResourceLocations(t *testing.T) {
-	unsafe := []Config{
-		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "default"},
-		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "profile", Auth: map[string]string{"profile": "server-admin"}},
-		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "web_identity", Auth: map[string]string{"roleArn": "arn:aws:iam::1:role/a", "tokenFilePath": "/var/run/secrets/token"}},
-		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "assume_role", Auth: map[string]string{"roleArn": "arn:aws:iam::1:role/a"}},
-		{Provider: "aws", Region: "ap-southeast-1", Endpoint: "https://kms.proxy.invalid", AuthMethod: "static", Auth: map[string]string{"accessKeyId": "id", "secretAccessKey": "secret"}},
-		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "static", Auth: map[string]string{"accessKeyId": "id", "secretAccessKey": "secret", "tokenFilePath": "/etc/passwd"}},
-		{Provider: "gcp", KeyID: "projects/p/locations/l/keyRings/r/cryptoKeys/k", AuthMethod: "default"},
-		{Provider: "gcp", KeyID: "projects/p/locations/l/keyRings/r/cryptoKeys/k", AuthMethod: "credentials_json", Auth: map[string]string{"credentialsJson": `{"type":"external_account","credential_source":{"file":"/var/run/token"}}`}},
-		{Provider: "gcp", KeyID: "projects/p/locations/l/keyRings/r/cryptoKeys/k", Endpoint: "https://kms.proxy.invalid", AuthMethod: "credentials_json", Auth: map[string]string{"credentialsJson": testServiceAccountCredentialsJSON()}},
-		{Provider: "azure", VaultURL: "https://tenant.vault.azure.net", KeyID: "key", AuthMethod: "default"},
-		{Provider: "azure", VaultURL: "https://tenant.vault.azure.net", KeyID: "key", AuthMethod: "workload_identity", Auth: map[string]string{"tenantId": "tenant", "clientId": "client", "tokenFilePath": "/var/run/token"}},
-		{Provider: "azure", VaultURL: "https://tenant.vault.azure.net", KeyID: "key", AuthMethod: "managed_identity"},
-		{Provider: "azure", VaultURL: "https://tenant.vault.azure.net", KeyID: "key", AuthMethod: "azure_cli"},
-		{Provider: "azure", VaultURL: "https://attacker.invalid", KeyID: "key", AuthMethod: "client_secret", Auth: map[string]string{"tenantId": "tenant", "clientId": "client", "clientSecret": "secret"}},
-		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "default"},
-		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "oidc_role_arn", Auth: map[string]string{"roleArn": "role", "oidcProviderArn": "provider", "oidcTokenFilePath": "/var/run/token"}},
-		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "ecs_ram_role"},
-		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "credentials_uri", Auth: map[string]string{"credentialsUri": "https://metadata.invalid/credentials"}},
-		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "default"},
-		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "profile"},
-		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "cvm_role"},
-		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "oidc_role_arn", Auth: map[string]string{"providerId": "provider", "webIdentityToken": "token", "roleArn": "role"}},
-		{Provider: "huawei", Region: "ap-southeast-3", AuthMethod: "default"},
-		{Provider: "huawei", Region: "ap-southeast-3", AuthMethod: "profile"},
-		{Provider: "huawei", Region: "ap-southeast-3", AuthMethod: "metadata"},
-		{Provider: "huawei", Region: "ap-southeast-3", AuthMethod: "pod_identity"},
-	}
-	for _, config := range unsafe {
-		if err := ValidateTenantConfig(config); err == nil {
-			t.Errorf("unsafe tenant KMS config was accepted: %s/%s", config.Provider, config.AuthMethod)
-		}
-	}
-}
-
-func testServiceAccountCredentialsJSON() string {
-	return `{"type":"service_account","client_email":"kms@example.iam.gserviceaccount.com","private_key":"pem","token_uri":"https://oauth2.googleapis.com/token"}`
-}
-
-// 修复前 region 只检查非空。阿里云、AWS 等 SDK 把 region 拼进请求域名（如 kms.<region>.aliyuncs.com），
-// 租户管理员填入带域名或路径的值，就能让解密请求连同密文和签名发到别的主机。
+// 部分 SDK 把 region 拼进请求域名：填入带域名或路径的值，就能让加解密请求连同密文和签名发到别的主机。
 func TestKMSRegionMustBeAProviderRegionIdentifier(t *testing.T) {
-	configs := map[string]Config{
-		"aws":     {Provider: "aws", AuthMethod: "static", Auth: map[string]string{"accessKeyId": "id", "secretAccessKey": "secret"}},
-		"alibaba": {Provider: "alibaba", AuthMethod: "access_key", Auth: map[string]string{"accessKeyId": "id", "accessKeySecret": "secret"}},
-		"tencent": {Provider: "tencent", AuthMethod: "static", Auth: map[string]string{"secretId": "id", "secretKey": "secret"}},
-		"huawei":  {Provider: "huawei", AuthMethod: "static", Auth: map[string]string{"accessKey": "id", "secretKey": "secret"}},
-	}
-	for provider, config := range configs {
+	for _, provider := range []string{"aws", "alibaba", "tencent", "huawei"} {
+		config := Config{Provider: provider, KeyID: "key"}
 		for _, region := range []string{"evil.example.com#", "cn-hangzhou.evil.example.com", "cn-north-4/../x", " cn-north-4", "CN-NORTH-4", "local"} {
 			config.Region = region
-			if err := ValidateTenantConfig(config); err == nil {
+			if err := ValidatePlatformConfig(config); err == nil {
 				t.Errorf("%s accepted region %q", provider, region)
 			}
 		}
 		for _, region := range []string{"us-gov-west-1", "cn-shanghai-finance-1", "cn-north-2-gov-1", "ap-guangzhou", "cn-north-4"} {
 			config.Region = region
-			if err := ValidateTenantConfig(config); err != nil {
+			if err := ValidatePlatformConfig(config); err != nil {
 				t.Errorf("%s rejected region %q: %v", provider, region, err)
 			}
 		}
@@ -263,31 +180,50 @@ func TestKMSRegionMustBeAProviderRegionIdentifier(t *testing.T) {
 
 // 修复前华为云 region 不在 SDK 内置列表时 ValueOf 直接 panic，Agent 拉取配置的处理协程随之崩溃。
 func TestHuaweiUnknownRegionIsAnErrorNotAPanic(t *testing.T) {
-	_, err := decryptHuawei(context.Background(), Config{Provider: "huawei", Region: "zz-nowhere-9", AuthMethod: "static",
-		Auth: map[string]string{"accessKey": "id", "secretKey": "secret"}}, []byte("ciphertext"))
-	if err == nil {
-		t.Fatal("an unknown Huawei region must be reported as an error")
+	_, err := decryptHuawei(context.Background(), Config{Provider: "huawei", Region: "zz-nowhere-9"}, []byte("ciphertext"))
+	if err == nil || !strings.Contains(err.Error(), "not supported") {
+		t.Fatalf("an unknown Huawei region must be reported before fetching credentials, got %v", err)
 	}
 }
 
-func TestPlatformDecryptUsesRoleWithoutOpeningTenantAccess(t *testing.T) {
-	original := kmsDecryptors["aws"]
-	t.Cleanup(func() { kmsDecryptors["aws"] = original })
-	count := 0
-	kmsDecryptors["aws"] = func(context.Context, Config, []byte) ([]byte, error) { count++; return []byte("plain"), nil }
-	config := Config{Provider: "aws", Region: "us-east-1", KeyID: "test", Endpoint: "https://kms.example.org"}
-	if _, err := DecryptPlatform(t.Context(), config, []byte("wrapped")); err != nil {
+// Google Cloud KMS 走 gRPC：配置里的 https 地址要换成「主机:端口」才能拨号，没写端口时补 443。
+func TestGCPGRPCEndpointUsesHostAndPort(t *testing.T) {
+	cases := map[string]string{
+		"https://cloudkms.googleapis.com":               "cloudkms.googleapis.com:443",
+		"https://cloudkms.us-east1.rep.googleapis.com/": "cloudkms.us-east1.rep.googleapis.com:443",
+		"https://kms.private.example.com:8443":          "kms.private.example.com:8443",
+	}
+	for endpoint, want := range cases {
+		if got := gcpGRPCEndpoint(endpoint); got != want {
+			t.Errorf("gcpGRPCEndpoint(%q) = %q, want %q", endpoint, got, want)
+		}
+	}
+}
+
+// 平台主密钥只用 Server 所在云服务器的实例角色：环境变量里放着访问密钥也不用（Server 不读环境变量）。
+func TestPlatformKMSUsesOnlyTheInstanceRole(t *testing.T) {
+	t.Setenv("AWS_ACCESS_KEY_ID", "AKIAENVIRONMENT")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "environment-secret")
+	t.Setenv("ALIBABA_CLOUD_ACCESS_KEY_ID", "environment-id")
+	t.Setenv("ALIBABA_CLOUD_ACCESS_KEY_SECRET", "environment-secret")
+	t.Setenv("AZURE_CLIENT_SECRET", "environment-secret")
+
+	awsConfig := loadAWSKMSConfig(Config{KeyID: "arn:aws:kms:eu-west-1:111122223333:key/k"})
+	if awsConfig.Credentials != awsInstanceRoleCredentials() || awsConfig.Region != "eu-west-1" {
+		t.Fatalf("AWS KMS must use the instance role and the key ARN region, got region %q", awsConfig.Region)
+	}
+	alibaba, err := alibabaKMSCredential()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Decrypt(t.Context(), config, []byte("wrapped")); err == nil {
-		t.Fatal("tenant must not use platform identity")
+	if kind := alibaba.GetType(); kind == nil || *kind != "ecs_ram_role" {
+		t.Fatalf("Alibaba Cloud KMS credential type = %v, want ecs_ram_role", kind)
 	}
-	config.Endpoint = ""
-	if _, err := Decrypt(t.Context(), config, []byte("wrapped")); err == nil {
-		t.Fatal("tenant must not use role with default endpoint")
+	azure, err := azureKMSCredential()
+	if err != nil {
+		t.Fatal(err)
 	}
-	config.AuthMethod = "static"
-	if _, err := DecryptPlatform(t.Context(), config, []byte("wrapped")); err == nil || count != 1 {
-		t.Fatal("explicit credentials must not reach platform client")
+	if _, ok := azure.(*azidentity.ManagedIdentityCredential); !ok {
+		t.Fatalf("Azure Key Vault credential = %T, want a managed identity", azure)
 	}
 }

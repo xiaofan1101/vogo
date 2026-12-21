@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "サポートされていないタスク Agent のメッセージ種類です",
   "agent.template_target_read_failed": "{target} の Agent テンプレートの読み込みに失敗しました。サーバーのテンプレートディレクトリ、ファイル権限、テンプレートの完全性を確認してください",
   "agent.template_target_unavailable": "{target} の Agent テンプレートがまだデプロイされていないか、利用できません。先にこのターゲットのテンプレートをビルドしてアップロードしてください",
-  "agent.template_target_unreadable": "{target} の Agent テンプレートがまだデプロイされていないか、読み取れません。サーバーのテンプレートディレクトリ、ファイル権限、テンプレートの完全性を確認してください",
   "agent.tenant_context_missing": "テナントコンテキストがありません",
   "agent.tenant_not_found": "テナントが存在しません",
   "agent.tenant_required": "テナントを選択してください",

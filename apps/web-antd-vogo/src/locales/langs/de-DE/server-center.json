@@ -123,8 +123,8 @@
     "keyVersion": "Schlüsselversion",
     "keyVersionRequired": "Bitte geben Sie die Schlüsselversion ein",
     "endpoint": "Dedizierte oder interne Adresse",
-    "endpointHint": "Optional: Bei Verwendung eines dedizierten KMS oder einer internen Adresse des Cloud-Anbieters angeben; muss mit https:// beginnen",
-    "kmsCredentialHint": "Für den Zugriff werden die Rolle des Cloud-Servers (RAM-Rolle, IAM-Rolle usw.) oder die Standard-Umgebungsvariablen des jeweiligen SDK verwendet; Anmeldedaten werden hier nicht eingegeben.",
+    "endpointHint": "Optional: Leer lassen, um die offizielle Standardadresse zu verwenden. Wählen Sie eine offizielle regionale, interne oder FIPS-Adresse aus der Liste oder geben Sie eine dedizierte KMS-Adresse ein, die mit https:// beginnt",
+    "kmsCredentialHint": "Die Zugangsdaten stammen nur aus der Instanzrolle des Cloud-Servers, auf dem Server läuft (AWS-IAM-Rolle, Alibaba-Cloud-RAM-Rolle, Azure Managed Identity usw.). Sie werden hier nicht eingetragen und nicht aus Umgebungsvariablen gelesen.",
     "kmsDeletionProtectionHint": "Aktivieren Sie beim Cloud-Anbieter den Löschschutz für diesen Schlüssel: Wird der Schlüssel deaktiviert oder gelöscht, können damit verschlüsselte Daten nie wieder entschlüsselt werden.",
     "fingerprint": "Fingerabdruck des lokalen Hauptschlüssels",
     "fingerprintPlaceholder": "Bitte wählen Sie einen lokalen Hauptschlüssel aus",
@@ -231,6 +231,8 @@
       "missingNodes": "Fehlende Knoten",
       "unregisteredHint": "Dieser Schlüssel wurde nicht in der Verwaltung erzeugt und kann nicht synchronisiert werden",
       "empty": "Noch keine lokalen Hauptschlüssel"
-    }
+    },
+    "endpointPlaceholder": "Leer für die offizielle Standardadresse",
+    "endpointCustomWarning": "Dies ist keine offizielle Adresse des Cloud-Anbieters. Der Selbsttest vor dem Speichern sendet die Anmeldedaten der Cloud-Server-Rolle an diese Adresse. Stellen Sie sicher, dass es sich um ein vertrauenswürdiges dediziertes oder internes KMS handelt"
   }
 }

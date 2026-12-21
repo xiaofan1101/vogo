@@ -181,3 +181,24 @@ func TestUserImportTreatsInvisibleDepartmentsAsMissingPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 用户名区分大小写，和数据库唯一约束、单个新增账号一致：同一个文件里的 Alice 和 alice 都能导入，完全相同的第二行报重复。
+func TestUserImportTreatsUsernamesCaseSensitivelyPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		username := fmt.Sprintf("Import_%d", snowflake.GenID())
+		csv := strings.Join([]string{
+			"username,password,real_name",
+			username + ",Passw0rd!x,大写",
+			strings.ToLower(username) + ",Passw0rd!x,小写",
+			username + ",Passw0rd!x,重复",
+		}, "\n")
+		result, err := Default().ImportCSV(ctx, strings.NewReader(csv))
+		if err != nil {
+			return err
+		}
+		if result.Imported != 2 || result.Failed != 1 {
+			t.Fatalf("import result = %+v, want the two spellings imported and the exact repeat refused", result)
+		}
+		return nil
+	})
+}

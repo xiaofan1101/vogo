@@ -42,6 +42,9 @@ func configCenterError(key string, params ...i18n.Params) error {
 // configReleaseReviewPermission 是审批配置发布的按钮权限，关闭环境审批同样要求它。
 const configReleaseReviewPermission = "config-center:release:review"
 
+// configNamespaceManagePermission 是新建、修改、删除命名空间的权限，跨环境同步要新建目标命名空间时也要它。
+const configNamespaceManagePermission = "config-center:namespace:manage"
+
 // configCenterPermissionError 创建缺少权限的报错；key 是翻译表里的编码（config_center.*）。
 func configCenterPermissionError(key string) error {
 	return inputerror.New(consts.CodeNoPermission, key)

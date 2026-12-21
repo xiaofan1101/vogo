@@ -98,7 +98,7 @@ func (s *TenantSubscriptionService) Overview(ctx context.Context) (*model.Tenant
 		TenantId: tenant.Id, TenantName: tenant.Name,
 		PackageId: pkg.Id, PackageName: pkg.Name, MonthlyPriceCents: pkg.MonthlyPriceCents, Currency: "CNY",
 		Modules: modules, Status: tenant.Status, GraceDays: tenant.GraceDays,
-		ReadOnly: tenant.Status == consts.TenantStatusExpired || tenant.Status == consts.TenantStatusGrace,
+		ReadOnly: tenant.Status == consts.TenantStatusExpired,
 		Quotas:   quotas, PendingRenewal: pending, OfflinePaymentInstruction: instruction,
 	}
 	applySubscriptionLifecycle(overview, tenant, time.Now().UTC())
@@ -116,8 +116,6 @@ func applySubscriptionLifecycle(overview *model.TenantSubscriptionOverview, tena
 		overview.Lifecycle = model.TenantLifecycleDisabled
 	case consts.TenantStatusExpired:
 		overview.Lifecycle = model.TenantLifecycleExpired
-	case consts.TenantStatusGrace:
-		overview.Lifecycle = model.TenantLifecycleGrace
 	default:
 		overview.Lifecycle = model.TenantLifecycleActive
 	}
@@ -132,7 +130,8 @@ func applySubscriptionLifecycle(overview *model.TenantSubscriptionOverview, tena
 		days = int(math.Ceil(remaining.Hours() / 24))
 	}
 	overview.RemainingDays = &days
-	if tenant.Status == consts.TenantStatusGrace {
+	// 已过期的租户只读，到期时间加宽限天数之后由到期任务停用：显示这个时间，让租户知道还剩多久。
+	if tenant.Status == consts.TenantStatusExpired {
 		overview.GraceEndsAt = expireAt.AddDate(0, 0, tenant.GraceDays).Format(time.RFC3339)
 	}
 	// 状态仍是正常、但 7 天内到期（或到期任务还没来得及改状态）时显示「即将到期」。

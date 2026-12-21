@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "SMS 템플릿 내용은 1000자를 초과할 수 없습니다.",
   "sms.template_id_invalid": "SMS 템플릿 ID가 유효하지 않습니다.",
   "sms.template_ids_required": "SMS 템플릿을 선택하세요.",
+  "sms.template_in_use": "이 SMS 템플릿은 '{feature}'에서 사용 중이라 삭제하거나 비활성화할 수 없습니다. 먼저 그곳에서 다른 템플릿으로 바꾸세요",
   "sms.template_input_invalid": "SMS 템플릿 코드, 이름 또는 내용이 유효하지 않습니다.",
   "sms.template_name_required": "SMS 템플릿 이름을 입력하세요.",
   "sms.template_name_too_long": "SMS 템플릿 이름은 128자를 초과할 수 없습니다.",

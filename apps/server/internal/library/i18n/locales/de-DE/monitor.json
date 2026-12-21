@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "Das Format des Alarmempfängers ist ungültig.",
   "monitor.receiver_required": "Bitte geben Sie einen Alarmempfänger ein.",
   "monitor.receiver_too_long": "Ein Alarmempfänger darf höchstens 2048 Zeichen lang sein.",
+  "monitor.receiver_user_unavailable": "Der empfangende Benutzer existiert nicht oder ist deaktiviert.",
   "monitor.receivers_too_many": "Jede Alarmregel kann höchstens 20 Empfänger haben.",
   "monitor.redis_unavailable": "Verbindung zu Redis fehlgeschlagen.",
   "monitor.rule_ids_required": "Bitte wählen Sie Alarmregeln aus.",

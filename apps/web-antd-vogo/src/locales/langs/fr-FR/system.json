@@ -597,7 +597,6 @@
       "active": "Normal",
       "expiring": "Expiration proche",
       "expired": "Expiré (lecture seule)",
-      "grace": "Période de grâce (lecture seule)",
       "disabled": "Désactivé"
     },
     "readOnlyHint": "Le locataire est actuellement en lecture seule : vous pouvez uniquement consulter les données, exporter toutes les données et demander un renouvellement ; l'accès normal est rétabli après confirmation de l'encaissement par la plateforme.",

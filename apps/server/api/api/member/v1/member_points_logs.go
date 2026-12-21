@@ -5,7 +5,7 @@ import (
 )
 
 type PointsLogsReq struct {
-	g.Meta `path:"/member/points/logs" method:"get" tags:"会员中心" summary:"获取积分流水"`
+	g.Meta `path:"/member/points/logs" method:"get" tags:"会员中心" summary:"获取积分流水" auth:"bearer"`
 	PageParams
 }
 

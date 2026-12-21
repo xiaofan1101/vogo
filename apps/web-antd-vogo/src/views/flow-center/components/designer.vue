@@ -332,7 +332,10 @@ function useVersion(config: FlowConfig) {
                   <a-radio-group
                     v-model:value="step.assigneeType"
                     :options="
-                      ['users', 'roles', 'initiator'].map((value) => ({ value, label: t(value) }))
+                      (step.kind === 'approval'
+                        ? ['users', 'roles']
+                        : ['users', 'roles', 'initiator']
+                      ).map((value) => ({ value, label: t(value) }))
                     "
                   />
                 </a-form-item>

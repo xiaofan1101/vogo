@@ -3,7 +3,6 @@
   "tenancy.resolve_failed": "Não foi possível identificar o locatário.",
   "tenancy.tenant_disabled": "O locatário está desativado.",
   "tenancy.tenant_expired": "O locatário expirou. Renove-o antes de continuar.",
-  "tenancy.tenant_grace": "O locatário está no período de carência. Renove-o o quanto antes.",
   "tenancy.tenant_id_invalid": "O ID do locatário só pode conter letras minúsculas, números e sublinhados, com 1 a 32 caracteres.",
   "tenancy.tenant_mismatch": "O identificador do locatário não corresponde às credenciais de login.",
   "tenancy.tenant_in_maintenance": "Este locatário está em manutenção: você pode ver os dados, mas não alterá-los."

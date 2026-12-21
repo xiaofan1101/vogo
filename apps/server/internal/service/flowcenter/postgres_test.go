@@ -659,6 +659,18 @@ func TestFlowTransferRejectWithdrawAndRevisionPostgres(t *testing.T) {
 			return e
 		}
 		task := detail.PendingTasks[0]
+		// 接收人没有办理权限时不能转交：任务到了他手里也办不了。
+		noHandler := fm.ActionInput{ID: id, TaskID: task.ID, Revision: detail.Instance.Revision, Action: "transfer", Comment: "转交测试", TargetUserID: f.outsider, RequestKey: fmt.Sprint("transfer_denied_", id)}
+		// 测试里所有操作并在同一个事务里，被拒的转交写到一半的内容要用保存点退掉（实际请求有自己的事务，整体回滚）。
+		if e = tx.SavePoint("transfer_denied"); e != nil {
+			return e
+		}
+		if message, _ := inputerror.Message(New().Act(reviewer, noHandler)); message.Key != "flow.target_cannot_handle" {
+			return fmt.Errorf("transferring to a user without flow:task:handle must be refused, got %q", message.Key)
+		}
+		if e = tx.RollbackTo("transfer_denied"); e != nil {
+			return e
+		}
 		// 转交目标不能是发起人；给夹具外的用户授予办理权限后转交给他。
 		if _, e = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: "default", UserId: f.outsider, RoleId: f.role}).Insert(); e != nil {
 			return e
@@ -802,6 +814,14 @@ func TestFlowDelegationEditUsesTheRevisionPostgres(t *testing.T) {
 			return e
 		}
 		starts, ends = window(48)
+		// 被委托人没有办理权限时不能委托；授予权限后再改成委托给他。
+		denied := New().UpdateDelegation(dc, fm.Delegation{DelegateID: f.outsider, StartsAt: starts, EndsAt: ends, Enabled: true, Revision: 1})
+		if message, _ := inputerror.Message(denied); message.Key != "flow.target_cannot_handle" {
+			return fmt.Errorf("delegating to a user without flow:task:handle must be refused, got %v", denied)
+		}
+		if _, e = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: "default", UserId: f.outsider, RoleId: f.role}).Insert(); e != nil {
+			return e
+		}
 		if e = New().UpdateDelegation(dc, fm.Delegation{DelegateID: f.outsider, StartsAt: starts, EndsAt: ends, Enabled: true, Revision: 1}); e != nil {
 			return fmt.Errorf("editing the delegation: %w", e)
 		}
@@ -832,6 +852,104 @@ func TestFlowDelegationEditUsesTheRevisionPostgres(t *testing.T) {
 		}
 		if !delegated {
 			return fmt.Errorf("the reviewer's task did not go to the edited delegate %d: %+v", f.outsider, d.Tasks)
+		}
+		return nil
+	})
+}
+
+// 并发的两次提交都通过了先查后写的检查时，后到的一次撞上唯一约束：要提示「编码已存在」「该业务编号已有进行中的流程」，
+// 不能把数据库原始报错当成服务器错误抛出去。这里直接撞约束，核对报错能认出约束名（分区上的索引名和父表一致）。
+func TestFlowUniqueConflictsBecomeReadableErrorsPostgres(t *testing.T) {
+	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		code := fmt.Sprintf("test.%d", snowflake.GenID())
+		create := func() error {
+			c := validConfig()
+			c.Steps[0].UserIDs = []string{fmt.Sprint(f.reviewer)}
+			_, e := New().CreateDefinition(ctx, fm.DefinitionCreateInput{Code: code, Name: "重复编码", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
+			return e
+		}
+		if e := create(); e != nil {
+			return e
+		}
+		// 撞约束后事务就中止了，用保存点退回去，后面的检查接着用这个事务。
+		if e := tx.SavePoint("duplicate_code"); e != nil {
+			return e
+		}
+		if message, _ := inputerror.Message(create()); message.Key != "flow.definition_code_exists" {
+			return fmt.Errorf("a duplicate definition code must say the code exists, got %q", message.Key)
+		}
+		if e := tx.RollbackTo("duplicate_code"); e != nil {
+			return e
+		}
+
+		id, e := makeDefinition(ctx, f, "any")
+		if e != nil {
+			return e
+		}
+		instance := func() error {
+			return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+				iid := snowflake.GenID()
+				_, e := tx.ExecContext(ctx, `INSERT INTO shared.flow_instance (id, tenant_id, definition_id, version_id, version, flow_name, number, title,
+					initiator_id, initiator_name, business_key, request_key, request_hash, status, form_data, config_snapshot)
+					VALUES ($1, 'default', $2, 1, 1, '并发', $3, '并发发起', 1, '发起人', 'ORDER-1', $3, 'hash', 'running', '{}', '{}')`,
+					iid, id, fmt.Sprintf("FLOW-%d", iid))
+				return e
+			})
+		}
+		if e := instance(); e != nil {
+			return e
+		}
+		if got := uniqueConstraint(instance()); got != flowInstanceBusinessActiveIndex {
+			return fmt.Errorf("a second running instance for the same business key must hit %s, got %q", flowInstanceBusinessActiveIndex, got)
+		}
+		return nil
+	})
+}
+
+// 发起人不能审批自己的申请：审批节点按指定用户分到发起人时跳过他，只留其他处理人；只剩发起人时节点阻塞，
+// 不会出现发起人在或签模式下自己点同意就通过。
+func TestFlowNeverAssignsTheInitiatorToApproveOwnRequestPostgres(t *testing.T) {
+	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		start := func(userIDs ...int64) (fm.Detail, error) {
+			c := validConfig()
+			c.Steps[0].Mode = "any"
+			c.Steps[0].UserIDs = nil
+			for _, id := range userIDs {
+				c.Steps[0].UserIDs = append(c.Steps[0].UserIDs, fmt.Sprint(id))
+			}
+			id, e := New().CreateDefinition(ctx, fm.DefinitionCreateInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: "自审", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
+			if e != nil {
+				return fm.Detail{}, e
+			}
+			if e = New().Publish(ctx, id, 1); e != nil {
+				return fm.Detail{}, e
+			}
+			instance, e := startFixture(ctx, id)
+			if e != nil {
+				return fm.Detail{}, e
+			}
+			return New().Detail(ctx, instance)
+		}
+		mixed, e := start(f.actor, f.reviewer)
+		if e != nil {
+			return e
+		}
+		// Detail 的 PendingTasks 只列查看人自己的待办，这里按全部任务核对处理人。
+		var assignees []int64
+		for _, task := range mixed.Tasks {
+			if task.Kind == "approval" && task.Status == "pending" {
+				assignees = append(assignees, task.AssigneeID)
+			}
+		}
+		if len(assignees) != 1 || assignees[0] != f.reviewer {
+			return fmt.Errorf("the initiator must be skipped, pending approval assignees = %v", assignees)
+		}
+		onlyInitiator, e := start(f.actor)
+		if e != nil {
+			return e
+		}
+		if onlyInitiator.Instance.Status != "blocked" {
+			return fmt.Errorf("a node assigned only to the initiator must block, got status %s", onlyInitiator.Instance.Status)
 		}
 		return nil
 	})

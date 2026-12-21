@@ -120,6 +120,10 @@ func validateConfig(c fm.Config) error {
 				return invalid("flow.assignee_roles_required")
 			}
 		case "initiator":
+			// 发起人不能审批自己的申请：「发起人」只能用在抄送节点（把结果抄送给发起人）。
+			if s.Kind == "approval" {
+				return invalid("flow.initiator_cannot_approve")
+			}
 		default:
 			return invalid("flow.assignee_type_unsupported")
 		}

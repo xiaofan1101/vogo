@@ -141,9 +141,6 @@ func validateJobInput(input jobmodel.JobCreateInput) error {
 	default:
 		return inputError("job.misfire_policy_invalid")
 	}
-	if input.Timezone == "" {
-		input.Timezone = "Asia/Shanghai"
-	}
 	seenDependencies := make(map[int64]struct{}, len(input.Dependencies))
 	for _, dependency := range input.Dependencies {
 		if dependency.JobId <= 0 {

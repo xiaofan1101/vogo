@@ -5,7 +5,7 @@ import (
 )
 
 type NotificationsReq struct {
-	g.Meta        `path:"/notifications/v2" method:"get" tags:"配置中心客户端" summary:"长轮询配置变更"`
+	g.Meta        `path:"/notifications/v2" method:"get" tags:"配置中心客户端" summary:"长轮询配置变更" auth:"bearer"`
 	AppId         string `json:"appId" v:"required|max-length:64#config_center.client_app_id_required|config_center.client_app_id_too_long"`
 	Cluster       string `json:"cluster" d:"default" v:"max-length:64#config_center.client_cluster_too_long"`
 	DataCenter    string `json:"dataCenter" v:"max-length:64#config_center.client_data_center_too_long"`

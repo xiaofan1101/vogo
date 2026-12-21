@@ -145,13 +145,14 @@ async function showDetail(record: MonitorOperationsApi.AlertIncidentItem) {
 async function acknowledge(record: MonitorOperationsApi.AlertIncidentItem) {
   await acknowledgeAlertIncidentApi([record.id]);
   await refresh();
-  if (detail.value?.id === record.id) await showDetail(record);
+  // 只在详情还开着、看的正是这条事件时刷新详情；关掉的详情不重新打开。
+  if (detailOpen.value && detail.value?.id === record.id) await showDetail(record);
 }
 
 async function resolve(record: MonitorOperationsApi.AlertIncidentItem) {
   await resolveAlertIncidentApi(record.id);
   await refresh();
-  if (detail.value?.id === record.id) await showDetail(record);
+  if (detailOpen.value && detail.value?.id === record.id) await showDetail(record);
 }
 
 const {

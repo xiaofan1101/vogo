@@ -34,6 +34,7 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useRemoteOptions } from '#/composables/use-remote-options';
 import {
   useTableBatchSelection,
   useTableExportSelection,
@@ -72,7 +73,6 @@ let recipientRequest = 0;
 const recipientsOpen = ref(false);
 const rows = ref<MemberApi.NoticeItem[]>([]);
 const groups = ref<MemberApi.GroupItem[]>([]);
-const members = ref<MemberApi.MemberItem[]>([]);
 const recipients = ref<MemberApi.NoticeRecipientItem[]>([]);
 const recipientSelection = useTableExportSelection(() =>
   recipients.value.map((row) => row.memberId),
@@ -97,11 +97,24 @@ const form = reactive({
 const { hasAccessByCodes } = useAccess();
 // 发布、撤回和修改已发布的通知都要求“发布会员通知”权限：没有权限时状态不可改，已发布的通知不能编辑。
 const canPublish = computed(() => hasAccessByCodes(['member:notice:publish']));
+// 指定会员时先列前 100 个，输入关键字再到后端搜：会员多于 100 个时后面的也能选到。
+const memberSearch = useRemoteOptions(async (keyword) => {
+  const data = await getMemberListApi({
+    keyword: keyword || undefined,
+    page: 1,
+    pageSize: 100,
+    status: 1,
+  });
+  return data.items.map((item) => ({ label: `${item.username} (${item.userId})`, value: item.id }));
+});
 const targetOptions = computed(() =>
   form.targetType === 'groups'
     ? groups.value.map((item) => ({ label: item.name, value: item.id }))
-    : members.value.map((item) => ({ label: `${item.username} (${item.userId})`, value: item.id })),
+    : memberSearch.optionsWith(form.targetIds),
 );
+function searchTargets(keyword: string) {
+  if (form.targetType === 'members') void memberSearch.search(keyword);
+}
 const columns = computed(() => [
   {
     fixed: 'left' as const,
@@ -183,12 +196,11 @@ const recipientColumns = computed(() => [
 ]);
 
 async function loadOptions() {
-  const [groupData, memberData] = await Promise.all([
+  const [groupData] = await Promise.all([
     getMemberGroupListApi({ page: 1, pageSize: 100, status: 1 }),
-    getMemberListApi({ page: 1, pageSize: 100, status: 1 }),
+    memberSearch.search(),
   ]);
   groups.value = groupData.items;
-  members.value = memberData.items;
 }
 
 async function loadData() {
@@ -523,9 +535,12 @@ function moreActions(record: MemberApi.NoticeItem) {
             >
               <a-select
                 v-model:value="form.targetIds"
+                :filter-option="form.targetType === 'members' ? false : undefined"
+                :loading="form.targetType === 'members' && memberSearch.loading.value"
                 :options="targetOptions"
                 mode="multiple"
                 option-filter-prop="label"
+                @search="searchTargets"
               />
             </a-form-item>
             <a-form-item

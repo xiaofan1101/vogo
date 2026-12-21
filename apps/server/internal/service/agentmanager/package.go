@@ -479,18 +479,6 @@ func readAgentTemplate(ctx context.Context, name string) ([]byte, error) {
 	return content, err
 }
 
-func requireAgentPackageTemplate(ctx context.Context, targetOS, targetArch string) ([]byte, error) {
-	name, err := agentTemplateFileName(agentmodel.AgentTypeTask, targetOS, targetArch)
-	if err != nil {
-		return nil, err
-	}
-	content, _, err := inspectAgentTemplate(ctx, name)
-	if err != nil {
-		return nil, adminBusinessError("agent.template_target_unreadable", packageTargetParams(targetOS, targetArch))
-	}
-	return content, nil
-}
-
 func inspectAgentTemplate(ctx context.Context, name string) ([]byte, string, error) {
 	path, _, reason, err := validatedAgentTemplatePath(ctx, name)
 	if err != nil {

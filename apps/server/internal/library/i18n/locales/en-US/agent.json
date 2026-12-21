@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "The task Agent message type is not supported.",
   "agent.template_target_read_failed": "Failed to read the Agent template for {target}. Check the server template directory, file permissions, and template integrity.",
   "agent.template_target_unavailable": "The Agent template for {target} is not deployed or is unavailable. Build and upload the template for this target first.",
-  "agent.template_target_unreadable": "The Agent template for {target} is not deployed or cannot be read. Check the server template directory, file permissions, and template integrity.",
   "agent.tenant_context_missing": "Tenant context is missing.",
   "agent.tenant_not_found": "The tenant does not exist.",
   "agent.tenant_required": "Choose a tenant.",

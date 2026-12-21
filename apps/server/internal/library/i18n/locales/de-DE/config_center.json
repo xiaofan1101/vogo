@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "Das Synchronisierungsziel oder die ID eines Konfigurationseintrags ist ungültig.",
   "config_center.sync_item_limit": "Sie können höchstens 5000 Konfigurationseinträge auf einmal synchronisieren.",
   "config_center.sync_items_partially_not_found": "Einige Quell-Konfigurationseinträge existieren nicht.",
+  "config_center.sync_namespace_create_forbidden": "Die Zielumgebung hat diesen Namespace nicht; die Synchronisierung müsste ihn anlegen, aber Sie dürfen keine Namespaces verwalten",
   "config_center.sync_no_items": "Der Quell-Namespace enthält keine Konfigurationseinträge, die synchronisiert werden können.",
   "config_center.sync_secret_denied": "Die ausgewählten Konfigurationen enthalten vertrauliche Konfigurationen. Zum Synchronisieren in andere Umgebungen ist die Berechtigung „Verschlüsselte Konfiguration ausliefern“ erforderlich.",
   "config_center.sync_strategy_invalid": "Die Synchronisierungsstrategie muss cover oder ignore sein.",

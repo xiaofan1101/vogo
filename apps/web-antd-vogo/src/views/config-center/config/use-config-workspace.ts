@@ -109,36 +109,46 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     }
   }
 
+  // 环境、集群、命名空间的加载都先记下发起时选中的上级，响应回来时上级已经换了就丢掉：快速切换时晚到的旧结果
+  // 会把当前集群、命名空间改回旧环境的，界面显示新环境，实际编辑的却是旧环境。
   async function loadEnvironments() {
-    if (!selectedAppId.value) {
+    const appId = selectedAppId.value;
+    if (!appId) {
       environments.value = [];
       return;
     }
-    const result = await getConfigEnvironmentsApi(selectedAppId.value);
+    const result = await getConfigEnvironmentsApi(appId);
+    if (appId !== selectedAppId.value) return;
     environments.value = result.items;
     if (!environments.value.some((item) => item.id === selectedEnvironmentId.value))
       selectedEnvironmentId.value = environments.value[0]?.id;
   }
 
   async function loadClusters() {
-    if (!selectedEnvironmentId.value) {
+    const environmentId = selectedEnvironmentId.value;
+    if (!environmentId) {
       clusters.value = [];
       return;
     }
-    const result = await getConfigClustersApi(selectedEnvironmentId.value);
+    const result = await getConfigClustersApi(environmentId);
+    if (environmentId !== selectedEnvironmentId.value) return;
     clusters.value = result.items;
     if (!clusters.value.some((item) => item.id === selectedClusterId.value))
       selectedClusterId.value = clusters.value[0]?.id;
   }
 
   async function loadNamespaces() {
-    if (!selectedClusterId.value) {
+    const clusterId = selectedClusterId.value;
+    if (!clusterId) {
       namespaces.value = [];
       return;
     }
-    const namespaceResult = await getConfigNamespacesApi(selectedClusterId.value);
+    const [namespaceResult, linkResult] = await Promise.all([
+      getConfigNamespacesApi(clusterId),
+      getNamespaceLinksApi(clusterId),
+    ]);
+    if (clusterId !== selectedClusterId.value) return;
     namespaces.value = namespaceResult.items;
-    const linkResult = await getNamespaceLinksApi(selectedClusterId.value);
     links.value = linkResult.items;
     if (!namespaces.value.some((item) => item.id === selectedNamespaceId.value)) {
       selectedNamespaceId.value = namespaces.value[0]?.id;

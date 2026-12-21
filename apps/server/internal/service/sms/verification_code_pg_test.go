@@ -179,3 +179,16 @@ func TestNoticeUsesFixedTenantTemplateAndRecipientLocalePostgres(t *testing.T) {
 		t.Fatal("variable template must be rejected")
 	}
 }
+
+// 短信已经交给服务商、结果回来前客户端断开（请求被取消）：发送结果照样写回，记录不能一直停在「发送中」。
+func TestVerificationCodeSMSRecordsTheResultAfterTheClientLeavesPostgres(t *testing.T) {
+	ctx, tenantID := newPasswordResetSmsTenant(t)
+	provider := installFakeSmsProvider(t)
+	request, cancel := context.WithCancel(ctx)
+	defer cancel()
+	provider.beforeResult = cancel
+	_ = SendVerificationCode(request, tenantID, "pwreset", PasswordResetTemplateCode, smsTestPhone, passwordResetCode)
+	if record := passwordResetSendLog(t, tenantID); record["status"].String() != "sent" {
+		t.Fatalf("the send log is %s after the client left, want sent", record["status"])
+	}
+}

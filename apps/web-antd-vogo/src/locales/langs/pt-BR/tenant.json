@@ -22,8 +22,7 @@
     "unlimited": "Ilimitado"
   },
   "status": {
-    "expired": "Expirado",
-    "grace": "Período de carência"
+    "expired": "Expirado"
   },
   "backup": {
     "attempts": "Tentativas",
@@ -91,7 +90,11 @@
     "restoreRecords": "Histórico de restaurações",
     "restoreNoRecords": "Este backup ainda não foi restaurado.",
     "restoreRunning": "Restaurando",
-    "restoreRenamed": "Administradores renomeados"
+    "restoreRenamed": "Administradores renomeados",
+    "types": {
+      "manual": "Backup manual",
+      "archive": "Arquivo antes da exclusão"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "O resultado do envio anterior é desconhecido. A nova tentativa usará a solicitação de reembolso original.",
@@ -231,7 +234,10 @@
       "backupDownload": "Baixou backup",
       "update": "Editou os dados do locatário",
       "maintenance": "Iniciar ou encerrar manutenção",
-      "archive": "Arquivo anterior à exclusão"
+      "archive": "Arquivo anterior à exclusão",
+      "cancelProvision": "Cancelar provisionamento",
+      "retryProvision": "Repetir provisionamento",
+      "memberProfileRestore": "Restaurar perfis de membros"
     },
     "contact": "Contato",
     "daysExpired": "Expirou há {days} dias",
@@ -349,7 +355,8 @@
     "temporaryPassword": "Senha temporária",
     "temporaryPasswordOnce": "A senha temporária é exibida apenas desta vez e não poderá ser vista após fechar. Copie-a agora e entregue-a por um canal seguro.",
     "copyPassword": "Copiar senha",
-    "copiedPassword": "Senha temporária copiada"
+    "copiedPassword": "Senha temporária copiada",
+    "editDetailLoadFailed": "Não foi possível carregar os dados do locatário. Para não sobrescrever o e-mail de contato, os dias de carência e a observação, não é possível salvar; feche e abra novamente"
   },
   "package": {
     "code": "Código do plano",

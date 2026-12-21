@@ -431,6 +431,36 @@ describe('encryption master key form', () => {
     expect(testInput('encryption-key-version').value).toBe('v1');
   });
 
+  it('offers the official KMS addresses and warns when a custom one is entered', async () => {
+    await mountPage();
+    const endpointExtra = () =>
+      testInput('encryption-endpoint')
+        .closest('.ant-form-item')
+        ?.querySelector('.ant-form-item-extra')?.textContent;
+
+    await typeInto(testInput('encryption-endpoint'), 'https://kms.us-east-1.amazonaws.com');
+    expect(endpointExtra()).toBe('server-center.encryption.endpointHint');
+
+    await typeInto(testInput('encryption-endpoint'), 'https://kms.attacker.example');
+    expect(endpointExtra()).toBe('server-center.encryption.endpointCustomWarning');
+  });
+
+  it('hides the endpoint for Azure, which uses the Key Vault address', async () => {
+    mocks.status.mockResolvedValue(
+      status({
+        current: masterKey({
+          keyId: 'vogo-master',
+          keyVersion: 'v1',
+          provider: 'azure',
+          region: 'https://vogo.vault.azure.net',
+        }),
+      }),
+    );
+    await mountPage();
+
+    expect(query('[data-test="encryption-endpoint"]')).toBeNull();
+  });
+
   it('saves the KMS settings with the current password and verification code', async () => {
     await mountPage();
 

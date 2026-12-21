@@ -226,9 +226,10 @@ func publishNoticeToTx(ctx context.Context, title string, members ...int64) (int
 
 func TestMemberNoticeKeywordPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		plain, system := snowflake.GenID(), snowflake.GenID()
+		plain, system, plainInbox := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		for _, notice := range []do.TenantMemberNotice{
 			{Id: plain, TenantId: consts.DefaultTenantId, Title: "普通通知", CreatedBy: f.Actor},
+			{Id: plainInbox, TenantId: consts.DefaultTenantId, Title: "inbox 使用说明", CreatedBy: f.Actor},
 			{Id: system, TenantId: consts.DefaultTenantId, Title: "inbox.login_alert_title", SourceKind: memberNoticeSourceSystem,
 				TextParams: gjson.New(map[string]any{
 					"reason":        map[string]string{"key": "inbox.login_alert_new_device"},
@@ -255,6 +256,10 @@ func TestMemberNoticeKeywordPostgres(t *testing.T) {
 			{ctx, system, "13579", 1},
 			{ctx, system, `%_\文件"名`, 1},
 			{ctx, system, "onlyParamName", 0},
+			// 系统消息的标题存的是编码：搜编码里的字母不能命中它，商家通知标题里真有这个词照样命中。
+			{ctx, system, "inbox", 0},
+			{ctx, system, "login_alert", 0},
+			{ctx, plainInbox, "inbox", 1},
 			{hidden, plain, "普通通知", 0},
 			{hidden, system, "13579", 0},
 		} {

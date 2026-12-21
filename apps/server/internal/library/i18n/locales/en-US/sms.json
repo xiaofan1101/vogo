@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "The SMS template content cannot exceed 1000 characters.",
   "sms.template_id_invalid": "The SMS template ID is invalid.",
   "sms.template_ids_required": "Choose SMS templates.",
+  "sms.template_in_use": "This SMS template is used by {feature}, so it cannot be deleted or disabled. Switch that feature to another template first",
   "sms.template_input_invalid": "The SMS template code, name, or content is invalid.",
   "sms.template_name_required": "Enter an SMS template name.",
   "sms.template_name_too_long": "The SMS template name cannot exceed 128 characters.",

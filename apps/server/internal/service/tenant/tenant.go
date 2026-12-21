@@ -498,13 +498,25 @@ func (s *TenantService) SetStatus(ctx context.Context, id string, status int) er
 		return err
 	}
 	userId := bizctx.UserID(ctx)
-
-	_, err := pgmodel.Public(ctx, dao.Tenant).
-		Where(do.Tenant{Id: id}).
-		Data(do.Tenant{Status: status, UpdatedBy: userId}).
-		Update()
-	if err == nil {
-		operlog.Record(ctx, "tenant", "status", id, nil, map[string]interface{}{"status": status})
+	var before entity.Tenant
+	// 和批量启停同一条规则：只在启用、停用之间切换，已过期的租户不能直接启用（要先续费），与续费、过期处理按行锁串行。
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id,status,expire_at").Where(do.Tenant{Id: id}).LockUpdate().Scan(&before); err != nil && !pgmodel.IsNoRows(err) {
+			return err
+		}
+		if before.Id == "" {
+			return inputerror.Invalid("tenant.not_found_or_deleted")
+		}
+		if before.Status == status {
+			return nil
+		}
+		if !canBatchSetStatus(before, status, time.Now()) {
+			return inputerror.Invalid("tenant.status_expired_renew_first")
+		}
+		return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: id}).Data(do.Tenant{Status: status, UpdatedBy: userId}).Update())
+	})
+	if err == nil && before.Status != status {
+		operlog.Record(ctx, "tenant", "status", id, map[string]any{"status": before.Status}, map[string]any{"status": status})
 	}
 	return err
 }

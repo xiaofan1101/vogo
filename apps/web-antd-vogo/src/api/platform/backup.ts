@@ -6,6 +6,8 @@ export namespace TenantBackupApi {
   export interface Item {
     id: string;
     tenantId: string;
+    /** 租户名称，已删除的租户也有。 */
+    tenantName: string;
     type: string;
     status: string;
     driver: string;

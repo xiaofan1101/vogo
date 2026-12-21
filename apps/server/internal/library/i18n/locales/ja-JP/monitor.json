@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "アラート受信者の形式が無効です",
   "monitor.receiver_required": "アラート受信者は必須です",
   "monitor.receiver_too_long": "アラート受信者は2048文字以内で入力してください",
+  "monitor.receiver_user_unavailable": "受信ユーザーが存在しないか、無効化されています",
   "monitor.receivers_too_many": "アラートルールごとの受信者は最大20人です",
   "monitor.redis_unavailable": "Redis への接続に失敗しました",
   "monitor.rule_ids_required": "アラートルールを選択してください",

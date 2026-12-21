@@ -20,10 +20,39 @@ type minioStore struct {
 	bucket string
 }
 
-// minioDefaultCredentials 是没填密钥时的凭证链（AWS、MinIO 的环境变量和实例角色），全进程共用一份并由 SDK 缓存。
+// minioDefaultCredentials 是没填密钥时用的云服务器实例角色凭据，和 S3 共用 instanceRoleCredentials。minio-go 自带的
+// IAM 凭据会先读 AWS_CONTAINER_*、AWS_WEB_IDENTITY_TOKEN_FILE 等环境变量，Server 不读环境变量，所以不用它。
 var minioDefaultCredentials = sync.OnceValue(func() *credentials.Credentials {
-	return credentials.NewChainCredentials([]credentials.Provider{&credentials.EnvAWS{}, &credentials.EnvMinio{}, &credentials.IAM{}})
+	return credentials.New(&instanceRoleProvider{})
 })
+
+// instanceRoleProvider 把实例角色凭据交给 minio-go，到期前 5 分钟换新的。
+type instanceRoleProvider struct {
+	credentials.Expiry
+}
+
+// instanceRoleRefreshWindow 是凭据到期前提前换新的时间。
+const instanceRoleRefreshWindow = 5 * time.Minute
+
+func (p *instanceRoleProvider) RetrieveWithCredContext(cc *credentials.CredContext) (credentials.Value, error) {
+	ctx := context.Background()
+	if cc != nil && cc.Context != nil {
+		ctx = cc.Context
+	}
+	value, err := instanceRoleCredentials().Retrieve(ctx)
+	if err != nil {
+		return credentials.Value{}, err
+	}
+	if value.CanExpire {
+		p.SetExpiration(value.Expires, -instanceRoleRefreshWindow)
+	}
+	return credentials.Value{AccessKeyID: value.AccessKeyID, SecretAccessKey: value.SecretAccessKey, SessionToken: value.SessionToken,
+		Expiration: value.Expires, SignerType: credentials.SignatureV4}, nil
+}
+
+func (p *instanceRoleProvider) Retrieve() (credentials.Value, error) {
+	return p.RetrieveWithCredContext(nil)
+}
 
 // openMinio 建立 MinIO 客户端，地址写成「域名/桶名/对象键」。minio-go 只接受 Transport：出站客户端的拦截在 Transport 里，
 // 整体超时由调用方的 ctx 控制。

@@ -97,6 +97,7 @@
   "tenant.reset_password_platform_only": "Hanya administrator platform yang dapat mengatur ulang kata sandi administrator tenant.",
   "tenant.reset_password_user_required": "Pilih pengguna yang kata sandinya akan diatur ulang.",
   "tenant.restore_package_missing": "Paket tenant tidak ada atau telah dihapus. Pulihkan paket sebelum memulihkan tenant.",
+  "tenant.status_expired_renew_first": "Tenant sudah kedaluwarsa atau statusnya tidak dapat diganti langsung. Hanya bisa beralih antara aktif dan nonaktif; perpanjang dulu tenant yang kedaluwarsa",
   "tenant.tenant_required": "Pilih tenant.",
   "tenant.user_required": "Pilih pengguna.",
   "tenant.batch_status_changed": "Status atau masa berlaku penyewa berubah. Muat ulang dan coba lagi."

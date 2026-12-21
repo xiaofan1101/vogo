@@ -193,10 +193,12 @@ async function saveRule() {
     .split(/[\n,]/)
     .map((value) => value.trim())
     .filter(Boolean);
+  // 编辑时列表里只有打码后的接收人：留空就沿用原来的接收人，不用重填。
+  const keepReceivers = Boolean(form.id) && receivers.length === 0;
   if (
     (fieldAccess.canEdit('name') && !form.name.trim()) ||
     (fieldAccess.canEdit('channels') && form.channels.length === 0) ||
-    (fieldAccess.canEdit('receivers') && receivers.length === 0)
+    (fieldAccess.canEdit('receivers') && receivers.length === 0 && !keepReceivers)
   ) {
     message.warning($t('operations.alert.completeRequired'));
     return;
@@ -205,7 +207,7 @@ async function saveRule() {
   try {
     const { id: recordId, ...writeFields } = { ...form, receivers };
     await (recordId
-      ? updateAlertRuleApi({ ...writeFields, id: recordId })
+      ? updateAlertRuleApi({ ...writeFields, id: recordId, keepReceivers })
       : createAlertRuleApi(writeFields));
     message.success($t('operations.common.operationSuccess'));
     editOpen.value = false;
@@ -506,7 +508,11 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
             >
               <a-textarea
                 v-model:value="form.receiverText"
-                :placeholder="$t('operations.alert.receiverHint')"
+                :placeholder="
+                  form.id
+                    ? $t('operations.alert.receiverKeepHint')
+                    : $t('operations.alert.receiverHint')
+                "
                 :rows="4"
               />
             </a-form-item>

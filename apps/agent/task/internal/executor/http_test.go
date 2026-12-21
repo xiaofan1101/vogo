@@ -72,6 +72,42 @@ func TestHTTPRedirectRevalidatesTarget(t *testing.T) {
 	}
 }
 
+// 重定向到别的主机时不带加密请求头（普通请求头照带）；同一主机内的重定向照常带上。
+func TestHTTPRedirectDropsSecretHeadersAcrossOrigins(t *testing.T) {
+	received := map[string]http.Header{}
+	handler, err := NewHTTPHandler(HTTPOptions{
+		Timeout: time.Second, AllowedCIDRs: []string{"127.0.0.0/8"},
+		RoundTripper: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+			received[request.URL.Host+request.URL.Path] = request.Header.Clone()
+			header := make(http.Header)
+			switch request.URL.Host + request.URL.Path {
+			case "127.0.0.1/start":
+				header.Set("Location", "http://127.0.0.1/same-host")
+			case "127.0.0.1/same-host":
+				header.Set("Location", "http://127.0.0.2/elsewhere")
+			default:
+				return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Body: io.NopCloser(strings.NewReader("ok")), Header: header}, nil
+			}
+			return &http.Response{StatusCode: http.StatusFound, Status: "302 Found", Body: io.NopCloser(strings.NewReader("")), Header: header}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := json.Marshal(HTTPPayload{URL: "http://127.0.0.1/start", Headers: map[string]string{"X-Api-Key": "secret-key", "X-Trace": "plain"}, SecretHeaders: []string{"X-Api-Key"}})
+	result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{})
+	if result.Error != "" {
+		t.Fatalf("unexpected HTTP result: %#v", result)
+	}
+	if got := received["127.0.0.1/same-host"].Get("X-Api-Key"); got != "secret-key" {
+		t.Fatalf("a same-host redirect must keep the secret header, got %q", got)
+	}
+	elsewhere := received["127.0.0.2/elsewhere"]
+	if elsewhere.Get("X-Api-Key") != "" || elsewhere.Get("X-Trace") != "plain" {
+		t.Fatalf("a cross-host redirect must drop only the secret header, got %v", elsewhere)
+	}
+}
+
 func TestHTTPHandlerInjectsShardHeadersAndDefaultsNonShardedTasks(t *testing.T) {
 	for _, testCase := range []struct {
 		name      string

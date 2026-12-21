@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "簡訊通道暫不可用，請稍後重試。",
   "member_auth.sms_code_invalid_or_expired": "驗證碼錯誤或已過期，請重新驗證。",
   "member_auth.sms_login_disabled": "網站未開啟簡訊登入。",
+  "member_auth.sms_login_feature": "會員簡訊登入",
   "member_auth.sms_rate_limited": "驗證碼嘗試過多，請稍後重試。",
   "member_auth.sms_request_conflict": "驗證碼請求衝突，請稍後重新取得。",
   "member_auth.unknown_member_site": "無法識別目前網站，請檢查存取網址。"

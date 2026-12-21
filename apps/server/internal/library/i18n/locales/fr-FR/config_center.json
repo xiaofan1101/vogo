@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "L'ID de la cible de synchronisation ou de l'élément de configuration est invalide.",
   "config_center.sync_item_limit": "Vous pouvez synchroniser au maximum 5000 éléments de configuration à la fois.",
   "config_center.sync_items_partially_not_found": "Certains éléments de configuration source n'existent pas.",
+  "config_center.sync_namespace_create_forbidden": "L’environnement cible n’a pas cet espace de noms et la synchronisation devrait le créer, mais vous n’avez pas le droit de gérer les espaces de noms",
   "config_center.sync_no_items": "L'espace de noms source ne contient aucun élément de configuration à synchroniser.",
   "config_center.sync_secret_denied": "Les configurations sélectionnées contiennent des secrets. Leur synchronisation vers d'autres environnements nécessite l'autorisation « Distribuer la configuration chiffrée ».",
   "config_center.sync_strategy_invalid": "La stratégie de synchronisation doit être cover ou ignore.",

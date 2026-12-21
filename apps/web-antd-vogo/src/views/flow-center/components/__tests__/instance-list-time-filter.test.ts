@@ -84,3 +84,37 @@ describe('flow instance list time filter', () => {
     );
   });
 });
+
+describe('flow instance list tabs', () => {
+  it('keeps the list of the current tab when the previous tab answers later', async () => {
+    let answerTodo: (value: unknown) => void = () => {};
+    api.list.mockImplementation((params: { view: string }) =>
+      params.view === 'todo'
+        ? new Promise((resolve) => (answerTodo = resolve))
+        : Promise.resolve({
+            items: [{ id: '2', number: 'DONE-1', title: '已办的流程' }],
+            total: 1,
+          }),
+    );
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp({ render: () => h(InstanceList, { tasks: true }) });
+    app.use(Antd);
+    app.mount(host);
+    cleanup.push(() => {
+      app.unmount();
+      host.remove();
+    });
+    await flush();
+
+    [...host.querySelectorAll<HTMLElement>('.ant-tabs-tab-btn')]
+      .find((node) => node.textContent === 'flow-center.done')!
+      .click();
+    await flush();
+    answerTodo({ items: [{ id: '1', number: 'TODO-1', title: '待办的流程' }], total: 1 });
+    await flush();
+
+    expect(host.querySelector('.ant-table-tbody')?.textContent).toContain('DONE-1');
+    expect(host.querySelector('.ant-table-tbody')?.textContent).not.toContain('TODO-1');
+  });
+});

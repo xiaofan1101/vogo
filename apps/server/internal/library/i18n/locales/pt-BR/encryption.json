@@ -29,6 +29,7 @@
   "encryption.probe_unwrap": "Desencapsulamento da chave",
   "encryption.probe_wrap": "Encapsulamento da chave",
   "encryption.self_test_failed": "O autoteste da chave mestra falhou (os dados criptografados não puderam ser descriptografados): {reason}",
+  "encryption.settings_changed": "As configurações de criptografia acabaram de ser alteradas por outra pessoa. Atualize a página e tente novamente",
   "encryption.signing_key_still_readable": "A chave de assinatura ainda pode ser descriptografada e não precisa ser redefinida. Desmarque “Redefinir chave de assinatura” e salve novamente",
   "encryption.signing_key_unavailable": "Não é possível descriptografar a chave de assinatura com a chave mestra anterior: ela pode ter sido perdida, ou o servidor que processou a requisição não tem o arquivo da chave mestra. Se for possível recuperar a chave mestra anterior, restaure-a primeiro (coloque o arquivo da chave mestra local de volta em cada servidor ou restabeleça o acesso ao KMS) e salve novamente; se ela não puder mais ser recuperada, selecione “Redefinir chave de assinatura” e salve",
   "encryption.local_key_missing_on_nodes": "Estes nós Server online não têm a chave mestra local com impressão digital {fingerprint}: {nodes}. Sincronize-a para eles em Central de Server → Gestão de nós antes de trocar",

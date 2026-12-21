@@ -304,6 +304,7 @@ func completeIdentityLogin(ctx context.Context, source entity.AdminIdentitySourc
 	}
 	var username string
 	var externalID int64
+	maintenanceBlocked := false
 	err := tenancy.WithTenantContext(ctx, source.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemorg.LockEmployeeDirectoryTx(ctx, tx); err != nil {
 			return err
@@ -315,22 +316,24 @@ func completeIdentityLogin(ctx context.Context, source entity.AdminIdentitySourc
 		if current.Status != 1 || current.Version != source.Version || !user.Eligible(cfg) {
 			return directory.ErrCredentials
 		}
-		_, orgs, err := identityRowsTx(ctx, tx, current)
+		inMaintenance, err := tenancy.InMaintenanceTx(ctx, tx, source.TenantId)
 		if err != nil {
 			return err
 		}
-		orgMap := map[string]int64{}
-		for _, d := range orgs {
-			if d.Status == "active" {
-				orgMap[d.ExternalId] = d.DeptId
+		var id int64
+		if inMaintenance {
+			// 维护期间数据只能看不能改：不按目录开户、改部门和角色，只让已经关联好的账号登录，没有关联账号的提示维护中。
+			value, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).
+				Where(do.AdminExternalIdentity{TenantId: source.TenantId, SourceId: source.Id, ExternalId: user.ID, Status: "active"}).
+				Fields("user_id").Value()
+			if err != nil {
+				return err
 			}
-		}
-		mappings, err := sourceMappingsTx(ctx, tx, source.Id)
-		if err != nil {
-			return err
-		}
-		id, err := applyIdentityUserTx(ctx, tx, current, cfg, user, orgMap, mappings, current.AutoCreate)
-		if err != nil {
+			if id = value.Int64(); id == 0 {
+				maintenanceBlocked = true
+				return nil
+			}
+		} else if id, err = applyDirectoryLoginTx(ctx, tx, current, cfg, user); err != nil {
 			return err
 		}
 		if id == 0 {
@@ -348,10 +351,32 @@ func completeIdentityLogin(ctx context.Context, source entity.AdminIdentitySourc
 		externalID = value.Int64()
 		return nil
 	})
+	if maintenanceBlocked {
+		return nil, inputerror.New(consts.CodeNoPermission, "tenancy.tenant_in_maintenance")
+	}
 	if err != nil || externalID == 0 {
 		return nil, directory.ErrCredentials
 	}
 	return authSvc.Login(ctx, model.LoginInput{Username: username, TenantID: source.TenantId, ExternalIdentityID: externalID})
+}
+
+// applyDirectoryLoginTx 按目录里的资料开户或更新账号、部门和身份源授予的角色，返回账号编号（没有对应账号时为 0）。
+func applyDirectoryLoginTx(ctx context.Context, tx gdb.TX, current entity.AdminIdentitySource, cfg directory.Config, user directory.User) (int64, error) {
+	_, orgs, err := identityRowsTx(ctx, tx, current)
+	if err != nil {
+		return 0, err
+	}
+	orgMap := map[string]int64{}
+	for _, d := range orgs {
+		if d.Status == "active" {
+			orgMap[d.ExternalId] = d.DeptId
+		}
+	}
+	mappings, err := sourceMappingsTx(ctx, tx, current.Id)
+	if err != nil {
+		return 0, err
+	}
+	return applyIdentityUserTx(ctx, tx, current, cfg, user, orgMap, mappings, current.AutoCreate)
 }
 
 func (s *Service) Accounts(ctx context.Context, q model.IdentityQuery) ([]model.IdentityAccount, int, error) {

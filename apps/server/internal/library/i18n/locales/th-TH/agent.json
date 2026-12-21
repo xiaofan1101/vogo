@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "ไม่รองรับประเภทข้อความของ Task Agent นี้",
   "agent.template_target_read_failed": "อ่านเทมเพลต Agent ของ {target} ไม่สำเร็จ กรุณาตรวจสอบไดเรกทอรีเทมเพลตบนเซิร์ฟเวอร์ สิทธิ์ของไฟล์ และความสมบูรณ์ของเทมเพลต",
   "agent.template_target_unavailable": "เทมเพลต Agent ของ {target} ยังไม่ได้ติดตั้งหรือใช้งานไม่ได้ กรุณาสร้างและอัปโหลดเทมเพลตสำหรับเป้าหมายนี้ก่อน",
-  "agent.template_target_unreadable": "เทมเพลต Agent ของ {target} ยังไม่ได้ติดตั้งหรืออ่านไม่ได้ กรุณาตรวจสอบไดเรกทอรีเทมเพลตบนเซิร์ฟเวอร์ สิทธิ์ของไฟล์ และความสมบูรณ์ของเทมเพลต",
   "agent.tenant_context_missing": "ไม่มีบริบทของผู้เช่า",
   "agent.tenant_not_found": "ไม่พบผู้เช่า",
   "agent.tenant_required": "กรุณาเลือกผู้เช่า",

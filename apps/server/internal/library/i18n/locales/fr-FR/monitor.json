@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "Le format du destinataire de l'alerte est invalide.",
   "monitor.receiver_required": "Saisissez un destinataire de l'alerte.",
   "monitor.receiver_too_long": "Un destinataire de l'alerte ne peut pas dépasser 2048 caractères.",
+  "monitor.receiver_user_unavailable": "L'utilisateur destinataire n'existe pas ou est désactivé.",
   "monitor.receivers_too_many": "Chaque règle d'alerte peut avoir au plus 20 destinataires.",
   "monitor.redis_unavailable": "Impossible de se connecter à Redis.",
   "monitor.rule_ids_required": "Choisissez des règles d'alerte.",

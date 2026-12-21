@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"os"
 	"os/exec"
 	"sort"
 	"strconv"
@@ -79,6 +80,11 @@ func runPrepare(ctx context.Context, opt options, args []string) error {
 		return err
 	}
 	result := &prepareResult{N: *n, StartedAt: time.Now()}
+	// 先删掉上一次的装数记录：装到一半中断时，留着的旧记录档位相同，-adopt 会把装了一半的库补记成当前版本。
+	// 装完才重新写，prepare.json 在就说明最近一次装数完整做完了。
+	if err = os.Remove(opt.path("prepare.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	if err = recreateDB(ctx, opt, bigDB); err != nil {
 		return err
 	}

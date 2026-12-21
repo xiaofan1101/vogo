@@ -78,7 +78,6 @@ func TestMemberPortalRequiresAnEnabledUnexpiredTenantPostgres(t *testing.T) {
 	}{
 		{name: "disabled", status: consts.TenantStatusDisabled},
 		{name: "expired", status: consts.TenantStatusExpired, expireAt: past},
-		{name: "grace", status: consts.TenantStatusGrace, expireAt: past},
 		{name: "enabled past its expiry", status: consts.TenantStatusEnabled, expireAt: past},
 	} {
 		setTenant(state.status, state.expireAt)

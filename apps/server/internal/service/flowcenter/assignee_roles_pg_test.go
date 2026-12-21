@@ -34,6 +34,7 @@ func TestRoleAssignedStepUsesTheRolesCurrentMembersPostgres(t *testing.T) {
 		}
 		c := validConfig()
 		c.Steps[0].AssigneeType = "roles"
+		c.Steps[0].UserIDs = nil
 		c.Steps[0].RoleIDs = []string{fmt.Sprint(role)}
 		id, e := New().CreateDefinition(ctx, fm.DefinitionCreateInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: "角色审批", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
 		if e != nil {

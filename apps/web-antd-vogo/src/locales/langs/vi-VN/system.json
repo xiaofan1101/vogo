@@ -597,7 +597,6 @@
       "active": "Bình thường",
       "expiring": "Sắp hết hạn",
       "expired": "Đã hết hạn (chỉ đọc)",
-      "grace": "Thời gian ân hạn (chỉ đọc)",
       "disabled": "Đã tắt"
     },
     "readOnlyHint": "Tenant hiện ở chế độ chỉ đọc, chỉ có thể xem dữ liệu, xuất toàn bộ dữ liệu và yêu cầu gia hạn; sau khi nền tảng xác nhận đã nhận tiền sẽ trở lại bình thường.",

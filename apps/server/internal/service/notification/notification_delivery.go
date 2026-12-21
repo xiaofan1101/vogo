@@ -45,6 +45,7 @@ const (
 	deliveryReasonTargetInactive     = "notification.delivery_target_inactive"
 	deliveryReasonChannelFailed      = "notification.delivery_channel_failed"
 	deliveryReasonUnconfirmed        = "notification.delivery_unconfirmed"
+	deliveryReasonPayloadUnreadable  = "notification.delivery_payload_unreadable"
 )
 
 // deliveryErrorText 按查看人的语言渲染投递记录的原因。

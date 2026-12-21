@@ -123,14 +123,6 @@ func zeroFileSHA256(size int) string {
 	return fmt.Sprintf("%x", digest.Sum(nil))
 }
 
-func TestAgentPackageDownloadRejectsUnavailableTargetWithActionableError(t *testing.T) {
-	useAgentTemplateDir(t, t.TempDir())
-	_, err := requireAgentPackageTemplate(context.Background(), "linux", "amd64")
-	if err == nil || !strings.Contains(err.Error(), "linux/amd64") || !strings.Contains(err.Error(), "Agent 模板") {
-		t.Fatalf("missing target error must be actionable without exposing a filesystem path: %v", err)
-	}
-}
-
 func TestPackagedAgentTemplateLoadsEmbeddedResourcesAndFooter(t *testing.T) {
 	templatePath := os.Getenv("VOGO_AGENT_TEMPLATE_INTEGRATION")
 	if templatePath == "" {

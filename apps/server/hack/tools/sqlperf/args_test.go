@@ -64,3 +64,14 @@ func TestRowsForFollowsTheClassFactors(t *testing.T) {
 		t.Errorf("org tables must stop at %d rows, got %d", orgRowCap, got)
 	}
 }
+
+// 连库前按行精确比对容器发布的端口：1543 不能被 15433 匹配上。
+func TestPublishesPortMatchesWholeLines(t *testing.T) {
+	output := "127.0.0.1:15433\n[::1]:15433\n"
+	if !publishesPort(output, "127.0.0.1:15433") {
+		t.Fatal("the published port must match")
+	}
+	if publishesPort(output, "127.0.0.1:1543") {
+		t.Fatal("a port prefix must not match")
+	}
+}

@@ -29,6 +29,7 @@
   "encryption.probe_unwrap": "Decifratura della chiave",
   "encryption.probe_wrap": "Cifratura della chiave",
   "encryption.self_test_failed": "Autotest della chiave master non riuscito (i dati crittografati non possono essere decrittografati): {reason}",
+  "encryption.settings_changed": "Le impostazioni di crittografia sono appena state modificate da un’altra persona. Aggiorna la pagina e riprova",
   "encryption.signing_key_still_readable": "La chiave di firma può ancora essere decrittografata e non deve essere reimpostata. Deselezionare «Reimposta chiave di firma» e salvare di nuovo",
   "encryption.signing_key_unavailable": "La chiave di firma non può essere decrittografata con la chiave master precedente: questa potrebbe essere andata persa oppure al server che gestisce la richiesta manca il file della chiave master. Se la chiave master precedente è recuperabile, ripristinarla prima (rimettere il file della chiave master locale su ogni server oppure ripristinare l'accesso al KMS) e salvare di nuovo; se si è certi che non sia più recuperabile, selezionare «Reimposta chiave di firma» e salvare",
   "encryption.local_key_missing_on_nodes": "Questi nodi Server online non hanno la chiave master locale con impronta {fingerprint}: {nodes}. Sincronizzala su di essi in Centro Server → Gestione nodi prima di cambiare",

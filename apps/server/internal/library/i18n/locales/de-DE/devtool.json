@@ -103,7 +103,7 @@
   "devtool.permission_conflict": "Der Berechtigungscode {code} wird bereits von einem anderen Menü verwendet.",
   "devtool.primary_key_missing": "Die Tabelle {table} hat keinen Primärschlüssel. Die Codegenerierung verlangt den Primärschlüssel (tenant_id, id) mit id als bigint-Spalte, da der generierte Code Snowflake-IDs verwendet und ein mit dem Mandanten beginnender Schlüssel nur dessen Zeilen durchsucht.",
   "devtool.primary_key_not_tenant_and_id": "Der Primärschlüssel der Tabelle {table} ist {primaryKey}. Die Codegenerierung verlangt den Primärschlüssel (tenant_id, id) mit id als bigint-Spalte, da der generierte Code Snowflake-IDs verwendet und ein mit dem Mandanten beginnender Schlüssel nur dessen Zeilen durchsucht.",
-  "devtool.production_disabled": "Die Codegenerierung ist in der Produktionsumgebung nicht verfügbar. Bitte generieren Sie den Code in einer Entwicklungsumgebung und liefern Sie ihn mit einem Release aus.",
+  "devtool.develop_only": "Die Codegenerierung ist nur im Entwicklungsmodus (system.mode: develop) verfügbar. Generieren Sie den Code in einer Entwicklungsumgebung und liefern Sie ihn mit einem Release aus.",
   "devtool.query_column_unsupported": "Der Typ des Felds {name} (z. B. JSON) kann nicht als Abfragebedingung verwendet werden. Bitte deaktivieren Sie die Option „Abfrage“.",
   "devtool.query_mode_unsupported": "Das Feld {name} kann den Abfragemodus {mode} nicht verwenden. Für dieses Feld unterstützte Modi: {modes}",
   "devtool.record_not_found": "Der Konfigurationsdatensatz existiert nicht.",

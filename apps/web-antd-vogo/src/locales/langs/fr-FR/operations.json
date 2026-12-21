@@ -175,7 +175,8 @@
       "telemetry_dropped": "Échantillons rejetés",
       "cron_failed_count": "Nombre d'échecs des tâches système",
       "queue_backlog_seconds": "Durée d'accumulation de la file (secondes)"
-    }
+    },
+    "receiverKeepHint": "Laissez vide pour garder les destinataires actuels ; pour les changer, saisissez à nouveau tous les destinataires, un par ligne ou séparés par des virgules"
   },
   "logForward": {
     "title": "Transfert des journaux",
@@ -581,7 +582,14 @@
     "templateTitle": "Modèles de SMS",
     "variableName": "Nom de la variable",
     "variableTitle": "Variables SMS",
-    "variablesJson": "Variables JSON"
+    "variablesJson": "Variables JSON",
+    "statuses": {
+      "queued": "En file d’attente",
+      "sending": "Envoi en cours",
+      "sent": "Envoyé",
+      "failed": "Échec",
+      "unknown": "Résultat inconnu"
+    }
   },
   "docs": {
     "addCategory": "Ajouter une catégorie de documents",

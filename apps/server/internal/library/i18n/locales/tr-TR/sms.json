@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "SMS şablon içeriği en fazla 1000 karakter olabilir.",
   "sms.template_id_invalid": "SMS şablon ID'si geçersiz.",
   "sms.template_ids_required": "SMS şablonları seçin.",
+  "sms.template_in_use": "Bu SMS şablonu “{feature}” tarafından kullanılıyor; silinemez veya devre dışı bırakılamaz. Önce orada başka bir şablona geçin",
   "sms.template_input_invalid": "SMS şablon kodu, adı veya içeriği geçersiz.",
   "sms.template_name_required": "SMS şablon adını girin.",
   "sms.template_name_too_long": "SMS şablon adı en fazla 128 karakter olabilir.",

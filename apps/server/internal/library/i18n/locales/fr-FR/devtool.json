@@ -103,7 +103,7 @@
   "devtool.permission_conflict": "Le code d'autorisation {code} est déjà utilisé par un autre menu.",
   "devtool.primary_key_missing": "La table {table} n'a pas de clé primaire. La génération de code exige la clé primaire (tenant_id, id) avec id en colonne bigint, car le code généré utilise des ID Snowflake et une clé qui commence par le locataire ne parcourt que les lignes de ce locataire.",
   "devtool.primary_key_not_tenant_and_id": "La clé primaire de la table {table} est {primaryKey}. La génération de code exige la clé primaire (tenant_id, id) avec id en colonne bigint, car le code généré utilise des ID Snowflake et une clé qui commence par le locataire ne parcourt que les lignes de ce locataire.",
-  "devtool.production_disabled": "La génération de code n'est pas disponible en production. Générez le code dans un environnement de développement et livrez-le avec une version.",
+  "devtool.develop_only": "La génération de code n’est disponible qu’en mode développement (system.mode : develop). Générez le code dans un environnement de développement et livrez-le avec une version.",
   "devtool.query_column_unsupported": "Le type du champ {name} (par exemple JSON) ne peut pas servir de condition de requête. Décochez son option « Requête ».",
   "devtool.query_mode_unsupported": "Le champ {name} ne peut pas utiliser le mode de requête {mode}. Modes pris en charge pour ce champ : {modes}.",
   "devtool.record_not_found": "L'enregistrement de configuration n'existe pas.",

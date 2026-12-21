@@ -115,7 +115,7 @@ func TestAttachmentArrayReferencesPostgres(t *testing.T) {
 			return err
 		}
 		selected := []relations.ReferenceValue{{Column: "target_ids", Array: []string{strconv.FormatInt(used, 10)}, MissingKey: "attachment.not_found"}}
-		if err := CheckReferenceAccessTx(ctx, tx, "sys_log", selected); err != nil {
+		if err := CheckReferenceAccessTx(ctx, tx, "sys_log", 0, selected); err != nil {
 			return err
 		}
 		recordID := snowflake.GenID()

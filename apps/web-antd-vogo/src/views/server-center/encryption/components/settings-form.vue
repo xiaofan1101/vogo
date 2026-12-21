@@ -22,6 +22,7 @@ import {
   masterKeySummary,
   MAX_ENTRIES_LIMIT,
   MAX_USES_LIMIT,
+  officialKmsEndpoints,
   providerLabel,
   REGION_EXAMPLES,
   t,
@@ -100,6 +101,19 @@ const regionExample = computed(
   () => REGION_EXAMPLES[form.provider as EncryptionApi.Provider] ?? '',
 );
 const regionLabel = computed(() => t(form.provider === 'azure' ? 'vaultUrl' : 'region'));
+// Azure 访问 Key Vault 地址，不用「专属或内网地址」。
+const hasEndpoint = computed(() => form.provider !== 'azure');
+const officialEndpoints = computed(() =>
+  officialKmsEndpoints(form.provider, form.region, form.keyId),
+);
+const endpointOptions = computed(() =>
+  officialEndpoints.value.map((value) => ({ label: value, value })),
+);
+// 填的不是官方地址时提醒：保存前的自检会带着云服务器角色的访问凭据请求这个地址。
+const isCustomEndpoint = computed(() => {
+  const endpoint = form.endpoint.trim();
+  return endpoint !== '' && !officialEndpoints.value.includes(endpoint);
+});
 const keyIdLabel = computed(() => {
   if (form.provider === 'azure') return t('keyName');
   if (form.provider === 'gcp') return t('cryptoKeyName');
@@ -178,7 +192,7 @@ function buildParams(verification: VerifyResult): EncryptionApi.SaveParams {
     cacheMaxAgeSeconds: form.cacheMaxAgeSeconds,
     cacheMaxEntries: form.cacheMaxEntries,
     code: verification.code,
-    endpoint: isKms.value ? form.endpoint.trim() : '',
+    endpoint: isKms.value && provider !== 'azure' ? form.endpoint.trim() : '',
     fingerprint: isKms.value ? '' : (form.fingerprint ?? ''),
     keyId: isKms.value ? form.keyId.trim() : '',
     keyVersion: provider === 'azure' ? form.keyVersion.trim() : '',
@@ -298,11 +312,19 @@ defineExpose({ save });
           >
             <a-input v-model:value="form.keyVersion" data-test="encryption-key-version" />
           </a-form-item>
-          <a-form-item :extra="t('endpointHint')" :label="t('endpoint')" name="endpoint">
-            <a-input
+          <a-form-item
+            v-if="hasEndpoint"
+            :extra="t(isCustomEndpoint ? 'endpointCustomWarning' : 'endpointHint')"
+            :label="t('endpoint')"
+            name="endpoint"
+            :validate-status="isCustomEndpoint ? 'warning' : undefined"
+          >
+            <a-auto-complete
               v-model:value="form.endpoint"
+              allow-clear
               data-test="encryption-endpoint"
-              placeholder="https://"
+              :options="endpointOptions"
+              :placeholder="t('endpointPlaceholder')"
             />
           </a-form-item>
         </div>

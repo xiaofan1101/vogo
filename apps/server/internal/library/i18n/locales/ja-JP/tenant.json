@@ -97,6 +97,7 @@
   "tenant.reset_password_platform_only": "テナント管理者のパスワードをリセットできるのはプラットフォーム管理者のみです",
   "tenant.reset_password_user_required": "パスワードをリセットするユーザーを選択してください",
   "tenant.restore_package_missing": "テナントのプランが存在しないか、削除されています。先にプランを復元してからテナントを復元してください",
+  "tenant.status_expired_renew_first": "テナントの期限が切れているか、状態を直接切り替えられません。有効と無効の間でのみ切り替えられます。期限切れのテナントは先に更新してください",
   "tenant.tenant_required": "テナントを選択してください",
   "tenant.user_required": "ユーザーを選択してください",
   "tenant.batch_status_changed": "テナントの状態または有効期限が変わりました。更新してください"

@@ -222,6 +222,7 @@ func (s *TenantBackupService) List(ctx context.Context, req *model.TenantBackupL
 		        COALESCE(to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS finished_at,
 		        CASE WHEN status='queued' THEN COALESCE(to_char(next_attempt_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') ELSE '' END AS next_attempt_at,
 		        COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at,
+		        COALESCE((SELECT t.name FROM public.tenant t WHERE t.id = tenant_backup_record.tenant_id), '') AS tenant_name,
 		        `+tenantBackupRestorableSQL+` AS restorable`).
 		Order(listfilter.Order(ctx, "tenantBackup", "tenant_backup_record.", "tenant_backup_record.created_at DESC, tenant_backup_record.id DESC")).
 		Limit(offset, req.PageSize).

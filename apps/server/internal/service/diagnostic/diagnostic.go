@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
@@ -177,8 +178,16 @@ func normalizeRequest(profileTypes []diagnostics.ProfileType, seconds int) ([]di
 	return types, seconds, nil
 }
 
-// ensureCapacity 限制一个租户同时进行的采集数，避免一次点出很多份剖析拖慢目标进程。
+// ensureCapacity 限制一个租户同时进行的采集数，避免一次点出很多份剖析拖慢目标进程。先在请求事务里拿这个租户的发起锁
+// （事务结束才放），同时发起的请求排队，后一个能数到前一个刚写的记录，不会先数后插一起超过上限。
 func ensureCapacity(ctx context.Context, tenantID string) error {
+	err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "diagnostics:start:"+tenantID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
 	records, err := diagnostics.DefaultStore.List(ctx, tenantID)
 	if err != nil {
 		return err

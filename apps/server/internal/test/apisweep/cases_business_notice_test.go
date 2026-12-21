@@ -201,6 +201,8 @@ func writeMonitorLogforwardCase(_ *caseCtx, req *request) {
 	}
 	settings["url"], settings["tls"] = bizLogForwardTargetURL, true
 	req.body["settings"] = settings
+	// 租户目标只能外发操作人能看的日志：测试租户管理员看得到操作日志，看不到定时任务日志这类平台侧的日志。
+	req.body["logTypes"] = []string{"operation"}
 }
 
 func writeSystemNoticeCase(c *caseCtx, req *request) {

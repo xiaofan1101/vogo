@@ -568,8 +568,9 @@ var listSources = map[string]listSource{
 		},
 	},
 	"job": {
-		filters: "filters keyword environmentId:int64 status scheduleType",
-		columns: "id environmentName code name scheduleType handlerType status nextTriggerAt lastTriggeredAt",
+		// 列表接口和字段目录里调度类型都叫 triggerType：筛选键要和页面提交的一致，导出列也要用同一个名字才会按字段权限隐藏。
+		filters: "filters keyword environmentId:int64 status triggerType",
+		columns: "id environmentName code name triggerType handlerType status nextTriggerAt lastTriggeredAt",
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := jobmodel.JobListInput{
 				PageInput:     jobmodel.PageInput{Page: page, PageSize: size},
@@ -577,7 +578,7 @@ var listSources = map[string]listSource{
 				Keyword:       gconv.String(q["keyword"]),
 				EnvironmentId: gconv.Int64(q["environmentId"]),
 				Status:        gconv.String(q["status"]),
-				ScheduleType:  gconv.String(q["scheduleType"]),
+				ScheduleType:  gconv.String(q["triggerType"]),
 			}
 			result, err := jobcenter.Default().JobList(ctx, input)
 			if err != nil {

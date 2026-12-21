@@ -597,7 +597,6 @@
       "active": "Active",
       "expiring": "Expiring soon",
       "expired": "Expired (read-only)",
-      "grace": "Grace period (read-only)",
       "disabled": "Disabled"
     },
     "readOnlyHint": "This tenant is read-only. You can view data, export all data and request a renewal; normal access resumes after the platform confirms payment.",

@@ -5,7 +5,7 @@ import (
 )
 
 type RawConfigReq struct {
-	g.Meta     `path:"/configfiles/{format}/{appId}/{cluster}/{namespace}" method:"get" tags:"配置中心客户端" summary:"读取原始格式配置"`
+	g.Meta     `path:"/configfiles/{format}/{appId}/{cluster}/{namespace}" method:"get" tags:"配置中心客户端" summary:"读取原始格式配置" auth:"bearer"`
 	Format     string `json:"format" in:"path" v:"max-length:16#config_center.client_format_unsupported"`
 	AppId      string `json:"appId" in:"path" v:"max-length:64#config_center.client_app_id_too_long"`
 	Cluster    string `json:"cluster" in:"path" v:"max-length:64#config_center.client_cluster_too_long"`

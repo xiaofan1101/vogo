@@ -597,7 +597,6 @@
       "active": "Normal",
       "expiring": "Süresi dolmak üzere",
       "expired": "Süresi doldu (salt okunur)",
-      "grace": "Ek süre (salt okunur)",
       "disabled": "Devre dışı"
     },
     "readOnlyHint": "Kiracı şu anda salt okunur; yalnızca verileri görüntüleyebilir, tüm verileri dışa aktarabilir ve yenileme talep edebilirsiniz. Platform tahsilatı onayladıktan sonra normal erişim geri gelir.",

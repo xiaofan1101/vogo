@@ -33,7 +33,8 @@ func memberActiveTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (en
 	return m, nil
 }
 
-// memberLoginMemberTx 登录时锁住并取出会员：本人注销、还没清除个人数据的会员去掉删除标记后照常登录，restored 为 true；
+// memberLoginMemberTx 登录时锁住并取出会员：本人注销、还没清除个人数据的会员可以登录恢复，restore 为 true，
+// 这里还不去掉删除标记，等登录全部完成（开了二次验证的要过第二步）时由 beginMemberLogin、VerifyMfaLogin 恢复；
 // 后台删除的会员不能自己恢复，要商家在回收站恢复；不存在、已清除个人数据或已停用的会员不能登录。
 func memberLoginMemberTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (entity.TenantMember, bool, error) {
 	var m entity.TenantMember
@@ -44,14 +45,7 @@ func memberLoginMemberTx(ctx context.Context, tx gdb.TX, tenant string, id int64
 	if !memberAvailable(m, time.Now()) || (m.DeletedAt != nil && !memberSelfDeletedRestorable(m)) {
 		return m, false, memberAuthError("member_auth.member_unavailable")
 	}
-	if m.DeletedAt == nil {
-		return m, false, nil
-	}
-	if err := restoreSelfDeletedMemberTx(ctx, tx, tenant, m.Id); err != nil {
-		return m, false, err
-	}
-	m.DeletedAt = nil
-	return m, true, nil
+	return m, m.DeletedAt != nil, nil
 }
 
 func memberExternalIdentityTx(ctx context.Context, tx gdb.TX, tenant string, p memberResolvedProvider, subject string) (entity.TenantMemberIdentity, error) {

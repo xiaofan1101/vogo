@@ -123,8 +123,8 @@
     "keyVersion": "Versione della chiave",
     "keyVersionRequired": "Inserire la versione della chiave",
     "endpoint": "Endpoint dedicato o privato",
-    "endpointHint": "Facoltativo: da compilare se si usa un KMS dedicato o un endpoint privato del fornitore cloud; deve iniziare con https://",
-    "kmsCredentialHint": "Le credenziali di accesso usano il ruolo del server cloud (ruolo RAM, ruolo IAM ecc.) o le variabili d'ambiente standard dell'SDK di ciascun fornitore e non si inseriscono qui.",
+    "endpointHint": "Facoltativo: lascia vuoto per usare l’indirizzo ufficiale predefinito. Scegli dall’elenco un indirizzo ufficiale regionale, di rete privata o FIPS, oppure inserisci l’indirizzo di un KMS dedicato che inizi con https://",
+    "kmsCredentialHint": "Le credenziali provengono solo dal ruolo di istanza del server cloud su cui gira Server (ruolo IAM di AWS, ruolo RAM di Alibaba Cloud, identità gestita di Azure e così via). Non si inseriscono qui e non vengono lette dalle variabili d’ambiente.",
     "kmsDeletionProtectionHint": "Attivare presso il fornitore cloud la protezione dall'eliminazione per questa chiave: se la chiave viene disabilitata o eliminata, i dati cifrati con essa non potranno mai più essere decifrati.",
     "fingerprint": "Impronta della chiave master locale",
     "fingerprintPlaceholder": "Selezionare una chiave master locale",
@@ -231,6 +231,8 @@
       "missingNodes": "Nodi mancanti",
       "unregisteredHint": "Questa chiave non è stata generata nella console di amministrazione e non può essere sincronizzata",
       "empty": "Nessuna chiave master locale"
-    }
+    },
+    "endpointPlaceholder": "Vuoto: indirizzo ufficiale predefinito",
+    "endpointCustomWarning": "Non è un indirizzo ufficiale del provider cloud. L’autotest prima del salvataggio vi invia le credenziali del ruolo del server cloud: verifica che sia un KMS dedicato o di rete privata affidabile"
   }
 }

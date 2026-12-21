@@ -5,7 +5,7 @@ import (
 )
 
 type PortalMemberProfileReq struct {
-	g.Meta `path:"/member/profile" method:"get" tags:"官网会员" summary:"获取官网会员资料"`
+	g.Meta `path:"/member/profile" method:"get" tags:"官网会员" summary:"获取官网会员资料" auth:"bearer"`
 }
 
 type PortalMemberProfileRes struct {

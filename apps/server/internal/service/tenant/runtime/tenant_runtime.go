@@ -336,7 +336,7 @@ func (s *Service) PublicConfig(ctx context.Context, req *model.TenantPublicConfi
 	if result.TenantId == "" {
 		return nil, inputerror.Invalid("tenant.public_config_not_found")
 	}
-	// 过期和宽限期的租户仍可只读登录，登录页要能识别；只拒绝停用的租户。
+	// 已过期的租户在宽限天数内仍可只读登录，登录页要能识别；只拒绝停用的租户。
 	if row.Status == consts.TenantStatusDisabled && result.TenantId != consts.DefaultTenantId {
 		return nil, inputerror.Invalid("tenant.disabled")
 	}

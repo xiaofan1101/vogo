@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -49,25 +50,53 @@ func memberDeletedRetentionYears(ctx context.Context) (int, error) {
 	return years, nil
 }
 
+// memberCleanupCursor 是清除过期删除会员已经取到的位置（按删除时间、编号排序）。
+type memberCleanupCursor struct {
+	DeletedAt *gtime.Time
+	Id        int64
+}
+
+type memberCleanupCandidate struct {
+	Id        int64       `json:"id"`
+	DeletedAt *gtime.Time `json:"deleted_at"`
+}
+
 // cleanupExpiredDeletedMembers 清除删除满保留年数的会员的个人数据。每个会员单独一个事务，一个失败不影响其他会员；
-// 返回第一个错误由后台任务记日志，失败的会员下一轮重试。
+// 返回第一个错误由后台任务记日志。每轮接着上一轮的位置往后取一批，取到末尾再从头开始：一直清除失败的会员只在
+// 从头开始时重试，不会每轮都占满一批，让后面到期的会员一直轮不到。
 func (s *MemberAuthService) cleanupExpiredDeletedMembers(ctx context.Context, tenant string) error {
 	years, err := memberDeletedRetentionYears(ctx)
 	if err != nil {
 		return err
 	}
 	cutoff := gtime.New(time.Now().AddDate(-years, 0, 0))
-	var ids []int64
+	var candidates []memberCleanupCandidate
+	stored, _ := s.cleanupCursors.Load(tenant)
+	cursor, _ := stored.(memberCleanupCursor)
 	err = withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		values, err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant}).
-			WhereLT("deleted_at", cutoff).WhereNull("anonymized_at").Fields("id").Order("deleted_at,id").Limit(memberDeletedCleanupBatch).Array()
-		for _, value := range values {
-			ids = append(ids, value.Int64())
+		query := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant}).
+			WhereLT("deleted_at", cutoff).WhereNull("anonymized_at")
+		if cursor.DeletedAt != nil {
+			query = query.Where("(deleted_at, id) > (?, ?)", cursor.DeletedAt, cursor.Id)
+		}
+		err := query.Fields("id, deleted_at").OrderAsc("deleted_at").OrderAsc("id").Limit(memberDeletedCleanupBatch).Scan(&candidates)
+		if pgmodel.IsNoRows(err) {
+			return nil
 		}
 		return err
 	})
 	if err != nil {
 		return err
+	}
+	if len(candidates) < memberDeletedCleanupBatch {
+		s.cleanupCursors.Delete(tenant)
+	} else {
+		last := candidates[len(candidates)-1]
+		s.cleanupCursors.Store(tenant, memberCleanupCursor{DeletedAt: last.DeletedAt, Id: last.Id})
+	}
+	ids := make([]int64, 0, len(candidates))
+	for _, candidate := range candidates {
+		ids = append(ids, candidate.Id)
 	}
 	var firstErr error
 	for _, id := range ids {
@@ -155,7 +184,8 @@ func clearMemberSmsLogPhonesTx(ctx context.Context, tx gdb.TX, member entity.Ten
 	if err != nil {
 		return err
 	}
-	cleared := do.SmsSendLog{PhoneMasked: "", PhoneHash: ""}
+	// 号码之外，正文快照和变量里也可能有会员的个人数据（姓名、验证码、地址等），一起清空。
+	cleared := do.SmsSendLog{PhoneMasked: "", PhoneHash: "", TemplateSnapshot: "", Variables: gjson.New(map[string]string{})}
 	if len(hashes) > 0 {
 		if _, err := dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: member.TenantId}).WhereIn("phone_hash", hashes).Data(cleared).Update(); err != nil {
 			return err
@@ -169,8 +199,8 @@ func clearMemberSmsLogPhonesTx(ctx context.Context, tx gdb.TX, member entity.Ten
 	return nil
 }
 
-// memberSmsPhoneHashesTx 算出会员用过的号码在短信发送记录里的摘要：联系电话和解密后的登录手机号，
-// 国内号码同时算带 +86 和不带 +86 两种写法。解密失败时整个注销失败，不留下没清干净的号码。
+// memberSmsPhoneHashesTx 算出会员用过的号码在短信发送记录里的摘要：联系电话和解密后的登录手机号。
+// 解密失败时整个注销失败，不留下没清干净的号码。
 func memberSmsPhoneHashesTx(ctx context.Context, tx gdb.TX, member entity.TenantMember) ([]string, error) {
 	phones := []string{member.Phone}
 	var identities []entity.TenantMemberPhoneIdentity
@@ -188,33 +218,20 @@ func memberSmsPhoneHashesTx(ctx context.Context, tx gdb.TX, member entity.Tenant
 	seen := map[string]bool{}
 	var hashes []string
 	for _, phone := range phones {
-		for _, form := range memberPhoneWritings(phone) {
-			hash, err := smsservice.HashSMSPhone(ctx, form)
-			if err != nil {
-				return nil, memberEnvelopeError(ctx, err)
-			}
-			if !seen[hash] {
-				seen[hash] = true
-				hashes = append(hashes, hash)
-			}
+		if strings.TrimSpace(phone) == "" {
+			continue
+		}
+		// 摘要先把号码归成一种写法（带不带 +86、0086 都一样），一个号码算一次就够。
+		hash, err := smsservice.HashSMSPhone(ctx, phone)
+		if err != nil {
+			return nil, memberEnvelopeError(ctx, err)
+		}
+		if !seen[hash] {
+			seen[hash] = true
+			hashes = append(hashes, hash)
 		}
 	}
 	return hashes, nil
-}
-
-// memberPhoneWritings 返回号码的几种写法：国内号码带 +86 与不带 +86 在短信发送记录里是两个不同的摘要。
-func memberPhoneWritings(phone string) []string {
-	phone = strings.TrimSpace(phone)
-	switch {
-	case phone == "":
-		return nil
-	case strings.HasPrefix(phone, "+86"):
-		return []string{phone, strings.TrimPrefix(phone, "+86")}
-	case !strings.HasPrefix(phone, "+"):
-		return []string{phone, "+86" + phone}
-	default:
-		return []string{phone}
-	}
 }
 
 // releaseMemberLoginMethodsTx 释放第三方账号和登录手机号：在用的第三方账号按解绑处理（保留 Apple 撤销授权），
@@ -242,11 +259,11 @@ func releaseMemberLoginMethodsTx(ctx context.Context, tx gdb.TX, tenant string, 
 	return err
 }
 
-// anonymizeMemberActivityTx 不删除活动记录：登录记录清除账号名、IP 和浏览器信息，收件记录软删除；签到、认证审计、
-// 积分和资金流水不含个人数据，原样保留。
+// anonymizeMemberActivityTx 不删除活动记录：登录记录清除账号名、IP、浏览器信息、登录归属地和设备指纹，收件记录软删除；
+// 签到、认证审计、积分和资金流水不含个人数据，原样保留。
 func anonymizeMemberActivityTx(ctx context.Context, tx gdb.TX, tenant string, memberID int64) error {
 	if _, err := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Where(do.TenantMemberLoginLog{TenantId: tenant, MemberId: memberID}).
-		Data(do.TenantMemberLoginLog{Username: "", Ip: "", UserAgent: ""}).Update(); err != nil {
+		Data(do.TenantMemberLoginLog{Username: "", Ip: "", UserAgent: "", Location: "", DeviceHash: ""}).Update(); err != nil {
 		return err
 	}
 	_, err := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Where(do.TenantMemberNoticeRecipient{TenantId: tenant, MemberId: memberID}).Delete()
@@ -254,15 +271,18 @@ func anonymizeMemberActivityTx(ctx context.Context, tx gdb.TX, tenant string, me
 }
 
 // anonymizeMemberRowTx 清除已删除会员行里的个人数据并记下清除时间：账号名改为 deleted_<用户ID> 释放原名，
-// 联系电话、邮箱、密码、昵称、姓名、性别、生日、头像、注册 IP、备注清空，积分清零。删除人保持不变。
+// 联系电话、邮箱、密码和历史密码、二次验证密钥和恢复码、昵称、姓名、性别、生日、头像、注册 IP、备注清空，积分清零。
+// 删除人保持不变。会员表新增个人数据或凭据列时，这里要一起清。
 func anonymizeMemberRowTx(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 	row := func() *gdb.Model {
 		return dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: member.TenantId, Id: member.Id}).WhereNotNull("deleted_at").WhereNull("anonymized_at")
 	}
 	// do 对象的时间字段不能写入 NULL，沿用匿名结构体写法；邮箱验证时间要先于或与邮箱同时清空。
+	// 二次验证开启时间要先于或与密钥同时清空（约束 chk_tenant_member_mfa_enabled）。
 	if err := pgmodel.RequireOne(row().Data(struct {
 		EmailVerifiedAt any `orm:"email_verified_at"`
 		Birthday        any `orm:"birthday"`
+		MfaEnabledAt    any `orm:"mfa_enabled_at"`
 	}{}).Update()); err != nil {
 		return err
 	}
@@ -271,6 +291,10 @@ func anonymizeMemberRowTx(ctx context.Context, tx gdb.TX, member entity.TenantMe
 		Phone:              "",
 		Email:              "",
 		Password:           gdb.Raw("NULL"),
+		PasswordHistory:    gjson.New([]string{}),
+		MfaSecret:          gdb.Raw("NULL"),
+		MfaRecoveryCodes:   gjson.New([]string{}),
+		MfaLastUsedStep:    0,
 		LocalLoginEnabled:  false,
 		Nickname:           "",
 		RealName:           "",

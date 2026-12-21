@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "Тип сообщения Task Agent не поддерживается.",
   "agent.template_target_read_failed": "Не удалось прочитать шаблон Agent для {target}. Проверьте каталог шаблонов на сервере, права доступа к файлам и целостность шаблона.",
   "agent.template_target_unavailable": "Шаблон Agent для {target} не развёрнут или недоступен. Сначала соберите и загрузите шаблон для этой цели.",
-  "agent.template_target_unreadable": "Шаблон Agent для {target} не развёрнут или не может быть прочитан. Проверьте каталог шаблонов на сервере, права доступа к файлам и целостность шаблона.",
   "agent.tenant_context_missing": "Отсутствует контекст арендатора.",
   "agent.tenant_not_found": "Арендатор не существует.",
   "agent.tenant_required": "Выберите арендатора.",

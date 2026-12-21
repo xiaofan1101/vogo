@@ -142,11 +142,28 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 	return result, nil
 }
 
+// platformExportTypes 是只有平台能导出的列表：对应的页面接口挂了 PlatformOnly，导出读的是全部租户的公共表。
+// 这些权限码目前只在平台专属菜单里，租户拿不到；这里再按操作人所在租户兜一层，不只靠菜单不授出。
+var platformExportTypes = map[string]bool{
+	"tenant": true, "tenant_package": true, "order": true, "payment": true, "refund": true, "invoice": true, "contract": true,
+}
+
+// ensureExportTenantAllowed 拒绝非平台租户导出平台专属的列表。
+func ensureExportTenantAllowed(tenantID, exportType string) error {
+	if platformExportTypes[exportType] && tenantID != consts.DefaultTenantId {
+		return inputerror.New(consts.CodeNoPermission, "export.type_forbidden")
+	}
+	return nil
+}
+
 func (s *Service) prepare(ctx context.Context, input *model.ExportTaskCreateInput) (exportTaskEnvelope, error) {
 	input.ExportType = strings.ToLower(strings.TrimSpace(input.ExportType))
 	permissions, ok := exportTypePermissions[input.ExportType]
 	if !ok {
 		return exportTaskEnvelope{}, exportTaskInputError("export.type_unsupported")
+	}
+	if err := ensureExportTenantAllowed(bizctx.TenantID(ctx), input.ExportType); err != nil {
+		return exportTaskEnvelope{}, err
 	}
 	if input.ActorUserId <= 0 || input.ActorUserId != bizctx.UserID(ctx) || input.ActorSessionVersion <= 0 {
 		return exportTaskEnvelope{}, inputerror.New(consts.CodeNotLoggedIn, "export.login_expired")
@@ -393,6 +410,9 @@ func (s *Service) Retry(ctx context.Context, id, sessionVersion int64) error {
 		if !ok {
 			return exportTaskInputError("export.task_type_invalid")
 		}
+		if err := ensureExportTenantAllowed(bizctx.TenantID(ctx), task.ExportType); err != nil {
+			return err
+		}
 		allowed, err := canExportResource(ctx, userID, permissions)
 		if err != nil {
 			return err
@@ -472,6 +492,9 @@ func (s *Service) Download(ctx context.Context, id int64) (*model.ExportTaskDown
 	permissions, ok := exportTypePermissions[exportType]
 	if !ok {
 		return nil, exportTaskInputError("export.task_type_invalid")
+	}
+	if err := ensureExportTenantAllowed(bizctx.TenantID(ctx), exportType); err != nil {
+		return nil, err
 	}
 	allowed, err := canExportResource(ctx, bizctx.UserID(ctx), permissions)
 	if err != nil {

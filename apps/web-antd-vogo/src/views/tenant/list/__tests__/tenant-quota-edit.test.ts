@@ -105,7 +105,7 @@ describe('tenant quota editing', () => {
     ]);
   });
 
-  it('does not clear overrides it could not load', async () => {
+  it('does not save over details it could not load', async () => {
     api.packageList.mockResolvedValue({ items: [] });
     api.packageDetail.mockResolvedValue({ maxStorage: 0, maxUsers: 0 });
     api.detail.mockRejectedValue(new Error('network'));
@@ -113,20 +113,38 @@ describe('tenant quota editing', () => {
 
     await mountAndSave(record);
 
-    expect(api.edit).toHaveBeenCalled();
+    expect(api.edit).not.toHaveBeenCalled();
     expect(api.editQuota).not.toHaveBeenCalled();
+  });
+
+  it('keeps the contact email, grace days and remark that the list row does not carry', async () => {
+    api.packageList.mockResolvedValue({ items: [{ id: 'pkg_1', name: 'Standard' }] });
+    api.packageDetail.mockResolvedValue({ maxStorage: 0, maxUsers: 20 });
+    api.detail.mockResolvedValue({
+      contactEmail: 'owner@example.com',
+      graceDays: 15,
+      quotas: [],
+      remark: 'VIP',
+    });
+    api.edit.mockResolvedValue({});
+
+    await mountAndSave(record);
+
+    expect(api.edit).toHaveBeenCalledWith(
+      expect.objectContaining({ contactEmail: 'owner@example.com', graceDays: 15, remark: 'VIP' }),
+    );
   });
 
   it('leaves quotas alone without the quota permission', async () => {
     api.canEditQuota = false;
     api.packageList.mockResolvedValue({ items: [] });
     api.packageDetail.mockResolvedValue({ maxStorage: 0, maxUsers: 0 });
+    api.detail.mockResolvedValue({ contactEmail: '', graceDays: 7, quotas: [], remark: '' });
     api.edit.mockResolvedValue({});
 
     await mountAndSave(record);
 
     expect(api.edit).toHaveBeenCalled();
-    expect(api.detail).not.toHaveBeenCalled();
     expect(api.editQuota).not.toHaveBeenCalled();
   });
 });

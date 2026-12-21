@@ -276,7 +276,7 @@ async function appSaved(id: string, creating: boolean) {
     @open-deleted="clearBatchSelections"
   >
     <template v-if="!selectedApp" #extra>
-      <ListCreateButton @click="openAppEditor()">
+      <ListCreateButton v-access:code="'config-center:app:manage'" @click="openAppEditor()">
         {{ $t('config-center.config.createApplication') }}
       </ListCreateButton>
     </template>
@@ -322,11 +322,14 @@ async function appSaved(id: string, creating: boolean) {
               <span class="font-mono" :title="record.appId">{{ record.appId }}</span>
             </template>
             <template v-else-if="column.dataIndex === 'status'">
-              <TableStatusSwitch
-                v-access:code="'config-center:app:manage'"
-                :checked="record.status === 1"
-                :request="(checked: boolean) => changeAppStatus(record, checked)"
-              />
+              <!-- 整行点击会进入应用，开关的点击不能冒泡上去。 -->
+              <span @click.stop>
+                <TableStatusSwitch
+                  v-access:code="'config-center:app:manage'"
+                  :checked="record.status === 1"
+                  :request="(checked: boolean) => changeAppStatus(record, checked)"
+                />
+              </span>
             </template>
             <TableRowActions
               @click.stop
@@ -339,11 +342,13 @@ async function appSaved(id: string, creating: boolean) {
                 },
                 {
                   key: 'appEditor',
+                  access: 'config-center:app:manage',
                   label: $t('config-center.common.edit'),
                   run: () => openAppEditor(record),
                 },
                 {
                   key: 'removeApp',
+                  access: 'config-center:app:manage',
                   label: $t('config-center.common.delete'),
                   danger: true,
                   run: () => removeApp(record),
@@ -354,7 +359,11 @@ async function appSaved(id: string, creating: boolean) {
         </a-table>
         <div v-else class="guided-empty app-empty">
           <a-empty :description="$t('config-center.config.noApplications')">
-            <a-button type="primary" @click="openAppEditor()">
+            <a-button
+              v-access:code="'config-center:app:manage'"
+              type="primary"
+              @click="openAppEditor()"
+            >
               <template #icon><IconifyIcon icon="lucide:plus" /></template
               >{{ $t('config-center.config.createFirstApplication') }}
             </a-button>
@@ -384,12 +393,13 @@ async function appSaved(id: string, creating: boolean) {
           </div>
           <div class="workspace-actions">
             <a-button
+              v-access:code="'config-center:app:manage'"
               :title="$t('config-center.config.editApplication')"
               @click="openAppEditor(selectedApp)"
             >
               <template #icon><IconifyIcon icon="lucide:pencil" /></template>
             </a-button>
-            <a-dropdown>
+            <a-dropdown v-access:code="'config-center:namespace:manage'">
               <a-button>
                 <template #icon><IconifyIcon icon="lucide:settings-2" /></template
                 >{{ $t('config-center.config.environmentsClusters') }}
@@ -464,6 +474,7 @@ async function appSaved(id: string, creating: boolean) {
           />
           <div class="config-actions">
             <a-button
+              v-access:code="'config-center:item:import-export'"
               :disabled="!selectedNamespace"
               :title="$t('config-center.config.exportConfiguration')"
               @click="handleExport"
@@ -471,13 +482,19 @@ async function appSaved(id: string, creating: boolean) {
               <template #icon><IconifyIcon icon="lucide:download" /></template>
             </a-button>
             <a-button
+              v-access:code="'config-center:item:import-export'"
               :disabled="!selectedNamespace"
               :title="$t('config-center.config.importConfiguration')"
               @click="importOpen = true"
             >
               <template #icon><IconifyIcon icon="lucide:upload" /></template>
             </a-button>
-            <a-button :disabled="!selectedNamespace" type="primary" @click="publishOpen = true">
+            <a-button
+              v-access:code="'config-center:release:publish'"
+              :disabled="!selectedNamespace"
+              type="primary"
+              @click="publishOpen = true"
+            >
               <template #icon><IconifyIcon icon="lucide:rocket" /></template
               >{{ $t('config-center.config.publish') }}
             </a-button>
@@ -486,14 +503,22 @@ async function appSaved(id: string, creating: boolean) {
 
         <div v-if="!selectedEnvironment" class="guided-empty hierarchy-empty">
           <a-empty :description="$t('config-center.config.noEnvironments')">
-            <a-button type="primary" @click="openEnvironmentEditor()">
+            <a-button
+              v-access:code="'config-center:namespace:manage'"
+              type="primary"
+              @click="openEnvironmentEditor()"
+            >
               {{ $t('config-center.config.createEnvironment') }}
             </a-button>
           </a-empty>
         </div>
         <div v-else-if="!selectedCluster" class="guided-empty hierarchy-empty">
           <a-empty :description="$t('config-center.config.noClusters')">
-            <a-button type="primary" @click="openClusterEditor()">
+            <a-button
+              v-access:code="'config-center:namespace:manage'"
+              type="primary"
+              @click="openClusterEditor()"
+            >
               {{ $t('config-center.config.createCluster') }}
             </a-button>
           </a-empty>
@@ -505,6 +530,7 @@ async function appSaved(id: string, creating: boolean) {
               <span>{{ $t('config-center.common.namespace') }}</span>
               <div class="pane-actions">
                 <a-button
+                  v-access:code="'config-center:shared:manage'"
                   size="small"
                   :title="$t('config-center.config.linkSharedNamespaceTip')"
                   type="text"
@@ -513,6 +539,7 @@ async function appSaved(id: string, creating: boolean) {
                   <template #icon><IconifyIcon icon="lucide:link" /></template>
                 </a-button>
                 <a-button
+                  v-access:code="'config-center:namespace:manage'"
                   :disabled="!selectedCluster"
                   size="small"
                   type="link"
@@ -552,6 +579,7 @@ async function appSaved(id: string, creating: boolean) {
               <div v-if="namespaces.length === 0 && !loading" class="namespace-empty">
                 <a-empty :description="$t('config-center.config.noNamespaces')">
                   <a-button
+                    v-access:code="'config-center:namespace:manage'"
                     :disabled="!selectedCluster"
                     size="small"
                     type="primary"
@@ -604,6 +632,7 @@ async function appSaved(id: string, creating: boolean) {
                 <template #actions>
                   <div class="content-actions">
                     <a-button
+                      v-access:code="'config-center:namespace:manage'"
                       size="small"
                       :title="$t('config-center.config.editNamespace')"
                       @click="openNamespaceEditor(selectedNamespace)"
@@ -611,6 +640,7 @@ async function appSaved(id: string, creating: boolean) {
                       <template #icon><IconifyIcon icon="lucide:pencil" /></template>
                     </a-button>
                     <a-button
+                      v-access:code="'config-center:namespace:manage'"
                       class="delete-namespace-action"
                       danger
                       size="small"
@@ -619,11 +649,21 @@ async function appSaved(id: string, creating: boolean) {
                       <template #icon><IconifyIcon icon="lucide:file-x-2" /></template
                       >{{ $t('config-center.config.deleteNamespace') }}
                     </a-button>
-                    <a-button :disabled="itemTotal === 0" size="small" @click="openSyncDialog">
+                    <a-button
+                      v-access:code="'config-center:item:edit'"
+                      :disabled="itemTotal === 0"
+                      size="small"
+                      @click="openSyncDialog"
+                    >
                       <template #icon><IconifyIcon icon="lucide:copy-check" /></template
                       >{{ $t('config-center.config.syncToEnvironment') }}
                     </a-button>
-                    <a-button size="small" type="primary" @click="openItemEditor()">
+                    <a-button
+                      v-access:code="'config-center:item:edit'"
+                      size="small"
+                      type="primary"
+                      @click="openItemEditor()"
+                    >
                       <template #icon><IconifyIcon icon="lucide:plus" /></template
                       >{{ $t('config-center.config.createConfig') }}
                     </a-button>
@@ -698,6 +738,7 @@ async function appSaved(id: string, creating: boolean) {
                     :items="[
                       {
                         key: 'itemEditor',
+                        access: 'config-center:item:edit',
                         label: $t('config-center.common.edit'),
                         run: () => openItemEditor(record),
                       },
@@ -707,7 +748,11 @@ async function appSaved(id: string, creating: boolean) {
               </a-table>
               <div v-else class="guided-empty config-empty">
                 <a-empty :description="$t('config-center.config.noConfigItems')">
-                  <a-button type="primary" @click="openItemEditor()">
+                  <a-button
+                    v-access:code="'config-center:item:edit'"
+                    type="primary"
+                    @click="openItemEditor()"
+                  >
                     <template #icon><IconifyIcon icon="lucide:plus" /></template
                     >{{ $t('config-center.config.addFirstConfig') }}
                   </a-button>
@@ -716,7 +761,11 @@ async function appSaved(id: string, creating: boolean) {
             </template>
             <div v-else class="guided-empty config-empty">
               <a-empty :description="$t('config-center.config.createNamespaceFirst')">
-                <a-button type="primary" @click="openNamespaceEditor()">
+                <a-button
+                  v-access:code="'config-center:namespace:manage'"
+                  type="primary"
+                  @click="openNamespaceEditor()"
+                >
                   {{ $t('config-center.config.createNamespace') }}
                 </a-button>
               </a-empty>

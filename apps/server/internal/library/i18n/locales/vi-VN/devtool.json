@@ -103,7 +103,7 @@
   "devtool.permission_conflict": "Mã quyền {code} đã được menu khác sử dụng.",
   "devtool.primary_key_missing": "Bảng {table} không có khóa chính; tạo mã yêu cầu khóa chính là (tenant_id, id) với id là cột bigint (mã được tạo dùng Snowflake ID, và khóa bắt đầu bằng tenant chỉ quét các dòng của tenant đó).",
   "devtool.primary_key_not_tenant_and_id": "Khóa chính của bảng {table} là {primaryKey}; tạo mã yêu cầu khóa chính là (tenant_id, id) với id là cột bigint (mã được tạo dùng Snowflake ID, và khóa bắt đầu bằng tenant chỉ quét các dòng của tenant đó).",
-  "devtool.production_disabled": "Môi trường sản xuất không cung cấp tính năng tạo mã. Vui lòng tạo mã trong môi trường phát triển rồi phát hành cùng phiên bản.",
+  "devtool.develop_only": "Tính năng tạo mã chỉ dùng được ở chế độ phát triển (system.mode: develop). Vui lòng tạo mã trong môi trường phát triển rồi phát hành cùng phiên bản.",
   "devtool.query_column_unsupported": "Kiểu của trường {name} (như JSON) không thể dùng làm điều kiện truy vấn. Vui lòng bỏ chọn “Truy vấn” của trường này.",
   "devtool.query_mode_unsupported": "Trường {name} không thể dùng cách truy vấn {mode}; trường này hỗ trợ: {modes}",
   "devtool.record_not_found": "Bản ghi cấu hình không tồn tại.",

@@ -16,8 +16,8 @@ func TestEveryLogForwardNameAndNoticeHasText(t *testing.T) {
 	for _, logType := range forward.AllLogTypes {
 		keys = append(keys, "logforward.types."+string(logType))
 	}
-	for _, event := range []string{"started", "disabled", "deleted"} {
-		keys = append(keys, "inbox.log_forward_"+event+"_title", "inbox.log_forward_"+event+"_content")
+	for event := range noticeEventCodes {
+		keys = append(keys, "inbox.log_forward_"+event+"_title", "inbox.log_forward_"+event+"_content", "logforward.events."+event)
 	}
 	for _, key := range keys {
 		for _, lang := range i18n.Languages {

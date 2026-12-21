@@ -22,8 +22,7 @@
     "unlimited": "Không giới hạn"
   },
   "status": {
-    "expired": "Đã hết hạn",
-    "grace": "Thời gian ân hạn"
+    "expired": "Đã hết hạn"
   },
   "backup": {
     "attempts": "Số lần thực hiện",
@@ -91,7 +90,11 @@
     "restoreRecords": "Lịch sử khôi phục",
     "restoreNoRecords": "Bản sao lưu này chưa được khôi phục lần nào.",
     "restoreRunning": "Đang khôi phục",
-    "restoreRenamed": "Quản trị viên đã đổi tên tài khoản"
+    "restoreRenamed": "Quản trị viên đã đổi tên tài khoản",
+    "types": {
+      "manual": "Sao lưu thủ công",
+      "archive": "Lưu trữ trước khi xóa"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "Chưa rõ kết quả lần gửi trước. Hệ thống sẽ thử lại bằng yêu cầu hoàn tiền ban đầu.",
@@ -231,7 +234,10 @@
       "backupDownload": "Tải xuống bản sao lưu",
       "update": "Sửa thông tin tenant",
       "maintenance": "Bắt đầu hoặc kết thúc bảo trì",
-      "archive": "Lưu trữ trước khi xóa"
+      "archive": "Lưu trữ trước khi xóa",
+      "cancelProvision": "Hủy khởi tạo",
+      "retryProvision": "Thử khởi tạo lại",
+      "memberProfileRestore": "Khôi phục hồ sơ thành viên"
     },
     "contact": "Người liên hệ",
     "daysExpired": "Đã hết hạn {days} ngày",
@@ -349,7 +355,8 @@
     "temporaryPassword": "Mật khẩu tạm thời",
     "temporaryPasswordOnce": "Mật khẩu tạm thời chỉ hiển thị lần này, đóng lại sẽ không xem được nữa. Hãy sao chép ngay và gửi cho người dùng qua kênh an toàn.",
     "copyPassword": "Sao chép mật khẩu",
-    "copiedPassword": "Đã sao chép mật khẩu tạm thời"
+    "copiedPassword": "Đã sao chép mật khẩu tạm thời",
+    "editDetailLoadFailed": "Không tải được thông tin bên thuê. Để không ghi đè email liên hệ, số ngày gia hạn và ghi chú, tạm thời không thể lưu; hãy đóng rồi mở lại"
   },
   "package": {
     "code": "Mã gói",

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/test/gtest"
@@ -282,7 +283,7 @@ func TestSignUrlSignsOnlyTheActorsTenantAttachmentsPostgres(t *testing.T) {
 	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range []int64{own, colleague, foreign, generated} {
 			refs := []relations.ReferenceValue{{Column: "target_ids", Array: []string{strconv.FormatInt(id, 10)}, MissingKey: "attachment.not_found"}}
-			err := CheckReferenceAccessTx(ctx, tx, "sys_log", refs)
+			err := CheckReferenceAccessTx(ctx, tx, "sys_log", 0, refs)
 			if (id == own) != (err == nil) {
 				return fmt.Errorf("reference access id=%d own=%t: %v", id, id == own, err)
 			}
@@ -766,5 +767,44 @@ func TestProcessDeleteQueueHoldsNoTransactionDuringRemoteDeletePostgres(t *testi
 	}
 	if row := deleteQueueRowsByPath(t, tenantID)[key]; row == nil || row["status"].String() != AttachmentQueueStatusDone || row["error"].String() != "" {
 		t.Fatalf("the record must be done once the remote object is deleted, got %v", row)
+	}
+}
+
+// 修改记录时，记录上已经绑着的附件不再按上传人范围检查：只看本人数据的操作人改一条带着同事附件的记录，原样保留附件能保存；
+// 这次新绑定同事的附件仍然拒绝。
+func TestReferenceAccessChecksOnlyNewlyBoundAttachmentsPostgres(t *testing.T) {
+	root := canonicalTempDir(t)
+	tenantID := pgtest.NewTenant(t)
+	actor := bizfixture.InsertGalleryActor(t, tenantID)
+	bound := insertLocalAttachment(t, tenantID, snowflake.GenID(), root, filepath.Join(root, tenantID, "bound.txt"), "bound notes")
+	other := insertLocalAttachment(t, tenantID, snowflake.GenID(), root, filepath.Join(root, tenantID, "other.txt"), "other notes")
+	ctx := uploadContext(tenantID, actor)
+	relations.RegisterGeneratedArrayReference("sys_log", "target_ids", "sys_attachment")
+	t.Cleanup(func() { delete(relations.TenantRestoreReferenceColumns, "sys_log") })
+	if err := tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		recordID := snowflake.GenID()
+		if _, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: recordID, TenantId: tenantID, Title: "bound", Method: "POST", Url: "/bound", Status: 1,
+			TargetIds: gjson.New([]string{strconv.FormatInt(bound, 10)})}).Insert(); err != nil {
+			return err
+		}
+		refs := func(ids ...int64) []relations.ReferenceValue {
+			values := make([]string, len(ids))
+			for i, id := range ids {
+				values[i] = strconv.FormatInt(id, 10)
+			}
+			return []relations.ReferenceValue{{Column: "target_ids", Array: values, MissingKey: "attachment.not_found"}}
+		}
+		if err := CheckReferenceAccessTx(ctx, tx, "sys_log", recordID, refs(bound)); err != nil {
+			return fmt.Errorf("keeping an attachment already on the record must pass: %w", err)
+		}
+		if err := CheckReferenceAccessTx(ctx, tx, "sys_log", 0, refs(bound)); err == nil {
+			return fmt.Errorf("binding a colleague's attachment to a new record must be denied")
+		}
+		if err := CheckReferenceAccessTx(ctx, tx, "sys_log", recordID, refs(bound, other)); err == nil {
+			return fmt.Errorf("newly binding a colleague's attachment must be denied")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 }

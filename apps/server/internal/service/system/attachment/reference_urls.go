@@ -2,6 +2,7 @@ package attachment
 
 import (
 	"context"
+	"slices"
 	"strconv"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -16,9 +17,14 @@ import (
 )
 
 // CheckReferenceAccessTx 在生成模块锁定父记录后校验可绑定的附件，沿用文件管理的上传人范围。
-// 导出文件只能由导出任务下载，不能通过绑定到业务记录取得访问地址。
-func CheckReferenceAccessTx(ctx context.Context, tx gdb.TX, table string, values []relations.ReferenceValue) error {
-	var ids []int64
+// 导出文件只能由导出任务下载，不能通过绑定到业务记录取得访问地址。recordID 是要修改的记录（新建时为 0）：
+// 记录上已经绑着的附件不再按上传人范围检查，只检查这次新绑定的。否则数据范围受限的人能看、能改这条记录，
+// 只改别的字段也会因为附件是范围外的人传的而永远存不了；已绑定的附件本来就随记录对他可见。
+func CheckReferenceAccessTx(ctx context.Context, tx gdb.TX, table string, recordID int64, values []relations.ReferenceValue) error {
+	var (
+		ids     []int64
+		columns []string
+	)
 	for _, value := range values {
 		if relations.TenantRestoreReferenceColumns[table][value.Column] != "sys_attachment" {
 			continue
@@ -28,8 +34,16 @@ func CheckReferenceAccessTx(ctx context.Context, tx gdb.TX, table string, values
 			return err
 		}
 		ids = append(ids, selected...)
+		columns = append(columns, value.Column)
 	}
 	ids = positiveUniqueAttachmentIDs(ids)
+	if len(ids) > 0 && recordID > 0 {
+		bound, err := relations.BoundReferenceIDsTx(ctx, tx, table, recordID, columns)
+		if err != nil {
+			return err
+		}
+		ids = slices.DeleteFunc(ids, func(id int64) bool { return bound[id] })
+	}
 	if len(ids) == 0 {
 		return nil
 	}

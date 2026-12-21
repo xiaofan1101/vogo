@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "SMS 채널을 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
   "member_auth.sms_code_invalid_or_expired": "인증 코드가 올바르지 않거나 만료되었습니다. 다시 인증하세요.",
   "member_auth.sms_login_disabled": "웹사이트에서 SMS 로그인을 사용하지 않습니다.",
+  "member_auth.sms_login_feature": "회원 SMS 로그인",
   "member_auth.sms_rate_limited": "인증 코드 시도가 너무 많습니다. 잠시 후 다시 시도하세요.",
   "member_auth.sms_request_conflict": "인증 코드 요청이 충돌했습니다. 잠시 후 다시 받으세요.",
   "member_auth.unknown_member_site": "현재 웹사이트를 식별할 수 없습니다. 접속 주소를 확인하세요."

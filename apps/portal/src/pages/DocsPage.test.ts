@@ -193,6 +193,34 @@ describe('docs page', () => {
     expect(robots()).toBeUndefined();
   });
 
+  it('keeps the document of the current address when an earlier one answers later', async () => {
+    serveCatalog();
+    let answerGuide: (value: unknown) => void = () => {};
+    api.getDocumentDetailApi.mockImplementation((slug: string) =>
+      slug === GUIDE.slug
+        ? new Promise((resolve) => (answerGuide = resolve))
+        : Promise.resolve({ categoryPath: [API_CATEGORY, AUTH_CATEGORY], item: AUTH_DOC }),
+    );
+    const { host, router } = await openDocs('/docs/guide');
+    await router.push('/docs/auth-login');
+    await vi.waitFor(() => expect(host.querySelector('article h2')?.textContent).toBe('登录认证'));
+
+    answerGuide({ categoryPath: [START], item: GUIDE });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(host.querySelector('article h2')?.textContent).toBe('登录认证');
+  });
+
+  it('says the request failed instead of leaving the document blank', async () => {
+    serveCatalog();
+    api.getDocumentDetailApi.mockRejectedValue(new ApiError('服务暂时不可用', 503));
+    const { host } = await openDocs('/docs/guide');
+
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe(copy.requestFailed),
+    );
+    expect(host.querySelector('[data-not-found]')).toBeNull();
+  });
+
   it('lists the top level first and opens the first document of the first category', async () => {
     serveCatalog();
     const { host } = await openDocs('/docs');

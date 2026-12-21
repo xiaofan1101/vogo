@@ -67,6 +67,24 @@ func TestSmsPhoneStorageUsesMaskedValueAndKeyedHash(t *testing.T) {
 	}
 }
 
+// 同一个大陆手机号的几种写法（不带国家码、+86、0086）指纹相同：按号码统计的手动发送额度不能换写法绕过，
+// 清除会员数据时也不会漏掉别的写法；别的国家的号码不受影响。
+func TestHashSMSPhoneTreatsWritingsOfOneNumberAlike(t *testing.T) {
+	ctx := context.Background()
+	want, err := HashSMSPhone(ctx, "+8613812345678")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, writing := range []string{"13812345678", "0086 138 1234 5678", "+86 138-1234-5678"} {
+		if got, err := HashSMSPhone(ctx, writing); err != nil || got != want {
+			t.Errorf("HashSMSPhone(%q) differs from +8613812345678 (%v)", writing, err)
+		}
+	}
+	if other, err := HashSMSPhone(ctx, "+6013812345678"); err != nil || other == want {
+		t.Fatalf("a number of another country must keep its own hash (%v)", err)
+	}
+}
+
 func TestHashSMSPhoneRequiresMasterKey(t *testing.T) {
 	envelope.SetLoader(func(context.Context) (envelope.Settings, error) { return envelope.DefaultSettings(), nil })
 	t.Cleanup(func() { envelope.SetLoader(nil) })

@@ -112,6 +112,42 @@ func TestScriptAttemptOnlyGoesToAgentsThatReportTheScriptPostgres(t *testing.T) 
 	})
 }
 
+// 滚动升级时新旧 Agent 上同名脚本的参数不同：参数对不上的旧 Agent 不认领（任务填的参数它没声明，或它要求的必填参数任务没填），
+// 参数对得上的 Agent 照常认领。
+func TestScriptAttemptSkipsAgentsWhoseScriptParamsDoNotMatchPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		renamed := testEchoScript
+		renamed.Params = []scriptspec.Param{{Name: "text", Type: "string", Required: true}}
+		oldAgent, err := insertScriptAgentTx(ctx, tx, environment, "1.0.0", []scriptspec.Spec{renamed})
+		if err != nil {
+			return err
+		}
+		newAgent, err := insertScriptAgentTx(ctx, tx, environment, "1.2.3", []scriptspec.Spec{testEchoScript})
+		if err != nil {
+			return err
+		}
+		job, err := insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, HandlerType: "python",
+			Params: storedHandlerParams("python", map[string]any{"script": "example_echo", "params": map[string]any{"message": "hi"}}, nil)})
+		if err != nil {
+			return err
+		}
+		if _, err = triggerClaimableTx(ctx, tx, job, f.Actor); err != nil {
+			return err
+		}
+		if assignments, err := claimAsTx(ctx, tx, environment, oldAgent); err != nil || len(assignments) != 0 {
+			return fmt.Errorf("an agent whose script params do not match claimed it: %d %v", len(assignments), err)
+		}
+		if assignments, err := claimAsTx(ctx, tx, environment, newAgent); err != nil || len(assignments) != 1 {
+			return fmt.Errorf("the agent whose script params match must claim it: %d %v", len(assignments), err)
+		}
+		return nil
+	})
+}
+
 // 加密参数的值只在发给 Agent 的启动命令里：执行快照只记名字，明文、密文都不存。
 func TestDispatchSendsSecretsThatTheSnapshotDoesNotKeepPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
@@ -291,6 +327,34 @@ func TestSavedSecretsAreNotReusedWhenTheDestinationChangesPostgres(t *testing.T)
 		values, err := decryptJobSecrets(ctx, consts.DefaultTenantId, id, gjson.New(stored.String()))
 		if err != nil || values["Authorization"] != token {
 			return fmt.Errorf("the kept secret changed: %#v %v", values, err)
+		}
+		return nil
+	})
+}
+
+// 分片广播按节点数切分片时，只算报了这个脚本、参数也对得上的节点：没有脚本的节点算进去的话，它分到的分片会被
+// 别的节点接走，同一台机器上同一个脚本跑两遍。
+func TestShardingBroadcastCountsOnlyAgentsWithTheScriptPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if _, err := insertScriptAgentTx(ctx, tx, environment, "1.0.0", []scriptspec.Spec{{Type: "go", Name: "example_echo"}}); err != nil {
+			return err
+		}
+		withScript, err := insertScriptAgentTx(ctx, tx, environment, "1.2.3", []scriptspec.Spec{testEchoScript})
+		if err != nil {
+			return err
+		}
+		job := entity.JobDefinition{RuntimeEnvironmentId: environment, HandlerType: "python", RouteStrategy: "sharding_broadcast",
+			HandlerParams: gjson.New(map[string]any{"script": "example_echo", "params": map[string]any{"message": "hi"}})}
+		agents, route, err := Default().routeAgents(ctx, tx, consts.DefaultTenantId, job, entity.AgentConfiguration{}, 1, "test")
+		if err != nil {
+			return err
+		}
+		if route != "sharding_broadcast" || len(agents) != 1 || agents[0] != withScript {
+			return fmt.Errorf("sharding broadcast picked %v (%s), want only the agent with the script %d", agents, route, withScript)
 		}
 		return nil
 	})

@@ -35,6 +35,65 @@ export const REGION_EXAMPLES: Record<EncryptionApi.Provider, string> = {
   tencent: 'ap-guangzhou',
 };
 
+/**
+ * 各服务商的官方 KMS 地址，供「专属或内网地址」下拉选择：按区域生成（AWS 的密钥编号填 ARN 时从 ARN 取区域，
+ * Google Cloud 从密钥资源名取位置），没填区域时只列不依赖区域的地址。留空就用 SDK 默认的官方地址，也可以自己填。
+ * Azure 访问的是 Key Vault 地址，不用这一项，返回空列表。
+ */
+export function officialKmsEndpoints(
+  provider: string | undefined,
+  region: string,
+  keyId: string,
+): string[] {
+  const area = region.trim();
+  switch (provider) {
+    case 'alibaba': {
+      return area
+        ? [`https://kms.${area}.aliyuncs.com`, `https://kms-vpc.${area}.aliyuncs.com`]
+        : [];
+    }
+    case 'aws': {
+      return awsKmsEndpoints(awsArnRegion(keyId) || area);
+    }
+    case 'gcp': {
+      const location = /^projects\/[^/]+\/locations\/([^/]+)\//.exec(keyId.trim())?.[1];
+      return location && location !== 'global'
+        ? ['https://cloudkms.googleapis.com', `https://${location}-cloudkms.googleapis.com`]
+        : ['https://cloudkms.googleapis.com'];
+    }
+    case 'huawei': {
+      return area ? [`https://kms.${area}.myhuaweicloud.com`] : [];
+    }
+    case 'tencent': {
+      const regional = area ? [`https://kms.${area}.tencentcloudapi.com`] : [];
+      return [
+        'https://kms.tencentcloudapi.com',
+        ...regional,
+        'https://kms.internal.tencentcloudapi.com',
+      ];
+    }
+    default: {
+      return [];
+    }
+  }
+}
+
+/** ARN 形如 arn:aws:kms:us-east-1:123456789012:key/…，第 4 段是区域。 */
+function awsArnRegion(keyId: string): string {
+  const parts = keyId.trim().split(':');
+  return parts[0] === 'arn' && parts.length > 3 ? (parts[3] ?? '') : '';
+}
+
+/** 中国区用 amazonaws.com.cn；美国和加拿大的区域另有 FIPS 地址。 */
+function awsKmsEndpoints(region: string): string[] {
+  if (!region) return [];
+  if (region.startsWith('cn-')) return [`https://kms.${region}.amazonaws.com.cn`];
+  const standard = `https://kms.${region}.amazonaws.com`;
+  return /^(?:us|ca)-/.test(region)
+    ? [standard, `https://kms-fips.${region}.amazonaws.com`]
+    : [standard];
+}
+
 /** 数值设置的取值范围，和后端校验一致：复用和缓存最长 30 天；加密次数上限低于 AES-GCM 随机 nonce 的安全上限。 */
 export const WINDOW_MIN_SECONDS = 60;
 export const WINDOW_MAX_SECONDS = 30 * 24 * 60 * 60;

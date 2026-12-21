@@ -4,6 +4,7 @@ import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
+import { randomUUID } from '#/utils/random-uuid';
 
 export namespace CronApi {
   export interface Item extends AuditInfo {
@@ -110,7 +111,7 @@ export async function setCronStatusApi(ids: string[], status: number) {
 }
 
 export async function runCronApi(id: string) {
-  return requestClient.post('/admin/cron/run', { id, requestId: crypto.randomUUID() });
+  return requestClient.post('/admin/cron/run', { id, requestId: randomUUID() });
 }
 
 /** 获取指定定时任务的执行日志 */

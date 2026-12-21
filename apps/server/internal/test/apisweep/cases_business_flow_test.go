@@ -18,6 +18,16 @@ func bizFlowAssignee(c *caseCtx) string {
 	return ""
 }
 
+// bizFlowHandler 新建一个有「办理流程任务」权限的员工（给他测试租户管理员的角色），返回编号：转交、委托只能给能办理的人。
+func bizFlowHandler(c *caseCtx) string {
+	username := fmt.Sprintf("apisweep_flow%d", bizSeq())
+	c.call("POST /admin/user/create", c.env().tenant, request{body: map[string]any{
+		"username": username, "password": sweepPassword, "realName": "接口巡检委托人", "status": bizStatusEnabled,
+		"roleIds": []any{bizTenantAdminRoleID(c)},
+	}})
+	return c.value("SELECT id FROM shared.admin_user WHERE tenant_id = $1 AND username = $2", testTenant, username)
+}
+
 // bizTenantAdminRoleID 返回测试租户管理员的一个角色：流程只允许授权角色里的成员发起。从测试库读，
 // 经用户列表查会把别的员工收集进编号池，影响用户、角色模块的自动填法。
 func bizTenantAdminRoleID(c *caseCtx) string {
@@ -89,11 +99,11 @@ func init() {
 			req.body = map[string]any{"id": id, "action": "cancel", "comment": "接口巡检撤回", "requestKey": bizRequestKey(),
 				"revision": instance["revision"]}
 		},
-		// 委托要有起止时间（一年以内）和当前版本号。
+		// 委托要有起止时间（一年以内）和当前版本号；被委托人要有办理流程任务的权限，新建一个带管理员角色的员工。
 		"POST /admin/flow-center/delegation/update": func(c *caseCtx, req *request) {
 			current := bizDataOf(c.call("GET /admin/flow-center/delegation", c.env().tenant, request{}))
 			now := time.Now().UTC()
-			req.body = map[string]any{"delegateId": bizFlowAssignee(c), "startsAt": now.Format(time.RFC3339),
+			req.body = map[string]any{"delegateId": bizFlowHandler(c), "startsAt": now.Format(time.RFC3339),
 				"endsAt": now.AddDate(0, 0, 7).Format(time.RFC3339), "enabled": true, "revision": current["revision"]}
 		},
 	})

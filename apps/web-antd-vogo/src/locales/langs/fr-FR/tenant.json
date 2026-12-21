@@ -22,8 +22,7 @@
     "unlimited": "Illimité"
   },
   "status": {
-    "expired": "Expiré",
-    "grace": "Période de grâce"
+    "expired": "Expiré"
   },
   "backup": {
     "attempts": "Nombre d'exécutions",
@@ -91,7 +90,11 @@
     "restoreRecords": "Historique des restaurations",
     "restoreNoRecords": "Cette sauvegarde n’a encore jamais été restaurée.",
     "restoreRunning": "Restauration en cours",
-    "restoreRenamed": "Administrateurs renommés"
+    "restoreRenamed": "Administrateurs renommés",
+    "types": {
+      "manual": "Sauvegarde manuelle",
+      "archive": "Archive avant suppression"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "Le résultat du précédent envoi est inconnu. La demande de remboursement initiale sera renvoyée.",
@@ -231,7 +234,10 @@
       "backupDownload": "Téléchargement d'une sauvegarde",
       "update": "Modification des informations du locataire",
       "maintenance": "Démarrer ou terminer la maintenance",
-      "archive": "Archive avant suppression"
+      "archive": "Archive avant suppression",
+      "cancelProvision": "Annuler la création",
+      "retryProvision": "Relancer la création",
+      "memberProfileRestore": "Restaurer les profils membres"
     },
     "contact": "Contact",
     "daysExpired": "Expiré depuis {days} jours",
@@ -349,7 +355,8 @@
     "temporaryPassword": "Mot de passe temporaire",
     "temporaryPasswordOnce": "Le mot de passe temporaire n'est affiché qu'une seule fois et ne pourra plus être consulté après la fermeture. Copiez-le immédiatement et transmettez-le par un canal sécurisé.",
     "copyPassword": "Copier le mot de passe",
-    "copiedPassword": "Mot de passe temporaire copié"
+    "copiedPassword": "Mot de passe temporaire copié",
+    "editDetailLoadFailed": "Impossible de charger les informations du locataire. Pour ne pas écraser l’e-mail de contact, les jours de grâce et la remarque, l’enregistrement est bloqué ; fermez puis rouvrez"
   },
   "package": {
     "code": "Code du forfait",

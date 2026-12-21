@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "No se admite el tipo de mensaje de Task Agent.",
   "agent.template_target_read_failed": "No se pudo leer la plantilla de Agent para {target}. Compruebe el directorio de plantillas del servidor, los permisos de archivo y la integridad de la plantilla.",
   "agent.template_target_unavailable": "La plantilla de Agent para {target} no está desplegada o no está disponible. Compile y suba primero la plantilla para este destino.",
-  "agent.template_target_unreadable": "La plantilla de Agent para {target} no está desplegada o no se puede leer. Compruebe el directorio de plantillas del servidor, los permisos de archivo y la integridad de la plantilla.",
   "agent.tenant_context_missing": "Falta el contexto del inquilino.",
   "agent.tenant_not_found": "El inquilino no existe.",
   "agent.tenant_required": "Seleccione un inquilino.",

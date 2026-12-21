@@ -7,6 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/library/cleanupcatalog"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -53,5 +54,45 @@ func TestFlowMaintenanceWalksEnabledTenantsInBatchesPostgres(t *testing.T) {
 	}
 	if wrapped := maintainNextTenants(ctx, last.String()); wrapped != "" {
 		t.Fatalf("after the last tenant the cursor must wrap to the start, got %q", wrapped)
+	}
+}
+
+// 每天的流程历史清理和每分钟的巡检一样跳过维护中的租户：租户恢复数据期间不能删它的流程记录。
+func TestFlowHistoryCleanupSkipsTenantsInMaintenancePostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	ctx := context.Background()
+	id := snowflake.GenID()
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.flow_instance (id, tenant_id, definition_id, version_id, version, flow_name, number, title,
+		initiator_id, initiator_name, request_key, request_hash, status, form_data, config_snapshot, ended_at)
+		VALUES ($1, $2, 1, 1, 1, '巡检', $3, '已结束的流程', 1, '发起人', $3, 'hash', 'approved', '{}', '{}', NOW() - INTERVAL '20 years')`,
+		id, tenant, fmt.Sprintf("FLOW-%d", id)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant_maintenance (tenant_id, started_by_name) VALUES ($1, 'admin')`, tenant); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), `DELETE FROM public.tenant_maintenance WHERE tenant_id=$1`, tenant); err != nil {
+			t.Error(err)
+		}
+	})
+	var run func(context.Context) error
+	for _, cleanup := range cleanupcatalog.All() {
+		if cleanup.Name == "flow:history" {
+			run = cleanup.Run
+		}
+	}
+	if run == nil {
+		t.Fatal("flow:history cleanup is not registered")
+	}
+	if err := run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	remaining, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM shared.flow_instance WHERE tenant_id=$1 AND id=$2", tenant, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if remaining.Int() != 1 {
+		t.Fatal("the cleanup deleted a flow instance of a tenant in maintenance")
 	}
 }

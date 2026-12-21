@@ -33,6 +33,7 @@ import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
+import { useRemoteOptions } from '#/composables/use-remote-options';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -60,8 +61,24 @@ const busy = ref(false);
 const grantOpen = ref(false);
 const open = ref(false);
 const rows = ref<MemberProviderConfig[]>([]);
-const templates = ref<{ label: string; value: string }[]>([]);
-const tenants = ref<{ label: string; value: string }[]>([]);
+// 短信模板和授权租户的下拉先列第一页，输入关键字再到后端搜：一次只取一页时，后面的记录选不到。
+const templateSearch = useRemoteOptions(async (keyword) => {
+  const r = await getSmsTemplateListApi({
+    keyword: keyword || undefined,
+    page: 1,
+    pageSize: 100,
+    status: 1,
+  });
+  return r.items.map((x) => ({ value: x.id, label: `${x.name} (${x.code})` }));
+});
+const tenantSearch = useRemoteOptions(async (keyword) => {
+  const r = await getTenantListApi({ name: keyword || undefined, page: 1, pageSize: 100 });
+  return r.items.map((x) => ({ value: x.id, label: `${x.name} (${x.id})` }));
+});
+const templates = computed(() =>
+  templateSearch.optionsWith(sms.value?.templateId ? [sms.value.templateId] : []),
+);
+const tenants = computed(() => tenantSearch.options.value);
 const appGrant = reactive({ appId: '', tenantId: '', enabled: true });
 const form = ref<MemberProviderSave>({});
 const sms = ref<MemberSMSConfig>();
@@ -170,8 +187,7 @@ async function save() {
 }
 async function loadTemplates() {
   if (!hasAccessByCodes(['sms:template:list'])) return;
-  const r = await getSmsTemplateListApi({ page: 1, pageSize: 100, status: 1 });
-  templates.value = r.items.map((x) => ({ value: x.id, label: `${x.name} (${x.code})` }));
+  await templateSearch.search();
 }
 async function saveSMS() {
   if (!sms.value) return;
@@ -193,8 +209,7 @@ async function grants(row: MemberProviderConfig) {
   appGrant.enabled = true;
   grantOpen.value = true;
   if (hasAccessByCodes(['tenant:list'])) {
-    const r = await getTenantListApi({ page: 1, pageSize: 100 });
-    tenants.value = r.items.map((x) => ({ value: x.id, label: `${x.name} (${x.id})` }));
+    await tenantSearch.search();
   }
 }
 async function saveGrant() {
@@ -328,7 +343,15 @@ onMounted(() => {
             <a-switch v-model:checked="sms.allowRegistration" />
           </a-form-item>
           <a-form-item :label="t('template')" :tooltip="t('smsTemplateHint')">
-            <a-select v-if="templates.length" v-model:value="sms.templateId" :options="templates" />
+            <a-select
+              v-if="templates.length"
+              v-model:value="sms.templateId"
+              :filter-option="false"
+              :loading="templateSearch.loading.value"
+              :options="templates"
+              show-search
+              @search="templateSearch.search"
+            />
             <a-input v-else v-model:value="sms.templateId" :placeholder="t('templateId')" />
           </a-form-item>
           <a-form-item :label="t('prefixes')">
@@ -544,9 +567,11 @@ onMounted(() => {
           <a-select
             v-if="tenants.length"
             v-model:value="appGrant.tenantId"
+            :filter-option="false"
+            :loading="tenantSearch.loading.value"
             :options="tenants"
             show-search
-            option-filter-prop="label"
+            @search="tenantSearch.search"
           />
           <a-input v-else v-model:value="appGrant.tenantId" />
         </a-form-item>

@@ -47,6 +47,8 @@ const (
 	runtimeResendKey = "vogo:log-forward:runtime-resend"
 	// runtimeDroppedKey 是各节点各目标丢弃的运行日志行数（哈希：目标编号|节点 → 行数），页面显示合计。
 	runtimeDroppedKey = "vogo:log-forward:runtime-dropped"
+	// runtimeDroppedTTL 是丢弃计数的过期时间。
+	runtimeDroppedTTL = 30 * 24 * time.Hour
 )
 
 type runtimeLine struct {
@@ -570,7 +572,9 @@ func (r *runtimeForwarder) saveStates() {
 }
 
 func addDropped(ctx context.Context, id int64, node string, count int) {
-	_, _ = g.Redis().Do(ctx, "HINCRBY", runtimeDroppedKey, strconv.FormatInt(id, 10)+"|"+node, count)
+	// 丢弃计数只给页面看个大概：每次累加都续期，一段时间不再丢就整个过期清零（节点改名、目标删除留下的字段随之清掉）。
+	_, _ = g.Redis().Do(ctx, "EVAL", `redis.call('HINCRBY',KEYS[1],ARGV[1],ARGV[2]) redis.call('PEXPIRE',KEYS[1],ARGV[3]) return 1`,
+		1, runtimeDroppedKey, strconv.FormatInt(id, 10)+"|"+node, count, runtimeDroppedTTL.Milliseconds())
 }
 
 // requestRuntimeResend 让各节点从指定时间重新发送服务运行日志：各节点每秒检查请求，从日志文件补发。

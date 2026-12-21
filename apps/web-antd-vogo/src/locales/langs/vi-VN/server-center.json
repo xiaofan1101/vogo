@@ -123,8 +123,8 @@
     "keyVersion": "Phiên bản khóa",
     "keyVersionRequired": "Nhập phiên bản khóa",
     "endpoint": "Địa chỉ chuyên dụng hoặc nội bộ",
-    "endpointHint": "Không bắt buộc: điền khi dùng KMS chuyên dụng hoặc địa chỉ mạng nội bộ của nhà cung cấp đám mây, bắt đầu bằng https://",
-    "kmsCredentialHint": "Thông tin xác thực truy cập dùng vai trò của máy chủ đám mây (vai trò RAM, vai trò IAM…) hoặc các biến môi trường tiêu chuẩn của SDK từng hãng, không điền tại đây.",
+    "endpointHint": "Không bắt buộc: để trống để dùng địa chỉ chính thức mặc định. Chọn địa chỉ chính thức theo khu vực, mạng nội bộ hoặc FIPS trong danh sách, hoặc nhập địa chỉ KMS chuyên dụng bắt đầu bằng https://",
+    "kmsCredentialHint": "Thông tin xác thực chỉ lấy từ vai trò phiên bản của máy chủ đám mây chạy Server (vai trò IAM của AWS, vai trò RAM của Alibaba Cloud, danh tính được quản lý của Azure, v.v.). Không nhập ở đây và không đọc từ biến môi trường.",
     "kmsDeletionProtectionHint": "Hãy bật bảo vệ chống xóa cho khóa này tại nhà cung cấp đám mây: khi khóa bị vô hiệu hoặc bị xóa, dữ liệu được mã hóa bằng nó sẽ vĩnh viễn không thể giải mã.",
     "fingerprint": "Dấu vân tay khóa chính cục bộ",
     "fingerprintPlaceholder": "Chọn khóa chính cục bộ",
@@ -231,6 +231,8 @@
       "missingNodes": "Nút còn thiếu",
       "unregisteredHint": "Khóa này không được tạo trong trang quản trị nên không thể đồng bộ",
       "empty": "Chưa có khóa chính cục bộ"
-    }
+    },
+    "endpointPlaceholder": "Để trống để dùng địa chỉ chính thức mặc định",
+    "endpointCustomWarning": "Đây không phải địa chỉ chính thức của nhà cung cấp đám mây. Bước tự kiểm tra trước khi lưu sẽ gửi thông tin xác thực của vai trò máy chủ đám mây tới địa chỉ này; hãy chắc chắn đó là KMS chuyên dụng hoặc mạng nội bộ đáng tin cậy"
   }
 }

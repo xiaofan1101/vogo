@@ -103,7 +103,7 @@
   "devtool.permission_conflict": "Yetki kodu {code} başka bir menü tarafından zaten kullanılıyor.",
   "devtool.primary_key_missing": "{table} tablosunun birincil anahtarı yok. Kod üretimi, birincil anahtarın (tenant_id, id) olmasını ve id'nin bigint sütunu olmasını gerektirir (üretilen kod snowflake kimlikleri kullanır; kiracıyla başlayan anahtar yalnızca o kiracının satırlarını tarar).",
   "devtool.primary_key_not_tenant_and_id": "{table} tablosunun birincil anahtarı: {primaryKey}. Kod üretimi, birincil anahtarın (tenant_id, id) olmasını ve id'nin bigint sütunu olmasını gerektirir (üretilen kod snowflake kimlikleri kullanır; kiracıyla başlayan anahtar yalnızca o kiracının satırlarını tarar).",
-  "devtool.production_disabled": "Üretim ortamında kod üretimi kullanılamaz. Kodu bir geliştirme ortamında üretin ve bir sürümle birlikte yayınlayın.",
+  "devtool.develop_only": "Kod üretimi yalnızca geliştirme modunda (system.mode: develop) kullanılabilir. Kodu bir geliştirme ortamında üretin ve bir sürümle birlikte yayınlayın.",
   "devtool.query_column_unsupported": "{name} alanının türü (ör. JSON) sorgu koşulu olarak kullanılamaz. Bu alanın “Sorgu” seçeneğini kaldırın.",
   "devtool.query_mode_unsupported": "{name} alanı {mode} sorgu yöntemini kullanamaz. Bu alanın desteklediği yöntemler: {modes}",
   "devtool.record_not_found": "Yapılandırma kaydı mevcut değil.",

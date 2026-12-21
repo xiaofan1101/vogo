@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "경보 수신자 형식이 유효하지 않습니다.",
   "monitor.receiver_required": "경보 수신자를 입력하세요.",
   "monitor.receiver_too_long": "경보 수신자는 2048자를 초과할 수 없습니다.",
+  "monitor.receiver_user_unavailable": "수신 사용자가 존재하지 않거나 사용 중지되었습니다.",
   "monitor.receivers_too_many": "경보 규칙당 수신자는 최대 20명입니다.",
   "monitor.redis_unavailable": "Redis 연결에 실패했습니다.",
   "monitor.rule_ids_required": "경보 규칙을 선택하세요.",

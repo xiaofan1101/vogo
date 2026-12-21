@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "Il formato del destinatario dell'avviso non è valido.",
   "monitor.receiver_required": "Inserire un destinatario dell'avviso.",
   "monitor.receiver_too_long": "Un destinatario dell'avviso non può superare 2048 caratteri.",
+  "monitor.receiver_user_unavailable": "L'utente destinatario non esiste o è disabilitato.",
   "monitor.receivers_too_many": "Ogni regola di avviso può avere al massimo 20 destinatari.",
   "monitor.redis_unavailable": "Impossibile connettersi a Redis.",
   "monitor.rule_ids_required": "Selezionare le regole di avviso.",

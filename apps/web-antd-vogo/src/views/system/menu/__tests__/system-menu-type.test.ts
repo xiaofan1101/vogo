@@ -112,3 +112,47 @@ describe('system menu type', () => {
     );
   });
 });
+
+describe('system menu edit reopening', () => {
+  it('starts a new menu empty even when the menu tree fails to load', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const open = ref(false);
+    const record = ref<MenuApi.Item | undefined>(button);
+    const app = createApp({
+      render: () =>
+        h(MenuEdit, {
+          'onUpdate:open': (value: boolean) => (open.value = value),
+          open: open.value,
+          record: record.value,
+        }),
+    });
+    app.use(Antd);
+    app.mount(host);
+    cleanup.push(() => {
+      app.unmount();
+      host.remove();
+    });
+    api.list.mockResolvedValue([]);
+    open.value = true;
+    await flush();
+    const firstValues = [
+      ...document.querySelectorAll<HTMLInputElement>('.ant-modal input, .ant-drawer input'),
+    ].map((input) => input.value);
+    expect(firstValues).toContain('system:user:add');
+    open.value = false;
+    await flush();
+
+    // 菜单树加载失败（请求拦截器负责提示）：表单仍按「新增」重置，不能留着上一条记录的标题和 id。
+    api.list.mockRejectedValue(new Error('network'));
+    record.value = undefined;
+    open.value = true;
+    await flush();
+
+    const titles = [
+      ...document.querySelectorAll<HTMLInputElement>('.ant-modal input, .ant-drawer input'),
+    ].map((input) => input.value);
+    expect(titles).not.toContain('新增用户');
+    expect(titles).not.toContain('system:user:add');
+  });
+});

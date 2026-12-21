@@ -22,8 +22,7 @@
     "unlimited": "Unlimited"
   },
   "status": {
-    "expired": "Expired",
-    "grace": "Grace Period"
+    "expired": "Expired"
   },
   "backup": {
     "attempts": "Attempts",
@@ -91,7 +90,11 @@
     "restoreRecords": "Restore history",
     "restoreNoRecords": "This backup has not been restored yet.",
     "restoreRunning": "Restoring",
-    "restoreRenamed": "Renamed administrators"
+    "restoreRenamed": "Renamed administrators",
+    "types": {
+      "manual": "Manual backup",
+      "archive": "Pre-deletion archive"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "The previous refund outcome is unknown. Retrying will use the original request.",
@@ -231,7 +234,10 @@
       "backupDownload": "Downloaded backup",
       "update": "Edited tenant details",
       "maintenance": "Start or end maintenance",
-      "archive": "Pre-deletion archive"
+      "archive": "Pre-deletion archive",
+      "cancelProvision": "Cancel provisioning",
+      "retryProvision": "Retry provisioning",
+      "memberProfileRestore": "Restore member profiles"
     },
     "contact": "Contact",
     "daysExpired": "Expired {days} days ago",
@@ -349,7 +355,8 @@
     "temporaryPassword": "Temporary password",
     "temporaryPasswordOnce": "The temporary password is shown only this once and cannot be viewed after closing. Copy it now and hand it over through a secure channel.",
     "copyPassword": "Copy password",
-    "copiedPassword": "Temporary password copied"
+    "copiedPassword": "Temporary password copied",
+    "editDetailLoadFailed": "The tenant details could not be loaded. To avoid overwriting the contact email, grace days and remark, saving is blocked; close and reopen the form"
   },
   "package": {
     "code": "Package Code",

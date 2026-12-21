@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "Format penerima peringatan tidak valid.",
   "monitor.receiver_required": "Masukkan penerima peringatan.",
   "monitor.receiver_too_long": "Penerima peringatan tidak boleh lebih dari 2048 karakter.",
+  "monitor.receiver_user_unavailable": "Pengguna penerima tidak ada atau dinonaktifkan.",
   "monitor.receivers_too_many": "Setiap aturan peringatan dapat memiliki paling banyak 20 penerima.",
   "monitor.redis_unavailable": "Tidak dapat terhubung ke Redis.",
   "monitor.rule_ids_required": "Pilih aturan peringatan.",

@@ -4357,4 +4357,9 @@ SELECT public.vogo_create_tenant_partitions('default');
 INSERT INTO shared.sms_template (id, tenant_id, code, name, content, provider_template_id, signature, status, remark)
 VALUES (1, 'default', 'tenant_expiry_reminder', '租户到期提醒', '您的租户「{{tenant_name}}」将于 {{expire_date}} 到期，请及时续费以免影响正常使用。', '', '', 2, '平台给租户管理员发送到期提醒时使用，保持编码不变；填写服务商模板编号和签名后启用');
 
+-- 日志外发变更通知短信：平台的外发目标开始外发某租户的日志、停用或删除时，按模板编码 log_forward_notice 给该租户管理员发短信，
+-- 详细内容在站内信和邮件里。服务商模板编号和签名由平台填写后启用，未启用或平台没有启用短信渠道时只发站内信和邮件。
+INSERT INTO shared.sms_template (id, tenant_id, code, name, content, provider_template_id, signature, status, remark)
+VALUES (2, 'default', 'log_forward_notice', '日志外发变更通知', '平台对您的租户「{{tenant_name}}」的日志外发有变更：{{event}}。详情请登录后台查看站内信。', '', '', 2, '平台外发租户日志（开始外发、停止外发、删除外发目标）时通知租户管理员，保持编码不变；填写服务商模板编号和签名后启用');
+
 COMMIT;

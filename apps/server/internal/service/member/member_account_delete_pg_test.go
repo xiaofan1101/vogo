@@ -316,7 +316,15 @@ func TestSelfDeletedMemberIsRestoredBySigningInPostgres(t *testing.T) {
 				if err != nil || member.Id != fx.member.Id {
 					return fmt.Errorf("signing in by phone or third-party account must restore the account, got %d (%v)", member.Id, err)
 				}
-				restored = ok
+				version, err := systemsession.EnsureMemberSessionVersionTx(ctx, tx, tenant, member.Id)
+				if err != nil {
+					return err
+				}
+				result, err := beginMemberLogin(ctx, tenant, member, version, memberSessionSource{Method: "password"}, ok)
+				if err != nil {
+					return fmt.Errorf("finishing the phone sign-in must restore the account: %w", err)
+				}
+				restored = result.Restored
 			}
 			if !restored {
 				return fmt.Errorf("%s sign-in must report the restore", method)
@@ -400,8 +408,36 @@ func TestExpiredDeletedMemberPersonalDataIsClearedPostgres(t *testing.T) {
 				return err
 			}
 		}
+		// 后来加的凭据和定位数据：历史密码、二次验证密钥和恢复码、登录归属地和设备指纹、短信正文快照和变量。
+		for _, statement := range []struct {
+			sql  string
+			args []any
+		}{
+			{`UPDATE shared.tenant_member SET password_history='["old-hash"]', mfa_secret='mfa-cipher', mfa_enabled_at=NOW(), mfa_recovery_codes='["code-hash"]', mfa_last_used_step=42
+				WHERE tenant_id=$1 AND id=$2`, []any{tenant, fx.member.Id}},
+			{`UPDATE shared.tenant_member_login_log SET location='杭州', device_hash='device-fingerprint' WHERE tenant_id=$1 AND member_id=$2`, []any{tenant, fx.member.Id}},
+			{`UPDATE shared.sms_send_log SET template_snapshot='您好小明', variables='{"name":"小明"}' WHERE tenant_id=$1 AND id=ANY($2)`,
+				[]any{tenant, fmt.Sprintf("{%d,%d,%d}", fx.toMemberPhone, fx.toOldPhone, fx.fromChallenge)}},
+		} {
+			if _, err := tx.Exec(statement.sql, statement.args...); err != nil {
+				return err
+			}
+		}
 		if err := NewMemberAuthService().cleanupExpiredDeletedMembers(ctx, tenant); err != nil {
 			return err
+		}
+		credentials, err := tx.GetOne(`SELECT password_history::text AS history, mfa_secret IS NULL AS no_secret, mfa_enabled_at IS NULL AS no_mfa,
+			mfa_recovery_codes::text AS codes, mfa_last_used_step AS step FROM shared.tenant_member WHERE tenant_id=$1 AND id=$2`, tenant, fx.member.Id)
+		if err != nil || credentials["history"].String() != "[]" || !credentials["no_secret"].Bool() || !credentials["no_mfa"].Bool() ||
+			credentials["codes"].String() != "[]" || credentials["step"].Int() != 0 {
+			return fmt.Errorf("the member's credentials must be cleared, got %v (%v)", credentials, err)
+		}
+		if located, err := tx.GetValue(`SELECT COUNT(*) FROM shared.tenant_member_login_log WHERE tenant_id=$1 AND member_id=$2 AND (location<>'' OR device_hash<>'')`, tenant, fx.member.Id); err != nil || located.Int() != 0 {
+			return fmt.Errorf("login locations and device fingerprints must be cleared, %d left (%v)", located.Int(), err)
+		}
+		if texts, err := tx.GetValue(`SELECT COUNT(*) FROM shared.sms_send_log WHERE tenant_id=$1 AND id=ANY($2) AND (template_snapshot<>'' OR variables<>'{}'::jsonb)`,
+			tenant, fmt.Sprintf("{%d,%d,%d}", fx.toMemberPhone, fx.toOldPhone, fx.fromChallenge)); err != nil || texts.Int() != 0 {
+			return fmt.Errorf("SMS texts and variables must be cleared, %d left (%v)", texts.Int(), err)
 		}
 
 		var row entity.TenantMember
@@ -484,6 +520,49 @@ func TestExpiredDeletedMemberPersonalDataIsClearedPostgres(t *testing.T) {
 		}
 		if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: fx.member.Username, Password: "Member-Reuse-Pass-4471!", Status: consts.StatusEnabled}); err != nil {
 			return fmt.Errorf("the cleared member's username must be reusable: %w", err)
+		}
+		return nil
+	})
+}
+
+// 一批会员持续清除失败（这里是登录手机号密文解不开）时，后面到期的会员下一轮照样能清除：每轮接着上一轮的位置往后取，
+// 不会每轮都被同一批失败的会员占满。
+func TestExpiredMemberCleanupMovesPastMembersThatKeepFailingPostgres(t *testing.T) {
+	memberAuthTestEnvironment(t)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
+		tenant := consts.DefaultTenantId
+		for range memberDeletedCleanupBatch {
+			member, _, err := createMemberAccountFixture(t, ctx, tx, memberAccountFixture{})
+			if err != nil {
+				return err
+			}
+			if _, err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberPhoneIdentity{Id: snowflake.GenID(), TenantId: tenant, MemberId: member.Id,
+				PhoneCipher: "not-a-valid-cipher", PhoneHash: fmt.Sprintf("broken-%d", member.Id), HashKeyVersion: "test", PhoneMasked: "+86***0000", Status: "unlinked", VerifiedAt: gtime.Now()}).Insert(); err != nil {
+				return err
+			}
+			if err := backdateMemberDeletion(ctx, tx, member.Id, 12); err != nil {
+				return err
+			}
+		}
+		later, _, err := createMemberAccountFixture(t, ctx, tx, memberAccountFixture{})
+		if err != nil {
+			return err
+		}
+		if err := backdateMemberDeletion(ctx, tx, later.Id, 11); err != nil {
+			return err
+		}
+		service := NewMemberAuthService()
+		for range 2 {
+			_ = service.cleanupExpiredDeletedMembers(ctx, tenant)
+		}
+		stuck, err := tx.GetValue(`SELECT COUNT(*) FROM shared.tenant_member m JOIN shared.tenant_member_phone_identity p ON p.tenant_id=m.tenant_id AND p.member_id=m.id
+			WHERE m.tenant_id=$1 AND p.phone_cipher='not-a-valid-cipher' AND m.anonymized_at IS NULL`, tenant)
+		if err != nil || stuck.Int() != memberDeletedCleanupBatch {
+			return fmt.Errorf("the members with a broken cipher must keep failing, %d still pending (%v)", stuck.Int(), err)
+		}
+		cleared, err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant, Id: later.Id}).WhereNotNull("anonymized_at").Count()
+		if err != nil || cleared != 1 {
+			return fmt.Errorf("a member behind a full batch of failing members must be cleared in the next round, cleared=%d (%v)", cleared, err)
 		}
 		return nil
 	})

@@ -597,7 +597,6 @@
       "active": "Normale",
       "expiring": "In scadenza",
       "expired": "Scaduto (sola lettura)",
-      "grace": "Periodo di tolleranza (sola lettura)",
       "disabled": "Disabilitato"
     },
     "readOnlyHint": "Il tenant è attualmente in sola lettura: è possibile solo visualizzare i dati, esportare tutti i dati e richiedere il rinnovo; l'accesso normale riprende dopo che la piattaforma ha confermato l'incasso.",

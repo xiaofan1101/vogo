@@ -15,6 +15,8 @@ import (
 const (
 	// requestsKey 是 Redis 里待领取的采集请求，字段是「对象类型|租户|对象编号|采集编号」，值是采集参数。
 	requestsKey = "vogo:diagnostics:requests"
+	// requestsTTL 是待领取请求哈希的过期时间：远长于最长的采集时长（MaxSeconds），只用来清理残留。
+	requestsTTL = time.Hour
 	// pendingCacheTTL 是 Agent 网关缓存待领取请求的时间：网关每秒为每个连接的 Agent 查一次命令，
 	// 缓存后每个网关进程每 2 秒只读一次 Redis。
 	pendingCacheTTL = 2 * time.Second
@@ -59,13 +61,19 @@ func parseRequest(field, value string) (Request, bool) {
 	return request, true
 }
 
+// enqueueScript 写入一个请求并延长哈希的过期时间。
+const enqueueScript = `redis.call('HSET',KEYS[1],ARGV[1],ARGV[2])
+redis.call('PEXPIRE',KEYS[1],ARGV[3])
+return 1`
+
 // Enqueue 登记一个待领取的请求。
 func Enqueue(ctx context.Context, request Request) error {
 	value, err := json.Marshal(request)
 	if err != nil {
 		return err
 	}
-	_, err = g.Redis().Do(ctx, "HSET", requestsKey, request.field(), string(value))
+	// 每次登记都把整个哈希的过期时间往后推：正常的请求几秒内就被领取或撤回，过期只清理没人处理的残留。
+	_, err = g.Redis().Do(ctx, "EVAL", enqueueScript, 1, requestsKey, request.field(), string(value), requestsTTL.Milliseconds())
 	return err
 }
 

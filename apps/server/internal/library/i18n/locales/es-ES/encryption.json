@@ -29,6 +29,7 @@
   "encryption.probe_unwrap": "Desencapsulado de la clave",
   "encryption.probe_wrap": "Encapsulado de la clave",
   "encryption.self_test_failed": "La autoprueba de la clave maestra ha fallado (los datos cifrados no se han podido descifrar): {reason}",
+  "encryption.settings_changed": "Otra persona acaba de cambiar la configuración de cifrado. Actualice la página e inténtelo de nuevo",
   "encryption.signing_key_still_readable": "La clave de firma todavía se puede descifrar y no es necesario restablecerla. Desmarque «Restablecer clave de firma» y vuelva a guardar",
   "encryption.signing_key_unavailable": "La clave de firma no se puede descifrar con la clave maestra anterior: es posible que esta se haya perdido o que el servidor que procesa la solicitud no tenga el archivo de clave maestra. Si puede recuperar la clave maestra anterior, vuelva a colocarla primero (coloque de nuevo el archivo de clave maestra local en todos los servidores o restablezca el acceso a KMS) y guarde de nuevo; si está seguro de que no podrá recuperarla nunca, seleccione «Restablecer clave de firma» y guarde",
   "encryption.local_key_missing_on_nodes": "Estos nodos Server en línea no tienen la clave maestra local con huella {fingerprint}: {nodes}. Sincronízala a ellos en Centro de Server → Gestión de nodos antes de cambiar",

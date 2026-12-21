@@ -16,7 +16,7 @@ func TenantBackupListResponse(output *model.TenantBackupListOutput) *backupv1.Ge
 	items := make([]backupv1.Item, len(output.Items))
 	for i, item := range output.Items {
 		items[i] = backupv1.Item{
-			Id: item.Id, TenantId: item.TenantId, Type: item.Type, Status: item.Status,
+			Id: item.Id, TenantId: item.TenantId, TenantName: item.TenantName, Type: item.Type, Status: item.Status,
 			Driver: item.Driver, FileName: item.FileName, Size: item.Size,
 			Error: item.Error, Remark: item.Remark, CreatedBy: item.CreatedBy, CreatedAt: item.CreatedAt,
 			Attempts: item.Attempts, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, NextAttemptAt: item.NextAttemptAt,

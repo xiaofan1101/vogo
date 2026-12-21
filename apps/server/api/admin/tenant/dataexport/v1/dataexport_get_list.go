@@ -19,4 +19,6 @@ type GetListRes struct {
 	Total int    `json:"total"`
 	// RetentionDays 是导出文件的保留天数（系统参数 export.retentionDays，1～90），页面说明里展示。
 	RetentionDays int `json:"retentionDays"`
+	// HasUnfinished 表示本租户有排队或执行中的导出（不只看这一页），页面据此禁用「新建」并定时刷新。
+	HasUnfinished bool `json:"hasUnfinished"`
 }

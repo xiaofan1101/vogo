@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/passwordreset"
+	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
@@ -253,6 +254,58 @@ func TestMemberPasswordResetByCodePostgres(t *testing.T) {
 			if err := NewMemberService().ResetPasswordByCode(ctx, reset); err == nil || !hasErrorKey(err, "member_auth.password_reset_code_invalid") {
 				return fmt.Errorf("%s: a used code must not reset again, got %v", channel, err)
 			}
+		}
+		return nil
+	})
+}
+
+// 找回密码时新密码和用过的重复：提示密码用过，但验证码不能作废，换一个密码用同一个验证码还能提交成功。
+func TestMemberPasswordResetKeepsCodeWhenPasswordReusedPostgres(t *testing.T) {
+	memberAuthTestEnvironment(t)
+	skipMemberPasswordResetCaptcha(t)
+	deliveries := captureMemberPasswordResetDeliveries(t)
+	platform := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
+	if err := systemconfig.New().UpdateSettings(platform, model.ConfigUpdateInput{Values: map[string]string{systemconfig.PasswordHistoryCountKey: "3"}}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := systemconfig.New().UpdateSettings(platform, model.ConfigUpdateInput{Reset: []string{systemconfig.PasswordHistoryCountKey}}); err != nil {
+			t.Errorf("restore password history count: %v", err)
+		}
+	})
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		ctx = memberResetContext(ctx)
+		phone := memberResetPhone()
+		memberID, username, err := createMemberResetFixture(ctx, tx, memberResetFixture{status: consts.StatusEnabled, localLogin: true, phone: phone})
+		if err != nil {
+			return err
+		}
+		const usedBefore = "Member-Used-Before-5172!"
+		oldHash, err := bcrypt.GenerateFromPassword([]byte(usedBefore), bcrypt.MinCost)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec("UPDATE shared.tenant_member SET password_history=$1 WHERE tenant_id=$2 AND id=$3",
+			fmt.Sprintf(`[%q]`, string(oldHash)), consts.DefaultTenantId, memberID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("INSERT INTO shared.auth_session_version (tenant_id, principal_type, principal_id, version) VALUES ($1, 'member', $2, 1)", consts.DefaultTenantId, memberID); err != nil {
+			return err
+		}
+		if _, err := NewMemberService().SendPasswordResetCode(ctx, model.MemberPasswordResetSendInput{TenantID: consts.DefaultTenantId, Channel: passwordreset.ChannelSMS, Phone: phone, Username: username}); err != nil {
+			return err
+		}
+		if len(*deliveries) != 1 {
+			return fmt.Errorf("expected one delivery, got %d", len(*deliveries))
+		}
+		reset := model.MemberPasswordResetInput{TenantID: consts.DefaultTenantId, Channel: passwordreset.ChannelSMS, Phone: phone, Username: username,
+			Code: (*deliveries)[0].Code, NewPassword: usedBefore}
+		if err := NewMemberService().ResetPasswordByCode(ctx, reset); !hasErrorKey(err, "user.password_reused") {
+			return fmt.Errorf("a recently used password must be rejected, got %v", err)
+		}
+		reset.NewPassword = "Member-Fresh-Pass-6283!"
+		if err := NewMemberService().ResetPasswordByCode(ctx, reset); err != nil {
+			return fmt.Errorf("the same code must still work after a rejected password: %w", err)
 		}
 		return nil
 	})

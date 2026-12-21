@@ -103,7 +103,7 @@
   "devtool.permission_conflict": "權限碼 {code} 已被其他選單使用",
   "devtool.primary_key_missing": "資料表 {table} 沒有主鍵，程式碼產生要求主鍵是 (tenant_id, id)、id 是 bigint 欄位（產生的程式碼用雪花 ID 作主鍵，主鍵以租戶開頭才只掃描本租戶的資料）",
   "devtool.primary_key_not_tenant_and_id": "資料表 {table} 的主鍵是 {primaryKey}，程式碼產生要求主鍵是 (tenant_id, id)、id 是 bigint 欄位（產生的程式碼用雪花 ID 作主鍵，主鍵以租戶開頭才只掃描本租戶的資料）",
-  "devtool.production_disabled": "生產環境不提供程式碼產生，請在開發環境產生程式碼後隨版本發布",
+  "devtool.develop_only": "程式碼產生只在開發模式（system.mode 為 develop）可用。請在開發環境產生程式碼，隨版本發布",
   "devtool.query_column_unsupported": "欄位 {name} 的類型（如 JSON）不能作為查詢條件，請取消它的「查詢」",
   "devtool.query_mode_unsupported": "欄位 {name} 不能用查詢方式 {mode}，這個欄位支援：{modes}",
   "devtool.record_not_found": "設定紀錄不存在",

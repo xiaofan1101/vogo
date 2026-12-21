@@ -107,6 +107,7 @@ function createQuotaRows(): QuotaRow[] {
 const quotaRows = ref<QuotaRow[]>(createQuotaRows());
 /** Overrides could not be loaded: saving must not clear them. */
 const quotaLoadFailed = ref(false);
+const editDetailLoadFailed = ref(false);
 
 const currentPackageName = computed(() => {
   const pkg = packageOptions.value.find((p) => p.id === formState.value.packageId);
@@ -169,11 +170,35 @@ async function loadPackageDefaults(packageId: string) {
   }
 }
 
-/** Load the tenant's current quota overrides so that saving keeps them. */
-async function loadQuotaOverrides(tenantId: string) {
+/**
+ * 编辑时按租户详情回填列表行里没有的联系邮箱、宽限天数和备注，再按需回填配额。保存会整张表单一起提交，
+ * 不回填的话这三项会被空值和默认的 7 天覆盖；详情读不到时不允许保存（editDetailLoadFailed）。
+ */
+async function loadEditDetail(tenantId: string) {
+  editDetailLoadFailed.value = false;
   quotaLoadFailed.value = false;
+  let detail: TenantApi.Detail;
   try {
-    const detail = await getTenantDetailApi(tenantId);
+    detail = await getTenantDetailApi(tenantId);
+  } catch {
+    editDetailLoadFailed.value = true;
+    quotaLoadFailed.value = true;
+    return;
+  }
+  formState.value = {
+    ...formState.value,
+    contactEmail: detail.contactEmail,
+    graceDays: detail.graceDays,
+    remark: detail.remark,
+  };
+  if (canEditQuota.value) {
+    applyQuotaOverrides(detail);
+  }
+}
+
+/** Apply the tenant's current quota overrides so that saving keeps them. */
+function applyQuotaOverrides(detail: TenantApi.Detail) {
+  try {
     const quotaMap = new Map(detail.quotas.map((quota) => [quota.key, quota]));
     quotaRows.value = quotaRows.value.map((row) => {
       const quota = quotaMap.get(row.key);
@@ -261,9 +286,7 @@ watch(open, async (val) => {
       // Load package defaults, then the tenant's current overrides.
       quotaRows.value = createQuotaRows();
       await loadPackageDefaults(props.record.packageId);
-      if (canEditQuota.value) {
-        await loadQuotaOverrides(props.record.id);
-      }
+      await loadEditDetail(props.record.id);
     } else {
       formState.value = {
         contactEmail: '',
@@ -281,6 +304,7 @@ watch(open, async (val) => {
       // Reset quota overrides.
       quotaRows.value = createQuotaRows();
       quotaLoadFailed.value = false;
+      editDetailLoadFailed.value = false;
     }
   }
 });
@@ -296,6 +320,10 @@ watch(
 );
 
 async function handleOk() {
+  if (isEditing.value && editDetailLoadFailed.value) {
+    message.error($t('tenant.list.editDetailLoadFailed'));
+    return;
+  }
   if (
     !(await validateEditorForm(formRef.value, () => {
       activeTab.value = 'basic';

@@ -14,6 +14,7 @@ import TableCellTags from '#/components/table-cell-tags.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { useRemoteOptions } from '#/composables/use-remote-options';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -22,7 +23,6 @@ import { LIST_WIDTH } from '#/utils/list-column-width';
 
 defineOptions({ name: 'ConfigCenterInstances' });
 const loading = ref(false);
-const apps = ref<ConfigCenterApi.App[]>([]);
 const environments = ref<ConfigCenterApi.Environment[]>([]);
 const instances = ref<ConfigCenterApi.Instance[]>([]);
 const exportSelection = useTableExportSelection(() => instances.value.map((row) => row.id));
@@ -124,13 +124,17 @@ function instanceTableChange(pagination: { current: number; pageSize: number }) 
   instanceFilters.pageSize = pagination.pageSize;
   loadInstances();
 }
+// 应用下拉先列前 200 个，输入关键字再到后端搜：应用多于 200 个时后面的也能选到。
+const appSearch = useRemoteOptions(async (keyword) => {
+  const result = await getConfigAppsApi({ keyword: keyword || undefined, page: 1, pageSize: 200 });
+  return result.items.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }));
+});
+const appOptions = computed(() => appSearch.optionsWith(filters.appId ? [filters.appId] : []));
 function isOnline(lastSeenAt: string) {
   return lastSeenAt ? interfaceNow().diff(parseInterfaceTime(lastSeenAt), 'minute') < 5 : false;
 }
 onMounted(async () => {
-  const result = await getConfigAppsApi({ page: 1, pageSize: 200 });
-  apps.value = result.items;
-  await loadInstances();
+  await Promise.all([appSearch.search(), loadInstances()]);
 });
 useFieldAccess('config-center:instance');
 </script>
@@ -149,9 +153,11 @@ useFieldAccess('config-center:instance');
             allow-clear
             class="w-60"
             :placeholder="$t('config-center.common.allApplications')"
-            :options="
-              apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))
-            "
+            :filter-option="false"
+            :loading="appSearch.loading.value"
+            :options="appOptions"
+            show-search
+            @search="appSearch.search"
           />
         </a-form-item>
         <a-form-item :label="$t('config-center.common.environment')">

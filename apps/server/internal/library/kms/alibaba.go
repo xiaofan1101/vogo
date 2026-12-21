@@ -15,7 +15,10 @@ func decryptAlibaba(ctx context.Context, config Config, ciphertext []byte) ([]by
 	if config.Region == "" {
 		return nil, gerror.New("kms.region is required for Alibaba Cloud KMS")
 	}
-	credential, err := alibabaKMSCredential(config)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	credential, err := alibabaKMSCredential()
 	if err != nil {
 		return nil, err
 	}
@@ -39,37 +42,17 @@ func decryptAlibaba(ctx context.Context, config Config, ciphertext []byte) ([]by
 	return decodeProviderPlaintext(*result.Body.Plaintext)
 }
 
-func alibabaKMSCredential(config Config) (aliyuncredentials.Credential, error) {
-	method := normalizedAuthMethod(config.AuthMethod)
-	if method == "default" {
-		return aliyuncredentials.NewCredential(nil)
-	}
-	credentialConfig := (&aliyuncredentials.Config{}).SetType(method)
-	setAlibabaString(credentialConfig.SetAccessKeyId, config.Auth["accessKeyId"])
-	setAlibabaString(credentialConfig.SetAccessKeySecret, config.Auth["accessKeySecret"])
-	setAlibabaString(credentialConfig.SetSecurityToken, config.Auth["securityToken"])
-	setAlibabaString(credentialConfig.SetRoleArn, config.Auth["roleArn"])
-	setAlibabaString(credentialConfig.SetRoleSessionName, config.Auth["roleSessionName"])
-	setAlibabaString(credentialConfig.SetExternalId, config.Auth["externalId"])
-	setAlibabaString(credentialConfig.SetOIDCProviderArn, config.Auth["oidcProviderArn"])
-	setAlibabaString(credentialConfig.SetOIDCTokenFilePath, config.Auth["oidcTokenFilePath"])
-	setAlibabaString(credentialConfig.SetRoleName, config.Auth["roleName"])
-	setAlibabaString(credentialConfig.SetURLCredential, config.Auth["credentialsUri"])
-	setAlibabaString(credentialConfig.SetSTSEndpoint, endpointHost(config.Auth["stsEndpoint"]))
-	if duration := parsePositiveInt(config.Auth["durationSeconds"]); duration > 0 {
-		credentialConfig.SetRoleSessionExpiration(duration)
-	}
-	return aliyuncredentials.NewCredential(credentialConfig)
-}
-
-func setAlibabaString(setter func(string) *aliyuncredentials.Config, value string) {
-	if value != "" {
-		setter(value)
-	}
+// alibabaKMSCredential 用 ECS 实例的 RAM 角色访问 KMS：角色名和临时凭据都从实例元数据服务取，
+// 不读 AccessKey 环境变量和本机凭据文件。
+func alibabaKMSCredential() (aliyuncredentials.Credential, error) {
+	return aliyuncredentials.NewCredential((&aliyuncredentials.Config{}).SetType("ecs_ram_role"))
 }
 
 func encryptAlibaba(ctx context.Context, config Config, plaintext []byte) ([]byte, error) {
-	credential, err := alibabaKMSCredential(config)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	credential, err := alibabaKMSCredential()
 	if err != nil {
 		return nil, err
 	}

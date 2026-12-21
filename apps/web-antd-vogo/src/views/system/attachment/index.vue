@@ -6,7 +6,7 @@ import type { AttachmentApi } from '#/api/system/attachment';
 
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
-import { downloadFileFromBlob } from '@vben/utils';
+import { downloadFileFromBlob, openWindow } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -284,7 +284,7 @@ function handleDelete(record: AttachmentApi.Item) {
 
 async function openFile(record: AttachmentApi.Item, disposition: AttachmentApi.Disposition) {
   const data = await signAttachmentUrlApi(record.id, disposition);
-  globalThis.open(data.url, '_blank', 'noopener,noreferrer');
+  openWindow(data.url);
 }
 
 const referencesOpen = ref(false);

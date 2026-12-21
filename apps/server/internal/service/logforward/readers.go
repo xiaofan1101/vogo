@@ -2,6 +2,7 @@ package logforward
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -71,6 +72,8 @@ var readers = map[forward.LogType]reader{
 type cursorPosition struct {
 	Time time.Time
 	ID   int64
+	// Saved 表示这是表里存着的发送进度；false 是还没有进度、从目标的生效时间开始。
+	Saved bool
 }
 
 // readBatch 在租户事务里读出位置之后、upper 之前完整的日志，最多 limit 条。
@@ -110,8 +113,16 @@ func countBacklog(ctx context.Context, tx gdb.TX, logType forward.LogType, tenan
 	return len(ids), err
 }
 
+// eventID 是外发事件的编号「日志种类:租户号:日志编号」。租户表的主键是（租户号、编号），只用编号的话两个租户的日志
+// 可能撞号，ES 按编号写文档时后写的会把先写的覆盖掉。
 func eventID(logType forward.LogType, row gdb.Record) string {
-	return string(logType) + ":" + row["id"].String()
+	return string(logType) + ":" + row["tenant_id"].String() + ":" + row["id"].String()
+}
+
+// eventRowID 从事件编号里取出日志编号（最后一段）。
+func eventRowID(id string) int64 {
+	value, _ := strconv.ParseInt(id[strings.LastIndex(id, ":")+1:], 10, 64)
+	return value
 }
 
 func operationEvent(ctx context.Context, row gdb.Record, includeBodies bool) forward.Event {

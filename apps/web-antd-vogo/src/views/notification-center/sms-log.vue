@@ -65,7 +65,12 @@ const columns = computed(() => [
     title: $t('operations.sms.sentAt'),
     width: LIST_WIDTH.dateTime,
   },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: LIST_WIDTH.status },
+  {
+    customRender: ({ text }: { text: string }) => $t(`operations.sms.statuses.${text}`),
+    dataIndex: 'status',
+    title: $t('operations.common.status'),
+    width: LIST_WIDTH.status,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'createdAt',
@@ -153,7 +158,7 @@ function handleListReset() {
                 :key="item"
                 :value="item"
               >
-                {{ item }}
+                {{ $t(`operations.sms.statuses.${item}`) }}
               </a-select-option>
             </a-select>
           </a-form-item>

@@ -76,8 +76,12 @@ const statusColors: Record<DataExportApi.Status, string> = {
   success: 'green',
 };
 
-// 后端同样限制每个租户只有一个进行中的导出，这里提前禁用按钮并说明原因。
-const hasActiveExport = computed(() => rows.value.some((row) => ACTIVE_STATUSES.has(row.status)));
+// 后端同样限制每个租户只有一个进行中的导出，这里提前禁用按钮并说明原因。按接口返回的整个租户的情况判断，
+// 进行中的导出不在当前页时也一样（翻页后按钮不会变成可点，刷新也不会停）。
+const hasUnfinishedExport = ref(false);
+const hasActiveExport = computed(
+  () => hasUnfinishedExport.value || rows.value.some((row) => ACTIVE_STATUSES.has(row.status)),
+);
 
 function statusLabel(status: DataExportApi.Status): string {
   return $t(`system.dataExport.statuses.${status}`);
@@ -124,6 +128,7 @@ async function loadData(silent = false) {
     rows.value = data.items;
     pagination.total = data.total;
     retentionDays.value = data.retentionDays;
+    hasUnfinishedExport.value = data.hasUnfinished;
     sortRequest.accept();
     isLoaded = true;
   } finally {

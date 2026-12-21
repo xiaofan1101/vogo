@@ -4,9 +4,11 @@ package v1
 type Item struct {
 	Id       string `json:"id"`
 	TenantId string `json:"tenantId"`
-	Type     string `json:"type"`
-	Status   string `json:"status"`
-	Driver   string `json:"driver"`
+	// TenantName 是租户名称，已删除的租户也带出来；页面不用再拉租户列表来对名称。
+	TenantName string `json:"tenantName"`
+	Type       string `json:"type"`
+	Status     string `json:"status"`
+	Driver     string `json:"driver"`
 	// FileName 只是备份文件名；服务器路径和对象存储地址不返回，下载经下载接口校验权限后进行。
 	FileName      string `json:"fileName"`
 	Size          int64  `json:"size"`

@@ -5,7 +5,7 @@ import (
 )
 
 type ConfigReq struct {
-	g.Meta     `path:"/configs/{appId}/{cluster}/{namespace}" method:"get" tags:"配置中心客户端" summary:"读取发布配置"`
+	g.Meta     `path:"/configs/{appId}/{cluster}/{namespace}" method:"get" tags:"配置中心客户端" summary:"读取发布配置" auth:"bearer"`
 	AppId      string `json:"appId" in:"path" v:"max-length:64#config_center.client_app_id_too_long"`
 	Cluster    string `json:"cluster" in:"path" v:"max-length:64#config_center.client_cluster_too_long"`
 	Namespace  string `json:"namespace" in:"path" v:"max-length:128#config_center.client_namespace_too_long"`

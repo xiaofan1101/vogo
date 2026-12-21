@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "不支援的任務 Agent 訊息類型",
   "agent.template_target_read_failed": "{target} 的 Agent 範本讀取失敗，請檢查伺服器端範本目錄、檔案權限和範本完整性",
   "agent.template_target_unavailable": "{target} 的 Agent 範本尚未部署或不可用，請先建置並上傳該目標範本",
-  "agent.template_target_unreadable": "{target} 的 Agent 範本尚未部署或不可讀，請檢查伺服器端範本目錄、檔案權限和範本完整性",
   "agent.tenant_context_missing": "租戶上下文缺失",
   "agent.tenant_not_found": "租戶不存在",
   "agent.tenant_required": "請選擇租戶",

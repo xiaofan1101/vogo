@@ -324,12 +324,12 @@ func (s *UserService) ImportCSV(ctx context.Context, reader io.Reader) (model.CS
 			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.import_credentials_required"))
 			continue
 		}
-		normalizedUsername := strings.ToLower(username)
-		if _, exists := seen[normalizedUsername]; exists {
+		// 和数据库唯一约束（tenant_id, username）、单个新增账号一致，用户名区分大小写：Alice 和 alice 是两个账号。
+		if _, exists := seen[username]; exists {
 			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.import_username_duplicate"))
 			continue
 		}
-		seen[normalizedUsername] = struct{}{}
+		seen[username] = struct{}{}
 		if _, taken := existing[username]; taken {
 			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.username_exists"))
 			continue

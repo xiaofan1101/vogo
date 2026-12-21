@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "El contenido de la plantilla de SMS no puede superar los 1000 caracteres.",
   "sms.template_id_invalid": "El ID de la plantilla de SMS no es válido.",
   "sms.template_ids_required": "Seleccione las plantillas de SMS.",
+  "sms.template_in_use": "Esta plantilla de SMS la usa «{feature}», por lo que no se puede eliminar ni desactivar. Cambie primero allí a otra plantilla",
   "sms.template_input_invalid": "El código, el nombre o el contenido de la plantilla de SMS no son válidos.",
   "sms.template_name_required": "Introduzca el nombre de la plantilla de SMS.",
   "sms.template_name_too_long": "El nombre de la plantilla de SMS no puede superar los 128 caracteres.",

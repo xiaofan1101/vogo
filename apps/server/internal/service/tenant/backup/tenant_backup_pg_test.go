@@ -102,3 +102,22 @@ func TestRestoreWaitsForAPurgeClaimInProgressPostgres(t *testing.T) {
 		t.Errorf("the tenant being purged must stay deleted and purging, got %v", state.Map())
 	}
 }
+
+// 已删除、还没清除的租户：数据冻结，平台不设维护也能人工备份，后台读快照要放行；开始清除以后不再读。
+func TestBackupSnapshotReadsADeletedTenantUntilPurgePostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := context.Background()
+	if _, err := g.DB().Exec(ctx, `UPDATE public.tenant SET deleted_at=NOW(),archive_status='archived',archived_at=NOW(),purge_after=NOW()+INTERVAL '30 days' WHERE id=$1`, tenantID); err != nil {
+		t.Fatal(err)
+	}
+	read := 0
+	if err := readTenantSnapshotTx(ctx, tenantID, func(context.Context, gdb.TX) error { read++; return nil }); err != nil || read != 1 {
+		t.Fatalf("a deleted tenant that is not purged yet must be readable, read=%d err=%v", read, err)
+	}
+	if _, err := g.DB().Exec(ctx, `UPDATE public.tenant SET archive_status='purging' WHERE id=$1`, tenantID); err != nil {
+		t.Fatal(err)
+	}
+	if err := readTenantSnapshotTx(ctx, tenantID, func(context.Context, gdb.TX) error { read++; return nil }); err == nil || read != 1 {
+		t.Fatalf("a tenant being purged must not be read, read=%d err=%v", read, err)
+	}
+}

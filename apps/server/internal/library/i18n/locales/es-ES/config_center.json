@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "El ID del destino de sincronización o del elemento de configuración no es válido.",
   "config_center.sync_item_limit": "Puede sincronizar como máximo 5000 elementos de configuración a la vez.",
   "config_center.sync_items_partially_not_found": "Algunos elementos de configuración de origen no existen.",
+  "config_center.sync_namespace_create_forbidden": "El entorno de destino no tiene este espacio de nombres y la sincronización tendría que crearlo, pero no tienes permiso para gestionar espacios de nombres",
   "config_center.sync_no_items": "El espacio de nombres de origen no tiene elementos de configuración que sincronizar.",
   "config_center.sync_secret_denied": "La configuración seleccionada incluye configuraciones sensibles. Para sincronizarlas con otros entornos se necesita el permiso «Entregar configuración cifrada».",
   "config_center.sync_strategy_invalid": "La estrategia de sincronización debe ser cover o ignore.",

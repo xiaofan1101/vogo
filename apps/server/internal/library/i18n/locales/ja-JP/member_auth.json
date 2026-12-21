@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "SMS チャネルは一時的に利用できません。しばらくしてからもう一度お試しください。",
   "member_auth.sms_code_invalid_or_expired": "認証コードが正しくないか、有効期限が切れています。もう一度認証してください。",
   "member_auth.sms_login_disabled": "このサイトでは SMS ログインが有効になっていません。",
+  "member_auth.sms_login_feature": "会員 SMS ログイン",
   "member_auth.sms_rate_limited": "認証コードの試行回数が多すぎます。しばらくしてからもう一度お試しください。",
   "member_auth.sms_request_conflict": "認証コードのリクエストが競合しました。しばらくしてからもう一度取得してください。",
   "member_auth.unknown_member_site": "現在のサイトを識別できません。アクセスしたアドレスを確認してください。"

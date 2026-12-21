@@ -40,7 +40,7 @@ func platformRoutes(group *ghttp.RouterGroup) {
 			group.Bind(agentmanagerplatformgatewaycertificate.NewV1())
 		})
 		group.Group("/gen", func(group *ghttp.RouterGroup) {
-			group.Middleware(middleware.DevToolsOutsideProduction)
+			group.Middleware(middleware.DevToolsInDevelopOnly)
 			group.Bind(devtooltables.NewV1())
 			group.Bind(devtoolcolumns.NewV1())
 			group.Bind(devtoolgen.NewV1())

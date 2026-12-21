@@ -36,6 +36,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
+import { randomUUID } from '#/utils/random-uuid';
 
 defineOptions({ name: 'SmsTemplate' });
 const extraFilters = reactive<ListFilterValues>({});
@@ -182,7 +183,7 @@ async function toggle(record: SmsApi.TemplateItem, checked: boolean) {
 function prepareSend(record: SmsApi.TemplateItem) {
   Object.assign(sendForm, {
     phone: '',
-    requestId: globalThis.crypto.randomUUID(),
+    requestId: randomUUID(),
     templateId: record.id,
     variablesText: '{}',
   });
@@ -212,7 +213,9 @@ async function sendMessage() {
     sendForm.phone.trim(),
     variables,
   );
-  message.success($t('operations.sms.sendAccepted', { status: result.status }));
+  message.success(
+    $t('operations.sms.sendAccepted', { status: $t(`operations.sms.statuses.${result.status}`) }),
+  );
   sendOpen.value = false;
 }
 

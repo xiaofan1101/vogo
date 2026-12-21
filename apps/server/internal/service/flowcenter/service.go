@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/util/gconv"
+	"github.com/lib/pq"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -33,6 +34,23 @@ import (
 type Service struct{}
 
 func New() *Service { return &Service{} }
+
+// 流程表上的唯一约束名（见 manifest/sql/shared.sql）。
+const (
+	flowDefinitionCodeConstraint    = "flow_definition_tenant_id_code_key"
+	flowInstanceBusinessActiveIndex = "flow_instance_business_active_idx"
+)
+
+// uniqueConstraint 返回唯一约束冲突的约束名；不是唯一冲突时返回空串。
+// 先查后写挡不住并发的两次提交，后到的一次撞上约束时要换成用户看得懂的提示，不能抛出数据库原始报错。
+func uniqueConstraint(err error) string {
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+		return pqErr.Constraint
+	}
+	return ""
+}
+
 func optional(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
@@ -74,6 +92,19 @@ func userQuery(ctx context.Context, tx gdb.TX) *gdb.Model {
 func roleQuery(ctx context.Context, tx gdb.TX) *gdb.Model {
 	return dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: bizctx.TenantID(ctx), Status: 1}).Where("(valid_from IS NULL OR valid_from<=NOW()) AND (valid_until IS NULL OR valid_until>=NOW())")
 }
+// requireHandlerTx 要求接收人有「办理流程任务」权限：转交或委托给没有这个权限的人，任务到了他手里也办不了，
+// 只能等管理员终止流程。
+func requireHandlerTx(ctx context.Context, tx gdb.TX, userID int64) error {
+	ok, err := systemaccess.UserHasAnyAccessCodeTx(ctx, tx, bizctx.TenantID(ctx), userID, []string{"flow:task:handle"})
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return invalid("flow.target_cannot_handle")
+	}
+	return nil
+}
+
 func userTx(ctx context.Context, tx gdb.TX, id int64, lock bool) (entity.AdminUser, error) {
 	var u entity.AdminUser
 	q := userQuery(ctx, tx).Where("id", id).Fields("id,username,real_name,dept_id")
@@ -307,6 +338,9 @@ func (s *Service) CreateDefinition(ctx context.Context, in fm.DefinitionCreateIn
 		data.TenantId = tenant
 		data.CreatedBy = bizctx.UserID(ctx)
 		if _, e := dao.FlowDefinition.Ctx(ctx).TX(tx).Data(data).Insert(); e != nil {
+			if uniqueConstraint(e) == flowDefinitionCodeConstraint {
+				return invalid("flow.definition_code_exists")
+			}
 			return e
 		}
 

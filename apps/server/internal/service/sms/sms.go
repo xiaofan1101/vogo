@@ -75,6 +75,16 @@ const (
 
 // SystemSmsRequestID 是系统发送（通知投递、会员验证码）写入发送记录的请求标识：以 "sys:" 开头、冒号分隔，
 // 手动发送的请求标识只能含字母、数字、下划线和短横线，无法预先占用这些标识。
+// resultWriteTimeout 是后台手动发送写回结果最多等多久（手动发送自己管理事务，外面没有事务）。
+const resultWriteTimeout = 5 * time.Second
+
+// ResultWriteContext 返回系统发送（验证码、会员短信）写回发送结果用的上下文：短信已经发出去了，客户端断开（请求被取消）
+// 也要把结果写回，否则发送记录一直停在「发送中」；保留链路、租户等值。不另设可取消的超时：调用方外面可能还有事务，
+// 写回会并入它，取消派生出来的上下文会连累外面的事务；写回的耗时由语句超时兜底。
+func ResultWriteContext(ctx context.Context) context.Context {
+	return context.WithoutCancel(ctx)
+}
+
 func SystemSmsRequestID(kind string, ids ...int64) string {
 	requestID := "sys:" + kind
 	for _, id := range ids {
@@ -188,6 +198,31 @@ func (s *Service) TemplateUpdate(ctx context.Context, input *model.SmsTemplateUp
 	return templateID, err
 }
 
+// TemplateUsage 返回用着这个短信模板的功能名称（文案编码），没用返回空。有的功能把模板编号存在系统配置的 JSON 里
+// （比如会员短信登录），删除前的引用检查只认表里的列查不到，由使用方在 init 里用 RegisterTemplateUsage 登记。
+type TemplateUsage func(ctx context.Context, tx gdb.TX, tenantID string, templateID int64) (string, error)
+
+var templateUsages []TemplateUsage
+
+// RegisterTemplateUsage 登记一个会用到短信模板的功能，只在 init 里调用。
+func RegisterTemplateUsage(usage TemplateUsage) {
+	templateUsages = append(templateUsages, usage)
+}
+
+// ensureTemplateUnusedTx 模板正被某个功能用着时拒绝删除、停用：删了或停了，那个功能的短信就全发不出去，而且没有任何提示。
+func ensureTemplateUnusedTx(ctx context.Context, tx gdb.TX, tenantID string, templateID int64) error {
+	for _, usage := range templateUsages {
+		feature, err := usage(ctx, tx, tenantID, templateID)
+		if err != nil {
+			return err
+		}
+		if feature != "" {
+			return smsInputError("sms.template_in_use", i18n.Params{"feature": i18n.M(feature)})
+		}
+	}
+	return nil
+}
+
 func (s *Service) TemplateDelete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -205,6 +240,9 @@ func (s *Service) TemplateDelete(ctx context.Context, ids []int64) error {
 			}
 			// 发送记录是历史引用，不拦。
 			if err := relations.ValidateDeletedDataReferences(ctx, tx, "sms_template", id, true); err != nil {
+				return err
+			}
+			if err := ensureTemplateUnusedTx(ctx, tx, tenantID, id); err != nil {
 				return err
 			}
 			if _, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: id, TenantId: tenantID}).
@@ -229,6 +267,13 @@ func (s *Service) TemplateStatus(ctx context.Context, ids []int64, status int) e
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if status == consts.StatusDisabled {
+			for _, id := range ids {
+				if err := ensureTemplateUnusedTx(ctx, tx, tenantID, id); err != nil {
+					return err
+				}
+			}
+		}
 		result, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenantID}).WhereIn("id", ids).
 			Data(do.SmsTemplate{Status: status, UpdatedBy: bizctx.UserID(ctx)}).Update()
 		if err != nil {
@@ -508,7 +553,7 @@ func (s *Service) SendForNotification(ctx context.Context, input *model.SmsSendI
 	publicError := SmsPublicMessage(sendErr)
 	// Persist the outcome even if the client disconnects while the gateway is
 	// responding. Keep tracing/tenant values, but bound this independent cleanup.
-	finishCtx, cancelFinish := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	finishCtx, cancelFinish := context.WithTimeout(context.WithoutCancel(ctx), resultWriteTimeout)
 	defer cancelFinish()
 	finishErr := tenancy.WithTenantContext(finishCtx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		data := do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params), FinishedAt: gtime.Now()}
@@ -692,5 +737,21 @@ const smsPhoneHashPurpose = "sms.phone_hash"
 // HashSMSPhone 返回手机号的指纹（十六进制 HMAC-SHA256）：按号码查发送记录、统计发送额度用，不存号码原文。
 // 只保留数字和加号后计算，同一号码的不同写法得到同一个值。没有配置加密主密钥时返回 envelope.ErrMasterKeyMissing。
 func HashSMSPhone(ctx context.Context, phone string) (string, error) {
-	return envelope.MAC(ctx, smsPhoneHashPurpose, smsprovider.NormalizePhone(phone))
+	return envelope.MAC(ctx, smsPhoneHashPurpose, canonicalSMSPhone(phone))
+}
+
+// mainlandMobilePattern 是不带国家码的中国大陆手机号：1 开头、11 位。
+var mainlandMobilePattern = regexp.MustCompile(`^1[0-9]{10}$`)
+
+// canonicalSMSPhone 把同一个号码的不同写法归成一种再算指纹：0086 开头换成 +86，不带国家码的大陆手机号补上 +86。
+// 不归一的话 138…、+86138…、0086138… 是三个指纹，按号码统计的手动发送额度能换写法绕过，清除会员数据时也会漏掉别的写法。
+func canonicalSMSPhone(phone string) string {
+	normalized := smsprovider.NormalizePhone(phone)
+	switch {
+	case strings.HasPrefix(normalized, "00"):
+		return "+" + strings.TrimPrefix(normalized, "00")
+	case mainlandMobilePattern.MatchString(normalized):
+		return "+86" + normalized
+	}
+	return normalized
 }

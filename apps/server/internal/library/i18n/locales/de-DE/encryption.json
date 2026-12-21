@@ -29,6 +29,7 @@
   "encryption.probe_unwrap": "Schlüssel entpacken",
   "encryption.probe_wrap": "Schlüssel verpacken",
   "encryption.self_test_failed": "Selbsttest des Hauptschlüssels fehlgeschlagen (verschlüsselte Daten konnten nicht entschlüsselt werden): {reason}",
+  "encryption.settings_changed": "Die Verschlüsselungseinstellungen wurden gerade von jemand anderem geändert. Laden Sie die Seite neu und versuchen Sie es erneut",
   "encryption.signing_key_still_readable": "Der Signaturschlüssel kann noch entschlüsselt werden und muss nicht zurückgesetzt werden. Entfernen Sie „Signaturschlüssel zurücksetzen“ und speichern Sie erneut",
   "encryption.signing_key_unavailable": "Der Signaturschlüssel kann mit dem bisherigen Hauptschlüssel nicht entschlüsselt werden: Der bisherige Hauptschlüssel ist möglicherweise verloren, oder dem Server, der die Anfrage verarbeitet, fehlt die Hauptschlüsseldatei. Wenn sich der bisherige Hauptschlüssel wiederherstellen lässt, stellen Sie ihn zuerst wieder bereit (lokale Hauptschlüsseldatei zurück auf jeden Server legen bzw. KMS-Zugriff wiederherstellen) und speichern Sie dann erneut; wenn er endgültig nicht wiederherstellbar ist, wählen Sie „Signaturschlüssel zurücksetzen“ und speichern Sie",
   "encryption.local_key_missing_on_nodes": "Diese Online-Server-Knoten besitzen den lokalen Hauptschlüssel mit dem Fingerabdruck {fingerprint} nicht: {nodes}. Synchronisieren Sie ihn vor dem Wechsel unter Server-Center → Knotenverwaltung dorthin",

@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "Il contenuto del modello SMS non può superare 1000 caratteri.",
   "sms.template_id_invalid": "L'ID del modello SMS non è valido.",
   "sms.template_ids_required": "Selezionare i modelli SMS.",
+  "sms.template_in_use": "Questo modello SMS è usato da «{feature}» e non può essere eliminato o disattivato. Passa prima a un altro modello in quella funzione",
   "sms.template_input_invalid": "Il codice, il nome o il contenuto del modello SMS non è valido.",
   "sms.template_name_required": "Inserire il nome del modello SMS.",
   "sms.template_name_too_long": "Il nome del modello SMS non può superare 128 caratteri.",

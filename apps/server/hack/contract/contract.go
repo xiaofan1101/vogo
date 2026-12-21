@@ -20,6 +20,8 @@ type Endpoint struct {
 	Summary     string
 	OperationId string
 	Permission  string
+	// Auth 取自请求结构 g.Meta 的 auth 标签；"bearer" 表示公开接口也要带令牌（会员会话、任务凭证、配置客户端令牌）。
+	Auth string
 
 	operation      map[string]any
 	requestSchema  string
@@ -289,19 +291,7 @@ func endpointRequiresBearerAuth(endpoint Endpoint) bool {
 	if isOptionalBearerEndpoint(endpoint) {
 		return false
 	}
-	if endpoint.Permission != "public" {
-		return true
-	}
-	if endpoint.Path == "/api/v1/job/trigger" || endpoint.Path == "/api/v1/member/profile" || endpoint.Path == "/api/v1/notifications/v2" {
-		return true
-	}
-	if strings.HasPrefix(endpoint.Path, "/api/v1/member/") {
-		switch strings.TrimPrefix(endpoint.Path, "/api/v1/member/") {
-		case "security", "security/reauth/password", "identities/bind/confirm", "identities/unbind", "phone/bind", "phone/change", "phone/unbind", "password/set", "logout":
-			return true
-		}
-	}
-	return strings.HasPrefix(endpoint.Path, "/api/v1/configs/") || strings.HasPrefix(endpoint.Path, "/api/v1/configfiles/")
+	return endpoint.Permission != "public" || endpoint.Auth == "bearer"
 }
 
 func isOptionalBearerEndpoint(endpoint Endpoint) bool {

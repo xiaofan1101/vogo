@@ -2,32 +2,15 @@ package kms
 
 import (
 	"context"
-	"encoding/json"
-	"strings"
+	"net"
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
 	gcpkms "cloud.google.com/go/kms/apiv1"
 	"cloud.google.com/go/kms/apiv1/kmspb"
+	"golang.org/x/oauth2/google"
 	"google.golang.org/api/option"
 )
-
-func validateGCPServiceAccountCredentials(value string) error {
-	var credentials struct {
-		Type        string `json:"type"`
-		ClientEmail string `json:"client_email"`
-		PrivateKey  string `json:"private_key"`
-		TokenURI    string `json:"token_uri"`
-	}
-	if err := json.Unmarshal([]byte(strings.TrimSpace(value)), &credentials); err != nil {
-		return gerror.New("Google Cloud KMS credentialsJson must be valid JSON")
-	}
-	if credentials.Type != "service_account" || strings.TrimSpace(credentials.ClientEmail) == "" ||
-		strings.TrimSpace(credentials.PrivateKey) == "" || credentials.TokenURI != "https://oauth2.googleapis.com/token" {
-		return gerror.New("Google Cloud KMS credentialsJson must contain explicit service-account credentials with the standard token URI")
-	}
-	return nil
-}
 
 func decryptGCP(ctx context.Context, config Config, ciphertext []byte) ([]byte, error) {
 	if config.KeyID == "" {
@@ -46,17 +29,18 @@ func decryptGCP(ctx context.Context, config Config, ciphertext []byte) ([]byte, 
 	return result.Plaintext, nil
 }
 
+// gcpKMSClientOptions 用云服务器实例的服务账号访问 Cloud KMS：令牌只从 GCE 元数据服务取，不读
+// GOOGLE_APPLICATION_CREDENTIALS 等环境变量和本机 gcloud 登录。
 func gcpKMSClientOptions(config Config) []option.ClientOption {
-	options := make([]option.ClientOption, 0, 2)
+	options := []option.ClientOption{option.WithTokenSource(google.ComputeTokenSource("", gcpCloudPlatformScope))}
 	if config.Endpoint != "" {
-		options = append(options, option.WithEndpoint(config.Endpoint))
-	}
-	if normalizedAuthMethod(config.AuthMethod) == "credentials_json" {
-		// 配置校验已要求服务账号凭据；这里也按服务账号类型加载，不接受其他类型的凭据文件。
-		options = append(options, option.WithAuthCredentialsJSON(option.ServiceAccount, []byte(config.Auth["credentialsJson"])))
+		options = append(options, option.WithEndpoint(gcpGRPCEndpoint(config.Endpoint)))
 	}
 	return options
 }
+
+// gcpCloudPlatformScope 是访问 Cloud KMS 用的 OAuth 范围。
+const gcpCloudPlatformScope = "https://www.googleapis.com/auth/cloud-platform"
 
 func encryptGCP(ctx context.Context, config Config, plaintext []byte) ([]byte, error) {
 	client, err := gcpkms.NewKeyManagementClient(ctx, gcpKMSClientOptions(config)...)
@@ -69,4 +53,14 @@ func encryptGCP(ctx context.Context, config Config, plaintext []byte) ([]byte, e
 		return nil, err
 	}
 	return result.Ciphertext, nil
+}
+
+// gcpGRPCEndpoint 把配置里的 https 地址换成 gRPC 要的「主机:端口」。Google Cloud KMS 客户端走 gRPC，
+// 整段 https:// 地址会被原样当成拨号目标，连不上；没写端口时用 443。
+func gcpGRPCEndpoint(endpoint string) string {
+	host := endpointHost(endpoint)
+	if _, _, err := net.SplitHostPort(host); err == nil {
+		return host
+	}
+	return net.JoinHostPort(host, "443")
 }

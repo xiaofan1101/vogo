@@ -29,6 +29,7 @@
   "encryption.probe_unwrap": "Mở bọc khóa",
   "encryption.probe_wrap": "Bọc khóa",
   "encryption.self_test_failed": "Tự kiểm tra khóa chính thất bại (sau khi mã hóa không giải mã được): {reason}",
+  "encryption.settings_changed": "Cài đặt mã hóa vừa được người khác thay đổi. Hãy tải lại trang rồi thử lại",
   "encryption.signing_key_still_readable": "Khóa ký vẫn giải mã được nên không cần đặt lại; vui lòng bỏ chọn “Đặt lại khóa ký” rồi lưu lại",
   "encryption.signing_key_unavailable": "Không thể giải mã khóa ký bằng khóa chính ban đầu: khóa chính ban đầu có thể đã bị mất, hoặc máy chủ xử lý yêu cầu thiếu tệp khóa chính. Nếu lấy lại được khóa chính ban đầu, hãy đặt nó trở lại trước (đặt lại tệp khóa chính cục bộ lên từng máy chủ; khôi phục quyền truy cập KMS) rồi lưu; nếu chắc chắn không thể lấy lại, hãy chọn “Đặt lại khóa ký” rồi lưu",
   "encryption.local_key_missing_on_nodes": "Các nút Server đang trực tuyến sau không có khóa chính cục bộ có dấu vân tay {fingerprint}: {nodes}. Hãy đồng bộ sang các nút đó tại Trung tâm Server → Quản lý nút trước khi chuyển",

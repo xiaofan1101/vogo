@@ -97,6 +97,7 @@
   "tenant.reset_password_platform_only": "Nur Plattformadministratoren können Passwörter von Mandantenadministratoren zurücksetzen.",
   "tenant.reset_password_user_required": "Bitte wählen Sie den Benutzer aus, dessen Passwort zurückgesetzt werden soll.",
   "tenant.restore_package_missing": "Der Tarif des Mandanten existiert nicht oder wurde gelöscht. Bitte stellen Sie den Tarif wieder her, bevor Sie den Mandanten wiederherstellen.",
+  "tenant.status_expired_renew_first": "Der Mandant ist abgelaufen oder sein Status kann nicht direkt gewechselt werden. Es kann nur zwischen aktiviert und deaktiviert gewechselt werden; abgelaufene Mandanten zuerst verlängern",
   "tenant.tenant_required": "Bitte wählen Sie einen Mandanten aus.",
   "tenant.user_required": "Bitte wählen Sie einen Benutzer aus.",
   "tenant.batch_status_changed": "Status oder Ablaufdatum geändert. Aktualisieren und erneut versuchen."

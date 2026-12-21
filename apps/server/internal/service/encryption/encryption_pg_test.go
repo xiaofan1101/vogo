@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
@@ -16,6 +17,7 @@ import (
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/operlog"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -326,5 +328,43 @@ func TestSigningKeyResetAfterMasterKeyLossPostgres(t *testing.T) {
 	}
 	if err := Update(ctx, input); errorKey(err) != "encryption.signing_key_still_readable" {
 		t.Fatalf("resetting a readable signing key = %v, want signing_key_still_readable", err)
+	}
+}
+
+// 两个人几乎同时保存加密配置：后保存的人手里是旧快照，写回会冲掉先保存的主密钥，必须被拒绝，库里保留先保存的内容。
+func TestSaveSettingsRejectsStaleSnapshotPostgres(t *testing.T) {
+	configureDB(t)
+	ctx := platformRequest()
+	cleanup := func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_config WHERE tenant_id='default' AND key=$1", settingsKey)
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+	stale, err := loadSettings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := stale, stale
+	first.ReuseSeconds, second.ReuseSeconds = 111, 222
+	save := func(before, after envelope.Settings) error {
+		return tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+			return saveSettingsIfUnchangedTx(ctx, tx, before, after, 1)
+		})
+	}
+	if err := save(stale, first); err != nil {
+		t.Fatal(err)
+	}
+	if err := save(stale, second); errorKey(err) != "encryption.settings_changed" {
+		t.Fatalf("saving over a stale snapshot = %v, want encryption.settings_changed", err)
+	}
+	saved, err := loadSettings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.ReuseSeconds != 111 {
+		t.Fatalf("saved reuse seconds = %d, want the first save (111) to survive", saved.ReuseSeconds)
+	}
+	if err := save(saved, second); err != nil {
+		t.Fatalf("saving over the current snapshot = %v", err)
 	}
 }

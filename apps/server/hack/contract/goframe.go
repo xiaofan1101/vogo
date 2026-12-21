@@ -62,9 +62,9 @@ func generateBoundRoutes() (Spec, error) {
 		}
 		fields := c.register(req)
 		c.register(res)
-		var mime string
+		var mime, auth string
 		if meta, ok := req.FieldByName("Meta"); ok {
-			mime = meta.Tag.Get("mime")
+			mime, auth = meta.Tag.Get("mime"), meta.Tag.Get("auth")
 		}
 		summary, _ := op["summary"].(string)
 		op["summary"] = summary
@@ -74,7 +74,7 @@ func generateBoundRoutes() (Spec, error) {
 		prefix = strings.TrimPrefix(prefix, "admin/")
 		id := strings.ReplaceAll(prefix, "/", ".") + "." + name
 		result.Endpoints = append(result.Endpoints, Endpoint{Method: r.Method, Path: r.Route, Request: req.Name(), Response: res.Name(), Summary: summary, OperationId: id,
-			Permission: permissionFor(rules, r.Method, r.Route), operation: op, requestSchema: componentName(req), responseSchema: componentName(res), requestFields: fields, requestMime: mime})
+			Permission: permissionFor(rules, r.Method, r.Route), Auth: auth, operation: op, requestSchema: componentName(req), responseSchema: componentName(res), requestFields: fields, requestMime: mime})
 	}
 	if unmatched := unmatchedPermissionRules(rules, result.Endpoints); len(unmatched) > 0 {
 		return Spec{}, fmt.Errorf("权限规则没有匹配的路由 %s", strings.Join(unmatched, ", "))

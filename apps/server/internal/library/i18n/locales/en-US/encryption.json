@@ -29,6 +29,7 @@
   "encryption.probe_unwrap": "Key unwrapping",
   "encryption.probe_wrap": "Key wrapping",
   "encryption.self_test_failed": "The master key self-test failed (encrypted data could not be decrypted): {reason}",
+  "encryption.settings_changed": "The encryption settings were just changed by someone else. Refresh the page and try again",
   "encryption.signing_key_still_readable": "The signing key can still be decrypted and does not need a reset. Clear Reset signing key and save again",
   "encryption.signing_key_unavailable": "The signing key cannot be decrypted with the previous master key: it may be lost, or the server handling this request lacks the master key file. If the previous master key can be recovered, restore it first (put the local master key file back on every server, or restore KMS access) and save again; if it can never be recovered, choose Reset signing key and save",
   "encryption.local_key_missing_on_nodes": "These online Server nodes do not hold the local master key with fingerprint {fingerprint}: {nodes}. Sync it to them in Server Center → Node Management before switching",

@@ -29,6 +29,7 @@
   "encryption.probe_unwrap": "Désencapsulation de la clé",
   "encryption.probe_wrap": "Encapsulation de la clé",
   "encryption.self_test_failed": "L'autotest de la clé principale a échoué (les données chiffrées n'ont pas pu être déchiffrées) : {reason}",
+  "encryption.settings_changed": "Les paramètres de chiffrement viennent d’être modifiés par quelqu’un d’autre. Actualisez la page et réessayez",
   "encryption.signing_key_still_readable": "La clé de signature peut encore être déchiffrée et n'a pas besoin d'être réinitialisée. Décochez « Réinitialiser la clé de signature » et enregistrez à nouveau",
   "encryption.signing_key_unavailable": "La clé de signature ne peut pas être déchiffrée avec l'ancienne clé principale : celle-ci est peut-être perdue, ou le serveur qui traite cette requête ne dispose pas du fichier de clé principale. Si l'ancienne clé principale peut être récupérée, restaurez-la d'abord (replacez le fichier de clé principale locale sur chaque serveur, ou rétablissez l'accès au KMS) et enregistrez à nouveau ; si elle ne pourra jamais être récupérée, choisissez « Réinitialiser la clé de signature » et enregistrez",
   "encryption.local_key_missing_on_nodes": "Ces nœuds Server en ligne ne détiennent pas la clé maîtresse locale d'empreinte {fingerprint} : {nodes}. Synchronisez-la vers eux dans Centre Server → Gestion des nœuds avant de basculer",

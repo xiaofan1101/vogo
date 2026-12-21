@@ -6,6 +6,7 @@ import type { HandlerType, JobCenterApi, ScheduleType } from '#/api/job-center';
 import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
+import { getCurrentTimezone } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
@@ -92,7 +93,8 @@ function defaultForm(): JobCenterApi.JobSaveParams {
     shardCount: 1,
     timeoutSeconds: 300,
     triggerType: 'cron',
-    timezone: 'Asia/Shanghai',
+    // 默认按界面时区（偏好设置里的时区）排期，不写死成上海。
+    timezone: getCurrentTimezone(),
   };
 }
 

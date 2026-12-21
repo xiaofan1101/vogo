@@ -175,7 +175,8 @@
       "telemetry_dropped": "Verworfene Stichproben",
       "cron_failed_count": "Fehlgeschlagene Systemaufgaben",
       "queue_backlog_seconds": "Rückstandsdauer der Warteschlange (Sekunden)"
-    }
+    },
+    "receiverKeepHint": "Leer lassen, um die aktuellen Empfänger zu behalten; zum Ändern alle Empfänger neu eingeben, je Zeile oder durch Kommas getrennt"
   },
   "logForward": {
     "title": "Protokollweiterleitung",
@@ -581,7 +582,14 @@
     "templateTitle": "SMS-Vorlagen",
     "variableName": "Variablenname",
     "variableTitle": "SMS-Variablen",
-    "variablesJson": "Variablen (JSON)"
+    "variablesJson": "Variablen (JSON)",
+    "statuses": {
+      "queued": "In Warteschlange",
+      "sending": "Wird gesendet",
+      "sent": "Gesendet",
+      "failed": "Fehlgeschlagen",
+      "unknown": "Ergebnis unbekannt"
+    }
   },
   "docs": {
     "addCategory": "Dokumentkategorie hinzufügen",

@@ -38,7 +38,7 @@
 | deleted_by    | bigint        | 删除人                       |
 | deleted_at    | timestamptz   | 软删除时间                   |
 
-**迁移策略**：使用 `ALTER TABLE public.tenant ADD COLUMN IF NOT EXISTS ...` 逐字段添加。现有 `status` 字段扩展含义为 1启用 2停用 3已过期 4宽限期（原有数据 status 值不受影响）。已有 `default` 租户的新字段均使用默认值（NULL 或 DEFAULT）。
+**迁移策略**：使用 `ALTER TABLE public.tenant ADD COLUMN IF NOT EXISTS ...` 逐字段添加。现有 `status` 字段扩展含义为 1启用 2停用 3已过期 4宽限期（原有数据 status 值不受影响）。2026-12-21 起删除 4 宽限期：宽限窗口一直由 3 已过期承担，见[SaaS 架构](../features/tenant/saas-architecture.md)。已有 `default` 租户的新字段均使用默认值（NULL 或 DEFAULT）。
 
 ### 1.2 `public.tenant_package`（新增-套餐表）
 

@@ -175,7 +175,8 @@
       "telemetry_dropped": "破棄されたサンプル数",
       "cron_failed_count": "システムタスクの失敗回数",
       "queue_backlog_seconds": "キューの滞留時間（秒）"
-    }
+    },
+    "receiverKeepHint": "空欄のままなら現在の受信者を使います。変更する場合は、すべての受信者を改行またはカンマ区切りで入力し直してください"
   },
   "logForward": {
     "title": "ログ転送",
@@ -581,7 +582,14 @@
     "templateTitle": "SMS テンプレート",
     "variableName": "変数名",
     "variableTitle": "SMS 変数",
-    "variablesJson": "変数 JSON"
+    "variablesJson": "変数 JSON",
+    "statuses": {
+      "queued": "待機中",
+      "sending": "送信中",
+      "sent": "送信済み",
+      "failed": "送信失敗",
+      "unknown": "結果不明"
+    }
   },
   "docs": {
     "addCategory": "ドキュメントカテゴリーを追加",

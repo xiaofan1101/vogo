@@ -22,8 +22,7 @@
     "unlimited": "Unbegrenzt"
   },
   "status": {
-    "expired": "Abgelaufen",
-    "grace": "Kulanzzeit"
+    "expired": "Abgelaufen"
   },
   "backup": {
     "attempts": "Ausführungsversuche",
@@ -91,7 +90,11 @@
     "restoreRecords": "Wiederherstellungsverlauf",
     "restoreNoRecords": "Diese Sicherung wurde noch nicht wiederhergestellt.",
     "restoreRunning": "Wird wiederhergestellt",
-    "restoreRenamed": "Umbenannte Administratoren"
+    "restoreRenamed": "Umbenannte Administratoren",
+    "types": {
+      "manual": "Manuelle Sicherung",
+      "archive": "Archiv vor dem Löschen"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "Das Ergebnis der letzten Erstattungsanfrage ist unbekannt. Der erneute Versuch verwendet die ursprüngliche Anfrage.",
@@ -231,7 +234,10 @@
       "backupDownload": "Sicherung heruntergeladen",
       "update": "Mandantendaten bearbeitet",
       "maintenance": "Wartung starten oder beenden",
-      "archive": "Archiv vor dem Löschen"
+      "archive": "Archiv vor dem Löschen",
+      "cancelProvision": "Bereitstellung abbrechen",
+      "retryProvision": "Bereitstellung wiederholen",
+      "memberProfileRestore": "Mitgliederprofile wiederherstellen"
     },
     "contact": "Kontaktperson",
     "daysExpired": "Seit {days} Tagen abgelaufen",
@@ -349,7 +355,8 @@
     "temporaryPassword": "Temporäres Passwort",
     "temporaryPasswordOnce": "Das temporäre Passwort wird nur dieses eine Mal angezeigt und kann nach dem Schließen nicht erneut eingesehen werden. Bitte kopieren Sie es sofort und übergeben Sie es über einen sicheren Kanal.",
     "copyPassword": "Passwort kopieren",
-    "copiedPassword": "Temporäres Passwort kopiert"
+    "copiedPassword": "Temporäres Passwort kopiert",
+    "editDetailLoadFailed": "Die Mandantendaten konnten nicht geladen werden. Damit Kontakt-E-Mail, Kulanztage und Bemerkung nicht überschrieben werden, ist Speichern gesperrt; schließen und erneut öffnen"
   },
   "package": {
     "code": "Tarifcode",

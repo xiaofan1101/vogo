@@ -74,10 +74,10 @@ func (s *MemberAuthService) StartWorker(ctx context.Context) {
 					cursor = tenants[len(tenants)-1].Id
 					for _, tenant := range tenants {
 						child, cancel := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant.Id}), 25*time.Second)
-						err = s.cleanupTenantAuth(child, tenant.Id)
-						if err == nil {
-							_, err = s.processRevoke(child, tenant.Id, memberoauth.NewClient().RevokeApple)
-						}
+						// 清除出错也照常做 Apple 撤销：撤销是独立的任务，不能被某个会员持续清除失败挡住。
+						cleanupErr := s.cleanupTenantAuth(child, tenant.Id)
+						_, revokeErr := s.processRevoke(child, tenant.Id, memberoauth.NewClient().RevokeApple)
+						err = errors.Join(cleanupErr, revokeErr)
 						cancel()
 						if err != nil {
 							g.Log().Warningf(ctx, "会员认证后台任务失败 tenant=%s error=%s", tenant.Id, safelog.DiagnosticError(err))

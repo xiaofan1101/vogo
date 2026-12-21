@@ -260,3 +260,26 @@ func TestCancellingAnInactiveDeliveryDoesNotEndTheRunPostgres(t *testing.T) {
 		t.Fatalf("the run sent %v and left the valid delivery %s, want it sent in the same run", sent, deliveryStatus(t, deliveries[1]))
 	}
 }
+
+// 一条投递的内容解不开（密文坏了）时标成失败、写上原因，接着发后面的投递；不能整轮回滚，让它每秒被先领到，堵住后面全部通知。
+func TestUnreadableDeliveryIsFailedAndDoesNotBlockTheQueuePostgres(t *testing.T) {
+	ct := bizfixture.NewCommittedTenant(t)
+	deliveries := queueEmailDeliveries(t, ct, 2)
+	if _, err := g.DB().Exec(context.Background(), `UPDATE shared.notification_delivery SET payload='{"ciphertext":"broken"}'::jsonb WHERE tenant_id=$1 AND id=$2`, ct.ID, deliveries[0]); err != nil {
+		t.Fatal(err)
+	}
+	sent := []int64{}
+	err := NewNotificationCenterService().drainTenantDeliveries(context.Background(), ct.ID, func(_ context.Context, row entity.NotificationDelivery, _ model.NotificationChannelInput, _ map[string]any) (string, error) {
+		sent = append(sent, row.Id)
+		return "sent", nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, reason := deliveryStatusAndError(t, deliveries[0]); status != "failed" || reason != deliveryReasonPayloadUnreadable {
+		t.Fatalf("the unreadable delivery = %s (%s), want failed with %s", status, reason, deliveryReasonPayloadUnreadable)
+	}
+	if len(sent) != 1 || sent[0] != deliveries[1] {
+		t.Fatalf("the run sent %v, want the delivery behind the unreadable one sent", sent)
+	}
+}

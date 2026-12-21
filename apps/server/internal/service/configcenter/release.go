@@ -293,16 +293,22 @@ func (s *Service) Rollback(ctx context.Context, in model.ConfigCenterRollbackInp
 func (s *Service) StopGrayRelease(ctx context.Context, releaseID int64) error {
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenantID := tenantIDFromContext(ctx)
+		// 和全量发布一样先锁命名空间、再锁发布记录，两边并发时不会互相等对方手里的锁而死锁。
+		// 命名空间编号先不加锁读出来：发布记录的命名空间不会变。
+		unlocked, err := loadReleaseTx(ctx, tx, tenantID, releaseID, false)
+		if err != nil {
+			return err
+		}
+		scope, err := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, unlocked.NamespaceId, true)
+		if err != nil {
+			return err
+		}
 		release, err := loadReleaseTx(ctx, tx, tenantID, releaseID, true)
 		if err != nil {
 			return err
 		}
 		if release.ReleaseType != "gray" || release.Status != "published" {
 			return configCenterError("config_center.gray_release_not_active")
-		}
-		scope, err := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, release.NamespaceId, true)
-		if err != nil {
-			return err
 		}
 		if _, err = tx.Model(dao.ConfigRelease.Table()).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID}).
 			Data(do.ConfigRelease{Status: "stopped"}).Update(); err != nil {

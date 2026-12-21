@@ -333,12 +333,17 @@ func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailO
 	return output, nil
 }
 
+// defaultJobTimezone 是没填时区的任务按哪个时区排期：平台设置的系统时区（系统配置 system.timezone），不写死成上海。
+func defaultJobTimezone(ctx context.Context) string {
+	return strings.TrimSpace(configSvc.RuntimeString(ctx, "system.timezone", "Asia/Shanghai"))
+}
+
 func (s *Service) JobCreate(ctx context.Context, input jobmodel.JobCreateInput) (int64, error) {
 	if input.HandlerParams == nil {
 		input.HandlerParams = map[string]any{}
 	}
 	if input.Timezone == "" {
-		input.Timezone = "Asia/Shanghai"
+		input.Timezone = defaultJobTimezone(ctx)
 	}
 	if input.MisfirePolicy == "" {
 		input.MisfirePolicy = "ignore"
@@ -441,7 +446,7 @@ func (s *Service) JobUpdate(ctx context.Context, input jobmodel.JobUpdateInput) 
 		input.HandlerParams = map[string]any{}
 	}
 	if input.Timezone == "" {
-		input.Timezone = "Asia/Shanghai"
+		input.Timezone = defaultJobTimezone(ctx)
 	}
 	if input.MisfirePolicy == "" {
 		input.MisfirePolicy = "ignore"

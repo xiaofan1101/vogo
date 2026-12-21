@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "不支持的任务 Agent 消息类型",
   "agent.template_target_read_failed": "{target} 的 Agent 模板读取失败，请检查服务端模板目录、文件权限和模板完整性",
   "agent.template_target_unavailable": "{target} 的 Agent 模板尚未部署或不可用，请先构建并上传该目标模板",
-  "agent.template_target_unreadable": "{target} 的 Agent 模板尚未部署或不可读，请检查服务端模板目录、文件权限和模板完整性",
   "agent.tenant_context_missing": "租户上下文缺失",
   "agent.tenant_not_found": "租户不存在",
   "agent.tenant_required": "请选择租户",

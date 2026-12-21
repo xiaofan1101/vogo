@@ -22,8 +22,7 @@
     "unlimited": "Illimitato"
   },
   "status": {
-    "expired": "Scaduto",
-    "grace": "Periodo di tolleranza"
+    "expired": "Scaduto"
   },
   "backup": {
     "attempts": "Esecuzioni",
@@ -91,7 +90,11 @@
     "restoreRecords": "Storico dei ripristini",
     "restoreNoRecords": "Questo backup non è ancora stato ripristinato.",
     "restoreRunning": "Ripristino in corso",
-    "restoreRenamed": "Amministratori rinominati"
+    "restoreRenamed": "Amministratori rinominati",
+    "types": {
+      "manual": "Backup manuale",
+      "archive": "Archivio prima dell’eliminazione"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "L’esito dell’invio precedente è sconosciuto. Il nuovo tentativo userà la richiesta di rimborso originale.",
@@ -231,7 +234,10 @@
       "backupDownload": "Backup scaricato",
       "update": "Dati del tenant modificati",
       "maintenance": "Avvia o termina manutenzione",
-      "archive": "Archivio prima dell’eliminazione"
+      "archive": "Archivio prima dell’eliminazione",
+      "cancelProvision": "Annulla attivazione",
+      "retryProvision": "Riprova attivazione",
+      "memberProfileRestore": "Ripristina profili membri"
     },
     "contact": "Referente",
     "daysExpired": "Scaduto da {days} giorni",
@@ -349,7 +355,8 @@
     "temporaryPassword": "Password temporanea",
     "temporaryPasswordOnce": "La password temporanea viene mostrata solo questa volta e non sarà più visibile dopo la chiusura. Copiarla subito e consegnarla tramite un canale sicuro.",
     "copyPassword": "Copia password",
-    "copiedPassword": "Password temporanea copiata"
+    "copiedPassword": "Password temporanea copiata",
+    "editDetailLoadFailed": "Impossibile caricare i dati del tenant. Per non sovrascrivere e-mail di contatto, giorni di tolleranza e nota, il salvataggio è bloccato; chiudi e riapri"
   },
   "package": {
     "code": "Codice del piano",

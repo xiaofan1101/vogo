@@ -11,8 +11,9 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
-	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/credentials/ec2rolecreds"
+	"github.com/aws/aws-sdk-go-v2/feature/ec2/imds"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
@@ -25,36 +26,24 @@ type awsStore struct {
 	bucket  string
 }
 
-// awsDefaultCredentials 是 AWS 默认凭证链（环境变量、共享配置、ECS/EC2 实例角色），全进程共用一份并由 SDK 缓存、
-// 到期前刷新。取凭证用 SDK 自己的 HTTP 客户端：实例元数据地址是链路本地地址，出站客户端会拦掉。
-var awsDefaultCredentials struct {
-	mu       sync.Mutex
-	provider aws.CredentialsProvider
-}
+// instanceMetadataEndpoint 是云服务器实例元数据服务的地址（AWS 和兼容它的云厂商都用这个链路本地地址）。
+const instanceMetadataEndpoint = "http://169.254.169.254"
 
-func defaultAWSCredentials(ctx context.Context) (aws.CredentialsProvider, error) {
-	awsDefaultCredentials.mu.Lock()
-	defer awsDefaultCredentials.mu.Unlock()
-	if awsDefaultCredentials.provider != nil {
-		return awsDefaultCredentials.provider, nil
-	}
-	loaded, err := config.LoadDefaultConfig(ctx)
-	if err != nil {
-		return nil, err
-	}
-	awsDefaultCredentials.provider = loaded.Credentials
-	return loaded.Credentials, nil
-}
+// instanceRoleCredentials 是没填访问密钥时用的云服务器实例角色凭据（从实例元数据服务取），S3 和 MinIO 共用一份，
+// 由 SDK 缓存、到期前刷新。只用实例角色，不读环境变量和 ~/.aws 共享配置（Server 不读环境变量）：元数据客户端显式给出
+// 地址和开启状态，SDK 就不再看 AWS_EC2_METADATA_* 这些环境变量。容器任务角色、EKS 的 IRSA 要靠环境变量传入，不支持。
+// 取凭证用 SDK 自己的 HTTP 客户端：实例元数据地址是链路本地地址，出站客户端会拦掉。
+var instanceRoleCredentials = sync.OnceValue(func() aws.CredentialsProvider {
+	client := imds.New(imds.Options{ClientEnableState: imds.ClientEnabled, Endpoint: instanceMetadataEndpoint})
+	return aws.NewCredentialsCache(ec2rolecreds.New(func(options *ec2rolecreds.Options) { options.Client = client }))
+})
 
 // openAWS 建立 S3 客户端。pathStyle 为 true 时地址写成「域名/桶名/对象键」（US3 各地域的 HTTPS 都支持这种写法）。
 // 校验和只在接口要求时计算：SDK 默认给上传加 CRC32 尾部校验，S3 兼容的存储大多不支持。
 func openAWS(ctx context.Context, cfg Config, httpClient *http.Client, pathStyle bool) (Store, error) {
 	var provider aws.CredentialsProvider = credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, "")
 	if cfg.AccessKey == "" || cfg.SecretKey == "" {
-		var err error
-		if provider, err = defaultAWSCredentials(ctx); err != nil {
-			return nil, err
-		}
+		provider = instanceRoleCredentials()
 	}
 	region := cfg.Region
 	if region == "" {

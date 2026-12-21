@@ -27,7 +27,7 @@ import (
 const (
 	// tickInterval 是推送程序检查的间隔：每秒检查一次，有新日志就发。
 	tickInterval = time.Second
-	// settleDelay 只读这么久之前写入的日志：给晚提交的事务留时间，避免跳过还没提交的日志。
+	// settleDelay 只读这么久之前写入的日志，也是留给各节点时钟偏差的余量；还没提交的写事务另外挡住（settledUpperTx）。
 	settleDelay = 2 * time.Second
 	// activeLinger 是登记之后连续读这个（租户、日志种类）的时间：登记可能早于事务提交，也会被 settleDelay 推迟。
 	activeLinger = settleDelay + 3*time.Second
@@ -40,9 +40,16 @@ const (
 	// backlogLimit 是统计积压时最多数到多少条。
 	backlogLimit = 10000
 
-	leaderKey         = "vogo:log-forward:leader"
-	leaderTTL         = 10 * time.Second
+	leaderKey = "vogo:log-forward:leader"
+	// leaderTTL 是推送租约的时长：每发一批前续一次，要比一批最慢的发送（单次请求超时再加 5 秒余量）长，
+	// 否则一次慢发送期间租约过期，另一个节点接手，两边同时推同一批。节点宕机后最多这么久由别的节点接手。
+	leaderTTL         = 3 * (forward.RequestTimeout + 5*time.Second)
 	targetsVersionKey = "vogo:log-forward:targets-version"
+	// targetsVersionTTL 是目标版本号的过期时间：每次改目标都续期；过期后版本号从头算，推送程序看到变化照样重新读。
+	targetsVersionTTL = 7 * 24 * time.Hour
+	// activeTTL 是「有没有启用的外发目标」登记的过期时间：主节点至少每 fullScanInterval 重读一次目标并续期，
+	// 主节点没了就过期，各节点改回照常登记。
+	activeTTL = 3 * fullScanInterval
 
 	firstBackoff = time.Second
 	maxBackoff   = 5 * time.Minute
@@ -121,21 +128,18 @@ func (f *forwarder) safeTick(ctx context.Context) {
 	f.tick(ctx)
 }
 
-// holdLeader 取得或续上推送数据库日志的租约。
+// leaderScript 原子地取得或续上租约：租约是自己的就续期，没人持有就占用，别人持有返回 0。
+// 先 GET 再 PEXPIRE 分两步时，中间租约过期被别的节点拿走，这边的 PEXPIRE 会替别人续期、两边都以为自己是主。
+const leaderScript = `local owner=redis.call('GET',KEYS[1])
+if owner==ARGV[1] then redis.call('PEXPIRE',KEYS[1],ARGV[2]) return 1 end
+if owner then return 0 end
+redis.call('SET',KEYS[1],ARGV[1],'PX',ARGV[2])
+return 1`
+
+// holdLeader 取得或续上推送数据库日志的租约；每轮开始和每批发送前调用。
 func (f *forwarder) holdLeader(ctx context.Context) bool {
-	owner, err := g.Redis().Do(ctx, "GET", leaderKey)
-	if err != nil {
-		return false
-	}
-	if owner.String() == f.node {
-		_, err = g.Redis().Do(ctx, "PEXPIRE", leaderKey, leaderTTL.Milliseconds())
-		return err == nil
-	}
-	if !owner.IsNil() && owner.String() != "" {
-		return false
-	}
-	result, err := g.Redis().Do(ctx, "SET", leaderKey, f.node, "NX", "PX", leaderTTL.Milliseconds())
-	return err == nil && result.String() == "OK"
+	result, err := g.Redis().Do(ctx, "EVAL", leaderScript, 1, leaderKey, f.node, leaderTTL.Milliseconds())
+	return err == nil && result.Int() == 1
 }
 
 func (f *forwarder) tick(ctx context.Context) {
@@ -215,6 +219,7 @@ func (f *forwarder) reloadTargets(ctx context.Context, now time.Time) error {
 		f.lastFullScan = time.Time{}
 	}
 	f.targets, f.targetsVersion, f.targetsLoaded = targets, version.String(), now
+	forward.SetActive(ctx, len(targets) > 0, activeTTL)
 	for id, cached := range f.senders {
 		if !f.hasTarget(id) {
 			_ = cached.sender.Close()
@@ -276,6 +281,9 @@ func (f *forwarder) forwardKey(ctx context.Context, key activeKey, inMaintenance
 			continue
 		}
 		for batch := 0; batch < batchesPerTick; batch++ {
+			if !f.holdLeader(ctx) {
+				return total
+			}
 			sent, err := f.forwardBatch(ctx, target, key)
 			if err != nil {
 				f.recordFailure(ctx, target, err)
@@ -292,11 +300,16 @@ func (f *forwarder) forwardKey(ctx context.Context, key activeKey, inMaintenance
 
 // forwardBatch 读一批、发出去、成功后推进进度。读写进度在租户事务里，发送在事务外。
 func (f *forwarder) forwardBatch(ctx context.Context, target entity.LogForwardTarget, key activeKey) (int, error) {
-	var events []forward.Event
-	upper := time.Now().Add(-settleDelay)
+	var (
+		events []forward.Event
+		after  cursorPosition
+	)
 	err := tenancy.WithNewTenantContext(ctx, key.tenantID, func(ctx context.Context, tx gdb.TX) error {
-		after, err := loadPosition(ctx, tx, target, key)
+		upper, err := settledUpperTx(ctx, tx)
 		if err != nil {
+			return err
+		}
+		if after, err = loadPosition(ctx, tx, target, key); err != nil {
 			return err
 		}
 		events, err = readBatch(ctx, tx, key.logType, key.tenantID, after, upper, batchSize, target.IncludeBodies)
@@ -316,18 +329,44 @@ func (f *forwarder) forwardBatch(ctx context.Context, target entity.LogForwardTa
 		return 0, err
 	}
 	last := events[len(events)-1]
-	lastID, _ := strconv.ParseInt(last.ID[len(key.logType)+1:], 10, 64)
+	lastID := eventRowID(last.ID)
 	err = tenancy.WithNewTenantContext(ctx, key.tenantID, func(ctx context.Context, tx gdb.TX) error {
-		_, err := dao.LogForwardCursor.Ctx(ctx).TX(tx).
-			Data(do.LogForwardCursor{TargetId: target.Id, TenantId: key.tenantID, LogType: string(key.logType), LastTime: gtime.New(last.Time), LastId: lastID}).
-			OnConflict("target_id", "tenant_id", "log_type").Save()
-		return err
+		return advanceCursorTx(ctx, tx, target, key, after, cursorPosition{Time: last.Time, ID: lastID})
 	})
 	if err != nil {
 		return 0, err
 	}
 	f.recordSuccess(ctx, target, key.tenantID)
 	return len(events), nil
+}
+
+// settledUpperTx 返回这一批最多读到的时间点，用数据库的时钟：settleDelay 之前，并且不越过还在进行的写事务里最早的开始时间。
+// 日志的完成时间是在业务事务里写的，事务提交可能晚好几秒（等锁、长事务）；只按「几秒之前」读的话，进度先越过去，
+// 这条日志提交后就再也读不到了。没提交的日志完成时间不早于它所在事务的开始时间，所以读到最早的写事务开始之前就不会跳过它。
+// 只读事务（备份快照）没有事务号，不挡；长时间的写事务会让外发等它结束再发。
+func settledUpperTx(ctx context.Context, tx gdb.TX) (time.Time, error) {
+	value, err := tx.GetValue(`SELECT LEAST(clock_timestamp(), COALESCE((
+		SELECT MIN(xact_start) FROM pg_stat_activity
+		 WHERE backend_xid IS NOT NULL AND datname = current_database() AND pid <> pg_backend_pid()
+	), clock_timestamp())) - make_interval(secs => $1)`, settleDelay.Seconds())
+	if err != nil {
+		return time.Time{}, err
+	}
+	return value.Time(), nil
+}
+
+// advanceCursorTx 把进度从 from 推进到 to，只在进度还是读出时的样子才写：这期间「重新发送」把进度调回去了，
+// 或者别的节点已经推进过，就不覆盖（这一批已经发出，最多重复，至少送达一次的语义不变）。
+func advanceCursorTx(ctx context.Context, tx gdb.TX, target entity.LogForwardTarget, key activeKey, from, to cursorPosition) error {
+	data := do.LogForwardCursor{TargetId: target.Id, TenantId: key.tenantID, LogType: string(key.logType), LastTime: gtime.New(to.Time), LastId: to.ID}
+	if !from.Saved {
+		_, err := dao.LogForwardCursor.Ctx(ctx).TX(tx).Data(data).OnConflict("target_id", "tenant_id", "log_type").InsertIgnore()
+		return err
+	}
+	_, err := dao.LogForwardCursor.Ctx(ctx).TX(tx).
+		Where(do.LogForwardCursor{TargetId: target.Id, TenantId: key.tenantID, LogType: string(key.logType), LastTime: gtime.New(from.Time), LastId: from.ID}).
+		Data(do.LogForwardCursor{LastTime: data.LastTime, LastId: data.LastId}).Update()
+	return err
 }
 
 // loadPosition 返回已发到的位置；没有进度时从目标的生效时间开始。
@@ -339,7 +378,7 @@ func loadPosition(ctx context.Context, tx gdb.TX, target entity.LogForwardTarget
 		return cursorPosition{}, err
 	}
 	if cursor.LastTime != nil {
-		return cursorPosition{Time: cursor.LastTime.Time, ID: cursor.LastId}, nil
+		return cursorPosition{Time: cursor.LastTime.Time, ID: cursor.LastId, Saved: true}, nil
 	}
 	return cursorPosition{Time: target.EffectiveFrom.Time}, nil
 }
@@ -423,11 +462,15 @@ var saveTargetError = func(ctx context.Context, target entity.LogForwardTarget, 
 
 // saveTargetSuccess 把最近成功时间写到目标上；测试里替换掉，免得连数据库。
 var saveTargetSuccess = func(ctx context.Context, target entity.LogForwardTarget) {
-	_ = tenancy.WithNewTenantContext(ctx, target.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithNewTenantContext(ctx, target.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.LogForwardTarget.Ctx(ctx).TX(tx).Where(do.LogForwardTarget{Id: target.Id, TenantId: target.TenantId}).
 			Data(do.LogForwardTarget{LastSuccessAt: gtime.Now()}).Update()
 		return err
 	})
+	if err != nil {
+		// 只影响页面上显示的「最近成功」时间，日志已经发出去了，记一条警告。
+		g.Log().Warningf(withoutForward(ctx), "写日志外发目标的最近成功时间失败 tenant=%s target=%d error=%s", target.TenantId, target.Id, safelog.DiagnosticError(err))
+	}
 }
 
 // recordSuccess 清掉退避、记下最近成功时间；平台目标第一次发出某租户的日志时通知该租户管理员。

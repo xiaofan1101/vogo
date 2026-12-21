@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "The alert receiver format is invalid.",
   "monitor.receiver_required": "Enter an alert receiver.",
   "monitor.receiver_too_long": "An alert receiver cannot exceed 2048 characters.",
+  "monitor.receiver_user_unavailable": "The receiving user does not exist or is disabled.",
   "monitor.receivers_too_many": "Each alert rule can have at most 20 receivers.",
   "monitor.redis_unavailable": "Could not connect to Redis.",
   "monitor.rule_ids_required": "Choose alert rules.",

@@ -22,8 +22,7 @@
     "unlimited": "Tanpa batas"
   },
   "status": {
-    "expired": "Kedaluwarsa",
-    "grace": "Masa tenggang"
+    "expired": "Kedaluwarsa"
   },
   "backup": {
     "attempts": "Jumlah eksekusi",
@@ -91,7 +90,11 @@
     "restoreRecords": "Riwayat pemulihan",
     "restoreNoRecords": "Cadangan ini belum pernah dipulihkan.",
     "restoreRunning": "Memulihkan",
-    "restoreRenamed": "Administrator yang diganti namanya"
+    "restoreRenamed": "Administrator yang diganti namanya",
+    "types": {
+      "manual": "Cadangan manual",
+      "archive": "Arsip sebelum penghapusan"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "Hasil pengajuan sebelumnya belum diketahui. Percobaan ulang akan menggunakan permintaan pengembalian dana semula.",
@@ -231,7 +234,10 @@
       "backupDownload": "Mengunduh cadangan",
       "update": "Mengubah informasi tenant",
       "maintenance": "Mulai atau akhiri pemeliharaan",
-      "archive": "Arsip sebelum penghapusan"
+      "archive": "Arsip sebelum penghapusan",
+      "cancelProvision": "Batalkan penyiapan",
+      "retryProvision": "Ulangi penyiapan",
+      "memberProfileRestore": "Pulihkan profil anggota"
     },
     "contact": "Kontak",
     "daysExpired": "Kedaluwarsa {days} hari",
@@ -349,7 +355,8 @@
     "temporaryPassword": "Kata sandi sementara",
     "temporaryPasswordOnce": "Kata sandi sementara hanya ditampilkan sekali ini dan tidak dapat dilihat lagi setelah ditutup. Segera salin dan serahkan melalui saluran yang aman.",
     "copyPassword": "Salin kata sandi",
-    "copiedPassword": "Kata sandi sementara tersalin"
+    "copiedPassword": "Kata sandi sementara tersalin",
+    "editDetailLoadFailed": "Data tenant tidak dapat dimuat. Agar email kontak, hari tenggang, dan catatan tidak tertimpa, penyimpanan diblokir; tutup lalu buka kembali"
   },
   "package": {
     "code": "Kode paket",

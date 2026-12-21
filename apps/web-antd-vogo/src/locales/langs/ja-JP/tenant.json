@@ -22,8 +22,7 @@
     "unlimited": "無制限"
   },
   "status": {
-    "expired": "期限切れ",
-    "grace": "猶予期間"
+    "expired": "期限切れ"
   },
   "backup": {
     "attempts": "実行回数",
@@ -91,7 +90,11 @@
     "restoreRecords": "復元の記録",
     "restoreNoRecords": "このバックアップはまだ復元されていません",
     "restoreRunning": "復元中",
-    "restoreRenamed": "アカウント名を変更した管理者"
+    "restoreRenamed": "アカウント名を変更した管理者",
+    "types": {
+      "manual": "手動バックアップ",
+      "archive": "削除前アーカイブ"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "前回の返金申請の結果は不明です。元の申請内容で再試行します。",
@@ -231,7 +234,10 @@
       "backupDownload": "バックアップをダウンロード",
       "update": "テナント情報を変更",
       "maintenance": "メンテナンスの設定・解除",
-      "archive": "削除前アーカイブ"
+      "archive": "削除前アーカイブ",
+      "cancelProvision": "開通を取り消し",
+      "retryProvision": "開通を再試行",
+      "memberProfileRestore": "会員情報を復元"
     },
     "contact": "担当者",
     "daysExpired": "期限切れから {days} 日",
@@ -349,7 +355,8 @@
     "temporaryPassword": "一時パスワード",
     "temporaryPasswordOnce": "一時パスワードはこの一度だけ表示され、閉じると再表示できません。すぐにコピーし、安全な経路で本人に渡してください。",
     "copyPassword": "パスワードをコピー",
-    "copiedPassword": "一時パスワードをコピーしました"
+    "copiedPassword": "一時パスワードをコピーしました",
+    "editDetailLoadFailed": "テナント情報を読み込めませんでした。連絡先メール、猶予日数、備考を上書きしないよう保存できません。閉じてから開き直してください"
   },
   "package": {
     "code": "プランコード",

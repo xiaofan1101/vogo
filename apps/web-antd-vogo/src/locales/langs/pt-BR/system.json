@@ -597,7 +597,6 @@
       "active": "Ativo",
       "expiring": "Expirando em breve",
       "expired": "Expirado (somente leitura)",
-      "grace": "Período de carência (somente leitura)",
       "disabled": "Desativado"
     },
     "readOnlyHint": "Este locatário está em modo somente leitura. Você pode ver os dados, exportar todos os dados e solicitar uma renovação; o acesso normal é retomado após a plataforma confirmar o pagamento.",

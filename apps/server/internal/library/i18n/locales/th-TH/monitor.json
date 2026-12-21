@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "รูปแบบผู้รับการแจ้งเตือนภัยไม่ถูกต้อง",
   "monitor.receiver_required": "กรุณากรอกผู้รับการแจ้งเตือนภัย",
   "monitor.receiver_too_long": "ผู้รับการแจ้งเตือนภัยต้องไม่เกิน 2048 อักขระ",
+  "monitor.receiver_user_unavailable": "ไม่พบผู้ใช้ที่เป็นผู้รับ หรือผู้ใช้ถูกปิดใช้งาน",
   "monitor.receivers_too_many": "กฎการแจ้งเตือนภัยแต่ละกฎมีผู้รับได้สูงสุด 20 ราย",
   "monitor.redis_unavailable": "เชื่อมต่อ Redis ไม่สำเร็จ",
   "monitor.rule_ids_required": "กรุณาเลือกกฎการแจ้งเตือนภัย",

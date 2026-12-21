@@ -26,6 +26,11 @@ import (
 func TestGeneratedControlsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		service := gencheck.NewGenControlMatrixService()
+		// 引用列新选的用户、部门要在选择框的范围里，选择框要有用户、部门的查看权限才能打开。
+		referenceCodes := []string{"system:user:list", "system:dept:list"}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, referenceCodes); err != nil {
+			return err
+		}
 		parent, child, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
@@ -166,7 +171,7 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 			return err
 		}
 		const resource = "gencheck:gen-control-matrix"
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{resource + ":deleted:list", resource + ":deleted:restore"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, append([]string{resource + ":deleted:list", resource + ":deleted:restore"}, referenceCodes...)); err != nil {
 			return err
 		}
 		deleted, err := recycle.New().List(ctx, &model.DeletedDataListInput{Resource: resource, Keyword: in.Name, Page: 1, PageSize: 10})
@@ -179,6 +184,18 @@ func TestGeneratedControlsPostgres(t *testing.T) {
 		restored, err := service.Detail(ctx, item.Id)
 		if err != nil || restored.Body != detail.Body {
 			return fmt.Errorf("restoring changed rich text: %+v %v", restored, err)
+		}
+		// 只能看本人数据时，部门选择框里没有别的部门：直接调接口新选这样的部门存不进去。
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 4, referenceCodes); err != nil {
+			return err
+		}
+		outside := in
+		outside.Name, outside.UserId, outside.Users = "control-outside", 0, nil
+		if err := service.Create(ctx, outside); err == nil {
+			return fmt.Errorf("a department outside the reference options was accepted")
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, referenceCodes); err != nil {
+			return err
 		}
 		in.Choice, in.Enabled = 1, false // 与无关的组合和条件索引错开
 		err = service.Create(ctx, in)

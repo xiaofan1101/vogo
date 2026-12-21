@@ -388,7 +388,7 @@ func RemoveHistory(ctx context.Context, ref, password, code string) error {
 	}
 	userID := bizctx.UserID(ctx)
 	err = tenancy.WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-		return saveSettingsTx(ctx, tx, after, userID)
+		return saveSettingsIfUnchangedTx(ctx, tx, before, after, userID)
 	})
 	if err != nil {
 		return err

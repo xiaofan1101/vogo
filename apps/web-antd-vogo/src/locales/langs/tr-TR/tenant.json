@@ -22,8 +22,7 @@
     "unlimited": "Sınırsız"
   },
   "status": {
-    "expired": "Süresi doldu",
-    "grace": "Ek süre"
+    "expired": "Süresi doldu"
   },
   "backup": {
     "attempts": "Yürütme sayısı",
@@ -91,7 +90,11 @@
     "restoreRecords": "Geri yükleme geçmişi",
     "restoreNoRecords": "Bu yedek henüz geri yüklenmedi.",
     "restoreRunning": "Geri yükleniyor",
-    "restoreRenamed": "Yeniden adlandırılan yöneticiler"
+    "restoreRenamed": "Yeniden adlandırılan yöneticiler",
+    "types": {
+      "manual": "Elle yedekleme",
+      "archive": "Silme öncesi arşiv"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "Önceki gönderimin sonucu bilinmiyor. İlk iade isteğiyle yeniden denenecek.",
@@ -231,7 +234,10 @@
       "backupDownload": "Yedek indirildi",
       "update": "Kiracı bilgileri düzenlendi",
       "maintenance": "Bakıma al veya bitir",
-      "archive": "Silme öncesi arşiv"
+      "archive": "Silme öncesi arşiv",
+      "cancelProvision": "Oluşturmayı iptal et",
+      "retryProvision": "Oluşturmayı yeniden dene",
+      "memberProfileRestore": "Üye profillerini geri yükle"
     },
     "contact": "İletişim kişisi",
     "daysExpired": "{days} gün önce süresi doldu",
@@ -349,7 +355,8 @@
     "temporaryPassword": "Geçici parola",
     "temporaryPasswordOnce": "Geçici parola yalnızca bu kez gösterilir, kapattıktan sonra yeniden görüntülenemez. Lütfen hemen kopyalayın ve güvenli bir kanalla ilgili kişiye iletin.",
     "copyPassword": "Parolayı kopyala",
-    "copiedPassword": "Geçici parola kopyalandı"
+    "copiedPassword": "Geçici parola kopyalandı",
+    "editDetailLoadFailed": "Kiracı bilgileri yüklenemedi. İletişim e-postası, ek süre günleri ve not üzerine yazılmasın diye kaydetme engellendi; kapatıp yeniden açın"
   },
   "package": {
     "code": "Plan kodu",

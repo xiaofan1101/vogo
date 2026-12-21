@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "Tipe pesan Task Agent tidak didukung.",
   "agent.template_target_read_failed": "Gagal membaca templat Agent untuk {target}. Periksa direktori templat server, izin file, dan integritas templat.",
   "agent.template_target_unavailable": "Templat Agent untuk {target} belum di-deploy atau tidak tersedia. Buat dan unggah templat untuk target ini terlebih dahulu.",
-  "agent.template_target_unreadable": "Templat Agent untuk {target} belum di-deploy atau tidak dapat dibaca. Periksa direktori templat server, izin file, dan integritas templat.",
   "agent.tenant_context_missing": "Konteks tenant tidak ada.",
   "agent.tenant_not_found": "Tenant tidak ada.",
   "agent.tenant_required": "Pilih tenant.",

@@ -35,6 +35,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
+import { randomUUID } from '#/utils/random-uuid';
 
 import { isScriptHandler, statusColor, statusText } from '../shared';
 import AlertRuleDrawer from './alert-rule-drawer.vue';
@@ -211,11 +212,7 @@ async function confirmTrigger() {
   }
   triggering.value = true;
   try {
-    const result = await triggerJobApi(
-      triggeringJob.value.id,
-      globalThis.crypto.randomUUID(),
-      params,
-    );
+    const result = await triggerJobApi(triggeringJob.value.id, randomUUID(), params);
     message.success($t('task-center.jobs.triggered', { id: result.executionId }));
     triggerOpen.value = false;
   } finally {

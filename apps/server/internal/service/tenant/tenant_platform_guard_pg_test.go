@@ -433,3 +433,31 @@ func TestTenantBatchStatusIsAtomicPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 单个租户启停和批量一样：没过期的租户能在启用、停用之间切换；已过期的租户不能直接点「启用」，要先续费。
+func TestTenantSetStatusRejectsEnablingAnExpiredTenantPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		pkg, err := insertGuardPackageTx(ctx, tx, 1)
+		if err != nil {
+			return err
+		}
+		live, err := insertGuardTenantTx(ctx, tx, pkg, 1)
+		if err != nil {
+			return err
+		}
+		expired, err := insertGuardTenantTx(ctx, tx, pkg, 1)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec("UPDATE public.tenant SET status=3, expire_at=NOW()-INTERVAL '1 day' WHERE id=$1", expired); err != nil {
+			return err
+		}
+		if err := Default().SetStatus(ctx, live, 2); err != nil {
+			return fmt.Errorf("disabling a live tenant: %w", err)
+		}
+		if err := bizfixture.ExpectClientError(Default().SetStatus(ctx, expired, 1), "tenant.status_expired_renew_first"); err != nil {
+			return err
+		}
+		return nil
+	})
+}

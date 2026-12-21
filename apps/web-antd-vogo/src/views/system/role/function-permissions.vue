@@ -18,6 +18,8 @@ defineOptions({ name: 'RoleFunctionPermissions' });
 const props = defineProps<{
   disabled?: boolean;
   menus: RoleApi.PermissionMenu[];
+  /** 角色保存时已有的菜单：不可授出的也能取消和重新勾回（见 changeMenuGrant）。 */
+  retained?: string[];
   value: string[];
 }>();
 const emit = defineEmits<{ change: [string[]] }>();
@@ -160,9 +162,14 @@ function select(id: string, checked: boolean) {
     ? [...new Set([...selected.value, id])]
     : selected.value.filter((value) => value !== id);
 }
+const retainedIds = computed(() => new Set(props.retained));
+function changeable(menu: RoleApi.PermissionMenu) {
+  return menu.assignable || retainedIds.value.has(menu.id);
+}
 function grant(id: string, checked: boolean) {
-  if (props.disabled || !index.value.byId.get(id)?.assignable) return;
-  emit('change', changeMenuGrant(props.value, id, checked, props.menus));
+  const menu = index.value.byId.get(id);
+  if (props.disabled || !menu || !changeable(menu)) return;
+  emit('change', changeMenuGrant(props.value, id, checked, props.menus, props.retained));
 }
 function batch(mode: 'all' | 'none' | 'read') {
   if (props.disabled) return;
@@ -321,7 +328,7 @@ function batch(mode: 'all' | 'none' | 'read') {
             <a-checkbox
               class="entry-check"
               :checked="granted.has(activePage.id)"
-              :disabled="disabled || !activePage.assignable"
+              :disabled="disabled || !changeable(activePage)"
               @change="(event: CheckboxChangeEvent) => grant(activePage!.id, event.target.checked)"
             >
               {{ text('allowPageEntry') }}
@@ -337,7 +344,7 @@ function batch(mode: 'all' | 'none' | 'read') {
               :key="action.id"
               :title="action.authCode"
               :checked="granted.has(action.id)"
-              :disabled="disabled || !activePage.assignable || !action.assignable"
+              :disabled="disabled || !changeable(activePage) || !changeable(action)"
               @change="(event: CheckboxChangeEvent) => grant(action.id, event.target.checked)"
             >
               <span class="function-action-label"

@@ -263,18 +263,20 @@ func TestReferenceOptionsSharedTableAndHiddenFieldsPostgres(t *testing.T) {
 
 func TestReferenceOptionsLocalizedSearchAndLimitsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		// 菜单标题存翻译编码（回收站目录的 TextParams），按查看人的语言搜索和显示。
 		var ids []string
-		var notices []do.TenantMemberNotice
+		var menus []do.AdminMenu
 		for i := 0; i < referenceIDLimit; i++ {
 			id := snowflake.GenID()
 			ids = append(ids, fmt.Sprint(id))
-			notices = append(notices, do.TenantMemberNotice{Id: id, TenantId: consts.DefaultTenantId, Title: "common.batch_id_invalid"})
+			menus = append(menus, do.AdminMenu{Id: id, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/",
+				Name: fmt.Sprintf("ReferenceSearch%d", id), Title: "common.batch_id_invalid", Type: 1, Status: 1})
 		}
-		if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Data(notices).Insert(); err != nil {
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(menus).Insert(); err != nil {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Language: "en-US"})
-		input := &model.ReferenceOptionsInput{Table: "tenant_member_notice", Keyword: "batch contains"}
+		input := &model.ReferenceOptionsInput{Table: "admin_menu", Keyword: "batch contains"}
 		rows, err := ReferenceOptions(ctx, input)
 		if err != nil {
 			return err

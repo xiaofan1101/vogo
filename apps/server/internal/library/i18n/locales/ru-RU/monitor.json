@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "Недопустимый формат получателя оповещения.",
   "monitor.receiver_required": "Введите получателя оповещения.",
   "monitor.receiver_too_long": "Получатель оповещения не может быть длиннее 2048 символов.",
+  "monitor.receiver_user_unavailable": "Пользователь-получатель не существует или отключён.",
   "monitor.receivers_too_many": "Каждое правило оповещения может иметь не более 20 получателей.",
   "monitor.redis_unavailable": "Не удалось подключиться к Redis.",
   "monitor.rule_ids_required": "Выберите правила оповещений.",

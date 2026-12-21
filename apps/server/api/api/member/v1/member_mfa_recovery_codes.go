@@ -11,6 +11,6 @@ type MfaRecoveryCodesRes struct {
 
 // MfaRecoveryCodesReq 用动态码确认后重新生成恢复码，旧的全部作废。
 type MfaRecoveryCodesReq struct {
-	g.Meta `path:"/member/mfa/recovery-codes" method:"post" tags:"会员认证" summary:"重新生成二次验证恢复码"`
+	g.Meta `path:"/member/mfa/recovery-codes" method:"post" tags:"会员认证" summary:"重新生成二次验证恢复码" auth:"bearer"`
 	Code   string `json:"code" v:"required|max-length:16#member.mfa_authenticator_code_required|member.mfa_code_format_invalid"`
 }

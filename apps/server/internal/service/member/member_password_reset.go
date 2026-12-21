@@ -285,7 +285,7 @@ func (s *MemberService) ResetPasswordByCode(ctx context.Context, in model.Member
 	return nil
 }
 
-// applyMemberPasswordResetTx 锁住会员行后复核账号、消费验证码并写入新密码；并发提交同一验证码只有一个能成功。
+// applyMemberPasswordResetTx 锁住会员行后复核账号、写入新密码并消费验证码；并发提交同一验证码只有一个能成功。
 func applyMemberPasswordResetTx(ctx context.Context, tx gdb.TX, target memberPasswordResetTarget, subject passwordreset.Subject, in model.MemberPasswordResetInput, hash string) error {
 	account, err := findMemberPasswordResetAccountTx(ctx, tx, target, true)
 	if err != nil {
@@ -305,11 +305,12 @@ func applyMemberPasswordResetTx(ctx context.Context, tx gdb.TX, target memberPas
 	if passwordcheck.Matches(account.Password, in.NewPassword) {
 		return inputerror.Invalid("auth.new_password_same")
 	}
-	if err := passwordreset.Consume(ctx, subject, account.Id, in.Code); err != nil {
-		return err
-	}
 	if err := setMemberPasswordTx(ctx, tx, target.tenant, do.TenantMember{TenantId: target.tenant, Id: account.Id}, in.NewPassword, hash, true,
 		do.TenantMember{EmailVerifiedAt: verified, LoginFailureResetAt: gtime.Now()}); err != nil {
+		return err
+	}
+	// 新密码通过历史密码检查、写入之后才消费验证码（理由见后台的 applyAdminPasswordResetTx）。
+	if err := passwordreset.Consume(ctx, subject, account.Id, in.Code); err != nil {
 		return err
 	}
 	if err := systemsession.BumpMemberSessionVersionTx(ctx, tx, target.tenant, account.Id); err != nil {

@@ -89,6 +89,7 @@ func NewHTTPHandler(options HTTPOptions) (Handler, error) {
 			if len(via) >= 5 {
 				return errors.New("too many redirects")
 			}
+			dropSecretHeadersAcrossOrigin(req, via[0])
 			return handler.validateTarget(req.Context(), req.URL)
 		},
 	}
@@ -142,6 +143,7 @@ func (h *httpHandler) Run(ctx context.Context, task protocol.TaskSpec, logger Lo
 	}
 	req.Header.Set("X-Vogo-Shard-Index", strconv.Itoa(shardIndex))
 	req.Header.Set("X-Vogo-Shard-Total", strconv.Itoa(shardTotal))
+	req = req.WithContext(context.WithValue(req.Context(), secretHeadersKey{}, payload.SecretHeaders))
 	response, err := h.client.Do(req)
 	if err != nil {
 		return Result{ExitCode: -1, Error: mask.String(fmt.Sprintf("execute HTTP request: %v", safeHTTPError(err))), Retryable: true}
@@ -178,6 +180,21 @@ func decodeHTTPPayload(raw []byte) (HTTPPayload, error) {
 		return HTTPPayload{}, errors.New("decode HTTP payload: trailing data")
 	}
 	return payload, nil
+}
+
+// secretHeadersKey 在请求上下文里带着这次任务的加密请求头名字，重定向时据此去掉它们。
+type secretHeadersKey struct{}
+
+// dropSecretHeadersAcrossOrigin 重定向到别的协议、主机或端口时去掉加密请求头。Go 跨域重定向只去掉 Authorization、
+// Cookie 这些标准头，X-Api-Key 这类自定义头会原样带给新地址；目标站点上一个开放重定向就能把密钥送出去。
+func dropSecretHeadersAcrossOrigin(req, original *http.Request) {
+	if req.URL.Scheme == original.URL.Scheme && strings.EqualFold(req.URL.Host, original.URL.Host) {
+		return
+	}
+	names, _ := req.Context().Value(secretHeadersKey{}).([]string)
+	for _, name := range names {
+		req.Header.Del(name)
+	}
 }
 
 // httpSecretMask 核对加密请求头的名字（必须是这次的请求头），返回遮挡它们的值用的 masker。

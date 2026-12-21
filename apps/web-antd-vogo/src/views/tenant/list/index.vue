@@ -87,7 +87,6 @@ const statusMap = computed<Record<number, { color: string; text: string }>>(() =
   1: { color: 'green', text: $t('tenant.common.enabled') },
   2: { color: 'red', text: $t('tenant.common.disabled') },
   3: { color: 'orange', text: $t('tenant.status.expired') },
-  4: { color: 'gold', text: $t('tenant.status.grace') },
 }));
 
 const columns = computed(() => [
@@ -120,6 +119,13 @@ function getRemainingDays(expireAt: string): number {
   return Math.ceil(parseInterfaceTime(expireAt).diff(interfaceNow()) / 86_400_000);
 }
 
+/**
+ * 能不能手动启停：和后端同一条规则，平台租户不行，只能在启用、停用之间切换，已过期的租户要先续费。
+ */
+function canSwitchStatus(row: TenantApi.Item): boolean {
+  return row.id !== 'default' && [1, 2].includes(row.status) && getRemainingDays(row.expireAt) > 0;
+}
+
 /** Get the expiration date color. */
 function getExpireColor(expireAt: string): string {
   const days = getRemainingDays(expireAt);
@@ -147,10 +153,7 @@ const {
   selectedRows,
   selectedIds,
 } = useTableBatchSelection<TenantApi.Item>({
-  getCheckboxProps: (row) => ({
-    disabled:
-      row.id === 'default' || ![1, 2].includes(row.status) || getRemainingDays(row.expireAt) <= 0,
-  }),
+  getCheckboxProps: (row) => ({ disabled: !canSwitchStatus(row) }),
   statusRequest: (ids, enabled) => batchSetTenantStatusApi(ids, enabled ? 1 : 2),
   onSuccess: loadData,
 });
@@ -372,6 +375,7 @@ function rowActions(record: TenantApi.Item) {
       key: 'handleToggleStatus',
       label: record.status === 1 ? $t('tenant.common.disabled') : $t('tenant.common.enabled'),
       access: 'tenant:status',
+      visible: canSwitchStatus(record),
       danger: record.status === 1,
       run: () => handleToggleStatus(record),
     },
@@ -478,7 +482,6 @@ function rowActions(record: TenantApi.Item) {
             <a-select-option :value="1">{{ $t('tenant.common.enabled') }}</a-select-option>
             <a-select-option :value="2">{{ $t('tenant.common.disabled') }}</a-select-option>
             <a-select-option :value="3">{{ $t('tenant.status.expired') }}</a-select-option>
-            <a-select-option :value="4">{{ $t('tenant.status.grace') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item

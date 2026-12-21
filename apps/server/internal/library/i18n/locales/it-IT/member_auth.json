@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "Il canale SMS non è al momento disponibile. Riprovare più tardi.",
   "member_auth.sms_code_invalid_or_expired": "Il codice di verifica è errato o scaduto. Ripetere la verifica.",
   "member_auth.sms_login_disabled": "Il sito web non ha attivato l'accesso tramite SMS.",
+  "member_auth.sms_login_feature": "accesso dei membri via SMS",
   "member_auth.sms_rate_limited": "Troppi tentativi con il codice di verifica. Riprovare più tardi.",
   "member_auth.sms_request_conflict": "Conflitto nella richiesta del codice di verifica. Richiederne uno nuovo più tardi.",
   "member_auth.unknown_member_site": "Impossibile identificare il sito web corrente. Verificare l'indirizzo di accesso."

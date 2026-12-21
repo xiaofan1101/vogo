@@ -3,7 +3,6 @@
   "tenancy.resolve_failed": "Không thể xác định tenant.",
   "tenancy.tenant_disabled": "Tenant đã bị vô hiệu hóa.",
   "tenancy.tenant_expired": "Tenant đã hết hạn. Vui lòng gia hạn rồi thao tác.",
-  "tenancy.tenant_grace": "Tenant đang trong thời gian ân hạn. Vui lòng gia hạn sớm.",
   "tenancy.tenant_id_invalid": "ID tenant chỉ được chứa chữ cái thường, chữ số và dấu gạch dưới, độ dài từ 1 đến 32 ký tự.",
   "tenancy.tenant_mismatch": "Mã định danh tenant không khớp với thông tin xác thực đăng nhập.",
   "tenancy.tenant_in_maintenance": "Tenant đang bảo trì: chỉ có thể xem dữ liệu, không thể sửa."

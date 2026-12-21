@@ -6,7 +6,7 @@ import (
 
 // MfaStatusReq 查询本人的二次验证状态。
 type MfaStatusReq struct {
-	g.Meta `path:"/member/mfa" method:"get" tags:"会员认证" summary:"本人二次验证状态"`
+	g.Meta `path:"/member/mfa" method:"get" tags:"会员认证" summary:"本人二次验证状态" auth:"bearer"`
 }
 
 type MfaStatusRes struct {

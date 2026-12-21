@@ -70,8 +70,9 @@ func (s *Service) schedulerTick(ctx context.Context) error {
 		if err := s.expireStaleQueuedAttemptsTx(tenantCtx, tx, tenantID, time.Now().UTC()); err != nil {
 			return err
 		}
+		// 排空中的节点进程退出后也按心跳超时改成离线；管理员要求的排空记在 drain_requested 里，重新接入时照样恢复成排空中。
 		_, err := tx.ExecContext(tenantCtx, `UPDATE agent_node SET status='offline',available_slots=0,updated_at=NOW()
-			WHERE tenant_id=$1 AND status='online' AND last_seen_at < NOW()-($2*INTERVAL '1 second') AND deleted_at IS NULL`,
+			WHERE tenant_id=$1 AND status IN ('online','draining') AND last_seen_at < NOW()-($2*INTERVAL '1 second') AND deleted_at IS NULL`,
 			tenantID, config.HeartbeatTimeoutSecond)
 		return err
 	})
@@ -305,6 +306,12 @@ func (s *Service) selectRetryPreferredAgent(ctx context.Context, tx gdb.TX, tena
 		return 0, nil
 	}
 	handlerType := snapshotString(execution.DefinitionSnapshot, "handlerType", "")
+	var handlerParams *gjson.Json
+	if execution.DefinitionSnapshot != nil {
+		handlerParams = gjson.New(execution.DefinitionSnapshot.Get("handlerParams").Map())
+	}
+	// 重试只挑能跑这个脚本、参数对得上的节点。
+	scriptCondition, scriptArgs := scriptAgentCondition("a", handlerType, handlerParams)
 	agentSelector := "{}"
 	if execution.DefinitionSnapshot != nil {
 		agentSelector = execution.DefinitionSnapshot.Get("agentSelector", map[string]any{}).String()
@@ -321,6 +328,7 @@ func (s *Service) selectRetryPreferredAgent(ctx context.Context, tx gdb.TX, tena
 		Where(do.AgentNode{TenantId: tenantID, RuntimeEnvironmentId: execution.RuntimeEnvironmentId, AgentType: "task", Status: "online"}).
 		Where("a.available_slots>0 AND a.deleted_at IS NULL").
 		Where("a.capabilities @> jsonb_build_array(CAST(? AS text))", handlerType).
+		Where(scriptCondition, scriptArgs...).
 		Where("a.labels @> ?::jsonb", agentSelector).Order("a.id ASC").Scan(&rows)
 	if err != nil {
 		return 0, err

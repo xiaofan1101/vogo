@@ -428,7 +428,7 @@ Input、Output 放 `internal/model`，按指针传入。
 
 - 新增的运行配置做成后台可改的配置，并在代码里给默认值：数据库连不上时按默认值启动，不因此把配置留在配置文件里。
 - 需要密钥的配置在后台加密存储（`internal/library/envelope`）。
-- Server 代码不读环境变量（线上机器登录不了，没法设）：启动强依赖项写在配置文件里，其余放后台。只放行 Kubernetes 自动注入的实例标识 `POD_NAME`、`POD_UID`、`SERVER_INSTANCE_ID`，由 `internal/test/repocheck/env_usage_test.go` 检查。
+- Server 代码不读环境变量（线上机器登录不了，没法设）：启动强依赖项写在配置文件里，其余放后台。只放行 Kubernetes 自动注入的实例标识 `POD_NAME`、`POD_UID`、`SERVER_INSTANCE_ID`，由 `internal/test/repocheck/env_usage_test.go` 检查。第三方 SDK 的默认凭据链也会读环境变量，同样不用：S3、MinIO 存储配置不填访问密钥时只用云服务器的实例角色（`library/objectstore` 的 `instanceRoleCredentials`，显式给出实例元数据地址），不读 `AWS_*`、`MINIO_*` 环境变量和 `~/.aws` 共享配置；平台主密钥的 KMS 同样只用六家各自的实例角色（`library/kms`，见[信封加密设计](../design/2026-12-06-envelope-encryption.md)「KMS 对接」）。容器任务角色（ECS）、EKS Pod Identity、IRSA 暂不支持（2026-12-21 定）。
 - 配置文件只保留启动强依赖项（运行模式、监听地址、数据库、Redis、Agent 网关监听和证书文件、租户模式、JWT 密钥、日志）。本地开发用 `manifest/config/config.yaml`；每个线上环境一份 `deploy/config.<环境名>.yaml`，线上发布用 `make build ENV=<环境名>`（即 `scripts/vogo/vogo.sh server <环境名>`，打包整套用 `build|package <环境名>`），只把这一份打进程序（见 [deploy/README.md](../../../apps/server/deploy/README.md)）。
 - 平台级的运行参数（任务中心、Agent中心、邮件发送、跨域、可信代理、CSP、外连内网地址等）定义在 `internal/service/system/config/platform_runtime.go`：使用方用 `PlatformRuntimeInt`、`PlatformRuntimeString`、`PlatformRuntimeLines`、`PlatformRuntimeSecret` 读进程内快照，每次用时读，改了不用重启；库包不能引用 service 包，由 `internal/cmd/platform_runtime.go` 的 `registerPlatformRuntimeSettings` 用 `OnPlatformRuntimeChange` 把值推给它们（平台发件账户每次发信时现读现解密）；中间件的可信代理和 CSP 由 `middleware.ConfigureClientIP`、`ConfigureSecurityHeaders` 自己登记。快照在启动时、每分钟和本机保存后刷新，读不到数据库时沿用上次的值或默认值。新增这类参数照这个做法，测试用 `SetPlatformRuntimeValuesForTest` 换值。
 - 运行模式由配置文件的 `system.mode` 决定（develop、testing、product），不写按 product，`main` 最开始用 `utility/runmode` 设置。

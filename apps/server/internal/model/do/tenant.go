@@ -14,7 +14,7 @@ type Tenant struct {
 	g.Meta              `orm:"table:tenant, do:true"`
 	Id                  any         //
 	Name                any         //
-	Status              any         // 状态: 1启用 2停用 3已过期 4宽限期
+	Status              any         // 状态: 1启用 2停用 3已过期（只读，宽限天数过后停用）
 	Remark              any         //
 	CreatedAt           *gtime.Time //
 	UpdatedAt           *gtime.Time //

@@ -123,8 +123,8 @@
     "keyVersion": "Versi kunci",
     "keyVersionRequired": "Isi versi kunci",
     "endpoint": "Alamat khusus atau jaringan internal",
-    "endpointHint": "Opsional: isi jika menggunakan KMS khusus atau alamat jaringan internal penyedia cloud, diawali https://",
-    "kmsCredentialHint": "Kredensial akses menggunakan peran server cloud (peran RAM, peran IAM, dan sebagainya) atau variabel lingkungan standar SDK masing-masing, tidak diisi di sini.",
+    "endpointHint": "Opsional: kosongkan untuk memakai alamat resmi bawaan. Pilih alamat resmi regional, jaringan privat, atau FIPS dari daftar, atau isi alamat KMS khusus yang diawali https://",
+    "kmsCredentialHint": "Kredensial hanya diambil dari peran instans server cloud tempat Server berjalan (peran IAM AWS, peran RAM Alibaba Cloud, identitas terkelola Azure, dan sebagainya). Tidak diisi di sini dan tidak dibaca dari variabel lingkungan.",
     "kmsDeletionProtectionHint": "Aktifkan perlindungan penghapusan untuk kunci ini di penyedia cloud: setelah kunci dinonaktifkan atau dihapus, data yang dienkripsi dengannya tidak akan pernah dapat didekripsi.",
     "fingerprint": "Sidik jari kunci master lokal",
     "fingerprintPlaceholder": "Pilih kunci master lokal",
@@ -231,6 +231,8 @@
       "missingNodes": "Node tanpa kunci",
       "unregisteredHint": "Kunci ini tidak dibuat di konsol admin sehingga tidak dapat disinkronkan",
       "empty": "Belum ada kunci master lokal"
-    }
+    },
+    "endpointPlaceholder": "Kosongkan untuk alamat resmi bawaan",
+    "endpointCustomWarning": "Ini bukan alamat resmi penyedia cloud. Uji mandiri sebelum menyimpan akan mengirim kredensial peran server cloud ke alamat ini; pastikan itu KMS khusus atau jaringan privat yang Anda percayai"
   }
 }

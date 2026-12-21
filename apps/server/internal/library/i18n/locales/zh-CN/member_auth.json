@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "短信通道暂不可用，请稍后重试。",
   "member_auth.sms_code_invalid_or_expired": "验证码错误或已过期，请重新验证。",
   "member_auth.sms_login_disabled": "网站未开启短信登录。",
+  "member_auth.sms_login_feature": "会员短信登录",
   "member_auth.sms_rate_limited": "验证码尝试过多，请稍后重试。",
   "member_auth.sms_request_conflict": "验证码请求冲突，请稍后重新获取。",
   "member_auth.unknown_member_site": "无法识别当前网站，请检查访问地址。"

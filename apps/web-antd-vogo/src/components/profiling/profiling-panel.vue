@@ -85,10 +85,13 @@ const rowSelection = computed(() => ({
   selectedRowKeys: selectedIds.value,
 }));
 
+// 离开页面时还没返回的请求，返回后不能再挂上定时器：否则只要还有进行中的记录，离开后也会一直每 3 秒请求一次。
+let unmounted = false;
+
 function schedulePoll() {
   clearTimeout(pollTimer);
   pollTimer = undefined;
-  if (rows.value.some((row) => ACTIVE_STATUSES.has(row.status))) {
+  if (!unmounted && rows.value.some((row) => ACTIVE_STATUSES.has(row.status))) {
     pollTimer = setTimeout(() => void loadData(true), POLL_INTERVAL_MS);
   }
 }
@@ -139,7 +142,10 @@ function confirmDelete(ids: string[]) {
 }
 
 onMounted(() => void loadData());
-onBeforeUnmount(() => clearTimeout(pollTimer));
+onBeforeUnmount(() => {
+  unmounted = true;
+  clearTimeout(pollTimer);
+});
 </script>
 
 <template>

@@ -681,6 +681,11 @@ func (s *Service) SetStatus(ctx context.Context, id, version int64, status int) 
 			return nil
 		}
 		if status == consts.StatusEnabled {
+			// 启用会按映射重新授出角色：和新建、保存配置一样先拿租户的授权锁，免得同时有人收回操作人授出这些角色所需的权限，
+			// 这边读到的还是旧权限，身份源以操作人已经没有的权限启用。
+			if err := systemguard.LockTenantGrantTx(ctx, tx, tenant); err != nil {
+				return err
+			}
 			mappings, err := sourceMappingsTx(ctx, tx, id)
 			if err != nil {
 				return err

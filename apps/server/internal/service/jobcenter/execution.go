@@ -406,10 +406,14 @@ func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, j
 	if job.AgentSelector != nil {
 		selector = job.AgentSelector.String()
 	}
+	// 只算能跑这个脚本（脚本和参数都对得上）的节点：分片广播按节点数切分片，没有脚本的节点也算进去的话，
+	// 它分到的分片会被别的节点接走，同一台机器跑两遍。
+	scriptCondition, scriptArgs := scriptAgentCondition("a", job.HandlerType, job.HandlerParams)
 	err := tx.Model(dao.AgentNode.Table()).Ctx(ctx).As("a").Fields(routeAgentFields(route)).
 		Where(do.AgentNode{TenantId: tenantId, RuntimeEnvironmentId: job.RuntimeEnvironmentId, AgentType: "task", Status: "online"}).
 		Where("a.deleted_at IS NULL").
 		Where("a.capabilities @> jsonb_build_array(CAST(? AS text))", job.HandlerType).
+		Where(scriptCondition, scriptArgs...).
 		Where("a.labels @> ?::jsonb", selector).
 		Order("a.id ASC").Scan(&rows)
 	if err != nil {

@@ -3,7 +3,6 @@
   "tenancy.resolve_failed": "租戶解析失敗",
   "tenancy.tenant_disabled": "租戶已停用",
   "tenancy.tenant_expired": "租戶已過期，請續費後操作",
-  "tenancy.tenant_grace": "租戶處於寬限期，請盡快續費",
   "tenancy.tenant_id_invalid": "租戶 ID 只能包含小寫字母、數字和底線，長度為 1-32 個字元",
   "tenancy.tenant_mismatch": "租戶識別碼與登入憑證不一致",
   "tenancy.tenant_in_maintenance": "租戶維護中，只能查看、不能修改。"

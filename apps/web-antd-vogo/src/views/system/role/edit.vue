@@ -460,6 +460,7 @@ function changeValue(change: PermissionChange, value: string) {
             <FunctionPermissions
               v-if="tab === 'features'"
               :menus="workspace.menus"
+              :retained="baseline?.menuIds"
               :value="displayedMenuIds"
               :disabled="protectedRole || saving"
               @change="(menuIds) => update({ menuIds })"

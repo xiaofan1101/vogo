@@ -17,6 +17,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/envelope"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -36,6 +37,8 @@ type configSecretScopeFixture struct {
 	targetCluster                                      int64
 	sharedSecret, sharedPlain, sharedHistory           int64
 	sharedRecycled, linkTargetCluster                  int64
+	// 两个操作人都有「管理命名空间」：同步到目标环境要新建命名空间时需要它。
+	plainRole, namespaceMenu int64
 }
 
 func withConfigSecretScopeFixture(t *testing.T, run func(fx configSecretScopeFixture) error) {
@@ -61,10 +64,13 @@ func withConfigSecretScopeFixture(t *testing.T, run func(fx configSecretScopeFix
 			plain: ctx, keeper: bizctx.WithValues(ctx, bizctx.Values{UserID: keeperUser}), tx: tx, tenantID: tenantID,
 			sourceNamespace: snowflake.GenID(), sourceSecretItem: snowflake.GenID(), sourcePlainItem: snowflake.GenID(), targetCluster: snowflake.GenID(),
 			sharedSecret: snowflake.GenID(), sharedPlain: snowflake.GenID(), sharedHistory: snowflake.GenID(), sharedRecycled: snowflake.GenID(),
-			linkTargetCluster: snowflake.GenID(),
+			linkTargetCluster: snowflake.GenID(), plainRole: snowflake.GenID(),
 		}
-		secretMenu, err := configSecretReadMenuTx(ctx, tx, tenantID)
+		secretMenu, err := configButtonMenuTx(ctx, tx, tenantID, systemopenapi.ConfigSecretReadPermission, "下发加密配置")
 		if err != nil {
+			return err
+		}
+		if fx.namespaceMenu, err = configButtonMenuTx(ctx, tx, tenantID, configNamespaceManagePermission, "管理命名空间"); err != nil {
 			return err
 		}
 		rows, err := fx.rows(ctx, plainUser, keeperUser, secretMenu)
@@ -84,17 +90,17 @@ func withConfigSecretScopeFixture(t *testing.T, run func(fx configSecretScopeFix
 	}
 }
 
-// configSecretReadMenuTx 返回租户的“下发加密配置”按钮；测试库没有初始化这个按钮时在测试事务里临时建一个。
-func configSecretReadMenuTx(ctx context.Context, tx gdb.TX, tenantID string) (int64, error) {
+// configButtonMenuTx 返回租户里权限码为 authCode 的按钮；测试库没有初始化这个按钮时在测试事务里临时建一个。
+func configButtonMenuTx(ctx context.Context, tx gdb.TX, tenantID, authCode, title string) (int64, error) {
 	const buttonType = 3
-	existing, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantID, Type: buttonType, AuthCode: systemopenapi.ConfigSecretReadPermission}).Value("id")
+	existing, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantID, Type: buttonType, AuthCode: authCode}).Value("id")
 	if err != nil || existing.Int64() > 0 {
 		return existing.Int64(), err
 	}
 	id := snowflake.GenID()
 	_, err = dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{
-		Id: id, TenantId: tenantID, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("ConfigSecretReadTest%d", id), Title: "下发加密配置",
-		Type: buttonType, AuthCode: systemopenapi.ConfigSecretReadPermission, Status: 1,
+		Id: id, TenantId: tenantID, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("ConfigButtonTest%d", id), Title: title,
+		Type: buttonType, AuthCode: authCode, Status: 1,
 	}).Insert()
 	return id, err
 }
@@ -105,7 +111,7 @@ func (fx configSecretScopeFixture) rows(ctx context.Context, plainUser, keeperUs
 	if err != nil {
 		return nil, err
 	}
-	plainRole, keeperRole := snowflake.GenID(), snowflake.GenID()
+	plainRole, keeperRole := fx.plainRole, snowflake.GenID()
 	app, dev, prod, devCluster := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	sharedApp, sharedProd, sharedCluster := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	code := fmt.Sprintf("secret-scope-%d", app)
@@ -127,6 +133,8 @@ func (fx configSecretScopeFixture) rows(ctx context.Context, plainUser, keeperUs
 		{dao.AdminUserRole.Table(), do.AdminUserRole{Id: snowflake.GenID(), TenantId: tenantID, UserId: plainUser, RoleId: plainRole}},
 		{dao.AdminUserRole.Table(), do.AdminUserRole{Id: snowflake.GenID(), TenantId: tenantID, UserId: keeperUser, RoleId: keeperRole}},
 		{dao.AdminRoleMenu.Table(), do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: tenantID, RoleId: keeperRole, MenuId: secretMenu}},
+		{dao.AdminRoleMenu.Table(), do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: tenantID, RoleId: plainRole, MenuId: fx.namespaceMenu}},
+		{dao.AdminRoleMenu.Table(), do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: tenantID, RoleId: keeperRole, MenuId: fx.namespaceMenu}},
 
 		{dao.ConfigApp.Table(), do.ConfigApp{Id: app, TenantId: tenantID, AppId: code, Name: code, Status: 1}},
 		{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: dev, TenantId: tenantID, AppId: app, Code: "DEV", Name: "dev", Status: 1}},
@@ -188,6 +196,39 @@ func TestItemSyncRequiresSecretReadForEncryptedItemsPostgres(t *testing.T) {
 		}
 		if count, err := targetSecrets(); err != nil || count != 1 {
 			return fmt.Errorf("authorized sync copied %d encrypted items, want 1 (err=%v)", count, err)
+		}
+		return nil
+	})
+}
+
+// 目标环境没有同名命名空间时同步会新建它：和手动新建一样要有「管理命名空间」，也不能和目标集群里已关联的共享命名空间重名。
+func TestItemSyncCreatingTheTargetNamespaceFollowsTheNamespaceRulesPostgres(t *testing.T) {
+	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
+		syncPlain := func(ctx context.Context) error {
+			_, err := New().ItemSync(ctx, model.ConfigCenterItemSyncInput{SourceNamespaceId: fx.sourceNamespace, TargetClusterIds: []int64{fx.targetCluster}, ItemIds: []int64{fx.sourcePlainItem}, Strategy: "cover"})
+			return err
+		}
+		errorKey := func(err error) string {
+			message, _ := inputerror.Message(err)
+			return message.Key
+		}
+		if _, err := dao.AdminRoleMenu.Ctx(fx.plain).TX(fx.tx).Where(do.AdminRoleMenu{TenantId: fx.tenantID, RoleId: fx.plainRole, MenuId: fx.namespaceMenu}).Delete(); err != nil {
+			return err
+		}
+		if err := syncPlain(fx.plain); errorKey(err) != "config_center.sync_namespace_create_forbidden" {
+			return fmt.Errorf("syncing into a missing namespace without namespace:manage must be denied, got %v", err)
+		}
+		if _, err := dao.ConfigNamespaceLink.Ctx(fx.keeper).TX(fx.tx).Data(do.ConfigNamespaceLink{
+			Id: snowflake.GenID(), TenantId: fx.tenantID, TargetClusterId: fx.targetCluster, SourceNamespaceId: fx.sharedPlain, NamespaceName: "application", Status: 1,
+		}).Insert(); err != nil {
+			return err
+		}
+		if err := syncPlain(fx.keeper); errorKey(err) != "config_center.shared_namespace_name_exists" {
+			return fmt.Errorf("syncing must not create a namespace named like a linked shared namespace, got %v", err)
+		}
+		created, err := dao.ConfigNamespace.Ctx(fx.keeper).TX(fx.tx).Where(do.ConfigNamespace{TenantId: fx.tenantID, ClusterId: fx.targetCluster, Name: "application"}).Count()
+		if err != nil || created != 0 {
+			return fmt.Errorf("denied syncs created %d target namespaces (err=%v)", created, err)
 		}
 		return nil
 	})

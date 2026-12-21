@@ -22,8 +22,7 @@
     "unlimited": "Sin límite"
   },
   "status": {
-    "expired": "Caducado",
-    "grace": "Periodo de gracia"
+    "expired": "Caducado"
   },
   "backup": {
     "attempts": "Intentos",
@@ -91,7 +90,11 @@
     "restoreRecords": "Historial de restauraciones",
     "restoreNoRecords": "Esta copia de seguridad aún no se ha restaurado.",
     "restoreRunning": "Restaurando",
-    "restoreRenamed": "Administradores renombrados"
+    "restoreRenamed": "Administradores renombrados",
+    "types": {
+      "manual": "Copia manual",
+      "archive": "Archivo previo al borrado"
+    }
   },
   "commerce": {
     "refundOutcomeUnknown": "Se desconoce el resultado del envío anterior. Se reintentará con la solicitud de reembolso original.",
@@ -231,7 +234,10 @@
       "backupDownload": "Copia de seguridad descargada",
       "update": "Datos del inquilino editados",
       "maintenance": "Iniciar o terminar mantenimiento",
-      "archive": "Archivo previo a la eliminación"
+      "archive": "Archivo previo a la eliminación",
+      "cancelProvision": "Cancelar el alta",
+      "retryProvision": "Reintentar el alta",
+      "memberProfileRestore": "Restaurar perfiles de miembros"
     },
     "contact": "Contacto",
     "daysExpired": "Caducado hace {days} días",
@@ -349,7 +355,8 @@
     "temporaryPassword": "Contraseña temporal",
     "temporaryPasswordOnce": "La contraseña temporal solo se muestra esta vez y no podrá verse tras cerrar. Cópiela ahora y entréguela por un canal seguro.",
     "copyPassword": "Copiar contraseña",
-    "copiedPassword": "Contraseña temporal copiada"
+    "copiedPassword": "Contraseña temporal copiada",
+    "editDetailLoadFailed": "No se pudieron cargar los datos del inquilino. Para no sobrescribir el correo de contacto, los días de gracia y la nota, no se puede guardar; cierre y vuelva a abrir"
   },
   "package": {
     "code": "Código del plan",

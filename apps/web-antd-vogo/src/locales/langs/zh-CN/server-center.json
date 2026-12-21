@@ -123,8 +123,8 @@
     "keyVersion": "密钥版本",
     "keyVersionRequired": "请填写密钥版本",
     "endpoint": "专属或内网地址",
-    "endpointHint": "可选：使用云服务商的专属 KMS 或内网地址时填写，以 https:// 开头",
-    "kmsCredentialHint": "访问凭据使用云服务器的角色（RAM 角色、IAM 角色等）或各家 SDK 的标准环境变量，不在这里填写。",
+    "endpointHint": "可选：留空使用官方默认地址；可从下拉选官方的区域、内网或 FIPS 地址，也可以填写专属 KMS 地址，以 https:// 开头",
+    "kmsCredentialHint": "访问凭据只用 Server 所在云服务器的实例角色（AWS IAM 角色、阿里云 RAM 角色、Azure 托管身份等），不在这里填写，也不读环境变量。",
     "kmsDeletionProtectionHint": "请在云服务商为这把密钥开启删除保护：密钥被禁用或删除后，用它加密的数据将永远无法解开。",
     "fingerprint": "本地主密钥指纹",
     "fingerprintPlaceholder": "请选择本地主密钥",
@@ -231,6 +231,8 @@
       "missingNodes": "缺少的节点",
       "unregisteredHint": "这把主密钥不是在后台生成的，不能同步",
       "empty": "还没有本地主密钥"
-    }
+    },
+    "endpointPlaceholder": "留空使用官方默认地址",
+    "endpointCustomWarning": "这不是云服务商的官方地址：保存前的自检会带着云服务器角色的访问凭据请求它，请确认是你信任的专属或内网 KMS"
   }
 }

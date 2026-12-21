@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -343,7 +344,14 @@ func (s *Service) Preview(ctx context.Context, id int64) (*model.GenPreviewOutpu
 	return &model.GenPreviewOutput{Files: files}, nil
 }
 
+// executeMu 让同一进程里的代码生成一次只跑一个：路由表、筛选目录、字段目录、导出权限、各语言文案这些共用的登记文件
+// 都是先读出、合并后整体写回，两次生成同时执行时，后写的会把先写的那个模块的登记冲掉。代码生成只在开发环境用，
+// 改的是本机源码目录，一个进程内串行就够了。
+var executeMu sync.Mutex
+
 func (s *Service) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, error) {
+	executeMu.Lock()
+	defer executeMu.Unlock()
 	cfg, data, err := s.loadGenerationData(ctx, id)
 	if err != nil {
 		return nil, err

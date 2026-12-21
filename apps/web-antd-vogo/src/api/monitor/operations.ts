@@ -166,7 +166,10 @@ export function createAlertRuleApi(
 }
 
 export function updateAlertRuleApi(
-  data: UpdatePayload<Partial<MonitorOperationsApi.AlertRuleItem>>,
+  data: {
+    /** 为 true 时沿用规则现有的接收人，receivers 不填。 */
+    keepReceivers?: boolean;
+  } & UpdatePayload<Partial<MonitorOperationsApi.AlertRuleItem>>,
 ) {
   return requestClient.post<{ id: string }>('/admin/monitor/alert-rules/update', data);
 }

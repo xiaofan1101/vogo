@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "هدف المزامنة أو معرّف عنصر الإعداد غير صالح",
   "config_center.sync_item_limit": "يمكن مزامنة 5000 عنصر إعداد كحد أقصى في المرة الواحدة",
   "config_center.sync_items_partially_not_found": "بعض عناصر الإعدادات المصدر غير موجودة",
+  "config_center.sync_namespace_create_forbidden": "البيئة الهدف لا تحتوي على مساحة الأسماء هذه ويتطلب المزامنة إنشاءها، لكن ليست لديك صلاحية إدارة مساحات الأسماء",
   "config_center.sync_no_items": "لا تحتوي مساحة الأسماء المصدر على عناصر إعدادات قابلة للمزامنة",
   "config_center.sync_secret_denied": "تتضمن الإعدادات المحددة إعدادات حساسة، وتتطلب مزامنتها إلى بيئات أخرى صلاحية «توزيع الإعدادات المشفّرة»",
   "config_center.sync_strategy_invalid": "لا تدعم استراتيجية المزامنة إلا cover أو ignore",

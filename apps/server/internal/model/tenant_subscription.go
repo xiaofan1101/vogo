@@ -6,8 +6,7 @@ package model
 const (
 	TenantLifecycleActive   = "active"   // 正常
 	TenantLifecycleExpiring = "expiring" // 正常，但 7 天内到期
-	TenantLifecycleExpired  = "expired"  // 已过期，只读
-	TenantLifecycleGrace    = "grace"    // 宽限期，只读
+	TenantLifecycleExpired  = "expired"  // 已过期，只读；宽限天数过后停用
 	TenantLifecycleDisabled = "disabled" // 已停用
 )
 

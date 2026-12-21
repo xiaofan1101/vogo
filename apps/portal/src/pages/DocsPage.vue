@@ -23,7 +23,11 @@ const { categoryId, documents, hasMore, loading, searching } = catalog;
 const selected = ref<DocumentItem>();
 /** 地址里的文档不存在（未发布、所在分类自己或上级停用、别名错误）：显示 404 视图。 */
 const missing = ref(false);
+/** 读文档失败（5xx、网络断开）：正文区显示「请求失败」，不留一片空白。 */
+const failed = ref(false);
 const keyword = ref('');
+/** 每次打开文档的序号：连点两篇时，先发出、后返回的那篇不能覆盖当前地址的文档。 */
+let showVersion = 0;
 
 usePageMeta(() => {
   if (missing.value) return notFoundPage();
@@ -35,7 +39,7 @@ usePageMeta(() => {
 });
 
 /** 地址里没有指定文档：选中默认分类（已选过的保留），打开它的第一篇。 */
-async function openDefaultDocument() {
+async function openDefaultDocument(isCurrent: () => boolean) {
   if (!searching.value && !categoryId.value) {
     const id = await tree.defaultCategory();
     if (id) await catalog.selectCategory(id);
@@ -46,12 +50,13 @@ async function openDefaultDocument() {
     return;
   }
   const detail = await getDocumentDetailApi(first.slug);
-  selected.value = detail.item;
+  if (isCurrent()) selected.value = detail.item;
 }
 
 /** 按别名打开文档：左栏逐层展开到文档所在的分类，中间一栏换成这个分类的文档（搜索时不动），当前文档才能高亮。 */
-async function openDocument(slug: string) {
+async function openDocument(slug: string, isCurrent: () => boolean) {
   const { categoryPath, item } = await getDocumentDetailApi(slug);
+  if (!isCurrent()) return;
   selected.value = item;
   await tree.reveal(categoryPath);
   if (!searching.value && categoryId.value !== item.categoryId) {
@@ -60,14 +65,21 @@ async function openDocument(slug: string) {
 }
 
 async function showDocument(slug: string | undefined) {
+  const version = ++showVersion;
+  const isCurrent = () => version === showVersion;
   missing.value = false;
+  failed.value = false;
   try {
-    await (slug ? openDocument(slug) : openDefaultDocument());
+    await (slug ? openDocument(slug, isCurrent) : openDefaultDocument(isCurrent));
   } catch (error) {
+    if (!isCurrent()) return;
     selected.value = undefined;
-    // 只有地址里指定的文档不存在才是 404；默认打开的第一篇读取失败不影响文档列表。
-    if (!slug || !isNotFoundError(error)) throw error;
-    missing.value = true;
+    // 只有地址里指定的文档不存在才是 404；其他错误在正文区提示请求失败，文档列表照常可用。
+    if (slug && isNotFoundError(error)) {
+      missing.value = true;
+      return;
+    }
+    failed.value = true;
   }
 }
 
@@ -172,7 +184,8 @@ onMounted(async () => {
           {{ loading ? copy.process : copy.loadMore }}
         </button>
       </div>
-      <SafeMarkdown v-if="selected" :content="selected.content">
+      <p v-if="failed" class="empty-state" role="alert">{{ copy.requestFailed }}</p>
+      <SafeMarkdown v-else-if="selected" :content="selected.content">
         <p class="eyebrow">{{ selected.categoryName }}</p>
         <h2>{{ selected.title }}</h2>
         <p class="document-summary">{{ selected.summary }}</p>

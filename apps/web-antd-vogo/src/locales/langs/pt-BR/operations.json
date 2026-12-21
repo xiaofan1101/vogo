@@ -175,7 +175,8 @@
       "telemetry_dropped": "Amostras descartadas",
       "cron_failed_count": "Falhas de tarefas do sistema",
       "queue_backlog_seconds": "Idade do acúmulo na fila (segundos)"
-    }
+    },
+    "receiverKeepHint": "Deixe em branco para manter os destinatários atuais; para trocar, informe novamente todos, um por linha ou separados por vírgulas"
   },
   "logForward": {
     "title": "Encaminhamento de logs",
@@ -581,7 +582,14 @@
     "templateTitle": "Modelos de SMS",
     "variableName": "Nome da variável",
     "variableTitle": "Variáveis de SMS",
-    "variablesJson": "JSON de variáveis"
+    "variablesJson": "JSON de variáveis",
+    "statuses": {
+      "queued": "Na fila",
+      "sending": "Enviando",
+      "sent": "Enviado",
+      "failed": "Falhou",
+      "unknown": "Resultado desconhecido"
+    }
   },
   "docs": {
     "addCategory": "Adicionar categoria de documentos",

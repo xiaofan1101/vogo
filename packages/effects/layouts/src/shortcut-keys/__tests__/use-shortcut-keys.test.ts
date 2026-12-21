@@ -87,6 +87,29 @@ describe('useShortcutKey', () => {
     expect(openSearch).toHaveBeenCalledTimes(1);
   });
 
+  it('lets an Alt key that types a character into a text field type instead of locking the screen', () => {
+    const lock = vi.fn();
+    register('globalLockScreen', lock);
+    const input = document.createElement('input');
+    document.body.append(input);
+
+    // German Mac layout: Option+L types "@".
+    const typing = new KeyboardEvent('keydown', {
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+      code: 'KeyL',
+      key: '@',
+    });
+    input.dispatchEvent(typing);
+    // Outside a text field the same combo still locks the screen.
+    press('KeyL', { altKey: true }, { key: '@' });
+
+    expect(typing.defaultPrevented).toBe(false);
+    expect(lock).toHaveBeenCalledTimes(1);
+    input.remove();
+  });
+
   it('does nothing while the shortcut or all shortcuts are turned off', () => {
     const lock = vi.fn();
     register('globalLockScreen', lock);

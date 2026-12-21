@@ -202,10 +202,8 @@ func (s *DeptService) Create(ctx context.Context, req *model.DeptCreateInput) er
 			}
 		}
 
-		// 上级没变时只是修改部门信息，不需要上级部门的数据权限。
-		moved := true
-
-		position, positionErr := pgmodel.ManualOrder(dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantId, Pid: req.Pid}), nil, moved, 0)
+		// 新建的部门排在同级末尾。
+		position, positionErr := pgmodel.ManualOrder(dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantId, Pid: req.Pid}), nil, true, 0)
 		if positionErr != nil {
 			return positionErr
 		}
@@ -221,10 +219,9 @@ func (s *DeptService) Create(ctx context.Context, req *model.DeptCreateInput) er
 		level := 1
 		treePath := "0/"
 		if req.Pid > 0 {
-			if moved {
-				if err := systemaccess.CheckDeptDataScopeAccess(ctx, req.Pid); err != nil {
-					return err
-				}
+			// 在某个部门下新建，要有这个上级部门的数据权限。
+			if err := systemaccess.CheckDeptDataScopeAccess(ctx, req.Pid); err != nil {
+				return err
 			}
 			var parent struct {
 				Level    int    `json:"level"`

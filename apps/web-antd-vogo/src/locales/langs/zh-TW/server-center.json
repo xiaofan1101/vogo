@@ -123,8 +123,8 @@
     "keyVersion": "金鑰版本",
     "keyVersionRequired": "請填寫金鑰版本",
     "endpoint": "專屬或內部網路網址",
-    "endpointHint": "選填：使用雲端服務供應商的專屬 KMS 或內部網路網址時填寫，以 https:// 開頭",
-    "kmsCredentialHint": "存取憑據使用雲端伺服器的角色（RAM 角色、IAM 角色等）或各家 SDK 的標準環境變數，不在此處填寫。",
+    "endpointHint": "選填：留空使用官方預設網址；可從下拉選單選擇官方的區域、內網或 FIPS 網址，也可以填寫專屬 KMS 網址，以 https:// 開頭",
+    "kmsCredentialHint": "存取憑證只使用 Server 所在雲端伺服器的執行個體角色（AWS IAM 角色、阿里雲 RAM 角色、Azure 受控識別等），不在這裡填寫，也不讀取環境變數。",
     "kmsDeletionProtectionHint": "請在雲端服務供應商為這把金鑰啟用刪除保護：金鑰被停用或刪除後，以它加密的資料將永遠無法解密。",
     "fingerprint": "本機主金鑰指紋",
     "fingerprintPlaceholder": "請選擇本機主金鑰",
@@ -231,6 +231,8 @@
       "missingNodes": "缺少的節點",
       "unregisteredHint": "這把主金鑰不是在後台產生的，不能同步",
       "empty": "還沒有本機主金鑰"
-    }
+    },
+    "endpointPlaceholder": "留空使用官方預設網址",
+    "endpointCustomWarning": "這不是雲端服務供應商的官方網址：儲存前的自我檢查會帶著雲端伺服器角色的存取憑證請求它，請確認是你信任的專屬或內網 KMS"
   }
 }

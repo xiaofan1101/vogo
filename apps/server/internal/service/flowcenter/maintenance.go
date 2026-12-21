@@ -73,7 +73,8 @@ func maintainNextTenants(ctx context.Context, cursor string) string {
 
 func init() {
 	cleanupcatalog.Register("flow:history", func(ctx context.Context) error {
-		tenants, err := pgmodel.Public(ctx, dao.Tenant).Where(do.Tenant{Status: 1}).Fields("id").Order("id").Array()
+		// 和每分钟的巡检一样跳过维护中的租户：恢复数据期间不能删它的流程记录、发超时提醒。
+		tenants, err := pgmodel.Public(ctx, dao.Tenant).Where(do.Tenant{Status: 1}).Where(tenancy.NotInMaintenanceCondition("tenant.id")).Fields("id").Order("id").Array()
 		if err != nil {
 			return err
 		}

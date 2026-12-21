@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ConfigCenterApi } from '#/api/config-center';
 
-import { reactive, ref } from 'vue';
+import { reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
@@ -18,13 +18,15 @@ const props = defineProps<{
 const publishOpen = defineModel<boolean>('open', { default: false });
 const saving = ref(false);
 
-const publishForm = reactive({
-  comment: '',
-  ips: '',
-  labelKey: '',
-  labelValues: '',
-  releaseType: 'normal',
-  title: '',
+function emptyPublishForm() {
+  return { comment: '', ips: '', labelKey: '', labelValues: '', releaseType: 'normal', title: '' };
+}
+const publishForm = reactive(emptyPublishForm());
+
+// 每次打开都从空表单开始：上次填的标题、说明、灰度 IP 和发布方式不能带到下一次（换了命名空间也一样），
+// 上次选了灰度、这次的命名空间还没正式发布过时，灰度按钮禁用了却仍是选中状态。
+watch(publishOpen, (open) => {
+  if (open) Object.assign(publishForm, emptyPublishForm());
 });
 
 async function handlePublish() {

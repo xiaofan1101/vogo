@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "Đích đồng bộ hoặc ID mục cấu hình không hợp lệ.",
   "config_center.sync_item_limit": "Mỗi lần chỉ đồng bộ được tối đa 5000 mục cấu hình.",
   "config_center.sync_items_partially_not_found": "Một số mục cấu hình nguồn không tồn tại.",
+  "config_center.sync_namespace_create_forbidden": "Môi trường đích không có namespace này và việc đồng bộ cần tạo mới, nhưng bạn không có quyền quản lý namespace",
   "config_center.sync_no_items": "Namespace nguồn không có mục cấu hình nào có thể đồng bộ.",
   "config_center.sync_secret_denied": "Cấu hình đã chọn có chứa cấu hình nhạy cảm; để đồng bộ tới môi trường khác cần có quyền “Phân phối cấu hình mã hóa”.",
   "config_center.sync_strategy_invalid": "Chiến lược đồng bộ chỉ hỗ trợ cover hoặc ignore.",

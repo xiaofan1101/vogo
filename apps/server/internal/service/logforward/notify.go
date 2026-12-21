@@ -47,41 +47,75 @@ func noticeText(target entity.LogForwardTarget, event string) inbox.SystemText {
 	return inbox.SystemText{TitleKey: "inbox.log_forward_" + event + "_title", ContentKey: "inbox.log_forward_" + event + "_content", Params: params}
 }
 
-// notifyTenant 给租户的全部管理员各发一条通知；同一事件只发一次。
+// notifyTenant 给租户的全部管理员各发一条站内信；同一事件只发一次。第一次收到这条站内信的管理员，
+// 在请求事务提交后另发邮件和短信（dispatchNoticeOutbound）。
 func notifyTenant(ctx context.Context, target entity.LogForwardTarget, tenantID, event string) error {
-	return tenancy.WithNewTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	var firstNotified []noticeContact
+	tenantName := ""
+	err := tenancy.WithNewTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		admins, err := systemguard.TenantAdminUserIdsTx(ctx, tx, tenantID)
 		if err != nil {
 			return err
 		}
 		text := noticeText(target, event)
+		var added []int64
 		for _, userID := range admins {
-			if _, err := inbox.RecordSystemOnceTx(ctx, tx, tenantID, "system", noticeKey(target.Id, target.Revision, event, userID), userID, text); err != nil {
+			created, err := inbox.RecordSystemOnceTx(ctx, tx, tenantID, "system", noticeKey(target.Id, target.Revision, event, userID), userID, text)
+			if err != nil {
 				return err
 			}
+			if created {
+				added = append(added, userID)
+			}
 		}
-		return nil
+		if len(added) == 0 {
+			return nil
+		}
+		if tenantName, err = tenantNameTx(ctx, tx, tenantID); err != nil {
+			return err
+		}
+		firstNotified, err = noticeContactsTx(ctx, tx, tenantID, added)
+		return err
+	})
+	if err != nil || len(firstNotified) == 0 {
+		return err
+	}
+	tenancy.AfterCommit(ctx, func(ctx context.Context) {
+		dispatchNoticeOutbound(ctx, target, tenantID, tenantName, event, firstNotified)
+	})
+	return nil
+}
+
+// notifyStopped 平台目标停用或删除时，通知已经在外发的租户。在请求事务提交之后逐个租户写站内信、发邮件短信，
+// 不在请求事务里另开连接；维护中的租户数据不能改，跳过并记日志。一个租户失败只记日志，不影响其他租户。
+func notifyStopped(ctx context.Context, target entity.LogForwardTarget, tenants []string, event string) {
+	tenancy.AfterCommit(ctx, func(ctx context.Context) {
+		maintenance, err := tenancy.LoadMaintenanceTenants(ctx)
+		if err != nil {
+			g.Log().Warningf(ctx, "读取维护中的租户失败，日志外发停用通知没有发出 target=%d error=%s", target.Id, safelog.DiagnosticError(err))
+			return
+		}
+		for _, tenantID := range tenants {
+			if maintenance.Has(tenantID) {
+				g.Log().Warningf(ctx, "租户维护中，没有发日志外发停用通知 tenant=%s target=%d event=%s", tenantID, target.Id, event)
+				continue
+			}
+			if err := notifyTenant(ctx, target, tenantID, event); err != nil {
+				g.Log().Warningf(ctx, "给租户管理员发日志外发通知失败 tenant=%s target=%d error=%s", tenantID, target.Id, safelog.DiagnosticError(err))
+			}
+		}
 	})
 }
 
-// notifyStopped 平台目标停用或删除时，通知已经在外发的租户。
-func notifyStopped(ctx context.Context, target entity.LogForwardTarget, tenants []string, event string) {
-	for _, tenantID := range tenants {
-		if err := notifyTenant(ctx, target, tenantID, event); err != nil {
-			g.Log().Warningf(ctx, "给租户管理员发日志外发通知失败 tenant=%s target=%d error=%s", tenantID, target.Id, safelog.DiagnosticError(err))
-		}
-	}
-}
-
-// forwardedTenants 返回这个平台目标已经发出过日志的租户（有发送进度的），不含平台租户自己。
-func forwardedTenants(ctx context.Context, target entity.LogForwardTarget) []string {
+// forwardedTenants 返回这个平台目标已经发出过日志的租户（有发送进度的），不含平台租户自己。在调用方的事务里逐个切到
+// 租户的数据范围去数，不另开事务和连接；数不出来就报错，免得哪个租户漏发通知。
+func forwardedTenants(ctx context.Context, tx gdb.TX, target entity.LogForwardTarget) ([]string, error) {
 	if target.TenantId != consts.DefaultTenantId {
-		return nil
+		return nil, nil
 	}
 	scopes, err := tenancy.ListTenantScopes(ctx, false)
 	if err != nil {
-		g.Log().Warningf(ctx, "读取租户列表失败 error=%s", safelog.DiagnosticError(err))
-		return nil
+		return nil, err
 	}
 	var tenants []string
 	for _, scope := range scopes {
@@ -89,16 +123,18 @@ func forwardedTenants(ctx context.Context, target entity.LogForwardTarget) []str
 			continue
 		}
 		var count int
-		err := tenancy.WithNewTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+		if err := withTenantScopeTx(ctx, tx, scope.Id, func() error {
 			var err error
 			count, err = dao.LogForwardCursor.Ctx(ctx).TX(tx).Where(do.LogForwardCursor{TargetId: target.Id, TenantId: scope.Id}).Count()
 			return err
-		})
-		if err == nil && count > 0 {
+		}); err != nil {
+			return nil, err
+		}
+		if count > 0 {
 			tenants = append(tenants, scope.Id)
 		}
 	}
-	return tenants
+	return tenants, nil
 }
 
 // Notices 列出平台目标给各租户管理员发过的通知（已通知的租户），最新的在前。
@@ -112,35 +148,41 @@ func (s *Service) Notices(ctx context.Context, id int64) ([]model.LogForwardNoti
 	}
 	prefix := fmt.Sprintf("%s%d:", noticeKeyPrefix, id)
 	var notices []model.LogForwardNotice
-	for _, scope := range scopes {
-		if scope.Id == consts.DefaultTenantId {
-			continue
-		}
-		var rows []struct {
-			SourceKey   string
-			Username    string
-			PublishedAt *gtime.Time
-		}
-		err := tenancy.WithNewTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
-			return dao.AdminNotice.Ctx(ctx).TX(tx).As("n").
-				Fields("n.source_key, u.username, n.published_at").
-				InnerJoin("admin_notice_recipient r", "r.tenant_id = n.tenant_id AND r.notice_id = n.id").
-				InnerJoin("admin_user u", "u.tenant_id = r.tenant_id AND u.id = r.user_id").
-				Where("n.tenant_id", scope.Id).Where("n.source_kind", "system").
-				WhereLike("n.source_key", prefix+"%").
-				OrderDesc("n.published_at").Limit(200).Scan(&rows)
-		})
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			parts := strings.Split(strings.TrimPrefix(row.SourceKey, prefix), ":")
-			event := ""
-			if len(parts) >= 2 {
-				event = parts[1]
+	// 在一个事务里逐个切到租户的数据范围去查，不给每个租户另开事务和连接。
+	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, scope := range scopes {
+			if scope.Id == consts.DefaultTenantId {
+				continue
 			}
-			notices = append(notices, model.LogForwardNotice{TenantId: scope.Id, Username: row.Username, Kind: event, SentAt: viewtime.Format(row.PublishedAt)})
+			var rows []struct {
+				SourceKey   string
+				Username    string
+				PublishedAt *gtime.Time
+			}
+			if err := withTenantScopeTx(ctx, tx, scope.Id, func() error {
+				return dao.AdminNotice.Ctx(ctx).TX(tx).As("n").
+					Fields("n.source_key, u.username, n.published_at").
+					InnerJoin("admin_notice_recipient r", "r.tenant_id = n.tenant_id AND r.notice_id = n.id").
+					InnerJoin("admin_user u", "u.tenant_id = r.tenant_id AND u.id = r.user_id").
+					Where("n.tenant_id", scope.Id).Where("n.source_kind", "system").
+					WhereLike("n.source_key", prefix+"%").
+					OrderDesc("n.published_at").Limit(200).Scan(&rows)
+			}); err != nil {
+				return err
+			}
+			for _, row := range rows {
+				parts := strings.Split(strings.TrimPrefix(row.SourceKey, prefix), ":")
+				event := ""
+				if len(parts) >= 2 {
+					event = parts[1]
+				}
+				notices = append(notices, model.LogForwardNotice{TenantId: scope.Id, Username: row.Username, Kind: event, SentAt: viewtime.Format(row.PublishedAt)})
+			}
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	// 时间都是 UTC 的 RFC3339 文本，按文本排序即按时间排序。
 	sort.SliceStable(notices, func(i, j int) bool { return notices[i].SentAt > notices[j].SentAt })

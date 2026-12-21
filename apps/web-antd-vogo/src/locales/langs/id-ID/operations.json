@@ -175,7 +175,8 @@
       "telemetry_dropped": "Jumlah sampel dibuang",
       "cron_failed_count": "Jumlah kegagalan tugas sistem",
       "queue_backlog_seconds": "Durasi tumpukan antrean (detik)"
-    }
+    },
+    "receiverKeepHint": "Kosongkan untuk mempertahankan penerima saat ini; untuk mengganti, isi ulang semua penerima, satu per baris atau dipisahkan koma"
   },
   "logForward": {
     "title": "Penerusan log",
@@ -581,7 +582,14 @@
     "templateTitle": "Templat SMS",
     "variableName": "Nama variabel",
     "variableTitle": "Variabel SMS",
-    "variablesJson": "JSON variabel"
+    "variablesJson": "JSON variabel",
+    "statuses": {
+      "queued": "Dalam antrean",
+      "sending": "Mengirim",
+      "sent": "Terkirim",
+      "failed": "Gagal",
+      "unknown": "Hasil tidak diketahui"
+    }
   },
   "docs": {
     "addCategory": "Tambah kategori dokumen",

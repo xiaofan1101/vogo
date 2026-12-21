@@ -94,6 +94,9 @@ func (s *Service) processClaimed(ctx context.Context, task entity.SysExportTask)
 	if !ok {
 		return exportTaskInputError("export.type_unsupported")
 	}
+	if err := ensureExportTenantAllowed(task.TenantId, task.ExportType); err != nil {
+		return err
+	}
 	workerCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: task.TenantId, UserID: envelope.ActorUserId})
 	if err = systemsession.ValidateAdminCSVExportActor(workerCtx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 		return err

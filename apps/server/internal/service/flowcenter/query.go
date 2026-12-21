@@ -310,6 +310,11 @@ func (s *Service) UpdateDelegation(ctx context.Context, in fm.Delegation) error 
 		if _, e := userTx(ctx, tx, in.DelegateID, true); e != nil {
 			return e
 		}
+		if in.Enabled {
+			if e := requireHandlerTx(ctx, tx, in.DelegateID); e != nil {
+				return e
+			}
+		}
 		d := do.FlowDelegation{DelegateId: in.DelegateID, StartsAt: gtime.New(start), EndsAt: gtime.New(end), Enabled: in.Enabled, Revision: in.Revision + 1}
 		if in.Revision == 0 {
 			d.Id = snowflake.GenID()

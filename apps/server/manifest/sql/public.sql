@@ -529,7 +529,7 @@ COMMENT ON COLUMN public.server_node.master_key_sync_public_key IS '本进程同
 COMMENT ON COLUMN public.server_node.master_key_sync_signature IS '节点号、实例标识和封装公钥的 HMAC（由配置文件里的 jwt.accessSecret 派生的密钥），发送方核对后才发主密钥';
 COMMENT ON TABLE public.monitor_host_sample IS 'Server 宿主机、进程与依赖健康全局历史采样';
 COMMENT ON COLUMN public.monitor_host_sample.text_params IS 'message 的参数：采集说明存翻译编码，读出时按查看人的语言渲染';
-COMMENT ON COLUMN public.tenant.status IS '状态: 1启用 2停用 3已过期 4宽限期';
+COMMENT ON COLUMN public.tenant.status IS '状态: 1启用 2停用 3已过期（只读，宽限天数过后停用）';
 COMMENT ON COLUMN public.tenant.package_id IS '关联套餐ID';
 COMMENT ON COLUMN public.tenant.contact_name IS '联系人姓名';
 COMMENT ON COLUMN public.tenant.contact_phone IS '联系人电话';
@@ -633,7 +633,7 @@ COMMENT ON COLUMN public.tenant_renewal_record.new_expire_at IS '续费后到期
 COMMENT ON TABLE public.tenant_provision IS '创建中和创建失败的租户：新增租户的请求只写这一行，后台任务在一个事务里建好租户（租户行、分区、默认运行环境、管理员、员工、角色菜单）并删掉这一行';
 COMMENT ON COLUMN public.tenant_provision.tenant_id IS '要建的租户号；创建中的先占住，新增租户时不能再用';
 COMMENT ON COLUMN public.tenant_provision.domain IS '独立域名，空表示不绑定；创建中的先占住（不区分大小写）';
-COMMENT ON COLUMN public.tenant_provision.status IS '建好后的租户状态: 1启用 2停用 3已过期 4宽限期';
+COMMENT ON COLUMN public.tenant_provision.status IS '建好后的租户状态: 1启用 2停用 3已过期（只读，宽限天数过后停用）';
 COMMENT ON COLUMN public.tenant_provision.quota_overrides IS '新增时填的配额覆盖值：{"max_users": 50, "max_storage": 1024, "rate_limit_scale": 20}，只有填了的项；建好后写进 tenant 的 quota_* 列';
 COMMENT ON COLUMN public.tenant_provision.reprovision IS '用数据已清除的租户的原租户号重新开通：建之前核对旧租户行是已清除的并删掉它，其余和新增一样从零建，不带旧数据';
 COMMENT ON COLUMN public.tenant_provision.admin_user_id IS '要建的租户管理员的用户编号，新增时生成，重试也用它';

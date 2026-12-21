@@ -9,12 +9,15 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/snowflake"
 )
 
@@ -246,13 +249,34 @@ func ensureConfigCenterSyncNamespace(ctx context.Context, tx gdb.TX, tenantID st
 		return namespace.Id, nil
 	}
 
+	// 目标环境没有这个命名空间时由同步新建：和手动新建一样要有「管理命名空间」权限，
+	// 也不能和目标集群里已关联的共享命名空间重名（先锁集群，与新建关联互斥）。
+	canManage, err := systemaccess.UserHasAnyAccessCodeTx(ctx, tx, tenantID, userID, []string{configNamespaceManagePermission})
+	if err != nil {
+		return 0, err
+	}
+	if !canManage {
+		return 0, inputerror.New(consts.CodeNoPermission, "config_center.sync_namespace_create_forbidden")
+	}
 	for _, field := range []string{"name", "format", "remark"} {
 		if !fieldpolicy.CanEdit(ctx, "config-center:namespace", field) {
 			return 0, fieldpolicy.Denied()
 		}
 	}
+	if err := lockConfigParentTx(ctx, tx, dao.ConfigCluster.Ctx(ctx), target.ClusterId); err != nil {
+		return 0, err
+	}
+	linked, err := tx.Model(dao.ConfigNamespaceLink.Table()).
+		Where(do.ConfigNamespaceLink{TenantId: tenantID, TargetClusterId: target.ClusterId, NamespaceName: source.NamespaceName}).
+		Fields("id").Limit(1).One()
+	if err != nil {
+		return 0, err
+	}
+	if !linked.IsEmpty() {
+		return 0, configCenterError("config_center.shared_namespace_name_exists")
+	}
 	namespaceID := snowflake.GenID()
-	_, err := tx.Model(dao.ConfigNamespace.Table()).Data(do.ConfigNamespace{
+	_, err = tx.Model(dao.ConfigNamespace.Table()).Data(do.ConfigNamespace{
 		Id: namespaceID, TenantId: tenantID, AppId: source.AppId, ClusterId: target.ClusterId,
 		Name: source.NamespaceName, Format: source.NamespaceFormat, IsPublic: false,
 		DraftVersion: int64(0), Status: 1, Remark: source.NamespaceRemark,

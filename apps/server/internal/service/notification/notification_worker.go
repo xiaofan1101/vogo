@@ -2,6 +2,7 @@ package notification
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -163,6 +164,7 @@ func (s *NotificationCenterService) processOne(ctx context.Context, tenant strin
 	var row entity.NotificationDelivery
 	var config model.NotificationChannelInput
 	var payload map[string]any
+	var unreadable error
 	err := tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		row, err = claimNotificationDeliveryTx(ctx, tx, tenant)
@@ -170,14 +172,27 @@ func (s *NotificationCenterService) processOne(ctx context.Context, tenant strin
 			return err
 		}
 		_, config, err = notificationchannel.NotificationChannelTx(ctx, tx, tenant, row.Channel)
-		if err != nil {
+		if err == nil {
+			payload, err = envelope.DecryptJSONObject(ctx, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
+		}
+		if err == nil || errors.Is(err, envelope.ErrMasterKeyMissing) {
+			// 没配主密钥时所有投递都解不开，整轮停下等配好，不把排队的投递一条条标成失败。
 			return err
 		}
-		payload, err = envelope.DecryptJSONObject(ctx, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
-		return err
+		// 这一条（或这个渠道的配置）解不开：标成失败（可以在投递记录里重试），接着领下一条。整个事务回滚的话
+		// 它还是排队状态，下一秒按编号又先领到它，后面的通知全被堵住。
+		unreadable = err
+		row.Status = "failed"
+		return pgmodel.RequireOne(dao.NotificationDelivery.Ctx(ctx).TX(tx).
+			Where(do.NotificationDelivery{TenantId: tenant, Id: row.Id, Status: "sending", Attempts: row.Attempts}).
+			Data(do.NotificationDelivery{Status: "failed", Error: deliveryReasonPayloadUnreadable}).Update())
 	})
 	if err != nil || row.Id == 0 {
 		return false, err
+	}
+	if unreadable != nil {
+		g.Log().Errorf(ctx, "通知投递的渠道配置或内容解不开，已标为失败 tenant=%s id=%d channel=%s error=%s", tenant, row.Id, row.Channel, safelog.DiagnosticError(unreadable))
+		return true, nil
 	}
 	// 领取时已取消（父记录失效）：不发送，但队列里可能还有有效的投递，本轮接着领下一条，不当成队列已空结束这一轮。
 	if row.Status == "cancelled" {

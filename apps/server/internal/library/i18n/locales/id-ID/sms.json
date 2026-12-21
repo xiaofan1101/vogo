@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "Konten templat SMS tidak boleh lebih dari 1000 karakter.",
   "sms.template_id_invalid": "ID templat SMS tidak valid.",
   "sms.template_ids_required": "Pilih templat SMS.",
+  "sms.template_in_use": "Templat SMS ini dipakai oleh “{feature}”, jadi tidak dapat dihapus atau dinonaktifkan. Ganti dulu ke templat lain di sana",
   "sms.template_input_invalid": "Kode, nama, atau konten templat SMS tidak valid.",
   "sms.template_name_required": "Masukkan nama templat SMS.",
   "sms.template_name_too_long": "Nama templat SMS tidak boleh lebih dari 128 karakter.",

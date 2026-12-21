@@ -103,7 +103,7 @@
   "devtool.permission_conflict": "El código de permiso {code} ya lo usa otro menú.",
   "devtool.primary_key_missing": "La tabla {table} no tiene clave principal. La generación de código requiere la clave principal (tenant_id, id) con id como columna bigint, porque el código generado usa ID Snowflake y una clave que empieza por el inquilino solo recorre las filas de ese inquilino.",
   "devtool.primary_key_not_tenant_and_id": "La clave principal de la tabla {table} es {primaryKey}. La generación de código requiere la clave principal (tenant_id, id) con id como columna bigint, porque el código generado usa ID Snowflake y una clave que empieza por el inquilino solo recorre las filas de ese inquilino.",
-  "devtool.production_disabled": "La generación de código no está disponible en producción. Genere el código en un entorno de desarrollo y publíquelo con una versión.",
+  "devtool.develop_only": "La generación de código solo está disponible en modo de desarrollo (system.mode: develop). Genere el código en un entorno de desarrollo y publíquelo con una versión.",
   "devtool.query_column_unsupported": "El tipo del campo {name} (por ejemplo, JSON) no se puede usar como condición de consulta. Desmarque su opción «Buscar».",
   "devtool.query_mode_unsupported": "El campo {name} no puede usar el operador de consulta {mode}. Operadores admitidos para este campo: {modes}.",
   "devtool.record_not_found": "El registro de configuración no existe.",

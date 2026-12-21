@@ -97,6 +97,7 @@
   "tenant.reset_password_platform_only": "只有平台管理员可以重置租户管理员密码",
   "tenant.reset_password_user_required": "请选择要重置密码的用户",
   "tenant.restore_package_missing": "租户的套餐不存在或已删除，请先恢复套餐再恢复租户",
+  "tenant.status_expired_renew_first": "租户已过期或状态不能直接切换：只能在启用和停用之间切换，已过期的租户请先续费",
   "tenant.tenant_required": "请选择租户",
   "tenant.user_required": "请选择用户",
   "tenant.batch_status_changed": "租户状态或有效期已变化，请刷新后重试"

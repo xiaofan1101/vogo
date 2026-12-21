@@ -339,11 +339,12 @@ func normalizeTelemetryRoute(path string) (string, bool) {
 	if path == "" {
 		path = "/"
 	}
-	for _, excluded := range []string{
-		"/health", "/admin/monitor", "/admin/notice/inbox/stream",
-		"/admin/job-center/executions/logs/stream", "/attachment/download",
-		"/admin/system/export-task/download",
-	} {
+	// 下载和长连接的耗时取决于文件大小、连接开了多久，不代表接口快慢，按路径末段统一不计（新加的下载、推送接口也自动排除）；
+	// 健康检查、监控页和性能诊断页自己的定时刷新也不计，免得它们把请求耗时的统计拉高、误触发告警。
+	if strings.HasSuffix(path, "/download") || strings.HasSuffix(path, "/stream") {
+		return "", false
+	}
+	for _, excluded := range []string{"/health", "/admin/monitor", "/admin/profiling", "/admin/agent-manager/profiling"} {
 		if path == excluded || strings.HasPrefix(path, excluded+"/") {
 			return "", false
 		}

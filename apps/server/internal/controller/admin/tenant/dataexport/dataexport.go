@@ -14,5 +14,5 @@ func tenantDataExportListResponse(output *model.TenantDataExportListOutput) *dat
 			FinishedAt: item.FinishedAt, ExpiresAt: item.ExpiresAt, Downloadable: item.Downloadable,
 		}
 	}
-	return &dataexportv1.GetListRes{Items: items, Total: output.Total, RetentionDays: output.RetentionDays}
+	return &dataexportv1.GetListRes{Items: items, Total: output.Total, RetentionDays: output.RetentionDays, HasUnfinished: output.HasUnfinished}
 }

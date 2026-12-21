@@ -191,7 +191,7 @@ func TestForwarderSendsEachFinishedLogOncePostgres(t *testing.T) {
 	if sent := f.forwardKey(ctx, key, tenancy.MaintenanceTenants{}); sent != 2 {
 		t.Fatalf("first pass sent %d, want the two finished logs after the effective time", sent)
 	}
-	want := []string{fmt.Sprintf("operation:%d", first), fmt.Sprintf("operation:%d", second)}
+	want := []string{fmt.Sprintf("operation:%s:%d", tenant, first), fmt.Sprintf("operation:%s:%d", tenant, second)}
 	if got := receiver.received(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("received %v, want %v in order", got, want)
 	}
@@ -216,7 +216,7 @@ func TestForwarderSendsEachFinishedLogOncePostgres(t *testing.T) {
 	if sent := f.forwardKey(ctx, key, tenancy.MaintenanceTenants{}); sent != 1 {
 		t.Fatalf("after recovery sent %d, want the log that failed before", sent)
 	}
-	if got := receiver.received(); got[len(got)-1] != fmt.Sprintf("operation:%d", third) {
+	if got := receiver.received(); got[len(got)-1] != fmt.Sprintf("operation:%s:%d", tenant, third) {
 		t.Fatalf("received %v, want the third log last", got)
 	}
 }

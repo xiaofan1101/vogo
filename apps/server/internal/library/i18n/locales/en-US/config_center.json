@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "The sync target or configuration item ID is invalid.",
   "config_center.sync_item_limit": "You can sync at most 5000 configuration items at a time.",
   "config_center.sync_items_partially_not_found": "Some source configuration items do not exist.",
+  "config_center.sync_namespace_create_forbidden": "The target environment has no such namespace and syncing would create it, but you are not allowed to manage namespaces",
   "config_center.sync_no_items": "The source namespace has no configuration items to sync.",
   "config_center.sync_secret_denied": "The selected configurations include secrets. Syncing them to other environments requires the \"Deliver Encrypted Configuration\" permission.",
   "config_center.sync_strategy_invalid": "The sync strategy must be cover or ignore.",

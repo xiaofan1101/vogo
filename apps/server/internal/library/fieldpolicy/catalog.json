@@ -13355,7 +13355,12 @@
       "module": "config-center",
       "name": "配置应用",
       "nameEn": "Configuration applications",
-      "permissions": ["config-center:app:list", "config-center:app:manage"],
+      "permissions": [
+        "config-center:app:list",
+        "config-center:app:manage",
+        "config-center:instance:list",
+        "config-center:release:list"
+      ],
       "readOnly": false,
       "schema": "shared",
       "table": "config_app"
@@ -13572,7 +13577,12 @@
       "module": "config-center",
       "name": "配置环境",
       "nameEn": "Configuration environments",
-      "permissions": ["config-center:app:list", "config-center:namespace:manage"],
+      "permissions": [
+        "config-center:app:list",
+        "config-center:instance:list",
+        "config-center:namespace:manage",
+        "config-center:release:list"
+      ],
       "readOnly": false,
       "schema": "shared",
       "table": "config_environment"
@@ -14411,7 +14421,7 @@
       "module": "config-center",
       "name": "共享命名空间关联",
       "nameEn": "Shared namespace links",
-      "permissions": ["config-center:shared:manage"],
+      "permissions": ["config-center:item:list", "config-center:shared:manage"],
       "readOnly": false,
       "schema": "shared",
       "table": "config_namespace_link"
@@ -27897,6 +27907,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "tenantName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "租户名称",
+          "nameEn": "Tenant name",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "totalCount",
           "column": "",
           "columnPath": [],
@@ -32365,6 +32389,7 @@
         "items[].size": "tenant:backup.size",
         "items[].startedAt": "tenant:backup.startedAt",
         "items[].status": "tenant:backup.status",
+        "items[].tenantName": "tenant:backup.tenantName",
         "items[].type": "tenant:backup.type"
       },
       "queries": {

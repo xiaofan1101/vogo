@@ -97,6 +97,7 @@
   "tenant.reset_password_platform_only": "Seuls les administrateurs de la plateforme peuvent réinitialiser les mots de passe des administrateurs de locataire.",
   "tenant.reset_password_user_required": "Sélectionnez l'utilisateur dont vous voulez réinitialiser le mot de passe.",
   "tenant.restore_package_missing": "Le forfait du locataire n'existe pas ou a été supprimé. Restaurez le forfait avant de restaurer le locataire.",
+  "tenant.status_expired_renew_first": "Le locataire a expiré ou son statut ne peut pas être changé directement. Seul le passage entre activé et désactivé est possible ; renouvelez d’abord un locataire expiré",
   "tenant.tenant_required": "Sélectionnez un locataire.",
   "tenant.user_required": "Sélectionnez un utilisateur.",
   "tenant.batch_status_changed": "Statut ou expiration du locataire modifié. Actualisez puis réessayez."

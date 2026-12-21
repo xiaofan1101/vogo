@@ -42,7 +42,7 @@ func decryptAzure(ctx context.Context, config Config, ciphertext []byte) ([]byte
 	if config.VaultURL == "" || config.KeyID == "" {
 		return nil, gerror.New("kms.vaultUrl and kms.keyId are required for Azure Key Vault")
 	}
-	credential, err := azureKMSCredential(config)
+	credential, err := azureKMSCredential()
 	if err != nil {
 		return nil, err
 	}
@@ -64,39 +64,14 @@ func decryptAzure(ctx context.Context, config Config, ciphertext []byte) ([]byte
 	return result.Result, nil
 }
 
-func azureKMSCredential(config Config) (azcore.TokenCredential, error) {
-	switch normalizedAuthMethod(config.AuthMethod) {
-	case "client_secret":
-		return azidentity.NewClientSecretCredential(config.Auth["tenantId"], config.Auth["clientId"], config.Auth["clientSecret"], nil)
-	case "client_certificate":
-		certificates, privateKey, err := azidentity.ParseCertificates([]byte(config.Auth["certificatePem"]), []byte(config.Auth["certificatePassword"]))
-		if err != nil {
-			return nil, err
-		}
-		return azidentity.NewClientCertificateCredential(config.Auth["tenantId"], config.Auth["clientId"], certificates, privateKey, nil)
-	case "workload_identity":
-		return azidentity.NewWorkloadIdentityCredential(&azidentity.WorkloadIdentityCredentialOptions{
-			TenantID: config.Auth["tenantId"], ClientID: config.Auth["clientId"], TokenFilePath: config.Auth["tokenFilePath"],
-		})
-	case "managed_identity":
-		options := &azidentity.ManagedIdentityCredentialOptions{}
-		if clientID := strings.TrimSpace(config.Auth["clientId"]); clientID != "" {
-			options.ID = azidentity.ClientID(clientID)
-		}
-		return azidentity.NewManagedIdentityCredential(options)
-	case "azure_cli":
-		return azidentity.NewAzureCLICredential(&azidentity.AzureCLICredentialOptions{TenantID: config.Auth["tenantId"]})
-	case "azure_developer_cli":
-		return azidentity.NewAzureDeveloperCLICredential(&azidentity.AzureDeveloperCLICredentialOptions{TenantID: config.Auth["tenantId"]})
-	case "azure_powershell":
-		return azidentity.NewAzurePowerShellCredential(&azidentity.AzurePowerShellCredentialOptions{TenantID: config.Auth["tenantId"]})
-	default:
-		return azidentity.NewDefaultAzureCredential(nil)
-	}
+// azureKMSCredential 用云服务器的托管身份（系统分配）访问 Key Vault，不读服务主体密钥、证书和本机 CLI 登录。
+// SDK 只按平台自动注入的变量判断运行环境（虚拟机走实例元数据服务）。
+func azureKMSCredential() (azcore.TokenCredential, error) {
+	return azidentity.NewManagedIdentityCredential(nil)
 }
 
 func encryptAzure(ctx context.Context, config Config, plaintext []byte) ([]byte, error) {
-	credential, err := azureKMSCredential(config)
+	credential, err := azureKMSCredential()
 	if err != nil {
 		return nil, err
 	}

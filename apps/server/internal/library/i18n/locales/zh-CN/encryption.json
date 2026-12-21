@@ -29,6 +29,7 @@
   "encryption.probe_unwrap": "解封",
   "encryption.probe_wrap": "封装",
   "encryption.self_test_failed": "主密钥自检失败（加密后解不开）：{reason}",
+  "encryption.settings_changed": "加密配置刚被其他人修改过，请刷新页面后重新操作",
   "encryption.signing_key_still_readable": "签名密钥还能解开，不需要重置；去掉「重置签名密钥」后再保存",
   "encryption.signing_key_unavailable": "签名密钥用原来的主密钥解不开：原主密钥可能已经丢失，或处理请求的服务器缺少主密钥文件。能找回原主密钥时，先把它放回去（本地主密钥文件放回各服务器；KMS 恢复访问权限）再保存；确认再也找不回来时，选择「重置签名密钥」后保存",
   "encryption.local_key_missing_on_nodes": "以下在线 Server 节点没有指纹为 {fingerprint} 的本地主密钥：{nodes}。请先在「Server中心 → 节点管理」把它同步过去，再切换",

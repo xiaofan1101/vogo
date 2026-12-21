@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "同步目標或設定項目 ID 無效",
   "config_center.sync_item_limit": "單次最多同步5000個設定項目",
   "config_center.sync_items_partially_not_found": "部分來源設定項目不存在",
+  "config_center.sync_namespace_create_forbidden": "目標環境沒有這個命名空間，同步需要新建它，但你沒有管理命名空間的權限",
   "config_center.sync_no_items": "來源命名空間沒有可同步的設定項目",
   "config_center.sync_secret_denied": "所選設定包含敏感設定，同步到其他環境需要「下發加密設定」權限",
   "config_center.sync_strategy_invalid": "同步策略僅支援 cover 或 ignore",

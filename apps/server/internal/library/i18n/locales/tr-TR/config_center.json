@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "Eşitleme hedefi veya yapılandırma öğesi kimliği geçersiz.",
   "config_center.sync_item_limit": "Tek seferde en fazla 5000 yapılandırma öğesi eşitlenebilir.",
   "config_center.sync_items_partially_not_found": "Bazı kaynak yapılandırma öğeleri mevcut değil.",
+  "config_center.sync_namespace_create_forbidden": "Hedef ortamda bu ad alanı yok ve eşitleme onu oluşturmalı, ancak ad alanlarını yönetme izniniz yok",
   "config_center.sync_no_items": "Kaynak ad alanında eşitlenecek yapılandırma öğesi yok.",
   "config_center.sync_secret_denied": "Seçilen yapılandırmalar hassas yapılandırmalar içeriyor. Bunları başka ortamlara eşitlemek için “Şifrelenmiş yapılandırmayı dağıt” yetkisi gerekir.",
   "config_center.sync_strategy_invalid": "Eşitleme stratejisi yalnızca cover veya ignore olabilir.",

@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "簡訊範本內容不能超過1000個字元",
   "sms.template_id_invalid": "簡訊範本 ID 無效",
   "sms.template_ids_required": "請選擇簡訊範本",
+  "sms.template_in_use": "這個簡訊範本正被「{feature}」使用，不能刪除或停用，請先在那裡換成別的範本",
   "sms.template_input_invalid": "簡訊範本編碼、名稱或內容無效",
   "sms.template_name_required": "簡訊範本名稱不能為空",
   "sms.template_name_too_long": "簡訊範本名稱不能超過128個字元",

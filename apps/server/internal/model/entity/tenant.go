@@ -12,7 +12,7 @@ import (
 type Tenant struct {
 	Id                  string      `json:"id"                     orm:"id"                     description:""`
 	Name                string      `json:"name"                   orm:"name"                   description:""`
-	Status              int         `json:"status"                 orm:"status"                 description:"状态: 1启用 2停用 3已过期 4宽限期"`
+	Status              int         `json:"status"                 orm:"status"                 description:"状态: 1启用 2停用 3已过期（只读，宽限天数过后停用）"`
 	Remark              string      `json:"remark"                 orm:"remark"                 description:""`
 	CreatedAt           *gtime.Time `json:"created_at"             orm:"created_at"             description:""`
 	UpdatedAt           *gtime.Time `json:"updated_at"             orm:"updated_at"             description:""`

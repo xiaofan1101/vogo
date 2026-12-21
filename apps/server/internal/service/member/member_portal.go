@@ -196,12 +196,8 @@ func (s *MemberService) PortalLogin(ctx context.Context, input *model.MemberPort
 		if !memberAvailable(member, time.Now()) {
 			return inputerror.Invalid("member.account_unavailable")
 		}
-		if member.DeletedAt != nil {
-			if err := restoreSelfDeletedMemberTx(ctx, tx, site.TenantId, member.Id); err != nil {
-				return err
-			}
-			restored = true
-		}
+		// 本人注销的账号等登录全部完成（开了二次验证的要过第二步）才恢复，见 beginMemberLogin。
+		restored = member.DeletedAt != nil
 		sessionVersion, err = systemsession.EnsureMemberSessionVersionTx(ctx, tx, site.TenantId, member.Id)
 		if err != nil {
 			return err

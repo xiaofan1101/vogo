@@ -4,8 +4,8 @@ import { requestClient } from '#/api/request';
 
 /** 我的套餐：普通租户查看本租户的套餐、到期、配额和订单，申请续费。租户由登录凭证决定。 */
 export namespace SubscriptionApi {
-  /** active 正常、expiring 7 天内到期、expired 已过期（只读）、grace 宽限期（只读）、disabled 已停用 */
-  export type Lifecycle = 'active' | 'disabled' | 'expired' | 'expiring' | 'grace';
+  /** active 正常、expiring 7 天内到期、expired 已过期（只读，宽限天数过后停用）、disabled 已停用 */
+  export type Lifecycle = 'active' | 'disabled' | 'expired' | 'expiring';
 
   export interface Module {
     icon: string;

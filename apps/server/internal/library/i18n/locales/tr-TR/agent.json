@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "Görev Agent mesaj türü desteklenmiyor.",
   "agent.template_target_read_failed": "Agent şablonu okunamadı (hedef: {target}). Sunucudaki şablon dizinini, dosya izinlerini ve şablon bütünlüğünü kontrol edin.",
   "agent.template_target_unavailable": "Agent şablonu henüz dağıtılmamış veya kullanılamıyor (hedef: {target}). Önce bu hedefin şablonunu derleyip yükleyin.",
-  "agent.template_target_unreadable": "Agent şablonu henüz dağıtılmamış veya okunamıyor (hedef: {target}). Sunucudaki şablon dizinini, dosya izinlerini ve şablon bütünlüğünü kontrol edin.",
   "agent.tenant_context_missing": "Kiracı bağlamı eksik.",
   "agent.tenant_not_found": "Kiracı mevcut değil.",
   "agent.tenant_required": "Bir kiracı seçin.",

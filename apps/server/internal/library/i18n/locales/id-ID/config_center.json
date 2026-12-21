@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "ID target sinkronisasi atau item konfigurasi tidak valid.",
   "config_center.sync_item_limit": "Anda dapat menyinkronkan paling banyak 5000 item konfigurasi sekaligus.",
   "config_center.sync_items_partially_not_found": "Beberapa item konfigurasi sumber tidak ada.",
+  "config_center.sync_namespace_create_forbidden": "Lingkungan tujuan tidak memiliki namespace ini dan sinkronisasi perlu membuatnya, tetapi Anda tidak berhak mengelola namespace",
   "config_center.sync_no_items": "Namespace sumber tidak memiliki item konfigurasi untuk disinkronkan.",
   "config_center.sync_secret_denied": "Konfigurasi yang dipilih berisi data rahasia. Menyinkronkannya ke lingkungan lain memerlukan izin “Kirim Konfigurasi Terenkripsi”.",
   "config_center.sync_strategy_invalid": "Strategi sinkronisasi harus cover atau ignore.",

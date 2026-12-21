@@ -175,7 +175,8 @@
       "telemetry_dropped": "จำนวนตัวอย่างที่ถูกทิ้ง",
       "cron_failed_count": "จำนวนครั้งที่งานระบบล้มเหลว",
       "queue_backlog_seconds": "ระยะเวลาที่คิวค้าง (วินาที)"
-    }
+    },
+    "receiverKeepHint": "เว้นว่างเพื่อใช้ผู้รับเดิม หากต้องการเปลี่ยน ให้กรอกผู้รับทั้งหมดใหม่ บรรทัดละหนึ่งรายการหรือคั่นด้วยจุลภาค"
   },
   "logForward": {
     "title": "การส่งต่อบันทึก",
@@ -581,7 +582,14 @@
     "templateTitle": "เทมเพลต SMS",
     "variableName": "ชื่อตัวแปร",
     "variableTitle": "ตัวแปร SMS",
-    "variablesJson": "JSON ตัวแปร"
+    "variablesJson": "JSON ตัวแปร",
+    "statuses": {
+      "queued": "อยู่ในคิว",
+      "sending": "กำลังส่ง",
+      "sent": "ส่งแล้ว",
+      "failed": "ส่งไม่สำเร็จ",
+      "unknown": "ไม่ทราบผล"
+    }
   },
   "docs": {
     "addCategory": "เพิ่มหมวดหมู่เอกสาร",

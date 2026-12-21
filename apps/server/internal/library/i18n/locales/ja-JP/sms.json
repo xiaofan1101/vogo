@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "SMS テンプレートの内容は1000文字以内で入力してください",
   "sms.template_id_invalid": "SMS テンプレート ID が無効です",
   "sms.template_ids_required": "SMS テンプレートを選択してください",
+  "sms.template_in_use": "この SMS テンプレートは「{feature}」で使用中のため、削除・無効化できません。先にそちらで別のテンプレートに切り替えてください",
   "sms.template_input_invalid": "SMS テンプレートのコード、名前、または内容が無効です",
   "sms.template_name_required": "SMS テンプレート名は必須です",
   "sms.template_name_too_long": "SMS テンプレート名は128文字以内で入力してください",

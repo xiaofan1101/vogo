@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "The SMS channel is unavailable. Please try again later.",
   "member_auth.sms_code_invalid_or_expired": "The code is incorrect or has expired.",
   "member_auth.sms_login_disabled": "SMS sign-in is not enabled on this website.",
+  "member_auth.sms_login_feature": "member SMS sign-in",
   "member_auth.sms_rate_limited": "Too many verification attempts. Please try again later.",
   "member_auth.sms_request_conflict": "The code request conflicted with another one. Request a new code later.",
   "member_auth.unknown_member_site": "This website could not be identified. Check the address."

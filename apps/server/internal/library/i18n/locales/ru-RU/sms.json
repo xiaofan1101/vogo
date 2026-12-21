@@ -43,6 +43,7 @@
   "sms.template_content_too_long": "Текст шаблона SMS не может быть длиннее 1000 символов.",
   "sms.template_id_invalid": "Недопустимый ID шаблона SMS.",
   "sms.template_ids_required": "Выберите шаблоны SMS.",
+  "sms.template_in_use": "Этот шаблон SMS используется в «{feature}», поэтому его нельзя удалить или отключить. Сначала выберите там другой шаблон",
   "sms.template_input_invalid": "Недопустимый код, название или текст шаблона SMS.",
   "sms.template_name_required": "Введите название шаблона SMS.",
   "sms.template_name_too_long": "Название шаблона SMS не может быть длиннее 128 символов.",

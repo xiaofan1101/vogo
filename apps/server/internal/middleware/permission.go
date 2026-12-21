@@ -234,13 +234,14 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/config/settings": {codes: []string{"system:config:edit"}},
 	"GET /admin/config/changes":   {codes: []string{"system:config:list"}},
 
-	"GET /admin/config-center/apps": {codes: []string{"config-center:app:list"}},
+	// 发布记录页、客户端实例页要用应用、环境下拉筛选：只授予这两页菜单的角色也能读应用和环境列表。
+	"GET /admin/config-center/apps": {codes: []string{"config-center:app:list", "config-center:release:list", "config-center:instance:list"}},
 
 	"POST /admin/config-center/apps/create": {codes: []string{"config-center:app:manage"}},
 	"POST /admin/config-center/apps/update": {codes: []string{"config-center:app:manage"}},
 	"POST /admin/config-center/apps/delete": {codes: []string{"config-center:app:manage"}},
 	"POST /admin/config-center/apps/status": {codes: []string{"config-center:app:manage"}},
-	"GET /admin/config-center/environments": {codes: []string{"config-center:app:list"}},
+	"GET /admin/config-center/environments": {codes: []string{"config-center:app:list", "config-center:release:list", "config-center:instance:list"}},
 
 	"POST /admin/config-center/environments/create": {codes: []string{"config-center:namespace:manage"}},
 	"POST /admin/config-center/environments/update": {codes: []string{"config-center:namespace:manage"}},
@@ -255,7 +256,8 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/config-center/namespaces/create": {codes: []string{"config-center:namespace:manage"}},
 	"POST /admin/config-center/namespaces/update": {codes: []string{"config-center:namespace:manage"}},
 	"POST /admin/config-center/namespaces/delete": {codes: []string{"config-center:namespace:manage"}},
-	"GET /admin/config-center/namespace-links":    {codes: []string{"config-center:shared:manage"}},
+	// 配置工作台每次加载命名空间都要读本集群关联的共享命名空间，只有查看配置权限的角色也要能读。
+	"GET /admin/config-center/namespace-links":    {codes: []string{"config-center:shared:manage", "config-center:item:list"}},
 	"GET /admin/config-center/public-namespaces":  {codes: []string{"config-center:shared:manage"}},
 
 	"POST /admin/config-center/namespace-links/create": {codes: []string{"config-center:shared:manage"}},

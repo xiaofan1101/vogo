@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "Saluran SMS tidak tersedia. Silakan coba lagi nanti.",
   "member_auth.sms_code_invalid_or_expired": "Kode salah atau telah kedaluwarsa.",
   "member_auth.sms_login_disabled": "Masuk via SMS tidak diaktifkan di situs web ini.",
+  "member_auth.sms_login_feature": "masuk anggota via SMS",
   "member_auth.sms_rate_limited": "Terlalu banyak percobaan verifikasi. Silakan coba lagi nanti.",
   "member_auth.sms_request_conflict": "Permintaan kode bentrok dengan permintaan lain. Minta kode baru nanti.",
   "member_auth.unknown_member_site": "Situs web ini tidak dapat dikenali. Periksa alamatnya."

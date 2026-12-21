@@ -19,7 +19,8 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/service/audituser"{{if or .HasAttachmentReference .HasListAttachment .HasEditAttachment}}
+	"vogo/internal/service/audituser"{{if .EditReferences}}
+    systemrecycle "vogo/internal/service/system/recycle"{{end}}{{if or .HasAttachmentReference .HasListAttachment .HasEditAttachment}}
     systemattachment "vogo/internal/service/system/attachment"{{end}}
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
@@ -322,10 +323,13 @@ func (s *{{.EntityName}}Service) withWrite(ctx context.Context, recordID int64, 
             return err
         }
         {{- if .HasAttachmentReference}}
-        if err := systemattachment.CheckReferenceAccessTx(ctx, tx, "{{.Table}}", references); err != nil {
+        if err := systemattachment.CheckReferenceAccessTx(ctx, tx, "{{.Table}}", recordID, references); err != nil {
             return err
         }
         {{- end}}
+        if err := systemrecycle.CheckReferenceOptionsTx(ctx, tx, "{{.Table}}", recordID, references); err != nil {
+            return err
+        }
 		{{- end}}
 {{if and .IsTree .TreePID.IsEdit}}
 		// 引用校验已经锁住直接上级。持树变更锁检查祖先与整棵子树，根和叶都计入 64 层。
@@ -376,6 +380,19 @@ func (s *{{.EntityName}}Service) Delete(ctx context.Context, ids []int64) error 
 		{{- if .IsTree}}
 		if err:=pgmodel.LockTreeChange(ctx, tx, tenantID, "{{.Table}}"); err!=nil {
 			return err
+		}
+		// 同时勾选了上级和下级时先删下级（按在树里的深度从深到浅）：按编号顺序先删上级的话，下级还在，上级会被自己的引用检查挡下。
+		ordered, err := tx.Ctx(ctx).GetAll(`WITH RECURSIVE up(start_id, node_id, depth) AS (
+				SELECT id, "{{.TreePID.Name}}", 0 FROM "{{.Table}}" WHERE tenant_id = ? AND id IN (?) AND deleted_at IS NULL
+				UNION ALL SELECT u.start_id, p."{{.TreePID.Name}}", u.depth+1 FROM up u JOIN "{{.Table}}" p ON p.tenant_id = ? AND p.id = u.node_id
+				WHERE u.depth < 64
+			) SELECT start_id FROM up GROUP BY start_id ORDER BY MAX(depth) DESC, start_id`, tenantID, ids, tenantID)
+		if err != nil {
+			return err
+		}
+		ids = make([]int64, 0, len(ordered))
+		for _, row := range ordered {
+			ids = append(ids, row["start_id"].Int64())
 		}
 		{{- end}}
 		for _, id := range ids {

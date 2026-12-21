@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"golang.org/x/crypto/bcrypt"
@@ -22,6 +23,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/passwordreset"
 	systemauth "vogo/internal/service/system/auth"
+	systemconfig "vogo/internal/service/system/config"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
@@ -373,5 +375,43 @@ func TestAdminInvitationRequiresSameContactAndFirstLoginPostgres(t *testing.T) {
 		if systemauth.New().ResetPasswordByCode(ctx, in) == nil {
 			t.Fatal("invitation reused")
 		}
+	}
+}
+
+// 找回密码时新密码和用过的重复：提示密码用过，但验证码不能作废，换一个密码用同一个验证码还能提交成功。
+func TestAdminPasswordResetKeepsCodeWhenPasswordReusedPostgres(t *testing.T) {
+	ctx := passwordResetTestContext(t)
+	deliveries := captureAdminPasswordResetDeliveries(t)
+	platform := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
+	if err := systemconfig.New().UpdateSettings(platform, model.ConfigUpdateInput{Values: map[string]string{systemconfig.PasswordHistoryCountKey: "3"}}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := systemconfig.New().UpdateSettings(platform, model.ConfigUpdateInput{Reset: []string{systemconfig.PasswordHistoryCountKey}}); err != nil {
+			t.Errorf("restore password history count: %v", err)
+		}
+	})
+	const usedBefore = "Reset-Used-Before-5172!"
+	oldHash, err := bcrypt.GenerateFromPassword([]byte(usedBefore), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenant := consts.DefaultTenantId
+	username := uniqueResetUsername("pwreset_reuse")
+	createPasswordResetTestUser(t, tenant, username, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true,
+		Email: "reset-reuse@example.com", PasswordHistory: gjson.New([]string{string(oldHash)})})
+	if _, err := systemauth.New().SendPasswordResetCode(ctx, model.AdminPasswordResetSendInput{TenantID: tenant, Username: username, Channel: passwordreset.ChannelEmail}); err != nil {
+		t.Fatal(err)
+	}
+	if len(*deliveries) != 1 {
+		t.Fatalf("expected one delivery, got %d", len(*deliveries))
+	}
+	reset := model.AdminPasswordResetInput{TenantID: tenant, Username: username, Code: (*deliveries)[0].Code, NewPassword: usedBefore}
+	if err := systemauth.New().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "最近 3 次") {
+		t.Fatalf("a recently used password must be rejected, got %v", err)
+	}
+	reset.NewPassword = "Reset-Fresh-Pass-6283!"
+	if err := systemauth.New().ResetPasswordByCode(ctx, reset); err != nil {
+		t.Fatalf("the same code must still work after a rejected password: %v", err)
 	}
 }

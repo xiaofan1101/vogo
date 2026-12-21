@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "SMS kanalı şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
   "member_auth.sms_code_invalid_or_expired": "Doğrulama kodu hatalı veya süresi dolmuş. Lütfen yeniden doğrulayın.",
   "member_auth.sms_login_disabled": "Bu web sitesinde SMS ile giriş etkin değil.",
+  "member_auth.sms_login_feature": "üye SMS ile giriş",
   "member_auth.sms_rate_limited": "Çok fazla doğrulama kodu denemesi. Lütfen daha sonra tekrar deneyin.",
   "member_auth.sms_request_conflict": "Doğrulama kodu isteği başka bir istekle çakıştı. Daha sonra yeni bir kod isteyin.",
   "member_auth.unknown_member_site": "Mevcut web sitesi tanımlanamadı. Erişim adresini kontrol edin."

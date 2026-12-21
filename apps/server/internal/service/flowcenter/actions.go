@@ -123,6 +123,9 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 				if x != nil {
 					return x
 				}
+				if x = requireHandlerTx(ctx, tx, target.Id); x != nil {
+					return x
+				}
 				// 操作记录里的意见会追加接收人姓名，按拼接后的完整意见校验长度。
 				comment := in.Comment + " → " + userName(target)
 				if len([]rune(comment)) > maxActionCommentChars {

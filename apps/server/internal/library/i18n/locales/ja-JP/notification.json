@@ -29,6 +29,7 @@
   "notification.delivery_channel_failed": "チャネルでの送信に失敗しました。チャネル設定または受信先アドレスを確認してください",
   "notification.delivery_email_invalid": "受信メールアドレスの形式が無効です",
   "notification.delivery_notice_withdrawn": "メッセージは無効化または削除されています",
+  "notification.delivery_payload_unreadable": "チャネル設定または配信内容を復号できないため配信を停止しました。暗号化マスターキーとチャネル設定を確認してから再試行してください",
   "notification.delivery_phone_invalid": "受信携帯電話番号の形式が無効です",
   "notification.delivery_sending_interrupted": "送信プロセスが中断されたか、結果がタイムアウトしました。チャネル側と照合してから対処してください",
   "notification.delivery_status_invalid": "配信ステータスが無効です",

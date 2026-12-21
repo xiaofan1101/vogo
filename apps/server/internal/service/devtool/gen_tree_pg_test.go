@@ -103,6 +103,12 @@ func TestTreeAndExportPostgres(t *testing.T) {
 		if err := service.Delete(ctx, []int64{sibling}); err != nil {
 			return err
 		}
+		// 同时勾选上级和下级一起删：先删下级，不能被上级自己的引用检查挡下。
+		batchParent := create(0, "batch-parent")
+		batchChild := create(batchParent, "batch-child")
+		if err := service.Delete(ctx, []int64{batchParent, batchChild}); err != nil {
+			return fmt.Errorf("deleting a parent together with its child: %w", err)
+		}
 		if err := service.Update(ctx, model.AdminDeptUpdateInput{Id:leaf,AdminDeptCreateInput:model.AdminDeptCreateInput{Pid: sibling, Name: prefix + "leaf"}}); err == nil {
 			return fmt.Errorf("soft-deleted parent accepted")
 		}

@@ -43,14 +43,18 @@ const canViewActivities = computed(() => hasAccessByCodes(['security:oper-log:li
 
 /** 操作对象类型和动作 → 文字键；新出现、还没有文字的动作原样显示编码。 */
 const ACTIVITY_LABEL_KEYS: Record<string, string> = {
+  'tenant:archive': 'archive',
+  'tenant:cancel': 'cancelProvision',
   'tenant:create': 'create',
   'tenant:delete': 'delete',
   'tenant:maintenance': 'maintenance',
   'tenant:update': 'update',
   'tenant:quota': 'quota',
   'tenant:renew': 'renew',
+  'tenant:retry': 'retryProvision',
   'tenant:reset-admin-password': 'resetAdminPassword',
   'tenant:status': 'status',
+  'tenant_backup:create': 'memberProfileRestore',
   'tenant_backup:download': 'backupDownload',
   'tenant_backup:export': 'backupExport',
   'tenant_backup:restore': 'backupRestore',
@@ -65,12 +69,19 @@ const statusMap = computed<Record<number, { color: string; text: string }>>(() =
   1: { color: 'green', text: $t('tenant.common.enabled') },
   2: { color: 'red', text: $t('tenant.common.disabled') },
   3: { color: 'orange', text: $t('tenant.status.expired') },
-  4: { color: 'gold', text: $t('tenant.status.grace') },
 }));
 
 const EMPTY = '\u2014';
 
 /** Remaining days until expiry; undefined when the tenant never expires. */
+// 能不能手动启停：和后端同一条规则，平台租户不行，只能在启用、停用之间切换，已过期的租户要先续费。
+const canSwitchStatus = computed(
+  () =>
+    !!detail.value &&
+    detail.value.id !== 'default' &&
+    [1, 2].includes(detail.value.status) &&
+    (remainingDays.value === undefined || remainingDays.value > 0),
+);
 const remainingDays = computed(() => {
   if (!detail.value?.expireAt) return undefined;
   // 后端返回 UTC 的 RFC 3339，dayjs 按其中的偏移读出时刻。
@@ -238,6 +249,7 @@ watch(open, (val) => {
               {{ $t('tenant.common.edit') }}
             </a-button>
             <a-button
+              v-if="canSwitchStatus"
               v-access:code="'tenant:status'"
               :danger="detail.status === 1"
               size="small"

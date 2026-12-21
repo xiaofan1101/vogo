@@ -3,14 +3,13 @@ package kms
 import (
 	"context"
 	"strings"
+	"sync"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	awsconfig "github.com/aws/aws-sdk-go-v2/config"
-	awscredentials "github.com/aws/aws-sdk-go-v2/credentials"
-	"github.com/aws/aws-sdk-go-v2/credentials/stscreds"
+	"github.com/aws/aws-sdk-go-v2/credentials/ec2rolecreds"
+	"github.com/aws/aws-sdk-go-v2/feature/ec2/imds"
 	awskms "github.com/aws/aws-sdk-go-v2/service/kms"
 	awstypes "github.com/aws/aws-sdk-go-v2/service/kms/types"
-	awssts "github.com/aws/aws-sdk-go-v2/service/sts"
 )
 
 // AWSRegionFromARN 从 AWS KMS 密钥 ARN（arn:aws:kms:<region>:<account>:key/<id>）取出区域；不是 ARN 返回空。
@@ -23,10 +22,7 @@ func AWSRegionFromARN(keyID string) string {
 }
 
 func decryptAWS(ctx context.Context, config Config, ciphertext []byte) ([]byte, error) {
-	awsCfg, err := loadAWSKMSConfig(ctx, config)
-	if err != nil {
-		return nil, err
-	}
+	awsCfg := loadAWSKMSConfig(config)
 	client := awskms.NewFromConfig(awsCfg, func(options *awskms.Options) {
 		if config.Endpoint != "" {
 			options.BaseEndpoint = aws.String(config.Endpoint)
@@ -46,47 +42,27 @@ func decryptAWS(ctx context.Context, config Config, ciphertext []byte) ([]byte, 
 	return result.Plaintext, nil
 }
 
-func loadAWSKMSConfig(ctx context.Context, config Config) (aws.Config, error) {
-	loadOptions := []func(*awsconfig.LoadOptions) error{awsconfig.WithRegion(config.Region)}
-	method := normalizedAuthMethod(config.AuthMethod)
-	switch method {
-	case "static":
-		loadOptions = append(loadOptions, awsconfig.WithCredentialsProvider(awscredentials.NewStaticCredentialsProvider(
-			config.Auth["accessKeyId"], config.Auth["secretAccessKey"], config.Auth["sessionToken"],
-		)))
-	case "profile":
-		loadOptions = append(loadOptions, awsconfig.WithSharedConfigProfile(config.Auth["profile"]))
+// awsInstanceMetadataEndpoint 是 EC2 实例元数据服务的固定地址。
+const awsInstanceMetadataEndpoint = "http://169.254.169.254"
+
+// awsInstanceRoleCredentials 是云服务器实例角色凭据：只从实例元数据服务取，不读环境变量和本机凭据文件
+// （Server 的启动项只在 config.<环境>.yaml，见后端开发规范）。全进程共用一份，临时凭据快过期时自动换新。
+var awsInstanceRoleCredentials = sync.OnceValue(func() aws.CredentialsProvider {
+	client := imds.New(imds.Options{ClientEnableState: imds.ClientEnabled, Endpoint: awsInstanceMetadataEndpoint})
+	return aws.NewCredentialsCache(ec2rolecreds.New(func(options *ec2rolecreds.Options) { options.Client = client }))
+})
+
+// loadAWSKMSConfig 用实例角色访问 AWS KMS；区域没填时从密钥 ARN 里取。
+func loadAWSKMSConfig(config Config) aws.Config {
+	region := config.Region
+	if region == "" {
+		region = AWSRegionFromARN(config.KeyID)
 	}
-	awsConfig, err := awsconfig.LoadDefaultConfig(ctx, loadOptions...)
-	if err != nil {
-		return aws.Config{}, err
-	}
-	switch method {
-	case "web_identity":
-		provider := stscreds.NewWebIdentityRoleProvider(
-			awssts.NewFromConfig(awsConfig), config.Auth["roleArn"], stscreds.IdentityTokenFile(config.Auth["tokenFilePath"]),
-			func(options *stscreds.WebIdentityRoleOptions) {
-				options.RoleSessionName = config.Auth["roleSessionName"]
-			},
-		)
-		awsConfig.Credentials = aws.NewCredentialsCache(provider)
-	case "assume_role":
-		provider := stscreds.NewAssumeRoleProvider(awssts.NewFromConfig(awsConfig), config.Auth["roleArn"], func(options *stscreds.AssumeRoleOptions) {
-			options.RoleSessionName = config.Auth["roleSessionName"]
-			if externalID := strings.TrimSpace(config.Auth["externalId"]); externalID != "" {
-				options.ExternalID = aws.String(externalID)
-			}
-		})
-		awsConfig.Credentials = aws.NewCredentialsCache(provider)
-	}
-	return awsConfig, nil
+	return aws.Config{Region: region, Credentials: awsInstanceRoleCredentials()}
 }
 
 func encryptAWS(ctx context.Context, config Config, plaintext []byte) ([]byte, error) {
-	awsCfg, err := loadAWSKMSConfig(ctx, config)
-	if err != nil {
-		return nil, err
-	}
+	awsCfg := loadAWSKMSConfig(config)
 	client := awskms.NewFromConfig(awsCfg, func(options *awskms.Options) {
 		if config.Endpoint != "" {
 			options.BaseEndpoint = aws.String(config.Endpoint)

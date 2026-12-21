@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import { getLegalDocumentApi } from '../api';
 import SafeMarkdown from '../components/SafeMarkdown.vue';
 import { copy, interpolate } from '../copy';
+import { portalLanguage } from '../locales/language';
 import { usePageMeta } from '../site/page-meta';
 
 defineOptions({ name: 'PortalLegalPage' });
@@ -14,9 +15,9 @@ const props = defineProps<{ kind: LegalKind }>();
 
 const legal = ref<LegalDocument>();
 const failed = ref(false);
-// 版本是正文的最后修改时间（UTC），按浏览器所在时区显示日期。
+// 版本是正文的最后修改时间（UTC），按浏览器所在时区显示日期，日期写法跟门户语言（不跟浏览器的区域设置）。
 const updatedAt = computed(() =>
-  legal.value ? new Date(legal.value.version).toLocaleDateString() : '',
+  legal.value ? new Date(legal.value.version).toLocaleDateString(portalLanguage) : '',
 );
 
 usePageMeta(() => ({

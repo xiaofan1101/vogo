@@ -174,3 +174,18 @@ func TestTenantExportsRequireEveryPermissionPostgres(t *testing.T) {
 		}
 	}
 }
+
+// 任务列表按调度类型筛选后导出：页面提交的筛选键是 triggerType（和列表接口一致），导出要接受它，不能报字段不支持。
+func TestJobExportAcceptsTheTriggerTypeFilterPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		req, err := exportActor(ctx, tx, f, append([]string{"system:export:create"}, exportTypePermissions["job"]...))
+		if err != nil {
+			return err
+		}
+		req.ExportType, req.Query = "job", map[string]any{"triggerType": "cron"}
+		if _, _, err := New().Preview(ctx, req); err != nil {
+			return fmt.Errorf("previewing a job export filtered by trigger type: %w", err)
+		}
+		return nil
+	})
+}

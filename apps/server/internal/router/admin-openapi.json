@@ -14120,8 +14120,7 @@
           "channels",
           "comparator",
           "metric",
-          "name",
-          "receivers"
+          "name"
         ],
         "type": "object"
       },
@@ -14384,6 +14383,9 @@
             "minimum": 1,
             "type": "integer"
           },
+          "keepReceivers": {
+            "type": "boolean"
+          },
           "metric": {
             "maxLength": 64,
             "type": "string"
@@ -14433,8 +14435,7 @@
           "comparator",
           "id",
           "metric",
-          "name",
-          "receivers"
+          "name"
         ],
         "type": "object"
       },
@@ -26789,6 +26790,9 @@
           "tenantId": {
             "type": "string"
           },
+          "tenantName": {
+            "type": "string"
+          },
           "type": {
             "type": "string"
           }
@@ -26887,6 +26891,9 @@
       },
       "vogo.api.admin.tenant.dataexport.v1.GetListRes": {
         "properties": {
+          "hasUnfinished": {
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/vogo.api.admin.tenant.dataexport.v1.Item"
@@ -28039,11 +28046,11 @@
             "type": "integer"
           },
           "graceEndsAt": {
-            "description": "宽限期结束时间，只在宽限期返回",
+            "description": "宽限期结束时间（到期时间加宽限天数，过后停用），只在已过期时返回",
             "type": "string"
           },
           "lifecycle": {
-            "description": "active 正常、expiring 即将到期（7 天内）、expired 已过期、grace 宽限期、disabled 已停用",
+            "description": "active 正常、expiring 即将到期（7 天内）、expired 已过期（只读）、disabled 已停用",
             "type": "string"
           },
           "modules": {
@@ -28812,9 +28819,7 @@
           "status": {
             "enum": [
               1,
-              2,
-              3,
-              4
+              2
             ],
             "format": "int32",
             "type": "integer"
@@ -38913,7 +38918,7 @@
         "tags": [
           "配置中心"
         ],
-        "x-permission": "config-center:app:list",
+        "x-permission": "config-center:app:list,config-center:release:list,config-center:instance:list",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
       }
@@ -39734,7 +39739,7 @@
         "tags": [
           "配置中心"
         ],
-        "x-permission": "config-center:app:list",
+        "x-permission": "config-center:app:list,config-center:release:list,config-center:instance:list",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
       }
@@ -41104,7 +41109,7 @@
         "tags": [
           "配置中心"
         ],
-        "x-permission": "config-center:shared:manage",
+        "x-permission": "config-center:shared:manage,config-center:item:list",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
       }
@@ -85478,6 +85483,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -85489,6 +85514,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "注销会员账号",
         "tags": [
           "会员认证"
@@ -85615,6 +85645,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -85626,6 +85676,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "获取资金流水",
         "tags": [
           "会员中心"
@@ -85671,6 +85726,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -85682,6 +85757,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "会员签到",
         "tags": [
           "会员中心"
@@ -85727,6 +85807,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -85738,6 +85838,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "获取签到状态",
         "tags": [
           "会员中心"
@@ -85793,6 +85898,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -85804,6 +85929,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "验证新邮箱并更换",
         "tags": [
           "会员认证"
@@ -85859,6 +85989,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -85870,6 +86020,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "向新邮箱发送验证码",
         "tags": [
           "会员认证"
@@ -85925,6 +86080,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -85936,6 +86111,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "解除邮箱",
         "tags": [
           "会员认证"
@@ -86310,6 +86490,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -86321,6 +86521,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "获取会员菜单",
         "tags": [
           "会员中心"
@@ -86366,6 +86571,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -86377,6 +86602,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "本人二次验证状态",
         "tags": [
           "会员认证"
@@ -86432,6 +86662,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -86443,6 +86693,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "关闭二次验证",
         "tags": [
           "会员认证"
@@ -86498,6 +86753,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -86509,6 +86784,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "确认开启二次验证",
         "tags": [
           "会员认证"
@@ -86564,6 +86844,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -86575,6 +86875,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "重新生成二次验证恢复码",
         "tags": [
           "会员认证"
@@ -86620,6 +86925,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -86631,6 +86956,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "开始绑定二次验证",
         "tags": [
           "会员认证"
@@ -86767,6 +87097,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -86778,6 +87128,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "获取会员通知",
         "tags": [
           "会员中心"
@@ -86832,6 +87187,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -86843,6 +87218,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "标记会员通知已读",
         "tags": [
           "会员中心"
@@ -87661,6 +88041,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -87672,6 +88072,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "修改会员密码",
         "tags": [
           "会员中心"
@@ -88305,6 +88710,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -88316,6 +88741,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "获取积分流水",
         "tags": [
           "会员中心"
@@ -88451,6 +88881,26 @@
             },
             "description": "请求参数或业务校验失败"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -88462,6 +88912,11 @@
             "description": "服务器内部错误"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "更新会员资料（邮箱在账号安全里用验证码更换）",
         "tags": [
           "会员中心"

@@ -30,6 +30,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 	"vogo/utility/viewtime"
@@ -128,6 +129,9 @@ func (s *Service) Create(ctx context.Context, in model.LogForwardTargetCreateInp
 	if err != nil {
 		return 0, err
 	}
+	if err := requireForwardableLogs(ctx, platform, in.LogTypes); err != nil {
+		return 0, err
+	}
 	var saved entity.LogForwardTarget
 	err = tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 
@@ -169,6 +173,9 @@ func (s *Service) Update(ctx context.Context, in model.LogForwardTargetUpdateInp
 	if err != nil {
 		return 0, err
 	}
+	if err := requireForwardableLogs(ctx, platform, in.LogTypes); err != nil {
+		return 0, err
+	}
 	var (
 		saved     entity.LogForwardTarget
 		before    *entity.LogForwardTarget
@@ -204,7 +211,9 @@ func (s *Service) Update(ctx context.Context, in model.LogForwardTargetUpdateInp
 			return nameTaken(err)
 		}
 		if before.Enabled && !in.Enabled {
-			stoppedAt = forwardedTenants(ctx, *before)
+			if stoppedAt, err = forwardedTenants(ctx, tx, *before); err != nil {
+				return err
+			}
 		}
 		var err2 error
 		saved, err2 = loadTargetTx(ctx, tx, tenantID, id)
@@ -246,14 +255,19 @@ func (s *Service) BatchSetEnabled(ctx context.Context, ids []int64, enabled bool
 			if ch.before.Enabled == enabled {
 				continue
 			}
+			if enabled {
+				if err := requireForwardableLogs(ctx, isPlatform(ctx), jsonStrings(ch.before.LogTypes)); err != nil {
+					return err
+				}
+			}
 			data := do.LogForwardTarget{Enabled: enabled, Revision: ch.before.Revision + 1, UpdatedBy: bizctx.UserID(ctx)}
 			if enabled {
 				data.EffectiveFrom = gtime.Now()
 				if err := deleteCursorsTx(ctx, tx, ch.before, nil); err != nil {
 					return err
 				}
-			} else {
-				ch.stoppedAt = forwardedTenants(ctx, ch.before)
+			} else if ch.stoppedAt, err = forwardedTenants(ctx, tx, ch.before); err != nil {
+				return err
 			}
 			if _, err := dao.LogForwardTarget.Ctx(ctx).TX(tx).Where(do.LogForwardTarget{Id: id, TenantId: tenantID}).Data(data).Update(); err != nil {
 				return err
@@ -296,7 +310,9 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 			return err
 		}
 		if before.Enabled {
-			stoppedAt = forwardedTenants(ctx, before)
+			if stoppedAt, err = forwardedTenants(ctx, tx, before); err != nil {
+				return err
+			}
 		}
 		if err := deleteCursorsTx(ctx, tx, before, nil); err != nil {
 			return err
@@ -339,6 +355,9 @@ func (s *Service) Resend(ctx context.Context, in model.LogForwardResendInput) er
 		}
 		if len(types) == 0 {
 			types = jsonStrings(target.LogTypes)
+		}
+		if err := requireForwardableLogs(ctx, isPlatform(ctx), types); err != nil {
+			return err
 		}
 		if err := rewindCursorsTx(ctx, tx, target, types, from); err != nil {
 			return err
@@ -383,6 +402,46 @@ func (s *Service) Test(ctx context.Context, id int64) error {
 		Fields: map[string]any{"message": i18n.Text(i18n.Default, "logforward.test_message", nil), "target": target.Name}}
 	if err := sender.Send(sendCtx, []forward.Event{event}); err != nil {
 		return sendFailed(ctx, err)
+	}
+	return nil
+}
+
+// logTypeViewCodes 是每种日志的查看权限码（运行日志只有平台目标能选，不在这里）。
+var logTypeViewCodes = map[forward.LogType]string{
+	forward.Operation:   "security:oper-log:list",
+	forward.AdminLogin:  "security:login-log:list",
+	forward.MemberLogin: "member:login-log:list",
+	forward.Cron:        "system:cron:log-list",
+	forward.SMS:         "sms:log:list",
+	forward.Job:         "job-center:execution:list",
+}
+
+// requireForwardableLogs 要求租户目标只外发操作人自己能看的日志：保存、启用、重新发送时，所选的每种日志都要有查看权限，
+// 数据范围还要是「全部数据」，因为外发的是本租户的全部日志，不按部门裁剪。只有外发管理权限、看不到这些日志的人不能借外发拿到它们。
+// 平台目标不受这条限制（可以外发全部租户的日志），改为通知被外发的租户管理员（notify.go）。
+func requireForwardableLogs(ctx context.Context, platform bool, logTypes []string) error {
+	if platform {
+		return nil
+	}
+	for _, logType := range logTypes {
+		code, ok := logTypeViewCodes[forward.LogType(logType)]
+		if !ok {
+			continue
+		}
+		allowed, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return inputerror.New(consts.CodeNoPermission, "logforward.log_type_forbidden", i18n.Params{"type": i18n.M("logforward.types." + logType)})
+		}
+	}
+	scope, err := systemaccess.CurrentDataScope(ctx)
+	if err != nil {
+		return err
+	}
+	if scope.Scope != systemaccess.DataScopeAll {
+		return inputerror.New(consts.CodeNoPermission, "logforward.full_data_scope_required")
 	}
 	return nil
 }
@@ -558,16 +617,9 @@ func targetAudit(target *entity.LogForwardTarget) map[string]any {
 
 // deleteCursorsTx 删除目标的发送进度（types 为空表示全部种类）。进度按日志所属租户隔离：平台目标逐个租户删。
 func deleteCursorsTx(ctx context.Context, tx gdb.TX, target entity.LogForwardTarget, types []string) error {
-	tenants := []string{target.TenantId}
-	if target.TenantId == consts.DefaultTenantId {
-		scopes, err := tenancy.ListTenantScopes(ctx, false)
-		if err != nil {
-			return err
-		}
-		tenants = tenants[:0]
-		for _, scope := range scopes {
-			tenants = append(tenants, scope.Id)
-		}
+	tenants, err := cursorTenants(ctx, target, false)
+	if err != nil {
+		return err
 	}
 	for _, tenant := range tenants {
 		if err := withTenantScopeTx(ctx, tx, tenant, func() error {
@@ -587,18 +639,9 @@ func deleteCursorsTx(ctx context.Context, tx gdb.TX, target entity.LogForwardTar
 // rewindCursorsTx 把目标在所选日志种类上的发送进度退回到 from：进度本来就更早（中间还有没发出的）时不动，
 // 免得跳过积压。没有进度的按开始外发时间算。平台目标逐个覆盖的租户处理。
 func rewindCursorsTx(ctx context.Context, tx gdb.TX, target entity.LogForwardTarget, types []string, from time.Time) error {
-	tenants := []string{target.TenantId}
-	if target.TenantId == consts.DefaultTenantId {
-		scopes, err := tenancy.ListTenantScopes(ctx, false)
-		if err != nil {
-			return err
-		}
-		tenants = tenants[:0]
-		for _, scope := range scopes {
-			if covers(target, scope.Id) {
-				tenants = append(tenants, scope.Id)
-			}
-		}
+	tenants, err := cursorTenants(ctx, target, true)
+	if err != nil {
+		return err
 	}
 	for _, tenant := range tenants {
 		err := withTenantScopeTx(ctx, tx, tenant, func() error {
@@ -630,6 +673,42 @@ func rewindCursorsTx(ctx context.Context, tx gdb.TX, target entity.LogForwardTar
 	return nil
 }
 
+// maxListedMaintenanceTenants 是提示里最多列出的维护中租户个数。
+const maxListedMaintenanceTenants = 5
+
+// cursorTenants 返回要改这个目标发送进度的租户：租户目标只有自己；平台目标是全部租户（onlyCovered 时只要租户范围覆盖的）。
+// 其中有维护中的租户时拒绝：维护中的租户可能正在恢复数据，恢复事务锁着发送进度，这次请求会一直等到恢复结束；
+// 也不能跳过它，否则重新启用后它会补发停用期间的日志，重新发送也会漏掉它。维护结束后再操作。
+func cursorTenants(ctx context.Context, target entity.LogForwardTarget, onlyCovered bool) ([]string, error) {
+	if target.TenantId != consts.DefaultTenantId {
+		return []string{target.TenantId}, nil
+	}
+	scopes, err := tenancy.ListTenantScopes(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	maintenance, err := tenancy.LoadMaintenanceTenants(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tenants := make([]string, 0, len(scopes))
+	var blocked []string
+	for _, scope := range scopes {
+		if onlyCovered && !covers(target, scope.Id) {
+			continue
+		}
+		if maintenance.Has(scope.Id) {
+			blocked = append(blocked, scope.Id)
+		}
+		tenants = append(tenants, scope.Id)
+	}
+	if len(blocked) > 0 {
+		listed := blocked[:min(len(blocked), maxListedMaintenanceTenants)]
+		return nil, inputerror.Invalid("logforward.tenants_in_maintenance", i18n.Params{"tenants": strings.Join(listed, ", "), "count": len(blocked)})
+	}
+	return tenants, nil
+}
+
 // withTenantScopeTx 在同一事务里临时切到另一个租户的数据范围，做完再切回来。
 func withTenantScopeTx(ctx context.Context, tx gdb.TX, tenant string, fn func() error) error {
 	current := bizctx.TenantID(ctx)
@@ -648,7 +727,7 @@ func withTenantScopeTx(ctx context.Context, tx gdb.TX, tenant string, fn func() 
 
 // targetsChanged 通知推送程序重新读取外发目标。
 func targetsChanged(ctx context.Context) {
-	if _, err := g.Redis().Do(ctx, "INCR", targetsVersionKey); err != nil {
+	if _, err := g.Redis().Do(ctx, "EVAL", `redis.call('INCR',KEYS[1]) redis.call('PEXPIRE',KEYS[1],ARGV[1]) return 1`, 1, targetsVersionKey, targetsVersionTTL.Milliseconds()); err != nil {
 		g.Log().Warningf(ctx, "通知日志外发目标变化失败 error=%s", safelog.DiagnosticError(err))
 	}
 }

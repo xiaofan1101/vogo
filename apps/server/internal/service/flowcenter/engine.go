@@ -3,6 +3,7 @@ package flowcenter
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -106,6 +107,10 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 		i := entity.FlowInstance{Id: id, TenantId: tenant, DefinitionId: d.Id, VersionId: v.Id, Version: v.Version, FlowName: v.Name, Number: "FLOW" + time.Now().UTC().Format("20060102") + "-" + strconv.FormatInt(id, 10), Title: strings.TrimSpace(in.Title), InitiatorId: actor, InitiatorName: userName(u), DeptId: u.DeptId, BusinessKey: in.BusinessKey, Priority: in.Priority, Status: "running", Round: 1, Revision: 1, ConfigSnapshot: v.Config, FormData: gjson.New(in.FormData)}
 		_, e = dao.FlowInstance.Ctx(ctx).TX(tx).Data(do.FlowInstance{Id: i.Id, TenantId: tenant, DefinitionId: i.DefinitionId, VersionId: i.VersionId, Version: i.Version, FlowName: i.FlowName, Number: i.Number, Title: i.Title, InitiatorId: actor, InitiatorName: i.InitiatorName, DeptId: i.DeptId, BusinessKey: i.BusinessKey, RequestKey: in.RequestKey, RequestHash: hash, Priority: i.Priority, FormData: i.FormData, ConfigSnapshot: i.ConfigSnapshot}).Insert()
 		if e != nil {
+			// 两个人同时为同一业务编号发起：前面的检查都看不到对方，后写入的一方撞上「进行中业务编号唯一」索引。
+			if uniqueConstraint(e) == flowInstanceBusinessActiveIndex {
+				return invalid("flow.business_key_in_progress")
+			}
 			return e
 		}
 		if e = eventTx(ctx, tx, i, 0, "start", "", nil, in.RequestKey, hash); e != nil {
@@ -159,6 +164,14 @@ func recipientsTx(ctx context.Context, tx gdb.TX, step fm.Step, initiator int64)
 	// Explicitly assigned missing users block the node; a role resolves its current active members.
 	if step.AssigneeType != "roles" && len(users) != len(ids) {
 		return nil, nil
+	}
+	// 发起人不能审批自己的申请：审批节点按角色或指定用户分到发起人时跳过他；跳过后节点没人就阻塞，
+	// 和找不到处理人时一样由管理员处理。抄送节点照常抄送给发起人。
+	if step.Kind == "approval" {
+		users = slices.DeleteFunc(users, func(u entity.AdminUser) bool { return u.Id == initiator })
+		if len(users) == 0 {
+			return nil, nil
+		}
 	}
 	out := []recipient{}
 	seen := map[int64]bool{}

@@ -73,6 +73,21 @@ func TestDataExportIsIsolatedBetweenTenantsPostgres(t *testing.T) {
 	requireErrorContains(t, err, "数据导出不存在")
 }
 
+// 用原租户号重新开通后（租户行重新创建），旧租户留下的导出包新租户看不到、下载不了，也不挡新租户发起导出。
+func TestDataExportHidesExportsOfAnEarlierTenantWithTheSameIdPostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
+	id := dataExportCreate(t, owner)
+	f.runQueuedExport(t, id)
+	f.exec(t, "UPDATE public.tenant SET created_at = NOW() + INTERVAL '1 second' WHERE id = $1", f.tenant)
+
+	if got := dataExportList(t, owner); got.Total != 0 || len(got.Items) != 0 {
+		t.Fatalf("a re-provisioned tenant must not list the earlier tenant's export, got %+v", got)
+	}
+	_, err := NewTenantDataExportService().Download(owner, id)
+	requireErrorContains(t, err, "数据导出不存在")
+}
+
 // 三个接口在服务里各自复核按钮权限，不只依赖路由中间件。
 func TestDataExportRequiresItsPermissionCodesPostgres(t *testing.T) {
 	f := newDataExportFixture(t)
@@ -110,6 +125,9 @@ func TestDataExportAllowsOneUnfinishedExportPerTenantPostgres(t *testing.T) {
 	f := newDataExportFixture(t)
 	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
 	id := dataExportCreate(t, owner)
+	if got := dataExportList(t, owner); !got.HasUnfinished {
+		t.Fatalf("the list must report the unfinished export, got %+v", got)
+	}
 	_, err := NewTenantDataExportService().Create(owner)
 	requireErrorContains(t, err, "已有进行中的数据导出")
 	_, err = insertSecondDataExportRecord(f, f.tenant)
@@ -117,6 +135,9 @@ func TestDataExportAllowsOneUnfinishedExportPerTenantPostgres(t *testing.T) {
 		t.Fatal("the unique index must reject a second unfinished export of the same tenant")
 	}
 	f.runQueuedExport(t, id)
+	if got := dataExportList(t, owner); got.HasUnfinished {
+		t.Fatalf("no export is unfinished after it ran, got %+v", got)
+	}
 	dataExportCreate(t, owner)
 }
 

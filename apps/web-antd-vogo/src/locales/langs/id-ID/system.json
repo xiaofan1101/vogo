@@ -597,7 +597,6 @@
       "active": "Normal",
       "expiring": "Segera kedaluwarsa",
       "expired": "Kedaluwarsa (hanya-baca)",
-      "grace": "Masa tenggang (hanya-baca)",
       "disabled": "Nonaktif"
     },
     "readOnlyHint": "Tenant saat ini dalam mode hanya-baca; Anda hanya dapat melihat data, mengekspor semua data, dan mengajukan perpanjangan. Akses normal pulih setelah platform mengonfirmasi penerimaan pembayaran.",

@@ -47,7 +47,6 @@ const lifecycleColors: Record<SubscriptionApi.Lifecycle, string> = {
   disabled: 'red',
   expired: 'red',
   expiring: 'orange',
-  grace: 'gold',
 };
 
 const orderStatusMap = computed<Record<number, { color: string; text: string }>>(() => ({

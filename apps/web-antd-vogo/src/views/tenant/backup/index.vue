@@ -44,10 +44,12 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
 
 const loading = ref(false);
 const items = ref<TenantBackupApi.Item[]>([]);
+// 租户下拉按名称远程搜索，每次最多列 TENANT_SEARCH_SIZE 个：一次拉全部租户时，超过列表接口上限的租户选不到。
+// 搜索失败（例如没有租户列表权限）不影响备份列表，列表里的租户名称由备份列表接口带出。
+const TENANT_SEARCH_SIZE = 20;
 const tenantOptions = ref<TenantApi.Item[]>([]);
-const tenantNameMap = computed(
-  () => new Map(tenantOptions.value.map((tenant) => [tenant.id, tenant.name])),
-);
+const tenantSearching = ref(false);
+let tenantSearchVersion = 0;
 const pagination = reactive({
   current: 1,
   pageSize: 10,
@@ -122,9 +124,21 @@ function formatSize(size: number): string {
   return `${size} B`;
 }
 
-async function loadTenants() {
-  const res = await getTenantListApi({ page: 1, pageSize: 1000 });
-  tenantOptions.value = res.items;
+async function searchTenants(keyword = '') {
+  const version = ++tenantSearchVersion;
+  tenantSearching.value = true;
+  try {
+    const res = await getTenantListApi({
+      name: keyword.trim() || undefined,
+      page: 1,
+      pageSize: TENANT_SEARCH_SIZE,
+    });
+    if (version === tenantSearchVersion) tenantOptions.value = res.items;
+  } catch {
+    // 请求层已提示错误；下拉框保留已有的选项。
+  } finally {
+    if (version === tenantSearchVersion) tenantSearching.value = false;
+  }
 }
 
 async function loadData() {
@@ -194,13 +208,7 @@ async function handleDownload(record: TenantBackupApi.Item) {
 }
 
 onMounted(async () => {
-  // 等选项时表格就显示加载中，免得先闪出空表和「共 0 条」。
-  loading.value = true;
-  try {
-    await loadTenants();
-  } finally {
-    loading.value = false;
-  }
+  void searchTenants();
   await loadData();
 });
 </script>
@@ -214,7 +222,11 @@ onMounted(async () => {
             v-model:value="filters.tenantId"
             :style="{ width: '180px' }"
             allow-clear
+            :filter-option="false"
+            :loading="tenantSearching"
             :placeholder="$t('tenant.backup.selectTenant')"
+            show-search
+            @search="searchTenants"
           >
             <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
               {{ tenant.name }}
@@ -275,7 +287,14 @@ onMounted(async () => {
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'tenantName'">
-          {{ tenantNameMap.get(record.tenantId) || '—' }}
+          {{ record.tenantName || '—' }}
+        </template>
+        <template v-else-if="column.dataIndex === 'type'">
+          {{
+            ['archive', 'manual'].includes(record.type)
+              ? $t(`tenant.backup.types.${record.type}`)
+              : record.type
+          }}
         </template>
         <template v-else-if="column.key === 'fileName'">
           <span class="font-mono text-xs">{{ record.fileName || '—' }}</span>
@@ -345,7 +364,11 @@ onMounted(async () => {
         <a-form-item :label="$t('tenant.common.tenant')" required>
           <a-select
             v-model:value="createForm.tenantId"
+            :filter-option="false"
+            :loading="tenantSearching"
             :placeholder="$t('tenant.backup.selectTenant')"
+            show-search
+            @search="searchTenants"
           >
             <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
               {{ tenant.name }}

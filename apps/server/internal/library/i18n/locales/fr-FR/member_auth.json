@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "Le canal SMS n'est pas disponible pour le moment. Réessayez plus tard.",
   "member_auth.sms_code_invalid_or_expired": "Le code de vérification est incorrect ou a expiré.",
   "member_auth.sms_login_disabled": "La connexion par SMS n'est pas activée sur ce site web.",
+  "member_auth.sms_login_feature": "connexion des membres par SMS",
   "member_auth.sms_rate_limited": "Trop de tentatives de vérification. Réessayez plus tard.",
   "member_auth.sms_request_conflict": "La demande de code de vérification est en conflit avec une autre. Demandez un nouveau code plus tard.",
   "member_auth.unknown_member_site": "Ce site web n'a pas pu être identifié. Vérifiez l'adresse."

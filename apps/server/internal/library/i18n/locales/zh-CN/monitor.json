@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "告警接收人格式无效",
   "monitor.receiver_required": "告警接收人不能为空",
   "monitor.receiver_too_long": "告警接收人不能超过2048个字符",
+  "monitor.receiver_user_unavailable": "接收用户不存在或已停用",
   "monitor.receivers_too_many": "每条告警规则最多20个接收人",
   "monitor.redis_unavailable": "Redis 连接失败",
   "monitor.rule_ids_required": "请选择告警规则",

@@ -163,6 +163,15 @@ func (s *Service) StartMigration(ctx context.Context, sourceId, targetId int64) 
 	id := snowflake.GenID()
 	// 目标随迁移开始标为已使用，之后不能删除或修改存储位置。
 	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 锁住源配置再查一次是不是默认：设默认（SetDefault）也先锁这一行、再数正在运行的迁移，
+		// 两边同时操作时按锁排队，不会出现「源配置成了默认、新上传写进去，迁移却还在跑」。
+		locked, err := loadStorageConfigTx(ctx, tx, sourceId)
+		if err != nil {
+			return err
+		}
+		if locked.IsDefault {
+			return inputerror.Invalid("storage.migration_source_is_default")
+		}
 		if _, err := pgmodel.PublicTX(ctx, tx, dao.SysStorageMigration).Data(do.SysStorageMigration{
 			Id: id, SourceConfigId: sourceId, TargetConfigId: targetId, Status: storageMigrationRunning,
 			TotalCount: total, CreatedBy: bizctx.UserID(ctx),

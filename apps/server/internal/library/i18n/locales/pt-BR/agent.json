@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "O tipo de mensagem do Agent de tarefas não é compatível.",
   "agent.template_target_read_failed": "Falha ao ler o modelo de Agent para {target}. Verifique o diretório de modelos do servidor, as permissões de arquivo e a integridade do modelo.",
   "agent.template_target_unavailable": "O modelo de Agent para {target} ainda não foi implantado ou está indisponível. Primeiro compile e envie o modelo para esse destino.",
-  "agent.template_target_unreadable": "O modelo de Agent para {target} ainda não foi implantado ou não pode ser lido. Verifique o diretório de modelos do servidor, as permissões de arquivo e a integridade do modelo.",
   "agent.tenant_context_missing": "O contexto do locatário está ausente.",
   "agent.tenant_not_found": "O locatário não existe.",
   "agent.tenant_required": "Selecione um locatário.",

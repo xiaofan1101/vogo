@@ -123,8 +123,8 @@
     "keyVersion": "Anahtar sürümü",
     "keyVersionRequired": "Lütfen anahtar sürümünü girin",
     "endpoint": "Özel veya iç ağ adresi",
-    "endpointHint": "İsteğe bağlı: bulut sağlayıcının özel KMS'sini veya iç ağ adresini kullanıyorsanız girin; https:// ile başlamalıdır",
-    "kmsCredentialHint": "Erişim kimlik bilgileri bulut sunucusunun rolünü (RAM rolü, IAM rolü vb.) veya ilgili SDK'nın standart ortam değişkenlerini kullanır; burada girilmez.",
+    "endpointHint": "İsteğe bağlı: resmi varsayılan adresi kullanmak için boş bırakın. Listeden resmi bölgesel, iç ağ veya FIPS adresini seçin ya da https:// ile başlayan özel bir KMS adresi girin",
+    "kmsCredentialHint": "Kimlik bilgileri yalnızca Server'ın çalıştığı bulut sunucusunun örnek rolünden alınır (AWS IAM rolü, Alibaba Cloud RAM rolü, Azure yönetilen kimliği vb.). Burada girilmez ve ortam değişkenlerinden okunmaz.",
     "kmsDeletionProtectionHint": "Lütfen bulut sağlayıcınızda bu anahtar için silme korumasını etkinleştirin: anahtar devre dışı bırakılır veya silinirse onunla şifrelenen verilerin şifresi bir daha asla çözülemez.",
     "fingerprint": "Yerel ana anahtar parmak izi",
     "fingerprintPlaceholder": "Lütfen yerel ana anahtarı seçin",
@@ -231,6 +231,8 @@
       "missingNodes": "Eksik düğümler",
       "unregisteredHint": "Bu anahtar yönetim panelinde oluşturulmadığı için eşitlenemez",
       "empty": "Henüz yerel ana anahtar yok"
-    }
+    },
+    "endpointPlaceholder": "Resmi varsayılan için boş bırakın",
+    "endpointCustomWarning": "Bu, bulut sağlayıcının resmi adresi değil. Kaydetmeden önceki öz test bulut sunucusu rolünün kimlik bilgilerini bu adrese gönderir; güvendiğiniz özel veya iç ağ KMS'si olduğundan emin olun"
   }
 }

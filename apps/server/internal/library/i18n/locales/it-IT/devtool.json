@@ -103,7 +103,7 @@
   "devtool.permission_conflict": "Il codice di autorizzazione {code} è già usato da un altro menu.",
   "devtool.primary_key_missing": "La tabella {table} non ha una chiave primaria. La generazione del codice richiede la chiave primaria (tenant_id, id) con id come colonna bigint, perché il codice generato usa ID snowflake e una chiave che inizia con il tenant scorre solo le righe di quel tenant.",
   "devtool.primary_key_not_tenant_and_id": "La chiave primaria della tabella {table} è {primaryKey}. La generazione del codice richiede la chiave primaria (tenant_id, id) con id come colonna bigint, perché il codice generato usa ID snowflake e una chiave che inizia con il tenant scorre solo le righe di quel tenant.",
-  "devtool.production_disabled": "La generazione del codice non è disponibile in produzione. Generare il codice in un ambiente di sviluppo e distribuirlo con un rilascio.",
+  "devtool.develop_only": "La generazione del codice è disponibile solo in modalità sviluppo (system.mode: develop). Genera il codice in un ambiente di sviluppo e rilascialo con una versione.",
   "devtool.query_column_unsupported": "Il tipo del campo {name} (ad esempio JSON) non può essere usato come condizione di ricerca. Deselezionare la relativa opzione «Cerca».",
   "devtool.query_mode_unsupported": "Il campo {name} non può usare l'operatore di ricerca {mode}. Operatori supportati per questo campo: {modes}.",
   "devtool.record_not_found": "Il record di configurazione non esiste.",

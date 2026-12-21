@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "L'ID della destinazione di sincronizzazione o della voce di configurazione non è valido.",
   "config_center.sync_item_limit": "È possibile sincronizzare al massimo 5000 voci di configurazione alla volta.",
   "config_center.sync_items_partially_not_found": "Alcune voci di configurazione di origine non esistono.",
+  "config_center.sync_namespace_create_forbidden": "L’ambiente di destinazione non ha questo namespace e la sincronizzazione dovrebbe crearlo, ma non hai il permesso di gestire i namespace",
   "config_center.sync_no_items": "Il namespace di origine non ha voci di configurazione da sincronizzare.",
   "config_center.sync_secret_denied": "Le configurazioni selezionate includono configurazioni sensibili. Per sincronizzarle con altri ambienti è necessaria l'autorizzazione «Distribuisci configurazione crittografata».",
   "config_center.sync_strategy_invalid": "La strategia di sincronizzazione deve essere cover o ignore.",

@@ -26,6 +26,11 @@ describe('role permission drafts', () => {
     expect(grantPages(['4'], ['2'], 'read', menus)).toEqual(['1', '2', '3', '4']);
     expect(grantPages([], ['2'], 'read', menus)).toEqual(['1', '2', '3']);
   });
+  it('grants back a menu the role already had even when the operator cannot grant it', () => {
+    // 角色原有页面 5（不可授出）：操作人取消后可以再勾回来；角色原来没有时仍然不能勾。
+    expect(changeMenuGrant(['1'], '5', true, menus, ['1', '5'])).toEqual(['1', '5']);
+    expect(changeMenuGrant(['1'], '5', true, menus)).toEqual(['1']);
+  });
   it('does not grant disabled pages through a batch action', () => {
     expect(grantPages([], ['5'], 'all', menus)).toEqual([]);
   });

@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "同期先または設定項目の ID が無効です",
   "config_center.sync_item_limit": "一度に同期できる設定項目は最大5000件です",
   "config_center.sync_items_partially_not_found": "一部のソース設定項目が存在しません",
+  "config_center.sync_namespace_create_forbidden": "同期先の環境にこのネームスペースがないため作成が必要ですが、ネームスペースを管理する権限がありません",
   "config_center.sync_no_items": "ソース名前空間に同期できる設定項目がありません",
   "config_center.sync_secret_denied": "選択した設定に機密設定が含まれているため、他の環境に同期するには「暗号化設定の配信」権限が必要です",
   "config_center.sync_strategy_invalid": "同期方針は cover または ignore のみ対応しています",

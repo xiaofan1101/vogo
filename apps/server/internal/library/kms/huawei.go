@@ -8,6 +8,7 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
+	huaweicore "github.com/huaweicloud/huaweicloud-sdk-go-v3/core"
 	huaweiauth "github.com/huaweicloud/huaweicloud-sdk-go-v3/core/auth"
 	huaweiprovider "github.com/huaweicloud/huaweicloud-sdk-go-v3/core/auth/provider"
 	huaweiconfig "github.com/huaweicloud/huaweicloud-sdk-go-v3/core/config"
@@ -21,21 +22,7 @@ func decryptHuawei(ctx context.Context, config Config, ciphertext []byte) ([]byt
 	if config.Region == "" && config.Endpoint == "" {
 		return nil, gerror.New("kms.region or kms.endpoint is required for Huawei Cloud KMS")
 	}
-	credential, err := huaweiKMSCredential(config)
-	if err != nil {
-		return nil, err
-	}
-	builder := huaweikms.KmsClientBuilder().WithCredential(credential).WithHttpConfig(huaweiKMSHTTPConfig(ctx))
-	if config.Endpoint != "" {
-		builder.WithRegion(huaweiregion.NewRegion(config.Region, config.Endpoint))
-	} else {
-		kmsRegion, regionErr := huaweikmsregion.SafeValueOf(config.Region)
-		if regionErr != nil {
-			return nil, gerror.Newf("Huawei Cloud KMS region %q is not supported", config.Region)
-		}
-		builder.WithRegion(kmsRegion)
-	}
-	httpClient, err := builder.SafeBuild()
+	httpClient, err := huaweiKMSHTTPClient(ctx, config)
 	if err != nil {
 		return nil, err
 	}
@@ -97,47 +84,41 @@ func huaweiAlgorithm(value string) (*huaweimodel.DecryptDataRequestBodyEncryptio
 	}
 }
 
-func huaweiKMSCredential(config Config) (huaweiauth.ICredential, error) {
-	switch normalizedAuthMethod(config.AuthMethod) {
-	case "static":
-		builder := huaweiauth.NewBasicCredentialsBuilder().WithAk(config.Auth["accessKey"]).WithSk(config.Auth["secretKey"])
-		if token := config.Auth["securityToken"]; token != "" {
-			builder.WithSecurityToken(token)
+// huaweiKMSCredential 用 ECS 实例的委托（实例角色）访问 KMS：临时凭据从实例元数据服务取，
+// 不读 AK/SK 环境变量和本机凭据文件。
+func huaweiKMSCredential() (huaweiauth.ICredential, error) {
+	return huaweiprovider.BasicCredentialMetadataProvider().GetCredentials()
+}
+
+// huaweiKMSHTTPClient 先校验区域、再取实例凭据（要访问元数据服务），区域写错时不用等元数据请求超时；
+// 调用方已取消时直接返回。
+func huaweiKMSHTTPClient(ctx context.Context, config Config) (*huaweicore.HcHttpClient, error) {
+	var kmsRegion *huaweiregion.Region
+	if config.Endpoint != "" {
+		kmsRegion = huaweiregion.NewRegion(config.Region, config.Endpoint)
+	} else {
+		region, err := huaweikmsregion.SafeValueOf(config.Region)
+		if err != nil {
+			return nil, gerror.Newf("Huawei Cloud KMS region %q is not supported", config.Region)
 		}
-		if projectID := config.Auth["projectId"]; projectID != "" {
-			builder.WithProjectId(projectID)
-		}
-		return builder.SafeBuild()
-	case "profile":
-		return huaweiprovider.BasicCredentialProfileProvider().GetCredentials()
-	case "metadata":
-		return huaweiprovider.BasicCredentialMetadataProvider().GetCredentials()
-	case "pod_identity":
-		return huaweiprovider.BasicCredentialPodIdentityProvider().GetCredentials()
-	default:
-		return huaweiprovider.BasicCredentialProviderChain().GetCredentials()
+		kmsRegion = region
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	credential, err := huaweiKMSCredential()
+	if err != nil {
+		return nil, err
+	}
+	return huaweikms.KmsClientBuilder().WithCredential(credential).WithHttpConfig(huaweiKMSHTTPConfig(ctx)).
+		WithRegion(kmsRegion).SafeBuild()
 }
 
 func encryptHuawei(ctx context.Context, config Config, plaintext []byte) ([]byte, error) {
 	if !utf8.Valid(plaintext) {
 		return nil, gerror.New("Huawei Cloud KMS plaintext must be text")
 	}
-	credential, err := huaweiKMSCredential(config)
-	if err != nil {
-		return nil, err
-	}
-	builder := huaweikms.KmsClientBuilder().WithCredential(credential).WithHttpConfig(huaweiKMSHTTPConfig(ctx))
-	if config.Endpoint != "" {
-		builder.WithRegion(huaweiregion.NewRegion(config.Region, config.Endpoint))
-	} else {
-		kmsRegion, regionErr := huaweikmsregion.SafeValueOf(config.Region)
-		if regionErr != nil {
-			return nil, gerror.Newf("Huawei Cloud KMS region %q is not supported", config.Region)
-		}
-		builder.WithRegion(kmsRegion)
-	}
-	httpClient, err := builder.SafeBuild()
+	httpClient, err := huaweiKMSHTTPClient(ctx, config)
 	if err != nil {
 		return nil, err
 	}

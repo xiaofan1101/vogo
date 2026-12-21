@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "Alarm alıcısı biçimi geçersiz.",
   "monitor.receiver_required": "Bir alarm alıcısı girin.",
   "monitor.receiver_too_long": "Alarm alıcısı en fazla 2048 karakter olabilir.",
+  "monitor.receiver_user_unavailable": "Alıcı kullanıcı mevcut değil veya devre dışı.",
   "monitor.receivers_too_many": "Her alarm kuralında en fazla 20 alıcı olabilir.",
   "monitor.redis_unavailable": "Redis bağlantısı kurulamadı.",
   "monitor.rule_ids_required": "Alarm kuralı seçin.",

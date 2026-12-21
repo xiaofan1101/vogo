@@ -23,6 +23,7 @@ import { getUserListApi } from '#/api/system/user';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
+import { useRemoteOptions } from '#/composables/use-remote-options';
 import { $t } from '#/locales';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 import TemplatePreview from '#/views/notification-center/template-preview.vue';
@@ -72,7 +73,20 @@ const templateFields = computed(
 );
 const confirmLoading = ref(false);
 const formRef = ref();
-const userOptions = ref<{ label: string; value: string }[]>([]);
+// 接收用户先列前 100 个，输入关键字再到后端搜：用户多于 100 个时后面的也能选到。
+const userSearch = useRemoteOptions(async (keyword) => {
+  const users = await getUserListApi({
+    page: 1,
+    pageSize: 100,
+    status: 1,
+    username: keyword || undefined,
+  });
+  return users.items.map((user: UserApi.Item) => ({
+    label: `${user.realName || user.username} (${user.username})`,
+    value: user.id,
+  }));
+});
+const userOptions = computed(() => userSearch.optionsWith(formState.value.targetIds ?? []));
 const formState = ref<NoticeApi.EditParams>({
   title: '',
   content: '',
@@ -130,15 +144,8 @@ watch(open, async (val) => {
   // 先按当前记录重置表单再加载选项：选项加载失败（例如没有用户列表权限）时不能保留上一次的内容，
   // 否则「编辑」会不带 id 保存成一条新公告。
   formState.value = noticeFormState(props.record);
-  userOptions.value = [];
   await nextTick();
-  if (canListUsers.value) {
-    const users = await getUserListApi({ page: 1, pageSize: 100, status: 1 });
-    userOptions.value = users.items.map((user: UserApi.Item) => ({
-      label: `${user.realName || user.username} (${user.username})`,
-      value: user.id,
-    }));
-  }
+  if (canListUsers.value) await userSearch.search();
   if (canUseTemplates.value) await loadMessageTemplates();
   if (canSendExternal.value) {
     const templateData = await getNotificationTemplatesApi();
@@ -288,11 +295,13 @@ async function handleOk() {
         >
           <a-select
             v-model:value="formState.targetIds"
+            :filter-option="false"
+            :loading="userSearch.loading.value"
             :options="userOptions"
             mode="multiple"
-            option-filter-prop="label"
             :placeholder="$t('system.texts.selectRecipients')"
             show-search
+            @search="userSearch.search"
           />
         </a-form-item>
       </FormSection>

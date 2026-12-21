@@ -123,8 +123,8 @@
     "keyVersion": "Version de la clé",
     "keyVersionRequired": "Veuillez saisir la version de la clé",
     "endpoint": "Adresse dédiée ou privée",
-    "endpointHint": "Facultatif : à renseigner si vous utilisez un KMS dédié ou une adresse réseau privée du fournisseur cloud ; doit commencer par https://",
-    "kmsCredentialHint": "Les identifiants d'accès proviennent du rôle du serveur cloud (rôle RAM, rôle IAM, etc.) ou des variables d'environnement standard du SDK de chaque fournisseur ; ils ne se saisissent pas ici.",
+    "endpointHint": "Facultatif : laissez vide pour utiliser l’adresse officielle par défaut. Choisissez dans la liste une adresse officielle régionale, réseau privé ou FIPS, ou saisissez l’adresse d’un KMS dédié commençant par https://",
+    "kmsCredentialHint": "Les identifiants proviennent uniquement du rôle d’instance du serveur cloud qui exécute Server (rôle IAM AWS, rôle RAM Alibaba Cloud, identité managée Azure, etc.). Ils ne sont pas saisis ici et ne sont pas lus dans les variables d’environnement.",
     "kmsDeletionProtectionHint": "Activez la protection contre la suppression de cette clé chez votre fournisseur cloud : si la clé est désactivée ou supprimée, les données chiffrées avec elle ne pourront plus jamais être déchiffrées.",
     "fingerprint": "Empreinte de la clé principale locale",
     "fingerprintPlaceholder": "Veuillez sélectionner une clé principale locale",
@@ -231,6 +231,8 @@
       "missingNodes": "Nœuds manquants",
       "unregisteredHint": "Cette clé n'a pas été générée dans la console d'administration et ne peut pas être synchronisée",
       "empty": "Aucune clé maîtresse locale pour l'instant"
-    }
+    },
+    "endpointPlaceholder": "Vide : adresse officielle par défaut",
+    "endpointCustomWarning": "Ce n’est pas une adresse officielle du fournisseur cloud. L’autotest avant enregistrement y envoie les identifiants du rôle du serveur cloud : vérifiez qu’il s’agit d’un KMS dédié ou réseau privé de confiance"
   }
 }

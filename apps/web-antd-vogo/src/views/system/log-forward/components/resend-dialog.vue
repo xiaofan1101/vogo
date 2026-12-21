@@ -10,7 +10,7 @@ import { message } from 'ant-design-vue';
 import { resendLogForwardApi } from '#/api/monitor/log-forward';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
-import { interfaceNow } from '#/utils/interface-time';
+import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 
 import { logTypeLabel } from '../options';
 
@@ -54,15 +54,17 @@ async function submit() {
     message.warning(t('resendFromRequired'));
     return;
   }
-  if (from.value.isAfter(interfaceNow())) {
+  // 选择器给出的是界面上看到的钟点：按界面时区（偏好设置里的时区）理解，再换成带偏移的 RFC3339。
+  // 直接用选择器的值会按浏览器时区算，两者不同时重新发送的起点会差一个时区差。
+  const start = parseInterfaceTime(from.value.format('YYYY-MM-DD HH:mm:ss'));
+  if (start.isAfter(interfaceNow())) {
     message.warning(t('resendFromFuture'));
     return;
   }
   submitting.value = true;
   try {
-    // 按浏览器时区换算成带时区偏移的 RFC3339 时间。
     await resendLogForwardApi({
-      from: from.value.format(),
+      from: start.format(),
       id: props.target.id,
       logTypes: [...logTypes.value],
     });

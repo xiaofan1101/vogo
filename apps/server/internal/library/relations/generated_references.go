@@ -4,9 +4,13 @@ import (
 	"context"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/util/gconv"
+	"github.com/lib/pq"
 
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
@@ -125,4 +129,37 @@ func LockReferenceParentsTx(ctx context.Context, tx gdb.TX, table string, values
 		}
 	}
 	return nil
+}
+
+// BoundReferenceIDsTx 读出记录现在各引用列里的编号（新建、记录不存在时为空）。表名、列名要是生成代码登记过的引用，
+// 列可能是编号、编号数组或 jsonb 数组，统一转成 jsonb 再取。修改记录时据此只检查这次新选的值。
+func BoundReferenceIDsTx(ctx context.Context, tx gdb.TX, table string, recordID int64, columns []string) (map[int64]bool, error) {
+	parts := make([]string, 0, len(columns))
+	for _, column := range columns {
+		if _, ok := TenantRestoreReferenceColumns[table][column]; !ok {
+			return nil, gerror.Newf("reference %s.%s is not registered", table, column)
+		}
+		parts = append(parts, "to_jsonb("+pq.QuoteIdentifier(column)+")")
+	}
+	bound := map[int64]bool{}
+	if recordID <= 0 || len(parts) == 0 {
+		return bound, nil
+	}
+	value, err := tx.Ctx(ctx).GetValue("SELECT jsonb_build_array("+strings.Join(parts, ", ")+") FROM "+pq.QuoteIdentifier(table)+
+		" WHERE tenant_id = $1 AND id = $2", bizctx.TenantID(ctx), recordID)
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range gjson.New(value.String()).Array() {
+		elements, ok := item.([]any)
+		if !ok {
+			elements = []any{item}
+		}
+		for _, element := range elements {
+			if id, err := strconv.ParseInt(gconv.String(element), 10, 64); err == nil && id > 0 {
+				bound[id] = true
+			}
+		}
+	}
+	return bound, nil
 }

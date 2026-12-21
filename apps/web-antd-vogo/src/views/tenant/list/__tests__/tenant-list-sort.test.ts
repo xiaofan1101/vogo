@@ -196,12 +196,11 @@ describe('tenant columns', () => {
     expect(document.querySelector('.ant-table-selection-column')).toBeNull();
     expect(document.body.textContent).not.toContain('operations.common.batchDisable');
   });
-  it('跳过平台、到期及宽限期租户，只在确认后一次提交所选租户并清空勾选', async () => {
+  it('跳过平台和到期租户，只在确认后一次提交所选租户并清空勾选', async () => {
     const items = [
       tenant('default', '平台'),
       { ...tenant('past', '已过期'), expireAt: '2000-01-01T00:00:00Z' },
       { ...tenant('expired', '过期状态'), status: 3 },
-      { ...tenant('grace', '宽限中'), status: 4 },
       tenant('t_a', '甲租户'),
       tenant('t_b', '乙租户'),
     ];
@@ -211,14 +210,14 @@ describe('tenant columns', () => {
     const checks = () => [
       ...document.querySelectorAll<HTMLInputElement>('.ant-table-tbody input[type=checkbox]'),
     ];
-    expect(checks().map((el) => el.disabled)).toEqual([true, true, true, true, false, false]);
+    expect(checks().map((el) => el.disabled)).toEqual([true, true, true, false, false]);
     const button = (label: string) =>
       [...document.querySelectorAll('button')].find((el) => el.textContent?.includes(label))!;
     const disable = button('operations.common.batchDisable');
     expect(disable.disabled).toBe(true);
     document.querySelector<HTMLInputElement>('.ant-table-thead .ant-checkbox-input')!.click();
     await flush();
-    expect(checks().map((el) => el.checked)).toEqual([false, false, false, false, true, true]);
+    expect(checks().map((el) => el.checked)).toEqual([false, false, false, true, true]);
     expect(button('operations.common.batchEnable').disabled).toBe(true);
     expect(button('operations.common.batchDisable').disabled).toBe(false);
     button('operations.common.batchDisable').click();

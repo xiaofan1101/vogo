@@ -49,6 +49,7 @@
   "member_auth.sms_channel_unavailable": "Канал SMS недоступен. Повторите попытку позже.",
   "member_auth.sms_code_invalid_or_expired": "Код неверен или истёк.",
   "member_auth.sms_login_disabled": "Вход по SMS не включён на этом веб-сайте.",
+  "member_auth.sms_login_feature": "вход участников по SMS",
   "member_auth.sms_rate_limited": "Слишком много попыток проверки. Повторите попытку позже.",
   "member_auth.sms_request_conflict": "Запрос кода конфликтует с другим запросом. Запросите новый код позже.",
   "member_auth.unknown_member_site": "Не удалось определить этот веб-сайт. Проверьте адрес."

@@ -8,6 +8,7 @@ import type { TenantApi } from '#/api/tenant/tenant';
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
+import { openWindow } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -266,11 +267,11 @@ function openInvoiceStatus(invoice: CommerceApi.Invoice, status: string) {
 async function handleInvoiceFile(invoice: CommerceApi.Invoice) {
   if (hasAttachmentId(invoice.attachmentId)) {
     const data = await signAttachmentUrlApi(invoice.attachmentId);
-    globalThis.open(data.url, '_blank', 'noopener,noreferrer');
+    openWindow(data.url);
     return;
   }
   if (isWebUrl(invoice.fileUrl)) {
-    globalThis.open(invoice.fileUrl, '_blank', 'noopener,noreferrer');
+    openWindow(invoice.fileUrl);
   }
 }
 

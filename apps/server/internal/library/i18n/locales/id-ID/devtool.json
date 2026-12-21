@@ -103,7 +103,7 @@
   "devtool.permission_conflict": "Kode izin {code} sudah digunakan oleh menu lain.",
   "devtool.primary_key_missing": "Tabel {table} tidak memiliki kunci primer. Pembuatan kode memerlukan kunci primer (tenant_id, id) dengan id berupa kolom bigint, karena kode yang dihasilkan menggunakan ID snowflake dan kunci yang diawali tenant hanya memindai baris tenant tersebut.",
   "devtool.primary_key_not_tenant_and_id": "Kunci primer tabel {table} adalah {primaryKey}. Pembuatan kode memerlukan kunci primer (tenant_id, id) dengan id berupa kolom bigint, karena kode yang dihasilkan menggunakan ID snowflake dan kunci yang diawali tenant hanya memindai baris tenant tersebut.",
-  "devtool.production_disabled": "Pembuatan kode tidak tersedia di lingkungan produksi. Buat kode di lingkungan pengembangan dan kirimkan bersama rilis.",
+  "devtool.develop_only": "Pembuatan kode hanya tersedia dalam mode pengembangan (system.mode: develop). Buat kode di lingkungan pengembangan lalu rilis bersama versinya.",
   "devtool.query_column_unsupported": "Tipe bidang {name} (misalnya JSON) tidak dapat digunakan sebagai kondisi kueri. Hapus centang opsi “Kueri”-nya.",
   "devtool.query_mode_unsupported": "Bidang {name} tidak dapat menggunakan mode kueri {mode}. Mode yang didukung untuk bidang ini: {modes}.",
   "devtool.record_not_found": "Data konfigurasi tidak ada.",

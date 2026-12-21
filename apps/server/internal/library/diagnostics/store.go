@@ -457,15 +457,23 @@ func (s *Store) ReadBundle(ctx context.Context, tenantID, id string) ([]byte, er
 }
 
 // Cleanup 删除创建超过 Retention 的采集（连同结果文件），返回删除的采集数。每个租户分批删除，每批一个事务。
+// 跳过维护中的租户（可能正在恢复数据，恢复事务锁着这些行），维护结束后下一轮再删。
 func (s *Store) Cleanup(ctx context.Context, now time.Time) (int, error) {
 	var tenants []entity.Tenant
 	if err := pgmodel.Public(ctx, dao.Tenant).Fields(dao.Tenant.Columns().Id).Scan(&tenants); err != nil {
+		return 0, err
+	}
+	maintenance, err := tenancy.LoadMaintenanceTenants(ctx)
+	if err != nil {
 		return 0, err
 	}
 	cutoff := gtime.New(now.Add(-Retention))
 	removed := 0
 	var errs []error
 	for _, tenant := range tenants {
+		if maintenance.Has(tenant.Id) {
+			continue
+		}
 		for ctx.Err() == nil {
 			count, err := s.cleanupBatch(ctx, tenant.Id, cutoff)
 			if err != nil {

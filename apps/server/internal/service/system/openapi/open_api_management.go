@@ -357,36 +357,26 @@ func (s *Service) CreateToken(ctx context.Context, in model.OpenAPITokenCreateIn
 	err = ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
 
-		if expiry != nil && !expiry.After(gtime.Now()) && (true) {
+		if expiry != nil && !expiry.After(gtime.Now()) {
 			return managedAPIInvalid("openapi.expires_at_past")
 		}
-		unchangedRevocation := false
 		var role openAPIRoleState
 		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: in.RoleId}).LockUpdate().Scan(&role); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
-		if !unchangedRevocation && (role.Id == 0 || systemaccess.RoleEffectiveStatusAt(time.Now(), role.Status, role.ValidFrom, role.ValidUntil) != systemaccess.AccountEffectiveStatusActive) {
+		if role.Id == 0 || systemaccess.RoleEffectiveStatusAt(time.Now(), role.Status, role.ValidFrom, role.ValidUntil) != systemaccess.AccountEffectiveStatusActive {
 			return managedAPIInvalid("openapi.role_required")
 		}
-		// 需要按操作人的业务权限检查的情形：保存后仍启用（等同于交出 Token 的能力）；新建（明文会交给操作人，
-		// 别人启用后就能用）；改了角色或范围（启用的人看到的是改过的授权）。只停用或改名称、备注不检查，权限不够的人也能撤销。
-		grantChanged := true
-		checkGrant := in.Status == 1 || grantChanged
-		if !unchangedRevocation {
-			if err := validateAPIScopeTx(ctx, tx, tenant, in.OpenAPIScope, "", false, true); err != nil {
-				return err
-			}
-			// 绑定任务的 Token 等同于交出触发该任务的能力，按后台触发同一套规则检查。
-			if checkGrant {
-				if err := authorizeOpenAPIJobScopeTx(ctx, tx, tenant, in.OpenAPIScope, false); err != nil {
-					return err
-				}
-			}
+		// 新建一律按操作人的业务权限检查：明文会交给操作人，别人启用后就能用（修改时的放宽见 UpdateToken）。
+		if err := validateAPIScopeTx(ctx, tx, tenant, in.OpenAPIScope, "", false, true); err != nil {
+			return err
 		}
-		if checkGrant {
-			if err := ensureOpenAPITokenGrantable(ctx, role, in.OpenAPIScope); err != nil {
-				return err
-			}
+		// 绑定任务的 Token 等同于交出触发该任务的能力，按后台触发同一套规则检查。
+		if err := authorizeOpenAPIJobScopeTx(ctx, tx, tenant, in.OpenAPIScope, false); err != nil {
+			return err
+		}
+		if err := ensureOpenAPITokenGrantable(ctx, role, in.OpenAPIScope); err != nil {
+			return err
 		}
 		data := do.OpenApiToken{Name: strings.TrimSpace(in.Name), RoleId: in.RoleId, Status: in.Status, ExpiresAt: expiry, ConfigAppId: in.ConfigAppId, ConfigEnvironmentId: in.ConfigEnvironmentId, NamespaceScopes: gjson.New(in.NamespaceScopes), JobId: in.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
 

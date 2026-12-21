@@ -597,7 +597,6 @@
       "active": "Normal",
       "expiring": "Läuft bald ab",
       "expired": "Abgelaufen (schreibgeschützt)",
-      "grace": "Kulanzzeit (schreibgeschützt)",
       "disabled": "Deaktiviert"
     },
     "readOnlyHint": "Der Mandant ist derzeit schreibgeschützt: Sie können nur Daten anzeigen, alle Daten exportieren und eine Verlängerung beantragen. Nach Bestätigung des Zahlungseingangs durch die Plattform wird der normale Zugriff wiederhergestellt.",

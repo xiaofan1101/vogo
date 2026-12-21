@@ -30,8 +30,9 @@ type Fields struct {
 	ConsecutiveHits int      `json:"consecutiveHits" v:"min:1|max:60#monitor.consecutive_hits_invalid|monitor.consecutive_hits_invalid"`
 	CooldownSeconds int      `json:"cooldownSeconds" v:"min:60|max:604800#monitor.cooldown_too_short|monitor.cooldown_too_long"`
 	Channels        []string `json:"channels" v:"required|max-length:3|foreach|length:0,16#monitor.channel_empty|monitor.channels_too_many||monitor.channel_unsupported"`
-	Receivers       []string `json:"receivers" v:"required|max-length:20|foreach|length:0,2048#monitor.receiver_required|monitor.receivers_too_many||monitor.receiver_too_long"`
-	SilencedUntil   string   `json:"silencedUntil" v:"max-length:40#monitor.silenced_until_invalid"`
-	Status          int      `json:"status" v:"in:1,2#common.status_invalid"`
-	Remark          string   `json:"remark" v:"max-length:1000#monitor.rule_remark_too_long"`
+	// Receivers 新增时必填；修改时 keepReceivers 为 true 可以不填（每个渠道都要有接收人，服务里检查）。
+	Receivers     []string `json:"receivers" v:"max-length:20|foreach|length:0,2048#monitor.receivers_too_many||monitor.receiver_too_long"`
+	SilencedUntil string   `json:"silencedUntil" v:"max-length:40#monitor.silenced_until_invalid"`
+	Status        int      `json:"status" v:"in:1,2#common.status_invalid"`
+	Remark        string   `json:"remark" v:"max-length:1000#monitor.rule_remark_too_long"`
 }

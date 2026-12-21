@@ -7,6 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/encoding/gjson"
 
+	"vogo/internal/consts"
 	"vogo/internal/library/fieldpolicy"
 	systemaccess "vogo/internal/service/system/access"
 )
@@ -115,6 +116,37 @@ func TestExportPermissionCoverage(t *testing.T) {
 		codes := exportTypePermissions[kind]
 		if !slices.Contains(codes, prefix+"list") || !slices.Contains(codes, prefix+"export") {
 			t.Errorf("%s 需要同时持有列表和导出权限", kind)
+		}
+	}
+}
+
+// 平台专属的列表（租户、套餐、订单、支付、退款、发票、合同）只能在平台租户导出，租户即使有了权限码也不行。
+func TestPlatformListsExportOnlyFromThePlatformTenant(t *testing.T) {
+	for kind := range platformExportTypes {
+		if ensureExportTenantAllowed(consts.DefaultTenantId, kind) != nil {
+			t.Errorf("the platform must be able to export %s", kind)
+		}
+		if ensureExportTenantAllowed("acme", kind) == nil {
+			t.Errorf("a tenant must not export %s", kind)
+		}
+	}
+	if ensureExportTenantAllowed("acme", "role") != nil {
+		t.Error("a tenant must still export its own lists")
+	}
+}
+
+// 部门成员导出跟部门成员页面一致：「用户管理」的字段权限隐藏了姓名、部门，导出照样有这些列，按部门筛选也不报无权。
+func TestEmployeeExportIgnoresTheUserFieldPolicyLikeItsPage(t *testing.T) {
+	policy := fieldpolicy.Policy{"system:user.realName": "hidden", "system:user.deptId": "hidden"}
+	resource := fieldpolicy.ExportResources["employee"]
+	for _, column := range []string{"id", "username", "realName", "employmentStatus", "sourceName"} {
+		if !policy.Visible(systemaccess.FieldColumnRef(resource, column)) {
+			t.Errorf("column %s must stay in the employee export", column)
+		}
+	}
+	for key, route := range fieldpolicy.Catalog.Routes {
+		if route.Resource == resource {
+			t.Errorf("route %s must not put the employee export under a field policy", key)
 		}
 	}
 }

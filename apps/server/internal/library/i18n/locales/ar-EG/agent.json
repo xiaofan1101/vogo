@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "نوع رسالة Agent المهام غير مدعوم",
   "agent.template_target_read_failed": "فشل قراءة قالب Agent لـ {target}، يرجى التحقق من مجلد القوالب على الخادم وصلاحيات الملفات وسلامة القالب",
   "agent.template_target_unavailable": "قالب Agent لـ {target} لم يُنشر بعد أو غير متاح، يرجى بناء قالب هذا الهدف ورفعه أولًا",
-  "agent.template_target_unreadable": "قالب Agent لـ {target} لم يُنشر بعد أو غير قابل للقراءة، يرجى التحقق من مجلد القوالب على الخادم وصلاحيات الملفات وسلامة القالب",
   "agent.tenant_context_missing": "سياق المستأجر مفقود",
   "agent.tenant_not_found": "المستأجر غير موجود",
   "agent.tenant_required": "يرجى اختيار المستأجر",

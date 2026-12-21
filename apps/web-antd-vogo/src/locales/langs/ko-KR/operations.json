@@ -175,7 +175,8 @@
       "telemetry_dropped": "삭제된 샘플 수",
       "cron_failed_count": "시스템 작업 실패 횟수",
       "queue_backlog_seconds": "큐 적체 시간(초)"
-    }
+    },
+    "receiverKeepHint": "비워 두면 현재 수신자를 그대로 씁니다. 바꾸려면 모든 수신자를 줄마다 또는 쉼표로 구분해 다시 입력하세요"
   },
   "logForward": {
     "title": "로그 전달",
@@ -581,7 +582,14 @@
     "templateTitle": "SMS 템플릿",
     "variableName": "변수 이름",
     "variableTitle": "SMS 변수",
-    "variablesJson": "변수 JSON"
+    "variablesJson": "변수 JSON",
+    "statuses": {
+      "queued": "대기 중",
+      "sending": "전송 중",
+      "sent": "전송됨",
+      "failed": "전송 실패",
+      "unknown": "결과 알 수 없음"
+    }
   },
   "docs": {
     "addCategory": "문서 분류 추가",

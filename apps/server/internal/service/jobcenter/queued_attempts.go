@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
@@ -42,10 +43,38 @@ func agentCanClaimCondition(onlineSince time.Time) (string, []any) {
 }
 
 // nodeHasScriptCondition 是“节点 alias 能运行执行 e 的脚本”：http 任务不需要脚本；python、go 任务要求节点注册时报的
-// 内置脚本清单里有同类型、同名的脚本。
+// 内置脚本清单里有同类型、同名的脚本，而且参数对得上：任务填的参数（含加密参数）节点的脚本都声明了，节点的脚本要求必填的
+// 任务都填了。滚动升级时新旧版本 Agent 上同名脚本的参数可能不同，只比名字会把任务派给参数对不上的旧 Agent，执行直接失败；
+// 对不上的 Agent 不认领，没有能认领的 Agent 时按排队过期处理（expireStaleQueuedAttemptsTx）。
+// jsonb 的「?」运算符会被当成占位符，这里用 jsonb_exists。
 func nodeHasScriptCondition(alias string) string {
-	return `(e.definition_snapshot->>'handlerType' NOT IN ('python','go') OR ` + alias + `.scripts @> jsonb_build_array(jsonb_build_object(
-			'type', e.definition_snapshot->>'handlerType', 'name', e.definition_snapshot->'handlerParams'->>'script')))`
+	return scriptMatchCondition(alias, "e.definition_snapshot->>'handlerType'", "e.definition_snapshot->'handlerParams'")
+}
+
+// scriptAgentCondition 是同一个条件，任务类型和脚本配置用参数传入（挑选执行节点时还没有执行记录可引用）。
+func scriptAgentCondition(alias, handlerType string, handlerParams *gjson.Json) (string, []any) {
+	params := "{}"
+	if handlerParams != nil && !handlerParams.IsNil() {
+		params = handlerParams.MustToJsonString()
+	}
+	return "EXISTS (SELECT 1 FROM (SELECT ?::text AS handler_type, ?::jsonb AS handler_params) job WHERE " +
+		scriptMatchCondition(alias, "job.handler_type", "job.handler_params") + ")", []any{handlerType, params}
+}
+
+func scriptMatchCondition(alias, handlerType, handlerParams string) string {
+	return `(` + handlerType + ` NOT IN ('python','go') OR (` + alias + `.scripts @> jsonb_build_array(jsonb_build_object(
+			'type', ` + handlerType + `, 'name', ` + handlerParams + `->>'script'))
+		AND EXISTS (SELECT 1 FROM jsonb_array_elements(` + alias + `.scripts) script
+			WHERE script->>'type' = ` + handlerType + ` AND script->>'name' = ` + handlerParams + `->>'script'
+			AND NOT EXISTS (SELECT 1 FROM (
+					SELECT jsonb_object_keys(COALESCE(` + handlerParams + `->'params', '{}'::jsonb)) AS name
+					UNION SELECT jsonb_array_elements_text(COALESCE(` + handlerParams + `->'secretParams', '[]'::jsonb))
+				) given
+				WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(script->'params', '[]'::jsonb)) declared WHERE declared->>'name' = given.name))
+			AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(script->'params', '[]'::jsonb)) declared
+				WHERE COALESCE((declared->>'required')::boolean, false)
+				AND NOT jsonb_exists(COALESCE(` + handlerParams + `->'params', '{}'::jsonb), declared->>'name')
+				AND NOT jsonb_exists(COALESCE(` + handlerParams + `->'secretParams', '[]'::jsonb), declared->>'name')))))`
 }
 
 // agentOnlineSince 返回按心跳判定在线的最早心跳时间。

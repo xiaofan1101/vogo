@@ -56,6 +56,8 @@ const tabs = computed(() => {
   return hasAccessByCodes(['flow:instance:manage']) ? ['related', 'manage'] : ['related'];
 });
 async function load() {
+  // 快速切换标签或翻页时响应可能乱序：只认最后发出的请求，先发后到的旧结果不能盖掉当前标签的列表。
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     // 服务端上限含（<=），按带时区的 UTC 时间发送，补到所选最后一秒的末尾。
@@ -69,16 +71,17 @@ async function load() {
       pageSize: pagination.pageSize,
     };
     const d = await getFlowInstancesApi(listParams);
+    if (!isCurrent()) return;
     items.value = d.items;
     pagination.total = d.total;
     listTotal.update(d, (options) =>
       getFlowInstancesApi({ ...listParams, exactTotal: true }, options),
     );
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
-const { applied, refresh, search } = useListQuery({
+const { applied, beginRequest, refresh, search } = useListQuery({
   clearSelection: exportSelection.clearSelection,
   filters: () => ({ filters, range: range.value }),
   load,

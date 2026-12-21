@@ -152,6 +152,7 @@
   "config_center.sync_ids_invalid": "O destino da sincronização ou o ID do item de configuração é inválido.",
   "config_center.sync_item_limit": "É possível sincronizar no máximo 5000 itens de configuração por vez.",
   "config_center.sync_items_partially_not_found": "Alguns itens de configuração de origem não existem.",
+  "config_center.sync_namespace_create_forbidden": "O ambiente de destino não tem este namespace e a sincronização precisaria criá-lo, mas você não tem permissão para gerenciar namespaces",
   "config_center.sync_no_items": "O namespace de origem não tem itens de configuração para sincronizar.",
   "config_center.sync_secret_denied": "As configurações selecionadas incluem configurações sensíveis. Sincronizá-las com outros ambientes exige a permissão “Entregar configuração criptografada”.",
   "config_center.sync_strategy_invalid": "A estratégia de sincronização deve ser cover ou ignore.",

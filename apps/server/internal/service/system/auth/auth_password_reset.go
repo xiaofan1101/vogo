@@ -223,7 +223,7 @@ func (s *Service) ResetPasswordByCode(ctx context.Context, in model.AdminPasswor
 	return nil
 }
 
-// applyAdminPasswordResetTx 在锁住用户行后复核账号、消费验证码并写入新密码。验证码在新密码校验通过后才消费，
+// applyAdminPasswordResetTx 在锁住用户行后复核账号、写入新密码并消费验证码。验证码在新密码通过校验并写入后才消费，
 // 并发提交同一验证码只有一个能成功。
 func applyAdminPasswordResetTx(ctx context.Context, tx gdb.TX, tenant, username string, subject passwordreset.Subject, in model.AdminPasswordResetInput, hash string) error {
 	account, err := findAdminPasswordResetAccountTx(ctx, tx, tenant, username, true)
@@ -243,12 +243,14 @@ func applyAdminPasswordResetTx(ctx context.Context, tx gdb.TX, tenant, username 
 	if passwordcheck.Matches(account.Password, in.NewPassword) {
 		return inputerror.Invalid("auth.new_password_same")
 	}
-	if err := passwordreset.Consume(ctx, subject, account.Id, in.Code); err != nil {
-		return err
-	}
 	// 不清除手动锁定：锁定由管理员解除，与会员找回密码一致。
 	if err := systemcredential.SetAdminPasswordTx(ctx, tx, tenant, account.Id, in.NewPassword, hash, true,
 		do.AdminUser{EmailVerifiedAt: verified, PasswordChangeRequestId: 0, MustChangePassword: false, LoginFailureResetAt: gtime.Now(), UpdatedBy: account.Id}); err != nil {
+		return err
+	}
+	// 新密码通过历史密码检查、写入之后才消费验证码：消费在 Redis 里，事务回滚撤不回来；先消费的话，
+	// 新密码和用过的重复时验证码白白作废，用户换个密码也提交不了。验证码在事务前已经用 Verify 核对过。
+	if err := passwordreset.Consume(ctx, subject, account.Id, in.Code); err != nil {
 		return err
 	}
 	if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, account.Id); err != nil {

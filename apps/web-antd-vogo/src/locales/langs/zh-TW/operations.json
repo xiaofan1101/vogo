@@ -175,7 +175,8 @@
       "telemetry_dropped": "捨棄的取樣數",
       "cron_failed_count": "系統任務失敗次數",
       "queue_backlog_seconds": "佇列積壓時長（秒）"
-    }
+    },
+    "receiverKeepHint": "留空沿用現有接收人；要換的話按每行或逗號分隔重新填寫全部接收人"
   },
   "logForward": {
     "title": "日誌轉送",
@@ -581,7 +582,14 @@
     "templateTitle": "簡訊範本",
     "variableName": "變數名稱",
     "variableTitle": "簡訊變數",
-    "variablesJson": "變數 JSON"
+    "variablesJson": "變數 JSON",
+    "statuses": {
+      "queued": "排隊中",
+      "sending": "傳送中",
+      "sent": "已傳送",
+      "failed": "傳送失敗",
+      "unknown": "結果未知"
+    }
   },
   "docs": {
     "addCategory": "新增文件分類",

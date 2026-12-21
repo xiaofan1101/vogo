@@ -9,6 +9,7 @@ type TenantDataExportListOutput struct {
 	Items         []TenantDataExportItem
 	Total         int
 	RetentionDays int
+	HasUnfinished bool
 }
 
 type TenantDataExportItem struct {

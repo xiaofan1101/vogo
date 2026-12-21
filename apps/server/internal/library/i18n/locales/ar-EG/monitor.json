@@ -46,6 +46,7 @@
   "monitor.receiver_invalid": "تنسيق مستلم التنبيه غير صالح",
   "monitor.receiver_required": "يرجى إدخال مستلم التنبيه",
   "monitor.receiver_too_long": "لا يمكن أن يتجاوز مستلم التنبيه 2048 حرفًا",
+  "monitor.receiver_user_unavailable": "المستخدم المستلم غير موجود أو معطّل",
   "monitor.receivers_too_many": "يمكن أن تضم كل قاعدة تنبيه 20 مستلمًا كحد أقصى",
   "monitor.redis_unavailable": "فشل الاتصال بـ Redis",
   "monitor.rule_ids_required": "يرجى اختيار قواعد التنبيه",

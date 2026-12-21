@@ -27,6 +27,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { parseInterfaceTime } from '#/utils/interface-time';
 
 import { buildDiagnosticTrend, evaluateDiagnosticThresholds } from './diagnostic-analysis';
 import {
@@ -142,8 +143,9 @@ function formatTrendValue(value: number) {
   return value.toFixed(0);
 }
 
+// 输入框给出的是界面上看到的钟点（不带时区），按界面时区理解再换成 UTC；new Date 会按浏览器时区算。
 function toRFC3339(value: string) {
-  return value ? new Date(value).toISOString() : undefined;
+  return value ? parseInterfaceTime(value).toISOString() : undefined;
 }
 
 function diagnosticQuery(nodeId?: string) {
@@ -534,8 +536,6 @@ onMounted(async () => {
             type="error"
           />
           <a-table
-            :sorting="sorting"
-            sort-resource="taskDiagnostic"
             :columns="comparisonColumns"
             :data-source="comparisonRows"
             :loading="comparisonLoading"
@@ -584,6 +584,8 @@ onMounted(async () => {
             {{ $t('agent-manager.diagnostics.samplesTitle') }}
           </h2>
           <a-table
+            :sorting="sorting"
+            sort-resource="taskDiagnostic"
             :row-selection="exportSelection.rowSelection"
             :columns="columns"
             :data-source="items"

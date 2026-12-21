@@ -177,7 +177,6 @@
   "agent.task_message_type_unsupported": "Der Agent-Nachrichtentyp der Aufgabe wird nicht unterstützt.",
   "agent.template_target_read_failed": "Die Agent-Vorlage für {target} konnte nicht gelesen werden. Bitte prüfen Sie das Vorlagenverzeichnis auf dem Server, die Dateiberechtigungen und die Vollständigkeit der Vorlage.",
   "agent.template_target_unavailable": "Die Agent-Vorlage für {target} ist nicht bereitgestellt oder nicht verfügbar. Bitte erstellen Sie zuerst die Vorlage für dieses Ziel und laden Sie sie hoch.",
-  "agent.template_target_unreadable": "Die Agent-Vorlage für {target} ist nicht bereitgestellt oder nicht lesbar. Bitte prüfen Sie das Vorlagenverzeichnis auf dem Server, die Dateiberechtigungen und die Vollständigkeit der Vorlage.",
   "agent.tenant_context_missing": "Der Mandantenkontext fehlt.",
   "agent.tenant_not_found": "Der Mandant existiert nicht.",
   "agent.tenant_required": "Bitte wählen Sie einen Mandanten aus.",

@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -33,6 +34,8 @@ import (
 type MemberAuthService struct {
 	configSvc *systemconfig.Service
 	memberSvc *MemberService
+	// cleanupCursors 是各租户清除过期删除会员时接着上一轮往后取的位置（租户 → memberCleanupCursor），见 cleanupExpiredDeletedMembers。
+	cleanupCursors sync.Map
 }
 
 func NewMemberAuthService() *MemberAuthService {

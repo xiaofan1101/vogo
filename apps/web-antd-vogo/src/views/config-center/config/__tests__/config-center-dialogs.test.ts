@@ -168,6 +168,23 @@ describe('configuration editor context boundaries', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it('starts the publish form empty every time it opens', async () => {
+    api.publish.mockResolvedValue({ status: 'published' });
+    const vm = await mount(PublishDialog, {
+      namespace: { id: '401', draftVersion: 7, currentReleaseId: '501' },
+      reload: vi.fn(),
+    });
+    await vm.open();
+    const title = document.querySelector<HTMLInputElement>('.ant-drawer-body input')!;
+    title.value = 'Last release';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    await confirm();
+
+    await vm.open();
+    expect(document.querySelector<HTMLInputElement>('.ant-drawer-body input')!.value).toBe('');
+  });
+
   it('syncs only selected items to chosen targets and never publishes', async () => {
     const vm = await mount(SyncDialog, {
       namespace: { id: '401', name: 'application' },

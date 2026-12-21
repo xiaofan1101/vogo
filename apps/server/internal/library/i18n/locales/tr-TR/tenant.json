@@ -97,6 +97,7 @@
   "tenant.reset_password_platform_only": "Kiracı yöneticisi parolalarını yalnızca platform yöneticileri sıfırlayabilir.",
   "tenant.reset_password_user_required": "Parolası sıfırlanacak kullanıcıyı seçin.",
   "tenant.restore_package_missing": "Kiracının planı mevcut değil veya silinmiş. Kiracıyı geri yüklemeden önce planı geri yükleyin.",
+  "tenant.status_expired_renew_first": "Kiracının süresi dolmuş veya durumu doğrudan değiştirilemiyor. Yalnızca etkin ve devre dışı arasında geçiş yapılabilir; süresi dolan kiracıyı önce yenileyin",
   "tenant.tenant_required": "Bir kiracı seçin.",
   "tenant.user_required": "Bir kullanıcı seçin.",
   "tenant.batch_status_changed": "Kiracının durumu veya süresi değişti. Yenileyip tekrar deneyin."

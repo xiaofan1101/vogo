@@ -328,7 +328,10 @@ func RecoverStaleSmsSendsCron(ctx context.Context) error {
 	return nil
 }
 
+// tenantPurgePublicTables 是清除租户时要删掉它的行的平台表。漏了的表，用原租户号重新开通时会把旧租户的数据带给新租户
+// （平台托管会员第三方应用的授权就是这样：不删的话新租户直接沿用旧租户的授权）。
 var tenantPurgePublicTables = []string{
+	"platform_member_oauth_app_tenant",
 	"open_api_access_locator",
 	"agent_identity_locator",
 	"tenant_renewal_record",
@@ -444,6 +447,8 @@ func tenantPurgeStopAt(ctx context.Context, now time.Time) time.Time {
 	return stopAt
 }
 
+// listTenantPurgeScopes 列出到期该清除的已删除租户。兜底要求有这一任租户（租户行创建之后）成功的删除前归档：
+// 用原租户号重新开通过的，旧租户留下的归档不算。
 func listTenantPurgeScopes(ctx context.Context) ([]tenancy.ScopeInfo, error) {
 	var scopes []tenancy.ScopeInfo
 	err := g.DB().Ctx(ctx).Raw(`
@@ -460,6 +465,7 @@ func listTenantPurgeScopes(ctx context.Context) ([]tenancy.ScopeInfo, error) {
 		        WHERE backup.tenant_id=tenant.id
 		          AND backup.type='archive'
 		          AND backup.status='success'
+		          AND backup.created_at>=tenant.created_at
 		   )
 		 ORDER BY tenant.purge_after,tenant.id
 		 LIMIT $1

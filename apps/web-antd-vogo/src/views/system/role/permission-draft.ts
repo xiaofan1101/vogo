@@ -71,19 +71,25 @@ export function descendants(id: string, items: { id: string; pid: string }[]): s
   return [...found];
 }
 
-/** Selecting an action includes its ancestors; removing an entry removes descendants. */
+/**
+ * Selecting an action includes its ancestors; removing an entry removes descendants.
+ * retained 是角色保存时已有的菜单：后端对原有菜单不检查「可授出」，撤销改动或重新勾回时同样放行，
+ * 否则取消上级页面连带删掉的不可授出操作就再也加不回来，只能放弃整次编辑。
+ */
 export function changeMenuGrant(
   ids: string[],
   id: string,
   allowed: boolean,
   menus: RoleApi.PermissionMenu[],
-) {
+  retained: string[] = [],
+): string[] {
   const selected = new Set(ids);
   if (allowed) {
+    const kept = new Set(retained);
     const visited = new Set<string>();
     let current = menus.find((item) => item.id === id);
     while (current && !visited.has(current.id)) {
-      if (!current.assignable) return ids;
+      if (!current.assignable && !kept.has(current.id)) return ids;
       visited.add(current.id);
       current = menus.find((item) => item.id === current?.pid);
     }
@@ -216,6 +222,7 @@ export function revertPermissionChange(
       change.key,
       baseline.menuIds.includes(change.key),
       workspace.menus,
+      baseline.menuIds,
     );
   else if (change.section === 'api') restore('apiPermissions');
   else if (change.section === 'fields') {
